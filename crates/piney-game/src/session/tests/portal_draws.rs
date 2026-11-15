@@ -185,7 +185,7 @@ fn each_set_up_seeds_ccrand_from_the_frames_at_its_step() {
     // The next mode (the desktop's staff roll) draws on from the same ccRand.
     let (mut out, mut cc) = (a.world().state_out().main.cc, a.world().combat().cc.clone());
     for _ in 0..700 {
-        assert_eq!(out.rand(), piney_battle::rand::Rng::rand(&mut cc));
+        assert_eq!(piney_battle::rand::Rng::rand(&mut out), piney_battle::rand::Rng::rand(&mut cc));
     }
     assert!(a.world_mut().room_select(ROOM.0, ROOM.1));
     let at = step_to_init_rand(&mut s);

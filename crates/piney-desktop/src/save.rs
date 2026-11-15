@@ -87,7 +87,7 @@ pub struct MainMemory {
     /// the whole game, from 1 at power-on; only the staff roll reseeds it
     /// (`ccThStaffRollCtrl`, desktop.prg 0x0041270c). Each mode draws from
     /// it and hands it on.
-    pub rand: u64,
+    pub rand: piney_data::rand::Rand,
     /// `lastRnd` (INF main 0x00378aec, MUT 0x0038ba6c, OUT 0x00386e34, QUA
     /// 0x00279734), `ccRandS`'s state and the only writer of it: 0 at
     /// power-on. Each scene's `ccInitRand` moves it on by the frames since
@@ -96,7 +96,7 @@ pub struct MainMemory {
     /// `ccRand`'s state (`mt`, INF main 0x003ff400; `mti`, 0x00377fd0) as
     /// the last scene left it: each set-up's `ccInitRand` makes it anew, and
     /// the desktop's staff roll draws on from it.
-    pub cc: crate::staffroll::CcRand,
+    pub cc: piney_data::rand::Genrand,
     /// `fieldrand`'s `seed` and `randcnt`: one stream for the whole game.
     /// `WORLD_MAN::Init` and `SimGenerateCode` seed it, `GO` seeds it for a
     /// generated field or a new dungeon, and the towns', fields', dungeons'
@@ -118,7 +118,7 @@ impl MainMemory {
     /// As power-on leaves it.
     pub fn power_on() -> MainMemory {
         MainMemory {
-            rand: 1,
+            rand: piney_data::rand::Rand(1),
             rand_s: 0,
             cc: Default::default(),
             field_rand: piney_data::dungeon::Rng::POWER_ON,
@@ -298,7 +298,7 @@ mod tests {
     #[test]
     fn a_soft_reset_carries_memory() {
         let mut old = SaveState::fresh();
-        old.main.rand = 77;
+        old.main.rand = piney_data::rand::Rand(77);
         old.main.rand_s = 0x1234;
         old.main.cc.mti = 3;
         old.main.cc.mt[0] = 0xdead;

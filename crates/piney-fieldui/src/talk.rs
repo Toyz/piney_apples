@@ -11,7 +11,7 @@ use piney_data::tables::types::EvMsgData;
 use piney_data::tables::{battle, fieldui, sjis};
 use piney_data::volume::Volume;
 
-use piney_desktop::staffroll::CcRand;
+use piney_data::rand::{Genrand, Rng};
 
 use crate::ctrl::{Cont, Ctx, MenuCtrl};
 use crate::{Request, menus};
@@ -247,7 +247,7 @@ pub enum MenuCc {
     /// The game's Mersenne Twister: [`crate::FieldUi`] loads it from
     /// `MainMemory::cc` (the town's or the area's, lent by the host) before
     /// the task's frame and stores it back after.
-    Game(CcRand),
+    Game(Genrand),
     /// A harness's numbers in its place; `MainMemory::cc` is left alone.
     Fixed(Box<dyn FnMut() -> i32 + Send>),
 }
@@ -263,7 +263,7 @@ impl Default for TalkState {
             target: None,
             chain: None,
             record: Default::default(),
-            cc: MenuCc::Game(CcRand::default()),
+            cc: MenuCc::Game(Genrand::default()),
         }
     }
 }
@@ -283,14 +283,14 @@ impl TalkState {
     }
 
     /// The game's `ccRand` at `state` (a fixed source keeps its numbers).
-    pub fn load_cc(&mut self, state: &CcRand) {
+    pub fn load_cc(&mut self, state: &Genrand) {
         if let MenuCc::Game(c) = &mut self.cc {
             c.clone_from(state);
         }
     }
 
     /// The game's `ccRand` as the menus left it, into `state`.
-    pub fn store_cc(&self, state: &mut CcRand) {
+    pub fn store_cc(&self, state: &mut Genrand) {
         if let MenuCc::Game(c) = &self.cc {
             state.clone_from(c);
         }
@@ -591,7 +591,7 @@ mod tests {
     #[test]
     fn cc_rand_is_the_saves() {
         // The menus draw on from the state the host lent, and hand it back.
-        let mut lent = CcRand::seeded(4352);
+        let mut lent = Genrand::seeded(4352);
         let mut want = lent.clone();
         let mut s = TalkState::default();
         s.load_cc(&lent);
@@ -599,7 +599,7 @@ mod tests {
         s.store_cc(&mut lent);
         assert_eq!(lent, want);
         s.set_cc_rand(Box::new(|| 7));
-        s.load_cc(&CcRand::default());
+        s.load_cc(&Genrand::default());
         assert_eq!(s.cc_rand(), 7);
         s.store_cc(&mut lent);
         assert_eq!(lent, want);

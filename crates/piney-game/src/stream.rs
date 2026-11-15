@@ -57,7 +57,7 @@ fn skill_names(data: &Archive) -> Option<SkillNames> {
 /// tables. None, said, when they cannot be read.
 /// The game's one `rand()` as the mode starting a stream has it.
 fn rand_of(state: &SaveState) -> piney_stream::effect::Rand {
-    piney_stream::effect::Rand { next: state.main.rand }
+    state.main.rand
 }
 
 fn stream_effects(disc: &mut Iso, data: &Archive) -> Option<piney_effect::StreamEffects> {
@@ -98,8 +98,8 @@ impl FileList {
 impl StreamPlayer {
     /// The game's `rand()` as the stream has left it, for the mode it
     /// played in to go on from.
-    pub fn rand(&self) -> u64 {
-        self.stream.stream().rand().next
+    pub fn rand(&self) -> piney_data::rand::Rand {
+        self.stream.stream().rand()
     }
 
     /// The stream's number in the volume's table.

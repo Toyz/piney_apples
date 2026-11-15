@@ -7,6 +7,7 @@
 //! (`piney_data::tables::staffroll`). [`StaffRoll`] records each frame's draws
 //! ([`Draw`]); [`StaffRoll::render`] turns them into primitives.
 
+use piney_data::rand::{Genrand, Rand, Rng};
 use piney_data::tables::kanji;
 use piney_data::tables::sjis::encode;
 
@@ -138,7 +139,7 @@ impl Line {
     }
 
     /// `StopChar(n)` (0x00413d50).
-    fn stop_char(&mut self, n: i32, rand: &mut CRand) {
+    fn stop_char(&mut self, n: i32, rand: &mut Rand) {
         for _ in 0..n.max(0) {
             let mut k = None;
             for _ in 0..CHARS {
@@ -213,79 +214,6 @@ impl Line {
     }
 }
 
-/// newlib's `rand` (main 0x00133a38), which `StopChar` draws from and the
-/// controller seeds (`srand`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CRand(pub u64);
-
-impl CRand {
-    pub fn rand(&mut self) -> i32 {
-        self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
-        (self.0 >> 32 & 0x7fff_ffff) as i32
-    }
-}
-
-/// `ccRand` (main 0x001d9a10): the game's Mersenne Twister, `genrand`
-/// (0x001d9620), which the random characters draw from. The same generator
-/// as `piney_world::mt::Mt`; the desktop crate keeps its own copy.
-#[derive(Clone, PartialEq, Eq)]
-pub struct CcRand {
-    pub mt: Box<[u32; 624]>,
-    pub mti: usize,
-}
-
-impl std::fmt::Debug for CcRand {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "CcRand {{ mti: {} }}", self.mti)
-    }
-}
-
-impl Default for CcRand {
-    /// As a fresh boot leaves it (`mti` 625): the first draw seeds with
-    /// 4352.
-    fn default() -> Self {
-        CcRand { mt: Box::new([0; 624]), mti: 625 }
-    }
-}
-
-impl CcRand {
-    /// `sgenrand(seed)`.
-    pub fn seeded(seed: u32) -> CcRand {
-        let mut mt = Box::new([0u32; 624]);
-        let mut s = seed;
-        for w in mt.iter_mut() {
-            *w = s & 0xffff_0000;
-            s = s.wrapping_mul(69069).wrapping_add(1);
-            *w |= (s & 0xffff_0000) >> 16;
-            s = s.wrapping_mul(69069).wrapping_add(1);
-        }
-        CcRand { mt, mti: 624 }
-    }
-
-    /// `genrand` as a signed int.
-    pub fn rand(&mut self) -> i32 {
-        const MAG01: [u32; 2] = [0, 0x9908_b0df];
-        if self.mti >= 624 {
-            if self.mti == 625 {
-                *self = CcRand::seeded(0x1100);
-            }
-            let mt = &mut self.mt;
-            for k in 0..624 {
-                let y = (mt[k] & 0x8000_0000) | (mt[(k + 1) % 624] & 0x7fff_ffff);
-                mt[k] = mt[(k + 397) % 624] ^ (y >> 1) ^ MAG01[(y & 1) as usize];
-            }
-            self.mti = 0;
-        }
-        let mut y = self.mt[self.mti];
-        self.mti += 1;
-        y ^= y >> 11;
-        y ^= (y << 7) & 0x9d2c_5680;
-        y ^= (y << 15) & 0xefc6_0000;
-        y ^= y >> 18;
-        y as i32
-    }
-}
-
 /// A draw the controller made this frame, as the game's calls take it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Draw {
@@ -331,8 +259,6 @@ pub struct StaffRoll {
     pub stop_n: i32,
     /// The page's picture (`mask.SetTex(SR_CCS_NAME, tex, 1)`).
     pub tex: String,
-    pub rand: CRand,
-    pub cc_rand: CcRand,
     /// The save's two names for `#0` and `#1`.
     pub names: (Vec<u8>, Vec<u8>),
     /// This frame's draws.
@@ -344,9 +270,10 @@ fn f(v: u32) -> f32 {
 }
 
 impl StaffRoll {
-    /// `ccThStaffRollCtrl()` (0x004126d0): `seed` is `ccSys+0x358` (the
-    /// frame count `srand` takes), `cc_rand` the game's `ccRand` as it is.
-    pub fn new(tables: &'static Tables, seed: u32, cc_rand: CcRand, names: (Vec<u8>, Vec<u8>)) -> StaffRoll {
+    /// `ccThStaffRollCtrl()` (0x004126d0): `srand(seed)` of the game's one
+    /// `rand()`, `seed` `ccSys+0x358`.
+    pub fn new(tables: &'static Tables, seed: u32, rand: &mut Rand, names: (Vec<u8>, Vec<u8>)) -> StaffRoll {
+        *rand = Rand::new(u64::from(seed));
         let pages = tables.pages.len() as i32;
         let t = tables.rnd_fadein;
         let mut s = StaffRoll {
@@ -366,8 +293,6 @@ impl StaffRoll {
             stop_every: 0,
             stop_n: 0,
             tex: String::new(),
-            rand: CRand(u64::from(seed)),
-            cc_rand,
             names,
             draws: vec![Draw::Frame { sx: 1.0f32.to_bits(), sy: 1.0f32.to_bits() }],
         };
@@ -437,14 +362,15 @@ impl StaffRoll {
         }
     }
 
-    /// `Main` (0x00412a80): one frame.
-    pub fn main(&mut self) {
+    /// `Main` (0x00412a80): one frame, drawing from the game's `rand()` and
+    /// `ccRand` where they live (main's memory).
+    pub fn main(&mut self, rand: &mut Rand, cc: &mut Genrand) {
         self.draws.clear();
         if self.page >= self.pages {
             return;
         }
         match self.status {
-            0 => self.random(),
+            0 => self.random(rand, cc),
             1 => self.fix(),
             2 => self.end(),
             3 => self.bg_only(),
@@ -533,7 +459,7 @@ impl StaffRoll {
     }
 
     /// `_Random` (0x00412e50).
-    fn random(&mut self) {
+    fn random(&mut self, rand: &mut Rand, cc: &mut Genrand) {
         let t = from_int(self.tables.rnd_fadein);
         let mut a = f(self.alpha);
         let mut sx = sub(f(self.sx), div(5.0, t));
@@ -555,7 +481,7 @@ impl StaffRoll {
         for i in 0..LINES {
             let mut buf = [0u8; 45];
             for b in buf.iter_mut().take(CHARS) {
-                let mut c = (self.cc_rand.rand().wrapping_abs() % 94 + 33) as u8;
+                let mut c = (cc.rand().wrapping_abs() % 94 + 33) as u8;
                 if c == b'#' {
                     c = b'$';
                 }
@@ -573,13 +499,13 @@ impl StaffRoll {
             for l in &mut self.lines {
                 if !l.all_stopped() {
                     all = false;
-                    l.stop_char(self.stop_n, &mut self.rand);
+                    l.stop_char(self.stop_n, rand);
                 }
             }
         } else if self.tables.rnd_fadein < self.count + self.stop_every {
             for l in &mut self.lines {
                 if !l.all_stopped() {
-                    l.stop_char(CHARS as i32, &mut self.rand);
+                    l.stop_char(CHARS as i32, rand);
                 }
             }
             all = true;
@@ -778,14 +704,5 @@ mod tests {
         assert_eq!(code_to_name(b"a#xb", 44, b"", b""), vec![b'a', 0, b'x', b'b']);
         // At most n & !1 bytes out.
         assert_eq!(code_to_name(b"abcdefg", 5, b"", b"").len(), 4);
-    }
-
-    #[test]
-    fn crand_is_newlibs() {
-        let mut r = CRand(1);
-        let a = r.rand();
-        let b = r.rand();
-        assert_eq!(a, (6_364_136_223_846_793_006u64 >> 32 & 0x7fff_ffff) as i32);
-        assert_ne!(a, b);
     }
 }

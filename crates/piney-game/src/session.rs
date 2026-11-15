@@ -502,9 +502,7 @@ impl Session {
     fn restock(&mut self, state: &mut SaveState) {
         match crate::open_disc(&self.iso).and_then(|mut d| d.volume()) {
             Ok(v) => {
-                let mut rand = piney_world::Rand(state.main.rand);
-                self.scene.restock().apply(&mut state.save, v, self.scene.server, &mut rand);
-                state.main.rand = rand.0;
+                self.scene.restock().apply(&mut state.save, v, self.scene.server, &mut state.main.rand);
             }
             Err(e) => tracing::warn!("the restock: {e}"),
         }
@@ -4177,7 +4175,7 @@ mod tests {
             }
             // The fight as it goes from the game's rand() at 1, whatever
             // the set-up drew before.
-            a.world_mut().set_rand(1);
+            a.world_mut().set_rand(piney_data::rand::Rand(1));
             let save = &mut a.world_mut().state_mut().save;
             let free = (0..20).find(|&k| save.i16(piney_fieldui::items::SKILL_LIST + 2 * k) < 0).unwrap();
             save.set_i16(piney_fieldui::items::SKILL_LIST + 2 * free, 2);

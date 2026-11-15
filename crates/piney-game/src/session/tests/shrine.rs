@@ -1340,7 +1340,7 @@ struct ObjRun {
     /// The item GetItemMenu (29) gave.
     item: Option<i32>,
     /// The area's `rand()` state on the frame the object's menu opened.
-    rand_at_open: Option<u64>,
+    rand_at_open: Option<piney_data::rand::Rand>,
 }
 
 /// The menu's `rand()` in [`open_an_object`].
@@ -1443,7 +1443,7 @@ fn open_an_object(as_obj: Option<AsObject>, rand: ObjRand, mut each: impl FnMut(
             if (34..=39).contains(&a.ui().menu_type()) && run.rand_at_open.is_none() {
                 run.rand_at_open = Some(a.world().state_out().main.rand);
                 if let ObjRand::SetAtOpen(r) = rand {
-                    a.world_mut().set_rand(r);
+                    a.world_mut().set_rand(piney_data::rand::Rand(r));
                 }
             }
             let w = a.world();
@@ -2027,7 +2027,7 @@ fn a_breakables_drop_moves_on_with_the_time_waited() {
         eprintln!("wait {wait}: rand {:?} menus {:?} item {:?}", run.rand_at_open, run.menus, run.item);
         assert!(run.menus.contains(&34), "ItemObjMenu opened: {:?}", run.menus);
         let r = run.rand_at_open.expect("the menu opened");
-        let comes = first_rand(r) % 3 == 0;
+        let comes = first_rand(r.0) % 3 == 0;
         assert_eq!(run.menus.contains(&29), comes, "wait {wait}: the item comes: {:?}", run.menus);
         runs.push((r, run.menus.contains(&29), run.item));
     }
@@ -2088,7 +2088,7 @@ fn a_rooms_menu_is_made_anew_after_its_passes() {
         if w.phase() == piney_world::Phase::Play(2) {
             first_disp.push(c.panel_alpha);
         }
-        last = Some(w.state_out().main.rand);
+        last = Some(w.state_out().main.rand.0);
     }
     eprintln!("rooms {rooms:?} starts {starts:?} first Disp {first_disp:?}");
     assert!(starts.len() >= 2, "a room changed: {rooms:?}");

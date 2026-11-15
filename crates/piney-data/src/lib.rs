@@ -26,6 +26,7 @@ pub mod model;
 pub mod pack;
 pub mod ps2card;
 pub mod pss;
+pub mod rand;
 pub mod save;
 pub mod scene;
 pub mod shadow;

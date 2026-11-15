@@ -16,28 +16,9 @@ use piney_desktop::noiz::{Band, EffView, Sampling, reverse_prim_in};
 use piney_desktop::view::Frame;
 use piney_draw::{Cmd, Prim};
 
-/// The C library's `rand` (newlib, 0x00133a38): `next = next *
-/// 6364136223846793005 + 1` in 64 bits, returning bits 32-62. The state
-/// (`_impure_ptr->_rand_next`) starts at 1 and is the whole game's: only the
-/// staff roll calls `srand`, and every task that draws a random number
-/// moves it on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Rand {
-    pub next: u64,
-}
-
-impl Default for Rand {
-    fn default() -> Self {
-        Rand { next: 1 }
-    }
-}
-
-impl Rand {
-    pub fn rand(&mut self) -> i32 {
-        self.next = self.next.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
-        (self.next >> 32 & 0x7fff_ffff) as i32
-    }
-}
+/// The C library's `rand` (newlib, 0x00133a38), the whole game's one
+/// generator in main's memory (`piney_data::rand`).
+pub use piney_data::rand::Rand;
 
 /// `StreamDemoFuncTbl`'s entries for the tasks ported.
 pub const STR0001: &str = "str0001";
@@ -1796,6 +1777,6 @@ mod tests {
             check.rand();
         }
         assert_eq!(r, check);
-        assert_eq!(check.next, 5_194_877_864_407_658_025);
+        assert_eq!(check.0, 5_194_877_864_407_658_025);
     }
 }

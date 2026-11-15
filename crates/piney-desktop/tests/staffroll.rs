@@ -4,8 +4,9 @@
 //! [`StaffRoll`] the same way and compares every frame. Quarantine's
 //! desktop has no roll.
 
+use piney_data::rand::{Genrand, Rand};
 use piney_data::volume::Volume;
-use piney_desktop::staffroll::{CcRand, Draw, LINES, StaffRoll};
+use piney_desktop::staffroll::{Draw, LINES, StaffRoll};
 
 /// Each volume's fixture (`PINEY_VOLUME=... python3
 /// tools/test_staffroll_rs.py fixture`) and its scene file.
@@ -91,7 +92,8 @@ fn the_staff_roll_is_the_games() {
         let tables = piney_data::tables::staffroll::of(volume);
         assert_eq!(tables.ccs, ccs);
         let names = (b"Kite".to_vec(), b"Tester".to_vec());
-        let mut s = StaffRoll::new(tables, 12345, CcRand::seeded(0x1100), names);
+        let (mut rand, mut cc) = (Rand::default(), Genrand::seeded(0x1100));
+        let mut s = StaffRoll::new(tables, 12345, &mut rand, names);
         let mut want = fixture.lines().filter(|l| !l.starts_with('#') && !l.starts_with("view "));
         let check = |s: &StaffRoll, label: &str, line: &str| {
             let (all, summary) = draws(s);
@@ -107,7 +109,7 @@ fn the_staff_roll_is_the_games() {
         check(&s, "new", want.next().unwrap());
         let mut frames = 0;
         for (f, line) in want.enumerate() {
-            s.main();
+            s.main(&mut rand, &mut cc);
             check(&s, &f.to_string(), line);
             frames += 1;
         }

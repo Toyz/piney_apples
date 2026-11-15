@@ -34,7 +34,7 @@ pub struct EvStream {
     pub player: Option<StreamPlayer>,
     pub frame: Option<Frame>,
     /// The game's `rand()` as the stream took it.
-    pub rand_at: u64,
+    pub rand_at: piney_data::rand::Rand,
 }
 
 /// What the event host reads and moves of the world it hosts: the
@@ -52,7 +52,7 @@ pub trait HostWorld {
     /// `ccEventStream`'s `ccGame` and the file list its subtitles read.
     fn stream_game(&self, st: &FieldState) -> (piney_audio::stream::StreamGame, FileList);
     /// The game's `rand()` handed back by a stream.
-    fn set_rand(&mut self, rand: u64);
+    fn set_rand(&mut self, rand: piney_data::rand::Rand);
     /// The stream's file list reload (`piney_world::world::World::reload_file_list`).
     fn reload_file_list(&mut self, entries: piney_world::world::EventEntries);
     /// `game.server`.

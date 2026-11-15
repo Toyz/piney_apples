@@ -55,16 +55,16 @@ impl MenuRand {
     }
 
     /// The game's generator at `state` (a fixed source keeps its numbers).
-    pub fn load(&mut self, state: u64) {
+    pub fn load(&mut self, state: Rand) {
         if let MenuRand::Game(r) = self {
-            r.0 = state;
+            *r = state;
         }
     }
 
     /// The game's generator as the menus left it; `None` when fixed.
-    pub fn state(&self) -> Option<u64> {
+    pub fn state(&self) -> Option<Rand> {
         match self {
-            MenuRand::Game(r) => Some(r.0),
+            MenuRand::Game(r) => Some(*r),
             MenuRand::Fixed(_) => None,
         }
     }

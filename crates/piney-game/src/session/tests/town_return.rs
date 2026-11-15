@@ -475,7 +475,7 @@ fn the_town_restocks_from_the_rand_the_field_left() {
         if a.in_town() {
             unreachable!()
         }
-        a.world_mut().set_rand(seed);
+        a.world_mut().set_rand(piney_data::rand::Rand(seed));
         back_to_town(&mut s);
         let Stage::Area(w) = &s.stage else { unreachable!() };
         if !w.in_town() {

@@ -563,7 +563,7 @@ impl World {
             Some((w, _)) => KiteModel::read_armed(&archive, &w)?,
             None => KiteModel::read(&archive)?,
         };
-        let mut combat = Combat::new(data.clone(), save.main.rand);
+        let mut combat = Combat::new(data.clone(), save.main.rand.0);
         combat.cc = cc;
         combat.rnds = save.main.rand_s;
         // The looks the entry control's enemies and portals may take: the
@@ -1210,8 +1210,8 @@ impl World {
     /// left it.
     pub fn state_out(&self) -> SaveState {
         let mut out = self.save.clone();
-        (out.main.rand, out.main.rand_s) = (self.combat.rand.0, self.combat.rnds);
-        crate::mt::put(&self.combat.cc, &mut out.main.cc);
+        (out.main.rand, out.main.rand_s) = (self.combat.rand, self.combat.rnds);
+        out.main.cc.clone_from(&self.combat.cc);
         if let Some(r) = self.field_rand() {
             out.main.field_rand = r;
         }
@@ -1241,8 +1241,8 @@ impl World {
 
     /// The game's `rand()` handed back by what played in this mode (a
     /// stream).
-    pub fn set_rand(&mut self, rand: u64) {
-        self.combat.rand.0 = rand;
+    pub fn set_rand(&mut self, rand: piney_data::rand::Rand) {
+        self.combat.rand = rand;
     }
 
     pub fn state_mut(&mut self) -> &mut SaveState {
@@ -1253,11 +1253,11 @@ impl World {
     /// tasks left them, for a task beside them that draws from them too
     /// (the menus); what `f` drew stays drawn.
     pub fn with_live_state<R>(&mut self, f: impl FnOnce(&mut SaveState) -> R) -> R {
-        self.save.main.rand = self.combat.rand.0;
-        crate::mt::put(&self.combat.cc, &mut self.save.main.cc);
+        self.save.main.rand = self.combat.rand;
+        self.save.main.cc.clone_from(&self.combat.cc);
         let r = f(&mut self.save);
-        self.combat.rand.0 = self.save.main.rand;
-        crate::mt::take(&mut self.combat.cc, &self.save.main.cc);
+        self.combat.rand = self.save.main.rand;
+        self.combat.cc.clone_from(&self.save.main.cc);
         r
     }
 

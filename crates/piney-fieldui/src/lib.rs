@@ -918,16 +918,16 @@ mod tests {
             0
         });
         assert!(n > 0, "the bands draw");
-        save.main.rand = 0x1234_5678;
+        save.main.rand = Rand(0x1234_5678);
         ui.menu_task_started(&mut save, [-1; 3], None);
         let mut want = Rand(0x1234_5678);
         (0..n).for_each(|_| {
             want.rand();
         });
-        assert_eq!(save.main.rand, want.0, "{n} draws");
+        assert_eq!(save.main.rand, want, "{n} draws");
         ui.ctrl.rng = MenuRand::Fixed(Box::new(|| 0));
         ui.menu_task_started(&mut save, [-1; 3], None);
-        assert_eq!(save.main.rand, want.0, "a fixed source leaves the save's");
+        assert_eq!(save.main.rand, want, "a fixed source leaves the save's");
     }
 
     /// A room's `ccSetupGameCtrl` deletes the menu task and starts a new

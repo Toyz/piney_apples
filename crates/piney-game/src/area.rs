@@ -2288,7 +2288,7 @@ impl HostWorld for World {
         (game, list)
     }
 
-    fn set_rand(&mut self, rand: u64) {
+    fn set_rand(&mut self, rand: piney_data::rand::Rand) {
         World::set_rand(self, rand);
     }
 

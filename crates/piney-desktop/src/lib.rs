@@ -287,14 +287,14 @@ impl Desktop {
     /// The event instruction `staff_roll`: `ccThStaffRoll` started
     /// ([`staffroll`]): the controller over the volume's staff roll,
     /// `srand` of the frame count, the save's two names for `#0` and `#1`,
-    /// and `ccBgmPlay(1)`. `ccRand` draws on from where the last scene
-    /// left it ([`MainMemory::cc`]).
+    /// and `ccBgmPlay(1)`. It draws from main's `rand()` and `ccRand`
+    /// ([`MainMemory::cc`], as the last scene left it) in place.
     pub fn start_staff_roll(&mut self) -> piney_data::Result<()> {
         let tables = piney_data::tables::staffroll::of(self.assets.volume);
         let b = self.save.save.bytes();
         let name = |at: usize| -> Vec<u8> { b[at..at + 24].iter().take_while(|&&c| c != 0).copied().collect() };
         let names = (name(piney_data::save::offset::PL_NAME), name(piney_data::save::offset::PL_REAL_NAME));
-        let ctrl = staffroll::StaffRoll::new(tables, self.count, self.save.main.cc.clone(), names);
+        let ctrl = staffroll::StaffRoll::new(tables, self.count, &mut self.save.main.rand, names);
         self.staff_roll = Some(StaffRollTask { ctrl, wait: 3, picture: None });
         self.requests.push(Request::BgmStream(1));
         Ok(())
@@ -353,11 +353,9 @@ impl Desktop {
             t.wait -= 1;
             return;
         }
-        t.ctrl.main();
+        t.ctrl.main(&mut self.save.main.rand, &mut self.save.main.cc);
         if t.ctrl.done {
             self.requests.push(Request::BgmStreamStop);
-            // Its `srand` reseeded the game's one `rand()`.
-            self.save.main.rand = t.ctrl.rand.0;
             self.staff_roll = None;
             return;
         }

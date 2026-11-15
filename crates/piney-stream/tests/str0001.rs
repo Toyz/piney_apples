@@ -154,7 +154,7 @@ fn str0001_effects_match_the_game() {
             }
             panic!("step {k}: {} primitives, the game {}", got.len(), want.lines.len());
         }
-        assert_eq!(s.rand().next, want.rand, "step {k}: rand");
+        assert_eq!(s.rand().0, want.rand, "step {k}: rand");
         drawn += got.len();
         noise_steps += usize::from(got.iter().any(|l| l.starts_with("L100")));
     }

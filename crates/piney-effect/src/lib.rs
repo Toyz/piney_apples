@@ -192,7 +192,7 @@ pub trait Host {
     }
     /// `genrand()` (main 0x001d9620): the next word of the game's second
     /// generator, the Mersenne Twister behind `ccRand` and `ccRandF`
-    /// (`piney_world::mt::Mt`).
+    /// (`piney_data::rand::Genrand`).
     fn genrand(&mut self) -> u32 {
         0
     }

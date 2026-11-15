@@ -246,7 +246,7 @@ fn check(text: &str, first: bool) -> (usize, usize, usize) {
         };
         let got = lines(&draws);
         assert_eq!((got.len(), fnv(&got)), want.draws, "step {k}: {got:#?}");
-        assert_eq!(rand.next, want.rand, "step {k}: rand");
+        assert_eq!(rand.0, want.rand, "step {k}: rand");
         let p: Vec<String> = part_draws.iter().map(part_line).collect();
         assert_eq!((p.len(), fnv(&p)), want.parts, "step {k}: parts {p:#?}");
         assert_eq!(extra, want.extra, "step {k}: transfers");
@@ -326,7 +326,7 @@ fn stream15_plays_through() {
         if k < last {
             let got = lines(s.effect_draws());
             assert_eq!((got.len(), fnv(&got)), want.draws, "step {k}");
-            assert_eq!(s.rand().next, want.rand, "step {k}: rand");
+            assert_eq!(s.rand().0, want.rand, "step {k}: rand");
         }
         parts += s.effect().map_or(0, |t| t.part_draws().len());
     }
