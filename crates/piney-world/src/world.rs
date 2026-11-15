@@ -432,13 +432,13 @@ impl World {
         save: SaveState,
         mut carry: Carry,
         at: crate::Arrival,
-    ) -> Result<World, (piney_data::Error, Carry)> {
+    ) -> Result<World, (piney_data::Error, Box<Carry>)> {
         let kept = carry.kept.take();
         let wm = carry.world_man.unwrap_or_default();
         let made = World::set_up(iso, archive, save, carry.scene, wm, kept, at, carry.spcs.clone(), carry.start_pos);
         let mut w = match made {
             Ok(w) => w,
-            Err(e) => return Err((e, carry)),
+            Err(e) => return Err((e, Box::new(carry))),
         };
         // The boss's blur statics, gtHackFlag and ccGame.setupMode as the
         // last scene left them (game globals).

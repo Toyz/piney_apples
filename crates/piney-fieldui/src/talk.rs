@@ -247,7 +247,7 @@ pub enum MenuCc {
     /// The game's Mersenne Twister: [`crate::FieldUi`] loads it from
     /// `MainMemory::cc` (the town's or the area's, lent by the host) before
     /// the task's frame and stores it back after.
-    Game(Genrand),
+    Game(Box<Genrand>),
     /// A harness's numbers in its place; `MainMemory::cc` is left alone.
     Fixed(Box<dyn FnMut() -> i32 + Send>),
 }
@@ -263,7 +263,7 @@ impl Default for TalkState {
             target: None,
             chain: None,
             record: Default::default(),
-            cc: MenuCc::Game(Genrand::default()),
+            cc: MenuCc::Game(Box::default()),
         }
     }
 }
@@ -285,14 +285,14 @@ impl TalkState {
     /// The game's `ccRand` at `state` (a fixed source keeps its numbers).
     pub fn load_cc(&mut self, state: &Genrand) {
         if let MenuCc::Game(c) = &mut self.cc {
-            c.clone_from(state);
+            c.as_mut().clone_from(state);
         }
     }
 
     /// The game's `ccRand` as the menus left it, into `state`.
     pub fn store_cc(&self, state: &mut Genrand) {
         if let MenuCc::Game(c) = &self.cc {
-            state.clone_from(c);
+            state.clone_from(&**c);
         }
     }
 

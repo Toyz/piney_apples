@@ -450,7 +450,7 @@ impl Session {
         let at = Arrival { frames: self.sys_frames, faded };
         let carry = std::mem::take(&mut self.carry);
         let world = World::enter(&mut disc, self.archive.clone(), state, carry, at).map_err(|(e, carry)| {
-            self.carry = carry;
+            self.carry = *carry;
             format!("area {} town {} field {} dungeon {}: {e}", scene.area, scene.town, scene.field, scene.dungeon)
         })?;
         let mut a = AreaMode::enter(&self.iso, &self.archive.clone(), world, vm)?;
