@@ -64,10 +64,10 @@ use crate::town::{anm_pieces, object_morph};
 
 /// The executable's scroll statics (`crate::town::scroll_statics`).
 pub type Statics = [u32; piney_desktop::SCROLL_STATICS];
-/// gcmn's `EA_moveTex` scrolls, (u, v) a row (`SaveState::move_tex`).
+/// gcmn's `EA_moveTex` scrolls, (u, v) a row (`GcmnData::move_tex`).
 pub type MoveTexRows = [[u32; 2]; piney_desktop::MOVE_TEX_ROWS];
 
-/// The field drawing's function statics (`SaveState::field_ambient`):
+/// The field drawing's function statics (`MainMemory::field_ambient`):
 /// `DrawRain`'s, `DrawSteam`'s and TOBJ's, as words.
 pub type FieldStatics = [u32; piney_desktop::FIELD_AMBIENT];
 

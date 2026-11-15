@@ -920,7 +920,7 @@ each volume against `piney_data::area::world_man_init`.
 **`EA_moveTex02` and `04`-`07`** are `gcmn.prg`'s data. Each map's
 `MoveTexture` steps its rows there. They last from `ccSetupNewGame`'s load
 of GCMN.PRG to the next: from log in through every scene, until a game
-over or the desktop. `SaveState::move_tex` holds the seven rows
+over or the desktop. `GcmnData::move_tex` holds the seven rows
 (`evarea::scroll`). A new map takes its rows from there, and the area
 hands them back as it leaves; log in sets them to 0.
 

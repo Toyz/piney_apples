@@ -2625,7 +2625,7 @@ pub fn sim_field_rand(iso: &Path, words: Option<[i32; 3]>, n: i32, server: i32, 
         },
     };
     if let Some(code) = code {
-        state.field_rand = code.field_rand(state.field_rand);
+        state.main.field_rand = code.field_rand(state.main.field_rand);
     }
 }
 

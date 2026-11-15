@@ -351,8 +351,8 @@ mod tests {
             let mut ents = Entries::default();
             let mut f = crate::area::MapFrame {
                 st: &mut st,
-                statics: &mut save.scroll_statics,
-                signs: &mut save.town_signs,
+                statics: &mut save.main.scroll_statics,
+                signs: &mut save.gcmn.town_signs,
                 scene: &scene,
                 pos: crate::START_POS,
                 dirc: [0; 4],
@@ -376,7 +376,7 @@ mod tests {
     }
 
     /// Worklog 592: Mac Anu's signs are gcmn's `RT01ICONPOS`, drawn in
-    /// `SaveState::town_signs`. A second visit draws on from them: the four
+    /// `GcmnData::town_signs`. A second visit draws on from them: the four
     /// northern signs, placed on the first visit's north end, fade out where
     /// they stood on the south end. The file's rows (alpha 128, never
     /// placed), which a log in brings back, drop them at once.
@@ -400,13 +400,13 @@ mod tests {
             (icons, kept[0].unwrap())
         };
         let mut save = SaveState::fresh();
-        let (_, north) = visit(&mut save.town_signs, 5000.0);
+        let (_, north) = visit(&mut save.gcmn.town_signs, 5000.0);
         assert!(north.iter().all(|r| r.tmpx != -1 && r.alpha == 128), "every sign drawn: {north:?}");
-        let (fading, south) = visit(&mut save.town_signs, -5000.0);
+        let (fading, south) = visit(&mut save.gcmn.town_signs, -5000.0);
         assert_eq!(south.map(|r| r.alpha), [124, 124, 124, 124, 128, 128]);
         assert_eq!(fading, 12, "six signs' balloons and labels");
         save.load_gcmn();
-        let (fresh, south) = visit(&mut save.town_signs, -5000.0);
+        let (fresh, south) = visit(&mut save.gcmn.town_signs, -5000.0);
         assert_eq!(south.map(|r| r.alpha), [0, 0, 0, 0, 128, 128]);
         assert_eq!(fresh, 4, "only the two in view");
     }

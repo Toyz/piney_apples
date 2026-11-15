@@ -297,7 +297,7 @@ fn main() {
                 let (hack, server) = (n(8), n(9) as i32);
                 let centre = [n(10), n(11), 0, ONE];
                 let mut f = FieldArea::with_world(&archive, volume, params, hack, server, Some(centre)).unwrap();
-                f.take(&[0; piney_desktop::SCROLL_STATICS], None);
+                f.take(&[0; piney_desktop::SCROLL_STATICS], &piney_desktop::FIELD_AMBIENT_POWER_ON);
                 let init = init_count(&archive, volume, &f, params.seed, hack, centre);
                 let hum = f.take_made().contains(&MapEvent::SeLoopStart);
                 let made = f.core.field_rand.map_or(0, |r| r.count);

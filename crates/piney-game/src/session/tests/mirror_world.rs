@@ -432,7 +432,7 @@ fn the_mirror_worlds_scroll_carries_across_visits() {
         unreachable!()
     }
     assert_eq!(
-        w.world().state().move_tex[piney_world::story_map::move_tex::EA04],
+        w.world().state().gcmn.move_tex[piney_world::story_map::move_tex::EA04],
         left,
         "the town carries gcmn's data"
     );
@@ -450,7 +450,7 @@ fn the_mirror_worlds_scroll_carries_across_visits() {
     }
     let mut state = a.world().state_out();
     crate::session::log_in(&s.iso, &mut state, 0);
-    assert_eq!(state.move_tex, [[0; 2]; piney_desktop::MOVE_TEX_ROWS]);
+    assert_eq!(state.gcmn.move_tex, [[0; 2]; piney_desktop::MOVE_TEX_ROWS]);
 }
 
 /// Worklog 473: area 15's `EA_moveTex02` is gcmn's data too: Infection's
@@ -512,7 +512,7 @@ fn the_holy_grounds_scroll_carries_across_visits() {
     if !w.in_town() {
         panic!("{}", Mode::title(&s))
     }
-    assert_eq!(w.world().state().move_tex[scroll::EA02], left);
+    assert_eq!(w.world().state().gcmn.move_tex[scroll::EA02], left);
     let (again, _) = visit(&mut s);
     assert_eq!(again, left, "the second visit's scroll");
 }
@@ -541,7 +541,7 @@ fn dun_loireags_scrolls_carry_across_visits() {
     };
     // The live statics, where the town's map steps its pulse.
     let pulse = |s: &Session| match &s.stage {
-        Stage::Area(w) => w.world().state().scroll_statics[statics::TOWN02_PULSE],
+        Stage::Area(w) => w.world().state().main.scroll_statics[statics::TOWN02_PULSE],
         _ => panic!("{}", Mode::title(s)),
     };
     let left = town(&s).expect("Dun Loireag");
@@ -553,7 +553,7 @@ fn dun_loireags_scrolls_carry_across_visits() {
     if a.in_town() {
         panic!("{}", Mode::title(&s))
     }
-    let carried = a.world().state_out().scroll_statics;
+    let carried = a.world().state_out().main.scroll_statics;
     a.gate_out();
     a.vm_mut().unwrap().disable();
     let mut pad = Pad::default();
@@ -596,9 +596,9 @@ fn dun_loireags_scrolls_carry_across_visits() {
         Stage::Area(w) if w.in_town() => w.world().state_out(),
         _ => unreachable!(),
     };
-    let before = state.scroll_statics;
+    let before = state.main.scroll_statics;
     crate::session::log_in(&s.iso, &mut state, 0);
-    assert_eq!(state.scroll_statics, before, "log in leaves the executable's statics");
+    assert_eq!(state.main.scroll_statics, before, "log in leaves the executable's statics");
 }
 
 /// Worklog 592: Dun Loireag's signs (`RT02ICONPOS`) are gcmn's data, kept
@@ -614,7 +614,7 @@ fn dun_loireags_signs_carry_across_visits() {
     let Some((mut s, tables)) = in_dun_loireag() else { return };
     let slot = SignTable::Rt02.slot();
     let signs = |s: &Session| match &s.stage {
-        Stage::Area(w) => w.world().state().town_signs[slot],
+        Stage::Area(w) => w.world().state().gcmn.town_signs[slot],
         _ => panic!("{}", Mode::title(s)),
     };
     let in_town = |s: &Session| {
@@ -633,7 +633,7 @@ fn dun_loireags_signs_carry_across_visits() {
     if a.in_town() {
         panic!("{}", Mode::title(&s))
     }
-    let carried = a.world().state_out().town_signs[slot].expect("the field carries the signs");
+    let carried = a.world().state_out().gcmn.town_signs[slot].expect("the field carries the signs");
     assert_eq!(carried.map(|r| r.alpha), [0, 0, 128, 128, 128, 128], "{carried:?}");
     assert!(carried.iter().all(|r| r.tmpx != -1), "{carried:?}");
     a.gate_out();
@@ -659,5 +659,5 @@ fn dun_loireags_signs_carry_across_visits() {
         _ => panic!("{}", Mode::title(&s)),
     };
     crate::session::log_in(&s.iso, &mut state, 0);
-    assert_eq!(state.town_signs, [None; piney_desktop::SIGN_TABLES], "log in loads GCMN.PRG again");
+    assert_eq!(state.gcmn.town_signs, [None; piney_desktop::SIGN_TABLES], "log in loads GCMN.PRG again");
 }

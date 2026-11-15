@@ -245,10 +245,10 @@ pub struct TalkState {
 /// `ccRand()` as the menus draw it.
 pub enum MenuCc {
     /// The game's Mersenne Twister: [`crate::FieldUi`] loads it from
-    /// `SaveState::cc` (the town's or the area's, lent by the host) before
+    /// `MainMemory::cc` (the town's or the area's, lent by the host) before
     /// the task's frame and stores it back after.
     Game(CcRand),
-    /// A harness's numbers in its place; `SaveState::cc` is left alone.
+    /// A harness's numbers in its place; `MainMemory::cc` is left alone.
     Fixed(Box<dyn FnMut() -> i32 + Send>),
 }
 

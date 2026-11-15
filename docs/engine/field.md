@@ -375,7 +375,7 @@ shadow, the 2D smoke's masks; the effects' puffs (`effSmoke`), the sounds
 and the flash go out as `MapEvent`s. While the tasks sleep the last frame
 is drawn again, the haze and the lake sampling the picture afresh. The
 drawing's function statics (the thunder's timers, the steam's, the
-balloon's scrolls) live in `SaveState::field_ambient`, each system taking
+balloon's scrolls) live in `MainMemory::field_ambient`, each system taking
 and putting its own words; the scroll and the turns in the executable's
 statics (`scroll_statics::WORLD_BG`, `WORLD_BG_TURN`, the lake's
 `WORLD_LAKE`).

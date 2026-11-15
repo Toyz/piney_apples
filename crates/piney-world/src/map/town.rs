@@ -45,7 +45,7 @@ pub struct Racer {
 /// -1 never, and its fade). Only the class's `DrawMap` reads or writes
 /// one; the five are alike on every volume (INF gcmn 0x005d4ad0,
 /// 0x005d4e90, 0x005d52c0, 0x005d5570, 0x005d57c0). Their slots in
-/// `SaveState::town_signs` are in this order.
+/// `GcmnData::town_signs` are in this order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SignTable {
     Rt01,
@@ -67,7 +67,7 @@ impl SignTable {
         }
     }
 
-    /// Its slot in `SaveState::town_signs`.
+    /// Its slot in `GcmnData::town_signs`.
     pub const fn slot(self) -> usize {
         self as usize
     }
@@ -169,7 +169,7 @@ pub struct TownMap {
     pub spr: [Spr; 4],
     /// Its sign table as GCMN.PRG's file holds it: the signs until the
     /// first draw after a load. The draws write the live table, kept from
-    /// visit to visit in `SaveState::town_signs` ([`TownMap::draw`]).
+    /// visit to visit in `GcmnData::town_signs` ([`TownMap::draw`]).
     pub image: Signs,
     pub mapw: i32,
     pub maph: i32,
@@ -244,7 +244,7 @@ impl TownMap {
         self.places.get(spr as usize)
     }
 
-    /// The class's signs as `kept` (`SaveState::town_signs`) holds them.
+    /// The class's signs as `kept` (`GcmnData::town_signs`) holds them.
     pub fn signs(&self, kept: &TownSigns) -> Signs {
         kept[self.def.signs.slot()].unwrap_or(self.image)
     }

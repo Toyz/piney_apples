@@ -77,7 +77,7 @@ pub mod layer {
 }
 
 /// Where each class's `EA_moveTex` rows keep their scroll in
-/// `SaveState::move_tex`: gcmn's data, which lasts from `ccSetupNewGame`'s
+/// `GcmnData::move_tex`: gcmn's data, which lasts from `ccSetupNewGame`'s
 /// load of GCMN.PRG to the next, across visits.
 pub mod move_tex {
     /// `EA_moveTex02`'s two rows.
@@ -790,7 +790,7 @@ impl crate::area::AreaMap for StoryArea {
     }
 
     fn put(&self, out: &mut piney_desktop::SaveState) {
-        StoryArea::put(self, &mut out.scroll_statics, &mut out.move_tex);
+        StoryArea::put(self, &mut out.main.scroll_statics, &mut out.gcmn.move_tex);
     }
 
     /// The map's own scene (area 43's fly-over) while the tasks are awake,

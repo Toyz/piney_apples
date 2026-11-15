@@ -581,7 +581,7 @@ impl crate::area::AreaMap for DungeonArea {
     }
 
     fn put(&self, out: &mut piney_desktop::SaveState) {
-        DungeonArea::put(self, &mut out.scroll_statics);
+        DungeonArea::put(self, &mut out.main.scroll_statics);
     }
 
     /// `DUNGEON::Draw`: `MoveDoor` for the cell under the player (15 for

@@ -13,8 +13,8 @@ use super::*;
 #[test]
 fn event_314_plays_through_field_126() {
     let left = |st: &mut crate::start::Start| {
-        st.state.move_tex[0] = [5, 6];
-        st.state.town_signs[1] = Some(
+        st.state.gcmn.move_tex[0] = [5, 6];
+        st.state.gcmn.town_signs[1] = Some(
             [piney_data::tables::types::Iconpos {
                 x: 65,
                 y: 58,
@@ -45,7 +45,7 @@ fn event_314_plays_through_field_126() {
             let w = a.world();
             let empty = w.area().kind().story().is_some_and(|m| m.def == &piney_world::story_map::ending::ENDING);
             field = Some((f, w.world_man().event, empty));
-            gcmn = Some((w.state().move_tex, w.state().town_signs));
+            gcmn = Some((w.state().gcmn.move_tex, w.state().gcmn.town_signs));
         }
         if let Stage::Area(a) = &s.stage
             && !a.in_town()

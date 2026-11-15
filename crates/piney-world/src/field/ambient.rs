@@ -1,7 +1,7 @@
 //! What a field's weather and ambient systems share: `WORLD_MAN`'s
 //! weather and time ([`Weather`]), the frame they read ([`Env`]), the
 //! sprites they make ([`Eff`]) and the drawing's statics as the executable
-//! starts them ([`BOOT_STATICS`]). Each picture is its own system under
+//! starts them ([`BOOT_STATICS`], main memory's power-on value). Each picture is its own system under
 //! [`crate::systems`] (snow, smoke, steam, haze, lake, rain, thunder, fires,
 //! fireflies, TOBJ, BIRD), made by `WORLD::Init` (gcmn 0x005a4cd0) and
 //! `WORLD::Generate` (0x005a6da0) and drawn by `WORLD::Draw` (0x005a97b0) and
@@ -255,12 +255,9 @@ impl Eff {
     }
 }
 
-/// The drawing's function statics as the executable starts them, which
-/// live as long as the game does (the first `DrawRain` of the whole game
-/// seeds its thunder's count): `DrawRain`'s `tcnt` (unset), `tcnt2` 750,
-/// `secnt`, `seflag`; `DrawSteam`'s `life`, `sleep`, `step` 0.5, `num`,
-/// `pos`; TOBJ's cloth scrolls and what they last showed ([`statics`]).
-pub const BOOT_STATICS: FieldStatics = [0, 0, 750, 0, 0, 0, 0, 0x3f00_0000, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+/// The drawing's function statics as the executable starts them
+/// ([`piney_desktop::FIELD_AMBIENT_POWER_ON`]).
+pub const BOOT_STATICS: FieldStatics = piney_desktop::FIELD_AMBIENT_POWER_ON;
 
 /// Where each system's statics sit in [`FieldStatics`].
 pub mod statics {

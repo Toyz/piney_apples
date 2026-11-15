@@ -68,18 +68,33 @@ pub struct SaveState {
     /// `ccEvent.operateSet` (+0x778): the first operation the player tried
     /// since the events last cleared it, -1 for none; events wait on it.
     pub operate_set: i16,
+    /// Main's image and bss: power-on to power-off ([`MainMemory`]).
+    pub main: MainMemory,
+    /// GCMN.PRG's data: from one load of the overlay to the next
+    /// ([`GcmnData`]).
+    pub gcmn: GcmnData,
+}
+
+/// What the game keeps in main's own image and bss (its generators and
+/// the draws' function statics): set once at power-on (`_start` zeroes bss,
+/// INF main 0x00100008; the image holds the start values) and never reset.
+/// Nothing loads main again (`LoadExecPS2` and `ExecPS2` have no callers),
+/// and `ccThMother`'s soft reset (INF main 0x00167b18) re-Inits only the
+/// heap's `game`, `saveData` and `eventMng`, so a soft reset keeps it all.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MainMemory {
     /// newlib's `rand()` state (`*_impure_ptr + 168`): one generator for
     /// the whole game, from 1 at power-on; only the staff roll reseeds it
     /// (`ccThStaffRollCtrl`, desktop.prg 0x0041270c). Each mode draws from
     /// it and hands it on.
     pub rand: u64,
-    /// `lastRnd` (main 0x00378aec), `ccRandS`'s state: 0 at power-on and
-    /// never reset. Each scene's `ccInitRand` moves it on by the frames
-    /// since power-on, and a field's foods, fountains and gold goblins draw
-    /// from it.
+    /// `lastRnd` (INF main 0x00378aec, MUT 0x0038ba6c, OUT 0x00386e34, QUA
+    /// 0x00279734), `ccRandS`'s state and the only writer of it: 0 at
+    /// power-on. Each scene's `ccInitRand` moves it on by the frames since
+    /// power-on, and a field's foods, fountains and gold goblins draw from it.
     pub rand_s: u16,
-    /// `ccRand`'s state (`mt`, main 0x003ff400; `mti`, 0x00377fd0) as the
-    /// last scene left it: each set-up's `ccInitRand` makes it anew, and
+    /// `ccRand`'s state (`mt`, INF main 0x003ff400; `mti`, 0x00377fd0) as
+    /// the last scene left it: each set-up's `ccInitRand` makes it anew, and
     /// the desktop's staff roll draws on from it.
     pub cc: crate::staffroll::CcRand,
     /// `fieldrand`'s `seed` and `randcnt`: one stream for the whole game.
@@ -87,25 +102,50 @@ pub struct SaveState {
     /// generated field or a new dungeon, and the towns', fields', dungeons'
     /// and story maps' draws move it on; each mode hands it on.
     pub field_rand: piney_data::dungeon::Rng,
-    /// `gcmn.prg`'s `EA_moveTex` rows' scroll (u, v) as the story maps'
-    /// `MoveTexture` left it: overlay data, from `ccSetupNewGame`'s load of
-    /// GCMN.PRG (all 0) to the next ([`MOVE_TEX_ROWS`]).
-    pub move_tex: [[u32; 2]; MOVE_TEX_ROWS],
     /// The draws' scroll statics in the executable's own small data (the
     /// Root Towns' `DrawBG` and `Draw`, `EVENTAREAB0::DrawBG` and
     /// `EVENTAREAB8::DrawBG`, `DUNGEON`'s and `WORLD`'s, and the minimaps'
-    /// pulses): 0 at power-on and never set again, so each carries on
-    /// across visits, log ins and soft resets ([`SCROLL_STATICS`]).
+    /// pulses): 0 at power-on and never set again ([`SCROLL_STATICS`]).
     pub scroll_statics: [u32; SCROLL_STATICS],
     /// `WORLD`'s ambient drawing's function statics (rain, thunder, steam,
-    /// the balloon's cloth) as the last field left them: None until a field
-    /// has drawn, when the executable's own start values hold. piney-world's
-    /// `field_ambient::kept_words` lays them out ([`FIELD_AMBIENT`]).
-    pub field_ambient: Option<[u32; FIELD_AMBIENT]>,
-    /// `RT01ICONPOS` - `RT05ICONPOS`, gcmn.prg's data: each town class's
-    /// signs as its `DrawMap` left them since GCMN.PRG last loaded, None
-    /// while the file's own rows hold ([`TownSigns`]).
+    /// the balloon's cloth) as the last field left them, the executable's
+    /// start values ([`FIELD_AMBIENT_POWER_ON`]) before any field has
+    /// drawn. piney-world's `field::ambient::statics` lays them out.
+    pub field_ambient: [u32; FIELD_AMBIENT],
+}
+
+impl MainMemory {
+    /// As power-on leaves it.
+    pub fn power_on() -> MainMemory {
+        MainMemory {
+            rand: 1,
+            rand_s: 0,
+            cc: Default::default(),
+            field_rand: piney_data::dungeon::Rng::POWER_ON,
+            scroll_statics: [0; SCROLL_STATICS],
+            field_ambient: FIELD_AMBIENT_POWER_ON,
+        }
+    }
+}
+
+/// What GCMN.PRG's own data holds of the game's state, which lives from
+/// one load of the overlay to the next: `ccSetupNewGame` at log in and the
+/// scripts' `overlay 3` load it (worklog 592); a soft reset loads DEMO.PRG
+/// over the window and nothing reads these until the next log in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GcmnData {
+    /// The `EA_moveTex` rows' scroll (u, v) as the story maps'
+    /// `MoveTexture` left them ([`MOVE_TEX_ROWS`]).
+    pub move_tex: [[u32; 2]; MOVE_TEX_ROWS],
+    /// `RT01ICONPOS` - `RT05ICONPOS`: each town class's signs as its
+    /// `DrawMap` left them, None while the file's own rows hold
+    /// ([`TownSigns`]).
     pub town_signs: TownSigns,
+}
+
+impl GcmnData {
+    /// As the file holds it: the scrolls at 0, every town's signs its own.
+    pub const FILE: GcmnData = GcmnData { move_tex: [[0; 2]; MOVE_TEX_ROWS], town_signs: [None; SIGN_TABLES] };
 }
 
 /// One town's signs (`ICONPOS[6]`, 216 bytes).
@@ -124,8 +164,16 @@ pub const SIGN_TABLES: usize = 5;
 /// them).
 pub const SCROLL_STATICS: usize = 35;
 
-/// The words of a field's ambient statics ([`SaveState::field_ambient`]).
+/// The words of a field's ambient statics ([`MainMemory::field_ambient`]).
 pub const FIELD_AMBIENT: usize = 17;
+
+/// The ambient statics as the executable starts them, which live as long as
+/// the game does (the first `DrawRain` of the whole game seeds its
+/// thunder's count): `DrawRain`'s `tcnt` (unset), `tcnt2` 750, `secnt`,
+/// `seflag`; `DrawSteam`'s `life`, `sleep`, `step` 0.5, `num`, `pos`;
+/// TOBJ's cloth scrolls and what they last showed.
+pub const FIELD_AMBIENT_POWER_ON: [u32; FIELD_AMBIENT] =
+    [0, 0, 750, 0, 0, 0, 0, 0x3f00_0000, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
 /// The `EA_moveTex` rows gcmn holds: `EA_moveTex02`'s two, `04`, `05`,
 /// `06`, and `07`'s two (piney-world's `evarea::scroll` names them).
@@ -133,39 +181,21 @@ pub const MOVE_TEX_ROWS: usize = 7;
 
 impl SaveState {
     /// What memory holds across `ccThMother`'s soft reset, which boots
-    /// nothing again: `rand()`, `fieldrand`, gcmn's scrolls and signs
-    /// (until the next log in loads GCMN.PRG) and the executable's statics.
+    /// nothing again: main's memory whole, and gcmn's data (nothing reads
+    /// it before the next log in loads GCMN.PRG).
     pub fn carry_memory(&mut self, from: &SaveState) {
-        self.rand = from.rand;
-        self.field_rand = from.field_rand;
-        self.move_tex = from.move_tex;
-        self.scroll_statics = from.scroll_statics;
-        self.field_ambient = from.field_ambient;
-        self.town_signs = from.town_signs;
+        self.main = from.main.clone();
+        self.gcmn = from.gcmn;
     }
 
     /// GCMN.PRG loaded again (`ccSetupNewGame` at log in, or an event's
-    /// `overlay 3`): gcmn's data as the file holds it, the story maps'
-    /// scrolls at 0 and every town's signs the file's own.
+    /// `overlay 3`): gcmn's data as the file holds it.
     pub fn load_gcmn(&mut self) {
-        self.move_tex = [[0; 2]; MOVE_TEX_ROWS];
-        self.town_signs = [None; SIGN_TABLES];
+        self.gcmn = GcmnData::FILE;
     }
 
     pub fn new(save: SaveData) -> Self {
-        SaveState {
-            save,
-            operate: 0,
-            operate_set: -1,
-            rand: 1,
-            rand_s: 0,
-            cc: Default::default(),
-            field_rand: piney_data::dungeon::Rng::POWER_ON,
-            move_tex: [[0; 2]; MOVE_TEX_ROWS],
-            scroll_statics: [0; SCROLL_STATICS],
-            field_ambient: None,
-            town_signs: [None; SIGN_TABLES],
-        }
+        SaveState { save, operate: 0, operate_set: -1, main: MainMemory::power_on(), gcmn: GcmnData::FILE }
     }
 
     /// The save the port starts from when it does not boot through the
@@ -262,23 +292,27 @@ impl SaveState {
 mod tests {
     use super::*;
 
-    /// The soft reset keeps what memory holds and nothing of the save.
+    /// The soft reset keeps main's memory and gcmn's data whole (the
+    /// generators `lastRnd` and `ccRand` too) and nothing of the save or
+    /// eventMng.
     #[test]
     fn a_soft_reset_carries_memory() {
         let mut old = SaveState::fresh();
-        old.rand = 77;
-        old.field_rand = piney_data::dungeon::Rng { seed: 5, count: 9 };
-        old.move_tex[3] = [1, 2];
-        old.scroll_statics[6] = 0x3f00_0000;
-        old.town_signs[1] = Some([sign(40); 6]);
+        old.main.rand = 77;
+        old.main.rand_s = 0x1234;
+        old.main.cc.mti = 3;
+        old.main.cc.mt[0] = 0xdead;
+        old.main.field_rand = piney_data::dungeon::Rng { seed: 5, count: 9 };
+        old.main.field_ambient[2] = 12;
+        old.gcmn.move_tex[3] = [1, 2];
+        old.main.scroll_statics[6] = 0x3f00_0000;
+        old.gcmn.town_signs[1] = Some([sign(40); 6]);
         old.save.set_u8(0, 0x5a);
+        old.operate = 5;
         let mut new = SaveState::fresh();
         new.carry_memory(&old);
-        assert_eq!(
-            (new.rand, new.field_rand, new.move_tex, new.scroll_statics, new.town_signs),
-            (77, old.field_rand, old.move_tex, old.scroll_statics, old.town_signs)
-        );
-        assert_eq!(new.save, SaveState::fresh().save);
+        assert_eq!((&new.main, new.gcmn), (&old.main, old.gcmn));
+        assert_eq!((&new.save, new.operate), (&SaveState::fresh().save, 0));
     }
 
     fn sign(alpha: i32) -> piney_data::tables::types::Iconpos {
@@ -300,12 +334,12 @@ mod tests {
     #[test]
     fn loading_gcmn_brings_back_its_data() {
         let mut s = SaveState::fresh();
-        s.move_tex[0] = [3, 4];
-        s.town_signs[4] = Some([sign(12); 6]);
-        s.scroll_statics[2] = 9;
+        s.gcmn.move_tex[0] = [3, 4];
+        s.gcmn.town_signs[4] = Some([sign(12); 6]);
+        s.main.scroll_statics[2] = 9;
         s.load_gcmn();
-        assert_eq!((s.move_tex, s.town_signs), ([[0; 2]; MOVE_TEX_ROWS], [None; SIGN_TABLES]));
-        assert_eq!(s.scroll_statics[2], 9);
+        assert_eq!(s.gcmn, GcmnData::FILE);
+        assert_eq!(s.main.scroll_statics[2], 9);
     }
 
     #[test]

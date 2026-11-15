@@ -48,7 +48,8 @@ use piney_draw::Frame;
 use piney_input::Pad;
 
 pub use save::{
-    FIELD_AMBIENT, InitText, MOVE_TEX_ROWS, MailState, SCROLL_STATICS, SIGN_TABLES, SaveState, Signs, TownSigns,
+    FIELD_AMBIENT, FIELD_AMBIENT_POWER_ON, GcmnData, InitText, MOVE_TEX_ROWS, MailState, MainMemory, SCROLL_STATICS,
+    SIGN_TABLES, SaveState, Signs, TownSigns,
 };
 
 use crate::acces::Accessory;
@@ -287,13 +288,13 @@ impl Desktop {
     /// ([`staffroll`]): the controller over the volume's staff roll,
     /// `srand` of the frame count, the save's two names for `#0` and `#1`,
     /// and `ccBgmPlay(1)`. `ccRand` draws on from where the last scene
-    /// left it ([`SaveState::cc`]).
+    /// left it ([`MainMemory::cc`]).
     pub fn start_staff_roll(&mut self) -> piney_data::Result<()> {
         let tables = piney_data::tables::staffroll::of(self.assets.volume);
         let b = self.save.save.bytes();
         let name = |at: usize| -> Vec<u8> { b[at..at + 24].iter().take_while(|&&c| c != 0).copied().collect() };
         let names = (name(piney_data::save::offset::PL_NAME), name(piney_data::save::offset::PL_REAL_NAME));
-        let ctrl = staffroll::StaffRoll::new(tables, self.count, self.save.cc.clone(), names);
+        let ctrl = staffroll::StaffRoll::new(tables, self.count, self.save.main.cc.clone(), names);
         self.staff_roll = Some(StaffRollTask { ctrl, wait: 3, picture: None });
         self.requests.push(Request::BgmStream(1));
         Ok(())
@@ -356,7 +357,7 @@ impl Desktop {
         if t.ctrl.done {
             self.requests.push(Request::BgmStreamStop);
             // Its `srand` reseeded the game's one `rand()`.
-            self.save.rand = t.ctrl.rand.0;
+            self.save.main.rand = t.ctrl.rand.0;
             self.staff_roll = None;
             return;
         }

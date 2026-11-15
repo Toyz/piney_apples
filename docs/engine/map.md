@@ -530,7 +530,7 @@ The `DungeonArea` slots carry the room's size, and `delete_room` is
 `DeleteRoom`.
 
 No map holds its pulse. The seven statics are slots of
-`SaveState::scroll_statics` (`town::scroll_statics::TOWN01_PULSE` ..
+`MainMemory::scroll_statics` (`town::scroll_statics::TOWN01_PULSE` ..
 `TOWN05_PULSE`, the town's by its `MinimapDef::pulse`, `WORLD_PULSE`,
 `DUNGEON_PULSE`), the memory each mode hands the next and the soft reset
 keeps (`carry_memory`), 0 at power-on. Each draw takes its own as `r`;
@@ -539,7 +539,7 @@ world's live statics, so a pulse steps where it stands and runs on
 across every area, visit and log in, as the game's.
 
 No town map holds its signs either. The five tables are
-`SaveState::town_signs`, a slot per class (`map::town::SignTable`, the
+`GcmnData::town_signs`, a slot per class (`map::town::SignTable`, the
 def's `MinimapDef::signs`), each None while GCMN.PRG's own rows hold;
 `TownMap::image` is those rows, from the build's `town_icons`.
 `TownMap::draw` draws in the frame's `MapFrame::signs` (the world's

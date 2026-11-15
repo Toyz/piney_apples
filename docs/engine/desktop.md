@@ -1174,7 +1174,7 @@ Each frame `Main` runs one phase:
   `Desktop::start_staff_roll` the task. Its `srand` takes `ccSys.count`,
   which the session hands the desktop each frame (`Desktop::set_count`:
   the frames since power-on, so the cursor blink's phase follows them
-  too). Its `ccRand` is the one the last scene left (`SaveState::cc`):
+  too). Its `ccRand` is the one the last scene left (`MainMemory::cc`):
   nothing in the desktop seeds it ([battle.md](battle.md#rng)). piney-game's `ending_save.rs`
   plays event 31 through the roll: `the_staff_roll_runs_at_the_music_s_pace`
   and `the_staff_roll_plays_over_no_desktop_theme`.

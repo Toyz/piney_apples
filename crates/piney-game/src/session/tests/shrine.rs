@@ -1441,7 +1441,7 @@ fn open_an_object(as_obj: Option<AsObject>, rand: ObjRand, mut each: impl FnMut(
                 _ => None,
             });
             if (34..=39).contains(&a.ui().menu_type()) && run.rand_at_open.is_none() {
-                run.rand_at_open = Some(a.world().state_out().rand);
+                run.rand_at_open = Some(a.world().state_out().main.rand);
                 if let ObjRand::SetAtOpen(r) = rand {
                     a.world_mut().set_rand(r);
                 }
@@ -2088,7 +2088,7 @@ fn a_rooms_menu_is_made_anew_after_its_passes() {
         if w.phase() == piney_world::Phase::Play(2) {
             first_disp.push(c.panel_alpha);
         }
-        last = Some(w.state_out().rand);
+        last = Some(w.state_out().main.rand);
     }
     eprintln!("rooms {rooms:?} starts {starts:?} first Disp {first_disp:?}");
     assert!(starts.len() >= 2, "a room changed: {rooms:?}");

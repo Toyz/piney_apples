@@ -180,7 +180,7 @@ pub(crate) fn log_in(iso: &std::path::Path, state: &mut SaveState, frames: u32) 
         let tables = piney_data::area::AreaTables::of(v);
         let flag71 = piney_data::area::flag71(&state.save);
         let count = frames.wrapping_add(NEW_GAME_FRAMES);
-        state.field_rand = piney_data::area::world_man_init(tables, count, server, flag71);
+        state.main.field_rand = piney_data::area::world_man_init(tables, count, server, flag71);
         piney_fieldui::newgame::setup_new_game(state, &mut disc).map_err(|e| e.to_string())
     });
     if let Err(e) = done {
@@ -502,9 +502,9 @@ impl Session {
     fn restock(&mut self, state: &mut SaveState) {
         match crate::open_disc(&self.iso).and_then(|mut d| d.volume()) {
             Ok(v) => {
-                let mut rand = piney_world::Rand(state.rand);
+                let mut rand = piney_world::Rand(state.main.rand);
                 self.scene.restock().apply(&mut state.save, v, self.scene.server, &mut rand);
-                state.rand = rand.0;
+                state.main.rand = rand.0;
             }
             Err(e) => tracing::warn!("the restock: {e}"),
         }
@@ -1317,7 +1317,7 @@ impl Session {
                             break 'title frame;
                         }
                         None => {
-                            t.state.rand = p.rand();
+                            t.state.main.rand = p.rand();
                             t.stream = None;
                         }
                     }
@@ -8733,7 +8733,8 @@ mod area15 {
     /// (`compulsionGameOver`): the next frame `ccThGameCtrl` signals it,
     /// then `ccSndGameOver`, `ccThGameOver`'s noise and the television
     /// switching off (sound 90), the field's tasks gone, the GAME OVER clip,
-    /// and the soft reset to the title.
+    /// and the soft reset to the title, which keeps main's memory: the title
+    /// holds `lastRnd` and `ccRand` as the field's last frame left them.
     #[test]
     fn a_game_over_ends_at_the_title() {
         let Some((iso, archive)) = disc() else { return };
@@ -8747,6 +8748,7 @@ mod area15 {
         a.world_mut().compulsion_game_over = true;
         let (mut sound, mut tv, mut title_at) = (None, None, None);
         let mut pad = Pad::default();
+        let mut main = None;
         for f in 0..1500u32 {
             pad.read(&Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() });
             s.step(&pad);
@@ -8757,9 +8759,16 @@ mod area15 {
                     _ => {}
                 }
             }
-            if matches!(s.stage, Stage::Title(_)) {
-                title_at = Some(f);
-                break;
+            match &s.stage {
+                Stage::Area(a) => main = Some(a.world().state_out().main),
+                Stage::Title(t) => {
+                    let main = main.as_ref().expect("the field's memory");
+                    assert_ne!(main.rand_s, 0, "ccInitRand moved lastRnd on");
+                    assert_eq!((t.state.main.rand_s, &t.state.main.cc), (main.rand_s, &main.cc));
+                    title_at = Some(f);
+                    break;
+                }
+                _ => {}
             }
         }
         eprintln!("game over: sound {sound:?}, the TV off {tv:?}, the title {title_at:?}");

@@ -429,7 +429,7 @@ impl FieldUi {
     /// is `game.server` in a town, None elsewhere).
     pub fn menu_task_started(&mut self, save: &mut SaveState, party: [i32; 3], town_server: Option<i32>) {
         let mut rng = std::mem::take(&mut self.ctrl.rng);
-        rng.load(save.rand);
+        rng.load(save.main.rand);
         let old = std::mem::replace(&mut self.ctrl, MenuCtrl::with_rand(&self.texts, rng));
         self.ctrl.keep(old);
         self.ctrl.count_pg_adults(self.texts.volume, &save.save, town_server);
@@ -437,7 +437,7 @@ impl FieldUi {
         self.draws.clear();
         self.held = None;
         if let Some(r) = self.ctrl.rng.state() {
-            save.rand = r;
+            save.main.rand = r;
         }
         let plcol = save.save.u8(piney_data::save::offset::PLCOL) != 0;
         for (slot, id) in party.into_iter().enumerate().filter(|&(_, id)| id >= 0) {
@@ -460,8 +460,8 @@ impl FieldUi {
     fn run(&mut self, pad: &Pad, world: &World, save: &mut SaveState, count: u32) {
         // ccThSaveSys (priority 20) before ccThMenu (34).
         menus::record::save_sys_task(&mut self.ctrl.talk.record, &save.save);
-        self.ctrl.rng.load(save.rand);
-        self.ctrl.talk.load_cc(&save.cc);
+        self.ctrl.rng.load(save.main.rand);
+        self.ctrl.talk.load_cc(&save.main.cc);
         let mut x = ctrl::Ctx {
             pad,
             world: world.clone(),
@@ -482,9 +482,9 @@ impl FieldUi {
             self.ctrl.book = Some(b);
         }
         if let Some(r) = self.ctrl.rng.state() {
-            x.save.rand = r;
+            x.save.main.rand = r;
         }
-        self.ctrl.talk.store_cc(&mut x.save.cc);
+        self.ctrl.talk.store_cc(&mut x.save.main.cc);
         // Stopped inside ccUseItemRequest: the rest of the frame runs on
         // the answer, with the world as the frame left it.
         self.held = self.ctrl.item_asked().then_some((x.world, x.target, x.target_prev));
@@ -631,8 +631,8 @@ impl FieldUi {
     ) {
         let Some((world, target, target_prev)) = self.held.take() else { return };
         self.ctrl.answer_item(steps);
-        self.ctrl.rng.load(save.rand);
-        self.ctrl.talk.load_cc(&save.cc);
+        self.ctrl.rng.load(save.main.rand);
+        self.ctrl.talk.load_cc(&save.main.cc);
         let mut x = ctrl::Ctx {
             pad,
             world,
@@ -647,9 +647,9 @@ impl FieldUi {
         };
         self.draws = self.ctrl.item_frame(&mut x);
         if let Some(r) = self.ctrl.rng.state() {
-            save.rand = r;
+            save.main.rand = r;
         }
-        self.ctrl.talk.store_cc(&mut save.cc);
+        self.ctrl.talk.store_cc(&mut save.main.cc);
         if let Some(ctx) = ctx {
             let faces = self.ctrl.face_tex;
             render::draw(&self.draws, &self.textures, &self.fonts, &save.names(), &faces, ctx, self.hud_scale);
@@ -918,16 +918,16 @@ mod tests {
             0
         });
         assert!(n > 0, "the bands draw");
-        save.rand = 0x1234_5678;
+        save.main.rand = 0x1234_5678;
         ui.menu_task_started(&mut save, [-1; 3], None);
         let mut want = Rand(0x1234_5678);
         (0..n).for_each(|_| {
             want.rand();
         });
-        assert_eq!(save.rand, want.0, "{n} draws");
+        assert_eq!(save.main.rand, want.0, "{n} draws");
         ui.ctrl.rng = MenuRand::Fixed(Box::new(|| 0));
         ui.menu_task_started(&mut save, [-1; 3], None);
-        assert_eq!(save.rand, want.0, "a fixed source leaves the save's");
+        assert_eq!(save.main.rand, want.0, "a fixed source leaves the save's");
     }
 
     /// A room's `ccSetupGameCtrl` deletes the menu task and starts a new

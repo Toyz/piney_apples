@@ -76,9 +76,12 @@ against piney-battle's `rand::init_rand`.
 The port counts the frames as the session steps (`Session::sys_frames`) and
 hands the count to each scene (`piney_world::Arrival`): the count the
 set-up's `ccInitRand` step will see, the fade's ten frames and the hold's
-two on. `SaveState` carries `lastRnd` and `ccRand` from mode to mode. Until
-worklog 386 a field's or dungeon's `ccRand` began each scene from the bare
-seed, and `lastRnd` from 0.
+two on. `SaveState`'s main memory (`MainMemory`) carries `lastRnd` and
+`ccRand` from mode to mode and through the soft reset, which re-Inits only
+the heap's `game`, `saveData` and `eventMng` (`ccThMother`, main
+0x00167b18). Until worklog 386 a field's or dungeon's `ccRand` began each
+scene from the bare seed, and `lastRnd` from 0; until worklog 604 a soft
+reset started both again from power-on's.
 
 ## Targets and areas
 

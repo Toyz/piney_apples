@@ -62,7 +62,7 @@ nothing in play reseeds (`srand`'s one caller is the staff roll). So:
 So what a breakable or a box gives depends on everything drawn before it
 since power-on: how long Kite stood, the party's lines, the rooms entered.
 The port's `MenuRand::Game` is that generator: `FieldUi` loads it from
-`SaveState::rand` before the task's frame and stores it back after.
+`MainMemory::rand` before the task's frame and stores it back after.
 The world modes hand over their live state (`with_live_state`), and
 `FieldUi::menu_task_started` draws the noise's bands where the set-up
 starts the tasks (issue #52, worklogs 383 and 384). `MenuRand::Fixed` is
@@ -2816,7 +2816,7 @@ with the dog's voice group (`inu0VoiceTbl`-`inu3VoiceTbl`, groups -13 to
 the greeting and cancel, Talk with each `talkNum`, the target lost under
 the list and no target. The game draws `talkNum` from `ccRand` (the
 town's Mersenne Twister, which the walking PCs draw too). The town lends it
-to the menus as `SaveState::cc` (`World::with_live_state`), and `FieldUi`
+to the menus as `MainMemory::cc` (`World::with_live_state`), and `FieldUi`
 loads it before the frame and stores it after (`TalkState::cc_rand`); the
 harness gives a fixed source the same values as `rand()`. Before worklog
 386 the menu drew newlib's sequence from 1, made anew with each visit.

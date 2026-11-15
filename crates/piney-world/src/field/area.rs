@@ -141,9 +141,9 @@ pub struct FieldArea {
 
 impl FieldArea {
     /// What outlives the field, into its systems: the executable's
-    /// statics, and the drawing's (the executable's own before any field).
-    pub fn take(&mut self, statics: &Statics, field: Option<&FieldStatics>) {
-        self.statics = field.copied().unwrap_or(BOOT_STATICS);
+    /// statics, and the drawing's.
+    pub fn take(&mut self, statics: &Statics, field: &FieldStatics) {
+        self.statics = *field;
         let carried = Carried { statics, move_tex: None, field: Some(&self.statics) };
         self.systems.take(&carried);
     }
@@ -993,7 +993,7 @@ impl crate::area::AreaMap for FieldArea {
     }
 
     fn put(&self, out: &mut piney_desktop::SaveState) {
-        out.field_ambient = Some(FieldArea::put(self, &mut out.scroll_statics));
+        out.main.field_ambient = FieldArea::put(self, &mut out.main.scroll_statics);
     }
 
     /// `WORLD::Draw` and `DrawEffect`: the ground and objects round the
@@ -1211,7 +1211,7 @@ mod tests {
         let mut f = FieldArea::with_world(&archive, Volume::Inf, params, 2, 0, None).unwrap();
         assert_eq!(f.systems().get::<Tobj>().and_then(|t| t.tobj.as_ref()).map(|t| t.server), Some(0));
         assert_eq!(f.take_made(), [MapEvent::SeLoopStart]);
-        f.take(&[0; piney_desktop::SCROLL_STATICS], None);
+        f.take(&[0; piney_desktop::SCROLL_STATICS], &BOOT_STATICS);
         let player = [24000f32.to_bits(), 24000f32.to_bits(), 0, 1f32.to_bits()];
         f.core.hits.center = [player[0], player[1]];
         let mut cc = piney_battle::rand::Genrand::default();

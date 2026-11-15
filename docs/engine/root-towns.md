@@ -200,7 +200,7 @@ the lakes' `DrawBG` `v$8917` and `WORLD::DrawBG`'s sky `v$4519`, and
 for the minimaps' arrow pulses, each town's `DrawMap` `r$` among them
 ([map](map.md#the-arrows-pulses)).
 
-The port keeps them in `SaveState::scroll_statics`
+The port keeps them in `MainMemory::scroll_statics`
 (`town::scroll_statics` names the slots). Each town, arena, dungeon and
 field takes them as it is made and hands them back as it is left (a
 town or story map through each system's `take` and `put`: its `Scrolls`
@@ -212,7 +212,7 @@ in the world's own, `MapFrame::statics`);
 
 A town map's signs are not such statics: `RT01ICONPOS` - `RT05ICONPOS`
 are GCMN.PRG's data, kept from visit to visit only until GCMN.PRG loads
-again, at log in or an event's `overlay 3` (`SaveState::town_signs`;
+again, at log in or an event's `overlay 3` (`GcmnData::town_signs`;
 [map](map.md#the-sign-tables), worklog 592).
 
 ## Unknown

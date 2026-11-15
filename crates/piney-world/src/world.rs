@@ -354,7 +354,7 @@ impl World {
         requests: Vec<Request>,
     ) -> World {
         // ccInitRand with no frames counted yet ([`World::init_rand`]).
-        combat.rnds = save.rand_s;
+        combat.rnds = save.main.rand_s;
         combat.cc = piney_battle::rand::init_rand(0, &mut combat.rnds);
         World {
             save,
@@ -480,7 +480,7 @@ impl World {
         // the frames since power-on, and ccRandS moved on as far. A story
         // map's constructor (EVENTAREAB8's rocks) draws from it first.
         let rand_count = at.rand_count();
-        let mut cc = piney_battle::rand::init_rand(rand_count, &mut save.rand_s);
+        let mut cc = piney_battle::rand::init_rand(rand_count, &mut save.main.rand_s);
         let mut story = if scene.area == kind::FIELD {
             let mut env = crate::story_map::MapEnv {
                 archive: &archive,
@@ -491,9 +491,9 @@ impl World {
                 server: scene.server,
                 save: &save.save,
                 event_start: world_man.event_start,
-                field_rand: save.field_rand,
-                move_tex: save.move_tex,
-                scroll_statics: save.scroll_statics,
+                field_rand: save.main.field_rand,
+                move_tex: save.gcmn.move_tex,
+                scroll_statics: save.main.scroll_statics,
                 def_se,
                 kept: kept_map,
                 cc: &mut cc,
@@ -509,7 +509,7 @@ impl World {
                 let mut params = world_man.field_params();
                 params.event = scene.field.max(0);
                 let mut field = FieldArea::with_world(&archive, volume, params, world_man.hack, scene.server, None)?;
-                field.take(&save.scroll_statics, save.field_ambient.as_ref());
+                field.take(&save.main.scroll_statics, &save.main.field_ambient);
                 Box::new(field)
             }
             kind::DUNGEON => {
@@ -528,7 +528,8 @@ impl World {
                         // dungeon already made (MUT main 0x001b5d40,
                         // 0x001b5d9c) and zeroes randcnt: its draws go on
                         // from the game's stream.
-                        d.core.field_rand = Some(piney_data::dungeon::Rng { seed: save.field_rand.seed, count: 0 });
+                        d.core.field_rand =
+                            Some(piney_data::dungeon::Rng { seed: save.main.field_rand.seed, count: 0 });
                         // Back up from a field type 4 area's second dungeon.
                         if world_man.no_field()
                             && scene.dungeon_prev == 1
@@ -548,7 +549,7 @@ impl World {
                     )?),
                 };
                 let mut d = d;
-                d.take(&save.scroll_statics);
+                d.take(&save.main.scroll_statics);
                 d.settle(&mut cc);
                 d
             }
@@ -562,9 +563,9 @@ impl World {
             Some((w, _)) => KiteModel::read_armed(&archive, &w)?,
             None => KiteModel::read(&archive)?,
         };
-        let mut combat = Combat::new(data.clone(), save.rand);
+        let mut combat = Combat::new(data.clone(), save.main.rand);
         combat.cc = cc;
-        combat.rnds = save.rand_s;
+        combat.rnds = save.main.rand_s;
         // The looks the entry control's enemies and portals may take: the
         // rows ccRegisterDifficultyEnemy registers (with their drained
         // forms) and the magic portal.
@@ -1178,7 +1179,7 @@ impl World {
     /// The area, the executable's statics and gcmn's sign tables, for its
     /// minimap's frame ([`crate::area::MapFrame::statics`], `signs`).
     pub fn map_parts(&mut self) -> (&mut dyn AreaMap, &mut crate::systems::Statics, &mut piney_desktop::TownSigns) {
-        (&mut *self.area, &mut self.save.scroll_statics, &mut self.save.town_signs)
+        (&mut *self.area, &mut self.save.main.scroll_statics, &mut self.save.gcmn.town_signs)
     }
 
     /// `WORLD_MAN.specialRoom` (+0x160): the dungeon's (0 in a story
@@ -1208,10 +1209,11 @@ impl World {
     /// The state the next mode takes: the save, with `rand()` as the area
     /// left it.
     pub fn state_out(&self) -> SaveState {
-        let mut out = SaveState { rand: self.combat.rand.0, rand_s: self.combat.rnds, ..self.save.clone() };
-        crate::mt::put(&self.combat.cc, &mut out.cc);
+        let mut out = self.save.clone();
+        (out.main.rand, out.main.rand_s) = (self.combat.rand.0, self.combat.rnds);
+        crate::mt::put(&self.combat.cc, &mut out.main.cc);
         if let Some(r) = self.field_rand() {
-            out.field_rand = r;
+            out.main.field_rand = r;
         }
         self.area.put(&mut out);
         out
@@ -1229,11 +1231,11 @@ impl World {
     /// one the save carries.
     pub fn set_field_seed(&mut self, seed: u32) {
         let core = self.area.core_mut();
-        let r = core.field_rand.unwrap_or(self.save.field_rand);
+        let r = core.field_rand.unwrap_or(self.save.main.field_rand);
         let r = piney_data::dungeon::Rng { seed, count: r.count.wrapping_add(13) };
         match core.field_rand.as_mut() {
             Some(f) => *f = r,
-            None => self.save.field_rand = r,
+            None => self.save.main.field_rand = r,
         }
     }
 
@@ -1251,11 +1253,11 @@ impl World {
     /// tasks left them, for a task beside them that draws from them too
     /// (the menus); what `f` drew stays drawn.
     pub fn with_live_state<R>(&mut self, f: impl FnOnce(&mut SaveState) -> R) -> R {
-        self.save.rand = self.combat.rand.0;
-        crate::mt::put(&self.combat.cc, &mut self.save.cc);
+        self.save.main.rand = self.combat.rand.0;
+        crate::mt::put(&self.combat.cc, &mut self.save.main.cc);
         let r = f(&mut self.save);
-        self.combat.rand.0 = self.save.rand;
-        crate::mt::take(&mut self.combat.cc, &self.save.cc);
+        self.combat.rand.0 = self.save.main.rand;
+        crate::mt::take(&mut self.combat.cc, &self.save.main.cc);
         r
     }
 

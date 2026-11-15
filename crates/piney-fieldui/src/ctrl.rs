@@ -32,10 +32,10 @@ pub const SILENT_OPEN: [i16; 6] = [75, 78, 80, 83, 84, 85];
 /// The menu's `rand()` (newlib's, main 0x00133a38).
 pub enum MenuRand {
     /// The game's one generator: [`crate::FieldUi`] loads it from
-    /// `SaveState::rand` before the task's frame and stores it back after,
+    /// `MainMemory::rand` before the task's frame and stores it back after,
     /// so the menus draw on from where the field's other tasks left it.
     Game(Rand),
-    /// A harness's numbers in its place; `SaveState::rand` is left alone.
+    /// A harness's numbers in its place; `MainMemory::rand` is left alone.
     Fixed(Box<dyn FnMut() -> i32>),
 }
 

@@ -274,7 +274,7 @@ impl WaterZero {
     }
 }
 
-/// Where each draw's scroll statics sit in `SaveState::scroll_statics`:
+/// Where each draw's scroll statics sit in `MainMemory::scroll_statics`:
 /// statics of the executable's own small data (INF names; 0 at power-on),
 /// which no load sets again (docs/engine/root-towns.md).
 pub mod scroll_statics {
@@ -588,9 +588,9 @@ impl AreaMap for Town {
     /// `fieldrand` as the draws leave it, and the scroll statics.
     fn put(&self, out: &mut piney_desktop::SaveState) {
         if let Some(r) = self.field_rand() {
-            out.field_rand = r;
+            out.main.field_rand = r;
         }
-        self.put_statics(&mut out.scroll_statics);
+        self.put_statics(&mut out.main.scroll_statics);
     }
 
     /// `ROOTTOWN0n::Draw`: its def's steps, its pieces painted, its

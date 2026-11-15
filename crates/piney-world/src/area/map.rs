@@ -84,10 +84,10 @@ pub struct EnterCx<'a> {
 /// `DrawMap`, `ROOTTOWN0n::DrawMap`) after `ccThMenu` set its alpha.
 pub struct MapFrame<'a> {
     pub st: &'a mut MapState,
-    /// The executable's statics (`SaveState::scroll_statics`), where each
+    /// The executable's statics (`MainMemory::scroll_statics`), where each
     /// draw's arrow pulse lives from power-on: the draw steps its own.
     pub statics: &'a mut crate::systems::Statics,
-    /// gcmn's sign tables (`SaveState::town_signs`), which a town's
+    /// gcmn's sign tables (`GcmnData::town_signs`), which a town's
     /// `DrawMap` draws in place.
     pub signs: &'a mut piney_desktop::TownSigns,
     pub scene: &'a Scene,

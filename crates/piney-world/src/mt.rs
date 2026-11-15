@@ -8,7 +8,7 @@ use piney_battle::rand::Genrand;
 use piney_desktop::staffroll::CcRand;
 
 /// The battle's `ccRand` into the save's form `c`, in place (a host lends
-/// it to the menus through `SaveState::cc`).
+/// it to the menus through `MainMemory::cc`).
 pub fn put(g: &Genrand, c: &mut CcRand) {
     *c.mt = g.mt;
     c.mti = g.mti as usize;

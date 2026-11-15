@@ -334,7 +334,7 @@ fn the_staff_roll_draws_from_the_frames_and_the_last_scenes_ccrand() {
     // As a field's set-up would leave it, some draws on.
     let mut left = CcRand::seeded(4352);
     (0..1000).for_each(|_| _ = left.rand());
-    start.state.cc = left.clone();
+    start.state.main.cc = left.clone();
     let s = Session::resume(iso, archive, Some(empty_card()), start.state, start.vm, start.at).unwrap();
     let mut p = Player::new(s);
     p.play_to_staff_roll();

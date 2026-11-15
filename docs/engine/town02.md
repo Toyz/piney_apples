@@ -210,7 +210,7 @@ start). `EVENTAREA04`-`07`, `EVENTAREAB8` and `ROOTTOWN04` use the class
 too. `fieldrand`'s `seed` is a global: `WORLD_MAN::Init` (main 0x0019ccb0)
 seeds it with the frame count and the area words it picks, and every
 field and dungeon since reseeds it; the executable holds 13. The port
-keeps it as one stream in `SaveState::field_rand` (worklog 473,
+keeps it as one stream in `MainMemory::field_rand` (worklog 473,
 docs/engine/evarea.md).
 
 ## LENSFLARE
@@ -488,7 +488,7 @@ worklog 481). The field's heat haze and its lake's mirror take the same
 128 x 128 copy (`WORLD` +0x53bc, made in `WORLD::Init` and `Generate`:
 `tw` and `th` 7, 32 bits). The clouds draw on from the game's
 `fieldrand` as the scene before left it (`Town::open_with`); the scrolls
-go on from where the last visit left them (`SaveState::scroll_statics`,
+go on from where the last visit left them (`MainMemory::scroll_statics`,
 worklog 474).
 
 ## Checks
