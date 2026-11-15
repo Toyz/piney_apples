@@ -17,6 +17,7 @@ use piney_desktop::{InitText, SaveState};
 use piney_draw::Frame;
 use piney_event::vm::Vm;
 use piney_input::Pad;
+use piney_world::carry::Carry;
 use piney_world::{Arrival, World};
 
 use crate::area::AreaMode;
@@ -77,16 +78,11 @@ pub struct Session {
     /// Where the title's Load left `ccSaveSys` (`port`, `fileNum`): the
     /// card the field's Recorder starts on.
     card_position: (i32, i32),
-    /// `ccGame`'s scene in The World, and `WORLD_MAN`'s area (the words'
-    /// field and dungeons).
-    scene: piney_world::area::Scene,
-    world_man: Option<piney_world::area::WorldMan>,
-    /// The dungeon the party is in, between its rooms' scenes (or area
-    /// 15's story map, between its blocks'): what `WORLD_MAN` keeps.
-    dungeon: Option<piney_world::story_map::Kept>,
-    /// The last scene's area file and what the game wrote into its dummies
-    /// (`ccFileExistCheck`: kept by a scene whose list holds it again).
-    kept_file: Option<(String, Vec<(String, piney_world::ee::V4)>)>,
+    /// What outlives a scene ([`Carry`]: `ccGame`'s scene, `WORLD_MAN`
+    /// with the area it keeps, the resident area file, the party,
+    /// `StartPos`, `gtHackFlag`, the blur statics) between The World's
+    /// scenes; the World holds it while one runs.
+    carry: Carry,
     /// A change of scene asked for in The World, and the frames of
     /// `ccSetupGameCtrl`'s fade out drawn over the old scene since (its
     /// tasks still run under it).
@@ -96,20 +92,6 @@ pub struct Session {
     pending: Option<Pending>,
     /// The last change refused (a town not ported), not to repeat it.
     refused: Option<piney_data::area::Go>,
-    /// `ccSpcManager` and `ccPartyManager`, carried from one area to the
-    /// next (the town's own until it leaves).
-    spcs: Option<piney_world::chara::party::Spcs>,
-    /// The boss blur callbacks' function statics: power-on to power-off,
-    /// from one area to the next.
-    blur_statics: piney_battle::boss::blur::Statics,
-    /// `StartPos` (main bss) as the last scene's set-up left it: what a
-    /// town with no start of its own keeps (Quarantine's town 5).
-    start_before: ([u32; 4], [u32; 4]),
-    /// `gtHackFlag` and `ccGame.setupMode`, from the gate hack's OK to the
-    /// next scene's set-up (`ccClearGtHack` in each set-up decides whether
-    /// the flag stays).
-    gt_hack: bool,
-    setup_mode: bool,
     /// The picture on screen: the last frame of The World the layers
     /// flipped to, held through a change of scene's fade.
     shown: Option<Frame>,
@@ -251,18 +233,10 @@ impl Session {
             desktop_run: false,
             area: None,
             card_position: (0, 0),
-            scene: piney_world::area::Scene::init(),
-            world_man: None,
-            dungeon: None,
-            kept_file: None,
+            carry: Carry::default(),
             leaving: None,
             pending: None,
             refused: None,
-            spcs: None,
-            blur_statics: Default::default(),
-            start_before: ([0; 4], [0; 4]),
-            gt_hack: false,
-            setup_mode: false,
             shown: None,
             load_disp: None,
             at_load: false,
@@ -438,7 +412,11 @@ impl Session {
                 let mut state = state;
                 log_in(&self.iso, &mut state, self.sys_frames);
                 self.area = Some((scene.area, scene.town));
-                (self.scene, self.world_man, self.spcs) = (scene, world_man, spcs);
+                self.carry.scene = scene;
+                self.carry.world_man = world_man;
+                if let Some(spcs) = spcs {
+                    self.carry.spcs = spcs;
+                }
                 self.world_stage(state, vm, false)?
             }
         };
@@ -468,28 +446,13 @@ impl Session {
     fn enter_world(&mut self, mut state: SaveState, vm: Option<Vm>, faded: bool) -> Result<Stage, String> {
         self.restock(&mut state);
         let mut disc = crate::open_disc(&self.iso).map_err(|e| format!("{}: {e}", self.iso.display()))?;
-        let scene = self.scene;
-        let at = Arrival { frames: self.sys_frames, faded, before: self.start_before };
-        let wm = self.world_man.unwrap_or_default();
-        let kept = self.dungeon.take();
-        let spcs = self.spcs.clone().unwrap_or_default();
-        let mut world =
-            World::enter(&mut disc, self.archive.clone(), state, scene, wm, kept, at, spcs).map_err(|e| {
-                format!("area {} town {} field {} dungeon {}: {e}", scene.area, scene.town, scene.field, scene.dungeon)
-            })?;
-        // The boss's blur statics, gtHackFlag and ccGame.setupMode as the
-        // last scene left them (game globals).
-        world.combat_mut().blur_statics = self.blur_statics;
-        world.set_gate_hack(self.gt_hack, self.setup_mode);
-        self.setup_mode = false;
-        // ccFileExistCheck (INF main 0x001640f0): a file the last scene's
-        // list held too stays resident, with what the game wrote into it.
-        if let Some((stem, written)) = self.kept_file.take()
-            && world.area().core().file.stem == stem
-        {
-            world.area_mut().core_mut().written = written;
-        }
-        self.start_before = world.start();
+        let scene = self.carry.scene;
+        let at = Arrival { frames: self.sys_frames, faded };
+        let carry = std::mem::take(&mut self.carry);
+        let world = World::enter(&mut disc, self.archive.clone(), state, carry, at).map_err(|(e, carry)| {
+            self.carry = carry;
+            format!("area {} town {} field {} dungeon {}: {e}", scene.area, scene.town, scene.field, scene.dungeon)
+        })?;
         let mut a = AreaMode::enter(&self.iso, &self.archive.clone(), world, vm)?;
         a.set_card(self.card.as_deref(), self.card_position);
         self.tell_scene(a.save());
@@ -502,7 +465,8 @@ impl Session {
     fn restock(&mut self, state: &mut SaveState) {
         match crate::open_disc(&self.iso).and_then(|mut d| d.volume()) {
             Ok(v) => {
-                self.scene.restock().apply(&mut state.save, v, self.scene.server, &mut state.main.rand);
+                let scene = &self.carry.scene;
+                scene.restock().apply(&mut state.save, v, scene.server, &mut state.main.rand);
             }
             Err(e) => tracing::warn!("the restock: {e}"),
         }
@@ -513,16 +477,16 @@ impl Session {
     /// plays instead of any card.
     fn put_up_load_disp(&mut self) {
         use crate::loaddisp::{LoadDisp, kind};
-        let no_field = self.world_man.is_some_and(|w| w.no_field());
+        let no_field = self.carry.world_man.is_some_and(|w| w.no_field());
         (self.at_load, self.load_started) = (false, false);
-        self.load_disp = kind(&self.scene, no_field, self.setup_mode).map(|k| {
+        self.load_disp = kind(&self.carry.scene, no_field, self.carry.setup_mode).map(|k| {
             let mut disc = crate::open_disc(&self.iso).ok();
             let v = disc.as_mut().and_then(|d| d.volume().ok()).unwrap_or(piney_data::volume::Volume::Inf);
             let tables = piney_data::area::AreaTables::of(v);
             let word = |id: i32| tables.word_by_id(id).map_or("", |w| w.text);
-            let ids = self.world_man.map_or([-1; 3], |w| w.words);
+            let ids = self.carry.world_man.map_or([-1; 3], |w| w.words);
             let words = ids.map(word);
-            LoadDisp::new(k, &self.archive, v, &self.scene, words)
+            LoadDisp::new(k, &self.archive, v, &self.carry.scene, words)
         });
     }
 
@@ -544,13 +508,14 @@ impl Session {
         };
         match self.pending.take() {
             Some(Pending::Words(words)) => {
-                match crate::area::set_generate_code(&self.iso, words, self.scene.server, &state.save) {
+                let server = self.carry.scene.server;
+                match crate::area::set_generate_code(&self.iso, words, server, &state.save) {
                     Ok((wm, go)) => {
-                        crate::area::sim_field_rand(&self.iso, Some(words), 0, self.scene.server, &mut state);
+                        crate::area::sim_field_rand(&self.iso, Some(words), 0, server, &mut state);
                         // A new area: the last one's dungeon is gone.
-                        self.world_man = Some(wm.keeping_start(self.world_man.as_ref()));
-                        self.dungeon = None;
-                        self.scene.go(go, &mut state.save);
+                        self.carry.world_man = Some(wm.keeping_start(self.carry.world_man.as_ref()));
+                        self.carry.kept = None;
+                        self.carry.scene.go(go, &mut state.save);
                     }
                     Err(e) => tracing::warn!("{e}"),
                 }
@@ -565,24 +530,22 @@ impl Session {
         Ok(())
     }
 
-    /// Mode 6 left: what the game keeps in its globals for the next scene
-    /// (gtHackFlag, ccGame.setupMode, the boss's blur statics, WORLD_MAN,
-    /// the dungeon or story map kept, ccSpcManager and ccPartyManager with
-    /// the old scene's fellow tasks deleted, the area's file and what was
-    /// written into it), the save and the event task.
-    fn leave_area(&mut self, mut a: AreaMode) -> (SaveState, Option<Vm>) {
-        let w = a.world_mut();
-        self.gt_hack = w.gt_hack();
-        self.setup_mode = w.setup_mode();
-        self.blur_statics = w.combat().blur_statics;
-        w.delete_fellows();
-        let core = w.area().core();
-        self.kept_file = Some((core.file.stem.clone(), core.written.clone()));
-        let (state, vm, _, wm, kept, spcs) = a.leave();
-        self.world_man = Some(wm);
-        self.dungeon = kept;
-        self.spcs = Some(spcs);
+    /// Mode 6 left ([`AreaMode::leave`]): the carry for the next scene,
+    /// the save and the event task.
+    fn leave_area(&mut self, a: AreaMode) -> (SaveState, Option<Vm>) {
+        let (state, vm, carry) = a.leave();
+        self.carry = carry;
         (state, vm)
+    }
+
+    /// Mode 6 left for another mode: as [`Session::leave_area`], and that
+    /// mode's set-up frees the area file (`ccFileExistCheck` on its own
+    /// list: ccSetupDesktop INF main 0x00168474, ccSetupToppage 0x001686c4,
+    /// the soft reset's on gcmn's 0x00167bdc).
+    fn leave_for_mode(&mut self, a: AreaMode) -> (SaveState, Option<Vm>) {
+        let left = self.leave_area(a);
+        self.carry.resident = None;
+        left
     }
 
     /// The scripts' `area n` and `scene` (`c`) applied to the session's
@@ -593,12 +556,13 @@ impl Session {
         // follows in the same frame and puts every task to sleep, so no
         // draw comes between.
         if let Some((n, _)) = c.area {
-            crate::area::sim_field_rand(&self.iso, None, i32::from(n), self.scene.server, state);
+            let server = self.carry.scene.server;
+            crate::area::sim_field_rand(&self.iso, None, i32::from(n), server, state);
             let save = &mut state.save;
-            match crate::area::ev_area_world_man(&self.iso, i32::from(n), self.scene.server, save) {
+            match crate::area::ev_area_world_man(&self.iso, i32::from(n), server, save) {
                 Ok(Some(wm)) => {
-                    self.world_man = Some(wm.keeping_start(self.world_man.as_ref()));
-                    self.dungeon = None;
+                    self.carry.world_man = Some(wm.keeping_start(self.carry.world_man.as_ref()));
+                    self.carry.kept = None;
                 }
                 // 1-13 (and Quarantine's 126): no words; the same
                 // WORLD_MAN takes the number (its fixed story map, model
@@ -607,11 +571,11 @@ impl Session {
                 // has none yet: the game's is WORLD_MAN::Init's random
                 // area, of which the number is all a story map reads.
                 Ok(None) => {
-                    let cur = self.world_man.unwrap_or_default();
+                    let cur = self.carry.world_man.unwrap_or_default();
                     match crate::area::ev_area_number(&self.iso, i32::from(n), &cur, save) {
                         Ok(wm) => {
-                            self.world_man = Some(wm);
-                            self.dungeon = None;
+                            self.carry.world_man = Some(wm);
+                            self.carry.kept = None;
                         }
                         Err(e) => tracing::warn!("{e}"),
                     }
@@ -620,7 +584,7 @@ impl Session {
             }
         }
         let go = piney_data::area::Go::ChangeScene(c.scene.map(i32::from));
-        self.scene.go(go, &mut state.save);
+        self.carry.scene.go(go, &mut state.save);
     }
 
     /// Whether the port has the scene `go` leads to: Mac Anu and Dun
@@ -920,8 +884,8 @@ impl Session {
         // `ccGame.gameCnt`, on the scene a field or dungeon holds until it
         // hands it over, else on the session's.
         match &mut self.stage {
-            Stage::Area(a) if self.leaving.is_none() => a.add_play_time(rate),
-            _ => self.scene.add_play_time(rate),
+            Stage::Area(a) => a.add_play_time(rate),
+            _ => self.carry.scene.add_play_time(rate),
         }
     }
 
@@ -931,6 +895,14 @@ impl Session {
     fn change_area_now(&mut self, area: i32, n: i32) {
         if let Stage::Area(a) = &mut self.stage {
             a.change_area(area, n);
+        }
+    }
+
+    /// `ccGame`'s scene: the World's while one runs, else the carry's.
+    pub(crate) fn scene(&self) -> piney_world::area::Scene {
+        match &self.stage {
+            Stage::Area(a) => a.world().scene(),
+            _ => self.carry.scene,
         }
     }
 
@@ -953,7 +925,7 @@ impl Session {
             return;
         }
         // A gate's words always take a town's party out to a new area.
-        let replaced = go.is_none_or(|go| self.scene.replaced_by(go));
+        let replaced = go.is_none_or(|go| self.scene().replaced_by(go));
         self.pending = Some(p);
         self.leave(replaced);
     }
@@ -982,7 +954,6 @@ impl Session {
             match e {
                 Event::ChangeScene(scene) => {
                     if self.leaving.is_none() {
-                        self.scene = scene;
                         self.leave(scene.changed());
                     }
                 }
@@ -1164,12 +1135,10 @@ impl Session {
                     Stage::Title(t) => Some(t.state.clone()),
                     Stage::Desktop(d) => Some(d.leave().0),
                     Stage::TopPage(t) => Some(t.leave().0),
-                    Stage::Area(a) => {
-                        self.blur_statics = a.world().combat().blur_statics;
-                        Some(a.leave().0)
-                    }
+                    Stage::Area(a) => Some(self.leave_for_mode(*a).0),
                     Stage::Gone => None,
                 };
+                self.carry.soft_reset();
                 let mut stage = self.boot_title(false)?;
                 self.title_sound();
                 if let Stage::Title(t) = &mut stage {
@@ -1187,9 +1156,8 @@ impl Session {
             // Log Out: The World's ChangeRequest(4, 7), back to its top
             // page; the field or dungeon is left behind.
             (request::TOPPAGE, Stage::Area(a)) => {
-                self.blur_statics = a.world().combat().blur_statics;
-                let (state, vm, ..) = a.leave();
-                self.dungeon = None;
+                let (state, vm) = self.leave_for_mode(*a);
+                self.carry.kept = None;
                 Stage::TopPage(Box::new(TopPageMode::enter(&self.iso.clone(), self.archive.clone(), state, vm)?))
             }
             (request::DESKTOP, Stage::TopPage(t)) => {
@@ -1200,8 +1168,8 @@ impl Session {
             // from the dungeon) and from the desktop's own setup (+0x02d8,
             // which sets the desktop up again on the same event task).
             (request::DESKTOP, Stage::Area(a)) => {
-                let (state, vm, ..) = a.leave();
-                self.dungeon = None;
+                let (state, vm) = self.leave_for_mode(*a);
+                self.carry.kept = None;
                 self.enter_desktop(state, vm, rate)?
             }
             (request::DESKTOP, Stage::Desktop(d)) => {
@@ -1215,7 +1183,7 @@ impl Session {
                 let c = d.scene_change().cloned().expect("a scene change");
                 let (mut state, vm) = d.leave();
                 self.story_scene(&c, &mut state);
-                self.area = Some((self.scene.area, self.scene.town));
+                self.area = Some((self.carry.scene.area, self.carry.scene.town));
                 self.world_stage(state, vm, false)?
             }
             (request::NEW_GAME | request::GAME_CTRL, Stage::TopPage(t)) => {
@@ -1223,9 +1191,8 @@ impl Session {
                 // in the area `ChangeArea` left (area 0, a Root Town).
                 let (mut state, vm) = t.leave();
                 log_in(&self.iso, &mut state, self.sys_frames);
-                self.scene = piney_world::area::Scene::log_in(&mut state.save);
-                // ccSetupNewGame's ccSPC::Initialise and ccParty::InitParty.
-                self.spcs = None;
+                self.carry.scene = piney_world::area::Scene::log_in(&mut state.save);
+                self.carry.log_in();
                 match self.enter_world(state.clone(), vm, false) {
                     Ok(stage) => stage,
                     Err(e) => {
@@ -1259,7 +1226,6 @@ impl Session {
         match &mut self.stage {
             Stage::Area(a) => {
                 a.ui_mut().hud_scale = self.hud_scale;
-                self.blur_statics = a.world().combat().blur_statics;
                 a.set_sys_frames(self.sys_frames);
             }
             Stage::Desktop(d) => d.set_sys_frames(self.sys_frames),
@@ -6800,12 +6766,10 @@ mod tests {
                 &mut Iso::open(&iso).unwrap(),
                 archive.clone(),
                 state,
-                scene,
-                wm,
-                None,
+                Carry { scene, world_man: Some(wm), ..Carry::default() },
                 Arrival::default(),
-                piney_world::chara::party::Spcs::default(),
             )
+            .map_err(|(e, _)| e)
             .unwrap(),
             None,
         )
@@ -6871,12 +6835,10 @@ mod tests {
                     &mut Iso::open(&iso).unwrap(),
                     archive.clone(),
                     state,
-                    scene,
-                    wm,
-                    kept,
+                    Carry { scene, world_man: Some(wm), kept, ..Carry::default() },
                     Arrival::default(),
-                    piney_world::chara::party::Spcs::default(),
                 )
+                .map_err(|(e, _)| e)
                 .unwrap(),
                 None,
             )
@@ -6890,7 +6852,7 @@ mod tests {
             }
             let e = a.world().map_entries();
             let placed = (e.dungeon_circles.len(), e.gims.len());
-            let (state, _, scene, _, kept, _) = a.leave();
+            let (state, _, Carry { scene, kept, .. }) = a.leave();
             let Some(Kept::Dungeon(k)) = kept else { panic!("no dungeon kept") };
             let lakes: Vec<Option<bool>> =
                 k.slots.iter().map(|d| d.as_ref().map(|d| piney_data::dungeon::is_lake(d.dtype))).collect();

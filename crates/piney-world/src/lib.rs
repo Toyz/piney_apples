@@ -15,6 +15,7 @@
 
 pub mod area;
 pub mod camera;
+pub mod carry;
 pub mod chara;
 pub mod combat;
 pub mod draw;
@@ -66,9 +67,6 @@ pub const HOLD_FRAMES: u32 = 2;
 pub struct Arrival {
     pub frames: u32,
     pub faded: bool,
-    /// The start (`StartPos`) the scene before left, which a Root Town
-    /// with no start of its own keeps.
-    pub before: (V4, V4),
 }
 
 impl Arrival {

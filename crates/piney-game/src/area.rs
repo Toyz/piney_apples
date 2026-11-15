@@ -20,10 +20,9 @@ use piney_draw::Frame;
 use piney_event::vm::Vm;
 use piney_fieldui::FieldUi;
 use piney_input::Pad;
-use piney_world::area::{Scene, WorldMan};
-use piney_world::chara::party::Spcs;
+use piney_world::area::WorldMan;
+use piney_world::carry::Carry;
 use piney_world::event::talk::{self, TalkRequest};
-use piney_world::story_map::Kept;
 use piney_world::story_map::StoryRequest;
 use piney_world::world::CharId;
 use piney_world::world::cast::Ask;
@@ -336,15 +335,12 @@ impl AreaMode {
         self.ui.set_card_position(port, file);
     }
 
-    /// Leave: the save, the event task, the scene, `WORLD_MAN`'s area, the
-    /// dungeon (which lives on for its next room or floor) or area 15's
-    /// map (for its next block), and the party.
-    pub fn leave(mut self) -> (SaveState, Option<Vm>, Scene, WorldMan, Option<Kept>, Spcs) {
-        // ccSetupGameCtrl's ccStoreSpcCondition, for the next scene's party.
-        self.world.store_conditions();
-        let (state, scene, wm) = (self.world.state_out(), self.world.scene(), self.world.world_man_out());
-        let spcs = self.world.spcs().clone();
-        (state, self.vm, scene, wm, self.world.into_kept(), spcs)
+    /// Leave ([`World::leave`]): the save, the event task and the carry
+    /// (the scene, `WORLD_MAN` with the dungeon it keeps for its next room
+    /// or floor or area 15's map for its next block, the party, ..).
+    pub fn leave(self) -> (SaveState, Option<Vm>, Carry) {
+        let (state, carry) = self.world.leave();
+        (state, self.vm, carry)
     }
 
     /// The area the scripts sent the player to, once they did.

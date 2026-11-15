@@ -163,7 +163,8 @@ fn the_gate_warps_to_dun_loireag_and_back() {
     let mut s = Session::in_world(iso, archive, None, state, None, scene, None).unwrap();
     let f = warp(&mut s, 1, 4000).unwrap_or_else(|| panic!("not in Dun Loireag: {}", Mode::title(&s)));
     eprintln!("Dun Loireag after {f} frames: {}", Mode::title(&s));
-    assert_eq!((s.scene.area, s.scene.town, s.scene.server), (0, 1, 1));
+    let scene = s.scene();
+    assert_eq!((scene.area, scene.town, scene.server), (0, 1, 1));
     let Stage::Area(w) = &s.stage else { unreachable!() };
     if !w.in_town() {
         unreachable!()
@@ -175,7 +176,8 @@ fn the_gate_warps_to_dun_loireag_and_back() {
     assert_eq!((p[0], p[1]), (0.0, 3500.0));
     let f = warp(&mut s, 0, 4000).unwrap_or_else(|| panic!("not back in Mac Anu: {}", Mode::title(&s)));
     eprintln!("Mac Anu after {f} frames: {}", Mode::title(&s));
-    assert_eq!((s.scene.area, s.scene.town, s.scene.town_prev), (0, 0, 1));
+    let scene = s.scene();
+    assert_eq!((scene.area, scene.town, scene.town_prev), (0, 0, 1));
 }
 
 /// The gate menu opening in Mac Anu flashes the screen: `GateMenu`'s

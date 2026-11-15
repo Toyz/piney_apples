@@ -24,6 +24,7 @@ use piney_input::Pad;
 
 use crate::area::{AreaMap, Disp, EnterCx, Exit, Scene, WorldMan, kind};
 use crate::camera::{CamPad, Camera, Scheme};
+use crate::carry::Carry;
 use crate::chara::body::{Body, TRALL};
 use crate::chara::kite::Kite as KiteModel;
 use crate::combat::cast::load_looks;
@@ -417,15 +418,46 @@ impl World {
         (pos, [0, 0, rot, 0])
     }
 
-    /// `ccSetupGameCtrl` for `scene` (area 0: a Root Town; 1: a field of
-    /// `world_man`'s words; 2: its dungeon), reading the area and Kite from
-    /// the disc, the area's map with it. `at.faded`: the
-    /// scene that asked for it has already faded out (its own tasks ran
-    /// under the fade), so the set-up starts with the frames held black;
-    /// `at.frames` gives `ccInitRand` its count. `spcs`: the party the
-    /// scene before left.
-    #[allow(clippy::too_many_arguments)]
+    /// `ccSetupGameCtrl` for the carry's scene (area 0: a Root Town; 1: a
+    /// field of its `WORLD_MAN`'s words; 2: its dungeon), reading the area
+    /// and Kite from the disc, the area's map with it. The World holds what
+    /// the carry holds until [`World::leave`]; a set-up that fails hands the
+    /// carry back (less the area `WORLD_MAN` kept). `at.faded`: the scene
+    /// that asked for it has already faded out (its own tasks ran under the
+    /// fade), so the set-up starts with the frames held black; `at.frames`
+    /// gives `ccInitRand` its count.
     pub fn enter(
+        iso: &mut Iso,
+        archive: Arc<Archive>,
+        save: SaveState,
+        mut carry: Carry,
+        at: crate::Arrival,
+    ) -> Result<World, (piney_data::Error, Carry)> {
+        let kept = carry.kept.take();
+        let wm = carry.world_man.unwrap_or_default();
+        let made = World::set_up(iso, archive, save, carry.scene, wm, kept, at, carry.spcs.clone(), carry.start_pos);
+        let mut w = match made {
+            Ok(w) => w,
+            Err(e) => return Err((e, carry)),
+        };
+        // The boss's blur statics, gtHackFlag and ccGame.setupMode as the
+        // last scene left them (game globals).
+        w.combat.blur_statics = carry.blur;
+        w.set_gate_hack(carry.gt_hack, carry.setup_mode);
+        // ccFileExistCheck (INF main 0x001640f0): a file the last scene's
+        // list held too stays resident, with what the game wrote into it.
+        if let Some(r) = carry.resident
+            && w.area.core().file.stem == r.stem
+        {
+            w.area.core_mut().written = r.written;
+        }
+        Ok(w)
+    }
+
+    /// The set-up itself (see [`World::enter`]); `spcs` the party and
+    /// `before` the `StartPos` the scene before left.
+    #[allow(clippy::too_many_arguments)]
+    fn set_up(
         iso: &mut Iso,
         archive: Arc<Archive>,
         mut save: SaveState,
@@ -434,12 +466,13 @@ impl World {
         kept: Option<Kept>,
         at: crate::Arrival,
         spcs: crate::chara::party::Spcs,
+        before: (V4, V4),
     ) -> piney_data::Result<World> {
         // WORLD_MAN::GO(0) (main 0x0019f8e0): a Root Town, its ccInitRand
         // after the fade and hold as every area's, the registry and party
         // the last area left.
         if scene.area == kind::TOWN {
-            let mut w = World::town(iso, archive, save, scene, world_man, at.before)?;
+            let mut w = World::town(iso, archive, save, scene, world_man, before)?;
             w.init_rand(at.rand_count());
             w.set_spcs(spcs);
             if at.faded {
@@ -1464,11 +1497,32 @@ impl World {
         self.combat.entry_object(&mut x, &mut ep)
     }
 
-    /// What `WORLD_MAN` keeps for the next scene: the dungeon, or area 15's
-    /// map (which the next set-up keeps only for a field).
-    pub fn into_kept(mut self) -> Option<Kept> {
+    /// The World left for another set-up (`ccDeleteAllThread` in each):
+    /// the field's fellow tasks deleted, `ccStoreSpcCondition` for the next
+    /// scene's party, and what the scene leaves: the state for the next
+    /// mode and the carry, with what `WORLD_MAN` keeps for the next scene
+    /// (the dungeon, or area 15's map, which the next set-up keeps only for
+    /// a field) and the area file with what was written into it.
+    pub fn leave(mut self) -> (SaveState, Carry) {
+        self.delete_fellows();
+        self.store_conditions();
+        let state = self.state_out();
+        let core = self.area.core();
+        let resident = Some(crate::carry::Resident { stem: core.file.stem.clone(), written: core.written.clone() });
+        let mut carry = Carry {
+            scene: self.scene,
+            setup_mode: self.setup_mode,
+            world_man: Some(self.world_man_out()),
+            kept: None,
+            resident,
+            spcs: self.spcs.clone(),
+            start_pos: self.start(),
+            gt_hack: self.gt_hack,
+            blur: self.combat.blur_statics,
+        };
         self.keep_entries();
-        self.area.into_kept(self.dungeons)
+        carry.kept = self.area.into_kept(self.dungeons);
+        (state, carry)
     }
 
     /// One game frame.
