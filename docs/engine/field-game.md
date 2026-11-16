@@ -1959,11 +1959,18 @@ The port keeps them so: `SaveState` (piney-desktop, every mode's seam)
 holds the save, eventMng's operations, `MainMemory` and `GcmnData`;
 `carry_memory` keeps both groups through the soft reset and `load_gcmn`
 sets gcmn's back. The game's generators are one type each
-(`piney_data::rand`). `piney_world::carry::Carry` holds the rest (the
-scene and `setupMode`, `WORLD_MAN` with the area it keeps, the resident
-area file and its written dummies, the party, `StartPos`, `gtHackFlag`,
-the blur statics): `World::enter` takes it, `World::leave` gives it back on
-every way out, and the session holds it between scenes.
+(`piney_data::rand`), held together as `MainMemory::gens` and drawn in
+place: the battle's tasks through `Tasks.gens`, the menus at their call.
+`piney_world::carry::Carry` holds the rest: the scene and `setupMode`,
+`WORLD_MAN` (always one; log in runs `WORLD_MAN::Init`) with the maps it
+keeps (`KeptMaps`: `dungeon[3]`, `eventmap`), the resident files with
+the area file's written dummies, the party, `StartPos`, `gtHackFlag`, the
+blur statics. The World holds it while a scene runs (`World.carry`),
+`World::leave` gives it back on every way out, and the session holds it
+between scenes. Every `ChangeRequest` but mode 6's runs `InitScene` on
+its scene (INF main 0x00167250, area -1 too), so log in arrives from no
+area (and restocks the members' kit) and a way out of The World to
+another mode leaves `WORLD_MAN::Quit` nothing to keep.
 
 ## The port
 
