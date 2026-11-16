@@ -103,12 +103,10 @@ pub struct Session {
     load_started: bool,
     /// `--dvd`'s disc timing, when on ...
     dvd: Option<crate::dvd::Dvd>,
-    /// ... the vertical blanks the new scene waits for its files, under the
-    /// loading display (each frame takes its `frameRate`) ...
+    /// ... the vertical blanks the new scene waits for the files it reads
+    /// anew (the carry's resident files hold the last set-up's), under the
+    /// loading display (each frame takes its `frameRate`).
     hold: u32,
-    /// ... and the files the last scene's set-up read, which the next does
-    /// not read again (`loadCheck`).
-    resident: std::collections::BTreeSet<String>,
     /// The console's `god`: the party at full HP and SP every frame.
     god: bool,
     /// The console's `items`: the volume's reference, built at the first.
@@ -252,7 +250,6 @@ impl Session {
             load_started: false,
             dvd: crate::dvd::get(),
             hold: 0,
-            resident: Default::default(),
             god: false,
             codex: None,
             hud_scale: 1.0,
@@ -440,17 +437,22 @@ impl Session {
         self.put_up_load_disp();
         // What the set-up reads, timed as the disc would take (`--dvd`).
         piney_data::archive::record();
-        let stage = self.enter_world(state, vm, faded);
+        let before = self.carry.resident.files.clone();
+        let mut stage = self.enter_world(state, vm, faded);
         let files = piney_data::archive::recorded();
         // loadCheck: no card when the scene reads nothing the last did not,
         // as an event's `scene -2` setting the same town up again.
-        if files.keys().all(|f| self.resident.contains(f)) {
+        if files.keys().all(|f| before.contains(f)) {
             self.load_disp = None;
         }
         if let Some(dvd) = self.dvd {
-            self.hold = dvd.vblanks(&files, &self.resident);
+            self.hold = dvd.vblanks(&files, &before);
         }
-        self.resident = files.into_keys().collect();
+        let resident = match &mut stage {
+            Ok(Stage::Area(a)) => &mut a.world_mut().carry_mut().resident,
+            _ => &mut self.carry.resident,
+        };
+        resident.files = files.into_keys().collect();
         stage
     }
 
@@ -561,7 +563,7 @@ impl Session {
         let left = self.leave_area(a);
         self.carry.scene.change_request(num);
         self.carry.quit_maps();
-        self.carry.resident = None;
+        self.carry.resident = Default::default();
         left
     }
 
@@ -1114,7 +1116,7 @@ impl Session {
         // `ccSystem`'s frame rate, which the next setup starts with.
         let rate = Mode::frame_rate(self);
         // The mode's own set-up loads its lists: none of The World's stays.
-        self.resident.clear();
+        self.carry.resident.files.clear();
         let stage = std::mem::replace(&mut self.stage, Stage::Gone);
         self.stage = match (num, stage) {
             (request::DESKTOP, Stage::Title(t)) => {

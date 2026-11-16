@@ -418,7 +418,7 @@ impl World {
         };
         // ccFileExistCheck (INF main 0x001640f0): a file the last scene's
         // list held too stays resident, with what the game wrote into it.
-        if let Some(r) = w.carry.resident.take()
+        if let Some(r) = w.carry.resident.area.take()
             && w.area.core().file.stem == r.stem
         {
             w.area.core_mut().written = r.written;
@@ -956,6 +956,11 @@ impl World {
         &mut self.combat
     }
 
+    /// What outlives the scene, as the World holds it.
+    pub fn carry_mut(&mut self) -> &mut Carry {
+        &mut self.carry
+    }
+
     /// The battle with the generators its calls draw from (main's memory).
     pub fn combat_gens_mut(&mut self) -> (&mut Combat, &mut piney_data::rand::Gens) {
         (&mut self.combat, &mut self.save.main.gens)
@@ -1490,8 +1495,8 @@ impl World {
         self.store_conditions();
         let state = self.state_out();
         let core = self.area.core();
-        self.carry.resident =
-            Some(crate::carry::Resident { stem: core.file.stem.clone(), written: core.written.clone() });
+        self.carry.resident.area =
+            Some(crate::carry::AreaFile { stem: core.file.stem.clone(), written: core.written.clone() });
         self.carry.world_man = self.world_man_out();
         self.keep_entries();
         let mut carry = self.carry;

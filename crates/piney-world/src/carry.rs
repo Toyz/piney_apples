@@ -25,9 +25,10 @@ pub struct Carry {
     /// What `WORLD_MAN` keeps of the area between its scenes: heap until
     /// `WORLD_MAN::Quit` frees it.
     pub maps: KeptMaps,
-    /// The area file a set-up's `ccFileExistCheck` (INF main 0x001640f0)
-    /// keeps resident when the next list holds it too.
-    pub resident: Option<Resident>,
+    /// The files the last set-up loaded, which the next set-up's
+    /// `ccFileExistCheck` (INF main 0x001640f0) keeps when its list holds
+    /// them too.
+    pub resident: Resident,
     /// `ccSpcManager` and `ccPartyManager` (INF main bss 0x00730340,
     /// 0x00730310).
     pub spcs: Spcs,
@@ -65,11 +66,20 @@ impl StartPos {
     }
 }
 
-/// A resident area file: its stem and what the game wrote into its
-/// dummies (`AreaCore::written`), which the markers read for as long as
-/// the file stays loaded.
-#[derive(Clone, Debug, PartialEq)]
+/// The resident files: what the last set-up read (`loadCheck`: a set-up
+/// that reads nothing new puts up no loading card, and `--dvd` times only
+/// what it reads anew), and of them the area file with what the game wrote
+/// into its dummies (`AreaCore::written`), which the markers read for as
+/// long as the file stays loaded.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Resident {
+    pub files: std::collections::BTreeSet<String>,
+    pub area: Option<AreaFile>,
+}
+
+/// A resident area file: its stem and what was written into its dummies.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AreaFile {
     pub stem: String,
     pub written: Vec<(String, V4)>,
 }
@@ -86,7 +96,7 @@ impl Default for Carry {
             // leaves, nothing reads before log in's Init.
             world_man: WorldMan::default(),
             maps: KeptMaps::default(),
-            resident: None,
+            resident: Resident::default(),
             spcs: Spcs::new_game(),
             start_pos: StartPos::default(),
             gt_hack: false,
@@ -120,7 +130,7 @@ impl Carry {
     pub fn soft_reset(&mut self) {
         self.scene = Scene::init();
         self.setup_mode = false;
-        self.resident = None;
+        self.resident = Resident::default();
     }
 }
 
