@@ -1209,7 +1209,7 @@ impl AreaMode {
         }
         // The menus draw from the game's one rand(), as the world left it.
         let (ui, count) = (&mut self.ui, self.world.count());
-        self.world.with_live_state(|s| ui.step_into(pad, &w, s, count, ctx));
+        ui.step_into(pad, &w, self.world.state_mut(), count, ctx);
         // The menu task stops in ccUseItemRequest: the use's rules, and
         // its steps back to the task, which goes on this frame.
         loop {
@@ -1228,7 +1228,7 @@ impl AreaMode {
             let Some((target, code, arg)) = asked else { break };
             let steps = self.use_item(target, code, arg);
             let (ui, count) = (&mut self.ui, self.world.count());
-            self.world.with_live_state(|s| ui.answer_item(steps, pad, s, count, Some(ctx)));
+            ui.answer_item(steps, pad, self.world.state_mut(), count, Some(ctx));
         }
         if self.world.targeting().in_menu && self.ui.menu_type() == -1 {
             self.world.close_menu();
@@ -1815,7 +1815,7 @@ impl Mode for AreaMode {
             let scene = self.world.scene();
             let server = (scene.area == piney_world::area::kind::TOWN).then_some(scene.server);
             let (ui, party) = (&mut self.ui, self.world.party());
-            self.world.with_live_state(|s| ui.menu_task_started(s, party, server));
+            ui.menu_task_started(self.world.state_mut(), party, server);
         }
         // ccThMenu (34), before the area's other tasks: what it asks for is
         // acted on, and heard, this frame (worklog 336). It sleeps from a

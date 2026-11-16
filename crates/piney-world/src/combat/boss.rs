@@ -409,8 +409,10 @@ impl Combat {
     /// actor. Nothing for a code the port lacks, without the tables or
     /// without Kite. `third` is Corbenik's: `saveData` +0x652f
     /// (`eventStatus[55]`) 1, which `ccThBoss08` reads for its third form.
+    #[allow(clippy::too_many_arguments)]
     pub fn start_boss(
         &mut self,
+        g: &mut piney_data::rand::Gens,
         look: &Rc<BossLook>,
         center: V4,
         disc: boss::DiscView,
@@ -447,8 +449,8 @@ impl Combat {
             world: World { player: Some(kite), ..World::default() },
             env,
             actx: &actx,
-            rand: &mut self.rand,
-            cc: &mut self.cc,
+            rand: &mut g.rand,
+            cc: &mut g.cc,
             clips: &clip,
             collide: &mut none,
             field: &mut boss::NoField,
@@ -552,8 +554,10 @@ impl Combat {
     /// the boss's `Main`, its actors set from what it shows; what it asks
     /// goes to the shows ([`Show::Boss`]). The events its affects cause
     /// come back.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn boss_frame(
         &mut self,
+        g: &mut piney_data::rand::Gens,
         env: &Env,
         world: World,
         check: &dyn Fn(usize) -> i32,
@@ -582,13 +586,13 @@ impl Combat {
         let actx =
             AffectCtx { party: &party, menu: true, skill_check: check, boss: Some(&benv), volume: self.data.volume };
         // The frame's hits on the boss, with the fight's ccRand.
-        let cc = std::cell::RefCell::new(std::mem::take(&mut self.cc));
+        let cc = std::cell::RefCell::new(std::mem::take(&mut g.cc));
         {
             let benv = BossEnv { cc: Some(&cc), ..benv };
             let actx = AffectCtx { boss: Some(&benv), ..actx };
-            boss::apply_queued(&mut self.scene, &actx, me, &mut self.rand, &mut ev);
+            boss::apply_queued(&mut self.scene, &actx, me, &mut g.rand, &mut ev);
         }
-        self.cc = cc.into_inner();
+        g.cc = cc.into_inner();
         // The parts: their affects of the frame so far, and what they
         // asked (their hits' marks and numbers).
         let parts = run.parts.clone();
@@ -600,7 +604,7 @@ impl Combat {
         disc.blur_exit = run.blur.exit;
         let mut part_out = Vec::new();
         for &p in &parts {
-            boss::apply_queued(&mut self.scene, &actx, p, &mut self.rand, &mut ev);
+            boss::apply_queued(&mut self.scene, &actx, p, &mut g.rand, &mut ev);
             if let Some(pb) = self.scene.chars[p].foe_state_mut().and_then(|f| f.boss.as_mut()) {
                 part_out.extend(pb.base.take_pending().into_iter().map(|o| (p, o)));
             }
@@ -640,8 +644,8 @@ impl Combat {
             world,
             env,
             actx: &actx,
-            rand: &mut self.rand,
-            cc: &mut self.cc,
+            rand: &mut g.rand,
+            cc: &mut g.cc,
             clips: &clip,
             collide: &mut collide,
             field: &mut field,

@@ -334,15 +334,15 @@ fn the_staff_roll_draws_from_the_frames_and_the_last_scenes_ccrand() {
     // As a field's set-up would leave it, some draws on.
     let mut left = Genrand::seeded(4352);
     (0..1000).for_each(|_| _ = left.rand());
-    start.state.main.cc = left.clone();
+    start.state.main.gens.cc = left.clone();
     let s = Session::resume(iso, archive, Some(empty_card()), start.state, start.vm, start.at).unwrap();
     let mut p = Player::new(s);
     p.play_to_staff_roll();
     // The roll's first frame is still to come: main's memory holds the
     // srand and ccRand as the last scene left it.
     let main = &p.desktop().state().main;
-    assert_eq!(main.rand, Rand::new(u64::from(p.s.sys_frames)), "srand(ccSys.count)");
-    assert_eq!(main.cc, left, "ccRand as the last scene left it");
+    assert_eq!(main.gens.rand, Rand::new(u64::from(p.s.sys_frames)), "srand(ccSys.count)");
+    assert_eq!(main.gens.cc, left, "ccRand as the last scene left it");
 }
 
 /// Issue #46. Event 31's `frame_rate 2` just before `staff_roll` holds for

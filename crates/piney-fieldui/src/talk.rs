@@ -243,12 +243,12 @@ pub struct TalkState {
 }
 
 /// `ccRand()` as the menus draw it.
+#[derive(Default)]
 pub enum MenuCc {
-    /// The game's Mersenne Twister: [`crate::FieldUi`] loads it from
-    /// `MainMemory::cc` (the town's or the area's, lent by the host) before
-    /// the task's frame and stores it back after.
-    Game(Box<Genrand>),
-    /// A harness's numbers in its place; `MainMemory::cc` is left alone.
+    /// The game's Mersenne Twister, `MainMemory`'s, drawn in place.
+    #[default]
+    Game,
+    /// A harness's numbers in its place; the game's is left alone.
     Fixed(Box<dyn FnMut() -> i32 + Send>),
 }
 
@@ -263,16 +263,16 @@ impl Default for TalkState {
             target: None,
             chain: None,
             record: Default::default(),
-            cc: MenuCc::Game(Box::default()),
+            cc: MenuCc::Game,
         }
     }
 }
 
 impl TalkState {
-    /// `ccRand()`.
-    pub fn cc_rand(&mut self) -> i32 {
+    /// `ccRand()`, from `game` (main's) unless fixed.
+    pub fn cc_rand(&mut self, game: &mut Genrand) -> i32 {
         match &mut self.cc {
-            MenuCc::Game(c) => c.rand(),
+            MenuCc::Game => game.rand(),
             MenuCc::Fixed(f) => f(),
         }
     }
@@ -280,20 +280,6 @@ impl TalkState {
     /// A harness's numbers for `ccRand()`.
     pub fn set_cc_rand(&mut self, f: Box<dyn FnMut() -> i32 + Send>) {
         self.cc = MenuCc::Fixed(f);
-    }
-
-    /// The game's `ccRand` at `state` (a fixed source keeps its numbers).
-    pub fn load_cc(&mut self, state: &Genrand) {
-        if let MenuCc::Game(c) = &mut self.cc {
-            c.as_mut().clone_from(state);
-        }
-    }
-
-    /// The game's `ccRand` as the menus left it, into `state`.
-    pub fn store_cc(&self, state: &mut Genrand) {
-        if let MenuCc::Game(c) = &self.cc {
-            state.clone_from(&**c);
-        }
     }
 
     /// What outlives a `ccMenuCtrl` ([`crate::MenuCtrl::keep`]): `saveSys`
@@ -590,18 +576,15 @@ mod tests {
 
     #[test]
     fn cc_rand_is_the_saves() {
-        // The menus draw on from the state the host lent, and hand it back.
-        let mut lent = Genrand::seeded(4352);
-        let mut want = lent.clone();
+        // The menus draw on from the game's in place; a fixed source leaves
+        // it alone.
+        let mut game = Genrand::seeded(4352);
+        let mut want = game.clone();
         let mut s = TalkState::default();
-        s.load_cc(&lent);
-        assert_eq!([s.cc_rand(), s.cc_rand()], [want.rand(), want.rand()]);
-        s.store_cc(&mut lent);
-        assert_eq!(lent, want);
+        assert_eq!([s.cc_rand(&mut game), s.cc_rand(&mut game)], [want.rand(), want.rand()]);
+        assert_eq!(game, want);
         s.set_cc_rand(Box::new(|| 7));
-        s.load_cc(&Genrand::default());
-        assert_eq!(s.cc_rand(), 7);
-        s.store_cc(&mut lent);
-        assert_eq!(lent, want);
+        assert_eq!(s.cc_rand(&mut game), 7);
+        assert_eq!(game, want);
     }
 }

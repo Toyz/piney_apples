@@ -73,7 +73,13 @@ impl BreathWorld for World<'_> {
 impl Combat {
     /// The shows from `from` on: each breath made, asked for a flame and
     /// run as its enemy's `exclusive()` did.
-    pub(super) fn breath_pass(&mut self, from: usize, hits: &mut Hits, frame: &PlayerFrame) {
+    pub(super) fn breath_pass(
+        &mut self,
+        g: &mut piney_data::rand::Gens,
+        from: usize,
+        hits: &mut Hits,
+        frame: &PlayerFrame,
+    ) {
         for i in from..self.shows.len() {
             match self.shows[i] {
                 Show::Entry(entry::Out::Breath { who, slot, info }) => self.breath_made(who, slot, info),
@@ -95,7 +101,7 @@ impl Combat {
                     let Some(b) = self.breaths.map.get_mut(&(who, slot)) else { continue };
                     let mut w = World { hits, frame: PlayerFrame { bounds: frame.bounds, player: frame.player } };
                     let mut out = Vec::new();
-                    b.ctrl(&mut w, &mut self.cc, &mut out);
+                    b.ctrl(&mut w, &mut g.cc, &mut out);
                     let eff = keep(&b.info.eff);
                     let clut = (!b.info.clut.is_empty()).then(|| keep(&b.info.clut));
                     for o in out {

@@ -82,7 +82,8 @@ fn a_members_blow_flinches_a_foe() {
     let members: Vec<usize> = c.members.iter().map(|m| m.1).filter(|&m| m != k).collect();
     c.scene.chars[k].sp = 999;
     step(&mut s, 5);
-    area(&mut s).world_mut().combat_mut().skill_request(k, Some(foe), CONVERGENCE);
+    let (c, g) = area(&mut s).world_mut().combat_gens_mut();
+    c.skill_request(g, k, Some(foe), CONVERGENCE);
     for _ in 0..600 {
         let c = area(&mut s).world().combat();
         let before = (c.scene.chars[foe].affect.param, c.foes[foe].as_ref().unwrap().act_num);

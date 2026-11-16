@@ -519,7 +519,7 @@ impl Host for Bridge<'_> {
             None => {
                 let rand = p.rand();
                 st.stream = None;
-                self.state_mut().main.rand = rand;
+                self.state_mut().main.gens.rand = rand;
                 false
             }
         }
@@ -901,7 +901,7 @@ impl Mode for DesktopMode {
                             // `ccSndMoviePlayer(1, bgm)`: the music again
                             // from the start.
                             self.st.events.push(Event::SqPlay(*slot));
-                            desktop.state_mut().main.rand = m.rand();
+                            desktop.state_mut().main.gens.rand = m.rand();
                             self.movie = None;
                         }
                     }

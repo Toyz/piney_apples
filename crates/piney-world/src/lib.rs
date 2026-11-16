@@ -194,7 +194,7 @@ impl World {
             tracing::warn!("the town's map: {e}");
         }
         let gate = Gate::new(&archive, &town.core.file)?;
-        let mut combat = crate::combat::Combat::new(Rc::new(crate::combat::BattleData::read(iso)?), 1);
+        let mut combat = crate::combat::Combat::new(Rc::new(crate::combat::BattleData::read(iso)?));
         combat.town_nav =
             Some(crate::combat::stage::TownNavData::read(volume, town_no as usize, &town.core.file, &mut combat.keep)?);
         // ccPlayer::ccPlayer's EquipWeapon: the blades the save has him hold.
@@ -215,7 +215,6 @@ impl World {
         let scheme = Scheme::new(i32::from(save.save.u8(offset::CAM_TYPE) as i8));
         let mode = save.save.u8(offset::CAMERA_MODE) as i8;
         let camera = Camera::new(volume, start.0, start.1, mode, scheme);
-        combat.rand = save.main.rand;
         // ccSoundFadeOut for a replaced scene (CheckSceneReplace, INF main
         // 0x00168a34), as in every area.
         let requests = [scene.changed().then_some(Request::SoundFadeOut), Some(Request::EnableReset(false))]

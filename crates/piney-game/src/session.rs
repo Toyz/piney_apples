@@ -477,7 +477,7 @@ impl Session {
         match crate::open_disc(&self.iso).and_then(|mut d| d.volume()) {
             Ok(v) => {
                 let scene = &self.carry.scene;
-                scene.restock().apply(&mut state.save, v, scene.server, &mut state.main.rand);
+                scene.restock().apply(&mut state.save, v, scene.server, &mut state.main.gens.rand);
             }
             Err(e) => tracing::warn!("the restock: {e}"),
         }
@@ -1289,7 +1289,7 @@ impl Session {
                             break 'title frame;
                         }
                         None => {
-                            t.state.main.rand = p.rand();
+                            t.state.main.gens.rand = p.rand();
                             t.stream = None;
                         }
                     }
@@ -8729,8 +8729,8 @@ mod area15 {
                 Stage::Area(a) => main = Some(a.world().state_out().main),
                 Stage::Title(t) => {
                     let main = main.as_ref().expect("the field's memory");
-                    assert_ne!(main.rand_s, 0, "ccInitRand moved lastRnd on");
-                    assert_eq!((t.state.main.rand_s, &t.state.main.cc), (main.rand_s, &main.cc));
+                    assert_ne!(main.gens.rand_s, 0, "ccInitRand moved lastRnd on");
+                    assert_eq!((t.state.main.gens.rand_s, &t.state.main.gens.cc), (main.gens.rand_s, &main.gens.cc));
                     title_at = Some(f);
                     break;
                 }

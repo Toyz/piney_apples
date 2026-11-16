@@ -63,7 +63,7 @@ fn survey(by: Option<i32>, sids: impl IntoIterator<Item = i32>) -> Option<Vec<(i
     step(&mut s, 2);
     let mut out = Vec::new();
     for sid in sids {
-        let c = area(&mut s).world_mut().combat_mut();
+        let (c, g) = area(&mut s).world_mut().combat_gens_mut();
         if c.data.t.skill(sid).is_none_or(|p| p.name.is_empty()) || (2..=5).contains(&sid) {
             continue;
         }
@@ -72,7 +72,7 @@ fn survey(by: Option<i32>, sids: impl IntoIterator<Item = i32>) -> Option<Vec<(i
             (ch.hp, ch.max_hp, ch.sp, ch.max_sp) = (9999, 9999, 999, 999);
             ch.no_death = true;
         }
-        c.skill_request(me, Some(foe), sid);
+        c.skill_request(g, me, Some(foe), sid);
         let mut cast = Cast::default();
         for f in 0..900 {
             step(&mut s, 1);

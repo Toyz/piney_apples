@@ -83,20 +83,15 @@ pub struct SaveState {
 /// heap's `game`, `saveData` and `eventMng`, so a soft reset keeps it all.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MainMemory {
-    /// newlib's `rand()` state (`*_impure_ptr + 168`): one generator for
-    /// the whole game, from 1 at power-on; only the staff roll reseeds it
-    /// (`ccThStaffRollCtrl`, desktop.prg 0x0041270c). Each mode draws from
-    /// it and hands it on.
-    pub rand: piney_data::rand::Rand,
-    /// `lastRnd` (INF main 0x00378aec, MUT 0x0038ba6c, OUT 0x00386e34, QUA
-    /// 0x00279734), `ccRandS`'s state and the only writer of it: 0 at
-    /// power-on. Each scene's `ccInitRand` moves it on by the frames since
-    /// power-on, and a field's foods, fountains and gold goblins draw from it.
-    pub rand_s: u16,
-    /// `ccRand`'s state (`mt`, INF main 0x003ff400; `mti`, 0x00377fd0) as
-    /// the last scene left it: each set-up's `ccInitRand` makes it anew, and
-    /// the desktop's staff roll draws on from it.
-    pub cc: piney_data::rand::Genrand,
+    /// The generators ([`piney_data::rand::Gens`]): newlib's `rand()`, one
+    /// for the whole game from 1 at power-on, which only the staff roll
+    /// reseeds (`ccThStaffRollCtrl`, desktop.prg 0x0041270c); `ccRandS`'s
+    /// `lastRnd`, 0 at power-on, which each scene's `ccInitRand` moves on by
+    /// the frames since power-on and a field's foods, fountains and gold
+    /// goblins draw from; `ccRand`, which each set-up's `ccInitRand` makes
+    /// anew and the desktop's staff roll draws on from. Every mode draws
+    /// from them in place.
+    pub gens: piney_data::rand::Gens,
     /// `fieldrand`'s `seed` and `randcnt`: one stream for the whole game.
     /// `WORLD_MAN::Init` and `SimGenerateCode` seed it, `GO` seeds it for a
     /// generated field or a new dungeon, and the towns', fields', dungeons'
@@ -118,9 +113,7 @@ impl MainMemory {
     /// As power-on leaves it.
     pub fn power_on() -> MainMemory {
         MainMemory {
-            rand: piney_data::rand::Rand(1),
-            rand_s: 0,
-            cc: Default::default(),
+            gens: piney_data::rand::Gens::default(),
             field_rand: piney_data::dungeon::Rng::POWER_ON,
             scroll_statics: [0; SCROLL_STATICS],
             field_ambient: FIELD_AMBIENT_POWER_ON,
@@ -298,10 +291,10 @@ mod tests {
     #[test]
     fn a_soft_reset_carries_memory() {
         let mut old = SaveState::fresh();
-        old.main.rand = piney_data::rand::Rand(77);
-        old.main.rand_s = 0x1234;
-        old.main.cc.mti = 3;
-        old.main.cc.mt[0] = 0xdead;
+        old.main.gens.rand = piney_data::rand::Rand(77);
+        old.main.gens.rand_s = 0x1234;
+        old.main.gens.cc.mti = 3;
+        old.main.gens.cc.mt[0] = 0xdead;
         old.main.field_rand = piney_data::dungeon::Rng { seed: 5, count: 9 };
         old.main.field_ambient[2] = 12;
         old.gcmn.move_tex[3] = [1, 2];

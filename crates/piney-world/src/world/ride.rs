@@ -237,7 +237,7 @@ impl World {
         let mut x = tasks(
             &mut *self.area,
             &mut self.camera,
-            &mut self.save.save,
+            (&mut self.save.save, &mut self.save.main.gens),
             &mut self.carry.blur,
             CamPad::default(),
             &info,

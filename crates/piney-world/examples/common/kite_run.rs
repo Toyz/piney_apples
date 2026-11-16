@@ -8,6 +8,7 @@
 use std::rc::Rc;
 
 use piney_battle::kite::Out;
+use piney_data::rand::Gens;
 use piney_data::save::{SaveData, offset};
 use piney_world::Rand;
 use piney_world::area::{Scene, WorldMan};
@@ -37,6 +38,8 @@ pub struct KiteRun {
     pub spcs: Spcs,
     /// The boss blur callbacks' statics (main's memory: power-on's).
     pub blur: piney_battle::boss::blur::Statics,
+    /// The game's generators (main's memory).
+    pub gens: Gens,
     pub save: SaveData,
     pub camera: Camera,
     pub mode: i8,
@@ -60,10 +63,12 @@ impl KiteRun {
         save.set_i32(at + 0x18, 0x4320_0000);
         save.set_i32(at + 0x1c, 0x4234_0000);
         save.set_i32(at + 0xd4, 0x41dc_0000);
-        let mut combat = Combat::new(data.clone(), 1);
+        let mut combat = Combat::new(data.clone());
         let dirc = [0, 0, s.dirc_z, 0];
-        combat.add_kite(&save, s.pos, s.dirc_z, s.arriving, 0, 1, body.clone(), Vec::new(), hits, s.area);
-        combat.rand = Rand(u64::from(s.seed));
+        // Kite built on rand() from 1, then the case's seed.
+        let mut gens = Gens::default();
+        combat.add_kite(&mut gens, &save, s.pos, s.dirc_z, s.arriving, 0, 1, body.clone(), Vec::new(), hits, s.area);
+        gens.rand = Rand(u64::from(s.seed));
         let mut spcs = Spcs::new_game();
         spcs.set_party();
         combat.set_party(spcs.party());
@@ -71,6 +76,7 @@ impl KiteRun {
             combat,
             spcs,
             blur: Default::default(),
+            gens,
             save,
             camera: Camera::new(hits.volume, s.pos, dirc, s.mode, Scheme::new(s.scheme)),
             mode: s.mode,
@@ -130,6 +136,7 @@ impl KiteRun {
             effect_sw: true,
             spcs: Some(&mut self.spcs),
             blur: &mut self.blur,
+            gens: &mut self.gens,
             own: None,
         };
         self.combat.frame(&mut x, &mut NoFx);

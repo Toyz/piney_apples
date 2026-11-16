@@ -30,42 +30,22 @@ pub const SE_BUZZ: i32 = 20;
 pub const SILENT_OPEN: [i16; 6] = [75, 78, 80, 83, 84, 85];
 
 /// The menu's `rand()` (newlib's, main 0x00133a38).
+#[derive(Default)]
 pub enum MenuRand {
-    /// The game's one generator: [`crate::FieldUi`] loads it from
-    /// `MainMemory::rand` before the task's frame and stores it back after,
-    /// so the menus draw on from where the field's other tasks left it.
-    Game(Rand),
-    /// A harness's numbers in its place; `MainMemory::rand` is left alone.
+    /// The game's one generator, `MainMemory`'s, which the menus draw on
+    /// from in place where the field's other tasks left it.
+    #[default]
+    Game,
+    /// A harness's numbers in its place; the game's is left alone.
     Fixed(Box<dyn FnMut() -> i32>),
 }
 
-impl Default for MenuRand {
-    fn default() -> Self {
-        MenuRand::Game(Rand::default())
-    }
-}
-
 impl MenuRand {
-    /// `rand()`.
-    pub fn rand(&mut self) -> i32 {
+    /// `rand()`, from `game` (main's) unless fixed.
+    pub fn rand(&mut self, game: &mut Rand) -> i32 {
         match self {
-            MenuRand::Game(r) => r.rand(),
+            MenuRand::Game => game.rand(),
             MenuRand::Fixed(f) => f(),
-        }
-    }
-
-    /// The game's generator at `state` (a fixed source keeps its numbers).
-    pub fn load(&mut self, state: Rand) {
-        if let MenuRand::Game(r) = self {
-            *r = state;
-        }
-    }
-
-    /// The game's generator as the menus left it; `None` when fixed.
-    pub fn state(&self) -> Option<Rand> {
-        match self {
-            MenuRand::Game(r) => Some(*r),
-            MenuRand::Fixed(_) => None,
         }
     }
 }
@@ -445,15 +425,17 @@ pub struct MenuCtrl {
 }
 
 impl MenuCtrl {
-    /// `ccMenuCtrl::ccMenuCtrl` (0x0051c140) and `InitMenuList`, its noise
-    /// drawn from a generator of its own.
+    /// `ccMenuCtrl::ccMenuCtrl` (0x0051c140) and `InitMenuList` outside a
+    /// scene (a harness, the field UI before its first `ccThMenu`), its
+    /// noise drawn from a generator of its own at power-on's.
     pub fn new(texts: &Texts) -> MenuCtrl {
-        MenuCtrl::with_rand(texts, MenuRand::default())
+        MenuCtrl::with_rand(texts, MenuRand::default(), &mut Rand::default())
     }
 
     /// The constructor with `rng` as its `rand()`: the noise's bands draw
-    /// from it first ([`crate::FieldUi::menu_task_started`]).
-    pub fn with_rand(texts: &Texts, mut rng: MenuRand) -> MenuCtrl {
+    /// from it first, `game` the game's generator
+    /// ([`crate::FieldUi::menu_task_started`]).
+    pub fn with_rand(texts: &Texts, mut rng: MenuRand, game: &mut Rand) -> MenuCtrl {
         let spr = |o, n| Spr::new(o, n);
         let mut con_icon = spr(Obj::ConIcon, 84);
         let mut item_icon = spr(Obj::ItemIcon, 40);
@@ -474,7 +456,7 @@ impl MenuCtrl {
             f.wv = 0;
             f.wi = 1;
         }
-        let noiz = Noiz::new(&mut || rng.rand());
+        let noiz = Noiz::new(&mut || rng.rand(game));
         MenuCtrl {
             boot: Boot::WaitParty,
             panel_bure: [0; 3],

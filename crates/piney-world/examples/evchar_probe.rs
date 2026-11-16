@@ -13,6 +13,7 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 use piney_data::ccs::Ccs;
 use piney_data::iso::Iso;
+use piney_data::rand::Gens;
 use piney_data::save::{SaveData, offset};
 use piney_world::Rand;
 use piney_world::camera::{CamPad, Camera, Scheme};
@@ -52,7 +53,8 @@ struct Run {
     blur: piney_battle::boss::blur::Statics,
     save: SaveData,
     camera: Camera,
-    rand: Rand,
+    /// The game's generators (main's memory).
+    gens: Gens,
     mode: i8,
     /// `eventMng.menuBan` (+0x78c): `cameraMain`'s L2 waits while it is set.
     banned: bool,
@@ -227,11 +229,14 @@ fn main() {
                 spcs.registry[0].boot_param = boot;
                 spcs.set_party();
                 let data = std::rc::Rc::new(piney_world::combat::BattleData::read(&mut iso).unwrap());
-                let mut combat = Combat::new(data, 1);
+                let mut combat = Combat::new(data);
                 combat.town_nav =
                     Some(piney_world::combat::stage::TownNavData::read(volume, 0, &dummies, &mut combat.keep).unwrap());
                 // ccSPC::Reboot's Kite, arriving in the town (area 0).
-                combat.add_kite(&save, pos, dirc[2], true, boot, 1, kite.clone(), Vec::new(), &mut hits, 0);
+                // Kite built on rand() from 1, then the case's seed.
+                let mut gens = Gens::default();
+                combat.add_kite(&mut gens, &save, pos, dirc[2], true, boot, 1, kite.clone(), Vec::new(), &mut hits, 0);
+                gens.rand = Rand(u64::from(n(7)));
                 combat.set_party(spcs.party());
                 run = Some(Run {
                     hits,
@@ -240,7 +245,7 @@ fn main() {
                     blur: Default::default(),
                     save,
                     camera: Camera::new(volume, pos, dirc, mode, Scheme::new(n(5) as i32)),
-                    rand: Rand(u64::from(n(7))),
+                    gens,
                     mode,
                     banned: false,
                 });
@@ -269,10 +274,12 @@ fn main() {
                 let file = &char_tbl[code as usize].1;
                 // ccSPC::Reboot's build, at StartPos (the origin: not in
                 // the party); the draws as the test scripts them.
-                let keep = r.combat.rand.0;
-                let who =
-                    r.combat.build_member(&archive, &r.save, code, file, ee::VF0, 0, boot, pf, i, &mut r.hits).unwrap();
-                r.combat.rand.0 = keep;
+                let keep = r.gens.rand;
+                let who = r
+                    .combat
+                    .build_member(&mut r.gens, &archive, &r.save, code, file, ee::VF0, 0, boot, pf, i, &mut r.hits)
+                    .unwrap();
+                r.gens.rand = keep;
                 if let Some(s) = r.combat.crew.spc.get_mut(&who) {
                     s.cycle = 0;
                     s.atk_dellay = 0;
@@ -330,7 +337,6 @@ fn main() {
                 }
                 let heading = r.combat.kite_ref().map_or(0, |k| k.spc.dirc[2]);
                 r.camera.main(&pad, heading, !r.banned, false, &mut r.mode);
-                r.combat.rand = r.rand;
                 {
                     let mut x = Tasks {
                         hits: &mut r.hits,
@@ -355,12 +361,12 @@ fn main() {
                         effect_sw: true,
                         spcs: Some(&mut r.spcs),
                         blur: &mut r.blur,
+                        gens: &mut r.gens,
                         own: None,
                     };
                     r.combat.frame(&mut x, &mut NoFx);
                 }
                 r.combat.shows.clear();
-                r.rand = r.combat.rand;
                 let fellows: Vec<String> =
                     r.combat.party_members().map(|(id, w)| fellow_json(&r.combat, id, w)).collect();
                 // The character list's bodies: Kite 0, a member 0x40 + its

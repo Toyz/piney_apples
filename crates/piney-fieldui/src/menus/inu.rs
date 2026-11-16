@@ -101,7 +101,7 @@ pub fn norainu_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 }
                 m.lists[i].select = 0;
             }
-            let mut r = (m.talk.cc_rand() & 3) as i16;
+            let mut r = (m.talk.cc_rand(&mut x.save.main.gens.cc) & 3) as i16;
             if r >= 3 {
                 r = 0;
             }

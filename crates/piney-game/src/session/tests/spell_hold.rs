@@ -47,7 +47,8 @@ fn kite_and_foe(dx: f32) -> Option<(Session, usize, usize)> {
 /// `sid` used by `by` on `on`, the stick held; per frame while its run
 /// holds: (`on`'s hold condition, how far `on` moved).
 fn while_held(s: &mut Session, by: usize, on: usize, sid: i32) -> Vec<(i16, f32)> {
-    area(s).world_mut().combat_mut().skill_request(by, Some(on), sid);
+    let (c, g) = area(s).world_mut().combat_gens_mut();
+    c.skill_request(g, by, Some(on), sid);
     let mut seen = Vec::new();
     for _ in 0..300 {
         let before = area(s).world().combat().scene.chars[on].pos;

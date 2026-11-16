@@ -209,7 +209,7 @@ impl TownCast {
                 let server = area::SERVER_OF_TOWN.get(no as usize).copied().unwrap_or(0);
                 let pool =
                     crate::town::pc::Pool::of(&crate::town::pc::Tables::of(world.volume), server, &world.save.save);
-                crate::town::pc::register_random_npc(&mut world.combat.cc, reserved, &pool)
+                crate::town::pc::register_random_npc(&mut world.save.main.gens.cc, reserved, &pool)
             }
         };
         let file = &world.area.core().file;
@@ -250,8 +250,15 @@ impl TownCast {
             let town = self.npcs.pcs_mut().expect("made above");
             let model = crate::town::pc::load_model(&world.archive, &mut files, &town.tables, &row)?;
             let hits = &mut world.area.core_mut().hits;
-            let pc =
-                crate::town::pc::RtownPc::place(town, &row, &model, slot as i32, player, hits, &mut world.combat.cc);
+            let pc = crate::town::pc::RtownPc::place(
+                town,
+                &row,
+                &model,
+                slot as i32,
+                player,
+                hits,
+                &mut world.save.main.gens.cc,
+            );
             self.npcs.push(Npc::Pc(Box::new(pc)));
         }
         Ok(())
@@ -288,14 +295,14 @@ impl TownCast {
                     origin,
                     player,
                     &mut world.area.core_mut().hits,
-                    &mut world.combat.cc,
+                    &mut world.save.main.gens.cc,
                 );
                 self.npcs.push(Npc::Pc(Box::new(pc)));
             }
             class => {
                 let at = world.event_marker(e.marker);
                 let hits = &mut world.area.core_mut().hits;
-                let cc = &mut world.combat.cc;
+                let cc = &mut world.save.main.gens.cc;
                 self.npcs.enter_event(&world.archive, files, &row, class, hits, cc, no, player, at)?;
             }
         }
@@ -449,8 +456,8 @@ impl TownCast {
             player_dirc: world.kite().dirc(),
             cams: &mut world.camera.list,
             hits: &mut world.area.core_mut().hits,
-            rand: &mut world.combat.rand,
-            cc: &mut world.combat.cc,
+            rand: &mut world.save.main.gens.rand,
+            cc: &mut world.save.main.gens.cc,
             save: &mut world.save.save,
             race: self.race.as_deref_mut().map(|r| grunty::RaceLink {
                 kind: r.kind,

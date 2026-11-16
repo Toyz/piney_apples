@@ -57,7 +57,7 @@ fn skill_names(data: &Archive) -> Option<SkillNames> {
 /// tables. None, said, when they cannot be read.
 /// The game's one `rand()` as the mode starting a stream has it.
 fn rand_of(state: &SaveState) -> piney_stream::effect::Rand {
-    state.main.rand
+    state.main.gens.rand
 }
 
 fn stream_effects(disc: &mut Iso, data: &Archive) -> Option<piney_effect::StreamEffects> {

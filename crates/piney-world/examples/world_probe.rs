@@ -984,7 +984,7 @@ fn pcs_command(cmd: &str, w: &[&str], archive: &Arc<Archive>, iso: &mut Iso, pcs
                     player_dirc: kite_dirc,
                     cams: &mut r.kite.camera.list,
                     hits: &mut r.hits,
-                    rand: &mut r.kite.combat.rand,
+                    rand: &mut r.kite.gens.rand,
                     cc: &mut r.cc,
                     save: &mut r.save,
                     race: None,

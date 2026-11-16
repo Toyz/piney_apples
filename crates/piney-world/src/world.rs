@@ -329,19 +329,18 @@ impl World {
     /// dungeons and no field effects.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn town_core(
-        save: SaveState,
+        mut save: SaveState,
         volume: piney_data::volume::Volume,
         carry: Carry,
         area: Box<dyn AreaMap>,
         (kite, camera): (KiteModel, Camera),
-        mut combat: Combat,
+        combat: Combat,
         archive: Arc<Archive>,
         (char_names, char_files): (Vec<Vec<u8>>, Vec<String>),
         requests: Vec<Request>,
     ) -> World {
         // ccInitRand with no frames counted yet ([`World::init_rand`]).
-        combat.rnds = save.main.rand_s;
-        combat.cc = piney_battle::rand::init_rand(0, &mut combat.rnds);
+        save.main.gens.init_rand(0);
         let built = carry.scene.area;
         World {
             save,
@@ -475,7 +474,7 @@ impl World {
         // the frames since power-on, and ccRandS moved on as far. A story
         // map's constructor (EVENTAREAB8's rocks) draws from it first.
         let rand_count = at.rand_count();
-        let mut cc = piney_battle::rand::init_rand(rand_count, &mut save.main.rand_s);
+        save.main.gens.init_rand(rand_count);
         let mut story = if scene.area == kind::FIELD {
             let mut env = crate::story_map::MapEnv {
                 archive: &archive,
@@ -491,7 +490,7 @@ impl World {
                 scroll_statics: save.main.scroll_statics,
                 def_se,
                 kept: maps.event_map,
-                cc: &mut cc,
+                cc: &mut save.main.gens.cc,
             };
             crate::story_map::build(&mut env, world_man.field_model)?
         } else {
@@ -546,7 +545,7 @@ impl World {
                 };
                 let mut d = d;
                 d.take(&save.main.scroll_statics);
-                d.settle(&mut cc);
+                d.settle(&mut save.main.gens.cc);
                 d
             }
             a => return Err(piney_data::Error::NotFound(format!("area {a}: not a field or a dungeon"))),
@@ -559,9 +558,7 @@ impl World {
             Some((w, _)) => KiteModel::read_armed(&archive, &w)?,
             None => KiteModel::read(&archive)?,
         };
-        let mut combat = Combat::new(data.clone(), save.main.rand.0);
-        combat.cc = cc;
-        combat.rnds = save.main.rand_s;
+        let mut combat = Combat::new(data.clone());
         // The looks the entry control's enemies and portals may take: the
         // rows ccRegisterDifficultyEnemy registers (with their drained
         // forms) and the magic portal.
@@ -813,6 +810,7 @@ impl World {
         let hits = &mut self.area.core_mut().hits;
         let save = &self.save.save;
         self.combat.add_kite(
+            &mut self.save.main.gens,
             save,
             pos,
             rot,
@@ -840,6 +838,7 @@ impl World {
                     let hits = &mut self.area.core_mut().hits;
                     let save = &self.save.save;
                     self.combat.add_member(
+                        &mut self.save.main.gens,
                         save,
                         id,
                         at,
@@ -871,6 +870,7 @@ impl World {
                     let hits = &mut self.area.core_mut().hits;
                     let save = &self.save.save;
                     self.combat.add_member(
+                        &mut self.save.main.gens,
                         save,
                         r.id,
                         [0, 0, 0, crate::ee::ONE],
@@ -954,6 +954,11 @@ impl World {
 
     pub fn combat_mut(&mut self) -> &mut Combat {
         &mut self.combat
+    }
+
+    /// The battle with the generators its calls draw from (main's memory).
+    pub fn combat_gens_mut(&mut self) -> (&mut Combat, &mut piney_data::rand::Gens) {
+        (&mut self.combat, &mut self.save.main.gens)
     }
 
     /// What the battle's tasks handed to presentation since the last call.
@@ -1134,7 +1139,7 @@ impl World {
     /// `ccRand` and newlib's `rand`, for tasks the runtime runs itself.
     pub fn with_rands<R>(&mut self, f: impl FnOnce(&mut dyn FnMut() -> i32, &mut dyn FnMut() -> i32) -> R) -> R {
         use piney_battle::rand::Rng as _;
-        let crate::combat::Combat { cc, rand, .. } = &mut self.combat;
+        let piney_data::rand::Gens { cc, rand, .. } = &mut self.save.main.gens;
         let mut c = || cc.rand();
         let mut r = || rand.rand();
         f(&mut c, &mut r)
@@ -1212,8 +1217,6 @@ impl World {
     /// left it.
     pub fn state_out(&self) -> SaveState {
         let mut out = self.save.clone();
-        (out.main.rand, out.main.rand_s) = (self.combat.rand, self.combat.rnds);
-        out.main.cc.clone_from(&self.combat.cc);
         if let Some(r) = self.field_rand() {
             out.main.field_rand = r;
         }
@@ -1244,23 +1247,11 @@ impl World {
     /// The game's `rand()` handed back by what played in this mode (a
     /// stream).
     pub fn set_rand(&mut self, rand: piney_data::rand::Rand) {
-        self.combat.rand = rand;
+        self.save.main.gens.rand = rand;
     }
 
     pub fn state_mut(&mut self) -> &mut SaveState {
         &mut self.save
-    }
-
-    /// The save with `rand` and `cc` the game's generators as the area's
-    /// tasks left them, for a task beside them that draws from them too
-    /// (the menus); what `f` drew stays drawn.
-    pub fn with_live_state<R>(&mut self, f: impl FnOnce(&mut SaveState) -> R) -> R {
-        self.save.main.rand = self.combat.rand;
-        self.save.main.cc.clone_from(&self.combat.cc);
-        let r = f(&mut self.save);
-        self.combat.rand = self.save.main.rand;
-        self.combat.cc.clone_from(&self.save.main.cc);
-        r
     }
 
     pub fn take_requests(&mut self) -> Vec<Request> {
@@ -1333,7 +1324,7 @@ impl World {
             clear: &clear,
             save: &mut self.save.save,
             last_room: &mut self.carry.maps.dungeons.last_room,
-            cc: &mut self.combat.cc,
+            cc: &mut self.save.main.gens.cc,
         };
         if !self.area.room_select(f, b, &mut cx) {
             return false;
@@ -1356,7 +1347,7 @@ impl World {
             clear: &clear,
             save: &mut self.save.save,
             last_room: &mut self.carry.maps.dungeons.last_room,
-            cc: &mut self.combat.cc,
+            cc: &mut self.save.main.gens.cc,
         };
         self.area.show_map(self.carry.world_man.field_model, &mut cx)
     }
@@ -1387,7 +1378,7 @@ impl World {
             clear: &clear,
             save: &mut self.save.save,
             last_room: &mut self.carry.maps.dungeons.last_room,
-            cc: &mut self.combat.cc,
+            cc: &mut self.save.main.gens.cc,
         };
         if let Some(e) = self.area.enter(&mut cx) {
             self.exit(e);
@@ -1420,8 +1411,14 @@ impl World {
         let info = self.task_info();
         let cpad = CamPad::default();
         let kept = {
-            let mut x =
-                tasks(&mut *self.area, &mut self.camera, &mut self.save.save, &mut self.carry.blur, cpad, &info);
+            let mut x = tasks(
+                &mut *self.area,
+                &mut self.camera,
+                (&mut self.save.save, &mut self.save.main.gens),
+                &mut self.carry.blur,
+                cpad,
+                &info,
+            );
             self.combat.with_entry_cx(&mut x, |c, cx| c.keep(cx, keep))
         };
         let actors = kept.olds.iter().flatten().map(|o| self.combat.cast.actors.remove(o)).collect();
@@ -1434,7 +1431,14 @@ impl World {
     pub fn entry_gimmick(&mut self, id: i32, pos: V4, dirc: V4) -> Option<usize> {
         let info = self.task_info();
         let cpad = CamPad::default();
-        let mut x = tasks(&mut *self.area, &mut self.camera, &mut self.save.save, &mut self.carry.blur, cpad, &info);
+        let mut x = tasks(
+            &mut *self.area,
+            &mut self.camera,
+            (&mut self.save.save, &mut self.save.main.gens),
+            &mut self.carry.blur,
+            cpad,
+            &info,
+        );
         self.combat.entry_gimmick(&mut x, id, pos, dirc)
     }
 
@@ -1467,7 +1471,7 @@ impl World {
         let mut x = tasks(
             &mut *self.area,
             &mut self.camera,
-            &mut self.save.save,
+            (&mut self.save.save, &mut self.save.main.gens),
             &mut self.carry.blur,
             CamPad::default(),
             &info,
@@ -1854,7 +1858,7 @@ impl World {
     /// `ccSkillRequest(plw, target, sid)` from the menus.
     pub fn player_skill_request(&mut self, target: Option<usize>, sid: i32) {
         if let Some(k) = self.combat.kite {
-            self.combat.skill_request(k, target, sid);
+            self.combat.skill_request(&mut self.save.main.gens, k, target, sid);
         }
     }
 
@@ -1884,14 +1888,25 @@ impl World {
             pad: self.combat.env.pad,
             party_va: self.combat.env.party_va,
         };
-        self.combat.affect_now(on, by, kind, p, hits, b, &mut self.save.save, &ents, &mut self.camera);
+        self.combat.affect_now(
+            &mut self.save.main.gens,
+            on,
+            by,
+            kind,
+            p,
+            hits,
+            b,
+            &mut self.save.save,
+            &ents,
+            &mut self.camera,
+        );
     }
 
     /// Data Drain's rules on the scene ([`Combat::data_drain`]): Kite drains
     /// `target` with skill `sid`; the save's infection rises, and the drops
     /// come back.
     pub fn data_drain(&mut self, target: usize, sid: i32) -> piney_battle::drain::Drain {
-        self.combat.data_drain(target, sid, &mut self.save.save)
+        self.combat.data_drain(&mut self.save.main.gens, target, sid, &mut self.save.save)
     }
 
     /// `ccThDrainEnemy`'s enemy for Data Drain's movie: the look of the
@@ -1922,7 +1937,7 @@ impl World {
 
     /// Data Drain's side effect on the party ([`Combat::drain_side_effect`]).
     pub fn drain_side_effect(&mut self) -> piney_battle::drain::SideEffect {
-        self.combat.drain_side_effect(&mut self.save.save)
+        self.combat.drain_side_effect(&mut self.save.main.gens, &mut self.save.save)
     }
 
     /// Data Drain's lost level on Kite.
@@ -1938,7 +1953,7 @@ impl World {
     pub fn use_item(&mut self, target: usize, code: i32, arg: i32) -> Vec<piney_battle::item::Step> {
         let Some(k) = self.combat.kite else { return Vec::new() };
         let parody = self.save.save.u8(0x842b) != 0;
-        self.combat.use_item(k, target, code, parody, arg)
+        self.combat.use_item(&mut self.save.main.gens, k, target, code, parody, arg)
     }
 
     /// The members' item uses since the last call (their AI's
@@ -1950,7 +1965,13 @@ impl World {
         let uses = std::mem::take(&mut self.combat.member_items);
         let parody = self.save.save.u8(0x842b) != 0;
         uses.into_iter()
-            .map(|u| (u.user, u.target, self.combat.use_item(u.user, u.target, u.code, parody, u.arg)))
+            .map(|u| {
+                (
+                    u.user,
+                    u.target,
+                    self.combat.use_item(&mut self.save.main.gens, u.user, u.target, u.code, parody, u.arg),
+                )
+            })
             .collect()
     }
 
@@ -1974,7 +1995,16 @@ impl World {
                 let area = self.carry.scene.area;
                 let hits = &mut self.area.core_mut().hits;
                 let b = Combat::bounds(area, hits);
-                self.combat.entry_affect_with(on, who(by), kind, p, hits, b, &mut self.camera);
+                self.combat.entry_affect_with(
+                    &mut self.save.main.gens,
+                    on,
+                    who(by),
+                    kind,
+                    p,
+                    hits,
+                    b,
+                    &mut self.camera,
+                );
             }
             Step::Affect(_) => {}
             Step::Skill(ref k) => self.combat.item_skill(user, target, k),
@@ -2035,7 +2065,7 @@ impl World {
         let scene = self.carry.scene;
         let in_battle = self.combat.battle.in_battle;
         let hits = &mut self.area.core_mut().hits;
-        self.combat.with_ai(hits, &mut self.camera, &scene, &mut self.save.save, in_battle, f)
+        self.combat.with_ai(&mut self.save.main.gens, hits, &mut self.camera, &scene, &mut self.save.save, in_battle, f)
     }
 
     /// `ccSpcChar::RequestChatCmd(member, cmd, target, skill)` (the CHAT
@@ -2333,7 +2363,7 @@ impl World {
         let mut x = tasks(
             &mut *self.area,
             &mut self.camera,
-            &mut self.save.save,
+            (&mut self.save.save, &mut self.save.main.gens),
             &mut self.carry.blur,
             CamPad::default(),
             &info,
@@ -2372,7 +2402,7 @@ impl World {
         let mut x = tasks(
             &mut *self.area,
             &mut self.camera,
-            &mut self.save.save,
+            (&mut self.save.save, &mut self.save.main.gens),
             &mut self.carry.blur,
             CamPad::default(),
             &info,
@@ -2427,7 +2457,7 @@ impl World {
         let step = piney_battle::evparty::player_skill_step(check, push, ok);
         if piney_battle::evparty::player_skill_apply(menu, step) {
             let t = self.command_target();
-            self.combat.skill_request(k, t, 1);
+            self.combat.skill_request(&mut self.save.main.gens, k, t, 1);
         }
     }
 
@@ -2532,7 +2562,7 @@ impl World {
         let mut x = tasks(
             &mut *self.area,
             &mut self.camera,
-            &mut self.save.save,
+            (&mut self.save.save, &mut self.save.main.gens),
             &mut self.carry.blur,
             CamPad::default(),
             &info,
@@ -2590,7 +2620,7 @@ impl World {
         let area = self.carry.scene.area;
         let hits = &mut self.area.core_mut().hits;
         let bounds = Combat::bounds(area, hits);
-        self.combat.ev_hold_frame(hits, bounds);
+        self.combat.ev_hold_frame(&mut self.save.main.gens, hits, bounds);
     }
 
     /// The tasks' frame.
@@ -2643,7 +2673,7 @@ impl World {
                 player,
                 odd: self.count & 1 != 0,
                 awake,
-                cc: &mut self.combat.cc,
+                cc: &mut self.save.main.gens.cc,
                 save: &self.save.save,
                 clear_all: no_active(ctrl, foes),
                 clear: &clear,
@@ -2705,7 +2735,14 @@ impl World {
     /// `ccThParticle` (98) over the battle, after the area's draw (96).
     pub(crate) fn particle_task(&mut self, cpad: &CamPad, cast: &mut dyn cast::Cast) {
         let info = self.task_info();
-        let mut x = tasks(&mut *self.area, &mut self.camera, &mut self.save.save, &mut self.carry.blur, *cpad, &info);
+        let mut x = tasks(
+            &mut *self.area,
+            &mut self.camera,
+            (&mut self.save.save, &mut self.save.main.gens),
+            &mut self.carry.blur,
+            *cpad,
+            &info,
+        );
         x.spcs = Some(&mut self.carry.spcs);
         x.own = Some(&*cast);
         self.combat.particle_task(&mut x, self.fx.tasks());
@@ -2757,7 +2794,14 @@ impl World {
         if let Some(r) = self.combat.boss.as_mut() {
             r.disc.fades = self.fades;
         }
-        let mut x = tasks(&mut *self.area, &mut self.camera, &mut self.save.save, &mut self.carry.blur, *cpad, &info);
+        let mut x = tasks(
+            &mut *self.area,
+            &mut self.camera,
+            (&mut self.save.save, &mut self.save.main.gens),
+            &mut self.carry.blur,
+            *cpad,
+            &info,
+        );
         x.path_map = std::mem::take(&mut self.path_map);
         // resignParty and disbandSpc of a member leaving (remote command 5)
         // on the one registry and party, as in a town.
@@ -2768,8 +2812,14 @@ impl World {
         drop(x);
         cast.entry_slot(self, fades);
         if let Some(done) = done {
-            let mut x =
-                tasks(&mut *self.area, &mut self.camera, &mut self.save.save, &mut self.carry.blur, *cpad, &info);
+            let mut x = tasks(
+                &mut *self.area,
+                &mut self.camera,
+                (&mut self.save.save, &mut self.save.main.gens),
+                &mut self.carry.blur,
+                *cpad,
+                &info,
+            );
             x.spcs = Some(&mut self.carry.spcs);
             x.own = Some(&*cast);
             self.combat.frame_from_entry(&mut x, self.fx.tasks(), done);
@@ -2837,8 +2887,14 @@ impl World {
                     tracing::warn!("the event's NPC entry {} {}: {err}", e[0], e[1]);
                 }
             };
-            let mut x =
-                tasks(&mut *self.area, &mut self.camera, &mut self.save.save, &mut self.carry.blur, *cpad, &info);
+            let mut x = tasks(
+                &mut *self.area,
+                &mut self.camera,
+                (&mut self.save.save, &mut self.save.main.gens),
+                &mut self.carry.blur,
+                *cpad,
+                &info,
+            );
             let entered =
                 self.combat.start_entries(&mut x, &registry, &mc, &en, &pos, entries.dungeon, entries.field, &mut npc);
             drop(x);
@@ -2975,8 +3031,13 @@ impl World {
             return;
         }
         let pool = (self.carry.scene.area == kind::TOWN).then(|| self.town_pool());
-        let rows =
-            register_event_npcs(&mut self.carry.spcs, &mut self.regist_npc_num, entries, &mut self.combat.cc, pool);
+        let rows = register_event_npcs(
+            &mut self.carry.spcs,
+            &mut self.regist_npc_num,
+            entries,
+            &mut self.save.main.gens.cc,
+            pool,
+        );
         if rows.is_some() {
             self.random_npcs = rows;
         }
@@ -3080,7 +3141,7 @@ impl World {
         };
         // ccThBoss08: Corbenik's third form once saveData +0x652f is 1.
         let third = self.save.save.event_status(55) == 1;
-        self.combat.start_boss(&look, center, disc, &env, &mut self.camera, third);
+        self.combat.start_boss(&mut self.save.main.gens, &look, center, disc, &env, &mut self.camera, third);
     }
 
     /// `worldman->eventArea->SwitchLayer()`.
@@ -3674,7 +3735,7 @@ impl World {
     /// `cameraShake(power, cycle, time, dirc)` (main 0x00162cd0) from the
     /// effects: a turning shake (`dirc` 2) draws `rand()`.
     pub fn camera_shake(&mut self, s: [i32; 4]) {
-        let rand = &mut self.combat.rand;
+        let rand = &mut self.save.main.gens.rand;
         self.camera.shake.shake(s[0], s[1], s[2], s[3], &mut || rand.rand());
     }
 
@@ -3744,7 +3805,7 @@ impl World {
             let mut x = tasks(
                 &mut *self.area,
                 &mut self.camera,
-                &mut self.save.save,
+                (&mut self.save.save, &mut self.save.main.gens),
                 &mut self.carry.blur,
                 CamPad::default(),
                 &info,
@@ -3771,7 +3832,7 @@ impl World {
             let mut x = tasks(
                 &mut *self.area,
                 &mut self.camera,
-                &mut self.save.save,
+                (&mut self.save.save, &mut self.save.main.gens),
                 &mut self.carry.blur,
                 CamPad::default(),
                 &info,
@@ -4170,7 +4231,7 @@ impl talk::Host for CtrlHost<'_> {
     }
     fn skill_request(&mut self, who: CharId) {
         let t = self.combat.scene_of(who);
-        self.combat.skill_request(self.kite, t, 1);
+        self.combat.skill_request(&mut self.save.main.gens, self.kite, t, 1);
     }
     fn recovery(&mut self) {
         let mut reqs = std::mem::take(&mut self.combat.recovery);
@@ -4185,7 +4246,16 @@ impl talk::Host for CtrlHost<'_> {
         self.combat.recovery = reqs;
         let bounds = Combat::bounds(self.area, self.hits);
         for (ch, n) in heals {
-            self.combat.entry_affect_with(ch, Some(ch), 7, [n, 0, 0], self.hits, bounds, self.camera);
+            self.combat.entry_affect_with(
+                &mut self.save.main.gens,
+                ch,
+                Some(ch),
+                7,
+                [n, 0, 0],
+                self.hits,
+                bounds,
+                self.camera,
+            );
         }
     }
 }
@@ -4208,7 +4278,7 @@ struct TaskInfo {
 fn tasks<'a>(
     area: &'a mut dyn AreaMap,
     camera: &'a mut Camera,
-    save: &'a mut piney_data::save::SaveData,
+    (save, gens): (&'a mut piney_data::save::SaveData, &'a mut piney_data::rand::Gens),
     blur: &'a mut piney_battle::boss::blur::Statics,
     pad: CamPad,
     i: &TaskInfo,
@@ -4238,6 +4308,7 @@ fn tasks<'a>(
         effect_sw: i.effect_sw,
         spcs: None,
         blur,
+        gens,
         own: None,
     }
 }
@@ -4548,7 +4619,7 @@ impl World {
     /// draw from it), and `ccRandS` moved on by it. 0 unless set before the tasks start.
     pub fn init_rand(&mut self, count: u32) {
         self.rand_count = count;
-        self.combat.cc = piney_battle::rand::init_rand(count, &mut self.combat.rnds);
+        self.save.main.gens.init_rand(count);
     }
 
     pub fn asleep(&self) -> bool {

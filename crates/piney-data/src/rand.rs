@@ -161,6 +161,28 @@ pub fn init_rand(count: u32, last_rnd: &mut u16) -> Genrand {
     g
 }
 
+/// The three generators main's memory holds, lent together to whatever
+/// draws from them in place (the battle's tasks, the menus, the staff
+/// roll): power-on leaves `rand()` at 1, `lastRnd` 0 and `ccRand` unseeded.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Gens {
+    /// newlib's `rand()` (`*_impure_ptr + 168`).
+    pub rand: Rand,
+    /// `ccRandS`'s `lastRnd` (INF main 0x00378aec, MUT 0x0038ba6c, OUT
+    /// 0x00386e34, QUA 0x00279734).
+    pub rand_s: u16,
+    /// `ccRand`'s `mt` and `mti` (INF main 0x003ff400, 0x00377fd0).
+    pub cc: Genrand,
+}
+
+impl Gens {
+    /// `ccInitRand` in a set-up ([`init_rand`]): `ccRand` anew and
+    /// `lastRnd` moved on by `count` frames.
+    pub fn init_rand(&mut self, count: u32) {
+        self.cc = init_rand(count, &mut self.rand_s);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

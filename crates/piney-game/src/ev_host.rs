@@ -508,7 +508,7 @@ impl<W: HostWorld> Host for EvHost<'_, W> {
                         // first in a frame (48 before its effects' 80 on);
                         // none draws `rand()` in any scene played so far, so
                         // the stream's hand-back is the one generator.
-                        if self.world.state_out().main.rand != self.stream.rand_at {
+                        if self.world.state_out().main.gens.rand != self.stream.rand_at {
                             tracing::warn!("a task drew rand() while the stream played");
                         }
                         self.world.set_rand(p.rand());
@@ -529,7 +529,7 @@ impl<W: HostWorld> Host for EvHost<'_, W> {
         self.st.log(format!("stream {num}"));
         let Some(iso) = self.stream.iso.clone() else { return };
         let save = self.world.state_out();
-        self.stream.rand_at = save.main.rand;
+        self.stream.rand_at = save.main.gens.rand;
         let (game, list) = self.world.stream_game(self.st);
         let data = self.stream.data.clone();
         let started = usize::try_from(num)

@@ -24,6 +24,7 @@ impl Combat {
     #[allow(clippy::too_many_arguments)]
     pub fn build_member(
         &mut self,
+        g: &mut piney_data::rand::Gens,
         archive: &Arc<Archive>,
         save: &piney_data::save::SaveData,
         id: i32,
@@ -51,7 +52,7 @@ impl Combat {
                 return None;
             }
         };
-        let w = self.add_member(save, id, pos, rot, boot, party_flag, body, hits, 0, list_num);
+        let w = self.add_member(g, save, id, pos, rot, boot, party_flag, body, hits, 0, list_num);
         Some(w)
     }
 

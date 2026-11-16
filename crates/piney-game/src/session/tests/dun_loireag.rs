@@ -468,7 +468,7 @@ fn a_dogs_talk_line_draws_the_towns_ccrand() {
         step(&mut s, Buttons::NONE);
     }
     let town_cc = |s: &Session| match &s.stage {
-        Stage::Area(w) if w.in_town() => w.world().combat().cc.clone(),
+        Stage::Area(w) if w.in_town() => w.world().state().main.gens.cc.clone(),
         _ => panic!("left the town"),
     };
     // Kite south of dog 143 until NorainuMenu (44) opens: its first step

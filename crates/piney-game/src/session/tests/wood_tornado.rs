@@ -39,7 +39,8 @@ fn kite_and_mimic(dx: f32) -> Option<(Session, usize, usize)> {
 fn hits(by_foe: bool, sid: i32) -> Option<Vec<i16>> {
     let (mut s, k, foe) = kite_and_mimic(400.0)?;
     let (by, on) = if by_foe { (foe, k) } else { (k, foe) };
-    area(&mut s).world_mut().combat_mut().skill_request(by, Some(on), sid);
+    let (c, g) = area(&mut s).world_mut().combat_gens_mut();
+    c.skill_request(g, by, Some(on), sid);
     let mut last = area(&mut s).world().combat().scene.chars[on].hp;
     let mut out = Vec::new();
     for _ in 0..200 {
@@ -104,7 +105,8 @@ fn a_level_one_or_two_tornado_hits_from_count_35() {
 fn every_level_three_or_four_element_spell_reaches_its_target() {
     for sid in [195, 196, 259, 260, 203, 204, 207, 208, 215, 216] {
         let Some((mut s, k, foe)) = kite_and_mimic(400.0) else { return };
-        area(&mut s).world_mut().combat_mut().skill_request(k, Some(foe), sid);
+        let (c, g) = area(&mut s).world_mut().combat_gens_mut();
+        c.skill_request(g, k, Some(foe), sid);
         let mut reached = false;
         for _ in 0..600 {
             step(&mut s, 1);

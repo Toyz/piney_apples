@@ -648,6 +648,7 @@ impl crate::town::cast::TownCast {
         let Some(file) = world.char_files.get(r.id as usize).cloned() else { return };
         let (pos, dirc) = self.start_of(world, r.id);
         world.combat.build_member(
+            &mut world.save.main.gens,
             &world.archive,
             &world.save.save,
             r.id,

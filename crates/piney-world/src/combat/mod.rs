@@ -134,6 +134,9 @@ pub struct Tasks<'a> {
     /// The boss blur callbacks' function statics (main's memory, the
     /// carry's).
     pub blur: &'a mut piney_battle::boss::blur::Statics,
+    /// The game's generators (main's memory), which the tasks draw from in
+    /// place.
+    pub gens: &'a mut piney_data::rand::Gens,
     /// The area's own characters, which the effects reach by
     /// [`crate::world::CharId::Npc`]'s handle (None where the area keeps
     /// none).
@@ -423,14 +426,10 @@ pub struct Combat {
     pub reg: Register,
     pub spc: SpcThread,
     pub player: kite::Player,
-    /// newlib's `rand()`, `ccRand()` (MT19937), `ccRandS`'s state.
-    pub rand: Rand,
-    pub cc: Genrand,
     /// The globals as the world last gave them (the frame's, or a menu's
     /// at its `EntryAffect`), for a boss's `Affect` run from outside its
     /// own frame.
     pub env: Env,
-    pub rnds: u16,
     pub kite: Option<usize>,
     /// The party's characters: (registry id, scene index), Kite first.
     pub members: Vec<(i32, usize)>,
@@ -674,7 +673,7 @@ const WALL_MASK: u32 = 0x4000_0001;
 
 impl Combat {
     /// An area's fights, before the party is built.
-    pub fn new(data: Rc<BattleData>, seed: u64) -> Combat {
+    pub fn new(data: Rc<BattleData>) -> Combat {
         Combat {
             data,
             scene: Scene::default(),
@@ -691,10 +690,7 @@ impl Combat {
             reg: Register::default(),
             spc: SpcThread::default(),
             player: kite::Player::default(),
-            rand: Rand::new(seed),
-            cc: Genrand::default(),
             env: Env::default(),
-            rnds: 0,
             kite: None,
             members: Vec::new(),
             stored: Vec::new(),
@@ -806,7 +802,7 @@ impl Combat {
             affect::condition_adjustment(ch, piney_battle::event::Who::Char(who), &mut ev);
         }
         for e in ev {
-            self.consequence(e, x.hits, bounds, x.puppet_show);
+            self.consequence(x.gens, e, x.hits, bounds, x.puppet_show);
         }
     }
 
@@ -853,6 +849,7 @@ impl Combat {
     #[allow(clippy::too_many_arguments)]
     pub fn add_kite(
         &mut self,
+        g: &mut piney_data::rand::Gens,
         save: &SaveData,
         pos: V4,
         rot: F,
@@ -867,7 +864,7 @@ impl Combat {
         let p = SpcParam::from_save(save, 0);
         let (width, height, velocity) = (p.base.width, p.base.height, p.velocity);
         // ccSpcChar::ccSpcChar (gcmn 0x0059d230): cycle = rand() >> 3.
-        let cycle = self.rand.rand() >> 3;
+        let cycle = g.rand.rand() >> 3;
         let mut ch = BChar::pc(p);
         ch.affect.func = AffectFunc::Player;
         ch.has_ai = true;
@@ -929,7 +926,7 @@ impl Combat {
         r.write(&mut self.scene, &mut self.crew);
         let chat = if area == 0 { 150 } else { self.entrance.chat };
         let strategy = self.spc.party_strategy as i16;
-        let mut ai = BAi::new(who, 0, strategy, chat, &mut self.rand);
+        let mut ai = BAi::new(who, 0, strategy, chat, &mut g.rand);
         ai.level_old = self.scene.chars[who].level();
         self.crew.ais.insert(who, ai);
         let mut r = spc::SpcRec::read(&self.scene, &self.crew, who, self.kite, true);
@@ -960,6 +957,7 @@ impl Combat {
     #[allow(clippy::too_many_arguments)]
     pub fn add_member(
         &mut self,
+        g: &mut piney_data::rand::Gens,
         save: &SaveData,
         id: i32,
         pos: V4,
@@ -976,8 +974,8 @@ impl Combat {
         // ccSpcChar::ccSpcChar (gcmn 0x0059d230): cycle = rand() >> 3; then
         // ccFellow::Initialize (0x0041ae80): atkDellay = (rand() >> 3) & 31
         // before the arrival's transferLag.
-        let cycle = self.rand.rand() >> 3;
-        let atk_dellay = (self.rand.rand() >> 3) & 31;
+        let cycle = g.rand.rand() >> 3;
+        let atk_dellay = (g.rand.rand() >> 3) & 31;
         let mut ch = BChar::pc(p);
         ch.affect.func = AffectFunc::Fellow;
         ch.has_ai = true;
@@ -1005,7 +1003,7 @@ impl Combat {
         let dirc = [0, 0, rot, 0];
         // The transfer's lag is drawn in a town and in a field, not for a
         // dungeon's warp.
-        let lag = if transfer && area != crate::area::kind::DUNGEON { ((self.rand.rand() % 4) * 5) as i16 } else { 0 };
+        let lag = if transfer && area != crate::area::kind::DUNGEON { ((g.rand.rand() % 4) * 5) as i16 } else { 0 };
         let s = self.crew.spc.entry(who).or_default();
         s.dirc = dirc;
         s.speed = velocity;
@@ -1054,7 +1052,7 @@ impl Combat {
         r.write(&mut self.scene, &mut self.crew);
         let chat = if area == 0 { 150 } else { self.entrance.chat };
         let strategy = self.spc.party_strategy as i16;
-        let mut ai = BAi::new(who, id as usize, strategy, chat, &mut self.rand);
+        let mut ai = BAi::new(who, id as usize, strategy, chat, &mut g.rand);
         ai.level_old = self.scene.chars[who].level();
         self.crew.ais.insert(who, ai);
         let mut r = spc::SpcRec::read(&self.scene, &self.crew, who, self.kite, true);
@@ -1182,8 +1180,8 @@ impl Combat {
                     scene: &mut self.scene,
                     foes: &mut self.foes,
                     world: &mut stage,
-                    cc: &mut self.cc,
-                    rnds: &mut self.rnds,
+                    cc: &mut x.gens.cc,
+                    rnds: &mut x.gens.rand_s,
                     save: &mut *x.save,
                     game,
                     reg: &self.reg,
@@ -1268,7 +1266,7 @@ impl Combat {
                         self.ctrl.entry_object_n(&mut cx, &mut seam, &mut ep, 1);
                     }
                 }
-                3 | 4 => npc(stage.hits, &mut self.cc, *e, event_npc_at(e[2], positions, kite_pos)),
+                3 | 4 => npc(stage.hits, &mut x.gens.cc, *e, event_npc_at(e[2], positions, kite_pos)),
                 7 => boss = Some(i32::from(e[1])),
                 _ => {}
             }
@@ -1387,8 +1385,8 @@ impl Combat {
             scene: &mut self.scene,
             foes: &mut self.foes,
             world: &mut stage,
-            cc: &mut self.cc,
-            rnds: &mut self.rnds,
+            cc: &mut x.gens.cc,
+            rnds: &mut x.gens.rand_s,
             save: x.save,
             game,
             reg: &self.reg,
@@ -1434,6 +1432,7 @@ impl Combat {
     /// an affect's line only picks, speaks and posts to the bus).
     pub fn drain_chats(
         &mut self,
+        g: &mut piney_data::rand::Gens,
         t: &piney_battle::tables::Tables,
         save: &mut piney_data::save::SaveData,
         party: &Party,
@@ -1455,16 +1454,8 @@ impl Combat {
         }
         let game = party_ai::Game { in_battle: self.battle.in_battle, ..party_ai::Game::default() };
         let mut rt = chat::Quiet;
-        let p = Parts {
-            t,
-            scene: &mut self.scene,
-            party,
-            save,
-            crew: &mut self.crew,
-            game: &game,
-            ents,
-            rng: &mut self.rand,
-        };
+        let p =
+            Parts { t, scene: &mut self.scene, party, save, crew: &mut self.crew, game: &game, ents, rng: &mut g.rand };
         let mut ctx = p.ctx(&mut rt);
         for e in &q {
             chat::run(&mut ctx, e);
@@ -1528,7 +1519,7 @@ impl Combat {
         // The lines the menus and events raised after last frame's tasks
         // (an item's heal on a member: ChatMessageThanksHeal), before this
         // frame's first draw.
-        self.drain_chats(t, x.save, &party, &[]);
+        self.drain_chats(x.gens, t, x.save, &party, &[]);
         // ccThSpc (48), ccThAISystem (48).
         if let Some(SpcOut::Shout { operation }) = self.spc.frame(t, x.save, &party, area, in_battle, x.puppet_show) {
             self.shows.push(Show::Shout(operation));
@@ -1638,7 +1629,7 @@ impl Combat {
                 env: &env,
                 input: &input,
                 p: &mut self.player,
-                rng: &mut self.rand,
+                rng: &mut x.gens.rand,
                 w: &mut host,
             };
             for call in menu_calls {
@@ -1668,7 +1659,7 @@ impl Combat {
             &mut self.scene,
             &mut self.crew,
             kite_i,
-            &mut self.rand,
+            &mut x.gens.rand,
             pad,
             area,
             &seek,
@@ -1689,7 +1680,7 @@ impl Combat {
                     skills: &self.skills,
                     hits: &mut *stage.hits,
                     kite: self.kite,
-                    rand: &mut self.rand,
+                    rand: &mut x.gens.rand,
                 };
                 r.apply(&e);
                 continue;
@@ -1702,7 +1693,7 @@ impl Combat {
                 crew: &mut self.crew,
                 game: &game,
                 ents: &ents,
-                rng: &mut self.rand,
+                rng: &mut x.gens.rand,
             };
             chat::run(&mut p.ctx(&mut stage), &e);
         }
@@ -1742,7 +1733,7 @@ impl Combat {
                     field: &field,
                     ents: &ents,
                     env: &env,
-                    rng: &mut self.rand,
+                    rng: &mut x.gens.rand,
                     world: &mut share,
                     rt: &mut rt,
                     menu: true,
@@ -1772,7 +1763,7 @@ impl Combat {
                             crew: &mut self.crew,
                             game: &game,
                             ents: &ents,
-                            rng: &mut self.rand,
+                            rng: &mut x.gens.rand,
                         };
                         chat::run(&mut p.ctx(&mut stage), &e);
                         stage.shows.push(Show::Member(m, fellow::Out::Rule(e)));
@@ -1825,8 +1816,8 @@ impl Combat {
                     player: Some(kite_i),
                     frame: &pframe,
                 },
-                rand: &mut self.rand,
-                cc: &mut self.cc,
+                rand: &mut x.gens.rand,
+                cc: &mut x.gens.cc,
                 out: Vec::new(),
             };
             for c in retarget {
@@ -1850,7 +1841,7 @@ impl Combat {
                 data: &d.md,
                 affect: &aff,
                 env: &env,
-                rand: &mut self.rand,
+                rand: &mut x.gens.rand,
                 frame: &pframe,
                 puppet_show: x.puppet_show,
                 ride: self.ride.flag,
@@ -1864,8 +1855,8 @@ impl Combat {
                 scene: &mut self.scene,
                 foes: &mut self.foes,
                 world: &mut stage,
-                cc: &mut self.cc,
-                rnds: &mut self.rnds,
+                cc: &mut x.gens.cc,
+                rnds: &mut x.gens.rand_s,
                 save: x.save,
                 game: game_e,
                 reg: &self.reg,
@@ -1886,7 +1877,7 @@ impl Combat {
                     skills: &self.skills,
                     hits: &mut *stage.hits,
                     kite: self.kite,
-                    rand: &mut self.rand,
+                    rand: &mut x.gens.rand,
                 };
                 r.apply(&e);
                 continue;
@@ -1899,7 +1890,7 @@ impl Combat {
                 crew: &mut self.crew,
                 game: &game,
                 ents: &ents,
-                rng: &mut self.rand,
+                rng: &mut x.gens.rand,
             };
             chat::run(&mut p.ctx(&mut stage), &e);
         }
@@ -2034,7 +2025,7 @@ impl Combat {
                     ONE,
                     piney_battle::damage::Roll::Draw,
                     listed,
-                    &mut self.rand,
+                    &mut x.gens.rand,
                     &env,
                     &mut ev,
                 );
@@ -2046,13 +2037,13 @@ impl Combat {
                     Some(who),
                     1,
                     [d.dmg as i16, 0, 0],
-                    &mut self.rand,
+                    &mut x.gens.rand,
                     &mut ev,
                 );
                 trap_events.extend(ev);
             } else {
                 let (_, req) =
-                    self.skills.borrow_mut().request(t, &mut self.scene, who, Some(tg), sid, 1, &mut self.rand);
+                    self.skills.borrow_mut().request(t, &mut self.scene, who, Some(tg), sid, 1, &mut x.gens.rand);
                 stage::skill_shows(stage.shows, who, Some(tg), sid, req.as_ref());
             }
         }
@@ -2079,9 +2070,9 @@ impl Combat {
         // source of events: shown here too, a trap's number or mark came
         // up twice.
         for e in trap_events {
-            self.consequence(e, x.hits, bounds, x.puppet_show);
+            self.consequence(x.gens, e, x.hits, bounds, x.puppet_show);
         }
-        self.drain_chats(t, x.save, &party, &ents);
+        self.drain_chats(x.gens, t, x.save, &party, &ents);
         Some(EntryDone { kite_i, first_show, party, annihilated, checks, ents, exps })
     }
 
@@ -2115,13 +2106,13 @@ impl Combat {
             };
             // The events of the boss's hits (ccBossSkillDamage's EntryAffect
             // on a member): consequence shows them, once.
-            for e in self.boss_frame(&env, world, &chk, x.hits, x.camera, x.blur) {
-                self.consequence(e, x.hits, bounds, x.puppet_show);
+            for e in self.boss_frame(x.gens, &env, world, &chk, x.hits, x.camera, x.blur) {
+                self.consequence(x.gens, e, x.hits, bounds, x.puppet_show);
             }
             // The camera as the boss's task (its CamMain) left it, for the
             // sounds of the tasks after it.
             self.shows.push(Show::Ear(x.camera.list.ear()));
-            self.drain_chats(t, x.save, &party, &ents);
+            self.drain_chats(x.gens, t, x.save, &party, &ents);
             self.fx_call(x, bounds, |fx, w| fx.boss_shows(w), fx, None);
         }
         // The enemies' ccChar::Draw ran in dispEnemy, at the entry walk.
@@ -2188,9 +2179,9 @@ impl Combat {
                 let st = match &anim {
                     Some((done, notes)) => {
                         let f = flow::Frame { anim_done: *done, notes, ..base };
-                        run.main(t, &mut self.scene, &f, &mut self.rand, &mut ev, &mut out)
+                        run.main(t, &mut self.scene, &f, &mut x.gens.rand, &mut ev, &mut out)
                     }
-                    None => run.main(t, &mut self.scene, &base, &mut self.rand, &mut ev, &mut out),
+                    None => run.main(t, &mut self.scene, &base, &mut x.gens.rand, &mut ev, &mut out),
                 };
                 (run.key, st, out, run.creator, run.target_pos, (run.id, run.stype, run.ty))
             };
@@ -2229,11 +2220,11 @@ impl Combat {
         let checks = self.skill_checks();
         let chk = |c: usize| checks.get(c).copied().unwrap_or(0);
         let aff = AffectCtx { party: &party, menu: true, skill_check: &chk, boss: None, volume: self.data.volume };
-        let ev = affect::apply(t, &mut self.scene, &aff, ev, &mut self.rand);
+        let ev = affect::apply(t, &mut self.scene, &aff, ev, &mut x.gens.rand);
         for e in ev {
-            self.consequence(e, x.hits, bounds, x.puppet_show);
+            self.consequence(x.gens, e, x.hits, bounds, x.puppet_show);
         }
-        self.drain_chats(t, x.save, &party, &ents);
+        self.drain_chats(x.gens, t, x.save, &party, &ents);
         // The party's records back into the save (experience, levels).
         self.store_records(x.save);
         // ccThFieldDisp (96) draws the party: the hands the next frame's
@@ -2309,7 +2300,7 @@ impl Combat {
             let frame = stage::PlayerFrame { bounds, player: self.scene.chars[k].pos };
             self.weapon_pass(from, x.camera, &frame);
             let frame = stage::PlayerFrame { bounds, player: self.scene.chars[k].pos };
-            self.breath_pass(from, x.hits, &frame);
+            self.breath_pass(x.gens, from, x.hits, &frame);
         }
         self.fx_run(x, bounds, from, run, fx, damage);
         self.fx_seen = self.shows.len();
@@ -2336,8 +2327,8 @@ impl Combat {
             party: &self.party,
             kite: self.kite,
             members: &self.members,
-            rand: &mut self.rand,
-            cc: &mut self.cc,
+            rand: &mut x.gens.rand,
+            cc: &mut x.gens.cc,
             camera: x.camera,
             hits: x.hits,
             bounds,
@@ -2354,7 +2345,14 @@ impl Combat {
     /// applied: the calls with state made (a normal attack called off, a
     /// body switched, the AI bus's "down" and "up", a talk ended, an enemy
     /// retargeting); the rest shown.
-    fn consequence(&mut self, e: Event, hits: &mut Hits, bounds: MapBounds, puppet_show: bool) {
+    fn consequence(
+        &mut self,
+        g: &mut piney_data::rand::Gens,
+        e: Event,
+        hits: &mut Hits,
+        bounds: MapBounds,
+        puppet_show: bool,
+    ) {
         if chat::line_of(&e).is_some() {
             self.chat_queue.push(e);
             self.shows.push(Show::Rule(e));
@@ -2368,7 +2366,7 @@ impl Combat {
             skills: &self.skills,
             hits,
             kite: self.kite,
-            rand: &mut self.rand,
+            rand: &mut g.rand,
         };
         if parts.apply(&e) {
             return;
@@ -2390,8 +2388,8 @@ impl Combat {
                         player: Some(k),
                         frame: &pframe,
                     },
-                    rand: &mut self.rand,
-                    cc: &mut self.cc,
+                    rand: &mut g.rand,
+                    cc: &mut g.cc,
                     out: Vec::new(),
                 };
                 if ai.foes.get(c).is_some_and(Option::is_some) {
@@ -2560,7 +2558,7 @@ impl Combat {
     /// the frame after `hold`, the enemies of that type and id held, the
     /// goblins turned to Kite). The event's boss (`bossEntry`, `bossTscb`)
     /// is not kept, so type 7 holds nothing.
-    pub fn ev_hold_frame(&mut self, hits: &mut Hits, bounds: MapBounds) {
+    pub fn ev_hold_frame(&mut self, g: &mut piney_data::rand::Gens, hits: &mut Hits, bounds: MapBounds) {
         if self.ev_hold.is_none() {
             return;
         }
@@ -2580,11 +2578,11 @@ impl Combat {
             self.kite,
             evparty::Boss::default(),
             &aff,
-            &mut self.rand,
+            &mut g.rand,
             &mut ev,
         );
         for e in ev {
-            self.consequence(e, hits, bounds, false);
+            self.consequence(g, e, hits, bounds, false);
         }
     }
 
@@ -2673,6 +2671,7 @@ impl Combat {
     #[allow(clippy::too_many_arguments)]
     pub fn with_ai<R>(
         &mut self,
+        g: &mut piney_data::rand::Gens,
         hits: &mut Hits,
         camera: &mut Camera,
         scene: &crate::area::Scene,
@@ -2735,7 +2734,7 @@ impl Combat {
             crew: &mut self.crew,
             game: &game,
             ents: &ents,
-            rng: &mut self.rand,
+            rng: &mut g.rand,
             rt: &mut stage,
         };
         f(&mut ctx)
@@ -2767,6 +2766,7 @@ impl Combat {
     /// the steps of the use, the scene already changed by it.
     pub fn use_item(
         &mut self,
+        g: &mut piney_data::rand::Gens,
         cp: usize,
         tp: usize,
         code: i32,
@@ -2783,7 +2783,7 @@ impl Combat {
             running_attack: self.skills.borrow().attack_running(cp),
             ..Default::default()
         };
-        piney_battle::item::use_item_request(t, &mut self.scene, &mut env, cp, tp, code, arg, &mut self.rand)
+        piney_battle::item::use_item_request(t, &mut self.scene, &mut env, cp, tp, code, arg, &mut g.rand)
     }
 
     /// An item's skill (`ccItemSkillRequest` and its variants, as
@@ -2798,16 +2798,18 @@ impl Combat {
 
     /// `ccSkillRequest(plw, target, sid)` from the menus and the action
     /// button (stype 0).
-    pub fn skill_request(&mut self, me: usize, target: Option<usize>, sid: i32) {
+    pub fn skill_request(&mut self, g: &mut piney_data::rand::Gens, me: usize, target: Option<usize>, sid: i32) {
         let t = &self.data.t;
-        let (_, req) = self.skills.borrow_mut().request(t, &mut self.scene, me, target, sid, 0, &mut self.rand);
+        let (_, req) = self.skills.borrow_mut().request(t, &mut self.scene, me, target, sid, 0, &mut g.rand);
         stage::skill_shows(&mut self.shows, me, target, sid, req.as_ref());
     }
 
     /// `EntryAffect(on, by, kind, 0, 0, 0)` as the menus and the events
     /// call it, with what it leads to.
+    #[allow(clippy::too_many_arguments)]
     pub fn entry_affect(
         &mut self,
+        g: &mut piney_data::rand::Gens,
         on: usize,
         by: Option<usize>,
         kind: i16,
@@ -2815,7 +2817,7 @@ impl Combat {
         bounds: MapBounds,
         camera: &mut Camera,
     ) {
-        self.entry_affect_with(on, by, kind, [0; 3], hits, bounds, camera);
+        self.entry_affect_with(g, on, by, kind, [0; 3], hits, bounds, camera);
     }
 
     /// `EntryAffect` from outside the frame (the menus, the scripts), with
@@ -2827,6 +2829,7 @@ impl Combat {
     #[allow(clippy::too_many_arguments)]
     pub fn affect_now(
         &mut self,
+        g: &mut piney_data::rand::Gens,
         on: usize,
         by: Option<usize>,
         kind: i16,
@@ -2837,10 +2840,10 @@ impl Combat {
         ents: &[usize],
         camera: &mut Camera,
     ) {
-        self.entry_affect_with(on, by, kind, p, hits, bounds, camera);
+        self.entry_affect_with(g, on, by, kind, p, hits, bounds, camera);
         let d = self.data.clone();
         let party = self.party;
-        self.drain_chats(&d.t, save, &party, ents);
+        self.drain_chats(g, &d.t, save, &party, ents);
     }
 
     /// `EntryAffect(on, by, kind, p0, p1, p2)`, with what it leads to; a
@@ -2848,6 +2851,7 @@ impl Combat {
     #[allow(clippy::too_many_arguments)]
     pub fn entry_affect_with(
         &mut self,
+        g: &mut piney_data::rand::Gens,
         on: usize,
         by: Option<usize>,
         kind: i16,
@@ -2864,7 +2868,7 @@ impl Combat {
         // (QUA gcmn 0x0047f2e0), with the fight's ccRand.
         let clips = self.boss.as_ref().filter(|r| !r.exit).map(|r| r.clips.clone());
         let clip = |name: &str| clips.as_ref().and_then(|c| c.get(name).copied());
-        let cc = RefCell::new(std::mem::take(&mut self.cc));
+        let cc = RefCell::new(std::mem::take(&mut g.cc));
         let cams = boss::take_cams(camera);
         let benv = clips.is_some().then(|| piney_battle::boss::BossEnv {
             t: &d.t,
@@ -2876,11 +2880,11 @@ impl Combat {
         });
         let aff = AffectCtx { party: &party, menu: true, skill_check: &chk, boss: benv.as_ref(), volume: d.volume };
         let mut ev = Events::new();
-        affect::entry_affect(&d.t, &mut self.scene, &aff, on, by, kind, p, &mut self.rand, &mut ev);
+        affect::entry_affect(&d.t, &mut self.scene, &aff, on, by, kind, p, &mut g.rand, &mut ev);
         boss::put_cams(camera, cams);
-        self.cc = cc.into_inner();
+        g.cc = cc.into_inner();
         for e in ev {
-            self.consequence(e, hits, bounds, false);
+            self.consequence(g, e, hits, bounds, false);
         }
     }
 
@@ -2891,12 +2895,13 @@ impl Combat {
     /// menu's own request, before the movie.
     pub fn data_drain(
         &mut self,
+        g: &mut piney_data::rand::Gens,
         tp: usize,
         sid: i32,
         save: &mut piney_data::save::SaveData,
     ) -> piney_battle::drain::Drain {
         let Some(k) = self.kite else { return piney_battle::drain::Drain::default() };
-        let d = piney_battle::drain::drain(&self.data.t, &self.scene, save, k, tp, sid, &mut self.rand);
+        let d = piney_battle::drain::drain(&self.data.t, &self.scene, save, k, tp, sid, &mut g.rand);
         if d.remove_target {
             fellow::delete_cmnd(&mut self.scene, tp);
         }
@@ -2906,15 +2911,19 @@ impl Combat {
     /// Data Drain's side effect on the party (step 10,
     /// [`piney_battle::drain::side_effect`]), and what it starts
     /// ([`Show::DrainSide`], in the game's order).
-    pub fn drain_side_effect(&mut self, save: &mut piney_data::save::SaveData) -> piney_battle::drain::SideEffect {
+    pub fn drain_side_effect(
+        &mut self,
+        g: &mut piney_data::rand::Gens,
+        save: &mut piney_data::save::SaveData,
+    ) -> piney_battle::drain::SideEffect {
         let Some(k) = self.kite else { return piney_battle::drain::SideEffect::default() };
         let party = self.party;
         let s = match self.force_side_draws.take() {
             Some(first) => {
-                let mut rng = Primed { first: first.into_iter(), rest: &mut self.rand };
+                let mut rng = Primed { first: first.into_iter(), rest: &mut g.rand };
                 piney_battle::drain::side_effect(&self.data.t, &mut self.scene, &party, k, save, &mut rng)
             }
-            None => piney_battle::drain::side_effect(&self.data.t, &mut self.scene, &party, k, save, &mut self.rand),
+            None => piney_battle::drain::side_effect(&self.data.t, &mut self.scene, &party, k, save, &mut g.rand),
         };
         self.shows.extend(s.starts.iter().map(|&st| Show::DrainSide(st)));
         s

@@ -500,7 +500,7 @@ pub fn replace_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// Grunty's, 4 the idols, 5 their second list, else the area's items):
 /// by the story area's item level in a story field, else by the words'
 /// area level and item offset, plus the floor and `rand() % 5`.
-pub fn area_item(m: &mut MenuCtrl, x: &Ctx, n: i32, kind: i32) -> i32 {
+pub fn area_item(m: &mut MenuCtrl, x: &mut Ctx, n: i32, kind: i32) -> i32 {
     if n >= 0 {
         return n;
     }
@@ -522,7 +522,7 @@ pub fn area_item(m: &mut MenuCtrl, x: &Ctx, n: i32, kind: i32) -> i32 {
         (w.area_word.0 - 1) * 25 + 10 + w.area_word.1
     };
     k += w.game.floor + 1;
-    k += m.rng.rand() % 5;
+    k += m.rng.rand(&mut x.save.main.gens.rand) % 5;
     if k >= 130 {
         k = 129;
     }
@@ -654,7 +654,7 @@ pub fn item_box_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         2 => {
             let n = m.item_num;
-            let kind = if m.trap_num >= 0 || m.rng.rand() & 7 == 0 { 1 } else { 0 };
+            let kind = if m.trap_num >= 0 || m.rng.rand(&mut x.save.main.gens.rand) & 7 == 0 { 1 } else { 0 };
             m.item_num = area_item(m, x, n, kind);
             count_box(x, ITEM_BOX_COUNT);
             x.req.push(Request::SpcMessageOpenTreasureBox);
