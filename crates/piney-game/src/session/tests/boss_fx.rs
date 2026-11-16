@@ -182,7 +182,7 @@ pub(super) fn event_218_arena() -> Option<Session> {
     let f = state.save.event_flag(218);
     state.save.set_event_flag(218, f | ((1 << 10) - 1));
     state.save.set_u8(offset::EVENT_STATUS, 2);
-    let mut scene = piney_world::area::Scene::log_in(&mut state.save);
+    let mut scene = piney_world::area::Scene::first_log_in(&mut state.save);
     let wm = crate::area::story_world_man(&mut d, 71, false).unwrap();
     let wm = crate::area::ev_area_number(&iso, 5, &wm, &state.save).unwrap();
     scene.change_scene(1, 3, 5, -1, -1, -1, &mut state.save);

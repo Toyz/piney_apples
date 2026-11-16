@@ -34,7 +34,7 @@ fn in_carmina_gadelica(disc: &str) -> Option<Session> {
     state.save.set_mail(RACE_MAIL, 2);
     state.save.set_u8(ITEM_COMPLETE, 1);
     state.save.set_u8(offset::LAST_TOWN, TOWN);
-    let scene = piney_world::area::Scene::log_in(&mut state.save);
+    let scene = piney_world::area::Scene::first_log_in(&mut state.save);
     Some(Session::in_world(iso, archive, None, state, None, scene, None).unwrap())
 }
 

@@ -4342,7 +4342,7 @@ fn event_115_field_13_talks_to_six() {
     let flag = state.save.event_flag(115);
     state.save.set_event_flag(115, flag | ((1 << 13) - 1));
     state.save.set_u8(piney_data::save::offset::EVENT_STATUS, 1);
-    let mut scene = piney_world::area::Scene::log_in(&mut state.save);
+    let mut scene = piney_world::area::Scene::first_log_in(&mut state.save);
     let wm = crate::area::story_world_man(&mut d, 52, false).unwrap();
     let wm = crate::area::ev_area_number(&iso, 13, &wm, &state.save).unwrap();
     scene.change_scene(1, 2, 13, -1, -1, -1, &mut state.save);

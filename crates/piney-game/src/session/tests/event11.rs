@@ -39,7 +39,7 @@ fn from_card(file: &str) -> Option<Session> {
     let (mut state, mut vm) = crate::world::new_game(&mut disc).unwrap();
     vm.trace = Some(Vec::new());
     state.save = piney_data::save::SaveData::from_bytes(&bytes).unwrap();
-    let scene = piney_world::area::Scene::log_in(&mut state.save);
+    let scene = piney_world::area::Scene::first_log_in(&mut state.save);
     let at = Resume::World(Box::new(InWorld { scene, world_man: None, spcs: None }));
     Some(Session::resume(iso, archive, None, state, vm, at).unwrap())
 }

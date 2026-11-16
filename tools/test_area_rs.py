@@ -133,7 +133,9 @@ class Game:
 
     def init(self, count, server):
         """WORLD_MAN::Init in ccSetupNewGame, ccSys.count `count`: the
-        globals seed and randcnt it leaves."""
+        globals seed and randcnt it leaves, the words and field seed it
+        settles on; and eventAreaNumber and hackFlag, with game.field -1 as
+        log in's ChangeRequest (InitScene) leaves it."""
         m = self.m
         self.clear(WM, 0x4E0)
         self.clear(WP, 0x30)
@@ -143,11 +145,16 @@ class Game:
         m.store(self.sym("ccSys"), 4, SYS)
         m.store(SYS + 0x358, 4, count)
         m.store(GAME + 0x1C, 4, server)
+        m.store(GAME + 0x24, 4, 0xFFFFFFFF)
         m.store(WM + 0x158, 4, WP)
+        m.store(WM + 0xF0, 4, 7)
         m.store(self.vol, 4, self.volume)
         m.store(RANDCNT, 4, 5)
         m.call(self.sym("Init__9WORLD_MANFv"), (WM,))
-        return {"seed": m.load(SEED, 4), "randcnt": m.load(RANDCNT, 4)}
+        out = {"seed": m.load(SEED, 4), "randcnt": m.load(RANDCNT, 4),
+               "words": [self.rd(WM + 0x14C), self.rd(WM + 0x150), self.rd(WM + 0x154)],
+               "fieldSeed": m.load(WM + 0x44, 4)}
+        return out, self.rd(WM + 0x120), self.rd(WM + 0xF0)
 
     def protect(self, n):
         self.m.store(WM + 0x120, 4, n & 0xFFFFFFFF)
@@ -308,13 +315,16 @@ class TestAreaRs(unittest.TestCase):
             self.assertEqual(r["id"], self.game.word_id(t), t)
 
     def test_world_man_init(self):
-        """WORLD_MAN::Init's fieldrand over 300 frame counts on each server
-        (its retries for story areas and lakes among them)."""
+        """WORLD_MAN::Init's fieldrand and area over 300 frame counts on
+        each server (its retries for story areas and lakes among them);
+        eventAreaNumber -1 and hackFlag 2 after it (WorldMan::init)."""
         rnd = random.Random(74)
         cases = [(c, s) for s in range(5) for c in [0, 1, 2, 3, 1000] + [rnd.randrange(1 << 32) for _ in range(55)]]
         got = ask([f"init {c} {s}" for c, s in cases])
         for (c, s), r in zip(cases, got):
-            self.assertEqual(r, self.game.init(c, s), (c, s))
+            game, event, hack = self.game.init(c, s)
+            self.assertEqual(r, game, (c, s))
+            self.assertEqual((event, hack), (-1, 2), (c, s))
         print(f"\nWORLD_MAN::Init: {len(cases)} counts, 0 mismatches", file=sys.stderr)
 
 

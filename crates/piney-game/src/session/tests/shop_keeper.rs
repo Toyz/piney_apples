@@ -29,7 +29,7 @@ fn arrived() -> Option<Session> {
         start.state.save.update_flags(EVENT, |f| f | ((1u64 << ARRIVAL) - 1));
         start.play_ops(EVENT, 24, &[Op::StatusSet { index: 0, num: 1 }]);
         start.state.save.set_u8(offset::LAST_TOWN, 1);
-        let scene = piney_world::area::Scene::log_in(&mut start.state.save);
+        let scene = piney_world::area::Scene::first_log_in(&mut start.state.save);
         let spcs = Some(crate::start::party_of(&[BLACK_ROSE]));
         start.at = Resume::World(Box::new(InWorld { scene, world_man: None, spcs }));
     })?;

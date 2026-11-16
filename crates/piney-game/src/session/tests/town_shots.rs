@@ -30,7 +30,7 @@ fn town_shots() {
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let mut state = crate::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::LAST_TOWN, town);
-    let scene = piney_world::area::Scene::log_in(&mut state.save);
+    let scene = piney_world::area::Scene::first_log_in(&mut state.save);
     let mut s = Session::in_world(iso, archive.clone(), None, state, None, scene, None).unwrap();
     let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap();
     let mut pad = Pad::default();
@@ -95,7 +95,7 @@ fn pc_menu_shot() {
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let mut state = crate::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::LAST_TOWN, 0);
-    let scene = piney_world::area::Scene::log_in(&mut state.save);
+    let scene = piney_world::area::Scene::first_log_in(&mut state.save);
     let mut s = Session::in_world(iso, archive.clone(), None, state, None, scene, None).unwrap();
     let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap();
     let mut pad = Pad::default();

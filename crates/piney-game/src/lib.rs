@@ -1256,7 +1256,7 @@ fn make_mode(name: &str, assets: &mut Assets, o: &Options) -> Result<Box<dyn Mod
                 }
                 state.save.set_u8(piney_data::save::offset::LAST_TOWN, t as u8);
             }
-            let mut scene = piney_world::area::Scene::log_in(&mut state.save);
+            let mut scene = piney_world::area::Scene::first_log_in(&mut state.save);
             let mut world_man = None;
             if kind != "world" {
                 let (arg, look) = arg.split_once('/').map_or((arg, None), |(a, l)| (a, Some(l)));

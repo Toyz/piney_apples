@@ -26,7 +26,7 @@ fn event_18_at_point_1(iso: &Path) -> Option<Session> {
         for at in [offset::PARTY_MEMBER_FLAG, offset::PARTY_MEMBER_CALL] {
             save.set_i32(at, save.i32(at) | 1 << MIA | 1 << ELK);
         }
-        let mut scene = piney_world::area::Scene::log_in(save);
+        let mut scene = piney_world::area::Scene::first_log_in(save);
         scene.change_scene(2, 0, 19, 0, 0, 0, save);
         let wm = crate::area::story_world_man(&mut Iso::open(iso).unwrap(), 19, false).ok();
         let spcs = Some(crate::start::party_of(&[ELK, MIA]));
@@ -153,7 +153,7 @@ fn piros_along_plays_his_field_music() {
         for at in [offset::PARTY_MEMBER_FLAG, offset::PARTY_MEMBER_CALL] {
             save.set_i32(at, save.i32(at) | 1 << PIROS);
         }
-        let mut scene = piney_world::area::Scene::log_in(save);
+        let mut scene = piney_world::area::Scene::first_log_in(save);
         scene.change_scene(1, 0, 19, -1, -1, -1, save);
         let wm = crate::area::story_world_man(&mut Iso::open(&iso).unwrap(), 19, false).ok();
         let spcs = Some(crate::start::party_of(&[PIROS]));
@@ -194,7 +194,7 @@ fn event_162_at_its_end() -> Option<Session> {
         }
         let save = &mut start.state.save;
         save.update_flags(162, |f| f | 0b0110_0011);
-        let mut scene = piney_world::area::Scene::log_in(save);
+        let mut scene = piney_world::area::Scene::first_log_in(save);
         scene.change_scene(2, 2, 65, 0, 0, 0, save);
         let wm = crate::area::story_world_man(&mut Iso::open(&iso).unwrap(), 65, false).ok();
         let spcs = Some(crate::start::party_of(&[MOONSTONE]));

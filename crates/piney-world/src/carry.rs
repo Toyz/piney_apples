@@ -18,9 +18,9 @@ pub struct Carry {
     /// `ccGame.setupMode` (+0x50): the gate hack's movie plays while the
     /// next set-up loads.
     pub setup_mode: bool,
-    /// `*worldman` (INF main 0x00378a7c, made at static init): None until
-    /// the port has made one (a session started on the desktop).
-    pub world_man: Option<WorldMan>,
+    /// `*worldman` (INF main 0x00378a7c): made at static init
+    /// (`__sinit_world_man.cpp`, 0x00375740), `Init` at log in.
+    pub world_man: WorldMan,
     /// What `WORLD_MAN` keeps of the area between its scenes
     /// (`dungeon[3]` with `lastRoom`, or area 15's `eventmap`): heap until
     /// `WORLD_MAN::Quit` frees it.
@@ -56,7 +56,10 @@ impl Default for Carry {
         Carry {
             scene: Scene::init(),
             setup_mode: false,
-            world_man: None,
+            // WORLD_MAN::WORLD_MAN (0x0019c5b0) zeroes the field type, the
+            // weather, the dungeon types and the word parameters; what it
+            // leaves, nothing reads before log in's Init.
+            world_man: WorldMan::default(),
             kept: None,
             resident: None,
             spcs: Spcs::new_game(),

@@ -87,8 +87,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 EvArea::Missing => "{\"missing\":1}".to_string(),
             },
             "init" => {
-                let r = area::world_man_init(tables, n[0] as u32, n[1] as i32, false);
-                format!("{{\"seed\":{},\"randcnt\":{}}}", r.seed, r.count)
+                let (code, r) = area::world_man_init(tables, n[0] as u32, n[1] as i32, false);
+                let words = code.map_or([-1; 3], |c| [c.a, c.b, c.c]);
+                let field_seed = code.map_or(0, |c| c.field_seed);
+                format!(
+                    "{{\"seed\":{},\"randcnt\":{},\"words\":[{},{},{}],\"fieldSeed\":{field_seed}}}",
+                    r.seed, r.count, words[0], words[1], words[2]
+                )
             }
             "wordid" => format!("{{\"id\":{}}}", tables.word_id(rest)),
             "go" => match area::sim_generate_code(tables, n[0] as i32, n[1] as i32, n[2] as i32, n[3] as i32, false)

@@ -8,6 +8,10 @@ the game's functions over command lists laid out in the interpreter's
 memory the way ccEntryCmnd links them (Kite at the head of the party's,
 or after the members as ccPlayer::AnimCtrl re-enters him).
 
+  - scene       ccGame's scene words and clocks through Init, ChangeRequest
+                (InitScene for every mode but 6), ChangeArea and
+                ChangeScene in random runs (log in's request 5 and
+                ChangeArea(0, t) among them);
   - inbattle    ccGame::SetInBattle (main 0x001676a0) from random inBattle,
                 inBattleCnt and values;
   - inarea      ccCheckInAreaCmnd (gcmn 0x0051a000) and ccCheckTargetTypeId
@@ -264,6 +268,36 @@ class Units:
         m.store(GAME + 0x5C, 4, cnt)
         g.call("SetInBattle__6ccGameFi", [GAME, v])
         return [m.load(GAME + 0x58, 4, True), m.load(GAME + 0x5C, 4, True)]
+
+    def scene(self, start, ops):
+        """ccGame's scene words (+0x14 .. +0x48) and clocks (+0x64 ..
+        +0x70) after the calls `ops` from `start`: Init, ChangeRequest,
+        ChangeArea, ChangeScene, their sound, event, font, layer and
+        thread calls stubbed."""
+        g, m = self.g, self.g.m
+        for name in ("gameInterrupt__7ccSoundFv", "ccDisableThEvent__Fv", "fontOffFlip__Fv",
+                     "OffFlipExcept__7ccLayerFv", "ccSleepNoSleepThread__Fii"):
+            m.hooks[g.sym(name)] = lambda mm, *a: 0
+        m.store(SAVEDATA, 4, SAVE)
+        m.mem[GAME:GAME + 0x88] = bytes(0x88)
+        for i, v in enumerate(start[:14]):
+            m.store(GAME + 0x14 + 4 * i, 4, v & 0xFFFFFFFF)
+        for i, v in enumerate(start[14:]):
+            m.store(GAME + 0x64 + 4 * i, 4, v & 0xFFFFFFFF)
+        for op in ops:
+            if op[0] == "I":
+                g.call("Init__6ccGameFv", [GAME])
+            elif op[0] == "R":
+                m.mem[GAME + 4:GAME + 0x14] = bytes(0x10)
+                g.call("ChangeRequest__6ccGameFii", [GAME, op[1], 7])
+            elif op[0] == "A":
+                m.mem[GAME + 4:GAME + 0x14] = bytes(0x10)
+                g.call("ChangeArea__6ccGameFii", [GAME, op[1], op[2]])
+            else:
+                m.mem[GAME + 4:GAME + 0x14] = bytes(0x10)
+                g.call("ChangeScene__6ccGameFiiiiii", [GAME] + [v & 0xFFFFFFFF for v in op[1:]])
+        words = [m.load(GAME + 0x14 + 4 * i, 4, True) for i in range(14)]
+        return words + [m.load(GAME + 0x64 + 4 * i, 4, True) for i in range(4)]
 
     def in_area(self, c):
         g, m = self.g, self.g.m
@@ -796,6 +830,48 @@ class GameCtrlAgainstGame(unittest.TestCase):
                 if bad < 4:
                     print("inbattle", c, "game", want, "port", port)
         print("inbattle: %d cases, %d differ" % (len(cases), bad))
+        self.assertEqual(bad, 0)
+
+    def test_scene(self):
+        """ccGame's scene through Init, ChangeRequest (InitScene for every
+        mode but 6), ChangeArea and ChangeScene, log in's (request 5, then
+        ChangeArea(0, t)) and the ways out of The World among them."""
+        # Towns 0-4 and their servers: Infection's ChangeScene sets the
+        # server from @1489 by the town, Mutation's on to the town itself,
+        # which differ only for a town past 4 or set to -1.
+        rng = random.Random(62)
+        cases = []
+        for k in range(1500):
+            start = [rng.randrange(-1, 8) for _ in range(14)] + [rng.randrange(0, 5000) for _ in range(4)]
+            start[3] = rng.randrange(0, 5)
+            start[2] = start[3]
+            ops = []
+            for _ in range(rng.randrange(1, 6)):
+                kind = rng.choice("RRAASI" if k % 7 else "RA")
+                if kind == "I":
+                    ops.append(("I",))
+                elif kind == "R":
+                    ops.append(("R", rng.choice([1, 2, 3, 4, 5, 6])))
+                elif kind == "A":
+                    ops.append(("A", rng.choice([0, 1, 2, 3]), rng.randrange(0, 5)))
+                else:
+                    town = rng.choice([-3, -2, 0, 1, 2, 3, 4])
+                    s = [rng.randrange(-3, 8) for _ in range(6)]
+                    ops.append(("S", s[0], town) + tuple(s[2:]))
+            cases.append((start, ops))
+        lines = []
+        for start, ops in cases:
+            words = " ".join(" ".join([o[0]] + ["%x" % (x & 0xFFFFFFFF) for x in o[1:]]) for o in ops)
+            lines.append("scene " + hexs(*start) + " " + words)
+        got = ask(lines)
+        bad = 0
+        for (start, ops), port in zip(cases, got):
+            want = self.units.scene(start, ops)
+            if want != port:
+                bad += 1
+                if bad < 4:
+                    print("scene", start, ops, "game", want, "port", port)
+        print("scene: %d cases, %d differ" % (len(cases), bad))
         self.assertEqual(bad, 0)
 
     def test_in_area(self):

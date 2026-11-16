@@ -55,7 +55,7 @@ fn dun_loireag(bag: &[(i8, i16)], full: bool, missing: &[(i32, i32)]) -> Option<
             s.set_i32(at, v as i32);
         }
     }
-    let scene = piney_world::area::Scene::log_in(&mut state.save);
+    let scene = piney_world::area::Scene::first_log_in(&mut state.save);
     Some(Session::in_world(iso, archive, None, state, None, scene, None).unwrap())
 }
 

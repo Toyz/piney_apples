@@ -202,7 +202,7 @@ fn lia_fail_after_tarvos() -> Option<Session> {
     let f = state.save.event_flag(310);
     state.save.set_event_flag(310, f | 0x1fff);
     state.save.set_u8(offset::EVENT_STATUS, 1);
-    let mut scene = piney_world::area::Scene::log_in(&mut state.save);
+    let mut scene = piney_world::area::Scene::first_log_in(&mut state.save);
     scene.change_scene(0, 4, -1, -1, -1, -1, &mut state.save);
     let spcs = Some(crate::start::party_of(&[15, 6]));
     let at = Resume::World(Box::new(InWorld { scene, world_man: None, spcs }));

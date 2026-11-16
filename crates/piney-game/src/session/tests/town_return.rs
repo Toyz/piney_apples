@@ -81,7 +81,7 @@ fn invite(s: &mut Session, pc: i32) {
 /// From the town to story area 14's field, until its fade in.
 pub(super) fn to_the_field(s: &mut Session, iso: &Path) {
     let mut d = Iso::open(iso).unwrap();
-    s.carry.world_man = Some(crate::area::story_world_man(&mut d, 14, false).unwrap());
+    s.carry.world_man = crate::area::story_world_man(&mut d, 14, false).unwrap();
     s.change_area_now(1, 14);
     hold(s, 128, 128, 900, |s| playing(s).is_some());
 }

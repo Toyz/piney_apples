@@ -1,6 +1,6 @@
 //! Answers `tools/test_gamectrl_rs.py`: the battle half of `ccThGameCtrl`
 //! (`piney_world::event::talk`) on the cases it is sent, one JSON line each.
-//! Requests: `inbattle` (`ccGame::SetInBattle`), `inarea`
+//! Requests: `scene` (`ccGame`'s scene calls), `inbattle` (`ccGame::SetInBattle`), `inarea`
 //! (`ccCheckInAreaCmnd`, `ccCheckTargetTypeId`), `select` (`ccSortCmnd`,
 //! `ccCheckTargetRange`, `ccSelectTarget`), `ctrl_start` (a new task) and
 //! `ctrl_frame` (`Targeting::frame`; see `ctrl_frame` below). Numbers hex,
@@ -12,6 +12,7 @@ use std::collections::HashMap;
 use std::io::BufRead;
 
 use piney_data::volume::Volume;
+use piney_world::area::Scene;
 use piney_world::ee::{self, V4};
 use piney_world::event::talk::{
     self, Battle, Cmnd, Cond, Ctrl, Host, InBattle, Input, Leader, LeaderState, Member, Party, RecoveryReqs, Scope,
@@ -123,6 +124,61 @@ fn main() {
                 let mut g = InBattle { in_battle: a.i(), cnt: a.i(), dist: InBattle::DIST };
                 g.set(a.i());
                 println!("[{}, {}]", g.in_battle, g.cnt);
+            }
+            Some("scene") => {
+                // The 14 scene words and the 4 clocks, then the calls:
+                // `I` (ccGame::Init), `R mode` (ChangeRequest), `A a n`
+                // (ChangeArea), `S a t fd d f b` (ChangeScene).
+                let mut v = [0i32; 18];
+                for x in &mut v {
+                    *x = a.i();
+                }
+                let mut sc = Scene::init();
+                [
+                    sc.area,
+                    sc.area_prev,
+                    sc.server,
+                    sc.town,
+                    sc.field,
+                    sc.dungeon,
+                    sc.floor,
+                    sc.block,
+                    sc.server_prev,
+                    sc.town_prev,
+                    sc.field_prev,
+                    sc.dungeon_prev,
+                    sc.floor_prev,
+                    sc.block_prev,
+                ] = v[..14].try_into().unwrap();
+                sc.game_cnt = v[14..].try_into().unwrap();
+                let mut save = piney_data::save::SaveData::default();
+                while a.at < w.len() {
+                    a.at += 1;
+                    match w[a.at - 1] {
+                        "I" => sc = Scene::init(),
+                        "R" => sc.change_request(a.i()),
+                        "A" => sc.change_area(a.i(), a.i(), &mut save),
+                        _ => sc.change_scene(a.i(), a.i(), a.i(), a.i(), a.i(), a.i(), &mut save),
+                    }
+                }
+                let out = [
+                    sc.area,
+                    sc.area_prev,
+                    sc.server,
+                    sc.town,
+                    sc.field,
+                    sc.dungeon,
+                    sc.floor,
+                    sc.block,
+                    sc.server_prev,
+                    sc.town_prev,
+                    sc.field_prev,
+                    sc.dungeon_prev,
+                    sc.floor_prev,
+                    sc.block_prev,
+                ];
+                let all: Vec<i64> = out.iter().chain(&sc.game_cnt).map(|&x| i64::from(x)).collect();
+                println!("{}", list(&all));
             }
             Some("inarea") => {
                 let leader = Leader { volume, pos_p: a.v3(), dirc: [0; 4], width: 0 };

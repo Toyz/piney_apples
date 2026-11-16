@@ -22,7 +22,7 @@ fn logged_in(event: i32, last: usize, town: u8) -> Option<Session> {
         start.state.save.update_flags(event, |f| f | ((1u64 << (last + 1)) - 1));
         start.play_ops(event, last, &[Op::StatusSet { index: 0, num: 1 }]);
         start.state.save.set_u8(offset::LAST_TOWN, town);
-        let scene = piney_world::area::Scene::log_in(&mut start.state.save);
+        let scene = piney_world::area::Scene::first_log_in(&mut start.state.save);
         start.at = Resume::World(Box::new(InWorld { scene, world_man: None, spcs: None }));
     })?;
     let playing = |s: &Session| matches!(&s.stage, Stage::Area(w) if w.in_town() && matches!(w.world().phase(), piney_world::Phase::Play(n) if n > 30));
@@ -72,7 +72,7 @@ fn in_area_33(point: i32) -> Option<Session> {
         let mut s = story_session_with(22, |start| {
             start.state.save.update_flags(59, |f| f | ((1u64 << 17) - 1));
             let save = &mut start.state.save;
-            let mut scene = piney_world::area::Scene::log_in(save);
+            let mut scene = piney_world::area::Scene::first_log_in(save);
             scene.change_scene(2, 1, 33, 1, room.0, room.1, save);
             let wm = crate::area::story_world_man(&mut Iso::open(&iso).unwrap(), 33, false).ok();
             start.at = Resume::World(Box::new(InWorld { scene, world_man: wm, spcs: None }));

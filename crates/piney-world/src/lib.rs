@@ -161,7 +161,7 @@ impl World {
     /// player as the tasks set them up at the town's start. The frames that
     /// follow fade out, hold, then fade the town in.
     pub fn log_in(iso: &mut Iso, archive: Arc<Archive>, mut save: SaveState) -> piney_data::Result<World> {
-        let scene = area::Scene::log_in(&mut save.save);
+        let scene = area::Scene::first_log_in(&mut save.save);
         World::town(iso, archive, save, scene, area::WorldMan::default(), ([0; 4], [0; 4]))
     }
 

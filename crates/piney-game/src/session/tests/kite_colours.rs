@@ -53,7 +53,7 @@ fn kite_wears_the_bracelet_s_colours_in_a_later_volume_s_town() {
         let mut d = Iso::open(&iso).unwrap();
         let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
         let mut state = crate::world::new_game_state(&mut d).unwrap();
-        let scene = piney_world::area::Scene::log_in(&mut state.save);
+        let scene = piney_world::area::Scene::first_log_in(&mut state.save);
         let s = Session::in_world(iso, archive, None, state, None, scene, None).unwrap();
         let Stage::Area(w) = &s.stage else { panic!("{disc}: not in the town") };
         if !w.in_town() {

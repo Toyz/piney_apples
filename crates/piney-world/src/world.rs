@@ -434,8 +434,17 @@ impl World {
         at: crate::Arrival,
     ) -> Result<World, (piney_data::Error, Box<Carry>)> {
         let kept = carry.kept.take();
-        let wm = carry.world_man.unwrap_or_default();
-        let made = World::set_up(iso, archive, save, carry.scene, wm, kept, at, carry.spcs.clone(), carry.start_pos);
+        let made = World::set_up(
+            iso,
+            archive,
+            save,
+            carry.scene,
+            carry.world_man,
+            kept,
+            at,
+            carry.spcs.clone(),
+            carry.start_pos,
+        );
         let mut w = match made {
             Ok(w) => w,
             Err(e) => return Err((e, Box::new(carry))),
@@ -1512,7 +1521,7 @@ impl World {
         let mut carry = Carry {
             scene: self.scene,
             setup_mode: self.setup_mode,
-            world_man: Some(self.world_man_out()),
+            world_man: self.world_man_out(),
             kept: None,
             resident,
             spcs: self.spcs.clone(),

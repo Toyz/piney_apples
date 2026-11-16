@@ -64,7 +64,7 @@ fn in_area_47_dungeon_of(disc: &str, n: i32, block: u32) -> Option<Ear> {
     let f = state.save.event_flag(n as usize);
     state.save.set_event_flag(n as usize, f | ((1 << block) - 1));
     state.save.set_u8(offset::EVENT_STATUS, 1);
-    let mut scene = piney_world::area::Scene::log_in(&mut state.save);
+    let mut scene = piney_world::area::Scene::first_log_in(&mut state.save);
     let wm = crate::area::story_world_man(&mut d, 47, false).unwrap();
     scene.change_scene(2, 2, 47, 0, 0, 0, &mut state.save);
     let s = Session::in_world(iso.clone(), archive, None, state, Some(start.vm), scene, Some(wm)).unwrap();

@@ -60,7 +60,7 @@ fn new_game_in_field(disc_name: &str) -> Option<(Session, i32)> {
     let mut state = crate::world::new_game_state(&mut d).unwrap();
     let save = &mut state.save;
     save.set_u8(offset::LAST_TOWN, 1);
-    let mut scene = Scene::log_in(save);
+    let mut scene = Scene::first_log_in(save);
     for k in 0..0x140 {
         save.set_u8(0x0cfc + k, 0);
     }
@@ -94,7 +94,7 @@ pub(super) fn in_field_on(disc_name: &str, event: i32) -> Option<(Session, i32)>
         let save = &mut start.state.save;
         // Dun Loireag's gate (game.server 1, where the Grunties grow).
         save.set_u8(offset::LAST_TOWN, 1);
-        let mut scene = Scene::log_in(save);
+        let mut scene = Scene::first_log_in(save);
         server = scene.server;
         give_flute(save, scene.server);
         let words = field_words(disc_name, scene.server).expect("a field's words");

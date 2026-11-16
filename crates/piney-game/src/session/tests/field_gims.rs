@@ -52,7 +52,7 @@ fn in_random_field(words: [i32; 3]) -> Option<Session> {
     story_session_with(25, |start| {
         let save = &mut start.state.save;
         save.set_u8(offset::LAST_TOWN, 0);
-        let mut scene = Scene::log_in(save);
+        let mut scene = Scene::first_log_in(save);
         let (wm, _) = WorldMan::set_generate_code(tables, words, scene.server, save).expect("the words");
         scene.change_scene(1, 0, 0, -1, -1, -1, save);
         scene.change_area(kind::FIELD, 0, save);

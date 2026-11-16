@@ -63,7 +63,7 @@ pub(super) fn arena_session(a: &Arena, members: &[i32]) -> Option<Session> {
     for &(k, v) in a.status {
         state.save.set_u8(offset::EVENT_STATUS + k, v);
     }
-    let mut scene = piney_world::area::Scene::log_in(&mut state.save);
+    let mut scene = piney_world::area::Scene::first_log_in(&mut state.save);
     let wm = crate::area::story_world_man(&mut d, a.dungeon, false).unwrap();
     let wm = crate::area::ev_area_number(&iso, a.field, &wm, &state.save).unwrap();
     scene.change_scene(1, a.town, a.field, -1, -1, -1, &mut state.save);

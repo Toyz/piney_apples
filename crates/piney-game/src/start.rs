@@ -308,12 +308,16 @@ pub fn build(iso: &Path, n: i32) -> Result<Start, String> {
             if let Some(town) = log_in_town(n) {
                 state.save.set_u8(piney_data::save::offset::LAST_TOWN, town);
             }
-            Resume::World(Box::new(InWorld { scene: Scene::log_in(&mut state.save), world_man: None, spcs: None }))
+            Resume::World(Box::new(InWorld {
+                scene: Scene::first_log_in(&mut state.save),
+                world_man: None,
+                spcs: None,
+            }))
         }
         Place::Field | Place::Dungeon => {
             // Log in, then event 2's `area 14` (ccEvAreaCodeAdd: the area
             // made from its words) and `scene 1 0 14 -1 -1 -1`.
-            let mut scene = Scene::log_in(&mut state.save);
+            let mut scene = Scene::first_log_in(&mut state.save);
             let wm = crate::area::ev_area_world_man(iso, 14, scene.server, &state.save)?
                 .ok_or("area 14: no words make it")?;
             scene.go(piney_data::area::Go::ChangeScene([1, 0, 14, -1, -1, -1]), &mut state.save);
@@ -339,7 +343,7 @@ pub fn state_at(iso: &Path, n: i32) -> Result<(SaveState, Vm), String> {
         vm.flag_set(e, &mut Replay { save: &mut state.save, areas: &areas });
         // The first Log in, which the story's second event opens after.
         if e == story[0] {
-            crate::session::log_in(iso, &mut state, 0);
+            crate::session::log_in(iso, &mut state, &mut piney_world::carry::Carry::default(), 0);
         }
     }
     let goes = goes(&vm, n);

@@ -26,7 +26,7 @@ pub(super) fn field_with_mia_and_elk() -> Option<Session> {
         for at in [offset::PARTY_MEMBER_FLAG, offset::PARTY_MEMBER_CALL] {
             save.set_i32(at, save.i32(at) | 1 << MIA | 1 << ELK);
         }
-        let mut scene = piney_world::area::Scene::log_in(save);
+        let mut scene = piney_world::area::Scene::first_log_in(save);
         scene.change_scene(1, scene.town, 14, -1, -1, -1, save);
         let wm = crate::area::story_world_man(&mut Iso::open(&iso).unwrap(), 14, false).ok();
         let spcs = Some(crate::start::party_of(&[MIA, ELK]));

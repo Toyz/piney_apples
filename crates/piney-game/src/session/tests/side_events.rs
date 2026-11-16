@@ -170,10 +170,10 @@ fn place(iso: &Path, start: &mut crate::start::Start, n: i32, done: &[i32]) -> O
     let (scene, world_man) = match at {
         Spot::Town(town) => {
             save.set_u8(piney_data::save::offset::LAST_TOWN, town as u8);
-            (piney_world::area::Scene::log_in(save), None)
+            (piney_world::area::Scene::first_log_in(save), None)
         }
         Spot::Field { town, field } | Spot::Dungeon { town, field, .. } => {
-            let mut scene = piney_world::area::Scene::log_in(save);
+            let mut scene = piney_world::area::Scene::first_log_in(save);
             let (area, dungeon, floor) = match at {
                 Spot::Dungeon { dungeon, .. } => (2, i32::from(dungeon), 0),
                 _ => (1, -1, -1),
@@ -787,7 +787,7 @@ fn natsume_dungeon(point: i32) -> Option<Session> {
     let archive = Arc::new(Archive::new(Iso::open(&iso).unwrap().read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let mut start = crate::start::build(&iso, 18).unwrap();
     start.state.save.update_flags(61, |f| f | 0b11);
-    let mut scene = piney_world::area::Scene::log_in(&mut start.state.save);
+    let mut scene = piney_world::area::Scene::first_log_in(&mut start.state.save);
     scene.change_scene(2, 0, 35, 0, 0, 0, &mut start.state.save);
     let wm = crate::area::story_world_man(&mut Iso::open(&iso).unwrap(), 35, false).ok();
     let at = Resume::World(Box::new(InWorld { scene, world_man: wm, spcs: None }));
