@@ -48,6 +48,8 @@ struct Run {
     hits: Hits,
     combat: Combat,
     spcs: Spcs,
+    /// The boss blur callbacks' statics (main's memory: power-on's).
+    blur: piney_battle::boss::blur::Statics,
     save: SaveData,
     camera: Camera,
     rand: Rand,
@@ -235,6 +237,7 @@ fn main() {
                     hits,
                     combat,
                     spcs,
+                    blur: Default::default(),
                     save,
                     camera: Camera::new(volume, pos, dirc, mode, Scheme::new(n(5) as i32)),
                     rand: Rand(u64::from(n(7))),
@@ -334,7 +337,10 @@ fn main() {
                         camera: &mut r.camera,
                         pad,
                         save: &mut r.save,
-                        scene: piney_world::area::Scene::init(),
+                        scene: piney_world::area::Scene {
+                            area: piney_world::area::kind::TOWN,
+                            ..piney_world::area::Scene::init()
+                        },
                         wm: piney_world::area::WorldMan::default(),
                         menu_type: -1,
                         menu_forbid: false,
@@ -348,6 +354,7 @@ fn main() {
                         path_map: false,
                         effect_sw: true,
                         spcs: Some(&mut r.spcs),
+                        blur: &mut r.blur,
                         own: None,
                     };
                     r.combat.frame(&mut x, &mut NoFx);

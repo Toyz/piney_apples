@@ -536,7 +536,7 @@ impl Combat {
     /// The end of `ccBossEffManager::Draw` (INF gcmn 0x00461750): the
     /// blur's `Main`, after the writes the boss's and its parts' affects
     /// asked since their frame. The manager's task outlives the boss's.
-    pub(super) fn blur_pass(&mut self) {
+    pub(super) fn blur_pass(&mut self, statics: &mut piney_battle::boss::blur::Statics) {
         let Some(run) = self.boss.as_mut() else { return };
         for c in std::iter::once(run.me).chain(run.parts.iter().copied()) {
             if let Some(b) = self.scene.chars[c].foe_state_mut().and_then(|f| f.boss.as_mut()) {
@@ -545,7 +545,7 @@ impl Combat {
                 }
             }
         }
-        run.reflex = run.blur.main(&mut self.blur_statics);
+        run.reflex = run.blur.main(statics);
     }
 
     /// `ccThBossEffect` and the boss task's frame: the queued affects,
@@ -559,12 +559,13 @@ impl Combat {
         check: &dyn Fn(usize) -> i32,
         hits: &mut crate::hit::Hits,
         camera: &mut Camera,
+        blur: &mut piney_battle::boss::blur::Statics,
     ) -> Events {
         let mut ev = Events::new();
         let Some(run) = self.boss.as_mut() else { return ev };
         if run.exit {
             // The manager's task outlives the boss's: the blur goes on.
-            self.blur_pass();
+            self.blur_pass(blur);
             return ev;
         }
         // ccThBossEffect's pass, before the boss's task: the cinema's Draw.
@@ -669,7 +670,7 @@ impl Combat {
             for s in b.base.take_blur().into_iter().chain(pending).chain(fx_sets) {
                 r.blur.set(s);
             }
-            r.reflex = r.blur.main(&mut self.blur_statics);
+            r.reflex = r.blur.main(blur);
             cx.disc.blur_abgr = r.blur.abgr;
             cx.disc.blur_scale = r.blur.scale;
             cx.disc.blur_exit = r.blur.exit;
@@ -751,7 +752,7 @@ impl Combat {
             for o in &out {
                 match o {
                     Out::Blur(s) => r.blur.set(*s),
-                    Out::BlurSinRot(v) => self.blur_statics.sin_rot = *v,
+                    Out::BlurSinRot(v) => blur.sin_rot = *v,
                     // OnCinemaMode's other checks (the party wiped out, a
                     // forced game over) end the fight first here.
                     Out::Cinema(Some(n)) => {

@@ -25,7 +25,7 @@ use crate::camera::Camera;
 use crate::ee::{self, F, ONE, V4};
 use crate::map::{Entries, MapState};
 use crate::sprite::EffSprite;
-use crate::story_map::{Kept, StoryRequest};
+use crate::story_map::StoryRequest;
 use crate::systems::{MapEvent, Report, Signal};
 
 /// `ChangeScene` or `ChangeArea` as an area's own way out asks it
@@ -235,10 +235,11 @@ pub trait AreaMap: Any {
         None
     }
 
-    /// What `WORLD_MAN` keeps of the area for the next scene, with the
-    /// area's other dungeons.
-    fn into_kept(self: Box<Self>, _dungeons: crate::dungeon::Dungeons) -> Option<Kept> {
-        None
+    /// The area left: what `WORLD_MAN` keeps of it for the next scene
+    /// among `maps` (the area's other dungeons); a town or a field keeps
+    /// nothing.
+    fn keep(self: Box<Self>, maps: &mut crate::carry::KeptMaps) {
+        *maps = Default::default();
     }
 
     /// The minimap `WORLD::Init` or the `DUNGEON` constructor makes.

@@ -105,12 +105,12 @@ impl crate::town::cast::TownCast {
                 }
             });
             for i in 0..party::REGISTRY {
-                if world.spcs.registry[i].id == code {
-                    world.spcs.del_spc(i);
+                if world.carry.spcs.registry[i].id == code {
+                    world.carry.spcs.del_spc(i);
                 }
             }
             world.combat.drop_party_member(code, &mut world.area.core_mut().hits);
-            world.combat.set_party(world.spcs.party());
+            world.combat.set_party(world.carry.spcs.party());
         }
     }
 }

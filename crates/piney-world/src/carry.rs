@@ -7,8 +7,9 @@
 
 use crate::area::{Scene, WorldMan};
 use crate::chara::party::Spcs;
-use crate::ee::V4;
-use crate::story_map::Kept;
+use crate::dungeon::Dungeons;
+use crate::ee::{F, V4};
+use crate::story_map::StoryArea;
 
 /// The game's state that outlives a scene, by owner.
 pub struct Carry {
@@ -21,23 +22,47 @@ pub struct Carry {
     /// `*worldman` (INF main 0x00378a7c): made at static init
     /// (`__sinit_world_man.cpp`, 0x00375740), `Init` at log in.
     pub world_man: WorldMan,
-    /// What `WORLD_MAN` keeps of the area between its scenes
-    /// (`dungeon[3]` with `lastRoom`, or area 15's `eventmap`): heap until
+    /// What `WORLD_MAN` keeps of the area between its scenes: heap until
     /// `WORLD_MAN::Quit` frees it.
-    pub kept: Option<Kept>,
+    pub maps: KeptMaps,
     /// The area file a set-up's `ccFileExistCheck` (INF main 0x001640f0)
     /// keeps resident when the next list holds it too.
     pub resident: Option<Resident>,
     /// `ccSpcManager` and `ccPartyManager` (INF main bss 0x00730340,
     /// 0x00730310).
     pub spcs: Spcs,
-    /// `StartPos[0]` (INF main bss 0x00730420) as the last set-up's
-    /// `ccGetStartPositions` left it: the leader's place and facing (z).
-    pub start_pos: (V4, V4),
+    /// `StartPos[]` (INF main bss 0x00730420) as the last set-up's
+    /// `ccGetStartPositions` left it.
+    pub start_pos: StartPos,
     /// `gtHackFlag` (INF main 0x00378a98).
     pub gt_hack: bool,
     /// The boss blur callbacks' function statics (main's memory).
     pub blur: piney_battle::boss::blur::Statics,
+}
+
+/// `WORLD_MAN`'s maps of the area: `dungeon[3]` with `lastRoom` (+0x438,
+/// +0x100) and area 15's `eventmap` (+0x444). While a scene runs, the one
+/// it plays is the World's area, out of these.
+#[derive(Default)]
+pub struct KeptMaps {
+    pub dungeons: Dungeons,
+    pub event_map: Option<Box<StoryArea>>,
+}
+
+/// `StartPos[]`: where `ccGetStartPositions` stands the party, the leader
+/// with his facing (z), then the members.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StartPos {
+    pub lead: V4,
+    pub rot: F,
+    pub members: [V4; 3],
+}
+
+impl StartPos {
+    /// The leader's place and his facing as a heading (z).
+    pub fn lead(&self) -> (V4, V4) {
+        (self.lead, [0, 0, self.rot, 0])
+    }
 }
 
 /// A resident area file: its stem and what the game wrote into its
@@ -60,10 +85,10 @@ impl Default for Carry {
             // weather, the dungeon types and the word parameters; what it
             // leaves, nothing reads before log in's Init.
             world_man: WorldMan::default(),
-            kept: None,
+            maps: KeptMaps::default(),
             resident: None,
             spcs: Spcs::new_game(),
-            start_pos: ([0; 4], [0; 4]),
+            start_pos: StartPos::default(),
             gt_hack: false,
             blur: Default::default(),
         }
@@ -78,6 +103,13 @@ impl Carry {
     pub fn log_in(&mut self) {
         let party_strategy = self.spcs.party_strategy;
         self.spcs = Spcs { party_strategy, ..Spcs::new_game() };
+    }
+
+    /// `WORLD_MAN::Quit` with `game.area` -1 (INF main 0x0019cb90, after
+    /// a `ChangeRequest`'s `InitScene`) or for a new area: every map it
+    /// kept freed.
+    pub fn quit_maps(&mut self) {
+        self.maps = KeptMaps::default();
     }
 
     /// `ccThMother`'s soft reset (INF main 0x00167b18): `ccGame::Init`

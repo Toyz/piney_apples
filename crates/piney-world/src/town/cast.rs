@@ -200,12 +200,12 @@ impl TownCast {
             return Ok(());
         }
         self.placed = true;
-        let no = world.scene.town;
+        let no = world.carry.scene.town;
         let rows = match world.random_npcs {
             Some(rows) => rows,
             None => {
                 // No set-up pass drew them (no event manager): the draw here.
-                let reserved = world.spcs.registry_num + world.regist_npc_num;
+                let reserved = world.carry.spcs.registry_num + world.regist_npc_num;
                 let server = area::SERVER_OF_TOWN.get(no as usize).copied().unwrap_or(0);
                 let pool =
                     crate::town::pc::Pool::of(&crate::town::pc::Tables::of(world.volume), server, &world.save.save);
@@ -267,7 +267,7 @@ impl TownCast {
         e: EventEntry,
     ) -> piney_data::Result<()> {
         let row = npc::NpcRow::of(world.volume, e.code as usize)?;
-        let (no, player) = (world.scene.town, world.kite().pos());
+        let (no, player) = (world.carry.scene.town, world.kite().pos());
         match e.class {
             npc::EventClass::Pc if e.search => {
                 // The SEARCH set-up: the row's stage is its event's status

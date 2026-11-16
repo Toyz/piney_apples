@@ -38,7 +38,7 @@ impl World {
     /// `ccPgAdultCheck(game.server, k)` for the three pens: the kind of the
     /// grown Grunty the flute can call from each, None for none.
     pub fn pg_adult(&self) -> [Option<i32>; 3] {
-        let server = self.scene.server;
+        let server = self.carry.scene.server;
         std::array::from_fn(|k| Some(ride::adult_check(&self.save.save, server, k as i32)).filter(|&n| n >= 0))
     }
 
@@ -48,9 +48,9 @@ impl World {
     /// `pgDIN` 0 and the camera's type locked. The menu's ban and panels,
     /// `ccPgBgmInit` and the fade (a field's) are the caller's.
     pub fn ride_start(&mut self) -> bool {
-        let town = self.scene.area == 0 && self.volume != piney_data::volume::Volume::Inf;
+        let town = self.carry.scene.area == 0 && self.volume != piney_data::volume::Volume::Inf;
         let r = &mut self.combat.ride;
-        if (self.scene.area != 1 && !town) || r.g.pg_r != 0 {
+        if (self.carry.scene.area != 1 && !town) || r.g.pg_r != 0 {
             return false;
         }
         r.flag = true;
@@ -232,9 +232,16 @@ impl World {
             ch.spc_char.flags &= !(spc_flag::TRAJECTORY | spc_flag::PAUSE);
         }
         // ConditionAdjustment on each, its events carried out.
-        let store = self.spcs.store;
+        let store = self.carry.spcs.store;
         let info = self.task_info();
-        let mut x = tasks(&mut *self.area, &mut self.camera, &mut self.save.save, CamPad::default(), &info);
+        let mut x = tasks(
+            &mut *self.area,
+            &mut self.camera,
+            &mut self.save.save,
+            &mut self.carry.blur,
+            CamPad::default(),
+            &info,
+        );
         self.combat.menu_clear_conditions(&mut x, false, &store);
         let id = self.combat.crew.sys_msg_id(k);
         self.combat.crew.send(0x1000e, id as u16, 0xffff, 0, 15, -1, None);

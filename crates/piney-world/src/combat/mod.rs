@@ -131,6 +131,9 @@ pub struct Tasks<'a> {
     /// game's globals): a member's remote command 5 leaves it here as in a
     /// town. None where no party is kept (the fights' harnesses).
     pub spcs: Option<&'a mut crate::chara::party::Spcs>,
+    /// The boss blur callbacks' function statics (main's memory, the
+    /// carry's).
+    pub blur: &'a mut piney_battle::boss::blur::Statics,
     /// The area's own characters, which the effects reach by
     /// [`crate::world::CharId::Npc`]'s handle (None where the area keeps
     /// none).
@@ -495,9 +498,6 @@ pub struct Combat {
     /// system still runs, as the effects last answered
     /// ([`FxTasks::boss_gens_alive`]); None without effects (all run).
     pub gens_alive: Option<std::collections::HashSet<u32>>,
-    /// The blur callbacks' function statics, which last until power-off
-    /// (the session carries them from area to area).
-    pub blur_statics: piney_battle::boss::blur::Statics,
     /// What `ccRestoreSpcCondition` puts back into the characters built
     /// next, by `charTbl` row: the party's `storeCondition` when the scene
     /// restores it ([`crate::chara::party::restores_condition`]), else none.
@@ -723,7 +723,6 @@ impl Combat {
             boss: None,
             heap_exit: boss::HEAP_EXIT,
             gens_alive: None,
-            blur_statics: Default::default(),
             restore: [None; 18],
             gimmick_lights: Default::default(),
             walk_lights: Default::default(),
@@ -2116,7 +2115,7 @@ impl Combat {
             };
             // The events of the boss's hits (ccBossSkillDamage's EntryAffect
             // on a member): consequence shows them, once.
-            for e in self.boss_frame(&env, world, &chk, x.hits, x.camera) {
+            for e in self.boss_frame(&env, world, &chk, x.hits, x.camera, x.blur) {
                 self.consequence(e, x.hits, bounds, x.puppet_show);
             }
             // The camera as the boss's task (its CamMain) left it, for the

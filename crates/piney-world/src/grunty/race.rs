@@ -747,7 +747,7 @@ impl crate::town::cast::TownCast {
                 return false;
             }
         };
-        let server = crate::area::SERVER_OF_TOWN.get(world.scene.town as usize).copied().unwrap_or(0);
+        let server = crate::area::SERVER_OF_TOWN.get(world.carry.scene.town as usize).copied().unwrap_or(0);
         self.race = Some(Box::new(Race::new(files, kind, server)));
         true
     }

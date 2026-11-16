@@ -641,7 +641,7 @@ impl crate::town::cast::TownCast {
     /// `ccSPC::Reboot` ([`crate::world::World::reboot`]): registry slot `i`'s,
     /// at its `StartPos`.
     fn build_spc(&mut self, world: &mut crate::world::World, i: usize) {
-        let r = world.spcs.registry[i];
+        let r = world.carry.spcs.registry[i];
         if r.id <= 0 {
             return;
         }
@@ -667,7 +667,7 @@ impl crate::town::cast::TownCast {
     /// start + (200, 100), + (-200, 100), + (0, 300), facing as Kite does),
     /// anyone else at the origin facing 0.
     fn start_of(&self, world: &crate::world::World, id: i32) -> (crate::ee::V4, crate::ee::V4) {
-        let slot = world.spcs.check_member_id(id);
+        let slot = world.carry.spcs.check_member_id(id);
         if slot <= 0 {
             return (crate::ee::VF0, [0; 4]);
         }
@@ -686,9 +686,9 @@ impl crate::town::cast::TownCast {
     /// only whole radians are used; x gains 150 sin, y loses 150 cos.
     pub(crate) fn invite_new(&mut self, world: &mut crate::world::World, code: i32) -> bool {
         use crate::ee::{add, cosf, deg2rad, from_int, mul, rad2deg, sinf, sub, to_int};
-        let i = world.spcs.entry_spc(code);
+        let i = world.carry.spcs.entry_spc(code);
         let Ok(i) = usize::try_from(i) else { return false };
-        world.spcs.registry[i].party_flag = 1;
+        world.carry.spcs.registry[i].party_flag = 1;
         self.build_spc(world, i);
         let heading = rad2deg(self.gate.dirc[2]);
         let a = from_int(to_int(deg2rad(heading.wrapping_add(INVITE_OFFSET[i % INVITE_OFFSET.len()] as i16))));
@@ -697,7 +697,7 @@ impl crate::town::cast::TownCast {
         pos[1] = sub(pos[1], mul(INVITE_DIST, cosf(a)));
         pos[3] = crate::ee::ONE;
         let facing = heading.wrapping_add(i16::MIN);
-        let id = world.spcs.registry[i].id;
+        let id = world.carry.spcs.registry[i].id;
         world.with_party(|_, chars, _| {
             let Some(mut c) = chars.spc(id) else { return };
             *c.pos = pos;

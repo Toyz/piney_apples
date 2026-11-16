@@ -162,21 +162,20 @@ impl World {
     /// follow fade out, hold, then fade the town in.
     pub fn log_in(iso: &mut Iso, archive: Arc<Archive>, mut save: SaveState) -> piney_data::Result<World> {
         let scene = area::Scene::first_log_in(&mut save.save);
-        World::town(iso, archive, save, scene, area::WorldMan::default(), ([0; 4], [0; 4]))
+        World::town(iso, archive, save, &mut carry::Carry { scene, ..Default::default() })
     }
 
     /// `ccSetupGameCtrl` for a Root Town (area 0, `WORLD_MAN::GO(0)`) on
-    /// `WORLD_MAN` as the last area left it; `before` the start
-    /// (`StartPos`) of the scene before, which a town with no start of its
-    /// own keeps ([`World::enter`] for area 0).
+    /// the carry, which the World holds once it is made: `WORLD_MAN` as the
+    /// last area left it, the start (`StartPos`) of the scene before, which
+    /// a town with no start of its own keeps ([`World::enter`] for area 0).
     pub(crate) fn town(
         iso: &mut Iso,
         archive: Arc<Archive>,
         mut save: SaveState,
-        scene: area::Scene,
-        world_man: area::WorldMan,
-        before: (V4, V4),
+        carry: &mut carry::Carry,
     ) -> piney_data::Result<World> {
+        let scene = carry.scene;
         let volume = iso.volume()?;
         let (char_names, char_files): (Vec<Vec<u8>>, Vec<String>) = load_char_tbl(iso)?.into_iter().unzip();
         let town_no = i32::from(save.save.u8(offset::LAST_TOWN) as i8);
@@ -190,7 +189,7 @@ impl World {
         let crisis = save.save.u8(offset::CRISIS) != 0;
         let mut town = Town::open_with(&archive, volume, town_no, crisis, save.main.field_rand)?;
         town.take_statics(&save.main.scroll_statics);
-        town.keep_start(before);
+        town.keep_start(carry.start_pos.lead());
         if let Err(e) = town.setup_map(&archive, volume, &scene) {
             tracing::warn!("the town's map: {e}");
         }
@@ -206,6 +205,13 @@ impl World {
         // Kite's charTbl row as the save holds it (spcParam[0]).
         let (pos, rot, starts) = town.start(&scene);
         let start = (pos, [0, 0, rot, 0]);
+        // GO(0): WORLD_MAN::Quit with the town's area frees the maps it
+        // kept; hackFlag 2 for every area, 3 when the save's crisis byte is
+        // set, before it branches to the town (the menu's noise reads it,
+        // event-vm.md's phase 4). ccGetStartPositions: StartPos.
+        carry.quit_maps();
+        carry.world_man.hack = if crisis { 3 } else { 2 };
+        carry.start_pos = carry::StartPos { lead: pos, rot, members: starts };
         let scheme = Scheme::new(i32::from(save.save.u8(offset::CAM_TYPE) as i8));
         let mode = save.save.u8(offset::CAMERA_MODE) as i8;
         let camera = Camera::new(volume, start.0, start.1, mode, scheme);
@@ -217,23 +223,17 @@ impl World {
             .flatten()
             .map(world::Request::Game)
             .collect();
-        let w = world::World::town_core(
+        let mut w = world::World::town_core(
             save,
             volume,
-            scene,
+            std::mem::take(carry),
             Box::new(town),
             (kite, camera),
             combat,
             archive,
             (char_names, char_files),
-            (pos, rot, starts),
             requests,
         );
-        let mut w = w;
-        // WORLD_MAN::GO (main 0x0019f8e0): hackFlag 2 for every area, 3
-        // when the save's crisis byte is set, before it branches to the
-        // town (the menu's noise reads it, event-vm.md's phase 4).
-        w.world_man = area::WorldMan { hack: if crisis { 3 } else { 2 }, ..world_man };
         w.cast = Box::new(town::cast::TownCast {
             gate,
             npcs: Default::default(),

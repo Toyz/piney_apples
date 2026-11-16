@@ -35,6 +35,8 @@ pub struct KiteRun {
     pub combat: Combat,
     /// The registry and the party: Kite alone.
     pub spcs: Spcs,
+    /// The boss blur callbacks' statics (main's memory: power-on's).
+    pub blur: piney_battle::boss::blur::Statics,
     pub save: SaveData,
     pub camera: Camera,
     pub mode: i8,
@@ -68,6 +70,7 @@ impl KiteRun {
         KiteRun {
             combat,
             spcs,
+            blur: Default::default(),
             save,
             camera: Camera::new(hits.volume, s.pos, dirc, s.mode, Scheme::new(s.scheme)),
             mode: s.mode,
@@ -126,6 +129,7 @@ impl KiteRun {
             path_map: false,
             effect_sw: true,
             spcs: Some(&mut self.spcs),
+            blur: &mut self.blur,
             own: None,
         };
         self.combat.frame(&mut x, &mut NoFx);

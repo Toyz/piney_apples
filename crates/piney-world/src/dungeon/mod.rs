@@ -699,11 +699,10 @@ impl crate::area::AreaMap for DungeonArea {
     }
 
     /// `WORLD_MAN.dungeon[n]` lives on, with the area's others.
-    fn into_kept(self: Box<Self>, dungeons: Dungeons) -> Option<crate::story_map::Kept> {
-        let mut all = dungeons;
+    fn keep(self: Box<Self>, maps: &mut crate::carry::KeptMaps) {
         let n = self.dungeon.clamp(0, 2) as usize;
-        all.slots[n] = Some(self);
-        Some(crate::story_map::Kept::Dungeon(Box::new(all)))
+        maps.dungeons.slots[n] = Some(self);
+        maps.event_map = None;
     }
 
     /// The `DUNGEON` constructor's map over the floors `Generate` laid

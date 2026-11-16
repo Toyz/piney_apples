@@ -391,17 +391,9 @@ pub struct MapEnv<'a> {
     /// The field's default sound (`DEF_SE`).
     pub def_se: u32,
     /// What `WORLD_MAN::Quit` kept of the map before (area 15's).
-    pub kept: Option<Kept>,
+    pub kept: Option<Box<StoryArea>>,
     /// The game's `ccRand`, which `EVENTAREAB8`'s rocks draw from.
     pub cc: &'a mut dyn piney_battle::rand::Rng,
-}
-
-/// What `WORLD_MAN` keeps of an area between its scenes: the dungeons made
-/// on the way in (`WORLD_MAN.dungeon[n]`, with `lastRoom`), or the story
-/// map `WORLD_MAN::Quit` spares for a field (area 15's `eventmap`).
-pub enum Kept {
-    Dungeon(Box<crate::dungeon::Dungeons>),
-    Story(Box<StoryArea>),
 }
 
 /// `GO(1)`'s map for `env.field` (`eventAreaNumber`, whose
@@ -413,7 +405,7 @@ pub fn build(env: &mut MapEnv<'_>, model: i32) -> Result<Option<Box<StoryArea>>>
     let statics = env.scroll_statics;
     if def.kept {
         let kept = match env.kept.take() {
-            Some(Kept::Story(a)) if a.def == def && env.area_prev == crate::area::kind::FIELD => Some(a),
+            Some(a) if a.def == def && env.area_prev == crate::area::kind::FIELD => Some(a),
             _ => None,
         };
         if let Some(mut a) = kept {
@@ -851,8 +843,8 @@ impl crate::area::AreaMap for StoryArea {
     }
 
     /// `WORLD_MAN::Quit` deletes any story map but area 15's.
-    fn into_kept(self: Box<Self>, _dungeons: crate::dungeon::Dungeons) -> Option<Kept> {
-        self.def.kept.then_some(Kept::Story(self))
+    fn keep(self: Box<Self>, maps: &mut crate::carry::KeptMaps) {
+        *maps = crate::carry::KeptMaps { event_map: self.def.kept.then_some(self), ..Default::default() };
     }
 }
 
