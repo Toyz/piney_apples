@@ -127,7 +127,8 @@ works (a DualSense, an Xbox pad, and the Steam Deck's controls, which
 Steam presents as a gamepad), with its buttons where a DualShock 2 has
 them. With more than one connected, the one
 that last sent input is read. Escape or the window's close button asks to
-quit, and F1 or `` ` `` opens the console (`help` lists its commands). Its
+quit, with the game, its picture and its sound, stopped while it asks;
+F1 or `` ` `` opens the console (`help` lists its commands). Its
 history scrolls with Page Up / Page Down, the mouse wheel or its scroll
 bar; Tab completes a command and its arguments.
 

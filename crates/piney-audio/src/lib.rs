@@ -24,6 +24,7 @@ pub mod spu;
 pub mod stream;
 pub mod wav;
 
+use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -85,22 +86,43 @@ pub struct Engine {
     play_type: i32,
     music: Option<Arc<Bank>>,
     input: Option<Input>,
-    /// Time towards the next tick, in 1/48,000 us.
-    clock: u64,
+    clock: Ticker,
     pub ticks: u64,
 }
 
+/// SNDBASE's tick against the 48 kHz output: time towards the next tick,
+/// in 1/48,000 us.
+#[derive(Default)]
+struct Ticker(u64);
+
+impl Ticker {
+    /// One output sample on; whether a tick falls due before it.
+    fn sample(&mut self) -> bool {
+        const PERIOD: u64 = TICK_US * spu::RATE as u64;
+        self.0 += 1_000_000;
+        let due = self.0 >= PERIOD;
+        if due {
+            self.0 -= PERIOD;
+        }
+        due
+    }
+}
+
+/// `ccSndCommSeLoad` (0x00182050): the common SE bank in sound RAM, and
+/// synthesizer port 0 holding it at priority 0x40, 16 voices, volume 256.
+fn se_port(se_bank: Arc<Bank>) -> (Spu, Synth) {
+    let mut spu = Spu::new();
+    spu.write_ram(SE_SPU_ADDR as usize, &se_bank.bd);
+    let mut synth = Synth::new();
+    synth.load(0, se_bank, SE_SPU_ADDR);
+    synth.set_attr(0, 0x1040);
+    synth.set_volume(0, 256);
+    (spu, synth)
+}
+
 impl Engine {
-    fn new(se_bank: Bank, tables: &'static Tables) -> Engine {
-        let mut spu = Spu::new();
-        spu.write_ram(SE_SPU_ADDR as usize, &se_bank.bd);
-        let mut synth = Synth::new();
-        let se_bank = Arc::new(se_bank);
-        // ccSndCommSeLoad (0x00182050): port 0 holds the SE bank, priority
-        // 0x40, 16 voices, volume 256.
-        synth.load(0, se_bank, SE_SPU_ADDR);
-        synth.set_attr(0, 0x1040);
-        synth.set_volume(0, 256);
+    fn new(se_bank: Arc<Bank>, tables: &'static Tables) -> Engine {
+        let (spu, synth) = se_port(se_bank);
         Engine {
             spu,
             synth,
@@ -113,7 +135,7 @@ impl Engine {
             play_type: 0,
             music: None,
             input: None,
-            clock: 0,
+            clock: Ticker::default(),
             ticks: 0,
         }
     }
@@ -279,11 +301,8 @@ impl Engine {
 
     /// Fill `out` with interleaved 48 kHz stereo.
     pub fn render(&mut self, out: &mut [i16]) {
-        const PERIOD: u64 = TICK_US * spu::RATE as u64;
         for frame in out.as_chunks_mut::<2>().0 {
-            self.clock += 1_000_000;
-            if self.clock >= PERIOD {
-                self.clock -= PERIOD;
+            if self.clock.sample() {
                 self.tick();
             }
             let input = self.input_sample();
@@ -316,6 +335,152 @@ impl Engine {
     }
 }
 
+/// What the output plays: the game's engine and, over it, the port's own
+/// sounds. While one of the port's own screens holds the game (the quit
+/// prompt, [`Audio::hold`]), the engine is not rendered at all: its ticks,
+/// voices, reverb and input stand on the sample they reached, and go on
+/// from it when let go, as if never held.
+pub struct Mixer {
+    engine: Engine,
+    /// How many of the port's screens hold the game now.
+    holds: u32,
+    /// The port's own sounds, made at the first hold and kept.
+    aside: Option<Aside>,
+    se_bank: Arc<Bank>,
+}
+
+impl Mixer {
+    fn new(se_bank: Bank, tables: &'static Tables) -> Mixer {
+        let se_bank = Arc::new(se_bank);
+        Mixer { engine: Engine::new(se_bank.clone(), tables), holds: 0, aside: None, se_bank }
+    }
+
+    /// Fill `out` with interleaved 48 kHz stereo: the game's sound, or
+    /// silence while it is held, with the port's own sounds mixed over it
+    /// until they have died away.
+    pub fn render(&mut self, out: &mut [i16]) {
+        if self.holds == 0 {
+            self.engine.render(out);
+        } else {
+            out.fill(0);
+        }
+        if let Some(a) = self.aside.as_mut().filter(|a| a.sounding()) {
+            a.mix(out);
+        }
+    }
+
+    /// One more screen holding the game. The port's own sounds take the
+    /// player's SE and main volumes and output mode as the game has them.
+    fn hold(&mut self) {
+        let d = &self.engine.driver;
+        let (se, master) = (d.se_vol.clamp(0, 256) as u16, driver::master_volume(d.main_vol));
+        let mono = self.engine.synth.mono;
+        let aside = self.aside.get_or_insert_with(|| Aside::new(self.se_bank.clone()));
+        aside.synth.set_volume(0, se);
+        aside.synth.mono = mono;
+        aside.spu.master = (master, master);
+        self.holds += 1;
+    }
+
+    fn release(&mut self) {
+        self.holds = self.holds.saturating_sub(1);
+    }
+
+    /// Whether the game's sound is held now.
+    pub fn held(&self) -> bool {
+        self.holds > 0
+    }
+}
+
+/// The port's own sounds (the quit prompt's cursor and OK): the common SE
+/// bank on a synthesizer and an SPU2 of their own, ticked on their own
+/// clock, so they never take a voice, a tick or a sample of the game's.
+/// Dry: the game's hall reverb is the game's.
+struct Aside {
+    spu: Spu,
+    synth: Synth,
+    port0: Vec<u8>,
+    clock: Ticker,
+}
+
+impl Aside {
+    fn new(se_bank: Arc<Bank>) -> Aside {
+        let (mut spu, synth) = se_port(se_bank);
+        spu.reverb_on = false;
+        Aside { spu, synth, port0: Vec::new(), clock: Ticker::default() }
+    }
+
+    /// Whether anything is still to be heard or delivered.
+    fn sounding(&self) -> bool {
+        !self.port0.is_empty() || self.synth.busy_voices() > 0 || self.spu.active_voices() > 0
+    }
+
+    /// Its sound added over `out`, saturating.
+    fn mix(&mut self, out: &mut [i16]) {
+        for frame in out.as_chunks_mut::<2>().0 {
+            if self.clock.sample() {
+                self.synth.input(0, &self.port0);
+                self.port0.clear();
+                self.synth.tick(&mut self.spu);
+            }
+            let (l, r) = self.spu.sample((0, 0));
+            frame[0] = frame[0].saturating_add(l);
+            frame[1] = frame[1].saturating_add(r);
+        }
+    }
+}
+
+/// The mixer locked, a poisoned lock taken as it is: a callback that
+/// panicked left the engine whole between samples.
+fn lock(mixer: &Mutex<Mixer>) -> MutexGuard<'_, Mixer> {
+    mixer.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// The locked mixer seen as the game's engine.
+struct Locked<'a>(MutexGuard<'a, Mixer>);
+
+impl Deref for Locked<'_> {
+    type Target = Engine;
+    fn deref(&self) -> &Engine {
+        &self.0.engine
+    }
+}
+
+impl DerefMut for Locked<'_> {
+    fn deref_mut(&mut self) -> &mut Engine {
+        &mut self.0.engine
+    }
+}
+
+/// One of the port's own screens over the game ([`Audio::hold`]): while it
+/// is kept the game's sound stands still and the output is silent but for
+/// the screen's own sounds ([`Hold::se_on`]); dropped, the game's sound
+/// goes on from the very sample it stopped at.
+#[must_use = "the game's sound goes on as soon as the hold is dropped"]
+pub struct Hold {
+    mixer: Arc<Mutex<Mixer>>,
+    tables: &'static Tables,
+}
+
+impl Hold {
+    /// Sound effect `n` of `seData` as `ccSeOn(n)` makes it, played on the
+    /// port's own voices: the game's driver and voices are not touched.
+    pub fn se_on(&self, n: usize) {
+        let Some(se) = self.tables.se.get(n) else { return };
+        let mut m = lock(&self.mixer);
+        let msg = m.engine.driver.se_on(se);
+        if let Some(a) = &mut m.aside {
+            a.port0.extend(msg);
+        }
+    }
+}
+
+impl Drop for Hold {
+    fn drop(&mut self) {
+        lock(&self.mixer).release();
+    }
+}
+
 /// The riding Grunty's calls on the music (`pgrider.cpp`): `ccPgBgmInit`
 /// as the flute's call starts, `ccPgBgmEnd(n)` as the ride ends (0 back to
 /// the field's music, 1 into a dungeon or out of the field), and
@@ -337,7 +502,7 @@ pub enum PgBgm {
 
 /// The sound system as the runtime uses it.
 pub struct Audio {
-    engine: Arc<Mutex<Engine>>,
+    mixer: Arc<Mutex<Mixer>>,
     snd: SndData,
     tables: &'static Tables,
     iso: Option<PathBuf>,
@@ -354,12 +519,11 @@ impl Audio {
     pub fn from_snddata(snd: SndData) -> Result<Audio> {
         let tables = snd.tables();
         let se = snd.commse(tables)?;
-        let mut engine = Engine::new(se, tables);
-        engine.driver.set_voice(piney_data::tables::voice::of(snd.volume()));
-        engine.driver.volume = snd.volume();
-        let engine = Arc::new(Mutex::new(engine));
+        let mut mixer = Mixer::new(se, tables);
+        mixer.engine.driver.set_voice(piney_data::tables::voice::of(snd.volume()));
+        mixer.engine.driver.volume = snd.volume();
         Ok(Audio {
-            engine,
+            mixer: Arc::new(Mutex::new(mixer)),
             snd,
             tables,
             iso: None,
@@ -384,7 +548,7 @@ impl Audio {
     /// will not open) it stays silent without failing.
     pub fn open(iso_path: impl AsRef<Path>) -> Result<Audio> {
         let mut a = Audio::headless(iso_path)?;
-        match output::Output::open(a.engine.clone()) {
+        match output::Output::open(a.mixer.clone()) {
             Ok(o) => {
                 a.output = Some(o);
                 a.silent_reason = None;
@@ -403,11 +567,21 @@ impl Audio {
         self.output.as_ref().map(|o| (o.rate, o.channels))
     }
 
-    fn engine(&self) -> MutexGuard<'_, Engine> {
-        match self.engine.lock() {
-            Ok(g) => g,
-            Err(p) => p.into_inner(),
-        }
+    fn engine(&self) -> Locked<'_> {
+        Locked(lock(&self.mixer))
+    }
+
+    /// The game's sound held still for one of the port's own screens (the
+    /// quit prompt) until the [`Hold`] is dropped; its own sounds go
+    /// through [`Hold::se_on`].
+    pub fn hold(&self) -> Hold {
+        lock(&self.mixer).hold();
+        Hold { mixer: self.mixer.clone(), tables: self.tables }
+    }
+
+    /// Whether the game's sound is held now ([`Audio::hold`]).
+    pub fn held(&self) -> bool {
+        lock(&self.mixer).held()
     }
 
     fn run(&self, f: impl FnOnce(&mut Driver, &Tables, &mut Vec<Command>)) {
@@ -817,9 +991,10 @@ impl Audio {
         }
     }
 
-    /// Headless rendering: interleaved 48 kHz stereo.
+    /// Headless rendering: interleaved 48 kHz stereo, as the output plays
+    /// it ([`Mixer::render`]).
     pub fn render(&self, out: &mut [i16]) {
-        self.engine().render(out);
+        lock(&self.mixer).render(out);
     }
 
     /// The engine, for inspection.

@@ -1224,6 +1224,34 @@ the ADSR generator, the fixed voice volumes), at 48 kHz, two cores mixed as
 same 32 register values as the PlayStation's) with its 39-tap resampling.
 These are models of the hardware, not checked against a PS2.
 
+## The port's own screens
+
+The quit prompt (Escape or the window's close button, worklog 620) is the
+port's, not the game's, and the game stands still under it, sound too.
+`Audio::hold` gives the prompt a `Hold`; while one is kept the mixer
+(`Mixer::render`, which the output's callback and headless renders both
+call) does not render the game's engine at all. Its SNDBASE ticks, the
+sequencers, the synthesizer, every SPU2 voice, the reverb and the
+sound-data input (a `BGM.BIN` track, a voice line, a movie's or a
+stream's samples) stop on the sample they reached. Dropping the `Hold`
+lets them go on from it, bit for bit as if never held
+(`crates/piney-audio/tests/hold.rs`). No reader runs on another thread:
+every input is read on the game's thread before it is queued, so nothing
+else has to wait.
+
+The prompt's own cursor and OK sounds (`ccSeOn` rows from `ccDtMenu`) play
+on a second synthesizer and SPU2 that hold only the common SE bank, ticked
+on their own clock and mixed over the output. They never take one of the
+game's voices or move its driver. They take the player's SE and main
+volumes and output mode, dry (no hall reverb). Their tail rings on over
+the game's sound after Cancel.
+
+Nothing else in the port holds the game's picture while its sound runs:
+the console (F1) runs the game on a neutral pad, and losing focus changes
+nothing. A minimised window can stop getting redraws (Wayland), and the
+game frames then wait while the IOP side plays on. The PS2 has no such
+state, and the port does not hold its sound then.
+
 ## Unknown
 
 - Which params the animations' notes 1 and 2 carry, and so whether any

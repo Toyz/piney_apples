@@ -362,19 +362,14 @@ impl App {
         self.keyboard = input::Keyboard::default();
     }
 
-    /// A frame with the quit prompt open: the game's picture held, the
-    /// window run on the live pad and drawn over it. The first frame steps
-    /// the game once on a neutral pad for the picture to hold.
+    /// A frame with the quit prompt open: the game's picture and sound
+    /// held, the window run on the live pad and drawn over it. The first
+    /// frame steps the game once on a neutral pad for the picture to hold,
+    /// a game frame like any other (in the pad log, its sound frame run).
     fn quit_frame(&mut self, live: &Raw) {
         let Some(q) = &mut self.quit else { return };
         let frame = if q.holding() {
-            let (answer, se) = q.frame(live);
-            if let Some(a) = &self.audio {
-                for n in se {
-                    a.se_on(n as usize);
-                }
-            }
-            match answer {
+            match q.frame(live) {
                 quit::Answer::Quit => self.exit = true,
                 quit::Answer::Back => {
                     if let Some(gs) = &mut self.gs {
@@ -388,9 +383,16 @@ impl App {
             }
             q.picture(self.mode.frame_rate())
         } else {
-            self.pad.read(&Raw::default());
+            let still = Raw::default();
+            self.pad.read(&still);
+            self.frame_no += 1;
+            let title = self.mode.title();
+            self.record.pad(&still, || format!("{} quit prompt | {} | {title}", self.frame_no, pad_bytes(&still)));
             let f = self.mode.step(&self.pad);
             handle(self.mode.take_events(), self.audio.as_ref());
+            if let Some(a) = &self.audio {
+                a.frame();
+            }
             let mut picture = None;
             if let Some(gs) = &mut self.gs {
                 gs.set_overlay(self.mode.archive());
@@ -398,12 +400,9 @@ impl App {
                 let (w, h) = gs.target_size();
                 picture = Some((w as u16, h as u16, gs.read_back()));
             }
-            q.hold(picture);
+            q.hold(picture, self.audio.as_ref());
             return;
         };
-        if let Some(a) = &self.audio {
-            a.frame();
-        }
         if let Some(gs) = &mut self.gs {
             gs.render(&frame);
         }
@@ -471,13 +470,9 @@ impl App {
                 let p = &self.pad;
                 self.record.pad(&raw, || {
                     format!(
-                        "{} {line} | bytes {} {} {} {} buttons {:04x} | l {:.3} {} r {:.3} {} direct {:04x} | {}",
+                        "{} {line} | {} | l {:.3} {} r {:.3} {} direct {:04x} | {}",
                         self.frame_no,
-                        raw.lx,
-                        raw.ly,
-                        raw.rx,
-                        raw.ry,
-                        raw.buttons.bits(),
+                        pad_bytes(&raw),
                         p.dirc_l,
                         p.pow_l,
                         p.dirc_r,
@@ -752,6 +747,12 @@ impl ApplicationHandler for App {
 /// (the driver's choice of each).
 fn present_mode(vsync: bool) -> wgpu::PresentMode {
     if vsync { wgpu::PresentMode::AutoVsync } else { wgpu::PresentMode::AutoNoVsync }
+}
+
+/// A pad as a pad log line carries it for [`padlog::read`]: `bytes LX LY
+/// RX RY buttons HEX`.
+fn pad_bytes(raw: &Raw) -> String {
+    format!("bytes {} {} {} {} buttons {:04x}", raw.lx, raw.ly, raw.rx, raw.ry, raw.buttons.bits())
 }
 
 /// What a mode asked for: sound to the audio, the rest (mode changes,
@@ -1628,7 +1629,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 prompt = Some(quit::QuitPrompt::open(volume, &archive, fonts, mode.save_copy()));
             }
             if let Some(q) = prompt.as_mut().filter(|q| q.holding()) {
-                let (answer, _) = q.frame(&raw);
+                let answer = q.frame(&raw);
                 println!("frame {f}: quit prompt {answer:?}");
                 let frame = q.picture(mode.frame_rate());
                 gs.render(&frame);
@@ -1665,7 +1666,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             // The prompt opened this frame: this picture held under it.
             if let Some(q) = prompt.as_mut() {
                 let (w, h) = gs.target_size();
-                q.hold(Some((w as u16, h as u16, gs.read_back())));
+                q.hold(Some((w as u16, h as u16, gs.read_back())), None);
             }
             record(&gs, f, mode.frame_rate(), &mut recorder, &mut since);
             ran = f + 1;

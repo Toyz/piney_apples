@@ -7694,6 +7694,9 @@ mod tests {
     /// Issue #76: the cures' sound.
     mod cure_sound;
 
+    /// The quit prompt holding the game's picture and sound.
+    mod quit_sound;
+
     /// Issue #77: Mac Anu's frame times, a diagnostic.
     mod mac_anu_frames;
 

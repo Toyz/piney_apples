@@ -508,6 +508,11 @@ pub fn desktop_second(volume: Volume, no: i32) -> bool {
     }
 }
 
+/// `sdCommand`'s master volume for `mainVol` (0..256): `(v << 14) - v >> 8`.
+pub fn master_volume(main: i32) -> u16 {
+    (((main << 14) - main) >> 8).clamp(0, 0x3fff) as u16
+}
+
 /// Rows of `Wave` whose bank plays its second sequence: `ccSndChangeData`
 /// (0x001834e0) tests the row it starts and the row it replaces for these.
 pub const SECOND_SEQUENCE: [i32; 3] = [47, 27, 7];
@@ -794,8 +799,7 @@ impl Driver {
         self.voice_play(out);
         self.change_option(out);
         if self.change_main {
-            let m = self.main_vol;
-            out.push(Command::Master((((m << 14) - m) >> 8).clamp(0, 0x3fff) as u16));
+            out.push(Command::Master(master_volume(self.main_vol)));
             self.change_main = false;
         }
         if self.sd_output {

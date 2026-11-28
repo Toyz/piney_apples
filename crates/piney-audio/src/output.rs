@@ -1,5 +1,5 @@
-//! Playing the engine through the default output device with cpal. The
-//! callback locks the engine, renders 48 kHz stereo and resamples it
+//! Playing the mixer through the default output device with cpal. The
+//! callback locks the mixer, renders 48 kHz stereo and resamples it
 //! linearly to the device's rate and channel count. With no device (CI, no
 //! sound server) there is no stream and nothing fails: the game goes on in
 //! silence.
@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
 
-use crate::Engine;
+use crate::Mixer;
 use crate::spu::RATE;
 
 pub struct Output {
@@ -18,7 +18,7 @@ pub struct Output {
     pub channels: u16,
 }
 
-/// Linear resampling of the engine's 48 kHz stereo to `rate`.
+/// Linear resampling of the mixer's 48 kHz stereo to `rate`.
 struct Resampler {
     rate: u32,
     /// Position between `prev` and `next` in 1/rate steps of 48 kHz time.
@@ -29,11 +29,11 @@ struct Resampler {
 }
 
 impl Resampler {
-    fn fill(&mut self, engine: &Mutex<Engine>, frames: usize, mut put: impl FnMut(usize, f32, f32)) {
-        let Ok(mut eng) = engine.lock() else { return };
+    fn fill(&mut self, mixer: &Mutex<Mixer>, frames: usize, mut put: impl FnMut(usize, f32, f32)) {
+        let Ok(mut mixer) = mixer.lock() else { return };
         if self.rate == RATE {
             self.scratch.resize(2 * frames, 0);
-            eng.render(&mut self.scratch);
+            mixer.render(&mut self.scratch);
             for i in 0..frames {
                 put(i, self.scratch[2 * i] as f32 / 32768.0, self.scratch[2 * i + 1] as f32 / 32768.0);
             }
@@ -45,7 +45,7 @@ impl Resampler {
             while self.phase >= self.rate as u64 {
                 self.phase -= self.rate as u64;
                 self.prev = self.next;
-                eng.render(&mut one);
+                mixer.render(&mut one);
                 self.next = (one[0], one[1]);
             }
             let t = self.phase as f32 / self.rate as f32;
@@ -57,7 +57,7 @@ impl Resampler {
     }
 }
 
-fn build<T>(device: &cpal::Device, config: StreamConfig, engine: Arc<Mutex<Engine>>) -> Result<cpal::Stream, String>
+fn build<T>(device: &cpal::Device, config: StreamConfig, mixer: Arc<Mutex<Mixer>>) -> Result<cpal::Stream, String>
 where
     T: SizedSample + FromSample<f32>,
 {
@@ -69,7 +69,7 @@ where
             move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
                 let frames = data.len() / channels.max(1);
                 data.fill(T::from_sample(0.0f32));
-                rs.fill(&engine, frames, |i, l, r| {
+                rs.fill(&mixer, frames, |i, l, r| {
                     let frame = &mut data[i * channels..(i + 1) * channels];
                     match channels {
                         1 => frame[0] = T::from_sample((l + r) * 0.5),
@@ -91,7 +91,7 @@ where
 impl Output {
     /// The default device, preferring 48 kHz when it offers it. `Err` when
     /// there is no device or it will not open; the caller carries on silent.
-    pub fn open(engine: Arc<Mutex<Engine>>) -> Result<Output, String> {
+    pub fn open(mixer: Arc<Mutex<Mixer>>) -> Result<Output, String> {
         let host = cpal::default_host();
         let device = host.default_output_device().ok_or("no output device")?;
         let default = device.default_output_config().map_err(|e| e.to_string())?;
@@ -114,11 +114,11 @@ impl Output {
         let config: StreamConfig = chosen.into();
         let (rate, channels) = (config.sample_rate, config.channels);
         let stream = match format {
-            SampleFormat::F32 => build::<f32>(&device, config, engine),
-            SampleFormat::I16 => build::<i16>(&device, config, engine),
-            SampleFormat::I32 => build::<i32>(&device, config, engine),
-            SampleFormat::U16 => build::<u16>(&device, config, engine),
-            SampleFormat::F64 => build::<f64>(&device, config, engine),
+            SampleFormat::F32 => build::<f32>(&device, config, mixer),
+            SampleFormat::I16 => build::<i16>(&device, config, mixer),
+            SampleFormat::I32 => build::<i32>(&device, config, mixer),
+            SampleFormat::U16 => build::<u16>(&device, config, mixer),
+            SampleFormat::F64 => build::<f64>(&device, config, mixer),
             other => Err(format!("unsupported sample format {other}")),
         }?;
         Ok(Output { _stream: stream, rate, channels })

@@ -1,13 +1,16 @@
 //! Not the game's: the quit prompt. Escape or the window's close button
 //! opens the desktop menu's own confirmation window (`ccDtMenu`'s Reset,
 //! menu 6, with the port's lines, [`piney_desktop::dtmenu::QUIT_INFO`]) over
-//! the game, which stands still under it: its last picture, read back from
-//! the GS once, is shown each frame (drawing the game again would feed the
-//! window back through `TexRef::PreviousFrame`). OK closes the port; Cancel
-//! or Escape goes back, a second close quits. Enter counts as OK.
+//! the game, which stands still under it, picture and sound: its last
+//! picture, read back from the GS once, is shown each frame (drawing the
+//! game again would feed the window back through `TexRef::PreviousFrame`),
+//! and its sound is held on the sample it reached ([`piney_audio::Hold`]),
+//! the window's own sounds played apart. OK closes the port; Cancel or
+//! Escape goes back, a second close quits. Enter counts as OK.
 
 use std::sync::Arc;
 
+use piney_audio::Audio;
 use piney_data::archive::Archive;
 use piney_data::save::{SaveData, offset};
 use piney_data::volume::Volume;
@@ -31,6 +34,8 @@ pub struct QuitPrompt {
     /// The game's picture as the prompt found it, as a frame that draws it
     /// under the window.
     held: Option<Frame>,
+    /// The game's sound held while the prompt is open; dropped with it.
+    sound: Option<piney_audio::Hold>,
 }
 
 /// What a frame of the prompt came to.
@@ -48,7 +53,7 @@ impl QuitPrompt {
         let save = save.unwrap_or_else(default_save);
         let mut menu = DtMenu::new(volume, WindowTexture::read(archive), None);
         menu.open_quit();
-        QuitPrompt { menu, save: SaveState::new(save), fonts, pad: Pad::default(), held: None }
+        QuitPrompt { menu, save: SaveState::new(save), fonts, pad: Pad::default(), held: None, sound: None }
     }
 
     /// Whether the game's picture has been kept yet.
@@ -59,8 +64,11 @@ impl QuitPrompt {
     /// Keeps the game's last finished picture (`width` x `height` RGBA, as
     /// the GS reads it back; None: black) to draw under the window: one
     /// upload, 0, and one sprite over the screen, as the movie player
-    /// draws a picture. The window's uploads are numbered after it.
-    pub fn hold(&mut self, picture: Option<(u16, u16, Vec<u8>)>) {
+    /// draws a picture. The window's uploads are numbered after it. The
+    /// game's sound, when there is any, is held from here until the prompt
+    /// goes.
+    pub fn hold(&mut self, picture: Option<(u16, u16, Vec<u8>)>, audio: Option<&Audio>) {
+        self.sound = audio.map(Audio::hold);
         let mut f = Frame::new();
         f.clear = Rgba::BLACK;
         if let Some((w, h, mut rgba)) = picture {
@@ -111,9 +119,9 @@ impl QuitPrompt {
         self.held.clone().unwrap_or_default()
     }
 
-    /// A frame of `ccThDtMenu` on `raw` (Enter as OK), with the sounds the
-    /// window asks for.
-    pub fn frame(&mut self, raw: &Raw) -> (Answer, Vec<i32>) {
+    /// A frame of `ccThDtMenu` on `raw` (Enter as OK). The sounds the
+    /// window asks for play on the port's own voices, not the game's.
+    pub fn frame(&mut self, raw: &Raw) -> Answer {
         let mut raw = *raw;
         if raw.buttons.contains(Buttons::START) {
             raw.buttons = (raw.buttons & !Buttons::START) | Buttons(self.save.ok());
@@ -129,21 +137,20 @@ impl QuitPrompt {
             save_sys: None,
         };
         self.menu.frame(&mut x);
-        let se = req
-            .into_iter()
-            .filter_map(|r| match r {
-                piney_desktop::Request::Se(piney_desktop::Se(n)) => Some(n),
-                _ => None,
-            })
-            .collect();
-        let answer = if self.menu.quit_ok {
+        if let Some(hold) = &self.sound {
+            for r in req {
+                if let piney_desktop::Request::Se(piney_desktop::Se(n)) = r {
+                    hold.se_on(n as usize);
+                }
+            }
+        }
+        if self.menu.quit_ok {
             Answer::Quit
         } else if self.menu.closed() {
             Answer::Back
         } else {
             Answer::Open
-        };
-        (answer, se)
+        }
     }
 
     /// The picture: the game's kept one with the window drawn over it (its
