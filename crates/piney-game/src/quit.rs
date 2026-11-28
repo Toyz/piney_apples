@@ -1,10 +1,10 @@
-//! Not the game's: the quit prompt. Escape opens the desktop menu's own
-//! confirmation window (`ccDtMenu`'s Reset, menu 6, with the port's lines,
-//! [`piney_desktop::dtmenu::QUIT_INFO`]) over the game, which stands still
-//! under it: its last picture, read back from the GS once, is shown each frame
-//! (drawing the game again would feed the window back through
-//! `TexRef::PreviousFrame`). OK closes the port; Cancel or Escape goes back.
-//! The window reads the save's OK and Cancel buttons; Enter counts as OK.
+//! Not the game's: the quit prompt. Escape or the window's close button
+//! opens the desktop menu's own confirmation window (`ccDtMenu`'s Reset,
+//! menu 6, with the port's lines, [`piney_desktop::dtmenu::QUIT_INFO`]) over
+//! the game, which stands still under it: its last picture, read back from
+//! the GS once, is shown each frame (drawing the game again would feed the
+//! window back through `TexRef::PreviousFrame`). OK closes the port; Cancel
+//! or Escape goes back, a second close quits. Enter counts as OK.
 
 use std::sync::Arc;
 

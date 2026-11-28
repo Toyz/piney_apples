@@ -651,7 +651,15 @@ impl ApplicationHandler for App {
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
+            // The close button asks as Escape does; a second close while
+            // the prompt is open quits at once.
+            WindowEvent::CloseRequested => {
+                if self.quit.is_some() {
+                    event_loop.exit();
+                } else {
+                    self.toggle_quit();
+                }
+            }
             WindowEvent::Resized(size) => {
                 if let (Some(gs), Some(w)) = (&self.gs, &mut self.win)
                     && size.width > 0

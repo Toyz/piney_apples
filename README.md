@@ -209,10 +209,11 @@ point at it again. Your saves and settings are not touched.
 
 Any gamepad that [gilrs](https://gitlab.com/gilrs-project/gilrs) knows
 works, with its buttons where a DualShock 2 has them. With more than one
-connected, the one that last sent input is read. Escape asks to quit, and
-F1 or `` ` `` opens the console. Its history scrolls with Page Up / Page
-Down, the mouse wheel or the scroll bar on its right; Tab completes a
-command and its arguments (options, and file paths).
+connected, the one that last sent input is read. Escape or the window's
+close button asks to quit, and F1 or `` ` `` opens the console. Its
+history scrolls with Page Up / Page Down, the mouse wheel or the scroll
+bar on its right; Tab completes a command and its arguments (options, and
+file paths).
 
 ### Reporting a bug
 
