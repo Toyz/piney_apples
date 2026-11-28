@@ -1,0 +1,27 @@
+[package]
+name = "piney-launcher"
+version = "0.1.0"
+description = "piney-apples: the player's program, one portable executable holding the launcher, the builder and the game."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# One executable: the window, piney-build's library behind Build and
+# piney-game's behind Play (the same program again, in game mode).
+[[bin]]
+name = "piney-apples"
+path = "src/main.rs"
+
+[dependencies]
+piney-build = { path = "../piney-build" }
+piney-data.workspace = true
+piney-desktop.workspace = true
+piney-game = { path = "../piney-game" }
+# Zed's UI framework, pinned to its crates.io release.
+gpui = "=0.2.2"
+# The adapter the game would take, for the bug report (the game's own).
+wgpu = "30.0.1"
+pollster = "1.0.1"
+
+[lints]
+workspace = true

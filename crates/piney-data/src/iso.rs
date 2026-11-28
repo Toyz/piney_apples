@@ -34,7 +34,7 @@ enum Source {
 
 pub struct Iso {
     source: Source,
-    /// A disc image's port data ([`crate::pack::image_data_dir`]), served
+    /// A disc image's port data ([`crate::home::image_data`]), served
     /// as its `PINEY/` files.
     data: Option<PathBuf>,
     root: Entry,
@@ -65,7 +65,7 @@ impl Iso {
         let root = record(&pvd[156..190], "")?.ok_or_else(|| Error::Format("empty root record".into()))?;
         Ok(Iso {
             source: Source::Image(file),
-            data: crate::pack::image_data_dir(path),
+            data: crate::home::image_data(path),
             root,
             volume: None,
             deny_executable: false,

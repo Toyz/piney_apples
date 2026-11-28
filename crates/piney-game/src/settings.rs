@@ -1,7 +1,7 @@
 //! Not the game's: the options kept across the four parts. Each volume keeps
 //! its options in its own save, so a fresh volume came up with others; the
 //! port keeps one copy in `settings.toml` in its folder
-//! (`piney_data::pack::home`), put into every save as it is made or loaded and
+//! (`piney_data::home`), put into every save as it is made or loaded and
 //! written back whenever a menu changes one. One `name = number` a line, each
 //! the save's own value, then the port's own options, which no save holds
 //! ([`PORT_KEYS`]): `store` keeps their lines as they are.
@@ -121,7 +121,64 @@ impl Settings {
 
 /// Where the settings live: `settings.toml` in the port's folder.
 pub fn path() -> Option<PathBuf> {
-    piney_data::pack::home().map(|h| h.join("settings.toml"))
+    piney_data::home::places().map(|p| p.settings())
+}
+
+/// The options' names in the file, in its order.
+pub fn names() -> impl Iterator<Item = &'static str> {
+    FIELDS.iter().map(|f| f.name)
+}
+
+impl Settings {
+    /// A new save's options, as a fresh card starts with.
+    pub fn fresh() -> Settings {
+        Settings::of(&piney_desktop::SaveState::fresh().save)
+    }
+
+    /// The option named `name` in the file.
+    pub fn get(&self, name: &str) -> Option<i16> {
+        FIELDS.iter().position(|f| f.name == name).map(|i| self.0[i])
+    }
+
+    /// The option named `name` set to `v`; false for no such option.
+    pub fn set(&mut self, name: &str, v: i16) -> bool {
+        let Some(i) = FIELDS.iter().position(|f| f.name == name) else { return false };
+        self.0[i] = v;
+        true
+    }
+}
+
+/// The port's own key `key` ([`PORT_KEYS`]) set to `value` in `path`, the
+/// other lines kept as they are; false for no such key.
+pub fn store_port_key(path: &Path, key: &str, value: &str) -> bool {
+    if !PORT_KEYS.iter().any(|(k, _)| *k == key) {
+        return false;
+    }
+    let old = std::fs::read_to_string(path).unwrap_or_default();
+    let line = format!("{key} = {value}");
+    let mut found = false;
+    let mut text: String = old
+        .lines()
+        .map(|l| match entry(l) {
+            Some((n, _)) if n == key && !found => {
+                found = true;
+                line.clone()
+            }
+            _ => l.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    if !found {
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        text.push_str(&line);
+    }
+    text.push('\n');
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    std::fs::write(path, text).is_ok()
 }
 
 #[cfg(test)]
@@ -144,6 +201,28 @@ mod tests {
         got.apply(&mut b);
         assert_eq!(Settings::of(&b), Settings::of(&a));
         assert_eq!(b.i16(offset::SCREEN_X), -3);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// An option by name, and the port's key set in place with the other
+    /// lines kept (piney-apples edits the file so).
+    #[test]
+    fn options_by_name_and_the_port_key() {
+        let mut s = Settings::of(&SaveData::new());
+        assert!(s.set("voice", 1));
+        assert_eq!(s.get("voice"), Some(1));
+        assert!(!s.set("render_scale", 2), "not an option the file holds");
+        assert_eq!(names().count(), FIELDS.len());
+        let dir = std::env::current_exe().unwrap().parent().unwrap().join("settings-key-test");
+        let path = dir.join("settings.toml");
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(store_port_key(&path, DISC_SPEED, "3"));
+        assert_eq!(disc_speed(&path), Some(3.0));
+        s.store(&path);
+        assert!(store_port_key(&path, DISC_SPEED, "0"));
+        assert_eq!(disc_speed(&path), None);
+        assert_eq!(Settings::load(&path, &SaveData::new()).unwrap().get("voice"), Some(1));
+        assert!(!store_port_key(&path, "voice", "0"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

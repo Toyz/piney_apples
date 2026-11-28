@@ -492,7 +492,7 @@ pub(crate) fn replay_pad_log_with(
             }
         }
     }
-    let dir = piney_data::pack::default_build().expect("a build");
+    let dir = piney_data::home::build().expect("a build");
     let disc = |v: &str| Some(dir.join(format!("{v}.disc"))).filter(|p| p.exists());
     let discs = [disc("infection"), disc("mutation"), disc("outbreak"), disc("quarantine")];
     let first = discs.iter().flatten().next().unwrap().clone();

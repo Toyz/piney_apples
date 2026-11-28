@@ -68,6 +68,16 @@ impl Volume {
         }
     }
 
+    /// The game's name without the series': `Infection`, `Mutation`, ...
+    pub fn name(self) -> &'static str {
+        match self {
+            Volume::Inf => "Infection",
+            Volume::Mut => "Mutation",
+            Volume::Out => "Outbreak",
+            Volume::Qua => "Quarantine",
+        }
+    }
+
     /// The boot executable's name, for the tools and the tests' checks; the
     /// port never opens it.
     pub fn executable(self) -> &'static str {

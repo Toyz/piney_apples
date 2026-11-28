@@ -1,0 +1,116 @@
+# piney-apples, the player's program, built for Windows and Linux and
+# attached to a DRAFT release: the maintainer reads it and publishes it by
+# hand. A `v*` tag starts it, or a run by hand naming the tag the draft is
+# for. Linux is built on Ubuntu 22.04 so its glibc reaches older systems.
+# macOS has no build here: it builds from source (the README).
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release's tag, such as v0.1.0 (publishing the draft creates it)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            platform: windows-x86_64
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            platform: linux-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The version
+        shell: bash
+        run: |
+          echo "VER=${TAG#v}" >> "$GITHUB_ENV"
+          echo "PINEY_RELEASE=${TAG#v}" >> "$GITHUB_ENV"
+
+      # Headers to build against; at run time these are the system's own
+      # graphics, font, input and sound libraries (the README lists them).
+      - name: Linux build libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev libudev-dev libfontconfig-dev libfreetype-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev libwayland-dev libvulkan-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      # libwebp (the game's recordings) built in, not taken from the system.
+      - name: Build
+        env:
+          LIBWEBP_SYS_STATIC: "1"
+        run: cargo build --release --locked -p piney-launcher --target ${{ matrix.target }}
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          dir="piney-apples-$VER"
+          mkdir -p "$dir/licenses"
+          cp "target/${{ matrix.target }}/release/piney-apples" "$dir/"
+          strip "$dir/piney-apples"
+          cp LICENSE-MIT LICENSE-APACHE "$dir/licenses/"
+          cp crates/piney-launcher/assets/fonts/OFL.txt "$dir/licenses/FiraSans-OFL.txt"
+          tar -czf "piney-apples-$VER-${{ matrix.platform }}.tar.gz" "$dir"
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = "piney-apples-$env:VER"
+          New-Item -ItemType Directory -Path "$dir/licenses" | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/piney-apples.exe" "$dir/"
+          Copy-Item LICENSE-MIT, LICENSE-APACHE "$dir/licenses/"
+          Copy-Item crates/piney-launcher/assets/fonts/OFL.txt "$dir/licenses/FiraSans-OFL.txt"
+          Compress-Archive -Path $dir -DestinationPath "piney-apples-$env:VER-${{ matrix.platform }}.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: piney-apples-*-${{ matrix.platform }}.*
+          if-no-files-found: error
+
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      # A draft only: nothing is published until the maintainer does it.
+      - name: Attach to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if draft=$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null); then
+            if [ "$draft" != "true" ]; then
+              echo "$TAG is already published; its assets are left alone" >&2
+              exit 1
+            fi
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --draft --target "$GITHUB_SHA" --title "piney apples $TAG" \
+              --notes "Download for Windows or Linux, unzip anywhere you can write, run piney-apples, add your discs, Play."
+          fi

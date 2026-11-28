@@ -5,7 +5,7 @@
 //! where that is smaller) and one `.disc` per volume (`Manifest`: the disc's
 //! files as runs of those chunks). Each `.disc` also holds the port's files
 //! under [`PORT_DIR`] (at LBA 0xffffffff), made so that play never reads the
-//! executable; a disc image keeps them in [`image_data_dir`].
+//! executable; a disc image keeps them in [`crate::home::image_data`].
 
 // A disc or file reader: its data may be any length and any bytes.
 #![deny(clippy::cast_possible_truncation, clippy::unwrap_used, clippy::expect_used)]
@@ -341,48 +341,15 @@ impl PackDisc {
     }
 }
 
-/// Where the port keeps its things: `$PINEY_HOME`, else `piney` in the
-/// platform's data folder (`~/.local/share/piney` on Linux, `%APPDATA%\piney`
-/// on Windows, `~/Library/Application Support/piney` on macOS).
-pub fn home() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("PINEY_HOME") {
-        return Some(PathBuf::from(p));
-    }
-    let base = if cfg!(windows) {
-        PathBuf::from(std::env::var_os("APPDATA")?)
-    } else if cfg!(target_os = "macos") {
-        PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support")
-    } else if let Some(x) = std::env::var_os("XDG_DATA_HOME").filter(|x| !x.is_empty()) {
-        PathBuf::from(x)
-    } else {
-        PathBuf::from(std::env::var_os("HOME")?).join(".local/share")
-    };
-    Some(base.join("piney"))
-}
-
-/// The build `piney-build` makes when not told where: `game` in [`home`].
-pub fn default_build() -> Option<PathBuf> {
-    home().map(|h| h.join("game"))
-}
-
 /// The port's own files in a disc (`plans/build-data.md`): what the port
 /// takes from the disc, made once by the build (or, for a disc image, into
-/// [`image_data_dir`]), under this directory.
+/// [`crate::home::image_data`]), under this directory.
 pub const PORT_DIR: &str = "PINEY";
 /// Which version of the port's data a disc's `PINEY/` holds: raised
 /// whenever what a producer writes changes, so older data is made again.
 pub const DATA_VERSION: u32 = 35;
 /// The file holding [`DATA_VERSION`], as text.
 pub const VERSION_FILE: &str = "PINEY/VERSION";
-
-/// Where a disc image's port data lives (it has no `PINEY/` of its own):
-/// `data/<image name>-<its size in hex>` in the port's folder, the files
-/// named as they are under `PINEY/`.
-pub fn image_data_dir(image: &Path) -> Option<PathBuf> {
-    let len = std::fs::metadata(image).ok()?.len();
-    let stem = image.file_stem()?.to_string_lossy().into_owned();
-    home().map(|h| h.join("data").join(format!("{stem}-{len:x}")))
-}
 
 /// Whether `iso`'s port data is there and of this version.
 pub fn has_port_data(iso: &mut crate::iso::Iso) -> bool {

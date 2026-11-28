@@ -3,10 +3,15 @@
 //! disc's executable and files so that play never reads the executable
 //! (`plans/build-data.md`). A build keeps them in each disc's manifest;
 //! a disc image played on its own keeps them in its data folder in the
-//! port's home ([`image_data`]).
+//! port's home ([`image_data`]). The build itself is [`build`]'s, the
+//! discs' verdicts [`disc`]'s and the build's stamp [`stamp`]'s.
 // A library reports through its caller, never on stdout.
 #![deny(clippy::print_stdout)]
 #![forbid(unsafe_code)]
+
+pub mod build;
+pub mod disc;
+pub mod stamp;
 
 use std::path::Path;
 
@@ -67,7 +72,7 @@ pub fn infection_beside(v: Volume) -> Result<(), String> {
 }
 
 /// A disc image's port data, made in its data folder
-/// ([`pack::image_data_dir`]) when missing or of another version; true
+/// ([`piney_data::home::image_data`]) when missing or of another version; true
 /// when it was made. A build's disc has its own and is left alone.
 pub fn image_data(image: &Path) -> Result<bool, String> {
     let err = |e: &dyn std::fmt::Display| format!("{}: {e}", image.display());

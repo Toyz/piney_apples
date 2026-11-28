@@ -1,0 +1,212 @@
+//! The two things the launcher starts: a build, on a thread of its own with
+//! its account in a log file and its progress where the window reads it,
+//! and a game, the same executable again in game mode ([`GAME_MODE`]) with
+//! its output in a log file. Nothing else is needed beside the program.
+
+use std::fs::File;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::thread::JoinHandle;
+
+use piney_build::build::{self, Options, Progress, Report, Step, Stop};
+use piney_data::home::Places;
+use piney_data::volume::Volume;
+
+use crate::logs::{self, Kind};
+
+/// The argument that runs the executable as the game: the game's own
+/// arguments follow it.
+pub const GAME_MODE: &str = "--play";
+
+/// How far one disc of a build is.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct DiscProgress {
+    pub step: Option<Step>,
+    pub done: u64,
+    pub total: u64,
+}
+
+impl DiscProgress {
+    /// The whole disc's share done, 0 to 1: its files are most of it.
+    pub fn fraction(&self) -> f32 {
+        let part = if self.total == 0 { 0.0 } else { self.done as f32 / self.total as f32 };
+        match self.step {
+            None => 0.0,
+            Some(Step::Files) => 0.85 * part,
+            Some(Step::PortData) => 0.85 + 0.05 * part,
+            Some(Step::Verify) => 0.9 + 0.1 * part,
+        }
+    }
+
+    /// The step, said for the player.
+    pub fn text(&self) -> String {
+        let gb = |n: u64| n as f64 / 1e9;
+        match self.step {
+            None => "Waiting".into(),
+            Some(Step::Files) => format!("Reading the disc: {:.1} of {:.1} GB", gb(self.done), gb(self.total)),
+            Some(Step::PortData) if self.done < self.total => "Making the port's data".into(),
+            Some(Step::PortData) => "Waiting to check".into(),
+            Some(Step::Verify) => {
+                format!("Checking every file: {:.0}%", 100.0 * self.done as f64 / self.total.max(1) as f64)
+            }
+        }
+    }
+}
+
+/// How a build ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Done,
+    Cancelled,
+    Failed(String),
+}
+
+/// What the window reads of a running build.
+#[derive(Clone, Debug, Default)]
+pub struct Shared {
+    pub discs: [DiscProgress; 4],
+    /// The account's last line.
+    pub line: String,
+    pub outcome: Option<Outcome>,
+}
+
+/// A build running on its own thread.
+pub struct BuildJob {
+    shared: Arc<Mutex<Shared>>,
+    cancel: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+    /// Its account.
+    pub log: PathBuf,
+}
+
+/// The build's [`Report`]: its lines into the log, its numbers into
+/// [`Shared`], the cancel flag read.
+struct Reporter {
+    shared: Arc<Mutex<Shared>>,
+    cancel: Arc<AtomicBool>,
+    log: File,
+}
+
+impl Report for Reporter {
+    fn say(&mut self, line: &str) {
+        let _ = writeln!(self.log, "{line}");
+        let _ = self.log.flush();
+        self.shared.lock().unwrap_or_else(PoisonError::into_inner).line = line.trim().to_string();
+    }
+
+    fn progress(&mut self, p: Progress) {
+        let mut s = self.shared.lock().unwrap_or_else(PoisonError::into_inner);
+        s.discs[p.volume as usize] = DiscProgress { step: Some(p.step), done: p.done, total: p.total };
+    }
+
+    fn cancelled(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
+    }
+}
+
+impl BuildJob {
+    /// A build of `inputs` into the data folder's build, started.
+    pub fn start(places: &Places, inputs: Vec<PathBuf>) -> std::io::Result<BuildJob> {
+        let (log, file) = logs::fresh(&places.logs(), Kind::Build)?;
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let cancel = Arc::new(AtomicBool::new(false));
+        let options = Options { inputs, out: places.build(), verify: true, export: None };
+        let mut reporter = Reporter { shared: shared.clone(), cancel: cancel.clone(), log: file };
+        let thread = std::thread::Builder::new().name("build".into()).spawn(move || {
+            // A panic in the generator is a failed build, not a dead window.
+            let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| build::run(&options, &mut reporter)));
+            let outcome = match ran {
+                Ok(Ok(())) => Outcome::Done,
+                Ok(Err(Stop::Cancelled)) => Outcome::Cancelled,
+                Ok(Err(Stop::Failed(e))) => Outcome::Failed(e),
+                Err(panic) => Outcome::Failed(panic_text(panic.as_ref())),
+            };
+            let line = match &outcome {
+                Outcome::Done => "build finished".to_string(),
+                Outcome::Cancelled => "build cancelled; the build before it is as it was".to_string(),
+                Outcome::Failed(e) => format!("build failed: {e}"),
+            };
+            reporter.say(&line);
+            reporter.shared.lock().unwrap_or_else(PoisonError::into_inner).outcome = Some(outcome);
+        })?;
+        Ok(BuildJob { shared, cancel, thread: Some(thread), log })
+    }
+
+    /// The build as it stands.
+    pub fn snapshot(&self) -> Shared {
+        self.shared.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    pub fn cancel(&self) {
+        self.cancel.store(true, Ordering::Relaxed);
+    }
+
+    /// The outcome once the build ended, its thread joined.
+    pub fn finished(&mut self) -> Option<Outcome> {
+        let outcome = self.snapshot().outcome?;
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+        Some(outcome)
+    }
+}
+
+fn panic_text(p: &(dyn std::any::Any + Send)) -> String {
+    p.downcast_ref::<&str>()
+        .map(|s| s.to_string())
+        .or_else(|| p.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "the builder stopped unexpectedly".into())
+}
+
+/// A game being played: the child process and its log.
+pub struct Playing {
+    pub volume: Volume,
+    pub child: Child,
+    pub log: PathBuf,
+}
+
+/// The game's arguments for volume `v` of the build in `places`.
+pub fn game_args(places: &Places, v: Volume) -> Vec<String> {
+    vec!["--game".into(), places.build().display().to_string(), "--volume".into(), v.number().to_string()]
+}
+
+/// Volume `v` started: `exe` again in game mode, its output into a new
+/// game log; `extra` goes to the game after its own arguments.
+pub fn play(exe: &Path, places: &Places, v: Volume, extra: &[String]) -> std::io::Result<Playing> {
+    let (log, file) = logs::fresh(&places.logs(), Kind::Game)?;
+    let err = file.try_clone()?;
+    let child = Command::new(exe)
+        .arg(GAME_MODE)
+        .args(game_args(places, v))
+        .args(extra)
+        .stdin(Stdio::null())
+        .stdout(file)
+        .stderr(err)
+        .spawn()?;
+    Ok(Playing { volume: v, child, log })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_discs_share() {
+        let p = |step, done, total| DiscProgress { step, done, total };
+        assert_eq!(p(None, 0, 0).fraction(), 0.0);
+        assert_eq!(p(Some(Step::Files), 50, 100).fraction(), 0.425);
+        assert_eq!(p(Some(Step::Verify), 100, 100).fraction(), 1.0);
+        assert_eq!(p(Some(Step::Files), 1_500_000_000, 4_000_000_000).text(), "Reading the disc: 1.5 of 4.0 GB");
+        assert_eq!(p(Some(Step::PortData), 1, 1).text(), "Waiting to check");
+    }
+
+    #[test]
+    fn the_games_arguments() {
+        let places = Places::new(PathBuf::from("/p"));
+        let args = game_args(&places, Volume::Out);
+        assert_eq!(args, ["--game", &places.build().display().to_string(), "--volume", "3"]);
+    }
+}

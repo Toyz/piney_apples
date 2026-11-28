@@ -26,6 +26,7 @@ SECTIONS = [
     ("formats", "File formats", "The containers and record layouts."),
     ("engine", "Engine", "How the game works, subsystem by subsystem."),
     ("content", "Content", "What is actually on the discs."),
+    ("port", "The port", "How the port's own programs are put together: the player's launcher, its build and its folder."),
 ]
 
 HEADER = """# .hack reference

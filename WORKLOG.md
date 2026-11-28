@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-617 entries: audio 51, battle 170, build 34, content 3, decomp 39, disc 6, engine 47, format 18, iop 3, render 138, save 16, script 65, test 273, tooling 67, ui 111, video 19, volumes 116, world 196. 173 entries still have open questions - [listed below](#still-open).
+618 entries: audio 51, battle 170, build 35, content 3, decomp 39, disc 6, engine 47, format 18, iop 3, render 138, save 16, script 65, test 273, tooling 68, ui 112, video 19, volumes 116, world 196. 174 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -629,9 +629,11 @@ The [reference](docs/README.md) says what is true now.
 | 615 | [Each disc's own new game and CONVERT on the desktop](worklog/0615-each-disc-s-own-new-game-and-convert-on-the-desktop.md) | 2026-11-19 | script, test, volumes, engine |
 | 616 | [The accuracy work to the clean-up's standard](worklog/0616-the-accuracy-work-to-the-clean-up-s-standard.md) | 2026-11-19 | engine |
 | 617 | [F_Obj records as DecodeF_Obj sets them and the engine's glam matrices as the game's setters](worklog/0617-f-obj-records-as-decodef-obj-sets-them-and-the-engine-s.md) | 2026-11-28 | engine, render, test, battle |
+| 618 | [piney-apples: the launcher, the builder and the game in one portable program](worklog/0618-piney-apples-the-launcher-the-builder-and-the-game-in-one.md) | 2026-11-28 | build, ui, tooling |
 
 ## Still open
 
+- [618. piney-apples: the launcher, the builder and the game in one portable program](worklog/0618-piney-apples-the-launcher-the-builder-and-the-game-in-one.md) - whether the Windows build runs.
 - [617. F_Obj records as DecodeF_Obj sets them and the engine's glam matrices as the game's setters](worklog/0617-f-obj-records-as-decodef-obj-sets-them-and-the-engine-s.md) (2 questions) - What scaleTime, ss and es hold in each boss's m_eai.
 - [616. The accuracy work to the clean-up's standard](worklog/0616-the-accuracy-work-to-the-clean-up-s-standard.md) (2 questions) - Whether fobj_matrix differs from the game anywhere.
 - [615. Each disc's own new game and CONVERT on the desktop](worklog/0615-each-disc-s-own-new-game-and-convert-on-the-desktop.md) (2 questions) - No cleared Mutation or Outbreak save exists, so Outbreak's and Quarantine's CONVERT run on the user's Infection save...

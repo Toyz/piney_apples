@@ -99,107 +99,79 @@ them and build on them. You do not have to patch a binary.
 
 ## Getting started
 
-The game is built from source on your own computer, then made from your own
-discs. It takes four steps the first time; after that, updating is two
-commands.
+Download piney apples, give it your discs, and play. It is one program
+for Windows or Linux with nothing to install; macOS builds it from source
+([below](#building-from-source)).
 
 ### What you need
 
 - **Your own disc images** (`.iso`) of the North American releases:
   Infection `SLUS_202.67`, Mutation `SLUS_205.62`, Outbreak `SLUS_205.63`,
-  Quarantine `SLUS_205.64`. One disc is enough to play that part. Other
-  regions are not supported.
-- **A graphics card with Vulkan, Metal or DirectX 12**: most from the last
-  ten years, with current drivers.
-- **Disk space**: about 2 GB per disc for the game, and a few GB more for
-  compiling.
+  Quarantine `SLUS_205.64`. Infection's disc is needed to make any part:
+  the later parts' data is made with its help. Other regions are not
+  supported yet.
+- **A graphics card with Vulkan or DirectX 12** (Metal on macOS): most from
+  the last ten years, with current drivers.
+- **Disk space**: about 2 GB per disc for the game.
 
-### 1. Install the tools (once)
+### 1. Download
 
-You need Git and Rust (the current stable version).
+From [the releases page](https://github.com/Toyz/piney_apples/releases):
+`piney-apples-VERSION-windows-x86_64.zip` for Windows,
+`piney-apples-VERSION-linux-x86_64.tar.gz` for Linux (both 64-bit).
 
-- **Windows**: install [Git for Windows](https://git-scm.com/download/win)
-  and run `rustup-init.exe` from [rustup.rs](https://rustup.rs). When it asks,
-  let it install the Visual Studio C++ build tools. Use the commands below
-  in PowerShell or the "Developer PowerShell".
-- **Linux**: install Git, a C compiler, `pkg-config`, and the ALSA (sound)
-  and udev (gamepads) headers, then Rust from [rustup.rs](https://rustup.rs):
-  - Debian, Ubuntu, Mint: `sudo apt install git build-essential pkg-config libasound2-dev libudev-dev`
-  - Fedora: `sudo dnf install git gcc pkgconf-pkg-config alsa-lib-devel systemd-devel`
-  - Arch: `sudo pacman -S git base-devel alsa-lib systemd-libs`
-  - then: `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`
-- **macOS**: run `xcode-select --install`, then install Rust from
-  [rustup.rs](https://rustup.rs).
+### 2. Unzip it anywhere you can write
 
-### 2. Download and compile (once)
+A folder in your home or Documents folder is good; Program Files is not.
+Everything the program makes goes in a folder beside it,
+`piney-apples-data`: the game it builds, your memory card, the settings,
+the logs and the list of your discs. Nothing goes anywhere else on your
+computer. To move it, move both; to remove it, delete both.
 
-```sh
-git clone https://github.com/Toyz/piney_apples.git
-cd piney_apples
-cargo build --release
-```
+On Linux it uses only the system's own graphics, input and sound libraries,
+which a desktop already has: the Vulkan loader and your card's Vulkan
+driver (`libvulkan.so.1`), Wayland (`libwayland-client.so.0`) or X11
+(`libX11`, `libX11-xcb`, `libxcb`, `libxcb-xkb`, `libXcursor`, `libXi`),
+`libxkbcommon` and `libxkbcommon-x11`, ALSA (`libasound.so.2`, which
+PipeWire and PulseAudio provide) and udev (`libudev.so.1`, for gamepads),
+on glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 and newer).
 
-The first compile takes a while. The programs end up in `target/release/`
-(`.exe` on Windows).
+### 3. Run piney-apples and add your discs
 
-### 3. Make the game from your discs (once)
-
-Give `piney-build` your disc images, or a folder holding them:
-
-```sh
-# Linux and macOS
-target/release/piney-build ~/isos/infection.iso ~/isos/mutation.iso
-
-# Windows (PowerShell)
-target\release\piney-build.exe "D:\isos\infection.iso" "D:\isos\mutation.iso"
-```
-
-It tells the discs apart by their contents, checks every file it reads,
-and prints where the game went:
-- Linux: `~/.local/share/piney/game`
-- Windows: `%APPDATA%\piney\game`
-- macOS: `~/Library/Application Support/piney/game`
-
-Got another disc later? Run it again with just that disc: the ones already
-in are kept. Your disc images are not needed after this step.
+Drop your disc images on its window, or press **Add discs**. Each is
+checked by its own data and named: "This is Mutation (SLUS_205.62).", or
+why it cannot be used ("This is a PAL or Japanese disc; only North
+American discs work for now.", "The image looks damaged or incomplete.").
+Then press **Build**: the game is made from your discs into
+`piney-apples-data`, with a progress bar for each disc and a Cancel
+button. It takes a few minutes per disc, and every file is checked as it
+goes. Your disc images are kept where they are; the program remembers
+them for its own updates.
 
 ### 4. Play
 
-```sh
-target/release/piney-game           # Windows: target\release\piney-game.exe
-```
-
-With more than one part made, it opens on the four-part selector;
-`--volume 1` (2, 3, 4) starts a part directly. You can also play one image
-without step 3: `piney-game --iso path/to/infection.iso`.
+Each part that is ready has a **Play** button. The **Settings** page holds
+the game's own options (volumes, voice language, screen position,
+vibration, the message window, and the load times between areas); the
+in-game Option menu changes the same settings.
 
 On a console the game softens the picture for an interlaced TV, mixing
 each line with the one above. The port shows it sharp, as PCSX2 does by
-default. `--deflicker` (or `deflicker on` in the console) shows it as the
-console did.
-
-The picture can be drawn sharper than the PS2's own resolution:
-`--render-scale N` (or `render_scale N` in the console) draws at N times
-it, 1 to 8. `--no-vsync` (`vsync off`) stops waiting for the display's
-refresh, and `--fps-cap N` (`fps_cap N`, 0 for none) limits the pictures a
-second. The game itself runs at its own rate whatever these are.
-
-`--hud-scale N` (`hud_scale N` in the console, 0.5 to 1) draws the HUD
-smaller: the party panels toward the bottom left corner, the map toward the
-top right, the target's window toward the top left. Render scale does not
-do this: it adds detail, while the picture, HUD included, always fills the
-window as the PS2's did.
+default. The in-game console (F1 or `` ` ``) changes how the picture is
+drawn for the run: `deflicker on` shows it as the console did,
+`render_scale N` draws at N times the PS2's resolution (1 to 8),
+`vsync off` stops waiting for the display's refresh, `fps_cap N` limits the
+pictures a second (0 for none), and `hud_scale N` (0.5 to 1) draws the HUD
+smaller, each part toward its corner. The game itself runs at its own rate
+whatever these are.
 
 ### Updating
 
-```sh
-git pull
-cargo build --release
-```
-
-If the game then says `no port data of version N ... run piney-build
-again`, run `target/release/piney-build` with **no arguments**. It remakes
-the game from the discs already in it; your saves are not touched.
+Download the new release and unzip it over the old one, so that the new
+`piney-apples` sits beside your `piney-apples-data`. When it starts it
+notices that the game was made by an older version and makes it again from
+your discs by itself; if a disc is no longer where it was, it asks you to
+point at it again. Your saves and settings are not touched.
 
 ### If something goes wrong
 
@@ -207,14 +179,18 @@ the game from the discs already in it; your saves are not touched.
   drivers. On Linux, make sure the Vulkan driver for your card is
   installed (`mesa-vulkan-drivers` on Debian and Ubuntu, `vulkan-radeon` or
   `vulkan-intel` on Arch).
+- **It says it cannot write beside itself**: it was unzipped into a folder
+  you cannot write to. Move the program to one you can, such as a folder in
+  your home or Documents folder.
 - **No sound**: the game plays on your system's default output device. Check
   it there, and that the in-game Option menu's volumes are up.
 - **A gamepad does nothing**: plug it in before starting the game, then press
   a button on it (the game reads the pad last used).
-- **Messages**: the game's warnings and errors go to the terminal it was
-  started from, and also to the console (F1). `PINEY_LOG` picks how much
-  is shown: `PINEY_LOG=debug piney-game` for everything, or one part, e.g.
-  `PINEY_LOG=piney_world=debug,warn`. The default is `warn,piney=info`.
+- **Messages**: each game run writes everything it says to a log in
+  `piney-apples-data/logs` (**Logs and help**, then **Open logs folder**),
+  and its warnings and errors also to the console (F1). `PINEY_LOG` picks
+  how much is written: `debug` for everything, or one part, e.g.
+  `piney_world=debug,warn`. The default is `warn,piney=info`.
 - **Anything else**: see [Reporting a bug](#reporting-a-bug) below.
 
 ### Controls
@@ -242,33 +218,35 @@ command and its arguments (options, and file paths).
 
 Bugs go to [the issues page](https://github.com/Toyz/piney_apples/issues):
 say which part (Infection, Mutation...), where you were, what you did, and
-what you expected. Give the build too: it is in brackets after "Ported by
-helba" on the disc menu, the first line `piney-game` prints, and the
-console's `version` (a 7-digit commit such as `fc82e63`; "unknown" for a
-tree downloaded as a ZIP, so clone with git if you can). A screenshot
-helps; a recording helps most:
+what you expected. On the **Logs and help** page, **Copy bug report** puts
+the facts a report needs on the clipboard: the version and the build it was
+made from, your system and graphics card, your discs' ids and the last
+lines of the newest log, with your home folder and user name taken out.
+**Report on GitHub** opens a new issue in your browser with the same text
+filled in. Nothing is sent by the program itself: you read it and post it.
+The build is also in brackets after "Ported by helba" on the disc menu and
+in the console's `version` (a 7-digit commit such as `fc82e63`). A
+screenshot helps; a recording helps most:
 
 Open the console (F1 or `` ` ``) and type `pad_log`. The game has been
 keeping every frame's pad since power-on, so this writes the whole run so
-far and keeps recording. It prints where the file went: `padlogs/` in the
-build's folder, next to a `.card` folder with your memory card as it was
-at power-on. Play until the bug shows, then type `pad_log stop`. Attach
+far and keeps recording. It prints where the file went: `padlogs/` in
+`piney-apples-data`, next to a `.card` folder with your memory card as it
+was at power-on. Play until the bug shows, then type `pad_log stop`. Attach
 the log and the `.card` folder (zipped) to the issue. `piney-game --replay
 FILE` plays the run back exactly, console commands included.
 
 ### Saves and settings
 
-Saves go to one memory card in the port's folder, shared by all four
-parts: `memcard/slot1` beside `game` (`%APPDATA%\piney\memcard\slot1` on
-Windows, `~/.local/share/piney/memcard/slot1` on Linux). Each part keeps
-its own save folder there (`BASLUS-20267DOTHACK` is Infection's,
-`BASLUS-20562DOTHACK` Mutation's, `BASLUS-20563DOTHACK` Outbreak's,
-`BASLUS-20564DOTHACK` Quarantine's). The options (volumes, voice language,
-screen position, vibration, the message window) are kept in
-`settings.toml` in the port's folder. Whatever any part's Option menu
-sets, every part starts with. The port's own `disc_speed` there is 0 (off):
-set it to 3, say, and loads between areas take about as long as the PS2's
-DVD drive at that speed, as `--dvd 3` (or `--cdrom 3`) does for one run.
+Saves go to one memory card shared by all four parts,
+`piney-apples-data/memcard/slot1`. Each part keeps its own save folder
+there (`BASLUS-20267DOTHACK` is Infection's, `BASLUS-20562DOTHACK`
+Mutation's, `BASLUS-20563DOTHACK` Outbreak's, `BASLUS-20564DOTHACK`
+Quarantine's). The options are kept in `piney-apples-data/settings.toml`:
+whatever the Settings page or any part's Option menu sets, every part
+starts with. The port's own `disc_speed` there ("Loading time between
+areas" on the Settings page) is 0 (off): set it to 3, say, and loads
+between areas take about as long as the PS2's DVD drive at that speed.
 
 A part's clear data carries into the next as on the PS2: save after the
 ending's staff roll, then choose CONVERT on the next part's title and the
@@ -276,15 +254,15 @@ cleared save. Leave the earlier part's folder where it is; the next part
 reads it there, and needs no save of its own first. Copying slot files
 into another part's folder does not convert them.
 
-Saves from PCSX2 can be brought over. Point the port at PCSX2's memory
-card file (`Mcd001.ps2` in PCSX2's `memcards` folder), at a folder memory
-card, or at one exported save folder such as `BASLUS-20267DOTHACK`:
+Saves from PCSX2 can be brought over. In the game's console (F1 or `` ` ``)
+type `import_card` and the path of PCSX2's memory card file (`Mcd001.ps2`
+in PCSX2's `memcards` folder), of a folder memory card, or of one exported
+save folder such as `BASLUS-20267DOTHACK`:
 
 ```
-piney-game --import-card path/to/Mcd001.ps2
+import_card path/to/Mcd001.ps2
 ```
 
-or type `import_card path/to/Mcd001.ps2` in the console (F1 or `` ` ``).
 The four parts' save folders are copied onto the port's card. A save it
 replaces is kept in a `backup-...` folder beside the card. Only the North
 American discs' saves are recognised.
@@ -292,8 +270,8 @@ American discs' saves are recognised.
 A single slot file (`dhdata01` to `dhdata12`, or a folder of them) can be
 imported the same way. A slot shows as used only through its entry in its
 folder's index file, so copying the file in by hand leaves it "unused";
-the import writes that entry for it. A later part's slot file needs the
-part named (`--volume 2`, or the console of a running game).
+the import writes that entry for it. A later part's slot file is imported
+from that part's running game.
 
 This repository does not include the games. Everything the port plays
 comes from your discs.
@@ -321,6 +299,7 @@ The port is a Cargo workspace under [`crates/`](crates/):
 | `piney-mpeg` | the PSS movies: our own MPEG-2 decoder and the IPU's colour conversion, every picture exact against ffmpeg, and the movies' SPU2-format sound |
 | `piney-event` | the event scripts: our own instruction set and its text form, the scripts and messages read from the disc and converted without loss, and the interpreter checked against the game's own code |
 | `piney-stream` | the in-engine cut scenes (`ccRequestLoadStream`): a stream's files read from `STREAM/*.BIN`, its scenes built and played frame by frame as the game's `InitScene` / `DecodeFrameSection` do them, pad in, draw list and PCM out |
+| `piney-launcher` | `piney-apples`, the player's program: a GPUI window over the builder and the game, one portable executable that keeps everything beside itself |
 | `piney-build` | one game from your discs: the disc images' files cut into chunks, each kept once and zstd-compressed, into a build `piney-game` finds by itself; the port's data generated from the discs into it |
 | `piney-gen` | the table generator: each volume's engine tables read out of its executable through Infection's DWARF types, into the build; the carry that finds Infection's globals in the later volumes; and the symbol transfer that names the stripped executables |
 | `piney-eemu` | the EE interpreter the checks run the game's own code in |
@@ -340,6 +319,60 @@ and extract them under `work/` (both are ignored by git).
 [docs/](docs/README.md) is the reference: what the formats are and how the
 engine works, with an honesty status on every page.
 [WORKLOG.md](WORKLOG.md) is how each piece was worked out.
+
+### Building from source
+
+macOS has no prebuilt program: build it here (Windows and Linux can too).
+You need Git and Rust (the current stable version).
+
+- **Windows**: install [Git for Windows](https://git-scm.com/download/win)
+  and run `rustup-init.exe` from [rustup.rs](https://rustup.rs). When it asks,
+  let it install the Visual Studio C++ build tools. Use the commands below
+  in PowerShell or the "Developer PowerShell".
+- **Linux**: install Git, a C compiler, `pkg-config`, and the ALSA (sound),
+  udev (gamepads) and xkbcommon / Wayland / X11 (the launcher's window)
+  headers, then Rust from [rustup.rs](https://rustup.rs):
+  - Debian, Ubuntu, Mint: `sudo apt install git build-essential pkg-config libasound2-dev libudev-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libvulkan-dev libfontconfig-dev`
+  - Fedora: `sudo dnf install git gcc pkgconf-pkg-config alsa-lib-devel systemd-devel libxkbcommon-x11-devel wayland-devel vulkan-loader-devel fontconfig-devel`
+  - Arch: `sudo pacman -S git base-devel alsa-lib systemd-libs libxkbcommon-x11 wayland vulkan-icd-loader fontconfig`
+  - then: `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`
+- **macOS**: run `xcode-select --install`, then install Rust from
+  [rustup.rs](https://rustup.rs).
+
+```sh
+git clone https://github.com/Toyz/piney_apples.git
+cd piney_apples
+cargo build --release
+```
+
+The first compile takes a while. The programs end up in `target/release/`
+(`.exe` on Windows). `piney-apples` is the player's program described
+above: copy it anywhere you can write and use it the same way. The
+developers' programs are `piney-build` and `piney-game`:
+
+```sh
+# Linux and macOS
+target/release/piney-build ~/isos/infection.iso ~/isos/mutation.iso
+target/release/piney-game           # the four-part selector; --volume 1 (2, 3, 4) for one part
+
+# Windows (PowerShell)
+target\release\piney-build.exe "D:\isos\infection.iso" "D:\isos\mutation.iso"
+target\release\piney-game.exe
+```
+
+`piney-build` tells the discs apart by their contents, checks every file
+it reads, and keeps the game in the port's folder, which `piney-game`
+finds by itself: `~/.local/share/piney/game` on Linux, `%APPDATA%\piney\game`
+on Windows, `~/Library/Application Support/piney/game` on macOS
+(`$PINEY_HOME` moves it). Given another disc later, it keeps the ones
+already in. Saves go to `memcard/slot1` and the options to `settings.toml`
+beside `game`. `piney-game --iso path/to/infection.iso` plays one image
+without a build. After `git pull` and `cargo build --release`, a game that
+says `no port data of version N ... run piney-build again` is remade by
+`target/release/piney-build` with **no arguments**, from the discs already
+in it. `piney-game` takes the window options as flags too: `--deflicker`,
+`--render-scale N`, `--no-vsync`, `--fps-cap N`, `--hud-scale N`, `--dvd
+[SPEED]`, and `--import-card PATH` copies PCSX2's saves onto the card.
 
 ### Tools
 
@@ -405,6 +438,16 @@ The license covers this repository's own code and writing only. The games
 themselves, their data, text, art, sound and code, belong to their owners
 and are not covered by it. .hack is a trademark of its owners; this project
 is not affiliated with or endorsed by CyberConnect2 or Bandai Namco.
+
+### Third-party
+
+`piney-apples` carries the Fira Sans typeface (Regular and SemiBold),
+digitized data copyright 2012-2018 The Mozilla Foundation, Telefonica S.A.,
+Carrois Corporate GbR and bBox Type GmbH, under the SIL Open Font License
+1.1: [crates/piney-launcher/assets/fonts/OFL.txt](crates/piney-launcher/assets/fonts/OFL.txt),
+also in each release's `licenses` folder. The Rust crates the programs are
+built from carry the licences [deny.toml](deny.toml) allows; CI checks
+them.
 
 ### Use of AI
 

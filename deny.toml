@@ -9,11 +9,13 @@
 [graph]
 all-features = true
 
-# RustSec: a vulnerable, unmaintained, unsound or yanked crate in the graph
-# fails; the fix is an update, or a feature that drops the crate (winit's
-# `wayland-csd-adwaita-notitle` keeps ttf-parser out), not an ignore.
+# RustSec: a vulnerable, unsound or yanked crate anywhere in the graph fails,
+# and so does an unmaintained crate the workspace names directly; the fix is
+# an update, or a feature that drops the crate, not an ignore. Unmaintained
+# crates deeper in the tree (GPUI's: async-std, paste, zvariant and others)
+# pass: no update or feature removes them (the maintainer's call, 2026-11-28).
 [advisories]
-unmaintained = "all"
+unmaintained = "workspace"
 unsound = "all"
 yanked = "deny"
 ignore = []
@@ -33,6 +35,9 @@ allow = [
     "CC0-1.0",
     "BSL-1.0",
     "MPL-2.0",
+    # University of Illinois/NCSA, BSD-like: libfuzzer-sys, under rav1e,
+    # under the image crate GPUI (the launcher) takes.
+    "NCSA",
 ]
 confidence-threshold = 0.93
 # An allowed licence no crate uses today is not an error.

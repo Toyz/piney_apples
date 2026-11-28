@@ -1,7 +1,7 @@
 //! The port's tables, from the build (`plans/build-data.md`): each generator
 //! group's values for a volume are a file, `PINEY/TABLES/<group>.bin`, in the
 //! disc registered for the volume ([`use_disc`]; an image's in
-//! [`crate::pack::image_data_dir`]), or for the tools and the checks in
+//! [`crate::home::image_data`]), or for the tools and the checks in
 //! `work/data/<volume>/TABLES/`. Each group's type is a [`Table`], whose
 //! `of(volume)` reads it once a run and hands out `&'static` references into
 //! it. The format is the types' own ([`Load`]),

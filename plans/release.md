@@ -96,10 +96,14 @@ stashes, the worktrees' branches).
    history was taken off the working repository and is kept offline only,
    in a bare backup and verified bundles; nothing was rewritten in place.
    Push `main` only.
-5. A builder anyone can use: a GPUI app over `piney-build`, shipped as a
-   prebuilt binary (macOS, Linux, Windows), so a player never builds Rust.
-   The player points it at their discs; it checks each image, builds
-   `PINEY/` with progress, and starts the game. Its look is ALTIMIT's,
-   clean, drawn by the port itself: nothing from the discs ships with it,
-   so disc art can dress it only once the player's own discs are read.
-   After the clean-up, with the modern passes' GPUI work.
+5. ~~A builder anyone can use~~ (done, worklog 618): `piney-apples`
+   (`crates/piney-launcher`, [docs/port/launcher.md](../docs/port/launcher.md)),
+   one portable executable holding a GPUI launcher, the builder and the
+   game, everything it makes kept in `piney-apples-data` beside it. The
+   player adds their discs (file picker or drop), each checked by its own
+   data and named; it builds with a progress bar per disc and cancel,
+   remakes the build by itself when a new version's stamp differs, and
+   Play runs the same executable in game mode. Its look is ALTIMIT's, drawn
+   by hand, with nothing from the discs. Prebuilt for Windows and Linux by
+   `.github/workflows/release.yml` into a draft release; macOS builds from
+   source only (no macOS runner, no macOS asset).
