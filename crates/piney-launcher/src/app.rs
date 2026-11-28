@@ -1,8 +1,9 @@
 //! The launcher's window: the Library (a row per volume, each in its own
 //! colour, with its state and one action; a Play for the game's own
 //! four-part selector when several are ready; discs added by the file
-//! picker, a drop or the on-screen finder), Settings (the game's options
-//! and the save folder) and Logs and help. It reads a running build and
+//! picker, a drop or the on-screen finder; a newer release, when one is
+//! out), Settings (the game's options, the save folder, the update check)
+//! and Logs and help. It reads a running build and
 //! game on a short timer, and a gamepad or the keyboard moves a focus
 //! through it ([`crate::nav`]) as the mouse or a touch does.
 
@@ -30,6 +31,7 @@ use crate::nav::{self, Action, Pads};
 use crate::options::{Options, ROWS};
 use crate::report::{self, Facts};
 use crate::theme;
+use crate::update::{self, Release};
 
 /// The newest log's lines a bug report carries, and the Help page shows.
 const REPORT_LINES: usize = 40;
@@ -135,6 +137,11 @@ enum Target {
     Repo,
     Releases,
     Issues,
+    /// The newer release's page, and not being told of it again.
+    UpdateGet,
+    UpdateSkip,
+    /// The update check on or off.
+    UpdateCheck,
     KeepBuilding,
     StopAndClose,
 }
@@ -148,11 +155,14 @@ enum Block {
     /// The build, or Play .hack// ([`Top`]).
     Top,
     Intro,
+    /// A newer release is out.
+    Update,
     Banner,
     Volume(Volume),
     SettingsNote,
     Option(usize),
     DiscSpeed,
+    UpdateCheck,
     Saves,
     SavesMove,
     Report,
@@ -211,6 +221,10 @@ pub struct Launcher {
     saves_move: Option<SavesMove>,
     gpu: Option<String>,
     gpu_rx: Option<Receiver<String>>,
+    /// The newer release the start's check found, and the check's answer
+    /// while it is awaited.
+    update: Option<Release>,
+    update_rx: Option<Receiver<Result<Option<Release>, String>>>,
     log: Option<File>,
     /// The pad's and keys' focus, the place it was last, and whether it is
     /// drawn (after a pad or key moves it, not after a click).
@@ -245,6 +259,7 @@ impl Launcher {
         let library = Library::load(places.clone());
         let options = Options::load(places.settings());
         let config = Config::load(&places);
+        let update_rx = (config.check_for_updates && unwritable.is_none()).then(update::start);
         let (tx, rx) = channel();
         std::thread::spawn(move || {
             let _ = tx.send(report::gpu_line());
@@ -291,6 +306,8 @@ impl Launcher {
             saves_move: None,
             gpu: None,
             gpu_rx: Some(rx),
+            update: None,
+            update_rx,
             log,
             focus: Focus::Pages,
             last_at: (0, 0),
@@ -345,6 +362,18 @@ impl Launcher {
         self.config.card(&self.places)
     }
 
+    /// The newer release, unless the player skipped that version.
+    fn shown_update(&self) -> Option<&Release> {
+        self.update.as_ref().filter(|r| self.config.skip_version.as_deref() != Some(r.version.to_string().as_str()))
+    }
+
+    /// The launcher's own choices written; a failure said.
+    fn store_config(&mut self) {
+        if let Err(e) = self.config.store(&self.places) {
+            self.banner = banner(Tone::Bad, format!("piney apples could not save its settings: {e}"));
+        }
+    }
+
     /// A build of another version made again, from the remembered discs
     /// and the build itself.
     fn auto_rebuild(&mut self) {
@@ -387,6 +416,18 @@ impl Launcher {
             self.gpu = Some(line);
             self.gpu_rx = None;
             changed = true;
+        }
+        if let Some(answer) = self.update_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.update_rx = None;
+            match answer {
+                Ok(Some(r)) => {
+                    self.note(&format!("update check: {} is out ({})", r.version, r.url));
+                    self.update = Some(r);
+                    changed = true;
+                }
+                Ok(None) => self.note("update check: this is the newest version"),
+                Err(e) => self.note(&format!("update check failed: {e}")),
+            }
         }
         if let Some(outcome) = self.job.as_mut().and_then(BuildJob::finished) {
             let log = self.job.take().map(|j| j.log).unwrap_or_default();
@@ -706,6 +747,7 @@ impl Launcher {
         match self.page {
             Page::Library => {
                 b.extend(self.game.is_some().then_some(Block::Playing));
+                b.extend(self.shown_update().map(|_| Block::Update));
                 b.push(Block::Intro);
                 b.extend(self.top().map(|_| Block::Top));
                 b.extend(banner);
@@ -718,6 +760,7 @@ impl Launcher {
                 b.extend(self.saves_move.is_some().then_some(Block::SavesMove));
                 b.extend((0..ROWS.len()).map(Block::Option));
                 b.push(Block::DiscSpeed);
+                b.push(Block::UpdateCheck);
             }
             Page::Help => {
                 b.extend(banner);
@@ -743,6 +786,8 @@ impl Launcher {
             Block::Volume(v) => vec![Target::Volume(v)],
             Block::Option(i) => vec![Target::Option(i)],
             Block::DiscSpeed => vec![Target::DiscSpeed],
+            Block::Update => vec![Target::UpdateGet, Target::UpdateSkip],
+            Block::UpdateCheck => vec![Target::UpdateCheck],
             Block::Saves if game_mode() => vec![Target::ResetSaves],
             Block::Saves => vec![Target::ChangeSaves, Target::OpenSaves, Target::ResetSaves],
             Block::SavesMove => match self.saves_move.as_ref().map(|m| &m.plan) {
@@ -844,7 +889,10 @@ impl Launcher {
             (Focus::RepoLink, _) => {}
             (Focus::On(_), Action::Back) => self.focus = Focus::Pages,
             (Focus::On(t), Action::Choose) => self.activate(t, true, window, cx),
-            (Focus::On(t @ (Target::Option(_) | Target::DiscSpeed)), Action::Left | Action::Right) => {
+            (
+                Focus::On(t @ (Target::Option(_) | Target::DiscSpeed | Target::UpdateCheck)),
+                Action::Left | Action::Right,
+            ) => {
                 self.change_option(t, a == Action::Right);
             }
             (Focus::On(t), dir) => {
@@ -893,6 +941,12 @@ impl Launcher {
     }
 
     fn change_option(&mut self, t: Target, up: bool) {
+        // The launcher's own choice; the game's wait while it runs.
+        if t == Target::UpdateCheck {
+            self.config.check_for_updates = !self.config.check_for_updates;
+            self.store_config();
+            return;
+        }
         if self.game.is_some() {
             return;
         }
@@ -928,7 +982,19 @@ impl Launcher {
                 Some((RowAction::Add(_), true)) => self.system_dialog(Dialog::Discs, cx),
                 _ => {}
             },
-            Target::Option(_) | Target::DiscSpeed => self.change_option(t, true),
+            Target::Option(_) | Target::DiscSpeed | Target::UpdateCheck => self.change_option(t, true),
+            Target::UpdateGet => {
+                if let Some(r) = self.shown_update() {
+                    cx.open_url(&r.url);
+                }
+            }
+            Target::UpdateSkip => {
+                if let Some(v) = self.shown_update().map(|r| r.version.to_string()) {
+                    self.config.skip_version = Some(v);
+                    self.store_config();
+                    self.focus = self.first_focus();
+                }
+            }
             Target::ChangeSaves if self.game.is_none() => self.system_dialog(Dialog::SaveFolder, cx),
             Target::OpenSaves => open_folder(&self.card(), cx),
             Target::ResetSaves if self.game.is_none() && self.config.save_folder.is_some() => {
@@ -1347,6 +1413,8 @@ impl Launcher {
             Block::SettingsNote => self.settings_note(),
             Block::Option(i) => self.option_row(Target::Option(i), cx),
             Block::DiscSpeed => self.option_row(Target::DiscSpeed, cx),
+            Block::Update => self.update_view(cx),
+            Block::UpdateCheck => self.option_row(Target::UpdateCheck, cx),
             Block::Saves => self.saves_view(cx),
             Block::SavesMove => self.saves_move_view(cx),
             Block::Report => self.report_view(cx),
@@ -1382,6 +1450,44 @@ impl Launcher {
     fn banner_view(&self) -> AnyElement {
         let Some(b) = &self.banner else { return div().into_any_element() };
         banner_line(b)
+    }
+
+    /// A newer release: its page, or not being told of it again.
+    fn update_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let Some(r) = self.shown_update() else { return div().into_any_element() };
+        panel()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_4()
+            .px_4()
+            .py_3()
+            .border_color(theme::accent())
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .text_size(px(15.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(format!("piney apples {} is out", r.version)),
+                    )
+                    .child(div().text_size(px(13.)).text_color(theme::muted_light()).child(format!(
+                        "You have {}. Download it from its release page and put it in place of this program; piney-apples-data beside it, with your game and saves, stays as it is.",
+                        crate::version()
+                    ))),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .gap_2()
+                    .child(self.target_button(Target::UpdateGet, "Get it", true, cx))
+                    .child(self.looked_button(Target::UpdateSkip, "Skip this version", Look::Secondary, true, cx)),
+            )
+            .into_any_element()
     }
 
     fn playing_view(&self) -> AnyElement {
@@ -1707,9 +1813,13 @@ impl Launcher {
     }
 
     fn option_row(&self, t: Target, cx: &mut Context<Self>) -> AnyElement {
-        let free = self.game.is_none();
+        let free = self.game.is_none() || t == Target::UpdateCheck;
         let (label, value) = match t {
             Target::Option(i) => (ROWS[i].label, ROWS[i].show(self.options.values.get(ROWS[i].key).unwrap_or(0))),
+            Target::UpdateCheck => (
+                "Check GitHub for a new version at start",
+                if self.config.check_for_updates { "On" } else { "Off" }.to_string(),
+            ),
             _ => ("Loading time between areas", self.options.disc_speed_text()),
         };
         let lit = self.lit(t);
@@ -1888,7 +1998,7 @@ impl Launcher {
                     )
                     .child(
                         div().text_size(px(13.)).text_color(theme::muted_light()).child(
-                            "New versions are on the Releases page. Nothing is checked or fetched by the program.",
+                            "New versions are on the Releases page. At start the program asks GitHub for the newest version number and nothing else (Settings turns it off); nothing is downloaded or sent.",
                         ),
                     ),
             )

@@ -223,7 +223,16 @@ paths in `motif.rs`), the pad's focus rim, the main button.
   the pad's hints show in the column while a pad is the last input.
 - **The column** ends with the repository's link and the version. Logs
   and help has the data folder's path and links to the repository, its
-  Releases and its Issues; nothing is fetched by the program.
+  Releases and its Issues.
+- **A new version** (update.rs): at start, unless Settings' "Check
+  GitHub for a new version at start" is off (`check_for_updates = false`
+  in launcher.toml), one GET of the repository's releases/latest on a
+  thread, through GPUI's own reqwest (rustls, ring, the system's roots),
+  blocking, ten seconds at most. A published tag newer than the crate's
+  version (semver) puts a panel at the top of the Library: Get it opens the
+  release page, Skip this version writes `skip_version`. A failure or no
+  network is a line in the launcher's log only. Nothing downloads or
+  replaces the program.
 
 ## Settings
 

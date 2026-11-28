@@ -4815,7 +4815,10 @@ dependencies = [
  "piney-game",
  "piney-input",
  "pollster 1.0.1",
+ "semver",
+ "serde_json",
  "wgpu",
+ "zed-reqwest",
 ]
 
 [[package]]
@@ -8718,6 +8721,7 @@ dependencies = [
  "base64",
  "bytes",
  "encoding_rs",
+ "futures-channel",
  "futures-core",
  "futures-util",
  "h2",

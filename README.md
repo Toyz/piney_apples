@@ -199,8 +199,11 @@ saves are copied onto the port's card; a save it replaces is kept in a
 Download the new release and put it beside your `piney-apples-data`
 (replace the old program, or keep both). On its first start it notices the
 game was made by an older version and makes it again by itself. Your saves
-and settings are not touched. The launcher checks nothing online; new
-versions are on the Releases page (linked from Logs and help).
+and settings are not touched. When a new version is out, the Library
+says so at the top, with **Get it** (its release page) and **Skip this
+version**. To know, the launcher asks GitHub for the newest release's
+number once at start; nothing else is sent and nothing is downloaded.
+Settings turns this off ("Check GitHub for a new version at start").
 
 ## Reporting a bug
 

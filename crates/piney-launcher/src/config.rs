@@ -1,7 +1,7 @@
 //! The launcher's own choices, kept in `launcher.toml` in the data folder:
-//! for now the save folder, the memory card the game plays with
-//! (`--card`). By default it is the data folder's `memcard/slot1`. The
-//! card's own layout inside the folder is the game's and is not touched.
+//! the save folder, the memory card the game plays with (`--card`; by
+//! default the data folder's `memcard/slot1`, its layout the game's), and
+//! the update check (on unless turned off, a version the player skipped).
 //! A move to another folder copies the saves only into an empty folder and
 //! never removes the old ones ([`plan`], [`copy_saves`]).
 
@@ -9,13 +9,25 @@ use std::path::{Path, PathBuf};
 
 use piney_data::home::Places;
 
-/// The file's one key.
+/// The file's keys.
 const SAVE_FOLDER: &str = "save_folder";
+const CHECK_FOR_UPDATES: &str = "check_for_updates";
+const SKIP_VERSION: &str = "skip_version";
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Config {
     /// The save folder the player chose; None for the default.
     pub save_folder: Option<PathBuf>,
+    /// Whether GitHub is asked for a newer release at start.
+    pub check_for_updates: bool,
+    /// A newer version the player chose not to be told of again.
+    pub skip_version: Option<String>,
+}
+
+impl Default for Config {
+    fn default() -> Config {
+        Config { save_folder: None, check_for_updates: true, skip_version: None }
+    }
 }
 
 impl Config {
@@ -31,14 +43,24 @@ impl Config {
                 (k.trim() == key).then(|| v.trim().to_string())
             })
         };
-        let save_folder = value(SAVE_FOLDER).and_then(|v| unquote(&v)).filter(|v| !v.is_empty()).map(PathBuf::from);
-        Config { save_folder }
+        let string = |key: &str| value(key).and_then(|v| unquote(&v)).filter(|v| !v.is_empty());
+        Config {
+            save_folder: string(SAVE_FOLDER).map(PathBuf::from),
+            check_for_updates: value(CHECK_FOR_UPDATES).is_none_or(|v| v != "false"),
+            skip_version: string(SKIP_VERSION),
+        }
     }
 
     pub fn text(&self) -> String {
         let mut t = String::from("# piney-apples's own choices (the game's options are in settings.toml).\n");
         if let Some(p) = &self.save_folder {
             t.push_str(&format!("{SAVE_FOLDER} = {}\n", quote(&p.display().to_string())));
+        }
+        if !self.check_for_updates {
+            t.push_str(&format!("{CHECK_FOR_UPDATES} = false\n"));
+        }
+        if let Some(v) = &self.skip_version {
+            t.push_str(&format!("{SKIP_VERSION} = {}\n", quote(v)));
         }
         t
     }
@@ -157,11 +179,15 @@ mod tests {
         let places = Places::new(dir.clone());
         assert_eq!(Config::load(&places), Config::default());
         assert_eq!(Config::default().card(&places), places.memory_card());
-        let c = Config { save_folder: Some(PathBuf::from(r#"/syncs/my "saves"\dot hack"#)) };
+        let c = Config { save_folder: Some(PathBuf::from(r#"/syncs/my "saves"\dot hack"#)), ..Config::default() };
         c.store(&places).unwrap();
         assert_eq!(Config::load(&places), c);
         assert_eq!(c.card(&places), PathBuf::from(r#"/syncs/my "saves"\dot hack"#));
         assert_eq!(Config::parse("# nothing\nsave_folder = \"\"\n"), Config::default());
+        assert!(Config::default().check_for_updates);
+        let quiet = Config { check_for_updates: false, skip_version: Some("0.1.1".into()), ..Config::default() };
+        quiet.store(&places).unwrap();
+        assert_eq!(Config::load(&places), quiet);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -20,6 +20,7 @@ mod nav;
 mod options;
 mod report;
 mod theme;
+mod update;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;

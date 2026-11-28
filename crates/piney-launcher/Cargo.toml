@@ -25,6 +25,11 @@ gpui = "=0.2.2"
 # The adapter the game would take, for the bug report (the game's own).
 wgpu = "30.0.1"
 pollster = "1.0.1"
+# The update check: GPUI's own HTTP client (rustls, ring, the system's
+# roots) used blocking, so no second TLS stack comes in.
+reqwest = { package = "zed-reqwest", version = "=0.12.15-zed", default-features = false, features = ["blocking", "rustls-tls-native-roots"] }
+semver = "1.0.28"
+serde_json = "1.0.151"
 
 [lints]
 workspace = true
