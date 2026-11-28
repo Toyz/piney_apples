@@ -43,6 +43,13 @@ jobs:
       - name: Check
         run: cargo check --locked -p piney-launcher
 
+      - name: The AppImage's script and desktop file
+        if: runner.os == 'Linux'
+        run: |
+          bash -n crates/piney-launcher/appimage/build.sh
+          sudo apt-get install -y desktop-file-utils
+          desktop-file-validate crates/piney-launcher/appimage/piney-apples.desktop
+
       - name: Test the launcher, the builder and the paths
         if: runner.os == 'Linux'
         run: |

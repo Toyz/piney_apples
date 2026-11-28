@@ -1,0 +1,197 @@
+//! The launcher's own choices, kept in `launcher.toml` in the data folder:
+//! for now the save folder, the memory card the game plays with
+//! (`--card`). By default it is the data folder's `memcard/slot1`. The
+//! card's own layout inside the folder is the game's and is not touched.
+//! A move to another folder copies the saves only into an empty folder and
+//! never removes the old ones ([`plan`], [`copy_saves`]).
+
+use std::path::{Path, PathBuf};
+
+use piney_data::home::Places;
+
+/// The file's one key.
+const SAVE_FOLDER: &str = "save_folder";
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Config {
+    /// The save folder the player chose; None for the default.
+    pub save_folder: Option<PathBuf>,
+}
+
+impl Config {
+    pub fn load(places: &Places) -> Config {
+        let text = std::fs::read_to_string(places.launcher_config()).unwrap_or_default();
+        Config::parse(&text)
+    }
+
+    pub fn parse(text: &str) -> Config {
+        let value = |key: &str| {
+            text.lines().map(str::trim).filter(|l| !l.starts_with('#')).find_map(|l| {
+                let (k, v) = l.split_once('=')?;
+                (k.trim() == key).then(|| v.trim().to_string())
+            })
+        };
+        let save_folder = value(SAVE_FOLDER).and_then(|v| unquote(&v)).filter(|v| !v.is_empty()).map(PathBuf::from);
+        Config { save_folder }
+    }
+
+    pub fn text(&self) -> String {
+        let mut t = String::from("# piney-apples's own choices (the game's options are in settings.toml).\n");
+        if let Some(p) = &self.save_folder {
+            t.push_str(&format!("{SAVE_FOLDER} = {}\n", quote(&p.display().to_string())));
+        }
+        t
+    }
+
+    pub fn store(&self, places: &Places) -> std::io::Result<()> {
+        std::fs::create_dir_all(&places.root)?;
+        std::fs::write(places.launcher_config(), self.text())
+    }
+
+    /// The memory card the game plays with.
+    pub fn card(&self, places: &Places) -> PathBuf {
+        self.save_folder.clone().unwrap_or_else(|| places.memory_card())
+    }
+}
+
+/// A TOML basic string: backslashes and quotes escaped.
+fn quote(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+fn unquote(s: &str) -> Option<String> {
+    let inner = s.strip_prefix('"')?.strip_suffix('"')?;
+    let mut out = String::new();
+    let mut chars = inner.chars();
+    while let Some(c) = chars.next() {
+        out.push(if c == '\\' { chars.next()? } else { c });
+    }
+    Some(out)
+}
+
+/// Whether `dir` can be made and written; why not.
+pub fn writable(dir: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let probe = dir.join(".write-check");
+    std::fs::write(&probe, b"").map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&probe);
+    Ok(())
+}
+
+/// Whether a card folder holds anything (a save is a folder in it).
+pub fn has_saves(dir: &Path) -> bool {
+    std::fs::read_dir(dir).into_iter().flatten().flatten().any(|e| !e.file_name().to_string_lossy().starts_with('.'))
+}
+
+/// What a change of save folder does.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Plan {
+    /// Nothing to carry over: the new folder is used at once.
+    Switch,
+    /// The old folder holds saves and the new one is empty: copy them, or not.
+    OfferCopy,
+    /// Both hold saves: nothing is copied or overwritten; the player
+    /// chooses which folder the game uses.
+    Both,
+}
+
+/// A move of the save folder from `from` to `to`, checked.
+pub fn plan(from: &Path, to: &Path) -> Result<Plan, String> {
+    if from == to {
+        return Err("That is the save folder already.".into());
+    }
+    if to.starts_with(from) || from.starts_with(to) {
+        return Err(format!(
+            "{} and {} are one inside the other; choose a folder of its own.",
+            to.display(),
+            from.display()
+        ));
+    }
+    writable(to).map_err(|e| format!("piney apples cannot write to {} ({e}). Choose another folder.", to.display()))?;
+    Ok(match (has_saves(from), has_saves(to)) {
+        (false, _) => Plan::Switch,
+        (true, false) => Plan::OfferCopy,
+        (true, true) => Plan::Both,
+    })
+}
+
+/// The saves in `from` copied into `to`, which must hold none; `from` is
+/// left as it was. The count of files copied.
+pub fn copy_saves(from: &Path, to: &Path) -> std::io::Result<usize> {
+    if has_saves(to) {
+        return Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, "the new folder already holds saves"));
+    }
+    copy_tree(from, to)
+}
+
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<usize> {
+    std::fs::create_dir_all(to)?;
+    let mut n = 0;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let dst = to.join(e.file_name());
+        if e.file_type()?.is_dir() {
+            n += copy_tree(&e.path(), &dst)?;
+        } else {
+            std::fs::copy(e.path(), &dst)?;
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::current_exe().unwrap().with_file_name(name);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn the_file_round_trips() {
+        let dir = scratch("piney-launcher-config-test");
+        let places = Places::new(dir.clone());
+        assert_eq!(Config::load(&places), Config::default());
+        assert_eq!(Config::default().card(&places), places.memory_card());
+        let c = Config { save_folder: Some(PathBuf::from(r#"/syncs/my "saves"\dot hack"#)) };
+        c.store(&places).unwrap();
+        assert_eq!(Config::load(&places), c);
+        assert_eq!(c.card(&places), PathBuf::from(r#"/syncs/my "saves"\dot hack"#));
+        assert_eq!(Config::parse("# nothing\nsave_folder = \"\"\n"), Config::default());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_move_copies_never_overwrites_never_removes() {
+        let dir = scratch("piney-launcher-saves-test");
+        let (old, new, full) = (dir.join("old"), dir.join("new"), dir.join("full"));
+        std::fs::create_dir_all(&old).unwrap();
+        // Nothing to carry: switch at once (the new folder is made).
+        assert_eq!(plan(&old, &new), Ok(Plan::Switch));
+        assert!(new.is_dir());
+        let save = old.join("BASLUS-20267").join("dhdata01");
+        std::fs::create_dir_all(save.parent().unwrap()).unwrap();
+        std::fs::write(&save, b"old save").unwrap();
+        assert_eq!(plan(&old, &new), Ok(Plan::OfferCopy));
+        assert_eq!(copy_saves(&old, &new).unwrap(), 1);
+        assert_eq!(std::fs::read(new.join("BASLUS-20267/dhdata01")).unwrap(), b"old save");
+        assert_eq!(std::fs::read(&save).unwrap(), b"old save");
+        // A folder with saves of its own is left alone.
+        std::fs::create_dir_all(full.join("BASLUS-20267")).unwrap();
+        std::fs::write(full.join("BASLUS-20267/dhdata01"), b"theirs").unwrap();
+        assert_eq!(plan(&old, &full), Ok(Plan::Both));
+        assert!(copy_saves(&old, &full).is_err());
+        assert_eq!(std::fs::read(full.join("BASLUS-20267/dhdata01")).unwrap(), b"theirs");
+        // The same folder, one inside the other, or one not writable.
+        assert!(plan(&old, &old).is_err());
+        assert!(plan(&old, &old.join("inner")).is_err());
+        let file = dir.join("a-file");
+        std::fs::write(&file, b"x").unwrap();
+        assert!(plan(&old, &file.join("saves")).unwrap_err().contains("cannot write"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

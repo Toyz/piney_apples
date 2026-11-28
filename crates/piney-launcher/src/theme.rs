@@ -1,13 +1,15 @@
-//! The look: the game's desktop recreated by hand, nothing taken from the
-//! discs. A deep blue field shading to sea blue, faint rings for the
-//! desktop's tunnel, pale glassy panels with a blue rim, a column of
-//! entries on the left with the chosen one lit, the page's title over a
-//! thin bar, and a back bar along the bottom. The text is Fira Sans (SIL
-//! Open Font License 1.1, `assets/fonts/OFL.txt`), built into the program.
+//! The look: flat and plain, like a desktop shell. Each surface is one
+//! solid colour (the page, the column of pages and the title bar, a row),
+//! set apart by a 1px line or a small step in value. Colour means
+//! something where it is used: a volume's own colour on its edge bar and
+//! motif, the focus's rim, the main button. No gradients, glows or shadows.
+//! The text is Fira Sans (SIL Open Font License 1.1, `assets/fonts/OFL.txt`),
+//! built into the program.
 
 use std::borrow::Cow;
 
 use gpui::{App, Rgba, rgb, rgba};
+use piney_data::volume::Volume;
 
 /// The font's family name, and its two weights' files.
 pub const FONT: &str = "Fira Sans";
@@ -19,61 +21,76 @@ pub fn load_fonts(cx: &mut App) -> Result<(), String> {
     cx.text_system().add_fonts(vec![Cow::Borrowed(REGULAR), Cow::Borrowed(SEMIBOLD)]).map_err(|e| e.to_string())
 }
 
-/// The field, top and bottom.
-pub fn field_top() -> Rgba {
-    rgb(0x07_14_2c)
+/// The surfaces: the page, the column of pages, a row or panel, and a row
+/// under the pointer.
+pub fn page() -> Rgba {
+    rgb(0x10_1b_2b)
 }
-pub fn field_bottom() -> Rgba {
-    rgb(0x17_4f_7e)
+pub fn column() -> Rgba {
+    rgb(0x0b_14_21)
 }
-/// The tunnel's rings.
-pub fn ring() -> Rgba {
-    rgba(0x9f_d3_ff_1c)
+pub fn tile() -> Rgba {
+    rgb(0x16_25_3a)
 }
-/// A panel's glass, its rim and its rim when lit.
-pub fn glass() -> Rgba {
-    rgba(0xe6_f0_fa_ec)
+pub fn hover() -> Rgba {
+    rgb(0x1e_30_4a)
 }
-pub fn glass_dim() -> Rgba {
-    rgba(0xc4_d4_e6_d0)
+/// The 1px lines between surfaces, and a stronger one.
+pub fn line() -> Rgba {
+    rgb(0x26_38_52)
 }
-pub fn rim() -> Rgba {
-    rgb(0x7f_b2_e5)
+pub fn line_strong() -> Rgba {
+    rgb(0x5a_74_96)
 }
-pub fn rim_lit() -> Rgba {
-    rgb(0xc8_ec_ff)
-}
-/// The chosen entry's light, and a button's.
+/// The main button, and under the pointer.
 pub fn accent() -> Rgba {
-    rgb(0x2b_7d_e9)
+    rgb(0x2f_7b_e6)
 }
 pub fn accent_hover() -> Rgba {
-    rgb(0x4a_97_f5)
+    rgb(0x40_89_ee)
 }
-/// Text on glass, on the field, and quieter.
-pub fn ink() -> Rgba {
-    rgb(0x12_24_3e)
+/// A disabled button's fill, and an empty progress bar's.
+pub fn faint() -> Rgba {
+    rgb(0x1f_2d_42)
 }
+/// Text, and quieter.
 pub fn ink_light() -> Rgba {
-    rgb(0xe8_f3_ff)
-}
-pub fn muted() -> Rgba {
-    rgb(0x5f_77_96)
+    rgb(0xe6_ed_f5)
 }
 pub fn muted_light() -> Rgba {
-    rgb(0x9c_b8_d6)
+    rgb(0x93_a4_ba)
 }
 /// The states' marks.
 pub fn good() -> Rgba {
-    rgb(0x2f_a8_6c)
+    rgb(0x3f_b9_7a)
 }
 pub fn warn() -> Rgba {
-    rgb(0xd9_8e_24)
+    rgb(0xe0_9a_36)
 }
 pub fn bad() -> Rgba {
-    rgb(0xd0_45_4c)
+    rgb(0xd8_51_58)
 }
-/// The back bar.
-pub fn bar() -> Rgba {
-    rgba(0x04_0c_1c_c8)
+/// The pad's focus: a solid rim.
+pub fn focus() -> Rgba {
+    rgb(0xff_e0_7a)
+}
+/// No colour: a rim kept for the focus, unlit.
+pub fn clear() -> Rgba {
+    rgba(0)
+}
+/// The shade over the window under the finder.
+pub fn scrim() -> Rgba {
+    rgba(0x05_0a_12_d0)
+}
+
+/// A volume's own colour: Infection cyan, Mutation violet, Outbreak amber,
+/// Quarantine crimson. Chosen to tell the four apart, not taken from the
+/// discs.
+pub fn volume(v: Volume) -> Rgba {
+    match v {
+        Volume::Inf => rgb(0x3c_c8_dc),
+        Volume::Mut => rgb(0xa8_8a_f5),
+        Volume::Out => rgb(0xe8_a8_48),
+        Volume::Qua => rgb(0xe0_64_78),
+    }
 }

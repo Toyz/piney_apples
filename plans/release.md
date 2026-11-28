@@ -106,4 +106,9 @@ stashes, the worktrees' branches).
    Play runs the same executable in game mode. Its look is ALTIMIT's, drawn
    by hand, with nothing from the discs. Prebuilt for Windows and Linux by
    `.github/workflows/release.yml` into a draft release; macOS builds from
-   source only (no macOS runner, no macOS asset).
+   source only (no macOS runner, no macOS asset). Worklog 619 added the
+   Linux AppImage (data beside the `.AppImage` file, Play through
+   `$APPIMAGE`), pad and keyboard navigation for the Steam Deck's Game
+   Mode, the flat Library of rows with Play .hack// for the four-part
+   selector, the launcher's own window frame, the save folder setting, and
+   the release's notes and tag check for v0.1.0.

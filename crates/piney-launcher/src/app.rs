@@ -1,32 +1,43 @@
-//! The launcher's window: the Library (the four volumes as cards, discs
-//! added by the file picker or dropped on the window, the build with its
-//! progress and cancel, Play), Settings (the game's own options) and Help
-//! (the logs, the bug report). It reads a running build and game on a
-//! short timer and draws what it finds.
+//! The launcher's window: the Library (a row per volume, each in its own
+//! colour, with its state and one action; a Play for the game's own
+//! four-part selector when several are ready; discs added by the file
+//! picker, a drop or the on-screen finder), Settings (the game's options
+//! and the save folder) and Logs and help. It reads a running build and
+//! game on a short timer, and a gamepad or the keyboard moves a focus
+//! through it ([`crate::nav`]) as the mouse or a touch does.
 
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, ClickEvent, Context, ExternalPaths, FontWeight, IntoElement, PathPromptOptions, SharedString,
-    Task, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative,
+    AnyElement, App, ClickEvent, Context, ExternalPaths, FocusHandle, FontWeight, IntoElement, KeyDownEvent,
+    MouseButton, PathPromptOptions, ScrollHandle, SharedString, Task, Window, div, prelude::*, px, relative,
 };
 use piney_data::home::Places;
 use piney_data::volume::Volume;
 
-use crate::job::{self, BuildJob, Outcome, Playing};
+use crate::config::{self, Config, Plan};
+use crate::found::{self, game_mode};
+use crate::frame;
+use crate::job::{self, BuildJob, GameLock, Outcome, Playing};
 use crate::library::{AutoRebuild, Check, Library, State, Why};
 use crate::logs::{self, Kind};
+use crate::motif::motif;
+use crate::nav::{self, Action, Pads};
 use crate::options::{Options, ROWS};
 use crate::report::{self, Facts};
 use crate::theme;
 
 /// The newest log's lines a bug report carries, and the Help page shows.
 const REPORT_LINES: usize = 40;
-const SHOWN_LINES: usize = 14;
+const SHOWN_LINES: usize = 12;
+/// How often the gamepads are read.
+const PAD_POLL: Duration = Duration::from_millis(20);
+/// Lines of the disc finder a page turn moves.
+const LIST_PAGE: isize = 8;
 
 /// The pages, as the left column lists them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,6 +67,12 @@ impl Page {
             Page::Help => "Logs and help",
         }
     }
+
+    /// The page `by` places on in the column, kept within it.
+    fn moved(self, by: isize) -> Page {
+        let at = Page::ALL.iter().position(|&p| p == self).unwrap_or(0);
+        Page::ALL[at.saturating_add_signed(by).min(Page::ALL.len() - 1)]
+    }
 }
 
 /// A line for the player, and how it reads.
@@ -72,31 +89,162 @@ pub enum Tone {
     Bad,
 }
 
+fn banner(tone: Tone, text: impl Into<String>) -> Option<Banner> {
+    Some(Banner { tone, text: text.into() })
+}
+
+/// What a build is for, as its panel says it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum JobKind {
+    /// Discs were added: "Building the game from your discs".
+    Discs,
+    /// A new version's formats: "Updating the game data".
+    Update,
+}
+
+/// A game running: one this window started, or one it found running
+/// (started before the window was closed and opened again).
+enum Game {
+    Ours(Playing),
+    Elsewhere,
+}
+
+/// What the focus can rest on: each a button, or a row's one action.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Target {
+    PlayAll,
+    /// Build again after a failure, or build what is not built yet.
+    TryAgain,
+    AddDiscs,
+    FindDiscs,
+    Cancel,
+    FailedLogs,
+    Volume(Volume),
+    Option(usize),
+    DiscSpeed,
+    ChangeSaves,
+    OpenSaves,
+    ResetSaves,
+    CopySaves,
+    UseSaves,
+    KeepSaves,
+    Copy,
+    GitHub,
+    OpenLogs,
+    OpenData,
+    Repo,
+    Releases,
+    Issues,
+    KeepBuilding,
+    StopAndClose,
+}
+
+/// A page's parts, top to bottom. Each is a child of the page's scroll
+/// view, so the one holding the focus is scrolled into sight.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Block {
+    /// A game is running: said for as long as it does.
+    Playing,
+    /// The build, or Play .hack// ([`Top`]).
+    Top,
+    Intro,
+    Banner,
+    Volume(Volume),
+    SettingsNote,
+    Option(usize),
+    DiscSpeed,
+    Saves,
+    SavesMove,
+    Report,
+    Links,
+    LogTail,
+    Unwritable,
+}
+
+/// Where the focus is: the page column, the repository's link under it,
+/// or an item of the page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Focus {
+    Pages,
+    RepoLink,
+    On(Target),
+}
+
+/// The window asked to close while a build runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Closing {
+    /// The player is asked: keep building, or cancel and close.
+    Asking,
+    /// Cancelled; the window closes once the build has stopped.
+    Stopping,
+}
+
+/// How long a good or plain notice stays.
+const NOTICE: Duration = Duration::from_secs(8);
+
+/// A change of save folder waiting for the player's word.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SavesMove {
+    to: Option<PathBuf>,
+    plan: Plan,
+}
+
 pub struct Launcher {
-    exe: PathBuf,
+    /// What Play runs: the executable, or the `.AppImage` it came in.
+    program: PathBuf,
     places: Places,
     /// Why the data folder cannot be written, when it cannot.
     unwritable: Option<String>,
     library: Library,
+    config: Config,
     page: Page,
     banner: Option<Banner>,
     job: Option<BuildJob>,
+    /// What the running build is for: discs added, or an update.
+    job_kind: JobKind,
+    /// Discs came while busy: one more build once the running one ends.
+    build_again: bool,
     /// The last build's failure and its log.
     failed: Option<(String, PathBuf)>,
-    playing: Option<Playing>,
+    game: Option<Game>,
     options: Options,
+    saves_move: Option<SavesMove>,
     gpu: Option<String>,
     gpu_rx: Option<Receiver<String>>,
     log: Option<File>,
+    /// The pad's and keys' focus, the place it was last, and whether it is
+    /// drawn (after a pad or key moves it, not after a click).
+    focus: Focus,
+    last_at: (usize, usize),
+    show_focus: bool,
+    /// The pad was the last input: its hints are shown.
+    pad_input: bool,
+    closing: Option<Closing>,
+    /// The notice shown, and since when.
+    shown_banner: Option<(Banner, Instant)>,
+    pads: Option<Pads>,
+    /// The disc or save folder finder, when open, and what it last said.
+    finder: Option<found::List>,
+    scroll: ScrollHandle,
+    list_scroll: ScrollHandle,
+    keys: FocusHandle,
     _ticker: Task<()>,
+    _pad_poll: Option<Task<()>>,
 }
 
 impl Launcher {
-    pub fn new(exe: PathBuf, places: Places, unwritable: Option<String>, cx: &mut Context<Self>) -> Launcher {
+    pub fn new(
+        program: PathBuf,
+        places: Places,
+        unwritable: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Launcher {
         let log =
             unwritable.is_none().then(|| logs::fresh(&places.logs(), Kind::Launcher).ok().map(|(_, f)| f)).flatten();
         let library = Library::load(places.clone());
         let options = Options::load(places.settings());
+        let config = Config::load(&places);
         let (tx, rx) = channel();
         std::thread::spawn(move || {
             let _ = tx.send(report::gpu_line());
@@ -109,32 +257,76 @@ impl Launcher {
                 }
             }
         });
+        let pads = Pads::new();
+        let pad_poll = pads.is_some().then(|| {
+            cx.spawn_in(window, async move |this, cx| {
+                loop {
+                    cx.background_executor().timer(PAD_POLL).await;
+                    if this.update_in(cx, |this, window, cx| this.poll_pads(window, cx)).is_err() {
+                        break;
+                    }
+                }
+            })
+        });
+        let keys = cx.focus_handle();
+        window.focus(&keys);
+        // The system's close (the frame's, Alt+F4) asks first while a build runs.
+        let me = cx.weak_entity();
+        window.on_window_should_close(cx, move |_, cx| me.update(cx, |this, cx| this.want_close(cx)).unwrap_or(true));
+        let game = GameLock::held(&places).then_some(Game::Elsewhere);
         let mut me = Launcher {
-            exe,
+            program,
             places,
             unwritable,
             library,
+            config,
             page: Page::Library,
             banner: None,
             job: None,
+            job_kind: JobKind::Discs,
+            build_again: false,
             failed: None,
-            playing: None,
+            game,
             options,
+            saves_move: None,
             gpu: None,
             gpu_rx: Some(rx),
             log,
+            focus: Focus::Pages,
+            last_at: (0, 0),
+            show_focus: false,
+            pad_input: false,
+            closing: None,
+            shown_banner: None,
+            pads,
+            finder: None,
+            scroll: ScrollHandle::new(),
+            list_scroll: ScrollHandle::new(),
+            keys,
             _ticker: ticker,
+            _pad_poll: pad_poll,
         };
         me.note(&format!("piney-apples {}, data folder {}", crate::version(), me.places.root.display()));
+        me.note(&format!("gamepads: {}", if me.pads.is_some() { "read" } else { "not available" }));
         if me.unwritable.is_none() {
             remove_partial_build(&me.places.build());
-            me.start_up();
+            for v in Volume::ALL {
+                let line = format!("{}: {:?}", v.name(), me.library.state(v));
+                me.note(&line);
+            }
+            if me.game.is_some() {
+                me.note("a game started earlier is running");
+            } else {
+                me.auto_rebuild();
+            }
         }
+        me.focus = me.first_focus();
         me
     }
 
     pub fn show(&mut self, page: Page) {
         self.page = page;
+        self.focus = self.first_focus();
     }
 
     /// A line in the launcher's log.
@@ -145,33 +337,33 @@ impl Launcher {
         }
     }
 
-    /// At start: each card's state into the log, and a build of another
-    /// version made again from the remembered discs.
-    fn start_up(&mut self) {
-        for v in Volume::ALL {
-            let line = format!("{}: {:?}", v.name(), self.library.state(v));
-            self.note(&line);
-        }
+    fn busy(&self) -> bool {
+        self.job.is_some() || self.game.is_some()
+    }
+
+    fn card(&self) -> PathBuf {
+        self.config.card(&self.places)
+    }
+
+    /// A build of another version made again, from the remembered discs
+    /// and the build itself.
+    fn auto_rebuild(&mut self) {
         match self.library.auto_rebuild() {
             AutoRebuild::Nothing => self.note("auto rebuild: not needed"),
             AutoRebuild::Start(inputs) => {
-                self.note(&format!("auto rebuild: started from {} disc(s)", inputs.len()));
-                self.banner = Some(Banner {
-                    tone: Tone::Note,
-                    text: "piney apples was updated: the game is being made again from your discs.".into(),
-                });
-                self.start_build(inputs);
+                self.note(&format!("auto rebuild: started from {} disc(s) and the build", inputs.len()));
+                self.start_build(inputs, JobKind::Update);
             }
             AutoRebuild::Waiting(missing) => {
                 let names: Vec<&str> = missing.iter().map(|v| v.name()).collect();
                 self.note(&format!("auto rebuild: waiting for {}", names.join(", ")));
-                self.banner = Some(Banner {
-                    tone: Tone::Bad,
-                    text: format!(
+                self.banner = banner(
+                    Tone::Bad,
+                    format!(
                         "piney apples was updated and the game must be made again, but these discs are not where they were: {}. Point at them again.",
                         names.join(", ")
                     ),
-                });
+                );
             }
         }
     }
@@ -180,53 +372,86 @@ impl Launcher {
     /// taken when it comes.
     fn tick(&mut self, cx: &mut Context<Self>) {
         let mut changed = self.job.is_some();
+        // A good or plain notice goes after a while; a problem stays.
+        match (&self.banner, &self.shown_banner) {
+            (Some(b), Some((was, since))) if b == was => {
+                if b.tone != Tone::Bad && since.elapsed() > NOTICE {
+                    self.banner = None;
+                    changed = true;
+                }
+            }
+            (Some(b), _) => self.shown_banner = Some((b.clone(), Instant::now())),
+            (None, _) => self.shown_banner = None,
+        }
         if let Some(line) = self.gpu_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.gpu = Some(line);
             self.gpu_rx = None;
+            changed = true;
         }
         if let Some(outcome) = self.job.as_mut().and_then(BuildJob::finished) {
             let log = self.job.take().map(|j| j.log).unwrap_or_default();
             self.library.reload_build();
             self.note(&format!("build ended: {outcome:?}"));
-            self.banner = Some(match &outcome {
-                Outcome::Done => Banner { tone: Tone::Good, text: "The game is ready. Press Play.".into() },
-                Outcome::Cancelled => {
-                    Banner { tone: Tone::Note, text: "Build cancelled; the game is as it was before.".into() }
-                }
-                Outcome::Failed(e) => Banner { tone: Tone::Bad, text: format!("The build stopped: {e}") },
-            });
+            self.banner = match &outcome {
+                Outcome::Done => banner(Tone::Good, "The game is ready."),
+                Outcome::Cancelled => banner(Tone::Note, "Build cancelled; the game is as it was before."),
+                // Said in the build's panel, with Try again.
+                Outcome::Failed(_) => None,
+            };
+            let again = std::mem::take(&mut self.build_again) && outcome == Outcome::Done;
             self.failed = match outcome {
                 Outcome::Failed(e) => Some((e, log)),
                 _ => None,
             };
-        }
-        if let Some(p) = &mut self.playing
-            && let Ok(Some(status)) = p.child.try_wait()
-        {
-            let (v, log) = (p.volume, p.log.clone());
-            self.playing = None;
-            // The game writes the options as its menus change them.
-            self.options = Options::load(self.places.settings());
-            self.note(&format!("{} closed: {status}", v.name()));
-            if !status.success() {
-                self.banner = Some(Banner {
-                    tone: Tone::Bad,
-                    text: format!(
-                        "{} closed with an error. Its log is kept ({}); Logs and help has the bug report.",
-                        v.name(),
-                        file_name(&log)
-                    ),
-                });
+            if again {
+                self.build_library();
             }
-            changed = true;
         }
-        if changed || self.gpu.is_some() && self.gpu_rx.is_none() {
+        match &mut self.game {
+            Some(Game::Ours(p)) => {
+                if let Ok(Some(status)) = p.child.try_wait() {
+                    let (name, log) = (playing_name(p.volume), p.log.clone());
+                    self.game_ended();
+                    self.note(&format!("{name} closed: {status}"));
+                    if !status.success() {
+                        self.banner = banner(
+                            Tone::Bad,
+                            format!(
+                                "{name} closed with an error. Its log is kept ({}); Logs and help has the bug report.",
+                                file_name(&log)
+                            ),
+                        );
+                    }
+                    changed = true;
+                }
+            }
+            Some(Game::Elsewhere) if !GameLock::held(&self.places) => {
+                self.game_ended();
+                self.note("the game started earlier closed");
+                self.banner = None;
+                self.auto_rebuild();
+                changed = true;
+            }
+            _ => {}
+        }
+        if changed {
             cx.notify();
         }
     }
 
-    fn start_build(&mut self, inputs: Vec<PathBuf>) {
-        if self.job.is_some() || self.playing.is_some() || inputs.is_empty() {
+    fn game_ended(&mut self) {
+        self.game = None;
+        // The game writes the options as its menus change them.
+        self.options = Options::load(self.places.settings());
+        if std::mem::take(&mut self.build_again) {
+            self.build_library();
+        }
+    }
+
+    fn start_build(&mut self, inputs: Vec<PathBuf>, kind: JobKind) {
+        // No images and nothing built: nothing to make. Images missing
+        // with a build: the builder makes it again from itself.
+        if self.busy() || inputs.is_empty() && !self.library.any_built() {
             return;
         }
         match BuildJob::start(&self.places, inputs) {
@@ -234,9 +459,26 @@ impl Launcher {
                 self.note(&format!("build started, log {}", j.log.display()));
                 self.failed = None;
                 self.job = Some(j);
+                self.job_kind = kind;
             }
-            Err(e) => self.banner = Some(Banner { tone: Tone::Bad, text: format!("The build could not start: {e}") }),
+            Err(e) => self.failed = Some((format!("the build could not start: {e}"), PathBuf::new())),
         }
+    }
+
+    /// The one build of the library: every disc found, the build's own
+    /// for the rest, a later volume without Infection left out. Asked for
+    /// while a build or a game runs, it comes once that ends: the builder
+    /// cannot take a disc into a build already running.
+    fn build_library(&mut self) {
+        if !self.library.wants_build() {
+            return;
+        }
+        if self.busy() {
+            self.build_again = true;
+            return;
+        }
+        let inputs = self.library.build_inputs();
+        self.start_build(inputs, JobKind::Discs);
     }
 
     /// Images the player gave (folders: their `.iso` files), each checked
@@ -252,47 +494,168 @@ impl Launcher {
             }
             said.push(added.message);
         }
-        let to_build =
-            Volume::ALL.iter().any(|&v| matches!(self.library.state(v), State::ReadyToBuild | State::NeedsRebuild(_)));
-        if to_build && self.job.is_none() {
-            said.push("Press Build when your discs are in.".into());
+        if let Some(v) = Volume::ALL.into_iter().find(|&v| self.library.state(v) == State::WantsInfection) {
+            said.push(format!("To build {}, add Infection's disc too: its data is made with Infection's.", v.name()));
         }
+        if self.job.is_some() || self.game.is_some() {
+            said.push("It is built once the running build or game ends.".into());
+        }
+        // Adding discs builds the game: one shared copy for all four.
+        self.build_library();
         if !said.is_empty() {
-            self.banner = Some(Banner { tone, text: said.join(" ") });
+            let b = Banner { tone, text: said.join(" ") };
+            self.banner = Some(b);
         }
         cx.notify();
     }
 
-    fn pick_discs(&mut self, cx: &mut Context<Self>) {
+    /// The system's own dialog (the XDG portal on Linux, the native one on
+    /// Windows and macOS) for `what`. In the Deck's Game Mode, where those
+    /// do not show usably, discs are found instead ([`crate::found`]).
+    fn system_dialog(&mut self, what: Dialog, cx: &mut Context<Self>) {
+        if game_mode() {
+            if what != Dialog::SaveFolder {
+                self.open_finder();
+            }
+            return;
+        }
         let rx = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: true,
-            prompt: Some("Add".into()),
+            files: what == Dialog::Discs,
+            directories: what != Dialog::Discs,
+            multiple: what == Dialog::Discs,
+            prompt: Some(what.prompt().into()),
         });
         cx.spawn(async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = rx.await {
-                let _ = this.update(cx, |this, cx| this.add_paths(paths, cx));
-            }
+            let answer = rx.await;
+            let _ = this.update(cx, |this, cx| {
+                match answer {
+                    Ok(Ok(Some(paths))) => this.dialog_answer(what, paths, cx),
+                    // Closed without a choice.
+                    Ok(Ok(None)) => {}
+                    Ok(Err(e)) => this.dialog_failed(&format!("{e:#}")),
+                    Err(_) => this.dialog_failed("it closed without an answer"),
+                }
+                cx.notify();
+            });
         })
         .detach();
     }
 
-    fn play(&mut self, v: Volume, cx: &mut Context<Self>) {
-        if self.playing.is_some() || self.job.is_some() {
+    /// The dialog failed: said plainly, with the other way in.
+    fn dialog_failed(&mut self, why: &str) {
+        self.note(&format!("the system's file dialog failed: {why}"));
+        self.banner = banner(
+            Tone::Bad,
+            format!("The system's file dialog did not open: {why}. Drop your disc images on this window instead."),
+        );
+    }
+
+    fn dialog_answer(&mut self, what: Dialog, mut paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+        match what {
+            Dialog::Discs => self.add_paths(paths, cx),
+            Dialog::ScanFolder => {
+                if let Some(dir) = paths.pop() {
+                    self.scan_folder(&dir, cx);
+                }
+            }
+            Dialog::SaveFolder => {
+                if let Some(dir) = paths.pop() {
+                    self.move_saves_to(Some(dir));
+                }
+            }
+        }
+    }
+
+    /// The .hack discs in `dir` and the folders in it, added; other images
+    /// are only counted.
+    fn scan_folder(&mut self, dir: &Path, cx: &mut Context<Self>) {
+        let images = found::images_in(dir, 2);
+        let hack = found::find(&[found::Place { dir: dir.to_path_buf(), depth: 2 }]);
+        let others = images.len() - hack.len();
+        self.note(&format!("scanned {}: {} image(s), {} .hack", dir.display(), images.len(), hack.len()));
+        if hack.is_empty() {
+            self.banner = banner(
+                Tone::Bad,
+                format!("No .hack disc in {} ({others} other disc image(s) there).", shown_path(dir)),
+            );
             return;
         }
-        match job::play(&self.exe, &self.places, v, &[]) {
+        self.add_paths(hack.into_iter().map(|f| f.path).collect(), cx);
+        if others > 0
+            && let Some(b) = &mut self.banner
+        {
+            b.text.push_str(&format!(" {others} other disc image(s) there were left alone."));
+        }
+    }
+
+    /// The Deck's list of discs found in the usual places.
+    fn open_finder(&mut self) {
+        let list = found::List::search(self.program.parent());
+        self.note(&format!("found {} .hack disc(s)", list.found.len()));
+        self.finder = Some(list);
+        self.list_scroll.scroll_to_item(0);
+    }
+
+    /// Volume `v` played, or (None) the game's own four-part selector.
+    fn play(&mut self, v: Option<Volume>) {
+        if self.busy() {
+            return;
+        }
+        let name = playing_name(v);
+        match job::play(&self.program, &self.places, v, &self.card(), &[]) {
             Ok(p) => {
-                self.note(&format!("{} started, log {}", v.name(), p.log.display()));
-                self.banner = Some(Banner { tone: Tone::Good, text: format!("Playing {}.", v.name()) });
-                self.playing = Some(p);
+                self.note(&format!("{name} started, log {}", p.log.display()));
+                self.banner = None;
+                self.game = Some(Game::Ours(p));
             }
-            Err(e) => {
-                self.banner = Some(Banner { tone: Tone::Bad, text: format!("{} could not start: {e}", v.name()) })
+            Err(e) => self.banner = banner(Tone::Bad, format!("{name} could not start: {e}")),
+        }
+    }
+
+    /// The save folder to become `to` (None: the default), or the player
+    /// asked first when there are saves to carry.
+    fn move_saves_to(&mut self, to: Option<PathBuf>) {
+        let from = self.card();
+        let dest = to.clone().unwrap_or_else(|| self.places.memory_card());
+        match config::plan(&from, &dest) {
+            Err(e) => self.banner = banner(Tone::Bad, e),
+            Ok(Plan::Switch) => self.set_save_folder(to),
+            Ok(plan) => {
+                self.saves_move = Some(SavesMove { to, plan });
+                self.focus = Focus::On(Target::CopySaves);
             }
         }
-        cx.notify();
+    }
+
+    fn set_save_folder(&mut self, to: Option<PathBuf>) {
+        self.config.save_folder = to;
+        self.saves_move = None;
+        let shown = shown_path(&self.card());
+        self.banner = match self.config.store(&self.places) {
+            Ok(()) => banner(Tone::Good, format!("Saves now go to {shown}.")),
+            Err(e) => banner(Tone::Bad, format!("The choice could not be kept: {e}")),
+        };
+        self.note(&format!("save folder: {}", self.card().display()));
+    }
+
+    /// The pending change's answer: copy then switch, switch, or keep.
+    fn answer_saves_move(&mut self, t: Target) {
+        let Some(m) = self.saves_move.take() else { return };
+        match t {
+            Target::CopySaves => {
+                let to = m.to.clone().unwrap_or_else(|| self.places.memory_card());
+                match config::copy_saves(&self.card(), &to) {
+                    Ok(n) => {
+                        self.note(&format!("copied {n} save file(s) to {}", to.display()));
+                        self.set_save_folder(m.to);
+                    }
+                    Err(e) => self.banner = banner(Tone::Bad, format!("The saves could not be copied: {e}")),
+                }
+            }
+            Target::UseSaves => self.set_save_folder(m.to),
+            _ => self.banner = banner(Tone::Note, "The save folder is as it was."),
+        }
+        self.focus = Focus::On(Target::ChangeSaves);
     }
 
     /// The bug report's facts as they stand.
@@ -320,6 +683,7 @@ impl Launcher {
             os: report::os_line(),
             gpu: self.gpu.clone().unwrap_or_else(|| "(still being looked up)".into()),
             discs,
+            saves: self.card().display().to_string(),
             log_name: newest.as_deref().map(file_name).unwrap_or_default(),
             log_tail: newest.map(|p| logs::last_lines(&p, REPORT_LINES)).unwrap_or_default(),
         }
@@ -328,6 +692,410 @@ impl Launcher {
     fn report_text(&self) -> String {
         let (home, user) = report::who();
         self.facts().text(home.as_deref(), user.as_deref())
+    }
+}
+
+/// The focus: what each page holds, moving through it, and acting.
+impl Launcher {
+    fn blocks(&self) -> Vec<Block> {
+        if self.unwritable.is_some() {
+            return vec![Block::Unwritable];
+        }
+        let mut b = Vec::new();
+        let banner = self.banner.is_some().then_some(Block::Banner);
+        match self.page {
+            Page::Library => {
+                b.extend(self.game.is_some().then_some(Block::Playing));
+                b.push(Block::Intro);
+                b.extend(self.top().map(|_| Block::Top));
+                b.extend(banner);
+                b.extend(Volume::ALL.map(Block::Volume));
+            }
+            Page::Settings => {
+                b.extend(banner);
+                b.push(Block::SettingsNote);
+                b.push(Block::Saves);
+                b.extend(self.saves_move.is_some().then_some(Block::SavesMove));
+                b.extend((0..ROWS.len()).map(Block::Option));
+                b.push(Block::DiscSpeed);
+            }
+            Page::Help => {
+                b.extend(banner);
+                b.push(Block::Report);
+                b.push(Block::Links);
+                b.push(Block::LogTail);
+            }
+        }
+        b
+    }
+
+    fn targets(&self, b: Block) -> Vec<Target> {
+        match b {
+            Block::Top => match self.top() {
+                Some(Top::Building) => vec![Target::Cancel],
+                Some(Top::Failed) => vec![Target::TryAgain, Target::FailedLogs],
+                Some(Top::NotBuilt) => vec![Target::TryAgain],
+                Some(Top::PlayAll) => vec![Target::PlayAll],
+                None => vec![],
+            },
+            Block::Intro if game_mode() => vec![Target::AddDiscs],
+            Block::Intro => vec![Target::FindDiscs, Target::AddDiscs],
+            Block::Volume(v) => vec![Target::Volume(v)],
+            Block::Option(i) => vec![Target::Option(i)],
+            Block::DiscSpeed => vec![Target::DiscSpeed],
+            Block::Saves if game_mode() => vec![Target::ResetSaves],
+            Block::Saves => vec![Target::ChangeSaves, Target::OpenSaves, Target::ResetSaves],
+            Block::SavesMove => match self.saves_move.as_ref().map(|m| &m.plan) {
+                Some(Plan::OfferCopy) => vec![Target::CopySaves, Target::UseSaves, Target::KeepSaves],
+                _ => vec![Target::UseSaves, Target::KeepSaves],
+            },
+            Block::Report => vec![Target::Copy, Target::GitHub, Target::OpenLogs, Target::OpenData],
+            Block::Links => vec![Target::Repo, Target::Releases, Target::Issues],
+            Block::Playing | Block::Banner | Block::SettingsNote | Block::LogTail | Block::Unwritable => vec![],
+        }
+    }
+
+    /// The page's targets as rows, and where `t` is among them.
+    fn grid(&self) -> (Vec<Vec<Target>>, Vec<usize>) {
+        let rows: Vec<Vec<Target>> = self.blocks().into_iter().map(|b| self.targets(b)).collect();
+        let lens = rows.iter().map(Vec::len).collect();
+        (rows, lens)
+    }
+
+    fn find(rows: &[Vec<Target>], t: Target) -> Option<(usize, usize)> {
+        rows.iter().enumerate().find_map(|(r, row)| row.iter().position(|&x| x == t).map(|i| (r, i)))
+    }
+
+    /// Where the focus lands on entering the page: on the Library the Play
+    /// for the selector, else the first volume ready, else Add discs; on
+    /// the others their first item.
+    fn first_focus(&self) -> Focus {
+        if self.page == Page::Library && self.unwritable.is_none() {
+            if let Some(&t) = self.targets(Block::Top).first() {
+                return Focus::On(t);
+            }
+            let first_ready = Volume::ALL.into_iter().find(|&v| self.library.state(v) == State::Ready);
+            return Focus::On(first_ready.map_or(Target::AddDiscs, Target::Volume));
+        }
+        let (rows, lens) = self.grid();
+        match nav::clamp(&lens, (0, 0)) {
+            Some((r, i)) => Focus::On(rows[r][i]),
+            None => Focus::Pages,
+        }
+    }
+
+    /// What the panel above the rows shows, if anything: the build while
+    /// one runs, its failure, discs not built yet, else Play .hack// for
+    /// two or more volumes ready (one is played from its row).
+    fn top(&self) -> Option<Top> {
+        if self.job.is_some() {
+            Some(Top::Building)
+        } else if self.failed.is_some() {
+            Some(Top::Failed)
+        } else if self.library.wants_build() && self.game.is_none() {
+            Some(Top::NotBuilt)
+        } else {
+            (self.library.ready() >= 2).then_some(Top::PlayAll)
+        }
+    }
+
+    /// Whether the focus is on `t` and drawn.
+    fn lit(&self, t: Target) -> bool {
+        self.show_focus && self.finder.is_none() && self.focus == Focus::On(t)
+    }
+
+    fn go_to_page(&mut self, page: Page) {
+        self.page = page;
+        self.scroll.scroll_to_item(0);
+    }
+
+    /// One press of the pad or a key.
+    fn act(&mut self, a: Action, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_focus = true;
+        if self.closing == Some(Closing::Asking) {
+            match (a, self.focus) {
+                (Action::Choose, Focus::On(t)) => self.activate(t, true, window, cx),
+                (Action::Back, _) => self.activate(Target::KeepBuilding, true, window, cx),
+                (Action::Left, _) => self.focus = Focus::On(Target::KeepBuilding),
+                (Action::Right, _) => self.focus = Focus::On(Target::StopAndClose),
+                _ => {}
+            }
+            cx.notify();
+            return;
+        }
+        if self.finder.is_some() {
+            self.act_in_finder(a, cx);
+            cx.notify();
+            return;
+        }
+        match (self.focus, a) {
+            (_, Action::PrevPage | Action::NextPage) => {
+                self.go_to_page(self.page.moved(if a == Action::PrevPage { -1 } else { 1 }));
+                self.focus = Focus::Pages;
+            }
+            (Focus::Pages, Action::Down) if self.page == Page::Help => self.focus = Focus::RepoLink,
+            (Focus::Pages, Action::Up | Action::Down) => {
+                self.go_to_page(self.page.moved(if a == Action::Up { -1 } else { 1 }));
+            }
+            (Focus::Pages, Action::Right | Action::Choose) => self.focus = self.first_focus(),
+            (Focus::Pages, _) => {}
+            (Focus::RepoLink, Action::Choose) => cx.open_url(report::REPO),
+            (Focus::RepoLink, Action::Up | Action::Back) => self.focus = Focus::Pages,
+            (Focus::RepoLink, _) => {}
+            (Focus::On(_), Action::Back) => self.focus = Focus::Pages,
+            (Focus::On(t), Action::Choose) => self.activate(t, true, window, cx),
+            (Focus::On(t @ (Target::Option(_) | Target::DiscSpeed)), Action::Left | Action::Right) => {
+                self.change_option(t, a == Action::Right);
+            }
+            (Focus::On(t), dir) => {
+                let (rows, lens) = self.grid();
+                let at = Self::find(&rows, t).or_else(|| nav::clamp(&lens, self.last_at));
+                match at.and_then(|at| nav::step(&lens, at, dir)) {
+                    Some((r, i)) => {
+                        self.focus = Focus::On(rows[r][i]);
+                        self.last_at = (r, i);
+                        // The page's first child is its title.
+                        self.scroll.scroll_to_item(if r == 0 { 0 } else { r + 1 });
+                    }
+                    None => self.focus = Focus::Pages,
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    fn act_in_finder(&mut self, a: Action, cx: &mut Context<Self>) {
+        let Some(list) = &mut self.finder else { return };
+        match a {
+            Action::Up => list.move_by(-1),
+            Action::Down => list.move_by(1),
+            Action::PrevPage => list.move_by(-LIST_PAGE),
+            Action::NextPage => list.move_by(LIST_PAGE),
+            Action::Choose => {
+                let at = list.chosen;
+                self.finder_add(at, cx);
+            }
+            Action::Back => self.finder = None,
+            Action::Left | Action::Right => {}
+        }
+        if let Some(list) = &self.finder {
+            self.list_scroll.scroll_to_item(list.chosen);
+        }
+    }
+
+    /// The found disc at `at` added.
+    fn finder_add(&mut self, at: usize, cx: &mut Context<Self>) {
+        let Some(path) = self.finder.as_ref().and_then(|l| l.found.get(at)).map(|f| f.path.clone()) else { return };
+        if let Some(l) = &mut self.finder {
+            l.chosen = at;
+        }
+        self.add_paths(vec![path], cx);
+    }
+
+    fn change_option(&mut self, t: Target, up: bool) {
+        if self.game.is_some() {
+            return;
+        }
+        match t {
+            Target::Option(i) => self.options.step(&ROWS[i], up),
+            Target::DiscSpeed => self.options.step_disc_speed(up),
+            _ => {}
+        }
+    }
+
+    /// `t` acted on, by the pad (`by_pad`) or a click. The system's file
+    /// picker cannot be driven by a pad, so a pad gets the on-screen finder.
+    fn activate(&mut self, t: Target, by_pad: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !by_pad {
+            self.show_focus = false;
+            self.pad_input = false;
+        }
+        self.focus = Focus::On(t);
+        match t {
+            Target::PlayAll => self.play(None),
+            Target::TryAgain => self.build_library(),
+            Target::AddDiscs => self.system_dialog(Dialog::Discs, cx),
+            Target::FindDiscs => self.system_dialog(Dialog::ScanFolder, cx),
+            Target::Cancel => {
+                if let Some(j) = &self.job {
+                    j.cancel();
+                }
+            }
+            Target::FailedLogs | Target::OpenLogs => open_folder(&self.places.logs(), cx),
+            Target::OpenData => open_folder(&self.places.root, cx),
+            Target::Volume(v) => match self.row_action(v) {
+                Some((RowAction::Play, true)) => self.play(Some(v)),
+                Some((RowAction::Add(_), true)) => self.system_dialog(Dialog::Discs, cx),
+                _ => {}
+            },
+            Target::Option(_) | Target::DiscSpeed => self.change_option(t, true),
+            Target::ChangeSaves if self.game.is_none() => self.system_dialog(Dialog::SaveFolder, cx),
+            Target::OpenSaves => open_folder(&self.card(), cx),
+            Target::ResetSaves if self.game.is_none() && self.config.save_folder.is_some() => {
+                self.move_saves_to(None);
+            }
+            Target::CopySaves | Target::UseSaves | Target::KeepSaves => self.answer_saves_move(t),
+            Target::ChangeSaves | Target::ResetSaves => {}
+            Target::Copy => {
+                let text = self.report_text();
+                cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+                self.banner = banner(Tone::Good, "The bug report is on the clipboard.");
+            }
+            Target::GitHub => {
+                let url = report::issue_url("", &self.report_text());
+                cx.open_url(&url);
+            }
+            Target::KeepBuilding => {
+                self.closing = None;
+                self.focus = Focus::On(Target::Cancel);
+            }
+            Target::StopAndClose => self.stop_and_close(window, cx),
+            Target::Repo => cx.open_url(report::REPO),
+            Target::Releases => cx.open_url(report::RELEASES),
+            Target::Issues => cx.open_url(report::ISSUES),
+        }
+        cx.notify();
+    }
+
+    /// Whether the window may close now: not while a build runs, which
+    /// asks the player first.
+    fn want_close(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.job.is_none() || self.closing == Some(Closing::Stopping) {
+            return true;
+        }
+        self.closing = Some(Closing::Asking);
+        self.finder = None;
+        self.focus = Focus::On(Target::KeepBuilding);
+        self.show_focus = self.pad_input;
+        cx.notify();
+        false
+    }
+
+    /// The build cancelled, and the window closed once it has stopped (the
+    /// old build stays as it was).
+    fn stop_and_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(j) = &self.job {
+            j.cancel();
+        }
+        self.closing = Some(Closing::Stopping);
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_millis(100)).await;
+                let stopped = this
+                    .update(cx, |this, _| this.job.as_ref().is_none_or(|j| j.snapshot().outcome.is_some()))
+                    .unwrap_or(true);
+                if stopped {
+                    let _ = cx.update(|window, _| window.remove_window());
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// The pads read: presses acted on while the window is in front and
+    /// no game has the pad.
+    fn poll_pads(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let in_front = window.is_window_active();
+        let free = self.game.is_none();
+        let Some(pads) = &mut self.pads else { return };
+        if !in_front || !free {
+            pads.ignore();
+            return;
+        }
+        for a in pads.poll(Instant::now()) {
+            self.pad_input = true;
+            self.act(a, window, cx);
+        }
+    }
+
+    fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(a) = Action::of_key(&e.keystroke.key) else { return };
+        // A held key repeats a move, not a choice.
+        if e.is_held && !matches!(a, Action::Up | Action::Down | Action::Left | Action::Right) {
+            return;
+        }
+        if e.keystroke.modifiers.modified() {
+            return;
+        }
+        self.pad_input = false;
+        self.act(a, window, cx);
+    }
+}
+
+/// The panel above the rows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Top {
+    Building,
+    Failed,
+    /// Discs added and not built (a build cancelled, or left at start).
+    NotBuilt,
+    PlayAll,
+}
+
+/// What a system dialog is asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Dialog {
+    /// Disc images, several at once.
+    Discs,
+    /// A folder to look for discs in.
+    ScanFolder,
+    /// The save folder.
+    SaveFolder,
+}
+
+impl Dialog {
+    fn prompt(self) -> &'static str {
+        match self {
+            Dialog::Discs => "Add",
+            Dialog::ScanFolder => "Scan",
+            Dialog::SaveFolder => "Use for saves",
+        }
+    }
+}
+
+/// A row's one action.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RowAction {
+    Play,
+    /// Add a disc: this volume's, or Infection's for a later one.
+    Add(&'static str),
+}
+
+impl RowAction {
+    fn label(self) -> &'static str {
+        match self {
+            RowAction::Play => "Play",
+            RowAction::Add(label) => label,
+        }
+    }
+}
+
+impl Launcher {
+    /// Whether volume `v` is being built now.
+    fn building(&self, v: Volume) -> bool {
+        let found = matches!(self.library.disc(v).map(|d| &d.check), Some(Check::Found(_)));
+        let left_out = self.library.state(v) == State::WantsInfection;
+        self.job.is_some() && !left_out && (found || self.library.is_built(v))
+    }
+
+    /// Volume `v`'s action and whether it can be taken now; None while it
+    /// is being played or built (a build is one for every disc, cancelled
+    /// from its own line above the rows).
+    fn row_action(&self, v: Volume) -> Option<(RowAction, bool)> {
+        let playing = matches!(&self.game, Some(Game::Ours(p)) if p.volume == Some(v));
+        if playing || self.building(v) {
+            return None;
+        }
+        let free = !self.busy();
+        Some(match self.library.state(v) {
+            State::Ready => (RowAction::Play, free),
+            // Built by the library's one build, not from the row.
+            State::ReadyToBuild | State::NeedsRebuild(_) => return None,
+            State::WantsInfection => (RowAction::Add("Add Infection's disc"), free),
+            State::Moved(_) => (RowAction::Add("Find the disc"), free),
+            State::NoDisc => (RowAction::Add("Add disc"), free),
+        })
     }
 }
 
@@ -365,16 +1133,28 @@ fn file_name(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-/// A state, said on its card.
+/// A path as the window shows it: the home folder as `~` and the user's
+/// name taken out, as the bug report has them. Every path on screen goes
+/// through here.
+fn shown_path(p: &Path) -> String {
+    let (home, user) = report::who();
+    report::scrub(&p.display().to_string(), home.as_deref(), user.as_deref())
+}
+
+/// What is being played, said.
+fn playing_name(v: Option<Volume>) -> String {
+    v.map_or_else(|| "the four-part selector".to_string(), |v| v.name().to_string())
+}
+
+/// A state, said on its row.
 fn state_text(s: &State) -> &'static str {
     match s {
         State::NoDisc => "No disc",
         State::Moved(_) => "Disc moved",
         State::WantsInfection => "Needs Infection's disc too",
-        State::ReadyToBuild => "Ready to build",
-        State::NeedsRebuild(Why::OtherVersion) => "Needs rebuild (updated)",
-        State::NeedsRebuild(Why::OtherDisc) => "Needs rebuild (new disc)",
-        State::Ready => "Ready",
+        State::ReadyToBuild | State::NeedsRebuild(Why::OtherDisc) => "Not built yet",
+        State::NeedsRebuild(Why::OtherVersion) => "Needs updating",
+        State::Ready => "Built",
     }
 }
 
@@ -383,47 +1163,77 @@ fn state_tone(s: &State) -> gpui::Rgba {
         State::Ready => theme::good(),
         State::ReadyToBuild | State::NeedsRebuild(_) => theme::accent(),
         State::Moved(_) | State::WantsInfection => theme::warn(),
-        State::NoDisc => theme::muted(),
+        State::NoDisc => theme::muted_light(),
     }
 }
 
-/// A button: `label` lit on hover, `on` when clicked.
+/// How a button reads: the page's main action, or a quieter one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Look {
+    Primary,
+    Secondary,
+}
+
+/// A button: `label`, lit on hover and when the focus is on it, `on` when
+/// clicked or touched.
 fn button(
     id: impl Into<SharedString>,
     label: impl Into<SharedString>,
     enabled: bool,
+    focused: bool,
     on: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-) -> impl IntoElement {
+) -> gpui::Stateful<gpui::Div> {
+    styled_button(id, label, Look::Primary, enabled, focused, on)
+}
+
+fn styled_button(
+    id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
+    look: Look,
+    enabled: bool,
+    focused: bool,
+    on: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> gpui::Stateful<gpui::Div> {
     let base = div()
         .id(id.into())
         .px_4()
         .py_1p5()
         .rounded_md()
-        .text_size(px(14.))
+        .text_size(px(15.))
         .font_weight(FontWeight::SEMIBOLD)
+        .whitespace_nowrap()
+        .border_2()
         .child(label.into());
-    if enabled {
-        base.bg(theme::accent())
+    let rim = match (focused, look) {
+        (true, _) => theme::focus(),
+        (false, Look::Primary) => theme::clear(),
+        (false, Look::Secondary) => theme::line_strong(),
+    };
+    let base = base.border_color(rim);
+    match (enabled, look) {
+        (true, Look::Primary) => base
+            .bg(theme::accent())
             .text_color(theme::ink_light())
-            .border_1()
-            .border_color(theme::rim_lit())
             .cursor_pointer()
             .hover(|s| s.bg(theme::accent_hover()))
-            .on_click(on)
-    } else {
-        base.bg(theme::glass_dim()).text_color(theme::muted()).border_1().border_color(theme::rim())
+            .on_click(on),
+        (true, Look::Secondary) => {
+            base.text_color(theme::ink_light()).cursor_pointer().hover(|s| s.bg(theme::hover())).on_click(on)
+        }
+        (false, _) => base.bg(theme::faint()).text_color(theme::muted_light()).border_color(theme::clear()),
     }
 }
 
-/// A pale glass panel.
+/// A panel: one flat surface with a 1px line round it.
 fn panel() -> gpui::Div {
-    div().bg(theme::glass()).border_1().border_color(theme::rim()).rounded_lg().text_color(theme::ink()).shadow_md()
+    div().bg(theme::tile()).border_1().border_color(theme::line()).rounded_md().text_color(theme::ink_light())
 }
 
 impl Launcher {
     fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let entries = Page::ALL.into_iter().map(|p| {
-            let lit = p == self.page;
+            let current = p == self.page;
+            let focused = current && self.show_focus && self.focus == Focus::Pages && self.finder.is_none();
             div()
                 .id(SharedString::from(format!("page-{p:?}")))
                 .px_4()
@@ -431,24 +1241,30 @@ impl Launcher {
                 .rounded_md()
                 .text_size(px(16.))
                 .cursor_pointer()
-                .when(lit, |d| {
-                    d.bg(theme::accent()).border_1().border_color(theme::rim_lit()).font_weight(FontWeight::SEMIBOLD)
-                })
-                .when(!lit, |d| d.hover(|s| s.bg(theme::ring())))
+                .border_2()
+                .border_color(if focused { theme::focus() } else { theme::clear() })
+                .when(current, |d| d.bg(theme::accent()).font_weight(FontWeight::SEMIBOLD))
+                .when(!current, |d| d.hover(|s| s.bg(theme::hover())))
                 .child(p.title())
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    this.page = p;
+                    this.show_focus = false;
+                    this.go_to_page(p);
+                    this.focus = this.first_focus();
                     cx.notify();
                 }))
         });
         div()
             .w(px(210.))
             .h_full()
+            .flex_none()
             .flex()
             .flex_col()
             .gap_2()
             .px_4()
             .pt_6()
+            .bg(theme::column())
+            .border_r_1()
+            .border_color(theme::line())
             .child(
                 div()
                     .flex()
@@ -463,383 +1279,851 @@ impl Launcher {
                     ),
             )
             .children(entries)
+            .child(div().flex_1())
+            .children(self.pad_input.then(|| {
+                div()
+                    .px_3()
+                    .mb_2()
+                    .flex()
+                    .flex_col()
+                    .text_size(px(12.))
+                    .text_color(theme::muted_light())
+                    .child("A  choose")
+                    .child("B  back")
+                    .child("L1 / R1  pages")
+            }))
+            .child(self.repo_link(cx))
+            .child(
+                div()
+                    .px_3()
+                    .mb_3()
+                    .text_size(px(11.))
+                    .text_color(theme::muted_light())
+                    .child(format!("version {}", crate::version())),
+            )
     }
 
-    fn title_bar(&self) -> impl IntoElement {
+    /// The repository's quiet link at the foot of the column.
+    fn repo_link(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let focused = self.show_focus && self.focus == Focus::RepoLink && self.finder.is_none();
+        div()
+            .id("repo-link")
+            .mb_1()
+            .px_3()
+            .py_1p5()
+            .rounded_md()
+            .flex()
+            .flex_col()
+            .cursor_pointer()
+            .border_2()
+            .border_color(if focused { theme::focus() } else { theme::clear() })
+            .hover(|s| s.bg(theme::hover()))
+            .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("GitHub"))
+            .child(div().text_size(px(12.)).text_color(theme::muted_light()).child("Toyz/piney_apples"))
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                this.show_focus = false;
+                cx.open_url(report::REPO);
+            }))
+    }
+
+    fn title_bar(&self) -> AnyElement {
         div()
             .flex()
             .flex_col()
             .gap_1()
-            .pt_6()
+            .pt_5()
             .pb_3()
             .child(div().text_size(px(30.)).font_weight(FontWeight::SEMIBOLD).child(self.page.title()))
-            .child(div().h(px(2.)).w(px(320.)).bg(linear_gradient(
-                90.,
-                linear_color_stop(theme::rim_lit(), 0.),
-                linear_color_stop(theme::ring(), 1.),
-            )))
+            .into_any_element()
     }
 
-    fn banner_view(&self) -> Option<AnyElement> {
-        let b = self.banner.as_ref()?;
-        let mark = match b.tone {
-            Tone::Good => theme::good(),
-            Tone::Note => theme::accent(),
-            Tone::Bad => theme::bad(),
+    fn block_view(&self, b: Block, cx: &mut Context<Self>) -> AnyElement {
+        match b {
+            Block::Playing => self.playing_view(),
+            Block::Top => self.top_view(cx),
+            Block::Intro => self.intro_view(cx),
+            Block::Banner => self.banner_view(),
+            Block::Volume(v) => self.volume_row(v, cx),
+            Block::SettingsNote => self.settings_note(),
+            Block::Option(i) => self.option_row(Target::Option(i), cx),
+            Block::DiscSpeed => self.option_row(Target::DiscSpeed, cx),
+            Block::Saves => self.saves_view(cx),
+            Block::SavesMove => self.saves_move_view(cx),
+            Block::Report => self.report_view(cx),
+            Block::Links => self.links_view(cx),
+            Block::LogTail => self.log_tail_view(),
+            Block::Unwritable => self.unwritable_view(),
+        }
+    }
+
+    /// A button for target `t`, clicked as the pad chooses it.
+    fn target_button(
+        &self,
+        t: Target,
+        label: impl Into<SharedString>,
+        enabled: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        self.looked_button(t, label, Look::Primary, enabled, cx)
+    }
+
+    fn looked_button(
+        &self,
+        t: Target,
+        label: impl Into<SharedString>,
+        look: Look,
+        enabled: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let on = cx.listener(move |this, _: &ClickEvent, window, cx| this.activate(t, false, window, cx));
+        styled_button(SharedString::from(format!("{t:?}")), label, look, enabled, self.lit(t), on).into_any_element()
+    }
+
+    fn banner_view(&self) -> AnyElement {
+        let Some(b) = &self.banner else { return div().into_any_element() };
+        banner_line(b)
+    }
+
+    fn playing_view(&self) -> AnyElement {
+        let what = match &self.game {
+            Some(Game::Ours(p)) => format!("Playing {}.", playing_name(p.volume)),
+            _ => "A game started earlier is still running.".to_string(),
         };
-        Some(
-            panel()
+        banner_line(&Banner {
+            tone: Tone::Good,
+            text: format!(
+                "{what} Play, the build and Settings wait until it closes; closing this window leaves it running."
+            ),
+        })
+    }
+
+    fn intro_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_4()
+            .child(
+                div()
+                    .min_w_0()
+                    .text_size(px(15.))
+                    .text_color(theme::muted_light())
+                    .child("Drop your North American .hack disc images (.iso) here, or add them."),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .gap_2()
+                    .children(
+                        (!game_mode())
+                            .then(|| self.looked_button(Target::FindDiscs, "Scan a folder", Look::Secondary, true, cx)),
+                    )
+                    .child(self.target_button(
+                        Target::AddDiscs,
+                        if game_mode() { "Find discs" } else { "Add discs" },
+                        true,
+                        cx,
+                    )),
+            )
+            .into_any_element()
+    }
+
+    /// The panel above the rows: the one build with its bar, step and
+    /// Cancel; a failure with Try again; discs not built yet; else
+    /// Play .hack//.
+    fn top_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        match self.top() {
+            Some(Top::PlayAll) => self.play_all_view(cx),
+            Some(Top::Building) => self.building_view(cx),
+            Some(Top::Failed) => self.failed_view(cx),
+            Some(Top::NotBuilt) => self.not_built_view(cx),
+            None => div().into_any_element(),
+        }
+    }
+
+    /// The panel's frame: a strip of the volumes' colours (lit where `lit`
+    /// says), a title and a line on the left, its buttons on the right.
+    fn top_panel(
+        &self,
+        lit: impl Fn(Volume) -> bool,
+        focused: bool,
+        left: impl IntoElement,
+        right: impl IntoElement,
+    ) -> AnyElement {
+        let stops =
+            Volume::ALL.map(|v| div().h(px(4.)).flex_1().bg(if lit(v) { theme::volume(v) } else { theme::faint() }));
+        panel()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .border_2()
+            .border_color(if focused { theme::focus() } else { theme::line() })
+            .child(div().flex().gap_1().children(stops))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_4()
+                    .px_5()
+                    .py(px(9.))
+                    .child(div().flex().flex_col().flex_1().min_w_0().child(left))
+                    .child(div().flex().flex_none().gap_2().child(right)),
+            )
+            .into_any_element()
+    }
+
+    fn building_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let Some(job) = &self.job else { return div().into_any_element() };
+        let snap = job.snapshot();
+        let part: Vec<Volume> = Volume::ALL.into_iter().filter(|&v| self.building(v)).collect();
+        let overall = part.iter().map(|&v| snap.discs[v as usize].fraction()).sum::<f32>() / part.len().max(1) as f32;
+        // The disc being worked on: the last one started and not done.
+        let now = part
+            .iter()
+            .rev()
+            .find(|&&v| snap.discs[v as usize].step.is_some() && snap.discs[v as usize].fraction() < 1.0)
+            .map(|&v| format!("{}: {}", v.name(), snap.discs[v as usize].text()))
+            .unwrap_or_else(|| "Starting".to_string());
+        let title = match self.job_kind {
+            JobKind::Discs => "Building the game from your discs",
+            JobKind::Update => "Updating the game data",
+        };
+        let left = div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).child(title))
+            .child(
+                div()
+                    .h(px(6.))
+                    .w_full()
+                    .rounded_sm()
+                    .bg(theme::faint())
+                    .child(div().h_full().rounded_sm().w(relative(overall)).bg(theme::accent())),
+            )
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(theme::muted_light())
+                    .truncate()
+                    .child(format!("{:.0}%  {now}", 100.0 * overall)),
+            );
+        let cancel = self.looked_button(Target::Cancel, "Cancel", Look::Secondary, true, cx);
+        self.top_panel(|v| part.contains(&v), self.lit(Target::Cancel), left, cancel)
+    }
+
+    fn failed_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let why = self.failed.as_ref().map(|(e, _)| e.clone()).unwrap_or_default();
+        let left = div()
+            .flex()
+            .flex_col()
+            .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).child("The build stopped"))
+            .child(div().text_size(px(13.)).text_color(theme::muted_light()).child(shown_path(Path::new(&why))));
+        let right = div()
+            .flex()
+            .gap_2()
+            .child(self.looked_button(Target::FailedLogs, "Open log", Look::Secondary, true, cx))
+            .child(self.target_button(Target::TryAgain, "Try again", !self.busy(), cx));
+        let focused = self.lit(Target::TryAgain) || self.lit(Target::FailedLogs);
+        self.top_panel(|v| self.library.state(v) == State::Ready, focused, left, right)
+    }
+
+    fn not_built_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let names: Vec<&str> = Volume::ALL
+            .into_iter()
+            .filter(|&v| matches!(self.library.state(v), State::ReadyToBuild | State::NeedsRebuild(_)))
+            .map(Volume::name)
+            .collect();
+        let left = div()
+            .flex()
+            .flex_col()
+            .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).child("Not built yet"))
+            .child(
+                div()
+                    .text_size(px(13.))
+                    .text_color(theme::muted_light())
+                    .child(format!("{}. One shared copy of the game holds all four parts.", names.join(", "))),
+            );
+        let build = self.target_button(Target::TryAgain, "Build", !self.busy(), cx);
+        self.top_panel(|v| self.library.state(v) == State::Ready, self.lit(Target::TryAgain), left, build)
+    }
+
+    fn play_all_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let all = self.library.ready() == 4;
+        let lit = self.lit(Target::PlayAll);
+        let left = div()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .text_size(px(if all { 26. } else { 20. }))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child("Play .hack//"),
+            )
+            .child(
+                div().text_size(px(13.)).text_color(theme::muted_light()).child("Pick a part in the game's own menu."),
+            );
+        let play = button(
+            "play-all",
+            "Play",
+            !self.busy(),
+            lit,
+            cx.listener(|this, _: &ClickEvent, window, cx| this.activate(Target::PlayAll, false, window, cx)),
+        )
+        .when(all, |b| b.px_8().py_2p5().text_size(px(19.)));
+        self.top_panel(|v| self.library.state(v) == State::Ready, lit, left, play)
+    }
+
+    fn volume_row(&self, v: Volume, cx: &mut Context<Self>) -> AnyElement {
+        let state = self.library.state(v);
+        let disc = self.library.disc(v);
+        let accent = theme::volume(v);
+        let building = self.building(v);
+        let playing = matches!(&self.game, Some(Game::Ours(p)) if p.volume == Some(v));
+        let lit = self.lit(Target::Volume(v));
+        let ready = state == State::Ready && !building;
+        let quiet = state == State::NoDisc && !building;
+        let detail = match disc.map(|d| (&d.check, &d.path)) {
+            Some((Check::Found(id), path)) => format!("{} - {}", id.boot, file_name(path)),
+            Some((Check::Moved, path)) => format!("{} - not found: {}", v.executable(), file_name(path)),
+            Some((Check::Changed(m), _)) => m.clone(),
+            None if self.library.is_built(v) => format!("{} - in the game", v.executable()),
+            None => v.executable().to_string(),
+        };
+        // The state in words where it needs saying: built is said by the
+        // lit bar and Play; the build's progress is in the panel above.
+        let said = if playing {
+            Some(("Playing".to_string(), theme::good()))
+        } else if building {
+            Some(("Building".to_string(), accent))
+        } else if ready {
+            None
+        } else {
+            Some((state_text(&state).to_string(), state_tone(&state)))
+        };
+        let pill = said.map(|(text, mark)| {
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap_1p5()
+                .px_2()
+                .rounded_sm()
+                .bg(gpui::Rgba { a: 0.16, ..mark })
+                .child(div().size(px(7.)).rounded_full().bg(mark))
+                .child(div().text_size(px(12.)).text_color(theme::ink_light()).child(text))
+        });
+        let action = self.row_action(v).map(|(a, enabled)| {
+            let look = match a {
+                RowAction::Play => Look::Primary,
+                RowAction::Add(_) => Look::Secondary,
+            };
+            styled_button(
+                SharedString::from(format!("row-{}", v.number())),
+                a.label(),
+                look,
+                enabled,
+                lit,
+                cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    this.activate(Target::Volume(v), false, window, cx)
+                }),
+            )
+        });
+        // A missing volume is quieter: its art and words dimmed, its
+        // action at full strength.
+        let dim = if quiet { 0.45 } else { 1.0 };
+        div()
+            .id(SharedString::from(format!("vol-{}", v.number())))
+            .flex()
+            .items_center()
+            .h(px(86.))
+            .rounded_md()
+            .overflow_hidden()
+            .bg(theme::tile())
+            .border_2()
+            .border_color(if lit { theme::focus() } else { theme::line() })
+            .child(
+                div()
+                    .w(px(128.))
+                    .h_full()
+                    .flex_none()
+                    .overflow_hidden()
+                    .opacity(dim)
+                    .border_r_1()
+                    .border_color(theme::line())
+                    .child(motif(v)),
+            )
+            // The bar is fully lit for a volume ready to play.
+            .child(
+                div()
+                    .w(px(if ready { 5. } else { 3. }))
+                    .h_full()
+                    .flex_none()
+                    .bg(accent)
+                    .when(!ready, |d| d.opacity(0.35)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .px_5()
+                    .flex()
+                    .flex_col()
+                    .opacity(dim)
+                    .child(
+                        div()
+                            .flex()
+                            .items_baseline()
+                            .gap_3()
+                            .child(
+                                div()
+                                    .text_size(px(12.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(accent)
+                                    .child(format!("VOL. {}", v.number())),
+                            )
+                            .child(div().text_size(px(26.)).font_weight(FontWeight::SEMIBOLD).child(v.name())),
+                    )
+                    .child(div().flex().items_center().gap_3().min_w_0().children(pill).child(
+                        div().min_w_0().text_size(px(12.)).text_color(theme::muted_light()).truncate().child(detail),
+                    )),
+            )
+            .child(div().flex_none().pr_5().pl_2().flex().justify_end().children(action))
+            .into_any_element()
+    }
+
+    fn settings_note(&self) -> AnyElement {
+        let text = if self.game.is_some() {
+            "Close the game to change these; it keeps its own copy while it runs.".to_string()
+        } else {
+            format!(
+                "The game's options, kept for all four parts in {}. The in-game Option menu changes the same file. With a pad, left and right change the value.",
+                file_name(&self.options.path)
+            )
+        };
+        div().text_size(px(14.)).text_color(theme::muted_light()).child(text).into_any_element()
+    }
+
+    fn option_row(&self, t: Target, cx: &mut Context<Self>) -> AnyElement {
+        let free = self.game.is_none();
+        let (label, value) = match t {
+            Target::Option(i) => (ROWS[i].label, ROWS[i].show(self.options.values.get(ROWS[i].key).unwrap_or(0))),
+            _ => ("Loading time between areas", self.options.disc_speed_text()),
+        };
+        let lit = self.lit(t);
+        let step = |up: bool, cx: &mut Context<Self>| {
+            button(
+                SharedString::from(format!("{t:?}-{up}")),
+                if up { ">" } else { "<" },
+                free,
+                false,
+                cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.show_focus = false;
+                    this.focus = Focus::On(t);
+                    this.change_option(t, up);
+                    cx.notify();
+                }),
+            )
+            .py_0()
+            .px_3()
+        };
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .px_4()
+            .py(px(2.))
+            .rounded_md()
+            .bg(theme::tile())
+            .border_2()
+            .border_color(if lit { theme::focus() } else { theme::clear() })
+            .child(div().text_size(px(15.)).child(label))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(step(false, cx))
+                    .child(div().w(px(130.)).flex().justify_center().text_size(px(15.)).child(value))
+                    .child(step(true, cx)),
+            )
+            .into_any_element()
+    }
+
+    fn saves_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let free = self.game.is_none();
+        let which = if self.config.save_folder.is_some() { "chosen by you" } else { "the default, in the data folder" };
+        panel()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_4()
+            .px_4()
+            .py_2()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .text_size(px(15.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(format!("Save folder ({which})")),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .text_color(theme::muted_light())
+                            .truncate()
+                            .child(shown_path(&self.card())),
+                    )
+                    .children(game_mode().then(|| {
+                        div()
+                            .text_size(px(13.))
+                            .text_color(theme::muted_light())
+                            .child("To choose another folder, open piney apples in Desktop Mode.")
+                    })),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .gap_2()
+                    .children((!game_mode()).then(|| self.target_button(Target::ChangeSaves, "Change", free, cx)))
+                    .children((!game_mode()).then(|| self.target_button(Target::OpenSaves, "Open", true, cx)))
+                    .child(self.target_button(
+                        Target::ResetSaves,
+                        "Reset to default",
+                        free && self.config.save_folder.is_some(),
+                        cx,
+                    )),
+            )
+            .into_any_element()
+    }
+
+    fn saves_move_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let Some(m) = &self.saves_move else { return div().into_any_element() };
+        let to = m.to.clone().unwrap_or_else(|| self.places.memory_card());
+        let (from, to) = (shown_path(&self.card()), shown_path(&to));
+        let (text, buttons) = match m.plan {
+            Plan::OfferCopy => (
+                format!("Your saves are in {from}. Copy them to {to}? The originals stay where they are."),
+                vec![
+                    (Target::CopySaves, "Copy my saves there"),
+                    (Target::UseSaves, "Use it empty"),
+                    (Target::KeepSaves, "Cancel"),
+                ],
+            ),
+            _ => (
+                format!(
+                    "{to} already holds saves, so nothing is copied or overwritten. Your saves in {from} stay there. Play with the saves in {to}?"
+                ),
+                vec![(Target::UseSaves, "Use its saves"), (Target::KeepSaves, "Cancel")],
+            ),
+        };
+        panel()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .px_4()
+            .py_3()
+            .border_color(theme::warn())
+            .child(div().text_size(px(14.)).child(text))
+            .child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .children(buttons.into_iter().map(|(t, label)| self.target_button(t, label, true, cx))),
+            )
+            .into_any_element()
+    }
+
+    fn report_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        panel()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .p_4()
+            .child(div().text_size(px(15.)).child(
+                "A bug report holds the version, your system and graphics card, your discs' ids, the save folder and the last lines of the newest log, with your home folder and user name taken out. Nothing is sent by the program: you read it, then post it yourself.",
+            ))
+            .child(
+                div()
+                    .text_size(px(13.))
+                    .text_color(theme::muted_light())
+                    .truncate()
+                    .child(format!("Data folder: {}", middle_cut(&shown_path(&self.places.root), 90))),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_3()
+                    .child(self.target_button(Target::Copy, "Copy bug report", true, cx))
+                    .child(self.target_button(Target::GitHub, "Report on GitHub", true, cx))
+                    .child(self.target_button(Target::OpenLogs, "Open logs folder", true, cx))
+                    .child(self.target_button(Target::OpenData, "Open data folder", true, cx)),
+            )
+            .into_any_element()
+    }
+
+    fn links_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        panel()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_4()
+            .px_4()
+            .py_2()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .min_w_0()
+                    .child(
+                        div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child("Toyz/piney_apples on GitHub"),
+                    )
+                    .child(
+                        div().text_size(px(13.)).text_color(theme::muted_light()).child(
+                            "New versions are on the Releases page. Nothing is checked or fetched by the program.",
+                        ),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .gap_2()
+                    .child(self.looked_button(Target::Repo, "Repository", Look::Secondary, true, cx))
+                    .child(self.looked_button(Target::Releases, "Releases", Look::Secondary, true, cx))
+                    .child(self.looked_button(Target::Issues, "Issues", Look::Secondary, true, cx)),
+            )
+            .into_any_element()
+    }
+
+    fn log_tail_view(&self) -> AnyElement {
+        let facts = self.facts();
+        let tail = facts.log_tail[facts.log_tail.len().saturating_sub(SHOWN_LINES)..].to_vec();
+        let (home, user) = report::who();
+        panel()
+            .flex()
+            .flex_col()
+            .p_4()
+            .gap_1()
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(if facts.log_name.is_empty() {
+                "No log yet".to_string()
+            } else {
+                format!("The end of {}", facts.log_name)
+            }))
+            .children(tail.into_iter().map(|l| {
+                let l = report::scrub(&l, home.as_deref(), user.as_deref());
+                div().text_size(px(12.)).text_color(theme::muted_light()).whitespace_nowrap().truncate().child(l)
+            }))
+            .into_any_element()
+    }
+
+    fn unwritable_view(&self) -> AnyElement {
+        let why = self.unwritable.clone().unwrap_or_default();
+        let dir = self.places.root.parent().map(Path::to_path_buf).unwrap_or_default();
+        panel().p_6().flex().flex_col().gap_3().max_w(px(640.)).child(
+            div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).child("piney apples cannot write beside itself"),
+        ).child(div().text_size(px(15.)).child(format!(
+            "It keeps the game it builds, your saves, settings and logs in a folder next to the program, and {} cannot be written to ({why}).",
+            shown_path(&dir)
+        ))).child(div().text_size(px(15.)).child(
+            "Move the program to a folder you can write to, such as one in your home or Documents folder, and start it again.",
+        ))
+        .into_any_element()
+    }
+
+    /// The Deck's found discs, over the window.
+    fn finder_view(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let list = self.finder.as_ref()?;
+        let given = |p: &Path| {
+            let real = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+            Volume::ALL.iter().any(|&v| self.library.disc(v).is_some_and(|d| d.path == real))
+        };
+        let lines = list.found.iter().enumerate().map(|(i, f)| {
+            let chosen = i == list.chosen;
+            let added = given(&f.path);
+            div()
+                .id(SharedString::from(format!("found-{i}")))
                 .flex()
                 .items_center()
                 .gap_3()
-                .px_4()
-                .py_2()
-                .child(div().w(px(6.)).h(px(22.)).rounded_sm().bg(mark))
-                .child(div().text_size(px(15.)).child(b.text.clone()))
+                .px_3()
+                .py_1p5()
+                .rounded_md()
+                .cursor_pointer()
+                .border_2()
+                .border_color(if chosen { theme::focus() } else { theme::clear() })
+                .when(chosen, |d| d.bg(theme::hover()))
+                .hover(|s| s.bg(theme::hover()))
+                .child(div().w(px(4.)).h(px(28.)).flex_none().bg(theme::volume(f.id.volume)))
+                .child(
+                    div()
+                        .w(px(130.))
+                        .flex_none()
+                        .text_size(px(16.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(f.id.volume.name()),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_size(px(13.))
+                        .text_color(theme::muted_light())
+                        .truncate()
+                        .child(format!("{}  {:.1} GB  {}", f.id.boot, f.id.size as f64 / 1e9, shown_path(&f.path))),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .text_size(px(13.))
+                        .text_color(if added { theme::good() } else { theme::muted_light() })
+                        .child(if added { "Added" } else { "A to add" }),
+                )
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.finder_add(i, cx);
+                    cx.notify();
+                }))
+        });
+        let looked: Vec<String> = list.looked.iter().map(|p| shown_path(p)).collect();
+        let empty = list.found.is_empty().then(|| {
+            div().flex().flex_col().gap_2().text_size(px(14.)).child("No .hack disc images were found.").child(
+                div().text_color(theme::muted_light()).child(format!(
+                    "Looked in: {}. In Desktop Mode, copy your .iso files to Downloads or an SD card, then come back.",
+                    looked.join(", ")
+                )),
+            )
+        });
+        let close = cx.listener(|this, _: &ClickEvent, _, cx| {
+            this.finder = None;
+            cx.notify();
+        });
+        Some(
+            div()
+                .absolute()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(theme::scrim())
+                .child(
+                    panel()
+                        .w(relative(0.82))
+                        .max_w(px(920.))
+                        .h(relative(0.8))
+                        .flex()
+                        .flex_col()
+                        .gap_3()
+                        .p_5()
+                        .child(div().text_size(px(22.)).font_weight(FontWeight::SEMIBOLD).child("Find discs"))
+                        .child(
+                            div()
+                                .text_size(px(13.))
+                                .text_color(theme::muted_light())
+                                .child("The .hack discs beside piney apples, in Downloads, Games, your home folder and on SD cards and USB drives."),
+                        )
+                        .child(
+                            div()
+                                .id("found-list")
+                                .flex_1()
+                                .min_h_0()
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .overflow_y_scroll()
+                                .track_scroll(&self.list_scroll)
+                                .children(lines)
+                                .children(empty),
+                        )
+                        .children(self.banner.as_ref().map(banner_line))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .gap_3()
+                                .child(div().text_size(px(12.)).text_color(theme::muted_light()).child("A  add     B  close"))
+                                .child(button("found-close", "Close", true, false, close)),
+                        ),
+                )
                 .into_any_element(),
         )
     }
 
-    fn library_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let busy = self.job.is_some() || self.playing.is_some();
-        let intro = div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap_4()
-            .child(
-                div()
-                    .text_size(px(15.))
-                    .text_color(theme::muted_light())
-                    .child("Drop your North American .hack disc images (.iso) on this window, or add them here."),
-            )
-            .child(button(
-                "add-discs",
-                "Add discs",
-                true,
-                cx.listener(|this, _: &ClickEvent, _, cx| this.pick_discs(cx)),
-            ));
-        let strip = self.job.as_ref().map(|j| {
-            let s = j.snapshot();
-            panel()
+    /// Asked when the window closes during a build.
+    fn closing_view(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let closing = self.closing?;
+        let (text, buttons) = match closing {
+            Closing::Asking => (
+                "A build is running. Close now and it is cancelled; the game stays as it was before the build.",
+                vec![
+                    (Target::KeepBuilding, "Keep building", Look::Primary),
+                    (Target::StopAndClose, "Cancel the build and close", Look::Secondary),
+                ],
+            ),
+            Closing::Stopping => ("Stopping the build, then closing...", vec![]),
+        };
+        Some(
+            div()
+                .absolute()
+                .size_full()
                 .flex()
                 .items_center()
-                .justify_between()
-                .gap_4()
-                .px_4()
-                .py_2()
+                .justify_center()
+                .bg(theme::scrim())
                 .child(
-                    div()
+                    panel()
+                        .max_w(px(560.))
+                        .p_5()
                         .flex()
                         .flex_col()
-                        .child(div().font_weight(FontWeight::SEMIBOLD).child("Building the game from your discs"))
-                        .child(div().text_size(px(12.)).text_color(theme::muted()).truncate().child(s.line)),
-                )
-                .child(button(
-                    "cancel",
-                    "Cancel",
-                    true,
-                    cx.listener(|this, _: &ClickEvent, _, _| {
-                        if let Some(j) = &this.job {
-                            j.cancel();
-                        }
-                    }),
-                ))
-        });
-        let failed = self.failed.as_ref().map(|(_, log)| {
-            let dir = self.places.logs();
-            panel()
-                .flex()
-                .items_center()
-                .justify_between()
-                .px_4()
-                .py_2()
-                .child(div().text_size(px(14.)).child(format!("The build's log is kept: {}", file_name(log))))
-                .child(button("open-logs-failed", "Open logs folder", true, move |_, _, cx| open_folder(&dir, cx)))
-        });
-        let progress = self.job.as_ref().map(|j| j.snapshot().discs);
-        let cards: Vec<AnyElement> =
-            Volume::ALL.into_iter().map(|v| self.card(v, progress.map(|p| p[v as usize]), busy, cx)).collect();
-        div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(intro)
-            .children(self.banner_view())
-            .children(strip)
-            .children(failed)
-            .child(div().flex().flex_wrap().gap_4().children(cards))
-    }
-
-    fn card(&self, v: Volume, progress: Option<job::DiscProgress>, busy: bool, cx: &mut Context<Self>) -> AnyElement {
-        let state = self.library.state(v);
-        let disc = self.library.disc(v);
-        let found = matches!(disc.map(|d| &d.check), Some(Check::Found(_)));
-        let building = progress.is_some() && (found || self.library.is_built(v));
-        let label = if building { "Building" } else { state_text(&state) };
-        let tone = if building { theme::accent() } else { state_tone(&state) };
-        let detail = match disc.map(|d| (&d.check, &d.path)) {
-            Some((Check::Found(id), path)) => format!("{} - {}", id.boot, file_name(path)),
-            Some((Check::Moved, path)) => format!("Not found: {}", path.display()),
-            Some((Check::Changed(m), _)) => m.clone(),
-            None if self.library.is_built(v) => "In the game; no disc image remembered".into(),
-            None => v.executable().to_string(),
-        };
-        let playing = self.playing.as_ref().is_some_and(|p| p.volume == v);
-        let action: AnyElement = if playing {
-            div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child("Playing").into_any_element()
-        } else {
-            match &state {
-                State::Ready => button(
-                    SharedString::from(format!("play-{}", v.number())),
-                    "Play",
-                    !busy,
-                    cx.listener(move |this, _: &ClickEvent, _, cx| this.play(v, cx)),
+                        .gap_4()
+                        .child(div().text_size(px(18.)).font_weight(FontWeight::SEMIBOLD).child("Close piney apples?"))
+                        .child(div().text_size(px(14.)).child(text))
+                        .child(div().flex().gap_2().children(
+                            buttons.into_iter().map(|(t, label, look)| self.looked_button(t, label, look, true, cx)),
+                        )),
                 )
                 .into_any_element(),
-                State::ReadyToBuild | State::NeedsRebuild(_) => button(
-                    SharedString::from(format!("build-{}", v.number())),
-                    "Build",
-                    !busy,
-                    cx.listener(|this, _: &ClickEvent, _, cx| {
-                        let inputs = this.library.build_inputs();
-                        this.start_build(inputs);
-                        cx.notify();
-                    }),
-                )
-                .into_any_element(),
-                State::Moved(_) | State::NoDisc | State::WantsInfection => button(
-                    SharedString::from(format!("locate-{}", v.number())),
-                    if matches!(state, State::Moved(_)) { "Point at the disc" } else { "Add disc" },
-                    !busy,
-                    cx.listener(|this, _: &ClickEvent, _, cx| this.pick_discs(cx)),
-                )
-                .into_any_element(),
-            }
-        };
-        let bar = progress.filter(|_| building).map(|p| {
-            div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(
-                    div()
-                        .h(px(8.))
-                        .w_full()
-                        .rounded_sm()
-                        .bg(theme::glass_dim())
-                        .child(div().h_full().rounded_sm().w(relative(p.fraction())).bg(theme::accent())),
-                )
-                .child(div().text_size(px(12.)).text_color(theme::muted()).child(p.text()))
-        });
-        panel()
-            .flex_1()
-            .min_w(px(190.))
-            .h(px(250.))
-            .p_4()
-            .flex()
-            .flex_col()
-            .justify_between()
-            .when(state == State::Ready, |d| d.border_color(theme::rim_lit()))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        div()
-                            .flex()
-                            .justify_between()
-                            .items_center()
-                            .child(
-                                div()
-                                    .text_size(px(13.))
-                                    .text_color(theme::muted())
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(format!("VOL. {}", v.number())),
-                            )
-                            .child(
-                                div()
-                                    .px_2()
-                                    .rounded_sm()
-                                    .bg(tone)
-                                    .text_color(theme::ink_light())
-                                    .text_size(px(11.))
-                                    .child(label),
-                            ),
-                    )
-                    .child(div().text_size(px(28.)).font_weight(FontWeight::SEMIBOLD).child(v.name()))
-                    .child(div().text_size(px(12.)).text_color(theme::muted()).child(detail)),
-            )
-            .children(bar)
-            .child(div().flex().child(action))
-            .into_any_element()
+        )
     }
+}
 
-    fn settings_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let locked = self.playing.is_some();
-        let row = |id: String, label: &'static str, value: String, down: AnyElement, up: AnyElement| {
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .py_1()
-                .border_b_1()
-                .border_color(theme::glass_dim())
-                .id(SharedString::from(id))
-                .child(div().text_size(px(15.)).child(label))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .child(down)
-                        .child(div().w(px(130.)).flex().justify_center().text_size(px(15.)).child(value))
-                        .child(up),
-                )
-        };
-        let rows = ROWS.iter().enumerate().map(|(i, r)| {
-            let v = self.options.values.get(r.key).unwrap_or(0);
-            let step = |up: bool| {
-                button(
-                    SharedString::from(format!("opt-{i}-{up}")),
-                    if up { ">" } else { "<" },
-                    !locked,
-                    cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        this.options.step(&ROWS[i], up);
-                        cx.notify();
-                    }),
-                )
-                .into_any_element()
-            };
-            row(format!("row-{i}"), r.label, r.show(v), step(false), step(true))
-        });
-        let speed = |up: bool| {
-            button(
-                SharedString::from(format!("speed-{up}")),
-                if up { ">" } else { "<" },
-                !locked,
-                cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    this.options.step_disc_speed(up);
-                    cx.notify();
-                }),
-            )
-            .into_any_element()
-        };
-        let disc = row(
-            "row-disc".into(),
-            "Loading time between areas",
-            self.options.disc_speed_text(),
-            speed(false),
-            speed(true),
-        );
-        div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(div().text_size(px(14.)).text_color(theme::muted_light()).child(if locked {
-                "Close the game to change these; it keeps its own copy while it runs.".to_string()
-            } else {
-                format!(
-                    "The game's options, kept for all four parts in {}. The in-game Option menu changes the same file.",
-                    file_name(&self.options.path)
-                )
-            }))
-            .child(panel().flex().flex_col().px_4().py_2().children(rows).child(disc))
+/// `s` cut to `max` characters by taking out its middle, so both its start
+/// and its end (the folder's name) show.
+fn middle_cut(s: &str, max: usize) -> String {
+    let n = s.chars().count();
+    if n <= max {
+        return s.to_string();
     }
+    let keep = max.saturating_sub(3);
+    let head: String = s.chars().take(keep / 2).collect();
+    let tail: String = s.chars().skip(n - (keep - keep / 2)).collect();
+    format!("{head}...{tail}")
+}
 
-    fn help_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let logs_dir = self.places.logs();
-        let data_dir = self.places.root.clone();
-        let facts = self.facts();
-        let tail = facts.log_tail[facts.log_tail.len().saturating_sub(SHOWN_LINES)..].to_vec();
-        let copy = cx.listener(|this, _: &ClickEvent, _, cx| {
-            let text = this.report_text();
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
-            this.banner = Some(Banner { tone: Tone::Good, text: "The bug report is on the clipboard.".into() });
-            cx.notify();
-        });
-        let github = cx.listener(|this, _: &ClickEvent, _, cx| {
-            let url = report::issue_url("", &this.report_text());
-            cx.open_url(&url);
-        });
-        div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .children(self.banner_view())
-            .child(
-                panel()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .p_4()
-                    .child(div().text_size(px(15.)).child(
-                        "A bug report holds the version, your system and graphics card, your discs' ids and the last lines of the newest log, with your home folder and user name taken out. Nothing is sent by the program: you read it, then post it yourself.",
-                    ))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap_3()
-                            .child(button("copy-report", "Copy bug report", true, copy))
-                            .child(button("github", "Report on GitHub", true, github))
-                            .child(button("open-logs", "Open logs folder", true, move |_, _, cx| {
-                                open_folder(&logs_dir, cx)
-                            }))
-                            .child(button("open-data", "Open data folder", true, move |_, _, cx| {
-                                open_folder(&data_dir, cx)
-                            })),
-                    ),
-            )
-            .child(
-                panel()
-                    .flex()
-                    .flex_col()
-                    .p_4()
-                    .gap_1()
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(if facts.log_name.is_empty() {
-                        "No log yet".to_string()
-                    } else {
-                        format!("The end of {}", facts.log_name)
-                    }))
-                    .children(tail.into_iter().map(|l| {
-                        div().text_size(px(12.)).text_color(theme::muted()).whitespace_nowrap().truncate().child(l)
-                    })),
-            )
-    }
-
-    fn unwritable_page(&self, why: &str) -> impl IntoElement {
-        let dir = self.places.root.parent().map(Path::to_path_buf).unwrap_or_default();
-        panel().p_6().flex().flex_col().gap_3().w(px(640.)).child(
-            div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).child("piney apples cannot write beside itself"),
-        ).child(div().text_size(px(15.)).child(format!(
-            "It keeps the game it builds, your saves, settings and logs in a folder next to the program, and {} cannot be written to ({why}).",
-            dir.display()
-        ))).child(div().text_size(px(15.)).child(
-            "Move the program to a folder you can write to, such as one in your home or Documents folder, and start it again.",
-        ))
-    }
-
-    fn back_bar(&self) -> impl IntoElement {
-        let status = match (&self.playing, &self.job) {
-            (Some(p), _) => format!("Playing {}", p.volume.name()),
-            (None, Some(_)) => "Building".to_string(),
-            _ => "Ready".to_string(),
-        };
-        div()
-            .w_full()
-            .h(px(30.))
-            .px_4()
-            .flex()
-            .items_center()
-            .justify_between()
-            .bg(theme::bar())
-            .text_size(px(12.))
-            .text_color(theme::muted_light())
-            .child(status)
-            .child(format!("piney apples {} - {}", crate::version(), self.places.root.display()))
-    }
+fn banner_line(b: &Banner) -> AnyElement {
+    let mark = match b.tone {
+        Tone::Good => theme::good(),
+        Tone::Note => theme::accent(),
+        Tone::Bad => theme::bad(),
+    };
+    panel()
+        .flex()
+        .items_center()
+        .gap_3()
+        .px_4()
+        .py_2()
+        .child(div().w(px(6.)).h(px(22.)).flex_none().rounded_sm().bg(mark))
+        .child(div().text_size(px(15.)).child(b.text.clone()))
+        .into_any_element()
 }
 
 /// The folder shown in the system's file manager (made first if need be).
@@ -849,44 +2133,50 @@ fn open_folder(dir: &Path, cx: &mut App) {
 }
 
 impl Render for Launcher {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let content: AnyElement = match (&self.unwritable, self.page) {
-            (Some(why), _) => self.unwritable_page(why).into_any_element(),
-            (None, Page::Library) => self.library_page(cx).into_any_element(),
-            (None, Page::Settings) => self.settings_page(cx).into_any_element(),
-            (None, Page::Help) => self.help_page(cx).into_any_element(),
-        };
-        // The desktop's tunnel: faint rings behind everything.
-        let rings = [900.0f32, 700.0, 520.0, 360.0].into_iter().map(|d| {
-            div()
-                .absolute()
-                .top(px(330. - d / 2.))
-                .left(px(760. - d / 2.))
-                .size(px(d))
-                .rounded_full()
-                .border_2()
-                .border_color(theme::ring())
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let blocks: Vec<AnyElement> = std::iter::once(self.title_bar())
+            .chain(self.blocks().into_iter().map(|b| self.block_view(b, cx)))
+            .collect();
+        let framed = frame::drawn(window);
+        // The edges resize where the window manager does not.
+        let resizes = framed && cfg!(target_os = "linux");
+        let me = cx.weak_entity();
+        let bar = framed.then(|| {
+            frame::title_bar(window, move |window, cx| {
+                if me.update(cx, |this, cx| this.want_close(cx)).unwrap_or(true) {
+                    window.remove_window();
+                }
+            })
         });
+        let finder = self.finder_view(cx);
+        let closing = self.closing_view(cx);
         div()
             .id("root")
+            .track_focus(&self.keys)
+            .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.key_down(e, window, cx)))
             .size_full()
             .relative()
             .flex()
             .flex_col()
             .font_family(theme::FONT)
             .text_color(theme::ink_light())
-            .bg(linear_gradient(
-                170.,
-                linear_color_stop(theme::field_top(), 0.),
-                linear_color_stop(theme::field_bottom(), 1.),
-            ))
+            .bg(theme::page())
+            .when(framed && !window.is_maximized(), |d| d.border_1().border_color(theme::line_strong()))
+            .when(resizes, |d| {
+                d.child(frame::resize_band()).on_mouse_move(|_, window, _| window.refresh()).on_mouse_down(
+                    MouseButton::Left,
+                    |e, window, _| {
+                        frame::press(e.position, window);
+                    },
+                )
+            })
             .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
                 if this.unwritable.is_none() {
                     this.add_paths(paths.paths().to_vec(), cx);
                 }
             }))
-            .drag_over::<ExternalPaths>(|s, _, _, _| s.border_2().border_color(theme::rim_lit()))
-            .children(rings)
+            .drag_over::<ExternalPaths>(|s, _, _, _| s.border_2().border_color(theme::focus()))
+            .children(bar)
             .child(
                 div().flex().flex_grow().min_h_0().child(self.sidebar(cx)).child(
                     div()
@@ -895,13 +2185,42 @@ impl Render for Launcher {
                         .flex_col()
                         .flex_1()
                         .min_w_0()
+                        .gap(px(if self.page == Page::Settings { 5. } else { 12. }))
                         .px_6()
                         .pb_6()
                         .overflow_y_scroll()
-                        .child(self.title_bar())
-                        .child(content),
+                        .track_scroll(&self.scroll)
+                        .children(blocks),
                 ),
             )
-            .child(self.back_bar())
+            .children(finder)
+            .children(closing)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_pages_in_turn() {
+        assert_eq!(Page::Library.moved(1), Page::Settings);
+        assert_eq!(Page::Help.moved(1), Page::Help);
+        assert_eq!(Page::Library.moved(-1), Page::Library);
+        assert_eq!(Page::Help.moved(-1), Page::Settings);
+    }
+
+    #[test]
+    fn a_long_path_loses_its_middle() {
+        assert_eq!(middle_cut("/short", 10), "/short");
+        let cut = middle_cut("/mnt/data/somewhere/deep/piney-apples/piney-apples-data", 24);
+        assert_eq!(cut, "/mnt/data/...apples-data");
+        assert_eq!(cut.chars().count(), 24);
+    }
+
+    #[test]
+    fn what_is_played() {
+        assert_eq!(playing_name(None), "the four-part selector");
+        assert_eq!(playing_name(Some(Volume::Mut)), "Mutation");
     }
 }

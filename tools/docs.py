@@ -114,7 +114,8 @@ def main() -> int:
     problems = []
     known = {s for s, _, _ in SECTIONS}
     for child in sorted(DOCS.iterdir()):
-        if child.is_dir() and child.name not in known:
+        # A folder of pictures (docs/images) holds no pages to index.
+        if child.is_dir() and child.name not in known and any(child.rglob("*.md")):
             problems.append(
                 f"docs/{child.name}/ is not a section in tools/docs.py - "
                 f"its pages never reach the index"

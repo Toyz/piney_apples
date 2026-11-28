@@ -2,10 +2,10 @@
 //! memory card, the settings, the logs and the launcher's disc list. One
 //! resolver for the game, the builder and the launcher, so the three agree.
 //! The folder is the one a portable program keeps beside itself
-//! ([`use_portable`], piney-apples), else `$PINEY_HOME`, else `piney` in
-//! the platform's data folder (`~/.local/share/piney` on Linux,
-//! `%APPDATA%\piney` on Windows, `~/Library/Application Support/piney` on
-//! macOS). The places inside it are [`Places`]'.
+//! ([`portable`], [`use_portable`]: piney-apples, or its AppImage), else
+//! `$PINEY_HOME`, else `piney` in the platform's data folder
+//! (`~/.local/share/piney`, `%APPDATA%\piney`, or
+//! `~/Library/Application Support/piney`). The places inside are [`Places`]'.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -23,9 +23,34 @@ pub fn use_portable(dir: PathBuf) -> bool {
     PORTABLE.set(dir).is_ok()
 }
 
-/// The portable folder beside the executable at `exe`.
-pub fn portable_beside(exe: &Path) -> Option<PathBuf> {
-    exe.parent().map(|d| d.join(PORTABLE_DIR))
+/// A portable program: the file a player starts, which Play runs again,
+/// and the folder beside it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Portable {
+    /// The executable, or the `.AppImage` file it was mounted from.
+    pub program: PathBuf,
+    /// [`PORTABLE_DIR`] beside `program`.
+    pub root: PathBuf,
+}
+
+/// The portable program whose executable is `exe`.
+pub fn portable(exe: &Path) -> Option<Portable> {
+    portable_with(exe, |k| std::env::var_os(k))
+}
+
+/// [`portable`] with the environment `env` reads. Inside an AppImage the
+/// executable runs from a read-only mount (`$APPDIR`) that goes when the
+/// program ends, so the program is `$APPIMAGE`, the file the player has.
+/// Both must be set and `exe` must be in `$APPDIR`: an AppImage that
+/// starts a plain copy hands its environment down, not its folder.
+fn portable_with(exe: &Path, env: impl Fn(&str) -> Option<OsString>) -> Option<Portable> {
+    let set = |k| env(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let program = match (set("APPIMAGE"), set("APPDIR")) {
+        (Some(image), Some(dir)) if exe.starts_with(&dir) => image,
+        _ => exe.to_path_buf(),
+    };
+    let root = program.parent()?.join(PORTABLE_DIR);
+    Some(Portable { program, root })
 }
 
 /// Whether the folder is portable (piney-apples's), not the platform's.
@@ -115,6 +140,16 @@ impl Places {
     pub fn discs(&self) -> PathBuf {
         self.root.join("discs.txt")
     }
+
+    /// piney-apples's own choices (the save folder).
+    pub fn launcher_config(&self) -> PathBuf {
+        self.root.join("launcher.toml")
+    }
+
+    /// The file a game started by piney-apples keeps locked while it runs.
+    pub fn game_lock(&self) -> PathBuf {
+        self.root.join("playing.lock")
+    }
 }
 
 /// The build piney-build makes when not told where: `game` in [`root`].
@@ -170,11 +205,34 @@ mod tests {
         assert_eq!(p.console_history(), Path::new("/r/console_history.txt"));
         assert_eq!(p.logs(), Path::new("/r/logs"));
         assert_eq!(p.discs(), Path::new("/r/discs.txt"));
+        assert_eq!(p.game_lock(), Path::new("/r/playing.lock"));
+        assert_eq!(p.launcher_config(), Path::new("/r/launcher.toml"));
     }
 
     #[test]
     fn portable_beside_the_program() {
         let exe = Path::new("/games/piney/piney-apples");
-        assert_eq!(portable_beside(exe), Some(PathBuf::from("/games/piney/piney-apples-data")));
+        let want = Portable { program: exe.to_path_buf(), root: PathBuf::from("/games/piney/piney-apples-data") };
+        assert_eq!(portable_with(exe, env(&[])), Some(want.clone()));
+        // An empty $APPIMAGE is none.
+        assert_eq!(portable_with(exe, env(&[("APPIMAGE", ""), ("APPDIR", "/games")])), Some(want));
+    }
+
+    /// In an AppImage the folder is beside the `.AppImage` file, and Play
+    /// runs that file again, not the mounted executable.
+    #[test]
+    fn portable_beside_the_appimage() {
+        let exe = Path::new("/tmp/.mount_pineyAb12/usr/bin/piney-apples");
+        let image = "/home/deck/Downloads/piney-apples-0.1.0-x86_64.AppImage";
+        let both = [("APPIMAGE", image), ("APPDIR", "/tmp/.mount_pineyAb12")];
+        let got = portable_with(exe, env(&both)).unwrap();
+        assert_eq!(got.program, Path::new(image));
+        assert_eq!(got.root, Path::new("/home/deck/Downloads/piney-apples-data"));
+        // A plain copy started from inside another AppImage keeps its own.
+        let plain = Path::new("/games/piney/piney-apples");
+        assert_eq!(portable_with(plain, env(&both)).unwrap().root, Path::new("/games/piney/piney-apples-data"));
+        // $APPIMAGE without $APPDIR is not trusted.
+        let lone = [("APPIMAGE", image)];
+        assert_eq!(portable_with(exe, env(&lone)).unwrap().program, exe);
     }
 }

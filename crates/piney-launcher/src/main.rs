@@ -9,9 +9,14 @@
 #![forbid(unsafe_code)]
 
 mod app;
+mod config;
+mod found;
+mod frame;
 mod job;
 mod library;
 mod logs;
+mod motif;
+mod nav;
 mod options;
 mod report;
 mod theme;
@@ -20,11 +25,15 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
-use gpui::{App, AppContext, Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
+use gpui::{
+    App, AppContext, Application, Bounds, TitlebarOptions, WindowBackgroundAppearance, WindowBounds, WindowDecorations,
+    WindowOptions, point, px, size,
+};
 use piney_data::home::{self, Places};
 use piney_data::volume::Volume;
 
-use crate::job::{BuildJob, Outcome};
+use crate::config::Config;
+use crate::job::{BuildJob, GameLock, Outcome};
 use crate::library::{AutoRebuild, Library};
 
 /// piney-apples's version: the release's tag when CI built it, else the
@@ -39,9 +48,9 @@ piney-apples --add-disc ISO  the disc checked and remembered (repeatable), then 
 piney-apples --page NAME     the window on library, settings or help
 piney-apples --status        each volume's state and whether a rebuild is due
 piney-apples --build         the remembered discs built, the progress printed
-piney-apples --start N [-- GAME ARGS]  volume N (1-4) played as Play does, waited for
+piney-apples --start N [-- GAME ARGS]  volume N (1-4) played as its Play does, waited for
 piney-apples --play ARGS     game mode: the game itself (piney-game's arguments)
-Everything goes in piney-apples-data beside the program.";
+Everything goes in piney-apples-data beside the program (an AppImage: beside the .AppImage file).";
 
 /// What a run is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,15 +111,6 @@ fn parse(args: Vec<String>) -> Result<Run, String> {
     if h.status || h.build || h.start.is_some() { Ok(Run::Headless(h)) } else { Ok(Run::Window { add: h.add, page }) }
 }
 
-/// Whether `root` can be made and written; why not.
-fn writable(root: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
-    let probe = root.join(".write-check");
-    std::fs::write(&probe, b"").map_err(|e| e.to_string())?;
-    let _ = std::fs::remove_file(&probe);
-    Ok(())
-}
-
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let run = match parse(args) {
@@ -120,17 +120,19 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let Some((exe, root)) = std::env::current_exe().ok().and_then(|e| Some((e.clone(), home::portable_beside(&e)?)))
-    else {
+    let Some(home::Portable { program, root }) = std::env::current_exe().ok().and_then(|e| home::portable(&e)) else {
         eprintln!("piney-apples: cannot tell where the program is");
         return ExitCode::FAILURE;
     };
     home::use_portable(root.clone());
     let places = Places::new(root);
     match run {
-        Run::Game(args) => piney_game::run(args),
-        Run::Window { add, page } => window(exe, places, add, page),
-        Run::Headless(h) => headless(&exe, &places, h),
+        Run::Game(args) => {
+            let _lock = GameLock::take(&places);
+            piney_game::run(args)
+        }
+        Run::Window { add, page } => window(program, places, add, page),
+        Run::Headless(h) => headless(&program, &places, h),
         Run::Help => {
             println!("{HELP}");
             ExitCode::SUCCESS
@@ -138,21 +140,36 @@ fn main() -> ExitCode {
     }
 }
 
-fn window(exe: PathBuf, places: Places, add: Vec<PathBuf>, page: app::Page) -> ExitCode {
-    let unwritable = writable(&places.root).err();
+fn window(program: PathBuf, places: Places, add: Vec<PathBuf>, page: app::Page) -> ExitCode {
+    let unwritable = config::writable(&places.root).err();
     Application::new().run(move |cx: &mut App| {
         let font = theme::load_fonts(cx);
         let bounds = Bounds::centered(None, size(px(1180.), px(760.)), cx);
+        // In the Steam Deck's Game Mode the window is the whole screen;
+        // elsewhere a window of its own.
+        let gamescope = found::game_mode();
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions { title: Some("piney apples".into()), ..Default::default() }),
+            window_bounds: Some(if gamescope {
+                WindowBounds::Fullscreen(bounds)
+            } else {
+                WindowBounds::Windowed(bounds)
+            }),
+            // Our own frame (frame.rs): the system's bar made transparent
+            // (Windows, macOS) or left out (Linux, client decorations).
+            titlebar: Some(TitlebarOptions {
+                title: Some("piney apples".into()),
+                appears_transparent: true,
+                traffic_light_position: Some(point(px(12.), px(10.))),
+            }),
+            window_decorations: Some(WindowDecorations::Client),
             window_min_size: Some(size(px(900.), px(600.))),
             app_id: Some("piney-apples".into()),
+            window_background: WindowBackgroundAppearance::Opaque,
             ..Default::default()
         };
-        let opened = cx.open_window(options, |_, cx| {
+        let opened = cx.open_window(options, |window, cx| {
             cx.new(|cx| {
-                let mut l = app::Launcher::new(exe, places, unwritable, cx);
+                let mut l = app::Launcher::new(program, places, unwritable, window, cx);
                 l.show(page);
                 if let Err(e) = font {
                     l.note(&format!("the built-in font: {e}"));
@@ -178,12 +195,16 @@ fn window(exe: PathBuf, places: Places, add: Vec<PathBuf>, page: app::Page) -> E
     ExitCode::SUCCESS
 }
 
-fn headless(exe: &Path, places: &Places, h: Headless) -> ExitCode {
-    if let Err(e) = writable(&places.root) {
+fn headless(program: &Path, places: &Places, h: Headless) -> ExitCode {
+    if let Err(e) = config::writable(&places.root) {
         eprintln!(
             "piney-apples: cannot write {} ({e}); move the program somewhere you can write",
             places.root.display()
         );
+        return ExitCode::FAILURE;
+    }
+    if (h.build || h.start.is_some()) && GameLock::held(places) {
+        eprintln!("piney-apples: a game is running; close it first");
         return ExitCode::FAILURE;
     }
     let mut lib = Library::load(places.clone());
@@ -229,7 +250,8 @@ fn headless(exe: &Path, places: &Places, h: Headless) -> ExitCode {
         lib.reload_build();
     }
     if let Some((v, extra)) = h.start {
-        let mut p = match job::play(exe, places, v, &extra) {
+        let card = Config::load(places).card(places);
+        let mut p = match job::play(program, places, Some(v), &card, &extra) {
             Ok(p) => p,
             Err(e) => {
                 eprintln!("piney-apples: {} could not start: {e}", v.name());
@@ -285,12 +307,12 @@ mod tests {
     #[test]
     fn a_folder_it_cannot_write() {
         let dir = std::env::current_exe().unwrap().with_file_name("piney-launcher-writable-test");
-        assert_eq!(writable(&dir), Ok(()));
+        assert_eq!(config::writable(&dir), Ok(()));
         let _ = std::fs::remove_dir_all(&dir);
         // A file where the folder would be.
         let file = std::env::current_exe().unwrap().with_file_name("piney-launcher-not-a-folder");
         std::fs::write(&file, b"x").unwrap();
-        assert!(writable(&file.join("data")).is_err());
+        assert!(config::writable(&file.join("data")).is_err());
         let _ = std::fs::remove_file(&file);
     }
 }

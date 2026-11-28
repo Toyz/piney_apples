@@ -1,9 +1,10 @@
 //! The two things the launcher starts: a build, on a thread of its own with
 //! its account in a log file and its progress where the window reads it,
-//! and a game, the same executable again in game mode ([`GAME_MODE`]) with
-//! its output in a log file. Nothing else is needed beside the program.
+//! and a game, the same program again in game mode ([`GAME_MODE`]) with
+//! its output in a log file. The game outlives the window: it holds
+//! [`GameLock`] while it runs, so a window opened later sees it too.
 
-use std::fs::File;
+use std::fs::{File, OpenOptions, TryLockError};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -163,24 +164,75 @@ fn panic_text(p: &(dyn std::any::Any + Send)) -> String {
 
 /// A game being played: the child process and its log.
 pub struct Playing {
-    pub volume: Volume,
+    /// The volume, or None for the game's own four-part selector.
+    pub volume: Option<Volume>,
     pub child: Child,
     pub log: PathBuf,
 }
 
-/// The game's arguments for volume `v` of the build in `places`.
-pub fn game_args(places: &Places, v: Volume) -> Vec<String> {
-    vec!["--game".into(), places.build().display().to_string(), "--volume".into(), v.number().to_string()]
+/// The data folder's game lock, held by a game in game mode for as long as
+/// it runs (the lock goes with the process, however it ends). The window
+/// reads it to know a game it did not start, or started before it was
+/// closed and opened again, is still running.
+pub struct GameLock {
+    _file: File,
 }
 
-/// Volume `v` started: `exe` again in game mode, its output into a new
-/// game log; `extra` goes to the game after its own arguments.
-pub fn play(exe: &Path, places: &Places, v: Volume, extra: &[String]) -> std::io::Result<Playing> {
+impl GameLock {
+    /// The lock taken; None when another game holds it or the folder
+    /// cannot be written (the game runs either way).
+    pub fn take(places: &Places) -> Option<GameLock> {
+        let file = open_lock(places)?;
+        file.try_lock().ok()?;
+        Some(GameLock { _file: file })
+    }
+
+    /// Whether a game holds the lock now.
+    pub fn held(places: &Places) -> bool {
+        let Some(file) = open_lock(places) else { return false };
+        match file.try_lock() {
+            Ok(()) => {
+                let _ = file.unlock();
+                false
+            }
+            Err(TryLockError::WouldBlock) => true,
+            Err(TryLockError::Error(_)) => false,
+        }
+    }
+}
+
+fn open_lock(places: &Places) -> Option<File> {
+    std::fs::create_dir_all(&places.root).ok()?;
+    OpenOptions::new().read(true).write(true).create(true).truncate(false).open(places.game_lock()).ok()
+}
+
+/// The game's arguments: the build in `places`, volume `v` (None: the
+/// game's four-part selector, for a build of several), the save folder.
+pub fn game_args(places: &Places, v: Option<Volume>, card: &Path) -> Vec<String> {
+    let mut args = vec!["--game".to_string(), places.build().display().to_string()];
+    if let Some(v) = v {
+        args.extend(["--volume".to_string(), v.number().to_string()]);
+    }
+    args.extend(["--card".to_string(), card.display().to_string()]);
+    args
+}
+
+/// Volume `v` (None: the selector) started: `program` (the executable, or
+/// the `.AppImage` it came in, which mounts itself again for the game) in
+/// game mode with [`game_args`] and then `extra`, its output into a new
+/// game log.
+pub fn play(
+    program: &Path,
+    places: &Places,
+    v: Option<Volume>,
+    card: &Path,
+    extra: &[String],
+) -> std::io::Result<Playing> {
     let (log, file) = logs::fresh(&places.logs(), Kind::Game)?;
     let err = file.try_clone()?;
-    let child = Command::new(exe)
+    let child = Command::new(program)
         .arg(GAME_MODE)
-        .args(game_args(places, v))
+        .args(game_args(places, v, card))
         .args(extra)
         .stdin(Stdio::null())
         .stdout(file)
@@ -203,10 +255,30 @@ mod tests {
         assert_eq!(p(Some(Step::PortData), 1, 1).text(), "Waiting to check");
     }
 
+    /// The lock is seen while held, by another handle as another process
+    /// would, and is free once dropped.
+    #[test]
+    fn the_game_lock() {
+        let dir = std::env::current_exe().unwrap().with_file_name("piney-launcher-lock-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        let places = Places::new(dir.clone());
+        assert!(!GameLock::held(&places));
+        let lock = GameLock::take(&places).expect("the lock");
+        assert!(GameLock::held(&places));
+        assert!(GameLock::take(&places).is_none());
+        drop(lock);
+        assert!(!GameLock::held(&places));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn the_games_arguments() {
         let places = Places::new(PathBuf::from("/p"));
-        let args = game_args(&places, Volume::Out);
-        assert_eq!(args, ["--game", &places.build().display().to_string(), "--volume", "3"]);
+        let build = places.build().display().to_string();
+        let card = Path::new("/saves");
+        let args = game_args(&places, Some(Volume::Out), card);
+        assert_eq!(args, ["--game", &build, "--volume", "3", "--card", "/saves"]);
+        // The selector: no volume.
+        assert_eq!(game_args(&places, None, card), ["--game", &build, "--card", "/saves"]);
     }
 }

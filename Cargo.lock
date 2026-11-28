@@ -4807,11 +4807,13 @@ version = "0.1.0"
 name = "piney-launcher"
 version = "0.1.0"
 dependencies = [
+ "gilrs",
  "gpui",
  "piney-build",
  "piney-data",
  "piney-desktop",
  "piney-game",
+ "piney-input",
  "pollster 1.0.1",
  "wgpu",
 ]

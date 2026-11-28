@@ -1,9 +1,252 @@
-# piney_apples
+# piney apples
 
-A native port of the engine behind the four .hack games for the
-PlayStation 2 (CyberConnect2 / Bandai, 2002-2003): .hack//Infection,
-.hack//Mutation, .hack//Outbreak and .hack//Quarantine. It is written in Rust
-from a reverse engineering of the games, and it plays your own discs.
+A native port of the four .hack games for the PlayStation 2 (CyberConnect2 /
+Bandai, 2002-2003): .hack//Infection, .hack//Mutation, .hack//Outbreak and
+.hack//Quarantine. It is the games' engine rewritten in Rust, and it is made
+on your computer from your own discs. Nothing from the games ships with it.
+
+![The Library: two parts built, one not built yet, one with no disc](docs/images/launcher/library.png)
+
+| | |
+| --- | --- |
+| ![The one build, its progress at the top](docs/images/launcher/building.png) | ![The focus, moved by a pad or the keys](docs/images/launcher/pad-focus.png) |
+| ![Settings: the game's options and the save folder](docs/images/launcher/settings.png) | ![Logs and help: the bug report and the links](docs/images/launcher/help.png) |
+
+## Download
+
+From [the Releases page](https://github.com/Toyz/piney_apples/releases), take
+the file for your system (all 64-bit):
+
+- **Windows 10 or 11**: `piney-apples-VERSION-windows-x86_64.zip`
+- **Linux and the Steam Deck**: `piney-apples-VERSION-x86_64.AppImage`
+- **Linux, as a plain program**: `piney-apples-VERSION-linux-x86_64.tar.gz`
+
+macOS has no download yet; it builds from source
+([below](#building-from-source)).
+
+You also need a graphics card with Vulkan or DirectX 12 (most from the last
+ten years, with current drivers) and about 2 GB of disk per disc.
+
+## Quick start
+
+1. **Unzip it anywhere you can write**, such as a folder in your home or
+   Documents folder (not Program Files). The AppImage needs no unzipping:
+   make it executable (right-click, Properties, "Is executable", or
+   `chmod +x`).
+2. **Run `piney-apples`** (`piney-apples.exe` on Windows, the `.AppImage`
+   file on Linux).
+3. **Add your discs**: drop the disc images (`.iso`) on the window, or press
+   **Add discs** for your system's file dialog. **Scan a folder** adds every
+   .hack disc in a folder you pick.
+4. **Wait for the build.** Adding discs builds the game: one shared copy
+   for all four parts, made from your discs a few minutes per disc, its
+   progress in the panel at the top. Discs added while it runs are built
+   right after it.
+5. **Press Play** on a part's row to start that part. With two or more parts
+   ready, **Play .hack//** at the top starts the game's own menu, where you
+   pick the part (the four-part selector Outbreak's disc carries but never
+   uses).
+
+The launcher works with a mouse, a touch screen, the keyboard (arrows,
+Enter, Escape) or a gamepad: the D-pad or left stick moves, A (Cross)
+chooses, B (Circle) goes back, L1 and R1 turn the pages.
+
+## Steam Deck
+
+1. In **Desktop Mode**, download `piney-apples-VERSION-x86_64.AppImage`
+   from the Releases page into a folder of its own, such as
+   `~/Games/piney-apples`.
+2. Copy your disc images to `~/Downloads`, `~/Games` or an SD card, or add
+   them from anywhere with **Add discs** (the normal file dialog).
+3. Right-click the AppImage, Properties, Permissions, tick **Is
+   executable**. Run it once and add your discs; the game builds by
+   itself.
+4. In Steam, **Add a Non-Steam Game**, browse to the AppImage and add it.
+   It now starts from Game Mode, where the launcher fills the screen and
+   works with the Deck's own controls.
+
+In Game Mode the system's file dialogs cannot be used with the controls,
+so **Add discs** becomes **Find discs**: it lists the .hack discs it finds
+beside the AppImage, in `~/Downloads`, `~/Games` and your home folder, and
+on SD cards and USB drives, and A adds one. If it finds none, copy them
+there in Desktop Mode. The save folder can only be changed in Desktop Mode.
+
+To skip the launcher and start a part straight away, give the AppImage
+(or `piney-apples`) the launch option `--start N`, with N from 1
+(Infection) to 4 (Quarantine). In Steam: the game's Properties, Launch
+Options, `--start 1`. It plays as that row's Play does and ends when the
+game ends.
+
+![Find discs in Game Mode](docs/images/launcher/deck-find-discs.png)
+
+## Which discs work
+
+Disc images (`.iso`) of the four North American releases:
+
+| part | disc |
+| --- | --- |
+| .hack//Infection | `SLUS_202.67` |
+| .hack//Mutation | `SLUS_205.62` |
+| .hack//Outbreak | `SLUS_205.63` |
+| .hack//Quarantine | `SLUS_205.64` |
+
+Each disc you add is checked by its own data and named:
+
+| the launcher says | what to do |
+| --- | --- |
+| This is Mutation (SLUS_205.62). | Nothing: it is in, and the build starts. |
+| Needs Infection's disc too | Add Infection's disc as well. Mutation, Outbreak and Quarantine are made with Infection's disc beside them, so the build leaves them out until it is there. |
+| This is a PAL or Japanese disc; only North American discs work for now. | Use a North American disc. Other regions are planned. |
+| This is .hack//fragment (SLPS_255.27), which is not supported yet. | Nothing yet: fragment comes later. |
+| This is not a .hack disc. | Check that you picked the right file. |
+| The image looks damaged or incomplete. | Make the image again from the disc; the copy is cut short or unreadable. |
+
+Once a part is built, it plays from the build: the disc images can move or
+go. They are wanted again only when an update changes the build's own
+file format (rare); an update that only changes the port's data remakes
+the game from the build itself.
+
+## Controls
+
+In the game:
+
+| PS2 pad | keyboard | gamepad |
+| --- | --- | --- |
+| D-pad | arrow keys | D-pad |
+| Cross / Circle | Z / X | south / east button |
+| Square / Triangle | A / S | west / north button |
+| L1 / R1 | Q / W | shoulders |
+| L2 / R2 | 1 / 2 | triggers |
+| L3 / R3 | C / V | stick clicks |
+| Start / Select | Enter / Backspace | Options / Create (or Start / Back) |
+| left stick | (none) | left stick |
+| right stick (camera) | I / J / K / L | right stick |
+
+Any gamepad that [gilrs](https://gitlab.com/gilrs-project/gilrs) knows
+works (a DualSense, an Xbox pad, and the Steam Deck's controls, which
+Steam presents as a gamepad), with its buttons where a DualShock 2 has
+them. With more than one connected, the one
+that last sent input is read. Escape or the window's close button asks to
+quit, and F1 or `` ` `` opens the console (`help` lists its commands). Its
+history scrolls with Page Up / Page Down, the mouse wheel or its scroll
+bar; Tab completes a command and its arguments.
+
+On a console the game softens the picture for an interlaced TV, mixing
+each line with the one above. The port shows it sharp, as PCSX2 does by
+default. The console changes how the picture is drawn for the run:
+`deflicker on` shows it as the console did, `render_scale N` draws at N
+times the PS2's resolution (1 to 8), `vsync off` stops waiting for the
+display, `fps_cap N` limits the pictures a second (0 for none), and
+`hud_scale N` (0.5 to 1) draws the HUD smaller. The game itself runs at
+its own rate whatever these are.
+
+## Saves, settings and logs
+
+Everything piney apples makes is kept in one folder beside it,
+`piney-apples-data` (beside the `.AppImage` file for the AppImage): the
+game it builds, your memory card, the settings, the logs and the list of
+your discs. Nothing goes anywhere else. To move it, move both; to remove
+it, delete both.
+
+- **Saves** go to one memory card shared by all four parts,
+  `piney-apples-data/memcard/slot1`, one folder per part
+  (`BASLUS-20267DOTHACK` is Infection's). To keep them somewhere else, such
+  as a folder a sync service backs up, use **Settings**, **Save folder**,
+  **Change**. If the old folder has saves, it offers to copy them over; the
+  originals stay where they are, and a folder that already holds saves is
+  never overwritten. **Reset to default** goes back.
+- **Settings**: the game's options (volumes, voices, screen position,
+  vibration, the message window, the loading time between areas) are on
+  the Settings page and in each part's Option menu; both change
+  `piney-apples-data/settings.toml`.
+- **Logs**: each game, build and launcher run writes a log to
+  `piney-apples-data/logs` (Logs and help, **Open logs folder**).
+
+A part's clear data carries into the next as on the PS2: save after the
+ending's staff roll, then choose CONVERT on the next part's title and the
+cleared save. Leave the earlier part's folder where it is; the next part
+reads it there, and needs no save of its own first. Copying slot files
+into another part's folder does not convert them.
+
+Saves from PCSX2 can be brought over. In the game's console (F1 or `` ` ``)
+type `import_card` and the path of PCSX2's memory card file (`Mcd001.ps2`
+in PCSX2's `memcards` folder), of a folder memory card, or of one exported
+save folder such as `BASLUS-20267DOTHACK`:
+
+```
+import_card path/to/Mcd001.ps2
+```
+
+The four parts' save folders are copied onto the port's card. A save it
+replaces is kept in a `backup-...` folder beside the card. Only the North
+American discs' saves are recognised.
+
+A single slot file (`dhdata01` to `dhdata12`, or a folder of them) can be
+imported the same way. A slot shows as used only through its entry in its
+folder's index file, so copying the file in by hand leaves it "unused";
+the import writes that entry for it. A later part's slot file is imported
+from that part's running game.
+
+Saves from PCSX2 can be brought over: in the game's console (F1 or
+`` ` ``) type `import_card` and the path of PCSX2's memory card file
+(`Mcd001.ps2`), a folder card, or one exported save folder. The parts'
+saves are copied onto the port's card; a save it replaces is kept in a
+`backup-...` folder beside it. A single slot file (`dhdata01` to
+`dhdata12`) imports the same way.
+
+### Updating
+
+Download the new release and put it beside your `piney-apples-data`
+(replace the old program, or keep both). On its first start it notices the
+game was made by an older version and makes it again by itself. Your saves
+and settings are not touched. The launcher checks nothing online; new
+versions are on the Releases page (linked from Logs and help).
+
+## Reporting a bug
+
+On the **Logs and help** page, **Copy bug report** puts what a report needs
+on the clipboard: the version, your system and graphics card, your discs'
+ids, the save folder and the last lines of the newest log, with your home
+folder and user name taken out. **Report on GitHub** opens a new issue in
+your browser with the same text. Nothing is sent by the program itself.
+Then say which part, where you were, what you did and what you expected.
+The build is also in brackets after "Ported by helba" on the disc menu and
+in the console's `version` (a 7-digit commit such as `fc82e63`). A
+screenshot helps; a recording helps most:
+
+Open the console (F1 or `` ` ``) and type `pad_log`. The game has been
+keeping every frame's pad since power-on, so this writes the whole run so
+far and keeps recording. It prints where the file went: `padlogs/` in
+`piney-apples-data`, next to a `.card` folder with your memory card as it
+was at power-on. Play until the bug shows, then type `pad_log stop`. Attach
+the log and the `.card` folder (zipped) to the issue. `piney-game --replay
+FILE` plays the run back exactly, console commands included.
+
+## If something goes wrong
+
+- **It will not start, or says no graphics adapter**: update your graphics
+  drivers. On Linux, install your card's Vulkan driver (`mesa-vulkan-drivers`
+  on Debian and Ubuntu, `vulkan-radeon` or `vulkan-intel` on Arch).
+- **It says it cannot write beside itself**: it is in a folder you cannot
+  write to. Move it (and the AppImage) to one you can.
+- **The file dialog does not open**: the launcher says why. Drop the disc
+  images on the window instead. On Linux the dialog is your desktop's
+  (the XDG file chooser portal).
+- **No sound**: the game plays on your system's default output. Check it
+  there, and the Option menu's volumes.
+- **A gamepad does nothing**: plug it in before starting, then press a
+  button on it.
+- **More detail**: `PINEY_LOG=debug` makes the game's log say everything
+  (or one part, e.g. `piney_world=debug,warn`).
+
+On Linux the program uses only the system's own libraries, which a desktop
+already has: the Vulkan loader and driver, Wayland or X11, `libxkbcommon`,
+ALSA (`libasound.so.2`, which PipeWire and PulseAudio provide) and udev
+(`libudev.so.1`, for gamepads), on glibc 2.35 or later (Ubuntu 22.04,
+Debian 12, Fedora 36, SteamOS 3 and newer). The AppImage holds the program
+and nothing else.
+
+## Status
 
 **Status: all four parts play from power-on to their endings.** Players
 have played each of them through on the port, with no emulator involved:
@@ -96,186 +339,6 @@ them and build on them. You do not have to patch a binary.
 - Drawing beyond the PS2, such as other resolutions and aspect ratios,
   since the picture is the port's own.
 - Running on any platform that Rust, wgpu and cpal reach.
-
-## Getting started
-
-Download piney apples, give it your discs, and play. It is one program
-for Windows or Linux with nothing to install; macOS builds it from source
-([below](#building-from-source)).
-
-### What you need
-
-- **Your own disc images** (`.iso`) of the North American releases:
-  Infection `SLUS_202.67`, Mutation `SLUS_205.62`, Outbreak `SLUS_205.63`,
-  Quarantine `SLUS_205.64`. Infection's disc is needed to make any part:
-  the later parts' data is made with its help. Other regions are not
-  supported yet.
-- **A graphics card with Vulkan or DirectX 12** (Metal on macOS): most from
-  the last ten years, with current drivers.
-- **Disk space**: about 2 GB per disc for the game.
-
-### 1. Download
-
-From [the releases page](https://github.com/Toyz/piney_apples/releases):
-`piney-apples-VERSION-windows-x86_64.zip` for Windows,
-`piney-apples-VERSION-linux-x86_64.tar.gz` for Linux (both 64-bit).
-
-### 2. Unzip it anywhere you can write
-
-A folder in your home or Documents folder is good; Program Files is not.
-Everything the program makes goes in a folder beside it,
-`piney-apples-data`: the game it builds, your memory card, the settings,
-the logs and the list of your discs. Nothing goes anywhere else on your
-computer. To move it, move both; to remove it, delete both.
-
-On Linux it uses only the system's own graphics, input and sound libraries,
-which a desktop already has: the Vulkan loader and your card's Vulkan
-driver (`libvulkan.so.1`), Wayland (`libwayland-client.so.0`) or X11
-(`libX11`, `libX11-xcb`, `libxcb`, `libxcb-xkb`, `libXcursor`, `libXi`),
-`libxkbcommon` and `libxkbcommon-x11`, ALSA (`libasound.so.2`, which
-PipeWire and PulseAudio provide) and udev (`libudev.so.1`, for gamepads),
-on glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 and newer).
-
-### 3. Run piney-apples and add your discs
-
-Drop your disc images on its window, or press **Add discs**. Each is
-checked by its own data and named: "This is Mutation (SLUS_205.62).", or
-why it cannot be used ("This is a PAL or Japanese disc; only North
-American discs work for now.", "The image looks damaged or incomplete.").
-Then press **Build**: the game is made from your discs into
-`piney-apples-data`, with a progress bar for each disc and a Cancel
-button. It takes a few minutes per disc, and every file is checked as it
-goes. Your disc images are kept where they are; the program remembers
-them for its own updates.
-
-### 4. Play
-
-Each part that is ready has a **Play** button. The **Settings** page holds
-the game's own options (volumes, voice language, screen position,
-vibration, the message window, and the load times between areas); the
-in-game Option menu changes the same settings.
-
-On a console the game softens the picture for an interlaced TV, mixing
-each line with the one above. The port shows it sharp, as PCSX2 does by
-default. The in-game console (F1 or `` ` ``) changes how the picture is
-drawn for the run: `deflicker on` shows it as the console did,
-`render_scale N` draws at N times the PS2's resolution (1 to 8),
-`vsync off` stops waiting for the display's refresh, `fps_cap N` limits the
-pictures a second (0 for none), and `hud_scale N` (0.5 to 1) draws the HUD
-smaller, each part toward its corner. The game itself runs at its own rate
-whatever these are.
-
-### Updating
-
-Download the new release and unzip it over the old one, so that the new
-`piney-apples` sits beside your `piney-apples-data`. When it starts it
-notices that the game was made by an older version and makes it again from
-your discs by itself; if a disc is no longer where it was, it asks you to
-point at it again. Your saves and settings are not touched.
-
-### If something goes wrong
-
-- **It will not start, or says no graphics adapter**: update your graphics
-  drivers. On Linux, make sure the Vulkan driver for your card is
-  installed (`mesa-vulkan-drivers` on Debian and Ubuntu, `vulkan-radeon` or
-  `vulkan-intel` on Arch).
-- **It says it cannot write beside itself**: it was unzipped into a folder
-  you cannot write to. Move the program to one you can, such as a folder in
-  your home or Documents folder.
-- **No sound**: the game plays on your system's default output device. Check
-  it there, and that the in-game Option menu's volumes are up.
-- **A gamepad does nothing**: plug it in before starting the game, then press
-  a button on it (the game reads the pad last used).
-- **Messages**: each game run writes everything it says to a log in
-  `piney-apples-data/logs` (**Logs and help**, then **Open logs folder**),
-  and its warnings and errors also to the console (F1). `PINEY_LOG` picks
-  how much is written: `debug` for everything, or one part, e.g.
-  `piney_world=debug,warn`. The default is `warn,piney=info`.
-- **Anything else**: see [Reporting a bug](#reporting-a-bug) below.
-
-### Controls
-
-| PS2 pad | keyboard | gamepad |
-| --- | --- | --- |
-| D-pad | arrow keys | D-pad |
-| Cross / Circle | Z / X | south / east button |
-| Square / Triangle | A / S | west / north button |
-| L1 / R1 | Q / W | shoulders |
-| L2 / R2 | 1 / 2 | triggers |
-| L3 / R3 | C / V | stick clicks |
-| Start / Select | Enter / Backspace | Options / Create (or Start / Back) |
-| left stick | (none) | left stick |
-| right stick (camera) | I / J / K / L | right stick |
-
-Any gamepad that [gilrs](https://gitlab.com/gilrs-project/gilrs) knows
-works, with its buttons where a DualShock 2 has them. With more than one
-connected, the one that last sent input is read. Escape or the window's
-close button asks to quit, and F1 or `` ` `` opens the console. Its
-history scrolls with Page Up / Page Down, the mouse wheel or the scroll
-bar on its right; Tab completes a command and its arguments (options, and
-file paths).
-
-### Reporting a bug
-
-Bugs go to [the issues page](https://github.com/Toyz/piney_apples/issues):
-say which part (Infection, Mutation...), where you were, what you did, and
-what you expected. On the **Logs and help** page, **Copy bug report** puts
-the facts a report needs on the clipboard: the version and the build it was
-made from, your system and graphics card, your discs' ids and the last
-lines of the newest log, with your home folder and user name taken out.
-**Report on GitHub** opens a new issue in your browser with the same text
-filled in. Nothing is sent by the program itself: you read it and post it.
-The build is also in brackets after "Ported by helba" on the disc menu and
-in the console's `version` (a 7-digit commit such as `fc82e63`). A
-screenshot helps; a recording helps most:
-
-Open the console (F1 or `` ` ``) and type `pad_log`. The game has been
-keeping every frame's pad since power-on, so this writes the whole run so
-far and keeps recording. It prints where the file went: `padlogs/` in
-`piney-apples-data`, next to a `.card` folder with your memory card as it
-was at power-on. Play until the bug shows, then type `pad_log stop`. Attach
-the log and the `.card` folder (zipped) to the issue. `piney-game --replay
-FILE` plays the run back exactly, console commands included.
-
-### Saves and settings
-
-Saves go to one memory card shared by all four parts,
-`piney-apples-data/memcard/slot1`. Each part keeps its own save folder
-there (`BASLUS-20267DOTHACK` is Infection's, `BASLUS-20562DOTHACK`
-Mutation's, `BASLUS-20563DOTHACK` Outbreak's, `BASLUS-20564DOTHACK`
-Quarantine's). The options are kept in `piney-apples-data/settings.toml`:
-whatever the Settings page or any part's Option menu sets, every part
-starts with. The port's own `disc_speed` there ("Loading time between
-areas" on the Settings page) is 0 (off): set it to 3, say, and loads
-between areas take about as long as the PS2's DVD drive at that speed.
-
-A part's clear data carries into the next as on the PS2: save after the
-ending's staff roll, then choose CONVERT on the next part's title and the
-cleared save. Leave the earlier part's folder where it is; the next part
-reads it there, and needs no save of its own first. Copying slot files
-into another part's folder does not convert them.
-
-Saves from PCSX2 can be brought over. In the game's console (F1 or `` ` ``)
-type `import_card` and the path of PCSX2's memory card file (`Mcd001.ps2`
-in PCSX2's `memcards` folder), of a folder memory card, or of one exported
-save folder such as `BASLUS-20267DOTHACK`:
-
-```
-import_card path/to/Mcd001.ps2
-```
-
-The four parts' save folders are copied onto the port's card. A save it
-replaces is kept in a `backup-...` folder beside the card. Only the North
-American discs' saves are recognised.
-
-A single slot file (`dhdata01` to `dhdata12`, or a folder of them) can be
-imported the same way. A slot shows as used only through its entry in its
-folder's index file, so copying the file in by hand leaves it "unused";
-the import writes that entry for it. A later part's slot file is imported
-from that part's running game.
-
-This repository does not include the games. Everything the port plays
-comes from your discs.
 
 ## For developers
 
@@ -448,7 +511,9 @@ Carrois Corporate GbR and bBox Type GmbH, under the SIL Open Font License
 1.1: [crates/piney-launcher/assets/fonts/OFL.txt](crates/piney-launcher/assets/fonts/OFL.txt),
 also in each release's `licenses` folder. The Rust crates the programs are
 built from carry the licences [deny.toml](deny.toml) allows; CI checks
-them.
+them. The Linux AppImage is made with appimagetool 1.9.1 and carries the
+AppImage type2 runtime 20251108 (both MIT, the AppImage project). The
+program's icon and the launcher's volume marks are drawn for the project.
 
 ### Use of AI
 

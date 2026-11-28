@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=piney apples
+GenericName=.hack native port
+Comment=Build and play the four .hack games from your own discs
+Exec=piney-apples
+Icon=piney-apples
+Terminal=false
+Categories=Game;
+StartupWMClass=piney-apples

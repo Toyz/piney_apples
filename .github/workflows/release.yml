@@ -1,7 +1,8 @@
-# piney-apples, the player's program, built for Windows and Linux and
-# attached to a DRAFT release: the maintainer reads it and publishes it by
-# hand. A `v*` tag starts it, or a run by hand naming the tag the draft is
-# for. Linux is built on Ubuntu 22.04 so its glibc reaches older systems.
+# piney-apples, the player's program, built for Windows (a zip) and Linux
+# (a tar.gz and an AppImage) and attached to a DRAFT release: the
+# maintainer reads it and publishes it by hand. A `v*` tag starts it, or a
+# run by hand naming the tag; the tag must be piney-launcher's version.
+# Linux is built on Ubuntu 22.04 so its glibc reaches older systems.
 # macOS has no build here: it builds from source (the README).
 name: release
 
@@ -39,6 +40,11 @@ jobs:
       - name: The version
         shell: bash
         run: |
+          crate=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/piney-launcher/Cargo.toml | head -1)
+          if [ "${TAG#v}" != "$crate" ]; then
+            echo "the tag $TAG is not piney-launcher's version $crate" >&2
+            exit 1
+          fi
           echo "VER=${TAG#v}" >> "$GITHUB_ENV"
           echo "PINEY_RELEASE=${TAG#v}" >> "$GITHUB_ENV"
 
@@ -72,6 +78,25 @@ jobs:
           cp crates/piney-launcher/assets/fonts/OFL.txt "$dir/licenses/FiraSans-OFL.txt"
           tar -czf "piney-apples-$VER-${{ matrix.platform }}.tar.gz" "$dir"
 
+      # The AppImage: the program, its .desktop file and icon only; glibc,
+      # the graphics and sound libraries and the drivers are the system's.
+      # appimagetool 1.9.1 and the type2 runtime 20251108 (MIT, the AppImage
+      # project), checked by their sha256.
+      - name: AppImage (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p appimage-tools
+          curl -sSfL -o appimage-tools/appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          curl -sSfL -o appimage-tools/runtime \
+            https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimage-tools/appimagetool" | sha256sum -c -
+          echo "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  appimage-tools/runtime" | sha256sum -c -
+          chmod +x appimage-tools/appimagetool
+          bash crates/piney-launcher/appimage/build.sh "target/${{ matrix.target }}/release/piney-apples" "$VER" . \
+            appimage-tools/appimagetool appimage-tools/runtime
+          test -x "piney-apples-$VER-x86_64.AppImage"
+
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -86,13 +111,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.platform }}
-          path: piney-apples-*-${{ matrix.platform }}.*
+          path: |
+            piney-apples-*-${{ matrix.platform }}.*
+            piney-apples-*-x86_64.AppImage
           if-no-files-found: error
 
   draft:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/release-notes.md
+          sparse-checkout-cone-mode: false
+
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -104,6 +136,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          ls dist
+          test "$(ls dist | wc -l)" -eq 3
+          sed "s/VERSION/${TAG#v}/g" .github/release-notes.md > notes.md
           if draft=$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null); then
             if [ "$draft" != "true" ]; then
               echo "$TAG is already published; its assets are left alone" >&2
@@ -112,5 +147,5 @@ jobs:
             gh release upload "$TAG" dist/* --clobber
           else
             gh release create "$TAG" dist/* --draft --target "$GITHUB_SHA" --title "piney apples $TAG" \
-              --notes "Download for Windows or Linux, unzip anywhere you can write, run piney-apples, add your discs, Play."
+              --notes-file notes.md
           fi

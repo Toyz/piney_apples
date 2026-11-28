@@ -1,13 +1,17 @@
 //! "Copy bug report" and "Report on GitHub": the facts a bug report needs
 //! (the version and commit, the system, the graphics adapter, the discs,
-//! the newest log's last lines) as one text, with the home folder and the
+//! the save folder, the newest log's last lines) as one text, with the home folder and the
 //! user's name taken out of it. It goes to the clipboard, or into the
 //! browser's new-issue page; nothing is ever sent by the program itself.
 
 use std::fmt::Write as _;
 use std::path::Path;
 
-/// The repository's new-issue page.
+/// The repository, its releases (for updates), its issues and the
+/// new-issue page. Opened in the browser only when the player asks.
+pub const REPO: &str = "https://github.com/Toyz/piney_apples";
+pub const RELEASES: &str = "https://github.com/Toyz/piney_apples/releases";
+pub const ISSUES: &str = "https://github.com/Toyz/piney_apples/issues";
 pub const NEW_ISSUE: &str = "https://github.com/Toyz/piney_apples/issues/new";
 /// The most of a report a URL carries (browsers and GitHub cut longer).
 const URL_BODY_MAX: usize = 6000;
@@ -22,6 +26,8 @@ pub struct Facts {
     pub gpu: String,
     /// One line per volume: what was given and its state.
     pub discs: Vec<String>,
+    /// The save folder the game plays with.
+    pub saves: String,
     /// The newest log's name and last lines.
     pub log_name: String,
     pub log_tail: Vec<String>,
@@ -40,6 +46,7 @@ impl Facts {
         for d in &self.discs {
             let _ = writeln!(t, "- {d}");
         }
+        let _ = writeln!(t, "\nSave folder: {}", self.saves);
         if !self.log_tail.is_empty() {
             let _ = writeln!(t, "\n**Last lines of {}**\n\n```", self.log_name);
             for l in &self.log_tail {
@@ -189,11 +196,20 @@ mod tests {
             os: "linux x86_64".into(),
             gpu: "Some GPU (Vulkan)".into(),
             discs: vec!["Infection (SLUS_202.67): ready".into()],
+            saves: "/home/u/Sync/piney saves".into(),
             log_name: "game-1.log".into(),
             log_tail: vec!["/home/u/piney/piney-apples-data/game".into()],
         };
         let t = f.text(Some(Path::new("/home/u")), Some("u"));
-        for want in ["0.1.0", "abc1234", "linux x86_64", "Some GPU", "SLUS_202.67", "~/piney/piney-apples-data/game"] {
+        for want in [
+            "0.1.0",
+            "abc1234",
+            "linux x86_64",
+            "Some GPU",
+            "SLUS_202.67",
+            "~/piney/piney-apples-data/game",
+            "Save folder: ~/Sync/piney saves",
+        ] {
             assert!(t.contains(want), "{want} in {t}");
         }
     }

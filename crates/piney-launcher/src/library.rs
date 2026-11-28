@@ -188,13 +188,44 @@ impl Library {
         std::fs::write(self.places.discs(), list_text(&self.discs))
     }
 
-    /// The images a build is made from: every remembered disc found.
-    pub fn build_inputs(&self) -> Vec<PathBuf> {
-        self.discs.iter().flatten().filter(|d| matches!(d.check, Check::Found(_))).map(|d| d.path.clone()).collect()
+    /// How many volumes are ready to play.
+    pub fn ready(&self) -> usize {
+        Volume::ALL.iter().filter(|&&v| self.state(v) == State::Ready).count()
     }
 
-    /// At start: a build of another version is made again from the
-    /// remembered discs, once every built volume's disc is found.
+    /// Whether anything is built.
+    pub fn any_built(&self) -> bool {
+        self.built.iter().any(|&b| b)
+    }
+
+    /// The images a build is made from: every remembered disc found, but
+    /// a later volume's without Infection (its row says why).
+    pub fn build_inputs(&self) -> Vec<PathBuf> {
+        Volume::ALL
+            .into_iter()
+            .filter(|&v| self.state(v) != State::WantsInfection)
+            .filter_map(|v| self.disc(v))
+            .filter(|d| matches!(d.check, Check::Found(_)))
+            .map(|d| d.path.clone())
+            .collect()
+    }
+
+    /// Whether a disc is given and not built (or built from another).
+    pub fn wants_build(&self) -> bool {
+        Volume::ALL.iter().any(|&v| matches!(self.state(v), State::ReadyToBuild | State::NeedsRebuild(Why::OtherDisc)))
+    }
+
+    /// Whether volume `v`'s build can be made again from the build itself:
+    /// its chunk file is of this builder's format and its stamp names the
+    /// disc it was made from. The builder keeps such a volume's files and
+    /// makes its port data again from them, so its image is not needed.
+    pub fn rebuilds_from_build(&self, v: Volume) -> bool {
+        self.built[v as usize] && self.stamp.as_ref().is_some_and(|s| s.pack == pack::VERSION && s.disc(v).is_some())
+    }
+
+    /// At start: a build of another version is made again, from the
+    /// remembered discs and the build itself, once every built volume can
+    /// be: its disc found, or its build readable ([`Self::rebuilds_from_build`]).
     pub fn auto_rebuild(&self) -> AutoRebuild {
         let stale = Volume::ALL.iter().any(|&v| self.state(v) == State::NeedsRebuild(Why::OtherVersion));
         if !stale {
@@ -203,6 +234,7 @@ impl Library {
         let missing: Vec<Volume> = Volume::ALL
             .into_iter()
             .filter(|&v| self.built[v as usize] && !matches!(self.disc(v).map(|d| &d.check), Some(Check::Found(_))))
+            .filter(|&v| !self.rebuilds_from_build(v))
             .collect();
         if missing.is_empty() { AutoRebuild::Start(self.build_inputs()) } else { AutoRebuild::Waiting(missing) }
     }
@@ -256,6 +288,23 @@ mod tests {
         assert_eq!(state(Volume::Mut, Some(&m), false, None, true), State::ReadyToBuild);
     }
 
+    /// The one build takes every disc it can; a later volume without
+    /// Infection is left out and does not stop the others.
+    #[test]
+    fn the_build_leaves_out_what_wants_infection() {
+        let (m, o) = (found(Volume::Mut, 20), found(Volume::Out, 30));
+        let lib = library([None, Some(m.clone()), Some(o), None], [false; 4], None);
+        assert!(lib.build_inputs().is_empty());
+        assert!(!lib.wants_build());
+        let inf = found(Volume::Inf, 10);
+        let lib = library([Some(inf.clone()), Some(m.clone()), None, None], [false; 4], None);
+        assert_eq!(lib.build_inputs(), [inf.path.clone(), m.path.clone()]);
+        assert!(lib.wants_build());
+        let built = Stamp::current(vec![id(Volume::Inf, 10), id(Volume::Mut, 20)]);
+        let lib = library([Some(inf), Some(m), None, None], [true, true, false, false], Some(built));
+        assert!(!lib.wants_build());
+    }
+
     #[test]
     fn the_list_round_trips() {
         let mut discs: [Option<Remembered>; 4] = Default::default();
@@ -281,8 +330,19 @@ mod tests {
         stale.pack += 1;
         let lib = library([Some(inf.clone()), None, None, None], [true, false, false, false], Some(stale.clone()));
         assert_eq!(lib.auto_rebuild(), AutoRebuild::Start(vec![inf.path]));
+        // A moved disc: a build of this chunk format is made again from
+        // itself; one of another format waits for the image.
         let moved = Remembered { path: "/gone.iso".into(), check: Check::Moved };
-        let lib = library([Some(moved), None, None, None], [true, false, false, false], Some(stale));
+        let mut old_data = Stamp::current(vec![id(Volume::Inf, 10)]);
+        old_data.data -= 1;
+        let lib = library([Some(moved.clone()), None, None, None], [true, false, false, false], Some(old_data));
+        assert!(lib.rebuilds_from_build(Volume::Inf));
+        assert_eq!(lib.auto_rebuild(), AutoRebuild::Start(vec![]));
+        let lib = library([Some(moved.clone()), None, None, None], [true, false, false, false], Some(stale));
+        assert!(!lib.rebuilds_from_build(Volume::Inf));
+        assert_eq!(lib.auto_rebuild(), AutoRebuild::Waiting(vec![Volume::Inf]));
+        // No stamp: the disc it was made from is not known, so it waits.
+        let lib = library([Some(moved), None, None, None], [true, false, false, false], None);
         assert_eq!(lib.auto_rebuild(), AutoRebuild::Waiting(vec![Volume::Inf]));
     }
 }

@@ -17,7 +17,7 @@ mod ev_host;
 mod field_host;
 mod fx;
 mod gameover;
-mod input;
+pub mod input;
 mod launcher;
 mod loaddisp;
 mod logging;

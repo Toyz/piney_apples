@@ -1,0 +1,15 @@
+piney apples VERSION: a native port of the four .hack games for the PlayStation 2, built on your computer from your own discs. Nothing from the games is in these downloads.
+
+**Which file**
+
+- Windows 10 or 11: `piney-apples-VERSION-windows-x86_64.zip`. Unzip it anywhere you can write and run `piney-apples.exe`.
+- Linux, Steam Deck included: `piney-apples-VERSION-x86_64.AppImage`. Make it executable and run it.
+- Linux, as a plain program: `piney-apples-VERSION-linux-x86_64.tar.gz`. Unpack it anywhere you can write and run `piney-apples`.
+
+The program keeps everything it makes (the game, your saves, settings and logs) in a `piney-apples-data` folder beside itself. To update, replace the program and keep that folder; it remakes the game by itself.
+
+**Discs**
+
+You need disc images (`.iso`) of the North American releases: Infection (SLUS_202.67), Mutation (SLUS_205.62), Outbreak (SLUS_205.63), Quarantine (SLUS_205.64). Mutation, Outbreak and Quarantine are built with Infection's disc beside them. PAL and Japanese discs are not supported yet.
+
+The README covers the Steam Deck, the controls and how to report a bug: https://github.com/Toyz/piney_apples#readme
