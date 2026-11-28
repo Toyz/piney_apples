@@ -1979,11 +1979,11 @@ impl Grunty {
     /// main anm and anmC) or `SetMatrix_PosRotZYX` (anmB, and a grown
     /// one's).
     pub fn root(&self, scaled: bool) -> Mat4 {
-        let r = crate::chara::body::root(self.core.ch.pos, self.core.ch.dirc);
+        let (pos, dirc) = (self.core.ch.pos, self.core.ch.dirc);
         if scaled {
-            r * Mat4::from_scale(glam::Vec3::new(ee::f(self.scale[0]), ee::f(self.scale[1]), ee::f(self.scale[2])))
+            piney_data::vu0::to_mat4(&piney_data::vu0::pos_rot_zyx_scale(pos, dirc, self.scale))
         } else {
-            r
+            crate::chara::body::root(pos, dirc)
         }
     }
 }

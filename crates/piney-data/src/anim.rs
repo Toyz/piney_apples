@@ -15,8 +15,8 @@ use glam::{Mat3, Mat4, Vec3};
 use crate::ccs::{self, Ccs};
 use crate::field::ee;
 use crate::libm;
-use crate::scene::{Anime, Scene, Transform};
-use crate::vu0::{self, M4, ONE, UNIT, V4, mul_matrix, rot_matrix};
+use crate::scene::{Anime, Scene};
+use crate::vu0::{self, F, M4, ONE, UNIT, V4, mul_matrix, rot_matrix};
 use crate::{Bytes, Result, format_err};
 
 /// Time in 1/256 frames, as `ccAnm` counts it (frameNow * 256 + frameCnt).
@@ -327,23 +327,18 @@ impl Pose {
         vu0::to_mat4(&self.bits())
     }
 
-    /// The same pose as position, X-Y-Z Euler degrees and scale, for
-    /// [`Scene::world`] (exact up to float rounding).
-    pub fn transform(&self) -> Transform {
-        let r = |row: usize, col: usize| self.rot.col(col)[row];
-        let sy = r(0, 2).clamp(-1.0, 1.0);
-        let ry = sy.asin();
-        let (rx, rz) = if ry.cos() > 1e-6 {
-            ((-r(1, 2)).atan2(r(2, 2)), (-r(0, 1)).atan2(r(0, 0)))
-        } else {
-            (r(2, 1).atan2(r(1, 1)), 0.0)
-        };
-        Transform {
-            pos: self.pos,
-            rot: Vec3::new(rx.to_degrees(), ry.to_degrees(), rz.to_degrees()),
-            scale: self.scale,
-        }
+    /// What it leaves on the object: the local matrix and transparency.
+    pub fn local(&self) -> Local {
+        Local { matrix: self.bits(), alpha: self.alpha }
     }
+}
+
+/// What an animation leaves on one of its objects: the local matrix
+/// (`ccCoord::matrix`, +0x40, stored rows of float bits) and `localtp`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Local {
+    pub matrix: M4,
+    pub alpha: f32,
 }
 
 /// One object record (0x0102).
@@ -383,11 +378,60 @@ impl Track {
     }
 }
 
-/// One F_Obj record (0x0101, 13 words: object, an unread word, position,
-/// rotation in degrees, scale, transparency, flags): an object's whole
-/// transform from its frame on, as `ccStream::DecodeF_Obj` (main 0x0014e950)
-/// sets it: `T(pos) * sceVu0RotMatrix(pi * deg / 180) * S(scale)` and
-/// `localtp`, the transparency clamped to 0..1.
+/// An F_Obj record's payload (0x0101, 13 words: object, an unread word,
+/// position, rotation in degrees, scale, transparency, flags), as
+/// `ccStream::DecodeF_Obj` (INF 0x0014e950, MUT 0x0014e9d0, OUT 0x0014d7a0,
+/// QUA 0x0014d560) reads it whole (`ReadStruct`, 52 bytes) and sets a plain
+/// object (type 0x100) or a particle (0xd00) from it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct FObj {
+    pub pos: [F; 3],
+    /// Degrees.
+    pub rot: [F; 3],
+    pub scale: [F; 3],
+    pub tp: F,
+    /// The word at +0x30: its low bit goes to `dispSW` (+0xa2).
+    pub flags: u32,
+}
+
+impl FObj {
+    /// The record's words after the object and the unread word.
+    pub fn from_words(w: [u32; 11]) -> Self {
+        FObj { pos: [w[0], w[1], w[2]], rot: [w[3], w[4], w[5]], scale: [w[6], w[7], w[8]], tp: w[9], flags: w[10] }
+    }
+
+    /// The local matrix: `ccCoord::SetMatrix_PosRotZYXScale` (INF
+    /// 0x00138120) on the stack vectors `(pos, 1)`, `(pi * deg / 180, 0)`
+    /// and `(scale, 1)`.
+    pub fn local(&self) -> M4 {
+        let [x, y, z] = const_radians(self.rot);
+        let [p, s] = [self.pos, self.scale].map(|v| [v[0], v[1], v[2], ONE]);
+        vu0::pos_rot_zyx_scale(p, [x, y, z, 0], s)
+    }
+
+    /// `localtp` (+0x88): the transparency held to 0..1 by `c.lt.s` and
+    /// `c.le.s`.
+    pub fn localtp(&self) -> F {
+        if ee::lt(self.tp, 0) {
+            0
+        } else if ee::le(self.tp, ONE) {
+            self.tp
+        } else {
+            ONE
+        }
+    }
+
+    /// `dispSW` (+0xa2): the flags' low bit, with bit 1 (drawn) unless the
+    /// object is a part (`ccObj::Init`'s +0xa1 from Obj2 flag bit 1) placed
+    /// at the origin (`c.eq.s` on each lane).
+    pub fn disp_sw(&self, part: bool) -> u8 {
+        let shown = (self.flags & 1) as u8;
+        if part && self.pos.iter().all(|&p| ee::eq(p, 0)) { shown } else { shown | 2 }
+    }
+}
+
+/// One F_Obj record of an Anime chunk: the object it names from its frame
+/// on (`DecodeFrameChunk` reads it when that frame is reached).
 #[derive(Clone, Copy, Debug)]
 pub struct ObjRecord {
     pub frame: u32,
@@ -395,27 +439,13 @@ pub struct ObjRecord {
     /// followed, as for [`Track::target`]).
     pub object: u32,
     pub target: u32,
-    pos: [u32; 3],
-    rot: [u32; 3],
-    scale: [u32; 3],
-    alpha: u32,
-    /// The byte at +0x30: bit 0 goes to the object's flags (+0xa2).
-    pub flags: u32,
+    pub set: FObj,
 }
 
 impl ObjRecord {
-    /// The pose it sets.
-    pub fn pose(&self) -> Pose {
-        let v = |b: [u32; 3]| Vec3::new(f32::from_bits(b[0]), f32::from_bits(b[1]), f32::from_bits(b[2]));
-        let a = f32::from_bits(self.alpha);
-        let alpha = if a < 0.0 {
-            0.0
-        } else if a <= 1.0 {
-            a
-        } else {
-            1.0
-        };
-        Pose { pos: v(self.pos), rot: bits_mat3(&turned(const_radians(self.rot))), scale: v(self.scale), alpha }
+    /// What it leaves on the object.
+    pub fn local(&self) -> Local {
+        Local { matrix: self.set.local(), alpha: f32::from_bits(self.set.localtp()) }
     }
 }
 
@@ -674,21 +704,13 @@ impl Animation {
                 }
                 F_OBJ => {
                     let object = d.u32_at(q)?;
-                    let v = |k: usize| -> Result<[u32; 3]> {
-                        Ok([d.u32_at(q + k)?, d.u32_at(q + k + 4)?, d.u32_at(q + k + 8)?])
-                    };
+                    let mut w = [0; 11];
+                    for (k, x) in w.iter_mut().enumerate() {
+                        *x = d.u32_at(q + 8 + 4 * k)?;
+                    }
                     let target = resolve(&scene.ext, object);
                     a.name(object, target);
-                    a.objs.push(ObjRecord {
-                        frame,
-                        object,
-                        target,
-                        pos: v(8)?,
-                        rot: v(20)?,
-                        scale: v(32)?,
-                        alpha: d.u32_at(q + 44)?,
-                        flags: d.u32_at(q + 48)?,
-                    });
+                    a.objs.push(ObjRecord { frame, object, target, set: FObj::from_words(w) });
                 }
                 k => match a.other.iter_mut().find(|(kk, _)| *kk == k) {
                     Some((_, count)) => *count += 1,
@@ -775,64 +797,52 @@ impl Animation {
         self.tracks.iter().map(|tr| tr.object).zip(self.poses_at(time)).collect()
     }
 
-    /// Each of [`Animation::objects`]' own pose at `time`: its track's, else
-    /// its last F_Obj record reached (as [`Animation::obj_poses_at`]), else
-    /// None (not posed yet).
-    pub fn entry_poses_at(&self, time: Ticks) -> Vec<Option<Pose>> {
+    /// What each of [`Animation::objects`] holds at `time`: its track's
+    /// pose, else its last F_Obj record reached (as
+    /// [`Animation::obj_records_at`]), else None (not posed yet).
+    pub fn entry_locals_at(&self, time: Ticks) -> Vec<Option<Local>> {
         let t = self.clamp(time);
         let frame = t >> 8;
         self.objects
             .iter()
             .map(|&(o, _)| match self.tracks.iter().find(|tr| tr.object == o) {
-                Some(tr) => Some(tr.at(t)),
+                Some(tr) => Some(tr.at(t).local()),
                 None => {
-                    self.objs.iter().rfind(|r| r.object == o && (1..=frame).contains(&r.frame)).map(ObjRecord::pose)
+                    self.objs.iter().rfind(|r| r.object == o && (1..=frame).contains(&r.frame)).map(ObjRecord::local)
                 }
             })
             .collect()
     }
 
     /// Local matrices by target object, the first track for a target winning
-    /// (as `Scene::anime_frame0` keeps them), then the F_Obj poses of the
+    /// (as `Scene::anime_frame0` keeps them), then the F_Obj records of the
     /// objects no track drives; see [`Track::target`] for instances.
     pub fn locals_at(&self, time: Ticks) -> HashMap<u32, Mat4> {
         self.local_bits_at(time).into_iter().map(|(o, m)| (o, vu0::to_mat4(&m))).collect()
     }
 
-    /// [`Animation::locals_at`] as float bits ([`Pose::bits`]).
+    /// [`Animation::locals_at`] as float bits.
     pub fn local_bits_at(&self, time: Ticks) -> HashMap<u32, M4> {
         let mut out = HashMap::new();
         for (tr, pose) in self.tracks.iter().zip(self.poses_at(time)) {
             out.entry(tr.target).or_insert_with(|| pose.bits());
         }
-        for (target, pose) in self.obj_poses_at(time) {
-            out.entry(target).or_insert_with(|| pose.bits());
+        for r in self.obj_records_at(time) {
+            out.entry(r.target).or_insert_with(|| r.set.local());
         }
         out
     }
 
-    /// [`Animation::locals_at`] as Euler transforms, for [`Scene::world`].
-    pub fn transforms_at(&self, time: Ticks) -> HashMap<u32, Transform> {
-        let mut out = HashMap::new();
-        for (tr, pose) in self.tracks.iter().zip(self.poses_at(time)) {
-            out.entry(tr.target).or_insert_with(|| pose.transform());
-        }
-        for (target, pose) in self.obj_poses_at(time) {
-            out.entry(target).or_insert_with(|| pose.transform());
-        }
-        out
-    }
-
-    /// The pose each F_Obj-driven target holds at `time`: its last record
+    /// The record each F_Obj-driven target holds at `time`: its last record
     /// at a frame read by then. Records are read from frame 1 on, as a
     /// frame is reached (`DecodeFrameChunk`), so frame 0's never apply.
-    pub fn obj_poses_at(&self, time: Ticks) -> Vec<(u32, Pose)> {
+    pub fn obj_records_at(&self, time: Ticks) -> Vec<&ObjRecord> {
         let frame = self.clamp(time) >> 8;
-        let mut out: Vec<(u32, Pose)> = Vec::new();
-        for r in self.objs.iter().filter(|r| r.frame >= 1 && r.frame <= frame) {
-            match out.iter_mut().find(|(t, _)| *t == r.target) {
-                Some((_, p)) => *p = r.pose(),
-                None => out.push((r.target, r.pose())),
+        let mut out: Vec<&ObjRecord> = Vec::new();
+        for r in self.objs.iter().filter(|r| (1..=frame).contains(&r.frame)) {
+            match out.iter_mut().find(|o| o.target == r.target) {
+                Some(o) => *o = r,
+                None => out.push(r),
             }
         }
         out
@@ -858,7 +868,7 @@ impl Animation {
 }
 
 /// World matrices from local matrices, through the Obj parents, as
-/// [`Scene::world`] does for transforms.
+/// [`Scene::world`] does for transforms: piney-viewer's, in host floats.
 pub fn world(scene: &Scene, locals: &HashMap<u32, Mat4>) -> HashMap<u32, Mat4> {
     fn w(s: &Scene, locals: &HashMap<u32, Mat4>, cache: &mut HashMap<u32, Mat4>, obj: u32, depth: u32) -> Mat4 {
         if let Some(m) = cache.get(&obj) {

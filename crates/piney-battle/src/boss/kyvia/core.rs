@@ -831,7 +831,7 @@ fn action(c: &mut Part<Core>, gs: &mut [Part<Gomora>], cx: &mut Cx) {
                     // on the core's own anm, at the core.
                     let done = c.x.anm_w.forward();
                     let (time, pos, dirc) = (c.x.anm_w.posed, cx.scene.chars[c.me].pos, c.b.base.dirc);
-                    cx.out(Out::Wave { who: c.me, time, pos, dirc, scale: ONE });
+                    cx.out(Out::Wave { who: c.me, time, pos, dirc, place: crate::boss::WavePlace::Xyz });
                     if done {
                         c.b.base.change_action(cx, act::DRAINED_WAIT, 3, true);
                     }

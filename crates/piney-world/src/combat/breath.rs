@@ -152,7 +152,7 @@ impl Combat {
         let body = &a.ch.body;
         let node = body.node(name)?;
         let m = a.matrix.or_else(|| self.weapons.last.get(&who).copied())?;
-        let worlds = body.worlds(&a.ch.play, super::stage::mat4(&m));
+        let worlds = body.worlds(&a.ch.play, piney_data::vu0::to_mat4(&m));
         let w = worlds.get(&node)?;
         Some(std::array::from_fn(|c| w.col(c).to_array().map(f32::to_bits)))
     }

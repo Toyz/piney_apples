@@ -10,7 +10,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use glam::{Mat4, Vec3};
+use glam::Mat4;
 use piney_data::Result;
 
 use super::{BuildCx, Carried, CarriedMut, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx};
@@ -86,13 +86,16 @@ impl MapSystem for LakeSky {
                 }
             }
         }
+        // `DUNGEON::DrawBG`'s `SetMatrix_PosRotZYXScale((x, y, 0), 0, (s, s, s))`
+        // (INF gcmn 0x005ce824).
         self.world = cx.view.room.map(|r| {
             let s = match r.size {
-                0 => 0.5,
-                2 => 1.5,
-                _ => 1.0,
+                0 => 0x3f00_0000,
+                2 => 0x3fc0_0000,
+                _ => ONE,
             };
-            Mat4::from_translation(Vec3::new(ee::f(r.pos[0]), ee::f(r.pos[1]), 0.0)) * Mat4::from_scale(Vec3::splat(s))
+            let pos = [r.pos[0], r.pos[1], 0, ONE];
+            piney_data::vu0::to_mat4(&piney_data::vu0::pos_rot_zyx_scale(pos, [0, 0, 0, ONE], [s, s, s, ONE]))
         });
         if self.world.is_some() {
             (0..self.clumps.len()).for_each(|k| cx.put(Kind::LakeSky, Piece::Clump(k)));

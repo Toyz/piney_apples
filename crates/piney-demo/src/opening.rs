@@ -10,6 +10,7 @@
 use std::rc::Rc;
 
 use glam::Vec3;
+use piney_data::vu0;
 use piney_desktop::anm::{Anm, Ctx};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::eef;
@@ -286,7 +287,11 @@ fn subst(a: &Anm, name: &'static str) -> Option<&'static str> {
 fn place(a: &mut Anm, pos: Vec3, rot: Option<[f32; 3]>) {
     #[cfg(feature = "trace")]
     piney_desktop::anm::trace::record("place", a.label, rot.map_or(0, |r| r[1].to_bits()).to_string());
-    a.set_pos_rot(pos.into(), rot.unwrap_or([0.0; 3]));
+    let pos = [pos.x, pos.y, pos.z, 1.0].map(f32::to_bits);
+    a.set_root(match rot {
+        None => vu0::translation(pos),
+        Some(r) => vu0::pos_rot_xyz(pos, [r[0], r[1], r[2], 0.0].map(f32::to_bits)),
+    });
 }
 
 /// A dummy's position: `GetSubstAdrsF(name)`'s `lwMatrix` translation
@@ -401,6 +406,7 @@ impl Opening {
             a.set(&file, name);
         }
         boot.set(&file, names::BOOT);
+        boot.set_root(vu0::pos_rot_xyz_scale([0; 4], [0; 4], names::BOOT_SCALE));
         for _ in 0..names::BOOT_PRESTEP {
             fwd(&mut self.a_back[3]);
             fwd(&mut boot);
@@ -448,7 +454,7 @@ impl Opening {
                 draw_anm(env.ctx, &self.file, a);
             }
             if let Some(b) = &self.a_boot {
-                crate::draw::draw_anm_scaled(env.ctx, &self.file, b, names::BOOT_SCALE);
+                draw_anm(env.ctx, &self.file, b);
             }
         }
         0

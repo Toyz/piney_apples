@@ -219,7 +219,7 @@ impl Body {
         let local: HashMap<u32, f32> = a
             .objects
             .iter()
-            .zip(a.entry_poses_at(play.posed))
+            .zip(a.entry_locals_at(play.posed))
             .map(|(&(_, target), pose)| (target, pose.map_or(1.0, |p| p.alpha)))
             .collect();
         self.nodes.iter().map(|&n| (n, local.get(&n).copied().unwrap_or(1.0))).collect()

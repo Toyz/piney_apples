@@ -37,8 +37,9 @@ pub const BACK: [&str; 4] = ["ANM_xdt_ne01", "ANM_xdt_ne00", "ANM_xdt_ne09", "AN
 /// `SetBootMemCard`'s `m_A_BOOT`: the screen-out again, squashed to half
 /// height.
 pub const BOOT: &str = "ANM_xdt_ou00";
-/// `SetBootMemCard`'s scale for `m_A_BOOT` (`SetMatrix_PosRotXYZScale`).
-pub const BOOT_SCALE: [f32; 3] = [1.0, 0.5, 1.0];
+/// `SetBootMemCard`'s scale for `m_A_BOOT` (`SetMatrix_PosRotXYZScale(0,
+/// 0, scale)` on its ccAnm), float bits.
+pub const BOOT_SCALE: [u32; 4] = [0x3f80_0000, 0x3f00_0000, 0x3f80_0000, 0x3f80_0000];
 /// `SetBootMemCard` steps `A_BACK[3]` and `m_A_BOOT` this many times at once.
 pub const BOOT_PRESTEP: u32 = 30;
 

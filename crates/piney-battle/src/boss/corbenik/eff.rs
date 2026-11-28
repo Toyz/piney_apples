@@ -80,7 +80,7 @@ impl Wave {
             time: self.anm.posed,
             pos: self.pos,
             dirc: [0, 0, 0, crate::boss::ONE],
-            scale: crate::boss::ONE,
+            place: crate::boss::WavePlace::Trans,
         });
         if self.anm.frame() == 8 {
             b.skill_damage(cx, None, Some(self.pos), 27);

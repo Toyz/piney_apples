@@ -476,8 +476,8 @@ impl MapSystem for Rocks {
         let Piece::Item(i) = piece else { return None };
         let &(k, transparency) = self.drawn.get(i)?;
         let r = &self.rocks[k];
-        let world = Mat4::from_translation(Vec3::new(ee::f(r.pos[0]), ee::f(r.pos[1]), ee::f(r.pos[2])))
-            * Mat4::from_rotation_x(ee::f(r.rot));
+        // `SetMatrix_PosRotXYZ(pos, (rot, 0, 0))` (MUT gcmn 0x0041f27c).
+        let world = piney_data::vu0::to_mat4(&piney_data::vu0::pos_rot_xyz(r.pos, [r.rot, 0, 0, ONE]));
         Some(Request::Models {
             file: &self.file,
             models: Cow::Borrowed(&self.models[r.rock]),
@@ -491,8 +491,9 @@ impl MapSystem for Rocks {
 }
 
 /// `EVENTAREAB8`'s own in field 12: `se4_9` (`bodyccs`), its `bodyanm`
-/// (+0x1f0) and `body[0..2]` (+0x1d8) at their places, each with its hit
-/// models (on the list while its `ccClump::HitEnable` holds).
+/// (+0x1f0) and `body[0..2]` (+0x1d8) at their places (the constructor's
+/// `sceVu0UnitMatrix` and `TransMatrix`), each with its hit models (on the
+/// list while its `ccClump::HitEnable` holds).
 #[derive(Clone)]
 pub struct Bodies {
     file: Rc<SceneFile>,
@@ -517,8 +518,7 @@ impl Bodies {
                 .filter(|h| models.contains(&h.parent))
                 .map(|h| {
                     let mut h = h.clone();
-                    h.rm = piney_data::vu0::UNIT;
-                    h.rm[3] = pos;
+                    h.rm = piney_data::vu0::translation(pos);
                     h.im = piney_data::vu0::invers(&h.rm);
                     h
                 })
@@ -556,7 +556,7 @@ impl MapSystem for Bodies {
             }),
             Piece::Item(k) => {
                 let (models, pos) = self.bodies.get(k)?;
-                let world = Mat4::from_translation(Vec3::new(ee::f(pos[0]), ee::f(pos[1]), ee::f(pos[2])));
+                let world = piney_data::vu0::to_mat4(&piney_data::vu0::translation(*pos));
                 let models = Cow::Borrowed(&models[..]);
                 let (rows, fog) = (cx.rows.clone(), Fogging::None);
                 Some(Request::Models { file, models, world, layer: layer::OBJ, rows, fog, alpha: 1.0 })

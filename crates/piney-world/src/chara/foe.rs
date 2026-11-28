@@ -33,7 +33,7 @@ use crate::chara::body::Body;
 use crate::chara::kite::light_matrix;
 use crate::chara::pose::Play;
 use crate::draw::{self, CHAR_LAYER, Draw, EFF_LAYER};
-use crate::ee::{self, F, V4};
+use crate::ee::{self, F, ONE, V4};
 use crate::town::TownLights;
 
 /// The skeleton every enemy file carries (`initEnemyCCS`).
@@ -468,6 +468,9 @@ pub struct DrainEnemy {
 
 /// `DataDrainMenu`'s frames (0x00532f68): the enemy on at 30, off at 229.
 pub const DRAIN_ENEMY_ON: u32 = 30;
+/// Its `SetMatrix_PosRotZYX` vectors: (0, -900, 130) turned pi about z.
+const DRAIN_ENEMY_POS: V4 = [0, 0xc461_0000, 0x4302_0000, ONE];
+const DRAIN_ENEMY_ROT: V4 = [0, 0, 0x4049_0fdb, 0];
 pub const DRAIN_ENEMY_OFF: u32 = 229;
 
 impl DrainEnemy {
@@ -502,8 +505,7 @@ impl DrainEnemy {
         if self.state != 1 {
             return;
         }
-        let root =
-            Mat4::from_translation(glam::Vec3::new(0.0, -900.0, 130.0)) * Mat4::from_rotation_z(std::f32::consts::PI);
+        let root = piney_data::vu0::to_mat4(&piney_data::vu0::pos_rot_zyx(DRAIN_ENEMY_POS, DRAIN_ENEMY_ROT));
         if let (Some(m), Some(p)) = (&self.look.second, &mut self.second) {
             p.forward(&m.body.file);
             m.draw_with(layers, layer, to_screen, p, root, 1.0, Some(lights), draw::Fogging::None);
@@ -918,7 +920,6 @@ mod tests {
     use piney_data::iso::Iso;
 
     use super::*;
-    use crate::ee::ONE;
 
     const ISO: &str = "../../work/infection/infection.iso";
 

@@ -125,7 +125,7 @@ impl Play {
     pub fn instances(&self, file: &SceneFile, root: Mat4) -> Vec<Instance> {
         let a = &file.anims[self.anim];
         let sc = &file.scene;
-        let poses = a.entry_poses_at(self.posed);
+        let poses = a.entry_locals_at(self.posed);
         let index: HashMap<u32, usize> = a.objects.iter().enumerate().map(|(k, &(o, _))| (o, k)).collect();
         let parents: Vec<Option<usize>> = a
             .objects
@@ -135,7 +135,7 @@ impl Play {
                 index.get(&p).copied().filter(|_| p != 0 && p != o)
             })
             .collect();
-        let locals: Vec<M4> = poses.iter().map(|p| p.as_ref().map_or(vu0::UNIT, |p| p.bits())).collect();
+        let locals: Vec<M4> = poses.iter().map(|p| p.map_or(vu0::UNIT, |p| p.matrix)).collect();
         let root = vu0::of_mat4(root);
         fn world(
             k: usize,

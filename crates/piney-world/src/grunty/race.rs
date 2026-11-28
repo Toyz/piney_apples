@@ -577,7 +577,8 @@ impl Race {
         let view = piney_desktop::view::View::of_world_screen(*world_screen);
         for c in &self.clips {
             let mut a = c.anm.clone();
-            a.set_pos_rot(ee::f3(c.pos), ee::f3(c.rot));
+            // The race's `SetMatrix_PosRotZYX(pos, rot)` (MUT gcmn 0x005fe590).
+            a.set_root(piney_data::vu0::pos_rot_zyx(c.pos, c.rot));
             a.draw_on(ctx, CLIP_LAYER, &view);
         }
         let layers = &mut ctx.layers;

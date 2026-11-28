@@ -7,7 +7,7 @@
 //! light the icons (`MDL_xdt_ico_*`). See docs/engine/title.md ("The 3D
 //! draw").
 
-use glam::{Mat4, Vec3};
+use glam::Mat4;
 use piney_desktop::anm::{
     Anm, Ctx, FOG_BLEND_F, Instance, MIN_TRANSPARENCY, OPAQUE_TRANSPARENCY, model_state, sort_key,
 };
@@ -48,17 +48,6 @@ pub fn omni_lights(world: Mat4) -> Lights {
 
 /// `ccAnm::Draw` of `anm` (an animation of `file`) on the title's layer.
 pub fn draw_anm(ctx: &mut Ctx, file: &SceneFile, anm: &Anm) {
-    draw_under(ctx, file, anm, Mat4::IDENTITY);
-}
-
-/// `ccAnm::Draw` of an animation whose own matrix was set with
-/// `SetMatrix_PosRotXYZScale(0, 0, scale)` (`SetBootMemCard`'s `m_A_BOOT`):
-/// every object hangs under the scale.
-pub fn draw_anm_scaled(ctx: &mut Ctx, file: &SceneFile, anm: &Anm, scale: [f32; 3]) {
-    draw_under(ctx, file, anm, Mat4::from_scale(Vec3::from(scale)));
-}
-
-fn draw_under(ctx: &mut Ctx, file: &SceneFile, anm: &Anm, root: Mat4) {
     #[cfg(feature = "trace")]
     if piney_desktop::anm::trace::record("draw", anm.label, String::from("None")).is_some() {
         return;
@@ -70,8 +59,7 @@ fn draw_under(ctx: &mut Ctx, file: &SceneFile, anm: &Anm, root: Mat4) {
     if let Some(cam) = anm.camera {
         view.set_camera(&cam);
     }
-    for mut inst in anm.instances() {
-        inst.world = root * inst.world;
+    for inst in anm.instances() {
         draw_instance(ctx, &view, file, &inst, anm.localtp);
     }
 }
@@ -139,7 +127,7 @@ fn draw_instance(ctx: &mut Ctx, view: &View, file: &SceneFile, inst: &Instance, 
 
 #[cfg(test)]
 mod tests {
-    use glam::Mat3;
+    use glam::{Mat3, Vec3};
 
     use super::*;
 

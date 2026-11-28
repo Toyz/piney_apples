@@ -31,7 +31,8 @@ pub const EFF_LAYER: i16 = 20;
 pub const FADE_LAYER: i16 = 254;
 
 /// `world_screen` with the XYOFFSET taken off: world to frame-buffer
-/// pixels after the divide, as a [`ModelDraw::to_screen`] wants it.
+/// pixels after the divide, as a [`ModelDraw::to_screen`] wants it (host
+/// floats: the renderer's VU1 side, past every game value).
 pub fn screen(world_screen: &[V4; 4]) -> Mat4 {
     let (ox, oy) = (XYOFFSET_X as f32 / 16.0, XYOFFSET_Y as f32 / 16.0);
     let off = Mat4::from_cols(Vec4::X, Vec4::Y, Vec4::Z, Vec4::new(-ox, -oy, 0.0, 1.0));

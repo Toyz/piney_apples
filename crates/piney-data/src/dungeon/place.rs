@@ -16,7 +16,8 @@ use crate::ccs::Ccs;
 use crate::scene::{Scene, Transform};
 use crate::{Bytes, Error, Result, format_err};
 
-/// The matrix `SetRoom` gives a room's animation: `T(pos) * Rz(rotate)`.
+/// The matrix `SetRoom` gives a room's animation: `T(pos) * Rz(rotate)`, in
+/// host floats for piney-viewer's map (no game value reads it).
 pub fn room_matrix(room: &Room) -> Mat4 {
     let rotate = room.model.as_ref().map_or(0.0, |m| m.rotate.radians());
     Mat4::from_translation(Vec3::new(room.pos[0], room.pos[1], 0.0)) * Mat4::from_rotation_z(rotate)

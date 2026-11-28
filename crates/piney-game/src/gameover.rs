@@ -204,7 +204,8 @@ pub fn through_sys_view(pri: i16, older: bool) -> bool {
 /// 192, 1, 1) put at (px, py) now lands at (x + cx + (px - 256) ax, y + cy +
 /// (py - 192) ay), and nothing is drawn outside the frame. Applied to a
 /// command of a layer [`through_sys_view`], in frame-buffer pixels (the
-/// view's 384 rows are the buffer's 448).
+/// view's 384 rows are the buffer's 448). Host floats on built draw
+/// commands: the renderer's side, past every game value.
 pub fn squeeze(c: &mut Cmd, v: &ViewFrame) {
     let s = f32::from(piney_draw::SCREEN_HEIGHT) / 384.0;
     let (bx, by) = (v.x + v.cx - 256.0 * v.ax, (v.y + v.cy) * s - 224.0 * v.ay);

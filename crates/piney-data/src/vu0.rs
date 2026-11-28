@@ -116,6 +116,13 @@ pub fn trans_matrix(m: &M4, t: V4) -> M4 {
     out
 }
 
+/// `sceVu0UnitMatrix` then `sceVu0TransMatrix(m, m, pos)`: the unit matrix
+/// moved to `pos` (each lane added to a zero, so a -0 or a denormal lands
+/// as +0).
+pub fn translation(pos: V4) -> M4 {
+    trans_matrix(&UNIT, pos)
+}
+
 /// The unit matrix with `s`'s x, y and z on the diagonal.
 pub fn scale_matrix(s: [F; 3]) -> M4 {
     [[s[0], 0, 0, 0], [0, s[1], 0, 0], [0, 0, s[2], 0], [0, 0, 0, ONE]]

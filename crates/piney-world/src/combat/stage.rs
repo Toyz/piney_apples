@@ -873,8 +873,3 @@ impl piney_battle::enemy_ai::Frame for PlayerFrame {
         kite::p2w_pos(&self.bounds, self.player, v).0
     }
 }
-
-/// The matrix `dispEnemy` built as glam's.
-pub fn mat4(m: &M4) -> glam::Mat4 {
-    glam::Mat4::from_cols_array(&std::array::from_fn(|i| f32::from_bits(m[i / 4][i % 4])))
-}

@@ -585,7 +585,7 @@ fn object_instances(
     sc: &Scene,
     row: &statics::StaticObj,
 ) -> piney_data::Result<Vec<(u32, Pose, Option<Animator>)>> {
-    anime_instances(c, sc, row.anime, row.clump, row.root(c, sc))
+    anime_instances(c, sc, row.anime, row.clump, piney_data::vu0::to_mat4(&row.root(c, sc)))
 }
 
 /// The models an animation (at frame 0) and a clump carry, each with the

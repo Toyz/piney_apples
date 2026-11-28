@@ -7,13 +7,16 @@
 //! parent's times that. Bone and skin vertices are in clump-node space, slot
 //! `i` the clump's `i`-th node (`ccModel::DrawBoneType` 0x0013f860); Z is up.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use glam::{Mat4, Vec3};
 
 use crate::ccs::{self, Ccs};
 use crate::model::{self, Kind, Mmat, Model};
 use crate::{Bytes, Result, format_err};
+
+/// Obj2 flag bit 1, `partFlag` (`ccObj::Init` main 0x0013b5c0).
+const OBJ2_PART: u32 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Transform {
@@ -30,6 +33,8 @@ impl Default for Transform {
 }
 
 impl Transform {
+    /// `T(pos) Rx Ry Rz S(scale)` in host floats: piney-viewer's and the
+    /// dungeon placement checks' geometry, which no game value reads.
     pub fn matrix(&self) -> Mat4 {
         Mat4::from_translation(self.pos)
             * Mat4::from_rotation_x(self.rot.x.to_radians())
@@ -95,6 +100,10 @@ pub struct Scene {
     /// (`ccObj`'s, which `ccModel::Draw` morphs it by). ExtObj copies of one
     /// model can each have their own.
     pub modifier: HashMap<u32, u32>,
+    /// Objects whose Obj2 chunk sets flag bit 1 (`partFlag`, which
+    /// `ccObj::Init` puts at +0xa1): an F_Obj record at the origin leaves
+    /// them hidden.
+    pub parts: HashSet<u32>,
     /// DMY_ object -> its position.
     pub dummies: HashMap<u32, Dummy>,
     pub animes: Vec<Anime>,
@@ -150,9 +159,13 @@ impl Scene {
                     s.ext_parent.insert(obj, d.u32_at(q + 4)?);
                 }
                 ccs::OBJ2 => {
+                    let obj = d.u32_at(q)?;
+                    if d.u32_at(q + 4)? & OBJ2_PART != 0 {
+                        s.parts.insert(obj);
+                    }
                     let modifier = d.u32_at(q + 8)?;
                     if modifier != 0 {
-                        s.modifier.insert(d.u32_at(q)?, modifier);
+                        s.modifier.insert(obj, modifier);
                     }
                 }
                 ccs::DUMMY_POS | ccs::DUMMY_POS_ROT => {
@@ -269,7 +282,8 @@ impl Scene {
     /// World matrices of animation controllers: (controller, the object
     /// whose model it draws, world). A controller's parent is its ExtObj
     /// parent, or its Obj parent; a parent that is itself a controller
-    /// contributes its transform, any other its own chain at rest.
+    /// contributes its transform, any other its own chain at rest. Host
+    /// float products: piney-viewer's, which no game value reads.
     pub fn controller_worlds(&self, controllers: &[(u32, Transform)]) -> Vec<(u32, u32, Mat4)> {
         let locals: Vec<(u32, Mat4)> = controllers.iter().map(|&(o, t)| (o, t.matrix())).collect();
         self.controller_worlds_m(&locals)
@@ -298,7 +312,8 @@ impl Scene {
             .collect()
     }
 
-    /// World matrices for every object with a parent chain or a transform.
+    /// World matrices for every object with a parent chain or a transform,
+    /// in host floats: piney-viewer's, which no game value reads.
     pub fn world(&self, locals: &HashMap<u32, Transform>) -> HashMap<u32, Mat4> {
         fn w(
             s: &Scene,

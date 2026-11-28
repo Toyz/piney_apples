@@ -239,8 +239,9 @@ fn every_animation_reads() {
 
 /// F_Obj (0x0101, `DecodeF_Obj`): `eex1`'s damage clip moves the body by
 /// one record a frame (its only object track is `OBJ_xnote`'s). Frame 0's
-/// record is never read; from frame 1 the last record read holds, as
-/// `T(pos) * sceVu0RotMatrix(pi * deg / 180) * S(scale)` and `localtp`.
+/// record is never read; from frame 1 the last record read holds, its
+/// local matrix `SetMatrix_PosRotZYXScale(pos, pi * deg / 180, scale)`
+/// (`tools/test_fobj_rs.py` checks every record's against the game).
 #[test]
 fn f_obj_records_pose_the_body() {
     let Some(arc) = data_bin() else { return };
@@ -251,32 +252,17 @@ fn f_obj_records_pose_the_body() {
     let body = a.objs[0].target;
     assert!(a.objs.iter().all(|r| r.target == body));
     assert!(a.tracks.iter().all(|t| t.target != body), "no track drives the body");
-    assert!(a.obj_poses_at(0).is_empty(), "frame 0's record is never read");
-    let at = |frame: u32| a.obj_poses_at(frame << 8).into_iter().find(|(t, _)| *t == body).map(|(_, p)| p).unwrap();
-    // Frame 3's record: z up 7.75, turned about 15 degrees about y and -15
-    // about z (the file's floats are those to a few ulps).
-    let p = at(3);
-    assert!(p.pos.x.abs() < 1e-4 && p.pos.y.abs() < 1e-4 && p.pos.z == 7.75, "{:?}", p.pos);
-    assert!((p.scale - glam::Vec3::ONE).abs().max_element() < 1e-5, "{:?}", p.scale);
-    assert_eq!(p.alpha, 1.0);
-    let [x, y, z] = anim::const_radians([0f32.to_bits(), 15f32.to_bits(), (-15f32).to_bits()]);
-    let m = piney_data::vu0::rot_matrix(&piney_data::vu0::UNIT, [x, y, z, 0]);
-    let want = Mat3::from_cols_array(&[
-        f32::from_bits(m[0][0]),
-        f32::from_bits(m[0][1]),
-        f32::from_bits(m[0][2]),
-        f32::from_bits(m[1][0]),
-        f32::from_bits(m[1][1]),
-        f32::from_bits(m[1][2]),
-        f32::from_bits(m[2][0]),
-        f32::from_bits(m[2][1]),
-        f32::from_bits(m[2][2]),
-    ]);
-    assert_eq!(p.rot, want);
-    // Between frames the pose holds; past the end, the last frame's.
-    assert_eq!(a.obj_poses_at((3 << 8) + 200)[0].1, p);
-    assert_eq!(a.obj_poses_at(1 << 20)[0].1, at(30));
+    assert!(a.obj_records_at(0).is_empty(), "frame 0's record is never read");
+    let at = |time: u32| a.obj_records_at(time).into_iter().find(|r| r.target == body).unwrap();
+    // Frame 3's record: z up 7.75, opaque.
+    let r = at(3 << 8);
+    assert_eq!((r.frame, r.set.pos[2], r.local().alpha), (3, 7.75f32.to_bits(), 1.0));
+    let [x, y, z] = anim::const_radians(r.set.rot);
+    let [p, s] = [r.set.pos, r.set.scale].map(|v| [v[0], v[1], v[2], piney_data::vu0::ONE]);
+    assert_eq!(r.set.local(), piney_data::vu0::pos_rot_zyx_scale(p, [x, y, z, 0], s));
+    // Between frames the record holds; past the end, the last frame's.
+    assert!(std::ptr::eq(at((3 << 8) + 200), r));
+    assert_eq!(at(1 << 20).frame, 30);
     // The locals take it for the body.
-    let locals = a.locals_at(3 << 8);
-    assert_eq!(locals[&body], p.matrix());
+    assert_eq!(a.local_bits_at(3 << 8)[&body], r.set.local());
 }

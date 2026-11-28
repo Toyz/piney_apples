@@ -5,7 +5,6 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use glam::Mat4;
 use piney_data::light::{AnimLight, Light};
 use piney_data::statics::{self, DrawPass, ObjTable};
 use piney_data::volume::Volume;
@@ -18,7 +17,6 @@ use super::{BuildCx, DrawCx, Fog, Hook, Kind, MapSystem, Others, Piece, PlaceCx,
 use crate::chara::pose::Play;
 use crate::draw;
 use crate::ee::{self, F, ONE, V4};
-use crate::town::dummy_bits;
 
 /// The layer each draw pass's rows go on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,7 +98,7 @@ impl StaticModels {
         let model = |(row, r): (usize, &statics::StaticModel)| {
             let name = cx.name(r.model);
             let model = c.find_object(&name).ok_or_else(|| Error::NotFound(format!("{}: {name}", file.stem)))?;
-            let pos = dummy_bits(&r.position, c, sc).0;
+            let pos = r.position.bits(c, sc).0;
             Ok(Model { row, pass: r.pass, model, pos, clip: r.clip.to_bits() })
         };
         let models = table.rows.iter().enumerate().map(model).collect::<Result<_>>()?;
@@ -144,7 +142,7 @@ impl StaticModels {
     /// dummy, its turn left out.
     pub fn request<'a>(&'a self, row: usize, layer: i16, fog: draw::Fogging, cx: &DrawCx) -> Option<Request<'a>> {
         let m = self.models.get(row)?;
-        let world = Mat4::from_translation(glam::Vec3::new(ee::f(m.pos[0]), ee::f(m.pos[1]), ee::f(m.pos[2])));
+        let world = piney_data::vu0::to_mat4(&piney_data::vu0::translation(m.pos));
         let models = Cow::Borrowed(std::slice::from_ref(&m.model));
         Some(Request::Models { file: &self.file, models, world, layer, rows: cx.rows.clone(), fog, alpha: 1.0 })
     }
@@ -308,7 +306,7 @@ impl StaticObjects {
             // STATICOBJECT makes the ccAnm only when the row names one.
             let Some(name) = r.anime else { continue };
             let play = Play::new(file, name).ok_or_else(|| Error::NotFound(format!("{}: {name}", file.stem)))?;
-            let (pos, rot) = dummy_bits(&r.position, c, sc);
+            let (pos, rot) = r.position.bits(c, sc);
             let root = piney_data::vu0::pos_rot_zyx(pos, rot);
             objects.push(Object { row, pass: r.pass, play, root, pos, clip: r.clip.to_bits() });
         }

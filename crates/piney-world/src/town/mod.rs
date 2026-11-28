@@ -34,12 +34,9 @@ use std::sync::Arc;
 
 use glam::Mat4;
 use piney_data::archive::Archive;
-use piney_data::ccs::Ccs;
 use piney_data::classes::TownGameClass;
 use piney_data::dungeon::Rng;
 use piney_data::light::{AnimLight, Light};
-use piney_data::scene::Scene;
-use piney_data::statics::Position;
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
@@ -636,27 +633,6 @@ pub(crate) fn water_rows(file: &SceneFile, k: usize, u: u16) -> HashMap<u32, [u8
         rows.insert(mat, [(du >> 4) as u8, (dv >> 4) as u8]);
     }
     rows
-}
-
-/// A dummy's position (w 1) and rotation in radians as `Decode_DummyPos` /
-/// `Decode_DummyPosRot` (0x0014d570: `pi * deg / 180`) store them, and what
-/// a constructor copies of them: the position for postype 1, both for 2,
-/// zeros without a dummy.
-pub fn dummy_bits(position: &Position, c: &Ccs, sc: &Scene) -> (V4, V4) {
-    match position.find(c, sc) {
-        Some(d) => {
-            let pos = [d.pos.x.to_bits(), d.pos.y.to_bits(), d.pos.z.to_bits(), ONE];
-            let rot = match (position, d.rot) {
-                (Position::DummyRot(_), Some(r)) => {
-                    let [x, y, z] = piney_data::anim::const_radians([r.x.to_bits(), r.y.to_bits(), r.z.to_bits()]);
-                    [x, y, z, 0]
-                }
-                _ => [0; 4],
-            };
-            (pos, rot)
-        }
-        None => ([0; 4], [0; 4]),
-    }
 }
 
 /// `ccModel::Draw`'s morph of an anm's `entry`: the targets and weights

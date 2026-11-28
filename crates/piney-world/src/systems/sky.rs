@@ -7,7 +7,7 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use glam::{Mat4, Vec3};
+use glam::Mat4;
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
@@ -42,8 +42,8 @@ impl SkyLayer {
 
 /// Where a clump draws: at the origin, at a dummy's position, raised by the
 /// bob (`EVENTAREA07`'s), or at a field's centre (`WORLD` +0x6140, z 0)
-/// turned about z by the scrolls' turn `k` (`WORLD::DrawBG`'s
-/// `SetMatrix_PosRotZYX`).
+/// turned about z by the scrolls' turn `k`: each `DrawBG`'s
+/// `SetMatrix_PosRotZYX`, unturned but at the centre.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum At {
     Origin,
@@ -143,7 +143,8 @@ impl Sky {
                     At::Dummy(name) => {
                         let d = file.ccs.find_object(name).and_then(|o| file.scene.dummies.get(&o));
                         let d = d.ok_or_else(|| Error::NotFound(name.into()))?;
-                        Mat4::from_translation(Vec3::new(d.pos.x, d.pos.y, d.pos.z))
+                        let pos = [d.pos.x, d.pos.y, d.pos.z, 1.0].map(f32::to_bits);
+                        piney_data::vu0::to_mat4(&piney_data::vu0::pos_rot_zyx(pos, [0; 4]))
                     }
                 };
                 Ok(Some(Made { models: clump_models(file, name), world }))
@@ -191,7 +192,9 @@ impl MapSystem for Sky {
         for (k, (c, made)) in self.def.clumps.iter().zip(&mut self.made).enumerate() {
             let Some(made) = made else { continue };
             match c.at {
-                At::Bob => made.world = Mat4::from_translation(Vec3::new(0.0, 0.0, crate::ee::f(bob))),
+                At::Bob => {
+                    made.world = piney_data::vu0::to_mat4(&piney_data::vu0::pos_rot_zyx([0, 0, bob, ONE], [0; 4]))
+                }
                 At::Centre(t) => {
                     let rz = t.map_or(0, |t| turn[t]);
                     made.world = piney_data::vu0::to_mat4(&piney_data::vu0::pos_rot_zyx([x, y, 0, ONE], [0, 0, rz, 0]));

@@ -9,7 +9,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use piney_data::anim::const_radians;
+use piney_data::anim::{FObj, const_radians};
 use piney_data::field::ee;
 use piney_data::light::{self, Falloff};
 use piney_data::vu0::{self, M4, ONE, UNIT, mul_matrix};
@@ -732,20 +732,16 @@ impl Scene {
     /// `DecodeF_Obj` (0x0014e950).
     fn f_obj(&mut self, f: &StreamFile, at: usize) {
         let obj = f.u32_at(at);
+        let rec = FObj::from_words(std::array::from_fn(|k| f.u32_at(at + 8 + 4 * k)));
         if let Some(e) = self.effs.iter_mut().find(|e| e.obj == obj) {
-            f_obj_eff(e, f, at);
+            f_obj_eff(e, &rec);
             return;
         }
         let Some(&i) = self.by_obj.get(&obj) else { return };
-        let w = |k: usize| f.u32_at(at + 4 * k);
-        let pos = [w(2), w(3), w(4)];
-        let [rx, ry, rz] = const_radians([w(5), w(6), w(7)]);
-        let tp = f32::from_bits(w(11)).clamp(0.0, 1.0);
-        let disp = w(12) & 1;
         let n = &mut self.nodes[i];
-        let at_origin = pos.iter().all(|&p| ee::eq(p, 0));
-        n.disp = if n.part && at_origin { disp as u8 } else { (disp | 2) as u8 };
-        n.local = vu0::pos_rot_zyx_scale([pos[0], pos[1], pos[2], 0], [rx, ry, rz, 0], [w(8), w(9), w(10), 0]);
+        let tp = f32::from_bits(rec.localtp());
+        n.disp = rec.disp_sw(n.part);
+        n.local = rec.local();
         n.localtp = tp;
         if !n.succession {
             n.worldtp = tp;
@@ -988,12 +984,10 @@ fn colour(c: u32) -> [u32; 4] {
 /// `TransMatrix`), `localtp` and the Eff's transparency the record's
 /// (clamped to 0..1), its scale the record's x and y and its turn the
 /// record's z (radians).
-fn f_obj_eff(e: &mut EffNode, f: &StreamFile, at: usize) {
-    let w = |k: usize| f.u32_at(at + 4 * k);
-    let pos = [w(2), w(3), w(4)];
-    let rot = const_radians([w(5), w(6), w(7)]);
-    let tp = f32::from_bits(w(11)).clamp(0.0, 1.0);
-    let off_origin = pos.iter().any(|&p| !ee::eq(p, 0));
+fn f_obj_eff(e: &mut EffNode, rec: &FObj) {
+    let rot = const_radians(rec.rot);
+    let tp = f32::from_bits(rec.localtp());
+    let off_origin = rec.pos.iter().any(|&p| !ee::eq(p, 0));
     if e.part && e.pattern == PATTERN_STOP {
         if off_origin {
             e.pattern = PATTERN_START;
@@ -1002,12 +996,10 @@ fn f_obj_eff(e: &mut EffNode, f: &StreamFile, at: usize) {
         e.pattern = PATTERN_START;
     }
     e.animate(1);
-    let mut m = UNIT;
-    m[3] = [pos[0], pos[1], pos[2], 0x3f80_0000];
-    e.local = m;
+    e.local = vu0::trans_matrix(&UNIT, [rec.pos[0], rec.pos[1], rec.pos[2], ONE]);
     e.localtp = tp;
-    e.transparency = tp.to_bits();
-    e.scale = [w(8), w(9)];
+    e.transparency = rec.localtp();
+    e.scale = [rec.scale[0], rec.scale[1]];
     e.rotate = rot[2];
 }
 

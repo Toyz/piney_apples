@@ -9,7 +9,7 @@
 
 use std::rc::Rc;
 
-use glam::Mat4;
+use piney_data::vu0;
 use piney_desktop::anm::Anm;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::eef::{add, div, from_int, mul, sub};
@@ -106,7 +106,7 @@ pub struct HackMenu {
     /// +0x20 `setNum[4]`: the cores put in each slot.
     pub set_num: [i32; 4],
     /// +0x30 `mat`: OBJ_xdhroll's matrix as the constructor found it.
-    pub mat: Mat4,
+    pub mat: vu0::M4,
     /// +0x7c..+0x8c: camAnm, backAnm, crystalAnm, frameAnm, compAnm.
     pub cam: Anm,
     pub back: Anm,
@@ -166,7 +166,7 @@ impl HackMenu {
                 }
             }
         }
-        let mat = crystals.object_named("OBJ_xdhroll").map_or(Mat4::IDENTITY, |o| crystals.local_of(o));
+        let mat = crystals.object_named("OBJ_xdhroll").map_or(vu0::UNIT, |o| crystals.local_of(o));
         let frame_anm = anm("frame", scene, "ANM_xdhfram0", m);
         let comp = anm("comp", scene, "ANM_xdhcomp0", m);
         // hackMask: SetPrim(4, 0), SetTex(xdhhack, TEX_xdhroma1) on the mask
@@ -282,7 +282,9 @@ impl HackMenu {
                 angle = add(PI, add(PI, angle));
             }
             if let Some(o) = self.crystals.object_named("OBJ_xdhroll") {
-                self.crystals.set_local(o, self.mat * Mat4::from_rotation_z(angle));
+                // sceVu0RotMatrixZ(unit, angle), then MulMatrix(mat, it).
+                let turn = vu0::rot_matrix_z(&vu0::UNIT, angle.to_bits());
+                self.crystals.set_local(o, vu0::mul_matrix(&self.mat, &turn));
             }
             let mut disp = Vec::with_capacity(48);
             for i in 0..4 {

@@ -272,7 +272,9 @@ fn kyvia_core_wave_shots() {
     let force = |c: &mut piney_world::combat::Combat, core: usize, i: u32| {
         let pos = c.scene.chars[core].pos;
         // At the core's place when its Action drew it (it drifts after).
-        let near = |w: &(u32, [u32; 4], [u32; 4], f32)| (0..3).all(|k| (f(w.1[k]) - f(pos[k])).abs() < 1.0);
+        let near = |w: &(u32, [u32; 4], [u32; 4], piney_battle::boss::WavePlace)| {
+            (0..3).all(|k| (f(w.1[k]) - f(pos[k])).abs() < 1.0)
+        };
         at_core += c.boss.as_ref().map_or(0, |r| r.waves.iter().filter(|w| near(w)).count());
         super::kyvia_fx::hurry(c, core, i);
         if i == 400

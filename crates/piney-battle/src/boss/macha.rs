@@ -967,7 +967,13 @@ fn on_wave(b: &mut BossBase, x: &mut Macha, w: &mut Wave, cx: &mut Cx) {
             let done = w.anm.forward();
             let mut pos = cx.pos();
             pos[2] = ee::add(pos[2], 0x4248_0000);
-            cx.out(Out::Wave { who: cx.me, time: w.anm.posed, pos, dirc: b.dirc, scale: 0x4000_0000 });
+            cx.out(Out::Wave {
+                who: cx.me,
+                time: w.anm.posed,
+                pos,
+                dirc: b.dirc,
+                place: crate::boss::WavePlace::ZyxScale(0x4000_0000),
+            });
             if done && b.anm_status != 0 {
                 x.change_next_pattern(b, cx);
             }
@@ -1025,7 +1031,7 @@ fn on_epitaph_wave(b: &mut BossBase, w: &mut Wave, cx: &mut Cx) {
             }
             let done = w.anm.forward();
             let pos = cx.pos();
-            cx.out(Out::Wave { who: cx.me, time: w.anm.posed, pos, dirc: b.dirc, scale: ONE });
+            cx.out(Out::Wave { who: cx.me, time: w.anm.posed, pos, dirc: b.dirc, place: crate::boss::WavePlace::Zyx });
             if b.anm_status != 0 && done {
                 b.change_action(cx, act::EPITAPH, 3, true);
             }

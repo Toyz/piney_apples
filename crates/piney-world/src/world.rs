@@ -3244,12 +3244,13 @@ impl World {
             );
         };
         for a in &run.afterimages {
-            // SetMatrix_PosRotZYXScale.
-            let root = crate::chara::body::root(a.pos, a.dirc) * glam::Mat4::from_scale(glam::Vec3::from(a.scale));
-            let fog = a.blend.fog();
+            // ccBossAfterImageEx::Draw's SetMatrix_PosRotZYXScale.
+            let root = piney_data::vu0::to_mat4(&piney_data::vu0::pos_rot_zyx_scale(a.pos, a.dirc, a.scale));
+            let fog = a.blend().fog();
+            let alpha = f32::from_bits(a.p.transparency);
             let body = match a.image {
                 combat::boss::Image::Anm => {
-                    anm_draw(ctx, draw::EFF_LAYER, &a.clip, a.time, root, a.transparency, fog);
+                    anm_draw(ctx, draw::EFF_LAYER, &a.clip, a.time, root, alpha, fog);
                     continue;
                 }
                 combat::boss::Image::Look(k) => run.look.images.get(k),
@@ -3262,18 +3263,7 @@ impl World {
                 p.hidden = combat::boss::objects_named(body, &p, &run.dropped);
             }
             let fog = fog.map_or(draw::Fogging::None, draw::Fogging::Const);
-            body.draw_fog(
-                &mut ctx.layers,
-                draw::EFF_LAYER,
-                to_screen,
-                &p,
-                root,
-                a.transparency,
-                lights,
-                false,
-                &[],
-                fog,
-            );
+            body.draw_fog(&mut ctx.layers, draw::EFF_LAYER, to_screen, &p, root, alpha, lights, false, &[], fog);
         }
         // The boss's pictures: the shard clumps it drew, the objects and
         // clips it asked ([`Out::Picture`]), its parts' clips drawn again.
@@ -3375,10 +3365,10 @@ impl World {
         if let Some(cmd) = trail_packet(&run.trail.0, &self.camera.world_screen) {
             ctx.layers.sorted(draw::EFF_LAYER, f32::from_bits(run.trail.1), cmd);
         }
-        for &(time, pos, dirc, scale) in &run.waves {
+        for &(time, pos, dirc, place) in &run.waves {
             let Some(mut p) = crate::chara::pose::Play::new(&run.look.eff, combat::boss::ANM_WAVE) else { continue };
             (p.time, p.posed) = (time, time);
-            let root = crate::chara::body::root(pos, dirc) * glam::Mat4::from_scale(glam::Vec3::splat(scale));
+            let root = piney_data::vu0::to_mat4(&place.matrix(pos, dirc));
             let file = &*run.look.eff;
             crate::town::anim_draw_on(
                 &mut ctx.layers,

@@ -536,6 +536,34 @@ pub enum GenOp {
     Forget,
 }
 
+/// The `ccCoord` setter a wave's `ccAnm` is placed by before its draw.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WavePlace {
+    /// `SetMatrix_PosRotZYX(pos, dirc)`: the base's, Tarvos's, a Gorre
+    /// brother's, Macha's Epitaph wave, Corbenik's second and third forms'.
+    Zyx,
+    /// `SetMatrix_PosRotXYZ(pos, dirc)`: Kyvia's core (MUT gcmn 0x004f90f0).
+    Xyz,
+    /// `SetMatrix_PosRotZYXScale(pos, dirc, (s, s, s))`: Macha's wave at
+    /// twice its size (QUA gcmn 0x003a6ca4).
+    ZyxScale(F),
+    /// `sceVu0UnitMatrix` and `TransMatrix(pos)`: Corbenik's
+    /// `ccBossEffWave::Draw` (QUA gcmn 0x00377ccc).
+    Trans,
+}
+
+impl WavePlace {
+    /// The matrix the setter leaves.
+    pub fn matrix(self, pos: V4, dirc: V4) -> geom::M4 {
+        match self {
+            WavePlace::Zyx => piney_data::vu0::pos_rot_zyx(pos, dirc),
+            WavePlace::Xyz => piney_data::vu0::pos_rot_xyz(pos, dirc),
+            WavePlace::ZyxScale(s) => piney_data::vu0::pos_rot_zyx_scale(pos, dirc, [s, s, s, geom::ONE]),
+            WavePlace::Trans => piney_data::vu0::translation(pos),
+        }
+    }
+}
+
 /// What the rules ask of the rest of the game, in order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Out {
@@ -683,8 +711,8 @@ pub enum Out {
         frame: i32,
         params: AfterImageParams,
     },
-    /// The wave (`xeffect`'s `ANM_xx11wave`) posed at `time` at `pos`,
-    /// turned by `dirc`, at `scale` (`DrawParts(anmw, ..)` or
+    /// The wave (`xeffect`'s `ANM_xx11wave`) posed at `time`, placed at
+    /// `pos` turned by `dirc` as `place` says (`DrawParts(anmw, ..)` or
     /// `ccAnm::Draw`, objLayer), by character `who`. Macha's, Tarvos's, a
     /// Gorre brother's, Corbenik's; [`Out::DrawWave`] is the base's.
     Wave {
@@ -692,7 +720,7 @@ pub enum Out {
         time: u32,
         pos: V4,
         dirc: V4,
-        scale: F,
+        place: WavePlace,
     },
     /// `scFadeDef->EntryFlash2(t_in, t_out, colour)` (no hold) or
     /// `EntryFlash3(t_in, t_out, hold, colour)`: in, held, out.

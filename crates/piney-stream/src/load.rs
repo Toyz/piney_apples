@@ -1,7 +1,9 @@
 //! Reading a stream's files off the disc as `ReadThread` does: each record's
 //! gzip member at the header's offset plus its own (both rounded up to a
-//! sector) in the archive the header names, `size` bytes of it, inflated to
-//! `gzip` bytes (`docs/engine/stream.md`).
+//! sector) in the archive the header names, `size` bytes of it, inflated
+//! whole. A record's `gzip` is only a flag to the game (`ReadThread` and
+//! `GzipDecodeThread`, OUT 0x001a3264 and 0x001a34a0): no length bounds the
+//! inflate (`docs/engine/stream.md`).
 //!
 //! Only the members a stream names are read, not the whole archive: `STR1.BIN`
 //! is 354 MB.
@@ -33,23 +35,6 @@ impl Member {
     pub fn stem(&self) -> String {
         let n = self.fname.to_ascii_lowercase();
         n.rsplit_once('.').map_or(n.clone(), |(s, _)| s.to_string())
-    }
-
-    /// The CCSF file.
-    pub fn inflate(&self) -> Result<Vec<u8>> {
-        let mut out = Vec::with_capacity(self.entry.gzip as usize);
-        GzDecoder::new(&self.raw[..])
-            .read_to_end(&mut out)
-            .map_err(|e| Error::Format(format!("{}: {e}", self.fname)))?;
-        if out.len() != self.entry.gzip as usize {
-            return Err(Error::Format(format!(
-                "{}: inflates to {} bytes, the table says {}",
-                self.fname,
-                out.len(),
-                self.entry.gzip
-            )));
-        }
-        Ok(out)
     }
 }
 

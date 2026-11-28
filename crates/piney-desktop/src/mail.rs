@@ -8,9 +8,10 @@
 
 use std::rc::Rc;
 
-use glam::{Mat4, Vec3};
+use glam::Vec3;
 use piney_data::tables::desktop;
 use piney_data::tables::sjis::encode;
+use piney_data::vu0;
 use piney_draw::TexRef;
 use piney_input::{Buttons, Pad};
 
@@ -1190,7 +1191,8 @@ impl Mailer {
         self.mailview.instances_all().into_iter().find(|i| Some(i.0) == obj).map_or(1.0, |i| i.2)
     }
 
-    /// `ccClump::Draw` of `CMP_xddphotNN` placed at `pos`.
+    /// `ccClump::Draw` of `CMP_xddphotNN` placed at `pos` (`SetPhot`'s
+    /// `sceVu0UnitMatrix` and `TransMatrix`).
     fn draw_photo(&self, ctx: &mut Ctx, phot: usize, pos: Vec3, tp: f32) {
         let file = &self.desk;
         let name = format!("CMP_xddphot{:02}", phot + 1);
@@ -1198,9 +1200,10 @@ impl Mailer {
         let Some((_, nodes)) = file.scene.clumps.iter().find(|(c, _)| *c == clump) else { return };
         let view = ctx.view.clone();
         let rows = std::collections::HashMap::new();
+        let world = vu0::to_mat4(&vu0::translation([pos.x, pos.y, pos.z, 1.0].map(f32::to_bits)));
         for &node in nodes {
             let Some(&model) = file.obj_model.get(&node) else { continue };
-            let inst = Instance { object: node, model, world: Mat4::from_translation(pos), alpha: tp };
+            let inst = Instance { object: node, model, world, alpha: tp };
             draw_model(ctx, &view, file, &inst, 1.0, &rows);
         }
     }

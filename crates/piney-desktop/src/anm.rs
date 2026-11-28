@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use glam::{Mat4, Vec3};
-use piney_data::anim::Ticks;
+use piney_data::anim::{FObj, Ticks};
 use piney_data::light::{Light, light_regs};
 use piney_data::volume::Volume;
 use piney_data::vu0;
@@ -27,25 +27,15 @@ use crate::view::View;
 /// `ccAnm.frameSpd` after the constructor: one frame a step.
 pub const FRAME_SPD_DEFAULT: u32 = 256;
 
+/// `dispSW` of an object `ccAnm::Draw` draws: shown (bit 0) and placed
+/// (bit 1).
+const DISP_SHOWN: u8 = 3;
+
 /// `ccObj::Draw` draws nothing at or below this transparency.
 pub const MIN_TRANSPARENCY: f32 = 1.0 / 128.0;
 /// `ccModel::Draw`: a mmat whose transparency reaches this is drawn
 /// opaque (with t forced to 1).
 pub const OPAQUE_TRANSPARENCY: f32 = 127.0 / 128.0;
-
-/// One `F_Obj` record (0x0101, `CCSTRM_FSET_OBJ`, 52 bytes): an object's
-/// pose from its frame on.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FObj {
-    pub pos: Vec3,
-    /// Degrees.
-    pub rot: Vec3,
-    pub scale: Vec3,
-    /// Clamped to 0..1.
-    pub transparency: f32,
-    /// `dispSW & 1`: drawn.
-    pub disp: bool,
-}
 
 /// What `ccDrawEnv::SetFogBlend(amount, colour)` holds while the NEW mark
 /// draws: a constant fog coefficient and colour.
@@ -155,7 +145,7 @@ pub struct Instance {
 }
 
 /// Per object: its local matrix, transparency and display switch.
-type Locals = HashMap<u32, (Mat4, f32, bool)>;
+type Locals = HashMap<u32, (vu0::M4, f32, bool)>;
 
 /// A `ccAnm`.
 #[derive(Clone)]
@@ -167,12 +157,12 @@ pub struct Anm {
     /// The time the controllers were last evaluated at.
     posed: Ticks,
     pub frame_spd: u32,
-    /// Object -> its last F_Obj record.
+    /// Object -> what its last F_Obj record set.
     fobj: HashMap<u32, FObj>,
     /// `ccAnm.cam`, from the last F_Camera record applied.
     pub camera: Option<Camera>,
     /// The ccAnm's own coordinate: the parent of every object it draws.
-    root: Mat4,
+    root: vu0::M4,
     /// `ccAnm.localtp`, which `ccAnm::Draw` hands `ccObj::Draw`.
     pub localtp: f32,
     /// Which member of its owner this is, for [`trace`].
@@ -185,7 +175,7 @@ pub struct Anm {
     /// `dispSW` (+0xa2, drawn when 3) by object ...
     disp: HashMap<u32, bool>,
     /// ... and the local `matrix` (+0x40, with `matCalcSW` set).
-    local: HashMap<u32, Mat4>,
+    local: HashMap<u32, vu0::M4>,
 }
 
 /// A record of what the ccAnms did, for checking the desktop's logic
@@ -242,7 +232,7 @@ impl Anm {
             frame_spd: FRAME_SPD_DEFAULT,
             fobj: HashMap::new(),
             camera: None,
-            root: Mat4::IDENTITY,
+            root: vu0::UNIT,
             localtp: 1.0,
             label: "",
             zenable: true,
@@ -319,10 +309,8 @@ impl Anm {
 
     /// The frame records of frames `from..=to` (`DecodeFrameChunk`).
     fn apply_frames(&mut self, file: &SceneFile, from: u32, to: u32) {
-        for (frame, obj, rec) in crate::frames::fobj_records(file, self.anim) {
-            if frame >= from && frame <= to {
-                self.fobj.insert(obj, rec);
-            }
+        for r in file.anims[self.anim].objs.iter().filter(|r| (from..=to).contains(&r.frame)) {
+            self.fobj.insert(r.object, r.set);
         }
         // DecodeF_Camera: flag bit 0 carries nothing.
         for (frame, _, flag, v) in crate::frames::camera_records(file, self.anim) {
@@ -332,13 +320,10 @@ impl Anm {
         }
     }
 
-    /// `ccCoord::SetMatrix_PosRotXYZ(pos, rot)` on the ccAnm itself (the NEW
-    /// mark): its objects hang under this.
-    pub fn set_pos_rot(&mut self, pos: [f32; 3], rot: [f32; 3]) {
-        self.root = Mat4::from_translation(Vec3::from(pos))
-            * Mat4::from_rotation_z(rot[2])
-            * Mat4::from_rotation_y(rot[1])
-            * Mat4::from_rotation_x(rot[0]);
+    /// The ccAnm's own matrix as its owner's `ccCoord` setter left it
+    /// (`piney_data::vu0`'s): its objects hang under this.
+    pub fn set_root(&mut self, m: vu0::M4) {
+        self.root = m;
     }
 
     /// The objects the animation plays: its tracks', then those only its
@@ -351,9 +336,9 @@ impl Anm {
                 out.push(tr.object);
             }
         }
-        for obj in crate::frames::fobj_objects(file, self.anim) {
-            if !out.contains(&obj) {
-                out.push(obj);
+        for r in &file.anims[self.anim].objs {
+            if !out.contains(&r.object) {
+                out.push(r.object);
             }
         }
         out
@@ -380,24 +365,24 @@ impl Anm {
 
     /// An owner's `obj->matrix = m` with `matCalcSW = 1`, kept until the
     /// next `set`.
-    pub fn set_local(&mut self, obj: u32, m: Mat4) {
+    pub fn set_local(&mut self, obj: u32, m: vu0::M4) {
         self.local.insert(obj, m);
     }
 
     /// `obj->matrix` as the animation last posed it (or the owner set it).
-    pub fn local_of(&self, obj: u32) -> Mat4 {
+    pub fn local_of(&self, obj: u32) -> vu0::M4 {
         if let Some(m) = self.local.get(&obj) {
             return *m;
         }
         if let Some(rec) = self.fobj.get(&obj) {
-            return fobj_matrix(rec);
+            return rec.local();
         }
-        let Some(file) = self.file.as_ref() else { return Mat4::IDENTITY };
+        let Some(file) = self.file.as_ref() else { return vu0::UNIT };
         file.anims[self.anim]
             .controllers_at(self.posed)
             .into_iter()
             .find(|(o, _)| *o == obj)
-            .map_or(Mat4::IDENTITY, |(_, p)| p.matrix())
+            .map_or(vu0::UNIT, |(_, p)| p.bits())
     }
 
     /// Each drawn object: `dispSW == 3` and a model.
@@ -411,18 +396,19 @@ impl Anm {
             if !locals.contains_key(&obj) {
                 order.push(obj);
             }
-            locals.insert(obj, (pose.matrix(), pose.alpha, true));
+            locals.insert(obj, (pose.bits(), pose.alpha, true));
         }
-        for obj in crate::frames::fobj_objects(file, self.anim) {
+        for r in &a.objs {
             // Named by an F_Obj record not yet reached: posed at rest and
             // shown (a new ccObj's dispSW is 3).
-            if let std::collections::hash_map::Entry::Vacant(e) = locals.entry(obj) {
-                e.insert((Mat4::IDENTITY, 1.0, true));
-                order.push(obj);
+            if let std::collections::hash_map::Entry::Vacant(e) = locals.entry(r.object) {
+                e.insert((vu0::UNIT, 1.0, true));
+                order.push(r.object);
             }
         }
         for (&obj, rec) in &self.fobj {
-            locals.insert(obj, (fobj_matrix(rec), rec.transparency, rec.disp));
+            let shown = rec.disp_sw(sc.parts.contains(&obj)) == DISP_SHOWN;
+            locals.insert(obj, (rec.local(), f32::from_bits(rec.localtp()), shown));
         }
         for (&obj, &m) in &self.local {
             if let Some(l) = locals.get_mut(&obj) {
@@ -437,9 +423,9 @@ impl Anm {
         // `_SetLWMatrix`'s products in VU0's arithmetic, from the ccAnm's
         // matrix down. A parent the animation does not name is not in its
         // index: the object hangs from the ccAnm itself.
-        let root = vu0::of_mat4(self.root);
+        let root = self.root;
         fn world(sc: &piney_data::scene::Scene, l: &Locals, root: &vu0::M4, o: u32, d: u32) -> vu0::M4 {
-            let m = l.get(&o).map_or(vu0::UNIT, |x| vu0::of_mat4(x.0));
+            let m = l.get(&o).map_or(vu0::UNIT, |x| x.0);
             let parent = sc.ext_parent.get(&o).or_else(|| sc.parent.get(&o)).copied().unwrap_or(0);
             if parent != 0 && parent != o && d < 64 && l.contains_key(&parent) {
                 vu0::mul_matrix(&world(sc, l, root, parent, d + 1), &m)
@@ -468,16 +454,16 @@ impl Anm {
         let a = &file.anims[self.anim];
         let sc = &file.scene;
         let locals: Locals =
-            a.controllers_at(self.posed).into_iter().map(|(o, p)| (o, (p.matrix(), p.alpha, true))).collect();
-        let root = vu0::of_mat4(self.root);
+            a.controllers_at(self.posed).into_iter().map(|(o, p)| (o, (p.bits(), p.alpha, true))).collect();
+        let root = self.root;
         let mut out = Vec::new();
         for (&obj, &(m, tp, _)) in &locals {
             let parent = sc.ext_parent.get(&obj).or_else(|| sc.parent.get(&obj)).copied().unwrap_or(0);
             let above = match locals.get(&parent) {
-                Some(p) if parent != obj => vu0::mul_matrix(&root, &vu0::of_mat4(p.0)),
+                Some(p) if parent != obj => vu0::mul_matrix(&root, &p.0),
                 _ => root,
             };
-            out.push((obj, vu0::to_mat4(&vu0::mul_matrix(&above, &vu0::of_mat4(m))), tp));
+            out.push((obj, vu0::to_mat4(&vu0::mul_matrix(&above, &m)), tp));
         }
         out
     }
@@ -527,16 +513,6 @@ impl Anm {
             draw_model_z(ctx, layer, &view, file, &inst, self.localtp, &rows, self.zenable);
         }
     }
-}
-
-/// An F_Obj record's local matrix: translate, then X, Y, Z turns, then
-/// scale.
-fn fobj_matrix(rec: &FObj) -> Mat4 {
-    Mat4::from_translation(rec.pos)
-        * Mat4::from_rotation_x(rec.rot.x.to_radians())
-        * Mat4::from_rotation_y(rec.rot.y.to_radians())
-        * Mat4::from_rotation_z(rec.rot.z.to_radians())
-        * Mat4::from_scale(rec.scale)
 }
 
 /// `ccObj::Draw(tp)` and `ccModel::Draw`: the opaque mmats as one command

@@ -670,7 +670,13 @@ fn on_wave(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
             }
             b.quake(cx, [0x4248_0000; 3]);
             let ended = x.anm_w.forward();
-            cx.out(Out::Wave { who: cx.me, time: x.anm_w.posed, pos, dirc: [0, 0, 0, ONE], scale: ONE });
+            cx.out(Out::Wave {
+                who: cx.me,
+                time: x.anm_w.posed,
+                pos,
+                dirc: [0, 0, 0, ONE],
+                place: crate::boss::WavePlace::Zyx,
+            });
             if ended && b.anm_status != 0 {
                 x.change_next_pattern(b, cx);
             }

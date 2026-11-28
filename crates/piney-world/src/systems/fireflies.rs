@@ -68,7 +68,7 @@ impl Fireflies2 {
                     if c.find_object(marker).is_none() {
                         return Err(Error::NotFound(format!("{}: {marker}", file.stem)));
                     }
-                    let (at, _) = crate::town::dummy_bits(&Position::Dummy(marker), c, sc);
+                    let (at, _) = Position::Dummy(marker).bits(c, sc);
                     fireflies.push(Firefly::arena(&mut cx.rng, at));
                 }
             }

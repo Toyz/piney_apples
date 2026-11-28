@@ -7,6 +7,8 @@
 
 use std::rc::Rc;
 
+use piney_data::vu0;
+
 use crate::anm::{Anm, Ctx, FogBlend};
 use crate::assets::{Assets, SceneFile};
 use crate::{Request, SaveState, Se};
@@ -470,9 +472,11 @@ impl DesktopControl {
         }
         let c = (255 - fog) as u32;
         ctx.fog_blend = Some(FogBlend { amount: NEW_FOG_BLEND, colour: [c as u8, c as u8, 0xff, 0] });
+        // `SetMatrix_PosRotXYZ(pos, rot)` on the mark's ccAnm.
+        let v = |a: [f32; 3]| [a[0].to_bits(), a[1].to_bits(), a[2].to_bits(), vu0::ONE];
         for (on, pos) in [(new_mail, ICON_POS[0]), (new_news, ICON_POS[1])] {
             if on {
-                self.new_icon.set_pos_rot(pos, rot);
+                self.new_icon.set_root(vu0::pos_rot_xyz(v(pos), v(rot)));
                 self.new_icon.draw(ctx);
             }
         }

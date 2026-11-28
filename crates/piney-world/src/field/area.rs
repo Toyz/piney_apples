@@ -758,8 +758,9 @@ impl FieldArea {
         }
 
         // DrawMesh: the window's ground tiles, then its covers, each at its
-        // copy nearest the player, culled beyond 8,400 and faded from 6,700
-        // to 7,200 (covers within 7,200).
+        // copy nearest the player (`FIELD_MESH::draw`'s and `FCOVER::Draw`'s
+        // `sceVu0UnitMatrix` and `TransMatrix`), culled beyond 8,400 and
+        // faded from 6,700 to 7,200 (covers within 7,200).
         let tile_fade = |d: f32| {
             if d < field::FADE_FROM { 1.0 } else { ((field::COVER_RANGE - d) / 500.0).clamp(0.0, 1.0) }
         };
@@ -775,7 +776,7 @@ impl FieldArea {
                 if d > field::TILE_RANGE {
                     continue;
                 }
-                let world = Mat4::from_translation(Vec3::new(ee::f(pos[0]), ee::f(pos[1]), ee::f(pos[2])));
+                let world = piney_data::vu0::to_mat4(&piney_data::vu0::translation(pos));
                 let dr = Draw {
                     file: &file,
                     model,
@@ -801,7 +802,7 @@ impl FieldArea {
             if d > field::COVER_RANGE {
                 continue;
             }
-            let world = Mat4::from_translation(Vec3::new(ee::f(pos[0]), ee::f(pos[1]), ee::f(pos[2])));
+            let world = piney_data::vu0::to_mat4(&piney_data::vu0::translation(pos));
             let dr = Draw {
                 file: &file,
                 model,

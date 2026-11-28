@@ -79,7 +79,7 @@ impl WeaponWorld for World<'_> {
         let body = &a.ch.body;
         let node = if ext { body.file.ccs.find_object(name) } else { body.node(name) }?;
         if self.worlds.is_none() {
-            let root = super::stage::mat4(&self.matrix?);
+            let root = piney_data::vu0::to_mat4(&self.matrix?);
             self.worlds = Some(body.worlds(&a.ch.play, root));
         }
         let m = self.worlds.as_ref()?.get(&node)?;

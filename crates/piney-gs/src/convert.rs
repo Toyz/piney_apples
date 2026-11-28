@@ -285,6 +285,7 @@ pub fn mmat(
         return Vec::new();
     }
     let node = |slot: u32| nodes.get(slot as usize).copied().unwrap_or(to_screen);
+    // Host floats: the renderer's VU1 work, past every game value.
     // The bone and skin programs light a vertex through its bone's matrix
     // (`mc03m`: the light matrix times the bone's, from `DrawBoneType`'s
     // inverse(object) x bone, its rows renormalised): a normal in its

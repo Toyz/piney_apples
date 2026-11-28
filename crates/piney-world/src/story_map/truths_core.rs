@@ -96,7 +96,7 @@ impl Flicker {
             if c.find_object(name).is_none() {
                 return Err(Error::NotFound(format!("{FILE}: {name}")));
             }
-            g.pos = crate::town::dummy_bits(&Position::Dummy(name), c, sc).0;
+            g.pos = Position::Dummy(name).bits(c, sc).0;
         }
         Ok(Flicker { glows, pat_num, frames: [0; 7] })
     }

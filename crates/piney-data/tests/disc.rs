@@ -169,8 +169,8 @@ fn mac_anu_is_placed() {
     for r in objs.rows {
         let root = r.root(&c, &sc);
         match r.position.find(&c, &sc) {
-            Some(d) => assert!((root.w_axis.truncate() - d.pos).length() < 1e-3, "{:?}", r.position),
-            None => assert_eq!(root, glam::Mat4::IDENTITY),
+            Some(d) => assert_eq!(root[3], piney_data::vu0::translation(r.position.bits(&c, &sc).0)[3], "{d:?}"),
+            None => assert_eq!(root, piney_data::vu0::UNIT),
         }
     }
 }

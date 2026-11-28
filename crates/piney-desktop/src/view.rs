@@ -225,7 +225,8 @@ impl View {
     }
 
     /// `world_screen * local_world` with the XYOFFSET taken off: a model
-    /// draw's `to_screen`, in frame-buffer pixels after the divide.
+    /// draw's `to_screen`, in frame-buffer pixels after the divide. Host
+    /// floats: the renderer's VU1 side, past every game value.
     pub fn to_screen(&self, world: Mat4) -> Mat4 {
         // (x - ox * w, y - oy * w, z, w): after the divide, x / w - ox.
         let (ox, oy) = (XYOFFSET_X as f32 / 16.0, XYOFFSET_Y as f32 / 16.0);

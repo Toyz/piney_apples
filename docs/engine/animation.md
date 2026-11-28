@@ -2,8 +2,8 @@
 title: Animation playback
 status: partial
 volumes: INF, MUT, OUT, QUA
-covers: INF SLUS_202.67:0x00150670 ccAnm::SetAnmCtrlWork (its 0x0605 case), 0x00105be0 EigenVector, 0x00105e00 EigenVec2Mat, 0x00105ec0 m2a, 0x00105f80 a2m, 0x00146e30 ccAnmCtrlRot_Init, 0x00122b00 __ieee754_atan2, 0x001269d0 atan, 0x0014e950 ccStream::DecodeF_Obj, 0x00138120 ccCoord::SetMatrix_PosRotZYXScale, 0x00144e90 ccAnmChunk::ConvLCNum2ALCNum, 0x00144d00 ConvALCNum_FsetMatCtrl, 0x00146be0 ccAnmCtrlFVec3_SetCtrl, 0x00146890 ccAnmCtrlFVec3_Set, 0x00146530 ccAnmCtrlFloat_Set, 0x00146660 ccAnmCtrlFloat_SetCtrl, 0x001470c0 ccAnmCtrlRot_SetCtrl, 0x00146f30 ccAnmCtrlRot_Set, 0x00150670 SetAnmCtrlWork, 0x00152270 ccAnm::_AnimateForward, 0x0014e6e0 DecodeF_Morpher, 0x0013af10 ccMorpher::Modify, 0x001109b8 _sceVu0ecossin, 0x0014e1b0 ccStream::DecodeFrameChunk, 0x0014f830 ccStream::DecodeF_Note, 0x00147ff0 ccAnmNote::DelAll, 0x00152210 ccAnm::NoteProcess, 0x00150f50 ccAnm::SetAnm, 0x0014fc80 ccAnm::ccAnm, 0x00152400 ccAnm::_AnimateFrame, 0x00378904 funcDefaultNoteProcess, 0x001494c0 ccStream::PlaySceneMain, 0x001474b0 ccStream::MakeAnimeIndex, 0x0014fe10 ccAnm::DeleteAnmIndex, 0x001524d0 ccAnm::Draw
-worklog: 32, 363, 365, 612
+covers: INF SLUS_202.67:0x00150670 ccAnm::SetAnmCtrlWork (its 0x0605 case), 0x00105be0 EigenVector, 0x00105e00 EigenVec2Mat, 0x00105ec0 m2a, 0x00105f80 a2m, 0x00146e30 ccAnmCtrlRot_Init, 0x00122b00 __ieee754_atan2, 0x001269d0 atan, 0x0014e950 ccStream::DecodeF_Obj, 0x00138120 ccCoord::SetMatrix_PosRotZYXScale, 0x0013b5c0 ccObj::Init, 0x00144e90 ccAnmChunk::ConvLCNum2ALCNum, 0x00144d00 ConvALCNum_FsetMatCtrl, 0x00146be0 ccAnmCtrlFVec3_SetCtrl, 0x00146890 ccAnmCtrlFVec3_Set, 0x00146530 ccAnmCtrlFloat_Set, 0x00146660 ccAnmCtrlFloat_SetCtrl, 0x001470c0 ccAnmCtrlRot_SetCtrl, 0x00146f30 ccAnmCtrlRot_Set, 0x00150670 SetAnmCtrlWork, 0x00152270 ccAnm::_AnimateForward, 0x0014e6e0 DecodeF_Morpher, 0x0013af10 ccMorpher::Modify, 0x001109b8 _sceVu0ecossin, 0x0014e1b0 ccStream::DecodeFrameChunk, 0x0014f830 ccStream::DecodeF_Note, 0x00147ff0 ccAnmNote::DelAll, 0x00152210 ccAnm::NoteProcess, 0x00150f50 ccAnm::SetAnm, 0x0014fc80 ccAnm::ccAnm, 0x00152400 ccAnm::_AnimateFrame, 0x00378904 funcDefaultNoteProcess, 0x001494c0 ccStream::PlaySceneMain, 0x001474b0 ccStream::MakeAnimeIndex, 0x0014fe10 ccAnm::DeleteAnmIndex, 0x001524d0 ccAnm::Draw; MUT SLUS_205.62:0x0014e9d0 ccStream::DecodeF_Obj; OUT SLUS_205.63:0x0014d7a0 ccStream::DecodeF_Obj; QUA SLUS_205.64:0x0014d560 ccStream::DecodeF_Obj
+worklog: 32, 363, 365, 612, 617
 ---
 
 # Animation playback
@@ -185,30 +185,58 @@ virus cores, the desktop and the title scroll this way.
 ## F_Obj
 
 An F_Obj record (0x0101, 13 words) gives an object its whole transform
-from its frame on. `ccStream::DecodeF_Obj` (main 0x0014e950) reads it when
-`DecodeFrameChunk` reaches that frame, like the notes and morph weights, so
-frame 0's record is never read. For a plain object it calls
-`ccCoord::SetMatrix_PosRotZYXScale` (0x00138120):
-`T(pos) · sceVu0RotMatrix(π · deg / 180) · S(scale)`, the composition the
-controllers use with the record decoders' radians. It also stores the
-transparency, clamped to 0..1, in `localtp` (+0x88). Flag bit 0 goes to
-the object's +0xa2, with bit 1 set unless the position is zero and +0xa1
-bit 0 is set. For an effect object (0xe00) it restarts the object's
-animation.
+from its frame on. `ccStream::DecodeF_Obj` (INF 0x0014e950, MUT
+0x0014e9d0, OUT 0x0014d7a0, QUA 0x0014d560; the later two recompiled, the
+same arithmetic) reads it when `DecodeFrameChunk` reaches that frame, like
+the notes and morph weights, so frame 0's record is never read. It reads
+the 52 bytes whole (`ReadStruct`) and builds three stack vectors: the
+position with w 1, the rotation `mul.s` π then `div.s` 180 a lane with w
+0, the scale with w 1. A plain object (type 0x100) and a particle (0xd00)
+get `ccCoord::SetMatrix_PosRotZYXScale` (INF 0x00138120) of them: the
+scale on the unit matrix's diagonal, `sceVu0RotMatrix` (z, then y, then
+x, each on the left), `sceVu0TransMatrix`. That is not the controllers'
+composition (`SetAnmCtrlWork` multiplies the scale into a finished
+rotation): turning the scaled matrix rounds differently.
 
-Only four files have F_Obj records:
+The plain object's `localtp` (+0x88) is the transparency held to 0..1 by
+`c.lt.s` and `c.le.s`, and `worldtp` (+0x84) too unless +0x8c bit 0
+(Obj2 `succession`) says it inherits. Flag bit 0 goes to `dispSW`
+(+0xa2), with bit 1 set unless the object is a part (+0xa1, which
+`ccObj::Init` 0x0013b5c0 takes from Obj2 flag bit 1) and the position is
+zero on every lane (`c.eq.s`). For an effect object (0xe00) it restarts
+the object's animation ([stream.md](stream.md#effect-nodes)).
+
+The port has one home for this: `piney_data::anim::FObj` (`local`,
+`localtp`, `disp_sw`). `Animation::objs` holds each Anime chunk's records,
+`obj_records_at(time)` the one each object holds, and `local_bits_at` and
+`entry_locals_at` hand the record's matrix to the bodies (the enemies, the
+ending's book). The desktop's `Anm` applies the same records, and the
+streams' scenes read theirs through `FObj` too.
+
+The F_Obj records of DATA.BIN:
 - **Three enemies.** `eex1`, `eii1` and `elgx` move their body only this
   way in their damage, down and magic clips, one record a frame, with no
   controller on the body. `eex1`'s `ANM_eex1dmg0` lifts it 3.875 a frame
   and tips it 7.5° about y and −7.5° about z.
-- **The desktop.** `xddesk01` has them too.
+- **The desktop.** `xddesk01` has 2,928.
+- **The ending's book**, from Outbreak on: `ending`'s `ANM_book_anm0`-`2`,
+  5,951 each.
 
-The port reads them into `Animation::objs`. `obj_poses_at(time)` gives each
-driven object its last record read by then, and `locals_at` and
-`transforms_at` use them for the objects no controller track drives. The
-enemies' transparency (`Foe::node_alphas`) takes theirs. Before this, those
-three enemies stood still as they took hits and died.
-`piney-data`'s `f_obj_records_pose_the_body` checks `ANM_eex1dmg0`.
+Every one of them has flag bit 0 set and no Obj2 chunk in DATA.BIN sets
+the part bit, so each leaves `dispSW` 3: the bodies draw every object a
+record places. The stream files have far more records (counting each
+archive's copy: 16.7 million on Infection, 41.8 million on Mutation, 30.7
+million on Outbreak, 41.5 million on Quarantine), some on parts.
+
+`tools/test_fobj_rs.py` runs `DecodeF_Obj` itself in eemu on every
+distinct record of each disc (DATA.BIN's and every stream file's the
+tables and Outbreak's `STREAM/STRT.BIN` name), as a plain object and as a
+part, and compares the matrix, `localtp`, `worldtp` and `dispSW` with
+`FObj`'s word for word. For DATA.BIN it also compares what the desktop's
+`Anm` and the bodies' poses hold where each record holds. Before worklog
+617 the desktop built the matrix in host floats and the bodies multiplied
+the scale into the rotation; 2,873 of the desktop's 2,928 records, and some
+of every enemy's and of the ending's book, came out different.
 
 ## Cameras and lights
 
@@ -401,7 +429,6 @@ the same flag logic. The `index` check passes on all four volumes.
 
 ## Unknown
 
-- F_Obj's flag byte (+0xa2) is not modelled. Its effect-object branch
-  (0xe00) is, for the streams ([stream.md](stream.md#effect-nodes)). Neither is whether a pose F_Obj left survives into the next
-  clip when that clip does not drive the object (the port starts every
-  clip from the rest pose).
+- Whether a pose F_Obj left survives into the next clip when that clip
+  does not drive the object (the port starts every clip from the rest
+  pose).

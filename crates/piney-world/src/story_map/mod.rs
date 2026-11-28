@@ -206,7 +206,7 @@ impl Start {
                 if file.ccs.find_object(name).is_none() {
                     return if or_keep { Ok(None) } else { Err(Error::NotFound(format!("{}: {name}", file.stem))) };
                 }
-                let (pos, rot) = crate::town::dummy_bits(&Position::DummyRot(name), &file.ccs, &file.scene);
+                let (pos, rot) = Position::DummyRot(name).bits(&file.ccs, &file.scene);
                 let at = [pos[0], pos[1], pos[2], rot[2]];
                 Ok(Some(std::array::from_fn(|k| lanes[k].unwrap_or(at[k]))))
             }

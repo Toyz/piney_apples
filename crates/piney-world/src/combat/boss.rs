@@ -13,7 +13,7 @@ use std::rc::Rc;
 
 use piney_battle::affect::AffectCtx;
 use piney_battle::boss::defs::{BodyPick, BossDef, PartBody, Spawn};
-use piney_battle::boss::{self, Boss, BossEnv, Cams, Out};
+use piney_battle::boss::{self, Boss, BossEnv, Cams, Out, WavePlace};
 use piney_battle::chara::{AffectFunc, Env};
 use piney_battle::enemy_ai::World;
 use piney_battle::event::{Event, Events, Who};
@@ -80,7 +80,7 @@ pub struct BossRun {
     pub afterimages: Vec<AfterImage>,
     /// The waves' `DrawParts` this frame: each animation's pose time, at
     /// the boss's place and heading (Gorre's brothers each their own).
-    pub waves: Vec<(u32, V4, V4, f32)>,
+    pub waves: Vec<(u32, V4, V4, WavePlace)>,
     /// The boss's omni light while it is in the group ([`Out::Light`]).
     pub light: Option<piney_battle::prim::OmniLight>,
     /// Its `PreDrawAnm`'s `SetFogBlend` this frame ([`Out::Fog`]), which its
@@ -132,25 +132,24 @@ pub struct BossRun {
 }
 
 /// One `ccBossAfterImageEx` (`Init` MUT gcmn 0x004710b0, `Draw`
-/// 0x00471320): a pose when it was entered, its blend's rate moved by its
-/// speed and its transparency by its fade each draw, then drawn on
-/// effLayer at the new values, its scale grown first by `grow`'s step to
-/// its end. The boss's (`m_eai`), a blinking leaf's of Magus's (its own
-/// model) or one of a `ccAnm` of the boss's file (Kyvia's arm).
+/// 0x00471320): a pose when it was entered and its `ENTRYAFTERIMAGE_T`,
+/// each draw moving the blend's rate, the transparency and the scale
+/// before drawing at the new values. The boss's (`m_eai`), a blinking
+/// leaf's of Magus's (its own model) or one of a `ccAnm` of the boss's
+/// file (Kyvia's arm).
 #[derive(Clone, Debug, PartialEq)]
 pub struct AfterImage {
     pub clip: String,
     pub time: u32,
     pub pos: V4,
     pub dirc: V4,
-    pub transparency: f32,
-    pub fade: f32,
     pub image: Image,
-    /// `SetFogBlend(colorAlpha, color)`; rate 0 for none.
-    pub blend: crate::chara::foe::FogBlend,
-    pub blend_spd: ee::F,
-    pub scale: [f32; 3],
-    pub grow: Option<([f32; 3], [f32; 3])>,
+    /// +0x1e0: the params as the draws leave them.
+    pub p: boss::AfterImageParams,
+    /// +0x1d0: the scale (`ss`, or 1 when `scaleTime` is not above 0).
+    pub scale: V4,
+    /// +0x230: drawn; cleared once the transparency reaches 0 or 1.
+    pub live: bool,
 }
 
 /// What an after-image poses.
@@ -202,50 +201,34 @@ pub enum Picture {
     },
 }
 
-/// `m_eai.transSpd`.
-pub const AFTERIMAGE_FADE: f32 = 0.05;
+/// What every boss's `Out::AfterImage` is drawn with: white at 100, 20
+/// frames, transparency 1 by -0.05, no scale. Not each boss's own `m_eai`:
+/// Skeith's, Magus's and Fidchell's are colour -1 (no blend), Innis's
+/// 0x00187500 at 30 (0.5 by -0.02, 80 frames); see worklog 617.
+const BOSS_EAI: boss::AfterImageParams = boss::AfterImageParams {
+    color: 0x00ff_ffff,
+    color_alpha: 0x42c8_0000,
+    color_spd: 0,
+    max_frame: 0x41a0_0000,
+    transparency: ONE,
+    trans_spd: 0xbd4c_cccd,
+    ss: [0, 0, 0, ONE],
+    es: [0, 0, 0, ONE],
+    scale_time: 0,
+};
 
 impl AfterImage {
     /// `EntryAfterImage(&m_eai)`: the boss's pose, white.
     pub fn boss(clip: String, time: u32, pos: V4, dirc: V4) -> AfterImage {
-        AfterImage {
-            clip,
-            time,
-            pos,
-            dirc,
-            transparency: 1.0,
-            fade: AFTERIMAGE_FADE,
-            image: Image::Boss,
-            blend: crate::chara::foe::FogBlend { rate: 0x42c8_0000, colour: 0x00ff_ffff },
-            blend_spd: 0,
-            scale: [1.0; 3],
-            grow: None,
-        }
+        AfterImage { image: Image::Boss, ..AfterImage::anm(clip, time, pos, dirc, &BOSS_EAI) }
     }
 
     /// `EntryAfterImageAnm(anm, pos, dirc, p)` of a clip of the boss's
-    /// file at `time`, as `Init` takes `p` (colour -1: no blend; a scale
-    /// only with `scaleTime` over 0).
+    /// file at `time`: `Init` copies `p` and starts the scale at `ss`, or
+    /// at 1 when `scaleTime` is not above 0.
     pub fn anm(clip: String, time: u32, pos: V4, dirc: V4, p: &boss::AfterImageParams) -> AfterImage {
-        let (ss, es) = (p.ss.map(f32::from_bits), p.es.map(f32::from_bits));
-        let scale_time = f32::from_bits(p.scale_time);
-        let (scale, grow) = if scale_time > 0.0 {
-            let step = std::array::from_fn(|k| (es[k] - ss[k]) * (1.0 / scale_time));
-            ([ss[0], ss[1], ss[2]], Some((step, [es[0], es[1], es[2]])))
-        } else {
-            ([1.0; 3], None)
-        };
-        let rate = if p.color == u32::MAX { 0 } else { p.color_alpha };
-        AfterImage {
-            transparency: f32::from_bits(p.transparency),
-            fade: -f32::from_bits(p.trans_spd),
-            image: Image::Anm,
-            blend: crate::chara::foe::FogBlend { rate, colour: p.color },
-            blend_spd: p.color_spd,
-            scale,
-            grow,
-            ..AfterImage::boss(clip, time, pos, dirc)
-        }
+        let scale = if ee::le(p.scale_time, 0) { [ONE, ONE, ONE, p.ss[3]] } else { p.ss };
+        AfterImage { clip, time, pos, dirc, image: Image::Anm, p: *p, scale, live: true }
     }
 
     /// `EntryAfterImage` on a part's own `ccAnm` in `p` (a leaf's blink),
@@ -260,23 +243,56 @@ impl AfterImage {
         AfterImage { image: Image::Boss, ..AfterImage::anm(clip, time, pos, dirc, p) }
     }
 
-    /// The blend, the fade and the growth of one `Draw`; false once faded
-    /// out.
+    /// `SetFogBlend(colorAlpha, color)`; rate 0 (none) for colour -1.
+    pub fn blend(&self) -> crate::chara::foe::FogBlend {
+        let rate = if self.p.color == u32::MAX { 0 } else { self.p.color_alpha };
+        crate::chara::foe::FogBlend { rate, colour: self.p.color }
+    }
+
+    /// One `Draw`'s steps, false (not drawn) once it has died: `maxFrame`
+    /// down to 0; `colorAlpha` by `colorSpd` within 0-100; the
+    /// transparency by `transSpd`, dying at 0 or 1 (drawn that once more);
+    /// the scale by `(es - ss) / scaleTime`, each lane held at `es`'s once
+    /// past it in size.
     fn step(&mut self) -> bool {
-        if !ee::eq(self.blend_spd, 0) {
-            let r = f32::from_bits(ee::add(self.blend.rate, self.blend_spd)).clamp(0.0, 100.0);
-            self.blend.rate = r.to_bits();
+        if !self.live {
+            return false;
         }
-        self.transparency -= self.fade;
-        if let Some((step, to)) = self.grow {
-            for k in 0..3 {
-                self.scale[k] += step[k];
-                if self.scale[k].abs() > to[k].abs() {
-                    self.scale[k] = to[k];
+        let p = &mut self.p;
+        p.max_frame = ee::sub(p.max_frame, ONE);
+        if ee::le(p.max_frame, 0) {
+            p.max_frame = 0;
+        }
+        if !ee::eq(0, p.color_spd) {
+            let r = ee::add(p.color_alpha, p.color_spd);
+            p.color_alpha = if ee::lt(r, 0) {
+                0
+            } else if ee::le(r, 0x42c8_0000) {
+                r
+            } else {
+                0x42c8_0000
+            };
+        }
+        p.transparency = ee::add(p.transparency, p.trans_spd);
+        if ee::le(p.transparency, 0) {
+            (p.transparency, self.live) = (0, false);
+        }
+        if !ee::lt(p.transparency, ONE) {
+            (p.transparency, self.live) = (ONE, false);
+        }
+        if !ee::le(p.scale_time, 0) {
+            let step = piney_data::vu0::vscale(piney_data::vu0::vsub(p.es, p.ss), ee::div(ONE, p.scale_time));
+            let mut cur = piney_data::vu0::vadd(self.scale, step);
+            // `fabs` through doubles, `_dpfgt`: the magnitudes compared.
+            let size = |x: F| f32::from_bits(x & 0x7fff_ffff);
+            for (c, &e) in cur.iter_mut().zip(&p.es).take(3) {
+                if size(*c) > size(e) {
+                    *c = e;
                 }
             }
+            self.scale = cur;
         }
-        self.transparency > 0.0
+        true
     }
 }
 
@@ -791,12 +807,12 @@ impl Combat {
                         let p = self.scene.chars[who].pos;
                         r.afterimages.push(AfterImage::part(image, clip, a.posed, p, pb.base.dirc, params));
                     }
-                    Out::DrawWave => r.waves.push((wave_time, at.pos, dirc, 1.0)),
+                    Out::DrawWave => r.waves.push((wave_time, at.pos, dirc, WavePlace::Zyx)),
                     Out::AfterImageWith(p) => {
                         r.afterimages.push(AfterImage::boss_with(clip.clone(), time, at.pos, dirc, p));
                     }
                     Out::Light(p) => r.light = *p,
-                    Out::Wave { time, pos, dirc, scale, .. } => r.waves.push((*time, *pos, *dirc, ee::f(*scale))),
+                    Out::Wave { time, pos, dirc, place, .. } => r.waves.push((*time, *pos, *dirc, *place)),
                     &Out::Fog { who, blend } if who == me => {
                         r.fog = Some(crate::chara::foe::FogBlend { rate: blend.rate, colour: blend.colour });
                     }
@@ -1121,13 +1137,13 @@ impl boss::Field for FieldView<'_, '_, '_> {
         (play.time, play.posed) = (time[0], time[1]);
         let file = &body.file;
         let root = crate::chara::body::root(a.ch.pos, a.ch.dirc);
-        let poses = file.anims[play.anim].entry_poses_at(play.posed);
+        let poses = file.anims[play.anim].entry_locals_at(play.posed);
         let found: Vec<_> = play.instances(file, root).into_iter().zip(poses).collect();
         // An ExtObj copy is its own entry; the last of a name is taken.
         for (o, name) in out.iter_mut().zip(names) {
             *o = (found.iter().rev())
                 .find(|(i, _)| file.ccs.object_name(i.entry) == Some(name))
-                .map(|(i, p)| (rows(i.world)[3], rows(p.map_or(glam::Mat4::IDENTITY, |p| p.matrix()))));
+                .map(|(i, p)| (piney_data::vu0::of_mat4(i.world)[3], p.map_or(piney_data::vu0::UNIT, |p| p.matrix)));
         }
         true
     }
@@ -1209,12 +1225,6 @@ fn dummy_points(
 fn node_world(body: &Body, play: &crate::chara::pose::Play, pos: V4, dirc: V4, name: &str) -> Option<glam::Mat4> {
     let n = body.node(name)?;
     body.worlds(play, crate::chara::body::root(pos, dirc)).get(&n).copied()
-}
-
-/// A matrix in the EE's rows (x, y, z axes, the place).
-fn rows(m: glam::Mat4) -> piney_battle::geom::M4 {
-    let row = |v: glam::Vec4| [v.x.to_bits(), v.y.to_bits(), v.z.to_bits(), v.w.to_bits()];
-    [row(m.x_axis), row(m.y_axis), row(m.z_axis), row(m.w_axis)]
 }
 
 /// The entries of `play` whose objects `names` are: what a draw hides.
