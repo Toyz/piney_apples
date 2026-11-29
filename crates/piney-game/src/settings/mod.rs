@@ -1,0 +1,271 @@
+//! Not the game's: the settings kept across the four parts, one table of
+//! them ([`table::TABLE`]) and the file they live in, `settings.toml` in
+//! the port's folder (`piney_data::home`). Each volume keeps its options in
+//! its own save; the port keeps one copy, put into every save as it is made
+//! or loaded and written back whenever a menu changes one, with the port's
+//! own (the window, the picture, the disc's speed) beside them. A flag
+//! overrides the file for one run ([`cli`]); nothing writes it back but the
+//! game's menus, F11 and the launcher's Settings page.
+
+pub mod cli;
+pub mod table;
+mod values;
+
+use std::path::{Path, PathBuf};
+
+use piney_data::save::SaveData;
+
+pub use table::{Control, Key, Kind, Section, Setting, TABLE, Value};
+
+/// The Steam Deck's Game Mode (gamescope): the window fills the screen
+/// there, and the system's file dialogs do not show where a pad can reach.
+pub fn game_mode() -> bool {
+    std::env::var_os("GAMESCOPE_WAYLAND_DISPLAY").is_some() || std::env::var("SteamGamepadUI").is_ok_and(|v| v == "1")
+}
+
+/// Where the settings live: `settings.toml` in the port's folder.
+pub fn path() -> Option<PathBuf> {
+    piney_data::home::places().map(|p| p.settings())
+}
+
+/// A line's `name = value`, comments and blanks left out.
+fn entry(line: &str) -> Option<(&str, &str)> {
+    let line = line.split('#').next().unwrap_or("").trim();
+    let (name, value) = line.split_once('=')?;
+    Some((name.trim(), value.trim()))
+}
+
+/// The settings given (by the file, a flag or a page); the rest take their
+/// defaults.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Settings {
+    given: [Option<Value>; Key::COUNT],
+}
+
+impl Default for Settings {
+    fn default() -> Settings {
+        Settings { given: [None; Key::COUNT] }
+    }
+}
+
+/// The picture and the window as the game sets them up.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Display {
+    pub fullscreen: bool,
+    /// The window's size out of fullscreen, in logical pixels.
+    pub window: (u32, u32),
+    pub render_scale: u32,
+    pub vsync: bool,
+    /// 0 for no cap.
+    pub fps_cap: u32,
+    pub hud_scale: f32,
+    pub deflicker: bool,
+}
+
+impl Settings {
+    /// The settings a file's text gives: for each name the last line it can
+    /// read (a line it cannot is left out, as are names it does not know).
+    pub fn read(text: &str) -> Settings {
+        let mut s = Settings::default();
+        for (name, value) in text.lines().filter_map(entry) {
+            if let Some(setting) = TABLE.iter().find(|s| s.name == name)
+                && let Some(v) = setting.parse(value)
+            {
+                s.given[setting.key as usize] = Some(v);
+            }
+        }
+        s
+    }
+
+    /// The file at `path`; None when there is none.
+    pub fn load(path: &Path) -> Option<Settings> {
+        std::fs::read_to_string(path).ok().map(|t| Settings::read(&t))
+    }
+
+    /// `key`'s value: given, else its default (the Deck's in Game Mode).
+    pub fn get(&self, key: Key) -> Value {
+        self.value(key, game_mode())
+    }
+
+    /// `key`'s value, on the Deck in Game Mode (`deck`) or elsewhere.
+    fn value(&self, key: Key, deck: bool) -> Value {
+        let s = key.setting();
+        self.given[key as usize].unwrap_or(match s.deck_default {
+            Some(v) if deck => v,
+            _ => s.default,
+        })
+    }
+
+    pub fn is_given(&self, key: Key) -> bool {
+        self.given[key as usize].is_some()
+    }
+
+    /// `key` given `v`, as the setting holds it.
+    pub fn set(&mut self, key: Key, v: Value) {
+        self.given[key as usize] = Some(key.setting().fit(v));
+    }
+
+    /// `key` back to its default.
+    pub fn clear(&mut self, key: Key) {
+        self.given[key as usize] = None;
+    }
+
+    /// The settings `section` shows back to their defaults; the keys
+    /// changed.
+    pub fn reset(&mut self, section: Section) -> Vec<Key> {
+        let keys: Vec<Key> = section.settings().map(|s| s.key).collect();
+        for &k in &keys {
+            self.clear(k);
+        }
+        keys
+    }
+
+    /// `over`'s given settings over these.
+    pub fn with(mut self, over: &Settings) -> Settings {
+        for (mine, theirs) in self.given.iter_mut().zip(&over.given) {
+            if theirs.is_some() {
+                *mine = *theirs;
+            }
+        }
+        self
+    }
+
+    /// The options a save holds: each of its option block's settings given.
+    pub fn of(save: &SaveData) -> Settings {
+        let mut s = Settings::default();
+        for setting in &TABLE {
+            s.given[setting.key as usize] = setting.of_save(save);
+        }
+        s
+    }
+
+    /// The given options of the save's block into `save`.
+    pub fn apply(&self, save: &mut SaveData) {
+        for setting in TABLE.iter().filter(|s| s.save.is_some()) {
+            if let Some(v) = self.given[setting.key as usize] {
+                setting.into_save(v, save);
+            }
+        }
+    }
+
+    /// The save's option block's settings, for [`Settings::store`].
+    pub fn save_keys() -> impl Iterator<Item = Key> {
+        TABLE.iter().filter(|s| s.save.is_some()).map(|s| s.key)
+    }
+
+    /// The main volume (`mainVol`).
+    pub fn main_volume(&self) -> i16 {
+        self.get(Key::MainVolume).as_int() as i16
+    }
+
+    /// The disc's speed between areas, when above 0 (`crate::dvd`).
+    pub fn disc_speed(&self) -> Option<f64> {
+        Some(self.get(Key::DiscSpeed).as_float()).filter(|&v| v > 0.0)
+    }
+
+    pub fn display(&self) -> Display {
+        let int = |k| self.get(k).as_int().max(0) as u32;
+        Display {
+            fullscreen: self.get(Key::Fullscreen).as_bool(),
+            window: (int(Key::WindowWidth), int(Key::WindowHeight)),
+            render_scale: int(Key::RenderScale),
+            vsync: self.get(Key::Vsync).as_bool(),
+            fps_cap: int(Key::FpsCap),
+            hud_scale: self.get(Key::HudScale).as_float() as f32,
+            deflicker: self.get(Key::Deflicker).as_bool(),
+        }
+    }
+
+    /// `keys` as these settings have them written into the file at `path`
+    /// (its folder made if need be), each other line as the file had it.
+    pub fn store(&self, path: &Path, keys: impl IntoIterator<Item = Key>) -> std::io::Result<()> {
+        let old = std::fs::read_to_string(path).unwrap_or_default();
+        let changes: Vec<(Key, Option<Value>)> = keys.into_iter().map(|k| (k, self.given[k as usize])).collect();
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::write(path, text(&old, &changes))
+    }
+}
+
+/// The file's first lines.
+const HEADER: &str = "\
+# piney's settings, kept for all four parts. The launcher's Settings page,
+# the game's Option menus and F11 change them; a setting left out takes its
+# default.
+";
+
+/// The file's text: `old`'s settings with `changes` made, grouped by section
+/// in the table's order. A setting not changed keeps its line as written (a
+/// note after it too); a name piney does not know is kept at the end.
+fn text(old: &str, changes: &[(Key, Option<Value>)]) -> String {
+    let mut lines: [Option<String>; Key::COUNT] = std::array::from_fn(|_| None);
+    let mut unknown = Vec::new();
+    for line in old.lines() {
+        let Some((name, value)) = entry(line) else { continue };
+        match TABLE.iter().find(|s| s.name == name) {
+            Some(s) if s.parse(value).is_some() => lines[s.key as usize] = Some(line.trim().to_string()),
+            Some(_) => {}
+            None => unknown.push(line.trim().to_string()),
+        }
+    }
+    for &(key, v) in changes {
+        let s = key.setting();
+        lines[key as usize] = v.map(|v| format!("{} = {}", s.name, s.write(v)));
+    }
+    let mut out = String::from(HEADER);
+    for section in Section::ALL {
+        let mut group = TABLE.iter().filter(|s| s.section == section).filter_map(|s| lines[s.key as usize].as_deref());
+        if let Some(first) = group.next() {
+            out.push_str(&format!("\n# {}\n{first}\n", section.title()));
+            for l in group {
+                out.push_str(l);
+                out.push('\n');
+            }
+        }
+    }
+    if !unknown.is_empty() {
+        out.push_str("\n# Not piney's, kept as they were.\n");
+        for l in unknown {
+            out.push_str(&l);
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// The console's lines for the settings a running game changes: `name
+/// [values]  what it does (--flag)`, as `help` lists commands.
+pub fn console_help() -> String {
+    TABLE
+        .iter()
+        .filter(|s| s.live)
+        .map(|s| {
+            let flags: Vec<&str> = s.flags.iter().map(|f| f.name()).collect();
+            let flags = if flags.is_empty() { String::new() } else { format!(" ({})", flags.join(", ")) };
+            format!("{} [{}]  {}{flags}", s.name, cli::hint(s), s.help)
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The console's word for `s`: its value from `arg`, refused out of range.
+pub fn console_value(s: &Setting, arg: &str) -> Result<Value, String> {
+    let raw = match s.kind {
+        Kind::Switch => match arg {
+            "on" => Some(Value::Bool(true)),
+            "off" => Some(Value::Bool(false)),
+            _ => None,
+        },
+        Kind::Choice { picks, .. } => match picks.first().map(|p| p.value) {
+            Some(Value::Float(_)) => arg.parse::<f64>().ok().map(Value::Float),
+            _ => arg.parse::<i32>().ok().map(Value::Int),
+        },
+        Kind::Int { .. } | Kind::Volume => arg.parse::<i32>().ok().map(Value::Int),
+        Kind::Float { .. } => arg.parse::<f64>().ok().map(Value::Float),
+    };
+    raw.filter(|&v| s.in_range(v)).map(|v| s.fit(v)).ok_or_else(|| format!("{} {}", s.name, cli::range(s)))
+}
+
+#[cfg(test)]
+mod tests;

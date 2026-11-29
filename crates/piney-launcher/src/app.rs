@@ -2,10 +2,12 @@
 //! colour, with its state and one action; a Play for the game's own
 //! four-part selector when several are ready; discs added by the file
 //! picker, a drop or the on-screen finder; a newer release, when one is
-//! out), Settings (the game's options, the save folder, the update check)
-//! and Logs and help. It reads a running build and
+//! out), Settings (the game's settings by section, the save folder, the
+//! update check; [`settings_page`]) and Logs and help. It reads a running build and
 //! game on a short timer, and a gamepad or the keyboard moves a focus
 //! through it ([`crate::nav`]) as the mouse or a touch does.
+
+mod settings_page;
 
 use std::fs::File;
 use std::io::Write;
@@ -19,6 +21,8 @@ use gpui::{
 };
 use piney_data::home::Places;
 use piney_data::volume::Volume;
+use piney_game::settings::Key;
+use settings_page::Group;
 
 use crate::config::{self, Config, Plan};
 use crate::found::{self, game_mode};
@@ -28,7 +32,7 @@ use crate::library::{AutoRebuild, Check, Library, State, Why};
 use crate::logs::{self, Kind};
 use crate::motif::motif;
 use crate::nav::{self, Action, Pads};
-use crate::options::{Options, ROWS};
+use crate::options::Options;
 use crate::report::{self, Facts};
 use crate::theme;
 use crate::update::{self, Release};
@@ -122,8 +126,12 @@ enum Target {
     Cancel,
     FailedLogs,
     Volume(Volume),
-    Option(usize),
-    DiscSpeed,
+    /// A row of the game's settings, and a section's Reset to defaults
+    /// with its question's two answers.
+    Setting(Key),
+    Reset(Group),
+    ConfirmReset(Group),
+    CancelReset,
     ChangeSaves,
     OpenSaves,
     ResetSaves,
@@ -160,8 +168,9 @@ enum Block {
     Banner,
     Volume(Volume),
     SettingsNote,
-    Option(usize),
-    DiscSpeed,
+    /// A section's heading, then its rows.
+    Heading(Group),
+    Setting(Key),
     UpdateCheck,
     Saves,
     SavesMove,
@@ -219,6 +228,8 @@ pub struct Launcher {
     game: Option<Game>,
     options: Options,
     saves_move: Option<SavesMove>,
+    /// The section whose Reset to defaults is asking.
+    confirm_reset: Option<Group>,
     gpu: Option<String>,
     gpu_rx: Option<Receiver<String>>,
     /// The newer release the start's check found, and the check's answer
@@ -304,6 +315,7 @@ impl Launcher {
             game,
             options,
             saves_move: None,
+            confirm_reset: None,
             gpu: None,
             gpu_rx: Some(rx),
             update: None,
@@ -755,12 +767,7 @@ impl Launcher {
             }
             Page::Settings => {
                 b.extend(banner);
-                b.push(Block::SettingsNote);
-                b.push(Block::Saves);
-                b.extend(self.saves_move.is_some().then_some(Block::SavesMove));
-                b.extend((0..ROWS.len()).map(Block::Option));
-                b.push(Block::DiscSpeed);
-                b.push(Block::UpdateCheck);
+                b.extend(self.settings_blocks());
             }
             Page::Help => {
                 b.extend(banner);
@@ -784,8 +791,8 @@ impl Launcher {
             Block::Intro if game_mode() => vec![Target::AddDiscs],
             Block::Intro => vec![Target::FindDiscs, Target::AddDiscs],
             Block::Volume(v) => vec![Target::Volume(v)],
-            Block::Option(i) => vec![Target::Option(i)],
-            Block::DiscSpeed => vec![Target::DiscSpeed],
+            Block::Heading(g) => self.heading_targets(g),
+            Block::Setting(k) => vec![Target::Setting(k)],
             Block::Update => vec![Target::UpdateGet, Target::UpdateSkip],
             Block::UpdateCheck => vec![Target::UpdateCheck],
             Block::Saves if game_mode() => vec![Target::ResetSaves],
@@ -823,6 +830,11 @@ impl Launcher {
             return Focus::On(first_ready.map_or(Target::AddDiscs, Target::Volume));
         }
         let (rows, lens) = self.grid();
+        // Settings: its first row, not a section's Reset.
+        let first_row = rows.iter().flatten().find(|t| matches!(t, Target::Setting(_)));
+        if let (Page::Settings, Some(&t)) = (self.page, first_row) {
+            return Focus::On(t);
+        }
         match nav::clamp(&lens, (0, 0)) {
             Some((r, i)) => Focus::On(rows[r][i]),
             None => Focus::Pages,
@@ -851,6 +863,8 @@ impl Launcher {
 
     fn go_to_page(&mut self, page: Page) {
         self.page = page;
+        // A Reset's question does not outlive its page.
+        self.confirm_reset = None;
         self.scroll.scroll_to_item(0);
     }
 
@@ -887,13 +901,13 @@ impl Launcher {
             (Focus::RepoLink, Action::Choose) => cx.open_url(report::REPO),
             (Focus::RepoLink, Action::Up | Action::Back) => self.focus = Focus::Pages,
             (Focus::RepoLink, _) => {}
+            (Focus::On(Target::ConfirmReset(_) | Target::CancelReset), Action::Back) => {
+                self.answer_reset(Target::CancelReset);
+            }
             (Focus::On(_), Action::Back) => self.focus = Focus::Pages,
             (Focus::On(t), Action::Choose) => self.activate(t, true, window, cx),
-            (
-                Focus::On(t @ (Target::Option(_) | Target::DiscSpeed | Target::UpdateCheck)),
-                Action::Left | Action::Right,
-            ) => {
-                self.change_option(t, a == Action::Right);
+            (Focus::On(t @ (Target::Setting(_) | Target::UpdateCheck)), Action::Left | Action::Right) => {
+                self.change_option(t, Some(a == Action::Right));
             }
             (Focus::On(t), dir) => {
                 let (rows, lens) = self.grid();
@@ -940,23 +954,6 @@ impl Launcher {
         self.add_paths(vec![path], cx);
     }
 
-    fn change_option(&mut self, t: Target, up: bool) {
-        // The launcher's own choice; the game's wait while it runs.
-        if t == Target::UpdateCheck {
-            self.config.check_for_updates = !self.config.check_for_updates;
-            self.store_config();
-            return;
-        }
-        if self.game.is_some() {
-            return;
-        }
-        match t {
-            Target::Option(i) => self.options.step(&ROWS[i], up),
-            Target::DiscSpeed => self.options.step_disc_speed(up),
-            _ => {}
-        }
-    }
-
     /// `t` acted on, by the pad (`by_pad`) or a click. The system's file
     /// picker cannot be driven by a pad, so a pad gets the on-screen finder.
     fn activate(&mut self, t: Target, by_pad: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -982,7 +979,8 @@ impl Launcher {
                 Some((RowAction::Add(_), true)) => self.system_dialog(Dialog::Discs, cx),
                 _ => {}
             },
-            Target::Option(_) | Target::DiscSpeed | Target::UpdateCheck => self.change_option(t, true),
+            Target::Setting(_) | Target::UpdateCheck => self.change_option(t, None),
+            Target::Reset(_) | Target::ConfirmReset(_) | Target::CancelReset => self.answer_reset(t),
             Target::UpdateGet => {
                 if let Some(r) = self.shown_update() {
                     cx.open_url(&r.url);
@@ -1356,6 +1354,7 @@ impl Launcher {
                     .text_color(theme::muted_light())
                     .child("A  choose")
                     .child("B  back")
+                    .children((self.page == Page::Settings).then_some("Left / Right  change"))
                     .child("L1 / R1  pages")
             }))
             .child(self.repo_link(cx))
@@ -1411,10 +1410,10 @@ impl Launcher {
             Block::Banner => self.banner_view(),
             Block::Volume(v) => self.volume_row(v, cx),
             Block::SettingsNote => self.settings_note(),
-            Block::Option(i) => self.option_row(Target::Option(i), cx),
-            Block::DiscSpeed => self.option_row(Target::DiscSpeed, cx),
+            Block::Heading(g) => self.heading_view(g, cx),
+            Block::Setting(k) => self.setting_row(k, cx),
             Block::Update => self.update_view(cx),
-            Block::UpdateCheck => self.option_row(Target::UpdateCheck, cx),
+            Block::UpdateCheck => self.update_check_row(cx),
             Block::Saves => self.saves_view(cx),
             Block::SavesMove => self.saves_move_view(cx),
             Block::Report => self.report_view(cx),
@@ -1800,120 +1799,6 @@ impl Launcher {
             .into_any_element()
     }
 
-    fn settings_note(&self) -> AnyElement {
-        let text = if self.game.is_some() {
-            "Close the game to change these; it keeps its own copy while it runs.".to_string()
-        } else {
-            format!(
-                "The game's options, kept for all four parts in {}. The in-game Option menu changes the same file. With a pad, left and right change the value.",
-                file_name(&self.options.path)
-            )
-        };
-        div().text_size(px(14.)).text_color(theme::muted_light()).child(text).into_any_element()
-    }
-
-    fn option_row(&self, t: Target, cx: &mut Context<Self>) -> AnyElement {
-        let free = self.game.is_none() || t == Target::UpdateCheck;
-        let (label, value) = match t {
-            Target::Option(i) => (ROWS[i].label, ROWS[i].show(self.options.values.get(ROWS[i].key).unwrap_or(0))),
-            Target::UpdateCheck => (
-                "Check GitHub for a new version at start",
-                if self.config.check_for_updates { "On" } else { "Off" }.to_string(),
-            ),
-            _ => ("Loading time between areas", self.options.disc_speed_text()),
-        };
-        let lit = self.lit(t);
-        let step = |up: bool, cx: &mut Context<Self>| {
-            button(
-                SharedString::from(format!("{t:?}-{up}")),
-                if up { ">" } else { "<" },
-                free,
-                false,
-                cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    this.show_focus = false;
-                    this.focus = Focus::On(t);
-                    this.change_option(t, up);
-                    cx.notify();
-                }),
-            )
-            .py_0()
-            .px_3()
-        };
-        div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .px_4()
-            .py(px(2.))
-            .rounded_md()
-            .bg(theme::tile())
-            .border_2()
-            .border_color(if lit { theme::focus() } else { theme::clear() })
-            .child(div().text_size(px(15.)).child(label))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(step(false, cx))
-                    .child(div().w(px(130.)).flex().justify_center().text_size(px(15.)).child(value))
-                    .child(step(true, cx)),
-            )
-            .into_any_element()
-    }
-
-    fn saves_view(&self, cx: &mut Context<Self>) -> AnyElement {
-        let free = self.game.is_none();
-        let which = if self.config.save_folder.is_some() { "chosen by you" } else { "the default, in the data folder" };
-        panel()
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap_4()
-            .px_4()
-            .py_2()
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .min_w_0()
-                    .child(
-                        div()
-                            .text_size(px(15.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(format!("Save folder ({which})")),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(13.))
-                            .text_color(theme::muted_light())
-                            .truncate()
-                            .child(shown_path(&self.card())),
-                    )
-                    .children(game_mode().then(|| {
-                        div()
-                            .text_size(px(13.))
-                            .text_color(theme::muted_light())
-                            .child("To choose another folder, open piney apples in Desktop Mode.")
-                    })),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .gap_2()
-                    .children((!game_mode()).then(|| self.target_button(Target::ChangeSaves, "Change", free, cx)))
-                    .children((!game_mode()).then(|| self.target_button(Target::OpenSaves, "Open", true, cx)))
-                    .child(self.target_button(
-                        Target::ResetSaves,
-                        "Reset to default",
-                        free && self.config.save_folder.is_some(),
-                        cx,
-                    )),
-            )
-            .into_any_element()
-    }
-
     fn saves_move_view(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(m) = &self.saves_move else { return div().into_any_element() };
         let to = m.to.clone().unwrap_or_else(|| self.places.memory_card());
@@ -2295,7 +2180,7 @@ impl Render for Launcher {
                         .flex_col()
                         .flex_1()
                         .min_w_0()
-                        .gap(px(if self.page == Page::Settings { 5. } else { 12. }))
+                        .gap(px(if self.page == Page::Settings { 6. } else { 12. }))
                         .px_6()
                         .pb_6()
                         .overflow_y_scroll()

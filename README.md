@@ -10,7 +10,7 @@ on your computer from your own discs. Nothing from the games ships with it.
 | | |
 | --- | --- |
 | ![The one build, its progress at the top](docs/images/launcher/building.png) | ![The focus, moved by a pad or the keys](docs/images/launcher/pad-focus.png) |
-| ![Settings: the game's options and the save folder](docs/images/launcher/settings.png) | ![Logs and help: the bug report and the links](docs/images/launcher/help.png) |
+| ![Settings: Display, Sound, Controls, Gameplay, Saves and Updates, each row a switch, choices or a slider](docs/images/launcher/settings.png) | ![Logs and help: the bug report and the links](docs/images/launcher/help.png) |
 
 ## Download
 
@@ -62,8 +62,8 @@ chooses, B (Circle) goes back, L1 and R1 turn the pages.
    executable**. Run it once and add your discs; the game builds by
    itself.
 4. In Steam, **Add a Non-Steam Game**, browse to the AppImage and add it.
-   It now starts from Game Mode, where the launcher fills the screen and
-   works with the Deck's own controls.
+   It now starts from Game Mode, where the launcher and the game fill the
+   screen and work with the Deck's own controls.
 
 In Game Mode the system's file dialogs cannot be used with the controls,
 so **Add discs** becomes **Find discs**: it lists the .hack discs it finds
@@ -122,6 +122,16 @@ In the game:
 | left stick | (none) | left stick |
 | right stick (camera) | I / J / K / L | right stick |
 
+**Fullscreen**: F11 or Alt+Enter switches the game between a window and
+the whole screen (borderless, on the screen the window is on). The picture
+keeps the PS2's 4:3 shape, with black bars at the sides of a wide screen,
+and the mouse pointer is hidden. piney remembers the choice, and the
+window's size, for next time; **Settings**, **Fullscreen** sets it too. In
+the Steam Deck's Game Mode the game starts fullscreen. Escape still asks
+to quit and does not leave fullscreen. For one run only, `--fullscreen`
+or `--windowed` (Launch Options on Steam, after `--start N --`) overrides
+the setting without changing it.
+
 Any gamepad that [gilrs](https://gitlab.com/gilrs-project/gilrs) knows
 works (a DualSense, an Xbox pad, and the Steam Deck's controls, which
 Steam presents as a gamepad), with its buttons where a DualShock 2 has
@@ -134,12 +144,13 @@ bar; Tab completes a command and its arguments.
 
 On a console the game softens the picture for an interlaced TV, mixing
 each line with the one above. The port shows it sharp, as PCSX2 does by
-default. The console changes how the picture is drawn for the run:
-`deflicker on` shows it as the console did, `render_scale N` draws at N
-times the PS2's resolution (1 to 8), `vsync off` stops waiting for the
-display, `fps_cap N` limits the pictures a second (0 for none), and
-`hud_scale N` (0.5 to 1) draws the HUD smaller. The game itself runs at
-its own rate whatever these are.
+default; **Settings**, **TV softening** shows it as the console did. The
+picture's other settings (render scale, HUD size, vsync, the frame rate
+cap) are on the Settings page too. The console changes them for the run
+only: `deflicker on`, `render_scale N` (1 to 8), `vsync off`, `fps_cap N`
+(0 for none), `hud_scale N` (0.5 to 1) and `fullscreen on`; `settings`
+lists them all as the run has them. The game itself runs at its own rate
+whatever these are.
 
 ## Saves, settings and logs
 
@@ -156,10 +167,20 @@ it, delete both.
   **Change**. If the old folder has saves, it offers to copy them over; the
   originals stay where they are, and a folder that already holds saves is
   never overwritten. **Reset to default** goes back.
-- **Settings**: the game's options (volumes, voices, screen position,
-  vibration, the message window, the loading time between areas) are on
-  the Settings page and in each part's Option menu; both change
-  `piney-apples-data/settings.toml`.
+- **Settings**: the Settings page has a section each for Display
+  (fullscreen, render scale, HUD size, vsync, the frame rate cap, TV
+  softening, the picture's position), Sound (the volumes, stereo or mono,
+  the voices' language), Controls (vibration, the camera controls, the
+  field camera), Gameplay (the movies' text, the Data Drain movie, the
+  town map, the loading time between areas), Saves and Updates. Each row
+  says what it does, with a switch, choices side by side, a slider or
+  arrows. With a pad or the keys, up and down move between rows, left and
+  right change the value, A switches it and B goes back to the pages.
+  Each section's **Reset to defaults** asks before it resets. While a game
+  is running its settings wait (it keeps its own copy); Saves and Updates
+  can change any time. The game's own settings live in
+  `piney-apples-data/settings.toml`, and each part's Option menu changes
+  the same values.
 - **Logs**: each game, build and launcher run writes a log to
   `piney-apples-data/logs` (Logs and help, **Open logs folder**).
 
@@ -168,6 +189,8 @@ ending's staff roll, then choose CONVERT on the next part's title and the
 cleared save. Leave the earlier part's folder where it is; the next part
 reads it there, and needs no save of its own first. Copying slot files
 into another part's folder does not convert them.
+
+![Settings, further down: Gameplay, Saves and Updates](docs/images/launcher/settings-more.png)
 
 Saves from PCSX2 can be brought over. In the game's console (F1 or `` ` ``)
 type `import_card` and the path of PCSX2's memory card file (`Mcd001.ps2`
@@ -438,9 +461,12 @@ beside `game`. `piney-game --iso path/to/infection.iso` plays one image
 without a build. After `git pull` and `cargo build --release`, a game that
 says `no port data of version N ... run piney-build again` is remade by
 `target/release/piney-build` with **no arguments**, from the discs already
-in it. `piney-game` takes the window options as flags too: `--deflicker`,
-`--render-scale N`, `--no-vsync`, `--fps-cap N`, `--hud-scale N`, `--dvd
-[SPEED]`, and `--import-card PATH` copies PCSX2's saves onto the card.
+in it. `piney-game` takes the settings' flags too, each for that run only
+over `settings.toml` and never written back: `--fullscreen`, `--windowed`,
+`--render-scale N`, `--hud-scale N`, `--no-vsync`, `--fps-cap N`,
+`--deflicker`, `--dvd [SPEED]` and `--voice en|jp` (`--help` lists them,
+from the same table the Settings page reads). `--import-card PATH` copies
+PCSX2's saves onto the card.
 
 ### Tools
 

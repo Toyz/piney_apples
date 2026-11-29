@@ -15,6 +15,7 @@ mod desktop;
 mod dvd;
 mod ev_host;
 mod field_host;
+mod fullscreen;
 mod fx;
 mod gameover;
 pub mod input;
@@ -54,6 +55,7 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
 use crate::mode::{Event, Mode, TestCard};
+use crate::settings::{Key, Settings, Value};
 
 pub use launcher::{BUILD, version};
 
@@ -91,36 +93,36 @@ struct Display {
 }
 
 /// The window's own console commands, after the mode's in `help`: a command,
-/// two spaces or more, what it does.
+/// two spaces or more, what it does. The settings' follow
+/// ([`settings::console_help`]).
 const APP_HELP: &str = "\
 story N  the game again at event N's start
 version  the build this game was made from (give it with a bug report)
-deflicker [on|off]  the console's deflicker (each line mixed with the one above)
 import_card PATH  copy .hack saves from PCSX2 (a .ps2 card, a folder card, one save folder or a dhdataNN slot file) onto this card
 pad_log [FILE|stop]  write this run since power-on (pads, console commands, the card it began with) for a bug report; --replay FILE plays it
-vsync [on|off]  the window waits for the display's refresh to show a picture (--no-vsync starts with it off)
-fps_cap [N]  at most N pictures a second, 0 for no cap (--fps-cap N); the game itself runs at its own rate either way
-render_scale [N]  draw at N times the PS2's resolution, 1 to 8 (--render-scale N)
-hud_scale [N]  the HUD at N of its size, 0.5 to 1, each part toward its corner (--hud-scale N)";
+settings  every setting as this run has it (the file's, a flag's or the console's); the console's changes last for the run";
+
+/// The window's console commands with the settings' live ones.
+fn window_help() -> String {
+    [APP_HELP, &settings::console_help()].join("\n")
+}
 
 struct App {
     mode: Box<dyn Mode>,
     /// `ccSystem::SetDisplayOffset`'s last (x, y): Adjust Screen's place
     /// for the picture.
     display_offset: (i32, i32),
-    /// The game's deflicker (`--deflicker`, the console's `deflicker`):
-    /// each line merged with the one above, as an interlaced TV showed it.
-    deflicker: bool,
-    /// The window's present mode waits for the display (`--no-vsync`, the
-    /// console's `vsync`), and the most pictures a second, 0 for no cap
-    /// (`--fps-cap`, `fps_cap`); the game's frames keep their own clock.
-    vsync: bool,
-    fps_cap: u32,
-    /// The frame buffer's scale (`--render-scale`, `render_scale`), handed
-    /// to the GS once it exists.
-    render_scale: u32,
-    /// The HUD's size (`--hud-scale`, `hud_scale`), handed to each mode.
-    hud_scale: f32,
+    /// The run's settings (the file's, the flags' over them, the
+    /// console's), and the picture's and window's as they stand: the
+    /// deflicker, vsync, the cap on pictures a second, the frame buffer's
+    /// scale (handed to the GS once it exists), the HUD's size (to each
+    /// mode), fullscreen.
+    run: Settings,
+    screen: settings::Display,
+    /// `settings.toml`, in a window: F11 and the window's size go there.
+    settings_path: Option<PathBuf>,
+    /// The window's size out of fullscreen as it is now (logical pixels).
+    window_size: (u32, u32),
     /// When the last picture was shown, for the cap.
     presented: Instant,
     /// Held until the window's device exists.
@@ -156,8 +158,9 @@ struct App {
     /// Pad 0's motors (`ccPad`'s queue) and the gamepad's rumble.
     actuator: piney_input::actuator::Actuator,
     rumble: Option<input::Rumble>,
-    /// Ctrl held, for the console's keys.
+    /// Ctrl held, for the console's keys; Alt, for Alt+Enter.
     ctrl: bool,
+    alt: bool,
     /// The mouse in the window, in pixels, for the console's scroll bar.
     mouse: (f64, f64),
     /// Escape's quit prompt while it is open (the game stands still).
@@ -183,58 +186,21 @@ impl App {
         if w.first() == Some(&"version") {
             return launcher::version();
         }
-        if w.first() == Some(&"deflicker") {
-            match w.get(1).copied() {
-                Some("on") => self.deflicker = true,
-                Some("off") => self.deflicker = false,
-                None => {}
-                Some(_) => return "deflicker [on|off]".into(),
-            }
-            return format!("deflicker {}", if self.deflicker { "on" } else { "off" });
+        if w.first() == Some(&"settings") {
+            return settings::TABLE
+                .iter()
+                .map(|s| format!("{} {}", s.name, s.say(self.run.get(s.key))))
+                .collect::<Vec<_>>()
+                .join("\n");
         }
-        if w.first() == Some(&"vsync") {
-            match w.get(1).copied() {
-                Some("on") => self.set_vsync(true),
-                Some("off") => self.set_vsync(false),
-                None => {}
-                Some(_) => return "vsync [on|off]".into(),
-            }
-            return format!("vsync {}", if self.vsync { "on" } else { "off" });
-        }
-        if w.first() == Some(&"render_scale") {
-            match w.get(1).map(|n| n.parse::<u32>()) {
-                Some(Ok(n)) if (1..=8).contains(&n) => {
-                    self.render_scale = n;
-                    if let Some(gs) = &mut self.gs {
-                        gs.set_scale(n);
-                    }
+        if let Some(s) = settings::TABLE.iter().find(|s| s.live && w.first() == Some(&s.name)) {
+            if let Some(arg) = w.get(1) {
+                match settings::console_value(s, arg) {
+                    Ok(v) => self.set_live(s.key, v),
+                    Err(e) => return e,
                 }
-                None => {}
-                Some(_) => return "render_scale N, N from 1 to 8".into(),
             }
-            return format!("render_scale {}", self.render_scale);
-        }
-        if w.first() == Some(&"hud_scale") {
-            match w.get(1).map(|n| n.parse::<f32>()) {
-                Some(Ok(n)) if (0.5..=1.0).contains(&n) => {
-                    self.hud_scale = n;
-                    self.mode.set_hud_scale(n);
-                }
-                None => {}
-                Some(_) => return "hud_scale N, N from 0.5 to 1".into(),
-            }
-            return format!("hud_scale {}", self.hud_scale);
-        }
-        if w.first() == Some(&"fps_cap") {
-            match w.get(1).map(|n| n.parse::<u32>()) {
-                Some(Ok(n)) => self.fps_cap = n,
-                None => {}
-                Some(Err(_)) => return "fps_cap N (0 for no cap)".into(),
-            }
-            return match self.fps_cap {
-                0 => "fps_cap 0 (no cap)".into(),
-                n => format!("fps_cap {n}"),
-            };
+            return format!("{} {}", s.name, s.say(self.run.get(s.key)));
         }
         if w.first() == Some(&"import_card") {
             let Some(src) = line.split_once(' ').map(|(_, p)| p.trim()).filter(|p| !p.is_empty()) else {
@@ -256,7 +222,7 @@ impl App {
             return match start::session(self.iso.clone(), self.archive.clone(), self.card.clone(), n) {
                 Ok(s) => {
                     self.mode = Box::new(s);
-                    self.mode.set_hud_scale(self.hud_scale);
+                    self.mode.set_hud_scale(self.screen.hud_scale);
                     format!("story {n}")
                 }
                 Err(e) => e,
@@ -265,20 +231,71 @@ impl App {
         self.mode.console(line)
     }
 
-    /// The window's present mode: waiting for the display, or not.
-    fn set_vsync(&mut self, on: bool) {
-        self.vsync = on;
-        if let (Some(gs), Some(w)) = (&self.gs, &mut self.win) {
-            w.config.present_mode = present_mode(on);
-            w.surface.configure(gs.device(), &w.config);
+    /// A setting changed for this run (the console, F11), and put into
+    /// effect at once.
+    fn set_live(&mut self, key: Key, v: Value) {
+        self.run.set(key, v);
+        self.screen = settings::Display { window: self.screen.window, ..self.run.display() };
+        match key {
+            Key::Fullscreen => self.show_fullscreen(),
+            Key::Vsync => {
+                if let (Some(gs), Some(w)) = (&self.gs, &mut self.win) {
+                    w.config.present_mode = present_mode(self.screen.vsync);
+                    w.surface.configure(gs.device(), &w.config);
+                }
+            }
+            Key::RenderScale => {
+                if let Some(gs) = &mut self.gs {
+                    gs.set_scale(self.screen.render_scale);
+                }
+            }
+            Key::HudScale => self.mode.set_hud_scale(self.screen.hud_scale),
+            // Read as each picture is shown.
+            _ => {}
         }
     }
 
-    /// `help`: the mode's commands, then the window's (not written to a pad
-    /// log: it changes nothing).
+    /// The window as fullscreen says, the pointer shown with the console.
+    fn show_fullscreen(&self) {
+        if let Some(w) = &self.win {
+            fullscreen::set(&w.window, self.screen.fullscreen, self.console.open);
+        }
+    }
+
+    /// F11 or Alt+Enter: fullscreen switched, and kept for the next run.
+    fn toggle_fullscreen(&mut self) {
+        let on = !self.screen.fullscreen;
+        self.set_live(Key::Fullscreen, Value::Bool(on));
+        self.remember(&[(Key::Fullscreen, Value::Bool(on))]);
+    }
+
+    /// `changes` written into `settings.toml`, its other lines kept (a
+    /// headless run has none and writes nothing).
+    fn remember(&self, changes: &[(Key, Value)]) {
+        let Some(path) = &self.settings_path else { return };
+        let mut file = Settings::load(path).unwrap_or_default();
+        for &(k, v) in changes {
+            file.set(k, v);
+        }
+        if let Err(e) = file.store(path, changes.iter().map(|c| c.0)) {
+            tracing::warn!("{}: {e}", path.display());
+        }
+    }
+
+    /// As the window closes: its size out of fullscreen kept, when the
+    /// player changed it.
+    fn remember_window(&self) {
+        let (w, h) = self.window_size;
+        if self.window_size != self.screen.window {
+            self.remember(&[(Key::WindowWidth, Value::Int(w as i32)), (Key::WindowHeight, Value::Int(h as i32))]);
+        }
+    }
+
+    /// `help`: the mode's commands, then the window's and the settings'
+    /// (not written to a pad log: it changes nothing).
     fn help(&mut self) -> String {
         let answer = self.mode.console("help");
-        [answer.as_str(), APP_HELP].join("\n")
+        [answer, window_help()].join("\n")
     }
 
     /// The console's `pad_log`: start writing the run kept since power-on
@@ -339,7 +356,7 @@ impl App {
         self.archive = booted.archive;
         self.volume = booted.volume;
         self.mode = booted.mode;
-        self.mode.set_hud_scale(self.hud_scale);
+        self.mode.set_hud_scale(self.screen.hud_scale);
         self.iso = path;
         self.options = options;
         self.launching = false;
@@ -561,7 +578,7 @@ impl App {
         if let Some(f) = caps.formats.iter().find(|f| f.is_srgb()) {
             config.format = *f;
         }
-        config.present_mode = present_mode(self.vsync);
+        config.present_mode = present_mode(self.screen.vsync);
         if caps.alpha_modes.contains(&wgpu::CompositeAlphaMode::Opaque) {
             config.alpha_mode = wgpu::CompositeAlphaMode::Opaque;
         }
@@ -572,7 +589,7 @@ impl App {
             None => {
                 let assets = self.assets.take().ok_or("assets already taken")?;
                 let mut gs = Gs::new(device, queue, assets);
-                gs.set_scale(self.render_scale);
+                gs.set_scale(self.screen.render_scale);
                 gs
             }
         };
@@ -614,7 +631,7 @@ impl App {
         // SetDisplayOffset's DX / DY: 5 video clocks a pixel at 512 wide
         // (MAGH 4), and a line of the interlaced frame a row of the 448.
         let (dx, dy) = self.display_offset;
-        let crtc = Pcrtc { offset: [dx as f32 / 5.0, dy as f32], deflicker: self.deflicker };
+        let crtc = Pcrtc { offset: [dx as f32 / 5.0, dy as f32], deflicker: self.screen.deflicker };
         let commands = w.presenter.present(gs, &view, w.config.width, w.config.height, crtc, overlay.as_ref());
         gs.queue().submit([commands]);
         w.window.pre_present_notify();
@@ -627,10 +644,13 @@ impl ApplicationHandler for App {
         if self.win.is_some() {
             return;
         }
+        let (w, h) = self.screen.window;
         let attrs = Window::default_attributes()
             .with_title(if self.launching { "piney".to_string() } else { format!("piney - {}", self.volume.title()) })
-            .with_inner_size(winit::dpi::LogicalSize::new(960.0, 720.0));
+            .with_inner_size(winit::dpi::LogicalSize::new(f64::from(w), f64::from(h)))
+            .with_fullscreen(self.screen.fullscreen.then_some(winit::window::Fullscreen::Borderless(None)));
         let window = Arc::new(event_loop.create_window(attrs).expect("create window"));
+        fullscreen::set(&window, self.screen.fullscreen, false);
         let result = self.open_display(window.clone());
         match result {
             Ok(w) => self.win = Some(w),
@@ -663,17 +683,30 @@ impl ApplicationHandler for App {
                     w.config.width = size.width;
                     w.config.height = size.height;
                     w.surface.configure(gs.device(), &w.config);
+                    // The size to come back to, out of fullscreen.
+                    if !self.screen.fullscreen && !w.window.is_maximized() {
+                        let logical = size.to_logical::<f64>(w.window.scale_factor());
+                        self.window_size = (logical.width.round() as u32, logical.height.round() as u32);
+                    }
                 }
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 let pressed = event.state == ElementState::Pressed;
                 if let PhysicalKey::Code(code) = event.physical_key {
+                    // F11 and Alt+Enter are the window's, never the pad's.
+                    if fullscreen::is_switch(code, self.alt) {
+                        if pressed && !event.repeat {
+                            self.toggle_fullscreen();
+                        }
+                        return;
+                    }
                     if pressed && matches!(code, KeyCode::F1 | KeyCode::Backquote) {
                         self.console.toggle();
                         if self.console.open {
                             let help = self.help();
                             self.console.set_commands(&help);
                         }
+                        self.show_fullscreen();
                         self.keyboard = input::Keyboard::default();
                         return;
                     }
@@ -683,6 +716,10 @@ impl ApplicationHandler for App {
                         {
                             let answer = self.console_line(&line);
                             self.console.say(&answer);
+                        }
+                        // Escape closes it: the pointer goes with it.
+                        if !self.console.open {
+                            self.show_fullscreen();
                         }
                         return;
                     }
@@ -696,7 +733,15 @@ impl ApplicationHandler for App {
                 }
                 self.keyboard.key(event.physical_key, event.state == ElementState::Pressed);
             }
-            WindowEvent::ModifiersChanged(m) => self.ctrl = m.state().control_key(),
+            WindowEvent::ModifiersChanged(m) => {
+                self.ctrl = m.state().control_key();
+                self.alt = m.state().alt_key();
+            }
+            // A modifier let go elsewhere is not held here.
+            WindowEvent::Focused(false) => {
+                self.ctrl = false;
+                self.alt = false;
+            }
             // The console's scroll bar: the wheel, the thumb dragged, a page
             // by a click on the track.
             WindowEvent::CursorMoved { position, .. } => {
@@ -729,8 +774,8 @@ impl ApplicationHandler for App {
 
     /// The next picture: at once, or with `fps_cap` when its time comes.
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        if self.fps_cap > 0 {
-            let next = self.presented + std::time::Duration::from_secs_f64(1.0 / f64::from(self.fps_cap));
+        if self.screen.fps_cap > 0 {
+            let next = self.presented + std::time::Duration::from_secs_f64(1.0 / f64::from(self.screen.fps_cap));
             if Instant::now() < next {
                 event_loop.set_control_flow(ControlFlow::WaitUntil(next));
                 return;
@@ -1171,11 +1216,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let mut news: Vec<usize> = Vec::new();
     let mut scripts = true;
     let mut mute = false;
-    let mut deflicker = false;
-    let mut vsync = true;
-    let mut fps_cap = 0u32;
-    let mut render_scale = 1u32;
-    let mut hud_scale = 1.0f32;
+    // The settings' flags, over the file's for this run.
+    let mut over = settings::Settings::default();
     let mut pad_log: Option<String> = None;
     let mut import_card: Option<PathBuf> = None;
     let mut replay: Option<String> = None;
@@ -1193,6 +1235,17 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     // `--shot` with no file after it: a headless run all the same.
     let mut shot_bare = false;
     while let Some(a) = args.next() {
+        match settings::cli::flag(&a, &mut args) {
+            Some(Ok((key, v))) => {
+                over.set(key, v);
+                continue;
+            }
+            Some(Err(e)) => {
+                tracing::error!("{e}");
+                return ExitCode::from(2);
+            }
+            None => {}
+        }
         match a.as_str() {
             "--iso" => {
                 iso = args.next().map(PathBuf::from).unwrap_or(iso);
@@ -1232,36 +1285,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--mail" => mail = args.next().unwrap_or_default().split(',').filter_map(|m| m.parse().ok()).collect(),
             "--no-events" => scripts = false,
             "--mute" => mute = true,
-            "--deflicker" => deflicker = true,
-            "--no-vsync" => vsync = false,
-            "--fps-cap" => fps_cap = args.next().and_then(|n| n.parse().ok()).unwrap_or(0),
-            "--render-scale" => render_scale = args.next().and_then(|n| n.parse::<u32>().ok()).unwrap_or(1).clamp(1, 8),
-            "--hud-scale" => hud_scale = args.next().and_then(|n| n.parse::<f32>().ok()).unwrap_or(1.0).clamp(0.5, 1.0),
-            // --cdrom: the name the maintainer gave it in issue #81.
-            "--dvd" | "--cdrom" => match args.peek() {
-                Some(n) if !n.starts_with("--") => match n.parse::<f64>() {
-                    Ok(speed) if speed > 0.0 => {
-                        args.next();
-                        dvd::set(speed);
-                    }
-                    _ => {
-                        tracing::error!("--dvd (--cdrom) wants a speed (DVD 1x multiples, e.g. 3), not {n}");
-                        return ExitCode::SUCCESS;
-                    }
-                },
-                _ => dvd::set(dvd::DEFAULT_SPEED),
-            },
             "--pad-log" => pad_log = args.next(),
             "--import-card" => import_card = args.next().map(PathBuf::from),
             "--skip-name" => name_entry = false,
-            "--voice" => match args.next().as_deref() {
-                Some("en" | "english") => mode::set_voice_override(true),
-                Some("jp" | "ja" | "japanese") => mode::set_voice_override(false),
-                v => {
-                    tracing::error!("--voice wants en or jp, not {}", v.unwrap_or("nothing"));
-                    return ExitCode::from(2);
-                }
-            },
             "--card" => {
                 card = args.next().map(PathBuf::from);
                 card_given = true;
@@ -1274,7 +1300,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "-V" | "--version" => return ExitCode::SUCCESS,
             "-h" | "--help" => {
                 println!(
-                    "piney-game [--iso PATH | --game DIR [--volume N]] [--mode MODE] [--no-events] [--mute] [--deflicker] [--no-vsync] [--fps-cap N] [--render-scale N] [--hud-scale N] [--dvd|--cdrom [SPEED]] [--voice en|jp] [--card DIR | --no-card] [--mail N,...] [--news N,...] [--pad-log FILE] [--replay FILE] [--import-card PATH] [--version]"
+                    "piney-game [--iso PATH | --game DIR [--volume N]] [--mode MODE] [--no-events] [--mute] {} [--card DIR | --no-card] [--mail N,...] [--news N,...] [--pad-log FILE] [--replay FILE] [--import-card PATH] [--version]",
+                    settings::cli::usage()
                 );
                 println!(
                     "--iso PATH: a disc image, or a disc of a build (DIR/outbreak.disc); --game DIR: a piney-build build (by default {}), its launcher when it holds more than one disc; --volume 1-4 (inf, mut, out, qua): that disc of the build, no launcher",
@@ -1297,11 +1324,10 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 println!(
                     "modes: game (default), desktop, world[:TOWN], field:N, dungeon:N, story:N (N = 3, 4, 10-31), test-card[:FILE], loose[:PATH][:N] (an untabled stream archive, STREAM/STRT.BIN by default; START for the next)"
                 );
-                println!("--voice en|jp: the voices' language for this run, over the save's Options setting");
                 println!(
-                    "--dvd [SPEED] (or --cdrom): loads between areas take about the PS2 disc's time (at SPEED times DVD 1x, by default {}), so the loading screens stay up; disc_speed = SPEED in settings.toml does the same in a window",
-                    dvd::DEFAULT_SPEED
+                    "The settings' flags hold for this run, over settings.toml (the voices' over the save's Option menu too), and are not written back:"
                 );
+                println!("{}", settings::cli::help());
                 return ExitCode::SUCCESS;
             }
             other => {
@@ -1468,14 +1494,19 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     // for a pad log written now or later from the console.
     let record = padlog::Record::new(card.as_deref());
     let mut assets = Assets::new(archive.clone());
-    // A window keeps the options across the parts; a headless run leaves
-    // the file alone.
+    // A window keeps the settings across the parts; a headless run leaves
+    // the file alone and takes the defaults, under the flags.
     let windowed = !(shot.is_some() || shot_bare || webp_out.is_some());
-    let settings = windowed.then(settings::path).flatten();
-    // The disc's time between areas: the flag's, set first, else the
-    // settings' `disc_speed` (issue #81).
-    if let Some(speed) = settings.as_deref().and_then(settings::disc_speed) {
+    let settings_path = windowed.then(settings::path).flatten();
+    let file = settings_path.as_deref().and_then(settings::Settings::load);
+    let run = file.unwrap_or_default().with(&over);
+    let display = run.display();
+    // The disc's time between areas (issue #81), and the voices' language.
+    if let Some(speed) = run.disc_speed() {
         dvd::set(speed);
+    }
+    if over.is_given(Key::Voice) {
+        mode::set_voice_override(over.get(Key::Voice).as_bool());
     }
     let options = Options {
         iso: iso.clone(),
@@ -1485,7 +1516,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         card: card.clone(),
         name_entry,
         logos_played: 0,
-        settings: settings.clone(),
+        settings: settings_path.clone(),
     };
     let launching = launch.is_some();
     let made = match &launch {
@@ -1496,9 +1527,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 console_fonts(&iso, &archive),
                 Some((&archive, volume)),
             )
-            .with_main_volume(settings.as_deref().and_then(|p| {
-                settings::Settings::load(p, &piney_desktop::SaveState::fresh().save).map(|s| s.main_volume())
-            })),
+            .with_main_volume(file.map(|s| s.main_volume())),
         ) as Box<dyn Mode>),
         None => make_mode(&mode_name, &mut assets, &options),
     };
@@ -1531,8 +1560,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 return ExitCode::from(1);
             }
         };
-        gs.set_scale(render_scale);
-        mode.set_hud_scale(hud_scale);
+        gs.set_scale(display.render_scale);
+        mode.set_hud_scale(display.hud_scale);
         let mut pad = Pad::default();
         let mut replay = replay;
         if !frames_given && !replay.is_empty() {
@@ -1737,11 +1766,10 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let mut app = App {
         mode,
         display_offset: (0, 0),
-        deflicker,
-        vsync,
-        fps_cap,
-        render_scale,
-        hud_scale,
+        run,
+        screen: display,
+        settings_path,
+        window_size: display.window,
         presented: Instant::now(),
         assets: Some(assets),
         gs: None,
@@ -1766,6 +1794,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         actuator: piney_input::actuator::Actuator::default(),
         rumble: None,
         ctrl: false,
+        alt: false,
         mouse: (0.0, 0.0),
         quit: None,
         exit: false,
@@ -1773,7 +1802,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         mute,
         launching,
     };
-    app.mode.set_hud_scale(app.hud_scale);
+    app.mode.set_hud_scale(app.screen.hud_scale);
     // The console's lines typed, kept between runs in the build's folder.
     if let Some(places) = piney_data::home::places().filter(|p| p.root.is_dir()) {
         app.console.keep_history(places.console_history());
@@ -1781,5 +1810,6 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     if let Err(e) = event_loop.run_app(&mut app) {
         tracing::error!("{e}");
     }
+    app.remember_window();
     ExitCode::SUCCESS
 }

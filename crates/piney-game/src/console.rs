@@ -690,26 +690,29 @@ mod tests {
 
     /// Tab learns its commands from the help lines alone (a command, two
     /// spaces, what it does): the title's "no console commands here" is
-    /// none. Every one of the window's own help lines is one.
+    /// none. Every one of the window's own help lines is one, the
+    /// settings' from the table among them.
     #[test]
     fn tab_completes_the_commands() {
         let mut c = Console::new(None);
-        c.set_commands(&format!("no console commands here\n{}", crate::APP_HELP));
+        c.set_commands(&format!("no console commands here\n{}", crate::window_help()));
         assert_eq!(
             c.commands,
             [
                 "deflicker",
                 "fps_cap",
+                "fullscreen",
                 "hud_scale",
                 "import_card",
                 "pad_log",
                 "render_scale",
+                "settings",
                 "story",
                 "version",
                 "vsync"
             ]
         );
-        assert!(crate::APP_HELP.lines().all(|l| l.contains("  ")));
+        assert!(crate::window_help().lines().all(|l| l.contains("  ")));
         c.line = "ve".into();
         c.cursor = 2;
         c.complete();
@@ -722,7 +725,7 @@ mod tests {
     #[test]
     fn tab_completes_the_arguments() {
         let mut c = Console::new(None);
-        c.set_commands(crate::APP_HELP);
+        c.set_commands(&crate::window_help());
         let tab = |c: &mut Console, line: &str| {
             c.line = line.into();
             c.complete();

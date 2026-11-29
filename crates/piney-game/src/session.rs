@@ -578,7 +578,9 @@ impl Session {
         match kept {
             Some(k) if fresh && k != now => k.apply(save),
             Some(k) if k != now => {
-                now.store(&path);
+                if let Err(e) = now.store(&path, Settings::save_keys()) {
+                    tracing::warn!("{}: {e}", path.display());
+                }
                 self.settings = Some(now);
             }
             Some(_) => {}
@@ -875,7 +877,7 @@ impl Session {
         let text = InitText::from_disc(&mut disc).map_err(|e| format!("ccSaveData::Init: {e}"))?;
         let mut state = SaveState::fresh_with(&text);
         // The options kept across the parts, over the new save's.
-        if let Some(s) = self.settings_path.as_deref().and_then(|p| crate::settings::Settings::load(p, &state.save)) {
+        if let Some(s) = self.settings_path.as_deref().and_then(crate::settings::Settings::load) {
             s.apply(&mut state.save);
         }
         // ccThMother's ccStartEvent writes the save with or without the

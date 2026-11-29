@@ -2,8 +2,8 @@
 title: piney-apples, the player's launcher
 status: solid
 volumes: all
-covers: crates/piney-launcher (piney-apples, its AppImage), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock and logs/
-worklog: 618, 619
+covers: crates/piney-launcher (piney-apples, its AppImage), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock and logs/
+worklog: 618, 619, 621
 ---
 
 # piney-apples, the player's launcher
@@ -204,7 +204,8 @@ paths in `motif.rs`), the pad's focus rim, the main button.
   Windows and macOS. GPUI 0.2.2 offers no file-type filter. When the
   dialog fails, the notice says why and points at drag and drop.
 - **The Steam Deck's Game Mode** (`GAMESCOPE_WAYLAND_DISPLAY` set, or
-  `SteamGamepadUI=1`): the window is fullscreen. The portal's dialogs do
+  `SteamGamepadUI=1`; `piney_game::settings::game_mode`): the window is
+  fullscreen, and so is the game unless `fullscreen` is set. The portal's dialogs do
   not show where a pad reaches them, so Add discs becomes Find discs
   (`found.rs`): the .hack discs beside the program (that folder), in
   `~/Downloads`, `~/Games` and `~` (one folder down) and on drives under
@@ -236,24 +237,94 @@ paths in `motif.rs`), the pad's focus rim, the main button.
 
 ## Settings
 
-The Settings page is `piney_game::settings`, the same code the game uses
-on the same `settings.toml`. It offers the file's thirteen options with the
-values the game's own Option menus give them, plus the port's
-`disc_speed`:
+**One table.** `piney_game::settings::table::TABLE` declares every
+setting once: its key in `settings.toml`, its kind (a switch, a choice
+from a list, an integer or float range with a step, a volume), its
+default (and, for `fullscreen`, the Steam Deck Game Mode's), its section,
+its label and one line for players, its flags, whether it is kept in the
+save's option block too, whether the console changes it in a running
+game, and whether the page shows it. The launcher's Settings page, the
+game's reading and writing of `settings.toml`, the game's flags and its
+console all read it. `Key` names the rows; `Settings` holds the values
+given (by the file, a flag or a page), the rest taking their defaults;
+`Display` is the typed view the game sets its window and picture up from.
 
-| key | values |
-| --- | --- |
-| `main_volume`, `se_volume`, `bgm_volume` | 0 to 256 in steps of 8 (the Sound page's 32 steps) |
-| `sound_output` | 1 stereo, 0 mono |
-| `screen_x`, `screen_y` | -48 to 48 by 3, -16 to 16 by 1 |
-| `vibration`, `message_window`, `data_drain_movie` | 1 on, 0 off |
-| `controller_type` | 0 to 3: A-1, A-2, B-1, B-2 |
-| `voice` | 1 English, 0 Japanese |
-| `field_camera` | 3 follow, 1 eye view (0, a new save's, follows) |
-| `map_mode` | the towns' map: 0 shown, 1 hidden |
-| `disc_speed` | 0 off, else DVD 1x multiples |
+| key | section | values | default | flag |
+| --- | --- | --- | --- | --- |
+| `fullscreen` | Display | `true` or `false` | false; true in Game Mode | `--fullscreen`, `--windowed` |
+| `render_scale` | Display | 1 to 8 | 1 | `--render-scale N` |
+| `hud_scale` | Display | 0.5 to 1 by 0.05 | 1 | `--hud-scale N` |
+| `vsync` | Display | `true` or `false` | true | `--no-vsync` |
+| `fps_cap` | Display | 0 (none), 30, 60, 90, 120, 144, 165, 240 (any N read) | 0 | `--fps-cap N` |
+| `deflicker` | Display | `true` or `false` | false | `--deflicker` |
+| `screen_x`, `screen_y` | Display | -48 to 48 by 3, -16 to 16 by 1 | 0 | |
+| `window_width`, `window_height` | (not shown) | 320 to 16384 logical pixels | 960, 720 | |
+| `main_volume`, `se_volume`, `bgm_volume` | Sound | 0 to 256 by 8 (the Sound page's 32 steps) | 256 | |
+| `sound_output` | Sound | 1 stereo, 0 mono | 1 | |
+| `voice` | Sound | 1 English, 0 Japanese | 1 | `--voice en` or `jp` |
+| `vibration` | Controls | 1 on, 0 off | 1 | |
+| `controller_type` | Controls | 0 to 3: A-1, A-2, B-1, B-2 | 0 | |
+| `field_camera` | Controls | 3 follow, 1 eye view | 3 | |
+| `message_window` | Gameplay | 1 on, 0 off (the Movie Text option) | 1 | |
+| `data_drain_movie` | Gameplay | 1 on, 0 off | 1 | |
+| `map_mode` | Gameplay | the towns' map: 0 shown, 1 hidden | 0 | |
+| `disc_speed` | Gameplay | 0 instant, else DVD 1x multiples (1 to 8 listed, any read) | 0 | `--dvd [SPEED]`, `--cdrom [SPEED]` |
 
-The page is locked while a game runs, since the game rewrites the file.
+The thirteen kept in the save's option block (the volumes, output, screen,
+vibration, `controller_type`, voice, `message_window`, `data_drain_movie`,
+`field_camera`, `map_mode`) default to what a new save holds, and a test
+holds them to it.
+
+**The file.** `name = value` lines, with `#` notes. A save's option is
+written as the number the save holds (as 0.1.0 wrote it, so an older
+piney still reads it), the port's own as `true`/`false` or a number.
+Reading takes the last line of each name it can read; a line it cannot
+read, or a name it does not know, gives nothing. A save's value is kept as
+written even outside its menu's list (a hand edit), but for an on/off
+option any number but 0 reads as on and is written back as 1; the
+port's own are put in range. Writing changes only the names asked for: the file is
+written back grouped under `# Display`, `# Sound`, `# Controls` and
+`# Gameplay`, each other line as it was (a note after it too), and names
+piney does not know kept at the end. A setting reset is taken out of the
+file, so it takes its default.
+
+**Who writes it.** The game's Option menus (the thirteen, whenever a menu
+changes one), F11 and Alt+Enter (`fullscreen`), the game's window as it
+closes (`window_width` and `window_height`, when the player resized it out
+of fullscreen and not maximised), and the launcher's Settings page. A flag
+gives its setting a value for that run only, over the file's, and is
+never written back; so do the console's commands (`fullscreen`,
+`render_scale`, `hud_scale`, `vsync`, `fps_cap`, `deflicker`, each
+refusing a value out of range, and `settings`, which lists every setting
+as the run has it). `--voice` goes through the game's voice override,
+over the save's own as well. A headless run (`--shot`, `--webp`) reads no
+file: the defaults, under its flags.
+
+**The page.** A section per group of the table (Display, Sound, Controls,
+Gameplay), then the launcher's own: Saves and Updates, kept in
+`launcher.toml`. Each row is the label, its line in muted text and a
+control chosen by the kind (`Kind::control`): a switch for on and off,
+the choices side by side for two to four, a stepper for a longer list, a
+slider with its value for a range or a volume (a press or a drag on the
+track sets the step under it). Left and right change the row with the
+focus, A flips a switch or takes the next choice round, B goes back to the
+column; the column shows "Left / Right change" while the pad is in use.
+Each section's heading has Reset to defaults, which asks first and is
+greyed while the section is at its defaults. While a game runs the game's
+rows are dimmed and do not change (it keeps its own copy and writes the
+file); Saves and Updates still change.
+
+## The game's window
+
+The game's window is winit's, 960 x 720 logical pixels unless the file
+gives another size. Fullscreen is borderless (`Fullscreen::Borderless`, on
+the monitor the window is on); F11 or Alt+Enter switches it and writes
+`fullscreen`. Neither key reaches the pad (Alt+Enter would be Start). The
+pointer is hidden while fullscreen, unless the console, with its scroll
+bar, is open. The picture keeps its 4:3 shape in any window (piney-gs's
+presenter, black bars on the long sides). Escape still opens the quit
+prompt and does not leave fullscreen; the close button and the console
+work as in a window.
 
 **The save folder** is the memory card the game plays with, passed as
 `--card` to every game the launcher starts. By default it is
@@ -299,6 +370,11 @@ graphics loaders and drivers, the sound libraries). The AppImage is about
 
 ## Unknown
 
+- F11 and Alt+Enter were pressed (XTEST) only in an X11 window, in a
+  nested KWin's Xwayland; on Wayland the switch ran from `--fullscreen`,
+  Game Mode and a replayed console `fullscreen off`, not from a key.
+- Fullscreen under gamescope on a Deck, on Windows and on macOS has not
+  been seen; only KWin (Wayland and Xwayland) has.
 - Whether GPUI's window shows on every Linux desktop the release reaches:
   it was run on KDE Plasma under Wayland and XWayland only.
 - The AppImage and the pad navigation have not run on a Steam Deck: Game

@@ -11,10 +11,8 @@ use std::path::{Path, PathBuf};
 use piney_build::disc::{self, DiscId};
 
 /// Under gamescope (the Deck's Game Mode) the portal's dialogs do not show
-/// where a pad can reach them.
-pub fn game_mode() -> bool {
-    std::env::var_os("GAMESCOPE_WAYLAND_DISPLAY").is_some() || std::env::var("SteamGamepadUI").is_ok_and(|v| v == "1")
-}
+/// where a pad can reach them; the game starts fullscreen there too.
+pub use piney_game::settings::game_mode;
 
 /// A place looked through, and how many folders deep.
 #[derive(Clone, Debug, PartialEq, Eq)]

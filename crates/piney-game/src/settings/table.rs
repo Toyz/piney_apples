@@ -1,0 +1,538 @@
+//! The one table of settings ([`TABLE`]): for each, its key in
+//! `settings.toml`, what it holds, its default, its section, its label and
+//! line for players, and its flags. The launcher's Settings page, the file,
+//! the game's flags and its console all read this; a new option (the Modern
+//! renderer's, say) is a row here, and a [`Section`] if it wants its own.
+
+use piney_data::save::offset;
+
+/// The page's groups, each with its own Reset to defaults.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Section {
+    Display,
+    Sound,
+    Controls,
+    Gameplay,
+}
+
+impl Section {
+    pub const ALL: [Section; 4] = [Section::Display, Section::Sound, Section::Controls, Section::Gameplay];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Section::Display => "Display",
+            Section::Sound => "Sound",
+            Section::Controls => "Controls",
+            Section::Gameplay => "Gameplay",
+        }
+    }
+
+    /// Its settings the page shows, in the table's order.
+    pub fn settings(self) -> impl Iterator<Item = &'static Setting> {
+        TABLE.iter().filter(move |s| s.section == self && s.on_page)
+    }
+}
+
+/// Every setting, in [`TABLE`]'s order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Key {
+    Fullscreen,
+    RenderScale,
+    HudScale,
+    Vsync,
+    FpsCap,
+    Deflicker,
+    ScreenX,
+    ScreenY,
+    WindowWidth,
+    WindowHeight,
+    MainVolume,
+    SeVolume,
+    BgmVolume,
+    SoundOutput,
+    Voice,
+    Vibration,
+    ControllerType,
+    FieldCamera,
+    MovieText,
+    DataDrainMovie,
+    TownMap,
+    DiscSpeed,
+}
+
+impl Key {
+    pub const COUNT: usize = TABLE.len();
+
+    /// Its row.
+    pub fn setting(self) -> &'static Setting {
+        &TABLE[self as usize]
+    }
+
+    /// Every key, in the table's order.
+    pub fn all() -> impl Iterator<Item = Key> {
+        TABLE.iter().map(|s| s.key)
+    }
+}
+
+/// A setting's value.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Value {
+    Bool(bool),
+    Int(i32),
+    Float(f64),
+}
+
+impl Value {
+    pub fn as_bool(self) -> bool {
+        match self {
+            Value::Bool(b) => b,
+            Value::Int(n) => n != 0,
+            Value::Float(f) => f != 0.0,
+        }
+    }
+
+    pub fn as_int(self) -> i32 {
+        match self {
+            Value::Bool(b) => i32::from(b),
+            Value::Int(n) => n,
+            Value::Float(f) => f.round() as i32,
+        }
+    }
+
+    pub fn as_float(self) -> f64 {
+        match self {
+            Value::Bool(b) => f64::from(u8::from(b)),
+            Value::Int(n) => f64::from(n),
+            Value::Float(f) => f,
+        }
+    }
+}
+
+/// One entry of a choice: its value and how it reads.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pick {
+    pub value: Value,
+    pub label: &'static str,
+}
+
+const fn pick(n: i32, label: &'static str) -> Pick {
+    Pick { value: Value::Int(n), label }
+}
+
+const fn pick_f(f: f64, label: &'static str) -> Pick {
+    Pick { value: Value::Float(f), label }
+}
+
+/// How a choice shows a value not in its list: as its first entry (the
+/// game's own menus' fields, where Init's value may be another), or as the
+/// number and a unit (a speed the file or a flag gave).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Other {
+    AsFirst,
+    Number(&'static str),
+}
+
+/// How a number reads on the page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Show {
+    Plain,
+    /// With its sign: an offset.
+    Signed,
+    /// `3x`.
+    Times,
+    /// A fraction as `75%`.
+    Percent,
+}
+
+/// What a setting holds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Kind {
+    /// On or off.
+    Switch,
+    /// One of a list, in the page's order.
+    Choice { picks: &'static [Pick], other: Other },
+    /// A whole number, `min..=max` by `step`.
+    Int { min: i32, max: i32, step: i32, show: Show },
+    /// A number, `min..=max` by `step`.
+    Float { min: f64, max: f64, step: f64, show: Show },
+    /// The game's volumes: 0 to 256 in the Sound page's 32 steps of 8.
+    Volume,
+}
+
+/// The volumes' range and step (`(t << 8) / 32`).
+pub const VOLUME_MAX: i32 = 256;
+pub const VOLUME_STEP: i32 = 8;
+
+/// How the page shows a setting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Control {
+    Switch,
+    /// Two to four choices side by side.
+    Segmented,
+    /// A track with the value beside it.
+    Slider,
+    /// A longer list, a step at a time.
+    Stepper,
+}
+
+/// The longest choice shown side by side.
+const SEGMENTS: usize = 4;
+
+impl Kind {
+    pub const fn control(&self) -> Control {
+        match self {
+            Kind::Switch => Control::Switch,
+            Kind::Choice { picks, .. } if picks.len() <= SEGMENTS => Control::Segmented,
+            Kind::Choice { .. } => Control::Stepper,
+            Kind::Int { .. } | Kind::Float { .. } | Kind::Volume => Control::Slider,
+        }
+    }
+}
+
+/// A field of the save's option block that a setting is kept in: the game's
+/// own Option menus write it, and the file follows them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SaveField {
+    pub at: usize,
+    pub width: Width,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Width {
+    Short,
+    Byte,
+}
+
+/// A command-line flag of a setting.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Flag {
+    /// `--name` alone sets this value.
+    Set(&'static str, Value),
+    /// `--name VALUE`; the str names the value in `--help`.
+    Takes(&'static str, &'static str),
+    /// `--name [VALUE]` (the str names it), this value when none follows;
+    /// a value given must be above 0.
+    Optional(&'static str, &'static str, Value),
+    /// `--name WORD`, each word a value.
+    Words(&'static str, &'static [(&'static str, Value)]),
+}
+
+impl Flag {
+    pub fn name(&self) -> &'static str {
+        match *self {
+            Flag::Set(n, _) | Flag::Takes(n, _) | Flag::Optional(n, ..) | Flag::Words(n, _) => n,
+        }
+    }
+}
+
+/// One setting.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Setting {
+    pub key: Key,
+    /// Its name in the file, and the console's command for it.
+    pub name: &'static str,
+    pub section: Section,
+    pub kind: Kind,
+    pub default: Value,
+    /// The default in the Steam Deck's Game Mode, where it differs.
+    pub deck_default: Option<Value>,
+    pub label: &'static str,
+    /// One line for players.
+    pub help: &'static str,
+    pub flags: &'static [Flag],
+    /// Kept in the save's option block too.
+    pub save: Option<SaveField>,
+    /// The console changes it in a running game.
+    pub live: bool,
+    /// Shown on the Settings page (the window's size is only remembered).
+    pub on_page: bool,
+}
+
+impl Setting {
+    const fn new(
+        key: Key,
+        name: &'static str,
+        section: Section,
+        kind: Kind,
+        default: Value,
+        label: &'static str,
+        help: &'static str,
+    ) -> Setting {
+        Setting {
+            key,
+            name,
+            section,
+            kind,
+            default,
+            deck_default: None,
+            label,
+            help,
+            flags: &[],
+            save: None,
+            live: false,
+            on_page: true,
+        }
+    }
+
+    const fn flags(self, flags: &'static [Flag]) -> Setting {
+        Setting { flags, ..self }
+    }
+
+    const fn saved(self, at: usize, width: Width) -> Setting {
+        Setting { save: Some(SaveField { at, width }), ..self }
+    }
+
+    const fn live(self) -> Setting {
+        Setting { live: true, ..self }
+    }
+
+    const fn deck(self, v: Value) -> Setting {
+        Setting { deck_default: Some(v), ..self }
+    }
+
+    const fn hidden(self) -> Setting {
+        Setting { on_page: false, ..self }
+    }
+}
+
+use Kind::{Choice, Float, Int, Switch, Volume};
+use Value::{Bool, Int as I};
+
+const ON: Value = Bool(true);
+const OFF: Value = Bool(false);
+const WINDOW: Kind = Int { min: 320, max: 16384, step: 1, show: Show::Plain };
+const ENGLISH_JAPANESE: &[(&str, Value)] =
+    &[("en", I(1)), ("english", I(1)), ("jp", I(0)), ("ja", I(0)), ("japanese", I(0))];
+/// `--dvd` alone: `crate::dvd::DEFAULT_SPEED`.
+const DVD: Value = Value::Float(crate::dvd::DEFAULT_SPEED);
+
+/// Every setting, grouped by section.
+pub const TABLE: [Setting; 22] = [
+    Setting::new(
+        Key::Fullscreen,
+        "fullscreen",
+        Section::Display,
+        Switch,
+        OFF,
+        "Fullscreen",
+        "Fill the screen, no border. In the game F11 or Alt+Enter switches; on by default in Steam Deck Game Mode.",
+    )
+    .deck(ON)
+    .flags(&[Flag::Set("--fullscreen", ON), Flag::Set("--windowed", OFF)])
+    .live(),
+    Setting::new(
+        Key::RenderScale,
+        "render_scale",
+        Section::Display,
+        Int { min: 1, max: 8, step: 1, show: Show::Times },
+        I(1),
+        "Render scale",
+        "Draw at this many times the PS2's resolution: smoother edges, more work for the graphics card.",
+    )
+    .flags(&[Flag::Takes("--render-scale", "N")])
+    .live(),
+    Setting::new(
+        Key::HudScale,
+        "hud_scale",
+        Section::Display,
+        Float { min: 0.5, max: 1.0, step: 0.05, show: Show::Percent },
+        Value::Float(1.0),
+        "HUD size",
+        "The panels and maps over the game, smaller and each toward its corner.",
+    )
+    .flags(&[Flag::Takes("--hud-scale", "N")])
+    .live(),
+    Setting::new(
+        Key::Vsync,
+        "vsync",
+        Section::Display,
+        Switch,
+        ON,
+        "Vsync",
+        "Show each picture on the display's refresh, so it never tears.",
+    )
+    .flags(&[Flag::Set("--no-vsync", OFF)])
+    .live(),
+    Setting::new(
+        Key::FpsCap,
+        "fps_cap",
+        Section::Display,
+        Choice {
+            picks: &[
+                pick(0, "No cap"),
+                pick(30, "30"),
+                pick(60, "60"),
+                pick(90, "90"),
+                pick(120, "120"),
+                pick(144, "144"),
+                pick(165, "165"),
+                pick(240, "240"),
+            ],
+            other: Other::Number(""),
+        },
+        I(0),
+        "Frame rate cap",
+        "At most this many pictures a second. The game itself always runs at its own speed.",
+    )
+    .flags(&[Flag::Takes("--fps-cap", "N")])
+    .live(),
+    Setting::new(
+        Key::Deflicker,
+        "deflicker",
+        Section::Display,
+        Switch,
+        OFF,
+        "TV softening",
+        "Mix each line with the one above, as the PS2 did for an interlaced TV. Off shows it sharp.",
+    )
+    .flags(&[Flag::Set("--deflicker", ON)])
+    .live(),
+    // The Screen page: x by 3 within -48..=48, y by 1 within -16..=16.
+    Setting::new(
+        Key::ScreenX,
+        "screen_x",
+        Section::Display,
+        Int { min: -48, max: 48, step: 3, show: Show::Signed },
+        I(0),
+        "Picture position, across",
+        "Moves the picture left or right, as the game's Adjust Screen does.",
+    )
+    .saved(offset::SCREEN_X, Width::Short),
+    Setting::new(
+        Key::ScreenY,
+        "screen_y",
+        Section::Display,
+        Int { min: -16, max: 16, step: 1, show: Show::Signed },
+        I(0),
+        "Picture position, up and down",
+        "Moves the picture up or down, as the game's Adjust Screen does.",
+    )
+    .saved(offset::SCREEN_Y, Width::Short),
+    Setting::new(Key::WindowWidth, "window_width", Section::Display, WINDOW, I(960), "Window width", "").hidden(),
+    Setting::new(Key::WindowHeight, "window_height", Section::Display, WINDOW, I(720), "Window height", "").hidden(),
+    Setting::new(
+        Key::MainVolume,
+        "main_volume",
+        Section::Sound,
+        Volume,
+        I(VOLUME_MAX),
+        "Main volume",
+        "Everything the game plays.",
+    )
+    .saved(offset::MAIN_VOL, Width::Short),
+    Setting::new(
+        Key::SeVolume,
+        "se_volume",
+        Section::Sound,
+        Volume,
+        I(VOLUME_MAX),
+        "Sound effects",
+        "Menus, footsteps, battles.",
+    )
+    .saved(offset::SE_VOL, Width::Short),
+    Setting::new(Key::BgmVolume, "bgm_volume", Section::Sound, Volume, I(VOLUME_MAX), "Music", "The background music.")
+        .saved(offset::BGM_VOL, Width::Short),
+    Setting::new(
+        Key::SoundOutput,
+        "sound_output",
+        Section::Sound,
+        Choice { picks: &[pick(1, "Stereo"), pick(0, "Mono")], other: Other::AsFirst },
+        I(1),
+        "Output",
+        "Stereo, or mono for a single speaker.",
+    )
+    .saved(offset::OUTPUT, Width::Short),
+    Setting::new(
+        Key::Voice,
+        "voice",
+        Section::Sound,
+        Choice { picks: &[pick(1, "English"), pick(0, "Japanese")], other: Other::AsFirst },
+        I(1),
+        "Voices",
+        "The language the characters speak.",
+    )
+    .saved(offset::VOICE, Width::Byte)
+    .flags(&[Flag::Words("--voice", ENGLISH_JAPANESE)]),
+    Setting::new(Key::Vibration, "vibration", Section::Controls, Switch, ON, "Vibration", "The controller's rumble.")
+        .saved(offset::VIBRATION, Width::Byte),
+    // camType: A turns with the stick's x and zooms with its y, B turns
+    // and tilts with the stick and zooms with R1 / R2; 1 turns the other
+    // way to 2 (`setCameraCtrlType`).
+    Setting::new(
+        Key::ControllerType,
+        "controller_type",
+        Section::Controls,
+        Choice { picks: &[pick(0, "A-1"), pick(1, "A-2"), pick(2, "B-1"), pick(3, "B-2")], other: Other::AsFirst },
+        I(0),
+        "Camera controls",
+        "A: the right stick turns and zooms. B: it turns and tilts, R1 and R2 zoom. 1 and 2 turn opposite ways.",
+    )
+    .saved(offset::CAM_TYPE, Width::Byte),
+    // cameraMode: 3 following, 1 the eye view (L2 switches it).
+    Setting::new(
+        Key::FieldCamera,
+        "field_camera",
+        Section::Controls,
+        Choice { picks: &[pick(3, "Follow"), pick(1, "Eye view")], other: Other::AsFirst },
+        I(3),
+        "Field camera",
+        "Behind Kite, or through his eyes. L2 switches it in the game.",
+    )
+    .saved(offset::CAMERA_MODE, Width::Byte),
+    // strWinMode: the Movie Text option, the window over the movies.
+    Setting::new(
+        Key::MovieText,
+        "message_window",
+        Section::Gameplay,
+        Switch,
+        ON,
+        "Movie text",
+        "The text window over the story's movies.",
+    )
+    .saved(offset::STR_WIN_MODE, Width::Byte),
+    Setting::new(
+        Key::DataDrainMovie,
+        "data_drain_movie",
+        Section::Gameplay,
+        Switch,
+        ON,
+        "Data Drain movie",
+        "Play the full movie each time Kite uses Data Drain.",
+    )
+    .saved(offset::DRAIN_DEMO, Width::Byte),
+    // mapMode[0], the towns' map: 0 shown, 1 hidden (the map button).
+    Setting::new(
+        Key::TownMap,
+        "map_mode",
+        Section::Gameplay,
+        Choice { picks: &[pick(0, "Shown"), pick(1, "Hidden")], other: Other::AsFirst },
+        I(0),
+        "Town map",
+        "The map in a town's corner. The map button switches it in the game.",
+    )
+    .saved(offset::MAP_MODE, Width::Byte),
+    // Not the game's: issue #81, `crate::dvd`.
+    Setting::new(
+        Key::DiscSpeed,
+        "disc_speed",
+        Section::Gameplay,
+        Choice {
+            picks: &[
+                pick_f(0.0, "Instant"),
+                pick_f(1.0, "1x DVD"),
+                pick_f(1.5, "1.5x DVD"),
+                pick_f(2.0, "2x DVD"),
+                pick_f(2.5, "2.5x DVD"),
+                pick_f(3.0, "3x DVD"),
+                pick_f(4.0, "4x DVD"),
+                pick_f(6.0, "6x DVD"),
+                pick_f(8.0, "8x DVD"),
+            ],
+            other: Other::Number("x DVD"),
+        },
+        Value::Float(0.0),
+        "Loading time between areas",
+        "Instant, or the loading screens stay up as long as a PS2 disc at that speed took.",
+    )
+    .flags(&[Flag::Optional("--dvd", "SPEED", DVD), Flag::Optional("--cdrom", "SPEED", DVD)]),
+];
