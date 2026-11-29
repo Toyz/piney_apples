@@ -4188,6 +4188,61 @@ fn frame_cost_over_a_long_run() {
     }
 }
 
+/// A long autopilot run drawn by a headless GS with every event routed
+/// into a headless audio engine, as the window runs it: the process's
+/// resident and peak memory with the GS's holdings ([`piney_gs::Memory`])
+/// at each change of place, every 1000 frames, and whenever the resident
+/// memory moves 30 MB (worklog 622). A diagnostic (`--ignored --nocapture`;
+/// `PINEY_SURVEY_DISC`, mutation; `PINEY_SURVEY_ONLY`, 101;
+/// `PINEY_SURVEY_FRAMES`, 20000).
+#[test]
+#[ignore]
+fn memory_over_a_long_run() {
+    let disc = std::env::var("PINEY_SURVEY_DISC").unwrap_or_else(|_| "mutation".into());
+    let n = std::env::var("PINEY_SURVEY_ONLY").ok().and_then(|v| v.parse().ok()).unwrap_or(101);
+    let frames: u64 = std::env::var("PINEY_SURVEY_FRAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(20000);
+    let Some(mut s) = story_session_on(&disc, n, |st| st.vm.trace = None) else { return };
+    s.console("god");
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let audio = piney_audio::Audio::headless(&s.iso).unwrap();
+    let mut chunk = vec![0i16; 1600];
+    let mut pad = Pad::default();
+    let mut pilot = StoryPilot::default();
+    // VmRSS and VmHWM, in MB.
+    let resident = || {
+        let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+        let mb = |key: &str| {
+            let line = status.lines().find(|l| l.starts_with(key));
+            line.and_then(|l| l.split_whitespace().nth(1)?.parse::<u64>().ok()).map_or(0, |kb| kb / 1024)
+        };
+        (mb("VmRSS:"), mb("VmHWM:"))
+    };
+    let place = |title: &str| title.split(" - ").take(2).collect::<Vec<_>>().join(" - ");
+    let (mut was, mut shown) = (String::new(), 0u64);
+    for f in 1..=frames {
+        if f.is_multiple_of(30) {
+            s.console("infection 0");
+            cores_for_hack(&mut s);
+            levels_for_boss(&mut s);
+        }
+        pad.read(&pilot.next(&s, f));
+        let frame = s.step(&pad);
+        crate::handle(s.take_events(), Some(&audio));
+        audio.frame();
+        audio.render(&mut chunk);
+        gs.set_overlay(Mode::archive(&s));
+        gs.render(&frame);
+        let title = Mode::title(&s);
+        let (now, peak) = resident();
+        if f.is_multiple_of(1000) || place(&title) != was || now.abs_diff(shown) >= 30 {
+            // Resources the GPU is done with are freed before the count.
+            let _ = gs.device().poll(wgpu::PollType::Poll);
+            println!("{f}: resident {now} MB, peak {peak} MB; {} | {title}", gs.memory());
+            (was, shown) = (place(&title), now);
+        }
+    }
+}
+
 /// Event 3's goblins fought to the end (god mode, the action button on
 /// the nearest foe) and the field shot headless as BATTLE MODE OFF comes
 /// and after: what the fallen foes leave drawn. `PINEY_SHOTS=DIR cargo

@@ -249,6 +249,12 @@ was at power-on. Play until the bug shows, then type `pad_log stop`. Attach
 the log and the `.card` folder (zipped) to the issue. `piney-game --replay
 FILE` plays the run back exactly, console commands included.
 
+If the game seems to use a lot of memory, type `memory` in the console: it
+says what the game holds (its textures and files, the graphics card's
+memory it has taken, and which graphics card and driver it is on). Put
+that in the report with what Task Manager or your system monitor shows for
+piney-apples, and whether the discs were just built.
+
 ## If something goes wrong
 
 - **It will not start, or says no graphics adapter**: update your graphics

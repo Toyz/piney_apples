@@ -98,6 +98,7 @@ struct Display {
 const APP_HELP: &str = "\
 story N  the game again at event N's start
 version  the build this game was made from (give it with a bug report)
+memory  what the game holds: the process, the GS's textures and files, the GPU's heap and adapter
 import_card PATH  copy .hack saves from PCSX2 (a .ps2 card, a folder card, one save folder or a dhdataNN slot file) onto this card
 pad_log [FILE|stop]  write this run since power-on (pads, console commands, the card it began with) for a bug report; --replay FILE plays it
 settings  every setting as this run has it (the file's, a flag's or the console's); the console's changes last for the run";
@@ -128,6 +129,8 @@ struct App {
     /// Held until the window's device exists.
     assets: Option<Assets>,
     gs: Option<Gs>,
+    /// The GPU the window's device is on, as `memory` and the log say it.
+    adapter: Option<String>,
     win: Option<Display>,
     display: OwnedDisplayHandle,
     instance: Option<wgpu::Instance>,
@@ -185,6 +188,9 @@ impl App {
         }
         if w.first() == Some(&"version") {
             return launcher::version();
+        }
+        if w.first() == Some(&"memory") {
+            return self.memory();
         }
         if w.first() == Some(&"settings") {
             return settings::TABLE
@@ -289,6 +295,17 @@ impl App {
         if self.window_size != self.screen.window {
             self.remember(&[(Key::WindowWidth, Value::Int(w as i32)), (Key::WindowHeight, Value::Int(h as i32))]);
         }
+    }
+
+    /// The console's `memory`: the process's (where the system says it
+    /// here), the GPU adapter, and what the GS holds ([`Gs::memory`]).
+    fn memory(&self) -> String {
+        let mut lines = vec![process_memory().unwrap_or_else(|| "process: see the system's monitor".into())];
+        lines.extend(self.adapter.clone());
+        if let Some(gs) = &self.gs {
+            lines.push(gs.memory().to_string());
+        }
+        lines.join("\n")
     }
 
     /// `help`: the mode's commands, then the window's and the settings'
@@ -566,6 +583,13 @@ impl App {
             apply_limit_buckets: false,
         }))
         .map_err(|e| e.to_string())?;
+        let info = adapter.get_info();
+        let named = format!(
+            "gpu: {} ({:?}, {:?}, {} {})",
+            info.name, info.backend, info.device_type, info.driver, info.driver_info
+        );
+        tracing::info!("{named}");
+        self.adapter = Some(named);
         let (device, queue) = pollster::block_on(
             adapter.request_device(&wgpu::DeviceDescriptor { label: Some("piney"), ..Default::default() }),
         )
@@ -786,6 +810,22 @@ impl ApplicationHandler for App {
             w.window.request_redraw();
         }
     }
+}
+
+/// This process's memory as Linux counts it (`/proc/self/status`: resident,
+/// of which anonymous, and the peak); None elsewhere.
+fn process_memory() -> Option<String> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let mb = |key: &str| -> Option<f64> {
+        let line = status.lines().find(|l| l.starts_with(key))?;
+        Some(line.split_whitespace().nth(1)?.parse::<f64>().ok()? / 1024.0)
+    };
+    Some(format!(
+        "process: resident {:.0} MB ({:.0} MB anonymous), peak {:.0} MB",
+        mb("VmRSS:")?,
+        mb("RssAnon:")?,
+        mb("VmHWM:")?
+    ))
 }
 
 /// The surface's present mode: the display's refresh waited for, or not
@@ -1773,6 +1813,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         presented: Instant::now(),
         assets: Some(assets),
         gs: None,
+        adapter: None,
         win: None,
         display: event_loop.owned_display_handle(),
         instance: None,

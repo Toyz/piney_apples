@@ -704,6 +704,7 @@ mod tests {
                 "fullscreen",
                 "hud_scale",
                 "import_card",
+                "memory",
                 "pad_log",
                 "render_scale",
                 "settings",

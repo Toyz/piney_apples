@@ -359,6 +359,58 @@ struct Target {
     height: u32,
 }
 
+/// What a [`Gs`] holds: its textures, frame buffer and vertex buffers on
+/// the GPU (RGBA8, so four bytes a texel; the frame buffer with its Z),
+/// the `DATA.BIN` files read for them, and the device's own heap as its
+/// allocator reports it (None where the backend has none to report).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Memory {
+    pub file_textures: usize,
+    pub uploads: usize,
+    pub texture_bytes: u64,
+    pub target_bytes: u64,
+    pub vertex_bytes: u64,
+    pub pipelines: usize,
+    pub files: usize,
+    pub file_bytes: u64,
+    pub gpu: Option<GpuHeap>,
+}
+
+/// The device's memory blocks and what is allocated in them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GpuHeap {
+    pub allocated: u64,
+    pub reserved: u64,
+    pub blocks: usize,
+    /// Buffers and textures placed in the blocks.
+    pub allocations: usize,
+}
+
+impl std::fmt::Display for Memory {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mb = |b: u64| b as f64 / (1024.0 * 1024.0);
+        write!(
+            f,
+            "gs: {} file textures, {} uploads ({:.1} MB), frame buffer {:.1} MB, vertices {:.1} MB, {} pipelines; {} files read ({:.1} MB)",
+            self.file_textures,
+            self.uploads,
+            mb(self.texture_bytes),
+            mb(self.target_bytes),
+            mb(self.vertex_bytes),
+            self.pipelines,
+            self.files,
+            mb(self.file_bytes)
+        )?;
+        match self.gpu {
+            Some(h) => {
+                let (n, used, blocks, held) = (h.allocations, mb(h.allocated), h.blocks, mb(h.reserved));
+                write!(f, "; gpu heap {n} allocations, {used:.1} MB in {blocks} blocks of {held:.1} MB")
+            }
+            None => write!(f, "; gpu heap not reported"),
+        }
+    }
+}
+
 /// The GS: a frame buffer, a Z buffer, and what draws into them.
 pub struct Gs {
     device: wgpu::Device,
@@ -536,6 +588,36 @@ impl Gs {
     /// made, for timing tools.
     pub fn counts(&self) -> (usize, usize) {
         (self.textures.len(), self.pipelines.len())
+    }
+
+    /// What the GS holds now ([`Memory`]), for the console's `memory`.
+    pub fn memory(&self) -> Memory {
+        let texels = |t: &GpuTex| u64::from(t.width) * u64::from(t.height);
+        let uploads = self.textures.iter().filter(|(k, _)| matches!(k, TexKey::Upload(_)));
+        let (files, file_bytes) = self.assets.held();
+        let gpu = self.device.generate_allocator_report().map(|r| GpuHeap {
+            allocated: r.total_allocated_bytes,
+            reserved: r.total_reserved_bytes,
+            blocks: r.blocks.len(),
+            allocations: r.allocations.len(),
+        });
+        Memory {
+            file_textures: self.textures.len() - uploads.clone().count(),
+            uploads: uploads.count(),
+            texture_bytes: 4 * self
+                .textures
+                .values()
+                .chain(&self.copies)
+                .chain(&self.previous)
+                .map(texels)
+                .sum::<u64>(),
+            target_bytes: 8 * u64::from(self.target.width) * u64::from(self.target.height),
+            vertex_bytes: self.vertex_buffers.iter().map(wgpu::Buffer::size).sum(),
+            pipelines: self.pipelines.len(),
+            files,
+            file_bytes,
+            gpu,
+        }
     }
 
     /// The last frame's vertices.
@@ -1836,6 +1918,40 @@ mod tests {
         frame.uploads = vec![line];
         gs.render(&frame);
         assert_eq!(uploads(&gs), 1);
+    }
+
+    /// [`Gs::memory`] counts the textures a frame leaves held, and a new
+    /// movie picture a frame for 200 frames leaves the device's heap no
+    /// fuller than the first 20 did: what a frame makes is let go.
+    #[test]
+    fn memory_says_what_is_held() {
+        let Some(mut gs) = gs() else { return };
+        let picture = |n: u8| piney_draw::Upload {
+            id: 1,
+            width: 640,
+            height: 448,
+            format: piney_draw::UploadFormat::Psmct32,
+            pixels: vec![n; 640 * 448 * 4],
+            clut: Vec::new(),
+        };
+        let mut frame = Frame::new();
+        let mut run = |gs: &mut Gs, frames: std::ops::Range<u32>| {
+            for n in frames {
+                frame.uploads = vec![picture(n as u8)];
+                gs.render(&frame);
+            }
+            let _ = gs.device().poll(wgpu::PollType::wait_indefinitely());
+            gs.memory()
+        };
+        let early = run(&mut gs, 0..20);
+        assert_eq!((early.file_textures, early.uploads, early.files), (0, 1, 0));
+        assert_eq!(early.texture_bytes, 4 * 640 * 448);
+        assert_eq!(early.target_bytes, 8 * 512 * 448);
+        let late = run(&mut gs, 20..220);
+        assert_eq!((late.uploads, late.texture_bytes), (1, early.texture_bytes));
+        if let (Some(a), Some(b)) = (early.gpu, late.gpu) {
+            assert!(b.allocations <= a.allocations && b.reserved <= a.reserved, "{early} / {late}");
+        }
     }
 
     /// NEVER with FB_ONLY, a blended model's test: the colour is drawn and

@@ -36,6 +36,19 @@ impl Member {
         let n = self.fname.to_ascii_lowercase();
         n.rsplit_once('.').map_or(n.clone(), |(s, _)| s.to_string())
     }
+
+    /// What a stream keeps of it once its bytes are in the stream's
+    /// [`archive`]: its record and stem.
+    pub fn placed(&self) -> Placed {
+        Placed { entry: self.entry.clone(), stem: self.stem() }
+    }
+}
+
+/// A member whose bytes are in its stream's archive ([`Member::placed`]).
+#[derive(Clone, Debug)]
+pub struct Placed {
+    pub entry: Entry,
+    pub stem: String,
 }
 
 /// The gzip FNAME every member of Outbreak's and Quarantine's archives
@@ -157,13 +170,16 @@ pub fn loose_streams(entries: &[Entry]) -> Vec<Vec<Entry>> {
 /// `piney_data::archive::Archive` (and so `piney_desktop::assets::SceneFile`
 /// and the renderers) reads by stem.
 pub fn archive(members: &[&Member]) -> Result<Archive> {
-    let mut data = Vec::new();
-    let mut seen = Vec::new();
-    for m in members {
-        if seen.contains(&m.fname) {
-            continue;
+    let mut unique: Vec<&Member> = Vec::with_capacity(members.len());
+    for &m in members {
+        if !unique.iter().any(|u| u.fname == m.fname) {
+            unique.push(m);
         }
-        seen.push(m.fname.clone());
+    }
+    // Made at its size: a stream's members run to some 80 MB, which growing
+    // the buffer by doubling held twice over while it was made.
+    let mut data = Vec::with_capacity(unique.iter().map(|m| m.raw.len().div_ceil(SECTOR) * SECTOR).sum());
+    for m in unique {
         data.extend_from_slice(&m.raw);
         data.resize(data.len().div_ceil(SECTOR) * SECTOR, 0);
     }

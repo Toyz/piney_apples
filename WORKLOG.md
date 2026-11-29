@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-621 entries: audio 52, battle 170, build 37, content 3, decomp 39, disc 6, engine 47, format 18, iop 3, render 138, save 17, script 65, test 275, tooling 69, ui 115, video 19, volumes 116, world 196. 177 entries still have open questions - [listed below](#still-open).
+622 entries: audio 52, battle 170, build 37, content 3, decomp 39, disc 6, engine 48, format 18, iop 3, render 139, save 17, script 65, test 275, tooling 69, ui 115, video 20, volumes 116, world 196. 177 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -633,6 +633,7 @@ The [reference](docs/README.md) says what is true now.
 | 619 | [piney-apples as an AppImage, driven by a pad: data beside the AppImage, Play through $APPIMAGE, the flat Library, the save folder](worklog/0619-piney-apples-as-an-appimage-driven-by-a-pad-data-beside-the.md) | 2026-11-28 | build, ui, tooling |
 | 620 | [The quit prompt holds the game's sound: the mixer stands the engine still, the prompt's own sounds on an SPU2 of their own](worklog/0620-the-quit-prompt-holds-the-game-s-sound-the-mixer-stands-the.md) | 2026-11-28 | audio, ui, test |
 | 621 | [Real fullscreen in the game, and the launcher's Settings page on one typed settings table](worklog/0621-real-fullscreen-in-the-game-and-the-launcher-s-settings.md) | 2026-11-28 | ui, save, build, test |
+| 622 | [What the game and the launcher hold, and an event stream's set-up made smaller](worklog/0622-what-the-game-and-the-launcher-hold-and-an-event-stream-s.md) | 2026-11-28 | engine, render, video |
 
 ## Still open
 

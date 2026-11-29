@@ -108,6 +108,9 @@ impl Archive {
         let raw = self.data.slice_at(m.offset, m.length)?;
         let mut out = Vec::new();
         GzDecoder::new(raw).read_to_end(&mut out).map_err(|e| Error::Format(format!("{}: {e}", m.name)))?;
+        // The reader grows the buffer by doubling; what it is kept as (a
+        // CCSF file's bytes, a stream's scene of 70 MB) holds only the file.
+        out.shrink_to_fit();
         Ok(out)
     }
 

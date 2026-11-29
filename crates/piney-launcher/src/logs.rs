@@ -5,7 +5,7 @@
 //! account goes to its file and stays after a failure.
 
 use std::fs::File;
-use std::io::{BufRead, BufReader};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -73,11 +73,31 @@ fn prune(dir: &Path, kind: Kind, keep: usize) {
     }
 }
 
-/// The last `n` lines of the file at `path`.
+/// Bytes read at a time from a log's end by [`last_lines`].
+const TAIL_STEP: u64 = 16 * 1024;
+
+/// The last `n` lines of the file at `path`, read from its end: a game's
+/// log can be long, and the Help page asks for its tail on every redraw.
 pub fn last_lines(path: &Path, n: usize) -> Vec<String> {
-    let Ok(f) = File::open(path) else { return Vec::new() };
-    let lines: Vec<String> = BufReader::new(f).lines().map_while(Result::ok).collect();
-    lines[lines.len().saturating_sub(n)..].to_vec()
+    let Ok(mut f) = File::open(path) else { return Vec::new() };
+    let Ok(len) = f.seek(SeekFrom::End(0)) else { return Vec::new() };
+    // Back from the end a step at a time until the bytes hold `n` whole
+    // lines (n + 1 newlines, the last ending the file) or the file's start.
+    let mut start = len;
+    let mut tail = Vec::new();
+    while start > 0 && tail.iter().filter(|&&b| b == b'\n').count() <= n {
+        let from = start.saturating_sub(TAIL_STEP);
+        let mut step = vec![0; (start - from) as usize];
+        if f.seek(SeekFrom::Start(from)).and_then(|_| f.read_exact(&mut step)).is_err() {
+            return Vec::new();
+        }
+        step.extend_from_slice(&tail);
+        (tail, start) = (step, from);
+    }
+    let text = String::from_utf8_lossy(&tail);
+    // A line cut where the read began is not one of them.
+    let lines: Vec<&str> = text.lines().skip(usize::from(start > 0)).collect();
+    lines[lines.len().saturating_sub(n)..].iter().map(|l| l.to_string()).collect()
 }
 
 /// `YYYYMMDD-HHMMSS` of a Unix time, in UTC.
@@ -130,6 +150,30 @@ mod tests {
         assert!(!dir.join("game-20260101-000000.log").exists());
         let build = latest(&dir, Kind::Build).unwrap();
         assert_eq!(last_lines(&build, 2), ["b", "c"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A long log's tail read from its end: the same lines as reading it
+    /// all, whether or not a read step ends mid-line, with and without a
+    /// last newline, and a file shorter than asked for whole.
+    #[test]
+    fn the_tail_of_a_long_log() {
+        let dir = std::env::current_exe().unwrap().with_file_name("piney-launcher-tail-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("game.log");
+        let lines: Vec<String> = (0..20_000).map(|i| format!("line {i} {}", "x".repeat(i % 97))).collect();
+        for end in ["\n", ""] {
+            std::fs::write(&path, lines.join("\n") + end).unwrap();
+            for n in [1, 60, 500] {
+                assert_eq!(last_lines(&path, n), lines[lines.len() - n..], "{n} lines, end {end:?}");
+            }
+        }
+        std::fs::write(&path, "a\nb\n").unwrap();
+        assert_eq!(last_lines(&path, 60), ["a", "b"]);
+        std::fs::write(&path, "").unwrap();
+        assert!(last_lines(&path, 60).is_empty());
+        assert!(last_lines(&dir.join("none.log"), 60).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

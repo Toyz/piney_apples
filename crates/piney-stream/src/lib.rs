@@ -34,7 +34,7 @@ use piney_input::{Buttons, Pad};
 
 use crate::effect::{Cue, Rand, Task};
 use crate::file::StreamFile;
-use crate::load::Member;
+use crate::load::Placed;
 use crate::scene::{Loaded, Scene};
 use crate::table::{BgmCursor, Def, Entry};
 
@@ -220,7 +220,8 @@ pub struct Stream {
     scenes: Vec<Entry>,
     /// Index into `scenes` of the one playing (or next).
     index: usize,
-    members: Vec<Member>,
+    /// The files read for it, whose bytes are in `archive`.
+    members: Vec<Placed>,
     archive: Arc<Archive>,
     loaded: Loaded,
     scene: Option<Scene>,
@@ -352,7 +353,7 @@ impl Stream {
     ) -> Result<Stream> {
         let num = def.num;
         // Read each named file once: a type -2 scene is also a preload.
-        let mut members: Vec<Member> = Vec::new();
+        let mut members: Vec<load::Member> = Vec::new();
         for e in files.preload.iter().chain(&files.scenes) {
             if !members.iter().any(|m| m.entry.name == e.name && m.entry.ofs == e.ofs) {
                 members.push(match path {
@@ -362,6 +363,8 @@ impl Stream {
             }
         }
         let archive = Arc::new(load::archive(&members.iter().collect::<Vec<_>>())?);
+        // Their bytes are the archive's now: each kept only by its record.
+        let members: Vec<Placed> = members.iter().map(load::Member::placed).collect();
         // Outbreak's and Quarantine's streams carry a PCM track a voice
         // language; the earlier discs have one, and the voice picks the
         // archive instead.
@@ -370,7 +373,7 @@ impl Stream {
         let mut loaded = Loaded { files: resident, pcm_track, volume };
         for e in &files.preload {
             let m = member(&members, e)?;
-            loaded.files.push(StreamFile::read(&archive, &m.stem())?);
+            loaded.files.push(StreamFile::read(&archive, &m.stem)?);
         }
         let mut s = Stream {
             def,
@@ -551,8 +554,7 @@ impl Stream {
             self.finish();
             return Ok(());
         };
-        let m = member(&self.members, &e)?;
-        let stem = m.stem();
+        let stem = member(&self.members, &e)?.stem.clone();
         let f = match self.loaded.files.iter().position(|f| f.stem == stem && e.kind == table::TYPE_ON_MEMORY) {
             Some(f) => f,
             None => {
@@ -968,7 +970,7 @@ impl Stream {
     }
 }
 
-fn member<'a>(members: &'a [Member], e: &Entry) -> Result<&'a Member> {
+fn member<'a>(members: &'a [Placed], e: &Entry) -> Result<&'a Placed> {
     members
         .iter()
         .find(|m| m.entry.name == e.name && m.entry.ofs == e.ofs)

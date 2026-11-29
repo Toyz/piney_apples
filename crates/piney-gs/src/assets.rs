@@ -137,6 +137,12 @@ impl Assets {
         file
     }
 
+    /// The files read and kept: how many, and their members' bytes.
+    pub fn held(&self) -> (usize, u64) {
+        let read = self.files.values().flatten();
+        (read.clone().count(), read.map(|f| f.ccs.data.len() as u64).sum())
+    }
+
     /// Texture `texture` of `stem` through palette `clut`, level 0.
     pub fn image(&mut self, stem: &str, texture: u32, clut: u32) -> Option<Image> {
         let f = self.file(stem)?;
