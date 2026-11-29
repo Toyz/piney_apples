@@ -27,7 +27,7 @@ use settings_page::Group;
 use crate::config::{self, Config, Plan};
 use crate::found::{self, game_mode};
 use crate::frame;
-use crate::job::{self, BuildJob, GameLock, Outcome, Playing};
+use crate::job::{self, BuildJob, Busy, Lock, Outcome, Playing};
 use crate::library::{AutoRebuild, Check, Library, State, Why};
 use crate::logs::{self, Kind};
 use crate::motif::motif;
@@ -299,7 +299,7 @@ impl Launcher {
         // The system's close (the frame's, Alt+F4) asks first while a build runs.
         let me = cx.weak_entity();
         window.on_window_should_close(cx, move |_, cx| me.update(cx, |this, cx| this.want_close(cx)).unwrap_or(true));
-        let game = GameLock::held(&places).then_some(Game::Elsewhere);
+        let game = Lock::held(&places, Busy::Playing).then_some(Game::Elsewhere);
         let mut me = Launcher {
             program,
             places,
@@ -338,7 +338,10 @@ impl Launcher {
         me.note(&format!("piney-apples {}, data folder {}", crate::version(), me.places.root.display()));
         me.note(&format!("gamepads: {}", if me.pads.is_some() { "read" } else { "not available" }));
         if me.unwritable.is_none() {
-            remove_partial_build(&me.places.build());
+            // Another window's build owns its partial files while it runs.
+            if !Lock::held(&me.places, Busy::Building) {
+                job::remove_partial_build(&me.places.build());
+            }
             for v in Volume::ALL {
                 let line = format!("{}: {:?}", v.name(), me.library.state(v));
                 me.note(&line);
@@ -478,7 +481,7 @@ impl Launcher {
                     changed = true;
                 }
             }
-            Some(Game::Elsewhere) if !GameLock::held(&self.places) => {
+            Some(Game::Elsewhere) if !Lock::held(&self.places, Busy::Playing) => {
                 self.game_ended();
                 self.note("the game started earlier closed");
                 self.banner = None;
@@ -507,7 +510,15 @@ impl Launcher {
         if self.busy() || inputs.is_empty() && !self.library.any_built() {
             return;
         }
-        match BuildJob::start(&self.places, inputs) {
+        if Lock::held(&self.places, Busy::Building) {
+            self.note("build not started: another window's build is running");
+            self.banner = banner(
+                Tone::Note,
+                "Another piney apples window is building the game. Wait for it to finish, then open this one again.",
+            );
+            return;
+        }
+        match BuildJob::start(&self.program, &self.places, inputs) {
             Ok(j) => {
                 self.note(&format!("build started, log {}", j.log.display()));
                 self.failed = None;
@@ -1182,15 +1193,6 @@ fn expand(paths: Vec<PathBuf>) -> Vec<PathBuf> {
             }
         })
         .collect()
-}
-
-/// A build cut short by the program closing leaves its chunk file behind.
-fn remove_partial_build(build: &Path) {
-    for e in std::fs::read_dir(build).into_iter().flatten().flatten() {
-        if e.path().extension().is_some_and(|x| x == "part") {
-            let _ = std::fs::remove_file(e.path());
-        }
-    }
 }
 
 fn file_name(p: &Path) -> String {

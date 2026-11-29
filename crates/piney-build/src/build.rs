@@ -212,13 +212,36 @@ fn build(o: &Options, pak_part: &Path, report: &mut dyn Report) -> Result<(), St
     let _ = std::fs::write(out.join("build.txt"), &summary);
 
     if o.verify {
+        let mut report = Committed { report, told: false };
         for m in &manifests {
-            verify_disc(&out.join(pack::disc_name(m.volume)), m, report)?;
+            verify_disc(&out.join(pack::disc_name(m.volume)), m, &mut report)?;
         }
     }
     write_stamp(out, &sources)?;
     report.say(&format!("the build is in {}; piney-game finds it there", out.display()));
     Ok(())
+}
+
+/// The build's [`Report`] once the new build is in place: a cancel could
+/// no longer leave the old one as it was, so it is not heard, and the
+/// check runs to its end. Said once in the account when asked.
+struct Committed<'a> {
+    report: &'a mut dyn Report,
+    told: bool,
+}
+
+impl Report for Committed<'_> {
+    fn say(&mut self, line: &str) {
+        self.report.say(line);
+    }
+
+    fn progress(&mut self, p: Progress) {
+        if !self.told && self.report.cancelled() {
+            self.told = true;
+            self.report.say("cancel asked after the new build replaced the old one; checking it to the end");
+        }
+        self.report.progress(p);
+    }
 }
 
 /// The build's stamp ([`Stamp`]): this builder's formats and each disc
@@ -552,4 +575,44 @@ fn verify_disc(path: &Path, m: &Manifest, report: &mut dyn Report) -> Result<(),
 
 fn mib(n: u64) -> String {
     format!("{:.1} MiB", n as f64 / (1 << 20) as f64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A report whose window asked to cancel.
+    #[derive(Default)]
+    struct Asked {
+        lines: Vec<String>,
+        progress: usize,
+    }
+
+    impl Report for Asked {
+        fn say(&mut self, line: &str) {
+            self.lines.push(line.to_string());
+        }
+
+        fn progress(&mut self, _p: Progress) {
+            self.progress += 1;
+        }
+
+        fn cancelled(&self) -> bool {
+            true
+        }
+    }
+
+    /// Once the new build is in place the check is not cut short: the
+    /// cancel is said once and not heard.
+    #[test]
+    fn a_cancel_after_the_replace_is_not_heard() {
+        let mut asked = Asked::default();
+        let mut report = Committed { report: &mut asked, told: false };
+        assert!(!report.cancelled());
+        for done in 0..3 {
+            report.progress(Progress { volume: Volume::Inf, step: Step::Verify, done, total: 3 });
+        }
+        assert_eq!(asked.progress, 3);
+        assert_eq!(asked.lines, ["cancel asked after the new build replaced the old one; checking it to the end"]);
+    }
 }

@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-622 entries: audio 52, battle 170, build 37, content 3, decomp 39, disc 6, engine 48, format 18, iop 3, render 139, save 17, script 65, test 275, tooling 69, ui 115, video 20, volumes 116, world 196. 177 entries still have open questions - [listed below](#still-open).
+623 entries: audio 52, battle 170, build 38, content 3, decomp 39, disc 6, engine 48, format 18, iop 3, render 139, save 17, script 65, test 275, tooling 70, ui 115, video 20, volumes 116, world 196. 179 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -634,9 +634,12 @@ The [reference](docs/README.md) says what is true now.
 | 620 | [The quit prompt holds the game's sound: the mixer stands the engine still, the prompt's own sounds on an SPU2 of their own](worklog/0620-the-quit-prompt-holds-the-game-s-sound-the-mixer-stands-the.md) | 2026-11-28 | audio, ui, test |
 | 621 | [Real fullscreen in the game, and the launcher's Settings page on one typed settings table](worklog/0621-real-fullscreen-in-the-game-and-the-launcher-s-settings.md) | 2026-11-28 | ui, save, build, test |
 | 622 | [What the game and the launcher hold, and an event stream's set-up made smaller](worklog/0622-what-the-game-and-the-launcher-hold-and-an-event-stream-s.md) | 2026-11-28 | engine, render, video |
+| 623 | [The launcher's build in a process of its own](worklog/0623-the-launcher-s-build-in-a-process-of-its-own.md) | 2026-11-28 | build, tooling |
 
 ## Still open
 
+- [623. The launcher's build in a process of its own](worklog/0623-the-launcher-s-build-in-a-process-of-its-own.md) - how the build's process behaves on a real Windows machine.
+- [622. What the game and the launcher hold, and an event stream's set-up made smaller](worklog/0622-what-the-game-and-the-launcher-hold-and-an-event-stream-s.md) - what the player's Task Manager figure was (the header's system-wide percentage or the row's private working set), which...
 - [621. Real fullscreen in the game, and the launcher's Settings page on one typed settings table](worklog/0621-real-fullscreen-in-the-game-and-the-launcher-s-settings.md) - F11 and Alt+Enter were pressed only in an X11 window (the nested KWin's Xwayland).
 - [620. The quit prompt holds the game's sound: the mixer stands the engine still, the prompt's own sounds on an SPU2 of their own](worklog/0620-the-quit-prompt-holds-the-game-s-sound-the-mixer-stands-the.md) - The prompt has not been heard through a real output device here.
 - [619. piney-apples as an AppImage, driven by a pad: data beside the AppImage, Play through $APPIMAGE, the flat Library, the save folder](worklog/0619-piney-apples-as-an-appimage-driven-by-a-pad-data-beside-the.md) - Nothing here has run on a Steam Deck.

@@ -2,8 +2,8 @@
 title: piney-apples, the player's launcher
 status: solid
 volumes: all
-covers: crates/piney-launcher (piney-apples, its AppImage), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock and logs/
-worklog: 618, 619, 621
+covers: crates/piney-launcher (piney-apples, its AppImage), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock and logs/
+worklog: 618, 619, 621, 623
 ---
 
 # piney-apples, the player's launcher
@@ -24,6 +24,7 @@ piney-apples --page NAME         the window on library, settings or help
 piney-apples --status            each volume's state, and whether a rebuild is due
 piney-apples --build             the remembered discs built, progress printed
 piney-apples --start N [-- ARGS] volume N played as its row's Play does, waited for
+piney-apples --build-job DIR DISCS...  build mode, the window's own (not in --help)
 ```
 
 - **Play** runs the program again as
@@ -44,11 +45,36 @@ piney-apples --start N [-- ARGS] volume N played as its row's Play does, waited 
   Settings waiting until the lock is free; `--build` and `--start` refuse.
 - **Closing during a build asks first**: keep building, or cancel the
   build and close once it has stopped (the old build stays as it was).
-- **The build** runs `piney_build::build::run` on a thread of its own. Its
-  `Report` writes each account line to the build's log and keeps the
-  numbers the window draws. The window reads them on a 150 ms timer. GPUI
-  draws only a window that is visible: a hidden or locked screen holds the
-  picture until it is shown, while the build goes on.
+- **The build** is the program again in build mode, `--build-job <data>/game
+  DISCS...`, the same program Play runs (the `.AppImage` in an AppImage),
+  for the window and for `--build`. Its process runs
+  `piney_build::build::run` and is gone when the build ends, its memory
+  with it (in the window's own process glibc kept some 750 MB of the
+  build's freed memory). A crash in it is a failed build, not a closed
+  window. On Windows it is started
+  with `CREATE_NO_WINDOW`, its stdin and stdout pipes.
+- **The build's lines.** Its stdout is one message a line
+  (`piney-launcher/src/builder.rs`): `say TEXT` (a line of the account,
+  `\`, `\n` and `\r` escaped), `progress V STEP DONE TOTAL` (volume 1 to
+  4, `files`, `port-data` or `verify`, no oftener than every 50 ms but for
+  a step's start and end), and last `done`, `cancelled` or `failed TEXT`.
+  The window writes the account to the build's log, keeps the numbers it
+  draws on its 150 ms timer, and logs a line that is no message as such.
+  Its stderr (the generator's notes, a panic) goes to the log too. A
+  process that ends without an outcome is a failed build, said with the
+  last lines of its stderr. GPUI draws only a window that is visible: a
+  hidden or locked screen holds the picture until it is shown, while the
+  build goes on.
+- **Cancel** writes `cancel` on the process's stdin; a thread there sets
+  the flag the builder asks between chunks and files. Its stdin closing
+  (the window closed or crashed) is a cancel too, so no build outlives the
+  window. A process that says nothing for 120 s after Cancel is ended and
+  its `.part` files removed. Making a disc's port data is its one quiet
+  stretch (0.9 s for Infection, 16 to 57 s for the later volumes, with
+  Infection's executable), and it comes before the old build is replaced,
+  so an ended build leaves the old one too. Once the new build has
+  replaced the old one, the check of every file runs to its end whatever
+  is asked: a cancel then could not leave the old build.
 - `piney-game` and `piney-build` remain the developers' programs. Their
   `main`s parse the same flags as before and call the same entry points:
   `piney_game::run(args) -> ExitCode` and `piney_build::build::run`.
@@ -84,6 +110,7 @@ the second and third. Inside the folder (`home::Places`):
 | `discs.txt` | the disc images given, `<volume number> <path>` a line | piney-apples |
 | `launcher.toml` | the launcher's own choices: `save_folder = "<path>"` when the player chose one | piney-apples |
 | `playing.lock` | locked by a running game in game mode | piney-apples |
+| `building.lock` | locked by a running build in build mode | piney-apples |
 
 A log is named by its kind and the UTC time it began
 (`game-20261128-112451.log`). Each kind keeps its newest 10. At start the
@@ -159,8 +186,11 @@ again. A later volume's row with neither Infection's image nor its build
 says so ("Needs Infection's disc too, to build Mutation") and offers to add
 Infection's disc instead of Build. A build always remakes `chunks.pak` from every disc it holds.
 The old build is replaced only once the new one is whole. A cancelled or
-failed build leaves the old one, its log is kept, and a `.part` file left
-by a closed program is removed at the next start.
+failed build leaves the old one, its log is kept, and the `.part` files of
+a build process that crashed or was ended are removed then, those of a
+closed program at the next start. A build process holds `building.lock`
+in the data folder while it runs, so a second window neither removes its
+`.part` files at its start nor starts a build of its own beside it.
 
 ## The window
 

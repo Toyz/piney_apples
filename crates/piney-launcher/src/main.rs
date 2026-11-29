@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 mod app;
+mod builder;
 mod config;
 mod found;
 mod frame;
@@ -22,6 +23,7 @@ mod report;
 mod theme;
 mod update;
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
@@ -34,7 +36,7 @@ use piney_data::home::{self, Places};
 use piney_data::volume::Volume;
 
 use crate::config::Config;
-use crate::job::{BuildJob, GameLock, Outcome};
+use crate::job::{BuildJob, Busy, Lock, Outcome};
 use crate::library::{AutoRebuild, Library};
 
 /// piney-apples's version: the release's tag when CI built it, else the
@@ -58,6 +60,11 @@ Everything goes in piney-apples-data beside the program (an AppImage: beside the
 enum Run {
     /// The game, with its own arguments.
     Game(Vec<String>),
+    /// A build's process, for the window that started it ([`builder`]).
+    Build {
+        out: PathBuf,
+        inputs: Vec<PathBuf>,
+    },
     /// The window on `page`, after `add`'s discs are added.
     Window {
         add: Vec<PathBuf>,
@@ -76,7 +83,18 @@ struct Headless {
     start: Option<(Volume, Vec<String>)>,
 }
 
-fn parse(args: Vec<String>) -> Result<Run, String> {
+fn parse(args: Vec<OsString>) -> Result<Run, String> {
+    // A build's paths are taken as the system gives them, whatever their
+    // encoding; the rest is text.
+    if args.first().is_some_and(|a| a == job::BUILD_MODE) {
+        let mut paths = args.into_iter().skip(1).map(PathBuf::from);
+        let out = paths.next().ok_or("--build-job wants the build's folder")?;
+        return Ok(Run::Build { out, inputs: paths.collect() });
+    }
+    let args = args
+        .into_iter()
+        .map(|a| a.into_string().map_err(|a| format!("{} is not text", a.to_string_lossy())))
+        .collect::<Result<Vec<String>, String>>()?;
     if args.first().map(String::as_str) == Some(job::GAME_MODE) {
         return Ok(Run::Game(args[1..].to_vec()));
     }
@@ -113,7 +131,7 @@ fn parse(args: Vec<String>) -> Result<Run, String> {
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let run = match parse(args) {
         Ok(r) => r,
         Err(e) => {
@@ -129,8 +147,12 @@ fn main() -> ExitCode {
     let places = Places::new(root);
     match run {
         Run::Game(args) => {
-            let _lock = GameLock::take(&places);
+            let _lock = Lock::take(&places, Busy::Playing);
             piney_game::run(args)
+        }
+        Run::Build { out, inputs } => {
+            let _lock = Lock::take(&places, Busy::Building);
+            builder::run(out, inputs)
         }
         Run::Window { add, page } => window(program, places, add, page),
         Run::Headless(h) => headless(&program, &places, h),
@@ -204,8 +226,12 @@ fn headless(program: &Path, places: &Places, h: Headless) -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
-    if (h.build || h.start.is_some()) && GameLock::held(places) {
+    if (h.build || h.start.is_some()) && Lock::held(places, Busy::Playing) {
         eprintln!("piney-apples: a game is running; close it first");
+        return ExitCode::FAILURE;
+    }
+    if h.build && Lock::held(places, Busy::Building) {
+        eprintln!("piney-apples: a build is running already; wait for it to end");
         return ExitCode::FAILURE;
     }
     let mut lib = Library::load(places.clone());
@@ -223,7 +249,7 @@ fn headless(program: &Path, places: &Places, h: Headless) -> ExitCode {
             AutoRebuild::Start(inputs) => inputs,
             _ => lib.build_inputs(),
         };
-        let mut job = match BuildJob::start(places, inputs) {
+        let mut job = match BuildJob::start(program, places, inputs) {
             Ok(j) => j,
             Err(e) => {
                 eprintln!("piney-apples: the build could not start: {e}");
@@ -283,6 +309,10 @@ mod tests {
         s.iter().map(|a| a.to_string()).collect()
     }
 
+    fn parse(a: Vec<String>) -> Result<Run, String> {
+        super::parse(a.into_iter().map(OsString::from).collect())
+    }
+
     #[test]
     fn the_runs() {
         let lib = app::Page::Library;
@@ -303,6 +333,14 @@ mod tests {
         );
         assert!(parse(args(&["--start", "5"])).is_err());
         assert!(parse(args(&["--frobnicate"])).is_err());
+        // A build's process, as the window starts it.
+        let b = parse(args(&["--build-job", "/d/build", "/discs/inf.iso", "/discs"])).unwrap();
+        assert_eq!(b, Run::Build { out: "/d/build".into(), inputs: vec!["/discs/inf.iso".into(), "/discs".into()] });
+        assert_eq!(
+            parse(args(&["--build-job", "/d/build"])),
+            Ok(Run::Build { out: "/d/build".into(), inputs: vec![] })
+        );
+        assert!(parse(args(&["--build-job"])).is_err());
     }
 
     #[test]

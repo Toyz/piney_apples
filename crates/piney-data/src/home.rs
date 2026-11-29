@@ -150,6 +150,11 @@ impl Places {
     pub fn game_lock(&self) -> PathBuf {
         self.root.join("playing.lock")
     }
+
+    /// The file a build started by piney-apples keeps locked while it runs.
+    pub fn build_lock(&self) -> PathBuf {
+        self.root.join("building.lock")
+    }
 }
 
 /// The build piney-build makes when not told where: `game` in [`root`].
@@ -206,6 +211,7 @@ mod tests {
         assert_eq!(p.logs(), Path::new("/r/logs"));
         assert_eq!(p.discs(), Path::new("/r/discs.txt"));
         assert_eq!(p.game_lock(), Path::new("/r/playing.lock"));
+        assert_eq!(p.build_lock(), Path::new("/r/building.lock"));
         assert_eq!(p.launcher_config(), Path::new("/r/launcher.toml"));
     }
 
