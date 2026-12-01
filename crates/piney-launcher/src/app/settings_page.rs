@@ -192,7 +192,7 @@ impl Launcher {
     }
 
     /// A quieter, smaller button than the page's actions.
-    fn small_button(
+    pub(super) fn small_button(
         &self,
         t: Target,
         label: &'static str,

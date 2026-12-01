@@ -150,10 +150,7 @@ impl Trader {
     }
 }
 
-/// A PC's row of `npcTradeList` and `npcTradeRateTbl`.
-fn npc_row(id: i32) -> i32 {
-    if (145..154).contains(&id) { id - 109 } else { id - 30 }
-}
+use piney_battle::item::npc_trade_row as npc_row;
 
 /// `cmndTargetPrev`, `None` when there is none.
 fn trader(m: &MenuCtrl, x: &Ctx) -> Option<Trader> {

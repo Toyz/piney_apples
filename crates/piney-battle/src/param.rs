@@ -289,6 +289,22 @@ pub struct SkillParam {
 
 pub const SKILL_PARAM_SIZE: u32 = 0x38;
 
+/// The job's weapon category and the highest equipment level (`+0x38`)
+/// it wears (`EquipmentMenu`, gcmn 0x00536f70): jobs 0-5 wear category
+/// 0-5 and armour up to level 2, 3, 3, 3, 2 and 1.
+pub fn job_weapon(job: i32) -> (i32, i16) {
+    match job {
+        0 => (0, 2),
+        1 => (1, 3),
+        2 => (2, 3),
+        3 => (3, 3),
+        4 => (4, 2),
+        5 => (5, 1),
+        // The game leaves the category as the caller's register had it.
+        _ => (0, 0),
+    }
+}
+
 /// A table's text, empty for none.
 pub(crate) fn text(s: Option<&str>) -> Vec<u8> {
     s.map_or_else(Vec::new, encode)

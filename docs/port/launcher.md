@@ -2,8 +2,8 @@
 title: piney-apples, the player's launcher
 status: solid
 volumes: all
-covers: crates/piney-launcher (piney-apples, its AppImage), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock and logs/
-worklog: 618, 619, 621, 623
+covers: crates/piney-launcher (piney-apples, its AppImage, its Database page), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock and logs/
+worklog: 618, 619, 621, 623, 624
 ---
 
 # piney-apples, the player's launcher
@@ -17,10 +17,10 @@ discs' formats are elsewhere in the reference.
 ## One executable, three roles
 
 ```
-piney-apples                     the window (Library, Settings, Logs and help)
+piney-apples                     the window (Library, Database, Settings, Logs and help)
 piney-apples --play ARGS...      game mode: piney_game::run(ARGS)
 piney-apples --add-disc ISO      a disc checked and remembered, then the window
-piney-apples --page NAME         the window on library, settings or help
+piney-apples --page NAME         the window on library, database, settings or help
 piney-apples --status            each volume's state, and whether a rebuild is due
 piney-apples --build             the remembered discs built, progress printed
 piney-apples --start N [-- ARGS] volume N played as its row's Play does, waited for
@@ -264,6 +264,46 @@ paths in `motif.rs`), the pad's focus rim, the main button.
   release page, Skip this version writes `skip_version`. A failure or no
   network is a line in the launcher's log only. Nothing downloads or
   replaces the program.
+
+## Database
+
+The Database page (`app/database.rs`) shows a volume's reference as
+[piney-codex](codex.md) reads it from the build. Nothing of it is kept or
+written: it is read again in each run of the window.
+
+- **Volumes**: a button per volume the build holds (`Library::is_built`);
+  with nothing built the page is one line pointing at the Library. The
+  first opening shows the volume shown before, else the first built.
+- **Reading**: the first time a volume is shown, `Codex::open(v, disc)`
+  runs on a thread with the build's `.disc` (`<build>/<volume>.disc`): it
+  checks the disc has `PINEY/TABLES/battle.bin`, registers it with
+  `piney_data::store::use_disc` and builds the codex, a panic in it
+  caught and said as the page's error. The window's 150 ms timer takes the
+  result. A volume's codex is kept for the run; the store keeps the
+  tables it read (`battle`, `fieldui`, `newgame`, `loaddisp`) for the run
+  too, as it does in the game.
+- **Items**: a category stepper (all, then 0-15 by number and name), a
+  search box and a count; under them the list (a GPUI `uniform_list`, so
+  only the rows in view are laid out: `CAT ID`, name, price) and the
+  chosen row's detail. The search matches the name in any case, or `CAT
+  ID` (a pasted `item CAT ID` too); the chosen row stays chosen while the
+  search keeps it.
+- **The detail**: the name, `CAT ID` and category, the console line
+  `item CAT ID` with Copy (`cx.write_to_clipboard`, said in the notice
+  line), the comment lines in the game's colours (`#Y` yellow and so on),
+  then Price, What it does, Where it comes from and What takes it, as
+  `Codex::describe_*` words them. Each item or skill named is a link: an
+  item's chooses its row (clearing a search or category that hides it),
+  a skill's shows the skill (SP, attack, accuracy, level, kinds,
+  elements, reach and radius, its help, and the items that give it, each a
+  link back) with "Back to the row".
+- **Keys and pad**: typing anywhere on the page goes into the search box
+  (Space only while the box has the focus), Backspace there takes a
+  letter back, Ctrl+V pastes the clipboard's first line. Up and down move
+  the list's selection (up from its top reaches the search box), right
+  goes to Copy and the detail's links, which up and down step through,
+  left returns to the list, B from a skill's detail returns to the row.
+  The category stepper takes left and right.
 
 ## Settings
 

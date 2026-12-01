@@ -8,6 +8,7 @@
 //! 2 and 1. The steps are in docs/engine/field-ui.md (Equipment).
 
 use piney_battle::chara::add_elm;
+pub use piney_battle::param::job_weapon;
 use piney_battle::param::{Elm, SpcParam};
 
 use crate::Request;
@@ -125,20 +126,6 @@ pub fn slot(cat: i32) -> Option<usize> {
         0..=5 => Some(4),
         6..=9 => Some(cat as usize - 6),
         _ => None,
-    }
-}
-
-/// The job's weapon category and the highest level it wears.
-pub fn job_weapon(job: i32) -> (i32, i16) {
-    match job {
-        0 => (0, 2),
-        1 => (1, 3),
-        2 => (2, 3),
-        3 => (3, 3),
-        4 => (4, 2),
-        5 => (5, 1),
-        // The game leaves the category as the caller's register had it.
-        _ => (0, 0),
     }
 }
 

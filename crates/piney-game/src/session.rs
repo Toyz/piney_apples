@@ -129,6 +129,8 @@ pub struct Session {
     resident: std::collections::BTreeSet<String>,
     /// The console's `god`: the party at full HP and SP every frame.
     god: bool,
+    /// The console's `items`: the volume's reference, built at the first.
+    codex: Option<piney_codex::Codex>,
     /// Not the game's: the HUD's size ([`Mode::set_hud_scale`]), handed to
     /// the field UI every frame.
     hud_scale: f32,
@@ -262,6 +264,7 @@ impl Session {
             hold: 0,
             resident: Default::default(),
             god: false,
+            codex: None,
             hud_scale: 1.0,
             sys_frames: 0,
             logos_played: 0,
@@ -608,6 +611,7 @@ impl Session {
         if cmd == "help" {
             return [
                 "item CAT ID [N]   an item to Kite (15 key items)",
+                "items [TEXT]      the ids item takes: by name, by CAT ID, or a category 0-15 (no TEXT: the categories)",
                 "core LETTER [N]   virus cores (A-Z)",
                 "gold N            Kite's gold, plus N",
                 "heal              the party at full HP/SP (field)",
@@ -627,6 +631,9 @@ impl Session {
         }
         if cmd == "where" {
             return Mode::title(self);
+        }
+        if cmd == "items" {
+            return self.items(w.get(1..).unwrap_or_default().join(" ").as_str());
         }
         if cmd == "heal" {
             return match &mut self.stage {
@@ -734,6 +741,20 @@ impl Session {
             }
             _ => format!("unknown: {cmd} (help)"),
         }
+    }
+
+    /// The console's `items [TEXT]`: the volume's items `item CAT ID`
+    /// takes ([`piney_codex`]), found by name or by `CAT ID`, or a whole
+    /// category; with no text the sixteen categories.
+    fn items(&mut self, query: &str) -> String {
+        if self.codex.is_none() {
+            match crate::open_disc(&self.iso).and_then(|mut d| d.volume()) {
+                Ok(v) => self.codex = Some(piney_codex::Codex::of(v)),
+                Err(e) => return format!("items: {e}"),
+            }
+        }
+        let Some(codex) = &self.codex else { return String::new() };
+        items_answer(codex, query)
     }
 
     /// The console's `invite_party ID`: `charTbl` row `id` into the party
@@ -1433,6 +1454,52 @@ impl Mode for Session {
     }
 }
 
+/// The most rows `items` lists at once.
+const ITEMS_SHOWN: usize = 40;
+
+/// `items`' answer: two columns, the console line and the item's name
+/// and price, as `help`'s are drawn; a lone `CAT ID` with its comment.
+fn items_answer(codex: &piney_codex::Codex, query: &str) -> String {
+    use piney_codex::items::{Category, ItemId};
+    let row = |i: &piney_codex::items::Item| {
+        let line = i.id.console();
+        format!("{line:<17} {} ({} GP)", i.name.ascii(), i.price)
+    };
+    if query.is_empty() {
+        let mut out: Vec<String> = Category::ALL
+            .iter()
+            .map(|&c| format!("items {:<11} {} ({} rows)", c.number(), c.name(), codex.search("", Some(c)).count()))
+            .collect();
+        out.push("items TEXT  the items whose name has TEXT; item CAT ID [N] gives one".into());
+        return out.join("\n");
+    }
+    let mut words = query.split_whitespace().map(|s| s.parse::<i32>().ok());
+    let exact = match (words.next(), words.next(), words.next()) {
+        (Some(Some(c)), Some(Some(id)), None) => Some((Category::from_number(c), u16::try_from(id).ok())),
+        _ => None,
+    };
+    if let Some((cat, id)) = exact {
+        let item = cat.zip(id).and_then(|(category, id)| codex.item(ItemId { category, id }));
+        let Some(item) = item else { return format!("no item {query} in {}", codex.volume.title()) };
+        let mut out = vec![row(item)];
+        out.extend(item.comment.iter().map(|l| format!("  {}", l.ascii())));
+        return out.join("\n");
+    }
+    let category = query.parse::<i32>().ok().and_then(Category::from_number);
+    let found: Vec<&piney_codex::items::Item> = match category {
+        Some(c) => codex.search("", Some(c)).collect(),
+        None => codex.search(query, None).filter(|i| !i.name.is_empty()).collect(),
+    };
+    if found.is_empty() {
+        return format!("no item named like {query} in {}", codex.volume.title());
+    }
+    let mut out: Vec<String> = found.iter().take(ITEMS_SHOWN).map(|i| row(i)).collect();
+    if found.len() > ITEMS_SHOWN {
+        out.push(format!("... {} more: a longer TEXT narrows it", found.len() - ITEMS_SHOWN));
+    }
+    out.join("\n")
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -1443,6 +1510,32 @@ mod tests {
     use piney_input::{Buttons, Raw};
 
     use super::*;
+
+    /// The console's `items`: the categories, a search by name, a whole
+    /// category, one row by `CAT ID`, and nothing found.
+    #[test]
+    fn items_lists_the_ids() {
+        use piney_codex::items::{Category, Kind};
+        let v = piney_data::volume::Volume::Inf;
+        if !piney_data::store::work_tables(v).join("battle.bin").is_file() {
+            return;
+        }
+        let c = piney_codex::Codex::of(v);
+        let all = items_answer(&c, "");
+        assert_eq!(all.lines().count(), 17, "{all}");
+        assert!(all.lines().take(16).all(|l| l.contains("  ")), "two columns, as help's: {all}");
+        let recovery = Category::Item(Kind::Recovery);
+        let first = c.search("", Some(recovery)).find(|i| !i.name.is_empty()).unwrap();
+        let name = first.name.plain();
+        let found = items_answer(&c, &name[..name.len().min(5)].to_lowercase());
+        assert!(found.lines().any(|l| l.starts_with(&first.id.console())), "{found}");
+        let rows = c.search("", Some(recovery)).count();
+        assert_eq!(items_answer(&c, "10").lines().count(), rows.min(ITEMS_SHOWN + 1));
+        let one = items_answer(&c, &first.id.to_string());
+        assert!(one.starts_with(&format!("{:<17} {}", first.id.console(), first.name.ascii())), "{one}");
+        assert!(items_answer(&c, "no such thing at all").starts_with("no item"));
+        assert!(items_answer(&c, "10 9999").starts_with("no item"));
+    }
 
     /// A Root Town's cast, for the tests' looks into it.
     pub(crate) fn town_cast(w: &piney_world::world::World) -> &piney_world::town::cast::TownCast {

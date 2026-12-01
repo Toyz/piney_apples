@@ -4664,6 +4664,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "piney-codex"
+version = "0.1.0"
+dependencies = [
+ "piney-battle",
+ "piney-data",
+]
+
+[[package]]
 name = "piney-data"
 version = "0.1.0"
 dependencies = [
@@ -4753,6 +4761,7 @@ dependencies = [
  "piney-audio",
  "piney-battle",
  "piney-build",
+ "piney-codex",
  "piney-data",
  "piney-demo",
  "piney-desktop",
@@ -4805,11 +4814,12 @@ version = "0.1.0"
 
 [[package]]
 name = "piney-launcher"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "gilrs",
  "gpui",
  "piney-build",
+ "piney-codex",
  "piney-data",
  "piney-desktop",
  "piney-game",

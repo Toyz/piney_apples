@@ -20,6 +20,7 @@ piney-event = { path = "../piney-event" }
 piney-fieldui = { path = "../piney-fieldui" }
 piney-battle = { path = "../piney-battle" }
 piney-build = { path = "../piney-build" }
+piney-codex = { path = "../piney-codex" }
 piney-effect = { path = "../piney-effect" }
 piney-draw.workspace = true
 piney-gs.workspace = true

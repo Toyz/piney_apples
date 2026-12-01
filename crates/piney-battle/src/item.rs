@@ -35,6 +35,24 @@ pub mod category {
     pub const IMPORTANT: i32 = 15;
 }
 
+/// Where `BuyMenu`'s count of a shop's stock stops: at a code of 0 or
+/// below on Infection (`blez`, INF gcmn 0x005565a8); from Mutation on only
+/// below 0 (`bltz`, MUT 0x00575728, OUT 0x0057141c, QUA 0x00463d5c), so
+/// item 0 of category 0 (Quarantine's weapon shop opens with it) is sold.
+pub fn stock_end(v: piney_data::volume::Volume) -> fn(i32) -> bool {
+    match v {
+        piney_data::volume::Volume::Inf => |c| c <= 0,
+        _ => |c| c < 0,
+    }
+}
+
+/// A walking PC's row of `npcTradeList` and `npcTradeRateTbl` by its id
+/// (`TradeMenu`); ids 66-79 are the trading PCs, whose lists are
+/// `tpcTradeList`'s.
+pub fn npc_trade_row(id: i32) -> i32 {
+    if (145..154).contains(&id) { id - 109 } else { id - 30 }
+}
+
 /// The runtime's globals the item code reads text from (main): each is a
 /// `char *` to a `ccKanjiStrSeparate` list. `statusUpStr` holds "up",
 /// "down" and the stat names a book's message is made of (see

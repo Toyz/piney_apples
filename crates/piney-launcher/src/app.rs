@@ -7,6 +7,7 @@
 //! game on a short timer, and a gamepad or the keyboard moves a focus
 //! through it ([`crate::nav`]) as the mouse or a touch does.
 
+mod database;
 mod settings_page;
 
 use std::fs::File;
@@ -15,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
+use database::Database;
 use gpui::{
     AnyElement, App, ClickEvent, Context, ExternalPaths, FocusHandle, FontWeight, IntoElement, KeyDownEvent,
     MouseButton, PathPromptOptions, ScrollHandle, SharedString, Task, Window, div, prelude::*, px, relative,
@@ -49,17 +51,19 @@ const LIST_PAGE: isize = 8;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
     Library,
+    Database,
     Settings,
     Help,
 }
 
 impl Page {
-    const ALL: [Page; 3] = [Page::Library, Page::Settings, Page::Help];
+    const ALL: [Page; 4] = [Page::Library, Page::Database, Page::Settings, Page::Help];
 
     /// The page `--page` names.
     pub fn named(name: &str) -> Option<Page> {
         match name {
             "library" => Some(Page::Library),
+            "database" => Some(Page::Database),
             "settings" => Some(Page::Settings),
             "help" => Some(Page::Help),
             _ => None,
@@ -69,6 +73,7 @@ impl Page {
     fn title(self) -> &'static str {
         match self {
             Page::Library => "Library",
+            Page::Database => "Database",
             Page::Settings => "Settings",
             Page::Help => "Logs and help",
         }
@@ -152,6 +157,14 @@ enum Target {
     UpdateCheck,
     KeepBuilding,
     StopAndClose,
+    /// The Database page: a volume, the category, the search box, the
+    /// list, the chosen row's Copy and its detail's links.
+    DbVolume(Volume),
+    DbCategory,
+    DbSearch,
+    DbList,
+    DbCopy,
+    DbLink(u8),
 }
 
 /// A page's parts, top to bottom. Each is a child of the page's scroll
@@ -178,6 +191,12 @@ enum Block {
     Links,
     LogTail,
     Unwritable,
+    /// The Database page: nothing built, the volumes, the category and
+    /// search, the list and the detail.
+    DbNote,
+    DbVolumes,
+    DbFilter,
+    DbBrowse,
 }
 
 /// Where the focus is: the page column, the repository's link under it,
@@ -248,6 +267,8 @@ pub struct Launcher {
     /// The notice shown, and since when.
     shown_banner: Option<(Banner, Instant)>,
     pads: Option<Pads>,
+    /// The Database page's volume, search and list.
+    db: Database,
     /// The disc or save folder finder, when open, and what it last said.
     finder: Option<found::List>,
     scroll: ScrollHandle,
@@ -328,6 +349,7 @@ impl Launcher {
             closing: None,
             shown_banner: None,
             pads,
+            db: Database::default(),
             finder: None,
             scroll: ScrollHandle::new(),
             list_scroll: ScrollHandle::new(),
@@ -357,7 +379,7 @@ impl Launcher {
     }
 
     pub fn show(&mut self, page: Page) {
-        self.page = page;
+        self.go_to_page(page);
         self.focus = self.first_focus();
     }
 
@@ -427,6 +449,7 @@ impl Launcher {
             (Some(b), _) => self.shown_banner = Some((b.clone(), Instant::now())),
             (None, _) => self.shown_banner = None,
         }
+        changed |= self.db.poll();
         if let Some(line) = self.gpu_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.gpu = Some(line);
             self.gpu_rx = None;
@@ -776,6 +799,10 @@ impl Launcher {
                 b.extend(banner);
                 b.extend(Volume::ALL.map(Block::Volume));
             }
+            Page::Database => {
+                b.extend(banner);
+                b.extend(self.database_blocks());
+            }
             Page::Settings => {
                 b.extend(banner);
                 b.extend(self.settings_blocks());
@@ -814,6 +841,7 @@ impl Launcher {
             },
             Block::Report => vec![Target::Copy, Target::GitHub, Target::OpenLogs, Target::OpenData],
             Block::Links => vec![Target::Repo, Target::Releases, Target::Issues],
+            Block::DbNote | Block::DbVolumes | Block::DbFilter | Block::DbBrowse => self.database_targets(b),
             Block::Playing | Block::Banner | Block::SettingsNote | Block::LogTail | Block::Unwritable => vec![],
         }
     }
@@ -877,6 +905,9 @@ impl Launcher {
         // A Reset's question does not outlive its page.
         self.confirm_reset = None;
         self.scroll.scroll_to_item(0);
+        if page == Page::Database {
+            self.open_database();
+        }
     }
 
     /// One press of the pad or a key.
@@ -915,6 +946,7 @@ impl Launcher {
             (Focus::On(Target::ConfirmReset(_) | Target::CancelReset), Action::Back) => {
                 self.answer_reset(Target::CancelReset);
             }
+            (Focus::On(t), a) if self.page == Page::Database && self.db_act(t, a) => {}
             (Focus::On(_), Action::Back) => self.focus = Focus::Pages,
             (Focus::On(t), Action::Choose) => self.activate(t, true, window, cx),
             (Focus::On(t @ (Target::Setting(_) | Target::UpdateCheck)), Action::Left | Action::Right) => {
@@ -1025,6 +1057,12 @@ impl Launcher {
                 self.focus = Focus::On(Target::Cancel);
             }
             Target::StopAndClose => self.stop_and_close(window, cx),
+            Target::DbVolume(_)
+            | Target::DbCategory
+            | Target::DbSearch
+            | Target::DbList
+            | Target::DbCopy
+            | Target::DbLink(_) => self.db_activate(t, cx),
             Target::Repo => cx.open_url(report::REPO),
             Target::Releases => cx.open_url(report::RELEASES),
             Target::Issues => cx.open_url(report::ISSUES),
@@ -1085,6 +1123,24 @@ impl Launcher {
     }
 
     fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let m = &e.keystroke.modifiers;
+        let plain = !(m.control || m.alt || m.platform || m.function);
+        let typing = self.page == Page::Database && self.finder.is_none() && self.closing.is_none();
+        let paste = m.control && e.keystroke.key == "v";
+        if typing
+            && paste
+            && let Some(text) = cx.read_from_clipboard().and_then(|c| c.text())
+        {
+            self.db_paste(&text);
+            self.show_focus = true;
+            cx.notify();
+            return;
+        }
+        if typing && plain && self.db_type(&e.keystroke.key, e.keystroke.key_char.as_deref()) {
+            self.show_focus = true;
+            cx.notify();
+            return;
+        }
         let Some(a) = Action::of_key(&e.keystroke.key) else { return };
         // A held key repeats a move, not a choice.
         if e.is_held && !matches!(a, Action::Up | Action::Down | Action::Left | Action::Right) {
@@ -1422,6 +1478,7 @@ impl Launcher {
             Block::Links => self.links_view(cx),
             Block::LogTail => self.log_tail_view(),
             Block::Unwritable => self.unwritable_view(),
+            Block::DbNote | Block::DbVolumes | Block::DbFilter | Block::DbBrowse => self.database_view(b, cx),
         }
     }
 
@@ -2201,7 +2258,8 @@ mod tests {
 
     #[test]
     fn the_pages_in_turn() {
-        assert_eq!(Page::Library.moved(1), Page::Settings);
+        assert_eq!(Page::Library.moved(1), Page::Database);
+        assert_eq!(Page::Database.moved(1), Page::Settings);
         assert_eq!(Page::Help.moved(1), Page::Help);
         assert_eq!(Page::Library.moved(-1), Page::Library);
         assert_eq!(Page::Help.moved(-1), Page::Settings);

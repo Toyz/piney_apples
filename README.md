@@ -51,6 +51,17 @@ The launcher works with a mouse, a touch screen, the keyboard (arrows,
 Enter, Escape) or a gamepad: the D-pad or left stick moves, A (Cross)
 chooses, B (Circle) goes back, L1 and R1 turn the pages.
 
+The launcher's **Database** page looks up what the game's own tables say,
+read from your build, one part at a time. Its Items list has every item
+and piece of equipment with the two numbers the console's `item` command
+takes (`CAT ID`), its name and price; choose one for its description, what
+it does (the skill it casts, its stats, who can wear it), where it comes
+from (the towns' shops, the areas' treasure lists, trades, what a new game
+carries) and what takes it. Names in it are links to the item or skill
+they name. Pick a part and a category, or just type to search by name or
+`CAT ID`; **Copy** puts the console line, such as `item 10 3`, on the
+clipboard for the game's console.
+
 ## Steam Deck
 
 1. In **Desktop Mode**, download `piney-apples-VERSION-x86_64.AppImage`
@@ -138,7 +149,8 @@ Steam presents as a gamepad), with its buttons where a DualShock 2 has
 them. With more than one connected, the one
 that last sent input is read. Escape or the window's close button asks to
 quit, with the game, its picture and its sound, stopped while it asks;
-F1 or `` ` `` opens the console (`help` lists its commands). Its
+F1 or `` ` `` opens the console (`help` lists its commands; `items TEXT`
+finds the ids `item CAT ID [N]` takes, by name). Its
 history scrolls with Page Up / Page Down, the mouse wheel or its scroll
 bar; Tab completes a command and its arguments.
 
@@ -337,7 +349,7 @@ them and build on them. You do not have to patch a binary.
 - **Every Root Town from any disc.** The console's `town N` reaches Mac
   Anu, Dun Loireag, Carmina Gadelica, Fort Ouph and Lia Fail from any part.
 - **A console** (F1 or `` ` ``) into the running game. It has god mode, items
-  and gold, warps to any town, and any character into the party whatever
+  (`items TEXT` finds their ids) and gold, warps to any town, and any character into the party whatever
   the story says. It also sets event flags and the bracelet's infection,
   and restarts the game at any story event (`help` lists them all).
 - **A scriptable, repeatable game.** The same input gives the same game.
