@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-625 entries: audio 52, battle 171, build 38, content 4, decomp 39, disc 6, engine 48, format 18, iop 3, render 139, save 17, script 65, test 275, tooling 72, ui 117, video 20, volumes 116, world 197. 181 entries still have open questions - [listed below](#still-open).
+626 entries: audio 52, battle 172, build 38, content 5, decomp 39, disc 6, engine 48, format 18, iop 3, render 139, save 17, script 65, test 275, tooling 72, ui 118, video 20, volumes 116, world 197. 182 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -637,9 +637,11 @@ The [reference](docs/README.md) says what is true now.
 | 623 | [The launcher's build in a process of its own](worklog/0623-the-launcher-s-build-in-a-process-of-its-own.md) | 2026-11-28 | build, tooling |
 | 624 | [An item reference for players: piney-codex, the launcher's Database page and the console's items](worklog/0624-an-item-reference-for-players-piney-codex-the-launcher-s.md) | 2026-12-01 | ui, battle, content, tooling |
 | 625 | [Keywords in the reference: the areas an address makes, a map of the field, and the console's gate](worklog/0625-keywords-in-the-reference-the-areas-an-address-makes-a-map.md) | 2026-12-01 | world, ui, tooling |
+| 626 | [Skills, enemies and characters in the reference: Data Drain, where enemies appear, growth](worklog/0626-skills-enemies-and-characters-in-the-reference-data-drain.md) | 2026-12-01 | battle, ui, content |
 
 ## Still open
 
+- [626. Skills, enemies and characters in the reference: Data Drain, where enemies appear, growth](worklog/0626-skills-enemies-and-characters-in-the-reference-data-drain.md) (2 questions) - the enemies' drained forms (ccGetDrainId, in piney_battle::enemy_ai), which need piney_battle::Tables and are not listed
 - [625. Keywords in the reference: the areas an address makes, a map of the field, and the console's gate](worklog/0625-keywords-in-the-reference-the-areas-an-address-makes-a-map.md) (2 questions) - what a story map looks like from above: the story maps are piney-world's scenes, drawn only by the 3D renderer, so the...
 - [624. An item reference for players: piney-codex, the launcher's Database page and the console's items](worklog/0624-an-item-reference-for-players-piney-codex-the-launcher-s.md) (3 questions) - the items events give (the scripts' AddItem), enemies drop and Data Drain gives, which are not in these tables; the...
 - [623. The launcher's build in a process of its own](worklog/0623-the-launcher-s-build-in-a-process-of-its-own.md) - how the build's process behaves on a real Windows machine.

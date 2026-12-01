@@ -68,7 +68,10 @@ battle level, element, weather, the dungeon's floors, a table of the
 enemies of the field and each floor, a table of what each kind of
 treasure box and statue can hold where, and a map of the field generated
 from the words. The console's `gate A B C` warps there as the Chaos Gate
-does.
+does. The Skills, Enemies and Characters tabs list the rest: what a skill
+does and what gives or casts it; an enemy's level, HP, what a Data Drain of
+it can give and where it appears; each character's class, stats, growth,
+equipment and what they carry, trade and want.
 
 ## Steam Deck
 

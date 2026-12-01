@@ -103,6 +103,8 @@ pub enum Source {
     /// A story area's list can give it there (its fixed item level,
     /// `AreaItem`).
     StoryArea { code: i32, list: AreaList, place: crate::keywords::Place },
+    /// A Data Drain of this enemy (or boss) can give it.
+    Drain { enemy: u16, odds: crate::enemies::Odds },
     /// A trading PC (id 66 on, `tpcTradeList`) gives it for these.
     TownTrade { pc: u16, wants: Vec<(ItemId, i8)> },
 }
@@ -118,11 +120,22 @@ pub enum Use {
     Food(gt::FoodParam),
 }
 
-/// The index: each item's sources and uses.
+/// Where an enemy appears.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Seen {
+    /// A story area's own list, at these places.
+    Story { code: i32, places: Vec<crate::keywords::Place> },
+    /// A server's list for fields of an element (`ccEnemyListInfo`,
+    /// types 0-5): the generated areas there, by their level.
+    Fields { server: Server, element: crate::Element },
+}
+
+/// The index: each item's sources and uses, each enemy's places.
 #[derive(Debug, Default)]
 pub struct Index {
     pub sources: HashMap<ItemId, Vec<Source>>,
     pub uses: HashMap<ItemId, Vec<Use>>,
+    pub seen: HashMap<u16, Vec<Seen>>,
 }
 
 impl Index {
@@ -167,6 +180,46 @@ impl Index {
             for (list, place, items) in &area.items {
                 for &id in items {
                     self.source(Some(id), Source::StoryArea { code: s.code, list: *list, place: *place });
+                }
+            }
+        }
+    }
+
+    /// Each enemy's Data Drain items, and where each enemy appears: the
+    /// story areas' places, and the servers' lists by element.
+    pub(crate) fn enemies(&mut self, v: Volume, foes: &[crate::enemies::Enemy], k: &crate::keywords::Keywords) {
+        for e in foes {
+            for &(odds, id) in &e.drains {
+                self.source(Some(id), Source::Drain { enemy: e.index, odds });
+            }
+        }
+        for s in &k.stories {
+            let Some(area) = k.story_area(s.code) else { continue };
+            let mut at: std::collections::BTreeMap<u16, Vec<crate::keywords::Place>> = Default::default();
+            for (place, ids) in &area.enemies {
+                for &id in ids {
+                    at.entry(id).or_default().push(*place);
+                }
+            }
+            for (id, places) in at {
+                let seen = Seen::Story { code: s.code, places };
+                let v = self.seen.entry(id).or_default();
+                if !v.contains(&seen) {
+                    v.push(seen);
+                }
+            }
+        }
+        let lists = piney_battle::entry::EnemyLists::of(v);
+        for server in Server::ALL {
+            for (ty, element) in crate::Element::ALL.into_iter().enumerate() {
+                let rows = lists.rows(server as i32, ty as i32).unwrap_or_default();
+                for &id in rows {
+                    let Ok(id) = u16::try_from(id) else { continue };
+                    let seen = Seen::Fields { server, element };
+                    let v = self.seen.entry(id).or_default();
+                    if !v.contains(&seen) {
+                        v.push(seen);
+                    }
                 }
             }
         }

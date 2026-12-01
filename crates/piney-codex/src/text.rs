@@ -105,7 +105,7 @@ impl fmt::Display for Text {
 }
 
 /// A search's terms: its words in lower case, a word split where letters
-/// and digits meet ("14aqua" is "14" and "aqua").
+/// and digits meet ("14abc" is "14" and "abc").
 pub fn terms(query: &str) -> Vec<String> {
     let mut out = Vec::new();
     for word in query.split_whitespace() {
@@ -216,7 +216,7 @@ mod tests {
 
     #[test]
     fn search_terms() {
-        assert_eq!(terms("14aqua  Field"), ["14", "aqua", "field"]);
+        assert_eq!(terms("14abc  Def"), ["14", "abc", "def"]);
         assert_eq!(terms(" "), Vec::<String>::new());
     }
 

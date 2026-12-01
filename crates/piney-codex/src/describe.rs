@@ -188,6 +188,25 @@ impl Codex {
             line.push(text(format!(": {}", what.join("; "))));
             out.push(line);
         }
+        let mut drains: Vec<(crate::enemies::Odds, u16)> = all
+            .iter()
+            .filter_map(|s| match s {
+                Source::Drain { enemy, odds } => Some((*odds, *enemy)),
+                _ => None,
+            })
+            .collect();
+        drains.sort_by_key(|&(o, e)| (std::cmp::Reverse(o), self.enemy(e).map_or(0, |x| x.level)));
+        if !drains.is_empty() {
+            let mut line = vec![text("A Data Drain of ")];
+            for (k, (odds, e)) in drains.into_iter().enumerate() {
+                if k > 0 {
+                    line.push(text(","));
+                }
+                line.push(self.enemy_link(e));
+                line.push(text(format!("({})", odds.name())));
+            }
+            out.push(line);
+        }
         let idols: Vec<String> = all
             .iter()
             .filter_map(|s| match s {
@@ -315,13 +334,140 @@ impl Codex {
         if !given.is_empty() {
             out.push(Section::lines("Given by", vec![and_links(given)]));
         }
+        let cast: Vec<Piece> = self.enemies_with_skill(id).map(|e| self.enemy_link(e.index)).collect();
+        if !cast.is_empty() {
+            out.push(Section::lines("Cast by", vec![and_links(cast)]));
+        }
         out
     }
 
-    /// An enemy's detail.
+    /// An enemy's detail: what it is, what a Data Drain of it gives, the
+    /// skills it uses and where it appears.
     pub fn enemy_sections(&self, id: u16) -> Vec<Section> {
         let Some(e) = self.enemy(id) else { return Vec::new() };
-        vec![Section::lines("Enemy", vec![vec![text(format!("Level {}", e.level))]])]
+        let mut what = vec![vec![text(format!(
+            "Level {}, {} HP, {} SP{}",
+            e.level,
+            e.hp,
+            e.sp,
+            if e.boss { ", a boss" } else { "" }
+        ))]];
+        if e.protect > 0 {
+            what.push(vec![text(format!("Its protect takes {} to break before a Data Drain", e.protect))]);
+        }
+        // The rows' own experience and gold are 0 for most: a kill's
+        // experience comes from the level difference (expCalcTbl).
+        if e.exp > 0 || e.gold > 0 {
+            what.push(vec![text(format!("Gives {} experience and {} GP", e.exp, e.gold))]);
+        }
+        if !e.stats.is_empty() {
+            let s: Vec<String> = e.stats.iter().map(|(s, n)| format!("{} {n}", s.name())).collect();
+            what.push(vec![text(s.join(", "))]);
+        }
+        let mut out = vec![Section::lines("The enemy", what)];
+        if !e.drains.is_empty() {
+            let mut lines: Vec<Vec<Piece>> =
+                e.drains.iter().map(|&(odds, item)| vec![text(capital(odds.name())), self.item_link(item)]).collect();
+            lines.push(vec![text(match e.boss {
+                true => "A boss always gives this one.",
+                false => "The higher the bracelet's infection, the better the odds; Drain Heart and 2128 Drain do better still.",
+            })]);
+            out.push(Section::lines("Data Drain", lines));
+        }
+        let mut skills: Vec<Vec<Piece>> = Vec::new();
+        if !e.attacks.is_empty() {
+            let names: Vec<String> = e.attacks.iter().map(|t| t.plain()).collect();
+            skills.push(vec![text(format!("Attacks: {}", and(&names)))]);
+        }
+        if !e.magic.is_empty() {
+            let mut line = vec![text("Casts ")];
+            line.extend(and_links(e.magic.iter().map(|&s| self.skill_link(s)).collect()));
+            skills.push(line);
+        }
+        if !skills.is_empty() {
+            out.push(Section::lines("Skills", skills));
+        }
+        let mut seen: Vec<Vec<Piece>> = Vec::new();
+        let mut fields: BTreeMap<piney_data::world::Server, Vec<Element>> = BTreeMap::new();
+        for s in self.seen(id) {
+            match s {
+                crate::sources::Seen::Story { code, places } => {
+                    let story = self.keywords.stories.iter().find(|x| x.code == *code);
+                    let mut line = match story.and_then(|x| Some((x.server?, x.words?))) {
+                        Some((server, words)) => vec![self.area_link(server, words)],
+                        None => vec![text(format!("Story area {code}"))],
+                    };
+                    line.push(text(format!(": {}", places_text(places))));
+                    seen.push(line);
+                }
+                crate::sources::Seen::Fields { server, element } => fields.entry(*server).or_default().push(*element),
+            }
+        }
+        for (server, elements) in fields {
+            let names: Vec<String> = elements.iter().map(|e| e.name().to_string()).collect();
+            seen.insert(
+                0,
+                vec![text(format!(
+                    "In generated areas on the {} with {} fields, by their battle level",
+                    self.server_name(server),
+                    and(&names)
+                ))],
+            );
+        }
+        if !seen.is_empty() {
+            out.push(Section::lines("Where it appears", seen));
+        }
+        out
+    }
+
+    /// A character's detail: class and stats at the start, what each level
+    /// adds, what it wears and carries, what it wants and trades.
+    pub fn member_sections(&self, id: u16) -> Vec<Section> {
+        let Some(m) = self.members.get(usize::from(id)) else { return Vec::new() };
+        let class = m.job.map_or_else(|| "no class".to_string(), |j| j.name().to_string());
+        let mut what = vec![vec![text(format!("{class}, level {}, {} HP, {} SP", m.level, m.hp, m.sp))]];
+        if !m.stats.is_empty() {
+            let s: Vec<String> = m.stats.iter().map(|(s, n)| format!("{} {n}", s.name())).collect();
+            what.push(vec![text(s.join(", "))]);
+        }
+        let mut out = vec![Section::lines("At a new game's start", what)];
+        let mut growth = vec![vec![text(format!("{:+} HP, {:+} SP", m.growth_hp, m.growth_sp))]];
+        if !m.growth.is_empty() {
+            let s: Vec<String> = m.growth.iter().map(|(s, n)| format!("{} {n:+}", s.name())).collect();
+            growth.push(vec![text(s.join(", "))]);
+        }
+        out.push(Section::lines("Each level adds", growth));
+        if !m.equipment.is_empty() {
+            let worn = m.equipment.iter().filter(|&&i| self.item(i).is_some()).map(|&i| self.item_link(i)).collect();
+            out.push(Section::lines("Wears", vec![and_links(worn)]));
+        }
+        let mut carries = Vec::new();
+        let mut trades = Vec::new();
+        let mut wants = Vec::new();
+        for i in &self.items {
+            for s in self.sources(i.id) {
+                match s {
+                    Source::Start { holder: Holder::Member(x), count } if *x == id => {
+                        carries.push(vec![text(format!("{count} x")), self.item_link(i.id)]);
+                    }
+                    Source::Trade { trader: Trader::Member(x) } if *x == id => trades.push(self.item_link(i.id)),
+                    _ => {}
+                }
+            }
+            if self.uses(i.id).iter().any(|u| matches!(u, Use::Gift { member } if *member == id)) {
+                wants.push(self.item_link(i.id));
+            }
+        }
+        if !carries.is_empty() {
+            out.push(Section::lines("Carries", carries));
+        }
+        if !trades.is_empty() {
+            out.push(Section::lines("Offers in trade", vec![and_links(trades)]));
+        }
+        if !wants.is_empty() {
+            out.push(Section::lines("Wants as a gift", vec![and_links(wants)]));
+        }
+        out
     }
 
     /// An area's detail: what it is, its words, its enemies by place, and

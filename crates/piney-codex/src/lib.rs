@@ -12,6 +12,7 @@ pub mod describe;
 pub mod enemies;
 pub mod items;
 pub mod keywords;
+pub mod members;
 pub mod skills;
 pub mod sources;
 pub mod text;
@@ -98,11 +99,11 @@ pub struct Codex {
     /// Every item and piece of equipment, in [`ItemId`]'s order.
     pub items: Vec<Item>,
     pub skills: Vec<Skill>,
+    /// The enemies (`enemyTbl`'s rows) then the bosses.
     pub enemies: Vec<enemies::Enemy>,
+    pub members: Vec<members::Member>,
     pub keywords: keywords::Keywords,
     index: Index,
-    /// `charTbl`'s names, by row.
-    members: Vec<Text>,
     /// `npcTbl`'s names, by the PC's id (the first row of each id).
     pcs: HashMap<u16, Text>,
     /// The towns' names (`townNameTbl`'s second line), by town.
@@ -125,16 +126,24 @@ impl Codex {
             }
         }
         let keywords = keywords::Keywords::of(v);
+        let foes: Vec<enemies::Enemy> = b
+            .enemies
+            .iter()
+            .enumerate()
+            .map(|(i, e)| enemies::Enemy::of_enemy(i, e))
+            .chain(b.bosses.iter().enumerate().map(|(i, x)| enemies::Enemy::of_boss(b.enemies.len() + i, i, x)))
+            .collect();
         let mut index = Index::build(v, b, f, n, &pcs);
         index.story_areas(&keywords);
+        index.enemies(v, &foes, &keywords);
         Codex {
             volume: v,
             items: items::all(b),
             skills: b.skills.iter().enumerate().map(|(i, s)| Skill::of(i, s)).collect(),
-            enemies: b.enemies.iter().enumerate().map(|(i, e)| enemies::Enemy::of(i, e)).collect(),
+            enemies: foes,
+            members: n.chars.iter().enumerate().map(|(i, ch)| members::Member::of(i, ch, b.level_up.get(i))).collect(),
             keywords,
             index,
-            members: n.chars.iter().map(|c| Text::of(c.base.name)).collect(),
             pcs,
             towns: l.card.iter().map(|c| Text::read(c.sub)).collect(),
             servers: l.symbol.iter().map(|s| Text::read(s)).collect(),
@@ -175,6 +184,36 @@ impl Codex {
         self.index.sources.get(&id).map_or(&[], Vec::as_slice)
     }
 
+    /// Where an enemy appears.
+    pub fn seen(&self, enemy: u16) -> &[sources::Seen] {
+        self.index.seen.get(&enemy).map_or(&[], Vec::as_slice)
+    }
+
+    /// The skills whose name has every term of `query`.
+    pub fn search_skills<'a>(&'a self, query: &'a str) -> impl Iterator<Item = &'a Skill> + 'a {
+        let terms = text::terms(query);
+        self.skills.iter().filter(move |s| {
+            let name = s.name.plain().to_lowercase();
+            !s.name.is_empty() && terms.iter().all(|t| name.contains(t.as_str()))
+        })
+    }
+
+    /// The enemies and bosses whose name has every term of `query` (or a
+    /// number term their level).
+    pub fn search_enemies<'a>(&'a self, query: &'a str) -> impl Iterator<Item = &'a enemies::Enemy> + 'a {
+        let terms = text::terms(query);
+        self.enemies.iter().filter(move |e| {
+            let name = e.name.plain().to_lowercase();
+            !e.name.is_empty()
+                && terms.iter().all(|t| name.contains(t.as_str()) || t.parse::<i16>().is_ok_and(|n| n == e.level))
+        })
+    }
+
+    /// The enemies that cast a skill.
+    pub fn enemies_with_skill(&self, skill: u16) -> impl Iterator<Item = &enemies::Enemy> {
+        self.enemies.iter().filter(move |e| e.magic.contains(&skill))
+    }
+
     pub fn uses(&self, id: ItemId) -> &[Use] {
         self.index.uses.get(&id).map_or(&[], Vec::as_slice)
     }
@@ -188,7 +227,7 @@ impl Codex {
     }
 
     pub fn member_name(&self, id: u16) -> String {
-        self.members.get(usize::from(id)).map_or_else(|| format!("member {id}"), Text::plain)
+        self.members.get(usize::from(id)).map_or_else(|| format!("member {id}"), |m| m.name.plain())
     }
 
     /// A walking or trading PC's name (`npcTbl`), or a plain "a PC".
@@ -339,6 +378,31 @@ mod tests {
             let ids = first.map(|i| i.to_string()).join(" ");
             assert_eq!(k.parse_address(&ids), Some(first));
             assert_eq!(k.parse_address("nothing at all"), None);
+        }
+    }
+
+    /// The enemies have their places and Data Drain items (linked back from
+    /// the items), the bosses are there, skills an enemy casts link back,
+    /// Kite is a Twin Blade wearing a twin blade, every detail is worded.
+    #[test]
+    fn enemies_skills_and_characters() {
+        use items::Job;
+        for v in test_volumes() {
+            let c = Codex::of(v);
+            let placed = c.enemies.iter().filter(|e| !e.boss && !c.seen(e.index).is_empty()).count();
+            assert!(placed > 100, "{v:?}: {placed}");
+            let e = c.enemies.iter().find(|e| !e.boss && e.level > 0 && !e.drains.is_empty()).unwrap();
+            let (_, item) = e.drains[0];
+            assert!(c.sources(item).iter().any(|s| matches!(s, Source::Drain { enemy, .. } if *enemy == e.index)));
+            assert!(c.enemies.iter().any(|e| e.boss));
+            assert_eq!(c.members[0].job, Some(Job::TwinBlade));
+            assert!(c.members[0].equipment.iter().any(|i| i.category == Category::Weapon(Job::TwinBlade)));
+            if let Some(e) = c.enemies.iter().find(|e| !e.magic.is_empty()) {
+                assert!(c.enemies_with_skill(e.magic[0]).any(|x| x.index == e.index));
+            }
+            assert!(c.search_skills("").count() > 100);
+            assert!(c.enemies.iter().all(|e| !c.enemy_sections(e.index).is_empty()));
+            assert!(c.members.iter().all(|m| !c.member_sections(m.id).is_empty()));
         }
     }
 

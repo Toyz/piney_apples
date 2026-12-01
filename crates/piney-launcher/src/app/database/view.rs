@@ -15,7 +15,7 @@ use piney_codex::text::{Colour, Text};
 use piney_codex::{Codex, Piece};
 use piney_data::world::Server;
 
-use super::{Browse, MAP, Row, Shown, Tab};
+use super::{Browse, MAP, Row, Tab};
 use crate::app::widgets::{self, OnClick, Segment};
 use crate::app::{Block, Focus, Launcher, Look, Target, panel};
 use crate::theme;
@@ -251,6 +251,9 @@ impl Launcher {
             (Tab::Items, _) => "Search by name, or CAT ID".to_string(),
             (Tab::Keywords, Browse::Words(s)) => format!("Search the {} words", s.letter()),
             (Tab::Keywords, Browse::Stories) => "Search the story areas by number or word".to_string(),
+            (Tab::Skills, _) => "Search the skills by name".to_string(),
+            (Tab::Enemies, _) => "Search the enemies by name or level".to_string(),
+            (Tab::Members, _) => "Search the characters by name".to_string(),
         };
         let text = if self.db.query.is_empty() && !box_lit {
             div().text_color(theme::muted_light()).child(hint)
@@ -283,6 +286,9 @@ impl Launcher {
             (Tab::Items, _) => Some(["CAT ID", "Name", "Price"]),
             (Tab::Keywords, Browse::Words(_)) => None,
             (Tab::Keywords, Browse::Stories) => Some(["Area", "Address", ""]),
+            (Tab::Skills, _) => Some(["", "Skill", "SP"]),
+            (Tab::Enemies, _) => Some(["", "Enemy", "Level"]),
+            (Tab::Members, _) => Some(["", "Character", "Class"]),
         }
     }
 
@@ -308,7 +314,7 @@ impl Launcher {
                 .text_size(px(11.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(theme::muted_light())
-                .child(div().w(px(KEY_W)).flex_none().child(k.to_uppercase()))
+                .when(!k.is_empty(), |d| d.child(div().w(px(KEY_W)).flex_none().child(k.to_uppercase())))
                 .child(div().flex_1().child(n.to_uppercase()))
                 .child(div().flex_none().child(r.to_uppercase()))
         });
@@ -347,6 +353,19 @@ impl Launcher {
                 let s = c.keywords.stories.iter().find(|s| s.code == code)?;
                 let words = s.words.map_or_else(|| "(no address)".to_string(), |w| c.address(w));
                 (Some(format!("{code}")), words, String::new())
+            }
+            Row::Skill(id) => {
+                let s = c.skill(id)?;
+                (None, s.name.plain(), format!("{}", s.sp))
+            }
+            Row::Enemy(id) => {
+                let e = c.enemy(id)?;
+                let note = if e.boss { format!("boss, {}", e.level) } else { format!("{}", e.level) };
+                (None, e.name.plain(), note)
+            }
+            Row::Member(id) => {
+                let m = c.members.get(usize::from(id))?;
+                (None, m.name.plain(), m.job.map_or_else(String::new, |j| j.name().to_string()))
             }
         })
     }
@@ -394,14 +413,26 @@ impl Launcher {
 
     /// The detail's name, the line under it and the game's own lines.
     fn db_head(&self, c: &Codex) -> Option<(String, String, Vec<Text>)> {
-        match (self.db.shown, self.db.tab) {
-            (Shown::Skill(s), _) => c.skill(s).map(|s| (s.name.plain(), "Skill".to_string(), Vec::new())),
-            (Shown::Enemy(e), _) => c.enemy(e).map(|e| (e.name.plain(), "Enemy".to_string(), Vec::new())),
-            _ if self.db.nothing_found() => None,
-            (Shown::Row, Tab::Items) => {
+        if self.db.nothing_found() {
+            return None;
+        }
+        match (self.db.tab, self.db.chosen_row()) {
+            (Tab::Items, _) => {
                 self.db.chosen().map(|i| (i.name.plain(), format!("{}  {}", i.id, i.id.category), i.comment.clone()))
             }
-            (Shown::Row, Tab::Keywords) => self.db.area().map(|a| {
+            (Tab::Skills, Some(Row::Skill(s))) => {
+                c.skill(s).map(|s| (s.name.plain(), format!("{} SP", s.sp), Vec::new()))
+            }
+            (Tab::Enemies, Some(Row::Enemy(e))) => c.enemy(e).map(|e| {
+                let kind = if e.boss { "Boss" } else { "Enemy" };
+                (e.name.plain(), format!("{kind}, level {}", e.level), Vec::new())
+            }),
+            (Tab::Members, Some(Row::Member(m))) => c.members.get(usize::from(m)).map(|m| {
+                let class = m.job.map_or_else(String::new, |j| j.name().to_string());
+                (m.name.plain(), class, Vec::new())
+            }),
+            (Tab::Skills | Tab::Enemies | Tab::Members, _) => None,
+            (Tab::Keywords, _) => self.db.area().map(|a| {
                 let name = a.story.map_or("A generated area".to_string(), |n| format!("Story area {n}"));
                 let sub =
                     format!("{} {} on the {}", c.server_symbol(a.server), c.address(a.words), c.server_name(a.server));
@@ -434,24 +465,11 @@ impl Launcher {
                 .child(self.small_button(Target::DbCopy, "Copy", Look::Secondary, true, cx))
                 .child(div().text_size(px(13.)).text_color(theme::muted_light()).child(note))
         });
-        let back = (self.db.shown != Shown::Row).then(|| {
-            div()
-                .id("db-back")
-                .text_size(px(13.))
-                .text_color(theme::accent_hover())
-                .cursor_pointer()
-                .child("Back")
-                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                    this.db.shown = Shown::Row;
-                    cx.notify();
-                }))
-        });
         div()
             .mt_4()
             .flex()
             .flex_col()
             .gap_2()
-            .children(back)
             .child(
                 div()
                     .flex()

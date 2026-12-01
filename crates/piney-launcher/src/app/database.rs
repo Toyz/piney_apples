@@ -1,5 +1,5 @@
 //! The Database page: a volume's reference as `piney_codex` reads it from
-//! the build, a tab per kind. The volumes and the tabs, each in a row of
+//! the build, a tab per kind (items, keywords, skills, enemies, characters). The volumes and the tabs, each in a row of
 //! its own; on Keywords the server and the address being built (word A, B
 //! and C, as at a Chaos Gate); a search over a list of rows; and the
 //! detail, in sections that fold, every item, skill, enemy and area it
@@ -28,15 +28,21 @@ use super::{Block, Focus, Launcher, Target, Tone, banner};
 pub enum Tab {
     Items,
     Keywords,
+    Skills,
+    Enemies,
+    Members,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 2] = [Tab::Items, Tab::Keywords];
+    pub const ALL: [Tab; 5] = [Tab::Items, Tab::Keywords, Tab::Skills, Tab::Enemies, Tab::Members];
 
     pub fn title(self) -> &'static str {
         match self {
             Tab::Items => "Items",
             Tab::Keywords => "Keywords",
+            Tab::Skills => "Skills",
+            Tab::Enemies => "Enemies",
+            Tab::Members => "Characters",
         }
     }
 }
@@ -55,14 +61,9 @@ pub enum Row {
     Item(ItemId),
     Word(i32),
     Story(i32),
-}
-
-/// What the detail shows: the chosen row, or what one of its links opened.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Shown {
-    Row,
     Skill(u16),
     Enemy(u16),
+    Member(u16),
 }
 
 /// The area the keywords' address makes, and its field's map.
@@ -94,7 +95,6 @@ pub struct Database {
     /// The rows the filter and search leave, in the codex's order.
     rows: Vec<Row>,
     pub selected: usize,
-    pub shown: Shown,
     /// The detail's sections folded, by title.
     pub folded: HashSet<&'static str>,
     pub list: UniformListScrollHandle,
@@ -118,7 +118,6 @@ impl Default for Database {
             query: String::new(),
             rows: Vec::new(),
             selected: 0,
-            shown: Shown::Row,
             folded: HashSet::new(),
             list: UniformListScrollHandle::new(),
             detail_scroll: ScrollHandle::new(),
@@ -145,7 +144,6 @@ impl Database {
             self.address = None;
         }
         self.volume = Some(v);
-        self.shown = Shown::Row;
         if !self.loaded.contains_key(&v) && self.loading.as_ref().is_none_or(|(l, _)| *l != v) {
             let (tx, rx) = channel();
             std::thread::spawn(move || {
@@ -223,7 +221,6 @@ impl Database {
     /// Row `k` chosen.
     pub fn choose(&mut self, k: usize) {
         self.selected = k;
-        self.shown = Shown::Row;
         self.detail_scroll.scroll_to_item(0);
         let Some(c) = self.codex() else { return };
         let address = match self.rows.get(k) {
@@ -283,7 +280,6 @@ impl Database {
         }
         self.seed = seed;
         self.address = Some(pick);
-        self.shown = Shown::Row;
         self.remake();
     }
 
@@ -292,7 +288,6 @@ impl Database {
             self.tab = tab;
             self.query.clear();
             self.selected = 0;
-            self.shown = Shown::Row;
             self.refilter();
         }
     }
@@ -313,33 +308,35 @@ impl Database {
     }
 
     /// A link followed: an item's row chosen on the Items tab (its search
-    /// and category cleared when they hide it), a skill or enemy shown, an
+    /// and category cleared when they hide it), a skill or enemy chosen on its tab, an
     /// area's address taken on the Keywords tab.
     pub fn follow(&mut self, link: Link) {
         self.detail_scroll.scroll_to_item(0);
         match link {
-            Link::Item(id) => {
-                self.set_tab(Tab::Items);
-                if !self.rows.contains(&Row::Item(id)) {
-                    self.query.clear();
-                    self.category = None;
-                    self.refilter();
-                }
-                if let Some(k) = self.rows.iter().position(|&r| r == Row::Item(id)) {
-                    self.selected = k;
-                    self.list.scroll_to_item(k, gpui::ScrollStrategy::Center);
-                }
-                self.shown = Shown::Row;
-            }
-            Link::Skill(s) => self.shown = Shown::Skill(s),
-            Link::Enemy(e) => self.shown = Shown::Enemy(e),
+            Link::Item(id) => self.select(Tab::Items, Row::Item(id)),
+            Link::Skill(s) => self.select(Tab::Skills, Row::Skill(s)),
+            Link::Enemy(e) => self.select(Tab::Enemies, Row::Enemy(e)),
             Link::Area(server, words) => {
                 self.set_tab(Tab::Keywords);
                 self.server = server;
                 self.address = Some(words);
-                self.shown = Shown::Row;
                 self.refilter();
             }
+        }
+    }
+
+    /// Row `row` of tab `tab` chosen, its search and category cleared
+    /// when they hide it.
+    fn select(&mut self, tab: Tab, row: Row) {
+        self.set_tab(tab);
+        if !self.rows.contains(&row) {
+            self.query.clear();
+            self.category = None;
+            self.refilter();
+        }
+        if let Some(k) = self.rows.iter().position(|&r| r == row) {
+            self.selected = k;
+            self.list.scroll_to_item(k, gpui::ScrollStrategy::Center);
         }
     }
 
@@ -351,12 +348,16 @@ impl Database {
     /// The detail's sections, the map's among the area's.
     pub fn sections(&self) -> Vec<Section> {
         let Some(c) = self.codex() else { return Vec::new() };
-        match (self.shown, self.tab) {
-            (Shown::Skill(s), _) => c.skill_sections(s),
-            (Shown::Enemy(e), _) => c.enemy_sections(e),
-            _ if self.nothing_found() => Vec::new(),
-            (Shown::Row, Tab::Items) => self.chosen().map(|i| c.item_sections(i)).unwrap_or_default(),
-            (Shown::Row, Tab::Keywords) => {
+        if self.nothing_found() {
+            return Vec::new();
+        }
+        match (self.tab, self.chosen_row()) {
+            (Tab::Items, _) => self.chosen().map(|i| c.item_sections(i)).unwrap_or_default(),
+            (Tab::Skills, Some(Row::Skill(s))) => c.skill_sections(s),
+            (Tab::Enemies, Some(Row::Enemy(e))) => c.enemy_sections(e),
+            (Tab::Members, Some(Row::Member(m))) => c.member_sections(m),
+            (Tab::Skills | Tab::Enemies | Tab::Members, _) => Vec::new(),
+            (Tab::Keywords, _) => {
                 let Some(a) = self.area() else { return Vec::new() };
                 let mut s = c.area_sections(a);
                 if self.made.as_ref().is_some_and(|m| m.map.is_some()) {
@@ -398,7 +399,7 @@ impl Database {
 
     /// The console line the detail offers, with what to say of it.
     pub fn console(&self) -> Option<(String, String)> {
-        if self.shown != Shown::Row || self.nothing_found() {
+        if self.nothing_found() {
             return None;
         }
         match self.tab {
@@ -411,6 +412,7 @@ impl Database {
                 let note = format!("Type it in the game's console in {town}, a {} town", c.server_name(a.server));
                 Some((a.console(&c.keywords.words), note))
             }
+            Tab::Skills | Tab::Enemies | Tab::Members => None,
         }
     }
 }
@@ -440,6 +442,11 @@ fn rows(c: &Codex, tab: Tab, category: Option<Category>, browse: Browse, server:
     };
     match (tab, browse) {
         (Tab::Items, _) => c.search(query, category).map(|i| Row::Item(i.id)).collect(),
+        (Tab::Skills, _) => c.search_skills(query).map(|s| Row::Skill(s.id)).collect(),
+        (Tab::Enemies, _) => c.search_enemies(query).map(|e| Row::Enemy(e.index)).collect(),
+        (Tab::Members, _) => {
+            c.members.iter().filter(|m| all(&m.name.plain(), None)).map(|m| Row::Member(m.id)).collect()
+        }
         (Tab::Keywords, Browse::Words(slot)) => c
             .keywords
             .words
@@ -632,10 +639,6 @@ impl Launcher {
             (Target::DbList, A::Up) => self.focus = Focus::On(Target::DbSearch),
             (Target::DbCategory, A::Left | A::Right) => self.db.step_category(a == A::Right),
             (Target::DbList | Target::DbSearch, A::Back) if self.db.picking => self.db_close_picker(),
-            (_, A::Back) if self.db.shown != Shown::Row => {
-                self.db.shown = Shown::Row;
-                self.focus = Focus::On(Target::DbList);
-            }
             _ => return false,
         }
         true
@@ -726,14 +729,22 @@ mod tests {
         let item = db.chosen().unwrap().id;
         let skill = db.links().into_iter().find(|l| matches!(l, Link::Skill(_))).unwrap();
         db.follow(skill);
-        assert!(matches!(db.shown, Shown::Skill(_)));
+        assert_eq!(db.tab, Tab::Skills);
+        assert_eq!(
+            db.chosen_row().map(|r| Link::Skill(match r {
+                Row::Skill(s) => s,
+                _ => u16::MAX,
+            })),
+            Some(skill)
+        );
         assert!(db.links().contains(&Link::Item(item)));
+        db.follow(Link::Item(item));
         db.query = "no item is called this".into();
         db.refilter();
         assert!(db.rows().is_empty());
         db.follow(Link::Item(item));
         assert_eq!(db.chosen().map(|i| i.id), Some(item));
-        assert!(db.query.is_empty() && db.shown == Shown::Row);
+        assert!(db.query.is_empty());
         let before = db.links().len();
         let sections = db.sections();
         let i = sections.iter().position(|s| !s.links().is_empty()).unwrap();

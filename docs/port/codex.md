@@ -2,8 +2,8 @@
 title: piney-codex, the player's reference
 status: partial
 volumes: all
-covers: crates/piney-codex (Codex, items, keywords, enemies, skills, sources, describe, text), the console's items and gate, piney_data::area::field_attr, piney_data::field::skies, piney_battle::param::job_weapon, piney_battle::item::stock_end, piney_battle::item::npc_trade_row
-worklog: 624, 625
+covers: crates/piney-codex (Codex, items, keywords, enemies, members, skills, sources, describe, text), the console's items and gate, piney_data::area::field_attr, piney_data::field::skies, piney_battle::param::job_weapon, piney_battle::item::stock_end, piney_battle::item::npc_trade_row
+worklog: 624, 625, 626
 ---
 
 # piney-codex, the player's reference
@@ -121,6 +121,35 @@ with ids where a text is held twice.
 Each story area's lists, at each place, are in the items' index as
 `Source::StoryArea`, linked to the area.
 
+## Enemies, skills and characters
+
+`Codex::enemies` is `enemyTbl`'s rows (an enemy's index is its row, as the
+area lists name it) then `bossTbl`'s, each with its level, HP, SP, protect
+(`maxPP`, broken before a Data Drain), the non-zero battle abilities,
+elements and tolerances, its attacks' and skills' names
+(`EnemySkillParam`), the two spells it casts (`mag0`, `mag1`, `skillTbl`
+ids) and its Data Drain items (`item[3]`). `piney_battle::drain` picks
+among those by a roll of `rand() % 100` plus half the bracelet's infection
+(plus 60 for 2128 Drain and Drain Heart): the target aimed at gives
+`item[0]` below 50, `item[1]` from 50, `item[2]` from 96 (common,
+uncommon, rare); a boss always `item[0]`. The game gives code 0 as the item
+it codes (category 0 row 0); a code below 0 is none. The rows' own
+experience and gold are mostly 0 (a kill's experience is `expCalcTbl`'s by
+the level difference), and are said only where set.
+
+Where an enemy appears (`Codex::seen`): each story area's places, from its
+own area, and each server's lists by element (`ccEnemyListInfo` types 0-5)
+that hold it, which generated areas on that server draw from by their
+level. Each enemy's Data Drain items are in the items' index
+(`Source::Drain`), and each skill's casters are found from the enemies
+(`enemies_with_skill`).
+
+`Codex::members` is `charTbl` (0 Kite): class (`job`, which the game's
+party menu names by `statusClassStr[job]`, the order of `Job`), level, HP,
+SP, stats, what it wears (head, body, hands, legs, then its class's
+weapon), and what each level adds (`LevelUpParamTbl`); its starting items,
+trade offers and wanted gifts come from the items' index.
+
 ## Wording
 
 `describe` words each detail for players as `Section`s of `Part`s: lines
@@ -166,8 +195,7 @@ is built at the first `items` from the tables the game has loaded.
 
 ## Unknown
 
-- Items given by events (the scripts' `AddItem`), by enemies and Data
-  Drain, by the random equipment a town's walking PCs add to their offers
+- Items given by events (the scripts' `AddItem`), by the random equipment a town's walking PCs add to their offers
   (`SetTradeItemTown`, from Kite's own gear) and by the Book of 1000's
   rewards are not listed: they are not in these tables.
 - Which town each walking or trading PC stands in is not in these tables;
