@@ -415,6 +415,51 @@ pub fn flag71(save: &crate::save::SaveData) -> bool {
     save.u8(0x5bc7) & 0x40 != 0
 }
 
+/// `WORLD_MAN::GetFieldAttrb()` (main 0x001a3830): the enemy list type
+/// (and the element the gate's screen shows, 0-5 in `ccAttribute`'s
+/// order) by field type and weather (`docs/engine/area-words.md`,
+/// `FIELD_ATTRIB`).
+pub fn field_attr(field_type: i32, weather: i32) -> i32 {
+    match field_type {
+        0..=3 => 2,
+        4 => {
+            if weather < 6 {
+                3
+            } else {
+                4
+            }
+        }
+        5 | 6 => 1,
+        7 => 0,
+        8 => {
+            if weather < 6 {
+                5
+            } else {
+                4
+            }
+        }
+        9 => {
+            if weather < 4 {
+                3
+            } else if weather < 6 {
+                1
+            } else {
+                4
+            }
+        }
+        10 => {
+            if weather < 4 {
+                3
+            } else if weather < 6 {
+                5
+            } else {
+                4
+            }
+        }
+        _ => 2,
+    }
+}
+
 /// `clamp(fieldType, weather)`: the jump tables at 0x003555c0 and
 /// 0x003555f0.
 pub fn clamp_weather(field_type: i32, weather: i32) -> i32 {

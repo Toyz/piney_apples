@@ -527,37 +527,7 @@ impl WorldMan {
     /// and weather, as `docs/engine/area-words.md`'s `FIELD_ATTRIB` gives it
     /// (the function run over every input).
     pub fn field_attr(&self) -> i32 {
-        let w = self.weather;
-        match self.field_type {
-            0..=3 => 2,
-            4 => {
-                if w <= 5 {
-                    3
-                } else {
-                    4
-                }
-            }
-            5 | 6 => 1,
-            7 => 0,
-            8 => {
-                if w <= 5 {
-                    5
-                } else {
-                    4
-                }
-            }
-            9 => match w {
-                0..=3 => 3,
-                4 | 5 => 1,
-                _ => 4,
-            },
-            10 => match w {
-                0..=3 => 3,
-                4 | 5 => 5,
-                _ => 4,
-            },
-            _ => 0,
-        }
+        piney_data::area::field_attr(self.field_type as i32, self.weather as i32)
     }
 
     /// What `ccRegisterDifficultyEnemy()` (main 0x001b7020) reads in the

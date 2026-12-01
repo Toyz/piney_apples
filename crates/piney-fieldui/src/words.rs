@@ -295,48 +295,7 @@ fn merge(dst: &mut Word, src: &Word) {
     }
 }
 
-/// `WORLD_MAN::GetFieldAttrb()` (main 0x001a3830): the enemy list type
-/// (and the element the menu shows) by field type and weather.
-pub fn field_attr(field_type: i32, weather: i32) -> i32 {
-    match field_type {
-        0..=3 => 2,
-        4 => {
-            if weather < 6 {
-                3
-            } else {
-                4
-            }
-        }
-        5 | 6 => 1,
-        7 => 0,
-        8 => {
-            if weather < 6 {
-                5
-            } else {
-                4
-            }
-        }
-        9 => {
-            if weather < 4 {
-                3
-            } else if weather < 6 {
-                1
-            } else {
-                4
-            }
-        }
-        10 => {
-            if weather < 4 {
-                3
-            } else if weather < 6 {
-                5
-            } else {
-                4
-            }
-        }
-        _ => 2,
-    }
-}
+pub use piney_data::area::field_attr;
 
 impl Words {
     /// `ccAnalyzeEnemyList(server, type, rank)` (INF gcmn 0x0042f290;

@@ -31,8 +31,11 @@ impl Shop {
     }
 }
 
-/// An area's item list (`AreaItem`'s kinds, `piney_battle::exp::AreaList`):
-/// by server and the field's element, or by server alone.
+/// An area's item list (`AreaItem`'s kinds, `piney_battle::exp::AreaList`),
+/// by server and the field's element or by server alone: a treasure box's
+/// (`ItemBoxMenu`; the trapped list for a trapped box or one in eight), a
+/// set-off trap box's (`TrapBoxMenu`), an item object's (`ItemObjMenu`), a
+/// Gott statue's first item and its other two (`ItemIdolMenu`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum AreaList {
     Box,
@@ -50,11 +53,11 @@ impl AreaList {
     pub fn name(self) -> &'static str {
         match self {
             AreaList::Box => "treasure box",
-            AreaList::DangerBox => "danger box",
-            AreaList::SukaBox => "suka box",
-            AreaList::Area => "area item",
-            AreaList::Idol => "idol",
-            AreaList::IdolSub => "idol (second list)",
+            AreaList::DangerBox => "trapped treasure box",
+            AreaList::SukaBox => "set-off trap box",
+            AreaList::Area => "item on the ground",
+            AreaList::Idol => "Gott statue",
+            AreaList::IdolSub => "Gott statue's second and third",
         }
     }
 
@@ -97,6 +100,9 @@ pub enum Source {
     Start { holder: Holder, count: i8 },
     /// Offered in trade (the lists a new game and each town start from).
     Trade { trader: Trader },
+    /// A story area's list can give it there (its fixed item level,
+    /// `AreaItem`).
+    StoryArea { code: i32, list: AreaList, place: crate::keywords::Place },
     /// A trading PC (id 66 on, `tpcTradeList`) gives it for these.
     TownTrade { pc: u16, wants: Vec<(ItemId, i8)> },
 }
@@ -151,6 +157,19 @@ impl Index {
             ix.use_(Some(id), Use::Food(*food));
         }
         ix
+    }
+
+    /// The story areas' lists, each place's items (their addresses' own
+    /// areas, on their servers).
+    pub(crate) fn story_areas(&mut self, k: &crate::keywords::Keywords) {
+        for s in &k.stories {
+            let Some(area) = k.story_area(s.code) else { continue };
+            for (list, place, items) in &area.items {
+                for &id in items {
+                    self.source(Some(id), Source::StoryArea { code: s.code, list: *list, place: *place });
+                }
+            }
+        }
     }
 
     fn source(&mut self, id: Option<ItemId>, s: Source) {

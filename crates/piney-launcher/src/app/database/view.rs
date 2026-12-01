@@ -1,0 +1,612 @@
+//! The Database page drawn, in the look of Settings: the tabs under the
+//! title, the volume (and on Keywords the server) as segmented controls on
+//! one line, the keywords' address as one large line of three slots, the
+//! search and the list (a `uniform_list`, so only the rows in view are laid
+//! out), then the chosen row's heading and its sections, each a block of
+//! the page with Settings' heading over it. Links are chips a name never
+//! breaks across; where things are, place by place, is a table.
+
+use std::ops::Range;
+
+use gpui::{AnyElement, ClickEvent, Context, FontWeight, SharedString, div, img, prelude::*, px, uniform_list};
+use piney_codex::describe::{Part, Table};
+use piney_codex::keywords::{self as kw, Slot};
+use piney_codex::text::{Colour, Text};
+use piney_codex::{Codex, Piece};
+use piney_data::world::Server;
+
+use super::{Browse, MAP, Row, Shown, Tab};
+use crate::app::widgets::{self, OnClick, Segment};
+use crate::app::{Block, Focus, Launcher, Look, Target, panel};
+use crate::theme;
+
+/// The list's height: the items', and a keyword position's under the
+/// address.
+const LIST_H: f32 = 300.;
+const PICK_H: f32 = 240.;
+/// A row of the list.
+const ROW_H: f32 = 30.;
+/// A row's first column.
+const KEY_W: f32 = 64.;
+/// A table's place column.
+const MARK_W: f32 = 44.;
+
+/// The target of the detail's `k`th link.
+pub fn link_target(k: usize) -> Target {
+    Target::DbLink(k.min(usize::from(u8::MAX)) as u8)
+}
+
+/// A game text colour on the page.
+fn colour(c: Option<Colour>) -> gpui::Rgba {
+    match c {
+        None => theme::ink_light(),
+        Some(Colour::Yellow) => theme::focus(),
+        Some(Colour::Red) => theme::bad(),
+        Some(Colour::Green) => theme::good(),
+        Some(Colour::Blue) => theme::accent_hover(),
+    }
+}
+
+/// A line of the game's text with its colours, wrapping at its spaces.
+fn game_line(t: &Text) -> AnyElement {
+    let words = t.spans().iter().flat_map(|s| {
+        let c = colour(s.colour);
+        s.text.split(' ').filter(|w| !w.is_empty()).map(move |w| div().text_color(c).child(w.to_string()))
+    });
+    div().flex().flex_wrap().gap_x_1().min_h(px(18.)).children(words).into_any_element()
+}
+
+/// A colour of the map as GPUI's.
+fn rgb3(c: [u8; 3]) -> gpui::Rgba {
+    gpui::rgb(u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2]))
+}
+
+impl Launcher {
+    pub(in crate::app) fn database_view(&self, b: Block, cx: &mut Context<Self>) -> AnyElement {
+        match b {
+            Block::DbNote => self.db_note(),
+            Block::DbTabs => self.db_tabs_view(cx),
+            Block::DbHeader => self.db_header_view(cx),
+            Block::DbAddress => self.db_address_view(cx),
+            Block::DbFilter => self.db_filter_view(cx),
+            Block::DbList => self.db_list_view(cx),
+            Block::DbHead => self.db_head_view(cx),
+            Block::DbSection(i) => self.db_section_view(usize::from(i), cx),
+            _ => div().into_any_element(),
+        }
+    }
+
+    fn db_note(&self) -> AnyElement {
+        div()
+            .text_size(px(14.))
+            .text_color(theme::muted_light())
+            .child(
+                "Nothing is built yet. Add your discs on the Library page: the database reads the items, keywords and the rest from the build.",
+            )
+            .into_any_element()
+    }
+
+    /// A segment for target `t`, clicked as the pad chooses it.
+    fn db_segment(&self, t: Target, label: impl Into<SharedString>, chosen: bool, cx: &mut Context<Self>) -> Segment {
+        let on: OnClick =
+            Box::new(cx.listener(move |this, _: &ClickEvent, window, cx| this.activate(t, false, window, cx)));
+        Segment {
+            id: SharedString::from(format!("{t:?}")),
+            label: label.into(),
+            chosen,
+            lit: self.lit(t),
+            on: Some(on),
+        }
+    }
+
+    fn db_tabs_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let tabs = Tab::ALL.map(|t| self.db_segment(Target::DbTab(t), t.title(), self.db.tab == t, cx));
+        widgets::tabs(tabs.into_iter().collect()).into_any_element()
+    }
+
+    /// The volume, and on Keywords the server, on one line.
+    fn db_header_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let volumes = self
+            .db_volumes()
+            .into_iter()
+            .map(|v| self.db_segment(Target::DbVolume(v), v.name(), self.db.volume == Some(v), cx))
+            .collect();
+        let servers = (self.db.tab == Tab::Keywords).then(|| self.db.codex()).flatten().map(|c| {
+            let parts =
+                Server::ALL.map(|s| self.db_segment(Target::DbServer(s), c.server_name(s), self.db.server == s, cx));
+            widgets::segmented(parts.into_iter().collect())
+        });
+        let n = self.db.rows().len();
+        let count = (self.db.tab == Tab::Items && self.db.codex().is_some())
+            .then(|| div().text_size(px(13.)).text_color(theme::muted_light()).child(format!("{n} rows")));
+        div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap_4()
+            .child(widgets::segmented(volumes))
+            .children(servers)
+            .children(count)
+            .into_any_element()
+    }
+
+    /// The address, the page's hero: the server's symbol and three slots,
+    /// a word each, as a Chaos Gate shows it; Random and Story areas.
+    fn db_address_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let Some(c) = self.db.codex() else { return div().into_any_element() };
+        let address = self.db.current_address().unwrap_or_default();
+        let slots: Vec<AnyElement> = Slot::ALL
+            .into_iter()
+            .map(|slot| {
+                let t = Target::DbPick(slot);
+                let word = c.keywords.word(address[slot as usize]).map(|w| w.text.plain()).unwrap_or_default();
+                let open = self.db.picking && self.db.browse == Browse::Words(slot);
+                div()
+                    .id(SharedString::from(format!("{t:?}")))
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .px_2()
+                    .pt_1()
+                    .rounded_md()
+                    .border_2()
+                    .border_color(if self.lit(t) { theme::focus() } else { theme::clear() })
+                    .when(open, |d| d.bg(theme::hover()))
+                    .cursor_pointer()
+                    .hover(|d| d.bg(theme::hover()))
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .text_color(theme::muted_light())
+                            .child(format!("WORD {}", slot.letter())),
+                    )
+                    .child(div().text_size(px(26.)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().child(word))
+                    .child(div().h(px(2.)).rounded_full().bg(if open { theme::accent() } else { theme::clear() }))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.activate(t, false, window, cx)))
+                    .into_any_element()
+            })
+            .collect();
+        let stories_open = self.db.picking && self.db.browse == Browse::Stories;
+        panel()
+            .px_5()
+            .py_4()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(div().flex().items_center().justify_between().child(widgets::heading("Chaos Gate address")).child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(self.small_button(Target::DbRandom, "Random", Look::Secondary, true, cx))
+                    .child(self.small_button(
+                        Target::DbStories,
+                        if stories_open { "Close story areas" } else { "Story areas" },
+                        Look::Secondary,
+                        true,
+                        cx,
+                    )),
+            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_end()
+                    .gap_2()
+                    .child(
+                        div()
+                            .px_1()
+                            .pb_2()
+                            .text_size(px(26.))
+                            .text_color(theme::muted_light())
+                            .child(c.server_symbol(self.db.server)),
+                    )
+                    .children(slots),
+            )
+            .child(div().text_size(px(13.)).text_color(theme::muted_light()).child(
+                "Choose a word to change it: its list opens below. The area the three words make on this server shows under the address.",
+            ))
+            .into_any_element()
+    }
+
+    /// A box with `<` and `>` round the category; a click on either steps it.
+    fn db_stepper(&self, t: Target, label: String, width: f32, cx: &mut Context<Self>) -> AnyElement {
+        let step = |id: String, mark: &'static str, forward: bool, cx: &mut Context<Self>| {
+            div()
+                .id(SharedString::from(id))
+                .px_2()
+                .cursor_pointer()
+                .text_color(theme::muted_light())
+                .hover(|s| s.text_color(theme::ink_light()))
+                .child(mark)
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.show_focus = false;
+                    this.focus = Focus::On(t);
+                    this.db.step_category(forward);
+                    cx.notify();
+                }))
+        };
+        div()
+            .flex()
+            .items_center()
+            .w(px(width))
+            .flex_none()
+            .py_1()
+            .rounded_md()
+            .border_1()
+            .border_color(if self.lit(t) { theme::focus() } else { theme::line_strong() })
+            .child(step(format!("{t:?}-prev"), "<", false, cx))
+            .child(div().flex_1().text_center().text_size(px(14.)).truncate().child(label))
+            .child(step(format!("{t:?}-next"), ">", true, cx))
+            .into_any_element()
+    }
+
+    fn db_filter_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let category = (self.db.tab == Tab::Items).then(|| {
+            let label = self.db.category.map_or("All categories".to_string(), |c| format!("{} {c}", c.number()));
+            self.db_stepper(Target::DbCategory, label, 230., cx)
+        });
+        let box_lit = self.lit(Target::DbSearch) || self.focus == Focus::On(Target::DbSearch);
+        let hint = match (self.db.tab, self.db.browse) {
+            (Tab::Items, _) => "Search by name, or CAT ID".to_string(),
+            (Tab::Keywords, Browse::Words(s)) => format!("Search the {} words", s.letter()),
+            (Tab::Keywords, Browse::Stories) => "Search the story areas by number or word".to_string(),
+        };
+        let text = if self.db.query.is_empty() && !box_lit {
+            div().text_color(theme::muted_light()).child(hint)
+        } else {
+            div().child(format!("{}{}", self.db.query, if box_lit { "|" } else { "" }))
+        };
+        let search = div()
+            .id("db-search")
+            .flex_1()
+            .min_w_0()
+            .px_3()
+            .py_1()
+            .rounded_md()
+            .border_1()
+            .border_color(if box_lit { theme::focus() } else { theme::line_strong() })
+            .bg(theme::tile())
+            .text_size(px(14.))
+            .cursor_text()
+            .child(text)
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                this.focus = Focus::On(Target::DbSearch);
+                cx.notify();
+            }));
+        div().flex().items_center().gap_2().children(category).child(search).into_any_element()
+    }
+
+    /// The list's column heads (none for one position's words).
+    fn db_heads(&self) -> Option<[&'static str; 3]> {
+        match (self.db.tab, self.db.browse) {
+            (Tab::Items, _) => Some(["CAT ID", "Name", "Price"]),
+            (Tab::Keywords, Browse::Words(_)) => None,
+            (Tab::Keywords, Browse::Stories) => Some(["Area", "Address", ""]),
+        }
+    }
+
+    fn db_list_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let Some(v) = self.db.volume else { return div().into_any_element() };
+        if self.db.is_loading() {
+            return div()
+                .text_color(theme::muted_light())
+                .child(format!("Reading {}'s tables...", v.name()))
+                .into_any_element();
+        }
+        if let Some(e) = self.db.failed() {
+            let e = format!("{}'s tables could not be read: {e}", v.name());
+            return div().text_color(theme::bad()).child(e).into_any_element();
+        }
+        let heads = self.db_heads().map(|[k, n, r]| {
+            div()
+                .flex()
+                .gap_3()
+                .px_3()
+                .pt_2()
+                .pb_1()
+                .text_size(px(11.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(theme::muted_light())
+                .child(div().w(px(KEY_W)).flex_none().child(k.to_uppercase()))
+                .child(div().flex_1().child(n.to_uppercase()))
+                .child(div().flex_none().child(r.to_uppercase()))
+        });
+        let body = if self.db.rows().is_empty() {
+            let say = if self.db.query.trim().is_empty() {
+                "Nothing here.".to_string()
+            } else {
+                format!("No rows match \"{}\".", self.db.query.trim())
+            };
+            div().px_3().py_3().text_size(px(14.)).text_color(theme::muted_light()).child(say).into_any_element()
+        } else {
+            uniform_list(
+                "db-rows",
+                self.db.rows().len(),
+                cx.processor(|this, range: Range<usize>, _window, cx| this.db_rows(range, cx)),
+            )
+            .track_scroll(self.db.list.clone())
+            .flex_1()
+            .into_any_element()
+        };
+        let h = if self.db.tab == Tab::Keywords { PICK_H } else { LIST_H };
+        panel().h(px(h)).flex_none().flex().flex_col().py_1().children(heads).child(body).into_any_element()
+    }
+
+    /// A row's columns: its key (none for a keyword), its name, its note.
+    fn db_row_text(&self, c: &Codex, row: Row) -> Option<(Option<String>, String, String)> {
+        Some(match row {
+            Row::Item(id) => {
+                let item = c.item(id)?;
+                let name = item.name.plain();
+                let name = if name.trim().is_empty() { "(no name)".to_string() } else { name };
+                (Some(id.to_string()), name, format!("{} GP", item.price))
+            }
+            Row::Word(id) => (None, c.keywords.word(id)?.text.plain(), String::new()),
+            Row::Story(code) => {
+                let s = c.keywords.stories.iter().find(|s| s.code == code)?;
+                let words = s.words.map_or_else(|| "(no address)".to_string(), |w| c.address(w));
+                (Some(format!("{code}")), words, String::new())
+            }
+        })
+    }
+
+    /// The list's rows in `range`; the chosen one filled, and rimmed while
+    /// the pad's focus is in the list.
+    fn db_rows(&mut self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let Some(c) = self.db.codex() else { return Vec::new() };
+        let lit = self.lit(Target::DbList);
+        range
+            .filter_map(|k| {
+                let (key, name, note) = self.db_row_text(c, *self.db.rows().get(k)?)?;
+                let chosen = k == self.db.selected;
+                let quiet = if chosen { theme::ink_light() } else { theme::muted_light() };
+                Some(
+                    div()
+                        .id(SharedString::from(format!("db-row-{k}")))
+                        .w_full()
+                        .h(px(ROW_H))
+                        .flex()
+                        .items_center()
+                        .gap_3()
+                        .px_3()
+                        .rounded_md()
+                        .cursor_pointer()
+                        .border_2()
+                        .border_color(if chosen && lit { theme::focus() } else { theme::clear() })
+                        .when(chosen, |d| d.bg(theme::accent()))
+                        .when(!chosen, |d| d.hover(|s| s.bg(theme::hover())))
+                        .children(
+                            key.map(|k| div().w(px(KEY_W)).flex_none().text_size(px(13.)).text_color(quiet).child(k)),
+                        )
+                        .child(div().flex_1().min_w_0().truncate().text_size(px(14.)).child(name))
+                        .child(div().flex_none().text_size(px(13.)).text_color(quiet).child(note))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                            this.show_focus = false;
+                            this.db.selected = k;
+                            this.activate(Target::DbList, false, window, cx);
+                        }))
+                        .into_any_element(),
+                )
+            })
+            .collect()
+    }
+
+    /// The detail's name, the line under it and the game's own lines.
+    fn db_head(&self, c: &Codex) -> Option<(String, String, Vec<Text>)> {
+        match (self.db.shown, self.db.tab) {
+            (Shown::Skill(s), _) => c.skill(s).map(|s| (s.name.plain(), "Skill".to_string(), Vec::new())),
+            (Shown::Enemy(e), _) => c.enemy(e).map(|e| (e.name.plain(), "Enemy".to_string(), Vec::new())),
+            _ if self.db.nothing_found() => None,
+            (Shown::Row, Tab::Items) => {
+                self.db.chosen().map(|i| (i.name.plain(), format!("{}  {}", i.id, i.id.category), i.comment.clone()))
+            }
+            (Shown::Row, Tab::Keywords) => self.db.area().map(|a| {
+                let name = a.story.map_or("A generated area".to_string(), |n| format!("Story area {n}"));
+                let sub =
+                    format!("{} {} on the {}", c.server_symbol(a.server), c.address(a.words), c.server_name(a.server));
+                (name, sub, Vec::new())
+            }),
+        }
+    }
+
+    /// The chosen row's heading: its name, the console line and Copy, its
+    /// own lines.
+    fn db_head_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let Some(c) = self.db.codex() else { return div().into_any_element() };
+        let Some((name, sub, comment)) = self.db_head(c) else {
+            let say = if self.db.nothing_found() { "Nothing matches the search." } else { "Choose a row." };
+            return div().mt_4().text_color(theme::muted_light()).child(say).into_any_element();
+        };
+        let console = self.db.console().map(|(line, note)| {
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap_3()
+                .child(
+                    div()
+                        .text_size(px(15.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(theme::accent_hover())
+                        .child(line),
+                )
+                .child(self.small_button(Target::DbCopy, "Copy", Look::Secondary, true, cx))
+                .child(div().text_size(px(13.)).text_color(theme::muted_light()).child(note))
+        });
+        let back = (self.db.shown != Shown::Row).then(|| {
+            div()
+                .id("db-back")
+                .text_size(px(13.))
+                .text_color(theme::accent_hover())
+                .cursor_pointer()
+                .child("Back")
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.db.shown = Shown::Row;
+                    cx.notify();
+                }))
+        });
+        div()
+            .mt_4()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .children(back)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(div().text_size(px(24.)).font_weight(FontWeight::SEMIBOLD).child(name))
+                    .child(div().text_size(px(14.)).text_color(theme::muted_light()).child(sub)),
+            )
+            .children(console)
+            .children(
+                (!comment.is_empty())
+                    .then(|| div().flex().flex_col().text_size(px(14.)).children(comment.iter().map(game_line))),
+            )
+            .into_any_element()
+    }
+
+    /// Section `i`: Settings' heading with Hide or Show, then its parts on
+    /// a panel.
+    fn db_section_view(&self, i: usize, cx: &mut Context<Self>) -> AnyElement {
+        let sections = self.db.sections();
+        let Some(s) = sections.get(i) else { return div().into_any_element() };
+        let t = Target::DbSection(i.min(usize::from(u8::MAX)) as u8);
+        let folded = self.db.folded.contains(s.title);
+        let head = div()
+            .id(SharedString::from(format!("db-section-{}", s.title)))
+            .flex()
+            .items_end()
+            .justify_between()
+            .min_h(px(30.))
+            .mt_2()
+            .px_1()
+            .rounded_sm()
+            .border_1()
+            .border_color(if self.lit(t) { theme::focus() } else { theme::clear() })
+            .cursor_pointer()
+            .child(widgets::heading(s.title))
+            .child(div().text_size(px(13.)).text_color(theme::muted_light()).child(if folded {
+                "Show"
+            } else {
+                "Hide"
+            }))
+            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.activate(t, false, window, cx)));
+        let body = (!folded).then(|| {
+            let mut k = self.db.section_links(i).start;
+            let parts: Vec<AnyElement> = if s.title == MAP {
+                vec![self.db_map()]
+            } else {
+                s.parts
+                    .iter()
+                    .map(|p| match p {
+                        Part::Line(l) => {
+                            let at = k;
+                            k += l.iter().filter(|p| matches!(p, Piece::Link(..))).count();
+                            self.db_line(l, at, cx)
+                        }
+                        Part::Table(t) => {
+                            let at = k;
+                            k += t.rows.iter().flat_map(|r| &r.head).filter(|p| matches!(p, Piece::Link(..))).count();
+                            self.db_table(t, at, cx)
+                        }
+                    })
+                    .collect()
+            };
+            panel().px_4().py_3().flex().flex_col().gap_2().children(parts)
+        });
+        div().flex().flex_col().gap_2().child(head).children(body).into_any_element()
+    }
+
+    /// The field's map, its legend, and what it is.
+    fn db_map(&self) -> AnyElement {
+        let Some(image) = self.db.made.as_ref().and_then(|m| m.map.clone()) else { return div().into_any_element() };
+        let side = px((kw::CELLS * super::MAP_SCALE) as f32);
+        let swatch = |c: [u8; 3], label: &'static str| {
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(div().size(px(12.)).flex_none().rounded_sm().bg(rgb3(c)))
+                .child(label)
+        };
+        let legend = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .text_size(px(13.))
+            .child(swatch(kw::GROUND[0], "Low ground"))
+            .child(swatch(kw::GROUND[4], "High ground"))
+            .child(swatch(kw::SCENERY, "Trees, rocks and ruins"))
+            .child(swatch(kw::ENTRANCE, "The dungeon's entrance"))
+            .child(swatch(kw::START, "Where the party starts"))
+            .child(
+                div()
+                    .pt_2()
+                    .text_size(px(12.))
+                    .text_color(theme::muted_light())
+                    .child("The field from above as the game generates it from these words on this server."),
+            );
+        div().flex().gap_6().child(img(image).w(side).h(side).flex_none().rounded_sm()).child(legend).into_any_element()
+    }
+
+    /// A line: its text wrapping at its spaces, its links chips.
+    fn db_line(&self, line: &[Piece], first: usize, cx: &mut Context<Self>) -> AnyElement {
+        let mut k = first;
+        let mut out: Vec<AnyElement> = Vec::new();
+        for p in line {
+            match p {
+                Piece::Text(s) => out.extend(
+                    s.split(' ').filter(|w| !w.is_empty()).map(|w| div().child(w.to_string()).into_any_element()),
+                ),
+                Piece::Link(_, s) => {
+                    let t = link_target(k);
+                    let on: OnClick = Box::new(
+                        cx.listener(move |this, _: &ClickEvent, window, cx| this.activate(t, false, window, cx)),
+                    );
+                    out.push(widgets::chip(format!("db-link-{k}"), s.clone(), self.lit(t), on).into_any_element());
+                    k += 1;
+                }
+            }
+        }
+        div().flex().flex_wrap().items_center().gap_x_1().gap_y_1().text_size(px(14.)).children(out).into_any_element()
+    }
+
+    /// A table: its caption, its column heads, a row per thing with a mark
+    /// under each place it is in.
+    fn db_table(&self, t: &Table, first: usize, cx: &mut Context<Self>) -> AnyElement {
+        let mark_cell = |s: String| div().w(px(MARK_W)).flex_none().text_center().child(s);
+        let heads = div()
+            .flex()
+            .items_center()
+            .pb_1()
+            .text_size(px(11.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(theme::muted_light())
+            .child(div().flex_1().child(t.caption.to_uppercase()))
+            .children(t.columns.iter().map(|c| mark_cell(c.clone())));
+        let mut k = first;
+        let rows: Vec<AnyElement> = t
+            .rows
+            .iter()
+            .enumerate()
+            .map(|(i, r)| {
+                let at = k;
+                k += r.head.iter().filter(|p| matches!(p, Piece::Link(..))).count();
+                div()
+                    .flex()
+                    .items_center()
+                    .py_0p5()
+                    .rounded_sm()
+                    .when(i % 2 == 1, |d| d.bg(theme::page()))
+                    .child(div().flex_1().min_w_0().child(self.db_line(&r.head, at, cx)))
+                    .children(r.marks.iter().map(|&m| {
+                        mark_cell(if m { "●".into() } else { String::new() }).text_color(theme::accent_hover())
+                    }))
+                    .into_any_element()
+            })
+            .collect();
+        div().flex().flex_col().pb_2().child(heads).children(rows).into_any_element()
+    }
+}

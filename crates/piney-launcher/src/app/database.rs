@@ -1,53 +1,105 @@
-//! The Database page: a volume's items and equipment as `piney_codex`
-//! reads them from the build. A volume button per built volume, a
-//! category and a search box over a list of rows (`CAT ID`, name, price),
-//! and the chosen row's detail: its comment, what it does, where it comes
-//! from and what takes it, each item or skill it names a link, and the
-//! console line that gives it (`item 10 3`) with Copy. A volume's
-//! reference is read once, on a thread, the first time it is shown.
+//! The Database page: a volume's reference as `piney_codex` reads it from
+//! the build, a tab per kind. The volumes and the tabs, each in a row of
+//! its own; on Keywords the server and the address being built (word A, B
+//! and C, as at a Chaos Gate); a search over a list of rows; and the
+//! detail, in sections that fold, every item, skill, enemy and area it
+//! names a link, with the console line that gives it and Copy. A volume's
+//! reference is read once, on a thread. The drawing is in [`view`].
 
-use std::collections::HashMap;
-use std::ops::Range;
+mod view;
+
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
-use gpui::{
-    AnyElement, ClickEvent, Context, FontWeight, HighlightStyle, InteractiveText, SharedString, StyledText,
-    UnderlineStyle, UniformListScrollHandle, div, prelude::*, px, uniform_list,
-};
+use gpui::{Context, ScrollHandle, UniformListScrollHandle};
+use piney_codex::describe::Section;
 use piney_codex::items::{Category, Item, ItemId};
-use piney_codex::text::{Colour, Text};
-use piney_codex::{Codex, Link, Piece};
+use piney_codex::keywords::{Area, Slot};
+use piney_codex::{Codex, Link};
 use piney_data::volume::Volume;
+use piney_data::world::{Server, Town};
 
-use super::{Block, Focus, Launcher, Look, Target, Tone, banner, panel};
-use crate::theme;
+use super::{Block, Focus, Launcher, Target, Tone, banner};
 
-/// The list's and the detail's height.
-const BROWSE_H: f32 = 440.;
+/// The kinds the page has a tab for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Tab {
+    Items,
+    Keywords,
+}
+
+impl Tab {
+    pub const ALL: [Tab; 2] = [Tab::Items, Tab::Keywords];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Tab::Items => "Items",
+            Tab::Keywords => "Keywords",
+        }
+    }
+}
+
+/// What the keyword list holds: one position's words (the one being
+/// picked), or the server's story areas.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Browse {
+    Words(Slot),
+    Stories,
+}
+
 /// A row of the list.
-const ROW_H: f32 = 30.;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Row {
+    Item(ItemId),
+    Word(i32),
+    Story(i32),
+}
 
-/// What the detail shows: the chosen row, or a skill one of its links
-/// opened.
+/// What the detail shows: the chosen row, or what one of its links opened.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shown {
     Row,
     Skill(u16),
+    Enemy(u16),
 }
+
+/// The area the keywords' address makes, and its field's map.
+pub struct Made {
+    pub key: (Volume, Server, [i32; 3]),
+    pub area: Option<Area>,
+    pub map: Option<Arc<gpui::Image>>,
+}
+
+/// The map section's title: drawn by the page, not the codex.
+pub const MAP: &str = "Map";
 
 /// The page's state.
 pub struct Database {
     pub volume: Option<Volume>,
     loaded: HashMap<Volume, Result<Codex, String>>,
     loading: Option<(Volume, Receiver<Result<Codex, String>>)>,
+    pub tab: Tab,
     pub category: Option<Category>,
+    pub browse: Browse,
+    /// The keyword list is open under the address (a position or the
+    /// story areas being picked).
+    pub picking: bool,
+    /// The keywords' server and address (word ids A, B, C).
+    pub server: Server,
+    pub address: Option<[i32; 3]>,
+    pub made: Option<Made>,
     pub query: String,
-    /// The rows the category and search leave, in the codex's order.
-    rows: Vec<ItemId>,
+    /// The rows the filter and search leave, in the codex's order.
+    rows: Vec<Row>,
     pub selected: usize,
     pub shown: Shown,
+    /// The detail's sections folded, by title.
+    pub folded: HashSet<&'static str>,
     pub list: UniformListScrollHandle,
+    pub detail_scroll: ScrollHandle,
+    seed: u64,
 }
 
 impl Default for Database {
@@ -56,12 +108,21 @@ impl Default for Database {
             volume: None,
             loaded: HashMap::new(),
             loading: None,
+            tab: Tab::Items,
             category: None,
+            browse: Browse::Words(Slot::A),
+            picking: false,
+            server: Server::Delta,
+            address: None,
+            made: None,
             query: String::new(),
             rows: Vec::new(),
             selected: 0,
             shown: Shown::Row,
+            folded: HashSet::new(),
             list: UniformListScrollHandle::new(),
+            detail_scroll: ScrollHandle::new(),
+            seed: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64),
         }
     }
 }
@@ -80,6 +141,9 @@ impl Database {
     /// Volume `v` shown, its reference read on a thread from `disc` if it
     /// has not been.
     pub fn show(&mut self, v: Volume, disc: PathBuf) {
+        if self.volume != Some(v) {
+            self.address = None;
+        }
         self.volume = Some(v);
         self.shown = Shown::Row;
         if !self.loaded.contains_key(&v) && self.loading.as_ref().is_none_or(|(l, _)| *l != v) {
@@ -106,167 +170,350 @@ impl Database {
         self.loading.as_ref().is_some_and(|(v, _)| Some(*v) == self.volume)
     }
 
-    /// The rows found again after the volume, category or search changed;
-    /// the chosen row kept when it is still there.
+    /// The rows found again after the volume, tab, filter or search
+    /// changed; the chosen row kept when it is still there.
     pub fn refilter(&mut self) {
         let keep = self.rows.get(self.selected).copied();
         self.rows = match self.codex() {
-            Some(c) => c.search(&self.query, self.category).map(|i| i.id).collect(),
+            Some(c) => rows(c, self.tab, self.category, self.browse, self.server, &self.query),
             None => Vec::new(),
         };
         self.selected = keep.and_then(|k| self.rows.iter().position(|&r| r == k)).unwrap_or(0);
         self.list.scroll_to_item(self.selected, gpui::ScrollStrategy::Center);
+        self.remake();
     }
 
-    pub fn rows(&self) -> &[ItemId] {
+    pub fn rows(&self) -> &[Row] {
         &self.rows
     }
 
-    pub fn chosen(&self) -> Option<&Item> {
-        let id = *self.rows.get(self.selected)?;
-        self.codex()?.item(id)
+    /// Nothing the search names: the detail is cleared.
+    pub fn nothing_found(&self) -> bool {
+        self.rows.is_empty() && !self.query.trim().is_empty()
     }
 
-    /// The selection moved by `by` rows, kept in the list.
+    pub fn chosen_row(&self) -> Option<Row> {
+        self.rows.get(self.selected).copied()
+    }
+
+    pub fn chosen(&self) -> Option<&Item> {
+        match self.chosen_row()? {
+            Row::Item(id) => self.codex()?.item(id),
+            _ => None,
+        }
+    }
+
+    /// The address being built: the one chosen, else each position's
+    /// first word.
+    pub fn current_address(&self) -> Option<[i32; 3]> {
+        let c = self.codex()?;
+        Some(self.address.unwrap_or_else(|| first_address(c)))
+    }
+
+    /// The selection moved by `by` rows, kept in the list; a word or a
+    /// story area chosen takes its place in the address at once.
     pub fn move_by(&mut self, by: isize) {
         if self.rows.is_empty() {
             return;
         }
-        self.selected = self.selected.saturating_add_signed(by).min(self.rows.len() - 1);
-        self.shown = Shown::Row;
+        self.choose(self.selected.saturating_add_signed(by).min(self.rows.len() - 1));
         self.list.scroll_to_item(self.selected, gpui::ScrollStrategy::Top);
     }
 
-    /// The category before or after (None: all of them first).
+    /// Row `k` chosen.
+    pub fn choose(&mut self, k: usize) {
+        self.selected = k;
+        self.shown = Shown::Row;
+        self.detail_scroll.scroll_to_item(0);
+        let Some(c) = self.codex() else { return };
+        let address = match self.rows.get(k) {
+            Some(&Row::Word(id)) => c.keywords.word(id).map(|w| {
+                let mut a = self.address.unwrap_or_else(|| first_address(c));
+                a[w.slot as usize] = id;
+                (self.server, a)
+            }),
+            Some(&Row::Story(code)) => {
+                c.keywords.stories.iter().find(|s| s.code == code).and_then(|s| Some((s.server?, s.words?)))
+            }
+            _ => None,
+        };
+        if let Some((server, a)) = address {
+            self.server = server;
+            self.address = Some(a);
+            self.remake();
+        }
+    }
+
+    /// The items' category before or after (None: all of them first).
     pub fn step_category(&mut self, forward: bool) {
         let all: Vec<Option<Category>> = std::iter::once(None).chain(Category::ALL.map(Some)).collect();
-        let at = all.iter().position(|&c| c == self.category).unwrap_or(0);
-        let n = all.len();
-        self.category = all[if forward { (at + 1) % n } else { (at + n - 1) % n }];
+        self.category = step(&all, self.category, forward);
         self.refilter();
     }
 
-    /// A link followed: an item's row chosen (the search and category
-    /// cleared when they hide it), a skill shown in the detail.
+    /// The keyword list: one position's words, the current word chosen,
+    /// or the story areas.
+    pub fn set_browse(&mut self, b: Browse) {
+        self.browse = b;
+        self.picking = true;
+        self.query.clear();
+        self.refilter();
+        if let (Browse::Words(s), Some(a)) = (b, self.current_address())
+            && let Some(k) = self.rows.iter().position(|&r| r == Row::Word(a[s as usize]))
+        {
+            self.selected = k;
+            self.list.scroll_to_item(k, gpui::ScrollStrategy::Center);
+        }
+    }
+
+    pub fn set_server(&mut self, s: Server) {
+        self.server = s;
+        self.refilter();
+    }
+
+    /// A random address: a word of each position, drawn.
+    pub fn random_address(&mut self) {
+        let Some(c) = self.codex() else { return };
+        let mut pick = [0; 3];
+        let mut seed = self.seed;
+        for (slot, p) in Slot::ALL.into_iter().zip(&mut pick) {
+            let words: Vec<i32> = c.keywords.words.iter().filter(|w| w.slot == slot).map(|w| w.id).collect();
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            *p = words.get((seed >> 33) as usize % words.len().max(1)).copied().unwrap_or(0);
+        }
+        self.seed = seed;
+        self.address = Some(pick);
+        self.shown = Shown::Row;
+        self.remake();
+    }
+
+    pub fn set_tab(&mut self, tab: Tab) {
+        if self.tab != tab {
+            self.tab = tab;
+            self.query.clear();
+            self.selected = 0;
+            self.shown = Shown::Row;
+            self.refilter();
+        }
+    }
+
+    /// The keywords' area made again, and its map, when what makes it
+    /// changed.
+    fn remake(&mut self) {
+        let (Some(v), Some(address)) = (self.volume, self.current_address()) else { return };
+        let key = (v, self.server, address);
+        if self.made.as_ref().is_some_and(|m| m.key == key) {
+            return;
+        }
+        let Some(c) = self.codex() else { return };
+        let area = c.keywords.area(self.server, address);
+        let map = area.as_ref().and_then(|a| a.field).and_then(|p| piney_codex::keywords::field_map(v, &p).ok());
+        let map = map.map(|px| Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::Bmp, bmp(&px, MAP_SCALE))));
+        self.made = Some(Made { key, area, map });
+    }
+
+    /// A link followed: an item's row chosen on the Items tab (its search
+    /// and category cleared when they hide it), a skill or enemy shown, an
+    /// area's address taken on the Keywords tab.
     pub fn follow(&mut self, link: Link) {
+        self.detail_scroll.scroll_to_item(0);
         match link {
             Link::Item(id) => {
-                if !self.rows.contains(&id) {
+                self.set_tab(Tab::Items);
+                if !self.rows.contains(&Row::Item(id)) {
                     self.query.clear();
                     self.category = None;
                     self.refilter();
                 }
-                if let Some(k) = self.rows.iter().position(|&r| r == id) {
+                if let Some(k) = self.rows.iter().position(|&r| r == Row::Item(id)) {
                     self.selected = k;
                     self.list.scroll_to_item(k, gpui::ScrollStrategy::Center);
                 }
                 self.shown = Shown::Row;
             }
             Link::Skill(s) => self.shown = Shown::Skill(s),
+            Link::Enemy(e) => self.shown = Shown::Enemy(e),
+            Link::Area(server, words) => {
+                self.set_tab(Tab::Keywords);
+                self.server = server;
+                self.address = Some(words);
+                self.shown = Shown::Row;
+                self.refilter();
+            }
         }
     }
 
-    /// The detail's lines as they are drawn: headed groups of lines.
-    pub fn detail(&self) -> Vec<(&'static str, Vec<Vec<Piece>>)> {
+    /// The keywords' area, as made.
+    pub fn area(&self) -> Option<&Area> {
+        self.made.as_ref().and_then(|m| m.area.as_ref())
+    }
+
+    /// The detail's sections, the map's among the area's.
+    pub fn sections(&self) -> Vec<Section> {
         let Some(c) = self.codex() else { return Vec::new() };
-        match self.shown {
-            Shown::Skill(s) => skill_detail(c, s),
-            Shown::Row => self.chosen().map(|i| item_detail(c, i)).unwrap_or_default(),
+        match (self.shown, self.tab) {
+            (Shown::Skill(s), _) => c.skill_sections(s),
+            (Shown::Enemy(e), _) => c.enemy_sections(e),
+            _ if self.nothing_found() => Vec::new(),
+            (Shown::Row, Tab::Items) => self.chosen().map(|i| c.item_sections(i)).unwrap_or_default(),
+            (Shown::Row, Tab::Keywords) => {
+                let Some(a) = self.area() else { return Vec::new() };
+                let mut s = c.area_sections(a);
+                if self.made.as_ref().is_some_and(|m| m.map.is_some()) {
+                    s.insert(1, Section { title: MAP, parts: Vec::new() });
+                }
+                s
+            }
         }
     }
 
-    /// The links of the detail, in order: what `Target::DbLink(k)` is.
+    /// The links of the open sections, in order: what `DbLink(k)` is.
     pub fn links(&self) -> Vec<Link> {
-        self.detail()
-            .iter()
-            .flat_map(|(_, lines)| lines.iter().flatten())
-            .filter_map(|p| match p {
-                Piece::Link(l, _) => Some(*l),
-                Piece::Text(_) => None,
-            })
-            .collect()
+        self.sections().iter().filter(|s| !self.folded.contains(s.title)).flat_map(Section::links).collect()
     }
-}
 
-/// An item's detail: what it does, where it comes from, what takes it.
-fn item_detail(c: &Codex, i: &Item) -> Vec<(&'static str, Vec<Vec<Piece>>)> {
-    let t = |s: String| vec![Piece::Text(s)];
-    let mut price = vec![t(format!("Price {} GP", i.price))];
-    if let Some(sell) = i.sell_price() {
-        price.push(t(format!("A shop pays {sell} GP")));
+    /// The links section `i` holds while it is open, as `DbLink`
+    /// numbers.
+    pub fn section_links(&self, i: usize) -> std::ops::Range<usize> {
+        let mut k = 0usize;
+        for (j, s) in self.sections().iter().enumerate() {
+            let n = if self.folded.contains(s.title) { 0 } else { s.links().len() };
+            if j == i {
+                return k..k + n;
+            }
+            k += n;
+        }
+        k..k
     }
-    let mut out = vec![("Price", price), ("What it does", c.describe_detail(i))];
-    let sources: Vec<Vec<Piece>> = c.sources(i.id).iter().map(|s| c.describe_source(i.id, s)).collect();
-    if !sources.is_empty() {
-        out.push(("Where it comes from", sources));
-    }
-    let uses: Vec<Vec<Piece>> = c.uses(i.id).iter().map(|u| c.describe_use(u)).collect();
-    if !uses.is_empty() {
-        out.push(("What takes it", uses));
-    }
-    out
-}
 
-/// A skill's detail, and the items that give it.
-fn skill_detail(c: &Codex, id: u16) -> Vec<(&'static str, Vec<Vec<Piece>>)> {
-    let Some(s) = c.skill(id) else { return Vec::new() };
-    let t = |s: String| vec![Piece::Text(s)];
-    let mut what = vec![t(format!("{} SP, attack {}, accuracy {}, level {}", s.sp, s.attack, s.accuracy, s.level))];
-    if !s.kinds.is_empty() {
-        what.push(t(s.kinds.iter().map(|k| k.name()).collect::<Vec<_>>().join(", ")));
-    }
-    if !s.elements.is_empty() {
-        let e: Vec<String> = s.elements.iter().map(|(e, v)| format!("{} {v}", e.name())).collect();
-        what.push(t(e.join(", ")));
-    }
-    what.push(t(format!("Reach {}, radius {}{}", s.reach, s.radius, if s.on_party { ", on the party" } else { "" })));
-    let help: Vec<Vec<Piece>> = s.help.iter().map(|l| t(l.plain())).collect();
-    let given: Vec<Vec<Piece>> = c
-        .items_with_skill(id)
-        .map(|i| vec![Piece::Link(Link::Item(i.id), i.name.plain()), Piece::Text(format!("  ({})", i.id.category))])
-        .collect();
-    let mut out = vec![("Skill", what)];
-    if !help.is_empty() {
-        out.push(("Help", help));
-    }
-    if !given.is_empty() {
-        out.push(("Given by", given));
-    }
-    out
-}
-
-/// A game text colour on the page.
-fn colour(c: Option<Colour>) -> gpui::Rgba {
-    match c {
-        None => theme::ink_light(),
-        Some(Colour::Yellow) => theme::focus(),
-        Some(Colour::Red) => theme::bad(),
-        Some(Colour::Green) => theme::good(),
-        Some(Colour::Blue) => theme::accent_hover(),
-    }
-}
-
-/// A line of the game's text with its colours.
-fn game_line(t: &Text) -> AnyElement {
-    let mut text = String::new();
-    let mut runs = Vec::new();
-    for s in t.spans() {
-        let at = text.len();
-        text.push_str(&s.text);
-        if s.colour.is_some() {
-            runs.push((at..text.len(), HighlightStyle { color: Some(colour(s.colour).into()), ..Default::default() }));
+    /// Section `i` folded or opened.
+    pub fn toggle(&mut self, i: usize) {
+        if let Some(s) = self.sections().get(i) {
+            let t = s.title;
+            if !self.folded.remove(t) {
+                self.folded.insert(t);
+            }
         }
     }
-    div().child(StyledText::new(text).with_highlights(runs)).into_any_element()
+
+    /// The console line the detail offers, with what to say of it.
+    pub fn console(&self) -> Option<(String, String)> {
+        if self.shown != Shown::Row || self.nothing_found() {
+            return None;
+        }
+        match self.tab {
+            Tab::Items => self
+                .chosen()
+                .map(|i| (i.id.console(), "Type it in the game's console (F1); a number after it gives more".into())),
+            Tab::Keywords => {
+                let (c, a) = (self.codex()?, self.area()?);
+                let town = Town::from_index(a.server as i32).map_or_else(String::new, |t| c.town_name(t));
+                let note = format!("Type it in the game's console in {town}, a {} town", c.server_name(a.server));
+                Some((a.console(&c.keywords.words), note))
+            }
+        }
+    }
+}
+
+/// The first word of each position: the address shown before one is chosen.
+fn first_address(c: &Codex) -> [i32; 3] {
+    Slot::ALL.map(|s| c.keywords.words.iter().find(|w| w.slot == s).map_or(0, |w| w.id))
+}
+
+/// The value before or after `at` in `all`, round.
+fn step<T: Copy + PartialEq>(all: &[T], at: T, forward: bool) -> T {
+    let k = all.iter().position(|&x| x == at).unwrap_or(0);
+    let n = all.len();
+    all[if forward { (k + 1) % n } else { (k + n - 1) % n }]
+}
+
+/// The rows of a tab the filter and search leave. A row matches on what
+/// it shows: every term of the search in its words, or a number term its
+/// number.
+fn rows(c: &Codex, tab: Tab, category: Option<Category>, browse: Browse, server: Server, query: &str) -> Vec<Row> {
+    let terms = piney_codex::text::terms(query);
+    let all = |shown: &str, number: Option<i32>| {
+        let shown = shown.to_lowercase();
+        terms
+            .iter()
+            .all(|t| shown.contains(t.as_str()) || t.parse::<i32>().ok().zip(number).is_some_and(|(a, b)| a == b))
+    };
+    match (tab, browse) {
+        (Tab::Items, _) => c.search(query, category).map(|i| Row::Item(i.id)).collect(),
+        (Tab::Keywords, Browse::Words(slot)) => c
+            .keywords
+            .words
+            .iter()
+            .filter(|w| w.slot == slot && all(&w.text.plain(), None))
+            .map(|w| Row::Word(w.id))
+            .collect(),
+        (Tab::Keywords, Browse::Stories) => c
+            .keywords
+            .stories
+            .iter()
+            .filter(|s| s.server == Some(server))
+            .filter(|s| all(&s.words.map(|w| c.address(w)).unwrap_or_default(), Some(s.code)))
+            .map(|s| Row::Story(s.code))
+            .collect(),
+    }
+}
+
+/// The map's cells drawn this many pixels square.
+const MAP_SCALE: usize = 3;
+
+/// A square RGB picture as a 24-bit BMP, each pixel `scale` pixels square
+/// (nearest, so the cells stay sharp).
+fn bmp(px: &[[u8; 3]], scale: usize) -> Vec<u8> {
+    let side = (px.len() as f64).sqrt() as usize;
+    let w = side * scale;
+    let row = (w * 3).div_ceil(4) * 4;
+    let size = 54 + row * w;
+    let mut b = Vec::with_capacity(size);
+    b.extend_from_slice(b"BM");
+    b.extend_from_slice(&(size as u32).to_le_bytes());
+    b.extend_from_slice(&[0; 4]);
+    b.extend_from_slice(&54u32.to_le_bytes());
+    b.extend_from_slice(&40u32.to_le_bytes());
+    b.extend_from_slice(&(w as i32).to_le_bytes());
+    // Negative: the rows top down.
+    b.extend_from_slice(&(-(w as i32)).to_le_bytes());
+    b.extend_from_slice(&1u16.to_le_bytes());
+    b.extend_from_slice(&24u16.to_le_bytes());
+    b.extend_from_slice(&[0; 24]);
+    for y in 0..w {
+        let start = b.len();
+        for x in 0..w {
+            let [r, g, bl] = px[(y / scale) * side + x / scale];
+            b.extend_from_slice(&[bl, g, r]);
+        }
+        b.resize(start + row, 0);
+    }
+    b
 }
 
 impl Launcher {
-    /// The page's blocks, top to bottom.
+    /// The page's blocks, top to bottom: the tabs, the volume (and the
+    /// server), the address on Keywords, the search and the list (on
+    /// Keywords while a position is picked), the chosen row's heading and
+    /// a block per section of its detail, so the page scrolls to each.
     pub(super) fn database_blocks(&self) -> Vec<Block> {
         if !self.library.any_built() {
             return vec![Block::DbNote];
         }
-        vec![Block::DbVolumes, Block::DbFilter, Block::DbBrowse]
+        let mut b = vec![Block::DbTabs, Block::DbHeader];
+        let keywords = self.db.tab == Tab::Keywords;
+        if keywords {
+            b.push(Block::DbAddress);
+        }
+        if !keywords || self.db.picking {
+            b.extend([Block::DbFilter, Block::DbList]);
+        }
+        if self.db.codex().is_some() {
+            b.push(Block::DbHead);
+            let n = self.db.sections().len().min(usize::from(u8::MAX));
+            b.extend((0..n).map(|i| Block::DbSection(i as u8)));
+        }
+        b
     }
 
     /// The volumes the page offers: those built.
@@ -276,16 +523,21 @@ impl Launcher {
 
     pub(super) fn database_targets(&self, b: Block) -> Vec<Target> {
         match b {
-            Block::DbVolumes => self.db_volumes().into_iter().map(Target::DbVolume).collect(),
-            Block::DbFilter => vec![Target::DbCategory, Target::DbSearch],
-            Block::DbBrowse => {
-                let links = self.db.links().len().min(usize::from(u8::MAX) + 1);
-                let mut t = vec![Target::DbList];
-                if self.db.shown == Shown::Row && self.db.chosen().is_some() {
-                    t.push(Target::DbCopy);
-                }
-                t.extend((0..links).map(link_target));
-                t
+            Block::DbTabs => Tab::ALL.map(Target::DbTab).to_vec(),
+            Block::DbHeader => {
+                let servers = (self.db.tab == Tab::Keywords).then_some(Server::ALL.map(Target::DbServer));
+                self.db_volumes().into_iter().map(Target::DbVolume).chain(servers.into_iter().flatten()).collect()
+            }
+            Block::DbAddress => {
+                Slot::ALL.map(Target::DbPick).into_iter().chain([Target::DbRandom, Target::DbStories]).collect()
+            }
+            Block::DbFilter if self.db.tab == Tab::Items => vec![Target::DbCategory, Target::DbSearch],
+            Block::DbFilter => vec![Target::DbSearch],
+            Block::DbList => vec![Target::DbList],
+            Block::DbHead => self.db.console().map(|_| Target::DbCopy).into_iter().collect(),
+            Block::DbSection(i) => {
+                let links = self.db.section_links(usize::from(i));
+                std::iter::once(Target::DbSection(i)).chain(links.map(view::link_target)).collect()
             }
             _ => vec![],
         }
@@ -309,50 +561,81 @@ impl Launcher {
     pub(super) fn db_activate(&mut self, t: Target, cx: &mut Context<Self>) {
         match t {
             Target::DbVolume(v) => self.db_show(v),
+            Target::DbTab(tab) => self.db.set_tab(tab),
             Target::DbCategory => self.db.step_category(true),
-            Target::DbSearch | Target::DbList => {}
+            Target::DbServer(s) => self.db.set_server(s),
+            Target::DbPick(slot) => self.db_pick(Browse::Words(slot)),
+            Target::DbStories => self.db_pick(Browse::Stories),
+            Target::DbRandom => self.db.random_address(),
+            Target::DbList => {
+                self.db.choose(self.db.selected);
+                if self.db.tab == Tab::Keywords {
+                    self.db_close_picker();
+                }
+            }
+            Target::DbSearch => {}
+            Target::DbSection(i) => self.db.toggle(usize::from(i)),
             Target::DbCopy => {
-                if let Some(line) = self.db.chosen().map(|i| i.id.console()) {
+                if let Some((line, _)) = self.db.console() {
                     cx.write_to_clipboard(gpui::ClipboardItem::new_string(line.clone()));
-                    self.banner =
-                        banner(Tone::Good, format!("{line} is on the clipboard: paste it in the game's console (F1)."));
+                    self.banner = banner(Tone::Good, format!("{line} is on the clipboard."));
                 }
             }
             Target::DbLink(k) => {
                 if let Some(&l) = self.db.links().get(usize::from(k)) {
                     self.db.follow(l);
-                    self.focus = Focus::On(Target::DbList);
+                    self.db_close_picker();
+                    let first = self.db.console().map_or(Target::DbSection(0), |_| Target::DbCopy);
+                    self.focus = Focus::On(first);
+                    self.scroll.scroll_to_item(0);
                 }
             }
             _ => {}
         }
     }
 
-    /// A press with the focus in the list or the detail: the list moves
-    /// its selection, the detail its links; true when it was taken.
+    /// A position (or the story areas) picked: its list opens under the
+    /// address, the focus in it; picked again, it closes.
+    fn db_pick(&mut self, b: Browse) {
+        if self.db.picking && self.db.browse == b {
+            self.db_close_picker();
+            return;
+        }
+        self.db.set_browse(b);
+        self.focus = Focus::On(Target::DbList);
+    }
+
+    fn db_close_picker(&mut self) {
+        if !self.db.picking {
+            return;
+        }
+        self.db.picking = false;
+        self.db.query.clear();
+        let back = match self.db.browse {
+            Browse::Words(s) => Target::DbPick(s),
+            Browse::Stories => Target::DbStories,
+        };
+        if matches!(self.focus, Focus::On(Target::DbList | Target::DbSearch)) {
+            self.focus = Focus::On(back);
+        }
+    }
+
+    /// A press the page takes itself: the list's selection, the
+    /// category's steps, B out of a picked list or a skill's detail;
+    /// true when it was taken.
     pub(super) fn db_act(&mut self, t: Target, a: super::Action) -> bool {
         use super::Action as A;
-        let links = self.db.links().len();
-        let copy = self.db.shown == Shown::Row && self.db.chosen().is_some();
-        let first = if copy { Target::DbCopy } else { Target::DbLink(0) };
         match (t, a) {
-            (Target::DbList, A::Up) if self.db.selected == 0 => self.focus = Focus::On(Target::DbSearch),
-            (Target::DbList, A::Up) => self.db.move_by(-1),
-            (Target::DbList, A::Down) => self.db.move_by(1),
-            (Target::DbList, A::Right) if copy || links > 0 => self.focus = Focus::On(first),
+            (Target::DbSearch | Target::DbCategory, A::Down) => self.focus = Focus::On(Target::DbList),
+            (Target::DbList, A::Up) if self.db.selected > 0 => self.db.move_by(-1),
+            (Target::DbList, A::Down) if self.db.selected + 1 < self.db.rows().len() => self.db.move_by(1),
+            (Target::DbList, A::Up) => self.focus = Focus::On(Target::DbSearch),
             (Target::DbCategory, A::Left | A::Right) => self.db.step_category(a == A::Right),
-            (Target::DbCopy, A::Down) if links > 0 => self.focus = Focus::On(Target::DbLink(0)),
-            (Target::DbLink(0), A::Up) if copy => self.focus = Focus::On(Target::DbCopy),
-            (Target::DbLink(k), A::Up) if k > 0 => self.focus = Focus::On(Target::DbLink(k - 1)),
-            (Target::DbLink(k), A::Down) if usize::from(k) + 1 < links => {
-                self.focus = Focus::On(Target::DbLink(k + 1));
-            }
-            (Target::DbCopy | Target::DbLink(_), A::Left) => self.focus = Focus::On(Target::DbList),
-            (Target::DbCopy | Target::DbLink(_), A::Back) if self.db.shown != Shown::Row => {
+            (Target::DbList | Target::DbSearch, A::Back) if self.db.picking => self.db_close_picker(),
+            (_, A::Back) if self.db.shown != Shown::Row => {
                 self.db.shown = Shown::Row;
                 self.focus = Focus::On(Target::DbList);
             }
-            (Target::DbCopy | Target::DbLink(_), A::Up | A::Down | A::Right) => {}
             _ => return false,
         }
         true
@@ -385,337 +668,6 @@ impl Launcher {
         self.db.refilter();
         self.focus = Focus::On(Target::DbSearch);
     }
-
-    pub(super) fn database_view(&self, b: Block, cx: &mut Context<Self>) -> AnyElement {
-        match b {
-            Block::DbNote => self.db_note(),
-            Block::DbVolumes => self.db_volumes_view(cx),
-            Block::DbFilter => self.db_filter_view(cx),
-            Block::DbBrowse => self.db_browse_view(cx),
-            _ => div().into_any_element(),
-        }
-    }
-
-    fn db_note(&self) -> AnyElement {
-        panel()
-            .px_4()
-            .py_3()
-            .text_size(px(15.))
-            .child(
-                "Nothing is built yet. Add your discs on the Library page: the database reads the items, their ids and what they do from the build.",
-            )
-            .into_any_element()
-    }
-
-    fn db_volumes_view(&self, cx: &mut Context<Self>) -> AnyElement {
-        let buttons = self.db_volumes().into_iter().map(|v| {
-            let look = if self.db.volume == Some(v) { Look::Primary } else { Look::Secondary };
-            self.looked_button(Target::DbVolume(v), v.name(), look, true, cx)
-        });
-        div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .child(div().w(px(90.)).text_size(px(14.)).text_color(theme::muted_light()).child("Volume"))
-            .children(buttons)
-            .into_any_element()
-    }
-
-    fn db_filter_view(&self, cx: &mut Context<Self>) -> AnyElement {
-        let category = self.db.category.map_or("All categories".to_string(), |c| format!("{} {c}", c.number()));
-        let cat_lit = self.lit(Target::DbCategory);
-        let step = |id: &'static str, label: &'static str, forward: bool, cx: &mut Context<Self>| {
-            div()
-                .id(id)
-                .px_2()
-                .cursor_pointer()
-                .text_color(theme::muted_light())
-                .hover(|s| s.text_color(theme::ink_light()))
-                .child(label)
-                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    this.show_focus = false;
-                    this.focus = Focus::On(Target::DbCategory);
-                    this.db.step_category(forward);
-                    cx.notify();
-                }))
-        };
-        let stepper = div()
-            .flex()
-            .items_center()
-            .w(px(240.))
-            .flex_none()
-            .py_1()
-            .rounded_md()
-            .border_2()
-            .border_color(if cat_lit { theme::focus() } else { theme::line() })
-            .bg(theme::tile())
-            .child(step("db-cat-prev", "<", false, cx))
-            .child(div().flex_1().text_center().text_size(px(14.)).child(category))
-            .child(step("db-cat-next", ">", true, cx));
-        let box_lit = self.focus == Focus::On(Target::DbSearch);
-        let text = if self.db.query.is_empty() && !box_lit {
-            div().text_color(theme::muted_light()).child("Type to search names, or CAT ID")
-        } else {
-            div().child(format!("{}{}", self.db.query, if box_lit { "|" } else { "" }))
-        };
-        let search = div()
-            .id("db-search")
-            .flex_1()
-            .min_w_0()
-            .px_3()
-            .py_1()
-            .rounded_md()
-            .border_2()
-            .border_color(if box_lit { theme::focus() } else { theme::line() })
-            .bg(theme::tile())
-            .text_size(px(14.))
-            .cursor_text()
-            .child(text)
-            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                this.focus = Focus::On(Target::DbSearch);
-                cx.notify();
-            }));
-        let n = self.db.rows().len();
-        let count = self.db.codex().map_or(String::new(), |_| format!("{n} row{}", if n == 1 { "" } else { "s" }));
-        div()
-            .flex()
-            .items_center()
-            .gap_3()
-            .child(stepper)
-            .child(search)
-            .child(div().w(px(80.)).flex_none().text_size(px(13.)).text_color(theme::muted_light()).child(count))
-            .into_any_element()
-    }
-
-    fn db_browse_view(&self, cx: &mut Context<Self>) -> AnyElement {
-        let Some(v) = self.db.volume else { return div().into_any_element() };
-        if self.db.is_loading() {
-            return panel().px_4().py_3().child(format!("Reading {}'s tables...", v.name())).into_any_element();
-        }
-        if let Some(e) = self.db.failed() {
-            let e = format!("{}'s tables could not be read: {e}", v.name());
-            return panel().px_4().py_3().text_color(theme::bad()).child(e).into_any_element();
-        }
-        let list_lit = self.lit(Target::DbList);
-        let list = uniform_list(
-            "db-rows",
-            self.db.rows().len(),
-            cx.processor(|this, range: Range<usize>, _window, cx| this.db_rows(range, cx)),
-        )
-        .track_scroll(self.db.list.clone())
-        .h(px(BROWSE_H - 4.));
-        div()
-            .flex()
-            .gap_3()
-            .h(px(BROWSE_H))
-            .child(
-                panel()
-                    .w(relative_half())
-                    .flex_none()
-                    .h_full()
-                    .border_2()
-                    .border_color(if list_lit { theme::focus() } else { theme::line() })
-                    .child(list),
-            )
-            .child(self.db_detail_view(cx))
-            .into_any_element()
-    }
-
-    /// The list's rows in `range`.
-    fn db_rows(&mut self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let Some(c) = self.db.codex() else { return Vec::new() };
-        range
-            .filter_map(|k| {
-                let id = *self.db.rows().get(k)?;
-                let item = c.item(id)?;
-                let chosen = k == self.db.selected;
-                let name = item.name.plain();
-                Some(
-                    div()
-                        .id(SharedString::from(format!("db-row-{k}")))
-                        .w_full()
-                        .h(px(ROW_H))
-                        .flex()
-                        .items_center()
-                        .gap_3()
-                        .px_3()
-                        .cursor_pointer()
-                        .when(chosen, |d| d.bg(theme::accent()))
-                        .when(!chosen, |d| d.hover(|s| s.bg(theme::hover())))
-                        .child(
-                            div()
-                                .w(px(56.))
-                                .flex_none()
-                                .text_size(px(13.))
-                                .text_color(if chosen { theme::ink_light() } else { theme::muted_light() })
-                                .child(id.to_string()),
-                        )
-                        .child(
-                            div().flex_1().min_w_0().truncate().text_size(px(14.)).child(if name.trim().is_empty() {
-                                "(no name)".to_string()
-                            } else {
-                                name
-                            }),
-                        )
-                        .child(
-                            div()
-                                .flex_none()
-                                .text_size(px(13.))
-                                .text_color(if chosen { theme::ink_light() } else { theme::muted_light() })
-                                .child(format!("{} GP", item.price)),
-                        )
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                            this.show_focus = false;
-                            this.focus = Focus::On(Target::DbList);
-                            this.db.selected = k;
-                            this.db.shown = Shown::Row;
-                            cx.notify();
-                        }))
-                        .into_any_element(),
-                )
-            })
-            .collect()
-    }
-
-    fn db_detail_view(&self, cx: &mut Context<Self>) -> AnyElement {
-        let detail = panel().flex_1().min_w_0().h_full().p_4().flex().flex_col().gap_3();
-        let Some(c) = self.db.codex() else { return detail.into_any_element() };
-        let head = match self.db.shown {
-            Shown::Skill(s) => c.skill(s).map(|s| (s.name.plain(), "Skill".to_string(), Vec::new(), None)),
-            Shown::Row => self
-                .db
-                .chosen()
-                .map(|i| (i.name.plain(), format!("{}  {}", i.id, i.id.category), i.comment.clone(), Some(i.id))),
-        };
-        let Some((name, sub, comment, id)) = head else {
-            return detail.child(div().text_color(theme::muted_light()).child("No row.")).into_any_element();
-        };
-        let mut k = 0usize;
-        let mut groups = Vec::new();
-        for (title, lines) in self.db.detail() {
-            let lines: Vec<AnyElement> = lines
-                .into_iter()
-                .map(|line| {
-                    let first = k;
-                    k += line.iter().filter(|p| matches!(p, Piece::Link(..))).count();
-                    self.db_line(&line, first, cx)
-                })
-                .collect();
-            groups.push(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(theme::muted_light())
-                            .child(title.to_uppercase()),
-                    )
-                    .children(lines),
-            );
-        }
-        let console = id.map(|id| {
-            div()
-                .flex()
-                .items_center()
-                .gap_3()
-                .child(
-                    div()
-                        .px_3()
-                        .py_1()
-                        .rounded_md()
-                        .bg(theme::column())
-                        .border_1()
-                        .border_color(theme::line_strong())
-                        .text_size(px(15.))
-                        .child(id.console()),
-                )
-                .child(self.small_button(Target::DbCopy, "Copy", Look::Secondary, true, cx))
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(theme::muted_light())
-                        .child("in the game's console (F1); a third number, a count"),
-                )
-        });
-        let back = (self.db.shown != Shown::Row).then(|| {
-            div()
-                .id("db-back")
-                .text_size(px(13.))
-                .text_color(theme::accent_hover())
-                .cursor_pointer()
-                .child("Back to the row")
-                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                    this.db.shown = Shown::Row;
-                    cx.notify();
-                }))
-        });
-        detail
-            .id("db-detail")
-            .overflow_y_scroll()
-            .children(back)
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .child(div().text_size(px(22.)).font_weight(FontWeight::SEMIBOLD).child(name))
-                    .child(div().text_size(px(13.)).text_color(theme::muted_light()).child(sub)),
-            )
-            .children(console)
-            .children(
-                (!comment.is_empty())
-                    .then(|| div().flex().flex_col().text_size(px(14.)).children(comment.iter().map(game_line))),
-            )
-            .children(groups)
-            .into_any_element()
-    }
-
-    /// A line of the detail, its links (the `first`th of the detail's on)
-    /// coloured, clickable, and lit while the focus is on one.
-    fn db_line(&self, line: &[Piece], first: usize, cx: &mut Context<Self>) -> AnyElement {
-        let mut text = String::new();
-        let mut ranges = Vec::new();
-        let mut runs = Vec::new();
-        for p in line {
-            match p {
-                Piece::Text(s) => text.push_str(s),
-                Piece::Link(_, s) => {
-                    let at = text.len();
-                    text.push_str(s);
-                    let k = first + ranges.len();
-                    let lit = self.lit(link_target(k));
-                    let style = HighlightStyle {
-                        color: Some(if lit { theme::page() } else { theme::accent_hover() }.into()),
-                        background_color: lit.then(|| theme::focus().into()),
-                        underline: Some(UnderlineStyle { thickness: px(1.), color: None, wavy: false }),
-                        ..Default::default()
-                    };
-                    runs.push((at..text.len(), style));
-                    ranges.push(at..text.len());
-                }
-            }
-        }
-        let styled = StyledText::new(text).with_highlights(runs);
-        let me = cx.weak_entity();
-        let text = InteractiveText::new(SharedString::from(format!("db-line-{first}-{}", self.db.selected)), styled)
-            .on_click(ranges, move |ix, window, cx| {
-                let t = link_target(first + ix);
-                let _ = me.update(cx, |this, cx| this.activate(t, false, window, cx));
-            });
-        div().text_size(px(14.)).child(text).into_any_element()
-    }
-}
-
-/// The target of the detail's `k`th link.
-fn link_target(k: usize) -> Target {
-    Target::DbLink(k.min(usize::from(u8::MAX)) as u8)
-}
-
-/// Half the page's width for the list.
-fn relative_half() -> gpui::DefiniteLength {
-    gpui::relative(0.46)
 }
 
 #[cfg(test)]
@@ -733,7 +685,8 @@ mod tests {
     }
 
     /// The category and the search narrow the rows; the chosen row stays
-    /// chosen while it is there.
+    /// chosen while it is there; a search that finds nothing clears the
+    /// detail.
     #[test]
     fn filtering_keeps_the_choice() {
         let Some(mut db) = loaded(Volume::Inf) else { return };
@@ -741,7 +694,7 @@ mod tests {
         assert!(all > 1000, "{all}");
         db.step_category(true);
         assert_eq!(db.category, Some(Category::ALL[0]));
-        assert!(db.rows().iter().all(|r| r.category == Category::ALL[0]));
+        assert!(db.rows().iter().all(|r| matches!(r, Row::Item(i) if i.category == Category::ALL[0])));
         db.step_category(false);
         db.step_category(false);
         assert_eq!(db.category, Some(Category::ALL[15]));
@@ -754,10 +707,14 @@ mod tests {
         assert_eq!(db.chosen().map(|i| i.id), Some(chosen));
         db.move_by(-10_000);
         assert_eq!(db.selected, 0);
+        db.query = "no item is called this".into();
+        db.refilter();
+        assert!(db.nothing_found() && db.sections().is_empty() && db.console().is_none());
     }
 
     /// A link to another item chooses its row, clearing a search that
-    /// hides it; a skill's link shows the skill with its own links.
+    /// hides it; a skill's link shows the skill with its own links; a
+    /// folded section's links are no focus places.
     #[test]
     fn links_lead_to_rows_and_skills() {
         let Some(mut db) = loaded(Volume::Inf) else { return };
@@ -767,11 +724,9 @@ mod tests {
         });
         db.selected = with_skill.unwrap();
         let item = db.chosen().unwrap().id;
-        let links = db.links();
-        let skill = links.iter().find(|l| matches!(l, Link::Skill(_))).copied().unwrap();
+        let skill = db.links().into_iter().find(|l| matches!(l, Link::Skill(_))).unwrap();
         db.follow(skill);
         assert!(matches!(db.shown, Shown::Skill(_)));
-        // The skill's "Given by" links back to the item.
         assert!(db.links().contains(&Link::Item(item)));
         db.query = "no item is called this".into();
         db.refilter();
@@ -779,5 +734,63 @@ mod tests {
         db.follow(Link::Item(item));
         assert_eq!(db.chosen().map(|i| i.id), Some(item));
         assert!(db.query.is_empty() && db.shown == Shown::Row);
+        let before = db.links().len();
+        let sections = db.sections();
+        let i = sections.iter().position(|s| !s.links().is_empty()).unwrap();
+        db.toggle(i);
+        assert_eq!(db.links().len(), before - sections[i].links().len());
+    }
+
+    /// The address builder: picking a position lists its words, a word
+    /// takes its place at once, a story area its address and server, the
+    /// server filters the story areas, a random address is made, and the
+    /// console line reads back as the address.
+    #[test]
+    fn keywords_make_areas() {
+        let Some(mut db) = loaded(Volume::Inf) else { return };
+        db.set_tab(Tab::Keywords);
+        db.set_browse(Browse::Words(Slot::B));
+        let c = db.codex().unwrap();
+        assert!(db.rows().iter().all(|&r| matches!(r, Row::Word(id) if c.keywords.word(id).unwrap().slot == Slot::B)));
+        db.choose(3);
+        let Row::Word(id) = db.rows()[3] else { panic!() };
+        assert_eq!(db.area().unwrap().words[1], id);
+        db.set_browse(Browse::Stories);
+        let on = |db: &Database, s: Server| {
+            let c = db.codex().unwrap();
+            db.rows().iter().all(|&r| {
+                matches!(r, Row::Story(code) if c.keywords.stories.iter().any(|x| x.code == code && x.server == Some(s)))
+            })
+        };
+        assert!(!db.rows().is_empty() && on(&db, Server::Delta));
+        db.choose(0);
+        let area = db.area().unwrap();
+        let (story, words, mapped) = (area.story.unwrap(), area.words, area.field.is_some());
+        assert_eq!(mapped, db.made.as_ref().unwrap().map.is_some());
+        let (line, _) = db.console().unwrap();
+        assert_eq!(db.codex().unwrap().keywords.parse_address(line.trim_start_matches("gate ")), Some(words));
+        // The number and a word of the address, run together, find it.
+        let word = db.codex().unwrap().keywords.word(words[2]).unwrap().text.plain();
+        db.query = format!("{story}{}", word.split_whitespace().next().unwrap().to_lowercase());
+        db.refilter();
+        assert_eq!(db.rows().first(), Some(&Row::Story(story)), "{}", db.query);
+        db.set_server(Server::Omega);
+        db.set_browse(Browse::Stories);
+        assert!(on(&db, Server::Omega));
+        db.random_address();
+        assert!(db.area().is_some());
+        if let Some(l) = db.links().into_iter().find(|l| matches!(l, Link::Item(_))) {
+            db.follow(l);
+            assert_eq!(db.tab, Tab::Items);
+        }
+    }
+
+    #[test]
+    fn a_bmp_of_a_square() {
+        let b = bmp(&[[255, 0, 0]; 4], 2);
+        assert_eq!(&b[..2], b"BM");
+        // 4 x 4 pixels, rows of 12 bytes, top down.
+        assert_eq!(b.len(), 54 + 4 * 12);
+        assert_eq!(&b[54..57], &[0, 0, 255]);
     }
 }

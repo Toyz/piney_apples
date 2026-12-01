@@ -105,5 +105,5 @@ How the port's own programs are put together: the player's launcher, its build a
 
 | Page | Status | Volumes | Covers |
 | --- | --- | --- | --- |
-| [piney-codex, the player's reference](port/codex.md) | partial | all | crates/piney-codex (Codex, items, skills, sources, text), the console's items, piney_battle::param::job_weapon, piney_battle::item::stock_end, piney_battle::item::npc_trade_row |
+| [piney-codex, the player's reference](port/codex.md) | partial | all | crates/piney-codex (Codex, items, keywords, enemies, skills, sources, describe, text), the console's items and gate, piney_data::area::field_attr, piney_data::field::skies, piney_battle::param::job_weapon, piney_battle::item::stock_end, piney_battle::item::npc_trade_row |
 | [piney-apples, the player's launcher](port/launcher.md) | solid | all | crates/piney-launcher (piney-apples, its AppImage, its Database page), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock and logs/ |

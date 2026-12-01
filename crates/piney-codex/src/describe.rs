@@ -1,0 +1,441 @@
+//! The reference worded for players: each row's detail as headed sections
+//! of lines and tables, every item, skill, enemy and area a link. What
+//! repeats (a list per floor, an item in six elements' lists) is folded
+//! into one table or one line.
+
+use std::collections::BTreeMap;
+
+use crate::items::{self, Category, Item, ItemId};
+use crate::keywords::{Area, Place};
+use crate::sources::{AreaList, Holder, Source, Trader, Use};
+use crate::{Codex, Element, Link, Piece};
+
+/// A table: a row per thing, a column per place, a mark where it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Table {
+    pub caption: String,
+    pub columns: Vec<String>,
+    pub rows: Vec<TableRow>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TableRow {
+    pub head: Vec<Piece>,
+    pub marks: Vec<bool>,
+}
+
+/// A part of a section.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Part {
+    Line(Vec<Piece>),
+    Table(Table),
+}
+
+/// A headed section of a detail.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Section {
+    pub title: &'static str,
+    pub parts: Vec<Part>,
+}
+
+impl Section {
+    fn lines(title: &'static str, lines: Vec<Vec<Piece>>) -> Section {
+        Section { title, parts: lines.into_iter().map(Part::Line).collect() }
+    }
+
+    /// Its links in order: the lines', then each table row's.
+    pub fn links(&self) -> Vec<Link> {
+        let pieces = self.parts.iter().flat_map(|p| match p {
+            Part::Line(l) => l.iter().collect::<Vec<_>>(),
+            Part::Table(t) => t.rows.iter().flat_map(|r| r.head.iter()).collect(),
+        });
+        pieces
+            .filter_map(|p| match p {
+                Piece::Link(l, _) => Some(*l),
+                Piece::Text(_) => None,
+            })
+            .collect()
+    }
+}
+
+fn text(s: impl Into<String>) -> Piece {
+    Piece::Text(s.into())
+}
+
+/// Places as words: "the field and floors 1-4".
+pub fn places_text(places: &[Place]) -> String {
+    let field = places.contains(&Place::Field);
+    let mut floors: Vec<u8> = places
+        .iter()
+        .filter_map(|p| match p {
+            Place::Floor(f) => Some(f + 1),
+            Place::Field => None,
+        })
+        .collect();
+    floors.sort_unstable();
+    floors.dedup();
+    let mut runs: Vec<(u8, u8)> = Vec::new();
+    for f in floors {
+        match runs.last_mut() {
+            Some((_, end)) if *end + 1 == f => *end = f,
+            _ => runs.push((f, f)),
+        }
+    }
+    let runs: Vec<String> =
+        runs.iter().map(|&(a, b)| if a == b { format!("{a}") } else { format!("{a}-{b}") }).collect();
+    let floors = match runs.len() {
+        0 => String::new(),
+        1 if !runs[0].contains('-') => format!("floor {}", runs[0]),
+        _ => format!("floors {}", runs.join(", ")),
+    };
+    match (field, floors.is_empty()) {
+        (true, true) => "the field".into(),
+        (true, false) => format!("the field and {floors}"),
+        (false, _) => floors,
+    }
+}
+
+/// Names joined as a sentence: "a, b and c".
+fn and(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+/// Links joined as a sentence.
+fn and_links(links: Vec<Piece>) -> Vec<Piece> {
+    let n = links.len();
+    let mut out = Vec::new();
+    for (k, l) in links.into_iter().enumerate() {
+        if k > 0 {
+            out.push(text(if k + 1 == n { " and " } else { ", " }));
+        }
+        out.push(l);
+    }
+    out
+}
+
+impl Codex {
+    /// An item's detail: its price, what it does, where it comes from and
+    /// what takes it.
+    pub fn item_sections(&self, i: &Item) -> Vec<Section> {
+        let mut price = vec![vec![text(format!("A shop asks {} GP", i.price))]];
+        if let Some(sell) = i.sell_price() {
+            price.push(vec![text(format!("A shop pays {sell} GP"))]);
+        }
+        let mut out = vec![Section::lines("Price", price), Section::lines("What it does", self.describe_detail(i))];
+        let sources = self.describe_sources(i.id);
+        if !sources.is_empty() {
+            out.push(Section::lines("Where it comes from", sources));
+        }
+        let uses: Vec<Vec<Piece>> = self.uses(i.id).iter().map(|u| self.describe_use(u)).collect();
+        if !uses.is_empty() {
+            out.push(Section::lines("What takes it", uses));
+        }
+        out
+    }
+
+    /// Where an item comes from, a line per kind of source: the six
+    /// elements' lists of a server on one line, a story area's places on
+    /// one, every start and every trader on one.
+    pub fn describe_sources(&self, id: ItemId) -> Vec<Vec<Piece>> {
+        let all = self.sources(id);
+        let mut out: Vec<Vec<Piece>> = Vec::new();
+        let price = self.item(id).map_or(0, |i| i.price);
+        for s in all {
+            if let Source::Shop { shop, town } = s {
+                out.push(vec![text(format!("Sold at {}'s {} for {price} GP", self.town_name(*town), shop.name()))]);
+            }
+        }
+        let mut lists: BTreeMap<(AreaList, piney_data::world::Server), Vec<Element>> = BTreeMap::new();
+        for s in all {
+            if let Source::AreaList { list, server, element, .. } = s {
+                let e = lists.entry((*list, *server)).or_default();
+                e.extend(element.and_then(|n| Element::from_index(usize::from(n))));
+            }
+        }
+        for ((list, server), elements) in lists {
+            let fields = match elements.len() {
+                0 => String::new(),
+                6 => " (every element's fields)".into(),
+                _ => {
+                    let names: Vec<String> = elements.iter().map(|e| e.name().to_string()).collect();
+                    format!(" ({} fields)", and(&names))
+                }
+            };
+            out.push(vec![text(format!(
+                "Can be in a {} on the {}{fields}, by the area's level",
+                list.name(),
+                self.server_name(server)
+            ))]);
+        }
+        let mut stories: BTreeMap<i32, BTreeMap<AreaList, Vec<Place>>> = BTreeMap::new();
+        for s in all {
+            if let Source::StoryArea { code, list, place } = s {
+                stories.entry(*code).or_default().entry(*list).or_default().push(*place);
+            }
+        }
+        for (code, lists) in stories {
+            let story = self.keywords.stories.iter().find(|s| s.code == code);
+            let mut line = match story.and_then(|s| Some((s.server?, s.words?))) {
+                Some((server, words)) => vec![self.area_link(server, words)],
+                None => vec![text(format!("Story area {code}"))],
+            };
+            let what: Vec<String> =
+                lists.iter().map(|(list, places)| format!("{} on {}", list.name(), places_text(places))).collect();
+            line.push(text(format!(": {}", what.join("; "))));
+            out.push(line);
+        }
+        let idols: Vec<String> = all
+            .iter()
+            .filter_map(|s| match s {
+                Source::TimeIdol { place } => Some(place.to_string()),
+                _ => None,
+            })
+            .collect();
+        if !idols.is_empty() {
+            out.push(vec![text(format!("A time attack idol's reward for place {}", and(&idols)))]);
+        }
+        let starts: Vec<String> = all
+            .iter()
+            .filter_map(|s| match s {
+                Source::Start { holder: Holder::Kite, count } => Some(format!("Kite ({count})")),
+                Source::Start { holder: Holder::Member(m), count } => {
+                    Some(format!("{} ({count})", self.member_name(*m)))
+                }
+                _ => None,
+            })
+            .collect();
+        if !starts.is_empty() {
+            out.push(vec![text(format!("Carried from a new game's start by {}", and(&starts)))]);
+        }
+        let traders: Vec<String> = all
+            .iter()
+            .filter_map(|s| match s {
+                Source::Trade { trader: Trader::Member(m) } => Some(self.member_name(*m)),
+                Source::Trade { trader: Trader::Pc(pc) } => Some(self.pc_name(*pc)),
+                _ => None,
+            })
+            .collect();
+        if !traders.is_empty() {
+            out.push(vec![text(format!("Offered in trade by {}", and(&traders)))]);
+        }
+        for s in all {
+            if let Source::TownTrade { pc, wants } = s {
+                let mut line = vec![text(format!("{} trades it in town for ", self.pc_name(*pc)))];
+                let wants =
+                    wants.iter().flat_map(|(w, n)| [text(format!("{n} x ")), self.item_link(*w)]).collect::<Vec<_>>();
+                // Each want is a count and a link: join them by pairs.
+                let pairs: Vec<Vec<Piece>> = wants.chunks(2).map(<[Piece]>::to_vec).collect();
+                for (k, pair) in pairs.into_iter().enumerate() {
+                    if k > 0 {
+                        line.push(text(" and "));
+                    }
+                    line.extend(pair);
+                }
+                out.push(line);
+            }
+        }
+        out
+    }
+
+    /// A use as a line, its items linked.
+    pub fn describe_use(&self, u: &Use) -> Vec<Piece> {
+        match u {
+            Use::TownTrade { pc, gives, count } => {
+                vec![text(format!("{} takes {count} of it in trade for ", self.pc_name(*pc))), self.item_link(*gives)]
+            }
+            Use::Gift { member } => vec![text(format!("{} wants it as a gift", self.member_name(*member)))],
+            Use::Food(f) => vec![text(format!(
+                "Grunty food: size {:+}, smell {:+}, crooked {:+}, cruel {:+}, IQ {:+}, pure {:+}",
+                f.size, f.smell, f.crooked, f.cruel, f.iq, f.pure
+            ))],
+        }
+    }
+
+    /// What an item does, as lines: its skill, its stats and wearers.
+    pub fn describe_detail(&self, item: &Item) -> Vec<Vec<Piece>> {
+        match &item.detail {
+            items::Detail::Item { skill, usable } => {
+                let mut v = vec![vec![text(match usable {
+                    items::Usable::Never => "Not used from the menu",
+                    items::Usable::OnATarget => "Used on a target",
+                    items::Usable::AtOnce => "Used at once",
+                })]];
+                if let Some(s) = skill {
+                    v.push(vec![text("Casts "), self.skill_link(*s), text(self.skill_summary(*s))]);
+                }
+                v
+            }
+            items::Detail::Equipment(e) => {
+                let jobs: Vec<String> = e.worn_by.iter().map(|j| j.name().to_string()).collect();
+                let worn = if jobs.is_empty() { "nobody".to_string() } else { and(&jobs) };
+                let class = match item.id.category {
+                    Category::Weapon(_) => String::new(),
+                    _ => format!(" (weight {})", e.level),
+                };
+                let mut v = vec![vec![text(format!("Worn by {worn}{class}"))]];
+                if !e.stats.is_empty() {
+                    let s: Vec<String> = e.stats.iter().map(|(s, n)| format!("{} {n:+}", s.name())).collect();
+                    v.push(vec![text(s.join(", "))]);
+                }
+                if !e.effects.is_empty() {
+                    let s: Vec<String> = e.effects.iter().map(|(s, n)| format!("{} {n}", s.name())).collect();
+                    v.push(vec![text(format!("Added effects: {}", s.join(", ")))]);
+                }
+                for &s in &e.skills {
+                    v.push(vec![text("Teaches "), self.skill_link(s), text(self.skill_summary(s))]);
+                }
+                v
+            }
+        }
+    }
+
+    /// A skill's detail, and the items that give it.
+    pub fn skill_sections(&self, id: u16) -> Vec<Section> {
+        let Some(s) = self.skill(id) else { return Vec::new() };
+        let mut what = vec![vec![text(format!("{} SP, attack {}, accuracy {}", s.sp, s.attack, s.accuracy))]];
+        if !s.kinds.is_empty() {
+            what.push(vec![text(s.kinds.iter().map(|k| k.name()).collect::<Vec<_>>().join(", "))]);
+        }
+        if !s.elements.is_empty() {
+            let e: Vec<String> = s.elements.iter().map(|(e, v)| format!("{} {v}", e.name())).collect();
+            what.push(vec![text(e.join(", "))]);
+        }
+        let party = if s.on_party { ", on the party" } else { "" };
+        what.push(vec![text(format!("Range {}, area {}{party}", s.reach, s.radius))]);
+        let mut out = vec![Section::lines("Skill", what)];
+        let help: Vec<Vec<Piece>> = s.help.iter().map(|l| vec![text(l.plain())]).collect();
+        if !help.is_empty() {
+            out.push(Section::lines("Help", help));
+        }
+        let given: Vec<Piece> = self.items_with_skill(id).map(|i| self.item_link(i.id)).collect();
+        if !given.is_empty() {
+            out.push(Section::lines("Given by", vec![and_links(given)]));
+        }
+        out
+    }
+
+    /// An enemy's detail.
+    pub fn enemy_sections(&self, id: u16) -> Vec<Section> {
+        let Some(e) = self.enemy(id) else { return Vec::new() };
+        vec![Section::lines("Enemy", vec![vec![text(format!("Level {}", e.level))]])]
+    }
+
+    /// An area's detail: what it is, its words, its enemies by place, and
+    /// a table of treasure for each kind of box or statue.
+    pub fn area_sections(&self, a: &Area) -> Vec<Section> {
+        let at = &a.code.attrs;
+        let mut what = vec![vec![text(match a.story {
+            Some(n) => format!("Story area {n}, fixed by the story, on the {}", self.server_name(a.server)),
+            None => format!("A generated area on the {}", self.server_name(a.server)),
+        })]];
+        let elsewhere = self.keywords.stories.iter().find(|s| s.words == Some(a.words) && s.server != Some(a.server));
+        if let (None, Some(s)) = (a.story, elsewhere.and_then(|s| Some((s, s.server?)))) {
+            what.push(vec![
+                text(format!("On the {} these words make story area {}: ", self.server_name(s.1), s.0.code)),
+                self.area_link(s.1, a.words),
+            ]);
+        }
+        what.push(vec![text(format!(
+            "Battle level {}, {} element, {} by {}",
+            a.level,
+            a.element.name(),
+            crate::keywords::weather_name(a.weather),
+            crate::keywords::time_name(a.time)
+        ))]);
+        let hills = ["3", "5", "8"].get(at.ground as usize).copied().unwrap_or("some");
+        let objects = ["most of its", "more of its", "all its"].get(at.object as usize).copied().unwrap_or("its");
+        what.push(vec![text(match (a.field, a.story_map) {
+            (_, true) => "Its field is the story's own map".to_string(),
+            (Some(_), _) => format!("Its field has {hills} small hills and {objects} scenery"),
+            (None, _) => "No field: its dungeon is the area".to_string(),
+        })]);
+        what.push(vec![text(format!("A dungeon of {} floors", a.floors))]);
+        if a.code.time_sym {
+            what.push(vec![text("Its dungeon ends at a time attack idol")]);
+        }
+        let mut words = vec![vec![text(
+            "Where two words set the same thing, the one of higher priority wins; what no word sets the address's own draw decides.",
+        )]];
+        words.extend(a.words.iter().filter_map(|&id| self.keywords.word(id)).map(|w| {
+            let pins: Vec<String> = w.pins.iter().map(|p| p.name()).collect();
+            let pins = if pins.is_empty() { "sets nothing".to_string() } else { format!("sets {}", pins.join(", ")) };
+            vec![text(format!("{} word {}: {pins} (priority {})", w.slot.letter(), w.text.plain().trim(), w.priority))]
+        }));
+        let columns: Vec<String> = a.enemies.iter().map(|(p, _)| place_column(*p)).collect();
+        let mut foes: Vec<u16> = a.enemies.iter().flat_map(|(_, ids)| ids.iter().copied()).collect();
+        foes.sort_by_key(|&id| (self.enemy(id).map_or(0, |e| e.level), id));
+        foes.dedup();
+        let rows = foes
+            .iter()
+            .map(|&id| TableRow {
+                head: vec![
+                    self.enemy_link(id),
+                    text(self.enemy(id).map_or(String::new(), |e| format!(" level {}", e.level))),
+                ],
+                marks: a.enemies.iter().map(|(_, ids)| ids.contains(&id)).collect(),
+            })
+            .collect();
+        let enemies = Section {
+            title: "Enemies",
+            parts: vec![Part::Table(Table { caption: "Where each enemy appears".into(), columns, rows })],
+        };
+        let mut treasure = Vec::new();
+        for list in AreaList::ALL {
+            let places: Vec<(Place, &Vec<ItemId>)> =
+                a.items.iter().filter(|(l, _, _)| *l == list).map(|(_, p, ids)| (*p, ids)).collect();
+            let mut ids: Vec<ItemId> = places.iter().flat_map(|(_, ids)| ids.iter().copied()).collect();
+            ids.sort_by_key(|&id| (id.category, self.item(id).map(|i| i.name.plain()).unwrap_or_default()));
+            ids.dedup();
+            if ids.is_empty() {
+                continue;
+            }
+            let rows = ids
+                .iter()
+                .map(|&id| TableRow {
+                    head: vec![self.item_link(id)],
+                    marks: places.iter().map(|(_, got)| got.contains(&id)).collect(),
+                })
+                .collect();
+            let columns = places.iter().map(|(p, _)| place_column(*p)).collect();
+            treasure.push(Part::Table(Table { caption: capital(list.name()), columns, rows }));
+        }
+        vec![
+            Section::lines("The area", what),
+            Section::lines("Its words", words),
+            enemies,
+            Section { title: "Treasure", parts: treasure },
+        ]
+    }
+}
+
+/// A place as a table's column head.
+fn place_column(p: Place) -> String {
+    match p {
+        Place::Field => "Field".into(),
+        Place::Floor(f) => format!("F{}", f + 1),
+    }
+}
+
+fn capital(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn places_read_as_words() {
+        let f = |p: &[Place]| places_text(p);
+        assert_eq!(f(&[Place::Field]), "the field");
+        assert_eq!(f(&[Place::Field, Place::Floor(0), Place::Floor(1), Place::Floor(2)]), "the field and floors 1-3");
+        assert_eq!(f(&[Place::Floor(3)]), "floor 4");
+        assert_eq!(f(&[Place::Floor(0), Place::Floor(2), Place::Floor(3)]), "floors 1, 3-4");
+        assert_eq!(and(&["a".into(), "b".into(), "c".into()]), "a, b and c");
+    }
+}

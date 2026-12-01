@@ -7,12 +7,11 @@
 //! first. The game's settings wait while it runs.
 
 use gpui::{
-    AnyElement, ClickEvent, Context, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent, SharedString, div,
-    prelude::*, px,
+    AnyElement, ClickEvent, Context, MouseButton, MouseDownEvent, MouseMoveEvent, SharedString, div, prelude::*, px,
 };
 use piney_game::settings::{Control, Key, Kind, Section, Setting, Value};
 
-use super::{Block, Focus, Launcher, Look, Target, Tone, banner, panel};
+use super::{Block, Focus, Launcher, Look, Target, Tone, banner, panel, widgets};
 use crate::found::game_mode;
 use crate::theme;
 
@@ -160,11 +159,7 @@ impl Launcher {
     /// A section's heading, its Reset to defaults on the right, or the
     /// question it asks before resetting.
     pub(super) fn heading_view(&self, g: Group, cx: &mut Context<Self>) -> AnyElement {
-        let title = div()
-            .text_size(px(13.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(theme::muted_light())
-            .child(g.title().to_uppercase());
+        let title = widgets::heading(g.title());
         let right = if self.confirm_reset == Some(g) {
             div()
                 .flex()
@@ -330,38 +325,27 @@ impl Launcher {
         // A value not listed shows as its nearest pick (Init's camera, say).
         let chosen = picks.iter().position(|p| p.value == v).unwrap_or(0);
         let k = s.key;
-        let parts = picks.iter().enumerate().map(|(i, p)| {
-            let value = p.value;
-            div()
-                .id(SharedString::from(format!("{k:?}-{i}")))
-                .px_3()
-                .py_1()
-                .rounded_sm()
-                .text_size(px(14.))
-                .when(i == chosen, |d| {
-                    d.bg(theme::accent()).text_color(theme::ink_light()).font_weight(FontWeight::SEMIBOLD)
-                })
-                .when(i != chosen, |d| d.text_color(theme::muted_light()))
-                .child(p.label)
-                .when(enabled && i != chosen, |d| {
-                    d.cursor_pointer().hover(|h| h.bg(theme::hover())).on_click(cx.listener(
-                        move |this, _: &ClickEvent, _, cx| {
-                            this.set_option(k, value);
-                            cx.notify();
-                        },
-                    ))
-                })
-        });
-        div()
-            .flex()
-            .gap(px(2.))
-            .p(px(2.))
-            .rounded_md()
-            .border_1()
-            .border_color(theme::line_strong())
-            .when(!enabled, |d| d.opacity(0.5))
-            .children(parts)
-            .into_any_element()
+        let parts = picks
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let value = p.value;
+                let on: Option<widgets::OnClick> = enabled.then(|| {
+                    Box::new(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.set_option(k, value);
+                        cx.notify();
+                    })) as widgets::OnClick
+                });
+                widgets::Segment {
+                    id: SharedString::from(format!("{k:?}-{i}")),
+                    label: p.label.into(),
+                    chosen: i == chosen,
+                    lit: false,
+                    on,
+                }
+            })
+            .collect();
+        widgets::segmented(parts).when(!enabled, |d| d.opacity(0.5)).into_any_element()
     }
 
     /// A track filled to the value, a thumb on it and the value beside it.

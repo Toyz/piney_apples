@@ -9,6 +9,7 @@
 
 mod database;
 mod settings_page;
+mod widgets;
 
 use std::fs::File;
 use std::io::Write;
@@ -157,10 +158,17 @@ enum Target {
     UpdateCheck,
     KeepBuilding,
     StopAndClose,
-    /// The Database page: a volume, the category, the search box, the
-    /// list, the chosen row's Copy and its detail's links.
+    /// The Database page: a volume, a tab, the filter, the keywords'
+    /// server, the search box, the list, the chosen row's Copy and its
+    /// detail's links.
     DbVolume(Volume),
+    DbTab(database::Tab),
     DbCategory,
+    DbServer(piney_data::world::Server),
+    DbPick(piney_codex::keywords::Slot),
+    DbRandom,
+    DbStories,
+    DbSection(u8),
     DbSearch,
     DbList,
     DbCopy,
@@ -191,12 +199,17 @@ enum Block {
     Links,
     LogTail,
     Unwritable,
-    /// The Database page: nothing built, the volumes, the category and
-    /// search, the list and the detail.
+    /// The Database page: nothing built, its tabs, the volume (and the
+    /// server), the keywords' address, the search, the list, the chosen
+    /// row's heading and each section of its detail.
     DbNote,
-    DbVolumes,
+    DbTabs,
+    DbHeader,
+    DbAddress,
     DbFilter,
-    DbBrowse,
+    DbList,
+    DbHead,
+    DbSection(u8),
 }
 
 /// Where the focus is: the page column, the repository's link under it,
@@ -841,7 +854,14 @@ impl Launcher {
             },
             Block::Report => vec![Target::Copy, Target::GitHub, Target::OpenLogs, Target::OpenData],
             Block::Links => vec![Target::Repo, Target::Releases, Target::Issues],
-            Block::DbNote | Block::DbVolumes | Block::DbFilter | Block::DbBrowse => self.database_targets(b),
+            Block::DbNote
+            | Block::DbTabs
+            | Block::DbHeader
+            | Block::DbAddress
+            | Block::DbFilter
+            | Block::DbList
+            | Block::DbHead
+            | Block::DbSection(_) => self.database_targets(b),
             Block::Playing | Block::Banner | Block::SettingsNote | Block::LogTail | Block::Unwritable => vec![],
         }
     }
@@ -1058,6 +1078,12 @@ impl Launcher {
             }
             Target::StopAndClose => self.stop_and_close(window, cx),
             Target::DbVolume(_)
+            | Target::DbTab(_)
+            | Target::DbServer(_)
+            | Target::DbPick(_)
+            | Target::DbRandom
+            | Target::DbStories
+            | Target::DbSection(_)
             | Target::DbCategory
             | Target::DbSearch
             | Target::DbList
@@ -1478,7 +1504,14 @@ impl Launcher {
             Block::Links => self.links_view(cx),
             Block::LogTail => self.log_tail_view(),
             Block::Unwritable => self.unwritable_view(),
-            Block::DbNote | Block::DbVolumes | Block::DbFilter | Block::DbBrowse => self.database_view(b, cx),
+            Block::DbNote
+            | Block::DbTabs
+            | Block::DbHeader
+            | Block::DbAddress
+            | Block::DbFilter
+            | Block::DbList
+            | Block::DbHead
+            | Block::DbSection(_) => self.database_view(b, cx),
         }
     }
 

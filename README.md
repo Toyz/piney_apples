@@ -61,6 +61,14 @@ carries) and what takes it. Names in it are links to the item or skill
 they name. Pick a part and a category, or just type to search by name or
 `CAT ID`; **Copy** puts the console line, such as `item 10 3`, on the
 clipboard for the game's console.
+Its Keywords tab builds a Chaos Gate address, word A, word B and word C,
+each chosen from its list (or a story area's, or a random one), and shows
+the area it makes on a server, worked out as the game works it out: the
+battle level, element, weather, the dungeon's floors, a table of the
+enemies of the field and each floor, a table of what each kind of
+treasure box and statue can hold where, and a map of the field generated
+from the words. The console's `gate A B C` warps there as the Chaos Gate
+does.
 
 ## Steam Deck
 
@@ -150,7 +158,8 @@ them. With more than one connected, the one
 that last sent input is read. Escape or the window's close button asks to
 quit, with the game, its picture and its sound, stopped while it asks;
 F1 or `` ` `` opens the console (`help` lists its commands; `items TEXT`
-finds the ids `item CAT ID [N]` takes, by name). Its
+finds the ids `item CAT ID [N]` takes, by name; `gate A B C` warps to
+three keywords' area). Its
 history scrolls with Page Up / Page Down, the mouse wheel or its scroll
 bar; Tab completes a command and its arguments.
 

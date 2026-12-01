@@ -618,6 +618,7 @@ impl Session {
                 "god               the party kept at full HP/SP, the fallen got up (on / off)",
                 "kill              every enemy here felled by Kite",
                 "protect           every enemy's protect broken (Data Drain)",
+                "gate A B C        the Chaos Gate's warp to the area of three keywords (or their ids) on this server",
                 "town N            to a Root Town (0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Lia Fail)",
                 "infection N       the bracelet's infection (0-100)",
                 "address ID        a member's address (call them: PERSONAL > Party)",
@@ -631,6 +632,9 @@ impl Session {
         }
         if cmd == "where" {
             return Mode::title(self);
+        }
+        if cmd == "gate" {
+            return self.gate(w.get(1..).unwrap_or_default().join(" ").as_str());
         }
         if cmd == "items" {
             return self.items(w.get(1..).unwrap_or_default().join(" ").as_str());
@@ -743,18 +747,42 @@ impl Session {
         }
     }
 
+    /// The console's `gate A B C`: the Chaos Gate's own warp
+    /// (`WORLD_MAN::SetGenerateCode`, [`Pending::Words`]) to the area the
+    /// three keywords make on the server the party is on, from anywhere in
+    /// The World. A keyword may be two words; ids are taken too.
+    fn gate(&mut self, text: &str) -> String {
+        if !matches!(self.stage, Stage::Area(_)) {
+            return "gate works in The World (a town, field or dungeon)".into();
+        }
+        let server = piney_data::world::Server::from_index(self.scene.server);
+        let Some(codex) = self.codex() else { return "gate: no tables".into() };
+        let Some(words) = codex.keywords.parse_address(text) else {
+            return "gate A B C: three keywords, A B C in order (the launcher's Database lists them)".into();
+        };
+        let on = server.map_or_else(String::new, |s| format!(" on the {}", codex.server_name(s)));
+        let said = format!("to {}{on}", codex.address(words));
+        self.go(Pending::Words(words));
+        said
+    }
+
+    /// The volume's reference, built the first time it is asked for.
+    fn codex(&mut self) -> Option<&piney_codex::Codex> {
+        if self.codex.is_none() {
+            let v = crate::open_disc(&self.iso).and_then(|mut d| d.volume()).ok()?;
+            self.codex = Some(piney_codex::Codex::of(v));
+        }
+        self.codex.as_ref()
+    }
+
     /// The console's `items [TEXT]`: the volume's items `item CAT ID`
     /// takes ([`piney_codex`]), found by name or by `CAT ID`, or a whole
     /// category; with no text the sixteen categories.
     fn items(&mut self, query: &str) -> String {
-        if self.codex.is_none() {
-            match crate::open_disc(&self.iso).and_then(|mut d| d.volume()) {
-                Ok(v) => self.codex = Some(piney_codex::Codex::of(v)),
-                Err(e) => return format!("items: {e}"),
-            }
+        match self.codex() {
+            Some(codex) => items_answer(codex, query),
+            None => "items: no tables".into(),
         }
-        let Some(codex) = &self.codex else { return String::new() };
-        items_answer(codex, query)
     }
 
     /// The console's `invite_party ID`: `charTbl` row `id` into the party
@@ -8546,6 +8574,26 @@ mod area15 {
                 .is_some_and(|e| e.block == 0)
         );
         assert!(at(w, [0.0, -3600.0, 0.0]), "{}", Mode::title(&s));
+    }
+
+    /// The console's `gate` takes the Chaos Gate's own path: area 15's
+    /// words typed from Mac Anu reach its story field as the gate's do.
+    #[test]
+    fn the_console_gate_warps_as_the_gate_does() {
+        let Some((iso, archive)) = disc() else { return };
+        let mut d = Iso::open(&iso).unwrap();
+        let tables = crate::area::area_tables(&mut d).unwrap();
+        let code = piney_data::area::story_area_code(tables, 15, false).unwrap();
+        let mut s = start(&iso, &archive, None);
+        hold(&mut s, 128, 128, 200, |s| matches!(&s.stage, Stage::Area(t) if t.in_town()));
+        wait(&mut s, 100);
+        let words = [code.a, code.b, code.c].map(|id| tables.word_by_id(id).unwrap().text.trim().to_string());
+        assert!(s.console_line("gate no such words").starts_with("gate A B C"));
+        let said = s.console_line(&format!("gate {}", words.join(" ")));
+        assert!(said.starts_with("to "), "{said}");
+        hold(&mut s, 128, 128, 400, |s| playing(s).is_some());
+        let w = playing(&s).unwrap();
+        assert_eq!((w.scene().area, w.scene().field), (1, 15));
     }
 
     /// `--dvd`: the Chaos Gate's warp to area 15 waits for its files under

@@ -270,17 +270,18 @@ impl Item {
         (self.id.category != Category::Item(Kind::Key)).then_some(self.price / 2)
     }
 
-    /// Whether `query` finds it: its name (any case), or its `CAT ID`
-    /// (a console line, `item CAT ID`, too).
+    /// Whether `query` finds it: its `CAT ID` exactly (a console line,
+    /// `item CAT ID`, too), or every term of it ([`crate::text::terms`])
+    /// in its name, or a number term its category or row.
     pub fn matches(&self, query: &str) -> bool {
         let q = query.trim();
         let q = q.strip_prefix("item ").map_or(q, str::trim);
-        if q.is_empty() {
+        if q.is_empty() || self.id.to_string() == q.split_whitespace().collect::<Vec<_>>().join(" ") {
             return true;
         }
-        let id = self.id.to_string();
-        id == q.split_whitespace().collect::<Vec<_>>().join(" ")
-            || self.name.plain().to_lowercase().contains(&q.to_lowercase())
+        let name = self.name.plain().to_lowercase();
+        let numbers = [u32::from(self.id.category.number()), u32::from(self.id.id)];
+        crate::text::terms(q).iter().all(|t| name.contains(t.as_str()) || t.parse().is_ok_and(|n| numbers.contains(&n)))
     }
 
     fn equipment(id: ItemId, e: &gt::EquipmentParam) -> Item {

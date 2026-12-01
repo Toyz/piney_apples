@@ -8,7 +8,10 @@
 #![deny(clippy::print_stdout)]
 #![forbid(unsafe_code)]
 
+pub mod describe;
+pub mod enemies;
 pub mod items;
+pub mod keywords;
 pub mod skills;
 pub mod sources;
 pub mod text;
@@ -23,7 +26,7 @@ use piney_data::world::{Server, Town};
 
 use items::{Item, ItemId};
 use skills::Skill;
-use sources::{Holder, Index, Source, Trader, Use};
+use sources::{Index, Source, Use};
 use text::Text;
 
 /// The six elements (`ccAttribute`'s order, and a field's, `GetFieldAttrb`).
@@ -67,6 +70,9 @@ pub(crate) fn elements(a: &gt::Attribute) -> impl Iterator<Item = (Element, i16)
 pub enum Link {
     Item(ItemId),
     Skill(u16),
+    Enemy(u16),
+    /// An address on a server: the area it makes.
+    Area(Server, [i32; 3]),
 }
 
 /// A piece of a described line: text, or text that is a link.
@@ -92,6 +98,8 @@ pub struct Codex {
     /// Every item and piece of equipment, in [`ItemId`]'s order.
     pub items: Vec<Item>,
     pub skills: Vec<Skill>,
+    pub enemies: Vec<enemies::Enemy>,
+    pub keywords: keywords::Keywords,
     index: Index,
     /// `charTbl`'s names, by row.
     members: Vec<Text>,
@@ -116,11 +124,16 @@ impl Codex {
                 pcs.entry(id).or_insert_with(|| Text::of(r.param.base.name));
             }
         }
+        let keywords = keywords::Keywords::of(v);
+        let mut index = Index::build(v, b, f, n, &pcs);
+        index.story_areas(&keywords);
         Codex {
             volume: v,
             items: items::all(b),
             skills: b.skills.iter().enumerate().map(|(i, s)| Skill::of(i, s)).collect(),
-            index: Index::build(v, b, f, n, &pcs),
+            enemies: b.enemies.iter().enumerate().map(|(i, e)| enemies::Enemy::of(i, e)).collect(),
+            keywords,
+            index,
             members: n.chars.iter().map(|c| Text::of(c.base.name)).collect(),
             pcs,
             towns: l.card.iter().map(|c| Text::read(c.sub)).collect(),
@@ -178,10 +191,11 @@ impl Codex {
         self.members.get(usize::from(id)).map_or_else(|| format!("member {id}"), Text::plain)
     }
 
+    /// A walking or trading PC's name (`npcTbl`), or a plain "a PC".
     pub fn pc_name(&self, id: u16) -> String {
         match self.pcs.get(&id) {
-            Some(n) if !n.is_empty() => format!("{} (PC {id})", n.plain()),
-            _ => format!("PC {id}"),
+            Some(n) if !n.is_empty() => n.plain(),
+            _ => "a PC".into(),
         }
     }
 
@@ -193,116 +207,46 @@ impl Codex {
         self.servers.get(s as usize).map_or_else(|| format!("{s:?}"), |t| format!("{} server", t.plain().trim()))
     }
 
-    fn item_link(&self, id: ItemId) -> Piece {
+    pub fn item_link(&self, id: ItemId) -> Piece {
         let name = self.item(id).map(|i| i.name.plain()).filter(|n| !n.is_empty());
         Piece::Link(Link::Item(id), name.unwrap_or_else(|| format!("item {id}")))
     }
 
-    fn skill_link(&self, id: u16) -> Piece {
+    pub fn enemy(&self, id: u16) -> Option<&enemies::Enemy> {
+        self.enemies.get(usize::from(id))
+    }
+
+    pub fn enemy_link(&self, id: u16) -> Piece {
+        let name = self.enemy(id).map(|e| e.name.plain()).filter(|n| !n.is_empty());
+        Piece::Link(Link::Enemy(id), name.unwrap_or_else(|| format!("enemy {id}")))
+    }
+
+    /// An address's words, as text.
+    pub fn address(&self, words: [i32; 3]) -> String {
+        let w: Vec<String> = words
+            .iter()
+            .map(|&id| self.keywords.word(id).map_or_else(|| format!("#{id}"), |w| w.text.plain()))
+            .collect();
+        w.join(" ")
+    }
+
+    pub fn area_link(&self, server: Server, words: [i32; 3]) -> Piece {
+        let name = format!("{} {}", self.server_symbol(server), self.address(words));
+        Piece::Link(Link::Area(server, words), name)
+    }
+
+    /// The server's symbol alone.
+    pub fn server_symbol(&self, s: Server) -> String {
+        self.servers.get(s as usize).map_or_else(|| format!("{s:?}"), |t| t.plain().trim().to_string())
+    }
+
+    pub fn skill_link(&self, id: u16) -> Piece {
         let name = self.skill(id).map(|s| s.name.plain()).filter(|n| !n.is_empty());
         Piece::Link(Link::Skill(id), name.unwrap_or_else(|| format!("skill {id}")))
     }
 
-    /// A source as a line, its items linked.
-    pub fn describe_source(&self, id: ItemId, s: &Source) -> Vec<Piece> {
-        let t = |s: String| Piece::Text(s);
-        match s {
-            Source::Shop { shop, town } => {
-                let price = self.item(id).map_or(0, |i| i.price);
-                vec![t(format!("Sold at {}'s {} for {price} GP", self.town_name(*town), shop.name()))]
-            }
-            Source::AreaList { list, server, element, positions } => {
-                let field = element.and_then(|e| Element::from_index(usize::from(e)));
-                let field = field.map_or(String::new(), |e| format!(", {} fields", e.name()));
-                let (a, b) = positions;
-                let at = if a == b { format!("position {a}") } else { format!("positions {a}-{b}") };
-                vec![t(format!(
-                    "In the {} list of the {}{field} ({at} of 130)",
-                    list.name(),
-                    self.server_name(*server)
-                ))]
-            }
-            Source::TimeIdol { place } => vec![t(format!("A time attack idol's reward for place {place}"))],
-            Source::Start { holder: Holder::Kite, count } => vec![t(format!("Kite starts with {count}"))],
-            Source::Start { holder: Holder::Member(m), count } => {
-                vec![t(format!("{} carries {count} from the start", self.member_name(*m)))]
-            }
-            Source::Trade { trader: Trader::Member(m) } => {
-                vec![t(format!("Offered in trade by {}", self.member_name(*m)))]
-            }
-            Source::Trade { trader: Trader::Pc(pc) } => vec![t(format!("Offered in trade by {}", self.pc_name(*pc)))],
-            Source::TownTrade { pc, wants } => {
-                let mut v = vec![t(format!("{} trades it for ", self.pc_name(*pc)))];
-                for (k, (w, n)) in wants.iter().enumerate() {
-                    if k > 0 {
-                        v.push(t(" and ".into()));
-                    }
-                    v.push(t(format!("{n} x ")));
-                    v.push(self.item_link(*w));
-                }
-                v
-            }
-        }
-    }
-
-    /// A use as a line, its items linked.
-    pub fn describe_use(&self, u: &Use) -> Vec<Piece> {
-        let t = |s: String| Piece::Text(s);
-        match u {
-            Use::TownTrade { pc, gives, count } => {
-                vec![t(format!("{} takes {count} for ", self.pc_name(*pc))), self.item_link(*gives)]
-            }
-            Use::Gift { member } => vec![t(format!("{} wants it as a gift", self.member_name(*member)))],
-            Use::Food(f) => vec![t(format!(
-                "Grunty food: size {:+}, smell {:+}, crooked {:+}, cruel {:+}, IQ {:+}, pure {:+}",
-                f.size, f.smell, f.crooked, f.cruel, f.iq, f.pure
-            ))],
-        }
-    }
-
-    /// What an item does, as lines: its skill, its stats and wearers.
-    pub fn describe_detail(&self, item: &Item) -> Vec<Vec<Piece>> {
-        let t = |s: String| Piece::Text(s);
-        match &item.detail {
-            items::Detail::Item { skill, usable } => {
-                let mut v = Vec::new();
-                v.push(vec![t(match usable {
-                    items::Usable::Never => "Not used from the menu".into(),
-                    items::Usable::OnATarget => "Used on a target".into(),
-                    items::Usable::AtOnce => "Used at once".into(),
-                })]);
-                if let Some(s) = skill {
-                    v.push(vec![t("Casts ".into()), self.skill_link(*s), t(self.skill_summary(*s))]);
-                }
-                v
-            }
-            items::Detail::Equipment(e) => {
-                let mut v = Vec::new();
-                let jobs: Vec<&str> = e.worn_by.iter().map(|j| j.name()).collect();
-                let worn = if jobs.is_empty() { "nobody".to_string() } else { jobs.join(", ") };
-                let class = match item.id.category {
-                    items::Category::Weapon(_) => String::new(),
-                    _ => format!(" (class {})", e.level),
-                };
-                v.push(vec![t(format!("Worn by {worn}{class}"))]);
-                if !e.stats.is_empty() {
-                    let s: Vec<String> = e.stats.iter().map(|(s, n)| format!("{} {n:+}", s.name())).collect();
-                    v.push(vec![t(s.join(", "))]);
-                }
-                if !e.effects.is_empty() {
-                    let s: Vec<String> = e.effects.iter().map(|(s, n)| format!("{} {n}", s.name())).collect();
-                    v.push(vec![t(format!("Added effects: {}", s.join(", ")))]);
-                }
-                for &s in &e.skills {
-                    v.push(vec![t("Skill ".into()), self.skill_link(s), t(self.skill_summary(s))]);
-                }
-                v
-            }
-        }
-    }
-
     /// A skill's SP and kinds, after its name.
-    fn skill_summary(&self, id: u16) -> String {
+    pub(crate) fn skill_summary(&self, id: u16) -> String {
         let Some(s) = self.skill(id) else { return String::new() };
         let kinds: Vec<&str> = s.kinds.iter().map(|k| k.name()).collect();
         let kinds = if kinds.is_empty() { String::new() } else { format!(", {}", kinds.join(", ")) };
@@ -346,10 +290,55 @@ mod tests {
             let food = ItemId { category: Category::Item(Kind::Key), id: 26 };
             assert!(c.uses(food).iter().any(|u| matches!(u, Use::Food(_))), "{v:?}");
             for i in &c.items {
-                for s in c.sources(i.id) {
-                    assert!(!plain(&c.describe_source(i.id, s)).is_empty());
+                let lines = c.describe_sources(i.id);
+                assert_eq!(lines.is_empty(), c.sources(i.id).is_empty(), "{v:?} {}", i.id);
+                assert!(lines.iter().all(|l| !plain(l).is_empty()));
+                assert!(!c.item_sections(i).is_empty());
+            }
+        }
+    }
+
+    /// Every story area with an address makes the first story area with
+    /// that address on its server (itself, but where rows share one), its
+    /// address typed back reads as its words, and a field map is made for
+    /// those with a field; a random address makes no story area.
+    #[test]
+    fn keywords_make_their_areas() {
+        use keywords::Slot;
+        for v in test_volumes() {
+            let c = Codex::of(v);
+            let k = &c.keywords;
+            assert!(k.words.len() > 300, "{v:?}");
+            let mut fields = 0;
+            let mut story_maps = 0;
+            for s in k.stories.iter().filter(|s| s.server.is_some() && s.words.is_some()) {
+                let a = k.story_area(s.code).unwrap_or_else(|| panic!("{v:?} story {}", s.code));
+                // The first row with the address wins (ccCheckEventAreaNum):
+                // a few story areas share one with an earlier row.
+                let made = a.story.unwrap_or_else(|| panic!("{v:?} story {}", s.code));
+                let first = k.stories.iter().find(|x| x.words == s.words && x.server == s.server).unwrap();
+                assert_eq!(made, first.code, "{v:?} story {}", s.code);
+                assert!(!a.enemies.is_empty() && !a.items.is_empty(), "{v:?} story {}", s.code);
+                let typed = a.console(&k.words);
+                assert_eq!(k.parse_address(typed.trim_start_matches("gate ")), Some(a.words), "{v:?} {typed}");
+                story_maps += usize::from(a.story_map);
+                assert!(!(a.story_map && a.field.is_some()));
+                if let Some(p) = a.field.filter(|_| fields < 4) {
+                    let map = keywords::field_map(v, &p).unwrap();
+                    assert_eq!(map.len(), keywords::CELLS * keywords::CELLS);
+                    fields += 1;
                 }
             }
+            assert!(fields > 0 && story_maps > 0, "{v:?}: {fields} fields, {story_maps} story maps");
+            // A few slots hold one text twice, under two ids.
+            for w in &k.words {
+                let found = k.word_named(w.slot, &w.text.plain().to_uppercase()).unwrap();
+                assert_eq!(found.text, w.text);
+            }
+            let first = Slot::ALL.map(|s| k.words.iter().find(|w| w.slot == s).unwrap().id);
+            let ids = first.map(|i| i.to_string()).join(" ");
+            assert_eq!(k.parse_address(&ids), Some(first));
+            assert_eq!(k.parse_address("nothing at all"), None);
         }
     }
 

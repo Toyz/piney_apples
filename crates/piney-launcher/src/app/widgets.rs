@@ -1,0 +1,110 @@
+//! The window's small shared controls, in the look of the Settings page:
+//! a section heading, a segmented control, the tabs under a page's title,
+//! a link chip. Each takes its click as a closure (a listener of the
+//! window's), and is lit by the pad's focus rim as the other controls are.
+
+use gpui::{App, ClickEvent, FontWeight, SharedString, Window, div, prelude::*, px};
+
+use crate::theme;
+
+/// What a click does.
+pub type OnClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
+
+/// A part of a segmented control or of the tabs.
+pub struct Segment {
+    pub id: SharedString,
+    pub label: SharedString,
+    pub chosen: bool,
+    /// The pad's focus is on it.
+    pub lit: bool,
+    /// None: it cannot be chosen now.
+    pub on: Option<OnClick>,
+}
+
+/// A section's heading: small capitals in the quiet colour, as Settings'
+/// sections have them.
+pub fn heading(title: &str) -> gpui::Div {
+    div()
+        .text_size(px(13.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(theme::muted_light())
+        .child(title.to_uppercase())
+}
+
+/// Choices side by side in one rim, the chosen one filled (Settings'
+/// choices).
+pub fn segmented(parts: Vec<Segment>) -> gpui::Div {
+    let parts = parts.into_iter().map(|s| {
+        let chosen = s.chosen;
+        let d = div()
+            .id(s.id)
+            .px_3()
+            .py_1()
+            .rounded_sm()
+            .border_1()
+            .border_color(if s.lit { theme::focus() } else { theme::clear() })
+            .text_size(px(14.))
+            .whitespace_nowrap()
+            .when(chosen, |d| d.bg(theme::accent()).text_color(theme::ink_light()).font_weight(FontWeight::SEMIBOLD))
+            .when(!chosen, |d| d.text_color(theme::muted_light()))
+            .child(s.label);
+        match s.on {
+            Some(on) if !chosen => d.cursor_pointer().hover(|h| h.bg(theme::hover())).on_click(on),
+            Some(on) => d.cursor_pointer().on_click(on),
+            None => d.opacity(0.5),
+        }
+    });
+    div().flex().gap(px(2.)).p(px(2.)).rounded_md().border_1().border_color(theme::line_strong()).children(parts)
+}
+
+/// A page's tabs under its title: words, the chosen one bright with a bar
+/// of the accent under it.
+pub fn tabs(parts: Vec<Segment>) -> gpui::Div {
+    let parts = parts.into_iter().map(|s| {
+        let chosen = s.chosen;
+        let d = div()
+            .id(s.id)
+            .flex()
+            .flex_col()
+            .gap_1()
+            .px_1()
+            .pt_1()
+            .rounded_sm()
+            .border_1()
+            .border_color(if s.lit { theme::focus() } else { theme::clear() })
+            .text_size(px(16.))
+            .when(chosen, |d| d.text_color(theme::ink_light()).font_weight(FontWeight::SEMIBOLD))
+            .when(!chosen, |d| d.text_color(theme::muted_light()).hover(|h| h.text_color(theme::ink_light())))
+            .child(s.label)
+            .child(div().h(px(2.)).rounded_full().bg(if chosen { theme::accent() } else { theme::clear() }));
+        match s.on {
+            Some(on) => d.cursor_pointer().on_click(on),
+            None => d.opacity(0.5),
+        }
+    });
+    div().flex().gap_6().border_b_1().border_color(theme::line()).children(parts)
+}
+
+/// A link to another row: a name in the accent colour on a faint tile,
+/// never broken across lines.
+pub fn chip(
+    id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
+    lit: bool,
+    on: OnClick,
+) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id(id.into())
+        .flex_none()
+        .whitespace_nowrap()
+        .px_1p5()
+        .rounded_sm()
+        .border_1()
+        .border_color(if lit { theme::focus() } else { theme::clear() })
+        .bg(theme::faint())
+        .text_color(theme::accent_hover())
+        .cursor_pointer()
+        .hover(|d| d.bg(theme::hover()))
+        .child(label.into())
+        .on_click(on)
+}

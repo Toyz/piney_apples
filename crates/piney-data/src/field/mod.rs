@@ -579,6 +579,45 @@ impl Load for Tables {
     }
 }
 
+/// `WORLD_MAN::GetWeather` (main 0x0019f190) and `GetTime` (0x0019ef50)
+/// for a field type: the weather of each background row its switch lists
+/// (0 fine, 1 cloudy, 2 rain, 3 storm, 4 light snow, 5 heavy snow) and of
+/// any other, and each listed row's time (0 day, 1 evening; 2 night, as
+/// any other).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Skies {
+    pub weather: &'static [u32],
+    pub weather_else: u32,
+    pub time: &'static [u32],
+}
+
+impl Skies {
+    pub fn weather(&self, b: u32) -> u32 {
+        self.weather.get(b as usize).copied().unwrap_or(self.weather_else)
+    }
+
+    pub fn time(&self, b: u32) -> u32 {
+        self.time.get(b as usize).copied().unwrap_or(2)
+    }
+}
+
+/// Types 0-3: cloudy in row 3.
+const DRY: Skies = Skies { weather: &[0, 0, 0, 1], weather_else: 0, time: &[0, 1, 2, 0] };
+/// Types 4 and 7-10: rain in rows 4 and 5, storms in 6 and 7.
+const WET: Skies = Skies { weather: &[0, 0, 0, 1, 2, 2, 3, 3], weather_else: 0, time: &[0, 1, 2, 0, 0, 2, 0] };
+/// Types 5 and 6: light snow in rows 0-3, heavy past them.
+const SNOWY: Skies = Skies { weather: &[4, 4, 4, 4], weather_else: 5, time: &[0, 1, 2, 0, 0] };
+
+/// Field type `ty`'s skies (past 10, the switches' last arms: as types
+/// 0-3).
+pub fn skies(ty: u32) -> Skies {
+    match ty {
+        4 | 7..=10 => WET,
+        5 | 6 => SNOWY,
+        _ => DRY,
+    }
+}
+
 /// What `WORLD::Generate` reads (`tools/field.py`'s `Field` arguments).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Params {

@@ -104,6 +104,23 @@ impl fmt::Display for Text {
     }
 }
 
+/// A search's terms: its words in lower case, a word split where letters
+/// and digits meet ("14aqua" is "14" and "aqua").
+pub fn terms(query: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for word in query.split_whitespace() {
+        let mut cur = String::new();
+        for c in word.chars().flat_map(char::to_lowercase) {
+            if cur.chars().last().is_some_and(|l| l.is_ascii_digit() != c.is_ascii_digit()) {
+                out.push(std::mem::take(&mut cur));
+            }
+            cur.push(c);
+        }
+        out.extend((!cur.is_empty()).then_some(cur));
+    }
+    out
+}
+
 /// A table's lines (a comment, a help), the empty ones at the end dropped.
 pub fn lines(raw: Option<&[&str]>) -> Vec<Text> {
     let mut v: Vec<Text> = raw.unwrap_or_default().iter().map(|l| Text::read(l)).collect();
@@ -195,6 +212,12 @@ mod tests {
         let glyph = char::from_u32(GLYPH_BASE + 0x8740).unwrap();
         assert_eq!(Text::read(&format!("ＡＢ\u{3000}x{glyph}")).plain(), "AB x_");
         assert_eq!(Text::read("Δ").ascii(), "?");
+    }
+
+    #[test]
+    fn search_terms() {
+        assert_eq!(terms("14aqua  Field"), ["14", "aqua", "field"]);
+        assert_eq!(terms(" "), Vec::<String>::new());
     }
 
     #[test]

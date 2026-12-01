@@ -2,8 +2,8 @@
 title: piney-codex, the player's reference
 status: partial
 volumes: all
-covers: crates/piney-codex (Codex, items, skills, sources, text), the console's items, piney_battle::param::job_weapon, piney_battle::item::stock_end, piney_battle::item::npc_trade_row
-worklog: 624
+covers: crates/piney-codex (Codex, items, keywords, enemies, skills, sources, describe, text), the console's items and gate, piney_data::area::field_attr, piney_data::field::skies, piney_battle::param::job_weapon, piney_battle::item::stock_end, piney_battle::item::npc_trade_row
+worklog: 624, 625
 ---
 
 # piney-codex, the player's reference
@@ -86,6 +86,62 @@ only in its own job's category. A shop pays half the price, toward zero
 | a member's wanted gift (worth 50000 unless it is equipment the member has) | the wanted gifts, members 1-20 (MUT main 0x0035f850) |
 | a Grunty's food: its six stats | `foodTbl`, key items 26 on |
 
+## Keywords
+
+`Keywords` holds the volume's keywords (`word_a1` .. `word_c4`, each with its
+slot, group, priority and what it pins) and story areas (`eventAreaInfo`,
+the rows the lookups search: each with its server, its address as word ids
+where all three are keywords, and `IsProtectArea`). `Keywords::area(server,
+[a, b, c])` makes an address's area as the game does:
+
+| what | how |
+| --- | --- |
+| the attributes, the seeds, the story area | `piney_data::area::sim_generate_code` on the server, the save flag area 71 reads clear |
+| the element | `GetFieldAttrb` (`piney_data::area::field_attr`, shared with the field UI and the world) |
+| the weather and time | `GetWeather`, `GetTime` of the field type and sky (`piney_data::field::skies`, shared with the world) |
+| the battle level | the gate screen's: `ccAnalyzeEnemyList` on list type 6 at the story area's `enemy` (by the level where it has none, held at 0), else on the element's list at `25 (areaLevel - 1) + 10 + enemyOfs` |
+| the enemies of each place | `ccRegisterDifficultyEnemy` then `ccRegisterEnemyList` (`piney_battle::entry::difficulty`, `list_rows`): the field (`ccGame.floor` -1) and each floor of the dungeon (`dungeonData[dungeonSize].levelMax`); the dungeon's type is `SetDungeonTypeFromField`'s with its save flag clear |
+| the items of each place | `AreaItem`: positions `base + floor + 1 + rand() % 5` (at most 129) of each area list at `server * 6 + element` or `server`; `base` the story area's `item` in a story area, else `25 (areaLevel - 1) + 10 + itemOfs` |
+| the field | `piney_data::field::generate` from `fieldSeed`, the field type, the sky, ground, objects, the story area and `IsProtectArea`; none for field type 4 |
+
+`field_map` draws a generated field's 80 x 80 height cells for the
+launcher: shaded by height, objects' chips brown, the dungeon's entrance red,
+the start yellow. It is the generator's output, not a picture the game
+draws.
+
+Two things the tables do that a reader may not expect: a few story areas
+share their address and server with an earlier row, and the address makes
+the earlier one (`ccCheckEventAreaNum` takes the first); and a few slots
+hold one keyword's text twice under two ids, which make different areas
+(the code is made of ids). `Keywords::parse_address` takes three keywords
+in order (a keyword may be two words, so every split is tried; the first
+id of a text wins) or three ids; `Area::console` writes the console line
+with ids where a text is held twice.
+
+Each story area's lists, at each place, are in the items' index as
+`Source::StoryArea`, linked to the area.
+
+## Wording
+
+`describe` words each detail for players as `Section`s of `Part`s: lines
+of `Piece`s (text, or a `Link` to an item, skill, enemy or area) and
+`Table`s (a row per thing, a column per place, a mark where it is). What
+repeats is folded: an item's six element lists of a server are one line,
+a story area's places one line with their floors as ranges ("the field
+and floors 1-4"), every start and every trader one line; an area's
+enemies one table, each kind of box's treasure one table. Words a player
+does not know are left out or said plainly: no table names, row numbers or
+offsets (an area's field is its hills and scenery, a word's pins are "the
+area level (2)", "the enemies' strength (-6)").
+
+## The console's gate
+
+`gate A B C` runs the Chaos Gate's own warp (`Pending::Words`,
+`WORLD_MAN::SetGenerateCode`, the change of scene a gate's Warp makes)
+to the area the address makes on the server the party is on, from any
+town, field or dungeon. It skips what the gate's menu checks first: that
+the player holds the words, and `ccEvent::CheckAreaCode`.
+
 ## Text
 
 The generated tables hold the game's text as Rust strings
@@ -116,5 +172,9 @@ is built at the first `items` from the tables the game has loaded.
   rewards are not listed: they are not in these tables.
 - Which town each walking or trading PC stands in is not in these tables;
   a PC is named by `npcTbl` and its id.
-- The area lists are given by server, element and position, not yet by the
-  areas (keyword addresses) whose item level reaches those positions.
+- A generated area's lists are given forward (an address's area lists its
+  items); only the story areas, which are fixed, are listed from the item.
+  The positions a random address reaches depend on its words' area level
+  and item offset and the seeded draws.
+- Area 71's other record (the save flag) and the dungeon types' save flag
+  are read clear.
