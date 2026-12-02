@@ -16,6 +16,9 @@ use crate::theme;
 /// The title bar's height, and the band along the edges that resizes.
 pub const BAR: f32 = 32.;
 const EDGE: f32 = 5.;
+/// A button's width; minimise, maximise and close sit at the bar's right.
+const BUTTON: f32 = 46.;
+const BUTTONS: f32 = 3. * BUTTON;
 
 /// Whether this window draws its own frame.
 pub fn drawn(window: &Window) -> bool {
@@ -46,6 +49,13 @@ pub fn edge_at(pos: Point<Pixels>, size: Size<Pixels>, band: f32) -> Option<Resi
     })
 }
 
+/// Whether `pos` is on the bar's buttons, which take the press whole: the
+/// resize band and the drag area give way there, so the close button reaches
+/// the window's corner (no buttons are drawn on macOS).
+pub fn on_buttons(pos: Point<Pixels>, size: Size<Pixels>) -> bool {
+    !cfg!(target_os = "macos") && f32::from(pos.y) < BAR && f32::from(pos.x) >= f32::from(size.width) - BUTTONS
+}
+
 fn cursor(edge: ResizeEdge) -> CursorStyle {
     match edge {
         ResizeEdge::Top | ResizeEdge::Bottom => CursorStyle::ResizeUpDown,
@@ -65,7 +75,8 @@ pub fn resize_band() -> AnyElement {
         },
         |_, hitbox, window, _| {
             let size = window.window_bounds().get_bounds().size;
-            if let Some(edge) = edge_at(window.mouse_position(), size, EDGE) {
+            let pos = window.mouse_position();
+            if let Some(edge) = edge_at(pos, size, EDGE).filter(|_| !on_buttons(pos, size)) {
                 window.set_cursor_style(cursor(edge), &hitbox);
             }
         },
@@ -78,6 +89,9 @@ pub fn resize_band() -> AnyElement {
 /// A press on the window: a resize from its edge band, or nothing.
 pub fn press(pos: Point<Pixels>, window: &mut Window) -> bool {
     let size = window.window_bounds().get_bounds().size;
+    if on_buttons(pos, size) {
+        return false;
+    }
     match edge_at(pos, size, EDGE) {
         Some(edge) if cfg!(target_os = "linux") || cfg!(target_os = "freebsd") => {
             window.start_window_resize(edge);
@@ -126,7 +140,7 @@ fn icon(kind: Icon) -> impl IntoElement {
 fn control(id: &'static str, kind: Icon, area: WindowControlArea) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
-        .w(px(46.))
+        .w(px(BUTTON))
         .h_full()
         .flex()
         .items_center()
@@ -164,6 +178,10 @@ pub fn title_bar(window: &Window, on_close: impl Fn(&mut Window, &mut gpui::App)
         .border_color(theme::line())
         .window_control_area(WindowControlArea::Drag)
         .on_mouse_down(MouseButton::Left, |e, window, cx| {
+            // A press on a button is its click's, not a move's.
+            if on_buttons(e.position, window.window_bounds().get_bounds().size) {
+                return;
+            }
             if e.click_count == 2 {
                 window.titlebar_double_click();
             } else if !press(e.position, window) {
@@ -205,5 +223,18 @@ mod tests {
         assert_eq!(at(799., 2.), Some(ResizeEdge::TopRight));
         assert_eq!(at(3., 598.), Some(ResizeEdge::BottomLeft));
         assert_eq!(at(797., 597.), Some(ResizeEdge::BottomRight));
+    }
+
+    #[test]
+    fn the_buttons_take_the_corner() {
+        let s = size(px(800.), px(600.));
+        let on = |x: f32, y: f32| on_buttons(point(px(x), px(y)), s);
+        let expect = !cfg!(target_os = "macos");
+        // The close button's corner pixels, its middle, and minimise's left edge.
+        assert_eq!(on(799., 0.), expect);
+        assert_eq!(on(777., 16.), expect);
+        assert_eq!(on(800. - 138., 31.), expect);
+        assert!(!on(800. - 139., 16.));
+        assert!(!on(799., 32.));
     }
 }
