@@ -2,7 +2,7 @@
 title: piney-events, what happens in play
 status: partial
 volumes: all
-covers: crates/piney-events (Event, Observer, Events, View, journal), piney_game's Session (step, tell_scene, place), piney_game::Mode::listeners, piney_data::home::Places::recent, the raise points in piney-battle, piney-event, piney-desktop, piney-fieldui and piney-world, recent.jsonl
+covers: crates/piney-events (Event, Observer, Events, View, journal), piney_battle::boss::Boss::own_row, the bosses' exits in piney-battle's boss/, piney_game's Session (step, tell_scene, place), piney_game::Mode::listeners, piney_data::home::Places::recent, the raise points in piney-battle, piney-event, piney-desktop, piney-fieldui and piney-world, recent.jsonl
 worklog: 628
 ---
 
@@ -58,8 +58,8 @@ with none is the same frame for frame (the determinism tests below).
 | `VolumeStarted { volume }` | piney-game `Session::bare` | power-on (held until the first frame) |
 | `Entered { place, floor }` | piney-game `Session::enter_world` (`tell_scene`) | `ccSetupGameCtrl` sets up a scene that `Scene::changed` calls new |
 | `FloorChanged { floor }` | the same | a set-up of the same dungeon on another `ccGame.floor` (a room of the same floor says nothing) |
-| `Fought { foe }` | piney-battle `EntryCtrl::entry_enemy`; piney-world `Combat::start_boss` | an enemy's entry (a portal's, a placed one, a drained form's); a boss's start |
-| `Defeated { foe }` | piney-battle `enemy_ai` `check_enemy`'s death, beside `Out::Exp`; piney-world `Combat`'s boss frame | the enemy's `ccExpDistributor` call (not a drain's kill record); a boss's exit with its HP at 0 or below |
+| `Fought { foe }` | piney-battle `EntryCtrl::entry_enemy`; piney-world `Combat::start_boss` and the boss frame's `Out::Remade` | an enemy's entry (a portal's, a placed one, a drained form's); a boss's start as its constructor made it; Corbenik's second form made on the first's character |
+| `Defeated { foe }` | piney-battle `enemy_ai` `check_enemy`'s death, beside `Out::Exp`; piney-world `Combat`'s boss frame | the enemy's `ccExpDistributor` call (not a drain's kill record); a boss's exit from its death (act 14), but not Corbenik's second form's |
 | `ProtectBroken { foe }` | piney-battle `damage::protect` | the gauge full and broken (`effProtect(.., 0, ..)`) |
 | `Drained { foe, got }` | piney-battle `drain::drain` | Data Drain's rules on the target, with the drops they gave |
 | `GotItem { item, n, from }` | see below | an item into Kite's bag |
@@ -79,9 +79,12 @@ with none is the same frame for frame (the determinism tests below).
 | `Drain` | piney-fieldui `drain` `evolve` (the bracelet's growth) |
 | `Event` | piney-event `exec` `ItemAdd` (and `ItemAddMenu` outside play), Kite's bag only |
 
-A foe is `Foe::Enemy(row)` or `Foe::Boss(row)`, from `base->id` and the
-type's boss bit (`chara::foe_of`); on every volume an `enemyTbl` and a
-`bossTbl` row's `base->id` is the row (`foe_ids_are_their_rows`).
+A foe is `Foe::Enemy(row)` or `Foe::Boss(row)` (`chara::foe_of`). An
+enemy's is its `base->id`, which on every volume is its `enemyTbl` row
+(`foe_ids_are_their_rows`). A boss's is its own `bossTbl` row
+(`Boss::own_row`): its code's, or Corbenik's second and third forms'
+(8, 9), not `base->id`, which changes in a fight (Tarvos's guards put
+rows 42 and 43 under him, its drain row 6 back).
 
 A place (`Session::place`) is `Town(Town)` for area 0; `Area { server,
 words, story }` for a field or dungeon whose `WORLD_MAN.event` is the
@@ -129,13 +132,50 @@ parse (a later build's event) is skipped. It keeps the newest 2000.
   events, draw list, save and samples match.
 - piney-launcher: the Recent tab's rows and links (`recent`), and
   `recent_rows_open_their_rows`.
+- piney-game `a_drained_boss_is_beaten_after_its_drain` (ignored, about
+  a minute: Tarvos under god, Fought, Drained, then one Defeated) and
+  `corbeniks_forms_end_in_one_defeat` (ignored, about two: three forms
+  fought, one Defeated, the third's).
 - piney-event `a_skill_learned_is_told`, piney-desktop
   `a_write_is_told`, piney-battle `foe_ids_are_their_rows`.
 
+## The bosses' exits
+
+A boss's fight ends when its task exits (`BossBase::exit`, which the
+world reads once a frame for the boss of its run). Every boss reaches
+its exit from its death, act 14 (`OnThinkDead`, `OnThinkDie`): HP to 0
+through `ccBoss::Affect` or the class's own, or for Kyvia her cores gone
+(`live_flg` 0; the fourth fight sets her HP back to its maximum before
+she leaves, so HP is not the test). A Data Drain never ends a boss: its
+affect 21 refills the boss (a tenth of its maximum, Skeith's 4500,
+Fidchell's and Macha's and Tarvos's Epitaph HP, Gorre's three at 6000)
+and the fight goes on to that death, so a drained boss is told
+`Drained` at the drain and `Defeated` at its death.
+
+| exit | case | raised |
+| --- | --- | --- |
+| skeith.rs `action` (act 14, 30 frames on) | death | Defeated |
+| innis.rs `action` (act 14, 30 frames on) | death | Defeated |
+| magus.rs `on_die` | death | Defeated |
+| fidchell.rs `on_dead` | death | Defeated |
+| gorre/message.rs `Msg::Dead` (Gorre in act 14 since `fall`) | death of the three | Defeated |
+| macha.rs `on_dead` | death | Defeated |
+| tarvos.rs `on_dead` | death | Defeated |
+| kyvia.rs `dead` (fights 1-3) | death (cores gone) | Defeated |
+| kyvia/fourth.rs `dead` | death (cores gone, HP refilled) | Defeated |
+| corbenik/first.rs `on_die` | form change: `next_form` remakes the second form | Fought (the second form) |
+| corbenik/second.rs `on_die` | form change: event 313's block 19 makes the third | nothing (the third's Fought follows) |
+| corbenik/third.rs `on_exit` (from `on_die`) | death | Defeated |
+
+The other `exit` writes are parts' and never the run's boss: Innis's
+mirror (innis.rs), Corbenik's eyes and killer eyes (eye.rs: the killer's
+constructor and `on_exit`), roots (second.rs: the constructor and three
+in `root_think` and the roots' fall) and seeds (seed.rs), Gorre's
+brothers (brother.rs), Kyvia's gomoras and cores (gomora.rs, core.rs),
+Magus's leaves (leaf.rs); blur.rs's is the blur effect's own.
+`a_drained_boss_is_beaten_after_its_drain` (Tarvos) and
+`corbeniks_forms_end_in_one_defeat` hold it.
+
 ## Unknown
 
-- Which boss exits come with HP above 0 (and so raise no `Defeated`): a
-  form that gives way to the next (Corbenik's), a Phase ended by its Data
-  Drain (told as `Drained`), a fight the story ends. Each boss module sets
-  its own `exit` (`Boss::exit`, 20 places across piney-battle's `boss/`);
-  they were not walked one by one.
+Nothing.

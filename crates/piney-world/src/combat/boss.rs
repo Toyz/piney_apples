@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use piney_battle::affect::AffectCtx;
-use piney_battle::boss::defs::{BodyPick, BossDef, PartBody, Spawn};
+use piney_battle::boss::defs::{self, BodyPick, BossDef, PartBody, Spawn};
 use piney_battle::boss::{self, Boss, BossEnv, Cams, Out, WavePlace};
 use piney_battle::chara::{AffectFunc, Env};
 use piney_battle::enemy_ai::World;
@@ -428,9 +428,6 @@ impl Combat {
         ch.condition_num = -1;
         ch.affect.func = AffectFunc::Boss;
         let me = self.scene.add(ch, 3);
-        if let Some(foe) = piney_battle::chara::foe_of(&self.scene.chars[me]) {
-            piney_events::raise(piney_events::Event::Fought { foe });
-        }
         let kite_pos = self.scene.chars[kite].pos;
         let kite_dirc = self.kite_ref().map_or(ee::VF0, |k| k.spc.dirc);
         let clips = look.clips.clone();
@@ -469,6 +466,9 @@ impl Combat {
         let out = std::mem::take(&mut cx.out);
         drop(cx);
         put_cams(camera, cams);
+        if let Some(foe) = b.foe() {
+            piney_events::raise(piney_events::Event::Fought { foe });
+        }
         // The constructor's writes to the effect manager's blur.
         let blurs: Vec<_> = out.iter().filter_map(|o| if let Out::Blur(s) = o { Some(*s) } else { None }).collect();
         for o in out {
@@ -697,6 +697,10 @@ impl Combat {
             r.parts = b.output.parts.clone();
             r.afterimages.clear();
             (hit, parts) = (r.hit, r.parts.clone());
+            // The next form comes into the fight (its own `bossTbl` row).
+            if let Some(foe) = b.foe() {
+                piney_events::raise(piney_events::Event::Fought { foe });
+            }
         }
         for o in &out {
             if let Out::PartRemoved(k) = *o {
@@ -706,6 +710,12 @@ impl Combat {
             }
         }
         let exited = b.base.exit != 0;
+        // Every boss's death is its act 14 (`OnThinkDead`, a Phase's after
+        // its drain refilled it, Kyvia's when its cores are gone); but
+        // Corbenik's second form gives way to the third, which event 313's
+        // block 19 makes (its Fought tells it), as the first's remake does.
+        let dead = b.base.act_num == boss::act::DEAD && !std::ptr::eq(b.def, &defs::CORBENIK_SECOND);
+        let beaten = b.foe().filter(|_| dead);
         // The body's copy in the list where the boss stands now.
         let at = CharHit { pos: self.scene.chars[me].pos, sw: b.base.body_hit_sw != 0 && !exited, ..hit };
         let mut body = super::spc::to_body(me, kite, &at, false);
@@ -940,10 +950,9 @@ impl Combat {
             self.shows.push(Show::Boss(me, o));
         }
         if exited && let Some(r) = self.boss.as_mut() {
-            // A boss leaving with its HP gone was beaten.
+            // A boss leaving from its death was beaten.
             if !r.exit
-                && self.scene.chars[me].hp <= 0
-                && let Some(foe) = piney_battle::chara::foe_of(&self.scene.chars[me])
+                && let Some(foe) = beaten
             {
                 piney_events::raise(piney_events::Event::Defeated { foe });
             }

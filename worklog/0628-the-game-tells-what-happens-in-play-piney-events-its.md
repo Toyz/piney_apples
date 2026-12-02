@@ -3,9 +3,9 @@ number: 628
 title: The game tells what happens in play: piney-events, its journal and the launcher's Recent tab
 date: 2026-12-01
 area: engine, ui, test
-files: crates/piney-events/src/lib.rs, crates/piney-events/src/hub.rs, crates/piney-events/src/journal.rs, crates/piney-events/src/view.rs, crates/piney-game/src/session.rs, crates/piney-game/src/session/tests/listening.rs, crates/piney-game/src/launcher.rs, crates/piney-game/src/lib.rs, crates/piney-battle/src/chara.rs, crates/piney-battle/src/entry.rs, crates/piney-battle/src/enemy_ai.rs, crates/piney-battle/src/damage.rs, crates/piney-battle/src/drain.rs, crates/piney-battle/src/exp.rs, crates/piney-fieldui/src/menus/getitem.rs, crates/piney-fieldui/src/menus/talk.rs, crates/piney-event/src/state.rs, crates/piney-event/src/vm/exec.rs, crates/piney-desktop/src/savesys.rs, crates/piney-world/src/combat/boss.rs, crates/piney-launcher/src/app/database/recent.rs, crates/piney-launcher/src/app/database/view.rs, crates/piney-launcher/src/app/widgets.rs
+files: crates/piney-events/src/lib.rs, crates/piney-events/src/hub.rs, crates/piney-events/src/journal.rs, crates/piney-events/src/view.rs, crates/piney-game/src/session.rs, crates/piney-game/src/session/tests/listening.rs, crates/piney-game/src/launcher.rs, crates/piney-game/src/lib.rs, crates/piney-battle/src/chara.rs, crates/piney-battle/src/entry.rs, crates/piney-battle/src/enemy_ai.rs, crates/piney-battle/src/damage.rs, crates/piney-battle/src/drain.rs, crates/piney-battle/src/exp.rs, crates/piney-fieldui/src/menus/getitem.rs, crates/piney-fieldui/src/menus/talk.rs, crates/piney-event/src/state.rs, crates/piney-event/src/vm/exec.rs, crates/piney-desktop/src/savesys.rs, crates/piney-world/src/combat/boss.rs, crates/piney-battle/src/boss.rs, crates/piney-launcher/src/app/database/recent.rs, crates/piney-launcher/src/app/database/view.rs, crates/piney-launcher/src/app/widgets.rs
 started: 2026-12-01T21:35:42-07:00
-took: 2h 1m
+took: 3h 28m
 ---
 
 # 628. The game tells what happens in play: piney-events, its journal and the launcher's Recent tab
@@ -53,11 +53,14 @@ few a minute.
   an `Area { server, words, story }`, anything else (a story map, an arena
   keeping the last area's `WORLD_MAN`) `Story(field)`.
 - `Fought`: piney-battle `EntryCtrl::entry_enemy` (every enemy's entry),
-  piney-world `Combat::start_boss`.
+  piney-world `Combat::start_boss` once its constructor has run (the
+  first version read the row before it, and Corbenik's third form, made
+  as code 7, was told as row 7, not its own 9), and the boss frame's
+  `Out::Remade` (Corbenik's second form on the first's character).
 - `Defeated`: piney-battle `enemy_ai`'s death beside `Out::Exp` (the
   `ccExpDistributor` call; `Out::KillRecord` is also pushed for a drain, so
   it was not used); a boss in `Combat`'s boss frame when its task exits
-  with HP at 0 or below.
+  from its death, act 14 (see the bosses' exits below).
 - `ProtectBroken`: piney-battle `damage::protect`, both break branches.
 - `Drained { foe, got }`: piney-battle `drain::drain`, with its drops.
 - `GotItem`: piney-fieldui `getitem` (`GetItemMenu`'s add and
@@ -75,10 +78,58 @@ few a minute.
   and `exp::level_up_absent` (members away, in the save).
 - `Saved`: piney-desktop `SaveSys::write` on a write without error.
 
-A foe is `Enemy(row)` or `Boss(row)` from `base->id` and the boss type
-bit (`chara::foe_of`). That `base->id` is the table row was checked, not
-assumed: `foe_ids_are_their_rows` holds it for every `enemyTbl` and
-`bossTbl` row on all four volumes.
+A foe is `Enemy(row)` or `Boss(row)` (`chara::foe_of`). An enemy's is
+`base->id`; that it is the `enemyTbl` row was checked, not assumed:
+`foe_ids_are_their_rows` holds it for every row on all four volumes. A
+boss's was `base->id` too, until the Tarvos test below heard "Fought
+Boss 42, ProtectBroken Boss 43, Drained Boss 6, Defeated Boss 6": its
+guards (`set_def_mode`, `GUARD_ROWS`) put rows 42 and 43 under it and
+its drain row 6 back. A boss is now its own row (`Boss::own_row`: its
+code's, `bossFunc`'s index being the row, or Corbenik's second and
+third forms' 8 and 9), whatever row its param holds that frame.
+
+## The bosses' exits
+
+The first version told a boss beaten when its task exited with HP at 0
+or below, and left open which exits come with HP above. Walking the 27
+writes of `exit` in piney-battle's `boss/` closed it from the code. Every
+run's boss reaches its exit from its death, act 14 (`OnThinkDead`,
+`OnThinkDie`): HP to 0 through `ccBoss::Affect` or the class's own, or
+for Kyvia her cores gone (`live_flg` 0), and Kyvia's fourth fight sets
+her HP back to its maximum before she leaves (fourth.rs `dead`, act
+proccess 1), so the HP test would have missed her. A Data Drain never
+ends a boss: affect 21 refills it (a tenth of its maximum in the base,
+Skeith 4500, Fidchell 5000, Macha 6000, Tarvos 7000 in `on_drain`,
+Gorre's three 6000) and the fight goes on to the death, so a drained boss
+is `Drained` at the drain and `Defeated` at its death; no boss is drained
+to its end. So `Defeated` is now act 14 at the exit.
+
+| exit | case | raised |
+| --- | --- | --- |
+| skeith.rs `action` act 14 | death | Defeated |
+| innis.rs `action` act 14 | death | Defeated |
+| magus.rs `on_die` | death | Defeated |
+| fidchell.rs `on_dead` | death | Defeated |
+| gorre/message.rs `Msg::Dead` (Gorre in act 14 since `fall`) | death of the three | Defeated |
+| macha.rs `on_dead` | death | Defeated |
+| tarvos.rs `on_dead` | death | Defeated |
+| kyvia.rs `dead` (fights 1-3) | death, cores gone | Defeated |
+| kyvia/fourth.rs `dead` | death, cores gone, HP refilled | Defeated |
+| corbenik/first.rs `on_die` | form change, `next_form` remakes the second | Fought (second form, row 8) |
+| corbenik/second.rs `on_die` | form change, event 313's block 19 makes the third | nothing; the third's Fought follows |
+| corbenik/third.rs `on_exit` from `on_die` | death | Defeated (row 9) |
+
+The other 15 writes are parts', never the run's boss: Innis's mirror,
+Corbenik's eyes, killer eyes, roots and seeds, Gorre's brothers, Kyvia's
+gomoras and cores, Magus's leaves; blur.rs's is the blur effect's.
+Corbenik's second form is told apart by its def
+(`defs::CORBENIK_SECOND`, by address). `a_drained_boss_is_beaten_after_its_drain`
+(Tarvos under god through event 310: Fought, Drained, then one
+Defeated, all Boss 6) and `corbeniks_forms_end_in_one_defeat` (event 313
+under god: Boss 7, 8 and 9 fought, one Defeated, row 9) hold it; the
+second showed the constructor's row fault above. The i75 player log
+(Quarantine, Corbenik) agrees: replayed, it now hears Boss 7, 8 and 9
+fought and Boss 9 beaten, where the first version heard 7, 7 and 9.
 
 ## The journal
 
@@ -122,6 +173,19 @@ Outbreak, a 48-line journal: VmRSS 391 MB, RssAnon 121 MB (the Items tab
 on Infection in the same run, 379 MB and 112 MB; the difference is
 Outbreak's codex). With 2000 entries: 392 MB and 122 MB.
 
+Live: the game itself (`piney-apples --start 3 -- --mode dungeon:71
+--mute`) ran in the same nested session before the window opened, so the
+window found it running (`Game::Elsewhere`) and its journal (power-on,
+then floor 1 of story area 71) showed as "You are here" with Open on
+Keywords landing on F1 lit. Two faults showed and were fixed: the place
+took the scene's server (the debug start's town, Theta) where story area
+71 is Sigma's, so `Session::place` now takes a story area's own server
+(`EVENTAREA_INFO.server`); and a new play's first Entered read "Went down
+to" after the last play's rows in the same area, so a play's start now
+clears the area the rows track. Resident memory with the game running
+and the tab open: 391 MB, RssAnon 121 MB. `Drained`'s list of items is
+built only while someone listens.
+
 ## Determinism
 
 `session::tests::listening`:
@@ -134,8 +198,8 @@ Outbreak's codex). With 2000 entries: 392 MB and 122 MB.
   frames: the power-on and Mac Anu), Mutation (the i74 player log, 28885
   frames: shop, towns, story area 66, seven gifts), Outbreak (i73's, 57798
   frames: story area 71's field and dungeon, 7 fights, 4 protects broken,
-  3 defeated, 11 level ups), Quarantine (i75's, 69506 frames: two fights,
-  one foe beaten, a gift): all alike.
+  3 defeated, 11 level ups), Quarantine (i75's, 69506 frames: Corbenik's
+  three forms fought, the third beaten, a gift): all alike.
 - `a_fight_listened_to_is_the_same_fight` runs Infection's event 3 fight
   and Data Drain (`drain_in_a_fight`) with an observer and without: the
   same frames, and Fought, Drained and GotItem from the drain in that
@@ -161,7 +225,12 @@ back to the Python emulator, twelve times slower (battle_fellow_rs 213 s
 against main's 18 s); copying main's in put them back to speed and
 changed no result.
 
-**Still unknown:** which boss exits come with HP above 0 and so raise no
-`Defeated` (a Corbenik form giving way to the next, a Phase ended by its
-Data Drain, a fight the story ends): each boss module sets its own `exit`
-in 20 places across piney-battle's `boss/`, not walked one by one here.
+After the review's changes (the bosses' exits, the boss's own row, the
+constructor's row, the story area's server, a play's start clearing the
+area, `Drained`'s items built only for a listener) the same again: the
+touched crates' suites (piney-game 367 passed, 157 ignored; the rest as
+above), clippy and fmt, the determinism test on the four logs (all alike,
+the same frame counts), the two boss tests, and test_battle_boss_rs and
+test_world_rs on all four volumes.
+
+**Still unknown:** nothing.

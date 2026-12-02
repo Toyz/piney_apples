@@ -286,8 +286,11 @@ pub fn lines(c: &Codex, entries: &[&Entry]) -> Vec<Line> {
     let mut out = Vec::with_capacity(entries.len());
     for e in entries {
         let said = say(c, &mut lakes, &e.event, area);
-        if let Event::Entered { place, .. } = e.event {
-            area = Some(place);
+        match e.event {
+            Event::Entered { place, .. } => area = Some(place),
+            // A new play starts nowhere.
+            Event::VolumeStarted { .. } => area = None,
+            _ => {}
         }
         let Some((pieces, at)) = said else { continue };
         let start = matches!(e.event, Event::VolumeStarted { .. });
@@ -431,6 +434,14 @@ mod tests {
         let h = here(&c, &refs).unwrap();
         assert_eq!(h.spot, rows[0].spot);
         assert_eq!(h.time, 6);
+        // A new play entering the same area enters it.
+        let again = [
+            entry(Event::VolumeStarted { volume: Volume::Inf }, 7),
+            entry(Event::Entered { place: area, floor: floor(0) }, 8),
+        ];
+        let refs: Vec<&Entry> = all.iter().chain(&again).collect();
+        let said = piney_codex::plain(&lines(&c, &refs)[1].pieces);
+        assert!(said.starts_with("Entered floor 1 of "), "{said}");
     }
 
     /// A boss is found by its `bossTbl` row among the codex's bosses.

@@ -300,25 +300,25 @@ impl Session {
 
     /// `ccSetupGameCtrl`'s scene told: a new one entered, or another floor
     /// of the same dungeon (a room of it, nothing).
-    fn tell_scene(&mut self) {
+    fn tell_scene(&mut self, save: &SaveData) {
         use piney_events::{Event as E, Floor};
         use piney_world::area::kind;
         let s = self.scene;
         let floor = (s.area == kind::DUNGEON)
             .then(|| Floor { dungeon: s.dungeon.clamp(0, 255) as u8, floor: s.floor.clamp(0, 255) as u8 });
         let e = match floor {
-            _ if s.changed() => E::Entered { place: self.place(), floor },
+            _ if s.changed() => E::Entered { place: self.place(save), floor },
             Some(floor) if s.floor != s.floor_prev => E::FloorChanged { floor },
             _ => return,
         };
         self.raise(e);
     }
 
-    /// Where the scene is: a town; an area its words make on this server,
-    /// whose story area (or 0, a generated one) is the field's; else a
-    /// story place of its own (a story map, an arena keeps the last area's
-    /// `WORLD_MAN`).
-    fn place(&self) -> piney_events::Place {
+    /// Where the scene is: a town; an area its words make, whose story
+    /// area (or 0, a generated one) is the field's, on the story area's own
+    /// server (`EVENTAREA_INFO.server`) or the scene's; else a story place
+    /// of its own (a story map, an arena keeps the last area's `WORLD_MAN`).
+    fn place(&self, save: &SaveData) -> piney_events::Place {
         use piney_events::Place;
         use piney_world::area::kind;
         let s = &self.scene;
@@ -326,7 +326,9 @@ impl Session {
         if s.area == kind::TOWN {
             return piney_data::world::Town::from_index(s.town).map_or_else(story, Place::Town);
         }
-        let server = piney_data::world::Server::from_index(s.server);
+        let tables = piney_data::area::AreaTables::of(self.volume);
+        let info = (s.field > 0).then(|| tables.event_area_info(s.field, piney_data::area::flag71(save))).flatten();
+        let server = piney_data::world::Server::from_index(info.map_or(s.server, |i| i.server));
         match (server, self.world_man) {
             (Some(server), Some(wm))
                 if matches!(s.area, kind::FIELD | kind::DUNGEON)
@@ -490,7 +492,7 @@ impl Session {
         self.start_before = world.start();
         let mut a = AreaMode::enter(&self.iso, &self.archive.clone(), world, vm)?;
         a.set_card(self.card.as_deref(), self.card_position);
-        self.tell_scene();
+        self.tell_scene(a.save());
         Ok(Stage::Area(Box::new(a)))
     }
 

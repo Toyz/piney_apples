@@ -887,6 +887,27 @@ impl Default for Boss {
     }
 }
 
+impl Boss {
+    /// The boss's own `bossTbl` row: its code's (`bossFunc`'s index is the
+    /// row), or a later form's (Corbenik's second and third set their own);
+    /// not the row its param holds this frame, which a guard (Tarvos's
+    /// rows 42 and 43) or a part's share changes. None for a part.
+    pub fn own_row(&self) -> Option<usize> {
+        let def = self.def;
+        match def.code {
+            Some(c) => usize::try_from(c).ok(),
+            None if std::ptr::eq(def, &defs::CORBENIK_SECOND) => Some(corbenik::second::ROW),
+            None if std::ptr::eq(def, &defs::CORBENIK_THIRD) => Some(corbenik::third::ROW),
+            None => None,
+        }
+    }
+
+    /// The foe the events tell this boss as ([`Boss::own_row`]).
+    pub fn foe(&self) -> Option<piney_events::Foe> {
+        Some(piney_events::Foe::Boss(u16::try_from(self.own_row()?).ok()?))
+    }
+}
+
 /// `ccBoss`'s members. Floats are bits;
 /// positions `[x, y, z, w]`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

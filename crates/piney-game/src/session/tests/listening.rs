@@ -136,3 +136,71 @@ fn a_fight_listened_to_is_the_same_fight() {
     assert!(heard.contains(&Raised::Fought { foe: *foe }), "{foe:?} drained, not fought");
     assert!(got.contains(item), "{item:?} not among {got:?}");
 }
+
+/// Tarvos (Quarantine's event 310) fought under god by the story's pilot
+/// to the event's end with an observer: it comes into the fight, its
+/// drain is told (a Phase's drain refills it, `EPITAPH_HP`, and the fight
+/// goes on), then its death once, as the last of its events.
+/// `cargo test --release -p piney-game a_drained_boss -- --ignored`.
+#[test]
+#[ignore]
+fn a_drained_boss_is_beaten_after_its_drain() {
+    use piney_events::Foe;
+    let Some(mut s) = super::arena::arena_session(&super::arena::EVENT_310, &[15, 6]) else { return };
+    let heard = Heard::default();
+    s.listeners.attach(Box::new(heard.clone()));
+    s.console("god");
+    let tarvos = |b: &piney_battle::boss::Boss| std::ptr::eq(b.def, &piney_battle::boss::defs::TARVOS);
+    let p = super::arena::play(&mut s, 310, tarvos, 60_000, |s, _, _| {
+        s.take_events();
+    });
+    assert!(p.ended_at.is_some(), "event 310 did not end: {}", Mode::title(&s));
+    let heard: Vec<Raised> = heard.0.lock().unwrap().iter().map(|(_, e)| e.clone()).collect();
+    let boss = heard.iter().find_map(|e| match e {
+        Raised::Fought { foe: f @ Foe::Boss(_) } => Some(*f),
+        _ => None,
+    });
+    let Some(boss) = boss else { panic!("no boss fought: {heard:?}") };
+    let at = |want: &dyn Fn(&Raised) -> bool| heard.iter().position(want);
+    let fought = at(&|e| *e == Raised::Fought { foe: boss });
+    let drained = at(&|e| matches!(e, Raised::Drained { foe, .. } if *foe == boss));
+    let beaten: Vec<usize> =
+        heard.iter().enumerate().filter(|(_, e)| **e == Raised::Defeated { foe: boss }).map(|(k, _)| k).collect();
+    assert!(fought < drained && drained.is_some(), "{heard:?}");
+    assert_eq!(beaten.len(), 1, "beaten once: {heard:?}");
+    assert!(drained < Some(beaten[0]), "{heard:?}");
+}
+
+/// Corbenik (event 313) under god to the event's end with an observer:
+/// each form comes into the fight (the second remade on the first's
+/// character, the third made by block 19), and only the third's death is
+/// told as beaten; the forms that give way say nothing.
+/// `cargo test --release -p piney-game corbeniks_forms -- --ignored`.
+#[test]
+#[ignore]
+fn corbeniks_forms_end_in_one_defeat() {
+    use piney_battle::boss::defs;
+    use piney_events::Foe;
+    let Some(mut s) = super::arena::arena_session(&super::arena::EVENT_313, &[15, 6]) else { return };
+    let heard = Heard::default();
+    s.listeners.attach(Box::new(heard.clone()));
+    s.console("god");
+    let corbenik = |b: &piney_battle::boss::Boss| {
+        [&defs::CORBENIK, &defs::CORBENIK_SECOND, &defs::CORBENIK_THIRD].iter().any(|d| std::ptr::eq(b.def, *d))
+    };
+    let p = super::arena::play(&mut s, 313, corbenik, 240_000, |s, _, _| {
+        s.take_events();
+    });
+    assert!(p.ended_at.is_some(), "event 313 did not end: {}", Mode::title(&s));
+    let heard: Vec<Raised> = heard.0.lock().unwrap().iter().map(|(_, e)| e.clone()).collect();
+    let forms: Vec<Foe> = heard
+        .iter()
+        .filter_map(|e| match e {
+            Raised::Fought { foe: f @ Foe::Boss(_) } => Some(*f),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(forms.len(), 3, "three forms fought: {heard:?}");
+    let beaten: Vec<&Raised> = heard.iter().filter(|e| matches!(e, Raised::Defeated { foe: Foe::Boss(_) })).collect();
+    assert_eq!(beaten, vec![&Raised::Defeated { foe: forms[2] }], "{heard:?}");
+}

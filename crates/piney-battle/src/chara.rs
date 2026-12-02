@@ -898,10 +898,13 @@ pub(crate) fn level_up(member: i16, level: i16) {
     }
 }
 
-/// The foe `ch` is, by its table row (`base->id`; `bossTbl`'s for type
-/// 0x80), None for anything else.
+/// The foe `ch` is, by its table row: a boss's own ([`crate::boss::Boss::own_row`]),
+/// else `base->id` (`bossTbl`'s for type 0x80); None for anything else.
 pub fn foe_of(ch: &Char) -> Option<piney_events::Foe> {
-    let Body::Foe(_) = &ch.body else { return None };
+    let Body::Foe(f) = &ch.body else { return None };
+    if let Some(foe) = f.boss.as_ref().and_then(|b| b.foe()) {
+        return Some(foe);
+    }
     let id = u16::try_from(ch.id()).ok()?;
     Some(if ch.ty() & ty::BOSS != 0 { piney_events::Foe::Boss(id) } else { piney_events::Foe::Enemy(id) })
 }
