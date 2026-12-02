@@ -260,6 +260,23 @@ fn dothack_dirs() -> Vec<&'static str> {
     Volume::ALL.iter().map(|&v| own_dir_name(v)).collect()
 }
 
+/// The files of the card at `card` the games read and write, by their path
+/// under it: each save directory any disc names (`mcDirName`, volumes 1-4)
+/// with its index and its slots, where they exist. Nothing else in the
+/// folder is the games', however much a player keeps there.
+pub fn save_files(card: &Path) -> Vec<PathBuf> {
+    let mut dirs: Vec<&str> = Volume::ALL.iter().flat_map(|&v| (1..=4).map(move |n| dir_name(v, n))).collect();
+    dirs.sort_unstable();
+    dirs.dedup();
+    dirs.into_iter()
+        .flat_map(|d| {
+            let dir = Path::new(d);
+            std::iter::once(dir.join(d)).chain((0..INFO_COUNT).map(move |s| dir.join(slot_file_name(s))))
+        })
+        .filter(|rel| card.join(rel).is_file())
+        .collect()
+}
+
 /// A save directory's files, as found in an import's source.
 struct Found {
     dir: String,

@@ -278,8 +278,8 @@ screenshot helps; a recording helps most:
 Open the console (F1 or `` ` ``) and type `pad_log`. The game has been
 keeping every frame's pad since power-on, so this writes the whole run so
 far and keeps recording. It prints where the file went: `padlogs/` in
-`piney-apples-data`, next to a `.card` folder with your memory card as it
-was at power-on. Play until the bug shows, then type `pad_log stop`. Attach
+`piney-apples-data`, next to a `.card` folder with your .hack saves as they
+were at power-on (only the saves: nothing else in your save folder). Play until the bug shows, then type `pad_log stop`. Attach
 the log and the `.card` folder (zipped) to the issue. `piney-game --replay
 FILE` plays the run back exactly, console commands included.
 

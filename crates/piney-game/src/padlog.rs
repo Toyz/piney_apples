@@ -71,13 +71,16 @@ pub struct Record {
 }
 
 impl Record {
-    /// A record whose card is `dir` as it is now (power-on).
+    /// A record whose card is `dir` as it is now (power-on): its save
+    /// files only (`card::save_files`), not whatever else the folder holds.
     pub fn new(dir: Option<&Path>) -> Self {
-        let mut card = Vec::new();
-        if let Some(d) = dir {
-            read_tree(d, Path::new(""), &mut card);
-        }
-        Record { card, ..Record::default() }
+        let read = |d: &Path| {
+            piney_desktop::card::save_files(d)
+                .into_iter()
+                .filter_map(|rel| std::fs::read(d.join(&rel)).ok().map(|bytes| (rel, bytes)))
+                .collect()
+        };
+        Record { card: dir.map(read).unwrap_or_default(), ..Record::default() }
     }
 
     pub fn writing(&self) -> Option<&Path> {
@@ -154,18 +157,6 @@ impl Record {
     }
 }
 
-fn read_tree(dir: &Path, rel: &Path, out: &mut Vec<(PathBuf, Vec<u8>)>) {
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
-    for e in entries.flatten() {
-        let (path, name) = (e.path(), rel.join(e.file_name()));
-        if path.is_dir() {
-            read_tree(&path, &name, out);
-        } else if let Ok(bytes) = std::fs::read(&path) {
-            out.push((name, bytes));
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -177,8 +168,9 @@ mod tests {
         let dir =
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../target/padlog-test-{}", std::process::id()));
         let card = dir.join("card");
-        std::fs::create_dir_all(card.join("SAVE")).unwrap();
-        std::fs::write(card.join("SAVE/slot"), b"abc").unwrap();
+        let save = piney_desktop::card::own_dir_name(piney_data::volume::Volume::Inf);
+        std::fs::create_dir_all(card.join(save)).unwrap();
+        std::fs::write(card.join(save).join("dhdata01"), b"abc").unwrap();
         let mut r = Record::new(Some(&card));
         let a = Raw { buttons: Buttons::CROSS, lx: 0, ..Raw::default() };
         r.pad(&a, String::new);
@@ -189,7 +181,31 @@ mod tests {
         r.stop();
         let steps: Vec<Step> = read(log.to_str().unwrap()).unwrap().into();
         assert_eq!(steps, [Step::Pad(a), Step::Console("god".into()), Step::Pad(Raw::default())]);
-        assert_eq!(std::fs::read(dir.join("run.log.card/SAVE/slot")).unwrap(), b"abc");
+        assert_eq!(std::fs::read(dir.join("run.log.card").join(save).join("dhdata01")).unwrap(), b"abc");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A save folder that also holds a player's other files (their disc
+    /// images, a folder of their own) is kept at power-on as its saves
+    /// alone. Every file under it was read into memory, discs and all,
+    /// which held the game's start for as long as reading them took.
+    #[test]
+    fn only_the_saves_are_kept() {
+        let dir =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../target/padlog-keep-{}", std::process::id()));
+        let card = dir.join("card");
+        let save = piney_desktop::card::own_dir_name(piney_data::volume::Volume::Mut);
+        std::fs::create_dir_all(card.join(save)).unwrap();
+        std::fs::create_dir_all(card.join("games/more")).unwrap();
+        std::fs::write(card.join(save).join(save), b"index").unwrap();
+        std::fs::write(card.join(save).join("dhdata12"), b"slot").unwrap();
+        std::fs::write(card.join(save).join("notes.txt"), b"x").unwrap();
+        std::fs::write(card.join("disc.iso"), vec![0u8; 1 << 20]).unwrap();
+        std::fs::write(card.join("games/more/disc.iso"), b"y").unwrap();
+        let mut kept: Vec<_> = Record::new(Some(&card)).card.into_iter().map(|(p, b)| (p, b.len())).collect();
+        kept.sort();
+        let at = |f: &str| Path::new(save).join(f);
+        assert_eq!(kept, [(at(save), 5), (at("dhdata12"), 4)]);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
