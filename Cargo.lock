@@ -4647,6 +4647,7 @@ name = "piney-battle"
 version = "0.1.0"
 dependencies = [
  "piney-data",
+ "piney-events",
  "piney-input",
 ]
 
@@ -4677,6 +4678,7 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "glam",
+ "serde",
  "zstd",
 ]
 
@@ -4699,6 +4701,7 @@ dependencies = [
  "glam",
  "piney-data",
  "piney-draw",
+ "piney-events",
  "piney-input",
 ]
 
@@ -4735,6 +4738,17 @@ version = "0.1.0"
 dependencies = [
  "encoding_rs",
  "piney-data",
+ "piney-events",
+ "tracing",
+]
+
+[[package]]
+name = "piney-events"
+version = "0.1.0"
+dependencies = [
+ "piney-data",
+ "serde",
+ "serde_json",
  "tracing",
 ]
 
@@ -4749,6 +4763,7 @@ dependencies = [
  "piney-desktop",
  "piney-draw",
  "piney-event",
+ "piney-events",
  "piney-input",
 ]
 
@@ -4768,6 +4783,7 @@ dependencies = [
  "piney-draw",
  "piney-effect",
  "piney-event",
+ "piney-events",
  "piney-fieldui",
  "piney-gs",
  "piney-input",
@@ -4822,6 +4838,7 @@ dependencies = [
  "piney-codex",
  "piney-data",
  "piney-desktop",
+ "piney-events",
  "piney-game",
  "piney-input",
  "pollster 1.0.1",
@@ -4894,6 +4911,7 @@ dependencies = [
  "piney-desktop",
  "piney-draw",
  "piney-event",
+ "piney-events",
  "piney-gs",
  "piney-input",
  "tracing",

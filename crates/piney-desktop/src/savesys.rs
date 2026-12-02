@@ -561,6 +561,7 @@ impl SaveSys {
             if !card.write_index(self.port, &self.info) || !card.write_slot(self.port, self.file_index(), slot) {
                 0x201d
             } else {
+                piney_events::raise(piney_events::Event::Saved { slot: self.file_index() as u8 });
                 0x101c
             };
     }
@@ -761,6 +762,23 @@ mod tests {
         (sys.file_num, sys.proccess, sys.result) = (file, 12, code::WORKING);
         sys.main_proccess(&mut card, save);
         assert_eq!(sys.result, 0x101c, "{volume} saved");
+    }
+
+    /// A write without a card error is told to whoever listens, with its
+    /// slot.
+    #[test]
+    fn a_write_is_told() {
+        struct Quiet;
+        impl piney_events::Observer for Quiet {
+            fn event(&mut self, _: piney_events::Frame, _: &piney_events::Event, _: &piney_events::View<'_>) {}
+        }
+        let root = test_card("told");
+        let mut hub = piney_events::Events::default();
+        hub.attach(Box::new(Quiet));
+        let frame = hub.listen();
+        save_to(&root, Volume::Mut, 2, &SaveData::new());
+        assert_eq!(frame.finish(), vec![piney_events::Event::Saved { slot: 2 }]);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// The title's task one frame at a time until it leaves `proccess`.

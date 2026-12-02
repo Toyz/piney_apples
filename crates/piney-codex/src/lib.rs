@@ -77,6 +77,8 @@ pub enum Link {
     Area(Server, [i32; 3]),
     /// A town PC that trades, by its `npcTbl` id.
     Trader(u16),
+    /// A character (`charTbl`'s row).
+    Member(u16),
 }
 
 /// A piece of a described line: text, or text that is a link.

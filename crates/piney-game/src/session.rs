@@ -158,6 +158,10 @@ pub struct Session {
     last_shown: Option<Frame>,
     /// `fontSys` and the volume's two pause texts, made at the first pause.
     pause_font: Option<(piney_desktop::sprite::Sprite, [Vec<u8>; 2])>,
+    /// Not the game's: the disc's volume, and whoever listens to what
+    /// happens in play (piney-events), told at each frame's end.
+    volume: piney_data::volume::Volume,
+    listeners: piney_events::Events,
 }
 
 /// Log in's `ccSetupNewGame` (main 0x001687a0), its part in the state:
@@ -232,6 +236,9 @@ pub struct InWorld {
 impl Session {
     /// A session with no mode yet.
     fn bare(iso: PathBuf, archive: Arc<Archive>, scripts: bool, card: Option<PathBuf>, name_entry: bool) -> Self {
+        let volume = crate::open_disc(&iso).and_then(|mut d| d.volume()).unwrap_or_default();
+        let mut listeners = piney_events::Events::default();
+        listeners.raise(piney_events::Event::VolumeStarted { volume });
         Session {
             iso,
             archive,
@@ -276,7 +283,77 @@ impl Session {
             game_fade: Default::default(),
             last_shown: None,
             pause_font: None,
+            volume,
+            listeners,
         }
+    }
+
+    /// An event the session's own code raises: into the frame being
+    /// listened to, else held for the next.
+    fn raise(&mut self, e: piney_events::Event) {
+        if piney_events::listening() {
+            piney_events::raise(e);
+        } else {
+            self.listeners.raise(e);
+        }
+    }
+
+    /// `ccSetupGameCtrl`'s scene told: a new one entered, or another floor
+    /// of the same dungeon (a room of it, nothing).
+    fn tell_scene(&mut self) {
+        use piney_events::{Event as E, Floor};
+        use piney_world::area::kind;
+        let s = self.scene;
+        let floor = (s.area == kind::DUNGEON)
+            .then(|| Floor { dungeon: s.dungeon.clamp(0, 255) as u8, floor: s.floor.clamp(0, 255) as u8 });
+        let e = match floor {
+            _ if s.changed() => E::Entered { place: self.place(), floor },
+            Some(floor) if s.floor != s.floor_prev => E::FloorChanged { floor },
+            _ => return,
+        };
+        self.raise(e);
+    }
+
+    /// Where the scene is: a town; an area its words make on this server,
+    /// whose story area (or 0, a generated one) is the field's; else a
+    /// story place of its own (a story map, an arena keeps the last area's
+    /// `WORLD_MAN`).
+    fn place(&self) -> piney_events::Place {
+        use piney_events::Place;
+        use piney_world::area::kind;
+        let s = &self.scene;
+        let story = || Place::Story(s.field.clamp(0, i32::from(u16::MAX)) as u16);
+        if s.area == kind::TOWN {
+            return piney_data::world::Town::from_index(s.town).map_or_else(story, Place::Town);
+        }
+        let server = piney_data::world::Server::from_index(s.server);
+        match (server, self.world_man) {
+            (Some(server), Some(wm))
+                if matches!(s.area, kind::FIELD | kind::DUNGEON)
+                    && wm.event == s.field.max(0)
+                    && wm.words.iter().all(|&w| w >= 0) =>
+            {
+                let story = u16::try_from(s.field).ok().filter(|&n| n > 0);
+                Place::Area { server, words: wm.words, story }
+            }
+            _ => story(),
+        }
+    }
+
+    /// The frame's events (those the session held, then `raised`) told to
+    /// whoever listens, with the save the stage holds.
+    fn tell(&mut self, raised: &[piney_events::Event]) {
+        let Session { listeners, stage, volume, sys_frames, .. } = self;
+        let stage: &Stage = stage;
+        let save = move || match stage {
+            Stage::Desktop(d) => d.save(),
+            Stage::TopPage(t) => t.save(),
+            Stage::Area(a) => Some(a.save()),
+            Stage::Title(t) => Some(t.demo.save()),
+            Stage::Gone => None,
+        };
+        let at = piney_events::Frame(u64::from(*sys_frames));
+        listeners.tell(at, raised, || piney_events::View::new(*volume, save()));
     }
 
     /// Power on: the boot, then the title with its logos.
@@ -413,6 +490,7 @@ impl Session {
         self.start_before = world.start();
         let mut a = AreaMode::enter(&self.iso, &self.archive.clone(), world, vm)?;
         a.set_card(self.card.as_deref(), self.card_position);
+        self.tell_scene();
         Ok(Stage::Area(Box::new(a)))
     }
 
@@ -1173,17 +1251,10 @@ impl Session {
     }
 }
 
-impl Mode for Session {
-    fn set_hud_scale(&mut self, k: f32) {
-        self.hud_scale = k;
-    }
-
-    #[cfg(test)]
-    fn session(&mut self) -> Option<&mut Session> {
-        Some(self)
-    }
-
-    fn step(&mut self, pad: &Pad) -> Frame {
+impl Session {
+    /// One frame of `ccThMother` and the mode, as [`Mode::step`] runs it
+    /// with its events collected.
+    fn frame(&mut self, pad: &Pad) -> Frame {
         self.sys_frames = self.sys_frames.wrapping_add(1);
         match &mut self.stage {
             Stage::Area(a) => {
@@ -1416,6 +1487,31 @@ impl Mode for Session {
         self.keep_settings();
         self.last_shown = self.stage_playing().then(|| frame.clone());
         frame
+    }
+}
+
+impl Mode for Session {
+    fn set_hud_scale(&mut self, k: f32) {
+        self.hud_scale = k;
+    }
+
+    #[cfg(test)]
+    fn session(&mut self) -> Option<&mut Session> {
+        Some(self)
+    }
+
+    /// A frame, and what the game raised in it told to whoever listens
+    /// (nothing collected when no one does).
+    fn step(&mut self, pad: &Pad) -> Frame {
+        let listening = self.listeners.listen();
+        let frame = self.frame(pad);
+        let raised = listening.finish();
+        self.tell(&raised);
+        frame
+    }
+
+    fn listeners(&mut self) -> Option<&mut piney_events::Events> {
+        Some(&mut self.listeners)
     }
 
     fn hook(&mut self, name: &str) -> bool {
@@ -7813,6 +7909,10 @@ mod tests {
 
     /// Players' pad logs replayed (issues #78-#80), a diagnostic.
     mod player_logs;
+
+    /// A pad log replayed with the game's events listened to and without:
+    /// the same run.
+    mod listening;
 
     /// Issue #76: the cures' sound.
     mod cure_sound;

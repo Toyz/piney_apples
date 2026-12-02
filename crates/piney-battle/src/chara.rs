@@ -884,6 +884,29 @@ fn growth(t: &Tables, id: i16) -> LevelUp {
 /// maxHP to 1..9999, maxSP to 1..999; HP and SP rise by the same amounts).
 /// Level 99 zeroes exp. Returns the levels gained.
 pub fn check_level_up(t: &Tables, ch: &mut Char) -> i32 {
+    let n = gain_levels(t, ch);
+    if let (true, Body::Spc(p)) = (n > 0, &ch.body) {
+        level_up(p.base.id, p.base.level);
+    }
+    n
+}
+
+/// A character's level up told to whoever listens.
+pub(crate) fn level_up(member: i16, level: i16) {
+    if let (Ok(member), Ok(level)) = (u8::try_from(member), u8::try_from(level)) {
+        piney_events::raise(piney_events::Event::LevelUp { member, level });
+    }
+}
+
+/// The foe `ch` is, by its table row (`base->id`; `bossTbl`'s for type
+/// 0x80), None for anything else.
+pub fn foe_of(ch: &Char) -> Option<piney_events::Foe> {
+    let Body::Foe(_) = &ch.body else { return None };
+    let id = u16::try_from(ch.id()).ok()?;
+    Some(if ch.ty() & ty::BOSS != 0 { piney_events::Foe::Boss(id) } else { piney_events::Foe::Enemy(id) })
+}
+
+fn gain_levels(t: &Tables, ch: &mut Char) -> i32 {
     let Body::Spc(p) = &mut ch.body else { return 0 };
     let g = growth(t, p.base.id);
     let mut n = 0;
@@ -1015,6 +1038,28 @@ pub fn check_char_attribute(ch: &Char, flag: i32) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A foe's `base->id` is its table row, `enemyTbl`'s and `bossTbl`'s,
+    /// on every volume: the id the events tell is the codex's row.
+    #[test]
+    fn foe_ids_are_their_rows() {
+        for v in Volume::ALL {
+            if !piney_data::store::work_tables(v).join("battle.bin").is_file() {
+                continue;
+            }
+            let t = Tables::of(v);
+            for (r, e) in t.enemies.iter().enumerate() {
+                let c = Char::foe(e.param.clone());
+                assert_eq!(foe_of(&c), Some(piney_events::Foe::Enemy(r as u16)), "{v:?} enemy {r}");
+            }
+            for (r, b) in t.bosses.iter().enumerate() {
+                let c = Char::foe(b.clone());
+                if c.ty() & ty::BOSS != 0 {
+                    assert_eq!(foe_of(&c), Some(piney_events::Foe::Boss(r as u16)), "{v:?} boss {r}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn add_elm_wraps_then_clamps() {

@@ -125,6 +125,10 @@ pub fn drain(
         }
     }
     out.remove_target = tty & ty::BOSS == 0;
+    if let Some(foe) = crate::chara::foe_of(tg) {
+        let got = out.drops[..out.count.min(17)].iter().filter_map(|&c| piney_events::Item::of_code(c)).collect();
+        piney_events::raise(piney_events::Event::Drained { foe, got });
+    }
     out
 }
 

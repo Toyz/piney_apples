@@ -79,6 +79,15 @@ impl TopPageMode {
         Ok(mode)
     }
 
+    /// The save the board holds, for the game's events' view.
+    pub fn save(&self) -> Option<&piney_data::save::SaveData> {
+        match (&self.page, &self.save) {
+            (Some(p), _) => Some(&p.state().save),
+            (None, Some(s)) => Some(&s.save),
+            (None, None) => None,
+        }
+    }
+
     /// The save the board holds, for the main loop's play time.
     pub fn save_mut(&mut self) -> Option<&mut piney_data::save::SaveData> {
         match (&mut self.page, &mut self.save) {

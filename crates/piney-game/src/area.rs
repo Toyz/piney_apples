@@ -428,6 +428,11 @@ impl AreaMode {
         n
     }
 
+    /// The save, for the game's events' view.
+    pub fn save(&self) -> &piney_data::save::SaveData {
+        &self.world.state().save
+    }
+
     /// The save, for the main loop's play time.
     pub fn save_mut(&mut self) -> &mut piney_data::save::SaveData {
         &mut self.world.state_mut().save

@@ -456,6 +456,7 @@ fn evolve(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let (stage, item) = piney_battle::drain::evolution(&mut x.save.save, x.texts.volume.number());
     if let Some(code) = item {
         x.save.save.add_item(0, (code >> 16) as i16, (code & 0xffff) as i16, 1);
+        crate::items::got(code >> 16, code & 0xffff, 1, piney_events::Source::Drain);
     }
     let Some(stage) = stage else {
         to_items(m, x);

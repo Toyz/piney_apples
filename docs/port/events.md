@@ -1,0 +1,141 @@
+---
+title: piney-events, what happens in play
+status: partial
+volumes: all
+covers: crates/piney-events (Event, Observer, Events, View, journal), piney_game's Session (step, tell_scene, place), piney_game::Mode::listeners, piney_data::home::Places::recent, the raise points in piney-battle, piney-event, piney-desktop, piney-fieldui and piney-world, recent.jsonl
+worklog: 628
+---
+
+# piney-events, what happens in play
+
+The game tells what happens as it plays (an area entered, a foe fought,
+an item got) through one typed trait, so anything can listen without
+touching the game. `piney-events` depends on piney-data's ids only, so
+the launcher and any tool read events without the game.
+
+## Shape
+
+| item | what |
+| --- | --- |
+| `Event` | `#[non_exhaustive]`, serde, tagged by `kind`: typed ids, never text |
+| `Observer` | `event(&mut self, at: Frame, e: &Event, view: &View)`, then `flush(at)` once a frame |
+| `Events` | the hub a session owns: its observers, and what the session raised outside a frame |
+| `View` | the save read-only: volume, play time, Kite's level and gold, an item's count, an event done, the volumes cleared |
+| `raise(e)` | the game code's call, from anywhere |
+| `journal::Journal` | the observer writing `recent.jsonl` |
+| `journal::Tail` | the launcher's reader of it |
+
+`Frame` is the session's `ccSys.count` (frames since power-on).
+
+## The raise
+
+`Session::step` (piney-game) asks the hub to listen before the frame and
+takes what was raised after it:
+
+```
+let listening = self.listeners.listen();   // nothing on the thread with no observer
+let frame = self.frame(pad);               // the game's frame, as before
+let raised = listening.finish();
+self.tell(raised);                         // held + raised, to each observer, then flush
+```
+
+`listen` puts a collector on the thread only when observers are attached;
+`raise` pushes into it, or, with none there, returns after one
+thread-local look (the model is `tracing`'s subscriber in scope). The
+collector is taken off when the frame ends, also when the step unwinds.
+The session's own raises (the power-on, a scene set up in a constructor)
+go into the frame when one is listened to, else into the hub's held list,
+told before the next frame's.
+
+Observers get `&Event` and the `View`; nothing they hold reaches the game,
+and the game never reads what was raised. A run with every observer and
+with none is the same frame for frame (the determinism tests below).
+
+## The events
+
+| event | raised at | when |
+| --- | --- | --- |
+| `VolumeStarted { volume }` | piney-game `Session::bare` | power-on (held until the first frame) |
+| `Entered { place, floor }` | piney-game `Session::enter_world` (`tell_scene`) | `ccSetupGameCtrl` sets up a scene that `Scene::changed` calls new |
+| `FloorChanged { floor }` | the same | a set-up of the same dungeon on another `ccGame.floor` (a room of the same floor says nothing) |
+| `Fought { foe }` | piney-battle `EntryCtrl::entry_enemy`; piney-world `Combat::start_boss` | an enemy's entry (a portal's, a placed one, a drained form's); a boss's start |
+| `Defeated { foe }` | piney-battle `enemy_ai` `check_enemy`'s death, beside `Out::Exp`; piney-world `Combat`'s boss frame | the enemy's `ccExpDistributor` call (not a drain's kill record); a boss's exit with its HP at 0 or below |
+| `ProtectBroken { foe }` | piney-battle `damage::protect` | the gauge full and broken (`effProtect(.., 0, ..)`) |
+| `Drained { foe, got }` | piney-battle `drain::drain` | Data Drain's rules on the target, with the drops they gave |
+| `GotItem { item, n, from }` | see below | an item into Kite's bag |
+| `Gave { member, item }` | piney-fieldui `talk` `given` (Infection), `gave` (Mutation on) | `PresentMenu`'s gift taken from the bag |
+| `LearnedSkill { member, skill }` | piney-event `ScriptSave::add_skill` for `SaveData` | a skill put in a free slot of `skillList` (Data Drain's 2-5 as 2) |
+| `LevelUp { member, level }` | piney-battle `chara::check_level_up`, `exp::level_up_absent` | a party member's levels in the fight, an absent member's in the save |
+| `Saved { slot }` | piney-desktop `SaveSys::write` | the slot and index written without a card error |
+
+`GotItem`'s sources:
+
+| `from` | raised at |
+| --- | --- |
+| `Chest`, `TrappedChest`, `Idol`, `Drop`, `Drain`, `Event` | piney-fieldui `getitem` (`GetItemMenu`'s add, and `ReplaceItemMenu`'s swap), by the menu that changed to 29: 32, 84, 85 a box; 33 a trapped box; 34, 35, 37, 43 a breakable, a virus core, a Grunty food; 67 an idol's (67 from 38) or a drain's (67 from 66); anything else (`ItemAddMenu` opening it) the story's |
+| `Shop` | piney-fieldui `shop` `BuyMenu`'s OK |
+| `Trade` | piney-fieldui `trade` |
+| `Gift` | piney-fieldui `breeder` (the Grunty's present) |
+| `Drain` | piney-fieldui `drain` `evolve` (the bracelet's growth) |
+| `Event` | piney-event `exec` `ItemAdd` (and `ItemAddMenu` outside play), Kite's bag only |
+
+A foe is `Foe::Enemy(row)` or `Foe::Boss(row)`, from `base->id` and the
+type's boss bit (`chara::foe_of`); on every volume an `enemyTbl` and a
+`bossTbl` row's `base->id` is the row (`foe_ids_are_their_rows`).
+
+A place (`Session::place`) is `Town(Town)` for area 0; `Area { server,
+words, story }` for a field or dungeon whose `WORLD_MAN.event` is the
+scene's field (`story` the field when not 0, a generated area); else
+`Story(field)`, a story map or an arena, which keeps the last area's
+`WORLD_MAN`. `Floor { dungeon, floor }` only in a dungeon: field type 4's
+lake is dungeon 0.
+
+## The journal
+
+`recent.jsonl` in the port's folder (`Places::recent`), one entry a line,
+newest last:
+
+```
+{"volume":"Mut","at":6678,"time":1796188138,"event":{"kind":"Entered","place":{"Area":{"server":"Theta","words":[162,190,205],"story":66}},"floor":null}}
+```
+
+`time` is the clock's seconds since 1970. The game's window (`App::listen`,
+a windowed run with the port's folder there) attaches a `Journal` to every
+session it makes (a boot from the launcher, the console's `story N`).
+A frame's lines are one append and a flush; past `KEEP` (2000) lines and a
+quarter more, the newest 2000 are written to `recent.jsonl.new` and
+renamed over it. A write that fails is said once in the log and the game
+goes on.
+
+`Tail` (the launcher) reads what was added since its last look; a half
+line waits for its end; a file shorter than what was read, or whose first
+line changed (trimmed), is read again from its start; a line it cannot
+parse (a later build's event) is skipped. It keeps the newest 2000.
+
+## Tests
+
+- piney-events: the events read back as JSON, the hub's frames (raised in
+  a frame told with its number, after what was held; nothing collected
+  with no observer; nested frames and an unwound one), the view, the
+  journal tailed while written, a half line, the trim.
+- piney-game `session::tests::listening`:
+  `a_fight_listened_to_is_the_same_fight` runs Infection's event 3 fight
+  and Data Drain with an observer and without: the frames (title, draw
+  list, save) match, and the observer heard `Fought`, `Drained` and
+  `GotItem { from: Drain }` in that order, of the foe fought and an item
+  the drain gave. `listening_changes_nothing` (ignored, `PINEY_PADLOG`)
+  replays a player's pad log through the launcher with the journal and an
+  observer attached at the boot, and again with none: every frame's title,
+  events, draw list, save and samples match.
+- piney-launcher: the Recent tab's rows and links (`recent`), and
+  `recent_rows_open_their_rows`.
+- piney-event `a_skill_learned_is_told`, piney-desktop
+  `a_write_is_told`, piney-battle `foe_ids_are_their_rows`.
+
+## Unknown
+
+- Which boss exits come with HP above 0 (and so raise no `Defeated`): a
+  form that gives way to the next (Corbenik's), a Phase ended by its Data
+  Drain (told as `Drained`), a fight the story ends. Each boss module sets
+  its own `exit` (`Boss::exit`, 20 places across piney-battle's `boss/`);
+  they were not walked one by one.

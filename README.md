@@ -75,7 +75,13 @@ added effects, what a Data Drain of it can give and where it appears; each
 character's class, stats, growth, equipment and what they carry, trade and
 want. The Trades tab lists every PC that trades, where it stands, what it
 offers and how it weighs your offer, and the equipment a town may add to a
-PC's trade list.
+PC's trade list. The Recent tab follows your play as it happens: where you
+are (or were last) and what you did there, newest first (areas entered,
+foes fought and beaten, protects broken, Data Drains, items got and from
+where, gifts, level ups, saves), each a link to its row: a foe opens
+Enemies, an item Items, an area Keywords with the floor you were on marked
+in its tables of enemies and treasure. The game writes this to
+`recent.jsonl` in its folder (the newest 2000 entries).
 
 ## Steam Deck
 

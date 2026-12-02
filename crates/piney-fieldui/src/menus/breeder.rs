@@ -742,6 +742,7 @@ pub fn breeding_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 open_info(m, x, &s, Some(&t.get_item[1]));
                 let order = x.texts.talk.shop.order;
                 bitem::add_item(&mut x.save.save, &order, 0, FOOD_CAT, PG_GIFT, 1);
+                crate::items::got(FOOD_CAT, PG_GIFT, 1, piney_events::Source::Gift);
                 x.se(74);
                 m.proccess += 1;
             }

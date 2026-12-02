@@ -1,9 +1,9 @@
 //! The window's small shared controls, in the look of the Settings page:
 //! a section heading, a segmented control, the tabs under a page's title,
-//! a link chip. Each takes its click as a closure (a listener of the
+//! a link chip, a row. Each takes its click as a closure (a listener of the
 //! window's), and is lit by the pad's focus rim as the other controls are.
 
-use gpui::{App, ClickEvent, FontWeight, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, ClickEvent, FontWeight, SharedString, Window, div, prelude::*, px};
 
 use crate::theme;
 
@@ -107,4 +107,42 @@ pub fn chip(
         .hover(|d| d.bg(theme::hover()))
         .child(label.into())
         .on_click(on)
+}
+
+/// A row as Settings has its rows: a panel, its line and a quieter line
+/// under it on the left, a quiet word on the right, rimmed while the pad's
+/// focus is on it; a click (`on`) anywhere on it.
+pub fn row(
+    id: impl Into<SharedString>,
+    line: AnyElement,
+    under: Option<String>,
+    aside: String,
+    lit: bool,
+    on: Option<OnClick>,
+) -> gpui::Stateful<gpui::Div> {
+    let d = super::panel()
+        .id(id.into())
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap_6()
+        .px_4()
+        .py_2p5()
+        .border_2()
+        .border_color(if lit { theme::focus() } else { theme::clear() })
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .gap_0p5()
+                .child(line)
+                .children(under.map(|u| div().text_size(px(13.)).text_color(theme::muted_light()).child(u))),
+        )
+        .child(div().flex_none().text_size(px(13.)).text_color(theme::muted_light()).child(aside));
+    match on {
+        Some(on) => d.cursor_pointer().hover(|h| h.bg(theme::hover())).on_click(on),
+        None => d,
+    }
 }

@@ -752,6 +752,15 @@ impl DesktopMode {
         Ok(frame)
     }
 
+    /// The save the desktop holds, for the game's events' view.
+    pub fn save(&self) -> Option<&SaveData> {
+        match &self.stage {
+            Stage::Play(d) => Some(&d.state().save),
+            Stage::Setup { save, .. } => Some(&save.save),
+            Stage::Gone => None,
+        }
+    }
+
     /// The save the desktop holds, for the main loop's play time.
     pub fn save_mut(&mut self) -> Option<&mut SaveData> {
         match &mut self.stage {

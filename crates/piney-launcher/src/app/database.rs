@@ -7,6 +7,7 @@
 //! names a link, with the console line that gives it and Copy. A volume's
 //! reference is read once, on a thread. The drawing is in [`view`].
 
+mod recent;
 mod view;
 
 use std::collections::{HashMap, HashSet};
@@ -33,10 +34,13 @@ pub enum Tab {
     Enemies,
     Members,
     Trades,
+    /// What happened in play, from the game's journal.
+    Recent,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 6] = [Tab::Items, Tab::Keywords, Tab::Skills, Tab::Enemies, Tab::Members, Tab::Trades];
+    pub const ALL: [Tab; 7] =
+        [Tab::Items, Tab::Keywords, Tab::Skills, Tab::Enemies, Tab::Members, Tab::Trades, Tab::Recent];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -46,6 +50,7 @@ impl Tab {
             Tab::Enemies => "Enemies",
             Tab::Members => "Characters",
             Tab::Trades => "Trades",
+            Tab::Recent => "Recent",
         }
     }
 }
@@ -110,6 +115,10 @@ pub struct Database {
     pub list: UniformListScrollHandle,
     pub detail_scroll: ScrollHandle,
     seed: u64,
+    /// The Recent tab's journal and rows, and the place in an area it
+    /// opened on Keywords (its column lit in the area's tables).
+    pub recent: recent::Recent,
+    pub here: Option<recent::At>,
 }
 
 impl Default for Database {
@@ -133,6 +142,8 @@ impl Default for Database {
             list: UniformListScrollHandle::new(),
             detail_scroll: ScrollHandle::new(),
             seed: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64),
+            recent: recent::Recent::default(),
+            here: None,
         }
     }
 }
@@ -153,6 +164,7 @@ impl Database {
     pub fn show(&mut self, v: Volume, disc: PathBuf) {
         if self.volume != Some(v) {
             self.address = None;
+            self.recent.shown = recent::PAGE;
         }
         self.volume = Some(v);
         if !self.loaded.contains_key(&v) && self.loading.as_ref().is_none_or(|(l, _)| *l != v) {
@@ -165,14 +177,20 @@ impl Database {
         self.refilter();
     }
 
-    /// A reference read in the meantime taken; whether one was.
+    /// A reference read in the meantime taken, and the journal read on;
+    /// whether anything changed.
     pub fn poll(&mut self) -> bool {
-        let Some((v, rx)) = &self.loading else { return false };
-        let Ok(got) = rx.try_recv() else { return false };
-        self.loaded.insert(*v, got);
-        self.loading = None;
-        self.refilter();
-        true
+        let mut changed = false;
+        if let Some((v, rx)) = &self.loading
+            && let Ok(got) = rx.try_recv()
+        {
+            self.loaded.insert(*v, got);
+            self.loading = None;
+            self.refilter();
+            changed = true;
+        }
+        let codex = self.volume.and_then(|v| self.loaded.get(&v)).and_then(|r| r.as_ref().ok());
+        self.recent.poll(codex) || changed
     }
 
     pub fn is_loading(&self) -> bool {
@@ -330,7 +348,9 @@ impl Database {
             Link::Skill(s) => self.select(Tab::Skills, Row::Skill(s)),
             Link::Enemy(e) => self.select(Tab::Enemies, Row::Enemy(e)),
             Link::Trader(t) => self.select(Tab::Trades, Row::Trader(t)),
+            Link::Member(m) => self.select(Tab::Members, Row::Member(m)),
             Link::Area(server, words) => {
+                self.here = None;
                 self.set_tab(Tab::Keywords);
                 self.server = server;
                 self.address = Some(words);
@@ -372,7 +392,7 @@ impl Database {
             (Tab::Members, Some(Row::Member(m))) => c.member_sections(m),
             (Tab::Trades, Some(Row::Trader(t))) => c.trader_sections(t),
             (Tab::Trades, Some(Row::RandomOffers)) => c.random_offer_sections(),
-            (Tab::Skills | Tab::Enemies | Tab::Members | Tab::Trades, _) => Vec::new(),
+            (Tab::Skills | Tab::Enemies | Tab::Members | Tab::Trades | Tab::Recent, _) => Vec::new(),
             (Tab::Keywords, _) => {
                 let Some(a) = self.area() else { return Vec::new() };
                 let mut s = c.area_sections(a);
@@ -428,8 +448,26 @@ impl Database {
                 let note = format!("Type it in the game's console in {town}, a {} town", c.server_name(a.server));
                 Some((a.console(&c.keywords.words), note))
             }
-            Tab::Skills | Tab::Enemies | Tab::Members | Tab::Trades => None,
+            Tab::Skills | Tab::Enemies | Tab::Members | Tab::Trades | Tab::Recent => None,
         }
+    }
+
+    /// The Recent tab's rows for the volume shown, as made.
+    pub fn recent_lines(&self) -> &[recent::Line] {
+        &self.recent.lines
+    }
+
+    /// A place in an area opened on Keywords, its column lit there.
+    pub fn open_spot(&mut self, (area, spot): recent::At) {
+        self.follow(Link::Area(area.0, area.1));
+        self.here = Some((area, spot));
+    }
+
+    /// The lit place's column, while the keywords make its area.
+    pub fn lit_column(&self) -> Option<String> {
+        let (area, spot) = self.here?;
+        let made = self.made.as_ref()?;
+        (Some(made.key.0) == self.volume && (made.key.1, made.key.2) == area).then(|| spot.column())
     }
 }
 
@@ -468,6 +506,7 @@ fn rows(c: &Codex, tab: Tab, category: Option<Category>, browse: Browse, server:
             let random = all("Random offers", None).then_some(Row::RandomOffers);
             pcs.map(|t| Row::Trader(t.id)).chain(random).collect()
         }
+        (Tab::Recent, _) => Vec::new(),
         (Tab::Keywords, Browse::Words(slot)) => c
             .keywords
             .words
@@ -529,6 +568,16 @@ impl Launcher {
             return vec![Block::DbNote];
         }
         let mut b = vec![Block::DbTabs, Block::DbHeader];
+        if self.db.tab == Tab::Recent {
+            b.push(Block::DbHere);
+            if self.db.codex().is_some() {
+                let n = self.db.recent_lines().len();
+                let shown = n.min(self.db.recent.shown).min(usize::from(u16::MAX));
+                b.extend((0..shown).map(|k| Block::DbEntry(k as u16)));
+                b.extend((n > shown).then_some(Block::DbMore));
+            }
+            return b;
+        }
         let keywords = self.db.tab == Tab::Keywords;
         if keywords {
             b.push(Block::DbAddress);
@@ -562,6 +611,14 @@ impl Launcher {
             Block::DbFilter if self.db.tab == Tab::Items => vec![Target::DbCategory, Target::DbSearch],
             Block::DbFilter => vec![Target::DbSearch],
             Block::DbList => vec![Target::DbList],
+            Block::DbHere => {
+                self.db.recent.here.as_ref().and_then(|h| h.spot).map(|_| Target::DbHere).into_iter().collect()
+            }
+            Block::DbEntry(k) => {
+                let line = self.db.recent_lines().get(usize::from(k));
+                line.and_then(|l| l.link).map(|_| Target::DbEntry(k)).into_iter().collect()
+            }
+            Block::DbMore => vec![Target::DbMore],
             Block::DbHead => self.db.console().map(|_| Target::DbCopy).into_iter().collect(),
             Block::DbSection(i) => {
                 let links = self.db.section_links(usize::from(i));
@@ -573,6 +630,9 @@ impl Launcher {
 
     /// The page opened: the volume shown before, else the first built.
     pub(super) fn open_database(&mut self) {
+        if self.db.recent.tail.is_none() {
+            self.db.recent.tail = Some(piney_events::journal::Tail::new(self.places.recent()));
+        }
         let built = self.db_volumes();
         let v = self.db.volume.filter(|v| built.contains(v)).or_else(|| built.first().copied());
         if let Some(v) = v {
@@ -589,7 +649,31 @@ impl Launcher {
     pub(super) fn db_activate(&mut self, t: Target, cx: &mut Context<Self>) {
         match t {
             Target::DbVolume(v) => self.db_show(v),
-            Target::DbTab(tab) => self.db.set_tab(tab),
+            Target::DbTab(tab) => {
+                self.db.set_tab(tab);
+                // Recent opens on the part played last.
+                let newest = self.db.recent.newest_volume().filter(|v| self.library.is_built(*v));
+                if let Some(v) = newest.filter(|_| tab == Tab::Recent) {
+                    self.db_show(v);
+                }
+            }
+            Target::DbHere => {
+                if let Some(spot) = self.db.recent.here.as_ref().and_then(|h| h.spot) {
+                    self.db_open_spot(spot);
+                }
+            }
+            Target::DbEntry(k) => {
+                let line = self.db.recent_lines().get(usize::from(k));
+                match line.map(|l| (l.link, l.spot)) {
+                    Some((_, Some(spot))) => self.db_open_spot(spot),
+                    Some((Some(link), None)) => {
+                        self.db.follow(link);
+                        self.db_landed();
+                    }
+                    _ => {}
+                }
+            }
+            Target::DbMore => self.db.recent.shown += recent::PAGE,
             Target::DbCategory => self.db.step_category(true),
             Target::DbServer(s) => self.db.set_server(s),
             Target::DbPick(slot) => self.db_pick(Browse::Words(slot)),
@@ -613,13 +697,35 @@ impl Launcher {
                 if let Some(&l) = self.db.links().get(usize::from(k)) {
                     self.db.follow(l);
                     self.db_close_picker();
-                    let first = self.db.console().map_or(Target::DbSection(0), |_| Target::DbCopy);
-                    self.focus = Focus::On(first);
-                    self.scroll.scroll_to_item(0);
+                    self.db_landed();
                 }
             }
             _ => {}
         }
+    }
+
+    /// The part being played, as far as the window knows: its own game's,
+    /// else (the selector's, or a game found running) the journal's newest.
+    pub(super) fn playing_volume(&self) -> Option<Volume> {
+        match &self.game {
+            Some(super::Game::Ours(p)) => p.volume.or_else(|| self.db.recent.newest_volume()),
+            Some(super::Game::Elsewhere) => self.db.recent.newest_volume(),
+            None => None,
+        }
+    }
+
+    /// A place in an area opened on Keywords from the Recent tab.
+    fn db_open_spot(&mut self, spot: recent::At) {
+        self.db.open_spot(spot);
+        self.db_landed();
+    }
+
+    /// A link followed: the focus on the new row's first place, the page
+    /// at its top.
+    pub(super) fn db_landed(&mut self) {
+        let first = self.db.console().map_or(Target::DbSection(0), |_| Target::DbCopy);
+        self.focus = Focus::On(first);
+        self.scroll.scroll_to_item(0);
     }
 
     /// A position (or the story areas) picked: its list opens under the
@@ -696,6 +802,8 @@ impl Launcher {
 
 #[cfg(test)]
 mod tests {
+    use piney_codex::describe::Part;
+
     use super::*;
 
     fn loaded(v: Volume) -> Option<Database> {
@@ -874,6 +982,56 @@ mod tests {
         db.follow(Link::Trader(t));
         assert_eq!((db.tab, db.chosen_row()), (Tab::Trades, Some(Row::Trader(t))));
         assert!(db.links().contains(&Link::Item(item)));
+    }
+
+    /// The Recent tab reads the journal as the game writes it: the volume's
+    /// rows, newest first, and where the party is; a floor's row opens its
+    /// area on Keywords with that floor's column lit (another address puts
+    /// it out), and a character's name opens Characters.
+    #[test]
+    fn recent_rows_open_their_rows() {
+        use piney_events::{Event, Floor, Frame, Observer, Place, View};
+        let Some(mut db) = loaded(Volume::Inf) else { return };
+        let c = db.codex().unwrap();
+        let (server, words) = c
+            .keywords
+            .stories
+            .iter()
+            .filter_map(|s| Some((s.server?, s.words?)))
+            .find(|&(sv, w)| c.keywords.area(sv, w).is_some_and(|a| !a.lake() && a.floors >= 2))
+            .unwrap();
+        let path = std::env::temp_dir().join(format!("recent-{}.jsonl", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let mut j = piney_events::journal::Journal::open(path.clone(), Volume::Inf);
+        let view = View::new(Volume::Inf, None);
+        let place = Place::Area { server, words, story: None };
+        for (at, e) in [
+            (1, Event::VolumeStarted { volume: Volume::Inf }),
+            (2, Event::Entered { place, floor: Some(Floor { dungeon: 0, floor: 0 }) }),
+            (3, Event::FloorChanged { floor: Floor { dungeon: 0, floor: 1 } }),
+            (4, Event::Gave { member: 2, item: piney_events::Item { category: 10, id: 0 } }),
+        ] {
+            j.event(Frame(at), &e, &view);
+            j.flush(Frame(at));
+        }
+        db.recent.tail = Some(piney_events::journal::Tail::new(path));
+        db.set_tab(Tab::Recent);
+        assert!(db.poll());
+        let rows = db.recent_lines();
+        assert_eq!(rows.len(), 4);
+        assert!(rows[0].start);
+        assert_eq!(rows[1].link, Some(Link::Item(ItemId { category: Category::ALL[10], id: 0 })));
+        let spot = rows[2].spot.unwrap();
+        assert_eq!(db.recent.here.as_ref().and_then(|h| h.spot), Some(spot));
+        db.open_spot(spot);
+        assert_eq!(db.tab, Tab::Keywords);
+        assert_eq!(db.lit_column().as_deref(), Some("F2"));
+        let enemies = db.sections().into_iter().find(|s| s.title == "Enemies").unwrap();
+        assert!(matches!(&enemies.parts[0], Part::Table(t) if t.columns.iter().any(|c| c == "F2")));
+        db.random_address();
+        assert_eq!(db.lit_column(), None);
+        db.follow(Link::Member(2));
+        assert_eq!((db.tab, db.chosen_row()), (Tab::Members, Some(Row::Member(2))));
     }
 
     #[test]

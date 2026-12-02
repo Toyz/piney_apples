@@ -159,6 +159,15 @@ impl Place {
             Place::Floor(f) => format!("floor {}", f + 1),
         }
     }
+
+    /// Its column in the area's tables of enemies and treasure.
+    pub fn column(self) -> String {
+        match self {
+            Place::Field => "Field".into(),
+            Place::Lake => "Lake".into(),
+            Place::Floor(f) => format!("F{}", f + 1),
+        }
+    }
 }
 
 /// How the area's dungeon is made, which decides its floors.

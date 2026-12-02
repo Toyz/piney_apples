@@ -325,6 +325,9 @@ impl ScriptSave for SaveData {
         if let Some(k) = free {
             self.set_skill(pc, k, skill);
             copy[k] = skill;
+            if let (Ok(member), Ok(skill)) = (u8::try_from(pc), u16::try_from(skill)) {
+                piney_events::raise(piney_events::Event::LearnedSkill { member, skill });
+            }
         }
         for t in 0..SKILLS {
             let mut low = 304i16;
@@ -456,5 +459,24 @@ mod tests {
         s.add_skill(0, 4);
         s.add_skill(0, 2);
         assert_eq!((0..3).map(|k| s.skill(0, k)).collect::<Vec<_>>(), [2, 40, -1]);
+    }
+
+    /// A skill put in the list is told to whoever listens, once: Data
+    /// Drain's levels as skill 2, one already there not again.
+    #[test]
+    fn a_skill_learned_is_told() {
+        struct Quiet;
+        impl piney_events::Observer for Quiet {
+            fn event(&mut self, _: piney_events::Frame, _: &piney_events::Event, _: &piney_events::View<'_>) {}
+        }
+        let mut s = initialised();
+        let mut hub = piney_events::Events::default();
+        hub.attach(Box::new(Quiet));
+        let frame = hub.listen();
+        s.add_skill(3, 4);
+        s.add_skill(3, 2);
+        s.add_skill(3, 40);
+        let learned = |skill| piney_events::Event::LearnedSkill { member: 3, skill };
+        assert_eq!(frame.finish(), vec![learned(2), learned(40)]);
     }
 }

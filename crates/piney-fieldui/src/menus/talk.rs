@@ -997,7 +997,17 @@ fn given(m: &mut MenuCtrl, x: &mut Ctx, ret: i32, cat: i32, id: i32, n: i32) -> 
     m.trap_num = ret;
     m.item_num = (cat << 16) | (id & 0xffff);
     bitem::del_item(&mut x.save.save, 0, cat, id, n);
+    tell_gift(m, x, cat, id);
     asked(m, x)
+}
+
+/// The gift told to whoever listens: the member (`cmndTargetPrev`) and
+/// the item.
+fn tell_gift(m: &MenuCtrl, x: &Ctx, cat: i32, id: i32) {
+    let (_, sid) = recipient(m, x);
+    if let (Ok(member), Some(item)) = (u8::try_from(sid), piney_events::Item::new(cat, id)) {
+        piney_events::raise(piney_events::Event::Gave { member, item });
+    }
 }
 
 /// The end of proccess 4's OK: the dim out; in town the tasks woken, then
@@ -1092,6 +1102,7 @@ fn weighed_worth(x: &Ctx, sid: i32, cat: i32, id: i32) -> (i32, [i32; 4]) {
 fn gave(m: &mut MenuCtrl, x: &mut Ctx, ret: i32, cat: i32, id: i32, n: i32) {
     m.trap_num = ret;
     bitem::del_item(&mut x.save.save, 0, cat, id, n);
+    tell_gift(m, x, cat, id);
     what_was_done(m, x);
 }
 

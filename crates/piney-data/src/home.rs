@@ -126,6 +126,12 @@ impl Places {
         self.root.join("padlogs")
     }
 
+    /// What happened in play, newest last: the game's journal
+    /// (piney-events), which the launcher's Recent tab reads.
+    pub fn recent(&self) -> PathBuf {
+        self.root.join("recent.jsonl")
+    }
+
     /// The console's typed lines, kept between runs.
     pub fn console_history(&self) -> PathBuf {
         self.root.join("console_history.txt")

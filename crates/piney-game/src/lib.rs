@@ -229,6 +229,7 @@ impl App {
                 Ok(s) => {
                     self.mode = Box::new(s);
                     self.mode.set_hud_scale(self.screen.hud_scale);
+                    self.listen();
                     format!("story {n}")
                 }
                 Err(e) => e,
@@ -349,6 +350,16 @@ impl App {
 }
 
 impl App {
+    /// The game's journal (piney-events' `recent.jsonl` in the port's
+    /// folder, which the launcher's Recent tab reads) on a mode that
+    /// raises events.
+    fn listen(&mut self) {
+        let Some(places) = piney_data::home::places().filter(|p| p.root.is_dir()) else { return };
+        if let Some(l) = self.mode.listeners() {
+            l.attach(Box::new(piney_events::journal::Journal::open(places.recent(), self.volume)));
+        }
+    }
+
     /// The launcher's choice: the game again on the disc at `path`, its
     /// `DATA.BIN`, sound and fonts in place of the launcher's.
     fn boot(&mut self, path: PathBuf) {
@@ -374,6 +385,7 @@ impl App {
         self.volume = booted.volume;
         self.mode = booted.mode;
         self.mode.set_hud_scale(self.screen.hud_scale);
+        self.listen();
         self.iso = path;
         self.options = options;
         self.launching = false;
@@ -1844,6 +1856,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         launching,
     };
     app.mode.set_hud_scale(app.screen.hud_scale);
+    app.listen();
     // The console's lines typed, kept between runs in the build's folder.
     if let Some(places) = piney_data::home::places().filter(|p| p.root.is_dir()) {
         app.console.keep_history(places.console_history());

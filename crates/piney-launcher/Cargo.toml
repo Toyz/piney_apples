@@ -16,6 +16,7 @@ path = "src/main.rs"
 piney-build = { path = "../piney-build" }
 piney-codex = { path = "../piney-codex" }
 piney-data.workspace = true
+piney-events.workspace = true
 piney-desktop.workspace = true
 piney-game = { path = "../piney-game" }
 piney-input.workspace = true

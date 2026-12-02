@@ -45,8 +45,27 @@ pub fn free_slot(x: &Ctx, pc: usize) -> i32 {
         .map_or(-1, |k| k as i32)
 }
 
-fn add_item(x: &mut Ctx, code: i32, n: i16) {
+/// The item into Kite's bag, told to whoever listens with where it came
+/// from ([`source`]).
+fn add_item(m: &MenuCtrl, x: &mut Ctx, code: i32, n: i16) {
     x.save.save.add_item(0, (code >> 16) as i16, (code & 0xffff) as i16, n);
+    crate::items::got(code >> 16, code & 0xffff, i32::from(n), source(m));
+}
+
+/// Where GetItemMenu's item came from: the menu that changed to it (its
+/// list's `prev`), and for the Data Drain's page (67) the one that
+/// changed to that (an idol, 38, or the drain, 66). Opened by the events
+/// (`ItemAddMenu`), it is theirs.
+fn source(m: &MenuCtrl) -> piney_events::Source {
+    use piney_events::Source;
+    match m.lists[m.list_at(29)].prev {
+        32 | 84 | 85 => Source::Chest,
+        33 => Source::TrappedChest,
+        34 | 35 | 37 | 43 => Source::Drop,
+        67 if m.lists[m.list_at(67)].prev == 38 => Source::Idol,
+        67 => Source::Drain,
+        _ => Source::Event,
+    }
 }
 
 fn name_of(x: &Ctx, code: i32) -> Vec<u8> {
@@ -154,7 +173,7 @@ pub fn get_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 }
             };
             if add {
-                add_item(x, code, 1);
+                add_item(m, x, code, 1);
                 m.msg.close();
                 m.wait_count = 0;
                 m.proccess += 1;
@@ -308,7 +327,7 @@ fn swap_items(m: &mut MenuCtrl, x: &mut Ctx) {
     let it = item_at(m, x);
     items::del_item(x.save, 0, i32::from(it.cat), i32::from(it.id), 99);
     let t = m.trap_num;
-    add_item(x, t, 1);
+    add_item(m, x, t, 1);
 }
 
 /// ReplaceItemMenu after its close.

@@ -1591,6 +1591,9 @@ impl EntryCtrl {
         self.objs[who] = Obj::Enemy;
         self.init_object(cx, who);
         self.append(Kind::Enemy, who);
+        if let Ok(row) = u16::try_from(ep.id) {
+            piney_events::raise(piney_events::Event::Fought { foe: piney_events::Foe::Enemy(row) });
+        }
         who
     }
 

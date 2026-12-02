@@ -307,6 +307,12 @@ pub trait Mode {
         "no console commands here".into()
     }
 
+    /// The game's events' hub (piney-events), for observers to attach
+    /// to; None for a mode that raises none.
+    fn listeners(&mut self) -> Option<&mut piney_events::Events> {
+        None
+    }
+
     /// The game's session, for tests that replay a player's log.
     #[cfg(test)]
     fn session(&mut self) -> Option<&mut crate::session::Session> {

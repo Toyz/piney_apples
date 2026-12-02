@@ -2052,6 +2052,9 @@ fn interrupt_think(cx: &mut Cx, e: &mut Enemy) {
             clear_condition_enemy(&mut cx.scene.chars[me], cx.out);
             delete_cmnd(cx, e, true);
             cx.out.push(Out::Exp { level: cx.ch().level() });
+            if let Ok(row) = u16::try_from(e.ene_id) {
+                piney_events::raise(piney_events::Event::Defeated { foe: piney_events::Foe::Enemy(row) });
+            }
             e.fade_flag = 2;
             e.fade_cnt = 30;
             cx.out.push(Out::KillRecord { ene_id: e.ene_id });

@@ -173,6 +173,10 @@ enum Target {
     DbList,
     DbCopy,
     DbLink(u8),
+    /// The Recent tab: where the party is, an entry, Show more.
+    DbHere,
+    DbEntry(u16),
+    DbMore,
 }
 
 /// A page's parts, top to bottom. Each is a child of the page's scroll
@@ -210,6 +214,11 @@ enum Block {
     DbList,
     DbHead,
     DbSection(u8),
+    /// The Recent tab: where the party is, an entry of the journal, and
+    /// Show more.
+    DbHere,
+    DbEntry(u16),
+    DbMore,
 }
 
 /// Where the focus is: the page column, the repository's link under it,
@@ -861,7 +870,10 @@ impl Launcher {
             | Block::DbFilter
             | Block::DbList
             | Block::DbHead
-            | Block::DbSection(_) => self.database_targets(b),
+            | Block::DbSection(_)
+            | Block::DbHere
+            | Block::DbEntry(_)
+            | Block::DbMore => self.database_targets(b),
             Block::Playing | Block::Banner | Block::SettingsNote | Block::LogTail | Block::Unwritable => vec![],
         }
     }
@@ -1088,7 +1100,10 @@ impl Launcher {
             | Target::DbSearch
             | Target::DbList
             | Target::DbCopy
-            | Target::DbLink(_) => self.db_activate(t, cx),
+            | Target::DbLink(_)
+            | Target::DbHere
+            | Target::DbEntry(_)
+            | Target::DbMore => self.db_activate(t, cx),
             Target::Repo => cx.open_url(report::REPO),
             Target::Releases => cx.open_url(report::RELEASES),
             Target::Issues => cx.open_url(report::ISSUES),
@@ -1511,7 +1526,10 @@ impl Launcher {
             | Block::DbFilter
             | Block::DbList
             | Block::DbHead
-            | Block::DbSection(_) => self.database_view(b, cx),
+            | Block::DbSection(_)
+            | Block::DbHere
+            | Block::DbEntry(_)
+            | Block::DbMore => self.database_view(b, cx),
         }
     }
 

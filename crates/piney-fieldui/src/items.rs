@@ -379,6 +379,15 @@ pub fn flat_dist(volume: piney_data::volume::Volume, a: [f32; 3], b: [f32; 3]) -
     f32::from_bits(piney_data::libm::sqrtf_on(volume, sq.to_bits()))
 }
 
+/// An item into Kite's bag (`count` of category `cat`, row `id`) told to
+/// whoever listens, with where it came from.
+pub(crate) fn got(cat: i32, id: i32, count: i32, from: piney_events::Source) {
+    if let Some(item) = piney_events::Item::new(cat, id) {
+        let n = u16::try_from(count).unwrap_or(0);
+        piney_events::raise(piney_events::Event::GotItem { item, n, from });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

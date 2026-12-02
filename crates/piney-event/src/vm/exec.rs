@@ -215,11 +215,13 @@ impl Vm {
                 let menu = play && pc != 0 && (0..10).contains(&category) && host.add_spc_item(pc, category, id, num);
                 if !menu {
                     host.save().add_item(pc, category, id, num);
+                    got_item(pc, category, id, num);
                 }
             }
             Op::ItemAddMenu { pc, category, id, num } => {
                 if !play {
                     host.save().add_item(pc, category, id, num);
+                    got_item(pc, category, id, num);
                 } else {
                     // Menu 29 gives the item; wait a frame, then until it closes.
                     if run.step == 0 {
@@ -1200,6 +1202,14 @@ fn member_add<H: Host + ?Sized>(host: &mut H, pc: i16) {
 }
 
 /// `mail` when playing: `NewMail` if the mail never came; when replaying, `ReadNewMail`.
+/// An item the events put in Kite's bag (`pc` 0) told to whoever
+/// listens; a member's is not Kite's.
+fn got_item(pc: i16, category: i16, id: i16, num: i16) {
+    let Some(item) = piney_events::Item::new(category.into(), id.into()).filter(|_| pc == 0) else { return };
+    let n = u16::try_from(num).unwrap_or(0);
+    piney_events::raise(piney_events::Event::GotItem { item, n, from: piney_events::Source::Event });
+}
+
 fn deliver<H: Host + ?Sized>(host: &mut H, play: bool, mail: i16) {
     let s = host.save();
     let Ok(m) = usize::try_from(mail) else { return };

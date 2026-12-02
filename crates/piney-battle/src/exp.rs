@@ -271,7 +271,9 @@ pub fn level_up_absent(t: &Tables, save: &mut SaveData, party: &Party, area: i32
         }
         let mut p = SpcParam::from_save(save, i);
         let g = usize::try_from(p.base.id).ok().and_then(|k| t.level_up.get(k)).copied().unwrap_or_default();
+        let mut gained = false;
         while i32::from(p.base.exp) - 999 > 0 {
+            gained = true;
             p.base.exp = p.base.exp.wrapping_sub(1000);
             p.base.level = p.base.level.wrapping_add(1);
             crate::chara::add_elm(&mut p.elm, &g.elm, 999, 0);
@@ -282,6 +284,9 @@ pub fn level_up_absent(t: &Tables, save: &mut SaveData, party: &Party, area: i32
                 p.base.exp = 0;
                 break;
             }
+        }
+        if gained {
+            crate::chara::level_up(p.base.id, p.base.level);
         }
         p.store(save, i);
     }

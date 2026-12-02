@@ -344,6 +344,7 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     x.save.save.set_i32(GOLD, left);
                     let order = x.texts.talk.shop.order;
                     bitem::add_item(&mut x.save.save, &order, 0, cat, id, n);
+                    crate::items::got(cat, id, n, piney_events::Source::Shop);
                 }
                 m.menu_status = 3;
                 m.proccess += 1;

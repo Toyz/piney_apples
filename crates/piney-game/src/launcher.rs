@@ -477,8 +477,21 @@ pub(crate) fn replay_pad_log(log: &str, each: impl FnMut(u32, &mut dyn Mode, &[E
 #[cfg(test)]
 pub(crate) fn replay_pad_log_with(
     log: &str,
+    pad_of: impl FnMut(u32, &mut dyn Mode, piney_input::Raw) -> piney_input::Raw,
+    heard: impl Fn(&Event) -> bool,
+    each: impl FnMut(u32, &mut dyn Mode, &[Event], &piney_audio::Audio, &Frame),
+) {
+    replay_pad_log_booting(log, pad_of, heard, |_| {}, each);
+}
+
+/// [`replay_pad_log_with`] with `booted` given the game's session as the
+/// launcher's boot makes it, before its first frame (to attach observers).
+#[cfg(test)]
+pub(crate) fn replay_pad_log_booting(
+    log: &str,
     mut pad_of: impl FnMut(u32, &mut dyn Mode, piney_input::Raw) -> piney_input::Raw,
     heard: impl Fn(&Event) -> bool,
+    mut booted: impl FnMut(&mut dyn Mode),
     mut each: impl FnMut(u32, &mut dyn Mode, &[Event], &piney_audio::Audio, &Frame),
 ) {
     fn copy(src: &Path, dst: &Path) {
@@ -548,6 +561,7 @@ pub(crate) fn replay_pad_log_with(
                 None,
             );
             mode = Box::new(s.unwrap());
+            booted(mode.as_mut());
             audio = piney_audio::Audio::headless(&path).unwrap();
         }
         line += 1;

@@ -840,6 +840,7 @@ fn trade(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, slots: &[i16; 16]) {
     }
     let order = x.texts.talk.shop.order;
     bitem::add_item(&mut x.save.save, &order, 0, d[0] >> 16, d[0] & 0xffff, n[0]);
+    crate::items::got(d[0] >> 16, d[0] & 0xffff, n[0], piney_events::Source::Trade);
     x.se(SE_TRADE);
     add_trade_count(x, t.types, t.id);
     talk::affect(x, t.handle, 0);

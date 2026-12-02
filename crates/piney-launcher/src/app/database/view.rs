@@ -72,6 +72,13 @@ impl Launcher {
             Block::DbList => self.db_list_view(cx),
             Block::DbHead => self.db_head_view(cx),
             Block::DbSection(i) => self.db_section_view(usize::from(i), cx),
+            Block::DbHere => self.db_here_view(cx),
+            Block::DbEntry(k) => self.db_entry_view(usize::from(k), cx),
+            Block::DbMore => div()
+                .flex()
+                .justify_center()
+                .child(self.small_button(Target::DbMore, "Show more", Look::Secondary, true, cx))
+                .into_any_element(),
             _ => div().into_any_element(),
         }
     }
@@ -116,9 +123,17 @@ impl Launcher {
                 Server::ALL.map(|s| self.db_segment(Target::DbServer(s), c.server_name(s), self.db.server == s, cx));
             widgets::segmented(parts.into_iter().collect())
         });
-        let n = self.db.rows().len();
-        let count = (self.db.tab == Tab::Items && self.db.codex().is_some())
-            .then(|| div().text_size(px(13.)).text_color(theme::muted_light()).child(format!("{n} rows")));
+        let count = match self.db.tab {
+            Tab::Items => Some(format!("{} rows", self.db.rows().len())),
+            Tab::Recent => Some(match self.db.recent_lines().iter().filter(|l| !l.start).count() {
+                1 => "1 entry".to_string(),
+                n => format!("{n} entries"),
+            }),
+            _ => None,
+        };
+        let count = count
+            .filter(|_| self.db.codex().is_some())
+            .map(|c| div().text_size(px(13.)).text_color(theme::muted_light()).child(c));
         div()
             .flex()
             .flex_wrap()
@@ -255,6 +270,7 @@ impl Launcher {
             (Tab::Enemies, _) => "Search the enemies by name or level".to_string(),
             (Tab::Members, _) => "Search the characters by name".to_string(),
             (Tab::Trades, _) => "Search the trading PCs by name or kind".to_string(),
+            (Tab::Recent, _) => String::new(),
         };
         let text = if self.db.query.is_empty() && !box_lit {
             div().text_color(theme::muted_light()).child(hint)
@@ -291,6 +307,7 @@ impl Launcher {
             (Tab::Enemies, _) => Some(["", "Enemy", "Level"]),
             (Tab::Members, _) => Some(["", "Character", "Class"]),
             (Tab::Trades, _) => Some(["", "PC", "Kind"]),
+            (Tab::Recent, _) => None,
         }
     }
 
@@ -444,11 +461,14 @@ impl Launcher {
             (Tab::Trades, Some(Row::RandomOffers)) => {
                 Some(("Random offers".to_string(), "What a town may add to a PC's trade list".to_string(), Vec::new()))
             }
-            (Tab::Skills | Tab::Enemies | Tab::Members | Tab::Trades, _) => None,
+            (Tab::Skills | Tab::Enemies | Tab::Members | Tab::Trades | Tab::Recent, _) => None,
             (Tab::Keywords, _) => self.db.area().map(|a| {
                 let name = a.story.map_or("A generated area".to_string(), |n| format!("Story area {n}"));
-                let sub =
+                let mut sub =
                     format!("{} {} on the {}", c.server_symbol(a.server), c.address(a.words), c.server_name(a.server));
+                if let Some((_, spot)) = self.db.here.filter(|_| self.db.lit_column().is_some()) {
+                    sub = format!("{sub}. You were on its {}: its column is lit below", spot.name());
+                }
                 (name, sub, Vec::new())
             }),
         }
@@ -606,17 +626,30 @@ impl Launcher {
 
     /// A table: its caption, its column heads, a row per thing with a mark
     /// under each place it is in.
+    /// The place the Recent tab opened the area on has its column lit.
     fn db_table(&self, t: &Table, first: usize, cx: &mut Context<Self>) -> AnyElement {
-        let mark_cell = |s: String| div().w(px(MARK_W)).flex_none().text_center().child(s);
+        let lit = self.db.lit_column();
+        let here: Vec<bool> = t.columns.iter().map(|c| lit.as_ref() == Some(c)).collect();
+        // A lit column is one band of tone, from its head down its rows.
+        let mark_cell = |s: String, on: bool| {
+            div()
+                .w(px(MARK_W))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .when(on, |d| d.bg(theme::hover()))
+                .child(s)
+        };
         let heads = div()
             .flex()
-            .items_center()
-            .pb_1()
             .text_size(px(11.))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(theme::muted_light())
-            .child(div().flex_1().child(t.caption.to_uppercase()))
-            .children(t.columns.iter().map(|c| mark_cell(c.clone())));
+            .child(div().flex_1().pb_1().child(t.caption.to_uppercase()))
+            .children(t.columns.iter().zip(&here).map(|(c, &on)| {
+                mark_cell(c.clone(), on).pb_1().when(on, |d| d.rounded_t_sm().text_color(theme::ink_light()))
+            }));
         let mut k = first;
         let rows: Vec<AnyElement> = t
             .rows
@@ -627,17 +660,134 @@ impl Launcher {
                 k += r.head.iter().filter(|p| matches!(p, Piece::Link(..))).count();
                 div()
                     .flex()
-                    .items_center()
-                    .py_0p5()
                     .rounded_sm()
                     .when(i % 2 == 1, |d| d.bg(theme::page()))
-                    .child(div().flex_1().min_w_0().child(self.db_line(&r.head, at, cx)))
-                    .children(r.marks.iter().map(|&m| {
-                        mark_cell(if m { "●".into() } else { String::new() }).text_color(theme::accent_hover())
+                    .child(div().flex_1().min_w_0().py_0p5().child(self.db_line(&r.head, at, cx)))
+                    .children(r.marks.iter().zip(&here).map(|(&m, &on)| {
+                        mark_cell(if m { "●".into() } else { String::new() }, on).text_color(theme::accent_hover())
                     }))
                     .into_any_element()
             })
             .collect();
         div().flex().flex_col().pb_2().child(heads).children(rows).into_any_element()
+    }
+}
+
+/// The Recent tab's parts.
+impl Launcher {
+    /// Where the party is (playing now) or was last: the address panel's
+    /// look, its place as large as the address's words, Open on Keywords.
+    fn db_here_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let Some(v) = self.db.volume else { return div().into_any_element() };
+        let quiet = |s: String| div().text_size(px(14.)).text_color(theme::muted_light()).child(s);
+        if self.db.is_loading() {
+            return quiet(format!("Reading {}'s tables...", v.name())).into_any_element();
+        }
+        if let Some(e) = self.db.failed() {
+            let e = format!("{}'s tables could not be read: {e}", v.name());
+            return div().text_color(theme::bad()).child(e).into_any_element();
+        }
+        let playing = self.playing_volume() == Some(v);
+        let (head, body): (&str, Vec<AnyElement>) = match &self.db.recent.here {
+            Some(h) => (
+                if playing { "You are here" } else { "Last seen" },
+                vec![
+                    div()
+                        .text_size(px(26.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(h.title.clone())
+                        .into_any_element(),
+                    quiet(format!("{}, {}", h.sub, super::recent::ago(h.time))).into_any_element(),
+                ],
+            ),
+            None if self.db.recent_lines().is_empty() => (
+                "Nothing yet",
+                vec![quiet(format!(
+                    "Play {}: the areas you enter, the foes you fight and the items you get show here as they happen, newest first.",
+                    v.name()
+                ))
+                .into_any_element()],
+            ),
+            None => (
+                if playing { "You are here" } else { "Last seen" },
+                vec![quiet("Not in The World yet.".to_string()).into_any_element()],
+            ),
+        };
+        let open = self
+            .db
+            .recent
+            .here
+            .as_ref()
+            .and_then(|h| h.spot)
+            .map(|_| self.small_button(Target::DbHere, "Open on Keywords", Look::Secondary, true, cx));
+        panel()
+            .px_5()
+            .py_4()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(div().flex().items_center().justify_between().child(widgets::heading(head)).children(open))
+            .children(body)
+            .into_any_element()
+    }
+
+    /// Entry `k` (newest first): a play's start as a section's heading, any
+    /// other a row whose names are chips; the row opens its subject.
+    fn db_entry_view(&self, k: usize, cx: &mut Context<Self>) -> AnyElement {
+        let Some(line) = self.db.recent_lines().get(k) else { return div().into_any_element() };
+        let when = super::recent::ago(line.time);
+        if line.start {
+            return div()
+                .flex()
+                .items_end()
+                .justify_between()
+                .min_h(px(30.))
+                .mt_2()
+                .px_1()
+                .child(widgets::heading(&piney_codex::plain(&line.pieces)))
+                .child(div().text_size(px(13.)).text_color(theme::muted_light()).child(when))
+                .into_any_element();
+        }
+        let t = Target::DbEntry(k.min(usize::from(u16::MAX)) as u16);
+        let words: Vec<AnyElement> = line
+            .pieces
+            .iter()
+            .enumerate()
+            .flat_map(|(i, p)| -> Vec<AnyElement> {
+                match p {
+                    Piece::Text(s) => s
+                        .split(' ')
+                        .filter(|w| !w.is_empty())
+                        .map(|w| div().child(w.to_string()).into_any_element())
+                        .collect(),
+                    Piece::Link(l, name) => {
+                        let l = *l;
+                        let on: OnClick = Box::new(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            cx.stop_propagation();
+                            this.show_focus = false;
+                            this.db.follow(l);
+                            this.db_landed();
+                            cx.notify();
+                        }));
+                        vec![widgets::chip(format!("db-entry-{k}-{i}"), name.clone(), false, on).into_any_element()]
+                    }
+                }
+            })
+            .collect();
+        let line_el = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_x_1()
+            .gap_y_1()
+            .text_size(px(15.))
+            .children(words)
+            .into_any_element();
+        let on: Option<OnClick> = line.link.map(|_| -> OnClick {
+            Box::new(cx.listener(move |this, _: &ClickEvent, window, cx| this.activate(t, false, window, cx)))
+        });
+        let under = Some(line.sub.clone()).filter(|s| !s.is_empty());
+        // The rows sit as close as Settings' (6 px), the page's gap 12.
+        widgets::row(format!("db-entry-{k}"), line_el, under, when, self.lit(t), on).mt(px(-6.)).into_any_element()
     }
 }

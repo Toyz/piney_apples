@@ -740,7 +740,7 @@ impl Codex {
             let pins = if pins.is_empty() { "sets nothing".to_string() } else { format!("sets {}", pins.join(", ")) };
             vec![text(format!("{} word {}: {pins} (priority {})", w.slot.letter(), w.text.plain().trim(), w.priority))]
         }));
-        let columns: Vec<String> = a.enemies.iter().map(|(p, _)| place_column(*p)).collect();
+        let columns: Vec<String> = a.enemies.iter().map(|(p, _)| p.column()).collect();
         let mut foes: Vec<u16> = a.enemies.iter().flat_map(|(_, ids)| ids.iter().copied()).collect();
         foes.sort_by_key(|&id| (self.enemy(id).map_or(0, |e| e.level), id));
         foes.dedup();
@@ -775,7 +775,7 @@ impl Codex {
                     marks: places.iter().map(|(_, got)| got.contains(&id)).collect(),
                 })
                 .collect();
-            let columns = places.iter().map(|(p, _)| place_column(*p)).collect();
+            let columns = places.iter().map(|(p, _)| p.column()).collect();
             treasure.push(Part::Table(Table { caption: capital(list.name()), columns, rows }));
         }
         vec![
@@ -849,15 +849,6 @@ fn behaviour_lines(b: &crate::enemies::Behaviour) -> Vec<Vec<Piece>> {
     .into_iter()
     .map(|l| vec![text(l)])
     .collect()
-}
-
-/// A place as a table's column head.
-fn place_column(p: Place) -> String {
-    match p {
-        Place::Field => "Field".into(),
-        Place::Lake => "Lake".into(),
-        Place::Floor(f) => format!("F{}", f + 1),
-    }
 }
 
 fn plural(n: u32) -> &'static str {

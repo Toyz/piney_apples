@@ -3,7 +3,7 @@ title: piney-codex, the player's reference
 status: partial
 volumes: all
 covers: crates/piney-codex (Codex, items, keywords, enemies, members, skills, sources, trades, describe, text), the console's items and gate, piney_data::area::field_attr, piney_data::field::skies, piney_data::dungeon::story_floors, piney_data::dungeon::random_floors, piney_data::world::grown_grunty, piney_battle::param::job_weapon, piney_battle::item::stock_end, piney_battle::item::npc_trade_row, piney_battle::item::gift_wanted, piney_battle::item::trade_rate_slot, piney_battle::exp::area_entry, piney_battle::restock::town_pick_limit
-worklog: 624, 625, 626, 627
+worklog: 624, 625, 626, 627, 628
 ---
 
 # piney-codex, the player's reference
@@ -214,7 +214,7 @@ per server.
 ## Wording
 
 `describe` words each detail for players as `Section`s of `Part`s: lines
-of `Piece`s (text, or a `Link` to an item, skill, enemy or area) and
+of `Piece`s (text, or a `Link` to an item, skill, enemy, area, trading PC or character) and
 `Table`s (a row per thing, a column per place, a mark where it is). What
 repeats is folded: an item's six element lists of a server are one line,
 a story area's places one line with their floors as ranges ("the field

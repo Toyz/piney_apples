@@ -428,6 +428,9 @@ impl Combat {
         ch.condition_num = -1;
         ch.affect.func = AffectFunc::Boss;
         let me = self.scene.add(ch, 3);
+        if let Some(foe) = piney_battle::chara::foe_of(&self.scene.chars[me]) {
+            piney_events::raise(piney_events::Event::Fought { foe });
+        }
         let kite_pos = self.scene.chars[kite].pos;
         let kite_dirc = self.kite_ref().map_or(ee::VF0, |k| k.spc.dirc);
         let clips = look.clips.clone();
@@ -937,6 +940,13 @@ impl Combat {
             self.shows.push(Show::Boss(me, o));
         }
         if exited && let Some(r) = self.boss.as_mut() {
+            // A boss leaving with its HP gone was beaten.
+            if !r.exit
+                && self.scene.chars[me].hp <= 0
+                && let Some(foe) = piney_battle::chara::foe_of(&self.scene.chars[me])
+            {
+                piney_events::raise(piney_events::Event::Defeated { foe });
+            }
             r.exit = true;
             self.cast.actors.remove(&me);
             for k in std::mem::take(&mut r.images).into_iter().chain(std::mem::take(&mut r.parts)) {

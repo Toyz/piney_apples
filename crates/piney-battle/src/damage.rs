@@ -386,6 +386,9 @@ fn protect(
         ev.push(Event::Protect { on: Who::Target, broken: 0, kind: if att_id != 0 { 2 } else { 1 } });
     }
     ev.push(Event::SetProtect { state: 0, on: Who::Target });
+    if let Some(foe) = crate::chara::foe_of(tgt) {
+        piney_events::raise(piney_events::Event::ProtectBroken { foe });
+    }
     Some(v)
 }
 

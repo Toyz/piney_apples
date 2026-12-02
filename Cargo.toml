@@ -9,6 +9,7 @@ publish = false
 
 [workspace.dependencies]
 piney-data = { path = "crates/piney-data" }
+piney-events = { path = "crates/piney-events" }
 piney-input = { path = "crates/piney-input" }
 piney-draw = { path = "crates/piney-draw" }
 piney-gs = { path = "crates/piney-gs" }

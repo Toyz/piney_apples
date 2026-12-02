@@ -1,0 +1,16 @@
+[package]
+name = "piney-events"
+version = "0.1.0"
+description = "What happens in play, told to whoever listens: the game's events as typed ids, the Observer trait, the hub a session owns, and the journal the launcher's Recent tab reads."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+piney-data = { workspace = true, features = ["serde"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+tracing.workspace = true
+
+[lints]
+workspace = true

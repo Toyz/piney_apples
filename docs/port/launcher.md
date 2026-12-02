@@ -2,8 +2,8 @@
 title: piney-apples, the player's launcher
 status: solid
 volumes: all
-covers: crates/piney-launcher (piney-apples, its AppImage, its Database page), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627
+covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628
 ---
 
 # piney-apples, the player's launcher
@@ -106,6 +106,7 @@ the second and third. Inside the folder (`home::Places`):
 | `settings.toml` | the options kept across the four parts | the game, the Settings page |
 | `padlogs/` | the console's `pad_log` recordings | the game |
 | `console_history.txt` | the console's typed lines | the game |
+| `recent.jsonl` | the game's journal of what happens in play ([piney-events](events.md)), the newest 2000 entries | the game (a windowed run) |
 | `logs/` | `game-*.log`, `build-*.log`, `launcher-*.log` | piney-apples |
 | `discs.txt` | the disc images given, `<volume number> <path>` a line | piney-apples |
 | `launcher.toml` | the launcher's own choices: `save_folder = "<path>"` when the player chose one | piney-apples |
@@ -272,10 +273,10 @@ shows a volume's reference as [piney-codex](codex.md) reads it from the
 build. Nothing of it is kept or written: it is read again in each run of
 the window. It is built of the window's shared controls (`app/widgets.rs`:
 Settings' section heading, its segmented control, a page's tabs, a link
-chip), which Settings' choices now use too.
+chip, a row), which Settings' choices now use too.
 
 - **Layout**: the tabs (Items, Keywords, Skills, Enemies, Characters,
-  Trades) under the title; the volume as a
+  Trades, Recent) under the title; the volume as a
   segmented control of the volumes built, with the server's beside it on
   Keywords; then the tab's own controls; then the chosen row's heading
   (name, the console line and Copy, its own lines) and a block per section
@@ -335,6 +336,30 @@ chip), which Settings' choices now use too.
   Swaps; Random offers is the town's pick of equipment for a PC's trade
   list, its rule and each category's ladder as a table with a mark per
   server. An item's trader is a link to its row here.
+- **Recent** (`app/database/recent.rs`): the game's journal
+  (`recent.jsonl`, [piney-events](events.md)) read with a `Tail` on the
+  window's 150 ms timer once the page has opened, so it moves while the
+  game runs. The tab opens on the part played last (when built); the
+  volume's segments choose another part's entries. Its rows are made again
+  when the journal grows or the part changes, not per drawing. On top, the
+  address panel's look: "You are here" while a game runs on that part
+  (the window's own game's, or the journal's newest for the selector or a
+  game found running), else "Last seen"; the place as large as the
+  address's words (an area's symbol and words, a town's name), its line
+  (story area, the field, the lake or the floor, the server, how long
+  ago), and Open on Keywords. Under it the entries, newest first, each
+  play under a heading (Settings' section heading: "Played Mutation" and
+  when), each entry a row in Settings' row look (`widgets::row`): the
+  sentence with its names as chips, where it happened on a second line
+  where the row above was elsewhere, how long ago on the right; 30 at
+  first, Show more for 30 more. The rows sit 6 px apart as Settings' do.
+  A row (or A on it) opens its subject: a foe its Enemies row (a boss by
+  its `bossTbl` row among the codex's bosses), an item its Items row, a
+  character Characters (`Link::Member`), an Entered or floor's row (and
+  Open on Keywords) the area on Keywords with that place's column (Field,
+  Lake, F1 ...) lit in the Enemies and Treasure tables and named under
+  the heading; another address puts it out. A chip in a row opens its own
+  link. With no entries the panel says what will show there.
 - **Links** are chips (`widgets::chip`), never broken across lines; each
   chooses its row on its own tab (clearing a search or category that hides
   it), and an area's opens the Keywords tab on that address.
