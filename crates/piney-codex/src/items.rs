@@ -218,6 +218,20 @@ impl Effect {
     }
 }
 
+/// A `ccBattleEffect`'s added effects, the non-zero ones.
+pub(crate) fn effects(b: &gt::BattleEffect) -> Vec<(Effect, i16)> {
+    [
+        (Effect::DrainHp, b.drain_hp),
+        (Effect::DrainSp, b.drain_sp),
+        (Effect::Critical, b.critical),
+        (Effect::Death, b.dying),
+        (Effect::NoDamage, b.invincible),
+    ]
+    .into_iter()
+    .filter(|&(_, v)| v != 0)
+    .collect()
+}
+
 /// What a piece of equipment is (`ccEquipmentParam`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Equipment {
@@ -302,17 +316,7 @@ impl Item {
         .chain([(Stat::Spirit, t.spirit), (Stat::Body, t.body)])
         .filter(|&(_, v)| v != 0)
         .collect();
-        let b = &e.beff;
-        let effects = [
-            (Effect::DrainHp, b.drain_hp),
-            (Effect::DrainSp, b.drain_sp),
-            (Effect::Critical, b.critical),
-            (Effect::Death, b.dying),
-            (Effect::NoDamage, b.invincible),
-        ]
-        .into_iter()
-        .filter(|&(_, v)| v != 0)
-        .collect();
+        let effects = effects(&e.beff);
         let worn_by = match id.category {
             Category::Weapon(j) => vec![j].into_iter().filter(|j| e.level <= j.max_level()).collect(),
             _ => Job::ALL.into_iter().filter(|j| e.level <= j.max_level()).collect(),

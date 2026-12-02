@@ -223,18 +223,24 @@ impl Tables {
     /// `eid` is the first of its race's group, the form an enemy takes
     /// after a Data Drain.
     pub fn check_drain_enemy(&self, eid: i32) -> bool {
-        let mut total = 0;
-        let mut e = eid;
-        for &n in &self.race_num {
-            let first = total;
-            total += n;
-            if eid < total {
-                e = eid - first;
-                break;
-            }
-        }
-        e == 0
+        check_drain_enemy(&self.race_num, eid)
     }
+}
+
+/// `ccCheckDrainEnemy(eid)` on `ccRaceTable`'s counts (`raceNum`): row
+/// `eid` is the first of its race's group (row 0 also past the groups).
+pub fn check_drain_enemy(race_num: &[i32], eid: i32) -> bool {
+    let mut total = 0;
+    let mut e = eid;
+    for &n in race_num {
+        let first = total;
+        total += n;
+        if eid < total {
+            e = eid - first;
+            break;
+        }
+    }
+    e == 0
 }
 
 /// `enemyTbl` as `ccAddRequestFileListEntry` (gcmn 0x0042f5a0) leaves it

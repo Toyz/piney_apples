@@ -32,9 +32,10 @@ impl Table for Tables {
 }
 
 pub use random::{
-    DummyRoll, Dungeon, FOUR_FLOORS_WORD, Floor, GimPos, Minimap, Params, Rng, Room, RoomModel, Start, Statue, generate,
+    DummyRoll, Dungeon, FOUR_FLOORS_WORD, Floor, GimPos, Minimap, Params, Rng, Room, RoomModel, Start, Statue,
+    generate, random_floors,
 };
-pub use story::{Story, StoryFloor, real_map, story};
+pub use story::{Story, StoryFloor, real_map, story, story_floors};
 
 /// The map is `MAP_INFO realmap[80][80]`, indexed `[x][y]`.
 pub const MAP: usize = 80;

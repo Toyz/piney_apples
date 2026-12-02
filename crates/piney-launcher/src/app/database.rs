@@ -1,5 +1,6 @@
 //! The Database page: a volume's reference as `piney_codex` reads it from
-//! the build, a tab per kind (items, keywords, skills, enemies, characters). The volumes and the tabs, each in a row of
+//! the build, a tab per kind (items, keywords, skills, enemies, characters,
+//! trades). The volumes and the tabs, each in a row of
 //! its own; on Keywords the server and the address being built (word A, B
 //! and C, as at a Chaos Gate); a search over a list of rows; and the
 //! detail, in sections that fold, every item, skill, enemy and area it
@@ -31,10 +32,11 @@ pub enum Tab {
     Skills,
     Enemies,
     Members,
+    Trades,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 5] = [Tab::Items, Tab::Keywords, Tab::Skills, Tab::Enemies, Tab::Members];
+    pub const ALL: [Tab; 6] = [Tab::Items, Tab::Keywords, Tab::Skills, Tab::Enemies, Tab::Members, Tab::Trades];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -43,6 +45,7 @@ impl Tab {
             Tab::Skills => "Skills",
             Tab::Enemies => "Enemies",
             Tab::Members => "Characters",
+            Tab::Trades => "Trades",
         }
     }
 }
@@ -64,6 +67,10 @@ pub enum Row {
     Skill(u16),
     Enemy(u16),
     Member(u16),
+    /// A town PC that trades, by its `npcTbl` id.
+    Trader(u16),
+    /// The piece of equipment a town may add to a walking PC's list.
+    RandomOffers,
 }
 
 /// The area the keywords' address makes, and its field's map.
@@ -322,6 +329,7 @@ impl Database {
             Link::Item(id) => self.select(Tab::Items, Row::Item(id)),
             Link::Skill(s) => self.select(Tab::Skills, Row::Skill(s)),
             Link::Enemy(e) => self.select(Tab::Enemies, Row::Enemy(e)),
+            Link::Trader(t) => self.select(Tab::Trades, Row::Trader(t)),
             Link::Area(server, words) => {
                 self.set_tab(Tab::Keywords);
                 self.server = server;
@@ -362,7 +370,9 @@ impl Database {
             (Tab::Skills, Some(Row::Skill(s))) => c.skill_sections(s),
             (Tab::Enemies, Some(Row::Enemy(e))) => c.enemy_sections(e),
             (Tab::Members, Some(Row::Member(m))) => c.member_sections(m),
-            (Tab::Skills | Tab::Enemies | Tab::Members, _) => Vec::new(),
+            (Tab::Trades, Some(Row::Trader(t))) => c.trader_sections(t),
+            (Tab::Trades, Some(Row::RandomOffers)) => c.random_offer_sections(),
+            (Tab::Skills | Tab::Enemies | Tab::Members | Tab::Trades, _) => Vec::new(),
             (Tab::Keywords, _) => {
                 let Some(a) = self.area() else { return Vec::new() };
                 let mut s = c.area_sections(a);
@@ -418,7 +428,7 @@ impl Database {
                 let note = format!("Type it in the game's console in {town}, a {} town", c.server_name(a.server));
                 Some((a.console(&c.keywords.words), note))
             }
-            Tab::Skills | Tab::Enemies | Tab::Members => None,
+            Tab::Skills | Tab::Enemies | Tab::Members | Tab::Trades => None,
         }
     }
 }
@@ -452,6 +462,11 @@ fn rows(c: &Codex, tab: Tab, category: Option<Category>, browse: Browse, server:
         (Tab::Enemies, _) => c.search_enemies(query).map(|e| Row::Enemy(e.index)).collect(),
         (Tab::Members, _) => {
             c.members.iter().filter(|m| all(&m.name.plain(), None)).map(|m| Row::Member(m.id)).collect()
+        }
+        (Tab::Trades, _) => {
+            let pcs = c.traders.iter().filter(|t| all(&format!("{} {}", t.name.plain(), t.kind.name()), None));
+            let random = all("Random offers", None).then_some(Row::RandomOffers);
+            pcs.map(|t| Row::Trader(t.id)).chain(random).collect()
         }
         (Tab::Keywords, Browse::Words(slot)) => c
             .keywords
@@ -820,6 +835,45 @@ mod tests {
             db.follow(l);
             assert_eq!(db.tab, Tab::Items);
         }
+    }
+
+    /// The Trades tab lists each trading PC and the random offers; a
+    /// search by kind narrows it; an item's trader link opens the PC on
+    /// the tab, and the PC's items lead back to Items.
+    #[test]
+    fn trades_list_the_town_pcs() {
+        let Some(mut db) = loaded(Volume::Inf) else { return };
+        db.set_tab(Tab::Trades);
+        let n = db.codex().unwrap().traders.len();
+        assert_eq!(db.rows().len(), n + 1);
+        assert_eq!(db.rows().last(), Some(&Row::RandomOffers));
+        db.query = "grunty".into();
+        db.refilter();
+        let c = db.codex().unwrap();
+        assert!(!db.rows().is_empty());
+        assert!(
+            db.rows().iter().all(
+                |&r| matches!(r, Row::Trader(id) if c.trader(id).unwrap().kind == piney_codex::trades::Kind::Grunty)
+            )
+        );
+        db.query.clear();
+        db.refilter();
+        db.choose(db.rows().len() - 1);
+        assert_eq!(db.sections().len(), 2);
+        // An item offered by a PC links to the PC.
+        let c = db.codex().unwrap();
+        let t = c.traders.first().unwrap().id;
+        let offered = c.items.iter().find(|i| {
+            c.describe_sources(i.id)
+                .iter()
+                .flatten()
+                .any(|p| matches!(p, piney_codex::Piece::Link(Link::Trader(x), _) if *x == t))
+        });
+        let item = offered.unwrap().id;
+        db.follow(Link::Item(item));
+        db.follow(Link::Trader(t));
+        assert_eq!((db.tab, db.chosen_row()), (Tab::Trades, Some(Row::Trader(t))));
+        assert!(db.links().contains(&Link::Item(item)));
     }
 
     #[test]

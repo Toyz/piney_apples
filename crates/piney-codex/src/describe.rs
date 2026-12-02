@@ -5,8 +5,8 @@
 
 use std::collections::BTreeMap;
 
-use crate::items::{self, Category, Item, ItemId};
-use crate::keywords::{Area, Place};
+use crate::items::{self, Category, Item, ItemId, Stat};
+use crate::keywords::{Area, Dungeon, Place};
 use crate::sources::{AreaList, Holder, Source, Trader, Use};
 use crate::{Codex, Element, Link, Piece};
 
@@ -64,12 +64,13 @@ fn text(s: impl Into<String>) -> Piece {
 
 /// Places as words: "the field and floors 1-4".
 pub fn places_text(places: &[Place]) -> String {
-    let field = places.contains(&Place::Field);
+    let lead =
+        [Place::Field, Place::Lake].into_iter().find(|p| places.contains(p)).map(|p| format!("the {}", p.name()));
     let mut floors: Vec<u8> = places
         .iter()
         .filter_map(|p| match p {
             Place::Floor(f) => Some(f + 1),
-            Place::Field => None,
+            Place::Field | Place::Lake => None,
         })
         .collect();
     floors.sort_unstable();
@@ -88,10 +89,10 @@ pub fn places_text(places: &[Place]) -> String {
         1 if !runs[0].contains('-') => format!("floor {}", runs[0]),
         _ => format!("floors {}", runs.join(", ")),
     };
-    match (field, floors.is_empty()) {
-        (true, true) => "the field".into(),
-        (true, false) => format!("the field and {floors}"),
-        (false, _) => floors,
+    match (lead, floors.is_empty()) {
+        (Some(lead), true) => lead,
+        (Some(lead), false) => format!("{lead} and {floors}"),
+        (None, _) => floors,
     }
 }
 
@@ -230,20 +231,22 @@ impl Codex {
         if !starts.is_empty() {
             out.push(vec![text(format!("Carried from a new game's start by {}", and(&starts)))]);
         }
-        let traders: Vec<String> = all
+        let traders: Vec<Piece> = all
             .iter()
             .filter_map(|s| match s {
-                Source::Trade { trader: Trader::Member(m) } => Some(self.member_name(*m)),
-                Source::Trade { trader: Trader::Pc(pc) } => Some(self.pc_name(*pc)),
+                Source::Trade { trader: Trader::Member(m) } => Some(text(self.member_name(*m))),
+                Source::Trade { trader: Trader::Pc(pc) } => Some(self.trader_link(*pc)),
                 _ => None,
             })
             .collect();
         if !traders.is_empty() {
-            out.push(vec![text(format!("Offered in trade by {}", and(&traders)))]);
+            let mut line = vec![text("Offered in trade by ")];
+            line.extend(and_links(traders));
+            out.push(line);
         }
         for s in all {
             if let Source::TownTrade { pc, wants } = s {
-                let mut line = vec![text(format!("{} trades it in town for ", self.pc_name(*pc)))];
+                let mut line = vec![self.trader_link(*pc), text(" trades it in town for ")];
                 let wants =
                     wants.iter().flat_map(|(w, n)| [text(format!("{n} x ")), self.item_link(*w)]).collect::<Vec<_>>();
                 // Each want is a count and a link: join them by pairs.
@@ -264,9 +267,17 @@ impl Codex {
     pub fn describe_use(&self, u: &Use) -> Vec<Piece> {
         match u {
             Use::TownTrade { pc, gives, count } => {
-                vec![text(format!("{} takes {count} of it in trade for ", self.pc_name(*pc))), self.item_link(*gives)]
+                vec![self.trader_link(*pc), text(format!(" takes {count} of it in trade for ")), self.item_link(*gives)]
             }
-            Use::Gift { member } => vec![text(format!("{} wants it as a gift", self.member_name(*member)))],
+            Use::Gift { member } => vec![text(format!(
+                "{} wants it as a gift: worth {} to them{}",
+                self.member_name(*member),
+                piney_battle::item::GIFT_WANTED,
+                match piney_battle::item::GiftRule::of(self.volume) {
+                    piney_battle::item::GiftRule::Price => "",
+                    piney_battle::item::GiftRule::Weighed => " unless it is equipment they already carry or wear",
+                }
+            ))],
             Use::Food(f) => vec![text(format!(
                 "Grunty food: size {:+}, smell {:+}, crooked {:+}, cruel {:+}, IQ {:+}, pure {:+}",
                 f.size, f.smell, f.crooked, f.cruel, f.iq, f.pure
@@ -352,27 +363,49 @@ impl Codex {
             e.sp,
             if e.boss { ", a boss" } else { "" }
         ))]];
-        if e.protect > 0 {
-            what.push(vec![text(format!("Its protect takes {} to break before a Data Drain", e.protect))]);
-        }
         // The rows' own experience and gold are 0 for most: a kill's
         // experience comes from the level difference (expCalcTbl).
         if e.exp > 0 || e.gold > 0 {
             what.push(vec![text(format!("Gives {} experience and {} GP", e.exp, e.gold))]);
         }
-        if !e.stats.is_empty() {
-            let s: Vec<String> = e.stats.iter().map(|(s, n)| format!("{} {n}", s.name())).collect();
-            what.push(vec![text(s.join(", "))]);
+        let group = |pick: fn(&Stat) -> bool| -> Vec<String> {
+            e.stats.iter().filter(|(s, _)| pick(s)).map(|(s, n)| format!("{} {n}", s.name())).collect()
+        };
+        let abilities = group(|s| !matches!(s, Stat::Element(_) | Stat::Spirit | Stat::Body));
+        let elements = group(|s| matches!(s, Stat::Element(_)));
+        let tolerance = group(|s| matches!(s, Stat::Spirit | Stat::Body));
+        for (head, list) in [("", abilities), ("Element resistance: ", elements), ("Status resistance: ", tolerance)] {
+            if !list.is_empty() {
+                what.push(vec![text(format!("{head}{}", list.join(", ")))]);
+            }
         }
-        let mut out = vec![Section::lines("The enemy", what)];
-        if !e.drains.is_empty() {
-            let mut lines: Vec<Vec<Piece>> =
-                e.drains.iter().map(|&(odds, item)| vec![text(capital(odds.name())), self.item_link(item)]).collect();
-            lines.push(vec![text(match e.boss {
+        let mut out = vec![Section::lines("The enemy", what), Section::lines("Protect", self.protect_lines(e))];
+        let guards = self.guard_lines(e);
+        if !guards.is_empty() {
+            out.push(Section::lines("Guards", guards));
+        }
+        if !e.effects.is_empty() {
+            out.push(Section::lines(
+                "Added effects",
+                e.effects.iter().map(|&(f, v)| vec![text(effect_rule(f, v))]).collect(),
+            ));
+        }
+        if let Some(b) = e.behaviour {
+            out.push(Section::lines("Behaviour", behaviour_lines(&b)));
+        }
+        let mut drain: Vec<Vec<Piece>> =
+            e.drains.iter().map(|&(odds, item)| vec![text(capital(odds.name())), self.item_link(item)]).collect();
+        if !drain.is_empty() {
+            drain.push(vec![text(match e.boss {
                 true => "A boss always gives this one.",
                 false => "The higher the bracelet's infection, the better the odds; Drain Heart and 2128 Drain do better still.",
             })]);
-            out.push(Section::lines("Data Drain", lines));
+        }
+        if let Some(d) = e.drained {
+            drain.push(vec![text("Drained, it becomes "), self.enemy_link(d)]);
+        }
+        if !drain.is_empty() {
+            out.push(Section::lines("Data Drain", drain));
         }
         let mut skills: Vec<Vec<Piece>> = Vec::new();
         if !e.attacks.is_empty() {
@@ -464,9 +497,200 @@ impl Codex {
         if !trades.is_empty() {
             out.push(Section::lines("Offers in trade", vec![and_links(trades)]));
         }
-        if !wants.is_empty() {
-            out.push(Section::lines("Wants as a gift", vec![and_links(wants)]));
+        let gifts = self.gift_lines(id, wants);
+        if !gifts.is_empty() {
+            out.push(Section::lines("Wants as a gift", gifts));
         }
+        out
+    }
+
+    /// A member's wanted gifts and what one does, as the volume's
+    /// `PresentMenu` weighs a gift (`piney_battle::item::GiftRule`).
+    fn gift_lines(&self, id: u16, wants: Vec<Piece>) -> Vec<Vec<Piece>> {
+        use piney_battle::item::{GIFT_WANTED, GiftRule};
+        let f = piney_data::tables::fieldui::of(self.volume);
+        let mut lines = Vec::new();
+        if !wants.is_empty() {
+            lines.push(and_links(wants));
+        }
+        match GiftRule::of(self.volume) {
+            GiftRule::Price if !lines.is_empty() => lines.push(vec![text(format!(
+                "Worth {GIFT_WANTED} to them, the most thanks; any other gift is worth its price at their rate for its kind"
+            ))]),
+            GiftRule::Price => {}
+            GiftRule::Weighed if crate::sources::blank_gift_row(f, usize::from(id)) => {
+                // A blank entry is category 0, id 0: item code 0.
+                let Some(blank) = ItemId::of_code(0) else { return lines };
+                lines.push(vec![
+                    text("None chosen: their row of the game's table is blank, and the game's check still matches a blank entry, so "),
+                    self.item_link(blank),
+                    text(format!(" counts as wanted (worth {GIFT_WANTED} unless they carry or wear one)")),
+                ]);
+            }
+            GiftRule::Weighed if !lines.is_empty() => lines.push(vec![text(format!(
+                "A wanted gift is worth {GIFT_WANTED} to them unless it is equipment they already carry or wear; any other gift is weighed by its price against their best of its kind"
+            ))]),
+            GiftRule::Weighed => {}
+        }
+        lines
+    }
+
+    /// The protect gauge, its defences, how a hit fills it and what a
+    /// break does (`piney_battle::damage`'s `protect`, `calc_real`).
+    fn protect_lines(&self, e: &crate::enemies::Enemy) -> Vec<Vec<Piece>> {
+        let Some(p) = e.protect else {
+            return vec![vec![text("No protect gauge: it cannot be Protect Broken")]];
+        };
+        let over = if e.boss { 80 } else { 100 };
+        let mut lines = vec![
+            format!("Gauge {}: full, its protect breaks (Protect Break)", p.gauge),
+            format!("Protect defence: physical {}, magic {}", p.physical, p.magic),
+            format!(
+                "A hit fills it by the attack (with the skill's) squared over twice the protect defence of its kind, times the hit rate over {over}, at least 1, plus the elements' damage, times the skill's rate: the higher the defence, the more hits it takes"
+            ),
+        ];
+        lines.push(match e.boss {
+            true => "Broken, it stays down 300 frames (5 s), then comes back half full; from its second return, three quarters".into(),
+            false => "Broken, it stays down 300 frames (5 s), the time for a Data Drain, then comes back half full; a hit that kills it does not break it".into(),
+        });
+        if e.drained_form {
+            lines.push("As the form a Data Drain leaves, its gauge never fills".into());
+        }
+        lines.into_iter().map(|l| vec![text(l)]).collect()
+    }
+
+    /// The Exdefense guards: no damage (so no protect either) from a kind
+    /// of attack while the defence against it is not lowered below the
+    /// row's. From Mutation on, bit 0x100 turns them off.
+    fn guard_lines(&self, e: &crate::enemies::Enemy) -> Vec<Vec<Piece>> {
+        if e.guards.is_empty() {
+            return Vec::new();
+        }
+        if e.guards_off && self.volume != piney_data::volume::Volume::Inf {
+            return vec![vec![text("Its guards are turned off")]];
+        }
+        e.guards
+            .iter()
+            .map(|g| {
+                let (what, held) = g.words();
+                vec![text(format!(
+                    "Takes no damage from {what}, nor protect, until its {held} is lowered below its own"
+                ))]
+            })
+            .collect()
+    }
+
+    /// A town PC's trades: where it stands, what it offers and for what,
+    /// as `TradeMenu` and `SetTradeItemTown` have it.
+    pub fn trader_sections(&self, id: u16) -> Vec<Section> {
+        use crate::trades::{Trades, Where};
+        let Some(t) = self.trader(id) else { return Vec::new() };
+        let walks = "Each visit to a root town draws its walking PCs at random, so it may stand in any town";
+        let place = match &t.place {
+            Where::Walks { after: None } => {
+                vec![vec![text(format!("{walks}: it is one of the fifty they are drawn from"))]]
+            }
+            Where::Walks { after: Some(n) } => {
+                vec![vec![text(format!("{walks}: it joins those they are drawn from once story event {n} is done"))]]
+            }
+            Where::Pens(towns) => {
+                let names: Vec<String> = towns.iter().map(|&w| self.town_name(w)).collect();
+                vec![vec![text(format!(
+                    "In the Grunty pens of {}, once a Grunty raised there has grown into it",
+                    or(&names)
+                ))]]
+            }
+        };
+        let mut out = vec![Section::lines("Where", place)];
+        match &t.trades {
+            Trades::List { offers, rates } => {
+                let mut lines: Vec<Vec<Piece>> = Vec::new();
+                for (restocks, head) in [(true, "Back on each arrival in a town once traded: "), (false, "Once: ")] {
+                    let these: Vec<Piece> =
+                        offers.iter().filter(|o| o.restocks == restocks).map(|o| self.item_link(o.item)).collect();
+                    if !these.is_empty() {
+                        let mut l = vec![text(head)];
+                        l.extend(and_links(these));
+                        lines.push(l);
+                    }
+                }
+                for o in offers.iter().filter(|o| o.count > 1) {
+                    lines.push(vec![self.item_link(o.item), text(format!(" comes {} at a time", o.count))]);
+                }
+                lines.push(vec![text(
+                    "A town may add one piece of equipment to its list on arrival: see Random offers",
+                )]);
+                out.push(Section::lines("Offers", lines));
+                let mut take = vec![vec![text(
+                    "It trades when what you offer is worth as much as what you take: each item's price times its count times its rate for the item's kind",
+                )]];
+                let rated: Vec<String> = (0..14)
+                    .filter_map(|k| Some(format!("{} x{}", rate_kind(k)?, f64::from(rates[k]) / 10.0)))
+                    .collect();
+                take.push(vec![text(rated.join(", "))]);
+                take.push(vec![text("Anything else is rated x1")]);
+                out.push(Section::lines("Takes in trade", take));
+            }
+            Trades::Swaps { swaps, open } => {
+                let mut lines: Vec<Vec<Piece>> = swaps
+                    .iter()
+                    .map(|s| {
+                        let mut l = vec![self.item_link(s.gives)];
+                        if s.count > 1 {
+                            l.push(text(format!(" x {}", s.count)));
+                        }
+                        l.push(text(" for "));
+                        let wants: Vec<Piece> =
+                            s.wants.iter().flat_map(|&(w, n)| [text(format!("{n} x ")), self.item_link(w)]).collect();
+                        for (k, pair) in wants.chunks(2).enumerate() {
+                            if k > 0 {
+                                l.push(text(" and "));
+                            }
+                            l.extend(pair.iter().cloned());
+                        }
+                        l
+                    })
+                    .collect();
+                lines.push(vec![text(match open {
+                    true => "Each swap once: offered from the start, gone once made",
+                    false => "Never offered: a new game opens its swaps only when the first gives an item",
+                })]);
+                out.push(Section::lines("Swaps", lines));
+            }
+        }
+        out
+    }
+
+    /// The piece a town may add to a walking PC's list
+    /// (`piney_battle::restock::set_trade_item_town`), and each
+    /// category's ladder with the servers' last rows.
+    pub fn random_offer_sections(&self) -> Vec<Section> {
+        let rule = [
+            "On each arrival in a root town, and on leaving one for a field or dungeon, each list a PC trades from (a walking PC's or a grown Grunty's) has a 1 in 2 chance of a piece of equipment in its last slot, unless its list already has that piece; it stays until traded or replaced",
+            "The kind is 1 in 10: the six weapons, head, body, hands or legs",
+            "The piece is found from Kite's own: the place of his weapon (for any weapon) or of his armour of that kind in the kind's ladder below, moved one down to two up, 1 in 4 each, and held at the server's last row; none when his own is not among the rows before that one",
+            "The server is the one of the town or the field being entered",
+            "Each ladder below runs in the game's order; a mark is a row the server can give",
+        ];
+        let mut out = vec![Section::lines("Random offers", rule.iter().map(|&l| vec![text(l)]).collect())];
+        let columns: Vec<String> = piney_data::world::Server::ALL.iter().map(|&s| self.server_symbol(s)).collect();
+        let tables = self
+            .ladders
+            .iter()
+            .map(|l| {
+                let rows = l
+                    .items
+                    .iter()
+                    .enumerate()
+                    .map(|(k, &id)| TableRow {
+                        head: vec![self.item_link(id)],
+                        marks: l.last.iter().map(|&m| k <= m).collect(),
+                    })
+                    .collect();
+                Part::Table(Table { caption: l.category.name().to_string(), columns: columns.clone(), rows })
+            })
+            .collect();
+        out.push(Section { title: "Ladders", parts: tables });
         out
     }
 
@@ -497,9 +721,14 @@ impl Codex {
         what.push(vec![text(match (a.field, a.story_map) {
             (_, true) => "Its field is the story's own map".to_string(),
             (Some(_), _) => format!("Its field has {hills} small hills and {objects} scenery"),
-            (None, _) => "No field: its dungeon is the area".to_string(),
+            (None, _) => "No field: its gate leads into a lake".to_string(),
         })]);
-        what.push(vec![text(format!("A dungeon of {} floors", a.floors))]);
+        what.push(vec![text(match (a.dungeon, a.floors, a.lake()) {
+            (Dungeon::Story, n, false) => format!("The story's own dungeon, {n} floor{}", plural(n)),
+            (Dungeon::Story, n, true) => format!("The story's own dungeon below the lake, {n} floor{}", plural(n)),
+            (Dungeon::Random, n, false) => format!("A dungeon of {n} floor{}", plural(n)),
+            (Dungeon::Random, n, true) => format!("A dungeon of {n} floor{} below the lake", plural(n)),
+        })]);
         if a.code.time_sym {
             what.push(vec![text("Its dungeon ends at a time attack idol")]);
         }
@@ -558,12 +787,81 @@ impl Codex {
     }
 }
 
+/// The kind a trade rate row's rate `k` is for
+/// (`piney_battle::item::trade_rate_slot`'s order).
+fn rate_kind(k: usize) -> Option<String> {
+    Some(match k {
+        0..=4 => Category::from_number(10 + k as i32)?.name().to_string(),
+        5..=7 => format!("armour of weight class {}", k - 4),
+        8..=13 => Category::from_number(k as i32 - 8)?.name().to_string(),
+        _ => return None,
+    })
+}
+
+/// Names joined as a choice: "a, b or c".
+fn or(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} or {last}", rest.join(", ")),
+    }
+}
+
+/// A chance read as `rand() % 100 <= value`: value + 1 in 100.
+fn chance(v: i16) -> String {
+    format!("{} in 100", (i32::from(v) + 1).clamp(0, 100))
+}
+
+/// An added effect of a foe's attacks, as `battle_effects` rolls it on a
+/// physical hit by an attack that costs no SP.
+fn effect_rule(f: items::Effect, v: i16) -> String {
+    use items::Effect;
+    let c = chance(v);
+    match f {
+        Effect::Critical => format!("Critical hit {v}: a {c} chance its hit does double damage"),
+        Effect::Death => {
+            format!("Death {v}: a {c} chance its hit takes at least three quarters of the target's HP (never a boss's)")
+        }
+        Effect::DrainHp => format!("Life drain {v}: a {c} chance it takes half the damage as HP"),
+        Effect::DrainSp => format!("Skill drain {v}: a {c} chance it takes half the damage from the target's SP"),
+        Effect::NoDamage => format!(
+            "No damage {v}: a hit on it does nothing at a chance of the attacker's own No damage plus 1 in 100 (the game reads the attacker's value); its own {v} is the chance its hit does nothing to a target that has No damage"
+        ),
+    }
+}
+
+/// How a foe moves and fights, in the world's units and frames.
+fn behaviour_lines(b: &crate::enemies::Behaviour) -> Vec<Vec<Piece>> {
+    use crate::enemies::Target;
+    let whom = match b.target {
+        Target::Nearest => "the nearest party member in sight",
+        Target::LeastHp => "the party member in sight with the least HP",
+        Target::LowestLevel => "the party member in sight of the lowest level",
+        Target::First => "the first party member in sight",
+    };
+    let seconds = f64::from(b.attack_delay) / 60.0;
+    [
+        format!("Goes for {whom}"),
+        format!("Sees {} away; turns back {} from where it appeared, to within {}", b.sight, b.leash, b.home),
+        format!("Top speed {} a frame", b.speed),
+        format!("Waits {} frames ({seconds:.1} s) between attacks, and 8 more for each enemy fighting", b.attack_delay),
+    ]
+    .into_iter()
+    .map(|l| vec![text(l)])
+    .collect()
+}
+
 /// A place as a table's column head.
 fn place_column(p: Place) -> String {
     match p {
         Place::Field => "Field".into(),
+        Place::Lake => "Lake".into(),
         Place::Floor(f) => format!("F{}", f + 1),
     }
+}
+
+fn plural(n: u32) -> &'static str {
+    if n == 1 { "" } else { "s" }
 }
 
 fn capital(s: &str) -> String {
@@ -581,6 +879,7 @@ mod tests {
         assert_eq!(f(&[Place::Field]), "the field");
         assert_eq!(f(&[Place::Field, Place::Floor(0), Place::Floor(1), Place::Floor(2)]), "the field and floors 1-3");
         assert_eq!(f(&[Place::Floor(3)]), "floor 4");
+        assert_eq!(f(&[Place::Lake, Place::Floor(0)]), "the lake and floor 1");
         assert_eq!(f(&[Place::Floor(0), Place::Floor(2), Place::Floor(3)]), "floors 1, 3-4");
         assert_eq!(and(&["a".into(), "b".into(), "c".into()]), "a, b and c");
     }

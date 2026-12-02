@@ -160,10 +160,7 @@ pub struct Pool {
     pub fewer: i32,
 }
 
-/// From Mutation on, each extra row's event (`eventFlag[n]` done, the
-/// `ld` at saveData +0x5e58, +0x6028, +0x5ed0): 300 for Mimiru, Bear and
-/// A-20, 358 for Crim, 315 for Sieg and Kaz.
-pub const EXTRA_EVENTS: [usize; 6] = [300, 300, 300, 358, 315, 315];
+pub use piney_data::world::EXTRA_WALKER_EVENTS as EXTRA_EVENTS;
 /// From Mutation on, how many fewer PCs each server has (MUT main
 /// 0x001cce4c).
 const FEWER: [i32; 5] = [0, 2, 6, 2, 10];
@@ -190,7 +187,7 @@ impl Pool {
 /// three slots draw among the fifty, the rest among the whole pool; a
 /// draw taken moves on to the next free row.
 pub fn register_random_npc(mt: &mut Genrand, reserved: i32, pool: &Pool) -> [i16; 16] {
-    const FIFTY: usize = 50;
+    const FIFTY: usize = (piney_data::world::WALKING_PCS.end - piney_data::world::WALKING_PCS.start) as usize;
     let mut rows = [-1i16; 16];
     let n = 16 - reserved - pool.fewer;
     if n <= 0 {
@@ -208,7 +205,8 @@ pub fn register_random_npc(mt: &mut Genrand, reserved: i32, pool: &Pool) -> [i16
             r = if r + 1 < total { r + 1 } else { 0 };
         }
         used[r] = true;
-        *slot = if r < FIFTY { r as i16 + 30 } else { pool.extra[r - FIFTY].0 };
+        *slot =
+            if r < FIFTY { (piney_data::world::WALKING_PCS.start + r as i32) as i16 } else { pool.extra[r - FIFTY].0 };
     }
     rows
 }

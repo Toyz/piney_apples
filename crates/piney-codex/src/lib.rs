@@ -16,6 +16,7 @@ pub mod members;
 pub mod skills;
 pub mod sources;
 pub mod text;
+pub mod trades;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -74,6 +75,8 @@ pub enum Link {
     Enemy(u16),
     /// An address on a server: the area it makes.
     Area(Server, [i32; 3]),
+    /// A town PC that trades, by its `npcTbl` id.
+    Trader(u16),
 }
 
 /// A piece of a described line: text, or text that is a link.
@@ -103,6 +106,10 @@ pub struct Codex {
     pub enemies: Vec<enemies::Enemy>,
     pub members: Vec<members::Member>,
     pub keywords: keywords::Keywords,
+    /// The town PCs that trade, by id, and the ladders a town's pick of
+    /// equipment for a walking PC's list reads.
+    pub traders: Vec<trades::Trader>,
+    pub ladders: Vec<trades::Ladder>,
     index: Index,
     /// `npcTbl`'s names, by the PC's id (the first row of each id).
     pcs: HashMap<u16, Text>,
@@ -126,11 +133,12 @@ impl Codex {
             }
         }
         let keywords = keywords::Keywords::of(v);
+        let race_num: Vec<i32> = b.races.iter().map(|r| r.race_num).collect();
         let foes: Vec<enemies::Enemy> = b
             .enemies
             .iter()
             .enumerate()
-            .map(|(i, e)| enemies::Enemy::of_enemy(i, e))
+            .map(|(i, e)| enemies::Enemy::of_enemy(i, e, &race_num))
             .chain(b.bosses.iter().enumerate().map(|(i, x)| enemies::Enemy::of_boss(b.enemies.len() + i, i, x)))
             .collect();
         let mut index = Index::build(v, b, f, n, &pcs);
@@ -143,6 +151,8 @@ impl Codex {
             enemies: foes,
             members: n.chars.iter().enumerate().map(|(i, ch)| members::Member::of(i, ch, b.level_up.get(i))).collect(),
             keywords,
+            traders: trades::traders(v, n, f, |id| pcs.get(&id).filter(|t| !t.is_empty()).cloned()),
+            ladders: trades::ladders(v, f),
             index,
             pcs,
             towns: l.card.iter().map(|c| Text::read(c.sub)).collect(),
@@ -161,6 +171,10 @@ impl Codex {
             let why = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()));
             format!("{}'s tables: {}", v.title(), why.unwrap_or_default())
         })
+    }
+
+    pub fn trader(&self, id: u16) -> Option<&trades::Trader> {
+        self.traders.iter().find(|t| t.id == id)
     }
 
     pub fn item(&self, id: ItemId) -> Option<&Item> {
@@ -249,6 +263,14 @@ impl Codex {
     pub fn item_link(&self, id: ItemId) -> Piece {
         let name = self.item(id).map(|i| i.name.plain()).filter(|n| !n.is_empty());
         Piece::Link(Link::Item(id), name.unwrap_or_else(|| format!("item {id}")))
+    }
+
+    /// A trading PC's name, a link where it has a trade list.
+    pub fn trader_link(&self, id: u16) -> Piece {
+        match self.trader(id) {
+            Some(t) => Piece::Link(Link::Trader(id), t.name.plain()),
+            None => Piece::Text(self.pc_name(id)),
+        }
     }
 
     pub fn enemy(&self, id: u16) -> Option<&enemies::Enemy> {
@@ -403,6 +425,190 @@ mod tests {
             assert!(c.search_skills("").count() > 100);
             assert!(c.enemies.iter().all(|e| !c.enemy_sections(e.index).is_empty()));
             assert!(c.members.iter().all(|m| !c.member_sections(m.id).is_empty()));
+        }
+    }
+
+    /// Every area lists each floor of its dungeon as the game makes it:
+    /// a story dungeon's down to its first floor without stairs down
+    /// (area 108 ten floors, area 125 fifteen from Mutation on), a
+    /// generated one's `dungeonData` floors (four for the four-floor word,
+    /// a lake first for field type 4); every floor has its enemies and
+    /// treasure, past the fifth too.
+    #[test]
+    fn every_floor_has_its_enemies_and_treasure() {
+        use keywords::{Dungeon, Place};
+        use piney_data::dungeon::{random_floors, story_floors, tables_of};
+        for v in test_volumes() {
+            let c = Codex::of(v);
+            let k = &c.keywords;
+            let dt = tables_of(v);
+            let at = <piney_data::area::AreaTables as piney_data::store::Table>::of(v);
+            let check = |a: &keywords::Area, what: &str| {
+                let main = i32::from(a.lake());
+                let want = match a.story.and_then(|e| story_floors(dt, e, main)) {
+                    Some(n) => (Dungeon::Story, n),
+                    None => {
+                        let types = a.code.dungeon_type(at, false);
+                        (
+                            Dungeon::Random,
+                            random_floors(types[main as usize], a.code.level_max as u32, a.words[0] as u32),
+                        )
+                    }
+                };
+                assert_eq!((a.dungeon, a.floors), want, "{v:?} {what}");
+                let first = if a.lake() { Place::Lake } else { Place::Field };
+                let places: Vec<Place> = a.enemies.iter().map(|(p, _)| *p).collect();
+                let floors: Vec<Place> = (0..a.floors as u8).map(Place::Floor).collect();
+                assert_eq!(places, [vec![first], floors].concat(), "{v:?} {what}");
+                for p in &places {
+                    assert!(a.enemies.iter().any(|(q, e)| q == p && !e.is_empty()), "{v:?} {what} {p:?}: enemies");
+                    assert!(a.items.iter().any(|(_, q, i)| q == p && !i.is_empty()), "{v:?} {what} {p:?}: treasure");
+                }
+            };
+            let mut deep = 0;
+            for s in k.stories.iter().filter(|s| s.server.is_some() && s.words.is_some()) {
+                let a = k.story_area(s.code).unwrap();
+                check(&a, &format!("story {}", s.code));
+                deep += usize::from(a.floors > 5);
+            }
+            assert!(deep >= 2, "{v:?}: {deep} story dungeons past floor 5");
+            assert_eq!(k.story_area(108).map(|a| a.floors), Some(10), "{v:?}");
+            let want_125 = if v == Volume::Inf { 10 } else { 15 };
+            assert_eq!(k.story_area(125).map(|a| a.floors), Some(want_125), "{v:?}");
+            // A sample of generated addresses on every server.
+            let ids = |slot| k.words.iter().filter(move |w| w.slot == slot).map(|w| w.id);
+            let (mut made, mut lakes) = (0, 0);
+            for (n, ((a, b), c3)) in ids(keywords::Slot::A)
+                .step_by(7)
+                .zip(ids(keywords::Slot::B).step_by(5).cycle())
+                .zip(ids(keywords::Slot::C).step_by(3).cycle())
+                .enumerate()
+            {
+                let server = Server::ALL[n % 5];
+                let Some(area) = k.area(server, [a, b, c3]).filter(|x| x.story.is_none()) else { continue };
+                check(&area, &format!("{server:?} {a} {b} {c3}"));
+                made += 1;
+                lakes += usize::from(area.lake());
+            }
+            assert!(made > 10 && lakes > 0, "{v:?}: {made} generated, {lakes} lakes");
+        }
+    }
+
+    /// The enemies' protect, guards, added effects, behaviour and drained
+    /// forms are read from their rows, as the battle code reads them.
+    #[test]
+    fn enemies_protect_guards_and_forms() {
+        for v in test_volumes() {
+            let c = Codex::of(v);
+            let b = battle::of(v);
+            for (row, e) in b.enemies.iter().enumerate() {
+                let x = &c.enemies[row];
+                let p = &e.param;
+                assert_eq!(x.protect.is_some(), p.max_pp >= 0, "{v:?} {row}");
+                if let Some(pp) = x.protect {
+                    assert_eq!((pp.gauge, pp.physical, pp.magic), (p.max_pp, p.p_def_pp, p.m_def_pp));
+                }
+                assert_eq!(x.guards.len(), (p.exdefense & 0xff).count_ones() as usize, "{v:?} {row}");
+                assert!(x.behaviour.is_some());
+                // ccGetDrainId: rows 203-206 become 203.
+                if let Some(d) = x.drained {
+                    assert!(c.enemies[usize::from(d)].drained_form || x.middle_boss || d == 203, "{v:?} {row} -> {d}");
+                }
+                let sections = c.enemy_sections(x.index);
+                assert!(sections.iter().any(|s| s.title == "Protect"), "{v:?} {row}");
+            }
+            assert!(c.enemies.iter().any(|e| e.protect.is_some_and(|p| p.physical != p.magic)));
+            assert!(c.enemies.iter().any(|e| !e.guards.is_empty() && !e.effects.is_empty()));
+            assert!(c.enemies.iter().filter(|e| e.middle_boss).all(|e| e.gold == 0 && e.drained.is_some()));
+            assert!(c.enemies.iter().any(|e| e.drained_form));
+        }
+    }
+
+    /// The wanted gifts are what the game's check matches
+    /// (`piney_battle::item::gift_wanted`): Infection's one, the later
+    /// volumes' table; a row of blank entries (members 18-20 on Mutation
+    /// and Outbreak) is worded as the quirk it is, not listed.
+    #[test]
+    fn wanted_gifts_as_the_code_reads_them() {
+        use piney_battle::item::gift_wanted;
+        for v in test_volumes() {
+            let c = Codex::of(v);
+            let f = fieldui::of(v);
+            let mut blank = Vec::new();
+            for m in c.members.iter().skip(1) {
+                let sid = i32::from(m.id);
+                let is_blank = sources::blank_gift_row(f, usize::from(m.id));
+                if is_blank {
+                    blank.push(m.id);
+                }
+                for i in &c.items {
+                    let listed = c.uses(i.id).iter().any(|u| matches!(u, Use::Gift { member } if *member == m.id));
+                    let wanted = gift_wanted(v, sid, i32::from(i.id.category.number()), i32::from(i.id.id));
+                    assert_eq!(listed, wanted && !is_blank, "{v:?} member {sid} {}", i.id);
+                }
+                let lines = c.member_sections(m.id);
+                let said = lines
+                    .iter()
+                    .filter(|s| s.title == "Wants as a gift")
+                    .flat_map(|s| &s.parts)
+                    .any(|p| matches!(p, describe::Part::Line(l) if plain(l).contains("blank")));
+                assert_eq!(said, is_blank, "{v:?} member {sid}");
+            }
+            let want: &[u16] = match v {
+                Volume::Mut | Volume::Out => &[18, 19, 20],
+                _ => &[],
+            };
+            assert_eq!(blank, want, "{v:?}");
+            let gifts = c.items.iter().filter(|i| c.uses(i.id).iter().any(|u| matches!(u, Use::Gift { .. }))).count();
+            assert!(if v == Volume::Inf { gifts == 1 } else { gifts > 5 }, "{v:?}: {gifts}");
+        }
+    }
+
+    /// Every PC with a trade list is there with where it stands: the
+    /// walking and trading PCs in any town, the Grunties in their pens;
+    /// the town's pick has its ten ladders.
+    #[test]
+    fn town_pcs_and_their_trades() {
+        use trades::{Kind, Trades, Where};
+        for v in test_volumes() {
+            let c = Codex::of(v);
+            assert!(c.traders.iter().filter(|t| t.kind == Kind::Walking).count() > 30, "{v:?}");
+            assert!(c.traders.iter().filter(|t| t.kind == Kind::Trading).count() >= 10, "{v:?}");
+            assert!(c.traders.iter().any(|t| t.kind == Kind::Grunty), "{v:?}");
+            for t in &c.traders {
+                match (t.kind, &t.place, &t.trades) {
+                    (Kind::Walking, Where::Walks { after }, Trades::List { offers, .. }) => {
+                        assert!(!offers.is_empty());
+                        assert_eq!(after.is_some(), !piney_data::world::WALKING_PCS.contains(&i32::from(t.id)));
+                    }
+                    (Kind::Trading, Where::Walks { after: None }, Trades::Swaps { swaps, .. }) => {
+                        assert!(!swaps.is_empty())
+                    }
+                    (Kind::Grunty, Where::Pens(towns), Trades::List { .. }) => {
+                        let id = i32::from(t.id);
+                        let want: Vec<Town> = (1..=4)
+                            .filter(|&w| (0..3).any(|k| piney_data::world::grown_grunty(k, w) == Some(id)))
+                            .filter_map(Town::from_index)
+                            .collect();
+                        assert!(!towns.is_empty() && *towns == want, "{v:?} {id}");
+                    }
+                    other => panic!("{v:?} {}: {other:?}", t.id),
+                }
+                assert!(c.trader_sections(t.id).len() >= 2);
+                assert!(matches!(c.trader_link(t.id), Piece::Link(Link::Trader(id), _) if id == t.id));
+            }
+            // From Mutation on the six later NPCs trade from rows 48-53.
+            let later = c.traders.iter().filter(|t| t.row.is_some_and(|r| r >= 48) && t.kind == Kind::Walking);
+            let rows = newgame::of(v).npc_trade.iter().skip(48);
+            let stocked = rows.filter(|l| l.iter().any(|t| t.lst.category >= 0 && t.lst.num > 0)).count();
+            assert_eq!(later.count(), if v == Volume::Inf { 0 } else { stocked }, "{v:?}");
+            assert!(v != Volume::Qua || stocked == 6);
+            assert_eq!(c.ladders.len(), 10);
+            for l in &c.ladders {
+                assert_eq!(l.items.len(), l.last.iter().max().unwrap() + 1, "{v:?} {}", l.category);
+                assert!(l.items.iter().all(|&i| c.item(i).is_some()), "{v:?} {}", l.category);
+            }
+            assert_eq!(c.random_offer_sections().len(), 2);
         }
     }
 

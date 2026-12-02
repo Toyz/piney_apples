@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-626 entries: audio 52, battle 172, build 38, content 5, decomp 39, disc 6, engine 48, format 18, iop 3, render 139, save 17, script 65, test 275, tooling 72, ui 118, video 20, volumes 116, world 197. 182 entries still have open questions - [listed below](#still-open).
+627 entries: audio 52, battle 173, build 38, content 5, decomp 39, disc 6, engine 48, format 18, iop 3, render 139, save 17, script 65, test 275, tooling 72, ui 119, video 20, volumes 116, world 198. 183 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -638,9 +638,11 @@ The [reference](docs/README.md) says what is true now.
 | 624 | [An item reference for players: piney-codex, the launcher's Database page and the console's items](worklog/0624-an-item-reference-for-players-piney-codex-the-launcher-s.md) | 2026-12-01 | ui, battle, content, tooling |
 | 625 | [Keywords in the reference: the areas an address makes, a map of the field, and the console's gate](worklog/0625-keywords-in-the-reference-the-areas-an-address-makes-a-map.md) | 2026-12-01 | world, ui, tooling |
 | 626 | [Skills, enemies and characters in the reference: Data Drain, where enemies appear, growth](worklog/0626-skills-enemies-and-characters-in-the-reference-data-drain.md) | 2026-12-01 | battle, ui, content |
+| 627 | [The reference's floors past five, enemies' protect and guards, wanted gifts as the code reads them, and the town PCs' trades](worklog/0627-the-reference-s-floors-past-five-enemies-protect-and-guards.md) | 2026-12-01 | world, battle, ui |
 
 ## Still open
 
+- [627. The reference's floors past five, enemies' protect and guards, wanted gifts as the code reads them, and the town PCs' trades](worklog/0627-the-reference-s-floors-past-five-enemies-protect-and-guards.md) (2 questions) - the ladders' 61 MB: drawing the ten tables at once costs that and GPUI keeps it; whether it is the text layouts or the...
 - [626. Skills, enemies and characters in the reference: Data Drain, where enemies appear, growth](worklog/0626-skills-enemies-and-characters-in-the-reference-data-drain.md) (2 questions) - the enemies' drained forms (ccGetDrainId, in piney_battle::enemy_ai), which need piney_battle::Tables and are not listed
 - [625. Keywords in the reference: the areas an address makes, a map of the field, and the console's gate](worklog/0625-keywords-in-the-reference-the-areas-an-address-makes-a-map.md) (2 questions) - what a story map looks like from above: the story maps are piney-world's scenes, drawn only by the 3D renderer, so the...
 - [624. An item reference for players: piney-codex, the launcher's Database page and the console's items](worklog/0624-an-item-reference-for-players-piney-codex-the-launcher-s.md) (3 questions) - the items events give (the scripts' AddItem), enemies drop and Data Drain gives, which are not in these tables; the...

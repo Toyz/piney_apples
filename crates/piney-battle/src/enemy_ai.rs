@@ -730,20 +730,25 @@ pub fn middle_boss(t: &Tables, id: i32) -> i32 {
 /// a middle boss's base form, else the first row of its race group, and
 /// rows 203-206 become 203.
 pub fn drain_id(t: &Tables, id: i32) -> i32 {
-    let m = middle_boss(t, id);
-    if m >= 0 {
-        return m;
+    drain_id_of(&t.race_num, middle_boss(t, id), id)
+}
+
+/// [`drain_id`] on `ccRaceTable`'s counts, with `middle` what
+/// [`middle_boss`] gives for the row (-1 for any but a middle boss).
+pub fn drain_id_of(race_num: &[i32], middle: i32, id: i32) -> i32 {
+    if middle >= 0 {
+        return middle;
     }
     let mut total = 0;
-    let mut race = t.race_num.len();
-    for (r, &n) in t.race_num.iter().enumerate() {
+    let mut race = race_num.len();
+    for (r, &n) in race_num.iter().enumerate() {
         total += n;
         if id < total {
             race = r;
             break;
         }
     }
-    let first: i32 = t.race_num[..race].iter().sum();
+    let first: i32 = race_num[..race].iter().sum();
     if (203..=206).contains(&id) { 203 } else { first }
 }
 

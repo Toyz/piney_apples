@@ -222,29 +222,32 @@ pub struct AreaInfo {
 
 /// `ccMenuCtrl::AreaItem(item, kind)` (gcmn 0x00544c00): a fixed item
 /// (`item >= 0`) as it is; otherwise the list's entry at `base + floor +
-/// 1 + rand() % 5`, at most 129.
+/// 1 + rand() % 5`, at most 129 ([`area_entry`]).
 pub fn area_item(t: &Tables, item: i32, kind: i32, area: &AreaInfo, rng: &mut dyn Rng) -> i32 {
     if item >= 0 {
         return item;
     }
-    let (k, i) = match AreaList::from_kind(kind) {
-        AreaList::Box => (0, area.server * 6 + area.field_attr),
-        AreaList::DangerBox => (1, area.server * 6 + area.field_attr),
-        AreaList::SukaBox => (2, area.server),
-        AreaList::Area => (3, area.server * 6 + area.field_attr),
-        AreaList::Idol => (4, area.server * 6 + area.field_attr),
-        AreaList::IdolSub => (5, area.server),
+    let (list, row, n) = area_entry(kind, area, rng.rand() % 5);
+    list_entry(&t.area_items[list as usize], row, n)
+}
+
+/// What `AreaItem` reads for a `roll` of `rand() % 5`: the list, its row
+/// (`server * 6 + field attribute`, or `server` for the set-off trap box
+/// and the statue's second and third), and the entry `base + floor + 1 +
+/// roll`, held at 129.
+pub fn area_entry(kind: i32, area: &AreaInfo, roll: i32) -> (AreaList, i32, i32) {
+    let list = AreaList::from_kind(kind);
+    let row = match list {
+        AreaList::SukaBox | AreaList::IdolSub => area.server,
+        _ => area.server * 6 + area.field_attr,
     };
-    let mut n = area.base + area.floor + 1 + rng.rand() % 5;
-    if n >= 130 {
-        n = 129;
-    }
-    usize::try_from(i)
-        .ok()
-        .and_then(|i| t.area_items[k].get(i))
-        .and_then(|l| usize::try_from(n).ok().and_then(|n| l.get(n)))
-        .copied()
-        .unwrap_or(0)
+    (list, row, (area.base + area.floor + 1 + roll).min(129))
+}
+
+/// Entry `n` of row `row` of an area list, 0 outside it.
+pub fn list_entry<R: AsRef<[i32]>>(rows: &[R], row: i32, n: i32) -> i32 {
+    let at = |i: i32| usize::try_from(i).ok();
+    at(row).and_then(|r| rows.get(r)).and_then(|l| at(n).and_then(|n| l.as_ref().get(n))).copied().unwrap_or(0)
 }
 
 /// `ccSpcCheckLevelUp()` (gcmn 0x005a1630): outside the Root Town

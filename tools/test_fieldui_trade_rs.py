@@ -295,6 +295,27 @@ class TradePages(TradeCase):
             self.assertLess(q.f, 400)
             self.compare(sc, f"trading pc {row}")
 
+    @unittest.skipIf(base.volume.NAME == "infection", "the six later NPCs trade from Mutation on")
+    def test_later_npcs(self):
+        # From Mutation on the six NPCs 181, 180, 182, 183, 121, 120 trade
+        # from rows 48-53 (MUT main 0x0017aa60), whose lists are in the
+        # save's extension (GetNpcTradeList, 0x0017ab30), and are rated by
+        # npcTradeRateTbl's rows 48-53. Each is given a list there and
+        # trades its first offer for a dear enough item.
+        offers = [(10, 1, 1), (11, 3, 1), (6, 2, 1)]
+        for k, pc in enumerate((181, 180, 182, 183, 121, 120)):
+            at = base.EXT + 0x2A0 + 64 * k
+            sc = self.pc(pc, 300, [(0, 30, 1), (10, 0, 2)],
+                         watches=[ITEMS, (base.EXT + 0x2A0, 6 * 64), PC_TRADE_COUNT])
+            for j in range(16):
+                c, i, n = offers[j] if j < len(offers) else (-1, -1, 0)
+                sc.saves += [(at + 4 * j, 2, i & 0xFFFF), (at + 4 * j + 2, 1, c & 0xFF), (at + 4 * j + 3, 1, n)]
+            q = Seq(sc, 53).into_offers()
+            q.into_bag(0).give(1)
+            q.approve(0).wait(20).press(OK)
+            self.assertLess(q.f, 300)
+            self.compare(sc, f"later npc {pc}")
+
     def test_nothing_to_trade(self):
         # An empty bag, one of key items only (20), a trading PC with its
         # trades all done (30): "There is no item to trade.", then back to

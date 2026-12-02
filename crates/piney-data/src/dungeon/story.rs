@@ -37,6 +37,18 @@ pub fn story(tables: &Tables, event: i32, index: i32) -> Option<Story> {
     Some(Story { edit, floors })
 }
 
+/// The floors of the story dungeon of (event area, dungeon index) a player
+/// walks: floor 0, and each floor below one with stairs down. `Generate`
+/// makes `edit_floor_count(event)` floors and `MakeFloor` looks for the
+/// down stairs on every one but the last (QUA gcmn 0x004dc778); a floor
+/// without them ends the dungeon. None where `EditDungeon` has no row.
+pub fn story_floors(tables: &Tables, event: i32, index: i32) -> Option<u32> {
+    let edit = tables.edit(event, index)?;
+    let count = tables.edit_floor_count(event);
+    let ends = (0..count).find(|&level| level + 1 == count || real_map(edit, level as usize).down.is_none());
+    Some(ends.map_or(count, |level| level + 1))
+}
+
 /// `DUNGEON::MakeRealMap` for one floor: each room of the floor painted
 /// with its index, and each door its `dirc` names marked with the room its
 /// `next` names.

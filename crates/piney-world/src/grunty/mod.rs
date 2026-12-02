@@ -258,13 +258,9 @@ pub fn set_chibi_guso(save: &mut SaveData, town: i32) -> Vec<i32> {
         if g.ty[s] == 0 {
             continue;
         }
-        let row = match (s, town) {
-            (0, _) => 145,
-            (1, 1..=4) => 144 + 2 * town,
-            (2, 1..=4) => 145 + 2 * town,
-            _ => continue,
-        };
-        out.push(row);
+        if let Some(row) = piney_data::world::grown_grunty(s, town) {
+            out.push(row);
+        }
     }
     if g.level == 4 {
         if g.ty.iter().all(|&t| t != 0) {

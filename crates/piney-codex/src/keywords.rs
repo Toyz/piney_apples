@@ -7,6 +7,7 @@
 //! itself (`piney_data::field::generate`) for a map.
 
 use piney_battle::entry::{self, EnemyLists};
+use piney_battle::exp::{self, AreaInfo};
 use piney_data::area::{self, AreaCode, AreaTables, UNSET, WordAttrs};
 use piney_data::field;
 use piney_data::volume::Volume;
@@ -121,28 +122,54 @@ pub struct Story {
     pub protected: bool,
 }
 
-/// Where in an area: its field, or a dungeon floor (0 the first).
+/// Where in an area: its field (or, with none, the lake its gate leads
+/// into), or a floor of its dungeon (0 the first).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Place {
     Field,
+    /// Field type 4's first dungeon, one floor (`game.dungeon` 0); its
+    /// stairs down lead into the second, whose floors are the `Floor`s.
+    Lake,
     Floor(u8),
 }
 
 impl Place {
-    /// `ccGame.floor` there: -1 in a field (`ChangeArea(1, n)`).
+    /// `ccGame.floor` there: -1 in a field (`ChangeArea(1, n)`), 0 in
+    /// the lake.
     fn floor(self) -> i32 {
         match self {
             Place::Field => -1,
+            Place::Lake => 0,
             Place::Floor(f) => i32::from(f),
+        }
+    }
+
+    /// `ccGame.area` there: 1 a field, 2 a dungeon.
+    fn area(self) -> i32 {
+        match self {
+            Place::Field => 1,
+            Place::Lake | Place::Floor(_) => 2,
         }
     }
 
     pub fn name(self) -> String {
         match self {
             Place::Field => "field".into(),
+            Place::Lake => "lake".into(),
             Place::Floor(f) => format!("floor {}", f + 1),
         }
     }
+}
+
+/// How the area's dungeon is made, which decides its floors.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dungeon {
+    /// The story's own (`EditDungeon`): its floors down to the first
+    /// without stairs down.
+    Story,
+    /// Generated (`DUNGEON::Generate`): `dungeonData[dungeonSize]`'s
+    /// floors, four for the four-floor word.
+    Random,
 }
 
 /// The weather `WORLD_MAN::GetWeather` gives.
@@ -171,9 +198,10 @@ pub struct Area {
     pub time: u32,
     /// The battle level the gate's screen shows (`ccAnalyzeEnemyList`).
     pub level: i32,
-    /// `dungeonData[dungeonSize]`.
-    pub floors: i32,
-    pub rooms: i32,
+    /// The floors of the dungeon a player walks down (the second, below
+    /// the lake, for field type 4), and how it is made.
+    pub floors: u32,
+    pub dungeon: Dungeon,
     /// The `enemyTbl` rows each place registers (`ccRegisterEnemyList`).
     pub enemies: Vec<(Place, Vec<u16>)>,
     /// The items each area list can give at each place (`AreaItem`).
@@ -187,6 +215,12 @@ pub struct Area {
 }
 
 impl Area {
+    /// Field type 4: no field, the gate leads into a lake, a dungeon of
+    /// one floor whose stairs down lead into the area's dungeon.
+    pub fn lake(&self) -> bool {
+        self.code.attrs.field_type == 4
+    }
+
     /// The address as the console's `gate` takes it: its words, or their
     /// ids where a slot holds one of its texts twice (under two ids).
     pub fn console(&self, words: &[Word]) -> String {
@@ -292,20 +326,33 @@ impl Keywords {
         };
         let level = entry::analyze_levels(self.volume, &self.lists, s, kind, rank, entry::REGISTER_RANGE, level_of);
         let has_field = a.field_type != 4;
-        let floors = code.level_max.max(0);
-        let places: Vec<Place> = has_field
-            .then_some(Place::Field)
+        // The dungeon below: `game.dungeon` 0, or 1 under field type 4's
+        // lake (`DUNGEON::DUNGEON` clears `isEventArea` for that lake).
+        let main = usize::from(!has_field);
+        let types = code.dungeon_type(t, false);
+        let dt = piney_data::dungeon::tables_of(self.volume);
+        let story_floors = story.and_then(|e| piney_data::dungeon::story_floors(dt, e, main as i32));
+        let (dungeon, floors) = match story_floors {
+            Some(n) => (Dungeon::Story, n),
+            None => {
+                let max = u32::try_from(code.level_max).unwrap_or(0);
+                (Dungeon::Random, piney_data::dungeon::random_floors(types[main], max, words[0] as u32))
+            }
+        };
+        let places: Vec<Place> = [if has_field { Place::Field } else { Place::Lake }]
             .into_iter()
-            .chain((0..floors.min(i32::from(u8::MAX))).map(|f| Place::Floor(f as u8)))
+            .chain((0..floors.min(u32::from(u8::MAX))).map(|f| Place::Floor(f as u8)))
             .collect();
-        // ccRegisterDifficultyEnemy: a dungeon adds floor + 1, from
-        // Mutation on not in the one-floor dungeon types 8 and 9.
-        let dungeon_type = i32::from(code.dungeon_type(t, false)[0]);
         let enemies = places
             .iter()
             .map(|&p| {
+                // ccRegisterDifficultyEnemy reads dungeonType[game.dungeon].
+                let dungeon_type = i32::from(match p {
+                    Place::Floor(_) => types[main],
+                    Place::Field | Place::Lake => types[0],
+                });
                 let d = entry::DifficultyIn {
-                    area: if p == Place::Field { 1 } else { 2 },
+                    area: p.area(),
                     server: s,
                     field: code.event,
                     floor: p.floor(),
@@ -337,14 +384,15 @@ impl Keywords {
         ];
         let mut items = Vec::new();
         for (list, table) in AreaList::ALL.into_iter().zip(lists) {
-            let at = if list.by_element() { s * 6 + attr } else { s };
-            let Some(codes) = usize::try_from(at).ok().and_then(|i| table.get(i)) else { continue };
             for &p in &places {
+                let at = AreaInfo { server: s, field_attr: attr, floor: p.floor(), base };
                 let mut got: Vec<ItemId> = (0..5)
-                    .map(|r| (base + p.floor() + 1 + r).clamp(0, 129))
-                    .filter_map(|k| codes.get(k as usize).and_then(|&c| ItemId::of_code(c)))
+                    .map(|roll| {
+                        let (_, row, n) = exp::area_entry(list.kind(), &at, roll);
+                        exp::list_entry(table, row, n)
+                    })
+                    .filter_map(ItemId::of_code)
                     .collect();
-                got.dedup();
                 got.sort();
                 got.dedup();
                 items.push((list, p, got));
@@ -371,7 +419,7 @@ impl Keywords {
             time: skies.time(a.weather as u32),
             level,
             floors,
-            rooms: code.room_max,
+            dungeon,
             enemies,
             items,
             story_map,

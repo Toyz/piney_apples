@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626
+worklog: 618, 619, 621, 623, 624, 625, 626, 627
 ---
 
 # piney-apples, the player's launcher
@@ -274,8 +274,8 @@ the window. It is built of the window's shared controls (`app/widgets.rs`:
 Settings' section heading, its segmented control, a page's tabs, a link
 chip), which Settings' choices now use too.
 
-- **Layout**: the tabs (Items, Keywords, Skills, Enemies, Characters)
-  under the title; the volume as a
+- **Layout**: the tabs (Items, Keywords, Skills, Enemies, Characters,
+  Trades) under the title; the volume as a
   segmented control of the volumes built, with the server's beside it on
   Keywords; then the tab's own controls; then the chosen row's heading
   (name, the console line and Copy, its own lines) and a block per section
@@ -312,16 +312,29 @@ chip), which Settings' choices now use too.
   and the start as marks with a rim, scaled three times by whole pixels
   into a BMP once per address, with its legend), its words and what each
   sets, the Enemies as one table (a row per enemy by level, a column per
-  place: field and floors), and the Treasure as a table per kind of box or
+  place: the field, or the lake of an area with none, and every floor of
+  its dungeon, a story dungeon's down to its last), and the Treasure as a table per kind of box or
   statue (a row per item by kind and name, a mark under each place it can
   be). The console line is `gate A B C`, said with the town of the server
   where it is typed.
 - **Skills, Enemies, Characters**: a search and the list (skill and SP;
   enemy or boss and level; character and class), then the chosen row's
   sections: a skill's numbers, help, the items that give it and the
-  enemies that cast it; an enemy's numbers, Data Drain items by odds, its
-  skills and where it appears; a character's start, what each level adds,
-  what it wears and carries, offers in trade and wants as a gift.
+  enemies that cast it; an enemy's numbers (abilities, element and status
+  resistances), its Protect (the gauge, the physical and magic protect
+  defences, how a hit fills it, what a break does), its Guards, Added
+  effects and Behaviour, its Data Drain items by odds and the form a drain
+  leaves, its skills and where it appears; a character's start, what each
+  level adds, what it wears and carries, offers in trade and wants as a
+  gift (the wanted gifts the volume's code reads and what one does; a
+  blank row of the game's table said as the quirk it is).
+- **Trades**: a search and the list (PC and its kind: walking PC, trading
+  PC, Grunty, story PC; then Random offers), and the chosen PC's Where,
+  Offers (what comes back on each arrival in a town, what is traded once)
+  and Takes in trade (its rate for each kind of item), or a trading PC's
+  Swaps; Random offers is the town's pick of equipment for a PC's trade
+  list, its rule and each category's ladder as a table with a mark per
+  server. An item's trader is a link to its row here.
 - **Links** are chips (`widgets::chip`), never broken across lines; each
   chooses its row on its own tab (clearing a search or category that hides
   it), and an area's opens the Keywords tab on that address.

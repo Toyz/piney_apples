@@ -8,6 +8,7 @@
 //! docs/engine/field-ui.md (Trade).
 
 use piney_battle::item as bitem;
+use piney_data::save::by_id;
 use piney_desktop::eef::{add, from_int, sub};
 
 use crate::Request;
@@ -17,7 +18,7 @@ use crate::menus::merchant::{TPC_TRADE_LIST_SW, add_trade_count};
 use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
 use crate::menus::talk::{Added, SpcGift, add_spc_item, add_spc_item_after};
 use crate::spr::{Spr, font_type, make_num, set_clm};
-use crate::talk::{self, SPC_PARAM, SPC_PARAM_SIZE, Then};
+use crate::talk::{self, Then};
 use crate::window::{disp_square, disp_square_sb, disp_target, set_type};
 
 /// `tradeMenuHelp[7]` (main 0x0033ec40): the pages' help, questions and
@@ -150,7 +151,29 @@ impl Trader {
     }
 }
 
-use piney_battle::item::npc_trade_row as npc_row;
+/// The trader's row of `npcTradeList` and `npcTradeRateTbl`.
+fn npc_row(x: &Ctx, id: i32) -> i32 {
+    bitem::npc_trade_row(x.texts.volume, id)
+}
+
+/// Where a trader's list is in the save: Infection's at +0xe3c and
+/// +0x127c by row, as its code reads them (a row past the table reads on);
+/// from Mutation on `GetSpcTradeList` and `GetNpcTradeList` (MUT main
+/// 0x0017aa20, 0x0017ab30), members 18-20 and rows 48-53 in the extension.
+fn spc_list(x: &Ctx, id: i32) -> i64 {
+    match (x.texts.volume, usize::try_from(id - 1)) {
+        (piney_data::volume::Volume::Inf, _) | (_, Err(_)) => SPC_TRADE_LIST + 64 * i64::from(id - 1),
+        (_, Ok(i)) => by_id::spc_trade_list(i) as i64,
+    }
+}
+
+fn npc_list(x: &Ctx, id: i32) -> i64 {
+    let row = npc_row(x, id);
+    match (x.texts.volume, usize::try_from(row)) {
+        (piney_data::volume::Volume::Inf, _) | (_, Err(_)) => NPC_TRADE_LIST + 64 * i64::from(row),
+        (_, Ok(k)) => by_id::npc_trade_list(k) as i64,
+    }
+}
 
 /// `cmndTargetPrev`, `None` when there is none.
 fn trader(m: &MenuCtrl, x: &Ctx) -> Option<Trader> {
@@ -158,13 +181,9 @@ fn trader(m: &MenuCtrl, x: &Ctx) -> Option<Trader> {
     let base = talk::prev_base(m, x).unwrap_or_default();
     let (types, id) = (base.types, i32::from(base.id));
     let offers = if types & 4 != 0 {
-        Offers::Save(SPC_TRADE_LIST + 64 * i64::from(id - 1))
+        Offers::Save(spc_list(x, id))
     } else if types & 0x0200_0018 != 0 {
-        if (66..80).contains(&id) {
-            Offers::Tpc((id - 66) as usize)
-        } else {
-            Offers::Save(NPC_TRADE_LIST + 64 * i64::from(npc_row(id)))
-        }
+        if (66..80).contains(&id) { Offers::Tpc((id - 66) as usize) } else { Offers::Save(npc_list(x, id)) }
     } else {
         Offers::None
     };
@@ -173,7 +192,7 @@ fn trader(m: &MenuCtrl, x: &Ctx) -> Option<Trader> {
 
 /// A `ccItemList` in the save (`{-1, -1, 0}` outside it).
 fn save_item_at(x: &Ctx, at: i64) -> Item {
-    if at < 0 || at as usize + 4 > piney_data::save::SIZE {
+    if at < 0 || at as usize + 4 > piney_data::save::FULL {
         return Item::NONE;
     }
     let (s, a) = (&x.save.save, at as usize);
@@ -284,23 +303,19 @@ fn equip_class(x: &Ctx, cat: i32, id: i32) -> i32 {
 /// for the item (0 past the table), 10 when it has none.
 fn trade_rate(x: &Ctx, row: Option<&[i16; 14]>, code: i32) -> i32 {
     let (cat, id) = (code >> 16, code & 0xffff);
-    let at = |o: i32| row.and_then(|r| r.get(o as usize / 2)).map_or(0, |&v| i32::from(v));
-    match cat {
-        10..=14 => at(2 * (cat - 10)),
-        6..=9 => match equip_class(x, cat, id) {
-            1 => at(10),
-            2 => at(12),
-            3 => at(14),
-            _ => 10,
-        },
-        0..=5 => at(16 + 2 * cat),
-        _ => 10,
+    let class = if (6..=9).contains(&cat) { equip_class(x, cat, id) } else { 0 };
+    match bitem::trade_rate_slot(cat, class) {
+        Some(k) => row.and_then(|r| r.get(k)).map_or(0, |&v| i32::from(v)),
+        None => 10,
     }
 }
 
-/// `saveData.spcParam[id]` at `field`, `None` off the table.
-fn spc_at(id: i32, field: usize) -> Option<usize> {
-    usize::try_from(id).ok().filter(|&i| i < 18).map(|i| SPC_PARAM + SPC_PARAM_SIZE * i + field)
+/// Member `id`'s `ccSpcParam` at `field` (the target's `personality`,
+/// MUT gcmn 0x0056ee74): `saveData.spcParam[id]`, from Mutation on 18-20
+/// in the extension; `None` off the table.
+fn spc_at(x: &Ctx, id: i32, field: usize) -> Option<usize> {
+    let members = if x.texts.volume == piney_data::volume::Volume::Inf { 18 } else { 21 };
+    usize::try_from(id).ok().filter(|&i| i < members).map(|i| by_id::spc_param(i) + field)
 }
 
 /// The worth of the trade: what the item is worth to the trader and what
@@ -328,14 +343,14 @@ fn values(x: &Ctx, t: &Trader, d: &[i32; 17], n: &[i32; 8]) -> (i32, [i32; 3]) {
         for k in 0..4 {
             r[k] = trade_rate(x, row, d[k]);
         }
-        let f = spc_at(t.id, SPC_FRIENDSHIP).map_or(0, |a| i32::from(x.save.save.i16(a))) / 200;
+        let f = spc_at(x, t.id, SPC_FRIENDSHIP).map_or(0, |a| i32::from(x.save.save.i16(a))) / 200;
         let b = if f < 6 { f } else { 5 };
         for v in r.iter_mut().skip(1) {
             *v += b;
         }
     } else if t.types & 0x0200_0018 != 0 {
         let rates = piney_data::tables::fieldui::of(x.texts.volume).npc_trade_rate;
-        let row = usize::try_from(npc_row(t.id)).ok().and_then(|i| rates.get(i));
+        let row = usize::try_from(npc_row(x, t.id)).ok().and_then(|i| rates.get(i));
         for k in 0..4 {
             r[k] = trade_rate(x, row, d[k]);
         }
@@ -831,10 +846,10 @@ fn trade(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, slots: &[i16; 16]) {
     // The trade off the trader's list.
     let k = slot_at(slots, n[4]);
     if t.types & 4 != 0 {
-        del_trade_list(x, SPC_TRADE_LIST + 64 * i64::from(t.id - 1) + 4 * i64::from(k));
+        del_trade_list(x, spc_list(x, t.id) + 4 * i64::from(k));
     } else if t.types & 0x0200_0018 != 0 {
         if !t.trading() {
-            del_trade_list(x, NPC_TRADE_LIST + 64 * i64::from(npc_row(t.id)) + 4 * i64::from(k));
+            del_trade_list(x, npc_list(x, t.id) + 4 * i64::from(k));
         } else {
             let at = TPC_TRADE_LIST_SW as i64 + i64::from((t.id - 66) * 3 + k);
             if (0..piney_data::save::SIZE as i64).contains(&at) {
@@ -855,7 +870,7 @@ fn trade(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, slots: &[i16; 16]) {
 /// `ccSaveData::DelSpcTradeList` / `DelNpcTradeList` (main 0x00177f40,
 /// 0x00177f70): the entry emptied (`{-1, -1, 0}`).
 fn del_trade_list(x: &mut Ctx, at: i64) {
-    if at < 0 || at as usize + 4 > piney_data::save::SIZE {
+    if at < 0 || at as usize + 4 > piney_data::save::FULL {
         return;
     }
     let (s, a) = (&mut x.save.save, at as usize);
@@ -1215,11 +1230,18 @@ mod tests {
 
     #[test]
     fn npc_rows() {
-        assert_eq!(npc_row(30), 0);
-        assert_eq!(npc_row(65), 35);
-        assert_eq!(npc_row(145), 36);
-        assert_eq!(npc_row(153), 44);
-        assert_eq!(npc_row(154), 124);
+        use piney_data::volume::Volume::{Inf, Mut, Qua};
+        let row = bitem::npc_trade_row;
+        assert_eq!(row(Inf, 30), 0);
+        assert_eq!(row(Inf, 65), 35);
+        assert_eq!(row(Inf, 145), 36);
+        assert_eq!(row(Inf, 153), 44);
+        assert_eq!(row(Inf, 154), 124);
+        assert_eq!(row(Inf, 181), 151);
+        // From Mutation on, the six later NPCs' rows are 48-53.
+        assert_eq!([181, 180, 182, 183, 121, 120].map(|id| row(Mut, id)), [48, 49, 50, 51, 52, 53]);
+        assert_eq!(row(Qua, 120), 53);
+        assert_eq!(row(Qua, 30), 0);
     }
 
     #[test]

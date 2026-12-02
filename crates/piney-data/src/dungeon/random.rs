@@ -246,13 +246,9 @@ pub fn generate(tables: &Tables, p: &Params, dummies: &impl DummySource) -> Resu
         statue: None,
         gimmicks: Vec::new(),
     };
-    let mut levels = p.level_max;
+    let levels = random_floors(p.dtype, p.level_max, p.word_a);
     if p.word_a == FOUR_FLOORS_WORD && !is_lake(p.dtype) {
-        levels = 4;
         g.level_max = 4;
-    }
-    if is_lake(p.dtype) {
-        levels = 1;
     }
     let mut floors = Vec::new();
     for level in 0..levels as usize {
@@ -263,6 +259,17 @@ pub fn generate(tables: &Tables, p: &Params, dummies: &impl DummySource) -> Resu
         floors.push(g.make_floor(level, n as usize)?);
     }
     Ok(Dungeon { dtype: p.dtype, level_max: g.level_max, floors, statue: g.statue, gimmicks: g.gimmicks, rng: g.rng })
+}
+
+/// The floors `Generate` makes of a random dungeon of type `dtype`:
+/// `levelMax` (`dungeonData[dungeonSize]`), four where the first keyword
+/// is [`FOUR_FLOORS_WORD`], one for the lake types.
+pub fn random_floors(dtype: u8, level_max: u32, word_a: u32) -> u32 {
+    match (is_lake(dtype), word_a == FOUR_FLOORS_WORD) {
+        (true, _) => 1,
+        (false, true) => 4,
+        (false, false) => level_max,
+    }
 }
 
 struct Gen<'a, D: DummySource> {

@@ -46,11 +46,89 @@ pub fn stock_end(v: piney_data::volume::Volume) -> fn(i32) -> bool {
     }
 }
 
-/// A walking PC's row of `npcTradeList` and `npcTradeRateTbl` by its id
-/// (`TradeMenu`); ids 66-79 are the trading PCs, whose lists are
-/// `tpcTradeList`'s.
-pub fn npc_trade_row(id: i32) -> i32 {
-    if (145..154).contains(&id) { id - 109 } else { id - 30 }
+/// Whether `PcMenu` (gcmn 0x00541e90) gives PC `id` Talk and a line at
+/// random: the walking PCs 30-65, and from Mutation on (MUT gcmn
+/// 0x00560bf4) PCs 120 and 121 and the four sign PCs (180-183).
+pub fn pc_talks(v: piney_data::volume::Volume, id: i32) -> bool {
+    (30..66).contains(&id) || (v != piney_data::volume::Volume::Inf && matches!(id, 120 | 121 | 180..=183))
+}
+
+/// Whether `PcMenu` shows PC `id` both its rows, Talk and Trade: the
+/// trading PCs 66-79 and those [`pc_talks`] names; anyone else gets one
+/// row, Talk.
+pub fn pc_trades(v: piney_data::volume::Volume, id: i32) -> bool {
+    (66..80).contains(&id) || pc_talks(v, id)
+}
+
+/// A PC's row of `npcTradeList` and `npcTradeRateTbl` by its id
+/// (`TradeMenu`): the grown Grunties 145-153 rows 36-44, from Mutation on
+/// the six NPCs of `ext::NPC_TRADE_CODES` rows 48-53 (MUT main
+/// 0x0017aa60, the same in Outbreak and Quarantine), anyone else `id -
+/// 30`. Ids 66-79 are the trading PCs, whose lists are `tpcTradeList`'s.
+pub fn npc_trade_row(v: piney_data::volume::Volume, id: i32) -> i32 {
+    use piney_data::save::ext::NPC_TRADE_CODES;
+    if (145..154).contains(&id) {
+        return id - 109;
+    }
+    match NPC_TRADE_CODES.iter().position(|&c| c == id) {
+        Some(k) if v != piney_data::volume::Volume::Inf => 48 + k as i32,
+        _ => id - 30,
+    }
+}
+
+/// Which of a trade rate row's 14 rates (`spcTradeRateTbl`,
+/// `npcTradeRateTbl`, the gift rates) `ccGetItemTradeRate` (main
+/// 0x00178fb0) reads for an item of category `cat`, `class` the
+/// equipment's weight class (+0x38): items 10-14 the first five, armour
+/// of class 1-3 the next three, the six weapons the last six; None for
+/// the rest, which rate 10.
+pub fn trade_rate_slot(cat: i32, class: i32) -> Option<usize> {
+    let k = match (cat, class) {
+        (10..=14, _) => cat - 10,
+        (6..=9, 1..=3) => 4 + class,
+        (0..=5, _) => 8 + cat,
+        _ => return None,
+    };
+    usize::try_from(k).ok()
+}
+
+/// What a wanted gift is worth to the member (`PresentMenu` proccess 6).
+pub const GIFT_WANTED: i32 = 50_000;
+
+/// How `PresentMenu` weighs a gift: Infection by its price at the
+/// member's rate alone (proccess 6, INF gcmn 0x00554920), with one wanted
+/// gift written in its code; from Mutation on against what the member
+/// has, with a table of wanted gifts (MUT gcmn 0x00573660).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GiftRule {
+    Price,
+    Weighed,
+}
+
+impl GiftRule {
+    pub fn of(v: piney_data::volume::Volume) -> GiftRule {
+        match v {
+            piney_data::volume::Volume::Inf => GiftRule::Price,
+            _ => GiftRule::Weighed,
+        }
+    }
+}
+
+/// Infection's one wanted gift, member 1's item 14 10 (its code compares
+/// the three).
+pub const INF_GIFT_WANTED: (i32, i32, i32) = (1, 14, 10);
+
+/// Whether member `sid` wants item (`cat`, `id`) as a gift: Infection's
+/// one, or from Mutation on an entry of `gift_wants[sid - 1]` (any entry,
+/// the blank ones too: the code compares category and id alone).
+pub fn gift_wanted(v: piney_data::volume::Volume, sid: i32, cat: i32, id: i32) -> bool {
+    match GiftRule::of(v) {
+        GiftRule::Price => (sid, cat, id) == INF_GIFT_WANTED,
+        GiftRule::Weighed => usize::try_from(sid - 1)
+            .ok()
+            .and_then(|r| piney_data::tables::fieldui::of(v).gift_wants.get(r))
+            .is_some_and(|w| w.iter().any(|e| i32::from(e.category) == cat && i32::from(e.id) == id)),
+    }
 }
 
 /// The runtime's globals the item code reads text from (main): each is a

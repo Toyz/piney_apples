@@ -375,7 +375,7 @@ const INF_BANDS: [i32; 4] = [100, 5000, 10_000, 20_000];
 /// The friendship each band of thanks adds.
 const BAND_FRIENDSHIP: [i32; 5] = [1, 10, 20, 50, 100];
 /// What a wanted gift is worth from Mutation on.
-const WANTED: i32 = 50_000;
+const WANTED: i32 = bitem::GIFT_WANTED;
 
 /// How `PresentMenu` weighs and gives a gift. Infection gives it at the
 /// question (proccess 4) and weighs its worth alone (6). From Mutation on
@@ -469,18 +469,8 @@ fn gift_rate(x: &Ctx, sid: i32, cat: i32, id: i32) -> i32 {
         GiftOrder::ThankThenGive => f.gift_rates,
     };
     let row = usize::try_from(sid - 1).ok().and_then(|i| rates.get(i));
-    let at = |k: i32| row.and_then(|r| r.get(k as usize)).map_or(10, |&v| i32::from(v));
-    match cat {
-        10..=14 => at(cat - 10),
-        6..=9 => match equip_level(x, cat, id) {
-            1 => at(5),
-            2 => at(6),
-            3 => at(7),
-            _ => 10,
-        },
-        0..=5 => at(8 + cat),
-        _ => 10,
-    }
+    let class = if (6..=9).contains(&cat) { i32::from(equip_level(x, cat, id)) } else { 0 };
+    bitem::trade_rate_slot(cat, class).and_then(|k| row.and_then(|r| r.get(k))).map_or(10, |&v| i32::from(v))
 }
 
 /// `ccSaveData::AddFriendship(id, n)` (main 0x00177eb0): at least 0, at
@@ -1043,7 +1033,7 @@ fn add_spc_present(x: &mut Ctx, sid: i32, v: i32) {
 /// Infection's worth of a gift (proccess 6, 0x00554920): its price at the
 /// member's rate in tenths; Mia's Aromatic Grass (14/10) 50000.
 fn inf_worth(x: &Ctx, sid: i32, cat: i32, id: i32) -> i32 {
-    if sid == 1 && cat == 14 && id == 10 {
+    if bitem::gift_wanted(x.texts.volume, sid, cat, id) {
         return WANTED;
     }
     price_of(x, cat, id).wrapping_mul(gift_rate(x, sid, cat, id)) / 10
@@ -1065,9 +1055,8 @@ fn weighed_worth(x: &Ctx, sid: i32, cat: i32, id: i32) -> (i32, [i32; 4]) {
     let f = fieldui::of(x.texts.volume);
     let mut worth = price_of(x, cat, id).wrapping_mul(gift_rate(x, sid, cat, id)) / 10;
     let bag = || (0..items::ITEMS).map(|k| items::save_item(x.save, sid.max(0) as usize, k));
-    let wanted = usize::try_from(sid - 1).ok().and_then(|r| f.gift_wants.get(r));
     let mut kind = Some(cat).filter(|c| (0..10).contains(c));
-    if wanted.is_some_and(|w| w.iter().any(|e| i32::from(e.category) == cat && i32::from(e.id) == id)) {
+    if bitem::gift_wanted(x.texts.volume, sid, cat, id) {
         let had = kind.is_some()
             && (bag().any(|e| i32::from(e.cat) == cat && i32::from(e.id) == id) || worn(x, sid, cat) == id);
         if !had {

@@ -254,6 +254,7 @@ impl Launcher {
             (Tab::Skills, _) => "Search the skills by name".to_string(),
             (Tab::Enemies, _) => "Search the enemies by name or level".to_string(),
             (Tab::Members, _) => "Search the characters by name".to_string(),
+            (Tab::Trades, _) => "Search the trading PCs by name or kind".to_string(),
         };
         let text = if self.db.query.is_empty() && !box_lit {
             div().text_color(theme::muted_light()).child(hint)
@@ -289,6 +290,7 @@ impl Launcher {
             (Tab::Skills, _) => Some(["", "Skill", "SP"]),
             (Tab::Enemies, _) => Some(["", "Enemy", "Level"]),
             (Tab::Members, _) => Some(["", "Character", "Class"]),
+            (Tab::Trades, _) => Some(["", "PC", "Kind"]),
         }
     }
 
@@ -367,6 +369,11 @@ impl Launcher {
                 let m = c.members.get(usize::from(id))?;
                 (None, m.name.plain(), m.job.map_or_else(String::new, |j| j.name().to_string()))
             }
+            Row::Trader(id) => {
+                let t = c.trader(id)?;
+                (None, t.name.plain(), t.kind.name().to_string())
+            }
+            Row::RandomOffers => (None, "Random offers".to_string(), "Any list".to_string()),
         })
     }
 
@@ -431,7 +438,13 @@ impl Launcher {
                 let class = m.job.map_or_else(String::new, |j| j.name().to_string());
                 (m.name.plain(), class, Vec::new())
             }),
-            (Tab::Skills | Tab::Enemies | Tab::Members, _) => None,
+            (Tab::Trades, Some(Row::Trader(t))) => {
+                c.trader(t).map(|t| (t.name.plain(), t.kind.name().to_string(), Vec::new()))
+            }
+            (Tab::Trades, Some(Row::RandomOffers)) => {
+                Some(("Random offers".to_string(), "What a town may add to a PC's trade list".to_string(), Vec::new()))
+            }
+            (Tab::Skills | Tab::Enemies | Tab::Members | Tab::Trades, _) => None,
             (Tab::Keywords, _) => self.db.area().map(|a| {
                 let name = a.story.map_or("A generated area".to_string(), |n| format!("Story area {n}"));
                 let sub =

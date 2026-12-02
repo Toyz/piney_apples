@@ -69,9 +69,13 @@ enemies of the field and each floor, a table of what each kind of
 treasure box and statue can hold where, and a map of the field generated
 from the words. The console's `gate A B C` warps there as the Chaos Gate
 does. The Skills, Enemies and Characters tabs list the rest: what a skill
-does and what gives or casts it; an enemy's level, HP, what a Data Drain of
-it can give and where it appears; each character's class, stats, growth,
-equipment and what they carry, trade and want.
+does and what gives or casts it; an enemy's level, HP, resistances, its
+protect (and the protect defences that decide how fast it breaks), guards,
+added effects, what a Data Drain of it can give and where it appears; each
+character's class, stats, growth, equipment and what they carry, trade and
+want. The Trades tab lists every PC that trades, where it stands, what it
+offers and how it weighs your offer, and the equipment a town may add to a
+PC's trade list.
 
 ## Steam Deck
 

@@ -40,3 +40,27 @@ impl Town {
         Self::ALL.get(usize::try_from(n).ok()?).copied()
     }
 }
+
+/// The fifty walking PCs `ccRegisterRandomNpc` (INF main 0x001b7660, MUT
+/// 0x001ccdf0) draws a root town's from, by `npcTbl` id: row `r` of its
+/// draw is id `30 + r`. The trading PCs (66-79) are among them.
+pub const WALKING_PCS: std::ops::Range<i32> = 30..80;
+
+/// From Mutation on, the event each of `ccRegisterRandomNpc`'s rows past
+/// the fifty waits for (`walk_extra_rows`' order; `eventFlag[n]` done, the
+/// `ld` at saveData +0x5e58, +0x6028, +0x5ed0): 300 for PCs 180, 181
+/// and 183, 358 for 182, 315 for 120 and 121.
+pub const EXTRA_WALKER_EVENTS: [usize; 6] = [300, 300, 300, 358, 315, 315];
+
+/// The grown Grunty `ccSetChibiGuso` (gcmn 0x0050f0b0) places in town
+/// `town` for the kind in slot `kind` (0-2) of the town's record: slot 0
+/// is `npcTbl` row 145 in any town, slots 1 and 2 rows `144 + 2 town` and
+/// `145 + 2 town` in towns 1-4.
+pub fn grown_grunty(kind: usize, town: i32) -> Option<i32> {
+    match (kind, town) {
+        (0, _) => Some(145),
+        (1, 1..=4) => Some(144 + 2 * town),
+        (2, 1..=4) => Some(145 + 2 * town),
+        _ => None,
+    }
+}

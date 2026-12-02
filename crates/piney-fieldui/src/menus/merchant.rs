@@ -187,7 +187,7 @@ fn pushed_key(x: &mut Ctx) -> u32 {
 /// 121) and the four sign PCs (180-183) too. Anyone else past the trading
 /// PCs is greeted with its table read as a record and has no Talk.
 fn talks(volume: Volume, id: i32) -> bool {
-    (30..66).contains(&id) || (volume != Volume::Inf && matches!(id, 120 | 121 | 180..=183))
+    piney_battle::item::pc_talks(volume, id)
 }
 
 /// `PcMenu`.

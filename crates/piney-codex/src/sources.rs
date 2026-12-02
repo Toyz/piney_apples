@@ -61,6 +61,11 @@ impl AreaList {
         }
     }
 
+    /// `AreaItem`'s `kind` for it (`piney_battle::exp::AreaList`).
+    pub fn kind(self) -> i32 {
+        self as i32
+    }
+
     /// Whether the list is by server and element (else by server alone).
     pub fn by_element(self) -> bool {
         !matches!(self, AreaList::SukaBox | AreaList::IdolSub)
@@ -158,12 +163,8 @@ impl Index {
         for (id, s) in kite.chain(members).collect::<Vec<_>>() {
             ix.source(id, s);
         }
-        ix.trades(n, pcs);
-        for (m, wants) in f.gift_wants.iter().enumerate() {
-            for w in wants {
-                ix.use_(ItemId::of_list(w), Use::Gift { member: m as u16 + 1 });
-            }
-        }
+        ix.trades(volume, n, pcs);
+        ix.gifts(volume, f);
         // foodTbl: key items 26 on.
         for (k, food) in f.food.iter().enumerate() {
             let id = ItemId { category: Category::Item(Kind::Key), id: 26 + k as u16 };
@@ -286,22 +287,44 @@ impl Index {
         }
     }
 
+    /// The wanted gifts (`piney_battle::item::gift_wanted`): Infection's
+    /// one written in its code; from Mutation on `gift_wants`' entries,
+    /// but a row of blank entries (members 18-20 on Mutation and Outbreak)
+    /// is [`blank_gift_row`]'s, worded on the member.
+    fn gifts(&mut self, volume: Volume, f: &FieldUi) {
+        use piney_battle::item::{GiftRule, INF_GIFT_WANTED};
+        match GiftRule::of(volume) {
+            GiftRule::Price => {
+                let (sid, cat, id) = INF_GIFT_WANTED;
+                self.use_(ItemId::of_code(cat << 16 | id), Use::Gift { member: sid as u16 });
+            }
+            GiftRule::Weighed => {
+                for (m, wants) in f.gift_wants.iter().enumerate().filter(|(m, _)| !blank_gift_row(f, m + 1)) {
+                    for w in wants {
+                        self.use_(ItemId::of_list(w), Use::Gift { member: m as u16 + 1 });
+                    }
+                }
+            }
+        }
+    }
+
     /// The trade lists a new game copies (`InitTradeItem`), and the
     /// trading PCs': trade k of PC j is offered while PC j's first trade
     /// names an item (the loop sets `tpcTradeListSW[j][k]` from trade 0).
-    fn trades(&mut self, n: &NewGame, pcs: &HashMap<u16, Text>) {
+    fn trades(&mut self, volume: Volume, n: &NewGame, pcs: &HashMap<u16, Text>) {
         for (m, list) in n.spc_trade.iter().enumerate() {
             for t in list.iter() {
                 self.source(held(&t.lst), Source::Trade { trader: Trader::Member(m as u16 + 1) });
             }
         }
-        for id in npc_ids().filter(|id| pcs.contains_key(id)) {
-            let row = usize::try_from(piney_battle::item::npc_trade_row(i32::from(id))).ok();
+        // Only those with a Trade to choose (`trades::place`).
+        for id in npc_ids().filter(|&id| pcs.contains_key(&id) && crate::trades::place(volume, id).is_some()) {
+            let row = usize::try_from(piney_battle::item::npc_trade_row(volume, i32::from(id))).ok();
             for t in row.and_then(|r| n.npc_trade.get(r)).into_iter().flat_map(|l| l.iter()) {
                 self.source(held(&t.lst), Source::Trade { trader: Trader::Pc(id) });
             }
         }
-        for (j, trades) in n.tpc_trade.iter().enumerate().take(TRADING_PCS) {
+        for (j, trades) in n.tpc_trade.iter().enumerate().take(crate::trades::TRADING_PCS.len()) {
             if trades[0][0].category < 0 {
                 continue;
             }
@@ -318,10 +341,15 @@ impl Index {
     }
 }
 
+/// Whether member `sid`'s row of `gift_wants` is all blank entries
+/// (category 0, id 0: zero bytes in the executable). The game's check
+/// compares category and id alone, so each still matches item 0 0.
+pub fn blank_gift_row(f: &FieldUi, sid: usize) -> bool {
+    sid.checked_sub(1).and_then(|r| f.gift_wants.get(r)).is_some_and(|w| w.iter().all(|e| e.category == 0 && e.id == 0))
+}
+
 /// The party members a new game stocks (`NewGame`'s loop, 1-17).
 const MEMBERS_STOCKED: usize = 18;
-/// The trading PCs `TradeMenu` reads `tpcTradeList` for, ids 66-79.
-const TRADING_PCS: usize = 14;
 
 /// A list entry that holds something: an item, and a count above 0 (the
 /// tables fill their unused entries with 0 or -1).
@@ -329,9 +357,9 @@ fn held(l: &gt::ItemList) -> Option<ItemId> {
     ItemId::of_list(l).filter(|_| l.num > 0)
 }
 
-/// The walking PCs' ids `TradeMenu` reads `npcTradeList` for: from 30,
-/// but the trading PCs' 66-79 (a row past the table trades nothing, and
-/// only the ids a PC of `npcTbl` has are met).
-fn npc_ids() -> impl Iterator<Item = u16> {
-    (30..66).chain(80..160)
+/// The PCs' ids `TradeMenu` reads `npcTradeList` for: from 30, but the
+/// trading PCs' 66-79, to the sign PCs 180-183 (a row past the table
+/// trades nothing, and only the ids a PC of `npcTbl` has are met).
+pub(crate) fn npc_ids() -> impl Iterator<Item = u16> {
+    (30..66).chain(80..160).chain(180..184)
 }

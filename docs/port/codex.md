@@ -2,8 +2,8 @@
 title: piney-codex, the player's reference
 status: partial
 volumes: all
-covers: crates/piney-codex (Codex, items, keywords, enemies, members, skills, sources, describe, text), the console's items and gate, piney_data::area::field_attr, piney_data::field::skies, piney_battle::param::job_weapon, piney_battle::item::stock_end, piney_battle::item::npc_trade_row
-worklog: 624, 625, 626
+covers: crates/piney-codex (Codex, items, keywords, enemies, members, skills, sources, trades, describe, text), the console's items and gate, piney_data::area::field_attr, piney_data::field::skies, piney_data::dungeon::story_floors, piney_data::dungeon::random_floors, piney_data::world::grown_grunty, piney_battle::param::job_weapon, piney_battle::item::stock_end, piney_battle::item::npc_trade_row, piney_battle::item::gift_wanted, piney_battle::item::trade_rate_slot, piney_battle::exp::area_entry, piney_battle::restock::town_pick_limit
+worklog: 624, 625, 626, 627
 ---
 
 # piney-codex, the player's reference
@@ -75,7 +75,7 @@ only in its own job's category. A shop pays half the price, toward zero
 | an area list | `ItemBoxList`, `DangerItemBoxList`, `areaItemList`, `idolItemList` by `server * 6 + element`; `SukaItemBoxList`, `idolSubItemList` by server | the positions (0-129) the item fills; `AreaItem` takes the area's item level plus the floor plus `rand() % 5` |
 | a time attack idol | `timeIdolItem` | by place |
 | a new game | `playerDefaultItemList`, `playerDefaultImportantItemList` (Kite), `spcDefaultItemList` rows 1-17 | entries with a count above 0 |
-| a trade offer | `spcDefTradeList` (members 1-17, 1-20), `npcDefTradeList` | entries with a count above 0; a PC's row by `piney_battle::item::npc_trade_row(id)`, for the ids of `npcTbl` from 30 that are not trading PCs |
+| a trade offer | `spcDefTradeList` (members 1-17, 1-20), `npcDefTradeList` | entries with a count above 0; a PC's row by `piney_battle::item::npc_trade_row(volume, id)` (from Mutation on the six NPCs 181, 180, 182, 183, 121, 120 rows 48-53, MUT main 0x0017aa60), for the ids of `npcTbl` from 30 that are not trading PCs |
 | a trading PC | `tpcTradeList[id - 66]`, ids 66-79 | trade k: what it gives, then up to three items it wants; offered while the PC's first trade names an item (`InitTradeItem` sets every `tpcTradeListSW[j][k]` from trade 0) |
 
 ## What takes an item
@@ -83,7 +83,7 @@ only in its own job's category. A shop pays half the price, toward zero
 | use | table |
 | --- | --- |
 | a trading PC's trade, as one of the items it wants | `tpcTradeList` |
-| a member's wanted gift (worth 50000 unless it is equipment the member has) | the wanted gifts, members 1-20 (MUT main 0x0035f850) |
+| a member's wanted gift | `piney_battle::item::gift_wanted`: Infection's one written in its code (member 1, item 14 10); from Mutation on the wanted gifts, members 1-20 (MUT main 0x0035f850), worth 50000 unless it is equipment the member carries or wears (`weighed_worth`) |
 | a Grunty's food: its six stats | `foodTbl`, key items 26 on |
 
 ## Keywords
@@ -100,8 +100,10 @@ where all three are keywords, and `IsProtectArea`). `Keywords::area(server,
 | the element | `GetFieldAttrb` (`piney_data::area::field_attr`, shared with the field UI and the world) |
 | the weather and time | `GetWeather`, `GetTime` of the field type and sky (`piney_data::field::skies`, shared with the world) |
 | the battle level | the gate screen's: `ccAnalyzeEnemyList` on list type 6 at the story area's `enemy` (by the level where it has none, held at 0), else on the element's list at `25 (areaLevel - 1) + 10 + enemyOfs` |
-| the enemies of each place | `ccRegisterDifficultyEnemy` then `ccRegisterEnemyList` (`piney_battle::entry::difficulty`, `list_rows`): the field (`ccGame.floor` -1) and each floor of the dungeon (`dungeonData[dungeonSize].levelMax`); the dungeon's type is `SetDungeonTypeFromField`'s with its save flag clear |
-| the items of each place | `AreaItem`: positions `base + floor + 1 + rand() % 5` (at most 129) of each area list at `server * 6 + element` or `server`; `base` the story area's `item` in a story area, else `25 (areaLevel - 1) + 10 + itemOfs` |
+| the places | the field (`ccGame.floor` -1), or for field type 4 the lake its gate leads into (`game.dungeon` 0, floor 0, a lake type: one floor); then each floor of the dungeon below (`game.dungeon` 0, or 1 under a lake) |
+| the floors | a story area's dungeon where `EditDungeon` has one for it (`DUNGEON::DUNGEON` clears `isEventArea` for a lake): floor 0 and each floor below one with stairs down, `MakeFloor` looking on every one of `edit_floor_count(event)` but the last (`piney_data::dungeon::story_floors`; area 108 has ten on every volume, area 125 fifteen from Mutation on); else `Generate`'s: `dungeonData[dungeonSize].levelMax`, four for the first word 131, one for the lake types (`piney_data::dungeon::random_floors`, which `generate` calls) |
+| the enemies of each place | `ccRegisterDifficultyEnemy` then `ccRegisterEnemyList` (`piney_battle::entry::difficulty`, `list_rows`) with the place's `ccGame.area` and `floor` and `dungeonType[game.dungeon]` (`SetDungeonTypeFromField`'s, its save flag clear); past a list's end Infection reads on into the next list, the later volumes hold at its last three rows (`list_rows`) |
+| the items of each place | `AreaItem` (`piney_battle::exp::area_entry`, `list_entry`, which `area_item` calls): entries `base + floor + 1 + rand() % 5` (at most 129) of each area list at `server * 6 + element` or `server`, 0 outside it; `base` the story area's `item` in a story area, else `25 (areaLevel - 1) + 10 + itemOfs` |
 | the field | `piney_data::field::generate` from `fieldSeed`, the field type, the sky, ground, objects, the story area and `IsProtectArea`; none for field type 4 |
 
 `field_map` draws a generated field's 80 x 80 height cells for the
@@ -137,6 +139,22 @@ it codes (category 0 row 0); a code below 0 is none. The rows' own
 experience and gold are mostly 0 (a kill's experience is `expCalcTbl`'s by
 the level difference), and are said only where set.
 
+What the battle code reads of a row beyond those, and the page says:
+
+| field | rule (crates/piney-battle) |
+| --- | --- |
+| protect | `maxPP` (below 0: no gauge), `pDefPP`, `mDefPP`: a live hit fills the gauge by ceil(a² / 2d) times the hit rate over 100 (a boss: 80), at least 1, plus the elements' damage, times the skill's rate, with `a` the attack plus the skill's and `d` the protect defence of the hit's kind (`damage::protect`); full, it breaks for 300 frames, not on an enemy's killing blow; it returns at half (a boss at half, from its second return three quarters, `calc_real`); a drained form's never fills (`check_drain_enemy`, the first row of its race) |
+| guards | `exdefense` bits 0x1 physical, 0x2 magic, 0x4-0x80 the six elements: no damage, so no protect, from a skill of a guarded kind while the defence against it is not lowered below the row's (`CalcBattleDamage`; Infection keeps the whole mask while one guard holds, the later volumes the held ones, the same answer for the damage); bit 0x100 turns them off from Mutation on (no row sets it) |
+| added effects | `beff`: on a physical hit by an attack that costs no SP, critical (double), dying (at least three quarters of the target's HP, not a boss), drain HP and SP (half the damage), each at `rand() % 100 <= value`; no damage reads the attacker's own value when the target has it (`battle_effects`) |
+| behaviour | `ccEnemyThinkParam`: `targetType` (0 nearest in sight, 1 least HP, 2 lowest level, else the first), `viewRange`, `area` and `territory` (how far from where it appeared it turns back, and to where), `maxSpd`, `attackDelay` plus 8 frames for each enemy fighting (`setInterval`) |
+| drained form | `ccGetDrainId`: a middle boss's base form (`gold`, which is then no gold), else the first row of its race, rows 203-206 row 203 (`enemy_ai::drain_id_of`) |
+
+Left out: `anmSpd` (an animation rate), `atkRangeA`-`C` (when it
+closes in and strikes, units of the world with no reference a player
+has), the attacks' own skill rows (`EnemySkillParam`'s `atc`/`ski`
+`SkillParam`s past their names), `entry` (the spawn constructor) and the
+bosses' AI (each boss has its own code, docs/engine/boss.md).
+
 Where an enemy appears (`Codex::seen`): each story area's places, from its
 own area, and each server's lists by element (`ccEnemyListInfo` types 0-5)
 that hold it, which generated areas on that server draw from by their
@@ -149,6 +167,49 @@ party menu names by `statusClassStr[job]`, the order of `Job`), level, HP,
 SP, stats, what it wears (head, body, hands, legs, then its class's
 weapon), and what each level adds (`LevelUpParamTbl`); its starting items,
 trade offers and wanted gifts come from the items' index.
+
+## Wanted gifts
+
+`gift_wanted` is the game's check, shared with `PresentMenu`
+(`piney-fieldui`'s `inf_worth` and `weighed_worth` call it). Infection's
+weighs a gift by its price at the member's rate (in tenths) and has one
+wanted gift in its code; from Mutation on a wanted gift is worth 50000
+unless it is equipment the member carries or wears. The table's unused
+entries are id -1, category -1 (`ff ff ff 00`), which match nothing; but
+members 18-20's rows on Mutation and Outbreak are all zero bytes (MUT
+main 0x0035fc90-0x0035fd4f, up to the next symbol at 0x0035fd50; OUT the
+same three rows), and the check compares category and id alone, so item
+0 0 is wanted by them. The page says so on the member instead of listing
+it as chosen (`sources::blank_gift_row`). Quarantine fills those rows.
+
+## Trades
+
+`Codex::traders` holds every PC with something to trade, by `npcTbl` id,
+and `Codex::ladders` what a town's pick reads:
+
+| kind | who | list | where |
+| --- | --- | --- | --- |
+| walking PC | ids 30-65, and from Mutation on the rows past the fifty (`walk_extra_rows`: 180-183, 120, 121) | `npcTradeList[npc_trade_row]`, offered when it holds an item; `sw` puts an entry back on each `SetTradeItemTown`, else it is traded once; the trade is made when the offer's price times count times the PC's rate for its kind (`npcTradeRateTbl`, `trade_rate_slot`'s order) is at least the taken item's | `ccRegisterRandomNpc` draws a root town's walking PCs at random on each visit among the fifty (`WALKING_PCS`, 30-79) and, from Mutation on, the extra rows whose event is done (`EXTRA_WALKER_EVENTS`): any town |
+| trading PC | 66-79 | `tpcTradeList[id - 66]`: three swaps, each what it gives and up to three items it wants; each once (`tpcTradeListSW` cleared), all open from a new game when the first gives an item | among the fifty, as above |
+| grown Grunty | 145-153 | rows 36-44, as a walking PC's (`OtonainuMenu`'s Trade) | the pens of the towns `ccSetChibiGuso` places it in (`grown_grunty`: 145 in towns 1-4, 144 + 2t and 145 + 2t in town t) once a Grunty raised there has grown into it |
+
+Who has a Trade at all is `PcMenu`'s rule (`piney_battle::item::pc_trades`,
+shared with the menu): Talk and Trade for the walking PCs 30-65, the
+trading PCs and, from Mutation on, 120, 121 and 180-183; one row, Talk,
+for anyone else (its list is never offered, though from Mutation on ids
+80-83 would read rows 50-53, which are the later NPCs'); a grown Grunty's
+`OtonainuMenu` has Talk and Trade.
+
+The town's pick (`set_trade_item_town`, `town_pick`): on each scene set-up
+that restocks the trades (entering a town; leaving one for a field or
+dungeon) each `npcTradeList` row, on an odd `rand()`, gets in slot 15 a
+piece of category `rand() % 10`: Kite's own (his weapon's row in `feTbl[0]`
+for any weapon, his armour's in `feTbl[cat]`) among the first
+`f_limitTbl[10 + server]` rows (`[15 + server]` for category 2,
+`town_pick_limit`), moved by `rand() % 4 - 1`, held within 0 and that
+count; `feTbl[cat]`'s piece there, unless slots 0-14 have it. So rows 0 to
+the count can be given; the page shows each category's ladder with a mark
+per server.
 
 ## Wording
 
@@ -195,11 +256,13 @@ is built at the first `items` from the tables the game has loaded.
 
 ## Unknown
 
-- Items given by events (the scripts' `AddItem`), by the random equipment a town's walking PCs add to their offers
-  (`SetTradeItemTown`, from Kite's own gear) and by the Book of 1000's
-  rewards are not listed: they are not in these tables.
-- Which town each walking or trading PC stands in is not in these tables;
-  a PC is named by `npcTbl` and its id.
+- Items given by events (the scripts' `AddItem`) and by the Book of
+  1000's rewards are not listed: they are not in these tables.
+- Which event places a story PC, and so in which town or area it stands:
+  that is in the event scripts' `entry` instructions (type 3, the PC's id
+  as the code) and the event's own place, which the reference does not
+  read (it reads `PINEY/TABLES` only); `piney_event`'s IR of each script
+  holds both.
 - A generated area's lists are given forward (an address's area lists its
   items); only the story areas, which are fixed, are listed from the item.
   The positions a random address reaches depend on its words' area level

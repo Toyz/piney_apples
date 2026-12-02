@@ -161,18 +161,25 @@ fn restore<'a>(
 /// category 2), moved -1 to +2 by `rand() % 4` and held within the count;
 /// `feTbl[cat]`'s row there. None when Kite's piece is not counted.
 fn town_pick(save: &SaveData, volume: Volume, server: i32, cat: i32, rand: &mut impl FnMut() -> i32) -> Option<i16> {
-    let f = fieldui::of(volume);
-    let (fe, limits) = (f.fe_tbl, f.f_limit);
+    let fe = fieldui::of(volume).fe_tbl;
     let kite = crate::param::SpcParam::from_save(save, 0).equipment;
     let (key, look) = match cat {
         0..=5 => (kite[4], 0),
         _ => (kite[cat as usize - 6], cat as usize),
     };
-    let base = if cat == 2 { 15 } else { 10 };
-    let limit = usize::try_from(base + server).ok().and_then(|k| limits.get(k)).map_or(0, |&n| i32::from(n));
+    let limit = town_pick_limit(volume, server, cat);
     let row = (0..limit).find(|&r| fe.get(look).and_then(|l| l.get(r as usize)) == Some(&key))?;
     let r = (row + rand() % 4 - 1).clamp(0, limit);
     fe.get(cat as usize).and_then(|l| l.get(r as usize)).copied()
+}
+
+/// `f_limitTbl[10 + server]` (`[15 + server]` for category 2): Kite's
+/// piece is looked for among the first this many rows of its ladder, and
+/// the pick is held at this row, so rows 0 to it can be given.
+pub fn town_pick_limit(volume: Volume, server: i32, cat: i32) -> i32 {
+    let base = if cat == 2 { 15 } else { 10 };
+    let limits = fieldui::of(volume).f_limit;
+    usize::try_from(base + server).ok().and_then(|k| limits.get(k)).map_or(0, |&n| i32::from(n))
 }
 
 #[cfg(test)]
