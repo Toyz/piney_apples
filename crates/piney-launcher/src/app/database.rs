@@ -95,6 +95,9 @@ pub struct Database {
     /// The rows the filter and search leave, in the codex's order.
     rows: Vec<Row>,
     pub selected: usize,
+    /// The row chosen before a volume still being read, chosen again once
+    /// it is (the same `CAT ID` on another part, for one comparing them).
+    kept: Option<Row>,
     /// The detail's sections folded, by title.
     pub folded: HashSet<&'static str>,
     pub list: UniformListScrollHandle,
@@ -118,6 +121,7 @@ impl Default for Database {
             query: String::new(),
             rows: Vec::new(),
             selected: 0,
+            kept: None,
             folded: HashSet::new(),
             list: UniformListScrollHandle::new(),
             detail_scroll: ScrollHandle::new(),
@@ -171,11 +175,13 @@ impl Database {
     /// The rows found again after the volume, tab, filter or search
     /// changed; the chosen row kept when it is still there.
     pub fn refilter(&mut self) {
-        let keep = self.rows.get(self.selected).copied();
+        let keep = self.rows.get(self.selected).copied().or(self.kept);
         self.rows = match self.codex() {
             Some(c) => rows(c, self.tab, self.category, self.browse, self.server, &self.query),
             None => Vec::new(),
         };
+        // No rows while the volume is read: the choice waits for them.
+        self.kept = if self.codex().is_none() { keep } else { None };
         self.selected = keep.and_then(|k| self.rows.iter().position(|&r| r == k)).unwrap_or(0);
         self.list.scroll_to_item(self.selected, gpui::ScrollStrategy::Center);
         self.remake();
@@ -718,6 +724,26 @@ mod tests {
     /// A link to another item chooses its row, clearing a search that
     /// hides it; a skill's link shows the skill with its own links; a
     /// folded section's links are no focus places.
+    /// Another part keeps the chosen `CAT ID`, also when its reference is
+    /// still being read (no rows for a moment).
+    #[test]
+    fn another_part_keeps_the_row() {
+        let Some(mut db) = loaded(Volume::Inf) else { return };
+        if !piney_data::store::work_tables(Volume::Mut).join("battle.bin").is_file() {
+            return;
+        }
+        db.choose(23);
+        let row = db.chosen_row();
+        assert!(matches!(row, Some(Row::Item(_))));
+        db.volume = Some(Volume::Mut);
+        db.refilter();
+        assert!(db.rows().is_empty());
+        db.loaded.insert(Volume::Mut, Ok(Codex::of(Volume::Mut)));
+        db.refilter();
+        assert_eq!(db.chosen_row(), row);
+        assert_eq!(db.selected, 23);
+    }
+
     #[test]
     fn links_lead_to_rows_and_skills() {
         let Some(mut db) = loaded(Volume::Inf) else { return };
