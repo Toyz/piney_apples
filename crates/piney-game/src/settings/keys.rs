@@ -1,139 +1,96 @@
-//! A keyboard key a pad's button can be put on: a letter, a digit, a mark
-//! or one of the named keys, by what is printed on it (the layout's, so a
-//! player presses the key they read). The file and the launcher name it
-//! as GPUI does (`z`, `1`, `enter`, `up`), a mark by a word (`minus`);
-//! the game finds it from winit's key (`crate::input`).
+//! The Keyboard section's rows as piney-controls' bindings: which setting
+//! holds the key for which of the pad's buttons and stick directions.
 
-/// The named keys that can be bound.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Named {
-    Space,
-    Enter,
-    Backspace,
-    Tab,
-    Up,
-    Down,
-    Left,
-    Right,
-    Home,
-    End,
-    PageUp,
-    PageDown,
-    Insert,
-    Delete,
-    Shift,
-    Control,
-}
+use piney_controls::keyboard::{Bindings, Bound, Dir};
+use piney_input::Buttons;
 
-impl Named {
-    const ALL: [(Named, &'static str, &'static str); 16] = [
-        (Named::Space, "space", "Space"),
-        (Named::Enter, "enter", "Enter"),
-        (Named::Backspace, "backspace", "Backspace"),
-        (Named::Tab, "tab", "Tab"),
-        (Named::Up, "up", "Up arrow"),
-        (Named::Down, "down", "Down arrow"),
-        (Named::Left, "left", "Left arrow"),
-        (Named::Right, "right", "Right arrow"),
-        (Named::Home, "home", "Home"),
-        (Named::End, "end", "End"),
-        (Named::PageUp, "pageup", "Page Up"),
-        (Named::PageDown, "pagedown", "Page Down"),
-        (Named::Insert, "insert", "Insert"),
-        (Named::Delete, "delete", "Delete"),
-        (Named::Shift, "shift", "Shift"),
-        (Named::Control, "control", "Ctrl"),
-    ];
-}
+use super::{Key, Settings};
 
-/// The marks that can be bound, and their words in the file.
-const MARKS: [(char, &str); 10] = [
-    ('-', "minus"),
-    ('=', "equal"),
-    ('[', "bracketleft"),
-    (']', "bracketright"),
-    ('\\', "backslash"),
-    (';', "semicolon"),
-    ('\'', "quote"),
-    (',', "comma"),
-    ('.', "period"),
-    ('/', "slash"),
+/// Each Keyboard setting and what its key is bound to.
+pub const KEYS: [(Key, Bound); 24] = [
+    (Key::KeyUp, Bound::Button(Buttons::UP)),
+    (Key::KeyDown, Bound::Button(Buttons::DOWN)),
+    (Key::KeyLeft, Bound::Button(Buttons::LEFT)),
+    (Key::KeyRight, Bound::Button(Buttons::RIGHT)),
+    (Key::KeyCross, Bound::Button(Buttons::CROSS)),
+    (Key::KeyCircle, Bound::Button(Buttons::CIRCLE)),
+    (Key::KeySquare, Bound::Button(Buttons::SQUARE)),
+    (Key::KeyTriangle, Bound::Button(Buttons::TRIANGLE)),
+    (Key::KeyL1, Bound::Button(Buttons::L1)),
+    (Key::KeyR1, Bound::Button(Buttons::R1)),
+    (Key::KeyL2, Bound::Button(Buttons::L2)),
+    (Key::KeyR2, Bound::Button(Buttons::R2)),
+    (Key::KeyL3, Bound::Button(Buttons::L3)),
+    (Key::KeyR3, Bound::Button(Buttons::R3)),
+    (Key::KeyStart, Bound::Button(Buttons::START)),
+    (Key::KeySelect, Bound::Button(Buttons::SELECT)),
+    (Key::KeyLeftStickUp, Bound::LeftStick(Dir::Up)),
+    (Key::KeyLeftStickDown, Bound::LeftStick(Dir::Down)),
+    (Key::KeyLeftStickLeft, Bound::LeftStick(Dir::Left)),
+    (Key::KeyLeftStickRight, Bound::LeftStick(Dir::Right)),
+    (Key::KeyRightStickUp, Bound::RightStick(Dir::Up)),
+    (Key::KeyRightStickDown, Bound::RightStick(Dir::Down)),
+    (Key::KeyRightStickLeft, Bound::RightStick(Dir::Left)),
+    (Key::KeyRightStickRight, Bound::RightStick(Dir::Right)),
 ];
 
-/// A bindable key.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Keycap {
-    /// A lower-case letter, a digit or one of the marks.
-    Char(char),
-    Named(Named),
+/// What the Keyboard setting `k` binds (for the table's defaults).
+pub const fn bound(k: Key) -> Bound {
+    let mut i = 0;
+    while i < KEYS.len() {
+        if KEYS[i].0 as usize == k as usize {
+            return KEYS[i].1;
+        }
+        i += 1;
+    }
+    panic!("not a Keyboard setting")
 }
 
-impl Keycap {
-    /// The key a character names, if it can be bound (a capital is its
-    /// letter).
-    pub fn of_char(c: char) -> Option<Keycap> {
-        let c = c.to_ascii_lowercase();
-        (c.is_ascii_lowercase() || c.is_ascii_digit() || MARKS.iter().any(|&(m, _)| m == c)).then_some(Keycap::Char(c))
-    }
-
-    /// A key by its name in the file or GPUI's for it; `none` and the
-    /// empty name are no key.
-    pub fn parse(name: &str) -> Option<Option<Keycap>> {
-        let name = name.trim();
-        if name.is_empty() || name.eq_ignore_ascii_case("none") {
-            return Some(None);
-        }
-        let lower = name.to_ascii_lowercase();
-        if let Some(&(n, ..)) = Named::ALL.iter().find(|(_, word, _)| *word == lower) {
-            return Some(Some(Keycap::Named(n)));
-        }
-        if let Some(&(c, _)) = MARKS.iter().find(|(_, word)| *word == lower) {
-            return Some(Some(Keycap::Char(c)));
-        }
-        let mut chars = name.chars();
-        match (chars.next(), chars.next()) {
-            (Some(c), None) => Keycap::of_char(c).map(Some),
-            _ => None,
-        }
-    }
-
-    /// Its name in the file.
-    pub fn name(self) -> String {
-        match self {
-            Keycap::Named(n) => Named::ALL.iter().find(|(k, ..)| *k == n).map_or("", |(_, w, _)| w).to_string(),
-            Keycap::Char(c) => {
-                MARKS.iter().find(|(m, _)| *m == c).map_or_else(|| c.to_string(), |(_, w)| w.to_string())
-            }
-        }
-    }
-
-    /// As a player reads it: `Z`, `1`, `-`, `Enter`, `Up arrow`.
-    pub fn label(self) -> String {
-        match self {
-            Keycap::Named(n) => Named::ALL.iter().find(|(k, ..)| *k == n).map_or("", |(.., l)| l).to_string(),
-            Keycap::Char(c) => c.to_ascii_uppercase().to_string(),
-        }
-    }
+/// The keys the settings give.
+pub fn bindings(s: &Settings) -> Bindings {
+    Bindings::from_fn(|b| KEYS.iter().find(|(_, x)| *x == b).and_then(|&(k, _)| s.get(k).as_key()))
 }
 
 #[cfg(test)]
 mod tests {
+    use piney_controls::keyboard::{Keyboard, Keycap, us_keycap};
+    use winit::keyboard::{KeyCode, PhysicalKey};
+
     use super::*;
 
+    fn press(k: &mut Keyboard, code: KeyCode, down: bool) {
+        k.key(PhysicalKey::Code(code), us_keycap(code), down);
+    }
+
+    /// The file's defaults are piney-controls' own.
     #[test]
-    fn names_round_trip() {
-        for name in ["z", "1", "minus", "backslash", "enter", "up", "pagedown", "shift", "control"] {
-            let k = Keycap::parse(name).unwrap().unwrap();
-            assert_eq!(k.name(), name);
-        }
-        // GPUI's keys: a mark as itself, a capital as its letter.
-        assert_eq!(Keycap::parse("-"), Some(Some(Keycap::Char('-'))));
-        assert_eq!(Keycap::parse("Z"), Some(Some(Keycap::Char('z'))));
-        assert_eq!(Keycap::parse("none"), Some(None));
-        assert_eq!(Keycap::parse("escape"), None);
-        assert_eq!(Keycap::parse("`"), None, "the console's key");
-        assert_eq!(Keycap::parse("f11"), None);
-        assert_eq!(Keycap::Char('z').label(), "Z");
-        assert_eq!(Keycap::Named(Named::Up).label(), "Up arrow");
+    fn the_defaults_are_the_keyboards() {
+        assert_eq!(bindings(&Settings::default()), Bindings::DEFAULT);
+    }
+
+    /// Keys from the file: WASD on the left stick, Cross on Space, and a
+    /// key taken from Square leaves it with none.
+    #[test]
+    fn keys_from_the_settings() {
+        let s = Settings::read(
+            "key_left_stick_up = \"w\"\nkey_left_stick_left = \"a\"\nkey_cross = \"space\"\nkey_square = \"none\"\nkey_r1 = \"e\"\n",
+        );
+        let mut k = Keyboard::new(bindings(&s));
+        press(&mut k, KeyCode::KeyW, true);
+        press(&mut k, KeyCode::KeyA, true);
+        assert_eq!(k.left_stick(), Some((0, 0)));
+        assert_eq!(k.buttons(), Buttons::NONE, "A is no longer Square");
+        press(&mut k, KeyCode::Space, true);
+        assert_eq!(k.buttons(), Buttons::CROSS);
+        let raw = piney_controls::read(&k, None, None);
+        assert_eq!((raw.lx, raw.ly, raw.buttons), (0, 0, Buttons::CROSS));
+        // A key let go after the modifier that changed what it printed is
+        // still let go: it is held by its place.
+        k.key(PhysicalKey::Code(KeyCode::KeyE), Some(Keycap::Char('e')), true);
+        assert!(k.buttons().contains(Buttons::R1));
+        k.key(PhysicalKey::Code(KeyCode::KeyE), None, false);
+        assert!(!k.buttons().contains(Buttons::R1));
+        k.release_all();
+        assert_eq!(k.buttons(), Buttons::NONE);
     }
 }

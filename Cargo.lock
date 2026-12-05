@@ -4686,6 +4686,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "piney-controls"
+version = "0.1.0"
+dependencies = [
+ "gilrs",
+ "hidapi",
+ "piney-input",
+ "winit",
+]
+
+[[package]]
 name = "piney-data"
 version = "0.1.0"
 dependencies = [
@@ -4784,12 +4794,12 @@ dependencies = [
 name = "piney-game"
 version = "0.1.0"
 dependencies = [
- "gilrs",
  "glam",
  "piney-audio",
  "piney-battle",
  "piney-build",
  "piney-codex",
+ "piney-controls",
  "piney-data",
  "piney-demo",
  "piney-desktop",
@@ -4801,7 +4811,6 @@ dependencies = [
  "piney-gs",
  "piney-input",
  "piney-mpeg",
- "piney-pads",
  "piney-stream",
  "piney-toppage",
  "piney-world",
@@ -4849,6 +4858,7 @@ dependencies = [
  "gpui",
  "piney-build",
  "piney-codex",
+ "piney-controls",
  "piney-data",
  "piney-desktop",
  "piney-events",
@@ -4868,15 +4878,6 @@ dependencies = [
  "flate2",
  "piney-data",
  "piney-draw",
-]
-
-[[package]]
-name = "piney-pads"
-version = "0.1.0"
-dependencies = [
- "gilrs",
- "hidapi",
- "piney-input",
 ]
 
 [[package]]

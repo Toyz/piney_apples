@@ -3,14 +3,14 @@ number: 630
 title: Gamepads as one source: our own HID reading of Sony's pads, merged with gilrs, a guard against resting and frozen axes, and every pad logged at connect (issue 83)
 date: 2026-12-04
 area: engine, test
-files: crates/piney-pads/src/lib.rs, crates/piney-pads/src/hid/descriptor.rs, crates/piney-pads/src/hid/layout.rs, crates/piney-pads/src/hid/reader.rs, crates/piney-pads/src/reading.rs, crates/piney-pads/src/guard.rs, crates/piney-pads/src/merge.rs, crates/piney-pads/src/sony.rs, crates/piney-game/src/input.rs, crates/piney-launcher/src/nav.rs
+files: crates/piney-controls/src/pads/mod.rs, crates/piney-controls/src/pads/hid/descriptor.rs, crates/piney-controls/src/pads/hid/layout.rs, crates/piney-controls/src/pads/hid/reader.rs, crates/piney-controls/src/pads/reading.rs, crates/piney-controls/src/pads/guard.rs, crates/piney-controls/src/pads/merge.rs, crates/piney-controls/src/pads/sony.rs, crates/piney-controls/src/read.rs, crates/piney-launcher/src/nav.rs
 started: 2026-12-04T16:12:44-07:00
 took: 55m
 ---
 
 # 630. Gamepads as one source: our own HID reading of Sony's pads, merged with gilrs, a guard against resting and frozen axes, and every pad logged at connect (issue 83)
 
-Issue 83's player (Windows, a DualSense) saw no pad without Steam Input or DS4Windows, and through Steam Input saw input arrive late or not at all and then the launcher's lists scroll by themselves until restarted. Their game log listed two gilrs pads with "No mapping found" and nothing else: the game never logged which pads it saw. The gamepads now go through one new crate, `piney-pads`, for the launcher and the game: gilrs as before, plus our own HID reading of Sony's pads, merged, each through a guard, every pad logged at connect. Reference: [the pads page](../docs/port/pads.md).
+Issue 83's player (Windows, a DualSense) saw no pad without Steam Input or DS4Windows, and through Steam Input saw input arrive late or not at all and then the launcher's lists scroll by themselves until restarted. Their game log listed two gilrs pads with "No mapping found" and nothing else: the game never logged which pads it saw. The gamepads now go through one new crate, `piney-controls` (its `pads` module; [[632]] gave the crate the keyboard too), for the launcher and the game: gilrs as before, plus our own HID reading of Sony's pads, merged, each through a guard, every pad logged at connect. Reference: [the controls page](../docs/port/controls.md).
 
 ## Why the DualSense was not seen
 
@@ -32,7 +32,7 @@ The launcher's repeater replaces its held list every feed, so nothing sticks onc
 
 Each pad's connect line goes to the game's and the launcher's log at INFO: gilrs's name, OS name, ids, uuid (on Windows a nil one is marked "an Xbox-type pad to Windows"), mapping source, power and its axes now; HID's product, maker, ids, bus, path, descriptor length, report id and length, axes, hats, buttons and mapping, then its first report's rest values. What the guard learns and which pad is read are logged too. The console's new `pads` command, the game log's header and the launcher bug report's Gamepads section list every pad the same way, the read one marked. `pads_here` (ignored) prints them by hand; on this machine now it says "no gamepads": the DualSense plugged in has no driver bound (the running kernel 7.3.3 has no modules installed; only 7.3.7's are) and its descriptor reads 0 bytes, so it was left alone.
 
-Rumble still goes through gilrs only. Tests: piney-pads 29 passed (3 ignored, by hand), piney-launcher 51, piney-game's input, settings, padlog, fullscreen and console tests pass; two piney-game session tests fail here on wgpu's GL fallback ("textureLoad from depth textures is not supported in GLSL"), as Vulkan is down on this boot, not from this change.
+Rumble still goes through gilrs only. Tests: the pad tests 29 passed (3 ignored, by hand), piney-launcher 51, piney-game's input, settings, padlog, fullscreen and console tests pass; two piney-game session tests fail here on wgpu's GL fallback ("textureLoad from depth textures is not supported in GLSL"), as Vulkan is down on this boot, not from this change.
 
 **Still unknown:**
 - whether Windows.Gaming.Input lists a DualSense to gilrs at all without Steam or DS4Windows, or gilrs's WGI thread panicked for the reporter: a Windows log's "pad gilrs N connected:" lines (and their "an Xbox-type pad to Windows" mark) say which

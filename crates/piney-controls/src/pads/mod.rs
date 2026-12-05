@@ -4,9 +4,6 @@
 //! ([`merge`]), each through the runaway-input guard ([`guard`]). Every pad
 //! is described when it connects ([`Pads::take_notes`]) and on asking
 //! ([`Pads::describe`]), for a player's log.
-// A library reports through its caller, never on stdout.
-#![deny(clippy::print_stdout)]
-#![forbid(unsafe_code)]
 
 pub mod guard;
 pub mod hid;
@@ -286,7 +283,7 @@ mod tests {
 
     /// By hand: the notes and the `pads` listing for this machine's pads,
     /// as the log would have them after two seconds (`cargo test -p
-    /// piney-pads pads_here -- --ignored --nocapture`).
+    /// piney-controls pads_here -- --ignored --nocapture`).
     #[test]
     #[ignore]
     fn pads_here() {
@@ -303,7 +300,7 @@ mod tests {
     }
 
     /// By hand, with a Sony pad plugged in and its OS driver loaded (so
-    /// gilrs sees it too): `cargo test -p piney-pads both_paths_agree --
+    /// gilrs sees it too): `cargo test -p piney-controls both_paths_agree --
     /// --ignored --nocapture`, then move the sticks, the triggers and the
     /// D-pad and press every button for 20 seconds. Where both paths hold
     /// still, their PS2 bytes must be the same.

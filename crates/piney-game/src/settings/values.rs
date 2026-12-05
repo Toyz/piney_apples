@@ -2,8 +2,8 @@
 //! file, a flag or the console, keeping it in range, writing it back, showing
 //! it to a player, and stepping it as the page's controls do.
 
-use super::keys::Keycap;
 use super::table::{Kind, Other, Setting, Show, VOLUME_MAX, VOLUME_STEP, Value, Width};
+use piney_controls::keyboard::Keycap;
 
 /// A float stepped by a fraction, put back on a round number.
 fn tidy(f: f64) -> f64 {

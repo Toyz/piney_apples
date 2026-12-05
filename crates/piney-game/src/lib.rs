@@ -18,7 +18,6 @@ mod field_host;
 mod fullscreen;
 mod fx;
 mod gameover;
-pub mod input;
 mod launcher;
 mod loaddisp;
 mod logging;
@@ -134,9 +133,9 @@ struct App {
     win: Option<Display>,
     display: OwnedDisplayHandle,
     instance: Option<wgpu::Instance>,
-    keyboard: input::Keyboard,
-    /// The gamepads, gilrs's and our HID reader's as one ([`input::read`]).
-    pads: input::Pads,
+    keyboard: piney_controls::Keyboard,
+    /// The gamepads, gilrs's and our HID reader's as one ([`piney_controls::read`]).
+    pads: piney_controls::Pads,
     pad: Pad,
     last: Instant,
     /// Vertical blanks not yet spent on a game frame.
@@ -159,7 +158,7 @@ struct App {
     volume: piney_data::volume::Volume,
     /// Pad 0's motors (`ccPad`'s queue) and the gamepad's rumble.
     actuator: piney_input::actuator::Actuator,
-    rumble: Option<input::Rumble>,
+    rumble: Option<piney_controls::Rumble>,
     /// Ctrl held, for the console's keys; Alt, for Alt+Enter.
     ctrl: bool,
     alt: bool,
@@ -469,7 +468,7 @@ impl App {
             steps += 1;
             let mut line = String::new();
             let logging = self.record.writing().is_some();
-            let mut live = input::read(&self.keyboard, Some(&mut self.pads), logging.then_some(&mut line));
+            let mut live = piney_controls::read(&self.keyboard, Some(&mut self.pads), logging.then_some(&mut line));
             for n in self.pads.take_notes() {
                 tracing::info!("{n}");
             }
@@ -510,7 +509,7 @@ impl App {
             self.actuator.tick(rate as u16);
             if let Some(m) = self.actuator.ctrl() {
                 if self.rumble.is_none() {
-                    self.rumble = self.pads.gilrs_mut().and_then(input::Rumble::new);
+                    self.rumble = self.pads.gilrs_mut().and_then(piney_controls::Rumble::new);
                 }
                 if let Some(r) = &self.rumble {
                     r.set(m);
@@ -771,7 +770,7 @@ impl ApplicationHandler for App {
                     }
                     return;
                 }
-                self.keyboard.key(event.physical_key, input::keycap(&event), pressed);
+                self.keyboard.key(event.physical_key, piney_controls::keyboard::keycap(&event), pressed);
             }
             WindowEvent::ModifiersChanged(m) => {
                 self.ctrl = m.state().control_key();
@@ -1047,7 +1046,7 @@ fn parse_presses(s: &str) -> Result<Vec<Press>, String> {
             let buttons = if stick.is_some() || hook.is_some() {
                 Buttons::NONE
             } else {
-                input::button(&b).ok_or(format!("{p}: unknown button"))?
+                piney_controls::button(&b).ok_or(format!("{p}: unknown button"))?
             };
             Ok(Press { from, to, buttons, stick, hook })
         })
@@ -1249,7 +1248,7 @@ fn import_saves(
 }
 
 /// A pad log's first lines: the build, then the gamepads.
-fn log_header(pads: &input::Pads) -> String {
+fn log_header(pads: &piney_controls::Pads) -> String {
     format!("{}\n{}", launcher::version(), pads.describe())
 }
 
@@ -1803,7 +1802,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let event_loop = EventLoop::new().expect("event loop");
     event_loop.set_control_flow(ControlFlow::Poll);
     // The pads present at start, said in the log at once.
-    let mut pads = input::Pads::new();
+    let mut pads = piney_controls::Pads::new();
     pads.poll(Instant::now());
     for n in pads.take_notes() {
         tracing::info!("{n}");
@@ -1817,7 +1816,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         }
     }
     let audio = if mute { None } else { open_audio(&iso) };
-    let bindings = input::Bindings::of(&run);
+    let bindings = settings::keys::bindings(&run);
     let mut app = App {
         mode,
         display_offset: (0, 0),
@@ -1832,7 +1831,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         win: None,
         display: event_loop.owned_display_handle(),
         instance: None,
-        keyboard: input::Keyboard::new(bindings),
+        keyboard: piney_controls::Keyboard::new(bindings),
         pads,
         pad: Pad::default(),
         last: Instant::now(),

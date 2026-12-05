@@ -5,7 +5,8 @@
 
 use std::path::PathBuf;
 
-use piney_game::settings::{Key, Keycap, Kind, Section, Settings, TABLE, Value};
+use piney_controls::Keycap;
+use piney_game::settings::{Key, Kind, Section, Settings, TABLE, Value};
 
 pub struct Options {
     pub path: PathBuf,

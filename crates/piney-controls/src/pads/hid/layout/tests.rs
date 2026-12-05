@@ -194,7 +194,7 @@ fn not_a_pad() {
 }
 
 /// Every HID device's descriptor on this machine parses (read-only from
-/// sysfs; Linux): `cargo test -p piney-pads -- --ignored --nocapture`.
+/// sysfs; Linux): `cargo test -p piney-controls -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn every_descriptor_here_parses() {

@@ -47,7 +47,7 @@ fn a_resting_trigger_at_minus_one() {
             assert_eq!(got.key, real, "poll {i}");
         }
     }
-    assert!(notes.contains(&Note::Learnt(odd, Learnt::RestsAt(crate::reading::Axis::LeftY, -1.0))));
+    assert!(notes.contains(&Note::Learnt(odd, Learnt::RestsAt(crate::pads::reading::Axis::LeftY, -1.0))));
 }
 
 /// A real DualSense on HID and Steam's virtual Xbox pad mirroring it a few

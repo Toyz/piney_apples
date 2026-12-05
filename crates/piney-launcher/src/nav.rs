@@ -6,7 +6,7 @@
 
 use std::time::{Duration, Instant};
 
-use piney_game::input::{self, Keyboard, Pads as Source};
+use piney_controls::{Keyboard, Pads as Source};
 use piney_input::{Buttons, Raw};
 
 /// What the player asked for.
@@ -120,9 +120,9 @@ impl Repeater {
     }
 }
 
-/// The gamepads, read as the game reads them (`piney_pads`, through the
-/// game's [`input::read`]), with one difference: a press let go between two
-/// polls still counts, so a quick tap is never lost.
+/// The gamepads, read as the game reads them ([`piney_controls::read`]),
+/// with one difference: a press let go between two polls still counts, so
+/// a quick tap is never lost.
 pub struct Pads {
     source: Source,
     repeater: Repeater,
@@ -135,7 +135,7 @@ impl Pads {
     }
 
     fn held(&mut self) -> Vec<Action> {
-        let mut raw = input::read(&self.keyboard, Some(&mut self.source), None);
+        let mut raw = piney_controls::read(&self.keyboard, Some(&mut self.source), None);
         raw.buttons |= self.source.tapped();
         held(&raw)
     }

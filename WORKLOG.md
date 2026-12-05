@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-631 entries: audio 52, battle 173, build 38, content 5, decomp 39, disc 6, engine 50, format 18, iop 3, render 139, save 18, script 65, test 277, tooling 73, ui 121, video 20, volumes 116, world 198. 185 entries still have open questions - [listed below](#still-open).
+632 entries: audio 52, battle 173, build 39, content 5, decomp 39, disc 6, engine 51, format 18, iop 3, render 139, save 18, script 65, test 277, tooling 73, ui 121, video 20, volumes 116, world 198. 185 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -643,6 +643,7 @@ The [reference](docs/README.md) says what is true now.
 | 629 | [The pad log keeps only the saves of the save folder, not everything in it](worklog/0629-the-pad-log-keeps-only-the-saves-of-the-save-folder-not.md) | 2026-12-02 | save, tooling |
 | 630 | [Gamepads as one source: our own HID reading of Sony's pads, merged with gilrs, a guard against resting and frozen axes, and every pad logged at connect (issue 83)](worklog/0630-gamepads-as-one-source-our-own-hid-reading-of-sony-s-pads.md) | 2026-12-04 | engine, test |
 | 631 | [Keys for every PS2 button and stick direction, on the launcher's Settings page and in settings.toml, matched by what is printed on them (issue 83)](worklog/0631-keys-for-every-ps2-button-and-stick-direction-on-the.md) | 2026-12-04 | ui |
+| 632 | [piney-controls: the host's controls in one crate, the keyboard and the rumble moved out of piney-game beside the pads](worklog/0632-piney-controls-the-host-s-controls-in-one-crate-the.md) | 2026-12-04 | build, engine |
 
 ## Still open
 

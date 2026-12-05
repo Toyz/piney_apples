@@ -431,7 +431,7 @@ The port is a Cargo workspace under [`crates/`](crates/):
 | `piney-data` | the disc: ISO 9660, the `DATA.BIN` gzip archive, CCSF scene files - textures, palettes, models, clumps, animation playback - and the engine's generators (towns' placement tables, dungeons, fields) |
 | `piney-viewer` | every `DATA.BIN` scene textured, posed and playing, towns as their placement tables assemble them, generated dungeons and fields, with mouse, keyboard or a gamepad; `--shot` renders one to PNG without a window |
 | `piney-input` | the pad as `ccPad::Read` reads it: held, pressed, released, repeat, the stick as a direction |
-| `piney-pads` | the gamepads as one source: gilrs's pads and its own HID reading of Sony's pads (the report descriptor parsed), merged so one pad seen twice is one, through a guard that counts only movement from where a control rests |
+| `piney-controls` | the host's controls as the PS2 pad: the gamepads as one source (gilrs's pads and its own HID reading of Sony's, the report descriptor parsed, merged so one pad seen twice is one, through a guard that counts only movement from where a control rests), the keyboard through its bindings, the rumble |
 | `piney-draw` | one frame as the game hands it to the GS: primitives, model draws, run-time textures, blend and test state |
 | `piney-gs` | draws those frames as the GS does, on wgpu, in the game's 512 x 448 frame buffer |
 | `piney-game` | the game from power-on: the title with its movies and intro stream, New Game, the desktop with the game's own event scripts, the Root Towns, fields and dungeons, their cut scenes, voices and sound; modes on the game's own frame clock, pad or keyboard in, GS frames out |

@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use piney_input::Buttons;
 
-use crate::reading::{Axis, Reading};
+use crate::pads::reading::{Axis, Reading};
 
 /// Near enough the centre to be a centred axis.
 pub const SLACK: f32 = 0.25;

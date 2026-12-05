@@ -4,7 +4,7 @@
 //! bundles (zlib licence; gilrs-0.11.2/SDL_GameControllerDB), copied as it
 //! is: on Windows its `bN` is HID button usage N+1, its `aN` the Nth
 //! Generic Desktop axis in usage order and `h0` the hat switch, which is
-//! how [`crate::hid::layout`] numbers them.
+//! how [`crate::pads::hid::layout`] numbers them.
 
 pub const VENDOR: u16 = 0x054c;
 
@@ -46,7 +46,7 @@ pub fn model(vendor: u16, product: u16) -> Option<&'static Model> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mapping::{Control, Mapping, Source};
+    use crate::pads::mapping::{Control, Mapping, Source};
 
     /// Every line reads, names its own ids in its guid (bus, vendor and
     /// product little-endian, as SDL writes them), and gives every PS2

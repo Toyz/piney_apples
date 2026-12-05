@@ -1,22 +1,46 @@
 ---
-title: piney-pads, the gamepads as one source
+title: piney-controls, the host's controls as the PS2 pad
 status: partial
 volumes: all
-covers: crates/piney-pads (Pads, the HID descriptor parser and layout, the HID reader, the mapping lines, the guard, the merge, the PS2 bytes), piney_game::input (Keyboard, Bindings, read), piney_launcher::nav::Pads
-worklog: 630, 631
+covers: crates/piney-controls (pads: Pads, the HID descriptor parser and layout, the HID reader, the mapping lines, the guard, the merge, the PS2 bytes; keyboard: Keycap, Bindings, Keyboard, winit's events; read, button, Rumble), piney_game::settings::keys, piney_launcher::nav::Pads
+worklog: 630, 631, 632
 ---
 
-# piney-pads, the gamepads as one source
+# piney-controls, the host's controls as the PS2 pad
 
-The launcher and the game read every gamepad through one `Pads`
-(`crates/piney-pads`): gilrs's pads (XInput and Windows.Gaming.Input on
+`crates/piney-controls` is everything of the host's that stands in for
+the PS2 pad, for the launcher and the game: the gamepads (`pads`), the
+keyboard (`keyboard`), the two read together as one `piney_input::Raw`
+(`read`), scripted presses by name (`button`) and the pad's motors on a
+gamepad (`Rumble`, gilrs's force feedback). The PS2 side, the game's port
+of `ccPad` (`piney-input`: `Buttons`, `Raw`, the actuator), stays without
+dependencies, so no game crate pulls in gilrs, hidapi or winit;
+piney-controls depends on it, never the other way.
+
+```
+crates/piney-controls/src/
+  lib.rs              read, button, Rumble re-exported with Pads, Keyboard, Bindings, Keycap
+  read.rs             read(keyboard, pads, log) -> Raw; button(name)
+  rumble.rs           Rumble: the large and small motors as gilrs effects
+  pads/mod.rs         Pads: gilrs and HID polled, merged, described for the log
+  pads/hid/           descriptor (the parser), layout (the pad's report), reader (threads)
+  pads/guard.rs  merge.rs  mapping.rs  reading.rs  raw.rs  sony.rs
+  keyboard/mod.rs     Keyboard: the keys held, read through the bindings
+  keyboard/keycaps.rs Keycap, Named: the bindable keys, their names and labels
+  keyboard/bindings.rs Bindings (DEFAULT, from_fn, key), Bound, Dir
+  keyboard/events.rs  keycap(&winit KeyEvent), us_keycap(KeyCode)
+```
+
+## The gamepads
+
+The launcher and the game read every gamepad through one `Pads`: gilrs's pads (XInput and Windows.Gaming.Input on
 Windows, evdev on Linux, IOKit on macOS) and our own HID reading of Sony's
 pads, merged so a pad seen both ways is one, each through a guard that
 counts only movement away from where a control rests. Its output is one
 `Input` (buttons, buttons tapped since the last poll, six axes, two
 triggers); `raw::raw` makes the PS2 pad's bytes from it.
 
-## Data flow
+### Data flow
 
 ```
 gilrs events + state ----\
@@ -28,7 +52,7 @@ HID reader threads -------/                    (twins, active pad)              
 `Pads::poll(now)` is called once a frame by the game and every 20 ms by
 the launcher (while its window is in front and no game runs).
 
-## The HID path
+### The HID path
 
 Only Sony's pads are opened (`sony::MODELS`, vendor 054c):
 
@@ -94,7 +118,7 @@ trigger a button with hysteresis: pressed at >= 0.75, let go at <= 0.65
 A DualSense's stick at 128 of 0..255 is +1/128, which `raw::square_stick`
 makes byte 129: the same byte the gilrs path gives on Linux.
 
-## The guard
+### The guard
 
 `guard::Guard`, one per pad and path:
 
@@ -112,7 +136,7 @@ Each thing learnt is a log note: `pad gilrs 1: left stick y rests at
 -1.000: read from there`, `... has sat at the centre: read as centred`,
 `... buttons 0010 down when first seen: ignored until let go`.
 
-## The merge
+### The merge
 
 `merge::Merge::step` takes every pad seen this poll:
 
@@ -138,11 +162,16 @@ Each thing learnt is a log note: `pad gilrs 1: left stick y rests at
 
 ## The keyboard
 
-The game's `input::Keyboard` holds the keys down by physical key, each
-with the key it was bound as when pressed (so a release always lets go of
-what the press held). `Bindings::of(settings)` gives each PS2 button and
-each stick direction its key from the Keyboard section of
-`settings.toml` ([the launcher's page](launcher.md#settings)); a key is
+`Keyboard` holds the keys down by physical key, each with the key it was
+bound as when pressed (so a release always lets go of what the press
+held). `Bindings` give each PS2 button and each stick direction (`Bound`)
+its key: `Bindings::DEFAULT` holds the keys the game always had (arrows,
+Z X A S, Q W 1 2, C V, Enter, Backspace, I K J L; the left stick none),
+which the settings table takes as its Keyboard rows' defaults, and
+`Bindings::from_fn` builds them from anything else. The game builds them
+from the Keyboard section of `settings.toml`
+(`piney_game::settings::keys::bindings`, its `KEYS` naming each row's
+target; [the launcher's page](launcher.md#settings)). A key is
 matched by what is printed on it, winit's key without modifiers, falling
 back to its place on a US layout. A stick direction bound to a key pushes
 that stick all the way, over the pad's. The window losing the focus lets

@@ -6,7 +6,9 @@
 
 use piney_data::save::offset;
 
-use super::keys::{Keycap, Named};
+use piney_controls::keyboard::{Bindings, Keycap};
+
+use super::keys;
 
 /// The page's groups, each with its own Reset to defaults.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -355,8 +357,9 @@ const ENGLISH_JAPANESE: &[(&str, Value)] =
 const DVD: Value = Value::Float(crate::dvd::DEFAULT_SPEED);
 
 /// A key binding's row: the keyboard key for one of the pad's buttons or
-/// stick directions.
-const fn key(k: Key, name: &'static str, default: Option<Keycap>, label: &'static str, help: &'static str) -> Setting {
+/// stick directions ([`keys::KEYS`]), its default piney-controls'.
+const fn key(k: Key, name: &'static str, label: &'static str, help: &'static str) -> Setting {
+    let default = Bindings::DEFAULT.key(keys::bound(k));
     Setting::new(k, name, Section::Keyboard, Kind::Key, Value::Key(default), label, help)
 }
 
@@ -589,70 +592,28 @@ pub const TABLE: [Setting; 46] = [
         "Instant, or the loading screens stay up as long as a PS2 disc at that speed took.",
     )
     .flags(&[Flag::Optional("--dvd", "SPEED", DVD), Flag::Optional("--cdrom", "SPEED", DVD)]),
-    key(Key::KeyUp, "key_up", Some(Keycap::Named(Named::Up)), "D-pad up", "Also moves the cursor in menus."),
-    key(Key::KeyDown, "key_down", Some(Keycap::Named(Named::Down)), "D-pad down", "Also moves the cursor in menus."),
-    key(Key::KeyLeft, "key_left", Some(Keycap::Named(Named::Left)), "D-pad left", "Also moves the cursor in menus."),
-    key(
-        Key::KeyRight,
-        "key_right",
-        Some(Keycap::Named(Named::Right)),
-        "D-pad right",
-        "Also moves the cursor in menus.",
-    ),
-    key(Key::KeyCross, "key_cross", Some(Keycap::Char('z')), "Cross", "The pad's Cross button."),
-    key(Key::KeyCircle, "key_circle", Some(Keycap::Char('x')), "Circle", "The pad's Circle button."),
-    key(Key::KeySquare, "key_square", Some(Keycap::Char('a')), "Square", "The pad's Square button."),
-    key(Key::KeyTriangle, "key_triangle", Some(Keycap::Char('s')), "Triangle", "The pad's Triangle button."),
-    key(Key::KeyL1, "key_l1", Some(Keycap::Char('q')), "L1", "The left shoulder button."),
-    key(Key::KeyR1, "key_r1", Some(Keycap::Char('w')), "R1", "The right shoulder button."),
-    key(Key::KeyL2, "key_l2", Some(Keycap::Char('1')), "L2", "The left trigger."),
-    key(Key::KeyR2, "key_r2", Some(Keycap::Char('2')), "R2", "The right trigger."),
-    key(Key::KeyL3, "key_l3", Some(Keycap::Char('c')), "L3", "Pressing the left stick in."),
-    key(Key::KeyR3, "key_r3", Some(Keycap::Char('v')), "R3", "Pressing the right stick in."),
-    key(Key::KeyStart, "key_start", Some(Keycap::Named(Named::Enter)), "Start", "The pad's Start button."),
-    key(Key::KeySelect, "key_select", Some(Keycap::Named(Named::Backspace)), "Select", "The pad's Select button."),
-    key(Key::KeyLeftStickUp, "key_left_stick_up", None, "Left stick up", "Pushes the stick all the way: Kite runs."),
-    key(
-        Key::KeyLeftStickDown,
-        "key_left_stick_down",
-        None,
-        "Left stick down",
-        "Pushes the stick all the way: Kite runs.",
-    ),
-    key(
-        Key::KeyLeftStickLeft,
-        "key_left_stick_left",
-        None,
-        "Left stick left",
-        "Pushes the stick all the way: Kite runs.",
-    ),
-    key(
-        Key::KeyLeftStickRight,
-        "key_left_stick_right",
-        None,
-        "Left stick right",
-        "Pushes the stick all the way: Kite runs.",
-    ),
-    key(Key::KeyRightStickUp, "key_right_stick_up", Some(Keycap::Char('i')), "Right stick up", "Moves the camera."),
-    key(
-        Key::KeyRightStickDown,
-        "key_right_stick_down",
-        Some(Keycap::Char('k')),
-        "Right stick down",
-        "Moves the camera.",
-    ),
-    key(
-        Key::KeyRightStickLeft,
-        "key_right_stick_left",
-        Some(Keycap::Char('j')),
-        "Right stick left",
-        "Moves the camera.",
-    ),
-    key(
-        Key::KeyRightStickRight,
-        "key_right_stick_right",
-        Some(Keycap::Char('l')),
-        "Right stick right",
-        "Moves the camera.",
-    ),
+    key(Key::KeyUp, "key_up", "D-pad up", "Also moves the cursor in menus."),
+    key(Key::KeyDown, "key_down", "D-pad down", "Also moves the cursor in menus."),
+    key(Key::KeyLeft, "key_left", "D-pad left", "Also moves the cursor in menus."),
+    key(Key::KeyRight, "key_right", "D-pad right", "Also moves the cursor in menus."),
+    key(Key::KeyCross, "key_cross", "Cross", "The pad's Cross button."),
+    key(Key::KeyCircle, "key_circle", "Circle", "The pad's Circle button."),
+    key(Key::KeySquare, "key_square", "Square", "The pad's Square button."),
+    key(Key::KeyTriangle, "key_triangle", "Triangle", "The pad's Triangle button."),
+    key(Key::KeyL1, "key_l1", "L1", "The left shoulder button."),
+    key(Key::KeyR1, "key_r1", "R1", "The right shoulder button."),
+    key(Key::KeyL2, "key_l2", "L2", "The left trigger."),
+    key(Key::KeyR2, "key_r2", "R2", "The right trigger."),
+    key(Key::KeyL3, "key_l3", "L3", "Pressing the left stick in."),
+    key(Key::KeyR3, "key_r3", "R3", "Pressing the right stick in."),
+    key(Key::KeyStart, "key_start", "Start", "The pad's Start button."),
+    key(Key::KeySelect, "key_select", "Select", "The pad's Select button."),
+    key(Key::KeyLeftStickUp, "key_left_stick_up", "Left stick up", "Pushes the stick all the way: Kite runs."),
+    key(Key::KeyLeftStickDown, "key_left_stick_down", "Left stick down", "Pushes the stick all the way: Kite runs."),
+    key(Key::KeyLeftStickLeft, "key_left_stick_left", "Left stick left", "Pushes the stick all the way: Kite runs."),
+    key(Key::KeyLeftStickRight, "key_left_stick_right", "Left stick right", "Pushes the stick all the way: Kite runs."),
+    key(Key::KeyRightStickUp, "key_right_stick_up", "Right stick up", "Moves the camera."),
+    key(Key::KeyRightStickDown, "key_right_stick_down", "Right stick down", "Moves the camera."),
+    key(Key::KeyRightStickLeft, "key_right_stick_left", "Right stick left", "Moves the camera."),
+    key(Key::KeyRightStickRight, "key_right_stick_right", "Right stick right", "Moves the camera."),
 ];

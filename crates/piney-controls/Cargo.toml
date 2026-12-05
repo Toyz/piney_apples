@@ -1,0 +1,19 @@
+[package]
+name = "piney-controls"
+version = "0.1.0"
+description = "The host's controls as the PS2 pad: the gamepads as one source (gilrs, and our own HID reader for Sony pads, merged, with a guard against axes resting off centre), the keyboard through its bindings, and the rumble."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+piney-input.workspace = true
+gilrs = "0.11.2"
+# The HID transport only: enumeration, the report descriptor, input reports.
+# What the reports mean is ours (crate::pads::hid).
+hidapi = { version = "2.6.7", features = ["macos-shared-device"] }
+# Key events only (the keyboard's translation); the window is the game's.
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen", "wayland-csd-adwaita-notitle"] }
+
+[lints]
+workspace = true

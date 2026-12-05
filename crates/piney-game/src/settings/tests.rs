@@ -361,7 +361,7 @@ fn key_bindings_round_trip() {
     assert!(text.contains("key_square = \"none\"\n"), "{text}");
     assert!(text.contains("key_left_stick_up = \"slash\"\n"), "{text}");
     let back = Settings::load(&path).unwrap();
-    assert_eq!(back.get(Key::KeyCross), Value::Key(Some(Keycap::Named(keys::Named::Space))));
+    assert_eq!(back.get(Key::KeyCross), Value::Key(Some(Keycap::Named(piney_controls::keyboard::Named::Space))));
     assert_eq!(back.get(Key::KeySquare), Value::Key(None));
     assert_eq!(back.get(Key::KeyLeftStickUp), Value::Key(Some(Keycap::Char('/'))));
     assert_eq!(back.get(Key::KeyCircle), Key::KeyCircle.setting().default);

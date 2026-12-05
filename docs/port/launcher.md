@@ -2,7 +2,7 @@
 title: piney-apples, the player's launcher
 status: solid
 volumes: all
-covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::input's key bindings, piney-pads as the launcher reads it, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
+covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
 worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631
 ---
 
@@ -243,7 +243,7 @@ paths in `motif.rs`), the pad's focus rim, the main button.
   `/run/media` (two folders down) are listed, each added with A. The save
   folder can only be reset there.
 - **Pad and keys** (`nav.rs`): the gamepads are read through
-  `piney-pads` ([its page](pads.md)), the game's own reading, every 20 ms
+  `piney-controls` ([its page](controls.md)), the game's own reading, every 20 ms
   while the window is in front and no game runs; a button pressed and let
   go between two reads still counts. Each pad's connect line, and what its
   guard learns, go to the launcher's log at INFO. The D-pad or the left stick (past
@@ -417,7 +417,7 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `key_left_stick_up` ... `_right` | Keyboard | a key, or `none` | `none` | |
 | `key_right_stick_up`, `_down`, `_left`, `_right` | Keyboard | a key, or `none` | `i`, `k`, `j`, `l` | |
 
-**A key** (`settings::keys::Keycap`) is written by its name, quoted: a
+**A key** (`piney_controls::Keycap`) is written by its name, quoted: a
 letter `a` to `z`, a digit, a mark by its word (`minus`, `equal`,
 `bracketleft`, `bracketright`, `backslash`, `semicolon`, `quote`,
 `comma`, `period`, `slash`), or one of `space`, `enter`, `backspace`,

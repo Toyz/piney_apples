@@ -29,7 +29,7 @@ pub struct Facts {
     pub discs: Vec<String>,
     /// The save folder the game plays with.
     pub saves: String,
-    /// Every gamepad the launcher sees, one per line (`piney_pads`).
+    /// Every gamepad the launcher sees, one per line (`piney_controls`).
     pub pads: Vec<String>,
     /// The newest log's name and last lines.
     pub log_name: String,

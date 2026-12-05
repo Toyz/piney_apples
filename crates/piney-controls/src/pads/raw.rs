@@ -3,7 +3,7 @@
 
 use piney_input::{Buttons, Raw};
 
-use crate::guard::Input;
+use crate::pads::guard::Input;
 
 /// A modern stick as a DualShock 2 reports it. A DualShock 2's pots
 /// saturate before its round gate, so a full push in any direction reads at

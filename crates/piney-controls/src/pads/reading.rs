@@ -5,8 +5,8 @@
 
 use piney_input::Buttons;
 
-use crate::hid::layout::{Layout, State};
-use crate::mapping::{Control, Half, Mapping, Source};
+use crate::pads::hid::layout::{Layout, State};
+use crate::pads::mapping::{Control, Half, Mapping, Source};
 
 /// The axes a reading carries, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -187,12 +187,12 @@ mod tests {
     /// buttons) through the PS5 line: the DualShock 2's bytes.
     #[test]
     fn a_report_as_the_ps2_reads_it() {
-        use crate::hid::descriptor::Descriptor;
-        use crate::hid::testpad::{pad_descriptor, pad_report};
+        use crate::pads::hid::descriptor::Descriptor;
+        use crate::pads::hid::testpad::{pad_descriptor, pad_report};
         let layout = Layout::of(&Descriptor::parse(&pad_descriptor()).unwrap()).unwrap();
-        let ps5 = crate::sony::model(crate::sony::VENDOR, 0x0ce6).unwrap();
+        let ps5 = crate::pads::sony::model(crate::pads::sony::VENDOR, 0x0ce6).unwrap();
         let mut d = Decoder::new(layout, Mapping::parse(ps5.line).unwrap());
-        let input = |r: Reading| crate::guard::Input {
+        let input = |r: Reading| crate::pads::guard::Input {
             buttons: r.buttons,
             tapped: r.tapped,
             axes: r.axes.map(|a| a.unwrap_or(0.0)),
@@ -201,16 +201,16 @@ mod tests {
         // Left stick full left and down, right stick a little up; button 2
         // (Cross) and 14 (no PS2 button); R2 at 200 of 255.
         let r = d.read(&pad_report([0, 255, 128, 64], 8, 0b10_0000_0000_0010, [0, 200])).unwrap();
-        let raw = crate::raw::raw(&input(r));
+        let raw = crate::pads::raw::raw(&input(r));
         assert_eq!(raw.buttons, Buttons::CROSS | Buttons::R2);
         assert_eq!((raw.lx, raw.ly, raw.rx, raw.ry), (1, 255, 128, 65));
         // gilrs's 0 is 127; 128, a stick at rest, is 1/128 off on both
         // axes, which the square takes to 129: as the gilrs path reads it.
         let r = d.read(&pad_report([127; 4], 8, 0, [0, 0])).unwrap();
-        let raw = crate::raw::raw(&input(r));
+        let raw = crate::pads::raw::raw(&input(r));
         assert_eq!((raw.buttons, raw.lx, raw.ly, raw.rx, raw.ry), (Buttons::NONE, 128, 128, 128, 128));
         let r = d.read(&pad_report([128; 4], 8, 0, [0, 0])).unwrap();
-        let raw = crate::raw::raw(&input(r));
+        let raw = crate::pads::raw::raw(&input(r));
         assert_eq!((raw.lx, raw.ly, raw.rx, raw.ry), (129, 129, 129, 129));
         // The hat north-east; Square, Triangle, L1, R1, Create, Options, L3, R3.
         let r = d.read(&pad_report([128; 4], 1, 0b1111_0011_1001, [0, 0])).unwrap();
@@ -222,10 +222,10 @@ mod tests {
     /// back under 0.65, as gilrs has it.
     #[test]
     fn the_triggers_thresholds() {
-        use crate::hid::descriptor::Descriptor;
-        use crate::hid::testpad::{pad_descriptor, pad_report};
+        use crate::pads::hid::descriptor::Descriptor;
+        use crate::pads::hid::testpad::{pad_descriptor, pad_report};
         let layout = Layout::of(&Descriptor::parse(&pad_descriptor()).unwrap()).unwrap();
-        let ps5 = crate::sony::model(crate::sony::VENDOR, 0x0ce6).unwrap();
+        let ps5 = crate::pads::sony::model(crate::pads::sony::VENDOR, 0x0ce6).unwrap();
         let mut d = Decoder::new(layout, Mapping::parse(ps5.line).unwrap());
         let l2 = |d: &mut Decoder, v: u8| d.read(&pad_report([128; 4], 8, 0, [v, 0])).unwrap().buttons;
         assert_eq!(l2(&mut d, 180), Buttons::NONE, "0.706: not yet");

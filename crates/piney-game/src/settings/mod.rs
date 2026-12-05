@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use piney_data::save::SaveData;
 
-pub use keys::Keycap;
+use piney_controls::keyboard::Keycap;
 pub use table::{Control, Key, Kind, Section, Setting, TABLE, Value};
 
 /// The Steam Deck's Game Mode (gamescope): the window fills the screen

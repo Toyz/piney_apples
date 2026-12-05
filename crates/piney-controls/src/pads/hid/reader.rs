@@ -14,9 +14,9 @@ use piney_input::Buttons;
 
 use super::descriptor::Descriptor;
 use super::layout::Layout;
-use crate::mapping::Mapping;
-use crate::reading::{Decoder, Reading};
-use crate::sony;
+use crate::pads::mapping::Mapping;
+use crate::pads::reading::{Decoder, Reading};
+use crate::pads::sony;
 
 /// How often the devices are listed again.
 const LOOK: Duration = Duration::from_secs(1);

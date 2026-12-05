@@ -11,7 +11,8 @@ use gpui::{
     AnyElement, ClickEvent, Context, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, SharedString, div,
     prelude::*, px,
 };
-use piney_game::settings::{Control, Key, Keycap, Kind, Section, Setting, Value};
+use piney_controls::Keycap;
+use piney_game::settings::{Control, Key, Kind, Section, Setting, Value};
 
 use super::{Block, Focus, Launcher, Look, Target, Tone, banner, panel, widgets};
 use crate::found::game_mode;

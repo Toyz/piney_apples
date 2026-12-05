@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 
 use piney_input::Buttons;
 
-use crate::guard::{Guard, Input, Learnt};
-use crate::reading::Reading;
+use crate::pads::guard::{Guard, Input, Learnt};
+use crate::pads::reading::Reading;
 
 /// How long a pad has to follow another's input to count as moving with it.
 pub const FOLLOW: Duration = Duration::from_millis(100);
