@@ -320,6 +320,12 @@ mod tests {
             }
             let Some(h) = hid.iter().find(|h| h.reading.is_some()) else { continue };
             let Some(g) = gilrs.iter().find(|s| s.ids == Some((h.vendor, h.product))) else { continue };
+            // gilrs knows a stick's place only from its first event (none at
+            // connect), so until every stick axis has moved it reads centre
+            // where HID reads the true rest: no comparison until then.
+            if g.reading.axes[..4].iter().any(Option::is_none) {
+                continue;
+            }
             let pair = (raw::raw(&unguarded(&g.reading)), raw::raw(&unguarded(&h.reading.expect("found"))));
             if last == Some(pair) {
                 still += 1;
