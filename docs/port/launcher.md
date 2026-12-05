@@ -31,7 +31,9 @@ piney-apples --build-job DIR DISCS...  build mode, the window's own (not in --he
   `--play --game <data>/game [--volume N] --card <save folder>`. A row's
   Play names its volume. **Play .hack//**, offered when two or more
   volumes are ready, names none, so the game opens its own four-part
-  selector (`piney-game`'s launcher mode). The program is
+  selector (`piney-game`'s launcher mode). Either way the game takes
+  every disc of the build as a source of tables (the card's saves are
+  listed from each disc had: worklog 637). The program is
   `std::env::current_exe()`, or in an AppImage the `.AppImage` file
   (`$APPIMAGE`), which mounts itself again for the game. Its stdout and
   stderr go to a new log file, so a panic is kept too. On Windows the

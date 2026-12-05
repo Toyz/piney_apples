@@ -151,6 +151,12 @@ pub fn use_disc(v: Volume, disc: PathBuf) {
     DISCS.lock().unwrap()[v as usize] = Some(disc);
 }
 
+/// Whether volume `v`'s tables can be had: its disc registered, or the
+/// tools' copy there.
+pub fn has_tables(v: Volume) -> bool {
+    DISCS.lock().unwrap()[v as usize].is_some() || work_tables(v).is_dir()
+}
+
 /// The repository's `work/` (this crate is `crates/piney-data`).
 fn work() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work")

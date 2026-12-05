@@ -255,17 +255,22 @@ impl MemoryCard for FilesCard {
     }
 }
 
-/// The four volumes' save directories, as their discs name them.
+/// The volumes whose tables can be had (a build of one disc has one).
+fn had() -> impl Iterator<Item = Volume> {
+    Volume::ALL.into_iter().filter(|&v| piney_data::store::has_tables(v))
+}
+
+/// The save directories of the volumes whose discs are had.
 fn dothack_dirs() -> Vec<&'static str> {
-    Volume::ALL.iter().map(|&v| own_dir_name(v)).collect()
+    had().map(own_dir_name).collect()
 }
 
 /// The files of the card at `card` the games read and write, by their path
-/// under it: each save directory any disc names (`mcDirName`, volumes 1-4)
+/// under it: each save directory a disc had names (`mcDirName`, volumes 1-4)
 /// with its index and its slots, where they exist. Nothing else in the
 /// folder is the games', however much a player keeps there.
 pub fn save_files(card: &Path) -> Vec<PathBuf> {
-    let mut dirs: Vec<&str> = Volume::ALL.iter().flat_map(|&v| (1..=4).map(move |n| dir_name(v, n))).collect();
+    let mut dirs: Vec<&str> = had().flat_map(|v| (1..=4).map(move |n| dir_name(v, n))).collect();
     dirs.sort_unstable();
     dirs.dedup();
     dirs.into_iter()
@@ -503,6 +508,19 @@ mod tests {
         assert_eq!(PortState::from_code(5), None);
         assert_eq!(slot_file_name(0), "dhdata01");
         assert_eq!(slot_file_name(11), "dhdata12");
+    }
+
+    /// A disc names its own save directory as every later disc does
+    /// (Infection's names for the later ones are placeholders), so the
+    /// discs had name every save the volumes played can read.
+    #[test]
+    fn later_discs_name_each_save_directory_alike() {
+        assert_eq!(dir_name(Volume::Inf, 2), "BASLUS-00001DOTHACK");
+        for v in Volume::ALL {
+            for w in Volume::ALL.into_iter().filter(|&w| w >= v) {
+                assert_eq!(dir_name(w, v.number()), own_dir_name(v), "{w} on {v}");
+            }
+        }
     }
 
     #[test]

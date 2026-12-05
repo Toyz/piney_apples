@@ -1448,6 +1448,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     }
     // A build of the discs (piney-build): which disc, or the launcher.
     let mut launch: Option<(PathBuf, launcher::Discs)> = None;
+    let mut built: Vec<PathBuf> = Vec::new();
     let build = match &game {
         Some(dir) => Some(dir.clone()),
         None if !iso_given => piney_data::home::build().filter(|d| !piney_data::pack::volumes_in(d).is_empty()),
@@ -1463,6 +1464,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             tracing::error!("{}: no build there (piney-build makes one)", dir.display());
             return ExitCode::from(1);
         }
+        built = found.iter().map(|(_, p)| p.clone()).collect();
         let mut discs: launcher::Discs = Default::default();
         for (v, path) in &found {
             discs[*v as usize] = Some(path.clone());
@@ -1505,11 +1507,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     }
     // The port's data from the disc (`plans/build-data.md`): a disc image's
     // made once into the port's folder, while the executable can still be
-    // read; a build's discs hold their own.
-    let playing: Vec<PathBuf> = match &launch {
-        Some((_, discs)) => discs.iter().flatten().cloned().collect(),
-        None => vec![iso.clone()],
-    };
+    // read; a build's discs hold their own. A build's every disc, though one
+    // volume plays: the card's saves are listed by each volume's tables.
+    let playing: Vec<PathBuf> = if built.is_empty() { vec![iso.clone()] } else { built };
     // Every disc named first: a later volume's data is made with
     // Infection's beside it, whichever comes first or has its data.
     for path in &playing {
