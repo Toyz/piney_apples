@@ -3,7 +3,7 @@ title: piney-controls, the host's controls as the PS2 pad
 status: partial
 volumes: all
 covers: crates/piney-controls (pads: Pads, the HID descriptor parser and layout, the HID reader, the mapping lines, the guard, the merge, the PS2 bytes; keyboard: Keycap, Bindings, Keyboard, winit's events; read, button, Rumble; tuning; mouse), piney_game::settings::tuning, piney_game::settings::keys, piney_launcher::nav::Pads
-worklog: 630, 631, 632, 633
+worklog: 630, 631, 632, 633, 635
 ---
 
 # piney-controls, the host's controls as the PS2 pad
@@ -124,14 +124,23 @@ makes byte 129: the same byte the gilrs path gives on Linux.
 
 `guard::Guard`, one per pad and path:
 
-- An axis's rest is the first value its pad reports for it. Within 0.9 of
-  the centre it is a centred axis and reads as it is. At an end (|v| >=
-  0.9: a trigger at -1 under a wrong mapping, a virtual pad's stale stick)
-  it reads as its distance from that end, clamped; within 0.25 of the
-  centre it reads as it is (so a stick whose first report was a push does
-  not pull the other way), and after 1 s there it becomes a centred axis.
-- gilrs reports 0 for an axis it has no event for; an axis counts as
-  reported once it has an event or a non-zero value.
+- An axis's rest is what it holds when the guard first sees the pad: a
+  gilrs pad when it is listed, a HID pad with its first report (it joins
+  the merge only then). Within 0.9 of the centre it is a centred axis and
+  reads as it is. At an end (|v| >= 0.9: a trigger at -1 under a wrong
+  mapping, a virtual pad's stale stick) it reads as its distance from
+  that end, clamped; within 0.25 of the centre it reads as it is (so a
+  stick whose first report was a push does not pull the other way), and
+  after 1 s there it becomes a centred axis.
+- An axis not reported then is centred, and its first value later is a
+  move, read as it is. gilrs reports 0 for an axis it has no event for
+  (an axis counts as reported once it has an event or a non-zero value),
+  so through gilrs every axis of a pad at rest is unreported at connect,
+  and its first event is the player's. Learning that event as the rest
+  once swallowed a DualSense's first D-pad press and the D-pad for some
+  seconds after, and let the HID twin take over (worklog 635).
+- A hat (the D-pad as two axes) is centred whatever it holds: switches do
+  not drift.
 - Buttons down when a pad is first seen are ignored until let go.
 
 Each thing learnt is a log note: `pad gilrs 1: left stick y rests at

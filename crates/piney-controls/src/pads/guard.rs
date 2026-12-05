@@ -1,11 +1,11 @@
 //! The runaway-input guard: only movement away from where a control rests
-//! is input. An axis's rest is the first value its pad reports for it: a
-//! value near the centre is a centred axis, read as it is (the game's
-//! bytes unchanged); one at an end (a trigger at -1 under a wrong mapping, a
-//! virtual pad's stale stick) is read from there, until it has sat near the
-//! centre for [`SETTLE`]. A button down when its pad is first seen counts
-//! once it has been let go. So no pad can hold a direction it was never
-//! moved to.
+//! is input. An axis's rest is what it holds when its pad is first seen:
+//! near the centre, or not reported (gilrs knows an axis only from its
+//! first event, a move), it is centred and read as it is; at an end (a
+//! trigger at -1 under a wrong mapping, a virtual pad's stale stick) it is
+//! read from there until it has sat near the centre for [`SETTLE`]. A hat
+//! is switches, which cannot drift: always centred. A button down when its
+//! pad is first seen counts once it has been let go.
 
 use std::time::{Duration, Instant};
 
@@ -23,8 +23,6 @@ pub const SETTLE: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Rest {
-    /// Not reported yet.
-    Unknown,
     Centre,
     /// At an end; since when it has sat near the centre, if it has.
     End {
@@ -70,7 +68,7 @@ pub struct Guard {
 
 impl Default for Guard {
     fn default() -> Guard {
-        Guard { rest: [Rest::Unknown; 6], masked: Buttons::NONE, seen: false }
+        Guard { rest: [Rest::Centre; 6], masked: Buttons::NONE, seen: false }
     }
 }
 
@@ -83,18 +81,18 @@ impl Guard {
             if !r.buttons.is_empty() {
                 learnt.push(Learnt::HeldAtStart(r.buttons));
             }
+            for (axis, (rest, v)) in Axis::ALL.into_iter().zip(self.rest.iter_mut().zip(r.axes)) {
+                if let Some(at) = v.filter(|v| v.abs() >= END && !axis.is_hat()) {
+                    *rest = Rest::End { at, centred: None };
+                    learnt.push(Learnt::RestsAt(axis, at));
+                }
+            }
         }
         self.masked = self.masked & r.buttons;
         let mut axes = [0.0; 6];
         for (i, axis) in Axis::ALL.into_iter().enumerate() {
             let Some(v) = r.axes[i] else { continue };
             let rest = &mut self.rest[i];
-            if *rest == Rest::Unknown {
-                *rest = if v.abs() >= END { Rest::End { at: v, centred: None } } else { Rest::Centre };
-                if let Rest::End { at, .. } = *rest {
-                    learnt.push(Learnt::RestsAt(axis, at));
-                }
-            }
             // Near the centre an axis reads as it is, whatever its rest: a
             // stick whose first report was a push does not pull the other
             // way once let go.
@@ -113,7 +111,7 @@ impl Guard {
                     };
                     v
                 }
-                Rest::Unknown | Rest::Centre => v,
+                Rest::Centre => v,
             };
         }
         Input { buttons: r.buttons & !self.masked, tapped: r.tapped & !self.masked, axes, triggers: r.triggers }
@@ -176,6 +174,48 @@ mod tests {
         assert_eq!(g.apply(&x(0.0), at(2000), &mut learnt).axes[0], 0.0);
         assert_eq!(g.apply(&x(1.0), at(2100), &mut learnt).axes[0], 1.0);
         assert_eq!(learnt, [Learnt::RestsAt(Axis::LeftX, 1.0), Learnt::Centred(Axis::LeftX)]);
+    }
+
+    /// The DualSense through gilrs (a user's log): no axis is known at
+    /// connect, and the D-pad's first press is the hat's first value. It is
+    /// a press at once, each way, and the guard learns nothing.
+    #[test]
+    fn a_hat_first_reported_by_a_press() {
+        let t0 = Instant::now();
+        let at = |ms| t0 + Duration::from_millis(ms);
+        let mut g = Guard::default();
+        let mut learnt = Vec::new();
+        let hat = |x, y| reading(Buttons::NONE, [None, None, None, None, x, y]);
+        assert_eq!(g.apply(&hat(None, None), at(0), &mut learnt).axes[4..], [0.0, 0.0]);
+        assert_eq!(g.apply(&hat(Some(-1.0), None), at(2000), &mut learnt).axes[4..], [-1.0, 0.0]);
+        assert_eq!(g.apply(&hat(Some(0.0), None), at(2100), &mut learnt).axes[4..], [0.0, 0.0]);
+        assert_eq!(g.apply(&hat(Some(0.0), Some(1.0)), at(5000), &mut learnt).axes[4..], [0.0, 1.0]);
+        assert_eq!(g.apply(&hat(Some(-1.0), Some(1.0)), at(5100), &mut learnt).axes[4..], [-1.0, 1.0]);
+        assert!(learnt.is_empty());
+    }
+
+    /// A hat held at connect is a press too: switches do not drift.
+    #[test]
+    fn a_hat_never_rests_at_an_end() {
+        let now = Instant::now();
+        let mut g = Guard::default();
+        let mut learnt = Vec::new();
+        let r = reading(Buttons::NONE, [None, None, None, None, Some(1.0), Some(-1.0)]);
+        assert_eq!(g.apply(&r, now, &mut learnt).axes[4..], [1.0, -1.0]);
+        assert!(learnt.is_empty());
+    }
+
+    /// A stick unreported at connect: its first value, at an end, is a push.
+    #[test]
+    fn a_stick_first_reported_after_connect() {
+        let now = Instant::now();
+        let mut g = Guard::default();
+        let mut learnt = Vec::new();
+        let x = |v| reading(Buttons::NONE, [v, None, None, None, None, None]);
+        assert_eq!(g.apply(&x(None), now, &mut learnt).axes[0], 0.0);
+        assert_eq!(g.apply(&x(Some(1.0)), now, &mut learnt).axes[0], 1.0);
+        assert_eq!(g.apply(&x(Some(0.0)), now, &mut learnt).axes[0], 0.0);
+        assert!(learnt.is_empty());
     }
 
     /// A button down at first sight (a stale state, a press carried in from

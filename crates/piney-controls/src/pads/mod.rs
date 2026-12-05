@@ -100,11 +100,15 @@ impl Pads {
         let mut seen = self.gilrs_seen();
         if let Some(hid) = &self.hid {
             self.notes.extend(hid.notes());
-            seen.extend(hid.pads().into_iter().map(|p| Seen {
-                key: PadKey::Hid(p.id),
-                ids: Some((p.vendor, p.product)),
-                known: true,
-                reading: p.reading.unwrap_or_default(),
+            // A HID pad joins with its first report, which is what it held
+            // at connect: the guard learns its rests from that.
+            seen.extend(hid.pads().into_iter().filter_map(|p| {
+                Some(Seen {
+                    key: PadKey::Hid(p.id),
+                    ids: Some((p.vendor, p.product)),
+                    known: true,
+                    reading: p.reading?,
+                })
             }));
         }
         let mut notes = Vec::new();
@@ -237,7 +241,7 @@ fn axes_now(axes: &[Option<f32>; 6]) -> String {
     Axis::ALL
         .iter()
         .zip(axes)
-        .filter(|(a, _)| !matches!(a, Axis::HatX | Axis::HatY))
+        .filter(|(a, _)| !a.is_hat())
         .map(|(a, v)| match v {
             Some(v) => format!("{} {v:+.3}", a.name()),
             None => format!("{} not reported", a.name()),

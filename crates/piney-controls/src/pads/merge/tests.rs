@@ -166,3 +166,35 @@ fn an_unmapped_twin_gives_way_to_hid() {
         assert_eq!(step(&mut m, &mut c, &seen).unwrap().key, h);
     }
 }
+
+/// The DualSense on both paths (a user's log): gilrs knows no axis until
+/// its first event, so the D-pad's first press is the hat's first value.
+/// gilrs follows the press as HID does, and stays the one read.
+#[test]
+fn a_first_dpad_press_keeps_the_twin() {
+    let (mut m, mut c) = (Merge::default(), Clock::new());
+    let g = PadKey::Gilrs(0);
+    let h = PadKey::Hid(0);
+    let gilrs = |hat: Option<f32>| {
+        let axes = [None, None, None, None, hat, None];
+        Seen { key: g, ids: Some(SONY), known: true, reading: Reading { axes, ..Reading::default() } }
+    };
+    let hid = |hat: f32| {
+        let axes = [Some(0.0), Some(0.0), Some(0.0), Some(0.0), Some(hat), Some(0.0)];
+        Seen { key: h, ids: Some(SONY), known: true, reading: Reading { axes, ..Reading::default() } }
+    };
+    let mut notes = Vec::new();
+    for i in 0..60 {
+        let (gh, hh) = match i {
+            0..20 => (None, 0.0),
+            20..40 => (Some(-1.0), -1.0),
+            _ => (Some(0.0), 0.0),
+        };
+        let chosen = m.step(&[gilrs(gh), hid(hh)], c.tick(), &mut notes).unwrap();
+        assert_eq!(chosen.key, g, "poll {i}");
+        if (20..40).contains(&i) {
+            assert_eq!(chosen.input.axes[4], -1.0, "poll {i}: the press is read");
+        }
+    }
+    assert!(!notes.iter().any(|n| matches!(n, Note::TookOver { .. } | Note::Learnt(..))), "{notes:?}");
+}

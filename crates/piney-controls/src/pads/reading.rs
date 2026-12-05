@@ -23,6 +23,11 @@ pub enum Axis {
 impl Axis {
     pub const ALL: [Axis; 6] = [Axis::LeftX, Axis::LeftY, Axis::RightX, Axis::RightY, Axis::HatX, Axis::HatY];
 
+    /// Whether it is a hat's: switches, not a travel.
+    pub fn is_hat(self) -> bool {
+        matches!(self, Axis::HatX | Axis::HatY)
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Axis::LeftX => "left stick x",
