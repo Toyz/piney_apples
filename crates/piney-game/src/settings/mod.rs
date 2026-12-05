@@ -10,6 +10,7 @@
 pub mod cli;
 pub mod keys;
 pub mod table;
+pub mod tuning;
 mod values;
 
 use std::path::{Path, PathBuf};

@@ -47,7 +47,7 @@ use piney_data::iso::Iso;
 use piney_gs::{Assets, Gs, Pcrtc, Presenter};
 use piney_input::{Buttons, Pad, Raw};
 use winit::application::ApplicationHandler;
-use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, OwnedDisplayHandle};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
@@ -136,6 +136,12 @@ struct App {
     keyboard: piney_controls::Keyboard,
     /// The gamepads, gilrs's and our HID reader's as one ([`piney_controls::read`]).
     pads: piney_controls::Pads,
+    /// The mouse as the camera, and the player's sensitivity settings.
+    mouse_camera: piney_controls::MouseCamera,
+    tuning: piney_controls::Tuning,
+    /// The window has the keys and the pointer; the pointer is held.
+    focused: bool,
+    pointer_held: bool,
     pad: Pad,
     last: Instant,
     /// Vertical blanks not yet spent on a game frame.
@@ -263,11 +269,40 @@ impl App {
         }
     }
 
-    /// The window as fullscreen says, the pointer shown with the console.
+    /// The window as fullscreen says, the pointer shown with the console
+    /// and hidden while the mouse camera holds it.
     fn show_fullscreen(&self) {
         if let Some(w) = &self.win {
             fullscreen::set(&w.window, self.screen.fullscreen, self.console.open);
+            if self.pointer_held {
+                w.window.set_cursor_visible(false);
+            }
         }
+    }
+
+    /// The pointer held for the mouse camera, or let go, as its moment
+    /// says (`MouseCamera::wants_pointer`): checked each tick, so the
+    /// console, the quit prompt and another window always get it back.
+    fn hold_pointer(&mut self) {
+        let want = self.mouse_camera.wants_pointer(self.focused, self.console.open, self.quit.is_some());
+        if want == self.pointer_held {
+            return;
+        }
+        let Some(w) = &self.win else { return };
+        match piney_controls::mouse::hold_pointer(&w.window, want) {
+            Ok(()) => self.pointer_held = want,
+            // Not held: the camera still reads the raw motion; the
+            // pointer stays where the system lets it.
+            Err(e) if want => {
+                tracing::warn!("mouse camera: the pointer could not be held: {e}");
+                self.pointer_held = true;
+            }
+            Err(_) => self.pointer_held = false,
+        }
+        if !self.pointer_held {
+            self.mouse_camera.release();
+        }
+        self.show_fullscreen();
     }
 
     /// F11 or Alt+Enter: fullscreen switched, and kept for the next run.
@@ -468,7 +503,13 @@ impl App {
             steps += 1;
             let mut line = String::new();
             let logging = self.record.writing().is_some();
-            let mut live = piney_controls::read(&self.keyboard, Some(&mut self.pads), logging.then_some(&mut line));
+            let mut live = piney_controls::read(
+                &self.keyboard,
+                Some(&mut self.pads),
+                Some(&mut self.mouse_camera),
+                &self.tuning,
+                logging.then_some(&mut line),
+            );
             for n in self.pads.take_notes() {
                 tracing::info!("{n}");
             }
@@ -776,11 +817,15 @@ impl ApplicationHandler for App {
                 self.ctrl = m.state().control_key();
                 self.alt = m.state().alt_key();
             }
-            // A modifier let go elsewhere is not held here.
+            // A modifier let go elsewhere is not held here, and the
+            // pointer goes back (`hold_pointer`).
             WindowEvent::Focused(false) => {
                 self.ctrl = false;
                 self.alt = false;
+                self.focused = false;
+                self.hold_pointer();
             }
+            WindowEvent::Focused(true) => self.focused = true,
             // The console's scroll bar: the wheel, the thumb dragged, a page
             // by a click on the track.
             WindowEvent::CursorMoved { position, .. } => {
@@ -801,6 +846,7 @@ impl ApplicationHandler for App {
             WindowEvent::RedrawRequested => {
                 self.renew_lost_device();
                 self.tick();
+                self.hold_pointer();
                 self.present();
                 self.presented = Instant::now();
                 if self.exit {
@@ -808,6 +854,16 @@ impl ApplicationHandler for App {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// The mouse's raw motion, for the mouse camera while it holds the
+    /// pointer.
+    fn device_event(&mut self, _event_loop: &ActiveEventLoop, _id: DeviceId, event: DeviceEvent) {
+        if let DeviceEvent::MouseMotion { delta: (dx, dy) } = event
+            && self.pointer_held
+        {
+            self.mouse_camera.motion(dx, dy);
         }
     }
 
@@ -1817,6 +1873,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     }
     let audio = if mute { None } else { open_audio(&iso) };
     let bindings = settings::keys::bindings(&run);
+    let (tuning, mouse_camera) = (settings::tuning::tuning(&run), settings::tuning::mouse(&run));
     let mut app = App {
         mode,
         display_offset: (0, 0),
@@ -1833,6 +1890,10 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         instance: None,
         keyboard: piney_controls::Keyboard::new(bindings),
         pads,
+        mouse_camera,
+        tuning,
+        focused: true,
+        pointer_held: false,
         pad: Pad::default(),
         last: Instant::now(),
         vblanks: 0.0,

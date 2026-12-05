@@ -62,6 +62,13 @@ pub enum Key {
     Vibration,
     ControllerType,
     FieldCamera,
+    LeftStickSensitivity,
+    LeftStickDeadzone,
+    RightStickSensitivity,
+    RightStickDeadzone,
+    MouseCamera,
+    MouseSensitivity,
+    MouseInvertY,
     MovieText,
     DataDrainMovie,
     TownMap,
@@ -86,10 +93,12 @@ pub enum Key {
     KeyLeftStickDown,
     KeyLeftStickLeft,
     KeyLeftStickRight,
+    KeyLeftStickStrength,
     KeyRightStickUp,
     KeyRightStickDown,
     KeyRightStickLeft,
     KeyRightStickRight,
+    KeyRightStickStrength,
 }
 
 impl Key {
@@ -348,6 +357,12 @@ impl Setting {
 use Kind::{Choice, Float, Int, Switch, Volume};
 use Value::{Bool, Int as I};
 
+/// The sticks' sensitivity, dead zone and how far their keys push them,
+/// as shares of the pad as it is.
+const SENSITIVITY: Kind = Float { min: 0.25, max: 2.0, step: 0.05, show: Show::Percent };
+const DEADZONE: Kind = Float { min: 0.0, max: 0.5, step: 0.05, show: Show::Percent };
+const KEY_PUSH: Kind = Float { min: 0.1, max: 1.0, step: 0.05, show: Show::Percent };
+
 const ON: Value = Bool(true);
 const OFF: Value = Bool(false);
 const WINDOW: Kind = Int { min: 320, max: 16384, step: 1, show: Show::Plain };
@@ -364,7 +379,7 @@ const fn key(k: Key, name: &'static str, label: &'static str, help: &'static str
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 46] = [
+pub const TABLE: [Setting; 55] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -536,6 +551,69 @@ pub const TABLE: [Setting; 46] = [
         "Behind Kite, or through his eyes. L2 switches it in the game.",
     )
     .saved(offset::CAMERA_MODE, Width::Byte),
+    Setting::new(
+        Key::LeftStickSensitivity,
+        "left_stick_sensitivity",
+        Section::Controls,
+        SENSITIVITY,
+        Value::Float(1.0),
+        "Left stick sensitivity",
+        "How far a push of the stick goes: all the way Kite runs, part-way he walks. 100% is the pad as it is.",
+    ),
+    Setting::new(
+        Key::LeftStickDeadzone,
+        "left_stick_deadzone",
+        Section::Controls,
+        DEADZONE,
+        Value::Float(0.0),
+        "Left stick dead zone",
+        "How far the stick moves before it counts, for a stick that drifts at rest. 0% counts every move.",
+    ),
+    Setting::new(
+        Key::RightStickSensitivity,
+        "right_stick_sensitivity",
+        Section::Controls,
+        SENSITIVITY,
+        Value::Float(1.0),
+        "Right stick sensitivity",
+        "How fast the camera turns for a push of the stick. 100% is the pad as it is.",
+    ),
+    Setting::new(
+        Key::RightStickDeadzone,
+        "right_stick_deadzone",
+        Section::Controls,
+        DEADZONE,
+        Value::Float(0.0),
+        "Right stick dead zone",
+        "How far the stick moves before the camera turns. 0% counts every move.",
+    ),
+    Setting::new(
+        Key::MouseCamera,
+        "mouse_camera",
+        Section::Controls,
+        Switch,
+        OFF,
+        "Mouse camera",
+        "The mouse turns the camera (as the right stick). The pointer is held while the game has the window, and let go for the console, the quit prompt or another window.",
+    ),
+    Setting::new(
+        Key::MouseSensitivity,
+        "mouse_sensitivity",
+        Section::Controls,
+        Float { min: 0.1, max: 4.0, step: 0.1, show: Show::Percent },
+        Value::Float(1.0),
+        "Mouse sensitivity",
+        "How fast the camera turns for a move of the mouse.",
+    ),
+    Setting::new(
+        Key::MouseInvertY,
+        "mouse_invert_y",
+        Section::Controls,
+        Switch,
+        OFF,
+        "Invert mouse up and down",
+        "Moving the mouse forward tilts the camera the other way.",
+    ),
     // strWinMode: the Movie Text option, the window over the movies.
     Setting::new(
         Key::MovieText,
@@ -612,8 +690,26 @@ pub const TABLE: [Setting; 46] = [
     key(Key::KeyLeftStickDown, "key_left_stick_down", "Left stick down", "Pushes the stick all the way: Kite runs."),
     key(Key::KeyLeftStickLeft, "key_left_stick_left", "Left stick left", "Pushes the stick all the way: Kite runs."),
     key(Key::KeyLeftStickRight, "key_left_stick_right", "Left stick right", "Pushes the stick all the way: Kite runs."),
+    Setting::new(
+        Key::KeyLeftStickStrength,
+        "key_left_stick_strength",
+        Section::Keyboard,
+        KEY_PUSH,
+        Value::Float(1.0),
+        "Left stick keys: how far",
+        "How far the left stick's keys push it: 100% all the way (Kite runs), less part-way (he walks).",
+    ),
     key(Key::KeyRightStickUp, "key_right_stick_up", "Right stick up", "Moves the camera."),
     key(Key::KeyRightStickDown, "key_right_stick_down", "Right stick down", "Moves the camera."),
     key(Key::KeyRightStickLeft, "key_right_stick_left", "Right stick left", "Moves the camera."),
     key(Key::KeyRightStickRight, "key_right_stick_right", "Right stick right", "Moves the camera."),
+    Setting::new(
+        Key::KeyRightStickStrength,
+        "key_right_stick_strength",
+        Section::Keyboard,
+        KEY_PUSH,
+        Value::Float(1.0),
+        "Right stick keys: camera speed",
+        "How far the right stick's keys push it: 100% turns the camera fastest.",
+    ),
 ];

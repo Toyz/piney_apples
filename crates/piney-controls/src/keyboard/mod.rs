@@ -98,7 +98,7 @@ mod tests {
         press(&mut k, KeyCode::KeyI, false);
         press(&mut k, KeyCode::KeyL, false);
         assert_eq!(k.right_stick(), Some((128, 255)));
-        let raw = read(&k, None, None);
+        let raw = read(&k, None, None, &crate::Tuning::default(), None);
         assert_eq!((raw.lx, raw.ly, raw.rx, raw.ry), (128, 128, 128, 255));
     }
 

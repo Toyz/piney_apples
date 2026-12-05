@@ -2,8 +2,8 @@
 title: piney-controls, the host's controls as the PS2 pad
 status: partial
 volumes: all
-covers: crates/piney-controls (pads: Pads, the HID descriptor parser and layout, the HID reader, the mapping lines, the guard, the merge, the PS2 bytes; keyboard: Keycap, Bindings, Keyboard, winit's events; read, button, Rumble), piney_game::settings::keys, piney_launcher::nav::Pads
-worklog: 630, 631, 632
+covers: crates/piney-controls (pads: Pads, the HID descriptor parser and layout, the HID reader, the mapping lines, the guard, the merge, the PS2 bytes; keyboard: Keycap, Bindings, Keyboard, winit's events; read, button, Rumble; tuning; mouse), piney_game::settings::tuning, piney_game::settings::keys, piney_launcher::nav::Pads
+worklog: 630, 631, 632, 633
 ---
 
 # piney-controls, the host's controls as the PS2 pad
@@ -20,7 +20,9 @@ piney-controls depends on it, never the other way.
 ```
 crates/piney-controls/src/
   lib.rs              read, button, Rumble re-exported with Pads, Keyboard, Bindings, Keycap
-  read.rs             read(keyboard, pads, log) -> Raw; button(name)
+  read.rs             read(keyboard, pads, mouse, tuning, log) -> Raw; button(name)
+  tuning.rs           Tuning: each stick's sensitivity and dead zone, how far its keys push
+  mouse.rs            MouseCamera: the mouse as the right stick; hold_pointer(window)
   rumble.rs           Rumble: the large and small motors as gilrs effects
   pads/mod.rs         Pads: gilrs and HID polled, merged, described for the log
   pads/hid/           descriptor (the parser), layout (the pad's report), reader (threads)
@@ -174,8 +176,53 @@ from the Keyboard section of `settings.toml`
 target; [the launcher's page](launcher.md#settings)). A key is
 matched by what is printed on it, winit's key without modifiers, falling
 back to its place on a US layout. A stick direction bound to a key pushes
-that stick all the way, over the pad's. The window losing the focus lets
-go of every key.
+that stick over the pad's, all the way by default (see the tuning). The
+window losing the focus lets go of every key.
+
+## Sensitivity and the mouse camera
+
+`read` builds the frame's `piney_input::Raw` in this order:
+
+```
+pad's Raw (after the guard)   sticks through Tuning.left / Tuning.right
+mouse camera                  its right stick over the pad's, while it moves or settles
+stick keys                    over both, pushed Tuning.left_keys / right_keys of the way
+buttons                       the keys' and the pad's together
+```
+
+All of it is on the host side, before the game's pad: the pad log records
+the `Raw` the game got, so a replay is exact whatever the settings were.
+With the defaults every byte is what it was before the settings existed
+(`the_defaults_change_no_byte` compares every stick byte, with keys and
+without, against the earlier composition).
+
+**A stick** (`tuning::Stick`): its two bytes less 128 are the push. Inside
+the dead zone (a circle, `deadzone` x 128 across, so a diagonal counts as
+far as a straight push) the stick is centred; outside it is kept as it is,
+not rescaled. Then each byte is `128 + round(push x sensitivity)`, clamped
+to 0..=255. Sensitivity 1 and dead zone 0 change nothing (a DualSense's
+resting 129 stays 129). The left stick pushed all the way is Kite running,
+part-way walking, so a lower left sensitivity is a slower top speed.
+
+**The stick keys**: a key pushes its stick `128 + round(d x strength)`, d
+being -128 or +127: strength 1 is 0 and 255, as before; less is part-way
+(on the left stick, walking).
+
+**The mouse camera** (`mouse::MouseCamera`, off by default) turns raw mouse
+motion (winit's `DeviceEvent::MouseMotion`, counts, not the pointer's
+pixels) into the right stick. Each game frame takes the motion since the
+last: the push is `counts x 4 x sensitivity` stick units, clamped to the
+stick; a frame with no motion halves the last push (truncated), so the
+stick settles to the centre over a few frames instead of flickering on
+frames the mouse sent nothing in (`motion_then_decay`). `invert_y` flips
+up and down. The game holds the pointer (`hold_pointer`: locked where the
+system can, Wayland and macOS, else confined to the window, X11 and
+Windows) and hides it only while the camera is on, the window has the
+focus, and neither the console nor the quit prompt is open; it checks
+each frame, so focus loss, F1, the backquote and Escape always give the
+pointer back, and the camera's push is dropped when it does. Mouse
+buttons stay unbound. The launcher reads the pads without the tuning:
+its pages want the pad as it is.
 
 ## The log
 
@@ -217,3 +264,6 @@ list every pad the same way, the one read marked `[read]`.
   while Steam holds the pad in its own mode (the strays note says so).
 - Rumble reaches gilrs's pads only; a pad read through HID does not
   vibrate (that needs Sony's own output reports).
+- The mouse camera has not been played: its arithmetic is tested, but
+  how 4 stick units per count at 100% feels, and whether holding the
+  pointer behaves on Windows (confined, not locked), waits for a player.

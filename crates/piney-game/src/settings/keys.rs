@@ -82,7 +82,7 @@ mod tests {
         assert_eq!(k.buttons(), Buttons::NONE, "A is no longer Square");
         press(&mut k, KeyCode::Space, true);
         assert_eq!(k.buttons(), Buttons::CROSS);
-        let raw = piney_controls::read(&k, None, None);
+        let raw = piney_controls::read(&k, None, None, &piney_controls::Tuning::default(), None);
         assert_eq!((raw.lx, raw.ly, raw.buttons), (0, 0, Buttons::CROSS));
         // A key let go after the modifier that changed what it printed is
         // still let go: it is held by its place.

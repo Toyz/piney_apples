@@ -343,7 +343,7 @@ fn options_through_the_file() {
 /// the keys the game always had.
 #[test]
 fn key_bindings_round_trip() {
-    let keys: Vec<Key> = Section::Keyboard.settings().map(|s| s.key).collect();
+    let keys: Vec<Key> = Section::Keyboard.settings().filter(|s| matches!(s.kind, Kind::Key)).map(|s| s.key).collect();
     assert_eq!(keys.len(), 24);
     let defaults: Vec<Keycap> = keys.iter().filter_map(|k| k.setting().default.as_key()).collect();
     let unique: std::collections::HashSet<&Keycap> = defaults.iter().collect();

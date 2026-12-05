@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633
 ---
 
 # piney-apples, the player's launcher
@@ -406,6 +406,10 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `vibration` | Controls | 1 on, 0 off | 1 | |
 | `controller_type` | Controls | 0 to 3: A-1, A-2, B-1, B-2 | 0 | |
 | `field_camera` | Controls | 3 follow, 1 eye view | 3 | |
+| `left_stick_sensitivity`, `right_stick_sensitivity` | Controls | 0.25 to 2 by 0.05 (shown as %) | 1 | |
+| `left_stick_deadzone`, `right_stick_deadzone` | Controls | 0 to 0.5 by 0.05 | 0 | |
+| `mouse_camera`, `mouse_invert_y` | Controls | `true` or `false` | false | |
+| `mouse_sensitivity` | Controls | 0.1 to 4 by 0.1 | 1 | |
 | `message_window` | Gameplay | 1 on, 0 off (the Movie Text option) | 1 | |
 | `data_drain_movie` | Gameplay | 1 on, 0 off | 1 | |
 | `map_mode` | Gameplay | the towns' map: 0 shown, 1 hidden | 0 | |
@@ -416,6 +420,7 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `key_start`, `key_select` | Keyboard | a key, or `none` | `enter`, `backspace` | |
 | `key_left_stick_up` ... `_right` | Keyboard | a key, or `none` | `none` | |
 | `key_right_stick_up`, `_down`, `_left`, `_right` | Keyboard | a key, or `none` | `i`, `k`, `j`, `l` | |
+| `key_left_stick_strength`, `key_right_stick_strength` | Keyboard | 0.1 to 1 by 0.05 | 1 | |
 
 **A key** (`piney_controls::Keycap`) is written by its name, quoted: a
 letter `a` to `z`, a digit, a mark by its word (`minus`, `equal`,

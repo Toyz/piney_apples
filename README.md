@@ -160,8 +160,19 @@ every button and both sticks' four directions, each with its key and a
 there. A key already in use moves over, and the other button takes the
 old key. **Reset to defaults** puts the table above back. Keys go by
 what is printed on them, so on a French keyboard Cross is the key marked
-Z. Escape, F1, F11 and `` ` `` stay the game's own. The mouse has nothing
-to bind: the game uses it only for the console's scroll bar.
+Z. Escape, F1, F11 and `` ` `` stay the game's own. Mouse buttons are not
+bound.
+
+**Sensitivity**: **Settings**, **Controls** has each stick's sensitivity
+(the left stick all the way is Kite running, part-way walking, so less
+sensitivity is a slower top speed) and dead zone (for a stick that drifts
+at rest), and **Keyboard** how far the left stick's keys push it (less
+than 100% walks) and how fast the right stick's keys turn the camera.
+**Mouse camera** (off by default) turns the camera with the mouse, with
+its own sensitivity and an invert option; the pointer is held and hidden
+while the game has the window, and let go for the console, the quit
+prompt (Escape) or another window. At their defaults these change
+nothing.
 
 **Fullscreen**: F11 or Alt+Enter switches the game between a window and
 the whole screen (borderless, on the screen the window is on). The picture
@@ -218,7 +229,8 @@ it, delete both.
   (fullscreen, render scale, HUD size, vsync, the frame rate cap, TV
   softening, the picture's position), Sound (the volumes, stereo or mono,
   the voices' language), Controls (vibration, the camera controls, the
-  field camera), Keyboard (a key for every button), Gameplay (the movies' text, the Data Drain movie, the
+  field camera, each stick's sensitivity and dead zone, the mouse camera),
+  Keyboard (a key for every button, how far the stick keys push), Gameplay (the movies' text, the Data Drain movie, the
   town map, the loading time between areas), Saves and Updates. Each row
   says what it does, with a switch, choices side by side, a slider or
   arrows. With a pad or the keys, up and down move between rows, left and
