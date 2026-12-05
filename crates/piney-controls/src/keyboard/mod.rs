@@ -108,7 +108,7 @@ mod tests {
         let mut k = Keyboard::default();
         for (code, b) in [
             (KeyCode::ArrowUp, Buttons::UP),
-            (KeyCode::KeyZ, Buttons::CROSS),
+            (KeyCode::Enter, Buttons::CROSS),
             (KeyCode::KeyX, Buttons::CIRCLE),
             (KeyCode::KeyA, Buttons::SQUARE),
             (KeyCode::KeyS, Buttons::TRIANGLE),
@@ -116,7 +116,7 @@ mod tests {
             (KeyCode::KeyW, Buttons::R1),
             (KeyCode::Digit1, Buttons::L2),
             (KeyCode::Digit2, Buttons::R2),
-            (KeyCode::Enter, Buttons::START),
+            (KeyCode::Tab, Buttons::START),
             (KeyCode::Backspace, Buttons::SELECT),
             (KeyCode::KeyC, Buttons::L3),
             (KeyCode::KeyV, Buttons::R3),
@@ -126,5 +126,7 @@ mod tests {
             press(&mut k, code, false);
         }
         assert_eq!(k.left_stick(), None, "the left stick has no keys by default");
+        press(&mut k, KeyCode::KeyZ, true);
+        assert_eq!(k.buttons(), Buttons::NONE, "Z is free");
     }
 }

@@ -112,12 +112,12 @@ mod tests {
         assert_eq!(back.get(Key::DiscSpeed), Value::Float(1.0), "another section's kept");
         // A key taken from another button swaps with it.
         let mut o = back;
-        let z = Keycap::parse("z").unwrap();
+        let enter = Keycap::parse("enter").unwrap();
         let x = Keycap::parse("x").unwrap();
-        assert_eq!(o.get(Key::KeyCross), Value::Key(z));
-        assert_eq!(o.bind(Key::KeyCircle, z).unwrap(), Some((Key::KeyCross, x)));
+        assert_eq!(o.get(Key::KeyCross), Value::Key(enter));
+        assert_eq!(o.bind(Key::KeyCircle, enter).unwrap(), Some((Key::KeyCross, x)));
         let back = Options::load(o.path.clone());
-        assert_eq!((back.get(Key::KeyCircle), back.get(Key::KeyCross)), (Value::Key(z), Value::Key(x)));
+        assert_eq!((back.get(Key::KeyCircle), back.get(Key::KeyCross)), (Value::Key(enter), Value::Key(x)));
         let mut o = back;
         assert_eq!(o.bind(Key::KeyLeftStickUp, None).unwrap(), None, "already none");
         assert_eq!(o.bind(Key::KeyCircle, None).unwrap(), None);

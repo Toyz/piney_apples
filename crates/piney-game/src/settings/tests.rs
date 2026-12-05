@@ -371,6 +371,6 @@ fn key_bindings_round_trip() {
     assert_eq!(Settings::read("key_cross = \"escape\"").get(Key::KeyCross), Key::KeyCross.setting().default);
     let mut back = back;
     back.reset(Section::Keyboard);
-    assert_eq!(back.get(Key::KeyCross), Value::Key(Some(Keycap::Char('z'))));
+    assert_eq!(back.get(Key::KeyCross), Value::Key(Some(Keycap::Named(piney_controls::keyboard::Named::Enter))));
     let _ = std::fs::remove_dir_all(&dir);
 }

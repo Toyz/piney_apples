@@ -1,6 +1,6 @@
 //! Which key is each of the pad's buttons and stick directions. The
-//! defaults ([`Bindings::DEFAULT`]) are the keys the game always had; the
-//! game's settings give the rest ([`Bindings::from_fn`]).
+//! defaults are [`Bindings::DEFAULT`]; the game's settings give the rest
+//! ([`Bindings::from_fn`]).
 
 use piney_input::Buttons;
 
@@ -44,16 +44,17 @@ const fn named(n: Named) -> Option<Keycap> {
 }
 
 impl Bindings {
-    /// Arrows the D-pad, Z X A S the face buttons, Q W 1 2 the shoulders,
-    /// Enter Start, Backspace Select, C V L3 R3, I K J L the right stick;
-    /// the left stick none.
+    /// Arrows the D-pad, Enter Cross (confirm), X A S the other face
+    /// buttons, Q W 1 2 the shoulders, Tab Start, Backspace Select, C V L3
+    /// R3, I K J L the right stick; the left stick none. A button has one
+    /// key, so Z, Cross's key before Enter, is free.
     pub const DEFAULT: Bindings = Bindings {
         buttons: [
             (named(Named::Up), Buttons::UP),
             (named(Named::Down), Buttons::DOWN),
             (named(Named::Left), Buttons::LEFT),
             (named(Named::Right), Buttons::RIGHT),
-            (ch('z'), Buttons::CROSS),
+            (named(Named::Enter), Buttons::CROSS),
             (ch('x'), Buttons::CIRCLE),
             (ch('a'), Buttons::SQUARE),
             (ch('s'), Buttons::TRIANGLE),
@@ -61,7 +62,7 @@ impl Bindings {
             (ch('w'), Buttons::R1),
             (ch('1'), Buttons::L2),
             (ch('2'), Buttons::R2),
-            (named(Named::Enter), Buttons::START),
+            (named(Named::Tab), Buttons::START),
             (named(Named::Backspace), Buttons::SELECT),
             (ch('c'), Buttons::L3),
             (ch('v'), Buttons::R3),
@@ -114,7 +115,7 @@ mod tests {
     fn from_fn_and_key_agree() {
         let b = Bindings::from_fn(|t| Bindings::DEFAULT.key(t));
         assert_eq!(b, Bindings::DEFAULT);
-        assert_eq!(b.key(Bound::Button(Buttons::CROSS)), ch('z'));
+        assert_eq!(b.key(Bound::Button(Buttons::CROSS)), named(Named::Enter));
         assert_eq!(b.key(Bound::RightStick(Dir::Down)), ch('k'));
         assert_eq!(b.key(Bound::LeftStick(Dir::Up)), None);
         assert_eq!(b.key(Bound::Button(Buttons::NONE)), None);

@@ -93,4 +93,25 @@ mod tests {
         k.release_all();
         assert_eq!(k.buttons(), Buttons::NONE);
     }
+
+    /// Enter for Cross and Tab for Start are the defaults; a player's own
+    /// line keeps its key, and the default row on that key has none.
+    #[test]
+    fn a_players_own_key_stays_theirs() {
+        let mut k = Keyboard::new(bindings(&Settings::default()));
+        for (code, b) in [(KeyCode::Enter, Buttons::CROSS), (KeyCode::Tab, Buttons::START)] {
+            press(&mut k, code, true);
+            assert_eq!(k.buttons(), b, "{code:?}");
+            press(&mut k, code, false);
+        }
+        let s = Settings::read("key_start = \"enter\"\nkey_select = \"tab\"\n");
+        assert_eq!(s.get(Key::KeyCross).as_key(), None);
+        assert_eq!(s.get(Key::KeyStart).as_key(), Keycap::parse("enter").flatten());
+        let mut k = Keyboard::new(bindings(&s));
+        for (code, b) in [(KeyCode::Enter, Buttons::START), (KeyCode::Tab, Buttons::SELECT)] {
+            press(&mut k, code, true);
+            assert_eq!(k.buttons(), b, "{code:?}");
+            press(&mut k, code, false);
+        }
+    }
 }

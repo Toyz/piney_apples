@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-635 entries: audio 52, battle 173, build 39, content 5, decomp 39, disc 6, engine 53, format 18, iop 3, render 139, save 18, script 65, test 277, tooling 73, ui 123, video 20, volumes 116, world 198. 188 entries still have open questions - [listed below](#still-open).
+636 entries: audio 52, battle 173, build 39, content 5, decomp 39, disc 6, engine 53, format 18, iop 3, render 139, save 18, script 65, test 277, tooling 73, ui 124, video 20, volumes 116, world 198. 189 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -647,9 +647,11 @@ The [reference](docs/README.md) says what is true now.
 | 633 | [Sensitivity for each stick and its keys, and a mouse camera, on the host side with the defaults changing no byte](worklog/0633-sensitivity-for-each-stick-and-its-keys-and-a-mouse-camera.md) | 2026-12-04 | engine, ui |
 | 634 | [The Settings page's sections listed in the launcher's column: a jump to each, the one being read marked](worklog/0634-the-settings-page-s-sections-listed-in-the-launcher-s.md) | 2026-12-04 | ui |
 | 635 | [A hat, and an axis unreported at connect, rest at the centre: the guard learnt a DualSense's first D-pad press through gilrs as the hat's rest](worklog/0635-a-hat-and-an-axis-unreported-at-connect-rest-at-the-centre.md) | 2026-12-04 | engine |
+| 636 | [Enter for Cross and Tab for Start by default, and a player's own key wins over a default on it](worklog/0636-enter-for-cross-and-tab-for-start-by-default-and-a-player-s.md) | 2026-12-04 | ui |
 
 ## Still open
 
+- [636. Enter for Cross and Tab for Start by default, and a player's own key wins over a default on it](worklog/0636-enter-for-cross-and-tab-for-start-by-default-and-a-player-s.md) - nothing
 - [635. A hat, and an axis unreported at connect, rest at the centre: the guard learnt a DualSense's first D-pad press through gilrs as the hat's rest](worklog/0635-a-hat-and-an-axis-unreported-at-connect-rest-at-the-centre.md) - the run on the DualSense with this build: a D-pad press first thing after connect, through gilrs, with no take-over...
 - [634. The Settings page's sections listed in the launcher's column: a jump to each, the one being read marked](worklog/0634-the-settings-page-s-sections-listed-in-the-launcher-s.md) - how the column feels with a real pad: the jumps were driven with the keys, which go through the same act as the pad's...
 - [633. Sensitivity for each stick and its keys, and a mouse camera, on the host side with the defaults changing no byte](worklog/0633-sensitivity-for-each-stick-and-its-keys-and-a-mouse-camera.md) - how the mouse camera's 4 stick units per count at 100% feels in play, and whether holding the pointer behaves on...

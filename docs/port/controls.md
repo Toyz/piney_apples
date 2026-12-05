@@ -3,7 +3,7 @@ title: piney-controls, the host's controls as the PS2 pad
 status: partial
 volumes: all
 covers: crates/piney-controls (pads: Pads, the HID descriptor parser and layout, the HID reader, the mapping lines, the guard, the merge, the PS2 bytes; keyboard: Keycap, Bindings, Keyboard, winit's events; read, button, Rumble; tuning; mouse), piney_game::settings::tuning, piney_game::settings::keys, piney_launcher::nav::Pads
-worklog: 630, 631, 632, 633, 635
+worklog: 630, 631, 632, 633, 635, 636
 ---
 
 # piney-controls, the host's controls as the PS2 pad
@@ -176,8 +176,10 @@ Each thing learnt is a log note: `pad gilrs 1: left stick y rests at
 `Keyboard` holds the keys down by physical key, each with the key it was
 bound as when pressed (so a release always lets go of what the press
 held). `Bindings` give each PS2 button and each stick direction (`Bound`)
-its key: `Bindings::DEFAULT` holds the keys the game always had (arrows,
-Z X A S, Q W 1 2, C V, Enter, Backspace, I K J L; the left stick none),
+its key: `Bindings::DEFAULT` holds the default keys (arrows, Enter X A S,
+Q W 1 2, C V, Tab, Backspace, I K J L; the left stick none; Enter is
+Cross, confirm, and Tab Start since worklog 636, Z left free, a button
+having one key),
 which the settings table takes as its Keyboard rows' defaults, and
 `Bindings::from_fn` builds them from anything else. The game builds them
 from the Keyboard section of `settings.toml`

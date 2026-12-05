@@ -93,10 +93,22 @@ impl Settings {
     /// `key`'s value, on the Deck in Game Mode (`deck`) or elsewhere.
     fn value(&self, key: Key, deck: bool) -> Value {
         let s = key.setting();
-        self.given[key as usize].unwrap_or(match s.deck_default {
+        if let Some(v) = self.given[key as usize] {
+            return v;
+        }
+        let default = match s.deck_default {
             Some(v) if deck => v,
             _ => s.default,
-        })
+        };
+        // A key the player gave another row stays theirs: a default key
+        // row on the same key has none (the defaults moved under some
+        // players' own lines: Enter was Start's, Tab nobody's).
+        let taken = || {
+            TABLE
+                .iter()
+                .any(|o| o.key != key && matches!(o.kind, Kind::Key) && self.given[o.key as usize] == Some(default))
+        };
+        if matches!(s.kind, Kind::Key) && default != Value::Key(None) && taken() { Value::Key(None) } else { default }
     }
 
     pub fn is_given(&self, key: Key) -> bool {

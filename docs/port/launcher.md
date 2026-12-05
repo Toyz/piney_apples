@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636
 ---
 
 # piney-apples, the player's launcher
@@ -421,9 +421,9 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `map_mode` | Gameplay | the towns' map: 0 shown, 1 hidden | 0 | |
 | `disc_speed` | Gameplay | 0 instant, else DVD 1x multiples (1 to 8 listed, any read) | 0 | `--dvd [SPEED]`, `--cdrom [SPEED]` |
 | `key_up`, `key_down`, `key_left`, `key_right` | Keyboard | a key, or `none` | `up`, `down`, `left`, `right` | |
-| `key_cross`, `key_circle`, `key_square`, `key_triangle` | Keyboard | a key, or `none` | `z`, `x`, `a`, `s` | |
+| `key_cross`, `key_circle`, `key_square`, `key_triangle` | Keyboard | a key, or `none` | `enter`, `x`, `a`, `s` | |
 | `key_l1`, `key_r1`, `key_l2`, `key_r2`, `key_l3`, `key_r3` | Keyboard | a key, or `none` | `q`, `w`, `1`, `2`, `c`, `v` | |
-| `key_start`, `key_select` | Keyboard | a key, or `none` | `enter`, `backspace` | |
+| `key_start`, `key_select` | Keyboard | a key, or `none` | `tab`, `backspace` | |
 | `key_left_stick_up` ... `_right` | Keyboard | a key, or `none` | `none` | |
 | `key_right_stick_up`, `_down`, `_left`, `_right` | Keyboard | a key, or `none` | `i`, `k`, `j`, `l` | |
 | `key_left_stick_strength`, `key_right_stick_strength` | Keyboard | 0.1 to 1 by 0.05 | 1 | |
@@ -501,7 +501,7 @@ file); Saves and Updates still change.
 The game's window is winit's, 960 x 720 logical pixels unless the file
 gives another size. Fullscreen is borderless (`Fullscreen::Borderless`, on
 the monitor the window is on); F11 or Alt+Enter switches it and writes
-`fullscreen`. Neither key reaches the pad (Alt+Enter would be Start). The
+`fullscreen`. Neither key reaches the pad (Alt+Enter would be Cross). The
 pointer is hidden while fullscreen, unless the console, with its scroll
 bar, is open. The picture keeps its 4:3 shape in any window (piney-gs's
 presenter, black bars on the long sides). Escape still opens the quit

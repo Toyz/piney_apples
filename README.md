@@ -145,12 +145,12 @@ In the game:
 | PS2 pad | keyboard | gamepad |
 | --- | --- | --- |
 | D-pad | arrow keys | D-pad |
-| Cross / Circle | Z / X | south / east button |
+| Cross / Circle | Enter / X | south / east button |
 | Square / Triangle | A / S | west / north button |
 | L1 / R1 | Q / W | shoulders |
 | L2 / R2 | 1 / 2 | triggers |
 | L3 / R3 | C / V | stick clicks |
-| Start / Select | Enter / Backspace | Options / Create (or Start / Back) |
+| Start / Select | Tab / Backspace | Options / Create (or Start / Back) |
 | left stick | (none) | left stick |
 | right stick (camera) | I / J / K / L | right stick |
 
@@ -159,9 +159,11 @@ every button and both sticks' four directions, each with its key and a
 **Clear**; choose a row (A, Enter or a click) and press the key to put
 there. A key already in use moves over, and the other button takes the
 old key. **Reset to defaults** puts the table above back. Keys go by
-what is printed on them, so on a French keyboard Cross is the key marked
-Z. Escape, F1, F11 and `` ` `` stay the game's own. Mouse buttons are not
-bound.
+what is printed on them, so on a French keyboard Square is the key marked
+A. Escape, F1, F11 and `` ` `` stay the game's own. Mouse buttons are not
+bound. Enter is Cross (confirm) and Tab is Start; earlier versions had Z
+on Cross and Enter on Start, and Z is now free. Keys you set yourself are
+kept, and a default on the same key as one of yours gives way to it.
 
 **Sensitivity**: **Settings**, **Controls** has each stick's sensitivity
 (the left stick all the way is Kite running, part-way walking, so less

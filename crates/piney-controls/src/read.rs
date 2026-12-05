@@ -110,7 +110,7 @@ mod tests {
         off.motion(30.0, -30.0);
         assert_eq!(off.take(), None);
         let mut keys = Keyboard::default();
-        for held in [None, Some(KeyCode::KeyI), Some(KeyCode::KeyZ)] {
+        for held in [None, Some(KeyCode::KeyI), Some(KeyCode::Enter)] {
             if let Some(code) = held {
                 keys.release_all();
                 keys.key(PhysicalKey::Code(code), us_keycap(code), true);

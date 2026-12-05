@@ -41,9 +41,9 @@ mod tests {
     }
 
     /// Alt+Enter does not leak: the keyboard the game reads never sees the
-    /// Enter it swallows, so Start stays up.
+    /// Enter it swallows, so Cross (Enter's button) stays up.
     #[test]
-    fn alt_enter_is_not_start() {
+    fn alt_enter_is_not_cross() {
         use winit::keyboard::PhysicalKey;
         let mut keys = piney_controls::Keyboard::default();
         for (code, pressed) in [(KeyCode::Enter, true), (KeyCode::Enter, false)] {
@@ -53,6 +53,6 @@ mod tests {
             assert_eq!(keys.buttons(), piney_input::Buttons::NONE);
         }
         keys.key(PhysicalKey::Code(KeyCode::Enter), piney_controls::keyboard::us_keycap(KeyCode::Enter), true);
-        assert_eq!(keys.buttons(), piney_input::Buttons::START, "Enter alone is Start");
+        assert_eq!(keys.buttons(), piney_input::Buttons::CROSS, "Enter alone is Cross");
     }
 }
