@@ -223,11 +223,12 @@ enum Block {
     DbMore,
 }
 
-/// Where the focus is: the page column, the repository's link under it,
-/// or an item of the page.
+/// Where the focus is: the page column, a Settings section listed under
+/// it, the repository's link under it, or an item of the page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Focus {
     Pages,
+    Section(Group),
     RepoLink,
     On(Target),
 }
@@ -298,6 +299,11 @@ pub struct Launcher {
     /// The disc or save folder finder, when open, and what it last said.
     finder: Option<found::List>,
     scroll: ScrollHandle,
+    /// The Settings section last jumped to, and the page's scroll that
+    /// put it at the top: it stays marked until the page moves.
+    jumped: Option<(Group, f32)>,
+    /// The sidebar's list, scrolled when the window is too short for it.
+    side_scroll: ScrollHandle,
     list_scroll: ScrollHandle,
     keys: FocusHandle,
     _ticker: Task<()>,
@@ -377,6 +383,8 @@ impl Launcher {
             db: Database::default(),
             finder: None,
             scroll: ScrollHandle::new(),
+            jumped: None,
+            side_scroll: ScrollHandle::new(),
             list_scroll: ScrollHandle::new(),
             keys,
             _ticker: ticker,
@@ -950,6 +958,7 @@ impl Launcher {
         // A Reset's question, or a wait for a key, does not outlive its page.
         self.confirm_reset = None;
         self.binding = None;
+        self.jumped = None;
         self.scroll.scroll_to_item(0);
         if page == Page::Database {
             self.open_database();
@@ -990,11 +999,30 @@ impl Launcher {
                 self.focus = Focus::Pages;
             }
             (Focus::Pages, Action::Down) if self.page == Page::Help => self.focus = Focus::RepoLink,
+            (Focus::Pages, Action::Down) if self.page == Page::Settings => {
+                self.focus = Group::all().next().map_or(Focus::Pages, Focus::Section);
+            }
             (Focus::Pages, Action::Up | Action::Down) => {
                 self.go_to_page(self.page.moved(if a == Action::Up { -1 } else { 1 }));
             }
             (Focus::Pages, Action::Right | Action::Choose) => self.focus = self.first_focus(),
             (Focus::Pages, _) => {}
+            (Focus::Section(g), Action::Up | Action::Down) => {
+                let groups: Vec<Group> = Group::all().collect();
+                let at = groups.iter().position(|&x| x == g).unwrap_or(0);
+                self.focus = match (a, at.checked_sub(1), groups.get(at + 1)) {
+                    (Action::Up, Some(up), _) => Focus::Section(groups[up]),
+                    (Action::Down, _, Some(&next)) => Focus::Section(next),
+                    (Action::Down, _, None) => {
+                        self.go_to_page(Page::Help);
+                        Focus::Pages
+                    }
+                    _ => Focus::Pages,
+                };
+            }
+            (Focus::Section(g), Action::Right | Action::Choose) => self.jump_to(g),
+            (Focus::Section(_), Action::Back) => self.focus = Focus::Pages,
+            (Focus::Section(_), _) => {}
             (Focus::RepoLink, Action::Choose) => cx.open_url(report::REPO),
             (Focus::RepoLink, Action::Up | Action::Back) => self.focus = Focus::Pages,
             (Focus::RepoLink, _) => {}
@@ -1016,12 +1044,30 @@ impl Launcher {
                         self.last_at = (r, i);
                         // The page's first child is its title.
                         self.scroll.scroll_to_item(if r == 0 { 0 } else { r + 1 });
+                        // The sidebar's mark follows once the page has moved:
+                        // the scroll is applied in the frame after this one.
+                        cx.on_next_frame(window, |_, window, cx| cx.on_next_frame(window, |_, _, cx| cx.notify()));
                     }
                     None => self.focus = Focus::Pages,
                 }
             }
         }
+        if let Some(i) = self.side_item() {
+            self.side_scroll.scroll_to_item(i);
+        }
         cx.notify();
+    }
+
+    /// The sidebar's entry holding the focus, counted down its list: the
+    /// pages, the Settings sections after Settings while it is the page
+    /// (so no page after them is the page then).
+    fn side_item(&self) -> Option<usize> {
+        let page = |p: Page| Page::ALL.iter().position(|&x| x == p);
+        match self.focus {
+            Focus::Pages => page(self.page),
+            Focus::Section(g) => Some(page(Page::Settings)? + 1 + Group::all().position(|x| x == g)?),
+            Focus::RepoLink | Focus::On(_) => None,
+        }
     }
 
     fn act_in_finder(&mut self, a: Action, cx: &mut Context<Self>) {
@@ -1431,10 +1477,11 @@ fn panel() -> gpui::Div {
 
 impl Launcher {
     fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let entries = Page::ALL.into_iter().map(|p| {
+        let mut entries: Vec<AnyElement> = Vec::new();
+        for p in Page::ALL {
             let current = p == self.page;
             let focused = current && self.show_focus && self.focus == Focus::Pages && self.finder.is_none();
-            div()
+            let entry = div()
                 .id(SharedString::from(format!("page-{p:?}")))
                 .px_4()
                 .py_2()
@@ -1445,21 +1492,25 @@ impl Launcher {
                 .border_color(if focused { theme::focus() } else { theme::clear() })
                 .when(current, |d| d.bg(theme::accent()).font_weight(FontWeight::SEMIBOLD))
                 .when(!current, |d| d.hover(|s| s.bg(theme::hover())))
+                .mb_2()
                 .child(p.title())
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     this.show_focus = false;
                     this.go_to_page(p);
                     this.focus = this.first_focus();
                     cx.notify();
-                }))
-        });
+                }));
+            entries.push(entry.into_any_element());
+            if current && p == Page::Settings {
+                entries.extend(self.section_links(cx));
+            }
+        }
         div()
             .w(px(210.))
             .h_full()
             .flex_none()
             .flex()
             .flex_col()
-            .gap_2()
             .px_4()
             .pt_6()
             .bg(theme::column())
@@ -1469,7 +1520,7 @@ impl Launcher {
                 div()
                     .flex()
                     .flex_col()
-                    .mb_6()
+                    .mb_8()
                     .child(div().text_size(px(26.)).font_weight(FontWeight::SEMIBOLD).child("piney apples"))
                     .child(
                         div()
@@ -1478,11 +1529,22 @@ impl Launcher {
                             .child("a native port of the .hack games"),
                     ),
             )
-            .children(entries)
-            .child(div().flex_1())
+            // The list scrolls rather than push the foot off a short window.
+            .child(
+                div()
+                    .id("pages")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.side_scroll)
+                    .children(entries),
+            )
             .children(self.pad_input.then(|| {
                 div()
                     .px_3()
+                    .mt_2()
                     .mb_2()
                     .flex()
                     .flex_col()
@@ -1509,7 +1571,8 @@ impl Launcher {
         let focused = self.show_focus && self.focus == Focus::RepoLink && self.finder.is_none();
         div()
             .id("repo-link")
-            .mb_1()
+            .mt_2()
+            .mb_3()
             .px_3()
             .py_1p5()
             .rounded_md()

@@ -5,16 +5,17 @@
 //! slider, a stepper, or a key with its Clear. Left and right change the
 //! row with the focus, A flips or cycles it (on a key: waits for the next
 //! key pressed); a Reset to defaults asks first. The game's settings wait
-//! while it runs.
+//! while it runs. While the page shows, the sidebar lists its sections
+//! under Settings: one jumps there, and the one at the top is marked.
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, SharedString, div,
-    prelude::*, px,
+    AnyElement, ClickEvent, Context, FontWeight, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, SharedString,
+    div, point, prelude::*, px,
 };
 use piney_controls::Keycap;
 use piney_game::settings::{Control, Key, Kind, Section, Setting, Value};
 
-use super::{Block, Focus, Launcher, Look, Target, Tone, banner, panel, widgets};
+use super::{Block, Focus, Launcher, Look, Page, Target, Tone, banner, panel, widgets};
 use crate::found::game_mode;
 use crate::theme;
 
@@ -27,7 +28,12 @@ pub enum Group {
 }
 
 impl Group {
-    fn title(self) -> &'static str {
+    /// The page's sections in its order: the game's, then the launcher's.
+    pub fn all() -> impl Iterator<Item = Group> {
+        Section::ALL.into_iter().map(Group::Game).chain([Group::Saves, Group::Updates])
+    }
+
+    pub fn title(self) -> &'static str {
         match self {
             Group::Game(s) => s.title(),
             Group::Saves => "Saves",
@@ -50,6 +56,27 @@ pub(super) fn steps(t: Target) -> bool {
     }
 }
 
+/// How far off the top a heading may sit and still count as there.
+const SLACK: f32 = 1.;
+
+/// The scroll offset that puts a heading laid out at `head` (unscrolled)
+/// at the view's top `top`, kept within the page's `max` scroll.
+pub(super) fn jump_offset(head: f32, top: f32, max: f32) -> f32 {
+    (top - head).clamp(-max, 0.)
+}
+
+/// The section the sidebar marks, from its headings' tops on screen and
+/// the view's top and bottom: the one jumped to while its heading shows
+/// (the last few cannot reach the top), else the last whose heading has
+/// reached the top, or the first while none has.
+pub(super) fn section_at(heads: &[(Group, f32)], (top, bottom): (f32, f32), jumped: Option<Group>) -> Option<Group> {
+    let shown = |y: f32| y >= top - SLACK && y < bottom;
+    if let Some(&(g, _)) = heads.iter().find(|&&(g, y)| Some(g) == jumped && shown(y)) {
+        return Some(g);
+    }
+    heads.iter().take_while(|&&(_, y)| y <= top + SLACK).last().or(heads.first()).map(|&(g, _)| g)
+}
+
 /// A key as a player reads it, or that there is none.
 fn key_label(cap: Option<Keycap>) -> String {
     cap.map_or_else(|| "no key".into(), Keycap::label)
@@ -63,16 +90,112 @@ impl Launcher {
     /// The page's blocks, top to bottom.
     pub(super) fn settings_blocks(&self) -> Vec<Block> {
         let mut b = vec![Block::SettingsNote];
-        for section in Section::ALL {
-            b.push(Block::Heading(Group::Game(section)));
-            b.extend(section.settings().map(|s| Block::Setting(s.key)));
+        for g in Group::all() {
+            b.push(Block::Heading(g));
+            match g {
+                Group::Game(section) => b.extend(section.settings().map(|s| Block::Setting(s.key))),
+                Group::Saves => {
+                    b.push(Block::Saves);
+                    b.extend(self.saves_move.is_some().then_some(Block::SavesMove));
+                }
+                Group::Updates => b.push(Block::UpdateCheck),
+            }
         }
-        b.push(Block::Heading(Group::Saves));
-        b.push(Block::Saves);
-        b.extend(self.saves_move.is_some().then_some(Block::SavesMove));
-        b.push(Block::Heading(Group::Updates));
-        b.push(Block::UpdateCheck);
         b
+    }
+
+    /// The first of `g`'s rows that takes the focus (not its Reset).
+    fn section_first(&self, g: Group) -> Option<Target> {
+        self.blocks()
+            .into_iter()
+            .skip_while(|&b| b != Block::Heading(g))
+            .skip(1)
+            .take_while(|b| !matches!(b, Block::Heading(_)))
+            .find_map(|b| self.targets(b).first().copied())
+    }
+
+    /// The section's heading at the top of the page, the focus on its
+    /// first row (and the focus drawn there if a pad or key came).
+    pub(super) fn jump_to(&mut self, g: Group) {
+        let blocks = self.blocks();
+        let Some(i) = blocks.iter().position(|&b| b == Block::Heading(g)) else { return };
+        // The page's first child is its title.
+        let laid = self.scroll.bounds_for_item(i + 1).map(|head| {
+            let view = self.scroll.bounds();
+            let y =
+                jump_offset(f32::from(head.top()), f32::from(view.top()), f32::from(self.scroll.max_offset().height));
+            self.scroll.set_offset(point(self.scroll.offset().x, px(y)));
+            y
+        });
+        if laid.is_none() {
+            self.scroll.scroll_to_top_of_item(i + 1);
+        }
+        self.jumped = laid.map(|y| (g, y));
+        if let Some(t) = self.section_first(g) {
+            self.focus = Focus::On(t);
+            let (rows, _) = self.grid();
+            if let Some(at) = Self::find(&rows, t) {
+                self.last_at = at;
+            }
+        }
+    }
+
+    /// The section the sidebar marks while the page shows.
+    pub(super) fn marked_section(&self) -> Option<Group> {
+        if self.page != Page::Settings {
+            return None;
+        }
+        let dy = f32::from(self.scroll.offset().y);
+        let heads: Vec<(Group, f32)> = self
+            .blocks()
+            .into_iter()
+            .enumerate()
+            .filter_map(|(i, b)| match b {
+                Block::Heading(g) => self.scroll.bounds_for_item(i + 1).map(|r| (g, f32::from(r.top()) + dy)),
+                _ => None,
+            })
+            .collect();
+        let view = self.scroll.bounds();
+        // A jump holds until the page moves from where it put it.
+        let jumped = self.jumped.filter(|&(_, y)| (y - dy).abs() < SLACK).map(|(g, _)| g);
+        section_at(&heads, (f32::from(view.top()), f32::from(view.bottom())), jumped)
+    }
+
+    /// The page's sections under Settings in the sidebar, smaller and set
+    /// in: the marked one in the accent, the pad's focus rimmed.
+    pub(super) fn section_links(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let marked = self.marked_section();
+        let groups: Vec<Group> = Group::all().collect();
+        let last = groups.len() - 1;
+        groups
+            .into_iter()
+            .enumerate()
+            .map(|(i, g)| {
+                let focused = self.show_focus && self.focus == Focus::Section(g) && self.finder.is_none();
+                let on = marked == Some(g);
+                div()
+                    .id(SharedString::from(format!("section-{g:?}")))
+                    .ml_4()
+                    .px_3()
+                    .py_1()
+                    .mb(px(if i == last { 8. } else { 2. }))
+                    .rounded_md()
+                    .text_size(px(14.))
+                    .cursor_pointer()
+                    .border_2()
+                    .border_color(if focused { theme::focus() } else { theme::clear() })
+                    .text_color(if on { theme::accent() } else { theme::muted_light() })
+                    .when(on, |d| d.font_weight(FontWeight::SEMIBOLD))
+                    .hover(|s| s.bg(theme::hover()))
+                    .child(g.title())
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.show_focus = false;
+                        this.jump_to(g);
+                        cx.notify();
+                    }))
+                    .into_any_element()
+            })
+            .collect()
     }
 
     /// A heading's targets: its Reset to defaults, or the question's
@@ -591,5 +714,54 @@ impl Launcher {
             )
             .child(arrow(true, cx))
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DISPLAY: Group = Group::Game(Section::Display);
+    const KEYBOARD: Group = Group::Game(Section::Keyboard);
+
+    #[test]
+    fn the_sections_in_page_order() {
+        let titles: Vec<&str> = Group::all().map(Group::title).collect();
+        assert_eq!(titles, ["Display", "Sound", "Controls", "Keyboard", "Gameplay", "Saves", "Updates"]);
+    }
+
+    #[test]
+    fn a_jump_puts_the_heading_at_the_top() {
+        // The view's top at 40, the page able to scroll 2000.
+        assert_eq!(jump_offset(40., 40., 2000.), 0.);
+        assert_eq!(jump_offset(940., 40., 2000.), -900.);
+        // Near the end: as far as the page goes.
+        assert_eq!(jump_offset(2600., 40., 2000.), -2000.);
+    }
+
+    #[test]
+    fn the_section_at_the_top_is_marked() {
+        let heads =
+            |dy: f32| Group::all().enumerate().map(|(i, g)| (g, 100. + 400. * i as f32 + dy)).collect::<Vec<_>>();
+        let view = (40., 640.);
+        // At the top, no heading has reached it yet: the first.
+        assert_eq!(section_at(&heads(0.), view, None), Some(DISPLAY));
+        // Scrolled to a heading exactly, and part-way into its section.
+        assert_eq!(section_at(&heads(-1260.), view, None), Some(KEYBOARD));
+        assert_eq!(section_at(&heads(-1400.), view, None), Some(KEYBOARD));
+        // A heading just under the top is not there yet.
+        assert_eq!(section_at(&heads(-1255.), view, None), Some(Group::Game(Section::Controls)));
+        assert_eq!(section_at(&[], view, None), None);
+    }
+
+    #[test]
+    fn a_jump_is_marked_while_its_heading_shows() {
+        // At the page's end Saves' heading cannot reach the top.
+        let heads = [(Group::Game(Section::Gameplay), 30.), (Group::Saves, 300.), (Group::Updates, 420.)];
+        let view = (40., 640.);
+        assert_eq!(section_at(&heads, view, Some(Group::Saves)), Some(Group::Saves));
+        assert_eq!(section_at(&heads, view, None), Some(Group::Game(Section::Gameplay)));
+        // One jumped to but out of sight: the top's.
+        assert_eq!(section_at(&heads, view, Some(DISPLAY)), Some(Group::Game(Section::Gameplay)));
     }
 }

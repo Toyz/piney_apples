@@ -10,7 +10,7 @@ on your computer from your own discs. Nothing from the games ships with it.
 | | |
 | --- | --- |
 | ![The one build, its progress at the top](docs/images/launcher/building.png) | ![The focus, moved by a pad or the keys](docs/images/launcher/pad-focus.png) |
-| ![Settings: Display, Sound, Controls, Gameplay, Saves and Updates, each row a switch, choices or a slider](docs/images/launcher/settings.png) | ![Logs and help: the bug report and the links](docs/images/launcher/help.png) |
+| ![Settings: its sections listed under it in the column, each row a switch, choices or a slider](docs/images/launcher/settings.png) | ![Logs and help: the bug report and the links](docs/images/launcher/help.png) |
 
 ## Download
 
@@ -235,6 +235,8 @@ it, delete both.
   says what it does, with a switch, choices side by side, a slider or
   arrows. With a pad or the keys, up and down move between rows, left and
   right change the value, A switches it and B goes back to the pages.
+  The sections are listed under Settings in the column: one jumps there,
+  and the one you are reading is marked as you scroll.
   Each section's **Reset to defaults** asks before it resets. While a game
   is running its settings wait (it keeps its own copy); Saves and Updates
   can change any time. The game's own settings live in
@@ -249,7 +251,7 @@ cleared save. Leave the earlier part's folder where it is; the next part
 reads it there, and needs no save of its own first. Copying slot files
 into another part's folder does not convert them.
 
-![Settings, further down: Gameplay, Saves and Updates](docs/images/launcher/settings-more.png)
+![Settings after a jump to Updates: Gameplay, Saves and Updates, Updates marked in the column](docs/images/launcher/settings-more.png)
 
 Saves from PCSX2 can be brought over. In the game's console (F1 or `` ` ``)
 type `import_card` and the path of PCSX2's memory card file (`Mcd001.ps2`

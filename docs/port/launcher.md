@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634
 ---
 
 # piney-apples, the player's launcher
@@ -253,9 +253,15 @@ paths in `motif.rs`), the pad's focus rim, the main button.
   or Backspace and Page Up / Down do the same. A page's focus places are
   rows of items, one row per part of the page; up and down keep the item
   where they can, left from a row's first item goes to the column of
-  pages. The focus is drawn (a solid rim) after a pad or key moves it, and
+  pages. In the column up and down change the page, but down from
+  Settings goes through its sections (and from the last on to Logs and
+  help); right or A on one jumps there. The focus is drawn (a solid rim) after a pad or key moves it, and
   the pad's hints show in the column while a pad is the last input.
-- **The column** ends with the repository's link and the version. Logs
+- **The column** lists the pages; while Settings is the page, its
+  sections are listed under it, smaller and set in (`Group::all`, the one
+  list the page is built from). Its list scrolls when the window is too
+  short for it, so the repository's link and the version stay. The column
+  ends with the repository's link and the version. Logs
   and help has the data folder's path and links to the repository, its
   Releases and its Issues.
 - **A new version** (update.rs): at start, unless Settings' "Check
@@ -479,7 +485,14 @@ row now has which key. Left and right change the row with the
 focus (on a key row they move between the box and Clear), A flips a switch or takes the next choice round, B goes back to the
 column; the column shows "Left / Right change" while the pad is in use.
 Each section's heading has Reset to defaults, which asks first and is
-greyed while the section is at its defaults. While a game runs the game's
+greyed while the section is at its defaults. A section in the column
+(a click, or right or A on it) scrolls the page so its heading is at the
+top, as far as the page goes, and puts the focus on its first row. The
+section marked in the accent is the last whose heading has reached the
+top (Display while none has); the one jumped to stays marked while the
+page stays where the jump put it, since Gameplay, Saves and Updates
+cannot reach the top. The mark is worked out from the headings' places
+in the last frame (`section_at`, `jump_offset`). While a game runs the game's
 rows are dimmed and do not change (it keeps its own copy and writes the
 file); Saves and Updates still change.
 
@@ -540,11 +553,6 @@ graphics loaders and drivers, the sound libraries). The AppImage is about
 17 MB.
 
 ## Unknown
-
-- The Keyboard section's rows were not seen drawn: the screenshots wait
-  for a machine with a working Vulkan driver (this one's NVIDIA driver and
-  kernel module disagreed until a reboot). Their look is the stepper's box
-  and Settings' small button, both drawn elsewhere on the page.
 
 - F11 and Alt+Enter were pressed (XTEST) only in an X11 window, in a
   nested KWin's Xwayland; on Wayland the switch ran from `--fullscreen`,
