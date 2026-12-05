@@ -48,11 +48,11 @@ mod tests {
         let mut keys = crate::input::Keyboard::default();
         for (code, pressed) in [(KeyCode::Enter, true), (KeyCode::Enter, false)] {
             if !is_switch(code, true) {
-                keys.key(PhysicalKey::Code(code), pressed);
+                keys.key(PhysicalKey::Code(code), crate::input::us_keycap(code), pressed);
             }
             assert_eq!(keys.buttons(), piney_input::Buttons::NONE);
         }
-        keys.key(PhysicalKey::Code(KeyCode::Enter), true);
+        keys.key(PhysicalKey::Code(KeyCode::Enter), crate::input::us_keycap(KeyCode::Enter), true);
         assert_eq!(keys.buttons(), piney_input::Buttons::START, "Enter alone is Start");
     }
 }

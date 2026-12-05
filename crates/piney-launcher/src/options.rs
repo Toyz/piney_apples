@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use piney_game::settings::{Key, Section, Settings, Value};
+use piney_game::settings::{Key, Keycap, Kind, Section, Settings, TABLE, Value};
 
 pub struct Options {
     pub path: PathBuf,
@@ -46,6 +46,25 @@ impl Options {
     pub fn cycle(&mut self, key: Key) -> std::io::Result<()> {
         let v = key.setting().cycle(self.get(key));
         self.set(key, v)
+    }
+
+    /// The key binding `key` given `cap`. A binding that had `cap` takes
+    /// `key`'s old key, so no key is on two buttons; that binding is
+    /// returned, with the key it now has.
+    pub fn bind(&mut self, key: Key, cap: Option<Keycap>) -> std::io::Result<Option<(Key, Option<Keycap>)>> {
+        let (old, new) = (self.get(key), Value::Key(cap));
+        if old == new {
+            return Ok(None);
+        }
+        let other = cap.and_then(|_| {
+            TABLE.iter().find(|s| matches!(s.kind, Kind::Key) && s.key != key && self.get(s.key) == new).map(|s| s.key)
+        });
+        self.file.set(key, new);
+        if let Some(o) = other {
+            self.file.set(o, old);
+        }
+        self.file.store(&self.path, std::iter::once(key).chain(other))?;
+        Ok(other.map(|o| (o, old.as_key())))
     }
 
     /// Whether `section`'s settings are all at their defaults.
@@ -90,6 +109,18 @@ mod tests {
         let back = Options::load(path);
         assert!(back.is_default(Section::Display));
         assert_eq!(back.get(Key::DiscSpeed), Value::Float(1.0), "another section's kept");
+        // A key taken from another button swaps with it.
+        let mut o = back;
+        let z = Keycap::parse("z").unwrap();
+        let x = Keycap::parse("x").unwrap();
+        assert_eq!(o.get(Key::KeyCross), Value::Key(z));
+        assert_eq!(o.bind(Key::KeyCircle, z).unwrap(), Some((Key::KeyCross, x)));
+        let back = Options::load(o.path.clone());
+        assert_eq!((back.get(Key::KeyCircle), back.get(Key::KeyCross)), (Value::Key(z), Value::Key(x)));
+        let mut o = back;
+        assert_eq!(o.bind(Key::KeyLeftStickUp, None).unwrap(), None, "already none");
+        assert_eq!(o.bind(Key::KeyCircle, None).unwrap(), None);
+        assert_eq!(Options::load(o.path.clone()).get(Key::KeyCircle), Value::Key(None));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

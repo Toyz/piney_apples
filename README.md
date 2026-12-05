@@ -154,6 +154,15 @@ In the game:
 | left stick | (none) | left stick |
 | right stick (camera) | I / J / K / L | right stick |
 
+**Keys** can be changed on the launcher's **Settings** page, **Keyboard**:
+every button and both sticks' four directions, each with its key and a
+**Clear**; choose a row (A, Enter or a click) and press the key to put
+there. A key already in use moves over, and the other button takes the
+old key. **Reset to defaults** puts the table above back. Keys go by
+what is printed on them, so on a French keyboard Cross is the key marked
+Z. Escape, F1, F11 and `` ` `` stay the game's own. The mouse has nothing
+to bind: the game uses it only for the console's scroll bar.
+
 **Fullscreen**: F11 or Alt+Enter switches the game between a window and
 the whole screen (borderless, on the screen the window is on). The picture
 keeps the PS2's 4:3 shape, with black bars at the sides of a wide screen,
@@ -165,10 +174,14 @@ or `--windowed` (Launch Options on Steam, after `--start N --`) overrides
 the setting without changing it.
 
 Any gamepad that [gilrs](https://gitlab.com/gilrs-project/gilrs) knows
-works (a DualSense, an Xbox pad, and the Steam Deck's controls, which
-Steam presents as a gamepad), with its buttons where a DualShock 2 has
-them. With more than one connected, the one
-that last sent input is read. Escape or the window's close button asks to
+works (an Xbox pad, and the Steam Deck's controls, which Steam presents as
+a gamepad), with its buttons where a DualShock 2 has them. A DualSense or
+DualShock 4 is also read directly, by USB or Bluetooth, without Steam or
+DS4Windows. Pads can be plugged in before or after starting. With more
+than one connected, the one that last moved is read; a pad Steam or
+DS4Windows makes as a copy of another moves with it and is not counted
+twice, and a stick or trigger that rests off centre is read from where it
+rests, so it does not hold a direction by itself. Escape or the window's close button asks to
 quit, with the game, its picture and its sound, stopped while it asks;
 F1 or `` ` `` opens the console (`help` lists its commands; `items TEXT`
 finds the ids `item CAT ID [N]` takes, by name; `gate A B C` warps to
@@ -205,7 +218,7 @@ it, delete both.
   (fullscreen, render scale, HUD size, vsync, the frame rate cap, TV
   softening, the picture's position), Sound (the volumes, stereo or mono,
   the voices' language), Controls (vibration, the camera controls, the
-  field camera), Gameplay (the movies' text, the Data Drain movie, the
+  field camera), Keyboard (a key for every button), Gameplay (the movies' text, the Data Drain movie, the
   town map, the loading time between areas), Saves and Updates. Each row
   says what it does, with a switch, choices side by side, a slider or
   arrows. With a pad or the keys, up and down move between rows, left and
@@ -301,8 +314,10 @@ piney-apples, and whether the discs were just built.
   (the XDG file chooser portal).
 - **No sound**: the game plays on your system's default output. Check it
   there, and the Option menu's volumes.
-- **A gamepad does nothing**: plug it in before starting, then press a
-  button on it.
+- **A gamepad does nothing**: press a button on it; the game reads the pad
+  that last moved. The log (and the bug report's Gamepads section, or the
+  console's `pads` command) lists every pad seen when it connects: its
+  name, ids and how it is read. Send that with the report.
 - **More detail**: `PINEY_LOG=debug` makes the game's log say everything
   (or one part, e.g. `piney_world=debug,warn`).
 
@@ -416,6 +431,7 @@ The port is a Cargo workspace under [`crates/`](crates/):
 | `piney-data` | the disc: ISO 9660, the `DATA.BIN` gzip archive, CCSF scene files - textures, palettes, models, clumps, animation playback - and the engine's generators (towns' placement tables, dungeons, fields) |
 | `piney-viewer` | every `DATA.BIN` scene textured, posed and playing, towns as their placement tables assemble them, generated dungeons and fields, with mouse, keyboard or a gamepad; `--shot` renders one to PNG without a window |
 | `piney-input` | the pad as `ccPad::Read` reads it: held, pressed, released, repeat, the stick as a direction |
+| `piney-pads` | the gamepads as one source: gilrs's pads and its own HID reading of Sony's pads (the report descriptor parsed), merged so one pad seen twice is one, through a guard that counts only movement from where a control rests |
 | `piney-draw` | one frame as the game hands it to the GS: primitives, model draws, run-time textures, blend and test state |
 | `piney-gs` | draws those frames as the GS does, on wgpu, in the game's 512 x 448 frame buffer |
 | `piney-game` | the game from power-on: the title with its movies and intro stream, New Game, the desktop with the game's own event scripts, the Root Towns, fields and dungeons, their cut scenes, voices and sound; modes on the game's own frame clock, pad or keyboard in, GS frames out |

@@ -2,8 +2,8 @@
 title: piney-apples, the player's launcher
 status: solid
 volumes: all
-covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628
+covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::input's key bindings, piney-pads as the launcher reads it, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631
 ---
 
 # piney-apples, the player's launcher
@@ -243,8 +243,10 @@ paths in `motif.rs`), the pad's focus rim, the main button.
   `/run/media` (two folders down) are listed, each added with A. The save
   folder can only be reset there.
 - **Pad and keys** (`nav.rs`): the gamepads are read through
-  `piney_game::input`, the game's own gilrs reading, every 20 ms while the
-  window is in front and no game runs. The D-pad or the left stick (past
+  `piney-pads` ([its page](pads.md)), the game's own reading, every 20 ms
+  while the window is in front and no game runs; a button pressed and let
+  go between two reads still counts. Each pad's connect line, and what its
+  guard learns, go to the launcher's log at INFO. The D-pad or the left stick (past
   half way, by its larger axis) moves the focus; Cross (A) chooses, Circle
   (B) goes back, L1 and R1 turn the pages; a held direction repeats after
   400 ms, then every 110 ms. The keyboard's arrows, Enter or Space, Escape
@@ -408,6 +410,23 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `data_drain_movie` | Gameplay | 1 on, 0 off | 1 | |
 | `map_mode` | Gameplay | the towns' map: 0 shown, 1 hidden | 0 | |
 | `disc_speed` | Gameplay | 0 instant, else DVD 1x multiples (1 to 8 listed, any read) | 0 | `--dvd [SPEED]`, `--cdrom [SPEED]` |
+| `key_up`, `key_down`, `key_left`, `key_right` | Keyboard | a key, or `none` | `up`, `down`, `left`, `right` | |
+| `key_cross`, `key_circle`, `key_square`, `key_triangle` | Keyboard | a key, or `none` | `z`, `x`, `a`, `s` | |
+| `key_l1`, `key_r1`, `key_l2`, `key_r2`, `key_l3`, `key_r3` | Keyboard | a key, or `none` | `q`, `w`, `1`, `2`, `c`, `v` | |
+| `key_start`, `key_select` | Keyboard | a key, or `none` | `enter`, `backspace` | |
+| `key_left_stick_up` ... `_right` | Keyboard | a key, or `none` | `none` | |
+| `key_right_stick_up`, `_down`, `_left`, `_right` | Keyboard | a key, or `none` | `i`, `k`, `j`, `l` | |
+
+**A key** (`settings::keys::Keycap`) is written by its name, quoted: a
+letter `a` to `z`, a digit, a mark by its word (`minus`, `equal`,
+`bracketleft`, `bracketright`, `backslash`, `semicolon`, `quote`,
+`comma`, `period`, `slash`), or one of `space`, `enter`, `backspace`,
+`tab`, `up`, `down`, `left`, `right`, `home`, `end`, `pageup`,
+`pagedown`, `insert`, `delete`, `shift`, `control`. A key is the one
+with that printed on it in the player's layout (on AZERTY, `z` is the key
+marked Z). Escape, F1, F11 and `` ` `` are the game's own and cannot be
+bound. The mouse is not bound: the game uses it only for the console's
+scroll bar.
 
 The thirteen kept in the save's option block (the volumes, output, screen,
 vibration, `controller_type`, voice, `message_window`, `data_drain_movie`,
@@ -422,8 +441,8 @@ read, or a name it does not know, gives nothing. A save's value is kept as
 written even outside its menu's list (a hand edit), but for an on/off
 option any number but 0 reads as on and is written back as 1; the
 port's own are put in range. Writing changes only the names asked for: the file is
-written back grouped under `# Display`, `# Sound`, `# Controls` and
-`# Gameplay`, each other line as it was (a note after it too), and names
+written back grouped under `# Display`, `# Sound`, `# Controls`,
+`# Keyboard` and `# Gameplay`, each other line as it was (a note after it too), and names
 piney does not know kept at the end. A setting reset is taken out of the
 file, so it takes its default.
 
@@ -440,13 +459,19 @@ over the save's own as well. A headless run (`--shot`, `--webp`) reads no
 file: the defaults, under its flags.
 
 **The page.** A section per group of the table (Display, Sound, Controls,
-Gameplay), then the launcher's own: Saves and Updates, kept in
+Keyboard, Gameplay), then the launcher's own: Saves and Updates, kept in
 `launcher.toml`. Each row is the label, its line in muted text and a
 control chosen by the kind (`Kind::control`): a switch for on and off,
 the choices side by side for two to four, a stepper for a longer list, a
 slider with its value for a range or a volume (a press or a drag on the
-track sets the step under it). Left and right change the row with the
-focus, A flips a switch or takes the next choice round, B goes back to the
+track sets the step under it), or for a key the key in a box of the
+stepper's size with Clear beside it. A or a click on the box waits for a
+key ("Press a key", in the accent colour): the next key pressed is bound,
+Shift or Ctrl alone too; Escape, the pad's B, a click on another control or another
+page stops waiting; a key that cannot be bound says so and keeps waiting.
+A key already on another row swaps with it, and the notice says which
+row now has which key. Left and right change the row with the
+focus (on a key row they move between the box and Clear), A flips a switch or takes the next choice round, B goes back to the
 column; the column shows "Left / Right change" while the pad is in use.
 Each section's heading has Reset to defaults, which asks first and is
 greyed while the section is at its defaults. While a game runs the game's
@@ -485,6 +510,8 @@ game uses. The card's own layout inside the folder is the game's.
 - the adapter a high-performance request gets, as piney-gs makes it;
 - each volume's boot file and state;
 - the save folder;
+- every gamepad as the log has it at connect, the one read marked
+  (Gamepads);
 - the newest game or build log's last 40 lines.
 
 The user's home folder is replaced by `~`, and the user name by `<user>`
@@ -508,6 +535,11 @@ graphics loaders and drivers, the sound libraries). The AppImage is about
 17 MB.
 
 ## Unknown
+
+- The Keyboard section's rows were not seen drawn: the screenshots wait
+  for a machine with a working Vulkan driver (this one's NVIDIA driver and
+  kernel module disagreed until a reboot). Their look is the stepper's box
+  and Settings' small button, both drawn elsewhere on the page.
 
 - F11 and Alt+Enter were pressed (XTEST) only in an X11 window, in a
   nested KWin's Xwayland; on Wayland the switch ran from `--fullscreen`,

@@ -1,0 +1,17 @@
+[package]
+name = "piney-pads"
+version = "0.1.0"
+description = "The gamepads as one source: gilrs, and our own HID reader for Sony pads (report descriptors parsed per USB HID 1.11), merged, with a guard against axes resting off centre."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+piney-input.workspace = true
+gilrs = "0.11.2"
+# The HID transport only: enumeration, the report descriptor, input reports.
+# What the reports mean is ours (crate::hid).
+hidapi = { version = "2.6.7", features = ["macos-shared-device"] }
+
+[lints]
+workspace = true

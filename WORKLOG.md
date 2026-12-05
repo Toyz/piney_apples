@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-629 entries: audio 52, battle 173, build 38, content 5, decomp 39, disc 6, engine 49, format 18, iop 3, render 139, save 18, script 65, test 276, tooling 73, ui 120, video 20, volumes 116, world 198. 183 entries still have open questions - [listed below](#still-open).
+631 entries: audio 52, battle 173, build 38, content 5, decomp 39, disc 6, engine 50, format 18, iop 3, render 139, save 18, script 65, test 277, tooling 73, ui 121, video 20, volumes 116, world 198. 185 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -641,9 +641,13 @@ The [reference](docs/README.md) says what is true now.
 | 627 | [The reference's floors past five, enemies' protect and guards, wanted gifts as the code reads them, and the town PCs' trades](worklog/0627-the-reference-s-floors-past-five-enemies-protect-and-guards.md) | 2026-12-01 | world, battle, ui |
 | 628 | [The game tells what happens in play: piney-events, its journal and the launcher's Recent tab](worklog/0628-the-game-tells-what-happens-in-play-piney-events-its.md) | 2026-12-01 | engine, ui, test |
 | 629 | [The pad log keeps only the saves of the save folder, not everything in it](worklog/0629-the-pad-log-keeps-only-the-saves-of-the-save-folder-not.md) | 2026-12-02 | save, tooling |
+| 630 | [Gamepads as one source: our own HID reading of Sony's pads, merged with gilrs, a guard against resting and frozen axes, and every pad logged at connect (issue 83)](worklog/0630-gamepads-as-one-source-our-own-hid-reading-of-sony-s-pads.md) | 2026-12-04 | engine, test |
+| 631 | [Keys for every PS2 button and stick direction, on the launcher's Settings page and in settings.toml, matched by what is printed on them (issue 83)](worklog/0631-keys-for-every-ps2-button-and-stick-direction-on-the.md) | 2026-12-04 | ui |
 
 ## Still open
 
+- [631. Keys for every PS2 button and stick direction, on the launcher's Settings page and in settings.toml, matched by what is printed on them (issue 83)](worklog/0631-keys-for-every-ps2-button-and-stick-direction-on-the.md) (2 questions) - how the Keyboard section draws, normal and waiting for a key, beside the Library and the other sections...
+- [630. Gamepads as one source: our own HID reading of Sony's pads, merged with gilrs, a guard against resting and frozen axes, and every pad logged at connect (issue 83)](worklog/0630-gamepads-as-one-source-our-own-hid-reading-of-sony-s-pads.md) (3 questions) - whether Windows.Gaming.Input lists a DualSense to gilrs at all without Steam or DS4Windows, or gilrs's WGI thread...
 - [627. The reference's floors past five, enemies' protect and guards, wanted gifts as the code reads them, and the town PCs' trades](worklog/0627-the-reference-s-floors-past-five-enemies-protect-and-guards.md) (2 questions) - the ladders' 61 MB: drawing the ten tables at once costs that and GPUI keeps it; whether it is the text layouts or the...
 - [626. Skills, enemies and characters in the reference: Data Drain, where enemies appear, growth](worklog/0626-skills-enemies-and-characters-in-the-reference-data-drain.md) (2 questions) - the enemies' drained forms (ccGetDrainId, in piney_battle::enemy_ai), which need piney_battle::Tables and are not listed
 - [625. Keywords in the reference: the areas an address makes, a map of the field, and the console's gate](worklog/0625-keywords-in-the-reference-the-areas-an-address-makes-a-map.md) (2 questions) - what a story map looks like from above: the story maps are piney-world's scenes, drawn only by the 3D renderer, so the...

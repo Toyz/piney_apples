@@ -59,6 +59,11 @@ fn every_rows_control_matches_its_type() {
                 assert_eq!(s.slider(top), Some((count, count - 1)), "{}", s.name);
                 assert_eq!(s.step(top, true), top, "{}", s.name);
             }
+            Kind::Key => {
+                assert_eq!(control, Control::Key, "{}", s.name);
+                assert!(matches!(s.default, Value::Key(_)), "{}", s.name);
+                assert_eq!(s.step(s.default, true), s.default, "{}: a key is not stepped", s.name);
+            }
         }
         assert_eq!(s.fit(s.default), s.default, "{}", s.name);
         if let Some(d) = s.deck_default {
@@ -85,7 +90,13 @@ fn the_file_round_trips() {
     let mut s = Settings::default();
     for setting in &TABLE {
         let up = setting.step(setting.default, true);
-        let v = if up != setting.default { up } else { setting.step(setting.default, false) };
+        let v = match setting.kind {
+            // A key is not stepped: another one, or none.
+            Kind::Key if setting.default == Value::Key(None) => Value::Key(Keycap::parse("m").unwrap()),
+            Kind::Key => Value::Key(None),
+            _ if up != setting.default => up,
+            _ => setting.step(setting.default, false),
+        };
         assert_ne!(v, setting.default, "{}", setting.name);
         s.set(setting.key, v);
     }
@@ -325,4 +336,41 @@ fn options_through_the_file() {
     assert_eq!(b.i16(offset::SCREEN_X), -3);
     assert_eq!(got.disc_speed(), Some(3.0));
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The Keyboard section: every binding written and read back, `none`
+/// for a key taken away; no key used twice by default; a reset puts back
+/// the keys the game always had.
+#[test]
+fn key_bindings_round_trip() {
+    let keys: Vec<Key> = Section::Keyboard.settings().map(|s| s.key).collect();
+    assert_eq!(keys.len(), 24);
+    let defaults: Vec<Keycap> = keys.iter().filter_map(|k| k.setting().default.as_key()).collect();
+    let unique: std::collections::HashSet<&Keycap> = defaults.iter().collect();
+    assert_eq!(unique.len(), defaults.len(), "a key bound twice by default");
+    let dir = scratch("settings-keys-test");
+    let path = dir.join("settings.toml");
+    let mut s = Settings::default();
+    s.set(Key::KeyCross, Value::Key(Keycap::parse("space").unwrap()));
+    s.set(Key::KeySquare, Value::Key(None));
+    s.set(Key::KeyLeftStickUp, Value::Key(Keycap::parse("/").unwrap()));
+    s.store(&path, keys.iter().copied()).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("# Keyboard\n"), "{text}");
+    assert!(text.contains("key_cross = \"space\"\n"), "{text}");
+    assert!(text.contains("key_square = \"none\"\n"), "{text}");
+    assert!(text.contains("key_left_stick_up = \"slash\"\n"), "{text}");
+    let back = Settings::load(&path).unwrap();
+    assert_eq!(back.get(Key::KeyCross), Value::Key(Some(Keycap::Named(keys::Named::Space))));
+    assert_eq!(back.get(Key::KeySquare), Value::Key(None));
+    assert_eq!(back.get(Key::KeyLeftStickUp), Value::Key(Some(Keycap::Char('/'))));
+    assert_eq!(back.get(Key::KeyCircle), Key::KeyCircle.setting().default);
+    assert_eq!(Key::KeyCross.setting().show(back.get(Key::KeyCross)), "Space");
+    assert_eq!(Key::KeySquare.setting().show(back.get(Key::KeySquare)), "Not set");
+    // A word it cannot read keeps the default.
+    assert_eq!(Settings::read("key_cross = \"escape\"").get(Key::KeyCross), Key::KeyCross.setting().default);
+    let mut back = back;
+    back.reset(Section::Keyboard);
+    assert_eq!(back.get(Key::KeyCross), Value::Key(Some(Keycap::Char('z'))));
+    let _ = std::fs::remove_dir_all(&dir);
 }

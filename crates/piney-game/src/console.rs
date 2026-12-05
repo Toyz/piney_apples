@@ -706,6 +706,7 @@ mod tests {
                 "import_card",
                 "memory",
                 "pad_log",
+                "pads",
                 "render_scale",
                 "settings",
                 "story",

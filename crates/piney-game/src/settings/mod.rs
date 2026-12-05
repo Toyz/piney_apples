@@ -8,6 +8,7 @@
 //! game's menus, F11 and the launcher's Settings page.
 
 pub mod cli;
+pub mod keys;
 pub mod table;
 mod values;
 
@@ -15,6 +16,7 @@ use std::path::{Path, PathBuf};
 
 use piney_data::save::SaveData;
 
+pub use keys::Keycap;
 pub use table::{Control, Key, Kind, Section, Setting, TABLE, Value};
 
 /// The Steam Deck's Game Mode (gamescope): the window fills the screen
@@ -263,6 +265,7 @@ pub fn console_value(s: &Setting, arg: &str) -> Result<Value, String> {
         },
         Kind::Int { .. } | Kind::Volume => arg.parse::<i32>().ok().map(Value::Int),
         Kind::Float { .. } => arg.parse::<f64>().ok().map(Value::Float),
+        Kind::Key => Keycap::parse(arg).map(Value::Key),
     };
     raw.filter(|&v| s.in_range(v)).map(|v| s.fit(v)).ok_or_else(|| format!("{} {}", s.name, cli::range(s)))
 }

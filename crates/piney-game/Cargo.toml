@@ -35,6 +35,7 @@ wgpu = "30.0.1"
 winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen", "wayland-csd-adwaita-notitle"] }
 pollster = "1.0.1"
 gilrs = "0.11.2"
+piney-pads.workspace = true
 webp-animation = "0.10.0"
 tracing.workspace = true
 tracing-subscriber.workspace = true

@@ -135,6 +135,8 @@ enum Target {
     /// A row of the game's settings, and a section's Reset to defaults
     /// with its question's two answers.
     Setting(Key),
+    /// A key binding's Clear.
+    ClearKey(Key),
     Reset(Group),
     ConfirmReset(Group),
     CancelReset,
@@ -271,6 +273,8 @@ pub struct Launcher {
     saves_move: Option<SavesMove>,
     /// The section whose Reset to defaults is asking.
     confirm_reset: Option<Group>,
+    /// The key binding waiting for the next key pressed.
+    binding: Option<Key>,
     gpu: Option<String>,
     gpu_rx: Option<Receiver<String>>,
     /// The newer release the start's check found, and the check's answer
@@ -288,7 +292,7 @@ pub struct Launcher {
     closing: Option<Closing>,
     /// The notice shown, and since when.
     shown_banner: Option<(Banner, Instant)>,
-    pads: Option<Pads>,
+    pads: Pads,
     /// The Database page's volume, search and list.
     db: Database,
     /// The disc or save folder finder, when open, and what it last said.
@@ -297,7 +301,7 @@ pub struct Launcher {
     list_scroll: ScrollHandle,
     keys: FocusHandle,
     _ticker: Task<()>,
-    _pad_poll: Option<Task<()>>,
+    _pad_poll: Task<()>,
 }
 
 impl Launcher {
@@ -327,15 +331,13 @@ impl Launcher {
             }
         });
         let pads = Pads::new();
-        let pad_poll = pads.is_some().then(|| {
-            cx.spawn_in(window, async move |this, cx| {
-                loop {
-                    cx.background_executor().timer(PAD_POLL).await;
-                    if this.update_in(cx, |this, window, cx| this.poll_pads(window, cx)).is_err() {
-                        break;
-                    }
+        let pad_poll = cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor().timer(PAD_POLL).await;
+                if this.update_in(cx, |this, window, cx| this.poll_pads(window, cx)).is_err() {
+                    break;
                 }
-            })
+            }
         });
         let keys = cx.focus_handle();
         window.focus(&keys);
@@ -359,6 +361,7 @@ impl Launcher {
             options,
             saves_move: None,
             confirm_reset: None,
+            binding: None,
             gpu: None,
             gpu_rx: Some(rx),
             update: None,
@@ -380,7 +383,8 @@ impl Launcher {
             _pad_poll: pad_poll,
         };
         me.note(&format!("piney-apples {}, data folder {}", crate::version(), me.places.root.display()));
-        me.note(&format!("gamepads: {}", if me.pads.is_some() { "read" } else { "not available" }));
+        me.pads.ignore();
+        me.log_pads();
         if me.unwritable.is_none() {
             // Another window's build owns its partial files while it runs.
             if !Lock::held(&me.places, Busy::Building) {
@@ -410,6 +414,13 @@ impl Launcher {
         if let Some(f) = &mut self.log {
             let _ = writeln!(f, "{line}");
             let _ = f.flush();
+        }
+    }
+
+    /// The pads' connections and what the guard learnt, into the log.
+    fn log_pads(&mut self) {
+        for n in self.pads.take_notes() {
+            self.note(&n);
         }
     }
 
@@ -793,6 +804,7 @@ impl Launcher {
             gpu: self.gpu.clone().unwrap_or_else(|| "(still being looked up)".into()),
             discs,
             saves: self.card().display().to_string(),
+            pads: self.pads.describe().lines().map(String::from).collect(),
             log_name: newest.as_deref().map(file_name).unwrap_or_default(),
             log_tail: newest.map(|p| logs::last_lines(&p, REPORT_LINES)).unwrap_or_default(),
         }
@@ -852,6 +864,7 @@ impl Launcher {
             Block::Intro => vec![Target::FindDiscs, Target::AddDiscs],
             Block::Volume(v) => vec![Target::Volume(v)],
             Block::Heading(g) => self.heading_targets(g),
+            Block::Setting(k) if settings_page::is_key(k) => vec![Target::Setting(k), Target::ClearKey(k)],
             Block::Setting(k) => vec![Target::Setting(k)],
             Block::Update => vec![Target::UpdateGet, Target::UpdateSkip],
             Block::UpdateCheck => vec![Target::UpdateCheck],
@@ -934,8 +947,9 @@ impl Launcher {
 
     fn go_to_page(&mut self, page: Page) {
         self.page = page;
-        // A Reset's question does not outlive its page.
+        // A Reset's question, or a wait for a key, does not outlive its page.
         self.confirm_reset = None;
+        self.binding = None;
         self.scroll.scroll_to_item(0);
         if page == Page::Database {
             self.open_database();
@@ -961,6 +975,15 @@ impl Launcher {
             cx.notify();
             return;
         }
+        // A row waiting for a key: the pad's Back stops it, else the pad
+        // waits too (a key press binds; `key_down`).
+        if self.binding.is_some() {
+            if a == Action::Back {
+                self.binding = None;
+            }
+            cx.notify();
+            return;
+        }
         match (self.focus, a) {
             (_, Action::PrevPage | Action::NextPage) => {
                 self.go_to_page(self.page.moved(if a == Action::PrevPage { -1 } else { 1 }));
@@ -981,7 +1004,7 @@ impl Launcher {
             (Focus::On(t), a) if self.page == Page::Database && self.db_act(t, a) => {}
             (Focus::On(_), Action::Back) => self.focus = Focus::Pages,
             (Focus::On(t), Action::Choose) => self.activate(t, true, window, cx),
-            (Focus::On(t @ (Target::Setting(_) | Target::UpdateCheck)), Action::Left | Action::Right) => {
+            (Focus::On(t), Action::Left | Action::Right) if settings_page::steps(t) => {
                 self.change_option(t, Some(a == Action::Right));
             }
             (Focus::On(t), dir) => {
@@ -1037,6 +1060,9 @@ impl Launcher {
             self.pad_input = false;
         }
         self.focus = Focus::On(t);
+        if self.binding.is_some_and(|k| t != Target::Setting(k)) {
+            self.binding = None;
+        }
         match t {
             Target::PlayAll => self.play(None),
             Target::TryAgain => self.build_library(),
@@ -1055,6 +1081,7 @@ impl Launcher {
                 _ => {}
             },
             Target::Setting(_) | Target::UpdateCheck => self.change_option(t, None),
+            Target::ClearKey(k) => self.bind_key(k, None),
             Target::Reset(_) | Target::ConfirmReset(_) | Target::CancelReset => self.answer_reset(t),
             Target::UpdateGet => {
                 if let Some(r) = self.shown_update() {
@@ -1152,18 +1179,28 @@ impl Launcher {
     fn poll_pads(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let in_front = window.is_window_active();
         let free = self.game.is_none();
-        let Some(pads) = &mut self.pads else { return };
         if !in_front || !free {
-            pads.ignore();
+            self.pads.ignore();
+            self.log_pads();
             return;
         }
-        for a in pads.poll(Instant::now()) {
+        let acts = self.pads.poll(Instant::now());
+        self.log_pads();
+        for a in acts {
             self.pad_input = true;
             self.act(a, window, cx);
         }
     }
 
     fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(k) = self.binding {
+            if !e.is_held {
+                self.pad_input = false;
+                self.key_for_binding(k, &e.keystroke.key);
+                cx.notify();
+            }
+            return;
+        }
         let m = &e.keystroke.modifiers;
         let plain = !(m.control || m.alt || m.platform || m.function);
         let typing = self.page == Page::Database && self.finder.is_none() && self.closing.is_none();
@@ -2259,6 +2296,12 @@ impl Render for Launcher {
             .id("root")
             .track_focus(&self.keys)
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.key_down(e, window, cx)))
+            .on_modifiers_changed(cx.listener(|this, e: &gpui::ModifiersChangedEvent, _, cx| {
+                if this.binding.is_some() {
+                    this.modifiers_for_binding(&e.modifiers);
+                    cx.notify();
+                }
+            }))
             .size_full()
             .relative()
             .flex()

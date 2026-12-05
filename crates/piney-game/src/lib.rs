@@ -42,7 +42,6 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Instant;
 
-use gilrs::Gilrs;
 use piney_audio::Audio;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
@@ -98,6 +97,7 @@ struct Display {
 const APP_HELP: &str = "\
 story N  the game again at event N's start
 version  the build this game was made from (give it with a bug report)
+pads  every gamepad seen: its names, ids, mapping, and which is read (give it with a bug report)
 memory  what the game holds: the process, the GS's textures and files, the GPU's heap and adapter
 import_card PATH  copy .hack saves from PCSX2 (a .ps2 card, a folder card, one save folder or a dhdataNN slot file) onto this card
 pad_log [FILE|stop]  write this run since power-on (pads, console commands, the card it began with) for a bug report; --replay FILE plays it
@@ -135,9 +135,8 @@ struct App {
     display: OwnedDisplayHandle,
     instance: Option<wgpu::Instance>,
     keyboard: input::Keyboard,
-    gilrs: Option<Gilrs>,
-    /// The gamepad that last sent input ([`input::read`]).
-    gamepad: Option<gilrs::GamepadId>,
+    /// The gamepads, gilrs's and our HID reader's as one ([`input::read`]).
+    pads: input::Pads,
     pad: Pad,
     last: Instant,
     /// Vertical blanks not yet spent on a game frame.
@@ -185,6 +184,9 @@ impl App {
         let w: Vec<&str> = line.split_whitespace().collect();
         if w.first() == Some(&"pad_log") {
             return self.pad_log(w.get(1).copied());
+        }
+        if w.first() == Some(&"pads") {
+            return self.pads.describe();
         }
         if w.first() == Some(&"version") {
             return launcher::version();
@@ -337,7 +339,7 @@ impl App {
                 dir.join(format!("pad-{secs}.log"))
             }
         };
-        let header = log_header(self.gilrs.as_ref());
+        let header = log_header(&self.pads);
         match self.record.start(&path, &header) {
             Ok(n) => format!(
                 "writing {} ({n} frames since power-on so far, the card into {}.card); pad_log stop ends it. Send both.",
@@ -405,7 +407,7 @@ impl App {
         };
         let save = self.mode.save_copy();
         self.quit = Some(quit::QuitPrompt::open(self.volume, &self.archive, fonts, save));
-        self.keyboard = input::Keyboard::default();
+        self.keyboard.release_all();
     }
 
     /// A frame with the quit prompt open: the game's picture and sound
@@ -422,7 +424,7 @@ impl App {
                         gs.render(&q.backdrop());
                     }
                     self.quit = None;
-                    self.keyboard = input::Keyboard::default();
+                    self.keyboard.release_all();
                     return;
                 }
                 quit::Answer::Open => {}
@@ -467,8 +469,10 @@ impl App {
             steps += 1;
             let mut line = String::new();
             let logging = self.record.writing().is_some();
-            let mut live =
-                input::read(&self.keyboard, self.gilrs.as_mut(), &mut self.gamepad, logging.then_some(&mut line));
+            let mut live = input::read(&self.keyboard, Some(&mut self.pads), logging.then_some(&mut line));
+            for n in self.pads.take_notes() {
+                tracing::info!("{n}");
+            }
             for l in logging::take_for_console() {
                 self.console.say(&l);
             }
@@ -506,7 +510,7 @@ impl App {
             self.actuator.tick(rate as u16);
             if let Some(m) = self.actuator.ctrl() {
                 if self.rumble.is_none() {
-                    self.rumble = self.gilrs.as_mut().and_then(input::Rumble::new);
+                    self.rumble = self.pads.gilrs_mut().and_then(input::Rumble::new);
                 }
                 if let Some(r) = &self.rumble {
                     r.set(m);
@@ -743,7 +747,7 @@ impl ApplicationHandler for App {
                             self.console.set_commands(&help);
                         }
                         self.show_fullscreen();
-                        self.keyboard = input::Keyboard::default();
+                        self.keyboard.release_all();
                         return;
                     }
                     if self.console.open {
@@ -767,7 +771,7 @@ impl ApplicationHandler for App {
                     }
                     return;
                 }
-                self.keyboard.key(event.physical_key, event.state == ElementState::Pressed);
+                self.keyboard.key(event.physical_key, input::keycap(&event), pressed);
             }
             WindowEvent::ModifiersChanged(m) => {
                 self.ctrl = m.state().control_key();
@@ -1245,9 +1249,8 @@ fn import_saves(
 }
 
 /// A pad log's first lines: the build, then the gamepads.
-fn log_header(gilrs: Option<&gilrs::Gilrs>) -> String {
-    let pads = gilrs.map(input::gamepads).unwrap_or_default();
-    format!("{}\n{pads}", launcher::version())
+fn log_header(pads: &input::Pads) -> String {
+    format!("{}\n{}", launcher::version(), pads.describe())
 }
 
 pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
@@ -1799,22 +1802,22 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
 
     let event_loop = EventLoop::new().expect("event loop");
     event_loop.set_control_flow(ControlFlow::Poll);
-    // No gilrs filters: its dead zone rescales the stick and can zero one
-    // axis on its own; the game has a dead zone of its own.
-    let gilrs = gilrs::GilrsBuilder::new()
-        .with_default_filters(false)
-        .build()
-        .map_err(|e| tracing::warn!("no gamepad support: {e}"))
-        .ok();
+    // The pads present at start, said in the log at once.
+    let mut pads = input::Pads::new();
+    pads.poll(Instant::now());
+    for n in pads.take_notes() {
+        tracing::info!("{n}");
+    }
     let mut record = record;
     if let Some(path) = pad_log {
-        let header = log_header(gilrs.as_ref());
+        let header = log_header(&pads);
         match record.start(std::path::Path::new(&path), &header) {
             Ok(_) => tracing::info!("pad log: {path}"),
             Err(e) => tracing::error!("{e}"),
         }
     }
     let audio = if mute { None } else { open_audio(&iso) };
+    let bindings = input::Bindings::of(&run);
     let mut app = App {
         mode,
         display_offset: (0, 0),
@@ -1829,9 +1832,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         win: None,
         display: event_loop.owned_display_handle(),
         instance: None,
-        keyboard: input::Keyboard::default(),
-        gilrs,
-        gamepad: None,
+        keyboard: input::Keyboard::new(bindings),
+        pads,
         pad: Pad::default(),
         last: Instant::now(),
         vblanks: 0.0,

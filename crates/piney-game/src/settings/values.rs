@@ -2,6 +2,7 @@
 //! file, a flag or the console, keeping it in range, writing it back, showing
 //! it to a player, and stepping it as the page's controls do.
 
+use super::keys::Keycap;
 use super::table::{Kind, Other, Setting, Show, VOLUME_MAX, VOLUME_STEP, Value, Width};
 
 /// A float stepped by a fraction, put back on a round number.
@@ -20,6 +21,9 @@ impl Setting {
     /// save's is the game's own and kept as it is (a short, as the save holds
     /// it); the port's own are put in range.
     pub fn parse(&self, text: &str) -> Option<Value> {
+        if self.kind == Kind::Key {
+            return Keycap::parse(unquote(text)).map(Value::Key);
+        }
         let t = unquote(text).to_ascii_lowercase();
         let short = |t: &str| t.parse::<i16>().ok().map(|n| Value::Int(i32::from(n)));
         let int = |t: &str| if self.save.is_some() { short(t) } else { t.parse::<i32>().ok().map(Value::Int) };
@@ -35,6 +39,7 @@ impl Setting {
             },
             Kind::Int { .. } | Kind::Volume => int(&t),
             Kind::Float { .. } => t.parse::<f64>().ok().filter(|f| f.is_finite()).map(Value::Float),
+            Kind::Key => None,
         }?;
         Some(self.fit(v))
     }
@@ -57,6 +62,10 @@ impl Setting {
             Kind::Int { min, max, .. } => Value::Int(v.as_int().clamp(min, max)),
             Kind::Float { min, max, .. } => Value::Float(tidy(v.as_float().clamp(min, max))),
             Kind::Volume => Value::Int(v.as_int().clamp(0, VOLUME_MAX)),
+            Kind::Key => match v {
+                Value::Key(_) => v,
+                _ => self.default,
+            },
         }
     }
 
@@ -66,6 +75,7 @@ impl Setting {
             Kind::Int { min, max, .. } => (min..=max).contains(&v.as_int()),
             Kind::Float { min, max, .. } => (min..=max).contains(&v.as_float()),
             Kind::Volume => (0..=VOLUME_MAX).contains(&v.as_int()),
+            Kind::Key => matches!(v, Value::Key(_)),
             Kind::Choice { picks, other: Other::AsFirst } => picks.iter().any(|p| p.value == v),
             Kind::Switch | Kind::Choice { .. } => v.as_float() >= 0.0,
         }
@@ -79,6 +89,7 @@ impl Setting {
             (Value::Bool(b), None) => b.to_string(),
             (Value::Int(n), _) => n.to_string(),
             (Value::Float(f), _) => tidy(f).to_string(),
+            (Value::Key(k), _) => format!("\"{}\"", k.map_or_else(|| "none".into(), Keycap::name)),
         }
     }
 
@@ -99,6 +110,7 @@ impl Setting {
                 Show::Percent => format!("{}%", (v.as_float() * 100.0).round()),
             },
             Kind::Volume => format!("{}%", (v.as_float() * 100.0 / f64::from(VOLUME_MAX)).round()),
+            Kind::Key => v.as_key().map_or_else(|| "Not set".into(), Keycap::label),
         }
     }
 
@@ -106,6 +118,7 @@ impl Setting {
     pub fn say(&self, v: Value) -> String {
         match v {
             Value::Bool(b) => if b { "on" } else { "off" }.into(),
+            Value::Key(k) => k.map_or_else(|| "none".into(), Keycap::name),
             _ => match self.kind {
                 Kind::Choice { picks, .. } if picks.first().is_some_and(|p| p.value == v) => {
                     format!("{} ({})", self.write(v), self.show(v).to_ascii_lowercase())
@@ -120,6 +133,8 @@ impl Setting {
     pub fn step(&self, v: Value, up: bool) -> Value {
         match self.kind {
             Kind::Switch => Value::Bool(up),
+            // A key is set by pressing it, not stepped.
+            Kind::Key => v,
             Kind::Choice { picks, other } => {
                 let at = picks.iter().position(|p| p.value == v);
                 let i = match (at, other) {
@@ -183,7 +198,7 @@ impl Setting {
             Kind::Int { min, max, step, .. } => (f64::from(min), f64::from(max), f64::from(step)),
             Kind::Float { min, max, step, .. } => (min, max, step),
             Kind::Volume => (0.0, f64::from(VOLUME_MAX), f64::from(VOLUME_STEP)),
-            Kind::Switch | Kind::Choice { .. } => return None,
+            Kind::Switch | Kind::Choice { .. } | Kind::Key => return None,
         };
         let count = ((hi - lo) / step).round() as usize + 1;
         let at = ((v.as_float().clamp(lo, hi) - lo) / step).round() as usize;
@@ -197,7 +212,7 @@ impl Setting {
             Kind::Int { min, max, step, .. } => Value::Int((min + i * step).min(max)),
             Kind::Float { min, max, step, .. } => Value::Float(tidy((min + f64::from(i) * step).min(max))),
             Kind::Volume => Value::Int((i * VOLUME_STEP).min(VOLUME_MAX)),
-            Kind::Switch | Kind::Choice { .. } => self.default,
+            Kind::Switch | Kind::Choice { .. } | Kind::Key => self.default,
         }
     }
 

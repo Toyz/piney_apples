@@ -6,23 +6,29 @@
 
 use piney_data::save::offset;
 
+use super::keys::{Keycap, Named};
+
 /// The page's groups, each with its own Reset to defaults.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Section {
     Display,
     Sound,
     Controls,
+    /// The pad's buttons and sticks on the keyboard.
+    Keyboard,
     Gameplay,
 }
 
 impl Section {
-    pub const ALL: [Section; 4] = [Section::Display, Section::Sound, Section::Controls, Section::Gameplay];
+    pub const ALL: [Section; 5] =
+        [Section::Display, Section::Sound, Section::Controls, Section::Keyboard, Section::Gameplay];
 
     pub fn title(self) -> &'static str {
         match self {
             Section::Display => "Display",
             Section::Sound => "Sound",
             Section::Controls => "Controls",
+            Section::Keyboard => "Keyboard",
             Section::Gameplay => "Gameplay",
         }
     }
@@ -58,6 +64,30 @@ pub enum Key {
     DataDrainMovie,
     TownMap,
     DiscSpeed,
+    KeyUp,
+    KeyDown,
+    KeyLeft,
+    KeyRight,
+    KeyCross,
+    KeyCircle,
+    KeySquare,
+    KeyTriangle,
+    KeyL1,
+    KeyR1,
+    KeyL2,
+    KeyR2,
+    KeyL3,
+    KeyR3,
+    KeyStart,
+    KeySelect,
+    KeyLeftStickUp,
+    KeyLeftStickDown,
+    KeyLeftStickLeft,
+    KeyLeftStickRight,
+    KeyRightStickUp,
+    KeyRightStickDown,
+    KeyRightStickLeft,
+    KeyRightStickRight,
 }
 
 impl Key {
@@ -80,6 +110,8 @@ pub enum Value {
     Bool(bool),
     Int(i32),
     Float(f64),
+    /// A key, or none.
+    Key(Option<Keycap>),
 }
 
 impl Value {
@@ -88,6 +120,7 @@ impl Value {
             Value::Bool(b) => b,
             Value::Int(n) => n != 0,
             Value::Float(f) => f != 0.0,
+            Value::Key(k) => k.is_some(),
         }
     }
 
@@ -96,6 +129,7 @@ impl Value {
             Value::Bool(b) => i32::from(b),
             Value::Int(n) => n,
             Value::Float(f) => f.round() as i32,
+            Value::Key(k) => i32::from(k.is_some()),
         }
     }
 
@@ -104,6 +138,15 @@ impl Value {
             Value::Bool(b) => f64::from(u8::from(b)),
             Value::Int(n) => f64::from(n),
             Value::Float(f) => f,
+            Value::Key(k) => f64::from(u8::from(k.is_some())),
+        }
+    }
+
+    /// The key a binding holds.
+    pub fn as_key(self) -> Option<Keycap> {
+        match self {
+            Value::Key(k) => k,
+            _ => None,
         }
     }
 }
@@ -157,6 +200,8 @@ pub enum Kind {
     Float { min: f64, max: f64, step: f64, show: Show },
     /// The game's volumes: 0 to 256 in the Sound page's 32 steps of 8.
     Volume,
+    /// A keyboard key for a pad's button or stick direction.
+    Key,
 }
 
 /// The volumes' range and step (`(t << 8) / 32`).
@@ -173,6 +218,8 @@ pub enum Control {
     Slider,
     /// A longer list, a step at a time.
     Stepper,
+    /// A key, set by pressing it.
+    Key,
 }
 
 /// The longest choice shown side by side.
@@ -185,6 +232,7 @@ impl Kind {
             Kind::Choice { picks, .. } if picks.len() <= SEGMENTS => Control::Segmented,
             Kind::Choice { .. } => Control::Stepper,
             Kind::Int { .. } | Kind::Float { .. } | Kind::Volume => Control::Slider,
+            Kind::Key => Control::Key,
         }
     }
 }
@@ -306,8 +354,14 @@ const ENGLISH_JAPANESE: &[(&str, Value)] =
 /// `--dvd` alone: `crate::dvd::DEFAULT_SPEED`.
 const DVD: Value = Value::Float(crate::dvd::DEFAULT_SPEED);
 
+/// A key binding's row: the keyboard key for one of the pad's buttons or
+/// stick directions.
+const fn key(k: Key, name: &'static str, default: Option<Keycap>, label: &'static str, help: &'static str) -> Setting {
+    Setting::new(k, name, Section::Keyboard, Kind::Key, Value::Key(default), label, help)
+}
+
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 22] = [
+pub const TABLE: [Setting; 46] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -535,4 +589,70 @@ pub const TABLE: [Setting; 22] = [
         "Instant, or the loading screens stay up as long as a PS2 disc at that speed took.",
     )
     .flags(&[Flag::Optional("--dvd", "SPEED", DVD), Flag::Optional("--cdrom", "SPEED", DVD)]),
+    key(Key::KeyUp, "key_up", Some(Keycap::Named(Named::Up)), "D-pad up", "Also moves the cursor in menus."),
+    key(Key::KeyDown, "key_down", Some(Keycap::Named(Named::Down)), "D-pad down", "Also moves the cursor in menus."),
+    key(Key::KeyLeft, "key_left", Some(Keycap::Named(Named::Left)), "D-pad left", "Also moves the cursor in menus."),
+    key(
+        Key::KeyRight,
+        "key_right",
+        Some(Keycap::Named(Named::Right)),
+        "D-pad right",
+        "Also moves the cursor in menus.",
+    ),
+    key(Key::KeyCross, "key_cross", Some(Keycap::Char('z')), "Cross", "The pad's Cross button."),
+    key(Key::KeyCircle, "key_circle", Some(Keycap::Char('x')), "Circle", "The pad's Circle button."),
+    key(Key::KeySquare, "key_square", Some(Keycap::Char('a')), "Square", "The pad's Square button."),
+    key(Key::KeyTriangle, "key_triangle", Some(Keycap::Char('s')), "Triangle", "The pad's Triangle button."),
+    key(Key::KeyL1, "key_l1", Some(Keycap::Char('q')), "L1", "The left shoulder button."),
+    key(Key::KeyR1, "key_r1", Some(Keycap::Char('w')), "R1", "The right shoulder button."),
+    key(Key::KeyL2, "key_l2", Some(Keycap::Char('1')), "L2", "The left trigger."),
+    key(Key::KeyR2, "key_r2", Some(Keycap::Char('2')), "R2", "The right trigger."),
+    key(Key::KeyL3, "key_l3", Some(Keycap::Char('c')), "L3", "Pressing the left stick in."),
+    key(Key::KeyR3, "key_r3", Some(Keycap::Char('v')), "R3", "Pressing the right stick in."),
+    key(Key::KeyStart, "key_start", Some(Keycap::Named(Named::Enter)), "Start", "The pad's Start button."),
+    key(Key::KeySelect, "key_select", Some(Keycap::Named(Named::Backspace)), "Select", "The pad's Select button."),
+    key(Key::KeyLeftStickUp, "key_left_stick_up", None, "Left stick up", "Pushes the stick all the way: Kite runs."),
+    key(
+        Key::KeyLeftStickDown,
+        "key_left_stick_down",
+        None,
+        "Left stick down",
+        "Pushes the stick all the way: Kite runs.",
+    ),
+    key(
+        Key::KeyLeftStickLeft,
+        "key_left_stick_left",
+        None,
+        "Left stick left",
+        "Pushes the stick all the way: Kite runs.",
+    ),
+    key(
+        Key::KeyLeftStickRight,
+        "key_left_stick_right",
+        None,
+        "Left stick right",
+        "Pushes the stick all the way: Kite runs.",
+    ),
+    key(Key::KeyRightStickUp, "key_right_stick_up", Some(Keycap::Char('i')), "Right stick up", "Moves the camera."),
+    key(
+        Key::KeyRightStickDown,
+        "key_right_stick_down",
+        Some(Keycap::Char('k')),
+        "Right stick down",
+        "Moves the camera.",
+    ),
+    key(
+        Key::KeyRightStickLeft,
+        "key_right_stick_left",
+        Some(Keycap::Char('j')),
+        "Right stick left",
+        "Moves the camera.",
+    ),
+    key(
+        Key::KeyRightStickRight,
+        "key_right_stick_right",
+        Some(Keycap::Char('l')),
+        "Right stick right",
+        "Moves the camera.",
+    ),
 ];

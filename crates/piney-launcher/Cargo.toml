@@ -20,8 +20,6 @@ piney-events.workspace = true
 piney-desktop.workspace = true
 piney-game = { path = "../piney-game" }
 piney-input.workspace = true
-# The gamepads, read as the game reads them (piney_game::input).
-gilrs = "0.11.2"
 # Zed's UI framework, pinned to its crates.io release.
 gpui = "=0.2.2"
 # The adapter the game would take, for the bug report (the game's own).

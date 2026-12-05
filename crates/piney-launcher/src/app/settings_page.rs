@@ -1,15 +1,17 @@
 //! The Settings page: a section per group of piney-game's table (Display,
-//! Sound, Controls, Gameplay), then the launcher's own (Saves, Updates).
-//! Each row is a label, its line for players and a control that fits what
-//! it holds (`Setting::kind`): a switch, choices side by side, a slider with
-//! its value, or a stepper for a longer list. Left and right change the row
-//! with the focus, A flips or cycles it; a section's Reset to defaults asks
-//! first. The game's settings wait while it runs.
+//! Sound, Controls, Keyboard, Gameplay), then the launcher's own (Saves,
+//! Updates). Each row is a label, its line for players and a control that
+//! fits what it holds (`Setting::kind`): a switch, choices side by side, a
+//! slider, a stepper, or a key with its Clear. Left and right change the
+//! row with the focus, A flips or cycles it (on a key: waits for the next
+//! key pressed); a Reset to defaults asks first. The game's settings wait
+//! while it runs.
 
 use gpui::{
-    AnyElement, ClickEvent, Context, MouseButton, MouseDownEvent, MouseMoveEvent, SharedString, div, prelude::*, px,
+    AnyElement, ClickEvent, Context, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, SharedString, div,
+    prelude::*, px,
 };
-use piney_game::settings::{Control, Key, Kind, Section, Setting, Value};
+use piney_game::settings::{Control, Key, Keycap, Kind, Section, Setting, Value};
 
 use super::{Block, Focus, Launcher, Look, Target, Tone, banner, panel, widgets};
 use crate::found::game_mode;
@@ -31,6 +33,25 @@ impl Group {
             Group::Updates => "Updates",
         }
     }
+}
+
+/// Whether `k` is a key binding's row.
+pub(super) fn is_key(k: Key) -> bool {
+    matches!(k.setting().kind, Kind::Key)
+}
+
+/// Whether left and right change `t` (a key row's move to its Clear).
+pub(super) fn steps(t: Target) -> bool {
+    match t {
+        Target::Setting(k) => !is_key(k),
+        Target::UpdateCheck => true,
+        _ => false,
+    }
+}
+
+/// A key as a player reads it, or that there is none.
+fn key_label(cap: Option<Keycap>) -> String {
+    cap.map_or_else(|| "no key".into(), Keycap::label)
 }
 
 /// A slider's track, and its thumb.
@@ -91,6 +112,14 @@ impl Launcher {
                 Ok(())
             }
             Target::Setting(_) if !self.game_free() => Ok(()),
+            // A key row: A waits for a key (or stops waiting); left and
+            // right move to its Clear.
+            Target::Setting(k) if is_key(k) => {
+                if step.is_none() {
+                    self.binding = if self.binding == Some(k) { None } else { Some(k) };
+                }
+                Ok(())
+            }
             Target::Setting(k) => match step {
                 Some(up) => self.options.step(k, up),
                 None => self.options.cycle(k),
@@ -112,6 +141,65 @@ impl Launcher {
         if let Err(e) = self.options.set(k, v) {
             self.banner = banner(Tone::Bad, format!("The setting could not be saved: {e}"));
         }
+    }
+
+    /// The key binding `k` given `cap`; one that had `cap` swaps with it.
+    pub(super) fn bind_key(&mut self, k: Key, cap: Option<Keycap>) {
+        self.binding = None;
+        if !self.game_free() {
+            return;
+        }
+        self.banner = match self.options.bind(k, cap) {
+            Ok(Some((other, old))) => banner(
+                Tone::Good,
+                format!(
+                    "{} was on {}: {} now has {}.",
+                    key_label(cap),
+                    other.setting().label,
+                    other.setting().label,
+                    key_label(old)
+                ),
+            ),
+            Ok(None) => None,
+            Err(e) => banner(Tone::Bad, format!("The setting could not be saved: {e}")),
+        };
+    }
+
+    /// A key pressed while a row waits for one (GPUI's name for it):
+    /// Escape stops waiting, a key that can be bound is bound, any other
+    /// is refused with the row still waiting.
+    pub(super) fn key_for_binding(&mut self, k: Key, name: &str) {
+        match Keycap::parse(name) {
+            _ if name == "escape" => self.binding = None,
+            Some(Some(cap)) => self.bind_key(k, Some(cap)),
+            _ => {
+                let mut shown = name.to_string();
+                if let Some(first) = shown.get_mut(..1) {
+                    first.make_ascii_uppercase();
+                }
+                self.banner = banner(
+                    Tone::Bad,
+                    format!(
+                        "{shown} cannot be used: Escape, F1, F11 and ` are the game's own, and only letters, digits, marks and the named keys can be. Press another key, or Escape to keep {}.",
+                        key_label(self.options.get(k).as_key())
+                    ),
+                );
+            }
+        }
+    }
+
+    /// Shift or Ctrl pressed on its own while a row waits for a key: GPUI
+    /// tells a modifier by itself only as a change of modifiers.
+    pub(super) fn modifiers_for_binding(&mut self, m: &Modifiers) {
+        let Some(k) = self.binding else { return };
+        let named = if m.shift {
+            "shift"
+        } else if m.control {
+            "control"
+        } else {
+            return;
+        };
+        self.bind_key(k, Keycap::parse(named).flatten());
     }
 
     /// A Reset to defaults: asked first, then done or not.
@@ -149,7 +237,7 @@ impl Launcher {
 
     pub(super) fn settings_note(&self) -> AnyElement {
         let text = if self.game_free() {
-            "Kept for all four parts in settings.toml; each part's Option menu changes the same values. With a pad or the keys, left and right change a value and A switches it."
+            "Kept for all four parts in settings.toml; each part's Option menu changes the same values. With a pad or the keys, left and right change a value and A switches it. On a key, A or a click waits for the key to put there."
         } else {
             "The game is running: its settings can change once it closes (it keeps its own copy until then). Saves and Updates can change now."
         };
@@ -213,6 +301,7 @@ impl Launcher {
             Control::Segmented => self.segmented(s, v, free, cx),
             Control::Slider => self.slider(s, v, free, cx),
             Control::Stepper => self.stepper(s, v, free, cx),
+            Control::Key => self.keycap(k, v.as_key(), free, cx),
         };
         self.row(Some(Target::Setting(k)), s.label, s.help, control)
     }
@@ -407,6 +496,50 @@ impl Launcher {
             .when(!enabled, |d| d.opacity(0.5))
             .child(track)
             .child(div().w(px(52.)).flex().justify_end().text_size(px(14.)).child(s.show(v)))
+            .into_any_element()
+    }
+
+    /// A key binding: the key in a box (or the wait for one, in the accent
+    /// colour), a click starting the wait, and Clear beside it.
+    fn keycap(&self, k: Key, cap: Option<Keycap>, enabled: bool, cx: &mut Context<Self>) -> AnyElement {
+        let waiting = self.binding == Some(k);
+        let shown = match cap {
+            _ if waiting => "Press a key".to_string(),
+            Some(c) => c.label(),
+            None => "Not set".to_string(),
+        };
+        let field = div()
+            .id(SharedString::from(format!("{k:?}-key")))
+            .w(px(184.))
+            .h(px(30.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_md()
+            .border_1()
+            .border_color(if waiting { theme::accent() } else { theme::line_strong() })
+            .text_size(px(14.))
+            .text_color(match cap {
+                _ if waiting => theme::accent(),
+                Some(_) => theme::ink_light(),
+                None => theme::muted_light(),
+            })
+            .child(shown)
+            .when(enabled, |d| {
+                d.cursor_pointer().hover(|h| h.bg(theme::hover())).on_click(cx.listener(
+                    move |this, _: &ClickEvent, window, cx| {
+                        this.activate(Target::Setting(k), false, window, cx);
+                        cx.notify();
+                    },
+                ))
+            });
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .when(!enabled, |d| d.opacity(0.5))
+            .child(field)
+            .child(self.small_button(Target::ClearKey(k), "Clear", Look::Secondary, enabled && cap.is_some(), cx))
             .into_any_element()
     }
 

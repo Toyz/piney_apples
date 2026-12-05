@@ -1,54 +1,248 @@
 //! Keyboard and gamepad to what a PS2 pad reports ([`Raw`]); the game reads
 //! that as `ccPad::Read` does ([`piney_input::Pad`]).
-//!
-//! Keyboard: arrows the D-pad, Z Cross, X Circle, A Square, S Triangle,
-//! Q / W L1 / R1, 1 / 2 L2 / R2, Enter Start, Backspace Select, C / V L3 /
-//! R3, I J K L the right stick (the camera).
-//! Gamepad (a DualSense, an Xbox pad or any pad gilrs knows): the buttons
-//! where a DualShock 2 has them, Create as Select, Options as Start, sticks
-//! as sticks; the pad that last sent input is read.
+//! Keyboard: each button and stick direction on the key the settings give
+//! it ([`Bindings`], the Keyboard section; by default the keys the game
+//! always had). Gamepad: through [`piney_pads`] (gilrs's pads and our own
+//! HID reading of Sony's), buttons where a DualShock 2 has them; one pad is
+//! read, the last moved.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
+use std::time::Instant;
 
-use gilrs::{Axis, Button, EventType, GamepadId, Gilrs};
+use gilrs::Gilrs;
 use piney_input::{Buttons, Raw};
-use winit::keyboard::{KeyCode, PhysicalKey};
+pub use piney_pads::Pads;
+use winit::event::KeyEvent;
+use winit::keyboard::{Key as Logical, KeyCode, NamedKey, PhysicalKey};
 
-/// Keys held, by physical position.
-#[derive(Default)]
-pub struct Keyboard {
-    held: HashSet<KeyCode>,
-}
+use crate::settings::keys::{Keycap, Named};
+use crate::settings::{Key, Settings};
 
-const KEYS: [(KeyCode, Buttons); 16] = [
-    (KeyCode::ArrowUp, Buttons::UP),
-    (KeyCode::ArrowDown, Buttons::DOWN),
-    (KeyCode::ArrowLeft, Buttons::LEFT),
-    (KeyCode::ArrowRight, Buttons::RIGHT),
-    (KeyCode::KeyZ, Buttons::CROSS),
-    (KeyCode::KeyX, Buttons::CIRCLE),
-    (KeyCode::KeyA, Buttons::SQUARE),
-    (KeyCode::KeyS, Buttons::TRIANGLE),
-    (KeyCode::KeyQ, Buttons::L1),
-    (KeyCode::KeyW, Buttons::R1),
-    (KeyCode::Digit1, Buttons::L2),
-    (KeyCode::Digit2, Buttons::R2),
-    (KeyCode::Enter, Buttons::START),
-    (KeyCode::Backspace, Buttons::SELECT),
-    (KeyCode::KeyC, Buttons::L3),
-    (KeyCode::KeyV, Buttons::R3),
+/// The settings' keys for the pad's buttons.
+const BUTTON_KEYS: [(Key, Buttons); 16] = [
+    (Key::KeyUp, Buttons::UP),
+    (Key::KeyDown, Buttons::DOWN),
+    (Key::KeyLeft, Buttons::LEFT),
+    (Key::KeyRight, Buttons::RIGHT),
+    (Key::KeyCross, Buttons::CROSS),
+    (Key::KeyCircle, Buttons::CIRCLE),
+    (Key::KeySquare, Buttons::SQUARE),
+    (Key::KeyTriangle, Buttons::TRIANGLE),
+    (Key::KeyL1, Buttons::L1),
+    (Key::KeyR1, Buttons::R1),
+    (Key::KeyL2, Buttons::L2),
+    (Key::KeyR2, Buttons::R2),
+    (Key::KeyStart, Buttons::START),
+    (Key::KeySelect, Buttons::SELECT),
+    (Key::KeyL3, Buttons::L3),
+    (Key::KeyR3, Buttons::R3),
 ];
 
-/// The right stick's keys, each a full push: I up, K down, J left, L right.
-const RIGHT_STICK: [(KeyCode, i32, i32); 4] =
-    [(KeyCode::KeyI, 0, -1), (KeyCode::KeyK, 0, 1), (KeyCode::KeyJ, -1, 0), (KeyCode::KeyL, 1, 0)];
+/// Each stick's keys: up, down, left, right.
+const LEFT_STICK_KEYS: [Key; 4] =
+    [Key::KeyLeftStickUp, Key::KeyLeftStickDown, Key::KeyLeftStickLeft, Key::KeyLeftStickRight];
+const RIGHT_STICK_KEYS: [Key; 4] =
+    [Key::KeyRightStickUp, Key::KeyRightStickDown, Key::KeyRightStickLeft, Key::KeyRightStickRight];
+
+/// The keys for the pad's buttons and stick directions.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bindings {
+    buttons: [(Option<Keycap>, Buttons); 16],
+    left: [Option<Keycap>; 4],
+    right: [Option<Keycap>; 4],
+}
+
+impl Bindings {
+    pub fn of(s: &Settings) -> Bindings {
+        Bindings {
+            buttons: BUTTON_KEYS.map(|(k, b)| (s.get(k).as_key(), b)),
+            left: LEFT_STICK_KEYS.map(|k| s.get(k).as_key()),
+            right: RIGHT_STICK_KEYS.map(|k| s.get(k).as_key()),
+        }
+    }
+}
+
+impl Default for Bindings {
+    fn default() -> Bindings {
+        Bindings::of(&Settings::default())
+    }
+}
+
+/// The key `event` is, for the bindings: what is printed on it in the
+/// layout (winit's key without modifiers, so Shift+Z is still Z), else, for
+/// a layout without Latin letters, the key in the same place on a US one.
+pub fn keycap(event: &KeyEvent) -> Option<Keycap> {
+    #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+    let logical = winit::platform::modifier_supplement::KeyEventExtModifierSupplement::key_without_modifiers(event);
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    let logical = event.logical_key.clone();
+    let by_name = match &logical {
+        Logical::Named(n) => named(*n),
+        Logical::Character(c) => {
+            let mut chars = c.chars();
+            match (chars.next(), chars.next()) {
+                (Some(ch), None) => Keycap::of_char(ch),
+                _ => None,
+            }
+        }
+        _ => None,
+    };
+    match event.physical_key {
+        PhysicalKey::Code(code) => by_name.or_else(|| us_keycap(code)),
+        PhysicalKey::Unidentified(_) => by_name,
+    }
+}
+
+fn named(n: NamedKey) -> Option<Keycap> {
+    Some(Keycap::Named(match n {
+        NamedKey::Space => Named::Space,
+        NamedKey::Enter => Named::Enter,
+        NamedKey::Backspace => Named::Backspace,
+        NamedKey::Tab => Named::Tab,
+        NamedKey::ArrowUp => Named::Up,
+        NamedKey::ArrowDown => Named::Down,
+        NamedKey::ArrowLeft => Named::Left,
+        NamedKey::ArrowRight => Named::Right,
+        NamedKey::Home => Named::Home,
+        NamedKey::End => Named::End,
+        NamedKey::PageUp => Named::PageUp,
+        NamedKey::PageDown => Named::PageDown,
+        NamedKey::Insert => Named::Insert,
+        NamedKey::Delete => Named::Delete,
+        NamedKey::Shift => Named::Shift,
+        NamedKey::Control => Named::Control,
+        _ => return None,
+    }))
+}
+
+/// The key at `code`'s place on a US layout.
+pub fn us_keycap(code: KeyCode) -> Option<Keycap> {
+    const LETTERS: [KeyCode; 26] = [
+        KeyCode::KeyA,
+        KeyCode::KeyB,
+        KeyCode::KeyC,
+        KeyCode::KeyD,
+        KeyCode::KeyE,
+        KeyCode::KeyF,
+        KeyCode::KeyG,
+        KeyCode::KeyH,
+        KeyCode::KeyI,
+        KeyCode::KeyJ,
+        KeyCode::KeyK,
+        KeyCode::KeyL,
+        KeyCode::KeyM,
+        KeyCode::KeyN,
+        KeyCode::KeyO,
+        KeyCode::KeyP,
+        KeyCode::KeyQ,
+        KeyCode::KeyR,
+        KeyCode::KeyS,
+        KeyCode::KeyT,
+        KeyCode::KeyU,
+        KeyCode::KeyV,
+        KeyCode::KeyW,
+        KeyCode::KeyX,
+        KeyCode::KeyY,
+        KeyCode::KeyZ,
+    ];
+    const DIGITS: [KeyCode; 10] = [
+        KeyCode::Digit0,
+        KeyCode::Digit1,
+        KeyCode::Digit2,
+        KeyCode::Digit3,
+        KeyCode::Digit4,
+        KeyCode::Digit5,
+        KeyCode::Digit6,
+        KeyCode::Digit7,
+        KeyCode::Digit8,
+        KeyCode::Digit9,
+    ];
+    if let Some(i) = LETTERS.iter().position(|&c| c == code) {
+        return Keycap::of_char(char::from(b'a' + i as u8));
+    }
+    if let Some(i) = DIGITS.iter().position(|&c| c == code) {
+        return Keycap::of_char(char::from(b'0' + i as u8));
+    }
+    let mark = match code {
+        KeyCode::Minus => '-',
+        KeyCode::Equal => '=',
+        KeyCode::BracketLeft => '[',
+        KeyCode::BracketRight => ']',
+        KeyCode::Backslash => '\\',
+        KeyCode::Semicolon => ';',
+        KeyCode::Quote => '\'',
+        KeyCode::Comma => ',',
+        KeyCode::Period => '.',
+        KeyCode::Slash => '/',
+        _ => {
+            return Some(Keycap::Named(match code {
+                KeyCode::Space => Named::Space,
+                KeyCode::Enter | KeyCode::NumpadEnter => Named::Enter,
+                KeyCode::Backspace => Named::Backspace,
+                KeyCode::Tab => Named::Tab,
+                KeyCode::ArrowUp => Named::Up,
+                KeyCode::ArrowDown => Named::Down,
+                KeyCode::ArrowLeft => Named::Left,
+                KeyCode::ArrowRight => Named::Right,
+                KeyCode::Home => Named::Home,
+                KeyCode::End => Named::End,
+                KeyCode::PageUp => Named::PageUp,
+                KeyCode::PageDown => Named::PageDown,
+                KeyCode::Insert => Named::Insert,
+                KeyCode::Delete => Named::Delete,
+                KeyCode::ShiftLeft | KeyCode::ShiftRight => Named::Shift,
+                KeyCode::ControlLeft | KeyCode::ControlRight => Named::Control,
+                _ => return None,
+            }));
+        }
+    };
+    Keycap::of_char(mark)
+}
+
+/// Keys held (each by its place, with the key it was when pressed, so a
+/// Shift let go first does not strand it), read through the bindings.
+#[derive(Default)]
+pub struct Keyboard {
+    held: HashMap<KeyCode, Keycap>,
+    binds: Bindings,
+}
 
 impl Keyboard {
-    /// The right stick from its keys as the pad's bytes (a diagonal in the
-    /// corner, as a DualShock 2's saturates), or None with none held.
-    pub fn right_stick(&self) -> Option<(u8, u8)> {
-        let held = RIGHT_STICK.iter().filter(|(k, ..)| self.held.contains(k));
-        let (n, x, y) = held.fold((0, 0, 0), |(n, x, y), &(_, dx, dy)| (n + 1, x + dx, y + dy));
+    pub fn new(binds: Bindings) -> Keyboard {
+        Keyboard { held: HashMap::new(), binds }
+    }
+
+    /// Nothing held (the window lost the keys, or a prompt took them).
+    pub fn release_all(&mut self) {
+        self.held.clear();
+    }
+
+    pub fn key(&mut self, key: PhysicalKey, cap: Option<Keycap>, pressed: bool) {
+        let PhysicalKey::Code(code) = key else { return };
+        match (pressed, cap) {
+            (true, Some(cap)) => {
+                self.held.insert(code, cap);
+            }
+            _ => {
+                self.held.remove(&code);
+            }
+        }
+    }
+
+    fn down(&self, k: Option<Keycap>) -> bool {
+        k.is_some_and(|k| self.held.values().any(|&h| h == k))
+    }
+
+    pub fn buttons(&self) -> Buttons {
+        self.binds.buttons.iter().filter(|(k, _)| self.down(*k)).fold(Buttons::NONE, |b, &(_, bits)| b | bits)
+    }
+
+    /// A stick from its keys as the pad's bytes (a diagonal in the corner,
+    /// as a DualShock 2's saturates), or None with none held.
+    fn stick(&self, keys: &[Option<Keycap>; 4]) -> Option<(u8, u8)> {
+        const DIRS: [(i32, i32); 4] = [(0, -1), (0, 1), (-1, 0), (1, 0)];
+        let held = keys.iter().zip(DIRS).filter(|(k, _)| self.down(**k));
+        let (n, x, y) = held.fold((0, 0, 0), |(n, x, y), (_, (dx, dy))| (n + 1, x + dx, y + dy));
         let byte = |v: i32| match v.signum() {
             -1 => 0,
             1 => 255,
@@ -57,169 +251,36 @@ impl Keyboard {
         (n > 0).then(|| (byte(x), byte(y)))
     }
 
-    pub fn key(&mut self, key: PhysicalKey, pressed: bool) {
-        let PhysicalKey::Code(code) = key else { return };
-        if pressed {
-            self.held.insert(code);
-        } else {
-            self.held.remove(&code);
-        }
+    pub fn left_stick(&self) -> Option<(u8, u8)> {
+        self.stick(&self.binds.left)
     }
 
-    pub fn buttons(&self) -> Buttons {
-        let mut b = Buttons::NONE;
-        for (k, bits) in KEYS {
-            if self.held.contains(&k) {
-                b |= bits;
-            }
-        }
-        b
+    pub fn right_stick(&self) -> Option<(u8, u8)> {
+        self.stick(&self.binds.right)
     }
 }
 
-const PAD: [(Button, Buttons); 16] = [
-    (Button::DPadUp, Buttons::UP),
-    (Button::DPadDown, Buttons::DOWN),
-    (Button::DPadLeft, Buttons::LEFT),
-    (Button::DPadRight, Buttons::RIGHT),
-    (Button::South, Buttons::CROSS),
-    (Button::East, Buttons::CIRCLE),
-    (Button::West, Buttons::SQUARE),
-    (Button::North, Buttons::TRIANGLE),
-    (Button::LeftTrigger, Buttons::L1),
-    (Button::RightTrigger, Buttons::R1),
-    (Button::LeftTrigger2, Buttons::L2),
-    (Button::RightTrigger2, Buttons::R2),
-    (Button::Start, Buttons::START),
-    (Button::Select, Buttons::SELECT),
-    (Button::LeftThumb, Buttons::L3),
-    (Button::RightThumb, Buttons::R3),
-];
-
-/// A modern stick as a DualShock 2 reports it. A DualShock 2's pots
-/// saturate before its round gate, so a full push in any direction reads at
-/// or near the ends of both axes; the game's strength (`SetAnalogStick`,
-/// 255 over 80 steps past its dead zone) is built on that, and its run/walk
-/// threshold sits where a round stick pushed diagonally only reaches 0.7 per
-/// axis. So the stick's radius is carried to the square: the vector is
-/// scaled so its larger axis is its length (at most 1). Raw values, with no
-/// dead zone of our own: the game applies its own.
-pub fn square_stick(x: f32, y: f32) -> (f32, f32) {
-    let r = (x * x + y * y).sqrt().min(1.0);
-    let m = x.abs().max(y.abs());
-    if m <= 0.0 { (0.0, 0.0) } else { (x * r / m, y * r / m) }
-}
-
-/// A stick axis (-1 left or down in gilrs, 1 right or up) as the pad's byte:
-/// 0 left or up, 255 right or down, 128 centred.
-fn axis_byte(v: f32, flip: bool) -> u8 {
-    let v = if flip { -v } else { v };
-    (128.0 + v.clamp(-1.0, 1.0) * 127.5).floor().clamp(0.0, 255.0) as u8
-}
-
-/// Every gamepad gilrs knows, one per line: id, name, driver name, uuid,
-/// whether it is connected.
-pub fn gamepads(gilrs: &Gilrs) -> String {
-    gilrs
-        .gamepads()
-        .map(|(id, p)| {
-            format!(
-                "gamepad {id}: {:?} ({:?}) uuid {:02x?} connected {}",
-                p.name(),
-                p.os_name(),
-                p.uuid(),
-                p.is_connected()
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-/// This frame's report: the keyboard and one gamepad together, the
-/// keyboard's right stick over the pad's. The pad read is `active`, the
-/// last to send a button or axis event, kept while connected (an Xbox pad
-/// can come with other devices listed first), else the first connected.
-/// With `log`, what was read is described there: the gamepad taken, its
-/// sticks' and triggers' values as gilrs gives them, and the events
-/// drained this frame.
-pub fn read(
-    keyboard: &Keyboard,
-    gilrs: Option<&mut Gilrs>,
-    active: &mut Option<GamepadId>,
-    log: Option<&mut String>,
-) -> Raw {
+/// This frame's report: the keyboard and the pad read ([`Pads`]) together,
+/// a stick's keys over the pad's stick. With `log`, what was read is
+/// described there for the pad log ([`Pads::frame_line`]).
+pub fn read(keyboard: &Keyboard, pads: Option<&mut Pads>, log: Option<&mut String>) -> Raw {
     let mut raw = Raw { buttons: keyboard.buttons(), ..Raw::default() };
-    if let Some(gilrs) = gilrs {
-        read_pad(gilrs, active, log, &mut raw);
+    if let Some(pads) = pads {
+        if let Some(input) = pads.poll(Instant::now()) {
+            let pad = piney_pads::raw::raw(&input);
+            raw = Raw { buttons: raw.buttons | pad.buttons, ..pad };
+        }
+        if let Some(log) = log {
+            *log = pads.frame_line();
+        }
+    }
+    if let Some((x, y)) = keyboard.left_stick() {
+        (raw.lx, raw.ly) = (x, y);
     }
     if let Some((x, y)) = keyboard.right_stick() {
         (raw.rx, raw.ry) = (x, y);
     }
     raw
-}
-
-fn read_pad(gilrs: &mut Gilrs, active: &mut Option<GamepadId>, log: Option<&mut String>, raw: &mut Raw) {
-    let mut events = 0;
-    while let Some(ev) = gilrs.next_event() {
-        events += 1;
-        // A press or a stick or trigger pushed past half: a resting stick's
-        // drift on another pad does not take it over.
-        match ev.event {
-            EventType::ButtonPressed(..) => *active = Some(ev.id),
-            EventType::ButtonChanged(_, v, _) | EventType::AxisChanged(_, v, _) if v.abs() > 0.5 => {
-                *active = Some(ev.id);
-            }
-            EventType::Disconnected if *active == Some(ev.id) => *active = None,
-            _ => {}
-        }
-    }
-    let chosen = active.and_then(|id| gilrs.connected_gamepad(id).map(|p| (id, p)));
-    if let Some((id, pad)) = chosen.or_else(|| gilrs.gamepads().find(|(_, p)| p.is_connected())) {
-        if let Some(log) = log {
-            let v = |a| pad.value(a);
-            *log = format!(
-                "pad {id} events {events} ls {:+.3} {:+.3} rs {:+.3} {:+.3} lz {:+.3} rz {:+.3} dpad {:+.3} {:+.3}",
-                v(Axis::LeftStickX),
-                v(Axis::LeftStickY),
-                v(Axis::RightStickX),
-                v(Axis::RightStickY),
-                v(Axis::LeftZ),
-                v(Axis::RightZ),
-                v(Axis::DPadX),
-                v(Axis::DPadY)
-            );
-        }
-        for (b, bits) in PAD {
-            if pad.is_pressed(b) {
-                raw.buttons |= bits;
-            }
-        }
-        raw.buttons |= hat(pad.value(Axis::DPadX), pad.value(Axis::DPadY));
-        let (lx, ly) = square_stick(pad.value(Axis::LeftStickX), pad.value(Axis::LeftStickY));
-        let (rx, ry) = square_stick(pad.value(Axis::RightStickX), pad.value(Axis::RightStickY));
-        raw.lx = axis_byte(lx, false);
-        raw.ly = axis_byte(ly, true);
-        raw.rx = axis_byte(rx, false);
-        raw.ry = axis_byte(ry, true);
-    }
-}
-
-/// A D-pad that gilrs reports as a hat (`DPadX`, `DPadY`: pads with no
-/// SDL mapping, DirectInput) rather than as buttons: its directions, Y up
-/// positive as gilrs gives its sticks.
-fn hat(x: f32, y: f32) -> Buttons {
-    let mut b = Buttons::NONE;
-    if x > 0.5 {
-        b |= Buttons::RIGHT;
-    } else if x < -0.5 {
-        b |= Buttons::LEFT;
-    }
-    if y > 0.5 {
-        b |= Buttons::UP;
-    } else if y < -0.5 {
-        b |= Buttons::DOWN;
-    }
-    b
 }
 
 /// Buttons by name, for scripted presses: `cross`, `circle`, `square`,
@@ -251,57 +312,77 @@ pub fn button(name: &str) -> Option<Buttons> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn hat_directions() {
-        assert_eq!(hat(0.0, 0.0), Buttons::NONE);
-        assert_eq!(hat(1.0, 0.0), Buttons::RIGHT);
-        assert_eq!(hat(-1.0, 1.0), Buttons::LEFT | Buttons::UP);
-        assert_eq!(hat(0.0, -1.0), Buttons::DOWN);
+    fn press(k: &mut Keyboard, code: KeyCode, down: bool) {
+        k.key(PhysicalKey::Code(code), us_keycap(code), down);
     }
 
     #[test]
     fn the_right_stick_on_the_keyboard() {
         let mut k = Keyboard::default();
         assert_eq!(k.right_stick(), None);
-        k.key(PhysicalKey::Code(KeyCode::KeyI), true);
+        press(&mut k, KeyCode::KeyI, true);
         assert_eq!(k.right_stick(), Some((128, 0)));
-        k.key(PhysicalKey::Code(KeyCode::KeyL), true);
+        press(&mut k, KeyCode::KeyL, true);
         assert_eq!(k.right_stick(), Some((255, 0)));
-        k.key(PhysicalKey::Code(KeyCode::KeyK), true);
+        press(&mut k, KeyCode::KeyK, true);
         assert_eq!(k.right_stick(), Some((255, 128)), "up and down cancel");
-        k.key(PhysicalKey::Code(KeyCode::KeyI), false);
-        k.key(PhysicalKey::Code(KeyCode::KeyL), false);
+        press(&mut k, KeyCode::KeyI, false);
+        press(&mut k, KeyCode::KeyL, false);
         assert_eq!(k.right_stick(), Some((128, 255)));
-        let raw = read(&k, None, &mut None, None);
+        let raw = read(&k, None, None);
         assert_eq!((raw.lx, raw.ly, raw.rx, raw.ry), (128, 128, 128, 255));
     }
 
+    /// The defaults are the keys the game always had.
     #[test]
-    fn stick_bytes() {
-        assert_eq!(axis_byte(0.0, false), 128);
-        assert_eq!(axis_byte(1.0, false), 255);
-        assert_eq!(axis_byte(-1.0, false), 0);
-        // gilrs has up positive; the pad has up at 0.
-        assert_eq!(axis_byte(1.0, true), 0);
+    fn the_default_keys() {
+        let mut k = Keyboard::default();
+        for (code, b) in [
+            (KeyCode::ArrowUp, Buttons::UP),
+            (KeyCode::KeyZ, Buttons::CROSS),
+            (KeyCode::KeyX, Buttons::CIRCLE),
+            (KeyCode::KeyA, Buttons::SQUARE),
+            (KeyCode::KeyS, Buttons::TRIANGLE),
+            (KeyCode::KeyQ, Buttons::L1),
+            (KeyCode::KeyW, Buttons::R1),
+            (KeyCode::Digit1, Buttons::L2),
+            (KeyCode::Digit2, Buttons::R2),
+            (KeyCode::Enter, Buttons::START),
+            (KeyCode::Backspace, Buttons::SELECT),
+            (KeyCode::KeyC, Buttons::L3),
+            (KeyCode::KeyV, Buttons::R3),
+        ] {
+            press(&mut k, code, true);
+            assert_eq!(k.buttons(), b, "{code:?}");
+            press(&mut k, code, false);
+        }
+        assert_eq!(k.left_stick(), None, "the left stick has no keys by default");
     }
 
-    /// A round stick pushed fully north-west reads as a DualShock 2's does:
-    /// both axes at their ends, so the game sees full strength and runs.
+    /// Keys from the file: WASD on the left stick, Cross on Space, and a
+    /// key taken from Square leaves it with none.
     #[test]
-    fn a_full_diagonal_reaches_the_corner() {
-        let d = std::f32::consts::FRAC_1_SQRT_2;
-        let (x, y) = square_stick(-d, d);
-        assert!((x + 1.0).abs() < 1e-5 && (y - 1.0).abs() < 1e-5, "{x} {y}");
-        let raw = Raw { lx: axis_byte(x, false), ly: axis_byte(y, true), ..Raw::default() };
-        assert_eq!((raw.lx, raw.ly), (0, 0));
-        let mut pad = piney_input::Pad::default();
-        pad.read(&raw);
-        assert_eq!(pad.pow_l, 255);
-        // Straight pushes and the centre are unchanged; half a push stays half.
-        assert_eq!(square_stick(0.0, 1.0), (0.0, 1.0));
-        assert_eq!(square_stick(0.0, 0.0), (0.0, 0.0));
-        let (x, y) = square_stick(0.5 * d, 0.5 * d);
-        assert!((x - 0.5).abs() < 1e-5 && (y - 0.5).abs() < 1e-5);
+    fn keys_from_the_settings() {
+        let s = Settings::read(
+            "key_left_stick_up = \"w\"\nkey_left_stick_left = \"a\"\nkey_cross = \"space\"\nkey_square = \"none\"\nkey_r1 = \"e\"\n",
+        );
+        let mut k = Keyboard::new(Bindings::of(&s));
+        press(&mut k, KeyCode::KeyW, true);
+        press(&mut k, KeyCode::KeyA, true);
+        assert_eq!(k.left_stick(), Some((0, 0)));
+        assert_eq!(k.buttons(), Buttons::NONE, "A is no longer Square");
+        press(&mut k, KeyCode::Space, true);
+        assert_eq!(k.buttons(), Buttons::CROSS);
+        let raw = read(&k, None, None);
+        assert_eq!((raw.lx, raw.ly, raw.buttons), (0, 0, Buttons::CROSS));
+        // A key let go after the modifier that changed what it printed is
+        // still let go: it is held by its place.
+        k.key(PhysicalKey::Code(KeyCode::KeyE), Some(Keycap::Char('e')), true);
+        assert!(k.buttons().contains(Buttons::R1));
+        k.key(PhysicalKey::Code(KeyCode::KeyE), None, false);
+        assert!(!k.buttons().contains(Buttons::R1));
+        k.release_all();
+        assert_eq!(k.buttons(), Buttons::NONE);
     }
 }
 

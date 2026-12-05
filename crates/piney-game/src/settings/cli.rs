@@ -56,6 +56,7 @@ pub fn take(args: impl IntoIterator<Item = String>) -> Result<(Settings, Vec<Str
 pub fn hint(s: &Setting) -> String {
     match s.kind {
         Kind::Switch => "on|off".into(),
+        Kind::Key => "KEY".into(),
         _ => s
             .flags
             .iter()
@@ -74,6 +75,7 @@ pub fn range(s: &Setting) -> String {
         Kind::Int { min, max, .. } => format!("N, N from {min} to {max}"),
         Kind::Float { min, max, .. } => format!("N, N from {min} to {max}"),
         Kind::Volume => format!("N, N from 0 to {VOLUME_MAX}"),
+        Kind::Key => "a letter, a digit, a mark's word (minus, slash...), enter, space, up, shift..., or none".into(),
         Kind::Choice { picks, other: Other::Number(_) } => {
             let first = picks.first().map(|p| (s.write(p.value), p.label.to_ascii_lowercase()));
             match first {

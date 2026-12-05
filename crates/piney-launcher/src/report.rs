@@ -1,6 +1,7 @@
 //! "Copy bug report" and "Report on GitHub": the facts a bug report needs
 //! (the version and commit, the system, the graphics adapter, the discs,
-//! the save folder, the newest log's last lines) as one text, with the home folder and the
+//! the save folder, the gamepads as the launcher sees them, the newest
+//! log's last lines) as one text, with the home folder and the
 //! user's name taken out of it. It goes to the clipboard, or into the
 //! browser's new-issue page; nothing is ever sent by the program itself.
 
@@ -28,6 +29,8 @@ pub struct Facts {
     pub discs: Vec<String>,
     /// The save folder the game plays with.
     pub saves: String,
+    /// Every gamepad the launcher sees, one per line (`piney_pads`).
+    pub pads: Vec<String>,
     /// The newest log's name and last lines.
     pub log_name: String,
     pub log_tail: Vec<String>,
@@ -47,6 +50,10 @@ impl Facts {
             let _ = writeln!(t, "- {d}");
         }
         let _ = writeln!(t, "\nSave folder: {}", self.saves);
+        let _ = writeln!(t, "\n**Gamepads**\n");
+        for p in &self.pads {
+            let _ = writeln!(t, "- {p}");
+        }
         if !self.log_tail.is_empty() {
             let _ = writeln!(t, "\n**Last lines of {}**\n\n```", self.log_name);
             for l in &self.log_tail {
@@ -197,6 +204,7 @@ mod tests {
             gpu: "Some GPU (Vulkan)".into(),
             discs: vec!["Infection (SLUS_202.67): ready".into()],
             saves: "/home/u/Sync/piney saves".into(),
+            pads: vec!["pad hid 0 connected: \"DualSense Wireless Controller\"".into()],
             log_name: "game-1.log".into(),
             log_tail: vec!["/home/u/piney/piney-apples-data/game".into()],
         };
@@ -206,6 +214,8 @@ mod tests {
             "abc1234",
             "linux x86_64",
             "Some GPU",
+            "**Gamepads**",
+            "DualSense Wireless Controller",
             "SLUS_202.67",
             "~/piney/piney-apples-data/game",
             "Save folder: ~/Sync/piney saves",

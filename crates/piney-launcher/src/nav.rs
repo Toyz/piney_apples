@@ -6,8 +6,7 @@
 
 use std::time::{Duration, Instant};
 
-use gilrs::{Gilrs, GilrsBuilder};
-use piney_game::input::{self, Keyboard};
+use piney_game::input::{self, Keyboard, Pads as Source};
 use piney_input::{Buttons, Raw};
 
 /// What the player asked for.
@@ -121,25 +120,24 @@ impl Repeater {
     }
 }
 
-/// The gamepads, read as the game reads them.
+/// The gamepads, read as the game reads them (`piney_pads`, through the
+/// game's [`input::read`]), with one difference: a press let go between two
+/// polls still counts, so a quick tap is never lost.
 pub struct Pads {
-    gilrs: Gilrs,
-    active: Option<gilrs::GamepadId>,
+    source: Source,
     repeater: Repeater,
     keyboard: Keyboard,
 }
 
 impl Pads {
-    /// None where gamepads cannot be read (no udev, say): the window works
-    /// without them.
-    pub fn new() -> Option<Pads> {
-        // As the game: no filters (the dead zone is the reader's).
-        let gilrs = GilrsBuilder::new().with_default_filters(false).build().ok()?;
-        Some(Pads { gilrs, active: None, repeater: Repeater::default(), keyboard: Keyboard::default() })
+    pub fn new() -> Pads {
+        Pads { source: Source::new(), repeater: Repeater::default(), keyboard: Keyboard::default() }
     }
 
     fn held(&mut self) -> Vec<Action> {
-        held(&input::read(&self.keyboard, Some(&mut self.gilrs), &mut self.active, None))
+        let mut raw = input::read(&self.keyboard, Some(&mut self.source), None);
+        raw.buttons |= self.source.tapped();
+        held(&raw)
     }
 
     /// This frame's presses.
@@ -152,6 +150,16 @@ impl Pads {
     pub fn ignore(&mut self) {
         let held = self.held();
         self.repeater.settle(&held);
+    }
+
+    /// What the pads have to say for the log: connections, rests learnt.
+    pub fn take_notes(&mut self) -> Vec<String> {
+        self.source.take_notes()
+    }
+
+    /// Every pad, one per line.
+    pub fn describe(&self) -> String {
+        self.source.describe()
     }
 }
 
