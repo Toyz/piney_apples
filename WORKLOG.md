@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-639 entries: audio 52, battle 173, build 40, content 5, decomp 39, disc 6, engine 55, format 18, iop 3, render 139, save 19, script 65, test 280, tooling 73, ui 124, video 20, volumes 116, world 198. 190 entries still have open questions - [listed below](#still-open).
+640 entries: audio 52, battle 173, build 40, content 6, decomp 39, disc 6, engine 55, format 18, iop 3, render 139, save 19, script 65, test 280, tooling 73, ui 125, video 20, volumes 117, world 198. 190 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -651,9 +651,11 @@ The [reference](docs/README.md) says what is true now.
 | 637 | [A volume started alone read every volume's tables for the pad log's card and panicked](worklog/0637-a-volume-started-alone-read-every-volume-s-tables-for-the.md) | 2026-12-05 | save, build, test |
 | 638 | [Xbox-type pads on Windows read through our own XInput reader: Steam Input's virtual pad through gilrs's Windows.Gaming.Input lost presses and repeated others](worklog/0638-xbox-type-pads-on-windows-read-through-our-own-xinput.md) | 2026-12-05 | engine, test |
 | 639 | [Steam Input's virtual pad through XInput holds on a player's Windows](worklog/0639-steam-input-s-virtual-pad-through-xinput-holds-on-a-player.md) | 2026-12-06 | test, engine |
+| 640 | [The reference's Spring of Myst, the items events give, story PCs where they stand, Data Drain as a table of the enemies met, and the servers by their towns](worklog/0640-the-reference-s-spring-of-myst-the-items-events-give-story.md) | 2026-12-06 | ui, content, volumes |
 
 ## Still open
 
+- [640. The reference's Spring of Myst, the items events give, story PCs where they stand, Data Drain as a table of the enemies met, and the servers by their towns](worklog/0640-the-reference-s-spring-of-myst-the-items-events-give-story.md) (2 questions) - why the corrupted rows are named as they are (EUCX1/EUCX2's "Maga*umk\ro"): the bytes are the table's own and the font...
 - [639. Steam Input's virtual pad through XInput holds on a player's Windows](worklog/0639-steam-input-s-virtual-pad-through-xinput-holds-on-a-player.md) (2 questions) - whether XInputSetState through Steam's virtual pad rumbles the real DualSense (the reporter's run did not say)
 - [636. Enter for Cross and Tab for Start by default, and a player's own key wins over a default on it](worklog/0636-enter-for-cross-and-tab-for-start-by-default-and-a-player-s.md) - nothing
 - [635. A hat, and an axis unreported at connect, rest at the centre: the guard learnt a DualSense's first D-pad press through gilrs as the hat's rest](worklog/0635-a-hat-and-an-axis-unreported-at-connect-rest-at-the-centre.md) - the run on the DualSense with this build: a D-pad press first thing after connect, through gilrs, with no take-over...
@@ -662,9 +664,8 @@ The [reference](docs/README.md) says what is true now.
 - [631. Keys for every PS2 button and stick direction, on the launcher's Settings page and in settings.toml, matched by what is printed on them (issue 83)](worklog/0631-keys-for-every-ps2-button-and-stick-direction-on-the.md) - whether AltGr on a Windows layout (sent as Ctrl and Alt) binds Ctrl when pressed while a row waits
 - [630. Gamepads as one source: our own HID reading of Sony's pads, merged with gilrs, a guard against resting and frozen axes, and every pad logged at connect (issue 83)](worklog/0630-gamepads-as-one-source-our-own-hid-reading-of-sony-s-pads.md) (3 questions) - whether Windows.Gaming.Input lists a DualSense to gilrs at all without Steam or DS4Windows, or gilrs's WGI thread...
 - [627. The reference's floors past five, enemies' protect and guards, wanted gifts as the code reads them, and the town PCs' trades](worklog/0627-the-reference-s-floors-past-five-enemies-protect-and-guards.md) (2 questions) - the ladders' 61 MB: drawing the ten tables at once costs that and GPUI keeps it; whether it is the text layouts or the...
-- [626. Skills, enemies and characters in the reference: Data Drain, where enemies appear, growth](worklog/0626-skills-enemies-and-characters-in-the-reference-data-drain.md) (2 questions) - the enemies' drained forms (ccGetDrainId, in piney_battle::enemy_ai), which need piney_battle::Tables and are not listed
 - [625. Keywords in the reference: the areas an address makes, a map of the field, and the console's gate](worklog/0625-keywords-in-the-reference-the-areas-an-address-makes-a-map.md) (2 questions) - what a story map looks like from above: the story maps are piney-world's scenes, drawn only by the 3D renderer, so the...
-- [624. An item reference for players: piney-codex, the launcher's Database page and the console's items](worklog/0624-an-item-reference-for-players-piney-codex-the-launcher-s.md) (3 questions) - the items events give (the scripts' AddItem), enemies drop and Data Drain gives, which are not in these tables; the...
+- [624. An item reference for players: piney-codex, the launcher's Database page and the console's items](worklog/0624-an-item-reference-for-players-piney-codex-the-launcher-s.md) - which keyword addresses reach each area list position, which needs the area generator's item level per address (the...
 - [623. The launcher's build in a process of its own](worklog/0623-the-launcher-s-build-in-a-process-of-its-own.md) - how the build's process behaves on a real Windows machine.
 - [622. What the game and the launcher hold, and an event stream's set-up made smaller](worklog/0622-what-the-game-and-the-launcher-hold-and-an-event-stream-s.md) - what the player's Task Manager figure was (the header's system-wide percentage or the row's private working set), which...
 - [621. Real fullscreen in the game, and the launcher's Settings page on one typed settings table](worklog/0621-real-fullscreen-in-the-game-and-the-launcher-s-settings.md) - F11 and Alt+Enter were pressed only in an X11 window (the nested KWin's Xwayland).

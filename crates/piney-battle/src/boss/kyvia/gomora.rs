@@ -124,6 +124,11 @@ pub const GOMORA_AFTERIMAGE: crate::boss::AfterImageParams = crate::boss::AfterI
 
 /// `kyviaGomora::kyviaGomora` (MUT gcmn 0x004ff220, `InitData` 0x004fdf10),
 /// `GomoraInit(lv)` (0x004fe460) and `SetMaster(core, k)`.
+/// A gomora's `bossTbl` row by attribute (0-3) and level (1-4).
+pub fn row(attr: usize, lv: i16) -> usize {
+    16 + attr + 4 * (lv as usize - 1)
+}
+
 pub(crate) fn new(cx: &mut Cx, me: usize, master: usize, k: i32, lv: i16) -> Part<Gomora> {
     let mut b = plain_boss();
     let x = Gomora {
@@ -475,7 +480,7 @@ fn start_init(g: &mut Part<Gomora>, cx: &mut Cx) -> bool {
     }
     if (0..4).contains(&attr) {
         if (1..=4).contains(&lv) {
-            set_base_param(cx, me, 16 + attr as usize + 4 * (lv as usize - 1));
+            set_base_param(cx, me, row(attr as usize, lv));
             if attr == 0 {
                 (g.x.atk_wait, g.x.ripus_num) = match lv {
                     1 => (270, 200),

@@ -103,6 +103,17 @@ impl Fight {
         }
     }
 
+    /// Every `bossTbl` row the fight reads: the body's, the core's two by
+    /// attribute (`SetCoreBaseParam`, 32 + 2 (level - 1)) and the four
+    /// gomoras' (`GomoraInit`, [`gomora::row`]).
+    pub fn rows(self) -> Vec<usize> {
+        let lv = self.level();
+        let core = 32 + 2 * (lv as usize - 1);
+        let mut v = vec![self.row(), core, core + 1];
+        v.extend((0..4).map(|attr| gomora::row(attr, lv)));
+        v
+    }
+
     /// The core's and the gomoras' level (`CoreInit(kLv)`).
     pub const fn level(self) -> i16 {
         match self {

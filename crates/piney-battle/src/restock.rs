@@ -177,9 +177,9 @@ fn town_pick(save: &SaveData, volume: Volume, server: i32, cat: i32, rand: &mut 
 /// piece is looked for among the first this many rows of its ladder, and
 /// the pick is held at this row, so rows 0 to it can be given.
 pub fn town_pick_limit(volume: Volume, server: i32, cat: i32) -> i32 {
-    let base = if cat == 2 { 15 } else { 10 };
+    let slot = crate::spring::limit_slot(server, true, cat);
     let limits = fieldui::of(volume).f_limit;
-    usize::try_from(base + server).ok().and_then(|k| limits.get(k)).map_or(0, |&n| i32::from(n))
+    usize::try_from(slot).ok().and_then(|k| limits.get(k)).map_or(0, |&n| i32::from(n))
 }
 
 #[cfg(test)]

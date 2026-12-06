@@ -1239,6 +1239,33 @@ impl<'a> Cx<'a> {
 
 /// `cam->QuakeCam(q)` (0x0045ff80) on a boss camera as a part holds it
 /// (a gomora's `DammyBossCam`): the three `ccRandF` drawn whatever.
+/// The `bossTbl` rows the fight `bossFunc[code]` starts reads: the
+/// constants its classes pass `ccGetBossParam` (INF gcmn, the same on
+/// every volume): the body, then its parts (Innis's slave 10, Magus's
+/// leaf, Gorre's brothers, Tarvos's guards, Corbenik's forms, seeds,
+/// barrier and killer eyes, Kyvia's core and gomoras). None for a code
+/// with no fight (8-11).
+pub fn fight_rows(code: i32) -> Vec<usize> {
+    use corbenik::{eye, second};
+    match code {
+        0 => vec![0],
+        1 => vec![1, 10],
+        2 => vec![magus::ROW, magus::LEAF_ROW],
+        3 => vec![fidchell::ROW],
+        4 => [gorre::ROW].into_iter().chain(gorre::BROTHER_ROW).collect(),
+        5 => vec![macha::ROW],
+        6 => [tarvos::ROW].into_iter().chain(tarvos::GUARD_ROWS).collect(),
+        7 => {
+            let killers = (0..3).map(|k| eye::KILLER_ROW + k);
+            [corbenik::ROW, second::ROW, eye::ROW, corbenik::SEED_ROW, second::BARRIER_ROW]
+                .into_iter()
+                .chain(killers)
+                .collect()
+        }
+        _ => kyvia::Fight::of_code(code).map(kyvia::Fight::rows).unwrap_or_default(),
+    }
+}
+
 pub(crate) fn quake_on(cam: &mut Option<cam::BossCam>, cx: &mut Cx, q: [F; 3]) {
     let v = std::array::from_fn(|k| rand_f(cx.cc, q[k]));
     if let Some(c) = cam.as_mut() {
@@ -2109,5 +2136,33 @@ pub fn apply_queued(scene: &mut Scene, ctx: &AffectCtx, on: usize, rng: &mut dyn
         a.param = param;
         a.person = person;
         entry(scene, ctx, on, rng, ev);
+    }
+}
+
+#[cfg(test)]
+mod fight_rows_tests {
+    use super::fight_rows;
+
+    /// Each fight's rows are `bossTbl` rows, once each; codes 8-11 start
+    /// nothing; Kyvia's fights take their level's core and gomoras.
+    #[test]
+    fn rows_of_each_fight() {
+        let qua = piney_data::volume::Volume::Qua;
+        if !piney_data::store::has_tables(qua) {
+            return;
+        }
+        let tbl = piney_data::tables::battle::of(qua).bosses.len();
+        for code in 0..16 {
+            let rows = fight_rows(code);
+            assert_eq!(rows.is_empty(), (8..12).contains(&code), "{code}");
+            let mut once = rows.clone();
+            once.sort_unstable();
+            once.dedup();
+            assert_eq!(once.len(), rows.len(), "{code}");
+            assert!(rows.iter().all(|&r| r < tbl), "{code}");
+        }
+        assert_eq!(fight_rows(12), [12, 32, 33, 16, 17, 18, 19]);
+        assert_eq!(fight_rows(15), [15, 38, 39, 28, 29, 30, 31]);
+        assert_eq!(fight_rows(7), [7, 8, 9, 44, 48, 45, 46, 47]);
     }
 }

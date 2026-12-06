@@ -4683,6 +4683,7 @@ version = "0.1.0"
 dependencies = [
  "piney-battle",
  "piney-data",
+ "piney-event",
 ]
 
 [[package]]

@@ -15,6 +15,8 @@ pub mod keywords;
 pub mod members;
 pub mod skills;
 pub mod sources;
+pub mod spring;
+pub mod story;
 pub mod text;
 pub mod trades;
 
@@ -79,6 +81,8 @@ pub enum Link {
     Trader(u16),
     /// A character (`charTbl`'s row).
     Member(u16),
+    /// A PC the story's events stand somewhere, by its `npcTbl` id.
+    Pc(u16),
 }
 
 /// A piece of a described line: text, or text that is a link.
@@ -112,6 +116,8 @@ pub struct Codex {
     /// equipment for a walking PC's list reads.
     pub traders: Vec<trades::Trader>,
     pub ladders: Vec<trades::Ladder>,
+    /// What the volume's event scripts give and where they stand PCs.
+    pub story: story::Story,
     index: Index,
     /// `npcTbl`'s names, by the PC's id (the first row of each id).
     pcs: HashMap<u16, Text>,
@@ -122,8 +128,15 @@ pub struct Codex {
 
 impl Codex {
     /// Volume `v`'s, from the tables `piney_data::store` reads (the disc
-    /// registered for it, or the tools' copy).
+    /// registered for it, or the tools' copy) and the event scripts the
+    /// game read this run, else the registered disc's, else the tools'
+    /// image's (none where there is none).
     pub fn of(v: Volume) -> Codex {
+        Codex::with_events(v, &scripts(v))
+    }
+
+    /// Volume `v`'s with these event scripts.
+    pub fn with_events(v: Volume, events: &[piney_event::ir::Event]) -> Codex {
         let b = battle::of(v);
         let f = fieldui::of(v);
         let n = newgame::of(v);
@@ -143,9 +156,14 @@ impl Codex {
             .map(|(i, e)| enemies::Enemy::of_enemy(i, e, &race_num))
             .chain(b.bosses.iter().enumerate().map(|(i, x)| enemies::Enemy::of_boss(b.enemies.len() + i, i, x)))
             .collect();
+        let story = story::Story::of(v, events);
+        let open = open_servers(&story);
         let mut index = Index::build(v, b, f, n, &pcs);
+        index.keep_open(&open);
         index.story_areas(&keywords);
-        index.enemies(v, &foes, &keywords);
+        index.enemies(v, &foes, &keywords, &story, &open);
+        index.story(&story);
+        index.spring(f, &open);
         Codex {
             volume: v,
             items: items::all(b),
@@ -155,6 +173,7 @@ impl Codex {
             keywords,
             traders: trades::traders(v, n, f, |id| pcs.get(&id).filter(|t| !t.is_empty()).cloned()),
             ladders: trades::ladders(v, f),
+            story,
             index,
             pcs,
             towns: l.card.iter().map(|c| Text::read(c.sub)).collect(),
@@ -163,13 +182,16 @@ impl Codex {
     }
 
     /// Volume `v`'s from a build's disc: registered as the volume's
-    /// tables, then read. An error, not a panic, for a disc without them.
+    /// tables, its event scripts read, then built. An error, not a panic,
+    /// for a disc without them.
     pub fn open(v: Volume, disc: &Path) -> Result<Codex, String> {
         let mut iso = piney_data::iso::Iso::open(disc).map_err(|e| format!("{}: {e}", disc.display()))?;
         let path = format!("{}/battle.bin", piney_data::store::TABLES_DIR);
         iso.find(&path).map_err(|e| format!("{}: {e}", disc.display()))?;
+        let events = piney_event::official::read_events(&mut iso).map_err(|e| format!("{}: {e}", disc.display()))?;
+        drop(iso);
         piney_data::store::use_disc(v, disc.to_path_buf());
-        std::panic::catch_unwind(|| Codex::of(v)).map_err(|e| {
+        std::panic::catch_unwind(|| Codex::with_events(v, &events)).map_err(|e| {
             let why = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()));
             format!("{}'s tables: {}", v.title(), why.unwrap_or_default())
         })
@@ -258,8 +280,23 @@ impl Codex {
         self.towns.get(t as usize).map_or_else(|| format!("{t:?}"), Text::plain)
     }
 
+    /// A server as the page names it: its symbol and its root town (server
+    /// n's is town n, `@1489`), "Δ Mac Anu".
+    pub fn server_label(&self, s: Server) -> String {
+        let town = Town::from_index(s as i32).map(|t| self.town_name(t)).unwrap_or_default();
+        format!("{} {}", self.server_symbol(s), town.trim())
+    }
+
+    /// A server in a sentence: "the Δ Mac Anu server" reads "on the {}".
     pub fn server_name(&self, s: Server) -> String {
-        self.servers.get(s as usize).map_or_else(|| format!("{s:?}"), |t| format!("{} server", t.plain().trim()))
+        format!("{} server", self.server_label(s))
+    }
+
+    /// The servers the gate can reach on this volume, in order: those of
+    /// the towns the events open ([`story::Story::towns`]); every server
+    /// without the events.
+    pub fn servers(&self) -> Vec<Server> {
+        open_servers(&self.story)
     }
 
     pub fn item_link(&self, id: ItemId) -> Piece {
@@ -267,12 +304,19 @@ impl Codex {
         Piece::Link(Link::Item(id), name.unwrap_or_else(|| format!("item {id}")))
     }
 
-    /// A trading PC's name, a link where it has a trade list.
+    /// A trading PC's name, a link where it has a trade list (or, with
+    /// none, where the story stands it somewhere).
     pub fn trader_link(&self, id: u16) -> Piece {
         match self.trader(id) {
             Some(t) => Piece::Link(Link::Trader(id), t.name.plain()),
+            None if self.story.placed.iter().any(|p| p.pc == id) => Piece::Link(Link::Pc(id), self.pc_name(id)),
             None => Piece::Text(self.pc_name(id)),
         }
+    }
+
+    /// The PCs the story's events stand somewhere, by id.
+    pub fn story_pcs(&self) -> Vec<u16> {
+        self.story.pcs()
     }
 
     pub fn enemy(&self, id: u16) -> Option<&enemies::Enemy> {
@@ -317,6 +361,26 @@ impl Codex {
     }
 }
 
+/// Volume `v`'s event scripts: those the game read this run, else the
+/// registered disc's, else the tools' image's; none where none reads.
+fn scripts(v: Volume) -> std::sync::Arc<[piney_event::ir::Event]> {
+    if let Ok(read) = piney_event::official::events_of(v) {
+        return read;
+    }
+    let disc = piney_data::store::disc(v).or_else(|| Some(piney_data::store::work_image(v)).filter(|p| p.is_file()));
+    disc.and_then(|d| piney_data::iso::Iso::open(&d).ok())
+        .and_then(|mut iso| piney_event::official::read_events(&mut iso).ok())
+        .unwrap_or_default()
+        .into()
+}
+
+fn open_servers(story: &story::Story) -> Vec<Server> {
+    match &story.towns {
+        Some(towns) => towns.iter().filter_map(|&t| Server::from_index(t as i32)).collect(),
+        None => Server::ALL.to_vec(),
+    }
+}
+
 /// The volumes whose tables the tools' copy holds (`work/data`), for the
 /// tests: none on a machine without the discs.
 #[cfg(test)]
@@ -353,8 +417,12 @@ mod tests {
             let food = ItemId { category: Category::Item(Kind::Key), id: 26 };
             assert!(c.uses(food).iter().any(|u| matches!(u, Use::Food(_))), "{v:?}");
             for i in &c.items {
+                // Data Drains have a section of their own, a table.
                 let lines = c.describe_sources(i.id);
-                assert_eq!(lines.is_empty(), c.sources(i.id).is_empty(), "{v:?} {}", i.id);
+                let other = c.sources(i.id).iter().filter(|s| !matches!(s, Source::Drain { .. })).count();
+                assert_eq!(lines.is_empty(), other == 0, "{v:?} {}", i.id);
+                let drains = c.sources(i.id).iter().any(|s| matches!(s, Source::Drain { .. }));
+                assert_eq!(c.drain_section(i.id).is_some(), drains, "{v:?} {}", i.id);
                 assert!(lines.iter().all(|l| !plain(l).is_empty()));
                 assert!(!c.item_sections(i).is_empty());
             }
@@ -611,6 +679,105 @@ mod tests {
                 assert!(l.items.iter().all(|&i| c.item(i).is_some()), "{v:?} {}", l.category);
             }
             assert_eq!(c.random_offer_sections().len(), 2);
+        }
+    }
+
+    /// The gate's servers grow volume by volume as the events open their
+    /// towns; shops and area lists are only of those.
+    #[test]
+    fn servers_the_gate_opens() {
+        use piney_data::world::Server::*;
+        let want = |v| match v {
+            Volume::Inf => vec![Delta, Theta],
+            Volume::Mut => vec![Delta, Theta, Lambda],
+            Volume::Out => vec![Delta, Theta, Lambda, Sigma],
+            Volume::Qua => vec![Delta, Theta, Lambda, Sigma, Omega],
+        };
+        for v in test_volumes() {
+            let c = Codex::of(v);
+            assert_eq!(c.servers(), want(v), "{v:?}");
+            assert_eq!(c.server_label(Delta), "Δ Mac Anu");
+            assert_eq!(c.server_label(Omega), "Ω Lia Fail");
+            for i in &c.items {
+                for s in c.sources(i.id) {
+                    match s {
+                        Source::AreaList { server, .. } => assert!(c.servers().contains(server), "{v:?}"),
+                        Source::Shop { town, .. } => {
+                            assert!(c.servers().contains(&Server::from_index(*town as i32).unwrap()), "{v:?}")
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+
+    /// Data Drain sources come only from enemies the game puts in front of
+    /// the player and a drain can take; the rest say they are not placed;
+    /// each volume's boss fights place their rows; a drain table names an
+    /// enemy once, rare first.
+    #[test]
+    fn drains_only_from_enemies_met() {
+        use crate::describe::Part;
+        let boss_rows = |v| match v {
+            Volume::Inf => vec![0],
+            Volume::Mut => vec![1, 10, 12, 2, 11],
+            Volume::Out => vec![3, 13, 4, 40, 41],
+            Volume::Qua => vec![5, 13, 6, 42, 43, 15, 7, 8, 9, 44, 45, 46, 47, 48],
+        };
+        for v in test_volumes() {
+            let c = Codex::of(v);
+            let first_boss = c.enemies.iter().position(|e| e.boss).unwrap();
+            for r in boss_rows(v) {
+                let seen = c.seen((first_boss + r) as u16);
+                assert!(seen.iter().any(|s| matches!(s, sources::Seen::Boss { .. })), "{v:?} boss row {r}");
+            }
+            let unplaced = c.enemies.iter().filter(|e| c.seen(e.index).is_empty()).count();
+            assert!(unplaced > 0 && c.enemies.len() - unplaced > 100, "{v:?} {unplaced}");
+            for i in &c.items {
+                for s in c.sources(i.id) {
+                    if let Source::Drain { enemy, .. } = s {
+                        let e = c.enemy(*enemy).unwrap();
+                        assert!(!c.seen(e.index).is_empty() && sources::can_drain(e), "{v:?} {}", e.name.plain());
+                    }
+                }
+                let Some(sec) = c.drain_section(i.id) else { continue };
+                for p in &sec.parts {
+                    let Part::Table(t) = p else { continue };
+                    let names: Vec<String> = t.rows.iter().map(|r| plain(&r.head[..1])).collect();
+                    let mut once = names.clone();
+                    once.sort();
+                    once.dedup();
+                    assert_eq!(once.len(), names.len(), "{v:?} {}", i.id);
+                    let best: Vec<usize> = t.rows.iter().map(|r| r.marks.iter().position(|&m| m).unwrap()).collect();
+                    assert!(best.windows(2).all(|w| w[0] <= w[1]), "{v:?} {}", i.id);
+                }
+            }
+            let lost = c.enemies.iter().find(|e| c.seen(e.index).is_empty()).unwrap();
+            let lines = c.enemy_sections(lost.index);
+            let r#where = lines.iter().find(|s| s.title == "Where it appears").unwrap();
+            assert!(matches!(&r#where.parts[0], Part::Line(l) if plain(l).starts_with("Not placed")));
+        }
+    }
+
+    /// Names read as the game draws them: no escape is left over, no
+    /// control character; the corrupted rows' names (`EUCX1`'s
+    /// "Maga*umk\ro") are the table's own bytes, which the font draws.
+    #[test]
+    fn names_have_no_escapes_left() {
+        for v in test_volumes() {
+            let c = Codex::of(v);
+            let names = c
+                .enemies
+                .iter()
+                .map(|e| e.name.plain())
+                .chain(c.items.iter().map(|i| i.name.plain()))
+                .chain(c.skills.iter().map(|s| s.name.plain()));
+            for n in names {
+                assert!(!n.chars().any(|ch| ch.is_control() || ('\u{f0000}'..).contains(&ch)), "{v:?} {n:?}");
+                assert!(!n.contains('#') && !n.contains('%'), "{v:?} {n:?}");
+            }
+            assert!(c.enemies.iter().any(|e| e.name.plain() == "Maga*umk\\ro"), "{v:?}");
         }
     }
 

@@ -647,14 +647,22 @@ pub fn events(iso: &mut piney_data::iso::Iso) -> Result<Arc<[Event]>, Error> {
     if let Some(read) = slot.get() {
         return Ok(read.clone());
     }
-    let read: Vec<Event> = match iso.read_path(EVENTS_FILE) {
+    let read = read_events(iso)?;
+    Ok(slot.get_or_init(|| read.into()).clone())
+}
+
+/// [`events`]' read, not kept: the disc's [`EVENTS_FILE`], else its
+/// executable's scripts (for a reader that wants them once, such as the
+/// player's reference).
+pub fn read_events(iso: &mut piney_data::iso::Iso) -> Result<Vec<Event>, Error> {
+    let v = iso.volume()?;
+    match iso.read_path(EVENTS_FILE) {
         Ok(bytes) => String::from_utf8(bytes)
             .map_err(|e| e.to_string())
             .and_then(|t| crate::text::parse_events(&t).map_err(|e| e.to_string()))
-            .map_err(|e| Error::Format(format!("{v}'s {EVENTS_FILE}: {e}")))?,
-        Err(_) => load_iso(iso).map_err(|e| Error::Format(format!("{v}'s scripts: {e}")))?.events,
-    };
-    Ok(slot.get_or_init(|| read.into()).clone())
+            .map_err(|e| Error::Format(format!("{v}'s {EVENTS_FILE}: {e}"))),
+        Err(_) => Ok(load_iso(iso).map_err(|e| Error::Format(format!("{v}'s scripts: {e}")))?.events),
+    }
 }
 
 /// A volume's events as [`events`] read them earlier this run.

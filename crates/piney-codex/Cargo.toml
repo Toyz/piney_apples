@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 piney-data.workspace = true
 piney-battle = { path = "../piney-battle" }
+piney-event = { path = "../piney-event" }
 
 [lints]
 workspace = true

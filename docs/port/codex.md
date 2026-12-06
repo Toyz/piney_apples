@@ -2,8 +2,8 @@
 title: piney-codex, the player's reference
 status: partial
 volumes: all
-covers: crates/piney-codex (Codex, items, keywords, enemies, members, skills, sources, trades, describe, text), the console's items and gate, piney_data::area::field_attr, piney_data::field::skies, piney_data::dungeon::story_floors, piney_data::dungeon::random_floors, piney_data::world::grown_grunty, piney_battle::param::job_weapon, piney_battle::item::stock_end, piney_battle::item::npc_trade_row, piney_battle::item::gift_wanted, piney_battle::item::trade_rate_slot, piney_battle::exp::area_entry, piney_battle::restock::town_pick_limit
-worklog: 624, 625, 626, 627, 628
+covers: crates/piney-codex (Codex, items, keywords, enemies, members, skills, sources, trades, describe, text, spring, story), the console's items and gate, piney_data::area::field_attr, piney_data::field::skies, piney_data::dungeon::story_floors, piney_data::dungeon::random_floors, piney_data::world::grown_grunty, piney_battle::param::job_weapon, piney_battle::item::stock_end, piney_battle::item::npc_trade_row, piney_battle::item::gift_wanted, piney_battle::item::trade_rate_slot, piney_battle::exp::area_entry, piney_battle::restock::town_pick_limit, piney_battle::spring, piney_battle::boss::fight_rows, piney_event::official::read_events, piney_data::store::disc, piney_data::store::work_image
+worklog: 624, 625, 626, 627, 628, 640
 ---
 
 # piney-codex, the player's reference
@@ -14,17 +14,23 @@ cross-linked reference for players: every item and piece of equipment with
 the ids the console's `item CAT ID [N]` takes, what it does, where it comes
 from and what takes it. The launcher's Database page
 ([launcher](launcher.md#database)) and the game console's `items [TEXT]`
-read it. It depends on `piney-data` and `piney-battle` (whose only
-dependencies are `piney-data` and `piney-input`); it holds no game text:
-every name and line comes from the build.
+read it. It depends on `piney-data`, `piney-battle` (whose only
+dependencies are `piney-data` and `piney-input`) and `piney-event` (for
+the event scripts' IR); it holds no game text: every name and line comes
+from the build.
 
 ## Entry points
 
 ```
 Codex::of(volume)          the volume's, from the tables the store reads
-Codex::open(volume, disc)  a build's .disc registered first; Err for a disc
-                           without PINEY/TABLES/battle.bin or a table that
-                           does not load (the panic caught)
+                           and the events of the registered disc (else
+                           work/NAME/NAME.iso; none without either)
+Codex::with_events(v, ev)  the same with the event scripts given
+Codex::open(volume, disc)  a build's .disc registered first, its events
+                           read (PINEY/EVENTS.EVS); Err for a disc
+                           without PINEY/TABLES/battle.bin, events that do
+                           not read, or a table that does not load (the
+                           panic caught)
 Codex::item(ItemId)        a row; items are kept in ItemId's order
 Codex::search(text, cat)   by name (any case) or CAT ID, in a category or all
 Codex::sources(id)         where an item comes from
@@ -77,6 +83,8 @@ only in its own job's category. A shop pays half the price, toward zero
 | a new game | `playerDefaultItemList`, `playerDefaultImportantItemList` (Kite), `spcDefaultItemList` rows 1-17 | entries with a count above 0 |
 | a trade offer | `spcDefTradeList` (members 1-17, 1-20), `npcDefTradeList` | entries with a count above 0; a PC's row by `piney_battle::item::npc_trade_row(volume, id)` (from Mutation on the six NPCs 181, 180, 182, 183, 121, 120 rows 48-53, MUT main 0x0017aa60), for the ids of `npcTbl` from 30 that are not trading PCs |
 | a trading PC | `tpcTradeList[id - 66]`, ids 66-79 | trade k: what it gives, then up to three items it wants; offered while the PC's first trade names an item (`InitTradeItem` sets every `tpcTradeListSW[j][k]` from trade 0) |
+| a story event | the event scripts (`piney_event`'s IR) | each `item_add` and `item_add_menu` of the volume's own events (`n / 100` its index) and the mail events (400 on), to Kite or a member, with the place its block plays (below) |
+| the Spring of Myst | `feTbl`, `f_limitTbl` | each piece it gives back for a known one, by the step of the lake's kind; the Golden and Silver Axes for any piece (below) |
 
 ## What takes an item
 
@@ -156,11 +164,31 @@ has), the attacks' own skill rows (`EnemySkillParam`'s `atc`/`ski`
 bosses' AI (each boss has its own code, docs/engine/boss.md).
 
 Where an enemy appears (`Codex::seen`): each story area's places, from its
-own area, and each server's lists by element (`ccEnemyListInfo` types 0-5)
-that hold it, which generated areas on that server draw from by their
-level. Each enemy's Data Drain items are in the items' index
-(`Source::Drain`), and each skill's casters are found from the enemies
-(`enemies_with_skill`).
+own area; each open server's lists by element (`ccEnemyListInfo` types
+0-5) that hold it, which generated areas on that server draw from by their
+level; each of the volume's events' `entry` of type 5 or 6 (PARAM enemies
+of row CODE); each boss fight an event starts (`entry` type 7, its
+`bossFunc` code) for every `bossTbl` row the fight reads
+(`piney_battle::boss::fight_rows`: the constants its classes pass
+`ccGetBossParam`, the same on every volume: Skeith 0; Innis 1, its
+illusion 10; Magus 2, its leaf 11; Fidchell 3; Gorre 4, the brothers 40
+and 41; Macha 5; Tarvos 6, its guards 42 and 43; Corbenik 7, 8, 9, its
+seeds 44, barrier 48 and killer eyes 45-47; Cubia 12, 13, 13, 15 with
+its level's cores 32 + 2 (level - 1) and gomoras 16 + 4 (level - 1) on);
+and what a Data Drain leaves of a placed one. A row none of those reaches
+says "Not placed in this volume's game" on its page.
+
+Data Drain sources (`Source::Drain`) are only of enemies a player meets
+and can drain (`sources::can_drain`: a protect gauge, `maxPP` 0 or more,
+and not the first of its race, whose gauge never fills). The item's page
+has them as a Data Drain section: a table, a row per name (rows sharing a
+name merged, linked by the first, their levels listed), the odds as
+marks, rare first, and where each is met in a few words. Item 0 0, which
+the game gives for a drain list's 0, is said in one line with the count
+should a drainable enemy hold it (none does on any volume). Each skill's
+casters are the placed enemies among `enemies_with_skill`, each name
+once; a list of more than eight names (casters, items, traders) is a
+table of names.
 
 `Codex::members` is `charTbl` (0 Kite): class (`job`, which the game's
 party menu names by `statusClassStr[job]`, the order of `Job`), level, HP,
@@ -211,7 +239,77 @@ count; `feTbl[cat]`'s piece there, unless slots 0-14 have it. So rows 0 to
 the count can be given; the page shows each category's ladder with a mark
 per server.
 
+## Servers
+
+`Codex::servers` is the servers the gate can reach on the volume: Mac Anu
+(a new save's `townMoveFlag`, `ccSaveData::Init`) and the town of every
+`town_move` in the volume's events and the earlier volumes' (server n's
+root town is town n, `@1489`; `GtTownMenu` lists `townMoveFlag`'s towns).
+Infection opens Δ and Θ, Mutation Λ, Outbreak Σ, Quarantine Ω. Shops,
+area lists, the servers' enemy lists and the spring's answers are of
+those servers alone. A server is named by its symbol and root town
+(`server_label`, "Δ Mac Anu", the town's name from `townNameTbl`); in a
+sentence "the Δ Mac Anu server". The game's own gate list says " Δ
+Server" (`gtTownMenuStr`).
+
+## The Spring of Myst
+
+`piney_battle::spring` is `FountainMenu3`'s rule (gcmn 0x00548a00, steps
+7 and 15), shared with `piney-fieldui`'s menu: the spring knows the first
+`f_limitTbl[server + 10 from area level 4 + 5 for category 2]` rows of
+`feTbl[category]` (the first equal id), and only the bag's categories 0-9
+can be thrown in (`FountainMenu2`), so only equipment. Answered Neither, a
+known piece comes back moved along its ladder by the lake's `bgnum`
+(weapons + 2 at 0 or 3, + 1 at 1 or 2, else - 1; armour - 1 at 0 or 3,
++ 1 at 1 or 2, else + 2), held within 0 and the limit, so the row at the
+limit can come back though it is not known; an unknown piece comes back
+with the Golden and Silver Axes (Heavy Axe 60 and 61, `0x3003c`,
+`0x3003d`). Answered with an axe, the spring gives that axe alone.
+
+| what | rule |
+| --- | --- |
+| which areas | field type 4, the only one whose dungeon types are the lake's (`random[4]` 8, 2; `story[4]` 8, 2; `story_e[4]` 9, 6; types 8 and 9); the spring stands in the lake (`Area::spring`), the dungeon is below it; the fixed types of events 120, 66, 91, 16, 18 and 21 are no lake |
+| `bgnum` | `WORLD_MAN::GetBG`, the area's weather after `clamp_weather`: field type 4 keeps 0-3 and makes the rest 0, so 4 (weapons down, armour + 2) never happens at a lake; its sky (`skies(4)`) reads 0 fine by day, 1 fine by evening, 2 fine by night, 3 cloudy by day |
+| story lakes | `eventAreaInfo`'s weather before the clamp: every story lake (33, 48, 70, 72, 89, 103, 111 where the volume has them) is 0 |
+
+An item's Spring of Myst section says where it is known (servers and level
+halves), what each kind of lake gives back (links, with where it differs),
+or that it brings both axes; an area's says its lake, the steps, and each
+ladder's known rows there with the furthest it gives back. Both the item
+and what comes back are in the index (`Source::Spring`, `Source::SpringAxe`).
+
+## Events
+
+`Story::of` walks the volume's own events (and the mail events) as
+`piney_event::Vm::set_current` applies their settings: `game_status` but
+5 clears the scene; `scene`, `in_town`, `in_field` and `in_dungeon` set
+the area, town (a field's or dungeon's server), field (the story area),
+dungeon and floor; `in_point` names a room, not a place. A block's place
+is its own scene or mode conditions, else the settings in force, else the
+event's open conditions: a town, a story area's field, its lake or the
+dungeon below it and a floor, the desktop (status 2) or the board (3).
+
+- **Given** items: each `item_add` and `item_add_menu` (to Kite or a
+  member, with its count), said on the item as "Given to Kite in story
+  event N, in Mac Anu".
+- **Placed** PCs: each `entry` of type 3, its code the PC's `npcTbl` id
+  (type 2 a member, 4 the Administrator). `Codex::story_pcs` lists them;
+  `pc_sections` says where each event stands one and links its trades;
+  a trader's Where says it too. A PC that does not trade links as
+  `Link::Pc`.
+- **The Book of 1000** (the Ryu Books, key items 273-280) gives no bag
+  item: its rewards are `bookItemList[hyItem]` through `BookAddItem`
+  (category 1 a BGM, 2 a wallpaper, 4 a movie, and from Mutation on the
+  last entry, 80), which ignores its `BOOKITEM` argument; no `GetBook*`,
+  `GetBookItem` or `BookAddItem` (nor Outbreak's 0x0041e040 and
+  Quarantine's 0x00310940, which call it) calls `AddItem` on any volume.
+
 ## Wording
+
+Names are the tables' own: the corrupted rows' names (`EUCX1` and
+`EUCX2`'s "Maga*umk\ro", the "X" rows' scrambled names) are bytes the
+game keeps and draws as they are (ASCII `c` is glyph `c - 0x20`; the
+font has `*` and `\`), not a decoding fault.
 
 `describe` words each detail for players as `Section`s of `Part`s: lines
 of `Piece`s (text, or a `Link` to an item, skill, enemy, area, trading PC or character) and
@@ -256,13 +354,6 @@ is built at the first `items` from the tables the game has loaded.
 
 ## Unknown
 
-- Items given by events (the scripts' `AddItem`) and by the Book of
-  1000's rewards are not listed: they are not in these tables.
-- Which event places a story PC, and so in which town or area it stands:
-  that is in the event scripts' `entry` instructions (type 3, the PC's id
-  as the code) and the event's own place, which the reference does not
-  read (it reads `PINEY/TABLES` only); `piney_event`'s IR of each script
-  holds both.
 - A generated area's lists are given forward (an address's area lists its
   items); only the story areas, which are fixed, are listed from the item.
   The positions a random address reaches depend on its words' area level

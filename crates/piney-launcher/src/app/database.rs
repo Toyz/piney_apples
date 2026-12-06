@@ -76,6 +76,8 @@ pub enum Row {
     Trader(u16),
     /// The piece of equipment a town may add to a walking PC's list.
     RandomOffers,
+    /// A PC the story's events stand somewhere, by its `npcTbl` id.
+    Pc(u16),
 }
 
 /// The area the keywords' address makes, and its field's map.
@@ -200,6 +202,13 @@ impl Database {
     /// The rows found again after the volume, tab, filter or search
     /// changed; the chosen row kept when it is still there.
     pub fn refilter(&mut self) {
+        // A server the volume's gate never reaches is not offered.
+        if let Some(open) = self.codex().map(Codex::servers)
+            && !open.contains(&self.server)
+        {
+            self.server = open.first().copied().unwrap_or(Server::Delta);
+            self.address = None;
+        }
         let keep = self.rows.get(self.selected).copied().or(self.kept);
         self.rows = match self.codex() {
             Some(c) => rows(c, self.tab, self.category, self.browse, self.server, &self.query),
@@ -349,6 +358,7 @@ impl Database {
             Link::Enemy(e) => self.select(Tab::Enemies, Row::Enemy(e)),
             Link::Trader(t) => self.select(Tab::Trades, Row::Trader(t)),
             Link::Member(m) => self.select(Tab::Members, Row::Member(m)),
+            Link::Pc(p) => self.select(Tab::Members, Row::Pc(p)),
             Link::Area(server, words) => {
                 self.here = None;
                 self.set_tab(Tab::Keywords);
@@ -390,6 +400,7 @@ impl Database {
             (Tab::Skills, Some(Row::Skill(s))) => c.skill_sections(s),
             (Tab::Enemies, Some(Row::Enemy(e))) => c.enemy_sections(e),
             (Tab::Members, Some(Row::Member(m))) => c.member_sections(m),
+            (Tab::Members, Some(Row::Pc(p))) => c.pc_sections(p),
             (Tab::Trades, Some(Row::Trader(t))) => c.trader_sections(t),
             (Tab::Trades, Some(Row::RandomOffers)) => c.random_offer_sections(),
             (Tab::Skills | Tab::Enemies | Tab::Members | Tab::Trades | Tab::Recent, _) => Vec::new(),
@@ -445,7 +456,8 @@ impl Database {
             Tab::Keywords => {
                 let (c, a) = (self.codex()?, self.area()?);
                 let town = Town::from_index(a.server as i32).map_or_else(String::new, |t| c.town_name(t));
-                let note = format!("Type it in the game's console in {town}, a {} town", c.server_name(a.server));
+                let note =
+                    format!("Type it in the game's console in {town}, the {} server's town", c.server_symbol(a.server));
                 Some((a.console(&c.keywords.words), note))
             }
             Tab::Skills | Tab::Enemies | Tab::Members | Tab::Trades | Tab::Recent => None,
@@ -499,7 +511,9 @@ fn rows(c: &Codex, tab: Tab, category: Option<Category>, browse: Browse, server:
         (Tab::Skills, _) => c.search_skills(query).map(|s| Row::Skill(s.id)).collect(),
         (Tab::Enemies, _) => c.search_enemies(query).map(|e| Row::Enemy(e.index)).collect(),
         (Tab::Members, _) => {
-            c.members.iter().filter(|m| all(&m.name.plain(), None)).map(|m| Row::Member(m.id)).collect()
+            let members = c.members.iter().filter(|m| all(&m.name.plain(), None)).map(|m| Row::Member(m.id));
+            let pcs = c.story_pcs().into_iter().filter(|&p| all(&format!("{} story PC", c.pc_name(p)), None));
+            members.chain(pcs.map(Row::Pc)).collect()
         }
         (Tab::Trades, _) => {
             let pcs = c.traders.iter().filter(|t| all(&format!("{} {}", t.name.plain(), t.kind.name()), None));
@@ -602,7 +616,8 @@ impl Launcher {
         match b {
             Block::DbTabs => Tab::ALL.map(Target::DbTab).to_vec(),
             Block::DbHeader => {
-                let servers = (self.db.tab == Tab::Keywords).then_some(Server::ALL.map(Target::DbServer));
+                let open = self.db.codex().map(Codex::servers).unwrap_or_default();
+                let servers = (self.db.tab == Tab::Keywords).then_some(open.into_iter().map(Target::DbServer));
                 self.db_volumes().into_iter().map(Target::DbVolume).chain(servers.into_iter().flatten()).collect()
             }
             Block::DbAddress => {
@@ -934,9 +949,13 @@ mod tests {
         db.query = format!("{story}{}", word.split_whitespace().next().unwrap().to_lowercase());
         db.refilter();
         assert_eq!(db.rows().first(), Some(&Row::Story(story)), "{}", db.query);
-        db.set_server(Server::Omega);
+        db.set_server(Server::Theta);
         db.set_browse(Browse::Stories);
-        assert!(on(&db, Server::Omega));
+        assert!(on(&db, Server::Theta));
+        // Infection's gate never opens the Ω server: it is not offered.
+        db.set_server(Server::Omega);
+        assert_eq!(db.server, Server::Delta);
+        assert_eq!(db.codex().unwrap().servers(), [Server::Delta, Server::Theta]);
         db.random_address();
         assert!(db.area().is_some());
         if let Some(l) = db.links().into_iter().find(|l| matches!(l, Link::Item(_))) {
@@ -1032,6 +1051,43 @@ mod tests {
         assert_eq!(db.lit_column(), None);
         db.follow(Link::Member(2));
         assert_eq!((db.tab, db.chosen_row()), (Tab::Members, Some(Row::Member(2))));
+    }
+
+    /// On every volume the Characters tab lists the story's PCs after the
+    /// members, each telling where the events stand it; a link to one
+    /// lands there; an item an event gives and a lake's area show the
+    /// event and the Spring of Myst.
+    #[test]
+    fn story_pcs_events_and_the_spring() {
+        for v in Volume::ALL {
+            let Some(mut db) = loaded(v) else { continue };
+            db.set_tab(Tab::Members);
+            let pcs: Vec<u16> =
+                db.rows().iter().filter_map(|r| if let Row::Pc(p) = *r { Some(p) } else { None }).collect();
+            assert!(!pcs.is_empty(), "{v:?}");
+            let first = db.rows().iter().position(|r| matches!(r, Row::Pc(_))).unwrap();
+            assert!(db.rows()[..first].iter().all(|r| matches!(r, Row::Member(_))), "{v:?}");
+            db.follow(Link::Pc(pcs[0]));
+            assert_eq!((db.tab, db.chosen_row()), (Tab::Members, Some(Row::Pc(pcs[0]))));
+            assert_eq!(db.sections().first().map(|s| s.title), Some("Where the story puts it"), "{v:?}");
+            let c = db.codex().unwrap();
+            let given = c.story.given[0].item;
+            let spring = c.items.iter().map(|i| i.id).find(|&i| !c.spring_lines(i).is_empty()).unwrap();
+            db.follow(Link::Item(given));
+            let lines = |db: &Database, title: &str| {
+                let s = db.sections().into_iter().find(|s| s.title == title);
+                s.map(|s| {
+                    s.parts
+                        .iter()
+                        .filter_map(|p| if let Part::Line(l) = p { Some(piney_codex::plain(l)) } else { None })
+                        .collect::<Vec<_>>()
+                })
+            };
+            let from = lines(&db, "Where it comes from").unwrap_or_default();
+            assert!(from.iter().any(|l| l.contains("story event")), "{v:?}: {from:?}");
+            db.follow(Link::Item(spring));
+            assert!(lines(&db, "Spring of Myst").is_some_and(|l| !l.is_empty()), "{v:?}");
+        }
     }
 
     #[test]

@@ -151,6 +151,11 @@ pub fn use_disc(v: Volume, disc: PathBuf) {
     DISCS.lock().unwrap()[v as usize] = Some(disc);
 }
 
+/// The disc registered for volume `v` ([`use_disc`]), if any.
+pub fn disc(v: Volume) -> Option<PathBuf> {
+    DISCS.lock().unwrap()[v as usize].clone()
+}
+
 /// Whether volume `v`'s tables can be had: its disc registered, or the
 /// tools' copy there.
 pub fn has_tables(v: Volume) -> bool {
@@ -165,6 +170,14 @@ fn work() -> PathBuf {
 /// Where the tools' and checks' copy of a volume's tables is.
 pub fn work_tables(v: Volume) -> PathBuf {
     work().join("data").join(crate::pack::disc_name(v).trim_end_matches(".disc")).join("TABLES")
+}
+
+/// The tools' and checks' image of a volume's disc (`work/NAME/NAME.iso`),
+/// there or not: its executable holds what the tables leave out (the
+/// event scripts).
+pub fn work_image(v: Volume) -> PathBuf {
+    let name = crate::pack::disc_name(v).trim_end_matches(".disc");
+    work().join(name).join(format!("{name}.iso"))
 }
 
 /// A group's file for a volume.

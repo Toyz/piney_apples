@@ -287,8 +287,10 @@ chip, a row), which Settings' choices now use too.
 
 - **Layout**: the tabs (Items, Keywords, Skills, Enemies, Characters,
   Trades, Recent) under the title; the volume as a
-  segmented control of the volumes built, with the server's beside it on
-  Keywords; then the tab's own controls; then the chosen row's heading
+  segmented control of the volumes built, with the servers beside it on
+  Keywords (each named by its root town, "Δ Mac Anu", and only those the
+  volume's gate opens, `Codex::servers`; a closed one chosen falls back to
+  Δ); then the tab's own controls; then the chosen row's heading
   (name, the console line and Copy, its own lines) and a block per section
   of its detail, each with Settings' heading, Hide or Show (a click or A
   folds it), and its lines and tables on a panel. The page scrolls as a
@@ -296,8 +298,9 @@ chip, a row), which Settings' choices now use too.
   With nothing built the page is one line pointing at the Library.
 - **Reading**: the first time a volume is shown, `Codex::open(v, disc)`
   runs on a thread with the build's `.disc` (`<build>/<volume>.disc`): it
-  checks the disc has `PINEY/TABLES/battle.bin`, registers it with
-  `piney_data::store::use_disc` and builds the codex, a panic in it
+  checks the disc has `PINEY/TABLES/battle.bin`, reads its event scripts
+  (`PINEY/EVENTS.EVS`, `piney_event::official::read_events`), registers it
+  with `piney_data::store::use_disc` and builds the codex, a panic in it
   caught and said as the page's error. The window's 150 ms timer takes the
   result. A volume's codex is kept for the run; the store keeps the tables
   it read for the run too, as it does in the game.
@@ -308,8 +311,13 @@ chip, a row), which Settings' choices now use too.
   digits meet) in the name or a number term the category or row. The
   detail's sections: Price, What it does, Where it comes from (a line per
   kind of source: the six elements' lists of a server on one line, a story
-  area's places on one, every start and every trader on one), What takes
-  it.
+  area's places on one, every start and every trader on one, a line per
+  story event that gives it with where it plays, the Spring of Myst by kind
+  of lake), Data Drain (a table: enemy and where it is met, a mark under
+  Rare, Uncommon or Common, rare first, only enemies a player meets and
+  can drain), What takes it, and for a weapon or piece of armour Spring of
+  Myst (where it is known, what each kind of lake gives back as links, or
+  that it comes back with both axes).
 - **Keywords**: the address is the page's hero, a Chaos Gate address in
   one large line: the server's symbol and three slots, Word A, B and C.
   Choosing a slot opens its words under the address (a search box and the
@@ -322,7 +330,9 @@ chip, a row), which Settings' choices now use too.
   field, `field_map`, five bands of height, scenery, the dungeon's entrance
   and the start as marks with a rim, scaled three times by whole pixels
   into a BMP once per address, with its legend), its words and what each
-  sets, the Enemies as one table (a row per enemy by level, a column per
+  sets, for an area with a lake its Spring of Myst (the lake's kind and
+  `bgnum`, the step for a weapon and for armour, each ladder's known rows
+  on this server at this level, the axes), the Enemies as one table (a row per enemy by level, a column per
   place: the field, or the lake of an area with none, and every floor of
   its dungeon, a story dungeon's down to its last), and the Treasure as a table per kind of box or
   statue (a row per item by kind and name, a mark under each place it can
@@ -338,9 +348,14 @@ chip, a row), which Settings' choices now use too.
   leaves, its skills and where it appears; a character's start, what each
   level adds, what it wears and carries, offers in trade and wants as a
   gift (the wanted gifts the volume's code reads and what one does; a
-  blank row of the game's table said as the quirk it is).
+  blank row of the game's table said as the quirk it is). After the
+  members, Characters lists the story's PCs (`Row::Pc`, "Story PC"): where
+  each of the volume's events stands it (the town, the story area's field,
+  lake or dungeon and floor) and, for one that trades, a link to its
+  Trades row; a link to a PC that does not trade (`Link::Pc`) opens it.
 - **Trades**: a search and the list (PC and its kind: walking PC, trading
-  PC, Grunty, story PC; then Random offers), and the chosen PC's Where,
+  PC, Grunty, story PC; then Random offers), and the chosen PC's Where
+  (with each story event that stands it somewhere),
   Offers (what comes back on each arrival in a town, what is traded once)
   and Takes in trade (its rate for each kind of item), or a trading PC's
   Swaps; Random offers is the town's pick of equipment for a PC's trade
@@ -370,6 +385,9 @@ chip, a row), which Settings' choices now use too.
   Lake, F1 ...) lit in the Enemies and Treasure tables and named under
   the heading; another address puts it out. A chip in a row opens its own
   link. With no entries the panel says what will show there.
+- **Lines** break between words; text that follows a chip or a word with
+  no space (", ", ": ") stays on it with no gap. A table's mark columns
+  are 44 px, wider alike for a longer head ("Uncommon").
 - **Links** are chips (`widgets::chip`), never broken across lines; each
   chooses its row on its own tab (clearing a search or category that hides
   it), and an area's opens the Keywords tab on that address.

@@ -46,6 +46,7 @@ pub mod restock;
 pub mod ride;
 pub mod scene;
 pub mod skill;
+pub mod spring;
 pub mod tables;
 pub mod weapon;
 pub mod world;

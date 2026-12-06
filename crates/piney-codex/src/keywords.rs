@@ -221,6 +221,9 @@ pub struct Area {
     /// What `WORLD::Generate` takes, None for field type 4 (no field) and
     /// for a story map.
     pub field: Option<field::Params>,
+    /// The Spring of Myst: in the place whose dungeon is of a lake type
+    /// (8, 9), its kind the area's `bgnum`.
+    pub spring: Option<crate::spring::Spring>,
 }
 
 impl Area {
@@ -352,14 +355,19 @@ impl Keywords {
             .into_iter()
             .chain((0..floors.min(u32::from(u8::MAX))).map(|f| Place::Floor(f as u8)))
             .collect();
+        // ccRegisterDifficultyEnemy reads dungeonType[game.dungeon].
+        let type_at = |p: Place| match p {
+            Place::Floor(_) => types[main],
+            Place::Field | Place::Lake => types[0],
+        };
+        let spring = places.iter().find_map(|&p| {
+            let lake = p != Place::Field && piney_data::dungeon::is_lake(type_at(p));
+            lake.then_some(crate::spring::Spring { place: p, bgnum: a.weather })
+        });
         let enemies = places
             .iter()
             .map(|&p| {
-                // ccRegisterDifficultyEnemy reads dungeonType[game.dungeon].
-                let dungeon_type = i32::from(match p {
-                    Place::Floor(_) => types[main],
-                    Place::Field | Place::Lake => types[0],
-                });
+                let dungeon_type = i32::from(type_at(p));
                 let d = entry::DifficultyIn {
                     area: p.area(),
                     server: s,
@@ -433,8 +441,21 @@ impl Keywords {
             items,
             story_map,
             field,
+            spring,
             code,
         })
+    }
+
+    /// Whether story area `code` has no field but a lake (field type 4):
+    /// its first dungeon is the lake.
+    pub fn story_lake(&self, code: i32) -> bool {
+        let t = self.tables;
+        match self.stories.iter().find(|s| s.code == code).and_then(|s| Some((s.server?, s.words?))) {
+            Some((server, [a, b, c])) => {
+                area::sim_generate_code(t, a, b, c, server as i32, false).is_some_and(|x| x.attrs.field_type == 4)
+            }
+            None => t.event_area_info(code, false).is_some_and(|e| e.field_type == 4),
+        }
     }
 
     /// The story area `code`'s own area, on its server.

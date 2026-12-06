@@ -13,7 +13,6 @@ use piney_codex::describe::{Part, Table};
 use piney_codex::keywords::{self as kw, Slot};
 use piney_codex::text::{Colour, Text};
 use piney_codex::{Codex, Piece};
-use piney_data::world::Server;
 
 use super::{Browse, MAP, Row, Tab};
 use crate::app::widgets::{self, OnClick, Segment};
@@ -119,9 +118,11 @@ impl Launcher {
             .map(|v| self.db_segment(Target::DbVolume(v), v.name(), self.db.volume == Some(v), cx))
             .collect();
         let servers = (self.db.tab == Tab::Keywords).then(|| self.db.codex()).flatten().map(|c| {
-            let parts =
-                Server::ALL.map(|s| self.db_segment(Target::DbServer(s), c.server_name(s), self.db.server == s, cx));
-            widgets::segmented(parts.into_iter().collect())
+            let parts = c
+                .servers()
+                .into_iter()
+                .map(|s| self.db_segment(Target::DbServer(s), c.server_label(s), self.db.server == s, cx));
+            widgets::segmented(parts.collect())
         });
         let count = match self.db.tab {
             Tab::Items => Some(format!("{} rows", self.db.rows().len())),
@@ -391,6 +392,7 @@ impl Launcher {
                 (None, t.name.plain(), t.kind.name().to_string())
             }
             Row::RandomOffers => (None, "Random offers".to_string(), "Any list".to_string()),
+            Row::Pc(id) => (None, c.pc_name(id), "Story PC".to_string()),
         })
     }
 
@@ -455,6 +457,9 @@ impl Launcher {
                 let class = m.job.map_or_else(String::new, |j| j.name().to_string());
                 (m.name.plain(), class, Vec::new())
             }),
+            (Tab::Members, Some(Row::Pc(p))) => {
+                Some((c.pc_name(p), "A PC the story's events stand somewhere".to_string(), Vec::new()))
+            }
             (Tab::Trades, Some(Row::Trader(t))) => {
                 c.trader(t).map(|t| (t.name.plain(), t.kind.name().to_string(), Vec::new()))
             }
@@ -606,11 +611,22 @@ impl Launcher {
     fn db_line(&self, line: &[Piece], first: usize, cx: &mut Context<Self>) -> AnyElement {
         let mut k = first;
         let mut out: Vec<AnyElement> = Vec::new();
+        // Whether the last piece ended in a space (or nothing came yet).
+        let mut spaced = true;
         for p in line {
             match p {
-                Piece::Text(s) => out.extend(
-                    s.split(' ').filter(|w| !w.is_empty()).map(|w| div().child(w.to_string()).into_any_element()),
-                ),
+                Piece::Text(s) => {
+                    let mut words = s.split(' ').filter(|w| !w.is_empty());
+                    // Text that joins what is before it with no space ("," after
+                    // a chip or a number) stays with it: no gap, no break.
+                    let joined = !spaced && !s.starts_with(' ');
+                    spaced = s.ends_with(' ');
+                    if joined && let Some(last) = out.pop() {
+                        let first = words.next().map(str::to_string);
+                        out.push(div().flex().items_center().child(last).children(first).into_any_element());
+                    }
+                    out.extend(words.map(|w| div().child(w.to_string()).into_any_element()));
+                }
                 Piece::Link(_, s) => {
                     let t = link_target(k);
                     let on: OnClick = Box::new(
@@ -618,6 +634,7 @@ impl Launcher {
                     );
                     out.push(widgets::chip(format!("db-link-{k}"), s.clone(), self.lit(t), on).into_any_element());
                     k += 1;
+                    spaced = false;
                 }
             }
         }
@@ -630,10 +647,14 @@ impl Launcher {
     fn db_table(&self, t: &Table, first: usize, cx: &mut Context<Self>) -> AnyElement {
         let lit = self.db.lit_column();
         let here: Vec<bool> = t.columns.iter().map(|c| lit.as_ref() == Some(c)).collect();
+        // MARK_W fits the places' heads ("Field", "F10"); a longer head
+        // ("Uncommon") widens every column alike, so the marks line up.
+        let longest = t.columns.iter().map(|c| c.chars().count()).max().unwrap_or(0);
+        let w = if longest <= 5 { MARK_W } else { longest as f32 * 8. + 12. };
         // A lit column is one band of tone, from its head down its rows.
         let mark_cell = |s: String, on: bool| {
             div()
-                .w(px(MARK_W))
+                .w(px(w))
                 .flex_none()
                 .flex()
                 .items_center()

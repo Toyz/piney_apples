@@ -25,9 +25,7 @@ pub const QUESTION: &[u8] = b"#W?";
 pub const FOUNTAIN_COUNT: [usize; 2] = [0x7470, 0x7472];
 /// The voices' group (`ccEvVoiceRequest(-20, talkNum ...)`).
 pub const VOICE_GRP: i32 = -20;
-/// The Golden and Silver Axes (`category << 16 | id`).
-pub const GOLDEN_AXE: i32 = 0x3_003c;
-pub const SILVER_AXE: i32 = 0x3_003d;
+pub use piney_battle::spring::{GOLDEN_AXE, SILVER_AXE};
 
 /// The spring's texts and tables.
 #[derive(Clone, Debug, Default)]
@@ -303,25 +301,11 @@ pub fn after(m: &mut MenuCtrl, t: Tail, x: &mut Ctx) {
     }
 }
 
-/// The row of item `item` (`category << 16 | id`) among the spring's
-/// known items (`feTbl[category]`'s first `f_limitTbl` rows) and that
-/// limit.
-fn known(x: &Ctx, item: i32) -> (Option<usize>, i16) {
-    let g = x.world.game;
-    let cat = item >> 16;
-    let mut k = g.server;
-    if g.word_level >= 4 {
-        k += 10;
-    }
-    if cat == 2 {
-        k += 5;
-    }
-    let f = &x.texts.fountain;
-    let limit = usize::try_from(k).ok().and_then(|k| f.f_limit.get(k)).copied().unwrap_or(0);
-    let list = usize::try_from(cat).ok().and_then(|c| f.fe.get(c));
-    let id = (item & 0xffff) as i16;
-    let row = list.and_then(|l| l.iter().take(limit.max(0) as usize).position(|&v| v == id));
-    (row, limit)
+/// Whether the spring knows item `item` (`category << 16 | id`) here
+/// (`piney_battle::spring::known`).
+fn known(x: &Ctx, item: i32) -> bool {
+    let (g, f) = (x.world.game, &x.texts.fountain);
+    piney_battle::spring::known(&f.fe, &f.f_limit, g.server, g.word_level, item).0.is_some()
 }
 
 /// The line `talkNum + k`.
@@ -478,12 +462,12 @@ fn menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
         }
         7 => {
-            let (row, _) = known(x, m.item_num);
+            let found = known(x, m.item_num);
             m.menu_status = 3;
             x.req.push(Request::VoiceStop);
             m.msg.close();
             m.wait_count = 0;
-            if row.is_some() {
+            if found {
                 spring_on(x);
                 m.proccess = 11;
             } else {
@@ -636,10 +620,12 @@ fn result(m: &mut MenuCtrl, x: &mut Ctx) {
             m.proccess = 17;
         }
         0 => {
+            use piney_battle::spring::{Answer, answer};
             let item = m.item_num;
-            let cat = item >> 16;
-            let (row, limit) = known(x, item);
-            let Some(row) = row else {
+            let (g, f) = (x.world.game, &x.texts.fountain);
+            let Answer::Moved { item: given, step, .. } =
+                answer(&f.fe, &f.f_limit, g.server, g.word_level, g.bgnum, item)
+            else {
                 m.drain_num = 3;
                 m.talk.drain_item[0] = item;
                 m.talk.drain_item[1] = GOLDEN_AXE;
@@ -648,37 +634,15 @@ fn result(m: &mut MenuCtrl, x: &mut Ctx) {
                 m.proccess = 17;
                 return;
             };
-            let bg = x.world.game.bgnum;
-            let step: i32 = if cat < 6 {
-                match bg {
-                    0 | 3 => 2,
-                    1 | 2 => 1,
-                    _ => -1,
-                }
-            } else {
-                match bg {
-                    0 | 3 => -1,
-                    1 | 2 => 1,
-                    _ => 2,
-                }
-            };
-            let mut r = row as i32 + step;
-            if r < 0 {
-                r = 0;
-            } else if i32::from(limit) < r {
-                r = i32::from(limit);
-            }
-            let f = &x.texts.fountain;
-            let id = usize::try_from(cat).ok().and_then(|c| f.fe.get(c)).and_then(|l| l.get(r as usize)).copied();
             m.drain_num = 1;
-            m.talk.drain_item[0] = (cat << 16) | i32::from(id.unwrap_or(0));
+            m.talk.drain_item[0] = given;
             let (k, se) = match step {
                 2.. => (26, 92),
                 1 => (27, 91),
                 _ => (28, 93),
             };
             x.se(se);
-            let h = f.help[k].clone();
+            let h = x.texts.fountain.help[k].clone();
             let names = x.save.names();
             // The name is saveData itself: the player's (+0).
             let pl = names.name.clone();

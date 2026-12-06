@@ -39,7 +39,7 @@ pub struct Section {
 }
 
 impl Section {
-    fn lines(title: &'static str, lines: Vec<Vec<Piece>>) -> Section {
+    pub(crate) fn lines(title: &'static str, lines: Vec<Vec<Piece>>) -> Section {
         Section { title, parts: lines.into_iter().map(Part::Line).collect() }
     }
 
@@ -58,7 +58,7 @@ impl Section {
     }
 }
 
-fn text(s: impl Into<String>) -> Piece {
+pub(crate) fn text(s: impl Into<String>) -> Piece {
     Piece::Text(s.into())
 }
 
@@ -97,7 +97,7 @@ pub fn places_text(places: &[Place]) -> String {
 }
 
 /// Names joined as a sentence: "a, b and c".
-fn and(names: &[String]) -> String {
+pub(crate) fn and(names: &[String]) -> String {
     match names {
         [] => String::new(),
         [one] => one.clone(),
@@ -106,7 +106,7 @@ fn and(names: &[String]) -> String {
 }
 
 /// Links joined as a sentence.
-fn and_links(links: Vec<Piece>) -> Vec<Piece> {
+pub(crate) fn and_links(links: Vec<Piece>) -> Vec<Piece> {
     let n = links.len();
     let mut out = Vec::new();
     for (k, l) in links.into_iter().enumerate() {
@@ -116,6 +116,29 @@ fn and_links(links: Vec<Piece>) -> Vec<Piece> {
         out.push(l);
     }
     out
+}
+
+/// Past this many names a list of links is a table, a name a row.
+const LONG_LIST: usize = 8;
+
+/// Links as a section's parts: a sentence when short, else a table of one
+/// name a row (no marks); each name once.
+pub(crate) fn link_parts(caption: &str, links: Vec<Piece>) -> Vec<Part> {
+    let mut seen: Vec<String> = Vec::new();
+    let links: Vec<Piece> = links
+        .into_iter()
+        .filter(|p| {
+            let name = crate::plain(std::slice::from_ref(p));
+            let new = !seen.contains(&name);
+            seen.push(name);
+            new
+        })
+        .collect();
+    if links.len() <= LONG_LIST {
+        return vec![Part::Line(and_links(links))];
+    }
+    let rows = links.into_iter().map(|l| TableRow { head: vec![l], marks: Vec::new() }).collect();
+    vec![Part::Table(Table { caption: caption.into(), columns: Vec::new(), rows })]
 }
 
 impl Codex {
@@ -131,11 +154,34 @@ impl Codex {
         if !sources.is_empty() {
             out.push(Section::lines("Where it comes from", sources));
         }
+        if let Some(drain) = self.drain_section(i.id) {
+            out.push(drain);
+        }
+        let traders = self.trader_pieces(i.id);
+        if traders.len() > LONG_LIST {
+            out.push(Section { title: "Offered in trade by", parts: link_parts("Trader", traders) });
+        }
         let uses: Vec<Vec<Piece>> = self.uses(i.id).iter().map(|u| self.describe_use(u)).collect();
         if !uses.is_empty() {
             out.push(Section::lines("What takes it", uses));
         }
+        let spring = self.spring_lines(i.id);
+        if !spring.is_empty() {
+            out.push(Section::lines("Spring of Myst", spring));
+        }
         out
+    }
+
+    /// Who offers an item in trade: members by name, PCs as links.
+    fn trader_pieces(&self, id: ItemId) -> Vec<Piece> {
+        self.sources(id)
+            .iter()
+            .filter_map(|s| match s {
+                Source::Trade { trader: Trader::Member(m) } => Some(text(self.member_name(*m))),
+                Source::Trade { trader: Trader::Pc(pc) } => Some(self.trader_link(*pc)),
+                _ => None,
+            })
+            .collect()
     }
 
     /// Where an item comes from, a line per kind of source: the six
@@ -189,25 +235,6 @@ impl Codex {
             line.push(text(format!(": {}", what.join("; "))));
             out.push(line);
         }
-        let mut drains: Vec<(crate::enemies::Odds, u16)> = all
-            .iter()
-            .filter_map(|s| match s {
-                Source::Drain { enemy, odds } => Some((*odds, *enemy)),
-                _ => None,
-            })
-            .collect();
-        drains.sort_by_key(|&(o, e)| (std::cmp::Reverse(o), self.enemy(e).map_or(0, |x| x.level)));
-        if !drains.is_empty() {
-            let mut line = vec![text("A Data Drain of ")];
-            for (k, (odds, e)) in drains.into_iter().enumerate() {
-                if k > 0 {
-                    line.push(text(","));
-                }
-                line.push(self.enemy_link(e));
-                line.push(text(format!("({})", odds.name())));
-            }
-            out.push(line);
-        }
         let idols: Vec<String> = all
             .iter()
             .filter_map(|s| match s {
@@ -231,18 +258,16 @@ impl Codex {
         if !starts.is_empty() {
             out.push(vec![text(format!("Carried from a new game's start by {}", and(&starts)))]);
         }
-        let traders: Vec<Piece> = all
-            .iter()
-            .filter_map(|s| match s {
-                Source::Trade { trader: Trader::Member(m) } => Some(text(self.member_name(*m))),
-                Source::Trade { trader: Trader::Pc(pc) } => Some(self.trader_link(*pc)),
-                _ => None,
-            })
-            .collect();
-        if !traders.is_empty() {
-            let mut line = vec![text("Offered in trade by ")];
-            line.extend(and_links(traders));
-            out.push(line);
+        out.extend(self.event_source_lines(id));
+        let traders = self.trader_pieces(id);
+        match traders.len() {
+            0 => {}
+            n if n > LONG_LIST => out.push(vec![text(format!("Offered in trade by {n} characters (listed below)"))]),
+            _ => {
+                let mut line = vec![text("Offered in trade by ")];
+                line.extend(and_links(traders));
+                out.push(line);
+            }
         }
         for s in all {
             if let Source::TownTrade { pc, wants } = s {
@@ -260,6 +285,7 @@ impl Codex {
                 out.push(line);
             }
         }
+        out.extend(self.spring_source_lines(id));
         out
     }
 
@@ -343,11 +369,16 @@ impl Codex {
         }
         let given: Vec<Piece> = self.items_with_skill(id).map(|i| self.item_link(i.id)).collect();
         if !given.is_empty() {
-            out.push(Section::lines("Given by", vec![and_links(given)]));
+            out.push(Section { title: "Given by", parts: link_parts("Item", given) });
         }
-        let cast: Vec<Piece> = self.enemies_with_skill(id).map(|e| self.enemy_link(e.index)).collect();
+        // Only the enemies the game places; a name its rows share once.
+        let cast: Vec<Piece> = self
+            .enemies_with_skill(id)
+            .filter(|e| !self.seen(e.index).is_empty())
+            .map(|e| self.enemy_link(e.index))
+            .collect();
         if !cast.is_empty() {
-            out.push(Section::lines("Cast by", vec![and_links(cast)]));
+            out.push(Section { title: "Cast by", parts: link_parts("Enemy", cast) });
         }
         out
     }
@@ -404,6 +435,15 @@ impl Codex {
         if let Some(d) = e.drained {
             drain.push(vec![text("Drained, it becomes "), self.enemy_link(d)]);
         }
+        match (e.protect.is_some(), e.drained_form) {
+            (false, _) if !drain.is_empty() => {
+                drain.push(vec![text("It has no protect gauge, so a Data Drain never takes it and these are never given")])
+            }
+            (true, true) if !drain.is_empty() => drain.push(vec![text(
+                "The first of its race: its protect never fills, so a Data Drain never takes it and these are never given",
+            )]),
+            _ => {}
+        }
         if !drain.is_empty() {
             out.push(Section::lines("Data Drain", drain));
         }
@@ -423,7 +463,26 @@ impl Codex {
         let mut seen: Vec<Vec<Piece>> = Vec::new();
         let mut fields: BTreeMap<piney_data::world::Server, Vec<Element>> = BTreeMap::new();
         for s in self.seen(id) {
+            let at = |line: &mut Vec<Piece>, spot: &Option<crate::story::Spot>| {
+                if let Some(spot) = spot {
+                    line.push(text(", "));
+                    line.extend(self.spot_pieces(*spot));
+                }
+            };
             match s {
+                crate::sources::Seen::Event { event, spot } => {
+                    let mut line = vec![text(format!("Brought in by story event {event}"))];
+                    at(&mut line, spot);
+                    seen.push(line);
+                }
+                crate::sources::Seen::Boss { event, spot } => {
+                    let mut line = vec![text(format!("Fought in story event {event}'s boss battle"))];
+                    at(&mut line, spot);
+                    seen.push(line);
+                }
+                crate::sources::Seen::Drained { from } => {
+                    seen.push(vec![text("What a Data Drain leaves of "), self.enemy_link(*from)])
+                }
                 crate::sources::Seen::Story { code, places } => {
                     let story = self.keywords.stories.iter().find(|x| x.code == *code);
                     let mut line = match story.and_then(|x| Some((x.server?, x.words?))) {
@@ -447,10 +506,118 @@ impl Codex {
                 ))],
             );
         }
-        if !seen.is_empty() {
-            out.push(Section::lines("Where it appears", seen));
+        if seen.is_empty() {
+            seen.push(vec![text(
+                "Not placed in this volume's game: no area list, story area, event or boss fight uses its row, so its Data Drain items are not listed as sources",
+            )]);
         }
+        out.push(Section::lines("Where it appears", seen));
         out
+    }
+
+    /// The enemies a player can Data Drain an item from ([`can_drain`],
+    /// met in the game), a row per name (the rows a name shares merged,
+    /// linked by the first), rare first. The item code 0 gives (category
+    /// 0 row 0: the drain row's blank, `GetItemMenu` reads it as that
+    /// item) is said in one line instead of listing nearly every enemy.
+    ///
+    /// [`can_drain`]: crate::sources::can_drain
+    pub fn drain_section(&self, id: ItemId) -> Option<Section> {
+        use crate::enemies::Odds;
+        let mut by_name: Vec<(String, Vec<u16>, [bool; 3])> = Vec::new();
+        for s in self.sources(id) {
+            let Source::Drain { enemy, odds } = *s else { continue };
+            let Some(e) = self.enemy(enemy) else { continue };
+            let name = e.name.plain();
+            let k = by_name.iter().position(|(n, ..)| *n == name).unwrap_or_else(|| {
+                by_name.push((name, Vec::new(), [false; 3]));
+                by_name.len() - 1
+            });
+            let (_, rows, marks) = &mut by_name[k];
+            if !rows.contains(&enemy) {
+                rows.push(enemy);
+            }
+            marks[2 - odds as usize] = true;
+        }
+        if by_name.is_empty() {
+            return None;
+        }
+        let blank = id == ItemId { category: crate::items::Category::ALL[0], id: 0 };
+        if blank {
+            let n: usize = by_name.iter().map(|(_, rows, _)| rows.len()).sum();
+            return Some(Section::lines(
+                "Data Drain",
+                vec![vec![text(format!(
+                    "Any of {n} enemies a Data Drain can take whose drain list holds 0 for a roll gives it: the game reads 0 as category 0 row 0, this item, so it stands for a list's blank"
+                ))]],
+            ));
+        }
+        let level = |rows: &[u16]| rows.iter().filter_map(|&r| self.enemy(r)).map(|e| e.level).min().unwrap_or(0);
+        by_name.sort_by_key(|(_, rows, marks)| (marks.iter().position(|&m| m), level(rows)));
+        let rows = by_name
+            .into_iter()
+            .map(|(_, rows, marks)| {
+                let mut levels: Vec<i16> = rows.iter().filter_map(|&r| self.enemy(r)).map(|e| e.level).collect();
+                levels.sort_unstable();
+                levels.dedup();
+                let levels: Vec<String> = levels.iter().map(i16::to_string).collect();
+                let mut head = vec![self.enemy_link(rows[0])];
+                let lv = if levels.len() > 1 { "levels" } else { "level" };
+                head.push(text(format!(", {lv} {}", and(&levels))));
+                let at = self.met_short(&rows);
+                if !at.is_empty() {
+                    head.push(text(format!(": {at}")));
+                }
+                TableRow { head, marks: marks.to_vec() }
+            })
+            .collect();
+        let columns = [Odds::Rare, Odds::Uncommon, Odds::Common].map(|o| capital(o.name())).to_vec();
+        Some(Section {
+            title: "Data Drain",
+            parts: vec![
+                Part::Line(vec![text("A Data Drain of these gives it, by the roll's odds")]),
+                Part::Table(Table { caption: "Enemy".into(), columns, rows }),
+            ],
+        })
+    }
+
+    /// Where enemy rows are met, in a few words: "Δ Θ fields; story
+    /// areas 14 and 15; event 12; boss of event 30".
+    fn met_short(&self, rows: &[u16]) -> String {
+        use crate::sources::Seen;
+        let (mut servers, mut stories, mut events, mut bosses) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let mut drained = false;
+        for s in rows.iter().flat_map(|&r| self.seen(r)) {
+            match s {
+                Seen::Fields { server, .. } => servers.push(*server),
+                Seen::Story { code, .. } => stories.push(*code),
+                Seen::Event { event, .. } => events.push(*event),
+                Seen::Boss { event, .. } => bosses.push(*event),
+                Seen::Drained { .. } => drained = true,
+            }
+        }
+        let numbers = |one: &str, many: &str, mut v: Vec<String>| -> Option<String> {
+            v.dedup();
+            match v.len() {
+                0 => None,
+                1 => Some(format!("{one} {}", v[0])),
+                _ => Some(format!("{many} {}", and(&v))),
+            }
+        };
+        servers.sort_unstable();
+        servers.dedup();
+        stories.sort_unstable();
+        events.sort_unstable();
+        bosses.sort_unstable();
+        let sym: Vec<String> = servers.iter().map(|&s| self.server_symbol(s)).collect();
+        let parts = [
+            (!sym.is_empty()).then(|| format!("{} fields", sym.join(" "))),
+            numbers("story area", "story areas", stories.iter().map(i32::to_string).collect()),
+            numbers("event", "events", events.iter().map(u16::to_string).collect()),
+            numbers("boss of event", "boss of events", bosses.iter().map(u16::to_string).collect()),
+            drained.then(|| "a drained form".to_string()),
+        ];
+        parts.into_iter().flatten().collect::<Vec<_>>().join("; ")
     }
 
     /// A character's detail: class and stats at the start, what each level
@@ -495,7 +662,7 @@ impl Codex {
             out.push(Section::lines("Carries", carries));
         }
         if !trades.is_empty() {
-            out.push(Section::lines("Offers in trade", vec![and_links(trades)]));
+            out.push(Section { title: "Offers in trade", parts: link_parts("Item", trades) });
         }
         let gifts = self.gift_lines(id, wants);
         if !gifts.is_empty() {
@@ -601,6 +768,8 @@ impl Codex {
                 ))]]
             }
         };
+        let mut place = place;
+        place.extend(self.story_place_lines(id));
         let mut out = vec![Section::lines("Where", place)];
         match &t.trades {
             Trades::List { offers, rates } => {
@@ -778,12 +947,13 @@ impl Codex {
             let columns = places.iter().map(|(p, _)| p.column()).collect();
             treasure.push(Part::Table(Table { caption: capital(list.name()), columns, rows }));
         }
-        vec![
-            Section::lines("The area", what),
-            Section::lines("Its words", words),
-            enemies,
-            Section { title: "Treasure", parts: treasure },
-        ]
+        let mut out = vec![Section::lines("The area", what)];
+        let spring = self.spring_area_lines(a);
+        if !spring.is_empty() {
+            out.push(Section::lines("Spring of Myst", spring));
+        }
+        out.extend([Section::lines("Its words", words), enemies, Section { title: "Treasure", parts: treasure }]);
+        out
     }
 }
 
@@ -799,7 +969,7 @@ fn rate_kind(k: usize) -> Option<String> {
 }
 
 /// Names joined as a choice: "a, b or c".
-fn or(names: &[String]) -> String {
+pub(crate) fn or(names: &[String]) -> String {
     match names {
         [] => String::new(),
         [one] => one.clone(),

@@ -112,6 +112,15 @@ pub enum Source {
     Drain { enemy: u16, odds: crate::enemies::Odds },
     /// A trading PC (id 66 on, `tpcTradeList`) gives it for these.
     TownTrade { pc: u16, wants: Vec<(ItemId, i8)> },
+    /// An event gives it (`item_add`, `item_add_menu`) to Kite (0) or a
+    /// member, where its block plays.
+    Event { event: u16, to: u16, count: i16, spot: Option<crate::story::Spot> },
+    /// The Spring of Myst gives it back for `thrown`, moved `step` along
+    /// the ladder by the lake's kind (Neither answered).
+    Spring { thrown: ItemId, step: i8 },
+    /// The Spring of Myst gives it as an axe: the answer that names it, or
+    /// with the other axe for a piece it does not know.
+    SpringAxe,
 }
 
 /// What takes an item.
@@ -133,6 +142,12 @@ pub enum Seen {
     /// A server's list for fields of an element (`ccEnemyListInfo`,
     /// types 0-5): the generated areas there, by their level.
     Fields { server: Server, element: crate::Element },
+    /// An event's `entry` of enemies of its row (types 5, 6).
+    Event { event: u16, spot: Option<crate::story::Spot> },
+    /// A boss fight an event starts (`entry` type 7) reads its row.
+    Boss { event: u16, spot: Option<crate::story::Spot> },
+    /// What a Data Drain leaves of this enemy (`ccGetDrainId`).
+    Drained { from: u16 },
 }
 
 /// The index: each item's sources and uses, each enemy's places.
@@ -173,6 +188,43 @@ impl Index {
         ix
     }
 
+    /// The items the volume's events give.
+    pub(crate) fn story(&mut self, s: &crate::story::Story) {
+        for g in &s.given {
+            self.source(Some(g.item), Source::Event { event: g.event, to: g.to, count: g.count, spot: g.spot });
+        }
+    }
+
+    /// What the Spring of Myst gives back for each piece of each ladder it
+    /// can know, by every server, level half and kind of lake; and the
+    /// axes. A piece given back as itself (held at row 0) is no source.
+    pub(crate) fn spring(&mut self, f: &FieldUi, open: &[Server]) {
+        use crate::spring::{LAKES, Level, answer};
+        use piney_battle::spring::Answer;
+        for (cat, ladder) in f.fe_tbl.iter().enumerate() {
+            let most = open
+                .iter()
+                .flat_map(|&s| Level::ALL.map(|l| (s, l)))
+                .filter_map(|(s, l)| Some(crate::spring::limit(f, s, l, Category::from_number(cat as i32)?)))
+                .max()
+                .unwrap_or(0);
+            for &id in ladder.iter().take(most) {
+                let Some(thrown) = ItemId::of_code(((cat as i32) << 16) | i32::from(id)) else { continue };
+                for (server, level, bg) in
+                    open.iter().flat_map(|&s| Level::ALL.into_iter().flat_map(move |l| LAKES.map(|b| (s, l, b))))
+                {
+                    if let Answer::Moved { item, step, .. } = answer(f, server, level, bg, thrown) {
+                        let given = ItemId::of_code(item).filter(|&g| g != thrown);
+                        self.source(given, Source::Spring { thrown, step: step as i8 });
+                    }
+                }
+            }
+        }
+        for axe in crate::spring::axes() {
+            self.source(Some(axe), Source::SpringAxe);
+        }
+    }
+
     /// The story areas' lists, each place's items (their addresses' own
     /// areas, on their servers).
     pub(crate) fn story_areas(&mut self, k: &crate::keywords::Keywords) {
@@ -186,14 +238,59 @@ impl Index {
         }
     }
 
-    /// Each enemy's Data Drain items, and where each enemy appears: the
-    /// story areas' places, and the servers' lists by element.
-    pub(crate) fn enemies(&mut self, v: Volume, foes: &[crate::enemies::Enemy], k: &crate::keywords::Keywords) {
-        for e in foes {
-            for &(odds, id) in &e.drains {
-                self.source(Some(id), Source::Drain { enemy: e.index, odds });
+    /// Where each enemy appears (the story areas' places, the open
+    /// servers' lists by element, the events' entries and boss fights,
+    /// what a drain leaves), then the Data Drain items of those a player
+    /// can drain: met, with a protect gauge that fills ([`can_drain`]).
+    pub(crate) fn enemies(
+        &mut self,
+        v: Volume,
+        foes: &[crate::enemies::Enemy],
+        k: &crate::keywords::Keywords,
+        story: &crate::story::Story,
+        open: &[Server],
+    ) {
+        self.places(v, k, open);
+        let bosses = foes.iter().position(|e| e.boss).unwrap_or(foes.len());
+        for f in &story.fought {
+            let (rows, seen): (Vec<usize>, Seen) = match f.foe {
+                crate::story::Foe::Enemy(row) => (vec![usize::from(row)], Seen::Event { event: f.event, spot: f.spot }),
+                crate::story::Foe::Boss(code) => {
+                    let rows = piney_battle::boss::fight_rows(code).into_iter().map(|r| bosses + r).collect();
+                    (rows, Seen::Boss { event: f.event, spot: f.spot })
+                }
+            };
+            for row in rows.into_iter().filter(|&r| r < foes.len()) {
+                self.saw(row as u16, seen.clone());
             }
         }
+        let drained: Vec<(u16, u16)> = foes
+            .iter()
+            .filter(|e| self.seen.contains_key(&e.index))
+            .filter_map(|e| Some((e.drained?, e.index)))
+            .collect();
+        for (to, from) in drained {
+            self.saw(to, Seen::Drained { from });
+        }
+        let drains: Vec<(ItemId, Source)> = foes
+            .iter()
+            .filter(|e| self.seen.contains_key(&e.index) && can_drain(e))
+            .flat_map(|e| e.drains.iter().map(|&(odds, id)| (id, Source::Drain { enemy: e.index, odds })))
+            .collect();
+        for (id, s) in drains {
+            self.source(Some(id), s);
+        }
+    }
+
+    fn saw(&mut self, id: u16, seen: Seen) {
+        let v = self.seen.entry(id).or_default();
+        if !v.contains(&seen) {
+            v.push(seen);
+        }
+    }
+
+    /// The story areas' places and the open servers' lists by element.
+    fn places(&mut self, v: Volume, k: &crate::keywords::Keywords, open: &[Server]) {
         for s in &k.stories {
             let Some(area) = k.story_area(s.code) else { continue };
             let mut at: std::collections::BTreeMap<u16, Vec<crate::keywords::Place>> = Default::default();
@@ -203,27 +300,33 @@ impl Index {
                 }
             }
             for (id, places) in at {
-                let seen = Seen::Story { code: s.code, places };
-                let v = self.seen.entry(id).or_default();
-                if !v.contains(&seen) {
-                    v.push(seen);
-                }
+                self.saw(id, Seen::Story { code: s.code, places });
             }
         }
         let lists = piney_battle::entry::EnemyLists::of(v);
-        for server in Server::ALL {
+        for &server in open {
             for (ty, element) in crate::Element::ALL.into_iter().enumerate() {
                 let rows = lists.rows(server as i32, ty as i32).unwrap_or_default();
                 for &id in rows {
                     let Ok(id) = u16::try_from(id) else { continue };
-                    let seen = Seen::Fields { server, element };
-                    let v = self.seen.entry(id).or_default();
-                    if !v.contains(&seen) {
-                        v.push(seen);
-                    }
+                    self.saw(id, Seen::Fields { server, element });
                 }
             }
         }
+    }
+
+    /// Drop what only a server the gate never opens has: its town's shops
+    /// and its area lists.
+    pub(crate) fn keep_open(&mut self, open: &[Server]) {
+        let town_open = |t: Town| Server::from_index(t as i32).is_some_and(|s| open.contains(&s));
+        for v in self.sources.values_mut() {
+            v.retain(|s| match s {
+                Source::Shop { town, .. } => town_open(*town),
+                Source::AreaList { server, .. } => open.contains(server),
+                _ => true,
+            });
+        }
+        self.sources.retain(|_, v| !v.is_empty());
     }
 
     fn source(&mut self, id: Option<ItemId>, s: Source) {
@@ -362,4 +465,11 @@ fn held(l: &gt::ItemList) -> Option<ItemId> {
 /// trades nothing, and only the ids a PC of `npcTbl` has are met).
 pub(crate) fn npc_ids() -> impl Iterator<Item = u16> {
     (30..66).chain(80..160).chain(180..184)
+}
+
+/// Whether a Data Drain can take an enemy: its protect gauge fills (a row
+/// with `maxPP` below 0 has none) and it is not the first of its race,
+/// whose never does (`ccCheckDrainEnemy`).
+pub fn can_drain(e: &crate::enemies::Enemy) -> bool {
+    e.protect.is_some() && !e.drained_form
 }
