@@ -103,6 +103,13 @@ impl Reader {
             .collect()
     }
 
+    /// Each pad connected as it is now, its presses left for [`Reader::pads`]
+    /// (the `pads` listing must not take a press from the game).
+    pub fn listed(&self) -> Vec<Pad> {
+        let slots = self.shared.slots.lock().unwrap_or_else(PoisonError::into_inner);
+        slots.iter().filter(|s| s.connected).map(|s| s.pad.clone()).collect()
+    }
+
     /// What the threads have to say since the last call.
     pub fn notes(&self) -> Vec<String> {
         std::mem::take(&mut *self.shared.notes.lock().unwrap_or_else(PoisonError::into_inner))

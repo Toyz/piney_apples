@@ -289,7 +289,7 @@ impl Pads {
             None => lines.push("gilrs: not running".into()),
         }
         match &self.hid {
-            Some(hid) => lines.extend(hid.pads().iter().map(|p| {
+            Some(hid) => lines.extend(hid.listed().iter().map(|p| {
                 let rest = p.reading.map_or_else(|| "no report yet".into(), |r| axes_now(&r.axes));
                 format!("pad hid {}{}: {}; now {rest}", p.id, mark(PadKey::Hid(p.id)), p.line)
             })),
