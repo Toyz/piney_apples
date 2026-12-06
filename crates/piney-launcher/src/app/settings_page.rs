@@ -97,6 +97,7 @@ impl Launcher {
                 Group::Saves => {
                     b.push(Block::Saves);
                     b.extend(self.saves_move.is_some().then_some(Block::SavesMove));
+                    b.push(Block::ImportSaves);
                 }
                 Group::Updates => b.push(Block::UpdateCheck),
             }
@@ -467,6 +468,20 @@ impl Launcher {
             .into_any_element();
         // Its buttons take the focus, not the row.
         self.row(None, "Save folder", &help, buttons)
+    }
+
+    /// The save import's row: every part's saves from a PCSX2 card, by the
+    /// chooser (the cards found; in Desktop Mode also a file or folder).
+    pub(super) fn import_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let blocked = self.import_blocked();
+        let mut help = String::from(
+            "Copy your .hack saves from a PCSX2 memory card into the save folder. Saves it replaces are kept in a backup folder beside it.",
+        );
+        if let Some(why) = blocked {
+            help = format!("{help} {why}");
+        }
+        let button = self.small_button(Target::Import(None), "Import", Look::Secondary, blocked.is_none(), cx);
+        self.row(None, "Import from PCSX2", &help, button)
     }
 
     /// A row: the label and its line on the left, the control on the right,

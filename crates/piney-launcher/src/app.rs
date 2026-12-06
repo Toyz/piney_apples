@@ -8,6 +8,7 @@
 //! through it ([`crate::nav`]) as the mouse or a touch does.
 
 mod database;
+mod import;
 mod settings_page;
 mod widgets;
 
@@ -22,8 +23,10 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, ExternalPaths, FocusHandle, FontWeight, IntoElement, KeyDownEvent,
     MouseButton, PathPromptOptions, ScrollHandle, SharedString, Task, Window, div, prelude::*, px, relative,
 };
+use import::Importer;
 use piney_data::home::Places;
 use piney_data::volume::Volume;
+use piney_desktop::card::Take;
 use piney_game::settings::Key;
 use settings_page::Group;
 
@@ -146,6 +149,9 @@ enum Target {
     CopySaves,
     UseSaves,
     KeepSaves,
+    /// Import saves from PCSX2: one part's (a Library row), or every
+    /// part's (Settings, and beside Play .hack//).
+    Import(Option<Volume>),
     Copy,
     GitHub,
     OpenLogs,
@@ -201,6 +207,7 @@ enum Block {
     UpdateCheck,
     Saves,
     SavesMove,
+    ImportSaves,
     Report,
     Links,
     LogTail,
@@ -298,6 +305,8 @@ pub struct Launcher {
     db: Database,
     /// The disc or save folder finder, when open, and what it last said.
     finder: Option<found::List>,
+    /// The save import's chooser, when open.
+    importer: Option<Importer>,
     scroll: ScrollHandle,
     /// The Settings section last jumped to, and the page's scroll that
     /// put it at the top: it stays marked until the page moves.
@@ -382,6 +391,7 @@ impl Launcher {
             pads,
             db: Database::default(),
             finder: None,
+            importer: None,
             scroll: ScrollHandle::new(),
             jumped: None,
             side_scroll: ScrollHandle::new(),
@@ -491,6 +501,7 @@ impl Launcher {
             (None, _) => self.shown_banner = None,
         }
         changed |= self.db.poll();
+        changed |= self.poll_import();
         if let Some(line) = self.gpu_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.gpu = Some(line);
             self.gpu_rx = None;
@@ -865,12 +876,12 @@ impl Launcher {
                 Some(Top::Building) => vec![Target::Cancel],
                 Some(Top::Failed) => vec![Target::TryAgain, Target::FailedLogs],
                 Some(Top::NotBuilt) => vec![Target::TryAgain],
-                Some(Top::PlayAll) => vec![Target::PlayAll],
+                Some(Top::PlayAll) => vec![Target::Import(None), Target::PlayAll],
                 None => vec![],
             },
             Block::Intro if game_mode() => vec![Target::AddDiscs],
             Block::Intro => vec![Target::FindDiscs, Target::AddDiscs],
-            Block::Volume(v) => vec![Target::Volume(v)],
+            Block::Volume(v) => row_targets(v, &self.library.state(v)),
             Block::Heading(g) => self.heading_targets(g),
             Block::Setting(k) if settings_page::is_key(k) => vec![Target::Setting(k), Target::ClearKey(k)],
             Block::Setting(k) => vec![Target::Setting(k)],
@@ -878,6 +889,7 @@ impl Launcher {
             Block::UpdateCheck => vec![Target::UpdateCheck],
             Block::Saves if game_mode() => vec![Target::ResetSaves],
             Block::Saves => vec![Target::ChangeSaves, Target::OpenSaves, Target::ResetSaves],
+            Block::ImportSaves => vec![Target::Import(None)],
             Block::SavesMove => match self.saves_move.as_ref().map(|m| &m.plan) {
                 Some(Plan::OfferCopy) => vec![Target::CopySaves, Target::UseSaves, Target::KeepSaves],
                 _ => vec![Target::UseSaves, Target::KeepSaves],
@@ -915,7 +927,8 @@ impl Launcher {
     /// the others their first item.
     fn first_focus(&self) -> Focus {
         if self.page == Page::Library && self.unwritable.is_none() {
-            if let Some(&t) = self.targets(Block::Top).first() {
+            let top = self.targets(Block::Top);
+            if let Some(&t) = top.iter().find(|&&t| t == Target::PlayAll).or(top.first()) {
                 return Focus::On(t);
             }
             let first_ready = Volume::ALL.into_iter().find(|&v| self.library.state(v) == State::Ready);
@@ -950,7 +963,7 @@ impl Launcher {
 
     /// Whether the focus is on `t` and drawn.
     fn lit(&self, t: Target) -> bool {
-        self.show_focus && self.finder.is_none() && self.focus == Focus::On(t)
+        self.show_focus && self.finder.is_none() && self.importer.is_none() && self.focus == Focus::On(t)
     }
 
     fn go_to_page(&mut self, page: Page) {
@@ -981,6 +994,11 @@ impl Launcher {
         }
         if self.finder.is_some() {
             self.act_in_finder(a, cx);
+            cx.notify();
+            return;
+        }
+        if self.importer.is_some() {
+            self.act_in_importer(a, cx);
             cx.notify();
             return;
         }
@@ -1147,6 +1165,10 @@ impl Launcher {
                 self.move_saves_to(None);
             }
             Target::CopySaves | Target::UseSaves | Target::KeepSaves => self.answer_saves_move(t),
+            Target::Import(part) if self.import_blocked().is_none() => {
+                self.open_importer(part.map_or(Take::All { hint: None }, Take::Part));
+            }
+            Target::Import(_) => {}
             Target::ChangeSaves | Target::ResetSaves => {}
             Target::Copy => {
                 let text = self.report_text();
@@ -1187,6 +1209,10 @@ impl Launcher {
     /// Whether the window may close now: not while a build runs, which
     /// asks the player first.
     fn want_close(&mut self, cx: &mut Context<Self>) -> bool {
+        // An import writing the save folder ends in a moment: not cut off.
+        if self.importer.as_ref().is_some_and(Importer::running) {
+            return false;
+        }
         if self.job.is_none() || self.closing == Some(Closing::Stopping) {
             return true;
         }
@@ -1249,7 +1275,8 @@ impl Launcher {
         }
         let m = &e.keystroke.modifiers;
         let plain = !(m.control || m.alt || m.platform || m.function);
-        let typing = self.page == Page::Database && self.finder.is_none() && self.closing.is_none();
+        let typing =
+            self.page == Page::Database && self.finder.is_none() && self.importer.is_none() && self.closing.is_none();
         let paste = m.control && e.keystroke.key == "v";
         if typing
             && paste
@@ -1351,6 +1378,15 @@ impl Launcher {
             State::Moved(_) => (RowAction::Add("Find the disc"), free),
             State::NoDisc => (RowAction::Add("Add disc"), free),
         })
+    }
+}
+
+/// A volume row's targets: Import saves beside Play once it is built and
+/// current, else its one action.
+fn row_targets(v: Volume, state: &State) -> Vec<Target> {
+    match state {
+        State::Ready => vec![Target::Import(Some(v)), Target::Volume(v)],
+        _ => vec![Target::Volume(v)],
     }
 }
 
@@ -1615,6 +1651,7 @@ impl Launcher {
             Block::UpdateCheck => self.update_check_row(cx),
             Block::Saves => self.saves_view(cx),
             Block::SavesMove => self.saves_move_view(cx),
+            Block::ImportSaves => self.import_row(cx),
             Block::Report => self.report_view(cx),
             Block::Links => self.links_view(cx),
             Block::LogTail => self.log_tail_view(),
@@ -1888,7 +1925,16 @@ impl Launcher {
             cx.listener(|this, _: &ClickEvent, window, cx| this.activate(Target::PlayAll, false, window, cx)),
         )
         .when(all, |b| b.px_8().py_2p5().text_size(px(19.)));
-        self.top_panel(|v| self.library.state(v) == State::Ready, lit, left, play)
+        let import = self.looked_button(
+            Target::Import(None),
+            "Import saves",
+            Look::Secondary,
+            self.import_blocked().is_none(),
+            cx,
+        );
+        let right = div().flex().items_center().gap_2().child(import).child(play);
+        let focused = lit || self.lit(Target::Import(None));
+        self.top_panel(|v| self.library.state(v) == State::Ready, focused, left, right)
     }
 
     fn volume_row(&self, v: Volume, cx: &mut Context<Self>) -> AnyElement {
@@ -1898,6 +1944,7 @@ impl Launcher {
         let building = self.building(v);
         let playing = matches!(&self.game, Some(Game::Ours(p)) if p.volume == Some(v));
         let lit = self.lit(Target::Volume(v));
+        let rimmed = lit || self.lit(Target::Import(Some(v)));
         let ready = state == State::Ready && !building;
         let quiet = state == State::NoDisc && !building;
         let detail = match disc.map(|d| (&d.check, &d.path)) {
@@ -1946,6 +1993,11 @@ impl Launcher {
                 }),
             )
         });
+        // Beside Play: this part's saves brought over from PCSX2.
+        let import = (state == State::Ready).then(|| {
+            let free = self.import_blocked().is_none();
+            self.looked_button(Target::Import(Some(v)), "Import saves", Look::Secondary, free, cx)
+        });
         // A missing volume is quieter: its art and words dimmed, its
         // action at full strength.
         let dim = if quiet { 0.45 } else { 1.0 };
@@ -1958,7 +2010,7 @@ impl Launcher {
             .overflow_hidden()
             .bg(theme::tile())
             .border_2()
-            .border_color(if lit { theme::focus() } else { theme::line() })
+            .border_color(if rimmed { theme::focus() } else { theme::line() })
             .child(
                 div()
                     .w(px(128.))
@@ -2005,7 +2057,7 @@ impl Launcher {
                         div().min_w_0().text_size(px(12.)).text_color(theme::muted_light()).truncate().child(detail),
                     )),
             )
-            .child(div().flex_none().pr_5().pl_2().flex().justify_end().children(action))
+            .child(div().flex_none().pr_5().pl_2().flex().gap_2().justify_end().children(import).children(action))
             .into_any_element()
     }
 
@@ -2354,6 +2406,7 @@ impl Render for Launcher {
             })
         });
         let finder = self.finder_view(cx);
+        let importer = self.importer_view(cx);
         let closing = self.closing_view(cx);
         div()
             .id("root")
@@ -2405,6 +2458,7 @@ impl Render for Launcher {
                 ),
             )
             .children(finder)
+            .children(importer)
             .children(closing)
     }
 }

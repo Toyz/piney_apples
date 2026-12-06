@@ -2,8 +2,8 @@
 title: piney-apples, the player's launcher
 status: solid
 volumes: all
-covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636
+covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, preview and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641
 ---
 
 # piney-apples, the player's launcher
@@ -209,8 +209,9 @@ paths in `motif.rs`), the pad's focus rim, the main button.
   image name, its state where it needs saying ("Not built yet", "Needs
   Infection's disc too", "No disc", "Building"; built is said by a lit
   edge bar and Play), and at most one action: Play, Add disc, Add
-  Infection's disc or Find the disc. A volume with no disc is dimmed but
-  for its action.
+  Infection's disc or Find the disc. A built volume has Import saves
+  beside its Play ([Importing PCSX2 saves](#importing-pcsx2-saves)). A
+  volume with no disc is dimmed but for its action.
 - **One build.** piney-build makes one shared build (one `chunks.pak`, a
   `.disc` per volume), so the window shows one build, not four. Adding
   discs (the dialog, a drop, Scan a folder, Find discs, `--add-disc`)
@@ -223,7 +224,8 @@ paths in `motif.rs`), the pad's focus rim, the main button.
   bar, the disc and step being worked on, and Cancel; a failure with its
   reason, Try again and Open log; "Not built yet" with Build when discs
   were left unbuilt (a build cancelled); else Play .hack//, its strip lit
-  in the colours of the volumes built, for two or more of them.
+  in the colours of the volumes built, for two or more of them, with
+  Import saves (every part's) beside its Play.
 - **The frame** is the launcher's own (`frame.rs`): a slim title bar (the
   drag area; a double click maximises), minimise, maximise and close as
   line icons (close red under the pointer), a 1px border, resizing from a
@@ -516,6 +518,49 @@ in the last frame (`section_at`, `jump_offset`). While a game runs the game's
 rows are dimmed and do not change (it keeps its own copy and writes the
 file); Saves and Updates still change.
 
+## Importing PCSX2 saves
+
+Three buttons open one chooser: **Import saves** on a Library row (that
+part's saves only, and a lone slot file taken as that part's), **Import
+saves** beside Play .hack// and **Import from PCSX2** in Settings > Saves
+(every part's). They are off while a game runs (it holds the card), while
+a build runs (it rewrites the discs whose tables name the save
+directories) and until a part is built and current.
+
+The chooser (`app/import.rs`) lists the PCSX2 cards found
+(`pcsx2::Search`), looked for afresh each time it opens:
+
+| system | PCSX2's own memcards folders |
+| --- | --- |
+| Windows | `%USERPROFILE%\Documents\PCSX2\memcards`, and in OneDrive's Documents (`%OneDrive%`, `%USERPROFILE%\OneDrive`) |
+| Linux | `$XDG_CONFIG_HOME/PCSX2/memcards`, `~/.config/PCSX2/memcards`, the Flatpak's `~/.var/app/net.pcsx2.PCSX2/config/PCSX2/memcards` |
+| macOS | `~/Library/Application Support/PCSX2/memcards` |
+
+and a portable PCSX2's: a folder whose name says PCSX2, holding `memcards`,
+in the program's folder or the one above it, in the home folder or its
+Downloads, Desktop, Games or Documents, and on Windows in the programs
+folders (`%ProgramFiles%`, `%ProgramFiles(x86)%`, `%LOCALAPPDATA%\Programs`).
+A card is a `.ps2` file or a folder (a folder card) in a memcards folder;
+each line says which parts' save directories it holds and how many saves
+each index marks used (`card::holds`), "No .hack saves", or "Cannot be
+read". In Desktop Mode two more lines open the system's dialog, one for a
+file (a `.ps2` card or a slot file) and one for a folder (a folder card or
+an exported `BASLUS-...DOTHACK`): the XDG portal picks either files or
+folders, not both. Game Mode has only the cards found.
+
+Choosing a source previews it (`card::preview`, nothing written): what it
+brings, and which of the save folder's saves it replaces, kept first in a
+`backup-<secs>` folder beside the save folder. A, or Import, runs
+`card::import` on a thread (a panic, such as a disc whose tables cannot be
+read, becomes its error); the result line says what came and the backup
+folder's name. The window does not close while it writes.
+
+The save directories are named by the discs' own tables (`mcDirName`), so
+the launcher registers the build's discs with the store whenever it reads
+the build (`Library::reload_build`, `store::use_disc`); without that the
+names would come from the tools' `work/`, which a player does not have
+(worklog 637). Only the parts built are recognised.
+
 ## The game's window
 
 The game's window is winit's, 960 x 720 logical pixels unless the file
@@ -573,6 +618,11 @@ graphics loaders and drivers, the sound libraries). The AppImage is about
 17 MB.
 
 ## Unknown
+
+- The PCSX2 folders were checked against fake homes, not against PCSX2
+  itself on each system: a real Windows install, a portable PCSX2, the
+  Flatpak and macOS have not been seen. A memcards folder moved in PCSX2's
+  own settings is not read from them.
 
 - F11 and Alt+Enter were pressed (XTEST) only in an X11 window, in a
   nested KWin's Xwayland; on Wayland the switch ran from `--fullscreen`,

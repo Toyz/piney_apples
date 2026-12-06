@@ -75,8 +75,13 @@ is not known.
 
 `piney_desktop::card::import` copies the four volumes' save directories
 (`mcDirName`) from such an image, from a PCSX2 folder card or from one
-exported save directory. PCSX2's own `_pcsx2_*` files are left out, and a
-save directory it replaces is moved to a `backup-<secs>` beside the card.
+exported save directory: every part's, or one part's (`card::Take`).
+PCSX2's own `_pcsx2_*` files are left out, and a save directory it replaces
+is moved to a `backup-<secs>` beside the card. `card::preview` says what an
+import would bring and replace (saves counted by their index records'
+status) without writing; `card::holds` lists a source's parts.
+`piney_data::ps2card::image` writes an 8 MB card of given directories in
+this layout, for checks and fixtures.
 
 ## Slot index
 

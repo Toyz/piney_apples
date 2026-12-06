@@ -19,6 +19,7 @@ mod logs;
 mod motif;
 mod nav;
 mod options;
+mod pcsx2;
 mod report;
 mod theme;
 mod update;

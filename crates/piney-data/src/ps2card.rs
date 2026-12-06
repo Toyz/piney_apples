@@ -208,97 +208,150 @@ impl Card {
     }
 }
 
+/// A directory of a card [`image`] makes: its name, its files' names and
+/// bytes.
+pub type DirFiles<'a> = (&'a str, Vec<(&'a str, Vec<u8>)>);
+
+/// A card image whose root holds `dirs`, each a directory of its files, in
+/// the layout [`Card::open`] reads: an 8 MB card of 512-byte pages, two a
+/// cluster, with or without ECC (left zero). For checks and fixtures that
+/// need a PCSX2 card; it is not a full formatter (no bad-block list).
+pub fn image(dirs: &[DirFiles], ecc: bool) -> Result<Vec<u8>> {
+    const CL: usize = 1024;
+    const CLUSTERS: usize = 8192;
+    const IFC: usize = 8;
+    const FAT: usize = IFC + 1;
+    const ALLOC: usize = FAT + CLUSTERS / (CL / 4);
+    let word = |n: usize| u32::try_from(n).map_err(|_| Error::Format(format!("{n} does not fit the card")));
+    let mut w = Writer { cl: vec![[0u8; CL]; CLUSTERS], fat: vec![0; CLUSTERS - ALLOC], next: 0, alloc: ALLOC };
+    let mut root = Vec::new();
+    for (dir, files) in dirs {
+        let mut entries = Vec::new();
+        for (name, bytes) in files {
+            let c = if bytes.is_empty() { 0 } else { w.put(bytes)? };
+            entries.push(entry(name, EXISTS | FILE | 7, word(bytes.len())?, c)?);
+        }
+        // Its "." names the cluster it starts at: the next one put.
+        let (n, at) = (word(entries.len() + 2)?, word(w.next)?);
+        let mut bytes = entry(".", EXISTS | DIRECTORY | 7, n, at)?;
+        bytes.extend(entry("..", EXISTS | DIRECTORY | 7, 0, 0)?);
+        bytes.extend(entries.concat());
+        let c = w.put(&bytes)?;
+        root.push(entry(dir, EXISTS | DIRECTORY | 7, n, c)?);
+    }
+    let at = word(w.next)?;
+    let mut bytes = entry(".", EXISTS | DIRECTORY | 7, word(root.len() + 2)?, at)?;
+    bytes.extend(entry("..", EXISTS | DIRECTORY | 7, 0, 0)?);
+    bytes.extend(root.concat());
+    let root_c = w.put(&bytes)?;
+    let Writer { mut cl, fat, .. } = w;
+    for (k, words) in fat.chunks(CL / 4).enumerate() {
+        for (i, v) in words.iter().enumerate() {
+            cl[FAT + k][4 * i..4 * i + 4].copy_from_slice(&v.to_le_bytes());
+        }
+        cl[IFC][4 * k..4 * k + 4].copy_from_slice(&word(FAT + k)?.to_le_bytes());
+    }
+    let sb = &mut cl[0];
+    sb[..MAGIC.len()].copy_from_slice(MAGIC);
+    sb[0x28..0x2a].copy_from_slice(&512u16.to_le_bytes());
+    sb[0x2a..0x2c].copy_from_slice(&2u16.to_le_bytes());
+    sb[0x34..0x38].copy_from_slice(&word(ALLOC)?.to_le_bytes());
+    sb[0x3c..0x40].copy_from_slice(&root_c.to_le_bytes());
+    sb[0x50..0x54].copy_from_slice(&word(IFC)?.to_le_bytes());
+    let raw_page = if ecc { 528 } else { 512 };
+    let mut out = Vec::with_capacity(CLUSTERS * 2 * raw_page);
+    for page in cl.iter().flat_map(|c| c.as_chunks::<512>().0) {
+        out.extend_from_slice(page);
+        out.resize(out.len() + raw_page - 512, 0);
+    }
+    Ok(out)
+}
+
+/// The clusters of a card being written, its FAT, the next free cluster
+/// (relative to `alloc`).
+struct Writer {
+    cl: Vec<[u8; 1024]>,
+    fat: Vec<u32>,
+    next: usize,
+    alloc: usize,
+}
+
+impl Writer {
+    /// `bytes` in a chain of free clusters: its first, relative.
+    fn put(&mut self, bytes: &[u8]) -> Result<u32> {
+        let n = bytes.len().div_ceil(1024).max(1);
+        if self.next + n > self.fat.len() {
+            return Err(Error::Format("the files do not fit an 8 MB card".into()));
+        }
+        let first = self.next;
+        for (i, chunk) in bytes.chunks(1024).enumerate() {
+            self.cl[self.alloc + first + i][..chunk.len()].copy_from_slice(chunk);
+        }
+        for i in 0..n {
+            let next = if i + 1 == n { CHAIN_END } else { cluster(first + i + 1)? };
+            self.fat[first + i] = 0x8000_0000 | next;
+        }
+        self.next += n;
+        cluster(first)
+    }
+}
+
+/// A cluster number as the card holds it.
+fn cluster(n: usize) -> Result<u32> {
+    u32::try_from(n).map_err(|_| Error::Format(format!("cluster {n} past the card's end")))
+}
+
+/// A directory entry: its mode, length, first cluster and name.
+fn entry(name: &str, mode: u16, length: u32, cluster: u32) -> Result<Vec<u8>> {
+    if name.len() >= 32 {
+        return Err(Error::Format(format!("{name}: a card's names are under 32 bytes")));
+    }
+    let mut e = vec![0u8; ENTRY];
+    e[0..2].copy_from_slice(&mode.to_le_bytes());
+    e[4..8].copy_from_slice(&length.to_le_bytes());
+    e[0x10..0x14].copy_from_slice(&cluster.to_le_bytes());
+    e[0x40..0x40 + name.len()].copy_from_slice(name.as_bytes());
+    Ok(e)
+}
+
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::*;
 
-    /// A small card written the way the format says (page_len 512, two
-    /// pages a cluster, ECC bytes zero): one directory of `files`.
-    pub(crate) fn build(dir: &str, files: &[(&str, Vec<u8>)], ecc: bool) -> Vec<u8> {
-        const CL: usize = 1024;
-        let raw_page = if ecc { 528 } else { 512 };
-        let (ifc, fat_c, alloc) = (8u32, 9u32, 10u32);
-        let clusters = 256usize;
-        let mut cl = vec![vec![0u8; CL]; clusters];
-        let mut fat = vec![0u32; CL / 4];
-        let mut next = 0u32;
-        let mut put = |bytes: &[u8], cl: &mut Vec<Vec<u8>>, fat: &mut Vec<u32>| -> u32 {
-            let n = u32::try_from(bytes.len().div_ceil(CL).max(1)).unwrap();
-            let first = next;
-            for i in 0..n {
-                let c = first + i;
-                let chunk = &bytes[(i as usize * CL).min(bytes.len())..((i as usize + 1) * CL).min(bytes.len())];
-                cl[(alloc + c) as usize][..chunk.len()].copy_from_slice(chunk);
-                fat[c as usize] = 0x8000_0000 | if i + 1 == n { CHAIN_END } else { c + 1 };
-            }
-            next += n;
-            first
-        };
-        let entry = |name: &str, mode: u16, length: u32, cluster: u32| {
-            let mut e = vec![0u8; ENTRY];
-            e[0..2].copy_from_slice(&mode.to_le_bytes());
-            e[4..8].copy_from_slice(&length.to_le_bytes());
-            e[0x10..0x14].copy_from_slice(&cluster.to_le_bytes());
-            e[0x40..0x40 + name.len()].copy_from_slice(name.as_bytes());
-            e
-        };
-        // The files first, then the directory, then the root.
-        let mut file_entries = Vec::new();
-        for (name, bytes) in files {
-            let c = if bytes.is_empty() { 0 } else { put(bytes, &mut cl, &mut fat) };
-            file_entries.push(entry(name, EXISTS | FILE | 7, u32::try_from(bytes.len()).unwrap(), c));
-        }
-        let dir_n = u32::try_from(file_entries.len()).unwrap() + 2;
-        let mut dir_bytes = entry(".", EXISTS | DIRECTORY | 7, dir_n, 0);
-        dir_bytes.extend(entry("..", EXISTS | DIRECTORY | 7, 0, 0));
-        for e in &file_entries {
-            dir_bytes.extend_from_slice(e);
-        }
-        let dir_c = put(&dir_bytes, &mut cl, &mut fat);
-        // The directory's "." points at itself.
-        cl[(alloc + dir_c) as usize][0x10..0x14].copy_from_slice(&dir_c.to_le_bytes());
-        let mut root = entry(".", EXISTS | DIRECTORY | 7, 3, 0);
-        root.extend(entry("..", EXISTS | DIRECTORY | 7, 0, 0));
-        root.extend(entry(dir, EXISTS | DIRECTORY | 7, dir_n, dir_c));
-        let root_c = put(&root, &mut cl, &mut fat);
-        for (k, w) in fat.iter().enumerate() {
-            cl[fat_c as usize][4 * k..4 * k + 4].copy_from_slice(&w.to_le_bytes());
-        }
-        cl[ifc as usize][0..4].copy_from_slice(&fat_c.to_le_bytes());
-        let sb = &mut cl[0];
-        sb[..MAGIC.len()].copy_from_slice(MAGIC);
-        sb[0x28..0x2a].copy_from_slice(&512u16.to_le_bytes());
-        sb[0x2a..0x2c].copy_from_slice(&2u16.to_le_bytes());
-        sb[0x34..0x38].copy_from_slice(&alloc.to_le_bytes());
-        sb[0x3c..0x40].copy_from_slice(&root_c.to_le_bytes());
-        sb[0x50..0x54].copy_from_slice(&ifc.to_le_bytes());
-        let mut out = Vec::with_capacity(clusters * 2 * raw_page);
-        for c in &cl {
-            for p in c.as_chunks::<512>().0 {
-                out.extend_from_slice(p);
-                out.resize(out.len() + raw_page - 512, 0);
-            }
-        }
-        out
-    }
-
-    /// A save directory read back off a card, with and without ECC: its
-    /// files' names and bytes, one of them over two clusters and one empty.
+    /// Save directories read back off a written card, with and without
+    /// ECC: their files' names and bytes, one over many clusters, one
+    /// empty; a second directory beside the first.
     #[test]
     fn a_save_directory_reads_back() {
         let big: Vec<u8> = (0..0x8530u32).map(|i| (i * 7).to_le_bytes()[0]).collect();
-        let files = [("icon.sys", vec![1u8; 964]), ("dhdata01", big), ("dhdata02", Vec::new())];
+        let files = vec![("icon.sys", vec![1u8; 964]), ("dhdata01", big), ("dhdata02", Vec::new())];
+        let other = vec![("dhdata01", vec![5u8; 0x8d84])];
         for ecc in [false, true] {
-            let card = Card::open(build("BASLUS-20267DOTHACK", &files, ecc)).unwrap();
+            let raw =
+                image(&[("BASLUS-20267DOTHACK", files.clone()), ("BASLUS-20562DOTHACK", other.clone())], ecc).unwrap();
+            assert_eq!(raw.len(), if ecc { 8_650_752 } else { 8 << 20 });
+            let card = Card::open(raw).unwrap();
             let root = card.root().unwrap();
-            assert_eq!(root.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["BASLUS-20267DOTHACK"]);
+            let names: Vec<&str> = root.iter().map(|e| e.name.as_str()).collect();
+            assert_eq!(names, ["BASLUS-20267DOTHACK", "BASLUS-20562DOTHACK"]);
             let entries = card.dir(&root[0]).unwrap();
             assert_eq!(entries.len(), 3);
             for (e, (name, bytes)) in entries.iter().zip(&files) {
                 assert_eq!(&e.name, name);
                 assert_eq!(&card.file(e).unwrap(), bytes, "{name} (ecc {ecc})");
             }
+            assert_eq!(card.file(&card.dir(&root[1]).unwrap()[0]).unwrap(), other[0].1);
         }
+    }
+
+    /// Twelve slots of the later parts' size for each of four parts fit.
+    #[test]
+    fn four_parts_fit() {
+        let names: Vec<String> = (1..=12).map(|s| format!("dhdata{s:02}")).collect();
+        let dir = |n: u8| names.iter().map(|s| (s.as_str(), vec![n; 0x8d84])).collect::<Vec<_>>();
+        let dirs = [("A", dir(1)), ("B", dir(2)), ("C", dir(3)), ("D", dir(4))];
+        let card = Card::open(image(&dirs, true).unwrap()).unwrap();
+        assert_eq!(card.root().unwrap().len(), 4);
     }
 
     #[test]

@@ -266,31 +266,37 @@ into another part's folder does not convert them.
 
 ![Settings after a jump to Updates: Gameplay, Saves and Updates, Updates marked in the column](docs/images/launcher/settings-more.png)
 
-Saves from PCSX2 can be brought over. In the game's console (F1 or `` ` ``)
-type `import_card` and the path of PCSX2's memory card file (`Mcd001.ps2`
-in PCSX2's `memcards` folder), of a folder memory card, or of one exported
-save folder such as `BASLUS-20267DOTHACK`:
+Saves from PCSX2 can be brought over. On the Library page, **Import
+saves** beside a part's Play brings that part's saves; Settings > Saves
+has **Import from PCSX2** for every part's (so does the button beside
+Play .hack//). Both open a list of the PCSX2 memory cards found on the
+computer, each with the parts' saves it holds. piney apples looks in
+PCSX2's own `memcards` folder (Windows: `Documents\PCSX2\memcards`;
+Linux: `~/.config/PCSX2/memcards`, or the Flatpak's under
+`~/.var/app/net.pcsx2.PCSX2`; macOS:
+`~/Library/Application Support/PCSX2/memcards`) and in a portable PCSX2's
+folder beside piney apples or in Downloads, Desktop, Games or Documents.
+In Desktop Mode **Choose a file...** or **Choose a folder...** takes any
+other: a `.ps2` card, a folder memory card, one exported save folder such
+as `BASLUS-20267DOTHACK`, or a single slot file. Before anything is
+written it says what comes and which of your saves it replaces; those
+are kept in a `backup-...` folder beside the save folder. Only the North
+American discs' saves are recognised, and only those of the parts you
+have built. Importing waits while a game or a build runs.
+
+A single slot file (`dhdata01` to `dhdata12`) shows as used only through
+its entry in its folder's index file, so copying the file in by hand
+leaves it "unused"; the import writes that entry for it. A later part's
+slot file is imported from that part's Import saves (its size does not
+say which part it is).
+
+The game's console (F1 or `` ` ``) imports too: type `import_card` and the
+path of any of these. Every part's saves on it come onto the card, and a
+later part's slot file is taken as the running part's:
 
 ```
 import_card path/to/Mcd001.ps2
 ```
-
-The four parts' save folders are copied onto the port's card. A save it
-replaces is kept in a `backup-...` folder beside the card. Only the North
-American discs' saves are recognised.
-
-A single slot file (`dhdata01` to `dhdata12`, or a folder of them) can be
-imported the same way. A slot shows as used only through its entry in its
-folder's index file, so copying the file in by hand leaves it "unused";
-the import writes that entry for it. A later part's slot file is imported
-from that part's running game.
-
-Saves from PCSX2 can be brought over: in the game's console (F1 or
-`` ` ``) type `import_card` and the path of PCSX2's memory card file
-(`Mcd001.ps2`), a folder card, or one exported save folder. The parts'
-saves are copied onto the port's card; a save it replaces is kept in a
-`backup-...` folder beside it. A single slot file (`dhdata01` to
-`dhdata12`) imports the same way.
 
 ### Updating
 

@@ -282,31 +282,105 @@ pub fn save_files(card: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Which of a source's saves an import takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Take {
+    /// Every part's save directory; a lone slot of a later part's size is
+    /// `hint`'s (the disc being played), and refused without one.
+    All { hint: Option<Volume> },
+    /// One part's: its save directory, or a lone slot file taken as its.
+    Part(Volume),
+}
+
+impl Take {
+    fn hint(self) -> Option<Volume> {
+        match self {
+            Take::All { hint } => hint,
+            Take::Part(v) => Some(v),
+        }
+    }
+
+    fn wants(self, v: Volume) -> bool {
+        match self {
+            Take::All { .. } => true,
+            Take::Part(p) => p == v,
+        }
+    }
+}
+
+/// A save directory or a lone slot an import brings, and how many of the
+/// card's saves it replaces (the slots their indexes mark used).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Brought {
+    pub part: Volume,
+    /// The slot (0-11) of a slot file given alone; None: the directory whole.
+    pub slot: Option<usize>,
+    pub saves: usize,
+    pub replaces: usize,
+}
+
+impl Brought {
+    /// Said for a player: "Infection: 3 saves", "Mutation: slot 12".
+    pub fn said(&self) -> String {
+        match (self.slot, self.saves) {
+            (Some(s), _) => format!("{}: slot {}", self.part.name(), s + 1),
+            (None, 1) => format!("{}: 1 save", self.part.name()),
+            (None, n) => format!("{}: {n} saves", self.part.name()),
+        }
+    }
+}
+
+/// What an import wrote, and where the saves it replaced were kept.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Imported {
+    pub brought: Vec<Brought>,
+    /// The `backup-<secs>` folder beside the card, when anything was there.
+    pub backup: Option<PathBuf>,
+}
+
+/// The slots an index marks used.
+fn used(index: &[u8]) -> usize {
+    index.as_chunks::<INFO_SIZE>().0.iter().take(INFO_COUNT).filter(|r| r[0] != 0).count()
+}
+
+/// Part `v`'s index on the card at `card`, empty when it has none.
+fn card_index(card: &Path, v: Volume) -> Vec<u8> {
+    let dir = own_dir_name(v);
+    fs::read(card.join(dir).join(dir)).unwrap_or_default()
+}
+
 /// A save directory's files, as found in an import's source.
 struct Found {
+    part: Volume,
     dir: String,
     files: Vec<(String, Vec<u8>)>,
+}
+
+impl Found {
+    /// The saves its index marks used (none without an index).
+    fn saves(&self) -> usize {
+        self.files.iter().find(|(n, _)| *n == self.dir).map_or(0, |(_, index)| used(index))
+    }
 }
 
 /// The `.hack` save directories of `src`: a PCSX2 card image (`.ps2`), a
 /// PCSX2 folder card (its save directories inside), or one save directory
 /// exported on its own. PCSX2's own files (`_pcsx2_*`) are left out.
 fn find_saves(src: &Path) -> Result<Vec<Found>, String> {
-    let names = dothack_dirs();
+    let parts: Vec<(Volume, &str)> = had().map(|v| (v, own_dir_name(v))).collect();
+    let part = |name: &str| parts.iter().find(|(_, d)| *d == name).map(|&(v, _)| v);
     let err = |e: std::io::Error| format!("{}: {e}", src.display());
     if src.is_file() {
         let card = piney_data::ps2card::Card::open(fs::read(src).map_err(err)?)
             .map_err(|e| format!("{}: {e}", src.display()))?;
         let mut out = Vec::new();
         for d in card.root().map_err(|e| e.to_string())? {
-            if !d.is_dir() || !names.contains(&d.name.as_str()) {
-                continue;
-            }
+            let Some(v) = part(&d.name).filter(|_| d.is_dir()) else { continue };
             let mut files = Vec::new();
             for f in card.dir(&d).map_err(|e| e.to_string())?.into_iter().filter(|f| f.is_file()) {
                 files.push((f.name.clone(), card.file(&f).map_err(|e| format!("{}/{}: {e}", d.name, f.name))?));
             }
-            out.push(Found { dir: d.name, files });
+            out.push(Found { part: v, dir: d.name, files });
         }
         return Ok(out);
     }
@@ -323,14 +397,14 @@ fn find_saves(src: &Path) -> Result<Vec<Found>, String> {
         Ok(files)
     };
     let own = src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    if names.contains(&own.as_str()) {
-        return Ok(vec![Found { dir: own, files: read_dir(src)? }]);
+    if let Some(v) = part(&own) {
+        return Ok(vec![Found { part: v, dir: own, files: read_dir(src)? }]);
     }
     let mut out = Vec::new();
-    for name in names {
+    for &(v, name) in &parts {
         let d = src.join(name);
         if d.is_dir() {
-            out.push(Found { dir: name.to_string(), files: read_dir(&d)? });
+            out.push(Found { part: v, dir: name.to_string(), files: read_dir(&d)? });
         }
     }
     Ok(out)
@@ -370,7 +444,7 @@ fn slot_volume(len: usize, hint: Option<Volume>) -> Result<Volume, String> {
     match len {
         n if n == piney_data::save::SIZE => Ok(Volume::Inf),
         n if n == piney_data::save::FULL => {
-            hint.ok_or_else(|| "a slot of 0x8d84 bytes: which part's is it? (--volume N)".to_string())
+            hint.ok_or_else(|| "a slot of 0x8d84 bytes is a later part's: say which part's it is".to_string())
         }
         n => Err(format!("a slot of {n:#x} bytes is no .hack save")),
     }
@@ -399,21 +473,84 @@ fn slot_record(bytes: &[u8]) -> Result<[u8; INFO_SIZE], String> {
     Ok(info.to_bytes())
 }
 
+/// A lone slot file: its part, its slot, its bytes.
+struct Lone {
+    part: Volume,
+    slot: usize,
+    bytes: Vec<u8>,
+}
+
+/// A source's saves an import takes: whole save directories, or lone slot
+/// files when it has none.
+enum Saves {
+    Dirs(Vec<Found>),
+    Slots(Vec<Lone>),
+}
+
+impl Saves {
+    /// The saves of `src` that `take` takes; an error when there are none.
+    fn of(src: &Path, take: Take) -> Result<Saves, String> {
+        let none = |what: String| format!("{}: no {what}", src.display());
+        let wanted = |take: Take| match take {
+            Take::All { .. } => format!(".hack save directory ({})", dothack_dirs().join(", ")),
+            Take::Part(v) => format!("save of {}", v.title()),
+        };
+        let slots = lone_slots(src)?;
+        let found = if src.is_file() && !slots.is_empty() { Vec::new() } else { find_saves(src)? };
+        if !found.is_empty() {
+            let mine: Vec<Found> = found.into_iter().filter(|f| take.wants(f.part)).collect();
+            return if mine.is_empty() { Err(none(wanted(take))) } else { Ok(Saves::Dirs(mine)) };
+        }
+        let Some((_, first)) = slots.first() else { return Err(none(wanted(take))) };
+        // Every slot refused: say why for the first.
+        let first_part = slot_volume(first.len(), take.hint())?;
+        let lone: Vec<Lone> = slots
+            .into_iter()
+            .filter_map(|(slot, bytes)| {
+                let part = slot_volume(bytes.len(), take.hint()).ok().filter(|&v| take.wants(v))?;
+                Some(Lone { part, slot, bytes })
+            })
+            .collect();
+        match (lone.is_empty(), take) {
+            (false, _) => Ok(Saves::Slots(lone)),
+            (true, Take::Part(v)) => {
+                Err(format!("{}: a save of {}, not of {}", src.display(), first_part.title(), v.title()))
+            }
+            (true, Take::All { .. }) => Err(none(wanted(take))),
+        }
+    }
+
+    /// What writing them onto the card at `card` brings and replaces.
+    fn brought(&self, card: &Path) -> Vec<Brought> {
+        match self {
+            Saves::Dirs(found) => found
+                .iter()
+                .map(|f| Brought {
+                    part: f.part,
+                    slot: None,
+                    saves: f.saves(),
+                    replaces: used(&card_index(card, f.part)),
+                })
+                .collect(),
+            Saves::Slots(lone) => lone
+                .iter()
+                .map(|l| {
+                    let was = card_index(card, l.part).get(l.slot * INFO_SIZE).is_some_and(|&s| s != 0);
+                    Brought { part: l.part, slot: Some(l.slot), saves: 1, replaces: usize::from(was) }
+                })
+                .collect(),
+        }
+    }
+}
+
 /// Lone slot files onto the card: into their volume's directory (made as
 /// a card's `make_dir` makes it when missing), each with its index record
 /// rebuilt from it, so the load screens see them used. The directory as it
 /// was is copied to `backup` first.
-fn import_slots(
-    card: &Path,
-    slots: &[(usize, Vec<u8>)],
-    hint: Option<Volume>,
-    backup: &Path,
-) -> Result<Vec<(String, usize)>, String> {
+fn import_slots(card: &Path, lone: &[Lone], backup: &Path) -> Result<(), String> {
     let err = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
-    let mut done = Vec::new();
     for volume in Volume::ALL {
-        let mine: Vec<&(usize, Vec<u8>)> =
-            slots.iter().filter(|(_, b)| slot_volume(b.len(), hint).is_ok_and(|v| v == volume)).collect();
+        let mine: Vec<&Lone> = lone.iter().filter(|l| l.part == volume).collect();
         if mine.is_empty() {
             continue;
         }
@@ -439,51 +576,24 @@ fn import_slots(
         }
         let mut index = fs::read(&index_path).unwrap_or_default();
         index.resize(INDEX_SIZE, 0);
-        for &(slot, bytes) in &mine {
-            let p = dir.join(slot_file_name(*slot));
-            fs::write(&p, bytes).map_err(|e| err(&p, e))?;
-            index[slot * INFO_SIZE..(slot + 1) * INFO_SIZE].copy_from_slice(&slot_record(bytes)?);
+        for l in mine {
+            let p = dir.join(slot_file_name(l.slot));
+            fs::write(&p, &l.bytes).map_err(|e| err(&p, e))?;
+            index[l.slot * INFO_SIZE..(l.slot + 1) * INFO_SIZE].copy_from_slice(&slot_record(&l.bytes)?);
         }
         fs::write(&index_path, &index).map_err(|e| err(&index_path, e))?;
-        done.push((dir_name.to_string(), mine.len()));
     }
-    if done.is_empty() {
-        // Every slot was refused: say why for the first.
-        if let Some((_, b)) = slots.first() {
-            slot_volume(b.len(), hint)?;
-        }
-    }
-    Ok(done)
+    Ok(())
 }
 
-/// Copy the `.hack` saves of `src` (see [`find_saves`]) onto the card
-/// directory `card`, each save directory whole; one it replaces is moved
-/// to `card`'s sibling `backup-<secs>` first. With no save directory, lone
-/// slot files (`dhdata01`-`12`, the file or a directory of them) go into
-/// their volume's directory, their index records rebuilt ([`import_slots`];
-/// `hint` the volume a later part's size is taken for). The directories
-/// written, with their files' count.
-pub fn import(src: &Path, card: &Path, hint: Option<Volume>) -> Result<Vec<(String, usize)>, String> {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    let beside = card.parent().unwrap_or(card);
-    let backup = (0..)
-        .map(|k| beside.join(if k == 0 { format!("backup-{secs}") } else { format!("backup-{secs}-{k}") }))
-        .find(|p| !p.exists())
-        .unwrap_or_else(|| beside.join("backup"));
-    let slots = lone_slots(src)?;
-    let found = if src.is_file() && !slots.is_empty() { Vec::new() } else { find_saves(src)? };
-    if found.is_empty() {
-        if !slots.is_empty() {
-            return import_slots(card, &slots, hint, &backup);
-        }
-        return Err(format!("{}: no .hack save directory ({})", src.display(), dothack_dirs().join(", ")));
-    }
+/// Whole save directories onto the card, each one it replaces moved to
+/// `backup` first.
+fn import_dirs(card: &Path, found: &[Found], backup: &Path) -> Result<(), String> {
     let err = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
-    let mut done = Vec::new();
     for f in found {
         let dst = card.join(&f.dir);
         if dst.exists() {
-            fs::create_dir_all(&backup).map_err(|e| err(&backup, e))?;
+            fs::create_dir_all(backup).map_err(|e| err(backup, e))?;
             fs::rename(&dst, backup.join(&f.dir)).map_err(|e| err(&dst, e))?;
         }
         fs::create_dir_all(&dst).map_err(|e| err(&dst, e))?;
@@ -491,9 +601,43 @@ pub fn import(src: &Path, card: &Path, hint: Option<Volume>) -> Result<Vec<(Stri
             let p = dst.join(name);
             fs::write(&p, bytes).map_err(|e| err(&p, e))?;
         }
-        done.push((f.dir, f.files.len()));
     }
-    Ok(done)
+    Ok(())
+}
+
+/// The parts whose save directories `src` holds (a card image, a folder
+/// card or one save directory), each with the saves its index marks used;
+/// empty when it holds none of the parts whose tables are had.
+pub fn holds(src: &Path) -> Result<Vec<(Volume, usize)>, String> {
+    Ok(find_saves(src)?.iter().map(|f| (f.part, f.saves())).collect())
+}
+
+/// What [`import`] would bring from `src` onto the card directory `card`
+/// and what of the card's it would replace, nothing written.
+pub fn preview(src: &Path, card: &Path, take: Take) -> Result<Vec<Brought>, String> {
+    Ok(Saves::of(src, take)?.brought(card))
+}
+
+/// Copy the `.hack` saves of `src` (see [`find_saves`]) that `take` takes
+/// onto the card directory `card`, each save directory whole; one it
+/// replaces is moved to `card`'s sibling `backup-<secs>` first. With no
+/// save directory, lone slot files (`dhdata01`-`12`, the file or a
+/// directory of them) go into their volume's directory, their index
+/// records rebuilt ([`import_slots`]), the directory copied to the backup.
+pub fn import(src: &Path, card: &Path, take: Take) -> Result<Imported, String> {
+    let saves = Saves::of(src, take)?;
+    let brought = saves.brought(card);
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let beside = card.parent().unwrap_or(card);
+    let backup = (0..)
+        .map(|k| beside.join(if k == 0 { format!("backup-{secs}") } else { format!("backup-{secs}-{k}") }))
+        .find(|p| !p.exists())
+        .unwrap_or_else(|| beside.join("backup"));
+    match &saves {
+        Saves::Dirs(found) => import_dirs(card, found, &backup)?,
+        Saves::Slots(lone) => import_slots(card, lone, &backup)?,
+    }
+    Ok(Imported { brought, backup: backup.is_dir().then_some(backup) })
 }
 
 #[cfg(test)]
@@ -545,6 +689,25 @@ mod tests {
         fs::remove_dir_all(&root).unwrap();
     }
 
+    /// A scratch folder under the target directory, made empty.
+    fn scratch(name: &str) -> PathBuf {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/test-tmp")
+            .join(format!("{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    /// The backup folder beside `card`, if one was made.
+    fn backup_of(card: &Path) -> Option<PathBuf> {
+        fs::read_dir(card.parent()?)
+            .ok()?
+            .filter_map(Result::ok)
+            .find(|e| e.file_name().to_string_lossy().starts_with("backup-"))
+            .map(|e| e.path())
+    }
+
     /// A PCSX2 save imported onto the port's card: a folder card's save
     /// directory copied whole but for PCSX2's own `_pcsx2_index`, the
     /// directory it replaces moved to a `backup-` beside the card; one
@@ -552,10 +715,7 @@ mod tests {
     /// with no .hack save is refused.
     #[test]
     fn a_pcsx2_save_imports() {
-        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/test-tmp")
-            .join(format!("piney-import-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
+        let root = scratch("piney-import");
         let (src, card) = (root.join("pcsx2"), root.join("memcard").join("slot1"));
         let dir = own_dir_name(Volume::Inf);
         fs::create_dir_all(src.join(dir)).unwrap();
@@ -563,39 +723,79 @@ mod tests {
         fs::write(src.join(dir).join("_pcsx2_index"), b"{}").unwrap();
         fs::create_dir_all(card.join(dir)).unwrap();
         fs::write(card.join(dir).join("dhdata01"), [9u8; 8]).unwrap();
-        assert_eq!(import(&src, &card, None).unwrap(), vec![(dir.to_string(), 1)]);
+        let all = Take::All { hint: None };
+        let done = import(&src, &card, all).unwrap();
+        let inf = Brought { part: Volume::Inf, slot: None, saves: 0, replaces: 0 };
+        assert_eq!(done.brought, std::slice::from_ref(&inf));
         assert_eq!(fs::read(card.join(dir).join("dhdata01")).unwrap(), vec![1u8; 64]);
         assert!(!card.join(dir).join("_pcsx2_index").exists());
-        let backup = fs::read_dir(card.parent().unwrap())
-            .unwrap()
-            .filter_map(Result::ok)
-            .find(|e| e.file_name().to_string_lossy().starts_with("backup-"))
-            .expect("the replaced save kept");
-        assert_eq!(fs::read(backup.path().join(dir).join("dhdata01")).unwrap(), vec![9u8; 8]);
-        assert_eq!(import(&src.join(dir), &card, None).unwrap(), vec![(dir.to_string(), 1)]);
-        assert!(import(&root.join("memcard"), &root.join("other"), None).is_err());
+        let backup = backup_of(&card).expect("the replaced save kept");
+        assert_eq!(done.backup.as_deref(), Some(backup.as_path()));
+        assert_eq!(fs::read(backup.join(dir).join("dhdata01")).unwrap(), vec![9u8; 8]);
+        assert_eq!(import(&src.join(dir), &card, all).unwrap().brought, [inf]);
+        assert!(import(&root.join("memcard"), &root.join("other"), all).is_err());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A save directory's index with `slots` marked used.
+    fn index_with(slots: &[usize]) -> Vec<u8> {
+        let mut index = vec![0u8; INDEX_SIZE];
+        for &s in slots {
+            index[s * INFO_SIZE] = 1;
+        }
+        index
+    }
+
+    /// A `.ps2` card holding Infection's and Mutation's saves: the preview
+    /// counts each part's saves and those of the card's it replaces, nothing
+    /// written; one part taken alone leaves the other as it was; a part the
+    /// card does not hold is refused; nothing is backed up when nothing was
+    /// there.
+    #[test]
+    fn a_card_image_imports_by_part() {
+        let root = scratch("piney-image");
+        let card = root.join("memcard").join("slot1");
+        let (inf, mutation) = (own_dir_name(Volume::Inf), own_dir_name(Volume::Mut));
+        let dir = |name: &'static str, used: &[usize], fill: u8| {
+            (name, vec![(name, index_with(used)), ("dhdata01", vec![fill; 0x8d84]), ("icon.sys", vec![fill; 964])])
+        };
+        let image = piney_data::ps2card::image(&[dir(inf, &[0, 2, 5], 1), dir(mutation, &[0], 2)], true).unwrap();
+        let src = root.join("Mcd001.ps2");
+        fs::write(&src, image).unwrap();
+        let all = Take::All { hint: None };
+        let held = preview(&src, &card, all).unwrap();
+        let b = |part, saves, replaces| Brought { part, slot: None, saves, replaces };
+        assert_eq!(held, [b(Volume::Inf, 3, 0), b(Volume::Mut, 1, 0)]);
+        assert!(!card.exists(), "a preview writes nothing");
+        let done = import(&src, &card, Take::Part(Volume::Inf)).unwrap();
+        assert_eq!((done.brought, done.backup), (vec![b(Volume::Inf, 3, 0)], None));
+        assert_eq!(fs::read(card.join(inf).join("dhdata01")).unwrap(), vec![1u8; 0x8d84]);
+        assert!(!card.join(mutation).exists());
+        assert_eq!(preview(&src, &card, all).unwrap(), [b(Volume::Inf, 3, 3), b(Volume::Mut, 1, 0)]);
+        let e = preview(&src, &card, Take::Part(Volume::Out)).unwrap_err();
+        assert!(e.ends_with("no save of .hack//Outbreak"), "{e}");
+        let done = import(&src, &card, Take::Part(Volume::Inf)).unwrap();
+        assert!(done.backup.is_some_and(|b| b.join(inf).join(inf).is_file()));
         let _ = fs::remove_dir_all(&root);
     }
 
     /// A slot file given alone (a player's `dhdata12`): written into its
     /// volume's directory with its index record rebuilt as the save writes
     /// it, so the load screen sees it used; the other slots' records kept.
-    /// A later part's size needs the volume; one of no save's size is
-    /// refused.
+    /// A later part's size needs the volume (a hint, or the part taken);
+    /// one of no save's size is refused; an Infection slot is not taken as
+    /// a later part's.
     #[test]
     fn a_lone_slot_imports_with_its_record() {
-        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/test-tmp")
-            .join(format!("piney-lone-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
+        let root = scratch("piney-lone");
         let card = root.join("memcard").join("slot1");
-        fs::create_dir_all(&root).unwrap();
         let mut save = piney_data::save::SaveData::new();
         save.bytes_mut()[..5].copy_from_slice(b"Kite\0");
         let lone = root.join("dhdata12");
         fs::write(&lone, save.bytes()).unwrap();
-        let dir = own_dir_name(Volume::Inf);
-        assert_eq!(import(&lone, &card, None).unwrap(), vec![(dir.to_string(), 1)]);
+        let all = Take::All { hint: None };
+        let slot = |part, replaces| Brought { part, slot: Some(11), saves: 1, replaces };
+        assert_eq!(import(&lone, &card, all).unwrap().brought, [slot(Volume::Inf, 0)]);
         let mut c = FilesCard::slot1(Volume::Inf, &card);
         let index: [u8; INDEX_SIZE] = c.read_index(0, 1).unwrap().try_into().unwrap();
         assert!(crate::savesys::check_right_info(&index));
@@ -603,13 +803,17 @@ mod tests {
         assert_eq!((r.status, r.name(), r.sum), (1, &b"Kite"[..], save.sum()));
         assert!((0..11).all(|s| index[s * INFO_SIZE] == 0), "the other slots empty");
         assert_eq!(c.read_slot(0, 11, 1, piney_data::save::SIZE).unwrap(), save.bytes().to_vec());
+        assert_eq!(preview(&lone, &card, all).unwrap(), [slot(Volume::Inf, 1)]);
+        assert!(import(&lone, &card, Take::Part(Volume::Mut)).is_err(), "Infection's slot is not Mutation's");
         let later = root.join("dhdata01");
         fs::write(&later, save.record()).unwrap();
-        assert!(import(&later, &card, None).is_err(), "a later part's slot needs its volume");
-        let mdir = own_dir_name(Volume::Mut);
-        assert_eq!(import(&later, &card, Some(Volume::Mut)).unwrap(), vec![(mdir.to_string(), 1)]);
+        assert!(import(&later, &card, all).is_err(), "a later part's slot needs its volume");
+        let s1 = |part| Brought { part, slot: Some(0), saves: 1, replaces: 0 };
+        let hinted = import(&later, &card, Take::All { hint: Some(Volume::Mut) }).unwrap();
+        assert_eq!(hinted.brought, [s1(Volume::Mut)]);
+        assert_eq!(import(&later, &card, Take::Part(Volume::Out)).unwrap().brought, [s1(Volume::Out)]);
         fs::write(&later, [0u8; 100]).unwrap();
-        assert!(import(&later, &card, None).is_err());
+        assert!(import(&later, &card, all).is_err());
         let _ = fs::remove_dir_all(&root);
     }
 }

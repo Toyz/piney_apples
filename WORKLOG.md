@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-640 entries: audio 52, battle 173, build 40, content 6, decomp 39, disc 6, engine 55, format 18, iop 3, render 139, save 19, script 65, test 280, tooling 73, ui 125, video 20, volumes 117, world 198. 190 entries still have open questions - [listed below](#still-open).
+641 entries: audio 52, battle 173, build 40, content 6, decomp 39, disc 6, engine 55, format 18, iop 3, render 139, save 20, script 65, test 280, tooling 73, ui 126, video 20, volumes 117, world 198. 191 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -652,9 +652,11 @@ The [reference](docs/README.md) says what is true now.
 | 638 | [Xbox-type pads on Windows read through our own XInput reader: Steam Input's virtual pad through gilrs's Windows.Gaming.Input lost presses and repeated others](worklog/0638-xbox-type-pads-on-windows-read-through-our-own-xinput.md) | 2026-12-05 | engine, test |
 | 639 | [Steam Input's virtual pad through XInput holds on a player's Windows](worklog/0639-steam-input-s-virtual-pad-through-xinput-holds-on-a-player.md) | 2026-12-06 | test, engine |
 | 640 | [The reference's Spring of Myst, the items events give, story PCs where they stand, Data Drain as a table of the enemies met, and the servers by their towns](worklog/0640-the-reference-s-spring-of-myst-the-items-events-give-story.md) | 2026-12-06 | ui, content, volumes |
+| 641 | [PCSX2 saves are imported from the launcher: Import saves on each Library row and beside Play, Import from PCSX2 in Settings, one chooser of the cards found](worklog/0641-pcsx2-saves-are-imported-from-the-launcher-import-saves-on.md) | 2026-12-06 | ui, save |
 
 ## Still open
 
+- [641. PCSX2 saves are imported from the launcher: Import saves on each Library row and beside Play, Import from PCSX2 in Settings, one chooser of the cards found](worklog/0641-pcsx2-saves-are-imported-from-the-launcher-import-saves-on.md) - A real PCSX2 on Windows (installed, OneDrive-moved Documents, portable), the Flatpak and macOS have not been seen: the...
 - [640. The reference's Spring of Myst, the items events give, story PCs where they stand, Data Drain as a table of the enemies met, and the servers by their towns](worklog/0640-the-reference-s-spring-of-myst-the-items-events-give-story.md) (2 questions) - why the corrupted rows are named as they are (EUCX1/EUCX2's "Maga*umk\ro"): the bytes are the table's own and the font...
 - [639. Steam Input's virtual pad through XInput holds on a player's Windows](worklog/0639-steam-input-s-virtual-pad-through-xinput-holds-on-a-player.md) (2 questions) - whether XInputSetState through Steam's virtual pad rumbles the real DualSense (the reporter's run did not say)
 - [636. Enter for Cross and Tab for Start by default, and a player's own key wins over a default on it](worklog/0636-enter-for-cross-and-tab-for-start-by-default-and-a-player-s.md) - nothing

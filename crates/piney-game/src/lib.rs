@@ -1291,16 +1291,19 @@ fn make_mode(name: &str, assets: &mut Assets, o: &Options) -> Result<Box<dyn Mod
     }
 }
 
-/// PCSX2's `.hack` saves (a `.ps2` card image, a folder card or one
-/// exported save directory) onto the card directory `dst`.
+/// PCSX2's `.hack` saves (a `.ps2` card image, a folder card, one
+/// exported save directory or a slot file, a later part's taken as
+/// `volume`'s) onto the card directory `dst`.
 fn import_saves(
     src: &std::path::Path,
     dst: &std::path::Path,
     volume: Option<piney_data::volume::Volume>,
 ) -> Result<String, String> {
-    let done = piney_desktop::card::import(src, dst, volume)?;
-    let list: Vec<String> = done.iter().map(|(d, n)| format!("{d} ({n} files)")).collect();
-    Ok(format!("imported into {}: {}", dst.display(), list.join(", ")))
+    use piney_desktop::card::{self, Brought, Take};
+    let done = card::import(src, dst, Take::All { hint: volume })?;
+    let list: Vec<String> = done.brought.iter().map(Brought::said).collect();
+    let kept = done.backup.map(|b| format!("; what it replaced is in {}", b.display())).unwrap_or_default();
+    Ok(format!("imported into {}: {}{kept}", dst.display(), list.join(", ")))
 }
 
 /// A pad log's first lines: the build, then the gamepads.
@@ -1496,6 +1499,10 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             tracing::error!("--import-card: no memory card (--no-card)");
             return ExitCode::from(2);
         };
+        // The save directories are named by the build's discs (worklog 637).
+        for (v, path) in build.iter().flat_map(|d| piney_data::pack::volumes_in(d)) {
+            piney_data::store::use_disc(v, path);
+        }
         match import_saves(&src, dst, volume_arg) {
             Ok(text) => println!("{text}"),
             Err(e) => {

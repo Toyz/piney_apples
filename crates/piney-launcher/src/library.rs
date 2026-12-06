@@ -143,12 +143,16 @@ impl Library {
         lib
     }
 
-    /// The build's volumes and stamp read again (after a build).
+    /// The build's volumes and stamp read again (after a build). Its discs
+    /// become their volumes' tables (`store::use_disc`): the save import
+    /// names the save directories by them, which without would be read
+    /// from the tools' `work/` a player never has (worklog 637).
     pub fn reload_build(&mut self) {
         let build = self.places.build();
         self.built = [false; 4];
-        for (v, _) in pack::volumes_in(&build) {
+        for (v, disc) in pack::volumes_in(&build) {
             self.built[v as usize] = true;
+            piney_data::store::use_disc(v, disc);
         }
         self.stamp = Stamp::read(&build);
     }
@@ -344,5 +348,46 @@ mod tests {
         // No stamp: the disc it was made from is not known, so it waits.
         let lib = library([Some(moved), None, None, None], [true, false, false, false], None);
         assert_eq!(lib.auto_rebuild(), AutoRebuild::Waiting(vec![Volume::Inf]));
+    }
+
+    /// A loaded library's build names every built part's save directory,
+    /// so a PCSX2 card holding all four imports with no `work/` to fall
+    /// back on (worklog 637; run with `work/` hidden to see it). Uses the
+    /// repository's `dist/` build, and says so when there is none. Run in
+    /// a process of its own: a disc registered is the whole process's.
+    #[cfg(unix)]
+    #[test]
+    fn the_build_names_the_save_directories() {
+        use piney_desktop::card::{self, Take, own_dir_name};
+        const ALONE: &str = "PINEY_TEST_ALONE";
+        if std::env::var_os(ALONE).is_none() {
+            let name = "library::tests::the_build_names_the_save_directories";
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", name, "--test-threads", "1", "--nocapture"])
+                .env(ALONE, "1")
+                .status()
+                .unwrap();
+            assert!(status.success());
+            return;
+        }
+        let dist = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dist");
+        if pack::volumes_in(&dist).len() < 4 {
+            eprintln!("no four-disc build in {}: not checked", dist.display());
+            return;
+        }
+        let root = std::env::current_exe().unwrap().with_file_name("piney-launcher-library-build");
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::os::unix::fs::symlink(std::fs::canonicalize(&dist).unwrap(), root.join("game")).unwrap();
+        let lib = Library::load(Places::new(root.clone()));
+        assert!(Volume::ALL.iter().all(|&v| lib.is_built(v)));
+        let dirs: Vec<piney_data::ps2card::DirFiles> =
+            Volume::ALL.iter().map(|&v| (own_dir_name(v), vec![("dhdata01", vec![1u8; 64])])).collect();
+        let src = root.join("Mcd001.ps2");
+        std::fs::write(&src, piney_data::ps2card::image(&dirs, true).unwrap()).unwrap();
+        let done = card::import(&src, &root.join("memcard").join("slot1"), Take::All { hint: None }).unwrap();
+        let parts: Vec<Volume> = done.brought.iter().map(|b| b.part).collect();
+        assert_eq!(parts, Volume::ALL);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
