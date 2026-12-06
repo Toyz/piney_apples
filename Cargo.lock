@@ -4692,6 +4692,7 @@ dependencies = [
  "gilrs",
  "hidapi",
  "piney-input",
+ "windows-sys 0.61.2",
  "winit",
 ]
 

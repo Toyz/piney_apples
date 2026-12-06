@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-637 entries: audio 52, battle 173, build 40, content 5, decomp 39, disc 6, engine 53, format 18, iop 3, render 139, save 19, script 65, test 278, tooling 73, ui 124, video 20, volumes 116, world 198. 189 entries still have open questions - [listed below](#still-open).
+638 entries: audio 52, battle 173, build 40, content 5, decomp 39, disc 6, engine 54, format 18, iop 3, render 139, save 19, script 65, test 279, tooling 73, ui 124, video 20, volumes 116, world 198. 190 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -649,9 +649,11 @@ The [reference](docs/README.md) says what is true now.
 | 635 | [A hat, and an axis unreported at connect, rest at the centre: the guard learnt a DualSense's first D-pad press through gilrs as the hat's rest](worklog/0635-a-hat-and-an-axis-unreported-at-connect-rest-at-the-centre.md) | 2026-12-04 | engine |
 | 636 | [Enter for Cross and Tab for Start by default, and a player's own key wins over a default on it](worklog/0636-enter-for-cross-and-tab-for-start-by-default-and-a-player-s.md) | 2026-12-04 | ui |
 | 637 | [A volume started alone read every volume's tables for the pad log's card and panicked](worklog/0637-a-volume-started-alone-read-every-volume-s-tables-for-the.md) | 2026-12-05 | save, build, test |
+| 638 | [Xbox-type pads on Windows read through our own XInput reader: Steam Input's virtual pad through gilrs's Windows.Gaming.Input lost presses and repeated others](worklog/0638-xbox-type-pads-on-windows-read-through-our-own-xinput.md) | 2026-12-05 | engine, test |
 
 ## Still open
 
+- [638. Xbox-type pads on Windows read through our own XInput reader: Steam Input's virtual pad through gilrs's Windows.Gaming.Input lost presses and repeated others](worklog/0638-xbox-type-pads-on-windows-read-through-our-own-xinput.md) - Whether Steam Input's virtual pad (28de:11ff) read through XInput is free of #84's lost and repeated presses, and what...
 - [636. Enter for Cross and Tab for Start by default, and a player's own key wins over a default on it](worklog/0636-enter-for-cross-and-tab-for-start-by-default-and-a-player-s.md) - nothing
 - [635. A hat, and an axis unreported at connect, rest at the centre: the guard learnt a DualSense's first D-pad press through gilrs as the hat's rest](worklog/0635-a-hat-and-an-axis-unreported-at-connect-rest-at-the-centre.md) - the run on the DualSense with this build: a D-pad press first thing after connect, through gilrs, with no take-over...
 - [634. The Settings page's sections listed in the launcher's column: a jump to each, the one being read marked](worklog/0634-the-settings-page-s-sections-listed-in-the-launcher-s.md) - how the column feels with a real pad: the jumps were driven with the keys, which go through the same act as the pad's...

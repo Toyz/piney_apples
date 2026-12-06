@@ -2,8 +2,8 @@
 title: piney-controls, the host's controls as the PS2 pad
 status: partial
 volumes: all
-covers: crates/piney-controls (pads: Pads, the HID descriptor parser and layout, the HID reader, the mapping lines, the guard, the merge, the PS2 bytes; keyboard: Keycap, Bindings, Keyboard, winit's events; read, button, Rumble; tuning; mouse), piney_game::settings::tuning, piney_game::settings::keys, piney_launcher::nav::Pads
-worklog: 630, 631, 632, 633, 635, 636
+covers: crates/piney-controls (pads: Pads, the HID descriptor parser and layout, the HID reader, the XInput reader, the mapping lines, the guard, the merge, the PS2 bytes; keyboard: Keycap, Bindings, Keyboard, winit's events; read, button, Rumble; tuning; mouse), piney_game::settings::tuning, piney_game::settings::keys, piney_launcher::nav::Pads
+worklog: 630, 631, 632, 633, 635, 636, 638
 ---
 
 # piney-controls, the host's controls as the PS2 pad
@@ -12,9 +12,9 @@ worklog: 630, 631, 632, 633, 635, 636
 the PS2 pad, for the launcher and the game: the gamepads (`pads`), the
 keyboard (`keyboard`), the two read together as one `piney_input::Raw`
 (`read`), scripted presses by name (`button`) and the pad's motors on a
-gamepad (`Rumble`, gilrs's force feedback). The PS2 side, the game's port
+gamepad (`Rumble`: gilrs's force feedback, or XInput's). The PS2 side, the game's port
 of `ccPad` (`piney-input`: `Buttons`, `Raw`, the actuator), stays without
-dependencies, so no game crate pulls in gilrs, hidapi or winit;
+dependencies, so no game crate pulls in gilrs, hidapi, windows-sys or winit;
 piney-controls depends on it, never the other way.
 
 ```
@@ -23,9 +23,10 @@ crates/piney-controls/src/
   read.rs             read(keyboard, pads, mouse, tuning, log) -> Raw; button(name)
   tuning.rs           Tuning: each stick's sensitivity and dead zone, how far its keys push
   mouse.rs            MouseCamera: the mouse as the right stick; hold_pointer(window)
-  rumble.rs           Rumble: the large and small motors as gilrs effects
-  pads/mod.rs         Pads: gilrs and HID polled, merged, described for the log
+  rumble.rs           Rumble: the large and small motors as gilrs effects or XInput speeds
+  pads/mod.rs         Pads: gilrs, HID and XInput polled, merged, described for the log
   pads/hid/           descriptor (the parser), layout (the pad's report), reader (threads)
+  pads/xinput/        the XINPUT_GAMEPAD decoder, reader (the thread), win32 (the calls, Windows only)
   pads/guard.rs  merge.rs  mapping.rs  reading.rs  raw.rs  sony.rs
   keyboard/mod.rs     Keyboard: the keys held, read through the bindings
   keyboard/keycaps.rs Keycap, Named: the bindable keys, their names and labels
@@ -35,10 +36,11 @@ crates/piney-controls/src/
 
 ## The gamepads
 
-The launcher and the game read every gamepad through one `Pads`: gilrs's pads (XInput and Windows.Gaming.Input on
-Windows, evdev on Linux, IOKit on macOS) and our own HID reading of Sony's
-pads, merged so a pad seen both ways is one, each through a guard that
-counts only movement away from where a control rests. Its output is one
+The launcher and the game read every gamepad through one `Pads`: gilrs's
+pads (Windows.Gaming.Input on Windows, evdev on Linux, IOKit on macOS), our
+own HID reading of Sony's pads and, on Windows, our own XInput reading of
+Xbox-type pads, merged so a pad seen two ways is one, each through a guard
+that counts only movement away from where a control rests. Its output is one
 `Input` (buttons, buttons tapped since the last poll, six axes, two
 triggers); `raw::raw` makes the PS2 pad's bytes from it.
 
@@ -46,8 +48,8 @@ triggers); `raw::raw` makes the PS2 pad's bytes from it.
 
 ```
 gilrs events + state ----\
-                          +--> Seen per pad --> Merge::step --> Guard per pad --> Chosen{key, input}
-HID reader threads -------/                    (twins, active pad)                     |
+HID reader threads -------+--> Seen per pad --> Merge::step --> Guard per pad --> Chosen{key, input}
+XInput reader thread -----/                    (twins, active pad)                     |
                                                                          raw::raw -> piney_input::Raw
 ```
 
@@ -120,13 +122,56 @@ trigger a button with hysteresis: pressed at >= 0.75, let go at <= 0.65
 A DualSense's stick at 128 of 0..255 is +1/128, which `raw::square_stick`
 makes byte 129: the same byte the gilrs path gives on Linux.
 
+### The XInput path (Windows)
+
+Through gilrs, Windows's Xbox-type pads are Windows.Gaming.Input's
+`Gamepad`s, read by gilrs-core's thread every 8 ms, which sends events
+only when a reading's timestamp changes and keys its readings by the
+controller's NonRoamableId. With Steam Input on, its virtual Xbox 360 pad
+(28de:11ff) read that way lost presses and, after about 30 s, repeated a
+direction or button by itself (#84); DS4Windows' virtual pad did not.
+Where inside Windows.Gaming.Input or Steam it goes wrong is not known, so
+those pads are now read as Sony's are over HID, through our own reader
+(worklog 638):
+
+- **The reader** (`xinput::reader`, thread `pads-xinput`) asks each of the
+  four user slots for `XInputGetState`: a connected slot every 3 ms, the
+  empty ones once a second (asking an empty slot is slow). An error, the
+  usual `ERROR_DEVICE_NOT_CONNECTED` or any other, is no pad. Every slot is
+  asked once before the reader returns, so the first poll knows the pads.
+  A state is taken when its packet number or its contents change. The
+  thread keeps the newest reading and the buttons pressed since the last
+  look, as the HID reader does.
+- **The decoding** (`xinput::Decoder`, pure, tested on every platform):
+  A Cross, B Circle, X Square, Y Triangle, the shoulders L1 R1, Back
+  Select, Start, the thumbs L3 R3, the D-pad as buttons (no hat); a stick
+  is `v / 32767` clamped to -1, y up as XInput has it, so 0 is byte 128;
+  the triggers are 0..1 of 255 and L2 or R2 with gilrs's hysteresis
+  (pressed at >= 0.75, let go at <= 0.65).
+- **No ids.** XInput's documented calls give no vendor or product id; the
+  undocumented ordinals that do are not used. So an XInput pad is never a
+  twin. DS4Windows (the real DualSense on HID, its virtual Xbox pad on
+  XInput) comes out as before, when gilrs's copy (045e:028e) was no twin of
+  the Sony pad either: two pads that move together and never fight.
+- **One pad, one way.** gilrs-core's Windows.Gaming.Input backend gives a
+  nil uuid exactly to a controller Windows takes as a `Gamepad`, which
+  XInput reads too. While XInput has a pad, gilrs's nil-uuid pads are left
+  out of the merge (still listed, marked `(left to XInput)`, and given no
+  rumble); with XInput seeing none, gilrs reads them again. Each change is
+  a log note.
+- xinput1_4 (Windows 8 and later) is called through windows-sys 0.61.2
+  (`Win32_UI_Input_XboxController`): the crate's only unsafe code
+  (`xinput::win32`), its copies of Microsoft's constants held to
+  windows-sys's at compile time.
+
 ### The guard
 
 `guard::Guard`, one per pad and path:
 
 - An axis's rest is what it holds when the guard first sees the pad: a
   gilrs pad when it is listed, a HID pad with its first report (it joins
-  the merge only then). Within 0.9 of the centre it is a centred axis and
+  the merge only then), an XInput pad with its first state (all four
+  stick axes known). Within 0.9 of the centre it is a centred axis and
   reads as it is. At an end (|v| >= 0.9: a trigger at -1 under a wrong
   mapping, a virtual pad's stale stick) it reads as its distance from
   that end, clamped; within 0.25 of the centre it reads as it is (so a
@@ -152,7 +197,8 @@ Each thing learnt is a log note: `pad gilrs 1: left stick y rests at
 `merge::Merge::step` takes every pad seen this poll:
 
 - **Twins.** A HID pad and a gilrs pad with the same vendor and product
-  are one pad (paired k-th with k-th). It is read through gilrs when gilrs
+  are one pad (paired k-th with k-th); an XInput pad has no ids and is
+  never one. It is read through gilrs when gilrs
   knows its mapping (the database or the driver), else through HID. The
   other stands by, and takes over only when it shows input its twin has
   not followed within 100 ms (`FOLLOW`), the twin unchanged since before
@@ -250,11 +296,17 @@ pad hid 1 connected: "DualSense Wireless Controller" by "Sony Interactive Entert
   1 hat, N buttons; mapping "PS5 Controller" (gamecontrollerdb)
 pad hid 1: first report: sticks at rest +0.008 -0.008 ..., triggers 0.000 0.000, buttons 0000
 pad gilrs 0: read (it moved)
+pad xinput 0 connected: slot 0, type 1 (gamepad), subtype 1 (gamepad), flags 0000 (none), wired,
+  no vendor or product id (XInput gives none); first state: sticks 0 0 0 0, triggers 0 0,
+  buttons 0000, packet N
+gilrs's Xbox-type pads: left to XInput, which has 1 pad(s)
+pad xinput 0 disconnected: slot 0
 ```
 
 On Windows a gilrs pad with a nil uuid is noted as "an Xbox-type pad to
 Windows" (XInput or Windows.Gaming.Input's Gamepad: an Xbox pad, or Steam
-Input's or DS4Windows' virtual one). The console's `pads` command, the
+Input's or DS4Windows' virtual one); while XInput has a pad, the
+`pads` listing marks it `(left to XInput)`. The console's `pads` command, the
 game log's header and the launcher's bug report (its Gamepads section)
 list every pad the same way, the one read marked `[read]`.
 
@@ -271,10 +323,18 @@ list every pad the same way, the one read marked `[read]`.
   DualSense to gilrs without Steam or DS4Windows (the `pad gilrs N
   connected:` lines, and their "Xbox-type" mark) is a Windows log's to
   say.
+- The XInput reader has run only under Wine with no pad (its calls load
+  and an empty slot is no pad) and on test slots. Whether Steam Input's
+  virtual pad read through XInput is free of #84's lost and repeated
+  presses, and what its packet numbers do, waits for a Windows player with
+  Steam Input on. A Windows.Gaming.Input `Gamepad` XInput cannot see (a
+  fifth Xbox-type pad, say) is not read while XInput has another pad.
 - Over Bluetooth, whether Windows' HID stack gives the default report 1
   while Steam holds the pad in its own mode (the strays note says so).
-- Rumble reaches gilrs's pads only; a pad read through HID does not
-  vibrate (that needs Sony's own output reports).
+- Rumble reaches gilrs's pads and XInput's (the pad read if it is an
+  XInput pad, else gilrs's first with force feedback, else the first
+  XInput pad; chosen once, at the game's first rumble); a pad read through
+  HID does not vibrate (that needs Sony's own output reports).
 - The mouse camera has not been played: its arithmetic is tested, but
   how 4 stick units per count at 100% feels, and whether holding the
   pointer behaves on Windows (confined, not locked), waits for a player.

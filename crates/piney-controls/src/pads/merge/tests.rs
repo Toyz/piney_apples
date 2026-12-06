@@ -198,3 +198,46 @@ fn a_first_dpad_press_keeps_the_twin() {
     }
     assert!(!notes.iter().any(|n| matches!(n, Note::TookOver { .. } | Note::Learnt(..))), "{notes:?}");
 }
+
+/// DS4Windows: the real DualSense on HID and its virtual Xbox pad on
+/// XInput (no ids, so no twin), mirroring it a poll late: as with gilrs's
+/// copy, whichever moved first stays read while held, and neither stands
+/// by for the other.
+#[test]
+fn an_xinput_copy_is_no_twin() {
+    let (mut m, mut c) = (Merge::default(), Clock::new());
+    let real = PadKey::Hid(0);
+    let virt = PadKey::XInput(0);
+    assert!(m.standbys().is_empty());
+    let mut notes = Vec::new();
+    let mut held_by: Option<PadKey> = None;
+    for i in 0..200 {
+        let on = |i: i32| (10..60).contains(&i) || (100..150).contains(&i);
+        let b = |on: bool| if on { Buttons::CROSS } else { Buttons::NONE };
+        let seen = [pad(real, Some(SONY), true, b(on(i)), 0.0), pad(virt, None, true, b(on(i - 1)), 0.0)];
+        let got = m.step(&seen, c.tick(), &mut notes).unwrap();
+        assert!(m.standbys().is_empty(), "poll {i}");
+        if got.input.buttons.is_empty() {
+            held_by = None;
+        } else {
+            let k = *held_by.get_or_insert(got.key);
+            assert_eq!(got.key, k, "poll {i}: the read pad changed mid-press");
+        }
+    }
+    assert_eq!(m.active(), Some(real));
+    assert!(!notes.iter().any(|n| matches!(n, Note::TookOver { .. })), "{notes:?}");
+}
+
+/// Steam Input's virtual pad alone on XInput (#84): read from its first
+/// state, a stale stick at an end learnt as its rest, and a press read.
+#[test]
+fn a_steam_pad_on_xinput() {
+    let (mut m, mut c) = (Merge::default(), Clock::new());
+    let k = PadKey::XInput(3);
+    let mut notes = Vec::new();
+    let got = m.step(&[pad(k, None, true, Buttons::NONE, 1.0)], c.tick(), &mut notes).unwrap();
+    assert_eq!((got.key, got.input.axes[1]), (k, 0.0));
+    assert_eq!(notes, [Note::Learnt(k, Learnt::RestsAt(crate::pads::reading::Axis::LeftY, 1.0))]);
+    let got = step(&mut m, &mut c, &[pad(k, None, true, Buttons::CIRCLE, 1.0)]).unwrap();
+    assert_eq!((got.input.buttons, got.input.tapped), (Buttons::CIRCLE, Buttons::CIRCLE));
+}

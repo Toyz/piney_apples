@@ -1,5 +1,5 @@
-//! Every pad seen, through gilrs and through HID, as one source: which pad
-//! is read.
+//! Every pad seen, through gilrs, HID and XInput, as one source: which pad
+//! is read. XInput gives no ids, so its pads are never twins.
 //! - Twins (the same vendor and product on both paths) are one pad, read
 //!   through gilrs when it knows the mapping, else HID; the other stands by
 //!   and takes over only if its twin does not follow its input ([`FOLLOW`]).
@@ -20,11 +20,12 @@ pub const FOLLOW: Duration = Duration::from_millis(100);
 /// holding a direction never does.
 pub const FRESH: Duration = Duration::from_millis(500);
 
-/// A pad by path: gilrs's id, or the HID reader's.
+/// A pad by path: gilrs's id, or the HID or XInput reader's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PadKey {
     Gilrs(usize),
     Hid(u32),
+    XInput(u32),
 }
 
 impl std::fmt::Display for PadKey {
@@ -32,6 +33,7 @@ impl std::fmt::Display for PadKey {
         match self {
             PadKey::Gilrs(n) => write!(f, "gilrs {n}"),
             PadKey::Hid(n) => write!(f, "hid {n}"),
+            PadKey::XInput(n) => write!(f, "xinput {n}"),
         }
     }
 }

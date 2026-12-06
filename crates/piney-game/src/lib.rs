@@ -550,7 +550,7 @@ impl App {
             self.actuator.tick(rate as u16);
             if let Some(m) = self.actuator.ctrl() {
                 if self.rumble.is_none() {
-                    self.rumble = self.pads.gilrs_mut().and_then(piney_controls::Rumble::new);
+                    self.rumble = self.pads.rumble();
                 }
                 if let Some(r) = &self.rumble {
                     r.set(m);

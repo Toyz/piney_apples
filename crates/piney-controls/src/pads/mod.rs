@@ -1,9 +1,10 @@
 //! The gamepads, as one source for the launcher and the game: gilrs's pads
-//! (XInput and Windows.Gaming.Input, evdev, IOKit) and our own HID reading
-//! of Sony's pads ([`hid`]), merged so a pad seen both ways is one
-//! ([`merge`]), each through the runaway-input guard ([`guard`]). Every pad
-//! is described when it connects ([`Pads::take_notes`]) and on asking
-//! ([`Pads::describe`]), for a player's log.
+//! (Windows.Gaming.Input, evdev, IOKit), our own HID reading of Sony's pads
+//! ([`hid`]) and, on Windows, our own XInput reading of Xbox-type pads
+//! ([`xinput`]; gilrs's copies of those are then left out), merged so a pad
+//! seen two ways is one ([`merge`]), each through the runaway-input guard
+//! ([`guard`]). Every pad is described when it connects
+//! ([`Pads::take_notes`]) and on asking ([`Pads::describe`]), for the log.
 
 pub mod guard;
 pub mod hid;
@@ -12,6 +13,7 @@ pub mod merge;
 pub mod raw;
 pub mod reading;
 pub mod sony;
+pub mod xinput;
 
 use std::time::Instant;
 
@@ -22,6 +24,8 @@ pub use guard::Input;
 pub use merge::{Chosen, PadKey};
 use merge::{Merge, Seen};
 use reading::{Axis, Reading};
+
+use crate::Rumble;
 
 /// gilrs's buttons as the PS2's: where a DualShock 2 has them.
 const PAD: [(Button, Buttons); 16] = [
@@ -60,6 +64,9 @@ struct GilrsPad {
 pub struct Pads {
     gilrs: Option<Gilrs>,
     hid: Option<hid::reader::Reader>,
+    xinput: Option<xinput::reader::Reader>,
+    /// XInput has a pad: gilrs's Xbox-type pads are left to it.
+    xinput_owns: bool,
     connected: Vec<GilrsPad>,
     merge: Merge,
     notes: Vec<String>,
@@ -70,14 +77,18 @@ pub struct Pads {
 
 impl std::fmt::Debug for Pads {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Pads").field("gilrs", &self.gilrs.is_some()).field("hid", &self.hid.is_some()).finish()
+        f.debug_struct("Pads")
+            .field("gilrs", &self.gilrs.is_some())
+            .field("hid", &self.hid.is_some())
+            .field("xinput", &self.xinput.is_some())
+            .finish()
     }
 }
 
 impl Pads {
     /// gilrs (no filters: its dead zone rescales a stick and can zero one
-    /// axis alone; the game has its own) and the HID reader, each where it
-    /// can start; why not goes to the notes.
+    /// axis alone; the game has its own), the HID reader and on Windows the
+    /// XInput reader, each where it can start; why not goes to the notes.
     pub fn new() -> Pads {
         let mut notes = Vec::new();
         let gilrs = GilrsBuilder::new()
@@ -87,16 +98,70 @@ impl Pads {
             .ok();
         let hid =
             hid::reader::Reader::start().map_err(|e| notes.push(format!("Sony pads through HID: none ({e})"))).ok();
-        Pads { gilrs, hid, connected: Vec::new(), merge: Merge::default(), notes, events: 0, chosen: None }
+        #[cfg(windows)]
+        let xinput = xinput::reader::Reader::start()
+            .map_err(|e| notes.push(format!("Xbox-type pads through XInput: none ({e})")))
+            .ok();
+        #[cfg(not(windows))]
+        let xinput = None;
+        Pads {
+            gilrs,
+            hid,
+            xinput,
+            xinput_owns: false,
+            connected: Vec::new(),
+            merge: Merge::default(),
+            notes,
+            events: 0,
+            chosen: None,
+        }
     }
 
-    /// gilrs, for the rumble.
-    pub fn gilrs_mut(&mut self) -> Option<&mut Gilrs> {
-        self.gilrs.as_mut()
+    /// The motors of the pad to rumble: the pad read if XInput's, else the
+    /// first of gilrs's with force feedback (not one left to XInput), else
+    /// the first XInput pad. None without one.
+    pub fn rumble(&mut self) -> Option<Rumble> {
+        let xpads = self.xinput.as_ref().map(xinput::reader::Reader::listed).unwrap_or_default();
+        let read = match self.chosen {
+            Some(Chosen { key: PadKey::XInput(id), .. }) => xpads.iter().find(|p| p.id == id),
+            _ => None,
+        };
+        if let (Some(x), Some(p)) = (&self.xinput, read) {
+            return Some(Rumble::xinput(x.api(), p.slot));
+        }
+        let owns = self.xinput_owns;
+        if let Some(gilrs) = &mut self.gilrs {
+            let ff = gilrs
+                .gamepads()
+                .find(|(_, g)| {
+                    g.is_connected() && g.is_ff_supported() && !left_to_xinput(cfg!(windows), g.uuid(), owns)
+                })
+                .map(|(id, _)| id);
+            if let Some(r) = ff.and_then(|id| Rumble::gilrs(gilrs, id)) {
+                return Some(r);
+            }
+        }
+        let (x, p) = (self.xinput.as_ref()?, xpads.first()?);
+        Some(Rumble::xinput(x.api(), p.slot))
     }
 
     /// The pad read now and its input, after the guard; None with no pad.
     pub fn poll(&mut self, now: Instant) -> Option<Input> {
+        let xpads = match &self.xinput {
+            Some(x) => {
+                self.notes.extend(x.notes());
+                x.pads()
+            }
+            None => Vec::new(),
+        };
+        let owns = !xpads.is_empty();
+        if self.xinput.is_some() && owns != std::mem::replace(&mut self.xinput_owns, owns) {
+            self.notes.push(if owns {
+                format!("gilrs's Xbox-type pads: left to XInput, which has {} pad(s)", xpads.len())
+            } else {
+                "gilrs's Xbox-type pads: read through gilrs again, XInput has none".into()
+            });
+        }
         let mut seen = self.gilrs_seen();
         if let Some(hid) = &self.hid {
             self.notes.extend(hid.notes());
@@ -111,6 +176,14 @@ impl Pads {
                 })
             }));
         }
+        // XInput's pads carry no ids, so none is a twin; each is read from
+        // its first state, all of its axes known.
+        seen.extend(xpads.into_iter().map(|p| Seen {
+            key: PadKey::XInput(p.id),
+            ids: None,
+            known: true,
+            reading: p.reading,
+        }));
         let mut notes = Vec::new();
         self.chosen = self.merge.step(&seen, now, &mut notes);
         self.notes.extend(notes.iter().map(ToString::to_string));
@@ -161,16 +234,21 @@ impl Pads {
                 _ => {}
             }
         }
+        let owns = self.xinput_owns;
         self.connected
             .iter_mut()
             .filter_map(|p| {
                 let g = gilrs.connected_gamepad(p.id)?;
+                let tapped = std::mem::take(&mut p.tapped);
+                if left_to_xinput(cfg!(windows), g.uuid(), owns) {
+                    return None;
+                }
                 let buttons =
                     PAD.iter().filter(|(b, _)| g.is_pressed(*b)).fold(Buttons::NONE, |acc, &(_, bits)| acc | bits);
                 let trigger = |b| g.button_data(b).map_or(0.0, |d| d.value());
                 let reading = Reading {
                     buttons,
-                    tapped: std::mem::take(&mut p.tapped) | buttons,
+                    tapped: tapped | buttons,
                     // A value gilrs holds without an event (its state at connect)
                     // counts as reported too.
                     axes: std::array::from_fn(|i| {
@@ -201,7 +279,11 @@ impl Pads {
         match &self.gilrs {
             Some(gilrs) => lines.extend(gilrs.gamepads().map(|(id, g)| {
                 let k = PadKey::Gilrs(usize::from(id));
-                let state = if g.is_connected() { "" } else { " (not connected)" };
+                let state = match (g.is_connected(), left_to_xinput(cfg!(windows), g.uuid(), self.xinput_owns)) {
+                    (false, _) => " (not connected)",
+                    (true, true) => " (left to XInput)",
+                    (true, false) => "",
+                };
                 format!("pad gilrs {id}{state}{}: {}", mark(k), gilrs_line(gilrs, id))
             })),
             None => lines.push("gilrs: not running".into()),
@@ -212,6 +294,14 @@ impl Pads {
                 format!("pad hid {}{}: {}; now {rest}", p.id, mark(PadKey::Hid(p.id)), p.line)
             })),
             None => lines.push("HID: not running".into()),
+        }
+        match &self.xinput {
+            Some(x) => lines.extend(x.listed().iter().map(|p| {
+                let k = PadKey::XInput(p.id);
+                format!("pad xinput {}{}: {}; now {}", p.id, mark(k), p.line, axes_now(&p.reading.axes))
+            })),
+            None if cfg!(windows) => lines.push("XInput: not running".into()),
+            None => {}
         }
         if lines.is_empty() {
             lines.push("no gamepads".into());
@@ -250,9 +340,19 @@ fn axes_now(axes: &[Option<f32>; 6]) -> String {
         .join(", ")
 }
 
+/// Whether a gilrs pad is left to the XInput reader: on Windows, an
+/// Xbox-type pad while XInput has a pad. gilrs-core's Windows.Gaming.Input
+/// backend gives a nil uuid exactly to a controller Windows takes as a
+/// `Gamepad` (an Xbox pad, or Steam Input's or DS4Windows' virtual one),
+/// every other one an SDL-style uuid with its ids; XInput reads those
+/// Gamepads too. With XInput seeing none, gilrs still reads them.
+fn left_to_xinput(windows: bool, uuid: [u8; 16], xinput_owns: bool) -> bool {
+    windows && xinput_owns && uuid == [0; 16]
+}
+
 /// A gilrs pad for the log: its names, ids, uuid and mapping. On Windows a
 /// nil uuid is a pad Windows presents as an Xbox one (Windows.Gaming.Input's
-/// Gamepad): XInput, or a virtual pad (Steam Input, DS4Windows).
+/// Gamepad), which XInput reads too ([`left_to_xinput`]).
 fn gilrs_line(gilrs: &Gilrs, id: GamepadId) -> String {
     let g = gilrs.gamepad(id);
     let ids = match (g.vendor_id(), g.product_id()) {
@@ -283,6 +383,17 @@ mod tests {
 
     fn unguarded(r: &Reading) -> Input {
         Input { buttons: r.buttons, tapped: r.tapped, axes: r.axes.map(|a| a.unwrap_or(0.0)), triggers: r.triggers }
+    }
+
+    /// gilrs's copy of an Xbox-type pad is left out only on Windows, only
+    /// while XInput reads a pad, and only for a nil uuid (a Gamepad).
+    #[test]
+    fn xbox_type_pads_are_left_to_xinput() {
+        let sony = [3, 0, 0, 0, 0x4c, 5, 0, 0, 0xe6, 0x0c, 0, 0, 0, 0, 0, 0];
+        assert!(left_to_xinput(true, [0; 16], true));
+        assert!(!left_to_xinput(true, [0; 16], false), "XInput sees none: gilrs reads it");
+        assert!(!left_to_xinput(true, sony, true), "not a Gamepad: gilrs's");
+        assert!(!left_to_xinput(false, [0; 16], true), "a nil uuid elsewhere means nothing");
     }
 
     /// By hand: the notes and the `pads` listing for this machine's pads,
