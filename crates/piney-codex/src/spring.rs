@@ -103,13 +103,12 @@ impl Codex {
     }
 
     /// The kinds of lake that move a piece of `category` by `step`, in
-    /// words: "fine by day or cloudy by day (bgnum 0 or 3)".
+    /// words: "fine by day or cloudy by day".
     fn lakes_moving(&self, category: Category, step: i32) -> String {
         let cat = i32::from(category.number());
         let bgs: Vec<i32> = LAKES.into_iter().filter(|&b| rule::step(cat, b) == step).collect();
         let names: Vec<String> = bgs.iter().map(|&b| self.lake_name(b)).collect();
-        let nums: Vec<String> = bgs.iter().map(i32::to_string).collect();
-        format!("{} (bgnum {})", or(&names), or(&nums))
+        or(&names)
     }
 
     /// Servers and level halves as words: "on every server at any area
@@ -203,10 +202,9 @@ impl Codex {
         let level = Level::of(at);
         let mut out = vec![
             vec![text(format!(
-                "The Spring of Myst stands in the {}: a lake {} (bgnum {})",
+                "The Spring of Myst stands in the {}: a lake {}",
                 sp.place.name(),
-                self.lake_name(sp.bgnum),
-                sp.bgnum
+                self.lake_name(sp.bgnum)
             ))],
             vec![text(format!(
                 "Throw in a weapon it knows and answer Neither: it comes back {} its ladder; a piece of armour comes back {} (held at the ladder's first, and at the last it gives here)",
