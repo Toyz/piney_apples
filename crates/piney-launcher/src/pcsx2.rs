@@ -248,6 +248,10 @@ mod tests {
     /// PCSX2 in Downloads: every card listed once with what it holds.
     #[test]
     fn the_cards_found_and_what_they_hold() {
+        // The parts' save folder names are in their tables: none without them (CI).
+        if ![Volume::Inf, Volume::Mut].into_iter().all(piney_data::store::has_tables) {
+            return;
+        }
         use piney_desktop::card::own_dir_name;
         let home = scratch("piney-launcher-pcsx2-home");
         let config = home.join(".config/PCSX2/memcards");

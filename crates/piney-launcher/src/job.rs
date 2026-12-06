@@ -434,6 +434,11 @@ pub fn play(
     Ok(Playing { volume: v, child, log })
 }
 
+/// Held by a test while a process starts, and by `the_game_lock`: a process
+/// shares the test's open files from its fork to its exec, a lock too.
+#[cfg(test)]
+pub(crate) static SPAWNING: Mutex<()> = Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use piney_build::build::{Progress, Report, Stop};
@@ -502,9 +507,7 @@ mod tests {
         BuildJob::spawn(c, dir.to_path_buf(), log, file, quiet).unwrap()
     }
 
-    /// Held while a process starts, and by [`the_game_lock`]: a process
-    /// shares the test's open files from its fork to its exec, a lock too.
-    static SPAWNING: Mutex<()> = Mutex::new(());
+    use super::SPAWNING;
 
     fn scratch(name: &str) -> PathBuf {
         std::env::current_exe().unwrap().with_file_name(format!("piney-launcher-job-{name}"))

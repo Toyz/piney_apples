@@ -561,6 +561,10 @@ mod tests {
     /// result line says what came and where the old saves went, A closes.
     #[test]
     fn game_mode_imports_by_the_pad() {
+        // The parts' save folder names are in their tables: none without them (CI).
+        if ![Volume::Inf, Volume::Mut].into_iter().all(piney_data::store::has_tables) {
+            return;
+        }
         use piney_desktop::card::own_dir_name;
         let root = scratch("piney-launcher-import-pad");
         let (inf, mutation) = (own_dir_name(Volume::Inf), own_dir_name(Volume::Mut));

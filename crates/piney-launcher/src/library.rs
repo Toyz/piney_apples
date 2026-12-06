@@ -362,6 +362,7 @@ mod tests {
         const ALONE: &str = "PINEY_TEST_ALONE";
         if std::env::var_os(ALONE).is_none() {
             let name = "library::tests::the_build_names_the_save_directories";
+            let _spawning = crate::job::SPAWNING.lock().unwrap_or_else(|e| e.into_inner());
             let status = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", name, "--test-threads", "1", "--nocapture"])
                 .env(ALONE, "1")
