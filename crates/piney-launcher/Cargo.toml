@@ -1,6 +1,6 @@
 [package]
 name = "piney-launcher"
-version = "0.1.8"
+version = "0.1.9"
 description = "piney-apples: the player's program, one portable executable holding the launcher, the builder and the game."
 edition.workspace = true
 license.workspace = true
