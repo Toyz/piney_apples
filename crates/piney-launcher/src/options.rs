@@ -49,6 +49,15 @@ impl Options {
         self.set(key, v)
     }
 
+    /// A press on `key`'s row of the page: Left or Right (`Some(up)`) a
+    /// step, A (None) its next value round.
+    pub fn change(&mut self, key: Key, step: Option<bool>) -> std::io::Result<()> {
+        match step {
+            Some(up) => self.step(key, up),
+            None => self.cycle(key),
+        }
+    }
+
     /// The key binding `key` given `cap`. A binding that had `cap` takes
     /// `key`'s old key, so no key is on two buttons; that binding is
     /// returned, with the key it now has.

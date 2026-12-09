@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-643 entries: audio 52, battle 173, build 40, content 6, decomp 39, disc 6, engine 55, format 18, iop 3, render 139, save 22, script 65, test 280, tooling 74, ui 128, video 20, volumes 117, world 198. 193 entries still have open questions - [listed below](#still-open).
+644 entries: audio 52, battle 173, build 40, content 6, decomp 39, disc 6, engine 56, format 18, iop 3, render 139, save 22, script 65, test 280, tooling 74, ui 129, video 20, volumes 117, world 198. 194 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -655,9 +655,11 @@ The [reference](docs/README.md) says what is true now.
 | 641 | [PCSX2 saves are imported from the launcher: Import saves on each Library row and beside Play, Import from PCSX2 in Settings, one chooser of the cards found](worklog/0641-pcsx2-saves-are-imported-from-the-launcher-import-saves-on.md) | 2026-12-06 | ui, save |
 | 642 | [PCSX2 saves are imported by slot: the chooser shows a card's saves beside the port's twelve slots, the player picks which come and where, only the slots written over are backed up](worklog/0642-pcsx2-saves-are-imported-by-slot-the-chooser-shows-a-card-s.md) | 2026-12-09 | save, ui, tooling |
 | 643 | [The launcher's Saves page edits a slot's save: the parts' names, each value held to the game's own range and changed by the game's own steps, the changes listed before writing, a backup and Revert](worklog/0643-the-launcher-s-saves-page-edits-a-slot-s-save-the-parts.md) | 2026-12-09 | save, ui |
+| 644 | [Fast-forward: while Space or R3 is held (or toggled) the window runs 2, 3 or 4 of the game's frames a picture, or as many as fit in 12 ms, each frame reading the pad, logged and heard as at normal speed, only the last drawn](worklog/0644-fast-forward-while-space-or-r3-is-held-or-toggled-the.md) | 2026-12-09 | engine, ui |
 
 ## Still open
 
+- [644. Fast-forward: while Space or R3 is held (or toggled) the window runs 2, 3 or 4 of the game's frames a picture, or as many as fit in 12 ms, each frame reading the pad, logged and heard as at normal speed, only the last drawn](worklog/0644-fast-forward-while-space-or-r3-is-held-or-toggled-the.md) - what the sound engine costs at 8x on a slow machine.
 - [643. The launcher's Saves page edits a slot's save: the parts' names, each value held to the game's own range and changed by the game's own steps, the changes listed before writing, a backup and Revert](worklog/0643-the-launcher-s-saves-page-edits-a-slot-s-save-the-parts.md) - Which drainCount values move drainEvolution, and does anything but DataDrainMenu recompute it (the editor changes...
 - [642. PCSX2 saves are imported by slot: the chooser shows a card's saves beside the port's twelve slots, the player picks which come and where, only the slots written over are backed up](worklog/0642-pcsx2-saves-are-imported-by-slot-the-chooser-shows-a-card-s.md) - The chooser was driven by keys and clicks in a nested session and by the tests' presses, not by a real pad in Game...
 - [641. PCSX2 saves are imported from the launcher: Import saves on each Library row and beside Play, Import from PCSX2 in Settings, one chooser of the cards found](worklog/0641-pcsx2-saves-are-imported-from-the-launcher-import-saves-on.md) - A real PCSX2 on Windows (installed, OneDrive-moved Documents, portable), the Flatpak and macOS have not been seen: the...

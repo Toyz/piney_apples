@@ -6,7 +6,7 @@
 
 use piney_data::save::offset;
 
-use piney_controls::keyboard::{Bindings, Keycap};
+use piney_controls::keyboard::{Bindings, Keycap, Named};
 
 use super::keys;
 
@@ -69,6 +69,10 @@ pub enum Key {
     MouseCamera,
     MouseSensitivity,
     MouseInvertY,
+    FastForwardMode,
+    FastForwardSpeed,
+    FastForwardKey,
+    FastForwardButton,
     MovieText,
     DataDrainMovie,
     TownMap,
@@ -379,7 +383,7 @@ const fn key(k: Key, name: &'static str, label: &'static str, help: &'static str
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 55] = [
+pub const TABLE: [Setting; 59] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -614,6 +618,48 @@ pub const TABLE: [Setting; 55] = [
         "Invert mouse up and down",
         "Moving the mouse forward tilts the camera the other way.",
     ),
+    // Not the game's: the port runs more of its frames for each one shown
+    // (`crate::fast`).
+    Setting::new(
+        Key::FastForwardMode,
+        "fast_forward_mode",
+        Section::Controls,
+        Choice { picks: &[pick(0, "Hold"), pick(1, "Toggle")], other: Other::AsFirst },
+        I(0),
+        "Fast-forward",
+        "Hold: the game runs fast while the key or button is held. Toggle: one press turns it on, the next off.",
+    )
+    .live(),
+    Setting::new(
+        Key::FastForwardSpeed,
+        "fast_forward_speed",
+        Section::Controls,
+        Choice { picks: &[pick(2, "2x"), pick(3, "3x"), pick(4, "4x"), pick(0, "Max")], other: Other::AsFirst },
+        I(3),
+        "Fast-forward speed",
+        "How many of the game's frames run for each one shown. Max runs as many as the computer can. The game plays exactly as at normal speed.",
+    )
+    .live(),
+    Setting::new(
+        Key::FastForwardKey,
+        "fast_forward_key",
+        Section::Controls,
+        Kind::Key,
+        Value::Key(Some(Keycap::Named(Named::Space))),
+        "Fast-forward key",
+        "The keyboard key for fast-forward.",
+    )
+    .live(),
+    Setting::new(
+        Key::FastForwardButton,
+        "fast_forward_button",
+        Section::Controls,
+        Choice { picks: &[pick(0, "None"), pick(0x200, "L3"), pick(0x400, "R3")], other: Other::AsFirst },
+        I(0x400),
+        "Fast-forward button",
+        "The gamepad button for fast-forward: a stick pressed in, which the game never reads. The game does not see the one chosen.",
+    )
+    .live(),
     // strWinMode: the Movie Text option, the window over the movies.
     Setting::new(
         Key::MovieText,

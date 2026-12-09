@@ -29,8 +29,8 @@ const HISTORY_KEEP: usize = 200;
 const LAYER: i16 = 250;
 const LINE_H: f32 = 18.0;
 /// The overlay's line height and margin, in window pixels at scale 1.
-const PX_LINE: u32 = 18;
-const PX_MARGIN: u32 = 6;
+pub(crate) const PX_LINE: u32 = 18;
+pub(crate) const PX_MARGIN: u32 = 6;
 /// A help line's second column at least, in pixels at scale 1 (further
 /// right when a command is wider), and the gap after the widest command.
 const HELP_COLUMN: u32 = 140;
@@ -531,7 +531,7 @@ fn advance(fonts: &Fonts, c: u8) -> u32 {
     }
 }
 
-fn text_width(fonts: &Fonts, s: &[u8], scale: u32) -> u32 {
+pub(crate) fn text_width(fonts: &Fonts, s: &[u8], scale: u32) -> u32 {
     s.iter().map(|&c| advance(fonts, c) * scale).sum()
 }
 
@@ -571,7 +571,7 @@ fn wrap(fonts: &Fonts, s: &[u8], room: u32, scale: u32) -> Vec<Vec<u8>> {
 /// `s` at (x, y) in `colour`: each glyph's texels through `xasc00`'s
 /// palette (white and its black-to-white ramp), tinted, opaque; the
 /// clear index left alone. Glyphs past the right edge are dropped.
-fn text(fonts: &Fonts, o: &mut Overlay, mut x: u32, y: u32, s: &[u8], colour: [u8; 3], scale: u32) {
+pub(crate) fn text(fonts: &Fonts, o: &mut Overlay, mut x: u32, y: u32, s: &[u8], colour: [u8; 3], scale: u32) {
     for &c in s {
         let c = if (0x20..0x80).contains(&c) { c } else { b'?' };
         let adv = advance(fonts, c) * scale;
@@ -602,7 +602,7 @@ fn text(fonts: &Fonts, o: &mut Overlay, mut x: u32, y: u32, s: &[u8], colour: [u
     }
 }
 
-fn put(o: &mut Overlay, x: u32, y: u32, px: [u8; 4]) {
+pub(crate) fn put(o: &mut Overlay, x: u32, y: u32, px: [u8; 4]) {
     if x < o.width && y < o.height {
         let at = ((y * o.width + x) * 4) as usize;
         o.rgba[at..at + 4].copy_from_slice(&px);
@@ -700,6 +700,10 @@ mod tests {
             c.commands,
             [
                 "deflicker",
+                "fast_forward_button",
+                "fast_forward_key",
+                "fast_forward_mode",
+                "fast_forward_speed",
                 "fps_cap",
                 "fullscreen",
                 "hud_scale",

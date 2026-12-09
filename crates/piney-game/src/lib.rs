@@ -14,6 +14,7 @@ mod console;
 mod desktop;
 mod dvd;
 mod ev_host;
+mod fast;
 mod field_host;
 mod fullscreen;
 mod fx;
@@ -77,12 +78,6 @@ pub(crate) fn check_image(disc: &str) -> PathBuf {
     iso
 }
 
-/// NTSC vertical blanks a second.
-const VBLANK_HZ: f64 = 59.94;
-/// Game frames caught up at most per redraw, so a stall does not run the
-/// game fast afterwards.
-const MAX_CATCH_UP: u32 = 4;
-
 struct Display {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
@@ -144,8 +139,11 @@ struct App {
     pointer_held: bool,
     pad: Pad,
     last: Instant,
-    /// Vertical blanks not yet spent on a game frame.
-    vblanks: f64,
+    /// The game's clock against the window's: the frames each redraw runs.
+    pace: fast::Pace,
+    /// Fast-forward: on or off, its settings, and the sound's pace.
+    fast: fast::FastForward,
+    sound_pace: piney_audio::Pace,
     /// The game's sound, when there is an output device.
     audio: Option<Audio>,
     /// Every game frame's pad since power-on, and the card then; written
@@ -264,6 +262,9 @@ impl App {
                 }
             }
             Key::HudScale => self.mode.set_hud_scale(self.screen.hud_scale),
+            Key::FastForwardMode | Key::FastForwardSpeed | Key::FastForwardKey | Key::FastForwardButton => {
+                self.fast.set_config(fast::Config::of(&self.run));
+            }
             // Read as each picture is shown.
             _ => {}
         }
@@ -425,7 +426,9 @@ impl App {
         self.iso = path;
         self.options = options;
         self.launching = false;
-        self.vblanks = 0.0;
+        self.pace.clear();
+        // The new disc's sound starts at its own pace; the next redraw sets it.
+        self.sound_pace = piney_audio::Pace::Normal;
     }
 
     /// Escape: the quit prompt opens over the game, or closes if open.
@@ -490,16 +493,24 @@ impl App {
         }
     }
 
-    /// Run the game frames that are due, and draw the newest.
+    /// Whether fast-forward runs now: not under the console or the quit
+    /// prompt, which hold the game's pad and picture.
+    fn fast_speed(&self) -> Option<fast::Speed> {
+        self.fast.speed().filter(|_| !self.console.open && self.quit.is_none())
+    }
+
+    /// Run the game frames that are due (more of them while fast-forward
+    /// is on), and draw the newest.
     fn tick(&mut self) {
         let now = Instant::now();
-        self.vblanks += (now - self.last).as_secs_f64() * VBLANK_HZ;
+        let elapsed = now - self.last;
         self.last = now;
         let rate = f64::from(self.mode.frame_rate().max(1));
+        let speed = self.fast_speed();
+        let due = self.pace.due(elapsed, rate, speed, now);
         let mut steps = 0;
         let mut undrawn = catch_up::CatchUp::default();
-        while self.vblanks >= rate && steps < MAX_CATCH_UP {
-            self.vblanks -= rate;
+        while due.another(steps) {
             steps += 1;
             let mut line = String::new();
             let logging = self.record.writing().is_some();
@@ -520,6 +531,10 @@ impl App {
             if self.console.open {
                 live = Raw::default();
             }
+            // Fast-forward's key and button: the port's, taken out of the
+            // game's pad before it or the pad log sees them.
+            let key_down = self.fast.config.key.is_some_and(|k| self.keyboard.holds(k));
+            self.fast.see(key_down, &mut live);
             // The quit prompt stops the game under it.
             if self.quit.is_some() {
                 self.draw(&mut undrawn);
@@ -603,8 +618,13 @@ impl App {
             }
         }
         self.draw(&mut undrawn);
-        if steps == MAX_CATCH_UP {
-            self.vblanks = self.vblanks.min(rate);
+        // The sound kept in step with the frames run.
+        let pace = self.fast.sound(speed, f64::from(steps) * rate, elapsed.as_secs_f64() * fast::VBLANK_HZ);
+        if pace != self.sound_pace
+            && let Some(a) = &self.audio
+        {
+            a.set_pace(pace);
+            self.sound_pace = pace;
         }
         if steps > 0
             && let Some(w) = &self.win
@@ -697,6 +717,7 @@ impl App {
     }
 
     fn present(&mut self) {
+        let speed = self.fast_speed();
         let (Some(gs), Some(w)) = (&self.gs, &mut self.win) else { return };
         let frame = match w.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
@@ -712,6 +733,8 @@ impl App {
         // (MAGH 4), and a line of the interlaced frame a row of the 448.
         let (dx, dy) = self.display_offset;
         let crtc = Pcrtc { offset: [dx as f32 / 5.0, dy as f32], deflicker: self.screen.deflicker };
+        // Fast-forward's corner mark, when the console is not over it.
+        let overlay = overlay.or_else(|| fast::mark(self.console.fonts()?, w.config.width, w.config.height, speed?));
         let commands = w.presenter.present(gs, &view, w.config.width, w.config.height, crtc, overlay.as_ref());
         gs.queue().submit([commands]);
         w.window.pre_present_notify();
@@ -1342,6 +1365,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let mut webp_from = 0u32;
     let mut webp_quality = 80.0f32;
     let mut frames_given = false;
+    // `--fast N`: a picture every N game frames, as fast-forward shows them.
+    let mut fast_every = 1u32;
     let mut name_entry = true;
     let mut card = Some(PathBuf::from("work/memcard/slot1"));
     let mut args = args.into_iter().peekable();
@@ -1388,6 +1413,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             }
             "--replay" => replay = args.next(),
             "--every" => every = args.next().and_then(|n| n.parse().ok()),
+            "--fast" => fast_every = args.next().and_then(|n| n.parse().ok()).unwrap_or(1).max(1),
             "--quit" => quit_at = args.next().and_then(|n| n.parse().ok()),
             "--webp" => webp_out = args.next(),
             "--webp-every" => webp_every = args.next().and_then(|n| n.parse().ok()).unwrap_or(1).max(1),
@@ -1421,12 +1447,15 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                     piney_data::home::build().map_or_else(|| "none".into(), |d| d.display().to_string())
                 );
                 println!(
-                    "piney-game [--iso PATH] [--mode MODE] --shot OUT.png [--frames N] [--press F[-G]:BUTTON,... | --replay FILE] [--every N]"
+                    "piney-game [--iso PATH] [--mode MODE] --shot OUT.png [--frames N] [--press F[-G]:BUTTON,... | --replay FILE] [--every N] [--fast N]"
                 );
                 println!(
                     "--pad-log FILE: every frame's pad into FILE, the card as it was into FILE.card; --replay FILE: those pads again from a copy of that card (FILE.card-replay), then the live pad"
                 );
                 println!("--every N: with --shot, a picture every N frames too (OUT-FRAME.png)");
+                println!(
+                    "--fast N: with --shot, the game drawn only every N frames, as fast-forward shows it (the frames are the same; the pictures asked for are drawn)"
+                );
                 println!("--quit N: with --shot, Escape's quit prompt opened at frame N (the game stops under it)");
                 println!(
                     "--webp OUT.webp [--webp-from F] [--webp-every N] [--webp-quality Q]: the frames from F on (every Nth, lossy at Q, 80) as one animated WebP; runs headless like --shot (--shot OUT.webp does the same); a loose stream with no --frames records once through"
@@ -1728,6 +1757,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             *since = 0;
         };
         let mut ran = 0u32;
+        // Under `--fast`, the frames not shown, drawn only when a later
+        // one reads them (as the window's fast-forward).
+        let mut undrawn = catch_up::CatchUp::default();
         for f in 0..frames {
             // The console's commands once the mode has run a frame.
             if f == 1
@@ -1806,9 +1838,21 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             let events = mode.take_events();
             let boot_path = boot_request(&events);
             handle(events, None);
-            // Every frame, as the window draws them.
-            gs.set_overlay(mode.archive());
-            gs.render(&frame);
+            // Every frame, as the window draws them; under `--fast` the
+            // shown ones and those a picture is asked of.
+            let asked = every.is_some_and(|n| n > 0 && (f + 1) % n == 0)
+                || webp_out.is_some() && f >= webp_from && (f - webp_from).is_multiple_of(webp_every);
+            let shown = (f + 1).is_multiple_of(fast_every) || f + 1 == frames;
+            undrawn.stepped(frame, mode.archive(), |fr, overlay| {
+                gs.set_overlay(overlay);
+                gs.render(fr);
+            });
+            if shown || asked || prompt.is_some() || boot_path.is_some() {
+                undrawn.draw(|fr, overlay| {
+                    gs.set_overlay(overlay);
+                    gs.render(fr);
+                });
+            }
             // The prompt opened this frame: this picture held under it.
             if let Some(q) = prompt.as_mut() {
                 let (w, h) = gs.target_size();
@@ -1842,6 +1886,10 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 }
             }
         }
+        undrawn.draw(|fr, overlay| {
+            gs.set_overlay(overlay);
+            gs.render(fr);
+        });
         let full = |p: &str| std::fs::canonicalize(p).map_or_else(|_| p.to_string(), |a| a.display().to_string());
         if !out.is_empty() {
             let (w, h) = gs.target_size();
@@ -1881,6 +1929,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let audio = if mute { None } else { open_audio(&iso) };
     let bindings = settings::keys::bindings(&run);
     let (tuning, mouse_camera) = (settings::tuning::tuning(&run), settings::tuning::mouse(&run));
+    let fast = fast::FastForward::new(fast::Config::of(&run));
     let mut app = App {
         mode,
         display_offset: (0, 0),
@@ -1903,7 +1952,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         pointer_held: false,
         pad: Pad::default(),
         last: Instant::now(),
-        vblanks: 0.0,
+        pace: fast::Pace::default(),
+        fast,
+        sound_pace: piney_audio::Pace::Normal,
         audio,
         record,
         replay,

@@ -245,10 +245,7 @@ impl Launcher {
                 }
                 Ok(())
             }
-            Target::Setting(k) => match step {
-                Some(up) => self.options.step(k, up),
-                None => self.options.cycle(k),
-            },
+            Target::Setting(k) => self.options.change(k, step),
             _ => Ok(()),
         };
         if let Err(e) = written {
@@ -778,5 +775,49 @@ mod tests {
         assert_eq!(section_at(&heads, view, None), Some(Group::Game(Section::Gameplay)));
         // One jumped to but out of sight: the top's.
         assert_eq!(section_at(&heads, view, Some(DISPLAY)), Some(Group::Game(Section::Gameplay)));
+    }
+
+    /// Fast-forward's rows close Controls, worked as the page works them by
+    /// the pad: Left and Right step the speed and the button, A switches
+    /// hold and toggle, A on the key row and then a key puts it there (the
+    /// key Cross had: Cross takes Space); the file reads back so.
+    #[test]
+    fn fast_forward_by_the_pad() {
+        use Key::{
+            FastForwardButton as Button, FastForwardKey as FfKey, FastForwardMode as Mode, FastForwardSpeed as Speed,
+        };
+        let rows: Vec<Key> = Section::Controls.settings().map(|s| s.key).collect();
+        assert!(rows.ends_with(&[Mode, Speed, FfKey, Button]), "{rows:?}");
+        for k in [Mode, Speed, Button] {
+            assert!(steps(Target::Setting(k)) && !is_key(k), "{k:?} steps by Left and Right");
+        }
+        assert!(is_key(FfKey) && !steps(Target::Setting(FfKey)), "a key is pressed, not stepped");
+        let dir = std::env::current_exe().unwrap().with_file_name("piney-launcher-fast-forward-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut o = crate::options::Options::load(dir.join("settings.toml"));
+        let shown = |o: &crate::options::Options, k: Key| k.setting().show(o.get(k));
+        assert_eq!([Mode, Speed, FfKey, Button].map(|k| shown(&o, k)), ["Hold", "3x", "Space", "R3"], "the defaults");
+        // Right, Right on the speed: 4x, then Max; a third stays at Max.
+        for want in ["4x", "Max", "Max"] {
+            o.change(Speed, Some(true)).unwrap();
+            assert_eq!(shown(&o, Speed), want);
+        }
+        o.change(Speed, Some(false)).unwrap();
+        assert_eq!(shown(&o, Speed), "4x");
+        // A on the mode: Toggle; Left on the button: L3, then None.
+        o.change(Mode, None).unwrap();
+        o.change(Button, Some(false)).unwrap();
+        assert_eq!(shown(&o, Button), "L3");
+        o.change(Button, Some(false)).unwrap();
+        // A on the key row waits; Enter pressed is put there, Cross's.
+        let (enter, space) = (Keycap::parse("enter").flatten(), Keycap::parse("space").flatten());
+        assert_eq!(o.bind(FfKey, enter).unwrap(), Some((Key::KeyCross, space)));
+        let back = crate::options::Options::load(dir.join("settings.toml"));
+        assert_eq!(
+            [Mode, Speed, FfKey, Button, Key::KeyCross].map(|k| back.get(k)),
+            [Value::Int(1), Value::Int(4), Value::Key(enter), Value::Int(0), Value::Key(space)]
+        );
+        assert!(!back.is_default(Section::Controls));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

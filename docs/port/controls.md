@@ -2,8 +2,8 @@
 title: piney-controls, the host's controls as the PS2 pad
 status: partial
 volumes: all
-covers: crates/piney-controls (pads: Pads, the HID descriptor parser and layout, the HID reader, the XInput reader, the mapping lines, the guard, the merge, the PS2 bytes; keyboard: Keycap, Bindings, Keyboard, winit's events; read, button, Rumble; tuning; mouse), piney_game::settings::tuning, piney_game::settings::keys, piney_launcher::nav::Pads
-worklog: 630, 631, 632, 633, 635, 636, 638
+covers: crates/piney-controls (pads: Pads, the HID descriptor parser and layout, the HID reader, the XInput reader, the mapping lines, the guard, the merge, the PS2 bytes; keyboard: Keycap, Bindings, Keyboard, winit's events; read, button, Rumble; tuning; mouse), piney_game::settings::tuning, piney_game::settings::keys, piney_launcher::nav::Pads, piney_game::fast (fast-forward), piney_audio::Pace
+worklog: 630, 631, 632, 633, 635, 636, 638, 644
 ---
 
 # piney-controls, the host's controls as the PS2 pad
@@ -280,6 +280,82 @@ each frame, so focus loss, F1, the backquote and Escape always give the
 pointer back, and the camera's push is dropped when it does. Mouse
 buttons stay unbound. The launcher reads the pads without the tuning:
 its pages want the pad as it is.
+
+## Fast-forward
+
+Not the game's: `piney_game::fast`. While it is on, the window runs
+several of the game's frames for each picture it shows. A frame is the
+frame it is at normal speed; only how many a redraw runs changes, so the
+game stays bit-exact.
+
+**The frames a redraw runs** (`fast::Pace::due`): at normal speed the
+vertical blanks since the last redraw (59.94 a second) pay for a frame
+every `frameRate` blanks, at most four (`MAX_CATCH_UP`), as before. At
+2x, 3x or 4x the blanks count that many times over, at most `4 x N`; at
+the cap what is still owed drops to one frame's worth, so a stall never
+runs the game fast afterwards. Max runs one frame, then more until 12 ms
+of the redraw are gone, and owes nothing after it: the window keeps
+answering whatever the game's frames cost.
+
+**Each frame** reads the pad (`piney_controls::read`, the gamepads polled
+again), goes into the pad log as its own line, steps the mode, and hands
+its events on: the rumble, the display offset, and every sound event to
+the engine with its `Audio::frame`. Only the last frame of a redraw is
+drawn, and a frame before it when the next one samples its picture
+(`catch_up::CatchUp`, `Frame::reads_previous`): the GS is stateless from
+frame to frame otherwise (each frame's uploads are sent again). So a pad
+log made while fast-forwarding replays at normal speed as the same game,
+and `--replay` of any log can be fast-forwarded.
+
+**The sound** (`piney_audio::Pace`): the engine renders on the output's
+own clock, so while the game runs N frames a picture the mixer renders N
+of the engine's samples for each one it plays, and the engine keeps in
+step with the game's frames (a cutscene's queued samples, a voice line
+against its window, a fade's length). At 2x to 4x each N samples are
+averaged into one and played: the game's sound at that speed and pitch,
+never stalled. Max is silent, its engine kept near the game's measured
+pace (smoothed, at most 8x: the output's thread renders it). No event is
+dropped at any speed. Movies (PSS) run as everything else: their frames
+decode N to a picture and their sound comes N times as fast; their own
+skip is unchanged.
+
+**The controls**: a keyboard key (`fast_forward_key`, Space) and a pad
+button (`fast_forward_button`, R3; L3 or none on the page), held
+(`fast_forward_mode` 0) or pressed to switch on and off (1). Tab, a
+common fast-forward key, is Start here (worklog 636). The game never reads L3 or R3 (no part of
+the port tests either bit); the button chosen is taken out of the pad the
+game and the pad log see all the same, so the game cannot tell. On the
+keyboard R3 is also V, so V fast-forwards too while R3 is the button.
+The key is one of the Kind::Key rows: binding it on the page swaps with a
+pad button's key, and a player's own key on Space leaves its default
+none. Fast-forward stands still while the console (F1) or the quit prompt
+(Escape) is open. The four settings are live (the console's
+`fast_forward_speed 4`, say).
+
+**The mark**: `>> 2x`, `>> 3x`, `>> 4x` or `>> max` in the game's ASCII
+font on a dark box in the window's top right corner, drawn by the
+presenter as an overlay (as the console is), never into the game's frame;
+the console's band, when open, takes its place.
+
+**Headless**: `--shot ... --fast N` runs the same frames and draws only
+every Nth (the pictures asked for by `--every`, `--webp` and the last one
+too), so a scripted run can be checked against fast-forward's pictures.
+
+**Tests** (`fast::tests`): the frames each redraw runs at each speed; hold,
+toggle and the button taken; the settings' defaults; the sound's pace.
+With Infection's disc and tables (else they return early):
+`fast_forward_is_the_same_game` runs event 3's start in area 14's field
+for 360 frames at one a redraw and again at 2x, 3x, 4x and in Max's
+uneven runs, the pad walking Kite and holding R3 at times, and finds every
+frame's title, draw list, events and save the same, and every picture
+shown the normal run's picture of that frame (a run with the pad let go
+parts from it at frame 153, so the pad counts; event 11's start in Mac
+Anu plays its scene for over 2000 frames whatever the pad does);
+`a_fast_recording_replays_without_it` records 360 frames at 3x and in
+Max's runs, replays the pad log at one a redraw and finds the same frames
+and last picture. piney-audio's `fast_sound_keeps_in_step_with_the_game`
+holds the engine after a fast stretch to a normal render of N times the
+samples, and the played samples to their means.
 
 ## The log
 

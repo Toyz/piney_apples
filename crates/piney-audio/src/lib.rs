@@ -347,22 +347,63 @@ pub struct Mixer {
     /// The port's own sounds, made at the first hold and kept.
     aside: Option<Aside>,
     se_bank: Arc<Bank>,
+    /// The game's speed against the clock (the port's fast-forward).
+    pace: Pace,
+    /// The engine's samples for one output buffer while fast.
+    fast: Vec<i16>,
+}
+
+/// How fast the game runs against the clock, and so its sound: the
+/// engine renders `times` samples for each one played, so it keeps in
+/// step with the game's frames (a cutscene's queued samples, a voice line
+/// against its window). Played, each `times` are averaged into one: the
+/// sound at that speed and pitch, never stalled; or not played at all.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pace {
+    #[default]
+    Normal,
+    Fast {
+        times: u32,
+        heard: bool,
+    },
 }
 
 impl Mixer {
     fn new(se_bank: Bank, tables: &'static Tables) -> Mixer {
         let se_bank = Arc::new(se_bank);
-        Mixer { engine: Engine::new(se_bank.clone(), tables), holds: 0, aside: None, se_bank }
+        Mixer {
+            engine: Engine::new(se_bank.clone(), tables),
+            holds: 0,
+            aside: None,
+            se_bank,
+            pace: Pace::Normal,
+            fast: Vec::new(),
+        }
     }
 
-    /// Fill `out` with interleaved 48 kHz stereo: the game's sound, or
-    /// silence while it is held, with the port's own sounds mixed over it
-    /// until they have died away.
+    /// Fill `out` with interleaved 48 kHz stereo: the game's sound at its
+    /// [`Pace`], or silence while it is held, with the port's own sounds
+    /// mixed over it until they have died away.
     pub fn render(&mut self, out: &mut [i16]) {
-        if self.holds == 0 {
-            self.engine.render(out);
-        } else {
-            out.fill(0);
+        match (self.holds, self.pace) {
+            (0, Pace::Normal) => self.engine.render(out),
+            (0, Pace::Fast { times, heard }) => {
+                let times = times.max(1) as usize;
+                self.fast.resize(out.len() * times, 0);
+                self.engine.render(&mut self.fast);
+                if heard {
+                    for (frame, run) in out.as_chunks_mut::<2>().0.iter_mut().zip(self.fast.chunks(2 * times)) {
+                        let mean = |side: usize| {
+                            let sum: i32 = run.iter().skip(side).step_by(2).map(|&x| i32::from(x)).sum();
+                            (sum / times as i32) as i16
+                        };
+                        *frame = [mean(0), mean(1)];
+                    }
+                } else {
+                    out.fill(0);
+                }
+            }
+            _ => out.fill(0),
         }
         if let Some(a) = self.aside.as_mut().filter(|a| a.sounding()) {
             a.mix(out);
@@ -582,6 +623,11 @@ impl Audio {
     /// Whether the game's sound is held now ([`Audio::hold`]).
     pub fn held(&self) -> bool {
         lock(&self.mixer).held()
+    }
+
+    /// The game's speed against the clock from now on ([`Pace`]).
+    pub fn set_pace(&self, pace: Pace) {
+        lock(&self.mixer).pace = pace;
     }
 
     fn run(&self, f: impl FnOnce(&mut Driver, &Tables, &mut Vec<Command>)) {

@@ -49,6 +49,12 @@ impl Keyboard {
         k.is_some_and(|k| self.held.values().any(|&h| h == k))
     }
 
+    /// Whether `k` is held: a key of the port's own (fast-forward's), not
+    /// one of the pad's.
+    pub fn holds(&self, k: Keycap) -> bool {
+        self.down(Some(k))
+    }
+
     pub fn buttons(&self) -> Buttons {
         self.binds.buttons.iter().filter(|(k, _)| self.down(*k)).fold(Buttons::NONE, |b, &(_, bits)| b | bits)
     }

@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644
 ---
 
 # piney-apples, the player's launcher
@@ -438,6 +438,10 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `left_stick_deadzone`, `right_stick_deadzone` | Controls | 0 to 0.5 by 0.05 | 0 | |
 | `mouse_camera`, `mouse_invert_y` | Controls | `true` or `false` | false | |
 | `mouse_sensitivity` | Controls | 0.1 to 4 by 0.1 | 1 | |
+| `fast_forward_mode` | Controls | 0 hold, 1 toggle | 0 | |
+| `fast_forward_speed` | Controls | 2, 3, 4 (frames a picture), 0 Max | 3 | |
+| `fast_forward_key` | Controls | a key, or `none` | `space` | |
+| `fast_forward_button` | Controls | 0 none, 512 L3, 1024 R3 (the pad's bits) | 1024 | |
 | `message_window` | Gameplay | 1 on, 0 off (the Movie Text option) | 1 | |
 | `data_drain_movie` | Gameplay | 1 on, 0 off | 1 | |
 | `map_mode` | Gameplay | the towns' map: 0 shown, 1 hidden | 0 | |
@@ -485,8 +489,8 @@ closes (`window_width` and `window_height`, when the player resized it out
 of fullscreen and not maximised), and the launcher's Settings page. A flag
 gives its setting a value for that run only, over the file's, and is
 never written back; so do the console's commands (`fullscreen`,
-`render_scale`, `hud_scale`, `vsync`, `fps_cap`, `deflicker`, each
-refusing a value out of range, and `settings`, which lists every setting
+`render_scale`, `hud_scale`, `vsync`, `fps_cap`, `deflicker`, the four
+`fast_forward_*`, each refusing a value out of range, and `settings`, which lists every setting
 as the run has it). `--voice` goes through the game's voice override,
 over the save's own as well. A headless run (`--shot`, `--webp`) reads no
 file: the defaults, under its flags.
@@ -652,6 +656,17 @@ bar, is open. The picture keeps its 4:3 shape in any window (piney-gs's
 presenter, black bars on the long sides). Escape still opens the quit
 prompt and does not leave fullscreen; the close button and the console
 work as in a window.
+
+**Fast-forward** (Space held, or the pad's R3, by default) runs 2, 3 or 4
+of the game's frames for each picture, or as many as 12 ms a picture
+holds (Max), and draws `>> 3x` (or `>> max`) in the window's top right
+corner. Every frame is the frame it is at normal speed: it reads the pad,
+goes into the pad log and hands its sound on; only how many run a picture
+changes, and only the last is drawn. The sound is heard at that speed
+(higher, every sample made), Max's not at all. Fast-forward stands still
+while the console or the quit prompt is open.
+[controls.md](controls.md#fast-forward) has the details; the four
+`fast_forward_*` rows are on the Settings page's Controls.
 
 **The save folder** is the memory card the game plays with, passed as
 `--card` to every game the launcher starts. By default it is

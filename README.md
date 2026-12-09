@@ -163,6 +163,7 @@ In the game:
 | Start / Select | Tab / Backspace | Options / Create (or Start / Back) |
 | left stick | (none) | left stick |
 | right stick (camera) | I / J / K / L | right stick |
+| fast-forward (not the game's) | Space (held) | R3 (held) |
 
 **Keys** can be changed on the launcher's **Settings** page, **Keyboard**:
 every button and both sticks' four directions, each with its key and a
@@ -185,6 +186,17 @@ its own sensitivity and an invert option; the pointer is held and hidden
 while the game has the window, and let go for the console, the quit
 prompt (Escape) or another window. At their defaults these change
 nothing.
+
+**Fast-forward**: hold Space, or press the right stick in and hold it, and
+the game runs 3 times as fast (`>> 3x` in the corner) for grinding,
+walking and long talks. It is the game as it always plays, only more of
+its frames for each one shown: nothing about how it plays changes, and a
+pad log made while fast-forwarding replays the same at normal speed. The
+sound comes at that speed. **Settings**, **Controls** sets it to toggle
+(a press turns it on, the next off), the speed (2x, 3x, 4x, or Max, as
+fast as your computer goes, silent), the key and the pad button (R3, L3
+or none; the game never uses the stick clicks). It waits while the
+console or the quit prompt is open.
 
 **Fullscreen**: F11 or Alt+Enter switches the game between a window and
 the whole screen (borderless, on the screen the window is on). The picture
