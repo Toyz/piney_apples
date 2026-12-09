@@ -520,7 +520,7 @@ fn slot_volume(len: usize, hint: Option<Volume>) -> Result<Volume, String> {
 /// The index record `ccSaveSys`'s save writes for a slot file's bytes
 /// (`SaveDataInfo`: used, level, clear and parody flags, the player's
 /// name, the sum of the file's bytes, the play time).
-fn slot_record(bytes: &[u8]) -> Result<[u8; INFO_SIZE], String> {
+pub fn slot_record(bytes: &[u8]) -> Result<[u8; INFO_SIZE], String> {
     let save = piney_data::save::SaveData::from_bytes(bytes).map_err(|e| e.to_string())?;
     let mut name = [0u8; 18];
     let b = save.bytes();
@@ -806,9 +806,130 @@ pub fn import_moves(src: &Path, card: &Path, take: Take, moves: &[Move]) -> Resu
     Ok(Imported { brought, backup: backup.is_dir().then_some(backup) })
 }
 
+/// The 16-bit sum of a slot file's bytes, as its index record keeps it.
+fn byte_sum(bytes: &[u8]) -> u16 {
+    bytes.iter().fold(0u16, |s, &c| s.wrapping_add(u16::from(c)))
+}
+
+/// Slot `slot` (0-11) of part `part` on the card directory `card`, read to
+/// be edited: the slot file as it is, when the index marks it used and its
+/// sum is the one the load checks (over the part's size, or over a longer
+/// Infection file whole, as `ccSaveSys`'s load in `savesys` takes it).
+pub fn read_save(card: &Path, part: Volume, slot: usize) -> Result<Vec<u8>, String> {
+    let name = format!("{} slot {}", part.name(), slot + 1);
+    let rec = record(&card_index(card, part), slot).ok_or_else(|| format!("{name} is empty"))?;
+    let path = card.join(own_dir_name(part)).join(slot_file_name(slot));
+    let bytes = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let size = slot_size(part);
+    if bytes.len() < size {
+        return Err(format!("{name}'s file is {:#x} bytes, not a save of {}", bytes.len(), part.name()));
+    }
+    let full = piney_data::save::FULL;
+    let sums = byte_sum(&bytes[..size]) == rec.sum || (bytes.len() >= full && byte_sum(&bytes[..full]) == rec.sum);
+    if !sums {
+        return Err(format!("{name} does not load in the game: its bytes do not match its index record's sum"));
+    }
+    Ok(bytes)
+}
+
+/// What [`rewrite_slot`] wrote: the slot's new index record, and the
+/// `backup-<secs>` folder holding the slot file and the index as they were.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Rewritten {
+    pub record: SaveDataInfo,
+    pub backup: PathBuf,
+}
+
+/// An edited save written back into slot `slot` of part `part`: the slot
+/// file and the index first copied to a `backup-<secs>` beside the card,
+/// then the slot written and its index record rebuilt from the new bytes
+/// ([`slot_record`]), so the load screens show its new name, level and play
+/// time and the load's sum check passes. The other records are kept.
+pub fn rewrite_slot(card: &Path, part: Volume, slot: usize, bytes: &[u8]) -> Result<Rewritten, String> {
+    let err = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    if slot >= INFO_COUNT {
+        return Err(format!("{} has no slot {}", part.name(), slot + 1));
+    }
+    let rec = slot_record(bytes)?;
+    let dir_name = own_dir_name(part);
+    let dir = card.join(dir_name);
+    let (slot_path, index_path) = (dir.join(slot_file_name(slot)), dir.join(dir_name));
+    let mut index = fs::read(&index_path).map_err(|e| err(&index_path, e))?;
+    index.resize(INDEX_SIZE, 0);
+    let backup = backup_beside(card);
+    let kept = backup.join(dir_name);
+    fs::create_dir_all(&kept).map_err(|e| err(&kept, e))?;
+    for p in [&slot_path, &index_path] {
+        let to = kept.join(p.file_name().unwrap_or_default());
+        fs::copy(p, &to).map_err(|e| err(p, e))?;
+    }
+    fs::write(&slot_path, bytes).map_err(|e| err(&slot_path, e))?;
+    index[slot * INFO_SIZE..(slot + 1) * INFO_SIZE].copy_from_slice(&rec);
+    fs::write(&index_path, &index).map_err(|e| err(&index_path, e))?;
+    Ok(Rewritten { record: SaveDataInfo::from_bytes(&rec), backup })
+}
+
+/// Slot `slot` of part `part` put back as [`rewrite_slot`] found it, from
+/// its `backup` folder: the slot file and the slot's index record as they
+/// were; the other records as they are now.
+pub fn restore_slot(card: &Path, part: Volume, slot: usize, backup: &Path) -> Result<SaveDataInfo, String> {
+    let err = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    let dir_name = own_dir_name(part);
+    let (kept, dir) = (backup.join(dir_name), card.join(dir_name));
+    let old_slot = kept.join(slot_file_name(slot));
+    let bytes = fs::read(&old_slot).map_err(|e| err(&old_slot, e))?;
+    let old_index = fs::read(kept.join(dir_name)).map_err(|e| err(&kept.join(dir_name), e))?;
+    let old = old_index
+        .get(slot * INFO_SIZE..(slot + 1) * INFO_SIZE)
+        .ok_or_else(|| format!("{}: the backup's index is short", backup.display()))?;
+    let index_path = dir.join(dir_name);
+    let mut index = fs::read(&index_path).map_err(|e| err(&index_path, e))?;
+    index.resize(INDEX_SIZE, 0);
+    let slot_path = dir.join(slot_file_name(slot));
+    fs::write(&slot_path, &bytes).map_err(|e| err(&slot_path, e))?;
+    index[slot * INFO_SIZE..(slot + 1) * INFO_SIZE].copy_from_slice(old);
+    fs::write(&index_path, &index).map_err(|e| err(&index_path, e))?;
+    Ok(SaveDataInfo::from_bytes(old))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An edited slot written back: the slot and the index kept in a
+    /// backup first, the slot's record rebuilt from the new bytes (the
+    /// game's index check passes), the other records kept; a Revert puts
+    /// the slot and its record back. A slot whose sum is wrong is not read.
+    #[test]
+    fn an_edited_slot_is_written_with_its_record() {
+        if !tables(&[Volume::Inf]) {
+            return;
+        }
+        let root = scratch("piney-rewrite");
+        let card = root.join("memcard").join("slot1");
+        let dir = own_dir_name(Volume::Inf);
+        let (kite, mia) = (inf_save("Kite", 34, 60), inf_save("Mia", 12, 60));
+        inf_dir(&card.join(dir), &[(0, &kite), (4, &mia)]);
+        let index_before = fs::read(card.join(dir).join(dir)).unwrap();
+        assert_eq!(read_save(&card, Volume::Inf, 0).unwrap(), kite);
+        assert!(read_save(&card, Volume::Inf, 1).unwrap_err().ends_with("is empty"));
+        let edited = inf_save("Haseo", 99, 7200);
+        let done = rewrite_slot(&card, Volume::Inf, 0, &edited).unwrap();
+        assert_eq!(done.record, SaveDataInfo::from_bytes(&slot_record(&edited).unwrap()));
+        assert_eq!(fs::read(done.backup.join(dir).join("dhdata01")).unwrap(), kite);
+        assert_eq!(fs::read(done.backup.join(dir).join(dir)).unwrap(), index_before);
+        assert_eq!(read_save(&card, Volume::Inf, 0).unwrap(), edited);
+        let index: [u8; INDEX_SIZE] = fs::read(card.join(dir).join(dir)).unwrap().try_into().unwrap();
+        assert!(crate::savesys::check_right_info(&index));
+        assert_eq!(index[INFO_SIZE..], index_before[INFO_SIZE..], "the other records kept");
+        assert_eq!(slots(&card, Volume::Inf)[0].map(|r| named(&r)), Some("Haseo (level 99)".into()));
+        assert_eq!(named(&restore_slot(&card, Volume::Inf, 0, &done.backup).unwrap()), "Kite (level 34)");
+        assert_eq!(fs::read(card.join(dir).join(dir)).unwrap(), index_before);
+        assert_eq!(read_save(&card, Volume::Inf, 0).unwrap(), kite);
+        fs::write(card.join(dir).join("dhdata05"), inf_save("Mia", 13, 60)).unwrap();
+        assert!(read_save(&card, Volume::Inf, 4).unwrap_err().contains("sum"));
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn port_state_codes_round_trip() {

@@ -21,6 +21,7 @@ mod nav;
 mod options;
 mod pcsx2;
 mod report;
+mod save_edit;
 mod theme;
 mod update;
 

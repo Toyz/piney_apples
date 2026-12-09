@@ -9,7 +9,9 @@
 
 use crate::{Error, Result};
 
+mod fields;
 mod init;
+pub use fields::{BAG_SLOTS, Held, KEY_ITEMS, NAME_FIELD, STORAGE_SLOTS, Stock, WORD_BITS};
 pub use init::{ASSIGN_PAD_DEFAULT, InitText, MAX_WAVE_NUM, ORIGINAL_WALL_1, SoundLevels};
 
 /// `sizeof(ccSaveData)`: the constructor's clear loop bound, and Infection's
@@ -229,6 +231,8 @@ pub mod offset {
     pub const HY_ITEM: usize = 0x685d;
     /// `drainCount` then five more shorts to `circleCompleteDungeonCount`.
     pub const DRAIN_COUNT: usize = 0x685e;
+    /// `drainEvolution`: the bracelet's stage (0-11).
+    pub const DRAIN_EVOLUTION: usize = 0x6860;
     pub const PC_TRADE_COUNT: usize = 0x686a;
     pub const ENEMY_KILL_COUNT: usize = 0x68b7;
     /// `short enemyKillArea[313][4]`.

@@ -270,7 +270,7 @@ pub(super) fn result_text(source: &Path, done: &Imported) -> String {
 }
 
 /// A play time (1/60 s) as hours, minutes and seconds.
-pub(super) fn time_text(playtime: i32) -> String {
+pub(crate) fn time_text(playtime: i32) -> String {
     let s = playtime.max(0) / 60;
     format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
 }
@@ -1062,7 +1062,7 @@ fn part_heading(v: Volume, card: &str) -> AnyElement {
 }
 
 /// A save as its record says it: the name, its level and play time.
-fn save_text(info: &SaveDataInfo) -> AnyElement {
+pub(super) fn save_text(info: &SaveDataInfo) -> AnyElement {
     let name = String::from_utf8_lossy(info.name()).into_owned();
     let name = if name.trim().is_empty() { "No name".to_string() } else { name };
     div()

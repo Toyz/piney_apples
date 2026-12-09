@@ -13,10 +13,13 @@ name = "piney-apples"
 path = "src/main.rs"
 
 [dependencies]
+piney-battle = { path = "../piney-battle" }
 piney-build = { path = "../piney-build" }
 piney-codex = { path = "../piney-codex" }
 piney-data.workspace = true
+piney-event = { path = "../piney-event" }
 piney-events.workspace = true
+piney-fieldui = { path = "../piney-fieldui" }
 piney-desktop.workspace = true
 piney-game = { path = "../piney-game" }
 piney-input.workspace = true

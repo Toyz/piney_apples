@@ -4858,12 +4858,15 @@ name = "piney-launcher"
 version = "0.1.9"
 dependencies = [
  "gpui",
+ "piney-battle",
  "piney-build",
  "piney-codex",
  "piney-controls",
  "piney-data",
  "piney-desktop",
+ "piney-event",
  "piney-events",
+ "piney-fieldui",
  "piney-game",
  "piney-input",
  "pollster 1.0.1",

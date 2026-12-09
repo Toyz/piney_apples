@@ -2,15 +2,18 @@
 //! colour, with its state and one action; a Play for the game's own
 //! four-part selector when several are ready; discs added by the file
 //! picker, a drop or the on-screen finder; a newer release, when one is
-//! out), Settings (the game's settings by section, the save folder, the
+//! out), Database, Saves (a slot's save edited; [`saves`]), Settings (the game's settings by section, the save folder, the
 //! update check; [`settings_page`]) and Logs and help. It reads a running build and
 //! game on a short timer, and a gamepad or the keyboard moves a focus
 //! through it ([`crate::nav`]) as the mouse or a touch does.
 
 mod database;
 mod import;
+mod saves;
 mod settings_page;
 mod widgets;
+
+pub(crate) use import::time_text;
 
 use std::fs::File;
 use std::io::Write;
@@ -28,6 +31,7 @@ use piney_data::home::Places;
 use piney_data::volume::Volume;
 use piney_desktop::card::Take;
 use piney_game::settings::Key;
+use saves::SavePage;
 use settings_page::Group;
 
 use crate::config::{self, Config, Plan};
@@ -56,18 +60,20 @@ const LIST_PAGE: isize = 8;
 pub enum Page {
     Library,
     Database,
+    Saves,
     Settings,
     Help,
 }
 
 impl Page {
-    const ALL: [Page; 4] = [Page::Library, Page::Database, Page::Settings, Page::Help];
+    const ALL: [Page; 5] = [Page::Library, Page::Database, Page::Saves, Page::Settings, Page::Help];
 
     /// The page `--page` names.
     pub fn named(name: &str) -> Option<Page> {
         match name {
             "library" => Some(Page::Library),
             "database" => Some(Page::Database),
+            "saves" => Some(Page::Saves),
             "settings" => Some(Page::Settings),
             "help" => Some(Page::Help),
             _ => None,
@@ -78,6 +84,7 @@ impl Page {
         match self {
             Page::Library => "Library",
             Page::Database => "Database",
+            Page::Saves => "Saves",
             Page::Settings => "Settings",
             Page::Help => "Logs and help",
         }
@@ -185,6 +192,8 @@ enum Target {
     DbHere,
     DbEntry(u16),
     DbMore,
+    /// The Saves page: the pad's presses go to its own model.
+    SaveEditor,
 }
 
 /// A page's parts, top to bottom. Each is a child of the page's scroll
@@ -228,6 +237,11 @@ enum Block {
     DbHere,
     DbEntry(u16),
     DbMore,
+    /// The Saves page: the parts or the save's tabs, a slot or a row, and
+    /// the save's Back and Save.
+    SaveTop,
+    SaveRow(u16),
+    SaveFoot,
 }
 
 /// Where the focus is: the page column, a Settings section listed under
@@ -307,6 +321,8 @@ pub struct Launcher {
     finder: Option<found::List>,
     /// The save import's chooser, when open.
     importer: Option<Importer>,
+    /// The Saves page's part, slot and the save being edited.
+    save_page: SavePage,
     scroll: ScrollHandle,
     /// The Settings section last jumped to, and the page's scroll that
     /// put it at the top: it stays marked until the page moves.
@@ -392,6 +408,7 @@ impl Launcher {
             db: Database::default(),
             finder: None,
             importer: None,
+            save_page: SavePage::default(),
             scroll: ScrollHandle::new(),
             jumped: None,
             side_scroll: ScrollHandle::new(),
@@ -502,6 +519,7 @@ impl Launcher {
         }
         changed |= self.db.poll();
         changed |= self.poll_import();
+        changed |= self.save_page.poll();
         if let Some(line) = self.gpu_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.gpu = Some(line);
             self.gpu_rx = None;
@@ -522,6 +540,9 @@ impl Launcher {
         if let Some(outcome) = self.job.as_mut().and_then(BuildJob::finished) {
             let log = self.job.take().map(|j| j.log).unwrap_or_default();
             self.library.reload_build();
+            if self.page == Page::Saves {
+                self.open_saves();
+            }
             self.note(&format!("build ended: {outcome:?}"));
             self.banner = match &outcome {
                 Outcome::Done => banner(Tone::Good, "The game is ready."),
@@ -856,6 +877,10 @@ impl Launcher {
                 b.extend(banner);
                 b.extend(self.database_blocks());
             }
+            Page::Saves => {
+                b.extend(banner);
+                b.extend(self.save_blocks());
+            }
             Page::Settings => {
                 b.extend(banner);
                 b.extend(self.settings_blocks());
@@ -907,6 +932,8 @@ impl Launcher {
             | Block::DbHere
             | Block::DbEntry(_)
             | Block::DbMore => self.database_targets(b),
+            Block::SaveTop => vec![Target::SaveEditor],
+            Block::SaveRow(_) | Block::SaveFoot => vec![],
             Block::Playing | Block::Banner | Block::SettingsNote | Block::LogTail | Block::Unwritable => vec![],
         }
     }
@@ -973,8 +1000,10 @@ impl Launcher {
         self.binding = None;
         self.jumped = None;
         self.scroll.scroll_to_item(0);
-        if page == Page::Database {
-            self.open_database();
+        match page {
+            Page::Database => self.open_database(),
+            Page::Saves => self.open_saves(),
+            _ => {}
         }
     }
 
@@ -1008,6 +1037,11 @@ impl Launcher {
             if a == Action::Back {
                 self.binding = None;
             }
+            cx.notify();
+            return;
+        }
+        if self.page == Page::Saves && self.focus == Focus::On(Target::SaveEditor) && self.save_page.takes(a) {
+            self.act_in_saves(a);
             cx.notify();
             return;
         }
@@ -1199,6 +1233,7 @@ impl Launcher {
             | Target::DbHere
             | Target::DbEntry(_)
             | Target::DbMore => self.db_activate(t, cx),
+            Target::SaveEditor => {}
             Target::Repo => cx.open_url(report::REPO),
             Target::Releases => cx.open_url(report::RELEASES),
             Target::Issues => cx.open_url(report::ISSUES),
@@ -1275,6 +1310,17 @@ impl Launcher {
         }
         let m = &e.keystroke.modifiers;
         let plain = !(m.control || m.alt || m.platform || m.function);
+        let editing = self.page == Page::Saves
+            && self.focus == Focus::On(Target::SaveEditor)
+            && self.finder.is_none()
+            && self.importer.is_none()
+            && self.closing.is_none();
+        if editing && plain && self.save_page.type_key(&e.keystroke.key, e.keystroke.key_char.as_deref()) {
+            self.show_focus = true;
+            self.pad_input = false;
+            cx.notify();
+            return;
+        }
         let typing =
             self.page == Page::Database && self.finder.is_none() && self.importer.is_none() && self.closing.is_none();
         let paste = m.control && e.keystroke.key == "v";
@@ -1588,7 +1634,7 @@ impl Launcher {
                     .text_color(theme::muted_light())
                     .child("A  choose")
                     .child("B  back")
-                    .children((self.page == Page::Settings).then_some("Left / Right  change"))
+                    .children(matches!(self.page, Page::Settings | Page::Saves).then_some("Left / Right  change"))
                     .child("L1 / R1  pages")
             }))
             .child(self.repo_link(cx))
@@ -1667,6 +1713,7 @@ impl Launcher {
             | Block::DbHere
             | Block::DbEntry(_)
             | Block::DbMore => self.database_view(b, cx),
+            Block::SaveTop | Block::SaveRow(_) | Block::SaveFoot => self.save_block_view(b, cx),
         }
     }
 
@@ -2407,6 +2454,7 @@ impl Render for Launcher {
         });
         let finder = self.finder_view(cx);
         let importer = self.importer_view(cx);
+        let save_sheet = self.save_overlay(cx);
         let closing = self.closing_view(cx);
         div()
             .id("root")
@@ -2458,6 +2506,7 @@ impl Render for Launcher {
                 ),
             )
             .children(finder)
+            .children(save_sheet)
             .children(importer)
             .children(closing)
     }
@@ -2470,7 +2519,8 @@ mod tests {
     #[test]
     fn the_pages_in_turn() {
         assert_eq!(Page::Library.moved(1), Page::Database);
-        assert_eq!(Page::Database.moved(1), Page::Settings);
+        assert_eq!(Page::Database.moved(1), Page::Saves);
+        assert_eq!(Page::Saves.moved(1), Page::Settings);
         assert_eq!(Page::Help.moved(1), Page::Help);
         assert_eq!(Page::Library.moved(-1), Page::Library);
         assert_eq!(Page::Help.moved(-1), Page::Settings);

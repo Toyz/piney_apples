@@ -3,7 +3,7 @@ title: The memory card save
 status: solid
 volumes: all
 covers: INF SLUS_202.67:0x00306be0 mcDirName, 0x00306d40 mcFname, 0x00306c00 iconBinTbl, 0x001661d0 ccMcard::DataWrite, 0x001664b0 ccMcard::SaveSys, 0x00171c20 ccSaveSys::MainProccess, 0x001716e0 ccSaveSys::CheckRightInfo, 0x00174320 ccSaveData::ccSaveData, 0x001743d0 ccSaveData::Init, 0x0033eb90 timeIdolRankDefStr, 0x00180ed0 ccSound::ccSound, 0x00167940 ccThMother; INF DATA/ICON.BIN; MUT SLUS_205.62:0x00171b50 LoadInfoPrevReq, 0x00171c00 LoadDataPrevReq, 0x001767e0 ConvGame, 0x001cac50 ccStartEventConvert, 0x0017af20 the save extension, 0x00175740 ccSaveData::Init, 0x00176270 ccSaveData::NewGame, 0x00177be0 ccSaveData::InitTradeItem, 0x0017a010 the trade count setter, 0x0017a9d0 GetItemList, 0x0017aa20 GetSpcTradeList, 0x0017aba0 GetSkillList, 0x0017ac30 the talkNum setter, 0x0017aca0 the partyTime setter, 0x0017adf0 the spcPresent setter, 0x0017aec0 GetSpcParam, 0x0017b050 the extension tail clear; INF SLUS_202.67:0x00178030 ccSaveData::CheckEventEntry, 0x001780d0 ClearEventEntry; INF gcmn.prg:0x00430200 ccEntryCtrl::deleteEventEntry, 0x0040ffb0 BOOK::GetBookItem, 0x0040ddd0 BOOK::GetBook01Item, 0x005a1930 ccSpcSetOperation, 0x0053af2c ccMenuCtrl::PartyInMenu's call check; MUT SLUS_205.62:0x0017a860 the Flag Race's ranking; MUT gcmn.prg:0x0058ca90 the Rankings page
-worklog: 16, 24, 246, 338, 615, 642
+worklog: 16, 24, 246, 338, 615, 642, 643
 ---
 
 # The memory card save
@@ -111,7 +111,10 @@ ccSaveDataInfo      28 bytes, 12 of them = 336
 ```
 
 An empty record must be all zeros. A load recomputes `sum` over the slot file
-and rejects a mismatch. `CheckRightInfo` is the same code on all four volumes:
+and rejects a mismatch. That sum is the only check a slot has: the slot file
+carries no checksum of its own, so a slot changed by hand loads once its
+record's `sum` (and name, level, flags and play time) are made again from the
+new bytes ([Changing a save](#changing-a-save)). `CheckRightInfo` is the same code on all four volumes:
 level below 100, `clearFlag` below 5, `parodyFlag` below 2, play time below
 0x0CDFE5C5.
 
@@ -553,6 +556,38 @@ reads the same memory card. `piney_demo::newgame::conv_game` and
 `tools/test_save_init_rs.py`'s `ConvGameLaterVolumes` runs the game's two
 on random records of each later disc against them.
 
+## Changing a save
+
+The launcher's Saves page (`docs/port/launcher.md`, Saves) changes a slot by
+the game's own steps and keeps each value where the game keeps it. The typed
+fields are `piney_data::save`'s (`save/fields.rs`); the ranges, by where they
+come from:
+
+```
++0x0000  plName          at most 14 bytes (GAME_MAX) and a NUL in 24, each byte
+                         on the name entry's English grid; CheckName's refused
+                         names (lowercased, spaces dropped) refused
++0x8400  playTime        0 .. 0x0CDFE5C4 (CheckRightInfo)
++0x842a  clearFlag       the part's number, or one below (ccStartEvent adds
+                         volumeNum - 1 to a new game's); 0..4 (CheckRightInfo)
++0x6771  plcol           0 or 1; the event op data_drain sets 1 and gives Kite
+                         skill 2 (Data Drain)
++0x685e  drainCount      0..10000 (DataDrainMenu stops it there)
++0x6860  drainEvolution  derived from drainCount at the next drain; not changed
++0x0cfc  impItemList     320 counts, 0..99 (AddItem)
++0x0b70  plItemList      99 entries; +0x7488 spcParam's itemList 40 each:
+                         counts 0..99, kept in AddItem's category order
++0x2220  partyMemberFlag and +0x222c partyMemberExp: a member's bit in both
++0x2234  townMoveFlag    a bit per town, Mac Anu's always set
++0x523c  wordList        a bit per keyword id (15 words)
+spcParam                 level 1..99 by ccSetLevelParam (HP, SP and the
+                         16 stats with it), exp 0..999 and 0 at level 99,
+                         gold 0..9,999,999, maxHP 1..9999, maxSP 1..999,
+                         stats 0..999, friendship 0..250/500/750/1000 by part
+```
+
 ## Unknown
 
-None.
+- Whether the game itself ever reads a key item count above 1 for the virus
+  cores and other single key items, or only tests it against 0: the editor
+  allows 0..99 as `AddItem` does.

@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-642 entries: audio 52, battle 173, build 40, content 6, decomp 39, disc 6, engine 55, format 18, iop 3, render 139, save 21, script 65, test 280, tooling 74, ui 127, video 20, volumes 117, world 198. 192 entries still have open questions - [listed below](#still-open).
+643 entries: audio 52, battle 173, build 40, content 6, decomp 39, disc 6, engine 55, format 18, iop 3, render 139, save 22, script 65, test 280, tooling 74, ui 128, video 20, volumes 117, world 198. 193 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -654,9 +654,11 @@ The [reference](docs/README.md) says what is true now.
 | 640 | [The reference's Spring of Myst, the items events give, story PCs where they stand, Data Drain as a table of the enemies met, and the servers by their towns](worklog/0640-the-reference-s-spring-of-myst-the-items-events-give-story.md) | 2026-12-06 | ui, content, volumes |
 | 641 | [PCSX2 saves are imported from the launcher: Import saves on each Library row and beside Play, Import from PCSX2 in Settings, one chooser of the cards found](worklog/0641-pcsx2-saves-are-imported-from-the-launcher-import-saves-on.md) | 2026-12-06 | ui, save |
 | 642 | [PCSX2 saves are imported by slot: the chooser shows a card's saves beside the port's twelve slots, the player picks which come and where, only the slots written over are backed up](worklog/0642-pcsx2-saves-are-imported-by-slot-the-chooser-shows-a-card-s.md) | 2026-12-09 | save, ui, tooling |
+| 643 | [The launcher's Saves page edits a slot's save: the parts' names, each value held to the game's own range and changed by the game's own steps, the changes listed before writing, a backup and Revert](worklog/0643-the-launcher-s-saves-page-edits-a-slot-s-save-the-parts.md) | 2026-12-09 | save, ui |
 
 ## Still open
 
+- [643. The launcher's Saves page edits a slot's save: the parts' names, each value held to the game's own range and changed by the game's own steps, the changes listed before writing, a backup and Revert](worklog/0643-the-launcher-s-saves-page-edits-a-slot-s-save-the-parts.md) - Which drainCount values move drainEvolution, and does anything but DataDrainMenu recompute it (the editor changes...
 - [642. PCSX2 saves are imported by slot: the chooser shows a card's saves beside the port's twelve slots, the player picks which come and where, only the slots written over are backed up](worklog/0642-pcsx2-saves-are-imported-by-slot-the-chooser-shows-a-card-s.md) - The chooser was driven by keys and clicks in a nested session and by the tests' presses, not by a real pad in Game...
 - [641. PCSX2 saves are imported from the launcher: Import saves on each Library row and beside Play, Import from PCSX2 in Settings, one chooser of the cards found](worklog/0641-pcsx2-saves-are-imported-from-the-launcher-import-saves-on.md) - A real PCSX2 on Windows (installed, OneDrive-moved Documents, portable), the Flatpak and macOS have not been seen: the...
 - [640. The reference's Spring of Myst, the items events give, story PCs where they stand, Data Drain as a table of the enemies met, and the servers by their towns](worklog/0640-the-reference-s-spring-of-myst-the-items-events-give-story.md) (2 questions) - why the corrupted rows are named as they are (EUCX1/EUCX2's "Maga*umk\ro"): the bytes are the table's own and the font...

@@ -294,6 +294,18 @@ leaves it "unused"; the import writes that entry for it. A later part's
 slot file is imported from that part's Import saves (its size does not
 say which part it is).
 
+The **Saves** page edits a save. Pick a built part and one of its used
+slots: the save opens by section (the player's name, play time, gold and
+Kite's bracelet; each party member's level, stats and equipment; the bags,
+the storage and the key items; member addresses, Other Servers and
+keywords). Every value is picked from the game's own names and held to
+the range the game itself keeps, and a level, a piece of equipment or an
+item changes as the game changes it (a level up's stats, a weapon's
+skills). Nothing is written until **Save** lists the changes and you
+confirm; the slot as it was is kept in a `backup-...` folder beside the
+save folder, and **Revert** puts it back. Saving waits while a game or a
+build runs.
+
 The game's console (F1 or `` ` ``) imports too: type `import_card` and the
 path of any of these. Every part's saves on it come onto the card, and a
 later part's slot file is taken as the running part's:

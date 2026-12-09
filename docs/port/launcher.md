@@ -2,8 +2,8 @@
 title: piney-apples, the player's launcher
 status: solid
 volumes: all
-covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642
+covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643
 ---
 
 # piney-apples, the player's launcher
@@ -17,10 +17,10 @@ discs' formats are elsewhere in the reference.
 ## One executable, three roles
 
 ```
-piney-apples                     the window (Library, Database, Settings, Logs and help)
+piney-apples                     the window (Library, Database, Saves, Settings, Logs and help)
 piney-apples --play ARGS...      game mode: piney_game::run(ARGS)
 piney-apples --add-disc ISO      a disc checked and remembered, then the window
-piney-apples --page NAME         the window on library, database, settings or help
+piney-apples --page NAME         the window on library, database, saves, settings or help
 piney-apples --status            each volume's state, and whether a rebuild is due
 piney-apples --build             the remembered discs built, progress printed
 piney-apples --start N [-- ARGS] volume N played as its row's Play does, waited for
@@ -578,6 +578,68 @@ the launcher registers the build's discs with the store whenever it reads
 the build (`Library::reload_build`, `store::use_disc`); without that the
 names would come from the tools' `work/`, which a player does not have
 (worklog 637). Only the parts built are recognised.
+
+## Saves
+
+The Saves page edits one slot's save of a built part. Its tabs are the
+parts built; under them the part's twelve slots, each used one with its
+name, level and play time from the index (`card::slots`). A, or a click,
+opens a used slot: `card::read_save` reads the file (it must be at least
+the part's slot size and its byte sum must be its record's, as the
+game's load checks), the part's tables are read on a thread
+(`Codex::open` on the built disc, then `save_edit::Rules::of`), and the
+editor opens. Nothing is opened while a game or a build runs.
+
+The editor (`save_edit::Edit`) changes the save only through the
+game's own steps, and holds each number to the range the game keeps it
+in:
+
+| tab | row | how it changes, and its range |
+| --- | --- | --- |
+| Player | name | at most 14 characters (`GAME_MAX`), each on the name entry's English grid (`eigo_block`), not only spaces, not a name `CheckName` refuses |
+| Player | play time | 0 to `PLAY_TIME_LIMIT - 1` frames (the index's own check), stepped a minute |
+| Player, Party | gold | 0 to 9,999,999 |
+| Player, Flags | Kite's bracelet | `plcol` and the Data Drain skill (2) in Kite's skills, as the event op `data_drain` sets both |
+| Player | Data Drains done | `drainCount`, 0 to 10000 (`DataDrainMenu` stops it there) |
+| Player | (part) cleared | `clearFlag` the part's number, or one below (`ccStartEvent` gives a new save the part's number less one) |
+| Party | level | `ccSetLevelParam` from the growth table, both ways: HP, SP and the 16 stats follow; 1 to 99, and level 99 keeps no experience |
+| Party | experience | 0 to 999 (1000 makes the next level; 0 only at 99) |
+| Party | max HP, max SP, the 16 stats | 1 to 9999, 1 to 999, 0 to 999 (`CheckLevelUp`, `ccAddParamElement`) |
+| Party | friendship | 0 to the part's cap (`AddFriendship`: 250, 500, 750, 1000) |
+| Party | head, body, arms, legs, weapon | the pieces of the slot's category the job wears up to its level (`job_weapon`, the Equipment menu's list), put on by `ccChangeEquipment`: the old piece's skills dropped, the new one's and a set's added |
+| Bag, Storage | an item's count | `AddItem` and `DelItem` (`AddPlItem`, `DelPlItem` for the storage), so the list stays in the game's order; 0 to 99, an item at 0 gone; Add an item offers the part's items `AddItem` keeps, while the list (40, or 99) has room |
+| Key items | each key item | `impItemList`, 0 to 99 |
+| Flags | member addresses | `partyMemberFlag` and `partyMemberExp` bits together, as `member_add` sets them |
+| Flags | Other Servers | `townMoveFlag`, a bit per town the gate reaches (Mac Anu always) |
+| Flags | keywords | `wordList`, a bit per keyword the part names |
+
+Names come from the part's own tables through the codex, as the Database
+page names them. The rest of the save (the event flags and statuses, the
+mail, the BBS, the trades, the Grunties, the options, the derived
+`drainEvolution`) is left as it is and not shown.
+
+Up and Down move through the tab's rows, Left and Right step the value
+(a member, a tab, a number, a yes or no), A opens an entry: digits for a
+number (Left and Right pick the digit, Up and Down change it, the keys
+type it), the name (typed, or Up and Down change the letter at the
+cursor), or a list to pick from (typed letters search it). The mouse does
+the same: a row opens its entry, its arrows step it, the tabs switch.
+Save (Down past the last row, or the button) lists every change
+(`Edit::changes`) before anything is written; B with changes asks before
+leaving. A writes (`card::rewrite_slot`): the slot file and the part's
+index are copied into a `backup-<secs>` folder beside the save folder,
+the slot is written, and its index record is rebuilt from the new bytes
+(`card::slot_record`: name, level, clear and parody flags, play time and
+the byte sum), the other records kept. A slot the game wrote over since
+it was opened is refused. Revert, after a save, puts back the slot file
+and its record from that backup (`card::restore_slot`). Saving and
+Revert are off while a game or a build runs.
+
+The slot carries no checksum of its own: the only check is the index
+record's 16-bit byte sum over the slot file, which the game's load
+compares (result 0x203f on a mismatch), so rebuilding the record keeps
+the edited save loadable. The tests load an edited save through
+`SaveSys`'s title load and see its new values.
 
 ## The game's window
 
