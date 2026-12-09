@@ -3,7 +3,7 @@ title: The memory card save
 status: solid
 volumes: all
 covers: INF SLUS_202.67:0x00306be0 mcDirName, 0x00306d40 mcFname, 0x00306c00 iconBinTbl, 0x001661d0 ccMcard::DataWrite, 0x001664b0 ccMcard::SaveSys, 0x00171c20 ccSaveSys::MainProccess, 0x001716e0 ccSaveSys::CheckRightInfo, 0x00174320 ccSaveData::ccSaveData, 0x001743d0 ccSaveData::Init, 0x0033eb90 timeIdolRankDefStr, 0x00180ed0 ccSound::ccSound, 0x00167940 ccThMother; INF DATA/ICON.BIN; MUT SLUS_205.62:0x00171b50 LoadInfoPrevReq, 0x00171c00 LoadDataPrevReq, 0x001767e0 ConvGame, 0x001cac50 ccStartEventConvert, 0x0017af20 the save extension, 0x00175740 ccSaveData::Init, 0x00176270 ccSaveData::NewGame, 0x00177be0 ccSaveData::InitTradeItem, 0x0017a010 the trade count setter, 0x0017a9d0 GetItemList, 0x0017aa20 GetSpcTradeList, 0x0017aba0 GetSkillList, 0x0017ac30 the talkNum setter, 0x0017aca0 the partyTime setter, 0x0017adf0 the spcPresent setter, 0x0017aec0 GetSpcParam, 0x0017b050 the extension tail clear; INF SLUS_202.67:0x00178030 ccSaveData::CheckEventEntry, 0x001780d0 ClearEventEntry; INF gcmn.prg:0x00430200 ccEntryCtrl::deleteEventEntry, 0x0040ffb0 BOOK::GetBookItem, 0x0040ddd0 BOOK::GetBook01Item, 0x005a1930 ccSpcSetOperation, 0x0053af2c ccMenuCtrl::PartyInMenu's call check; MUT SLUS_205.62:0x0017a860 the Flag Race's ranking; MUT gcmn.prg:0x0058ca90 the Rankings page
-worklog: 16, 24, 246, 338, 615
+worklog: 16, 24, 246, 338, 615, 642
 ---
 
 # The memory card save
@@ -80,6 +80,20 @@ PCSX2's own `_pcsx2_*` files are left out, and a save directory it replaces
 is moved to a `backup-<secs>` beside the card. `card::preview` says what an
 import would bring and replace (saves counted by their index records'
 status) without writing; `card::holds` lists a source's parts.
+
+Saves also come one at a time: `card::offered` lists a source's saves by
+slot (each slot its directory's index marks used whose file is there, or
+each lone slot file), `card::slots` the card's twelve records of a part,
+and `card::import_moves` writes chosen moves (part, source slot, target
+slot), `card::preview_moves` saying first what each brings and replaces.
+No conversion is needed: the slot file is copied as it is, and its index
+record is rebuilt from its bytes (status, level, clear and parody flags,
+name, the sum over the file, play time). Nothing in a slot file or in the
+index ties a save to its slot number: the index is only the twelve
+records (336 bytes, nothing after them) and each record's sum covers its
+own file's bytes, so a save moved to another slot loads there. Each used
+slot written over, and the index, are copied to the `backup-<secs>`
+first; slots not chosen are left as they were.
 `piney_data::ps2card::image` writes an 8 MB card of given directories in
 this layout, for checks and fixtures.
 

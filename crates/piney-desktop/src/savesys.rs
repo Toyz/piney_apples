@@ -701,6 +701,10 @@ mod tests {
     /// first slot loads too.
     #[test]
     fn an_infection_slot_loads_at_either_size() {
+        // The save folder names are in the parts' tables: none without them (CI).
+        if ![Volume::Inf].into_iter().all(piney_data::store::has_tables) {
+            return;
+        }
         use piney_data::save::{FULL, SIZE};
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../target/test-tmp")
@@ -768,6 +772,10 @@ mod tests {
     /// slot.
     #[test]
     fn a_write_is_told() {
+        // The save folder names are in the parts' tables: none without them (CI).
+        if ![Volume::Mut].into_iter().all(piney_data::store::has_tables) {
+            return;
+        }
         struct Quiet;
         impl piney_events::Observer for Quiet {
             fn event(&mut self, _: piney_events::Frame, _: &piney_events::Event, _: &piney_events::View<'_>) {}
@@ -796,6 +804,10 @@ mod tests {
     /// names Infection.
     #[test]
     fn mutation_s_convert_reads_infection_s_saves() {
+        // The save folder names are in the parts' tables: none without them (CI).
+        if ![Volume::Inf, Volume::Mut].into_iter().all(piney_data::store::has_tables) {
+            return;
+        }
         use piney_data::save::{EXT, FULL, SIZE};
         let root = test_card("convert");
         let mut card = FilesCard::slot1(Volume::Mut, &root);
@@ -837,6 +849,10 @@ mod tests {
     /// 0x8d84-byte slot, its extension too; Quarantine's reads Outbreak's.
     #[test]
     fn later_converts_read_the_whole_slot() {
+        // The save folder names are in the parts' tables: none without them (CI).
+        if ![Volume::Mut, Volume::Out, Volume::Qua].into_iter().all(piney_data::store::has_tables) {
+            return;
+        }
         use piney_data::save::{EXT, FULL};
         for (volume, prev) in [(Volume::Out, Volume::Mut), (Volume::Qua, Volume::Out)] {
             assert_eq!(prev_volume(volume), prev);

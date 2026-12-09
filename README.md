@@ -278,9 +278,13 @@ Linux: `~/.config/PCSX2/memcards`, or the Flatpak's under
 folder beside piney apples or in Downloads, Desktop, Games or Documents.
 In Desktop Mode **Choose a file...** or **Choose a folder...** takes any
 other: a `.ps2` card, a folder memory card, one exported save folder such
-as `BASLUS-20267DOTHACK`, or a single slot file. Before anything is
-written it says what comes and which of your saves it replaces; those
-are kept in a `backup-...` folder beside the save folder. Only the North
+as `BASLUS-20267DOTHACK`, or a single slot file. The card's saves are
+then shown beside yours, slot by slot, with each one's name, level and
+play time: pick the ones to bring and the slot each goes to (A and
+Left/Right on a pad), or **Bring everything** to take the card's save
+folder in place of yours. Your other saves stay where they are. Before
+anything is written it says what comes and which of your saves it
+replaces; those are kept in a `backup-...` folder beside the save folder. Only the North
 American discs' saves are recognised, and only those of the parts you
 have built. Importing waits while a game or a build runs.
 

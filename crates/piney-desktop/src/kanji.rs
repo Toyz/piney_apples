@@ -755,6 +755,10 @@ mod tests {
 
     #[test]
     fn width_of_space_and_i() {
+        // The fonts are in the parts' tables: none without them (CI).
+        if ![Volume::Inf].into_iter().all(piney_data::store::has_tables) {
+            return;
+        }
         let n = Names::default();
         let f = Fonts::of(Volume::Inf, Vec::new());
         assert_eq!(str_width(&f, b" ", Kt::SmallProportional, &n), 7);

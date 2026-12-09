@@ -216,6 +216,10 @@ fn locked_icon_does_not_open() {
 fn content_tables_read() {
     use piney_data::volume::Volume;
     use piney_desktop::content;
+    // The mail is in the parts' tables: none without them (CI).
+    if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        return;
+    }
     for v in [Volume::Inf, Volume::Mut, Volume::Out, Volume::Qua] {
         for parody in [false, true] {
             let mails: Vec<_> = (0..content::mail_count(v)).map(|i| content::mail(v, i, parody)).collect();

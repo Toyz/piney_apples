@@ -2,8 +2,8 @@
 title: piney-apples, the player's launcher
 status: solid
 volumes: all
-covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, preview and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641
+covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642
 ---
 
 # piney-apples, the player's launcher
@@ -548,12 +548,30 @@ file (a `.ps2` card or a slot file) and one for a folder (a folder card or
 an exported `BASLUS-...DOTHACK`): the XDG portal picks either files or
 folders, not both. Game Mode has only the cards found.
 
-Choosing a source previews it (`card::preview`, nothing written): what it
-brings, and which of the save folder's saves it replaces, kept first in a
-`backup-<secs>` folder beside the save folder. A, or Import, runs
-`card::import` on a thread (a panic, such as a disc whose tables cannot be
-read, becomes its error); the result line says what came and the backup
-folder's name. The window does not close while it writes.
+Choosing a source opens its saves beside the save folder's
+(`card::offered`, `card::slots`, nothing written): for the part (from a
+Library row) or for each part it holds (from Settings or Play .hack//), a
+heading and twelve rows, the card's slot on the left and the save
+folder's slot of the same number on the right, each save with its name,
+level and play time from its index record. A first line, **Bring
+everything**, brings the card's save folders whole, in place of the
+player's (`card::import`; a source of lone slot files puts each into its
+own slot). Under it the player picks saves: A, or a click, picks a save
+or leaves it out again; a picked save goes to its own slot number if that
+is empty in the save folder, else to the first empty slot, else to its
+own number over what is there. Left and Right, or the arrows beside it,
+step it to the next slot no other pick has, round the twelve; a click on
+a save folder slot sends the save the focus is on there. The right column
+shows each pick coming in, marked New, or Replaces and the save it
+writes over. Import (Down past the last save, or the button) asks before
+anything is written: `card::preview_moves` says what each pick brings and
+which of the save folder's saves it replaces; B goes back with the picks
+kept. Bring everything asks the same way through `card::preview`. A, or
+Import, runs `card::import_moves` (or `card::import`) on a thread (a
+panic, such as a disc whose tables cannot be read, becomes its error);
+the result line says what came and names the `backup-<secs>` folder
+beside the save folder that keeps what was replaced. The slots not picked
+are left as they were. The window does not close while it writes.
 
 The save directories are named by the discs' own tables (`mcDirName`), so
 the launcher registers the build's discs with the store whenever it reads

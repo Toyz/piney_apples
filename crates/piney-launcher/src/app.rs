@@ -2379,7 +2379,7 @@ fn banner_line(b: &Banner) -> AnyElement {
         .px_4()
         .py_2()
         .child(div().w(px(6.)).h(px(22.)).flex_none().rounded_sm().bg(mark))
-        .child(div().text_size(px(15.)).child(b.text.clone()))
+        .child(div().flex_1().min_w_0().text_size(px(15.)).child(b.text.clone()))
         .into_any_element()
 }
 
