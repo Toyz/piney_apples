@@ -294,6 +294,13 @@ impl Scene {
         if self.changed() { crate::Request::AllSoundOff } else { crate::Request::EvVoiceStop }
     }
 
+    /// `cameraInit`'s test (INF main 0x00160a18): a dungeon's set-up on the
+    /// floor of the same dungeon as before, where the field camera keeps
+    /// its heading, pitch and distance.
+    pub fn same_floor(&self) -> bool {
+        self.area == kind::DUNGEON && self.dungeon == self.dungeon_prev && self.floor == self.floor_prev
+    }
+
     pub fn changed(&self) -> bool {
         self.area != self.area_prev
             || self.town != self.town_prev

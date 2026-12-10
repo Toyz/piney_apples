@@ -11,6 +11,8 @@ as a ccModelHit, as ROOTTOWN01's static model does.
 
   - libm: sinf, cosf, tanf, atan2f and fmodf bit for bit on random
     arguments;
+  - cameraInit(0) (main 0x00160a00) at a set-up over the tcam and memDircZ
+    the last scene left: what it keeps on the same dungeon floor;
   - avoidObstacle (main 0x00162430), the field camera's floor handling,
     over sloping grounds served to its ccSetGroundHeight;
   - ccLandHitCheck (gcmn 0x00571e00) at random points of town01 and town01d;
@@ -388,6 +390,29 @@ class Field:
         m.mem[name:name + 13] = b"ANM_ctu1nut2\0"
         self.cur = self.names[chunk(m, STREAM, name)]
 
+    def cam_init(self, words, mdz, scene, pos, dircz, mode):
+        """cameraInit(0) and ccThCamera's resetFlag 0 over a tcam of
+        `words` (+0x00 to +0x64, its cptr +0x50 left), memDircZ, game.area,
+        dungeon, dungeonPrev, floor and floorPrev, StartPos[0] and
+        saveData.cameraMode: tcam and memDircZ after."""
+        m = self.m
+        for k, v in enumerate(words):
+            if k != 20:
+                m.store(TCAM + 4 * k, 4, v)
+        m.store(MEMDIRCZ, 2, mdz)
+        for off, v in zip((0x14, 0x28, 0x40, 0x2C, 0x44), scene):
+            m.store(GAME + off, 4, v & 0xFFFFFFFF)
+        self.vec(STARTPOS + 0x20, [pos[0], pos[1], pos[2], ONE])
+        self.vec(STARTPOS + 0x30, [0, 0, dircz, 0])
+        m.store(SAVE + 0x8431, 1, mode & 0xFF)
+        # The camDReset flags: data 0, which nothing writes.
+        # Quarantine's cameraInit tests the same floor alone (no camDReset flags).
+        flags = [self.prog.symbol_named(n) for n in ("camDResetZ", "camDResetX", "camDResetD")]
+        assert all(m.load(f.value, 4) == 0 for f in flags if f is not None)
+        self.call("cameraInit__Fi", 0)
+        m.store(TCAM + 0x60, 4, 0)
+        return [m.load(TCAM + 4 * k, 4) for k in range(26) if k != 20] + [m.load(MEMDIRCZ, 2)]
+
     def pad(self, direct, push, powl, dircl, powr, dircr, pw):
         m = self.m
         m.store(PAD + 0x48, 1, powl)
@@ -573,6 +598,37 @@ class WorldAgainstGame(unittest.TestCase):
                     print("avoid", [hex(v) for v in c], [hex(v) for v in want], [hex(v) for v in g])
         self.assertEqual(bad, 0)
         self.assertGreater(lifted, 300)
+
+    def test_camera_init(self):
+        """cameraInit(0) at a set-up over a tcam the last scene left
+        (random angles, distance, rotations and reset state) and memDircZ,
+        in a town, a field and dungeons, the same dungeon and floor as
+        before or not: the heading, pitch and distance kept only on the
+        same floor (Camera::set_up from the carry's CameraStatics)."""
+        f = Field("town01")
+        rng = random.Random(53)
+        cases = []
+        for _ in range(400):
+            words = [fb(rng.uniform(-9000, 9000)) for _ in range(20)] + [0, fb(rng.uniform(200, 3000))]
+            words += [rng.getrandbits(32), rng.choice((1, 2, 3, 4)), rng.choice((0, 1)), rng.getrandbits(32)]
+            d, fl = rng.randrange(-1, 3), rng.randrange(0, 4)
+            same = rng.random() < 0.5
+            scene = (rng.choice((0, 1, 2, 2, 2)), d, d if same else rng.randrange(-1, 3), fl,
+                     fl if rng.random() < 0.7 else rng.randrange(0, 4))
+            pos = [fb(rng.uniform(-6000, 6000)) for _ in range(3)]
+            cases.append((words, rng.getrandbits(16), scene, pos, fb(rng.uniform(-7, 7)), rng.choice((0, 1, 2, 3))))
+        got = ask(["caminit " + hexs(*w, mdz, *sc, *pos, dz, mode) for w, mdz, sc, pos, dz, mode in cases])
+        bad = kept = 0
+        for c, port in zip(cases, got):
+            want = f.cam_init(*c)
+            kept += c[2][0] == 2 and c[2][1] == c[2][2] and c[2][3] == c[2][4]
+            if want != port:
+                bad += 1
+                if bad < 4:
+                    print("caminit", c[2], "game", want, "port", port)
+        print("caminit: %d cases, %d on the same floor, %d differ" % (len(cases), kept, bad))
+        self.assertGreater(kept, 50)
+        self.assertEqual(bad, 0)
 
     def test_land(self):
         for t, town in enumerate(("town01", "town01d")):

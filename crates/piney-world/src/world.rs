@@ -570,7 +570,7 @@ impl World {
         let dirc = [0, 0, rot, 0];
         let scheme = Scheme::new(i32::from(save.save.u8(offset::CAM_TYPE) as i8));
         let mode = save.save.u8(offset::CAMERA_MODE) as i8;
-        let camera = Camera::new(volume, pos, dirc, mode, scheme);
+        let camera = Camera::set_up(volume, &carry.camera, scene.same_floor(), pos, dirc, mode, scheme);
         // ccPlayer::ccPlayer: WORLD_MAN::SetCenter at his feet; he arrives
         // (act 13) from a town, and stands (act 2) with his body on the list
         // at once coming back from the dungeon or inside one.
@@ -1490,6 +1490,7 @@ impl World {
         self.carry.resident.area =
             Some(crate::carry::AreaFile { stem: core.file.stem.clone(), written: core.written.clone() });
         self.carry.world_man = self.world_man_out();
+        self.carry.camera = self.camera.statics();
         self.keep_entries();
         let mut carry = self.carry;
         self.area.keep(&mut carry.maps);
@@ -3024,13 +3025,7 @@ impl World {
             return;
         }
         let pool = (self.carry.scene.area == kind::TOWN).then(|| self.town_pool());
-        let rows = register_event_npcs(
-            &mut self.carry.spcs,
-            regist,
-            entries,
-            &mut self.save.main.gens.cc,
-            pool,
-        );
+        let rows = register_event_npcs(&mut self.carry.spcs, regist, entries, &mut self.save.main.gens.cc, pool);
         if rows.is_some() {
             self.random_npcs = rows;
         }

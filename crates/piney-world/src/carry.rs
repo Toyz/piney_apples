@@ -6,6 +6,7 @@
 //! in and each set-up touch them as the game's code does.
 
 use crate::area::{Scene, WorldMan, kind};
+use crate::camera::CameraStatics;
 use crate::camera::evcam::EventCam;
 use crate::chara::party::Spcs;
 use crate::dungeon::DungeonArea;
@@ -48,6 +49,9 @@ pub struct Carry {
     /// rest, so a `camz_move` before any `camz_set` starts where the last
     /// area's event camera was.
     pub event_cam: EventCam,
+    /// camera.cpp's main bss (`tcam`, `memDircZ`): each set-up's
+    /// `cameraInit` rewrites it but for what it keeps.
+    pub camera: CameraStatics,
 }
 
 /// `WORLD_MAN`'s maps of the area: the generated field (`WORLD`, +0x434),
@@ -168,6 +172,7 @@ impl Carry {
             gt_hack: false,
             blur: Default::default(),
             event_cam: EventCam::new(),
+            camera: CameraStatics::default(),
         }
     }
 

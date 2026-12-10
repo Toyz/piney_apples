@@ -213,7 +213,7 @@ impl World {
         carry.start_pos = carry::StartPos { lead: pos, rot, members: starts };
         let scheme = Scheme::new(i32::from(save.save.u8(offset::CAM_TYPE) as i8));
         let mode = save.save.u8(offset::CAMERA_MODE) as i8;
-        let camera = Camera::new(volume, start.0, start.1, mode, scheme);
+        let camera = Camera::set_up(volume, &carry.camera, scene.same_floor(), start.0, start.1, mode, scheme);
         // ccSoundFadeOut for a replaced scene (CheckSceneReplace, INF main
         // 0x00168a34), as in every area.
         let requests = [scene.changed().then_some(Request::SoundFadeOut), Some(Request::EnableReset(false))]

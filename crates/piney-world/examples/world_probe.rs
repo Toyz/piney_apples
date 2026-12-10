@@ -1,7 +1,7 @@
 //! Answers `tools/test_world_rs.py` (`world_probe ISO < requests`): the
 //! field's logic tasks - `cameraMain`, then the battle's tasks with Kite's
 //! `ccPlayer::Main`, as every area runs them - on the pads it is sent, and the town's pieces around them, one JSON line a request, as
-//! the game's code does in eemu. Requests: `start`, `pad`, `libm`, `avoid`,
+//! the game's code does in eemu. Requests: `start`, `pad`, `caminit`, `libm`, `avoid`,
 //! `land`, `weapon`, `lights`, `tagpos`, `party`, the town's (`town`,
 //! `gate`), the merchants' (`merch`), the walking PCs' (`pc*`) and `gho`;
 //! numbers hex, floats their bits, the fields the harness's.
@@ -14,7 +14,7 @@ use piney_data::archive::Archive;
 use piney_data::ccs::Ccs;
 use piney_data::iso::Iso;
 use piney_desktop::assets::SceneFile;
-use piney_world::camera::{Cam, Camera, CameraHits, Scheme, avoid_obstacle};
+use piney_world::camera::{Cam, Camera, CameraHits, CameraStatics, Scheme, avoid_obstacle};
 use piney_world::ee::V4;
 use piney_world::hit::{self, HitModel, Hits};
 use piney_world::{Rand, ee};
@@ -59,6 +59,46 @@ fn main() {
         let w: Vec<&str> = line.split_whitespace().collect();
         let n = |i: usize| hex(w[i]);
         match w.first().copied() {
+            Some("caminit") => {
+                // `caminit` tcam's 26 words (+0x50 ignored), memDircZ,
+                // game.area, dungeon, dungeonPrev, floor, floorPrev, the
+                // start's x y z, its facing and saveData.cameraMode.
+                let v = |k: usize| [n(k), n(k + 1), n(k + 2), n(k + 3)];
+                let deg = n(23);
+                let tcam = Cam {
+                    pos: v(1),
+                    view: v(5),
+                    rot: v(9),
+                    rot2: v(13),
+                    rot3: v(17),
+                    dist: n(22),
+                    deg: [deg as u16 as i16, (deg >> 16) as u16 as i16],
+                    kind: n(24) as i32,
+                    reset_flag: n(25) != 0,
+                    reset_dirc: n(26),
+                };
+                let kept = CameraStatics { tcam, mem_dirc_z: n(27) as u16 as i16 };
+                let mut sc = piney_world::area::Scene::init(volume);
+                (sc.area, sc.dungeon, sc.dungeon_prev, sc.floor, sc.floor_prev) =
+                    (n(28) as i32, n(29) as i32, n(30) as i32, n(31) as i32, n(32) as i32);
+                let start = [n(33), n(34), n(35), ee::ONE];
+                let c = Camera::set_up(
+                    volume,
+                    &kept,
+                    sc.same_floor(),
+                    start,
+                    [0, 0, n(36), 0],
+                    n(37) as i8,
+                    Scheme::new(0),
+                );
+                let k = c.statics();
+                let t = &k.tcam;
+                let mut out: Vec<u32> = [t.pos, t.view, t.rot, t.rot2, t.rot3].concat();
+                let deg = u32::from(t.deg[0] as u16) | u32::from(t.deg[1] as u16) << 16;
+                out.extend([t.dist, deg, t.kind as u32, u32::from(t.reset_flag), t.reset_dirc]);
+                out.push(u32::from(k.mem_dirc_z as u16));
+                println!("{}", list(&out));
+            }
             Some("libm") => {
                 let v = match w[1] {
                     "sinf" => piney_data::libm::sinf(n(2)),

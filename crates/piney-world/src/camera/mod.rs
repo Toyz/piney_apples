@@ -201,19 +201,45 @@ pub fn avoid_obstacle(volume: Volume, tp: V4, cp: V4, cam: &Cam, hits: &mut dyn 
     if lift(&mut p) { p } else { cp }
 }
 
+/// camera.cpp's main bss that outlives a scene: `tcam` (INF main
+/// 0x00383ce0) and `memDircZ` (0x00378970). Each set-up's `cameraInit`
+/// rewrites `tcam` but for what [`Camera::set_up`] keeps.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CameraStatics {
+    pub tcam: Cam,
+    pub mem_dirc_z: i16,
+}
+
 impl Camera {
-    /// ccThCamera's set-up (0x00160610) and `cameraInit(0)` (0x00160a00) in
-    /// a town: `changeCamera(1)`, the camera 970 behind the start position
-    /// looking at it (120 up), pitch 1512, of type `camera_mode`
-    /// (`saveData.cameraMode`, 3 on a new game; 0 is taken as 3); then
-    /// `ecam` and `bcam` copied from it. On `volume`'s disc (its square
-    /// root).
+    /// [`Camera::set_up`] on a fresh boot's statics (all zero).
     pub fn new(volume: Volume, start_pos: V4, start_dirc: V4, camera_mode: i8, scheme: Scheme) -> Self {
+        Camera::set_up(volume, &CameraStatics::default(), false, start_pos, start_dirc, camera_mode, scheme)
+    }
+
+    /// ccThCamera's set-up (0x00160610) and `cameraInit(0)` (0x00160a00):
+    /// `changeCamera(1)`, the camera `dist` behind the start position
+    /// looking at it (120 up), of type `camera_mode` (`saveData.cameraMode`,
+    /// 0 taken as 3); then `ecam` and `bcam` copied from it. The heading,
+    /// pitch and distance are the start's facing, 1512 and 970, unless
+    /// `same_floor` ([`crate::area::Scene::same_floor`]; the `camDReset`
+    /// flags, which nothing writes, 0): then `kept`'s. `rot`'s y and w,
+    /// `resetDirc` and `memDircZ` stay as `kept` has them. On `volume`'s
+    /// disc (its square root).
+    pub fn set_up(
+        volume: Volume,
+        kept: &CameraStatics,
+        same_floor: bool,
+        start_pos: V4,
+        start_dirc: V4,
+        camera_mode: i8,
+        scheme: Scheme,
+    ) -> Self {
+        let old = &kept.tcam;
         let mut view = start_pos;
         view[2] = add(view[2], INIT_VIEW_Z);
-        let deg = [rad2deg(start_dirc[2]), PITCH_DEFAULT];
-        let rot = [deg2rad(deg[1]), 0, deg2rad(deg[0]), 0];
-        let dist = DIST_DEFAULT;
+        let (deg, dist) =
+            if same_floor { (old.deg, old.dist) } else { ([rad2deg(start_dirc[2]), PITCH_DEFAULT], DIST_DEFAULT) };
+        let rot = [deg2rad(deg[1]), old.rot[1], deg2rad(deg[0]), old.rot[3]];
         let pos = place(view, rot[0], rot[2], dist);
         let tcam = Cam {
             pos,
@@ -225,12 +251,12 @@ impl Camera {
             deg,
             kind: if camera_mode != 0 { i32::from(camera_mode) } else { kind::FOLLOW },
             reset_flag: false,
-            reset_dirc: 0,
+            reset_dirc: old.reset_dirc,
         };
         Camera {
             list: CamList::new(volume, tcam),
             resetting: false,
-            mem_dirc_z: 0,
+            mem_dirc_z: kept.mem_dirc_z,
             type_lock: false,
             puppet_show: false,
             scheme,
@@ -238,6 +264,11 @@ impl Camera {
             world_screen: [[0; 4]; 4],
             shake: Shake::default(),
         }
+    }
+
+    /// What outlives the scene of camera.cpp's statics.
+    pub fn statics(&self) -> CameraStatics {
+        CameraStatics { tcam: self.list.cam(CamId::Field).clone(), mem_dirc_z: self.mem_dirc_z }
     }
 
     /// `changeCamera(3)`, `cameraSetPos(pos, 3)`, `cameraSetView(view, 3)`:
@@ -683,6 +714,35 @@ pub fn pos_target(p: V4, v: V4) -> [V4; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `cameraInit` keeps the heading, pitch and distance on the same
+    /// dungeon floor and takes the start's elsewhere; `rot`'s y and w,
+    /// `resetDirc` and `memDircZ` stay either way, the rest is made anew.
+    #[test]
+    fn the_set_up_keeps_the_angles_on_the_same_floor() {
+        let kept = CameraStatics {
+            tcam: Cam {
+                rot: [1, 2, 3, 4],
+                rot2: [5; 4],
+                dist: 0x4400_0000,
+                deg: [0x1234, 0x0600],
+                reset_flag: true,
+                reset_dirc: 7,
+                ..Cam::default()
+            },
+            mem_dirc_z: 0x2000,
+        };
+        let (sp, sd) = ([0x44bb_9000, 0xc51c_4400, 0x41f0_0000, ONE], [0, 0, 0x3f33_3333, 0]);
+        let set_up = |same| Camera::set_up(Volume::Inf, &kept, same, sp, sd, 0, Scheme::new(0));
+        let (same, other) = (set_up(true), set_up(false));
+        let t = same.list.cam(CamId::Field);
+        assert_eq!((t.deg, t.dist), (kept.tcam.deg, kept.tcam.dist));
+        assert_eq!((t.rot[1], t.rot[3], t.rot2, t.reset_flag, t.reset_dirc), (2, 4, [0; 4], false, 7));
+        assert_eq!((same.mem_dirc_z, t.kind), (0x2000, kind::FOLLOW));
+        let o = other.list.cam(CamId::Field);
+        assert_eq!((o.deg, o.dist), ([rad2deg(sd[2]), PITCH_DEFAULT], DIST_DEFAULT));
+        assert_eq!(o.pos, place(o.view, o.rot[0], o.rot[2], o.dist));
+    }
 
     /// Values from the game's own `cameraInit(0)`, `cameraMain` and
     /// `CameraPosCalc`/`CameraPosSet` run in eemu: a start at (1500.5,

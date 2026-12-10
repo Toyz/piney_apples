@@ -618,3 +618,28 @@ fn the_controller_scheme_drives_the_camera() {
 fn town(w: &piney_world::world::World) -> &piney_world::town::cast::TownCast {
     w.cast().get().expect("a town's cast")
 }
+
+/// `eventMng` is made at boot and `ccEvent::Init` at each set-up ends only
+/// the camera's task: the event camera's control and `normalCamID` come
+/// through a change of scene in the carry, and so do camera.cpp's `tcam`
+/// and `memDircZ` for `cameraInit` to keep what it keeps.
+#[test]
+fn the_event_camera_and_tcam_outlive_the_scene() {
+    use piney_world::camera::evcam::Task;
+    let Some((mut iso, archive)) = disc() else { return };
+    let save = new_game(&mut iso);
+    let world = World::log_in(&mut iso, archive.clone(), save).unwrap();
+    let (state, mut carry) = world.leave();
+    carry.event_cam.ctrl.vp_ctrl = 5;
+    carry.event_cam.normal_cam_id = CamId::Event;
+    carry.event_cam.task = Task::Started;
+    carry.camera.mem_dirc_z = 0x1234;
+    carry.camera.tcam.reset_dirc = 0x4000_0000;
+    let world =
+        World::enter(&mut iso, archive, state, carry, piney_world::Arrival::default()).map_err(|(e, _)| e).unwrap();
+    let ev = world.event_cam();
+    assert_eq!((ev.ctrl.vp_ctrl, ev.normal_cam_id, ev.task), (5, CamId::Event, Task::None));
+    let (_, carry) = world.leave();
+    assert_eq!((carry.event_cam.ctrl.vp_ctrl, carry.camera.mem_dirc_z), (5, 0x1234));
+    assert_eq!(carry.camera.tcam.reset_dirc, 0x4000_0000);
+}
