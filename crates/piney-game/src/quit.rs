@@ -83,7 +83,7 @@ impl QuitPrompt {
                 height: h,
                 format: UploadFormat::Psmct32,
                 pixels: rgba,
-                clut: Vec::new(),
+                clut: None,
             });
             let state = DrawState {
                 blend: None,

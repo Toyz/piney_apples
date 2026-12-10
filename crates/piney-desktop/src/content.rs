@@ -4,9 +4,63 @@
 //! `piney_data::tables::mail`), their text as the Shift-JIS the desktop
 //! draws.
 
+use piney_data::keyed::{Disc, Keyed, Source};
 use piney_data::tables::sjis::encode;
 use piney_data::tables::{desktop, mail as mails};
 use piney_data::volume::Volume;
+
+/// One of the overlay's tables as it loads it: disc data, never changed
+/// after, so a state writes its key (the volume; for the mails, Parody
+/// Mode too) and a load builds it again.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rows<T>(pub Vec<T>);
+
+impl<T> std::ops::Deref for Rows<T> {
+    type Target = [T];
+
+    fn deref(&self) -> &[T] {
+        &self.0
+    }
+}
+
+macro_rules! rows_of_volume {
+    ($($t:ty => $of:ident),*) => {$(
+        impl Disc for Rows<$t> {
+            type Key = Volume;
+
+            fn build(v: &Volume, _: &Source<'_>) -> piney_data::Result<Self> {
+                Ok(Rows($of(*v)))
+            }
+        }
+    )*};
+}
+rows_of_volume!(WallData => walls, WaveData => waves, StrData => streams, HtmlData => news);
+
+/// The volume's table `of` makes, keyed.
+pub fn rows<T>(v: Volume, of: fn(Volume) -> Vec<T>) -> Keyed<Rows<T>>
+where
+    Rows<T>: Disc<Key = Volume>,
+{
+    Keyed::with(v, Rows(of(v)))
+}
+
+/// The mailer's table as the overlay loads it: the volume's mails (Parody
+/// Mode's or not), then the port's ([`crate::extras`]) to the last slot.
+pub fn mail_table(v: Volume, parody: bool) -> Vec<Mail> {
+    let count = mail_count(v);
+    let mut table: Vec<_> = (0..count).map(|i| mail(v, i, parody)).collect();
+    let extra = |n| crate::extras::mail(n).unwrap_or_else(|| crate::extras::empty(n));
+    table.extend((count..crate::save::MAIL_SLOTS).map(extra));
+    table
+}
+
+impl Disc for Rows<Mail> {
+    type Key = (Volume, bool);
+
+    fn build(&(v, parody): &(Volume, bool), _: &Source<'_>) -> piney_data::Result<Self> {
+        Ok(Rows(mail_table(v, parody)))
+    }
+}
 
 fn text(s: Option<&str>) -> Vec<u8> {
     s.map(encode).unwrap_or_default()

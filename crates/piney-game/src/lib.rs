@@ -557,7 +557,9 @@ impl App {
                 None => "No game is running: no state saved".into(),
             },
             "state_load" => {
-                let s = match self.states.get(slot, &self.archive, &self.iso) {
+                let into =
+                    states::file::Into { archive: self.archive.clone(), disc: &self.iso, card: self.card.clone() };
+                let s = match self.states.get(slot, into) {
                     Ok(s) => s,
                     Err(_) if self.states.is_empty(slot) => return format!("State {slot} is empty"),
                     Err(e) => return format!("State {slot} not loaded: {e}"),
@@ -1888,7 +1890,13 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                     // A save state's line, as the window does it.
                     padlog::Step::Console(l) if l.starts_with("state_") => {
                         let picture = undrawn.latest().cloned();
-                        let answer = headless_states.line(mode.as_mut(), &mut pad, &l, picture.as_ref(), &iso);
+                        let answer = headless_states.line(
+                            mode.as_mut(),
+                            &mut pad,
+                            &l,
+                            picture.as_ref(),
+                            (&iso, card.as_deref()),
+                        );
                         if let Ok(Some(p)) = &answer {
                             gs.set_overlay(mode.archive());
                             gs.render(p);

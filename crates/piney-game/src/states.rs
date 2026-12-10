@@ -11,11 +11,9 @@
 pub mod file;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use piney_audio::{Audio, AudioState};
 use piney_controls::Keycap;
-use piney_data::archive::Archive;
 use piney_draw::Frame;
 use piney_input::actuator::Actuator;
 use piney_input::{Buttons, Pad, Raw};
@@ -243,14 +241,14 @@ impl Slots {
     }
 
     /// Slot `slot`'s state: as this run kept it, else read from its file
-    /// for `disc`'s game (`archive` its data).
-    pub fn get(&self, slot: usize, archive: &Arc<Archive>, disc: &Path) -> Result<Snapshot, String> {
+    /// into the running game.
+    pub fn get(&self, slot: usize, into: file::Into) -> Result<Snapshot, String> {
         if let Some(s) = self.kept.get(slot).and_then(Option::as_ref) {
             return Ok(s.clone());
         }
         let path = self.file(slot).filter(|p| p.exists()).ok_or(format!("state {slot} is empty"))?;
-        let here = file::Here::of(disc)?;
-        file::load(&path, &here, archive.clone(), disc).map_err(|e| format!("state {slot}: {e}"))
+        let here = file::Here::of(into.disc)?;
+        file::load(&path, &here, into).map_err(|e| e.to_string())
     }
 
     pub fn is_empty(&self, slot: usize) -> bool {
@@ -275,15 +273,16 @@ impl Headless {
         Headless { slots, ..Headless::default() }
     }
 
-    /// `line` done on `disc`'s game: a save (Ok(None)) or a load (the
-    /// picture to draw again, Ok(Some)), or why not.
+    /// `line` done on `disc`'s game (`card` its memory card folder): a
+    /// save (Ok(None)) or a load (the picture to draw again, Ok(Some)), or
+    /// why not.
     pub fn line(
         &mut self,
         mode: &mut dyn Mode,
         pad: &mut Pad,
         line: &str,
         picture: Option<&Frame>,
-        disc: &Path,
+        (disc, card): (&Path, Option<&Path>),
     ) -> Result<Option<Frame>, String> {
         let w: Vec<&str> = line.split_whitespace().collect();
         let slot = console_slot(w.get(1).copied(), self.slots.chosen)?;
@@ -303,7 +302,7 @@ impl Headless {
                 Ok(None)
             }
             Some("state_load") => {
-                let s = self.slots.get(slot, &archive, disc)?;
+                let s = self.slots.get(slot, file::Into { archive, disc, card: card.map(Path::to_path_buf) })?;
                 live.restore(s)
             }
             _ => Err(format!("{line}: not a save state's line")),

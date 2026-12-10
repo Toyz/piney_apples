@@ -10,13 +10,14 @@
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
+use piney_data::keyed::Keyed;
 use piney_data::volume::Volume;
 use piney_desktop::anm::Ctx;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::kanji::Fonts;
 use piney_desktop::message::WindowTexture;
 use piney_desktop::view::LayerView;
-use piney_draw::{Rgba, TexRef, Upload, UploadFormat};
+use piney_draw::{Colours, TexRef, Upload, UploadFormat};
 
 use super::sprite::{FLIP, Out, Place, Spr, Text};
 use super::{FONT_LAYER, LABEL_COLOUR, MAP_LAYER, colour, pulse};
@@ -105,7 +106,7 @@ pub struct DungeonMap {
     pub map_hide: i32,
     /// `TEX_xdsmap02` as painted, and its palette.
     pub pixels: Vec<u8>,
-    pub clut: Vec<Rgba>,
+    pub clut: Keyed<Colours>,
     pub labels: Vec<Vec<u8>>,
     places: Vec<Place>,
 }
@@ -182,7 +183,7 @@ impl DungeonMap {
         let t2 = find("TEX_xdsmap02")?;
         let mut pixels = t2.levels.first().map(|l| l.pixels.clone()).unwrap_or_default();
         pixels.resize(256 * 256, 0);
-        let clut = cluts.get(&t2.clut).map(|c| c.colours.iter().map(|&c| Rgba(c)).collect()).unwrap_or_default();
+        let clut = Colours::keyed(file.file_key(), t2.clut, &cluts);
         let back = TexRef::Ccs { file: file.stem.clone(), texture: t1.object, clut: t1.clut };
         let arrow = WindowTexture::read_named(archive, "xallow0", "TEX_xallow0", None)
             .ok_or_else(|| piney_data::Error::NotFound("xallow0::TEX_xallow0".into()))?;
@@ -461,7 +462,7 @@ impl DungeonMap {
             height: 256,
             format: UploadFormat::Psmt8,
             pixels: self.pixels.clone(),
-            clut: self.clut.clone(),
+            clut: Some(self.clut.clone()),
         }
     }
 

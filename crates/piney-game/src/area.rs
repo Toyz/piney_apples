@@ -234,6 +234,14 @@ struct MemberItem {
 }
 
 impl AreaMode {
+    /// [`Mode::by_value`]'s: the message window's lines.
+    #[cfg(test)]
+    pub(crate) fn by_value(&self) -> Vec<Vec<u8>> {
+        self.ui.ctrl.msg.lines().iter().flatten().cloned().collect()
+    }
+}
+
+impl AreaMode {
     /// The members' item uses: the ones their AI made this frame, and each
     /// one's steps played on as the menu plays Kite's - the world's through
     /// `item_step`, the sounds, a menu it opens (the ocarina's gate-out,

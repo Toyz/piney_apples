@@ -56,8 +56,18 @@ pub struct Header {
     pub frame: u64,
     /// Seconds since 1970 when it was written.
     pub written: u64,
-    /// The body's BLAKE3 hash.
-    pub body: [u8; 32],
+    /// The BLAKE3 hash of the rest of the header and the body ([`seal`]).
+    pub check: [u8; 32],
+}
+
+/// The hash a header's `check` holds: of the header with no check, then
+/// the body, so a byte changed anywhere past the format is seen.
+pub fn seal(h: &Header, body: &[u8]) -> [u8; 32] {
+    let open = Header { check: [0; 32], ..h.clone() };
+    let mut hash = blake3::Hasher::new();
+    hash.update(&postcard::to_allocvec(&open).unwrap_or_default());
+    hash.update(body);
+    *hash.finalize().as_bytes()
 }
 
 /// Why a state file was not loaded. Nothing of the game is changed.
@@ -89,14 +99,15 @@ impl std::fmt::Display for Refusal {
 /// `s` as a file holds it, made by `here` at `written`.
 pub fn encode(s: &Snapshot, here: &Here, written: u64) -> Result<Vec<u8>, String> {
     let body = piney_data::keyed::write(s, here.volume)?;
-    let header = Header {
+    let mut header = Header {
         port: here.port.clone(),
         volume: here.volume,
         build: here.build,
         frame: s.frame_no,
         written,
-        body: *blake3::hash(&body).as_bytes(),
+        check: [0; 32],
     };
+    header.check = seal(&header, &body);
     let head = postcard::to_allocvec(&header).map_err(|e| e.to_string())?;
     let len = u32::try_from(head.len()).map_err(|e| e.to_string())?;
     let mut out = Vec::with_capacity(16 + head.len() + body.len());
@@ -123,9 +134,17 @@ pub fn header(bytes: &[u8]) -> Result<(Header, &[u8]), Refusal> {
     Ok((header, body))
 }
 
-/// The state in `bytes`, for the game `here` with its build's `archive`
-/// and `disc`; refused, saying why, unless all of it is this game's.
-pub fn decode(bytes: &[u8], here: &Here, archive: Arc<Archive>, disc: &Path) -> Result<Snapshot, Refusal> {
+/// What a state is loaded into: the running game's build's archive, its
+/// disc, and the memory card folder it plays with (the port's, kept).
+pub struct Into<'a> {
+    pub archive: Arc<Archive>,
+    pub disc: &'a Path,
+    pub card: Option<PathBuf>,
+}
+
+/// The state in `bytes`, for the game `here`, loaded `into` it; refused,
+/// saying why, unless all of it is this game's.
+pub fn decode(bytes: &[u8], here: &Here, into: Into) -> Result<Snapshot, Refusal> {
     let (h, body) = header(bytes)?;
     if h.port != here.port {
         return Err(Refusal::Port(h.port));
@@ -136,10 +155,16 @@ pub fn decode(bytes: &[u8], here: &Here, archive: Arc<Archive>, disc: &Path) -> 
     if h.build != here.build {
         return Err(Refusal::Build);
     }
-    if *blake3::hash(body).as_bytes() != h.body {
-        return Err(Refusal::Damaged("its body is not the one written".into()));
+    if seal(&h, body) != h.check {
+        return Err(Refusal::Damaged("it is not the file written".into()));
     }
-    piney_data::keyed::read(body, archive, here.volume, Some(disc.to_path_buf())).map_err(Refusal::Damaged)
+    let against = piney_data::keyed::Against {
+        archive: into.archive,
+        volume: here.volume,
+        disc: Some(into.disc.to_path_buf()),
+        card: into.card,
+    };
+    piney_data::keyed::read(body, against).map_err(Refusal::Damaged)
 }
 
 /// `s` written to `path` (its folder made), whole or not at all.
@@ -155,9 +180,9 @@ pub fn save(path: &Path, s: &Snapshot, here: &Here) -> Result<(), String> {
 }
 
 /// The state at `path` ([`decode`]).
-pub fn load(path: &Path, here: &Here, archive: Arc<Archive>, disc: &Path) -> Result<Snapshot, Refusal> {
+pub fn load(path: &Path, here: &Here, into: Into) -> Result<Snapshot, Refusal> {
     let bytes = std::fs::read(path).map_err(|e| Refusal::Unreadable(e.to_string()))?;
-    decode(&bytes, here, archive, disc)
+    decode(&bytes, here, into)
 }
 
 /// The build's data at `disc`, hashed once a run: a build's disc by its

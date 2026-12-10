@@ -29,6 +29,7 @@ use crate::stream::{FileList, StreamPlayer};
 /// played), the player while the call waits, and its frame this game frame.
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct EvStream {
+    #[serde(with = "piney_data::keyed::disc_opt")]
     pub iso: Option<PathBuf>,
     #[serde(with = "piney_data::keyed::archive_opt")]
     pub data: Option<Arc<Archive>>,

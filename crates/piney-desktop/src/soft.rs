@@ -156,7 +156,7 @@ fn upload_image(u: &Upload) -> Image {
                     return u.pixels.get(4 * i..4 * i + 4).and_then(|t| t.try_into().ok()).unwrap_or([0; 4]);
                 }
             };
-            u.clut.get(idx as usize).map_or([0; 4], |c| c.0)
+            u.colours().get(idx as usize).map_or([0; 4], |c| c.0)
         })
         .collect();
     Image { w, h, texels }

@@ -11,13 +11,14 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::field::{Field, Kind};
+use piney_data::keyed::Keyed;
 use piney_data::tables::world::Fieldmapicon;
 use piney_desktop::anm::Ctx;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::kanji::Fonts;
 use piney_desktop::message::WindowTexture;
 use piney_desktop::view::LayerView;
-use piney_draw::{Rgba, TexRef, Upload, UploadFormat};
+use piney_draw::{Colours, TexRef, Upload, UploadFormat};
 
 use super::sprite::{FLIP, Out, Place, Spr, Text};
 use super::{LABEL_COLOUR, MAP_LAYER, colour, pulse};
@@ -117,7 +118,7 @@ pub struct FieldMap {
     pub labels: [Vec<u8>; 2],
     /// The texture as `Generate` leaves it, and its palette.
     pub pixels: Vec<u8>,
-    pub clut: Vec<Rgba>,
+    pub clut: Keyed<Colours>,
     places: Vec<Place>,
 }
 
@@ -190,7 +191,7 @@ impl FieldMap {
         let mut pixels = t.levels.first().map(|l| l.pixels.clone()).unwrap_or_default();
         pixels.resize(256 * 256, 0);
         paint_heights(&mut pixels, field);
-        let clut = cluts.get(&t.clut).map(|c| c.colours.iter().map(|&c| Rgba(c)).collect()).unwrap_or_default();
+        let clut = Colours::keyed(file.file_key(), t.clut, &cluts);
         let arrow = WindowTexture::read_named(archive, "xallow0", "TEX_xallow0", None)
             .ok_or_else(|| piney_data::Error::NotFound("xallow0::TEX_xallow0".into()))?;
         let view = LayerView::frame(340.0, 28.0, 160.0, 160.0, 1.0, 1.0);
@@ -496,7 +497,7 @@ impl FieldMap {
             height: 256,
             format: UploadFormat::Psmt8,
             pixels: self.pixels.clone(),
-            clut: self.clut.clone(),
+            clut: Some(self.clut.clone()),
         }
     }
 

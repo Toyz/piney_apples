@@ -519,6 +519,16 @@ const LEAF: &str = "OBJ_w_9e20_";
 /// How far the leaf sinks a frame while a door closes (6.4, 0x40cccccd).
 const LEAF_DROP: F = 0x40cc_cccd;
 
+/// The fog `DUNGEON::SetRoom` last handed `ccDrawEnv`: both are the
+/// dungeon's fog row's, so a state names which.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum RoomFog {
+    /// The row itself.
+    Row,
+    /// An event room's `SetFog(32767, 65536, 0, 100, 0)`, the row's ambient.
+    EventRoom,
+}
+
 /// A dungeon as `DUNGEON` holds it, the room the party is in built.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct DungeonArea {
@@ -575,7 +585,8 @@ pub struct DungeonArea {
     pub prev: (i32, i32, [F; 2]),
     /// The fog and ambient row `SetRoom` sets, and `DUNGEON.fog` (also the
     /// frame's clear colour).
-    pub fog: FogRow,
+    #[serde(with = "piney_data::keyed::fixed")]
+    pub fog: &'static FogRow,
     /// `WORLD_MAN::SetDungeonTexClut`'s clutType and texType, and the
     /// `fogParam` table (its VA) and row the constructor picks.
     pub tex_clut: dungeon::TexClut,
@@ -589,9 +600,8 @@ pub struct DungeonArea {
     /// The light group as the constructor makes it (the fog row's ambient,
     /// the grey distant light), which every ordinary `SetRoom` restores.
     base_lights: TownLights,
-    /// `ccDrawEnv`'s fog as the last `SetRoom` set it: the fog row, or an
-    /// event room's `SetFog(32767, 65536, 0, 100, 0)`.
-    pub room_fog: FogRow,
+    /// `ccDrawEnv`'s fog as the last `SetRoom` set it ([`Self::room_fog`]).
+    pub room_fog: RoomFog,
     /// `game.dungeon` as the dungeon was made, and the save's area bans as
     /// `DUNGEON::GetBanRoom` reads them (the game reads the save each
     /// time; the port's callers copy them in: [`DungeonArea::new_banned`],
@@ -973,7 +983,7 @@ impl DungeonArea {
                 .filter_map(|r| special::event_room(r.room_type, event_area))
                 .next_back()
         });
-        let fog = *tables
+        let fog = tables
             .fog_row(dtype, tc, world_man.weather)
             .ok_or_else(|| Error::NotFound(format!("dungeon type {dtype}: no fog row")))?;
         let (fog_table, fog_index) = tables.fog_table(dtype, tc, world_man.weather);
@@ -1029,7 +1039,7 @@ impl DungeonArea {
             core,
             rooms,
             base_lights: lights,
-            room_fog: fog,
+            room_fog: RoomFog::Row,
             special_room: -1,
             dungeon: scene.dungeon,
             bans,
@@ -1419,15 +1429,14 @@ impl DungeonArea {
             self.room = if self.rooms.spccs.is_some() { self.rooms.make_anm_in(true, er.anm, &root, 2) } else { None };
             self.event_room_lights(er, row);
             event_room = self.event_room_type(f, i);
-            let [near, far, _, max] = special::EVENT_ROOM_FOG.map(f32::from_bits);
-            self.room_fog = FogRow { colour: [0.0; 3], near, far, max, ambient: self.fog.ambient };
+            self.room_fog = RoomFog::EventRoom;
         } else {
             self.core.lights = self.base_lights.clone();
-            self.room_fog = self.fog;
+            self.room_fog = RoomFog::Row;
             let root = Self::room_root(&slot);
             self.room = slot.model.and_then(|m| self.rooms.make_anm_in(slot.special, m, &root, 1));
         }
-        self.core.lights.fog = Some(room_fog_params(&self.room_fog));
+        self.core.lights.fog = Some(room_fog_params(&self.room_fog()));
         // After the room's hits, the type's steps: an event room's own, then
         // with the room built SetWater, SetLight, SetObject, SetDoor,
         // SetAnmObject, a lake's fireflies.
@@ -1470,9 +1479,20 @@ impl DungeonArea {
     }
 
     /// VU1's fog by depth as the last `SetRoom` set it (`SetFog(near, far,
+    /// [`Self::room_fog`] as the row `SetFog` was given.
+    pub fn room_fog(&self) -> FogRow {
+        match self.room_fog {
+            RoomFog::Row => *self.fog,
+            RoomFog::EventRoom => {
+                let [near, far, _, max] = special::EVENT_ROOM_FOG.map(f32::from_bits);
+                FogRow { colour: [0.0; 3], near, far, max, ambient: self.fog.ambient }
+            }
+        }
+    }
+
     /// 0, max, colour)`).
     fn room_depth_fog(&self) -> piney_draw::DepthFog {
-        room_fog_params(&self.room_fog).depth()
+        room_fog_params(&self.room_fog()).depth()
     }
 
     /// `WORLD_MAN::RoomSelect(f, i)`'s part in the dungeon (main 0x0019dca0):

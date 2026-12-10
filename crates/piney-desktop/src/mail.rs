@@ -11,13 +11,14 @@ use piney_data::keyed::Keyed;
 use glam::Vec3;
 use piney_data::tables::desktop;
 use piney_data::tables::sjis::encode;
+use piney_data::volume::Volume;
 use piney_data::vu0;
 use piney_draw::TexRef;
 use piney_input::{Buttons, Pad};
 
 use crate::anm::{Anm, Ctx, Instance, draw_model};
 use crate::assets::{Assets, SceneFile};
-use crate::content::{self, Mail, ReMail};
+use crate::content::{self, Mail, ReMail, Rows};
 use crate::kanji::{Fonts, Kanji, Names};
 use crate::layers::{KANJI_LAYER, RES_LAYER, RESK_LAYER};
 use crate::save::{MAIL_SLOTS, MailState, SaveState};
@@ -72,7 +73,7 @@ pub mod cell {
 }
 
 /// The mailer's strings, read once.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 struct Strings {
     yes: Vec<u8>,
     no: Vec<u8>,
@@ -82,6 +83,13 @@ struct Strings {
     send_mail: Vec<u8>,
     newmail: Vec<u8>,
     mail: Vec<Vec<u8>>,
+}
+
+/// The disc's texts, never changed: a state writes none of them.
+impl piney_data::keyed::OfVolume for Strings {
+    fn of_volume(_: Volume) -> Strings {
+        Strings::new()
+    }
 }
 
 impl Strings {
@@ -126,13 +134,14 @@ struct Keys {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Mailer {
     desk: Keyed<SceneFile>,
+    #[serde(with = "piney_data::keyed::of_volume")]
     strings: Strings,
     parody: bool,
     /// The volume's own mails ([`content::mail_count`]); the port's extras
     /// follow them in `table`.
     count: usize,
     /// The table, in RAM.
-    table: Vec<Mail>,
+    table: Keyed<Rows<Mail>>,
     flags: Vec<Flags>,
     /// `maillist`: mail numbers, newest first.
     pub list: Vec<usize>,
@@ -193,9 +202,7 @@ impl Mailer {
     pub fn new(assets: &Assets, save: &SaveState) -> piney_data::Result<Self> {
         let parody = save.parody();
         let count = content::mail_count(assets.volume);
-        let mut table: Vec<_> = (0..count).map(|i| content::mail(assets.volume, i, parody)).collect();
-        // The port's own mail past the game's (crate::extras).
-        table.extend((count..MAIL_SLOTS).map(|n| crate::extras::mail(n).unwrap_or_else(|| crate::extras::empty(n))));
+        let table = Keyed::with((assets.volume, parody), Rows(content::mail_table(assets.volume, parody)));
         let flags = table.iter().map(|m| Flags { re_flg: m.re_flg, mail_flg: m.mail_flg }).collect();
         let curs = cursor_texture(&assets.desk);
         Ok(Mailer {
@@ -1359,7 +1366,7 @@ pub mod probe {
         pub fn probe_reset_inbox(&mut self) {
             self.list.clear();
             self.new_mail_num = 0;
-            for (f, m) in self.flags.iter_mut().zip(&self.table) {
+            for (f, m) in self.flags.iter_mut().zip(self.table.iter()) {
                 *f = Flags { re_flg: m.re_flg, mail_flg: m.mail_flg };
             }
         }

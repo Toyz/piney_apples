@@ -10,13 +10,14 @@ use piney_draw::TexRef;
 use piney_input::{Buttons, Pad};
 
 use crate::assets::Assets;
-use crate::content::{self, WallData};
+use crate::content::{self, Rows, WallData};
 use crate::layers::{KANJI_LAYER, RESK_LAYER};
 use crate::mail::{MailCtx, cursor_alpha, cursor_texture, frame};
 use crate::save::{ORIGINAL_WALL_1, SaveState};
 use crate::sprite::Sprite;
 use crate::view::LayerView;
 use crate::{Request, Se};
+use piney_data::keyed::Keyed;
 
 /// `Numremit`: rows the list shows.
 pub const ROWS: i32 = 9;
@@ -68,7 +69,7 @@ struct Keys {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Accessory {
     curs: (TexRef, i32),
-    table: Vec<WallData>,
+    table: Keyed<Rows<WallData>>,
     /// `wallList`: `WallTbl` indices.
     pub list: Vec<usize>,
     /// +0x14 `listNO`: the cursor; +0x2c `MinMax`: the top row.
@@ -95,7 +96,7 @@ pub struct Accessory {
 impl Accessory {
     /// The constructor (0x00403d50) and `WallTbl` as the overlay loads it.
     pub fn new(assets: &Assets) -> piney_data::Result<Self> {
-        let table = content::walls(assets.volume);
+        let table = content::rows(assets.volume, content::walls);
         Ok(Accessory {
             curs: cursor_texture(&assets.desk),
             table,

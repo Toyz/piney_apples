@@ -196,8 +196,9 @@ impl Spell {
     }
 }
 
-/// The spells' tables, read from the executable (GCMN.PRG loaded over it).
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+/// The spells' tables, read from the executable (GCMN.PRG loaded over it):
+/// never changed, so a state writes none of them.
+#[derive(Clone, Debug)]
 pub struct SpellData {
     /// `skillTbl[id].type` (+0x2c).
     pub skill_types: Vec<i32>,
@@ -232,6 +233,12 @@ pub struct SpellData {
     pub shock: crate::shockwave::Tables,
     pub heal: crate::heal::Tables,
     pub ability: crate::ability::Tables,
+}
+
+impl piney_data::keyed::OfVolume for SpellData {
+    fn of_volume(v: Volume) -> SpellData {
+        SpellData::read(v)
+    }
 }
 
 /// The first `N` floats of a generated table, as bits (0 past it).
@@ -303,6 +310,7 @@ pub struct Spells {
     /// The drill missiles' (effect 168's) two `ccAnm`s, by effect slot
     /// ([`summons::drill_pre`]).
     pub drills: std::collections::HashMap<usize, summons::Drill>,
+    #[serde(with = "piney_data::keyed::of_volume")]
     pub data: SpellData,
 }
 

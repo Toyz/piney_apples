@@ -71,6 +71,7 @@ pub(crate) struct HostState {
     /// tests, which have their own check of it).
     pub(crate) skip_name_entry: bool,
     /// What name entry is built from.
+    #[serde(with = "piney_data::keyed::disc")]
     pub(crate) iso: PathBuf,
     #[serde(with = "piney_data::keyed::archive_opt")]
     pub(crate) archive: Option<Arc<Archive>>,
@@ -571,9 +572,11 @@ pub struct DesktopMode {
     st: HostState,
     frames: u64,
     /// What the desktop is built from when the setup ends.
+    #[serde(with = "piney_data::keyed::disc")]
     iso: PathBuf,
     #[serde(with = "piney_data::keyed::archive")]
     archive: Arc<Archive>,
+    #[serde(with = "piney_data::keyed::card")]
     card: Option<PathBuf>,
     /// `ccSaveSys`'s port and file for the Data screen, when the title
     /// left them somewhere.

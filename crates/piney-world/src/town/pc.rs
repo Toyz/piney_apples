@@ -55,8 +55,9 @@ const MAX_SHOWN: i32 = 10;
 /// The gate's landmark in Mac Anu: act 7.
 const GATE_LANDMARK: i8 = 44;
 
-/// `rtownnpc.cpp`'s tables, the volume's (`tables::world`).
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+/// `rtownnpc.cpp`'s tables, the volume's (`tables::world`): a state writes
+/// none of it and builds it again for its volume.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Tables {
     /// `rtpcCcsName`: the files by `ccsType` (49; 50 from Mutation on).
     pub ccs_names: Vec<String>,
@@ -77,13 +78,10 @@ pub struct Tables {
     /// `ctw2` four more).
     pub anm_tbls: Vec<Vec<String>>,
     /// `rtpcChatTbl[4]`: what a PC says passing Kite.
-    #[serde(with = "piney_data::keyed::names")]
     pub chat: [&'static str; 4],
     /// `rtpcChatMesShop[6][4]`: leaving a shop, by shop.
-    #[serde(with = "piney_data::keyed::wired")]
     pub chat_shop: [[piney_data::keyed::Name; 4]; 6],
     /// `rtpcChatMes[4][13]`: a chat group's conversations.
-    #[serde(with = "piney_data::keyed::wired")]
     pub chat_mes: [[piney_data::keyed::Name; 13]; 4],
     /// `markPosTbl[16]` -> `markerTbl[5 towns][4]`: start, first target,
     /// chat group, place in it.
@@ -92,6 +90,12 @@ pub struct Tables {
     pub merchan_num: [[i8; 5]; 5],
     /// Mutation's class and on (MUT gcmn 0x00522040), not Infection's.
     pub later: bool,
+}
+
+impl piney_data::keyed::OfVolume for Tables {
+    fn of_volume(v: Volume) -> Tables {
+        Tables::of(v)
+    }
 }
 
 impl Tables {
@@ -251,6 +255,7 @@ pub const DRAIN_ROW: i32 = 139;
 /// what they read of the rest of the game.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct TownPcs {
+    #[serde(with = "piney_data::keyed::of_volume")]
     pub tables: Tables,
     pub map: NaviMap,
     /// `game->area` (0) and `game->town` (0 Mac Anu).

@@ -587,7 +587,7 @@ pub(crate) fn text(fonts: &Fonts, o: &mut Overlay, mut x: u32, y: u32, s: &[u8],
                     if i == 0 || j as u32 >= w {
                         continue;
                     }
-                    let p = fonts.palette.get(usize::from(i)).map_or([255; 4], |c| c.0);
+                    let p = fonts.palette.as_deref().and_then(|p| p.0.get(usize::from(i))).map_or([255; 4], |c| c.0);
                     let lum = u32::from(p[0].max(p[1]).max(p[2]));
                     let px = colour.map(|k| (u32::from(k) * lum / 255) as u8);
                     for sy in 0..scale {

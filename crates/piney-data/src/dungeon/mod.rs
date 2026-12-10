@@ -988,6 +988,24 @@ impl fmt::Display for GenerateError {
 
 impl std::error::Error for GenerateError {}
 
+/// A fog row is written as its place among the volume's fog tables' rows.
+impl crate::keyed::Static for FogRow {
+    fn all() -> Vec<&'static FogRow> {
+        let volume = crate::keyed::volume();
+        let tables = volume.map(<Tables as Table>::of).into_iter().chain([<Tables as Table>::shared()]);
+        let mut out: Vec<&'static FogRow> = Vec::new();
+        for t in tables {
+            let blocks = t.fog.blocks.iter().flat_map(|b| [b.plain, b.hacked, b.forest]);
+            for row in std::iter::once(t.fog.default).chain(blocks).flat_map(|f| &f.rows) {
+                if !out.iter().any(|r| std::ptr::eq(*r, row)) {
+                    out.push(row);
+                }
+            }
+        }
+        out
+    }
+}
+
 impl crate::keyed::Static for EditDungeon {
     fn all() -> Vec<&'static EditDungeon> {
         let volume = crate::keyed::volume();

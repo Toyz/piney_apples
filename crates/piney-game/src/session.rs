@@ -1772,6 +1772,15 @@ impl Mode for Session {
         self.save_mut().map(|s| s.clone())
     }
 
+    #[cfg(test)]
+    fn by_value(&mut self) -> Vec<Vec<u8>> {
+        let mut out: Vec<Vec<u8>> = self.save_copy().map(|s| s.record().to_vec()).into_iter().collect();
+        if let Stage::Area(a) = &self.stage {
+            out.extend(a.by_value());
+        }
+        out
+    }
+
     fn frame_rate(&self) -> u32 {
         match &self.stage {
             Stage::Title(t) => t.demo.frame_rate(),

@@ -77,7 +77,7 @@ fn put(s: &State) -> Vec<u8> {
 }
 
 fn get(archive: Arc<Archive>, bytes: &[u8]) -> std::result::Result<State, String> {
-    read(bytes, archive, Volume::Inf, None)
+    read(bytes, Against { archive, volume: Volume::Inf, disc: None, card: None })
 }
 
 /// Read back, each value is the one written, built again from its key, and
@@ -146,5 +146,5 @@ fn put_row(r: &'static Row) -> Vec<u8> {
 }
 
 fn get_row(b: &[u8]) -> std::result::Result<&'static Row, String> {
-    read::<OneRow>(b, archive(), Volume::Inf, None).map(|r| r.0)
+    read::<OneRow>(b, Against { archive: archive(), volume: Volume::Inf, disc: None, card: None }).map(|r| r.0)
 }

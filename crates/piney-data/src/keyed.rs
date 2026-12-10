@@ -94,6 +94,7 @@ struct Reading {
     archive: Arc<Archive>,
     volume: Volume,
     disc: Option<PathBuf>,
+    card: Option<PathBuf>,
     /// The archives read again, other than the disc's own.
     archives: Vec<(Origin, Arc<Archive>)>,
     made: Vec<Option<Box<dyn Any>>>,
@@ -118,16 +119,21 @@ pub fn write<T: Serialize>(value: &T, volume: Volume) -> std::result::Result<Vec
     out.map_err(|e| wrong.unwrap_or_else(|| e.to_string()))
 }
 
+/// What a state is read against: the running game's archive, volume and
+/// disc, and the memory card folder it plays with.
+pub struct Against {
+    pub archive: Arc<Archive>,
+    pub volume: Volume,
+    pub disc: Option<PathBuf>,
+    pub card: Option<PathBuf>,
+}
+
 /// A state file's body read back against the build's data: its disc data
-/// built again from `archive` (and `disc`), shared values shared again.
+/// built again from the archive (and the disc), shared values shared again.
 /// Anything wrong is an error saying what, never a panic.
-pub fn read<T: DeserializeOwned>(
-    bytes: &[u8],
-    archive: Arc<Archive>,
-    volume: Volume,
-    disc: Option<PathBuf>,
-) -> std::result::Result<T, String> {
-    let state = Reading { archive, volume, disc, archives: Vec::new(), made: Vec::new(), wrong: None };
+pub fn read<T: DeserializeOwned>(bytes: &[u8], against: Against) -> std::result::Result<T, String> {
+    let Against { archive, volume, disc, card } = against;
+    let state = Reading { archive, volume, disc, card, archives: Vec::new(), made: Vec::new(), wrong: None };
     let was = READING.with(|r| r.borrow_mut().replace(state));
     let out = postcard::from_bytes(bytes);
     let done = READING.with(|r| std::mem::replace(&mut *r.borrow_mut(), was));
@@ -300,6 +306,14 @@ macro_rules! keyed {
         impl<T: Disc + PartialEq> PartialEq for $name<T> {
             fn eq(&self, other: &Self) -> bool {
                 self.0.value == other.0.value
+            }
+        }
+
+        impl<T: Disc + Eq> Eq for $name<T> {}
+
+        impl<T: Disc + std::hash::Hash> std::hash::Hash for $name<T> {
+            fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+                self.0.value.hash(h);
             }
         }
 
@@ -883,6 +897,55 @@ pub mod archive {
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Arc<Archive>, D::Error> {
         let origin = Origin::deserialize(d)?;
         archive_for(&origin).map_err(|e| D::Error::custom(wrong(e)))
+    }
+}
+
+/// The running game's place, read where a state holds one: written as
+/// nothing (a path is the player's machine's, not the game's), read as
+/// the disc a state is read against.
+pub mod disc {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(_: &Path, s: S) -> std::result::Result<S::Ok, S::Error> {
+        s.serialize_unit()
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<PathBuf, D::Error> {
+        <()>::deserialize(d)?;
+        let disc = READING.with(|r| r.borrow().as_ref().and_then(|r| r.disc.clone()));
+        disc.ok_or_else(|| D::Error::custom(wrong("no disc to read the state against".into())))
+    }
+}
+
+/// [`disc`] for an `Option<PathBuf>`: written as whether there was one.
+pub mod disc_opt {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(v: &Option<PathBuf>, s: S) -> std::result::Result<S::Ok, S::Error> {
+        v.is_some().serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<PathBuf>, D::Error> {
+        if !bool::deserialize(d)? {
+            return Ok(None);
+        }
+        let disc = READING.with(|r| r.borrow().as_ref().and_then(|r| r.disc.clone()));
+        disc.map(Some).ok_or_else(|| D::Error::custom(wrong("no disc to read the state against".into())))
+    }
+}
+
+/// A memory card's folder: written as nothing, read as the running game's
+/// card (the port's, not the game's).
+pub mod card {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(_: &Option<PathBuf>, s: S) -> std::result::Result<S::Ok, S::Error> {
+        s.serialize_unit()
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<PathBuf>, D::Error> {
+        <()>::deserialize(d)?;
+        Ok(READING.with(|r| r.borrow().as_ref().and_then(|r| r.card.clone())))
     }
 }
 

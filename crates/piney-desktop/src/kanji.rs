@@ -6,7 +6,8 @@
 //! The two bitmap fonts are read from the executable at run time; the glyph
 //! trims and the escape colours are engine tables (`tables.rs`).
 
-use piney_draw::{Blend, DrawState, Prim, PrimKind, Rgba, TexRef, TexState, Upload, UploadFormat, Vertex};
+use piney_data::keyed::Keyed;
+use piney_draw::{Blend, Colours, DrawState, Prim, PrimKind, Rgba, TexRef, TexState, Upload, UploadFormat, Vertex};
 
 use crate::view::{CULL_X1, CULL_Y1, LayerView, XYOFFSET_X, XYOFFSET_Y};
 use piney_data::keyed::{self, Disc, OwnKey, Source};
@@ -80,7 +81,7 @@ pub struct Fonts {
     trims_s: Vec<i16>,
     trims_l: Vec<i16>,
     /// `CLT_xasc00`: 0 clear, 1-3 white, 4-15 a black-to-white ramp.
-    pub palette: Vec<Rgba>,
+    pub palette: Option<Keyed<Colours>>,
 }
 
 /// Which fonts: the volume's, with `xasc00`'s palette or with none.
@@ -128,15 +129,15 @@ impl Fonts {
     /// past its end the game reads, and `ef12x20`, [`BITMAP_GLYPH_ROWS`]
     /// glyph rows each.
     pub fn bare(volume: Volume) -> Self {
-        Fonts::of(FontKey::Bare(volume), Vec::new())
+        Fonts::of(FontKey::Bare(volume), None)
     }
 
     /// The volume's fonts with `xasc00`'s palette, as `read_fonts` reads it.
-    pub(crate) fn with_palette(volume: Volume, palette: Vec<Rgba>) -> Self {
-        Fonts::of(FontKey::Palette(volume), palette)
+    pub(crate) fn with_palette(volume: Volume, palette: Keyed<Colours>) -> Self {
+        Fonts::of(FontKey::Palette(volume), Some(palette))
     }
 
-    fn of(key: FontKey, palette: Vec<Rgba>) -> Self {
+    fn of(key: FontKey, palette: Option<Keyed<Colours>>) -> Self {
         let (FontKey::Bare(volume) | FontKey::Palette(volume)) = key;
         use piney_data::tables::{fonts, kanji};
         let small = [fonts::shared().ef8x16, fonts::of(volume).ef8x16_past].concat();

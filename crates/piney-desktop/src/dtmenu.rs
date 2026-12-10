@@ -373,8 +373,9 @@ struct MenuDraw {
     mask: Option<(f32, f32)>,
 }
 
-/// The option menus' texts.
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+/// The option menus' texts, the dialog's rows and the Reset questions:
+/// the disc's, never changed, so a state writes none of them.
+#[derive(Clone, Debug, Default)]
 struct Texts {
     on_off: Vec<u8>,
     voice: Vec<u8>,
@@ -390,6 +391,43 @@ struct Texts {
     /// The Controller's help: two lines for each scheme.
     help: [[Vec<u8>; 2]; 4],
     screen: [Vec<u8>; 2],
+    dialog: Vec<u8>,
+    /// `resetMenuInfo`: the first question's line, the second's two.
+    reset_info: [Vec<u8>; 3],
+}
+
+impl Texts {
+    /// `InitMenuList`'s texts (`piney_data::tables::dtmenu`, alike on the
+    /// four volumes).
+    fn new() -> Texts {
+        use piney_data::tables::dtmenu as t;
+        Texts {
+            on_off: slots(t::shared().on_off),
+            voice: slots(t::shared().voice),
+            sound: slots(t::shared().sound),
+            ctrl: slots(t::shared().ctrl),
+            ctrl_btn: slots(t::shared().ctrl_btn),
+            ctrl_mov: slots(t::shared().ctrl_mov),
+            ctrl_cam: slots(t::shared().ctrl_cam),
+            // The desktop's window shows each setting's first line.
+            info: [t::shared().vibration_info, t::shared().voice_info, t::shared().strwin_info]
+                .map(|i| [encode(i[0][0]), encode(i[1][0])]),
+            help: [0, 1, 2, 3].map(|k| [encode(t::shared().help[k][0]), encode(t::shared().help[k][1])]),
+            screen: [encode(t::shared().screen_x), encode(t::shared().screen_y)],
+            dialog: slots(t::shared().dialog),
+            reset_info: [
+                encode(t::shared().reset_info),
+                encode(t::shared().reset_info2[0]),
+                encode(t::shared().reset_info2[1]),
+            ],
+        }
+    }
+}
+
+impl piney_data::keyed::OfVolume for Texts {
+    fn of_volume(_: Volume) -> Texts {
+        Texts::new()
+    }
 }
 
 /// What the menu needs from the desktop each frame.
@@ -451,13 +489,11 @@ pub struct DtMenu {
     lists: Vec<MenuList>,
     /// `menuKanji`'s rows: what was last extracted.
     rows: Option<Vec<u8>>,
-    dialog: Vec<u8>,
-    /// `resetMenuInfo`: the first question's line, the second's two.
-    reset_info: [Vec<u8>; 3],
     /// The port's quit prompt ([`DtMenu::open_quit`]): the Reset window
     /// asks [`QUIT_INFO`] instead, once, and OK sets `quit_ok`.
     quit: bool,
     pub quit_ok: bool,
+    #[serde(with = "piney_data::keyed::of_volume")]
     texts: Texts,
     cursor: SelectCursor,
     /// `ccSystem`'s frame rate the last `disp` ran at (2 after the staff
@@ -469,6 +505,7 @@ pub struct DtMenu {
     /// acknowledge, 3 an operation, 0 acknowledged).
     pub msg_cursol: i16,
     /// The save menus' texts.
+    #[serde(with = "piney_data::keyed::of_volume")]
     save_texts: save::SaveTexts,
     /// `ccThSaveSys` as `SaveMenu`'s `StartReq` started it: 0 none, 1 made
     /// this frame (its first run only breathes), 2 running
@@ -532,21 +569,6 @@ impl DtMenu {
             })
             .collect();
         lists.resize(LISTS, MenuList { prev: -1, ..MenuList::default() });
-        let texts = Texts {
-            on_off: slots(t::shared().on_off),
-            voice: slots(t::shared().voice),
-            sound: slots(t::shared().sound),
-            ctrl: slots(t::shared().ctrl),
-            ctrl_btn: slots(t::shared().ctrl_btn),
-            ctrl_mov: slots(t::shared().ctrl_mov),
-            ctrl_cam: slots(t::shared().ctrl_cam),
-            // The desktop's window shows each setting's first line.
-            info: [t::shared().vibration_info, t::shared().voice_info, t::shared().strwin_info]
-                .map(|i| [encode(i[0][0]), encode(i[1][0])]),
-            help: [0, 1, 2, 3].map(|k| [encode(t::shared().help[k][0]), encode(t::shared().help[k][1])]),
-            screen: [encode(t::shared().screen_x), encode(t::shared().screen_y)],
-        };
-        let dialog = slots(t::shared().dialog);
         DtMenu {
             menu: -1,
             menu_next: -1,
@@ -569,15 +591,9 @@ impl DtMenu {
             resume: Resume::Top,
             lists,
             rows: None,
-            dialog,
-            reset_info: [
-                encode(t::shared().reset_info),
-                encode(t::shared().reset_info2[0]),
-                encode(t::shared().reset_info2[1]),
-            ],
             quit: false,
             quit_ok: false,
-            texts,
+            texts: Texts::new(),
             cursor: SelectCursor::new(),
             msg: MsgWindow::of(volume),
             msg_cursol: 0,
@@ -1105,14 +1121,14 @@ impl DtMenu {
         let m = self.menu as usize;
         match self.proccess {
             0 => {
-                self.rows = Some(self.dialog.clone());
+                self.rows = Some(self.texts.dialog.clone());
                 self.lists[m].select = 1;
                 self.wait_count = 0;
                 if self.quit {
                     let [a, b] = QUIT_INFO.map(encode);
                     self.msg_open_info([Some(&a), Some(&b), None, None], &x.names);
                 } else {
-                    let info = self.reset_info[0].clone();
+                    let info = self.texts.reset_info[0].clone();
                     self.msg_open_info([Some(&info), None, None, None], &x.names);
                 }
                 self.proccess = 1;
@@ -1144,7 +1160,7 @@ impl DtMenu {
             }
             2 if self.menu_status == 0 => {
                 self.menu_status = 1;
-                let (a, b) = (self.reset_info[1].clone(), self.reset_info[2].clone());
+                let (a, b) = (self.texts.reset_info[1].clone(), self.texts.reset_info[2].clone());
                 self.msg_open_info([Some(&a), Some(&b), None, None], &x.names);
                 self.lists[m].select = 1;
                 self.wait_count = 0;

@@ -199,6 +199,11 @@ pub(crate) fn archive_of(iso: &std::path::Path) -> Arc<Archive> {
     Arc::new(Archive::new(data).unwrap())
 }
 
+/// A run of `iso` with `archive` and no memory card, to load a state into.
+pub(crate) fn into(archive: Arc<Archive>, iso: &Path) -> file::Into<'_> {
+    file::Into { archive, disc: iso, card: None }
+}
+
 /// Where the tests' state files go: the target folder, beside the tests.
 pub(crate) fn state_dir() -> PathBuf {
     let exe = std::env::current_exe().unwrap();
@@ -256,13 +261,13 @@ pub(crate) fn round_trip(
     *run = (fresh.make)();
     let archive = archive_of(fresh.iso);
     let t = std::time::Instant::now();
-    let loaded = file::load(&path, &here, archive.clone(), fresh.iso).unwrap();
+    let loaded = file::load(&path, &here, into(archive.clone(), fresh.iso)).unwrap();
     let load = t.elapsed();
     run.restore(loaded);
     let disk = run.play(n, m, player);
     let parted = first.iter().zip(&disk).position(|(a, b)| a != b);
     assert_eq!(parted, None, "{name}: the game loaded from disk parted at frame {:?}", parted.map(|p| n + p as u64));
-    let mut changed = file::load(&path, &here, archive, fresh.iso).unwrap();
+    let mut changed = file::load(&path, &here, into(archive, fresh.iso)).unwrap();
     perturb(&mut changed);
     run.restore(changed);
     let other = run.play(n, m, player);
@@ -385,11 +390,11 @@ fn the_sound_restores() {
     // From disk, into the title's power-on with a sound engine of its own.
     let archive = archive_of(&iso);
     run = Run::new(mode(&iso, &archive, "game", false), Some(Audio::headless(&iso).unwrap()));
-    run.restore(file::load(&path, &here, archive.clone(), &iso).unwrap());
+    run.restore(file::load(&path, &here, into(archive.clone(), &iso)).unwrap());
     let disk = run.play(600, 300, &still);
     let parted = first.iter().zip(&disk).position(|(a, b)| a != b);
     assert_eq!(parted, None, "the sound from disk parted at frame {:?}", parted.map(|p| 600 + p));
-    let mut changed = file::load(&path, &here, archive, &iso).unwrap();
+    let mut changed = file::load(&path, &here, into(archive, &iso)).unwrap();
     let spu = &mut changed.audio.as_mut().unwrap().engine_mut().spu;
     spu.master.0 = spu.master.0.wrapping_sub(0x400);
     run.restore(changed);
@@ -521,31 +526,213 @@ fn a_replay_costs() {
     }
 }
 
-/// Scratch: the first frame after a load from disk against the one after
-/// the snapshot, written out for a diff.
+/// A state file that is not this game's, or not whole, is refused, saying
+/// why, and never panics: another volume, another build of the data,
+/// another port, another format, a file cut short anywhere, a byte changed
+/// anywhere in the header or the body, and (its hash made right again) a
+/// body read with a byte changed. A slot holding such a file loads nothing.
 #[test]
-#[ignore]
-fn diag_disk() {
+fn a_wrong_state_is_refused() {
     let Some((iso, archive)) = disc() else { return };
-    let which = std::env::var("PINEY_DIAG").unwrap_or_else(|_| "world".into());
-    let mut run = Run::new(mode(&iso, &archive, &which, false), None);
+    let mut run = Run::new(mode(&iso, &archive, "world", false), None);
     let _ = run.play(0, 200, &walker);
-    let snap = run.snapshot();
     let here = file::Here::of(&iso).unwrap();
-    let bytes = file::encode(&snap, &here, 0).unwrap();
-    let one = |run: &mut Run| {
-        run.pad.read(&walker(200));
-        let frame = run.mode.step(&run.pad);
-        let events = run.mode.take_events();
-        format!("{}\n{frame:#?}\n{events:?}\n{:?}", run.mode.title(), run.mode.save_copy().map(|s| s.record().to_vec()))
+    let bytes = file::encode(&run.snapshot(), &here, 0).unwrap();
+    let load = |b: &[u8], h: &file::Here| file::decode(b, h, into(archive.clone(), &iso));
+    assert!(load(&bytes, &here).is_ok());
+    use file::Refusal;
+    let other = |f: &dyn Fn(&mut file::Here)| {
+        let mut h = here.clone();
+        f(&mut h);
+        load(&bytes, &h).err()
     };
-    let a = one(&mut run);
-    let mut fresh = Run::new(mode(&iso, &archive_of(&iso), "game", false), None);
-    fresh.restore(file::decode(&bytes, &here, archive_of(&iso), &iso).unwrap());
-    let b = one(&mut fresh);
-    let dir = state_dir();
+    assert_eq!(other(&|h| h.volume = Volume::Mut), Some(Refusal::Volume(Volume::Inf)));
+    assert_eq!(other(&|h| h.build[0] ^= 1), Some(Refusal::Build));
+    assert_eq!(other(&|h| h.port.push('x')), Some(Refusal::Port(here.port.clone())));
+    let mut next = bytes.clone();
+    next[8..12].copy_from_slice(&(file::FORMAT + 1).to_le_bytes());
+    assert_eq!(load(&next, &here).err(), Some(Refusal::Format(file::FORMAT + 1)));
+    assert_eq!(load(b"PK\x03\x04 not a state", &here).err(), Some(Refusal::NotAState));
+    let (_, body) = file::header(&bytes).unwrap();
+    let head = bytes.len() - body.len();
+    // Cut short at every byte of the header and every 997th of the body.
+    let cuts = (0..head + 8).chain((head..bytes.len()).step_by(997));
+    for cut in cuts.filter(|&c| c < bytes.len()) {
+        assert!(load(&bytes[..cut], &here).is_err(), "cut at {cut} of {}", bytes.len());
+    }
+    // A byte changed anywhere: refused, the hash saying so if nothing
+    // before it did.
+    for at in (0..head).chain((head..bytes.len()).step_by(4099)) {
+        let mut b = bytes.clone();
+        b[at] ^= 0x5a;
+        assert!(load(&b, &here).is_err(), "byte {at} changed was loaded");
+    }
+    // The body changed and its hash made right: read as far as it reads,
+    // an error or a state, never a panic.
+    let mut read = 0;
+    for at in (head..bytes.len()).step_by(bytes.len().div_ceil(64)) {
+        let mut b = bytes.clone();
+        b[at] ^= 0xff;
+        let fixed = rehash(&b);
+        let got = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| load(&fixed, &here).is_ok()));
+        assert!(got.is_ok(), "the body changed at {at} panicked");
+        read += usize::from(got.unwrap_or(false));
+    }
+    eprintln!("refusals: {} bytes; of 64 bodies changed, {read} still read", bytes.len());
+    // A slot of a damaged file: an error naming what, nothing loaded.
+    let dir = state_dir().join("refused");
+    let slots = Slots::new(Some(dir.clone()));
+    let mut damaged = bytes.clone();
+    let last = damaged.len() - 1;
+    damaged[last] ^= 1;
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("diag-a.txt"), &a).unwrap();
-    std::fs::write(dir.join("diag-b.txt"), &b).unwrap();
-    eprintln!("{}", dir.display());
+    std::fs::write(slots.file(1).unwrap(), &damaged).unwrap();
+    std::fs::write(slots.file(2).unwrap(), &next).unwrap();
+    let e = slots.get(1, into(archive.clone(), &iso)).err().unwrap();
+    assert!(e.contains("damaged"), "{e}");
+    let e = slots.get(2, into(archive.clone(), &iso)).err().unwrap();
+    assert!(e.contains("state format 2"), "{e}");
+    assert!(slots.get(3, into(archive.clone(), &iso)).is_err());
+    assert!(!slots.is_empty(1) && slots.is_empty(3));
+}
+
+/// A state file with its header's hash made the body's again.
+fn rehash(bytes: &[u8]) -> Vec<u8> {
+    let (mut h, body) = file::header(bytes).unwrap();
+    h.check = file::seal(&h, body);
+    let head = postcard::to_allocvec(&h).unwrap();
+    let mut out = bytes[..8].to_vec();
+    out.extend_from_slice(&file::FORMAT.to_le_bytes());
+    out.extend_from_slice(&(head.len() as u32).to_le_bytes());
+    out.extend_from_slice(&head);
+    out.extend_from_slice(body);
+    out
+}
+
+/// 32-byte windows of `data` worth looking for: those with at least 12
+/// different bytes (runs of zeros, unit matrices and the like are any
+/// file's), by a polynomial hash, with where each starts.
+fn windows(data: &[u8]) -> std::collections::HashMap<u64, usize> {
+    const W: usize = 32;
+    let mut out = std::collections::HashMap::new();
+    for (at, w) in data.windows(W).enumerate() {
+        let mut seen = [false; 256];
+        w.iter().for_each(|&b| seen[b as usize] = true);
+        if seen.iter().filter(|&&x| x).count() >= 12 {
+            out.entry(hash32(w)).or_insert(at);
+        }
+    }
+    out
+}
+
+fn hash32(w: &[u8]) -> u64 {
+    w.iter().fold(0u64, |h, &b| h.wrapping_mul(0x100_0000_01b3).wrapping_add(u64::from(b) + 1))
+}
+
+/// Where `blob` holds one of `state`'s windows: (offset in the state,
+/// offset in the blob), each window once. A rolling hash over the blob.
+fn found_in(state: &[u8], wanted: &std::collections::HashMap<u64, usize>, blob: &[u8]) -> Vec<(usize, usize)> {
+    const W: usize = 32;
+    const B: u64 = 0x100_0000_01b3;
+    if blob.len() < W {
+        return Vec::new();
+    }
+    let top = (0..W - 1).fold(1u64, |p, _| p.wrapping_mul(B));
+    let mut h = hash32(&blob[..W]);
+    let mut out = Vec::new();
+    for at in 0..=blob.len() - W {
+        if at > 0 {
+            let gone = u64::from(blob[at - 1]) + 1;
+            h = h.wrapping_sub(gone.wrapping_mul(top)).wrapping_mul(B).wrapping_add(u64::from(blob[at + W - 1]) + 1);
+        }
+        if let Some(&s) = wanted.get(&h)
+            && state[s..s + W] == blob[at..at + W]
+        {
+            out.push((s, at));
+        }
+    }
+    out
+}
+
+/// No disc data is written into a state: the bodies of four moments (the
+/// town, a dungeon with its sound, the desktop, the title) hold no 32-byte
+/// run (of 12 or more different bytes) of any disc file under 300 MiB, of
+/// any DATA.BIN member inflated, or of the port's data (the image's data
+/// folder, the tables). Runs found in what the game keeps by value
+/// ([`Mode::by_value`]: the save, begun as copies of `charTbl`'s rows, and
+/// the message window's lines) are its own state.
+#[test]
+fn a_state_holds_no_disc_bytes() {
+    let Some((iso, archive)) = disc() else { return };
+    let moments: [(&str, &dyn Fn() -> Box<dyn Mode>, u64, bool); 4] = [
+        ("town", &|| mode(&iso, &archive, "world", false), 200, false),
+        ("dungeon", &|| story(iso.clone(), archive.clone(), 4), 300, true),
+        ("desktop", &|| story(iso.clone(), archive.clone(), 10), 900, false),
+        ("title", &|| mode(&iso, &archive, "game", false), 200, false),
+    ];
+    let mut states = Vec::new();
+    for (name, make, n, sound) in moments {
+        let audio = sound.then(|| Audio::headless(&iso).unwrap());
+        let mut run = Run::new(make(), audio);
+        let _ = run.play(0, n, &walker);
+        let body = piney_data::keyed::write(&run.snapshot(), Volume::Inf).unwrap();
+        // Where in the body the kept values are written: a window half or
+        // more inside one is theirs.
+        let kept: Vec<std::ops::Range<usize>> = run
+            .mode
+            .by_value()
+            .iter()
+            .filter(|k| k.len() >= 16)
+            .flat_map(|k| {
+                body.windows(k.len())
+                    .enumerate()
+                    .filter(|(_, w)| w == k)
+                    .map(|(at, _)| at..at + k.len())
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        let wanted = windows(&body);
+        states.push((name, body, wanted, kept, Vec::new()));
+    }
+    let mut disc = crate::open_disc(&iso).unwrap();
+    let mut files = 0;
+    let mut scanned = 0usize;
+    let mut scan = |file: &str, data: &[u8]| {
+        files += 1;
+        scanned += data.len();
+        for (_, body, wanted, kept, hits) in &mut states {
+            let own = |s: usize| kept.iter().any(|k| k.end.min(s + 32).saturating_sub(k.start.max(s)) >= 16);
+            let found = found_in(body, wanted, data).into_iter().filter(|&(s, _)| !own(s));
+            hits.extend(found.map(|(s, at)| (file.to_string(), s, at)));
+        }
+    };
+    let entries = disc.list().unwrap();
+    for e in entries.iter().filter(|e| !e.dir && e.size < 300 << 20 && !e.path.ends_with("DATA.BIN")) {
+        scan(&e.path, &disc.read(e).unwrap());
+    }
+    for m in archive.members() {
+        scan(&m.name, &archive.inflate(m).unwrap());
+    }
+    let mut port = vec![piney_data::store::work_tables(Volume::Inf)];
+    port.extend(disc.data_dir().map(std::path::Path::to_path_buf));
+    while let Some(dir) = port.pop() {
+        for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            match e.file_type().map(|t| t.is_dir()) {
+                Ok(true) => port.push(e.path()),
+                _ => scan(&e.path().display().to_string(), &std::fs::read(e.path()).unwrap()),
+            }
+        }
+    }
+    eprintln!("{files} files scanned ({} MiB)", scanned >> 20);
+    for (name, body, _, _, hits) in &mut states {
+        hits.sort_by_key(|h| h.1);
+        hits.dedup_by_key(|h| h.1);
+        for (file, s, at) in hits.iter().take(20) {
+            eprintln!("{name}: body +0x{s:x} is {file} +0x{at:x}: {:02x?}", &body[*s..*s + 32]);
+        }
+        eprintln!("{name}: a body of {} KiB: {} windows of disc bytes", body.len() / 1024, hits.len());
+    }
+    for (name, _, _, _, hits) in &states {
+        assert!(hits.is_empty(), "{name}: {} windows of disc bytes in the state", hits.len());
+    }
 }

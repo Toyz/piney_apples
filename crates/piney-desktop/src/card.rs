@@ -107,8 +107,11 @@ pub trait MemoryCard: CloneCard {
     /// index; false when any of it fails (9 or 6).
     fn make_dir(&mut self, port: i32) -> bool;
 
-    /// The card as a save state on disk holds it.
-    fn state(&self) -> CardState;
+    /// The card as a save state on disk holds it; None for a card no state
+    /// can hold (the checks' simulated ones): such a state is not written.
+    fn state(&self) -> Option<CardState> {
+        None
+    }
 
     /// `ccMcard::DataRead(port, 0, slot, buf, size, vol)` (0x00166750, the
     /// loads): slot file `slot` (0-11) of volume `vol`'s directory (1-4:
@@ -131,7 +134,10 @@ pub enum CardState {
 
 impl Serialize for Box<dyn MemoryCard> {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        self.state().serialize(s)
+        match self.state() {
+            Some(c) => c.serialize(s),
+            None => Err(serde::ser::Error::custom("a state cannot hold this memory card")),
+        }
     }
 }
 
@@ -169,8 +175,8 @@ impl Clone for Box<dyn MemoryCard> {
 pub struct NoCard;
 
 impl MemoryCard for NoCard {
-    fn state(&self) -> CardState {
-        CardState::None(self.clone())
+    fn state(&self) -> Option<CardState> {
+        Some(CardState::None(self.clone()))
     }
 
     fn check_port(&mut self, _port: i32) -> PortState {
@@ -254,8 +260,8 @@ impl FilesCard {
 }
 
 impl MemoryCard for FilesCard {
-    fn state(&self) -> CardState {
-        CardState::Files(self.clone())
+    fn state(&self) -> Option<CardState> {
+        Some(CardState::Files(self.clone()))
     }
 
     fn check_port(&mut self, port: i32) -> PortState {
@@ -972,8 +978,8 @@ impl Default for MemCard {
 }
 
 impl MemoryCard for MemCard {
-    fn state(&self) -> CardState {
-        CardState::Mem(self.clone())
+    fn state(&self) -> Option<CardState> {
+        Some(CardState::Mem(self.clone()))
     }
 
     fn check_port(&mut self, port: i32) -> PortState {

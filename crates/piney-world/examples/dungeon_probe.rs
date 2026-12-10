@@ -663,7 +663,7 @@ fn main() {
             }
             "fog" => {
                 let a = d.as_ref().unwrap();
-                let f = &a.room_fog;
+                let f = &a.room_fog();
                 let amb = a.core.lights.ambient;
                 println!(
                     "{{\"fog\": [{}, {}, 0, {}, {}], \"ambient\": [{}, {}, {}]}}",

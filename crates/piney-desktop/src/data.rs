@@ -75,7 +75,7 @@ pub mod cell {
 /// (`piney_data::tables::title`). savedata.cpp's own `STR_` pointers (main
 /// 0x00378648) and SetSavePar's "Vol." (desktop.prg 0x0042f990) hold the
 /// same words as the title's on all four discs.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 struct Strings {
     yes: Vec<u8>,
     no: Vec<u8>,
@@ -89,6 +89,13 @@ struct Strings {
     /// By message number: the lines InfoWindow draws (at most four, up to
     /// the first empty one), or `None` where `saveSysMsg` is null.
     messages: Vec<Option<Vec<Vec<u8>>>>,
+}
+
+/// The disc's texts, never changed: a state writes none of them.
+impl piney_data::keyed::OfVolume for Strings {
+    fn of_volume(v: Volume) -> Strings {
+        Strings::of(v)
+    }
 }
 
 impl Strings {
@@ -139,6 +146,7 @@ pub struct Data {
     pub save_sys: SaveSys,
     desk: Keyed<SceneFile>,
     curs: (TexRef, i32),
+    #[serde(with = "piney_data::keyed::of_volume")]
     strings: Strings,
     /// +0x00: the question's fade-in, 0 to 128 by 8.
     pub alpha: i32,

@@ -189,7 +189,7 @@ pub mod trace {
     use std::cell::RefCell;
     use std::collections::HashMap;
 
-    #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+    #[derive(Clone, Default)]
     pub struct Trace {
         pub calls: Vec<(&'static str, &'static str, String)>,
         pub forward: HashMap<&'static str, bool>,

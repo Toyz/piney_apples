@@ -10,6 +10,9 @@
 #![deny(clippy::print_stdout)]
 #![forbid(unsafe_code)]
 
+use piney_data::archive::FileKey;
+use piney_data::keyed::{Disc, Keyed, Source};
+
 /// One frame for the GS.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Frame {
@@ -381,8 +384,56 @@ pub struct Upload {
     /// Row-major from v = 0, in the format's packing: PSMT4 is two texels a
     /// byte, low nibble first.
     pub pixels: Vec<u8>,
-    /// The palette, 16 or 256 entries.
-    pub clut: Vec<Rgba>,
+    /// The palette, 16 or 256 entries: a disc texture's, shared.
+    pub clut: Option<Keyed<Colours>>,
+}
+
+impl Upload {
+    /// The palette's colours (none for PSMCT32).
+    pub fn colours(&self) -> &[Rgba] {
+        self.clut.as_deref().map_or(&[], |c| &c.0)
+    }
+}
+
+/// A palette as a scene file holds it (`CLT_` object `clut` of `file`):
+/// disc data, so a state writes where it is, not its colours.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Colours(pub Vec<Rgba>);
+
+/// Where a [`Colours`] is: the scene file and the palette's object.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ClutKey {
+    pub file: FileKey,
+    pub clut: u32,
+}
+
+impl Disc for Colours {
+    type Key = ClutKey;
+
+    fn build(k: &ClutKey, from: &Source<'_>) -> piney_data::Result<Colours> {
+        from.with_archive(&k.file.from, |a| {
+            let ccs = piney_data::ccs::Ccs::parse(a.inflate_named(&k.file.stem)?)?;
+            let (_, cluts) = piney_data::texture::read(&ccs)?;
+            Ok(Colours::of(cluts.get(&k.clut)))
+        })
+    }
+}
+
+impl Colours {
+    /// A palette `texture::read` found, or none (no colours).
+    pub fn of(clut: Option<&piney_data::texture::Clut>) -> Colours {
+        Colours(clut.map(|c| c.colours.iter().map(|&c| Rgba(c)).collect()).unwrap_or_default())
+    }
+
+    /// `clut` of `file`, as [`Disc::build`] reads it, from what the caller
+    /// read already.
+    pub fn keyed(
+        file: FileKey,
+        clut: u32,
+        cluts: &std::collections::HashMap<u32, piney_data::texture::Clut>,
+    ) -> Keyed<Colours> {
+        Keyed::with(ClutKey { file, clut }, Colours::of(cluts.get(&clut)))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]

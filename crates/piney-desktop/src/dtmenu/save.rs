@@ -34,8 +34,8 @@ pub const FONT_W: f32 = 12.0;
 pub const C_CLEAR: usize = 6;
 pub const C_PARODY: usize = 18;
 
-/// The texts the save menus draw.
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+/// The texts the save menus draw: the disc's, so a state writes none.
+#[derive(Clone, Debug, Default)]
 pub struct SaveTexts {
     /// The clear data's question, three lines.
     pub clear_flag: [Vec<u8>; 3],
@@ -50,6 +50,12 @@ pub struct SaveTexts {
     /// `saveSysMsg` by message number: its four lines
     /// (`ccKanjiStrSeparate` 0..3), or `None` where the entry is null.
     pub messages: Vec<Option<[Vec<u8>; 4]>>,
+}
+
+impl piney_data::keyed::OfVolume for SaveTexts {
+    fn of_volume(v: Volume) -> SaveTexts {
+        SaveTexts::of(v)
+    }
 }
 
 impl SaveTexts {
@@ -147,7 +153,7 @@ impl DtMenu {
         let m = self.menu as usize;
         match self.proccess {
             0 => {
-                self.rows = Some(self.dialog.clone());
+                self.rows = Some(self.texts.dialog.clone());
                 self.lists[m].select = 0;
                 self.proccess = 1;
             }
@@ -349,7 +355,7 @@ impl DtMenu {
                 let l = &mut self.lists[m];
                 (l.disp, l.width, l.count, l.select) = (11, 6, 2, 1);
                 self.cursor.init(true);
-                self.rows = Some(self.dialog.clone());
+                self.rows = Some(self.texts.dialog.clone());
             }
             if self.wait_count == 0 {
                 self.select(x);

@@ -4832,6 +4832,7 @@ dependencies = [
 name = "piney-game"
 version = "0.1.0"
 dependencies = [
+ "blake3",
  "glam",
  "piney-audio",
  "piney-battle",
@@ -4853,6 +4854,7 @@ dependencies = [
  "piney-toppage",
  "piney-world",
  "pollster 1.0.1",
+ "postcard",
  "serde",
  "tracing",
  "tracing-subscriber",

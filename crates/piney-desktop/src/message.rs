@@ -168,6 +168,11 @@ impl Default for MsgWindow {
 }
 
 impl MsgWindow {
+    /// The lines (0 the name) as the window holds them.
+    pub fn lines(&self) -> &[Option<Vec<u8>>; 4] {
+        &self.lines
+    }
+
     /// The constructor's window on `volume`'s `Disp` ([`MsgWindow::narrow`]).
     pub fn of(volume: piney_data::volume::Volume) -> Self {
         MsgWindow { narrow: volume != piney_data::volume::Volume::Inf, ..MsgWindow::default() }

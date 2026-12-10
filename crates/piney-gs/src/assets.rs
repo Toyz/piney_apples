@@ -157,7 +157,7 @@ impl Assets {
 /// textures' are.
 pub fn upload_image(u: &Upload) -> Image {
     let palette: Vec<[u8; 4]> =
-        u.clut.iter().map(|&Rgba([r, g, b, a])| [r, g, b, (u16::from(a) * 2).min(255) as u8]).collect();
+        u.colours().iter().map(|&Rgba([r, g, b, a])| [r, g, b, (u16::from(a) * 2).min(255) as u8]).collect();
     let (w, h) = (u32::from(u.width), u32::from(u.height));
     let mut rgba = Vec::with_capacity((w * h * 4) as usize);
     if u.format == UploadFormat::Psmct32 {

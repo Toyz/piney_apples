@@ -17,7 +17,6 @@ use piney_data::scene::Scene;
 use piney_data::shadow::{ShadowKey, ShadowMesh};
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
-use piney_draw::Rgba;
 
 use crate::kanji::Fonts;
 
@@ -231,11 +230,9 @@ pub struct Assets {
 pub fn read_fonts(volume: Volume, archive: &Archive) -> Result<Fonts> {
     let font = Ccs::parse(archive.inflate_named(FONT_FILE)?)?;
     let (_, cluts) = piney_data::texture::read(&font)?;
-    let clut = font
-        .find_object("CLT_xasc00")
-        .and_then(|o| cluts.get(&o))
-        .ok_or_else(|| Error::NotFound("CLT_xasc00".into()))?;
-    let palette = clut.colours.iter().map(|c| Rgba(*c)).collect();
+    let clut = font.find_object("CLT_xasc00").filter(|o| cluts.contains_key(o));
+    let clut = clut.ok_or_else(|| Error::NotFound("CLT_xasc00".into()))?;
+    let palette = piney_draw::Colours::keyed(FileKey::of(archive, FONT_FILE), clut, &cluts);
     Ok(Fonts::with_palette(volume, palette))
 }
 

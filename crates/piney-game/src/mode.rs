@@ -353,6 +353,14 @@ pub trait Mode {
     fn save_copy(&mut self) -> Option<piney_data::save::SaveData> {
         None
     }
+
+    /// For `a_state_holds_no_disc_bytes`: the values the game keeps by
+    /// value though they began as disc bytes (the save, begun as copies of
+    /// `charTbl`'s rows; the message window's lines), as a state writes them.
+    #[cfg(test)]
+    fn by_value(&mut self) -> Vec<Vec<u8>> {
+        Vec::new()
+    }
 }
 
 /// Every texture of one file laid out on the screen, with a cursor the pad
