@@ -78,15 +78,13 @@ jobs:
           cp crates/piney-launcher/assets/fonts/OFL.txt "$dir/licenses/FiraSans-OFL.txt"
           tar -czf "piney-apples-$VER-${{ matrix.platform }}.tar.gz" "$dir"
 
-      # The AppImage: the program, its .desktop file and icon, and
-      # libxkbcommon with its X11 half (patchelf points the program at them);
-      # glibc, the graphics and sound libraries and the drivers are the system's.
+      # The AppImage: the program, its .desktop file and icon only; glibc,
+      # the graphics and sound libraries and the drivers are the system's.
       # appimagetool 1.9.1 and the type2 runtime 20251108 (MIT, the AppImage
       # project), checked by their sha256.
       - name: AppImage (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get install -y patchelf
           mkdir -p appimage-tools
           curl -sSfL -o appimage-tools/appimagetool \
             https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
