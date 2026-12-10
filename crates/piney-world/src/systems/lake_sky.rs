@@ -8,7 +8,6 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use glam::Mat4;
 use piney_data::Result;
@@ -23,9 +22,8 @@ const STEP: F = 0x3b44_9ba6;
 
 /// The type's clumps (`CMP_o_<name><bg>_`), its scrolled material
 /// (`<prefix><bg + 1><suffix>`) and the layers the clumps draw on.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct LakeSkyDef {
-    #[serde(with = "piney_data::keyed::wired")]
     pub clumps: &'static [&'static str],
     pub material: (&'static str, &'static str),
     pub layers: [i16; 5],
@@ -37,8 +35,9 @@ pub struct LakeSkyDef {
 /// executable's (`ExeStatics::dungeon_lake`).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct LakeSky {
+    #[serde(with = "piney_data::keyed::fixed")]
     def: &'static LakeSkyDef,
-    rooms: Rc<Rooms>,
+    rooms: piney_data::keyed::Keyed<Rooms>,
     pub clumps: Vec<Vec<u32>>,
     pub material: Option<(u32, u16)>,
     pub shown: u16,

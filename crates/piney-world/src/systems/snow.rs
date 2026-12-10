@@ -14,7 +14,7 @@ use crate::sprite::EffSprite;
 
 /// What a field type makes: its embers, or flakes as the weather asks,
 /// each one of the field file's four sprites by `fieldrand(100)`.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub enum SnowDef {
     Embers(usize),
     Flakes { light: usize, heavy: usize, effs: [&'static str; 4] },

@@ -35,7 +35,7 @@ const K255: F = 0x437f_0000;
 /// A fall-off: full to `start`, nothing past `end` (0: no end); `end2` the
 /// square the light keeps (`farDownEnd2`, a direct light's second radius
 /// squared), as the code that set it worked it out.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Falloff {
     pub start: F,
     pub end: F,
@@ -60,7 +60,7 @@ impl Falloff {
 }
 
 /// What a light is (`ccLight.type`) and what its `CheckRange` reads.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     /// `ccDistantLight` (type 1): its direction (+0xd0), `lightVector`
     /// through its matrix.
@@ -89,7 +89,7 @@ impl Kind {
 }
 
 /// A light of the group as the game holds it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Light {
     pub kind: Kind,
     /// Before the intensity (w unused).

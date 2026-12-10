@@ -12,7 +12,6 @@ use std::io::BufRead;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
-use piney_data::ccs::Ccs;
 use piney_data::iso::Iso;
 use piney_desktop::assets::SceneFile;
 use piney_event::host::CameraCommand;
@@ -176,7 +175,7 @@ fn main() {
     let volume = iso.volume().unwrap();
     let (data, body) = (kite_run::data(&mut iso), kite_run::body(&archive));
     let town = SceneFile::read(&archive, "town01").unwrap();
-    let models = HitModel::read(volume, &Ccs::parse(archive.inflate_named("town01").unwrap()).unwrap()).unwrap();
+    let models = HitModel::read(volume, &piney_desktop::assets::SceneFile::read(&archive, "town01").unwrap()).unwrap();
     let mut run: Option<Run> = None;
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {

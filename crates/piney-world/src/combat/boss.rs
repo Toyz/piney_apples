@@ -10,7 +10,6 @@
 use piney_data::keyed::Keyed;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use piney_battle::affect::AffectCtx;
 use piney_battle::boss::defs::{self, BodyPick, BossDef, PartBody, Spawn};
@@ -73,11 +72,11 @@ pub struct BossRun {
     pub center: V4,
     /// The task's parameter +0x14: the boss has exited.
     pub exit: bool,
-    pub clips: Rc<Clips>,
+    pub clips: piney_data::keyed::Shared<Clips>,
     /// `bodyHit` (`ccCharHit`): radius `base->width`, height
     /// `base->height`, its kind `base->type`.
     pub hit: CharHit,
-    pub look: Rc<BossLook>,
+    pub look: piney_data::keyed::Shared<BossLook>,
     /// `m_aiMngr`'s after-images being drawn.
     pub afterimages: Vec<AfterImage>,
     /// The waves' `DrawParts` this frame: each animation's pose time, at
@@ -307,9 +306,10 @@ impl AfterImage {
 pub struct BossLook {
     pub code: i32,
     /// The row it looks like (Skeith's for a code the port lacks).
+    #[serde(with = "piney_data::keyed::fixed")]
     pub def: &'static BossDef,
-    pub body: Rc<Body>,
-    pub clips: Rc<Clips>,
+    pub body: piney_data::keyed::Shared<Body>,
+    pub clips: piney_data::keyed::Shared<Clips>,
     pub eff: Keyed<piney_desktop::assets::SceneFile>,
     /// `_g_cinemaSkillName[n]` of this boss's file (`OnCinemaMode(n)`'s
     /// name), by `n`: on Infection Skeith's 2 (x11's `TEX_ske_skl`, row
@@ -322,7 +322,7 @@ pub struct BossLook {
     /// The clumps of its file [`BossDef::images`] names: Innis's images by
     /// `MonsterID`, Kyvia's core and gomora, Magus's leaf, the Epitaphs'
     /// bodies, Gorre's brothers, Corbenik's pieces.
-    pub images: Vec<Rc<Body>>,
+    pub images: Vec<piney_data::keyed::Shared<Body>>,
     /// Innis's mirrors' shards (`BreakMirror::SetStream(x21, ID)`:
     /// `CMP_ex21ef{ID}1`-`5`), the file and each clump's models, by
     /// `ID * 5 + k`.
@@ -343,7 +343,7 @@ impl BossLook {
     ) -> piney_data::Result<BossLook> {
         let def = BossDef::of(code).unwrap_or(&piney_battle::boss::defs::SKEITH);
         let (file, clump) = (def.file, def.clump);
-        let body = Rc::new(Body::read(archive, file, clump)?);
+        let body = piney_data::keyed::Shared::new(Body::read(archive, file, clump)?);
         let dummy = body
             .file
             .scene
@@ -395,7 +395,7 @@ impl BossLook {
                 skill_names.insert(row.sid, CinemaName { tex: w.tex.clone(), tex_h: w.tex_h, row: row.row });
             }
         }
-        let of_file = |c: &&str| Body::of(body.file.clone(), c).ok().map(Rc::new);
+        let of_file = |c: &&str| Body::of(body.file.clone(), c).ok().map(piney_data::keyed::Shared::new);
         let images = def.images.iter().filter_map(of_file).collect();
         let shards = def.shards.then(|| {
             let clumps = (0..3)
@@ -404,7 +404,18 @@ impl BossLook {
                 .collect();
             (body.file.clone(), clumps)
         });
-        Ok(BossLook { code, def, body, clips: Rc::new(clips), eff, names, skill_names, images, shards, dummy })
+        Ok(BossLook {
+            code,
+            def,
+            body,
+            clips: piney_data::keyed::Shared::new(clips),
+            eff,
+            names,
+            skill_names,
+            images,
+            shards,
+            dummy,
+        })
     }
 }
 
@@ -418,7 +429,7 @@ impl Combat {
     pub fn start_boss(
         &mut self,
         g: &mut piney_data::rand::Gens,
-        look: &Rc<BossLook>,
+        look: &piney_data::keyed::Shared<BossLook>,
         center: V4,
         disc: boss::DiscView,
         env: &Env,
@@ -997,7 +1008,7 @@ impl Combat {
         let pos = self.scene.chars[me].pos;
         let (h, w) = (self.scene.chars[me].base().height, self.scene.chars[me].base().width);
         if let Some(a) = self.cast.actors.get_mut(&me)
-            && !Rc::ptr_eq(&a.ch.body, &body)
+            && !piney_data::keyed::Shared::ptr_eq(&a.ch.body, &body)
             && let Some(n) = Actor::new(body, &clip, Look::Boss, pos, b.base.dirc, h, w)
         {
             *a = n;
@@ -1026,7 +1037,7 @@ impl Combat {
                     v.insert(a)
                 }
             };
-            if !Rc::ptr_eq(&a.ch.body, &body) {
+            if !piney_data::keyed::Shared::ptr_eq(&a.ch.body, &body) {
                 let clip = f.anm.clip.clone().unwrap_or_default();
                 if let Some(n) = Actor::new(body.clone(), &clip, Look::Boss, pos, f.dirc, 0, 0) {
                     *a = n;
@@ -1063,7 +1074,7 @@ impl Combat {
                 }
             }
             if let Some(a) = self.cast.actors.get_mut(&p)
-                && !Rc::ptr_eq(&a.ch.body, &body)
+                && !piney_data::keyed::Shared::ptr_eq(&a.ch.body, &body)
                 && let Some(n) = Actor::new(body.clone(), clip, Look::Boss, pos, dirc, 0, 0)
             {
                 *a = n;
@@ -1185,7 +1196,7 @@ impl boss::Field for FieldView<'_, '_, '_> {
 
 /// Of `bodies`, the clump whose nodes `clip` poses: `ccAnm::SetAnm` takes
 /// the clip's own objects, and its first track's is one of that clump's.
-fn clip_image(bodies: &[Rc<Body>], clip: &str) -> Option<usize> {
+fn clip_image(bodies: &[piney_data::keyed::Shared<Body>], clip: &str) -> Option<usize> {
     let poses = |b: &Body| {
         let first = b.anim(clip).and_then(|k| b.file.anims[k].tracks.first());
         first.is_some_and(|t| b.nodes.contains(&t.target))

@@ -12,7 +12,6 @@
 
 use piney_data::keyed::Keyed;
 use std::collections::HashMap;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use glam::Mat4;
@@ -192,22 +191,88 @@ pub struct RoomFile {
 /// pattern transparencies, water 0's model (`OBJ_f_8s40_`, drawn with the
 /// picture behind it), the palette swaps every model of the file draws
 /// with, and the texture's clut type.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Rooms {
     pub file: Keyed<SceneFile>,
-    #[serde(with = "piney_data::keyed::name")]
     pub name: piney_data::keyed::Name,
     pub obj_models: HashMap<u32, Vec<u32>>,
     pub hit_models: HashMap<u32, Vec<HitModel>>,
     pub spccs: Option<RoomFile>,
     pub eff_pats: HashMap<u32, Vec<u16>>,
-    pub water_model: Option<piney_data::model::Model>,
+    pub water_model: Option<piney_data::keyed::Keyed<crate::town::FileModel>>,
     pub clut_swaps: Vec<(u32, u32)>,
     pub tex_clut: dungeon::TexClut,
 }
 
 /// The water's own object, whose model water 0 draws with the picture
 /// behind it (@5659).
+
+/// What a dungeon's [`Rooms`] are read from: the type's file (by its
+/// texture set), the event room's file, the palette swaps' weather.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct RoomsKey {
+    pub volume: Volume,
+    pub dtype: u8,
+    pub tex_clut: dungeon::TexClut,
+    pub spccs: Option<String>,
+    pub weather: u32,
+}
+
+impl piney_data::keyed::Disc for Rooms {
+    type Key = RoomsKey;
+
+    fn build(key: &RoomsKey, from: &piney_data::keyed::Source<'_>) -> Result<Rooms> {
+        Rooms::read(from.archive, key)
+    }
+}
+
+impl Rooms {
+    /// `DUNGEON`'s rooms as its constructor reads them (`MakeRoom`,
+    /// `SetClutList`, the systems' patterns).
+    fn read(archive: &Archive, key: &RoomsKey) -> Result<Rooms> {
+        let RoomsKey { volume, dtype, tex_clut: tc, .. } = *key;
+        let tables = dungeon::tables_of(volume);
+        let file = SceneFile::read(archive, tables.ccs_name(dtype, u32::from(tc.tex_type)))?;
+        let spccs = match &key.spccs {
+            Some(ccs) => Some(RoomFile::new(volume, SceneFile::read(archive, ccs)?)?),
+            None => None,
+        };
+        // SetClutList's pairs; SetRoom's loop stops at the first name the
+        // file lacks. A twin the file lacks (the game would set a null
+        // palette) is left out.
+        let clut_swaps = tables.clut_list(dtype, tc.clut_type, key.weather).map_or_else(Vec::new, |(names, sfx)| {
+            let mut out = Vec::new();
+            for n in names {
+                let Some(from) = file.ccs.find_object(n) else { break };
+                if let Some(to) = file.ccs.find_object(&format!("{n}{sfx}")) {
+                    out.push((from, to));
+                }
+            }
+            out
+        });
+
+        let RoomFile { obj_models, hit_models, .. } = RoomFile::new(volume, file.clone())?;
+        // What the systems read of the file: water 0's model, the glows'
+        // and sparks' patterns.
+        let water_model = file.ccs.find_object(WATER_OBJ).and_then(|o| {
+            let target = file.scene.ext.get(&o).copied().unwrap_or(o);
+            let id = file.obj_model.get(&target).copied()?;
+            crate::town::FileModel::of(&file, id).ok()
+        });
+        let eff_pats = eff_patterns(&file.ccs);
+        Ok(Rooms {
+            file: file.clone(),
+            name: tables.ccs_name(dtype, u32::from(tc.tex_type)),
+            obj_models,
+            hit_models,
+            spccs,
+            eff_pats,
+            water_model,
+            clut_swaps,
+            tex_clut: tc,
+        })
+    }
+}
+
 const WATER_OBJ: &str = "OBJ_f_8s40_";
 
 impl Rooms {
@@ -396,7 +461,7 @@ impl RoomFile {
             v.sort_unstable();
         }
         let mut hit_models: HashMap<u32, Vec<HitModel>> = HashMap::new();
-        for h in HitModel::read(volume, &file.ccs)? {
+        for h in HitModel::read(volume, &file)? {
             hit_models.entry(h.parent).or_default().push(h);
         }
         Ok(RoomFile { file, obj_models, hit_models })
@@ -458,6 +523,7 @@ const LEAF_DROP: F = 0x40cc_cccd;
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct DungeonArea {
     /// The dungeon type's def.
+    #[serde(with = "piney_data::keyed::fixed")]
     pub def: &'static DungeonDef,
     /// The scene file it loads (`DungeonName[type]`), the collision world
     /// (the room's and its doors' hit models, `game.area` 2), the light
@@ -466,7 +532,8 @@ pub struct DungeonArea {
     /// then each `SetRoom`'s and `Draw`'s.
     pub core: AreaCore,
     /// Its files as the rooms read them.
-    pub rooms: Rc<Rooms>,
+    pub rooms: Keyed<Rooms>,
+    #[serde(with = "piney_data::keyed::fixed")]
     pub tables: &'static Tables,
     /// `DUNGEON.type` (0-9).
     pub dtype: u8,
@@ -538,6 +605,7 @@ pub struct DungeonArea {
     /// it lives as long as the dungeon.
     pub map: Option<Box<crate::map::dungeon::DungeonMap>>,
     /// The story dungeon's `EditDungeon` entry (`DUNGEON` +0x3351c).
+    #[serde(with = "piney_data::keyed::fixed_opt")]
     pub edit: Option<&'static dungeon::EditDungeon>,
     /// `roomEnterFlag` (+0x4c): set by the constructor and `GotoNextRoom`,
     /// cleared by `Draw` when it runs `SetPathFindingMap` for the room.
@@ -896,7 +964,6 @@ impl DungeonArea {
         } else {
             tables.tex_clut(server, world_man.field_type)
         };
-        let file = SceneFile::read(archive, tables.ccs_name(dtype, u32::from(tc.tex_type)))?;
         // MakeRoom(ROOMDATA *)'s GetCCSAdrs for an event room: the last row
         // of type 25-35 MakeFloor reaches (floor by floor, not the lake
         // types) leaves its file in spccs.
@@ -906,51 +973,20 @@ impl DungeonArea {
                 .filter_map(|r| special::event_room(r.room_type, event_area))
                 .next_back()
         });
-        let spccs = match spccs_name {
-            Some(er) => Some(RoomFile::new(volume, SceneFile::read(archive, er.ccs)?)?),
-            None => None,
-        };
         let fog = *tables
             .fog_row(dtype, tc, world_man.weather)
             .ok_or_else(|| Error::NotFound(format!("dungeon type {dtype}: no fog row")))?;
         let (fog_table, fog_index) = tables.fog_table(dtype, tc, world_man.weather);
-        // SetClutList's pairs; SetRoom's loop stops at the first name the
-        // file lacks. A twin the file lacks (the game would set a null
-        // palette) is left out.
-        let clut_swaps =
-            tables.clut_list(dtype, tc.clut_type, world_man.weather).map_or_else(Vec::new, |(names, sfx)| {
-                let mut out = Vec::new();
-                for n in names {
-                    let Some(from) = file.ccs.find_object(n) else { break };
-                    if let Some(to) = file.ccs.find_object(&format!("{n}{sfx}")) {
-                        out.push((from, to));
-                    }
-                }
-                out
-            });
-
-        let RoomFile { obj_models, hit_models, .. } = RoomFile::new(volume, file.clone())?;
-        // What the systems read of the file: water 0's model, the glows'
-        // and sparks' patterns.
-        let water_model = file.ccs.find_object(WATER_OBJ).and_then(|o| {
-            let target = file.scene.ext.get(&o).copied().unwrap_or(o);
-            let id = file.obj_model.get(&target).copied()?;
-            piney_data::model::models(&file.ccs).ok()?.into_iter().find(|m| m.object == id)
-        });
-        let eff_pats = eff_patterns(&file.ccs);
-        let rooms = Rc::new(Rooms {
-            file: file.clone(),
-            name: tables.ccs_name(dtype, u32::from(tc.tex_type)),
-            obj_models,
-            hit_models,
-            spccs,
-            eff_pats,
-            water_model,
-            clut_swaps,
+        let key = RoomsKey {
+            volume,
+            dtype,
             tex_clut: tc,
-        });
-
-        let heights: Rc<dyn crate::hit::Heights> = Rc::new(Heights);
+            spccs: spccs_name.map(|er| er.ccs.to_string()),
+            weather: world_man.weather,
+        };
+        let rooms = Keyed::made_by(key, |k| Rooms::read(archive, k))?;
+        let file = rooms.file.clone();
+        let heights = crate::hit::Heights::Flat;
         let hits = Hits { volume, area: 2, bounds: Some(BOUNDS), heights: Some(heights), ..Hits::default() };
         let [r, g, b] = fog.ambient_bits();
         // The constructor's distant light (0x005b8c10): `ccLight(1, 0)`,
@@ -2263,7 +2299,6 @@ impl DungeonArea {
     /// the room under the player ([`DungeonArea::draw`] runs the def's).
     pub fn run(
         &mut self,
-        #[serde(with = "piney_data::keyed::wired")]
         steps: &'static [crate::systems::Step],
         view: &MapView,
         here: Option<usize>,
@@ -2293,17 +2328,6 @@ impl DungeonArea {
     fn event_room_type(&self, f: usize, i: usize) -> Option<i32> {
         let e = self.edit?;
         e.rooms.iter().find(|r| r.room_type >= 16 && r.floor == f as i32 && r.index == i as i32).map(|r| r.room_type)
-    }
-}
-
-/// `DUNGEON::GetHeight` (gcmn 0x005cf030): 0 everywhere; what
-/// `WORLD_MAN::GetHeight` answers in a dungeon.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-struct Heights;
-
-impl crate::hit::Heights for Heights {
-    fn height(&self, _x: F, _y: F) -> F {
-        0
     }
 }
 

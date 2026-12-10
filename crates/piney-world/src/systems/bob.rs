@@ -9,7 +9,7 @@ use super::{BuildCx, Hook, MapSystem, Others, StepCx};
 use crate::ee::{self, F};
 
 /// How far a step goes at most (`fieldrand(n)`) and where the bob turns.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct BobDef {
     pub rand: u32,
     pub top: F,
@@ -18,6 +18,7 @@ pub struct BobDef {
 /// The bob (+0x1d8, the z of +0x1d0) and its way (+0x1c4: 1 rising).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Bob {
+    #[serde(with = "piney_data::keyed::fixed")]
     def: &'static BobDef,
     pub z: F,
     pub rising: bool,

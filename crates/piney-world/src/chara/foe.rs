@@ -9,7 +9,6 @@
 
 use piney_data::keyed::Keyed;
 use std::collections::HashMap;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use glam::Mat4;
@@ -80,6 +79,7 @@ pub const DEAD4_COLOUR: u32 = 0x00c0_c060;
 /// (`ccStream::GetCCSAdrs` of a file the area loaded).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Files {
+    #[serde(with = "piney_data::keyed::archive")]
     archive: Arc<Archive>,
     files: HashMap<String, Keyed<SceneFile>>,
 }

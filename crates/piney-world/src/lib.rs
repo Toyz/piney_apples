@@ -33,7 +33,6 @@ pub mod systems;
 pub mod town;
 pub mod world;
 
-use std::rc::Rc;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
@@ -189,7 +188,9 @@ impl World {
             tracing::warn!("the town's map: {e}");
         }
         let gate = Gate::new(&archive, &town.core.file)?;
-        let mut combat = crate::combat::Combat::new(Rc::new(crate::combat::BattleData::read(iso)?));
+        let mut combat = crate::combat::Combat::new(piney_data::keyed::Keyed::made_by(iso.volume()?, |_| {
+            crate::combat::BattleData::read(iso)
+        })?);
         combat.town_nav =
             Some(crate::combat::stage::TownNavData::read(volume, town_no as usize, &town.core.file, &mut combat.keep)?);
         // ccPlayer::ccPlayer's EquipWeapon: the blades the save has him hold.

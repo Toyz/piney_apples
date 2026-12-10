@@ -230,6 +230,12 @@ macro_rules! keyed {
                 Ok($name($ptr::new(Built { key, value })))
             }
 
+            /// [`Self::made_by`] for a kind whose make cannot fail: `value`
+            /// must be what `T::build` makes of `key`.
+            pub fn with(key: T::Key, value: T) -> Self {
+                $name($ptr::new(Built { key, value }))
+            }
+
             pub fn key(&self) -> &T::Key {
                 &self.0.key
             }
@@ -450,7 +456,9 @@ pub mod fixed_opt {
         v.map(place).transpose().map_err(|e| S::Error::custom(wrong(e)))?.serialize(s)
     }
 
-    pub fn deserialize<'de, T: Static, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<&'static T>, D::Error> {
+    pub fn deserialize<'de, T: Static, D: Deserializer<'de>>(
+        d: D,
+    ) -> std::result::Result<Option<&'static T>, D::Error> {
         Option::<u32>::deserialize(d)?.map(at).transpose().map_err(|e| D::Error::custom(wrong(e)))
     }
 }
@@ -826,6 +834,25 @@ pub mod archive {
         <()>::deserialize(d)?;
         let archive = READING.with(|r| r.borrow().as_ref().map(|r| r.archive.clone()));
         archive.ok_or_else(|| D::Error::custom(wrong("the archive read outside a state".into())))
+    }
+}
+
+/// [`archive`] for an `Option<Arc<Archive>>`.
+pub mod archive_opt {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(v: &Option<Arc<Archive>>, s: S) -> std::result::Result<S::Ok, S::Error> {
+        v.is_some().serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<Arc<Archive>>, D::Error> {
+        match bool::deserialize(d)? {
+            false => Ok(None),
+            true => {
+                let archive = READING.with(|r| r.borrow().as_ref().map(|r| r.archive.clone()));
+                archive.map(Some).ok_or_else(|| D::Error::custom(wrong("the archive read outside a state".into())))
+            }
+        }
     }
 }
 

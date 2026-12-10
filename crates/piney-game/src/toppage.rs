@@ -38,6 +38,7 @@ impl TopPageMode {
     /// 0 and 2 on the save, then the page and phase 4.
     pub fn enter(
         iso: &PathBuf,
+        #[serde(with = "piney_data::keyed::archive")]
         archive: Arc<Archive>,
         mut state: SaveState,
         mut vm: Option<Vm>,

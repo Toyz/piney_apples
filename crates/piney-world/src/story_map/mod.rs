@@ -25,7 +25,6 @@ pub mod truths_core;
 
 use piney_data::keyed::Keyed;
 use std::collections::HashMap;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use glam::Mat4;
@@ -158,7 +157,7 @@ pub fn party_starts(start: V4, spread: StartSpread) -> (V4, F, [V4; 3]) {
 }
 
 /// What a constructor or `ChangeBlock` hands `WORLD_MAN::SetStartPos`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Start {
     /// Nothing: `eventStartPos` as it was (the ending's; a system sets it).
     Keep,
@@ -168,7 +167,6 @@ pub enum Start {
     /// writes. A dummy the file lacks is an error, unless `or_keep`
     /// (`EVENTAREA07`'s block 1: the game reads through a null chunk).
     Marker {
-        #[serde(with = "piney_data::keyed::name")]
         name: piney_data::keyed::Name,
         lanes: [Option<F>; 4],
         or_keep: bool,
@@ -206,11 +204,9 @@ impl Start {
 /// light of its class's table at frame 1 (one `_AnimateForward`), in the
 /// table's order. A name the file lacks is an error, or skipped with
 /// `skip_missing` (`eventareaB0Light`'s omni lights).
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct LightsDef {
-    #[serde(with = "piney_data::keyed::name")]
     pub anim: piney_data::keyed::Name,
-    #[serde(with = "piney_data::keyed::wired")]
     pub table: &'static [&'static str],
     pub skip_missing: bool,
 }
@@ -219,18 +215,14 @@ pub struct LightsDef {
 /// class of one): the file its names are in (None the class's), its
 /// lights, fog, start, systems, and its `Draw`'s steps, awake and through
 /// a frame the tasks sleep (None the same).
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug)]
 pub struct BlockDef {
-    #[serde(with = "piney_data::keyed::name_opt")]
     pub file: Option<piney_data::keyed::Name>,
     pub lights: Option<LightsDef>,
     pub fog: Option<FogParams>,
     pub start: Start,
-    #[serde(with = "piney_data::keyed::wired")]
     pub systems: &'static [SystemDef],
-    #[serde(with = "piney_data::keyed::wired")]
     pub order: &'static [Step],
-    #[serde(with = "piney_data::keyed::wired")]
     pub asleep: Option<&'static [Step]>,
 }
 
@@ -266,30 +258,24 @@ pub struct StageByte {
 /// blocks, the constructor's own start after the first block, its systems
 /// beside the blocks', and what of it outlives the scene. One `static` a
 /// map, so a def is its address.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug)]
 pub struct StoryMapDef {
     pub class: StoryMapGameClass,
-    #[serde(with = "piney_data::keyed::wired")]
     pub fields: &'static [i32],
-    #[serde(with = "piney_data::keyed::wired")]
     pub volumes: &'static [Volume],
     /// The stream (+0x1a4); empty for none (the ending's).
-    #[serde(with = "piney_data::keyed::name")]
     pub file: piney_data::keyed::Name,
     /// Infection's for the classes that read them on every disc, None the
     /// disc's own.
     pub tables: Option<Volume>,
-    #[serde(with = "piney_data::keyed::name_opt")]
     pub stage: Option<piney_data::keyed::Name>,
     /// `ccSys.bgColor` as the class leaves it.
     pub clear: [u8; 3],
     pub spread: Spread,
     pub doors: [Door; 2],
-    #[serde(with = "piney_data::keyed::wired")]
     pub blocks: &'static [BlockDef],
     pub start: Option<Start>,
     pub stage_byte: Option<StageByte>,
-    #[serde(with = "piney_data::keyed::wired")]
     pub systems: &'static [SystemDef],
     pub asleep: Asleep,
     /// `ccBossEntryStart` centres the boss on the map's start (the arenas'
@@ -408,12 +394,14 @@ pub fn build(env: &mut MapEnv<'_>, model: i32) -> Result<Option<Box<StoryArea>>>
 /// last `Draw` made.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct StoryArea {
+    #[serde(with = "piney_data::keyed::fixed")]
     pub def: &'static StoryMapDef,
     /// The stream, the block's lights, the collision, `eventStartPos` as
     /// the last `SetStartPos` left it.
     pub core: AreaCore,
     /// `blk`: the block `ChangeBlock` made last.
     pub block: i32,
+    #[serde(with = "piney_data::keyed::archive")]
     archive: Arc<Archive>,
     files: Vec<Option<Keyed<SceneFile>>>,
     systems: Systems,
@@ -520,7 +508,7 @@ impl StoryArea {
         if let Some(at) = block.start.of(&file, area_prev)? {
             self.core.start = at;
         }
-        let hit_models = HitModel::read(volume, &file.ccs)?;
+        let hit_models = HitModel::read(volume, &file)?;
         self.core.hits.models.clear();
         let mut place = PlaceCx { core: &mut self.core, hit_models: &hit_models, rng };
         self.systems.place(&mut place);
@@ -825,6 +813,13 @@ pub fn light_group<S: AsRef<str>>(
         group.extend(records.iter().find(|l| l.object == obj).map(|l| l.at(256, &piney_data::vu0::UNIT)));
     }
     Ok((ambient.unwrap_or([0; 4]), group, objects))
+}
+
+/// A def is written as its place in the list of them.
+impl piney_data::keyed::Static for StoryMapDef {
+    fn all() -> Vec<&'static StoryMapDef> {
+        MAPS.to_vec()
+    }
 }
 
 #[cfg(test)]

@@ -7,11 +7,10 @@
 //! the EE's arithmetic ([`crate::ee`]); `tools/test_world_rs.py` runs the
 //! game's own functions beside it (docs/engine/field-game.md).
 
-use std::rc::Rc;
-
-use piney_data::ccs::Ccs;
+use piney_data::keyed::{Disc, Keyed, Source};
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
+use piney_desktop::assets::SceneFile;
 
 use crate::ee::{
     self, F, ONE, V4, add, atan2f, cross, div, dot, le, lt, mul, normalize, sqrtf_on, sub, vadd, vscale, vsub,
@@ -70,7 +69,7 @@ pub struct HitModel {
     pub parent: u32,
     pub min: [F; 3],
     pub max: [F; 3],
-    pub polys: Rc<[Polygon]>,
+    pub polys: Keyed<HitPolys>,
     /// `ccModelHit.rm`, `im` (`ccClump::SetHitMatrix` 0x0013d150: the
     /// coordinate's world matrix and `sceVu0InversMatrix` of it) and
     /// `type` (`ccModelHit::HitEnable(t)`).
@@ -149,11 +148,43 @@ pub fn set_hit_data(volume: Volume, v: [[F; 3]; 3], attr: u32) -> Polygon {
     Polygon { min, att: (attr & 0x1fff_ffff) | class, max, d, vp, nv, dv, dvs }
 }
 
+/// A Hit chunk's triangles: disc data, held by its file and object.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HitPolys(Vec<Polygon>);
+
+impl std::ops::Deref for HitPolys {
+    type Target = [Polygon];
+
+    fn deref(&self) -> &[Polygon] {
+        &self.0
+    }
+}
+
+/// Which Hit chunk: its scene file, its object, the volume's arithmetic.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct HitKey {
+    pub volume: Volume,
+    pub stem: String,
+    pub object: u32,
+}
+
+impl Disc for HitPolys {
+    type Key = HitKey;
+
+    fn build(key: &HitKey, from: &Source<'_>) -> Result<HitPolys> {
+        let file = SceneFile::read(from.archive, &key.stem)?;
+        let model = HitModel::read(key.volume, &file)?.into_iter().find(|h| h.object == key.object);
+        let model = model.ok_or_else(|| Error::NotFound(format!("{}'s Hit {:#x}", key.stem, key.object)))?;
+        Ok(HitPolys(model.polys.to_vec()))
+    }
+}
+
 impl HitModel {
     /// Every Hit chunk of a scene file (towns have one), decoded as
     /// `Decode_Hit` does: the groups' triangles in order, their stored
     /// vertex normals ignored.
-    pub fn read(volume: Volume, c: &Ccs) -> Result<Vec<HitModel>> {
+    pub fn read(volume: Volume, file: &SceneFile) -> Result<Vec<HitModel>> {
+        let c = &file.ccs;
         let mut out = Vec::new();
         let d = &c.data;
         let word = |q: usize| -> Result<u32> {
@@ -203,12 +234,13 @@ impl HitModel {
                 }
                 q += 36 * n as usize;
             }
+            let key = HitKey { volume, stem: file.stem.clone(), object };
             out.push(HitModel {
                 object,
                 parent,
                 min,
                 max,
-                polys: polys.into(),
+                polys: Keyed::made_by(key, |_| Ok(HitPolys(polys)))?,
                 rm: piney_data::vu0::UNIT,
                 im: piney_data::vu0::UNIT,
                 kind: 0,
@@ -254,8 +286,21 @@ fn world_normal(rm: &[V4; 4], nv: V4) -> V4 {
 /// What `WORLD_MAN::GetHeight` (main 0x001a10c0) answers for a field or a
 /// dungeon: the ground's height under a map point, which `ccLandHitCheck`
 /// falls back on in a field and the camera's `avoidObstacle` asks.
-pub trait Heights: std::fmt::Debug {
-    fn height(&self, x: F, y: F) -> F;
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub enum Heights {
+    /// `DUNGEON::GetHeight` (gcmn 0x005cf030): 0 everywhere.
+    Flat,
+    /// `WORLD::GetHeight` over a generated field.
+    Field(Keyed<piney_data::field::Field>),
+}
+
+impl Heights {
+    pub fn height(&self, x: F, y: F) -> F {
+        match self {
+            Heights::Flat => 0,
+            Heights::Field(f) => f.get_height(x, y),
+        }
+    }
 }
 
 fn is_zero3(v: &V4) -> bool {
@@ -277,7 +322,7 @@ pub struct Hits {
     /// +-24000.
     pub bounds: Option<[F; 4]>,
     /// The field's or dungeon's ground (`WORLD_MAN::GetHeight`).
-    pub heights: Option<Rc<dyn Heights>>,
+    pub heights: Option<Heights>,
     /// `WORLD_MAN.defSE` (+0x15c): the attribute `ccLandHitCheck` gives the
     /// height map's ground (its footsteps' type bits).
     pub def_se: u32,

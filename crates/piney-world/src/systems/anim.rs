@@ -3,7 +3,6 @@
 //! field 12's `bodyanm`.
 
 use piney_data::keyed::Keyed;
-use std::rc::Rc;
 
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
@@ -15,11 +14,9 @@ use crate::ee::V4;
 /// The animation, its file (the area's, or one of its own), its root
 /// (`SetMatrix_PosRotZYX(pos, rot)`) and layer. It draws with the area's
 /// fog.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct AnimDef {
-    #[serde(with = "piney_data::keyed::name")]
     pub anim: piney_data::keyed::Name,
-    #[serde(with = "piney_data::keyed::name_opt")]
     pub file: Option<piney_data::keyed::Name>,
     pub pos: V4,
     pub rot: V4,
@@ -29,6 +26,7 @@ pub struct AnimDef {
 /// The animation as the last `Draw` stepped it.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Anim {
+    #[serde(with = "piney_data::keyed::fixed")]
     def: &'static AnimDef,
     file: Keyed<SceneFile>,
     pub play: Play,

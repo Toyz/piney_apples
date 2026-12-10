@@ -11,7 +11,6 @@ use std::io::BufRead;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
-use piney_data::ccs::Ccs;
 use piney_data::iso::Iso;
 use piney_data::rand::Gens;
 use piney_data::save::{SaveData, offset};
@@ -205,10 +204,10 @@ fn main() {
     let archive = Arc::new(Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let volume = iso.volume().unwrap();
     let char_tbl = piney_world::load_char_tbl(&mut iso).unwrap();
-    let kite = std::rc::Rc::new(
+    let kite = piney_data::keyed::Shared::new(
         piney_world::chara::body::Body::read(&archive, "ctu1body", piney_world::chara::body::TRALL).unwrap(),
     );
-    let town = HitModel::read(volume, &Ccs::parse(archive.inflate_named("town01").unwrap()).unwrap()).unwrap();
+    let town = HitModel::read(volume, &piney_desktop::assets::SceneFile::read(&archive, "town01").unwrap()).unwrap();
     let dummies = piney_desktop::assets::SceneFile::read(&archive, "town01").unwrap();
     let mut run: Option<Run> = None;
     let stdin = std::io::stdin();
@@ -231,7 +230,9 @@ fn main() {
                 let mut spcs = Spcs::new_game();
                 spcs.registry[0].boot_param = boot;
                 spcs.set_party();
-                let data = std::rc::Rc::new(piney_world::combat::BattleData::read(&mut iso).unwrap());
+                let data =
+                    piney_data::keyed::Keyed::made_by(volume, |_| piney_world::combat::BattleData::read(&mut iso))
+                        .unwrap();
                 let mut combat = Combat::new(data);
                 combat.town_nav =
                     Some(piney_world::combat::stage::TownNavData::read(volume, 0, &dummies, &mut combat.keep).unwrap());

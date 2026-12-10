@@ -387,6 +387,7 @@ pub struct Navi {
     pub dist: F,
     pub dirc: F,
     /// +0x2e `route[48]`.
+    #[serde(with = "piney_data::keyed::array")]
     pub route: [u8; 48],
 }
 

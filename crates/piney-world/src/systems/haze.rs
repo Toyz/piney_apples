@@ -6,7 +6,6 @@
 
 use piney_data::keyed::Keyed;
 use std::borrow::Cow;
-use std::rc::Rc;
 
 use glam::Mat4;
 use piney_data::Result;
@@ -25,7 +24,7 @@ const ANIM: &str = "ANM_sfzair1a";
 const MODEL: &str = "OBJ_sfzair00";
 
 /// How far ahead of the player it stands (negative: along the heading).
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct HazeDef {
     pub ahead: F,
 }
@@ -36,8 +35,7 @@ pub(super) fn sampled(file: &SceneFile, name: &str) -> Option<WaterZero> {
     let o = file.ccs.find_object(name)?;
     let target = file.scene.ext.get(&o).copied().unwrap_or(o);
     let id = file.obj_model.get(&target).copied()?;
-    let model = piney_data::model::models(&file.ccs).ok()?.into_iter().find(|m| m.object == id)?;
-    Some(WaterZero { model, st: None, reach: 0x7f7f_ffff })
+    crate::town::FileModel::of(file, id).ok().map(WaterZero::sampled)
 }
 
 /// `waterUVModifi` of `water` for the posed object whose model is its own,
@@ -58,6 +56,7 @@ pub(super) fn sample(water: &mut WaterZero, file: &SceneFile, play: &Play, root:
 /// file), where the last frame put it.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Haze {
+    #[serde(with = "piney_data::keyed::fixed")]
     def: &'static HazeDef,
     made: Option<(Keyed<SceneFile>, Play, WaterZero)>,
     pub matrix: [V4; 4],
@@ -66,7 +65,6 @@ pub struct Haze {
 impl Haze {
     pub fn new(def: &'static HazeDef, cx: &mut BuildCx) -> Result<Haze> {
         let made = SceneFile::read(cx.archive, FILE).ok().and_then(|f| {
-            let f = Rc::new(f);
             let play = Play::new(&f, ANIM)?;
             let water = sampled(&f, MODEL)?;
             Some((f, play, water))

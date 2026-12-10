@@ -224,6 +224,7 @@ pub struct Stream {
     index: usize,
     /// The files read for it, whose bytes are in `archive`.
     members: Vec<Placed>,
+    #[serde(with = "piney_data::keyed::archive")]
     archive: Arc<Archive>,
     loaded: Loaded,
     scene: Option<Scene>,

@@ -5,7 +5,6 @@
 //! (docs/engine/town02.md).
 
 use piney_data::keyed::Keyed;
-use std::rc::Rc;
 
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
@@ -40,13 +39,11 @@ pub enum WaterFile {
 }
 
 /// What a town's water is made of and how its `Draw` steps it.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct WaterDef {
     pub file: WaterFile,
     /// `wateranmname[0]` and the model water 0 draws.
-    #[serde(with = "piney_data::keyed::name")]
     pub anim: piney_data::keyed::Name,
-    #[serde(with = "piney_data::keyed::name")]
     pub model: piney_data::keyed::Name,
     /// `waterUVModifi2`'s reach.
     pub reach: F,
@@ -56,7 +53,6 @@ pub struct WaterDef {
     /// Its scroll's static in the executable.
     pub slot: piney_desktop::ExeScroll,
     /// The waters `Draw` steps and draws, in its order.
-    #[serde(with = "piney_data::keyed::wired")]
     pub drawn: &'static [usize],
     /// The layer of waters 1 and 2 (water 0's is objLayer).
     pub layer: i16,
@@ -68,6 +64,7 @@ pub struct WaterDef {
 /// The water as the last `Draw` left it.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Water {
+    #[serde(with = "piney_data::keyed::fixed")]
     def: &'static WaterDef,
     file: Keyed<SceneFile>,
     /// `waterAnm[0..2]`.

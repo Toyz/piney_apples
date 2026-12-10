@@ -9,7 +9,6 @@ use std::path::Path;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
-use piney_data::ccs::Ccs;
 use piney_data::iso::Iso;
 use piney_draw::Cmd;
 use piney_input::{Pad, Raw};
@@ -56,8 +55,9 @@ fn step(world: &mut World, pad: &mut Pad, raw: Raw) -> piney_draw::Frame {
 fn mac_anu_collision_mesh() {
     let Some((_, archive)) = disc() else { return };
     for stem in ["town01", "town01d"] {
-        let c = Ccs::parse(archive.inflate_named(stem).unwrap()).unwrap();
-        let models = HitModel::read(piney_data::volume::Volume::Inf, &c).unwrap();
+        let f = piney_desktop::assets::SceneFile::read(&archive, stem).unwrap();
+        let c = &f.ccs;
+        let models = HitModel::read(piney_data::volume::Volume::Inf, &f).unwrap();
         assert_eq!(models.len(), 1, "{stem}");
         let polys = &models[0].polys;
         assert_eq!(polys.len(), 828);
@@ -144,9 +144,9 @@ fn arrival_then_walking() {
 #[test]
 fn walls_hold_him() {
     let Some((_, archive)) = disc() else { return };
-    let c = Ccs::parse(archive.inflate_named("town01").unwrap()).unwrap();
+    let f = piney_desktop::assets::SceneFile::read(&archive, "town01").unwrap();
     let mut hits =
-        Hits::new(piney_data::volume::Volume::Inf, HitModel::read(piney_data::volume::Volume::Inf, &c).unwrap());
+        Hits::new(piney_data::volume::Volume::Inf, HitModel::read(piney_data::volume::Volume::Inf, &f).unwrap());
     // Running east from the gate plaza for long enough to cross the town:
     // the plaza's walls stop him well short.
     let mut pos = piney_world::START_POS;

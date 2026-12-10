@@ -8,7 +8,6 @@
 //! party's AI and `gate_hack_anim` wait on `ghoFlag` (docs/engine/field-walk.md).
 
 use piney_data::keyed::Keyed;
-use std::rc::Rc;
 
 use piney_desktop::anm::Anm;
 use piney_desktop::assets::SceneFile;

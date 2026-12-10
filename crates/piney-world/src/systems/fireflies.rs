@@ -21,7 +21,7 @@ use crate::sprite::{EffSprite, EffState};
 pub enum Firefly2Made {
     /// The arena's constructor, the k-th over marker `k % markers`; each
     /// frame drawn, then moved.
-    Markers(&'static [&'static str]),
+    Markers(#[serde(with = "piney_data::keyed::wired")] &'static [piney_data::keyed::Name]),
     /// Field type 9's `Generate` about the start, roaming about the camera;
     /// each frame moved, then drawn, not in the rain.
     Roam,
@@ -31,13 +31,13 @@ pub enum Firefly2Made {
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Firefly2Eff {
     /// The area's own file's `bossFireFlyEff`, by `game.field`.
-    ByField(&'static [&'static str]),
+    ByField(#[serde(with = "piney_data::keyed::wired")] &'static [piney_data::keyed::Name]),
     /// `field_eff`'s.
     Field(#[serde(with = "piney_data::keyed::name")] piney_data::keyed::Name),
 }
 
 /// How many are made, by whom, and their sprite.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct Firefly2Def {
     pub count: usize,
     pub made: Firefly2Made,
@@ -48,6 +48,7 @@ pub struct Firefly2Def {
 /// rains.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Fireflies2 {
+    #[serde(with = "piney_data::keyed::fixed")]
     def: &'static Firefly2Def,
     pub fireflies: Vec<Firefly>,
     #[serde(with = "piney_data::keyed::name")]
@@ -150,7 +151,7 @@ pub enum Made {
 }
 
 /// How many `FIREFLY`s are made by night or hacked, and by whom.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct FirefliesDef {
     pub count: usize,
     pub made: Made,
@@ -161,6 +162,7 @@ pub struct FirefliesDef {
 /// sparks' sprite, and this frame's sprites.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Fireflies {
+    #[serde(with = "piney_data::keyed::fixed")]
     def: &'static FirefliesDef,
     pub fireflies: Vec<FieldFirefly>,
     night: bool,

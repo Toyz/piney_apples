@@ -100,7 +100,7 @@ impl LoadDisp {
         let fonts = piney_desktop::assets::read_fonts(volume, archive).ok();
         let anm = SceneFile::read(archive, LOAD_FILE).ok().map(|f| {
             let mut a = Anm::new();
-            a.set(&Rc::new(f), LOAD_ANM);
+            a.set(&f, LOAD_ANM);
             a
         });
         let title =

@@ -3,8 +3,6 @@
 //! light in the room's light group; `DrawEff` (0x005cdee0) draws each glow
 //! at its pattern and flickers the light by the pattern's transparency.
 
-use std::rc::Rc;
-
 use piney_data::Result;
 use piney_data::light::{Falloff, Light};
 
@@ -45,13 +43,10 @@ pub const fn glow(eff: &'static str, at: [F; 3], colour: u32, eff2: Option<&'sta
 }
 
 /// The type's glows for each dummy of the three searches.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct RoomLightsDef {
-    #[serde(with = "piney_data::keyed::wired")]
     pub m0: &'static [Glow],
-    #[serde(with = "piney_data::keyed::wired")]
     pub s0: &'static [Glow],
-    #[serde(with = "piney_data::keyed::wired")]
     pub altar: &'static [Glow],
 }
 
@@ -64,7 +59,8 @@ pub struct RoomLight {
     pub eff: piney_data::keyed::Name,
     pub pos: V4,
     pub pat: u16,
-    pub eff2: Option<(&'static str, V4)>,
+    #[serde(with = "piney_data::keyed::wired")]
+    pub eff2: Option<(piney_data::keyed::Name, V4)>,
     pub pat2: u16,
     pub light: usize,
     pub shown: (u16, u16),
@@ -73,8 +69,9 @@ pub struct RoomLight {
 /// The room's lights.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct RoomLights {
+    #[serde(with = "piney_data::keyed::fixed")]
     def: &'static RoomLightsDef,
-    rooms: Rc<Rooms>,
+    rooms: piney_data::keyed::Keyed<Rooms>,
     pub lights: Vec<RoomLight>,
 }
 

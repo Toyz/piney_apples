@@ -27,6 +27,7 @@ pub const TOP_FILE: &str = "xdttopen0";
 pub struct Assets {
     /// The disc's volume, whose tables the top page reads.
     pub disc: piney_data::volume::Volume,
+    #[serde(with = "piney_data::keyed::archive")]
     pub archive: Arc<Archive>,
     pub fonts: Fonts,
     /// `volumeNum`.

@@ -10,7 +10,6 @@
 //! their bits.
 
 use std::io::BufRead;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
@@ -172,7 +171,7 @@ fn main() {
     let mut iso = Iso::open(&iso_path).unwrap();
     let volume = iso.volume().unwrap();
     let archive = Arc::new(Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let tables = Rc::new(Tables::of(iso.volume().unwrap()).unwrap());
+    let tables = piney_data::keyed::Keyed::made_by(iso.volume().unwrap(), |&v| Tables::of(v)).unwrap();
     let mut bodies = Bodies::load(&archive).unwrap();
     let mut town: Option<Town> = None;
     let mut save = SaveState::fresh().save;

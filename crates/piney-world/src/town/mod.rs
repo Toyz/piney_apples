@@ -109,6 +109,63 @@ pub fn anim_lights(file: &SceneFile, anim: usize) -> Result<(Option<V4>, Vec<Ani
     Ok((packed.map(piney_data::light::ambient), lights))
 }
 
+/// One model of a file: disc data, held by the file's stem and its `MDL_`
+/// object.
+#[derive(Clone, Debug)]
+pub struct FileModel(pub piney_data::model::Model);
+
+impl piney_data::keyed::Disc for FileModel {
+    type Key = (String, u32);
+
+    fn build(key: &(String, u32), from: &piney_data::keyed::Source<'_>) -> Result<FileModel> {
+        FileModel::read(&*SceneFile::read(from.archive, &key.0)?, key.1)
+    }
+}
+
+impl FileModel {
+    fn read(file: &SceneFile, object: u32) -> Result<FileModel> {
+        let found = piney_data::model::models(&file.ccs)?.into_iter().find(|m| m.object == object);
+        found.map(FileModel).ok_or_else(|| Error::NotFound(format!("{}'s model {object:#x}", file.stem)))
+    }
+
+    /// `file`'s model of `MDL_` object `object`, held by key.
+    pub fn of(file: &SceneFile, object: u32) -> Result<piney_data::keyed::Keyed<FileModel>> {
+        piney_data::keyed::Keyed::made_by((file.stem.clone(), object), |_| FileModel::read(file, object))
+    }
+}
+
+impl std::ops::Deref for FileModel {
+    type Target = piney_data::model::Model;
+
+    fn deref(&self) -> &piney_data::model::Model {
+        &self.0
+    }
+}
+
+/// An Anime chunk's light records as a holder keeps them: disc data, held
+/// by the file's stem and the chunk's index.
+#[derive(Clone, Debug)]
+pub struct AnimLights(pub Vec<AnimLight>);
+
+impl piney_data::keyed::Disc for AnimLights {
+    type Key = (String, usize);
+
+    fn build(key: &(String, usize), from: &piney_data::keyed::Source<'_>) -> Result<AnimLights> {
+        AnimLights::read(&*SceneFile::read(from.archive, &key.0)?, key.1)
+    }
+}
+
+impl AnimLights {
+    fn read(file: &SceneFile, anim: usize) -> Result<AnimLights> {
+        Ok(AnimLights(anim_lights(file, anim)?.1))
+    }
+
+    /// [`anim_lights`]' records of `file`'s chunk `anim`, held by key.
+    pub fn of(file: &SceneFile, anim: usize) -> Result<piney_data::keyed::Keyed<AnimLights>> {
+        piney_data::keyed::Keyed::made_by((file.stem.clone(), anim), |_| AnimLights::read(file, anim))
+    }
+}
+
 /// An Anime chunk's lights at frame 1 (`SetAnm` then one `_AnimateForward`,
 /// under the anm's unit matrix) in the order of the class's light table
 /// (`town00Light`, `town02Light`: the distant light, then the omnis), and
@@ -231,7 +288,7 @@ fn soft_fptoui(v: F) -> u32 {
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct WaterZero {
     /// The water's model: `OBJ_wat00`'s (`wat1`) or `OBJ_sr2wat00`'s.
-    pub model: piney_data::model::Model,
+    pub model: piney_data::keyed::Keyed<FileModel>,
     /// What the last call within reach wrote.
     pub st: Option<Vec<[u16; 2]>>,
     /// 9000 in Mac Anu, 32000 in Dun Loireag.
@@ -241,11 +298,12 @@ pub struct WaterZero {
 impl WaterZero {
     pub(crate) fn new(file: &SceneFile, model: &str, reach: F) -> Result<WaterZero> {
         let o = file.ccs.find_object(model).ok_or_else(|| Error::NotFound(model.into()))?;
-        let model = piney_data::model::models(&file.ccs)?
-            .into_iter()
-            .find(|m| m.object == o)
-            .ok_or_else(|| Error::NotFound(model.into()))?;
-        Ok(WaterZero { model, st: None, reach })
+        Ok(WaterZero { model: FileModel::of(file, o)?, st: None, reach })
+    }
+
+    /// `model` written as `waterUVModifi` writes it: with no reach.
+    pub(crate) fn sampled(model: piney_data::keyed::Keyed<FileModel>) -> WaterZero {
+        WaterZero { model, st: None, reach: 0x7f7f_ffff }
     }
 
     /// `waterUVModifi2(obj, eye, reach)` with the object's world matrix and
@@ -287,29 +345,23 @@ pub struct TownEnv<'a> {
 /// (normal and crisis), its lights, fog and clear colour, where Kite
 /// starts, its systems as its constructor makes them and its `Draw`'s
 /// steps in the game's order. One `static` a town, so a def is its address.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug)]
 pub struct TownDef {
     /// `game.town`: 0 Mac Anu .. 4 Lia Fail, 5 Quarantine's sixth.
     pub no: i32,
     pub class: TownGameClass,
     /// What the window's title calls it.
-    #[serde(with = "piney_data::keyed::name")]
     pub name: piney_data::keyed::Name,
-    #[serde(with = "piney_data::keyed::wired")]
     pub volumes: &'static [Volume],
-    #[serde(with = "piney_data::keyed::name")]
     pub file: piney_data::keyed::Name,
     /// `town0Nd`, loaded when the save's crisis byte is set.
-    #[serde(with = "piney_data::keyed::name_opt")]
     pub crisis_file: Option<piney_data::keyed::Name>,
     /// Whose statics tables its rows are: Infection's for the first five
     /// on every disc, Quarantine's for the sixth.
     pub tables: Volume,
     /// The light animation and the class's light table (`town00Light`
     /// ..: the distant light, then the omnis).
-    #[serde(with = "piney_data::keyed::name")]
     pub light_anim: piney_data::keyed::Name,
-    #[serde(with = "piney_data::keyed::wired")]
     pub lights: &'static [(i32, &'static str)],
     pub fog: FogParams,
     /// `ccSys.bgColor` as the constructor sets it: None keeps
@@ -322,9 +374,7 @@ pub struct TownDef {
     /// Its `DrawMap`'s minimap (`crate::map::town`), None where it draws
     /// none (the sixth's returns at once).
     pub minimap: Option<&'static MinimapDef>,
-    #[serde(with = "piney_data::keyed::wired")]
     pub systems: &'static [SystemDef],
-    #[serde(with = "piney_data::keyed::wired")]
     pub order: &'static [Step],
 }
 
@@ -378,6 +428,7 @@ impl TownDef {
 /// its systems and what its last `Draw` made.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Town {
+    #[serde(with = "piney_data::keyed::fixed")]
     pub def: &'static TownDef,
     /// The file (the crisis one in crisis), the lights, the collision, and
     /// `fieldrand` when a system draws from it.
@@ -658,6 +709,13 @@ pub fn anim_draw_blended(
         let lights = lights.filter(|_| lit).map(|l| l(world));
         let d = Draw { file, model, world, alpha, rows, lights, nodes: &[], morph: m, clut_swaps: Vec::new() };
         draw::model_blended(layers, layer, to_screen, &d, None, fog, &[], blend);
+    }
+}
+
+/// A def is written as its place in the list of them.
+impl piney_data::keyed::Static for TownDef {
+    fn all() -> Vec<&'static TownDef> {
+        TOWNS.to_vec()
     }
 }
 

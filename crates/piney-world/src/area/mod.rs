@@ -7,7 +7,6 @@
 //! (docs/engine/field-game.md).
 
 use piney_data::keyed::Keyed;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use piney_battle::entry::DifficultyIn;
@@ -60,7 +59,7 @@ impl AreaCore {
         let file = SceneFile::read(archive, stem)?;
         let anim = file.anim(light_anim).ok_or_else(|| Error::NotFound(light_anim.into()))?;
         let lights = TownLights { fog: Some(fog), ..crate::town::read_lights(&file, anim, lights, tables)? };
-        let hits = Hits::new(tables, HitModel::read(tables, &file.ccs)?);
+        let hits = Hits::new(tables, HitModel::read(tables, &file)?);
         Ok(AreaCore { file, hits, lights, start: [0; 4], written: Vec::new() })
     }
 }

@@ -8,12 +8,11 @@
 //! Kite (docs/engine/field-game.md).
 
 use piney_data::keyed::Keyed;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use glam::Mat4;
 use piney_data::archive::Archive;
-use piney_data::light::{AnimLight, Light};
+use piney_data::light::Light;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::layers::Layers;
@@ -70,7 +69,7 @@ struct Anm {
     nodes: Vec<u32>,
     /// Its light records, and the light as the last step left it (black,
     /// `ccOmniLight::Init`, before the first).
-    lights: Vec<AnimLight>,
+    lights: Option<piney_data::keyed::Keyed<town::AnimLights>>,
     light: Light,
 }
 
@@ -81,7 +80,7 @@ impl Anm {
         let mut a = Anm {
             play: Play { anim: 0, time: 0, posed: 0, frame_spd: 256, hidden: Vec::new() },
             nodes,
-            lights: Vec::new(),
+            lights: None,
             light: BLACK,
         };
         a.set(file, anim)?;
@@ -91,7 +90,7 @@ impl Anm {
     /// `ccAnm::SetAnm`: frame 0, its light new and black.
     fn set(&mut self, file: &SceneFile, anim: &str) -> Result<()> {
         self.play = Play::new(file, anim).ok_or_else(|| Error::NotFound(anim.into()))?;
-        self.lights = town::anim_lights(file, self.play.anim)?.1;
+        self.lights = Some(town::AnimLights::of(file, self.play.anim)?);
         self.light = BLACK;
         Ok(())
     }
@@ -100,7 +99,7 @@ impl Anm {
     /// under the anm's `root`, its parent).
     fn forward(&mut self, file: &SceneFile, root: &[V4; 4]) -> bool {
         let ended = self.play.forward(file);
-        if let Some(l) = self.lights.first() {
+        if let Some(l) = self.lights.as_ref().and_then(|l| l.0.first()) {
             self.light = l.at(self.play.posed, root);
         }
         ended

@@ -5,7 +5,6 @@
 //! (14, 15), walks on at 0, is pushed out by bodies, and raises dust
 //! (`effSmoke`) running. The acts are in docs/engine/town02.md.
 
-use std::rc::Rc;
 use std::sync::Arc;
 
 use piney_battle::geom::{get_dirc, get_dirc_chg, set_dirc};
@@ -123,7 +122,13 @@ impl Dog {
     /// `ccEntryCtrl::entryObject` and `ccDog::ccDog` for dog `num` (row
     /// 141 + `num`) with `body`, on its route through `town_file`'s
     /// dummies; its body onto the character list of `hits`.
-    pub fn new(row: &NpcRow, body: Rc<Body>, num: usize, town_file: &SceneFile, hits: &mut hit::Hits) -> Option<Dog> {
+    pub fn new(
+        row: &NpcRow,
+        body: piney_data::keyed::Shared<Body>,
+        num: usize,
+        town_file: &SceneFile,
+        hits: &mut hit::Hits,
+    ) -> Option<Dog> {
         let route: Vec<V4> = ROUTES.get(num)?.iter().map(|n| dummy(town_file, n).unwrap_or(ee::VF0)).collect();
         let pos = *route.first()?;
         let target = *route.get(1)?;
@@ -322,14 +327,14 @@ pub fn set_dogs(
     if town != TOWN {
         return Ok(Vec::new());
     }
-    let mut body: Option<Rc<Body>> = None;
+    let mut body: Option<piney_data::keyed::Shared<Body>> = None;
     let mut out = Vec::new();
     for num in 0..COUNT {
         let row = NpcRow::of(volume, ROW + num)?;
         let b = match &body {
             Some(b) => b.clone(),
             None => {
-                let b = Rc::new(Body::read(archive, &row.stem(), TRALL)?);
+                let b = piney_data::keyed::Shared::new(Body::read(archive, &row.stem(), TRALL)?);
                 body = Some(b.clone());
                 b
             }

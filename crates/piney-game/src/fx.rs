@@ -46,6 +46,7 @@ pub struct AreaFx {
     /// puffs waiting for the next effect task ([`ambient`]).
     sprites: sprites::EffSprites,
     ambient_smoke: Vec<piney_world::systems::MapEvent>,
+    #[serde(with = "piney_data::keyed::archive")]
     archive: Arc<Archive>,
     /// Each character's condition effect (`ccChar` +0x2c), by scene index.
     conditions: std::collections::HashMap<usize, piney_effect::particle::ConditionEffect>,
@@ -360,6 +361,10 @@ impl AreaFx {
 }
 
 impl FieldFx for AreaFx {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
     fn set_fog(&mut self, fog: Option<piney_world::town::FogParams>) {
         self.fog = fog;
     }

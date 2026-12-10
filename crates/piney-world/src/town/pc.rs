@@ -8,7 +8,6 @@
 //! [`PcEvent`]s (docs/engine/field-game.md, "The walking PCs").
 
 use piney_data::keyed::Keyed;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
@@ -81,9 +80,11 @@ pub struct Tables {
     #[serde(with = "piney_data::keyed::names")]
     pub chat: [&'static str; 4],
     /// `rtpcChatMesShop[6][4]`: leaving a shop, by shop.
-    pub chat_shop: [[&'static str; 4]; 6],
+    #[serde(with = "piney_data::keyed::wired")]
+    pub chat_shop: [[piney_data::keyed::Name; 4]; 6],
     /// `rtpcChatMes[4][13]`: a chat group's conversations.
-    pub chat_mes: [[&'static str; 13]; 4],
+    #[serde(with = "piney_data::keyed::wired")]
+    pub chat_mes: [[piney_data::keyed::Name; 13]; 4],
     /// `markPosTbl[16]` -> `markerTbl[5 towns][4]`: start, first target,
     /// chat group, place in it.
     pub mark_pos: [[[i8; 4]; 5]; 16],
@@ -445,7 +446,7 @@ impl Search {
 /// the weapons on its hands, the texture swap (`changeTEX`).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct PcModel {
-    pub body: Rc<Body>,
+    pub body: piney_data::keyed::Shared<Body>,
     pub ccs_type: i32,
     pub weapons: Vec<(String, String)>,
     pub tex_swap: Option<String>,
@@ -489,7 +490,7 @@ pub fn load_model(archive: &Arc<Archive>, files: &mut Files, tables: &Tables, ro
             body.tex_swaps.push((mat, tex));
         }
     }
-    Ok(PcModel { body: Rc::new(body), ccs_type, weapons, tex_swap })
+    Ok(PcModel { body: piney_data::keyed::Shared::new(body), ccs_type, weapons, tex_swap })
 }
 
 impl RtownPc {
@@ -1650,7 +1651,7 @@ mod tests {
     #[derive(Clone)]
     struct Mac {
         archive: Arc<Archive>,
-        town: SceneFile,
+        town: piney_data::keyed::Keyed<SceneFile>,
         hits: Hits,
     }
 
@@ -1662,7 +1663,7 @@ mod tests {
         let mut iso = piney_data::iso::Iso::open(ISO).unwrap();
         let archive = Arc::new(Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap());
         let town = SceneFile::read(&archive, "town01").unwrap();
-        let hits = Hits::new(Volume::Inf, crate::hit::HitModel::read(Volume::Inf, &town.ccs).unwrap());
+        let hits = Hits::new(Volume::Inf, crate::hit::HitModel::read(Volume::Inf, &town).unwrap());
         Some(Mac { archive, town, hits })
     }
 

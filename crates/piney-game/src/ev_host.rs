@@ -30,6 +30,7 @@ use crate::stream::{FileList, StreamPlayer};
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct EvStream {
     pub iso: Option<PathBuf>,
+    #[serde(with = "piney_data::keyed::archive_opt")]
     pub data: Option<Arc<Archive>>,
     pub player: Option<StreamPlayer>,
     pub frame: Option<Frame>,

@@ -7,7 +7,6 @@
 //! (0x005ff880) and `flag FLAG T` (0x005fce60 with the camera's fade `T`).
 
 use std::io::{BufRead, Write};
-use std::rc::Rc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
@@ -50,7 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut iso = Iso::open(&path)?;
     let volume = iso.volume()?;
     let archive = Archive::new(iso.read_path("DATA/DATA.BIN")?)?;
-    let files = Rc::new(RaceFiles::read(&archive)?);
+    let files = piney_data::keyed::Shared::new(RaceFiles::read(&archive)?);
     let cells = piney_data::tables::race::of(volume).timer_cells;
     let stdin = std::io::stdin();
     let mut out = std::io::stdout().lock();

@@ -29,7 +29,7 @@ pub enum RoomStep {
 /// `MoveDoor`'s sound (its jump tables @8659 and @8664) and whether an
 /// open door's leaf leaves the hit list; its systems; `SetRoom`'s steps;
 /// `Draw`'s steps awake and asleep. One `static` a type.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug)]
 pub struct DungeonDef {
     pub class: GameClass,
     pub ty: u8,
@@ -39,13 +39,9 @@ pub struct DungeonDef {
     pub family: usize,
     pub door_se: i32,
     pub leaf_off: bool,
-    #[serde(with = "piney_data::keyed::wired")]
     pub systems: &'static [SystemDef],
-    #[serde(with = "piney_data::keyed::wired")]
     pub room: &'static [RoomStep],
-    #[serde(with = "piney_data::keyed::wired")]
     pub order: &'static [Step],
-    #[serde(with = "piney_data::keyed::wired")]
     pub asleep: &'static [Step],
 }
 
@@ -386,5 +382,12 @@ impl DungeonDef {
     /// Dungeon type `ty`'s def, None past the table.
     pub fn of(ty: u8) -> Option<&'static DungeonDef> {
         DUNGEONS.get(usize::from(ty)).copied()
+    }
+}
+
+/// A def is written as its place in the list of them.
+impl piney_data::keyed::Static for DungeonDef {
+    fn all() -> Vec<&'static DungeonDef> {
+        DUNGEONS.to_vec()
     }
 }

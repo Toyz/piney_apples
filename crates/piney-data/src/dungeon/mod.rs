@@ -324,7 +324,7 @@ pub struct GimmickData {
 }
 
 /// An `EditDungeon` entry: the story dungeon of one (event area, dungeon
-/// index).
+/// index). A state writes one as its place among its volume's.
 #[derive(Clone, Debug)]
 pub struct EditDungeon {
     pub event: i32,
@@ -396,7 +396,7 @@ pub struct Doors {
 /// `DUNGEON::SetRoom` (0x005c1ca0) hands `ccDrawEnv::SetFog(near, far, 0,
 /// max, colour)` and `SetAmbient(ambient / 255)`; the constructor also
 /// makes the colour the frame's clear colour (`DUNGEON.fog`, `ccSys+0x18`).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FogRow {
     /// Fog colour, 0-255 (the constructor packs `(int)` of each).
     pub colour: [f32; 3],
@@ -482,7 +482,7 @@ pub struct FogRule {
 /// `WORLD_MAN.clutType` (+0x140) and `texType` (+0x144): the palette set
 /// (2 plain, 3 and 4 the `CLT_` swaps `SetRoom` applies) and the texture
 /// set (1 loads `DungeonName2`, the "a" files).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TexClut {
     pub clut_type: u8,
     pub tex_type: u8,
@@ -906,7 +906,7 @@ impl DummySource for Dummies {
 }
 
 /// `MAP_INFO`: one map cell.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Cell {
     /// A door cell: the side bit it faces out of its room; else 0.
     pub door: u8,
@@ -921,7 +921,7 @@ impl Cell {
 }
 
 /// `MAP_INFO realmap[80][80]`, one per floor.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RealMap {
     cells: Vec<Cell>,
 }
@@ -987,6 +987,18 @@ impl fmt::Display for GenerateError {
 }
 
 impl std::error::Error for GenerateError {}
+
+impl crate::keyed::Static for EditDungeon {
+    fn all() -> Vec<&'static EditDungeon> {
+        let volume = crate::keyed::volume();
+        volume
+            .map(<Tables as Table>::of)
+            .into_iter()
+            .chain([<Tables as Table>::shared()])
+            .flat_map(|t| t.edit)
+            .collect()
+    }
+}
 
 #[cfg(test)]
 mod tests {

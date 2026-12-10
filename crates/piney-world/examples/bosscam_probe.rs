@@ -13,7 +13,6 @@ use std::sync::Arc;
 use piney_battle::boss::cam::{BossCam, off_boss_camera};
 use piney_battle::kite;
 use piney_data::archive::Archive;
-use piney_data::ccs::Ccs;
 use piney_data::iso::Iso;
 use piney_world::camera::{Cam, CamPad, Camera};
 use piney_world::combat::Show;
@@ -119,7 +118,7 @@ fn main() {
     let volume = iso.volume().unwrap();
     let archive = Arc::new(Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let (data, body) = (kite_run::data(&mut iso), kite_run::body(&archive));
-    let models = HitModel::read(volume, &Ccs::parse(archive.inflate_named("town01").unwrap()).unwrap()).unwrap();
+    let models = HitModel::read(volume, &piney_desktop::assets::SceneFile::read(&archive, "town01").unwrap()).unwrap();
     let mut run: Option<Run> = None;
     for line in std::io::stdin().lock().lines() {
         let line = line.unwrap();

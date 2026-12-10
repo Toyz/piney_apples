@@ -25,7 +25,7 @@ pub const FAR: f32 = 100_000.0;
 /// `DrawObj` and `DrawObj2` (`INF gcmn.prg:0x00422ba0`, 0x004224c0,
 /// 0x00422900) test the row's `type` for 1, 2 and 3; `DrawObj2` tests the
 /// static objects for 3 too.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum DrawPass {
     /// Type 0: drawn by none of the three passes - by class-specific code
     /// not traced yet.

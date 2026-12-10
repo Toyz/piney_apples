@@ -7,7 +7,6 @@
 //! The class is the row's `entry.func` ([`Npc`]); what each asks of the
 //! game goes out in list order as [`NpcEvent`]s.
 
-use std::rc::Rc;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
@@ -173,7 +172,7 @@ impl Npc {
 pub struct Npcs {
     list: Vec<Npc>,
     pcs: Option<TownPcs>,
-    grunty_tables: Option<Rc<grunty::Tables>>,
+    grunty_tables: Option<piney_data::keyed::Keyed<grunty::Tables>>,
     /// What the list's tasks asked since the last take, by NPC, in order.
     events: Vec<(i32, NpcEvent)>,
 }
@@ -238,7 +237,7 @@ impl Npcs {
         }
     }
 
-    pub fn set_grunty_tables(&mut self, t: Rc<grunty::Tables>) {
+    pub fn set_grunty_tables(&mut self, t: piney_data::keyed::Keyed<grunty::Tables>) {
         self.grunty_tables = Some(t);
     }
 

@@ -23,7 +23,7 @@ pub enum Made {
 }
 
 /// How many clouds are made, of which type, and by whom.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct CloudsDef {
     pub count: usize,
     pub kind: i32,
@@ -33,6 +33,7 @@ pub struct CloudsDef {
 /// The clouds as the last `Draw` left them.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Clouds {
+    #[serde(with = "piney_data::keyed::fixed")]
     def: &'static CloudsDef,
     /// Set by the first `Draw`, which makes the clouds.
     pub started: bool,

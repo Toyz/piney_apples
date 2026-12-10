@@ -11,7 +11,6 @@ use std::io::BufRead;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
-use piney_data::ccs::Ccs;
 use piney_data::iso::Iso;
 use piney_desktop::assets::SceneFile;
 use piney_world::camera::{Cam, Camera, CameraHits, CameraStatics, Scheme, avoid_obstacle};
@@ -133,7 +132,7 @@ fn main() {
                 let t = n(1) as usize;
                 let models = towns[t].get_or_insert_with(|| {
                     let stem = if t == 0 { "town01" } else { "town01d" };
-                    HitModel::read(volume, &Ccs::parse(archive.inflate_named(stem).unwrap()).unwrap()).unwrap()
+                    HitModel::read(volume, &piney_desktop::assets::SceneFile::read(&archive, stem).unwrap()).unwrap()
                 });
                 let mut hits = Hits::new(volume, models.clone());
                 let start = Start {
@@ -687,11 +686,11 @@ struct PcRun {
 
 #[derive(Default)]
 struct Pcs {
-    town01: Option<SceneFile>,
+    town01: Option<piney_data::keyed::Keyed<SceneFile>>,
     models: Option<Vec<HitModel>>,
     /// The battle's tables and Kite's body, for his `ccPlayer`.
-    data: Option<std::rc::Rc<piney_world::combat::BattleData>>,
-    body: Option<std::rc::Rc<piney_world::chara::body::Body>>,
+    data: Option<piney_data::keyed::Keyed<piney_world::combat::BattleData>>,
+    body: Option<piney_data::keyed::Shared<piney_world::chara::body::Body>>,
     run: Option<PcRun>,
 }
 
@@ -831,8 +830,7 @@ fn pcs_command(cmd: &str, w: &[&str], archive: &Arc<Archive>, iso: &mut Iso, pcs
     let volume = iso.volume().unwrap();
     if pcs.town01.is_none() {
         pcs.town01 = Some(SceneFile::read(archive, "town01").unwrap());
-        let c = Ccs::parse(archive.inflate_named("town01").unwrap()).unwrap();
-        pcs.models = Some(HitModel::read(volume, &c).unwrap());
+        pcs.models = Some(HitModel::read(volume, pcs.town01.as_ref().unwrap()).unwrap());
         pcs.data = Some(kite_run::data(iso));
         pcs.body = Some(kite_run::body(archive));
     }

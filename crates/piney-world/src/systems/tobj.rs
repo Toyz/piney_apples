@@ -7,7 +7,6 @@
 
 use piney_data::keyed::Keyed;
 use std::borrow::Cow;
-use std::rc::Rc;
 
 use piney_data::Result;
 use piney_desktop::ClothStatics;

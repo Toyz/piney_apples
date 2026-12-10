@@ -7,7 +7,6 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use glam::Mat4;
 use piney_data::Result;
@@ -122,7 +121,7 @@ impl Leaf {
 /// and where the last `Draw` put each leaf.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Leaves {
-    rooms: Rc<Rooms>,
+    rooms: piney_data::keyed::Keyed<Rooms>,
     pub tree: Option<Anm>,
     pub leaves: Vec<Leaf>,
     owed: u32,

@@ -8,7 +8,6 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use glam::Mat4;
 use piney_data::Result;
@@ -36,7 +35,7 @@ pub const LAKE_PICKS: [&str; 4] = ["CMP_o_statue_l0_", "CMP_o_statue_l1_", "CMP_
 
 /// The type's pieces: its animated objects' dummy and anm, its walls' (two
 /// searches), the lakes' statues.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct PiecesDef {
     pub anm: Option<(&'static str, &'static str)>,
     pub walls: Option<[(&'static str, &'static str); 2]>,
@@ -85,8 +84,9 @@ impl List {
 /// The room's pieces.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Pieces {
+    #[serde(with = "piney_data::keyed::fixed")]
     def: &'static PiecesDef,
-    rooms: Rc<Rooms>,
+    rooms: piney_data::keyed::Keyed<Rooms>,
     pub objects: Vec<Clump>,
     /// `anmobj[0..10]` (walls), `anmobj2[0..10]` (animated objects).
     pub walls: Vec<Anm>,

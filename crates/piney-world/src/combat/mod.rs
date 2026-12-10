@@ -24,7 +24,6 @@ pub mod town;
 pub mod weapon;
 
 use std::cell::RefCell;
-use std::rc::Rc;
 
 use piney_battle::Char as BChar;
 use piney_battle::affect::{self, AffectCtx};
@@ -62,7 +61,7 @@ pub use stage::{Show, Stage, heard};
 /// What the battle's code reads from the disc: the rule tables, Kite's
 /// and the members' clips, the entry control's tables, the enemies'
 /// clips and sound categories.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 pub struct BattleData {
     /// The disc's volume, whose tables these are.
     pub volume: piney_data::volume::Volume,
@@ -71,6 +70,16 @@ pub struct BattleData {
     pub mt: MotionTables,
     pub st: SpawnTables,
     pub md: MotionData,
+}
+
+/// Disc data: the volume's, built again from it on a load.
+impl piney_data::keyed::Disc for BattleData {
+    type Key = piney_data::volume::Volume;
+
+    fn build(v: &piney_data::volume::Volume, from: &piney_data::keyed::Source<'_>) -> piney_data::Result<BattleData> {
+        let _ = v;
+        BattleData::read(&mut from.open_disc()?)
+    }
 }
 
 impl BattleData {
@@ -341,7 +350,7 @@ pub struct DungeonEntries {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct FieldEntries {
     pub gims: entry::FieldGims,
-    pub map: std::rc::Rc<piney_data::field::Field>,
+    pub map: piney_data::keyed::Keyed<piney_data::field::Field>,
     pub circle_ofs: i32,
     pub event_area: i32,
     pub start: V4,
@@ -414,7 +423,7 @@ fn enemy_cleared(
 /// The fights of one area.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Combat {
-    pub data: Rc<BattleData>,
+    pub data: piney_data::keyed::Keyed<BattleData>,
     pub scene: Scene,
     pub foes: Vec<Option<Enemy>>,
     pub crew: Crew,
@@ -678,7 +687,7 @@ const WALL_MASK: u32 = 0x4000_0001;
 
 impl Combat {
     /// An area's fights, before the party is built.
-    pub fn new(data: Rc<BattleData>) -> Combat {
+    pub fn new(data: piney_data::keyed::Keyed<BattleData>) -> Combat {
         Combat {
             data,
             scene: Scene::default(),
@@ -861,7 +870,7 @@ impl Combat {
         arriving: bool,
         boot: i32,
         party_flag: i8,
-        body: Rc<Body>,
+        body: piney_data::keyed::Shared<Body>,
         swaps: Vec<(u32, u32)>,
         hits: &mut Hits,
         area: i32,
@@ -969,7 +978,7 @@ impl Combat {
         rot: F,
         boot: i32,
         party_flag: i8,
-        body: Rc<Body>,
+        body: piney_data::keyed::Shared<Body>,
         hits: &mut Hits,
         area: i32,
         list_num: i32,

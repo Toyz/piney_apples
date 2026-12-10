@@ -37,29 +37,22 @@ pub use piney_data::field::Skies;
 /// `FIREFLY`s throw (`FIREFLY::Move` by `WORLD_MAN::GetFieldType`), its
 /// systems by who makes them, `DrawBG`'s plain and hacked, and the frame's
 /// steps awake and asleep. One `static` a type.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug)]
 pub struct FieldDef {
     pub class: GameClass,
     pub ty: u32,
     pub field: bool,
     pub def_se: u32,
     pub back: Back,
-    #[serde(with = "piney_data::keyed::name")]
     pub spark: piney_data::keyed::Name,
     /// `WORLD::Init`'s, from the seed's `fieldrand`.
-    #[serde(with = "piney_data::keyed::wired")]
     pub init: &'static [SystemDef],
     /// `WORLD::Generate`'s after `SetStartPos`, from the layout's.
-    #[serde(with = "piney_data::keyed::wired")]
     pub generate: &'static [SystemDef],
     /// `DrawBG`'s, `isHacked` 2 and any other.
-    #[serde(with = "piney_data::keyed::wired")]
     pub plain: &'static [SystemDef],
-    #[serde(with = "piney_data::keyed::wired")]
     pub hacked: &'static [SystemDef],
-    #[serde(with = "piney_data::keyed::wired")]
     pub order: &'static [Step],
-    #[serde(with = "piney_data::keyed::wired")]
     pub asleep: &'static [Step],
 }
 
@@ -334,5 +327,12 @@ impl FieldDef {
     /// (past the table, the switches' last arms: fine, and as types 0-3).
     pub fn skies_of(ty: u32) -> Skies {
         piney_data::field::skies(ty)
+    }
+}
+
+/// A def is written as its place in the list of them.
+impl piney_data::keyed::Static for FieldDef {
+    fn all() -> Vec<&'static FieldDef> {
+        FIELDS.to_vec()
     }
 }

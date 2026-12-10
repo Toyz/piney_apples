@@ -117,7 +117,7 @@ pub const SPEED: F = 0x4270_0000;
 pub const SIZE: F = 0x42f0_0000;
 
 /// What [`main`] reads of the disc.
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RideTables {
     /// `puccigusoAnimTbl` (INF gcmn 0x006aea50): Kite's clip for each act,
     /// `ANM_ctu1dgn0` ...
@@ -215,6 +215,16 @@ pub struct SeekEntry {
     pub name: Option<piney_data::keyed::Name>,
     pub active: bool,
     pub going: bool,
+}
+
+/// Disc data: the volume's, built again from it on a load.
+impl piney_data::keyed::Disc for RideTables {
+    type Key = piney_data::volume::Volume;
+
+    fn build(v: &piney_data::volume::Volume, from: &piney_data::keyed::Source<'_>) -> piney_data::Result<RideTables> {
+        let _ = from;
+        Ok(RideTables::of(*v))
+    }
 }
 
 impl RideTables {

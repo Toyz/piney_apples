@@ -5,8 +5,6 @@
 //! deleted, one call per step (`ride_start` .. `ride_end`). The ride's frame
 //! itself is the battle's ([`crate::combat::ride`]; docs/engine/grunty-ride.md).
 
-use std::rc::Rc;
-
 use piney_battle::chara::spc_flag;
 use piney_battle::event::{Event, Who};
 use piney_battle::ride::{self, RideTables};
@@ -104,10 +102,11 @@ impl World {
     /// object made on the task's first frame (over Kite's own `ctu1body`),
     /// `Main` each frame from then on.
     pub fn ride_create(&mut self, kind: i32) -> Result<(), String> {
-        let tables = Rc::new(RideTables::of(self.combat.data.volume));
+        let volume = self.combat.data.volume;
+        let tables = piney_data::keyed::Keyed::with(volume, RideTables::of(volume));
         let file = tables.file(kind).to_string();
         let body = Body::read(&self.archive, &file, TRALL).map_err(|e| format!("{file}: {e}"))?;
-        self.combat.ride.pending = Some(Pending { kind, tables, body: Rc::new(body) });
+        self.combat.ride.pending = Some(Pending { kind, tables, body: piney_data::keyed::Shared::new(body) });
         self.combat.ride.main_on = true;
         self.combat.ride.mains = 0;
         Ok(())

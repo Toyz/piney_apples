@@ -9,7 +9,6 @@
 
 use piney_data::keyed::Keyed;
 use std::borrow::Cow;
-use std::rc::Rc;
 
 use glam::Mat4;
 use piney_data::classes::StoryMapGameClass;
@@ -324,7 +323,7 @@ impl LastStage {
             return Err(Error::NotFound(format!("{LAST_STAGE}: CMP_se4_8f01")));
         }
         let clump = clump_models(&file, "CMP_se4_8f01");
-        let hit_models = HitModel::read(cx.volume, &file.ccs)?;
+        let hit_models = HitModel::read(cx.volume, &file)?;
         Ok(LastStage { file, anm, clump, clump_on: true, hit_models, posed: Vec::new() })
     }
 }

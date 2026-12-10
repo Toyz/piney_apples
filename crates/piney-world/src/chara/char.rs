@@ -6,8 +6,6 @@
 //! (0x0056b1c0) in a town, with `ccGetCameraTransparency` (INF main
 //! 0x001da8b0). The layouts are in docs/engine/field-game.md.
 
-use std::rc::Rc;
-
 use glam::Mat4;
 use piney_desktop::layers::Layers;
 
@@ -158,7 +156,7 @@ pub fn check_camera_deg(pos: V4, deg: i16, cam: &crate::camera::Cam, player: V4)
 /// A character's drawable state.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Char {
-    pub body: Rc<Body>,
+    pub body: piney_data::keyed::Shared<Body>,
     /// `ccEntryChangeCLUT`: palette swaps of the body's own models.
     pub clut_swaps: Vec<(u32, u32)>,
     /// The base parameters' +0x18 height and +0x1c width.
@@ -224,7 +222,14 @@ impl AffectColour {
 impl Char {
     /// A character with `body` at `pos` facing `dirc`, playing `anim` from
     /// frame 0, of the given size; opaque, drawn.
-    pub fn new(body: Rc<Body>, anim: &str, pos: V4, dirc: V4, height: F, width: F) -> Option<Char> {
+    pub fn new(
+        body: piney_data::keyed::Shared<Body>,
+        anim: &str,
+        pos: V4,
+        dirc: V4,
+        height: F,
+        width: F,
+    ) -> Option<Char> {
         let play = body.play(anim)?;
         Some(Char {
             body,

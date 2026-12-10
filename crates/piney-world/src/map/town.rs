@@ -119,11 +119,10 @@ pub enum Balloons {
 
 /// What a town's `DrawMap` and its constructor's map part are made of
 /// (`crate::town::TownDef::minimap`): each class's own numbers.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct MinimapDef {
     /// The class's signs and the map's texture in the town's file.
     pub signs: SignTable,
-    #[serde(with = "piney_data::keyed::name")]
     pub tex: piney_data::keyed::Name,
     /// stepw, steph: the constructor's (+0x88, +0x8c).
     pub step: (F, F),
@@ -163,6 +162,7 @@ pub struct MinimapDef {
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct TownMap {
     /// The class's `DrawMap`.
+    #[serde(with = "piney_data::keyed::fixed")]
     pub def: &'static MinimapDef,
     /// Mutation's and the later volumes' `DrawMap` (Infection's otherwise).
     pub later: bool,
@@ -495,5 +495,12 @@ impl TownMap {
             out.extend(self.spr[s as usize].send().into_iter().map(Out::Send));
         }
         out
+    }
+}
+
+/// A town's minimap is written as its place among the towns'.
+impl piney_data::keyed::Static for MinimapDef {
+    fn all() -> Vec<&'static MinimapDef> {
+        crate::town::TOWNS.iter().filter_map(|t| t.minimap).collect()
     }
 }

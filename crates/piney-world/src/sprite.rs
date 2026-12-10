@@ -69,5 +69,10 @@ pub enum Clut {
     Set(#[serde(with = "piney_data::keyed::name")] piney_data::keyed::Name),
     /// `ccEff::ChangeClut(new, old)` (main 0x0013bb20): `new` while the
     /// palette is `old` (a dungeon's sparks, `DUNGEON::ChangeClut`).
-    Change { new: &'static str, old: &'static str },
+    Change {
+        #[serde(with = "piney_data::keyed::name")]
+        new: piney_data::keyed::Name,
+        #[serde(with = "piney_data::keyed::name")]
+        old: piney_data::keyed::Name,
+    },
 }

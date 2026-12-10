@@ -76,7 +76,7 @@ impl Weather {
 pub enum Ground<'a> {
     Blank,
     Field(&'a piney_data::field::Field),
-    Heights(&'a dyn crate::hit::Heights),
+    Heights(&'a crate::hit::Heights),
     Flat,
 }
 
@@ -144,7 +144,7 @@ impl<'a> Env<'a> {
             player: v.player,
             centre: [x, y, 0, ONE],
             ofs: [x, y],
-            ground: hits.heights.as_deref().map_or(Ground::Flat, Ground::Heights),
+            ground: hits.heights.as_ref().map_or(Ground::Flat, Ground::Heights),
             eye: v.eye(),
             eye1: v.eye1(),
             turn: v.cam_rot(),

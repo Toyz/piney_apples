@@ -5,8 +5,6 @@
 
 #![allow(dead_code)]
 
-use std::rc::Rc;
-
 use piney_battle::kite::Out;
 use piney_data::rand::Gens;
 use piney_data::save::{SaveData, offset};
@@ -58,7 +56,12 @@ pub struct KiteRun {
 impl KiteRun {
     /// Kite's record as the harnesses' machine has it (flags 7, height
     /// 160, width 45, velocity 27.5), built by `ccSPC::Reboot` at `s`.
-    pub fn new(data: &Rc<BattleData>, body: &Rc<Body>, hits: &mut Hits, s: &Start) -> KiteRun {
+    pub fn new(
+        data: &piney_data::keyed::Keyed<BattleData>,
+        body: &piney_data::keyed::Shared<Body>,
+        hits: &mut Hits,
+        s: &Start,
+    ) -> KiteRun {
         let mut save = SaveData::new();
         let at = offset::SPC_PARAM;
         save.set_i32(at + 8, 7);
@@ -257,11 +260,12 @@ pub fn pad_at(w: &[&str], at: usize) -> CamPad {
 }
 
 /// Kite's body (`ctu1body`, the trail clump).
-pub fn body(archive: &std::sync::Arc<piney_data::archive::Archive>) -> Rc<Body> {
-    Rc::new(Body::read(archive, "ctu1body", piney_world::chara::body::TRALL).unwrap())
+pub fn body(archive: &std::sync::Arc<piney_data::archive::Archive>) -> piney_data::keyed::Shared<Body> {
+    piney_data::keyed::Shared::new(Body::read(archive, "ctu1body", piney_world::chara::body::TRALL).unwrap())
 }
 
 /// The battle's tables, once per probe.
-pub fn data(iso: &mut piney_data::iso::Iso) -> Rc<BattleData> {
-    Rc::new(BattleData::read(iso).unwrap())
+pub fn data(iso: &mut piney_data::iso::Iso) -> piney_data::keyed::Keyed<BattleData> {
+    let volume = iso.volume().unwrap();
+    piney_data::keyed::Keyed::made_by(volume, |_| BattleData::read(iso)).unwrap()
 }

@@ -7,7 +7,6 @@
 
 use piney_data::keyed::Keyed;
 use std::borrow::Cow;
-use std::rc::Rc;
 
 use glam::{Mat4, Vec3};
 use piney_battle::rand::Rng as CcRand;
@@ -116,7 +115,7 @@ pub struct Path {
 }
 
 /// A field's disc: its path, none in field 12.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct DiscDef {
     pub path: Option<Path>,
 }
@@ -225,6 +224,7 @@ pub fn set_float_rock_param(
 /// (+0xc90) and `discPrevPos` (+0xca0).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Disc {
+    #[serde(with = "piney_data::keyed::fixed")]
     def: &'static DiscDef,
     file: Keyed<SceneFile>,
     pub cnt: i32,
@@ -261,7 +261,7 @@ impl Disc {
             .dummies
             .get(&marker)
             .map_or([0, 0, 0, ONE], |d| [d.pos.x.to_bits(), d.pos.y.to_bits(), d.pos.z.to_bits(), ONE]);
-        let hit_models = HitModel::read(cx.volume, &file.ccs)?;
+        let hit_models = HitModel::read(cx.volume, &file)?;
         Ok(Disc { def, file, cnt, moving: true, play, dummy, disc_pos, disc_prev: [0; 4], hit_models })
     }
 
@@ -507,7 +507,7 @@ pub struct Bodies {
 impl Bodies {
     pub fn new(_: &'static (), cx: &mut BuildCx) -> Result<Bodies> {
         let file = SceneFile::read(cx.archive, BODY_FILE)?;
-        let all = HitModel::read(cx.volume, &file.ccs)?;
+        let all = HitModel::read(cx.volume, &file)?;
         let (mut bodies, mut hits) = (Vec::new(), Vec::new());
         for (name, at) in BODIES {
             if file.ccs.find_object(name).is_none() {

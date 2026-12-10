@@ -9,7 +9,6 @@
 
 use piney_data::keyed::Keyed;
 use std::collections::BTreeMap;
-use std::rc::Rc;
 
 use piney_battle::geom::M4;
 use piney_battle::world::{AnmSlot, Note};
@@ -99,7 +98,15 @@ impl Actor {
         self.shadow = alpha;
     }
 
-    pub fn new(body: Rc<Body>, clip: &str, look: Look, pos: V4, dirc: V4, height: F, width: F) -> Option<Actor> {
+    pub fn new(
+        body: piney_data::keyed::Shared<Body>,
+        clip: &str,
+        look: Look,
+        pos: V4,
+        dirc: V4,
+        height: F,
+        width: F,
+    ) -> Option<Actor> {
         let ch = match Char::new(body.clone(), clip, pos, dirc, height, width) {
             Some(c) => c,
             // A clip not in the file: the body stands in its first.
@@ -213,18 +220,18 @@ fn forward_notes(play: &mut crate::chara::pose::Play, file: &SceneFile) -> (bool
 /// ([`crate::chara::foe::EnemyLook`]) and the portal's ([`crate::chara::foe::Circle`]).
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Looks {
-    pub bodies: Vec<(Rc<Body>, Look, F, F)>,
-    pub enemies: Vec<Rc<crate::chara::foe::EnemyLook>>,
-    pub circle: Option<Rc<crate::chara::foe::Circle>>,
+    pub bodies: Vec<(piney_data::keyed::Shared<Body>, Look, F, F)>,
+    pub enemies: Vec<piney_data::keyed::Shared<crate::chara::foe::EnemyLook>>,
+    pub circle: Option<piney_data::keyed::Shared<crate::chara::foe::Circle>>,
     /// The boxes', breakables' and idols' looks by gimmick row.
-    pub gimmicks: Vec<Rc<crate::chara::foe::GimLook>>,
+    pub gimmicks: Vec<piney_data::keyed::Shared<crate::chara::foe::GimLook>>,
 }
 
 impl Looks {
     /// The body whose file has `clip`: (body, look, height, width). Of
     /// several (the spring's two clumps share their file), the one whose
     /// nodes the clip drives.
-    pub fn find(&self, clip: &str) -> Option<(Rc<Body>, Look, F, F)> {
+    pub fn find(&self, clip: &str) -> Option<(piney_data::keyed::Shared<Body>, Look, F, F)> {
         let mut first = None;
         for e in &self.bodies {
             let Some(a) = e.0.anim(clip) else { continue };
@@ -250,9 +257,9 @@ impl Looks {
         rows.retain(|&r| self.enemy(r).is_none());
         for r in rows {
             let Ok(look) = crate::chara::foe::EnemyLook::load(files, &data.t, r) else { continue };
-            let body = Rc::new(look.model.body.clone());
+            let body = piney_data::keyed::Shared::new(look.model.body.clone());
             self.bodies.push((body, Look::Enemy(r), look.height, look.width));
-            self.enemies.push(Rc::new(look));
+            self.enemies.push(piney_data::keyed::Shared::new(look));
         }
     }
 
@@ -343,9 +350,9 @@ pub fn load_looks(
     let mut files = crate::chara::foe::Files::new(archive.clone());
     looks.add_enemies(&mut files, data, rows);
     if let Ok(c) = crate::chara::foe::Circle::load(&mut files, data.volume) {
-        let body = Rc::new(c.model.body.clone());
+        let body = piney_data::keyed::Shared::new(c.model.body.clone());
         looks.bodies.push((body, Look::Circle, 0x4348_0000, 0x4348_0000));
-        looks.circle = Some(Rc::new(c));
+        looks.circle = Some(piney_data::keyed::Shared::new(c));
     }
     // The boxes and breakables (rows 0-14), the story dungeons' symbol
     // (17), the Grunty foods (22-37) and the idols (38-44): a row sharing
@@ -353,9 +360,9 @@ pub fn load_looks(
     // palette put on when it is drawn.
     for row in (0..15).chain(17..18).chain(piney_battle::gimmick::FOOD_ROWS).chain(38..45) {
         let Ok(g) = crate::chara::foe::GimLook::load(&mut files, data.volume, row) else { continue };
-        let body = Rc::new(g.model.body.clone());
+        let body = piney_data::keyed::Shared::new(g.model.body.clone());
         looks.bodies.push((body, Look::Gimmick(row), g.height, g.width));
-        looks.gimmicks.push(Rc::new(g));
+        looks.gimmicks.push(piney_data::keyed::Shared::new(g));
     }
     // The Spring of Myst (row 20, XGWATER0.CCS): both clumps, the clip
     // picking one ([`Looks::find`]); `SetBlendType(4)`.
@@ -363,8 +370,8 @@ pub fn load_looks(
         let Ok(g) = crate::chara::foe::GimLook::load_clump(&mut files, data.volume, 20, clump) else { continue };
         let mut body = g.model.body.clone();
         body.blend = Some(4);
-        looks.bodies.push((Rc::new(body), Look::Gimmick(20), g.height, g.width));
-        looks.gimmicks.push(Rc::new(g));
+        looks.bodies.push((piney_data::keyed::Shared::new(body), Look::Gimmick(20), g.height, g.width));
+        looks.gimmicks.push(piney_data::keyed::Shared::new(g));
     }
     looks
 }

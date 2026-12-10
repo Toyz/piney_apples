@@ -9,7 +9,6 @@
 
 pub mod race;
 
-use std::rc::Rc;
 use std::sync::Arc;
 
 use glam::Mat4;
@@ -372,16 +371,17 @@ pub struct Grunty {
     pub core: Core,
     /// `ccscB`/`anmB`: cdogbodb; `ccscC`/`anmC`: the grown kind's, from
     /// `adultSetup`.
-    pub body_b: Rc<Body>,
+    pub body_b: piney_data::keyed::Shared<Body>,
     pub play_b: Option<Play>,
     /// anmB's +0x88, the alpha it draws at (1 from `ccCoord::ccCoord`;
     /// the growing's cross-fade writes it).
     pub alpha_b: F,
-    pub body_c: Option<Rc<Body>>,
+    pub body_c: Option<piney_data::keyed::Shared<Body>>,
     pub play_c: Option<Play>,
     /// The main anm's play when it has one (`ch.play` otherwise holds its
     /// first animation).
     pub has_a: bool,
+    #[serde(with = "piney_data::keyed::archive_opt")]
     archive: Option<Arc<Archive>>,
     /// +0x94 which `affectFunc`.
     pub affect_fn: AffectFn,
@@ -469,7 +469,7 @@ pub struct Grunty {
     /// of 256 of it, before drawing it.)
     pub drawn: Vec<(u8, F, bool)>,
     /// Tables read from the executable.
-    tables: Rc<Tables>,
+    tables: piney_data::keyed::Keyed<Tables>,
 }
 
 /// The tables the Grunties read at run time, the volume's
@@ -485,6 +485,16 @@ pub struct Tables {
     pub chat: Vec<Vec<u8>>,
     /// The rows 145-157.
     pub rows: Vec<NpcRow>,
+}
+
+/// Disc data: the volume's, built again from it on a load.
+impl piney_data::keyed::Disc for Tables {
+    type Key = piney_data::volume::Volume;
+
+    fn build(v: &piney_data::volume::Volume, from: &piney_data::keyed::Source<'_>) -> piney_data::Result<Tables> {
+        let _ = from;
+        Tables::of(*v)
+    }
 }
 
 impl Tables {
@@ -520,31 +530,35 @@ pub(crate) fn dummy(file: &SceneFile, name: &str) -> Option<(V4, V4)> {
 /// The files the Grunties need, loaded once for a town.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Bodies {
-    pub a: Option<Rc<Body>>,
-    pub b: Rc<Body>,
+    pub a: Option<piney_data::keyed::Shared<Body>>,
+    pub b: piney_data::keyed::Shared<Body>,
     /// The grown kinds' by kind.
-    pub adults: [Option<Rc<Body>>; 9],
+    pub adults: [Option<piney_data::keyed::Shared<Body>>; 9],
 }
 
 impl Bodies {
     pub fn load(archive: &Arc<Archive>) -> Result<Bodies> {
-        Ok(Bodies { a: None, b: Rc::new(Body::read(archive, CCS_B, TRALL)?), adults: Default::default() })
+        Ok(Bodies {
+            a: None,
+            b: piney_data::keyed::Shared::new(Body::read(archive, CCS_B, TRALL)?),
+            adults: Default::default(),
+        })
     }
 
     /// The body of `stem`, loaded and kept.
-    fn stem(&mut self, archive: &Arc<Archive>, stem: &str) -> Result<Rc<Body>> {
+    fn stem(&mut self, archive: &Arc<Archive>, stem: &str) -> Result<piney_data::keyed::Shared<Body>> {
         if stem == CCS_B {
             return Ok(self.b.clone());
         }
         if stem == "cdogboda" {
             if self.a.is_none() {
-                self.a = Some(Rc::new(Body::read(archive, stem, TRALL)?));
+                self.a = Some(piney_data::keyed::Shared::new(Body::read(archive, stem, TRALL)?));
             }
             return Ok(self.a.clone().expect("loaded"));
         }
         let k = CCS_ADULT.iter().position(|&s| s == stem).unwrap_or(0);
         if self.adults[k].is_none() {
-            self.adults[k] = Some(Rc::new(Body::read(archive, CCS_ADULT[k], TRALL)?));
+            self.adults[k] = Some(piney_data::keyed::Shared::new(Body::read(archive, CCS_ADULT[k], TRALL)?));
         }
         Ok(self.adults[k].clone().expect("loaded"))
     }
@@ -556,7 +570,7 @@ impl Bodies {
 #[allow(clippy::too_many_arguments)]
 pub fn set_dog(
     archive: &Arc<Archive>,
-    tables: &Rc<Tables>,
+    tables: &piney_data::keyed::Keyed<Tables>,
     bodies: &mut Bodies,
     town_file: &SceneFile,
     hits: &mut hit::Hits,
@@ -602,14 +616,14 @@ impl Grunty {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         archive: &Arc<Archive>,
-        tables: &Rc<Tables>,
+        tables: &piney_data::keyed::Keyed<Tables>,
         bodies: &Bodies,
         town_file: &SceneFile,
         hits: &mut hit::Hits,
         save: &SaveData,
         town: i32,
         row: &NpcRow,
-        body: &Rc<Body>,
+        body: &piney_data::keyed::Shared<Body>,
         pos: V4,
         rot: V4,
         num: u32,
@@ -1680,7 +1694,11 @@ impl Grunty {
             }
         }
         let local = self.local_id.clamp(0, 8) as usize;
-        self.body_c = self.archive.as_ref().and_then(|a| Body::read(a, CCS_ADULT[local], TRALL).ok()).map(Rc::new);
+        self.body_c = self
+            .archive
+            .as_ref()
+            .and_then(|a| Body::read(a, CCS_ADULT[local], TRALL).ok())
+            .map(piney_data::keyed::Shared::new);
         self.anm_tbl = AnmTbl::Adult(local);
         self.play_c = match (&self.body_c, self.anm_tbl.name(0)) {
             (Some(b), Some(n)) => b.play(&n),

@@ -71,6 +71,7 @@ pub(crate) struct HostState {
     pub(crate) skip_name_entry: bool,
     /// What name entry is built from.
     pub(crate) iso: PathBuf,
+    #[serde(with = "piney_data::keyed::archive_opt")]
     pub(crate) archive: Option<Arc<Archive>>,
     /// This frame's pad (`ccSys.pad[0]`).
     pub(crate) pad: Pad,
@@ -571,6 +572,7 @@ pub struct DesktopMode {
     frames: u64,
     /// What the desktop is built from when the setup ends.
     iso: PathBuf,
+    #[serde(with = "piney_data::keyed::archive")]
     archive: Arc<Archive>,
     card: Option<PathBuf>,
     /// `ccSaveSys`'s port and file for the Data screen, when the title
@@ -594,6 +596,7 @@ impl DesktopMode {
     /// from the disc run from the boot on, as for a new game.
     pub fn new(
         iso: PathBuf,
+        #[serde(with = "piney_data::keyed::archive")]
         archive: Arc<Archive>,
         mut state: SaveState,
         scripts: bool,
@@ -616,6 +619,7 @@ impl DesktopMode {
     /// files, as the Data screen writes them); None for no card.
     pub fn enter(
         iso: PathBuf,
+        #[serde(with = "piney_data::keyed::archive")]
         archive: Arc<Archive>,
         mut state: SaveState,
         mut vm: Option<Vm>,

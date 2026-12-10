@@ -145,14 +145,12 @@ pub struct First {
 
 /// A map's scrolls: each lane's step a frame, how it wraps, where it lives
 /// and what its first use sets, the materials, and a field's turns.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct ScrollsDef {
-    #[serde(with = "piney_data::keyed::wired")]
     pub steps: &'static [F],
     pub wrap: Wrap,
     pub home: Option<Home>,
     pub first: Option<First>,
-    #[serde(with = "piney_data::keyed::wired")]
     pub mats: &'static [MatScroll],
     pub turns: Option<Turns>,
 }
@@ -209,6 +207,7 @@ impl ScrollsDef {
 /// materials the lanes as the step left them and as it found them.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Scrolls {
+    #[serde(with = "piney_data::keyed::fixed")]
     def: &'static ScrollsDef,
     pub v: Vec<F>,
     /// The lanes as the last step found them.

@@ -9,7 +9,6 @@
 //! 0x00378d88) is the executable's: it carries from dungeon to dungeon.
 
 use std::borrow::Cow;
-use std::rc::Rc;
 
 use piney_data::Result;
 
@@ -28,9 +27,8 @@ const STEP: F = 0x3ba3_d70a;
 const K4096: F = 0x4580_0000;
 
 /// The type's water animation (`waterAnmName[type]`).
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct RoomWaterDef {
-    #[serde(with = "piney_data::keyed::name")]
     pub anim: piney_data::keyed::Name,
 }
 
@@ -52,8 +50,9 @@ pub struct Water {
 /// executable's (`ExeStatics::dungeon_water`).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct RoomWater {
+    #[serde(with = "piney_data::keyed::fixed")]
     def: &'static RoomWaterDef,
-    rooms: Rc<Rooms>,
+    rooms: piney_data::keyed::Keyed<Rooms>,
     pub water: Option<Water>,
 }
 
@@ -147,8 +146,7 @@ impl MapSystem for RoomWater {
                 let Some(mut play) = Play::new(file, self.def.anim) else { return };
                 play.forward(file);
                 let root = crate::dungeon::placed(&d.local, slot, false);
-                let water0 =
-                    self.rooms.water_model.clone().map(|model| WaterZero { model, st: None, reach: 0x7f7f_ffff });
+                let water0 = self.rooms.water_model.clone().map(WaterZero::sampled);
                 self.water =
                     Some(Water { name: self.def.anim, plays: [play.clone(), play.clone(), play], root, water0, uv: 0 });
             }

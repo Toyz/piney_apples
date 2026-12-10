@@ -6,7 +6,6 @@
 
 use piney_data::keyed::Keyed;
 use std::borrow::Cow;
-use std::rc::Rc;
 
 use glam::Mat4;
 use piney_data::volume::Volume;
@@ -93,9 +92,8 @@ impl SkyClump {
 }
 
 /// `DrawBG`'s clumps in its order.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct SkyDef {
-    #[serde(with = "piney_data::keyed::wired")]
     pub clumps: &'static [SkyClump],
 }
 
@@ -110,6 +108,7 @@ struct Made {
 /// crisis sky outside crisis); each one's name as the file has it.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Sky {
+    #[serde(with = "piney_data::keyed::fixed")]
     def: &'static SkyDef,
     file: Keyed<SceneFile>,
     made: Vec<Option<Made>>,

@@ -4,8 +4,6 @@
 //! (`SNOW::Move`, `SNOW::Draw`) on the effects' layer, its palette changed
 //! by `DUNGEON::ChangeClut` in types 0 and 1.
 
-use std::rc::Rc;
-
 use piney_data::Result;
 use piney_data::dungeon::Rng;
 
@@ -29,7 +27,7 @@ const K100: F = 0x42c8_0000;
 
 /// The type's palettes `ChangeClut` swaps (old, clutType 3's, clutType
 /// 4's), none for most.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct SparksDef {
     pub clut: Option<[&'static str; 3]>,
 }
@@ -126,7 +124,7 @@ impl Spark {
 /// for 4; `ccEff::ChangeClut` changes it only while the palette is the old).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Sparks {
-    rooms: Rc<Rooms>,
+    rooms: piney_data::keyed::Keyed<Rooms>,
     pub sparks: Vec<Spark>,
     pub clut: Option<Clut>,
 }

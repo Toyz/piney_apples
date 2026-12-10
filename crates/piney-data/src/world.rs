@@ -4,8 +4,7 @@
 //! methods generated in `crate::tables`.
 
 /// A server of The World, by the game's number.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum Server {
     Delta,
     Theta,
@@ -24,8 +23,7 @@ impl Server {
 }
 
 /// A root town, by the game's town type.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum Town {
     MacAnu,
     DunLoireag,

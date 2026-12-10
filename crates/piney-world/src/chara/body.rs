@@ -8,7 +8,6 @@
 
 use piney_data::keyed::Keyed;
 use std::collections::HashMap;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use glam::Mat4;
@@ -157,7 +156,6 @@ impl Body {
         const L: &str = "OBJ_t0 l hand";
         const R: &str = "OBJ_t0 r hand";
         let Ok(file) = SceneFile::read(archive, weapon) else { return false };
-        let file = Rc::new(file);
         match job {
             0 => {
                 self.attach(R, file.clone(), &format!("MDL_{weapon}r"));

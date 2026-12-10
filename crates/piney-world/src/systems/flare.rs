@@ -39,10 +39,9 @@ pub enum Sun {
 }
 
 /// The sun, the file of the six flares, and the drawing.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct FlareDef {
     pub sun: Sun,
-    #[serde(with = "piney_data::keyed::name")]
     pub file: piney_data::keyed::Name,
     pub draw: FlareDraw,
 }
@@ -57,6 +56,7 @@ impl FlareDef {
 /// The lens flare as the last `Draw` left it.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct LensFlare {
+    #[serde(with = "piney_data::keyed::fixed")]
     def: &'static FlareDef,
     /// The sun's dummy's position (w 1).
     pub sun: V4,

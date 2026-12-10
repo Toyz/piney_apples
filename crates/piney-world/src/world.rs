@@ -7,7 +7,6 @@
 //! collision, then the draw. The town is [`crate::World`]; each change of
 //! scene ends one and makes the other (docs/engine/field-walk.md).
 
-use std::rc::Rc;
 use std::sync::Arc;
 
 use piney_battle::entry::EventRegistry;
@@ -168,6 +167,7 @@ pub struct World {
     /// party's draws, and what its other draws saw of the lights the later
     /// tasks moved); None before the first.
     pub(crate) lights_before: Option<lights::LightSources>,
+    #[serde(with = "piney_data::keyed::archive")]
     pub(crate) archive: Arc<Archive>,
     /// The fights: Kite, the party members `rebootSpcManager` built, the
     /// entry control's enemies and portals (piney-battle's scene).
@@ -190,6 +190,9 @@ pub struct World {
     /// `ccThGameCtrl` already run this frame ([`World::step_game_ctrl`]).
     pub(crate) ctrl_done: bool,
     /// The field's effects (piney-effect, installed by the runtime above).
+    /// A state on disk holds them where the runtime does ([`FieldFx::as_any`]):
+    /// the world reads back with none, and the runtime puts its own in.
+    #[serde(skip, default = "no_fx")]
     pub(crate) fx: Box<dyn FieldFx>,
     /// The sounds and flashes a field's weather asked for since the
     /// runtime last took them ([`World::take_ambient_calls`]).
@@ -558,7 +561,7 @@ impl World {
         };
         // ccGetStartPositions: WORLD_MAN::SetCharPosition in the area.
         let (pos, rot, starts) = area.start(&scene);
-        let data = Rc::new(BattleData::read(iso)?);
+        let data = piney_data::keyed::Keyed::made_by(iso.volume()?, |_| crate::combat::BattleData::read(iso))?;
         // ccPlayer::ccPlayer's EquipWeapon: the blades the save has him hold.
         let kite = match crate::chara::body::weapon_of(&data.t, &carry.state.save, 0) {
             Some((w, _)) => KiteModel::read_armed(&archive, &w)?,
@@ -751,7 +754,7 @@ impl World {
         if let Some(name) = gate_out::ccs_name(self.volume, id) {
             let a = &mut self.combat.cast.gate.anim;
             a.name = name;
-            a.file = SceneFile::read(&self.archive, &format!("x{name}")).ok().map(Rc::new);
+            a.file = SceneFile::read(&self.archive, &format!("x{name}")).ok();
             hacked = true;
         }
         let member_transfer = combat::Entrance::member_transfer(s.area, s.area_prev, no_field, s.dungeon, false);
@@ -797,7 +800,7 @@ impl World {
         self.combat.restore =
             crate::chara::party::restores_condition(area, self.carry.scene.area_prev, self.carry.scene.field, es39)
                 .then_some(self.carry.gcmn.spcs.store);
-        let body = Rc::new(self.kite.body.clone());
+        let body = piney_data::keyed::Shared::new(self.kite.body.clone());
         let bracelet = self.carry.state.save.u8(offset::PLCOL) != 0;
         let swaps = self.kite.swaps(bracelet);
         let hits = &mut self.area.core_mut().hits;
@@ -842,7 +845,7 @@ impl World {
                         rot,
                         r.boot_param,
                         party_flag(r.party_flag),
-                        Rc::new(b),
+                        piney_data::keyed::Shared::new(b),
                         hits,
                         area,
                         list_num as i32,
@@ -877,7 +880,7 @@ impl World {
                         0,
                         r.boot_param,
                         party_flag(r.party_flag),
-                        Rc::new(b),
+                        piney_data::keyed::Shared::new(b),
                         hits,
                         area,
                         list_num as i32,
@@ -2103,7 +2106,7 @@ impl World {
         if let Some(a) = self.combat.cast.actors.get_mut(&who) {
             let mut b = (*a.ch.body).clone();
             if b.equip_weapon(&self.archive, &w, job) {
-                a.ch.body = Rc::new(b);
+                a.ch.body = piney_data::keyed::Shared::new(b);
                 // EquipWeapon's dummies of the new file; the trails kept.
                 if let Some(arms) = a.weapon.as_mut() {
                     arms.equip(&a.ch.body, job);
@@ -3124,7 +3127,7 @@ impl World {
     fn start_boss(&mut self, code: i32) {
         let look =
             match combat::boss::BossLook::load(&self.archive, code, self.combat.data.volume, self.carry.scene.field) {
-                Ok(l) => Rc::new(l),
+                Ok(l) => piney_data::keyed::Shared::new(l),
                 Err(e) => {
                     tracing::warn!("the boss's files: {e}");
                     return;
@@ -4507,6 +4510,8 @@ pub enum EndingAsk {
 /// `Clone` clones with the world ([`CloneFx`]).
 pub trait FieldFx: CloneFx {
     fn tasks(&mut self) -> &mut dyn combat::FxTasks;
+    /// The runtime's own effects as themselves, for its save state.
+    fn as_any(&self) -> &dyn std::any::Any;
     /// `cc3d`'s fog as the place's `SetFog` left it, before the frame's
     /// draws: what the effects' sprites and fogged models read.
     fn set_fog(&mut self, _fog: Option<crate::town::FogParams>) {}
@@ -4633,6 +4638,14 @@ impl FieldFx for combat::NoFx {
     fn tasks(&mut self) -> &mut dyn combat::FxTasks {
         self
     }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+fn no_fx() -> Box<dyn FieldFx> {
+    Box::new(combat::NoFx)
 }
 
 /// What every area's world has that the town's façade had first: the

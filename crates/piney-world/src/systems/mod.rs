@@ -37,7 +37,6 @@ pub mod water;
 use piney_data::keyed::Keyed;
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use glam::Mat4;
@@ -247,8 +246,10 @@ pub enum Step {
     /// `DrawMap`: the minimap's place in the order (the host draws it).
     Map,
     /// Steps written once and shared by name ([`PASSES`]).
-    Seq(&'static [Step]),
+    Seq(#[serde(with = "piney_data::keyed::wired")] &'static [Step]),
 }
+
+piney_data::wired_plain!(Step);
 
 /// Which of a system's steps a [`Step::Run`] runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -553,7 +554,7 @@ pub struct BuildCx<'a> {
     /// In a field or dungeon, what `WORLD_MAN` holds of the area.
     pub field: Option<FieldCx<'a>>,
     /// In a dungeon, its files as its rooms read them.
-    pub rooms: Option<&'a Rc<crate::dungeon::Rooms>>,
+    pub rooms: Option<&'a piney_data::keyed::Keyed<crate::dungeon::Rooms>>,
     /// What the constructors started besides their drawing (TOBJ::Init's
     /// `tobjSeLoopStart`), for the host once the area is up.
     pub made: Vec<MapEvent>,
@@ -778,7 +779,7 @@ macro_rules! systems {
         }
 
         /// A system as a def names it: its kind and what it is built from.
-        #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+        #[derive(Clone, Copy, Debug)]
         pub enum SystemDef {
             $($v(&'static $d),)*
         }
@@ -1108,7 +1109,6 @@ impl Systems {
     /// `steps` in order, into `frame` and `events`.
     pub fn run(
         &mut self,
-        #[serde(with = "piney_data::keyed::wired")]
         steps: &'static [Step],
         core: &mut AreaCore,
         carried: &mut Carried,
@@ -1124,7 +1124,6 @@ impl Systems {
     #[allow(clippy::too_many_arguments)]
     pub fn run_rand(
         &mut self,
-        #[serde(with = "piney_data::keyed::wired")]
         steps: &'static [Step],
         core: &mut AreaCore,
         carried: &mut Carried,
@@ -1171,6 +1170,53 @@ impl Others<'_> {
     pub fn get<T: SystemKind>(&self) -> Option<&T> {
         self.0.iter().find_map(|s| T::of(s))
     }
+}
+
+/// Every system def the game's maps name: the towns', fields',
+/// dungeons' and story maps' (each block's too), as their statics hold
+/// them, so a def is the same address the area read it from.
+fn universe() -> Vec<SystemDef> {
+    let towns = crate::town::TOWNS.iter().flat_map(|t| t.systems);
+    let fields =
+        crate::field::def::FIELDS.iter().flat_map(|f| [f.init, f.generate, f.plain, f.hacked].into_iter().flatten());
+    let dungeons = crate::dungeon::def::DUNGEONS.iter().flat_map(|d| d.systems);
+    let maps =
+        crate::story_map::MAPS.iter().flat_map(|m| m.systems.iter().chain(m.blocks.iter().flat_map(|b| b.systems)));
+    towns.chain(fields).chain(dungeons).chain(maps).copied().collect()
+}
+
+/// A system's def is written as its place among its kind's in
+/// [`universe`].
+macro_rules! def_places {
+    ($($v:ident: $d:ty),* $(,)?) => {$(
+        impl piney_data::keyed::Static for $d {
+            fn all() -> Vec<&'static $d> {
+                universe().into_iter().filter_map(|s| match s { SystemDef::$v(d) => Some(d), _ => None }).collect()
+            }
+        }
+    )*};
+}
+
+def_places! {
+    Models: statics::ModelsDef,
+    Objects: statics::ObjectsDef,
+    Scrolls: scrolls::ScrollsDef,
+    Sky: sky::SkyDef,
+    Water: water::WaterDef,
+    Clouds: clouds::CloudsDef,
+    LensFlare: flare::FlareDef,
+    Bob: bob::BobDef,
+    Anim: anim::AnimDef,
+    Firefly2: fireflies::Firefly2Def,
+    Fireflies: fireflies::FirefliesDef,
+    Snow: snow::SnowDef,
+    Haze: haze::HazeDef,
+    RoomWater: room_water::RoomWaterDef,
+    Sparks: sparks::SparksDef,
+    RoomLights: room_lights::RoomLightsDef,
+    Pieces: pieces::PiecesDef,
+    LakeSky: lake_sky::LakeSkyDef,
+    Disc: crate::story_map::disc::DiscDef,
 }
 
 #[cfg(test)]

@@ -8,7 +8,6 @@
 //! [`crate::town::ride`]. The steps are in docs/engine/flag-race.md.
 
 use piney_data::keyed::Keyed;
-use std::rc::Rc;
 
 use glam::Mat4;
 use piney_battle::ride::RaceRide;
@@ -187,7 +186,7 @@ pub struct Flag {
     pub taken: bool,
     /// `CMP_trall` of `xp_flag` with its palette (`CLT_xpflag01c1`, `c2`
     /// for the second and third), `ANM_xpflnut0` on it.
-    model: Option<Rc<Model>>,
+    model: Option<piney_data::keyed::Shared<Model>>,
     play: Option<Play>,
     /// What the last frame drew: its alpha.
     drawn: Option<F>,
@@ -237,7 +236,7 @@ impl Flag {
             cnt: 0,
             alpha: ONE,
             taken: false,
-            model: Some(Rc::new(model)),
+            model: Some(piney_data::keyed::Shared::new(model)),
             play,
             drawn: None,
         }))
@@ -499,7 +498,7 @@ pub struct Race {
     pub done: bool,
     pub end: bool,
     pc: Pc,
-    files: Rc<RaceFiles>,
+    files: piney_data::keyed::Shared<RaceFiles>,
     /// `ccAnm`s: the countdown's (+0x08) and the chain's (+0x20), the
     /// result's (+0x10, +0x18, +0x28, +0x2c) once set.
     count_play: Option<piney_desktop::anm::Anm>,
@@ -517,7 +516,7 @@ pub struct Race {
 
 impl Race {
     /// 0x005ff820(kind)'s task, its object made on the first run.
-    pub fn new(files: Rc<RaceFiles>, kind: i32, server: i32) -> Race {
+    pub fn new(files: piney_data::keyed::Shared<RaceFiles>, kind: i32, server: i32) -> Race {
         Race {
             kind,
             server,
@@ -746,7 +745,7 @@ impl crate::town::cast::TownCast {
             return false;
         }
         let files = match RaceFiles::read(&world.archive) {
-            Ok(f) => Rc::new(f),
+            Ok(f) => piney_data::keyed::Shared::new(f),
             Err(e) => {
                 tracing::warn!("the flag race's files: {e}");
                 return false;

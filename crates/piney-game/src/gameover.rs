@@ -66,6 +66,7 @@ pub struct GameOverTask {
     fade: ScFade,
     black: bool,
     over: Option<Anm>,
+    #[serde(with = "piney_data::keyed::archive_opt")]
     archive: Option<Arc<Archive>>,
 }
 
@@ -158,7 +159,7 @@ impl GameOverTask {
                     let file = self.archive.as_ref().and_then(|a| SceneFile::read(a, OVER_FILE).ok());
                     self.over = file.map(|f| {
                         let mut a = Anm::new();
-                        a.set(&Rc::new(f), OVER_ANM);
+                        a.set(&f, OVER_ANM);
                         a
                     });
                     self.phase = Phase::Over;

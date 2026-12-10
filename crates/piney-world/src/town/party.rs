@@ -4,7 +4,6 @@
 //! town's navigation ([`crate::combat::stage::TownNavData`]). What the town
 //! reads of them by `charTbl` row comes from the battle's scene and cast.
 
-use std::rc::Rc;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
@@ -46,7 +45,7 @@ impl Combat {
                 if let Some((w, job)) = crate::chara::body::weapon_of(&self.data.t, save, id) {
                     b.equip_weapon(archive, &w, job);
                 }
-                Rc::new(b)
+                piney_data::keyed::Shared::new(b)
             }
             Err(e) => {
                 tracing::warn!("party member {id}: {e}");
@@ -100,7 +99,7 @@ impl Combat {
         if let Some(a) = self.member_actor_mut(id) {
             let mut b = (*a.ch.body).clone();
             if b.equip_weapon(archive, &w, job) {
-                a.ch.body = Rc::new(b);
+                a.ch.body = piney_data::keyed::Shared::new(b);
                 // EquipWeapon's dummies of the new file; the trails kept.
                 if let Some(arms) = a.weapon.as_mut() {
                     arms.equip(&a.ch.body, job);

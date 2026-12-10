@@ -10,19 +10,18 @@
 
 use piney_data::keyed::Keyed;
 use std::collections::HashMap;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
 use piney_data::archive::Archive;
 use piney_data::dungeon::Rng;
 use piney_data::field::{self, Field, Kind, Tables};
+use piney_data::keyed::SharedSync;
 use piney_data::light::Light;
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::layers::Layers;
-use piney_data::keyed::SharedSync;
 use piney_draw::VertexEdits;
 
 use crate::area::AreaCore;
@@ -90,6 +89,7 @@ pub struct FieldObject {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct FieldArea {
     /// The field type's def.
+    #[serde(with = "piney_data::keyed::fixed")]
     pub def: &'static FieldDef,
     /// The field's CCS file (`fieldccs[type]`, a hacked field's
     /// `fieldccs2[type]`), its collision (the height map and the objects'
@@ -97,13 +97,14 @@ pub struct FieldArea {
     /// takes it), `fieldrand` as `Generate` left it, which the drawing goes
     /// on drawing from, and the start.
     pub core: AreaCore,
-    pub field: Rc<Field>,
+    pub field: Keyed<Field>,
+    #[serde(with = "piney_data::keyed::fixed")]
     pub tables: &'static Tables,
     /// The background (`DrawBG`'s clumps and the lens flare's sun) and the
     /// effects' file (`field_eff`).
     pub bg: Keyed<SceneFile>,
     pub eff: Option<Keyed<SceneFile>>,
-    pub scene: field::Scene,
+    pub scene: Keyed<field::Scene>,
     /// Every object, in `Generate`'s order.
     pub objects: Vec<FieldObject>,
     /// `fobj2[]`: indices of the `FOBJECT2`s, in order.
@@ -204,16 +205,6 @@ fn clump_nodes(scene: &piney_data::scene::Scene, clump: u32) -> Option<&[u32]> {
 /// The field's bounds as `GO(1)` sets them: 0..48000 both ways.
 pub const BOUNDS: [F; 4] = [0, 0, SIZE, SIZE];
 
-/// `WORLD::GetHeight` over a generated field, for `WORLD_MAN::GetHeight`.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-struct Heights(Rc<Field>);
-
-impl crate::hit::Heights for Heights {
-    fn height(&self, x: F, y: F) -> F {
-        self.0.get_height(x, y)
-    }
-}
-
 /// The ground distance of `d` (`FOBJECT::Draw`, OUT gcmn 0x005db030).
 pub(crate) fn ground_dist(volume: Volume, d: V4) -> F {
     ee::ground_dist(volume, d[0], d[1])
@@ -253,7 +244,7 @@ impl FieldArea {
             .ok_or_else(|| Error::NotFound(format!("field type {ft} has no field")))?;
         let tables = field::tables_of(volume);
         let generated = field::generate(tables, &params).map_err(|e| Error::Format(e.to_string()))?;
-        let field = Rc::new(generated);
+        let field = Keyed::with((volume, params), generated);
         // The field file (+0x6148): FIELD::SetCCS's models, SNOW's, the
         // minimap's texture; a hacked field's is fieldccs2's.
         let weather = Weather { field_type: ft, b: params.weather, hack: hack as i32 };
@@ -263,8 +254,9 @@ impl FieldArea {
         let bg_name = tables.backgrounds.file_name(ft, params.weather, hacked);
         let bg = SceneFile::read(archive, &bg_name)?;
         let eff = SceneFile::read(archive, tables.effect_ccs).ok();
-        let scene = field.scene_of(tables, &file.ccs, &bg.ccs, hacked)?;
-        let hit_models = crate::hit::HitModel::read(volume, &file.ccs)?;
+        let key = field::SceneKey { volume, params, file: file.stem.clone(), background: bg_name.clone(), hacked };
+        let scene = Keyed::made_by(key, |_| field.scene_of(tables, &file.ccs, &bg.ccs, hacked))?;
+        let hit_models = crate::hit::HitModel::read(volume, &file)?;
         let mut model_hits = Vec::new();
 
         // WORLD::Init's CalcObjectVertexColor: the tables' clumps' rigid
@@ -395,7 +387,7 @@ impl FieldArea {
             objects: Vec::new(),
         };
 
-        let heights: Rc<dyn crate::hit::Heights> = Rc::new(Heights(field.clone()));
+        let heights = crate::hit::Heights::Field(field.clone());
         let hits = Hits {
             volume,
             area: 1,

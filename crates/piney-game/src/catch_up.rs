@@ -24,6 +24,7 @@ impl CatchUp {
     pub fn stepped(
         &mut self,
         frame: Frame,
+        #[serde(with = "piney_data::keyed::archive_opt")]
         overlay: Option<Arc<Archive>>,
         draw: impl FnOnce(&Frame, Option<Arc<Archive>>),
     ) {

@@ -4,8 +4,6 @@
 //! dogs, Grunties and walking PCs; the Chaos Gate and the Flag Race stand
 //! with them. The town's methods take the world's core as `world`.
 
-use std::rc::Rc;
-
 use crate::EventEntry;
 use crate::event::gate::Gate;
 use crate::grunty::{self, race};
@@ -359,7 +357,7 @@ impl TownCast {
         if rows.is_empty() {
             return Ok(());
         }
-        let tables = Rc::new(grunty::Tables::of(world.volume)?);
+        let tables = piney_data::keyed::Keyed::made_by(world.volume, |&v| grunty::Tables::of(v))?;
         let mut bodies = grunty::Bodies::load(&world.archive)?;
         let core = world.area.core_mut();
         for (num, id) in rows.into_iter().enumerate() {

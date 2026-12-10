@@ -8,8 +8,6 @@
 //! ([`Riding::flag`]) turns the enemies home and the party's AI off. The
 //! sequence around it is piney-game's (docs/engine/grunty-ride.md).
 
-use std::rc::Rc;
-
 use glam::Mat4;
 use piney_battle::chara::spc_flag;
 use piney_battle::entry::{self, EntryCtrl, Obj};
@@ -68,15 +66,15 @@ pub struct Riding {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Pending {
     pub kind: i32,
-    pub tables: Rc<RideTables>,
-    pub body: Rc<crate::chara::body::Body>,
+    pub tables: piney_data::keyed::Keyed<RideTables>,
+    pub body: piney_data::keyed::Shared<crate::chara::body::Body>,
 }
 
 /// The object and its two clumps.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct RideObj {
     pub ride: Ride,
-    pub tables: Rc<RideTables>,
+    pub tables: piney_data::keyed::Keyed<RideTables>,
     /// Kite's riding clump (+0xd0/+0xd4 over `ctu1body`) and the Grunty's
     /// (+0x1c4/+0x1c8 over the kind's file), with what this frame drew.
     pub kite: Char,
@@ -139,10 +137,10 @@ impl RideObj {
         kind: i32,
         plw_pos: V4,
         plw_rot: V4,
-        tables: Rc<RideTables>,
-        kite_body: Rc<crate::chara::body::Body>,
+        tables: piney_data::keyed::Keyed<RideTables>,
+        kite_body: piney_data::keyed::Shared<crate::chara::body::Body>,
         swaps: Vec<(u32, u32)>,
-        pg_body: Rc<crate::chara::body::Body>,
+        pg_body: piney_data::keyed::Shared<crate::chara::body::Body>,
         stage: &mut Stage,
         rand: &mut Rand,
     ) -> Option<RideObj> {

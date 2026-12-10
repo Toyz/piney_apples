@@ -165,7 +165,7 @@ fn colour_byte(v: u32) -> u8 {
 /// A field's light: the background row's `LGT_` distant light as the
 /// background animation's frame 0 sets it (`F_DistantLight`: rotation in
 /// degrees, a packed colour, intensity 1) and its `F_Ambient` colour.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Light {
     /// `F_Ambient`, packed 0x..BBGGRR.
     pub ambient: u32,
