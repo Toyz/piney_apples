@@ -2,8 +2,8 @@
 title: Save states, the whole running game kept and put back
 status: partial
 volumes: all
-covers: piney_game::states (Snapshot, Live, Controls, Config, Slots, Headless, notice), piney_game::states::file (the state file, Here, Refusal, identity), piney_data::keyed (Keyed, KeyedSync, Shared, Static, OfVolume, Wired, Unwritten, write and read), piney_draw::Colours, Session::snapshot and restore (SessionState), piney_audio::Audio::snapshot and restore (AudioState), piney_game::catch_up::CatchUp (the last picture), the state_* settings rows and console lines, --states
-worklog: 649, 650
+covers: piney_game::states (Snapshot, Picture, Live, Controls, Config, Slots, Headless, notice), piney_game::states::file (the state file, Here, Refusal, identity), piney_data::keyed (Keyed, KeyedSync, Shared, Static, OfVolume, OwnKey, Wired, Unwritten, write and read), piney_data::pcm (Pcm, Piece, Blocks), piney_game::movie (Playing, At), piney_mpeg::Movie::seek and Decoder::skip_to, piney_stream::subtitle::Table, piney_draw::Colours, Session::snapshot and restore (SessionState), piney_audio::Audio::snapshot and restore (AudioState), piney_game::catch_up::CatchUp (the last picture), the state_* settings rows and console lines, --states
+worklog: 649, 650, 651
 ---
 
 # Save states, the whole running game kept and put back
@@ -55,11 +55,11 @@ state holds the whole game, the card included, so it does not belong to
 one card slot, and the same ten keys reach every state of a volume.
 
 A state is kept for the run only, the line saying
-`State 3 saved until the game closes: why`, when no file can hold it:
-while a movie plays (the decoder's reference pictures and the stream
-ahead would be written whole), while a cutscene's or a movie's own sound
-plays (the samples the game queued), and with no port folder. The slot's
-file then keeps what it held before.
+`State 3 saved until the game closes: why`, when there is no port folder
+(no home, or a headless run without `--states`) or its file cannot be
+written. The slot's file then keeps what it held before. A state taken
+while a movie or a cutscene plays, its sound included, is written like
+any other (below).
 
 **A load refuses** a file that is not a state, a state of another format,
 one written by another version of the port (`piney 0.1.11+abc1234 made
@@ -163,9 +163,51 @@ game's archive and the state's volume:
 - `OfVolume` (`keyed::of_volume`): a value built from the volume alone
   (the desktop's and the town's strings, the spell table), written as
   nothing.
-- `Unwritten`: what cannot be keyed: the samples a movie or a cutscene
-  queued, a movie being played. A state holding one is kept for the run
-  only (above).
+- `OwnKey` (`keyed::by_key`): disc data one holder keeps by value that
+  knows its key, decoded again on a load:
+  - **the samples queued** for the sound-data input
+    (`piney_data::pcm::Pcm`): written as the pieces they were decoded
+    from, in order: a PSS movie's sound by its path
+    (`Piece::Movie("PSS/OPENING.PSS")`), a stream file's Pcm blocks as
+    runs (`Piece::Stream`: the file's key and each run's first byte,
+    words a block and blocks; runs that follow on in one file are one).
+    The place the sound has reached in them is the engine's own and is
+    written as it is. A scene's blocks are runs from the time they are
+    read (`Scene::pcm`, `Scene::preroll`), so play and a load decode
+    the same bytes the same way.
+  - **a movie playing** (`movie::Playing`, `movie::At`): its disc path,
+    the pictures taken from its decoder and the frames the last has been
+    up. A load opens the movie again and seeks to the picture
+    (`piney_mpeg::Movie::seek`, below); the picture last drawn, when it
+    is the movie's, is written as that (`states::Picture::Movie`), not
+    as its pixels.
+  - **a stream's subtitle table** (`piney_stream::subtitle::Table`):
+    the stream's number and Parody Mode, read again from the volume's
+    tables.
+- `Unwritten`: a harness's stand-in that cannot be keyed (the field UI's
+  fixed numbers, a closure the checks give it). No part of the game is
+  one; a state holding one is kept for the run only.
+
+**The movie's seek.** `Decoder::skip_to(k)` leaves the decoder as
+returning `k` pictures would: it counts the pictures to the place
+without decoding them (the counters, the sequence headers and the
+picture-level quantiser matrices only), then goes back to the I-picture
+before the last one before the place and decodes from there the
+reference pictures (I and P) alone, so both references are the ones
+the whole decode made; the B-pictures there are shown before the place
+and only counted. `Movie::seek(n)` puts a movie just opened where its
+next picture is picture `n` and leaves it as `n + 1` pictures would.
+OPENING's 2771 pictures take 5.9 s to decode; a load anywhere in it
+takes 44-63 ms (the open, 40 ms of it, reads and demuxes the whole
+file), against 0.45 s at picture 200 and 5.8 s at its last when the
+pictures were decoded on (dev profile, the Ryzen 9 9950X3D).
+`a_seek_is_the_decode_to_the_place` (piney-mpeg) seeks every 19th
+picture and the last six of the four PSS files on Infection's disc and
+compares the next picture and the whole movie (the decoder with its
+reference pictures and counters, the pictures ahead) with a decode
+from the start: 200 seeks, all the same, 7-18 ms each; with the first
+I-picture's showing not counted, or the decode begun at the last
+I-picture, it fails.
 
 What the game itself keeps by value stays by value, as the original
 keeps it in its own memory: the save (which starts as copies of
@@ -208,11 +250,16 @@ profile and machine, a Ryzen 9 9950X3D):
 | a battle at the east portal | 1510 KiB | 3.7 ms | 197 ms |
 | the desktop, with the sound | 174 KiB | 0.5 ms | 10 ms |
 | the title | 199 KiB | 0.4 ms | 3.2 ms |
+| OPENING playing, with its sound | 165 KiB | 0.5 ms | 119 ms |
+| event 11's stream in Mac Anu, with its sound | 2857 KiB | 6.3 ms | 237 ms |
 
 A load from a file builds the state's disc data again from an archive
 opened fresh (scene files inflated and parsed, a dungeon's rooms laid
 out, the sound bank put back in the SPU's RAM), which is where its time
-goes; the write is the postcard encoding and the file. The files are
+goes; the write is the postcard encoding and the file. A movie's load
+opens the PSS again (its 73 MiB read and demuxed, its sound decoded for
+the sound engine) and seeks; a stream's decodes the queued blocks from
+its files. The files are
 smaller than the states in memory: the SPU's 2 MiB of RAM is written as
 the banks laid in it, and every scene file as its name. A load from the
 run's own slot copies the kept state, as before.
@@ -233,6 +280,19 @@ fail. `the_sound_restores` routes every frame's events through
 samples (hash) after a restore; with the SPU's master volume a step
 down they part. `the_controls_are_the_ports` checks the button and keys.
 
+`a_movie_restores` takes the title 400 frames into OPENING (the logos
+played by a launcher, an empty card in) with its sound, and
+`a_cutscene_sound_restores` event 11's start 300 frames in, its stream
+playing in Mac Anu with its Pcm blocks queued; each runs 300 frames on
+with every frame's events through `handle()`, and the frames, events and
+samples after a restore and after a load from disk are the same. A
+frame more or less on the movie's picture parts the frames; the sound
+input a stereo sample on parts the samples. Each also checks what the
+file holds: the movie's queued samples as `PSS/OPENING.PSS`, the
+stream's as `Piece::Stream` runs (one, the runs following on), the
+picture last drawn written as the movie's, and no 32-byte run of the
+queued samples or the movie's picture in the body.
+
 Every round trip above goes through a file: the state is written,
 read back against the archive, and the restored game must match the
 in-memory one frame for frame, sound included, and part from it with
@@ -243,11 +303,15 @@ format 2, a file that is not a state, every cut of the header and every
 reason, none panics, and the running game is unchanged. With the check
 made right again over 64 changed bodies, the 21 that still read are
 states, not crashes. `a_state_holds_no_disc_bytes` writes states in the
-town, a dungeon with sound, the desktop and the title and looks for
+town, a dungeon with sound, the desktop, the title, OPENING playing and
+event 11's stream playing (both with sound) and looks for
 every 32-byte window of each body in all 1165 of the disc's files
 (1958 MiB, rolling hash): none is found outside the values kept by value
 (above). It failed on the first keying (fog rows, palettes, the desktop
-tables, the spell table), which is how those were found.
+tables, the spell table), which is how those were found. Its stream
+moment found the subtitle records of `evStrMsgTbl[num]` held by value
+(17 runs of English lines, the executable's and the tables'
+`stream.bin`), now `subtitle::Table`.
 
 Real runs: `piney --mode story:3 --replay LOG --shot S.png --every 10
 --fast 4` with a pad log that saves at frame 300, loads at frame 600
@@ -261,8 +325,5 @@ byte the one-process run's from frame 310 on. The file was 1.8 MiB.
 
 ## Not done
 
-- **A state while a movie or a cutscene's sound plays** is kept for the
-  run only: the decoder's reference pictures and the queued samples are
-  decoded data, which a key would have to decode again to the sample.
 - **A thumbnail** in the slot line.
 - **Rewind** (a ring of states).

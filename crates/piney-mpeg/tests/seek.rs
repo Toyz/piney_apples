@@ -54,7 +54,10 @@ fn a_seek_is_the_decode_to_the_place() {
             n += 1;
         }
         assert_eq!(n, total, "{movie}");
-        eprintln!("{movie}: {n} pictures, {checked} seeks the same, {:.1} ms a seek", seeking.as_secs_f64() * 1e3 / f64::from(checked.max(1)));
+        eprintln!(
+            "{movie}: {n} pictures, {checked} seeks the same, {:.1} ms a seek",
+            seeking.as_secs_f64() * 1e3 / f64::from(checked.max(1))
+        );
         assert!(checked > 5, "{movie}");
     }
 }

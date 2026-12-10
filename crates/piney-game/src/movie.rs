@@ -15,7 +15,7 @@ use crate::mode::Event;
 /// A PSS movie as `ccDecodeMpeg` plays it: each picture shown for two
 /// frames, the sound started with the first; OK, cancel or START stops it
 /// once twelve pictures are decoded. A state on disk holds where it is
-/// ([`At`]) and a load opens it again and decodes on to that picture.
+/// ([`At`]) and a load opens it again and seeks to that picture.
 #[derive(Clone)]
 pub struct Playing {
     at: At,
@@ -53,7 +53,8 @@ impl Disc for Playing {
     fn build(at: &At, from: &Source<'_>) -> piney_data::Result<Playing> {
         let mut movie = Movie::open(&mut from.open_disc()?, &at.path)?;
         let _ = movie.take_audio();
-        let last = at.pictures.checked_sub(1).ok_or_else(|| piney_data::Error::Format("a movie at no picture".into()))?;
+        let last =
+            at.pictures.checked_sub(1).ok_or_else(|| piney_data::Error::Format("a movie at no picture".into()))?;
         movie.seek(last)?;
         let frame = match movie.next_picture()? {
             Some(p) => piney_mpeg::movie::draw(&p),
