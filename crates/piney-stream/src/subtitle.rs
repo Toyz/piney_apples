@@ -8,6 +8,7 @@
 //! ([`piney_desktop::message`]), and no page cursor ever shows.
 
 use piney_data::archive::Archive;
+use piney_data::keyed::{Disc, OwnKey, Source};
 use piney_data::save::{SaveData, offset};
 use piney_data::tables::{sjis, stream};
 use piney_data::volume::Volume;
@@ -68,6 +69,49 @@ pub fn read_table(volume: Volume, num: usize, parody: bool) -> Result<Option<Vec
     ))
 }
 
+/// `evStrMsgTbl[num]`'s records as [`read_table`] reads them: a state on
+/// disk writes the stream's number and Parody Mode, and a load reads the
+/// records from the volume's tables again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Table {
+    at: (usize, bool),
+    rows: Vec<StrMsg>,
+}
+
+impl Table {
+    /// Stream `num`'s table (Parody Mode's with `parody`); None when it has
+    /// none.
+    pub fn read(volume: Volume, num: usize, parody: bool) -> Result<Option<Table>> {
+        Ok(read_table(volume, num, parody)?.map(|rows| Table { at: (num, parody), rows }))
+    }
+}
+
+impl Disc for Table {
+    type Key = (usize, bool);
+
+    fn build(&(num, parody): &(usize, bool), from: &Source<'_>) -> Result<Table> {
+        Table::read(from.volume, num, parody)?.ok_or_else(|| Error::NotFound(format!("stream {num}'s subtitles")))
+    }
+}
+
+impl OwnKey for Table {
+    fn own_key(&self) -> &(usize, bool) {
+        &self.at
+    }
+}
+
+impl serde::Serialize for Table {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        piney_data::keyed::by_key::serialize(self, s)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Table {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        piney_data::keyed::by_key::deserialize(d)
+    }
+}
+
 /// What the window is drawn with: the volume's fonts and `DATA.BIN`'s
 /// `xwindow` texture (both resident while a stream plays).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -85,7 +129,7 @@ impl Look {
 /// `ccEventStream`'s window over one stream.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Subtitles {
-    records: Vec<StrMsg>,
+    records: Table,
     /// `saveData.strWinMode` (+0x8430), the Movie Text option.
     movie_text: bool,
     names: Names,
@@ -101,7 +145,7 @@ impl Subtitles {
     /// stream has no table (the call then makes no window). Without a
     /// [`Look`] the passes still run but [`Subtitles::frame`] draws nothing.
     pub fn read(volume: Volume, num: usize, save: &SaveData) -> Result<Option<Subtitles>> {
-        let Some(records) = read_table(volume, num, save.parody())? else { return Ok(None) };
+        let Some(records) = Table::read(volume, num, save.parody())? else { return Ok(None) };
         Ok(Some(Subtitles::new(
             records,
             save.u8(offset::STR_WIN_MODE) != 0,
@@ -109,7 +153,7 @@ impl Subtitles {
         )))
     }
 
-    pub fn new(records: Vec<StrMsg>, movie_text: bool, names: Names) -> Subtitles {
+    pub fn new(records: Table, movie_text: bool, names: Names) -> Subtitles {
         Subtitles { records, movie_text, names, window: MsgWindow::default(), look: None, closed: false }
     }
 
@@ -120,7 +164,7 @@ impl Subtitles {
     }
 
     pub fn records(&self) -> &[StrMsg] {
-        &self.records
+        &self.records.rows
     }
 
     /// The `ccMessage`, for inspection.
@@ -139,7 +183,7 @@ impl Subtitles {
             MSG_CLOSE => self.window.close(),
             MSG_NONE => {}
             m => {
-                if let Some(r) = usize::try_from(m).ok().and_then(|m| self.records.get(m))
+                if let Some(r) = usize::try_from(m).ok().and_then(|m| self.records.rows.get(m))
                     && (self.movie_text || r.flag & FLAG_ALWAYS != 0)
                 {
                     let [a, b, c] = &r.lines;

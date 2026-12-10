@@ -440,7 +440,7 @@ fn later_volumes_play_their_voice_track() {
                 frames += 1;
                 for r in s.take_requests() {
                     if let piney_stream::Request::Pcm(p) = r {
-                        pcm.extend(p);
+                        pcm.extend_from_slice(p.samples());
                     }
                 }
             }

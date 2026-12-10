@@ -26,6 +26,7 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
+use piney_data::pcm::Pcm;
 use piney_data::{Error, Result};
 use piney_desktop::anm::Ctx;
 use piney_desktop::view::View;
@@ -110,7 +111,7 @@ pub enum Request {
     Music { num: usize, after: bool },
     /// Samples for SEWORDS channel 0: interleaved left, right, 16-bit, at
     /// [`PCM_RATE`]; queued in order, played from [`Request::PcmStart`].
-    Pcm(Vec<i16>),
+    Pcm(Pcm),
     /// `ccPcmSound::StartPlay` (`PlaySceneMain`): play the queued samples.
     PcmStart,
     /// The scene's last samples are queued; let them play out, then close
@@ -572,9 +573,8 @@ impl Stream {
         if e.kind == table::TYPE_ON_MEMORY {
             scene.on_memory(&self.loaded);
         }
-        let preroll = Scene::preroll(&self.loaded, f);
-        if !preroll.is_empty() {
-            self.requests.push(Request::Pcm(pcm_samples(&preroll)));
+        if let Some(preroll) = Scene::preroll(&self.loaded, f) {
+            self.requests.push(Request::Pcm(self.loaded.files[f].pcm(&[preroll])));
             self.requests.push(Request::PcmStart);
         }
         scene.decode(&self.loaded);
@@ -632,7 +632,7 @@ impl Stream {
             && !s.pcm.is_empty()
         {
             let blocks = std::mem::take(&mut s.pcm);
-            self.requests.push(Request::Pcm(pcm_samples(&blocks)));
+            self.requests.push(Request::Pcm(self.loaded.files[s.file].pcm(&blocks)));
         }
     }
 
@@ -980,35 +980,4 @@ fn member<'a>(members: &'a [Placed], e: &Entry) -> Result<&'a Placed> {
         .iter()
         .find(|m| m.entry.name == e.name && m.entry.ofs == e.ofs)
         .ok_or_else(|| Error::NotFound(e.name.clone()))
-}
-
-/// PCM blocks (256 left samples, then 256 right, little-endian) to
-/// interleaved stereo.
-pub fn pcm_samples(blocks: &[Vec<u8>]) -> Vec<i16> {
-    let mut out = Vec::with_capacity(blocks.len() * 2 * PCM_BLOCK_SAMPLES);
-    for b in blocks {
-        let n = b.len() / 4;
-        let s = |i: usize| i16::from_le_bytes([b[2 * i], b[2 * i + 1]]);
-        for i in 0..n {
-            out.push(s(i));
-            out.push(s(n + i));
-        }
-    }
-    out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn pcm_blocks_interleave() {
-        let mut b = vec![0u8; 1024];
-        b[0] = 1; // left 0
-        b[512] = 2; // right 0
-        b[2] = 3; // left 1
-        let s = pcm_samples(&[b]);
-        assert_eq!(s.len(), 512);
-        assert_eq!(&s[..4], &[1, 2, 3, 0]);
-    }
 }

@@ -212,11 +212,11 @@ pub enum Event {
     /// `ccSound::gameInterrupt`, at `ccGame::ChangeRequest`.
     GameInterrupt,
     /// `audioDecStart`: a PSS movie's sound, interleaved 48 kHz stereo.
-    MovieAudio(Vec<i16>),
+    MovieAudio(piney_data::pcm::Pcm),
     /// `audioDecReset`: the movie's sound stopped (also a stream's).
     MovieAudioStop,
     /// A stream's samples, queued after the last ones (`CcspcmSetData`).
-    StreamPcm(Vec<i16>),
+    StreamPcm(piney_data::pcm::Pcm),
     /// `ccSndStreamCtrl(num, sd, after)`: the loaded bank's music before an
     /// event's stream and after it (`piney_audio::stream::stream_ctrl`);
     /// `size` is the stream header's music bits.

@@ -148,7 +148,7 @@ impl Picture {
 }
 
 /// A frame being decoded or kept for reference: whole macroblocks.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 struct Frame {
     y: Vec<u8>,
     cb: Vec<u8>,
@@ -193,8 +193,19 @@ impl Geometry {
     }
 }
 
+/// A place a seek may decode from ([`Decoder::skip_to`]).
+struct Mark {
+    next: usize,
+    seq: Option<Sequence>,
+    decoded: u32,
+    output: u32,
+    future_shown: bool,
+    /// Whether the decoder held a newer reference picture.
+    anchored: bool,
+}
+
 /// The decoder over a whole video elementary stream.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Decoder {
     data: Vec<u8>,
     /// The index of the code byte of every start code (`00 00 01 xx`).
@@ -392,6 +403,134 @@ impl Decoder {
         Ok(())
     }
 
+    /// The decoder as [`Decoder::next_picture`] leaves it once it has
+    /// returned `k` pictures, made without making them: the pictures are
+    /// counted to the place, then decoded again from the I-picture before
+    /// the last one before it, the reference pictures (I and P) only, so
+    /// both references are the ones the whole decode made; the B-pictures
+    /// there are shown before the place and only counted. For a decoder
+    /// that has decoded nothing yet.
+    pub fn skip_to(&mut self, k: u32) -> Result<()> {
+        if self.decoded != 0 {
+            return err("a seek in a decoder that has decoded");
+        }
+        if k == 0 {
+            return Ok(());
+        }
+        let mut anchored = false;
+        let mut marks = [None, Some(self.mark(anchored))];
+        while self.output < k {
+            if self.kind_here() == Some(Kind::I) {
+                marks = [marks[1].take(), Some(self.mark(anchored))];
+            }
+            if self.count_step(&mut anchored)?.is_none() {
+                return err(format!("the stream ends before picture {k}"));
+            }
+        }
+        let Some(from) = marks[0].take() else { return err("no I-picture before the place") };
+        // The start's mark holds no reference pictures, as the decoder had
+        // none there.
+        let mut unshown = from.anchored && !from.future_shown;
+        (self.next, self.seq, self.decoded, self.output) = (from.next, from.seq, from.decoded, from.output);
+        (self.future_shown, self.past, self.future) = (from.future_shown, None, None);
+        anchored = from.anchored;
+        while self.output < k {
+            match self.kind_here() {
+                Some(Kind::I | Kind::P) => {
+                    self.picture()?;
+                    // The first one's older reference was not kept: its
+                    // showing is counted.
+                    self.output += u32::from(std::mem::take(&mut unshown));
+                    anchored = true;
+                }
+                _ => {
+                    if self.count_step(&mut anchored)?.is_none() {
+                        return err(format!("the stream ends before picture {k}"));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Where a seek may decode from: the counters before a picture, and
+    /// whether the decoder held a newer reference picture there.
+    fn mark(&self, anchored: bool) -> Mark {
+        Mark {
+            next: self.next,
+            seq: self.seq.clone(),
+            decoded: self.decoded,
+            output: self.output,
+            future_shown: self.future_shown,
+            anchored,
+        }
+    }
+
+    /// The kind of the picture whose header is at `starts[next]`.
+    fn kind_here(&self) -> Option<Kind> {
+        let &at = self.starts.get(self.next)?;
+        if self.data[at] != 0x00 {
+            return None;
+        }
+        let mut b = Bits::new(self.unit(self.next));
+        b.skip(10);
+        match b.read(3) {
+            1 => Some(Kind::I),
+            2 => Some(Kind::P),
+            3 => Some(Kind::B),
+            _ => None,
+        }
+    }
+
+    /// One unit of [`Decoder::next_picture`]'s walk, a picture counted and
+    /// not decoded (`anchored`: a newer reference held): whether it showed
+    /// a picture; None at the stream's end.
+    fn count_step(&mut self, anchored: &mut bool) -> Result<Option<bool>> {
+        let Some(&at) = self.starts.get(self.next) else {
+            return Ok(self.count_flush(*anchored).then_some(true));
+        };
+        match self.data[at] {
+            0x00 => {
+                let (h, _) = self.picture_header()?;
+                while self.starts.get(self.next).is_some_and(|&at| (0x01..=0xaf).contains(&self.data[at])) {
+                    self.next += 1;
+                }
+                self.decoded += 1;
+                let out = match h.kind {
+                    Kind::B => true,
+                    Kind::I | Kind::P => {
+                        let shown = std::mem::replace(&mut self.future_shown, false);
+                        let had = std::mem::replace(anchored, true);
+                        !shown && had
+                    }
+                };
+                self.output += u32::from(out);
+                Ok(Some(out))
+            }
+            0xb7 => {
+                self.next += 1;
+                Ok(Some(self.count_flush(*anchored)))
+            }
+            0x01..=0xaf => err(format!("a slice outside a picture at 0x{at:x}")),
+            _ => {
+                self.header_unit(at)?;
+                self.next += 1;
+                Ok(Some(false))
+            }
+        }
+    }
+
+    /// [`Decoder::flush`], counted.
+    fn count_flush(&mut self, anchored: bool) -> bool {
+        if self.future_shown {
+            return false;
+        }
+        self.future_shown = true;
+        let out = self.seq.is_some() && anchored;
+        self.output += u32::from(out);
+        out
+    }
+
     /// The next picture in display order, or None at the end of the
     /// stream.
     pub fn next_picture(&mut self) -> Result<Option<Picture>> {
@@ -435,6 +574,50 @@ impl Decoder {
     /// Decode the picture whose header is at `starts[next]`; its display
     /// order output, if any.
     fn picture(&mut self) -> Result<Option<Picture>> {
+        let (h, seq) = self.picture_header()?;
+        let kind = h.kind;
+        let g = Geometry::new(&seq);
+        let mut cur = g.frame(h, self.decoded);
+        let (fwd, bwd) = match kind {
+            Kind::I => (None, None),
+            Kind::P => (self.future.as_ref(), None),
+            Kind::B => (self.past.as_ref(), self.future.as_ref()),
+        };
+        if kind == Kind::P && fwd.is_none() || kind == Kind::B && (fwd.is_none() || bwd.is_none()) {
+            return err("a predicted picture without its reference");
+        }
+        let ctx = Ctx { seq: &seq, h: &h, g, fwd, bwd };
+        while let Some(&at) = self.starts.get(self.next) {
+            let code = self.data[at];
+            if !(0x01..=0xaf).contains(&code) {
+                break;
+            }
+            let row = usize::from(code) - 1;
+            if row >= g.mb_height {
+                return err(format!("slice row {row} below the picture"));
+            }
+            ctx.slice(&mut cur, self.unit(self.next), row)?;
+            self.next += 1;
+        }
+        self.decoded += 1;
+        let out = match kind {
+            Kind::B => Some(crop(&seq, &cur)),
+            Kind::I | Kind::P => {
+                let shown = std::mem::replace(&mut self.future_shown, false);
+                let old = self.future.replace(cur);
+                let out = if shown { None } else { old.as_ref().map(|f| crop(&seq, f)) };
+                self.past = old;
+                out
+            }
+        };
+        self.output += out.is_some() as u32;
+        Ok(out)
+    }
+
+    /// The header of the picture at `starts[next]` and its extensions read
+    /// (a quant matrix extension taken into the sequence), `next` past
+    /// them; the sequence it is decoded with.
+    fn picture_header(&mut self) -> Result<(PictureHeader, Sequence)> {
         let Some(seq) = self.seq.clone() else {
             return err("a picture before the sequence header");
         };
@@ -513,43 +696,7 @@ impl Decoder {
         if h.concealment_motion_vectors {
             return err("concealment motion vectors");
         }
-        let seq = self.seq.clone().unwrap_or(seq);
-        let g = Geometry::new(&seq);
-        let mut cur = g.frame(h, self.decoded);
-        let (fwd, bwd) = match kind {
-            Kind::I => (None, None),
-            Kind::P => (self.future.as_ref(), None),
-            Kind::B => (self.past.as_ref(), self.future.as_ref()),
-        };
-        if kind == Kind::P && fwd.is_none() || kind == Kind::B && (fwd.is_none() || bwd.is_none()) {
-            return err("a predicted picture without its reference");
-        }
-        let ctx = Ctx { seq: &seq, h: &h, g, fwd, bwd };
-        while let Some(&at) = self.starts.get(self.next) {
-            let code = self.data[at];
-            if !(0x01..=0xaf).contains(&code) {
-                break;
-            }
-            let row = usize::from(code) - 1;
-            if row >= g.mb_height {
-                return err(format!("slice row {row} below the picture"));
-            }
-            ctx.slice(&mut cur, self.unit(self.next), row)?;
-            self.next += 1;
-        }
-        self.decoded += 1;
-        let out = match kind {
-            Kind::B => Some(crop(&seq, &cur)),
-            Kind::I | Kind::P => {
-                let shown = std::mem::replace(&mut self.future_shown, false);
-                let old = self.future.replace(cur);
-                let out = if shown { None } else { old.as_ref().map(|f| crop(&seq, f)) };
-                self.past = old;
-                out
-            }
-        };
-        self.output += out.is_some() as u32;
-        Ok(out)
+        Ok((h, self.seq.clone().unwrap_or(seq)))
     }
 }
 

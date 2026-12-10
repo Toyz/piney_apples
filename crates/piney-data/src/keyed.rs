@@ -963,8 +963,9 @@ pub mod archive_opt {
     }
 }
 
-/// What a part of the game names when it cannot go into a state on disk
-/// yet: shown as the reason the state was not written.
+/// What a part names when it cannot go into a state on disk: shown as the
+/// reason the state was not written. Only a harness's stand-in (the field
+/// UI's fixed numbers, a closure) is one; every part of the game is keyed.
 pub trait Unwritten {
     const WHY: &'static str;
 }

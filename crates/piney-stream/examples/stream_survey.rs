@@ -47,7 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             last = s.frame();
             for r in s.take_requests() {
                 match r {
-                    Request::Pcm(v) => samples += v.len() / 2,
+                    Request::Pcm(v) => samples += v.samples().len() / 2,
                     Request::Effect { param, .. } => *other.entry(format!("effect {param}")).or_default() += 1,
                     r => *other.entry(format!("{r:?}")).or_default() += 1,
                 }

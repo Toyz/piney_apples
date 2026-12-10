@@ -2,7 +2,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use piney_audio::Audio;
+use piney_audio::{Audio, AudioState};
 use piney_data::archive::Archive;
 use piney_data::volume::Volume;
 use piney_input::{Buttons, Raw};
@@ -87,7 +87,7 @@ impl Run {
 
     /// One frame on `raw`: its print, and the hash of the samples the
     /// sound made for it (0 without sound) and whether any was heard.
-    fn frame(&mut self, raw: &Raw) -> (u64, u64, bool) {
+    fn frame(&mut self, raw: &Raw) -> Told {
         let rate = self.mode.frame_rate().max(1);
         self.pad.read(raw);
         self.frame_no += 1;
@@ -159,7 +159,7 @@ impl Run {
 
     /// `n` frames on from frame `from`, the pads `player`'s: each frame's
     /// print and sound.
-    fn play(&mut self, from: u64, n: u64, player: &dyn Fn(u64) -> Raw) -> Vec<(u64, u64, bool)> {
+    fn play(&mut self, from: u64, n: u64, player: &dyn Fn(u64) -> Raw) -> Vec<Told> {
         (from..from + n).map(|f| self.frame(&player(f))).collect()
     }
 }
@@ -217,23 +217,41 @@ pub(crate) struct Fresh<'a> {
     pub make: &'a dyn Fn() -> Run,
 }
 
+/// Where a changed state must show: in the frames (their pictures, events
+/// and save) or in the sound.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Seen {
+    Frames,
+    Sound,
+}
+
+/// A frame as [`Run::frame`] tells it apart: its print, its samples' hash,
+/// whether any was heard.
+pub(crate) type Told = (u64, u64, bool);
+
+impl Seen {
+    fn of(self, v: &[Told]) -> Vec<u64> {
+        v.iter().map(|p| if let Seen::Frames = self { p.0 } else { p.1 }).collect()
+    }
+}
+
 /// The moment's check: `n` frames from the start, a snapshot, written to a
 /// file, `m` frames on; the snapshot restored and the same `m` frames
 /// again, which must be the same frames, the same events, the same save
 /// and the same sound. Then the snapshot restored with `perturb` changing
-/// one part of it: the frames must part, so the comparison sees what it
-/// compares. Then the run dropped, the file loaded into a [`Fresh`] one
-/// against an archive read again, and the same `m` frames once more; and
-/// the file with `perturb`, which must part.
+/// one part of it: what it is [`Seen`] in must part, so the comparison
+/// sees what it compares. Then the run dropped, the file loaded into a
+/// [`Fresh`] one against an archive read again, and the same `m` frames
+/// once more; and the file with `perturb`, which must part. The snapshot
+/// and the first `m` frames are returned.
 pub(crate) fn round_trip(
     name: &str,
     run: &mut Run,
     player: &dyn Fn(u64) -> Raw,
-    n: u64,
-    m: u64,
-    perturb: fn(&mut Snapshot),
+    (n, m): (u64, u64),
+    (perturb, seen): (fn(&mut Snapshot), Seen),
     fresh: &Fresh,
-) {
+) -> (Snapshot, Vec<Told>) {
     let _ = run.play(0, n, player);
     let snap = run.snapshot();
     let here = file::Here::of(fresh.iso).unwrap();
@@ -251,12 +269,11 @@ pub(crate) fn round_trip(
     let again = run.play(n, m, player);
     let parted = first.iter().zip(&again).position(|(a, b)| a != b);
     assert_eq!(parted, None, "{name}: the restored game parted at frame {:?}", parted.map(|p| n + p as u64));
-    let mut changed = snap;
+    let mut changed = snap.clone();
     perturb(&mut changed);
     run.restore(changed);
     let other = run.play(n, m, player);
-    let prints = |v: &[(u64, u64, bool)]| v.iter().map(|p| p.0).collect::<Vec<_>>();
-    assert_ne!(prints(&first), prints(&other), "{name}: a changed state played the same frames");
+    assert_ne!(seen.of(&first), seen.of(&other), "{name}: a changed state played the same {seen:?}");
     eprintln!("{name}: {m} frames on the same after a restore ({distinct} distinct)");
     *run = (fresh.make)();
     let archive = archive_of(fresh.iso);
@@ -271,7 +288,7 @@ pub(crate) fn round_trip(
     perturb(&mut changed);
     run.restore(changed);
     let other = run.play(n, m, player);
-    assert_ne!(prints(&first), prints(&other), "{name}: a changed state from disk played the same frames");
+    assert_ne!(seen.of(&first), seen.of(&other), "{name}: a changed state from disk played the same {seen:?}");
     let size = std::fs::metadata(&path).map_or(0, |m| m.len());
     eprintln!(
         "{name}: from disk the same {m} frames; {} KiB, written in {:.1} ms, read and built again in {:.1} ms",
@@ -279,27 +296,35 @@ pub(crate) fn round_trip(
         saved.as_secs_f64() * 1e3,
         load.as_secs_f64() * 1e3
     );
+    (snap, first)
 }
+
+/// What a check changes in a state, and where that must show.
+pub(crate) type Change = (fn(&mut Snapshot), Seen);
 
 /// The game's `rand()` one draw on.
-pub(crate) fn rand(s: &mut Snapshot) {
-    s.session.perturb_rand();
-}
+pub(crate) const RAND: Change = (|s| s.session.perturb_rand(), Seen::Frames);
 
 /// Kite a step east.
-fn kite(s: &mut Snapshot) {
-    s.session.perturb_kite();
-}
+const KITE: Change = (|s| s.session.perturb_kite(), Seen::Frames);
 
 /// A byte of the save changed.
-fn save(s: &mut Snapshot) {
-    s.session.perturb_save();
-}
+const SAVE: Change = (|s| s.session.perturb_save(), Seen::Frames);
 
 /// `ccSys.count` a frame on.
-fn count(s: &mut Snapshot) {
-    s.session.perturb_count();
-}
+const COUNT: Change = (|s| s.session.perturb_count(), Seen::Frames);
+
+/// The title's movie a frame nearer or further from its next picture.
+const MOVIE: Change = (|s| s.session.perturb_movie(), Seen::Frames);
+
+/// The sound-data input a stereo sample further into what it streams.
+const STREAMED: Change = (
+    |s| {
+        let pos = s.audio.as_mut().and_then(AudioState::stream_pos_mut);
+        *pos.expect("a stream playing") += 2;
+    },
+    Seen::Sound,
+);
 
 /// A story start's session ([`crate::start::session`]): event `n`'s.
 /// What makes a moment's run, from the disc and its archive.
@@ -311,44 +336,141 @@ fn story(iso: PathBuf, archive: Arc<Archive>, n: i32) -> Box<dyn Mode> {
 
 /// A moment: the run `make` makes, `n` frames into it, then `m` more,
 /// loaded from disk into the title's power-on.
-fn moment(name: &str, make: Make, player: &dyn Fn(u64) -> Raw, n: u64, m: u64, perturb: fn(&mut Snapshot)) {
-    let Some((iso, archive)) = disc() else { return };
-    let mut run = Run::new(make(&iso, &archive), None);
-    let fresh = || Run::new(mode(&iso, &archive_of(&iso), "game", false), None);
-    round_trip(name, &mut run, player, n, m, perturb, &Fresh { iso: &iso, make: &fresh });
+fn moment(name: &str, make: Make, player: &dyn Fn(u64) -> Raw, frames: (u64, u64), change: Change) {
+    heard(name, make, player, frames, change, false);
+}
+
+/// [`moment`], with the sound when `sound` (each run its own engine, every
+/// frame's events through [`crate::handle`] from the first): the
+/// snapshot and the first `m` frames after it.
+fn heard(
+    name: &str,
+    make: Make,
+    player: &dyn Fn(u64) -> Raw,
+    frames: (u64, u64),
+    change: Change,
+    sound: bool,
+) -> Option<(Snapshot, Vec<Told>)> {
+    let (iso, archive) = disc()?;
+    let audio = || sound.then(|| Audio::headless(&iso).unwrap());
+    let mut run = Run::new(make(&iso, &archive), audio());
+    let fresh = || Run::new(mode(&iso, &archive_of(&iso), "game", false), audio());
+    let (snap, first) = round_trip(name, &mut run, player, frames, change, &Fresh { iso: &iso, make: &fresh });
+    Some((snap, first))
 }
 
 #[test]
 fn a_town_restores() {
-    moment("town", &|iso, a| mode(iso, a, "world", false), &walker, 200, 300, rand);
+    moment("town", &|iso, a| mode(iso, a, "world", false), &walker, (200, 300), RAND);
 }
 
 #[test]
 fn a_field_restores() {
-    moment("field", &|iso, a| mode(iso, a, "field:14", false), &walker, 300, 300, kite);
+    moment("field", &|iso, a| mode(iso, a, "field:14", false), &walker, (300, 300), KITE);
 }
 
 #[test]
 fn a_dungeon_restores() {
-    moment("dungeon", &|iso, a| story(iso.to_path_buf(), a.clone(), 4), &walker, 300, 300, kite);
+    moment("dungeon", &|iso, a| story(iso.to_path_buf(), a.clone(), 4), &walker, (300, 300), KITE);
 }
 
 /// Event 3's script playing in the field (its lessons).
 #[test]
 fn an_event_restores() {
-    moment("event", &|iso, a| story(iso.to_path_buf(), a.clone(), 3), &walker, 300, 300, kite);
+    moment("event", &|iso, a| story(iso.to_path_buf(), a.clone(), 3), &walker, (300, 300), KITE);
 }
 
 /// The desktop with event 10's mail.
 #[test]
 fn a_desktop_restores() {
-    moment("desktop", &|iso, a| story(iso.to_path_buf(), a.clone(), 10), &menus, 900, 300, count);
+    moment("desktop", &|iso, a| story(iso.to_path_buf(), a.clone(), 10), &menus, (900, 300), COUNT);
 }
 
 /// The title and its menu, after the logos.
 #[test]
 fn a_title_restores() {
-    moment("title", &|iso, a| mode(iso, a, "game", false), &menus, 200, 300, save);
+    moment("title", &|iso, a| mode(iso, a, "game", false), &menus, (200, 300), SAVE);
+}
+
+/// The title as it boots after a launcher played the three logos, an
+/// empty card in (so the boot's card check asks nothing): OPENING first,
+/// with its sound.
+fn at_opening(iso: &Path, archive: &Arc<Archive>) -> Box<dyn Mode> {
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let card = state_dir().join(format!("card-{}-{n}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&card);
+    std::fs::create_dir_all(&card).unwrap();
+    let o = crate::Options {
+        iso: iso.to_path_buf(),
+        mail: Vec::new(),
+        news: Vec::new(),
+        scripts: false,
+        card: Some(card),
+        name_entry: false,
+        logos_played: 3,
+        settings: None,
+    };
+    crate::make_mode("game", &mut piney_gs::Assets::new(archive.clone()), &o).unwrap()
+}
+
+/// A state's body holds none of `blob`'s 32-byte runs (decoded disc data:
+/// samples, pixels); `what` names it.
+fn holds_none_of(body: &[u8], blob: &[u8], what: &str) {
+    let found = found_in(body, &windows(body), blob);
+    assert!(found.is_empty(), "{} windows of {what} in the state, the first at +0x{:x}", found.len(), found[0].0);
+}
+
+/// OPENING playing with its sound, 400 frames in: the movie on disk is its
+/// path and how far it is (the pictures decoded, the frames the last is
+/// up), the picture last drawn the movie's own, and the samples queued the
+/// movie's by its path. A load opens it again and decodes on to the
+/// picture: the same pictures and samples follow. A frame more or less on
+/// the picture shown parts them.
+#[test]
+fn a_movie_restores() {
+    let player = |_| Raw::default();
+    let Some((snap, first)) = heard("movie", &at_opening, &player, (400, 300), MOVIE, true) else { return };
+    let frame = snap.session.movie_frame().expect("OPENING playing");
+    assert_eq!(snap.picture.as_ref(), Some(frame), "the picture last drawn is not the movie's");
+    let (pcm, pos) = snap.audio.as_ref().and_then(AudioState::queued).expect("OPENING's sound");
+    assert_eq!(pcm.pieces(), [piney_data::pcm::Piece::Movie("PSS/OPENING.PSS".into())]);
+    assert!(pos > 0 && pos < pcm.samples().len(), "{pos} of {}", pcm.samples().len());
+    let heard = first.iter().filter(|p| p.2).count();
+    assert!(heard > 200, "OPENING heard in {heard} of 300 frames");
+    let body = piney_data::keyed::write(&snap, Volume::Inf).unwrap();
+    let samples: Vec<u8> = pcm.samples().iter().flat_map(|s| s.to_le_bytes()).collect();
+    holds_none_of(&body, &samples, "OPENING's samples");
+    for u in &frame.uploads {
+        holds_none_of(&body, &u.pixels, "the movie's picture");
+    }
+    eprintln!("movie: a body of {} KiB, {} MiB of samples queued", body.len() / 1024, samples.len() >> 20);
+}
+
+/// Event 11's start, its stream in Mac Anu playing, the Pcm blocks of its
+/// scenes queued for the sound-data input: on disk they are the stream
+/// files' block runs, decoded again on a load; the same samples follow,
+/// and a stereo sample further into them parts the sound.
+#[test]
+fn a_cutscene_sound_restores() {
+    let make: Make = &|iso, a| story(iso.to_path_buf(), a.clone(), 11);
+    let player = |_| Raw::default();
+    let Some((snap, first)) = heard("cutscene", make, &player, (300, 300), STREAMED, true) else { return };
+    let (pcm, pos) = snap.audio.as_ref().and_then(AudioState::queued).expect("the stream's sound");
+    let stream = |p: &piney_data::pcm::Piece| matches!(p, piney_data::pcm::Piece::Stream { .. });
+    assert!(!pcm.pieces().is_empty() && pcm.pieces().iter().all(stream), "{:?}", pcm.pieces());
+    assert!(pos > 0, "the stream's sound not begun");
+    let heard = first.iter().filter(|p| p.2).count();
+    assert!(heard > 200, "the stream heard in {heard} of 300 frames");
+    let body = piney_data::keyed::write(&snap, Volume::Inf).unwrap();
+    let samples: Vec<u8> = pcm.samples().iter().flat_map(|s| s.to_le_bytes()).collect();
+    holds_none_of(&body, &samples, "the stream's samples");
+    eprintln!(
+        "cutscene: a body of {} KiB, {} KiB of samples queued in {} pieces, at {pos}",
+        body.len() / 1024,
+        samples.len() >> 10,
+        pcm.pieces().len()
+    );
 }
 
 /// The sound from the session's first frame, every frame's events through
@@ -380,7 +502,7 @@ fn the_sound_restores() {
     spu.master.0 = spu.master.0.wrapping_sub(0x400);
     run.restore(changed);
     let other = run.play(600, 300, &still);
-    let samples = |v: &[(u64, u64, bool)]| v.iter().map(|p| p.1).collect::<Vec<_>>();
+    let samples = |v: &[Told]| v.iter().map(|p| p.1).collect::<Vec<_>>();
     assert_ne!(samples(&first), samples(&other));
     eprintln!("sound: 300 frames from {at}, {heard} heard, the same samples after a restore");
     // From disk, into the title's power-on with a sound engine of its own.
@@ -650,8 +772,9 @@ fn found_in(state: &[u8], wanted: &std::collections::HashMap<u64, usize>, blob: 
     out
 }
 
-/// No disc data is written into a state: the bodies of four moments (the
-/// town, a dungeon with its sound, the desktop, the title) hold no 32-byte
+/// No disc data is written into a state: the bodies of six moments (the
+/// town, a dungeon with its sound, the desktop, the title, OPENING playing
+/// and event 11's stream playing, both with their sound) hold no 32-byte
 /// run (of 12 or more different bytes) of any disc file under 300 MiB, of
 /// any DATA.BIN member inflated, or of the port's data (the image's data
 /// folder, the tables). Runs found in what the game keeps by value
@@ -660,17 +783,21 @@ fn found_in(state: &[u8], wanted: &std::collections::HashMap<u64, usize>, blob: 
 #[test]
 fn a_state_holds_no_disc_bytes() {
     let Some((iso, archive)) = disc() else { return };
-    let moments: [(&str, Make, u64, bool); 4] = [
+    let still = |_| Raw::default();
+    let moments: [(&str, Make, u64, bool); 6] = [
         ("town", &|iso, archive| mode(iso, archive, "world", false), 200, false),
         ("dungeon", &|iso, archive| story(iso.to_path_buf(), archive.clone(), 4), 300, true),
         ("desktop", &|iso, archive| story(iso.to_path_buf(), archive.clone(), 10), 900, false),
         ("title", &|iso, archive| mode(iso, archive, "game", false), 200, false),
+        ("movie", &at_opening, 400, true),
+        ("cutscene", &|iso, archive| story(iso.to_path_buf(), archive.clone(), 11), 300, true),
     ];
     let mut states = Vec::new();
     for (name, make, n, sound) in moments {
         let audio = sound.then(|| Audio::headless(&iso).unwrap());
         let mut run = Run::new(make(&iso, &archive), audio);
-        let _ = run.play(0, n, &walker);
+        let player: &dyn Fn(u64) -> Raw = if matches!(name, "movie" | "cutscene") { &still } else { &walker };
+        let _ = run.play(0, n, player);
         let body = piney_data::keyed::write(&run.snapshot(), Volume::Inf).unwrap();
         // Where in the body the kept values are written: a window half or
         // more inside one is theirs.

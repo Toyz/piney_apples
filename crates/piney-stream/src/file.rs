@@ -215,6 +215,12 @@ impl StreamFile {
         &self.sf.ccs.data
     }
 
+    /// `runs` of its Pcm blocks as the samples SEWORDS plays, keyed by the
+    /// file they were read from.
+    pub fn pcm(&self, runs: &[piney_data::pcm::Blocks]) -> piney_data::pcm::Pcm {
+        piney_data::pcm::Pcm::blocks(self.sf.key().clone(), self.data(), runs)
+    }
+
     pub fn u32_at(&self, at: usize) -> u32 {
         self.data().get(at..at + 4).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()))
     }

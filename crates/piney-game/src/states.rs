@@ -37,7 +37,7 @@ pub fn notice(fonts: &piney_desktop::kanji::Fonts, width: u32, height: u32, line
 }
 
 /// The running game as a save state holds it.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 pub struct Snapshot {
     pub session: SessionState,
     /// `ccPad` as the last frame read it: its pushes and repeats are
@@ -53,6 +53,76 @@ pub struct Snapshot {
     pub picture: Option<Frame>,
     /// None when the run has no sound.
     pub audio: Option<AudioState>,
+}
+
+/// How a state file holds the picture last drawn: as drawn, or, while a
+/// movie plays and it is the movie's picture, as that (whose pixels are the
+/// disc's, decoded: the load decodes them again with the movie).
+#[derive(serde::Serialize, serde::Deserialize)]
+enum Picture<F> {
+    None,
+    Drawn(F),
+    Movie,
+}
+
+/// A [`Snapshot`] as a file writes it: its fields in order, the picture as
+/// a [`Picture`].
+#[derive(serde::Serialize)]
+struct Writing<'a> {
+    session: &'a SessionState,
+    pad: &'a Pad,
+    actuator: &'a Actuator,
+    frame_no: u64,
+    display_offset: (i32, i32),
+    picture: Picture<&'a Frame>,
+    audio: &'a Option<AudioState>,
+}
+
+/// [`Writing`] read back.
+#[derive(serde::Deserialize)]
+struct Read {
+    session: SessionState,
+    pad: Pad,
+    actuator: Actuator,
+    frame_no: u64,
+    display_offset: (i32, i32),
+    picture: Picture<Frame>,
+    audio: Option<AudioState>,
+}
+
+impl serde::Serialize for Snapshot {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let picture = match &self.picture {
+            None => Picture::None,
+            Some(p) if self.session.movie_frame() == Some(p) => Picture::Movie,
+            Some(p) => Picture::Drawn(p),
+        };
+        Writing {
+            session: &self.session,
+            pad: &self.pad,
+            actuator: &self.actuator,
+            frame_no: self.frame_no,
+            display_offset: self.display_offset,
+            picture,
+            audio: &self.audio,
+        }
+        .serialize(s)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Snapshot {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use serde::de::Error as _;
+        let Read { session, pad, actuator, frame_no, display_offset, picture, audio } = Read::deserialize(d)?;
+        let picture = match picture {
+            Picture::None => None,
+            Picture::Drawn(p) => Some(p),
+            Picture::Movie => {
+                Some(session.movie_frame().cloned().ok_or_else(|| D::Error::custom("a movie's picture, no movie"))?)
+            }
+        };
+        Ok(Snapshot { session, pad, actuator, frame_no, display_offset, picture, audio })
+    }
 }
 
 /// The window's side of a running game: what a [`Snapshot`] is taken from
@@ -234,7 +304,7 @@ impl Slots {
 
     /// `s` into `slot`, kept for the run and written to its file for
     /// `disc`'s game; why it is kept for the run only, if it is (no folder,
-    /// or a part no file holds yet: the file keeps what it held).
+    /// or the file could not be written: the file keeps what it held).
     pub fn put(&mut self, slot: usize, s: Snapshot, disc: &Path) -> Option<String> {
         let written = match self.file(slot) {
             Some(path) => file::Here::of(disc).and_then(|here| file::save(&path, &s, &here)).err(),

@@ -73,7 +73,7 @@ impl MovieAudio {
 }
 
 /// A PSS movie, decoded as it is played.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Movie {
     decoder: Decoder,
     sequence: Sequence,
@@ -158,6 +158,18 @@ impl Movie {
         let p = self.ahead.pop_front();
         self.shown += p.is_some() as u32;
         Ok(p)
+    }
+
+    /// A movie just opened put where its next [`Movie::next_picture`]
+    /// returns picture `n` (from 0) and leaves it as `n + 1` calls would
+    /// have: the pictures before are not made ([`Decoder::skip_to`]).
+    pub fn seek(&mut self, n: u32) -> Result<()> {
+        if self.shown != 0 || !self.ahead.is_empty() {
+            return Err(Error::Format("a seek in a movie already playing".into()));
+        }
+        self.decoder.skip_to(n)?;
+        self.shown = n;
+        Ok(())
     }
 
     /// The next picture as the frame the runtime draws ([`draw`]).

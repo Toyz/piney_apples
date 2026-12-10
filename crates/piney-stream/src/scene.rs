@@ -12,6 +12,7 @@ use std::collections::{HashMap, HashSet};
 use piney_data::anim::{FObj, const_radians};
 use piney_data::field::ee;
 use piney_data::light::{self, Falloff};
+use piney_data::pcm::Blocks;
 use piney_data::vu0::{self, M4, ONE, UNIT, mul_matrix};
 use piney_desktop::camera::Camera;
 use piney_desktop::view::Frame;
@@ -307,8 +308,8 @@ pub struct Scene {
     pub state: u16,
     /// Notes raised since the last take.
     pub notes: Vec<Note>,
-    /// PCM blocks (1024 bytes each) read since the last take.
-    pub pcm: Vec<Vec<u8>>,
+    /// The runs of PCM blocks (1024 bytes each) read since the last take.
+    pub pcm: Vec<Blocks>,
     /// Models (file, MDL_) whose TEST the effect task set to NEVER /
     /// FB_ONLY (`ccObj::SetRenderState(CCRS_ZWRITEENABLE, 0)`): colour
     /// always, no Z.
@@ -594,13 +595,11 @@ impl Scene {
     }
 
     /// The Pcm chunk's blocks: what `Decode_Pcm` hands the PCM player
-    /// before the scene starts.
-    pub fn preroll(loaded: &Loaded, f: usize) -> Vec<Vec<u8>> {
+    /// before the scene starts; None when the file holds none of them.
+    pub fn preroll(loaded: &Loaded, f: usize) -> Option<Blocks> {
         let file = &loaded.files[f];
-        let Some((at, blocks, words)) = file.setup.pcm(loaded.pcm_track) else { return Vec::new() };
-        (0..blocks)
-            .filter_map(|b| file.data().get(at + 4 * words * b..at + 4 * words * (b + 1)).map(<[u8]>::to_vec))
-            .collect()
+        let (at, blocks, words) = file.setup.pcm(loaded.pcm_track)?;
+        Blocks::within(at, words, blocks, file.data().len())
     }
 
     /// `DecodeFrameSection` (0x0014ded0): one step of `frameSpd`.
@@ -716,12 +715,7 @@ impl Scene {
                         }
                         Some(_) => (0, 0, 0),
                     };
-                    for b in 0..blocks {
-                        let at = first + 4 * words * b;
-                        if let Some(bytes) = f.data().get(at..at + 4 * words) {
-                            self.pcm.push(bytes.to_vec());
-                        }
-                    }
+                    self.pcm.extend(Blocks::within(first, words, blocks, f.data().len()));
                 }
                 // Frame, vertex and normal records: read and not used here.
                 _ => {}

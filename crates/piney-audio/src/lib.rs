@@ -30,6 +30,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use piney_data::iso::Iso;
 use piney_data::keyed::KeyedSync;
+use piney_data::pcm::Pcm;
 use piney_data::sound::{self, Bank, BankKey, BgmPcm, SndData, Tables, voice};
 
 use crate::driver::{Command, Driver, VoiceCmd};
@@ -61,28 +62,19 @@ struct Stream {
     looped: bool,
 }
 
-/// A stream's samples: a `BGM.BIN` track's, built again from the disc on a
-/// save state's load, or a movie's or a cutscene's the game queued.
+/// A stream's samples: a `BGM.BIN` track's, or a movie's or a cutscene's
+/// the game queued; each built again from the disc on a save state's load.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 enum Samples {
     Track(KeyedSync<BgmPcm>),
-    Queued(#[serde(with = "piney_data::keyed::unwritten")] Queued),
-}
-
-/// A movie's or a cutscene's samples, queued by the game: not in a state
-/// on disk yet.
-#[derive(Clone)]
-struct Queued(Vec<i16>);
-
-impl piney_data::keyed::Unwritten for Queued {
-    const WHY: &'static str = "a movie's or a cutscene's sound is playing";
+    Queued(Pcm),
 }
 
 impl Samples {
     fn get(&self) -> &[i16] {
         match self {
             Samples::Track(t) => &t.0,
-            Samples::Queued(q) => &q.0,
+            Samples::Queued(q) => q.samples(),
         }
     }
 }
@@ -1038,22 +1030,22 @@ impl Audio {
     /// `audioDecStart` (demo.prg 0x0040d3e0): a PSS movie's sound
     /// (interleaved 48 kHz stereo) into the sound-data input at 0x7fff on
     /// both sides, not scaled by the BGM volume.
-    pub fn movie_stream(&self, pcm: Vec<i16>) {
+    pub fn movie_stream(&self, pcm: Pcm) {
         let mut e = self.engine();
         e.spu.input_vol = (0x7fff, 0x7fff);
-        e.input = Some(Input::Bgm(Stream { pcm: Samples::Queued(Queued(pcm)), pos: 0, looped: false }));
+        e.input = Some(Input::Bgm(Stream { pcm: Samples::Queued(pcm), pos: 0, looped: false }));
     }
 
     /// A STREAM cutscene's samples (`CcspcmSetData`, interleaved 48 kHz
     /// stereo), queued after what channel 0 already streams, at
     /// `CcspcmStartPlay`'s 0x7fff. A queue that ran dry has closed the
     /// channel; the next samples open it again.
-    pub fn stream_pcm(&self, pcm: Vec<i16>) {
+    pub fn stream_pcm(&self, pcm: Pcm) {
         let mut e = self.engine();
         e.spu.input_vol = (0x7fff, 0x7fff);
         match &mut e.input {
-            Some(Input::Bgm(Stream { pcm: Samples::Queued(q), looped: false, .. })) => q.0.extend(pcm),
-            _ => e.input = Some(Input::Bgm(Stream { pcm: Samples::Queued(Queued(pcm)), pos: 0, looped: false })),
+            Some(Input::Bgm(Stream { pcm: Samples::Queued(q), looped: false, .. })) => q.append(pcm),
+            _ => e.input = Some(Input::Bgm(Stream { pcm: Samples::Queued(pcm), pos: 0, looped: false })),
         }
     }
 
@@ -1129,5 +1121,23 @@ impl AudioState {
     /// The engine as the state holds it, for inspection.
     pub fn engine_mut(&mut self) -> &mut Engine {
         &mut self.engine
+    }
+
+    /// The samples a movie or a cutscene queued for the sound-data input,
+    /// and the place reached in them; None when it streams none.
+    pub fn queued(&self) -> Option<(&Pcm, usize)> {
+        match &self.engine.input {
+            Some(Input::Bgm(Stream { pcm: Samples::Queued(q), pos, .. })) => Some((q, *pos)),
+            _ => None,
+        }
+    }
+
+    /// The place reached in what the sound-data input streams, for a check
+    /// to move.
+    pub fn stream_pos_mut(&mut self) -> Option<&mut usize> {
+        match &mut self.engine.input {
+            Some(Input::Bgm(Stream { pos, .. })) => Some(pos),
+            _ => None,
+        }
     }
 }

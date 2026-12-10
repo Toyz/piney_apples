@@ -25,6 +25,7 @@ pub mod libm;
 pub mod light;
 pub mod model;
 pub mod pack;
+pub mod pcm;
 pub mod ps2card;
 pub mod pss;
 pub mod rand;

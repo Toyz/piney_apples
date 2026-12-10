@@ -156,7 +156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         frames.push_back(es.step(&pad, &mut rand));
         for r in es.take_requests() {
             match r {
-                Request::Pcm(v) => samples += v.len() / 2,
+                Request::Pcm(v) => samples += v.samples().len() / 2,
                 r => other.push((es.stream().steps(), r)),
             }
         }

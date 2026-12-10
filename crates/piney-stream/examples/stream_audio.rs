@@ -49,7 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         frames += 1;
         for r in s.take_requests() {
             match r {
-                Request::Pcm(p) => pcm.extend(p),
+                Request::Pcm(p) => pcm.extend_from_slice(p.samples()),
                 r => {
                     let k = format!("{r:?}");
                     *other.entry(k.split(['(', ' ', '{']).next().unwrap_or("").to_string()).or_default() += 1;

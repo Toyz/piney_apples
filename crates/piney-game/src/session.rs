@@ -1527,6 +1527,25 @@ pub struct SessionState {
 }
 
 impl SessionState {
+    /// The picture of the movie the title is playing, if it plays one.
+    pub fn movie_frame(&self) -> Option<&Frame> {
+        match &self.stage {
+            Stage::Title(t) => t.movie.as_ref().map(Playing::frame),
+            _ => None,
+        }
+    }
+
+    /// For the save states' tests: the title's movie a frame nearer its
+    /// next picture, or a frame further from it.
+    #[cfg(test)]
+    pub(crate) fn perturb_movie(&mut self) {
+        if let Stage::Title(t) = &mut self.stage
+            && let Some(m) = t.movie.as_mut()
+        {
+            m.at_mut().perturb();
+        }
+    }
+
     /// `ccSys.count`: the frames since power-on.
     #[cfg(test)]
     pub fn sys_frames(&self) -> u32 {
@@ -4282,7 +4301,7 @@ mod tests {
         let mut run = st::Run::new(Box::new(s), None);
         let fresh =
             || st::Run::new(Box::new(crate::start::session(iso.clone(), st::archive_of(&iso), None, 3).unwrap()), None);
-        st::round_trip("battle", &mut run, &st::walker, 30, 240, st::rand, &st::Fresh { iso: &iso, make: &fresh });
+        st::round_trip("battle", &mut run, &st::walker, (30, 240), st::RAND, &st::Fresh { iso: &iso, make: &fresh });
     }
 
     /// Kite walked up to `near` of event 3's east portal (28600, 24600)
