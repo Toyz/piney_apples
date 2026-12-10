@@ -30,10 +30,21 @@ for lib in libxkbcommon.so.0 libxkbcommon-x11.so.0 libxcb-xkb.so.1; do
   install -Dm644 "/usr/share/doc/$pkg/copyright" "$app/usr/share/licenses/$pkg/copyright"
 done
 patchelf --set-rpath '$ORIGIN/../lib' "$app/usr/bin/piney-apples"
-# Every library the AppDir holds is the one the program loads.
+# A RUNPATH serves only its own object's needs: the X11 half finds
+# libxkbcommon and libxcb-xkb beside itself through its own.
 for lib in libxkbcommon.so.0 libxkbcommon-x11.so.0 libxcb-xkb.so.1; do
-  ldd "$app/usr/bin/piney-apples" | grep -Eq "$lib => $app/usr/(bin/\.\./)?lib/$lib" ||
-    { echo "build.sh: $lib is not loaded from the AppDir" >&2; exit 1; }
+  patchelf --set-rpath '$ORIGIN' "$app/usr/lib/$lib"
+done
+# Every library the AppDir holds is the one the program loads (paths compared
+# resolved: ldd prints $ORIGIN's as the loader made it).
+loaded=$(ldd "$app/usr/bin/piney-apples")
+for lib in libxkbcommon.so.0 libxkbcommon-x11.so.0 libxcb-xkb.so.1; do
+  got=$(awk -v l="$lib" '$1 == l {print $3}' <<<"$loaded")
+  if [ -z "$got" ] || [ "$(readlink -f "$got")" != "$(readlink -f "$app/usr/lib/$lib")" ]; then
+    echo "build.sh: $lib is not loaded from the AppDir:" >&2
+    echo "$loaded" >&2
+    exit 1
+  fi
 done
 install -Dm644 "$here/piney-apples.desktop" "$app/piney-apples.desktop"
 install -Dm644 "$here/piney-apples.desktop" "$app/usr/share/applications/piney-apples.desktop"
