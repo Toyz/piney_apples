@@ -6798,17 +6798,16 @@ mod tests {
         let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
         scene.change_scene(2, scene.town, 33, 0, 0, 0, &mut state.save);
         assert_eq!(scene.area_prev, 0, "from the town");
+        // The town before stored the party as built (`ccStoreSpcCondition`
+        // as it is left); the dungeon's set-up restores it.
+        let mut carry = Carry { scene, world_man: wm, ..Carry::with_state(volume_of(&iso), state) };
+        carry.gcmn.spcs.store_as_built(&carry.state.save);
         let mut a = AreaMode::enter(
             &iso,
             &archive,
-            piney_world::World::enter(
-                &mut Iso::open(&iso).unwrap(),
-                archive.clone(),
-                Carry { scene, world_man: wm, ..Carry::with_state(volume_of(&iso), state) },
-                Arrival::default(),
-            )
-            .map_err(|(e, _)| e)
-            .unwrap(),
+            piney_world::World::enter(&mut Iso::open(&iso).unwrap(), archive.clone(), carry, Arrival::default())
+                .map_err(|(e, _)| e)
+                .unwrap(),
             None,
         )
         .unwrap();
