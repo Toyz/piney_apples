@@ -283,7 +283,7 @@ impl Session {
     fn tell_scene(&mut self, save: &SaveData) {
         use piney_events::{Event as E, Floor};
         use piney_world::area::kind;
-        let s = self.scene;
+        let s = self.scene();
         let floor = (s.area == kind::DUNGEON)
             .then(|| Floor { dungeon: s.dungeon.clamp(0, 255) as u8, floor: s.floor.clamp(0, 255) as u8 });
         let e = match floor {
@@ -301,7 +301,7 @@ impl Session {
     fn place(&self, save: &SaveData) -> piney_events::Place {
         use piney_events::Place;
         use piney_world::area::kind;
-        let s = &self.scene;
+        let s = self.scene();
         let story = || Place::Story(s.field.clamp(0, i32::from(u16::MAX)) as u16);
         if s.area == kind::TOWN {
             return piney_data::world::Town::from_index(s.town).map_or_else(story, Place::Town);
@@ -309,8 +309,9 @@ impl Session {
         let tables = piney_data::area::AreaTables::of(self.volume);
         let info = (s.field > 0).then(|| tables.event_area_info(s.field, piney_data::area::flag71(save))).flatten();
         let server = piney_data::world::Server::from_index(info.map_or(s.server, |i| i.server));
-        match (server, self.world_man) {
-            (Some(server), Some(wm))
+        let wm = self.world_man();
+        match server {
+            Some(server)
                 if matches!(s.area, kind::FIELD | kind::DUNGEON)
                     && wm.event == s.field.max(0)
                     && wm.words.iter().all(|&w| w >= 0) =>
@@ -810,7 +811,7 @@ impl Session {
         if !matches!(self.stage, Stage::Area(_)) {
             return "gate works in The World (a town, field or dungeon)".into();
         }
-        let server = piney_data::world::Server::from_index(self.scene.server);
+        let server = piney_data::world::Server::from_index(self.scene().server);
         let Some(codex) = self.codex() else { return "gate: no tables".into() };
         let Some(words) = codex.keywords.parse_address(text) else {
             return "gate A B C: three keywords, A B C in order (the launcher's Database lists them)".into();
@@ -916,6 +917,14 @@ impl Session {
         match &self.stage {
             Stage::Area(a) => a.world().scene(),
             _ => self.carry.scene,
+        }
+    }
+
+    /// `WORLD_MAN`: the World's while one runs, else the carry's.
+    fn world_man(&self) -> piney_world::area::WorldMan {
+        match &self.stage {
+            Stage::Area(a) => *a.world().world_man(),
+            _ => self.carry.world_man,
         }
     }
 
