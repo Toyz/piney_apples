@@ -508,6 +508,10 @@ mod tests {
 
     #[test]
     fn a_number_rises_and_fades() {
+        if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         // A view straight down the y axis: the point's screen position is
         // fixed, so only the rise and the fade move it.
         let m = [[ONE, 0, 0, 0], [0, 0, 0, ONE], [0, ONE, 0, 0], [0x44f0_0000, 0x4500_0000, ONE, 0]];

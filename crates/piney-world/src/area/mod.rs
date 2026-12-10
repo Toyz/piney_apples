@@ -355,6 +355,10 @@ mod tests {
     #[test]
     fn init_keeps_the_start_and_sets_the_hack_flag() {
         use piney_data::store::Table;
+        if !piney_data::store::has_tables(piney_data::volume::Volume::Inf) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let t = piney_data::area::AreaTables::of(piney_data::volume::Volume::Inf);
         let (code, _) = piney_data::area::world_man_init(t, 1000, 0, false);
         let code = code.expect("an area");

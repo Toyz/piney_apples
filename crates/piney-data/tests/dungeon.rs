@@ -73,6 +73,10 @@ fn random_dungeons_from_the_disc() {
 
 #[test]
 fn first_story_dungeon() {
+    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     // Needs no disc: the layout is all table.
     let s = dungeon::story(inf(), 14, 0).unwrap();
     assert_eq!(s.edit.name, "D0001_room");

@@ -83,6 +83,10 @@ pub(super) fn convert_chosen(s: &mut Session, pad: &mut Pad) -> SaveData {
 /// `newGameFlag` 2. Its extension is the title's new game's.
 #[test]
 fn convert_carries_infection_s_clear_data_into_mutation() {
+    if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     for with_mutation_save in [false, true] {
         let dir = empty_card();
         let mut cleared = SaveState::fresh().save;
@@ -135,6 +139,10 @@ fn convert_carries_infection_s_clear_data_into_mutation() {
 /// (clear flag 2, then 3) is taken, and event 200, then 300, is done.
 #[test]
 fn outbreak_and_quarantine_convert_the_part_before() {
+    if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     for (volume, prev) in [(Volume::Out, Volume::Mut), (Volume::Qua, Volume::Out)] {
         let dir = empty_card();
         let mut cleared = SaveState::fresh().save;

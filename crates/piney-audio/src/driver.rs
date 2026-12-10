@@ -1501,6 +1501,10 @@ mod tests {
     /// past Infection's size, and the town loads no bank.
     #[test]
     fn town_06_has_no_bank() {
+        if !piney_data::store::has_tables(Volume::Qua) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let t = piney_data::sound::tables_of(Volume::Qua);
         assert_eq!(t.town.load.len(), 12);
         for crisis in [false, true] {
@@ -1515,6 +1519,10 @@ mod tests {
     /// has 126 rows; an empty row never reads its volumes.)
     #[test]
     fn field_126_has_no_bank() {
+        if !piney_data::store::has_tables(Volume::Qua) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let t = piney_data::sound::tables_of(Volume::Qua);
         assert_eq!((t.event.load.len(), t.event.vol.len()), (127, 126));
         assert!(!t.event.load[126].is_used());
@@ -1543,6 +1551,10 @@ mod tests {
     /// sends nothing.
     #[test]
     fn the_output_mode_goes_out_at_the_next_sd_command() {
+        if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let mut d = Driver::new();
         let mut out = Vec::new();
         d.set_output_mode(1);
@@ -1563,6 +1575,10 @@ mod tests {
     /// once its fade ends.
     #[test]
     fn a_sound_fade_out_fades_before_it_stops() {
+        if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let mut d = Driver::new();
         d.sq_num = 2;
         for t in &mut d.sqtbl {
@@ -1601,6 +1617,10 @@ mod tests {
     /// 2 ends the control.
     #[test]
     fn the_gate_hack_silences_the_music_and_a_cancel_brings_it_back() {
+        if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let mut d = Driver::new();
         d.sq_num = 3;
         for t in &mut d.sqtbl {

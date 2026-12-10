@@ -83,6 +83,10 @@ fn element_counts(level: i32) -> Vec<i16> {
 /// none did.
 #[test]
 fn a_level_three_or_four_tornado_hits_on_its_elements_counts() {
+    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     hits_on(243, &element_counts(3));
     hits_on(244, &element_counts(4));
 }

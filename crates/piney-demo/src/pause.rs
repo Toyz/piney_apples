@@ -206,6 +206,10 @@ mod tests {
     /// `MakePacketStr`: Infection's START line misspelt, fixed from Mutation.
     #[test]
     fn the_texts_are_each_volume_s() {
+        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         for v in [Volume::Inf, Volume::Mut, Volume::Out, Volume::Qua] {
             let t = piney_data::tables::game::of(v).pause_texts;
             let want = if v == Volume::Inf { "START button: Retun to game" } else { "START button: Return to game" };

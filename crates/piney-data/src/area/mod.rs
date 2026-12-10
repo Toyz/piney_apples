@@ -665,8 +665,9 @@ mod tests {
     use crate::iso::Iso;
     use std::path::PathBuf;
 
+    /// Infection's tables; none without the four volumes' tables (CI).
     fn tables() -> Option<AreaTables> {
-        Some(AreaTables::of(Volume::Inf).clone())
+        Volume::ALL.into_iter().all(crate::store::has_tables).then(|| AreaTables::of(Volume::Inf).clone())
     }
 
     /// Infection's addresses, for the check against the executable.
@@ -745,6 +746,10 @@ mod tests {
     /// areas 71 and 47 have substitutes.
     #[test]
     fn the_four_volumes() {
+        if !Volume::ALL.into_iter().all(crate::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         for v in Volume::ALL {
             let t = AreaTables::of(v);
             assert_eq!(t.volume, v.number());
@@ -762,6 +767,10 @@ mod tests {
     /// from volume 3 on.
     #[test]
     fn mutation_lookups() {
+        if !Volume::ALL.into_iter().all(crate::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         assert_eq!(AreaTables::of(Volume::Inf).search(), 126);
         let t = AreaTables::of(Volume::Mut);
         assert_eq!(t.search(), 127);
@@ -779,6 +788,10 @@ mod tests {
     /// on every volume, so `GO(1)` reaches its switch for them.
     #[test]
     fn numbered_story_maps_have_model_1() {
+        if !Volume::ALL.into_iter().all(crate::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         for v in Volume::ALL {
             let t = AreaTables::of(v);
             let models: Vec<i32> = (1..=13).map(|n| t.event_area_info(n, false).map_or(-1, |e| e.model)).collect();
@@ -791,6 +804,10 @@ mod tests {
     /// story area nor a lake.
     #[test]
     fn world_man_init_picks_a_plain_field() {
+        if !Volume::ALL.into_iter().all(crate::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         for v in Volume::ALL {
             let t = AreaTables::of(v);
             let rows: Vec<usize> =

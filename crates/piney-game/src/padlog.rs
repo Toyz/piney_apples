@@ -165,6 +165,10 @@ mod tests {
     /// commands in their places, and the card beside the log.
     #[test]
     fn a_kept_run_reads_back() {
+        if !piney_data::store::has_tables(piney_data::volume::Volume::Inf) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let dir =
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../target/padlog-test-{}", std::process::id()));
         let card = dir.join("card");
@@ -191,6 +195,10 @@ mod tests {
     /// which held the game's start for as long as reading them took.
     #[test]
     fn only_the_saves_are_kept() {
+        if !piney_data::store::has_tables(piney_data::volume::Volume::Mut) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let dir =
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../target/padlog-keep-{}", std::process::id()));
         let card = dir.join("card");

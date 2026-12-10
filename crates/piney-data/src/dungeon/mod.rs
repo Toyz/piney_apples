@@ -1028,6 +1028,10 @@ mod tests {
 
     #[test]
     fn tables_hang_together() {
+        if !crate::volume::Volume::ALL.into_iter().all(crate::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         // Every row count and exit mask the generator relies on.
         for set in &inf().rooms {
             for t in set {
@@ -1048,6 +1052,10 @@ mod tests {
 
     #[test]
     fn dungeon_types() {
+        if !crate::volume::Volume::ALL.into_iter().all(crate::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let t = &inf().types;
         assert_eq!(t.types(4, 0, 0, false), [8, 2]);
         assert_eq!(t.types(7, 0, 0, true), [0, 0]);

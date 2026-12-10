@@ -205,6 +205,10 @@ mod tests {
     /// never his Healing Potions) for half, then buys his kit back.
     #[test]
     fn a_member_sells_past_twenty_then_buys_his_kit() {
+        if !piney_data::store::has_tables(Volume::Inf) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let v = Volume::Inf;
         let kit: Vec<ItemList> =
             battle::of(v).spc_default_items[ORCA].iter().copied().filter(|e| e.category >= 0).collect();
@@ -236,6 +240,10 @@ mod tests {
     /// Without both address bits nothing changes.
     #[test]
     fn an_unknown_member_keeps_his_list() {
+        if !piney_data::store::has_tables(Volume::Inf) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let mut save = save_with(&[]);
         save.set_i32(offset::PARTY_MEMBER_CALL, 0);
         let before = save.clone();
@@ -247,6 +255,10 @@ mod tests {
     /// on an odd draw its last slot the town's pick near Kite's blades.
     #[test]
     fn an_npc_restocks_and_picks() {
+        if !piney_data::store::has_tables(Volume::Inf) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let v = Volume::Inf;
         let t = newgame::of(v);
         let mut save = SaveData::default();
@@ -278,6 +290,10 @@ mod tests {
     /// save's extension) take their kit; the trade lists run through.
     #[test]
     fn every_volume_restocks() {
+        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         for v in Volume::ALL {
             let rows = battle::of(v).spc_default_items;
             let mut save = SaveData::default();

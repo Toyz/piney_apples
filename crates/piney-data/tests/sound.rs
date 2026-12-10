@@ -326,6 +326,10 @@ fn check_volume(volume: Volume, path: PathBuf, lines: &[Vec<String>], counts: [u
 
 #[test]
 fn tables_hang_together() {
+    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     // Every jukebox row names a used loading row whose bank has the
     // sequence the game plays, and NO is its index.
     let snd = iso_path().map(|p| SndData::read(&mut Iso::open(p).unwrap()).unwrap());

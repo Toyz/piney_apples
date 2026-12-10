@@ -258,6 +258,10 @@ mod tests {
 
     #[test]
     fn mac_anu_npcs() {
+        if !piney_data::store::has_tables(Volume::Inf) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let rows = NpcRow::all(Volume::Inf).unwrap();
         assert_eq!(rows.len(), 175);
         let shops: Vec<(&str, &str, Option<EntryFunc>)> =

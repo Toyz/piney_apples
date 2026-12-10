@@ -172,6 +172,10 @@ const IDOL_TEXT: std::ops::Range<usize> = offset::TIME_IDOL_RANK_STR..offset::TI
 /// every byte but Init's text, which `tools/test_save_init_rs.py` checks.
 #[test]
 fn boot_save_is_the_game_s() {
+    if iso_path().is_none() {
+        eprintln!("no Infection image; skipped");
+        return;
+    }
     let mut want = SaveData::new();
     apply(&mut want, &fixture().init);
     let mut got = boot_save();

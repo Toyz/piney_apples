@@ -454,6 +454,10 @@ mod tests {
     /// `anmNum` 0), so every object the loader skips is one no class makes.
     #[test]
     fn every_built_object_row_names_an_animation() {
+        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         for v in Volume::ALL {
             for t in statics::of(v).1 {
                 for (row, r) in t.rows.iter().enumerate() {

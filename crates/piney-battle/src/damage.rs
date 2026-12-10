@@ -906,6 +906,10 @@ mod tests {
 
     #[test]
     fn an_area_skill_at_a_downed_foe_hits_those_around_it_from_mutation_on() {
+        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         assert_eq!(around_a_downed_target(Volume::Inf), 0);
         assert_eq!(around_a_downed_target(Volume::Mut), 1);
     }
@@ -929,6 +933,10 @@ mod tests {
     /// the defence is below the table's, it no longer guards.
     #[test]
     fn exdefense_bars_a_kind_while_its_defence_holds() {
+        if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         assert_eq!(sure_hit(176, 245, elm::M_DEF, 0), 0);
         assert!(sure_hit(176, 1, elm::M_DEF, 0) > 0);
         assert!(sure_hit(176, 245, elm::M_DEF, 1) > 0);
@@ -939,6 +947,10 @@ mod tests {
 
     #[test]
     fn an_area_skill_takes_in_every_foe_type_from_outbreak_on() {
+        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         assert_eq!(taken_in(Volume::Mut), 1);
         assert_eq!(taken_in(Volume::Out), 2);
         assert_eq!(taken_in(Volume::Qua), 2);

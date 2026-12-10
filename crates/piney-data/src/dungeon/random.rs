@@ -694,6 +694,10 @@ mod tests {
 
     #[test]
     fn fixed_seeds() {
+        if !crate::volume::Volume::ALL.into_iter().all(crate::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let (rng, levels, statue, shape) = run(params(12345, 1, 3, 7));
         assert_eq!((rng.seed, rng.count, levels), (1_317_830_364, 1999, 3));
         assert_eq!(statue, Some((2, 7)));
@@ -707,6 +711,10 @@ mod tests {
 
     #[test]
     fn word_131_and_restarts() {
+        if !crate::volume::Volume::ALL.into_iter().all(crate::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let (rng, levels, statue, shape) = run(Params { word_a: FOUR_FLOORS_WORD, ..params(0x0123_4567, 1, 2, 5) });
         assert_eq!((rng.seed, rng.count, levels), (3_887_392_981, 1954, 4));
         assert_eq!(statue, Some((3, 3)));
@@ -731,6 +739,10 @@ mod tests {
 
     #[test]
     fn bad_type() {
+        if !crate::volume::Volume::ALL.into_iter().all(crate::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         assert_eq!(generate(inf(), &params(1, 10, 2, 5), &|_: &str| [0; 8]).unwrap_err(), GenerateError::Type(10));
     }
 }

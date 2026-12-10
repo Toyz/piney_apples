@@ -2144,6 +2144,10 @@ mod tests {
     /// to 0.
     #[test]
     fn a_data_bug_is_not_beaten_by_damage() {
+        if !piney_data::store::has_tables(piney_data::volume::Volume::Inf) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let t = Tables::of(piney_data::volume::Volume::Inf);
         let (bug, hp, shown) = hits_on(&t, 115, 40);
         assert_ne!(bug.spc_char.enemy_flags & chara::enemy_flag::VIRUS, 0);
@@ -2246,6 +2250,10 @@ mod tests {
     #[test]
     fn drained_forms_by_volume() {
         use piney_data::volume::Volume;
+        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         for vol in [Volume::Inf, Volume::Mut, Volume::Out, Volume::Qua] {
             let t = Tables::of(vol);
             let ids = 0..t.enemies.len() as i32;

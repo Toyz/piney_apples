@@ -3506,6 +3506,10 @@ mod tests {
     /// to the striker, whose effect it ended in the struck one's place.
     #[test]
     fn a_blow_on_another_foe_clears_that_foe() {
+        if !piney_data::store::has_tables(piney_data::volume::Volume::Inf) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let t = Tables::of(piney_data::volume::Volume::Inf);
         let mut scene = Scene::default();
         for _ in 0..2 {

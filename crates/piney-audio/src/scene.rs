@@ -232,6 +232,10 @@ mod tests {
     /// the camera's distance from y 0.
     #[test]
     fn the_canals() {
+        if !piney_data::store::has_tables(Volume::Inf) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let t = piney_data::sound::tables_of(Volume::Inf);
         let mut d = driver(1);
         let mut out = Vec::new();
@@ -262,6 +266,10 @@ mod tests {
     /// church, then the church's own inside.
     #[test]
     fn the_church() {
+        if !piney_data::store::has_tables(Volume::Inf) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let t = piney_data::sound::tables_of(Volume::Inf);
         let mut d = driver(2);
         let at = |y, block| SceneInput { camera: cam(0.0, y), block, ..SceneInput::default() };
@@ -287,6 +295,10 @@ mod tests {
     /// Dun Loireag's breeder: within 1000 the tune in, beyond 1200 out.
     #[test]
     fn the_breeder() {
+        if !piney_data::store::has_tables(Volume::Inf) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let t = piney_data::sound::tables_of(Volume::Inf);
         let mut d = driver(3);
         let breeder = Some([f(1000.0), f(1000.0), 0, f(1.0)]);

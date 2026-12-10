@@ -56,6 +56,10 @@ fn words(cmds: &[Command]) -> Vec<String> {
 /// path of `ccPgBgmInit` (the race's start) sets it. Infection's ignore it.
 #[test]
 fn the_race_holds_channel_0_as_the_game_does() {
+    if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     let mut n = 0;
     for line in include_str!("voice_hold_fixture.txt").lines().filter(|l| !l.starts_with('#')) {
         let (head, want) = line.split_once(" |").unwrap();
@@ -95,6 +99,10 @@ fn the_race_holds_channel_0_as_the_game_does() {
 
 #[test]
 fn the_driver_asks_what_the_game_asks() {
+    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     let mut iso = iso_path().map(|p| Iso::open(p).unwrap());
     let (mut rows, mut elsewhere, mut other, mut field) = (0, 0, 0, 0);
     let mut spoken = 0;
@@ -192,6 +200,10 @@ fn the_driver_asks_what_the_game_asks() {
 /// after it (Repth, 150) plays. The port used to keep Orca's word queued.
 #[test]
 fn a_word_outside_its_table_does_not_stick() {
+    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     let mut d = Driver::new();
     d.voice_english = true;
     let mut out = Vec::new();
@@ -467,6 +479,10 @@ fn every_mutation_field_line_is_in_its_file() {
 #[test]
 fn mutation_mia_speaks_from_miae_once_talked_to() {
     use piney_data::volume::Volume;
+    if !piney_data::store::has_tables(Volume::Mut) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     let voice = piney_data::tables::voice::of(Volume::Mut);
     let tables = piney_data::sound::tables_of(Volume::Mut);
     let heard = |english: bool, talk: i8, group: i32, msg: i32| {

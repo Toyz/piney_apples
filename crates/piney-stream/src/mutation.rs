@@ -835,6 +835,10 @@ mod tests {
     /// frame), block 1 streams one every other frame (2048 / 4096).
     #[test]
     fn str1070_bursts_then_streams() {
+        if !piney_data::store::has_tables(piney_data::volume::Volume::Mut) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let t = Tables1070::read(piney_data::volume::Volume::Mut);
         if t.params.len() != 7 {
             return;

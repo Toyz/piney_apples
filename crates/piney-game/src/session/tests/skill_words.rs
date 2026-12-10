@@ -36,6 +36,10 @@ fn word(vol: Volume, v: &piney_data::tables::voice::Voice, ty: i32, c: i16, sid:
 /// and Quarantine give all three their files.
 #[test]
 fn every_party_characters_skill_words() {
+    if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     for vol in [Volume::Inf, Volume::Mut, Volume::Out, Volume::Qua] {
         let v = piney_data::tables::voice::of(vol);
         let t = piney_battle::tables::Tables::of(vol);

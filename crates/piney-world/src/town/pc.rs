@@ -1619,6 +1619,10 @@ mod tests {
     /// fifty only once their events are done.
     #[test]
     fn mutations_pool() {
+        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let t = Tables::of(Volume::Mut);
         assert_eq!(t.walk_extra_rows, [180, 181, 183, 182, 120, 121]);
         let none = Pool::with(&t, 4, |_| false);
@@ -1643,6 +1647,10 @@ mod tests {
     /// stage 5.
     #[test]
     fn search_marks() {
+        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let t = Tables::of(Volume::Mut);
         assert_eq!(t.search_marks.len(), 12);
         assert_eq!(t.search_marks[165 - 159].as_ref().map(|m| m[0]), Some([9, 8, 9, 8]));

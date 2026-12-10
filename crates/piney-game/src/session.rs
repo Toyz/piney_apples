@@ -2536,6 +2536,10 @@ mod tests {
     #[test]
     fn load_from_the_card() {
         use piney_desktop::savesys::{INDEX_SIZE, LOAD_DONE, LOAD_QUESTION, LOAD_SELECT};
+        if !piney_data::store::has_tables(piney_data::volume::Volume::Inf) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let dir = empty_card();
         let mut card = FilesCard::slot1(piney_data::volume::Volume::Inf, &dir);
         assert!(card.make_dir(0));

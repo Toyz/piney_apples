@@ -230,6 +230,10 @@ mod tests {
     /// Threads that ask for one group at once all get the one read.
     #[test]
     fn a_group_is_read_once() {
+        if !crate::store::has_tables(Volume::Mut) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let barrier = std::sync::Barrier::new(8);
         let got: Vec<usize> = std::thread::scope(|s| {
             let asks: Vec<_> = (0..8)
@@ -288,6 +292,10 @@ mod tests {
     /// The shared values are a volume's own, read once.
     #[test]
     fn shared_is_a_volumes_values() {
+        if !Volume::ALL.into_iter().all(crate::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let shared = crate::field::Tables::shared();
         assert!(Volume::ALL.into_iter().any(|v| std::ptr::eq(shared, crate::field::Tables::of(v))));
         assert!(std::ptr::eq(shared, crate::field::Tables::shared()));

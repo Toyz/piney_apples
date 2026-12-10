@@ -36,10 +36,11 @@ pub(super) fn lake_areas(server: i32, types: &[u8]) -> Vec<[i32; 3]> {
 }
 
 /// The first word triple for each dungeon type of `types` that makes a
-/// random area on `server` of field type 4 (`lake`) or not.
+/// random area on `server` of field type 4 (`lake`) or not. None without
+/// the disc.
 fn areas_where(server: i32, types: &[u8], lake: bool) -> Vec<[i32; 3]> {
     let iso = crate::check_image("infection");
-    let mut disc = Iso::open(&iso).unwrap();
+    let Ok(mut disc) = Iso::open(&iso) else { return Vec::new() };
     let t = crate::area::area_tables(&mut disc).unwrap();
     let words = |slot: usize| t.words.iter().filter(|w| w.slot == slot).map(|w| w.id).collect::<Vec<_>>();
     let (a, b, c) = (words(0), words(1), words(2));
@@ -217,6 +218,10 @@ pub(super) fn rooms_with_pieces(d: &DungeonArea) -> Vec<(usize, usize)> {
 /// walls or animated objects.
 #[test]
 fn delta_and_theta_rooms_are_dressed() {
+    if !crate::check_image("infection").exists() {
+        eprintln!("skipped: no disc image");
+        return;
+    }
     let mut rooms = 0;
     let mut totals = [0usize; 6];
     for (town, server, types) in [(0, "Δ", [1, 2]), (1, "Θ", [0, 3])] {

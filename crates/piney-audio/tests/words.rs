@@ -61,6 +61,10 @@ fn check(volume: Volume, fixture: &str) {
 
 #[test]
 fn infections_words_are_the_games() {
+    if !piney_data::store::has_tables(Volume::Inf) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     check(Volume::Inf, include_str!("words_fixture_inf.txt"));
 }
 
@@ -68,15 +72,27 @@ fn infections_words_are_the_games() {
 /// name lies past the arrays and is empty.
 #[test]
 fn mutations_words_are_the_games() {
+    if !piney_data::store::has_tables(Volume::Mut) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     check(Volume::Mut, include_str!("words_fixture_mut.txt"));
 }
 
 #[test]
 fn outbreaks_words_are_the_games() {
+    if !piney_data::store::has_tables(Volume::Out) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     check(Volume::Out, include_str!("words_fixture_out.txt"));
 }
 
 #[test]
 fn quarantines_words_are_the_games() {
+    if !piney_data::store::has_tables(Volume::Qua) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     check(Volume::Qua, include_str!("words_fixture_qua.txt"));
 }

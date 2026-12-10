@@ -1405,6 +1405,10 @@ mod tests {
     /// longest gimmick name fits the balloon's 79-character cut.
     #[test]
     fn the_search_lines_put_only_names() {
+        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         for v in [Volume::Mut, Volume::Out, Volume::Qua] {
             let t = RideTables::of(v);
             let s = t.seek.expect("the search's tables");

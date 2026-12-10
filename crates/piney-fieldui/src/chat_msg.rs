@@ -225,6 +225,10 @@ mod tests {
 
     #[test]
     fn a_balloon_lasts_two_seconds_and_fades() {
+        if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let mut c = ChatMsg::new();
         c.open(5, b"Hi!", &fonts(), &Names::default());
         assert_eq!(c.slots[0].cf, CHAT_FRAMES);
@@ -240,6 +244,10 @@ mod tests {
 
     #[test]
     fn overlapping_balloons_stack() {
+        if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let mut c = ChatMsg::new();
         c.open(1, b"one", &fonts(), &Names::default());
         c.open(2, b"two", &fonts(), &Names::default());

@@ -48,6 +48,10 @@ const RANDOM: Params =
 
 #[test]
 fn the_first_story_area() {
+    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     // Bursting Passed Over Aqua Field: event 14, field type 10.
     let p = Params { seed: 1_420_855, field_type: 10, weather: 0, ground: 1, object: 1, event: 14, ..RANDOM };
     let f = field::generate(inf(), &p).unwrap();
@@ -94,6 +98,10 @@ const BG_P1: Light =
 
 #[test]
 fn the_first_story_area_drawn() {
+    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     let p = Params { seed: 1_420_855, field_type: 10, weather: 0, ground: 1, object: 1, event: 14, ..RANDOM };
     let f = field::generate(inf(), &p).unwrap();
     assert_eq!(fnv(&f.vertex_normals().concat()), 0x9cf0_6dd8_2905_da3d);
@@ -132,6 +140,10 @@ fn the_first_story_area_drawn() {
 
 #[test]
 fn random_fields() {
+    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     let f = field::generate(inf(), &RANDOM).unwrap();
     assert_eq!((f.hills.len(), f.objects.len(), f.covers.len()), (9, 69, 1562));
     assert_eq!(kinds(&f), [1, 10, 30, 11, 17, 0]);
@@ -164,6 +176,10 @@ fn random_fields() {
 
 #[test]
 fn inputs_out_of_range() {
+    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     let p = Params { field_type: 11, ..RANDOM };
     assert_eq!(field::generate(inf(), &p).unwrap_err(), field::GenerateError::FieldType(11));
     let p = Params { ground: 3, ..RANDOM };
@@ -172,6 +188,10 @@ fn inputs_out_of_range() {
 
 #[test]
 fn counts_and_draws() {
+    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     // Type 7 halves key and tree objects and thirds base ones; type 1 has a
     // sixth of the trees; `object` takes 80% or 90%, truncated.
     let c = |ft, kind, obj| inf().count(ft, kind, obj);
@@ -205,6 +225,10 @@ fn data_bin() -> Option<Archive> {
 /// Infection's tables make.
 #[test]
 fn later_volumes_differ_only_in_the_square_root() {
+    if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     let plain = |v: Volume| {
         let t = field::tables_of(v);
         let s = format!("{t:?}").replacen(&format!("volume: {},", t.volume), "volume: 1,", 1);
@@ -347,6 +371,10 @@ fn a_field_scene_from_the_disc() {
 
 #[test]
 fn lit_clumps() {
+    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     // Field type 8 names two rock clumps twice in its sub table; lake fields
     // light their lake pieces too.
     let lit = inf().lit_clumps(8);
