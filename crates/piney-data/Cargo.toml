@@ -10,8 +10,8 @@ publish.workspace = true
 flate2.workspace = true
 glam.workspace = true
 zstd = "0.14"
-# The ids piney-events writes into its journal (the volume, a server, a town).
-serde = { version = "1.0.229", features = ["derive"], optional = true }
+serde.workspace = true
+postcard.workspace = true
 
 [lints]
 workspace = true

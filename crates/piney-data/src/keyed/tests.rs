@@ -1,0 +1,150 @@
+use super::*;
+
+/// Disc data for the tests: the square of its key, counted as built.
+#[derive(Debug)]
+struct Square(u64);
+
+thread_local! {
+    static BUILT: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+impl Disc for Square {
+    type Key = u64;
+
+    fn build(key: &u64, _: &Source<'_>) -> Result<Square> {
+        BUILT.with(|b| b.set(b.get() + 1));
+        if *key == 13 {
+            return Err(Error::NotFound("13".into()));
+        }
+        Ok(Square(key * key))
+    }
+}
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+struct Row(u8);
+
+static ROWS: [Row; 3] = [Row(1), Row(2), Row(3)];
+
+impl Static for Row {
+    fn all() -> Vec<&'static Row> {
+        ROWS.iter().collect()
+    }
+}
+
+/// A state as the tests write it: disc data twice over, a shared value of
+/// the game's holding disc data, a def and a long array.
+#[derive(Serialize, Deserialize)]
+struct State {
+    a: Keyed<Square>,
+    b: Keyed<Square>,
+    c: Keyed<Square>,
+    shared: Vec<Shared<(u32, Keyed<Square>)>>,
+    #[serde(with = "fixed")]
+    row: &'static Row,
+    #[serde(with = "fixed_opt")]
+    none: Option<&'static Row>,
+    #[serde(with = "array")]
+    long: [u16; 40],
+}
+
+fn sq(k: &Keyed<Square>) -> u64 {
+    let s: &Square = k;
+    s.0
+}
+
+fn archive() -> Arc<Archive> {
+    Arc::new(Archive::new(Vec::new()).unwrap())
+}
+
+fn state(archive: &Archive) -> State {
+    let from = Source::new(archive, Volume::Inf);
+    let a = Keyed::<Square>::build(7, &from).unwrap();
+    let c = Keyed::<Square>::build(7, &from).unwrap();
+    let one = Shared::new((5, a.clone()));
+    State {
+        b: a.clone(),
+        a,
+        c,
+        shared: vec![one.clone(), one, Shared::new((6, Keyed::build(3, &from).unwrap()))],
+        row: &ROWS[2],
+        none: None,
+        long: std::array::from_fn(|i| i as u16 * 3),
+    }
+}
+
+fn put(s: &State) -> Vec<u8> {
+    write(s, Volume::Inf).unwrap()
+}
+
+fn get(archive: Arc<Archive>, bytes: &[u8]) -> std::result::Result<State, String> {
+    read(bytes, archive, Volume::Inf, None)
+}
+
+/// Read back, each value is the one written, built again from its key, and
+/// what was one value is one again while two equal ones stay two.
+#[test]
+fn a_state_reads_back_shared_as_it_was() {
+    let archive = archive();
+    let bytes = put(&state(&archive));
+    BUILT.with(|b| b.set(0));
+    let s = get(archive, &bytes).unwrap();
+    assert_eq!(BUILT.with(std::cell::Cell::get), 3, "7 twice and 3, each built once");
+    assert_eq!((sq(&s.a), sq(&s.c), *s.a.key()), (49, 49, 7));
+    assert!(Keyed::ptr_eq(&s.a, &s.b));
+    assert!(!Keyed::ptr_eq(&s.a, &s.c));
+    assert!(Shared::ptr_eq(&s.shared[0], &s.shared[1]));
+    let (five, first) = &*s.shared[0];
+    assert!(*five == 5 && Keyed::ptr_eq(first, &s.a));
+    let (six, three) = &*s.shared[2];
+    assert_eq!((*six, sq(three)), (6, 9));
+    assert!(std::ptr::eq(s.row, &ROWS[2]));
+    assert_eq!(s.none, None);
+    assert_eq!(s.long[39], 117);
+}
+
+/// The key is what is written, not the value it built.
+#[test]
+fn disc_data_is_written_as_its_key() {
+    let archive = archive();
+    let from = Source::new(&archive, Volume::Inf);
+    let big = Keyed::<Square>::build(0x0123_4567, &from).unwrap();
+    let bytes = write(&big, Volume::Inf).unwrap();
+    let square = (0x0123_4567u64 * 0x0123_4567).to_le_bytes();
+    assert!(!bytes.windows(4).any(|w| w == &square[..4]));
+    assert_eq!(bytes.len(), 1 + 4, "the tag and the key's varint");
+}
+
+/// A cut short or changed state is an error, never a panic, and a key the
+/// build cannot make again says which.
+#[test]
+fn a_damaged_state_is_an_error() {
+    let archive = archive();
+    let bytes = put(&state(&archive));
+    for n in 0..bytes.len() {
+        assert!(get(archive.clone(), &bytes[..n]).is_err(), "cut at {n}");
+    }
+    for n in 0..bytes.len() {
+        let mut b = bytes.clone();
+        b[n] ^= 0x5a;
+        let _ = get(archive.clone(), &b);
+    }
+    let mut s = state(&archive);
+    s.c = Keyed(Rc::new(Built { key: 13, value: Square(169) }));
+    let e = get(archive.clone(), &put(&s)).err().unwrap();
+    assert!(e.contains("Square 13: not found: 13"), "{e}");
+    let row = put_row(&ROWS[1]);
+    assert_eq!(get_row(&row), Ok(&ROWS[1]));
+    let e = get_row(&[9]).err().unwrap();
+    assert!(e.contains("9: no such one"), "{e}");
+}
+
+#[derive(Serialize, Deserialize)]
+struct OneRow(#[serde(with = "fixed")] &'static Row);
+
+fn put_row(r: &'static Row) -> Vec<u8> {
+    write(&OneRow(r), Volume::Inf).unwrap()
+}
+
+fn get_row(b: &[u8]) -> std::result::Result<&'static Row, String> {
+    read::<OneRow>(b, archive(), Volume::Inf, None).map(|r| r.0)
+}

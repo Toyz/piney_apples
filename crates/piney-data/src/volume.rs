@@ -9,7 +9,7 @@ use std::fmt;
 
 /// One of the four .hack discs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub enum Volume {
     /// .hack//Infection, `SLUS_202.67`.
     #[default]

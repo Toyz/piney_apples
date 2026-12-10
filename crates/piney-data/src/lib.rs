@@ -20,6 +20,7 @@ pub mod exe;
 pub mod field;
 pub mod home;
 pub mod iso;
+pub mod keyed;
 pub mod libm;
 pub mod light;
 pub mod model;

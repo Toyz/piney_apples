@@ -5,7 +5,7 @@
 
 /// A server of The World, by the game's number.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub enum Server {
     Delta,
     Theta,
@@ -25,7 +25,7 @@ impl Server {
 
 /// A root town, by the game's town type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub enum Town {
     MacAnu,
     DunLoireag,
