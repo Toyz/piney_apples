@@ -313,3 +313,85 @@ fn the_sound_restores() {
     assert_ne!(first.iter().map(|p| p.1).collect::<Vec<_>>(), other.iter().map(|p| p.1).collect::<Vec<_>>());
     eprintln!("sound: 300 frames from {at}, {heard} heard, the same samples after a restore");
 }
+
+/// Pages resident, in bytes (Linux; None elsewhere).
+fn resident() -> Option<u64> {
+    let statm = std::fs::read_to_string("/proc/self/statm").ok()?;
+    Some(statm.split_whitespace().nth(1)?.parse::<u64>().ok()? * 4096)
+}
+
+/// What a state costs, at the moments the round trips take one: the time
+/// to take one and to load one (a copy of the slot's, as the window loads
+/// it), and its size, from what ten more of them keep resident. Printed,
+/// not asserted; the size is only right for a run's first moment (freed
+/// memory is used again), so `PINEY_STATE_MOMENT=N` runs moment N alone:
+/// `cargo test -p piney-game a_state_costs -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn a_state_costs() {
+    let Some((iso, archive)) = disc() else { return };
+    let moments: [(&str, Box<dyn Mode>, u64, bool); 4] = [
+        ("town", mode(&iso, &archive, "world", false), 200, false),
+        ("event in the field", story(iso.clone(), archive.clone(), 3), 300, true),
+        ("dungeon", story(iso.clone(), archive.clone(), 4), 300, true),
+        ("desktop", story(iso.clone(), archive.clone(), 10), 900, true),
+    ];
+    let only = std::env::var("PINEY_STATE_MOMENT").ok().and_then(|n| n.parse::<usize>().ok());
+    for (k, (name, m, n, sound)) in moments.into_iter().enumerate() {
+        if only.is_some_and(|o| o != k) {
+            continue;
+        }
+        let audio = sound.then(|| Audio::headless(&iso).unwrap());
+        let mut run = Run::new(m, audio);
+        let _ = run.play(0, n, &walker);
+        let t = std::time::Instant::now();
+        let snap = run.snapshot();
+        let took = t.elapsed();
+        let t = std::time::Instant::now();
+        run.restore(snap.clone());
+        let load = t.elapsed();
+        let before = resident();
+        let kept: Vec<Snapshot> = (0..10).map(|_| run.snapshot()).collect();
+        let size = resident().zip(before).map(|(a, b)| a.saturating_sub(b) / 10);
+        drop(kept);
+        eprintln!(
+            "{name}: a state taken in {:.2} ms, loaded in {:.2} ms, about {} KiB each{}",
+            took.as_secs_f64() * 1e3,
+            load.as_secs_f64() * 1e3,
+            size.map_or("?".into(), |b| (b / 1024).to_string()),
+            if sound { " (with the sound engine)" } else { "" }
+        );
+    }
+}
+
+/// The controls as the window reads them: the button held makes R1 a
+/// save, L1 a load, Left and Right the slot, on the press only, and the
+/// game's pad let go meanwhile; without it R1 is the game's. The keys act
+/// alone, and nothing fires for what was held when the run began.
+#[test]
+fn the_controls_are_the_ports() {
+    let mut c = Controls::new(Config { save: None, load: None, previous: None, next: None, button: Buttons::L3 });
+    let pad = |b: Buttons| Raw { buttons: b, lx: 0, ly: 255, ..Raw::default() };
+    let mut see = |keys: Keys, b: Buttons| {
+        let mut raw = pad(b);
+        let a = c.see(keys, &mut raw);
+        (a, raw)
+    };
+    let none = [false; 4];
+    assert_eq!(see(none, Buttons::L3 | Buttons::R1).0, None, "held from the start");
+    assert_eq!(see(none, Buttons::NONE), (None, pad(Buttons::NONE)));
+    let (a, raw) = see(none, Buttons::L3 | Buttons::R1 | Buttons::CROSS);
+    assert_eq!(a, Some(Action::Save));
+    assert_eq!(raw, Raw::default(), "the pad let go");
+    assert_eq!(see(none, Buttons::L3 | Buttons::R1).0, None, "still held");
+    assert_eq!(see(none, Buttons::L3 | Buttons::LEFT).0, Some(Action::Slot(false)));
+    assert_eq!(see(none, Buttons::L3 | Buttons::RIGHT).0, Some(Action::Slot(true)));
+    assert_eq!(see(none, Buttons::L3 | Buttons::L1).0, Some(Action::Load));
+    assert_eq!(see(none, Buttons::L3 | Buttons::L1).0, None, "still held");
+    let (a, raw) = see(none, Buttons::R1);
+    assert_eq!((a, raw), (None, pad(Buttons::R1)), "R1 alone is the game's");
+    assert_eq!(see([false, true, false, false], Buttons::NONE).0, Some(Action::Load));
+    assert_eq!(see([true, true, false, false], Buttons::NONE).0, Some(Action::Save), "the load key still held");
+    let (_, raw) = see(none, Buttons::L3);
+    assert_eq!(raw.buttons, Buttons::NONE, "the button itself is never the game's");
+}

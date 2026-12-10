@@ -777,7 +777,8 @@ mod tests {
         assert_eq!(section_at(&heads, view, Some(DISPLAY)), Some(Group::Game(Section::Gameplay)));
     }
 
-    /// Fast-forward's rows close Controls, worked as the page works them by
+    /// Fast-forward's rows, then the save states', close Controls, worked as
+    /// the page works fast-forward's by
     /// the pad: Left and Right step the speed and the button, A switches
     /// hold and toggle, A on the key row and then a key puts it there (the
     /// key Cross had: Cross takes Space); the file reads back so.
@@ -787,7 +788,11 @@ mod tests {
             FastForwardButton as Button, FastForwardKey as FfKey, FastForwardMode as Mode, FastForwardSpeed as Speed,
         };
         let rows: Vec<Key> = Section::Controls.settings().map(|s| s.key).collect();
-        assert!(rows.ends_with(&[Mode, Speed, FfKey, Button]), "{rows:?}");
+        let states = [Key::SaveStateKey, Key::LoadStateKey, Key::StateSlotPreviousKey, Key::StateSlotNextKey];
+        assert!(
+            rows.ends_with(&[&[Mode, Speed, FfKey, Button][..], &states, &[Key::StateButton]].concat()),
+            "{rows:?}"
+        );
         for k in [Mode, Speed, Button] {
             assert!(steps(Target::Setting(k)) && !is_key(k), "{k:?} steps by Left and Right");
         }
@@ -797,6 +802,9 @@ mod tests {
         let mut o = crate::options::Options::load(dir.join("settings.toml"));
         let shown = |o: &crate::options::Options, k: Key| k.setting().show(o.get(k));
         assert_eq!([Mode, Speed, FfKey, Button].map(|k| shown(&o, k)), ["Hold", "3x", "Space", "R3"], "the defaults");
+        assert_eq!(states.map(|k| shown(&o, k)), ["F5", "F8", "F6", "F7"], "the save states' keys");
+        assert_eq!(shown(&o, Key::StateButton), "L3");
+        assert!(states.iter().all(|&k| is_key(k)) && steps(Target::Setting(Key::StateButton)));
         // Right, Right on the speed: 4x, then Max; a third stays at Max.
         for want in ["4x", "Max", "Max"] {
             o.change(Speed, Some(true)).unwrap();

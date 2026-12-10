@@ -5,15 +5,30 @@
 //! count, the picture last drawn and the sound engine at the sample it had
 //! reached. Restoring one makes the next frame the one that followed it, so
 //! play goes on frame for frame as it would have. Taking one changes
-//! nothing: the game never sees it.
+//! nothing: the game never sees it. Its controls, like fast-forward's, are
+//! the port's and are taken out of the pad before the game sees it.
 
 use piney_audio::{Audio, AudioState};
+use piney_controls::Keycap;
 use piney_draw::Frame;
-use piney_input::Pad;
 use piney_input::actuator::Actuator;
+use piney_input::{Buttons, Pad, Raw};
 
 use crate::mode::Mode;
 use crate::session::SessionState;
+use crate::settings::{Key, Settings};
+
+/// The slots a run has: 0 to 9.
+pub const SLOTS: usize = 10;
+
+/// How long a save or a load's line stays on the screen.
+pub const NOTICE_FOR: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// A save state's line (`State 3 saved`) at the window's top left, drawn
+/// over the picture by the presenter as fast-forward's mark is.
+pub fn notice(fonts: &piney_desktop::kanji::Fonts, width: u32, height: u32, line: &str) -> Option<piney_gs::Overlay> {
+    crate::fast::band(fonts, width, height, line, false)
+}
 
 /// The running game as a save state holds it.
 #[derive(Clone)]
@@ -81,6 +96,182 @@ impl Live<'_> {
         *self.frame_no = frame_no;
         *self.display_offset = display_offset;
         Ok(picture)
+    }
+}
+
+/// What the controls asked for this frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    Save,
+    Load,
+    /// The slot one on (true) or one back.
+    Slot(bool),
+}
+
+/// The player's save state controls: four keys, and a pad button that,
+/// held, makes R1 save, L1 load and Left and Right choose the slot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Config {
+    pub save: Option<Keycap>,
+    pub load: Option<Keycap>,
+    pub previous: Option<Keycap>,
+    pub next: Option<Keycap>,
+    /// The pad's button for them (none: empty), taken from the game's pad.
+    pub button: Buttons,
+}
+
+impl Config {
+    /// The `state_*` rows of `s`.
+    pub fn of(s: &Settings) -> Config {
+        let button = match s.get(Key::StateButton).as_int() {
+            0x200 => Buttons::L3,
+            0x400 => Buttons::R3,
+            _ => Buttons::NONE,
+        };
+        Config {
+            save: s.get(Key::SaveStateKey).as_key(),
+            load: s.get(Key::LoadStateKey).as_key(),
+            previous: s.get(Key::StateSlotPreviousKey).as_key(),
+            next: s.get(Key::StateSlotNextKey).as_key(),
+            button,
+        }
+    }
+
+    /// Its keys in [`Keys`]' order.
+    pub fn keys(&self) -> [Option<Keycap>; 4] {
+        [self.save, self.load, self.previous, self.next]
+    }
+}
+
+/// Which of [`Config::keys`] are held this frame.
+pub type Keys = [bool; 4];
+
+/// The controls as each frame reads them: an action on a press, not while
+/// held.
+#[derive(Clone, Copy, Debug)]
+pub struct Controls {
+    pub config: Config,
+    was: [bool; 4],
+}
+
+impl Controls {
+    pub fn new(config: Config) -> Controls {
+        Controls { config, was: [true; 4] }
+    }
+
+    /// A frame's controls: the keys held, and the pad as read. While the
+    /// button is held the game's pad is let go (its sticks centred, no
+    /// button), so R1, L1, Left and Right are the states' alone; the
+    /// button itself is always taken out.
+    pub fn see(&mut self, keys: Keys, raw: &mut Raw) -> Option<Action> {
+        let button = self.config.button;
+        let held = !button.is_empty() && raw.buttons.intersects(button);
+        let pad = |b: Buttons| held && raw.buttons.intersects(b);
+        let now = [
+            keys[0] || pad(Buttons::R1),
+            keys[1] || pad(Buttons::L1),
+            keys[2] || pad(Buttons::LEFT),
+            keys[3] || pad(Buttons::RIGHT),
+        ];
+        raw.buttons = raw.buttons & !button;
+        if held {
+            *raw = Raw { analog: raw.analog, ..Raw::default() };
+        }
+        let pressed = |i: usize| now[i] && !self.was[i];
+        let action = [Action::Save, Action::Load, Action::Slot(false), Action::Slot(true)]
+            .into_iter()
+            .enumerate()
+            .find_map(|(i, a)| pressed(i).then_some(a));
+        self.was = now;
+        action
+    }
+}
+
+/// A run's states, one a slot, and the slot chosen. They live as long as
+/// the run: a disc booted empties them.
+pub struct Slots {
+    states: Vec<Option<Snapshot>>,
+    pub chosen: usize,
+}
+
+impl Default for Slots {
+    fn default() -> Slots {
+        Slots { states: vec![None; SLOTS], chosen: 0 }
+    }
+}
+
+impl Slots {
+    /// The slot one on or back, round from 9 to 0.
+    pub fn step(&mut self, on: bool) -> usize {
+        self.chosen = if on { (self.chosen + 1) % SLOTS } else { (self.chosen + SLOTS - 1) % SLOTS };
+        self.chosen
+    }
+
+    pub fn put(&mut self, slot: usize, s: Snapshot) {
+        self.states[slot] = Some(s);
+    }
+
+    pub fn get(&self, slot: usize) -> Option<&Snapshot> {
+        self.states.get(slot)?.as_ref()
+    }
+
+    pub fn is_empty(&self, slot: usize) -> bool {
+        self.get(slot).is_none()
+    }
+}
+
+/// A run with no window's states (`--replay` of a pad log with
+/// `state_save` and `state_load` lines): no motors or sound, the frames
+/// counted by the run.
+#[derive(Default)]
+pub struct Headless {
+    slots: Slots,
+    actuator: Actuator,
+    frame_no: u64,
+    display_offset: (i32, i32),
+}
+
+impl Headless {
+    /// `line` done: a save (Ok(None)) or a load (the picture to draw
+    /// again, Ok(Some)), or why not.
+    pub fn line(
+        &mut self,
+        mode: &mut dyn Mode,
+        pad: &mut Pad,
+        line: &str,
+        picture: Option<&Frame>,
+    ) -> Result<Option<Frame>, String> {
+        let w: Vec<&str> = line.split_whitespace().collect();
+        let slot = console_slot(w.get(1).copied(), self.slots.chosen)?;
+        let mut live = Live {
+            mode,
+            pad,
+            actuator: &mut self.actuator,
+            frame_no: &mut self.frame_no,
+            display_offset: &mut self.display_offset,
+            audio: None,
+        };
+        match w.first().copied() {
+            Some("state_save") => {
+                let s = live.snapshot(picture).ok_or("no game is running")?;
+                self.slots.put(slot, s);
+                Ok(None)
+            }
+            Some("state_load") => {
+                let s = self.slots.get(slot).cloned().ok_or(format!("state {slot} is empty"))?;
+                live.restore(s)
+            }
+            _ => Err(format!("{line}: not a save state's line")),
+        }
+    }
+}
+
+/// A console line's slot: `state_save`, `state_load` or `state_slot` and
+/// an optional slot number (the chosen one without).
+pub fn console_slot(arg: Option<&str>, chosen: usize) -> Result<usize, String> {
+    match arg {
+        None => Ok(chosen),
+        Some(a) => a.parse().ok().filter(|&n| n < SLOTS).ok_or(format!("{a}: want a slot, 0 to {}", SLOTS - 1)),
     }
 }
 

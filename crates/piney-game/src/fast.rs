@@ -215,22 +215,28 @@ const BOX: [u8; 4] = [0x0c, 0x0c, 0x14, 0xc0];
 /// window's top, clear but for the mark in its right corner, drawn over
 /// the picture by the presenter, never into the game's frame.
 pub fn mark(fonts: &Fonts, width: u32, height: u32, speed: Speed) -> Option<Overlay> {
+    band(fonts, width, height, &format!(">> {}", speed.label()), true)
+}
+
+/// A line in a box at the window's top, right or left, on a band clear
+/// but for it (the fast-forward mark, a save state's notice).
+pub fn band(fonts: &Fonts, width: u32, height: u32, line: &str, right: bool) -> Option<Overlay> {
     let scale = (height / 720).max(1);
-    let label = format!(">> {}", speed.label());
     let (w, h) =
-        (text_width(fonts, label.as_bytes(), scale) + 2 * PX_MARGIN * scale, PX_LINE * scale + PX_MARGIN * scale);
+        (text_width(fonts, line.as_bytes(), scale) + 2 * PX_MARGIN * scale, PX_LINE * scale + PX_MARGIN * scale);
     let band = h + 2 * PX_MARGIN * scale;
     if width < w + 2 * PX_MARGIN * scale || height < band {
         return None;
     }
     let mut o = Overlay { width, height: band, rgba: vec![0; (width * band * 4) as usize] };
-    let (x0, y0) = (width - w - 2 * PX_MARGIN * scale, 2 * PX_MARGIN * scale);
+    let x0 = if right { width - w - 2 * PX_MARGIN * scale } else { 2 * PX_MARGIN * scale };
+    let y0 = 2 * PX_MARGIN * scale;
     for y in y0..y0 + h {
         for x in x0..x0 + w {
             put(&mut o, x, y, BOX);
         }
     }
-    text(fonts, &mut o, x0 + PX_MARGIN * scale, y0 + PX_MARGIN * scale / 2 + 1, label.as_bytes(), INK, scale);
+    text(fonts, &mut o, x0 + PX_MARGIN * scale, y0 + PX_MARGIN * scale / 2 + 1, line.as_bytes(), INK, scale);
     Some(o)
 }
 

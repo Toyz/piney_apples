@@ -23,10 +23,21 @@ pub enum Named {
     Delete,
     Shift,
     Control,
+    /// The function keys but F1 (the console's) and F11 (fullscreen).
+    F2,
+    F3,
+    F4,
+    F5,
+    F6,
+    F7,
+    F8,
+    F9,
+    F10,
+    F12,
 }
 
 impl Named {
-    const ALL: [(Named, &'static str, &'static str); 16] = [
+    const ALL: [(Named, &'static str, &'static str); 26] = [
         (Named::Space, "space", "Space"),
         (Named::Enter, "enter", "Enter"),
         (Named::Backspace, "backspace", "Backspace"),
@@ -43,6 +54,16 @@ impl Named {
         (Named::Delete, "delete", "Delete"),
         (Named::Shift, "shift", "Shift"),
         (Named::Control, "control", "Ctrl"),
+        (Named::F2, "f2", "F2"),
+        (Named::F3, "f3", "F3"),
+        (Named::F4, "f4", "F4"),
+        (Named::F5, "f5", "F5"),
+        (Named::F6, "f6", "F6"),
+        (Named::F7, "f7", "F7"),
+        (Named::F8, "f8", "F8"),
+        (Named::F9, "f9", "F9"),
+        (Named::F10, "f10", "F10"),
+        (Named::F12, "f12", "F12"),
     ];
 }
 
@@ -122,7 +143,7 @@ mod tests {
 
     #[test]
     fn names_round_trip() {
-        for name in ["z", "1", "minus", "backslash", "enter", "up", "pagedown", "shift", "control"] {
+        for name in ["z", "1", "minus", "backslash", "enter", "up", "pagedown", "shift", "control", "f5", "f12"] {
             let k = Keycap::parse(name).unwrap().unwrap();
             assert_eq!(k.name(), name);
         }
@@ -133,6 +154,8 @@ mod tests {
         assert_eq!(Keycap::parse("escape"), None);
         assert_eq!(Keycap::parse("`"), None, "the console's key");
         assert_eq!(Keycap::parse("f11"), None);
+        assert_eq!(Keycap::parse("f1"), None, "the console's key");
+        assert_eq!(Keycap::parse("F5"), Some(Some(Keycap::Named(Named::F5))));
         assert_eq!(Keycap::Char('z').label(), "Z");
         assert_eq!(Keycap::Named(Named::Up).label(), "Up arrow");
     }

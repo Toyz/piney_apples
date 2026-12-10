@@ -31,8 +31,6 @@ mod quit;
 mod session;
 pub mod settings;
 mod start;
-// The window's keys for them come with the states on disk.
-#[cfg_attr(not(test), allow(dead_code))]
 mod states;
 mod story;
 mod stream;
@@ -146,6 +144,14 @@ struct App {
     pace: fast::Pace,
     /// Fast-forward: on or off, its settings, and the sound's pace.
     fast: fast::FastForward,
+    /// Save states: the run's slots, their controls, and the line a save
+    /// or a load leaves on the screen for a moment.
+    states: states::Slots,
+    state_controls: states::Controls,
+    notice: Option<(String, Instant)>,
+    /// The frame a redraw stepped and has not drawn yet, and the last one
+    /// drawn (a save state's picture).
+    undrawn: catch_up::CatchUp,
     sound_pace: piney_audio::Pace,
     /// The game's sound, when there is an output device.
     audio: Option<Audio>,
@@ -229,6 +235,9 @@ impl App {
             return self.help();
         }
         self.record.console(line);
+        if let Some(&cmd @ ("state_save" | "state_load" | "state_slot")) = w.first() {
+            return self.state_line(cmd, w.get(1).copied());
+        }
         if w.first() == Some(&"story") {
             let Some(n) = w.get(1).and_then(|s| s.parse::<i32>().ok()) else {
                 return format!("story N, N one of {:?}", start::POINTS);
@@ -268,6 +277,11 @@ impl App {
             Key::FastForwardMode | Key::FastForwardSpeed | Key::FastForwardKey | Key::FastForwardButton => {
                 self.fast.set_config(fast::Config::of(&self.run));
             }
+            Key::SaveStateKey
+            | Key::LoadStateKey
+            | Key::StateSlotPreviousKey
+            | Key::StateSlotNextKey
+            | Key::StateButton => self.state_controls.config = states::Config::of(&self.run),
             // Read as each picture is shown.
             _ => {}
         }
@@ -429,6 +443,8 @@ impl App {
         self.iso = path;
         self.options = options;
         self.launching = false;
+        // Another disc: the last one's states are not its.
+        self.states = states::Slots::default();
         self.pace.clear();
         // The new disc's sound starts at its own pace; the next redraw sets it.
         self.sound_pace = piney_audio::Pace::Normal;
@@ -496,6 +512,67 @@ impl App {
         }
     }
 
+    /// A save state control pressed: a slot chosen, or a save or a load
+    /// as the console's `state_save` and `state_load` (so the pad log
+    /// keeps it, and a replay does it at the same frame).
+    fn state_action(&mut self, a: states::Action) {
+        let said = match a {
+            states::Action::Slot(on) => {
+                let n = self.states.step(on);
+                format!("State slot {n}{}", if self.states.is_empty(n) { " (empty)" } else { "" })
+            }
+            states::Action::Save => self.console_line(&format!("state_save {}", self.states.chosen)),
+            states::Action::Load => self.console_line(&format!("state_load {}", self.states.chosen)),
+        };
+        tracing::info!("{said}");
+        self.notice = Some((said, Instant::now()));
+    }
+
+    /// The console's `state_save`, `state_load` and `state_slot`, with a
+    /// slot or the one chosen: the game kept into it, put back from it,
+    /// or the slot chosen.
+    fn state_line(&mut self, cmd: &str, arg: Option<&str>) -> String {
+        let slot = match states::console_slot(arg, self.states.chosen) {
+            Ok(n) => n,
+            Err(e) => return e,
+        };
+        let mut live = states::Live {
+            mode: self.mode.as_mut(),
+            pad: &mut self.pad,
+            actuator: &mut self.actuator,
+            frame_no: &mut self.frame_no,
+            display_offset: &mut self.display_offset,
+            audio: self.audio.as_ref(),
+        };
+        self.states.chosen = slot;
+        match cmd {
+            "state_save" => match live.snapshot(self.undrawn.latest()) {
+                Some(s) => {
+                    self.states.put(slot, s);
+                    format!("State {slot} saved")
+                }
+                None => "No game is running: no state saved".into(),
+            },
+            "state_load" => {
+                let Some(s) = self.states.get(slot).cloned() else { return format!("State {slot} is empty") };
+                match live.restore(s) {
+                    Ok(picture) => {
+                        // The picture the state was taken on, drawn, so a
+                        // frame that samples the one before reads it.
+                        if let (Some(gs), Some(p)) = (&mut self.gs, &picture) {
+                            gs.set_overlay(self.mode.archive());
+                            gs.render(p);
+                        }
+                        self.undrawn.replaced(picture);
+                        format!("State {slot} loaded")
+                    }
+                    Err(e) => format!("State {slot} not loaded: {e}"),
+                }
+            }
+            _ => format!("State slot {slot}{}", if self.states.is_empty(slot) { " (empty)" } else { "" }),
+        }
+    }
+
     /// Whether fast-forward runs now: not under the console or the quit
     /// prompt, which hold the game's pad and picture.
     fn fast_speed(&self) -> Option<fast::Speed> {
@@ -512,7 +589,6 @@ impl App {
         let speed = self.fast_speed();
         let due = self.pace.due(elapsed, rate, speed, now);
         let mut steps = 0;
-        let mut undrawn = catch_up::CatchUp::default();
         while due.another(steps) {
             steps += 1;
             let mut line = String::new();
@@ -538,11 +614,18 @@ impl App {
             // game's pad before it or the pad log sees them.
             let key_down = self.fast.config.key.is_some_and(|k| self.keyboard.holds(k));
             self.fast.see(key_down, &mut live);
+            // The save states' keys and button: the same, and between two
+            // frames, so a state is the game as the last frame left it.
+            let keys = self.state_controls.config.keys().map(|k| k.is_some_and(|k| self.keyboard.holds(k)));
+            let action = self.state_controls.see(keys, &mut live);
             // The quit prompt stops the game under it.
             if self.quit.is_some() {
-                self.draw(&mut undrawn);
+                self.draw();
                 self.quit_frame(&live);
                 continue;
+            }
+            if let Some(a) = action.filter(|_| !self.launching && !self.console.open) {
+                self.state_action(a);
             }
             let mut replayed = None;
             while let Some(step) = self.replay.pop_front() {
@@ -614,13 +697,13 @@ impl App {
             // Drawn when presented, or when the next frame samples it (a
             // stream's feedback).
             if let Some(gs) = &mut self.gs {
-                undrawn.stepped(frame, self.mode.archive(), |f, overlay| {
+                self.undrawn.stepped(frame, self.mode.archive(), |f, overlay| {
                     gs.set_overlay(overlay);
                     gs.render(f);
                 });
             }
         }
-        self.draw(&mut undrawn);
+        self.draw();
         // The sound kept in step with the frames run.
         let pace = self.fast.sound(speed, f64::from(steps) * rate, elapsed.as_secs_f64() * fast::VBLANK_HZ);
         if pace != self.sound_pace
@@ -639,9 +722,9 @@ impl App {
     }
 
     /// The frame a redraw held back, drawn.
-    fn draw(&mut self, undrawn: &mut catch_up::CatchUp) {
+    fn draw(&mut self) {
         if let Some(gs) = &mut self.gs {
-            undrawn.draw(|f, overlay| {
+            self.undrawn.draw(|f, overlay| {
                 gs.set_overlay(overlay);
                 gs.render(f);
             });
@@ -738,6 +821,14 @@ impl App {
         let crtc = Pcrtc { offset: [dx as f32 / 5.0, dy as f32], deflicker: self.screen.deflicker };
         // Fast-forward's corner mark, when the console is not over it.
         let overlay = overlay.or_else(|| fast::mark(self.console.fonts()?, w.config.width, w.config.height, speed?));
+        // A save state's line, for two seconds.
+        let notice = self.notice.as_ref().filter(|(_, at)| at.elapsed() < states::NOTICE_FOR);
+        let overlay = match notice {
+            Some((line, _)) => {
+                self.console.fonts().and_then(|f| states::notice(f, w.config.width, w.config.height, line)).or(overlay)
+            }
+            None => overlay,
+        };
         let commands = w.presenter.present(gs, &view, w.config.width, w.config.height, crtc, overlay.as_ref());
         gs.queue().submit([commands]);
         w.window.pre_present_notify();
@@ -1764,6 +1855,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         // Under `--fast`, the frames not shown, drawn only when a later
         // one reads them (as the window's fast-forward).
         let mut undrawn = catch_up::CatchUp::default();
+        let mut headless_states = states::Headless::default();
         for f in 0..frames {
             // The console's commands once the mode has run a frame.
             if f == 1
@@ -1780,6 +1872,21 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             let mut raw = Raw { analog, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
             while let Some(step) = replay.pop_front() {
                 match step {
+                    // A save state's line, as the window does it.
+                    padlog::Step::Console(l) if l.starts_with("state_") => {
+                        let picture = undrawn.latest().cloned();
+                        let answer = headless_states.line(mode.as_mut(), &mut pad, &l, picture.as_ref());
+                        if let Ok(Some(p)) = &answer {
+                            gs.set_overlay(mode.archive());
+                            gs.render(p);
+                        }
+                        if let Ok(p) = &answer
+                            && l.starts_with("state_load")
+                        {
+                            undrawn.replaced(p.clone());
+                        }
+                        println!("frame {f}: replay console> {l}\n{}", answer.map_or_else(|e| e, |_| "done".into()));
+                    }
                     padlog::Step::Console(l) => {
                         let answer = mode.console(&l);
                         println!("replay console> {l}\n{answer}");
@@ -1934,6 +2041,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let bindings = settings::keys::bindings(&run);
     let (tuning, mouse_camera) = (settings::tuning::tuning(&run), settings::tuning::mouse(&run));
     let fast = fast::FastForward::new(fast::Config::of(&run));
+    let state_controls = states::Controls::new(states::Config::of(&run));
     let mut app = App {
         mode,
         display_offset: (0, 0),
@@ -1958,6 +2066,10 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         last: Instant::now(),
         pace: fast::Pace::default(),
         fast,
+        states: states::Slots::default(),
+        state_controls,
+        notice: None,
+        undrawn: catch_up::CatchUp::default(),
         sound_pace: piney_audio::Pace::Normal,
         audio,
         record,

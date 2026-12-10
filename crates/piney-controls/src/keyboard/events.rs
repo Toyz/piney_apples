@@ -49,6 +49,16 @@ fn named(n: NamedKey) -> Option<Keycap> {
         NamedKey::Delete => Named::Delete,
         NamedKey::Shift => Named::Shift,
         NamedKey::Control => Named::Control,
+        NamedKey::F2 => Named::F2,
+        NamedKey::F3 => Named::F3,
+        NamedKey::F4 => Named::F4,
+        NamedKey::F5 => Named::F5,
+        NamedKey::F6 => Named::F6,
+        NamedKey::F7 => Named::F7,
+        NamedKey::F8 => Named::F8,
+        NamedKey::F9 => Named::F9,
+        NamedKey::F10 => Named::F10,
+        NamedKey::F12 => Named::F12,
         _ => return None,
     }))
 }
@@ -130,6 +140,16 @@ pub fn us_keycap(code: KeyCode) -> Option<Keycap> {
                 KeyCode::Delete => Named::Delete,
                 KeyCode::ShiftLeft | KeyCode::ShiftRight => Named::Shift,
                 KeyCode::ControlLeft | KeyCode::ControlRight => Named::Control,
+                KeyCode::F2 => Named::F2,
+                KeyCode::F3 => Named::F3,
+                KeyCode::F4 => Named::F4,
+                KeyCode::F5 => Named::F5,
+                KeyCode::F6 => Named::F6,
+                KeyCode::F7 => Named::F7,
+                KeyCode::F8 => Named::F8,
+                KeyCode::F9 => Named::F9,
+                KeyCode::F10 => Named::F10,
+                KeyCode::F12 => Named::F12,
                 _ => return None,
             }));
         }

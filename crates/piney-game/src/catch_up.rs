@@ -11,10 +11,11 @@ use piney_data::archive::Archive;
 use piney_draw::Frame;
 
 /// A frame stepped and not yet drawn, with the overlay it was stepped
-/// under.
+/// under, and the last one drawn (a save state's picture).
 #[derive(Clone, Default)]
 pub struct CatchUp {
     held: Option<(Frame, Option<Arc<Archive>>)>,
+    drawn: Option<Frame>,
 }
 
 impl CatchUp {
@@ -37,7 +38,19 @@ impl CatchUp {
     pub fn draw(&mut self, draw: impl FnOnce(&Frame, Option<Arc<Archive>>)) {
         if let Some((frame, overlay)) = self.held.take() {
             draw(&frame, overlay);
+            self.drawn = Some(frame);
         }
+    }
+
+    /// The newest frame stepped, drawn or not.
+    pub fn latest(&self) -> Option<&Frame> {
+        self.held.as_ref().map(|(f, _)| f).or(self.drawn.as_ref())
+    }
+
+    /// `frame` drawn in the place of all before it (a save state's).
+    pub fn replaced(&mut self, frame: Option<Frame>) {
+        self.held = None;
+        self.drawn = frame;
     }
 }
 

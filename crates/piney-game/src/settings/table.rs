@@ -73,6 +73,11 @@ pub enum Key {
     FastForwardSpeed,
     FastForwardKey,
     FastForwardButton,
+    SaveStateKey,
+    LoadStateKey,
+    StateSlotPreviousKey,
+    StateSlotNextKey,
+    StateButton,
     MovieText,
     DataDrainMovie,
     TownMap,
@@ -383,7 +388,7 @@ const fn key(k: Key, name: &'static str, label: &'static str, help: &'static str
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 59] = [
+pub const TABLE: [Setting; 64] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -658,6 +663,57 @@ pub const TABLE: [Setting; 59] = [
         I(0x400),
         "Fast-forward button",
         "The gamepad button for fast-forward: a stick pressed in, which the game never reads. The game does not see the one chosen.",
+    )
+    .live(),
+    // Not the game's: save states (`crate::states`), kept for the run.
+    Setting::new(
+        Key::SaveStateKey,
+        "save_state_key",
+        Section::Controls,
+        Kind::Key,
+        Value::Key(Some(Keycap::Named(Named::F5))),
+        "Save state key",
+        "Keeps the whole running game, at any moment, in the state slot chosen. Not the game's own save: states last until the game closes.",
+    )
+    .live(),
+    Setting::new(
+        Key::LoadStateKey,
+        "load_state_key",
+        Section::Controls,
+        Kind::Key,
+        Value::Key(Some(Keycap::Named(Named::F8))),
+        "Load state key",
+        "Puts the game back as the slot chosen kept it; play goes on from there exactly as it would have.",
+    )
+    .live(),
+    Setting::new(
+        Key::StateSlotPreviousKey,
+        "state_slot_previous_key",
+        Section::Controls,
+        Kind::Key,
+        Value::Key(Some(Keycap::Named(Named::F6))),
+        "Previous state slot key",
+        "Chooses the state slot before (0 to 9).",
+    )
+    .live(),
+    Setting::new(
+        Key::StateSlotNextKey,
+        "state_slot_next_key",
+        Section::Controls,
+        Kind::Key,
+        Value::Key(Some(Keycap::Named(Named::F7))),
+        "Next state slot key",
+        "Chooses the state slot after (0 to 9).",
+    )
+    .live(),
+    Setting::new(
+        Key::StateButton,
+        "state_button",
+        Section::Controls,
+        Choice { picks: &[pick(0, "None"), pick(0x200, "L3"), pick(0x400, "R3")], other: Other::AsFirst },
+        I(0x200),
+        "Save state button",
+        "Held on the gamepad: R1 saves a state, L1 loads it, Left and Right choose the slot. The game sees none of the pad while it is held.",
     )
     .live(),
     // strWinMode: the Movie Text option, the window over the movies.
