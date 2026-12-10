@@ -11,9 +11,11 @@
 pub mod file;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use piney_audio::{Audio, AudioState};
 use piney_controls::Keycap;
+use piney_data::archive::Archive;
 use piney_draw::Frame;
 use piney_input::actuator::Actuator;
 use piney_input::{Buttons, Pad, Raw};
@@ -273,20 +275,19 @@ impl Headless {
         Headless { slots, ..Headless::default() }
     }
 
-    /// `line` done on `disc`'s game (`card` its memory card folder): a
-    /// save (Ok(None)) or a load (the picture to draw again, Ok(Some)), or
-    /// why not.
+    /// `line` done on `disc`'s game (`archive` its `DATA.BIN`, `card` its
+    /// memory card folder): a save (Ok(None)) or a load (the picture to draw
+    /// again, Ok(Some)), or why not.
     pub fn line(
         &mut self,
         mode: &mut dyn Mode,
         pad: &mut Pad,
         line: &str,
         picture: Option<&Frame>,
-        (disc, card): (&Path, Option<&Path>),
+        (archive, disc, card): (&Arc<Archive>, &Path, Option<&Path>),
     ) -> Result<Option<Frame>, String> {
         let w: Vec<&str> = line.split_whitespace().collect();
         let slot = console_slot(w.get(1).copied(), self.slots.chosen)?;
-        let archive = mode.archive().ok_or("no game is running")?;
         let mut live = Live {
             mode,
             pad,
@@ -302,7 +303,8 @@ impl Headless {
                 Ok(None)
             }
             Some("state_load") => {
-                let s = self.slots.get(slot, file::Into { archive, disc, card: card.map(Path::to_path_buf) })?;
+                let into = file::Into { archive: archive.clone(), disc, card: card.map(Path::to_path_buf) };
+                let s = self.slots.get(slot, into)?;
                 live.restore(s)
             }
             _ => Err(format!("{line}: not a save state's line")),

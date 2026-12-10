@@ -1895,7 +1895,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                             &mut pad,
                             &l,
                             picture.as_ref(),
-                            (&iso, card.as_deref()),
+                            (&archive, &iso, card.as_deref()),
                         );
                         if let Ok(Some(p)) = &answer {
                             gs.set_overlay(mode.archive());
