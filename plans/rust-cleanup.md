@@ -271,6 +271,12 @@ Where the code does by hand, per kind, what a system should do once:
       story maps' kept area-15 map, the dungeons kept. One `Carry` owned by
       the world, each system declaring what it carries (`take`/`put`
       statics in `MapSystem` are its first form).
+      (worklogs 645 to 647: `piney_world::carry::Carry` holds the scene,
+      `WORLD_MAN` and its kept maps, the resident files, gcmn's bss,
+      eventMng's `spcMode` and event camera, `partyStrategy`, the cameras'
+      statics, `gtHackFlag` and the blur; left: the systems still copy
+      their part out and back (`take`/`put`, `field_rand`), and their
+      statics are not typed fields of it yet.)
 - [ ] **The game's heap.** Where `_ccMalloc` puts each object and what
       a reused block still holds decide behaviour in places: Tarvos's
       phantom reads its target's address as its first view, Gorre's and

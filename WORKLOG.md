@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-646 entries: audio 52, battle 173, build 40, content 6, decomp 41, disc 6, engine 58, format 18, iop 3, render 139, save 24, script 65, test 281, tooling 74, ui 129, video 20, volumes 119, world 200. 196 entries still have open questions - [listed below](#still-open).
+647 entries: audio 52, battle 173, build 40, content 6, decomp 42, disc 6, engine 59, format 18, iop 3, render 139, save 24, script 65, test 282, tooling 74, ui 129, video 20, volumes 120, world 201. 197 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -658,10 +658,12 @@ The [reference](docs/README.md) says what is true now.
 | 644 | [Fast-forward: while Space or R3 is held (or toggled) the window runs 2, 3 or 4 of the game's frames a picture, or as many as fit in 12 ms, each frame reading the pad, logged and heard as at normal speed, only the last drawn](worklog/0644-fast-forward-while-space-or-r3-is-held-or-toggled-the.md) | 2026-12-09 | engine, ui |
 | 645 | [A carry system, leg 1: what outlives a scene, by the game's lifetimes, and one Carry the World owns](worklog/0645-a-carry-system-leg-1-what-outlives-a-scene-by-the-game-s.md) | 2026-11-15 | engine, world, save, decomp, volumes |
 | 646 | [A carry system, leg 2: the World holds the carry, the generators drawn in place, ccGame and WORLD_MAN across modes as the game keeps them](worklog/0646-a-carry-system-leg-2-the-world-holds-the-carry-the.md) | 2026-11-16 | engine, world, save, decomp, volumes, test |
+| 647 | [A carry system, leg 3: the streams' rand in place, the server by executable, WORLD_MAN::Quit by area, eventMng's camera, tcam, gcmn's bss as each load leaves it](worklog/0647-a-carry-system-leg-3-the-streams-rand-in-place-the-server.md) | 2026-12-09 | engine, world, decomp, volumes, test |
 
 ## Still open
 
-- [646. A carry system, leg 2: the World holds the carry, the generators drawn in place, ccGame and WORLD_MAN across modes as the game keeps them](worklog/0646-a-carry-system-leg-2-the-world-holds-the-carry-the.md) (4 questions) - WORLD_MAN::Quit by area at each set-up, and GO(2)'s reuse by slot.
+- [647. A carry system, leg 3: the streams' rand in place, the server by executable, WORLD_MAN::Quit by area, eventMng's camera, tcam, gcmn's bss as each load leaves it](worklog/0647-a-carry-system-leg-3-the-streams-rand-in-place-the-server.md) (5 questions) - Can every system read and write its part of the carry in place, with no take/put round it, AreaCore.field_rand's copies...
+- [646. A carry system, leg 2: the World holds the carry, the generators drawn in place, ccGame and WORLD_MAN across modes as the game keeps them](worklog/0646-a-carry-system-leg-2-the-world-holds-the-carry-the.md) - The streams' rand() copy (World::set_rand and the modes' hand-backs), the design's Carry.state, and state_out's statics...
 - [645. A carry system, leg 1: what outlives a scene, by the game's lifetimes, and one Carry the World owns](worklog/0645-a-carry-system-leg-1-what-outlives-a-scene-by-the-game-s.md) (4 questions) - eventMng across scenes: the port makes World.evcam and regist_npc_num anew per scene while ccEvent::Init runs only at...
 - [644. Fast-forward: while Space or R3 is held (or toggled) the window runs 2, 3 or 4 of the game's frames a picture, or as many as fit in 12 ms, each frame reading the pad, logged and heard as at normal speed, only the last drawn](worklog/0644-fast-forward-while-space-or-r3-is-held-or-toggled-the.md) - what the sound engine costs at 8x on a slow machine.
 - [643. The launcher's Saves page edits a slot's save: the parts' names, each value held to the game's own range and changed by the game's own steps, the changes listed before writing, a backup and Revert](worklog/0643-the-launcher-s-saves-page-edits-a-slot-s-save-the-parts.md) - Which drainCount values move drainEvolution, and does anything but DataDrainMenu recompute it (the editor changes...

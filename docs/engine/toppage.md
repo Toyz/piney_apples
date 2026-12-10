@@ -3,7 +3,7 @@ title: The World's top page and bulletin board
 status: partial
 volumes: INF
 covers: INF SLUS_202.67:0x00168570 ccSetupToppage, 0x00169aa0 ccSetFileListToppage, 0x00307ee0 sqDataToppage, 0x0030a3a0 sqVolTblToppage, 0x0017b9c0 ccSndBgmCtrl (board case), 0x001602d0 ccScFade::EntryFlash2, 0x00177fa0 ccSaveData::CheckWriteBbs, 0x001671e0 ccGame::ChangeRequest, 0x00167320 InitScene, 0x001674a0 ChangeArea, 0x00167380 ChangeScene, 0x00306dc0 @1489, 0x0034bbf8 volumeNum, 0x00378e1c g_TP_pushFlag, 0x00378e20 g_TP_pushCntr, 0x0015a960 ccSprite::SetPrim; INF toppage.prg:0x00400880 ccAddRequestFileListToppage, 0x004008e0 ccThToppage, 0x004009c0 ccThToppageCtrl::ccThToppageCtrl, 0x00400c60 Init, 0x00400da0 _ChangeMode, 0x00400ed0 _SetCommand, 0x00400f50 Main, 0x00401010 _Enter, 0x00401130 _Normal, 0x00401380 _Exit, 0x004014f0 _BBS, 0x004016a0 ccIsKeyRepeat, 0x00401730 ccStrRangeCopy, 0x00401830 ccThBBSCtrl::ccThBBSCtrl, 0x00401b60 ccThBBSCtrl::Init, 0x00401f60 Release, 0x004020e0 _CreateReadTable, 0x00402220 CheckThreadData, 0x00402260 CheckNewMessage, 0x00402320 DrawBBS, 0x004023d0 InitWritingMsgPage, 0x00402530 DrawWritingMsgPage, 0x004029b0 ExitWritingMsgPage, 0x00402a90 InitThreadPage, 0x00402b30 DrawThreadPage, 0x00403050 InitMessagePage, 0x00403060 DrawMessagePage, 0x004038d0 SelectMessage, 0x00403b30 ShowMessage, 0x00404050 ccBBSThreadObj::Init, 0x004040a0 CreateViewTbl, 0x004041f0 BbsCheck, 0x00403f70 ~ccBBSThreadObj, 0x00404310 ccBBSMsgObj::Init, 0x00404490 _SetupTimeIdolMessage, 0x00404610 GetLineLengthNoColor, 0x00404720 GetLineText, 0x00404770 SetSaveState, 0x00404880 ccScrollBar::Init, 0x004048a0 SetRange, 0x00404900 SetPos, 0x00404980 toppageFileList, 0x00404990 @1088
-worklog: 58
+worklog: 58, 647
 ---
 
 # The World's top page and bulletin board
@@ -158,7 +158,10 @@ overlay): `ChangeScene` copies the town into the server unconditionally
 would differ from Infection's. None is ever passed: every `scene`
 instruction in the four discs' scripts gives town -2 or 0-4, the menus'
 `ChangeArea(0, n)` towns are 0-4, and `lastTown` is written only by
-`ChangeScene` from those, so the server is the town on every disc. `sf` 8 does nothing
+`ChangeScene` from those, so the server is the town on every disc. The
+port runs each executable's rule all the same (`Scene::exe`,
+`area::server_of_town`, test_gamectrl_rs's scene case on towns -1 to 7;
+worklog 647). `sf` 8 does nothing
 more; `sf` 7 turns the font and layer flips off (`fontOffFlip`,
 `OffFlipExcept`) and calls `ccSleepNoSleepThread(1, 1)`, which by its name
 puts the tasks to sleep, so the page's last picture holds.
