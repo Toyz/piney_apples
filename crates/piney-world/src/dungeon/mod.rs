@@ -536,12 +536,6 @@ pub struct DungeonArea {
     /// `roomEnterFlag` (+0x4c): set by the constructor and `GotoNextRoom`,
     /// cleared by `Draw` when it runs `SetPathFindingMap` for the room.
     pub room_enter: bool,
-    /// `g_entryList`: what the entry control kept when the party left a
-    /// room of the dungeon, for the next room's `restoreEntry`.
-    pub kept_entries: Option<piney_battle::entry::KeptEntries>,
-    /// The kept objects' actors (their bodies and animation players), in
-    /// the kept lists' order.
-    pub kept_actors: Vec<Option<crate::combat::Actor>>,
 }
 
 /// `WORLD_MAN`'s calls on a dungeon (`DUNGEON`).
@@ -652,15 +646,15 @@ impl crate::area::AreaMap for DungeonArea {
         Some(DungeonArea::map_2d_info(self, block))
     }
 
-    /// `restoreEntry` (the list kept from the last room) and
-    /// `WORLD_MAN::EntryGimmick`'s dungeon branch (once: `entryFlag`).
+    /// `WORLD_MAN::EntryGimmick`'s dungeon branch (once: `entryFlag`); the
+    /// World puts in `restoreEntry`'s list (the carry's `g_entryList`).
     fn entries(&mut self, scene: &Scene, wm: &mut WorldMan) -> crate::combat::AreaEntries {
         let n = self.dungeon.clamp(0, 2) as usize;
         let gims = (!wm.entry_flag[n]).then(|| self.dungeon_gims(wm.field_attr(), wm.time_sym()));
         wm.entry_flag[n] = true;
         let dungeon = crate::combat::DungeonEntries {
-            kept: self.kept_entries.take(),
-            actors: std::mem::take(&mut self.kept_actors),
+            kept: None,
+            actors: Vec::new(),
             gims,
             rows: self.def.breakables,
             breakables: self.breakables_here(scene.field, scene.block),
@@ -670,11 +664,6 @@ impl crate::area::AreaMap for DungeonArea {
 
     fn keeps_entries(&self) -> bool {
         true
-    }
-
-    fn keep_entries(&mut self, kept: piney_battle::entry::KeptEntries, actors: Vec<Option<crate::combat::Actor>>) {
-        self.kept_entries = Some(kept);
-        self.kept_actors = actors;
     }
 
     /// Back into `WORLD_MAN.dungeon[n]`.
@@ -1026,8 +1015,6 @@ impl DungeonArea {
             map: None,
             edit,
             room_enter: true,
-            kept_entries: None,
-            kept_actors: Vec::new(),
         };
         area.floors = match edit {
             Some(e) => {

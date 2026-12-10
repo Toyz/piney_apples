@@ -218,12 +218,11 @@ pub trait AreaMap: Any {
         crate::combat::AreaEntries::default()
     }
 
-    /// Whether `ccThEntryCtrlDelete` keeps `g_entryList` for the area's
-    /// next room (a dungeon), and the list kept.
+    /// Whether `ccThEntryCtrlDelete` keeps `g_entryList`'s objects for the
+    /// area's next room (a dungeon's).
     fn keeps_entries(&self) -> bool {
         false
     }
-    fn keep_entries(&mut self, _kept: piney_battle::entry::KeptEntries, _actors: Vec<Option<crate::combat::Actor>>) {}
 
     /// The battle's call on the map, and what the map tells the battle.
     fn signal(&mut self, _s: Signal, _field_rand: &mut piney_data::dungeon::Rng) {}

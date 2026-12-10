@@ -1376,8 +1376,8 @@ impl World {
 
     /// `ccThEntryCtrlDelete` (gcmn 0x00431d10) as a dungeon is left. For
     /// another room of the same dungeon (`CheckSceneReplace()` false) what
-    /// survives it goes into `g_entryList`, which the dungeon carries to
-    /// the next room's set-up (the magic portals, the boxes and idols of
+    /// survives it goes into `g_entryList`, which the carry holds for the
+    /// next room's set-up (the magic portals, the boxes and idols of
     /// `EntryGimmick`, an event's enemies; see
     /// `piney_battle::entry::EntryCtrl::keep`). For another scene (a lake's
     /// other dungeon) every object is deleted and nothing is kept.
@@ -1400,7 +1400,7 @@ impl World {
             self.combat.with_entry_cx(&mut x, |c, cx| c.keep(cx, keep))
         };
         let actors = kept.olds.iter().flatten().map(|o| self.combat.cast.actors.remove(o)).collect();
-        self.area.keep_entries(kept, actors);
+        self.carry.entry_list = crate::carry::EntryList { kept: Some(kept), actors };
     }
 
     /// A gimmick of row `id` put at `pos` facing `dirc` in the room Kite
@@ -2857,7 +2857,13 @@ impl World {
             let (mc, en, pos) = self.event_entries.clone();
             // restoreEntry and WORLD_MAN::EntryGimmick (a dungeon's kept list
             // and gimmicks, a field's foods and objects).
-            let entries = self.area.entries(&self.carry.scene, &mut self.carry.world_man);
+            let mut entries = self.area.entries(&self.carry.scene, &mut self.carry.world_man);
+            // restoreEntry (gcmn 0x00431070) takes g_entryList whatever the
+            // area; only a dungeon's next room finds objects in it.
+            let list = std::mem::take(&mut self.carry.entry_list);
+            if let Some(d) = entries.dungeon.as_mut() {
+                (d.kept, d.actors) = (list.kept, list.actors);
+            }
             let info = self.task_info();
             // An event's NPC: its row made as its class onto the cast's
             // NPC list, with the walking PCs' state outside the towns.

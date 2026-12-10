@@ -66,6 +66,23 @@ pub struct Carry {
     /// camera.cpp's main bss (`tcam`, `memDircZ`): each set-up's
     /// `cameraInit` rewrites it but for what it keeps.
     pub camera: CameraStatics,
+    /// `g_entryList` (gcmn's data, INF 0x005d58a0).
+    pub entry_list: EntryList,
+}
+
+/// `g_entryList`: what `ccThEntryCtrlDelete` (gcmn 0x00431d10) left of the
+/// entry control's lists as the last scene ended, for the next set-up's
+/// `restoreEntry` (0x00431070, run by the entry control's constructor
+/// once the list's flag is set). The objects stay only for another room
+/// of the same dungeon (`!CheckSceneReplace()`); otherwise the delete frees
+/// them and the lists it copies are empty. A load of GCMN.PRG makes it
+/// anew.
+#[derive(Clone, Default)]
+pub struct EntryList {
+    pub kept: Option<piney_battle::entry::KeptEntries>,
+    /// The kept objects' actors (their bodies and animation players), in
+    /// the kept lists' order.
+    pub actors: Vec<Option<crate::combat::Actor>>,
 }
 
 /// `WORLD_MAN`'s maps of the area: the generated field (`WORLD`, +0x434),
@@ -216,6 +233,7 @@ impl Carry {
             blur: Default::default(),
             event_cam: EventCam::new(),
             camera: CameraStatics::default(),
+            entry_list: EntryList::default(),
         }
     }
 
@@ -231,6 +249,7 @@ impl Carry {
     /// `spcMode` and main's `partyStrategy` stay.
     pub fn load_gcmn(&mut self) {
         self.gcmn = GcmnBss::loaded();
+        self.entry_list = EntryList::default();
     }
 
     /// The rest of `ccSetupNewGame` after its load of GCMN.PRG:
@@ -267,9 +286,9 @@ mod tests {
     use super::*;
 
     /// A load of GCMN.PRG resets gcmn's bss whole (the party as
-    /// `Initialise` leaves it, nothing stored, `StartPos` zero) and keeps
-    /// eventMng's `spcMode` and main's `partyStrategy`; log in then makes
-    /// a new game's party.
+    /// `Initialise` leaves it, nothing stored, `StartPos` zero) and its
+    /// data's `g_entryList`, and keeps eventMng's `spcMode` and main's
+    /// `partyStrategy`; log in then makes a new game's party.
     #[test]
     fn a_gcmn_load_resets_its_bss_alone() {
         let mut c = Carry::power_on(Volume::Inf);
@@ -278,8 +297,10 @@ mod tests {
         c.gcmn.spcs.num = 3;
         c.gcmn.spcs.member_id = [0, 4, 5];
         c.gcmn.start_pos.rot = 0x4000_0000;
+        c.entry_list.kept = Some(Default::default());
         c.load_gcmn();
         assert_eq!(c.gcmn, GcmnBss::loaded());
+        assert!(c.entry_list.kept.is_none(), "g_entryList is the overlay's data");
         assert_eq!((c.gcmn.spcs.member_id, c.gcmn.spcs.num, c.gcmn.spcs.registry_num), ([0; 3], 0, 1));
         assert_eq!((c.spc.party_strategy, c.spc_mode), (2, [false, true, true]));
         c.log_in();
