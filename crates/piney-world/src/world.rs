@@ -147,12 +147,12 @@ pub struct HudGeometry {
 
 /// The field game outside the towns.
 pub struct World {
-    pub(crate) save: SaveState,
     /// The disc's volume: whose tables the field reads.
     pub(crate) volume: piney_data::volume::Volume,
-    /// What outlives the scene ([`Carry`]): `ccGame`'s scene, `WORLD_MAN`
-    /// with the other dungeons it keeps, the party, `StartPos`,
-    /// `gtHackFlag`, the blur statics; the area played is `area`.
+    /// What outlives the scene ([`Carry`]): the save and main's and gcmn's
+    /// memory, `ccGame`'s scene, `WORLD_MAN` with the maps it keeps, the
+    /// party, `StartPos`, `gtHackFlag`, the blur statics; the area played
+    /// is `area`.
     pub(crate) carry: Carry,
     pub(crate) area: Box<dyn AreaMap>,
     pub(crate) kite: KiteModel,
@@ -317,9 +317,8 @@ impl World {
     /// dungeons and no field effects.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn town_core(
-        mut save: SaveState,
         volume: piney_data::volume::Volume,
-        carry: Carry,
+        mut carry: Carry,
         area: Box<dyn AreaMap>,
         (kite, camera): (KiteModel, Camera),
         combat: Combat,
@@ -328,10 +327,9 @@ impl World {
         requests: Vec<Request>,
     ) -> World {
         // ccInitRand with no frames counted yet ([`World::init_rand`]).
-        save.main.gens.init_rand(0);
+        carry.state.main.gens.init_rand(0);
         let built = carry.scene.area;
         World {
-            save,
             volume,
             carry,
             area,
@@ -393,11 +391,10 @@ impl World {
     pub fn enter(
         iso: &mut Iso,
         archive: Arc<Archive>,
-        save: SaveState,
         mut carry: Carry,
         at: crate::Arrival,
     ) -> Result<World, (piney_data::Error, Box<Carry>)> {
-        let made = World::set_up(iso, archive, save, &mut carry, at);
+        let made = World::set_up(iso, archive, &mut carry, at);
         let mut w = match made {
             Ok(w) => w,
             Err(e) => return Err((e, Box::new(carry))),
@@ -418,7 +415,6 @@ impl World {
     fn set_up(
         iso: &mut Iso,
         archive: Arc<Archive>,
-        mut save: SaveState,
         carry: &mut Carry,
         at: crate::Arrival,
     ) -> piney_data::Result<World> {
@@ -437,7 +433,7 @@ impl World {
         // after the fade and hold as every area's, the registry and party
         // the last area left.
         if scene.area == kind::TOWN {
-            let mut w = World::town(iso, archive, save, carry)?;
+            let mut w = World::town(iso, archive, carry)?;
             w.init_rand(at.rand_count());
             w.carry.gcmn.spcs.th_spc_delete();
             if at.faded {
@@ -447,8 +443,8 @@ impl World {
         }
         let volume = iso.volume()?;
         let (char_names, char_files): (Vec<Vec<u8>>, Vec<String>) = crate::load_char_tbl(iso)?.into_iter().unzip();
-        if save.save.u8(offset::NEW_GAME_FLAG) as i8 != 1 {
-            save.save.set_u8(offset::NEW_GAME_FLAG, 1);
+        if carry.state.save.u8(offset::NEW_GAME_FLAG) as i8 != 1 {
+            carry.state.save.set_u8(offset::NEW_GAME_FLAG, 1);
         }
         // GO(1) (MUT main 0x001b546c): eventAreaNumber = game.field and its
         // row, whose model picks the story map. A dungeon's way out
@@ -458,8 +454,8 @@ impl World {
             kind::FIELD => carry.world_man.with_event_number(
                 piney_data::area::AreaTables::of(volume),
                 scene.field,
-                piney_data::area::flag71(&save.save),
-                save.save.u8(offset::CRISIS) != 0,
+                piney_data::area::flag71(&carry.state.save),
+                carry.state.save.u8(offset::CRISIS) != 0,
             ),
             _ => carry.world_man,
         };
@@ -469,7 +465,7 @@ impl World {
         // the frames since power-on, and ccRandS moved on as far. A story
         // map's constructor (EVENTAREAB8's rocks) draws from it first.
         let rand_count = at.rand_count();
-        save.main.gens.init_rand(rand_count);
+        carry.state.main.gens.init_rand(rand_count);
         let mut story = if scene.area == kind::FIELD {
             let mut env = crate::story_map::MapEnv {
                 archive: &archive,
@@ -478,14 +474,14 @@ impl World {
                 area_prev: scene.area_prev,
                 field_prev: scene.field_prev,
                 server: scene.server,
-                save: &save.save,
+                save: &carry.state.save,
                 event_start: world_man.event_start,
-                field_rand: save.main.field_rand,
-                move_tex: save.gcmn.move_tex,
-                scroll_statics: save.main.scroll_statics,
+                field_rand: carry.state.main.field_rand,
+                move_tex: carry.state.gcmn.move_tex,
+                scroll_statics: carry.state.main.scroll_statics,
                 def_se,
                 kept: &mut carry.maps.event_map,
-                cc: &mut save.main.gens.cc,
+                cc: &mut carry.state.main.gens.cc,
             };
             crate::story_map::build(&mut env, world_man.field_model)?
         } else {
@@ -512,7 +508,7 @@ impl World {
                         Box::new(field)
                     }
                 };
-                field.take(&save.main.scroll_statics, &save.main.field_ambient);
+                field.take(&carry.state.main.scroll_statics, &carry.state.main.field_ambient);
                 field
             }
             kind::DUNGEON => {
@@ -524,7 +520,7 @@ impl World {
                 let mut d = match carry.maps.dungeons[n].take() {
                     Some(mut d) => {
                         d.reenter(&scene)?;
-                        d.core.field_rand = Some(save.main.field_rand);
+                        d.core.field_rand = Some(carry.state.main.field_rand);
                         d
                     }
                     None => Box::new(DungeonArea::new_banned(
@@ -532,7 +528,7 @@ impl World {
                         volume,
                         &world_man,
                         &scene,
-                        crate::dungeon::bans_of(&save.save),
+                        crate::dungeon::bans_of(&carry.state.save),
                     )?),
                 };
                 // Then for either (0x001b5d00): back up from a field type 4
@@ -545,8 +541,8 @@ impl World {
                 {
                     d.come_back(world_man.last_room);
                 }
-                d.take(&save.main.scroll_statics);
-                d.settle(&mut save.main.gens.cc);
+                d.take(&carry.state.main.scroll_statics);
+                d.settle(&mut carry.state.main.gens.cc);
                 d
             }
             a => return Err(piney_data::Error::NotFound(format!("area {a}: not a field or a dungeon"))),
@@ -555,7 +551,7 @@ impl World {
         let (pos, rot, starts) = area.start(&scene);
         let data = Rc::new(BattleData::read(iso)?);
         // ccPlayer::ccPlayer's EquipWeapon: the blades the save has him hold.
-        let kite = match crate::chara::body::weapon_of(&data.t, &save.save, 0) {
+        let kite = match crate::chara::body::weapon_of(&data.t, &carry.state.save, 0) {
             Some((w, _)) => KiteModel::read_armed(&archive, &w)?,
             None => KiteModel::read(&archive)?,
         };
@@ -568,8 +564,8 @@ impl World {
         // EFF_xmagpat1's patNum, which the portal's sparks wrap at.
         combat.part_pats = combat.cast.looks.circle.as_ref().map_or(0, |c| c.pat_num);
         let dirc = [0, 0, rot, 0];
-        let scheme = Scheme::new(i32::from(save.save.u8(offset::CAM_TYPE) as i8));
-        let mode = save.save.u8(offset::CAMERA_MODE) as i8;
+        let scheme = Scheme::new(i32::from(carry.state.save.u8(offset::CAM_TYPE) as i8));
+        let mode = carry.state.save.u8(offset::CAMERA_MODE) as i8;
         let camera = Camera::set_up(volume, &carry.camera, scene.same_floor(), pos, dirc, mode, scheme);
         // ccPlayer::ccPlayer: WORLD_MAN::SetCenter at his feet; he arrives
         // (act 13) from a town, and stands (act 2) with his body on the list
@@ -597,7 +593,6 @@ impl World {
         carry.world_man = world_man;
         carry.gcmn.start_pos = crate::carry::StartPos { lead: pos, rot, members: starts };
         Ok(World {
-            save,
             volume,
             carry: std::mem::replace(carry, Carry::power_on(volume)),
             area,
@@ -685,7 +680,7 @@ impl World {
         Some(GateHackStream {
             town: self.carry.scene.town,
             field: self.carry.scene.field,
-            crisis: self.save.save.u8(offset::CRISIS) != 0,
+            crisis: self.carry.state.save.u8(offset::CRISIS) != 0,
         })
     }
 
@@ -791,7 +786,7 @@ impl World {
         let area = self.carry.scene.area;
         self.combat.entrance = self.entrance();
         // ccRestoreSpcCondition's test, for the constructors below.
-        let es39 = self.save.save.u8(offset::EVENT_STATUS + 39) as i8;
+        let es39 = self.carry.state.save.u8(offset::EVENT_STATUS + 39) as i8;
         self.combat.restore = if crate::chara::party::restores_condition(
             area,
             self.carry.scene.area_prev,
@@ -803,12 +798,12 @@ impl World {
             [None; 18]
         };
         let body = Rc::new(self.kite.body.clone());
-        let bracelet = self.save.save.u8(offset::PLCOL) != 0;
+        let bracelet = self.carry.state.save.u8(offset::PLCOL) != 0;
         let swaps = self.kite.swaps(bracelet);
         let hits = &mut self.area.core_mut().hits;
-        let save = &self.save.save;
+        let save = &self.carry.state.save;
         self.combat.add_kite(
-            &mut self.save.main.gens,
+            &mut self.carry.state.main.gens,
             save,
             pos,
             rot,
@@ -830,13 +825,15 @@ impl World {
             match Body::read(&self.archive, &file, TRALL) {
                 Ok(mut b) => {
                     // ccPlayer::ccPlayer's EquipWeapon.
-                    if let Some((w, job)) = crate::chara::body::weapon_of(&self.combat.data.t, &self.save.save, id) {
+                    if let Some((w, job)) =
+                        crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, id)
+                    {
                         b.equip_weapon(&self.archive, &w, job);
                     }
                     let hits = &mut self.area.core_mut().hits;
-                    let save = &self.save.save;
+                    let save = &self.carry.state.save;
                     self.combat.add_member(
-                        &mut self.save.main.gens,
+                        &mut self.carry.state.main.gens,
                         save,
                         id,
                         at,
@@ -862,13 +859,15 @@ impl World {
             let Some(file) = self.char_files.get(r.id as usize).cloned() else { continue };
             match Body::read(&self.archive, &file, TRALL) {
                 Ok(mut b) => {
-                    if let Some((w, job)) = crate::chara::body::weapon_of(&self.combat.data.t, &self.save.save, r.id) {
+                    if let Some((w, job)) =
+                        crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, r.id)
+                    {
                         b.equip_weapon(&self.archive, &w, job);
                     }
                     let hits = &mut self.area.core_mut().hits;
-                    let save = &self.save.save;
+                    let save = &self.carry.state.save;
                     self.combat.add_member(
-                        &mut self.save.main.gens,
+                        &mut self.carry.state.main.gens,
                         save,
                         r.id,
                         [0, 0, 0, crate::ee::ONE],
@@ -961,7 +960,7 @@ impl World {
 
     /// The battle with the generators its calls draw from (main's memory).
     pub fn combat_gens_mut(&mut self) -> (&mut Combat, &mut piney_data::rand::Gens) {
-        (&mut self.combat, &mut self.save.main.gens)
+        (&mut self.combat, &mut self.carry.state.main.gens)
     }
 
     /// What the battle's tasks handed to presentation since the last call.
@@ -1142,7 +1141,7 @@ impl World {
     /// `ccRand` and newlib's `rand`, for tasks the runtime runs itself.
     pub fn with_rands<R>(&mut self, f: impl FnOnce(&mut dyn FnMut() -> i32, &mut dyn FnMut() -> i32) -> R) -> R {
         use piney_battle::rand::Rng as _;
-        let piney_data::rand::Gens { cc, rand, .. } = &mut self.save.main.gens;
+        let piney_data::rand::Gens { cc, rand, .. } = &mut self.carry.state.main.gens;
         let mut c = || cc.rand();
         let mut r = || rand.rand();
         f(&mut c, &mut r)
@@ -1189,7 +1188,7 @@ impl World {
     /// The area, the executable's statics and gcmn's sign tables, for its
     /// minimap's frame ([`crate::area::MapFrame::statics`], `signs`).
     pub fn map_parts(&mut self) -> (&mut dyn AreaMap, &mut crate::systems::Statics, &mut piney_desktop::TownSigns) {
-        (&mut *self.area, &mut self.save.main.scroll_statics, &mut self.save.gcmn.town_signs)
+        (&mut *self.area, &mut self.carry.state.main.scroll_statics, &mut self.carry.state.gcmn.town_signs)
     }
 
     /// `WORLD_MAN.specialRoom` (+0x160): the dungeon's (0 in a story
@@ -1208,7 +1207,7 @@ impl World {
     }
 
     pub fn state(&self) -> &SaveState {
-        &self.save
+        &self.carry.state
     }
 
     /// `ccSys+0x358` as the set-up's `ccInitRand` read it.
@@ -1219,7 +1218,7 @@ impl World {
     /// The state the next mode takes: the save, with `rand()` as the area
     /// left it.
     pub fn state_out(&self) -> SaveState {
-        let mut out = self.save.clone();
+        let mut out = self.carry.state.clone();
         if let Some(r) = self.field_rand() {
             out.main.field_rand = r;
         }
@@ -1239,16 +1238,16 @@ impl World {
     /// one the save carries.
     pub fn set_field_seed(&mut self, seed: u32) {
         let core = self.area.core_mut();
-        let r = core.field_rand.unwrap_or(self.save.main.field_rand);
+        let r = core.field_rand.unwrap_or(self.carry.state.main.field_rand);
         let r = piney_data::dungeon::Rng { seed, count: r.count.wrapping_add(13) };
         match core.field_rand.as_mut() {
             Some(f) => *f = r,
-            None => self.save.main.field_rand = r,
+            None => self.carry.state.main.field_rand = r,
         }
     }
 
     pub fn state_mut(&mut self) -> &mut SaveState {
-        &mut self.save
+        &mut self.carry.state
     }
 
     pub fn take_requests(&mut self) -> Vec<Request> {
@@ -1286,7 +1285,7 @@ impl World {
     /// `ccGame::ChangeArea(a, n)`: the scene changed; the runtime takes
     /// [`Request::ChangeScene`] and sets the next one up.
     pub fn change_area(&mut self, a: i32, n: i32) {
-        self.carry.scene.change_area(a, n, &mut self.save.save);
+        self.carry.scene.change_area(a, n, &mut self.carry.state.save);
         self.requests.push(Request::ChangeScene);
     }
 
@@ -1319,14 +1318,14 @@ impl World {
             player: self.kite().pos(),
             scene: &self.carry.scene,
             clear: &clear,
-            save: &mut self.save.save,
+            save: &mut self.carry.state.save,
             world_man: &mut self.carry.world_man,
-            cc: &mut self.save.main.gens.cc,
+            cc: &mut self.carry.state.main.gens.cc,
         };
         if !self.area.room_select(f, b, &mut cx) {
             return false;
         }
-        self.carry.scene.change_scene(-2, -2, -2, -2, floor, block, &mut self.save.save);
+        self.carry.scene.change_scene(-2, -2, -2, -2, floor, block, &mut self.carry.state.save);
         self.requests.push(Request::ChangeScene);
         true
     }
@@ -1343,9 +1342,9 @@ impl World {
             player: self.kite().pos(),
             scene: &self.carry.scene,
             clear: &clear,
-            save: &mut self.save.save,
+            save: &mut self.carry.state.save,
             world_man: &mut self.carry.world_man,
-            cc: &mut self.save.main.gens.cc,
+            cc: &mut self.carry.state.main.gens.cc,
         };
         self.area.show_map(model, &mut cx)
     }
@@ -1373,9 +1372,9 @@ impl World {
             player: self.kite().pos(),
             scene: &self.carry.scene,
             clear: &clear,
-            save: &mut self.save.save,
+            save: &mut self.carry.state.save,
             world_man: &mut self.carry.world_man,
-            cc: &mut self.save.main.gens.cc,
+            cc: &mut self.carry.state.main.gens.cc,
         };
         if let Some(e) = self.area.enter(&mut cx) {
             self.exit(e);
@@ -1387,7 +1386,7 @@ impl World {
         match e {
             Exit::Area { area, n } => self.change_area(area, n),
             Exit::Scene { area, town, field, dungeon, floor, block } => {
-                self.carry.scene.change_scene(area, town, field, dungeon, floor, block, &mut self.save.save);
+                self.carry.scene.change_scene(area, town, field, dungeon, floor, block, &mut self.carry.state.save);
                 self.requests.push(Request::ChangeScene);
             }
         }
@@ -1411,7 +1410,7 @@ impl World {
             let mut x = tasks(
                 &mut *self.area,
                 &mut self.camera,
-                (&mut self.save.save, &mut self.save.main.gens),
+                (&mut self.carry.state.save, &mut self.carry.state.main.gens),
                 &mut self.carry.blur,
                 cpad,
                 &info,
@@ -1431,7 +1430,7 @@ impl World {
         let mut x = tasks(
             &mut *self.area,
             &mut self.camera,
-            (&mut self.save.save, &mut self.save.main.gens),
+            (&mut self.carry.state.save, &mut self.carry.state.main.gens),
             &mut self.carry.blur,
             cpad,
             &info,
@@ -1468,7 +1467,7 @@ impl World {
         let mut x = tasks(
             &mut *self.area,
             &mut self.camera,
-            (&mut self.save.save, &mut self.save.main.gens),
+            (&mut self.carry.state.save, &mut self.carry.state.main.gens),
             &mut self.carry.blur,
             CamPad::default(),
             &info,
@@ -1482,10 +1481,10 @@ impl World {
     /// mode and the carry, with what `WORLD_MAN` keeps for the next scene
     /// (the dungeon, or area 15's map, which the next set-up keeps only for
     /// a field) and the area file with what was written into it.
-    pub fn leave(mut self) -> (SaveState, Carry) {
+    pub fn leave(mut self) -> Carry {
         self.delete_fellows();
         self.store_conditions();
-        let state = self.state_out();
+        self.carry.state = self.state_out();
         let core = self.area.core();
         self.carry.resident.area =
             Some(crate::carry::AreaFile { stem: core.file.stem.clone(), written: core.written.clone() });
@@ -1494,7 +1493,7 @@ impl World {
         self.keep_entries();
         let mut carry = self.carry;
         self.area.keep(&mut carry.maps);
-        (state, carry)
+        carry
     }
 
     /// One game frame.
@@ -1641,7 +1640,7 @@ impl World {
         }
         cast.cmnds(kc.pos, &mut cands);
         let pushed = |at: usize, default: u16| {
-            let b = self.save.save.i16(at) as u16;
+            let b = self.carry.state.save.i16(at) as u16;
             let b = if b == 0 { default } else { b };
             pad.push.bits() & u32::from(b) != 0
         };
@@ -1708,7 +1707,7 @@ impl World {
         let hits = &mut self.area.core_mut().hits;
         let mut host = CtrlHost {
             combat: &mut self.combat,
-            save: &mut self.save,
+            save: &mut self.carry.state,
             hits,
             camera: &mut self.camera,
             area: self.carry.scene.area,
@@ -1856,7 +1855,7 @@ impl World {
     /// `ccSkillRequest(plw, target, sid)` from the menus.
     pub fn player_skill_request(&mut self, target: Option<usize>, sid: i32) {
         if let Some(k) = self.combat.kite {
-            self.combat.skill_request(&mut self.save.main.gens, k, target, sid);
+            self.combat.skill_request(&mut self.carry.state.main.gens, k, target, sid);
         }
     }
 
@@ -1876,7 +1875,7 @@ impl World {
         let ents = self.combat.ctrl.list(piney_battle::entry::Kind::Enemy);
         // The globals as the caller (a menu, a script) finds them.
         self.combat.env = piney_battle::chara::Env {
-            plcol: self.save.save.u8(piney_data::save::offset::PLCOL),
+            plcol: self.carry.state.save.u8(piney_data::save::offset::PLCOL),
             menu_forbid: i16::from(self.menu_view.forbid),
             in_battle: self.combat.battle.in_battle,
             count: self.count,
@@ -1887,14 +1886,14 @@ impl World {
             party_va: self.combat.env.party_va,
         };
         self.combat.affect_now(
-            &mut self.save.main.gens,
+            &mut self.carry.state.main.gens,
             on,
             by,
             kind,
             p,
             hits,
             b,
-            &mut self.save.save,
+            &mut self.carry.state.save,
             &ents,
             &mut self.camera,
         );
@@ -1904,7 +1903,7 @@ impl World {
     /// `target` with skill `sid`; the save's infection rises, and the drops
     /// come back.
     pub fn data_drain(&mut self, target: usize, sid: i32) -> piney_battle::drain::Drain {
-        self.combat.data_drain(&mut self.save.main.gens, target, sid, &mut self.save.save)
+        self.combat.data_drain(&mut self.carry.state.main.gens, target, sid, &mut self.carry.state.save)
     }
 
     /// `ccThDrainEnemy`'s enemy for Data Drain's movie: the look of the
@@ -1935,7 +1934,7 @@ impl World {
 
     /// Data Drain's side effect on the party ([`Combat::drain_side_effect`]).
     pub fn drain_side_effect(&mut self) -> piney_battle::drain::SideEffect {
-        self.combat.drain_side_effect(&mut self.save.main.gens, &mut self.save.save)
+        self.combat.drain_side_effect(&mut self.carry.state.main.gens, &mut self.carry.state.save)
     }
 
     /// Data Drain's lost level on Kite.
@@ -1950,8 +1949,8 @@ impl World {
     /// ([`World::item_step`]). Nothing without Kite.
     pub fn use_item(&mut self, target: usize, code: i32, arg: i32) -> Vec<piney_battle::item::Step> {
         let Some(k) = self.combat.kite else { return Vec::new() };
-        let parody = self.save.save.u8(0x842b) != 0;
-        self.combat.use_item(&mut self.save.main.gens, k, target, code, parody, arg)
+        let parody = self.carry.state.save.u8(0x842b) != 0;
+        self.combat.use_item(&mut self.carry.state.main.gens, k, target, code, parody, arg)
     }
 
     /// The members' item uses since the last call (their AI's
@@ -1961,13 +1960,13 @@ impl World {
     /// Kite's ([`World::item_step`] for the world's).
     pub fn take_member_items(&mut self) -> Vec<(usize, usize, Vec<piney_battle::item::Step>)> {
         let uses = std::mem::take(&mut self.combat.member_items);
-        let parody = self.save.save.u8(0x842b) != 0;
+        let parody = self.carry.state.save.u8(0x842b) != 0;
         uses.into_iter()
             .map(|u| {
                 (
                     u.user,
                     u.target,
-                    self.combat.use_item(&mut self.save.main.gens, u.user, u.target, u.code, parody, u.arg),
+                    self.combat.use_item(&mut self.carry.state.main.gens, u.user, u.target, u.code, parody, u.arg),
                 )
             })
             .collect()
@@ -1994,7 +1993,7 @@ impl World {
                 let hits = &mut self.area.core_mut().hits;
                 let b = Combat::bounds(area, hits);
                 self.combat.entry_affect_with(
-                    &mut self.save.main.gens,
+                    &mut self.carry.state.main.gens,
                     on,
                     who(by),
                     kind,
@@ -2063,7 +2062,15 @@ impl World {
         let scene = self.carry.scene;
         let in_battle = self.combat.battle.in_battle;
         let hits = &mut self.area.core_mut().hits;
-        self.combat.with_ai(&mut self.save.main.gens, hits, &mut self.camera, &scene, &mut self.save.save, in_battle, f)
+        self.combat.with_ai(
+            &mut self.carry.state.main.gens,
+            hits,
+            &mut self.camera,
+            &scene,
+            &mut self.carry.state.save,
+            in_battle,
+            f,
+        )
     }
 
     /// `ccSpcChar::RequestChatCmd(member, cmd, target, skill)` (the CHAT
@@ -2103,7 +2110,9 @@ impl World {
         if !(0..=5).contains(&cat) {
             return;
         }
-        let Some((w, job)) = crate::chara::body::weapon_of(&self.combat.data.t, &self.save.save, id) else { return };
+        let Some((w, job)) = crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, id) else {
+            return;
+        };
         if id == 0 {
             self.kite.arm(&self.archive, &w);
         }
@@ -2361,7 +2370,7 @@ impl World {
         let mut x = tasks(
             &mut *self.area,
             &mut self.camera,
-            (&mut self.save.save, &mut self.save.main.gens),
+            (&mut self.carry.state.save, &mut self.carry.state.main.gens),
             &mut self.carry.blur,
             CamPad::default(),
             &info,
@@ -2400,7 +2409,7 @@ impl World {
         let mut x = tasks(
             &mut *self.area,
             &mut self.camera,
-            (&mut self.save.save, &mut self.save.main.gens),
+            (&mut self.carry.state.save, &mut self.carry.state.main.gens),
             &mut self.carry.blur,
             CamPad::default(),
             &info,
@@ -2451,11 +2460,11 @@ impl World {
         let Some(k) = c.kite else { return };
         let act = c.scene.chars[k].spc_char.act_num;
         let check = c.skills.borrow().check(&c.data.t, &c.scene, k, act);
-        let ok = self.save.save.i16(offset::ASSIGN_PAD_ACTION + 0xa);
+        let ok = self.carry.state.save.i16(offset::ASSIGN_PAD_ACTION + 0xa);
         let step = piney_battle::evparty::player_skill_step(check, push, ok);
         if piney_battle::evparty::player_skill_apply(menu, step) {
             let t = self.command_target();
-            self.combat.skill_request(&mut self.save.main.gens, k, t, 1);
+            self.combat.skill_request(&mut self.carry.state.main.gens, k, t, 1);
         }
     }
 
@@ -2560,7 +2569,7 @@ impl World {
         let mut x = tasks(
             &mut *self.area,
             &mut self.camera,
-            (&mut self.save.save, &mut self.save.main.gens),
+            (&mut self.carry.state.save, &mut self.carry.state.main.gens),
             &mut self.carry.blur,
             CamPad::default(),
             &info,
@@ -2618,7 +2627,7 @@ impl World {
         let area = self.carry.scene.area;
         let hits = &mut self.area.core_mut().hits;
         let bounds = Combat::bounds(area, hits);
-        self.combat.ev_hold_frame(&mut self.save.main.gens, hits, bounds);
+        self.combat.ev_hold_frame(&mut self.carry.state.main.gens, hits, bounds);
     }
 
     /// The tasks' frame.
@@ -2633,11 +2642,11 @@ impl World {
             self.with_cast(|c, w| w.event_camera_task(c, &cpad));
             self.ev_hold_task();
             // ccThCamera (40): cameraMain with Kite's heading.
-            let mut mode = self.save.save.u8(offset::CAMERA_MODE) as i8;
+            let mut mode = self.carry.state.save.u8(offset::CAMERA_MODE) as i8;
             let heading = self.kite().dirc()[2];
             let wiped = self.combat.annihilated();
             self.camera.main(&cpad, heading, true, wiped, &mut mode);
-            self.save.save.set_u8(offset::CAMERA_MODE, mode as u8);
+            self.carry.state.save.set_u8(offset::CAMERA_MODE, mode as u8);
             // A leaver's task wakes to its exit (set by an earlier frame's
             // ccFellow::Main) and ends before its Main would run.
             self.fellows_gone();
@@ -2671,8 +2680,8 @@ impl World {
                 player,
                 odd: self.count & 1 != 0,
                 awake,
-                cc: &mut self.save.main.gens.cc,
-                save: &self.save.save,
+                cc: &mut self.carry.state.main.gens.cc,
+                save: &self.carry.state.save,
                 clear_all: no_active(ctrl, foes),
                 clear: &clear,
                 camera: &mut self.camera,
@@ -2736,7 +2745,7 @@ impl World {
         let mut x = tasks(
             &mut *self.area,
             &mut self.camera,
-            (&mut self.save.save, &mut self.save.main.gens),
+            (&mut self.carry.state.save, &mut self.carry.state.main.gens),
             &mut self.carry.blur,
             *cpad,
             &info,
@@ -2795,7 +2804,7 @@ impl World {
         let mut x = tasks(
             &mut *self.area,
             &mut self.camera,
-            (&mut self.save.save, &mut self.save.main.gens),
+            (&mut self.carry.state.save, &mut self.carry.state.main.gens),
             &mut self.carry.blur,
             *cpad,
             &info,
@@ -2813,7 +2822,7 @@ impl World {
             let mut x = tasks(
                 &mut *self.area,
                 &mut self.camera,
-                (&mut self.save.save, &mut self.save.main.gens),
+                (&mut self.carry.state.save, &mut self.carry.state.main.gens),
                 &mut self.carry.blur,
                 *cpad,
                 &info,
@@ -2888,7 +2897,7 @@ impl World {
             let mut x = tasks(
                 &mut *self.area,
                 &mut self.camera,
-                (&mut self.save.save, &mut self.save.main.gens),
+                (&mut self.carry.state.save, &mut self.carry.state.main.gens),
                 &mut self.carry.blur,
                 *cpad,
                 &info,
@@ -3025,7 +3034,8 @@ impl World {
             return;
         }
         let pool = (self.carry.scene.area == kind::TOWN).then(|| self.town_pool());
-        let rows = register_event_npcs(&mut self.carry.gcmn.spcs, regist, entries, &mut self.save.main.gens.cc, pool);
+        let rows =
+            register_event_npcs(&mut self.carry.gcmn.spcs, regist, entries, &mut self.carry.state.main.gens.cc, pool);
         if rows.is_some() {
             self.random_npcs = rows;
         }
@@ -3035,7 +3045,7 @@ impl World {
     /// (MUT main 0x001cce50, QUA 0x001cac00).
     fn town_pool(&self) -> crate::town::pc::Pool {
         let server = self.carry.scene.server;
-        crate::town::pc::Pool::of(&crate::town::pc::Tables::of(self.volume), server, &self.save.save)
+        crate::town::pc::Pool::of(&crate::town::pc::Tables::of(self.volume), server, &self.carry.state.save)
     }
 
     /// The stream instruction's file list reload in play (case 10, INF main
@@ -3129,8 +3139,8 @@ impl World {
             ..piney_battle::chara::Env::default()
         };
         // ccThBoss08: Corbenik's third form once saveData +0x652f is 1.
-        let third = self.save.save.event_status(55) == 1;
-        self.combat.start_boss(&mut self.save.main.gens, &look, center, disc, &env, &mut self.camera, third);
+        let third = self.carry.state.save.event_status(55) == 1;
+        self.combat.start_boss(&mut self.carry.state.main.gens, &look, center, disc, &env, &mut self.camera, third);
     }
 
     /// `worldman->eventArea->SwitchLayer()`.
@@ -3676,7 +3686,7 @@ impl World {
         if !self.carry.event_cam.running() {
             return;
         }
-        let button = |at: usize, default: u16| match self.save.save.i16(at) as u16 {
+        let button = |at: usize, default: u16| match self.carry.state.save.i16(at) as u16 {
             0 => default,
             b => b,
         };
@@ -3724,7 +3734,7 @@ impl World {
     /// `cameraShake(power, cycle, time, dirc)` (main 0x00162cd0) from the
     /// effects: a turning shake (`dirc` 2) draws `rand()`.
     pub fn camera_shake(&mut self, s: [i32; 4]) {
-        let rand = &mut self.save.main.gens.rand;
+        let rand = &mut self.carry.state.main.gens.rand;
         self.camera.shake.shake(s[0], s[1], s[2], s[3], &mut || rand.rand());
     }
 
@@ -3760,7 +3770,7 @@ impl World {
             piney_battle::affect::clear_condition(ch);
             ch.cond[piney_battle::param::cond::DEAD] = dead;
         }
-        self.combat.store_records(&mut self.save.save);
+        self.combat.store_records(&mut self.carry.state.save);
     }
 
     /// `menu_ban` (true) / `menu_clear` (false): the party's part.
@@ -3775,7 +3785,7 @@ impl World {
             // ccStoreSpcCondition, then each character's ClearCondition.
             self.store_conditions();
             self.combat.menu_ban_conditions();
-            self.combat.store_records(&mut self.save.save);
+            self.combat.store_records(&mut self.carry.state.save);
         }
         // eventMng's spcMode beside gcmn's party the closure is lent.
         let mut spc_mode = self.carry.spc_mode;
@@ -3789,7 +3799,7 @@ impl World {
         self.carry.spc_mode = spc_mode;
         if !on {
             // ccRestoreSpcCondition and ConditionAdjustment on each.
-            let es39 = self.save.save.u8(offset::EVENT_STATUS + 39) as i8;
+            let es39 = self.carry.state.save.u8(offset::EVENT_STATUS + 39) as i8;
             let restore =
                 crate::chara::party::restores_condition(area, self.carry.scene.area_prev, self.carry.scene.field, es39);
             let store = self.carry.gcmn.spcs.store;
@@ -3797,7 +3807,7 @@ impl World {
             let mut x = tasks(
                 &mut *self.area,
                 &mut self.camera,
-                (&mut self.save.save, &mut self.save.main.gens),
+                (&mut self.carry.state.save, &mut self.carry.state.main.gens),
                 &mut self.carry.blur,
                 CamPad::default(),
                 &info,
@@ -3816,7 +3826,7 @@ impl World {
         if on {
             self.store_conditions();
             self.combat.menu_ban_conditions();
-            self.combat.store_records(&mut self.save.save);
+            self.combat.store_records(&mut self.carry.state.save);
             self.combat.clear_condition_all_enemy();
         } else {
             let store = self.carry.gcmn.spcs.store;
@@ -3824,7 +3834,7 @@ impl World {
             let mut x = tasks(
                 &mut *self.area,
                 &mut self.camera,
-                (&mut self.save.save, &mut self.save.main.gens),
+                (&mut self.carry.state.save, &mut self.carry.state.main.gens),
                 &mut self.carry.blur,
                 CamPad::default(),
                 &info,
@@ -4611,7 +4621,7 @@ impl World {
     /// draw from it), and `ccRandS` moved on by it. 0 unless set before the tasks start.
     pub fn init_rand(&mut self, count: u32) {
         self.rand_count = count;
-        self.save.main.gens.init_rand(count);
+        self.carry.state.main.gens.init_rand(count);
     }
 
     pub fn asleep(&self) -> bool {

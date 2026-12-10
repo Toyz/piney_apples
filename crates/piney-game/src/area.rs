@@ -335,12 +335,11 @@ impl AreaMode {
         self.ui.set_card_position(port, file);
     }
 
-    /// Leave ([`World::leave`]): the save, the event task and the carry
-    /// (the scene, `WORLD_MAN` with the dungeon it keeps for its next room
+    /// Leave ([`World::leave`]): the event task and the carry (the save,
+    /// the scene, `WORLD_MAN` with the dungeon it keeps for its next room
     /// or floor or area 15's map for its next block, the party, ..).
-    pub fn leave(self) -> (SaveState, Option<Vm>, Carry) {
-        let (state, carry) = self.world.leave();
-        (state, self.vm, carry)
+    pub fn leave(self) -> (Option<Vm>, Carry) {
+        (self.vm, self.world.leave())
     }
 
     /// The area the scripts sent the player to, once they did.

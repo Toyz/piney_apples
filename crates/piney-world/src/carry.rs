@@ -1,5 +1,5 @@
-//! What outlives a scene besides the modes' seam ([`crate::SaveState`]:
-//! the save, eventMng's operations, main's memory and gcmn's data): the
+//! What outlives a scene: the modes' seam ([`crate::SaveState`]: the
+//! save, eventMng's operations, main's memory and gcmn's data) and the
 //! game's objects every area's set-up reads and leaves for the next, held
 //! by the [`crate::World`] while a scene runs and by the session between
 //! scenes. Each member names where the game keeps it; a soft reset, a log
@@ -14,9 +14,14 @@ use crate::ee::{F, V4};
 use crate::field::area::FieldArea;
 use crate::story_map::StoryArea;
 use piney_data::volume::Volume;
+use piney_desktop::SaveState;
 
 /// The game's state that outlives a scene, by owner.
 pub struct Carry {
+    /// What every mode reads and writes: `ccSaveData`, eventMng's
+    /// operations, main's memory and gcmn's data. The desktop, the top
+    /// page and the title are handed it while they run.
+    pub state: SaveState,
     /// `ccGame`'s scene (`*game`, INF main 0x003789cc: made by `ccThMother`
     /// at boot, `Init` at a soft reset).
     pub scene: Scene,
@@ -183,10 +188,17 @@ pub struct AreaFile {
 }
 
 impl Carry {
-    /// As power-on leaves it on `exe`'s code: `ccGame::Init`'s scene, no
-    /// area kept, a new game's party.
+    /// As power-on leaves it on `exe`'s code: `ccThMother`'s save
+    /// ([`SaveState::fresh`]), `ccGame::Init`'s scene, no area kept, a new
+    /// game's party.
     pub fn power_on(exe: Volume) -> Self {
+        Carry::with_state(exe, SaveState::fresh())
+    }
+
+    /// [`Carry::power_on`] with `state` as the save and memory.
+    pub fn with_state(exe: Volume, state: SaveState) -> Self {
         Carry {
+            state,
             scene: Scene::init(exe),
             setup_mode: false,
             // WORLD_MAN::WORLD_MAN (0x0019c5b0) zeroes the field type, the
@@ -203,6 +215,13 @@ impl Carry {
             event_cam: EventCam::new(),
             camera: CameraStatics::default(),
         }
+    }
+
+    /// The save handed to a mode that owns it while it runs (the desktop,
+    /// the top page, the title); the carry holds a power-on save in its
+    /// place until the save comes back for The World's next set-up.
+    pub fn lend_state(&mut self) -> SaveState {
+        std::mem::replace(&mut self.state, SaveState::fresh())
     }
 
     /// A load of GCMN.PRG (`ccSetupNewGame`, or the scripts' `overlay 3`

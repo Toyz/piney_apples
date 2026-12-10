@@ -39,7 +39,7 @@ impl World {
     /// grown Grunty the flute can call from each, None for none.
     pub fn pg_adult(&self) -> [Option<i32>; 3] {
         let server = self.carry.scene.server;
-        std::array::from_fn(|k| Some(ride::adult_check(&self.save.save, server, k as i32)).filter(|&n| n >= 0))
+        std::array::from_fn(|k| Some(ride::adult_check(&self.carry.state.save, server, k as i32)).filter(|&n| n >= 0))
     }
 
     /// `ccPuccigusoStart(kind)`'s first slice (gcmn 0x005109c0): nothing
@@ -237,7 +237,7 @@ impl World {
         let mut x = tasks(
             &mut *self.area,
             &mut self.camera,
-            (&mut self.save.save, &mut self.save.main.gens),
+            (&mut self.carry.state.save, &mut self.carry.state.main.gens),
             &mut self.carry.blur,
             CamPad::default(),
             &info,

@@ -1122,7 +1122,7 @@ impl crate::town::cast::TownCast {
             .get((r.server - 1) as usize)
             .map_or([(0, 0); 3], |rs| rs.map(|x| (x.time, x.row)));
         let row = (r.kind + ROW_KIND0) as i16;
-        r.rank = enter_time(&mut world.save.save, &ranks, r.server, r.time, row);
+        r.rank = enter_time(&mut world.carry.state.save, &ranks, r.server, r.time, row);
         match r.rank {
             1..=3 => {
                 let k = r.rank as usize;

@@ -252,7 +252,7 @@ fn story_22_reaches_dun_loireag() {
         panic!("left the town")
     }
     assert_eq!(w.world().scene().town, 1);
-    let vm = w.leave().1.unwrap();
+    let vm = w.leave().0.unwrap();
     let played: Vec<(i32, i32)> = vm
         .trace
         .iter()

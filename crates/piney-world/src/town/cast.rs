@@ -209,9 +209,12 @@ impl TownCast {
                 let reserved = world.carry.gcmn.spcs.registry_num;
                 // ccRegisterRandomNpc's pool by game.server (MUT main 0x001cce50).
                 let server = world.carry.scene.server;
-                let pool =
-                    crate::town::pc::Pool::of(&crate::town::pc::Tables::of(world.volume), server, &world.save.save);
-                crate::town::pc::register_random_npc(&mut world.save.main.gens.cc, reserved, &pool)
+                let pool = crate::town::pc::Pool::of(
+                    &crate::town::pc::Tables::of(world.volume),
+                    server,
+                    &world.carry.state.save,
+                );
+                crate::town::pc::register_random_npc(&mut world.carry.state.main.gens.cc, reserved, &pool)
             }
         };
         let file = &world.area.core().file;
@@ -221,7 +224,7 @@ impl TownCast {
             self.place_event_npc(world, &mut files, e)?;
         }
         let player = world.kite().pos();
-        let event_npc = world.save.save.u8(offset::EVENT_STATUS + merchant::EVENT_NPC_STATUS) != 0;
+        let event_npc = world.carry.state.save.u8(offset::EVENT_STATUS + merchant::EVENT_NPC_STATUS) != 0;
         let core = world.area.core_mut();
         let merchants = merchant::set_merchants(
             &world.archive,
@@ -259,7 +262,7 @@ impl TownCast {
                 slot as i32,
                 player,
                 hits,
-                &mut world.save.main.gens.cc,
+                &mut world.carry.state.main.gens.cc,
             );
             self.npcs.push(Npc::Pc(Box::new(pc)));
         }
@@ -282,8 +285,9 @@ impl TownCast {
                 // The SEARCH set-up: the row's stage is its event's status
                 // (`saveData+0x6483+row`); a row with no marks makes nothing.
                 let town = self.npcs.pcs_mut().expect("the entry control's set-up ran");
-                let stage =
-                    usize::try_from(e.code - 117).ok().map(|k| world.save.save.u8(offset::EVENT_STATUS + k) as i8);
+                let stage = usize::try_from(e.code - 117)
+                    .ok()
+                    .map(|k| world.carry.state.save.u8(offset::EVENT_STATUS + k) as i8);
                 let file = &world.area.core().file;
                 let set_up =
                     stage.and_then(|st| crate::town::pc::Search::set_up(town, file, i32::from(e.code), st.into()));
@@ -297,14 +301,14 @@ impl TownCast {
                     origin,
                     player,
                     &mut world.area.core_mut().hits,
-                    &mut world.save.main.gens.cc,
+                    &mut world.carry.state.main.gens.cc,
                 );
                 self.npcs.push(Npc::Pc(Box::new(pc)));
             }
             class => {
                 let at = world.event_marker(e.marker);
                 let hits = &mut world.area.core_mut().hits;
-                let cc = &mut world.save.main.gens.cc;
+                let cc = &mut world.carry.state.main.gens.cc;
                 self.npcs.enter_event(&world.archive, files, &row, class, hits, cc, no, player, at)?;
             }
         }
@@ -349,8 +353,8 @@ impl TownCast {
         }
         // The grown ones are made before the record starts over, the young
         // one after.
-        let before = world.save.save.clone();
-        let rows = grunty::set_chibi_guso(&mut world.save.save, no);
+        let before = world.carry.state.save.clone();
+        let rows = grunty::set_chibi_guso(&mut world.carry.state.save, no);
         if rows.is_empty() {
             return Ok(());
         }
@@ -364,7 +368,7 @@ impl TownCast {
                 &mut bodies,
                 &core.file,
                 &mut core.hits,
-                if id < grunty::ROW_YOUNG { &before } else { &world.save.save },
+                if id < grunty::ROW_YOUNG { &before } else { &world.carry.state.save },
                 no,
                 id,
                 num as u32,
@@ -376,7 +380,7 @@ impl TownCast {
         self.npcs.set_grunty_tables(tables);
         // From Mutation on, a grown Grunty in each pen: the race's flags
         // (MUT gcmn 0x0052bf1c).
-        let g = grunty::Growth::read(&world.save.save, no);
+        let g = grunty::Growth::read(&world.carry.state.save, no);
         if world.volume != piney_data::volume::Volume::Inf && g.level == 4 && g.ty.iter().all(|&t| t != 0) {
             for n in 0..3 {
                 if let Some(f) = race::Flag::new(&world.archive, world.volume, &world.area.core().file, no, n)? {
@@ -458,9 +462,9 @@ impl TownCast {
             player_dirc: world.kite().dirc(),
             cams: &mut world.camera.list,
             hits: &mut world.area.core_mut().hits,
-            rand: &mut world.save.main.gens.rand,
-            cc: &mut world.save.main.gens.cc,
-            save: &mut world.save.save,
+            rand: &mut world.carry.state.main.gens.rand,
+            cc: &mut world.carry.state.main.gens.cc,
+            save: &mut world.carry.state.save,
             race: self.race.as_deref_mut().map(|r| grunty::RaceLink {
                 kind: r.kind,
                 server: r.server,

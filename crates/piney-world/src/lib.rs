@@ -160,36 +160,31 @@ impl World {
     /// `lastTown` (`saveData+0x8426`, 0-4): the town and Kite read from the disc, the camera and
     /// player as the tasks set them up at the town's start. The frames that
     /// follow fade out, hold, then fade the town in.
-    pub fn log_in(iso: &mut Iso, archive: Arc<Archive>, mut save: SaveState) -> piney_data::Result<World> {
-        let mut carry = carry::Carry::power_on(iso.volume()?);
-        carry.scene.log_in(&mut save.save);
-        World::town(iso, archive, save, &mut carry)
+    pub fn log_in(iso: &mut Iso, archive: Arc<Archive>, save: SaveState) -> piney_data::Result<World> {
+        let mut carry = carry::Carry::with_state(iso.volume()?, save);
+        carry.scene.log_in(&mut carry.state.save);
+        World::town(iso, archive, &mut carry)
     }
 
     /// `ccSetupGameCtrl` for a Root Town (area 0, `WORLD_MAN::GO(0)`) on
     /// the carry, which the World holds once it is made: `WORLD_MAN` as the
     /// last area left it, the start (`StartPos`) of the scene before, which
     /// a town with no start of its own keeps ([`World::enter`] for area 0).
-    pub(crate) fn town(
-        iso: &mut Iso,
-        archive: Arc<Archive>,
-        mut save: SaveState,
-        carry: &mut carry::Carry,
-    ) -> piney_data::Result<World> {
+    pub(crate) fn town(iso: &mut Iso, archive: Arc<Archive>, carry: &mut carry::Carry) -> piney_data::Result<World> {
         let scene = carry.scene;
         let volume = iso.volume()?;
         let (char_names, char_files): (Vec<Vec<u8>>, Vec<String>) = load_char_tbl(iso)?.into_iter().unzip();
-        let town_no = i32::from(save.save.u8(offset::LAST_TOWN) as i8);
+        let town_no = i32::from(carry.state.save.u8(offset::LAST_TOWN) as i8);
         if !town_ported(town_no) {
             return Err(piney_data::Error::NotFound(format!("town {town_no}: no such Root Town")));
         }
         // ccSetupNewGame: newGameFlag set to 1.
-        if save.save.u8(offset::NEW_GAME_FLAG) as i8 != 1 {
-            save.save.set_u8(offset::NEW_GAME_FLAG, 1);
+        if carry.state.save.u8(offset::NEW_GAME_FLAG) as i8 != 1 {
+            carry.state.save.set_u8(offset::NEW_GAME_FLAG, 1);
         }
-        let crisis = save.save.u8(offset::CRISIS) != 0;
-        let mut town = Town::open_with(&archive, volume, town_no, crisis, save.main.field_rand)?;
-        town.take_statics(&save.main.scroll_statics);
+        let crisis = carry.state.save.u8(offset::CRISIS) != 0;
+        let mut town = Town::open_with(&archive, volume, town_no, crisis, carry.state.main.field_rand)?;
+        town.take_statics(&carry.state.main.scroll_statics);
         town.keep_start(carry.gcmn.start_pos.lead());
         if let Err(e) = town.setup_map(&archive, volume, &scene) {
             tracing::warn!("the town's map: {e}");
@@ -199,7 +194,7 @@ impl World {
         combat.town_nav =
             Some(crate::combat::stage::TownNavData::read(volume, town_no as usize, &town.core.file, &mut combat.keep)?);
         // ccPlayer::ccPlayer's EquipWeapon: the blades the save has him hold.
-        let kite = match crate::chara::body::weapon_of(&combat.data.t, &save.save, 0) {
+        let kite = match crate::chara::body::weapon_of(&combat.data.t, &carry.state.save, 0) {
             Some((w, _)) => Kite::read_armed(&archive, &w)?,
             None => Kite::read(&archive)?,
         };
@@ -211,8 +206,8 @@ impl World {
         // event-vm.md's phase 4). ccGetStartPositions: StartPos.
         carry.world_man.hack = if crisis { 3 } else { 2 };
         carry.gcmn.start_pos = carry::StartPos { lead: pos, rot, members: starts };
-        let scheme = Scheme::new(i32::from(save.save.u8(offset::CAM_TYPE) as i8));
-        let mode = save.save.u8(offset::CAMERA_MODE) as i8;
+        let scheme = Scheme::new(i32::from(carry.state.save.u8(offset::CAM_TYPE) as i8));
+        let mode = carry.state.save.u8(offset::CAMERA_MODE) as i8;
         let camera = Camera::set_up(volume, &carry.camera, scene.same_floor(), start.0, start.1, mode, scheme);
         // ccSoundFadeOut for a replaced scene (CheckSceneReplace, INF main
         // 0x00168a34), as in every area.
@@ -222,7 +217,6 @@ impl World {
             .map(world::Request::Game)
             .collect();
         let mut w = world::World::town_core(
-            save,
             volume,
             std::mem::replace(carry, carry::Carry::power_on(volume)),
             Box::new(town),

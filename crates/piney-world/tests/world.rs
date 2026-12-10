@@ -629,17 +629,16 @@ fn the_event_camera_and_tcam_outlive_the_scene() {
     let Some((mut iso, archive)) = disc() else { return };
     let save = new_game(&mut iso);
     let world = World::log_in(&mut iso, archive.clone(), save).unwrap();
-    let (state, mut carry) = world.leave();
+    let mut carry = world.leave();
     carry.event_cam.ctrl.vp_ctrl = 5;
     carry.event_cam.normal_cam_id = CamId::Event;
     carry.event_cam.task = Task::Started;
     carry.camera.mem_dirc_z = 0x1234;
     carry.camera.tcam.reset_dirc = 0x4000_0000;
-    let world =
-        World::enter(&mut iso, archive, state, carry, piney_world::Arrival::default()).map_err(|(e, _)| e).unwrap();
+    let world = World::enter(&mut iso, archive, carry, piney_world::Arrival::default()).map_err(|(e, _)| e).unwrap();
     let ev = world.event_cam();
     assert_eq!((ev.ctrl.vp_ctrl, ev.normal_cam_id, ev.task), (5, CamId::Event, Task::None));
-    let (_, carry) = world.leave();
+    let carry = world.leave();
     assert_eq!((carry.event_cam.ctrl.vp_ctrl, carry.camera.mem_dirc_z), (5, 0x1234));
     assert_eq!(carry.camera.tcam.reset_dirc, 0x4000_0000);
 }

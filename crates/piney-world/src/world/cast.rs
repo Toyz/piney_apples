@@ -196,7 +196,7 @@ impl Cast for Lent {}
 /// Kite put where the fixed camera puts him.
 pub(crate) fn npc_affect(npcs: &mut Npcs, w: &mut World, id: i32, cmnd: i16, p: [i16; 2]) {
     let dirc = w.kite().dirc();
-    if let Some((pos, dirc_z)) = npcs.affect(id, cmnd, p, &mut w.save.main.gens.cc, dirc, &mut w.camera.list) {
+    if let Some((pos, dirc_z)) = npcs.affect(id, cmnd, p, &mut w.carry.state.main.gens.cc, dirc, &mut w.camera.list) {
         let mut dirc = dirc;
         dirc[2] = dirc_z;
         w.put_kite(pos, dirc);
@@ -262,9 +262,9 @@ impl Cast for BattleCast {
             player_dirc,
             cams: &mut w.camera.list,
             hits: &mut w.area.core_mut().hits,
-            rand: &mut w.save.main.gens.rand,
-            cc: &mut w.save.main.gens.cc,
-            save: &mut w.save.save,
+            rand: &mut w.carry.state.main.gens.rand,
+            cc: &mut w.carry.state.main.gens.cc,
+            save: &mut w.carry.state.save,
             race: None,
         };
         self.npcs.step(&mut cx);

@@ -448,8 +448,10 @@ fn the_mirror_worlds_scroll_carries_across_visits() {
     if a.in_town() {
         unreachable!()
     }
-    let mut state = a.world().state_out();
-    crate::session::log_in(&s.iso, &mut state, &mut piney_world::carry::Carry::power_on(volume_of(&s.iso)), 0);
+    let state = a.world().state_out();
+    let mut carry = piney_world::carry::Carry::with_state(volume_of(&s.iso), state);
+    crate::session::log_in(&s.iso, &mut carry, 0);
+    let state = carry.state;
     assert_eq!(state.gcmn.move_tex, [[0; 2]; piney_desktop::MOVE_TEX_ROWS]);
 }
 
@@ -592,12 +594,14 @@ fn dun_loireags_scrolls_carry_across_visits() {
     assert!(!steps(0).any(|r| r == carried_pulse), "the field carried no r$1488: {carried_pulse:#x}");
     assert!(steps(carried_pulse).any(|r| r == pulse_back), "r$1488 did not go on: {pulse_back:#x}");
     assert!(!steps(0).any(|r| r == pulse_back), "r$1488 restarted: {pulse_back:#x}");
-    let mut state = match &s.stage {
+    let state = match &s.stage {
         Stage::Area(w) if w.in_town() => w.world().state_out(),
         _ => unreachable!(),
     };
     let before = state.main.scroll_statics;
-    crate::session::log_in(&s.iso, &mut state, &mut piney_world::carry::Carry::power_on(volume_of(&s.iso)), 0);
+    let mut carry = piney_world::carry::Carry::with_state(volume_of(&s.iso), state);
+    crate::session::log_in(&s.iso, &mut carry, 0);
+    let state = carry.state;
     assert_eq!(state.main.scroll_statics, before, "log in leaves the executable's statics");
 }
 
@@ -654,10 +658,12 @@ fn dun_loireags_signs_carry_across_visits() {
     assert_eq!(back, Some(carried), "the town back holds the signs it left");
     let want: Vec<i32> = (0..=32).map(|k| 4 * k).collect();
     assert_eq!(fade_in, want, "the northern sign fades in again");
-    let mut state = match &s.stage {
+    let state = match &s.stage {
         Stage::Area(w) if w.in_town() => w.world().state_out(),
         _ => panic!("{}", Mode::title(&s)),
     };
-    crate::session::log_in(&s.iso, &mut state, &mut piney_world::carry::Carry::power_on(volume_of(&s.iso)), 0);
+    let mut carry = piney_world::carry::Carry::with_state(volume_of(&s.iso), state);
+    crate::session::log_in(&s.iso, &mut carry, 0);
+    let state = carry.state;
     assert_eq!(state.gcmn.town_signs, [None; piney_desktop::SIGN_TABLES], "log in loads GCMN.PRG again");
 }

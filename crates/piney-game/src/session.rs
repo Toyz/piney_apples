@@ -155,10 +155,11 @@ pub struct Session {
 /// `game.server` as the `ChangeArea` set it, and `fieldrand` from
 /// `ccSys.count`, `frames` at the request plus [`NEW_GAME_FRAMES`]);
 /// `ccSPC::Initialise` and `ccParty::InitParty` ([`Carry::log_in`]).
-pub(crate) fn log_in(iso: &std::path::Path, state: &mut SaveState, carry: &mut Carry, frames: u32) {
-    carry.scene.log_in(&mut state.save);
-    state.load_gcmn();
+pub(crate) fn log_in(iso: &std::path::Path, carry: &mut Carry, frames: u32) {
+    carry.scene.log_in(&mut carry.state.save);
+    carry.state.load_gcmn();
     carry.load_gcmn();
+    let state = &mut carry.state;
     let done = crate::open_disc(iso).map_err(|e| e.to_string()).and_then(|mut disc| {
         let v = disc.volume().map_err(|e| e.to_string())?;
         piney_fieldui::newgame::setup_new_game(state, &mut disc).map_err(|e| e.to_string())?;
@@ -171,7 +172,8 @@ pub(crate) fn log_in(iso: &std::path::Path, state: &mut SaveState, carry: &mut C
         let code = code.ok_or("WORLD_MAN::Init: a word its tables lack")?;
         let crisis = state.save.u8(offset::CRISIS) != 0;
         let dungeon_flag = piney_world::area::dungeon_flag(tables, &state.save);
-        carry.world_man = carry.world_man.init(&code, tables, crisis, dungeon_flag);
+        let world_man = carry.world_man.init(&code, tables, crisis, dungeon_flag);
+        carry.world_man = world_man;
         Ok(())
     });
     if let Err(e) = done {
@@ -419,8 +421,9 @@ impl Session {
             }
             Resume::World(w) => {
                 let InWorld { scene, world_man, spcs } = *w;
-                let mut state = state;
-                log_in(&self.iso, &mut state, &mut self.carry, self.sys_frames);
+                self.carry.state = state;
+                log_in(&self.iso, &mut self.carry, self.sys_frames);
+                let state = self.carry.lend_state();
                 self.area = Some((scene.area, scene.town));
                 self.carry.scene = scene;
                 if let Some(wm) = world_man {
@@ -467,8 +470,9 @@ impl Session {
         let at = Arrival { frames: self.sys_frames, faded };
         // The World holds the carry while the scene runs (Session::scene
         // and world_man read it there); a power-on one stands in.
-        let carry = std::mem::replace(&mut self.carry, Carry::power_on(self.volume));
-        let world = World::enter(&mut disc, self.archive.clone(), state, carry, at).map_err(|(e, carry)| {
+        let mut carry = std::mem::replace(&mut self.carry, Carry::power_on(self.volume));
+        carry.state = state;
+        let world = World::enter(&mut disc, self.archive.clone(), carry, at).map_err(|(e, carry)| {
             self.carry = *carry;
             format!("area {} town {} field {} dungeon {}: {e}", scene.area, scene.town, scene.field, scene.dungeon)
         })?;
@@ -550,9 +554,9 @@ impl Session {
     /// Mode 6 left ([`AreaMode::leave`]): the carry for the next scene,
     /// the save and the event task.
     fn leave_area(&mut self, a: AreaMode) -> (SaveState, Option<Vm>) {
-        let (state, vm, carry) = a.leave();
+        let (vm, carry) = a.leave();
         self.carry = carry;
-        (state, vm)
+        (self.carry.lend_state(), vm)
     }
 
     /// Mode 6 left for mode `num`: as [`Session::leave_area`] after
@@ -1214,8 +1218,10 @@ impl Session {
             (request::NEW_GAME | request::GAME_CTRL, Stage::TopPage(t)) => {
                 // Log in: `ccSetupNewGame` (GCMN.PRG), then `ccSetupGameCtrl`
                 // in the area `ChangeArea` left (area 0, a Root Town).
-                let (mut state, vm) = t.leave();
-                log_in(&self.iso, &mut state, &mut self.carry, self.sys_frames);
+                let (state, vm) = t.leave();
+                self.carry.state = state;
+                log_in(&self.iso, &mut self.carry, self.sys_frames);
+                let state = self.carry.lend_state();
                 match self.enter_world(state.clone(), vm, false) {
                     Ok(stage) => stage,
                     Err(e) => {
@@ -6797,8 +6803,7 @@ mod tests {
             piney_world::World::enter(
                 &mut Iso::open(&iso).unwrap(),
                 archive.clone(),
-                state,
-                Carry { scene, world_man: wm, ..Carry::power_on(volume_of(&iso)) },
+                Carry { scene, world_man: wm, ..Carry::with_state(volume_of(&iso), state) },
                 Arrival::default(),
             )
             .map_err(|(e, _)| e)
@@ -6860,19 +6865,13 @@ mod tests {
         scene.change_area(2, 0, &mut state.save);
         // Each visit plays a few frames, past the entry control's set-up:
         // the portals and gimmicks then in the lake (dungeon 0).
-        let visit = |state, carry| {
+        let visit = |carry| {
             let mut a = AreaMode::enter(
                 &iso,
                 &archive,
-                piney_world::World::enter(
-                    &mut Iso::open(&iso).unwrap(),
-                    archive.clone(),
-                    state,
-                    carry,
-                    Arrival::default(),
-                )
-                .map_err(|(e, _)| e)
-                .unwrap(),
+                piney_world::World::enter(&mut Iso::open(&iso).unwrap(), archive.clone(), carry, Arrival::default())
+                    .map_err(|(e, _)| e)
+                    .unwrap(),
                 None,
             )
             .unwrap();
@@ -6885,28 +6884,28 @@ mod tests {
             }
             let e = a.world().map_entries();
             let placed = (e.dungeon_circles.len(), e.gims.len());
-            let (state, _, carry) = a.leave();
+            let (_, carry) = a.leave();
             let k = &carry.maps.dungeons;
             let lakes: Vec<Option<bool>> =
                 k.iter().map(|d| d.as_ref().map(|d| piney_data::dungeon::is_lake(d.dtype))).collect();
             let back = k[0].as_ref().map(|d| (d.position, d.floors[0].start[1]));
-            (state, carry, lakes, back, placed)
+            (carry, lakes, back, placed)
         };
         // The lake; then down its stairs into the second dungeon.
-        let carry = Carry { scene, world_man: wm, ..Carry::power_on(volume_of(&iso)) };
-        let (mut state, mut carry, lakes, _, first) = visit(state, carry);
+        let carry = Carry { scene, world_man: wm, ..Carry::with_state(volume_of(&iso), state) };
+        let (mut carry, lakes, _, first) = visit(carry);
         assert_eq!(lakes, [Some(true), None, None]);
         assert!(first.0 + first.1 > 0, "nothing placed in the lake: {first:?}");
         assert_eq!(carry.world_man.entry_flag, [true, false, false], "EntryGimmick's flag for the lake");
         // The lake's stairs down clear its entryFlag (WORLD_MAN::Enter).
         carry.world_man.entry_flag[0] = false;
-        carry.scene.change_scene(2, -2, -2, 1, 0, 0, &mut state.save);
-        let (mut state, mut carry, lakes, _, _) = visit(state, carry);
+        carry.scene.change_scene(2, -2, -2, 1, 0, 0, &mut carry.state.save);
+        let (mut carry, lakes, _, _) = visit(carry);
         assert_eq!(lakes, [None, Some(false), None], "the lake freed, the second dungeon made");
         // Back up to the lake's room left (lastRoom 0 here): the lake made
         // again, the second freed, its portals and gimmicks placed again.
-        carry.scene.change_scene(2, -2, -2, 0, 0, 0, &mut state.save);
-        let (_, _, lakes, back, again) = visit(state, carry);
+        carry.scene.change_scene(2, -2, -2, 0, 0, 0, &mut carry.state.save);
+        let (_, lakes, back, again) = visit(carry);
         assert_eq!(lakes, [Some(true), None, None]);
         let (pos, stairs) = back.unwrap();
         assert_eq!(pos, stairs, "at the lake's stairs down");
@@ -7981,8 +7980,8 @@ mod tests {
         match std::mem::replace(&mut s.stage, Stage::Gone) {
             Stage::Desktop(d) => d.leave().1,
             Stage::TopPage(t) => t.leave().1,
-            Stage::Area(w) if w.in_town() => w.leave().1,
-            Stage::Area(a) if !a.in_town() => a.leave().1,
+            Stage::Area(w) if w.in_town() => w.leave().0,
+            Stage::Area(a) if !a.in_town() => a.leave().0,
             _ => None,
         }
     }
@@ -8971,7 +8970,7 @@ mod area15 {
         if a.in_town() {
             panic!("left the holy ground")
         }
-        let vm = a.leave().1.unwrap();
+        let vm = a.leave().0.unwrap();
         let passes: Vec<i32> = vm
             .trace
             .iter()
