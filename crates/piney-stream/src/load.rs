@@ -11,7 +11,7 @@
 use std::io::Read;
 
 use flate2::read::GzDecoder;
-use piney_data::archive::{Archive, SECTOR};
+use piney_data::archive::{Archive, MemberAt, SECTOR, gzip_name, renamed};
 use piney_data::iso::Iso;
 use piney_data::{Error, Result};
 
@@ -21,6 +21,8 @@ use crate::table::{Def, Entry};
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Member {
     pub entry: Entry,
+    /// The disc's archive it was read from (`STREAM/STR1.BIN`).
+    pub path: String,
     /// Byte offset in the archive.
     pub offset: u64,
     /// The gzip member, `entry.size` bytes.
@@ -35,6 +37,12 @@ impl Member {
     pub fn stem(&self) -> String {
         let n = self.fname.to_ascii_lowercase();
         n.rsplit_once('.').map_or(n.clone(), |(s, _)| s.to_string())
+    }
+
+    /// Where it was read from, and the name it goes by.
+    pub fn at(&self) -> MemberAt {
+        let size = u32::try_from(self.entry.size.max(0)).unwrap_or(0);
+        MemberAt { path: self.path.clone(), offset: self.offset, size, name: self.fname.clone() }
     }
 
     /// What a stream keeps of it once its bytes are in the stream's
@@ -55,39 +63,6 @@ pub struct Placed {
 /// carries, whatever the file.
 const GENERIC_FNAME: &str = "tmp.ccs";
 
-/// The gzip FNAME of the member starting at `raw`.
-fn fname(raw: &[u8]) -> Option<String> {
-    if raw.len() < 10 || raw[..3] != [0x1f, 0x8b, 0x08] || raw[3] & 8 == 0 {
-        return None;
-    }
-    let mut p = 10;
-    if raw[3] & 4 != 0 {
-        p += 2 + u16::from_le_bytes([raw[10], raw[11]]) as usize;
-    }
-    let rest = raw.get(p..)?;
-    let nul = rest.iter().position(|&b| b == 0)?;
-    Some(rest[..nul].iter().map(|&b| b as char).collect())
-}
-
-/// The gzip member at `raw` with its FNAME replaced by `name` (the CRC
-/// covers the inflated data only); None without an FNAME, or with a header
-/// CRC (FHCRC) the new name would break.
-fn renamed(raw: &[u8], name: &str) -> Option<Vec<u8>> {
-    if raw.len() < 10 || raw[..3] != [0x1f, 0x8b, 0x08] || raw[3] & 8 == 0 || raw[3] & 2 != 0 {
-        return None;
-    }
-    let mut p = 10;
-    if raw[3] & 4 != 0 {
-        p += 2 + u16::from_le_bytes([*raw.get(10)?, *raw.get(11)?]) as usize;
-    }
-    let nul = p + raw.get(p..)?.iter().position(|&b| b == 0)?;
-    let mut out = Vec::with_capacity(raw.len() + name.len());
-    out.extend_from_slice(&raw[..p]);
-    out.extend_from_slice(name.as_bytes());
-    out.extend_from_slice(&raw[nul..]);
-    Some(out)
-}
-
 /// Read record `e` of `def` from the disc and check that the member there
 /// is the one the record names.
 pub fn read(iso: &mut Iso, def: &Def, e: &Entry) -> Result<Member> {
@@ -103,19 +78,19 @@ pub fn read_in(iso: &mut Iso, path: &str, def: &Def, e: &Entry) -> Result<Member
     let arc = iso.find(path)?;
     let offset = def.offset(e);
     let raw = iso.read_at(&arc, offset, e.size.max(0) as usize)?;
-    let name = fname(&raw).ok_or_else(|| Error::Format(format!("{path}+0x{offset:x}: no gzip member")))?;
+    let name = gzip_name(&raw).ok_or_else(|| Error::Format(format!("{path}+0x{offset:x}: no gzip member")))?;
     let want = format!("{}.tmp", e.name);
     // Outbreak's and Quarantine's archives name every member `tmp.ccs`; the
     // member then goes by the table's name, as the others' do.
     if name.eq_ignore_ascii_case(GENERIC_FNAME) {
         let raw = renamed(&raw, &want)
             .ok_or_else(|| Error::Format(format!("{path}+0x{offset:x}: cannot rename {name} to {want}")))?;
-        return Ok(Member { entry: e.clone(), offset, raw, fname: want });
+        return Ok(Member { entry: e.clone(), path: path.to_string(), offset, raw, fname: want });
     }
     if !name.eq_ignore_ascii_case(&want) {
         return Err(Error::Format(format!("{path}+0x{offset:x}: {name}, the table says {want}")));
     }
-    Ok(Member { entry: e.clone(), offset, raw, fname: name })
+    Ok(Member { entry: e.clone(), path: path.to_string(), offset, raw, fname: name })
 }
 
 /// Not the game's: the records of an archive no stream table lists
@@ -170,20 +145,8 @@ pub fn loose_streams(entries: &[Entry]) -> Vec<Vec<Entry>> {
 /// `piney_data::archive::Archive` (and so `piney_desktop::assets::SceneFile`
 /// and the renderers) reads by stem.
 pub fn archive(members: &[&Member]) -> Result<Archive> {
-    let mut unique: Vec<&Member> = Vec::with_capacity(members.len());
-    for &m in members {
-        if !unique.iter().any(|u| u.fname == m.fname) {
-            unique.push(m);
-        }
-    }
-    // Made at its size: a stream's members run to some 80 MB, which growing
-    // the buffer by doubling held twice over while it was made.
-    let mut data = Vec::with_capacity(unique.iter().map(|m| m.raw.len().div_ceil(SECTOR) * SECTOR).sum());
-    for m in unique {
-        data.extend_from_slice(&m.raw);
-        data.resize(data.len().div_ceil(SECTOR) * SECTOR, 0);
-    }
-    Archive::new(data)
+    let at: Vec<(MemberAt, &[u8])> = members.iter().map(|m| (m.at(), m.raw.as_slice())).collect();
+    Archive::of_members(&at)
 }
 
 #[cfg(test)]
@@ -210,8 +173,8 @@ mod tests {
     fn fname_of_a_member() {
         let mut raw = vec![0x1f, 0x8b, 0x08, 0x08, 0, 0, 0, 0, 0, 0];
         raw.extend_from_slice(b"str6100.tmp\0rest");
-        assert_eq!(fname(&raw).as_deref(), Some("str6100.tmp"));
+        assert_eq!(gzip_name(&raw).as_deref(), Some("str6100.tmp"));
         raw[3] = 0;
-        assert_eq!(fname(&raw), None);
+        assert_eq!(gzip_name(&raw), None);
     }
 }

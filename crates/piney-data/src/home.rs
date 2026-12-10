@@ -121,6 +121,11 @@ impl Places {
         self.root.join("settings.toml")
     }
 
+    /// The save states of `volume`'s game, one file a slot.
+    pub fn states(&self, volume: crate::volume::Volume) -> PathBuf {
+        self.root.join("states").join(volume.name().to_ascii_lowercase())
+    }
+
     /// The console's `pad_log` recordings.
     pub fn pad_logs(&self) -> PathBuf {
         self.root.join("padlogs")

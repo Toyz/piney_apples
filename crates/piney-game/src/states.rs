@@ -8,8 +8,14 @@
 //! nothing: the game never sees it. Its controls, like fast-forward's, are
 //! the port's and are taken out of the pad before the game sees it.
 
+pub mod file;
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
 use piney_audio::{Audio, AudioState};
 use piney_controls::Keycap;
+use piney_data::archive::Archive;
 use piney_draw::Frame;
 use piney_input::actuator::Actuator;
 use piney_input::{Buttons, Pad, Raw};
@@ -187,62 +193,101 @@ impl Controls {
     }
 }
 
-/// A run's states, one a slot, and the slot chosen. They live as long as
-/// the run: a disc booted empties them.
+/// The slots' states, one a slot, and the slot chosen. A save is written
+/// to the slot's file in the volume's states folder and kept for the run
+/// too, so loading it again this run reads nothing; a slot this run did
+/// not save is read from its file. With no folder (no port home) a slot
+/// lasts the run. A disc booted takes its volume's slots.
 pub struct Slots {
-    states: Vec<Option<Snapshot>>,
+    dir: Option<PathBuf>,
+    kept: Vec<Option<Snapshot>>,
     pub chosen: usize,
 }
 
 impl Default for Slots {
     fn default() -> Slots {
-        Slots { states: vec![None; SLOTS], chosen: 0 }
+        Slots::new(None)
     }
 }
 
 impl Slots {
+    /// Slots whose files are in `dir`.
+    pub fn new(dir: Option<PathBuf>) -> Slots {
+        Slots { dir, kept: vec![None; SLOTS], chosen: 0 }
+    }
+
+    /// The home's slots of `volume`'s game.
+    pub fn of(volume: piney_data::volume::Volume) -> Slots {
+        Slots::new(piney_data::home::places().map(|p| p.states(volume)))
+    }
+
+    /// Slot `slot`'s file.
+    pub fn file(&self, slot: usize) -> Option<PathBuf> {
+        Some(self.dir.as_ref()?.join(format!("slot{slot}.state")))
+    }
+
     /// The slot one on or back, round from 9 to 0.
     pub fn step(&mut self, on: bool) -> usize {
         self.chosen = if on { (self.chosen + 1) % SLOTS } else { (self.chosen + SLOTS - 1) % SLOTS };
         self.chosen
     }
 
-    pub fn put(&mut self, slot: usize, s: Snapshot) {
-        self.states[slot] = Some(s);
+    /// `s` into `slot`: written to its file (when the slots have a folder)
+    /// for `disc`'s game, and kept. Not kept when it could not be written.
+    pub fn put(&mut self, slot: usize, s: Snapshot, disc: &Path) -> Result<(), String> {
+        if let Some(path) = self.file(slot) {
+            file::save(&path, &s, &file::Here::of(disc)?)?;
+        }
+        self.kept[slot] = Some(s);
+        Ok(())
     }
 
-    pub fn get(&self, slot: usize) -> Option<&Snapshot> {
-        self.states.get(slot)?.as_ref()
+    /// Slot `slot`'s state: as this run kept it, else read from its file
+    /// for `disc`'s game (`archive` its data).
+    pub fn get(&self, slot: usize, archive: &Arc<Archive>, disc: &Path) -> Result<Snapshot, String> {
+        if let Some(s) = self.kept.get(slot).and_then(Option::as_ref) {
+            return Ok(s.clone());
+        }
+        let path = self.file(slot).filter(|p| p.exists()).ok_or(format!("state {slot} is empty"))?;
+        let here = file::Here::of(disc)?;
+        file::load(&path, &here, archive.clone(), disc).map_err(|e| format!("state {slot}: {e}"))
     }
 
     pub fn is_empty(&self, slot: usize) -> bool {
-        self.get(slot).is_none()
+        self.kept.get(slot).is_none_or(Option::is_none) && self.file(slot).is_none_or(|p| !p.exists())
     }
 }
 
 /// A run with no window's states (`--replay` of a pad log with
 /// `state_save` and `state_load` lines): no motors or sound, the frames
-/// counted by the run.
+/// counted by the run, the slots in `--states`' folder or the run's own.
 #[derive(Default)]
 pub struct Headless {
-    slots: Slots,
+    pub slots: Slots,
     actuator: Actuator,
     frame_no: u64,
     display_offset: (i32, i32),
 }
 
 impl Headless {
-    /// `line` done: a save (Ok(None)) or a load (the picture to draw
-    /// again, Ok(Some)), or why not.
+    /// A run's states in `slots`.
+    pub fn new(slots: Slots) -> Headless {
+        Headless { slots, ..Headless::default() }
+    }
+
+    /// `line` done on `disc`'s game: a save (Ok(None)) or a load (the
+    /// picture to draw again, Ok(Some)), or why not.
     pub fn line(
         &mut self,
         mode: &mut dyn Mode,
         pad: &mut Pad,
         line: &str,
         picture: Option<&Frame>,
+        disc: &Path,
     ) -> Result<Option<Frame>, String> {
         let w: Vec<&str> = line.split_whitespace().collect();
         let slot = console_slot(w.get(1).copied(), self.slots.chosen)?;
+        let archive = mode.archive().ok_or("no game is running")?;
         let mut live = Live {
             mode,
             pad,
@@ -254,11 +299,11 @@ impl Headless {
         match w.first().copied() {
             Some("state_save") => {
                 let s = live.snapshot(picture).ok_or("no game is running")?;
-                self.slots.put(slot, s);
+                self.slots.put(slot, s, disc)?;
                 Ok(None)
             }
             Some("state_load") => {
-                let s = self.slots.get(slot).cloned().ok_or(format!("state {slot} is empty"))?;
+                let s = self.slots.get(slot, &archive, disc)?;
                 live.restore(s)
             }
             _ => Err(format!("{line}: not a save state's line")),

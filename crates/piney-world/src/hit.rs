@@ -164,7 +164,7 @@ impl std::ops::Deref for HitPolys {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct HitKey {
     pub volume: Volume,
-    pub stem: String,
+    pub file: piney_data::archive::FileKey,
     pub object: u32,
 }
 
@@ -172,9 +172,9 @@ impl Disc for HitPolys {
     type Key = HitKey;
 
     fn build(key: &HitKey, from: &Source<'_>) -> Result<HitPolys> {
-        let file = SceneFile::read(from.archive, &key.stem)?;
+        let file = from.with_archive(&key.file.from, |a| SceneFile::read(a, &key.file.stem))?;
         let model = HitModel::read(key.volume, &file)?.into_iter().find(|h| h.object == key.object);
-        let model = model.ok_or_else(|| Error::NotFound(format!("{}'s Hit {:#x}", key.stem, key.object)))?;
+        let model = model.ok_or_else(|| Error::NotFound(format!("{}'s Hit {:#x}", key.file.stem, key.object)))?;
         Ok(HitPolys(model.polys.to_vec()))
     }
 }
@@ -234,7 +234,7 @@ impl HitModel {
                 }
                 q += 36 * n as usize;
             }
-            let key = HitKey { volume, stem: file.stem.clone(), object };
+            let key = HitKey { volume, file: file.file_key(), object };
             out.push(HitModel {
                 object,
                 parent,

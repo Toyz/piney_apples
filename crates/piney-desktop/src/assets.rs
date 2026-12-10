@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use glam::Vec3;
 use piney_data::anim::Animation;
-use piney_data::archive::Archive;
+use piney_data::archive::{Archive, FileKey, Origin};
 use piney_data::ccs::Ccs;
 use piney_data::exe::Overlay;
 use piney_data::iso::Iso;
@@ -81,10 +81,12 @@ impl ModelInfo {
 }
 
 /// One CCSF file with what the desktop draws from it: disc data, held as
-/// a [`Keyed`] by its stem ("" for [`SceneFile::empty`]).
+/// a [`Keyed`] by its archive and stem ("" for [`SceneFile::empty`]).
 pub struct SceneFile {
-    /// The `DATA.BIN` member stem, as [`piney_draw::TexRef::Ccs`] names it.
+    /// The archive member's stem, as [`piney_draw::TexRef::Ccs`] names it.
     pub stem: String,
+    /// The archive it is of.
+    origin: Origin,
     pub ccs: Ccs,
     pub scene: Scene,
     pub anims: Vec<Animation>,
@@ -98,20 +100,26 @@ pub struct SceneFile {
 }
 
 impl Disc for SceneFile {
-    type Key = String;
+    type Key = FileKey;
 
-    fn build(stem: &String, from: &Source<'_>) -> Result<Self> {
-        match stem.as_str() {
+    fn build(key: &FileKey, from: &Source<'_>) -> Result<Self> {
+        match key.stem.as_str() {
             "" => Ok(SceneFile::empty_file()),
-            stem => SceneFile::parse(from.archive, stem),
+            stem => from.with_archive(&key.from, |a| SceneFile::parse(a, stem)),
         }
     }
 }
 
 impl SceneFile {
-    /// The DATA.BIN member `stem`, read and held by its stem.
+    /// The member `stem` of `archive`, read and held by its archive and
+    /// stem.
     pub fn read(archive: &Archive, stem: &str) -> Result<Keyed<SceneFile>> {
-        Keyed::made_by(stem.to_string(), |k: &String| SceneFile::parse(archive, k))
+        Keyed::made_by(FileKey::of(archive, stem), |k: &FileKey| SceneFile::parse(archive, &k.stem))
+    }
+
+    /// What it is held by: its archive and stem.
+    pub fn file_key(&self) -> FileKey {
+        FileKey { from: self.origin.clone(), stem: self.stem.clone() }
     }
 
     fn parse(archive: &Archive, stem: &str) -> Result<Self> {
@@ -134,7 +142,7 @@ impl SceneFile {
         let mut shadows = HashMap::new();
         for m in piney_data::model::models(&ccs)? {
             if m.mtype & 8 != 0 {
-                let key = ShadowKey { stem: stem.to_string(), object: m.object };
+                let key = ShadowKey { file: FileKey::of(archive, stem), object: m.object };
                 let mesh = m.mmats.first().and_then(ShadowMesh::build);
                 let mesh = mesh.and_then(|mesh| KeyedSync::made_by(key, |_| Ok(mesh)).ok());
                 shadows.insert(m.object, (m.scale, mesh));
@@ -158,13 +166,14 @@ impl SceneFile {
                 .collect();
             models.insert(m.object, ModelInfo { mtype: m.mtype, blend_type: (m.flag & 3) as u8, mmats, vertex_box });
         }
-        Ok(SceneFile { stem: stem.to_string(), ccs, scene, anims, anim_by_name, obj_model, models, shadows })
+        let origin = archive.origin().clone();
+        Ok(SceneFile { stem: stem.to_string(), origin, ccs, scene, anims, anim_by_name, obj_model, models, shadows })
     }
 
     /// A file with nothing in it: the stream of a map that loads none
     /// (Quarantine's ending), where no name is found.
     pub fn empty() -> Keyed<SceneFile> {
-        Keyed::made_by(String::new(), |_| Ok(SceneFile::empty_file())).expect("an empty file is always made")
+        Keyed::made_by(FileKey::default(), |_| Ok(SceneFile::empty_file())).expect("an empty file is always made")
     }
 
     fn empty_file() -> SceneFile {
@@ -179,7 +188,18 @@ impl SceneFile {
         };
         let (anims, anim_by_name) = (Vec::new(), HashMap::new());
         let (obj_model, models, shadows) = (HashMap::new(), HashMap::new(), HashMap::new());
-        SceneFile { stem: String::new(), ccs, scene: Scene::default(), anims, anim_by_name, obj_model, models, shadows }
+        let origin = Origin::Data;
+        SceneFile {
+            stem: String::new(),
+            origin,
+            ccs,
+            scene: Scene::default(),
+            anims,
+            anim_by_name,
+            obj_model,
+            models,
+            shadows,
+        }
     }
 
     /// `ccStream::GetChunkAdrsF(name)` for an Anime chunk.

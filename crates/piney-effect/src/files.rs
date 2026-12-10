@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use piney_data::archive::Archive;
+use piney_data::archive::{Archive, FileKey};
 use piney_data::keyed::{Disc, Keyed, Source};
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
@@ -110,11 +110,12 @@ fn rows(v: &[piney_data::tables::effect::EffectRow]) -> Vec<Row> {
 }
 
 /// What [`Assets`] are read from: the volume's effect files, then the files
-/// [`Assets::add_file`] added, in order.
+/// [`Assets::add_file`] added (of the disc's archive or a stream's), in
+/// order.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AssetsKey {
     pub volume: Volume,
-    pub added: Vec<String>,
+    pub added: Vec<FileKey>,
 }
 
 impl Disc for Assets {
@@ -122,8 +123,8 @@ impl Disc for Assets {
 
     fn build(key: &AssetsKey, from: &Source<'_>) -> Result<Assets> {
         let mut a = Assets::parse(from.archive, key.volume)?;
-        for stem in &key.added {
-            a.push_file(from.archive, stem)?;
+        for f in &key.added {
+            from.with_archive(&f.from, |archive| a.push_file(archive, &f.stem))?;
         }
         Ok(a)
     }
@@ -184,7 +185,7 @@ impl Assets {
         let mut assets = Assets::clone(this);
         let k = assets.push_file(archive, stem)?;
         let mut key = this.key().clone();
-        key.added.push(stem.to_string());
+        key.added.push(FileKey::of(archive, stem));
         *this = Keyed::with(key, assets);
         Ok(k)
     }

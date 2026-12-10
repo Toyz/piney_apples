@@ -60,14 +60,102 @@ pub fn recorded() -> BTreeMap<String, (usize, usize)> {
     RECORDING.with(|r| r.borrow_mut().take()).unwrap_or_default()
 }
 
+/// Where an archive's bytes were read from: a save state names it, and a
+/// load reads the same bytes again ([`Archive::read`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Origin {
+    /// `DATA/DATA.BIN`.
+    #[default]
+    Data,
+    /// Members of the disc's archives laid end to end ([`Archive::of_members`]):
+    /// a stream's files.
+    Members(Vec<MemberAt>),
+}
+
+/// A file of an archive by stem: what a save state names a file read from
+/// one by.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FileKey {
+    pub from: Origin,
+    pub stem: String,
+}
+
+impl FileKey {
+    /// `stem` of `archive`.
+    pub fn of(archive: &Archive, stem: &str) -> FileKey {
+        FileKey { from: archive.origin().clone(), stem: stem.to_string() }
+    }
+}
+
+/// A gzip member as read off the disc: `size` bytes at `offset` in the file
+/// at `path`, its FNAME made `name` when it was another.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct MemberAt {
+    pub path: String,
+    pub offset: u64,
+    pub size: u32,
+    pub name: String,
+}
+
 #[derive(Clone)]
 pub struct Archive {
     data: Vec<u8>,
     members: Vec<Member>,
+    origin: Origin,
 }
 
 impl Archive {
+    /// `DATA/DATA.BIN`'s bytes.
     pub fn new(data: Vec<u8>) -> Result<Self> {
+        Archive::with_origin(data, Origin::Data)
+    }
+
+    /// `members`, each padded to a sector, the first of each name only.
+    pub fn of_members(members: &[(MemberAt, &[u8])]) -> Result<Self> {
+        let mut unique: Vec<&(MemberAt, &[u8])> = Vec::with_capacity(members.len());
+        for m in members {
+            if !unique.iter().any(|u| u.0.name == m.0.name) {
+                unique.push(m);
+            }
+        }
+        // Made at its size: a stream's members run to some 80 MB, which
+        // growing the buffer by doubling held twice over while it was made.
+        let mut data = Vec::with_capacity(unique.iter().map(|m| m.1.len().div_ceil(SECTOR) * SECTOR).sum());
+        for (_, raw) in &unique {
+            data.extend_from_slice(raw);
+            data.resize(data.len().div_ceil(SECTOR) * SECTOR, 0);
+        }
+        Archive::with_origin(data, Origin::Members(unique.into_iter().map(|m| m.0.clone()).collect()))
+    }
+
+    /// The archive `origin` names, read off `disc` again.
+    pub fn read(disc: &mut crate::iso::Iso, origin: &Origin) -> Result<Self> {
+        match origin {
+            Origin::Data => Archive::new(disc.read_path("DATA/DATA.BIN")?),
+            Origin::Members(at) => {
+                let mut raws = Vec::with_capacity(at.len());
+                for m in at {
+                    let entry = disc.find(&m.path)?;
+                    let raw = disc.read_at(&entry, m.offset, m.size as usize)?;
+                    let raw = match gzip_name(&raw) {
+                        Some(n) if n == m.name => raw,
+                        _ => renamed(&raw, &m.name)
+                            .ok_or_else(|| Error::Format(format!("{}+0x{:x}: no gzip member", m.path, m.offset)))?,
+                    };
+                    raws.push(raw);
+                }
+                let members: Vec<(MemberAt, &[u8])> = at.iter().cloned().zip(raws.iter().map(Vec::as_slice)).collect();
+                Archive::of_members(&members)
+            }
+        }
+    }
+
+    /// Where its bytes were read from.
+    pub fn origin(&self) -> &Origin {
+        &self.origin
+    }
+
+    fn with_origin(data: Vec<u8>, origin: Origin) -> Result<Self> {
         let starts: Vec<usize> =
             (0..data.len()).step_by(SECTOR).filter(|&o| data.get(o..o + 3) == Some(&[0x1f, 0x8b, 0x08][..])).collect();
         let mut members = Vec::with_capacity(starts.len());
@@ -87,7 +175,7 @@ impl Archive {
             }
             members.push(Member { index: i, offset: o, length: end - o, name, mtime });
         }
-        Ok(Archive { data, members })
+        Ok(Archive { data, members, origin })
     }
 
     pub fn members(&self) -> &[Member] {
@@ -119,4 +207,37 @@ impl Archive {
         let m = self.find(name).ok_or_else(|| Error::NotFound(name.to_string()))?;
         self.inflate(m)
     }
+}
+
+/// The gzip FNAME of the member starting at `raw`.
+pub fn gzip_name(raw: &[u8]) -> Option<String> {
+    if raw.len() < 10 || raw[..3] != [0x1f, 0x8b, 0x08] || raw[3] & 8 == 0 {
+        return None;
+    }
+    let mut p = 10;
+    if raw[3] & 4 != 0 {
+        p += 2 + u16::from_le_bytes([raw[10], raw[11]]) as usize;
+    }
+    let rest = raw.get(p..)?;
+    let nul = rest.iter().position(|&b| b == 0)?;
+    Some(rest[..nul].iter().map(|&b| b as char).collect())
+}
+
+/// The gzip member at `raw` with its FNAME replaced by `name` (the CRC
+/// covers the inflated data only); None without an FNAME, or with a header
+/// CRC (FHCRC) the new name would break.
+pub fn renamed(raw: &[u8], name: &str) -> Option<Vec<u8>> {
+    if raw.len() < 10 || raw[..3] != [0x1f, 0x8b, 0x08] || raw[3] & 8 == 0 || raw[3] & 2 != 0 {
+        return None;
+    }
+    let mut p = 10;
+    if raw[3] & 4 != 0 {
+        p += 2 + u16::from_le_bytes([*raw.get(10)?, *raw.get(11)?]) as usize;
+    }
+    let nul = p + raw.get(p..)?.iter().position(|&b| b == 0)?;
+    let mut out = Vec::with_capacity(raw.len() + name.len());
+    out.extend_from_slice(&raw[..p]);
+    out.extend_from_slice(name.as_bytes());
+    out.extend_from_slice(&raw[nul..]);
+    Some(out)
 }

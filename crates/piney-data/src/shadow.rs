@@ -68,10 +68,10 @@ pub fn direction(n: [i32; 3]) -> [u32; 3] {
     [x, y, z]
 }
 
-/// Which shadow mesh: its scene file's stem and its MDL_ object.
+/// Which shadow mesh: its scene file and its MDL_ object.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ShadowKey {
-    pub stem: String,
+    pub file: crate::archive::FileKey,
     pub object: u32,
 }
 
@@ -79,11 +79,11 @@ impl Disc for ShadowMesh {
     type Key = ShadowKey;
 
     fn build(key: &ShadowKey, from: &Source<'_>) -> Result<Self> {
-        let ccs = Ccs::parse(from.archive.inflate_named(&key.stem)?)?;
+        let ccs = from.with_archive(&key.file.from, |a| Ccs::parse(a.inflate_named(&key.file.stem)?))?;
         let models = crate::model::models(&ccs)?;
         let model = models.iter().find(|m| m.object == key.object);
         let mesh = model.and_then(|m| m.mmats.first()).and_then(ShadowMesh::build);
-        mesh.ok_or_else(|| Error::NotFound(format!("{}'s shadow {:#x}", key.stem, key.object)))
+        mesh.ok_or_else(|| Error::NotFound(format!("{}'s shadow {:#x}", key.file.stem, key.object)))
     }
 }
 

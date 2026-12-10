@@ -36,8 +36,31 @@ use crate::world::Setup;
 
 mod ride;
 
+/// The world as a state holds it, with its effects beside it: [`World`]
+/// leaves its `FieldFx` out (they are this crate's [`crate::fx::AreaFx`]),
+/// and a load gives them back to it.
+mod with_fx {
+    use piney_world::world::World;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use crate::fx::AreaFx;
+
+    pub fn serialize<S: Serializer>(w: &World, s: S) -> Result<S::Ok, S::Error> {
+        (w, w.fx().as_any().downcast_ref::<AreaFx>()).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Box<World>, D::Error> {
+        let (mut w, fx) = <(World, Option<AreaFx>)>::deserialize(d)?;
+        if let Some(fx) = fx {
+            w.set_fx(Box::new(fx));
+        }
+        Ok(Box::new(w))
+    }
+}
+
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct AreaMode {
+    #[serde(with = "with_fx")]
     world: Box<World>,
     ui: Box<FieldUi>,
     /// The event task.

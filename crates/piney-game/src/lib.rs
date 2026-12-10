@@ -97,8 +97,8 @@ memory  what the game holds: the process, the GS's textures and files, the GPU's
 import_card PATH  copy .hack saves from PCSX2 (a .ps2 card, a folder card, one save folder or a dhdataNN slot file) onto this card
 pad_log [FILE|stop]  write this run since power-on (pads, console commands, the card it began with) for a bug report; --replay FILE plays it
 settings  every setting as this run has it (the file's, a flag's or the console's); the console's changes last for the run
-state_save [N]  keep the whole running game in save state slot N (0-9; the slot chosen without N), for this run
-state_load [N]  put the game back as slot N kept it; play goes on exactly as it would have
+state_save [N]  keep the whole running game in save state slot N (0-9; the slot chosen without N), written to the game's states folder
+state_load [N]  put the game back as slot N kept it, this run or an earlier one; play goes on exactly as it would have
 state_slot [N]  choose the save state slot (F6 and F7 step it)";
 
 /// The window's console commands with the settings' live ones.
@@ -446,8 +446,8 @@ impl App {
         self.iso = path;
         self.options = options;
         self.launching = false;
-        // Another disc: the last one's states are not its.
-        self.states = states::Slots::default();
+        // Another disc: its volume's states.
+        self.states = states::Slots::of(self.volume);
         self.pace.clear();
         // The new disc's sound starts at its own pace; the next redraw sets it.
         self.sound_pace = piney_audio::Pace::Normal;
@@ -550,14 +550,18 @@ impl App {
         self.states.chosen = slot;
         match cmd {
             "state_save" => match live.snapshot(self.undrawn.latest()) {
-                Some(s) => {
-                    self.states.put(slot, s);
-                    format!("State {slot} saved")
-                }
+                Some(s) => match self.states.put(slot, s, &self.iso) {
+                    Ok(()) => format!("State {slot} saved"),
+                    Err(e) => format!("State {slot} not saved: {e}"),
+                },
                 None => "No game is running: no state saved".into(),
             },
             "state_load" => {
-                let Some(s) = self.states.get(slot).cloned() else { return format!("State {slot} is empty") };
+                let s = match self.states.get(slot, &self.archive, &self.iso) {
+                    Ok(s) => s,
+                    Err(_) if self.states.is_empty(slot) => return format!("State {slot} is empty"),
+                    Err(e) => return format!("State {slot} not loaded: {e}"),
+                };
                 match live.restore(s) {
                     Ok(picture) => {
                         // The picture the state was taken on, drawn, so a
@@ -1456,6 +1460,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let mut pad_log: Option<String> = None;
     let mut import_card: Option<PathBuf> = None;
     let mut replay: Option<String> = None;
+    let mut states_dir: Option<PathBuf> = None;
     let mut every: Option<u32> = None;
     let mut console_lines: Option<String> = None;
     let mut quit_at: Option<u32> = None;
@@ -1511,6 +1516,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 frames_given = true;
             }
             "--replay" => replay = args.next(),
+            "--states" => states_dir = args.next().map(PathBuf::from),
             "--every" => every = args.next().and_then(|n| n.parse().ok()),
             "--fast" => fast_every = args.next().and_then(|n| n.parse().ok()).unwrap_or(1).max(1),
             "--quit" => quit_at = args.next().and_then(|n| n.parse().ok()),
@@ -1552,6 +1558,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                     "--pad-log FILE: every frame's pad into FILE, the card as it was into FILE.card; --replay FILE: those pads again from a copy of that card (FILE.card-replay), then the live pad"
                 );
                 println!("--every N: with --shot, a picture every N frames too (OUT-FRAME.png)");
+                println!(
+                    "--states DIR: with --replay, the pad log's state_save and state_load lines keep the slots as files in DIR (as the window keeps them in the home's states folder); without it, for the run"
+                );
                 println!(
                     "--fast N: with --shot, the game drawn only every N frames, as fast-forward shows it (the frames are the same; the pictures asked for are drawn)"
                 );
@@ -1859,7 +1868,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         // Under `--fast`, the frames not shown, drawn only when a later
         // one reads them (as the window's fast-forward).
         let mut undrawn = catch_up::CatchUp::default();
-        let mut headless_states = states::Headless::default();
+        let mut headless_states = states::Headless::new(states::Slots::new(states_dir.clone()));
         for f in 0..frames {
             // The console's commands once the mode has run a frame.
             if f == 1
@@ -1879,7 +1888,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                     // A save state's line, as the window does it.
                     padlog::Step::Console(l) if l.starts_with("state_") => {
                         let picture = undrawn.latest().cloned();
-                        let answer = headless_states.line(mode.as_mut(), &mut pad, &l, picture.as_ref());
+                        let answer = headless_states.line(mode.as_mut(), &mut pad, &l, picture.as_ref(), &iso);
                         if let Ok(Some(p)) = &answer {
                             gs.set_overlay(mode.archive());
                             gs.render(p);
@@ -2070,7 +2079,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         last: Instant::now(),
         pace: fast::Pace::default(),
         fast,
-        states: states::Slots::default(),
+        states: states::Slots::of(volume),
         state_controls,
         notice: None,
         undrawn: catch_up::CatchUp::default(),

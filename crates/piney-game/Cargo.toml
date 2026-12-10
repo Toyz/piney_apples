@@ -13,6 +13,8 @@ doctest = false
 
 [dependencies]
 serde.workspace = true
+postcard.workspace = true
+blake3 = "1"
 piney-audio.workspace = true
 piney-data.workspace = true
 piney-events.workspace = true

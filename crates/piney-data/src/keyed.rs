@@ -19,7 +19,7 @@ use serde::de::{DeserializeOwned, Error as _};
 use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::archive::Archive;
+use crate::archive::{Archive, Origin};
 use crate::volume::Volume;
 use crate::{Error, Result};
 
@@ -39,6 +39,15 @@ impl<'a> Source<'a> {
 
     pub fn with_disc(self, disc: &'a Path) -> Source<'a> {
         Source { disc: Some(disc), ..self }
+    }
+
+    /// `f` of the archive `origin` names: the disc's own, or one read
+    /// again while a state is read ([`archive_for`]).
+    pub fn with_archive<R>(&self, origin: &Origin, f: impl FnOnce(&Archive) -> Result<R>) -> Result<R> {
+        match origin {
+            Origin::Data => f(self.archive),
+            other => f(&*archive_for(other).map_err(Error::NotFound)?),
+        }
     }
 
     /// The disc opened again, for a kind built from its other files.
@@ -85,6 +94,8 @@ struct Reading {
     archive: Arc<Archive>,
     volume: Volume,
     disc: Option<PathBuf>,
+    /// The archives read again, other than the disc's own.
+    archives: Vec<(Origin, Arc<Archive>)>,
     made: Vec<Option<Box<dyn Any>>>,
     /// The first thing found wrong, in words (postcard keeps none).
     wrong: Option<String>,
@@ -116,12 +127,38 @@ pub fn read<T: DeserializeOwned>(
     volume: Volume,
     disc: Option<PathBuf>,
 ) -> std::result::Result<T, String> {
-    let state = Reading { archive, volume, disc, made: Vec::new(), wrong: None };
+    let state = Reading { archive, volume, disc, archives: Vec::new(), made: Vec::new(), wrong: None };
     let was = READING.with(|r| r.borrow_mut().replace(state));
     let out = postcard::from_bytes(bytes);
     let done = READING.with(|r| std::mem::replace(&mut *r.borrow_mut(), was));
     let wrong = done.and_then(|d| d.wrong);
     out.map_err(|e| wrong.unwrap_or_else(|| e.to_string()))
+}
+
+/// The archive `origin` names while a state is read: the disc's own, or
+/// one read off the disc again (once a read).
+pub fn archive_for(origin: &Origin) -> std::result::Result<Arc<Archive>, String> {
+    let (found, disc) = READING.with(|r| {
+        let r = r.borrow();
+        let r = r.as_ref().ok_or("an archive read outside a state")?;
+        let found = match origin {
+            Origin::Data => Some(r.archive.clone()),
+            other => r.archives.iter().find(|(o, _)| o == other).map(|(_, a)| a.clone()),
+        };
+        Ok::<_, String>((found, r.disc.clone()))
+    })?;
+    if let Some(a) = found {
+        return Ok(a);
+    }
+    let disc = disc.ok_or("no disc to read a stream's archive from")?;
+    let made = crate::iso::Iso::open(&disc).and_then(|mut iso| Archive::read(&mut iso, origin));
+    let a = Arc::new(made.map_err(|e| format!("a stream's archive: {e}"))?);
+    READING.with(|r| {
+        if let Some(r) = r.borrow_mut().as_mut() {
+            r.archives.push((origin.clone(), a.clone()));
+        }
+    });
+    Ok(a)
 }
 
 /// `e`, kept as the reason a read or a write failed.
@@ -833,19 +870,19 @@ pub mod by_key_arc {
     }
 }
 
-/// `#[serde(with = "piney_data::keyed::archive")]` on the disc's archive:
-/// nothing is written, and a load holds the archive it reads against.
+/// `#[serde(with = "piney_data::keyed::archive")]` on an archive: written
+/// as its [`Origin`], and a load holds the disc's own or one read again
+/// ([`archive_for`]).
 pub mod archive {
     use super::*;
 
-    pub fn serialize<S: Serializer>(_: &Arc<Archive>, s: S) -> std::result::Result<S::Ok, S::Error> {
-        s.serialize_unit()
+    pub fn serialize<S: Serializer>(a: &Arc<Archive>, s: S) -> std::result::Result<S::Ok, S::Error> {
+        a.origin().serialize(s)
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Arc<Archive>, D::Error> {
-        <()>::deserialize(d)?;
-        let archive = READING.with(|r| r.borrow().as_ref().map(|r| r.archive.clone()));
-        archive.ok_or_else(|| D::Error::custom(wrong("the archive read outside a state".into())))
+        let origin = Origin::deserialize(d)?;
+        archive_for(&origin).map_err(|e| D::Error::custom(wrong(e)))
     }
 }
 
@@ -854,17 +891,12 @@ pub mod archive_opt {
     use super::*;
 
     pub fn serialize<S: Serializer>(v: &Option<Arc<Archive>>, s: S) -> std::result::Result<S::Ok, S::Error> {
-        v.is_some().serialize(s)
+        v.as_ref().map(|a| a.origin()).serialize(s)
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<Arc<Archive>>, D::Error> {
-        match bool::deserialize(d)? {
-            false => Ok(None),
-            true => {
-                let archive = READING.with(|r| r.borrow().as_ref().map(|r| r.archive.clone()));
-                archive.map(Some).ok_or_else(|| D::Error::custom(wrong("the archive read outside a state".into())))
-            }
-        }
+        let origin = Option::<Origin>::deserialize(d)?;
+        origin.map(|o| archive_for(&o).map_err(|e| D::Error::custom(wrong(e)))).transpose()
     }
 }
 

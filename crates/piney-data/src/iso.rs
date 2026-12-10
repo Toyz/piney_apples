@@ -86,6 +86,14 @@ impl Iso {
         matches!(self.source, Source::Pack(_))
     }
 
+    /// A build's disc's manifest: its files and their hashes.
+    pub fn manifest(&self) -> Option<&crate::pack::Manifest> {
+        match &self.source {
+            Source::Pack(p) => Some(&p.manifest),
+            Source::Image(_) => None,
+        }
+    }
+
     /// The image's volume identifier (`HACK_VOL1` and the like).
     pub fn label(&mut self) -> Result<String> {
         match &mut self.source {

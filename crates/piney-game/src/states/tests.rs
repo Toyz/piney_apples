@@ -1,5 +1,5 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use piney_audio::Audio;
@@ -193,11 +193,33 @@ fn menus(f: u64) -> Raw {
     raw
 }
 
-/// The moment's check: `n` frames from the start, a snapshot, `m` frames
-/// on; the snapshot restored and the same `m` frames again, which must be
-/// the same frames, the same events, the same save and the same sound.
-/// Then the snapshot restored with `perturb` changing one part of it: the
-/// frames must part, so the comparison sees what it compares.
+/// Infection's check image's archive, read again: none of a run's.
+pub(crate) fn archive_of(iso: &std::path::Path) -> Arc<Archive> {
+    let data = crate::open_disc(iso).unwrap().read_path("DATA/DATA.BIN").unwrap();
+    Arc::new(Archive::new(data).unwrap())
+}
+
+/// Where the tests' state files go: the target folder, beside the tests.
+pub(crate) fn state_dir() -> PathBuf {
+    let exe = std::env::current_exe().unwrap();
+    exe.parent().unwrap().join("piney-states-tests")
+}
+
+/// What a moment's state is loaded into from disk: a new run of `iso`'s
+/// game at power-on, nothing of the first one's kept.
+pub(crate) struct Fresh<'a> {
+    pub iso: &'a std::path::Path,
+    pub make: &'a dyn Fn() -> Run,
+}
+
+/// The moment's check: `n` frames from the start, a snapshot, written to a
+/// file, `m` frames on; the snapshot restored and the same `m` frames
+/// again, which must be the same frames, the same events, the same save
+/// and the same sound. Then the snapshot restored with `perturb` changing
+/// one part of it: the frames must part, so the comparison sees what it
+/// compares. Then the run dropped, the file loaded into a [`Fresh`] one
+/// against an archive read again, and the same `m` frames once more; and
+/// the file with `perturb`, which must part.
 pub(crate) fn round_trip(
     name: &str,
     run: &mut Run,
@@ -205,9 +227,15 @@ pub(crate) fn round_trip(
     n: u64,
     m: u64,
     perturb: fn(&mut Snapshot),
+    fresh: &Fresh,
 ) {
     let _ = run.play(0, n, player);
     let snap = run.snapshot();
+    let here = file::Here::of(fresh.iso).unwrap();
+    let path = state_dir().join(format!("{name}.state"));
+    let t = std::time::Instant::now();
+    file::save(&path, &snap, &here).unwrap();
+    let saved = t.elapsed();
     let count = snap.session.sys_frames();
     let at = run.mode.title();
     eprintln!("{name}: the snapshot at frame {n}, ccSys.count {count}: {at}");
@@ -222,12 +250,30 @@ pub(crate) fn round_trip(
     perturb(&mut changed);
     run.restore(changed);
     let other = run.play(n, m, player);
-    assert_ne!(
-        first.iter().map(|p| p.0).collect::<Vec<_>>(),
-        other.iter().map(|p| p.0).collect::<Vec<_>>(),
-        "{name}: a changed state played the same frames"
-    );
+    let prints = |v: &[(u64, u64, bool)]| v.iter().map(|p| p.0).collect::<Vec<_>>();
+    assert_ne!(prints(&first), prints(&other), "{name}: a changed state played the same frames");
     eprintln!("{name}: {m} frames on the same after a restore ({distinct} distinct)");
+    *run = (fresh.make)();
+    let archive = archive_of(fresh.iso);
+    let t = std::time::Instant::now();
+    let loaded = file::load(&path, &here, archive.clone(), fresh.iso).unwrap();
+    let load = t.elapsed();
+    run.restore(loaded);
+    let disk = run.play(n, m, player);
+    let parted = first.iter().zip(&disk).position(|(a, b)| a != b);
+    assert_eq!(parted, None, "{name}: the game loaded from disk parted at frame {:?}", parted.map(|p| n + p as u64));
+    let mut changed = file::load(&path, &here, archive, fresh.iso).unwrap();
+    perturb(&mut changed);
+    run.restore(changed);
+    let other = run.play(n, m, player);
+    assert_ne!(prints(&first), prints(&other), "{name}: a changed state from disk played the same frames");
+    let size = std::fs::metadata(&path).map_or(0, |m| m.len());
+    eprintln!(
+        "{name}: from disk the same {m} frames; {} KiB, written in {:.1} ms, read and built again in {:.1} ms",
+        size / 1024,
+        saved.as_secs_f64() * 1e3,
+        load.as_secs_f64() * 1e3
+    );
 }
 
 /// The game's `rand()` one draw on.
@@ -255,49 +301,53 @@ fn story(iso: PathBuf, archive: Arc<Archive>, n: i32) -> Box<dyn Mode> {
     Box::new(crate::start::session(iso, archive, None, n).unwrap())
 }
 
+/// A moment: the run `make` makes, `n` frames into it, then `m` more,
+/// loaded from disk into the title's power-on.
+fn moment(
+    name: &str,
+    make: &dyn Fn(&Path, &Arc<Archive>) -> Box<dyn Mode>,
+    player: &dyn Fn(u64) -> Raw,
+    n: u64,
+    m: u64,
+    perturb: fn(&mut Snapshot),
+) {
+    let Some((iso, archive)) = disc() else { return };
+    let mut run = Run::new(make(&iso, &archive), None);
+    let fresh = || Run::new(mode(&iso, &archive_of(&iso), "game", false), None);
+    round_trip(name, &mut run, player, n, m, perturb, &Fresh { iso: &iso, make: &fresh });
+}
+
 #[test]
 fn a_town_restores() {
-    let Some((iso, archive)) = disc() else { return };
-    let mut run = Run::new(mode(&iso, &archive, "world", false), None);
-    round_trip("town", &mut run, &walker, 200, 300, rand);
+    moment("town", &|iso, a| mode(iso, a, "world", false), &walker, 200, 300, rand);
 }
 
 #[test]
 fn a_field_restores() {
-    let Some((iso, archive)) = disc() else { return };
-    let mut run = Run::new(mode(&iso, &archive, "field:14", false), None);
-    round_trip("field", &mut run, &walker, 300, 300, kite);
+    moment("field", &|iso, a| mode(iso, a, "field:14", false), &walker, 300, 300, kite);
 }
 
 #[test]
 fn a_dungeon_restores() {
-    let Some((iso, archive)) = disc() else { return };
-    let mut run = Run::new(story(iso, archive, 4), None);
-    round_trip("dungeon", &mut run, &walker, 300, 300, kite);
+    moment("dungeon", &|iso, a| story(iso.to_path_buf(), a.clone(), 4), &walker, 300, 300, kite);
 }
 
 /// Event 3's script playing in the field (its lessons).
 #[test]
 fn an_event_restores() {
-    let Some((iso, archive)) = disc() else { return };
-    let mut run = Run::new(story(iso, archive, 3), None);
-    round_trip("event", &mut run, &walker, 300, 300, kite);
+    moment("event", &|iso, a| story(iso.to_path_buf(), a.clone(), 3), &walker, 300, 300, kite);
 }
 
 /// The desktop with event 10's mail.
 #[test]
 fn a_desktop_restores() {
-    let Some((iso, archive)) = disc() else { return };
-    let mut run = Run::new(story(iso, archive, 10), None);
-    round_trip("desktop", &mut run, &menus, 900, 300, count);
+    moment("desktop", &|iso, a| story(iso.to_path_buf(), a.clone(), 10), &menus, 900, 300, count);
 }
 
 /// The title and its menu, after the logos.
 #[test]
 fn a_title_restores() {
-    let Some((iso, archive)) = disc() else { return };
-    let mut run = Run::new(mode(&iso, &archive, "game", false), None);
-    round_trip("title", &mut run, &menus, 200, 300, save);
+    moment("title", &|iso, a| mode(iso, a, "game", false), &menus, 200, 300, save);
 }
 
 /// The sound from the session's first frame, every frame's events through
@@ -309,10 +359,13 @@ fn a_title_restores() {
 fn the_sound_restores() {
     let Some((iso, archive)) = disc() else { return };
     let audio = Audio::headless(&iso).unwrap();
-    let mut run = Run::new(story(iso, archive, 3), Some(audio));
+    let mut run = Run::new(story(iso.clone(), archive, 3), Some(audio));
     let still = walker;
     let _ = run.play(0, 600, &still);
     let snap = run.snapshot();
+    let here = file::Here::of(&iso).unwrap();
+    let path = state_dir().join("sound.state");
+    file::save(&path, &snap, &here).unwrap();
     let at = run.mode.title();
     let first = run.play(600, 300, &still);
     let heard = first.iter().filter(|p| p.2).count();
@@ -326,8 +379,23 @@ fn the_sound_restores() {
     spu.master.0 = spu.master.0.wrapping_sub(0x400);
     run.restore(changed);
     let other = run.play(600, 300, &still);
-    assert_ne!(first.iter().map(|p| p.1).collect::<Vec<_>>(), other.iter().map(|p| p.1).collect::<Vec<_>>());
+    let samples = |v: &[(u64, u64, bool)]| v.iter().map(|p| p.1).collect::<Vec<_>>();
+    assert_ne!(samples(&first), samples(&other));
     eprintln!("sound: 300 frames from {at}, {heard} heard, the same samples after a restore");
+    // From disk, into the title's power-on with a sound engine of its own.
+    let archive = archive_of(&iso);
+    run = Run::new(mode(&iso, &archive, "game", false), Some(Audio::headless(&iso).unwrap()));
+    run.restore(file::load(&path, &here, archive.clone(), &iso).unwrap());
+    let disk = run.play(600, 300, &still);
+    let parted = first.iter().zip(&disk).position(|(a, b)| a != b);
+    assert_eq!(parted, None, "the sound from disk parted at frame {:?}", parted.map(|p| 600 + p));
+    let mut changed = file::load(&path, &here, archive, &iso).unwrap();
+    let spu = &mut changed.audio.as_mut().unwrap().engine_mut().spu;
+    spu.master.0 = spu.master.0.wrapping_sub(0x400);
+    run.restore(changed);
+    let other = run.play(600, 300, &still);
+    assert_ne!(samples(&first), samples(&other));
+    eprintln!("sound: the same samples from disk");
 }
 
 /// Pages resident, in bytes (Linux; None elsewhere).
@@ -451,4 +519,33 @@ fn a_replay_costs() {
             );
         }
     }
+}
+
+/// Scratch: the first frame after a load from disk against the one after
+/// the snapshot, written out for a diff.
+#[test]
+#[ignore]
+fn diag_disk() {
+    let Some((iso, archive)) = disc() else { return };
+    let which = std::env::var("PINEY_DIAG").unwrap_or_else(|_| "world".into());
+    let mut run = Run::new(mode(&iso, &archive, &which, false), None);
+    let _ = run.play(0, 200, &walker);
+    let snap = run.snapshot();
+    let here = file::Here::of(&iso).unwrap();
+    let bytes = file::encode(&snap, &here, 0).unwrap();
+    let one = |run: &mut Run| {
+        run.pad.read(&walker(200));
+        let frame = run.mode.step(&run.pad);
+        let events = run.mode.take_events();
+        format!("{}\n{frame:#?}\n{events:?}\n{:?}", run.mode.title(), run.mode.save_copy().map(|s| s.record().to_vec()))
+    };
+    let a = one(&mut run);
+    let mut fresh = Run::new(mode(&iso, &archive_of(&iso), "game", false), None);
+    fresh.restore(file::decode(&bytes, &here, archive_of(&iso), &iso).unwrap());
+    let b = one(&mut fresh);
+    let dir = state_dir();
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("diag-a.txt"), &a).unwrap();
+    std::fs::write(dir.join("diag-b.txt"), &b).unwrap();
+    eprintln!("{}", dir.display());
 }

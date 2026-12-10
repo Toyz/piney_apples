@@ -4269,8 +4269,11 @@ mod tests {
             walk_to_east_portal(&mut s, 10, true, |_| {});
         }
         assert!(fighting(&s), "no battle on: {}", Mode::title(&s));
+        let iso = crate::check_image("infection");
         let mut run = st::Run::new(Box::new(s), None);
-        st::round_trip("battle", &mut run, &st::walker, 30, 240, st::rand);
+        let fresh =
+            || st::Run::new(Box::new(crate::start::session(iso.clone(), st::archive_of(&iso), None, 3).unwrap()), None);
+        st::round_trip("battle", &mut run, &st::walker, 30, 240, st::rand, &st::Fresh { iso: &iso, make: &fresh });
     }
 
     /// Kite walked up to `near` of event 3's east portal (28600, 24600)

@@ -33,7 +33,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use glam::Mat4;
-use piney_data::archive::Archive;
+use piney_data::archive::{Archive, FileKey};
 use piney_data::classes::TownGameClass;
 use piney_data::dungeon::Rng;
 use piney_data::light::{AnimLight, Light};
@@ -115,10 +115,10 @@ pub fn anim_lights(file: &SceneFile, anim: usize) -> Result<(Option<V4>, Vec<Ani
 pub struct FileModel(pub piney_data::model::Model);
 
 impl piney_data::keyed::Disc for FileModel {
-    type Key = (String, u32);
+    type Key = (FileKey, u32);
 
-    fn build(key: &(String, u32), from: &piney_data::keyed::Source<'_>) -> Result<FileModel> {
-        FileModel::read(&*SceneFile::read(from.archive, &key.0)?, key.1)
+    fn build(key: &(FileKey, u32), from: &piney_data::keyed::Source<'_>) -> Result<FileModel> {
+        FileModel::read(&*from.with_archive(&key.0.from, |a| SceneFile::read(a, &key.0.stem))?, key.1)
     }
 }
 
@@ -130,7 +130,7 @@ impl FileModel {
 
     /// `file`'s model of `MDL_` object `object`, held by key.
     pub fn of(file: &SceneFile, object: u32) -> Result<piney_data::keyed::Keyed<FileModel>> {
-        piney_data::keyed::Keyed::made_by((file.stem.clone(), object), |_| FileModel::read(file, object))
+        piney_data::keyed::Keyed::made_by((file.file_key(), object), |_| FileModel::read(file, object))
     }
 }
 
@@ -148,10 +148,10 @@ impl std::ops::Deref for FileModel {
 pub struct AnimLights(pub Vec<AnimLight>);
 
 impl piney_data::keyed::Disc for AnimLights {
-    type Key = (String, usize);
+    type Key = (FileKey, usize);
 
-    fn build(key: &(String, usize), from: &piney_data::keyed::Source<'_>) -> Result<AnimLights> {
-        AnimLights::read(&*SceneFile::read(from.archive, &key.0)?, key.1)
+    fn build(key: &(FileKey, usize), from: &piney_data::keyed::Source<'_>) -> Result<AnimLights> {
+        AnimLights::read(&*from.with_archive(&key.0.from, |a| SceneFile::read(a, &key.0.stem))?, key.1)
     }
 }
 
@@ -162,7 +162,7 @@ impl AnimLights {
 
     /// [`anim_lights`]' records of `file`'s chunk `anim`, held by key.
     pub fn of(file: &SceneFile, anim: usize) -> Result<piney_data::keyed::Keyed<AnimLights>> {
-        piney_data::keyed::Keyed::made_by((file.stem.clone(), anim), |_| AnimLights::read(file, anim))
+        piney_data::keyed::Keyed::made_by((file.file_key(), anim), |_| AnimLights::read(file, anim))
     }
 }
 

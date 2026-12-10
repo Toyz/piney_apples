@@ -279,7 +279,7 @@ mod tests {
             stretch: [0; 4],
             offset: [0; 2],
         };
-        let key = piney_data::shadow::ShadowKey { stem: String::new(), object: 0 };
+        let key = piney_data::shadow::ShadowKey { file: Default::default(), object: 0 };
         Cast { mesh: KeyedSync::made_by(key, |_| Ok(ShadowMesh::default())).unwrap(), setup }
     }
 
