@@ -21,19 +21,19 @@ use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::layers::Layers;
+use piney_desktop::{AmbientStatics, ExeStatics};
 use piney_draw::VertexEdits;
 
 use crate::area::AreaCore;
 use crate::chara::pose::Play;
 use crate::draw::{self, Draw, FLOOR_LAYER, OBJ_LAYER, OBJ2_LAYER};
 use crate::ee::{self, F, ONE, V4};
-use crate::field::ambient::{BOOT_STATICS, Weather};
+use crate::field::ambient::Weather;
 use crate::field::def::FieldDef;
 use crate::hit::{HitModel, Hits};
 use crate::sprite::EffSprite;
 use crate::systems::{
-    BuildCx, Carried, DrawCx, Drawn, FieldCx, FieldStatics, MapEvent, MapView, Request, Statics, Systems, Taken,
-    TakenMut, paint,
+    BuildCx, Carried, DrawCx, Drawn, FieldCx, MapEvent, MapView, Request, Systems, Taken, TakenMut, paint,
 };
 use crate::town::TownLights;
 
@@ -136,13 +136,13 @@ pub struct FieldArea {
     systems: Systems,
     frame: Vec<Drawn>,
     made: Vec<MapEvent>,
-    statics: FieldStatics,
+    statics: AmbientStatics,
 }
 
 impl FieldArea {
     /// What outlives the field, into its systems: the executable's
     /// statics, and the drawing's.
-    pub fn take(&mut self, statics: &Statics, field: &FieldStatics) {
+    pub fn take(&mut self, statics: &ExeStatics, field: &AmbientStatics) {
         self.statics = *field;
         let carried = Taken { statics, move_tex: None, field: Some(&self.statics) };
         self.systems.take(&carried);
@@ -150,7 +150,7 @@ impl FieldArea {
 
     /// The systems' statics written back, and the drawing's for the next
     /// field.
-    pub fn put(&self, statics: &mut Statics) -> FieldStatics {
+    pub fn put(&self, statics: &mut ExeStatics) -> AmbientStatics {
         let mut field = self.statics;
         self.systems.put(&mut TakenMut { statics, move_tex: None, field: Some(&mut field) });
         field
@@ -450,7 +450,7 @@ impl FieldArea {
             systems: Systems::default(),
             frame: Vec::new(),
             made: Vec::new(),
-            statics: BOOT_STATICS,
+            statics: AmbientStatics::POWER_ON,
         };
         // WORLD::Init's systems from the seed's fieldrand (before the
         // layout's draws), DrawBG's, then Generate's after SetStartPos from
@@ -1002,7 +1002,7 @@ impl crate::area::AreaMap for FieldArea {
     }
 
     fn put(&self, out: &mut piney_desktop::SaveState) {
-        out.main.field_ambient = FieldArea::put(self, &mut out.main.scroll_statics);
+        out.main.ambient = FieldArea::put(self, &mut out.main.statics);
     }
 
     /// Back into `WORLD_MAN`'s `WORLD` (+0x434).
@@ -1226,7 +1226,7 @@ mod tests {
         let mut f = FieldArea::with_world(&archive, Volume::Inf, params, 2, 0, None, &mut rng).unwrap();
         assert_eq!(f.systems().get::<Tobj>().and_then(|t| t.tobj.as_ref()).map(|t| t.server), Some(0));
         assert_eq!(f.take_made(), [MapEvent::SeLoopStart]);
-        f.take(&[0; piney_desktop::SCROLL_STATICS], &BOOT_STATICS);
+        f.take(&ExeStatics::default(), &AmbientStatics::POWER_ON);
         let player = [24000f32.to_bits(), 24000f32.to_bits(), 0, 1f32.to_bits()];
         f.core.hits.center = [player[0], player[1]];
         let mut cc = piney_battle::rand::Genrand::default();

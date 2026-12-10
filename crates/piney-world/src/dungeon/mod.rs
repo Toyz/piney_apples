@@ -36,8 +36,8 @@ use crate::field::ambient::Weather;
 use crate::hit::{HitModel, Hits};
 use crate::sprite::EffSprite;
 use crate::systems::{
-    BuildCx, Carried, DrawCx, Drawn, FieldCx, Joined, MapEvent, MapView, RoomAt, RoomPart, Statics, Systems, Taken,
-    TakenMut, paint,
+    BuildCx, Carried, DrawCx, Drawn, FieldCx, Joined, MapEvent, MapView, RoomAt, RoomPart, Systems, Taken, TakenMut,
+    paint,
 };
 use crate::town::TownLights;
 use def::{DungeonDef, RoomStep};
@@ -565,7 +565,7 @@ impl crate::area::AreaMap for DungeonArea {
     }
 
     fn put(&self, out: &mut piney_desktop::SaveState) {
-        DungeonArea::put(self, &mut out.main.scroll_statics);
+        DungeonArea::put(self, &mut out.main.statics);
     }
 
     /// `DUNGEON::Draw`: `MoveDoor` for the cell under the player (15 for
@@ -851,13 +851,13 @@ impl DungeonArea {
     /// What outlives the dungeon, into its systems: `DrawWater`'s `u$8862`
     /// and a lake's `DrawBG` `v$8917`, statics of the executable's data, the
     /// same for every dungeon, which carry on across them all
-    /// ([`crate::town::scroll_statics`]).
-    pub fn take(&mut self, statics: &Statics) {
+    /// ([`piney_desktop::ExeStatics`]).
+    pub fn take(&mut self, statics: &piney_desktop::ExeStatics) {
         self.systems.take(&Taken { statics, move_tex: None, field: None });
     }
 
     /// The statics written back.
-    pub fn put(&self, statics: &mut Statics) {
+    pub fn put(&self, statics: &mut piney_desktop::ExeStatics) {
         self.systems.put(&mut TakenMut { statics, move_tex: None, field: None });
     }
 

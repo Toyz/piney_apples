@@ -7,6 +7,7 @@
 //! `mailOrderList`, `webnewsList`, `assignPADok` / `assignPADcancel` and
 //! `parodyFlag` (their offsets are in docs/formats/save.md).
 
+use crate::statics::{AmbientStatics, ExeStatics, MoveTex};
 pub use piney_data::save::{InitText, MAIL_SLOTS, MAX_WAVE_NUM, ORIGINAL_WALL_1, SaveData, offset};
 /// `assignPADaction` (+0x8404): the first of the eleven button assignments.
 pub const ASSIGN_PAD: usize = 0x8404;
@@ -97,16 +98,14 @@ pub struct MainMemory {
     /// generated field or a new dungeon, and the towns', fields', dungeons'
     /// and story maps' draws move it on; each mode hands it on.
     pub field_rand: piney_data::dungeon::Rng,
-    /// The draws' scroll statics in the executable's own small data (the
-    /// Root Towns' `DrawBG` and `Draw`, `EVENTAREAB0::DrawBG` and
-    /// `EVENTAREAB8::DrawBG`, `DUNGEON`'s and `WORLD`'s, and the minimaps'
-    /// pulses): 0 at power-on and never set again ([`SCROLL_STATICS`]).
-    pub scroll_statics: [u32; SCROLL_STATICS],
+    /// The draws' scroll statics and the minimaps' pulses in the
+    /// executable's own small data: 0 at power-on and never set again
+    /// ([`ExeStatics`]).
+    pub statics: ExeStatics,
     /// `WORLD`'s ambient drawing's function statics (rain, thunder, steam,
     /// the balloon's cloth) as the last field left them, the executable's
-    /// start values ([`FIELD_AMBIENT_POWER_ON`]) before any field has
-    /// drawn. piney-world's `field::ambient::statics` lays them out.
-    pub field_ambient: [u32; FIELD_AMBIENT],
+    /// start values before any field has drawn ([`AmbientStatics`]).
+    pub ambient: AmbientStatics,
 }
 
 impl MainMemory {
@@ -115,8 +114,8 @@ impl MainMemory {
         MainMemory {
             gens: piney_data::rand::Gens::default(),
             field_rand: piney_data::dungeon::Rng::POWER_ON,
-            scroll_statics: [0; SCROLL_STATICS],
-            field_ambient: FIELD_AMBIENT_POWER_ON,
+            statics: ExeStatics::default(),
+            ambient: AmbientStatics::POWER_ON,
         }
     }
 }
@@ -128,8 +127,8 @@ impl MainMemory {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GcmnData {
     /// The `EA_moveTex` rows' scroll (u, v) as the story maps'
-    /// `MoveTexture` left them ([`MOVE_TEX_ROWS`]).
-    pub move_tex: [[u32; 2]; MOVE_TEX_ROWS],
+    /// `MoveTexture` left them ([`MoveTex`]).
+    pub move_tex: MoveTex,
     /// `RT01ICONPOS` - `RT05ICONPOS`: each town class's signs as its
     /// `DrawMap` left them, None while the file's own rows hold
     /// ([`TownSigns`]).
@@ -138,7 +137,7 @@ pub struct GcmnData {
 
 impl GcmnData {
     /// As the file holds it: the scrolls at 0, every town's signs its own.
-    pub const FILE: GcmnData = GcmnData { move_tex: [[0; 2]; MOVE_TEX_ROWS], town_signs: [None; SIGN_TABLES] };
+    pub const FILE: GcmnData = GcmnData { move_tex: MoveTex::FILE, town_signs: [None; SIGN_TABLES] };
 }
 
 /// One town's signs (`ICONPOS[6]`, 216 bytes).
@@ -152,25 +151,6 @@ pub type TownSigns = [Option<Signs>; SIGN_TABLES];
 /// The five Root Town classes' sign tables, on every volume (Quarantine's
 /// sixth town's `DrawMap` returns at once and has none).
 pub const SIGN_TABLES: usize = 5;
-
-/// The scroll statics the port keeps (piney-world's `town::statics` names
-/// them).
-pub const SCROLL_STATICS: usize = 35;
-
-/// The words of a field's ambient statics ([`MainMemory::field_ambient`]).
-pub const FIELD_AMBIENT: usize = 17;
-
-/// The ambient statics as the executable starts them, which live as long as
-/// the game does (the first `DrawRain` of the whole game seeds its
-/// thunder's count): `DrawRain`'s `tcnt` (unset), `tcnt2` 750, `secnt`,
-/// `seflag`; `DrawSteam`'s `life`, `sleep`, `step` 0.5, `num`, `pos`;
-/// TOBJ's cloth scrolls and what they last showed.
-pub const FIELD_AMBIENT_POWER_ON: [u32; FIELD_AMBIENT] =
-    [0, 0, 750, 0, 0, 0, 0, 0x3f00_0000, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-
-/// The `EA_moveTex` rows gcmn holds: `EA_moveTex02`'s two, `04`, `05`,
-/// `06`, and `07`'s two (piney-world's `evarea::scroll` names them).
-pub const MOVE_TEX_ROWS: usize = 7;
 
 impl SaveState {
     /// What memory holds across `ccThMother`'s soft reset, which boots
@@ -296,9 +276,9 @@ mod tests {
         old.main.gens.cc.mti = 3;
         old.main.gens.cc.mt[0] = 0xdead;
         old.main.field_rand = piney_data::dungeon::Rng { seed: 5, count: 9 };
-        old.main.field_ambient[2] = 12;
-        old.gcmn.move_tex[3] = [1, 2];
-        old.main.scroll_statics[6] = 0x3f00_0000;
+        old.main.ambient.rain.tcnt2 = 12;
+        old.gcmn.move_tex.ea05 = [[1, 2]];
+        old.main.statics.town02_water = 0x3f00_0000;
         old.gcmn.town_signs[1] = Some([sign(40); 6]);
         old.save.set_u8(0, 0x5a);
         old.operate = 5;
@@ -327,12 +307,12 @@ mod tests {
     #[test]
     fn loading_gcmn_brings_back_its_data() {
         let mut s = SaveState::fresh();
-        s.gcmn.move_tex[0] = [3, 4];
+        s.gcmn.move_tex.ea02[0] = [3, 4];
         s.gcmn.town_signs[4] = Some([sign(12); 6]);
-        s.main.scroll_statics[2] = 9;
+        s.main.statics.town01_water = 9;
         s.load_gcmn();
         assert_eq!(s.gcmn, GcmnData::FILE);
-        assert_eq!(s.main.scroll_statics[2], 9);
+        assert_eq!(s.main.statics.town01_water, 9);
     }
 
     #[test]

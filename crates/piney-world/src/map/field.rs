@@ -224,7 +224,7 @@ impl FieldMap {
     }
 
     /// `WORLD::DrawMiniMap` for one frame, its pulse `r` (`r$3072`,
-    /// `scroll_statics::WORLD_PULSE`): what it sent, in order.
+    /// `Pulses::world`): what it sent, in order.
     pub fn draw(&mut self, inp: &mut Input, r: &mut F) -> Vec<Out> {
         if inp.mode == 2 {
             return Vec::new();

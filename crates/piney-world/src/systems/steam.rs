@@ -8,7 +8,7 @@ use piney_data::Result;
 
 use super::{BuildCx, Hook, MapEvent, MapSystem, Others, Smoke, StepCx, Taken, TakenMut};
 use crate::ee::{self, F, ONE, V4};
-use crate::field::ambient::{Env, statics, uint_float};
+use crate::field::ambient::{Env, uint_float};
 
 const K100: F = 0x42c8_0000;
 
@@ -82,16 +82,12 @@ impl MapSystem for Steam {
     /// The statics as the last field left them, then `WORLD::Init`'s
     /// `DrawSteam(0)`: asleep 0, `step` 0.5, `num` 0.
     fn take(&mut self, c: &Taken) {
-        let Some(w) = c.field else { return };
-        let w = &w[statics::STEAM..];
-        let i = |k: usize| w[k] as i32;
-        *self = Steam { life: i(0), sleep: 0, step: 0x3f00_0000, num: 0, pos: [w[4], w[5], w[6], w[7]] };
+        let Some(a) = c.field else { return };
+        *self = Steam { life: a.steam.life, sleep: 0, step: 0x3f00_0000, num: 0, pos: self.pos };
     }
 
     fn put(&self, c: &mut TakenMut) {
-        let Some(w) = c.field.as_deref_mut() else { return };
-        let [p0, p1, p2, p3] = self.pos;
-        let words = [self.life as u32, self.sleep as u32, self.step, self.num as u32, p0, p1, p2, p3];
-        w[statics::STEAM..statics::STEAM + 8].copy_from_slice(&words);
+        let Some(a) = c.field.as_deref_mut() else { return };
+        a.steam = piney_desktop::SteamStatics { life: self.life, sleep: self.sleep, step: self.step, num: self.num };
     }
 }

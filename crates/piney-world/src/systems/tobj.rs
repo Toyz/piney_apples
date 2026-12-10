@@ -14,7 +14,7 @@ use piney_desktop::assets::SceneFile;
 use super::{BuildCx, DrawCx, Hook, Kind, MapEvent, MapSystem, Others, Piece, Request, StepCx, Taken, TakenMut};
 use crate::chara::pose::Play;
 use crate::ee::{self, F, ONE, V4};
-use crate::field::ambient::{Env, statics, uint_float};
+use crate::field::ambient::{Env, uint_float};
 
 /// `tobjCCS[server]` and `tobjAnm[server]` (gcmn 0x006576a0, 0x006576c0),
 /// and Ω's runners' animation and dummies.
@@ -340,14 +340,13 @@ impl MapSystem for Tobj {
     }
 
     fn take(&mut self, c: &Taken) {
-        let Some(w) = c.field else { return };
-        let w = &w[statics::CLOTH..];
-        self.cloth = Cloth { u: w[0], v: w[1], shown: [w[2] as i32, w[3] as i32] };
+        let Some(a) = c.field else { return };
+        self.cloth = Cloth { u: a.cloth.u, v: a.cloth.v, shown: a.cloth.shown };
     }
 
     fn put(&self, c: &mut TakenMut) {
-        let Some(w) = c.field.as_deref_mut() else { return };
+        let Some(a) = c.field.as_deref_mut() else { return };
         let c = &self.cloth;
-        w[statics::CLOTH..statics::CLOTH + 4].copy_from_slice(&[c.u, c.v, c.shown[0] as u32, c.shown[1] as u32]);
+        a.cloth = piney_desktop::ClothStatics { u: c.u, v: c.v, shown: c.shown };
     }
 }

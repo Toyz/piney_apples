@@ -19,7 +19,6 @@ use piney_desktop::view::LayerView;
 
 use crate::area::kind;
 use crate::ee::{self, F};
-use crate::town::scroll_statics::{DUNGEON_PULSE, WORLD_PULSE};
 use sprite::Out;
 
 /// `mapLayer`'s priority (`ccLayer::Init(50, 0)`).
@@ -188,7 +187,7 @@ pub(crate) fn town_minimap(map: &mut town::TownMap, f: &mut crate::area::MapFram
     let st = &mut *f.st;
     if f.awake {
         let input = town::Input { mode: st.modes.town, alpha: st.alpha, pos: f.pos, dirc: f.dirc, race: f.ents.racers };
-        st.last = map.draw(&input, &mut f.statics[map.def.pulse], f.signs);
+        st.last = map.draw(&input, &mut f.statics.pulses.towns[map.def.pulse], f.signs);
     }
     let place = |spr: u8| map.place(spr).cloned();
     render(&st.last, &place, &|_| None, None, f.ctx);
@@ -288,7 +287,7 @@ pub(crate) fn field_minimap(fa: &mut crate::field::area::FieldArea, f: &mut crat
             fountain: f.ents.fountain,
             circles: &mut f.ents.circles,
         };
-        st.last = map.draw(&mut inp, &mut f.statics[WORLD_PULSE]);
+        st.last = map.draw(&mut inp, &mut f.statics.pulses.world);
     }
     map.render(&st.last, f.fonts, f.ctx);
     false
@@ -318,7 +317,7 @@ pub(crate) fn dungeon_minimap(d: &mut crate::dungeon::DungeonArea, f: &mut crate
             circles: &f.ents.dungeon_circles,
             gims: &f.ents.gims,
         };
-        let drawn = map.draw(d.level, &inp, &mut f.statics[DUNGEON_PULSE]);
+        let drawn = map.draw(d.level, &inp, &mut f.statics.pulses.dungeon);
         status = drawn.map_status;
         st.last = drawn.outs;
     }
@@ -351,7 +350,7 @@ mod tests {
             let mut ents = Entries::default();
             let mut f = crate::area::MapFrame {
                 st: &mut st,
-                statics: &mut save.main.scroll_statics,
+                statics: &mut save.main.statics,
                 signs: &mut save.gcmn.town_signs,
                 scene: &scene,
                 pos: crate::START_POS,

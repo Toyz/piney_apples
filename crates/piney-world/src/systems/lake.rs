@@ -20,7 +20,7 @@ use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, Step
 use crate::chara::pose::Play;
 use crate::ee::{self, F, ONE, V4};
 use crate::field::ambient::Env;
-use crate::town::{WaterZero, scroll_statics};
+use crate::town::WaterZero;
 
 /// The lake's model whose texture is the picture under it, and the
 /// material whose U the scroll writes.
@@ -146,10 +146,10 @@ impl MapSystem for Lake {
     }
 
     fn take(&mut self, c: &Taken) {
-        scroll_statics::take(&mut self.uv, c.statics, scroll_statics::WORLD_LAKE);
+        self.uv = c.statics.world_lake;
     }
 
     fn put(&self, c: &mut TakenMut) {
-        scroll_statics::put(&self.uv, c.statics, scroll_statics::WORLD_LAKE);
+        c.statics.world_lake = self.uv;
     }
 }

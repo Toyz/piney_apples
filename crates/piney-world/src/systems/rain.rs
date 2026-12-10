@@ -10,7 +10,7 @@ use piney_data::dungeon::Rng;
 
 use super::{BuildCx, DrawCx, Hook, Kind, MapEvent, MapSystem, Others, Piece, Request, StepCx, Taken, TakenMut};
 use crate::ee::{self, F, V4};
-use crate::field::ambient::{Eff, Env, Weather, statics, uint_float};
+use crate::field::ambient::{Eff, Env, Weather, uint_float};
 use crate::sprite::EffSprite;
 
 const K10: F = 0x4120_0000;
@@ -132,24 +132,15 @@ impl MapSystem for Rain {
     }
 
     fn take(&mut self, c: &Taken) {
-        let Some(w) = c.field else { return };
-        let w = &w[statics::RAIN..];
-        self.tcnt = (w[0] != 0).then_some(w[1] as i32);
-        self.tcnt2 = w[2] as i32;
-        self.secnt = w[3] as i32;
-        self.seflag = w[4] != 0;
+        let Some(a) = c.field else { return };
+        let r = a.rain;
+        (self.tcnt, self.tcnt2, self.secnt, self.seflag) = (r.tcnt, r.tcnt2, r.secnt, r.seflag);
     }
 
     fn put(&self, c: &mut TakenMut) {
-        let Some(w) = c.field.as_deref_mut() else { return };
-        let words = [
-            u32::from(self.tcnt.is_some()),
-            self.tcnt.unwrap_or(0) as u32,
-            self.tcnt2 as u32,
-            self.secnt as u32,
-            u32::from(self.seflag),
-        ];
-        w[statics::RAIN..statics::RAIN + 5].copy_from_slice(&words);
+        let Some(a) = c.field.as_deref_mut() else { return };
+        a.rain =
+            piney_desktop::RainStatics { tcnt: self.tcnt, tcnt2: self.tcnt2, secnt: self.secnt, seflag: self.seflag };
     }
 }
 

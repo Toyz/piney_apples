@@ -184,7 +184,7 @@ impl World {
         }
         let crisis = carry.state.save.u8(offset::CRISIS) != 0;
         let mut town = Town::open_with(&archive, volume, town_no, crisis, &mut carry.state.main.field_rand)?;
-        town.take_statics(&carry.state.main.scroll_statics);
+        town.take_statics(&carry.state.main.statics);
         town.keep_start(carry.gcmn.start_pos.lead());
         if let Err(e) = town.setup_map(&archive, volume, &scene) {
             tracing::warn!("the town's map: {e}");

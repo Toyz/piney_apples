@@ -50,8 +50,8 @@ pub struct WaterDef {
     /// Its root's place (`SetMatrix_PosRotZYX`, no turn).
     pub root: V4,
     pub spec: WaterSpec,
-    /// Where its scroll sits in the statics.
-    pub slot: usize,
+    /// Its scroll's static in the executable.
+    pub slot: piney_desktop::ExeScroll,
     /// The waters `Draw` steps and draws, in its order.
     pub drawn: &'static [usize],
     /// The layer of waters 1 and 2 (water 0's is objLayer).
@@ -143,10 +143,10 @@ impl MapSystem for Water {
     }
 
     fn take(&mut self, c: &Taken) {
-        self.u = c.statics[self.def.slot];
+        self.u = c.statics.lanes(self.def.slot)[0];
     }
 
     fn put(&self, c: &mut TakenMut) {
-        c.statics[self.def.slot] = self.u;
+        c.statics.lanes_mut(self.def.slot)[0] = self.u;
     }
 }

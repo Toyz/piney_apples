@@ -17,7 +17,6 @@ use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, Step
 use crate::draw::Fogging;
 use crate::dungeon::Rooms;
 use crate::ee::{self, F, ONE};
-use crate::town::scroll_statics;
 
 /// The scroll's step, 0.003.
 const STEP: F = 0x3b44_9ba6;
@@ -121,10 +120,10 @@ impl MapSystem for LakeSky {
     }
 
     fn take(&mut self, c: &Taken) {
-        self.v = c.statics[scroll_statics::DUNGEON_LAKE];
+        self.v = c.statics.dungeon_lake;
     }
 
     fn put(&self, c: &mut TakenMut) {
-        c.statics[scroll_statics::DUNGEON_LAKE] = self.v;
+        c.statics.dungeon_lake = self.v;
     }
 }

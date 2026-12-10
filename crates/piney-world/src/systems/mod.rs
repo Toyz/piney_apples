@@ -48,6 +48,7 @@ use piney_data::statics::DrawPass;
 use piney_data::volume::Volume;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::layers::Layers;
+use piney_desktop::{AmbientStatics, ExeStatics, MoveTex};
 
 use crate::area::AreaCore;
 use crate::camera::{CamId, CamList};
@@ -62,29 +63,20 @@ use crate::sprite::EffSprite;
 use crate::story_map::StoryFrame;
 use crate::town::{anm_pieces, object_morph};
 
-/// The executable's scroll statics (`crate::town::scroll_statics`).
-pub type Statics = [u32; piney_desktop::SCROLL_STATICS];
-/// gcmn's `EA_moveTex` scrolls, (u, v) a row (`GcmnData::move_tex`).
-pub type MoveTexRows = [[u32; 2]; piney_desktop::MOVE_TEX_ROWS];
-
-/// The field drawing's function statics (`MainMemory::field_ambient`):
-/// `DrawRain`'s, `DrawSteam`'s and TOBJ's, as words.
-pub type FieldStatics = [u32; piney_desktop::FIELD_AMBIENT];
-
 /// What outlives a scene that a system takes as it is made: the statics,
 /// gcmn's scrolls for a map made anew (a kept map has its own), and in a
 /// field its drawing's statics.
 pub struct Taken<'a> {
-    pub statics: &'a Statics,
-    pub move_tex: Option<&'a MoveTexRows>,
-    pub field: Option<&'a FieldStatics>,
+    pub statics: &'a ExeStatics,
+    pub move_tex: Option<&'a MoveTex>,
+    pub field: Option<&'a AmbientStatics>,
 }
 
 /// Where a system puts what outlives the scene.
 pub struct TakenMut<'a> {
-    pub statics: &'a mut Statics,
-    pub move_tex: Option<&'a mut MoveTexRows>,
-    pub field: Option<&'a mut FieldStatics>,
+    pub statics: &'a mut ExeStatics,
+    pub move_tex: Option<&'a mut MoveTex>,
+    pub field: Option<&'a mut AmbientStatics>,
 }
 
 /// `effSmoke(pos, v, s, life, t, in, out)` (main 0x001ce300): a puff of

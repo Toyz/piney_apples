@@ -9,11 +9,10 @@
 use piney_data::classes::StoryMapGameClass;
 use piney_data::statics::DrawPass;
 use piney_data::volume::Volume;
+use piney_desktop::MoveTexTable;
 
 use crate::ee::V4;
-use crate::story_map::{
-    Asleep, BASE_BLOCK, BASE_STORY_MAP, BlockDef, Door, LightsDef, Start, StoryMapDef, layer, move_tex,
-};
+use crate::story_map::{Asleep, BASE_BLOCK, BASE_STORY_MAP, BlockDef, Door, LightsDef, Start, StoryMapDef, layer};
 use crate::systems::anim::AnimDef;
 use crate::systems::flare::{FlareDef, FlareDraw};
 use crate::systems::scrolls::{MatScroll, ScrollsDef};
@@ -76,7 +75,7 @@ static SKY: [SkyDef; 2] = [
 /// table is gcmn's own data: its scroll outlives the map.
 static SCROLLS: ScrollsDef = ScrollsDef::move_tex(
     &[0, 0x3c23_d70a, 0, 0x3c23_d70a],
-    move_tex::EA02,
+    MoveTexTable::Ea02,
     &[MatScroll::move_tex("MAT_se1_2cl1", 0), MatScroll::move_tex("MAT_se1_2wa1", 1)],
 );
 

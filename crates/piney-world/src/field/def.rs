@@ -12,11 +12,11 @@ use crate::story_map::layer;
 use crate::systems::fireflies::{FirefliesDef, Firefly2Def, Firefly2Eff, Firefly2Made, Made};
 use crate::systems::flare::{FlareDef, FlareDraw, Sun};
 use crate::systems::haze::HazeDef;
-use crate::systems::scrolls::{Carry, Mat, MatScroll, ScrollsDef, Shown, Turns, Wrap};
+use crate::systems::scrolls::{Home, Mat, MatScroll, ScrollsDef, Shown, Turns, Wrap};
 use crate::systems::sky::{ClumpName, SkyClump, SkyDef};
 use crate::systems::snow::SnowDef;
 use crate::systems::{DRAW_BG, Hook, Kind, Step, SystemDef};
-use crate::town::scroll_statics as statics;
+use piney_desktop::ExeScroll;
 
 /// Where `WORLD_MAN::SetCharPosition` stands the party back from the
 /// field's dungeon: from the entrance (`dungeonPos[0]`) each of x and y
@@ -109,13 +109,13 @@ const fn scrolls(wrap: Wrap, stepped: bool) -> ScrollsDef {
     ScrollsDef {
         steps: &[BG_STEP],
         wrap,
-        carry: Some(Carry::Statics(statics::WORLD_BG)),
+        home: Some(Home::Exe(ExeScroll::WorldBg)),
         first: None,
         mats: &[
             MatScroll { mat: Mat::Sky, u: None, v: Some(0), shown: Shown::Before },
             MatScroll { mat: Mat::Aurora, u: Some(0), v: None, shown: Shown::After },
         ],
-        turns: Some(Turns { step: TURN_STEP, max: TURN_MAX, slot: statics::WORLD_BG_TURN, stepped }),
+        turns: Some(Turns { step: TURN_STEP, max: TURN_MAX, stepped }),
     }
 }
 

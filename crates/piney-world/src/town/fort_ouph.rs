@@ -5,6 +5,7 @@
 //! and cloud layers on `bgLayer[5]` scrolled in U (docs/engine/root-towns.md).
 
 use piney_data::classes::TownGameClass;
+use piney_desktop::ExeScroll;
 
 use crate::draw::OBJ_LAYER;
 use crate::ee::{F, ONE};
@@ -15,7 +16,6 @@ use crate::systems::scrolls::{MatScroll, ScrollsDef};
 use crate::systems::sky::{At, ClumpName, SkyClump, SkyDef, SkyLayer};
 use crate::systems::statics::{ModelsDef, ObjectsDef};
 use crate::systems::{DRAW_BG, Hook, Kind, PASSES, Step, SystemDef};
-use crate::town::scroll_statics as statics;
 use crate::town::{BASE_TOWN, FogParams, TownDef};
 
 /// `DrawBG`'s clumps: the sky, the sun, the three cloud layers.
@@ -69,7 +69,7 @@ const fn cloud_sky(name: &'static str) -> SkyClump {
 
 static MODELS: ModelsDef = ModelsDef::on("RT_MODELTABLE04", OBJ_LAYER);
 static OBJECTS: ObjectsDef = ObjectsDef::on("RT_OBJTABLE04", OBJ_LAYER);
-static SCROLLS: ScrollsDef = ScrollsDef::statics(&BG_STEP, statics::TOWN04_BG, &MATS);
+static SCROLLS: ScrollsDef = ScrollsDef::statics(&BG_STEP, ExeScroll::Town04Bg, &MATS);
 static SKY_CLUMPS: SkyDef = SkyDef {
     clumps: &[
         SkyClump::on(SKY, BG0),
@@ -113,7 +113,7 @@ static MINIMAP: MinimapDef = MinimapDef {
     balloons: Balloons::OutsideRace,
     dim: Some([8, 46, 10, 45]),
     hold_fade: true,
-    pulse: statics::TOWN04_PULSE,
+    pulse: 3,
 };
 
 /// `ROOTTOWN04` (`town04`, `town04d` in crisis; `town_z`): its `Draw` makes

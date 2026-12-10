@@ -37,7 +37,7 @@ use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::layers::Layers;
-use piney_desktop::{MOVE_TEX_ROWS, SCROLL_STATICS};
+use piney_desktop::{ExeStatics, MoveTex};
 
 use crate::area::AreaCore;
 use crate::camera::Camera;
@@ -74,19 +74,6 @@ pub mod layer {
     pub const FLOOR: i16 = crate::draw::FLOOR_LAYER;
     /// `refLayer`.
     pub const REF: i16 = 30;
-}
-
-/// Where each class's `EA_moveTex` rows keep their scroll in
-/// `GcmnData::move_tex`: gcmn's data, which lasts from `ccSetupNewGame`'s
-/// load of GCMN.PRG to the next, across visits.
-pub mod move_tex {
-    /// `EA_moveTex02`'s two rows.
-    pub const EA02: usize = 0;
-    pub const EA04: usize = 2;
-    pub const EA05: usize = 3;
-    pub const EA06: usize = 4;
-    /// `EA_moveTex07`'s two rows.
-    pub const EA07: usize = 5;
 }
 
 /// What `WORLD_MAN::Enter` does from a story map's door.
@@ -383,9 +370,9 @@ pub struct MapEnv<'a> {
     /// draw from in place.
     pub field_rand: &'a mut Rng,
     /// gcmn's `EA_moveTex` scrolls.
-    pub move_tex: [[u32; 2]; MOVE_TEX_ROWS],
+    pub move_tex: MoveTex,
     /// The executable's scroll statics.
-    pub scroll_statics: [u32; SCROLL_STATICS],
+    pub statics: ExeStatics,
     /// The field's default sound (`DEF_SE`).
     pub def_se: u32,
     /// `WORLD_MAN.eventmap` (+0x444) as the set-up's `Quit` left it (only
@@ -401,7 +388,7 @@ pub struct MapEnv<'a> {
 /// 0x001a0874), else a new one, gcmn's scrolls carried into it.
 pub fn build(env: &mut MapEnv<'_>, model: i32) -> Result<Option<Box<StoryArea>>> {
     let Some(def) = StoryMapDef::of(env.field, env.volume).filter(|_| model != 0) else { return Ok(None) };
-    let statics = env.scroll_statics;
+    let statics = env.statics;
     if let Some(mut a) = env.kept.take() {
         a.take(&Taken { statics: &statics, move_tex: None, field: None });
         return Ok(Some(a));
@@ -642,7 +629,7 @@ impl StoryArea {
     }
 
     /// The systems' scroll statics and gcmn's scrolls written back.
-    pub fn put(&self, statics: &mut [u32; SCROLL_STATICS], move_tex: &mut [[u32; 2]; MOVE_TEX_ROWS]) {
+    pub fn put(&self, statics: &mut ExeStatics, move_tex: &mut MoveTex) {
         self.systems.put(&mut TakenMut { statics, move_tex: Some(move_tex), field: None });
     }
 
@@ -753,7 +740,7 @@ impl crate::area::AreaMap for StoryArea {
     }
 
     fn put(&self, out: &mut piney_desktop::SaveState) {
-        StoryArea::put(self, &mut out.main.scroll_statics, &mut out.gcmn.move_tex);
+        StoryArea::put(self, &mut out.main.statics, &mut out.gcmn.move_tex);
     }
 
     /// The map's own scene (area 43's fly-over) while the tasks are awake,
@@ -933,8 +920,8 @@ pub(crate) mod tests {
             save,
             event_start: [0, 0, 0, ONE],
             field_rand: &mut rng,
-            move_tex: [[0; 2]; MOVE_TEX_ROWS],
-            scroll_statics: [0; SCROLL_STATICS],
+            move_tex: MoveTex::FILE,
+            statics: ExeStatics::default(),
             def_se: 0,
             kept: &mut None,
             cc: &mut cc,

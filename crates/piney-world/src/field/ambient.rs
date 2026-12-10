@@ -1,7 +1,7 @@
 //! What a field's weather and ambient systems share: `WORLD_MAN`'s
 //! weather and time ([`Weather`]), the frame they read ([`Env`]), the
-//! sprites they make ([`Eff`]) and the drawing's statics as the executable
-//! starts them ([`BOOT_STATICS`], main memory's power-on value). Each picture is its own system under
+//! sprites they make ([`Eff`]); the drawing's statics are main memory's
+//! ([`piney_desktop::AmbientStatics`]). Each picture is its own system under
 //! [`crate::systems`] (snow, smoke, steam, haze, lake, rain, thunder, fires,
 //! fireflies, TOBJ, BIRD), made by `WORLD::Init` (gcmn 0x005a4cd0) and
 //! `WORLD::Generate` (0x005a6da0) and drawn by `WORLD::Draw` (0x005a97b0) and
@@ -14,7 +14,7 @@ use crate::area::AreaCore;
 use crate::ee::{self, F, ONE, V4};
 use crate::field::area::{p2w, w2p};
 use crate::sprite::{EffSprite, EffState};
-use crate::systems::{FieldStatics, MapView};
+use crate::systems::MapView;
 
 /// `GetWeather()` of `WORLD_MAN` (main 0x0019f190): the weather of field
 /// type `ty` with background row `b`, as the type's def gives it
@@ -253,35 +253,5 @@ impl Eff {
             transparency: self.transparency,
             ..EffSprite::new(self.file, self.name, pos, pattern, layer, EffState::fogged(self.fog))
         }
-    }
-}
-
-/// The drawing's function statics as the executable starts them
-/// ([`piney_desktop::FIELD_AMBIENT_POWER_ON`]).
-pub const BOOT_STATICS: FieldStatics = piney_desktop::FIELD_AMBIENT_POWER_ON;
-
-/// Where each system's statics sit in [`FieldStatics`].
-pub mod statics {
-    /// `DrawRain`'s (gcmn 0x00378d24-40): `tcnt` set, `tcnt`, `tcnt2`,
-    /// `secnt`, `seflag`.
-    pub const RAIN: usize = 0;
-    /// `DrawSteam`'s (0x00378d5c-74, 0x00730580): `life`, `sleep`, `step`,
-    /// `num`, `pos` (four).
-    pub const STEAM: usize = 5;
-    /// TOBJ's cloth scrolls `u`, `v` (0x00378da0, 0x00378da8) and the two
-    /// it last showed.
-    pub const CLOTH: usize = 13;
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The boot statics: `tcnt2` 750 and `step` 0.5, the rest 0.
-    #[test]
-    fn boot_statics() {
-        assert_eq!(BOOT_STATICS[statics::RAIN + 2], 750);
-        assert_eq!(BOOT_STATICS[statics::STEAM + 2], 0x3f00_0000);
-        assert_eq!(BOOT_STATICS.iter().filter(|&&w| w != 0).count(), 2);
     }
 }

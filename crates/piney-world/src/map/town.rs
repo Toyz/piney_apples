@@ -153,8 +153,8 @@ pub struct MinimapDef {
     pub dim: Option<[i32; 4]>,
     /// The signs hold their fade while the race runs (Fort Ouph).
     pub hold_fade: bool,
-    /// The class's arrow pulse (`r$1560`, `r$1488`, ..) in the executable's
-    /// statics (`town::scroll_statics`).
+    /// The class's arrow pulse (`r$1560`, `r$1488`, ..): its town's in
+    /// the executable's statics ([`piney_desktop::Pulses::towns`]).
     pub pulse: usize,
 }
 

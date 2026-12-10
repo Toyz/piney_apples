@@ -431,11 +431,7 @@ fn the_mirror_worlds_scroll_carries_across_visits() {
     if !w.in_town() {
         unreachable!()
     }
-    assert_eq!(
-        w.world().state().gcmn.move_tex[piney_world::story_map::move_tex::EA04],
-        left,
-        "the town carries gcmn's data"
-    );
+    assert_eq!(w.world().state().gcmn.move_tex.ea04[0], left, "the town carries gcmn's data");
     for _ in 0..100 {
         pad.read(&still());
         s.step(&pad);
@@ -452,7 +448,7 @@ fn the_mirror_worlds_scroll_carries_across_visits() {
     let mut carry = piney_world::carry::Carry::with_state(volume_of(&s.iso), state);
     crate::session::log_in(&s.iso, &mut carry, 0);
     let state = carry.state;
-    assert_eq!(state.gcmn.move_tex, [[0; 2]; piney_desktop::MOVE_TEX_ROWS]);
+    assert_eq!(state.gcmn.move_tex, piney_desktop::MoveTex::FILE);
 }
 
 /// Worklog 473: area 15's `EA_moveTex02` is gcmn's data too: Infection's
@@ -461,7 +457,6 @@ fn the_mirror_worlds_scroll_carries_across_visits() {
 #[test]
 fn the_holy_grounds_scroll_carries_across_visits() {
     use piney_world::story_map::holy_ground::HOLY_GROUND;
-    use piney_world::story_map::move_tex as scroll;
     use piney_world::systems::scrolls::Scrolls;
     let Some((iso, archive)) = crate::session::area15::disc() else { return };
     let mut d = Iso::open(&iso).unwrap();
@@ -514,7 +509,7 @@ fn the_holy_grounds_scroll_carries_across_visits() {
     if !w.in_town() {
         panic!("{}", Mode::title(&s))
     }
-    assert_eq!(w.world().state().gcmn.move_tex[scroll::EA02], left);
+    assert_eq!(w.world().state().gcmn.move_tex.ea02[0], left);
     let (again, _) = visit(&mut s);
     assert_eq!(again, left, "the second visit's scroll");
 }
@@ -531,7 +526,6 @@ fn dun_loireags_scrolls_carry_across_visits() {
     use piney_world::systems::scrolls::Scrolls;
     use piney_world::systems::water::Water;
     use piney_world::town::dun_loireag::DUN_LOIREAG;
-    use piney_world::town::scroll_statics as statics;
     let Some((mut s, tables)) = in_dun_loireag() else { return };
     let town = |s: &Session| match &s.stage {
         Stage::Area(w) if w.in_town() && w.world().area().get::<piney_world::town::Town>()?.def == &DUN_LOIREAG => {
@@ -543,7 +537,7 @@ fn dun_loireags_scrolls_carry_across_visits() {
     };
     // The live statics, where the town's map steps its pulse.
     let pulse = |s: &Session| match &s.stage {
-        Stage::Area(w) => w.world().state().main.scroll_statics[statics::TOWN02_PULSE],
+        Stage::Area(w) => w.world().state().main.statics.pulses.towns[1],
         _ => panic!("{}", Mode::title(s)),
     };
     let left = town(&s).expect("Dun Loireag");
@@ -555,7 +549,7 @@ fn dun_loireags_scrolls_carry_across_visits() {
     if a.in_town() {
         panic!("{}", Mode::title(&s))
     }
-    let carried = a.world().state_out().main.scroll_statics;
+    let carried = a.world().state_out().main.statics;
     a.gate_out();
     a.vm_mut().unwrap().disable();
     let mut pad = Pad::default();
@@ -573,11 +567,11 @@ fn dun_loireags_scrolls_carry_across_visits() {
     let pulse_back = pulse(&s);
     // u$1777 steps 0.005 a frame and wraps at 1: the town back goes on
     // from what the field carried, a few steps on, not from 0.
-    let carried_u = f32::from_bits(carried[statics::TOWN02_WATER]);
+    let carried_u = f32::from_bits(carried.town02_water);
     let on = (f32::from_bits(back.2) - carried_u).rem_euclid(1.0);
     assert!(carried_u > 0.0, "the field carried no u$1777");
     assert!(on < 0.05, "u$1777 restarted: {carried_u} then {}", f32::from_bits(back.2));
-    let carried_v = f32::from_bits(carried[statics::TOWN02_BG]);
+    let carried_v = f32::from_bits(carried.town02_bg[0]);
     let v_on = (f32::from_bits(back.0[0]) - carried_v).rem_euclid(1.0);
     assert!(v_on < 0.1, "v$1346 restarted: {carried_v} then {}", f32::from_bits(back.0[0]));
     // r$1488 steps with each drawn frame: the field (a story map, no
@@ -590,7 +584,7 @@ fn dun_loireags_scrolls_carry_across_visits() {
             at
         })
     };
-    let carried_pulse = carried[statics::TOWN02_PULSE];
+    let carried_pulse = carried.pulses.towns[1];
     assert!(!steps(0).any(|r| r == carried_pulse), "the field carried no r$1488: {carried_pulse:#x}");
     assert!(steps(carried_pulse).any(|r| r == pulse_back), "r$1488 did not go on: {pulse_back:#x}");
     assert!(!steps(0).any(|r| r == pulse_back), "r$1488 restarted: {pulse_back:#x}");
@@ -598,11 +592,11 @@ fn dun_loireags_scrolls_carry_across_visits() {
         Stage::Area(w) if w.in_town() => w.world().state_out(),
         _ => unreachable!(),
     };
-    let before = state.main.scroll_statics;
+    let before = state.main.statics;
     let mut carry = piney_world::carry::Carry::with_state(volume_of(&s.iso), state);
     crate::session::log_in(&s.iso, &mut carry, 0);
     let state = carry.state;
-    assert_eq!(state.main.scroll_statics, before, "log in leaves the executable's statics");
+    assert_eq!(state.main.statics, before, "log in leaves the executable's statics");
 }
 
 /// Worklog 592: Dun Loireag's signs (`RT02ICONPOS`) are gcmn's data, kept

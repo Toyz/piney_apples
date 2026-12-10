@@ -274,66 +274,6 @@ impl WaterZero {
     }
 }
 
-/// Where each draw's scroll statics sit in `MainMemory::scroll_statics`:
-/// statics of the executable's own small data (INF names; 0 at power-on),
-/// which no load sets again (docs/engine/root-towns.md).
-pub mod scroll_statics {
-    use piney_desktop::SCROLL_STATICS;
-
-    /// `ROOTTOWN01::DrawBG`'s `v$1334` (two), `Draw`'s `u$1841`.
-    pub const TOWN01_BG: usize = 0;
-    pub const TOWN01_WATER: usize = 2;
-    /// `ROOTTOWN02`'s `v$1346` (two), `v2$1347`, `u$1777`.
-    pub const TOWN02_BG: usize = 3;
-    pub const TOWN02_BG2: usize = 5;
-    pub const TOWN02_WATER: usize = 6;
-    /// `ROOTTOWN03`'s `v$1474` (two), `u$1875`.
-    pub const TOWN03_BG: usize = 7;
-    pub const TOWN03_WATER: usize = 9;
-    /// `ROOTTOWN04`'s `v$1269` (two); `ROOTTOWN05`'s `v$1244` (two) and
-    /// `v2$1245`; Quarantine's `ROOTTOWN06`'s three.
-    pub const TOWN04_BG: usize = 10;
-    pub const TOWN05_BG: usize = 12;
-    pub const TOWN06_BG: usize = 15;
-    /// `EVENTAREAB0::DrawBG`'s `v$1597`.
-    pub const ARENA_BG: usize = 18;
-    /// `DUNGEON::DrawWater`'s `u$8862`, `DrawBG`'s `v$8917`.
-    pub const DUNGEON_WATER: usize = 19;
-    pub const DUNGEON_LAKE: usize = 20;
-    /// `WORLD::DrawBG`'s sky `v$4519` (0 on its first use, `init$4520`).
-    pub const WORLD_BG: usize = 21;
-    /// `WORLD::Draw`'s lake scrolls, `u$4930` and `v$4933`.
-    pub const WORLD_LAKE: usize = 22;
-    /// `WORLD::DrawBG`'s turns, `rot2$4526.z` and `rot3$4527.z`.
-    pub const WORLD_BG_TURN: usize = 24;
-    /// `EVENTAREAB8::DrawBG`'s `v` (MUT gp 0x0038ba78) and its first-use
-    /// flag (0x0038ba7c): the first call sets it to 1.0.
-    pub const DISC_BG: usize = 26;
-    pub const DISC_BG_FIRST: usize = 27;
-    /// The minimaps' arrow pulses, `ccRotate`'s angles: `ROOTTOWN01`-`05`'s
-    /// `DrawMap` `r$1560`, `r$1488`, `r$1569`, `r$1407`, `r$1313` (INF
-    /// 0x00378b4c-0x00378ba0), `WORLD::DrawMiniMap`'s `r$3072` (0x00378d04)
-    /// and `DUNGEON::DrawMap`'s `r$8238` (0x00378d78). Infection's and
-    /// Mutation's first call sets each to 0 (`init$1561` ..), as it loads.
-    pub const TOWN01_PULSE: usize = 28;
-    pub const TOWN02_PULSE: usize = 29;
-    pub const TOWN03_PULSE: usize = 30;
-    pub const TOWN04_PULSE: usize = 31;
-    pub const TOWN05_PULSE: usize = 32;
-    pub const WORLD_PULSE: usize = 33;
-    pub const DUNGEON_PULSE: usize = 34;
-
-    /// The statics from `at` into `dst`.
-    pub fn take(dst: &mut [u32], src: &[u32; SCROLL_STATICS], at: usize) {
-        dst.copy_from_slice(&src[at..at + dst.len()]);
-    }
-
-    /// `src` into the statics from `at`.
-    pub fn put(src: &[u32], dst: &mut [u32; SCROLL_STATICS], at: usize) {
-        dst[at..at + src.len()].copy_from_slice(src);
-    }
-}
-
 /// What `WORLD_MAN::GO(0)` makes a town from: the disc and the save's
 /// crisis byte (its constructor draws `fieldrand` in place).
 pub struct TownEnv<'a> {
@@ -508,12 +448,12 @@ impl Town {
     }
 
     /// The scroll statics as the game holds them, into each system.
-    pub fn take_statics(&mut self, s: &[u32; piney_desktop::SCROLL_STATICS]) {
+    pub fn take_statics(&mut self, s: &piney_desktop::ExeStatics) {
         self.systems.take(&Taken { statics: s, move_tex: None, field: None });
     }
 
     /// Each system's scroll statics written back.
-    pub fn put_statics(&self, s: &mut [u32; piney_desktop::SCROLL_STATICS]) {
+    pub fn put_statics(&self, s: &mut piney_desktop::ExeStatics) {
         self.systems.put(&mut TakenMut { statics: s, move_tex: None, field: None });
     }
 
@@ -574,7 +514,7 @@ impl AreaMap for Town {
 
     /// The scroll statics.
     fn put(&self, out: &mut piney_desktop::SaveState) {
-        self.put_statics(&mut out.main.scroll_statics);
+        self.put_statics(&mut out.main.statics);
     }
 
     /// `ROOTTOWN0n::Draw`: its def's steps, its pieces painted, its

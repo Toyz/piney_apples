@@ -478,7 +478,7 @@ impl World {
                 event_start: world_man.event_start,
                 field_rand: &mut carry.state.main.field_rand,
                 move_tex: carry.state.gcmn.move_tex,
-                scroll_statics: carry.state.main.scroll_statics,
+                statics: carry.state.main.statics,
                 def_se,
                 kept: &mut carry.maps.event_map,
                 cc: &mut carry.state.main.gens.cc,
@@ -515,7 +515,7 @@ impl World {
                         Box::new(field)
                     }
                 };
-                field.take(&carry.state.main.scroll_statics, &carry.state.main.field_ambient);
+                field.take(&carry.state.main.statics, &carry.state.main.ambient);
                 field
             }
             kind::DUNGEON => {
@@ -548,7 +548,7 @@ impl World {
                 {
                     d.come_back(world_man.last_room, &mut carry.state.main.field_rand);
                 }
-                d.take(&carry.state.main.scroll_statics);
+                d.take(&carry.state.main.statics);
                 d.settle(&mut carry.state.main.gens.cc);
                 d
             }
@@ -1194,8 +1194,8 @@ impl World {
 
     /// The area, the executable's statics and gcmn's sign tables, for its
     /// minimap's frame ([`crate::area::MapFrame::statics`], `signs`).
-    pub fn map_parts(&mut self) -> (&mut dyn AreaMap, &mut crate::systems::Statics, &mut piney_desktop::TownSigns) {
-        (&mut *self.area, &mut self.carry.state.main.scroll_statics, &mut self.carry.state.gcmn.town_signs)
+    pub fn map_parts(&mut self) -> (&mut dyn AreaMap, &mut piney_desktop::ExeStatics, &mut piney_desktop::TownSigns) {
+        (&mut *self.area, &mut self.carry.state.main.statics, &mut self.carry.state.gcmn.town_signs)
     }
 
     /// `WORLD_MAN.specialRoom` (+0x160): the dungeon's (0 in a story

@@ -313,7 +313,7 @@ impl DungeonMap {
     }
 
     /// `DUNGEON::DrawMap` on floor `f` for one frame, its pulse `r`
-    /// (`r$8238`, `scroll_statics::DUNGEON_PULSE`).
+    /// (`r$8238`, `Pulses::dungeon`).
     pub fn draw(&mut self, f: usize, inp: &Input, r: &mut F) -> Drawn {
         let mut d = Drawn::default();
         if inp.mode == 1 || inp.special_room != -1 {

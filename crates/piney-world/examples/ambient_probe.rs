@@ -301,7 +301,7 @@ fn main() {
                 let centre = [n(10), n(11), 0, ONE];
                 let mut f =
                     FieldArea::with_world(&archive, volume, params, hack, server, Some(centre), &mut rng).unwrap();
-                f.take(&[0; piney_desktop::SCROLL_STATICS], &piney_desktop::FIELD_AMBIENT_POWER_ON);
+                f.take(&piney_desktop::ExeStatics::default(), &piney_desktop::AmbientStatics::POWER_ON);
                 let init = init_count(&archive, volume, &f, params.seed, hack, centre);
                 let hum = f.take_made().contains(&MapEvent::SeLoopStart);
                 let made = rng.count;

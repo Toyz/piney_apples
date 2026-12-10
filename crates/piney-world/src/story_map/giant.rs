@@ -9,10 +9,10 @@
 use piney_data::classes::StoryMapGameClass;
 use piney_data::statics::DrawPass;
 use piney_data::volume::Volume;
+use piney_desktop::MoveTexTable;
 
 use crate::story_map::{
     Asleep, BASE_BLOCK, BASE_STORY_MAP, BlockDef, Door, LightsDef, Spread, Start, StartSpread, StoryMapDef, layer,
-    move_tex,
 };
 use crate::systems::bob::BobDef;
 use crate::systems::clouds::{CloudsDef, Made};
@@ -71,7 +71,7 @@ static OBJECTS: ObjectsDef = ObjectsDef { ride: &[1], ..ObjectsDef::on("EA_OBJTA
 /// frame.
 static SCROLLS: ScrollsDef = ScrollsDef::move_tex(
     &[0, 0x3dcc_cccd, 0, 0x3dcc_cccd],
-    move_tex::EA07,
+    MoveTexTable::Ea07,
     &[MatScroll::move_tex("MAT_se1_7clo1", 0), MatScroll::move_tex("MAT_se1_7cl3", 1)],
 );
 

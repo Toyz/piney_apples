@@ -23,15 +23,15 @@ use crate::hit::HitModel;
 use crate::sky::cloud;
 use crate::story_map::{BASE_BLOCK, BASE_STORY_MAP, BlockDef, LightsDef, Spread, Start, StoryMapDef, layer};
 use crate::systems::clouds::{CloudsDef, Made};
-use crate::systems::scrolls::{Carry, First, MatScroll, ScrollsDef, Wrap};
+use crate::systems::scrolls::{First, Home, MatScroll, ScrollsDef, Wrap};
 use crate::systems::sky::{SkyClump, SkyDef};
 use crate::systems::statics::{ModelsDef, ObjectsDef, PassLayers, StaticObjects};
 use crate::systems::{
     BuildCx, DrawCx, Fog, Hook, Kind, MapSystem, Others, Piece, PlaceCx, Report, Request, Signal, Step, StepCx,
     SystemDef,
 };
-use crate::town::scroll_statics as statics;
 use crate::town::{FogParams, clump_models};
+use piney_desktop::ExeScroll;
 
 /// The scene file (+0x1a4) and field 12's (+0x1d4, `bodyccs`).
 pub const FILE: &str = "se1_6";
@@ -60,8 +60,8 @@ static SKY: SkyDef = SkyDef {
 static SCROLLS: ScrollsDef = ScrollsDef {
     steps: &[0x3b44_9ba6],
     wrap: Wrap::Under,
-    carry: Some(Carry::Statics(statics::DISC_BG)),
-    first: Some(First { value: ONE, flag: statics::DISC_BG_FIRST }),
+    home: Some(Home::Exe(ExeScroll::DiscBg)),
+    first: Some(First { value: ONE }),
     mats: &[MatScroll::v("MAT_se1_6clo1", 0)],
     turns: None,
 };
@@ -793,14 +793,14 @@ mod tests {
         let Some(archive) = crate::town::tests::archive_of("mutation") else { return };
         let cams = crate::camera::CamList::default();
         let v = MapView::new(&cams, &crate::systems::NO_SCREEN);
-        let mut s = [0; piney_desktop::SCROLL_STATICS];
+        let mut s = piney_desktop::ExeStatics::default();
         let mut a = made(&archive, Volume::Mut, &DISC_9, 0, 0);
         a.take(&Taken { statics: &s, move_tex: None, field: None });
         a.step(&v, true, None);
         let first = a.systems().get::<Scrolls>().unwrap().v[0];
         assert_eq!(first, ee::sub(ONE, 0x3b44_9ba6));
-        a.put(&mut s, &mut [[0; 2]; piney_desktop::MOVE_TEX_ROWS]);
-        assert_eq!((s[statics::DISC_BG], s[statics::DISC_BG_FIRST]), (first, 1));
+        a.put(&mut s, &mut piney_desktop::MoveTex::default());
+        assert_eq!((s.disc_bg, s.disc_bg_used), (first, true));
         let mut b = made(&archive, Volume::Mut, &DISC_10, 0, 0);
         b.take(&Taken { statics: &s, move_tex: None, field: None });
         b.step(&v, true, None);

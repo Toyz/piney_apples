@@ -107,7 +107,7 @@ static SKY: SkyDef = SkyDef {
 static SCROLLS: ScrollsDef = ScrollsDef {
     steps: &[0x3ac4_9ba6],
     wrap: Wrap::Less,
-    carry: Some(crate::systems::scrolls::Carry::Statics(crate::town::scroll_statics::ARENA_BG)),
+    home: Some(crate::systems::scrolls::Home::Exe(piney_desktop::ExeScroll::ArenaBg)),
     first: None,
     mats: &[MatScroll::v("MAT_se1_5clo1", 0).before()],
     turns: None,
@@ -429,14 +429,13 @@ mod tests {
     fn the_arenas_scroll_is_the_executables() {
         let Some(archive) = crate::town::tests::archive() else { return };
         let mut a = made(&archive, Volume::Inf, &ARENA_1, 1, 0);
-        let mut s = [0; piney_desktop::SCROLL_STATICS];
-        s[crate::town::scroll_statics::ARENA_BG] = 0x3e80_0000;
+        let s = piney_desktop::ExeStatics { arena_bg: 0x3e80_0000, ..Default::default() };
         a.take(&Taken { statics: &s, move_tex: None, field: None });
         assert_eq!(a.systems().get::<Scrolls>().unwrap().v[0], 0x3e80_0000);
         let cams = crate::camera::CamList::default();
         a.step(&MapView::new(&cams, &crate::systems::NO_SCREEN), true, None);
-        let mut out = [0; piney_desktop::SCROLL_STATICS];
-        a.put(&mut out, &mut [[0; 2]; piney_desktop::MOVE_TEX_ROWS]);
-        assert_eq!(out[crate::town::scroll_statics::ARENA_BG], ee::add(0x3e80_0000, 0x3ac4_9ba6));
+        let mut out = piney_desktop::ExeStatics::default();
+        a.put(&mut out, &mut piney_desktop::MoveTex::default());
+        assert_eq!(out.arena_bg, ee::add(0x3e80_0000, 0x3ac4_9ba6));
     }
 }

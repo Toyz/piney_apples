@@ -8,6 +8,7 @@
 use piney_data::classes::TownGameClass;
 use piney_data::statics::DrawPass;
 use piney_data::{Error, Result};
+use piney_desktop::ExeScroll;
 
 use crate::draw::{EFF_LAYER, OBJ_LAYER};
 use crate::ee::{F, ONE, V4};
@@ -20,7 +21,6 @@ use crate::systems::statics::ModelsDef;
 use crate::systems::{
     BuildCx, DRAW_BG, DrawCx, Hook, Kind, MapSystem, Others, PASSES, Piece, Request, Step, StepCx, SystemDef,
 };
-use crate::town::scroll_statics as statics;
 use crate::town::{BASE_TOWN, FogParams, TownDef};
 
 pub const FILE: &str = "town05";
@@ -66,7 +66,7 @@ pub const BG_COLOR: [u8; 3] = [0x80, 0xc0, 0xf0];
 pub const BG_STEP: [F; 3] = [0x3c23_d70a, 0x3ca3_d70a, 0x3a83_126f];
 
 static MODELS: ModelsDef = ModelsDef::on("RT_MODELTABLE05", OBJ_LAYER);
-static SCROLLS: ScrollsDef = ScrollsDef::statics(&BG_STEP, statics::TOWN05_BG, &[]);
+static SCROLLS: ScrollsDef = ScrollsDef::statics(&BG_STEP, ExeScroll::Town05Bg, &[]);
 static SKY_CLUMPS: SkyDef = SkyDef { clumps: &[SkyClump::on(SKY, -100)] };
 
 /// `ROOTTOWN05::DrawMap`: its own layers (2.0 a step, OUT gcmn 0x0043c7ec),
@@ -91,7 +91,7 @@ static MINIMAP: MinimapDef = MinimapDef {
     balloons: Balloons::OutsideRace,
     dim: Some([8, 46, 10, 45]),
     hold_fade: false,
-    pulse: statics::TOWN05_PULSE,
+    pulse: 4,
 };
 
 /// `ROOTTOWN05` (`town05`, whatever the crisis byte says): its `Draw` is

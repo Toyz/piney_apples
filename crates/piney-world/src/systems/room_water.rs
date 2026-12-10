@@ -21,7 +21,7 @@ use crate::draw::{Fogging, OBJ_LAYER};
 use crate::dungeon::Rooms;
 use crate::ee::{self, F, ONE, V4};
 use crate::field::area::REF_LAYER;
-use crate::town::{WaterZero, scroll_statics, water_rows};
+use crate::town::{WaterZero, water_rows};
 
 /// `SetWater`'s dummy (an exact name).
 const DUMMY: &str = "OBJ_0paf0_";
@@ -156,10 +156,10 @@ impl MapSystem for RoomWater {
     }
 
     fn take(&mut self, c: &Taken) {
-        self.u = c.statics[scroll_statics::DUNGEON_WATER];
+        self.u = c.statics.dungeon_water;
     }
 
     fn put(&self, c: &mut TakenMut) {
-        c.statics[scroll_statics::DUNGEON_WATER] = self.u;
+        c.statics.dungeon_water = self.u;
     }
 }

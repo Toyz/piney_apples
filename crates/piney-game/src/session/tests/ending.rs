@@ -16,7 +16,7 @@ use super::*;
 #[test]
 fn event_314_plays_through_field_126() {
     let left = |st: &mut crate::start::Start| {
-        st.state.gcmn.move_tex[0] = [5, 6];
+        st.state.gcmn.move_tex.ea02[0] = [5, 6];
         st.state.gcmn.town_signs[1] = Some(
             [piney_data::tables::types::Iconpos {
                 x: 65,
@@ -77,7 +77,7 @@ fn event_314_plays_through_field_126() {
     }
     assert_eq!(field.map(|(_, n, empty)| (n, empty)), Some((126, true)), "field 126: {}", Mode::title(&s));
     assert!(ended.is_some(), "event 314 did not end: {}", Mode::title(&s));
-    let file = ([[0; 2]; piney_desktop::MOVE_TEX_ROWS], [None; piney_desktop::SIGN_TABLES]);
+    let file = (piney_desktop::MoveTex::FILE, [None; piney_desktop::SIGN_TABLES]);
     assert_eq!(gcmn, Some(file), "overlay 3 loads GCMN.PRG");
     assert_eq!(party, Some(([0, -1, -1, -1, -1], [0; 3], 0, true)), "overlay 3 zeroes gcmn's bss");
     println!("field 126 at {:?}, ended at {ended:?}, rolled {rolled} frames", field.map(|f| f.0));

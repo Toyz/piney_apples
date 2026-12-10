@@ -38,6 +38,7 @@ pub mod shadow;
 pub mod soft;
 pub mod sprite;
 pub mod staffroll;
+pub mod statics;
 pub mod view;
 
 use std::sync::Arc;
@@ -47,9 +48,9 @@ use piney_data::iso::Iso;
 use piney_draw::Frame;
 use piney_input::Pad;
 
-pub use save::{
-    FIELD_AMBIENT, FIELD_AMBIENT_POWER_ON, GcmnData, InitText, MOVE_TEX_ROWS, MailState, MainMemory, SCROLL_STATICS,
-    SIGN_TABLES, SaveState, Signs, TownSigns,
+pub use save::{GcmnData, InitText, MailState, MainMemory, SIGN_TABLES, SaveState, Signs, TownSigns};
+pub use statics::{
+    AmbientStatics, ClothStatics, ExeScroll, ExeStatics, MoveTex, MoveTexTable, Pulses, RainStatics, SteamStatics,
 };
 
 use crate::acces::Accessory;

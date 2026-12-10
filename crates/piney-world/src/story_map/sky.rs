@@ -8,10 +8,11 @@
 
 use piney_data::classes::StoryMapGameClass;
 use piney_data::statics::DrawPass;
+use piney_desktop::MoveTexTable;
 
 use crate::ee::F;
 use crate::story_map::{
-    BASE_BLOCK, BASE_STORY_MAP, BlockDef, Door, LightsDef, Spread, Start, StartSpread, StoryMapDef, layer, move_tex,
+    BASE_BLOCK, BASE_STORY_MAP, BlockDef, Door, LightsDef, Spread, Start, StartSpread, StoryMapDef, layer,
 };
 use crate::systems::clouds::{CloudsDef, Made};
 use crate::systems::flare::{FlareDef, FlareDraw};
@@ -46,7 +47,7 @@ const fn bg(name: &'static str, k: i16, fog: bool) -> SkyClump {
 }
 
 /// `EA_moveTex`'s one row: (u_step, v_step) and its material.
-const fn scrolls(steps: &'static [F; 2], row: usize, mats: &'static [MatScroll; 1]) -> ScrollsDef {
+const fn scrolls(steps: &'static [F; 2], row: MoveTexTable, mats: &'static [MatScroll; 1]) -> ScrollsDef {
     ScrollsDef::move_tex(steps, row, mats)
 }
 
@@ -77,7 +78,7 @@ static MIRROR_SKY: SkyDef = SkyDef {
     ],
 };
 static MIRROR_SCROLLS: ScrollsDef =
-    scrolls(&[0, 0x3ba3_d70a], move_tex::EA04, &[MatScroll::move_tex("MAT_se1_7clo1", 0)]);
+    scrolls(&[0, 0x3ba3_d70a], MoveTexTable::Ea04, &[MatScroll::move_tex("MAT_se1_7clo1", 0)]);
 
 /// The constructor's `SetStartPos`, writing the whole of the dummy's
 /// +0x10: from a dungeon `DMY_dummy2` at (-8000, 5800, 920) facing 0,
@@ -135,7 +136,7 @@ static ARENA_SKY: SkyDef = SkyDef {
     ],
 };
 static ARENA_SCROLLS: ScrollsDef =
-    scrolls(&[0, 0x3c23_d70a], move_tex::EA05, &[MatScroll::move_tex("MAT_se1_7clo1", 0)]);
+    scrolls(&[0, 0x3c23_d70a], MoveTexTable::Ea05, &[MatScroll::move_tex("MAT_se1_7clo1", 0)]);
 
 /// `EVENTAREA05`, field 67: the arena the mirror's dungeon's last door
 /// leads to. `DMY_dummy3`'s x and turn, at y 9000 and z 800.
@@ -178,7 +179,7 @@ static WHALE_SKY: SkyDef = SkyDef {
     ],
 };
 static WHALE_SCROLLS: ScrollsDef =
-    scrolls(&[0xbcf5_c28f, 0x3b23_d70a], move_tex::EA06, &[MatScroll::move_tex("MAT_se3_5clo2", 0)]);
+    scrolls(&[0xbcf5_c28f, 0x3b23_d70a], MoveTexTable::Ea06, &[MatScroll::move_tex("MAT_se3_5clo2", 0)]);
 static WHALE_DOOR: Start = Start::marker("DMY_marker02");
 static WHALE_GATE: Start = Start::marker("DMY_marker01");
 
