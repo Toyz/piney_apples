@@ -47,6 +47,7 @@ pub struct Weapons {
 
 /// What the controller asks of the battle: an enemy's nodes, Kite's frame,
 /// the camera.
+#[derive(Clone)]
 struct World<'a> {
     actor: Option<&'a Actor>,
     matrix: Option<M4>,

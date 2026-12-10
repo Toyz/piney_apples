@@ -41,7 +41,7 @@ impl crate::store::Load for TexSwitch {
 }
 
 /// The `effect` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Effect {
     /// `effectCCSTbl`: the effect files, up to the row with no name. Alike on every volume.
     pub files: &'static [Filedata],

@@ -25,7 +25,7 @@ impl crate::store::Load for TownIcons {
 }
 
 /// The `world` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct World {
     /// `markerEvTbl`: the town's event markers, by the scripts' number (dummy objects of its file). Alike on every volume.
     pub markers: &'static [&'static str],

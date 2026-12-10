@@ -93,7 +93,7 @@ impl PackEntry {
 /// directory flag, first chunk reference and count, BLAKE3 of the bytes), then
 /// the chunk references (offset in `chunks.pak`, bytes there, bytes of the
 /// file, codec). A file's bytes are its chunks', each decompressed, in order.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Manifest {
     pub volume: Volume,
     /// The image's volume identifier (`HACK_VOL1` and the like).
@@ -214,6 +214,7 @@ impl Manifest {
     }
 }
 
+#[derive(Clone)]
 struct Reader<'a> {
     b: &'a [u8],
     at: usize,

@@ -14,6 +14,7 @@ use piney_data::volume::Volume;
 
 /// Kyvia over Kite and a member on its volume's tables, the disc at the
 /// origin and the body 3000 off it.
+#[derive(Clone)]
 struct Bout {
     cams: std::cell::RefCell<crate::boss::Cams>,
     volume: Volume,

@@ -60,6 +60,7 @@ pub fn recorded() -> BTreeMap<String, (usize, usize)> {
     RECORDING.with(|r| r.borrow_mut().take()).unwrap_or_default()
 }
 
+#[derive(Clone)]
 pub struct Archive {
     data: Vec<u8>,
     members: Vec<Member>,

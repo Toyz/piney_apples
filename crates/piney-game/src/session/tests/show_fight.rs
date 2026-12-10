@@ -17,6 +17,7 @@ const NUKE: i32 = 5;
 /// (the fight), whether a weapon flash shines (`ccPrimRadiate` rays), the
 /// untextured strips drawn on `refLayer` (rays and trails), the effects'
 /// and particles' draws, and whether a hit ring (`CMP_x037`) was drawn.
+#[derive(Clone)]
 struct Shot {
     behind: bool,
     flash: bool,

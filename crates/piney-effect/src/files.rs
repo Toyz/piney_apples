@@ -73,6 +73,7 @@ pub struct ObjRef {
 }
 
 /// Everything the effects read from the disc and the executable.
+#[derive(Clone)]
 pub struct Assets {
     /// The effect files by `effectCCSTbl` row (stems lower case).
     pub files: Vec<SceneFile>,

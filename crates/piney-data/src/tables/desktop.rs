@@ -7,7 +7,7 @@ pub use super::types::{HtmlData, StrData, WallData, WaveData};
 use crate::volume::Volume;
 
 /// The `desktop` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Desktop {
     /// `WallTbl`: the wallpapers, up to its row titled "NULL".
     pub walls: &'static [WallData],

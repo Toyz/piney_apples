@@ -306,6 +306,7 @@ pub struct ScrollMark {
 }
 
 /// What the board reads from the disc.
+#[derive(Clone)]
 pub struct BbsAssets {
     pub file: Rc<SceneFile>,
     /// `bbsThreadTbl` and `bbsThreadTblP` with their posts.
@@ -370,6 +371,7 @@ impl BbsEnv<'_> {
 }
 
 /// `ccThBBSCtrl` (0x850 bytes).
+#[derive(Clone)]
 pub struct Bbs {
     pub thread_page: ThreadPage,
     pub msg_page: MsgPage,

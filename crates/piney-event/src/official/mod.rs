@@ -331,6 +331,7 @@ impl fmt::Display for DecodeError {
 
 impl std::error::Error for DecodeError {}
 
+#[derive(Clone)]
 struct Reader<'a> {
     s: &'a [i16],
     pos: usize,
@@ -488,6 +489,7 @@ pub fn raw_scripts(exe: &Executable, layout: &Layout) -> Vec<RawScript> {
 /// Message arrays are measured the way `tools/evscript.py` does: an array
 /// runs to the next array or table of either message table, less trailing
 /// all-zero records.
+#[derive(Clone)]
 pub struct MessageTables<'a> {
     exe: &'a Executable,
     normal: u32,
@@ -572,6 +574,7 @@ fn split_line(exe: &Executable, text: u32, k: u32) -> Vec<u8> {
 
 /// Every event of an executable: decoded scripts, labels, both message
 /// tables.
+#[derive(Clone)]
 pub struct Official {
     pub layout: Layout,
     pub events: Vec<Event>,

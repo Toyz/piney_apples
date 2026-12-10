@@ -441,6 +441,7 @@ impl Search {
 
 /// A PC's model as `ccRtownPC::ccRtownPC` builds it: the file's `CMP_trall`,
 /// the weapons on its hands, the texture swap (`changeTEX`).
+#[derive(Clone)]
 pub struct PcModel {
     pub body: Rc<Body>,
     pub ccs_type: i32,
@@ -1644,6 +1645,7 @@ mod tests {
 
     const ISO: &str = "../../work/infection/infection.iso";
 
+    #[derive(Clone)]
     struct Mac {
         archive: Arc<Archive>,
         town: SceneFile,

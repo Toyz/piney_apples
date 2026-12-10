@@ -131,6 +131,7 @@ fn entry_flash2(fade: &mut ScFade, t0: i16, t1: i16, c: u32) {
 }
 
 /// `ccThToppageCtrl` (0x44 bytes).
+#[derive(Clone)]
 pub struct TopPageCtrl {
     file: Rc<SceneFile>,
     /// `@1088[volumeNum - 1]`: the menu's idle animation, `ANM_xdttop1a` on

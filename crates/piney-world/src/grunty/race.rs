@@ -93,6 +93,7 @@ pub trait RaceHost {
 }
 
 /// No fader: every fade done at once (tests and probes).
+#[derive(Clone)]
 pub struct NoFades;
 
 impl RaceHost for NoFades {
@@ -164,6 +165,7 @@ pub enum FlagState {
 
 /// A flag (`ccGimmick` of gimmick 45, 512 bytes; vtable 0x0038a9d0): made
 /// by 0x005fca40(n) at the town's marker `n`, kept in 0x00774a90[n].
+#[derive(Clone)]
 pub struct Flag {
     /// +0x1e0: which of the three.
     pub n: usize,
@@ -427,6 +429,7 @@ pub struct HudCell {
 }
 
 /// The race's files.
+#[derive(Clone)]
 pub struct RaceFiles {
     text: Rc<SceneFile>,
     cup: Rc<SceneFile>,
@@ -456,6 +459,7 @@ impl RaceFiles {
 }
 
 /// The race object (0x005fd120) and its task's place.
+#[derive(Clone)]
 pub struct Race {
     /// +0x74 the Grunty's kind (its row less 145), +0x7c `game.server`.
     pub kind: i32,

@@ -12,6 +12,7 @@ use piney_data::volume::Volume;
 use crate::se3d::SeNt;
 
 /// The file as the build keeps it.
+#[derive(Clone)]
 struct Setbl {
     base: u32,
     rows: &'static [SeNt],

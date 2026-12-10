@@ -295,6 +295,7 @@ impl SpcRec {
 /// The party's characters in the battle as [`SpcChars`] (registry id to
 /// scene index by `ids`): every one copied out when made and written back
 /// by [`BattleChars::finish`].
+#[derive(Clone)]
 pub struct BattleChars {
     pub recs: Vec<(i32, SpcRec)>,
 }

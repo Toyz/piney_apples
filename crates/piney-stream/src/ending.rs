@@ -198,6 +198,7 @@ pub trait World {
 }
 
 /// A world with nothing in it.
+#[derive(Clone)]
 pub struct NoWorld;
 
 impl World for NoWorld {
@@ -783,6 +784,7 @@ pub fn names(tables: &Tables) -> Vec<String> {
 
 /// A world of named stand-ins, each object an index into `names`, at
 /// `pos(name)`.
+#[derive(Clone)]
 pub struct StandIns<F2: Fn(&str) -> V4> {
     pub names: Vec<String>,
     pub pos: F2,

@@ -216,6 +216,7 @@ pub fn separate(raw: &[u8], k: usize) -> Vec<u8> {
 }
 
 /// The state `ccMenuCtrl` keeps for these menus, and the seam's.
+#[derive(Clone)]
 pub struct TalkState {
     /// +0xf6 `talkNum`: which line a PC says (PcMenu, TalkMenu).
     pub talk_num: i16,
@@ -243,13 +244,13 @@ pub struct TalkState {
 }
 
 /// `ccRand()` as the menus draw it.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub enum MenuCc {
     /// The game's Mersenne Twister, `MainMemory`'s, drawn in place.
     #[default]
     Game,
     /// A harness's numbers in its place; the game's is left alone.
-    Fixed(Box<dyn FnMut() -> i32 + Send>),
+    Fixed(crate::ctrl::Numbers),
 }
 
 impl Default for TalkState {
@@ -273,13 +274,13 @@ impl TalkState {
     pub fn cc_rand(&mut self, game: &mut Genrand) -> i32 {
         match &mut self.cc {
             MenuCc::Game => game.rand(),
-            MenuCc::Fixed(f) => f(),
+            MenuCc::Fixed(f) => f.draw(),
         }
     }
 
     /// A harness's numbers for `ccRand()`.
-    pub fn set_cc_rand(&mut self, f: Box<dyn FnMut() -> i32 + Send>) {
-        self.cc = MenuCc::Fixed(f);
+    pub fn set_cc_rand(&mut self, f: impl FnMut() -> i32 + Send + 'static) {
+        self.cc = MenuCc::Fixed(crate::ctrl::Numbers::new(f));
     }
 
     /// What outlives a `ccMenuCtrl` ([`crate::MenuCtrl::keep`]): `saveSys`
@@ -583,7 +584,7 @@ mod tests {
         let mut s = TalkState::default();
         assert_eq!([s.cc_rand(&mut game), s.cc_rand(&mut game)], [want.rand(), want.rand()]);
         assert_eq!(game, want);
-        s.set_cc_rand(Box::new(|| 7));
+        s.set_cc_rand(|| 7);
         assert_eq!(s.cc_rand(&mut game), 7);
         assert_eq!(game, want);
     }

@@ -167,11 +167,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut area_code_set: [i16; 3] = [-1; 3];
     world.area_codes = [(-1, -1); 16];
     // The harness's rand() returns 0; `randlog` traces each draw.
-    let draws = std::rc::Rc::new(std::cell::Cell::new(0u32));
-    let counted = |mut f: Box<dyn FnMut() -> i32>| -> Box<dyn FnMut() -> i32> {
+    let draws = Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let counted = |mut f: Box<dyn FnMut() -> i32 + Send>| {
         let draws = draws.clone();
-        Box::new(move || {
-            draws.set(draws.get() + 1);
+        piney_fieldui::ctrl::Numbers::new(move || {
+            draws.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             f()
         })
     };
@@ -371,7 +371,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let v = Arc::new(std::sync::Mutex::new(v));
                 let pop = |v: Arc<std::sync::Mutex<Vec<i32>>>| move || v.lock().map_or(0, |mut v| v.pop().unwrap_or(0));
                 ui.ctrl.rng = MenuRand::Fixed(counted(Box::new(pop(v.clone()))));
-                ui.set_cc_rand(Box::new(pop(v)));
+                ui.set_cc_rand(pop(v));
             }
             "tk" => tk = true,
             "unplugged" => unplugged = true,
@@ -689,7 +689,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         ui.ctrl.pl_attack = v;
                     }
                     let mut ev = Vec::new();
-                    draws.set(0);
+                    draws.store(0, std::sync::atomic::Ordering::Relaxed);
                     if let Some((emode, name, l)) = msgs.get(&fr) {
                         ui.ctrl.msg.change(
                             *emode,
@@ -1151,7 +1151,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         st.extend(ctor_members(&ui.ctrl).iter().map(|v| v.to_string()));
                     }
                     if randlog {
-                        ev.extend((0..draws.replace(0)).map(|_| "[\"rand\"]".to_string()));
+                        ev.extend(
+                            (0..draws.swap(0, std::sync::atomic::Ordering::Relaxed)).map(|_| "[\"rand\"]".to_string()),
+                        );
                     }
                     let ms: Vec<String> = ms.iter().map(|v| v.to_string()).collect();
                     println!(

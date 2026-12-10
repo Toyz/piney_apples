@@ -73,6 +73,7 @@ impl MovieAudio {
 }
 
 /// A PSS movie, decoded as it is played.
+#[derive(Clone)]
 pub struct Movie {
     decoder: Decoder,
     sequence: Sequence,

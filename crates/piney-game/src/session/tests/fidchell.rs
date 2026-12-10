@@ -46,7 +46,7 @@ const FRAMES: u32 = 4000;
 const ARRIVAL: u32 = 3000;
 
 /// What a frame showed of the boss.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Seen {
     act: i16,
     text: bool,

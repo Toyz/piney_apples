@@ -218,14 +218,14 @@ impl World {
         let mut w = world::World::town_core(
             volume,
             std::mem::replace(carry, carry::Carry::power_on(volume)),
-            Box::new(town),
+            crate::area::map::Area::Town(Box::new(town)),
             (kite, camera),
             combat,
             archive,
             (char_names, char_files),
             requests,
         );
-        w.cast = Box::new(town::cast::TownCast {
+        w.cast = world::cast::Lineup::Town(Box::new(town::cast::TownCast {
             gate,
             npcs: Default::default(),
             event_npcs: Vec::new(),
@@ -233,7 +233,7 @@ impl World {
             outs: Vec::new(),
             flags: Vec::new(),
             race: None,
-        });
+        }));
         Ok(w)
     }
 }

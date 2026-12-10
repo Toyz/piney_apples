@@ -19,7 +19,7 @@ use super::*;
 /// effects' draws by frames, whether the EX turn came and the frame the
 /// body died and event 312 went on past its fight (block 17 done: Lia
 /// Fail, where its next scene waits for the player).
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Played {
     acts: BTreeSet<i16>,
     places: BTreeSet<i32>,

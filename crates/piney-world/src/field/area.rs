@@ -203,7 +203,7 @@ fn clump_nodes(scene: &piney_data::scene::Scene, clump: u32) -> Option<&[u32]> {
 pub const BOUNDS: [F; 4] = [0, 0, SIZE, SIZE];
 
 /// `WORLD::GetHeight` over a generated field, for `WORLD_MAN::GetHeight`.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Heights(Rc<Field>);
 
 impl crate::hit::Heights for Heights {

@@ -70,6 +70,7 @@ pub fn read_table(volume: Volume, num: usize, parody: bool) -> Result<Option<Vec
 
 /// What the window is drawn with: the volume's fonts and `DATA.BIN`'s
 /// `xwindow` texture (both resident while a stream plays).
+#[derive(Clone)]
 pub struct Look {
     fonts: Fonts,
     texture: Option<WindowTexture>,
@@ -82,6 +83,7 @@ impl Look {
 }
 
 /// `ccEventStream`'s window over one stream.
+#[derive(Clone)]
 pub struct Subtitles {
     records: Vec<StrMsg>,
     /// `saveData.strWinMode` (+0x8430), the Movie Text option.

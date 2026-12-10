@@ -75,6 +75,7 @@ pub fn condition_skills(t: &Tables, foes: &[Option<Enemy>], n: usize) -> Vec<i32
 }
 
 /// The runtime of the queued lines: they make no calls.
+#[derive(Clone)]
 pub struct Quiet;
 
 impl piney_battle::party_ai::Runtime for Quiet {

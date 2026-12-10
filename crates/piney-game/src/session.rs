@@ -38,6 +38,7 @@ mod request {
 }
 
 /// The title, with the save and event task it will hand on.
+#[derive(Clone)]
 struct Title {
     demo: Demo,
     state: SaveState,
@@ -48,6 +49,7 @@ struct Title {
     stream: Option<StreamPlayer>,
 }
 
+#[derive(Clone)]
 enum Stage {
     Title(Box<Title>),
     Desktop(Box<DesktopMode>),
@@ -210,6 +212,7 @@ const PLAY_TIME_MAX: i32 = 0x0cdf_e5c4;
 
 /// Where a session made from a save and an event task starts
 /// ([`Session::resume`]).
+#[derive(Clone)]
 pub enum Resume {
     /// `ccSetupDesktop`.
     Desktop,
@@ -221,6 +224,7 @@ pub enum Resume {
 
 /// Mode 6 in `scene`: Mac Anu for area 0, else a field or dungeon of
 /// `world_man`'s area, the party `spcs` (a new game's when None).
+#[derive(Clone)]
 pub struct InWorld {
     pub scene: piney_world::area::Scene,
     pub world_man: Option<piney_world::area::WorldMan>,
@@ -1486,12 +1490,240 @@ impl Session {
     }
 }
 
+/// The session as a save state holds it ([`Session::snapshot`]): every
+/// part the game's frames read or write, owned, so a copy plays on as the
+/// session would have. The disc, the card's folder, whoever listens and
+/// the port's own settings (the HUD's size, `--dvd`, `settings.toml`'s
+/// place) are not the game's and stay the running session's.
+#[derive(Clone)]
+pub struct SessionState {
+    pub(crate) volume: piney_data::volume::Volume,
+    scripts: bool,
+    name_entry: bool,
+    stage: Stage,
+    events: Vec<Event>,
+    loading: Option<(i32, u32)>,
+    desktop_run: bool,
+    area: Option<(i32, i32)>,
+    card_position: (i32, i32),
+    carry: Carry,
+    leaving: Option<u32>,
+    pending: Option<Pending>,
+    refused: Option<piney_data::area::Go>,
+    shown: Option<Frame>,
+    load_disp: Option<crate::loaddisp::LoadDisp>,
+    at_load: bool,
+    load_started: bool,
+    hold: u32,
+    god: bool,
+    sys_frames: u32,
+    logos_played: i32,
+    settings: Option<crate::settings::Settings>,
+    settings_stage: u8,
+    pause_flag: bool,
+    pause: Option<piney_demo::pause::Pause>,
+    game_fade: piney_demo::fade::ScFade,
+    last_shown: Option<Frame>,
+}
+
+impl SessionState {
+    /// `ccSys.count`: the frames since power-on.
+    #[cfg(test)]
+    pub fn sys_frames(&self) -> u32 {
+        self.sys_frames
+    }
+
+    /// For the save states' tests: the game's one `rand()` moved on a
+    /// draw, where the scene holds it (The World's carry) or the session.
+    #[cfg(test)]
+    pub(crate) fn perturb_rand(&mut self) {
+        let carry = match &mut self.stage {
+            Stage::Area(a) => a.world_mut().carry_mut(),
+            _ => &mut self.carry,
+        };
+        carry.state.main.gens.rand.rand();
+    }
+
+    /// For the save states' tests: `ccSys.count` a frame on.
+    #[cfg(test)]
+    pub(crate) fn perturb_count(&mut self) {
+        self.sys_frames += 1;
+    }
+
+    /// For the save states' tests: one byte of the save the stage plays
+    /// on changed.
+    #[cfg(test)]
+    pub(crate) fn perturb_save(&mut self) {
+        let save = match &mut self.stage {
+            Stage::Title(t) => Some(t.demo.save_mut()),
+            Stage::Desktop(d) => d.save_mut(),
+            Stage::TopPage(t) => t.save_mut(),
+            Stage::Area(a) => Some(a.save_mut()),
+            Stage::Gone => None,
+        };
+        if let Some(s) = save {
+            let at = 0x100;
+            s.set_u8(at, s.record()[at] ^ 1);
+        }
+    }
+
+    /// For the save states' tests: Kite a step east, in a scene.
+    #[cfg(test)]
+    pub(crate) fn perturb_kite(&mut self) {
+        let Stage::Area(a) = &mut self.stage else { return };
+        let c = a.world_mut().combat_mut();
+        if let Some(k) = c.kite {
+            let x = &mut c.scene.chars[k].pos[0];
+            *x = (f32::from_bits(*x) + 40.0).to_bits();
+        }
+    }
+}
+
+impl Session {
+    /// A save state of the session as it stands between two frames. Every
+    /// field is named here, so a new one is a choice: the game's state
+    /// (copied), or the port's (left out, as the listeners are).
+    pub fn snapshot(&self) -> SessionState {
+        let Session {
+            iso: _,
+            archive: _,
+            scripts,
+            card: _,
+            name_entry,
+            stage,
+            events,
+            loading,
+            desktop_run,
+            area,
+            card_position,
+            carry,
+            leaving,
+            pending,
+            refused,
+            shown,
+            load_disp,
+            at_load,
+            load_started,
+            dvd: _,
+            hold,
+            god,
+            codex: _,
+            hud_scale: _,
+            sys_frames,
+            logos_played,
+            settings_path: _,
+            settings,
+            settings_stage,
+            pause_flag,
+            pause,
+            game_fade,
+            last_shown,
+            pause_font: _,
+            volume,
+            listeners: _,
+        } = self;
+        SessionState {
+            volume: *volume,
+            scripts: *scripts,
+            name_entry: *name_entry,
+            stage: stage.clone(),
+            events: events.clone(),
+            loading: *loading,
+            desktop_run: *desktop_run,
+            area: *area,
+            card_position: *card_position,
+            carry: carry.clone(),
+            leaving: *leaving,
+            pending: pending.clone(),
+            refused: *refused,
+            shown: shown.clone(),
+            load_disp: load_disp.clone(),
+            at_load: *at_load,
+            load_started: *load_started,
+            hold: *hold,
+            god: *god,
+            sys_frames: *sys_frames,
+            logos_played: *logos_played,
+            settings: *settings,
+            settings_stage: *settings_stage,
+            pause_flag: *pause_flag,
+            pause: pause.clone(),
+            game_fade: game_fade.clone(),
+            last_shown: last_shown.clone(),
+        }
+    }
+
+    /// The session put back as `state` holds it: the next frame is the one
+    /// that followed the snapshot. Refused (nothing changed) for another
+    /// volume's state.
+    pub fn restore(&mut self, state: SessionState) -> Result<(), String> {
+        if state.volume != self.volume {
+            return Err(format!("a save state of {}, not {}", state.volume.title(), self.volume.title()));
+        }
+        let SessionState {
+            volume: _,
+            scripts,
+            name_entry,
+            stage,
+            events,
+            loading,
+            desktop_run,
+            area,
+            card_position,
+            carry,
+            leaving,
+            pending,
+            refused,
+            shown,
+            load_disp,
+            at_load,
+            load_started,
+            hold,
+            god,
+            sys_frames,
+            logos_played,
+            settings,
+            settings_stage,
+            pause_flag,
+            pause,
+            game_fade,
+            last_shown,
+        } = state;
+        self.scripts = scripts;
+        self.name_entry = name_entry;
+        self.stage = stage;
+        self.events = events;
+        self.loading = loading;
+        self.desktop_run = desktop_run;
+        self.area = area;
+        self.card_position = card_position;
+        self.carry = carry;
+        self.leaving = leaving;
+        self.pending = pending;
+        self.refused = refused;
+        self.shown = shown;
+        self.load_disp = load_disp;
+        self.at_load = at_load;
+        self.load_started = load_started;
+        self.hold = hold;
+        self.god = god;
+        self.sys_frames = sys_frames;
+        self.logos_played = logos_played;
+        self.settings = settings;
+        self.settings_stage = settings_stage;
+        self.pause_flag = pause_flag;
+        self.pause = pause;
+        self.game_fade = game_fade;
+        self.last_shown = last_shown;
+        Ok(())
+    }
+}
+
 impl Mode for Session {
     fn set_hud_scale(&mut self, k: f32) {
         self.hud_scale = k;
     }
 
-    #[cfg(test)]
     fn session(&mut self) -> Option<&mut Session> {
         Some(self)
     }
@@ -1668,6 +1900,7 @@ mod tests {
     }
 
     /// The area as its class, for the tests' looks into it.
+    #[derive(Clone)]
     pub(crate) enum MapKind<'a> {
         Field(&'a piney_world::field::area::FieldArea),
         Dungeon(&'a piney_world::dungeon::DungeonArea),
@@ -2930,6 +3163,7 @@ mod tests {
 
     /// While held, the autopilot follows side event `n` alone (the side
     /// event surveys); the main story again once dropped.
+    #[derive(Clone)]
     pub(super) struct Follow;
 
     impl Follow {
@@ -4015,6 +4249,28 @@ mod tests {
             s.take_events();
             each(s, &frame);
         }
+    }
+
+    /// A save state in a battle: after event 3's lessons, Kite walked to
+    /// the east portal's goblins and attacking until the battle is on; a
+    /// snapshot there plays the fight on frame for frame after a restore,
+    /// and one with `rand()` a draw on does not.
+    #[test]
+    fn a_battle_restores() {
+        use crate::states::tests as st;
+        let Some((mut s, mut f)) = story_to_field(0) else { return };
+        let mut log = Vec::new();
+        story_until(&mut s, &mut f, "menu_ban false", 60, &mut log);
+        let fighting = |s: &Session| matches!(&s.stage, Stage::Area(a) if a.world().combat().battle.in_battle != 0);
+        for _ in 0..150 {
+            if fighting(&s) {
+                break;
+            }
+            walk_to_east_portal(&mut s, 10, true, |_| {});
+        }
+        assert!(fighting(&s), "no battle on: {}", Mode::title(&s));
+        let mut run = st::Run::new(Box::new(s), None);
+        st::round_trip("battle", &mut run, &st::walker, 30, 240, st::rand);
     }
 
     /// Kite walked up to `near` of event 3's east portal (28600, 24600)

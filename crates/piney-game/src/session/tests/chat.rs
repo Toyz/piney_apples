@@ -151,7 +151,7 @@ fn member_chat_shot() {
 
 /// What [`chat_member_heal`] saw: the menus in the order they opened,
 /// the battle, the order, the member's cast and his words.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct HealRun {
     menus: Vec<i32>,
     fought: bool,

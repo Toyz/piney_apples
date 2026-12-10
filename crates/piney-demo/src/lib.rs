@@ -45,7 +45,7 @@ use crate::dialog::DialogAssets;
 use crate::fade::ScFade;
 use crate::newgame::{NewGameTables, load_game, new_game};
 use crate::opening::{Env, Opening, start};
-use crate::seam::{MemCard, MenuFrame, StubMenu, SystemMenu, TitleMenu};
+use crate::seam::{MemCard, Menu, MenuFrame, StubMenu, SystemMenu, TitleMenu};
 
 /// `ccSystem.frameRate` on the title: `ccSetupDemo` calls
 /// `SetFrameRate(1)`.
@@ -140,7 +140,7 @@ pub struct Config {
     /// The system menu; None: the real one ([`seam::TitleMenu`], read from
     /// the disc by [`Demo::new`]; a [`seam::StubMenu`] for
     /// [`Demo::with_file`]).
-    pub menu: Option<Box<dyn SystemMenu>>,
+    pub menu: Option<Menu>,
     /// The disc's volume: the title's `m_NowVol` (`volumeNum`).
     pub volume: piney_data::volume::Volume,
     /// Not the game's: how many of the logo movies ([`names::LOGO_MOVIES`])
@@ -192,6 +192,7 @@ pub enum Phase {
 }
 
 /// The title.
+#[derive(Clone)]
 pub struct Demo {
     file: Rc<SceneFile>,
     open: Opening,
@@ -203,7 +204,7 @@ pub struct Demo {
     /// `saveSys` and its task.
     sys: SaveSys,
     sys_task: SaveSysTask,
-    menu: Box<dyn SystemMenu>,
+    menu: Menu,
     fade: ScFade,
     view: View,
     phase: Phase,
@@ -241,7 +242,7 @@ impl Demo {
         let mut config = config;
         config.volume = iso.volume()?;
         if config.menu.is_none() {
-            config.menu = Some(Box::new(TitleMenu::new(iso.volume()?, archive)));
+            config.menu = Some(Menu::Title(Box::new(TitleMenu::new(iso.volume()?, archive))));
         }
         let mut demo = Self::with_file(file, config);
         // ccSetupDemo: saveData->NewGame(1), before the task starts.
@@ -281,7 +282,7 @@ impl Demo {
             card: config.card,
             sys,
             sys_task: SaveSysTask::default(),
-            menu: config.menu.unwrap_or_else(|| Box::new(StubMenu::default())),
+            menu: config.menu.unwrap_or_else(|| Menu::Stub(StubMenu::default())),
             fade: ScFade::default(),
             view,
             phase: Phase::Start,

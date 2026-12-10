@@ -6,7 +6,7 @@
 use crate::volume::Volume;
 
 /// The `title` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Title {
     /// `timeIdolRankDefStr`: a name then a time for each of the five ranks. Alike on every volume.
     pub time_idol_rank: &'static [&'static str],

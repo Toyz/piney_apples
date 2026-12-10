@@ -186,7 +186,7 @@ impl BgmTrack {
 }
 
 /// The sound tables of one executable.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Tables {
     /// `commseTbl`: offset, `.hd` size and `.bd` size of the common
     /// sound-effect bank.
@@ -354,6 +354,7 @@ impl Bank {
 }
 
 /// `SNDDATA.BIN` with the banks the tables place in it.
+#[derive(Clone)]
 pub struct SndData {
     data: Vec<u8>,
     banks: Vec<BankInfo>,

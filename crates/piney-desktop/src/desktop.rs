@@ -159,6 +159,7 @@ const LOGO_CASES: [(usize, Option<Turn>, Option<Turn>); 8] = [
 ];
 
 /// `Desktop_control`'s animations and state (DWARF layout, 0x1d0 bytes).
+#[derive(Clone)]
 pub struct DesktopControl {
     pub desk: Rc<SceneFile>,
     /// The news page's animation: `WEBNEWS_ANM[volumeNum - 1]`.

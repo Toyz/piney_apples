@@ -204,6 +204,7 @@ pub fn obj_tables() -> &'static [ObjTable] {
 }
 
 /// A volume's statics as the build keeps them (`PINEY/TABLES/statics.bin`).
+#[derive(Clone)]
 pub(crate) struct Statics {
     models: &'static [ModelTable],
     objs: &'static [ObjTable],

@@ -15,7 +15,7 @@ use piney_effect::files::{Assets, ObjRef};
 use piney_world::sprite::{Clut, EffSprite, EffState};
 
 /// The sprites' `ccEff`s by file, name and state.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct EffSprites {
     effs: HashMap<(&'static str, &'static str, EffState), Option<Eff>>,
 }

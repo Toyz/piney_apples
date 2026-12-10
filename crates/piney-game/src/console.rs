@@ -129,7 +129,7 @@ impl Bar {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Console {
     pub open: bool,
     line: String,
@@ -158,6 +158,7 @@ pub struct Console {
 }
 
 /// What a key did to the console.
+#[derive(Clone)]
 pub enum Key {
     /// Nothing for the caller.
     None,

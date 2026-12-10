@@ -305,6 +305,7 @@ pub struct Hits {
 }
 
 /// A prepared `HIT_LINE`.
+#[derive(Clone)]
 struct Line {
     mask: u32,
     min: [F; 3],
@@ -315,6 +316,7 @@ struct Line {
 }
 
 /// A prepared `HIT_SPHERE`.
+#[derive(Clone)]
 struct Sphere {
     mask: u32,
     min: [F; 3],

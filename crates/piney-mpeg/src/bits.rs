@@ -2,6 +2,7 @@
 //! stream. Reads past the end see zero bits; the caller checks
 //! [`Bits::overrun`] where that matters.
 
+#[derive(Clone)]
 pub(crate) struct Bits<'a> {
     data: &'a [u8],
     pos: usize,

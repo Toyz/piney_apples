@@ -272,6 +272,7 @@ pub fn random_floors(dtype: u8, level_max: u32, word_a: u32) -> u32 {
     }
 }
 
+#[derive(Clone)]
 struct Gen<'a, D: DummySource> {
     tables: &'a Tables,
     p: Params,

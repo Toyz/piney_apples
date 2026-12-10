@@ -179,6 +179,7 @@ mod tests {
     /// IEEE 1180-1990's random number generator and input blocks: the
     /// forward DCT of random samples in `-low..=high`, rounded and clipped
     /// to -2048..2047.
+    #[derive(Clone)]
     struct Ieee {
         randx: i64,
     }

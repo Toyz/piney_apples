@@ -100,6 +100,7 @@ impl Kept {
 
 /// How the code makes one generator: its table and row, the force fields'
 /// rows, whether it clears `distSW`, its `pTexMod`.
+#[derive(Clone)]
 struct Spec {
     gens: u32,
     row: u32,

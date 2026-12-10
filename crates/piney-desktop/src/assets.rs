@@ -80,6 +80,7 @@ impl ModelInfo {
 }
 
 /// One CCSF file with what the desktop draws from it.
+#[derive(Clone)]
 pub struct SceneFile {
     /// The `DATA.BIN` member stem, as [`piney_draw::TexRef::Ccs`] names it.
     pub stem: String,
@@ -172,6 +173,7 @@ impl SceneFile {
 }
 
 /// Everything the desktop reads from the disc.
+#[derive(Clone)]
 pub struct Assets {
     /// The disc's volume, whose tables the desktop reads.
     pub volume: Volume,

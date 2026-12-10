@@ -434,6 +434,7 @@ mod tests {
     use crate::{CharRef, Host};
 
     /// Flat land at 0; rand an LCG.
+    #[derive(Clone)]
     struct Land(u32);
 
     impl Host for Land {

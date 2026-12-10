@@ -38,6 +38,7 @@ pub const CLUT: &str = "CLT_ctu1body";
 pub const CLUT_EARLY: &str = "CLT_ctu1bodyc1";
 
 /// Kite's model files, read once.
+#[derive(Clone)]
 pub struct Kite {
     /// His clump with the blades hung on its hands.
     pub body: Body,

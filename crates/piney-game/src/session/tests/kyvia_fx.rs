@@ -71,7 +71,7 @@ pub(super) fn event_308_disc() -> Option<Session> {
 /// What one frame of the fight showed: the body's act, the boss effects'
 /// draws, the generators following the fight's moving places (the beams'
 /// ends, a gomora's aura, the meteors) and those following the core.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Seen {
     pub(super) act: i16,
     draws: Vec<String>,

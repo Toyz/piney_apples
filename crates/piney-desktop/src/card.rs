@@ -79,7 +79,7 @@ impl PortState {
 /// The memory card calls `ccSaveSys` makes, one method each. A `false` or
 /// `None` is the call's failure code, which `MainProccess` turns into its
 /// message.
-pub trait MemoryCard {
+pub trait MemoryCard: CloneCard {
     /// `ccMcard::CheckPort(port, 0)`.
     fn check_port(&mut self, port: i32) -> PortState;
 
@@ -114,6 +114,24 @@ pub trait MemoryCard {
     /// (DataRead returns 5). A card that only saves need not have it.
     fn read_slot(&mut self, _port: i32, _slot: usize, _vol: i32, _size: usize) -> Option<Vec<u8>> {
         None
+    }
+}
+
+/// A boxed card copied as it stands (a save state's snapshot holds the
+/// screens that hold one): any card that is `Clone` is.
+pub trait CloneCard {
+    fn clone_card(&self) -> Box<dyn MemoryCard>;
+}
+
+impl<T: MemoryCard + Clone + 'static> CloneCard for T {
+    fn clone_card(&self) -> Box<dyn MemoryCard> {
+        Box::new(self.clone())
+    }
+}
+
+impl Clone for Box<dyn MemoryCard> {
+    fn clone(&self) -> Self {
+        self.clone_card()
     }
 }
 
@@ -402,6 +420,7 @@ fn card_index(card: &Path, v: Volume) -> Vec<u8> {
 }
 
 /// A save directory's files, as found in an import's source.
+#[derive(Clone)]
 struct Found {
     part: Volume,
     dir: String,
@@ -558,6 +577,7 @@ impl Lone {
 
 /// A source's saves an import takes: whole save directories, or lone slot
 /// files when it has none.
+#[derive(Clone)]
 enum Saves {
     Dirs(Vec<Found>),
     Slots(Vec<Lone>),

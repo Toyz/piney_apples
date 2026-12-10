@@ -28,6 +28,7 @@ pub const CHARS: usize = 44;
 
 /// A credit as a line builds it: its column (+0x00, -1 centred, -2 against
 /// the right) and its text (+0x08, with `#0` / `#1` for the save's names).
+#[derive(Clone)]
 struct Credit {
     col: i32,
     code: Vec<u8>,

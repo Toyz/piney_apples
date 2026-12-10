@@ -152,6 +152,7 @@ fn dun_loireag_markers() {
 }
 
 /// Counts the `ccEff` sprites the town's draw hands its effects.
+#[derive(Clone)]
 struct SpriteCount(std::rc::Rc<std::cell::Cell<usize>>);
 
 impl piney_world::combat::FxTasks for SpriteCount {}

@@ -74,6 +74,7 @@ struct SplineKey {
     frame: i32,
 }
 
+#[derive(Clone)]
 struct Fractal {
     size: usize,
     height: Vec<u32>,
@@ -184,6 +185,7 @@ impl Fractal {
     }
 }
 
+#[derive(Clone)]
 struct Gen<'a> {
     t: &'a Tables,
     p: Params,

@@ -276,6 +276,7 @@ pub fn parse_op(ws: &[String]) -> Result<Op, String> {
 }
 
 /// Lines that carry words, with 1-based line numbers.
+#[derive(Clone)]
 struct Lines {
     lines: Vec<(usize, Vec<String>)>,
     pos: usize,

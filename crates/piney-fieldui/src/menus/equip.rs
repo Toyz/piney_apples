@@ -243,6 +243,7 @@ pub fn change_equipment(raw: &EquipRaw, eq: &mut [i16; 6], skills: &mut [i16; 20
 /// skills: the added effects the pieces would give, the parameters
 /// (`elm` + the pieces + `temp`), and the skills as (skill, colour) pairs:
 /// the ones had now first (7 kept, 23 lost), then the ones gained (20).
+#[derive(Clone)]
 pub struct Preview {
     pub cond: [i16; 5],
     pub elm: Elm,
@@ -350,6 +351,7 @@ pub fn equipment_num(x: &Ctx, id: i32, cat: i32) -> i32 {
 }
 
 /// The page's category, the piece worn and the candidates.
+#[derive(Clone)]
 struct Page {
     cat: i32,
     worn: i32,

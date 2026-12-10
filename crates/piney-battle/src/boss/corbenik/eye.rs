@@ -521,6 +521,7 @@ fn change_next_pattern(b: &mut BossBase, x: &mut Killer, v: &KillerView, cx: &mu
 }
 
 /// A killer eye's patterns: what the body tells it, and its table.
+#[derive(Clone)]
 struct KillerRules<'a> {
     v: &'a KillerView,
     /// Its pattern table's (`m_slaveId % 3`).

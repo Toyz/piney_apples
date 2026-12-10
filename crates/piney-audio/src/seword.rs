@@ -31,6 +31,7 @@ pub fn read_len(size: i32) -> usize {
 }
 
 /// Channel 0 streaming one line.
+#[derive(Clone)]
 pub struct Word {
     /// `gBuffSpu` then `gBuffRaw`.
     mem: Vec<u8>,

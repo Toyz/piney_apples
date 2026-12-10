@@ -24,6 +24,7 @@ use piney_stream::{Options, Request, SkillNames, Stream};
 
 use crate::mode::Event;
 
+#[derive(Clone)]
 pub struct StreamPlayer {
     stream: EventStream,
     num: usize,

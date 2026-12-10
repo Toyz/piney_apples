@@ -75,6 +75,7 @@ pub mod cell {
 /// (`piney_data::tables::title`). savedata.cpp's own `STR_` pointers (main
 /// 0x00378648) and SetSavePar's "Vol." (desktop.prg 0x0042f990) hold the
 /// same words as the title's on all four discs.
+#[derive(Clone)]
 struct Strings {
     yes: Vec<u8>,
     no: Vec<u8>,
@@ -131,6 +132,7 @@ enum Rec {
 }
 
 /// `SaveData_control` (0x108 bytes).
+#[derive(Clone)]
 pub struct Data {
     card: Box<dyn MemoryCard>,
     /// `saveSys`: the game's one `ccSaveSys`.

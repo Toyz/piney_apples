@@ -7,7 +7,7 @@ pub use super::types::{BBSMsgList, BBSThreadList};
 use crate::volume::Volume;
 
 /// The `toppage` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct TopPage {
     /// `bbsThreadTbl`: the 63 threads, each its posts (`message` is the post's lines).
     pub threads: &'static [BBSThreadList],

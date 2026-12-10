@@ -6,7 +6,7 @@
 use crate::volume::Volume;
 
 /// The `nameentry` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct NameEntry {
     /// `STR_YES_J` Alike on every volume.
     pub yes: &'static str,

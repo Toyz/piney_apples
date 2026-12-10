@@ -21,6 +21,7 @@ use crate::world::CharHit;
 const ONE: u32 = 0x3f80_0000;
 
 /// Land under every place.
+#[derive(Clone)]
 struct Land;
 
 impl crate::boss::Field for Land {
@@ -40,6 +41,7 @@ impl crate::boss::Field for Land {
     }
 }
 
+#[derive(Clone)]
 struct Fight {
     cams: std::cell::RefCell<crate::boss::Cams>,
     t: Tables,

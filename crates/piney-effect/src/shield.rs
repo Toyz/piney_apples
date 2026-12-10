@@ -169,6 +169,7 @@ mod tests {
     use crate::ee::k;
 
     /// A boss (1) struck by Kite (0).
+    #[derive(Clone)]
     struct Two;
 
     impl Host for Two {

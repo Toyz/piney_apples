@@ -3446,7 +3446,7 @@ mod tests {
 
     /// A world that keeps the rules' outputs by enemy and answers the rest
     /// with nothing.
-    #[derive(Default)]
+    #[derive(Clone, Default)]
     struct Calls(Vec<(usize, Call)>);
 
     impl World for Calls {

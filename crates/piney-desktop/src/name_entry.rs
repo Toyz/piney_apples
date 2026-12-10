@@ -1149,6 +1149,7 @@ fn label(name: &str, i: Option<usize>) -> String {
 }
 
 /// A sprite of the entry's and its name for the trace.
+#[derive(Clone)]
 struct Spr {
     s: Sprite,
     name: &'static str,
@@ -1273,6 +1274,7 @@ fn div_ee(n: i32, d: i32) -> i32 {
 }
 
 /// The new game's name entry.
+#[derive(Clone)]
 pub struct NameEntry {
     fonts: Fonts,
     texts: Texts,

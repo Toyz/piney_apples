@@ -14,6 +14,7 @@ use crate::scene::Scene;
 use crate::tables::Tables;
 use piney_data::volume::Volume;
 
+#[derive(Clone)]
 struct Fight {
     cams: std::cell::RefCell<crate::boss::Cams>,
     t: Tables,

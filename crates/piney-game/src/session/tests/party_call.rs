@@ -44,7 +44,7 @@ fn mac_anu_with_black_rose(disc: &str) -> Option<Session> {
 
 /// What one party call showed: Kite's line and the frames it was up, the
 /// members' lines.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 struct Call {
     kite: Option<String>,
     kite_frames: u32,

@@ -24,7 +24,7 @@ pub struct ViewFrame {
 }
 
 /// What one frame of the noise did.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct NoiseFrame {
     /// `ccNoiz::Draw`'s packets (its own layer, 241).
     pub cmds: Vec<Cmd>,

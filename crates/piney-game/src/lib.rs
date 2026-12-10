@@ -31,6 +31,9 @@ mod quit;
 mod session;
 pub mod settings;
 mod start;
+// The window's keys for them come with the states on disk.
+#[cfg_attr(not(test), allow(dead_code))]
+mod states;
 mod story;
 mod stream;
 mod toppage;

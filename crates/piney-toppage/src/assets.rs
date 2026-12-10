@@ -23,6 +23,7 @@ use crate::content;
 pub const TOP_FILE: &str = "xdttopen0";
 
 /// Everything the top page reads from the disc.
+#[derive(Clone)]
 pub struct Assets {
     /// The disc's volume, whose tables the top page reads.
     pub disc: piney_data::volume::Volume,

@@ -27,7 +27,7 @@ fn drawn_as(a: &Assets, id: i16) -> Option<String> {
 }
 
 /// One cast as the effects showed it.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 struct Cast {
     /// Each effect id with an object: frames in view, frames drawn.
     ids: BTreeMap<i16, (u32, u32)>,

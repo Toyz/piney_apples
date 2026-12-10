@@ -62,6 +62,7 @@ pub use stage::{Show, Stage, heard};
 /// What the battle's code reads from the disc: the rule tables, Kite's
 /// and the members' clips, the entry control's tables, the enemies'
 /// clips and sound categories.
+#[derive(Clone)]
 pub struct BattleData {
     /// The disc's volume, whose tables these are.
     pub volume: piney_data::volume::Volume,
@@ -318,6 +319,7 @@ pub struct SpellOut {
 /// What a dungeon hands the entry control's set-up: the objects kept from
 /// the room before (`g_entryList`), and, the first time in the dungeon,
 /// what `EntryGimmick`'s setters place (drawing from `fieldrand`).
+#[derive(Clone)]
 pub struct DungeonEntries {
     pub kept: Option<entry::KeptEntries>,
     /// The kept objects' actors, in the kept lists' order.
@@ -336,6 +338,7 @@ pub struct DungeonEntries {
 /// `fieldrand`): the objects and in-points
 /// ([`crate::field::area::FieldArea::field_gims`]), the map `SetMagicCircle`
 /// reads, `circleOfs`, `eventAreaNumber` and `fieldStartPos`.
+#[derive(Clone)]
 pub struct FieldEntries {
     pub gims: entry::FieldGims,
     pub map: std::rc::Rc<piney_data::field::Field>,
@@ -346,7 +349,7 @@ pub struct FieldEntries {
 
 /// What the area puts on the entry control as it sets up
 /// ([`crate::area::AreaMap::entries`]).
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct AreaEntries {
     pub dungeon: Option<DungeonEntries>,
     pub field: Option<FieldEntries>,
@@ -359,6 +362,7 @@ pub struct AreaEntries {
 /// the frame: Kite's index, the frame's first show, the party and the
 /// wipe as the frame began, the skill checks, the enemies' command list
 /// and the kills' experience.
+#[derive(Clone)]
 pub struct EntryDone {
     kite_i: usize,
     first_show: usize,
@@ -387,6 +391,7 @@ fn food_matrix(pos: V4, rot: V4, scale: V4) -> [V4; 4] {
 }
 
 /// No effects.
+#[derive(Clone)]
 pub struct NoFx;
 
 impl FxTasks for NoFx {}
@@ -407,6 +412,7 @@ fn enemy_cleared(
 }
 
 /// The fights of one area.
+#[derive(Clone)]
 pub struct Combat {
     pub data: Rc<BattleData>,
     pub scene: Scene,
@@ -581,6 +587,7 @@ pub struct MemberItem {
 }
 
 /// A [`Runtime`] handing each call to the world in the cell.
+#[derive(Clone)]
 struct Own<'c, 'w, W: ?Sized>(&'c RefCell<&'w mut W>);
 
 impl<W: Runtime + ?Sized> Runtime for Own<'_, '_, W> {
@@ -599,6 +606,7 @@ impl<W: Runtime + ?Sized> Runtime for Own<'_, '_, W> {
 /// or a portal's: a gimmick made with its table row's base and doing
 /// nothing here. The NPC list is the world's ([`crate::systems::npcs`]),
 /// which `ccEntryEventMng`'s types 3 and 4 make ([`Combat::start_entries`]).
+#[derive(Clone)]
 struct Objects;
 
 impl entry::Seam for Objects {
@@ -625,7 +633,7 @@ impl entry::Seam for Objects {
 /// `ccThBossEffect` and `bossFunc[code]` at priority 66, below the entry
 /// control's 64 (`GoThread` readies them without running them), so the boss
 /// is made in its task's first pass, after the whole of `ccEntryEventMng`.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Entered {
     /// The code of the boss an `entry 7` started (one per event block).
     pub boss: Option<i32>,
@@ -2441,6 +2449,7 @@ impl Combat {
             Who::Char(c) => Some(c),
             Who::Target | Who::Nobody => None,
         };
+        #[derive(Clone)]
         enum Call {
             /// `DispConditionEffect`; `party` for Kite's and a member's,
             /// which their frames make only while they stand.
@@ -2494,6 +2503,7 @@ impl Combat {
     /// ([`crate::chara::arms::Arms`]) from its hands as its actor stands posed
     /// now. A character none called draws no trail this frame.
     fn arms_shown(&mut self, from: usize) {
+        #[derive(Clone)]
         enum Call {
             Effect,
             Clear,

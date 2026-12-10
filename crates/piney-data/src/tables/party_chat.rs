@@ -6,7 +6,7 @@
 use crate::volume::Volume;
 
 /// The `party_chat` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct PartyChat {
     pub standby_accept: &'static [Option<&'static str>],
     pub accept: &'static [Option<&'static str>],

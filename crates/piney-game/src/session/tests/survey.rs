@@ -20,6 +20,7 @@ use super::*;
 /// to the entrance's middle and on west down its steps (as
 /// `walk_into_dungeon`); in a dungeon, to the room of the event point the
 /// story wants ([`Walker`]).
+#[derive(Clone)]
 pub(super) struct StoryPilot {
     /// Playing with no aid (no god): the grinding, the boxes, the rests
     /// and the fights in any field, as a player who has no god plays.
@@ -2583,6 +2584,7 @@ const WIDE: f32 = 100.0;
 /// How [`path_wide`] looks: an `n` by `n` grid of `step`, `wide` clear
 /// either side, walls looked for at `heights`, and the places Kite found
 /// he could not pass (`avoid`, closing the cells within two steps of each).
+#[derive(Clone)]
 pub(super) struct Look<'a> {
     pub n: i32,
     pub step: f32,

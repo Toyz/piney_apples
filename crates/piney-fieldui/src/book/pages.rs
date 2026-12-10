@@ -297,6 +297,7 @@ fn disp01(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
 /// A counter row of books II, VI and VII: the label, its count in fixed
 /// digits (`%5d`), its help line with the count (`wrap.0` count
 /// `bookCnt0` `wrap.1`) or the counter-stop line at a cap.
+#[derive(Clone)]
 struct Row<'a> {
     label: &'a str,
     value: i32,

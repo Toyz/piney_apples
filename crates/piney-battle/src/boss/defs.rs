@@ -47,7 +47,7 @@ pub struct Spawn {
 
 /// What a boss is: one `static` a def, so a def is its address (no copies:
 /// a `const` def named from two crates need not share one).
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct BossDef {
     /// `bossFunc`'s code (none for Corbenik's later forms and the parts).
     pub code: Option<i32>,

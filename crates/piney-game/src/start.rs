@@ -124,6 +124,7 @@ pub fn log_in_town(n: i32) -> Option<u8> {
 
 /// A start: the save and the event task as the story leaves them, and where
 /// the session starts.
+#[derive(Clone)]
 pub struct Start {
     pub state: SaveState,
     pub vm: Vm,

@@ -2784,6 +2784,7 @@ pub struct EnemySeam<'s> {
 }
 
 /// What the enemy's frame left for the entry control.
+#[derive(Clone)]
 enum Todo {
     Remove,
     Drain(enemy_ai::DrainSpawn),

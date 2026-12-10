@@ -824,6 +824,7 @@ pub trait Host {
 }
 
 /// A host that records every call and otherwise behaves like the defaults.
+#[derive(Clone)]
 pub struct LogHost {
     pub save: SaveData,
     pub game: Game,

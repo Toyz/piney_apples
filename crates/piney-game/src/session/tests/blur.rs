@@ -15,6 +15,7 @@ type Arena = (&'static str, fn() -> Option<Session>);
 
 /// What a frame of a fight drew of the blur: its reflex, and whether the
 /// frame carries its strip (a primitive textured with the last frame).
+#[derive(Clone)]
 struct Seen {
     reflex: Option<Reflex>,
     drawn: bool,

@@ -522,6 +522,7 @@ impl FieldMap {
 
 /// `DrawMiniMap`'s arguments to its helpers: `subx`, `suby`, `xpos[2]`,
 /// `ypos[2]` (the four quarters' places) and the player's position.
+#[derive(Clone)]
 struct Grid {
     mode: i32,
     subx: i32,

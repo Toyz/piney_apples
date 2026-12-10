@@ -64,6 +64,7 @@ fn u32_at(b: &[u8], at: usize) -> u32 {
 }
 
 /// A card image, opened.
+#[derive(Clone)]
 pub struct Card {
     data: Vec<u8>,
     raw_page: usize,
@@ -269,6 +270,7 @@ pub fn image(dirs: &[DirFiles], ecc: bool) -> Result<Vec<u8>> {
 
 /// The clusters of a card being written, its FAT, the next free cluster
 /// (relative to `alloc`).
+#[derive(Clone)]
 struct Writer {
     cl: Vec<[u8; 1024]>,
     fat: Vec<u32>,

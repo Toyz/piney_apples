@@ -91,7 +91,7 @@ pub(super) fn in_random_dungeon(town: i32, words: [i32; 3]) -> Option<Session> {
 /// What one room showed: its dungeon type, the dressing's counts (room
 /// lights, sparks, clumps, walls, animated objects, water), the light
 /// group's size, and the glows' patterns seen.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 struct Seen {
     dtype: u8,
     pieces: [usize; 6],

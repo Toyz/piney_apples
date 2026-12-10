@@ -39,7 +39,7 @@ const FIRST_MAINS: u32 = 31;
 pub const BODY_WHO: usize = 0xefff;
 
 /// `pgRideFlag`, `pgR`, `pgDIN`, the party's sleep and the object.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Riding {
     /// `pgRideFlag` (0x00378cdc): from `ccPuccigusoStart` to the end of
     /// `ccPuccigusoExit`.
@@ -65,6 +65,7 @@ pub struct Riding {
 
 /// `ccThPucciguso`'s parameter (tcb +0x14, the kind) and what the object
 /// is made of: the tables and the kind's body.
+#[derive(Clone)]
 pub struct Pending {
     pub kind: i32,
     pub tables: Rc<RideTables>,
@@ -72,6 +73,7 @@ pub struct Pending {
 }
 
 /// The object and its two clumps.
+#[derive(Clone)]
 pub struct RideObj {
     pub ride: Ride,
     pub tables: Rc<RideTables>,

@@ -63,6 +63,7 @@ pub struct GateFrame {
 }
 
 /// One scene file's animation on a clump.
+#[derive(Clone)]
 struct Anm {
     play: Play,
     nodes: Vec<u32>,
@@ -109,6 +110,7 @@ impl Anm {
 const BLACK: Light = Light::BLACK;
 
 /// A Root Town's Chaos Gate.
+#[derive(Clone)]
 pub struct Gate {
     pub file: Rc<SceneFile>,
     /// +0x40 `pos` (DMY_gate's position) and +0x60 `dirc` (0, 0, -pi).

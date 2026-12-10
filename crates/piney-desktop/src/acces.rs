@@ -65,6 +65,7 @@ struct Keys {
 }
 
 /// `Acces_control`.
+#[derive(Clone)]
 pub struct Accessory {
     curs: (TexRef, i32),
     table: Vec<WallData>,

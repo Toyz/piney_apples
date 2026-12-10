@@ -23,7 +23,7 @@ fn in_mac_anu() -> Option<Session> {
 /// The frames spent in one 1000-unit square of the town: run-time
 /// textures uploaded, the most vertices, the draw's encode and the step's
 /// time (sum, most).
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Cell {
     frames: u32,
     uploads: usize,

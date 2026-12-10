@@ -310,6 +310,7 @@ fn fixed_volume(v: u16) -> i32 {
 }
 
 /// The two cores.
+#[derive(Clone)]
 pub struct Spu {
     pub ram: Vec<u8>,
     pub voices: Vec<Voice>,
@@ -346,7 +347,7 @@ pub trait Regs {
 /// A register file that only remembers and logs, as `tools/iopemu.py`'s
 /// libsd stand-ins do: a get returns the last value set (so ENVX and ENDX
 /// read 0).
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Recorder {
     pub log: Vec<Write>,
     values: std::collections::HashMap<(char, u16), u32>,

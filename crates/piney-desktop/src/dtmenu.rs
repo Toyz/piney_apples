@@ -354,7 +354,7 @@ impl Cell {
 }
 
 /// A frame of the menu's drawing, sent in `Disp`'s order.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct MenuDraw {
     /// `menuKanji` rows: (row, x, y, colour index).
     rows: Vec<(u8, f32, f32, usize)>,
@@ -406,6 +406,7 @@ pub struct MenuCtx<'a> {
 }
 
 /// `ccDtMenu`.
+#[derive(Clone)]
 pub struct DtMenu {
     /// +0x00 `menu`, +0x02 `menuNext`: -1 none.
     pub menu: i16,

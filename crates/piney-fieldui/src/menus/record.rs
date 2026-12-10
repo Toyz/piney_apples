@@ -58,6 +58,7 @@ impl Texts {
 
 /// `saveSys` and the cards it writes to: the seam
 /// ([`crate::FieldUi::set_card`], [`crate::FieldUi::set_card_position`]).
+#[derive(Clone)]
 pub struct State {
     pub save_sys: SaveSys,
     pub card: Box<dyn MemoryCard>,

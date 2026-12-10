@@ -306,6 +306,7 @@ pub enum Noise {
 }
 
 /// The field UI.
+#[derive(Clone)]
 pub struct FieldUi {
     pub ctrl: MenuCtrl,
     /// Not the game's: the HUD drawn this size (0.5 to 1; 1 is the game's),
@@ -815,7 +816,7 @@ impl FieldUi {
 
     /// A harness's numbers for NorainuMenu's `ccRand()`
     /// ([`talk::TalkState::cc_rand`]).
-    pub fn set_cc_rand(&mut self, f: Box<dyn FnMut() -> i32 + Send>) {
+    pub fn set_cc_rand(&mut self, f: impl FnMut() -> i32 + Send + 'static) {
         self.ctrl.talk.set_cc_rand(f);
     }
 
@@ -909,7 +910,7 @@ mod tests {
             want.rand();
         });
         assert_eq!(save.main.gens.rand, want, "{n} draws");
-        ui.ctrl.rng = MenuRand::Fixed(Box::new(|| 0));
+        ui.ctrl.rng = MenuRand::Fixed(crate::ctrl::Numbers::new(|| 0));
         ui.menu_task_started(&mut save, [-1; 3], None);
         assert_eq!(save.main.gens.rand, want, "a fixed source leaves the save's");
     }

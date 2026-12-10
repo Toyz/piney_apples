@@ -84,6 +84,7 @@ fn item_of(cat: i32, id: i32) -> (i32, i32) {
 /// What the registering counts: new from the bag (`itemNum`), new from
 /// Elf's Haven (`trapNum`), and the list's registered and listed totals
 /// (`temp[0]`, `temp[1]`).
+#[derive(Clone)]
 struct Counts {
     bag: i32,
     haven: i32,

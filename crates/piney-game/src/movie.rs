@@ -13,6 +13,7 @@ use crate::mode::Event;
 /// A PSS movie as `ccDecodeMpeg` plays it: each picture shown for two
 /// frames, the sound started with the first; OK, cancel or START stops it
 /// once twelve pictures are decoded.
+#[derive(Clone)]
 pub struct Playing {
     movie: Movie,
     /// The picture on screen, and the frames it has been up.
@@ -21,6 +22,7 @@ pub struct Playing {
 }
 
 /// How a frame of a movie went.
+#[derive(Clone)]
 pub enum Played {
     Showing(Frame),
     Ended,

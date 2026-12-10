@@ -142,6 +142,7 @@ enum Step {
 }
 
 /// `BOOK` (0x4d24).
+#[derive(Clone)]
 pub struct Book {
     /// +0x000 `type`: the book, 0-7.
     pub ty: i32,
@@ -190,6 +191,7 @@ pub struct Book {
 }
 
 /// What the book reads of the volume.
+#[derive(Clone)]
 pub struct Env {
     pub t: &'static Tables,
     pub world: &'static piney_data::tables::world::World,
@@ -764,6 +766,7 @@ impl Cover {
 
 /// `ccThBook`'s task block: `param` +0x14 the book (the item less 273),
 /// +0x18 its state (1, 2 during the stream, 0 once closed).
+#[derive(Clone)]
 pub struct Task {
     pub page: i32,
     pub state: i32,

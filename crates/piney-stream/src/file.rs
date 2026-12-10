@@ -169,6 +169,7 @@ impl Setup {
 }
 
 /// A stream file.
+#[derive(Clone)]
 pub struct StreamFile {
     /// The archive member's stem: what `ModelDraw::file` names.
     pub stem: String,

@@ -276,6 +276,7 @@ impl WaterZero {
 
 /// What `WORLD_MAN::GO(0)` makes a town from: the disc and the save's
 /// crisis byte (its constructor draws `fieldrand` in place).
+#[derive(Clone)]
 pub struct TownEnv<'a> {
     pub archive: &'a Arc<Archive>,
     pub volume: Volume,
@@ -286,7 +287,7 @@ pub struct TownEnv<'a> {
 /// (normal and crisis), its lights, fog and clear colour, where Kite
 /// starts, its systems as its constructor makes them and its `Draw`'s
 /// steps in the game's order. One `static` a town, so a def is its address.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct TownDef {
     /// `game.town`: 0 Mac Anu .. 4 Lia Fail, 5 Quarantine's sixth.
     pub no: i32,
@@ -367,6 +368,7 @@ impl TownDef {
 
 /// A Root Town as the field holds it: its def, the core every area holds,
 /// its systems and what its last `Draw` made.
+#[derive(Clone)]
 pub struct Town {
     pub def: &'static TownDef,
     /// The file (the crisis one in crisis), the lights, the collision, and

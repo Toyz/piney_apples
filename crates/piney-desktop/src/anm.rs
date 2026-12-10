@@ -53,6 +53,7 @@ pub const FOG_BLEND_F: u8 = 25;
 
 /// The draw context: the frame's layers and the state the game keeps in
 /// `ccLayer::active` and `ccDrawEnv::active` while it draws.
+#[derive(Clone)]
 pub struct Ctx {
     pub layers: Layers,
     /// The back layer's (126) view.
@@ -187,7 +188,7 @@ pub mod trace {
     use std::cell::RefCell;
     use std::collections::HashMap;
 
-    #[derive(Default)]
+    #[derive(Clone, Default)]
     pub struct Trace {
         pub calls: Vec<(&'static str, &'static str, String)>,
         pub forward: HashMap<&'static str, bool>,

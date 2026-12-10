@@ -42,7 +42,7 @@ impl crate::store::Load for MenuElement {
 }
 
 /// The `dtmenu` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct DtMenu {
     /// `dtMenuElementData`: the 13 lists. Alike on every volume.
     pub elements: &'static [MenuElement],

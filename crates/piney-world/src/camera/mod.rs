@@ -63,6 +63,7 @@ pub trait CameraHits {
 }
 
 /// No walls.
+#[derive(Clone)]
 pub struct NoHits;
 
 impl CameraHits for NoHits {

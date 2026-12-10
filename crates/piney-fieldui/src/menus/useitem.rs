@@ -66,14 +66,14 @@ enum Wait {
 /// in the information window (`ChangeInfo` of its three lines, a line
 /// empty as none), 5 frames and until OK is pushed; then `Close` and 8
 /// frames more.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Epitaph {
     pages: Vec<[Vec<u8>; 3]>,
     page: usize,
     stage: EpitaphStage,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 enum EpitaphStage {
     /// Frames left before the page (or the end) comes.
     Before(u32),
@@ -86,6 +86,7 @@ enum EpitaphStage {
 }
 
 /// The call in progress.
+#[derive(Clone)]
 pub struct ItemRun {
     pub resume: Resume,
     /// None until the runtime answers ([`MenuCtrl::answer_item`]).

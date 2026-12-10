@@ -75,6 +75,7 @@ pub mod layer {
 }
 
 /// What `WORLD_MAN::Enter` does from a story map's door.
+#[derive(Clone)]
 pub enum Enter {
     /// Nothing (the arenas).
     Stay,
@@ -214,7 +215,7 @@ pub struct LightsDef {
 /// class of one): the file its names are in (None the class's), its
 /// lights, fog, start, systems, and its `Draw`'s steps, awake and through
 /// a frame the tasks sleep (None the same).
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct BlockDef {
     pub file: Option<&'static str>,
     pub lights: Option<LightsDef>,
@@ -257,7 +258,7 @@ pub struct StageByte {
 /// blocks, the constructor's own start after the first block, its systems
 /// beside the blocks', and what of it outlives the scene. One `static` a
 /// map, so a def is its address.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct StoryMapDef {
     pub class: StoryMapGameClass,
     pub fields: &'static [i32],
@@ -819,6 +820,7 @@ pub(crate) mod tests {
     /// A made map with what outlives the scene as its build left it
     /// (`fieldrand`, the statics, gcmn's scrolls), which its steps, draws
     /// and signals go on from.
+    #[derive(Clone)]
     pub(crate) struct Made {
         pub area: StoryArea,
         pub state: piney_desktop::SaveState,

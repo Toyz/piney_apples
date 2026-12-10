@@ -854,7 +854,7 @@ fn drain_with_side(side: Side, mut each: impl FnMut(&mut Session, i16, i16, &FxC
             let menu = a.ui().ctrl.menu;
             if menu == 66 && !in_drain {
                 in_drain = true;
-                a.ui_mut().ctrl.rng = piney_fieldui::ctrl::MenuRand::Fixed(Box::new(|| 0));
+                a.ui_mut().ctrl.rng = piney_fieldui::ctrl::MenuRand::Fixed(piney_fieldui::ctrl::Numbers::new(|| 0));
             }
             if in_drain && menu != 66 {
                 break;
@@ -962,6 +962,7 @@ const FF_LEVEL_DOWN: &[u8] = b"1.2.1 3456";
 /// exp lost and effAfterDrain's wave (12), and at count 30 LEVEL DOWN.
 #[test]
 fn drain_side_effects_show() {
+    #[derive(Clone)]
     struct Case {
         id: i32,
         side: Side,

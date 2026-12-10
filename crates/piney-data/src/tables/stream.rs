@@ -62,7 +62,7 @@ impl crate::store::Load for PartModel1070 {
 }
 
 /// The `stream` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Stream {
     /// `streamTbl`: each stream's header record, then its files; none on Outbreak and Quarantine, whose `ccStreamInit` takes `streamTblE` whatever the voice.
     pub lists: &'static [Option<&'static [Streamdata]>],

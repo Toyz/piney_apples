@@ -168,7 +168,7 @@ impl crate::store::Load for RaceGrunty {
 }
 
 /// The `fieldui` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct FieldUi {
     /// `menuElementData`: the lists `InitMenuList` fills `menuList` from (89; 93 from Mutation on, its loop's bound).
     pub elements: &'static [FieldMenuElement],

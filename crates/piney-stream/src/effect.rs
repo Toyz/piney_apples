@@ -1470,6 +1470,7 @@ pub enum Task {
 
 /// The scene a task reads objects from: `GetSubstAdrsF` over the scene
 /// file ([`find_entry`]) and the node's `lwMatrix` translation now.
+#[derive(Clone)]
 pub struct SceneWorld<'a> {
     pub loaded: &'a Loaded,
     pub scene: &'a Scene,

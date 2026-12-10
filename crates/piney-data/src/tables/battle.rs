@@ -46,7 +46,7 @@ impl crate::store::Load for EquipBefore {
 }
 
 /// The `battle` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Battle {
     /// `skillTbl`: `ccGetSkillParam(i)`.
     pub skills: &'static [SkillParam],

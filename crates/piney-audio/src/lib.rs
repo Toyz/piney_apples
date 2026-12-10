@@ -53,6 +53,7 @@ pub const SE_SPU_ADDR: u32 = 0x5010;
 pub const MUSIC_SPU_BASE: u32 = 0x5020;
 
 /// A `BGM.BIN` track playing into the sound-data input.
+#[derive(Clone)]
 struct Stream {
     pcm: Vec<i16>,
     pos: usize,
@@ -62,6 +63,7 @@ struct Stream {
 /// What SEWORDS's channel 0 streams into core 0's sound-data input: a
 /// `BGM.BIN` track or a voice line, never both - `wordPlay` and `bgmPlay`
 /// refuse while the channel has a file open.
+#[derive(Clone)]
 enum Input {
     Bgm(Stream),
     Voice(Word),
@@ -69,6 +71,7 @@ enum Input {
 
 /// Everything behind the output: the SPU2, the synthesizer's four ports,
 /// the three sequencers and the EE driver, advanced sample by sample.
+#[derive(Clone)]
 pub struct Engine {
     pub spu: Spu,
     pub synth: Synth,
@@ -92,7 +95,7 @@ pub struct Engine {
 
 /// SNDBASE's tick against the 48 kHz output: time towards the next tick,
 /// in 1/48,000 us.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Ticker(u64);
 
 impl Ticker {
@@ -340,6 +343,7 @@ impl Engine {
 /// prompt, [`Audio::hold`]), the engine is not rendered at all: its ticks,
 /// voices, reverb and input stand on the sample they reached, and go on
 /// from it when let go, as if never held.
+#[derive(Clone)]
 pub struct Mixer {
     engine: Engine,
     /// How many of the port's screens hold the game now.
@@ -437,6 +441,7 @@ impl Mixer {
 /// bank on a synthesizer and an SPU2 of their own, ticked on their own
 /// clock, so they never take a voice, a tick or a sample of the game's.
 /// Dry: the game's hall reverb is the game's.
+#[derive(Clone)]
 struct Aside {
     spu: Spu,
     synth: Synth,
@@ -498,6 +503,7 @@ impl DerefMut for Locked<'_> {
 /// the screen's own sounds ([`Hold::se_on`]); dropped, the game's sound
 /// goes on from the very sample it stopped at.
 #[must_use = "the game's sound goes on as soon as the hold is dropped"]
+#[derive(Clone)]
 pub struct Hold {
     mixer: Arc<Mutex<Mixer>>,
     tables: &'static Tables,
@@ -1054,5 +1060,50 @@ impl Audio {
 
     pub fn snddata(&self) -> &SndData {
         &self.snd
+    }
+
+    /// The game's sound as a save state holds it: the engine at the sample
+    /// it has reached, and the boss's kept loop. The port's own (a hold,
+    /// its screens' sounds, the pace) stay the output's.
+    pub fn snapshot(&self) -> AudioState {
+        AudioState {
+            engine: lock(&self.mixer).engine.clone(),
+            kept_loop: self.kept_loop.load(std::sync::atomic::Ordering::Relaxed),
+        }
+    }
+
+    /// Whether `state` is the sound of this disc's volume.
+    pub fn same_volume(&self, state: &AudioState) -> bool {
+        state.engine.driver.volume == self.snd.volume()
+    }
+
+    /// The game's sound put back as `state` holds it: from the next sample
+    /// on it is heard as it would have been from the snapshot. Refused for
+    /// another volume's sound.
+    pub fn restore(&self, state: AudioState) -> std::result::Result<(), String> {
+        if !self.same_volume(&state) {
+            return Err(format!(
+                "the sound of {}, not {}",
+                state.engine.driver.volume.title(),
+                self.snd.volume().title()
+            ));
+        }
+        self.kept_loop.store(state.kept_loop, std::sync::atomic::Ordering::Relaxed);
+        lock(&self.mixer).engine = state.engine;
+        Ok(())
+    }
+}
+
+/// The game's sound in a save state ([`Audio::snapshot`]).
+#[derive(Clone)]
+pub struct AudioState {
+    engine: Engine,
+    kept_loop: i32,
+}
+
+impl AudioState {
+    /// The engine as the state holds it, for inspection.
+    pub fn engine_mut(&mut self) -> &mut Engine {
+        &mut self.engine
     }
 }

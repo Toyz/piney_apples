@@ -158,6 +158,7 @@ pub enum Request {
 
 /// `ccThStaffRoll` while it runs: its controller, the frames before the
 /// first `Main`, and the page picture found for the texture last asked.
+#[derive(Clone)]
 struct StaffRollTask {
     ctrl: staffroll::StaffRoll,
     /// The task starts in the instruction's frame (`GoThread`, priority 33
@@ -211,6 +212,7 @@ macro_rules! mail_ctx {
 }
 
 /// The desktop.
+#[derive(Clone)]
 pub struct Desktop {
     /// Kept for the modes that load more files (wallpapers).
     assets: Assets,

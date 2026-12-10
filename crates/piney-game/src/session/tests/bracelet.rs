@@ -45,6 +45,7 @@ fn area_27() -> Option<Session> {
 
 /// What a frame of the bracelet scene shows: the rays drawn (their count),
 /// their light in the group, Kite's right hand and the rays' first point.
+#[derive(Clone)]
 struct Look {
     rays: usize,
     lit: bool,

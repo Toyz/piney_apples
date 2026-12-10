@@ -336,6 +336,7 @@ pub enum Drawn {
 }
 
 /// A generic draw: what the world paints for any map.
+#[derive(Clone)]
 pub enum Request<'a> {
     /// Models of `file` at `world` (`ccClump::Draw`, `STATICMODEL::Draw`)
     /// with the scrolled materials' offsets `rows`, `alpha` opaque.
@@ -703,6 +704,7 @@ impl StepCx<'_> {
 /// What a draw reads: the area's core, its fog as VU1 puts it on the
 /// buildings (`SetFog`), and the offsets the scrolls last wrote into the
 /// file's materials, which every model of the file is drawn with.
+#[derive(Clone)]
 pub struct DrawCx<'a> {
     pub core: &'a AreaCore,
     pub fog: Fogging,

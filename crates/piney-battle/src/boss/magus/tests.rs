@@ -16,6 +16,7 @@ use crate::scene::Scene;
 use crate::tables::Tables;
 use piney_data::volume::Volume;
 
+#[derive(Clone)]
 struct Fight {
     cams: std::cell::RefCell<crate::boss::Cams>,
     t: Tables,
@@ -67,6 +68,7 @@ fn fight() -> Option<Fight> {
 
 /// The field as the tests have it: the body's leaves hung in a row 500
 /// behind and 300 up.
+#[derive(Clone)]
 struct Hangs;
 
 impl crate::boss::Field for Hangs {

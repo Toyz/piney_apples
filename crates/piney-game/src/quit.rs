@@ -26,6 +26,7 @@ use piney_draw::{
 };
 use piney_input::{Buttons, Pad, Raw};
 
+#[derive(Clone)]
 pub struct QuitPrompt {
     menu: DtMenu,
     save: SaveState,

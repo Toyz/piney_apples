@@ -6,7 +6,7 @@
 //! ([`Npcs`]); a town's holds its merchants, dogs, Grunties and walking PCs
 //! with the event's NPCs, a field's or a dungeon's the event's NPCs after
 //! the battle's enemies, portals and gimmicks. [`Cast`] is that
-//! difference; the world holds one as `Box<dyn Cast>`.
+//! difference; the world holds one as a [`Lineup`].
 
 use std::any::Any;
 
@@ -187,9 +187,41 @@ impl dyn Cast {
 }
 
 /// Held in the world's place while a cast's method has the world.
-pub(super) struct Lent;
+#[derive(Clone)]
+pub struct Lent;
 
 impl Cast for Lent {}
+
+/// The world's cast, one of the [`Cast`]s: a Root Town's, the battle's
+/// outside the towns, or [`Lent`] while one of its methods has the world.
+/// Owned plain data, used as the `Cast` it holds.
+#[derive(Clone)]
+pub enum Lineup {
+    Town(Box<crate::town::cast::TownCast>),
+    Battle(Box<BattleCast>),
+    Lent(Lent),
+}
+
+impl std::ops::Deref for Lineup {
+    type Target = dyn Cast;
+    fn deref(&self) -> &(dyn Cast + 'static) {
+        match self {
+            Lineup::Town(c) => &**c,
+            Lineup::Battle(c) => &**c,
+            Lineup::Lent(c) => c,
+        }
+    }
+}
+
+impl std::ops::DerefMut for Lineup {
+    fn deref_mut(&mut self) -> &mut (dyn Cast + 'static) {
+        match self {
+            Lineup::Town(c) => &mut **c,
+            Lineup::Battle(c) => &mut **c,
+            Lineup::Lent(c) => c,
+        }
+    }
+}
 
 /// [`Npcs::affect`] with the world's `ccRand`, Kite's heading and
 /// camera.cpp's list (a Grunty's fixed camera written at the call), and
@@ -221,7 +253,7 @@ pub(crate) fn npc_outs(w: &mut World, npcs: &mut Npcs) {
 /// ([`crate::combat::Combat`]); its NPC list the event's NPCs, which
 /// `ccEntryEventMng` makes among the event's enemies in entry order
 /// ([`crate::combat::Combat::start_entries`]).
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct BattleCast {
     pub npcs: Npcs,
 }

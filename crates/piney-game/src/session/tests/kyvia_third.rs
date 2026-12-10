@@ -17,7 +17,7 @@ use super::*;
 /// What the fight showed: the body's acts, the disc's stages, the boss
 /// effects' draws by frames, the frames the ball's plasmas were followed,
 /// and whether event 308 ended (its done or closed bit).
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Played {
     acts: BTreeSet<i16>,
     stages: BTreeSet<i16>,

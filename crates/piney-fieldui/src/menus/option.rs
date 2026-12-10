@@ -310,6 +310,7 @@ fn controller_help(m: &mut MenuCtrl, x: &mut Ctx) {
 // --- The on / off pages (menus 14, 18, 19, 20) ----------------------------
 
 /// What an on / off page sets.
+#[derive(Clone)]
 struct OnOff {
     /// The save's byte.
     field: usize,

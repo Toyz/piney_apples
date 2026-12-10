@@ -13,6 +13,7 @@ use super::*;
 /// Where a story event fights its boss: the event, the blocks done before
 /// its boss's `entry` (a mask), the dungeon its gate leads to, and the
 /// `scene 1 town field` its `area field` opens.
+#[derive(Clone)]
 pub(super) struct Arena {
     pub event: i32,
     pub done: u64,
@@ -75,7 +76,7 @@ pub(super) fn arena_session(a: &Arena, members: &[i32]) -> Option<Session> {
 /// What the fight showed: the boss's acts, the party's levels as it met
 /// the boss, what each of its acts took off the party, and how the run
 /// ended.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Played {
     pub acts: BTreeSet<i16>,
     pub levels: Vec<i16>,

@@ -25,6 +25,7 @@ pub trait Load: Sized {
 
 /// A group's bytes, kept for the run (the `&'static` text and slices the
 /// values hold point into them or are made from them once).
+#[derive(Clone)]
 pub struct Reader {
     buf: &'static [u8],
     at: usize,

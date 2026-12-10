@@ -29,6 +29,7 @@ use piney_world::town::merchant::SysopEvent;
 use piney_world::world::{CharId, FieldFx, FxView};
 
 /// The effects of an area and what they draw with.
+#[derive(Clone)]
 pub struct AreaFx {
     fx: Effects,
     /// `flyFont`'s texture (`TEX_xasc00`).
@@ -61,6 +62,7 @@ pub struct AreaFx {
 }
 
 /// `STFROLL_VOL4` as it runs, and what it draws with.
+#[derive(Clone)]
 struct Ending {
     roll: piney_effect::stfroll::StfRoll,
     file: piney_desktop::assets::SceneFile,
@@ -1181,6 +1183,7 @@ impl Host for BattleHost<'_, '_> {
 }
 
 /// What the numbers read after the frame (no generator is drawn).
+#[derive(Clone)]
 struct ViewHost<'a> {
     view: &'a FxView<'a>,
     camera: FxCamera,

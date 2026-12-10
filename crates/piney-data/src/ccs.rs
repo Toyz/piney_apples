@@ -114,6 +114,7 @@ impl Chunk {
 }
 
 /// The result of walking a file's chunks.
+#[derive(Clone)]
 pub struct Walk {
     pub chunks: Vec<Chunk>,
     /// Where the walk met something that is not a chunk header, if it did.
@@ -126,6 +127,7 @@ impl Walk {
     }
 }
 
+#[derive(Clone)]
 pub struct Ccs {
     pub data: Vec<u8>,
     pub name: String,

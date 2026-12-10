@@ -12,6 +12,7 @@ struct Segment {
 }
 
 /// The boot executable's loadable segments.
+#[derive(Clone)]
 pub struct Executable {
     data: Vec<u8>,
     segs: Vec<Segment>,

@@ -23,6 +23,7 @@ use crate::world::{AnmSlot, CharHit, Note, World};
 /// A handle on a world shared through a [`RefCell`]: each call borrows it
 /// for the call alone. [`NaviWorld::map_2d`] hands out a copy of the map,
 /// kept in the handle.
+#[derive(Clone)]
 pub struct Share<'c, 'w, W: ?Sized> {
     pub cell: &'c RefCell<&'w mut W>,
     map: Vec<u8>,

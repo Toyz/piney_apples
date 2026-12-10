@@ -131,7 +131,7 @@ pub struct ObjectInfo {
 
 /// A `FOBJECT_TABLE[11]`: the rows one kind of object picks from, by field
 /// type.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ObjectTable {
     /// The table's symbol, e.g. `KeyObjTABLE`.
     pub name: &'static str,
@@ -210,7 +210,7 @@ impl Sqrt {
 /// One executable's field tables ([`tables_of`]); the object
 /// tables, `SmallMeshName` and every constant are the same on all four
 /// volumes, the square root is not (`docs/engine/field.md`).
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Tables {
     /// The executable's `volumeNum`.
     pub volume: u32,
@@ -269,7 +269,7 @@ pub type MeshCell = (u8, i8, i8);
 /// both in the EE interpreter (`piney-gen`'s `placement::field`); for every
 /// field type the template's own vertex x and y lie on the cell they list
 /// (`tests/field.rs`).
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct MeshTables {
     /// The ground tile of chip (x, y): cells (2x + dx, 2y + dy).
     pub tile: &'static [MeshCell],
@@ -310,7 +310,7 @@ pub struct BgRow {
 
 /// What `WORLD::Init` loads and `WORLD::DrawBG` draws behind a field, by
 /// field type then weather (`WORLD.bgNum`, the area's weather).
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Backgrounds {
     /// `backccs`: the CCS file, its `?` standing for `1` + weather.
     pub ccs: [&'static str; FIELD_TYPES],

@@ -77,6 +77,7 @@ pub const DEAD4_COLOUR: u32 = 0x00c0_c060;
 
 /// The scene files of the area's enemies and portals, each read once
 /// (`ccStream::GetCCSAdrs` of a file the area loaded).
+#[derive(Clone)]
 pub struct Files {
     archive: Arc<Archive>,
     files: HashMap<String, Rc<SceneFile>>,
@@ -459,6 +460,7 @@ impl EnemyLook {
 /// (+0x18) is `DataDrainMenu`'s: 0 nothing drawn; 1 from the stream's frame
 /// 30; 3 from 229. The race's base form it builds for a state 2 no caller
 /// sets is not ported (docs/engine/battle.md).
+#[derive(Clone)]
 pub struct DrainEnemy {
     look: EnemyLook,
     play: Option<Play>,
@@ -776,6 +778,7 @@ impl Circle {
 /// ccGimBox`, `ccGimIdol::ccGimIdol`, `ccGimFood::ccGimFood`): the clump of its gimmick row's file with the
 /// row's `ccEntryChangeCLUT` (the trapped box, wooden box and barrel's
 /// other palette), and the row's height and width.
+#[derive(Clone)]
 pub struct GimLook {
     pub row: i32,
     pub model: Model,
@@ -878,6 +881,7 @@ pub const SPC_DMY: [&str; 3] = ["OBJ_dmy_spc0", "OBJ_dmy_spc1", "OBJ_dmy_spc2"];
 /// `OBJ_dmy_spcN` (N counting the members drawn): `_AnimateForward`,
 /// the root the dummy's `lwMatrix`, `ccAnm::Draw` on the stream's layer
 /// and draw environment.
+#[derive(Clone)]
 pub struct StrParty {
     members: Vec<(Model, Play)>,
 }
@@ -923,6 +927,7 @@ mod tests {
 
     const ISO: &str = "../../work/infection/infection.iso";
 
+    #[derive(Clone)]
     struct Disc {
         files: Files,
         t: Tables,

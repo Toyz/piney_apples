@@ -20,7 +20,7 @@ impl crate::store::Load for TownCard {
 }
 
 /// The `loaddisp` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct LoadDisp {
     /// `townNameTbl` (main 0x00311730): the town's loading card.
     pub card: &'static [TownCard],

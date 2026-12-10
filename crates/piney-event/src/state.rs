@@ -465,6 +465,7 @@ mod tests {
     /// Drain's levels as skill 2, one already there not again.
     #[test]
     fn a_skill_learned_is_told() {
+        #[derive(Clone)]
         struct Quiet;
         impl piney_events::Observer for Quiet {
             fn event(&mut self, _: piney_events::Frame, _: &piney_events::Event, _: &piney_events::View<'_>) {}

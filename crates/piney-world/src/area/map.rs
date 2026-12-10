@@ -256,6 +256,52 @@ pub trait AreaMap: Any {
     }
 }
 
+/// The area `GO` made, one of the four classes: owned plain data, so the
+/// world (and a save state of it) clones and keeps it as it stands. It is
+/// used as the [`AreaMap`] it holds.
+#[derive(Clone)]
+pub enum Area {
+    Town(Box<crate::town::Town>),
+    Field(Box<crate::field::area::FieldArea>),
+    Dungeon(Box<crate::dungeon::DungeonArea>),
+    Story(Box<crate::story_map::StoryArea>),
+}
+
+impl Area {
+    /// `WORLD_MAN::Quit`'s keep: what the next scene may take up again.
+    pub fn keep(self, maps: &mut crate::carry::KeptMaps) {
+        match self {
+            Area::Town(a) => a.keep(maps),
+            Area::Field(a) => a.keep(maps),
+            Area::Dungeon(a) => a.keep(maps),
+            Area::Story(a) => a.keep(maps),
+        }
+    }
+}
+
+impl std::ops::Deref for Area {
+    type Target = dyn AreaMap;
+    fn deref(&self) -> &(dyn AreaMap + 'static) {
+        match self {
+            Area::Town(a) => &**a,
+            Area::Field(a) => &**a,
+            Area::Dungeon(a) => &**a,
+            Area::Story(a) => &**a,
+        }
+    }
+}
+
+impl std::ops::DerefMut for Area {
+    fn deref_mut(&mut self) -> &mut (dyn AreaMap + 'static) {
+        match self {
+            Area::Town(a) => &mut **a,
+            Area::Field(a) => &mut **a,
+            Area::Dungeon(a) => &mut **a,
+            Area::Story(a) => &mut **a,
+        }
+    }
+}
+
 impl dyn AreaMap {
     /// The area as its own class, for tests and probes to read.
     pub fn get<T: AreaMap>(&self) -> Option<&T> {

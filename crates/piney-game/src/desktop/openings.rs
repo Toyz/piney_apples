@@ -31,7 +31,7 @@ enum Action {
 }
 
 /// One opening as the game ran it.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Opening {
     actions: Vec<(u32, Action)>,
     extra: u32,

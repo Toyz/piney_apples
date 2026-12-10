@@ -63,6 +63,7 @@ impl From<piney_draw::DepthFog> for Fogging {
 }
 
 /// One model to draw.
+#[derive(Clone)]
 pub struct Draw<'a> {
     pub file: &'a SceneFile,
     /// The MDL_ object.

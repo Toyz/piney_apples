@@ -72,6 +72,7 @@ pub mod cell {
 }
 
 /// The mailer's strings, read once.
+#[derive(Clone)]
 struct Strings {
     yes: Vec<u8>,
     no: Vec<u8>,
@@ -122,6 +123,7 @@ struct Keys {
 }
 
 /// `MailList_control`.
+#[derive(Clone)]
 pub struct Mailer {
     desk: Rc<SceneFile>,
     strings: Strings,

@@ -19,7 +19,7 @@ const RETURN: std::ops::RangeInclusive<i16> = 22..=24;
 /// What one frame of the fight left: the boss's act and gauge count, the
 /// live effects, the boss effects' draws and the generators following
 /// them.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Seen {
     act: i16,
     pp_count: i16,
@@ -390,6 +390,7 @@ fn innis_magic_shows_its_missiles() {
 
 /// One of Innis's magics as the player meets it, unforced: its frame, the
 /// cinema's name row and the element of the missiles flying then.
+#[derive(Clone)]
 struct Cast {
     frame: u32,
     row: i32,
@@ -773,6 +774,7 @@ fn event_218_save_bytes() {
 /// brother's `ccBoss::Main` draws it (`drawSW`, not out) and whether its
 /// actor is drawn; the frame's `x51` models by name; whether the frame is
 /// the field's (models drawn, no stream nor menu movie playing).
+#[derive(Clone)]
 struct BrotherSeen {
     due: [bool; 2],
     /// Seen: on the boss camera (2) and above `ccObj::Draw`'s 1/128.

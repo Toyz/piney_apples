@@ -27,7 +27,7 @@ const CATS: &[[i32; 6]] = &[[0, 1, 2, 3, 4, 5], [6, 7, 8, 9, -1, -1], CATS_2, CA
 
 /// What differs between the volumes in the manifest's `registry` group;
 /// what they hold alike is the module's own items.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Registry {
     /// The Event NPC's record once every item is in (MUT 0x00669d90).
     pub done_va: u32,

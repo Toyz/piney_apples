@@ -397,6 +397,7 @@ pub(crate) enum Step {
 }
 
 /// The interpreter.
+#[derive(Clone)]
 pub struct Vm {
     lib: Arc<Library>,
     pub mng: EventMng,

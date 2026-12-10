@@ -67,6 +67,7 @@ impl Image {
     }
 }
 
+#[derive(Clone)]
 struct FileData {
     ccs: Ccs,
     scene: Scene,
@@ -74,6 +75,7 @@ struct FileData {
 }
 
 /// Textures and models, read on first use.
+#[derive(Clone)]
 pub struct Assets {
     archive: std::sync::Arc<Archive>,
     files: HashMap<String, Option<Rc<FileData>>>,
@@ -157,6 +159,7 @@ fn upload_image(u: &Upload) -> Image {
 }
 
 /// The frame buffer.
+#[derive(Clone)]
 pub struct Canvas {
     pub w: usize,
     pub h: usize,
@@ -186,6 +189,7 @@ struct V {
     f: f32,
 }
 
+#[derive(Clone)]
 struct Raster<'a> {
     state: &'a DrawState,
     tex: Option<(&'a Image, TexFunc, bool, Filter, Wrap)>,

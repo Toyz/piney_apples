@@ -19,7 +19,7 @@ impl crate::store::Load for RacePrize {
 }
 
 /// The `race` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Race {
     /// Kite's start by server (MUT 0x006d80e0).
     pub kite_pos: &'static [[f32; 4]],

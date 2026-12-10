@@ -19,6 +19,7 @@ pub struct Output {
 }
 
 /// Linear resampling of the mixer's 48 kHz stereo to `rate`.
+#[derive(Clone)]
 struct Resampler {
     rate: u32,
     /// Position between `prev` and `next` in 1/rate steps of 48 kHz time.

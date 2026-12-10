@@ -407,6 +407,7 @@ pub struct Dead {
 /// `n` picks). Each set is a short number and seven long ones: the first
 /// long one is the set's own palette, the next six its `c1`-`c6`. The
 /// long numbers 161-167 and 175-203 read xeffect; the rest particle.
+#[derive(Clone)]
 pub struct RingModel {
     pub file: &'static str,
     pub clump: String,

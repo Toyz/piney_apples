@@ -342,6 +342,7 @@ impl Scene {
 }
 
 /// One mmat's vertices in world space (or model space when unposed).
+#[derive(Clone)]
 pub struct Placed<'a> {
     pub mmat: &'a Mmat,
     pub positions: Vec<Vec3>,

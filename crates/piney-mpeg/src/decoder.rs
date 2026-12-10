@@ -194,6 +194,7 @@ impl Geometry {
 }
 
 /// The decoder over a whole video elementary stream.
+#[derive(Clone)]
 pub struct Decoder {
     data: Vec<u8>,
     /// The index of the code byte of every start code (`00 00 01 xx`).
@@ -586,6 +587,7 @@ fn crop(seq: &Sequence, f: &Frame) -> Picture {
 }
 
 /// What a slice needs of the picture.
+#[derive(Clone)]
 struct Ctx<'a> {
     seq: &'a Sequence,
     h: &'a PictureHeader,

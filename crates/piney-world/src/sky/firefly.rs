@@ -34,6 +34,7 @@ const SPARK_ALPHA: F = 0x3e4c_cccd;
 /// What a firefly reads of the world: the player's place and the map's
 /// bounds (`ccTransPosW2P` / `P2W`), and for type 1 the camera and the
 /// ground.
+#[derive(Clone)]
 pub struct Fly<'a> {
     /// The disc's volume: its code's square roots.
     pub volume: piney_data::volume::Volume,

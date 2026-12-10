@@ -241,6 +241,7 @@ pub fn resume(m: &mut MenuCtrl, r: Resume, x: &mut Ctx) -> Option<Cont> {
 /// The drain movies (streams): an enemy's by its `ObjectSize` (4 small,
 /// 3 middle, 1 large), any other target's by its `base->id` (0-7, then any
 /// other), and the one with no target.
+#[derive(Clone)]
 struct Movies {
     small: i32,
     middle: i32,

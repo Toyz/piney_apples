@@ -80,6 +80,7 @@ pub fn version() -> String {
 /// title's "digits and copyright behind", `m_back[2]`), drawn as the title
 /// draws it, through `ANM_xdtcam00`, with the animation's other objects
 /// (the digits) off.
+#[derive(Clone)]
 struct Copyright {
     file: Rc<SceneFile>,
     anm: Anm,
@@ -106,6 +107,7 @@ impl Copyright {
 /// Which build disc is which volume, None where the build lacks it.
 pub type Discs = [Option<PathBuf>; 4];
 
+#[derive(Clone)]
 pub struct LauncherMode {
     discs: Discs,
     /// The logo playing, and the next to play (all played: [`LOGOS`]'s

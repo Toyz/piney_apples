@@ -20,7 +20,7 @@ impl crate::store::Load for BookMsg {
 }
 
 /// The `book` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Book {
     /// `BookOfs`: each book's window (y, width, height in cells). Alike on every volume.
     pub ofs: &'static [i32],

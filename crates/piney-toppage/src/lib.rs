@@ -97,6 +97,7 @@ pub enum Phase {
 }
 
 /// The top page.
+#[derive(Clone)]
 pub struct TopPage {
     assets: Assets,
     save: SaveState,

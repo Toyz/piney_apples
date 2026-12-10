@@ -776,6 +776,7 @@ mod tests {
         if ![Volume::Mut].into_iter().all(piney_data::store::has_tables) {
             return;
         }
+        #[derive(Clone)]
         struct Quiet;
         impl piney_events::Observer for Quiet {
             fn event(&mut self, _: piney_events::Frame, _: &piney_events::Event, _: &piney_events::View<'_>) {}

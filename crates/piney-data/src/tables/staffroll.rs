@@ -7,7 +7,7 @@ pub use super::types::{SRData, SRDataGrp};
 use crate::volume::Volume;
 
 /// The `staffroll` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct StaffRoll {
     /// `g_srDataGrp`: the pages, each its credits (none for a picture alone) and picture; none on Quarantine, whose desktop has no staff roll.
     pub pages: &'static [SRDataGrp],

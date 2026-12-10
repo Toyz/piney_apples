@@ -149,6 +149,7 @@ pub struct Env<'a> {
 }
 
 /// `ccOpening_Control`.
+#[derive(Clone)]
 pub struct Opening {
     pub file: Rc<SceneFile>,
     /// +0x004 `m_Mask`: bit 0 skips `AllAnimate`, bit 1 `AllTransparency`,

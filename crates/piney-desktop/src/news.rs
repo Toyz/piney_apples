@@ -92,6 +92,7 @@ struct Page {
 }
 
 /// `Web_control`.
+#[derive(Clone)]
 pub struct News {
     archive: Arc<Archive>,
     curs: (TexRef, i32),

@@ -37,7 +37,7 @@ pub use piney_data::field::Skies;
 /// `FIREFLY`s throw (`FIREFLY::Move` by `WORLD_MAN::GetFieldType`), its
 /// systems by who makes them, `DrawBG`'s plain and hacked, and the frame's
 /// steps awake and asleep. One `static` a type.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct FieldDef {
     pub class: GameClass,
     pub ty: u32,

@@ -1075,6 +1075,7 @@ pub trait Field {
 
 /// No field: a switch only sets `sw`, nothing is ever touched, and no
 /// body is posed.
+#[derive(Clone)]
 pub struct NoField;
 
 impl Field for NoField {
@@ -2051,6 +2052,7 @@ impl BossBase {
 }
 
 /// What a boss's affect needs from outside the scene ([`AffectCtx::boss`]).
+#[derive(Clone)]
 pub struct BossEnv<'a> {
     pub t: &'a Tables,
     pub clips: &'a dyn Fn(&str) -> Option<(u32, bool)>,

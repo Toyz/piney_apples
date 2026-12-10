@@ -128,6 +128,33 @@ pub trait SystemMenu {
     fn disp(&mut self, _ctx: &mut Ctx, _fonts: &Fonts, _names: &Names) {}
 }
 
+/// The title's system menu, one of the [`SystemMenu`]s: the real one or a
+/// test's stand-in. Owned plain data, used as the menu it holds.
+#[derive(Clone)]
+pub enum Menu {
+    Title(Box<TitleMenu>),
+    Stub(StubMenu),
+}
+
+impl std::ops::Deref for Menu {
+    type Target = dyn SystemMenu;
+    fn deref(&self) -> &(dyn SystemMenu + 'static) {
+        match self {
+            Menu::Title(m) => &**m,
+            Menu::Stub(m) => m,
+        }
+    }
+}
+
+impl std::ops::DerefMut for Menu {
+    fn deref_mut(&mut self) -> &mut (dyn SystemMenu + 'static) {
+        match self {
+            Menu::Title(m) => &mut **m,
+            Menu::Stub(m) => m,
+        }
+    }
+}
+
 /// `ccDtMenu.openReqNum` with nothing asked for.
 pub const NO_REQUEST: i16 = -1;
 
@@ -136,6 +163,7 @@ pub const NO_REQUEST: i16 = -1;
 /// so START opens nothing and the options (list 1: Controller, Vibrate,
 /// Adjust Screen, Sound, Voiceover, Movie Text) open over the running
 /// title, with the title's sounds and without the desktop's dim.
+#[derive(Clone)]
 pub struct TitleMenu {
     pub menu: DtMenu,
     /// `dispFlag`.

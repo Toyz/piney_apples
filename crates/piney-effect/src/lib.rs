@@ -317,6 +317,7 @@ pub enum Event {
 }
 
 /// The field's effects: `ccThEffect`'s and `ccThParticle`'s state.
+#[derive(Clone)]
 pub struct Effects {
     pub assets: Assets,
     pub ctrl: EffectCtrl,
@@ -346,6 +347,7 @@ pub struct Effects {
 /// The stream demo's effects: `ccThEffectStr`'s `ccEffectCtrl(1)`
 /// (`effcStr`, [`strfx`]) and `ccThParticle`'s second system
 /// (`particleSystemStr`), which take what the streams' effect tasks start.
+#[derive(Clone)]
 pub struct StreamEffects {
     pub assets: Assets,
     pub ctrl: EffectCtrl,

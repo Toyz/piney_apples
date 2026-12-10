@@ -44,6 +44,7 @@ const WALLPAPER_STEP: u8 = 10;
 
 /// Case 147 (`staff_roll`) as each volume's executable has it (INF
 /// 0x001b1ca4, MUT 0x001c7070, OUT 0x001bd430, QUA 0x001c4a88).
+#[derive(Clone)]
 struct RollCase {
     /// `ccThStaffRoll` started and waited for, then 30 frames.
     roll: bool,
@@ -1242,6 +1243,7 @@ mod tests {
     use piney_data::save::SaveData;
 
     /// A host that keeps the entries each file list reload was handed.
+    #[derive(Clone)]
     struct Reloads {
         save: SaveData,
         game: Game,
@@ -1287,6 +1289,7 @@ mod tests {
 
     /// A host that keeps `game.pauseFlag`'s writes with their frame; the
     /// staff roll's task ends on its third check.
+    #[derive(Clone)]
     struct PauseWrites {
         save: SaveData,
         frame: u32,

@@ -37,6 +37,7 @@ pub struct PhotonFlash {
 
 /// What one `Draw` left: whether the slot stays, and the burst's ring
 /// (`ccBossEffAutoSamonRingCreate(pos, 0, (0, 2/3, 10), 176)`) to make.
+#[derive(Clone)]
 pub struct Drawn {
     pub on: bool,
     pub ring: Option<V4>,

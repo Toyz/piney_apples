@@ -58,6 +58,7 @@ enum Phase {
 }
 
 /// `ccThGameOver` and what `ccThGameCtrl` does around it.
+#[derive(Clone)]
 pub struct GameOverTask {
     phase: Phase,
     noise: Option<GameOverNoise>,
@@ -69,6 +70,7 @@ pub struct GameOverTask {
 }
 
 /// What a frame of the game over asks of the area.
+#[derive(Clone)]
 pub struct Step {
     /// sysLayer's view as the noise left it, to squeeze the field's frame.
     pub view: Option<ViewFrame>,

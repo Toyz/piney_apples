@@ -239,6 +239,7 @@ pub struct TownNav<'a> {
 
 /// A Root Town's navigation as the town's set-up reads it (`ccSetNaviMap`,
 /// `naviPointNameTable`), held by the area's [`super::Combat`].
+#[derive(Clone)]
 pub struct TownNavData {
     pub map: crate::chara::navi::NaviMap,
     pub points: Vec<V4>,
@@ -860,6 +861,7 @@ impl KiteWorld for Stage<'_> {
 
 /// `ccTransPosW2P` / `P2W` for the enemies' rules (`enemy_ai::Frame`):
 /// Kite's position and the bounds, fixed for the entry control's task.
+#[derive(Clone)]
 pub struct PlayerFrame {
     pub bounds: MapBounds,
     pub player: V4,

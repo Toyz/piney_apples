@@ -129,7 +129,7 @@ impl crate::store::Load for SkillVoice {
 }
 
 /// The `voice` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Voice {
     /// `evVoiceFile`: the voice files by `voiceFile`, as paths on the disc (`VOICE/EVVOL1.BIN`; the IOP opens `cdrom0:\VOICE\EVVOL1.BIN`). Alike on every volume.
     pub files: &'static [&'static str],

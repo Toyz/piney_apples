@@ -14,7 +14,7 @@ use super::skeith::event_115_session;
 use super::*;
 
 /// What one frame of the fight showed.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Seen {
     act: i16,
     draws: Vec<String>,

@@ -12,7 +12,7 @@ use piney_draw::Frame;
 
 /// A frame stepped and not yet drawn, with the overlay it was stepped
 /// under.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct CatchUp {
     held: Option<(Frame, Option<Arc<Archive>>)>,
 }

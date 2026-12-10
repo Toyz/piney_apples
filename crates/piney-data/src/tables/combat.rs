@@ -83,7 +83,7 @@ impl crate::store::Load for DustInfos {
 }
 
 /// The `combat` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Combat {
     /// `playerAnimTbl` (`char[26][21]`): Kite's clip for each act. Alike on every volume.
     pub player_anims: &'static [&'static str],

@@ -31,7 +31,7 @@ const LINES_220: StfRollLine = StfRollLine { x: -1.0, y: -1.0, text: None };
 
 /// What differs between the volumes in the manifest's `stfroll` group;
 /// what they hold alike is the module's own items.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct StfRoll {
     /// The nine generators (QUA gcmn 0x005cee00): 0 and 1 the two glows; 5 a comet's main generator, 4 its other, 2 and 3 started with it and left running; 6 and 7 phase 3's two at the ring's place; 8 the last comet's main.
     pub gens: &'static [ParticleGeneratorParam],

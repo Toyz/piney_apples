@@ -905,6 +905,7 @@ mod tests {
     use super::*;
     use crate::camera::Scheme;
 
+    #[derive(Clone)]
     struct One(V4);
 
     impl Scene for One {

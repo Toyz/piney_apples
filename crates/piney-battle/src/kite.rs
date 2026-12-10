@@ -627,6 +627,7 @@ pub struct Host<'a, 'c, 'w, W: ?Sized> {
 
 /// `W`'s own [`Runtime`], borrowed from the cell for each call: the
 /// movement's `inner`.
+#[derive(Clone)]
 struct Own<'c, 'w, W: ?Sized>(&'c RefCell<&'w mut W>);
 
 impl<W: Runtime + ?Sized> Runtime for Own<'_, '_, W> {

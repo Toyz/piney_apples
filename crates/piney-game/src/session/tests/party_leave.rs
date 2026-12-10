@@ -204,6 +204,7 @@ fn event_162_at_its_end() -> Option<Session> {
 
 /// One frame of Moonstone's leave: his act, his effects (`effTransfer`'s
 /// 4, `effTransferRing`'s 3) and how many rings (`CMP_x032`) were drawn.
+#[derive(Clone)]
 struct Leave {
     act: i16,
     effects: Vec<i16>,

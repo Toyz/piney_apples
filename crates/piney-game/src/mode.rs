@@ -320,8 +320,8 @@ pub trait Mode {
         None
     }
 
-    /// The game's session, for tests that replay a player's log.
-    #[cfg(test)]
+    /// The game's session: what a save state snapshots and restores
+    /// ([`crate::states`]), and what tests that replay a player's log read.
     fn session(&mut self) -> Option<&mut crate::session::Session> {
         None
     }
@@ -357,6 +357,7 @@ pub trait Mode {
 
 /// Every texture of one file laid out on the screen, with a cursor the pad
 /// moves: a check of the GS path and the pad before anything real runs.
+#[derive(Clone)]
 pub struct TestCard {
     file: String,
     /// (TEX_ object, CLT_ object, width, height).

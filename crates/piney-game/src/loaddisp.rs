@@ -76,6 +76,7 @@ struct Line {
 }
 
 /// The loading display while it is up.
+#[derive(Clone)]
 pub struct LoadDisp {
     kind: Kind,
     /// +0x178: the card's alpha.

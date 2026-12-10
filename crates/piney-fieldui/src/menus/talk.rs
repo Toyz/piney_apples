@@ -598,6 +598,7 @@ pub struct SpcGift {
 }
 
 /// What `AddSpcItem` did this frame.
+#[derive(Clone)]
 pub enum Added {
     Done(i32),
     /// It breathed once for `ccThEquipMenu`; [`add_spc_item_after`] goes on.

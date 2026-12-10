@@ -1346,6 +1346,7 @@ mod tests {
     }
 
     /// A host with a normal attack that goes through.
+    #[derive(Clone)]
     struct Fight {
         skill: i32,
         asked: Vec<CharId>,

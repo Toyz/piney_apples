@@ -177,6 +177,7 @@ pub type Src<'a> = (&'a Rc<SceneFile>, &'a HashMap<u32, Vec<u32>>, &'a HashMap<u
 
 /// A scene file rooms are played from, with its objects' models and its
 /// Hit chunks by model.
+#[derive(Clone)]
 pub struct RoomFile {
     pub file: Rc<SceneFile>,
     obj_models: HashMap<u32, Vec<u32>>,
@@ -189,6 +190,7 @@ pub struct RoomFile {
 /// pattern transparencies, water 0's model (`OBJ_f_8s40_`, drawn with the
 /// picture behind it), the palette swaps every model of the file draws
 /// with, and the texture's clut type.
+#[derive(Clone)]
 pub struct Rooms {
     pub file: Rc<SceneFile>,
     pub name: &'static str,
@@ -2292,7 +2294,7 @@ impl DungeonArea {
 
 /// `DUNGEON::GetHeight` (gcmn 0x005cf030): 0 everywhere; what
 /// `WORLD_MAN::GetHeight` answers in a dungeon.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Heights;
 
 impl crate::hit::Heights for Heights {

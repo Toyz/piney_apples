@@ -7,6 +7,7 @@ use piney_input::Raw;
 use super::town_cast;
 
 /// A walk (or a ride) to within `near` of `to`, `wide` clear either side.
+#[derive(Clone)]
 pub(super) struct TownWalker {
     to: [f32; 2],
     near: f32,

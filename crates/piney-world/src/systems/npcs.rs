@@ -169,7 +169,7 @@ impl Npc {
 
 /// The list, with what its classes share: the walking PCs' state
 /// (`rtownnpc.cpp`'s globals) and the Grunties' tables.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Npcs {
     list: Vec<Npc>,
     pcs: Option<TownPcs>,

@@ -22,6 +22,7 @@ const STATUS_TOPPAGE: i32 = 3;
 /// Frames an event pass may take before the setup goes on anyway.
 const SETUP_FRAMES: u32 = 600;
 
+#[derive(Clone)]
 pub struct TopPageMode {
     /// None when the setup's scripts asked for another mode instead.
     page: Option<Box<TopPage>>,

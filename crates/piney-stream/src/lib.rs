@@ -204,6 +204,7 @@ fn fx_camera(scene: &Scene) -> piney_effect::draw::Camera {
     }
 }
 
+#[derive(Clone)]
 enum Phase {
     /// `scene` is playing; `index` is its place in the scene list.
     Scene,
@@ -213,6 +214,7 @@ enum Phase {
 }
 
 /// A stream playing.
+#[derive(Clone)]
 pub struct Stream {
     def: Def,
     opts: Options,

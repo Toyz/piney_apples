@@ -741,6 +741,7 @@ mod tests {
         (navi, PathMap::default(), map2d)
     }
 
+    #[derive(Clone)]
     struct Map2d(Vec<u8>);
 
     impl World for Map2d {

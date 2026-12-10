@@ -51,7 +51,7 @@ impl crate::store::Load for MsgPointers {
 }
 
 /// The `talk` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Talk {
     /// The record arrays, by address.
     pub records: &'static [MsgRecords],

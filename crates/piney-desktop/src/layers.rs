@@ -20,7 +20,7 @@ pub const RESK_LAYER: i16 = 129;
 /// The font layer, where `ccScFade` draws (`fontSend` 0x0015cb00).
 pub const FONT_LAYER: i16 = 240;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Layer {
     /// Groups in call order; each group keeps its own order.
     front: Vec<Vec<Cmd>>,
@@ -30,7 +30,7 @@ struct Layer {
 }
 
 /// The display lists of one frame.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Layers {
     layers: BTreeMap<i16, Layer>,
     /// The shadow packets and the draw environment's shadow: models cast

@@ -79,6 +79,7 @@ struct Keys {
 /// the game#W", 1 "for #YVol." 2 "#W movies.", 3-4 "Watch movies " /
 /// "you've obtained.", 5-6 "Change desktop " / "music.", 7 "???", 8
 /// "#YClear the game#W.", 9-10 "Cannot be used in" / "Parody Mode.".
+#[derive(Clone)]
 struct Strings {
     snd_mode: Vec<u8>,
     str_mode: Vec<u8>,
@@ -104,6 +105,7 @@ struct Fade {
 }
 
 /// `Audio_control`.
+#[derive(Clone)]
 pub struct Audio {
     curs: (TexRef, i32),
     strings: Strings,

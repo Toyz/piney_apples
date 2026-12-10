@@ -6,7 +6,7 @@
 use crate::volume::Volume;
 
 /// The `game` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Game {
     /// `ccGame::ChangeScene`'s server of each town: Infection's `@1489`; the later volumes' ChangeScene sets the server to the town itself.
     pub town_server: &'static [i32],

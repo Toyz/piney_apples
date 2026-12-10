@@ -19,6 +19,7 @@ use super::*;
 
 /// A side event: its number, the story start it plays from (the one after
 /// the last main event it opens on), and the side events it needs done.
+#[derive(Clone)]
 pub(super) struct Case {
     pub(super) event: i32,
     story: i32,
@@ -204,6 +205,7 @@ fn place(iso: &Path, start: &mut crate::start::Start, n: i32, done: &[i32]) -> O
 /// What a survey run saw: the block it was placed from, the event's flags,
 /// the entries, its windows, the places, whether the event point's room was
 /// reached, what the pilot still wanted, what played, and when it ended.
+#[derive(Clone)]
 pub(super) struct Seen {
     b0: usize,
     at: Spot,

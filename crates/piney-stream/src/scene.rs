@@ -27,7 +27,7 @@ pub const NOTE_MSG_OFF: u32 = 0x8011;
 
 /// Every file the stream has loaded so far, in load order (`ccscRoot`, read
 /// newest first).
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Loaded {
     pub files: Vec<StreamFile>,
     /// The PCM track the decoders keep: None on Infection and Mutation
@@ -245,6 +245,7 @@ pub struct Note {
 pub const STATE_ENDED: u16 = 0x10;
 
 /// A scene playing.
+#[derive(Clone)]
 pub struct Scene {
     /// Index of the scene's file in [`Loaded::files`].
     pub file: usize,

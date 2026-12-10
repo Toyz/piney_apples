@@ -9,7 +9,7 @@ pub use super::types::{
 use crate::volume::Volume;
 
 /// The `newgame` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct NewGame {
     /// `charTbl` (demo.prg; main from Outbreak on): 18 characters, 21 from Mutation on.
     pub chars: &'static [SpcParamData],

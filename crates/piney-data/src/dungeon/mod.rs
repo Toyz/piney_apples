@@ -145,7 +145,7 @@ pub struct RoomInfo {
     pub models: &'static [&'static str],
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct RoomTable {
     /// The table's symbol, e.g. `sroom_infoA`.
     pub name: &'static str,
@@ -325,7 +325,7 @@ pub struct GimmickData {
 
 /// An `EditDungeon` entry: the story dungeon of one (event area, dungeon
 /// index).
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct EditDungeon {
     pub event: i32,
     pub index: i32,
@@ -338,7 +338,7 @@ pub struct EditDungeon {
 /// One executable's dungeon tables ([`tables_of`]); the room tables,
 /// symroom, the CCS names and the dummy patterns are the same on all four
 /// volumes, while `edit`, the floor counts and `types.save_flag` differ.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Tables {
     /// The executable's `volumeNum`.
     pub volume: u32,
@@ -449,7 +449,7 @@ impl FogRow {
 
 /// A `dungeonFog*` table: one row per dungeon type 0-3 (plain), type - 4
 /// (hacked) or background number (forest).
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct FogTable {
     pub name: &'static str,
     /// Its address in Infection's `gcmn.prg`.
@@ -459,7 +459,7 @@ pub struct FogTable {
 
 /// One of the constructor's fog blocks: the tables it picks for one
 /// `WORLD_MAN` (clutType, texType).
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct FogBlock {
     pub clut_type: u8,
     pub tex_type: u8,
@@ -473,7 +473,7 @@ pub struct FogBlock {
 
 /// How `DUNGEON::DUNGEON` (0x005b7c00) sets `fogParam` (+0x144) and
 /// `fogIndex` (+0x148): `default` row 0, unless a block matches.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct FogRule {
     pub default: &'static FogTable,
     pub blocks: &'static [FogBlock],

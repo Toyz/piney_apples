@@ -6,7 +6,7 @@
 use crate::volume::Volume;
 
 /// The `kanji` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Kanji {
     /// `englishFontOfsS`: each glyph's trim for kt 0 and 1. Alike on every volume.
     pub english_font_ofs_s: &'static [i16],

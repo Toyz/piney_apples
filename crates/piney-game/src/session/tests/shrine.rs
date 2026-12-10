@@ -134,7 +134,7 @@ fn walk_to_shrine(s: &mut Session, frames: u64, each: impl FnMut(&Session, &[Eve
 /// The walk's state between frames: the leg's stage and goal, where Kite
 /// stood at the last check, a waypoint around what stops him, the checks
 /// in this room that found him stopped.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Walker {
     stage: u8,
     room: Option<(i32, i32)>,
@@ -1329,7 +1329,7 @@ fn target_cursor_shot() {
 }
 
 /// What [`open_an_object`] saw.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct ObjRun {
     /// The menus in the order they opened.
     menus: Vec<i32>,
@@ -1406,7 +1406,7 @@ fn open_an_object(as_obj: Option<AsObject>, rand: ObjRand, mut each: impl FnMut(
                 break;
             }
             if let ObjRand::Zero = rand {
-                a.ui_mut().ctrl.rng = piney_fieldui::ctrl::MenuRand::Fixed(Box::new(|| 0));
+                a.ui_mut().ctrl.rng = piney_fieldui::ctrl::MenuRand::Fixed(piney_fieldui::ctrl::Numbers::new(|| 0));
             }
             // The nearest breakable of the room.
             let near = {

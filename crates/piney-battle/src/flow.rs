@@ -109,6 +109,7 @@ impl SkillRun {
 }
 
 /// What the runtime supplies a frame of [`SkillRun::main`].
+#[derive(Clone)]
 pub struct Frame<'a> {
     pub env: &'a Env,
     /// Converts a world position to the player's frame (`ccTransPosW2P`,

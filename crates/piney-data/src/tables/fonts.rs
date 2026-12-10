@@ -6,7 +6,7 @@
 use crate::volume::Volume;
 
 /// The `fonts` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Fonts {
     /// `ef8x16`: 8x16 glyphs, 16 a row, 64 bytes a row line. Alike on every volume.
     pub ef8x16: &'static [u8],

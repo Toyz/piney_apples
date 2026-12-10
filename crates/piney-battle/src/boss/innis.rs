@@ -2485,6 +2485,7 @@ mod tests {
     use piney_data::volume::Volume;
 
     /// Innis over Kite and a member, 500 apart, on Mutation's tables.
+    #[derive(Clone)]
     struct Fight {
         cams: std::cell::RefCell<crate::boss::Cams>,
         t: Tables,

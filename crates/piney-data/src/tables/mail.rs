@@ -7,7 +7,7 @@ pub use super::types::{MailData, ReMailData};
 use crate::volume::Volume;
 
 /// The `mail` group's values for a volume, from the build.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Mail {
     /// `MailTbl`: 326 mails, 375 from Mutation on.
     pub mails: &'static [MailData],

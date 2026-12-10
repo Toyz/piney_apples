@@ -146,6 +146,7 @@ pub struct HudGeometry {
 }
 
 /// The field game outside the towns.
+#[derive(Clone)]
 pub struct World {
     /// The disc's volume: whose tables the field reads.
     pub(crate) volume: piney_data::volume::Volume,
@@ -154,7 +155,7 @@ pub struct World {
     /// party, `StartPos`, `gtHackFlag`, the blur statics; the area played
     /// is `area`.
     pub(crate) carry: Carry,
-    pub(crate) area: Box<dyn AreaMap>,
+    pub(crate) area: crate::area::map::Area,
     pub(crate) kite: KiteModel,
     pub(crate) camera: Camera,
     pub(crate) phase: Phase,
@@ -236,7 +237,7 @@ pub struct World {
     built: i32,
     pub(crate) gate_stream: GateStream,
     /// Who stands here and how they run ([`cast::Cast`]).
-    pub(crate) cast: Box<dyn cast::Cast>,
+    pub(crate) cast: cast::Lineup,
     /// `ccMenu.interNoiz = 2` asked by the Administrator since the last
     /// take ([`World::take_noise`]).
     pub(crate) noise: bool,
@@ -319,7 +320,7 @@ impl World {
     pub(crate) fn town_core(
         volume: piney_data::volume::Volume,
         mut carry: Carry,
-        area: Box<dyn AreaMap>,
+        area: crate::area::map::Area,
         (kite, camera): (KiteModel, Camera),
         combat: Combat,
         archive: Arc<Archive>,
@@ -368,7 +369,7 @@ impl World {
             story_message_closed: false,
             built,
             gate_stream: GateStream::Idle,
-            cast: Box::new(cast::BattleCast::default()),
+            cast: cast::Lineup::Battle(Box::default()),
             noise: false,
             rand_count: 0,
         }
@@ -485,8 +486,8 @@ impl World {
         } else {
             None
         };
-        let mut area: Box<dyn AreaMap> = match scene.area {
-            kind::FIELD if story.is_some() => story.take().expect("a story map"),
+        let mut area = match scene.area {
+            kind::FIELD if story.is_some() => crate::area::map::Area::Story(story.take().expect("a story map")),
             kind::FIELD => {
                 // WORLD_MAN::GO(1)'s generated field (INF main 0x001a06c8):
                 // fieldrand from fieldSeed, randcnt 0; the WORLD Quit kept
@@ -496,7 +497,7 @@ impl World {
                     Some(field) => {
                         world_man.hack = carry.world_man.hack;
                         carry.state.main.field_rand = piney_data::dungeon::Rng::new(world_man.field_seed);
-                        field
+                        crate::area::map::Area::Field(field)
                     }
                     None => {
                         let mut params = world_man.field_params();
@@ -516,7 +517,7 @@ impl World {
                         if field.def.ty == 0 {
                             carry.state.main.ambient.steam.draw_steam_0();
                         }
-                        Box::new(field)
+                        crate::area::map::Area::Field(Box::new(field))
                     }
                 }
             }
@@ -551,7 +552,7 @@ impl World {
                     d.come_back(world_man.last_room, &mut carry.state.main.field_rand);
                 }
                 d.settle(&mut carry.state.main.gens.cc);
-                d
+                crate::area::map::Area::Dungeon(d)
             }
             a => return Err(piney_data::Error::NotFound(format!("area {a}: not a field or a dungeon"))),
         };
@@ -639,7 +640,7 @@ impl World {
             story_message_closed: false,
             built: scene.area,
             gate_stream: GateStream::Idle,
-            cast: Box::new(cast::BattleCast::default()),
+            cast: cast::Lineup::Battle(Box::default()),
             noise: false,
             rand_count,
         })
@@ -2957,7 +2958,7 @@ impl World {
     /// A method of the cast with the world lent to it (the cast is out of
     /// its place meanwhile: what it calls of the world finds no cast).
     fn with_cast<R>(&mut self, f: impl FnOnce(&mut dyn cast::Cast, &mut World) -> R) -> R {
-        let mut c = std::mem::replace(&mut self.cast, Box::new(cast::Lent));
+        let mut c = std::mem::replace(&mut self.cast, cast::Lineup::Lent(cast::Lent));
         let r = f(&mut *c, self);
         self.cast = c;
         r
@@ -4107,6 +4108,7 @@ impl World {
 
 /// Who an event instruction's `type code` names: the battle's characters,
 /// the registry and the cast's NPC list (lent while a cast's own frame runs).
+#[derive(Clone)]
 pub(crate) struct Finder<'a> {
     combat: &'a Combat,
     spcs: &'a crate::chara::party::Spcs,
@@ -4173,6 +4175,7 @@ fn marker_dummy_of(area: &dyn AreaMap, volume: piney_data::volume::Volume, n: i1
 /// What the event camera looks up, borrowed apart from the cameras it
 /// drives: who a `type code` names, the area's markers and event
 /// positions, and Kite.
+#[derive(Clone)]
 pub(crate) struct EvScene<'a> {
     find: Finder<'a>,
     area: &'a dyn AreaMap,
@@ -4262,6 +4265,7 @@ impl talk::Host for CtrlHost<'_> {
 }
 
 /// The field world's values a frame of the battle's tasks reads.
+#[derive(Clone)]
 struct TaskInfo {
     scene: Scene,
     wm: WorldMan,
@@ -4476,6 +4480,7 @@ pub(crate) fn trail_packet(strip: &[crate::sky::lattice::StripVertex], ws: &[V4;
 }
 
 /// What the effects draw from after the frame.
+#[derive(Clone)]
 pub struct FxView<'a> {
     pub scene: &'a piney_battle::scene::Scene,
     pub ctrl: &'a piney_battle::entry::EntryCtrl,
@@ -4498,7 +4503,9 @@ pub enum EndingAsk {
 
 /// The field's effects as the world holds them: the tasks the battle's
 /// frame runs ([`combat::FxTasks`]) and their draw, after the characters.
-pub trait FieldFx {
+/// The runtime above installs its own ([`World::set_fx`]); any that is
+/// `Clone` clones with the world ([`CloneFx`]).
+pub trait FieldFx: CloneFx {
     fn tasks(&mut self) -> &mut dyn combat::FxTasks;
     /// `cc3d`'s fog as the place's `SetFog` left it, before the frame's
     /// draws: what the effects' sprites and fogged models read.
@@ -4603,6 +4610,23 @@ pub struct FxCensus {
     /// The resistant shields' elements: the character each is on, its
     /// scale and its offset from it.
     pub shields: Vec<(u32, V4, V4)>,
+}
+
+/// A boxed [`FieldFx`] copied as it stands.
+pub trait CloneFx {
+    fn clone_fx(&self) -> Box<dyn FieldFx>;
+}
+
+impl<T: FieldFx + Clone + 'static> CloneFx for T {
+    fn clone_fx(&self) -> Box<dyn FieldFx> {
+        Box::new(self.clone())
+    }
+}
+
+impl Clone for Box<dyn FieldFx> {
+    fn clone(&self) -> Self {
+        self.clone_fx()
+    }
 }
 
 impl FieldFx for combat::NoFx {

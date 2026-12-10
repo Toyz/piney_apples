@@ -29,15 +29,31 @@ pub const SE_BUZZ: i32 = 20;
 /// The tutorial menus open without sound 16 (`OpenMenu` 0x00525c54).
 pub const SILENT_OPEN: [i16; 6] = [75, 78, 80, 83, 84, 85];
 
+/// A harness's numbers in place of one of the game's generators: the
+/// copies of a snapshot draw from the same ones.
+#[derive(Clone)]
+pub struct Numbers(std::sync::Arc<std::sync::Mutex<dyn FnMut() -> i32 + Send>>);
+
+impl Numbers {
+    pub fn new(f: impl FnMut() -> i32 + Send + 'static) -> Numbers {
+        Numbers(std::sync::Arc::new(std::sync::Mutex::new(f)))
+    }
+
+    /// The next number.
+    pub fn draw(&self) -> i32 {
+        (self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner))()
+    }
+}
+
 /// The menu's `rand()` (newlib's, main 0x00133a38).
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub enum MenuRand {
     /// The game's one generator, `MainMemory`'s, which the menus draw on
     /// from in place where the field's other tasks left it.
     #[default]
     Game,
     /// A harness's numbers in its place; the game's is left alone.
-    Fixed(Box<dyn FnMut() -> i32>),
+    Fixed(Numbers),
 }
 
 impl MenuRand {
@@ -45,7 +61,7 @@ impl MenuRand {
     pub fn rand(&mut self, game: &mut Rand) -> i32 {
         match self {
             MenuRand::Game => game.rand(),
-            MenuRand::Fixed(f) => f(),
+            MenuRand::Fixed(f) => f.draw(),
         }
     }
 }
@@ -233,6 +249,7 @@ pub struct MenuGlobals {
 }
 
 /// `ccMenuCtrl`.
+#[derive(Clone)]
 pub struct MenuCtrl {
     pub boot: Boot,
     /// +0x00 `panelBure[3]`: a party panel's shake, frames left.

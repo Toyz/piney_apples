@@ -49,6 +49,7 @@ pub struct Gold {
 /// A row's `eneType`, weapon controller and dust controller.
 type CtorRow = (i16, Option<(&'static str, i32)>, Option<(&'static str, i32)>);
 
+#[derive(Clone)]
 struct RaceCtor {
     /// The race's first row.
     first: i32,

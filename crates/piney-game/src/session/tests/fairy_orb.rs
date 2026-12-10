@@ -138,7 +138,7 @@ fn an_epitaph_reads_its_pages() {
 /// What a frame of [`an_orb_in_a_dungeon_fight`] holds: the field camera
 /// (`camID`, `tcam`'s type, eye, target, angles and distance), the room
 /// built with its doors (their count, `doorFlag`) and `inBattle`.
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 struct Held {
     cam: (piney_world::camera::CamId, i32, [u32; 4], [u32; 4], [i16; 2], u32),
     room: Option<(usize, usize)>,
@@ -485,6 +485,7 @@ pub(super) fn read_a_ryu_book(s: &mut Session, book: usize, ready: impl Fn(&Sess
 }
 
 /// What reading a Ryu Book showed ([`read_ryu_book`]).
+#[derive(Clone)]
 pub(super) struct BookRead {
     pub cover: bool,
     pub pages: bool,

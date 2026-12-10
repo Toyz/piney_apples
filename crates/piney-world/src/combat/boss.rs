@@ -62,6 +62,7 @@ pub const ANM_WAVE: &str = "ANM_xx11wave";
 pub type Clips = HashMap<String, (u32, bool)>;
 
 /// What the field keeps of the boss's tasks.
+#[derive(Clone)]
 pub struct BossRun {
     /// `bossFunc`'s code (`eventMng.bossEntry`).
     pub code: i32,
@@ -299,6 +300,7 @@ impl AfterImage {
 /// What the boss's look needs from the disc: the body, every clip of
 /// its files, the effects' file (the wave), the cinema's skill names and
 /// Innis's images.
+#[derive(Clone)]
 pub struct BossLook {
     pub code: i32,
     /// The row it looks like (Skeith's for a code the port lacks).
@@ -1108,6 +1110,7 @@ impl Combat {
 /// What a boss reaches of the field in its frame ([`boss::Field`]): the
 /// collision list as its parts reach it, the land, its bodies as last
 /// drawn (the cast's actors) and the characters' headings (the spcs').
+#[derive(Clone)]
 struct FieldView<'h, 'w, 'c> {
     hits: &'h RefCell<&'w mut crate::hit::Hits>,
     kite: Option<usize>,

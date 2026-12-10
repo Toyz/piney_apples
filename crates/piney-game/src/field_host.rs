@@ -302,6 +302,7 @@ pub struct SceneChange {
 
 /// What the runtime answers the scripts with in The World, apart from the
 /// world and the UI.
+#[derive(Clone)]
 pub struct FieldState {
     /// This frame's pad (`ccSys.pad[0]`).
     pub pad: Pad,

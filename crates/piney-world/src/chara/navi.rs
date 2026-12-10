@@ -295,6 +295,7 @@ impl NaviMap {
 }
 
 /// `CheckMainLineLink`'s globals: `searchDepth` and `linkCheckFlag`.
+#[derive(Clone)]
 struct Search {
     depth: i32,
     flag: u32,

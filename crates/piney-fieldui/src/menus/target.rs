@@ -17,6 +17,7 @@ fn is_drain(s: i32) -> bool {
 }
 
 /// What the previous list had under its cursor.
+#[derive(Clone)]
 struct Use {
     /// The skill (-1 none) and its row.
     skill: i32,

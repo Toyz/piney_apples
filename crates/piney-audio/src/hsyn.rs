@@ -126,6 +126,7 @@ const ADSR2_CUT: u16 = 0xc021;
 const KON_ENVX: u16 = 1000;
 
 /// A bank as sceHSyn_Load (0x47c) sees it, with the tables' highest slots.
+#[derive(Clone)]
 pub struct HsynBank {
     pub bank: Arc<Bank>,
     pub spu_addr: u32,
@@ -512,6 +513,7 @@ pub fn pitch_register(prog: &Program, sp: &Split, smp: &Sample, vag: &Vag, note:
 }
 
 /// 0x9b00, the LFOs' random numbers.
+#[derive(Clone)]
 struct Rng(u32);
 
 impl Rng {
@@ -854,6 +856,7 @@ fn spec(v: usize) -> u16 {
     ((v / 24) | (v % 24) << 1) as u16
 }
 
+#[derive(Clone)]
 struct Port {
     priority: i64,
     max_polyphony: i64,
@@ -882,6 +885,7 @@ impl Port {
 }
 
 /// The synthesizer: four ports of 16 channels over 48 voices.
+#[derive(Clone)]
 pub struct Synth {
     voices: Vec<HwVoice>,
     /// Per core, head first: free, pending, active.
