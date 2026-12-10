@@ -5,10 +5,11 @@
 //! scenes. Each member names where the game keeps it; a soft reset, a log
 //! in and each set-up touch them as the game's code does.
 
-use crate::area::{Scene, WorldMan};
+use crate::area::{Scene, WorldMan, kind};
 use crate::chara::party::Spcs;
-use crate::dungeon::Dungeons;
+use crate::dungeon::DungeonArea;
 use crate::ee::{F, V4};
+use crate::field::area::FieldArea;
 use crate::story_map::StoryArea;
 use piney_data::volume::Volume;
 
@@ -42,13 +43,70 @@ pub struct Carry {
     pub blur: piney_battle::boss::blur::Statics,
 }
 
-/// `WORLD_MAN`'s maps of the area: `dungeon[3]` with `lastRoom` (+0x438,
-/// +0x100) and area 15's `eventmap` (+0x444). While a scene runs, the one
-/// it plays is the World's area, out of these.
+/// `WORLD_MAN`'s maps of the area: the generated field (`WORLD`, +0x434),
+/// `dungeon[3]` (+0x438) and the story map (`eventmap`, +0x444). While a
+/// scene runs, the one it plays is the World's area, out of these; as it
+/// ends the area goes back among them and the next set-up's
+/// [`KeptMaps::quit`] frees what `WORLD_MAN::Quit` frees.
 #[derive(Default)]
 pub struct KeptMaps {
-    pub dungeons: Dungeons,
+    pub field: Option<Box<FieldArea>>,
+    pub dungeons: [Option<Box<DungeonArea>>; 3],
     pub event_map: Option<Box<StoryArea>>,
+}
+
+/// What `WORLD_MAN::Quit` (INF main 0x0019c740, MUT 0x001b1080, OUT
+/// 0x001a6dd0, QUA 0x001ae5e0) keeps of the maps, by `game.area` (the next
+/// scene's at a set-up), `game.dungeon`, `game.dungeonPrev` and
+/// `eventAreaNumber` (+0x120, the scene's before `GO` sets it). It frees
+/// the Root Town whatever the area.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Quit {
+    pub field: bool,
+    pub event_map: bool,
+    pub dungeons: [bool; 3],
+}
+
+impl Quit {
+    /// Area 1 (0x0019c974) keeps the field, and the story map only when
+    /// `eventAreaNumber` is 15 (0x0019ca08); area 2 (0x0019ca6c) keeps
+    /// the dungeons but `dungeon[dungeonPrev]` when `CompDungeon`
+    /// (0x00167680: dungeon equals dungeonPrev) is 0 (0x0019cb3c); area 0
+    /// (0x0019c874) and any other (0x0019cb90) keep nothing.
+    pub fn by(scene: &Scene, event_area: i32) -> Quit {
+        match scene.area {
+            kind::FIELD => Quit { field: true, event_map: event_area == 15, ..Quit::default() },
+            kind::DUNGEON => {
+                let mut dungeons = [true; 3];
+                if scene.dungeon != scene.dungeon_prev
+                    && let Some(d) = usize::try_from(scene.dungeon_prev).ok().and_then(|p| dungeons.get_mut(p))
+                {
+                    *d = false;
+                }
+                Quit { dungeons, ..Quit::default() }
+            }
+            _ => Quit::default(),
+        }
+    }
+}
+
+impl KeptMaps {
+    /// `WORLD_MAN::Quit` on the maps: each one [`Quit::by`] does not keep
+    /// is freed.
+    pub fn quit(&mut self, scene: &Scene, event_area: i32) {
+        let q = Quit::by(scene, event_area);
+        if !q.field {
+            self.field = None;
+        }
+        if !q.event_map {
+            self.event_map = None;
+        }
+        for (d, keep) in self.dungeons.iter_mut().zip(q.dungeons) {
+            if !keep {
+                *d = None;
+            }
+        }
+    }
 }
 
 /// `StartPos[]`: where `ccGetStartPositions` stands the party, the leader
@@ -114,11 +172,13 @@ impl Carry {
         self.spcs = Spcs { party_strategy, ..Spcs::new_game() };
     }
 
-    /// `WORLD_MAN::Quit` with `game.area` -1 (INF main 0x0019cb90, after
-    /// a `ChangeRequest`'s `InitScene`) or for a new area: every map it
-    /// kept freed.
+    /// `WORLD_MAN::Quit` on the carry's scene and `eventAreaNumber`:
+    /// `ccThFieldDisp`'s delete as a scene ends (INF main 0x001a440c, the
+    /// scene already the next one's; after a `ChangeRequest`'s `InitScene`
+    /// its area is -1 and every map goes), or the scripts' `area n` for a
+    /// story area 1-13 (0x001b0514).
     pub fn quit_maps(&mut self) {
-        self.maps = KeptMaps::default();
+        self.maps.quit(&self.scene, self.world_man.event);
     }
 
     /// `ccThMother`'s soft reset (INF main 0x00167b18): `ccGame::Init`
@@ -145,5 +205,26 @@ mod tests {
         c.spcs.num = 3;
         c.log_in();
         assert_eq!(c.spcs, Spcs { party_strategy: 2, ..Spcs::new_game() });
+    }
+
+    /// Quit by area: a field keeps the WORLD and area 15's story map, a
+    /// dungeon all three but the one left for another, anything else
+    /// nothing.
+    #[test]
+    fn quit_by_the_next_area() {
+        let mut sc = Scene::init(Volume::Inf);
+        let mut at = |area, dungeon, dungeon_prev, event| {
+            (sc.area, sc.dungeon, sc.dungeon_prev) = (area, dungeon, dungeon_prev);
+            Quit::by(&sc, event)
+        };
+        let field = Quit { field: true, ..Quit::default() };
+        assert_eq!(at(kind::FIELD, -1, -1, 14), field);
+        assert_eq!(at(kind::FIELD, -1, -1, 15), Quit { event_map: true, ..field });
+        assert_eq!(at(kind::DUNGEON, 1, 0, 33).dungeons, [false, true, true], "the lake's stairs down");
+        assert_eq!(at(kind::DUNGEON, 0, 1, 33).dungeons, [true, false, true], "and back up");
+        assert_eq!(at(kind::DUNGEON, 0, 0, 15), Quit { dungeons: [true; 3], ..Quit::default() });
+        assert_eq!(at(kind::DUNGEON, 0, -1, 15).dungeons, [true; 3], "dungeonPrev -1 frees none");
+        assert_eq!(at(kind::TOWN, 0, 0, 15), Quit::default());
+        assert_eq!(at(-1, 0, 0, 15), Quit::default());
     }
 }

@@ -12,6 +12,10 @@ or after the members as ccPlayer::AnimCtrl re-enters him).
                 (InitScene for every mode but 6), ChangeArea and
                 ChangeScene in random runs (log in's request 5 and
                 ChangeArea(0, t) among them);
+  - quit        WORLD_MAN::Quit (main 0x0019c740) at a set-up over every
+                game.area -1 .. 3, dungeon and dungeonPrev -1 .. 2,
+                eventAreaNumber 15 and others and each Root Town: which of
+                the field, the story map and the dungeons it keeps;
   - inbattle    ccGame::SetInBattle (main 0x001676a0) from random inBattle,
                 inBattleCnt and values;
   - inarea      ccCheckInAreaCmnd (gcmn 0x0051a000) and ccCheckTargetTypeId
@@ -298,6 +302,56 @@ class Units:
                 g.call("ChangeScene__6ccGameFiiiiii", [GAME] + [v & 0xFFFFFFFF for v in op[1:]])
         words = [m.load(GAME + 0x14 + 4 * i, 4, True) for i in range(14)]
         return words + [m.load(GAME + 0x64 + 4 * i, 4, True) for i in range(4)]
+
+    def town_dtors(self):
+        """The Root Towns' destructors as Quit's first switch calls them:
+        its calls after the shadow packets' and before WORLD's (Outbreak and
+        Quarantine name none of them, and have a sixth)."""
+        g, m = self.g, self.g.m
+        q = g.prog.symbol_named("Quit__9WORLD_MANFv")
+        skip = {g.sym("__dt__7ccLayerFv"), g.sym("__dt__14ccShadowPacketFv")}
+        out = []
+        for at in range(q.value, q.value + q.size, 4):
+            w = m.load(at, 4)
+            if w >> 26 != 3:
+                continue
+            target = (at & 0xF0000000) | ((w & 0x03FFFFFF) << 2)
+            if target == g.sym("__dt__5WORLDFv"):
+                break
+            if target not in skip:
+                out.append(target)
+        return out
+
+    def quit(self, area, dungeon, dungeon_prev, event_area, town_type):
+        """WORLD_MAN::Quit over a WORLD_MAN holding a Root Town of
+        `town_type`, a field (WORLD), an event map and three dungeons, with
+        game.area, .dungeon, .dungeonPrev and eventAreaNumber (+0x120) set:
+        which of the field, the event map and the dungeons it leaves, and
+        whether it freed the town. The destructors and DeleteEvent are
+        stubbed and recorded."""
+        g, m = self.g, self.g.m
+        freed = []
+        dts = {g.sym("__dt__5WORLDFv"): "world", g.sym("__dt__7DUNGEONFv"): "dungeon",
+               g.sym("DeleteEvent__9WORLD_MANFv"): "event"}
+        dts.update({at: "town" for at in self.town_dtors()})
+        for at, what in dts.items():
+            m.hooks[at] = lambda mm, this, *a, what=what: freed.append(what) or 0
+        for name in ("__dt__7ccLayerFv", "__dt__14ccShadowPacketFv"):
+            m.hooks[g.sym(name)] = lambda mm, *a: 0
+        m.mem[WM:WM + 0x4E0] = bytes(0x4E0)
+        town = WM + 0x600
+        m.store(town, 4, town_type)
+        m.store(WM + 0x430, 4, town)
+        for off in (0x434, 0x438, 0x43C, 0x440, 0x444):
+            m.store(WM + off, 4, WM + 0x700 + off)
+        m.store(WM + 0x120, 4, event_area & 0xFFFFFFFF)
+        m.mem[GAME:GAME + 0x88] = bytes(0x88)
+        for off, v in ((0x14, area), (0x28, dungeon), (0x40, dungeon_prev)):
+            m.store(GAME + off, 4, v & 0xFFFFFFFF)
+        g.call("Quit__9WORLD_MANFv", [WM])
+        kept = [int(m.load(WM + off, 4) != 0) for off in (0x434, 0x444, 0x438, 0x43C, 0x440)]
+        assert ("event" in freed) == (kept[1] == 0), (area, event_area, freed)
+        return kept + [int("town" in freed), int(m.load(WM + 0x430, 4) == 0)]
 
     def in_area(self, c):
         g, m = self.g, self.g.m
@@ -870,6 +924,24 @@ class GameCtrlAgainstGame(unittest.TestCase):
                 if bad < 4:
                     print("scene", start, ops, "game", want, "port", port)
         print("scene: %d cases, %d differ" % (len(cases), bad))
+        self.assertEqual(bad, 0)
+
+    def test_quit(self):
+        """WORLD_MAN::Quit at a set-up (game.area already the next
+        scene's) over every area -1 .. 3, dungeon and dungeonPrev -1 .. 2,
+        eventAreaNumber 15 and others, and each Root Town type: what it
+        keeps of the field, the event map and the dungeons."""
+        cases = [(a, d, p, e, t) for a in range(-1, 4) for d in range(-1, 3) for p in range(-1, 3)
+                 for e in (-1, 0, 14, 15, 16, 47) for t in range(5)]
+        got = ask(["quit " + hexs(*c) for c in cases])
+        bad = 0
+        for c, port in zip(cases, got):
+            want = self.units.quit(*c)
+            if want != port:
+                bad += 1
+                if bad < 4:
+                    print("quit", c, "game", want, "port", port)
+        print("quit: %d cases, %d differ" % (len(cases), bad))
         self.assertEqual(bad, 0)
 
     def test_in_area(self):

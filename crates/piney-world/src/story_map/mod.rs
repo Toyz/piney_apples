@@ -292,8 +292,6 @@ pub struct StoryMapDef {
     pub stage_byte: Option<StageByte>,
     pub systems: &'static [SystemDef],
     pub asleep: Asleep,
-    /// `WORLD_MAN::Quit` spares it for a field (area 15's).
-    pub kept: bool,
     /// `ccBossEntryStart` centres the boss on the map's start (the arenas'
     /// `DMY_center01`), not on the player.
     pub boss_at_start: bool,
@@ -325,7 +323,6 @@ pub const BASE_STORY_MAP: StoryMapDef = StoryMapDef {
     stage_byte: None,
     systems: &[],
     asleep: Asleep::Stepped,
-    kept: false,
     boss_at_start: false,
 };
 
@@ -390,28 +387,23 @@ pub struct MapEnv<'a> {
     pub scroll_statics: [u32; SCROLL_STATICS],
     /// The field's default sound (`DEF_SE`).
     pub def_se: u32,
-    /// What `WORLD_MAN::Quit` kept of the map before (area 15's).
-    pub kept: Option<Box<StoryArea>>,
+    /// `WORLD_MAN.eventmap` (+0x444) as the set-up's `Quit` left it (only
+    /// area 15's outlives a scene).
+    pub kept: &'a mut Option<Box<StoryArea>>,
     /// The game's `ccRand`, which `EVENTAREAB8`'s rocks draw from.
     pub cc: &'a mut dyn piney_battle::rand::Rng,
 }
 
 /// `GO(1)`'s map for `env.field` (`eventAreaNumber`, whose
 /// `EVENTAREA_INFO.model` is `model`), or None for a generated field: the
-/// map `WORLD_MAN::Quit` kept, coming back from a field, else a new one,
-/// gcmn's scrolls carried into it.
+/// `eventmap` `WORLD_MAN::Quit` kept whatever its number (INF main
+/// 0x001a0874), else a new one, gcmn's scrolls carried into it.
 pub fn build(env: &mut MapEnv<'_>, model: i32) -> Result<Option<Box<StoryArea>>> {
     let Some(def) = StoryMapDef::of(env.field, env.volume).filter(|_| model != 0) else { return Ok(None) };
     let statics = env.scroll_statics;
-    if def.kept {
-        let kept = match env.kept.take() {
-            Some(a) if a.def == def && env.area_prev == crate::area::kind::FIELD => Some(a),
-            _ => None,
-        };
-        if let Some(mut a) = kept {
-            a.take(&Carried { statics: &statics, move_tex: None, field: None });
-            return Ok(Some(a));
-        }
+    if let Some(mut a) = env.kept.take() {
+        a.take(&Carried { statics: &statics, move_tex: None, field: None });
+        return Ok(Some(a));
     }
     let mut a = StoryArea::new(def, env)?;
     let move_tex = env.move_tex;
@@ -842,9 +834,9 @@ impl crate::area::AreaMap for StoryArea {
         StoryArea::boss_centre(self)
     }
 
-    /// `WORLD_MAN::Quit` deletes any story map but area 15's.
+    /// Back into `WORLD_MAN`'s `eventmap` (+0x444).
     fn keep(self: Box<Self>, maps: &mut crate::carry::KeptMaps) {
-        *maps = crate::carry::KeptMaps { event_map: self.def.kept.then_some(self), ..Default::default() };
+        maps.event_map = Some(self);
     }
 }
 
@@ -924,7 +916,7 @@ pub(crate) mod tests {
             move_tex: [[0; 2]; MOVE_TEX_ROWS],
             scroll_statics: [0; SCROLL_STATICS],
             def_se: 0,
-            kept: None,
+            kept: &mut None,
             cc: &mut cc,
         };
         StoryArea::new(def, &mut env).unwrap_or_else(|e| panic!("{:?}: {e}", def.class))

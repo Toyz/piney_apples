@@ -247,7 +247,7 @@ else if prevFlag (+0xf4):
     ClearRoom; SetRoom(prevFloor +0xfc, prevBlock +0xf8); prevFlag = 0
 field type 4, game.dungeonPrev 1, game.block == lastRoom (+0x100), game.dungeon 0:
     position = dungeon[0].startpos[1][0]; ClearRoom; SetRoom(0, lastRoom)
-    (the seed kept round it); randcnt = 0; dungeonback = 1
+    (the seed put back after it); randcnt = 0; dungeonback = 1
 the shadow packets
 ```
 
@@ -257,13 +257,15 @@ way in from its field; every door and stairs after that is a scene change
 that finds it kept, with the room `GotoNextRoom` already built.
 
 A lake (field type 4) has no field and two dungeons: dungeon 0 the lake,
-dungeon 1 below it (`dungeonType[1] = 2`). `dungeon[n]` keeps each, so the
-lake's stairs down make the second and the second's floor-0 stairs up find
-the lake as it was left; `GO(2)`'s last branch then builds `lastRoom`
-with the party at its stairs down. The port keeps them the same way
-(`piney_world::dungeon::Dungeons`, the slots and `lastRoom`, carried
-in `Kept`; `DungeonArea::come_back`). Until worklog 191 it kept one
-dungeon, so the lake itself was taken for the second.
+dungeon 1 below it (`dungeonType[1] = 2`). `WORLD_MAN::Quit` at each
+set-up frees `dungeon[dungeonPrev]` when the dungeon changes (main
+0x0019cb3c; [evarea.md](evarea.md)), so the lake's stairs down free the
+lake and make the second, and the second's floor-0 stairs up free it and
+make the lake anew from its seed; `GO(2)`'s last branch then builds
+`lastRoom` with the party at its stairs down, on the new lake as on a
+kept one. The port does the same (`carry::KeptMaps::quit`, `lastRoom`
+in the carry's `WorldMan`, `DungeonArea::come_back`); until worklog 647
+it kept both dungeons, and until worklog 191 one.
 `tools/test_dungeon_rt.py`'s `test_lake_stairs` runs the game's `Enter` on
 both stairs, `GoField` in both dungeons (the lake's does nothing) and
 `GO(2)`'s branch (main 0x001a0cac) against the port: the changes of scene,
@@ -460,15 +462,18 @@ A lake's other dungeon is a new scene: every object is deleted and nothing
 is kept. `WORLD_MAN::Enter` clears the flag of the dungeon left on the
 lake's stairs down (0x0019e240) and on dungeon 1's floor-0 stairs up
 (0x0019e104), and `GoField` from dungeon 1 (0x0019e45c), so its boxes,
-portals and idols are placed again on the way back. A new `WORLD_MAN`
-(each change of area) starts the flags at 0. The port rebuilds its battle
-state for each room, so the kept objects come back at new scene indices
-with their bodies and animation players (`EntryCtrl::keep`,
-`restore_kept`; `DungeonArea.kept_entries`, `kept_actors`,
-`gimmicks_placed`); a box's or an idol's rays follow its new index.
-`World::keep_entries` keeps only when `Scene::changed()` is false;
-`a_lake_keeps_both_its_dungeons` finds the lake's 3 portals and 10
-gimmicks again, not doubled, after the second dungeon.
+portals and idols are placed again on the way back. There is one
+`WORLD_MAN` from boot; `GO(0)` clears all four flags (0x001a03b8) and
+`GO(1)` the dungeons' three (0x001a0548), so a dungeon entered from a
+town or a field starts with its flag 0; nothing else writes them. The
+port keeps them in the carry's `WorldMan.entry_flag`. It rebuilds its
+battle state for each room, so the kept objects come back at new scene
+indices with their bodies and animation players (`EntryCtrl::keep`,
+`restore_kept`; `DungeonArea.kept_entries`, `kept_actors`); a box's or
+an idol's rays follow its new index. `World::keep_entries` keeps only
+when `Scene::changed()` is false; `a_lake_is_made_anew_on_the_way_back`
+finds the lake's 3 portals and 10 gimmicks again, not doubled, after the
+second dungeon.
 
 **`DUNGEON::Draw`** (0x005ce930): `here` is the realmap cell under the
 player (`plw`); `DrawBG(here)` (lakes only), `DrawWater`, `DrawEff` (fire,

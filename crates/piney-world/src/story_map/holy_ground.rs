@@ -157,7 +157,6 @@ pub static HOLY_GROUND: StoryMapDef = StoryMapDef {
     ],
     start: Some(Start::marker("DMY_marker01")),
     systems: &[SystemDef::Scrolls(&SCROLLS)],
-    kept: true,
     asleep: Asleep::Standing,
     ..BASE_STORY_MAP
 };

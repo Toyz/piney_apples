@@ -119,16 +119,6 @@ pub struct Slot {
     pub special: bool,
 }
 
-/// `WORLD_MAN`'s dungeons (`dungeon[3]`, +0x438) and `lastRoom` (+0x100):
-/// the dungeons made in the area by their number, kept across its scene
-/// changes (a field type 4 area has two, the second below the first's
-/// floor 0), and the room of the first its down stairs were taken from.
-#[derive(Default)]
-pub struct Dungeons {
-    pub slots: [Option<Box<DungeonArea>>; 3],
-    pub last_room: i32,
-}
-
 /// A floor: `realmap[f]`, its rooms, `UpRoom[f]`, `DownRoom[f]` and
 /// `startpos[0..2][f]`.
 #[derive(Clone, Debug, Default)]
@@ -547,12 +537,6 @@ pub struct DungeonArea {
     /// `roomEnterFlag` (+0x4c): set by the constructor and `GotoNextRoom`,
     /// cleared by `Draw` when it runs `SetPathFindingMap` for the room.
     pub room_enter: bool,
-    /// `WORLD_MAN.entryFlag[1 + dungeon]` (+0x58 + 4 dungeon): `EntryGimmick`
-    /// (main 0x001a1fe0) placed this dungeon's boxes, portals and idols.
-    /// It lives with the dungeon. A lake's stairs and `GoField` clear it as
-    /// the party leaves, and every entry goes with that scene, so they are
-    /// placed again on the way back.
-    pub gimmicks_placed: bool,
     /// `g_entryList`: what the entry control kept when the party left a
     /// room of the dungeon, for the next room's `restoreEntry`.
     pub kept_entries: Option<piney_battle::entry::KeptEntries>,
@@ -618,7 +602,7 @@ impl crate::area::AreaMap for DungeonArea {
     }
 
     fn enter(&mut self, cx: &mut crate::area::EnterCx) -> Option<Exit> {
-        let exit = DungeonArea::enter(self, cx.player, cx.scene, cx.clear, cx.save, cx.last_room);
+        let exit = DungeonArea::enter(self, cx.player, cx.scene, cx.clear, cx.save, cx.world_man);
         self.settle(cx.cc);
         exit
     }
@@ -626,15 +610,15 @@ impl crate::area::AreaMap for DungeonArea {
     /// From the second dungeon of a field type 4 area back to the first
     /// (0x0019e45c: its `entryFlag` cleared), at the room its stairs were
     /// taken from; else `ChangeArea(1, eventAreaNumber)`.
-    fn go_field(&mut self, no_field: bool, scene: &Scene, last_room: i32) -> Option<Exit> {
-        if !no_field {
+    fn go_field(&mut self, scene: &Scene, wm: &mut WorldMan) -> Option<Exit> {
+        if !wm.no_field() {
             return Some(Exit::Area { area: crate::area::kind::FIELD, n: scene.field.max(0) });
         }
         if scene.dungeon != 1 {
             return None;
         }
-        self.gimmicks_placed = false;
-        Some(Exit::Scene { area: 2, town: -2, field: -2, dungeon: 0, floor: 0, block: last_room })
+        wm.entry_flag[1] = false;
+        Some(Exit::Scene { area: 2, town: -2, field: -2, dungeon: 0, floor: 0, block: wm.last_room })
     }
 
     /// The room built afresh and `WORLD_MAN.position` set in it.
@@ -675,9 +659,10 @@ impl crate::area::AreaMap for DungeonArea {
 
     /// `restoreEntry` (the list kept from the last room) and
     /// `WORLD_MAN::EntryGimmick`'s dungeon branch (once: `entryFlag`).
-    fn entries(&mut self, scene: &Scene, wm: &WorldMan) -> crate::combat::AreaEntries {
-        let gims = (!self.gimmicks_placed).then(|| self.dungeon_gims(wm.field_attr(), wm.time_sym()));
-        self.gimmicks_placed = true;
+    fn entries(&mut self, scene: &Scene, wm: &mut WorldMan) -> crate::combat::AreaEntries {
+        let n = self.dungeon.clamp(0, 2) as usize;
+        let gims = (!wm.entry_flag[n]).then(|| self.dungeon_gims(wm.field_attr(), wm.time_sym()));
+        wm.entry_flag[n] = true;
         let dungeon = crate::combat::DungeonEntries {
             kept: self.kept_entries.take(),
             actors: std::mem::take(&mut self.kept_actors),
@@ -698,11 +683,10 @@ impl crate::area::AreaMap for DungeonArea {
         self.kept_actors = actors;
     }
 
-    /// `WORLD_MAN.dungeon[n]` lives on, with the area's others.
+    /// Back into `WORLD_MAN.dungeon[n]`.
     fn keep(self: Box<Self>, maps: &mut crate::carry::KeptMaps) {
         let n = self.dungeon.clamp(0, 2) as usize;
-        maps.dungeons.slots[n] = Some(self);
-        maps.event_map = None;
+        maps.dungeons[n] = Some(self);
     }
 
     /// The `DUNGEON` constructor's map over the floors `Generate` laid
@@ -1063,7 +1047,6 @@ impl DungeonArea {
             map: None,
             edit,
             room_enter: true,
-            gimmicks_placed: false,
             kept_entries: None,
             kept_actors: Vec::new(),
         };
@@ -1117,16 +1100,21 @@ impl DungeonArea {
     /// `GO(2)`'s way back in a field type 4 area (main 0x001a0cac): from
     /// the second dungeon to the first at `lastRoom`, the room whose down
     /// stairs led on: `position = startpos[1][0]` (arriving at those
-    /// stairs), `ClearRoom`, `SetRoom(0, lastRoom)`. (It also sets
-    /// `dungeonback` and puts the seed back round the room; the room's doors
-    /// are built open, where the game asks `ccCheckActiveObject`.)
+    /// stairs), `ClearRoom`, `SetRoom(0, lastRoom)`, then `fieldrand`'s
+    /// seed as it was before the room and `randcnt` 0 (MUT main 0x001b5d40,
+    /// 0x001b5d9c). (It also sets `dungeonback`; the room's doors are built
+    /// open, where the game asks `ccCheckActiveObject`.)
     pub fn come_back(&mut self, last_room: i32) {
         let Ok(b) = usize::try_from(last_room) else { return };
         self.level = 0;
         if let Some(f) = self.floors.first() {
             self.position = f.start[1];
         }
+        let seed = self.core.field_rand.map(|r| r.seed);
         self.set_room(0, b);
+        if let Some(seed) = seed {
+            self.core.field_rand = Some(dungeon::Rng::new(seed));
+        }
     }
 
     /// Where the party's leader arrives (`WORLD_MAN.position` after `GO`,
@@ -2080,7 +2068,7 @@ impl DungeonArea {
         scene: &Scene,
         clear: &dyn Fn(i32, i32) -> bool,
         save: &mut SaveData,
-        last_room: &mut i32,
+        wm: &mut WorldMan,
     ) -> Option<Exit> {
         let r = self.goto_next_room_with(pos, scene, clear, save);
         let keep = -2;
@@ -2106,16 +2094,16 @@ impl DungeonArea {
                 // No field: up to the first dungeon's room left for this one
                 // (0x0019e0f8), this one's entryFlag cleared: its boxes,
                 // portals and idols are placed again on the way back.
-                self.gimmicks_placed = false;
-                Some(Exit::Scene { area: 2, town: keep, field: keep, dungeon: 0, floor: 0, block: *last_room })
+                wm.entry_flag[1] = false;
+                Some(Exit::Scene { area: 2, town: keep, field: keep, dungeon: 0, floor: 0, block: wm.last_room })
             }
             -1 => {
                 // No field: the first dungeon's stairs down lead into the
                 // second, and lastRoom keeps the room (0x0019e238); the
                 // first's entryFlag cleared (0x0019e240).
                 if self.no_field() && scene.dungeon == 0 {
-                    self.gimmicks_placed = false;
-                    *last_room = scene.block;
+                    wm.entry_flag[0] = false;
+                    wm.last_room = scene.block;
                     return Some(Exit::Scene { area: 2, town: keep, field: keep, dungeon: 1, floor: 0, block: 0 });
                 }
                 self.level += 1;
@@ -2706,23 +2694,24 @@ mod tests {
         let mut first = DungeonArea::new(&archive, &wm, &scene).unwrap();
         let down = first.floors[0].down;
         scene.block = down as i32;
-        let mut last_room = 0;
-        first.gimmicks_placed = true;
-        let exit = first.enter(stairs(&first, down), &scene, &|_, _| true, &mut save, &mut last_room);
+        let mut wm = WorldMan { entry_flag: [true; 3], ..wm };
+        let exit = first.enter(stairs(&first, down), &scene, &|_, _| true, &mut save, &mut wm);
         assert_eq!(exit, Some(Exit::Scene { area: 2, town: -2, field: -2, dungeon: 1, floor: 0, block: 0 }));
-        assert_eq!(last_room, down as i32);
-        assert!(!first.gimmicks_placed, "entryFlag[1] cleared going down (0x0019e240)");
+        assert_eq!(wm.last_room, down as i32);
+        assert_eq!(wm.entry_flag, [false, true, true], "entryFlag[1] cleared going down (0x0019e240)");
 
         (scene.dungeon, scene.block) = (1, 0);
         let mut second = DungeonArea::new(&archive, &wm, &scene).unwrap();
         let up = second.floors[0].up;
         scene.block = up as i32;
-        second.gimmicks_placed = true;
-        let exit = second.enter(stairs(&second, up), &scene, &|_, _| true, &mut save, &mut last_room);
-        assert_eq!(exit, Some(Exit::Scene { area: 2, town: -2, field: -2, dungeon: 0, floor: 0, block: last_room }));
-        assert!(!second.gimmicks_placed, "entryFlag[2] cleared going up (0x0019e104)");
+        wm.entry_flag = [true; 3];
+        let exit = second.enter(stairs(&second, up), &scene, &|_, _| true, &mut save, &mut wm);
+        assert_eq!(exit, Some(Exit::Scene { area: 2, town: -2, field: -2, dungeon: 0, floor: 0, block: wm.last_room }));
+        assert_eq!(wm.entry_flag, [true, false, true], "entryFlag[2] cleared going up (0x0019e104)");
 
-        first.come_back(last_room);
+        let seed = first.rng().seed;
+        first.come_back(wm.last_room);
+        assert_eq!(*first.rng(), dungeon::Rng::new(seed), "the seed put back round the room, randcnt 0");
         assert_eq!((first.level, first.room_at), (0, Some((0, down))));
         assert_eq!(first.start().0[..3], first.floors[0].start[1][..3]);
         // The lake's stairs down are its room's OBJ_0ppp, in the room

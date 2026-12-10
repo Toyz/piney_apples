@@ -529,9 +529,7 @@ impl Session {
                 match crate::area::set_generate_code(&self.iso, words, server, &state.save) {
                     Ok((wm, go)) => {
                         crate::area::sim_field_rand(&self.iso, Some(words), 0, server, &mut state);
-                        // A new area: the last one's dungeon is gone.
-                        self.carry.world_man = wm.keeping_start(&self.carry.world_man);
-                        self.carry.quit_maps();
+                        self.carry.world_man = wm.keeping_own(&self.carry.world_man);
                         self.carry.scene.go(go, &mut state.save);
                     }
                     Err(e) => tracing::warn!("{e}"),
@@ -583,17 +581,19 @@ impl Session {
             crate::area::sim_field_rand(&self.iso, None, i32::from(n), server, state);
             let save = &mut state.save;
             match crate::area::ev_area_world_man(&self.iso, i32::from(n), server, save) {
-                Ok(Some(wm)) => {
-                    self.carry.world_man = wm.keeping_start(&self.carry.world_man);
-                    self.carry.quit_maps();
-                }
+                // SimGenerateCode frees nothing: the scene's set-up runs
+                // Quit.
+                Ok(Some(wm)) => self.carry.world_man = wm.keeping_own(&self.carry.world_man),
                 // 1-13 (and Quarantine's 126): no words; the same
                 // WORLD_MAN takes the number (its fixed story map, model
-                // and flags).
+                // and flags). For 1-13 WORLD_MAN::Quit runs first on the
+                // scene as it is, unless in a town (INF main 0x001b0500).
                 Ok(None) => match crate::area::ev_area_number(&self.iso, i32::from(n), &self.carry.world_man, save) {
                     Ok(wm) => {
+                        if (1..=13).contains(&n) && self.carry.scene.area != piney_world::area::kind::TOWN {
+                            self.carry.quit_maps();
+                        }
                         self.carry.world_man = wm;
-                        self.carry.quit_maps();
                     }
                     Err(e) => tracing::warn!("{e}"),
                 },
@@ -6832,14 +6832,15 @@ mod tests {
     }
 
     /// A lake (field type 4, story area 33) has two dungeons, and
-    /// `WORLD_MAN` keeps each (`dungeon[n]`): the lake's stairs down make
-    /// the second, of its own type (`dungeonType[1]`, not a lake), and the
-    /// way back up finds the lake as it was left, the party arriving at
-    /// its stairs (`GO(2)`, `DungeonArea::come_back`). Before, the one
-    /// dungeon kept was taken for whichever came next.
+    /// `WORLD_MAN::Quit` keeps only the one the party is in on the way
+    /// between them (`dungeon[dungeonPrev]` freed, INF main 0x0019cb3c):
+    /// the lake's stairs down make the second, of its own type
+    /// (`dungeonType[1]`, not a lake), and the way back up makes the lake
+    /// anew, the party arriving at its stairs (`GO(2)`,
+    /// `DungeonArea::come_back`) and its portals and gimmicks placed again
+    /// (`entryFlag[1]` cleared by the stairs down).
     #[test]
-    fn a_lake_keeps_both_its_dungeons() {
-        use piney_world::carry::KeptMaps;
+    fn a_lake_is_made_anew_on_the_way_back() {
         let iso = crate::check_image("infection");
         if !iso.exists() {
             return;
@@ -6854,7 +6855,7 @@ mod tests {
         scene.change_area(2, 0, &mut state.save);
         // Each visit plays a few frames, past the entry control's set-up:
         // the portals and gimmicks then in the lake (dungeon 0).
-        let visit = |state, scene, maps| {
+        let visit = |state, carry| {
             let mut a = AreaMode::enter(
                 &iso,
                 &archive,
@@ -6862,7 +6863,7 @@ mod tests {
                     &mut Iso::open(&iso).unwrap(),
                     archive.clone(),
                     state,
-                    Carry { scene, world_man: wm, maps, ..Carry::power_on(volume_of(&iso)) },
+                    carry,
                     Arrival::default(),
                 )
                 .map_err(|(e, _)| e)
@@ -6879,27 +6880,29 @@ mod tests {
             }
             let e = a.world().map_entries();
             let placed = (e.dungeon_circles.len(), e.gims.len());
-            let (state, _, Carry { scene, maps, .. }) = a.leave();
-            let k = &maps.dungeons;
+            let (state, _, carry) = a.leave();
+            let k = &carry.maps.dungeons;
             let lakes: Vec<Option<bool>> =
-                k.slots.iter().map(|d| d.as_ref().map(|d| piney_data::dungeon::is_lake(d.dtype))).collect();
-            let back = k.slots[0].as_ref().map(|d| (d.position, d.floors[0].start[1]));
-            (state, scene, maps, lakes, back, placed)
+                k.iter().map(|d| d.as_ref().map(|d| piney_data::dungeon::is_lake(d.dtype))).collect();
+            let back = k[0].as_ref().map(|d| (d.position, d.floors[0].start[1]));
+            (state, carry, lakes, back, placed)
         };
         // The lake; then down its stairs into the second dungeon.
-        let (mut state, mut scene, mut kept, lakes, _, first) = visit(state, scene, KeptMaps::default());
+        let carry = Carry { scene, world_man: wm, ..Carry::power_on(volume_of(&iso)) };
+        let (mut state, mut carry, lakes, _, first) = visit(state, carry);
         assert_eq!(lakes, [Some(true), None, None]);
         assert!(first.0 + first.1 > 0, "nothing placed in the lake: {first:?}");
+        assert_eq!(carry.world_man.entry_flag, [true, false, false], "EntryGimmick's flag for the lake");
         // The lake's stairs down clear its entryFlag (WORLD_MAN::Enter).
-        kept.dungeons.slots[0].as_mut().unwrap().gimmicks_placed = false;
-        scene.change_scene(2, -2, -2, 1, 0, 0, &mut state.save);
-        let (mut state, mut scene, kept, lakes, _, _) = visit(state, scene, kept);
-        assert_eq!(lakes, [Some(true), Some(false), None], "the second dungeon made, the lake kept");
-        // Back up to the lake's room left (lastRoom 0 here): the lake again,
-        // its portals and gimmicks placed again.
-        scene.change_scene(2, -2, -2, 0, 0, 0, &mut state.save);
-        let (_, _, _, lakes, back, again) = visit(state, scene, kept);
-        assert_eq!(lakes, [Some(true), Some(false), None]);
+        carry.world_man.entry_flag[0] = false;
+        carry.scene.change_scene(2, -2, -2, 1, 0, 0, &mut state.save);
+        let (mut state, mut carry, lakes, _, _) = visit(state, carry);
+        assert_eq!(lakes, [None, Some(false), None], "the lake freed, the second dungeon made");
+        // Back up to the lake's room left (lastRoom 0 here): the lake made
+        // again, the second freed, its portals and gimmicks placed again.
+        carry.scene.change_scene(2, -2, -2, 0, 0, 0, &mut state.save);
+        let (_, _, lakes, back, again) = visit(state, carry);
+        assert_eq!(lakes, [Some(true), None, None]);
         let (pos, stairs) = back.unwrap();
         assert_eq!(pos, stairs, "at the lake's stairs down");
         assert_eq!(again, first, "the lake's portals and gimmicks again");
@@ -8629,7 +8632,7 @@ mod area15 {
             move_tex: Default::default(),
             scroll_statics: [0; piney_desktop::SCROLL_STATICS],
             def_se: 0,
-            kept: None,
+            kept: &mut None,
             cc: &mut cc,
         };
         let giant = &piney_world::story_map::giant::GIANT;

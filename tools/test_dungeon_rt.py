@@ -912,8 +912,8 @@ class Game:
         """WORLD_MAN::GO(2)'s last branch (main 0x001a0cac-0x001a0d60): game
         back in dungeon 0 from dungeon 1 at block lastRoom (+0x100) of a
         field type 4 area, WORLD_MAN.dungeon[0] the one made. A stub sets
-        $s1 (WORLD_MAN) and jumps in; WORLD_MAN.position and dungeonback
-        (+0x164) after it."""
+        $s1 (WORLD_MAN) and jumps in; WORLD_MAN.position, dungeonback
+        (+0x164) and fieldrand (seed, randcnt) after it."""
         m = self.m
         for off, v in ((0x28, 0), (0x40, 1), (0x30, last)):
             m.store(GAME + off, 4, v)
@@ -935,7 +935,8 @@ class Game:
             self.call(STUB)
         finally:
             del m.hooks[stop]
-        return self.rvec(WM + 0x20), m.load(WM + 0x164, 4)
+        rng = [m.load(self.sym("seed"), 4), m.load(self.sym("randcnt"), 4)]
+        return self.rvec(WM + 0x20), m.load(WM + 0x164, 4), rng
 
 
 def go_back_span():
@@ -1244,8 +1245,9 @@ class DungeonAgainstGame(unittest.TestCase):
             self.assertEqual(mine, ["scene", 2, -2, -2, 1, 0, 0], what + ": the stairs down")
             self.assertEqual((g.m.load(WM + 0x100, 4), g.m.load(WM + 0x58, 4)), (down, 0), what + ": lastRoom")
             mine = p.ask(f"back {down}")
-            pos, back = g.go_back(down)
+            pos, back, field_rand = g.go_back(down)
             self.assertEqual((mine["position"], back), (pos, 1), what + ": GO(2) back up")
+            self.assertEqual(mine["rng"], field_rand, what + ": fieldrand's seed put back round the room")
             self.assertEqual(pos, g.floors()[0]["start"][1], what + ": at startpos[1][0]")
             self.same_hits(mine["hits"], g.hit_list(), what + ": the room built back up")
             self.count("lake ways back up")

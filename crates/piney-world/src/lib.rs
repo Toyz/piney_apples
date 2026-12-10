@@ -206,11 +206,9 @@ impl World {
         // Kite's charTbl row as the save holds it (spcParam[0]).
         let (pos, rot, starts) = town.start(&scene);
         let start = (pos, [0, 0, rot, 0]);
-        // GO(0): WORLD_MAN::Quit with the town's area frees the maps it
-        // kept; hackFlag 2 for every area, 3 when the save's crisis byte is
+        // GO(0): hackFlag 2 for every area, 3 when the save's crisis byte is
         // set, before it branches to the town (the menu's noise reads it,
         // event-vm.md's phase 4). ccGetStartPositions: StartPos.
-        carry.quit_maps();
         carry.world_man.hack = if crisis { 3 } else { 2 };
         carry.start_pos = carry::StartPos { lead: pos, rot, members: starts };
         let scheme = Scheme::new(i32::from(save.save.u8(offset::CAM_TYPE) as i8));

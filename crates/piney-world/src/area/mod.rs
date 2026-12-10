@@ -501,6 +501,15 @@ pub struct WorldMan {
     /// outlives the map: a map that sets none (Quarantine's field 126)
     /// stands the party where the last one did.
     pub event_start: [u32; 4],
+    /// +0x100 `lastRoom`: the lake's room whose stairs led down to the
+    /// second dungeon (`Enter`, main 0x0019e238), where `GO(2)` brings the
+    /// party back up.
+    pub last_room: i32,
+    /// +0x58 `entryFlag[1..4]`, one a dungeon: `EntryGimmick` (main
+    /// 0x001a1fe0) placed its boxes, portals and idols. A lake's stairs and
+    /// `GoField` clear the one left (0x0019e104, 0x0019e240, 0x0019e45c);
+    /// `GO(0)` and `GO(1)` clear all three (0x001a03b8, 0x001a0548).
+    pub entry_flag: [bool; 3],
 }
 
 /// The save flag the volume's `SetDungeonTypeFromField` reads: the crisis
@@ -547,15 +556,18 @@ impl WorldMan {
             circle_ofs: code.attrs.circle_ofs,
             item_ofs: code.attrs.item_ofs,
             ev_enemy: info.map_or(255, |i| i.enemy),
-            // SimGenerateCode leaves it; the caller carries it over.
+            // SimGenerateCode leaves these; the caller carries them over.
             event_start: [0; 4],
+            last_room: 0,
+            entry_flag: [false; 3],
         }
     }
 
-    /// `self` with `eventStartPos` as `before` held it (a new area's
-    /// words rewrite the code, not the start).
-    pub fn keeping_start(self, before: &WorldMan) -> WorldMan {
-        WorldMan { event_start: before.event_start, ..self }
+    /// `self` with what `before` held that the words do not write
+    /// (`eventStartPos`, `lastRoom`, `entryFlag`): a new area's words
+    /// rewrite the code, not the rest of `WORLD_MAN`.
+    pub fn keeping_own(self, before: &WorldMan) -> WorldMan {
+        WorldMan { event_start: before.event_start, last_room: before.last_room, entry_flag: before.entry_flag, ..self }
     }
 
     /// `WORLD_MAN::Init` (INF main 0x0019ccb0, MUT 0x001b1720), log in's,
@@ -573,7 +585,7 @@ impl WorldMan {
         dungeon_flag: bool,
     ) -> WorldMan {
         let made = WorldMan::from_code(code, tables, crisis, dungeon_flag);
-        WorldMan { hack: 2, event: -1, ..made }.keeping_start(&self)
+        WorldMan { hack: 2, event: -1, ..made }.keeping_own(&self)
     }
 
     /// Instruction 118 `area n` for `n` 1-13 (`ccEvAreaCodeAdd`):

@@ -436,10 +436,18 @@ impl World {
         carry: &mut Carry,
         at: crate::Arrival,
     ) -> piney_data::Result<World> {
+        // ccThFieldDisp's delete as the last scene ended (INF main
+        // 0x001a440c): WORLD_MAN::Quit, game.area already this scene's.
+        // Then GO(0) clears every dungeon's entryFlag (0x001a03b8), GO(1)
+        // too (0x001a0548).
+        let scene = carry.scene;
+        carry.quit_maps();
+        if matches!(scene.area, kind::TOWN | kind::FIELD) {
+            carry.world_man.entry_flag = [false; 3];
+        }
         // WORLD_MAN::GO(0) (main 0x0019f8e0): a Root Town, its ccInitRand
         // after the fade and hold as every area's, the registry and party
         // the last area left.
-        let scene = carry.scene;
         if scene.area == kind::TOWN {
             let mut w = World::town(iso, archive, save, carry)?;
             w.init_rand(at.rand_count());
@@ -458,7 +466,7 @@ impl World {
         // row, whose model picks the story map. A dungeon's way out
         // (ChangeArea(1, 9) from area 47) keeps the area's WORLD_MAN, so
         // the field's own number and row come in here.
-        let world_man = match scene.area {
+        let mut world_man = match scene.area {
             kind::FIELD => carry.world_man.with_event_number(
                 piney_data::area::AreaTables::of(volume),
                 scene.field,
@@ -469,7 +477,6 @@ impl World {
         };
         // WORLD_MAN::GO's defSE by the field type (a story map's too).
         let def_se = FieldDef::of(world_man.field_type).map_or(0xc000, |d| d.def_se);
-        let maps = std::mem::take(&mut carry.maps);
         // ccInitRand, after the set-up's fade and hold: ccRand anew from
         // the frames since power-on, and ccRandS moved on as far. A story
         // map's constructor (EVENTAREAB8's rocks) draws from it first.
@@ -489,50 +496,47 @@ impl World {
                 move_tex: save.gcmn.move_tex,
                 scroll_statics: save.main.scroll_statics,
                 def_se,
-                kept: maps.event_map,
+                kept: &mut carry.maps.event_map,
                 cc: &mut save.main.gens.cc,
             };
             crate::story_map::build(&mut env, world_man.field_model)?
         } else {
             None
         };
-        // GO(2) keeps the dungeons made on the way in (WORLD_MAN.dungeon[n])
-        // coming from one of them; any other way in makes them anew.
-        let mut dungeons = match scene.area {
-            kind::DUNGEON if scene.area_prev == kind::DUNGEON => maps.dungeons,
-            _ => crate::dungeon::Dungeons::default(),
-        };
         let mut area: Box<dyn AreaMap> = match scene.area {
             kind::FIELD if story.is_some() => story.take().expect("a story map"),
             kind::FIELD => {
-                // WORLD_MAN::GO(1): the story area is game.field.
-                let mut params = world_man.field_params();
-                params.event = scene.field.max(0);
-                let mut field = FieldArea::with_world(&archive, volume, params, world_man.hack, scene.server, None)?;
+                // WORLD_MAN::GO(1)'s generated field (INF main 0x001a06c8):
+                // fieldrand from fieldSeed, randcnt 0; the WORLD Quit kept
+                // goes on as it was, with no SetHackFlag, Init or Generate
+                // (0x001a0700), else a new one. The story area is game.field.
+                let mut field = match carry.maps.field.take() {
+                    Some(mut field) => {
+                        world_man.hack = carry.world_man.hack;
+                        field.core.field_rand = Some(piney_data::dungeon::Rng::new(world_man.field_seed));
+                        field
+                    }
+                    None => {
+                        let mut params = world_man.field_params();
+                        params.event = scene.field.max(0);
+                        let field =
+                            FieldArea::with_world(&archive, volume, params, world_man.hack, scene.server, None)?;
+                        Box::new(field)
+                    }
+                };
                 field.take(&save.main.scroll_statics, &save.main.field_ambient);
-                Box::new(field)
+                field
             }
             kind::DUNGEON => {
-                // WORLD_MAN::GO(2): the dungeon made on the way in is kept
-                // (WORLD_MAN.dungeon[n]); a new one is made otherwise.
+                // WORLD_MAN::GO(2) (MUT main 0x001b5c0c): dungeon[n] as
+                // Quit kept it, fieldrand as the last scene left it
+                // (0x001b5cb4: no write), else a new one from
+                // dungeonSeed[n].
                 let n = scene.dungeon.clamp(0, 2) as usize;
-                let d = match dungeons.slots[n].take() {
+                let mut d = match carry.maps.dungeons[n].take() {
                     Some(mut d) => {
                         d.reenter(&scene)?;
-                        // GO(2) keeps fieldrand's seed across its calls for a
-                        // dungeon already made (MUT main 0x001b5d40,
-                        // 0x001b5d9c) and zeroes randcnt: its draws go on
-                        // from the game's stream.
-                        d.core.field_rand =
-                            Some(piney_data::dungeon::Rng { seed: save.main.field_rand.seed, count: 0 });
-                        // Back up from a field type 4 area's second dungeon.
-                        if world_man.no_field()
-                            && scene.dungeon_prev == 1
-                            && scene.dungeon == 0
-                            && scene.block == dungeons.last_room
-                        {
-                            d.come_back(dungeons.last_room);
-                        }
+                        d.core.field_rand = Some(save.main.field_rand);
                         d
                     }
                     None => Box::new(DungeonArea::new_banned(
@@ -543,7 +547,16 @@ impl World {
                         crate::dungeon::bans_of(&save.save),
                     )?),
                 };
-                let mut d = d;
+                // Then for either (0x001b5d00): back up from a field type 4
+                // area's second dungeon, the lake made anew as Quit freed it
+                // on the way down.
+                if world_man.no_field()
+                    && scene.dungeon_prev == 1
+                    && scene.dungeon == 0
+                    && scene.block == world_man.last_room
+                {
+                    d.come_back(world_man.last_room);
+                }
                 d.take(&save.main.scroll_statics);
                 d.settle(&mut save.main.gens.cc);
                 d
@@ -594,7 +607,6 @@ impl World {
         // hook clears the registry's bootParams before this area's passes.
         carry.spcs.th_spc_delete();
         carry.world_man = world_man;
-        carry.maps.dungeons = dungeons;
         carry.start_pos = crate::carry::StartPos { lead: pos, rot, members: starts };
         Ok(World {
             save,
@@ -1322,7 +1334,7 @@ impl World {
             scene: &self.carry.scene,
             clear: &clear,
             save: &mut self.save.save,
-            last_room: &mut self.carry.maps.dungeons.last_room,
+            world_man: &mut self.carry.world_man,
             cc: &mut self.save.main.gens.cc,
         };
         if !self.area.room_select(f, b, &mut cx) {
@@ -1340,15 +1352,16 @@ impl World {
     pub fn show_map(&mut self) -> bool {
         let (ctrl, foes) = (&self.combat.ctrl, &self.combat.foes);
         let clear = |f: i32, b: i32| room_clear(ctrl, foes, f, b);
+        let model = self.carry.world_man.field_model;
         let mut cx = EnterCx {
             player: self.kite().pos(),
             scene: &self.carry.scene,
             clear: &clear,
             save: &mut self.save.save,
-            last_room: &mut self.carry.maps.dungeons.last_room,
+            world_man: &mut self.carry.world_man,
             cc: &mut self.save.main.gens.cc,
         };
-        self.area.show_map(self.carry.world_man.field_model, &mut cx)
+        self.area.show_map(model, &mut cx)
     }
 
     /// `WORLD_MAN::GoField` (main 0x0019e410; `TransFieldMenu`, menu 86):
@@ -1359,8 +1372,7 @@ impl World {
     /// (`ChangeScene(2, -2, -2, 0, 0, lastRoom)`), and nothing in the first.
     /// True when it changed the scene.
     pub fn go_field(&mut self) -> bool {
-        let exit =
-            self.area.go_field(self.carry.world_man.no_field(), &self.carry.scene, self.carry.maps.dungeons.last_room);
+        let exit = self.area.go_field(&self.carry.scene, &mut self.carry.world_man);
         exit.map(|e| self.exit(e)).is_some()
     }
 
@@ -1376,7 +1388,7 @@ impl World {
             scene: &self.carry.scene,
             clear: &clear,
             save: &mut self.save.save,
-            last_room: &mut self.carry.maps.dungeons.last_room,
+            world_man: &mut self.carry.world_man,
             cc: &mut self.save.main.gens.cc,
         };
         if let Some(e) = self.area.enter(&mut cx) {
@@ -2862,7 +2874,7 @@ impl World {
             let (mc, en, pos) = self.event_entries.clone();
             // restoreEntry and WORLD_MAN::EntryGimmick (a dungeon's kept list
             // and gimmicks, a field's foods and objects).
-            let entries = self.area.entries(&self.carry.scene, &self.carry.world_man);
+            let entries = self.area.entries(&self.carry.scene, &mut self.carry.world_man);
             let info = self.task_info();
             // An event's NPC: its row made as its class onto the cast's
             // NPC list, with the walking PCs' state outside the towns.

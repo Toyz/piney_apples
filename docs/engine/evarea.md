@@ -263,9 +263,18 @@ The set-up that follows keeps the map. `ccDeleteAllThread` deletes
 new area 0 (town)      ROOTTOWN, WORLD, eventmap (DeleteEvent), dungeons
 new area 1 (field)     ROOTTOWN; eventmap unless eventAreaNumber is 15;
                        the dungeons
-new area 2 (dungeon)   WORLD, eventmap, ROOTTOWN; the dungeon unless
-                       CompDungeon
+new area 2 (dungeon)   WORLD, eventmap, ROOTTOWN; dungeon[dungeonPrev]
+                       unless CompDungeon (dungeon equals dungeonPrev)
+any other (-1 after    all of them
+  a ChangeRequest)
 ```
+
+A new area 1 keeps the generated field (`WORLD`) too, which `GO(1)` then
+takes as it is (0x001a0700: no `SetHackFlag`, `Init` or `Generate`, the
+seed from `fieldSeed` and `randcnt` 0). The port runs the same plan
+(`piney_world::carry::Quit::by`) at each set-up on the carry's maps;
+`tools/test_gamectrl_rs.py`'s `quit` case runs `Quit` itself over every
+area, dungeon pair, area 15 and others.
 
 `initHitCheck` (gcmn 0x00571da0) empties the `ccModelHit` list only for a
 first set-up, a town, or a field entered from a town, so the new block's
@@ -515,7 +524,8 @@ is generated from the area's words (dungeon type 7, two floors of 11 and 7
 rooms, 7 and 2 portals). Its portals give Mystery Rocks, Mu Guardians and
 Tetra Armors, one to three in any mix, drawn at each opening
 ([battle.md](battle.md#spawning)).
-`WORLD_MAN::Quit` deletes the map whenever the area is left. Coming back
+`WORLD_MAN::Quit` deletes the map whenever the area is left (it is not
+area 15). Coming back
 from the dungeon, `GO(1)` makes a new one, which stands the party at
 `DMY_marker02`. `SetCharPosition` for fields 16 and 66 puts the others at
 (+200, -150), (-200, -150) and (0, +300).

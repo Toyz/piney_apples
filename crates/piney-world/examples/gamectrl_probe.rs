@@ -1,6 +1,7 @@
 //! Answers `tools/test_gamectrl_rs.py`: the battle half of `ccThGameCtrl`
 //! (`piney_world::event::talk`) on the cases it is sent, one JSON line each.
-//! Requests: `scene` (`ccGame`'s scene calls), `inbattle` (`ccGame::SetInBattle`), `inarea`
+//! Requests: `scene` (`ccGame`'s scene calls), `quit` (`WORLD_MAN::Quit`'s
+//! plan), `inbattle` (`ccGame::SetInBattle`), `inarea`
 //! (`ccCheckInAreaCmnd`, `ccCheckTargetTypeId`), `select` (`ccSortCmnd`,
 //! `ccCheckTargetRange`, `ccSelectTarget`), `ctrl_start` (a new task) and
 //! `ctrl_frame` (`Targeting::frame`; see `ctrl_frame` below). Numbers hex,
@@ -179,6 +180,16 @@ fn main() {
                 ];
                 let all: Vec<i64> = out.iter().chain(&sc.game_cnt).map(|&x| i64::from(x)).collect();
                 println!("{}", list(&all));
+            }
+            Some("quit") => {
+                // WORLD_MAN::Quit at a set-up: game.area, dungeon,
+                // dungeonPrev, eventAreaNumber and the Root Town's type
+                // (every Quit frees the town, whatever its type).
+                let mut sc = Scene::init(volume);
+                (sc.area, sc.dungeon, sc.dungeon_prev) = (a.i(), a.i(), a.i());
+                let q = piney_world::carry::Quit::by(&sc, a.i());
+                let [d0, d1, d2] = q.dungeons.map(i64::from);
+                println!("{}", list(&[i64::from(q.field), i64::from(q.event_map), d0, d1, d2, 1, 1]));
             }
             Some("inarea") => {
                 let leader = Leader { volume, pos_p: a.v3(), dirc: [0; 4], width: 0 };

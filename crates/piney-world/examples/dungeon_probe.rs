@@ -201,8 +201,9 @@ fn main() {
     let mut run: Option<KiteRun> = None;
     // A new game's save: every area ban free (-1).
     let mut save = piney_data::save::SaveData::new();
-    // WORLD_MAN.lastRoom (+0x100), which a field type 4 area's stairs keep.
-    let mut last_room = 0;
+    // WORLD_MAN's lastRoom (+0x100) and entryFlag, which a field type 4
+    // area's stairs write.
+    let mut held = WorldMan::default();
     for k in 0..32 * 4 {
         save.set_u8(piney_data::save::offset::AREA_BAN + k, 0xff);
     }
@@ -311,7 +312,14 @@ fn main() {
                 // GO(2)'s way back up to a field type 4 area's lake.
                 let a = d.as_mut().unwrap();
                 a.come_back(n(1) as i32);
-                println!("{{\"position\": {}, \"hits\": {}}}", list(&a.position), hit_list(a));
+                let r = *a.rng();
+                println!(
+                    "{{\"position\": {}, \"hits\": {}, \"rng\": [{}, {}]}}",
+                    list(&a.position),
+                    hit_list(a),
+                    r.seed,
+                    r.count
+                );
             }
             "leaves" => {
                 // The owed ccRandF()s from sgenrand(seed)'s words.
@@ -592,7 +600,7 @@ fn main() {
                 a.level = n(4) as usize;
                 scene.floor = n(5) as i32;
                 scene.block = n(6) as i32;
-                let out = match a.enter(now, &scene, &|_, _| true, &mut save, &mut last_room) {
+                let out = match a.enter(now, &scene, &|_, _| true, &mut save, &mut held) {
                     Some(Exit::Scene { area, town, field, dungeon, floor, block }) => {
                         format!("[\"scene\", {area}, {town}, {field}, {dungeon}, {floor}, {block}]")
                     }

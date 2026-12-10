@@ -74,7 +74,7 @@ fn make(archive: &Arc<Archive>, volume: piney_data::volume::Volume, field: i32, 
         move_tex: [[0; 2]; piney_desktop::MOVE_TEX_ROWS],
         scroll_statics: [0; piney_desktop::SCROLL_STATICS],
         def_se: 0,
-        kept: None,
+        kept: &mut None,
         cc: &mut cc,
     };
     StoryArea::new(def, &mut env).unwrap()

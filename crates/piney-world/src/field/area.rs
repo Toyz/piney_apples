@@ -996,6 +996,11 @@ impl crate::area::AreaMap for FieldArea {
         out.main.field_ambient = FieldArea::put(self, &mut out.main.scroll_statics);
     }
 
+    /// Back into `WORLD_MAN`'s `WORLD` (+0x434).
+    fn keep(self: Box<Self>, maps: &mut crate::carry::KeptMaps) {
+        maps.field = Some(self);
+    }
+
     /// `WORLD::Draw` and `DrawEffect`: the ground and objects round the
     /// centre, TOBJ's start once, the weather and background, their sprites.
     fn disp(&mut self, cx: &mut crate::area::Disp) {
@@ -1023,7 +1028,7 @@ impl crate::area::AreaMap for FieldArea {
     }
 
     /// `WORLD_MAN::EntryGimmick`'s field branch.
-    fn entries(&mut self, scene: &crate::area::Scene, wm: &crate::area::WorldMan) -> crate::combat::AreaEntries {
+    fn entries(&mut self, scene: &crate::area::Scene, wm: &mut crate::area::WorldMan) -> crate::combat::AreaEntries {
         let field = crate::combat::FieldEntries {
             gims: self.field_gims(scene.field),
             map: self.field.clone(),

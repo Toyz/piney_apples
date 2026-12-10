@@ -75,8 +75,9 @@ pub struct EnterCx<'a> {
     pub scene: &'a Scene,
     pub clear: &'a dyn Fn(i32, i32) -> bool,
     pub save: &'a mut SaveData,
-    /// `WORLD_MAN.lastRoom` (+0x100).
-    pub last_room: &'a mut i32,
+    /// `WORLD_MAN` itself: `lastRoom` and `entryFlag`, which the stairs
+    /// write.
+    pub world_man: &'a mut WorldMan,
     pub cc: &'a mut dyn piney_battle::rand::Rng,
 }
 
@@ -175,7 +176,7 @@ pub trait AreaMap: Any {
 
     /// `WORLD_MAN::GoField` (main 0x0019e410): from a dungeon back to its
     /// field, or for field type 4 to the first dungeon; None elsewhere.
-    fn go_field(&mut self, _no_field: bool, _scene: &Scene, _last_room: i32) -> Option<Exit> {
+    fn go_field(&mut self, _scene: &Scene, _wm: &mut WorldMan) -> Option<Exit> {
         None
     }
 
@@ -213,7 +214,7 @@ pub trait AreaMap: Any {
 
     /// `restoreEntry` and `WORLD_MAN::EntryGimmick` as `ccThEntryCtrl`
     /// sets up: what the area puts on the entry control.
-    fn entries(&mut self, _scene: &Scene, _wm: &WorldMan) -> crate::combat::AreaEntries {
+    fn entries(&mut self, _scene: &Scene, _wm: &mut WorldMan) -> crate::combat::AreaEntries {
         crate::combat::AreaEntries::default()
     }
 
@@ -235,12 +236,10 @@ pub trait AreaMap: Any {
         None
     }
 
-    /// The area left: what `WORLD_MAN` keeps of it for the next scene
-    /// among `maps` (the area's other dungeons); a town or a field keeps
-    /// nothing.
-    fn keep(self: Box<Self>, maps: &mut crate::carry::KeptMaps) {
-        *maps = Default::default();
-    }
+    /// The area as its scene ends, back into `WORLD_MAN`'s maps (the next
+    /// set-up's `Quit` then frees what it frees); a Root Town, which every
+    /// `Quit` frees, is dropped.
+    fn keep(self: Box<Self>, _maps: &mut crate::carry::KeptMaps) {}
 
     /// The minimap `WORLD::Init` or the `DUNGEON` constructor makes.
     fn setup_map(&mut self, _archive: &Arc<Archive>, _volume: Volume, _scene: &Scene) -> piney_data::Result<()> {
