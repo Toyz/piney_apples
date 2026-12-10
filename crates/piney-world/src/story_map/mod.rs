@@ -391,6 +391,7 @@ pub fn build(env: &mut MapEnv<'_>, model: i32) -> Result<Option<Box<StoryArea>>>
 /// A story map as `WORLD_MAN.eventmap` holds it: its def, the core every
 /// area holds, its block, the blocks' own files, its systems and what its
 /// last `Draw` made.
+#[derive(Clone)]
 pub struct StoryArea {
     pub def: &'static StoryMapDef,
     /// The stream, the block's lights, the collision, `eventStartPos` as

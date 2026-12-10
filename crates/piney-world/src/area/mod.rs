@@ -29,6 +29,7 @@ pub use map::{AreaMap, Disp, EnterCx, Exit, MapFrame};
 /// `WORLD_MAN.eventStartPos` as a story map's `SetStartPos` left it (w the
 /// facing; a town's stays 0). Its draws take `fieldrand` where the game
 /// keeps it, in the carry ([`crate::systems::Carried`]).
+#[derive(Clone)]
 pub struct AreaCore {
     pub file: Rc<SceneFile>,
     pub hits: Hits,

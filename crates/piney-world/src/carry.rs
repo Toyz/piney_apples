@@ -18,6 +18,7 @@ use piney_data::volume::Volume;
 use piney_desktop::SaveState;
 
 /// The game's state that outlives a scene, by owner.
+#[derive(Clone)]
 pub struct Carry {
     /// What every mode reads and writes: `ccSaveData`, eventMng's
     /// operations, main's memory and gcmn's data. The desktop, the top
@@ -90,7 +91,7 @@ pub struct EntryList {
 /// scene runs, the one it plays is the World's area, out of these; as it
 /// ends the area goes back among them and the next set-up's
 /// [`KeptMaps::quit`] frees what `WORLD_MAN::Quit` frees.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct KeptMaps {
     pub field: Option<Box<FieldArea>>,
     pub dungeons: [Option<Box<DungeonArea>>; 3],

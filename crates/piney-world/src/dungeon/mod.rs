@@ -450,6 +450,7 @@ const LEAF: &str = "OBJ_w_9e20_";
 const LEAF_DROP: F = 0x40cc_cccd;
 
 /// A dungeon as `DUNGEON` holds it, the room the party is in built.
+#[derive(Clone)]
 pub struct DungeonArea {
     /// The dungeon type's def.
     pub def: &'static DungeonDef,

@@ -85,6 +85,7 @@ pub struct FieldObject {
 }
 
 /// A field as `WORLD` holds it.
+#[derive(Clone)]
 pub struct FieldArea {
     /// The field type's def.
     pub def: &'static FieldDef,

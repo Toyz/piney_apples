@@ -779,3 +779,66 @@ fn a_row_never_stored_restores_its_zeros() {
     assert_eq!((ch.hp, ch.max_hp, ch.sp), (0, 0, 0));
     assert_ne!(ch.spc_char.flags & piney_battle::chara::spc_flag::GHOST, 0, "a ghost");
 }
+
+/// What outlives a scene is plain owned data in the carry: a carry left at
+/// a scene change, its `Quit` keeping the field's `WORLD` or the dungeons,
+/// cloned, plays on the same from the clone as from itself, frame for
+/// frame and to the carry each leaves.
+#[test]
+fn a_cloned_carry_plays_on_the_same() {
+    use piney_data::area::{AreaTables, sim_generate_code};
+    use piney_data::store::Table;
+    use piney_world::area::{Scene, WorldMan};
+    use piney_world::carry::Carry;
+    let Some((mut iso, archive)) = disc() else { return };
+    let save = new_game(&mut iso);
+    let base = World::log_in(&mut iso, archive.clone(), save).unwrap().leave();
+    // The first random area of Delta's words (no story area).
+    let t = AreaTables::of(piney_data::volume::Volume::Inf);
+    let ids = |slot: usize| t.words.iter().filter(|w| w.slot == slot).map(|w| w.id).collect::<Vec<_>>();
+    let (a, b, c) = (ids(0), ids(1), ids(2));
+    let (a, b) = (&a, &b);
+    let words = c
+        .iter()
+        .flat_map(|&z| b.iter().flat_map(move |&y| a.iter().map(move |&x| [x, y, z])))
+        .find(|&[x, y, z]| sim_generate_code(t, x, y, z, 0, false).is_some_and(|code| code.event == 0))
+        .expect("a random area");
+    let mut play = |carry: Carry, frames: usize| {
+        let mut world = World::enter(&mut iso, archive.clone(), carry, piney_world::Arrival::default())
+            .map_err(|(e, _)| e)
+            .unwrap();
+        let mut pad = Pad::default();
+        let mut drawn = Vec::new();
+        while world.phase() != Phase::Play(0) {
+            drawn.push(step(&mut world, &mut pad, Raw::default()));
+        }
+        // Run ahead and turn, so the party, the camera and the area move.
+        for i in 0..frames {
+            let raw =
+                Raw { ly: if i % 40 < 30 { 0 } else { 128 }, lx: if i % 50 < 10 { 0 } else { 128 }, ..Raw::default() };
+            drawn.push(step(&mut world, &mut pad, raw));
+        }
+        (drawn, world.leave())
+    };
+    for (name, area) in [("field", 1), ("dungeon", 2)] {
+        let mut carry = base.clone();
+        let (wm, _) = WorldMan::set_generate_code(t, words, carry.scene.server, &carry.state.save).expect("the words");
+        carry.world_man = wm;
+        let mut scene: Scene = carry.scene;
+        scene.change_scene(1, scene.town, 0, -1, -1, -1, &mut carry.state.save);
+        scene.change_area(area, 0, &mut carry.state.save);
+        carry.scene = scene;
+        let (_, left) = play(carry, 60);
+        let kept = if area == 1 { left.maps.field.is_some() } else { left.maps.dungeons[0].is_some() };
+        assert!(kept, "{name}: Quit keeps the area");
+        let twin = left.clone();
+        let (frames, carry) = play(left, 90);
+        let (twin_frames, twin_carry) = play(twin, 90);
+        assert_eq!(frames.len(), twin_frames.len(), "{name}");
+        for (i, (a, b)) in frames.iter().zip(&twin_frames).enumerate() {
+            assert!(a == b, "{name}: frame {i} differs");
+        }
+        assert!(carry.state == twin_carry.state, "{name}: the state left differs");
+        assert_eq!((carry.scene, carry.world_man, carry.spc), (twin_carry.scene, twin_carry.world_man, twin_carry.spc));
+    }
+}
