@@ -8,7 +8,7 @@
 use piney_data::Result;
 use piney_data::dungeon::Rng;
 
-use super::{BuildCx, Carried, CarriedMut, DrawCx, Hook, Kind, MapEvent, MapSystem, Others, Piece, Request, StepCx};
+use super::{BuildCx, DrawCx, Hook, Kind, MapEvent, MapSystem, Others, Piece, Request, StepCx, Taken, TakenMut};
 use crate::ee::{self, F, V4};
 use crate::field::ambient::{Eff, Env, Weather, statics, uint_float};
 use crate::sprite::EffSprite;
@@ -75,7 +75,7 @@ impl Rain {
     /// `Generate`'s `SetRainEffect`, in rain or a storm.
     pub fn new(_: &'static (), cx: &mut BuildCx) -> Result<Rain> {
         let w = cx.field.expect("a field's rain").weather;
-        let drops = if w.rains() { set_rain(w.weather(), &mut cx.rng) } else { Vec::new() };
+        let drops = if w.rains() { set_rain(w.weather(), &mut *cx.rng) } else { Vec::new() };
         Ok(Rain { drops, tcnt: None, tcnt2: 750, secnt: 0, seflag: false, drawn: Vec::new() })
     }
 }
@@ -87,10 +87,10 @@ impl MapSystem for Rain {
         if hook != Hook::Draw || self.drops.is_empty() {
             return;
         }
-        let Some(mut rng) = cx.core.field_rand else { return };
+        let rng = &mut *cx.carried.field_rand;
         self.drawn.clear();
         {
-            let env = Env::of(cx);
+            let env = Env::of(cx.core, cx.view);
             if self.tcnt.is_none() {
                 self.tcnt = Some(rng.below(60) as i32 + 60);
             }
@@ -123,7 +123,6 @@ impl MapSystem for Rain {
                 }
             }
         }
-        cx.core.field_rand = Some(rng);
         (0..self.drawn.len()).for_each(|k| cx.put(Kind::Rain, Piece::Item(k)));
     }
 
@@ -132,7 +131,7 @@ impl MapSystem for Rain {
         self.drawn.get(k).map(|s| Request::Sprite(*s))
     }
 
-    fn take(&mut self, c: &Carried) {
+    fn take(&mut self, c: &Taken) {
         let Some(w) = c.field else { return };
         let w = &w[statics::RAIN..];
         self.tcnt = (w[0] != 0).then_some(w[1] as i32);
@@ -141,7 +140,7 @@ impl MapSystem for Rain {
         self.seflag = w[4] != 0;
     }
 
-    fn put(&self, c: &mut CarriedMut) {
+    fn put(&self, c: &mut TakenMut) {
         let Some(w) = c.field.as_deref_mut() else { return };
         let words = [
             u32::from(self.tcnt.is_some()),
@@ -191,11 +190,11 @@ impl MapSystem for Thunder {
             return;
         }
         let (Some(effs), Some(rain)) = (&mut self.effs, others.get_mut::<Rain>()) else { return };
-        let Some(mut rng) = cx.core.field_rand else { return };
+        let rng = &mut *cx.carried.field_rand;
         self.drawn = None;
         let mut out = Vec::new();
         {
-            let env = Env::of(cx);
+            let env = Env::of(cx.core, cx.view);
             let tcnt = rain.tcnt.get_or_insert(0);
             *tcnt -= 1;
             rain.tcnt2 -= 1;
@@ -247,7 +246,6 @@ impl MapSystem for Thunder {
                 self.frames -= 1;
             }
         }
-        cx.core.field_rand = Some(rng);
         cx.events.extend(out);
         if self.drawn.is_some() {
             cx.put(Kind::Thunder, Piece::Item(0));

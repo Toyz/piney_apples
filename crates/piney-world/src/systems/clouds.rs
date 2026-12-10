@@ -48,7 +48,7 @@ impl Clouds {
             .ok_or_else(|| Error::NotFound(format!("{}: {}", lensflare::FILE, cloud::EFF_SMOKE)))?;
         let mut c = Clouds { def, started: false, clouds: Vec::new(), pat_num };
         if def.made == Made::Build {
-            c.clouds = (0..def.count).map(|_| Cloud::init(def.kind, pat_num, [0, 0, 0, ONE], &mut cx.rng)).collect();
+            c.clouds = (0..def.count).map(|_| Cloud::init(def.kind, pat_num, [0, 0, 0, ONE], &mut *cx.rng)).collect();
         }
         Ok(c)
     }
@@ -60,17 +60,13 @@ impl MapSystem for Clouds {
         match hook {
             Hook::Start if !self.started && self.def.made == Made::FirstDraw => {
                 self.started = true;
-                if let Some(rng) = &mut cx.core.field_rand {
-                    let (kind, pat_num) = (self.def.kind, self.pat_num);
-                    self.clouds = (0..self.def.count).map(|_| Cloud::init(kind, pat_num, v.player, rng)).collect();
-                }
+                let (kind, pat_num, rng) = (self.def.kind, self.pat_num, &mut *cx.carried.field_rand);
+                self.clouds = (0..self.def.count).map(|_| Cloud::init(kind, pat_num, v.player, rng)).collect();
             }
             // Each cloud's Move, then its Draw.
             Hook::Draw => {
                 for (k, c) in self.clouds.iter_mut().enumerate() {
-                    if let Some(rng) = &mut cx.core.field_rand {
-                        c.step(volume, v.player, rng, &|_, _| 0);
-                    }
+                    c.step(volume, v.player, cx.carried.field_rand, &|_, _| 0);
                     let in_view =
                         crate::chara::char::check_camera_deg(c.pos, cloud::VIEW_DEG, v.cams.active(), v.player);
                     if c.drawn(volume, v.player, in_view) {

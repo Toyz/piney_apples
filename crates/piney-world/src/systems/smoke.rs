@@ -41,7 +41,7 @@ impl Smoke2d {
 
     /// `WORLD::Init`'s: the sleep, then `SetSmoke2d(0..4)`.
     pub fn new(_: &'static (), cx: &mut BuildCx) -> Result<Smoke2d> {
-        let rng = &mut cx.rng;
+        let rng = &mut *cx.rng;
         let sleep = rng.below(300) as i32 + 150;
         let puffs = std::array::from_fn(|_| Smoke2d::puff(rng));
         let tex = WindowTexture::read_named(cx.archive, EFF_FILE, TEX, None);
@@ -90,7 +90,7 @@ impl MapSystem for Smoke2d {
         if hook != Hook::Draw {
             return;
         }
-        let Some(rng) = cx.core.field_rand.as_mut() else { return };
+        let rng = &mut *cx.carried.field_rand;
         self.frame(rng);
         if !self.masks.is_empty() {
             cx.put(Kind::Smoke, Piece::Item(0));

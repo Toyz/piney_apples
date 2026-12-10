@@ -349,9 +349,7 @@ impl MapSystem for Airship {
         if hook != Hook::Draw {
             return;
         }
-        if let Some(rng) = &mut cx.core.field_rand {
-            self.move_(&cx.core.file, rng, cx.events);
-        }
+        self.move_(&cx.core.file, cx.carried.field_rand, cx.events);
         cx.put(Kind::Airship, Piece::Anim(0));
     }
 
@@ -404,7 +402,8 @@ mod tests {
         let Some(mut t) = town() else { return };
         let cams = crate::camera::CamList::default();
         let v = MapView::new(&cams, &crate::systems::NO_SCREEN);
-        t.step(&v);
+        let mut rng = piney_data::dungeon::Rng::POWER_ON;
+        t.step(&v, &mut crate::systems::Carried { field_rand: &mut rng });
         let p = |k: Kind, piece: Piece| Drawn::Piece(k, piece);
         assert_eq!(
             &t.frame()[..7],
@@ -421,7 +420,7 @@ mod tests {
         assert_eq!(t.frame().last(), Some(&Drawn::Map));
         let mut frames = 1;
         while t.systems().get::<Airship>().unwrap().turn == 0 {
-            t.step(&v);
+            t.step(&v, &mut crate::systems::Carried { field_rand: &mut rng });
             frames += 1;
             assert!(frames < 2100, "the first leg did not end");
         }

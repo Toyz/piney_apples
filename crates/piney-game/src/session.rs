@@ -8632,7 +8632,7 @@ mod area15 {
             server: 0,
             save: &save,
             event_start: [0; 4],
-            field_rand: piney_data::dungeon::Rng::new(0),
+            field_rand: &mut piney_data::dungeon::Rng::new(0),
             move_tex: Default::default(),
             scroll_statics: [0; piney_desktop::SCROLL_STATICS],
             def_se: 0,

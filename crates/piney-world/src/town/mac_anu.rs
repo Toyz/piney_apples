@@ -308,7 +308,8 @@ mod tests {
             piney_data::volume::Volume::Inf,
             crate::camera::Cam { pos: eye, ..Default::default() },
         );
-        t.step(&MapView::new(&cams, &crate::systems::NO_SCREEN));
+        let mut rng = piney_data::dungeon::Rng::POWER_ON;
+        t.step(&MapView::new(&cams, &crate::systems::NO_SCREEN), &mut crate::systems::Carried { field_rand: &mut rng });
         let (m, o, w) = (Kind::Models, Kind::Objects, Kind::Water);
         let p = |k: Kind, piece: Piece| Drawn::Piece(k, piece);
         use Piece::{Anim, Clump, Model, Object};

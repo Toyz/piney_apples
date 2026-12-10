@@ -152,7 +152,7 @@ impl MapSystem for Leaves {
             tree.play.forward(&file);
             tree.objects = self.rooms.pose_with(true, &tree.play, &tree.root, None);
         }
-        let Some(rng) = cx.core.field_rand.as_mut() else { return };
+        let rng = &mut *cx.carried.field_rand;
         self.matrices = self
             .leaves
             .iter_mut()

@@ -6,7 +6,7 @@
 
 use piney_data::Result;
 
-use super::{BuildCx, Carried, CarriedMut, Hook, MapEvent, MapSystem, Others, Smoke, StepCx};
+use super::{BuildCx, Hook, MapEvent, MapSystem, Others, Smoke, StepCx, Taken, TakenMut};
 use crate::ee::{self, F, ONE, V4};
 use crate::field::ambient::{Env, statics, uint_float};
 
@@ -33,10 +33,10 @@ impl MapSystem for Steam {
         if hook != Hook::Draw {
             return;
         }
-        let Some(mut rng) = cx.core.field_rand else { return };
+        let rng = &mut *cx.carried.field_rand;
         let mut out = Vec::new();
         {
-            let env = Env::of(cx);
+            let env = Env::of(cx.core, cx.view);
             if self.sleep != 0 {
                 self.sleep -= 1;
                 return;
@@ -76,20 +76,19 @@ impl MapSystem for Steam {
             }
             self.sleep -= 1;
         }
-        cx.core.field_rand = Some(rng);
         cx.events.extend(out);
     }
 
     /// The statics as the last field left them, then `WORLD::Init`'s
     /// `DrawSteam(0)`: asleep 0, `step` 0.5, `num` 0.
-    fn take(&mut self, c: &Carried) {
+    fn take(&mut self, c: &Taken) {
         let Some(w) = c.field else { return };
         let w = &w[statics::STEAM..];
         let i = |k: usize| w[k] as i32;
         *self = Steam { life: i(0), sleep: 0, step: 0x3f00_0000, num: 0, pos: [w[4], w[5], w[6], w[7]] };
     }
 
-    fn put(&self, c: &mut CarriedMut) {
+    fn put(&self, c: &mut TakenMut) {
         let Some(w) = c.field.as_deref_mut() else { return };
         let [p0, p1, p2, p3] = self.pos;
         let words = [self.life as u32, self.sleep as u32, self.step, self.num as u32, p0, p1, p2, p3];

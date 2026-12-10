@@ -62,7 +62,8 @@ fn main() {
                     protect: false,
                     skip_init: false,
                 };
-                let f = FieldArea::with_world(&archive, volume, params, 2, 0, None).unwrap();
+                let mut rng = piney_data::dungeon::Rng::POWER_ON;
+                let f = FieldArea::with_world(&archive, volume, params, 2, 0, None, &mut rng).unwrap();
                 let objects = list(f.objects.iter().map(|o| {
                     format!(
                         "[{}, {}, {}, {}, {}, {}, {}]",

@@ -10,6 +10,7 @@ use std::io::BufRead;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
+use piney_data::dungeon::Rng;
 use piney_data::iso::Iso;
 use piney_data::statics::DrawPass;
 use piney_world::camera::{Cam, CamList};
@@ -24,8 +25,8 @@ use piney_world::systems::fireflies::Fireflies2;
 use piney_world::systems::scrolls::Scrolls;
 use piney_world::systems::sky::Sky;
 use piney_world::systems::statics::{StaticModels, StaticObjects};
+use piney_world::systems::{Carried, MapView, NO_SCREEN};
 use piney_world::systems::{Drawn, Kind, Piece, Request};
-use piney_world::systems::{MapView, NO_SCREEN};
 
 #[path = "common/kite_run.rs"]
 mod kite_run;
@@ -56,11 +57,13 @@ fn pass(p: DrawPass) -> u32 {
 const SLOTS: [[&str; 5]; 2] =
     [["CMP_se1_2cl2_1", "CMP_se1_2cl1_1", "CMP_se1_2wa1_1", "CMP_se1_2bg1_1", ""], ["CMP_se1_2bg1_2", "", "", "", ""]];
 
-/// The map `GO(1)` makes for `field`, `fieldrand` seeded `seed`.
-fn make(archive: &Arc<Archive>, volume: piney_data::volume::Volume, field: i32, seed: u32) -> StoryArea {
+/// The map `GO(1)` makes for `field`, `fieldrand` seeded `seed`, and
+/// `fieldrand` as its build left it.
+fn make(archive: &Arc<Archive>, volume: piney_data::volume::Volume, field: i32, seed: u32) -> (StoryArea, Rng) {
     let def = StoryMapDef::of(field, volume).unwrap();
     let save = piney_data::save::SaveData::default();
     let mut cc = piney_battle::rand::Genrand::default();
+    let mut rng = Rng::new(seed);
     let mut env = MapEnv {
         archive,
         volume,
@@ -70,14 +73,15 @@ fn make(archive: &Arc<Archive>, volume: piney_data::volume::Volume, field: i32, 
         server: 0,
         save: &save,
         event_start: [0, 0, 0, ee::ONE],
-        field_rand: piney_data::dungeon::Rng::new(seed),
+        field_rand: &mut rng,
         move_tex: [[0; 2]; piney_desktop::MOVE_TEX_ROWS],
         scroll_statics: [0; piney_desktop::SCROLL_STATICS],
         def_se: 0,
         kept: &mut None,
         cc: &mut cc,
     };
-    StoryArea::new(def, &mut env).unwrap()
+    let a = StoryArea::new(def, &mut env).unwrap();
+    (a, rng)
 }
 
 /// The block's light group's objects, by name, those the file has.
@@ -191,8 +195,10 @@ fn main() {
     let volume = iso.volume().unwrap();
     let archive = Arc::new(Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let (data, body) = (kite_run::data(&mut iso), kite_run::body(&archive));
+    // Each map with its own fieldrand, as each case seeds it.
     let mut area: Option<StoryArea> = None;
     let mut arena: Option<StoryArea> = None;
+    let (mut area_rng, mut arena_rng) = (Rng::POWER_ON, Rng::POWER_ON);
     let mut run: Option<KiteRun> = None;
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
@@ -202,23 +208,25 @@ fn main() {
         let v4 = |i: usize| -> V4 { [n(i), n(i + 1), n(i + 2), n(i + 3)] };
         match w.first().copied() {
             Some("new") => {
-                let a = make(&archive, volume, holy_ground::AREA, 0);
+                let (a, rng) = make(&archive, volume, holy_ground::AREA, 0);
+                area_rng = rng;
                 assert!(a.def == &HOLY_GROUND);
                 println!("{}", state(&a));
                 area = Some(a);
             }
             Some("block") => {
                 let a = area.as_mut().unwrap();
-                a.change_block(n(1) as i32, 1).unwrap();
+                a.change_block(n(1) as i32, 1, &mut area_rng).unwrap();
                 println!("{}", state(a));
             }
             Some("enter") => {
                 let a = area.as_mut().unwrap();
-                let Enter::Block(to) = a.enter(n(1) as i32, 1).unwrap() else { panic!("no door") };
+                let Enter::Block(to) = a.enter(n(1) as i32, 1, &mut area_rng).unwrap() else { panic!("no door") };
                 println!("{{\"to\": {to}, \"state\": {}}}", state(a));
             }
             Some("arena") => {
-                let a = make(&archive, volume, n(1) as i32, n(2));
+                let (a, rng) = make(&archive, volume, n(1) as i32, n(2));
+                arena_rng = rng;
                 assert_eq!(a.systems().get::<Fireflies2>().unwrap().fireflies.len(), FIREFLIES);
                 println!("{}", arena_state(&a));
                 arena = Some(a);
@@ -227,7 +235,7 @@ fn main() {
                 let a = arena.as_mut().unwrap();
                 let cams = CamList::default();
                 let v = MapView { player: [n(1), n(2), n(3), ee::ONE], ..MapView::new(&cams, &NO_SCREEN) };
-                a.step(&v, true, None);
+                a.step(&v, true, None, &mut Carried { field_rand: &mut arena_rng });
                 let mut last = false;
                 let mut out = Vec::new();
                 for (kind, piece, layer, _) in pieces(a) {
@@ -252,14 +260,10 @@ fn main() {
                 let models = a.systems().get::<StaticModels>();
                 let bob = list(models.into_iter().flat_map(|m| m.iter()).skip(6).take(3).map(|m| list(m.pos)));
                 let v = ee::vftoi12(a.systems().get::<Scrolls>().unwrap().before[0]);
-                println!(
-                    "{{\"pieces\": {}, \"bob\": {bob}, \"v\": {v}, \"seed\": {}}}",
-                    list(out),
-                    a.core.field_rand.map_or(0, |r| r.seed)
-                );
+                println!("{{\"pieces\": {}, \"bob\": {bob}, \"v\": {v}, \"seed\": {}}}", list(out), arena_rng.seed);
             }
             Some("arenaswitch") => {
-                arena.as_mut().unwrap().signal(piney_world::systems::Signal::SwitchLayer);
+                arena.as_mut().unwrap().signal(piney_world::systems::Signal::SwitchLayer, &mut arena_rng);
                 println!("{{}}");
             }
             Some("revroot") => {
@@ -277,7 +281,7 @@ fn main() {
                 let player = [n(5), n(6), n(7), ee::ONE];
                 let cams = CamList::new(volume, Cam { pos: eye, view: v4(9), rot: v4(13), ..Cam::default() });
                 let v = MapView { player, puppet_show: n(8) != 0, ..MapView::new(&cams, &NO_SCREEN) };
-                a.step(&v, true, None);
+                a.step(&v, true, None, &mut Carried { field_rand: &mut area_rng });
                 let sky = a.systems().get::<Sky>();
                 let objects = a.systems().get::<StaticObjects>();
                 let anim = a.systems().get::<Anim>();

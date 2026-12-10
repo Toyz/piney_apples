@@ -111,7 +111,7 @@ impl MapSystem for Bird {
             return;
         }
         let Some(h) = &mut self.hawk else { return };
-        self.matrix = h.step(&Env::of(cx));
+        self.matrix = h.step(&Env::of(cx.core, cx.view));
         cx.put(Kind::Bird, Piece::Clump(0));
     }
 

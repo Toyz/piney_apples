@@ -642,3 +642,40 @@ fn the_event_camera_and_tcam_outlive_the_scene() {
     assert_eq!((carry.event_cam.ctrl.vp_ctrl, carry.camera.mem_dirc_z), (5, 0x1234));
     assert_eq!(carry.camera.tcam.reset_dirc, 0x4000_0000);
 }
+
+/// `WORLD_MAN::EntryGimmick` in a dungeon (INF main 0x001a1f74-
+/// 0x001a2094) draws from the one `fieldrand`: `SetItemBox` (gcmn
+/// 0x005bec6c) and `EntryBreakObjectMain` (0x005bfe50) call the global
+/// `fieldrand__FUi`, so the entry control's first slice, which runs alone
+/// on [`Phase::Play`] 0, moves the stream the room's next frames go on
+/// from. The port had drawn them on a copy it threw away.
+#[test]
+fn a_dungeons_gimmicks_draw_from_fieldrand() {
+    use piney_world::area::{Scene, WorldMan};
+    let Some((mut iso, archive)) = disc() else { return };
+    let save = new_game(&mut iso);
+    let world = World::log_in(&mut iso, archive.clone(), save).unwrap();
+    let mut carry = world.leave();
+    let seed = 0x1234_5677;
+    carry.world_man = WorldMan {
+        dungeon_seed: [seed, seed ^ 0x55, seed ^ 0xaa],
+        field_type: 2,
+        level_max: 3,
+        room_max: 7,
+        hack: 2,
+        ..WorldMan::default()
+    };
+    let mut scene = Scene::init(piney_data::volume::Volume::Inf);
+    (scene.area, scene.field, scene.dungeon, scene.floor, scene.block) = (2, 0, 0, 0, 0);
+    carry.scene = scene;
+    let mut world =
+        World::enter(&mut iso, archive, carry, piney_world::Arrival::default()).map_err(|(e, _)| e).unwrap();
+    let mut pad = Pad::default();
+    while world.phase() != Phase::Play(0) {
+        step(&mut world, &mut pad, Raw::default());
+    }
+    let before = world.state().main.field_rand;
+    step(&mut world, &mut pad, Raw::default());
+    let after = world.state().main.field_rand;
+    assert!(after.count > before.count, "the gimmicks drew nothing from fieldrand ({before:?})");
+}

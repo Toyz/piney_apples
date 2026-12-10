@@ -112,22 +112,21 @@ impl MapSystem for Flicker {
         }
         let n = u32::from(self.pat_num).max(1);
         self.frames = [0; 7];
-        if let Some(rng) = &mut cx.core.field_rand {
-            for (k, g) in self.glows.iter_mut().enumerate() {
-                if g.wait == 0 {
-                    self.frames[k] = rng.below(n) & 0xffff;
-                    g.count = g.count.wrapping_sub(1);
-                    if g.count == 0 {
-                        g.wait = rng.below(100) + 30;
-                        g.count = rng.below(15) + 1;
-                    }
-                } else {
-                    g.wait -= 1;
-                    self.frames[k] = g.frame;
-                    g.frame += 1;
-                    if g.frame == u32::from(self.pat_num) {
-                        g.frame = 0;
-                    }
+        let rng = &mut *cx.carried.field_rand;
+        for (k, g) in self.glows.iter_mut().enumerate() {
+            if g.wait == 0 {
+                self.frames[k] = rng.below(n) & 0xffff;
+                g.count = g.count.wrapping_sub(1);
+                if g.count == 0 {
+                    g.wait = rng.below(100) + 30;
+                    g.count = rng.below(15) + 1;
+                }
+            } else {
+                g.wait -= 1;
+                self.frames[k] = g.frame;
+                g.frame += 1;
+                if g.frame == u32::from(self.pat_num) {
+                    g.frame = 0;
                 }
             }
         }

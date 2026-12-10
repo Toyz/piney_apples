@@ -33,7 +33,9 @@ use piney_world::systems::sky::{ClumpName, Sky, SkyLayer};
 use piney_world::systems::smoke::Smoke2d;
 use piney_world::systems::snow::Snow;
 use piney_world::systems::tobj::Tobj;
-use piney_world::systems::{BuildCx, Drawn, FieldCx, Kind, MapEvent, MapView, NO_SCREEN, Piece, Request, Systems};
+use piney_world::systems::{
+    BuildCx, Carried, Drawn, FieldCx, Kind, MapEvent, MapView, NO_SCREEN, Piece, Request, Systems,
+};
 
 fn hex(s: &str) -> u32 {
     u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
@@ -259,7 +261,7 @@ fn init_count(archive: &Arc<Archive>, volume: Volume, f: &FieldArea, seed: u32, 
         file: &f.bg,
         stem: "",
         crisis: false,
-        rng: Rng::new(seed),
+        rng: &mut Rng::new(seed),
         map: None,
         cc: None,
         field: Some(fcx),
@@ -277,6 +279,7 @@ fn main() {
     assert_eq!(Some(volume), std::env::args().nth(2).and_then(|n| Volume::from_number(n.parse().ok()?)));
     let archive = Arc::new(Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let mut st: Option<(FieldArea, Genrand, u32)> = None;
+    let mut rng = Rng::POWER_ON;
     for line in std::io::stdin().lock().lines() {
         let line = line.unwrap();
         let w: Vec<&str> = line.split_whitespace().collect();
@@ -296,11 +299,12 @@ fn main() {
                 };
                 let (hack, server) = (n(8), n(9) as i32);
                 let centre = [n(10), n(11), 0, ONE];
-                let mut f = FieldArea::with_world(&archive, volume, params, hack, server, Some(centre)).unwrap();
+                let mut f =
+                    FieldArea::with_world(&archive, volume, params, hack, server, Some(centre), &mut rng).unwrap();
                 f.take(&[0; piney_desktop::SCROLL_STATICS], &piney_desktop::FIELD_AMBIENT_POWER_ON);
                 let init = init_count(&archive, volume, &f, params.seed, hack, centre);
                 let hum = f.take_made().contains(&MapEvent::SeLoopStart);
-                let made = f.core.field_rand.map_or(0, |r| r.count);
+                let made = rng.count;
                 let answer = state_json(&f, init, made, hum);
                 st = Some((f, Genrand::default(), 0));
                 answer
@@ -324,7 +328,7 @@ fn main() {
                     count += 1;
                     piney_battle::rand::Rng::rand(cc)
                 };
-                let events = f.step(&v, true, Some(&mut counted));
+                let events = f.step(&v, true, Some(&mut counted), &mut Carried { field_rand: &mut rng });
                 *cc_count += count;
                 let draws = draws_json(f);
                 let calls: Vec<String> = events.iter().map(call_json).collect();
@@ -341,7 +345,7 @@ fn main() {
                     draws.join(","),
                     calls.join(","),
                     runners.join(","),
-                    f.core.field_rand.map_or(0, |r| r.count)
+                    rng.count
                 )
             }
             _ => format!("{{\"error\":\"{cmd}\"}}"),

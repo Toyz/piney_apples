@@ -41,7 +41,7 @@ impl MapSystem for Bob {
         if hook != Hook::Draw {
             return;
         }
-        let r = cx.core.field_rand.as_mut().map_or(0, |rng| ee::from_int(rng.below(self.def.rand) as i32));
+        let r = ee::from_int(cx.carried.field_rand.below(self.def.rand) as i32);
         if self.rising {
             self.z = ee::add(self.z, r);
             if !ee::le(self.z, self.def.top) {

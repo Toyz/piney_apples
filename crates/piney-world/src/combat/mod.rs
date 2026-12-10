@@ -315,13 +315,12 @@ pub struct SpellOut {
 
 /// What a dungeon hands the entry control's set-up: the objects kept from
 /// the room before (`g_entryList`), and, the first time in the dungeon,
-/// what `EntryGimmick`'s setters place with the dungeon's `fieldrand`.
+/// what `EntryGimmick`'s setters place (drawing from `fieldrand`).
 pub struct DungeonEntries {
     pub kept: Option<entry::KeptEntries>,
     /// The kept objects' actors, in the kept lists' order.
     pub actors: Vec<Option<Actor>>,
     pub gims: Option<entry::DungeonGims>,
-    pub rng: piney_data::dungeon::Rng,
     /// The dungeon type's breakables' rows (none in the lakes) and the
     /// built room's breakables' dummies
     /// ([`crate::dungeon::DungeonArea::breakables_here`]).
@@ -331,14 +330,13 @@ pub struct DungeonEntries {
 
 /// What a generated field hands the entry control's set-up for
 /// `WORLD_MAN::EntryGimmick`'s field setters (`WORLD::SetFood`,
-/// `SetMagicCircle`, `SetSpecialObj`, in that order), with the field's
-/// `fieldrand` as `Generate` left it: the objects and in-points
+/// `SetMagicCircle`, `SetSpecialObj`, in that order, each drawing from
+/// `fieldrand`): the objects and in-points
 /// ([`crate::field::area::FieldArea::field_gims`]), the map `SetMagicCircle`
 /// reads, `circleOfs`, `eventAreaNumber` and `fieldStartPos`.
 pub struct FieldEntries {
     pub gims: entry::FieldGims,
     pub map: std::rc::Rc<piney_data::field::Field>,
-    pub rng: piney_data::dungeon::Rng,
     pub circle_ofs: i32,
     pub event_area: i32,
     pub start: V4,
@@ -628,8 +626,6 @@ impl entry::Seam for Objects {
 /// is made in its task's first pass, after the whole of `ccEntryEventMng`.
 #[derive(Default)]
 pub struct Entered {
-    /// The field's `fieldrand` after its gimmicks.
-    pub field_rng: Option<piney_data::dungeon::Rng>,
     /// The code of the boss an `entry 7` started (one per event block).
     pub boss: Option<i32>,
 }
@@ -1127,6 +1123,7 @@ impl Combat {
         positions: &[entry::EvPos],
         dungeon: Option<DungeonEntries>,
         field: Option<FieldEntries>,
+        field_rand: &mut piney_data::dungeon::Rng,
         npc: &mut EnterNpc,
     ) -> Entered {
         if self.started {
@@ -1202,7 +1199,7 @@ impl Combat {
                 let made = self.ctrl.restore_kept(&mut cx, kept);
                 restored = made.into_iter().zip(d.actors).collect();
             }
-            let mut rng = d.rng;
+            let rng = &mut *field_rand;
             if let Some(mut g) = d.gims {
                 // What SetItemBox leaves in its entry, a story circle's w
                 // from Outbreak on.
@@ -1235,21 +1232,19 @@ impl Combat {
         // WORLD_MAN::EntryGimmick in a field: its foods (and a lake's
         // spring), its magic portals and enemies, the dungeon entrance's
         // swirls and the symbols, every time the field is entered.
-        let mut field_rng = None;
-        if let Some(mut f) = field {
-            entry::world_set_food(&mut self.ctrl, &mut cx, &mut seam, &f.gims, &mut f.rng);
+        if let Some(f) = field {
+            entry::world_set_food(&mut self.ctrl, &mut cx, &mut seam, &f.gims, field_rand);
             entry::world_set_magic_circle(
                 &mut self.ctrl,
                 &mut cx,
                 &mut seam,
                 &*f.map,
-                &mut f.rng,
+                field_rand,
                 f.circle_ofs,
                 f.event_area,
                 f.start,
             );
-            entry::world_set_special_obj(&mut self.ctrl, &mut cx, &mut seam, &f.gims, &mut f.rng);
-            field_rng = Some(f.rng);
+            entry::world_set_special_obj(&mut self.ctrl, &mut cx, &mut seam, &f.gims, field_rand);
         }
         // ccEntryEventMng (main 0x001b62e0): entry[] in its order
         // (0x001b6304-0x001b69a4), an enemy or object of type 5 or 6 through
@@ -1299,7 +1294,7 @@ impl Combat {
         for o in outs {
             self.shows.push(Show::Entry(o));
         }
-        Entered { field_rng, boss }
+        Entered { boss }
     }
 
     /// `EntryObject(ep)` outside the entry control's frame, the object's

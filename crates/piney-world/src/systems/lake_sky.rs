@@ -13,7 +13,7 @@ use std::rc::Rc;
 use glam::Mat4;
 use piney_data::Result;
 
-use super::{BuildCx, Carried, CarriedMut, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx};
+use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx, Taken, TakenMut};
 use crate::draw::Fogging;
 use crate::dungeon::Rooms;
 use crate::ee::{self, F, ONE};
@@ -120,11 +120,11 @@ impl MapSystem for LakeSky {
         })
     }
 
-    fn take(&mut self, c: &Carried) {
+    fn take(&mut self, c: &Taken) {
         self.v = c.statics[scroll_statics::DUNGEON_LAKE];
     }
 
-    fn put(&self, c: &mut CarriedMut) {
+    fn put(&self, c: &mut TakenMut) {
         c.statics[scroll_statics::DUNGEON_LAKE] = self.v;
     }
 }

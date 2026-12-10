@@ -11,7 +11,7 @@ use std::rc::Rc;
 use piney_data::Result;
 use piney_desktop::assets::SceneFile;
 
-use super::{BuildCx, Carried, CarriedMut, DrawCx, Hook, Kind, MapEvent, MapSystem, Others, Piece, Request, StepCx};
+use super::{BuildCx, DrawCx, Hook, Kind, MapEvent, MapSystem, Others, Piece, Request, StepCx, Taken, TakenMut};
 use crate::chara::pose::Play;
 use crate::ee::{self, F, ONE, V4};
 use crate::field::ambient::{Env, statics, uint_float};
@@ -203,7 +203,7 @@ impl Tobj {
         let server = cx.field.expect("a field's TOBJ").server;
         let mut tobj = None;
         if (0..=4).contains(&server) && cx.rng.below(100) >= 86 {
-            tobj = Some(Traveller::new(server as u32, &mut cx.rng));
+            tobj = Some(Traveller::new(server as u32, &mut *cx.rng));
             if matches!(server, 0 | 2) {
                 cx.made.push(MapEvent::SeLoopStart);
             }
@@ -293,11 +293,10 @@ impl MapSystem for Tobj {
         if hook != Hook::Draw || self.tobj.is_none() {
             return;
         }
-        let Some(mut rng) = cx.core.field_rand else { return };
+        let rng = &mut *cx.carried.field_rand;
         if let Some(t) = &mut self.tobj {
-            t.step(&Env::of(cx), &mut self.cloth, &mut rng);
+            t.step(&Env::of(cx.core, cx.view), &mut self.cloth, rng);
         }
-        cx.core.field_rand = Some(rng);
         let mut out = Vec::new();
         self.draw_tobj(&mut out);
         cx.events.extend(out);
@@ -340,13 +339,13 @@ impl MapSystem for Tobj {
         })
     }
 
-    fn take(&mut self, c: &Carried) {
+    fn take(&mut self, c: &Taken) {
         let Some(w) = c.field else { return };
         let w = &w[statics::CLOTH..];
         self.cloth = Cloth { u: w[0], v: w[1], shown: [w[2] as i32, w[3] as i32] };
     }
 
-    fn put(&self, c: &mut CarriedMut) {
+    fn put(&self, c: &mut TakenMut) {
         let Some(w) = c.field.as_deref_mut() else { return };
         let c = &self.cloth;
         w[statics::CLOTH..statics::CLOTH + 4].copy_from_slice(&[c.u, c.v, c.shown[0] as u32, c.shown[1] as u32]);

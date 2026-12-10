@@ -47,7 +47,7 @@ use crate::chara::pose::Play;
 use crate::draw::{self, Draw, OBJ_LAYER};
 use crate::ee::{self, F, ONE, V4};
 use crate::map::town::MinimapDef;
-use crate::systems::{BuildCx, Carried, CarriedMut, DrawCx, Drawn, Request, Step, SystemDef, Systems};
+use crate::systems::{BuildCx, Carried, DrawCx, Drawn, Request, Step, SystemDef, Systems, Taken, TakenMut};
 use crate::systems::{MapEvent, MapView};
 
 /// `vftoi12`'s 4096.
@@ -334,13 +334,12 @@ pub mod scroll_statics {
     }
 }
 
-/// What `WORLD_MAN::GO(0)` makes a town from: the disc, the save's crisis
-/// byte and `fieldrand`.
+/// What `WORLD_MAN::GO(0)` makes a town from: the disc and the save's
+/// crisis byte (its constructor draws `fieldrand` in place).
 pub struct TownEnv<'a> {
     pub archive: &'a Arc<Archive>,
     pub volume: Volume,
     pub crisis: bool,
-    pub rng: Rng,
 }
 
 /// What a Root Town is: its class, the discs that have it, its files
@@ -451,20 +450,22 @@ impl Town {
     /// The town `WORLD_MAN::GO(0)` builds for `game.town` `no`, `crisis` the
     /// save's crisis byte.
     pub fn open(archive: &Arc<Archive>, volume: Volume, no: i32, crisis: bool) -> Result<Town> {
-        Town::open_with(archive, volume, no, crisis, Rng::POWER_ON)
+        let mut rng = Rng::POWER_ON;
+        Town::open_with(archive, volume, no, crisis, &mut rng)
     }
 
     /// [`Town::open`] with `fieldrand` as the game has it (`rng`), which
-    /// the systems' draws take from.
-    pub fn open_with(archive: &Arc<Archive>, volume: Volume, no: i32, crisis: bool, rng: Rng) -> Result<Town> {
+    /// the constructors draw from in place (`GO(0)`'s town branch, OUT main
+    /// 0x001ab39c-0x001ab3f4, neither saves nor sets it).
+    pub fn open_with(archive: &Arc<Archive>, volume: Volume, no: i32, crisis: bool, rng: &mut Rng) -> Result<Town> {
         let def = TownDef::of(no, volume).ok_or_else(|| Error::NotFound(format!("town {no}: {volume:?} has none")))?;
-        Town::build(def, &TownEnv { archive, volume, crisis, rng })
+        Town::build(def, &TownEnv { archive, volume, crisis }, rng)
     }
 
     /// `def`'s constructor: its file, the light animation's lights at
     /// frame 1, the collision mesh (the disc's square root), the fog, and
-    /// its systems.
-    pub fn build(def: &'static TownDef, env: &TownEnv) -> Result<Town> {
+    /// its systems, which draw from `fieldrand` (`rng`).
+    pub fn build(def: &'static TownDef, env: &TownEnv, rng: &mut Rng) -> Result<Town> {
         let stem = def.crisis_file.filter(|_| env.crisis).unwrap_or(def.file);
         let mut core = AreaCore::read(env.archive, def.tables, stem, def.light_anim, def.lights, def.fog)?;
         // The towns' tables are Infection's on every disc; the collision
@@ -479,7 +480,7 @@ impl Town {
             file: &file,
             stem: def.file,
             crisis: env.crisis,
-            rng: env.rng,
+            rng,
             map: None,
             cc: None,
             field: None,
@@ -487,7 +488,6 @@ impl Town {
             rooms: None,
         };
         let systems = Systems::build(def.systems, &mut cx)?;
-        core.field_rand = def.systems.iter().any(SystemDef::field_rand).then_some(env.rng);
         let rows = systems.rows(&core.file);
         let start = def.start.unwrap_or(([0; 4], [0; 4]));
         Ok(Town { def, core, start, map: None, systems, frame: Vec::new(), rows, events: Vec::new() })
@@ -507,36 +507,23 @@ impl Town {
         &self.systems
     }
 
-    /// `fieldrand` as the draws leave it; None for a town none of whose
-    /// systems draws from it.
-    pub fn field_rand(&self) -> Option<Rng> {
-        self.core.field_rand
-    }
-
-    /// `fieldrand` set from outside (a gate menu's `SimGenerateCode`).
-    pub fn set_field_rand(&mut self, rng: Rng) {
-        if let Some(r) = &mut self.core.field_rand {
-            *r = rng;
-        }
-    }
-
     /// The scroll statics as the game holds them, into each system.
     pub fn take_statics(&mut self, s: &[u32; piney_desktop::SCROLL_STATICS]) {
-        self.systems.take(&Carried { statics: s, move_tex: None, field: None });
+        self.systems.take(&Taken { statics: s, move_tex: None, field: None });
     }
 
     /// Each system's scroll statics written back.
     pub fn put_statics(&self, s: &mut [u32; piney_desktop::SCROLL_STATICS]) {
-        self.systems.put(&mut CarriedMut { statics: s, move_tex: None, field: None });
+        self.systems.put(&mut TakenMut { statics: s, move_tex: None, field: None });
     }
 
     /// The town's `Draw` for this frame: its def's steps in order.
-    pub fn step(&mut self, v: &MapView) {
+    pub fn step(&mut self, v: &MapView, carried: &mut Carried) {
         self.frame.clear();
         // The group as this frame's characters see it: they draw (49, 50,
         // 64) before the town (96) steps its objects' anms.
         self.systems.object_lights(&mut self.core.lights.objects);
-        self.systems.run(self.def.order, &mut self.core, v, &mut self.frame, &mut self.events);
+        self.systems.run(self.def.order, &mut self.core, carried, v, &mut self.frame, &mut self.events);
         self.rows = self.systems.rows(&self.core.file);
     }
 
@@ -585,18 +572,15 @@ impl AreaMap for Town {
         self.def.clear
     }
 
-    /// `fieldrand` as the draws leave it, and the scroll statics.
+    /// The scroll statics.
     fn put(&self, out: &mut piney_desktop::SaveState) {
-        if let Some(r) = self.field_rand() {
-            out.main.field_rand = r;
-        }
         self.put_statics(&mut out.main.scroll_statics);
     }
 
     /// `ROOTTOWN0n::Draw`: its def's steps, its pieces painted, its
     /// `ccEff`s and what its steps started handed back.
     fn disp(&mut self, cx: &mut Disp) {
-        self.step(&MapView::of(cx.camera, cx.player, cx.odd));
+        self.step(&MapView::of(cx.camera, cx.player, cx.odd), &mut cx.carried);
         for r in self.requests() {
             crate::systems::paint(cx.layers, cx.to_screen, &r, &mut cx.sprites);
         }

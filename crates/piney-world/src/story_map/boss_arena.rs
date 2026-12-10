@@ -279,7 +279,7 @@ impl MapSystem for Bobbing {
         }
         let Some(models) = others.get_mut::<StaticModels>() else { return };
         for (k, sw) in self.sw.iter_mut().enumerate() {
-            let r = cx.core.field_rand.as_mut().map_or(0, |rng| ee::from_int(rng.below(5) as i32));
+            let r = ee::from_int(cx.carried.field_rand.below(5) as i32);
             let Some(m) = models.model_mut(BOBBING + k) else { continue };
             let z = &mut m.pos[2];
             if *sw == 0 {
@@ -377,12 +377,11 @@ impl LastStage {
 mod tests {
     use super::*;
     use crate::ee::ONE;
-    use crate::story_map::StoryArea;
     use crate::story_map::tests::made;
     use crate::systems::MapView;
     use crate::systems::fireflies::Fireflies2;
     use crate::systems::scrolls::Scrolls;
-    use crate::systems::{Carried, Drawn};
+    use crate::systems::{Drawn, Taken};
 
     /// Skeith's arena: the stage's models, the floor's collision, the
     /// start at the centre, the lights.
@@ -401,7 +400,7 @@ mod tests {
         assert_eq!(a.systems().get::<Fireflies2>().unwrap().fireflies.len(), FIREFLIES);
     }
 
-    fn kinds(a: &mut StoryArea) -> Vec<Kind> {
+    fn kinds(a: &mut crate::story_map::tests::Made) -> Vec<Kind> {
         let cams = crate::camera::CamList::default();
         let v = MapView { player: [0, 0, 0, ONE], ..MapView::new(&cams, &crate::systems::NO_SCREEN) };
         a.step(&v, true, None);
@@ -432,7 +431,7 @@ mod tests {
         let mut a = made(&archive, Volume::Inf, &ARENA_1, 1, 0);
         let mut s = [0; piney_desktop::SCROLL_STATICS];
         s[crate::town::scroll_statics::ARENA_BG] = 0x3e80_0000;
-        a.take(&Carried { statics: &s, move_tex: None, field: None });
+        a.take(&Taken { statics: &s, move_tex: None, field: None });
         assert_eq!(a.systems().get::<Scrolls>().unwrap().v[0], 0x3e80_0000);
         let cams = crate::camera::CamList::default();
         a.step(&MapView::new(&cams, &crate::systems::NO_SCREEN), true, None);

@@ -95,7 +95,7 @@ impl MapSystem for Haze {
     fn step(&mut self, hook: Hook, cx: &mut StepCx, _: &mut Others) {
         match hook {
             Hook::Draw => {
-                self.matrix = self.stand(&Env::of(cx), cx.view.draw_turn());
+                self.matrix = self.stand(&Env::of(cx.core, cx.view), cx.view.draw_turn());
                 if let Some((file, play, _)) = &mut self.made {
                     play.forward(file);
                 }

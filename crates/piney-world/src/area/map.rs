@@ -26,7 +26,7 @@ use crate::ee::{self, F, ONE, V4};
 use crate::map::{Entries, MapState};
 use crate::sprite::EffSprite;
 use crate::story_map::StoryRequest;
-use crate::systems::{MapEvent, Report, Signal};
+use crate::systems::{Carried, MapEvent, Report, Signal};
 
 /// `ChangeScene` or `ChangeArea` as an area's own way out asks it
 /// (`WORLD_MAN::Enter`, `GoField`).
@@ -52,6 +52,8 @@ pub struct Disp<'a> {
     pub awake: bool,
     /// The game's `ccRand`, for a `Draw` that draws from it.
     pub cc: &'a mut dyn piney_battle::rand::Rng,
+    /// What outlives the scene that the `Draw` steps in place.
+    pub carried: Carried<'a>,
     /// The save (the area bans `MoveDoor`'s `SetDoor` reads).
     pub save: &'a SaveData,
     /// `ccCheckActiveObject()`, and its `(floor, block)` form.
@@ -79,6 +81,8 @@ pub struct EnterCx<'a> {
     /// write.
     pub world_man: &'a mut WorldMan,
     pub cc: &'a mut dyn piney_battle::rand::Rng,
+    /// `fieldrand`, which a dungeon's `SetRoom` draws from.
+    pub field_rand: &'a mut piney_data::dungeon::Rng,
 }
 
 /// The minimap's frame (`WORLD::DrawMiniMap`, `DUNGEON::MakeMiniMap` and
@@ -226,7 +230,7 @@ pub trait AreaMap: Any {
     fn keep_entries(&mut self, _kept: piney_battle::entry::KeptEntries, _actors: Vec<Option<crate::combat::Actor>>) {}
 
     /// The battle's call on the map, and what the map tells the battle.
-    fn signal(&mut self, _s: Signal) {}
+    fn signal(&mut self, _s: Signal, _field_rand: &mut piney_data::dungeon::Rng) {}
     fn report(&self) -> Report {
         Report::default()
     }

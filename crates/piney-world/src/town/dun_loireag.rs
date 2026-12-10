@@ -222,7 +222,6 @@ mod tests {
         assert_eq!(t.core.lights.lights.len(), 6);
         assert_eq!(t.def.clear, Some(BG_COLOR));
         assert!(!t.core.hits.models.is_empty());
-        assert!(t.core.field_rand.is_some(), "the clouds draw from fieldrand");
     }
 
     /// The first `Draw` makes the 25 clouds about the player, and every
@@ -235,7 +234,11 @@ mod tests {
         let player = [0, ee::k(3500.0), 0, ONE];
         let eye = crate::camera::Cam { pos: [0, ee::k(2600.0), ee::k(400.0), ONE], ..Default::default() };
         let cams = crate::camera::CamList::new(Volume::Inf, eye);
-        t.step(&MapView { player, ..MapView::new(&cams, &crate::systems::NO_SCREEN) });
+        let mut rng = piney_data::dungeon::Rng::POWER_ON;
+        t.step(
+            &MapView { player, ..MapView::new(&cams, &crate::systems::NO_SCREEN) },
+            &mut crate::systems::Carried { field_rand: &mut rng },
+        );
         let (w, sky) = (Kind::Water, Kind::Sky);
         let p = |k: Kind, piece: Piece| Drawn::Piece(k, piece);
         assert_eq!(

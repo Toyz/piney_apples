@@ -213,7 +213,7 @@ impl Snow {
             SnowDef::Flakes { .. } => (0, 0, [""; 4]),
         };
         let file = w.file(cx.volume);
-        let flakes = (0..count).map(|_| Flake::new(kind, file, effs, &env, &mut cx.rng)).collect();
+        let flakes = (0..count).map(|_| Flake::new(kind, file, effs, &env, &mut *cx.rng)).collect();
         Ok(Snow { weather: w, flakes, started: false, drawn: Vec::new() })
     }
 
@@ -238,25 +238,24 @@ impl MapSystem for Snow {
     /// sysLayer where it snows. `Draw`: `DrawSnow` on the effects' layer,
     /// or the embers.
     fn step(&mut self, hook: Hook, cx: &mut StepCx, _: &mut Others) {
-        let Some(mut rng) = cx.core.field_rand else { return };
+        let rng = &mut *cx.carried.field_rand;
         let from = self.drawn.len();
         let embers = self.flakes.first().is_some_and(|f| f.kind == 2);
         {
-            let env = Env::of(cx);
+            let env = Env::of(cx.core, cx.view);
             match hook {
                 Hook::Start => {
                     self.drawn.clear();
                     if !std::mem::replace(&mut self.started, true) && self.snows() {
                         for _ in 0..10 {
-                            self.fall(0, &env, &mut rng);
+                            self.fall(0, &env, rng);
                         }
                     }
                 }
-                Hook::Draw if embers || self.snows() => self.fall(3, &env, &mut rng),
+                Hook::Draw if embers || self.snows() => self.fall(3, &env, rng),
                 _ => return,
             }
         }
-        cx.core.field_rand = Some(rng);
         let from = if hook == Hook::Start { 0 } else { from };
         (from..self.drawn.len()).for_each(|k| cx.put(Kind::Snow, Piece::Item(k)));
     }

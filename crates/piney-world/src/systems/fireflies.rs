@@ -69,7 +69,7 @@ impl Fireflies2 {
                         return Err(Error::NotFound(format!("{}: {marker}", file.stem)));
                     }
                     let (at, _) = Position::Dummy(marker).bits(c, sc);
-                    fireflies.push(Firefly::arena(&mut cx.rng, at));
+                    fireflies.push(Firefly::arena(&mut *cx.rng, at));
                 }
             }
             // WORLD::Generate's: SetDirc of three (fieldrand(2000) - 1000)
@@ -80,7 +80,7 @@ impl Fireflies2 {
                 rains = f.weather.rains();
                 let ground = Ground::Field(&area.field);
                 let start = area.start_pos();
-                let rng = &mut cx.rng;
+                let rng = &mut *cx.rng;
                 let d = |rng: &mut piney_data::dungeon::Rng| {
                     ee::div(ee::from_int(rng.below(2000) as i32 - 1000), 0x447a_0000)
                 };
@@ -107,25 +107,24 @@ impl MapSystem for Fireflies2 {
         if hook != Hook::Draw || self.rains {
             return;
         }
-        let Some(mut rng) = cx.core.field_rand else { return };
+        let rng = &mut *cx.carried.field_rand;
         let mut drawn: Vec<FireflyDraw> = Vec::new();
         {
-            let env = Env::of(cx);
+            let env = Env::of(cx.core, cx.view);
             let fly = env.fly();
             for f in &mut self.fireflies {
                 match self.def.made {
                     Firefly2Made::Markers(_) => {
                         f.draw_in(&fly, &mut drawn);
-                        f.step_in(&fly, &mut rng);
+                        f.step_in(&fly, rng);
                     }
                     Firefly2Made::Roam => {
-                        f.step_in(&fly, &mut rng);
+                        f.step_in(&fly, rng);
                         f.draw_in(&fly, &mut drawn);
                     }
                 }
             }
         }
-        cx.core.field_rand = Some(rng);
         drawn.into_iter().for_each(|d| cx.put(Kind::Firefly2, Piece::Fly(d)));
     }
 
@@ -180,7 +179,7 @@ impl Fireflies {
         if let (Made::Generate, Some(area), true) = (def.made, f.field, night) {
             let bounds = [0x473b_8000, 0x473b_8000];
             for _ in 0..def.count {
-                fireflies.push(FieldFirefly::new(w.hacked(), bounds, Ground::Field(&area.field), &mut cx.rng));
+                fireflies.push(FieldFirefly::new(w.hacked(), bounds, Ground::Field(&area.field), &mut *cx.rng));
             }
         }
         let (field, spark) = (f.def.field, f.def.spark);
@@ -200,18 +199,17 @@ impl MapSystem for Fireflies {
         if self.fireflies.is_empty() {
             return;
         }
-        let Some(mut rng) = cx.core.field_rand else { return };
+        let rng = &mut *cx.carried.field_rand;
         self.drawn.clear();
         {
-            let env = Env::of(cx);
+            let env = Env::of(cx.core, cx.view);
             for f in &mut self.fireflies {
                 if step {
-                    f.step(&env, self.field, &mut rng);
+                    f.step(&env, self.field, rng);
                 }
-                f.draw(&env, self.spark, &mut rng, &mut self.drawn);
+                f.draw(&env, self.spark, rng, &mut self.drawn);
             }
         }
-        cx.core.field_rand = Some(rng);
         (0..self.drawn.len()).for_each(|k| cx.put(Kind::Fireflies, Piece::Item(k)));
     }
 

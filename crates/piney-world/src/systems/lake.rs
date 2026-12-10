@@ -16,7 +16,7 @@ use piney_data::Result;
 use piney_desktop::assets::SceneFile;
 
 use super::haze::{sample, sampled};
-use super::{BuildCx, Carried, CarriedMut, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx};
+use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx, Taken, TakenMut};
 use crate::chara::pose::Play;
 use crate::ee::{self, F, ONE, V4};
 use crate::field::ambient::Env;
@@ -108,7 +108,7 @@ impl MapSystem for Lake {
         match hook {
             Hook::Draw => {
                 self.shown = [ee::vftoi12(self.uv[0]), ee::vftoi12(self.uv[1])];
-                let env = Env::of(cx);
+                let env = Env::of(cx.core, cx.view);
                 w.at = env.p2w(env.w2p(w.at));
                 self.matrix = [[ONE, 0, 0, 0], [0, ONE, 0, 0], [0, 0, ONE, 0], w.at];
                 self.matrix[3][3] = ONE;
@@ -145,11 +145,11 @@ impl MapSystem for Lake {
         })
     }
 
-    fn take(&mut self, c: &Carried) {
+    fn take(&mut self, c: &Taken) {
         scroll_statics::take(&mut self.uv, c.statics, scroll_statics::WORLD_LAKE);
     }
 
-    fn put(&self, c: &mut CarriedMut) {
+    fn put(&self, c: &mut TakenMut) {
         scroll_statics::put(&self.uv, c.statics, scroll_statics::WORLD_LAKE);
     }
 }

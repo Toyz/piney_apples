@@ -114,7 +114,7 @@ impl MapSystem for LensFlare {
             }
             FlareDraw::Own => (!v.puppet_show).then(|| lensflare::points(self.sun, v.cams)),
             FlareDraw::Field => {
-                let env = Env::of(cx);
+                let env = Env::of(cx.core, cx.view);
                 let a = v.cams.active();
                 check_camera_deg(a.pos, a.pos, a.view, lensflare::VIEW_DEG, &env).then(|| {
                     let sun = env.p2w(self.sun);

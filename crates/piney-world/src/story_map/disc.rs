@@ -412,7 +412,7 @@ impl Rocks {
         };
         for _ in 0..FLOAT_ROCKS {
             let mut r = FloatRock::default();
-            set_float_rock_param(&mut r, &mut grid, field, &mut cx.rng, cc);
+            set_float_rock_param(&mut r, &mut grid, field, &mut *cx.rng, cc);
             r.rock = cx.rng.below(ROCKS.len() as u32) as usize;
             rocks.push(r);
         }
@@ -445,9 +445,7 @@ impl Rocks {
             let (x, y) = (r.x as usize, r.y as usize);
             self.grid[x][y] = 0;
             let mut r = self.rocks[k];
-            if let Some(rng) = &mut cx.core.field_rand {
-                set_float_rock_param(&mut r, &mut self.grid, self.field, rng, cc);
-            }
+            set_float_rock_param(&mut r, &mut self.grid, self.field, cx.carried.field_rand, cc);
             self.rocks[k] = r;
         }
     }
@@ -790,21 +788,21 @@ mod tests {
     /// from where the last disc field left it.
     #[test]
     fn the_discs_scroll_is_the_executables() {
-        use crate::systems::Carried;
+        use crate::systems::Taken;
         use crate::systems::scrolls::Scrolls;
         let Some(archive) = crate::town::tests::archive_of("mutation") else { return };
         let cams = crate::camera::CamList::default();
         let v = MapView::new(&cams, &crate::systems::NO_SCREEN);
         let mut s = [0; piney_desktop::SCROLL_STATICS];
         let mut a = made(&archive, Volume::Mut, &DISC_9, 0, 0);
-        a.take(&Carried { statics: &s, move_tex: None, field: None });
+        a.take(&Taken { statics: &s, move_tex: None, field: None });
         a.step(&v, true, None);
         let first = a.systems().get::<Scrolls>().unwrap().v[0];
         assert_eq!(first, ee::sub(ONE, 0x3b44_9ba6));
         a.put(&mut s, &mut [[0; 2]; piney_desktop::MOVE_TEX_ROWS]);
         assert_eq!((s[statics::DISC_BG], s[statics::DISC_BG_FIRST]), (first, 1));
         let mut b = made(&archive, Volume::Mut, &DISC_10, 0, 0);
-        b.take(&Carried { statics: &s, move_tex: None, field: None });
+        b.take(&Taken { statics: &s, move_tex: None, field: None });
         b.step(&v, true, None);
         assert_eq!(b.systems().get::<Scrolls>().unwrap().v[0], ee::sub(first, 0x3b44_9ba6));
     }

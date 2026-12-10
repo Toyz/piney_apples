@@ -10,7 +10,7 @@ use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 
 use super::scrolls::Wrap;
-use super::{BuildCx, Carried, CarriedMut, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx};
+use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx, Taken, TakenMut};
 use crate::chara::pose::Play;
 use crate::draw::{self, OBJ_LAYER};
 use crate::ee::{self, F, ONE, V4};
@@ -142,11 +142,11 @@ impl MapSystem for Water {
         })
     }
 
-    fn take(&mut self, c: &Carried) {
+    fn take(&mut self, c: &Taken) {
         self.u = c.statics[self.def.slot];
     }
 
-    fn put(&self, c: &mut CarriedMut) {
+    fn put(&self, c: &mut TakenMut) {
         c.statics[self.def.slot] = self.u;
     }
 }

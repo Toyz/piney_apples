@@ -89,6 +89,7 @@ fn main() {
     let mut tmap: Option<town::TownMap> = None;
     let mut fmap: Option<field::FieldMap> = None;
     let mut darea: Option<DungeonArea> = None;
+    let mut drng = piney_data::dungeon::Rng::POWER_ON;
     // The executable's statics, the maps' pulses among them: from the
     // probe's start, never reset, as the game's from power-on.
     let mut statics = [0; piney_desktop::SCROLL_STATICS];
@@ -142,7 +143,7 @@ fn main() {
                     protect: false,
                     skip_init: false,
                 };
-                let a = FieldArea::new(&archive, params).unwrap();
+                let a = FieldArea::new(&archive, params, &mut drng).unwrap();
                 let m = field::FieldMap::new(&archive, volume, &a.field, &a.core.file).unwrap();
                 let two = list(
                     m.fobj2.iter().map(|o| list([o.kind, o.idx as u32, o.mx as u32, o.my as u32, o.wp[0], o.wp[1]])),
@@ -223,7 +224,8 @@ fn main() {
                 scene.block = 0;
                 scene.server = d(11) as i32;
                 let mut a =
-                    DungeonArea::new_banned(&archive, volume, &wm, &scene, piney_world::dungeon::NO_BANS).unwrap();
+                    DungeonArea::new_banned(&archive, volume, &wm, &scene, piney_world::dungeon::NO_BANS, &mut drng)
+                        .unwrap();
                 let edit = if a.event != 0 { a.tables.edit(a.event, scene.dungeon) } else { None };
                 let floors = dungeon::floors_of(&a, edit);
                 let file = a.rooms.file.clone();
@@ -249,7 +251,7 @@ fn main() {
             "droom" => {
                 let a = darea.as_mut().unwrap();
                 let (f, i) = (n(1) as usize, n(2) as usize);
-                a.set_room(f, i);
+                a.set_room(f, i, &mut drng);
                 let mut m = a.map.take().unwrap();
                 let new = m.make_mini_map(&mut a.core.hits, f, i);
                 if new {
@@ -320,11 +322,11 @@ fn main() {
                 let a = darea.as_mut().unwrap();
                 a.level = n(1) as usize;
                 // No foes here: every room clear.
-                let done = dungeon::show_map_step(a, [n(2), n(3), 0, ONE], &|_, _| true);
+                let done = dungeon::show_map_step(a, [n(2), n(3), 0, ONE], &|_, _| true, &mut drng);
                 println!("[{}, {}]", u8::from(done), list(a.room_at.map_or([-1, -1], |(f, i)| [f as i32, i as i32])));
             }
             "dset" => {
-                darea.as_mut().unwrap().set_room(n(1) as usize, n(2) as usize);
+                darea.as_mut().unwrap().set_room(n(1) as usize, n(2) as usize, &mut drng);
                 println!("null");
             }
             "dsquares" => {

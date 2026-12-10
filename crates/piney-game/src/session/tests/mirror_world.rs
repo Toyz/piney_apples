@@ -366,7 +366,7 @@ fn gate_to_66(s: &mut Session, tables: &piney_data::area::AreaTables) -> (piney_
         {
             assert!(!m.systems().get::<Clouds>().unwrap().started, "the map drew before the first look");
             let v = &m.systems().get::<Scrolls>().unwrap().v;
-            return (m.core.field_rand.expect("the sky draws from fieldrand"), [v[0], v[1]]);
+            return (a.world().state().main.field_rand, [v[0], v[1]]);
         }
     }
     panic!("no Mirror World: {}", Mode::title(s));

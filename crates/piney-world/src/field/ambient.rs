@@ -10,10 +10,11 @@
 
 use piney_data::dungeon::Rng;
 
+use crate::area::AreaCore;
 use crate::ee::{self, F, ONE, V4};
 use crate::field::area::{p2w, w2p};
 use crate::sprite::{EffSprite, EffState};
-use crate::systems::{FieldStatics, StepCx};
+use crate::systems::{FieldStatics, MapView};
 
 /// `GetWeather()` of `WORLD_MAN` (main 0x0019f190): the weather of field
 /// type `ty` with background row `b`, as the type's def gives it
@@ -135,8 +136,8 @@ impl Spot<'_> {
 impl<'a> Env<'a> {
     /// A frame's, at the system's call: the camera list's answers then,
     /// and of the area its centre (`WORLD.ofs`), its heights and its bounds.
-    pub fn of(cx: &'a StepCx) -> Env<'a> {
-        let (hits, v) = (&cx.core.hits, cx.view);
+    pub fn of(core: &'a AreaCore, v: &MapView) -> Env<'a> {
+        let hits = &core.hits;
         let [x, y] = hits.center;
         Env {
             volume: hits.volume,

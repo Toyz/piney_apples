@@ -32,8 +32,8 @@ use crate::field::def::FieldDef;
 use crate::hit::{HitModel, Hits};
 use crate::sprite::EffSprite;
 use crate::systems::{
-    BuildCx, Carried, CarriedMut, DrawCx, Drawn, FieldCx, FieldStatics, MapEvent, MapView, Request, Statics, Systems,
-    paint,
+    BuildCx, Carried, DrawCx, Drawn, FieldCx, FieldStatics, MapEvent, MapView, Request, Statics, Systems, Taken,
+    TakenMut, paint,
 };
 use crate::town::TownLights;
 
@@ -144,7 +144,7 @@ impl FieldArea {
     /// statics, and the drawing's.
     pub fn take(&mut self, statics: &Statics, field: &FieldStatics) {
         self.statics = *field;
-        let carried = Carried { statics, move_tex: None, field: Some(&self.statics) };
+        let carried = Taken { statics, move_tex: None, field: Some(&self.statics) };
         self.systems.take(&carried);
     }
 
@@ -152,7 +152,7 @@ impl FieldArea {
     /// field.
     pub fn put(&self, statics: &mut Statics) -> FieldStatics {
         let mut field = self.statics;
-        self.systems.put(&mut CarriedMut { statics, move_tex: None, field: Some(&mut field) });
+        self.systems.put(&mut TakenMut { statics, move_tex: None, field: Some(&mut field) });
         field
     }
 
@@ -245,8 +245,8 @@ fn fade(d: F, near: F, far: F, len: F) -> F {
 
 impl FieldArea {
     /// [`FieldArea::with_world`] on server 0, not hacked.
-    pub fn new(archive: &Arc<Archive>, params: field::Params) -> Result<FieldArea> {
-        FieldArea::with_world(archive, Volume::Inf, params, 2, 0, None)
+    pub fn new(archive: &Arc<Archive>, params: field::Params, field_rand: &mut Rng) -> Result<FieldArea> {
+        FieldArea::with_world(archive, Volume::Inf, params, 2, 0, None, field_rand)
     }
 
     /// `WORLD::WORLD`, `Init` and `Generate` for `params` (a story area's
@@ -254,7 +254,9 @@ impl FieldArea {
     /// field type's systems. `hack` is `WORLD_MAN` +0xf0 (`SetHackFlag`),
     /// `server` `ccGame.server`; `centre` is `WORLD_MAN`'s centre as `Init`
     /// finds it (the last area's), the start when None: the flakes are
-    /// wrapped about the player on the first frame either way.
+    /// wrapped about the player on the first frame either way. `fieldrand`
+    /// is left as `Generate` leaves it.
+    #[allow(clippy::too_many_arguments)]
     pub fn with_world(
         archive: &Arc<Archive>,
         volume: Volume,
@@ -262,6 +264,7 @@ impl FieldArea {
         hack: u32,
         server: i32,
         centre: Option<V4>,
+        field_rand: &mut Rng,
     ) -> Result<FieldArea> {
         let ft = params.field_type;
         let def = FieldDef::of(ft)
@@ -422,7 +425,7 @@ impl FieldArea {
             ..Hits::default()
         };
         let start = [field.start_pos[0], field.start_pos[1], field.start_pos[2], ONE];
-        let core = AreaCore { file, hits, lights, field_rand: None, start, written: Vec::new() };
+        let core = AreaCore { file, hits, lights, start, written: Vec::new() };
         let mut area = FieldArea {
             def,
             core,
@@ -453,7 +456,8 @@ impl FieldArea {
         // layout's draws), DrawBG's, then Generate's after SetStartPos from
         // the layout's.
         let bg_systems = if area.scene.background.hacked { def.hacked } else { def.plain };
-        let (systems, made, rng) = {
+        *field_rand = Rng::new(params.seed);
+        let (systems, made) = {
             let fcx = FieldCx { def, weather, server, field: Some(&area), centre: centre.unwrap_or(start) };
             let mut cx = BuildCx {
                 archive,
@@ -462,7 +466,7 @@ impl FieldArea {
                 file: &area.bg,
                 stem: "",
                 crisis: false,
-                rng: Rng::new(params.seed),
+                rng: &mut *field_rand,
                 map: None,
                 cc: None,
                 field: Some(fcx),
@@ -471,13 +475,12 @@ impl FieldArea {
             };
             let mut systems = Systems::build(def.init, &mut cx)?;
             systems.extend(bg_systems, &mut cx)?;
-            cx.rng = area.field.rng;
+            *cx.rng = area.field.rng;
             systems.extend(def.generate, &mut cx)?;
-            (systems, cx.made, cx.rng)
+            (systems, cx.made)
         };
         area.systems = systems;
         area.made = made;
-        area.core.field_rand = Some(rng);
         // SetDungeonEnter: FOBJECT2::HitEnable at the entrance's own place.
         if let Some(k) = area.objects.iter().position(|o| o.kind == Kind::Entrance) {
             let wp = area.objects[k].wp;
@@ -823,14 +826,20 @@ impl FieldArea {
     /// background for the frame (after the objects, the ground and the
     /// water), in the def's order: awake, its steps; asleep, the last
     /// frame's pieces again ([`FieldDef::asleep`]).
-    pub fn step(&mut self, v: &MapView, awake: bool, cc: Option<&mut dyn piney_battle::rand::Rng>) -> Vec<MapEvent> {
+    pub fn step(
+        &mut self,
+        v: &MapView,
+        awake: bool,
+        cc: Option<&mut dyn piney_battle::rand::Rng>,
+        carried: &mut Carried,
+    ) -> Vec<MapEvent> {
         let mut events = Vec::new();
         if awake {
             self.frame.clear();
-            self.systems.run_rand(self.def.order, &mut self.core, v, &mut self.frame, &mut events, cc);
+            self.systems.run_rand(self.def.order, &mut self.core, carried, v, &mut self.frame, &mut events, cc);
         } else {
             let mut kept = Vec::new();
-            self.systems.run(self.def.asleep, &mut self.core, v, &mut kept, &mut events);
+            self.systems.run(self.def.asleep, &mut self.core, carried, v, &mut kept, &mut events);
         }
         events
     }
@@ -1008,7 +1017,7 @@ impl crate::area::AreaMap for FieldArea {
         let v = MapView::of(cx.camera, cx.player, cx.odd);
         self.draw(cx.layers, cx.to_screen, v.player, v.eye(), cx.awake);
         cx.events.extend(self.take_made());
-        let events = self.step(&v, cx.awake, Some(&mut *cx.cc));
+        let events = self.step(&v, cx.awake, Some(&mut *cx.cc), &mut cx.carried);
         cx.events.extend(events);
         cx.sprites.extend(self.paint(cx.layers, cx.to_screen));
     }
@@ -1032,7 +1041,6 @@ impl crate::area::AreaMap for FieldArea {
         let field = crate::combat::FieldEntries {
             gims: self.field_gims(scene.field),
             map: self.field.clone(),
-            rng: self.core.field_rand.expect("a field's fieldrand"),
             circle_ofs: wm.circle_ofs,
             event_area: scene.field,
             start: self.start_pos(),
@@ -1157,7 +1165,8 @@ mod tests {
             protect: false,
             skip_init: false,
         };
-        FieldArea::new(archive, params).unwrap()
+        let mut rng = Rng::POWER_ON;
+        FieldArea::new(archive, params, &mut rng).unwrap()
     }
 
     /// Issue #38: each field object owns its `ccModelHit`s (`ccObj::Init`
@@ -1213,7 +1222,8 @@ mod tests {
             protect: false,
             skip_init: false,
         };
-        let mut f = FieldArea::with_world(&archive, Volume::Inf, params, 2, 0, None).unwrap();
+        let mut rng = Rng::POWER_ON;
+        let mut f = FieldArea::with_world(&archive, Volume::Inf, params, 2, 0, None, &mut rng).unwrap();
         assert_eq!(f.systems().get::<Tobj>().and_then(|t| t.tobj.as_ref()).map(|t| t.server), Some(0));
         assert_eq!(f.take_made(), [MapEvent::SeLoopStart]);
         f.take(&[0; piney_desktop::SCROLL_STATICS], &BOOT_STATICS);
@@ -1224,7 +1234,7 @@ mod tests {
         let cams = crate::camera::CamList::new(Volume::Inf, crate::camera::Cam { pos: player, ..Default::default() });
         for i in 0..120 {
             let v = MapView { player, odd: i & 1 != 0, ..MapView::new(&cams, &crate::systems::NO_SCREEN) };
-            let events = f.step(&v, true, Some(&mut cc));
+            let events = f.step(&v, true, Some(&mut cc), &mut Carried { field_rand: &mut rng });
             let hums: Vec<F> =
                 events.iter().filter_map(|e| if let MapEvent::SeLoop(_, r) = e { Some(*r) } else { None }).collect();
             assert_eq!(hums.len(), 1, "frame {i}: {events:?}");

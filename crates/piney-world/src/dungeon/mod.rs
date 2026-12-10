@@ -36,8 +36,8 @@ use crate::field::ambient::Weather;
 use crate::hit::{HitModel, Hits};
 use crate::sprite::EffSprite;
 use crate::systems::{
-    BuildCx, Carried, CarriedMut, DrawCx, Drawn, FieldCx, Joined, MapEvent, MapView, RoomAt, RoomPart, Statics,
-    Systems, paint,
+    BuildCx, Carried, DrawCx, Drawn, FieldCx, Joined, MapEvent, MapView, RoomAt, RoomPart, Statics, Systems, Taken,
+    TakenMut, paint,
 };
 use crate::town::TownLights;
 use def::{DungeonDef, RoomStep};
@@ -585,7 +585,7 @@ impl crate::area::AreaMap for DungeonArea {
             }
         }
         let v = MapView::of(cx.camera, player, cx.odd);
-        let sprites = self.draw(cx.layers, cx.to_screen, &v, cx.awake);
+        let sprites = self.draw(cx.layers, cx.to_screen, &v, cx.awake, &mut cx.carried);
         cx.sprites.extend(sprites);
         if cx.awake && self.room_enter && self.shown(player).1 {
             self.room_enter = false;
@@ -602,7 +602,7 @@ impl crate::area::AreaMap for DungeonArea {
     }
 
     fn enter(&mut self, cx: &mut crate::area::EnterCx) -> Option<Exit> {
-        let exit = DungeonArea::enter(self, cx.player, cx.scene, cx.clear, cx.save, cx.world_man);
+        let exit = DungeonArea::enter(self, cx.player, cx.scene, cx.clear, cx.save, cx.world_man, cx.field_rand);
         self.settle(cx.cc);
         exit
     }
@@ -625,14 +625,14 @@ impl crate::area::AreaMap for DungeonArea {
     fn room_select(&mut self, floor: usize, block: usize, cx: &mut crate::area::EnterCx) -> bool {
         let clear = (cx.clear)(floor as i32, block as i32);
         self.bans = bans_of(cx.save);
-        DungeonArea::room_select(self, floor, block, clear);
+        DungeonArea::room_select(self, floor, block, clear, cx.field_rand);
         self.settle(cx.cc);
         true
     }
 
     /// `DUNGEON::ShowMap`: one room of the floor a call.
     fn show_map(&mut self, _field_model: i32, cx: &mut crate::area::EnterCx) -> bool {
-        let done = crate::map::dungeon::show_map_step(self, cx.player, cx.clear);
+        let done = crate::map::dungeon::show_map_step(self, cx.player, cx.clear, cx.field_rand);
         self.settle(cx.cc);
         done
     }
@@ -667,7 +667,6 @@ impl crate::area::AreaMap for DungeonArea {
             kept: self.kept_entries.take(),
             actors: std::mem::take(&mut self.kept_actors),
             gims,
-            rng: *self.rng(),
             rows: self.def.breakables,
             breakables: self.breakables_here(scene.field, scene.block),
         };
@@ -854,12 +853,12 @@ impl DungeonArea {
     /// same for every dungeon, which carry on across them all
     /// ([`crate::town::scroll_statics`]).
     pub fn take(&mut self, statics: &Statics) {
-        self.systems.take(&Carried { statics, move_tex: None, field: None });
+        self.systems.take(&Taken { statics, move_tex: None, field: None });
     }
 
     /// The statics written back.
     pub fn put(&self, statics: &mut Statics) {
-        self.systems.put(&mut CarriedMut { statics, move_tex: None, field: None });
+        self.systems.put(&mut TakenMut { statics, move_tex: None, field: None });
     }
 
     /// The systems, for tests and probes to read by kind.
@@ -867,17 +866,18 @@ impl DungeonArea {
         &self.systems
     }
 
-    /// `fieldrand` as the dungeon's draws leave it.
-    pub fn rng(&mut self) -> &mut dungeon::Rng {
-        self.core.field_rand.get_or_insert(dungeon::Rng::POWER_ON)
-    }
-
     /// `GO(2)` for `scene` (`game.dungeon`, floor, block) of `world_man`'s
     /// area: `DUNGEON::DUNGEON(game.dungeon)`, `Generate` (random, or the
     /// story area's `EditDungeon`), `SetRoom(0, 0)`, `GetStartPosition`;
-    /// no room banned.
-    pub fn new(archive: &Arc<Archive>, world_man: &WorldMan, scene: &Scene) -> Result<DungeonArea> {
-        Self::new_banned(archive, piney_data::volume::Volume::Inf, world_man, scene, NO_BANS)
+    /// no room banned; `fieldrand` (`rng`) seeded and drawn from as `GO(2)`
+    /// and the constructor leave it.
+    pub fn new(
+        archive: &Arc<Archive>,
+        world_man: &WorldMan,
+        scene: &Scene,
+        rng: &mut dungeon::Rng,
+    ) -> Result<DungeonArea> {
+        Self::new_banned(archive, piney_data::volume::Volume::Inf, world_man, scene, NO_BANS, rng)
     }
 
     /// [`DungeonArea::new`] on `volume`'s tables (its story dungeons, floor
@@ -889,9 +889,13 @@ impl DungeonArea {
         world_man: &WorldMan,
         scene: &Scene,
         bans: Bans,
+        rng: &mut dungeon::Rng,
     ) -> Result<DungeonArea> {
         let tables = dungeon::tables_of(volume);
         let code = scene.dungeon.clamp(0, 2) as usize;
+        // GO(2) seeds fieldrand from dungeonSeed[n] before it news the
+        // DUNGEON (OUT main 0x001abc50).
+        *rng = dungeon::Rng::new(world_man.dungeon_seed[code]);
         // eventAreaNumber is game.field, as GO(1) set it; DUNGEON::DUNGEON
         // takes it as isEventArea but for dungeon 0 of an area with no
         // field (field type 4).
@@ -998,7 +1002,7 @@ impl DungeonArea {
             file: &rooms.file,
             stem: rooms.name,
             crisis: false,
-            rng: dungeon::Rng::POWER_ON,
+            rng: &mut *rng,
             map: None,
             cc: None,
             field: Some(FieldCx { def: field_def, weather, server: scene.server, field: None, centre: [0, 0, 0, ONE] }),
@@ -1006,14 +1010,7 @@ impl DungeonArea {
             rooms: Some(&rooms),
         };
         let systems = Systems::build(def.systems, &mut cx)?;
-        let core = AreaCore {
-            file,
-            hits,
-            lights: lights.clone(),
-            field_rand: Some(dungeon::Rng::new(world_man.dungeon_seed[code])),
-            start: [0, 0, 0, ONE],
-            written: Vec::new(),
-        };
+        let core = AreaCore { file, hits, lights: lights.clone(), start: [0, 0, 0, ONE], written: Vec::new() };
         let mut area = DungeonArea {
             def,
             core,
@@ -1054,7 +1051,7 @@ impl DungeonArea {
             Some(e) => {
                 let floors = area.story_floors(e);
                 area.floors = floors;
-                area.story_rolls(e);
+                area.story_rolls(e, rng);
                 std::mem::take(&mut area.floors)
             }
             None => {
@@ -1072,12 +1069,12 @@ impl DungeonArea {
                     code: code as u32,
                 };
                 let d = dungeon::generate(tables, &params, &dummies).map_err(|e| Error::Format(e.to_string()))?;
-                area.core.field_rand = Some(d.rng);
+                *rng = d.rng;
                 area.random_floors(&d)
             }
         };
         // Generate's last act, then GetStartPosition.
-        area.set_room(0, 0);
+        area.set_room(0, 0, rng);
         area.position = area.floors[0].start[0];
         Ok(area)
     }
@@ -1104,17 +1101,15 @@ impl DungeonArea {
     /// seed as it was before the room and `randcnt` 0 (MUT main 0x001b5d40,
     /// 0x001b5d9c). (It also sets `dungeonback`; the room's doors are built
     /// open, where the game asks `ccCheckActiveObject`.)
-    pub fn come_back(&mut self, last_room: i32) {
+    pub fn come_back(&mut self, last_room: i32, rng: &mut dungeon::Rng) {
         let Ok(b) = usize::try_from(last_room) else { return };
         self.level = 0;
         if let Some(f) = self.floors.first() {
             self.position = f.start[1];
         }
-        let seed = self.core.field_rand.map(|r| r.seed);
-        self.set_room(0, b);
-        if let Some(seed) = seed {
-            self.core.field_rand = Some(dungeon::Rng::new(seed));
-        }
+        let seed = rng.seed;
+        self.set_room(0, b, rng);
+        *rng = dungeon::Rng::new(seed);
     }
 
     /// Where the party's leader arrives (`WORLD_MAN.position` after `GO`,
@@ -1377,8 +1372,8 @@ impl DungeonArea {
     /// `DUNGEON::SetRoom(f, i)` (0x005c1ca0) for a random or story room,
     /// with nothing of the entry control's in it (its doors open): see
     /// [`DungeonArea::set_room_with`].
-    pub fn set_room(&mut self, f: usize, i: usize) {
-        self.set_room_with(f, i, true);
+    pub fn set_room(&mut self, f: usize, i: usize, rng: &mut dungeon::Rng) {
+        self.set_room_with(f, i, true, rng);
     }
 
     /// `DUNGEON::SetRoom(f, i)`: the room built before deleted, then the room's
@@ -1388,12 +1383,12 @@ impl DungeonArea {
     /// played from `spccs` lit, at `pos[f][i]` turned by the type's `rotate`,
     /// under `SetFog(32767, 65536, 0, 100, 0)`, with its own light and ambient
     /// ([`DungeonArea::event_room_lights`]).
-    pub fn set_room_with(&mut self, f: usize, i: usize, clear: bool) {
+    pub fn set_room_with(&mut self, f: usize, i: usize, clear: bool, rng: &mut dungeon::Rng) {
         self.room = None;
         self.doors.clear();
         self.joined.clear();
         self.block = None;
-        self.room_part(None, RoomPart::Clear, None, f, None);
+        self.room_part(None, RoomPart::Clear, None, f, None, rng);
         self.room_at = Some((f, i));
         self.door.still_open = false;
         self.door.close_start = 0;
@@ -1428,7 +1423,7 @@ impl DungeonArea {
         for &step in self.def.room {
             match step {
                 RoomStep::Run(kind, part) if part == RoomPart::Leaves || self.room.is_some() => {
-                    self.room_part(Some(kind), part, Some(&slot), f, event_room);
+                    self.room_part(Some(kind), part, Some(&slot), f, event_room, rng);
                 }
                 RoomStep::Doors if self.room.is_some() => self.set_door(&slot, clear),
                 _ => {}
@@ -1438,7 +1433,8 @@ impl DungeonArea {
     }
 
     /// `kind`'s `part` of `SetRoom` (every system's with None) for room
-    /// `slot` on floor `floor`, the room's event type `event_room`.
+    /// `slot` on floor `floor`, the room's event type `event_room`, its
+    /// draws from `fieldrand` (`rng`).
     fn room_part(
         &mut self,
         kind: Option<crate::systems::Kind>,
@@ -1446,8 +1442,8 @@ impl DungeonArea {
         slot: Option<&Slot>,
         floor: usize,
         event_room: Option<i32>,
+        rng: &mut dungeon::Rng,
     ) {
-        let mut rng = self.core.field_rand.unwrap_or(dungeon::Rng::POWER_ON);
         let mut cx = crate::systems::RoomCx {
             rooms: &self.rooms,
             room: self.room.as_ref(),
@@ -1455,14 +1451,11 @@ impl DungeonArea {
             floor,
             level: self.level,
             event_room,
-            rng: &mut rng,
+            rng,
             lights: &mut self.core.lights,
             joined: &mut self.joined,
         };
         self.systems.room(kind, part, &mut cx);
-        if self.core.field_rand.is_some() {
-            self.core.field_rand = Some(rng);
-        }
     }
 
     /// VU1's fog by depth as the last `SetRoom` set it (`SetFog(near, far,
@@ -1478,8 +1471,8 @@ impl DungeonArea {
     /// wall or door (w 1.0), else the room's centre. In areas 71 and 77 a story
     /// room of type 30 or 31 stands the party at its `OBJ_user_point`. The
     /// caller asks for the scene change and sets the map status 3.
-    pub fn room_select(&mut self, f: usize, i: usize, clear: bool) {
-        self.set_room_with(f, i, clear);
+    pub fn room_select(&mut self, f: usize, i: usize, clear: bool, rng: &mut dungeon::Rng) {
+        self.set_room_with(f, i, clear, rng);
         self.room_enter = true;
         if let Some(m) = self.map.as_mut() {
             m.map_hide = 2;
@@ -1521,13 +1514,13 @@ impl DungeonArea {
     /// doors, dressing (the room lights out of the group with the event
     /// room's) and hits gone (`DUNGEON::ShowMap` builds each room of the
     /// floor in turn and deletes it).
-    pub fn delete_room(&mut self) {
+    pub fn delete_room(&mut self, rng: &mut dungeon::Rng) {
         self.room = None;
         self.doors.clear();
         self.joined.clear();
         self.block = None;
         self.room_at = None;
-        self.room_part(None, RoomPart::Clear, None, self.level, None);
+        self.room_part(None, RoomPart::Clear, None, self.level, None, rng);
         self.core.lights.lights.truncate(self.base_lights.lights.len());
         self.rebuild_hits();
     }
@@ -1905,8 +1898,8 @@ impl DungeonArea {
     /// answers -100; areas 108, 73, 47, 66, 46 and 27 answer -255 (a way out).
     /// The warps of a story room's side flags are not ported. `save` holds the
     /// area bans.
-    pub fn goto_next_room(&mut self, now: V4, scene: &Scene, save: &mut SaveData) -> i32 {
-        self.goto_next_room_with(now, scene, &|_, _| true, save)
+    pub fn goto_next_room(&mut self, now: V4, scene: &Scene, save: &mut SaveData, rng: &mut dungeon::Rng) -> i32 {
+        self.goto_next_room_with(now, scene, &|_, _| true, save, rng)
     }
 
     /// [`DungeonArea::goto_next_room`] with `clear(f, i)` the entry
@@ -1918,6 +1911,7 @@ impl DungeonArea {
         scene: &Scene,
         clear: &dyn Fn(i32, i32) -> bool,
         save: &mut SaveData,
+        rng: &mut dungeon::Rng,
     ) -> i32 {
         self.bans = bans_of(save);
         let level = self.level;
@@ -1931,7 +1925,7 @@ impl DungeonArea {
         self.prev = (scene.block, scene.floor, centre);
         // HitDisable, DeleteRoom(level, here); specialRoom -1.
         if self.room_at == Some((level, here)) {
-            self.delete_room();
+            self.delete_room(rng);
         }
         self.special_room = -1;
         // The stairs (0x005ca074, 0x005ca120): mapHideFlag 1, so the next
@@ -1948,7 +1942,7 @@ impl DungeonArea {
             if level != 0 {
                 self.position = self.floors[level - 1].start[1];
                 let r = self.floors[level - 1].down;
-                self.set_room_with(level - 1, r, clear(level as i32 - 1, r as i32));
+                self.set_room_with(level - 1, r, clear(level as i32 - 1, r as i32), rng);
             }
             self.room_enter = true;
             return 15;
@@ -1960,7 +1954,7 @@ impl DungeonArea {
             if let Some(n) = self.floors.get(level + 1) {
                 self.position = n.start[0];
                 let r = n.up;
-                self.set_room_with(level + 1, r, clear(level as i32 + 1, r as i32));
+                self.set_room_with(level + 1, r, clear(level as i32 + 1, r as i32), rng);
             }
             self.room_enter = true;
             return -1;
@@ -1975,7 +1969,7 @@ impl DungeonArea {
             if (types.is_empty() && ty != 0) || types.contains(&ty) {
                 let room = [ban, scene.dungeon, lv, nx];
                 if area_banned(save, room) {
-                    self.set_room_with(level, here, clear(lv, here as i32));
+                    self.set_room_with(level, here, clear(lv, here as i32), rng);
                     return -100;
                 }
                 let pos = self.slot(level, next).map_or([0, 0], |s| s.pos);
@@ -1991,7 +1985,7 @@ impl DungeonArea {
                         if let Some(p) = self.user_point(anm, pos) {
                             self.position = p;
                         }
-                        self.set_room_with(level, next, clear(lv, nx));
+                        self.set_room_with(level, next, clear(lv, nx), rng);
                         self.room_enter = true;
                         return nx;
                     }
@@ -1999,7 +1993,7 @@ impl DungeonArea {
                         if let Some(p) = self.marker_point(marker, pos) {
                             self.position = p;
                         }
-                        self.set_room_with(level, next, clear(lv, nx));
+                        self.set_room_with(level, next, clear(lv, nx), rng);
                         self.room_enter = true;
                         return nx;
                     }
@@ -2029,7 +2023,7 @@ impl DungeonArea {
             _ => {}
         }
         self.position = nxt;
-        self.set_room_with(level, next, clear(level as i32, next as i32));
+        self.set_room_with(level, next, clear(level as i32, next as i32), rng);
         self.room_enter = true;
         next as i32
     }
@@ -2069,8 +2063,9 @@ impl DungeonArea {
         clear: &dyn Fn(i32, i32) -> bool,
         save: &mut SaveData,
         wm: &mut WorldMan,
+        rng: &mut dungeon::Rng,
     ) -> Option<Exit> {
-        let r = self.goto_next_room_with(pos, scene, clear, save);
+        let r = self.goto_next_room_with(pos, scene, clear, save, rng);
         let keep = -2;
         match r {
             -100 => None,
@@ -2215,10 +2210,17 @@ impl DungeonArea {
     /// ([`DungeonArea::shown`]): its doors (`MoveDoor`), the room's pieces on
     /// `objLayer` fogged by depth, and the ban block. Returns the `ccEff`s
     /// `DrawEff` draws.
-    pub fn draw(&mut self, layers: &mut Layers, to_screen: Mat4, view: &MapView, awake: bool) -> Vec<EffSprite> {
+    pub fn draw(
+        &mut self,
+        layers: &mut Layers,
+        to_screen: Mat4,
+        view: &MapView,
+        awake: bool,
+        carried: &mut Carried,
+    ) -> Vec<EffSprite> {
         let player = view.player;
         let here = self.here(player);
-        self.run(if awake { self.def.order } else { self.def.asleep }, view, here);
+        self.run(if awake { self.def.order } else { self.def.asleep }, view, here, carried);
         let mut sprites = Vec::new();
         let rows = HashMap::new();
         for r in self.requests(&rows) {
@@ -2284,12 +2286,18 @@ impl DungeonArea {
 
     /// `steps` of the type's systems for a frame seen from `view`, `here`
     /// the room under the player ([`DungeonArea::draw`] runs the def's).
-    pub fn run(&mut self, steps: &'static [crate::systems::Step], view: &MapView, here: Option<usize>) {
+    pub fn run(
+        &mut self,
+        steps: &'static [crate::systems::Step],
+        view: &MapView,
+        here: Option<usize>,
+        carried: &mut Carried,
+    ) {
         let room = here.and_then(|h| self.slot(self.level, h)).map(|s| RoomAt { pos: s.pos, size: s.size });
         let v = MapView { room, ..*view };
         self.frame.clear();
         let mut events = Vec::new();
-        self.systems.run(steps, &mut self.core, &v, &mut self.frame, &mut events);
+        self.systems.run(steps, &mut self.core, carried, &v, &mut self.frame, &mut events);
     }
 
     /// The last frame's pieces as generic draws, fogged by the room's depth
@@ -2398,15 +2406,15 @@ impl DungeonArea {
     /// in building order. A room holds no box or portal where a
     /// `GIMMICKDATA` row or an event is; else a box on `fieldrand(100) >=
     /// 20`, a portal always, a special object on `>= 31`.
-    fn story_rolls(&mut self, edit: &'static dungeon::EditDungeon) {
+    fn story_rolls(&mut self, edit: &'static dungeon::EditDungeon, rng: &mut dungeon::Rng) {
         let levels = if self.def.lake { 1 } else { self.floor_count };
         for f in 0..levels.min(self.floors.len()) {
-            self.rng().below(5);
+            rng.below(5);
             for i in self.floors[f].order.clone() {
                 let kinds: Vec<usize> =
                     self.room_dummies(&self.floors[f].rooms[i]).into_iter().map(|(k, _)| k).collect();
                 let rolls =
-                    kinds.into_iter().map(|k| self.story_keep(edit, GIM_KINDS[k], f as i32, i as i32)).collect();
+                    kinds.into_iter().map(|k| Self::story_keep(edit, GIM_KINDS[k], f as i32, i as i32, rng)).collect();
                 self.floors[f].rooms[i].rolls = Some(rolls);
             }
         }
@@ -2441,14 +2449,14 @@ impl DungeonArea {
 
     /// A story room's `CheckEntryItemBox` / `CheckEntryCircle` (gcmn
     /// 0x005cf800, 0x005cf690) and the special objects' roll.
-    fn story_keep(&mut self, e: &'static dungeon::EditDungeon, kind: i8, f: i32, b: i32) -> bool {
+    fn story_keep(e: &'static dungeon::EditDungeon, kind: i8, f: i32, b: i32, rng: &mut dungeon::Rng) -> bool {
         let rows = |lo: i32| e.gimmicks.iter().any(|g| g.floor == f && g.index == b && (lo..=4).contains(&g.gim_type));
         let event = e.rooms.iter().any(|r| r.event_flag != 0 && r.floor == f && r.index == b);
         match kind {
-            0 => !rows(0) && !event && self.rng().below(100) >= 20,
+            0 => !rows(0) && !event && rng.below(100) >= 20,
             1 => !rows(1) && !event,
             2 => true,
-            _ => self.rng().below(100) >= 31,
+            _ => rng.below(100) >= 31,
         }
     }
 
@@ -2599,7 +2607,7 @@ mod tests {
         scene.floor = 0;
         scene.block = 0;
         scene.server = 0;
-        let d = DungeonArea::new(&archive, &wm, &scene).unwrap();
+        let d = DungeonArea::new(&archive, &wm, &scene, &mut dungeon::Rng::new(0)).unwrap();
         assert_eq!(d.event, 14);
         // startpos[0][0] as the game's MakeRoom leaves it (eemu).
         assert_eq!(d.start().0.map(ee::f), [15000.0, 21750.0, 0.0, 1.0]);
@@ -2619,7 +2627,7 @@ mod tests {
         let mut scene = Scene::init(Volume::Qua);
         (scene.area, scene.field, scene.dungeon, scene.floor, scene.block, scene.server) = (2, 125, 0, 0, 0, 0);
         let volume = piney_data::volume::Volume::Qua;
-        let d = DungeonArea::new_banned(&archive, volume, &wm, &scene, NO_BANS).unwrap();
+        let d = DungeonArea::new_banned(&archive, volume, &wm, &scene, NO_BANS, &mut dungeon::Rng::new(0)).unwrap();
         assert_eq!((d.event, d.floor_count, d.floors.len()), (125, 15, 15));
         assert_ne!(d.floors[9].down, NO_ROOM as usize, "B10's down stairs");
         assert_eq!(d.floors[14].down, NO_ROOM as usize, "B15 is the last");
@@ -2645,13 +2653,14 @@ mod tests {
         let mut scene = Scene::init(Volume::Qua);
         (scene.area, scene.field, scene.dungeon, scene.floor, scene.block, scene.server) = (2, 125, 0, 0, 0, 0);
         let volume = piney_data::volume::Volume::Qua;
-        let mut d = DungeonArea::new_banned(&archive, volume, &wm, &scene, NO_BANS).unwrap();
+        let mut rng = dungeon::Rng::new(0);
+        let mut d = DungeonArea::new_banned(&archive, volume, &wm, &scene, NO_BANS, &mut rng).unwrap();
         // A room with doors on floor `f`, and a cell of no room there.
-        let on = |d: &mut DungeonArea, f: usize| {
+        let mut on = |d: &mut DungeonArea, f: usize| {
             d.level = f;
             let rooms: Vec<usize> = (0..d.floors[f].rooms.len()).filter(|&i| d.floors[f].rooms[i].made).collect();
             let i = rooms.into_iter().find(|&i| {
-                d.set_room(f, i);
+                d.set_room(f, i, &mut rng);
                 !d.doors.is_empty()
             })?;
             let (x, y) = (0..80)
@@ -2691,27 +2700,28 @@ mod tests {
         let mut save = SaveData::new();
         let mut scene = Scene::init(Volume::Inf);
         (scene.area, scene.field, scene.dungeon, scene.floor) = (2, 40, 0, 0);
-        let mut first = DungeonArea::new(&archive, &wm, &scene).unwrap();
+        let mut rng = dungeon::Rng::new(0);
+        let mut first = DungeonArea::new(&archive, &wm, &scene, &mut rng).unwrap();
         let down = first.floors[0].down;
         scene.block = down as i32;
         let mut wm = WorldMan { entry_flag: [true; 3], ..wm };
-        let exit = first.enter(stairs(&first, down), &scene, &|_, _| true, &mut save, &mut wm);
+        let exit = first.enter(stairs(&first, down), &scene, &|_, _| true, &mut save, &mut wm, &mut rng);
         assert_eq!(exit, Some(Exit::Scene { area: 2, town: -2, field: -2, dungeon: 1, floor: 0, block: 0 }));
         assert_eq!(wm.last_room, down as i32);
         assert_eq!(wm.entry_flag, [false, true, true], "entryFlag[1] cleared going down (0x0019e240)");
 
         (scene.dungeon, scene.block) = (1, 0);
-        let mut second = DungeonArea::new(&archive, &wm, &scene).unwrap();
+        let mut second = DungeonArea::new(&archive, &wm, &scene, &mut rng).unwrap();
         let up = second.floors[0].up;
         scene.block = up as i32;
         wm.entry_flag = [true; 3];
-        let exit = second.enter(stairs(&second, up), &scene, &|_, _| true, &mut save, &mut wm);
+        let exit = second.enter(stairs(&second, up), &scene, &|_, _| true, &mut save, &mut wm, &mut rng);
         assert_eq!(exit, Some(Exit::Scene { area: 2, town: -2, field: -2, dungeon: 0, floor: 0, block: wm.last_room }));
         assert_eq!(wm.entry_flag, [true, false, true], "entryFlag[2] cleared going up (0x0019e104)");
 
-        let seed = first.rng().seed;
-        first.come_back(wm.last_room);
-        assert_eq!(*first.rng(), dungeon::Rng::new(seed), "the seed put back round the room, randcnt 0");
+        let seed = rng.seed;
+        first.come_back(wm.last_room, &mut rng);
+        assert_eq!(rng, dungeon::Rng::new(seed), "the seed put back round the room, randcnt 0");
         assert_eq!((first.level, first.room_at), (0, Some((0, down))));
         assert_eq!(first.start().0[..3], first.floors[0].start[1][..3]);
         // The lake's stairs down are its room's OBJ_0ppp, in the room
@@ -2732,7 +2742,7 @@ mod tests {
             scene.area = 2;
             scene.field = 40;
             scene.server = server;
-            DungeonArea::new(&archive, &wm, &scene).unwrap()
+            DungeonArea::new(&archive, &wm, &scene, &mut dungeon::Rng::new(0)).unwrap()
         };
         let d = run(0, 3);
         assert_eq!(d.tex_clut.clut_type, 2);
@@ -2762,7 +2772,7 @@ mod tests {
             let mut scene = Scene::init(Volume::Inf);
             scene.area = 2;
             scene.field = 40;
-            DungeonArea::new(&archive, &wm, &scene).unwrap()
+            DungeonArea::new(&archive, &wm, &scene, &mut dungeon::Rng::new(0)).unwrap()
         };
         assert!(run(0).rooms.clut_swaps.is_empty(), "GetBG 0");
         for bg in 1..=3 {
@@ -2817,7 +2827,8 @@ mod tests {
             scene.area = 2;
             scene.field = field;
             scene.server = server;
-            let mut d = DungeonArea::new(&archive, &wm, &scene).unwrap();
+            let mut rng = dungeon::Rng::new(0);
+            let mut d = DungeonArea::new(&archive, &wm, &scene, &mut rng).unwrap();
             let sym = d.tables.symroom[d.dtype as usize];
             let rooms: Vec<(usize, usize)> = (0..d.floors.len())
                 .flat_map(|f| (0..15).map(move |i| (f, i)))
@@ -2831,7 +2842,7 @@ mod tests {
                 "field {field} type {}: no idol slot in {f}/{i}",
                 d.dtype
             );
-            d.set_room(f, i);
+            d.set_room(f, i, &mut rng);
             let room = d.room.as_ref().unwrap();
             let drawn = room.objects.iter().filter(|o| d.rooms.obj_models.contains_key(&o.target)).count();
             assert!(drawn > 0, "field {field}: the statue room's pieces");
@@ -2847,8 +2858,9 @@ mod tests {
         let mut scene = Scene::init(Volume::Inf);
         scene.area = 2;
         scene.field = 14;
-        let mut d = DungeonArea::new(&archive, &wm, &scene).unwrap();
-        d.set_room_with(0, 3, false);
+        let mut rng = dungeon::Rng::new(0);
+        let mut d = DungeonArea::new(&archive, &wm, &scene, &mut rng).unwrap();
+        d.set_room_with(0, 3, false, &mut rng);
         let leaf = |d: &DungeonArea| {
             d.doors
                 .iter()

@@ -387,7 +387,10 @@ fn props_command(
             let t = town(props, archive, volume, n(1));
             let eye = piney_world::camera::Cam { pos: [n(2), n(3), n(4), ee::ONE], ..Default::default() };
             let cams = piney_world::camera::CamList::new(volume, eye);
-            t.step(&piney_world::systems::MapView::new(&cams, &piney_world::systems::NO_SCREEN));
+            // Mac Anu draws nothing from fieldrand.
+            let mut rng = piney_data::dungeon::Rng::POWER_ON;
+            let carried = &mut piney_world::systems::Carried { field_rand: &mut rng };
+            t.step(&piney_world::systems::MapView::new(&cams, &piney_world::systems::NO_SCREEN), carried);
             let s = t.systems();
             let (sky, water) = (s.get::<Sky>().unwrap(), s.get::<Water>().unwrap());
             let (models, objects) = (s.get::<StaticModels>().unwrap(), s.get::<StaticObjects>().unwrap());

@@ -230,7 +230,7 @@ fn shot(d: &Disc, s: &Shot) -> Result<(), Box<dyn std::error::Error>> {
         protect: false,
         skip_init: false,
     };
-    let mut area = FieldArea::new(&d.archive, params)?;
+    let mut area = FieldArea::new(&d.archive, params, &mut piney_data::dungeon::Rng::new(params.seed))?;
     let heights = area.core.hits.heights.clone().ok_or("no heights")?;
     let ground = |x: f32, y: f32| ee::f(heights.height(x.to_bits(), y.to_bits()));
     // The portal somewhere on dry ground near the middle, the enemies round

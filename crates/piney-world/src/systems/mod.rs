@@ -5,7 +5,7 @@
 //! ([`Drawn`]); after the frame each system turns its pieces into generic
 //! draw [`Request`]s, which the world paints the same way for every map
 //! ([`paint`]). Siblings reach each other only by kind ([`Others`]);
-//! carried state goes through each system's `take` / `put` ([`Carried`]).
+//! carried state goes through each system's `take` / `put` ([`Taken`]).
 
 pub mod anim;
 pub mod bird;
@@ -74,14 +74,14 @@ pub type FieldStatics = [u32; piney_desktop::FIELD_AMBIENT];
 /// What outlives a scene that a system takes as it is made: the statics,
 /// gcmn's scrolls for a map made anew (a kept map has its own), and in a
 /// field its drawing's statics.
-pub struct Carried<'a> {
+pub struct Taken<'a> {
     pub statics: &'a Statics,
     pub move_tex: Option<&'a MoveTexRows>,
     pub field: Option<&'a FieldStatics>,
 }
 
 /// Where a system puts what outlives the scene.
-pub struct CarriedMut<'a> {
+pub struct TakenMut<'a> {
     pub statics: &'a mut Statics,
     pub move_tex: Option<&'a mut MoveTexRows>,
     pub field: Option<&'a mut FieldStatics>,
@@ -555,9 +555,10 @@ pub fn shorten<'s>(
 
 /// What a system's constructor reads: the disc, the file its names are
 /// in (the area's, or a block's own), the save's crisis byte and
-/// `fieldrand` (a town's constructor draws on a copy: `GO(0)` hands the
-/// town the stream it was given; a story map's draws are kept); for a
-/// story map, what `GO(1)` made it for and the game's `ccRand`.
+/// `fieldrand`, the game's one stream, which a constructor draws from in
+/// place (Lia Fail's glows, OUT gcmn 0x0043cfd4-0x0043d000; a story map's
+/// rocks); for a story map, what `GO(1)` made it for and the game's
+/// `ccRand`.
 pub struct BuildCx<'a> {
     pub archive: &'a Arc<Archive>,
     /// Whose tables the statics read, and the disc's own.
@@ -567,7 +568,7 @@ pub struct BuildCx<'a> {
     /// The def's file by name, for a sprite of it.
     pub stem: &'static str,
     pub crisis: bool,
-    pub rng: Rng,
+    pub rng: &'a mut Rng,
     pub map: Option<MapCx<'a>>,
     pub cc: Option<&'a mut dyn piney_battle::rand::Rng>,
     /// In a field or dungeon, what `WORLD_MAN` holds of the area.
@@ -651,12 +652,33 @@ pub struct Report {
     pub disc: Option<piney_battle::boss::DiscView>,
 }
 
-/// What a step reads and writes: the area's core (its file, `fieldrand`,
-/// the volume its collision takes), the view, the frame so far, the
-/// effects and sounds started, and the game's `ccRand` where a map's
-/// `Draw` draws from it (`EVENTAREAB8`'s rocks).
+/// What outlives the scene that a map's systems step where the game
+/// keeps it, lent by the World from its carry for each call: `fieldrand`'s
+/// `seed` and `randcnt` (main bss, INF 0x00377d20 and 0x00378a80), one
+/// stream for every area's draws.
+pub struct Carried<'a> {
+    pub field_rand: &'a mut Rng,
+}
+
+impl Carried<'_> {
+    /// The parts of `state` (a test's, a probe's).
+    pub fn of(state: &mut piney_desktop::SaveState) -> Carried<'_> {
+        Carried { field_rand: &mut state.main.field_rand }
+    }
+
+    /// The same parts lent for a shorter while.
+    pub fn reborrow(&mut self) -> Carried<'_> {
+        Carried { field_rand: &mut *self.field_rand }
+    }
+}
+
+/// What a step reads and writes: the area's core (its file, the volume
+/// its collision takes), what outlives the scene ([`Carried`]), the view,
+/// the frame so far, the effects and sounds started, and the game's
+/// `ccRand` where a map's `Draw` draws from it (`EVENTAREAB8`'s rocks).
 pub struct StepCx<'a> {
     pub core: &'a mut AreaCore,
+    pub carried: Carried<'a>,
     pub view: &'a MapView<'a>,
     pub frame: &'a mut Vec<Drawn>,
     pub events: &'a mut Vec<MapEvent>,
@@ -691,8 +713,8 @@ pub(crate) trait MapSystem {
     }
 
     /// What it holds of what outlives the scene, as the game holds it.
-    fn take(&mut self, _c: &Carried) {}
-    fn put(&self, _c: &mut CarriedMut) {}
+    fn take(&mut self, _c: &Taken) {}
+    fn put(&self, _c: &mut TakenMut) {}
 
     fn place(&mut self, _cx: &mut PlaceCx, _others: &mut Others) {}
 
@@ -725,8 +747,6 @@ pub(crate) trait MapSystem {
 /// A system's own type, found in a list by its kind.
 pub trait SystemKind: Sized {
     const KIND: Kind;
-    /// Whether its draws take from `fieldrand` (the area then holds it).
-    const FIELD_RAND: bool;
     /// The game's class its objects are, if it has one (a system that is
     /// part of a class's `Draw` has none).
     const CLASS: Option<GameClass>;
@@ -737,7 +757,7 @@ pub trait SystemKind: Sized {
 /// The systems: their objects, their kinds, what a def builds each from,
 /// and the one `match` that steps and draws each.
 macro_rules! systems {
-    ($($(#[$m:meta])* $v:ident($t:ty, $d:ty, $rand:expr, $class:expr)),* $(,)?) => {
+    ($($(#[$m:meta])* $v:ident($t:ty, $d:ty, $class:expr)),* $(,)?) => {
         /// One of a map's systems.
         #[derive(Clone)]
         pub enum System {
@@ -760,13 +780,6 @@ macro_rules! systems {
             pub fn kind(&self) -> Kind {
                 match self {
                     $(SystemDef::$v(_) => Kind::$v,)*
-                }
-            }
-
-            /// Whether the system's draws take from `fieldrand`.
-            pub fn field_rand(&self) -> bool {
-                match self {
-                    $(SystemDef::$v(_) => <$t as SystemKind>::FIELD_RAND,)*
                 }
             }
 
@@ -806,13 +819,13 @@ macro_rules! systems {
                 }
             }
 
-            fn take(&mut self, c: &Carried) {
+            fn take(&mut self, c: &Taken) {
                 match self {
                     $(System::$v(x) => MapSystem::take(&mut **x, c),)*
                 }
             }
 
-            fn put(&self, c: &mut CarriedMut) {
+            fn put(&self, c: &mut TakenMut) {
                 match self {
                     $(System::$v(x) => MapSystem::put(&**x, c),)*
                 }
@@ -875,7 +888,6 @@ macro_rules! systems {
 
         $(impl SystemKind for $t {
             const KIND: Kind = Kind::$v;
-            const FIELD_RAND: bool = $rand;
             const CLASS: Option<GameClass> = $class;
 
             fn of(s: &System) -> Option<&Self> {
@@ -899,83 +911,83 @@ macro_rules! systems {
 
 systems! {
     /// `STATICMODEL`s: a model table's placed rows.
-    Models(statics::StaticModels, statics::ModelsDef, false, Some(GameClass::Staticmodel)),
+    Models(statics::StaticModels, statics::ModelsDef, Some(GameClass::Staticmodel)),
     /// `STATICOBJECT`s: an object table's animated objects.
-    Objects(statics::StaticObjects, statics::ObjectsDef, false, Some(GameClass::Staticobject)),
+    Objects(statics::StaticObjects, statics::ObjectsDef, Some(GameClass::Staticobject)),
     /// `DrawBG`'s scrolls, carried in the executable's statics.
-    Scrolls(scrolls::Scrolls, scrolls::ScrollsDef, false, None),
+    Scrolls(scrolls::Scrolls, scrolls::ScrollsDef, None),
     /// `DrawBG`'s clumps, the crisis sky's among them.
-    Sky(sky::Sky, sky::SkyDef, false, None),
+    Sky(sky::Sky, sky::SkyDef, None),
     /// A town's water: `waterAnm[0..2]`, water 0 through the picture.
-    Water(water::Water, water::WaterDef, false, None),
+    Water(water::Water, water::WaterDef, None),
     /// `CLOUD`s.
-    Clouds(clouds::Clouds, clouds::CloudsDef, true, Some(GameClass::Cloud)),
+    Clouds(clouds::Clouds, clouds::CloudsDef, Some(GameClass::Cloud)),
     /// `LENSFLARE`, or a class's own copy of its drawing.
-    LensFlare(flare::LensFlare, flare::FlareDef, false, Some(GameClass::Lensflare)),
+    LensFlare(flare::LensFlare, flare::FlareDef, Some(GameClass::Lensflare)),
     /// `DrawBG`'s bob (`EVENTAREA07`'s sky).
-    Bob(bob::Bob, bob::BobDef, true, None),
+    Bob(bob::Bob, bob::BobDef, None),
     /// A `ccAnm` the class steps and draws at a root of its own.
-    Anim(anim::Anim, anim::AnimDef, false, Some(GameClass::CcAnm)),
+    Anim(anim::Anim, anim::AnimDef, Some(GameClass::CcAnm)),
     /// `FIREFLY2`s about the file's markers, or roaming about the camera.
-    Firefly2(fireflies::Fireflies2, fireflies::Firefly2Def, true, Some(GameClass::Firefly2)),
+    Firefly2(fireflies::Fireflies2, fireflies::Firefly2Def, Some(GameClass::Firefly2)),
     /// `FIREFLY`s: a field's by night or hacked, a lake room's.
-    Fireflies(fireflies::Fireflies, fireflies::FirefliesDef, true, Some(GameClass::Firefly)),
+    Fireflies(fireflies::Fireflies, fireflies::FirefliesDef, Some(GameClass::Firefly)),
     /// `SNOW`: a field's snowflakes, or field type 0's embers.
-    Snow(snow::Snow, snow::SnowDef, true, Some(GameClass::Snow)),
+    Snow(snow::Snow, snow::SnowDef, Some(GameClass::Snow)),
     /// A field's 2D smoke (`WORLD`'s `ccMask`).
-    Smoke(smoke::Smoke2d, (), true, None),
+    Smoke(smoke::Smoke2d, (), None),
     /// `WORLD::DrawSteam`: field type 0's steam vents.
-    Steam(steam::Steam, (), true, None),
+    Steam(steam::Steam, (), None),
     /// `WORLD::Draw`'s heat haze.
-    Haze(haze::Haze, haze::HazeDef, false, None),
+    Haze(haze::Haze, haze::HazeDef, None),
     /// `WORLD::SetLake`'s water.
-    Lake(lake::Lake, (), false, None),
+    Lake(lake::Lake, (), None),
     /// `DrawRain`'s drops.
-    Rain(rain::Rain, (), true, None),
+    Rain(rain::Rain, (), None),
     /// `DrawRain`'s storm: the lightning, the flash, the thunder.
-    Thunder(rain::Thunder, (), true, None),
+    Thunder(rain::Thunder, (), None),
     /// `DrawEffect`'s smoke over field type 7's fires.
-    Fires(fires::Fires, (), false, None),
+    Fires(fires::Fires, (), None),
     /// `TOBJ`: the server's traveller.
-    Tobj(tobj::Tobj, (), true, Some(GameClass::Tobj)),
+    Tobj(tobj::Tobj, (), Some(GameClass::Tobj)),
     /// `BIRD`: field type 10's hawk.
-    Bird(bird::Bird, (), false, Some(GameClass::Bird)),
+    Bird(bird::Bird, (), Some(GameClass::Bird)),
     /// A dungeon room's water (`SetWater`, `DrawWater`).
-    RoomWater(room_water::RoomWater, room_water::RoomWaterDef, false, None),
+    RoomWater(room_water::RoomWater, room_water::RoomWaterDef, None),
     /// `SetWater`'s embers: `SNOW`s of type 3 over the magma.
-    Sparks(sparks::Sparks, sparks::SparksDef, true, Some(GameClass::Snow)),
+    Sparks(sparks::Sparks, sparks::SparksDef, Some(GameClass::Snow)),
     /// `SetLight`'s room lights: glows and their omni lights.
-    RoomLights(room_lights::RoomLights, room_lights::RoomLightsDef, true, None),
+    RoomLights(room_lights::RoomLights, room_lights::RoomLightsDef, None),
     /// `SetObject`'s and `SetAnmObject`'s pieces.
-    Pieces(pieces::Pieces, pieces::PiecesDef, true, None),
+    Pieces(pieces::Pieces, pieces::PiecesDef, None),
     /// A lake's `DrawBG`.
-    LakeSky(lake_sky::LakeSky, lake_sky::LakeSkyDef, false, None),
+    LakeSky(lake_sky::LakeSky, lake_sky::LakeSkyDef, None),
     /// Type 32's tree and `LEAF`s.
-    Leaves(leaves::Leaves, (), true, Some(GameClass::Leaf)),
+    Leaves(leaves::Leaves, (), Some(GameClass::Leaf)),
     /// Mac Anu's own: its camera-eye clip of the rows and objects.
-    MacAnu(crate::town::mac_anu::Clip, (), false, None),
+    MacAnu(crate::town::mac_anu::Clip, (), None),
     /// Carmina Gade's own: its `AIRSHIP`.
-    Airship(crate::town::carmina_gadelica::Airship, (), true, Some(GameClass::Airship)),
+    Airship(crate::town::carmina_gadelica::Airship, (), Some(GameClass::Airship)),
     /// Lia Fail's own: its omni points' glows.
-    Glows(crate::town::lia_fail::Glows, (), true, None),
+    Glows(crate::town::lia_fail::Glows, (), None),
     /// `EVENTAREA01`'s own: its flickering glows.
-    Flicker(crate::story_map::truths_core::Flicker, (), true, None),
+    Flicker(crate::story_map::truths_core::Flicker, (), None),
     /// `EVENTAREA03`'s own: the fly-over while area 43 is unmarked.
-    FlyOver(crate::story_map::abyss::FlyOver, (), false, None),
+    FlyOver(crate::story_map::abyss::FlyOver, (), None),
     /// The ending's own: the party's panels out.
-    Panels(crate::story_map::ending::Panels, (), false, None),
+    Panels(crate::story_map::ending::Panels, (), None),
     /// `EVENTAREAB0`'s own: the reflection `SwitchLayer` moves.
-    Reflection(crate::story_map::boss_arena::Reflection, (), false, None),
+    Reflection(crate::story_map::boss_arena::Reflection, (), None),
     /// `EVENTAREAB0`'s own: the three models that bob.
-    Bobbing(crate::story_map::boss_arena::Bobbing, (), true, None),
+    Bobbing(crate::story_map::boss_arena::Bobbing, (), None),
     /// `EVENTAREAB0`'s own: field 8's last stage.
-    LastStage(crate::story_map::boss_arena::LastStage, (), false, None),
+    LastStage(crate::story_map::boss_arena::LastStage, (), None),
     /// `EVENTAREAB8`'s own: the disc and the path it carries the party on.
-    Disc(crate::story_map::disc::Disc, crate::story_map::disc::DiscDef, false, None),
+    Disc(crate::story_map::disc::Disc, crate::story_map::disc::DiscDef, None),
     /// `EVENTAREAB8`'s own: its `FLOATROCK`s.
-    Rocks(crate::story_map::disc::Rocks, (), true, None),
+    Rocks(crate::story_map::disc::Rocks, (), None),
     /// `EVENTAREAB8`'s own: field 12's three pieces and their animation.
-    Bodies(crate::story_map::disc::Bodies, (), false, None),
+    Bodies(crate::story_map::disc::Bodies, (), None),
 }
 
 /// A map's systems: a block's (`ChangeBlock` makes them anew) before the
@@ -1103,19 +1115,22 @@ impl Systems {
         &mut self,
         steps: &'static [Step],
         core: &mut AreaCore,
+        carried: &mut Carried,
         view: &MapView,
         frame: &mut Vec<Drawn>,
         events: &mut Vec<MapEvent>,
     ) {
-        self.run_rand(steps, core, view, frame, events, None);
+        self.run_rand(steps, core, carried, view, frame, events, None);
     }
 
     /// [`Systems::run`] with the game's `ccRand` for a `Draw` that draws
     /// from it.
+    #[allow(clippy::too_many_arguments)]
     pub fn run_rand(
         &mut self,
         steps: &'static [Step],
         core: &mut AreaCore,
+        carried: &mut Carried,
         view: &MapView,
         frame: &mut Vec<Drawn>,
         events: &mut Vec<MapEvent>,
@@ -1124,10 +1139,11 @@ impl Systems {
         for &s in steps {
             match s {
                 Step::Map => frame.push(Drawn::Map),
-                Step::Seq(inner) => self.run_rand(inner, core, view, frame, events, cc.as_deref_mut()),
+                Step::Seq(inner) => self.run_rand(inner, core, carried, view, frame, events, cc.as_deref_mut()),
                 Step::Run(kind, hook) => {
                     let Some((me, mut others)) = self.split(kind) else { continue };
-                    let mut cx = StepCx { core, view, frame, events, cc: shorten(cc.as_deref_mut()) };
+                    let carried = carried.reborrow();
+                    let mut cx = StepCx { core, carried, view, frame, events, cc: shorten(cc.as_deref_mut()) };
                     me.step(hook, &mut cx, &mut others);
                 }
             }
@@ -1146,11 +1162,11 @@ impl Systems {
     }
 
     /// What outlives the scene, into each system as the game holds it.
-    pub fn take(&mut self, c: &Carried) {
+    pub fn take(&mut self, c: &Taken) {
         self.all.iter_mut().for_each(|x| x.take(c));
     }
 
-    pub fn put(&self, c: &mut CarriedMut) {
+    pub fn put(&self, c: &mut TakenMut) {
         self.all.iter().for_each(|x| x.put(c));
     }
 }

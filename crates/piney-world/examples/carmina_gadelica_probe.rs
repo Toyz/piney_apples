@@ -18,8 +18,8 @@ use piney_world::systems::scrolls::Scrolls;
 use piney_world::systems::sky::Sky;
 use piney_world::systems::statics::StaticModels;
 use piney_world::systems::water::Water;
+use piney_world::systems::{Carried, MapEvent, MapView, NO_SCREEN};
 use piney_world::systems::{Drawn, Kind, Piece};
-use piney_world::systems::{MapEvent, MapView, NO_SCREEN};
 use piney_world::town::Town;
 use piney_world::town::carmina_gadelica::Airship;
 
@@ -91,6 +91,7 @@ fn main() {
     let volume = iso.volume().unwrap();
     let archive = Arc::new(Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let mut town: Option<Town> = None;
+    let mut rng = Rng::POWER_ON;
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
@@ -98,15 +99,15 @@ fn main() {
         let n = |i: usize| hex(w[i]);
         match w.first().copied() {
             Some("new") => {
-                let mut t = Town::open(&archive, volume, 2, n(1) != 0).unwrap();
-                t.set_field_rand(Rng::new(n(2)));
+                let t = Town::open_with(&archive, volume, 2, n(1) != 0, &mut rng).unwrap();
+                rng = Rng::new(n(2));
                 println!("{}", state(&t));
                 town = Some(t);
             }
             Some("draw") => {
                 let t = town.as_mut().unwrap();
                 let cams = CamList::new(volume, Cam { pos: [n(1), n(2), n(3), ee::ONE], ..Cam::default() });
-                t.step(&MapView::new(&cams, &NO_SCREEN));
+                t.step(&MapView::new(&cams, &NO_SCREEN), &mut Carried { field_rand: &mut rng });
                 let events = t.take_events();
                 let s = t.systems();
                 let (sky, water, d) = (s.get::<Sky>().unwrap(), s.get::<Water>().unwrap(), s.get::<Airship>().unwrap());
@@ -147,7 +148,7 @@ fn main() {
                     "{{\"pieces\": {out}, \"ship\": {}, \"root\": {}, \"events\": {events}, \"seed\": {}, \"scroll\": {}, \"bg\": {}, \"u\": {}}}",
                     ship(d),
                     list(d.root.iter().flatten()),
-                    t.core.field_rand.map_or(0, |r| r.seed),
+                    rng.seed,
                     list(&scrolls.v),
                     bg,
                     water.u

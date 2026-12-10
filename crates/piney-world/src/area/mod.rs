@@ -11,7 +11,6 @@ use std::sync::Arc;
 
 use piney_battle::entry::DifficultyIn;
 use piney_data::archive::Archive;
-use piney_data::dungeon::Rng;
 use piney_data::save::{SaveData, offset};
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
@@ -26,15 +25,14 @@ pub use map::{AreaMap, Disp, EnterCx, Exit, MapFrame};
 
 /// What every area holds, a Root Town ([`crate::town::Town`]) and each
 /// story map alike: its scene file (the stream `marker_pos` reads, +0x1a4
-/// on an `EVENTAREA`), its collision, its light group, `fieldrand` when its
-/// draws take from it (None leaves the game's as the map found it), and
+/// on an `EVENTAREA`), its collision, its light group, and
 /// `WORLD_MAN.eventStartPos` as a story map's `SetStartPos` left it (w the
-/// facing; a town's stays 0).
+/// facing; a town's stays 0). Its draws take `fieldrand` where the game
+/// keeps it, in the carry ([`crate::systems::Carried`]).
 pub struct AreaCore {
     pub file: Rc<SceneFile>,
     pub hits: Hits,
     pub lights: TownLights,
-    pub field_rand: Option<Rng>,
     pub start: V4,
     /// Dummies of the file whose rotation the game wrote (from Mutation
     /// on, `setMerchant`'s Event NPC's), by name: the markers read them so
@@ -61,7 +59,7 @@ impl AreaCore {
         let anim = file.anim(light_anim).ok_or_else(|| Error::NotFound(light_anim.into()))?;
         let lights = TownLights { fog: Some(fog), ..crate::town::read_lights(&file, anim, lights, tables)? };
         let hits = Hits::new(tables, HitModel::read(tables, &file.ccs)?);
-        Ok(AreaCore { file, hits, lights, field_rand: None, start: [0; 4], written: Vec::new() })
+        Ok(AreaCore { file, hits, lights, start: [0; 4], written: Vec::new() })
     }
 }
 

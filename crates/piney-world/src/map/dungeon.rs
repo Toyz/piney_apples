@@ -522,28 +522,33 @@ pub fn floors_of(area: &crate::dungeon::DungeonArea, edit: Option<&piney_data::d
 /// painted and deleted (false: not done); with none left, the room under
 /// the player built again (true: done). Each `SetRoom`'s `SetDoor` opens
 /// the doors only when `clear(f, i)` (`ccCheckActiveObject`): in a fight
-/// the room is built again with them shut.
-pub fn show_map_step(area: &mut crate::dungeon::DungeonArea, player: V4, clear: &dyn Fn(i32, i32) -> bool) -> bool {
+/// the room is built again with them shut. Each draws from `fieldrand`.
+pub fn show_map_step(
+    area: &mut crate::dungeon::DungeonArea,
+    player: V4,
+    clear: &dyn Fn(i32, i32) -> bool,
+    rng: &mut piney_data::dungeon::Rng,
+) -> bool {
     let f = area.level;
     let here = area.here(player);
-    area.delete_room();
+    area.delete_room(rng);
     let Some(mut map) = area.map.take() else { return true };
-    let set_room = |area: &mut crate::dungeon::DungeonArea, i: usize| {
-        area.set_room_with(f, i, clear(f as i32, i as i32));
+    let set_room = |area: &mut crate::dungeon::DungeonArea, i: usize, rng: &mut piney_data::dungeon::Rng| {
+        area.set_room_with(f, i, clear(f as i32, i as i32), rng);
     };
     let done = match map.unseen(f) {
         Some(i) => {
-            set_room(area, i);
+            set_room(area, i, rng);
             map.make_mini_map(&mut area.core.hits, f, i);
             map.paint(f, false);
-            area.delete_room();
+            area.delete_room(rng);
             false
         }
         None => {
             // A cell with no room (15) is never under the player; there the
             // game's SetRoom(level, 15) would read past its tables (worklog 302).
             if let Some(h) = here {
-                set_room(area, h);
+                set_room(area, h, rng);
             }
             true
         }

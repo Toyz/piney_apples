@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use piney_data::Result;
 use piney_desktop::assets::SceneFile;
 
-use super::{BuildCx, Carried, CarriedMut, Hook, MapSystem, Others, StepCx};
+use super::{BuildCx, Hook, MapSystem, Others, StepCx, Taken, TakenMut};
 use crate::ee::{self, F, ONE};
 
 /// How a scroll comes back once a step takes it past its end.
@@ -250,7 +250,7 @@ impl MapSystem for Scrolls {
         }
     }
 
-    fn take(&mut self, c: &Carried) {
+    fn take(&mut self, c: &Taken) {
         match (self.def.carry, c.move_tex) {
             (Some(Carry::Statics(at)), _) => {
                 let n = self.v.len();
@@ -272,7 +272,7 @@ impl MapSystem for Scrolls {
         self.before.clone_from(&self.v);
     }
 
-    fn put(&self, c: &mut CarriedMut) {
+    fn put(&self, c: &mut TakenMut) {
         match (self.def.carry, c.move_tex.as_deref_mut()) {
             (Some(Carry::Statics(at)), _) => c.statics[at..at + self.v.len()].copy_from_slice(&self.v),
             (Some(Carry::MoveTex(at)), Some(rows)) => {

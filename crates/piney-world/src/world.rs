@@ -36,7 +36,7 @@ use crate::field::area::FieldArea;
 use crate::field::def::FieldDef;
 use crate::hit::Hits;
 use crate::sprite::{EffSprite, EffState};
-use crate::systems::{MapEvent, Signal};
+use crate::systems::{Carried, MapEvent, Signal};
 use crate::{FADE_FRAMES, FRAME_RATE, HOLD_FRAMES, Phase, draw};
 
 pub mod cast;
@@ -476,7 +476,7 @@ impl World {
                 server: scene.server,
                 save: &carry.state.save,
                 event_start: world_man.event_start,
-                field_rand: carry.state.main.field_rand,
+                field_rand: &mut carry.state.main.field_rand,
                 move_tex: carry.state.gcmn.move_tex,
                 scroll_statics: carry.state.main.scroll_statics,
                 def_se,
@@ -495,16 +495,23 @@ impl World {
                 // goes on as it was, with no SetHackFlag, Init or Generate
                 // (0x001a0700), else a new one. The story area is game.field.
                 let mut field = match carry.maps.field.take() {
-                    Some(mut field) => {
+                    Some(field) => {
                         world_man.hack = carry.world_man.hack;
-                        field.core.field_rand = Some(piney_data::dungeon::Rng::new(world_man.field_seed));
+                        carry.state.main.field_rand = piney_data::dungeon::Rng::new(world_man.field_seed);
                         field
                     }
                     None => {
                         let mut params = world_man.field_params();
                         params.event = scene.field.max(0);
-                        let field =
-                            FieldArea::with_world(&archive, volume, params, world_man.hack, scene.server, None)?;
+                        let field = FieldArea::with_world(
+                            &archive,
+                            volume,
+                            params,
+                            world_man.hack,
+                            scene.server,
+                            None,
+                            &mut carry.state.main.field_rand,
+                        )?;
                         Box::new(field)
                     }
                 };
@@ -520,7 +527,6 @@ impl World {
                 let mut d = match carry.maps.dungeons[n].take() {
                     Some(mut d) => {
                         d.reenter(&scene)?;
-                        d.core.field_rand = Some(carry.state.main.field_rand);
                         d
                     }
                     None => Box::new(DungeonArea::new_banned(
@@ -529,6 +535,7 @@ impl World {
                         &world_man,
                         &scene,
                         crate::dungeon::bans_of(&carry.state.save),
+                        &mut carry.state.main.field_rand,
                     )?),
                 };
                 // Then for either (0x001b5d00): back up from a field type 4
@@ -539,7 +546,7 @@ impl World {
                     && scene.dungeon == 0
                     && scene.block == world_man.last_room
                 {
-                    d.come_back(world_man.last_room);
+                    d.come_back(world_man.last_room, &mut carry.state.main.field_rand);
                 }
                 d.take(&carry.state.main.scroll_statics);
                 d.settle(&mut carry.state.main.gens.cc);
@@ -1215,35 +1222,20 @@ impl World {
         self.rand_count
     }
 
-    /// The state the next mode takes: the save, with `rand()` as the area
-    /// left it.
+    /// The state the next mode takes: the save, with the area's statics
+    /// as it left them.
     pub fn state_out(&self) -> SaveState {
         let mut out = self.carry.state.clone();
-        if let Some(r) = self.field_rand() {
-            out.main.field_rand = r;
-        }
         self.area.put(&mut out);
         out
     }
 
-    /// `fieldrand` as the place's draws leave it (None: a story map that
-    /// does not draw from it, which leaves the stream as it came).
-    pub fn field_rand(&self) -> Option<piney_data::dungeon::Rng> {
-        self.area.core().field_rand
-    }
-
     /// `SimGenerateCode`'s `fieldrand` (a gate menu's words): the one
     /// `fieldrand` goes on from `seed`, `randcnt` moved on by its 13 draws
-    /// (INF main 0x0019e5c0), the place's when it draws from it, else the
-    /// one the save carries.
+    /// (INF main 0x0019e5c0).
     pub fn set_field_seed(&mut self, seed: u32) {
-        let core = self.area.core_mut();
-        let r = core.field_rand.unwrap_or(self.carry.state.main.field_rand);
-        let r = piney_data::dungeon::Rng { seed, count: r.count.wrapping_add(13) };
-        match core.field_rand.as_mut() {
-            Some(f) => *f = r,
-            None => self.carry.state.main.field_rand = r,
-        }
+        let r = &mut self.carry.state.main.field_rand;
+        *r = piney_data::dungeon::Rng { seed, count: r.count.wrapping_add(13) };
     }
 
     pub fn state_mut(&mut self) -> &mut SaveState {
@@ -1321,6 +1313,7 @@ impl World {
             save: &mut self.carry.state.save,
             world_man: &mut self.carry.world_man,
             cc: &mut self.carry.state.main.gens.cc,
+            field_rand: &mut self.carry.state.main.field_rand,
         };
         if !self.area.room_select(f, b, &mut cx) {
             return false;
@@ -1345,6 +1338,7 @@ impl World {
             save: &mut self.carry.state.save,
             world_man: &mut self.carry.world_man,
             cc: &mut self.carry.state.main.gens.cc,
+            field_rand: &mut self.carry.state.main.field_rand,
         };
         self.area.show_map(model, &mut cx)
     }
@@ -1375,6 +1369,7 @@ impl World {
             save: &mut self.carry.state.save,
             world_man: &mut self.carry.world_man,
             cc: &mut self.carry.state.main.gens.cc,
+            field_rand: &mut self.carry.state.main.field_rand,
         };
         if let Some(e) = self.area.enter(&mut cx) {
             self.exit(e);
@@ -2681,6 +2676,7 @@ impl World {
                 odd: self.count & 1 != 0,
                 awake,
                 cc: &mut self.carry.state.main.gens.cc,
+                carried: Carried { field_rand: &mut self.carry.state.main.field_rand },
                 save: &self.carry.state.save,
                 clear_all: no_active(ctrl, foes),
                 clear: &clear,
@@ -2854,7 +2850,7 @@ impl World {
             }
             signals.extend(std::mem::take(&mut r.arena_clump).into_iter().map(Signal::StageClump));
             signals.extend(std::mem::take(&mut r.body_hits).into_iter().map(|(n, on)| Signal::BodyHit(n, on)));
-            signals.into_iter().for_each(|s| self.area.signal(s));
+            signals.into_iter().for_each(|s| self.area.signal(s, &mut self.carry.state.main.field_rand));
         }
     }
 
@@ -2902,12 +2898,18 @@ impl World {
                 *cpad,
                 &info,
             );
-            let entered =
-                self.combat.start_entries(&mut x, &registry, &mc, &en, &pos, entries.dungeon, entries.field, &mut npc);
+            let entered = self.combat.start_entries(
+                &mut x,
+                &registry,
+                &mc,
+                &en,
+                &pos,
+                entries.dungeon,
+                entries.field,
+                &mut self.carry.state.main.field_rand,
+                &mut npc,
+            );
             drop(x);
-            if let Some(rng) = entered.field_rng {
-                self.area.core_mut().field_rand = Some(rng);
-            }
             cast.placed(self);
             // The boss's task (66) its `entry 7` started, in its first pass
             // after the entry control's slice: the boss at the arena's
@@ -3145,7 +3147,7 @@ impl World {
 
     /// `worldman->eventArea->SwitchLayer()`.
     pub fn switch_layer(&mut self) {
-        self.area.signal(Signal::SwitchLayer);
+        self.area.signal(Signal::SwitchLayer, &mut self.carry.state.main.field_rand);
     }
 
     /// `eventMng.bossEntry` and the boss task's parameter, for an event's

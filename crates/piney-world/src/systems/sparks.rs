@@ -148,7 +148,7 @@ impl MapSystem for Sparks {
     fn step(&mut self, hook: Hook, cx: &mut StepCx, _: &mut Others) {
         match hook {
             Hook::Draw => {
-                let Some(rng) = cx.core.field_rand.as_mut() else { return };
+                let rng = &mut *cx.carried.field_rand;
                 for s in &mut self.sparks {
                     s.step(rng);
                     s.fade();
