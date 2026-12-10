@@ -12,6 +12,10 @@ here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$out"
 app=$(mktemp -d "$out/AppDir.XXXXXX")
 trap 'rm -rf "$app"' EXIT
+# mktemp makes the directory 0700; it becomes the squashfs root, owned by
+# root, and a user other than root could not enter it (AppRun: Permission
+# denied under firejail, the AppImage catalog's test).
+chmod 755 "$app"
 install -Dm755 "$bin" "$app/usr/bin/piney-apples"
 strip "$app/usr/bin/piney-apples"
 install -Dm644 "$here/piney-apples.desktop" "$app/piney-apples.desktop"
