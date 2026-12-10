@@ -204,8 +204,11 @@ console or the quit prompt is open.
 any moment, battle and cutscene included, in the slot chosen; F8 (L3
 held and L1) puts it back, and play goes on exactly as it would have.
 F6 and F7 (L3 held and Left or Right) choose the slot, 0 to 9. They are
-not the game's saves: they last until the game closes, and are not kept
-on disk yet. **Settings**, **Controls** changes the keys and the button.
+not the game's saves: each volume has its own ten, kept as files in the
+port's folder (`states/`), so they are there the next time you play; a
+state from another version of the port or another build of the data is
+refused, saying why. **Settings**, **Controls** changes the keys and the
+button.
 
 **Fullscreen**: F11 or Alt+Enter switches the game between a window and
 the whole screen (borderless, on the screen the window is on). The picture

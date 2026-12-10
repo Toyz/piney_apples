@@ -107,6 +107,7 @@ the second and third. Inside the folder (`home::Places`):
 | `memcard/slot1/` | the memory card a build's game plays with | the game |
 | `settings.toml` | the options kept across the four parts | the game, the Settings page |
 | `padlogs/` | the console's `pad_log` recordings | the game |
+| `states/<volume>/slot<N>.state` | the save states, ten slots a volume (`infection/` .. `quarantine/`) | the game |
 | `console_history.txt` | the console's typed lines | the game |
 | `recent.jsonl` | the game's journal of what happens in play ([piney-events](events.md)), the newest 2000 entries | the game (a windowed run) |
 | `logs/` | `game-*.log`, `build-*.log`, `launcher-*.log` | piney-apples |
@@ -670,8 +671,11 @@ while the console or the quit prompt is open.
 
 **Save states** (F5 save, F8 load, F6 and F7 the slot; the pad's L3 held
 with R1, L1, Left and Right) keep the whole running game in one of ten
-slots for the run and put it back, a line in the top left saying so; the
-five `state_*` rows follow fast-forward's on Controls.
+slots a volume and put it back, a line in the top left saying so. Each
+slot is a file under the folder's `states/`, so a state outlives the run;
+one made by another version of the port, another volume or another build
+of the data is refused with the reason. The five `state_*` rows follow
+fast-forward's on Controls.
 [save-states.md](save-states.md) has the details.
 
 **The save folder** is the memory card the game plays with, passed as

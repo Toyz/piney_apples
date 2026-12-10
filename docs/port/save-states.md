@@ -2,8 +2,8 @@
 title: Save states, the whole running game kept and put back
 status: partial
 volumes: all
-covers: piney_game::states (Snapshot, Live, Controls, Config, Slots, Headless, notice), Session::snapshot and restore (SessionState), piney_audio::Audio::snapshot and restore (AudioState), piney_game::catch_up::CatchUp (the last picture), the state_* settings rows and console lines
-worklog: 649
+covers: piney_game::states (Snapshot, Live, Controls, Config, Slots, Headless, notice), piney_game::states::file (the state file, Here, Refusal, identity), piney_data::keyed (Keyed, KeyedSync, Shared, Static, OfVolume, Wired, Unwritten, write and read), piney_draw::Colours, Session::snapshot and restore (SessionState), piney_audio::Audio::snapshot and restore (AudioState), piney_game::catch_up::CatchUp (the last picture), the state_* settings rows and console lines, --states
+worklog: 649, 650
 ---
 
 # Save states, the whole running game kept and put back
@@ -23,9 +23,10 @@ taken is the same game, frame for frame.
 | the slot before / after (0 to 9) | F6 / F7 | L3 held, Left / Right |
 
 A line in the window's top left says what happened (`State 3 saved`,
-`State 3 loaded`, `State 3 is empty`, `State slot 4 (empty)`) for two
-seconds. While the state button is held the game sees no pad at all
-(its sticks centred, no button), and the button itself never reaches the
+`State 3 loaded`, `State 3 is empty`, `State slot 4 (empty)`,
+`State 3 not loaded: it is Mutation's`) for two seconds. While the
+state button is held the game sees no pad at all (its sticks centred, no
+button), and the button itself never reaches the
 game, as fast-forward's never does (the game never reads L3 or R3). The
 five rows are on the launcher's **Settings**, **Controls**, after
 fast-forward's: `save_state_key`, `load_state_key`,
@@ -43,9 +44,32 @@ at the same frame: a replayed run with states in it is the same run. A
 headless `--replay` does them too (`states::Headless`, no sound or
 motors), which is how a real run is checked (below).
 
-**States last as long as the game runs.** They are kept in memory, ten
-slots, and booting another disc from the launcher empties them. They are
-not written to disk yet (see "Not done").
+**Each volume has ten slots, and each is a file.** A save writes
+`states/<volume>/slot<N>.state` under the port's folder (`home::Places`,
+`infection/` to `quarantine/`) and keeps the state in memory for the run
+as well, so loading it again this run reads nothing. A slot this run has
+not saved is read from its file, so the states of the last time you
+played are there. Booting another disc from the launcher takes that
+volume's slots. Slots per memory-card save were weighed and left: a
+state holds the whole game, the card included, so it does not belong to
+one card slot, and the same ten keys reach every state of a volume.
+
+A state is kept for the run only, the line saying
+`State 3 saved until the game closes: why`, when no file can hold it:
+while a movie plays (the decoder's reference pictures and the stream
+ahead would be written whole), while a cutscene's or a movie's own sound
+plays (the samples the game queued), and with no port folder. The slot's
+file then keeps what it held before.
+
+**A load refuses** a file that is not a state, a state of another format,
+one written by another version of the port (`piney 0.1.11+abc1234 made
+it; a state loads only in the version that made it`), another volume's,
+one made with another build of the discs' data, and a damaged one (cut
+short, or a byte changed anywhere: the header carries a BLAKE3 hash of
+itself and the body). The reason is the line; nothing of the running
+game changes. `piney-game --states DIR` puts a headless run's slots in
+DIR, so a `--replay` with state lines can save in one run and load in
+another.
 
 ## What a state holds
 
@@ -93,6 +117,61 @@ choice and interned names.
 A state of another volume is refused with nothing changed (the session's
 and the sound's volume are checked before anything is put back).
 
+## The file
+
+`states::file`: `PINEYSTA`, the format (`FORMAT`, 1) as a u32
+little-endian, the header's length as a u32, the header, then the body.
+Both are postcard (serde); the header is `file::Header`:
+
+| field | what |
+| --- | --- |
+| `port` | the port's version and commit, `piney 0.1.11+abc1234` |
+| `volume` | the volume the state is of |
+| `build` | the build identity (below), 32 bytes |
+| `frame` | the window's frame count when it was taken |
+| `written` | when, seconds since 1970 |
+| `check` | BLAKE3 of the header (with `check` zeroed) and the body |
+
+The build identity is a BLAKE3 hash of the disc data the port reads: the
+disc's label and its manifest's entries (each file's path and hash) for
+a built `PINEY/` volume; for a disc image, the label, the image's length
+and every file of the port data made beside it (`image_data/`). It is
+worked out once per run. A load checks, in order: the
+magic, the format, the header, the port, the volume, the build, the
+check, then reads the body; each fails with its `file::Refusal` and the
+running game is not touched until the body has been read whole. There is
+no thumbnail: the slot line says only the slot, and the picture the
+state holds is the game's draw list, not pixels, so one would cost a
+draw at save.
+
+**Disc data is never written.** The body is the `Snapshot` through
+`piney_data::keyed`, where every piece of disc data the state reaches
+is written as the key it is built again from, against the running
+game's archive and the state's volume:
+
+- `Keyed<T>` (`KeyedSync` for an `Arc`): a value with a `Disc` key (a
+  file of the archive by its name and place, a scene's file, a body, a
+  bank, a room, a palette by its file and CLUT, a desktop table by its
+  volume). Two holders of one `Rc` share it again after a load.
+- `Shared` (`SharedSync`): a value of the game's own that several parts
+  hold (a character's body, a boss's images), written once, its parts
+  keyed in turn; a body changed for one character (texture swaps) is
+  written with the change, its scene file as a key.
+- `Static` (`keyed::fixed`): a `&'static` table row, written as its place
+  among its kind's rows (the generated tables' rows, the fog rows, the
+  town, field, dungeon and boss defs).
+- `OfVolume` (`keyed::of_volume`): a value built from the volume alone
+  (the desktop's and the town's strings, the spell table), written as
+  nothing.
+- `Unwritten`: what cannot be keyed: the samples a movie or a cutscene
+  queued, a movie being played. A state holding one is kept for the run
+  only (above).
+
+What the game itself keeps by value stays by value, as the original
+keeps it in its own memory: the save (which starts as copies of
+charTbl's rows), the message window's lines, the particle rows the
+effects copy.
+
 ## Cost
 
 Measured by `states::tests::a_state_costs` (the dev profile, which is
@@ -117,6 +196,27 @@ A rewind ring of one every five seconds for ten minutes would be about
 better if the ring shared what did not change between two states (the
 SPU's RAM above all), which nothing does yet.
 
+On disk (`states::tests`, the round trips with `--nocapture`, the same
+profile and machine, a Ryzen 9 9950X3D):
+
+| moment | file | write | read and built again |
+| --- | --- | --- | --- |
+| Mac Anu | 788 KiB | 1.6 ms | 100 ms |
+| field:14 | 1520 KiB | 3.2 ms | 176 ms |
+| event 3 in the field, with the sound | 1792 KiB | 3.4 ms | 194 ms |
+| event 4's dungeon room, with the sound | 1513 KiB | 2.1 ms | 376 ms |
+| a battle at the east portal | 1510 KiB | 3.7 ms | 197 ms |
+| the desktop, with the sound | 174 KiB | 0.5 ms | 10 ms |
+| the title | 199 KiB | 0.4 ms | 3.2 ms |
+
+A load from a file builds the state's disc data again from an archive
+opened fresh (scene files inflated and parsed, a dungeon's rooms laid
+out, the sound bank put back in the SPU's RAM), which is where its time
+goes; the write is the postcard encoding and the file. The files are
+smaller than the states in memory: the SPU's 2 MiB of RAM is written as
+the banks laid in it, and every scene file as its name. A load from the
+run's own slot copies the kept state, as before.
+
 ## Tests
 
 `states::tests` and `session::tests::a_battle_restores` (Infection; they
@@ -133,22 +233,36 @@ fail. `the_sound_restores` routes every frame's events through
 samples (hash) after a restore; with the SPU's master volume a step
 down they part. `the_controls_are_the_ports` checks the button and keys.
 
-A real run: `piney --mode story:3 --replay LOG --shot S.png --every 10
+Every round trip above goes through a file: the state is written,
+read back against the archive, and the restored game must match the
+in-memory one frame for frame, sound included, and part from it with
+the one field changed. `a_wrong_state_is_refused` writes a town state and
+loads it as another volume, another build, another port version and
+format 2, a file that is not a state, every cut of the header and every
+997th of the body, and every byte flipped: each is refused with its
+reason, none panics, and the running game is unchanged. With the check
+made right again over 64 changed bodies, the 21 that still read are
+states, not crashes. `a_state_holds_no_disc_bytes` writes states in the
+town, a dungeon with sound, the desktop and the title and looks for
+every 32-byte window of each body in all 1165 of the disc's files
+(1958 MiB, rolling hash): none is found outside the values kept by value
+(above). It failed on the first keying (fog rows, palettes, the desktop
+tables, the spell table), which is how those were found.
+
+Real runs: `piney --mode story:3 --replay LOG --shot S.png --every 10
 --fast 4` with a pad log that saves at frame 300, loads at frame 600
 and walks the same pads again after the load; the pictures from frame
 600 on are the pictures from frame 300 on, byte for byte
-(`/mnt/data/claude/scratch/states/realrun`, worklog 649).
+(`/mnt/data/claude/scratch/states/realrun`, worklog 649). Across two
+processes (worklog 650): one run saves slot 3 at frame 300 with
+`--states DIR` and quits; a second loads slot 3 before its first frame
+and plays the same pads; its 59 pictures (`--every 10`) are byte for
+byte the one-process run's from frame 310 on. The file was 1.8 MiB.
 
 ## Not done
 
-- **States on disk.** No file format yet: slots per volume and per card
-  under the port's home, a header (format, volume, data build, frame,
-  time, picture), refusal of another build's state. Disc data must not be
-  written into one, so every shared `Rc` (about 25 kinds: scene files,
-  bodies, bank, rooms, field data, battle data, ride and race tables,
-  boss looks, shadow meshes, vertex edits, the event library, the
-  announcements) needs a key it can be loaded again from, and a body
-  copied and changed for a character (texture swaps) needs what changed
-  it. The streams' and movies' file bytes the decoders hold are the same
-  question.
+- **A state while a movie or a cutscene's sound plays** is kept for the
+  run only: the decoder's reference pictures and the queued samples are
+  decoded data, which a key would have to decode again to the sample.
+- **A thumbnail** in the slot line.
 - **Rewind** (a ring of states).
