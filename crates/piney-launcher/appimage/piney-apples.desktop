@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=piney apples
+Name=Piney Apples
 GenericName=.hack native port
 Comment=Build and play the four .hack games from your own discs
 Exec=piney-apples
