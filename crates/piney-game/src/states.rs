@@ -232,14 +232,16 @@ impl Slots {
         self.chosen
     }
 
-    /// `s` into `slot`: written to its file (when the slots have a folder)
-    /// for `disc`'s game, and kept. Not kept when it could not be written.
-    pub fn put(&mut self, slot: usize, s: Snapshot, disc: &Path) -> Result<(), String> {
-        if let Some(path) = self.file(slot) {
-            file::save(&path, &s, &file::Here::of(disc)?)?;
-        }
+    /// `s` into `slot`, kept for the run and written to its file for
+    /// `disc`'s game; why it is kept for the run only, if it is (no folder,
+    /// or a part no file holds yet: the file keeps what it held).
+    pub fn put(&mut self, slot: usize, s: Snapshot, disc: &Path) -> Option<String> {
+        let written = match self.file(slot) {
+            Some(path) => file::Here::of(disc).and_then(|here| file::save(&path, &s, &here)).err(),
+            None => Some("no folder to write it to (no port home, or no --states)".into()),
+        };
         self.kept[slot] = Some(s);
-        Ok(())
+        written
     }
 
     /// Slot `slot`'s state: as this run kept it, else read from its file
@@ -299,8 +301,10 @@ impl Headless {
         match w.first().copied() {
             Some("state_save") => {
                 let s = live.snapshot(picture).ok_or("no game is running")?;
-                self.slots.put(slot, s, disc)?;
-                Ok(None)
+                match self.slots.put(slot, s, disc) {
+                    Some(why) => Err(format!("kept for this run only: {why}")),
+                    None => Ok(None),
+                }
             }
             Some("state_load") => {
                 let into = file::Into { archive: archive.clone(), disc, card: card.map(Path::to_path_buf) };

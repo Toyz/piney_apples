@@ -551,8 +551,8 @@ impl App {
         match cmd {
             "state_save" => match live.snapshot(self.undrawn.latest()) {
                 Some(s) => match self.states.put(slot, s, &self.iso) {
-                    Ok(()) => format!("State {slot} saved"),
-                    Err(e) => format!("State {slot} not saved: {e}"),
+                    None => format!("State {slot} saved"),
+                    Some(why) => format!("State {slot} saved until the game closes: {why}"),
                 },
                 None => "No game is running: no state saved".into(),
             },
