@@ -241,12 +241,12 @@ impl EventMng {
 
     /// `ccRegisterEventMng`'s count (MUT main 0x001cc480, after the town's
     /// pass at phase 0): `registNpcNum` (`regist_npc16`'s 16, else 0) and
-    /// one for each town NPC entry (`1 << type & 0x18`: types 3 and 4),
-    /// kept. The game then adds `ccSpcManager.registryNum` (0x001cc6f4)
-    /// and hands the sum to `ccRegisterRandomNpc`; the port adds it at the
-    /// draw (`World::place_entries`), once the entries' members are in.
+    /// one for each town NPC entry ([`is_town_npc`]), kept. The game then adds `ccSpcManager.registryNum` into it
+    /// (0x001cc6f4) and hands the sum to `ccRegisterRandomNpc`: the World
+    /// does that on this count (`World::set_registry_entries`), once the
+    /// entries' members are in.
     pub fn register_npcs(&mut self) -> i32 {
-        let npcs = self.entries.iter().filter(|e| matches!(e[0], 3 | 4)).count();
+        let npcs = self.entries.iter().filter(|e| is_town_npc(e)).count();
         self.regist_npc_num += npcs as i32;
         self.regist_npc_num
     }
@@ -313,6 +313,13 @@ impl EventMng {
 /// test or set bit `n` of the 64-bit `operate` word.
 pub fn sllv64(n: i32) -> u64 {
     (1u32 << (n & 31)) as i32 as i64 as u64
+}
+
+/// A town NPC entry: `1 << type & 0x18` by `sllv`, which takes the low
+/// five bits of the type, so types 3 and 4 and every type 32 above them
+/// (35, 36, 67, ..) count; a free slot's -1 shifts to bit 31 and does not.
+pub fn is_town_npc(e: &[i16; 4]) -> bool {
+    1u32.wrapping_shl(e[0] as u32) & 0x18 != 0
 }
 
 /// Something the game would have crashed on.
@@ -941,7 +948,15 @@ impl Vm {
 
 #[cfg(test)]
 mod tests {
-    use super::story_stages;
+    use super::{is_town_npc, story_stages};
+
+    /// `sllv` shifts by the type's low five bits alone.
+    #[test]
+    fn a_town_npc_is_counted_by_the_shift() {
+        let town = |t: i16| is_town_npc(&[t, 0, 0, 0]);
+        assert!([3, 4, 35, 36, 67, 68, -29, -28].into_iter().all(town));
+        assert!(![-1, 0, 1, 2, 5, 31, 32, 34, 37, 63].into_iter().any(town));
+    }
 
     /// Each volume's `ccThEvent` (`slti` bounds and its `volumeNum` test).
     #[test]

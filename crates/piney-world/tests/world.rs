@@ -282,7 +282,9 @@ fn the_entry_controls_set_up() {
     assert!(world.event_entry([3, 40, 3, 0]));
     assert!(world.event_entry([4, 29, 5, 0]));
     assert!(!world.event_entry([4, 40, 5, 0]), "ccSetMerchant makes only 29 and 158");
-    world.set_regist_npc_num(3);
+    // ccRegisterEventMng(0) as the set-up's pass runs it, registNpcNum 3.
+    let none = [[-1i16, -1, -1, 0]; 16];
+    world.set_registry_entries((none, none), &mut 3);
     assert!(town(&world).npcs().merchants().next().is_none() && town(&world).npcs().walkers().next().is_none());
     let mut pad = Pad::default();
     for _ in 0..(FADE_FRAMES + HOLD_FRAMES + 1) {

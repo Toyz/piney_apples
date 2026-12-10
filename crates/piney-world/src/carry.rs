@@ -6,6 +6,7 @@
 //! in and each set-up touch them as the game's code does.
 
 use crate::area::{Scene, WorldMan, kind};
+use crate::camera::evcam::EventCam;
 use crate::chara::party::Spcs;
 use crate::dungeon::DungeonArea;
 use crate::ee::{F, V4};
@@ -41,6 +42,12 @@ pub struct Carry {
     pub gt_hack: bool,
     /// The boss blur callbacks' function statics (main's memory).
     pub blur: piney_battle::boss::blur::Statics,
+    /// `eventMng.cam`, `camTscb` and `normalCamID` (`ccEvent`, made at
+    /// boot): the part of the event manager The World runs. `ccEvent::Init`
+    /// in each set-up (INF main 0x001a6ca0) ends the task and leaves the
+    /// rest, so a `camz_move` before any `camz_set` starts where the last
+    /// area's event camera was.
+    pub event_cam: EventCam,
 }
 
 /// `WORLD_MAN`'s maps of the area: the generated field (`WORLD`, +0x434),
@@ -160,6 +167,7 @@ impl Carry {
             start_pos: StartPos::default(),
             gt_hack: false,
             blur: Default::default(),
+            event_cam: EventCam::new(),
         }
     }
 

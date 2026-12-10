@@ -204,8 +204,9 @@ impl TownCast {
         let rows = match world.random_npcs {
             Some(rows) => rows,
             None => {
-                // No set-up pass drew them (no event manager): the draw here.
-                let reserved = world.carry.spcs.registry_num + world.regist_npc_num;
+                // No set-up pass drew them (no event manager, whose
+                // registNpcNum is then 0): the draw here.
+                let reserved = world.carry.spcs.registry_num;
                 // ccRegisterRandomNpc's pool by game.server (MUT main 0x001cce50).
                 let server = world.carry.scene.server;
                 let pool =

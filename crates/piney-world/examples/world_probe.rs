@@ -811,7 +811,7 @@ fn pcs_command(cmd: &str, w: &[&str], archive: &Arc<Archive>, iso: &mut Iso, pcs
             for (k, e) in entries.iter_mut().enumerate() {
                 *e = [n(16 + 3 * k) as i16, n(17 + 3 * k) as i16, 0, n(18 + 3 * k) as i16];
             }
-            regist += piney_world::world::town_npc_entries(&entries);
+            regist += entries.iter().filter(|e| piney_event::vm::is_town_npc(e)).count() as i32;
             let rows =
                 piney_world::world::register_event_npcs(&mut spcs, &mut regist, &entries, &mut mt, Some(pool)).unwrap();
             let next = piney_battle::rand::Rng::rand(&mut mt);

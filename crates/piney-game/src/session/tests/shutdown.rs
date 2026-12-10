@@ -63,8 +63,9 @@ fn carmina_gadelica_is_empty_after_innis() {
     if !w.in_town() {
         unreachable!()
     }
-    // The registry's 2 (Kite, BlackRose) are added at the draw.
-    assert_eq!(w.vm().map(|vm| vm.mng.regist_npc_num), Some(17), "16 and the Administrator");
+    // ccRegisterEventMng adds the registry's 2 (Kite, BlackRose) into
+    // eventMng.registNpcNum (INF main 0x001b6fe8) before the draw.
+    assert_eq!(w.vm().map(|vm| vm.mng.regist_npc_num), Some(19), "16, the Administrator, Kite and BlackRose");
     assert!(town_cast(w.world()).npcs().merchants().any(|m| m.core.code() == 29), "the Administrator");
     assert_eq!(pc_rows(&s), Vec::<usize>::new(), "PCs in Carmina Gadelica after the shutdown");
 }
@@ -86,7 +87,7 @@ fn mac_anu_walks_after_the_shutdown() {
     if !w.in_town() {
         unreachable!()
     }
-    assert_eq!(w.vm().map(|vm| vm.mng.regist_npc_num), Some(0));
+    assert_eq!(w.vm().map(|vm| vm.mng.regist_npc_num), Some(2), "Kite and BlackRose");
     assert_eq!(pc_rows(&s).len(), 14, "Mac Anu's walkers: {:?}", pc_rows(&s));
 }
 

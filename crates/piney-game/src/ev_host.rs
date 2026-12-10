@@ -49,7 +49,7 @@ pub trait HostWorld {
     /// `ccEventStream`'s `ccGame` and the file list its subtitles read.
     fn stream_game(&self, st: &FieldState) -> (piney_audio::stream::StreamGame, FileList);
     /// The stream's file list reload (`piney_world::world::World::reload_file_list`).
-    fn reload_file_list(&mut self, entries: piney_world::world::EventEntries);
+    fn reload_file_list(&mut self, entries: piney_world::world::EventEntries, regist: &mut i32);
     /// `game.server`.
     fn server(&self) -> i32;
     /// `WORLD_MAN.hackFlag` 3 at the first play pass: `ccMenu.interNoiz`.
@@ -534,7 +534,8 @@ impl<W: HostWorld> Host for EvHost<'_, W> {
     fn reload_file_list(&mut self, mng: &mut piney_event::vm::EventMng) {
         self.st.log("reload_file_list".into());
         mng.register_npcs();
-        self.world.reload_file_list((mng.entries, mng.entries_mc));
+        let entries = (mng.entries, mng.entries_mc);
+        self.world.reload_file_list(entries, &mut mng.regist_npc_num);
     }
 
     /// `remove_trap` (case 123): its sound (228) is the interpreter's; the

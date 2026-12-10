@@ -91,12 +91,6 @@ pub fn register_event_npcs(
     pool.map(|pool| crate::town::pc::register_random_npc(cc, *regist, &pool))
 }
 
-/// The town NPC entries (`1 << type & 0x18`: types 3 and 4) that
-/// `ccRegisterEventMng` adds to `registNpcNum`.
-pub fn town_npc_entries(entries: &[[i16; 4]; 16]) -> i32 {
-    entries.iter().filter(|e| entry_bit(e) & 0x18 != 0).count() as i32
-}
-
 /// An entry's `1 << type` (`sllv`), 0 for a free slot.
 fn entry_bit(e: &[i16; 4]) -> u32 {
     if e[0] == -1 { 0 } else { 1u32.wrapping_shl(e[0] as u32) }
@@ -221,10 +215,6 @@ pub struct World {
     /// The event's `entry`s of party characters (types 0-2), registered by
     /// [`World::set_spc_entries`] and placed after `Reboot`.
     pub(crate) spc_entries: Vec<[i16; 4]>,
-    /// `eventMng.registNpcNum` as `ccRegisterEventMng(0)` left it: every
-    /// area's file list calls it (`ccSetFileListTown`, `Field`, `Dungeon`,
-    /// INF main 0x00169690 ..); a town's walking PCs reserve it.
-    pub(crate) regist_npc_num: i32,
     /// The event's `entry[16]` and `entryMc[16]` as `ccRegisterEventMng(0)`
     /// read them (the set-up's first pass), None with no event.
     pub(crate) registry_entries: Option<Box<EventEntries>>,
@@ -232,8 +222,6 @@ pub struct World {
     /// `ccRegisterEventMng(0)` in a Root Town drew them (`eventMng` +0x20),
     /// for `ccEntryEventMng` to place.
     pub(crate) random_npcs: Option<[i16; 16]>,
-    /// The event camera (`eventMng.cam`, `ccThCameraExecute`).
-    pub(crate) evcam: crate::camera::evcam::EventCam,
     /// From Mutation on, `ccSnd` +0x139: the skill words silent while a
     /// Grunty is out (set by its flute, cleared as the ride ends; a new
     /// scene's `ccFileListLoad` clears it too, which a new field world is).
@@ -375,10 +363,8 @@ impl World {
             loading: false,
             rebooted: false,
             spc_entries: Vec::new(),
-            regist_npc_num: 0,
             registry_entries: None,
             random_npcs: None,
-            evcam: crate::camera::evcam::EventCam::new(),
             voices_off: false,
             path_map: false,
             story_message_closed: false,
@@ -442,6 +428,8 @@ impl World {
         // too (0x001a0548).
         let scene = carry.scene;
         carry.quit_maps();
+        // ccStartThEvent's ccEvent::Init: the event camera's task ended.
+        carry.event_cam = carry.event_cam.next_area();
         if matches!(scene.area, kind::TOWN | kind::FIELD) {
             carry.world_man.entry_flag = [false; 3];
         }
@@ -641,10 +629,8 @@ impl World {
             loading: false,
             rebooted: false,
             spc_entries: Vec::new(),
-            regist_npc_num: 0,
             registry_entries: None,
             random_npcs: None,
-            evcam: crate::camera::evcam::EventCam::new(),
             voices_off: false,
             path_map: true,
             story_message_closed: false,
@@ -3020,31 +3006,27 @@ impl World {
         self.cast.seen([self.targeting.prev, self.targeting.target])
     }
 
-    /// `ccRegisterEventMng(0)`'s `registNpcNum` (the set-up's first pass).
-    pub fn set_regist_npc_num(&mut self, n: i32) {
-        self.regist_npc_num = n;
-    }
-
-    /// The set-up's `ccRegisterEventMng(0)` (between passes 0 and 2, after
-    /// [`World::set_regist_npc_num`]) over the event's `entry[16]` and
-    /// `entryMc[16]` as pass 0 left them: kept for the enemy rows the
-    /// entry control registers as its tasks start, and
-    /// [`World::register_event_entries`].
-    pub fn set_registry_entries(&mut self, entries: EventEntries) {
+    /// The set-up's `ccRegisterEventMng(0)` (between passes 0 and 2) over
+    /// the event's `entry[16]` and `entryMc[16]` as pass 0 left them: kept
+    /// for the enemy rows the entry control registers as its tasks start,
+    /// and [`World::register_event_entries`] on `eventMng.registNpcNum`
+    /// (`regist`, the event manager's: every area's file list calls it,
+    /// `ccSetFileListTown`, `Field`, `Dungeon`, INF main 0x00169690 ..).
+    pub fn set_registry_entries(&mut self, entries: EventEntries, regist: &mut i32) {
         self.registry_entries = Some(Box::new(entries));
-        self.register_event_entries(&entries.0);
+        self.register_event_entries(&entries.0, regist);
     }
 
     /// [`register_event_npcs`] in this scene (from Mutation on not in
     /// story field 126), the walking PCs kept for `ccEntryEventMng`.
-    fn register_event_entries(&mut self, entries: &[[i16; 4]; 16]) {
+    fn register_event_entries(&mut self, entries: &[[i16; 4]; 16], regist: &mut i32) {
         if piney_battle::entry::registers_nothing(self.volume, self.carry.scene.field) {
             return;
         }
         let pool = (self.carry.scene.area == kind::TOWN).then(|| self.town_pool());
         let rows = register_event_npcs(
             &mut self.carry.spcs,
-            &mut self.regist_npc_num,
+            regist,
             entries,
             &mut self.save.main.gens.cc,
             pool,
@@ -3066,9 +3048,10 @@ impl World {
     /// `game.status` 5 and `area == areaPrev`): `ccRegisterEventMng(1)`
     /// before the stream, `ccRegisterEventMng(0)` after it, over the event's
     /// entries as they are then: the enemy rows anew, their looks loaded,
-    /// `registNpcNum` grown by the town NPC entries (`1 << type & 0x18`), and
-    /// [`World::register_event_entries`] again.
-    pub fn reload_file_list(&mut self, entries: EventEntries) {
+    /// and [`World::register_event_entries`] again on `regist`
+    /// (`eventMng.registNpcNum`, which the event manager has grown by the
+    /// town NPC entries).
+    pub fn reload_file_list(&mut self, entries: EventEntries, regist: &mut i32) {
         self.registry_entries = Some(Box::new(entries));
         let registry = self.event_registry();
         let data = self.combat.data.clone();
@@ -3081,8 +3064,7 @@ impl World {
         if piney_battle::entry::registers_nothing(self.volume, self.carry.scene.field) {
             return;
         }
-        self.regist_npc_num += town_npc_entries(&entries.0);
-        self.register_event_entries(&entries.0);
+        self.register_event_entries(&entries.0, regist);
     }
 
     /// What `ccRegisterEventMng(0)` reads for its enemy rows in this scene.
@@ -3681,22 +3663,22 @@ impl World {
             positions: &self.event_entries.2,
             kite,
         };
-        (scene, &mut self.evcam, &mut self.camera)
+        (scene, &mut self.carry.event_cam, &mut self.camera)
     }
 
     /// `menu_ban` / `menu_clear`'s camera part.
     pub fn menu_ban_camera(&mut self, on: bool) {
-        self.evcam.menu_ban(on, &mut self.camera);
+        self.carry.event_cam.menu_ban(on, &mut self.camera);
     }
 
     /// `teach_camera1..3`'s camera part.
     pub fn teach_camera(&mut self, part: u8) {
-        self.evcam.teach(part);
+        self.carry.event_cam.teach(part);
     }
 
     /// `ccThCameraExecute` (33): the event camera's frame while it runs.
     pub(crate) fn event_camera_task(&mut self, cast: &dyn cast::Cast, pad: &CamPad) {
-        if !self.evcam.running() {
+        if !self.carry.event_cam.running() {
             return;
         }
         let button = |at: usize, default: u16| match self.save.save.i16(at) as u16 {
@@ -4658,13 +4640,7 @@ impl World {
     /// The event camera's state (`eventMng.cam`, the task, `normalCamID`;
     /// `puppetShow` is [`Camera::puppet_show`]).
     pub fn event_cam(&self) -> &crate::camera::evcam::EventCam {
-        &self.evcam
-    }
-
-    /// The event camera the last area left ([`evcam::EventCam::next_area`]):
-    /// `eventMng` outlives the area, its camera state with it.
-    pub fn set_event_cam(&mut self, ev: crate::camera::evcam::EventCam) {
-        self.evcam = ev;
+        &self.carry.event_cam
     }
 
     /// The registry and the party the last area left (`ccSpcManager` and
