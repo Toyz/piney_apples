@@ -38,13 +38,14 @@ fn roughness(rgba: &[u8], width: u32, x0: u32, y0: u32, x1: u32, y1: u32) -> f64
 fn the_drain_ring_erases_the_figure_whole() {
     let Some(iso_path) = iso_path() else { return };
     let mut iso = Iso::open(&iso_path).unwrap();
-    let mut s = Stream::with_options(&mut iso, 5, Options::default()).unwrap();
+    let mut rand = piney_data::rand::Rand::default();
+    let mut s = Stream::with_options(&mut iso, 5, Options::default(), &mut rand).unwrap();
     let data = std::sync::Arc::new(piney_data::archive::Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let Ok(mut gs) = piney_gs::Gs::headless(piney_gs::Assets::new(data)) else { return };
     gs.set_overlay(Some(s.archive()));
     let pad = Pad::default();
     while !s.done() && s.frame() < 2694 {
-        let frame = s.step(&pad);
+        let frame = s.step(&pad, &mut rand);
         s.take_requests();
         if s.frame() + 4 >= 2694 {
             gs.render(&frame);

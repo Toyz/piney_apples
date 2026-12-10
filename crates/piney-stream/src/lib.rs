@@ -263,8 +263,6 @@ pub struct Stream {
     /// as `ccEffObj::Init` leaves it (`ccEff::Init(chunk, 1)`), once read
     /// into the effects' assets; None: not found there.
     eff_nodes: std::collections::HashMap<(usize, u32), Option<piney_effect::eff::Eff>>,
-    /// The C library's `rand` state, which the task draws from.
-    rand: Rand,
     /// The task's packets from the last step (or its first pass).
     effect_draws: effect::Draws,
     /// The stream demo's effects (`effcStr` and the second particle
@@ -279,22 +277,19 @@ const LOOSE_NUM: usize = 47;
 impl Stream {
     /// Stream `num` with the default options (Japanese voices, circle
     /// cancels).
-    pub fn new(iso: &mut Iso, num: usize) -> Result<Stream> {
-        Stream::with_options(iso, num, Options::default())
+    pub fn new(iso: &mut Iso, num: usize, rand: &mut Rand) -> Result<Stream> {
+        Stream::with_options(iso, num, Options::default(), rand)
     }
 
-    pub fn with_options(iso: &mut Iso, num: usize, opts: Options) -> Result<Stream> {
-        Stream::with_rand(iso, num, opts, Rand::default())
-    }
-
-    /// With the game's `rand` state as the stream starts: the whole game
-    /// shares one, which every task drawing random numbers moves on (the
-    /// default is its state at boot).
-    pub fn with_rand(iso: &mut Iso, num: usize, opts: Options, rand: Rand) -> Result<Stream> {
+    /// Stream `num` with `opts`. `rand` is the game's one `rand()`, lent
+    /// to the stream as it starts and at each [`Stream::step`]: the whole
+    /// game shares it, and every task drawing random numbers moves it on
+    /// (the first scene's effect task draws as it starts).
+    pub fn with_options(iso: &mut Iso, num: usize, opts: Options, rand: &mut Rand) -> Result<Stream> {
         Stream::with_resident(iso, num, opts, rand, Vec::new())
     }
 
-    /// [`Stream::with_rand`] over files the game already holds in memory
+    /// [`Stream::with_options`] over files the game already holds in memory
     /// (`resident`, oldest first): the place's file lists' CCSF files
     /// (`ccSetFileListField` and the others: `strcmnFileList`'s
     /// `STR8000E.CCS` everywhere, `datadrainFileList`'s `STR8001E.CCS` in a
@@ -305,7 +300,7 @@ impl Stream {
         iso: &mut Iso,
         num: usize,
         opts: Options,
-        rand: Rand,
+        rand: &mut Rand,
         resident: Vec<StreamFile>,
     ) -> Result<Stream> {
         let volume = iso.volume()?;
@@ -318,12 +313,18 @@ impl Stream {
     /// which no stream table lists ([`load::scan`], [`load::loose_streams`]:
     /// Outbreak's `STREAM/STRT.BIN`), played as a stream with no music and
     /// no effect task of its own (stream 47's number, `strdummy`).
-    pub fn loose(iso: &mut Iso, path: &str, entries: Vec<table::Entry>, opts: Options) -> Result<Stream> {
+    pub fn loose(
+        iso: &mut Iso,
+        path: &str,
+        entries: Vec<table::Entry>,
+        opts: Options,
+        rand: &mut Rand,
+    ) -> Result<Stream> {
         let volume = iso.volume()?;
         let header = table::Entry { name: "loose".into(), ofs: 0, size: 0, kind: 0, flag: 0, gzip: 0 };
         let def = Def { num: LOOSE_NUM, english: opts.english, header, entries };
         let files = def.files(0);
-        Stream::from_files(iso, volume, def, files, opts, Rand::default(), Vec::new(), Some(path))
+        Stream::from_files(iso, volume, def, files, opts, rand, Vec::new(), Some(path))
     }
 
     /// `ccRequestLoadStreamGateHack(107, town, field)` (0x00199f00), the
@@ -331,7 +332,14 @@ impl Stream {
     /// town's departure, `str7200`, `str7300` looping while the field
     /// loads (until [`Stream::exit`], `ccSetupGameCtrl`'s `ResetPause`),
     /// then the arrival at `field`. `crisis`: `saveData` +0x6772.
-    pub fn gate_hack(iso: &mut Iso, town: i32, field: i32, crisis: bool, opts: Options, rand: Rand) -> Result<Stream> {
+    pub fn gate_hack(
+        iso: &mut Iso,
+        town: i32,
+        field: i32,
+        crisis: bool,
+        opts: Options,
+        rand: &mut Rand,
+    ) -> Result<Stream> {
         let volume = iso.volume()?;
         let def = Def::read(volume, table::gate_stream(volume), opts.english)?;
         let files = table::gate_hack_files(volume, &def, town, field, crisis)?;
@@ -347,7 +355,7 @@ impl Stream {
         def: Def,
         files: table::Files,
         opts: Options,
-        rand: Rand,
+        rand: &mut Rand,
         resident: Vec<StreamFile>,
         path: Option<&str>,
     ) -> Result<Stream> {
@@ -407,7 +415,6 @@ impl Stream {
             tail: None,
             puff: None,
             eff_nodes: std::collections::HashMap::new(),
-            rand,
             effect_draws: Vec::new(),
             fx: None,
         };
@@ -415,7 +422,7 @@ impl Stream {
         if before {
             s.requests.push(Request::Music { num, after: false });
         }
-        s.start_scene()?;
+        s.start_scene(rand)?;
         Ok(s)
     }
 
@@ -456,18 +463,18 @@ impl Stream {
 
     /// `ccThEffectStr` (priority 80, before the effect task): `MainStr` over
     /// the effects, through the scene's camera.
-    fn fx_effects(&mut self) {
+    fn fx_effects(&mut self, rand: &mut Rand) {
         let (Some(fx), Some(scene)) = (self.fx.as_mut(), self.scene.as_ref()) else { return };
-        let mut host = FxHost { rand: &mut self.rand, camera: fx_camera(scene) };
+        let mut host = FxHost { rand, camera: fx_camera(scene) };
         fx.step(&mut host);
     }
 
     /// The second particle system (`ccThParticle`, 98, after the task), then
     /// both systems' draws into the frame.
-    fn fx_particles(&mut self, ctx: &mut Ctx) {
+    fn fx_particles(&mut self, ctx: &mut Ctx, rand: &mut Rand) {
         let (Some(fx), Some(scene)) = (self.fx.as_mut(), self.scene.as_ref()) else { return };
         let camera = fx_camera(scene);
-        let mut host = FxHost { rand: &mut self.rand, camera };
+        let mut host = FxHost { rand, camera };
         fx.step_particles(&mut host);
         fx.draw(&mut ctx.layers, &camera);
     }
@@ -515,11 +522,6 @@ impl Stream {
         self.task.as_ref()
     }
 
-    /// The C library's `rand` state now: hand it on to whatever runs next.
-    pub fn rand(&self) -> Rand {
-        self.rand
-    }
-
     /// What the frames since the last call asked for, in order.
     pub fn take_requests(&mut self) -> Vec<Request> {
         std::mem::take(&mut self.requests)
@@ -549,7 +551,7 @@ impl Stream {
     /// DecodeThread's next file: DecodeSetup (or the preloaded file for a
     /// type -2 record), InitScene, and the scene thread's first pass up to
     /// its first breath.
-    fn start_scene(&mut self) -> Result<()> {
+    fn start_scene(&mut self, rand: &mut Rand) -> Result<()> {
         let Some(e) = self.scenes.get(self.index).cloned() else {
             self.finish();
             return Ok(());
@@ -588,7 +590,7 @@ impl Stream {
         self.task = None;
         self.task_tail = false;
         self.effect_draws.clear();
-        if let Some(mut task) = Task::start(&stem, &self.loaded, &mut scene, &self.tables, &mut self.rand) {
+        if let Some(mut task) = Task::start(&stem, &self.loaded, &mut scene, &self.tables, rand) {
             // Stream 15's tasks set the scene view's divZ at their start.
             let div_z = match &task {
                 Task::Str0580(_) => Some(ending::DIV_Z_0580),
@@ -600,8 +602,7 @@ impl Stream {
                 self.requests.push(Request::DivZ(z));
             }
             let world = effect::SceneWorld { loaded: &self.loaded, scene: &scene };
-            self.effect_draws =
-                task.step_in(&world, &[], scene.frame_now, scene.frame_end, scene.paused(), &mut self.rand);
+            self.effect_draws = task.step_in(&world, &[], scene.frame_now, scene.frame_end, scene.paused(), rand);
             self.task = Some(task);
         }
         self.scene = Some(scene);
@@ -667,12 +668,12 @@ impl Stream {
 
     /// The effect task's pass for this frame, after the scene's: its packets
     /// to the front of their layers.
-    fn effect_pass(&mut self, ctx: &mut Ctx, cues: &[Cue], frame_now: u32) {
+    fn effect_pass(&mut self, ctx: &mut Ctx, cues: &[Cue], frame_now: u32, rand: &mut Rand) {
         self.effect_draws.clear();
         // Func_str0580 after its scene first: the older thread of the two.
         if let (Some(t), Some(s)) = (self.tail.as_mut(), self.scene.as_ref()) {
             let world = effect::SceneWorld { loaded: &self.loaded, scene: s };
-            let d = t.step(&world, &[], frame_now, s.paused(), &mut self.rand);
+            let d = t.step(&world, &[], frame_now, s.paused(), rand);
             for (layer, cmds) in &d {
                 ctx.layers.prepend(*layer, cmds.clone());
             }
@@ -683,7 +684,7 @@ impl Stream {
         }
         let (Some(task), Some(s)) = (self.task.as_mut(), self.scene.as_ref()) else { return };
         let world = effect::SceneWorld { loaded: &self.loaded, scene: s };
-        let d = task.step_in(&world, cues, frame_now, s.frame_end, s.paused(), &mut self.rand);
+        let d = task.step_in(&world, cues, frame_now, s.frame_end, s.paused(), rand);
         for (layer, cmds) in &d {
             ctx.layers.prepend(*layer, cmds.clone());
         }
@@ -710,7 +711,7 @@ impl Stream {
         for t in task.take_transfers() {
             let pos = at(t.obj);
             if let Some(fx) = self.fx.as_mut() {
-                let mut host = FxHost { rand: &mut self.rand, camera };
+                let mut host = FxHost { rand: &mut *rand, camera };
                 fx.transfer(&mut host, [pos[0], pos[1], pos[2], ONE_BITS], t.height, Some(effect::STR_EFF_LAYER));
             }
             self.requests.push(Request::Transfer { obj: t.obj, pos, height: t.height });
@@ -718,7 +719,7 @@ impl Stream {
         for m in task.take_marks() {
             let pos = at(m.obj);
             if let Some(fx) = self.fx.as_mut() {
-                let mut host = FxHost { rand: &mut self.rand, camera };
+                let mut host = FxHost { rand: &mut *rand, camera };
                 let rot = [m.rot[0], m.rot[1], m.rot[2], 0];
                 fx.hit_mark(&mut host, [pos[0], pos[1], pos[2], ONE_BITS], rot, Some(effect::STR_EFF_LAYER));
             }
@@ -831,9 +832,9 @@ impl Stream {
         table::skips(flag, pad.push.bits(), self.opts.cancel.bits(), self.opts.title_after_desktop)
     }
 
-    /// One game frame.
-    pub fn step(&mut self, pad: &Pad) -> Frame {
-        self.step_with(pad, &mut |_, _| {})
+    /// One game frame, its effects drawing from the game's `rand()`.
+    pub fn step(&mut self, pad: &Pad, rand: &mut Rand) -> Frame {
+        self.step_with(pad, rand, &mut |_, _| {})
     }
 
     /// Not the game's: the scene stays on its last frame once there,
@@ -867,7 +868,7 @@ impl Stream {
     /// runs after the scene's own draw, while one plays, with the scene (its
     /// camera, lights, layer and the frame it drew): `ccThDrainEnemy`'s
     /// enemy, drawn on the stream's layer through its draw environment.
-    pub fn step_with(&mut self, pad: &Pad, extra: &mut dyn FnMut(&mut Ctx, &Scene)) -> Frame {
+    pub fn step_with(&mut self, pad: &Pad, rand: &mut Rand, extra: &mut dyn FnMut(&mut Ctx, &Scene)) -> Frame {
         let mut ctx = Ctx::new(View::default());
         self.steps += 1;
         if std::mem::take(&mut self.skip_msg) {
@@ -875,16 +876,16 @@ impl Stream {
             self.requests.push(Request::Message(None));
         }
         match self.phase {
-            Phase::Scene => self.scene_frame(pad, &mut ctx, extra),
+            Phase::Scene => self.scene_frame(pad, &mut ctx, rand, extra),
             Phase::Gap(n) => {
-                self.fx_effects();
+                self.fx_effects(rand);
                 self.frame = 0;
                 // After a scene's natural end its task still runs in the
                 // first gap frame (the scene's DelSceneObject comes a frame
                 // later); after a skip it has stopped.
                 if std::mem::take(&mut self.task_tail) {
                     let now = self.scene.as_ref().map_or(0, |s| s.frame_now);
-                    self.effect_pass(&mut ctx, &[], now);
+                    self.effect_pass(&mut ctx, &[], now, rand);
                 } else {
                     self.effect_draws.clear();
                 }
@@ -893,7 +894,7 @@ impl Stream {
                     self.phase = Phase::Gap(n - 1);
                 } else {
                     self.index += 1;
-                    if let Err(e) = self.start_scene() {
+                    if let Err(e) = self.start_scene(rand) {
                         tracing::warn!("stream {}: {e}", self.def.num);
                         self.finish();
                     }
@@ -901,7 +902,7 @@ impl Stream {
             }
             Phase::Done => {}
         }
-        self.fx_particles(&mut ctx);
+        self.fx_particles(&mut ctx, rand);
         let mut f = ctx.finish();
         // ccEventStream clears to black (bgColor 0); the title's is black.
         f.clear = Rgba::BLACK;
@@ -910,7 +911,7 @@ impl Stream {
 
     /// `PlaySceneMain` after its breath: the notes, the draw, then the next
     /// frame's records; the end as the scene's flags say.
-    fn scene_frame(&mut self, pad: &Pad, ctx: &mut Ctx, extra: &mut dyn FnMut(&mut Ctx, &Scene)) {
+    fn scene_frame(&mut self, pad: &Pad, ctx: &mut Ctx, rand: &mut Rand, extra: &mut dyn FnMut(&mut Ctx, &Scene)) {
         let skip = self.skip_pushed(pad);
         let cues = self.notes();
         let Some(scene) = self.scene.as_mut() else { return };
@@ -923,7 +924,7 @@ impl Stream {
         if self.hold && scene.ended() {
             return;
         }
-        self.fx_effects();
+        self.fx_effects(rand);
         let Some(scene) = self.scene.as_mut() else { return };
         if skip && !self.hold {
             // canselFlag, ExitScene: EndScene stops the audio and the scene
@@ -933,7 +934,7 @@ impl Stream {
             self.requests.push(Request::PcmStop);
             self.skip_msg = true;
             self.phase = Phase::Gap(SKIP_BREATHS);
-            self.effect_pass(ctx, &cues, next);
+            self.effect_pass(ctx, &cues, next, rand);
             self.task = None;
             return;
         }
@@ -941,11 +942,11 @@ impl Stream {
             scene.decode(&self.loaded);
             let now = scene.frame_now;
             self.flush_pcm();
-            self.effect_pass(ctx, &cues, now);
+            self.effect_pass(ctx, &cues, now, rand);
             return;
         }
         let now = scene.frame_now;
-        self.effect_pass(ctx, &cues, now);
+        self.effect_pass(ctx, &cues, now, rand);
         let Some(scene) = self.scene.as_mut() else { return };
         let e = &self.scenes[self.index];
         let followed = e.kind != table::TYPE_SETUP && self.index + 1 < self.scenes.len();
@@ -956,7 +957,7 @@ impl Stream {
                 self.requests.push(Request::PcmStop);
             }
             self.index += 1;
-            if let Err(e) = self.start_scene() {
+            if let Err(e) = self.start_scene(rand) {
                 tracing::warn!("stream {}: {e}", self.def.num);
                 self.finish();
             }

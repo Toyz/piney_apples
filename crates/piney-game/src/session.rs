@@ -1294,15 +1294,12 @@ impl Session {
                     if let (frame, true) = p.frame() {
                         t.demo.stream_tick(pad, frame);
                     }
-                    match p.step(pad, &mut self.events) {
+                    match p.step(pad, &mut t.state.main.gens.rand, &mut self.events) {
                         Some(mut frame) => {
                             t.demo.stream_fade(&mut frame);
                             break 'title frame;
                         }
-                        None => {
-                            t.state.main.gens.rand = p.rand();
-                            t.stream = None;
-                        }
+                        None => t.stream = None,
                     }
                 }
                 // `ccDecodeMpeg` holds the title's task until the movie ends.
@@ -1355,9 +1352,9 @@ impl Session {
                         // stream that does not start counts as played.
                         Request::Stream { num, .. } => {
                             // The title's own copy of the save, the game's `rand()`.
-                            let state = SaveState { save: t.demo.save().clone(), ..t.state.clone() };
+                            let (save, rand) = (t.demo.save(), &mut t.state.main.gens.rand);
                             let started = usize::try_from(num).map_err(|_| format!("stream {num}")).and_then(|n| {
-                                StreamPlayer::start(&self.iso, n, &state, self.desktop_run, &mut self.events)
+                                StreamPlayer::start(&self.iso, n, save, rand, self.desktop_run, &mut self.events)
                             });
                             match started {
                                 Ok(p) => t.stream = Some(p),
@@ -4160,7 +4157,7 @@ mod tests {
             }
             // The fight as it goes from the game's rand() at 1, whatever
             // the set-up drew before.
-            a.world_mut().set_rand(piney_data::rand::Rand(1));
+            a.world_mut().state_mut().main.gens.rand = piney_data::rand::Rand(1);
             let save = &mut a.world_mut().state_mut().save;
             let free = (0..20).find(|&k| save.i16(piney_fieldui::items::SKILL_LIST + 2 * k) < 0).unwrap();
             save.set_i16(piney_fieldui::items::SKILL_LIST + 2 * free, 2);

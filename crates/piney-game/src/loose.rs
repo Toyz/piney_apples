@@ -21,6 +21,9 @@ pub struct LooseMode {
     streams: Vec<Vec<Entry>>,
     n: usize,
     player: Option<StreamPlayer>,
+    /// Not the game's: the viewer's own `rand()` (a loose stream starts no
+    /// effect task, so nothing draws from it).
+    rand: piney_data::rand::Rand,
     events: Vec<Event>,
     frame: u32,
     /// The stream has played through at least once.
@@ -47,6 +50,7 @@ impl LooseMode {
             n: n % streams.len(),
             streams,
             player: None,
+            rand: piney_data::rand::Rand::default(),
             events: Vec::new(),
             frame: 0,
             looped: false,
@@ -57,7 +61,7 @@ impl LooseMode {
 
     fn start(&mut self) -> Result<(), String> {
         let entries = self.streams[self.n].clone();
-        self.player = Some(StreamPlayer::loose(&self.iso, &self.path, entries, &mut self.events)?);
+        self.player = Some(StreamPlayer::loose(&self.iso, &self.path, entries, &mut self.rand, &mut self.events)?);
         self.frame = 0;
         Ok(())
     }
@@ -76,7 +80,7 @@ impl Mode for LooseMode {
             }
         }
         let Some(p) = &mut self.player else { return Frame::new() };
-        match p.step(pad, &mut self.events) {
+        match p.step(pad, &mut self.rand, &mut self.events) {
             Some(f) => {
                 self.frame += 1;
                 f

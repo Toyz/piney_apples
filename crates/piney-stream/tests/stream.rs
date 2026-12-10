@@ -379,11 +379,12 @@ fn ribbons_are_morphed() {
         return;
     };
     let mut iso = Iso::open(iso).unwrap();
-    let mut s = piney_stream::Stream::new(&mut iso, 2).unwrap();
+    let mut rand = piney_data::rand::Rand::default();
+    let mut s = piney_stream::Stream::new(&mut iso, 2, &mut rand).unwrap();
     let pad = piney_input::Pad::default();
     let mut frame = piney_draw::Frame::new();
     for _ in 0..822 {
-        frame = s.step(&pad);
+        frame = s.step(&pad, &mut rand);
         s.take_requests();
     }
     let archive = s.archive();
@@ -429,11 +430,13 @@ fn later_volumes_play_their_voice_track() {
         let mut tracks = Vec::new();
         for english in [false, true] {
             let mut iso = Iso::open(&path).unwrap();
-            let mut s = Stream::with_options(&mut iso, num, Options { english, ..Options::default() }).unwrap();
+            let mut rand = piney_data::rand::Rand::default();
+            let mut s =
+                Stream::with_options(&mut iso, num, Options { english, ..Options::default() }, &mut rand).unwrap();
             let pad = Pad::default();
             let (mut frames, mut pcm) = (0u32, Vec::new());
             while !s.done() && frames < 20_000 {
-                s.step(&pad);
+                s.step(&pad, &mut rand);
                 frames += 1;
                 for r in s.take_requests() {
                     if let piney_stream::Request::Pcm(p) = r {

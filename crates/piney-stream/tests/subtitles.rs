@@ -114,7 +114,8 @@ fn check(iso_path: &PathBuf, run: &Run) -> usize {
     save.bytes_mut()[offset::PL_NAME..offset::PL_NAME + 4].copy_from_slice(b"Kite");
     save.set_u8(offset::STR_WIN_MODE, run.win_mode);
     save.set_u8(offset::PARODY_FLAG, run.parody);
-    let stream = Stream::with_rand(&mut iso, run.num, Options::default(), Default::default()).unwrap();
+    let mut rand = piney_data::rand::Rand::default();
+    let stream = Stream::with_options(&mut iso, run.num, Options::default(), &mut rand).unwrap();
     let subs = Subtitles::read(iso.volume().unwrap(), run.num, &save).unwrap();
     assert!(subs.is_some(), "stream {} has a table", run.num);
     let mut es = EventStream::with_subtitles(stream, subs);
@@ -127,7 +128,7 @@ fn check(iso_path: &PathBuf, run: &Run) -> usize {
         if Some(step) == run.skip {
             pad.push = Buttons::START;
         }
-        es.step(&pad);
+        es.step(&pad, &mut rand);
         let l = lines(es.window_draws());
         if last.as_ref() != Some(&l) {
             let tag = format!("stream {} run {:?} step {step}", run.num, (run.win_mode, run.parody, run.skip));
@@ -140,7 +141,7 @@ fn check(iso_path: &PathBuf, run: &Run) -> usize {
     assert!(want.next().is_none(), "stream {}: fixture steps left", run.num);
     assert_eq!(step, run.end, "stream {}: the step the call returns after", run.num);
     // The window is closed and drawn no more.
-    es.step(&Pad::default());
+    es.step(&Pad::default(), &mut rand);
     assert!(es.window_draws().is_empty() && es.subtitles().unwrap().closed());
     checked
 }

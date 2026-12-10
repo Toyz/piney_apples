@@ -20,10 +20,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let target: u32 = args.get(2).ok_or("FRAME")?.parse()?;
     let iso = args.get(3).cloned().unwrap_or_else(|| "work/infection/infection.iso".into());
     let mut iso = Iso::open(iso)?;
-    let mut s = Stream::new(&mut iso, num)?;
+    let mut rand = piney_data::rand::Rand::default();
+    let mut s = Stream::new(&mut iso, num, &mut rand)?;
     let pad = Pad::default();
     while !s.done() && s.frame() < target {
-        s.step(&pad);
+        s.step(&pad, &mut rand);
     }
     let Some(sc) = s.scene() else { return Ok(()) };
     let l = s.loaded();

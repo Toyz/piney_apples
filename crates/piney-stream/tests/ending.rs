@@ -299,7 +299,8 @@ fn stream15_plays_through() {
     use piney_stream::{Request, Stream};
     let fx = fixture(include_str!("str0580_fixture.txt"));
     let mut iso = Iso::open(iso_path().unwrap()).unwrap();
-    let mut s = Stream::new(&mut iso, 15).unwrap();
+    let mut rand = piney_data::rand::Rand::default();
+    let mut s = Stream::new(&mut iso, 15, &mut rand).unwrap();
     let pad = Pad::default();
     let (mut cues, mut want_cues) = (Vec::new(), Vec::new());
     for (&k, c) in &fx.cues {
@@ -313,7 +314,7 @@ fn stream15_plays_through() {
     let (mut parts, mut div_z) = (0, Vec::new());
     for k in 0..=last {
         if k > 0 {
-            s.step(&pad);
+            s.step(&pad, &mut rand);
             for r in s.take_requests() {
                 match r {
                     Request::Effect { param, .. } => cues.push((k, param)),
@@ -326,7 +327,7 @@ fn stream15_plays_through() {
         if k < last {
             let got = lines(s.effect_draws());
             assert_eq!((got.len(), fnv(&got)), want.draws, "step {k}");
-            assert_eq!(s.rand().0, want.rand, "step {k}: rand");
+            assert_eq!(rand.0, want.rand, "step {k}: rand");
         }
         parts += s.effect().map_or(0, |t| t.part_draws().len());
     }
@@ -334,7 +335,7 @@ fn stream15_plays_through() {
     assert!(parts > 0, "no parts drawn");
     let (mut transfers, mut steps) = (0, 0);
     while !s.done() {
-        s.step(&pad);
+        s.step(&pad, &mut rand);
         steps += 1;
         for r in s.take_requests() {
             match r {

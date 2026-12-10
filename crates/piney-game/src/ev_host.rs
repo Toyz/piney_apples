@@ -33,8 +33,6 @@ pub struct EvStream {
     pub data: Option<Arc<Archive>>,
     pub player: Option<StreamPlayer>,
     pub frame: Option<Frame>,
-    /// The game's `rand()` as the stream took it.
-    pub rand_at: piney_data::rand::Rand,
 }
 
 /// What the event host reads and moves of the world it hosts: the
@@ -42,7 +40,6 @@ pub struct EvStream {
 pub trait HostWorld {
     fn state(&self) -> &SaveState;
     fn state_mut(&mut self) -> &mut SaveState;
-    fn state_out(&self) -> SaveState;
 
     /// `ccGame` as the scripts read it.
     fn game(&self, st: &FieldState) -> Game;
@@ -51,8 +48,6 @@ pub trait HostWorld {
     fn change_scene(&mut self, st: &mut FieldState, scene: [i16; 6]);
     /// `ccEventStream`'s `ccGame` and the file list its subtitles read.
     fn stream_game(&self, st: &FieldState) -> (piney_audio::stream::StreamGame, FileList);
-    /// The game's `rand()` handed back by a stream.
-    fn set_rand(&mut self, rand: piney_data::rand::Rand);
     /// The stream's file list reload (`piney_world::world::World::reload_file_list`).
     fn reload_file_list(&mut self, entries: piney_world::world::EventEntries);
     /// `game.server`.
@@ -498,20 +493,15 @@ impl<W: HostWorld> Host for EvHost<'_, W> {
             }
             Wait::Stream => {
                 let Some(p) = &mut self.stream.player else { return false };
-                match p.step(&self.st.pad, &mut self.st.events) {
+                // The game's one rand(), which the world's tasks beside the
+                // stream draw from too (48 before its effects' 80 on).
+                let rand = &mut self.world.state_mut().main.gens.rand;
+                match p.step(&self.st.pad, rand, &mut self.st.events) {
                     Some(f) => {
                         self.stream.frame = Some(f);
                         true
                     }
                     None => {
-                        // The world's tasks run beside the stream and draw
-                        // first in a frame (48 before its effects' 80 on);
-                        // none draws `rand()` in any scene played so far, so
-                        // the stream's hand-back is the one generator.
-                        if self.world.state_out().main.gens.rand != self.stream.rand_at {
-                            tracing::warn!("a task drew rand() while the stream played");
-                        }
-                        self.world.set_rand(p.rand());
                         self.stream.player = None;
                         self.st.log("stream done".into());
                         false
@@ -528,13 +518,12 @@ impl<W: HostWorld> Host for EvHost<'_, W> {
     fn stream(&mut self, num: i16) {
         self.st.log(format!("stream {num}"));
         let Some(iso) = self.stream.iso.clone() else { return };
-        let save = self.world.state_out();
-        self.stream.rand_at = save.main.gens.rand;
         let (game, list) = self.world.stream_game(self.st);
         let data = self.stream.data.clone();
+        let state = self.world.state_mut();
         let started = usize::try_from(num)
             .map_err(|_| format!("stream {num}"))
-            .and_then(|n| StreamPlayer::event(&iso, data.as_deref(), n, &save, game, list, &mut self.st.events));
+            .and_then(|n| StreamPlayer::event(&iso, data.as_deref(), n, state, game, list, &mut self.st.events));
         match started {
             Ok(p) => self.stream.player = Some(p),
             Err(e) => tracing::warn!("events: {e}; counted as played"),

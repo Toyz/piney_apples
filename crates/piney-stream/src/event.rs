@@ -48,9 +48,9 @@ impl EventStream {
         num: usize,
         save: &SaveData,
         opts: Options,
-        rand: Rand,
+        rand: &mut Rand,
     ) -> Result<EventStream> {
-        let stream = Stream::with_rand(iso, num, opts, rand)?;
+        let stream = Stream::with_options(iso, num, opts, rand)?;
         EventStream::over(iso, data, stream, save)
     }
 
@@ -78,8 +78,8 @@ impl EventStream {
     /// `ccGetStreamDemoMsg` answers, the window's `Disp` - drawn on layer
     /// 242 over the stream. Once the stream has returned the window closes
     /// without being drawn, and the frame is the stream's (empty).
-    pub fn step(&mut self, pad: &Pad) -> Frame {
-        self.step_with(pad, &mut |_, _| {})
+    pub fn step(&mut self, pad: &Pad, rand: &mut Rand) -> Frame {
+        self.step_with(pad, rand, &mut |_, _| {})
     }
 
     /// [`EventStream::step`] with another task drawing into the scene
@@ -87,6 +87,7 @@ impl EventStream {
     pub fn step_with(
         &mut self,
         pad: &Pad,
+        rand: &mut Rand,
         extra: &mut dyn FnMut(&mut piney_desktop::anm::Ctx, &crate::scene::Scene),
     ) -> Frame {
         self.draws.clear();
@@ -94,9 +95,9 @@ impl EventStream {
             if let Some(s) = &mut self.subtitles {
                 s.close();
             }
-            return self.stream.step_with(pad, extra);
+            return self.stream.step_with(pad, rand, extra);
         }
-        let mut f = self.stream.step_with(pad, extra);
+        let mut f = self.stream.step_with(pad, rand, extra);
         let msg = self.stream.demo_msg();
         if let Some(s) = &mut self.subtitles {
             self.draws = s.pass(msg);

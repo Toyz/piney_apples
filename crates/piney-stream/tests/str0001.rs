@@ -131,14 +131,15 @@ fn str0001_effects_match_the_game() {
     };
     let fx = fixture();
     let mut iso = Iso::open(p).unwrap();
-    let mut s = Stream::new(&mut iso, 2).unwrap();
+    let mut rand = piney_data::rand::Rand::default();
+    let mut s = Stream::new(&mut iso, 2, &mut rand).unwrap();
     let pad = Pad::default();
     let mut cues = Vec::new();
     let (mut drawn, mut noise_steps) = (0, 0);
     for (k, want) in fx.steps.iter().enumerate() {
         if k > 0 {
             assert!(!s.done(), "the stream ended before step {k}");
-            s.step(&pad);
+            s.step(&pad, &mut rand);
             for r in s.take_requests() {
                 if let Request::Effect { param, .. } = r {
                     cues.push((k as u32, param));
@@ -154,7 +155,7 @@ fn str0001_effects_match_the_game() {
             }
             panic!("step {k}: {} primitives, the game {}", got.len(), want.lines.len());
         }
-        assert_eq!(s.rand().0, want.rand, "step {k}: rand");
+        assert_eq!(rand.0, want.rand, "step {k}: rand");
         drawn += got.len();
         noise_steps += usize::from(got.iter().any(|l| l.starts_with("L100")));
     }

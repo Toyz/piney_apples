@@ -484,10 +484,10 @@ impl AreaMode {
     /// the field's files take to read.
     fn gate_stream(&mut self, pad: &Pad) {
         if let Some(g) = self.world.take_gate_stream() {
-            let save = self.world.state_out();
             let game = piney_audio::stream::StreamGame { status: crate::field_host::STATUS_WORLD, field: g.field };
             let iso = self.stream.iso.clone().unwrap_or_default();
-            match crate::stream::StreamPlayer::gate_hack(&iso, g.town, g.field, g.crisis, &save, game, &mut self.events)
+            let state = self.world.state_mut();
+            match crate::stream::StreamPlayer::gate_hack(&iso, g.town, g.field, g.crisis, state, game, &mut self.events)
             {
                 Ok(p) => {
                     self.st.log(format!("gate hack stream {} {}", g.town, g.field));
@@ -514,10 +514,9 @@ impl AreaMode {
         {
             p.reset_pause();
         }
-        match p.step(pad, &mut self.events) {
+        match p.step(pad, &mut self.world.state_mut().main.gens.rand, &mut self.events) {
             Some(f) => self.stream.frame = Some(f),
             None => {
-                self.world.set_rand(p.rand());
                 self.stream.player = None;
                 self.world.gate_stream_done();
                 self.st.log("gate hack stream done".into());
@@ -1113,13 +1112,12 @@ impl AreaMode {
     /// ([`Self::movie_done`]).
     fn start_movie(&mut self, num: i32) {
         self.str_party = None;
-        let save = self.world.state_out();
         let started = match (usize::try_from(num), self.stream.data.as_deref()) {
             (Ok(n), Some(data)) => crate::stream::StreamPlayer::drain(
                 self.stream.iso.as_deref().unwrap_or(Path::new("")),
                 data,
                 n,
-                &save,
+                self.world.state_mut(),
                 crate::stream::FileList::Field,
                 &mut self.events,
             ),
@@ -1169,10 +1167,9 @@ impl AreaMode {
                 e.at_frame(scene.frame_now);
                 e.draw(&mut ctx.layers, scene.default_layer, to_screen, &lights);
             };
-            match p.step_with(pad, &mut self.events, &mut extra) {
+            match p.step_with(pad, &mut self.world.state_mut().main.gens.rand, &mut self.events, &mut extra) {
                 Some(f) => self.stream.frame = Some(f),
                 None => {
-                    self.world.set_rand(p.rand());
                     self.drain_movie = None;
                     self.drain_enemy = None;
                     self.str_party = None;
@@ -1185,10 +1182,9 @@ impl AreaMode {
         if self.book_stream
             && let Some(p) = &mut self.stream.player
         {
-            match p.step(&self.st.pad, &mut self.events) {
+            match p.step(&self.st.pad, &mut self.world.state_mut().main.gens.rand, &mut self.events) {
                 Some(f) => self.stream.frame = Some(f),
                 None => {
-                    self.world.set_rand(p.rand());
                     self.stream.player = None;
                     self.book_stream = false;
                     self.ui.book_stream_done();
@@ -1512,10 +1508,8 @@ impl AreaMode {
             // a stream that cannot start counts as played.
             R::BookStream(Some(cover)) => self.book_start(cover),
             R::BookStream(None) => {
-                if std::mem::take(&mut self.book_stream)
-                    && let Some(p) = self.stream.player.take()
-                {
-                    self.world.set_rand(p.rand());
+                if std::mem::take(&mut self.book_stream) {
+                    self.stream.player = None;
                 }
             }
             R::DrainMovie(movie) => {
@@ -1697,12 +1691,12 @@ impl AreaMode {
     /// ccThBook's cover stream over the area, on the palette the town's
     /// `str8800e` last took; one that cannot start counts as played.
     fn book_start(&mut self, cover: piney_fieldui::book::Cover) {
-        let save = self.world.state_out();
         self.cover_palette = cover.palette.or(self.cover_palette);
         let num = cover.stream;
         let started = match (self.stream.iso.clone(), self.stream.data.clone()) {
             (Some(iso), Some(data)) => usize::try_from(num).map_err(|_| format!("stream {num}")).and_then(|n| {
-                crate::stream::StreamPlayer::cover(&iso, &data, n, &save, self.cover_palette, &mut self.events)
+                let state = self.world.state_mut();
+                crate::stream::StreamPlayer::cover(&iso, &data, n, state, self.cover_palette, &mut self.events)
             }),
             _ => Err("no disc for the book's stream".into()),
         };
@@ -2249,10 +2243,6 @@ impl HostWorld for World {
         World::state_mut(self)
     }
 
-    fn state_out(&self) -> SaveState {
-        World::state_out(self)
-    }
-
     /// `ccGame` as the area's scene holds it, `cntStop` the scripts'.
     fn game(&self, st: &FieldState) -> piney_event::host::Game {
         let mut g = crate::field_host::game_of(&self.scene()).view();
@@ -2282,10 +2272,6 @@ impl HostWorld for World {
             _ => crate::stream::FileList::Field,
         };
         (game, list)
-    }
-
-    fn set_rand(&mut self, rand: piney_data::rand::Rand) {
-        World::set_rand(self, rand);
     }
 
     fn reload_file_list(&mut self, entries: piney_world::world::EventEntries) {

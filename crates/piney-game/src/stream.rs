@@ -55,11 +55,6 @@ fn skill_names(data: &Archive) -> Option<SkillNames> {
 /// particle system, [`piney_effect::StreamEffects`]), which the streams'
 /// effect tasks start their hit marks and transfers in, on the volume's
 /// tables. None, said, when they cannot be read.
-/// The game's one `rand()` as the mode starting a stream has it.
-fn rand_of(state: &SaveState) -> piney_stream::effect::Rand {
-    state.main.gens.rand
-}
-
 fn stream_effects(disc: &mut Iso, data: &Archive) -> Option<piney_effect::StreamEffects> {
     let made = disc.volume().and_then(|v| piney_effect::StreamEffects::new(data, v));
     made.map_err(|e| tracing::warn!("the stream's effects: {e}")).ok()
@@ -96,12 +91,6 @@ impl FileList {
 }
 
 impl StreamPlayer {
-    /// The game's `rand()` as the stream has left it, for the mode it
-    /// played in to go on from.
-    pub fn rand(&self) -> piney_data::rand::Rand {
-        self.stream.stream().rand()
-    }
-
     /// The stream's number in the volume's table.
     #[cfg(test)]
     pub fn num(&self) -> usize {
@@ -109,21 +98,22 @@ impl StreamPlayer {
     }
 
     /// Stream `num` from the disc at `iso`, set up from `save` (the voice
-    /// language and the cancel button). `title_after_desktop`: the title's
+    /// language and the cancel button), drawing from the game's `rand()`
+    /// as it starts (the constructors below lend it from the mode's state). `title_after_desktop`: the title's
     /// stream once the desktop has run (`DESKTOP_FLG`), which cancel always
     /// skips. No subtitles, no music: the title's stream (0 or 1, which
     /// name nothing outside their own files and start no effect).
     pub fn start(
         iso: &Path,
         num: usize,
-        save: &SaveState,
+        save: &SaveData,
+        rand: &mut piney_data::rand::Rand,
         title_after_desktop: bool,
         events: &mut Vec<Event>,
     ) -> Result<StreamPlayer, String> {
         let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
-        let opts = options(&save.save, title_after_desktop);
-        let stream =
-            Stream::with_rand(&mut disc, num, opts, rand_of(save)).map_err(|e| format!("stream {num}: {e}"))?;
+        let opts = options(save, title_after_desktop);
+        let stream = Stream::with_options(&mut disc, num, opts, rand).map_err(|e| format!("stream {num}: {e}"))?;
         // `ccPcmSound::Open`: the channel is the stream's.
         events.extend([Event::VoiceStop, Event::MovieAudioStop]);
         Ok(StreamPlayer { stream: EventStream::with_subtitles(stream, None), num, music: None })
@@ -136,14 +126,15 @@ impl StreamPlayer {
         iso: &Path,
         data: &Archive,
         num: usize,
-        state: &SaveState,
+        state: &mut SaveState,
         resident: Vec<StreamFile>,
         opts: Options,
         events: &mut Vec<Event>,
     ) -> Result<StreamPlayer, String> {
         let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
         let err = |e: piney_data::Error| format!("stream {num}: {e}");
-        let mut stream = Stream::with_resident(&mut disc, num, opts, rand_of(state), resident).map_err(err)?;
+        let rand = &mut state.main.gens.rand;
+        let mut stream = Stream::with_resident(&mut disc, num, opts, rand, resident).map_err(err)?;
         if let Some(fx) = stream_effects(&mut disc, data) {
             stream.set_effects(fx);
         }
@@ -160,7 +151,7 @@ impl StreamPlayer {
         iso: &Path,
         data: &Archive,
         num: usize,
-        state: &SaveState,
+        state: &mut SaveState,
         list: FileList,
         events: &mut Vec<Event>,
     ) -> Result<StreamPlayer, String> {
@@ -176,7 +167,7 @@ impl StreamPlayer {
         iso: &Path,
         data: &Archive,
         num: usize,
-        state: &SaveState,
+        state: &mut SaveState,
         palette: Option<CoverPalette>,
         events: &mut Vec<Event>,
     ) -> Result<StreamPlayer, String> {
@@ -200,11 +191,12 @@ impl StreamPlayer {
         iso: &Path,
         data: &Archive,
         num: usize,
-        state: &SaveState,
+        state: &mut SaveState,
         events: &mut Vec<Event>,
     ) -> Result<StreamPlayer, String> {
         let resident = FileList::Desktop.files(data).map_err(|e| format!("stream {num}: {e}"))?;
-        StreamPlayer::over(iso, data, num, state, resident, options(&state.save, false), events)
+        let opts = options(&state.save, false);
+        StreamPlayer::over(iso, data, num, state, resident, opts, events)
     }
 
     /// `ccEventStream(num, 1)`, the event instruction `stream`: stream `num`
@@ -218,22 +210,23 @@ impl StreamPlayer {
         iso: &Path,
         data: Option<&Archive>,
         num: usize,
-        state: &SaveState,
+        state: &mut SaveState,
         game: StreamGame,
         list: FileList,
         events: &mut Vec<Event>,
     ) -> Result<StreamPlayer, String> {
-        let save = &state.save;
+        let SaveState { save, main, .. } = state;
+        let (save, rand) = (&*save, &mut main.gens.rand);
         let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
         let err = |e: piney_data::Error| format!("stream {num}: {e}");
 
         let opts = Options { skill_names: data.and_then(skill_names), ..options(save, false) };
         let mut stream = match data {
             Some(data) => list.files(data).and_then(|resident| {
-                let s = Stream::with_resident(&mut disc, num, opts, rand_of(state), resident)?;
+                let s = Stream::with_resident(&mut disc, num, opts, rand, resident)?;
                 EventStream::over(&mut disc, data, s, save)
             }),
-            None => Stream::with_rand(&mut disc, num, opts, rand_of(state))
+            None => Stream::with_options(&mut disc, num, opts, rand)
                 .and_then(|s| Ok(EventStream::with_subtitles(s, Subtitles::read(disc.volume()?, num, save)?))),
         }
         .map_err(err)?;
@@ -255,7 +248,7 @@ impl StreamPlayer {
         town: i32,
         field: i32,
         crisis: bool,
-        state: &SaveState,
+        state: &mut SaveState,
         game: StreamGame,
         events: &mut Vec<Event>,
     ) -> Result<StreamPlayer, String> {
@@ -265,23 +258,26 @@ impl StreamPlayer {
         let num = piney_stream::table::gate_stream(volume);
         let err = |e: piney_data::Error| format!("stream {num} (the gate hack): {e}");
         let opts = options(save, false);
-        let stream = Stream::gate_hack(&mut disc, town, field, crisis, opts, rand_of(state)).map_err(err)?;
+        let rand = &mut state.main.gens.rand;
+        let stream = Stream::gate_hack(&mut disc, town, field, crisis, opts, rand).map_err(err)?;
         events.extend([Event::VoiceStop, Event::MovieAudioStop]);
         Ok(StreamPlayer { stream: EventStream::with_subtitles(stream, None), num, music: Some(game) })
     }
 
     /// Not the game's: `entries` of the archive at `path` on the disc, which
     /// no stream table lists ([`piney_stream::load::scan`]), played as the
-    /// title's stream is: no subtitles, no music, English voices.
+    /// title's stream is: no subtitles, no music, English voices; `rand`
+    /// the player's own, no game's.
     pub fn loose(
         iso: &Path,
         path: &str,
         entries: Vec<piney_stream::table::Entry>,
+        rand: &mut piney_data::rand::Rand,
         events: &mut Vec<Event>,
     ) -> Result<StreamPlayer, String> {
         let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
         let opts = Options { english: true, ..Options::default() };
-        let stream = Stream::loose(&mut disc, path, entries, opts).map_err(|e| format!("{path}: {e}"))?;
+        let stream = Stream::loose(&mut disc, path, entries, opts, rand).map_err(|e| format!("{path}: {e}"))?;
         events.extend([Event::VoiceStop, Event::MovieAudioStop]);
         Ok(StreamPlayer { stream: EventStream::with_subtitles(stream, None), num: 0, music: None })
     }
@@ -311,8 +307,9 @@ impl StreamPlayer {
 
     /// One game frame: the frame to show, or None once the call has
     /// returned (the channel closed).
-    pub fn step(&mut self, pad: &Pad, events: &mut Vec<Event>) -> Option<Frame> {
-        self.step_with(pad, events, &mut |_, _| {})
+    /// `rand` is the game's `rand()`, which the stream's effects draw from.
+    pub fn step(&mut self, pad: &Pad, rand: &mut piney_data::rand::Rand, events: &mut Vec<Event>) -> Option<Frame> {
+        self.step_with(pad, rand, events, &mut |_, _| {})
     }
 
     /// [`StreamPlayer::step`] with another task drawing into the scene
@@ -320,6 +317,7 @@ impl StreamPlayer {
     pub fn step_with(
         &mut self,
         pad: &Pad,
+        rand: &mut piney_data::rand::Rand,
         events: &mut Vec<Event>,
         extra: &mut dyn FnMut(&mut piney_desktop::anm::Ctx, &piney_stream::scene::Scene),
     ) -> Option<Frame> {
@@ -327,7 +325,7 @@ impl StreamPlayer {
             events.push(Event::MovieAudioStop);
             return None;
         }
-        let frame = self.stream.step_with(pad, extra);
+        let frame = self.stream.step_with(pad, rand, extra);
         for r in self.stream.take_requests() {
             match r {
                 Request::Pcm(pcm) => events.push(Event::StreamPcm(pcm)),
@@ -393,7 +391,7 @@ pub(crate) mod tests {
     /// The `#` objects of stream `num`'s files that neither another of its
     /// files nor `list`'s define, by name.
     fn unresolved(disc: &mut Iso, data: &Archive, num: usize, list: FileList) -> Vec<String> {
-        let s = Stream::with_options(disc, num, Options::default()).unwrap();
+        let s = Stream::with_options(disc, num, Options::default(), &mut piney_data::rand::Rand(1)).unwrap();
         let mut own: Vec<StreamFile> = Vec::new();
         for e in &s.def().entries {
             if !own.iter().any(|f| f.stem == e.name) {
@@ -472,7 +470,10 @@ pub(crate) mod tests {
             // The scripts' last streams (events 359 and 360 play 134-138),
             // past Infection's 134.
             for n in 134..piney_stream::table::count(v) {
-                assert!(Stream::with_options(&mut disc, n, Options::default()).is_ok(), "{v:?} stream {n}");
+                assert!(
+                    Stream::with_options(&mut disc, n, Options::default(), &mut piney_data::rand::Rand(1)).is_ok(),
+                    "{v:?} stream {n}"
+                );
             }
             if v == Volume::Inf {
                 assert_eq!(cases.len(), 18 + 5 + 8);

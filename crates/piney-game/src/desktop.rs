@@ -185,7 +185,13 @@ impl Bridge<'_> {
     }
 
     fn state_mut(&mut self) -> &mut SaveState {
-        match &mut self.target {
+        self.target.state_mut()
+    }
+}
+
+impl Target<'_> {
+    fn state_mut(&mut self) -> &mut SaveState {
+        match self {
             Target::Setup(state, _) => state,
             Target::Desktop(d) => d.state_mut(),
             Target::TopPage(t) => t.state_mut(),
@@ -488,11 +494,11 @@ impl Host for Bridge<'_> {
     /// at a time. A stream not on this disc counts as played.
     fn stream(&mut self, num: i16) {
         let iso = self.st.iso.clone();
-        let save = self.state_ref().clone();
         let game = piney_audio::stream::StreamGame { status: self.st.status, field: 0 };
         let data = self.st.archive.clone();
+        let Bridge { target, st } = self;
         let started = usize::try_from(num).map_err(|_| format!("stream {num}")).and_then(|n| {
-            StreamPlayer::event(&iso, data.as_deref(), n, &save, game, FileList::Desktop, &mut self.st.events)
+            StreamPlayer::event(&iso, data.as_deref(), n, target.state_mut(), game, FileList::Desktop, &mut st.events)
         });
         match started {
             Ok(p) => self.st.stream = Some(p),
@@ -506,20 +512,18 @@ impl Host for Bridge<'_> {
         if w == Wait::StaffRoll {
             return self.desktop().is_some_and(|d| d.staff_roll_running());
         }
-        let st = &mut *self.st;
         if w != Wait::Stream {
             return false;
         }
+        let Bridge { target, st } = self;
         let Some(p) = &mut st.stream else { return false };
-        match p.step(&st.pad, &mut st.events) {
+        match p.step(&st.pad, &mut target.state_mut().main.gens.rand, &mut st.events) {
             Some(f) => {
                 st.stream_frame = Some(f);
                 true
             }
             None => {
-                let rand = p.rand();
                 st.stream = None;
-                self.state_mut().main.gens.rand = rand;
                 false
             }
         }
@@ -895,13 +899,12 @@ impl Mode for DesktopMode {
                 // The Audio screen's movie: the desktop and the event task
                 // sleep until it ends.
                 if let Some((m, slot)) = &mut self.movie {
-                    match m.step(pad, &mut self.st.events) {
+                    match m.step(pad, &mut desktop.state_mut().main.gens.rand, &mut self.st.events) {
                         Some(f) => break 'play f,
                         None => {
                             // `ccSndMoviePlayer(1, bgm)`: the music again
                             // from the start.
                             self.st.events.push(Event::SqPlay(*slot));
-                            desktop.state_mut().main.gens.rand = m.rand();
                             self.movie = None;
                         }
                     }
@@ -943,10 +946,10 @@ impl Mode for DesktopMode {
                     // `SimplePlayStream`: the movie is a stream, played
                     // between `ccSndMoviePlayer(0, bgm)` and `(1, bgm)`.
                     Request::Movie { stream, bgm } => {
-                        let save = desktop.state().clone();
+                        let state = desktop.state_mut();
                         let started = usize::try_from(stream)
                             .map_err(|_| format!("stream {stream}"))
-                            .and_then(|n| StreamPlayer::movie(&self.iso, &self.archive, n, &save, &mut out));
+                            .and_then(|n| StreamPlayer::movie(&self.iso, &self.archive, n, state, &mut out));
                         match started {
                             Ok(p) => {
                                 let slot = movie_sq_slot(bgm);

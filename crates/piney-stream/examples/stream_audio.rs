@@ -22,9 +22,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // STREAM_ENGLISH=1: the English voice (the E archives, or Outbreak on
     // the English PCM track).
     let english = std::env::var_os("STREAM_ENGLISH").is_some();
-    let mut s = match Stream::with_options(&mut iso, num, Options { english, ..Options::default() }) {
+    let mut rand = piney_data::rand::Rand::default();
+    let mut s = match Stream::with_options(&mut iso, num, Options { english, ..Options::default() }, &mut rand) {
         Ok(s) => s,
-        Err(_) => Stream::with_options(&mut iso, num, Options { english: true, ..Options::default() })?,
+        Err(_) => Stream::with_options(&mut iso, num, Options { english: true, ..Options::default() }, &mut rand)?,
     };
     for e in &s.def().entries {
         println!("entry {} ofs {} flag {}", e.name, e.ofs, e.flag);
@@ -44,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut other: BTreeMap<String, usize> = BTreeMap::new();
     let mut frames = 0u32;
     while !s.done() && frames < 100_000 {
-        s.step(&pad);
+        s.step(&pad, &mut rand);
         frames += 1;
         for r in s.take_requests() {
             match r {

@@ -51,7 +51,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
     let base = ms(t0);
     let t = Instant::now();
-    let mut es = EventStream::new(&mut iso, &data, num, &save, Options::default(), Default::default())?;
+    let mut rand = piney_data::rand::Rand::default();
+    let mut es = EventStream::new(&mut iso, &data, num, &save, Options::default(), &mut rand)?;
     let stream = ms(t);
     let t = Instant::now();
     es.stream_mut().set_effects(piney_effect::StreamEffects::new(&data, iso.volume()?)?);
@@ -66,7 +67,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut times: Vec<Timed> = Vec::new();
     while !es.done() {
         let t = Instant::now();
-        let mut frame = es.step(&pad);
+        let mut frame = es.step(&pad, &mut rand);
         let step = t.elapsed().as_secs_f64() * 1e3;
         es.take_requests();
         if dump == Some(es.stream().frame()) && !drop.is_empty() {

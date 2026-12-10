@@ -1249,12 +1249,6 @@ impl World {
         }
     }
 
-    /// The game's `rand()` handed back by what played in this mode (a
-    /// stream).
-    pub fn set_rand(&mut self, rand: piney_data::rand::Rand) {
-        self.save.main.gens.rand = rand;
-    }
-
     pub fn state_mut(&mut self) -> &mut SaveState {
         &mut self.save
     }

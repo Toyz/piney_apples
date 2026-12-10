@@ -1443,7 +1443,7 @@ fn open_an_object(as_obj: Option<AsObject>, rand: ObjRand, mut each: impl FnMut(
             if (34..=39).contains(&a.ui().menu_type()) && run.rand_at_open.is_none() {
                 run.rand_at_open = Some(a.world().state_out().main.gens.rand);
                 if let ObjRand::SetAtOpen(r) = rand {
-                    a.world_mut().set_rand(piney_data::rand::Rand(r));
+                    a.world_mut().state_mut().main.gens.rand = piney_data::rand::Rand(r);
                 }
             }
             let w = a.world();

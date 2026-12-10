@@ -104,7 +104,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some(d) => resident.iter().map(|stem| StreamFile::read(d, stem)).collect::<Result<Vec<_>, _>>()?,
         None => Vec::new(),
     };
-    let stream = Stream::with_resident(&mut iso, num, opts, Default::default(), files)?;
+    let mut rand = piney_data::rand::Rand::default();
+    let stream = Stream::with_resident(&mut iso, num, opts, &mut rand, files)?;
     let mut es = if event {
         let d = match &data {
             Some(d) => d.clone(),
@@ -152,7 +153,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if frames.len() > LEAD_IN {
             frames.pop_front();
         }
-        frames.push_back(es.step(&pad));
+        frames.push_back(es.step(&pad, &mut rand));
         for r in es.take_requests() {
             match r {
                 Request::Pcm(v) => samples += v.len() / 2,

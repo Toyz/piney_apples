@@ -40,7 +40,7 @@ pub(super) fn field_with_mia_and_elk() -> Option<Session> {
         {
             // The fights below as they go from the game's rand() at 1,
             // whatever the set-up drew before.
-            a.world_mut().set_rand(piney_data::rand::Rand(1));
+            a.world_mut().state_mut().main.gens.rand = piney_data::rand::Rand(1);
             return Some(s);
         }
         step(&mut s, 1);
@@ -215,7 +215,7 @@ fn the_fallen_keep_no_condition_marker() {
         .find_map(|seed| {
             let mut s = field_with_mia_and_elk()?;
             if seed > 0 {
-                area(&mut s).world_mut().set_rand(piney_data::rand::Rand(seed));
+                area(&mut s).world_mut().state_mut().main.gens.rand = piney_data::rand::Rand(seed);
             }
             let by = felled_beside_a_mimic(&mut s, mia);
             bys.push(by);
