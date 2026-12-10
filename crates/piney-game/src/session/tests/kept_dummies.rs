@@ -27,7 +27,7 @@ fn in_town(town: u8) -> Option<Session> {
     let mut state = crate::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::LAST_TOWN, town);
     state.save.set_u8(ITEM_COMPLETE, 1);
-    let scene = piney_world::area::Scene::first_log_in(&mut state.save);
+    let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     Some(Session::in_world(iso, archive, None, state, None, scene, None).unwrap())
 }
 

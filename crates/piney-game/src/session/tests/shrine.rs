@@ -29,7 +29,7 @@ fn in_area_23() -> Option<Session> {
         let save = &mut start.state.save;
         save.update_flags(25, |f| f | 0xffff);
         save.set_byte_at(offset::EVENT_STATUS, 80, 0, 1);
-        let mut scene = Scene::first_log_in(save);
+        let mut scene = Scene::first_log_in(volume_of(&iso), save);
         scene.go(piney_data::area::Go::ChangeScene([1, 1, 23, -1, -1, -1]), save);
         let wm = crate::area::ev_area_world_man(&iso, 23, scene.server, save).unwrap().expect("area 23's words");
         scene.change_area(kind::DUNGEON, 0, save);
@@ -811,7 +811,7 @@ fn in_story_dungeon(n: i32, town: i32, area: i32, played: u64, room: (i32, i32))
     story_session_with(n, |start| {
         let save = &mut start.state.save;
         save.update_flags(n, |f| f | played);
-        let mut scene = Scene::first_log_in(save);
+        let mut scene = Scene::first_log_in(volume_of(&iso), save);
         scene.go(piney_data::area::Go::ChangeScene([1, town, area, -1, -1, -1]), save);
         let wm = crate::area::ev_area_world_man(&iso, area, scene.server, save).unwrap().expect("the area's words");
         scene.change_scene(2, -2, -2, 0, room.0, room.1, save);

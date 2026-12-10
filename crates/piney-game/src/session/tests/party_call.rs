@@ -24,7 +24,7 @@ fn mac_anu_with_black_rose(disc: &str) -> Option<Session> {
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let mut state = crate::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::LAST_TOWN, 0);
-    let scene = piney_world::area::Scene::first_log_in(&mut state.save);
+    let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let spcs = Some(crate::start::party_of(&[BLACK_ROSE]));
     let mut s = Session::bare(iso, archive, false, None, false);
     s.resume_in(state, None, Resume::World(Box::new(InWorld { scene, world_man: None, spcs }))).unwrap();

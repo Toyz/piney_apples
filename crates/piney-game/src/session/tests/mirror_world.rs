@@ -88,7 +88,7 @@ fn in_area_66_dungeon(disc: &str) -> Option<Session> {
     let f = state.save.event_flag(115);
     state.save.set_event_flag(115, f | piney_event::state::DONE);
     state.save.set_event_flag(163, 0b11);
-    let mut scene = piney_world::area::Scene::first_log_in(&mut state.save);
+    let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::area::story_world_man(&mut d, 66, false).unwrap();
     scene.change_scene(2, 1, 66, 0, 2, 0, &mut state.save);
     Some(Session::in_world(iso, archive, None, state, Some(vm), scene, Some(wm)).unwrap())
@@ -210,7 +210,7 @@ fn fields_66_and_91_are_their_maps() {
         let mut d = Iso::open(&iso).unwrap();
         let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
         let (mut state, vm) = crate::start::state_at(&iso, 116).unwrap();
-        let mut scene = piney_world::area::Scene::first_log_in(&mut state.save);
+        let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
         let wm = crate::area::story_world_man(&mut d, field, false).unwrap();
         scene.change_scene(1, 1, field, -1, -1, -1, &mut state.save);
         let mut s = Session::in_world(iso.clone(), archive, None, state, Some(vm), scene, Some(wm)).unwrap();
@@ -335,7 +335,7 @@ fn in_dun_loireag() -> Option<(Session, &'static piney_data::area::AreaTables)> 
     let tables = crate::area::area_tables(&mut d).unwrap();
     let (mut state, vm) = crate::start::state_at(&iso, 116).unwrap();
     state.save.set_u8(offset::LAST_TOWN, piney_world::town::dun_loireag::DUN_LOIREAG.no as u8);
-    let scene = piney_world::area::Scene::first_log_in(&mut state.save);
+    let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut s = Session::in_world(iso, archive, None, state, Some(vm), scene, None).unwrap();
     let mut pad = Pad::default();
     for _ in 0..300 {
@@ -449,7 +449,7 @@ fn the_mirror_worlds_scroll_carries_across_visits() {
         unreachable!()
     }
     let mut state = a.world().state_out();
-    crate::session::log_in(&s.iso, &mut state, &mut piney_world::carry::Carry::default(), 0);
+    crate::session::log_in(&s.iso, &mut state, &mut piney_world::carry::Carry::power_on(volume_of(&s.iso)), 0);
     assert_eq!(state.gcmn.move_tex, [[0; 2]; piney_desktop::MOVE_TEX_ROWS]);
 }
 
@@ -597,7 +597,7 @@ fn dun_loireags_scrolls_carry_across_visits() {
         _ => unreachable!(),
     };
     let before = state.main.scroll_statics;
-    crate::session::log_in(&s.iso, &mut state, &mut piney_world::carry::Carry::default(), 0);
+    crate::session::log_in(&s.iso, &mut state, &mut piney_world::carry::Carry::power_on(volume_of(&s.iso)), 0);
     assert_eq!(state.main.scroll_statics, before, "log in leaves the executable's statics");
 }
 
@@ -658,6 +658,6 @@ fn dun_loireags_signs_carry_across_visits() {
         Stage::Area(w) if w.in_town() => w.world().state_out(),
         _ => panic!("{}", Mode::title(&s)),
     };
-    crate::session::log_in(&s.iso, &mut state, &mut piney_world::carry::Carry::default(), 0);
+    crate::session::log_in(&s.iso, &mut state, &mut piney_world::carry::Carry::power_on(volume_of(&s.iso)), 0);
     assert_eq!(state.gcmn.town_signs, [None; piney_desktop::SIGN_TABLES], "log in loads GCMN.PRG again");
 }

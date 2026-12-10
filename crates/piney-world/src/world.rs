@@ -599,7 +599,7 @@ impl World {
         Ok(World {
             save,
             volume,
-            carry: std::mem::take(carry),
+            carry: std::mem::replace(carry, Carry::power_on(volume)),
             area,
             kite,
             camera,
@@ -3042,9 +3042,10 @@ impl World {
         }
     }
 
-    /// `ccRegisterRandomNpc`'s pool in this Root Town.
+    /// `ccRegisterRandomNpc`'s pool in this Root Town, by `game.server`
+    /// (MUT main 0x001cce50, QUA 0x001cac00).
     fn town_pool(&self) -> crate::town::pc::Pool {
-        let server = crate::area::SERVER_OF_TOWN.get(self.carry.scene.town as usize).copied().unwrap_or(0);
+        let server = self.carry.scene.server;
         crate::town::pc::Pool::of(&crate::town::pc::Tables::of(self.volume), server, &self.save.save)
     }
 

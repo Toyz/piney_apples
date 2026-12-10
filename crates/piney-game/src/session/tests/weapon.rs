@@ -242,7 +242,7 @@ fn rare_walk(
     let mut state = crate::world::new_game_state(&mut d).unwrap();
     let data = piney_world::combat::BattleData::read(&mut d).unwrap();
     prepare(&mut state.save, &data.t);
-    let mut scene = piney_world::area::Scene::first_log_in(&mut state.save);
+    let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut wm = None;
     if let Some(n) = field {
         wm = Some(crate::area::story_world_man(&mut d, n, false).unwrap());

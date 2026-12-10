@@ -24,7 +24,7 @@ fn in_story_dungeon(event: i32, area: i32) -> Option<Session> {
     story_session_with(event, |start| {
         let save = &mut start.state.save;
         save.set_u8(offset::LAST_TOWN, 0);
-        let mut scene = Scene::first_log_in(save);
+        let mut scene = Scene::first_log_in(volume_of(&iso), save);
         scene.go(piney_data::area::Go::ChangeScene([1, 0, area, -1, -1, -1]), save);
         let wm = crate::area::ev_area_world_man(&iso, area, scene.server, save).unwrap().expect("the area's words");
         scene.change_area(kind::DUNGEON, 0, save);

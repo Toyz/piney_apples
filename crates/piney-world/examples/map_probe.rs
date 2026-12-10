@@ -215,7 +215,7 @@ fn main() {
                     words: [0; 3],
                     ..WorldMan::default()
                 };
-                let mut scene = Scene::init();
+                let mut scene = Scene::init(volume);
                 scene.area = 2;
                 scene.field = d(9) as i32;
                 scene.dungeon = d(10) as i32;

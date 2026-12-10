@@ -10,6 +10,7 @@ use crate::chara::party::Spcs;
 use crate::dungeon::Dungeons;
 use crate::ee::{F, V4};
 use crate::story_map::StoryArea;
+use piney_data::volume::Volume;
 
 /// The game's state that outlives a scene, by owner.
 pub struct Carry {
@@ -84,12 +85,12 @@ pub struct AreaFile {
     pub written: Vec<(String, V4)>,
 }
 
-impl Default for Carry {
-    /// As power-on leaves it: `ccGame::Init`'s scene, no area kept, a new
-    /// game's party.
-    fn default() -> Self {
+impl Carry {
+    /// As power-on leaves it on `exe`'s code: `ccGame::Init`'s scene, no
+    /// area kept, a new game's party.
+    pub fn power_on(exe: Volume) -> Self {
         Carry {
-            scene: Scene::init(),
+            scene: Scene::init(exe),
             setup_mode: false,
             // WORLD_MAN::WORLD_MAN (0x0019c5b0) zeroes the field type, the
             // weather, the dungeon types and the word parameters; what it
@@ -103,9 +104,7 @@ impl Default for Carry {
             blur: Default::default(),
         }
     }
-}
 
-impl Carry {
     /// `ccSetupNewGame`'s `ccSPC::Initialise` (gcmn 0x0059f5f0) and
     /// `ccParty::InitParty` (0x0059ce00): a new game's party.
     /// `partyStrategy` (main 0x00378ce0) is main's memory, which only
@@ -128,7 +127,7 @@ impl Carry {
     /// file. The rest is main's memory or `WORLD_MAN`'s, which the reset
     /// does not touch.
     pub fn soft_reset(&mut self) {
-        self.scene = Scene::init();
+        self.scene = Scene::init(self.scene.exe);
         self.setup_mode = false;
         self.resident = Resident::default();
     }
@@ -141,7 +140,7 @@ mod tests {
     /// Log in makes a new game's party and keeps the strategy main holds.
     #[test]
     fn log_in_keeps_the_party_strategy() {
-        let mut c = Carry::default();
+        let mut c = Carry::power_on(Volume::Inf);
         c.spcs.party_strategy = 2;
         c.spcs.num = 3;
         c.log_in();

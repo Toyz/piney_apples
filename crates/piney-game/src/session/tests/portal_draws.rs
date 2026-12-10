@@ -21,7 +21,7 @@ fn in_giants_dungeon(before: u32) -> Option<Session> {
     let (iso, archive) = disc()?;
     let mut d = Iso::open(&iso).unwrap();
     let mut state = crate::world::new_game_state(&mut d).unwrap();
-    let mut scene = Scene::first_log_in(&mut state.save);
+    let mut scene = Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::area::story_world_man(&mut d, 16, false).unwrap();
     scene.change_scene(2, scene.town, 16, 0, 0, 0, &mut state.save);
     let mut s = Session::bare(iso, archive, false, None, false);

@@ -33,7 +33,7 @@ fn story_in_mac_anu(n: i32, played: u64) -> Option<Session> {
     start.vm.trace = Some(Vec::new());
     if matches!(start.at, crate::session::Resume::Desktop) {
         // A desktop start: logged in to Mac Anu at once.
-        let scene = piney_world::area::Scene::first_log_in(&mut start.state.save);
+        let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut start.state.save);
         start.at =
             crate::session::Resume::World(Box::new(crate::session::InWorld { scene, world_man: None, spcs: None }));
     }
@@ -193,7 +193,7 @@ fn story_22_in_area_31(dungeon: bool) -> Option<Session> {
     let save = &mut start.state.save;
     // eventStatus[1] 2; eventStatus[0] is the board's ([`board_done`]).
     save.set_u8(crate::piros::STATUS, 2);
-    let mut scene = Scene::first_log_in(save);
+    let mut scene = Scene::first_log_in(volume_of(&iso), save);
     let wm = crate::area::ev_area_world_man(&iso, 31, scene.server, save).unwrap().expect("area 31's words");
     scene.go(piney_data::area::Go::ChangeScene([1, 0, 31, -1, -1, -1]), save);
     if dungeon {

@@ -836,15 +836,13 @@ class GameCtrlAgainstGame(unittest.TestCase):
         """ccGame's scene through Init, ChangeRequest (InitScene for every
         mode but 6), ChangeArea and ChangeScene, log in's (request 5, then
         ChangeArea(0, t)) and the ways out of The World among them."""
-        # Towns 0-4 and their servers: Infection's ChangeScene sets the
-        # server from @1489 by the town, Mutation's on to the town itself,
-        # which differ only for a town past 4 or set to -1.
+        # Every town -1 .. 7: Infection's ChangeScene sets the server from
+        # @1489 by a town of 0 or more, Mutation's on to the town itself
+        # (Quarantine's town 5 is server 5, a town of -1 server -1).
         rng = random.Random(62)
         cases = []
         for k in range(1500):
             start = [rng.randrange(-1, 8) for _ in range(14)] + [rng.randrange(0, 5000) for _ in range(4)]
-            start[3] = rng.randrange(0, 5)
-            start[2] = start[3]
             ops = []
             for _ in range(rng.randrange(1, 6)):
                 kind = rng.choice("RRAASI" if k % 7 else "RA")
@@ -853,9 +851,9 @@ class GameCtrlAgainstGame(unittest.TestCase):
                 elif kind == "R":
                     ops.append(("R", rng.choice([1, 2, 3, 4, 5, 6])))
                 elif kind == "A":
-                    ops.append(("A", rng.choice([0, 1, 2, 3]), rng.randrange(0, 5)))
+                    ops.append(("A", rng.choice([0, 1, 2, 3]), rng.randrange(-1, 8)))
                 else:
-                    town = rng.choice([-3, -2, 0, 1, 2, 3, 4])
+                    town = rng.choice([-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7])
                     s = [rng.randrange(-3, 8) for _ in range(6)]
                     ops.append(("S", s[0], town) + tuple(s[2:]))
             cases.append((start, ops))

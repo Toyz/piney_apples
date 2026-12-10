@@ -246,7 +246,7 @@ mod tests {
     use super::*;
 
     fn scene(area: i32, area_prev: i32) -> Scene {
-        let mut s = Scene::init();
+        let mut s = Scene::init(piney_data::volume::Volume::Inf);
         s.area = area;
         s.area_prev = area_prev;
         s.field = 14;

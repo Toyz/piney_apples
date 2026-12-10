@@ -65,8 +65,22 @@ impl AreaCore {
     }
 }
 
-/// `@1489` (main 0x00306dc0): each town's server.
-pub const SERVER_OF_TOWN: [i32; 8] = [0, 1, 2, 3, 4, 0, 1, 2];
+/// `@1489` (INF main 0x00306dc0): each town's server, as Infection's
+/// `ccGame::ChangeScene` reads it ([`server_of_town`]).
+const INF_SERVER_OF_TOWN: [i32; 8] = [0, 1, 2, 3, 4, 0, 1, 2];
+
+/// `ccGame::ChangeScene`'s server for `town` on `volume`'s executable, or
+/// None where it leaves the server as it was. Infection looks a town of 0
+/// or more up in `@1489` (INF main 0x001673cc-0x001673ec); Mutation on set
+/// the server to the town, whatever it is (MUT 0x00167560-0x0016756c, OUT
+/// 0x001667b0, QUA 0x00166640): Quarantine's town 5 is server 5, and a
+/// town of -1 makes the server -1.
+pub fn server_of_town(volume: Volume, town: i32) -> Option<i32> {
+    match volume {
+        Volume::Inf => usize::try_from(town).ok().map(|t| INF_SERVER_OF_TOWN[t.min(7)]),
+        _ => Some(town),
+    }
+}
 
 /// The areas.
 pub mod kind {
@@ -80,9 +94,12 @@ pub const NEW_GAME_MODE: i32 = 5;
 /// `ccGame::ChangeRequest`'s mode 6, `ccSetupGameCtrl` (The World's set-up).
 pub const GAME_CTRL_MODE: i32 = 6;
 
-/// `ccGame`'s scene fields (+0x14..+0x48).
+/// `ccGame`'s scene fields (+0x14..+0x48), and the executable whose
+/// `ccGame` it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Scene {
+    /// The volume whose code runs `ChangeScene` ([`server_of_town`]).
+    pub exe: Volume,
     pub area: i32,
     pub area_prev: i32,
     pub server: i32,
@@ -109,22 +126,23 @@ pub struct Scene {
 pub const PLAY_TIME_MAX: i32 = 0x0cdf_e5c4;
 
 impl Scene {
-    /// `ccGame::Init` (INF main 0x00167180)'s scene: the clocks zeroed,
-    /// then `InitScene` ([`Scene::init_scene`]); at power-on and a soft
-    /// reset.
-    pub fn init() -> Scene {
-        Scene::scene_init([0; 4])
+    /// `ccGame::Init` (INF main 0x00167180)'s scene on `exe`'s code: the
+    /// clocks zeroed, then `InitScene` ([`Scene::init_scene`]); at power-on
+    /// and a soft reset.
+    pub fn init(exe: Volume) -> Scene {
+        Scene::scene_init(exe, [0; 4])
     }
 
     /// `ccGame::InitScene` (0x00167320): the area, every field and their
     /// previous values -1 (+0x14 .. +0x48); the clocks stay.
     pub fn init_scene(&mut self) {
-        *self = Scene::scene_init(self.game_cnt);
+        *self = Scene::scene_init(self.exe, self.game_cnt);
     }
 
     /// `InitScene`'s scene with the clocks `game_cnt`.
-    fn scene_init(game_cnt: [i32; 4]) -> Scene {
+    fn scene_init(exe: Volume, game_cnt: [i32; 4]) -> Scene {
         Scene {
+            exe,
             area: -1,
             area_prev: -1,
             server: -1,
@@ -182,15 +200,16 @@ impl Scene {
     }
 
     /// The first Log in after power-on ([`Scene::init`], [`Scene::log_in`]).
-    pub fn first_log_in(save: &mut SaveData) -> Scene {
-        let mut s = Scene::init();
+    pub fn first_log_in(exe: Volume, save: &mut SaveData) -> Scene {
+        let mut s = Scene::init(exe);
         s.log_in(save);
         s
     }
 
     /// `ccGame::ChangeScene(a, t, fd, d, f, b)` (0x00167380): each field
-    /// moved to its previous and set when the argument is -1 or more, then
-    /// `ChangeRequest(6, 7)` ([`Scene::change_request`]).
+    /// moved to its previous and set when the argument is -1 or more (the
+    /// server by the town, [`server_of_town`]), then `ChangeRequest(6, 7)`
+    /// ([`Scene::change_request`]).
     #[allow(clippy::too_many_arguments)]
     pub fn change_scene(&mut self, a: i32, t: i32, fd: i32, d: i32, f: i32, b: i32, save: &mut SaveData) {
         self.town_prev = self.town;
@@ -199,8 +218,8 @@ impl Scene {
             save.set_u8(offset::LAST_TOWN, t as u8);
         }
         self.server_prev = self.server;
-        if self.town >= 0 {
-            self.server = SERVER_OF_TOWN[(self.town as usize).min(7)];
+        if let Some(server) = server_of_town(self.exe, self.town) {
+            self.server = server;
         }
         self.field_prev = self.field;
         if fd >= -1 {
@@ -346,7 +365,7 @@ mod tests {
     #[test]
     fn restocks_by_the_scene_left() {
         let mut save = SaveData::default();
-        let mut s = Scene::first_log_in(&mut save);
+        let mut s = Scene::first_log_in(Volume::Inf, &mut save);
         assert_eq!((s.area, s.area_prev), (kind::TOWN, -1));
         assert_eq!(s.restock(), Restock::KitAndTrades);
         s.change_area(kind::FIELD, 14, &mut save);
@@ -375,7 +394,7 @@ mod tests {
     #[test]
     fn the_clocks_run_from_the_gate() {
         let mut save = SaveData::default();
-        let mut s = Scene::first_log_in(&mut save);
+        let mut s = Scene::first_log_in(Volume::Inf, &mut save);
         for _ in 0..10 {
             s.add_play_time(1);
         }
@@ -397,7 +416,7 @@ mod tests {
     #[test]
     fn to_the_field_and_back() {
         let mut save = SaveData::default();
-        let mut s = Scene::first_log_in(&mut save);
+        let mut s = Scene::first_log_in(Volume::Inf, &mut save);
         assert_eq!((s.area, s.town, s.server, s.field), (0, 0, 0, -1));
         // Event 2's `scene area=1 town=0 field=14`.
         s.change_scene(1, 0, 14, -1, -1, -1, &mut save);
@@ -420,12 +439,12 @@ mod tests {
     fn the_gates_calls() {
         use piney_data::area::Go;
         let mut save = SaveData::default();
-        let mut s = Scene::first_log_in(&mut save);
+        let mut s = Scene::first_log_in(Volume::Inf, &mut save);
         // A story area's field from the Chaos Gate.
         s.go(Go::ChangeArea(1, 14), &mut save);
         assert_eq!((s.area, s.town, s.field, s.dungeon), (1, 0, 14, -1));
         // Field type 4: a story area's first dungeon at once.
-        let mut s = Scene::first_log_in(&mut save);
+        let mut s = Scene::first_log_in(Volume::Inf, &mut save);
         s.go(Go::ChangeScene([2, -2, 31, 0, 0, 0]), &mut save);
         assert_eq!((s.area, s.area_prev, s.town, s.field, s.dungeon, s.floor, s.block), (2, 0, 0, 31, 0, 0, 0));
         assert!(s.changed());

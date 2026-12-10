@@ -161,8 +161,9 @@ impl World {
     /// player as the tasks set them up at the town's start. The frames that
     /// follow fade out, hold, then fade the town in.
     pub fn log_in(iso: &mut Iso, archive: Arc<Archive>, mut save: SaveState) -> piney_data::Result<World> {
-        let scene = area::Scene::first_log_in(&mut save.save);
-        World::town(iso, archive, save, &mut carry::Carry { scene, ..Default::default() })
+        let mut carry = carry::Carry::power_on(iso.volume()?);
+        carry.scene.log_in(&mut save.save);
+        World::town(iso, archive, save, &mut carry)
     }
 
     /// `ccSetupGameCtrl` for a Root Town (area 0, `WORLD_MAN::GO(0)`) on
@@ -225,7 +226,7 @@ impl World {
         let mut w = world::World::town_core(
             save,
             volume,
-            std::mem::take(carry),
+            std::mem::replace(carry, carry::Carry::power_on(volume)),
             Box::new(town),
             (kite, camera),
             combat,

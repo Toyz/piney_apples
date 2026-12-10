@@ -122,7 +122,7 @@ fn in_area(iso: &Path, archive: &Arc<Archive>, server: i32, crisis: bool, words:
     let save = &mut state.save;
     save.set_u8(offset::LAST_TOWN, server as u8);
     save.set_u8(offset::CRISIS, u8::from(crisis));
-    let mut scene = Scene::first_log_in(save);
+    let mut scene = Scene::first_log_in(volume_of(iso), save);
     let (wm, _) = WorldMan::set_generate_code(t, words, scene.server, save).expect("the words");
     scene.change_scene(1, scene.town, 0, -1, -1, -1, save);
     scene.change_area(area, 0, save);
@@ -344,7 +344,7 @@ fn in_story_dungeon(iso: &Path, archive: &Arc<Archive>, n: i32, code: i32, crisi
     let wm = crate::area::story_world_man(&mut d, n, crisis).unwrap();
     let mut state = crate::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::CRISIS, u8::from(crisis));
-    let mut scene = Scene::first_log_in(&mut state.save);
+    let mut scene = Scene::first_log_in(volume_of(iso), &mut state.save);
     scene.change_scene(2, scene.town, n, code, 0, 0, &mut state.save);
     let mut s = Session::bare(iso.to_path_buf(), archive.clone(), false, None, false);
     s.resume_in(state, None, Resume::World(Box::new(InWorld { scene, world_man: Some(wm), spcs: None }))).unwrap();

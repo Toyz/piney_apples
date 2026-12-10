@@ -21,7 +21,7 @@ fn in_story_map(disc: &str, n: i32) -> Option<Session> {
     let mut d = Iso::open(&iso).ok()?;
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").ok()?).ok()?);
     let mut state = crate::world::new_game_state(&mut d).ok()?;
-    let mut scene = Scene::first_log_in(&mut state.save);
+    let mut scene = Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = match crate::area::story_world_man(&mut d, n, false) {
         Ok(wm) => wm,
         Err(_) => {
@@ -110,7 +110,7 @@ fn field_type_shots() {
             let Some(mut s) = story_session_with(25, |start| {
                 let save = &mut start.state.save;
                 save.set_u8(offset::LAST_TOWN, 0);
-                let mut scene = Scene::first_log_in(save);
+                let mut scene = Scene::first_log_in(volume_of(&iso), save);
                 let (wm, _) = WorldMan::set_generate_code(t, words, scene.server, save).expect("the words");
                 scene.change_scene(1, 0, 0, -1, -1, -1, save);
                 scene.change_area(kind::FIELD, 0, save);

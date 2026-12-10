@@ -101,7 +101,7 @@ fn every_ranch_plays_the_breeders_tune() {
         let mut state = crate::world::new_game_state(&mut d).unwrap();
         state.save.set_u8(offset::LAST_TOWN, 1);
         state.save.set_u8(offset::CRISIS, u8::from(crisis));
-        let scene = piney_world::area::Scene::first_log_in(&mut state.save);
+        let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
         let s = Session::in_world(iso.clone(), archive, None, state, None, scene, None).unwrap();
         let mut e = Ear { s, pad: Pad::default(), audio: piney_audio::Audio::headless(&iso).unwrap() };
         for (k, town) in [1, 2, 3, 4, 1].into_iter().enumerate() {

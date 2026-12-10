@@ -338,6 +338,7 @@ fn main() {
                 let heading = r.combat.kite_ref().map_or(0, |k| k.spc.dirc[2]);
                 r.camera.main(&pad, heading, !r.banned, false, &mut r.mode);
                 {
+                    let exe = r.hits.volume;
                     let mut x = Tasks {
                         hits: &mut r.hits,
                         camera: &mut r.camera,
@@ -345,7 +346,7 @@ fn main() {
                         save: &mut r.save,
                         scene: piney_world::area::Scene {
                             area: piney_world::area::kind::TOWN,
-                            ..piney_world::area::Scene::init()
+                            ..piney_world::area::Scene::init(exe)
                         },
                         wm: piney_world::area::WorldMan::default(),
                         menu_type: -1,

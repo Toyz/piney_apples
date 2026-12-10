@@ -133,7 +133,7 @@ fn main() {
                 for x in &mut v {
                     *x = a.i();
                 }
-                let mut sc = Scene::init();
+                let mut sc = Scene::init(volume);
                 [
                     sc.area,
                     sc.area_prev,
@@ -155,7 +155,7 @@ fn main() {
                 while a.at < w.len() {
                     a.at += 1;
                     match w[a.at - 1] {
-                        "I" => sc = Scene::init(),
+                        "I" => sc = Scene::init(volume),
                         "R" => sc.change_request(a.i()),
                         "A" => sc.change_area(a.i(), a.i(), &mut save),
                         _ => sc.change_scene(a.i(), a.i(), a.i(), a.i(), a.i(), a.i(), &mut save),

@@ -114,7 +114,7 @@ impl KiteRun {
         self.camera.main(&pad, heading, true, false, &mut self.mode);
         self.combat.shows.clear();
         self.combat.enter = false;
-        let mut scene = Scene::init();
+        let mut scene = Scene::init(hits.volume);
         scene.area = self.area;
         let mut x = Tasks {
             hits,

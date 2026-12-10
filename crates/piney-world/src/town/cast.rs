@@ -182,7 +182,7 @@ use crate::chara::npc;
 use crate::event::{gate, talk};
 use crate::world::CharId;
 use crate::world::cast::{Ask, GruntySeen, Own, RaceSeen, Seen};
-use crate::{area, camera, combat};
+use crate::{camera, combat};
 use piney_data::save::offset;
 use piney_desktop::anm::Ctx;
 
@@ -206,7 +206,8 @@ impl TownCast {
             None => {
                 // No set-up pass drew them (no event manager): the draw here.
                 let reserved = world.carry.spcs.registry_num + world.regist_npc_num;
-                let server = area::SERVER_OF_TOWN.get(no as usize).copied().unwrap_or(0);
+                // ccRegisterRandomNpc's pool by game.server (MUT main 0x001cce50).
+                let server = world.carry.scene.server;
                 let pool =
                     crate::town::pc::Pool::of(&crate::town::pc::Tables::of(world.volume), server, &world.save.save);
                 crate::town::pc::register_random_npc(&mut world.save.main.gens.cc, reserved, &pool)

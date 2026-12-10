@@ -2604,7 +2604,7 @@ mod tests {
             words: [0; 3],
             ..WorldMan::default()
         };
-        let mut scene = Scene::init();
+        let mut scene = Scene::init(Volume::Inf);
         scene.area = 2;
         scene.field = 14;
         scene.dungeon = 0;
@@ -2628,7 +2628,7 @@ mod tests {
     fn area_125_has_fifteen_floors_from_mutation_on() {
         let Some(archive) = crate::town::tests::archive_of("quarantine") else { return };
         let wm = WorldMan { event: 125, field_type: 10, level_max: 4, room_max: 9, ..WorldMan::default() };
-        let mut scene = Scene::init();
+        let mut scene = Scene::init(Volume::Qua);
         (scene.area, scene.field, scene.dungeon, scene.floor, scene.block, scene.server) = (2, 125, 0, 0, 0, 0);
         let volume = piney_data::volume::Volume::Qua;
         let d = DungeonArea::new_banned(&archive, volume, &wm, &scene, NO_BANS).unwrap();
@@ -2654,7 +2654,7 @@ mod tests {
     fn past_the_last_row_a_roomless_cell_still_draws_the_doors() {
         let Some(archive) = crate::town::tests::archive_of("quarantine") else { return };
         let wm = WorldMan { event: 125, field_type: 10, level_max: 4, room_max: 9, ..WorldMan::default() };
-        let mut scene = Scene::init();
+        let mut scene = Scene::init(Volume::Qua);
         (scene.area, scene.field, scene.dungeon, scene.floor, scene.block, scene.server) = (2, 125, 0, 0, 0, 0);
         let volume = piney_data::volume::Volume::Qua;
         let mut d = DungeonArea::new_banned(&archive, volume, &wm, &scene, NO_BANS).unwrap();
@@ -2701,7 +2701,7 @@ mod tests {
             [at(x), at(y), 0, ONE]
         };
         let mut save = SaveData::new();
-        let mut scene = Scene::init();
+        let mut scene = Scene::init(Volume::Inf);
         (scene.area, scene.field, scene.dungeon, scene.floor) = (2, 40, 0, 0);
         let mut first = DungeonArea::new(&archive, &wm, &scene).unwrap();
         let down = first.floors[0].down;
@@ -2739,7 +2739,7 @@ mod tests {
         let Some(archive) = crate::town::tests::archive() else { return };
         let run = |server: i32, field_type: u32| {
             let wm = WorldMan { field_type, level_max: 2, room_max: 4, ..WorldMan::default() };
-            let mut scene = Scene::init();
+            let mut scene = Scene::init(Volume::Inf);
             scene.area = 2;
             scene.field = 40;
             scene.server = server;
@@ -2770,7 +2770,7 @@ mod tests {
         let Some(archive) = crate::town::tests::archive() else { return };
         let run = |weather: u32| {
             let wm = WorldMan { field_type: 4, weather, level_max: 2, room_max: 4, ..WorldMan::default() };
-            let mut scene = Scene::init();
+            let mut scene = Scene::init(Volume::Inf);
             scene.area = 2;
             scene.field = 40;
             DungeonArea::new(&archive, &wm, &scene).unwrap()
@@ -2824,7 +2824,7 @@ mod tests {
             cases.push((wm, 0, 0));
         }
         for (wm, field, server) in cases {
-            let mut scene = Scene::init();
+            let mut scene = Scene::init(Volume::Inf);
             scene.area = 2;
             scene.field = field;
             scene.server = server;
@@ -2855,7 +2855,7 @@ mod tests {
     fn area14_door_leaf() {
         let Some(archive) = crate::town::tests::archive() else { return };
         let wm = WorldMan { event: 14, field_type: 10, hack: 2, level_max: 4, room_max: 9, ..WorldMan::default() };
-        let mut scene = Scene::init();
+        let mut scene = Scene::init(Volume::Inf);
         scene.area = 2;
         scene.field = 14;
         let mut d = DungeonArea::new(&archive, &wm, &scene).unwrap();

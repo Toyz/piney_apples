@@ -25,7 +25,7 @@ fn logged_in(event: i32, last: usize, status: i16, town: u8) -> Option<Session> 
         start.state.save.update_flags(event, |f| f | ((1u64 << (last + 1)) - 1));
         start.play_ops(event, last, &[Op::StatusSet { index: 0, num: status }]);
         start.state.save.set_u8(offset::LAST_TOWN, town);
-        let scene = piney_world::area::Scene::first_log_in(&mut start.state.save);
+        let scene = piney_world::area::Scene::first_log_in(start.vm.library().volume, &mut start.state.save);
         let spcs = Some(crate::start::party_of(&[BLACK_ROSE]));
         start.at = Resume::World(Box::new(InWorld { scene, world_man: None, spcs }));
     })?;

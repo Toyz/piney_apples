@@ -195,7 +195,7 @@ fn main() {
     let archive = Arc::new(Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let volume = iso.volume().unwrap();
     let mut d: Option<DungeonArea> = None;
-    let mut scene = Scene::init();
+    let mut scene = Scene::init(volume);
     let (data, body) = (kite_run::data(&mut iso), kite_run::body(&archive));
     // Kite and the camera in the dungeon.
     let mut run: Option<KiteRun> = None;
@@ -236,7 +236,7 @@ fn main() {
                     words: [0; 3],
                     ..WorldMan::default()
                 };
-                scene = Scene::init();
+                scene = Scene::init(volume);
                 scene.area = 2;
                 scene.field = n(9) as i32;
                 scene.dungeon = n(10) as i32;

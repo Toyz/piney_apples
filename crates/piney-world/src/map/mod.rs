@@ -339,7 +339,7 @@ mod tests {
         use crate::area::AreaMap as _;
         let Some(archive) = crate::town::tests::archive() else { return };
         let volume = piney_data::volume::Volume::Inf;
-        let scene = crate::area::Scene::init();
+        let scene = crate::area::Scene::init(volume);
         let mut town = crate::town::Town::open(&archive, volume, 0, false).unwrap();
         town.setup_map(&archive, volume, &scene).unwrap();
         let mut draw = |k: f32| {
