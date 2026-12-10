@@ -703,14 +703,18 @@ GitHub" opens the repository's new-issue page with the same text in its
 `crates/piney-launcher/appimage/build.sh` with appimagetool 1.9.1 and the
 type2 runtime 20251108 (both MIT, the AppImage project; release.yml checks
 their sha256). The AppDir holds the program (stripped), its `.desktop`
-file, the icon (drawn for the project, `piney-apples.svg` and a 256px PNG)
-and the licences, and nothing else. The release build (Ubuntu 22.04, libwebp
-static) needs only `libasound.so.2`, `libudev.so.1`, `libxkbcommon.so.0`,
-`libxkbcommon-x11.so.0`, `libgcc_s`, `libm` and `libc`, and opens the
-Vulkan loader, Wayland and the X11 libraries itself: all in SteamOS 3's
-base system, and none of them ones an AppImage should carry (glibc, the
-graphics loaders and drivers, the sound libraries). The AppImage is about
-17 MB.
+file, the icon (drawn for the project, `piney-apples.svg` and a 256px PNG),
+the licences, and Ubuntu 22.04's `libxkbcommon.so.0`,
+`libxkbcommon-x11.so.0` and `libxcb-xkb.so.1` in `usr/lib` with their
+`copyright` files; the program's RUNPATH (`$ORIGIN/../lib`, set by
+patchelf) finds them, and build.sh checks with `ldd` that it does. The
+release build (Ubuntu 22.04, libwebp static) needs `libasound.so.2`,
+`libudev.so.1`, those two `libxkbcommon`s, `libgcc_s`, `libm` and `libc`,
+and opens the Vulkan loader, Wayland and the X11 libraries itself. The
+AppImage catalog's test system had no `libxkbcommon-x11.so.0` (0.1.10
+failed to start there), so it is carried; the rest are the system's, as an
+AppImage's should be (glibc, the graphics loaders and drivers, the sound
+libraries). The AppImage is about 17 MB.
 
 ## Unknown
 

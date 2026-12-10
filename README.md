@@ -387,7 +387,7 @@ already has: the Vulkan loader and driver, Wayland or X11, `libxkbcommon`,
 ALSA (`libasound.so.2`, which PipeWire and PulseAudio provide) and udev
 (`libudev.so.1`, for gamepads), on glibc 2.35 or later (Ubuntu 22.04,
 Debian 12, Fedora 36, SteamOS 3 and newer). The AppImage holds the program
-and nothing else.
+and its own `libxkbcommon`, which not every system has.
 
 ## Status
 

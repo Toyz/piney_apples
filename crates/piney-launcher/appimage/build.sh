@@ -3,9 +3,10 @@
 #   build.sh BINARY VERSION OUT_DIR APPIMAGETOOL RUNTIME
 # APPIMAGETOOL is appimagetool 1.9.1's x86_64 AppImage and RUNTIME the
 # type2 runtime 20251108 (both MIT, AppImage project); release.yml fetches
-# them and checks their sha256. The AppDir holds only the program, its
-# .desktop file and icon: glibc, the graphics and sound libraries and the
-# drivers come from the system (docs/port/launcher.md, "The AppImage").
+# them and checks their sha256. The AppDir holds the program, its .desktop
+# file and icon, and libxkbcommon with its X11 half; glibc, the graphics and
+# sound libraries and the drivers come from the system (docs/port/launcher.md,
+# "The AppImage"). Run on Debian or Ubuntu: dpkg names the libraries' licences.
 set -euo pipefail
 bin=$1 ver=$2 out=$3 tool=$4 runtime=$5
 here=$(cd "$(dirname "$0")" && pwd)
@@ -18,6 +19,22 @@ trap 'rm -rf "$app"' EXIT
 chmod 755 "$app"
 install -Dm755 "$bin" "$app/usr/bin/piney-apples"
 strip "$app/usr/bin/piney-apples"
+# libxkbcommon-x11 is not on every system (the AppImage catalog's test has
+# none), so it rides along with libxkbcommon and libxcb-xkb, which it needs;
+# the program finds them through its RUNPATH, $ORIGIN/../lib.
+for lib in libxkbcommon.so.0 libxkbcommon-x11.so.0 libxcb-xkb.so.1; do
+  path=$(ldconfig -p | awk -v l="$lib" '$1 == l && /x86-64/ {print $NF; exit}')
+  [ -n "$path" ] || { echo "build.sh: $lib not found" >&2; exit 1; }
+  install -Dm644 "$(readlink -f "$path")" "$app/usr/lib/$lib"
+  pkg=$(dpkg -S "$lib" | head -1 | cut -d: -f1)
+  install -Dm644 "/usr/share/doc/$pkg/copyright" "$app/usr/share/licenses/$pkg/copyright"
+done
+patchelf --set-rpath '$ORIGIN/../lib' "$app/usr/bin/piney-apples"
+# Every library the AppDir holds is the one the program loads.
+for lib in libxkbcommon.so.0 libxkbcommon-x11.so.0 libxcb-xkb.so.1; do
+  ldd "$app/usr/bin/piney-apples" | grep -Eq "$lib => $app/usr/(bin/\.\./)?lib/$lib" ||
+    { echo "build.sh: $lib is not loaded from the AppDir" >&2; exit 1; }
+done
 install -Dm644 "$here/piney-apples.desktop" "$app/piney-apples.desktop"
 install -Dm644 "$here/piney-apples.desktop" "$app/usr/share/applications/piney-apples.desktop"
 install -Dm644 "$here/piney-apples.png" "$app/piney-apples.png"
