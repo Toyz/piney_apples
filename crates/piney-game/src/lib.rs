@@ -96,7 +96,10 @@ pads  every gamepad seen: its names, ids, mapping, and which is read (give it wi
 memory  what the game holds: the process, the GS's textures and files, the GPU's heap and adapter
 import_card PATH  copy .hack saves from PCSX2 (a .ps2 card, a folder card, one save folder or a dhdataNN slot file) onto this card
 pad_log [FILE|stop]  write this run since power-on (pads, console commands, the card it began with) for a bug report; --replay FILE plays it
-settings  every setting as this run has it (the file's, a flag's or the console's); the console's changes last for the run";
+settings  every setting as this run has it (the file's, a flag's or the console's); the console's changes last for the run
+state_save [N]  keep the whole running game in save state slot N (0-9; the slot chosen without N), for this run
+state_load [N]  put the game back as slot N kept it; play goes on exactly as it would have
+state_slot [N]  choose the save state slot (F6 and F7 step it)";
 
 /// The window's console commands with the settings' live ones.
 fn window_help() -> String {
