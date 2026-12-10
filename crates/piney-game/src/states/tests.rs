@@ -137,6 +137,22 @@ impl Run {
         self.live().snapshot(picture.as_ref()).expect("the game")
     }
 
+    /// One frame as [`Run::frame`] steps it, nothing hashed: what a replay
+    /// costs.
+    fn bare(&mut self, raw: &Raw) {
+        let rate = self.mode.frame_rate().max(1);
+        self.pad.read(raw);
+        self.frame_no += 1;
+        let frame = self.mode.step(&self.pad);
+        crate::handle(self.mode.take_events(), self.audio.as_ref());
+        if let Some(a) = &self.audio {
+            a.frame();
+            let mut buf = vec![0i16; 2 * 800 * rate as usize];
+            a.render(&mut buf);
+        }
+        self.picture = Some(frame);
+    }
+
     fn restore(&mut self, s: Snapshot) {
         self.picture = self.live().restore(s).unwrap();
     }
@@ -394,4 +410,44 @@ fn the_controls_are_the_ports() {
     assert_eq!(see([true, true, false, false], Buttons::NONE).0, Some(Action::Save), "the load key still held");
     let (_, raw) = see(none, Buttons::L3);
     assert_eq!(raw.buttons, Buttons::NONE, "the button itself is never the game's");
+}
+
+/// What a replay of play costs, the route a state on disk could take
+/// instead of keys (the set-up and the frames since, played headless):
+/// each moment's frames at full speed, the game and its sound as the
+/// window steps them, nothing hashed. Printed, not asserted:
+/// `cargo test -p piney-game a_replay_costs -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn a_replay_costs() {
+    let Some((iso, archive)) = disc() else { return };
+    let make = |k: usize| -> Box<dyn Mode> {
+        match k {
+            0 => mode(&iso, &archive, "world", false),
+            1 => mode(&iso, &archive, "field:14", false),
+            2 => story(iso.clone(), archive.clone(), 3),
+            3 => story(iso.clone(), archive.clone(), 4),
+            _ => story(iso.clone(), archive.clone(), 10),
+        }
+    };
+    let moments = [("town", false), ("field", false), ("event in the field", true), ("dungeon", true), ("desktop", true)];
+    for (k, (name, sound)) in moments.into_iter().enumerate() {
+        for with_sound in [false, true].into_iter().filter(|&s| s <= sound) {
+            let audio = with_sound.then(|| Audio::headless(&iso).unwrap());
+            let mut run = Run::new(make(k), audio);
+            let _ = run.play(0, 120, &walker);
+            let n = 1800u64;
+            let t = std::time::Instant::now();
+            for f in 120..120 + n {
+                run.bare(&walker(f));
+            }
+            let per = t.elapsed().as_secs_f64() * 1e3 / n as f64;
+            eprintln!(
+                "{name}{}: {per:.3} ms a frame, {:.0} frames a second, a minute of play in {:.1} s",
+                if with_sound { " with the sound" } else { "" },
+                1e3 / per,
+                per * 3600.0 / 1e3
+            );
+        }
+    }
 }
