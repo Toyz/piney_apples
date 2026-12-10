@@ -668,6 +668,12 @@ while the console or the quit prompt is open.
 [controls.md](controls.md#fast-forward) has the details; the four
 `fast_forward_*` rows are on the Settings page's Controls.
 
+**Save states** (F5 save, F8 load, F6 and F7 the slot; the pad's L3 held
+with R1, L1, Left and Right) keep the whole running game in one of ten
+slots for the run and put it back, a line in the top left saying so; the
+five `state_*` rows follow fast-forward's on Controls.
+[save-states.md](save-states.md) has the details.
+
 **The save folder** is the memory card the game plays with, passed as
 `--card` to every game the launcher starts. By default it is
 `memcard/slot1` in the data folder; Change (a folder dialog) keeps another

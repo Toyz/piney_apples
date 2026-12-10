@@ -164,6 +164,8 @@ In the game:
 | left stick | (none) | left stick |
 | right stick (camera) | I / J / K / L | right stick |
 | fast-forward (not the game's) | Space (held) | R3 (held) |
+| save / load a state (not the game's) | F5 / F8 | L3 held, R1 / L1 |
+| state slot before / after | F6 / F7 | L3 held, Left / Right |
 
 **Keys** can be changed on the launcher's **Settings** page, **Keyboard**:
 every button and both sticks' four directions, each with its key and a
@@ -197,6 +199,13 @@ sound comes at that speed. **Settings**, **Controls** sets it to toggle
 fast as your computer goes, silent), the key and the pad button (R3, L3
 or none; the game never uses the stick clicks). It waits while the
 console or the quit prompt is open.
+
+**Save states**: F5 (or L3 held and R1) keeps the whole running game,
+any moment, battle and cutscene included, in the slot chosen; F8 (L3
+held and L1) puts it back, and play goes on exactly as it would have.
+F6 and F7 (L3 held and Left or Right) choose the slot, 0 to 9. They are
+not the game's saves: they last until the game closes, and are not kept
+on disk yet. **Settings**, **Controls** changes the keys and the button.
 
 **Fullscreen**: F11 or Alt+Enter switches the game between a window and
 the whole screen (borderless, on the screen the window is on). The picture

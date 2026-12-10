@@ -343,6 +343,17 @@ too), so a scripted run can be checked against fast-forward's pictures.
 
 **Tests** (`fast::tests`): the frames each redraw runs at each speed; hold,
 toggle and the button taken; the settings' defaults; the sound's pace.
+
+## Save state controls
+
+Not the game's either: F5 saves a state, F8 loads it, F6 and F7 choose
+the slot, and a pad button (`state_button`, L3; R3 or none) held makes
+R1 save, L1 load and Left and Right choose the slot. They are read where
+fast-forward's are (`states::Controls::see`, after `FastForward::see`):
+the button is taken out of the pad, and while it is held the whole pad
+is let go before the game and the pad log see it. F2 to F10 and F12 are
+bindable keys now (`Named::F2` ..); F1 and F11 stay the window's.
+[save-states.md](save-states.md) has the states themselves.
 With Infection's disc and tables (else they return early):
 `fast_forward_is_the_same_game` runs event 3's start in area 14's field
 for 360 frames at one a redraw and again at 2x, 3x, 4x and in Max's
