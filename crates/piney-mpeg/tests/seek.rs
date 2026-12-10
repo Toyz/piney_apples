@@ -35,7 +35,7 @@ fn a_seek_is_the_decode_to_the_place() {
         let mut seeking = std::time::Duration::ZERO;
         loop {
             let mut seeked = fresh.clone();
-            let check = n % 19 == 0 || n + 6 >= total;
+            let check = n.is_multiple_of(19) || n + 6 >= total;
             if check {
                 let t = std::time::Instant::now();
                 seeked.seek(n).unwrap();
