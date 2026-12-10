@@ -265,18 +265,23 @@ Where the code does by hand, per kind, what a system should do once:
       (worklog 564: `piney_world::sprite::EffSprite` with its `EffState`,
       what the owner's code did to the `ccEff`; one `fx::sprites::EffSprites`
       cache both effect hosts draw through.)
-- [ ] **A carry system.** What outlives a scene is scattered over
+- [x] **A carry system.** What outlives a scene is scattered over
       `SaveState` and the session: the scroll statics, `move_tex`,
       `field_rand`, the field ambient's kept state, the kept dummies, the
       story maps' kept area-15 map, the dungeons kept. One `Carry` owned by
       the world, each system declaring what it carries (`take`/`put`
       statics in `MapSystem` are its first form).
-      (worklogs 645 to 647: `piney_world::carry::Carry` holds the scene,
-      `WORLD_MAN` and its kept maps, the resident files, gcmn's bss,
-      eventMng's `spcMode` and event camera, `partyStrategy`, the cameras'
-      statics, `gtHackFlag` and the blur; left: the systems still copy
-      their part out and back (`take`/`put`, `field_rand`), and their
-      statics are not typed fields of it yet.)
+      (worklogs 645 to 648: `piney_world::carry::Carry` holds the save and
+      main's and gcmn's memory, the scene, `WORLD_MAN` and its kept maps,
+      the resident files, gcmn's bss with `storeCondition`'s rows and
+      `g_entryList`, eventMng's `spcMode` and event camera, `ccThSpc`'s
+      globals, the cameras' statics, `gtHackFlag` and the blur; the
+      statics are typed by owner (`ExeStatics`, `AmbientStatics`,
+      `MoveTex`) and the systems step them in place through
+      `systems::Carried`, no `take`/`put`; `Carry` derives `Clone`, and a
+      clone plays on frame for frame as the original. The heap and the
+      gate's `inviteSpc` build stay outside it, below and in the party
+      work.)
 - [ ] **The game's heap.** Where `_ccMalloc` puts each object and what
       a reused block still holds decide behaviour in places: Tarvos's
       phantom reads its target's address as its first view, Gorre's and
