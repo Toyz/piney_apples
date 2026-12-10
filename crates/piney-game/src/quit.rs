@@ -26,7 +26,7 @@ use piney_draw::{
 };
 use piney_input::{Buttons, Pad, Raw};
 
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 pub struct QuitPrompt {
     menu: DtMenu,
     save: SaveState,
@@ -40,7 +40,7 @@ pub struct QuitPrompt {
 }
 
 /// What a frame of the prompt came to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answer {
     Open,
     Quit,

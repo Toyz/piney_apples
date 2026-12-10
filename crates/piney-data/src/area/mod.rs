@@ -403,7 +403,7 @@ impl AreaCode {
 
 /// A call of `ccGame::ChangeArea(area, n)` or `ccGame::ChangeScene(area,
 /// town, field, dungeon, floor, block)`, for whoever holds the scene.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Go {
     ChangeArea(i32, i32),
     ChangeScene([i32; 6]),

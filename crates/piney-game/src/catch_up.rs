@@ -12,7 +12,7 @@ use piney_draw::Frame;
 
 /// A frame stepped and not yet drawn, with the overlay it was stepped
 /// under, and the last one drawn (a save state's picture).
-#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default)]
 pub struct CatchUp {
     held: Option<(Frame, Option<Arc<Archive>>)>,
     drawn: Option<Frame>,
@@ -24,7 +24,6 @@ impl CatchUp {
     pub fn stepped(
         &mut self,
         frame: Frame,
-        #[serde(with = "piney_data::keyed::archive_opt")]
         overlay: Option<Arc<Archive>>,
         draw: impl FnOnce(&Frame, Option<Arc<Archive>>),
     ) {

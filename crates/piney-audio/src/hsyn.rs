@@ -7,9 +7,8 @@
 //! 0x182c), note on (0x65bc), pitch and volume are in docs/engine/sound.md
 //! ("The synthesizer").
 
-
-use piney_data::sound::hd::{Program, Sample, Split, Vag};
 use piney_data::keyed::KeyedSync;
+use piney_data::sound::hd::{Program, Sample, Split, Vag};
 use piney_data::sound::{Bank, Hd};
 
 use crate::spu::Regs;

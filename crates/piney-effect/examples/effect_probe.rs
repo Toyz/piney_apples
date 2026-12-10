@@ -270,10 +270,13 @@ fn main() {
                 println!("{{}}");
             }
             "patch" => {
-                let row = &mut fx.assets.tbl[n(1) as usize];
+                // A probe's patch: the assets no longer what their key says.
+                let mut a = piney_effect::files::Assets::clone(&fx.assets);
+                let row = &mut a.tbl[n(1) as usize];
                 row.ccs = w[2].to_string();
                 row.name = w[3].to_string();
                 row.kind = piney_effect::files::Kind::of(n(4));
+                fx.assets = piney_data::keyed::Keyed::with(fx.assets.key().clone(), a);
                 println!("{{}}");
             }
             "frame" => {

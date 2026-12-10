@@ -261,7 +261,8 @@ pub struct Stream {
     /// The parts' puff (`EFF_x001` of `str0580e`, or of `str0710e` for the
     /// opening, as `ccEff::Init(chunk, 1)` leaves it) by its file, once read
     /// into the effects' assets.
-    puff: Option<(&'static str, Option<piney_effect::eff::Eff>)>,
+    #[serde(with = "piney_data::keyed::wired")]
+    puff: Option<(piney_data::keyed::Name, Option<piney_effect::eff::Eff>)>,
     /// The scene files' effect nodes' Eff chunks (file, EFF_ object), each
     /// as `ccEffObj::Init` leaves it (`ccEff::Init(chunk, 1)`), once read
     /// into the effects' assets; None: not found there.
@@ -764,7 +765,7 @@ impl Stream {
             let template = eff_nodes.entry(e.eff).or_insert_with(|| {
                 let f = &loaded.files[e.eff.0];
                 let name = f.name(e.eff.1)?.to_string();
-                fx.assets.add_file(archive, &f.stem).ok()?;
+                piney_effect::files::Assets::add_file(&mut fx.assets, archive, &f.stem).ok()?;
                 let o = fx.assets.find(&f.stem, &name)?;
                 let (j, chunk) = fx.assets.eff_chunk(o)?;
                 Some(piney_effect::eff::Eff::init(o.file, j, chunk, true, &fx.assets.alpha_blend))
@@ -790,7 +791,7 @@ impl Stream {
             && let Some(fx) = self.fx.as_mut()
         {
             let eff = [file.to_string(), format!("{file}p")].iter().find_map(|stem| {
-                fx.assets.add_file(&self.archive, stem).ok()?;
+                piney_effect::files::Assets::add_file(&mut fx.assets, &self.archive, stem).ok()?;
                 let o = fx.assets.find(stem, ending::EFF_NAME)?;
                 let (j, chunk) = fx.assets.eff_chunk(o)?;
                 Some(piney_effect::eff::Eff::init(o.file, j, chunk, true, &fx.assets.alpha_blend))

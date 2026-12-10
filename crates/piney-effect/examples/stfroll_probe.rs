@@ -79,7 +79,7 @@ fn main() {
         let mut fx = Effects::new(&archive, volume).unwrap();
         let mut host = Probe { rand: Rand(1), word: 0x1234_5678 };
         let mut asks = Vec::new();
-        let mut s = StfRoll::new(t, &ending, &mut asks);
+        let mut s = StfRoll::new(t, &*ending, &mut asks);
         // Generators by their serial number, in the order made.
         let mut sns: Vec<u32> = Vec::new();
         let gen_index = |sns: &[u32], sn: u32| sns.iter().position(|&x| x == sn).map_or(-1, |k| k as i64);
@@ -88,7 +88,7 @@ fn main() {
                 Vec::new()
             } else {
                 let (ctrl, mut cx) = fx.split(&mut host);
-                let (d, a) = s.main(ctrl, &mut cx, t, &ending);
+                let (d, a) = s.main(ctrl, &mut cx, t, &*ending);
                 asks = a;
                 d
             };

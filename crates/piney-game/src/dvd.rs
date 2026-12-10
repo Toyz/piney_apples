@@ -21,7 +21,7 @@ const SEEK: f64 = 0.12;
 const VBLANK_HZ: f64 = 59.94;
 
 /// The disc's timing, when `--dvd` asked for it.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct Dvd {
     /// Bytes a second.
     pub rate: f64,

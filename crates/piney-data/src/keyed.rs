@@ -733,6 +733,18 @@ impl<A: Wired, B: Wired, C: Wired> Wired for (A, B, C) {
     }
 }
 
+impl<K: Wired + Eq + std::hash::Hash, V: Wired> Wired for std::collections::HashMap<K, V> {
+    type Wire = Vec<(K::Wire, V::Wire)>;
+
+    fn wire(&self) -> Self::Wire {
+        self.iter().map(|(k, v)| (k.wire(), v.wire())).collect()
+    }
+
+    fn unwire(wire: Self::Wire) -> std::result::Result<Self, String> {
+        wire.into_iter().map(|(k, v)| Ok((K::unwire(k)?, V::unwire(v)?))).collect()
+    }
+}
+
 /// A plain value as [`Wired`]: written as itself.
 #[macro_export]
 macro_rules! wired_plain {

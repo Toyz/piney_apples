@@ -430,7 +430,8 @@ fn a_replay_costs() {
             _ => story(iso.clone(), archive.clone(), 10),
         }
     };
-    let moments = [("town", false), ("field", false), ("event in the field", true), ("dungeon", true), ("desktop", true)];
+    let moments =
+        [("town", false), ("field", false), ("event in the field", true), ("dungeon", true), ("desktop", true)];
     for (k, (name, sound)) in moments.into_iter().enumerate() {
         for with_sound in [false, true].into_iter().filter(|&s| s <= sound) {
             let audio = with_sound.then(|| Audio::headless(&iso).unwrap());

@@ -8,7 +8,6 @@
 //! posted, 1 new, 3 read, 7 the player's own post waiting to be written out.
 
 use piney_data::keyed::Keyed;
-use std::rc::Rc;
 
 use piney_data::save::offset;
 use piney_data::tables::kanji;

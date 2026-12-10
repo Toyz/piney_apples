@@ -116,7 +116,7 @@ fn main() {
     let mut fx = Effects::new(&archive, iso.volume().unwrap()).unwrap();
     // The magic portal's file after the effect files (as the field adds
     // it): its circle and its two animations are drawn the effects' way.
-    fx.assets.add_file(&archive, piney_effect::portal::FILE).unwrap();
+    piney_effect::files::Assets::add_file(&mut fx.assets, &archive, piney_effect::portal::FILE).unwrap();
     let mut camera = Camera::default();
     for line in std::io::stdin().lock().lines() {
         let line = line.unwrap();

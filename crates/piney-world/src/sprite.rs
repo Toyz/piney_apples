@@ -45,6 +45,8 @@ pub struct EffState {
     pub clut: Option<Clut>,
 }
 
+piney_data::wired_plain!(EffState);
+
 impl EffState {
     /// As `Init(chunk, 1)` leaves it: fogged, depth-tested (Lia Fail's
     /// glows, which the buildings hide; an arena's fireflies).

@@ -9,7 +9,6 @@
 
 use piney_data::keyed::Keyed;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
@@ -81,7 +80,7 @@ pub fn version() -> String {
 /// title's "digits and copyright behind", `m_back[2]`), drawn as the title
 /// draws it, through `ANM_xdtcam00`, with the animation's other objects
 /// (the digits) off.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 struct Copyright {
     file: Keyed<SceneFile>,
     anm: Anm,
@@ -108,7 +107,7 @@ impl Copyright {
 /// Which build disc is which volume, None where the build lacks it.
 pub type Discs = [Option<PathBuf>; 4];
 
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 pub struct LauncherMode {
     discs: Discs,
     /// The logo playing, and the next to play (all played: [`LOGOS`]'s

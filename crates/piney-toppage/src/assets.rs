@@ -3,7 +3,6 @@
 //! board's threads and words, the idle animation; `tables::game`: the
 //! server of each town the hand-off uses; the bitmap fonts).
 
-use std::rc::Rc;
 use std::sync::Arc;
 
 use piney_data::Result;

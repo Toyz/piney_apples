@@ -529,6 +529,7 @@ impl DerefMut for Locked<'_> {
 /// the screen's own sounds ([`Hold::se_on`]); dropped, the game's sound
 /// goes on from the very sample it stopped at.
 #[must_use = "the game's sound goes on as soon as the hold is dropped"]
+#[derive(Clone)]
 pub struct Hold {
     mixer: Arc<Mutex<Mixer>>,
     tables: &'static Tables,
@@ -683,8 +684,10 @@ impl Audio {
     /// stream can go; `None` when the file is not on the disc.
     fn read_voice(&self, v: &VoiceCmd) -> Option<KeyedSync<voice::Line>> {
         let path = self.iso.as_ref()?;
-        let key = voice::LineKey { path: v.file.to_string(), ofs: u64::try_from(v.ofs).ok()?, len: seword::read_len(v.size) };
-        let read = |k: &voice::LineKey| voice::read_voice(&mut Iso::open(path)?, &k.path, k.ofs, k.len).map(voice::Line);
+        let key =
+            voice::LineKey { path: v.file.to_string(), ofs: u64::try_from(v.ofs).ok()?, len: seword::read_len(v.size) };
+        let read =
+            |k: &voice::LineKey| voice::read_voice(&mut Iso::open(path)?, &k.path, k.ofs, k.len).map(voice::Line);
         KeyedSync::made_by(key, read).ok()
     }
 

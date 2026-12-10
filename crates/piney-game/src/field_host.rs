@@ -4,7 +4,6 @@
 //! the scripts asked for; the instructions are in docs/engine/events.md.
 
 use std::collections::HashMap;
-use std::sync::Arc;
 
 use piney_data::save::{SaveData, offset};
 use piney_desktop::anm::Ctx;
@@ -333,7 +332,7 @@ pub struct FieldState {
     pub shown: Vec<(u16, i16)>,
     /// `DispInfo`'s gate-address and desktop-item lines, as the desktop
     /// composes them (None: those windows open empty).
-    pub announcements: Option<Arc<crate::story::Announcements>>,
+    pub announcements: Option<piney_data::keyed::KeyedSync<crate::story::Announcements>>,
     /// `ccSystem::SetFrameRate` from the scripts, over the town's own.
     pub frame_rate: Option<u32>,
     /// The frame's last write to `game.pauseFlag`: the scripts', the game

@@ -11,7 +11,7 @@ use piney_controls::keyboard::{Bindings, Keycap, Named};
 use super::keys;
 
 /// The page's groups, each with its own Reset to defaults.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Section {
     Display,
     Sound,
@@ -42,7 +42,7 @@ impl Section {
 }
 
 /// Every setting, in [`TABLE`]'s order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Key {
     Fullscreen,
     RenderScale,
@@ -125,7 +125,7 @@ impl Key {
 }
 
 /// A setting's value.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Value {
     Bool(bool),
     Int(i32),
@@ -172,11 +172,10 @@ impl Value {
 }
 
 /// One entry of a choice: its value and how it reads.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pick {
     pub value: Value,
-    #[serde(with = "piney_data::keyed::name")]
-    pub label: piney_data::keyed::Name,
+    pub label: &'static str,
 }
 
 const fn pick(n: i32, label: &'static str) -> Pick {
@@ -190,14 +189,14 @@ const fn pick_f(f: f64, label: &'static str) -> Pick {
 /// How a choice shows a value not in its list: as its first entry (the
 /// game's own menus' fields, where Init's value may be another), or as the
 /// number and a unit (a speed the file or a flag gave).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Other {
     AsFirst,
-    Number(#[serde(with = "piney_data::keyed::name")] piney_data::keyed::Name),
+    Number(&'static str),
 }
 
 /// How a number reads on the page.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Show {
     Plain,
     /// With its sign: an offset.
@@ -209,7 +208,7 @@ pub enum Show {
 }
 
 /// What a setting holds.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
     /// On or off.
     Switch,
@@ -230,7 +229,7 @@ pub const VOLUME_MAX: i32 = 256;
 pub const VOLUME_STEP: i32 = 8;
 
 /// How the page shows a setting.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Control {
     Switch,
     /// Two to four choices side by side.
@@ -260,20 +259,20 @@ impl Kind {
 
 /// A field of the save's option block that a setting is kept in: the game's
 /// own Option menus write it, and the file follows them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SaveField {
     pub at: usize,
     pub width: Width,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Width {
     Short,
     Byte,
 }
 
 /// A command-line flag of a setting.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Flag {
     /// `--name` alone sets this value.
     Set(&'static str, Value),
@@ -295,23 +294,19 @@ impl Flag {
 }
 
 /// One setting.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Setting {
     pub key: Key,
     /// Its name in the file, and the console's command for it.
-    #[serde(with = "piney_data::keyed::name")]
-    pub name: piney_data::keyed::Name,
+    pub name: &'static str,
     pub section: Section,
     pub kind: Kind,
     pub default: Value,
     /// The default in the Steam Deck's Game Mode, where it differs.
     pub deck_default: Option<Value>,
-    #[serde(with = "piney_data::keyed::name")]
-    pub label: piney_data::keyed::Name,
+    pub label: &'static str,
     /// One line for players.
-    #[serde(with = "piney_data::keyed::name")]
-    pub help: piney_data::keyed::Name,
-    #[serde(with = "piney_data::keyed::wired")]
+    pub help: &'static str,
     pub flags: &'static [Flag],
     /// Kept in the save's option block too.
     pub save: Option<SaveField>,
@@ -324,15 +319,12 @@ pub struct Setting {
 impl Setting {
     const fn new(
         key: Key,
-        #[serde(with = "piney_data::keyed::name")]
-        name: piney_data::keyed::Name,
+        name: &'static str,
         section: Section,
         kind: Kind,
         default: Value,
-        #[serde(with = "piney_data::keyed::name")]
-        label: piney_data::keyed::Name,
-        #[serde(with = "piney_data::keyed::name")]
-        help: piney_data::keyed::Name,
+        label: &'static str,
+        help: &'static str,
     ) -> Setting {
         Setting {
             key,

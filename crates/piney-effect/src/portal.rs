@@ -633,7 +633,7 @@ mod tests {
         let mut iso = piney_data::iso::Iso::open(ISO).unwrap();
         let archive = piney_data::archive::Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap();
         let mut fx = crate::Effects::new(&archive, iso.volume().unwrap()).unwrap();
-        fx.assets.add_file(&archive, FILE).unwrap();
+        crate::files::Assets::add_file(&mut fx.assets, &archive, FILE).unwrap();
         let mut r = || 0;
         let eye = [0, k(-1200.0), k(500.0), ONE];
         let cam = Camera { eye, cam_pos: eye, cam_view: [0, 0, k(250.0), ONE], ..Camera::default() };
@@ -688,7 +688,7 @@ mod tests {
         let mut iso = piney_data::iso::Iso::open(ISO).unwrap();
         let archive = piney_data::archive::Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap();
         let mut fx = crate::Effects::new(&archive, iso.volume().unwrap()).unwrap();
-        let k = fx.assets.add_file(&archive, FILE).unwrap();
+        let k = crate::files::Assets::add_file(&mut fx.assets, &archive, FILE).unwrap();
         let file = &fx.assets.files[k];
         let obj = ObjRef { file: k, object: file.ccs.find_object(CLUMP).unwrap() };
         let mut play = Play::new(file, OPENING).unwrap();

@@ -92,7 +92,7 @@ fn paths(word: &str) -> Vec<String> {
 
 /// Where the last overlay put the scroll bar, in window pixels, and the
 /// rows it scrolls over.
-#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Default)]
 struct Bar {
     x: u32,
     w: u32,
@@ -129,7 +129,7 @@ impl Bar {
     }
 }
 
-#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default)]
 pub struct Console {
     pub open: bool,
     line: String,
@@ -158,7 +158,7 @@ pub struct Console {
 }
 
 /// What a key did to the console.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 pub enum Key {
     /// Nothing for the caller.
     None,

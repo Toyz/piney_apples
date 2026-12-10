@@ -352,7 +352,6 @@ impl Session {
     #[cfg(test)]
     pub fn new(
         iso: PathBuf,
-        #[serde(with = "piney_data::keyed::archive")]
         archive: Arc<Archive>,
         scripts: bool,
         card: Option<PathBuf>,
@@ -366,7 +365,6 @@ impl Session {
     /// start at the next.
     pub fn after_logos(
         iso: PathBuf,
-        #[serde(with = "piney_data::keyed::archive")]
         archive: Arc<Archive>,
         scripts: bool,
         card: Option<PathBuf>,
@@ -390,7 +388,6 @@ impl Session {
     /// area.
     pub fn in_world(
         iso: PathBuf,
-        #[serde(with = "piney_data::keyed::archive")]
         archive: Arc<Archive>,
         card: Option<PathBuf>,
         state: SaveState,
@@ -408,7 +405,6 @@ impl Session {
     /// desktop counted as run since power-on.
     pub fn resume(
         iso: PathBuf,
-        #[serde(with = "piney_data::keyed::archive")]
         archive: Arc<Archive>,
         card: Option<PathBuf>,
         state: SaveState,

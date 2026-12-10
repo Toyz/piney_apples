@@ -124,6 +124,8 @@ pub struct Eff {
     pub clut: Option<ObjRef>,
 }
 
+piney_data::wired_plain!(Eff);
+
 impl Eff {
     /// `ccEff::Init(chunk, fogSw)` (main 0x0013ba20): the chunk's corners,
     /// patterns and flag; at the origin, unscaled, unturned, grey (0x808080),

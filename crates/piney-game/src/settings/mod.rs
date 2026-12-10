@@ -40,7 +40,7 @@ fn entry(line: &str) -> Option<(&str, &str)> {
 
 /// The settings given (by the file, a flag or a page); the rest take their
 /// defaults.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {
     given: [Option<Value>; Key::COUNT],
 }
@@ -52,7 +52,7 @@ impl Default for Settings {
 }
 
 /// The picture and the window as the game sets them up.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Display {
     pub fullscreen: bool,
     /// The window's size out of fullscreen, in logical pixels.
@@ -200,6 +200,29 @@ impl Settings {
             std::fs::create_dir_all(dir)?;
         }
         std::fs::write(path, text(&old, &changes))
+    }
+}
+
+/// A save state writes the settings given as the file's lines would name
+/// them, and reads them back as the file is read.
+impl serde::Serialize for Settings {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let given = TABLE.iter().filter_map(|t| self.given[t.key as usize].map(|v| (t.name, t.write(v))));
+        s.collect_seq(given)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Settings {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Settings, D::Error> {
+        let lines: Vec<(String, String)> = serde::Deserialize::deserialize(d)?;
+        let mut s = Settings::default();
+        for (name, value) in lines {
+            let setting = TABLE.iter().find(|t| t.name == name);
+            let v = setting.and_then(|t| Some((t.key, t.parse(&value)?)));
+            let (key, v) = v.ok_or_else(|| serde::de::Error::custom(format!("the setting {name} = {value}")))?;
+            s.given[key as usize] = Some(v);
+        }
+        Ok(s)
     }
 }
 

@@ -34,7 +34,7 @@ pub fn take_for_console() -> Vec<String> {
 }
 
 /// Keeps each warning and error for [`take_for_console`].
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 struct ToConsole;
 
 impl<S: Subscriber> Layer<S> for ToConsole {
@@ -52,7 +52,7 @@ impl<S: Subscriber> Layer<S> for ToConsole {
 }
 
 /// An event's message, then its other fields as `name=value`.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 struct Line(String);
 
 impl Visit for Line {

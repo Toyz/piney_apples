@@ -266,7 +266,7 @@ fn main() {
     let mut iso = Iso::open(&iso_path).unwrap();
     let archive = Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap();
     let mut fx = Effects::new(&archive, iso.volume().unwrap()).unwrap();
-    fx.assets.add_file(&archive, "xeffect").unwrap();
+    piney_effect::files::Assets::add_file(&mut fx.assets, &archive, "xeffect").unwrap();
     let fresh = |seed: u64| Probe {
         rand: Rand(seed),
         genrand: Cell::new(0),

@@ -270,7 +270,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 fx.spell_request(&host, 1, sid, 0, Some(KITE), Some(FOE));
                 spell = Some(0);
             } else if effect == "portal" {
-                fx.assets.add_file(&archive, piney_effect::portal::FILE)?;
+                piney_effect::files::Assets::add_file(&mut fx.assets, &archive, piney_effect::portal::FILE)?;
                 let mut pos = circle_at;
                 pos[2] = ee::add(pos[2], ee::k(250.0));
                 circle = MagicCircle::new(&fx.assets, pos, [0; 4], player_pos, host.s.bounds);

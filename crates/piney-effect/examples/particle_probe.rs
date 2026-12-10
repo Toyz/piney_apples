@@ -363,6 +363,14 @@ fn vec_ref(w: &[&str], i: usize) -> (Option<VecRef>, usize) {
     }
 }
 
+/// A probe's patch of the effects' assets: they are no longer what their
+/// key says.
+fn patched(fx: &mut piney_effect::Effects, f: impl FnOnce(&mut piney_effect::files::Assets)) {
+    let mut a = piney_effect::files::Assets::clone(&fx.assets);
+    f(&mut a);
+    fx.assets = piney_data::keyed::Keyed::with(fx.assets.key().clone(), a);
+}
+
 fn main() {
     let iso_path = std::env::args().nth(1).unwrap_or_else(|| "work/infection/infection.iso".into());
     let mut iso = Iso::open(&iso_path).unwrap();
@@ -441,24 +449,24 @@ fn main() {
                 extra = format!("\"sn\": {}, ", g.sn);
                 pending = Some(g);
             }
-            "patchgen" => {
-                let g = &mut fx.assets.particle.generators[n(1) as usize];
+            "patchgen" => patched(&mut fx, |a| {
+                let g = &mut a.particle.generators[n(1) as usize];
                 match w[2] {
                     "gtype" => g.g_type = n(3) as u8,
                     "rtype" => g.r_type = n(3) as u8,
                     "dtype" => g.d_type = n(3) as u8,
                     other => panic!("unknown field {other}"),
                 }
-            }
-            "patchff" => {
-                let f = &mut fx.assets.particle.force_fields[n(1) as usize];
+            }),
+            "patchff" => patched(&mut fx, |a| {
+                let f = &mut a.particle.force_fields[n(1) as usize];
                 match w[2] {
                     "calc" => f.calc_type = n(3) as u8,
                     "field" => f.field_type = n(3) as u8,
                     "force" => f.force_type = n(3) as u8,
                     other => panic!("unknown field {other}"),
                 }
-            }
+            }),
             "gset" => {
                 let g = pending.as_mut().unwrap();
                 match w[1] {

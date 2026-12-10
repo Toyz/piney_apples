@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
+use piney_data::keyed::KeyedSync;
 use piney_data::save::{SaveData, offset};
 use piney_desktop::card::FilesCard;
 use piney_desktop::message::MessageKind as Window;
@@ -39,7 +40,7 @@ const STATUS_DESKTOP: i32 = 2;
 /// Quarantine).
 pub fn boot(iso: &mut Iso, state: &mut SaveState) -> Result<Vm, String> {
     let lib = Library::of_disc(iso).map_err(|e| format!("event scripts: {e}"))?;
-    let story = Arc::new(Announcements::from_disc(iso)?);
+    let story = Announcements::from_disc(iso)?;
     Ok(boot_with(lib, story, state))
 }
 
@@ -48,7 +49,7 @@ pub fn boot(iso: &mut Iso, state: &mut SaveState) -> Result<Vm, String> {
 /// volume's replay of the earlier stories runs their gate instructions,
 /// which read the story areas (`gate_add`'s server and words,
 /// `virus_core`'s protect items: MUT main 0x001b1fe0 GetEventAreaInfo).
-pub(crate) fn boot_with(lib: Library, story: Arc<Announcements>, state: &mut SaveState) -> Vm {
+pub(crate) fn boot_with(lib: Library, story: KeyedSync<Announcements>, state: &mut SaveState) -> Vm {
     let volume = lib.volume;
     let mut vm = Vm::new(Arc::new(lib));
     vm.init();
@@ -93,7 +94,7 @@ pub(crate) struct HostState {
     pub(crate) frame_rate: Option<u32>,
     /// The story areas the gate instructions read and the text of
     /// `DispInfo`'s announcements.
-    pub(crate) announcements: Option<Arc<Announcements>>,
+    pub(crate) announcements: Option<KeyedSync<Announcements>>,
     /// Every announcement's lines, as shown.
     pub(crate) announced: Vec<Vec<Vec<u8>>>,
     /// The `area` instruction's story area and its words, and the `scene`
@@ -123,10 +124,10 @@ impl HostState {
 }
 
 /// The announcements' text from the disc at `iso`, read once.
-pub(crate) fn announcements(iso: &std::path::Path) -> Option<Arc<Announcements>> {
+pub(crate) fn announcements(iso: &std::path::Path) -> Option<KeyedSync<Announcements>> {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
-    static READ: OnceLock<Mutex<HashMap<PathBuf, Arc<Announcements>>>> = OnceLock::new();
+    static READ: OnceLock<Mutex<HashMap<PathBuf, KeyedSync<Announcements>>>> = OnceLock::new();
     let mut read = READ.get_or_init(Default::default).lock().ok()?;
     if let Some(a) = read.get(iso) {
         return Some(a.clone());
@@ -135,7 +136,6 @@ pub(crate) fn announcements(iso: &std::path::Path) -> Option<Arc<Announcements>>
         crate::open_disc(iso).map_err(|e| e.to_string()).and_then(|mut disc| Announcements::from_disc(&mut disc));
     match made {
         Ok(a) => {
-            let a = Arc::new(a);
             read.insert(iso.to_path_buf(), a.clone());
             Some(a)
         }
@@ -596,7 +596,6 @@ impl DesktopMode {
     /// from the disc run from the boot on, as for a new game.
     pub fn new(
         iso: PathBuf,
-        #[serde(with = "piney_data::keyed::archive")]
         archive: Arc<Archive>,
         mut state: SaveState,
         scripts: bool,
@@ -619,7 +618,6 @@ impl DesktopMode {
     /// files, as the Data screen writes them); None for no card.
     pub fn enter(
         iso: PathBuf,
-        #[serde(with = "piney_data::keyed::archive")]
         archive: Arc<Archive>,
         mut state: SaveState,
         mut vm: Option<Vm>,
@@ -1106,7 +1104,7 @@ mod tests {
         let mut base = SaveState::fresh_with(&init);
         piney_fieldui::newgame::new_game_on(&mut base, &mut disc, false).unwrap();
         piney_desktop::extras::new_game(&mut base.save, volume);
-        let ann = Arc::new(Announcements::from_disc(&mut disc).unwrap());
+        let ann = Announcements::from_disc(&mut disc).unwrap();
         let mut n = 0;
         for line in text.lines().filter(|l| l.starts_with("announce ")) {
             let parts: Vec<Vec<&str>> = line.split(" | ").map(|p| p.split_whitespace().collect()).collect();

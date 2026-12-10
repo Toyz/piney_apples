@@ -6,7 +6,6 @@
 //! `ANM_xdggame0` (GAME OVER) on its own layer, and `ccOpenGameOverMenu`'s
 //! `ChangeRequest(1, 7)`: the soft reset to the title.
 
-use std::rc::Rc;
 use std::sync::Arc;
 
 use glam::{Mat4, Vec4};

@@ -142,10 +142,20 @@ pub struct LineRef {
 pub enum Draw {
     /// `ccKanji::Disp(text, -1, 1, 1)` of kanji `k` at (x, y) on
     /// [`TEXT_LAYER`].
-    Line { k: usize, x: F, y: F, text: &'static str },
+    Line {
+        k: usize,
+        x: F,
+        y: F,
+        #[serde(with = "line_text")]
+        text: piney_data::keyed::Name,
+    },
     /// The `ccMask` (`TEX_hackrogo`, `TEX_hackrogo_2` or `TEX_hack_url`)
     /// over the screen on sysLayer: 512 x 384 of its 512 x 512 cell.
-    Logo { tex: &'static str, transp: F },
+    Logo {
+        #[serde(with = "piney_data::keyed::name")]
+        tex: piney_data::keyed::Name,
+        transp: F,
+    },
     /// `ccAnm::Draw` of an animation at its time, its matrix as the
     /// `SetMatrix_*` left it.
     Anm { anim: Anim, time: u32, matrix: vu0::M4, transparency: F },
@@ -167,6 +177,7 @@ pub enum Ask {
 pub struct StfRoll {
     /// The rows as the roll rewrites their `y` (the game writes into its
     /// tables): the credits and the last page.
+    #[serde(with = "rows")]
     pub rows: [Vec<StfRollLine>; 2],
     /// +0x00 the lines kept, first on top.
     pub lines: Vec<LineRef>,
@@ -260,6 +271,52 @@ const FF_6: usize = 6;
 const FF_8: usize = 8;
 const FF_9: usize = 9;
 const FF_10: usize = 10;
+
+/// A line's text as a state writes it: its place among the volume's rows
+/// (the credits', then the last page's), never the text.
+mod line_text {
+    use serde::de::Error;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    fn texts() -> Option<impl Iterator<Item = &'static str>> {
+        let t = piney_data::tables::stfroll::of(piney_data::keyed::volume()?);
+        Some(t.lines.iter().chain(t.end_lines).filter_map(|l| l.text))
+    }
+
+    pub fn serialize<S: Serializer>(text: &&'static str, s: S) -> Result<S::Ok, S::Error> {
+        let at = texts().and_then(|mut t| t.position(|x| x == *text));
+        at.ok_or_else(|| serde::ser::Error::custom("a staff roll line not in the table"))?.serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<&'static str, D::Error> {
+        let at = usize::deserialize(d)?;
+        texts().and_then(|mut t| t.nth(at)).ok_or_else(|| D::Error::custom("a staff roll line not in the table"))
+    }
+}
+
+/// The rows as a state writes them: only the `y`s the roll rewrote; their
+/// `x` and text are the volume's table's again on a load.
+mod rows {
+    use super::StfRollLine;
+    use serde::de::Error;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(rows: &[Vec<StfRollLine>; 2], s: S) -> Result<S::Ok, S::Error> {
+        let ys: [Vec<f32>; 2] = rows.each_ref().map(|r| r.iter().map(|l| l.y).collect());
+        ys.serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[Vec<StfRollLine>; 2], D::Error> {
+        let ys = <[Vec<f32>; 2]>::deserialize(d)?;
+        let volume = piney_data::keyed::volume().ok_or_else(|| D::Error::custom("the staff roll outside a load"))?;
+        let t = piney_data::tables::stfroll::of(volume);
+        let lines = [t.lines, t.end_lines];
+        if lines.iter().zip(&ys).any(|(l, y)| l.len() != y.len()) {
+            return Err(D::Error::custom("the staff roll's rows are not the table's"));
+        }
+        Ok([0, 1].map(|k| lines[k].iter().zip(&ys[k]).map(|(&l, &y)| StfRollLine { y, ..l }).collect()))
+    }
+}
 
 impl StfRoll {
     /// The thread's `new` (0x150 bytes, the first nine words cleared), the

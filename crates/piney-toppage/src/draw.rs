@@ -3,7 +3,6 @@
 //! and the board's mask (`ccSprite::MakePacket` / `SendPacket`).
 
 use piney_data::keyed::Keyed;
-use std::rc::Rc;
 
 use piney_desktop::anm::{Anm, Ctx};
 use piney_desktop::assets::SceneFile;

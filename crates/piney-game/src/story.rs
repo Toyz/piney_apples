@@ -49,15 +49,16 @@ const WORD_SEP: &[u8] = b" ";
 /// The lists `Execute` cuts its lines from (`ccKanjiStrSeparate`):
 /// `serverStr` (INF main .sdata 0x00377e5c, the five servers' letters) and
 /// `getItemMenuStr` (0x00377e0c), the volume's (`tables::fieldui`).
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 enum List {
     Server,
     GetItem,
 }
 
 /// What the announcements read: the story areas and their words' text,
-/// `Execute`'s strings, and the image the save's member names point into.
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+/// `Execute`'s strings, and the image the save's member names point into:
+/// disc data, held as a [`piney_data::keyed::KeyedSync`] by the volume.
+#[derive(Clone, Debug, Default)]
 pub struct Announcements {
     /// Every story area by code, as [`read`] reads them.
     pub areas: HashMap<i16, StoryArea>,
@@ -78,6 +79,14 @@ pub struct Announcements {
     /// DEMO.PRG's image, which a name pointer outside `spcNameList` and the
     /// save points into.
     image: Image,
+}
+
+impl piney_data::keyed::Disc for Announcements {
+    type Key = piney_data::volume::Volume;
+
+    fn build(_: &piney_data::volume::Volume, from: &piney_data::keyed::Source<'_>) -> piney_data::Result<Self> {
+        Announcements::of_disc(&mut from.open_disc()?)
+    }
 }
 
 impl Announcements {
@@ -134,15 +143,17 @@ impl Announcements {
         self.image.cstr(p).unwrap_or_default()
     }
 
-    /// From the disc.
-    pub fn from_disc(disc: &mut piney_data::iso::Iso) -> Result<Self, String> {
-        use piney_data::exe::Overlay;
-        let read = |disc: &mut piney_data::iso::Iso| -> piney_data::Result<Self> {
-            let v = disc.volume()?;
-            let demo = Overlay::parse(disc.read_path("DATA/DEMO.PRG")?)?.image;
-            Announcements::read(AreaTables::of(v), &demo)
-        };
-        read(disc).map_err(|e| format!("the announcements' text: {e}"))
+    /// From the disc, held by its volume.
+    pub fn from_disc(disc: &mut piney_data::iso::Iso) -> Result<piney_data::keyed::KeyedSync<Self>, String> {
+        let made =
+            disc.volume().and_then(|v| piney_data::keyed::KeyedSync::made_by(v, |_| Announcements::of_disc(disc)));
+        made.map_err(|e| format!("the announcements' text: {e}"))
+    }
+
+    fn of_disc(disc: &mut piney_data::iso::Iso) -> piney_data::Result<Self> {
+        let v = disc.volume()?;
+        let demo = piney_data::exe::Overlay::parse(disc.read_path("DATA/DEMO.PRG")?)?.image;
+        Announcements::read(AreaTables::of(v), &demo)
     }
 
     /// `ccKanjiStrSeparate(*list, k)`.

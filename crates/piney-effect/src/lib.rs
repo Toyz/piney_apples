@@ -63,6 +63,7 @@ pub mod upheaval;
 use piney_battle::camera::CamId;
 use piney_data::Result;
 use piney_data::archive::Archive;
+use piney_data::keyed::Keyed;
 use piney_data::volume::Volume;
 use piney_desktop::layers::Layers;
 
@@ -319,7 +320,7 @@ pub enum Event {
 /// The field's effects: `ccThEffect`'s and `ccThParticle`'s state.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Effects {
-    pub assets: Assets,
+    pub assets: Keyed<Assets>,
     pub ctrl: EffectCtrl,
     pub particles: Particles,
     /// The hits' state ([`hit`]).
@@ -349,7 +350,7 @@ pub struct Effects {
 /// (`particleSystemStr`), which take what the streams' effect tasks start.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct StreamEffects {
-    pub assets: Assets,
+    pub assets: Keyed<Assets>,
     pub ctrl: EffectCtrl,
     pub particles: Particles,
     hits: hit::Hits,

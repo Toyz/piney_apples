@@ -294,7 +294,7 @@ fn main() {
     let mut iso = Iso::open(&iso_path).unwrap();
     let archive = Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap();
     let mut fx = Effects::new(&archive, iso.volume().unwrap()).unwrap();
-    fx.assets.add_file(&archive, piney_effect::portal::FILE).unwrap();
+    piney_effect::files::Assets::add_file(&mut fx.assets, &archive, piney_effect::portal::FILE).unwrap();
     let mut host = Probe::new(0);
     let mut player_listed = true;
     let mut circle: Option<MagicCircle> = None;

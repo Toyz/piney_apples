@@ -7,7 +7,6 @@
 //! no time, so the card mostly shows those 47 (`--dvd`, [`crate::dvd`]). The
 //! card's layout is in docs/engine/field-walk.md.
 
-use std::rc::Rc;
 
 use piney_data::archive::Archive;
 use piney_data::tables::kanji;

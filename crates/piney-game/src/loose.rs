@@ -15,7 +15,7 @@ use piney_stream::table::Entry;
 use crate::mode::{Event, Mode};
 use crate::stream::StreamPlayer;
 
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 pub struct LooseMode {
     iso: PathBuf,
     path: String,

@@ -67,11 +67,13 @@ pub struct AreaFx {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Ending {
     roll: piney_effect::stfroll::StfRoll,
-    file: piney_desktop::assets::SceneFile,
+    file: Keyed<piney_desktop::assets::SceneFile>,
     fonts: Option<piney_desktop::kanji::Fonts>,
     names: piney_desktop::kanji::Names,
-    /// The logo's textures by name, found once each.
-    logos: std::collections::HashMap<&'static str, Option<(piney_draw::TexRef, i32)>>,
+    /// The logo's textures by name, found once each (a cache: a load finds
+    /// them again).
+    #[serde(skip)]
+    logos: std::collections::HashMap<piney_data::keyed::Name, Option<(piney_draw::TexRef, i32)>>,
     /// The last frame's draws, and what it asked since the world last took
     /// them.
     draws: Vec<piney_effect::stfroll::Draw>,
@@ -157,17 +159,24 @@ impl AreaFx {
         fx.ctrl.town = false;
         // The files the boss effects draw from.
         for f in piney_effect::boss::files(volume) {
-            fx.assets.add_file(archive, f)?;
+            piney_effect::files::Assets::add_file(&mut fx.assets, archive, f)?;
         }
         let font = flyfont::font_tex(archive)?;
-        let circle = fx.assets.add_file(archive, piney_effect::portal::FILE).ok().and_then(|_| {
-            let c =
-                MagicCircle::new(&fx.assets, [0, 0, 0, ONE], [0; 4], [0, 0, 0, ONE], piney_effect::space::TOWN_BOUNDS)?;
-            let spark = fx.assets.find(piney_effect::portal::FILE, piney_effect::portal::SPARK)?;
-            let (j, chunk) = fx.assets.eff_chunk(spark)?;
-            let eff = Eff::init(spark.file, j, chunk, false, &fx.assets.alpha_blend);
-            Some((c, eff))
-        });
+        let circle = piney_effect::files::Assets::add_file(&mut fx.assets, archive, piney_effect::portal::FILE)
+            .ok()
+            .and_then(|_| {
+                let c = MagicCircle::new(
+                    &fx.assets,
+                    [0, 0, 0, ONE],
+                    [0; 4],
+                    [0, 0, 0, ONE],
+                    piney_effect::space::TOWN_BOUNDS,
+                )?;
+                let spark = fx.assets.find(piney_effect::portal::FILE, piney_effect::portal::SPARK)?;
+                let (j, chunk) = fx.assets.eff_chunk(spark)?;
+                let eff = Eff::init(spark.file, j, chunk, false, &fx.assets.alpha_blend);
+                Some((c, eff))
+            });
         Ok(AreaFx {
             fx,
             font,
@@ -234,7 +243,7 @@ impl FxTasks for AreaFx {
             };
             let t = piney_data::tables::stfroll::of(volume);
             let mut asks = Vec::new();
-            let roll = piney_effect::stfroll::StfRoll::new(t, &file, &mut asks);
+            let roll = piney_effect::stfroll::StfRoll::new(t, &*file, &mut asks);
             let fonts = piney_desktop::assets::read_fonts(volume, &self.archive).ok();
             let mut e =
                 Ending { roll, file, fonts, names, logos: Default::default(), draws: Vec::new(), asks: Vec::new() };
@@ -251,7 +260,7 @@ impl FxTasks for AreaFx {
         let t = piney_data::tables::stfroll::of(self.fx.assets.volume);
         let mut host = BattleHost::of(w);
         let (ctrl, mut cx) = self.fx.split(&mut host);
-        let (draws, asks) = e.roll.main(ctrl, &mut cx, t, &e.file);
+        let (draws, asks) = e.roll.main(ctrl, &mut cx, t, &*e.file);
         e.draws = draws;
         e.ask(asks);
         self.events.extend(self.fx.take_events());

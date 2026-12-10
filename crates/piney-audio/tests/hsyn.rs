@@ -7,15 +7,15 @@
 //! `se3d_fixture.txt` (`se3d-fixture ELF`, the positioned effects' messages).
 //! Skipped without the disc image; set PINEY_ISO to point at it elsewhere.
 
+use piney_data::keyed::KeyedSync;
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use piney_audio::hsyn::Synth;
 use piney_audio::midi::Sequencer;
 use piney_audio::spu::{Recorder, Regs, Write};
 use piney_audio::{MUSIC_SPU_BASE, SE_SPU_ADDR};
 use piney_data::iso::Iso;
-use piney_data::sound::{self, Bank, SndData, Tables};
+use piney_data::sound::{self, Bank, BankKey, SndData, Tables};
 use piney_data::volume::Volume;
 
 /// Infection's sound tables.
@@ -36,7 +36,7 @@ fn fmt(w: &Write) -> String {
 
 /// ccSndCommSeLoad's order: the SE bank on port 0, priority 0x40 and 16
 /// voices, volume 256, one tick.
-fn se_synth(se: &Arc<Bank>) -> (Synth, Recorder) {
+fn se_synth(se: &KeyedSync<Bank>) -> (Synth, Recorder) {
     let mut syn = Synth::new();
     let mut rec = Recorder::default();
     syn.load(0, se.clone(), SE_SPU_ADDR);
@@ -58,7 +58,7 @@ fn every_sound_effect_writes_what_modhsyn_writes() {
         return;
     };
     let snd = SndData::read(&mut Iso::open(path).unwrap()).unwrap();
-    let se = Arc::new(snd.commse(inf()).unwrap());
+    let se = KeyedSync::made_by(BankKey::Common, |k| snd.bank(k)).unwrap();
     let mut state: Option<(Synth, Recorder)> = None;
     let mut last = String::new();
     let mut checked = 0;
@@ -108,7 +108,7 @@ fn positioned_sound_effects_write_what_modhsyn_writes() {
         return;
     };
     let snd = SndData::read(&mut Iso::open(path).unwrap()).unwrap();
-    let se = Arc::new(snd.commse(inf()).unwrap());
+    let se = KeyedSync::made_by(BankKey::Common, |k| snd.bank(k)).unwrap();
     let fixture = include_str!("se3d_fixture.txt");
     let mut lines = fixture.lines().filter(|l| !l.starts_with('#'));
     let mut checked = 0;
@@ -156,7 +156,7 @@ fn jukebox_rows_play_as_modhsyn_plays_them() {
         return;
     };
     let snd = SndData::read(&mut Iso::open(path).unwrap()).unwrap();
-    let se = Arc::new(snd.commse(inf()).unwrap());
+    let se = KeyedSync::made_by(BankKey::Common, |k| snd.bank(k)).unwrap();
     let lines: Vec<Vec<&str>> = include_str!("song_fixture.txt")
         .lines()
         .filter(|l| l.starts_with("song "))
@@ -182,7 +182,7 @@ fn jukebox_rows_play_as_modhsyn_plays_them() {
         }
         let w = inf().wave[no];
         let (row, vols) = inf().wave(&w).unwrap();
-        let bank = Arc::new(snd.load_row(&row).unwrap());
+        let bank = KeyedSync::made_by(BankKey::Row(row), |k| snd.bank(k)).unwrap();
         let at = MUSIC_SPU_BASE + inf().commse[2];
         for i in 0..3 {
             if i == 0 || row.sq_size[i] != 0 {

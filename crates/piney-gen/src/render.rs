@@ -520,7 +520,9 @@ pub fn types_rs(groups: &[Group]) -> Result<String, String> {
     crate::layout::FUNCS.with(|f| {
         for (e, variants) in f.borrow().iter() {
             lines.push(format!("/// Which function a `{e}` pointer names, by the function's name."));
-            lines.push("#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]".into());
+            lines.push(
+                "#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]".into(),
+            );
             lines.push(format!("pub enum {e} {{"));
             for (v, symbol) in variants {
                 lines.push(format!("    /// `{symbol}`"));

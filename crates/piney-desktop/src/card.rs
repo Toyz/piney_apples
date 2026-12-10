@@ -121,7 +121,6 @@ pub trait MemoryCard: CloneCard {
     }
 }
 
-
 /// A card as a save state on disk holds it: which kind, and what it holds.
 #[derive(Serialize, Deserialize)]
 pub enum CardState {

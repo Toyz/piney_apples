@@ -7,7 +7,6 @@
 //! `_BBS` (docs/engine/toppage.md, "ccThToppageCtrl").
 
 use piney_data::keyed::Keyed;
-use std::rc::Rc;
 
 use piney_demo::fade::ScFade;
 use piney_desktop::SaveState;

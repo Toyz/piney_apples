@@ -357,7 +357,7 @@ pub trait Mode {
 
 /// Every texture of one file laid out on the screen, with a cursor the pad
 /// moves: a check of the GS path and the pad before anything real runs.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 pub struct TestCard {
     file: String,
     /// (TEX_ object, CLT_ object, width, height).

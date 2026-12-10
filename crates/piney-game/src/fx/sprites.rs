@@ -17,18 +17,19 @@ use piney_world::sprite::{Clut, EffSprite, EffState};
 /// The sprites' `ccEff`s by file, name and state.
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct EffSprites {
-    effs: HashMap<(&'static str, &'static str, EffState), Option<Eff>>,
+    #[serde(with = "piney_data::keyed::wired")]
+    effs: HashMap<(piney_data::keyed::Name, piney_data::keyed::Name, EffState), Option<Eff>>,
 }
 
 impl EffSprites {
     /// The sprite's `ccEff`: `Init(chunk, 1)`, then what its owner did to
     /// it: PRIM's fog bit cleared (`+0x62 &= ~0x20`), the depth test off
     /// (`SetRenderState(CCRS_ZENABLE, 0)`), the palette set or changed.
-    fn eff(&mut self, assets: &mut Assets, archive: &Archive, s: &EffSprite) -> Option<Eff> {
+    fn eff(&mut self, assets: &mut piney_data::keyed::Keyed<Assets>, archive: &Archive, s: &EffSprite) -> Option<Eff> {
         self.effs
             .entry((s.file, s.eff, s.state))
             .or_insert_with(|| {
-                assets.add_file(archive, s.file).ok()?;
+                Assets::add_file(assets, archive, s.file).ok()?;
                 let o = assets.find(s.file, s.eff)?;
                 let (j, chunk) = assets.eff_chunk(o)?;
                 let mut e = Eff::init(o.file, j, chunk, true, &assets.alpha_blend);
@@ -61,7 +62,7 @@ impl EffSprites {
     /// Each sprite's `ccEff::Draw(pos, pattern)` on its layer.
     pub fn draw(
         &mut self,
-        assets: &mut Assets,
+        assets: &mut piney_data::keyed::Keyed<Assets>,
         archive: &Archive,
         sprites: &[EffSprite],
         cam: &FxCamera,
@@ -75,7 +76,7 @@ impl EffSprites {
     /// One sprite's `ccEff::Draw(pos, pattern)`.
     pub fn draw_one(
         &mut self,
-        assets: &mut Assets,
+        assets: &mut piney_data::keyed::Keyed<Assets>,
         archive: &Archive,
         s: &EffSprite,
         cam: &FxCamera,
