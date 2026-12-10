@@ -4855,7 +4855,7 @@ version = "0.1.0"
 
 [[package]]
 name = "piney-launcher"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "gpui",
  "piney-battle",
