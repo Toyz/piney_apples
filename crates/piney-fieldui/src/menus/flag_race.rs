@@ -27,7 +27,7 @@ const PRIZES: usize = 0x8462;
 const SE_DESKTOP: i32 = 74;
 
 /// What the menu reads of the race (`0x0038bd44`) while it lives.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RaceView {
     /// +0xa3: 1 over, 2 and 3 the result shown.
     pub state: i8,
@@ -40,7 +40,7 @@ pub struct RaceView {
 }
 
 /// What the menu does after a breath.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tail {
     /// Woken from the pause (Continue): `proccess` on.
     Resumed,

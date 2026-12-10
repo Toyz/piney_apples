@@ -17,7 +17,7 @@ pub const PIROS: i32 = 8;
 pub const STATUS: usize = 0x64f9;
 
 /// `affectColorFix`, `affectColorRate`, `affectColor`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tint {
     pub fix: i16,
     pub rate: i16,
@@ -25,7 +25,7 @@ pub struct Tint {
 }
 
 /// What a frame of the sequence does, in order.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Action {
     /// `scFadeDef->EntryFlash(count, colour, 0, 0, 512, 384)`.
     Flash { count: i16, colour: u32 },
@@ -34,7 +34,7 @@ pub enum Action {
 }
 
 /// The instruction's frames: each part runs after the breath before it.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Sequence {
     /// (frames to wait first, what runs then).
     parts: VecDeque<(u32, Vec<Action>)>,

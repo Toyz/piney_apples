@@ -33,3 +33,24 @@ pub fn read_voice(iso: &mut Iso, path: &str, ofs: u64, len: usize) -> Result<Vec
     }
     iso.read_at(&e, ofs, len)
 }
+
+/// Where a voice line streamed from: its file's name as the request sends
+/// it, the offset and the bytes the stream can read ([`read_voice`]).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct LineKey {
+    pub path: String,
+    pub ofs: u64,
+    pub len: usize,
+}
+
+/// The bytes of a voice line the stream reads, built again from its file
+/// on a save state's load.
+pub struct Line(pub Vec<u8>);
+
+impl crate::keyed::Disc for Line {
+    type Key = LineKey;
+
+    fn build(key: &LineKey, from: &crate::keyed::Source<'_>) -> Result<Line> {
+        read_voice(&mut from.open_disc()?, &key.path, key.ofs, key.len).map(Line)
+    }
+}

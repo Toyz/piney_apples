@@ -62,7 +62,7 @@ const STREAMS: [&str; 4] = ["x01", "x02", "x03", "x04"];
 /// fourth (`ccBossKyvia04`, field 12: four places, the EX turn and the
 /// rebirth, [`fourth`]). Each later one is the one before's code with its
 /// own numbers wherever they differ.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Fight {
     #[default]
     First,
@@ -181,7 +181,7 @@ pub mod act {
 /// (0x0061fce0), `CoreGenerator` (0x0061f3d0), `GomoraGenerator`
 /// (0x0061eec0), `GomoraAuraGenerator` (0x0061f1b0), and the missiles'
 /// `MissileSmokeGenerator` and `BurstSmokeGenerator`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Table {
     Kyvia,
     KyviaDmg,
@@ -211,7 +211,7 @@ impl Table {
 /// rows of its force field table (`ff_table`'s, the table's own but for
 /// one of the fourth fight's) in order, and `distSW` (+4 bit 0) as the
 /// maker leaves it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GenRow {
     pub table: Table,
     pub row: u8,
@@ -222,7 +222,7 @@ pub struct GenRow {
 
 /// The fight's particle generators, by where the game makes them (MUT
 /// gcmn; Outbreak's code is the same).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Gen {
     /// `LightAtk`: the light gathering (Kyvia row 0, ff 0), the flash as
     /// the beams leave (row 7, ff 10 11), a beam's head and tail (row 5, ff
@@ -308,7 +308,7 @@ impl Gen {
 
 /// Where a generator stands: its `pos` (+0x60), or following a place with
 /// its `offset` (+0x80).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Place {
     At(V4),
     Follows(Follow, V4),
@@ -317,7 +317,7 @@ pub enum Place {
 }
 
 /// A member the game keeps a generator's pointer in, to kill or stop it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Held {
     /// The body's +0x29500 (the light, then the last beam's burst).
     Light,
@@ -357,7 +357,7 @@ pub(crate) fn gen_op(cx: &mut Cx, held: Held, op: GenOp) {
 }
 
 /// `ccBossKyvia01`'s own members (+0x29350 on), and `ccBossKyvia02`'s.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Kyvia {
     pub fight: Fight,
     /// `anmw`: `ANM_ex0batc0`, the arm `HandAtk` swings.
@@ -416,7 +416,7 @@ pub struct Kyvia {
 /// The disc the body rides between its stages (`EVENTAREAB8`'s,
 /// [`super::DiscView`]); in the fourth fight Kite's place, the stages the
 /// places ([`fourth::Places`]). `CheckDiscMove` is its `Think`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Disc {
     /// `DiscPos`: the disc (`discPrevPos`) as the last frame read it.
     pub pos: V4,
@@ -452,7 +452,7 @@ impl Default for Disc {
 
 /// `SlaveCore`: the core's character, and the core lent out of it for the
 /// body's frame; its `Main` is the body's `Slave()`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SlaveCore {
     pub me: usize,
     part: Option<Part<Core>>,
@@ -460,7 +460,7 @@ pub struct SlaveCore {
 
 /// The core's gomoras (its `slaveCtrl[0]`), lent with it for the body's
 /// frame.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Gomoras {
     parts: Vec<Part<Gomora>>,
 }
@@ -2224,7 +2224,7 @@ fn light_atk(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut Cx) {
 /// meteor's fall, a Bezier from 500 back (turned by -2.5525 about x) down to
 /// a random point round the missile's place; the first's landing calls the
 /// body's `KyviaMagicDamage` at 20 and 60 frames on.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Meteorite {
     pub pos: V4,
     pub start: Vec<V4>,
@@ -2241,7 +2241,7 @@ pub struct Meteorite {
 }
 
 /// What a meteor shower's `Draw` asks beside its flights, in order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MeteorCall {
     /// Meteor `k` landed: SE 35 note 60 at the shower's place, and for the
     /// first its burst (`BurstSmokeGenerator` rows 8, 9 and 11, and the

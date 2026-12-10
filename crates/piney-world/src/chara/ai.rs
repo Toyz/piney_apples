@@ -14,7 +14,7 @@ use crate::hit::{self, Hits};
 pub const ROT_QUARTER: i16 = 64;
 
 /// A character's `ccAI`: the members the manual paths read and write.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Ai {
     /// +0x00 bits 0-7.
     pub manual_sw: bool,
@@ -320,7 +320,7 @@ impl SpcRef<'_> {
 /// of the character's id), done by the caller on the party manager
 /// ([`crate::chara::party::Spcs::leave`]); the character's own `partyFlag` is
 /// already -2.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PartyLeave {
     /// `resignParty(id)`: out of its party slot (and `disbandSpc`).
     Resign,

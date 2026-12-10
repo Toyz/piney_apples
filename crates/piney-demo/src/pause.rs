@@ -22,7 +22,7 @@ pub const COLOUR: usize = 20;
 pub const START: u32 = 0x800;
 
 /// What the mother does besides drawing, in its order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Call {
     /// `fontOffFlip`, `game.layer->OffFlipExcept`: the screen holds.
     FlipOff,
@@ -41,7 +41,7 @@ pub enum Call {
 }
 
 /// A `MakePacketStr(text, 0)` on `fontSys` after `ccFont::SetType(kind)`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Text {
     pub text: Vec<u8>,
     /// 1 (12 x 16 cells) for "P A U S E", 0 (8 x 12) for the START line.
@@ -52,7 +52,7 @@ pub struct Text {
 }
 
 /// One frame of the mother's.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Frame {
     pub calls: Vec<Call>,
     pub texts: Vec<Text>,
@@ -63,7 +63,7 @@ pub struct Frame {
     pub event: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum State {
     /// The loop: the fade sent and the texts drawn each frame.
     Held,
@@ -75,7 +75,7 @@ enum State {
 }
 
 /// The pause once begun.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Pause {
     state: State,
     /// `ccGame.fade` (the pause's element and any the scene left) and the

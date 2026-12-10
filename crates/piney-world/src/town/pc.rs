@@ -7,6 +7,7 @@
 //! routes by [`RtownPc::route_move`]); what it asks of the game comes out as
 //! [`PcEvent`]s (docs/engine/field-game.md, "The walking PCs").
 
+use piney_data::keyed::Keyed;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -56,7 +57,7 @@ const MAX_SHOWN: i32 = 10;
 const GATE_LANDMARK: i8 = 44;
 
 /// `rtownnpc.cpp`'s tables, the volume's (`tables::world`).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Tables {
     /// `rtpcCcsName`: the files by `ccsType` (49; 50 from Mutation on).
     pub ccs_names: Vec<String>,
@@ -152,7 +153,7 @@ impl Tables {
 /// walking PCs, or from Mutation on (MUT main 0x001ccdf0) those and the
 /// rows past them, each open once its event is done, and fewer PCs on
 /// the later servers.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Pool {
     /// The rows past the fifty, each with whether it may be drawn.
     pub extra: Vec<(i16, bool)>,
@@ -219,7 +220,7 @@ pub fn get_dist3d(volume: Volume, a: V4, b: V4) -> F {
 }
 
 /// What a PC's frame asks of the rest of the game.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PcEvent {
     /// `ccChatMsg::OpenChat(ccChat, pc, text)`: a chat bubble over it.
     Chat(&'static str),
@@ -246,7 +247,7 @@ pub const DRAIN_ROW: i32 = 139;
 
 /// The town's walking PCs' shared state: the globals of `rtownnpc.cpp` and
 /// what they read of the rest of the game.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct TownPcs {
     pub tables: Tables,
     pub map: NaviMap,
@@ -332,7 +333,7 @@ impl TownPcs {
 /// ([`Core`]: base, model, `bodyHit` +0x160, entry state, `actNum` +0x2a4,
 /// `actProcess` +0x2a6, `actCnt` +0x2ac, `bodyHitFlag` +0x2b0 and
 /// `bodyHitCnt` +0x2b2) and its own.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct RtownPc {
     pub core: Core,
     /// The disc's volume (its collision's): its code's square root.
@@ -400,7 +401,7 @@ pub struct RtownPc {
 /// from `markPosTbl`), an event (at the origin, for `ccEntryEventMng` to
 /// set at its marker), or from Mutation on a SEARCH event (`entry 3 row
 /// marker -1`), at its stage's place.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Origin {
     Slot(i32),
     Event,
@@ -409,7 +410,7 @@ pub enum Origin {
 
 /// A SEARCH PC as its set-up (MUT gcmn 0x00521e50) makes it: its stage
 /// (`eventStatus[row - 117]`), its `markPos`, and where it starts.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Search {
     pub stage: i16,
     pub mark_pos: [i8; 4],
@@ -441,7 +442,7 @@ impl Search {
 
 /// A PC's model as `ccRtownPC::ccRtownPC` builds it: the file's `CMP_trall`,
 /// the weapons on its hands, the texture swap (`changeTEX`).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct PcModel {
     pub body: Rc<Body>,
     pub ccs_type: i32,
@@ -450,13 +451,13 @@ pub struct PcModel {
 }
 
 /// Files read so far, by stem.
-pub type Files = std::collections::HashMap<String, Rc<SceneFile>>;
+pub type Files = std::collections::HashMap<String, Keyed<SceneFile>>;
 
-fn file(archive: &Arc<Archive>, files: &mut Files, stem: &str) -> Result<Rc<SceneFile>> {
+fn file(archive: &Arc<Archive>, files: &mut Files, stem: &str) -> Result<Keyed<SceneFile>> {
     if let Some(f) = files.get(stem) {
         return Ok(f.clone());
     }
-    let f = Rc::new(SceneFile::read(archive, stem)?);
+    let f = SceneFile::read(archive, stem)?;
     files.insert(stem.to_string(), f.clone());
     Ok(f)
 }

@@ -944,7 +944,7 @@ fn gorre_brothers_model_shots() {
     }
     let arena = arena.expect("the fight");
     let white = piney_world::town::TownLights { ambient: [f32::to_bits(1.0); 4], ..Default::default() };
-    let file = std::rc::Rc::new(piney_desktop::assets::SceneFile::read(&s.archive, "x51").unwrap());
+    let file = piney_desktop::assets::SceneFile::read(&s.archive, "x51").unwrap();
     let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
     let f = |x: f32| x.to_bits();
     for (clump, clip) in [("CMP_trall", "ANM_ex51nut"), ("CMP_trall2", "ANM_ex52nut"), ("CMP_trallx", "ANM_ex5xnut")] {

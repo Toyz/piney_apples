@@ -15,7 +15,7 @@ use piney_data::volume::Volume;
 /// `game.status` (+0x00; 7 is the stream viewer, where nothing changes
 /// after a stream) and `game.field` (+0x24; stream 107, the Chaos Gate,
 /// starts the field's music again only in area 16).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StreamGame {
     pub status: i32,
     pub field: i32,
@@ -29,7 +29,7 @@ pub struct StreamGame {
 /// over `time` frames and `sq2` in from 0. A record with `sq` below 0 is
 /// skipped - or, with `cmd` 5, ends the table: every later note reads it
 /// again.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StrBgm {
     pub sq: i16,
     pub sq2: i16,

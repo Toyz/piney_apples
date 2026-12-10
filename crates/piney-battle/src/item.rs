@@ -99,7 +99,7 @@ pub const GIFT_WANTED: i32 = 50_000;
 /// member's rate alone (proccess 6, INF gcmn 0x00554920), with one wanted
 /// gift written in its code; from Mutation on against what the member
 /// has, with a table of wanted gifts (MUT gcmn 0x00573660).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum GiftRule {
     Price,
     Weighed,
@@ -174,7 +174,7 @@ pub fn item_useful(category: i32, id: i32) -> i32 {
 /// what the runtime keeps for it: `cmndDist` (float bits, its distance
 /// from the player) and whether it is in the camera's view
 /// (`ccCheckCameraDeg(pos, 5120)`, main 0x001da710).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SortEntry {
     pub ch: usize,
     pub dist: u32,
@@ -227,7 +227,7 @@ pub fn skill_useful(t: &Tables, scene: &Scene, party: &Party, sorted: &[SortEntr
 /// A skill an item starts: `_ccSkillRequest(cp, tp, sid, stype)` through
 /// `ccItemSkillRequest` (gcmn 0x00572790), `ccItemSkillRequestParam`
 /// (0x005727d0) or `ccItemSkillCompel` (0x00572730).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ItemSkill {
     pub sid: i32,
     /// 1: the item's effect on the target alone; 2: cast through the user.
@@ -327,7 +327,7 @@ pub fn item_skill_compel(
 
 /// The globals and runtime state `ccUseItemRequest` reads and writes
 /// besides the characters.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ItemEnv {
     /// The player (`plw.pw`, gcmn 0x00730300), by scene index.
     pub player: Option<usize>,
@@ -350,7 +350,7 @@ pub struct ItemEnv {
 }
 
 /// A message `ccMessage::OpenInfo` shows, by where its text comes from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Info {
     /// A book's: `statusUpStr` piece `stat` (the stat's name), piece 0
     /// ("up") or, for a negative amount, 1 ("down"), the amount's digits
@@ -371,7 +371,7 @@ pub enum Info {
 /// One step of an item's use, in the game's order: an effect on the rules
 /// (applied already by [`use_item_request`]; the runtime turns affects and
 /// the skill into effects) or a call the runtime makes.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Step {
     /// `ccChar::EntryAffect`: [`Event::Affect`].
     Affect(Event),
@@ -484,7 +484,7 @@ pub enum Step {
 }
 
 /// A book's effect: the `elm` field raised (or lowered), or maxHP/maxSP.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 enum Up {
     Stat(usize, i16),
     MaxHp(i16),
@@ -956,7 +956,7 @@ pub fn category_order(volume: piney_data::volume::Volume) -> CategoryOrder {
     std::array::from_fn(|k| t.get(k).map_or((0, 0), |r| (r[0], r[1])))
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Slot {
     id: i16,
     cat: i8,

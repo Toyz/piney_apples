@@ -15,7 +15,7 @@ use piney_data::volume::Volume;
 pub const THREAD_COUNT: usize = 63;
 
 /// One post (`ccBBSMsgList`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MsgList {
     pub dateindex: i32,
     pub title: Vec<u8>,
@@ -26,7 +26,7 @@ pub struct MsgList {
 }
 
 /// One thread (`ccBBSThreadList`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ThreadList {
     pub title: Vec<u8>,
     pub msgs: Vec<MsgList>,

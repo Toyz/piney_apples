@@ -16,7 +16,7 @@ use crate::systems::{Hook, Kind, RoomPart, Step, SystemDef};
 
 /// One step of `SetRoom` after the room's anm and its hits, in the game's
 /// order: a system's part, or `SetDoor` (the doors and the ban block).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RoomStep {
     Run(Kind, RoomPart),
     Doors,
@@ -29,7 +29,7 @@ pub enum RoomStep {
 /// `MoveDoor`'s sound (its jump tables @8659 and @8664) and whether an
 /// open door's leaf leaves the hit list; its systems; `SetRoom`'s steps;
 /// `Draw`'s steps awake and asleep. One `static` a type.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct DungeonDef {
     pub class: GameClass,
     pub ty: u8,

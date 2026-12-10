@@ -63,7 +63,7 @@ pub fn has_stream_bgm(volume: Volume, num: usize) -> bool {
 /// on at a note of event 4 (`piney_audio::stream` carries it out; the layout
 /// and commands are in docs/engine/sound.md, "Streams"). Three streams have
 /// one: 3, 8 and 58.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StrBgm {
     pub sq: i16,
     pub sq2: i16,
@@ -92,7 +92,7 @@ pub fn stream_bgm_table(volume: Volume, num: usize) -> Vec<StrBgm> {
 
 /// `ccSnd +0xe8`, the cursor `strSeInit` (0x00183f40) sets on
 /// `strSndTbl[num].strbgm` and `ccSndStreamBGM` walks.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BgmCursor {
     records: Vec<StrBgm>,
     pos: usize,
@@ -125,7 +125,7 @@ impl BgmCursor {
 }
 
 /// One `STREAMDATA` record.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Entry {
     pub name: String,
     pub ofs: i32,
@@ -143,7 +143,7 @@ impl Entry {
 }
 
 /// `streamTbl[num]` (or `streamTblE[num]`) read whole.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Def {
     pub num: usize,
     pub english: bool,
@@ -154,7 +154,7 @@ pub struct Def {
 }
 
 /// The files a stream reads, split as `ccStreamLoadPlay` splits them.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Files {
     /// `searchPreLoad` (0x00199690): every `type` -2 record, then every
     /// `flag` 16 record, each read whole into memory

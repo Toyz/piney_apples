@@ -13,7 +13,7 @@ pub use piney_data::save::{InitText, MAIL_SLOTS, MAX_WAVE_NUM, ORIGINAL_WALL_1, 
 pub const ASSIGN_PAD: usize = 0x8404;
 
 /// `mailList[n]`: one mail's state.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum MailState {
     /// 0: not delivered, or removed (event opcode 110).
     #[default]
@@ -59,7 +59,7 @@ impl MailState {
 }
 
 /// What the desktop reads and writes of the game's state.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SaveState {
     /// `ccSaveData`, shared with the event engine.
     pub save: SaveData,
@@ -82,7 +82,7 @@ pub struct SaveState {
 /// Nothing loads main again (`LoadExecPS2` and `ExecPS2` have no callers),
 /// and `ccThMother`'s soft reset (INF main 0x00167b18) re-Inits only the
 /// heap's `game`, `saveData` and `eventMng`, so a soft reset keeps it all.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MainMemory {
     /// The generators ([`piney_data::rand::Gens`]): newlib's `rand()`, one
     /// for the whole game from 1 at power-on, which only the staff roll
@@ -124,7 +124,7 @@ impl MainMemory {
 /// one load of the overlay to the next: `ccSetupNewGame` at log in and the
 /// scripts' `overlay 3` load it (worklog 592); a soft reset loads DEMO.PRG
 /// over the window and nothing reads these until the next log in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GcmnData {
     /// The `EA_moveTex` rows' scroll (u, v) as the story maps'
     /// `MoveTexture` left them ([`MoveTex`]).

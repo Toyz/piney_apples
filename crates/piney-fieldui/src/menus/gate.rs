@@ -30,7 +30,7 @@ pub const AREA_COUNT: usize = 0x6862;
 pub const FLAG71: usize = 0x5bc0;
 
 /// What happens after a gate menu's own breath.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum GateAfter {
     /// The tasks were woken: still 0, the flips back, then `proccess`.
     Proccess(i16),

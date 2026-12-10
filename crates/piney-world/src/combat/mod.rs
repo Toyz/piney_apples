@@ -62,7 +62,7 @@ pub use stage::{Show, Stage, heard};
 /// What the battle's code reads from the disc: the rule tables, Kite's
 /// and the members' clips, the entry control's tables, the enemies'
 /// clips and sound categories.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct BattleData {
     /// The disc's volume, whose tables these are.
     pub volume: piney_data::volume::Volume,
@@ -275,7 +275,7 @@ pub trait FxTasks {
 }
 
 /// A running attack spell as `ccSkill::Main` hands it to its system.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SpellRun {
     pub key: u32,
     pub sid: i32,
@@ -294,7 +294,7 @@ pub struct SpellRun {
 
 /// A damage call of a spell's system or element, in the game's words;
 /// `spell` names the run whose `acFlag` it takes.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub enum SpellDamage {
     /// `ccSkillDamage(attacker, target, sk, &acFlag, sid)`.
     Target { spell: u32, attacker: Option<usize>, target: Option<usize>, sid: i32 },
@@ -307,7 +307,7 @@ pub enum SpellDamage {
 /// What a spell's system left: its `endFlag`, `holdFlag` and `level`, and
 /// the casters it let act again (its damage calls are made at once,
 /// [`FxWorld::skill_damage`]).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct SpellOut {
     pub ran: bool,
     pub status: i8,
@@ -319,7 +319,7 @@ pub struct SpellOut {
 /// What a dungeon hands the entry control's set-up: the objects kept from
 /// the room before (`g_entryList`), and, the first time in the dungeon,
 /// what `EntryGimmick`'s setters place (drawing from `fieldrand`).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct DungeonEntries {
     pub kept: Option<entry::KeptEntries>,
     /// The kept objects' actors, in the kept lists' order.
@@ -338,7 +338,7 @@ pub struct DungeonEntries {
 /// `fieldrand`): the objects and in-points
 /// ([`crate::field::area::FieldArea::field_gims`]), the map `SetMagicCircle`
 /// reads, `circleOfs`, `eventAreaNumber` and `fieldStartPos`.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct FieldEntries {
     pub gims: entry::FieldGims,
     pub map: std::rc::Rc<piney_data::field::Field>,
@@ -349,7 +349,7 @@ pub struct FieldEntries {
 
 /// What the area puts on the entry control as it sets up
 /// ([`crate::area::AreaMap::entries`]).
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct AreaEntries {
     pub dungeon: Option<DungeonEntries>,
     pub field: Option<FieldEntries>,
@@ -362,7 +362,7 @@ pub struct AreaEntries {
 /// the frame: Kite's index, the frame's first show, the party and the
 /// wipe as the frame began, the skill checks, the enemies' command list
 /// and the kills' experience.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct EntryDone {
     kite_i: usize,
     first_show: usize,
@@ -391,7 +391,7 @@ fn food_matrix(pos: V4, rot: V4, scale: V4) -> [V4; 4] {
 }
 
 /// No effects.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct NoFx;
 
 impl FxTasks for NoFx {}
@@ -412,7 +412,7 @@ fn enemy_cleared(
 }
 
 /// The fights of one area.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Combat {
     pub data: Rc<BattleData>,
     pub scene: Scene,
@@ -521,7 +521,7 @@ pub struct Combat {
 }
 
 /// `plw`'s calls from the object menus (`ItemObjMenu`, `TrapObjMenu`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum KiteMenuCall {
     /// `ccPlayer::BreakSomething(0)`: act 25, held.
     Break,
@@ -532,7 +532,7 @@ pub enum KiteMenuCall {
 /// How the party comes into the area, as `ccPlayer::ccPlayer`,
 /// `ccFellow::Initialize` and `ccAI::ccAI` read `game` and `gtHackFlag`
 /// ([`gate_out`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Entrance {
     /// `ccAI::ccAI`'s `arrivalChatCnt` (+0x80): 150 in a town or arriving
     /// in a field from one, -1 after a gate hack or otherwise.
@@ -578,7 +578,7 @@ impl Entrance {
 /// A member's `ccUseItemRequest(me, target, code, arg)` (gcmn 0x0057aa80)
 /// from its AI: `me` uses item `code` on `target`. The AI has taken the
 /// item from the member's list already.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MemberItem {
     pub user: usize,
     pub target: usize,
@@ -606,7 +606,7 @@ impl<W: Runtime + ?Sized> Runtime for Own<'_, '_, W> {
 /// or a portal's: a gimmick made with its table row's base and doing
 /// nothing here. The NPC list is the world's ([`crate::systems::npcs`]),
 /// which `ccEntryEventMng`'s types 3 and 4 make ([`Combat::start_entries`]).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Objects;
 
 impl entry::Seam for Objects {
@@ -633,7 +633,7 @@ impl entry::Seam for Objects {
 /// `ccThBossEffect` and `bossFunc[code]` at priority 66, below the entry
 /// control's 64 (`GoThread` readies them without running them), so the boss
 /// is made in its task's first pass, after the whole of `ccEntryEventMng`.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Entered {
     /// The code of the boss an `entry 7` started (one per event block).
     pub boss: Option<i32>,
@@ -2449,7 +2449,7 @@ impl Combat {
             Who::Char(c) => Some(c),
             Who::Target | Who::Nobody => None,
         };
-        #[derive(Clone)]
+        #[derive(Clone, serde::Serialize, serde::Deserialize)]
         enum Call {
             /// `DispConditionEffect`; `party` for Kite's and a member's,
             /// which their frames make only while they stand.
@@ -2503,7 +2503,7 @@ impl Combat {
     /// ([`crate::chara::arms::Arms`]) from its hands as its actor stands posed
     /// now. A character none called draws no trail this frame.
     fn arms_shown(&mut self, from: usize) {
-        #[derive(Clone)]
+        #[derive(Clone, serde::Serialize, serde::Deserialize)]
         enum Call {
             Effect,
             Clear,

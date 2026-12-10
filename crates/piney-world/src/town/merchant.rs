@@ -117,7 +117,7 @@ pub fn anm_tbl(id: i32, town: i32) -> Option<[&'static str; 3]> {
 }
 
 /// What a merchant's `main` did in a frame.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MerchantFrame {
     /// Nearer than 4600 to Kite.
     pub near: bool,
@@ -130,7 +130,7 @@ pub struct MerchantFrame {
 }
 
 /// What the Administrator's `sysopeAct` starts, for the town to carry out.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SysopEvent {
     /// `effTransfer(this)`: coming or going through the gate.
     Transfer,
@@ -143,7 +143,7 @@ pub enum SysopEvent {
 }
 
 /// One merchant.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Merchant {
     /// Its row (`npcID`, +0x1f0, the base parameters' name, type flags and
     /// message table: one `ccEvMsgData` list per server), character,

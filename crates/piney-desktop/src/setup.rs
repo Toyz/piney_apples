@@ -27,7 +27,7 @@ pub const TAIL_SPEECH: u32 = 15;
 pub const TAIL_INFO: u32 = 8;
 
 /// The setup screen.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct SetupScreen {
     fonts: Fonts,
     window: Option<WindowTexture>,

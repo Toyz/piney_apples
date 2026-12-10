@@ -609,7 +609,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 let names = save.names();
                 // The disc's glyphs, for the centred lines' widths.
-                let fonts = piney_desktop::kanji::Fonts::of(volume, Vec::new());
+                let fonts = piney_desktop::kanji::Fonts::bare(volume);
                 let mut checking = false;
                 for fr in 1..=frames {
                     if movie_end == Some(fr) {

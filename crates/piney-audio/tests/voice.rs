@@ -221,7 +221,9 @@ fn the_stream_is_what_seword_plays() {
         let (head, want) = line.split_once(" | ").unwrap();
         let f: Vec<&str> = head.split_whitespace().collect();
         let (file, ofs, size) = (f[1], f[2].parse::<u64>().unwrap(), f[3].parse::<i32>().unwrap());
-        let data = voice::read_voice(&mut iso, file, ofs, seword::read_len(size)).unwrap();
+        let key = voice::LineKey { path: file.to_string(), ofs, len: seword::read_len(size) };
+        let read = |k: &voice::LineKey| voice::read_voice(&mut iso, &k.path, k.ofs, k.len).map(voice::Line);
+        let data = piney_data::keyed::KeyedSync::made_by(key, read).unwrap();
         let mut w = Word::open(data, size).expect(head);
         let mut heard = Vec::new();
         while let Some((l, r)) = w.next_sample() {

@@ -34,7 +34,7 @@ pub mod act {
 }
 
 /// `ccBoss08Seed`'s own members (+0x29350 on).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Seed {
     /// `m_master` (the first form's character) and the seed's slot.
     pub master: usize,

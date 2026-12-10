@@ -27,7 +27,7 @@ pub const STR_MAX_TIME: &[u8] = b"999:59:59";
 pub const TIME_LIMIT: i32 = 0x0cdf_e5c4;
 
 /// The page's texts.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Texts {
     pub record_str: Vec<u8>,
     pub colon: Vec<u8>,
@@ -58,7 +58,7 @@ impl Texts {
 
 /// `saveSys` and the cards it writes to: the seam
 /// ([`crate::FieldUi::set_card`], [`crate::FieldUi::set_card_position`]).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct State {
     pub save_sys: SaveSys,
     pub card: Box<dyn MemoryCard>,
@@ -81,7 +81,7 @@ pub fn save_sys_task(st: &mut State, save: &SaveData) {
 }
 
 /// What the page does after a breath.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tail {
     /// 101's close: the flips back on, back to the list, then the common
     /// tail.

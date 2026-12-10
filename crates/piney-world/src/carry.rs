@@ -18,7 +18,7 @@ use piney_data::volume::Volume;
 use piney_desktop::SaveState;
 
 /// The game's state that outlives a scene, by owner.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Carry {
     /// What every mode reads and writes: `ccSaveData`, eventMng's
     /// operations, main's memory and gcmn's data. The desktop, the top
@@ -78,7 +78,7 @@ pub struct Carry {
 /// of the same dungeon (`!CheckSceneReplace()`); otherwise the delete frees
 /// them and the lists it copies are empty. A load of GCMN.PRG makes it
 /// anew.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct EntryList {
     pub kept: Option<piney_battle::entry::KeptEntries>,
     /// The kept objects' actors (their bodies and animation players), in
@@ -91,7 +91,7 @@ pub struct EntryList {
 /// scene runs, the one it plays is the World's area, out of these; as it
 /// ends the area goes back among them and the next set-up's
 /// [`KeptMaps::quit`] frees what `WORLD_MAN::Quit` frees.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct KeptMaps {
     pub field: Option<Box<FieldArea>>,
     pub dungeons: [Option<Box<DungeonArea>>; 3],
@@ -103,7 +103,7 @@ pub struct KeptMaps {
 /// scene's at a set-up), `game.dungeon`, `game.dungeonPrev` and
 /// `eventAreaNumber` (+0x120, the scene's before `GO` sets it). It frees
 /// the Root Town whatever the area.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Quit {
     pub field: bool,
     pub event_map: bool,
@@ -156,7 +156,7 @@ impl KeptMaps {
 /// 0x001002c0) zeroes the overlay's bss as it loads GCMN.PRG and runs its
 /// static constructors, so a load at log in or by the scripts' `overlay 3`
 /// resets all of it ([`GcmnBss::loaded`]).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GcmnBss {
     /// `ccSpcManager`, `ccPartyManager` and `storeCondition`.
     pub spcs: Spcs,
@@ -175,7 +175,7 @@ impl GcmnBss {
 
 /// `StartPos[]`: where `ccGetStartPositions` stands the party, the leader
 /// with his facing (z), then the members.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StartPos {
     pub lead: V4,
     pub rot: F,
@@ -194,14 +194,14 @@ impl StartPos {
 /// what it reads anew), and of them the area file with what the game wrote
 /// into its dummies (`AreaCore::written`), which the markers read for as
 /// long as the file stays loaded.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Resident {
     pub files: std::collections::BTreeSet<String>,
     pub area: Option<AreaFile>,
 }
 
 /// A resident area file: its stem and what was written into its dummies.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AreaFile {
     pub stem: String,
     pub written: Vec<(String, V4)>,

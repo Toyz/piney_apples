@@ -15,7 +15,7 @@ use crate::field::ambient::EFF_FILE;
 const TEX: &str = "TEX_sfsmo1";
 
 /// The smoke as the last `DrawEffect` left it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Smoke2d {
     /// +0x6178: x, y, dx, dy in screen pixels.
     pub puffs: [[i32; 4]; 5],

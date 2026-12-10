@@ -35,7 +35,7 @@ pub const STR_WIN_MODE: usize = 0x8430;
 pub const LOAD_TASK: (i32, i32) = (34, 2048);
 
 /// The OPTION pages' texts, read from the executable with gcmn over it.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct OptionTexts {
     /// `ctrlMenuStr`: A-1, A-2, B-1, B-2 (16 glyphs a row).
     pub ctrl: Vec<u8>,
@@ -103,7 +103,7 @@ impl OptionTexts {
 }
 
 /// `ccMenuCtrl`'s members only the OPTION pages use.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct OptionState {
     /// +0x18c: the Sound page's main, BGM and SE volumes in 32 steps and
     /// the output (0 mono, 1 stereo).
@@ -113,7 +113,7 @@ pub struct OptionState {
 /// Where the Controller page breathed inside its handler (its `Disp` and
 /// `ccBreathThread(1)`): the rest runs at the start of the next frame,
 /// before the task's own loop (so no `openReqNum` is looked at meanwhile).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Resume {
     /// Waiting on the loading task's flag (+0x30's tscb +0x14). The port
     /// has the picture with the rest of the textures, so the task's load is
@@ -161,7 +161,7 @@ pub fn resume(m: &mut MenuCtrl, r: Resume, x: &mut Ctx) -> Option<Cont> {
 
 /// The pages' decide / back test (the inlined `push & assignPAD*`): cancel
 /// first, with sound 19, else OK with 18.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Key {
     Cancel,
     Ok,
@@ -310,7 +310,7 @@ fn controller_help(m: &mut MenuCtrl, x: &mut Ctx) {
 // --- The on / off pages (menus 14, 18, 19, 20) ----------------------------
 
 /// What an on / off page sets.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct OnOff {
     /// The save's byte.
     field: usize,

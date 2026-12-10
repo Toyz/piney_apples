@@ -39,7 +39,7 @@ const ZROT_MAX: F = 0x3f00_0000;
 const ZROT_MIN: F = 0xbf00_0000;
 
 /// A `ccBossCam` (0x140 bytes).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BossCam {
     /// +0x00 `lock`: `CamMain` leaves the eye and view as they are.
     pub lock: bool,

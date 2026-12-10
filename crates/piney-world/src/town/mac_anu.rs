@@ -164,7 +164,7 @@ pub static MAC_ANU: TownDef = TownDef {
 /// Mac Anu's own: `clip[3]` (+0x1b0..+0x1b8) as the last `Draw` set them,
 /// and the rows and objects `DrawObj2`, `DrawObj` and `DrawFloor` draw by
 /// them.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Clip {
     pub clip: [i32; 3],
 }

@@ -9,7 +9,7 @@ use piney_input::Pad;
 /// The counter lives in the main executable: it is not reset when the
 /// top page is entered, so a count left by the last visit carries over
 /// (it starts at 0 at boot).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct KeyRepeat {
     /// Set by a push, cleared by a release; nothing reads it.
     pub push_flag: i32,
@@ -104,7 +104,7 @@ pub fn ee_div(a: i32, b: i32) -> i32 {
 
 /// `ccScrollBar` (bbs.cpp): a bar `sLength` long at `sPos`, `nPage` rows a
 /// page.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ScrollBar {
     pub s_pos: i32,
     pub s_length: i32,

@@ -50,7 +50,7 @@ pub const CORE_AFTERIMAGE: crate::boss::AfterImageParams =
     crate::boss::AfterImageParams { color: 0x0018_7500, ..gomora::GOMORA_AFTERIMAGE };
 
 /// `kyviaCore`'s own members (Infection's DWARF names).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Core {
     /// `slaveCtrl[0]`: the gomoras' characters.
     pub gomoras: Vec<usize>,

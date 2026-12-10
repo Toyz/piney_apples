@@ -18,7 +18,7 @@ use crate::world::{AnmSlot, CharHit, World};
 
 /// `ccEnemyG`'s members (+0x340 on, 0x40 bytes): the gold goblins'
 /// hoarding and escape (`checkGold`, `thinkGold`, `moveGold`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Gold {
     /// `goldFlag`, `goldPreHold` (+0x340 bits 0, 1), `goldDisHold` (bits 2-3).
     pub flag: bool,
@@ -49,7 +49,7 @@ pub struct Gold {
 /// A row's `eneType`, weapon controller and dust controller.
 type CtorRow = (i16, Option<(&'static str, i32)>, Option<(&'static str, i32)>);
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct RaceCtor {
     /// The race's first row.
     first: i32,

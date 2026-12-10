@@ -35,7 +35,7 @@ pub fn talk_num(x: &Ctx, id: i32) -> i8 {
 
 /// The texts: `tpcTalkStr`'s two pieces, `tradeMenuHelp[6]`'s three lines,
 /// the colour literals, and `ccCheckVoiceGrp`'s groups by id - 141.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Texts {
     pub tpc_talk: [Vec<u8>; 2],
     pub trade_none: [Vec<u8>; 3],
@@ -70,7 +70,7 @@ pub fn check_voice_grp(t: &Texts, id: i32) -> i32 {
 }
 
 /// What the pages do after a breath.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tail {
     /// TalkMenu's close for a lost target, before its `proccess++`.
     TalkClosed,
@@ -382,7 +382,7 @@ const WANTED: i32 = bitem::GIFT_WANTED;
 /// the member weighs it against what it has (6), and takes it after the
 /// thanks (8): MUT gcmn 0x00573660, 0x00573cfc; Outbreak and Quarantine
 /// the same, with their own bands.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum GiftOrder {
     GiveThenThank,
     ThankThenGive,
@@ -407,7 +407,7 @@ pub const SPC_FRIENDSHIP: usize = 0xda;
 const GOLD_MAX: i32 = 9_999_999;
 
 /// What the pages do after a breath (PresentMenu's).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PresentTail {
     /// `AddSpcItem`'s breath for `ccThEquipMenu`: the rest of the gift
     /// (item `cat`/`id`, `n` of it).
@@ -584,7 +584,7 @@ fn add_spc_item_sub(x: &mut Ctx, sid: i32, cat: i32, id: i32, num: i32) {
 
 /// `AddSpcItem` between its equipment change and its bag: what it still
 /// has to add.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SpcGift {
     pub sid: i32,
     pub cat: i32,
@@ -598,7 +598,7 @@ pub struct SpcGift {
 }
 
 /// What `AddSpcItem` did this frame.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub enum Added {
     Done(i32),
     /// It breathed once for `ccThEquipMenu`; [`add_spc_item_after`] goes on.

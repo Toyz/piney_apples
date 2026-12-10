@@ -188,7 +188,7 @@ pub const TABLES: [(u32, usize); 77] = [
 /// The remark tables Mutation adds (no Infection address to know them
 /// by), one line a character; each said by a function of its own that
 /// `ChatMessageWalkingTalk`'s neighbours hold (gcmn 0x005bb760 on).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Remark {
     /// From `ChatMessageAttack`: the foe is immune to physical attacks,
     /// or to magic.
@@ -205,7 +205,7 @@ pub enum Remark {
 }
 
 /// The chat lines' texts from GCMN.PRG.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ChatTexts {
     /// Each table by address: its lines, None for a null entry.
     pub lines: BTreeMap<u32, Vec<Option<Vec<u8>>>>,

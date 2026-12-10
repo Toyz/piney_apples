@@ -42,7 +42,7 @@ pub const FACING: F = 0xc479_c000;
 /// The global the following writes: `aiOpenDirc` (main 0x00378ca4, a
 /// float), the heading `CheckFrontObstacleF` last found open. 0 in the
 /// executable.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FollowState {
     pub ai_open_dirc: F,
 }

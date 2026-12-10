@@ -33,7 +33,7 @@ pub mod act {
 }
 
 /// `kyviaGomora`'s own members.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Gomora {
     /// `master` (the core's character), `slaveID`, `orderNum`.
     pub master: usize,

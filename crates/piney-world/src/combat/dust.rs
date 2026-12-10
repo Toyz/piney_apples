@@ -95,7 +95,7 @@ impl Combat {
 
 /// A ring `ccEnemyDustCtrl::ctrl` raises: its row's `ofs`, `s`, `r`, `n`
 /// and `life` (the texture is the enemy's `eneSmoke`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Ring {
     pub row: usize,
     pub ofs: V4,

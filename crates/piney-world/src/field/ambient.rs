@@ -29,7 +29,7 @@ pub fn get_time(ty: u32, b: u32) -> u32 {
 }
 
 /// The field's kind, weather and hack state as the drawing reads them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Weather {
     /// `WORLD.fieldType` (+0x10) and the background row (+0x14).
     pub field_type: u32,
@@ -215,7 +215,7 @@ pub fn uint_float(u: u32) -> F {
 
 /// `ccEff::Init(chunk, 1)` then `+0x62 &= ~0x20` (the fog bit off), as
 /// every ambient sprite is made; scale 1, no turn, transparency 1.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Eff {
     pub file: &'static str,
     pub name: &'static str,

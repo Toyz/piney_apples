@@ -24,7 +24,7 @@ pub const KANJI_PACKETS: usize = 16;
 pub const LAYER_AY: u32 = 0x3f5b_6db7;
 
 /// The fonts, texts and cursor texture the screens draw with.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct DialogAssets {
     pub fonts: Fonts,
     pub yes: Vec<u8>,

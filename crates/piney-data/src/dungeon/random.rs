@@ -14,7 +14,7 @@ use super::{
 /// The area generator's RNG, `fieldrand` (`INF SLUS_202.67:0x0019c460`):
 /// `seed = (seed * 109 + 1021) mod 0xfffffffe` in 32-bit arithmetic,
 /// returning `seed % n`; `count` is the game's `randcnt`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Rng {
     pub seed: u32,
     pub count: u32,

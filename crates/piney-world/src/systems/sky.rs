@@ -4,6 +4,7 @@
 //! turns its scroll steps on its own layer, its materials offset as the scrolls
 //! ([`super::scrolls::Scrolls`]) last wrote them.
 
+use piney_data::keyed::Keyed;
 use std::borrow::Cow;
 use std::rc::Rc;
 
@@ -19,7 +20,7 @@ use crate::ee::ONE;
 use crate::town::clump_models;
 
 /// The layer a clump draws on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SkyLayer {
     /// One of `WORLD_MAN`'s layers, by priority.
     On(i16),
@@ -43,7 +44,7 @@ impl SkyLayer {
 /// bob (`EVENTAREA07`'s), or at a field's centre (`WORLD` +0x6140, z 0)
 /// turned about z by the scrolls' turn `k`: each `DrawBG`'s
 /// `SetMatrix_PosRotZYX`, unturned but at the centre.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum At {
     Origin,
     Dummy(&'static str),
@@ -54,7 +55,7 @@ pub enum At {
 /// Which clump: one of the file's by name, or `WORLD::DrawBG`'s by its
 /// background row (`BGTBL`'s four, or `BGTBL2`'s `p` and four, by slot;
 /// field type 6's aurora).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ClumpName {
     Named(&'static str),
     Row(usize),
@@ -62,7 +63,7 @@ pub enum ClumpName {
 }
 
 /// One clump of `DrawBG`.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SkyClump {
     pub name: ClumpName,
     pub layer: SkyLayer,
@@ -92,13 +93,13 @@ impl SkyClump {
 }
 
 /// `DrawBG`'s clumps in its order.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SkyDef {
     pub clumps: &'static [SkyClump],
 }
 
 /// A clump as made: its models, and where the last `DrawBG` put it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Made {
     models: Vec<u32>,
     world: Mat4,
@@ -106,10 +107,10 @@ struct Made {
 
 /// `DrawBG`'s clumps: by the def's order, None where it makes none (the
 /// crisis sky outside crisis); each one's name as the file has it.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Sky {
     def: &'static SkyDef,
-    file: Rc<SceneFile>,
+    file: Keyed<SceneFile>,
     made: Vec<Option<Made>>,
     names: Vec<String>,
 }

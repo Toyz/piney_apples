@@ -143,7 +143,7 @@ fn pick(v: &[i32], k: usize) -> i32 {
 /// `ccBoss03LaserShock` (0x40 bytes) as the rules keep it: the index
 /// `SetupLaserShock` gave it, its fade and its count of frames its beam
 /// met the ground.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Shock {
     pub index: i32,
     pub transparency: F,
@@ -152,7 +152,7 @@ pub struct Shock {
 }
 
 /// What Magus shows that the rules do not keep, for the runtime.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Pic {
     /// A particle generator started: which, where, and who keeps it.
     Particles { which: Gen, at: Place, held: Option<Held> },
@@ -176,7 +176,7 @@ pub enum Pic {
 /// leaf's smoke (`DeadEffect`, `g_leafDeadGen`, ff 0, texture 108) and a
 /// shock's thunder (`ccBossEffThunderCreate`, `g_thunderGenerator`, ff 0
 /// and 1).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Gen {
     Marker(u8),
     Charge,
@@ -187,7 +187,7 @@ pub enum Gen {
 /// A generator's rows as its maker makes it: the table, its row, the
 /// force field table's rows, `distSW`, `gSync` and `pTexMod` (-1 the
 /// row's own).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GenRow {
     pub table: &'static str,
     pub row: u8,
@@ -212,7 +212,7 @@ impl Gen {
 
 /// Where a generator stands: its `pos`, or following a leaf's marker
 /// (`ccLeafMark` +0xb0, the leaf +0x29420), by the leaf's character.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Place {
     At(V4),
     Marker(usize),
@@ -220,7 +220,7 @@ pub enum Place {
 
 /// A member a leaf keeps a generator's pointer in, by its character: its
 /// marker's two (+0x294a0, +0x294a4) and its charge (+0x29650).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Held {
     Marker(usize, u8),
     Charge(usize),
@@ -229,7 +229,7 @@ pub enum Held {
 /// `ccBoss03`'s own members (+0x29350 on, Mutation's offsets: four more
 /// words at +0x52720, the rest from `m_blurRad` on 16 bytes later) beside
 /// its wave (`m_anmw`), leaves and laser, as its constructor starts them.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Magus {
     pub eff_dead: Option<i32>,
     pub animate_chase: Fade,
@@ -315,7 +315,7 @@ impl Default for Magus {
 /// ([`Hook::Lend`] to [`Hook::Return`]; one missing is skipped), and where
 /// each hangs on the body (`OBJ_ex31leafNN`'s world place as last posed,
 /// which a leaf's `Init` reads; one the model lacks kept).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Leaves {
     pub me: Vec<usize>,
     pub pos: [V4; LEAVES],
@@ -334,7 +334,7 @@ impl Leaves {
 /// places (`OBJ_ex31les00`-`55`, where the thunder starts) and where each
 /// beam meets the ground (`ccHitCheckLM`'s contact, None for -1; until
 /// the laser reads them, each under its place).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Laser {
     pub shocks: [Shock; LEAVES],
     pub shock_idx: i32,
@@ -355,7 +355,7 @@ impl Default for Laser {
 
 /// The effect manager's pass over Magus's effects, whose only lives of
 /// their own are its needles' ([`Needle`]).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Needles;
 
 impl BossSystem for Magus {
@@ -687,7 +687,7 @@ pub fn shock_beam(a: V4, leaf: &geom::M4, dirc: V4) -> V4 {
 
 /// `ccBossEffNeedle` (MUT gcmn 0x00481180, `Draw` 0x004814d0): its
 /// needles grow in, hold, and fade; three `ccRandF(pi)` a needle when made.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Needle {
     pub pos: V4,
     /// Each needle's turn (x, y, z; `ccRandF(pi)` each).

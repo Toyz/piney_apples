@@ -14,7 +14,7 @@ use crate::town::{dog, merchant};
 use crate::world::cast::{self as cast_mod, Out};
 
 /// The town's characters and what they started since the last take.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct TownCast {
     pub(crate) gate: Gate,
     /// `ccEntryCtrl`'s NPC list in `ccEntryEventMng`'s order: the event's

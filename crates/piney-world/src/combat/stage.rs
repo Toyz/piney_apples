@@ -48,7 +48,7 @@ pub fn heard(
 /// What the battle's code handed to presentation, in order: the effects
 /// (numbers, hit marks, trails, dust, the portals' particles) and the
 /// sounds read these. piney-effect's hook.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Show {
     /// The active camera as the 3D sounds after it are panned by it
     /// (`calcPan` reads `activeCamPtr` at `ccSeOn3D`'s call): written as
@@ -239,7 +239,7 @@ pub struct TownNav<'a> {
 
 /// A Root Town's navigation as the town's set-up reads it (`ccSetNaviMap`,
 /// `naviPointNameTable`), held by the area's [`super::Combat`].
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct TownNavData {
     pub map: crate::chara::navi::NaviMap,
     pub points: Vec<V4>,
@@ -861,7 +861,7 @@ impl KiteWorld for Stage<'_> {
 
 /// `ccTransPosW2P` / `P2W` for the enemies' rules (`enemy_ai::Frame`):
 /// Kite's position and the bounds, fixed for the entry control's task.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct PlayerFrame {
     pub bounds: MapBounds,
     pub player: V4,

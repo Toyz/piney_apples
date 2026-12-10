@@ -45,7 +45,7 @@ pub const SYMBOL_FIRES: usize = 40;
 pub const MSG_OPEN_TRAP_BOX: i32 = 0x1000f;
 
 /// What a gimmick's class keeps beyond `ccGimmick`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Class {
     /// A plain `ccGimmick` (or a class not ported: its seam's).
     #[default]
@@ -76,7 +76,7 @@ impl Class {
 }
 
 /// `ccGimIdol`'s members.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Idol {
     /// +0x1e0 `effsw`: 1 until the idol has been open 100 frames. The
     /// glow `effStatueOfGod(pos, &effsw)` starts keeps a pointer to it and
@@ -90,7 +90,7 @@ pub struct Idol {
 
 /// One `ccSymFire` (0x20 bytes): an `EFF_x008` sprite rising from the
 /// symbol and fading.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Fire {
     /// +0x00: 0 free, 1 burning. +0x04: 0 rising and brightening, 1
     /// fading. +0x08: frames in the stage. +0x14: the clip done. +0x18: the
@@ -136,7 +136,7 @@ pub const FOOD_ANIMS: [&str; 16] = [
 
 /// `ccGimFood`'s members (0x240 bytes over `ccGimmick`, whose `actNum`
 /// - 0 lying, 1 taken, 2 gone - `actCnt` and `anmFlag` it uses).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Food {
     /// +0x1e0 bit 0: Kite near (within 1000); +0x1e4 the food (row - 22).
     pub near: bool,
@@ -161,7 +161,7 @@ pub struct Food {
 }
 
 /// `ccGimSymbol`'s members.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Symbol {
     /// +0x1d4 `act` (0 waiting, 1 cast, 2 spent), +0x1d8 its count.
     pub act: i32,

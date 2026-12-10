@@ -206,7 +206,7 @@ pub mod ship {
 }
 
 /// The `AIRSHIP` (0xd0 bytes).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Airship {
     /// +0x04 the leg (0-5), +0x0c the turn's frames left, +0x10 the wait's,
     /// +0xb0 the leg's `t`, +0xb8 the frames to the next puffs.

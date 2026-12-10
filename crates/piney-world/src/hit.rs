@@ -40,7 +40,7 @@ const NEG_EPS: F = 0xba83_126f;
 pub const RESULTS: usize = 32;
 
 /// A `HIT_POLYGON` (0xa0 bytes).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Polygon {
     pub min: [F; 3],
     /// The group's attribute with the class in bits 29-31.
@@ -63,7 +63,7 @@ pub struct Polygon {
 /// points into the model's space by `rm`'s translation, and for `type` not 0
 /// by `im`'s rotation too (`prepareHitLine` 0x00153a30, `prepareHitSphere`
 /// 0x00153be0); results come back through all of `rm`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct HitModel {
     /// The HIT_ object and the model it belongs to.
     pub object: u32,
@@ -220,7 +220,7 @@ impl HitModel {
 }
 
 /// One `HIT_RESULT`.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct HitResult {
     /// The contact point and the world normal.
     pub cp: V4,
@@ -264,7 +264,7 @@ fn is_zero3(v: &V4) -> bool {
 
 /// The collision world: the registered hit models (a town has one, at the
 /// identity) and libhit's result globals.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Hits {
     /// The disc's volume: its code's square root ([`sqrtf_on`]).
     pub volume: Volume,
@@ -305,7 +305,7 @@ pub struct Hits {
 }
 
 /// A prepared `HIT_LINE`.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Line {
     mask: u32,
     min: [F; 3],
@@ -316,7 +316,7 @@ struct Line {
 }
 
 /// A prepared `HIT_SPHERE`.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Sphere {
     mask: u32,
     min: [F; 3],
@@ -781,7 +781,7 @@ pub const PLAYER_ID: u32 = 0;
 /// town's polygons)  +0x0c type (its own kind)  +0x10 next  +0x14 radius
 /// +0x18 height  +0x20 pos  +0x30 offset  +0x40 attribute
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Body {
     pub pos: V4,
     pub radius: F,

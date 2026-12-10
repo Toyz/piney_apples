@@ -19,7 +19,7 @@ const ONE: F = 0x3f80_0000;
 const PI: F = 0x4049_0fdb;
 
 /// `ThunderType`: which thunder the attack pattern chose.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     /// 0, the disc's first stage: three bolts on the disc and one on each
     /// member, smoke under the members'.
@@ -34,7 +34,7 @@ pub enum Kind {
 }
 
 /// `ThunderData` (0x40 bytes, bosseff.h): how a bolt looks.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BoltData {
     pub default_angle: F,
     pub rand_angle: F,
@@ -47,7 +47,7 @@ pub struct BoltData {
 }
 
 /// `ccBossKyvia02`'s thunder members.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Thunder {
     pub kind: Kind,
     /// `ThunderTime`: the frames the bolts strike.
@@ -110,7 +110,7 @@ impl Thunder {
 /// `ccBossEffThunderbolt`: `Num` strokes from points round `CenterPos`,
 /// each a chain of `BreakPoint` segments of `CMP_x012` (`particle`) turned
 /// at random, drawn anew each frame; gone after `Time + 1` draws.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Bolt {
     pub center: V4,
     pub spot: Vec<V4>,

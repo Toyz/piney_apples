@@ -17,7 +17,7 @@ use crate::sky::firefly::{Firefly, FireflyDraw};
 use crate::sprite::{EffSprite, EffState};
 
 /// Who makes the `FIREFLY2`s, and so how they fly.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Firefly2Made {
     /// The arena's constructor, the k-th over marker `k % markers`; each
     /// frame drawn, then moved.
@@ -28,7 +28,7 @@ pub enum Firefly2Made {
 }
 
 /// The sprite the `FIREFLY2`s draw.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Firefly2Eff {
     /// The area's own file's `bossFireFlyEff`, by `game.field`.
     ByField(&'static [&'static str]),
@@ -37,7 +37,7 @@ pub enum Firefly2Eff {
 }
 
 /// How many are made, by whom, and their sprite.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Firefly2Def {
     pub count: usize,
     pub made: Firefly2Made,
@@ -46,7 +46,7 @@ pub struct Firefly2Def {
 
 /// The `FIREFLY2`s (+0x1c4), their sprite, and for roamers whether it
 /// rains.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Fireflies2 {
     def: &'static Firefly2Def,
     pub fireflies: Vec<Firefly>,
@@ -141,14 +141,14 @@ impl MapSystem for Fireflies2 {
 /// Who makes the `FIREFLY`s: a field's `Generate` (each at a random place
 /// of the field), or a lake's `SetRoom` (0x005c38c0, by the room's centre,
 /// anew for each room).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Made {
     Generate,
     Room,
 }
 
 /// How many `FIREFLY`s are made by night or hacked, and by whom.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct FirefliesDef {
     pub count: usize,
     pub made: Made,
@@ -157,7 +157,7 @@ pub struct FirefliesDef {
 /// The `FIREFLY`s, whether they are made (by night or hacked) and hacked,
 /// whether the area has a field (their new bases stand on it), their
 /// sparks' sprite, and this frame's sprites.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Fireflies {
     def: &'static FirefliesDef,
     pub fireflies: Vec<FieldFirefly>,

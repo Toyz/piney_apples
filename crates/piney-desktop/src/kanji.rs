@@ -9,6 +9,7 @@
 use piney_draw::{Blend, DrawState, Prim, PrimKind, Rgba, TexRef, TexState, Upload, UploadFormat, Vertex};
 
 use crate::view::{CULL_X1, CULL_Y1, LayerView, XYOFFSET_X, XYOFFSET_Y};
+use piney_data::keyed::{self, Disc, OwnKey, Source};
 use piney_data::tables::kanji;
 use piney_data::volume::Volume;
 
@@ -24,7 +25,7 @@ pub const SHADOW: [u8; 3] = [16, 16, 16];
 pub const CTRL_KANJI: u32 = 0x11;
 
 /// One of the two bitmap fonts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Face {
     cw: usize,
     ch: usize,
@@ -38,7 +39,7 @@ const SMALL: Face = Face { cw: 8, ch: 16, per_row: 16, stride: 64, small: true }
 const LARGE: Face = Face { cw: 12, ch: 20, per_row: 10, stride: 96, small: false };
 
 /// ccKanji.kt: which font, and whether glyphs pack proportionally.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Kt {
     /// ef8x16, proportional: chat, WORLD, the mailer, the board, menus.
     SmallProportional = 0,
@@ -67,9 +68,11 @@ impl Kt {
     }
 }
 
-/// The two bitmap fonts out of the executable, and `CLT_xasc00`.
+/// The two bitmap fonts out of the executable, and `CLT_xasc00`: disc
+/// data, so a state writes its [`FontKey`] and a load builds it again.
 #[derive(Clone)]
 pub struct Fonts {
+    key: FontKey,
     small: Vec<u8>,
     large: Vec<u8>,
     /// `englishFontOfsS` and `englishFontOfsL` with the three halfwords
@@ -80,6 +83,42 @@ pub struct Fonts {
     pub palette: Vec<Rgba>,
 }
 
+/// Which fonts: the volume's, with `xasc00`'s palette or with none.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum FontKey {
+    Bare(Volume),
+    Palette(Volume),
+}
+
+impl Disc for Fonts {
+    type Key = FontKey;
+
+    fn build(key: &FontKey, from: &Source<'_>) -> piney_data::Result<Self> {
+        match *key {
+            FontKey::Bare(volume) => Ok(Fonts::bare(volume)),
+            FontKey::Palette(volume) => crate::assets::read_fonts(volume, from.archive),
+        }
+    }
+}
+
+impl OwnKey for Fonts {
+    fn own_key(&self) -> &FontKey {
+        &self.key
+    }
+}
+
+impl serde::Serialize for Fonts {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        keyed::by_key::serialize(self, s)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Fonts {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        keyed::by_key::deserialize(d)
+    }
+}
+
 /// Glyph rows read from each bitmap: 9 rows of 16, enough for glyph 130
 /// (%Z), which the game reads past the 112 drawn glyphs.
 const BITMAP_GLYPH_ROWS: usize = 9;
@@ -88,7 +127,17 @@ impl Fonts {
     /// The volume's (`piney_data::tables::fonts`): `ef8x16` with the rows
     /// past its end the game reads, and `ef12x20`, [`BITMAP_GLYPH_ROWS`]
     /// glyph rows each.
-    pub fn of(volume: Volume, palette: Vec<Rgba>) -> Self {
+    pub fn bare(volume: Volume) -> Self {
+        Fonts::of(FontKey::Bare(volume), Vec::new())
+    }
+
+    /// The volume's fonts with `xasc00`'s palette, as `read_fonts` reads it.
+    pub(crate) fn with_palette(volume: Volume, palette: Vec<Rgba>) -> Self {
+        Fonts::of(FontKey::Palette(volume), palette)
+    }
+
+    fn of(key: FontKey, palette: Vec<Rgba>) -> Self {
+        let (FontKey::Bare(volume) | FontKey::Palette(volume)) = key;
         use piney_data::tables::{fonts, kanji};
         let small = [fonts::shared().ef8x16, fonts::of(volume).ef8x16_past].concat();
         let large = fonts::shared().ef12x20.to_vec();
@@ -96,7 +145,7 @@ impl Fonts {
         let trims_l = [kanji::shared().english_font_ofs_l, kanji::shared().english_font_ofs_l_past].concat();
         debug_assert_eq!(small.len(), BITMAP_GLYPH_ROWS * SMALL.ch * SMALL.stride);
         debug_assert_eq!(large.len(), BITMAP_GLYPH_ROWS * LARGE.ch * LARGE.stride);
-        Fonts { small, large, trims_s, trims_l, palette }
+        Fonts { key, small, large, trims_s, trims_l, palette }
     }
 
     fn bitmap(&self, f: Face) -> &[u8] {
@@ -186,7 +235,7 @@ fn pad(raw: &[u8]) -> Vec<u8> {
 }
 
 /// The two names `#0` and `#1` expand to (`ccSaveData.plName`, `plRealName`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Names {
     pub name: Vec<u8>,
     pub real: Vec<u8>,
@@ -469,7 +518,7 @@ pub fn extract(fonts: &Fonts, strn: &[u8], kt: Kt, th: usize, tex: &mut [u8]) ->
 
 /// One SPRITE MakePacketStr emits, in GS 12.4 units (x, y include the
 /// primitive offset; u, v are texels x 16).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Quad {
     pub rgba: [u8; 4],
     pub uv0: (i32, i32),
@@ -481,7 +530,7 @@ pub struct Quad {
 
 /// A `ccKanji`: its texture and the ccSprite fields Disp and MakePacketStr
 /// use.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Kanji {
     pub kt: Kt,
     /// Texture rows.
@@ -760,7 +809,7 @@ mod tests {
             return;
         }
         let n = Names::default();
-        let f = Fonts::of(Volume::Inf, Vec::new());
+        let f = Fonts::bare(Volume::Inf);
         assert_eq!(str_width(&f, b" ", Kt::SmallProportional, &n), 7);
         assert_eq!(str_width(&f, b"i", Kt::SmallProportional, &n), 3);
         assert_eq!(str_width(&f, b"i", Kt::LargeProportional, &n), 5);

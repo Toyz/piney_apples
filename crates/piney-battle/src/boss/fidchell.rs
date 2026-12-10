@@ -102,7 +102,7 @@ fn pick(v: &[i32], k: usize) -> i32 {
 }
 
 /// `PREDICTION_T` (`m_predInfo`, +0x29530): the spell's camera and fade.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PredInfo {
     pub cam_pos: V4,
     pub cam_view: V4,
@@ -129,7 +129,7 @@ impl Default for PredInfo {
 }
 
 /// What Fidchell shows or asks beside the other bosses' calls.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Pic {
     /// `effSmoke(pos, vel, size, 60, 114, 512, 32)`: the back dash's dust
     /// (size 8), a rock tower breaking out (10).
@@ -146,7 +146,7 @@ pub enum Pic {
 
 /// `ccBoss04`'s own members (+0x29350 on) beside its wave (`anmw`,
 /// `xeffect`'s `ANM_xx11wave`), as its constructor starts them.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Fidchell {
     /// `m_predTxt`: the text's `ccAnm`, its place (+0x29480) and turn.
     pub pred_txt: Anm,

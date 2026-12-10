@@ -34,7 +34,7 @@ pub const STACK_RANGE_RING: i16 = 172;
 
 /// The shock wave 64's tables (main 0x0033ff10-0x0033ff40): by wave, its
 /// width from and towards, its height from and towards.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SummonsTables {
     pub wave: [[F; 3]; 4],
 }
@@ -680,7 +680,7 @@ pub const DRILL: i16 = 168;
 /// `ccAnm`s, the nut (ANM_x703nut0) and the drill (ANM_x703atc0), drawn by
 /// `texAnmPat`; and the object its row gave it, kept while one of them is
 /// drawn in its place.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Drill {
     pub anm: [Option<Obj>; 2],
     pub own: Option<Obj>,

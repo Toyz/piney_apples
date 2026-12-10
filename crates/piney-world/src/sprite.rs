@@ -10,7 +10,7 @@ use crate::ee::{F, ONE, V4};
 
 /// `eff` of scene file `file` at `pos` with `pattern`, on `layer`, at its
 /// scale, turn and transparency, its colour (+0x2c) where the code sets it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EffSprite {
     pub file: &'static str,
     pub eff: &'static str,
@@ -34,7 +34,7 @@ impl EffSprite {
 }
 
 /// What a `ccEff`'s owner did to it after `Init(chunk, 1)`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct EffState {
     /// PRIM's fog bit (+0x62 bit 5) kept.
     pub fog: bool,
@@ -61,7 +61,7 @@ impl EffState {
 }
 
 /// A palette the code gives the `ccEff`, by name in its file.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Clut {
     /// `eff->tex.clutChunk = new` outright (an enemy's breath).
     Set(&'static str),

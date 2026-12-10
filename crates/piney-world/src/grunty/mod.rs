@@ -194,7 +194,7 @@ const K004: F = 0x3d23_d70a; // 0.04
 const K005: F = 0x3d4c_cccd; // 0.05
 
 /// `GROWTH_PARAM`: a town's Grunty record.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Growth {
     /// 0-3 young, 4 grown.
     pub level: i16,
@@ -282,7 +282,7 @@ pub fn set_chibi_guso(save: &mut SaveData, town: i32) -> Vec<i32> {
 }
 
 /// Which table and body an anm plays from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AnmTbl {
     /// `pgAnmPtr[level]`: the `cdga` table (levels 0, 1) or `cdgb` (2, 3).
     Young(i16),
@@ -303,7 +303,7 @@ impl AnmTbl {
 }
 
 /// What a Grunty's frame asks of the rest of the game, in order.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum GruntyEvent {
     /// `ccSeSetParamInu(param, pgPtr)`: a note's step or cry at `pos` (the
     /// last Grunty made; `inuCheckNote` reads `pgPtr`), on ground
@@ -361,7 +361,7 @@ pub enum GruntyEvent {
 }
 
 /// One Grunty.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Grunty {
     /// Its core ([`Core`]): the base `npcTbl[inuID]` (`SetBaseParam` as it
     /// grows; the entry's `entParam.id` stays the row it was made from),
@@ -475,7 +475,7 @@ pub struct Grunty {
 /// (`tables::world`): `camPosDef`, `camViewDef`, `inuPos`, `playerPos` by
 /// `discNum` (town - 1), the fixed camera, the Grunty's place and Kite's
 /// while it eats; `pgChatTbl` ("I wanna eat ... oink!").
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Tables {
     pub cam_pos: [V4; 4],
     pub cam_view: [V4; 4],
@@ -517,7 +517,7 @@ pub(crate) fn dummy(file: &SceneFile, name: &str) -> Option<(V4, V4)> {
 }
 
 /// The files the Grunties need, loaded once for a town.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Bodies {
     pub a: Option<Rc<Body>>,
     pub b: Rc<Body>,
@@ -2063,7 +2063,7 @@ impl Grunty {
 
 /// A note an anm handed on (event, param), with where the Grunty stood
 /// and its ground then.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct NoteAt {
     pub event: u32,
     pub param: u32,
@@ -2110,7 +2110,7 @@ pub fn rand_f(mt: &mut Genrand, x: F, clamp: F) -> F {
 }
 
 /// Which affect function a Grunty has.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AffectFn {
     /// `dogAction`: a young one.
     Young,

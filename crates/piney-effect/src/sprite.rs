@@ -34,7 +34,7 @@ pub const PACKET_BYTES: usize = 432;
 /// What `ccEff::Draw` reads of the frame besides the camera's matrices:
 /// the view's w range, the active `ccDrawEnv`'s fog and filtering, and
 /// `ccSys`'s Z buffer.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DrawEnv {
     /// `ccView` +0x1dc `bboxClipMin.w`, +0x1ec `bboxClipMax.w`: the centre
     /// is drawn when near <= w <= far. `ccLayer::Init` (0x00108260) sets 8
@@ -129,7 +129,7 @@ impl DrawEnv {
 
 /// An Eff chunk's texture as `ccEff::Draw` reads its `ccTexChunk`: the
 /// Texture chunk's header (`ccStream::Decode_Texture` 0x0014d9a0).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct TexInfo {
     /// The TEX_ object and its CLT_ object.
     pub texture: u32,
@@ -203,7 +203,7 @@ pub fn fview(wv: &M4) -> M4 {
 }
 
 /// One corner as the GS gets it: ST (float bits), then XYZ2.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct GsVertex {
     pub s: F,
     pub t: F,
@@ -214,7 +214,7 @@ pub struct GsVertex {
 }
 
 /// Everything one sprite sends the GS, as `mc_DrawEff` kicks it.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct GsSprite {
     pub alpha: u64,
     pub test: u64,
@@ -236,7 +236,7 @@ pub struct GsSprite {
 }
 
 /// What one `Draw(pat)` gives.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Packet {
     /// `ccDLSort::Add`'s key: the centre's z / w.
     pub key: F,

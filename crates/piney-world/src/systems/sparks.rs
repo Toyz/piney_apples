@@ -29,7 +29,7 @@ const K100: F = 0x42c8_0000;
 
 /// The type's palettes `ChangeClut` swaps (old, clutType 3's, clutType
 /// 4's), none for most.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SparksDef {
     pub clut: Option<[&'static str; 3]>,
 }
@@ -47,7 +47,7 @@ fn fr(rng: &mut Rng, n: u32) -> F {
 }
 
 /// One spark.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Spark {
     /// +0 frames to its restart, +8 frames to its next turn.
     pub life: i32,
@@ -124,7 +124,7 @@ impl Spark {
 /// The room's sparks (`fire[0..60]`), and the palette change each asks of
 /// its `ccEff` (`SetWater`'s `ChangeClut(eff, "c1")` for clutType 3, `"c2"`
 /// for 4; `ccEff::ChangeClut` changes it only while the palette is the old).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Sparks {
     rooms: Rc<Rooms>,
     pub sparks: Vec<Spark>,

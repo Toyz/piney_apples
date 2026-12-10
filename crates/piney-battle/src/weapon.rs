@@ -52,7 +52,7 @@ const K_40: F = 0x4220_0000;
 const ROT_STEP: F = 0x3e75_c28f;
 
 /// `ccEnemyWpInfo`, one row.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WpInfo {
     /// +0x00 a chunk of the enemy's scene file whose turn the node's
     /// matrix takes on (one row's, `DMY_xdummy_w05`), +0x04 the node the
@@ -117,7 +117,7 @@ pub fn is_ext_name(name: &str) -> bool {
 /// place made this frame, +4 its colour (RGBA, alpha in the top byte),
 /// +0x10 its place (in Kite's frame once drawn). The screen place (+0x20)
 /// is the renderer's.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Vert {
     pub drawn: bool,
     pub color: u32,
@@ -126,7 +126,7 @@ pub struct Vert {
 
 /// `ccEnemyCell` (0xd0 bytes): +0 bit 0 put between two, +2 life, +4
 /// alpha, +8 the newer cell, +0xc the older, +0x10 the edges' points.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Cell {
     pub between: bool,
     pub life: i16,
@@ -139,7 +139,7 @@ pub struct Cell {
 /// Two points `ccPrimPacket::makePacket` is given: edges e and e + 1 of a
 /// cell, in Kite's frame, with their colours; `cont` false for the newest
 /// cell (its pair starts the strip: both points ADC).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Pair {
     pub pos: [V4; 2],
     pub color: [u32; 2],
@@ -147,7 +147,7 @@ pub struct Pair {
 }
 
 /// What a weapon asks of the rest of the game.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum WeaponOut {
     /// `dispCell`: on layer 6, the line packet (flag 8, `cczGsPrimLine`)
     /// then the strip packet (flag 4, `cczGsPrimPoly`) sent, each with its
@@ -162,7 +162,7 @@ pub enum WeaponOut {
 /// What the controller reads of its enemy: `dispSW` (+0xe0 bit 4),
 /// `actNum` (+0x25a), `actCnt` (+0x25c), `atkNum` (+0x25e) and
 /// `ccSkillCheckTypeAttribute(skillParam->type)`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WeaponAt {
     pub disp_sw: bool,
     pub act_num: i16,
@@ -185,7 +185,7 @@ pub trait WeaponWorld: RadWorld {
 }
 
 /// `ccEnemyWeapon` (0x74 bytes).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Weapon {
     /// +0x00 bit 0 the node is the animation's (`EXT_`), bit 1 a flash
     /// asked for, bit 2 the flash follows the node (a skill's).
@@ -609,7 +609,7 @@ impl Weapon {
 
 /// `ccEnemyWeaponCtrl` (8 bytes): +0 how many, +4 the first weapon (each
 /// the next's +0x70).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WeaponCtrl {
     pub weapons: Vec<Weapon>,
 }

@@ -32,7 +32,7 @@ const TEN: F = 0x4120_0000;
 /// The generators the fight keeps, by the key the rules gave each, and
 /// each seed's charge by its character; the sprites its effects made
 /// (`Init(chunk, 1)` and their own settings), drawn as the rules say.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Kept {
     gens: HashMap<u32, GenRef>,
     charges: HashMap<CharRef, GenRef>,
@@ -40,7 +40,7 @@ pub struct Kept {
 }
 
 /// The effects' sprites, each `particle`'s `EFF_x000` or `EFF_x011`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 enum Sprite {
     Flush,
     Star,
@@ -100,7 +100,7 @@ impl Kept {
 
 /// How the code makes one generator: its table and row, the force fields'
 /// rows, whether it clears `distSW`, its `pTexMod`.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Spec {
     gens: u32,
     row: u32,

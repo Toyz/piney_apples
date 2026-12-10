@@ -13,7 +13,7 @@ use piney_data::store::Table;
 pub const UNSET: i32 = 255;
 
 /// A `WORDPARAM`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Word {
     pub text: Vec<u8>,
     /// Which part of an address: 0 A, 1 B, 2 C.
@@ -41,7 +41,7 @@ impl Word {
 }
 
 /// An `EVENTAREA_INFO`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EventArea {
     pub code: i32,
     /// The address, `None` for records without one.
@@ -59,7 +59,7 @@ pub struct EventArea {
 }
 
 /// What `SimGenerateCode` leaves in `WORLD_MAN`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Generated {
     /// The three word IDs.
     pub ids: [i32; 3],
@@ -71,7 +71,7 @@ pub struct Generated {
     pub seed: u32,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Words {
     /// `volumeNum`.
     pub volume: i32,

@@ -31,7 +31,7 @@ const K_0_5: F = 0x3f00_0000;
 const K_PI_4: F = 0x3f49_0fdb;
 
 /// `ccEnemyBrParam` (0x40 bytes): a breath attack's flames.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BrParam {
     /// +0 each flame's life in frames; +2 and +4 the attack's frames
     /// (`actCnt`) it breathes in; +6 their mask (a flame when `actCnt &
@@ -75,7 +75,7 @@ impl BrParam {
 }
 
 /// `ccEnemyBrInfo` (0x1c bytes): a breath's node and look.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BrInfo {
     /// +0 0: the node's turn is taken turned by (pi/2, pi/2, 0) (the
     /// wyrms' and dragons' heads); 1 as it is (the dogs' necks).
@@ -90,7 +90,7 @@ pub struct BrInfo {
 }
 
 /// `ccEnemyBrPart` (0x48 bytes) with its `ccEff`'s fields that move.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BrPart {
     /// +0 bit 0 on the ground, bit 1 against a wall.
     pub landed: bool,
@@ -122,7 +122,7 @@ pub struct BrPart {
 
 /// `ccEnemyBreath` (0x10 bytes): +0 the flames alive, +8 the info, +0xc
 /// the flames (a list in the order `initBreath` made them).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Breath {
     pub count: i32,
     pub info: BrInfo,
@@ -142,7 +142,7 @@ pub trait BreathWorld {
 }
 
 /// What a breath's frame puts out, in order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum BreathOut {
     /// `SetActiveLayer(3)`, `ccEff::Draw(pattern)`, `SetActiveLayer(0)`
     /// for flame `part`.

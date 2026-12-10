@@ -72,7 +72,7 @@ use crate::view::View;
 pub const FRAME_RATE: u32 = 1;
 
 /// A sound effect (`ccSeOn(n)`, the common bank).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Se(pub i32);
 
 impl Se {
@@ -93,7 +93,7 @@ impl Se {
 }
 
 /// What a frame asks of the rest of the game.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Request {
     Se(Se),
     /// `ccSndChangeData(&Wave[n], -1)`: the desktop music.
@@ -158,7 +158,7 @@ pub enum Request {
 
 /// `ccThStaffRoll` while it runs: its controller, the frames before the
 /// first `Main`, and the page picture found for the texture last asked.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct StaffRollTask {
     ctrl: staffroll::StaffRoll,
     /// The task starts in the instruction's frame (`GoThread`, priority 33
@@ -170,7 +170,7 @@ struct StaffRollTask {
 }
 
 /// Where the task is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Phase {
     /// The breath after SetStream / SetWall.
     Setup,
@@ -212,7 +212,7 @@ macro_rules! mail_ctx {
 }
 
 /// The desktop.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Desktop {
     /// Kept for the modes that load more files (wallpapers).
     assets: Assets,

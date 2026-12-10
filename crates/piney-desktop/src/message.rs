@@ -58,7 +58,7 @@ pub mod grid {
 }
 
 /// What a message window is (the event's instruction).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MessageKind {
     /// `message`: the speech window, typed out.
     Speech,
@@ -71,7 +71,7 @@ pub enum MessageKind {
 
 /// One draw call of `Disp`, in order: a window cell, a line of text, or the
 /// window's `SendPacket`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum MsgDraw {
     Cell {
         code: u8,
@@ -97,7 +97,7 @@ pub enum MsgDraw {
 }
 
 /// `ccMessage` and its window's page cursor.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct MsgWindow {
     /// +0x1c, +0x1e: 0 hidden, 1 fading in, 2 up, 4 fading out.
     pub kanji_status: i16,
@@ -802,7 +802,7 @@ fn square_name(out: &mut Vec<MsgDraw>, x: f32, y: f32, w: i32, h: i32, alpha: u8
 }
 
 /// The window's texture, read from `xwindow` once.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct WindowTexture {
     pub tex: TexRef,
     pub tex_h: i32,

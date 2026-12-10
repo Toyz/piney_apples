@@ -2,7 +2,7 @@
 
 use crate::official::Error;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct Segment {
     vaddr: u32,
     offset: u32,
@@ -12,7 +12,7 @@ struct Segment {
 }
 
 /// The boot executable's loadable segments.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Executable {
     data: Vec<u8>,
     segs: Vec<Segment>,

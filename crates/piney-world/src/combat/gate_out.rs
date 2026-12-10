@@ -7,6 +7,7 @@
 //! gives the blades `ghoCamArmsT` as their transparency. `ccThGameCtrl`, the
 //! party's AI and `gate_hack_anim` wait on `ghoFlag` (docs/engine/field-walk.md).
 
+use piney_data::keyed::Keyed;
 use std::rc::Rc;
 
 use piney_desktop::anm::Anm;
@@ -129,7 +130,7 @@ const K120: F = 0x42f0_0000;
 const K125: F = 0x3fa0_0000;
 
 /// Which of `ghoCam`'s markers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Marker {
     /// `OBJ_marker_cam1` (`ghoCamPosC`): the camera's eye.
     Cam,
@@ -164,10 +165,10 @@ pub trait GhoCam {
 }
 
 /// `ghoCam` over the camera file the set-up loaded.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct GhoAnim {
     /// `x<name>.ccs` and its name (`ccGateHackOutCcsName`).
-    pub file: Option<Rc<SceneFile>>,
+    pub file: Option<Keyed<SceneFile>>,
     pub name: &'static str,
     /// The `ccAnm` while it exists.
     pub cam: Option<Anm>,
@@ -200,7 +201,7 @@ impl GhoCam for GhoAnim {
 
 /// The gate-hacked arrival's globals and the `ccPlayer` members only
 /// `GateHackingOut` uses.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GateState {
     /// `ghoFlag` (main 0x00378cc0): set by `ccPlayer::ccPlayer` on a hacked
     /// arrival, cleared by `GateHackingOut`'s last step.
@@ -215,7 +216,7 @@ pub struct GateState {
 }
 
 /// A gate-hacked arrival's state and its camera animation.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct GateOut {
     pub state: GateState,
     pub anim: GhoAnim,

@@ -108,7 +108,7 @@ fn magic_skill(cx: &Cx, k: usize) -> i32 {
 }
 
 /// What Macha shows beside its body, each frame it is drawn.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Pic {
     /// `effSmoke(pos, vel, 8, 60, 114, 512, 32)`: the back dash's dust.
     Smoke { pos: V4, vel: V4 },
@@ -131,7 +131,7 @@ pub enum Pic {
 /// `ccBoss06`'s own members (+0x29350 on) beside its wave (`anmw`), as
 /// its constructor starts them (the transfer's place the arena's centre,
 /// set once the centre is).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Macha {
     /// `anmBallCharge`, `anmBall`.
     pub anm_ball_charge: Anm,

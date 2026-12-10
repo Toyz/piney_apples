@@ -18,7 +18,7 @@ use super::{BuildCx, Hook, MapSystem, Others, StepCx};
 use crate::ee::{self, F, ONE};
 
 /// How a scroll comes back once a step takes it past its end.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Wrap {
     /// Above 1, back to 0 (`DrawBG`'s scrolls, `MoveTexture`).
     Past,
@@ -59,14 +59,14 @@ impl Wrap {
 /// Whether a material takes its lanes as the step leaves them or as it
 /// found them (`EVENTAREAB0::DrawBG` and `WORLD::DrawBG` write the sky's,
 /// then step).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Shown {
     After,
     Before,
 }
 
 /// Where the lanes live between visits.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Home {
     /// Statics of the executable.
     Exe(ExeScroll),
@@ -75,7 +75,7 @@ pub enum Home {
 }
 
 /// Which materials a [`MatScroll`] offsets.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Mat {
     /// The material of that name.
     Named(&'static str),
@@ -89,7 +89,7 @@ pub enum Mat {
 
 /// A material the scrolls offset: its U by one lane, its V by one (None
 /// leaves that offset 0), and when it takes them.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct MatScroll {
     pub mat: Mat,
     pub u: Option<usize>,
@@ -129,7 +129,7 @@ impl MatScroll {
 /// the first up by `step`, past `max` to `-max`, the second down by it,
 /// below `-max` to `max`. Only the hacked drawing steps them (`stepped`);
 /// the sky's clumps turn by them either way.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Turns {
     pub step: F,
     pub max: F,
@@ -138,14 +138,14 @@ pub struct Turns {
 
 /// A static with a first-use guard: the first step sets the lanes to
 /// `value` and the flag, a static of its own ([`ExeStatics::scroll_mut`]).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct First {
     pub value: F,
 }
 
 /// A map's scrolls: each lane's step a frame, how it wraps, where it lives
 /// and what its first use sets, the materials, and a field's turns.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ScrollsDef {
     pub steps: &'static [F],
     pub wrap: Wrap,
@@ -205,7 +205,7 @@ impl ScrollsDef {
 /// The scrolls as the last step left them: the lanes where they live
 /// (the carry's for a scroll with a home, else its own), and for the
 /// materials the lanes as the step left them and as it found them.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Scrolls {
     def: &'static ScrollsDef,
     pub v: Vec<F>,

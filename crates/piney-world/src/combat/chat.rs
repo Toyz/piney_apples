@@ -10,7 +10,7 @@ use piney_battle::party_ai::{Chat, Ctx};
 use piney_battle::tables::Tables;
 
 /// What an event asks of a member's AI.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Line {
     /// A chat line on the AI of the character.
     Say(usize, Chat),
@@ -75,7 +75,7 @@ pub fn condition_skills(t: &Tables, foes: &[Option<Enemy>], n: usize) -> Vec<i32
 }
 
 /// The runtime of the queued lines: they make no calls.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Quiet;
 
 impl piney_battle::party_ai::Runtime for Quiet {

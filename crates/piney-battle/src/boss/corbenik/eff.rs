@@ -14,7 +14,7 @@ use crate::geom::V4;
 type F = u32;
 
 /// A Corbenik effect with a life of its own.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Fx {
     Wave(Box<Wave>),
     Flush(Flush),
@@ -55,7 +55,7 @@ impl Fx {
 
 /// `ccBossEffWave` (0x40 bytes): `xeffect`'s `ANM_xx11wave` at 512, then
 /// the callback (`ccBoss08::WaveFuncCB`) every `Draw`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Wave {
     pub anm: Anm,
     pub pos: V4,
@@ -94,7 +94,7 @@ impl Wave {
 
 /// `ccBossEffFlush` (0x30 bytes): particle's `EFF_x000` on `CLT_x000c5`
 /// shrinking from `start` to `end` in ten steps, off after the step past.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Flush {
     pub pos: V4,
     pub start: F,
@@ -121,7 +121,7 @@ impl Flush {
 
 /// One of the transform's eight lays (32 bytes): its turn (y and z a
 /// `ccRandF(pi)` each), transparency and state (0 off, 1 in, 2 out).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Lay {
     pub rot: V4,
     pub alpha: F,
@@ -131,7 +131,7 @@ pub struct Lay {
 /// `ccBossEffTransform` (0x140 bytes, QUA gcmn 0x00372e10-0x003733f0): the
 /// second form's barrier rising. `CMP_ex8efc2` (its CLUT `CLT_ex8efc2c1`
 /// for `CLT_ex8efc2`) drawn as eight lays fading in and out at its place.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Transform {
     pub pos: V4,
     pub count: i32,
@@ -238,7 +238,7 @@ impl Transform {
 /// `ccBossEffRootDrainCreate` makes it at the target: `g_rootDrainGen`'s
 /// rows in turn (its place 50 up), the last kept; off once that generator
 /// is gone from the particle system.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Drain {
     pub pos: V4,
     pub state: i32,

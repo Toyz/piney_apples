@@ -2,6 +2,7 @@
 //! game's side of the check sees it: a labelled `ccAnm`, `ccKanji::Disp`
 //! and the board's mask (`ccSprite::MakePacket` / `SendPacket`).
 
+use piney_data::keyed::Keyed;
 use std::rc::Rc;
 
 use piney_desktop::anm::{Anm, Ctx};
@@ -34,7 +35,7 @@ pub fn active_view() -> LayerView {
 }
 
 /// A `ccAnm` with the member name the trace records it by.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Anim {
     pub anm: Anm,
     pub label: &'static str,
@@ -46,7 +47,7 @@ impl Anim {
     }
 
     /// `ccAnm::SetAnm(ccsc, name, 0)`.
-    pub fn set(&mut self, file: &Rc<SceneFile>, name: &str) {
+    pub fn set(&mut self, file: &Keyed<SceneFile>, name: &str) {
         #[cfg(feature = "trace")]
         crate::trace::record("set", self.label, || name.to_string());
         self.anm.set(file, name);
@@ -80,7 +81,7 @@ impl Anim {
 }
 
 /// A `ccKanji` with its label.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Text {
     pub k: Kanji,
     pub label: &'static str,
@@ -115,7 +116,7 @@ impl Text {
 /// One `MakePacket(0, 1)` of the board's mask: the cell (`wu`, `wv` in
 /// 1/16 texels, `su` x `sv` texels, one a row) drawn `sx` x `sy` at
 /// (`dx`, `dy`).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Cell {
     pub wu: i32,
     pub wv: i32,

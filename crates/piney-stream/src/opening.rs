@@ -56,7 +56,7 @@ const BLACK: u32 = 0x8000_0000;
 
 /// What the task reads (MUT main): `eventObjTbl_0710` (0x00366e30, five
 /// entries and its end) and the two blocks' texts.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tables {
     /// The walker's table, as the ending's reads (no rocks here).
     pub events: crate::ending::Tables,
@@ -77,7 +77,7 @@ impl Tables {
 
 /// One of a block's ten line slots: `+0x00` its `ccKanji`, `+0x08` the
 /// length, `+0x0c` the text, `+0x38` x, `+0x3c` y; and the sprite's alpha.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Line {
     pub text: Vec<u8>,
     pub x: i32,
@@ -87,7 +87,7 @@ pub struct Line {
 
 /// A block of text lines (0x298 bytes): ten slots, the fade (+0x280 alpha,
 /// +0x284 its step, +0x288 where it stops) and the lines in use (+0x28c).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TextLines {
     pub slots: [Line; LINES_MAX],
     pub count: usize,
@@ -202,7 +202,7 @@ impl TextLines {
 
 /// A line to draw: `ccKanji::Disp(text, -1, 1.0, 1.0)` at (x, y) on
 /// [`TEXT_LAYER`], colour [`TEXT_COLOUR`] at `alpha`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TextDraw {
     pub text: Vec<u8>,
     pub x: i32,
@@ -211,7 +211,7 @@ pub struct TextDraw {
 }
 
 /// `Func_str0710`'s state.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Str0710 {
     pub ctrl: Ctrl,
     pub event: EventObj,

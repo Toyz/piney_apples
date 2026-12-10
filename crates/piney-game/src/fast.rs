@@ -29,7 +29,7 @@ const MAX_BUDGET: Duration = Duration::from_millis(12);
 const MAX_SOUND_TIMES: f64 = 8.0;
 
 /// How fast the game runs while fast-forward is on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Speed {
     /// This many game frames for each picture.
     Times(u32),
@@ -48,14 +48,14 @@ impl Speed {
 }
 
 /// Held while the control is held, or switched by each press.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum How {
     Hold,
     Toggle,
 }
 
 /// The player's fast-forward settings.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Config {
     pub how: How,
     pub speed: Speed,
@@ -85,7 +85,7 @@ impl Config {
 }
 
 /// Fast-forward on or off, from its controls as each frame reads them.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct FastForward {
     pub config: Config,
     on: bool,
@@ -150,7 +150,7 @@ impl FastForward {
 }
 
 /// How many game frames a redraw runs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Due {
     Ticks(u32),
     /// At least one, then until this time.
@@ -169,7 +169,7 @@ impl Due {
 
 /// The game's clock against the window's: vertical blanks not yet spent
 /// on a game frame.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Pace {
     vblanks: f64,
 }

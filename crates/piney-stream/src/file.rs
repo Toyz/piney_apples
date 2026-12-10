@@ -5,6 +5,7 @@
 //! `docs/engine/shadow.md` and the Pcm chunk (one per voice language from
 //! Outbreak on) in `docs/formats/voice.md`.
 
+use piney_data::keyed::Keyed;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -61,20 +62,20 @@ pub const LIGHT_OMNI: i16 = 4;
 pub const OBJ2_SUCCESSION: u32 = 1;
 pub const OBJ2_PART: u32 = 2;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ObjDef {
     pub parent: u32,
     pub model: u32,
     pub shadow: u32,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ExtDef {
     pub parent: u32,
     pub target: u32,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Obj2 {
     pub flags: u32,
     pub modifier: u32,
@@ -83,7 +84,7 @@ pub struct Obj2 {
 }
 
 /// A frame-section chunk: its kind and where its payload is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Record {
     pub kind: u16,
     pub at: usize,
@@ -92,7 +93,7 @@ pub struct Record {
 
 /// `Decode_Layer` (0x0014c5d0): each draw layer's priority, in the order
 /// the chunk lists them; a null entry is the scene's default layer.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LayerTable {
     /// LYR_ object -> priority.
     pub layers: HashMap<u32, i16>,
@@ -105,7 +106,7 @@ pub struct LayerTable {
 
 /// `Decode_Shadow` (0x0014c3e0): a shadow layer's `ccShadowChunk`, which
 /// `InitScene` makes a `ccShadowPacket` of.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ShadowChunk {
     /// `SetBuffer(x, y, w, h)`: the buffer, `w` x `h`.
     pub x: u16,
@@ -120,7 +121,7 @@ pub struct ShadowChunk {
 }
 
 /// The setup section, as the scene needs it.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Setup {
     /// Object -> the kind of chunk that defines it in this file.
     pub kind: HashMap<u32, u16>,
@@ -145,7 +146,7 @@ pub struct Setup {
 
 /// A Pcm chunk: its language (+7), the payload offset of its first block,
 /// its blocks and the words in a block.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PcmChunk {
     pub lang: u8,
     pub at: usize,
@@ -169,11 +170,11 @@ impl Setup {
 }
 
 /// A stream file.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct StreamFile {
     /// The archive member's stem: what `ModelDraw::file` names.
     pub stem: String,
-    pub sf: Rc<SceneFile>,
+    pub sf: Keyed<SceneFile>,
     pub setup: Setup,
     /// The frame section after the Frame chunk, Tops included.
     pub records: Vec<Record>,
@@ -187,7 +188,7 @@ impl StreamFile {
     /// Read member `stem` of `archive` (inflated once, by
     /// `piney_desktop::assets::SceneFile`).
     pub fn read(archive: &Archive, stem: &str) -> Result<Self> {
-        let sf = Rc::new(SceneFile::read(archive, stem)?);
+        let sf = SceneFile::read(archive, stem)?;
         let (setup, records) = parse(&sf.ccs)?;
         Ok(StreamFile { stem: stem.to_string(), sf, setup, records, clut_swaps: Vec::new() })
     }

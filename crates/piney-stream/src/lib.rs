@@ -55,7 +55,7 @@ pub const PCM_BLOCK_SAMPLES: usize = 256;
 
 /// Who plays the stream and how the save is set: what `WaitEnd` and the
 /// file choice read.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Options {
     /// `saveData.voice` (+0x842c): `streamTblE` and the `E` archives.
     pub english: bool,
@@ -87,7 +87,7 @@ impl Default for Options {
 
 /// `DATA.BIN`'s `xeffect`, `TEX_detadrain` (`bossSkillNameTbl[0]`): the
 /// texture and palette objects and the texture's height.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SkillNames {
     pub texture: u32,
     pub clut: u32,
@@ -102,7 +102,7 @@ impl SkillNames {
 }
 
 /// What a frame asks of the rest of the game.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Request {
     /// `ccSndStreamCtrl(num, sd, when)`: the sequenced music around a
     /// stream (header `size` bit 0 before, bit 1 after); each volume's
@@ -204,7 +204,7 @@ fn fx_camera(scene: &Scene) -> piney_effect::draw::Camera {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 enum Phase {
     /// `scene` is playing; `index` is its place in the scene list.
     Scene,
@@ -214,7 +214,7 @@ enum Phase {
 }
 
 /// A stream playing.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Stream {
     def: Def,
     opts: Options,

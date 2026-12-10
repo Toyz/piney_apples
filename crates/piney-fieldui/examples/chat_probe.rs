@@ -22,7 +22,7 @@ fn main() {
     let names = Names::default();
     let volume =
         std::env::args().nth(1).and_then(|n| Volume::from_number(n.parse().ok()?)).expect("the disc's volumeNum, 1-4");
-    let fonts = Fonts::of(volume, Vec::new());
+    let fonts = Fonts::bare(volume);
     for line in std::io::stdin().lock().lines() {
         let line = line.unwrap();
         let w: Vec<&str> = line.split_whitespace().collect();

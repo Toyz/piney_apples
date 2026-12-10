@@ -78,7 +78,7 @@ const MAIL_LIST: usize = 0x2264;
 const WEBNEWS_LIST: usize = 0x2864;
 
 /// One write of the later volumes' `NewGame(0)` after `InitTradeItem`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Extra {
     /// `AddItem(0, 15, id, num)`: Kite's important item, up to 99.
     Item(usize, i32),
@@ -147,7 +147,7 @@ mod spc_param {
 
 /// What `NewGame` copies from the disc: the volume's generated tables
 /// (`piney_data::tables::newgame`).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct NewGameTables {
     pub volume: Volume,
     pub t: &'static NewGame,
@@ -172,7 +172,7 @@ pub fn copied(name: Option<&str>, max: usize) -> Vec<u8> {
 
 /// The names `NewGame` copies outside the save: `spcNameList` and
 /// `ccsNameList` as it leaves them (only the bytes it writes).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct NameLists {
     /// Characters 1-17's names (character 0's goes into `plName`).
     pub spc: Vec<Vec<u8>>,

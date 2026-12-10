@@ -11,7 +11,7 @@ use piney_data::vu0::{self, M4, mul_matrix};
 use piney_desktop::assets::SceneFile;
 
 /// One object of a `ccAnm` ([`Play::instances`]).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Instance {
     /// The object the index names (an ExtObj copy is its own).
     pub entry: u32,
@@ -23,7 +23,7 @@ pub struct Instance {
 }
 
 /// One animation's playback.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Play {
     /// Index into [`SceneFile::anims`].
     pub anim: usize,

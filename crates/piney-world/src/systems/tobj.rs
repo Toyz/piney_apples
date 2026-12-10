@@ -5,6 +5,7 @@
 //! sleigh (`sft5sle0` and two runners, `ANM_sft5run0`). Its cloth scrolls
 //! are `Move`'s statics, which outlive every field.
 
+use piney_data::keyed::Keyed;
 use std::borrow::Cow;
 use std::rc::Rc;
 
@@ -37,7 +38,7 @@ const K10: F = 0x4120_0000;
 const K2400: F = 0x4516_0000;
 
 /// One `TOBJ`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Traveller {
     /// +0: the server, 0-4.
     pub server: u32,
@@ -166,7 +167,7 @@ impl Traveller {
 /// One of the frame's draws: TOBJ's animation (0) or a runner's (1, 2), its
 /// matrix, transparency and shadow (`ccShadowModel::Draw`'s length, three
 /// times its height, and transparency, `(256 alpha + 1) / 2`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TobjDraw {
     pub play: usize,
     pub matrix: [V4; 4],
@@ -181,10 +182,10 @@ pub struct TobjDraw {
 /// (main 0x00378da0, 0x00378da8) and what `Move` wrote into the balloon's
 /// cloths before stepping them, `MAT_sft2clo1`'s V offset (+0x16)
 /// `ftoi12(u)`, `MAT_sft2clo2`'s `ftoi12(v)`, each less the material's own.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Tobj {
     pub tobj: Option<Traveller>,
-    made: Option<(Rc<SceneFile>, Vec<Play>)>,
+    made: Option<(Keyed<SceneFile>, Vec<Play>)>,
     pub shown: [i32; 2],
     pub drawn: Vec<TobjDraw>,
 }
@@ -203,7 +204,7 @@ impl Tobj {
         }
         let made = tobj.as_ref().and_then(|t| {
             let (stem, anim) = TOBJ[t.server as usize];
-            let f = Rc::new(SceneFile::read(cx.archive, stem).ok()?);
+            let f = SceneFile::read(cx.archive, stem).ok()?;
             let mut plays: Vec<Play> = Play::new(&f, anim).into_iter().collect();
             if t.server == 4 {
                 for _ in 0..2 {

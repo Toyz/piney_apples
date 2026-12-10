@@ -8,7 +8,7 @@
 use crate::volume::Volume;
 
 /// A class of the game's, by its name in the symbols.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 #[repr(u16)]
 pub enum GameClass {
     #[doc(alias = "AIRSHIP")]
@@ -1006,7 +1006,7 @@ impl GameClass {
 }
 
 /// A boss's class: `ccBoss` and every class derived from it (the bosses, Kyvia's, the parts and slaves).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 #[repr(u16)]
 pub enum BossGameClass {
     #[doc(alias = "ccBoss")]
@@ -1073,7 +1073,7 @@ impl From<BossGameClass> for GameClass {
 }
 
 /// A Root Town's class: `ROOTTOWN` and the six towns derived from it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 #[repr(u16)]
 pub enum TownGameClass {
     #[doc(alias = "ROOTTOWN")]
@@ -1106,7 +1106,7 @@ impl From<TownGameClass> for GameClass {
 }
 
 /// A story map's class: `EVENTAREA` and the classes `WORLD_MAN::GO(1)` makes from it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 #[repr(u16)]
 pub enum StoryMapGameClass {
     #[doc(alias = "EVENTAREA")]

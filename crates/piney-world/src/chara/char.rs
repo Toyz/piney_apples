@@ -126,7 +126,7 @@ pub fn camera_transparency(
 /// not drawn under 0.05 unless the near fade hid it; the shadow's alpha
 /// (drawEnv +0xa4) `setTransparency` while the near fade hides it, else
 /// `transparency` (INF gcmn 0x0056b4e4-0x0056b54c).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CharFade {
     pub transparency: F,
     pub shadow: F,
@@ -156,7 +156,7 @@ pub fn check_camera_deg(pos: V4, deg: i16, cam: &crate::camera::Cam, player: V4)
 }
 
 /// A character's drawable state.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Char {
     pub body: Rc<Body>,
     /// `ccEntryChangeCLUT`: palette swaps of the body's own models.
@@ -193,7 +193,7 @@ pub struct Char {
 
 /// `affectColorFix` (+0xa6), `affectColorCnt` (+0xa8), `affectColorRate`
 /// (+0xaa) and `affectColor` (+0xac).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AffectColour {
     pub fix: i16,
     pub cnt: i16,

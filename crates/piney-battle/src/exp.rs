@@ -24,7 +24,7 @@ pub const SAVE_PARTY_MEMBER_EXP: usize = 0x222c;
 
 /// `ccPartyManager` (gcmn 0x00730310): the party's characters (up to
 /// three), their ids, and how many there are.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Party {
     /// Scene indices of the members (`ccChar *member[3]`).
     pub members: [Option<usize>; 3],
@@ -71,7 +71,7 @@ pub fn exp_for_kill(t: &Tables, enemy_level: i16, level: i16, in_party: bool) ->
 }
 
 /// One member's share of a kill.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ExpGain {
     pub id: i32,
     pub exp: i32,
@@ -176,7 +176,7 @@ pub fn drain_drop(item: &[i32; 3], erosion: i16, sid: i32, boss: bool, rng: &mut
 }
 
 /// Which list `ccMenuCtrl::AreaItem` picks from, by its `kind` argument.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AreaList {
     /// 0: an item box (`ItemBoxList[server * 6 + field attribute]`).
     Box,
@@ -210,7 +210,7 @@ impl AreaList {
 /// and either the event area's level (`GetEventAreaInfo()->+0x1c`, when
 /// `ccGame.field` is set) or the field's (`(level - 1) * 25 + 10 +
 /// offset`, the world manager's field info +0x20 and +0x28).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AreaInfo {
     pub server: i32,
     pub field_attr: i32,

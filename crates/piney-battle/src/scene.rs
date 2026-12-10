@@ -7,7 +7,7 @@
 use crate::chara::{Char, Param, ParamAt};
 
 /// The characters and the lists, by index into `chars`.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Scene {
     pub chars: Vec<Char>,
     pub pc_list: Vec<usize>,

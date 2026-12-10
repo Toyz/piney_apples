@@ -11,7 +11,7 @@
 #![forbid(unsafe_code)]
 
 /// One frame for the GS.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Frame {
     /// The frame buffer the coordinates refer to: [`SCREEN_WIDTH`] x
     /// [`SCREEN_HEIGHT`].
@@ -50,7 +50,7 @@ impl Frame {
 }
 
 /// R, G, B, A; 0x80 = 1.0.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Rgba(pub [u8; 4]);
 
 impl Rgba {
@@ -63,7 +63,7 @@ impl Rgba {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Cmd {
     Prim(Prim),
     Model(Box<ModelDraw>),
@@ -74,7 +74,7 @@ pub enum Cmd {
 
 /// The GS state a command draws with: ALPHA_1 and PRIM.ABE, TEST_1, ZBUF_1,
 /// and the texture registers.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DrawState {
     /// None: PRIM.ABE off, the source colour is written as it is.
     pub blend: Option<Blend>,
@@ -107,7 +107,7 @@ impl DrawState {
 
 /// SCISSOR_1: inclusive frame-buffer pixel bounds (SCAX0..=SCAX1,
 /// SCAY0..=SCAY1).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Scissor {
     pub x0: u16,
     pub x1: u16,
@@ -130,7 +130,7 @@ impl Default for Scissor {
 /// the result clamped (COLCLAMP) to 0..255. A, B and D pick the source
 /// colour, the frame-buffer colour or 0; C picks the source alpha, the
 /// frame-buffer alpha or [`Blend::fix`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Blend {
     pub a: BlendColour,
     pub b: BlendColour,
@@ -139,7 +139,7 @@ pub struct Blend {
     pub fix: u8,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum BlendColour {
     /// Cs, the colour being drawn.
     Source = 0,
@@ -148,7 +148,7 @@ pub enum BlendColour {
     Zero = 2,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum BlendAlpha {
     /// As.
     Source = 0,
@@ -211,7 +211,7 @@ impl Blend {
 }
 
 /// TEST_1's alpha test.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum AlphaTest {
     #[default]
     Off,
@@ -220,7 +220,7 @@ pub enum AlphaTest {
     On { method: Compare, reference: u8, fail: AlphaFail },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Compare {
     Never = 0,
     Always = 1,
@@ -233,7 +233,7 @@ pub enum Compare {
 }
 
 /// TEST.AFAIL.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum AlphaFail {
     /// Nothing is written.
     Keep = 0,
@@ -246,7 +246,7 @@ pub enum AlphaFail {
 }
 
 /// TEST_1's depth test and ZBUF_1's write mask.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Depth {
     /// ZTST: [`ZTest::Always`] for every 2D command.
     pub test: ZTest,
@@ -260,7 +260,7 @@ impl Depth {
 }
 
 /// TEST.ZTST. Larger Z is nearer.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ZTest {
     Never = 0,
     Always = 1,
@@ -269,7 +269,7 @@ pub enum ZTest {
 }
 
 /// TEX0 / TEX1 / CLAMP for a textured command.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct TexState {
     pub tex: TexRef,
     /// TEX0.TFX.
@@ -296,7 +296,7 @@ impl TexState {
 /// Rows are in stored order, as `piney_data::texture::Texture::rgba` returns
 /// them (the art is bottom-up `.bmp`, so v = 0 is the image's bottom row):
 /// the game's texel coordinates index that order directly.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum TexRef {
     /// A Texture chunk of a CCSF file in `DATA/DATA.BIN`, drawn through a
     /// palette: `file` is the member's stem (`xddesk01`), `texture` the TEX_
@@ -336,7 +336,7 @@ pub enum TexRef {
 }
 
 /// TEX0.TFX.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum TexFunc {
     /// Colour = texture * vertex / 0x80, alpha likewise (with TCC).
     Modulate = 0,
@@ -347,14 +347,14 @@ pub enum TexFunc {
 }
 
 /// TEX1.MMAG / MMIN (no mip levels in 2D).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Filter {
     Nearest,
     Linear,
 }
 
 /// CLAMP_1.WMS / WMT.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Wrap {
     Repeat,
     Clamp,
@@ -371,7 +371,7 @@ pub enum Wrap {
 
 /// A texture the EE builds and uploads itself, e.g. a line of text that
 /// `ccKanji::Extract` rasterised.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Upload {
     /// What [`TexRef::Upload`] names; unique within the frame.
     pub id: u32,
@@ -385,7 +385,7 @@ pub struct Upload {
     pub clut: Vec<Rgba>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum UploadFormat {
     Psmt4,
     Psmt8,
@@ -398,7 +398,7 @@ pub enum UploadFormat {
 // Primitives -----------------------------------------------------------------
 
 /// One GS primitive as the EE sends it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Prim {
     pub kind: PrimKind,
     /// PRIM.IIP: colours interpolate across the primitive (false: the last
@@ -409,7 +409,7 @@ pub struct Prim {
 }
 
 /// PRIM.PRIM.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum PrimKind {
     /// Pairs of vertices, each an axis-aligned rectangle from the first to
     /// the second; UV interpolates linearly, colour is the second vertex's.
@@ -419,7 +419,7 @@ pub enum PrimKind {
     Fan,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Vertex {
     /// Frame-buffer pixels, in the GS's 1/16 steps.
     pub x: f32,
@@ -441,7 +441,7 @@ pub struct Vertex {
 /// beats the buffer's, the pixels above 0 taking the group's alpha (the first
 /// group in the list wins); then the buffer laid over the rectangle once per
 /// [`ShadowPass::taps`], filtered, darkening by `alpha * darkness / 0x80`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ShadowPass {
     /// The buffer: `1 << tw` by `1 << th`.
     pub width: u16,
@@ -458,7 +458,7 @@ pub struct ShadowPass {
     pub groups: Vec<ShadowGroup>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ShadowGroup {
     pub alpha: u8,
     /// In the order the GS draws them.
@@ -468,7 +468,7 @@ pub struct ShadowGroup {
 /// A triangle the GS draws into the buffer, as VU1 sent it: x and y in
 /// sixteenths of the buffer's pixels (XYZ2 less the buffer's XYOFFSET),
 /// Z the XYZ2's 32 bits.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ShadowTri {
     pub xy: [[i32; 2]; 3],
     pub z: [u32; 3],
@@ -577,7 +577,7 @@ pub const MODEL_Z_SCALE: f32 = 16.0;
 /// One CCSF model drawn through VU1, as `ccModel::Draw` (0x0013eab0) sends
 /// it (`docs/engine/render.md`): a matrix packet, then a (material, model)
 /// packet pair per mmat, in [`ModelDraw::mmats`] order.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ModelDraw {
     /// The `DATA.BIN` member (stem) holding the model and its textures.
     pub file: String,
@@ -635,7 +635,7 @@ pub struct ModelDraw {
     pub div_z: f32,
     /// Vertex data the EE rewrote in the model's own packets before this
     /// draw; None: the model as the file has it.
-    pub edits: Option<std::sync::Arc<VertexEdits>>,
+    pub edits: Option<piney_data::keyed::SharedSync<VertexEdits>>,
 }
 
 /// The palette an mmat of material `material`, whose texture's own
@@ -652,7 +652,7 @@ pub fn clut_of(swaps: &[(u32, u32)], material: Option<u32>, own: u32) -> u32 {
 /// `CalcObjectVertexColor`), and a town's water: the texture coordinates
 /// `waterUVModifi2` writes and the texture `ccModel::ChangeTex` put in
 /// place of its material's.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct VertexEdits {
     /// (mmat, vertex, the stored s16 z that replaces the vertex's own).
     pub z: Vec<(u32, u32, i16)>,
@@ -671,7 +671,7 @@ pub struct VertexEdits {
 
 /// One mmat's material packet (`ccSetMaterialPacket` 0x0013e6c0) and the
 /// per-mmat values the model packet carries.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MmatDraw {
     /// Index into `piney_data::model::Model::mmats`.
     pub index: u32,
@@ -690,7 +690,7 @@ pub struct MmatDraw {
 
 /// Fog with a constant coefficient: `C = (Cs * f + colour * (0xff - f)) >> 8`
 /// per channel (the GS fog blend), before alpha blending.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Fog {
     pub f: u8,
     /// FOGCOL.
@@ -701,7 +701,7 @@ pub struct Fog {
 /// `clamp(fogB + fogA * w, fMin, fMax)` at the vertex's w, from
 /// `ccDrawEnv::SetFog` (main 0x00105820), which the matrix packet carries
 /// in vf15. The GS interpolates F across the triangle as it does colour.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DepthFog {
     pub a: f32,
     pub b: f32,
@@ -730,7 +730,7 @@ impl DepthFog {
 }
 
 /// The texture sampling for every material of a model.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct TexParams {
     pub func: TexFunc,
     pub use_alpha: bool,
@@ -741,7 +741,7 @@ pub struct TexParams {
 /// VU1 computes `min(0x80, sum colour_i * max(0, dir_i . N) + 0x80 * ambient)`
 /// with `N` the raw s8 normal, whose length is 64; against the unit normal
 /// `n` that is `min(0x80, 0x80 * (sum colour_i / 2 * max(0, dir_i . n) + ambient))`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Lights {
     /// Unit directions toward each light, in model space.
     pub dirs: [[f32; 3]; 3],

@@ -66,7 +66,7 @@ pub const WIDE_SPACES: [u8; 4] = [0x81, 0x40, 0x81, 0x40];
 /// 0x00301f10 on): only where a step acts on cancel (a question's NO, the
 /// list back to the card slots, the boot question), unless the mask
 /// quiets it; there OK alone acknowledges a message.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CancelSound {
     #[default]
     Main,
@@ -124,7 +124,7 @@ impl Keys<'_> {
 }
 
 /// `Data_Control` (0x8c bytes, DWARF), as far as the title uses it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct DataControl {
     /// +0x00 `m_tempPN`: set when a message is acknowledged; "Load
     /// complete." plays the jingle only while it is set. Nothing
@@ -558,7 +558,7 @@ impl DataControl {
 }
 
 /// `DataLoad_Control` (0x90 bytes).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct DataLoad {
     pub data: DataControl,
     /// +0x8c `m_DataAct` (0; nothing reads it).

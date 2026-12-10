@@ -34,7 +34,7 @@ pub mod button {
 }
 
 /// The control scheme (`setCameraCtrlType` 0x001611a0): A-1, A-2, B-1, B-2.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Scheme {
     /// `camCtrlType`: 1 for A (right stick X turns, Y zooms; L1/R1 turn;
     /// R2 resets), 0 for B (right stick turns and pitches; R1/R2 zoom; L1
@@ -103,7 +103,7 @@ impl Scheme {
 }
 
 /// What the camera reads of the pad, as `ccPad` holds it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CamPad {
     pub direct: u32,
     pub push: u32,
@@ -131,7 +131,7 @@ impl CamPad {
 
 /// A `CAMERA` (0x70 bytes; `cptr`, +0x50, is the one `ccCam` every camera
 /// draws through, so it is not kept here).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Cam {
     /// +0x00 the eye, +0x10 the point looked at.
     pub pos: V4,
@@ -158,7 +158,7 @@ pub struct Cam {
 /// `ccBoss04::OffMagicCamera`); only `camera_end_reset` before any
 /// `menu_ban` restores eventMng's unwritten 0, entry 0 (`tcam` under
 /// another number), which no script reaches.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum CamId {
     /// `cameraList[0]`: `tcam`, but not camera 1 to `checkCameraID`.
     Zero = 0,
@@ -192,7 +192,7 @@ impl CamId {
 /// `cameraList` and `camID`: the three cameras, the active one's number,
 /// and the disc's volume (its code's square root, [`CamList::get_rot`]).
 /// The default is three zeroed cameras on camera 1, Infection's.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CamList {
     tcam: Cam,
     bcam: Cam,
@@ -301,7 +301,7 @@ impl CamList {
 
 /// `camShockForce` (8 bytes): `power` (4 signed bits, -1 a free slot),
 /// `cycle` and `rot` (4 bits each), `time`, `dirc` (a 16-bit angle).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ShockForce {
     pub power: i8,
     pub cycle: i8,
@@ -321,7 +321,7 @@ const SHAKE_CYCLE: [i16; 4] = [8, 6, 4, 0];
 /// `ccThCamera`'s start frees the slots and zeroes the force and offset;
 /// the others are statics the executable starts at 0 (so `vibrateRotate`
 /// names slot 0 until a shake without `rot` sets it to -1).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Shake {
     pub sf: [ShockForce; 8],
     pub force: F,
@@ -462,7 +462,7 @@ impl Shake {
 /// the active camera at a 3D sound's call (`ccSeOn3D` 0x00179d90,
 /// `ccSeOn3DNote`, `ccSeOn3DLoop`): its eye, view and type. A camera
 /// written between two sounds of a frame pans them differently.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Ear {
     pub pos: V4,
     pub view: V4,

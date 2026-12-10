@@ -29,7 +29,7 @@ pub const FRAGMENT_BOUNCING: i16 = 49;
 pub const FLASH_LAST: i16 = 55;
 
 /// The upheaval's tables.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UpheavalTables {
     /// `pillarDegTbl` (gcmn 0x00651960): each pillar's bearing.
     pub pillar_deg: [i16; 16],
@@ -416,14 +416,14 @@ pub fn upheaval_element_generate(cx: &mut Cx, k: usize, level: i32) -> Option<us
 /// One of `ccIceUpheavalMngrElement`'s `ELEMENT_T`s (8 bytes): an ice
 /// spike (not in the element manager; the manager runs it) and whether it
 /// is up.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct IceSlot {
     pub elm: Option<DrawElm>,
     pub status: i32,
 }
 
 /// `ccIceUpheavalMngrElement`'s own (0xaf0 bytes).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct IceParts {
     /// +0x5a4 `m_elements[128]`, +0x9a4 `m_bigIce` (level 4's), +0x9b0
     /// `m_animateBigIce` (set up by the constructor, never used).
@@ -433,7 +433,7 @@ pub struct IceParts {
 }
 
 /// `ccTreeUpheavalMngrElement`'s own (0x720 bytes), level 4's great tree.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TreeParts {
     /// +0x5a4 `m_bigTree` (CMP_x407_1), +0x5b0 `m_treeOffset` (its rise;
     /// level 3 leaves it as the heap had it: zero here), +0x5c0
@@ -447,7 +447,7 @@ pub struct TreeParts {
 }
 
 /// Which manager.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum MngrKind {
     Soil,
     Ice(Box<IceParts>),
@@ -461,7 +461,7 @@ pub enum MngrKind {
 /// `SkillEntryTop`. Soil 0x004f0d30 (levels 3 / 4 0x004f0db0 / 0x004f1000),
 /// water 0x004ee950, wind 0x004efd60, dark 0x004edce0; their waves are in
 /// docs/engine/effects.md ("UpheavalSystem").
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UpheavalMngr {
     pub base: Base,
     /// +0x5a0 `m_skillPtr`: the spell's key.
@@ -1143,7 +1143,7 @@ fn grow(a: &mut Animate, ss: V4, es: V4, time: F) {
 }
 
 /// What a level 3-4 upheaval piece draws.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum PartKind {
     /// `ccSoilUpheavalElement`: +0x190 `m_rock` (its own clump, one of
     /// four).
@@ -1159,7 +1159,7 @@ pub enum PartKind {
 /// rock and tree (Draw gcmn 0x004fc7c0 / 0x004fcee0) rise from -1170, the hand
 /// (0x004f8de0) from -500, slow and bounce, burst or sound at 14 to 17, and
 /// sink and fade (docs/engine/effects.md, "UpheavalSystem").
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UpheavalPart {
     pub base: Base,
     pub kind: PartKind,

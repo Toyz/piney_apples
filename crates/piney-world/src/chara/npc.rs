@@ -26,7 +26,7 @@ pub const TYPE_SYSOPE: u32 = 0x10;
 pub const TYPE_BREEDER: u32 = 0x0800_0000;
 
 /// One `npcTbl` row.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct NpcRow {
     pub row: usize,
     pub name: String,
@@ -109,7 +109,7 @@ impl NpcRow {
 /// body touch that `ccMerchan`, `ccRtownPC`, `ccDog` and `ccPGuso` each
 /// declare over `ccGimmick`'s and run the same way. A class holds its core
 /// and adds its own.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Core {
     pub row: NpcRow,
     pub ch: Char,
@@ -146,7 +146,7 @@ impl Core {
 /// A class's act machine: `actNum`, `actProcess` (the step within the act)
 /// and `actCnt` (frames counted in it; the merchant's is `ccGimmick`'s
 /// +0x1d8).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Acts {
     pub num: i32,
     pub process: i32,
@@ -155,7 +155,7 @@ pub struct Acts {
 
 /// `bodyHitFlag` and `bodyHitCnt`: touching another body, and for how many
 /// frames running.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Touch {
     pub flag: i16,
     pub cnt: i16,
@@ -208,7 +208,7 @@ impl Touch {
 /// +0x210): the stuck check at the end of their `move` (0x00509a80,
 /// 0x0050bca0), the same code in both. (`ccRtownPC`'s is its own: 60
 /// frames, a distance, `returnRoute`.)
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Stuck {
     pub cnt: i16,
     pub old: V4,
@@ -246,7 +246,7 @@ impl Stuck {
 }
 
 /// An event NPC's class: `ccRtownPC` or `ccMerchan`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EventClass {
     Pc,
     Merchant,

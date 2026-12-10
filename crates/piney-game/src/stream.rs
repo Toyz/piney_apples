@@ -24,7 +24,7 @@ use piney_stream::{Options, Request, SkillNames, Stream};
 
 use crate::mode::Event;
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct StreamPlayer {
     stream: EventStream,
     num: usize,
@@ -66,7 +66,7 @@ fn stream_effects(disc: &mut Iso, data: &Archive) -> Option<piney_effect::Stream
 /// preloads (`CompleteIndexChunkAdrs`). `strcmnFileList` is `STR8000E.CCS`,
 /// `datadrainFileList` `STR8001E.CCS`, `happyakuyujunFileList`
 /// `STR8800E.CCS` (`DATA.BIN`'s `str8000e`, `str8001e`, `str8800e`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FileList {
     /// `ccSetFileListTown`: strcmn and happyakuyujun.
     Town,

@@ -2,6 +2,7 @@
 //! at its dummy, and `STATICOBJECT`s, the rows of its object table whose
 //! animation steps while the eye is within its clip (docs/engine/statics.md).
 
+use piney_data::keyed::Keyed;
 use std::borrow::Cow;
 use std::rc::Rc;
 
@@ -19,7 +20,7 @@ use crate::draw;
 use crate::ee::{self, F, ONE, V4};
 
 /// The layer each draw pass's rows go on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PassLayers {
     pub other: i16,
     pub floor: i16,
@@ -49,7 +50,7 @@ impl PassLayers {
 /// row's dummy (postype 1 or 2; the origin for postype 0); the layer of
 /// each pass's rows, whether they take the area's fog, the rows `DrawObj2`
 /// draws with `DrawWithOutFog`, and those `ChangeBlock` puts at the bob.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ModelsDef {
     /// `RT_MODELTABLE00`, `EA_MODELTABLE02` ..: its symbol.
     pub table: &'static str,
@@ -68,7 +69,7 @@ impl ModelsDef {
 
 /// A `STATICMODEL` (0x40 bytes): `type` +0x00, its model +0x04, the
 /// dummy's position +0x10 (zero without one), `clip` +0x30.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Model {
     /// Its table row.
     pub row: usize,
@@ -80,10 +81,10 @@ pub struct Model {
 }
 
 /// The `STATICMODEL`s of a table, by row, over their file.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct StaticModels {
     def: &'static ModelsDef,
-    file: Rc<SceneFile>,
+    file: Keyed<SceneFile>,
     models: Vec<Model>,
 }
 
@@ -242,7 +243,7 @@ impl MapSystem for StaticModels {
 /// for each of its first `anm_num` rows (the class's `anmNum`; None, every
 /// row), with a `ccAnm` where the row names one, at its dummy; the layer of
 /// each pass's objects, and those `ChangeBlock` puts at the bob.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ObjectsDef {
     /// `RT_OBJTABLE00`, `EA_OBJTABLE02` ..: its symbol.
     pub table: &'static str,
@@ -261,7 +262,7 @@ impl ObjectsDef {
 /// One `STATICOBJECT` of an animation: its `ccAnm`, the root
 /// `SetMatrix_PosRotZYX(pos, rot)` gave it, the dummy's position (+0x10)
 /// and `clip` (+0x30).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Object {
     /// Its table row.
     pub row: usize,
@@ -276,7 +277,7 @@ pub struct Object {
 
 /// A light record of an object's animation and the light as the anm's
 /// last step left it.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct ObjectLight {
     /// The object's index in [`StaticObjects::objects`].
     object: usize,
@@ -286,10 +287,10 @@ struct ObjectLight {
 
 /// The `STATICOBJECT`s of a table over their file: those whose row names
 /// an animation; and the light records of their animations.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct StaticObjects {
     def: &'static ObjectsDef,
-    file: Rc<SceneFile>,
+    file: Keyed<SceneFile>,
     objects: Vec<Object>,
     lights: Vec<ObjectLight>,
 }

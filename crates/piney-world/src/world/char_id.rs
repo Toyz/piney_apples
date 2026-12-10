@@ -5,7 +5,7 @@
 //! it ([`super::World::char_place`] and the rest).
 
 /// Where a character is, as the game's pointer would find it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum CharId {
     /// A party member (`ccSpc`), by its `charTbl` row: on the battle's
     /// scene in every area, whatever its index there.

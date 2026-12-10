@@ -31,7 +31,7 @@ pub const SILENT_OPEN: [i16; 6] = [75, 78, 80, 83, 84, 85];
 
 /// A harness's numbers in place of one of the game's generators: the
 /// copies of a snapshot draw from the same ones.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Numbers(std::sync::Arc<std::sync::Mutex<dyn FnMut() -> i32 + Send>>);
 
 impl Numbers {
@@ -46,7 +46,7 @@ impl Numbers {
 }
 
 /// The menu's `rand()` (newlib's, main 0x00133a38).
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub enum MenuRand {
     /// The game's one generator, `MainMemory`'s, which the menus draw on
     /// from in place where the field's other tasks left it.
@@ -67,7 +67,7 @@ impl MenuRand {
 }
 
 /// What the frame's drawing is, in `Disp`'s send order.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Draw {
     /// `SendPacket` of a sprite's queue.
     Send(Vec<Packet>),
@@ -90,7 +90,7 @@ pub enum Draw {
 }
 
 /// What a handler leaves for the rest of the frame.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Flow {
     /// Return to the task loop: its `Disp` ends the frame.
     Done,
@@ -103,7 +103,7 @@ pub enum Flow {
 /// (0x00525e20) or of its inlined copies (`still = 0` and the flips back
 /// on when it woke the tasks; `firstTime = 0`), the cursors reset when
 /// `ChangeMenu` closed instead, then what the handler does after.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Cont {
     pub woke: bool,
     pub cursors: bool,
@@ -111,7 +111,7 @@ pub struct Cont {
 }
 
 /// What a handler does after its close.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum After {
     Nothing,
     /// SystemMenu's help line.
@@ -155,7 +155,7 @@ pub enum After {
 }
 
 /// The frames after TargetMenu's use (0x005326d8 on).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum UseTail {
     /// The tasks were woken for the use: the flips back on.
     Woken,
@@ -174,7 +174,7 @@ impl Cont {
 }
 
 /// Where the task is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Boot {
     /// `new ccMenuCtrl` done; breathing until party slot 0 is filled.
     WaitParty,
@@ -242,14 +242,14 @@ impl Ctx<'_> {
 /// list's cursor, page and scroll) and `BookOfs` (0x005d3530). Not
 /// `ccMenuCtrl`'s: loaded with the overlay at the log-in (`ccSetupNewGame`),
 /// it lasts through every scene of The World, as no new menu does.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MenuGlobals {
     pub lists: Vec<MenuList>,
     pub book_ofs: Vec<i32>,
 }
 
 /// `ccMenuCtrl`.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct MenuCtrl {
     pub boot: Boot,
     /// +0x00 `panelBure[3]`: a party panel's shake, frames left.

@@ -15,7 +15,7 @@ use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl};
 
 /// Where the handler goes on once the use is over.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Resume {
     /// TargetMenu's use (0x00532590): `panelStatus = 1`, then its tail.
     Target,
@@ -37,7 +37,7 @@ pub enum Resume {
 }
 
 /// What the call is doing between frames.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Wait {
     /// The next step.
     Next,
@@ -66,14 +66,14 @@ enum Wait {
 /// in the information window (`ChangeInfo` of its three lines, a line
 /// empty as none), 5 frames and until OK is pushed; then `Close` and 8
 /// frames more.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Epitaph {
     pages: Vec<[Vec<u8>; 3]>,
     page: usize,
     stage: EpitaphStage,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 enum EpitaphStage {
     /// Frames left before the page (or the end) comes.
     Before(u32),
@@ -86,7 +86,7 @@ enum EpitaphStage {
 }
 
 /// The call in progress.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct ItemRun {
     pub resume: Resume,
     /// None until the runtime answers ([`MenuCtrl::answer_item`]).

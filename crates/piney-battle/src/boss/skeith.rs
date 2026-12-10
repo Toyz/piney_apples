@@ -41,7 +41,7 @@ fn rand_skill(k: usize) -> i32 {
 /// and ice effects, his death's effect and fades, the stage effect he
 /// holds, `m_patMode` (+0x29644) and `m_actDirc` (+0x29650); as his
 /// constructor starts them (the fades opaque, no stage effect).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Skeith {
     pub eff_force: Option<i32>,
     pub eff_ice_break: Option<i32>,

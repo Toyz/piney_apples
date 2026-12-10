@@ -18,7 +18,7 @@ pub const DRAIN_DEMO: usize = 0x8427;
 pub const EROSION: usize = 0x676e;
 
 /// The texts Data Drain shows.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct DrainTexts {
     /// `dataDrainWarn`'s pieces (34).
     pub warn: Vec<Vec<u8>>,
@@ -47,7 +47,7 @@ impl DrainTexts {
 }
 
 /// What step 10's side effect came to (the runtime's answer).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Side {
     /// 0-30 (`menuList[66]` +0x10).
     pub id: i32,
@@ -59,7 +59,7 @@ pub struct Side {
 }
 
 /// Data Drain's state in `ccMenuCtrl` and its handler's locals.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct DrainState {
     /// Step 0's fade (a local of the handler).
     pub fade: i32,
@@ -72,7 +72,7 @@ pub struct DrainState {
 }
 
 /// Where `DataDrainMenu`'s own frames resume.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Resume {
     /// Step 0's fade: after its `Disp; Breath`, `CheckFade`.
     Fade,
@@ -241,7 +241,7 @@ pub fn resume(m: &mut MenuCtrl, r: Resume, x: &mut Ctx) -> Option<Cont> {
 /// The drain movies (streams): an enemy's by its `ObjectSize` (4 small,
 /// 3 middle, 1 large), any other target's by its `base->id` (0-7, then any
 /// other), and the one with no target.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Movies {
     small: i32,
     middle: i32,
@@ -279,7 +279,7 @@ pub fn movies(volume: piney_data::volume::Volume) -> Vec<i32> {
 /// 0x0047f2e0) and Tarvos's `SetDefMode(2)` there puts its base back on
 /// row 6 from a guard's 42 or 43, so the runtime reads the id after the
 /// affect ([`Movie::stream`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Movie {
     Stream(i32),
     ByBaseId { target: u32 },

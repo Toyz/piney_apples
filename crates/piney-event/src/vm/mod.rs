@@ -21,7 +21,7 @@ use piney_data::volume::Volume;
 
 /// Scripts and message tables by event number (0-499), and the volume
 /// they are (`volumeNum`, which the scripts and the task test).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Library {
     events: Vec<Option<Event>>,
     pub volume: Volume,
@@ -72,7 +72,7 @@ fn story_stages(volume: i32) -> [(i32, i32); 5] {
 }
 
 /// `ccEvPos`: an event position (`+0x1c0`, 16 of 32 bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EvPos {
     pub floor: i16,
     pub block: i16,
@@ -84,7 +84,7 @@ pub struct EvPos {
 }
 
 /// `ccEvPoint`: an event point (`+0x3c0`, 16 of 8 bytes).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EvPoint {
     pub floor: i16,
     pub block: i16,
@@ -94,7 +94,7 @@ pub struct EvPoint {
 
 /// `ccEvCurrentOpen` (`+0x750`): the precondition settings in force while
 /// an event is walked. -1 fields are unset.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CurrentOpen {
     pub phase: i16,
     pub phase_comp: i16,
@@ -125,7 +125,7 @@ impl CurrentOpen {
 
 /// `ccEvent`, the event manager (`eventMng`), less the camera and the task
 /// pointers, which are the host's. Offsets are Infection's.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EventMng {
     /// `+0x004 status`: 1 while an instruction list runs.
     pub status: i32,
@@ -323,7 +323,7 @@ pub fn is_town_npc(e: &[i16; 4]) -> bool {
 }
 
 /// Something the game would have crashed on.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Fault {
     pub event: i32,
     pub block: i32,
@@ -331,7 +331,7 @@ pub struct Fault {
 }
 
 /// A trace line, for comparing the scheduler with the game.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Trace {
     /// A pass began at this phase.
     Pass { frame: u64, phase: i32 },
@@ -343,7 +343,7 @@ pub enum Trace {
 // Where the event task is.
 
 /// An instruction in the middle of running.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct OpRun {
     pub step: u8,
     pub n: i32,
@@ -351,7 +351,7 @@ pub(crate) struct OpRun {
 }
 
 /// A block being executed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Exec {
     block: usize,
     op: usize,
@@ -360,7 +360,7 @@ struct Exec {
 }
 
 /// One event being walked by `eventSub`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Walk {
     event: i32,
     /// The next block to look at.
@@ -369,7 +369,7 @@ struct Walk {
 }
 
 /// Where the pass is: the group being walked and the next event in it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Pass {
     stage: u8,
     next: i32,
@@ -378,7 +378,7 @@ struct Pass {
     walk: Option<Walk>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Task {
     /// The top of the task's loop: reset the per-frame fields, then Breath.
     Top,
@@ -390,14 +390,14 @@ enum Task {
 }
 
 /// What happened in a step of the walk.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum Step {
     Done,
     Yield,
 }
 
 /// The interpreter.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Vm {
     lib: Arc<Library>,
     pub mng: EventMng,

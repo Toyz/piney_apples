@@ -66,7 +66,7 @@ pub(crate) fn boot_with(
 }
 
 /// What the runtime answers the scripts with, apart from the save.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct HostState {
     /// `ccGame.status` the scripts see: 2 on the desktop, 3 on the board.
     pub(crate) status: i32,
@@ -553,7 +553,7 @@ impl Host for Bridge<'_> {
 }
 
 /// Where the mode is.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 enum Stage {
     /// `ccSetupDesktop`'s waits: the event task's pass at `phase` (0, then
     /// 2) runs one event frame per game frame on the save until it settles.
@@ -569,7 +569,7 @@ enum Stage {
     Gone,
 }
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct DesktopMode {
     stage: Stage,
     /// The event scripts, when they run.

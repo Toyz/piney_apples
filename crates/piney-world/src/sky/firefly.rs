@@ -63,7 +63,7 @@ impl Fly<'_> {
 }
 
 /// One `FIREFLY2`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Firefly {
     /// +0: 0 wanders about its base, 1 roams about the camera (field type
     /// 9).
@@ -94,7 +94,7 @@ pub struct Firefly {
 
 /// What one firefly's `Draw` sends: `ccEff::Draw(pos, pattern)` with the
 /// transparency and scale the ccEff holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FireflyDraw {
     pub pos: V4,
     pub pattern: u16,

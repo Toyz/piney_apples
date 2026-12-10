@@ -29,7 +29,7 @@ use crate::systems::{Carried, MapEvent, Report, Signal};
 
 /// `ChangeScene` or `ChangeArea` as an area's own way out asks it
 /// (`WORLD_MAN::Enter`, `GoField`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Exit {
     /// `ChangeScene(a, t, fd, d, f, b)`; -2 keeps a value.
     Scene { area: i32, town: i32, field: i32, dungeon: i32, floor: i32, block: i32 },
@@ -259,7 +259,7 @@ pub trait AreaMap: Any {
 /// The area `GO` made, one of the four classes: owned plain data, so the
 /// world (and a save state of it) clones and keeps it as it stands. It is
 /// used as the [`AreaMap`] it holds.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub enum Area {
     Town(Box<crate::town::Town>),
     Field(Box<crate::field::area::FieldArea>),

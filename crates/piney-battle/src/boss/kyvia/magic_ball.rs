@@ -26,7 +26,7 @@ const NEG_PI: F = 0xc049_0fdb;
 
 /// The ball's particle generators (`MissileSmokeGenerator` rows, their
 /// pictures piney-effect's), all with `distSW` off.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum BallGen {
     /// Full grown: row 12 with force fields 13 and 22, and again with 13
     /// and 23 (`gLife` 150, written into the row first).
@@ -66,7 +66,7 @@ impl BallGen {
 }
 
 /// `ccBossEffMagicalBall`'s members (Infection's DWARF names).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MagicalBall {
     /// `EffMode`: 1 growing, 2 the plasmas, 3 the blast.
     pub eff_mode: i32,
@@ -350,7 +350,7 @@ impl MagicalBall {
 /// What the ball's `Draw` makes besides its own members: its sounds
 /// (`ccSeOnNote`), the blur's writes, the flash (`EntryFlash(5, c, 0, 0,
 /// 512, 384)`) and its generators.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum BallOut {
     SeNote(i32, u8),
     Blur(Set),

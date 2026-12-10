@@ -34,7 +34,7 @@ pub const GP: &[u8] = b"GP";
 pub const STATUS_UP_STOP: &[u8] = b".";
 
 /// One `ccMenuList` (0x20 bytes) as `InitMenuList` and the menus leave it.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MenuList {
     /// `element->str`: the list's name as other lists show it.
     pub name: Vec<u8>,
@@ -66,7 +66,7 @@ pub struct MenuList {
 }
 
 /// Everything the menus read from the executable.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Texts {
     /// The disc's volume (`volumeNum`).
     pub volume: Volume,
@@ -214,7 +214,7 @@ pub struct Texts {
 /// `DangerItemBoxList`, `areaItemList` and `idolItemList` by server and
 /// element (server * 6 + element), `SukaItemBoxList` and
 /// `idolSubItemList` by server.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct AreaItems {
     pub box_list: Vec<Vec<i32>>,
     pub danger: Vec<Vec<i32>>,
@@ -242,7 +242,7 @@ impl AreaItems {
 /// The gate's refusal (`piney_data::tables::fieldui::GateRefusal`): while
 /// `saveData.eventStatus[status]` is set, a warp to one of `areas` (by
 /// `GetEventAreaNumber`) shows the record instead.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct GateRefusal {
     pub status: usize,
     pub areas: Vec<i32>,
@@ -409,7 +409,7 @@ impl Texts {
 }
 
 /// The windows an item's use opens ([`piney_battle::item::Info`]).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct UseTexts {
     pub trap_discharge: Vec<u8>,
     pub show_map: Vec<u8>,

@@ -48,7 +48,7 @@ pub const STATUS: i32 = 3;
 pub const BANK: i32 = 0;
 
 /// What a frame asks of the rest of the game.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Request {
     /// `ccSeOn(n)`, the common bank.
     Se(i32),
@@ -85,7 +85,7 @@ pub enum Request {
 }
 
 /// Where the top page's task is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Phase {
     /// The breath after the constructor: nothing drawn yet.
     Setup,
@@ -97,7 +97,7 @@ pub enum Phase {
 }
 
 /// The top page.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct TopPage {
     assets: Assets,
     save: SaveState,

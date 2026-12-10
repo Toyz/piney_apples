@@ -469,7 +469,7 @@ pub fn render() -> Result<String, String> {
          //! families are narrow enums with the same discriminants.\n\n\
          use crate::volume::Volume;\n\n\
          /// A class of the game's, by its name in the symbols.\n\
-         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]\n\
+         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]\n\
          #[repr(u16)]\n\
          pub enum GameClass {\n",
     );
@@ -508,7 +508,7 @@ pub fn render() -> Result<String, String> {
     for (family, root, doc) in FAMILIES {
         let members: Vec<&String> = cs.keys().filter(|n| descends(&cs, n, root)).collect();
         s += &format!(
-            "\n/// {doc}\n#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]\n#[repr(u16)]\npub enum {family} {{\n"
+            "\n/// {doc}\n#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]\n#[repr(u16)]\npub enum {family} {{\n"
         );
         for n in &members {
             if variant(n) != **n {

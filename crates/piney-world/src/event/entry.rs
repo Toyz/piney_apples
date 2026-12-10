@@ -3,7 +3,7 @@
 //! [`crate::systems::npcs`]).
 
 /// What kind of character an event instruction's `type` names.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     /// The player's party (`ccEvent::GetSpc`: `ccSpcManager` entry id; a
     /// negative code is a party slot).

@@ -28,7 +28,7 @@ pub const CHARS: usize = 44;
 
 /// A credit as a line builds it: its column (+0x00, -1 centred, -2 against
 /// the right) and its text (+0x08, with `#0` / `#1` for the save's names).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Credit {
     col: i32,
     code: Vec<u8>,
@@ -73,29 +73,34 @@ pub fn code_to_name(src: &[u8], n: usize, name0: &[u8], name1: &[u8]) -> Vec<u8>
 }
 
 /// A credit on a line: `SetLink`'s node (528 bytes).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Node {
     /// +0x1d8: the column times 12.
     pub x: i32,
     /// +0x1dc: the line's y.
     pub y: i32,
     /// +0x1e0: the name as placed (45 bytes, 0-padded).
+    #[serde(with = "piney_data::keyed::array")]
     pub text: [u8; 45],
     /// The credit's `code`, for `Except`'s `strlen`.
     pub code_len: usize,
 }
 
 /// `ccThStaffRollLine`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Line {
     /// +0x0c: what `Draw` shows.
+    #[serde(with = "piney_data::keyed::array")]
     pub buf: [u8; 45],
     /// +0x39: the credits composed into 44 columns.
+    #[serde(with = "piney_data::keyed::array")]
     pub text: [u8; 45],
     /// +0x66: the characters settled (from `text`, or a random one frozen).
+    #[serde(with = "piney_data::keyed::array")]
     pub fixed: [u8; 45],
     /// +0x93: which of the 44 have settled; the 45th byte is +0xbf's first,
     /// which `StopChar` writes when every one had settled already.
+    #[serde(with = "piney_data::keyed::array")]
     pub stopped: [u8; 45],
     /// +0xec.
     pub index: i32,
@@ -216,7 +221,7 @@ impl Line {
 }
 
 /// A draw the controller made this frame, as the game's calls take it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Draw {
     /// `ccView::SetFrame(0, 0, 512, 384, 256, 192, sx, sy)` on the layer's
     /// view (float bits).
@@ -236,8 +241,9 @@ pub enum Draw {
 }
 
 /// `ccThStaffRollCtrl`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct StaffRoll {
+    #[serde(with = "piney_data::keyed::fixed")]
     pub tables: &'static Tables,
     pub lines: Vec<Line>,
     /// +0x1390, +0x1394, +0x1398, +0x139c.

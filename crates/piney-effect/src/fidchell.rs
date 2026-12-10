@@ -36,7 +36,7 @@ const METEOR_LIGHT_FAR: F = 0x43fa_0000;
 
 /// One of Fidchell's spells in a manager slot: the rules' state, the
 /// rules' slot it is drawn for (None: the manager runs it), its pictures.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Spell {
     pub fx: Fx,
     pub rules_slot: Option<i32>,
@@ -44,7 +44,7 @@ pub struct Spell {
 }
 
 /// What a spell draws with.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 enum Pics {
     /// Each meteor's fire (`m_anmFire`, particle's `ANM_x300`), its glow
     /// (`m_cmpLight`, `CMP_x100`) and the glow's turn (`m_rotLight`).

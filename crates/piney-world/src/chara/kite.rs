@@ -6,6 +6,7 @@
 //! its hand (`ccObj::SetModel` 0x0013b8f0): a rigid model in the hand's space.
 //! The weapon file's dummies only place the trails (docs/engine/field-game.md).
 
+use piney_data::keyed::Keyed;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -38,12 +39,12 @@ pub const CLUT: &str = "CLT_ctu1body";
 pub const CLUT_EARLY: &str = "CLT_ctu1bodyc1";
 
 /// Kite's model files, read once.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Kite {
     /// His clump with the blades hung on its hands.
     pub body: Body,
-    pub file: Rc<SceneFile>,
-    pub weapon: Option<Rc<SceneFile>>,
+    pub file: Keyed<SceneFile>,
+    pub weapon: Option<Keyed<SceneFile>>,
     /// The clump's node objects, by slot.
     pub nodes: Vec<u32>,
     /// `playerAnimTbl` resolved: the file's animation of each act.
@@ -63,7 +64,7 @@ impl Kite {
     /// `r` and `l` models on the hands), the save's
     /// ([`crate::chara::body::weapon_of`]).
     pub fn read_armed(archive: &Arc<Archive>, weapon: &str) -> Result<Kite> {
-        let file = Rc::new(SceneFile::read(archive, BODY)?);
+        let file = SceneFile::read(archive, BODY)?;
         let (c, sc) = (&file.ccs, &file.scene);
         let clump = c.find_object(CLUMP).ok_or_else(|| Error::NotFound(CLUMP.into()))?;
         let nodes = sc.clumps.iter().find(|(o, _)| *o == clump).map(|(_, n)| n.clone()).unwrap_or_default();
@@ -84,7 +85,7 @@ impl Kite {
     /// file cannot be read.
     pub fn arm(&mut self, archive: &Arc<Archive>, weapon: &str) {
         let hands_of = [("OBJ_t0 r hand", format!("MDL_{weapon}r")), ("OBJ_t0 l hand", format!("MDL_{weapon}l"))];
-        let Ok(w) = SceneFile::read(archive, weapon).map(Rc::new) else { return };
+        let Ok(w) = SceneFile::read(archive, weapon) else { return };
         // GetObjAdrsF searches the clump's nodes. The file also has an
         // object of each node's name in every animation (ExtObj copies,
         // ANM_ctu1atc0's first), which nothing poses: a blade hung on one

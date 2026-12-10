@@ -23,7 +23,7 @@ use crate::{Cx, Event, debris, pfx, ring, space, thunder};
 const NEG_HALF_PI: F = 0xbfc9_0fdb;
 
 /// The summoned elements' tables (gcmn), names read from the executable.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SummonedTables {
     /// Explosions (0x005ed5f0), bubbles (0x005ed600), the thunder's rings
     /// (0x005ed620), rocks (0x005ed640), the tree's rings (0x005ed650), the
@@ -230,7 +230,7 @@ pub fn summons_element_generate(cx: &mut Cx, k: usize, atr: i32, level: i32) -> 
 }
 
 /// One of `ccEnergyGrowElement`'s `ENERGY_T`s (64 bytes).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Energy {
     /// +0x00 `transparency`, +0x10 `pos`, +0x20 `status` (0 free, 1 in, 2
     /// held, 3 out), +0x22 `anmIndex` (never set), +0x24 `velocity`, +0x28
@@ -247,7 +247,7 @@ pub struct Energy {
 
 /// `ccEnergyGrowElement` (gcmn effect2.cpp, 0x250 bytes): sparks rising
 /// round a point, `m_genV` more a frame while it lives.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EnergyGrow {
     pub base: Base,
     /// +0x190 `m_energy` (EFF_x005, its palette by energy), +0x200
@@ -443,7 +443,7 @@ pub fn eff_energy_grow(
 }
 
 /// `ccSummonsSystemElement` (gcmn effect2.cpp, 0x5b0 bytes).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SummonsSystem {
     pub base: Base,
     /// +0x5a0 `m_effCircle` (in the manager), +0x5a4 `m_effSummon` (its
@@ -544,7 +544,7 @@ impl SummonsSystem {
 }
 
 /// One of `ccFireSummonElement`'s `ELEMENT_T`s (8 bytes).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FireSlot {
     pub elm: DrawElm,
     pub interval: i32,
@@ -555,7 +555,7 @@ pub struct FireSlot {
 /// `ccTreeSummonsElement` `NEEDLE_T` (+0x1a0 `interval`, +0x1a4 `status`,
 /// +0x1b0 `cp[2]`, +0x1d0 `splineTime`): an embedded drawn element and its
 /// counters.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct HeldSlot {
     pub elm: DrawElm,
     pub status: i32,
@@ -565,14 +565,14 @@ pub struct HeldSlot {
 }
 
 /// A `ccThunderSummonsElement` `THUNDER_T` (0x440 bytes).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ThunderSlot {
     pub elm: DrawElm,
     pub status: i32,
 }
 
 /// A `ccThunderSummonsElement` `S_THUNDER_T`: a small bolt in the manager.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SmallThunder {
     pub thunder: Option<ElmPtr>,
     pub status: i32,
@@ -583,7 +583,7 @@ pub struct SmallThunder {
 /// `splineTime`, +0x1f4 `timeMode`), or a `BALL_T` (0x1e0 bytes: +0x1a0
 /// `spP`, +0x1b0 `epP`, +0x1c0 `cpP`, +0x1d0 `status`, +0x1d4
 /// `splineTime`, +0x1d8 `addTime`, +0x1dc `timeMode`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SplineSlot {
     pub elm: DrawElm,
     pub status: i32,
@@ -598,7 +598,7 @@ pub struct SplineSlot {
 /// A `ccGoblinSummonsElement` `ELEMENT_T` (0x2b0 bytes): +0x00 `gp`, +0x10
 /// `star`, +0x220 `status`, +0x230 `pos`, +0x240 `splineTime`, +0x244
 /// `splineSpd`, +0x250 `cp[2]`, +0x270 `cpP[2]`, +0x290 `ep`, +0x2a0 `epP`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct StarTrail {
     pub gp: Option<GenRef>,
     pub star: DrawElm,
@@ -613,7 +613,7 @@ pub struct StarTrail {
 }
 
 /// The summoned element's own class.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum SummonKind {
     /// +0x5a0 `m_elements`, +0x5b0 `m_tPos`.
     Fire { elements: Vec<FireSlot> },
@@ -654,7 +654,7 @@ pub enum SummonKind {
 
 /// A summoned element (`ccMoveElement`, its class's own after): the
 /// shared part and `m_elmNum`, `m_tPos`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Summoned {
     pub base: Base,
     pub elm_num: i32,

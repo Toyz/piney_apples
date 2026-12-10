@@ -31,7 +31,7 @@ const STRETCH: F = 0x3fa6_6666;
 const LIFT: F = 0x4348_0000;
 
 /// `ccResistantShieldElement` (0x1a0 bytes).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ResistantShield {
     pub base: Base,
     /// +0x190 `m_anmShield`: its object and playback.

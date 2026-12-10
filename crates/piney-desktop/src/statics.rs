@@ -8,7 +8,7 @@
 /// `Draw`, `EVENTAREAB0::DrawBG` and `EVENTAREAB8::DrawBG`, `DUNGEON`'s and
 /// `WORLD`'s, 0 at power-on and never set again; and the minimaps' arrow
 /// pulses ([`Pulses`]). A system names its lanes by [`ExeScroll`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ExeStatics {
     /// `ROOTTOWN01::DrawBG`'s `v$1334`, `Draw`'s `u$1841`.
     pub town01_bg: [u32; 2],
@@ -48,7 +48,7 @@ pub struct ExeStatics {
 /// (0x00378d04) and `DUNGEON::DrawMap`'s `r$8238` (0x00378d78).
 /// Infection's and Mutation's first call sets each to 0 (`init$1561` ..),
 /// as it loads. Quarantine's sixth town has none.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Pulses {
     pub towns: [u32; 5],
     pub world: u32,
@@ -56,7 +56,7 @@ pub struct Pulses {
 }
 
 /// Whose scroll lanes in [`ExeStatics`] a map's scroll steps.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ExeScroll {
     Town01Bg,
     Town01Water,
@@ -149,7 +149,7 @@ pub struct ScrollMut<'a> {
 
 /// `WORLD`'s ambient drawing's statics, which outlive every field:
 /// `DrawRain`'s, `DrawSteam`'s counters and TOBJ's cloth.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AmbientStatics {
     pub rain: RainStatics,
     pub steam: SteamStatics,
@@ -169,7 +169,7 @@ impl AmbientStatics {
 
 /// `DrawRain`'s (main 0x00378d24-40): the thunder's countdown (None until
 /// first set), its next reach, the hiss's count and flag.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RainStatics {
     pub tcnt: Option<i32>,
     pub tcnt2: i32,
@@ -179,7 +179,7 @@ pub struct RainStatics {
 
 /// `DrawSteam`'s in main (0x00378d5c-74): the last puff's life, the sleep,
 /// `step` and the burst's count. Its `pos` is gcmn's bss (0x00730580).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SteamStatics {
     pub life: i32,
     pub sleep: i32,
@@ -197,7 +197,7 @@ impl SteamStatics {
 
 /// TOBJ's cloth scrolls `u`, `v` (0x00378da0, 0x00378da8), and what the
 /// last `Move` wrote into the balloon's cloths before stepping them.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ClothStatics {
     pub u: u32,
     pub v: u32,
@@ -207,7 +207,7 @@ pub struct ClothStatics {
 /// gcmn's `EA_moveTex` tables' scrolls, each row's (u, v) as the story
 /// maps' `MoveTexture` left them: `EA_moveTex02`'s two rows (gcmn
 /// 0x005d1d50), `04`, `05`, `06`, and `07`'s two (0x005d2240).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MoveTex {
     pub ea02: [[u32; 2]; 2],
     pub ea04: [[u32; 2]; 1],
@@ -217,7 +217,7 @@ pub struct MoveTex {
 }
 
 /// Which `EA_moveTex` table a story map scrolls.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MoveTexTable {
     Ea02,
     Ea04,

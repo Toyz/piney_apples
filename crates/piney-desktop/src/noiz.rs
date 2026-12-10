@@ -23,7 +23,7 @@ pub const BBOX_MAX: [f32; 2] = [2304.0, 2272.0];
 
 /// What the effects read of their layer's view: `layer_screen`'s scales,
 /// the scissor and `bboxClipMin` / `Max`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EffView {
     pub layer: LayerView,
     pub min: [f32; 2],
@@ -80,7 +80,7 @@ pub fn scale_y_in(view: &EffView, v: i32) -> i32 {
 
 /// One `ccRasterNoize` (0x54 bytes: layer, `short y, h`, colour, tbp0, tbw,
 /// tpsm, `short ampli[32]`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Band {
     /// First frame row and rows (`SetYH`: logical lines scaled to 448).
     pub y: i16,
@@ -202,7 +202,7 @@ impl Band {
 /// texture of its own, `texuse` +0x2e 1, into which the picture being drawn
 /// is first copied at `2^tw` x `2^th`) leaves it, with what a task sets
 /// after.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Sampling {
     /// The scale about the view's centre (f32 bits), both axes (+0x10,
     /// +0x14).
@@ -412,7 +412,7 @@ const NOIZ_FADE: i32 = 6;
 /// (+4) and its fade (+8), and the inversion (+0xc); the layer (+0x10),
 /// eight bands (+0x14, 96 bytes each: a `ccRasterNoize` and three words
 /// `Draw` never reads), the sampling (+0x18), the inversion (+0x1c).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Noiz {
     pub rn: i32,
     pub bs: i32,

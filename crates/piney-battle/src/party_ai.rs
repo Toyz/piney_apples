@@ -44,7 +44,7 @@ pub const ITEMS_PER_MEMBER: usize = 40;
 
 /// `ccAISysMsg` (0x18 bytes). `pointer` is a character (a scene index), the
 /// only thing the party's messages point at.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SysMsg {
     pub name: i32,
     pub param: i32,
@@ -68,7 +68,7 @@ impl Default for SysMsg {
 
 /// `ccAIEntry` (`ccAI.sysMsg`, 0xfc bytes): an AI's id on the bus and its
 /// queue of delivered messages, a ring of ten.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AiEntry {
     /// -1 while not entered.
     pub id: i16,
@@ -128,7 +128,7 @@ impl AiEntry {
 
 /// `ccAISystem` (`ccAISys`, 0x334 bytes): the messages waiting to be
 /// delivered, the last sixteen delivered, and the five AIs entered.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AiSystem {
     /// Frames since the bus started (the thread counts one a frame).
     pub time: u32,
@@ -299,7 +299,7 @@ impl AiSystem {
 /// The party AI's world: the bus, each driven character's [`Ai`] and the
 /// `ccSpcChar` fields of the party members ([`Spc`]), by scene index, and
 /// the globals the decisions leave for their callers.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Crew {
     pub sys: AiSystem,
     pub ais: BTreeMap<usize, Ai>,
@@ -540,7 +540,7 @@ impl Crew {
 /// `ccAI` (0x260 bytes), the fields the decisions use. Characters are
 /// scene indices; floats are bit patterns. Bytes 0-3 are bit fields (see
 /// [`Ai::flags`]).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Ai {
     pub manual_sw: bool,
     pub follow_sw: bool,
@@ -794,7 +794,7 @@ impl Ai {
 /// The `ccSpcChar` / `ccFellow` fields of a party member the decisions
 /// read and write beyond its [`Char`]: animation and movement state the
 /// runtime keeps up to date.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Spc {
     /// `actNum` (+0xee): the action (animation) playing.
     pub act_num: i16,
@@ -870,7 +870,7 @@ pub struct Spc {
 }
 
 /// The globals the decisions consult.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Game {
     /// `ccGame.inBattle` (+0x58): 1 while fighting.
     pub in_battle: i32,
@@ -928,7 +928,7 @@ impl Default for Game {
 
 /// What the decisions ask of the rest of the game: every call into code
 /// that is not rules, at the point the game makes it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Call {
     /// `ccSkillRequest(me, target, sid)` (gcmn 0x00572700, `_ccSkillRequest`
     /// with stype 0): start a skill. The runtime runs
@@ -997,7 +997,7 @@ pub enum Call {
 /// The chat lines the decisions and the rules call for
 /// (`ccAI::ChatMessage*`): [`crate::party_chat`] picks each and keeps it
 /// on the AI for `ChatMessageSender` ([`Ctx::chat_line`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Chat {
     /// `ChatMessageConditionMinus` (0x0058e390).
     ConditionMinus,

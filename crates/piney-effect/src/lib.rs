@@ -86,7 +86,7 @@ pub type CharRef = u32;
 
 /// A vector the game points an effect at by address (`posPtr`, `rotPtr`,
 /// a generator's `syncPos`): read afresh each time it is used.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum VecRef {
     /// `ccChar` +0x40 `pos`.
     CharPos(CharRef),
@@ -108,7 +108,7 @@ pub enum VecRef {
 
 /// An int the game points a particle generator at (`syncSW`): read each
 /// frame, the generator stops when it is 0.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum IntRef {
     /// An int `off` bytes into a character (a `ccSpcChar`'s +0xe4 for its
     /// arms' effect): [`Host::char_int`].
@@ -276,7 +276,7 @@ pub trait Host {
 }
 
 /// What the effects ask of the rest of the game, in the order they ask it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Event {
     /// `ccSeOn3D(se, pos)`: a sound effect placed in the world.
     Sound3d { se: i32, pos: V4 },
@@ -317,7 +317,7 @@ pub enum Event {
 }
 
 /// The field's effects: `ccThEffect`'s and `ccThParticle`'s state.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Effects {
     pub assets: Assets,
     pub ctrl: EffectCtrl,
@@ -347,7 +347,7 @@ pub struct Effects {
 /// The stream demo's effects: `ccThEffectStr`'s `ccEffectCtrl(1)`
 /// (`effcStr`, [`strfx`]) and `ccThParticle`'s second system
 /// (`particleSystemStr`), which take what the streams' effect tasks start.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct StreamEffects {
     pub assets: Assets,
     pub ctrl: EffectCtrl,

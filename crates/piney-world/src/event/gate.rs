@@ -7,6 +7,7 @@
 //! 11 opens, 0 closes). `ccChgate::main` (0x00459280) draws within 4500 of
 //! Kite (docs/engine/field-game.md).
 
+use piney_data::keyed::Keyed;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -50,7 +51,7 @@ pub const SE_CLOSE: i32 = 72;
 pub use crate::chara::char::{camera_transparency, w2p};
 
 /// What the gate did in a frame.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GateFrame {
     /// Within 4500 of the player: the gate's anm stepped.
     pub near: bool,
@@ -63,7 +64,7 @@ pub struct GateFrame {
 }
 
 /// One scene file's animation on a clump.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Anm {
     play: Play,
     nodes: Vec<u32>,
@@ -110,9 +111,9 @@ impl Anm {
 const BLACK: Light = Light::BLACK;
 
 /// A Root Town's Chaos Gate.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Gate {
-    pub file: Rc<SceneFile>,
+    pub file: Keyed<SceneFile>,
     /// +0x40 `pos` (DMY_gate's position) and +0x60 `dirc` (0, 0, -pi).
     pub pos: V4,
     pub dirc: V4,
@@ -142,7 +143,7 @@ impl Gate {
     /// `ccSetChaosGate` and `ccChgate::ccChgate`: `town` is the town's file,
     /// which holds `DMY_gate`.
     pub fn new(archive: &Arc<Archive>, town: &SceneFile) -> Result<Gate> {
-        let file = Rc::new(SceneFile::read(archive, FILE)?);
+        let file = SceneFile::read(archive, FILE)?;
         let dummy = town
             .ccs
             .find_object(DUMMY)

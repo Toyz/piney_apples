@@ -16,7 +16,7 @@ use crate::field::ambient::Env;
 const FIRES: [&str; 2] = ["OBJ_roc1fire", "OBJ_roc3fire"];
 
 /// The fires' places.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Fires {
     pub places: Vec<V4>,
 }

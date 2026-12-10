@@ -12,7 +12,7 @@ use crate::ee::{F, ONE, V4};
 use crate::files::ObjRef;
 
 /// One pattern: `ccEffUVPat`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct UvPat {
     pub u: u16,
     pub v: u16,
@@ -21,7 +21,7 @@ pub struct UvPat {
 }
 
 /// A decoded 0x0e00 chunk (`ccEffChunk`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EffChunk {
     pub object: u32,
     pub texture: u32,
@@ -88,7 +88,7 @@ pub fn decode(ccs: &Ccs) -> Vec<EffChunk> {
 
 /// A `ccEff` (0x70 bytes): its chunk, and what `Init` sets and the effects
 /// change before each `Draw`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Eff {
     /// Which file of the effect files, and which of its Eff chunks.
     pub file: usize,

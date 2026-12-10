@@ -128,7 +128,7 @@ fn ai_into(w: &Ai, a: &mut BAi) {
 }
 
 /// One character's `ccSpcChar` members, copied out of the battle.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SpcRec {
     pub who: usize,
     pub ai: Option<Ai>,
@@ -295,7 +295,7 @@ impl SpcRec {
 /// The party's characters in the battle as [`SpcChars`] (registry id to
 /// scene index by `ids`): every one copied out when made and written back
 /// by [`BattleChars::finish`].
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct BattleChars {
     pub recs: Vec<(i32, SpcRec)>,
 }

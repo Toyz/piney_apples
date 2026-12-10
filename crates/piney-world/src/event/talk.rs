@@ -47,7 +47,7 @@ const ALWAYS: F = 0xc000_0000;
 /// `ccChar::condition` (+0x08, a `ccCondition`): the shorts the command
 /// target and the buttons read (`ccCondition` +0x00, +0x12, +0x14, +0x16,
 /// +0x1c).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Cond {
     /// +0x08 `dead`: 0 standing; 2 falling, 3 lying, 4 a ghost, 5 reviving.
     pub dead: i16,
@@ -74,7 +74,7 @@ impl Cond {
 }
 
 /// One character on a command list, as the targeting reads it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Cmnd {
     /// Who it is ([`CharId`]: the game's `ccChar` pointer).
     pub who: CharId,
@@ -119,7 +119,7 @@ impl Cmnd {
 }
 
 /// The leader (`ccPartyManager`'s first, Kite) as the targeting reads him.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Leader {
     /// The disc's volume: its code's square root (`sqrt.s` from Outbreak
     /// on, [`ee::sqrtf_on`]).
@@ -134,7 +134,7 @@ pub struct Leader {
 /// The leader as the rest of the task reads him beyond [`Leader`]: the
 /// character `ccPartyManager` held when the task started (`$s4`) and the
 /// player `plw` (0x00730300), which are both Kite.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LeaderState {
     /// On the party's command list (`ccCheckTarget(plw)`).
     pub listed: bool,
@@ -165,7 +165,7 @@ impl Default for LeaderState {
 
 /// Who a character is on the command lists, for `ccCheckInAreaCmnd`,
 /// which never counts its centre against itself.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Who {
     /// The leader.
     Leader,
@@ -176,7 +176,7 @@ pub enum Who {
 }
 
 /// A `ccPartyManager` slot as the task reads it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Member {
     /// +0x50 `posP`.
     pub pos_p: V4,
@@ -187,7 +187,7 @@ pub struct Member {
 
 /// `ccPartyManager` (gcmn 0x00730310): three slots, the leader first, and
 /// +0x18 how many there are.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Party {
     pub slots: [Option<Member>; 3],
     pub num: i32,
@@ -209,7 +209,7 @@ pub fn annihilated(party: &Party) -> bool {
 
 /// `ccGame`'s battle state: +0x58 `inBattle` (0 none, 1 a fight, 2 a
 /// fight just over), +0x5c `inBattleCnt`, +0x60 `inBattleDist`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct InBattle {
     pub in_battle: i32,
     pub cnt: i32,
@@ -327,7 +327,7 @@ pub fn check_range(leader: &Leader, c: &Cmnd, eye: bool, in_battle: bool) -> u8 
 /// What `ccSelectTarget` and `ccCheckTargetRange` read of the game: the
 /// eye view (`checkCameraType() == 1`), `game.inBattle != 0` and
 /// `game.field` (+0x24).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Scope {
     pub eye: bool,
     pub in_battle: bool,
@@ -339,7 +339,7 @@ pub struct Scope {
 /// 0x00518edc, 0x00518f04); Outbreak and Quarantine swap them (OUT gcmn
 /// 0x0053224c, 0x00532274; QUA 0x00424b5c, 0x00424b84). Each volume reads
 /// them back from where it wrote them, `near` first.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Arrays {
     near: usize,
     wide: usize,
@@ -564,7 +564,7 @@ pub fn menu_for(flags: u32) -> Option<u16> {
 /// a hit's element heals its target (`CalcBattleDamage`) and
 /// `ccCtrlRecoveryReq` runs down in `ccThGameCtrl`. `T` names a character
 /// for the caller.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RecoveryReqs<T> {
     pub slots: [Option<(T, i32, i32)>; 16],
 }
@@ -608,7 +608,7 @@ impl<T: Copy> RecoveryReqs<T> {
 }
 
 /// The command target and the buttons across frames.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Targeting {
     /// `cmndTarget` (an index into the last frame's candidates, with who it
     /// is), `cmndTargetPrev`, `cmndTargetPriNum`, `cmndTargetFix`.
@@ -646,7 +646,7 @@ pub struct Targeting {
 }
 
 /// What the action button did this frame.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Action {
     pub who: CharId,
     pub flags: u32,
@@ -657,7 +657,7 @@ pub struct Action {
 /// What `ccThGameCtrl` reads besides the characters: this frame's pushes
 /// (`ccSys` +0x2d0) against the save's button assignment, the field's
 /// menus (`ccMenu`), the player and the area.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Input {
     /// The left stick's power (`pow_l`).
     pub pow_l: u8,
@@ -686,7 +686,7 @@ pub struct Input {
 
 /// What [`Targeting::frame`] reads besides [`Leader`], the candidates and
 /// [`Input`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Battle {
     pub kite: LeaderState,
     pub party: Party,
@@ -727,7 +727,7 @@ pub trait Host {
 }
 
 /// What a frame of [`Targeting::frame`] asks of the rest of the game.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Ctrl {
     /// The action button on the target: `ccMenu.openReqNum = menu`, `mode
     /// = action_mode(menu, area)`, `firstTime = 1`; the player's pauseSW
@@ -746,7 +746,7 @@ pub enum Ctrl {
 }
 
 /// One frame of [`Targeting::frame`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Out {
     pub step: Option<Ctrl>,
     /// `ccMenu.plAttack` as the frame leaves it.
@@ -995,7 +995,7 @@ impl Targeting {
 }
 
 /// What the action button asks the field's menus for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TalkRequest {
     /// A walking PC spoken to (`ccMenu` type 22). `msg` is its lines' table
     /// (`npcTbl[npc].param.msg`, a GCMN.PRG address) and `line` the one it
@@ -1021,7 +1021,7 @@ pub enum TalkRequest {
 }
 
 /// What `ccThGameCtrl` reads of the field's menus (`ccMenu`) each frame.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MenuView {
     /// `CheckMenuType() == -1` and `openReqNum & 0xfff != 74`.
     pub idle: bool,
@@ -1039,7 +1039,7 @@ impl Default for MenuView {
 }
 
 /// What a merchant sells (its base type flags).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Shop {
     /// 0x100, "EQUIPSHOP".
     Weapon,

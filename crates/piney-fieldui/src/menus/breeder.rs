@@ -46,7 +46,7 @@ pub const MENU_FLAG_RACE: i16 = 88;
 pub const MENU_RANKINGS: i16 = 89;
 
 /// The pages' texts, read from the executable once.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Texts {
     pub breeder_rows: [Vec<u8>; 3],
     /// From Mutation on, `breederMenuStr`'s "Flag Race" and "Rankings".
@@ -82,7 +82,7 @@ impl Texts {
 }
 
 /// The Flag Race's texts and tables (main 0x00353d40 on, gcmn 0x006d8610).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct RaceTexts {
     /// The Rankings page's header: "Rankings", "1st Place" ... in columns
     /// of 16.
@@ -117,7 +117,7 @@ fn race_time(t: i32) -> [i32; 3] {
 /// through `cmndTargetPrev`: the world's, each frame. Another character
 /// there reads as an idle Grunty (the game reads its bytes at the same
 /// offsets).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Grunty {
     /// The character's handle (as `cmndTargetPrev`).
     pub handle: u32,
@@ -141,7 +141,7 @@ pub struct Grunty {
 }
 
 /// What the pages do after a breath.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tail {
     /// BreederMenu after its close for a lost target: ccMsg->Close, then
     /// the keys with this frame's pad.

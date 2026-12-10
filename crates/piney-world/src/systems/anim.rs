@@ -2,6 +2,7 @@
 //! 15's `revAnm` (the church's lanterns upside down under its floor),
 //! field 12's `bodyanm`.
 
+use piney_data::keyed::Keyed;
 use std::rc::Rc;
 
 use piney_data::{Error, Result};
@@ -14,7 +15,7 @@ use crate::ee::V4;
 /// The animation, its file (the area's, or one of its own), its root
 /// (`SetMatrix_PosRotZYX(pos, rot)`) and layer. It draws with the area's
 /// fog.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct AnimDef {
     pub anim: &'static str,
     pub file: Option<&'static str>,
@@ -24,17 +25,17 @@ pub struct AnimDef {
 }
 
 /// The animation as the last `Draw` stepped it.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Anim {
     def: &'static AnimDef,
-    file: Rc<SceneFile>,
+    file: Keyed<SceneFile>,
     pub play: Play,
 }
 
 impl Anim {
     pub fn new(def: &'static AnimDef, cx: &mut BuildCx) -> Result<Anim> {
         let file = match def.file {
-            Some(stem) => Rc::new(SceneFile::read(cx.archive, stem)?),
+            Some(stem) => SceneFile::read(cx.archive, stem)?,
             None => cx.file.clone(),
         };
         let play = Play::new(&file, def.anim).ok_or_else(|| Error::NotFound(def.anim.into()))?;

@@ -39,7 +39,7 @@ const FIRST_MAINS: u32 = 31;
 pub const BODY_WHO: usize = 0xefff;
 
 /// `pgRideFlag`, `pgR`, `pgDIN`, the party's sleep and the object.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Riding {
     /// `pgRideFlag` (0x00378cdc): from `ccPuccigusoStart` to the end of
     /// `ccPuccigusoExit`.
@@ -65,7 +65,7 @@ pub struct Riding {
 
 /// `ccThPucciguso`'s parameter (tcb +0x14, the kind) and what the object
 /// is made of: the tables and the kind's body.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Pending {
     pub kind: i32,
     pub tables: Rc<RideTables>,
@@ -73,7 +73,7 @@ pub struct Pending {
 }
 
 /// The object and its two clumps.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct RideObj {
     pub ride: Ride,
     pub tables: Rc<RideTables>,
@@ -92,7 +92,7 @@ pub struct RideObj {
 /// What the field search reads (from Mutation on, MUT gcmn 0x0052f790):
 /// `g_entCtrl`'s gimmicks and magic circles in list order,
 /// `WORLD_MAN.eventAreaNumber`, `dungeonPos[0]` and Kite's name.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct SeekView {
     pub gimmicks: Vec<SeekEntry>,
     pub circles: Vec<SeekEntry>,
@@ -336,7 +336,7 @@ impl RideWorld for RideStage<'_, '_, '_> {
 
 /// The pad as the ride reads it: the left stick, and the push bits and
 /// right stick the search reads.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct RidePad {
     pub pad: Pad,
     pub push: u32,

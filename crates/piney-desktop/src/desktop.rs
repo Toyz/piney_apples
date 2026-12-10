@@ -5,7 +5,7 @@
 //! Everything here is drawn by `ccAnm` animations out of `xddesk01`, seen
 //! through the camera of `ANM_xddcamer`; see `anm.rs`.
 
-use std::rc::Rc;
+use piney_data::keyed::Keyed;
 
 use piney_data::vu0;
 
@@ -71,7 +71,7 @@ pub const NEW_FOG_BLEND: f32 = 90.0;
 pub const PAGE_TITLE_SPEED: u32 = 768;
 
 /// The six icons, by `dsel` / `App`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Icon {
     /// "The World": fades out and asks for TOPPAGE.
     World = 0,
@@ -97,7 +97,7 @@ impl Icon {
 pub const OPERATE_SECOND: i32 = 19;
 
 /// Which page-title animation a DrawLogo case sets.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Page {
     RIn(usize),
     LIn(usize),
@@ -117,7 +117,7 @@ impl Page {
 }
 
 /// One direction of one DrawLogo case.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct Turn {
     title: usize,
     page_in: Page,
@@ -159,11 +159,12 @@ const LOGO_CASES: [(usize, Option<Turn>, Option<Turn>); 8] = [
 ];
 
 /// `Desktop_control`'s animations and state (DWARF layout, 0x1d0 bytes).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct DesktopControl {
-    pub desk: Rc<SceneFile>,
+    pub desk: Keyed<SceneFile>,
     /// The news page's animation: `WEBNEWS_ANM[volumeNum - 1]`.
-    webnews_anm: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    webnews_anm: piney_data::keyed::Name,
     /// +0x114
     pub back: [Anm; 5],
     /// +0x118: `IconAnm` then `IconAnm_ON`.

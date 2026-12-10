@@ -20,7 +20,7 @@ pub const SPC_PARAM_SIZE: usize = 0xdc;
 
 /// What the menus read of `spcParam[id]` (`ccGetCharParam(id)`, gcmn
 /// 0x00570cc0).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SpcParam {
     /// +0x0e `level`.
     pub level: i16,

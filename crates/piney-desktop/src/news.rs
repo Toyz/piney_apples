@@ -61,7 +61,7 @@ pub mod cell {
 }
 
 /// The pad as News tests it.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Keys {
     direct: u32,
     push: u32,
@@ -85,15 +85,16 @@ impl Keys {
 }
 
 /// A page's texture, found when its file loads.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Page {
     tex: TexRef,
     tex_h: i32,
 }
 
 /// `Web_control`.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct News {
+    #[serde(with = "piney_data::keyed::archive")]
     archive: Arc<Archive>,
     curs: (TexRef, i32),
     /// `HtmlTbl` in RAM: its `flg` is 0 in the file, 3 once `AddHtmlList`

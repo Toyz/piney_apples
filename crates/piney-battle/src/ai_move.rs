@@ -44,7 +44,7 @@ pub struct Nav<'a> {
 
 /// The tables of lines `ActInTown` says (`char *[19]` each, by
 /// `MessageIndex()`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum TownLine {
     /// `byebyeMessages` (gcmn 0x006531b0).
     Byebye,

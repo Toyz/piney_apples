@@ -23,6 +23,7 @@ pub mod sky;
 #[doc(alias = "EVENTAREA01")]
 pub mod truths_core;
 
+use piney_data::keyed::Keyed;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -75,7 +76,7 @@ pub mod layer {
 }
 
 /// What `WORLD_MAN::Enter` does from a story map's door.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub enum Enter {
     /// Nothing (the arenas).
     Stay,
@@ -86,7 +87,7 @@ pub enum Enter {
 }
 
 /// A door's way as `WORLD_MAN::Enter` takes it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Door {
     Stay,
     Dungeon,
@@ -95,7 +96,7 @@ pub enum Door {
 }
 
 /// What a story map's own scene asks of the field and the game.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum StoryRequest {
     /// `ccEvent::MenuBan` / `MenuClr` (the menus' part; the field does the
     /// camera's and the party's).
@@ -122,7 +123,7 @@ pub struct StoryFrame<'a> {
 /// Where `WORLD_MAN::SetCharPosition`'s event area branches put the two
 /// others beside the leader: `side` to either side, `back` along y (the
 /// third is always 300 along y).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StartSpread {
     pub side: F,
     pub back: F,
@@ -136,7 +137,7 @@ impl StartSpread {
 }
 
 /// How `SetCharPosition` stands the party in a map.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Spread {
     /// The others about the leader ([`party_starts`]).
     About(StartSpread),
@@ -157,7 +158,7 @@ pub fn party_starts(start: V4, spread: StartSpread) -> (V4, F, [V4; 3]) {
 }
 
 /// What a constructor or `ChangeBlock` hands `WORLD_MAN::SetStartPos`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Start {
     /// Nothing: `eventStartPos` as it was (the ending's; a system sets it).
     Keep,
@@ -204,7 +205,7 @@ impl Start {
 /// light of its class's table at frame 1 (one `_AnimateForward`), in the
 /// table's order. A name the file lacks is an error, or skipped with
 /// `skip_missing` (`eventareaB0Light`'s omni lights).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct LightsDef {
     pub anim: &'static str,
     pub table: &'static [&'static str],
@@ -215,7 +216,7 @@ pub struct LightsDef {
 /// class of one): the file its names are in (None the class's), its
 /// lights, fog, start, systems, and its `Draw`'s steps, awake and through
 /// a frame the tasks sleep (None the same).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct BlockDef {
     pub file: Option<&'static str>,
     pub lights: Option<LightsDef>,
@@ -233,7 +234,7 @@ pub const BASE_BLOCK: BlockDef =
 /// How the port draws a frame the field's tasks sleep through (the game's
 /// `Draw` does not run in it; the picture stays): from the block's sleeping
 /// steps, run on a copy of the map that is then dropped.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Asleep {
     /// The pieces as the steps leave the copy.
     Stepped,
@@ -244,7 +245,7 @@ pub enum Asleep {
 
 /// A save byte that starts a map at another block (QUA gcmn 0x0030a170:
 /// field 8's last stage once Corbenik's third form has begun).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct StageByte {
     pub volume: Volume,
     pub byte: usize,
@@ -258,7 +259,7 @@ pub struct StageByte {
 /// blocks, the constructor's own start after the first block, its systems
 /// beside the blocks', and what of it outlives the scene. One `static` a
 /// map, so a def is its address.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct StoryMapDef {
     pub class: StoryMapGameClass,
     pub fields: &'static [i32],
@@ -392,7 +393,7 @@ pub fn build(env: &mut MapEnv<'_>, model: i32) -> Result<Option<Box<StoryArea>>>
 /// A story map as `WORLD_MAN.eventmap` holds it: its def, the core every
 /// area holds, its block, the blocks' own files, its systems and what its
 /// last `Draw` made.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct StoryArea {
     pub def: &'static StoryMapDef,
     /// The stream, the block's lights, the collision, `eventStartPos` as
@@ -401,7 +402,7 @@ pub struct StoryArea {
     /// `blk`: the block `ChangeBlock` made last.
     pub block: i32,
     archive: Arc<Archive>,
-    files: Vec<Option<Rc<SceneFile>>>,
+    files: Vec<Option<Keyed<SceneFile>>>,
     systems: Systems,
     frame: Vec<Drawn>,
 }
@@ -411,13 +412,13 @@ impl StoryArea {
     /// systems, the first block (or the save's), then its own start.
     pub fn new(def: &'static StoryMapDef, env: &mut MapEnv) -> Result<StoryArea> {
         let file = match def.file {
-            "" => Rc::new(SceneFile::empty()),
-            stem => Rc::new(SceneFile::read(env.archive, stem)?),
+            "" => SceneFile::empty(),
+            stem => SceneFile::read(env.archive, stem)?,
         };
         let files = def
             .blocks
             .iter()
-            .map(|b| b.file.map(|stem| SceneFile::read(env.archive, stem).map(Rc::new)).transpose())
+            .map(|b| b.file.map(|stem| SceneFile::read(env.archive, stem)).transpose())
             .collect::<Result<_>>()?;
         let lights = TownLights { volume: env.volume, ..TownLights::default() };
         let hits = event_hits(env.volume, env.def_se);

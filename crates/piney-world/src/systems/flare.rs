@@ -13,7 +13,7 @@ use crate::sky::lensflare::{self, FLARES};
 use crate::sprite::{EffSprite, EffState};
 
 /// Which drawing strings the flares.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FlareDraw {
     /// `LENSFLARE::Draw(ccs, sun, 0)`: while the sun is in view and no
     /// puppet show runs.
@@ -32,14 +32,14 @@ pub enum FlareDraw {
 
 /// Where the sun stands: a dummy of the file, or a field's background
 /// row's, `DMY_<name>_<b + 1>point` (none past the table's `rows`).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Sun {
     Dummy(&'static str),
     Row { name: &'static str, rows: u32 },
 }
 
 /// The sun, the file of the six flares, and the drawing.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct FlareDef {
     pub sun: Sun,
     pub file: &'static str,
@@ -54,7 +54,7 @@ impl FlareDef {
 }
 
 /// The lens flare as the last `Draw` left it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct LensFlare {
     def: &'static FlareDef,
     /// The sun's dummy's position (w 1).

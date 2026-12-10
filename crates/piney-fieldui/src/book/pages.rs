@@ -10,7 +10,7 @@ use super::{Book, Env, PAD_DOWN, PAD_UP, SE_MOVE, SE_REWARD, Step, itoa_ns, save
 use crate::ctrl::{Ctx, Draw, MenuCtrl};
 
 /// A `BOOKITEM` table (`BookNNItem`): a counter's thresholds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Table {
     T10,
     T11,

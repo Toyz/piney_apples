@@ -29,7 +29,7 @@ impl crate::store::Load for EventObj {
 }
 
 /// A `Func_str1070` part creator's block: base and random pairs (radius, angle, turn, height, rise, the two spins), then the rate, its random part and the life.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PartParam1070 {
     pub f: [f32; 14],
     pub rate: i32,
@@ -49,7 +49,7 @@ impl crate::store::Load for PartParam1070 {
 }
 
 /// A `Func_str1070` part's model: the chunk and its scale.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PartModel1070 {
     pub chunk: i32,
     pub scale: f32,

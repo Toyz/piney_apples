@@ -92,7 +92,7 @@ pub mod act {
 }
 
 /// Which table `patTbl` points at.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tbl {
     /// Before the constructor's `SetPatternTbl` (a null table).
     #[default]
@@ -107,7 +107,7 @@ pub enum Tbl {
 /// moves by `colorSpd` a draw, held to 0-100), its transparency (dead once
 /// `transSpd` takes it to 0 or 1), `maxFrame` (counted down, never read)
 /// and its scale from `ss` to `es` over `scaleTime` draws (1 for none).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AfterImageParams {
     pub color: u32,
     pub color_alpha: F,
@@ -139,7 +139,7 @@ impl AfterImageParams {
 
 /// A `ccAnm` as the rules read it: the clip, `frameNow * 256 + frameCnt`,
 /// `frameSpd` (+0x9c), the clip's length and whether it loops.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Anm {
     pub clip: Option<String>,
     pub time: u32,
@@ -188,7 +188,7 @@ impl Anm {
 
 /// `ccAnimateObject`'s fade (`SetFade` gcmn 0x004e8f70, `AnimateFade`
 /// 0x004e8fc0): the transparency the dashes and chases blink to.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Fade {
     pub start: F,
     pub end: F,
@@ -237,13 +237,13 @@ impl Fade {
 /// before the boss, each enabled effect's `Draw` and each disabled one
 /// deleted. Only their lifetimes (and Innis's missiles' flight) are kept
 /// here; their pictures are the runtime's ([`Out::Effect`]).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Effects {
     pub slots: Vec<Option<Eff>>,
 }
 
 /// One effect's life: what it is and the frames its `Draw` has run.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Eff {
     pub kind: EffKind,
     pub enabled: bool,
@@ -257,7 +257,7 @@ pub struct Eff {
 
 /// A boss effect whose `Draw` its class runs ([`BossBase::effect_pass`]);
 /// the others are the lives [`Eff::draw`] keeps.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Fx {
     /// An Innis missile's flight.
     Missile(Box<innis::Missile>),
@@ -302,14 +302,14 @@ fx_from! {
 
 /// How a class's pass writes `m_bEnabled` back after its effect's `Draw`:
 /// set to what the `Draw` answered, or only ever cleared.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum PassMode {
     Set,
     ClearOnly,
 }
 
 /// The effects the bosses make (`ccBossEff*Create`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EffKind {
     /// `ccBossEffWaveShockCreate(pos, dirc, scale)` (0x00478820) at 1.0.
     WaveShock,
@@ -526,7 +526,7 @@ impl Eff {
 
 /// What a boss's fight does to a particle generator it keeps (the
 /// member that holds its pointer).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum GenOp {
     /// `ParticleKill()`: the pointer kept.
     Kill,
@@ -537,7 +537,7 @@ pub enum GenOp {
 }
 
 /// The `ccCoord` setter a wave's `ccAnm` is placed by before its draw.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum WavePlace {
     /// `SetMatrix_PosRotZYX(pos, dirc)`: the base's, Tarvos's, a Gorre
     /// brother's, Macha's Epitaph wave, Corbenik's second and third forms'.
@@ -565,7 +565,7 @@ impl WavePlace {
 }
 
 /// What the rules ask of the rest of the game, in order.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Out {
     /// `EntryAfterImage(&m_eai)`: an after-image of the boss's pose.
     AfterImage,
@@ -813,7 +813,7 @@ pub enum Out {
 /// An effect a boss's rules ask beside the ones it keeps rules of:
 /// particle generators, smoke, bursts, rings, as each boss's effects
 /// module in the effects makes them.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FxCall {
     /// Innis's and its images' generators (`startParticleGenerator`), by
     /// their rows, at `pos`.
@@ -873,7 +873,7 @@ impl From<Picture> for Out {
 /// A boss: what it is ([`BossDef`]), `ccBoss`'s members every system
 /// shares, its systems ([`Systems`]: its class's own members, by kind) and
 /// what it shows ([`Output`]).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Boss {
     pub def: &'static BossDef,
     pub base: BossBase,
@@ -910,7 +910,7 @@ impl Boss {
 
 /// `ccBoss`'s members. Floats are bits;
 /// positions `[x, y, z, w]`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BossBase {
     // ccBoss
     /// +0x14c `bossCam`, which `InitBossCamera` makes, and +0x150
@@ -1023,7 +1023,7 @@ pub struct Cx<'a> {
 /// A boss's looping sound effect ([`Out::SeLoop`]): started at a place,
 /// its id kept; or ended, if the kept id is not -1, and with `forget` the
 /// id set -1 after.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum LoopOp {
     On(V4),
     Off { forget: bool },
@@ -1075,7 +1075,7 @@ pub trait Field {
 
 /// No field: a switch only sets `sw`, nothing is ever touched, and no
 /// body is posed.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct NoField;
 
 impl Field for NoField {
@@ -1096,7 +1096,7 @@ impl Field for NoField {
 /// their call), the shake (`cameraShake`) and `cameraControlType`
 /// (`ccBossCam::Pad_Control`'s). The field's own, taken for the boss's
 /// task and its affects (as its `ccRand` is) and put back after.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Cams {
     pub list: CamList,
     pub shake: Shake,
@@ -1113,7 +1113,7 @@ impl Cams {
 
 /// `WORLD_MAN.eventmap` as an `EVENTAREAB8` for Kyvia's rules: `IsMove()`,
 /// `discPrevPos` (+0xca0), `DMY_marker01`'s place in its file.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DiscView {
     pub moving: bool,
     pub prev_pos: V4,
@@ -1130,7 +1130,7 @@ pub struct DiscView {
 }
 
 /// A `ccScFadeElement`'s `status`, `cnt` and `tcnt` (main fade.cpp).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FadeView {
     pub status: i16,
     pub cnt: i16,

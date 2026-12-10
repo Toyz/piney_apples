@@ -13,7 +13,7 @@ use crate::{Host, VecRef};
 use piney_data::vu0::{self, M4};
 
 /// A `ccParticleGenerator`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Generator {
     /// The `particleGeneratorTbl` row `param` is, as far as it is one
     /// (`usize::MAX` for a row of another table).

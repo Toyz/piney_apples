@@ -36,7 +36,7 @@ pub const OPERATION: i32 = 13;
 
 /// `WORLD_MAN.townMapMode`, `fieldMapMode`, `dungeonMapMode` (+0x128 ..
 /// +0x130).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MapModes {
     pub town: i32,
     pub field: i32,
@@ -150,7 +150,7 @@ pub fn colour(i: usize, a: u8) -> [u8; 4] {
 /// What a runtime keeps of the map between frames: `WORLD_MAN`'s modes and
 /// `mapAlpha`, and the frame last drawn (while every task sleeps the layers
 /// keep it).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct MapState {
     pub modes: MapModes,
     /// `WORLD_MAN.mapAlpha` (+0x148), as the field UI last set it.
@@ -240,7 +240,7 @@ fn shrink_toward(c: &mut piney_draw::Cmd, k: f32, at: [f32; 2]) {
 /// field's magic portals (their `alpha` is the map's to fade, and goes
 /// back into the portals) and `ccCheckFountain()`; a dungeon's portals and
 /// gimmicks, and whether an event holds the map (`eventMng` +0x78c).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Entries {
     pub circles: Vec<field::Circle>,
     pub fountain: bool,

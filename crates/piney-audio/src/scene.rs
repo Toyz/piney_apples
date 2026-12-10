@@ -16,7 +16,7 @@ use crate::se3d::{self, V4};
 use crate::stream::sq_play_vol;
 
 /// What the scenes' sounds read of the game each frame.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SceneInput {
     /// The active camera's position (`activeCamPtr +0x00`); `None` with no
     /// camera (`activeCamPtr` not positive), when `waterTest` does

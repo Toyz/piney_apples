@@ -14,7 +14,7 @@ use std::ops::{BitAnd, BitOr, BitOrAssign, Not};
 pub mod actuator;
 
 /// Button bits as `ccPad.direct` holds them.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Buttons(pub u32);
 
 impl Buttons {
@@ -95,7 +95,7 @@ pub const DEAD_ZONE: i32 = 48;
 pub const CENTRE: i32 = 128;
 
 /// What the pad reports for one frame (`scePadRead`'s bytes).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Raw {
     /// Held buttons, active high.
     pub buttons: Buttons,
@@ -129,7 +129,7 @@ pub mod pressure {
 }
 
 /// `ccPad`'s per-frame state.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Pad {
     /// Held.
     pub direct: Buttons,

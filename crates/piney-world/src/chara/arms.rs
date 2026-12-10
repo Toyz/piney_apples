@@ -26,14 +26,14 @@ pub const L_HAND: &str = "OBJ_t0 l hand";
 /// 0x0041bafc), only while `dispSW` is on: `ArmsEffect` when drawn, alive
 /// (or a ghost at `dead` 4) and in none of the acts the class skips; else
 /// `ClearArmsEffect`. In a town as in a field.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ArmsCall {
     Effect,
     Clear,
 }
 
 /// A `ccSpcChar`'s weapon state.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Arms {
     /// `spcParam` +0xd8 as `EquipWeapon` last saw it.
     pub job: i16,

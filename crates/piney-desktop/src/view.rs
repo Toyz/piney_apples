@@ -33,7 +33,7 @@ pub const LOGICAL_H: f32 = 384.0;
 /// A logical point (x, y) goes to GS 12.4 as
 /// `(trunc(x * sx + ox), trunc(y * sy + oy))`, the EE's truncating float
 /// to int.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LayerView {
     pub sx: f32,
     pub sy: f32,
@@ -116,7 +116,7 @@ impl LayerView {
 
 /// `ccView::SetFrame(x, y, w, h, cx, cy, ax, ay)`'s arguments: the frame
 /// in logical units (512 x 384), its centre from its corner, the aspect.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Frame {
     pub x: f32,
     pub y: f32,
@@ -176,7 +176,7 @@ impl Frame {
 
 /// The 3D half of a view: the camera `SetView` last gave the layer's view,
 /// its projection, and the `world_screen` `SetView` made of them.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct View {
     projection: Projection,
     camera: Camera,

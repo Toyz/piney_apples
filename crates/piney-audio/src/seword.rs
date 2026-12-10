@@ -7,6 +7,9 @@
 //! 8192) - 1)` samples, and one of 16 KiB to 32 KiB plays its first two
 //! packets twice: checked against the module in `tools/eemu.py`.
 
+use piney_data::keyed::KeyedSync;
+use piney_data::sound::voice::Line;
+
 /// `BgmInit(ch, 0xc000)`: the buffer `wordPlay` allocates.
 pub const ALLOC: usize = 0xc000;
 /// `gSPacketSize` in mono mode (`BgmSetMode(ch, 0x10)`): a third of the
@@ -30,13 +33,43 @@ pub fn read_len(size: i32) -> usize {
     (4 * RAW_PACKET).max((size.max(0) as usize).div_ceil(SECTOR as usize) * SECTOR as usize)
 }
 
-/// Channel 0 streaming one line.
+/// A line as a save state on disk holds it.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Written {
+    file: KeyedSync<Line>,
+    size: i32,
+    taken: u64,
+}
+
+impl serde::Serialize for Word {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        Written { file: self.file.clone(), size: self.size, taken: self.taken }.serialize(s)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Word {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Word, D::Error> {
+        use serde::de::Error;
+        let Written { file, size, taken } = Written::deserialize(d)?;
+        let mut w = Word::open(file, size).ok_or_else(|| D::Error::custom("a voice line that no longer opens"))?;
+        for _ in 0..taken {
+            w.next_sample();
+        }
+        Ok(w)
+    }
+}
+
+/// Channel 0 streaming one line. A save state on disk holds the line's
+/// key, its size and the samples taken ([`Word::taken`]): its buffer is the
+/// file's bytes, so a load opens the line again and takes them again.
 #[derive(Clone)]
 pub struct Word {
     /// `gBuffSpu` then `gBuffRaw`.
     mem: Vec<u8>,
     /// The file from the line's offset on (see [`read_len`]).
-    file: Vec<u8>,
+    file: KeyedSync<Line>,
+    /// [`Word::next_sample`]'s calls since [`Word::open`].
+    taken: u64,
     /// The file position, from the line's offset.
     fp: usize,
     /// `gWave[0]`: the line's size and the bytes counted read.
@@ -55,10 +88,11 @@ impl Word {
     /// `wordPlay`'s set-up, from `BgmInit` to `BgmStart`: `None` when
     /// `BgmPreLoad`'s reads come up short (the module then closes the file
     /// and plays nothing).
-    pub fn open(file: Vec<u8>, size: i32) -> Option<Word> {
+    pub fn open(file: KeyedSync<Line>, size: i32) -> Option<Word> {
         let mut w = Word {
             mem: vec![0; ALLOC],
             file,
+            taken: 0,
             fp: 0,
             size,
             pos: 0,
@@ -87,6 +121,7 @@ impl Word {
     /// The next sample into the sound-data input, `None` once the thread
     /// has stopped the transfer.
     pub fn next_sample(&mut self) -> Option<(i16, i16)> {
+        self.taken += 1;
         if self.stopped {
             return None;
         }
@@ -119,8 +154,9 @@ impl Word {
         if n <= 0 {
             return 0;
         }
-        let n = (n as usize).min(self.file.len().saturating_sub(self.fp));
-        self.mem[at..at + n].copy_from_slice(&self.file[self.fp..self.fp + n]);
+        let file = &self.file.0;
+        let n = (n as usize).min(file.len().saturating_sub(self.fp));
+        self.mem[at..at + n].copy_from_slice(&file[self.fp..self.fp + n]);
         self.fp += n;
         n as i32
     }
@@ -183,8 +219,14 @@ mod tests {
         (0..samples).flat_map(|i| ((i % 30000) as i16 + 1).to_le_bytes()).collect()
     }
 
+    /// A line of `file`'s bytes, keyed as no file on a disc.
+    fn keyed(file: Vec<u8>) -> KeyedSync<Line> {
+        let key = piney_data::sound::voice::LineKey { path: "test".into(), ofs: 0, len: file.len() };
+        KeyedSync::made_by(key, |_| Ok(Line(file))).unwrap()
+    }
+
     fn play(file: Vec<u8>, size: i32) -> Vec<i16> {
-        let mut w = Word::open(file, size).unwrap();
+        let mut w = Word::open(keyed(file), size).unwrap();
         let mut out = Vec::new();
         while let Some((l, r)) = w.next_sample() {
             assert_eq!(l, r);
@@ -216,6 +258,6 @@ mod tests {
 
     #[test]
     fn a_short_file_plays_nothing() {
-        assert!(Word::open(vec![0; 1000], 1000).is_none());
+        assert!(Word::open(keyed(vec![0; 1000]), 1000).is_none());
     }
 }

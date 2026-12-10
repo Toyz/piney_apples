@@ -12,7 +12,7 @@ use super::{Boss, BossBase, Cx, F, V4};
 use super::{corbenik, fidchell, gorre, innis, kyvia, macha, magus, skeith, tarvos};
 
 /// Which body draws a clip of the boss's own.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum BodyPick {
     Body,
     /// The first image under the Epitaph's clips (by their names' start),
@@ -23,7 +23,7 @@ pub enum BodyPick {
 }
 
 /// Which image draws a part's clip.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PartBody {
     /// The first part the first image, the others the second.
     InOrder,
@@ -36,7 +36,7 @@ pub enum PartBody {
 /// Where a boss is made: Kite's place and heading, the arena's centre
 /// (`DMY_center01`), whether Corbenik is in its third form (`saveData`
 /// +0x652f, `eventStatus[55]`, 1) and the look's `DMY_dummy1`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Spawn {
     pub kite_pos: V4,
     pub kite_dirc: V4,
@@ -47,7 +47,7 @@ pub struct Spawn {
 
 /// What a boss is: one `static` a def, so a def is its address (no copies:
 /// a `const` def named from two crates need not share one).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct BossDef {
     /// `bossFunc`'s code (none for Corbenik's later forms and the parts).
     pub code: Option<i32>,

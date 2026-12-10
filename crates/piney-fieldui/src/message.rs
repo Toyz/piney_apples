@@ -85,7 +85,7 @@ pub fn announce_lines(a: Announce, member_name: &[u8], texts: &AnnounceTexts) ->
 }
 
 /// The pieces of `getItemMenuStr` the announcements use.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct AnnounceTexts {
     /// Line 0: "You now have ".
     pub you_now_have: Vec<u8>,

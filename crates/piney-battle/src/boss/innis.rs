@@ -59,7 +59,7 @@ pub mod act {
 }
 
 /// A missile's element: `IceAttack`, `ThunderAttack`, `BlazeAttack`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Element {
     Ice,
     Lightning,
@@ -69,7 +69,7 @@ pub enum Element {
 /// The particle generators Innis starts, by table and row (0x38 bytes a
 /// row): `InisFieldGenerator` (MUT gcmn 0x0061d350), `TornadoGenerator`
 /// (0x0061d4f0), `BurstGenerator` (0x0061d590).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Gen {
     InisField(u8),
     Tornado,
@@ -77,7 +77,7 @@ pub enum Gen {
 }
 
 /// `ccBoss02`'s own members (+0x29350 on).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Innis {
     pub init_vector: V4,
     pub action_flg: i32,
@@ -151,18 +151,18 @@ pub struct Innis {
 
 /// `slaveCtrl[0]`: the three images, run by Innis's `Slave()` and drawn
 /// with it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Images {
     pub slaves: Vec<Slave>,
 }
 
 /// The effect manager's pass over Innis's effects, whose lives of their
 /// own are its missiles' ([`Missile`]).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Missiles;
 
 /// `ccBoss02Slave`'s own members (+0x29350 on) and its `ccBoss` base.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Slave {
     pub b: BossBase,
     /// The image's scene index (a character on no command list).
@@ -191,7 +191,7 @@ pub struct Slave {
 }
 
 /// `BreakMirror` (0x16f0 bytes): the sixty shards an image breaks into.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Mirror {
     /// `f`: 0 not begun, 1 falling, 2 done.
     pub f: i8,
@@ -217,7 +217,7 @@ pub struct Mirror {
 
 /// A missile's flight: `ccBossEff{Ice,Lightning,Blaze}Missile`'s members
 /// its `Draw` steps.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Missile {
     pub t: F,
     pub eny_flg: u8,
@@ -234,7 +234,7 @@ pub struct Missile {
 
 /// A missile's picture on one `Draw` (piney-effect's `innis`). `rot` is
 /// the turn it was drawn at, before a landing clears it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Shown {
     /// Nothing drawn: a later missile's landing, or the lightning's.
     #[default]
@@ -657,7 +657,7 @@ impl Missile {
 }
 
 /// What a missile's `Draw` asks of the rest, in order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Call {
     /// `ccSeOn3DNote(se, pos, note)`.
     Se3dNote { se: i32, pos: V4, note: u8 },

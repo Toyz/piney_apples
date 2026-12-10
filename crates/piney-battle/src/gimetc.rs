@@ -26,7 +26,7 @@ pub const SPRING_MODEL: [(&str, &str); 2] = [("CMP_trall1", "ANM_xgwater1a"), ("
 pub const SAVE_FOUNTAIN_COUNT: usize = 0x676c;
 
 /// `ccGimEtc`'s members (+0x1e0 on).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Etc {
     /// +0x1e0 `effsw`: the row's particles run while it is not 0.
     pub effsw: i32,

@@ -24,7 +24,7 @@ use crate::window::{disp_button, disp_line_h, disp_line_v, disp_scroll_bar, disp
 use piney_desktop::eef::from_int;
 
 /// An equipment row's numbers, what the equipment page reads of it.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct EquipRow {
     /// `elm` (+0x0a), `beff` (+0x2a), `level` (+0x38), `skillID[3]` (+0x3a),
     /// `price` (+0x40).
@@ -40,7 +40,7 @@ struct EquipRow {
 /// an empty slot (-1) reads the bytes before the table, kept as a row
 /// (`piney_data::tables::battle`'s `*_before`); a row past a table's end
 /// reads as none.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct EquipRaw {
     rows: Vec<Vec<EquipRow>>,
     before: Vec<EquipRow>,
@@ -243,7 +243,7 @@ pub fn change_equipment(raw: &EquipRaw, eq: &mut [i16; 6], skills: &mut [i16; 20
 /// skills: the added effects the pieces would give, the parameters
 /// (`elm` + the pieces + `temp`), and the skills as (skill, colour) pairs:
 /// the ones had now first (7 kept, 23 lost), then the ones gained (20).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Preview {
     pub cond: [i16; 5],
     pub elm: Elm,
@@ -351,7 +351,7 @@ pub fn equipment_num(x: &Ctx, id: i32, cat: i32) -> i32 {
 }
 
 /// The page's category, the piece worn and the candidates.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Page {
     cat: i32,
     worn: i32,

@@ -16,7 +16,7 @@ pub const REGISTRY: usize = 5;
 pub const SLOTS: usize = 3;
 
 /// One `ccSPCRegistry`: the members events and the party use.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Registry {
     /// +0x00: the `charTbl` row, -1 free.
     pub id: i32,
@@ -43,7 +43,7 @@ const INVITE_DIST: crate::ee::F = 0x4316_0000;
 /// a party character when a scene ends, for `ccRestoreSpcCondition` to put
 /// back when the next one builds it. A row never stored holds the bss's
 /// zeros ([`StoredCondition::ZERO`]), which the restore copies all the same.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StoredCondition {
     /// `ccChar.condition` (+0x08: the 16 shorts, +0x28 `speedValue`).
     pub cond: [i16; 16],
@@ -133,7 +133,7 @@ pub trait SpcChars {
 /// bss (INF 0x00730340, 0x00730310 and 0x0072fb00; MUT 0x00774820, OUT
 /// 0x00773530, QUA 0x006700b0 and their neighbours), so they last from one
 /// load of GCMN.PRG to the next ([`Spcs::loaded`]).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Spcs {
     pub registry: [Registry; REGISTRY],
     /// +0xdc `registryNum`.

@@ -35,7 +35,7 @@ pub const C_CLEAR: usize = 6;
 pub const C_PARODY: usize = 18;
 
 /// The texts the save menus draw.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct SaveTexts {
     /// The clear data's question, three lines.
     pub clear_flag: [Vec<u8>; 3],

@@ -7,6 +7,7 @@
 //! leave. `saveData.bbsList[t][p]` (+0x28e4) holds each post's state: 0 not
 //! posted, 1 new, 3 read, 7 the player's own post waiting to be written out.
 
+use piney_data::keyed::Keyed;
 use std::rc::Rc;
 
 use piney_data::save::offset;
@@ -109,7 +110,7 @@ pub fn check_new_message(tbl: &[ThreadList], save: &SaveState) -> bool {
 }
 
 /// `ccBBSMsgObj` (0x480 bytes): one post as the board shows it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MsgObj {
     /// `m_logicalindex`: the post's index in its thread's table.
     pub logical: i32,
@@ -188,7 +189,7 @@ impl MsgObj {
 }
 
 /// `ccBBSThreadObj` (0x210 bytes): a thread with its posted posts.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ThreadObj {
     /// `m_logicalindex`: the thread's index in the table.
     pub logical: i32,
@@ -237,7 +238,7 @@ impl ThreadObj {
 }
 
 /// `ccMsgPage`: a thread's posts.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct MsgPage {
     /// The post's scroll bar and the list's.
     pub sb_low: ScrollBar,
@@ -261,7 +262,7 @@ pub struct MsgPage {
 }
 
 /// `ccThreadPage`: the thread list.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct ThreadPage {
     pub anm: Anim,
     pub sb: ScrollBar,
@@ -272,7 +273,7 @@ pub struct ThreadPage {
 }
 
 /// `ccWriteMsgPage`: the player's own post, typed out.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct WriteMsgPage {
     /// The thread and post (indexes into [`Bbs::threads`] and its posts).
     pub thread: Option<usize>,
@@ -296,7 +297,7 @@ pub struct WriteMsgPage {
 }
 
 /// `ccScrollMark`: the blinking "more below" arrow.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ScrollMark {
     pub blink_flag: i32,
     pub blink_interval: i32,
@@ -306,9 +307,9 @@ pub struct ScrollMark {
 }
 
 /// What the board reads from the disc.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct BbsAssets {
-    pub file: Rc<SceneFile>,
+    pub file: Keyed<SceneFile>,
     /// `bbsThreadTbl` and `bbsThreadTblP` with their posts.
     pub tables: [Vec<ThreadList>; 2],
     /// `TEX_xdtbbsp1` and its height.
@@ -323,7 +324,7 @@ pub struct BbsAssets {
 /// The labels a post's lines are made with, read from the overlay:
 /// `"Author: "` (@2039, before the poster), and the Time Idol ranking's
 /// `"Time:   "` (@2065) and `"Player: "` (@2066).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Labels {
     pub author: Vec<u8>,
     pub time: Vec<u8>,
@@ -371,7 +372,7 @@ impl BbsEnv<'_> {
 }
 
 /// `ccThBBSCtrl` (0x850 bytes).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Bbs {
     pub thread_page: ThreadPage,
     pub msg_page: MsgPage,

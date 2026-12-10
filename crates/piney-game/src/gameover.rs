@@ -38,7 +38,7 @@ const SYS_LAYER: i16 = 0;
 /// `ccGame::ChangeRequest(1, 7)`: the mother task's soft reset.
 pub const RESET: i32 = 1;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Phase {
     /// The frame of the signal (`ccThGameCtrl`'s first step, the host's).
     Signalled,
@@ -58,7 +58,7 @@ enum Phase {
 }
 
 /// `ccThGameOver` and what `ccThGameCtrl` does around it.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct GameOverTask {
     phase: Phase,
     noise: Option<GameOverNoise>,
@@ -70,7 +70,7 @@ pub struct GameOverTask {
 }
 
 /// What a frame of the game over asks of the area.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Step {
     /// sysLayer's view as the noise left it, to squeeze the field's frame.
     pub view: Option<ViewFrame>,

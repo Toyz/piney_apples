@@ -31,7 +31,7 @@ pub fn notice(fonts: &piney_desktop::kanji::Fonts, width: u32, height: u32, line
 }
 
 /// The running game as a save state holds it.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Snapshot {
     pub session: SessionState,
     /// `ccPad` as the last frame read it: its pushes and repeats are
@@ -100,7 +100,7 @@ impl Live<'_> {
 }
 
 /// What the controls asked for this frame.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Action {
     Save,
     Load,
@@ -110,7 +110,7 @@ pub enum Action {
 
 /// The player's save state controls: four keys, and a pad button that,
 /// held, makes R1 save, L1 load and Left and Right choose the slot.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Config {
     pub save: Option<Keycap>,
     pub load: Option<Keycap>,
@@ -148,7 +148,7 @@ pub type Keys = [bool; 4];
 
 /// The controls as each frame reads them: an action on a press, not while
 /// held.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Controls {
     pub config: Config,
     was: [bool; 4],

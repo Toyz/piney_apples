@@ -7,6 +7,7 @@
 //! row is four (virus core, count) pairs, the cores key items of category
 //! 15. The steps are in docs/engine/field-ui.md (the gate hack).
 
+use piney_data::keyed::Keyed;
 use std::rc::Rc;
 
 use piney_data::vu0;
@@ -52,7 +53,7 @@ fn crystal_off(k: usize) -> String {
 }
 
 /// The texts the gate hack reads, and its file once loaded.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct HackTexts {
     /// `gtHackInfo`'s two lines.
     pub info: [Vec<u8>; 2],
@@ -60,7 +61,7 @@ pub struct HackTexts {
     pub bar: Vec<u8>,
     /// `xdhhack` (the runtime reads it with the menu's textures; tests may
     /// leave it out, and the screen then draws nothing 3D).
-    pub scene: Option<Rc<SceneFile>>,
+    pub scene: Option<Keyed<SceneFile>>,
 }
 
 impl std::fmt::Debug for HackTexts {
@@ -87,7 +88,7 @@ impl HackTexts {
 }
 
 /// `ccHackMenu` (0xa0 bytes).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct HackMenu {
     /// +0x00 `crystal`, +0x04 `frame`, +0x08 `complete`: which animations
     /// draw.
@@ -121,7 +122,7 @@ pub struct HackMenu {
     pub font: Spr,
 }
 
-fn anm(label: &'static str, scene: Option<&Rc<SceneFile>>, name: &str, m: &mut MenuCtrl) -> Anm {
+fn anm(label: &'static str, scene: Option<&Keyed<SceneFile>>, name: &str, m: &mut MenuCtrl) -> Anm {
     let mut a = Anm::labelled(label);
     set_anm(&mut a, scene, name, m);
     // `if (anmIndex) _AnimateForward(frameSpd)`.
@@ -129,7 +130,7 @@ fn anm(label: &'static str, scene: Option<&Rc<SceneFile>>, name: &str, m: &mut M
     a
 }
 
-fn set_anm(a: &mut Anm, scene: Option<&Rc<SceneFile>>, name: &str, m: &mut MenuCtrl) {
+fn set_anm(a: &mut Anm, scene: Option<&Keyed<SceneFile>>, name: &str, m: &mut MenuCtrl) {
     m.note(|| format!("[\"anm_set\",\"{}\",\"{name}\"]", a.label));
     if let Some(s) = scene {
         a.set(s, name);
@@ -148,7 +149,7 @@ fn forward(a: &mut Anm, m: &mut MenuCtrl) -> bool {
 
 impl HackMenu {
     /// `new ccHackMenu(ccs)`.
-    pub fn new(scene: Option<&Rc<SceneFile>>, protect: [i32; 8], m: &mut MenuCtrl) -> HackMenu {
+    pub fn new(scene: Option<&Keyed<SceneFile>>, protect: [i32; 8], m: &mut MenuCtrl) -> HackMenu {
         let cam = anm("cam", scene, "ANM_xdhcamer", m);
         let back = anm("back", scene, "ANM_xdhback0", m);
         let mut crystals = anm("crystal", scene, "ANM_xdhcrys0", m);
@@ -434,7 +435,7 @@ impl HackMenu {
 
 /// What the renderer needs of the screen's 3D this frame: the animations
 /// as `Draw` left them.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct HackDraw {
     pub cam: Anm,
     pub back: Anm,
@@ -452,7 +453,7 @@ impl std::fmt::Debug for HackDraw {
 }
 
 /// Where `GtHackMenu`'s own frames resume.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Resume {
     /// The screen breaking up and going black.
     Fall,

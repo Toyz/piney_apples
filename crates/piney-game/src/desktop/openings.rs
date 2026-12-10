@@ -20,7 +20,7 @@ use super::{Bridge, HostState, Target, boot_with};
 type Runs = Vec<(usize, Vec<u8>)>;
 
 /// What the player does after a frame of play.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 enum Action {
     /// `ccEvent::CheckOperate(num, 0)`, as the desktop asks it.
     Operate(i32),
@@ -31,7 +31,7 @@ enum Action {
 }
 
 /// One opening as the game ran it.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 struct Opening {
     actions: Vec<(u32, Action)>,
     extra: u32,

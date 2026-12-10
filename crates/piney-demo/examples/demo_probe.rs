@@ -7,6 +7,7 @@
 //! (`movecur`, `switch`, `neutral`, `fade`, `animate`, `play*`, `newgame`,
 //! `draw`, `main`, `logo`, `boot`, `thread`, `load`, `loadgame`, `lit`, ...).
 
+use piney_data::keyed::Keyed;
 use std::collections::HashMap;
 use std::io::BufRead;
 use std::rc::Rc;
@@ -105,7 +106,7 @@ fn tps(o: &Opening) -> String {
 
 /// A fresh control of volume `vol` (its `title<vol>`) with SetNeutral
 /// run, and the trace started.
-fn fresh(files: &[Rc<SceneFile>], vol: i16, paro: bool, fwd: HashMap<&'static str, bool>) -> Opening {
+fn fresh(files: &[Keyed<SceneFile>], vol: i16, paro: bool, fwd: HashMap<&'static str, bool>) -> Opening {
     let mut o = Opening::new(files[(vol.clamp(1, 4) - 1) as usize].clone());
     o.now_vol = vol;
     o.paro_flg = paro;
@@ -217,20 +218,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let disc = iso.volume()?;
     let _ = DISC.set(disc);
     let archive = Arc::new(Archive::new(iso.read_path("DATA/DATA.BIN")?)?);
-    let file = Rc::new(SceneFile::read(&archive, piney_demo::names::TITLE_FILE)?);
+    let file = SceneFile::read(&archive, piney_demo::names::TITLE_FILE)?;
     // Each volume's title (Infection's archive has all four), and the
     // volume the requests after a `vol N` line run as.
     let mut files = vec![file];
     for v in [piney_data::volume::Volume::Mut, piney_data::volume::Volume::Out, piney_data::volume::Volume::Qua] {
-        files.push(Rc::new(SceneFile::read(&archive, piney_demo::names::title_file(v))?));
+        files.push(SceneFile::read(&archive, piney_demo::names::title_file(v))?);
     }
     let mut vol = disc.number() as i16;
     let tables = NewGameTables::of(disc);
-    let font = piney_data::ccs::Ccs::parse(archive.inflate_named(piney_desktop::assets::FONT_FILE)?)?;
-    let (_, cluts) = piney_data::texture::read(&font)?;
-    let clut = font.find_object("CLT_xasc00").and_then(|o| cluts.get(&o)).ok_or("CLT_xasc00")?;
     // The load screens' texts and fonts: the disc's own.
-    let fonts = Fonts::of(disc, clut.colours.iter().map(|c| piney_draw::Rgba(*c)).collect());
+    let fonts = piney_desktop::assets::read_fonts(disc, &archive)?;
     let assets = DialogAssets::read(disc, fonts, &files[(disc.number() - 1) as usize])?;
     let stdin = std::io::stdin();
     let mut lines = stdin.lock().lines();

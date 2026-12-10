@@ -67,7 +67,7 @@ const K_1000: F = 0x447a_0000;
 const K_1E6: F = 0x4974_2400;
 
 /// `ccPrimRadInfo` (0x1c bytes): what a radiate is made from.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RadInfo {
     pub ty: i16,
     pub pnum: i16,
@@ -104,14 +104,14 @@ pub fn pair_continues(pair: [[i32; 4]; 2], cont: bool) -> bool {
 
 /// One point of a ray (`ccPrimPart` +0x10 + 0x30 i): its colour (+4, RGBA
 /// with the alpha in the top byte) and position (+0x10).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PrimVert {
     pub color: u32,
     pub pos: V4,
 }
 
 /// `ccPrimPart` (0xd0 bytes): one ray, inner points 0 and 2, outer 1 and 3.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PrimPart {
     /// +0x08 `col0` (the inner points), +0x0c `col1` (the outer).
     pub col0: u32,
@@ -136,7 +136,7 @@ impl PrimPart {
 /// position), +0x8d `matCalcSW`, the RGB its +0xb0 `color` is set from
 /// (`ccSetColor(color, rgb, 1.0)`, main 0x00138b60), +0xc0 `intensity`,
 /// +0xc4 `farDownStart`, +0xc8 `farDownEnd`, +0xcc `farDownEnd2`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct OmniLight {
     pub matrix: M4,
     pub mat_calc: bool,
@@ -148,7 +148,7 @@ pub struct OmniLight {
 }
 
 /// `ccPrimRadiate` (0xa0 bytes).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Radiate {
     /// +0x00 bit 0 `radFlag` (shining: [`Radiate::main`] runs), bit 1
     /// `lgtFlag` (the light is in the scene's group).
@@ -192,7 +192,7 @@ pub struct Radiate {
 }
 
 /// What a frame of a radiate asks of the rest of the game.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RadOut {
     /// `ccLightGrp::AddGrp(lgt)` into `cc3d`'s light group (+0x80), with the
     /// light as it now stands (a light already in the group stays).

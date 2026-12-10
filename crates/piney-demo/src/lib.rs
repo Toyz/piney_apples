@@ -21,6 +21,7 @@ pub mod opening;
 pub mod pause;
 pub mod seam;
 
+use piney_data::keyed::Keyed;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -73,7 +74,7 @@ pub const STREAM_FLASH_LEAD: u32 = 20;
 pub const STREAM_SKIP_FLASH: (i16, u32) = (50, 0x80ff_ffff);
 
 /// What a frame asks of the rest of the game.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Request {
     /// `ccSeOn(n)`, the common bank.
     Se(i32),
@@ -165,7 +166,7 @@ impl Default for Config {
 }
 
 /// Where `ccThDemo` is, between breaths.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Phase {
     /// Before the first breath: `ccSqStop(0)`, the control, `SetVolCcs`.
     Start,
@@ -192,9 +193,9 @@ pub enum Phase {
 }
 
 /// The title.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Demo {
-    file: Rc<SceneFile>,
+    file: Keyed<SceneFile>,
     open: Opening,
     /// `saveData`, and the event manager's operate bits the menu reads.
     state: SaveState,
@@ -229,14 +230,8 @@ impl Demo {
         if prg.name != names::PRG_NAME {
             return Err(piney_data::Error::Format(format!("{} is {}", names::PRG_PATH, prg.name)));
         }
-        let file = Rc::new(SceneFile::read(archive, names::title_file(iso.volume()?))?);
-        let font = Ccs::parse(archive.inflate_named(piney_desktop::assets::FONT_FILE)?)?;
-        let (_, cluts) = piney_data::texture::read(&font)?;
-        let clut = font
-            .find_object("CLT_xasc00")
-            .and_then(|o| cluts.get(&o))
-            .ok_or_else(|| piney_data::Error::NotFound("CLT_xasc00".into()))?;
-        let fonts = Fonts::of(iso.volume()?, clut.colours.iter().map(|c| Rgba(*c)).collect());
+        let file = SceneFile::read(archive, names::title_file(iso.volume()?))?;
+        let fonts = piney_desktop::assets::read_fonts(iso.volume()?, archive)?;
         let dialog = DialogAssets::read(iso.volume()?, fonts, &file)?;
         let tables = NewGameTables::of(iso.volume()?);
         let mut config = config;
@@ -253,7 +248,7 @@ impl Demo {
     }
 
     /// The title on an already read `title1`.
-    pub fn with_file(file: Rc<SceneFile>, config: Config) -> Demo {
+    pub fn with_file(file: Keyed<SceneFile>, config: Config) -> Demo {
         let parody_flag = config.save.parody();
         let mut open = Opening::new(file.clone());
         open.paro_flg = config.parody_item;
@@ -323,7 +318,7 @@ impl Demo {
     }
 
     /// `title1`, the title's scene.
-    pub fn file(&self) -> &Rc<SceneFile> {
+    pub fn file(&self) -> &Keyed<SceneFile> {
         &self.file
     }
 

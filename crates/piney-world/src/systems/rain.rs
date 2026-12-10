@@ -18,7 +18,7 @@ const K100: F = 0x42c8_0000;
 const MINUS_ONE: F = 0xbf80_0000;
 
 /// One of the fifty rain drops (`WORLD` +0x5400, 64 bytes each).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Drop {
     /// +0 the drop, +4 its splash (`EFF_sfp8rai6`).
     pub drop: Eff,
@@ -62,7 +62,7 @@ fn set_rain(weather: u32, rng: &mut Rng) -> Vec<Drop> {
 /// statics (`tcnt`, None until the first `DrawRain` draws it, `tcnt2`,
 /// `secnt`, `seflag`; main 0x00378d24-40) are the carry's
 /// (`AmbientStatics::rain`).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Rain {
     pub drops: Vec<Drop>,
     drawn: Vec<EffSprite>,
@@ -132,7 +132,7 @@ impl MapSystem for Rain {
 
 /// The storm's lightning (none outside a storm): `EFF_sfp8thu1-4`
 /// (+0x6080..), the one struck (+0x6094) and the frames it shows (+0x6090).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Thunder {
     pub effs: Option<[Eff; 4]>,
     pub index: usize,

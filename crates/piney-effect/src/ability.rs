@@ -24,7 +24,7 @@ const FIFTY: F = 0x4248_0000;
 
 /// `tableAbilityUpS1`-`S4`, `tableAbilityDownS1`-`S3`: textures by
 /// `checkEffAbilityColor`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Tables {
     pub up: [[i16; 8]; 4],
     pub down: [[i16; 8]; 3],

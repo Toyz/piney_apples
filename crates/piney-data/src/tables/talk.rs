@@ -7,7 +7,7 @@ pub use super::types::EvMsgData;
 use crate::volume::Volume;
 
 /// Where a record's name and text are: the addresses it holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RecordVa {
     pub name: u32,
     pub str: u32,

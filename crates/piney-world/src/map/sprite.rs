@@ -19,7 +19,7 @@ pub const FLIP: u32 = 0x40;
 const FLIPS: u32 = SHADOW | MIRROR | FLIP;
 
 /// One queued cell, with the sprite's fields at the call.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Packet {
     /// Which of the map's sprites (the owner's numbering).
     pub spr: u8,
@@ -49,7 +49,7 @@ pub struct Packet {
 }
 
 /// A `ccSprite` or `ccMask` as the map drives it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Spr {
     pub id: u8,
     /// `ctrl`'s 0x10, 0x20 and 0x40.
@@ -193,7 +193,7 @@ impl Spr {
 }
 
 /// One `SendPacket`: a sprite's queue as it went to its layer.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Send {
     pub spr: u8,
     pub sub: bool,
@@ -204,7 +204,7 @@ pub struct Send {
 /// and "Default Map", the dungeon's floor): a `ccInitKanji(16, 0)` kanji
 /// (kt 0, 64 texture rows, 16 packets, ctrl 0x10), its colour
 /// `ccSpriteColorTable[7]`, sent at once.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Text {
     /// The map's own numbering of its kanji.
     pub spr: u8,
@@ -216,7 +216,7 @@ pub struct Text {
 }
 
 /// What a frame of the map sent, in order.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Out {
     Send(Send),
     Text(Text),
@@ -224,7 +224,7 @@ pub enum Out {
 
 /// Where a sprite draws: its layer, the layer's view and its texture
 /// (`1 << TEX0.TH` rows).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Place {
     pub layer: i16,
     pub view: LayerView,
@@ -240,7 +240,7 @@ pub fn layer_screen(view: &LayerView, x: F, y: F) -> (i32, i32) {
 }
 
 /// A corner in 12.4 and its texel coordinates in 1/16 texels.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Corner {
     pub x: i32,
     pub y: i32,

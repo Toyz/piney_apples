@@ -8,10 +8,13 @@
 //! directions or more, or no edges casts no shadow. The same on every disc
 //! (MUT 0x00140160, OUT 0x0013e8b0, QUA 0x0013e670), in VU0's arithmetic.
 
+use crate::ccs::Ccs;
 use crate::field::ee;
+use crate::keyed::{Disc, Source};
 use crate::model::{Kind, Mmat};
 use crate::vu0::{self, ONE};
 use crate::vu1;
+use crate::{Error, Result};
 
 /// VU1 has room for 494 directions (`DecodeShadowModel`'s check).
 pub const MAX_NORMALS: usize = 495;
@@ -63,6 +66,25 @@ pub fn direction(n: [i32; 3]) -> [u32; 3] {
     let [x, y, z] = n.map(|c| vu1::itof12(c as u32));
     let [x, y, z, _] = vu0::vdiv([x, y, z, 0], F4096);
     [x, y, z]
+}
+
+/// Which shadow mesh: its scene file's stem and its MDL_ object.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ShadowKey {
+    pub stem: String,
+    pub object: u32,
+}
+
+impl Disc for ShadowMesh {
+    type Key = ShadowKey;
+
+    fn build(key: &ShadowKey, from: &Source<'_>) -> Result<Self> {
+        let ccs = Ccs::parse(from.archive.inflate_named(&key.stem)?)?;
+        let models = crate::model::models(&ccs)?;
+        let model = models.iter().find(|m| m.object == key.object);
+        let mesh = model.and_then(|m| m.mmats.first()).and_then(ShadowMesh::build);
+        mesh.ok_or_else(|| Error::NotFound(format!("{}'s shadow {:#x}", key.stem, key.object)))
+    }
 }
 
 impl ShadowMesh {

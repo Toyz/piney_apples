@@ -23,7 +23,7 @@ const STEP: F = 0x3b44_9ba6;
 
 /// The type's clumps (`CMP_o_<name><bg>_`), its scrolled material
 /// (`<prefix><bg + 1><suffix>`) and the layers the clumps draw on.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct LakeSkyDef {
     pub clumps: &'static [&'static str],
     pub material: (&'static str, &'static str),
@@ -34,7 +34,7 @@ pub struct LakeSkyDef {
 /// material and its Material chunk's cropV, and what the last frame drew:
 /// the V it wrote, the room's centre and size. The scroll is the
 /// executable's (`ExeStatics::dungeon_lake`).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct LakeSky {
     def: &'static LakeSkyDef,
     rooms: Rc<Rooms>,

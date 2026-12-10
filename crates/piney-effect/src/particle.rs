@@ -36,7 +36,7 @@ pub const PARTICLES_STR: usize = 150;
 pub type GenRef = u32;
 
 /// `ccParticleCtrl` (0x18 bytes) and particle.cpp's statics.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Particles {
     /// The list `gTop`..`gTail` (`next` +0x30), in the order started.
     pub gens: Vec<Generator>,

@@ -48,7 +48,7 @@ const MARK_BIT: u32 = 0x800;
 
 /// `EVENTAREA03`'s own: the fly-over `Draw` runs while area 43 is not
 /// marked on the server.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct FlyOver {
     /// +0x1c4 `cnt`: the fly-over's frame.
     pub cnt: i32,

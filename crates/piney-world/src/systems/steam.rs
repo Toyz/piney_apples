@@ -16,7 +16,7 @@ const K100: F = 0x42c8_0000;
 /// `DrawSteam`'s place (gcmn bss 0x00730580): only the burst's first
 /// frame writes it, and nothing else reads or writes it, so the field's
 /// own holds what the game's does.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Steam {
     pub pos: V4,
 }

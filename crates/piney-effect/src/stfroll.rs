@@ -32,7 +32,7 @@ const HALF_PI: F = 0x3fc9_0fdb;
 const NEG_PI: F = 0xc049_0fdb;
 
 /// The two animations (+0x48, `new ccAnm[2]`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Anim {
     Ring,
     Book,
@@ -49,7 +49,7 @@ impl Anim {
 
 /// A `ccAnm` as the roll uses one: its clip's time and step, whether
 /// `SetAnm` found the clip (+0xac), and its +0x88 transparency.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Anm {
     /// `frameNow * 256 + frameCnt`.
     pub time: u32,
@@ -74,7 +74,7 @@ impl Clips for piney_desktop::assets::SceneFile {
 
 /// A comet (0x80 bytes): four path points, the place along them, its
 /// generators and where it is.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Comet {
     /// The anchor its position is published under.
     pub key: u32,
@@ -131,14 +131,14 @@ impl Comet {
 
 /// One line of text the roll keeps: its table (the credits, or the last
 /// page's) and row.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LineRef {
     pub end: bool,
     pub row: usize,
 }
 
 /// What a frame of the roll draws, in its order.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Draw {
     /// `ccKanji::Disp(text, -1, 1, 1)` of kanji `k` at (x, y) on
     /// [`TEXT_LAYER`].
@@ -152,7 +152,7 @@ pub enum Draw {
 }
 
 /// What the roll asks of the game.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Ask {
     /// `ccBgmPlay(n)`.
     Bgm(i32),
@@ -163,7 +163,7 @@ pub enum Ask {
 }
 
 /// The roll's object.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct StfRoll {
     /// The rows as the roll rewrites their `y` (the game writes into its
     /// tables): the credits and the last page.

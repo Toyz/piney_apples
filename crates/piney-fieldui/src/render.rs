@@ -18,7 +18,7 @@ use crate::spr::{Obj, Packet};
 use crate::tables::Texts;
 
 /// The textures the menu's sprites cut their cells from.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Textures {
     /// `menuWin`: `xwindow::TEX_xwindo00` (menuWindow, menuWindowPr,
     /// menuWindowA, eneLife, targetCursol copy it).

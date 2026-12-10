@@ -23,7 +23,7 @@ const NEG_HALF_PI: F = 0xbfc9_0fdb;
 const LAND: u32 = 0x2000_0000;
 
 /// A Macha effect with a life of its own.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Fx {
     Laser(Laser),
     Shock(Shock),
@@ -50,7 +50,7 @@ fn aim(cx: &Cx, from: V4, to: V4) -> (F, F) {
 /// `ccBossEffLaserShot`: a bolt (`CMP_ex31les0`) from an eye to where the
 /// target stood, `speed` a frame along the line between, until the line
 /// from its start to it meets the land.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Laser {
     /// +0x20 where it is, +0x30 where it left, +0x40 where it was aimed.
     pub pos: V4,
@@ -93,7 +93,7 @@ impl Laser {
 /// `ccBossEffLightBallShock`: the light ball's blast (`CMP_ex31exp1`)
 /// growing 10/3 a frame as it fades by a thirtieth, with bursts of eight
 /// at random waits.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Shock {
     /// +0x20, +0x14, +0x30, +0x34.
     pub pos: V4,

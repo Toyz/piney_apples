@@ -30,7 +30,7 @@ pub const MSG_CLOSE: i32 = -1;
 pub const MSG_NONE: i32 = -2;
 
 /// One `evStrMsgTbl` record.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StrMsg {
     pub flag: u32,
     /// None for a NULL name.
@@ -70,7 +70,7 @@ pub fn read_table(volume: Volume, num: usize, parody: bool) -> Result<Option<Vec
 
 /// What the window is drawn with: the volume's fonts and `DATA.BIN`'s
 /// `xwindow` texture (both resident while a stream plays).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Look {
     fonts: Fonts,
     texture: Option<WindowTexture>,
@@ -83,7 +83,7 @@ impl Look {
 }
 
 /// `ccEventStream`'s window over one stream.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Subtitles {
     records: Vec<StrMsg>,
     /// `saveData.strWinMode` (+0x8430), the Movie Text option.

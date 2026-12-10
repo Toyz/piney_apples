@@ -3,7 +3,6 @@
 //! and the executable (the bitmap fonts).
 
 use std::collections::HashMap;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use glam::Vec3;
@@ -12,8 +11,10 @@ use piney_data::archive::Archive;
 use piney_data::ccs::Ccs;
 use piney_data::exe::Overlay;
 use piney_data::iso::Iso;
+use piney_data::keyed::{Disc, Keyed, KeyedSync, Source};
 use piney_data::model::VertexBox;
 use piney_data::scene::Scene;
+use piney_data::shadow::{ShadowKey, ShadowMesh};
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_draw::Rgba;
@@ -79,8 +80,8 @@ impl ModelInfo {
     }
 }
 
-/// One CCSF file with what the desktop draws from it.
-#[derive(Clone)]
+/// One CCSF file with what the desktop draws from it: disc data, held as
+/// a [`Keyed`] by its stem ("" for [`SceneFile::empty`]).
 pub struct SceneFile {
     /// The `DATA.BIN` member stem, as [`piney_draw::TexRef::Ccs`] names it.
     pub stem: String,
@@ -93,11 +94,27 @@ pub struct SceneFile {
     /// MDL_ object -> the model.
     pub models: HashMap<u32, ModelInfo>,
     /// Shadow MDL_ object -> its vertex scale and mesh (None: refused).
-    pub shadows: HashMap<u32, (f32, Option<Arc<piney_data::shadow::ShadowMesh>>)>,
+    pub shadows: HashMap<u32, (f32, Option<KeyedSync<ShadowMesh>>)>,
+}
+
+impl Disc for SceneFile {
+    type Key = String;
+
+    fn build(stem: &String, from: &Source<'_>) -> Result<Self> {
+        match stem.as_str() {
+            "" => Ok(SceneFile::empty_file()),
+            stem => SceneFile::parse(from.archive, stem),
+        }
+    }
 }
 
 impl SceneFile {
-    pub fn read(archive: &Archive, stem: &str) -> Result<Self> {
+    /// The DATA.BIN member `stem`, read and held by its stem.
+    pub fn read(archive: &Archive, stem: &str) -> Result<Keyed<SceneFile>> {
+        Keyed::made_by(stem.to_string(), |k: &String| SceneFile::parse(archive, k))
+    }
+
+    fn parse(archive: &Archive, stem: &str) -> Result<Self> {
         let ccs = Ccs::parse(archive.inflate_named(stem)?)?;
         let scene = Scene::read(&ccs)?;
         let anims = Animation::all(&ccs, &scene)?;
@@ -117,7 +134,9 @@ impl SceneFile {
         let mut shadows = HashMap::new();
         for m in piney_data::model::models(&ccs)? {
             if m.mtype & 8 != 0 {
-                let mesh = m.mmats.first().and_then(piney_data::shadow::ShadowMesh::build).map(Arc::new);
+                let key = ShadowKey { stem: stem.to_string(), object: m.object };
+                let mesh = m.mmats.first().and_then(ShadowMesh::build);
+                let mesh = mesh.and_then(|mesh| KeyedSync::made_by(key, |_| Ok(mesh)).ok());
                 shadows.insert(m.object, (m.scale, mesh));
             }
             let vertex_box = m.vertex_box();
@@ -144,7 +163,11 @@ impl SceneFile {
 
     /// A file with nothing in it: the stream of a map that loads none
     /// (Quarantine's ending), where no name is found.
-    pub fn empty() -> SceneFile {
+    pub fn empty() -> Keyed<SceneFile> {
+        Keyed::made_by(String::new(), |_| Ok(SceneFile::empty_file())).expect("an empty file is always made")
+    }
+
+    fn empty_file() -> SceneFile {
         let ccs = Ccs {
             data: Vec::new(),
             name: String::new(),
@@ -173,14 +196,15 @@ impl SceneFile {
 }
 
 /// Everything the desktop reads from the disc.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Assets {
     /// The disc's volume, whose tables the desktop reads.
     pub volume: Volume,
+    #[serde(with = "piney_data::keyed::archive")]
     pub archive: Arc<Archive>,
-    pub desk: Rc<SceneFile>,
+    pub desk: Keyed<SceneFile>,
     pub fonts: Fonts,
-    files: HashMap<String, Rc<SceneFile>>,
+    files: HashMap<String, Keyed<SceneFile>>,
 }
 
 /// The volume's two bitmap fonts, with `xasc00`'s palette.
@@ -192,7 +216,7 @@ pub fn read_fonts(volume: Volume, archive: &Archive) -> Result<Fonts> {
         .and_then(|o| cluts.get(&o))
         .ok_or_else(|| Error::NotFound("CLT_xasc00".into()))?;
     let palette = clut.colours.iter().map(|c| Rgba(*c)).collect();
-    Ok(Fonts::of(volume, palette))
+    Ok(Fonts::with_palette(volume, palette))
 }
 
 impl Assets {
@@ -201,7 +225,7 @@ impl Assets {
         if prg.name != "desktop.prg" {
             return Err(Error::Format(format!("{PRG_PATH} is {}", prg.name)));
         }
-        let desk = Rc::new(SceneFile::read(&archive, DESK_FILE)?);
+        let desk = SceneFile::read(&archive, DESK_FILE)?;
         let volume = iso.volume()?;
         let fonts = read_fonts(volume, &archive)?;
         let mut files = HashMap::new();
@@ -210,12 +234,12 @@ impl Assets {
     }
 
     /// A scene file by stem, read on first use (`ccStream::GetCCSAdrs`).
-    pub fn file(&mut self, stem: &str) -> Result<Rc<SceneFile>> {
+    pub fn file(&mut self, stem: &str) -> Result<Keyed<SceneFile>> {
         let key = stem.to_ascii_lowercase();
         if let Some(f) = self.files.get(&key) {
             return Ok(f.clone());
         }
-        let f = Rc::new(SceneFile::read(&self.archive, &key)?);
+        let f = SceneFile::read(&self.archive, &key)?;
         self.files.insert(key, f.clone());
         Ok(f)
     }

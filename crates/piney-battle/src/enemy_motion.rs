@@ -111,7 +111,7 @@ pub const GROUND_MASK: u32 = 0x2000_0002;
 pub const WALL_MASK: u32 = 0x4000_0002;
 
 /// A call into code that is not rules, at the point the game makes it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Call {
     /// An output of [`crate::enemy_ai`]'s rules (`Ai::out`) or of the
     /// affects the frame applies, handed on where the rule made it: the
@@ -217,7 +217,7 @@ pub trait MotionWorld: World {
 /// `ccEnemyDustInfo` rows (`info`, `n` of them), `dispSW` (+0xe0 bit 4),
 /// `eneSmoke` (+0x256), `anmNum` (+0x2bc), `frameNum` (+0x2c0, read as a
 /// signed short), `pos` and `dirc`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DustAt {
     pub info: Option<InfoRef>,
     pub n: i32,
@@ -233,7 +233,7 @@ pub struct DustAt {
 /// `ccEntryRaceTbl` (gcmn 0x005f1d60; the rows' own `ccEntry.func` is
 /// filled from it at run time), which sets the vtable, so which `action()`,
 /// `exclusive()` and `note()` it runs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     /// `ccEnemy1` (`ccEntryEnemy1`, 0x0043ecf0), race 0: the knights.
     E1,
@@ -361,7 +361,7 @@ impl Kind {
 
 /// What the motion code reads from the game's image besides the rule
 /// tables: each race's sound category and the animation names.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct MotionData {
     /// `ccEntryRaceTbl[race].seCategory` (gcmn 0x005f1d60, +8 of each
     /// 12-byte row).
@@ -472,7 +472,7 @@ pub fn act_slide(e: &mut Enemy, t_md: F, p_md: F, t_spd: F, p_spd: F, p_red: F) 
 }
 
 /// The heading an act follows.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 enum Head {
     /// `targetDirc`.
     Target,

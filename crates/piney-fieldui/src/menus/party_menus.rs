@@ -21,14 +21,14 @@ pub const TALK_NUM: usize = 0x220c;
 pub const PARTY_MEMBER_CALL: usize = 0x2224;
 
 /// An event record: `emode` and its lines (trailing empty ones left out).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PartyMsg {
     pub mode: i32,
     pub lines: Vec<Vec<u8>>,
 }
 
 /// PARTY's texts.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct PartyTexts {
     pub help: Vec<[Vec<u8>; 3]>,
     pub warn: Vec<[Vec<u8>; 3]>,

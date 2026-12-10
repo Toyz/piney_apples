@@ -21,7 +21,7 @@ const GUARD: F = 0x457f_fc00;
 const LAYER_EDGE: F = 0x457f_f000;
 
 /// What `ccShadowModel::Draw` reads of its `ccView`, as float bits.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ShadowView {
     /// +0xd0 (world to GS pixels) and +0x90 (view to GS pixels).
     pub world_screen: M4,
@@ -36,7 +36,7 @@ pub struct ShadowView {
 }
 
 /// The boxes `_ccCheckBoundingBoxEx` loads from the view (vf13 to vf16).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct Bounds {
     /// +0x1f0 and +0x200: `ccLayer::Init`'s (0, 0, 0, 8) and (4095, 4095,
     /// 0, far).
@@ -57,7 +57,7 @@ impl ShadowView {
 
 /// `ccShadowPacket` +0x15c: how the buffer counts the volumes. Every packet
 /// the game makes counts (1); the code has two more.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Mode {
     /// Front faces add 1 to red, back faces take 1 away.
     Count,
@@ -82,7 +82,7 @@ impl Mode {
 
 /// What `ccShadowModel::Draw` takes from the model, the object, the draw
 /// environment and the shadow packet.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Params {
     /// The model's vertex scale (`ccModel` +0x0c).
     pub scale: F,
@@ -98,14 +98,14 @@ pub struct Params {
 }
 
 /// The colour (RGBAQ) and blend (ALPHA_2) the GS draws a polygon with.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Blend {
     pub colour: u64,
     pub alpha: u64,
 }
 
 /// What `ccShadowModel::Draw` sends VU1 for a draw.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Setup {
     /// The scissor: (-x0, -y0, 0, -1) and (x1, y1, 0, 1).
     pub scissor: [V4; 2],
@@ -143,7 +143,7 @@ pub fn model_box(mesh: &ShadowMesh, scale: F) -> [V4; 2] {
 /// VU0's vf21 as a box check finds it. The shadow's reads its x, y and z
 /// (`mc0_CheckBoundingBoxShadow`'s `add.w` sets only w); each check leaves
 /// its matrix times its last corner.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Vf21 {
     /// A vector the port has: a check's last corner, or VU0's reset zero.
     Known(V4),
@@ -166,7 +166,7 @@ impl Vf21 {
 
 /// What an object's `ccObj::Draw` (0x0013f220) does to vf21 before its
 /// shadow model.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Prelude {
     /// It has a parent, so `_SetLWMatrix` runs (else `sceVu0CopyMatrix`).
     pub parent: bool,
@@ -187,7 +187,7 @@ impl Prelude {
 }
 
 /// What `_ccCheckBoundingBoxEx` returns (vi01).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Seen {
     /// No corner within one side of the clip box: culled (0).
     Culled,

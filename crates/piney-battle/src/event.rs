@@ -8,7 +8,7 @@
 /// Who an event is about: the acting character (`this`, the attacker, the
 /// caster), the single target, or a character by its index in the slice
 /// an area rule was given.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Who {
     Me,
     Target,
@@ -17,7 +17,7 @@ pub enum Who {
     Nobody,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Event {
     /// `on->EntryAffect(by, kind, p0, p1, p2)` (gcmn 0x0056b020): `kind` 1
     /// damage (p0 the amount, p1 the skill), 3 poison, 4 SP loss, 7

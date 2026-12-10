@@ -11,7 +11,7 @@ use piney_controls::keyboard::{Bindings, Keycap, Named};
 use super::keys;
 
 /// The page's groups, each with its own Reset to defaults.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Section {
     Display,
     Sound,
@@ -42,7 +42,7 @@ impl Section {
 }
 
 /// Every setting, in [`TABLE`]'s order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Key {
     Fullscreen,
     RenderScale,
@@ -125,7 +125,7 @@ impl Key {
 }
 
 /// A setting's value.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Value {
     Bool(bool),
     Int(i32),
@@ -172,7 +172,7 @@ impl Value {
 }
 
 /// One entry of a choice: its value and how it reads.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Pick {
     pub value: Value,
     pub label: &'static str,
@@ -189,14 +189,14 @@ const fn pick_f(f: f64, label: &'static str) -> Pick {
 /// How a choice shows a value not in its list: as its first entry (the
 /// game's own menus' fields, where Init's value may be another), or as the
 /// number and a unit (a speed the file or a flag gave).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Other {
     AsFirst,
     Number(&'static str),
 }
 
 /// How a number reads on the page.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Show {
     Plain,
     /// With its sign: an offset.
@@ -208,7 +208,7 @@ pub enum Show {
 }
 
 /// What a setting holds.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     /// On or off.
     Switch,
@@ -229,7 +229,7 @@ pub const VOLUME_MAX: i32 = 256;
 pub const VOLUME_STEP: i32 = 8;
 
 /// How the page shows a setting.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Control {
     Switch,
     /// Two to four choices side by side.
@@ -259,20 +259,20 @@ impl Kind {
 
 /// A field of the save's option block that a setting is kept in: the game's
 /// own Option menus write it, and the file follows them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SaveField {
     pub at: usize,
     pub width: Width,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Width {
     Short,
     Byte,
 }
 
 /// A command-line flag of a setting.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Flag {
     /// `--name` alone sets this value.
     Set(&'static str, Value),
@@ -294,7 +294,7 @@ impl Flag {
 }
 
 /// One setting.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Setting {
     pub key: Key,
     /// Its name in the file, and the console's command for it.

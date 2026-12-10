@@ -44,7 +44,7 @@ pub fn takes(volume: Volume, n: i32) -> bool {
 
 /// A skill's name: its texture (`SetTex(file, tex, 1)`), the texture's
 /// height and the name's row in it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Name {
     pub tex: TexRef,
     pub tex_h: i32,
@@ -53,14 +53,14 @@ pub struct Name {
 
 /// What one `Draw` sends: the name (its transparency and `wv`) and the two
 /// bars' logical y, as the game's calls give them (f32 bits).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Sent {
     pub name: Option<(u32, i32)>,
     pub bars: Option<[u32; 2]>,
 }
 
 /// `ccBossEffCinemaFade`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Cinema {
     /// `CineMode`.
     pub mode: u8,

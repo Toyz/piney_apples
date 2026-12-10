@@ -5,6 +5,7 @@
 //! a path of the field's animation with `WORLD_MAN::SetTransMode` on.
 //! Field 12 adds `se4_9`'s three pieces. docs/engine/evarea.md.
 
+use piney_data::keyed::Keyed;
 use std::borrow::Cow;
 use std::rc::Rc;
 
@@ -102,7 +103,7 @@ const BODY_ANIM: &str = "ANM_se4_7_1a";
 /// same path), the constructor's `discCnt` (+0x1c4), the frame the disc
 /// stops at for each `discCnt` (past them, the animation's end), and where
 /// it starts back in the field it left (`fieldPrev`): its run's end.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Path {
     pub anim: &'static str,
     pub dummy: &'static str,
@@ -112,7 +113,7 @@ pub struct Path {
 }
 
 /// A field's disc: its path, none in field 12.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct DiscDef {
     pub path: Option<Path>,
 }
@@ -136,7 +137,7 @@ static NO_PATH: DiscDef = DiscDef { path: None };
 
 /// One `FLOATROCK` (0x40 bytes, areabk0.cpp): a rock rising slowly through
 /// its cell of a 10 x 10 grid, fading in and out.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FloatRock {
     /// +0x00, +0x04: its cell of `floatRockPos`.
     pub x: u32,
@@ -219,10 +220,10 @@ pub fn set_float_rock_param(
 /// `EVENTAREAB8`'s own: the disc (`anmArray[0]`) and the path it runs,
 /// `discCnt` (+0x1c4), `move` (+0x1c8, 0 once it stopped), `discPos`
 /// (+0xc90) and `discPrevPos` (+0xca0).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Disc {
     def: &'static DiscDef,
-    file: Rc<SceneFile>,
+    file: Keyed<SceneFile>,
     pub cnt: i32,
     pub moving: bool,
     pub play: Option<Play>,
@@ -380,12 +381,12 @@ impl MapSystem for Disc {
 /// `EVENTAREAB8`'s own: the 40 rocks (+0x200), `floatRockPos` (MUT
 /// 0x0073eb00, the cells taken), the rocks' clumps' models by [`ROCKS`],
 /// and what the last `DrawRock`s drew.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Rocks {
     pub rocks: Vec<FloatRock>,
     pub grid: [[u8; 10]; 10],
     models: Vec<Vec<u32>>,
-    file: Rc<SceneFile>,
+    file: Keyed<SceneFile>,
     field: i32,
     drawn: Vec<(usize, F)>,
 }
@@ -492,9 +493,9 @@ impl MapSystem for Rocks {
 /// (+0x1f0) and `body[0..2]` (+0x1d8) at their places (the constructor's
 /// `sceVu0UnitMatrix` and `TransMatrix`), each with its hit models (on the
 /// list while its `ccClump::HitEnable` holds).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Bodies {
-    file: Rc<SceneFile>,
+    file: Keyed<SceneFile>,
     pub anm: Play,
     pub bodies: Vec<(Vec<u32>, V4)>,
     hits: Vec<Vec<HitModel>>,
@@ -502,7 +503,7 @@ pub struct Bodies {
 
 impl Bodies {
     pub fn new(_: &'static (), cx: &mut BuildCx) -> Result<Bodies> {
-        let file = Rc::new(SceneFile::read(cx.archive, BODY_FILE)?);
+        let file = SceneFile::read(cx.archive, BODY_FILE)?;
         let all = HitModel::read(cx.volume, &file.ccs)?;
         let (mut bodies, mut hits) = (Vec::new(), Vec::new());
         for (name, at) in BODIES {

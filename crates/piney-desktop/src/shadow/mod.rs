@@ -10,8 +10,8 @@ mod draw;
 mod gif;
 mod vu1;
 
-use std::sync::Arc;
 
+use piney_data::keyed::KeyedSync;
 use piney_data::shadow::ShadowMesh;
 use piney_data::vu0::{F, M4, V4};
 use piney_draw::{Cmd, ShadowGroup, ShadowPass};
@@ -34,14 +34,14 @@ const ZURE: [[i32; 2]; 10] =
     [[0, 0], [16, 16], [-16, -16], [0, 14], [-14, -8], [14, -8], [16, 16], [-16, 16], [16, -16], [-16, -16]];
 
 /// A volume `AddPacket` took: its mesh and what `Draw` sent VU1.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct Cast {
-    mesh: Arc<ShadowMesh>,
+    mesh: KeyedSync<ShadowMesh>,
     setup: Setup,
 }
 
 /// One alpha's volumes, in the order `AddPacket` chained them.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct Group {
     alpha: u8,
     casts: Vec<Cast>,
@@ -49,7 +49,7 @@ struct Group {
 
 /// `ccShadowPacket` (0x160 bytes, `docs/engine/shadow.md`): its buffer,
 /// darkness and layer, and this frame's volumes by shadow alpha.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ShadowPacket {
     /// Its layer's priority.
     pub layer: i16,
@@ -156,7 +156,7 @@ impl ShadowPacket {
 /// The draw environment's shadow (`ccDrawEnv` +0x8c to +0xa4), the packets
 /// `WORLD_MAN::GO` made (`ccShadowPacket::root`), and the VU state the
 /// shadow draws leave for the next.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Shadows {
     pub packets: Vec<ShadowPacket>,
     /// +0x8c: the packet shadows go to; None casts nothing.
@@ -222,7 +222,7 @@ impl Shadows {
     /// The owner's `ccObj::Draw` up to its shadow ([`Prelude`]), then
     /// `ccShadowModel::Draw` of a shadow mesh at `local_world`, with the
     /// environment's alpha, length and light, into the active packet.
-    pub fn cast(&mut self, mesh: &Arc<ShadowMesh>, scale: F, local_world: M4, prelude: Prelude) {
+    pub fn cast(&mut self, mesh: &KeyedSync<ShadowMesh>, scale: F, local_world: M4, prelude: Prelude) {
         let Some(v) = self.view else { return };
         self.vf21 = prelude.vf21(self.vf21, &v, &local_world);
         let Some(k) = self.active else { return };
@@ -241,7 +241,7 @@ impl Shadows {
             th: pk.height.trailing_zeros() as u8,
         };
         if let Some(setup) = draw(mesh, &v, &p, alpha_blend(), &mut self.vf21) {
-            pk.add(self.alpha.min(128), Cast { mesh: Arc::clone(mesh), setup });
+            pk.add(self.alpha.min(128), Cast { mesh: mesh.clone(), setup });
         }
     }
 
@@ -280,7 +280,8 @@ mod tests {
             stretch: [0; 4],
             offset: [0; 2],
         };
-        Cast { mesh: Arc::new(ShadowMesh::default()), setup }
+        let key = piney_data::shadow::ShadowKey { stem: String::new(), object: 0 };
+        Cast { mesh: KeyedSync::made_by(key, |_| Ok(ShadowMesh::default())).unwrap(), setup }
     }
 
     /// `GetPacketList`: one group per alpha, kept in descending alpha; the

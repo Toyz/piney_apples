@@ -15,7 +15,7 @@ pub trait Rng {
 
 /// newlib's generator. `srand(s)` sets the state to `s`; a fresh `_reent`
 /// starts at 1.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Rand(pub u64);
 
 impl Default for Rand {
@@ -66,8 +66,9 @@ impl Rng for Counted<'_> {
 
 /// `ccRand`'s source: `genrand()` (main 0x001d9620), MT19937 with the 1998
 /// `sgenrand` seeding.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Genrand {
+    #[serde(with = "crate::keyed::array")]
     pub mt: [u32; 624],
     /// `mti`: the next word; 624 or more regenerates, 625 (the value in
     /// the executable) seeds with 4352 first.
@@ -164,7 +165,7 @@ pub fn init_rand(count: u32, last_rnd: &mut u16) -> Genrand {
 /// The three generators main's memory holds, lent together to whatever
 /// draws from them in place (the battle's tasks, the menus, the staff
 /// roll): power-on leaves `rand()` at 1, `lastRnd` 0 and `ccRand` unseeded.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Gens {
     /// newlib's `rand()` (`*_impure_ptr + 168`).
     pub rand: Rand,

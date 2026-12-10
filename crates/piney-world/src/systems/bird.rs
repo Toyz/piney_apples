@@ -2,6 +2,7 @@
 //! of the rain, `CMP_sfp8how1` of `field_eff`, circling out and back from
 //! its home over the dungeon's entrance, on charLayer.
 
+use piney_data::keyed::Keyed;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -20,7 +21,7 @@ const CLUMP: &str = "CMP_sfp8how1";
 const TURN: F = 0x3d00_adfd;
 
 /// One `BIRD`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Hawk {
     /// +0x10 the turn a frame, +0x40 the heading.
     pub turn: F,
@@ -70,10 +71,10 @@ impl Hawk {
 
 /// The hawk (none by night or in the rain), its clump's models, and where
 /// the last `Move` put it.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Bird {
     pub hawk: Option<Hawk>,
-    eff: Option<Rc<SceneFile>>,
+    eff: Option<Keyed<SceneFile>>,
     models: Vec<u32>,
     pub matrix: [V4; 4],
 }

@@ -29,7 +29,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use piney_data::iso::Iso;
-use piney_data::sound::{self, Bank, SndData, Tables, voice};
+use piney_data::keyed::KeyedSync;
+use piney_data::sound::{self, Bank, BankKey, BgmPcm, SndData, Tables, voice};
 
 use crate::driver::{Command, Driver, VoiceCmd};
 use crate::hsyn::Synth;
@@ -52,18 +53,44 @@ pub const TICK_US: u64 = 4167;
 pub const SE_SPU_ADDR: u32 = 0x5010;
 pub const MUSIC_SPU_BASE: u32 = 0x5020;
 
-/// A `BGM.BIN` track playing into the sound-data input.
-#[derive(Clone)]
+/// Samples playing into the sound-data input.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Stream {
-    pcm: Vec<i16>,
+    pcm: Samples,
     pos: usize,
     looped: bool,
+}
+
+/// A stream's samples: a `BGM.BIN` track's, built again from the disc on a
+/// save state's load, or a movie's or a cutscene's the game queued.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+enum Samples {
+    Track(KeyedSync<BgmPcm>),
+    Queued(#[serde(with = "piney_data::keyed::unwritten")] Queued),
+}
+
+/// A movie's or a cutscene's samples, queued by the game: not in a state
+/// on disk yet.
+#[derive(Clone)]
+struct Queued(Vec<i16>);
+
+impl piney_data::keyed::Unwritten for Queued {
+    const WHY: &'static str = "a movie's or a cutscene's sound is playing";
+}
+
+impl Samples {
+    fn get(&self) -> &[i16] {
+        match self {
+            Samples::Track(t) => &t.0,
+            Samples::Queued(q) => &q.0,
+        }
+    }
 }
 
 /// What SEWORDS's channel 0 streams into core 0's sound-data input: a
 /// `BGM.BIN` track or a voice line, never both - `wordPlay` and `bgmPlay`
 /// refuse while the channel has a file open.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 enum Input {
     Bgm(Stream),
     Voice(Word),
@@ -71,12 +98,13 @@ enum Input {
 
 /// Everything behind the output: the SPU2, the synthesizer's four ports,
 /// the three sequencers and the EE driver, advanced sample by sample.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Engine {
     pub spu: Spu,
     pub synth: Synth,
     pub seq: [Sequencer; 3],
     pub driver: Driver,
+    #[serde(with = "piney_data::keyed::fixed")]
     tables: &'static Tables,
     /// Port 0's messages from the EE, delivered at the next tick.
     port0: Vec<u8>,
@@ -87,7 +115,7 @@ pub struct Engine {
     in_play: [bool; 3],
     /// SNDBASE's `playtype` (`ccSndCmd3(0x300, t)`).
     play_type: i32,
-    music: Option<Arc<Bank>>,
+    music: Option<KeyedSync<Bank>>,
     input: Option<Input>,
     clock: Ticker,
     pub ticks: u64,
@@ -95,7 +123,7 @@ pub struct Engine {
 
 /// SNDBASE's tick against the 48 kHz output: time towards the next tick,
 /// in 1/48,000 us.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 struct Ticker(u64);
 
 impl Ticker {
@@ -113,9 +141,9 @@ impl Ticker {
 
 /// `ccSndCommSeLoad` (0x00182050): the common SE bank in sound RAM, and
 /// synthesizer port 0 holding it at priority 0x40, 16 voices, volume 256.
-fn se_port(se_bank: Arc<Bank>) -> (Spu, Synth) {
+fn se_port(se_bank: KeyedSync<Bank>) -> (Spu, Synth) {
     let mut spu = Spu::new();
-    spu.write_ram(SE_SPU_ADDR as usize, &se_bank.bd);
+    spu.ram.load(SE_SPU_ADDR, se_bank.clone());
     let mut synth = Synth::new();
     synth.load(0, se_bank, SE_SPU_ADDR);
     synth.set_attr(0, 0x1040);
@@ -124,7 +152,7 @@ fn se_port(se_bank: Arc<Bank>) -> (Spu, Synth) {
 }
 
 impl Engine {
-    fn new(se_bank: Arc<Bank>, tables: &'static Tables) -> Engine {
+    fn new(se_bank: KeyedSync<Bank>, tables: &'static Tables) -> Engine {
         let (spu, synth) = se_port(se_bank);
         Engine {
             spu,
@@ -146,7 +174,7 @@ impl Engine {
     /// The driver's commands, in order; `voices` holds the file bytes read
     /// for each [`Command::Voice`] (see [`seword::read_len`]), `None` where
     /// the file is not on the disc.
-    fn apply(&mut self, snd: &SndData, cmds: Vec<Command>, voices: Vec<Option<Vec<u8>>>) {
+    fn apply(&mut self, snd: &SndData, cmds: Vec<Command>, voices: Vec<Option<KeyedSync<voice::Line>>>) {
         let mut voices = voices.into_iter();
         for c in cmds {
             match c {
@@ -218,7 +246,7 @@ impl Engine {
     /// (a line or a `BGM.BIN` track), or when the file cannot be opened or
     /// preloaded; else the line streams from the next sample, the input
     /// volume set from `vol` (`BgmStart`'s `BgmSetVolumeDirect`).
-    fn word_play(&mut self, v: &VoiceCmd, data: Option<Vec<u8>>) {
+    fn word_play(&mut self, v: &VoiceCmd, data: Option<KeyedSync<voice::Line>>) {
         if self.input.is_some() {
             return;
         }
@@ -245,7 +273,7 @@ impl Engine {
     /// given the bank (priority 0x10, 32 voices), sequence i loaded into
     /// sequencer i and located to its start.
     fn load_music(&mut self, snd: &SndData, row: &sound::SqLoad) {
-        let Ok(bank) = snd.load_row(row) else { return };
+        let Ok(bank) = KeyedSync::made_by(BankKey::Row(*row), |k| snd.bank(k)) else { return };
         for port in 0..4 {
             self.synth.reset_all_controllers(port);
             self.synth.all_note_off(port, &mut self.spu);
@@ -258,8 +286,8 @@ impl Engine {
             *f = false;
         }
         let at = MUSIC_SPU_BASE + self.tables.commse[2];
-        self.spu.write_ram(at as usize, &bank.bd);
-        self.music = Some(Arc::new(bank));
+        self.spu.ram.load(at, bank.clone());
+        self.music = Some(bank);
     }
 
     /// `ccSndCmd(0x9051 + i)`, `(0xa1 + i, 0x2010)`, `(0x40 + i)`: port
@@ -320,10 +348,11 @@ impl Engine {
     fn input_sample(&mut self) -> (i16, i16) {
         let v = match &mut self.input {
             None => return (0, 0),
-            Some(Input::Bgm(s)) if s.pos + 1 < s.pcm.len() => {
-                let v = (s.pcm[s.pos], s.pcm[s.pos + 1]);
+            Some(Input::Bgm(s)) if s.pos + 1 < s.pcm.get().len() => {
+                let pcm = s.pcm.get();
+                let v = (pcm[s.pos], pcm[s.pos + 1]);
                 s.pos += 2;
-                if s.pos + 1 >= s.pcm.len() && s.looped {
+                if s.pos + 1 >= pcm.len() && s.looped {
                     s.pos = 0;
                 }
                 Some(v)
@@ -343,14 +372,13 @@ impl Engine {
 /// prompt, [`Audio::hold`]), the engine is not rendered at all: its ticks,
 /// voices, reverb and input stand on the sample they reached, and go on
 /// from it when let go, as if never held.
-#[derive(Clone)]
 pub struct Mixer {
     engine: Engine,
     /// How many of the port's screens hold the game now.
     holds: u32,
     /// The port's own sounds, made at the first hold and kept.
     aside: Option<Aside>,
-    se_bank: Arc<Bank>,
+    se_bank: KeyedSync<Bank>,
     /// The game's speed against the clock (the port's fast-forward).
     pace: Pace,
     /// The engine's samples for one output buffer while fast.
@@ -362,7 +390,7 @@ pub struct Mixer {
 /// step with the game's frames (a cutscene's queued samples, a voice line
 /// against its window). Played, each `times` are averaged into one: the
 /// sound at that speed and pitch, never stalled; or not played at all.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Pace {
     #[default]
     Normal,
@@ -373,8 +401,7 @@ pub enum Pace {
 }
 
 impl Mixer {
-    fn new(se_bank: Bank, tables: &'static Tables) -> Mixer {
-        let se_bank = Arc::new(se_bank);
+    fn new(se_bank: KeyedSync<Bank>, tables: &'static Tables) -> Mixer {
         Mixer {
             engine: Engine::new(se_bank.clone(), tables),
             holds: 0,
@@ -441,7 +468,6 @@ impl Mixer {
 /// bank on a synthesizer and an SPU2 of their own, ticked on their own
 /// clock, so they never take a voice, a tick or a sample of the game's.
 /// Dry: the game's hall reverb is the game's.
-#[derive(Clone)]
 struct Aside {
     spu: Spu,
     synth: Synth,
@@ -450,7 +476,7 @@ struct Aside {
 }
 
 impl Aside {
-    fn new(se_bank: Arc<Bank>) -> Aside {
+    fn new(se_bank: KeyedSync<Bank>) -> Aside {
         let (mut spu, synth) = se_port(se_bank);
         spu.reverb_on = false;
         Aside { spu, synth, port0: Vec::new(), clock: Ticker::default() }
@@ -503,7 +529,6 @@ impl DerefMut for Locked<'_> {
 /// the screen's own sounds ([`Hold::se_on`]); dropped, the game's sound
 /// goes on from the very sample it stopped at.
 #[must_use = "the game's sound goes on as soon as the hold is dropped"]
-#[derive(Clone)]
 pub struct Hold {
     mixer: Arc<Mutex<Mixer>>,
     tables: &'static Tables,
@@ -533,7 +558,7 @@ impl Drop for Hold {
 /// the field's music, 1 into a dungeon or out of the field), and
 /// `pgRideFlag`, which keeps `bgmChange` from switching to the battle
 /// music while riding.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PgBgm {
     Init,
     End(i32),
@@ -565,7 +590,7 @@ impl Audio {
     /// From the banks alone, rendering only on request.
     pub fn from_snddata(snd: SndData) -> Result<Audio> {
         let tables = snd.tables();
-        let se = snd.commse(tables)?;
+        let se = KeyedSync::made_by(BankKey::Common, |k| snd.bank(k))?;
         let mut mixer = Mixer::new(se, tables);
         mixer.engine.driver.set_voice(piney_data::tables::voice::of(snd.volume()));
         mixer.engine.driver.volume = snd.volume();
@@ -656,10 +681,11 @@ impl Audio {
 
     /// What SEWORDS reads of a line: its file from `ofs` on, as far as the
     /// stream can go; `None` when the file is not on the disc.
-    fn read_voice(&self, v: &VoiceCmd) -> Option<Vec<u8>> {
+    fn read_voice(&self, v: &VoiceCmd) -> Option<KeyedSync<voice::Line>> {
         let path = self.iso.as_ref()?;
-        let ofs = u64::try_from(v.ofs).ok()?;
-        voice::read_voice(&mut Iso::open(path).ok()?, v.file, ofs, seword::read_len(v.size)).ok()
+        let key = voice::LineKey { path: v.file.to_string(), ofs: u64::try_from(v.ofs).ok()?, len: seword::read_len(v.size) };
+        let read = |k: &voice::LineKey| voice::read_voice(&mut Iso::open(path)?, &k.path, k.ofs, k.len).map(voice::Line);
+        KeyedSync::made_by(key, read).ok()
     }
 
     /// `ccSeOn(n)`: sound effect `n` of `seData`.
@@ -981,21 +1007,16 @@ impl Audio {
     /// in the Grunty race, 1 the staff roll) into the sound-data input, at
     /// `0x7fff * bgmVol >> 8`.
     pub fn bgm_stream(&self, track: usize) -> Result<()> {
-        let t = *self.tables.bgm.get(track).ok_or_else(|| Error::NotFound(format!("BGM.BIN track {track}")))?;
+        let looped = self.tables.bgm.get(track).is_some_and(|t| t.loops());
         let path = self.iso.as_ref().ok_or_else(|| Error::NotFound("the disc image".into()))?;
-        let mut disc = Iso::open(path)?;
-        let entry = disc.find("VOICE/BGM.BIN")?;
-        let raw = disc.read_at(&entry, t.ofs as u64, t.size as usize)?;
-        if raw.len() != t.size as usize {
-            return Err(Error::NotFound(format!("BGM.BIN track {track} runs past the file")));
-        }
-        let pcm = raw.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c)).collect();
+        let read = |&t: &usize| sound::read_bgm_track(&mut Iso::open(path)?, self.tables, t).map(BgmPcm);
+        let pcm = Samples::Track(KeyedSync::made_by(track, read)?);
         let mut e = self.engine();
         let vol = ((0x7fff * e.driver.bgm_vol) >> 8) as u16;
         e.spu.input_vol = (vol, vol);
         // SEWORDS's bgmPlay would refuse while a line streams; nothing that
         // plays BGM.BIN is ported yet, so the track takes the channel.
-        e.input = Some(Input::Bgm(Stream { pcm, pos: 0, looped: t.loops() }));
+        e.input = Some(Input::Bgm(Stream { pcm, pos: 0, looped }));
         Ok(())
     }
 
@@ -1017,7 +1038,7 @@ impl Audio {
     pub fn movie_stream(&self, pcm: Vec<i16>) {
         let mut e = self.engine();
         e.spu.input_vol = (0x7fff, 0x7fff);
-        e.input = Some(Input::Bgm(Stream { pcm, pos: 0, looped: false }));
+        e.input = Some(Input::Bgm(Stream { pcm: Samples::Queued(Queued(pcm)), pos: 0, looped: false }));
     }
 
     /// A STREAM cutscene's samples (`CcspcmSetData`, interleaved 48 kHz
@@ -1028,8 +1049,8 @@ impl Audio {
         let mut e = self.engine();
         e.spu.input_vol = (0x7fff, 0x7fff);
         match &mut e.input {
-            Some(Input::Bgm(s)) if !s.looped => s.pcm.extend(pcm),
-            _ => e.input = Some(Input::Bgm(Stream { pcm, pos: 0, looped: false })),
+            Some(Input::Bgm(Stream { pcm: Samples::Queued(q), looped: false, .. })) => q.0.extend(pcm),
+            _ => e.input = Some(Input::Bgm(Stream { pcm: Samples::Queued(Queued(pcm)), pos: 0, looped: false })),
         }
     }
 
@@ -1095,7 +1116,7 @@ impl Audio {
 }
 
 /// The game's sound in a save state ([`Audio::snapshot`]).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct AudioState {
     engine: Engine,
     kept_loop: i32,

@@ -22,7 +22,7 @@ const FAR: F = 0x4743_5000;
 const MINUS_ONE: F = 0xbf80_0000;
 
 /// One `ccLandmark`.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Landmark {
     pub pos: V4,
     pub name: i32,
@@ -32,7 +32,7 @@ pub struct Landmark {
 }
 
 /// A town's navigation map as `ccSetNaviMap` leaves it.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct NaviMap {
     /// The disc's volume: its code's square root (`sqrt.s` from Outbreak
     /// on, [`ee::sqrtf_on`]).
@@ -295,7 +295,7 @@ impl NaviMap {
 }
 
 /// `CheckMainLineLink`'s globals: `searchDepth` and `linkCheckFlag`.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Search {
     depth: i32,
     flag: u32,
@@ -372,7 +372,7 @@ impl Search {
 }
 
 /// A `ccNavi` as a town uses it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Navi {
     /// +0x00 `goalPos`.
     pub goal_pos: V4,

@@ -120,7 +120,7 @@ impl<W: FellowWorld + ?Sized> FellowWorld for Share<'_, '_, W> {
 /// What the party's movement keeps between frames: the following's
 /// `aiOpenDirc`, the dungeon's path-finding map (`buf`, `buf2`,
 /// `bufFlag`), the Root Town's landmarks.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Keep {
     pub follow: FollowState,
     pub path: PathMap,

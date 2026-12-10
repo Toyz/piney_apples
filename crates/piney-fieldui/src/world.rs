@@ -7,7 +7,7 @@
 //! `ccCalcTagPos` project through the field camera).
 
 /// `ccGame` as the menus read it.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Game {
     /// +0x00 `status`: 5 in The World.
     pub status: i32,
@@ -45,7 +45,7 @@ pub struct Game {
 }
 
 /// A character as the HUD reads it (`ccChar` and its `ccCharBaseParam`).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CharInfo {
     /// Identity for the runtime (pointer equality in the game); never 0.
     pub handle: u32,
@@ -174,7 +174,7 @@ impl CharInfo {
 }
 
 /// The field around the menus, one frame's worth.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct World {
     pub game: Game,
     /// Where the chat balloons' speakers are this frame (for those of

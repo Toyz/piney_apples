@@ -93,15 +93,49 @@ fn write_field(expr: &str, at: &At, l: &Layout, depth: usize) -> Vec<String> {
     }
 }
 
+/// Whether a member is the game's value itself, which a save state can
+/// hold a copy of (numbers, floats, a function's name, arrays and structs
+/// of them), rather than a pointer into the tables (text, slices).
+fn plain(l: &Layout) -> bool {
+    match l {
+        Layout::Num(_) | Layout::Bits { .. } | Layout::Float | Layout::Func(_) | Layout::Addr | Layout::Omit => true,
+        Layout::Fixed { inner, empty: None, .. } | Layout::Opt(inner) | Layout::Ptr(inner) => plain(inner),
+        Layout::Keyed { inner, .. } => plain(inner),
+        Layout::Custom { layout, .. } => plain(layout),
+        Layout::Struct(s) => s.fields.iter().all(|f| plain(&f.2)),
+        _ => false,
+    }
+}
+
+/// An array longer than serde's own (32) is written through
+/// `piney_data::keyed::array`.
+fn long_array(l: &Layout) -> bool {
+    match l {
+        Layout::Fixed { n, empty: None, .. } => *n > 32,
+        Layout::Keyed { inner, .. } | Layout::Ptr(inner) => long_array(inner),
+        Layout::Custom { layout, .. } => long_array(layout),
+        _ => false,
+    }
+}
+
 pub fn definition(s: &StructDef) -> String {
     let mut all = Vec::new();
     s.fields.iter().for_each(|f| walk_layouts(&f.2, &mut all));
     let eq = if all.iter().any(|l| matches!(l, Layout::Float)) { "PartialEq" } else { "PartialEq, Eq" };
     let doc = if s.doc.is_empty() { s.name.clone() } else { s.doc.clone() };
-    let mut lines =
-        vec![format!("/// {doc}"), format!("#[derive(Clone, Copy, Debug, {eq})]"), format!("pub struct {} {{", s.name)];
+    // A plain row a save state can hold a copy of.
+    let plain = s.fields.iter().all(|f| plain(&f.2));
+    let serde = if plain { ", serde::Serialize, serde::Deserialize" } else { "" };
+    let mut lines = vec![
+        format!("/// {doc}"),
+        format!("#[derive(Clone, Copy, Debug, {eq}{serde})]"),
+        format!("pub struct {} {{", s.name),
+    ];
     for (n, _, l) in &s.fields {
         if !matches!(l, Layout::Omit) {
+            if plain && long_array(l) {
+                lines.push("    #[serde(with = \"crate::keyed::array\")]".into());
+            }
             lines.push(format!("    pub {n}: {},", l.rust()));
         }
     }
@@ -318,7 +352,7 @@ pub fn render(g: &Group) -> Result<String, String> {
     }
     lines.push(format!("/// What differs between the volumes in the manifest's `{}` group;", g.name));
     lines.push("/// what they hold alike is the module's own items.".into());
-    lines.push("#[derive(Debug)]".into());
+    lines.push("#[derive(Clone, Debug)]".into());
     lines.push(format!("pub struct {} {{", g.rust));
     for &i in &own {
         let e = &g.entries[i];
@@ -405,7 +439,7 @@ fn render_built(g: &Group) -> Result<String, String> {
         l => l.rust(),
     };
     lines.push(format!("/// The `{}` group's values for a volume, from the build.", g.name));
-    lines.push("#[derive(Debug)]".into());
+    lines.push("#[derive(Clone, Debug)]".into());
     lines.push(format!("pub struct {} {{", g.rust));
     for (e, &same) in g.entries.iter().zip(&alike) {
         let doc = match (e.doc.is_empty(), same && !matches!(e.layout, Layout::Keyed { .. })) {
@@ -486,7 +520,7 @@ pub fn types_rs(groups: &[Group]) -> Result<String, String> {
     crate::layout::FUNCS.with(|f| {
         for (e, variants) in f.borrow().iter() {
             lines.push(format!("/// Which function a `{e}` pointer names, by the function's name."));
-            lines.push("#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]".into());
+            lines.push("#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]".into());
             lines.push(format!("pub enum {e} {{"));
             for (v, symbol) in variants {
                 lines.push(format!("    /// `{symbol}`"));

@@ -14,7 +14,7 @@ use crate::geom::{F, M4, V4};
 /// before [`World::collide`]; the world keeps the list (`ccCharHitTop`/`Tail`,
 /// main 0x0037890c/10) and answers `offset`. The layout is in
 /// docs/engine/battle.md ("The motion layer").
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CharHit {
     /// `hitSW`: in the world's list of bodies.
     pub sw: bool,
@@ -54,7 +54,7 @@ impl Default for CharHit {
 /// A note an animation passed (`ccAnmNote`: +0x4 `event`, +0x8 `param`,
 /// from the clip's `F_Note` records), as `ccAnm::NoteProcess` hands them
 /// to the character's note function in order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Note {
     /// 0x8005 a normal attack's hit, 0x8003 an enemy's skill start, 0x8002
     /// a shock wave, 1 and 2 sounds ...
@@ -64,7 +64,7 @@ pub struct Note {
 
 /// Which of a character's animation players: `ccChar.anm` (+0xd4), or
 /// the second one a middle boss's second model plays (`ccEnemy` +0x1bc).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 pub enum AnmSlot {
     Main,
     Second,

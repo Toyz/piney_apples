@@ -27,7 +27,7 @@ pub const GOLD: usize = 0x7488 + 0x14;
 pub const GOLD_MAX: i32 = 9_999_999;
 
 /// The pages' texts and tables.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Texts {
     /// By server: the item, weapon and magic shops' stock.
     pub item_stock: Vec<Vec<i32>>,
@@ -72,7 +72,7 @@ impl Texts {
 }
 
 /// What the pages do after a breath.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tail {
     /// BuyMenu's cancel: after the tasks woke (the flips back on), back to
     /// the list, the item's help.
@@ -732,7 +732,7 @@ pub fn sell_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 
 /// Which of Elf's Haven's pages: Store Items (54, the bag into the
 /// storage) or Withdraw Items (55, back).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Haven {
     Store,
     Withdraw,

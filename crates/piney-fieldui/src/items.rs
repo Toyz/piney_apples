@@ -24,7 +24,7 @@ pub const ITEMS: usize = 40;
 pub const SKILL_SLOTS: usize = 20;
 
 /// `ccSkillParam` (0x38 bytes), what the menus read of it.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SkillParam {
     /// +0x00 `name`.
     pub name: Vec<u8>,
@@ -45,7 +45,7 @@ pub struct SkillParam {
 
 /// `ccItemParam` (0x14 bytes), or an equipment row's name, price (+0x40)
 /// and comment.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ItemParam {
     pub name: Vec<u8>,
     /// +0x08 `skillID`: the skill it casts, -1 none (items only).
@@ -57,7 +57,7 @@ pub struct ItemParam {
 }
 
 /// The tables.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct ItemTables {
     pub skills: Vec<SkillParam>,
     /// By category 0-15.
@@ -135,7 +135,7 @@ impl ItemTables {
 
 /// One `ccItemList` entry: `id`, `category`, `num` (id -1, category -1
 /// when empty).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Item {
     pub id: i16,
     pub cat: i8,

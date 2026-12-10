@@ -108,7 +108,7 @@ pub trait Frame {
 }
 
 /// The frame when the player stands on the ground: both are copies.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Identity;
 
 impl Frame for Identity {
@@ -125,7 +125,7 @@ pub static IDENTITY: Identity = Identity;
 /// Which `ccSkillParam` an enemy's pointer names: a row of its own table
 /// entry (`atc0`, `atc1`, `ski0`, `ski1`, numbered as the skill slots 0, 1,
 /// 4, 5) or `skillTbl[sid]` (`ccGetSkillParam`, the spells of slots 2, 3).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SkillRef {
     Row(u8),
     Table(i32),
@@ -150,7 +150,7 @@ impl SkillRef {
 }
 
 /// `ccEnemySkill` (0x10 bytes): one usable attack.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EnemySkill {
     /// Usable now: in range (or a target found) and SP enough.
     pub atk_flag: bool,
@@ -186,7 +186,7 @@ impl Default for EnemySkill {
 }
 
 /// `ccEntryParam` (0x60 bytes): where and what to spawn.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EntryParam {
     pub pos: [u32; 4],
     pub dirc: [u32; 4],
@@ -208,7 +208,7 @@ pub struct EntryParam {
 /// An enemy's own state: the `ccEnemy` members (and the `ccEntryObj` and
 /// `ccChar` ones the rules use that [`Char`] does not keep). Float members
 /// are bits; character pointers are scene indices.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Enemy {
     /// `ccChar.dirc`.
     pub dirc: [u32; 4],
@@ -441,7 +441,7 @@ impl Default for World<'static> {
 }
 
 /// What the rules ask of the rest of the game, in order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Out {
     /// An event of the crate's rules (`CalcReal`'s timers ...), `Who::Me`
     /// the enemy.
@@ -477,7 +477,7 @@ pub enum Out {
 /// The drained form `entryDrainEnemy` spawns with
 /// `g_entCtrl->entryObject(&ep, 1)`: the entry copied, at the enemy's
 /// position and heading, type 0, row [`drain_id`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DrainSpawn {
     pub ent: EntryParam,
     /// The new form's `drainCnt`: 60 frames if its row starts a race
@@ -486,7 +486,7 @@ pub struct DrainSpawn {
 }
 
 /// What `startSkill` starts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SkillUse {
     /// A plain attack (slots 0, 1): nothing.
     None,
@@ -651,7 +651,7 @@ impl<'a> Ai<'a> {
 }
 
 /// What the start of `ccEnemy::main` decided.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Begin {
     /// Go on: think, interrupt, act, move.
     Continue,

@@ -63,7 +63,7 @@ pub trait CameraHits {
 }
 
 /// No walls.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct NoHits;
 
 impl CameraHits for NoHits {
@@ -77,7 +77,7 @@ impl CameraHits for NoHits {
 
 /// What `ccMenuCtrl::SetMerchantCamera` (gcmn 0x005269d0) reads of the
 /// character spoken to (`cmndTarget`).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum MerchantView {
     /// A Grunt Shop's breeder (`base->type & 0x8000000`: `npcTbl` rows 10,
     /// 16, 22, 28): the town's fixed view, `breederCamView[server - 1]` and
@@ -101,7 +101,7 @@ pub fn breeder_view(volume: piney_data::volume::Volume, server: i32) -> Option<M
 }
 
 /// camera.cpp's state: `tcam` and the globals beside it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Camera {
     /// `cameraList` and `camID`: `tcam` (this driver's), `bcam`, `ecam`.
     pub list: CamList,
@@ -205,7 +205,7 @@ pub fn avoid_obstacle(volume: Volume, tp: V4, cp: V4, cam: &Cam, hits: &mut dyn 
 /// camera.cpp's main bss that outlives a scene: `tcam` (INF main
 /// 0x00383ce0) and `memDircZ` (0x00378970). Each set-up's `cameraInit`
 /// rewrites `tcam` but for what [`Camera::set_up`] keeps.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CameraStatics {
     pub tcam: Cam,
     pub mem_dirc_z: i16,

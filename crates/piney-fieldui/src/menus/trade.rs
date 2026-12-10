@@ -45,7 +45,7 @@ pub const SE_TRADE: i32 = 74;
 pub const SE_BOOK: i32 = 92;
 
 /// The pages' texts, read from the executable once.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Texts {
     /// `tradeMenuHelp[k]`'s three lines (`ccKanjiStrSeparate` 0-2).
     pub help: Vec<[Vec<u8>; 3]>,
@@ -77,7 +77,7 @@ impl Texts {
 }
 
 /// What the pages do after a breath.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tail {
     /// `proccess 100` after its breath: the flips back on, back to the
     /// list (49: its prev made 48's first).
@@ -87,7 +87,7 @@ pub enum Tail {
 }
 
 /// Where TradeSubMenu goes on after an `AddSpcItem` that breathed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SpcThen {
     /// `proccess 15`'s item `k`.
     Equip(usize),
@@ -123,7 +123,7 @@ fn idx(m: &MenuCtrl) -> usize {
 }
 
 /// Where a trader's offers are.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Offers {
     /// 16 entries at a save offset (`spcTradeList`, `npcTradeList`).
     Save(i64),
@@ -136,7 +136,7 @@ enum Offers {
 }
 
 /// `cmndTargetPrev` as the pages read it.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct Trader {
     handle: u32,
     types: u32,

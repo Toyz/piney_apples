@@ -19,7 +19,7 @@ fn two(c: Option<&[&str]>) -> (Vec<u8>, Vec<u8>) {
 }
 
 /// `WallData` (0x18 bytes).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WallData {
     pub title: Vec<u8>,
     /// +0x04 `No`.
@@ -61,7 +61,7 @@ pub fn wall(v: Volume, i: usize) -> WallData {
 }
 
 /// `WaveData` (0x18 bytes): one piece of background music.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WaveData {
     pub title: Vec<u8>,
     pub category: i32,
@@ -94,7 +94,7 @@ pub fn waves(v: Volume) -> Vec<WaveData> {
 }
 
 /// `StrData` (0xc bytes): one movie.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StrData {
     pub name: Vec<u8>,
     /// Two lines, NUL-separated.
@@ -123,7 +123,7 @@ pub fn stream_volume(i: usize) -> i32 {
 }
 
 /// `HtmlData` (0x1c bytes): one news headline and its page.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct HtmlData {
     pub no: i32,
     pub flg: i32,
@@ -153,7 +153,7 @@ pub fn news(v: Volume) -> Vec<HtmlData> {
 }
 
 /// `ccReMailData` (0x14 bytes).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ReMail {
     pub mail_flg: i32,
     pub title: Vec<u8>,
@@ -163,7 +163,7 @@ pub struct ReMail {
 }
 
 /// `ccMailData` (0x48 bytes).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Mail {
     pub no: i32,
     pub re_flg: i32,

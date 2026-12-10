@@ -7,6 +7,7 @@
 //! ([`piney_battle::world::World::anim_set`]), from the area's [`Looks`]:
 //! the one whose file has that clip.
 
+use piney_data::keyed::Keyed;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -20,7 +21,7 @@ use crate::chara::char::{Char, CharFade};
 use crate::ee::{F, ONE, V4};
 
 /// Who an actor is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Look {
     /// Kite (`ctu1body`, his blades hung on his hands).
     Kite,
@@ -39,7 +40,7 @@ pub enum Look {
 }
 
 /// One character's drawable state and its animation player.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Actor {
     pub ch: Char,
     pub look: Look,
@@ -47,7 +48,7 @@ pub struct Actor {
     pub second: Option<crate::chara::pose::Play>,
     /// The second clump's file, whose clips that player plays: the 'X'
     /// file (`ccEnemy` +0x1b4).
-    pub second_file: Option<Rc<SceneFile>>,
+    pub second_file: Option<Keyed<SceneFile>>,
     /// The notes the last `_AnimateForward` passed (`NoteProcess` hands
     /// them on), by slot.
     pub notes: Vec<Note>,
@@ -210,7 +211,7 @@ fn forward_notes(play: &mut crate::chara::pose::Play, file: &SceneFile) -> (bool
 /// The bodies the area's enemies and portals may be drawn with, found by
 /// the clip their constructors set first; each enemy row's look
 /// ([`crate::chara::foe::EnemyLook`]) and the portal's ([`crate::chara::foe::Circle`]).
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Looks {
     pub bodies: Vec<(Rc<Body>, Look, F, F)>,
     pub enemies: Vec<Rc<crate::chara::foe::EnemyLook>>,
@@ -267,7 +268,7 @@ impl Looks {
 }
 
 /// Every actor by scene index.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Cast {
     pub actors: BTreeMap<usize, Actor>,
     pub looks: Looks,

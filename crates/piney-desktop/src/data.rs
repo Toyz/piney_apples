@@ -7,7 +7,7 @@
 //! (`infoLayer`, square pixels) with the slot panel, the message and the
 //! button. Texts are `ccKanji` `Init(3, 16)` with the drop shadow.
 
-use std::rc::Rc;
+use piney_data::keyed::Keyed;
 
 use piney_data::tables::sjis::encode;
 use piney_data::tables::title;
@@ -75,7 +75,7 @@ pub mod cell {
 /// (`piney_data::tables::title`). savedata.cpp's own `STR_` pointers (main
 /// 0x00378648) and SetSavePar's "Vol." (desktop.prg 0x0042f990) hold the
 /// same words as the title's on all four discs.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Strings {
     yes: Vec<u8>,
     no: Vec<u8>,
@@ -113,7 +113,7 @@ impl Strings {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Keys {
     push: u32,
     unpush: u32,
@@ -123,7 +123,7 @@ struct Keys {
 }
 
 /// Which record SetSavePar shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Rec {
     /// `&saveSys->info[i]`.
     Index(usize),
@@ -132,12 +132,12 @@ enum Rec {
 }
 
 /// `SaveData_control` (0x108 bytes).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Data {
     card: Box<dyn MemoryCard>,
     /// `saveSys`: the game's one `ccSaveSys`.
     pub save_sys: SaveSys,
-    desk: Rc<SceneFile>,
+    desk: Keyed<SceneFile>,
     curs: (TexRef, i32),
     strings: Strings,
     /// +0x00: the question's fade-in, 0 to 128 by 8.

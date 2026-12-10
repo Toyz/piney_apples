@@ -38,7 +38,7 @@ mod request {
 }
 
 /// The title, with the save and event task it will hand on.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Title {
     demo: Demo,
     state: SaveState,
@@ -49,7 +49,7 @@ struct Title {
     stream: Option<StreamPlayer>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 enum Stage {
     Title(Box<Title>),
     Desktop(Box<DesktopMode>),
@@ -191,7 +191,7 @@ pub(crate) fn log_in(iso: &std::path::Path, carry: &mut Carry, frames: u32) {
 const NEW_GAME_FRAMES: u32 = 3;
 
 /// A change of scene the session makes itself.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 enum Pending {
     /// `WORLD_MAN::SetGenerateCode(a, b, c)`.
     Words([i32; 3]),
@@ -212,7 +212,7 @@ const PLAY_TIME_MAX: i32 = 0x0cdf_e5c4;
 
 /// Where a session made from a save and an event task starts
 /// ([`Session::resume`]).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub enum Resume {
     /// `ccSetupDesktop`.
     Desktop,
@@ -224,7 +224,7 @@ pub enum Resume {
 
 /// Mode 6 in `scene`: Mac Anu for area 0, else a field or dungeon of
 /// `world_man`'s area, the party `spcs` (a new game's when None).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct InWorld {
     pub scene: piney_world::area::Scene,
     pub world_man: Option<piney_world::area::WorldMan>,
@@ -1495,7 +1495,7 @@ impl Session {
 /// session would have. The disc, the card's folder, whoever listens and
 /// the port's own settings (the HUD's size, `--dvd`, `settings.toml`'s
 /// place) are not the game's and stay the running session's.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct SessionState {
     pub(crate) volume: piney_data::volume::Volume,
     scripts: bool,

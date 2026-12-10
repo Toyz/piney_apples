@@ -27,7 +27,7 @@ pub const NOTE_MSG_OFF: u32 = 0x8011;
 
 /// Every file the stream has loaded so far, in load order (`ccscRoot`, read
 /// newest first).
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Loaded {
     pub files: Vec<StreamFile>,
     /// The PCM track the decoders keep: None on Infection and Mutation
@@ -94,7 +94,7 @@ impl Loaded {
 }
 
 /// One `ccObj` of the scene: a clump node.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Node {
     /// The node's object in the scene file: what `F_Obj` records name.
     pub obj: u32,
@@ -129,7 +129,7 @@ pub struct Node {
 /// A shadow layer's `ccShadowPacket` (0x180 bytes) as `InitScene` makes it
 /// (`docs/engine/shadow.md`): mode 1, darkness 0x20, its chunk's buffer;
 /// `F_Shadow` sets its light and alpha.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SceneShadow {
     /// The shadow layer's priority.
     pub layer: i16,
@@ -149,7 +149,7 @@ pub struct SceneShadow {
 
 /// One `ccEffObj` of the scene: a clump node drawing an Eff chunk
 /// (`ccEffObj::DrawNoAnm`) at its world place, animated by `F_Obj`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct EffNode {
     /// The node's object in the scene file: what `F_Obj` records name.
     pub obj: u32,
@@ -207,7 +207,7 @@ impl EffNode {
 
 /// A light of the scene's draw environment: its object and its `ccLight`
 /// as the frame records left it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Light {
     pub obj: u32,
     pub light: light::Light,
@@ -233,7 +233,7 @@ impl Light {
 }
 
 /// One note a frame raised (`F_Note`, `ccAnmNote`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Note {
     pub frame: u32,
     pub obj: u32,
@@ -245,7 +245,7 @@ pub struct Note {
 pub const STATE_ENDED: u16 = 0x10;
 
 /// A scene playing.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Scene {
     /// Index of the scene's file in [`Loaded::files`].
     pub file: usize,
@@ -332,7 +332,7 @@ pub struct Scene {
 /// `ccDrawEnv`'s fog as `SetFog` leaves it: per vertex, VU1's
 /// `F = clamp(fogB + fogA w, fMin, fMax)` at view depth `w` (255 clear),
 /// towards `FOGCOL`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SceneFog {
     pub a: f32,
     pub b: f32,

@@ -25,7 +25,7 @@ const LIFT: F = 0x3f66_6666;
 const TAG_HEIGHT: F = 0x4320_0000;
 
 /// A `ccUprollStrLine` (0x2c bytes).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Line {
     /// +0x00 str[16]: up to 15 bytes.
     pub text: Vec<u8>,
@@ -51,7 +51,7 @@ impl Default for Line {
 }
 
 /// A `ccUprollStr` (0x2cc bytes).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Uproll {
     pub lines: [Line; LINES],
     /// +0x2c0 lineNum, +0x2c2 lineTop, +0x2c4 x, +0x2c6 y, +0x2c8 dispSw.
@@ -175,14 +175,14 @@ impl Uproll {
 }
 
 /// A `ccDamUprStr` node (0x2d8 bytes): +0x08 ch, +0x0c its lines.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Node {
     pub ch: Option<CharRef>,
     pub uproll: Uproll,
 }
 
 /// `ccDamUprStr::root`'s list, the head (the newest node) first.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DamUprStr {
     pub nodes: Vec<Node>,
 }

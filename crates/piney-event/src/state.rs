@@ -15,7 +15,7 @@ pub const DONE: u64 = piney_data::save::EVENT_DONE;
 pub const CLOSED: u64 = piney_data::save::EVENT_CLOSED;
 
 /// `ccItemList`: one slot of a character's item list.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Item {
     pub id: i16,
     pub category: i8,

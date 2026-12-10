@@ -42,7 +42,7 @@ pub fn screen(world_screen: &[V4; 4]) -> Mat4 {
 /// How a model is fogged (PRIM.FGE): not at all, with one coefficient
 /// (`ccChar::Draw`'s blend), or with VU1's fog by each vertex's depth
 /// (`ccDrawEnv::SetFog`'s).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Fogging {
     #[default]
     None,
@@ -95,7 +95,7 @@ pub fn model_edited(
     layer: i16,
     to_screen: Mat4,
     d: &Draw,
-    edits: Option<&std::sync::Arc<piney_draw::VertexEdits>>,
+    edits: Option<&piney_data::keyed::SharedSync<piney_draw::VertexEdits>>,
     fog: Fogging,
 ) {
     model_swapped(layers, layer, to_screen, d, edits, fog, &[]);
@@ -108,7 +108,7 @@ pub fn model_swapped(
     layer: i16,
     to_screen: Mat4,
     d: &Draw,
-    edits: Option<&std::sync::Arc<piney_draw::VertexEdits>>,
+    edits: Option<&piney_data::keyed::SharedSync<piney_draw::VertexEdits>>,
     fog: Fogging,
     tex_swaps: &[(u32, u32)],
 ) {
@@ -123,7 +123,7 @@ pub fn model_blended(
     layer: i16,
     to_screen: Mat4,
     d: &Draw,
-    edits: Option<&std::sync::Arc<piney_draw::VertexEdits>>,
+    edits: Option<&piney_data::keyed::SharedSync<piney_draw::VertexEdits>>,
     fog: Fogging,
     tex_swaps: &[(u32, u32)],
     blend: Option<u8>,

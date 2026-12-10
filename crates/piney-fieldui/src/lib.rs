@@ -53,7 +53,7 @@ pub const GCMN_PATH: &str = "DATA/GCMN.PRG";
 
 /// What a frame asks of the rest of the game, in the order the game does
 /// it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Request {
     /// `ccSeOn(n)`.
     Se(i32),
@@ -295,7 +295,7 @@ pub enum Request {
 }
 
 /// `ccNoiz`'s setters as the menus call them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Noise {
     /// `SetNoiz(a, b, c)`: 0 off.
     Set(i32, i32, i32),
@@ -306,7 +306,7 @@ pub enum Noise {
 }
 
 /// The field UI.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct FieldUi {
     pub ctrl: MenuCtrl,
     /// Not the game's: the HUD drawn this size (0.5 to 1; 1 is the game's),
@@ -346,7 +346,7 @@ impl FieldUi {
             .map_err(|e| piney_data::Error::Format(format!("the event scripts: {e}")))?;
         texts.read_tutorial(&events).map_err(piney_data::Error::Format)?;
         texts.hack.scene =
-            piney_desktop::assets::SceneFile::read(archive, menus::hack::HACK_FILE).ok().map(std::rc::Rc::new);
+            piney_desktop::assets::SceneFile::read(archive, menus::hack::HACK_FILE).ok();
         let fonts = piney_desktop::assets::read_fonts(volume, archive)?;
         let textures = Textures::read(archive, &texts);
         let mut ui = FieldUi::with(texts, textures, fonts);

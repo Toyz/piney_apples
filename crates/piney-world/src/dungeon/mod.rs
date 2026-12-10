@@ -10,6 +10,7 @@
 //! lake's sky and fireflies, type 32's leaves) are the dungeon type's
 //! systems ([`def::DungeonDef`]).
 
+use piney_data::keyed::Keyed;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -97,7 +98,7 @@ pub fn ban_area(save: &mut SaveData, room: [i32; 4]) {
 
 /// One room slot of a floor as `MakeRoom` leaves it: `pos[f][i]`,
 /// `rotate[f][i]`, the model `animIdx` names (or the Gott statue room's).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Slot {
     /// `pos[f][i]`: the room's centre, z 0.
     pub pos: [F; 2],
@@ -120,7 +121,7 @@ pub struct Slot {
 
 /// A floor: `realmap[f]`, its rooms, `UpRoom[f]`, `DownRoom[f]` and
 /// `startpos[0..2][f]`.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct FloorLayout {
     pub map: RealMap,
     pub rooms: Vec<Slot>,
@@ -137,7 +138,7 @@ pub struct FloorLayout {
 
 /// One object an anm places: the controller's own object (an ExtObj copy
 /// or the object itself), what it draws, its local and world matrices.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Instance {
     pub controller: u32,
     pub target: u32,
@@ -147,7 +148,7 @@ pub struct Instance {
 
 /// A `ccAnm` as the dungeon holds one: the animation, its root matrix and
 /// what its objects are posed at.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Anm {
     pub play: Play,
     /// `ccCoord.matrix` of the anm itself.
@@ -173,13 +174,13 @@ impl Anm {
 
 /// A scene file with its objects' models and Hit chunks, as an anm reads
 /// them ([`RoomFile`], or the dungeon's own).
-pub type Src<'a> = (&'a Rc<SceneFile>, &'a HashMap<u32, Vec<u32>>, &'a HashMap<u32, Vec<HitModel>>);
+pub type Src<'a> = (&'a Keyed<SceneFile>, &'a HashMap<u32, Vec<u32>>, &'a HashMap<u32, Vec<HitModel>>);
 
 /// A scene file rooms are played from, with its objects' models and its
 /// Hit chunks by model.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct RoomFile {
-    pub file: Rc<SceneFile>,
+    pub file: Keyed<SceneFile>,
     obj_models: HashMap<u32, Vec<u32>>,
     hit_models: HashMap<u32, Vec<HitModel>>,
 }
@@ -190,9 +191,9 @@ pub struct RoomFile {
 /// pattern transparencies, water 0's model (`OBJ_f_8s40_`, drawn with the
 /// picture behind it), the palette swaps every model of the file draws
 /// with, and the texture's clut type.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Rooms {
-    pub file: Rc<SceneFile>,
+    pub file: Keyed<SceneFile>,
     pub name: &'static str,
     pub obj_models: HashMap<u32, Vec<u32>>,
     pub hit_models: HashMap<u32, Vec<HitModel>>,
@@ -378,7 +379,7 @@ pub fn placed(local: &[V4; 4], slot: &Slot, turn: bool) -> [V4; 4] {
 }
 
 impl RoomFile {
-    fn new(volume: Volume, file: Rc<SceneFile>) -> Result<RoomFile> {
+    fn new(volume: Volume, file: Keyed<SceneFile>) -> Result<RoomFile> {
         // `ccStream::Decode_Model` (main 0x0014bce0) makes no model of a
         // chunk with no mmats (the data word stays 0), so its object has
         // none and its Hit chunk never joins the list (sd3's
@@ -406,7 +407,7 @@ impl RoomFile {
 /// `_AnimateForward`), `doorAnm` (+0x28, `MoveDoor`'s
 /// `ccCheckActiveObject()`), `doorFlag` (+0x2c, the doors stand open),
 /// `stillOpenDoor` (+0x48, `open_door`'s hold).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DoorState {
     pub close_start: i32,
     pub lock_num: i32,
@@ -421,7 +422,7 @@ pub struct DoorState {
 /// dungeon file's `CMP_o_block_m0_`, its hits enabled (`type` 1) and
 /// every node's placed at `m` (`ccClump::SetHitMatrix(float (*)[4])`
 /// 0x0013d240), drawn by `DUNGEON::Draw` after the room.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Block {
     /// The clump's nodes, in its order.
     pub nodes: Vec<u32>,
@@ -439,7 +440,7 @@ const FAR: F = 0x47c3_5000;
 /// How far a new door's animation is run: `SetDoor` and `OpenDoor` its
 /// whole length (open), `CloseDoor` and a busy room's `SetDoor` one step
 /// (shut).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Steps {
     Open,
     Shut,
@@ -452,7 +453,7 @@ const LEAF: &str = "OBJ_w_9e20_";
 const LEAF_DROP: F = 0x40cc_cccd;
 
 /// A dungeon as `DUNGEON` holds it, the room the party is in built.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct DungeonArea {
     /// The dungeon type's def.
     pub def: &'static DungeonDef,
@@ -782,7 +783,7 @@ fn facing(rotate: F, w: F) -> F {
 /// What `WORLD_MAN::SetEventData` (main 0x001a3c40) hands on from a story
 /// dungeon's tables: the event manager's points and positions and
 /// `WORLD_MAN`'s warp points, each in the tables' row order.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EventData {
     /// `ccEvent::SetEventPoint(floor, index, eventFlag)` for each
     /// `ROOMDATA` row whose `eventFlag` (+0x20) is not 0.
@@ -893,7 +894,7 @@ impl DungeonArea {
         } else {
             tables.tex_clut(server, world_man.field_type)
         };
-        let file = Rc::new(SceneFile::read(archive, tables.ccs_name(dtype, u32::from(tc.tex_type)))?);
+        let file = SceneFile::read(archive, tables.ccs_name(dtype, u32::from(tc.tex_type)))?;
         // MakeRoom(ROOMDATA *)'s GetCCSAdrs for an event room: the last row
         // of type 25-35 MakeFloor reaches (floor by floor, not the lake
         // types) leaves its file in spccs.
@@ -904,7 +905,7 @@ impl DungeonArea {
                 .next_back()
         });
         let spccs = match spccs_name {
-            Some(er) => Some(RoomFile::new(volume, Rc::new(SceneFile::read(archive, er.ccs)?))?),
+            Some(er) => Some(RoomFile::new(volume, SceneFile::read(archive, er.ccs)?)?),
             None => None,
         };
         let fog = *tables
@@ -2294,7 +2295,7 @@ impl DungeonArea {
 
 /// `DUNGEON::GetHeight` (gcmn 0x005cf030): 0 everywhere; what
 /// `WORLD_MAN::GetHeight` answers in a dungeon.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Heights;
 
 impl crate::hit::Heights for Heights {

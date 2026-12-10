@@ -15,7 +15,7 @@ pub const FREEZE_DIST: F = 0x461c_4000;
 
 /// `ccEntryObj`'s state beyond `ccChar` (+0xe0..+0x160) as `routine`
 /// keeps it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EntryObj {
     /// +0xe0 bits: `objFlag` (0: `initObject` switched it on), `freezeFlag`
     /// (2), `affectFlag` (3), `dispSW` (4), `cmndFlag` (6: kept off the

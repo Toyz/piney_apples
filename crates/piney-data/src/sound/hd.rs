@@ -11,7 +11,7 @@ use crate::{Bytes, Result, format_err};
 const NONE: u32 = 0xffff_ffff;
 
 /// A `Vagi` entry: where a VAG's ADPCM starts in the `.bd` and its rate.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Vag {
     pub offset: u32,
     /// Hz.
@@ -23,7 +23,7 @@ pub struct Vag {
 
 /// A 42-byte `Smpl` record. Field names past `vag`, the velocity range,
 /// `base_note`, `pan`, `volume` and the ADSR words are Sony's SDK names.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Sample {
     pub vag: u16,
     pub vel_low: u8,
@@ -74,7 +74,7 @@ pub struct SampleSet {
 }
 
 /// A 20-byte split of a program: a key range and its sample set.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Split {
     pub sample_set: u16,
     pub key_low: u8,

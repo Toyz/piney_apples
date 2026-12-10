@@ -108,7 +108,7 @@ pub const PCM_RATE: u32 = 48_000;
 
 /// An `SQ_LOAD` row (24 bytes): where a bank is in `SNDDATA.BIN`. A row of
 /// -1 is unused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SqLoad {
     pub ofs: i32,
     pub hd_size: i32,
@@ -125,7 +125,7 @@ impl SqLoad {
 
 /// An `SQTBL` (12 bytes): which sequencer plays sequence `i` of a bank, the
 /// synthesizer port it drives, and its volume (0x100 is full).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SqTbl {
     pub midi_port: i32,
     pub hd_port: i32,
@@ -142,7 +142,7 @@ pub struct Context {
 }
 
 /// A `SETBL` (8 bytes): what `ccSeOn(n)` sends for sound effect `n`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SeTbl {
     pub prog: i8,
     pub port: i8,
@@ -155,7 +155,7 @@ pub struct SeTbl {
 
 /// A `WaveData` row of the desktop jukebox (`Wave`, `INF desktop.prg`),
 /// without its title and comment.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WaveData {
     /// Which loading table: see [`Tables::wave`].
     pub category: i32,
@@ -168,7 +168,7 @@ pub struct WaveData {
 }
 
 /// A `VOICE/BGM.BIN` track: `bgmWavTbl` (`INF gcmn.prg`) with `bgmParam`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BgmTrack {
     /// Bytes into `BGM.BIN`.
     pub ofs: i32,
@@ -353,6 +353,49 @@ impl Bank {
     }
 }
 
+/// Track `track` of [`Tables::bgm`] read from the disc's `VOICE/BGM.BIN`
+/// ([`bgm_pcm`]).
+pub fn read_bgm_track(iso: &mut Iso, tables: &Tables, track: usize) -> Result<Vec<i16>> {
+    let t = *tables.bgm.get(track).ok_or_else(|| crate::Error::NotFound(format!("BGM.BIN track {track}")))?;
+    let entry = iso.find("VOICE/BGM.BIN")?;
+    let raw = iso.read_at(&entry, t.ofs as u64, t.size as usize)?;
+    if raw.len() != t.size as usize {
+        return Err(crate::Error::NotFound(format!("BGM.BIN track {track} runs past the file")));
+    }
+    let local = BgmTrack { ofs: 0, ..t };
+    bgm_pcm(&raw, &local)
+}
+
+/// A `BGM.BIN` track's samples, keyed by the track: built again from the
+/// disc on a save state's load.
+pub struct BgmPcm(pub Vec<i16>);
+
+impl crate::keyed::Disc for BgmPcm {
+    type Key = usize;
+
+    fn build(track: &usize, from: &crate::keyed::Source<'_>) -> Result<BgmPcm> {
+        read_bgm_track(&mut from.open_disc()?, tables_of(from.volume), *track).map(BgmPcm)
+    }
+}
+
+/// Which of `SNDDATA.BIN`'s banks a [`Bank`] is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum BankKey {
+    /// The common sound-effect bank (`commseTbl`).
+    Common,
+    /// The bank an `SQ_LOAD` row places.
+    Row(SqLoad),
+}
+
+/// A bank is built again from `SNDDATA.BIN` on a save state's load.
+impl crate::keyed::Disc for Bank {
+    type Key = BankKey;
+
+    fn build(key: &BankKey, from: &crate::keyed::Source<'_>) -> Result<Bank> {
+        SndData::read(&mut from.open_disc()?)?.bank(key)
+    }
+}
+
 /// `SNDDATA.BIN` with the banks the tables place in it.
 #[derive(Clone)]
 pub struct SndData {
@@ -442,6 +485,15 @@ impl SndData {
         let info =
             self.bank_at(row.ofs as usize).ok_or_else(|| crate::Error::NotFound(format!("bank at 0x{:x}", row.ofs)))?;
         self.load(info)
+    }
+
+    /// The bank `key` names: what the sound loads, and what a save state's
+    /// load builds again ([`crate::keyed`]).
+    pub fn bank(&self, key: &BankKey) -> Result<Bank> {
+        match key {
+            BankKey::Common => self.commse(self.tables),
+            BankKey::Row(row) => self.load_row(row),
+        }
     }
 
     /// The common sound-effect bank (`commseTbl`).

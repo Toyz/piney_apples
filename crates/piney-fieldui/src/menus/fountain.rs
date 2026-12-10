@@ -28,7 +28,7 @@ pub const VOICE_GRP: i32 = -20;
 pub use piney_battle::spring::{GOLDEN_AXE, SILVER_AXE};
 
 /// The spring's texts and tables.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct FountainTexts {
     /// `fountainMenuHelp[k]`'s three pieces.
     pub help: Vec<[Vec<u8>; 3]>,
@@ -63,7 +63,7 @@ impl FountainTexts {
 }
 
 /// What a fountain menu does after a breath.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tail {
     /// Menu 41's close: the item under the cursor's help after it.
     ItemHelp,

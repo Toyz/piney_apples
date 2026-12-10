@@ -16,7 +16,7 @@ use crate::eff::{self, EffChunk};
 use crate::sprite::{self, TexInfo};
 
 /// `ccEffectTbl.type`: what `InitEffect` makes of the row's object.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     /// 0: a `ccClump` of a `CMP_` object, drawn where the effect is.
     Clump,
@@ -55,7 +55,7 @@ impl Kind {
 }
 
 /// A row of `effectTbl`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Row {
     /// The file's stem (`particle`), empty for none.
     pub ccs: String,
@@ -65,7 +65,7 @@ pub struct Row {
 }
 
 /// An object in one of the effect files.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct ObjRef {
     /// Index into [`Assets::files`].
     pub file: usize,
@@ -73,7 +73,7 @@ pub struct ObjRef {
 }
 
 /// Everything the effects read from the disc and the executable.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Assets {
     /// The effect files by `effectCCSTbl` row (stems lower case).
     pub files: Vec<SceneFile>,

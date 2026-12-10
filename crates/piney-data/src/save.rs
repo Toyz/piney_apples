@@ -267,6 +267,24 @@ pub const DT_LIST_WORDS: usize = 3;
 #[derive(Clone, PartialEq, Eq)]
 pub struct SaveData(Box<[u8; FULL]>);
 
+/// Written as the card holds it: the [`FULL`] bytes.
+impl serde::Serialize for SaveData {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        s.serialize_bytes(&self.0[..])
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for SaveData {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        let bytes: Vec<u8> = serde::Deserialize::deserialize(d)?;
+        let bytes: Box<[u8; FULL]> = bytes
+            .into_boxed_slice()
+            .try_into()
+            .map_err(|b: Box<[u8]>| serde::de::Error::invalid_length(b.len(), &"a save's bytes"))?;
+        Ok(SaveData(bytes))
+    }
+}
+
 impl std::fmt::Debug for SaveData {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "SaveData({} bytes, name {:?})", SIZE, self.name())

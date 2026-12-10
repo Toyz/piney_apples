@@ -13,7 +13,7 @@ pub mod wave;
 use super::{Boss, BossBase, Cx, Output};
 
 /// One step of a boss's frame, in its def's order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Step {
     /// The effect manager's count on the slots ([`super::Effects::tick`]).
     TickEffects,
@@ -40,7 +40,7 @@ pub enum Step {
 }
 
 /// Which of a system's steps a [`Step::Run`] runs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Hook {
     /// `ccBossEffManager::Draw`'s pass before the blur and the task.
     Pass,
@@ -99,13 +99,13 @@ pub trait SystemKind: Sized {
 macro_rules! systems {
     ($($(#[$m:meta])* $v:ident($t:ty)),* $(,)?) => {
         /// One of a boss's systems.
-        #[derive(Clone, Debug, PartialEq, Eq)]
+        #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
         pub enum System {
             $($(#[$m])* $v(Box<$t>),)*
         }
 
         /// A system's kind, as a def names it.
-        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
         pub enum Kind {
             $($v,)*
         }
@@ -229,7 +229,7 @@ systems! {
 }
 
 /// A boss's systems, in its def's order.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Systems(Vec<System>);
 
 impl Systems {

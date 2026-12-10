@@ -26,7 +26,7 @@ pub(crate) const PI: F = 0x4049_0fdb;
 pub(crate) const TWO_PI: F = 0x40c9_0fdb;
 
 /// The drawn elements' tables (gcmn), names read from the executable.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DrawTables {
     /// `ccRockElement`'s clumps (0x005ed6b0), `ccIceElement`'s
     /// (0x005ed6c0).
@@ -62,7 +62,7 @@ impl DrawTables {
 }
 
 /// A `ccAnm` an element owns: its object and playback.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AnmObj {
     pub obj: ObjRef,
     pub play: Play,
@@ -188,7 +188,7 @@ fn turn(a: F, d: F) -> F {
 }
 
 /// What a drawn element draws.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum DrawKind {
     /// +0x190 `m_anmFire`, +0x194 `m_cmpKasa`, +0x198 `m_kasaRot`, +0x19c
     /// `m_syncSW` (1), +0x1a0 `m_count`.
@@ -284,7 +284,7 @@ pub enum DrawKind {
 }
 
 /// A `ccDrawElement` (0x190 bytes and its class's own).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DrawElm {
     pub base: Base,
     pub kind: DrawKind,

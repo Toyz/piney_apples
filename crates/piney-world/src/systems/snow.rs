@@ -14,7 +14,7 @@ use crate::sprite::EffSprite;
 
 /// What a field type makes: its embers, or flakes as the weather asks,
 /// each one of the field file's four sprites by `fieldrand(100)`.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub enum SnowDef {
     Embers(usize),
     Flakes { light: usize, heavy: usize, effs: [&'static str; 4] },
@@ -30,7 +30,7 @@ const MINUS_ONE: F = 0xbf80_0000;
 const MINUS_500: F = 0xc3fa_0000;
 
 /// One `SNOW`: a snowflake (kinds 0 and 1) or type 0's ember (kind 2).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Flake {
     /// +4: 0 light snow, 1 heavy snow, 2 an ember.
     pub kind: u32,
@@ -191,7 +191,7 @@ impl Flake {
 
 /// The flakes or embers, `Draw`'s first frame made, and this frame's
 /// sprites.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Snow {
     weather: Weather,
     pub flakes: Vec<Flake>,

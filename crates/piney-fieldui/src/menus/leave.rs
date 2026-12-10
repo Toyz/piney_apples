@@ -12,7 +12,7 @@ use crate::menus::personal::{self, Tail, check, check_fade, key};
 use crate::menus::system::extract_menu;
 
 /// What a leaving menu does after its close's breath.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum LeaveTail {
     /// Gate Out: back to town.
     GateOut,

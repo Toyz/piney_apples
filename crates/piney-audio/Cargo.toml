@@ -7,6 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+serde.workspace = true
 piney-data.workspace = true
 cpal = "0.18.2"
 tracing.workspace = true

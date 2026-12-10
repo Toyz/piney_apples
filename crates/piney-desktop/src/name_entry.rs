@@ -151,7 +151,7 @@ fn padded(head: &[u8], n: usize) -> [u8; 20] {
 /// The entry's texts (`piney_data::tables::nameentry`), as the Shift-JIS it
 /// draws: alike on the four volumes but for the names refused and the
 /// bytes round the English grid.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Texts {
     /// `InfoMsg[0..5]`, lines 0 and 1 (`ccKanjiStrSeparate`).
     info: Vec<[Vec<u8>; 2]>,
@@ -231,7 +231,7 @@ impl Texts {
 
 /// The pad as the entry reads it: `ccSys.pad[0]`'s push, unpush and repeat
 /// bits, and the save's decide and cancel buttons.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct Keys {
     push: u32,
     unpush: u32,
@@ -242,7 +242,7 @@ struct Keys {
 
 /// The alphas `AllTlans` writes into the entry's sprites (`color[0].a`),
 /// 128 as `ccSprite`'s constructor leaves them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Alphas {
     pub info: i32,
     pub menu: i32,
@@ -271,7 +271,7 @@ impl Default for Alphas {
 
 /// `NameEntry_Control`'s members that decide what happens (names by the
 /// DWARF), as `Init` (0x004195b0) leaves them.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Logic {
     /// The disc, for the grid the start pages lead to.
     pub volume: Volume,
@@ -340,7 +340,9 @@ pub struct Logic {
     pub game_name: [u8; 20],
     pub temp_name: [u8; 20],
     pub true_sur_name: [u8; 20],
+    #[serde(with = "piney_data::keyed::array")]
     pub entry_name: [u8; 38],
+    #[serde(with = "piney_data::keyed::array")]
     pub entry_game_name: [u8; 38],
     /// +0x16c `m_DispCurPos`: where the cursor goes (set by `KanjiDraw`,
     /// read by the next frame's `DrawCur`).
@@ -1087,7 +1089,7 @@ fn check_name(name: &[u8], name_act: i16, forbidden: &[Vec<u8>]) -> i32 {
 
 /// `ccMenuWindow::DispSelectCursol`'s state (+0xd0 on): the fading bars and
 /// the wing.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct SelectCursor {
     sel: i16,
     idx: usize,
@@ -1122,7 +1124,7 @@ impl SelectCursor {
 }
 
 /// `ccMenuWindow` +0x1ac, +0x1ae: `DispPageCursol`'s alpha and its step.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct PageCursor {
     a: i16,
     da: i16,
@@ -1149,10 +1151,11 @@ fn label(name: &str, i: Option<usize>) -> String {
 }
 
 /// A sprite of the entry's and its name for the trace.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Spr {
     s: Sprite,
-    name: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    name: piney_data::keyed::Name,
 }
 
 impl Spr {
@@ -1274,7 +1277,7 @@ fn div_ee(n: i32, d: i32) -> i32 {
 }
 
 /// The new game's name entry.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct NameEntry {
     fonts: Fonts,
     texts: Texts,

@@ -6,8 +6,8 @@
 //! `F_Camera` records, applied when a step crosses a whole frame, and the
 //! draw with its per-mmat state.
 
+use piney_data::keyed::Keyed;
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use glam::{Mat4, Vec3};
 use piney_data::anim::{FObj, Ticks};
@@ -39,7 +39,7 @@ pub const OPAQUE_TRANSPARENCY: f32 = 127.0 / 128.0;
 
 /// What `ccDrawEnv::SetFogBlend(amount, colour)` holds while the NEW mark
 /// draws: a constant fog coefficient and colour.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FogBlend {
     /// `F` (the desktop passes 90.0, which the draw takes as F = 25; see
     /// `FOG_BLEND_F`).
@@ -53,7 +53,7 @@ pub const FOG_BLEND_F: u8 = 25;
 
 /// The draw context: the frame's layers and the state the game keeps in
 /// `ccLayer::active` and `ccDrawEnv::active` while it draws.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Ctx {
     pub layers: Layers,
     /// The back layer's (126) view.
@@ -133,7 +133,7 @@ impl Ctx {
 }
 
 /// One object an animation draws.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Instance {
     /// The object whose model is drawn (ExtObj copies resolved).
     pub object: u32,
@@ -149,9 +149,9 @@ pub struct Instance {
 type Locals = HashMap<u32, (vu0::M4, f32, bool)>;
 
 /// A `ccAnm`.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Anm {
-    file: Option<Rc<SceneFile>>,
+    file: Option<Keyed<SceneFile>>,
     anim: usize,
     /// `frameNow * 256 + frameCnt`.
     time: Ticks,
@@ -167,7 +167,8 @@ pub struct Anm {
     /// `ccAnm.localtp`, which `ccAnm::Draw` hands `ccObj::Draw`.
     pub localtp: f32,
     /// Which member of its owner this is, for [`trace`].
-    pub label: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub label: piney_data::keyed::Name,
     /// `SetRenderState(CCRS_ZENABLE, on)` (main 0x00152b10) on every
     /// object: off, its models draw with no depth test.
     pub zenable: bool,
@@ -188,7 +189,7 @@ pub mod trace {
     use std::cell::RefCell;
     use std::collections::HashMap;
 
-    #[derive(Clone, Default)]
+    #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
     pub struct Trace {
         pub calls: Vec<(&'static str, &'static str, String)>,
         pub forward: HashMap<&'static str, bool>,
@@ -250,7 +251,7 @@ impl Anm {
     /// `ccAnm::SetAnm(ccsc, name, 0)` (0x00151c60): start `name` from frame
     /// 0; `frameSpd` is kept, the camera is cleared. An unknown name leaves
     /// the ccAnm empty.
-    pub fn set(&mut self, file: &Rc<SceneFile>, name: &str) {
+    pub fn set(&mut self, file: &Keyed<SceneFile>, name: &str) {
         #[cfg(feature = "trace")]
         trace::record("set", self.label, name.to_string());
         match file.anim(name) {

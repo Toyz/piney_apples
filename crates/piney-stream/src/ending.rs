@@ -43,7 +43,7 @@ const RAND_RANGE: F = 0x4f00_0000;
 const TP_MIN: F = 0x3c23_d70a;
 
 /// `ccEffPartParam0580` (0x60 bytes): a puff burst.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EffPartParam {
     pub vel: V4,
     pub acc: V4,
@@ -64,7 +64,7 @@ pub struct EffPartParam {
 }
 
 /// `ccObjPartCreate0580`'s parameters (0x34 bytes, `p0580_3`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RockParam {
     /// Speed across (turned), its acceleration across, the speed up and a
     /// random part, the acceleration up.
@@ -88,7 +88,7 @@ pub struct RockParam {
 }
 
 /// What an event entry starts (its type).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EventKind {
     /// 0: a puff burst.
     Eff(EffPartParam),
@@ -100,7 +100,7 @@ pub enum EventKind {
 }
 
 /// One entry of the run of event tables.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EventEntry {
     pub cue: u32,
     pub name: Option<String>,
@@ -108,7 +108,7 @@ pub struct EventEntry {
 }
 
 /// What the tasks read (`tables::stream`).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tables {
     /// `eventObjTbl_0580` (INF main 0x0034eb60), read on through
     /// `eventObjTbl_0581` (0x0034f1f0, entry 105) to its end, 16 bytes an
@@ -198,7 +198,7 @@ pub trait World {
 }
 
 /// A world with nothing in it.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct NoWorld;
 
 impl World for NoWorld {
@@ -211,7 +211,7 @@ impl World for NoWorld {
 }
 
 /// `ccEventObj` (12 bytes): the entry it last found and its object.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EventObj {
     pub at: usize,
     pub obj: Option<u32>,
@@ -289,7 +289,7 @@ pub(crate) fn rotate(a: F, d: F) -> F {
 }
 
 /// `ccEffPart0580` (0xd0): one puff.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Puff {
     pub pos: V4,
     pub vel: V4,
@@ -303,7 +303,7 @@ pub struct Puff {
 }
 
 /// `ccObjPart0580` (0x120): one rock.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Rock {
     /// Which of [`ROCKS`] (0-2).
     pub model: usize,
@@ -315,14 +315,14 @@ pub struct Rock {
     pub scale: [F; 3],
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Part {
     Puff(Puff),
     Rock(Rock),
 }
 
 /// `ccObjPartCreate0580` (0x44): throws rocks from its object.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Creator {
     obj: Option<u32>,
     param: RockParam,
@@ -331,7 +331,7 @@ struct Creator {
 }
 
 /// A part's draw of the pass, in order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PartDraw {
     /// `ccEff::Draw(pos, pattern)` of `EFF_x001` at this scale,
     /// transparency and colour.
@@ -345,7 +345,7 @@ pub enum PartDraw {
 }
 
 /// `ccStrPartGrp`: the creators and the parts, each in the order made.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Parts {
     creators: Vec<Creator>,
     parts: Vec<Part>,
@@ -488,7 +488,7 @@ fn rock_step(r: &mut Rock, out: &mut Vec<PartDraw>) {
 }
 
 /// Where a task is in its life.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Phase {
     /// Its loop, while `param[1]` is 0 and the scene is up.
     Main,
@@ -500,7 +500,7 @@ enum Phase {
 }
 
 /// `Func_str0580`'s state.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Str0580 {
     pub ctrl: Ctrl,
     pub event: EventObj,
@@ -641,7 +641,7 @@ impl Str0580 {
 }
 
 /// `Func_str0581`'s state.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Str0581 {
     pub ctrl: Ctrl,
     pub event: EventObj,
@@ -784,7 +784,7 @@ pub fn names(tables: &Tables) -> Vec<String> {
 
 /// A world of named stand-ins, each object an index into `names`, at
 /// `pos(name)`.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct StandIns<F2: Fn(&str) -> V4> {
     pub names: Vec<String>,
     pub pos: F2,

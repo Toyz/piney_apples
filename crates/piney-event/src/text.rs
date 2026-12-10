@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 
 use crate::ir::{Block, Cond, CondKind, Event, GameText, Message, Op, OpKind, Script, Tag, TagKind, parse_int};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ParseError {
     pub line: usize,
     pub msg: String,
@@ -276,7 +276,7 @@ pub fn parse_op(ws: &[String]) -> Result<Op, String> {
 }
 
 /// Lines that carry words, with 1-based line numbers.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Lines {
     lines: Vec<(usize, Vec<String>)>,
     pos: usize,

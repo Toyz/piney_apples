@@ -51,7 +51,7 @@ fn burst(cx: &mut Cx, pos: V4, scale: F, kind: i32, grow: Option<[F; 3]>) {
 // --- the tera laser --------------------------------------------------------------------------------
 
 /// A spark of the charge (48 bytes of `ccBossEffEnergyGrow2`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Spark {
     pub pos: V4,
     pub rot: V4,
@@ -62,7 +62,7 @@ pub struct Spark {
 
 /// `ccBossEffEnergyGrow2` (6224 bytes): sparks born on a sphere round
 /// `center` (11 every fourth draw), each fading over 30.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Grow {
     pub sparks: Vec<Spark>,
     /// +0x1820 the sphere's radius, +0x1830 its centre, +0x1840 the count.
@@ -128,7 +128,7 @@ impl Grow {
 /// The tera laser's charge (0x60 bytes, made at 0x003781e0): two
 /// generators where it is, and its sparks' sphere growing for 150 draws,
 /// then shrinking to nothing.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Charge {
     pub pos: V4,
     pub count: i32,
@@ -182,7 +182,7 @@ impl Charge {
 /// after 170 draws, the camera high over the target, the beam falling 200
 /// a draw from 3000 onto it; a ring and bursts, the callback (boss skill
 /// 56) at 25, three more bursts; the beam thinning out from 40.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tera {
     pub count: i32,
     pub state: i32,
@@ -328,7 +328,7 @@ impl Tera {
 // --- the reflected laser ---------------------------------------------------------------------------
 
 /// One of a reflected laser's sixteen trail points (32 bytes at +0x20).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Seg {
     pub pos: V4,
     pub alpha: F,
@@ -340,7 +340,7 @@ pub struct Seg {
 /// eye's place taken as it was made) to the member, its trail of sixteen
 /// behind it; over once every point has reached the member (the head's
 /// arrival a burst, SE 35 and 30 draws of quake).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Refrect {
     /// +0x250 the points (start, the eyes, the end), +0x224 the eyes (by
     /// slot), +0x258 the point it runs to.

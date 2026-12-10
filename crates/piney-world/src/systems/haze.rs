@@ -4,6 +4,7 @@
 //! heading, scaled 1.3 wide, at transparency 0.7. While the tasks sleep it
 //! stands as it was, its sampling brought up to the camera.
 
+use piney_data::keyed::Keyed;
 use std::borrow::Cow;
 use std::rc::Rc;
 
@@ -24,7 +25,7 @@ const ANIM: &str = "ANM_sfzair1a";
 const MODEL: &str = "OBJ_sfzair00";
 
 /// How far ahead of the player it stands (negative: along the heading).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct HazeDef {
     pub ahead: F,
 }
@@ -55,10 +56,10 @@ pub(super) fn sample(water: &mut WaterZero, file: &SceneFile, play: &Play, root:
 
 /// The haze: its file, animation and model as read (none without the
 /// file), where the last frame put it.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Haze {
     def: &'static HazeDef,
-    made: Option<(Rc<SceneFile>, Play, WaterZero)>,
+    made: Option<(Keyed<SceneFile>, Play, WaterZero)>,
     pub matrix: [V4; 4],
 }
 

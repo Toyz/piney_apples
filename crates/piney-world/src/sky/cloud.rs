@@ -41,7 +41,7 @@ pub const VIEW_DEG: i16 = 12288;
 
 /// What `CLOUD` sets on its `ccEff` (+0x20 scale, +0x28 rotate, +0x34
 /// transparency), and the chunk's `patNum` (+0x30) it counts by.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CloudEff {
     pub scale_x: F,
     pub scale_y: F,
@@ -51,7 +51,7 @@ pub struct CloudEff {
 }
 
 /// One `CLOUD`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Cloud {
     /// +0x00 degrees, +0x04 their step a frame.
     pub angle: F,

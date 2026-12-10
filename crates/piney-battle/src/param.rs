@@ -58,7 +58,7 @@ pub const F_ONE: u32 = 0x3f80_0000;
 
 /// `ccCondition` (0x24 bytes): the sixteen shorts, then `speedValue` as
 /// its float bits.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Condition {
     pub v: [i16; 16],
     pub speed_value: u32,
@@ -123,7 +123,7 @@ pub(crate) fn write_elm(b: &mut [u8], at: usize, e: &Elm) {
 
 /// `ccCharBaseParam` (0x24 bytes). Pointers are kept as the EE addresses
 /// the game stores.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Base {
     pub name: u32,
     pub ccsname: u32,
@@ -185,7 +185,7 @@ pub mod slot {
 
 /// `ccSpcParam` (0xdc bytes): a party member's record, one per character
 /// in `saveData.spcParam[18]` (+0x7488), and what `charTbl` rows hold.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SpcParam {
     pub base: Base,
     pub max_hp: i16,
@@ -261,7 +261,7 @@ impl SpcParam {
 
 /// `ccSkillParam` (0x38 bytes): a row of `skillTbl` or `BossSkillTbl`,
 /// and the four an enemy row carries.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SkillParam {
     /// The name as the disc has it.
     pub name: Vec<u8>,
@@ -363,7 +363,7 @@ impl SkillParam {
 pub type Beff = [i16; 5];
 
 /// `ccEquipmentParam` (0x48 bytes).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EquipParam {
     pub name: Vec<u8>,
     pub ccsname: Vec<u8>,
@@ -399,7 +399,7 @@ impl EquipParam {
 }
 
 /// `ccItemParam` (0x14 bytes).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ItemParam {
     pub name: Vec<u8>,
     pub code: i32,
@@ -426,7 +426,7 @@ impl ItemParam {
 
 /// `ccEnemyParamData` / `ccBossParamData` (0x68 bytes, one layout): an
 /// enemy's or boss's fixed stats.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FoeRow {
     pub base: Base,
     pub name: Vec<u8>,
@@ -516,7 +516,7 @@ impl FoeRow {
 }
 
 /// `ccEnemyThinkParam` (0x28 bytes): ranges are float bits.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ThinkParam {
     pub area: u32,
     pub territory: u32,
@@ -534,7 +534,7 @@ pub struct ThinkParam {
 /// spawns (`ccEntry`: its `esize` and its six animation names), how it
 /// thinks, and its skills: two attacks (`atc0`, `atc1`, with `mag0`,
 /// `mag1`) and two skills (`ski0`, `ski1`) as whole `ccSkillParam`s.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EnemyTable {
     pub param: FoeRow,
     /// `entry.exist`, `entry.esize`.
@@ -587,7 +587,7 @@ impl EnemyTable {
 }
 
 /// `ccItemList` (4 bytes): an item stack in a list.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ItemList {
     pub id: i16,
     pub category: i8,
@@ -612,7 +612,7 @@ impl ItemList {
 }
 
 /// `ccLevelUpTbl` (0x24 bytes): what one level adds.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LevelUp {
     pub max_hp: i16,
     pub max_sp: i16,
@@ -621,7 +621,7 @@ pub struct LevelUp {
 
 /// `ccAIParam` (0x24 bytes): a party member's AI settings
 /// (`spcAIParam[18]`). Ranges are float bits.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AiParam {
     pub job: i32,
     pub caution_range: u32,

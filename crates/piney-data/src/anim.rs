@@ -383,7 +383,7 @@ impl Track {
 /// `ccStream::DecodeF_Obj` (INF 0x0014e950, MUT 0x0014e9d0, OUT 0x0014d7a0,
 /// QUA 0x0014d560) reads it whole (`ReadStruct`, 52 bytes) and sets a plain
 /// object (type 0x100) or a particle (0xd00) from it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct FObj {
     pub pos: [F; 3],
     /// Degrees.

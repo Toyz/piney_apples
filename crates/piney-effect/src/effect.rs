@@ -36,7 +36,7 @@ const FADE_LEN: F = 0x44fa_0000;
 const VIEW_CONE: i16 = 12288;
 
 /// `effPtr`: what an effect draws.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Obj {
     None,
     /// A `ccClump` of a `CMP_` object.
@@ -53,7 +53,7 @@ pub enum Obj {
 }
 
 /// A `ccEffect`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Effect {
     /// +0x00 pos, +0x10 offset, +0x20 rot, +0x30 speed, +0x40 scale, +0x50
     /// posT.
@@ -185,7 +185,7 @@ impl Effect {
 }
 
 /// What a case of `Main`'s first switch does next.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Next {
     /// On to the draw and the second chain (`b .L001c724c`).
     Draw,
@@ -194,7 +194,7 @@ pub enum Next {
 }
 
 /// `ccEffectCtrl`: the slots, and `effectSerialNum`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct EffectCtrl {
     pub effects: Vec<Effect>,
     pub serial: u32,

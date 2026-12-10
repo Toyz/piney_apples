@@ -7,6 +7,7 @@
 //! items (four with Parody), volumes 2-4 four (five) with the previous
 //! volume's save. See docs/engine/title.md ("ccOpening_Control").
 
+use piney_data::keyed::Keyed;
 use std::rc::Rc;
 
 use glam::Vec3;
@@ -149,9 +150,9 @@ pub struct Env<'a> {
 }
 
 /// `ccOpening_Control`.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Opening {
-    pub file: Rc<SceneFile>,
+    pub file: Keyed<SceneFile>,
     /// +0x004 `m_Mask`: bit 0 skips `AllAnimate`, bit 1 `AllTransparency`,
     /// for one frame.
     pub mask: i32,
@@ -258,7 +259,7 @@ fn fwd(a: &mut Anm) -> i32 {
 }
 
 /// `ccAnm::SetAnm(ccsc, name, 0)`; a null name finds nothing.
-fn set(a: &mut Anm, file: &Rc<SceneFile>, name: Option<&str>) {
+fn set(a: &mut Anm, file: &Keyed<SceneFile>, name: Option<&str>) {
     a.set(file, name.unwrap_or(""));
 }
 
@@ -310,7 +311,7 @@ impl Opening {
     /// `SetVolCcs` (0x00405e80) and `SetStream` (0x00407670): the camera
     /// set and stepped once. The caller gives its camera to the layer's
     /// view (`SetView(active->view, m_Camera->cam)`).
-    pub fn new(file: Rc<SceneFile>) -> Opening {
+    pub fn new(file: Keyed<SceneFile>) -> Opening {
         let mut o = Opening {
             mask: 0,
             now_vol: 1,

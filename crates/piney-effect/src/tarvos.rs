@@ -29,7 +29,7 @@ const ANCHOR: u32 = 0x0710_0000;
 
 /// The phantom as the effects keep it: its sprite, each light's generator
 /// and the lights' states as last told.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Kept {
     sprite: Option<Box<Eff>>,
     gens: [Option<GenRef>; 14],

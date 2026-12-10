@@ -7,7 +7,7 @@
 //! cases are in docs/engine/toppage.md ("The hand-off").
 
 /// `ccGame`'s scene members (DWARF +0x14 .. +0x48).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Scene {
     pub area: i32,
     pub area_prev: i32,

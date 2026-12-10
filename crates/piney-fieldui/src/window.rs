@@ -463,7 +463,7 @@ fn disp_target_tail(s: &mut Spr) {
 }
 
 /// The select cursor's state in a `ccMenuWindow` (+0xd0 on).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Cursor {
     /// +0xd0 `cursolSelNum`: -2 before the first draw, -1 after `InitCursol(1)`.
     pub sel: i32,

@@ -55,7 +55,7 @@ pub struct NpcCtx<'a> {
 
 /// One NPC: the class `npcTbl[row].entry.func` made (`ccEntryRtownMerchant`,
 /// `ccEntryRtownPC`, `ccEntryDog`, `ccEntryChibiGuso`).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub enum Npc {
     Merchant(Box<Merchant>),
     Pc(Box<RtownPc>),
@@ -65,7 +65,7 @@ pub enum Npc {
 
 /// What an NPC's frame asked of the game, by class; a grown Grunty's line
 /// (`pgChatTbl`) as its text.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum NpcEvent {
     Merchant(SysopEvent),
     Pc(PcEvent),
@@ -169,7 +169,7 @@ impl Npc {
 
 /// The list, with what its classes share: the walking PCs' state
 /// (`rtownnpc.cpp`'s globals) and the Grunties' tables.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Npcs {
     list: Vec<Npc>,
     pcs: Option<TownPcs>,

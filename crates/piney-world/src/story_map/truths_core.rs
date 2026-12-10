@@ -61,7 +61,7 @@ static SKY: SkyDef = SkyDef { clumps: &[SkyClump::on("CMP_se1_1bg1", layer::BG0)
 
 /// One glow (`eff[k]` +0x1c4, `pos` +0x1e0, `frame` +0x250, `wait`
 /// +0x26c, `count` +0x288).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Glow {
     pub pos: V4,
     pub frame: u32,
@@ -71,7 +71,7 @@ pub struct Glow {
 
 /// `EVENTAREA01`'s own: the glows (`eff[k]` +0x1c4) and the pattern
 /// count of their `ccEff` (+0x30), and the frames the last `Draw` drew.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Flicker {
     pub glows: [Glow; 7],
     pub pat_num: u16,

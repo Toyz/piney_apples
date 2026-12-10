@@ -26,7 +26,7 @@ const SOULS: usize = 3;
 
 /// Its particle generators (`MissileSmokeGenerator` rows, their pictures
 /// piney-effect's), all with `distSW` off.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum HellGen {
     /// Each soul's three (`Sgp`, `Kgp`, `Pgp`: rows 18, 19 and 21) and the
     /// last's own (`Ogp`, row 20), following its place.
@@ -59,7 +59,7 @@ impl HellGen {
 }
 
 /// `HellSpecialExpress`'s members (Infection's DWARF names).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Hell {
     /// `HellDataSet`: the callback's target and `KyviaLV` (the place,
     /// 0-3); its blur and camera are the fight's.
@@ -309,7 +309,7 @@ impl Hell {
 }
 
 /// What hell's express does besides its own members.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum HellOut {
     SeNote(i32, u8),
     Blur(Set),

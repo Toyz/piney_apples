@@ -63,7 +63,7 @@ pub mod act {
 
 /// `ccJumpData`: a leap's start, end and control point, and its time (0
 /// to 1, a 25th a frame).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Jump {
     pub sp: V4,
     pub ep: V4,
@@ -73,7 +73,7 @@ pub struct Jump {
 
 /// `ccBoss08`'s own members (+0x1731d0 on; the seeds at +0x29350 are their
 /// own characters, [`First::seed_me`]).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct First {
     pub seed_me: [usize; SEEDS],
     /// Scratch for the span of [`main`] (or of an `Affect`): the seeds out

@@ -38,7 +38,7 @@ pub fn scale(v: i32, mag: u32) -> i32 {
 }
 
 /// What `CalcBattleDamage` worked out, beyond its return value.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Damage {
     /// The return value: the damage, 0 for an immunity or a nullified hit,
     /// -1 for a miss (or no damage at all).
@@ -54,7 +54,7 @@ pub struct Damage {
 }
 
 /// How the hit is decided: the game's `h` argument.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Roll {
     /// `h < 0`: draw `rand() % 101`, with side effects.
     Draw,
@@ -800,7 +800,7 @@ pub fn spell_hits(sid: i32) -> i32 {
 }
 
 /// What [`skill_damage_value`] returns and leaves in its globals.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DamageValue {
     pub dmg: i32,
     /// `SkillDamageValueAttributeCritical`: the skill's element opposes the

@@ -7,6 +7,8 @@
 //! SPU at 48 kHz (pitch 0x1000 plays at 48,000 Hz); the effect sends go to
 //! [`crate::reverb`].
 
+use piney_data::keyed::KeyedSync;
+use piney_data::sound::Bank;
 use piney_data::sound::adpcm::{self, History, PER_FRAME};
 
 use crate::reverb::Reverb;
@@ -79,7 +81,7 @@ static GAUSS: [i16; 512] = [
     22842, 22857, 22872, 22885, 22897, 22908, 22918, 22927, 22935, 22942, 22948, 22953, 22957, 22960, 22962, 22963,
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Phase {
     Off,
     Attack,
@@ -90,7 +92,7 @@ enum Phase {
 
 /// The ADSR generator of one voice (psx-spx, "Envelope Operation depending
 /// on Shift/Step/Mode/Direction"), stepped once per output sample.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Envelope {
     adsr1: u16,
     adsr2: u16,
@@ -191,7 +193,7 @@ impl Envelope {
 }
 
 /// One voice's registers and state.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Voice {
     pub vol_l: u16,
     pub vol_r: u16,
@@ -309,10 +311,70 @@ fn fixed_volume(v: u16) -> i32 {
     (((v << 1) as i16) as i32).clamp(-0x8000, 0x7ffe)
 }
 
-/// The two cores.
+/// Sound RAM and the banks laid in it, oldest first, those a later one
+/// covered whole left out. Nothing else writes it (the reverb keeps its own
+/// buffers; streamed sound goes through the sound-data input), so its bytes
+/// are the banks': a save state on disk holds their keys and places, and a
+/// load lays them in again.
 #[derive(Clone)]
+pub struct SoundRam {
+    bytes: Vec<u8>,
+    banks: Vec<(u32, KeyedSync<Bank>)>,
+}
+
+impl SoundRam {
+    fn new() -> SoundRam {
+        SoundRam { bytes: vec![0; RAM], banks: Vec::new() }
+    }
+
+    /// `bank`'s samples copied in at `at` (`sceSdVoiceTrans`).
+    pub fn load(&mut self, at: u32, bank: KeyedSync<Bank>) {
+        let end = self.lay(at, &bank);
+        self.banks.retain(|(a, b)| !(at <= *a && *a as usize + b.bd.len() <= end));
+        self.banks.push((at, bank));
+    }
+
+    /// The bytes of `bank` at `at`; where they end.
+    fn lay(&mut self, at: u32, bank: &Bank) -> usize {
+        let at = at as usize;
+        let end = (at + bank.bd.len()).min(RAM);
+        if at < end {
+            self.bytes[at..end].copy_from_slice(&bank.bd[..end - at]);
+        }
+        end
+    }
+}
+
+impl std::ops::Deref for SoundRam {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        &self.bytes
+    }
+}
+
+impl serde::Serialize for SoundRam {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.banks.serialize(s)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for SoundRam {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<SoundRam, D::Error> {
+        let banks: Vec<(u32, KeyedSync<Bank>)> = serde::Deserialize::deserialize(d)?;
+        let mut ram = SoundRam::new();
+        for (at, b) in &banks {
+            ram.lay(*at, b);
+        }
+        ram.banks = banks;
+        Ok(ram)
+    }
+}
+
+/// The two cores.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Spu {
-    pub ram: Vec<u8>,
+    pub ram: SoundRam,
     pub voices: Vec<Voice>,
     /// Core 1's master volume (the output), 0..0x3fff per side.
     pub master: (u16, u16),
@@ -347,7 +409,7 @@ pub trait Regs {
 /// A register file that only remembers and logs, as `tools/iopemu.py`'s
 /// libsd stand-ins do: a get returns the last value set (so ENVX and ENDX
 /// read 0).
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Recorder {
     pub log: Vec<Write>,
     values: std::collections::HashMap<(char, u16), u32>,
@@ -407,7 +469,7 @@ impl Default for Spu {
 impl Spu {
     pub fn new() -> Spu {
         Spu {
-            ram: vec![0; RAM],
+            ram: SoundRam::new(),
             voices: vec![Voice::new(); 2 * VOICES],
             master: (0x3fff, 0x3fff),
             input_vol: (0x7fff, 0x7fff),
@@ -418,10 +480,11 @@ impl Spu {
         }
     }
 
-    /// Copy sample data into sound RAM (`sceSdVoiceTrans`).
+    /// Bytes copied into sound RAM as no bank: the tests' own sounds.
+    #[cfg(test)]
     pub fn write_ram(&mut self, at: usize, data: &[u8]) {
         let end = (at + data.len()).min(RAM);
-        self.ram[at..end].copy_from_slice(&data[..end - at]);
+        self.ram.bytes[at..end].copy_from_slice(&data[..end - at]);
     }
 
     fn voice_index(entry: u16) -> usize {

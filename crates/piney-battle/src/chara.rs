@@ -13,7 +13,7 @@ use piney_data::volume::Volume;
 
 /// `ccEnemyParam` / `ccBossParam`: the stats block a foe's `ccChar.param`
 /// (+4) points at.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Param {
     pub real: Elm,
     pub temp: Elm,
@@ -29,7 +29,7 @@ pub struct Param {
 /// character owns, read and written through that owner
 /// ([`crate::scene::Scene::param`]). Gorre's brothers point at Gorre's
 /// after the drain's 21 (`SetBaseParam(row 4, &Gorre's param)`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ParamAt {
     Own(Param),
     Of(usize),
@@ -43,7 +43,7 @@ impl Default for ParamAt {
 
 /// An enemy's or boss's own state: its table row (as the game reads it
 /// through `ccChar.base`) and its `param`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Foe {
     pub row: FoeRow,
     pub param: ParamAt,
@@ -104,7 +104,7 @@ pub fn row_and_param(f: &mut Foe) -> (&FoeRow, &mut Param) {
 }
 
 /// What a `ccChar`'s `base` and `personality` point at.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Body {
     /// A party member: `ccSpcParam` is both.
     Spc(Box<SpcParam>),
@@ -115,7 +115,7 @@ pub enum Body {
 }
 
 /// A fighter: `ccChar` (and the `ccSpcChar` members battle reads).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Char {
     pub cond: Condition,
     pub condition_num: i32,
@@ -157,7 +157,7 @@ pub struct Char {
 /// `ccFellow::Influence` (party members the AI drives), `Influence`
 /// (Kite, player.cpp), `ccGimmickAffect` (the gimmicks: the object's
 /// `affectFlag`), or none (the affect is ignored).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AffectFunc {
     #[default]
     None,
@@ -171,7 +171,7 @@ pub enum AffectFunc {
 }
 
 /// The affect members of `ccChar` (+0x94-+0xb8).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AffectState {
     pub func: AffectFunc,
     pub person: Option<usize>,
@@ -197,7 +197,7 @@ pub struct AffectState {
 /// and `partyFlag`, which are [`Char::no_death`] and [`Char::party_flag`];
 /// on an enemy the byte is `ccEntryObj`'s flags), the act the animation
 /// plays, and the counters death and revival set.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SpcChar {
     /// The word at +0xe0 without bits 7 and 14-16.
     pub flags: u32,
@@ -447,7 +447,7 @@ impl Char {
 }
 
 /// The globals the rules consult.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Env {
     /// `saveData.plcol` (+0x6771): the protect gauge only fills while set.
     pub plcol: u8,
@@ -622,7 +622,7 @@ pub fn calc_real(t: &Tables, ch: &mut Char, flag: i32, env: &Env, ev: &mut Event
 
 /// What `ccChar::DispConditionEffect` does with the character's
 /// condition effect (`ccChar` +0x2c, a `ccConditionEffect`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CondFx {
     /// Nothing.
     Keep,

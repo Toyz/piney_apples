@@ -34,6 +34,7 @@ pub mod steam;
 pub mod tobj;
 pub mod water;
 
+use piney_data::keyed::Keyed;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -66,7 +67,7 @@ use crate::town::{anm_pieces, object_morph};
 
 /// `effSmoke(pos, v, s, life, t, in, out)` (main 0x001ce300): a puff of
 /// smoke faded by its distance.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Smoke {
     pub pos: V4,
     pub v: V4,
@@ -79,7 +80,7 @@ pub struct Smoke {
 
 /// What a map's `Draw` starts besides its drawing, for the host: effects,
 /// sounds and the screen's flash, in order.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum MapEvent {
     /// `effSmokeN(pos, v, scale, life, kind, fade in, fade out)`: a puff of
     /// smoke not faded by distance (the particle's `distSW` cleared).
@@ -142,7 +143,7 @@ pub struct MapView<'a> {
 }
 
 /// A dungeon room's centre (`pos[f][i]`, z 0) and size (0-2).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RoomAt {
     pub pos: [F; 2],
     pub size: u8,
@@ -150,7 +151,7 @@ pub struct RoomAt {
 
 /// Which part of `DUNGEON::SetRoom` a system makes (or the room's going,
 /// `DeleteRoom` and `ClearRoom`: [`RoomPart::Clear`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RoomPart {
     Clear,
     /// An event room's own (type 32's tree and leaves).
@@ -170,7 +171,7 @@ pub enum RoomPart {
 /// What joined a dungeon room's `ccModelHit` list after the room's own, in
 /// its order: a door's object, a node of the ban block, or a system's
 /// piece's (piece, entry).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Joined {
     Door(usize, usize),
     Block(usize),
@@ -239,7 +240,7 @@ impl<'a> MapView<'a> {
 }
 
 /// One step of a map's `Draw`, in its def's order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Step {
     /// A system's step; a map without that system has nothing to step.
     Run(Kind, Hook),
@@ -250,7 +251,7 @@ pub enum Step {
 }
 
 /// Which of a system's steps a [`Step::Run`] runs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Hook {
     /// Its part of `Draw`.
     Draw,
@@ -276,7 +277,7 @@ pub enum Hook {
 
 /// Whether a model row draws with the area's fog (`STATICMODEL::Draw`) or
 /// none (`DrawWithOutFog`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Fog {
     Area,
     None,
@@ -296,7 +297,7 @@ pub const PASSES: Step = Step::Seq(&[
 pub const DRAW_BG: Step = Step::Seq(&[Step::Run(Kind::Scrolls, Hook::Draw), Step::Run(Kind::Sky, Hook::Draw)]);
 
 /// What a system put in the frame, for its own draw to read back.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Piece {
     /// A static object (its table row), stepped.
     Object(usize),
@@ -327,7 +328,7 @@ pub enum Piece {
 }
 
 /// One entry of the frame, in the order `Draw` made it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Drawn {
     /// A system's piece, by the kind that draws it.
     Piece(Kind, Piece),
@@ -358,7 +359,7 @@ pub enum Request<'a> {
         layer: i16,
         rows: Option<HashMap<u32, [u8; 2]>>,
         fog: Fogging,
-        edit: Option<(u32, Arc<piney_draw::VertexEdits>)>,
+        edit: Option<(u32, piney_data::keyed::SharedSync<piney_draw::VertexEdits>)>,
     },
     /// A `ccEff` for the host's effects.
     Sprite(EffSprite),
@@ -374,7 +375,7 @@ pub enum Request<'a> {
         layer: i16,
         rows: Cow<'a, HashMap<u32, [u8; 2]>>,
         alpha: f32,
-        edit: Option<(u32, Arc<piney_draw::VertexEdits>)>,
+        edit: Option<(u32, piney_data::keyed::SharedSync<piney_draw::VertexEdits>)>,
         shadow: Option<(F, u8)>,
     },
     /// Models each at its own world matrix (a dungeon's anms' objects, its
@@ -387,7 +388,7 @@ pub enum Request<'a> {
         rows: Cow<'a, HashMap<u32, [u8; 2]>>,
         fog: Fogging,
         clut_swaps: &'a [(u32, u32)],
-        edit: Option<(u32, Arc<piney_draw::VertexEdits>)>,
+        edit: Option<(u32, piney_data::keyed::SharedSync<piney_draw::VertexEdits>)>,
     },
     /// A `ccMask`'s puffs (`MakePacket(0, 1)` each: a 512 x 512 sprite of
     /// the 128 x 128 texture, the colour's alpha 0x60 by the puff's
@@ -542,7 +543,7 @@ pub struct BuildCx<'a> {
     /// Whose tables the statics read, and the disc's own.
     pub tables: Volume,
     pub volume: Volume,
-    pub file: &'a Rc<SceneFile>,
+    pub file: &'a Keyed<SceneFile>,
     /// The def's file by name, for a sprite of it.
     pub stem: &'static str,
     pub crisis: bool,
@@ -611,7 +612,7 @@ pub struct PlaceCx<'a> {
 
 /// What the battle asks of `WORLD_MAN.eventmap`, for whichever of its
 /// systems answers it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Signal {
     /// `SwitchLayer`: the reflection onto objLayer and back.
     SwitchLayer,
@@ -624,7 +625,7 @@ pub enum Signal {
 }
 
 /// What a map's systems tell the battle each frame.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Report {
     /// `EVENTAREAB8`'s disc as Kyvia reads it.
     pub disc: Option<piney_battle::boss::DiscView>,
@@ -765,19 +766,19 @@ pub trait SystemKind: Sized {
 macro_rules! systems {
     ($($(#[$m:meta])* $v:ident($t:ty, $d:ty, $class:expr)),* $(,)?) => {
         /// One of a map's systems.
-        #[derive(Clone)]
+        #[derive(Clone, serde::Serialize, serde::Deserialize)]
         pub enum System {
             $($(#[$m])* $v(Box<$t>),)*
         }
 
         /// A system's kind.
-        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
         pub enum Kind {
             $($v,)*
         }
 
         /// A system as a def names it: its kind and what it is built from.
-        #[derive(Clone, Copy, Debug)]
+        #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
         pub enum SystemDef {
             $($v(&'static $d),)*
         }
@@ -986,7 +987,7 @@ systems! {
 
 /// A map's systems: a block's (`ChangeBlock` makes them anew) before the
 /// map's own, each list in its def's order.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Systems {
     all: Vec<System>,
     block: usize,

@@ -18,7 +18,7 @@ use crate::combat::lights::{GimmickLights, WalkLights};
 use crate::town::TownLights;
 
 /// Everything that moves in the group, as one moment of the frame had it.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct LightSources {
     gimmicks: GimmickLights,
     /// The enemies' weapons' flashes, by (enemy, weapon).

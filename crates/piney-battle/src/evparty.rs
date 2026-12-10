@@ -30,7 +30,7 @@ const KM200: F = 0xc348_0000;
 pub const REGISTRY: usize = 5;
 
 /// `ccSpcManager` and `ccPartyManager` as the instructions read them.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Roster {
     /// `registry[i].id` (+0x00): the `charTbl` row, -1 free.
     pub ids: [i32; REGISTRY],
@@ -608,7 +608,7 @@ pub fn remove_enemy(ctrl: &mut EntryCtrl, cx: &mut Cx, code: i16) -> Option<usiz
 /// code` starts at priority 33 (`ccStartThread(ccThEvHold, 33, 2048)`,
 /// kept in `eventMng.holdTscb` +0x7c0 with `type` and `code` in the tscb's
 /// +0x14 and +0x18).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Hold {
     pub ty: i32,
     pub code: i32,
@@ -635,7 +635,7 @@ pub fn hold_end(task: &mut Option<Hold>) {
 /// What `ccThEvHold`'s type 7 reads of the event's boss:
 /// `eventMng.bossEntry` (+0x08) and the param of `eventMng.bossTscb`
 /// (+0x7bc, its +0x14; None without the task).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Boss {
     pub entry: i32,
     pub task_param: Option<i32>,
@@ -695,7 +695,7 @@ pub fn hold_frame(
 }
 
 /// The `ccMenuCtrl` members and globals `player_skill` sets.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SkillMenu {
     /// `panelStatus` (+0x0c) and `mapStatus` (+0x10): 0 shut, 1 fading
     /// in, 2 open, 3 fading out.
@@ -742,7 +742,7 @@ pub fn player_skill_busy(scene: &Scene, cmnd_target: Option<usize>) -> bool {
 }
 
 /// One frame of `player_skill`, decided.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SkillStep {
     /// Kite's skill runs (`ccSkillCheck(plw)` not 0): nothing.
     Busy,

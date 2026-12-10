@@ -71,8 +71,13 @@ enum Wire<T> {
     Again(u32),
 }
 
-/// While a state is written: each shared value's number, by its address.
-type Seen = HashMap<usize, u32>;
+/// While a state is written: each shared value's number, by its address,
+/// and the first reason a value could not be written.
+#[derive(Default)]
+struct Seen {
+    numbers: HashMap<usize, u32>,
+    wrong: Option<String>,
+}
 
 /// While a state is read: what it builds again from, and each shared value
 /// made so far, by number (None while its own contents are read).
@@ -90,16 +95,16 @@ thread_local! {
     static READING: RefCell<Option<Reading>> = const { RefCell::new(None) };
 }
 
-
 /// `value` as a state file's body holds it: postcard, sharing kept, the
 /// disc data as keys, the defs as places among `volume`'s.
 pub fn write<T: Serialize>(value: &T, volume: Volume) -> std::result::Result<Vec<u8>, String> {
-    let was = WRITING.with(|w| w.borrow_mut().replace(Seen::new()));
+    let was = WRITING.with(|w| w.borrow_mut().replace(Seen::default()));
     let vol = VOLUME.with(|c| c.replace(Some(volume)));
     let out = postcard::to_allocvec(value);
     VOLUME.with(|c| c.set(vol));
-    WRITING.with(|w| *w.borrow_mut() = was);
-    out.map_err(|e| e.to_string())
+    let done = WRITING.with(|w| std::mem::replace(&mut *w.borrow_mut(), was));
+    let wrong = done.and_then(|d| d.wrong);
+    out.map_err(|e| wrong.unwrap_or_else(|| e.to_string()))
 }
 
 /// A state file's body read back against the build's data: its disc data
@@ -119,11 +124,16 @@ pub fn read<T: DeserializeOwned>(
     out.map_err(|e| wrong.unwrap_or_else(|| e.to_string()))
 }
 
-/// `e`, kept as the reason a read failed.
+/// `e`, kept as the reason a read or a write failed.
 fn wrong(e: String) -> String {
     READING.with(|r| {
         if let Some(r) = r.borrow_mut().as_mut() {
             r.wrong.get_or_insert_with(|| e.clone());
+        }
+    });
+    WRITING.with(|w| {
+        if let Some(w) = w.borrow_mut().as_mut() {
+            w.wrong.get_or_insert_with(|| e.clone());
         }
     });
     e
@@ -144,11 +154,11 @@ pub fn volume() -> Option<Volume> {
 fn seen(addr: usize) -> std::result::Result<u32, u32> {
     WRITING.with(|w| match w.borrow_mut().as_mut() {
         Some(seen) => {
-            let next = u32::try_from(seen.len()).unwrap_or(u32::MAX);
-            match seen.get(&addr) {
+            let next = u32::try_from(seen.numbers.len()).unwrap_or(u32::MAX);
+            match seen.numbers.get(&addr) {
                 Some(&n) => Ok(n),
                 None => {
-                    seen.insert(addr, next);
+                    seen.numbers.insert(addr, next);
                     Err(next)
                 }
             }
@@ -211,6 +221,15 @@ macro_rules! keyed {
                 Ok($name($ptr::new(Built { key, value })))
             }
 
+            /// The value `make` builds from `key`, where the caller has
+            /// the inputs `T::build` would read already open (the sound's
+            /// `SNDDATA.BIN`): `make` must be the function `T::build`
+            /// calls, so a load builds the same value.
+            pub fn made_by(key: T::Key, make: impl FnOnce(&T::Key) -> Result<T>) -> Result<Self> {
+                let value = make(&key)?;
+                Ok($name($ptr::new(Built { key, value })))
+            }
+
             pub fn key(&self) -> &T::Key {
                 &self.0.key
             }
@@ -232,6 +251,12 @@ macro_rules! keyed {
 
             fn deref(&self) -> &T {
                 &self.0.value
+            }
+        }
+
+        impl<T: Disc + PartialEq> PartialEq for $name<T> {
+            fn eq(&self, other: &Self) -> bool {
+                self.0.value == other.0.value
             }
         }
 
@@ -384,6 +409,15 @@ pub trait Static: 'static {
     fn all() -> Vec<&'static Self>;
 }
 
+/// A volume's table group is written as its place among the state's own
+/// volume's and the values every volume has alike: no other volume's are
+/// read for it.
+impl<T: crate::store::Table> Static for T {
+    fn all() -> Vec<&'static T> {
+        volume().map(T::of).into_iter().chain([T::shared()]).collect()
+    }
+}
+
 fn place<T: Static>(v: &'static T) -> std::result::Result<u32, String> {
     let all = T::all();
     let at = all.iter().position(|x| std::ptr::eq(*x, v));
@@ -399,7 +433,7 @@ pub mod fixed {
     use super::*;
 
     pub fn serialize<T: Static, S: Serializer>(v: &&'static T, s: S) -> std::result::Result<S::Ok, S::Error> {
-        place(*v).map_err(S::Error::custom)?.serialize(s)
+        place(*v).map_err(|e| S::Error::custom(wrong(e)))?.serialize(s)
     }
 
     pub fn deserialize<'de, T: Static, D: Deserializer<'de>>(d: D) -> std::result::Result<&'static T, D::Error> {
@@ -413,7 +447,7 @@ pub mod fixed_opt {
     use super::*;
 
     pub fn serialize<T: Static, S: Serializer>(v: &Option<&'static T>, s: S) -> std::result::Result<S::Ok, S::Error> {
-        v.map(place).transpose().map_err(S::Error::custom)?.serialize(s)
+        v.map(place).transpose().map_err(|e| S::Error::custom(wrong(e)))?.serialize(s)
     }
 
     pub fn deserialize<'de, T: Static, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<&'static T>, D::Error> {
@@ -458,6 +492,140 @@ pub mod array {
             }
         }
         d.deserialize_tuple(N, V::<T, N>(std::marker::PhantomData))
+    }
+}
+
+/// `#[serde(with = "piney_data::keyed::array2")]` on an array of arrays
+/// whose inner length is past serde's own.
+pub mod array2 {
+    use super::*;
+
+    #[derive(Serialize, Deserialize)]
+    #[serde(transparent, bound(serialize = "T: Serialize", deserialize = "T: Deserialize<'de>"))]
+    struct Row<T, const M: usize>(#[serde(with = "array")] [T; M]);
+
+    pub fn serialize<T: Serialize + Clone, S: Serializer, const M: usize, const N: usize>(
+        v: &[[T; M]; N],
+        s: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        let rows: [Row<T, M>; N] = std::array::from_fn(|i| Row(v[i].clone()));
+        array::serialize(&rows, s)
+    }
+
+    pub fn deserialize<'de, T: Deserialize<'de>, D: Deserializer<'de>, const M: usize, const N: usize>(
+        d: D,
+    ) -> std::result::Result<[[T; M]; N], D::Error> {
+        let rows: [Row<T, M>; N] = array::deserialize(d)?;
+        Ok(rows.map(|r| r.0))
+    }
+}
+
+/// Disc data held by value, one per holder, that knows its own key: it is
+/// written as that key and built again on a load. A kind's own `Serialize`
+/// and `Deserialize` call [`by_key::serialize`] and [`by_key::deserialize`].
+pub trait OwnKey: Disc {
+    fn own_key(&self) -> &Self::Key;
+}
+
+pub mod by_key {
+    use super::*;
+
+    pub fn serialize<T: OwnKey, S: Serializer>(v: &T, s: S) -> std::result::Result<S::Ok, S::Error> {
+        v.own_key().serialize(s)
+    }
+
+    pub fn deserialize<'de, T: OwnKey, D: Deserializer<'de>>(d: D) -> std::result::Result<T, D::Error> {
+        let key = T::Key::deserialize(d)?;
+        rebuild::<T>(&key).map_err(|e| D::Error::custom(wrong(e)))
+    }
+}
+
+/// The names a state has read back, each kept once for the run.
+static NAMES: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+
+/// The longest name a state holds (a file stem, a label, a def's name).
+const NAME_MAX: usize = 255;
+
+/// `name` as a `&'static str`: the one kept before, or kept now. A run
+/// keeps each distinct name once, however many states it loads.
+fn intern(name: String) -> std::result::Result<&'static str, String> {
+    if name.len() > NAME_MAX {
+        return Err(format!("a name of {} bytes", name.len()));
+    }
+    let mut names = NAMES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(&kept) = names.iter().find(|&&n| n == name) {
+        return Ok(kept);
+    }
+    let kept: &'static str = Box::leak(name.into_boxed_str());
+    names.push(kept);
+    Ok(kept)
+}
+
+/// A `&'static str` the game's state holds (a file stem, a label), spelled
+/// so serde's derive does not take it as borrowed from the state's bytes.
+pub type Name = &'static str;
+
+/// `#[serde(with = "piney_data::keyed::name")]` on a [`Name`]: written as
+/// its text.
+pub mod name {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(v: &&'static str, s: S) -> std::result::Result<S::Ok, S::Error> {
+        s.serialize_str(v)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<&'static str, D::Error> {
+        intern(String::deserialize(d)?).map_err(|e| D::Error::custom(wrong(e)))
+    }
+}
+
+/// [`name`] for an `Option<&'static str>`.
+pub mod name_opt {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(v: &Option<&'static str>, s: S) -> std::result::Result<S::Ok, S::Error> {
+        v.serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<&'static str>, D::Error> {
+        Option::<String>::deserialize(d)?.map(intern).transpose().map_err(|e| D::Error::custom(wrong(e)))
+    }
+}
+
+/// `#[serde(with = "piney_data::keyed::archive")]` on the disc's archive:
+/// nothing is written, and a load holds the archive it reads against.
+pub mod archive {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(_: &Arc<Archive>, s: S) -> std::result::Result<S::Ok, S::Error> {
+        s.serialize_unit()
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Arc<Archive>, D::Error> {
+        <()>::deserialize(d)?;
+        let archive = READING.with(|r| r.borrow().as_ref().map(|r| r.archive.clone()));
+        archive.ok_or_else(|| D::Error::custom(wrong("the archive read outside a state".into())))
+    }
+}
+
+/// What a part of the game names when it cannot go into a state on disk
+/// yet: shown as the reason the state was not written.
+pub trait Unwritten {
+    const WHY: &'static str;
+}
+
+/// `#[serde(with = "piney_data::keyed::unwritten")]` on a part a state on
+/// disk cannot hold yet: writing fails with its [`Unwritten::WHY`] (and
+/// nothing is written), reading one fails.
+pub mod unwritten {
+    use super::*;
+
+    pub fn serialize<T: Unwritten, S: Serializer>(_: &T, _: S) -> std::result::Result<S::Ok, S::Error> {
+        Err(S::Error::custom(wrong(T::WHY.to_string())))
+    }
+
+    pub fn deserialize<'de, T: Unwritten, D: Deserializer<'de>>(_: D) -> std::result::Result<T, D::Error> {
+        Err(D::Error::custom(wrong(T::WHY.to_string())))
     }
 }
 

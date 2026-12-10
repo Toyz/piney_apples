@@ -26,7 +26,7 @@ pub const SAVE_PARODY: usize = 0x842b;
 pub const SAVE_ITEM_LIST: usize = 0x30;
 
 /// What step 0 decided.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Drain {
     /// The infection after the drain.
     pub erosion: i16,
@@ -161,7 +161,7 @@ pub fn side_effect_happens(save: &SaveData, rng: &mut dyn Rng) -> bool {
 }
 
 /// What step 10 did.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SideEffect {
     /// The effect (0-30), `dataDrainErosionTbl[infection / 25][rand() &
     /// 15]`; its message is the warning text's entry `id + 2`.
@@ -179,7 +179,7 @@ pub struct SideEffect {
 
 /// One of the effects or numbers step 10 starts on a character (its scene
 /// index).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SideStart {
     /// `effHeal(ch, 1)` (effect 0).
     Heal(usize),

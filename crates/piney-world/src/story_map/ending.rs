@@ -17,7 +17,7 @@ use crate::systems::{BuildCx, MapSystem, SystemDef};
 pub const AREA: i32 = piney_data::area::ENDING_AREA;
 
 /// The ending's own: `Draw`'s one store, the party's panels out.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Panels;
 
 impl Panels {

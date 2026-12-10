@@ -22,7 +22,7 @@ pub const GENERATOR_ROWS: usize = 244;
 pub const PARTICLE_ROWS: usize = 101;
 
 /// A `ccParticleGeneratorParam` (0x38 bytes).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GenParam {
     /// Where the volume keeps the row: its identity, as the game's pointers
     /// to it.
@@ -114,7 +114,7 @@ impl GenParam {
 
 /// A `ccParticleForceFieldParam` (0x20 bytes): what one force does to a
 /// particle each frame (`ccParticleForceField::Calc`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FfParam {
     /// Where the volume keeps the row.
     pub va: u32,
@@ -152,7 +152,7 @@ impl FfParam {
 }
 
 /// A `ccParticleParam`: what a particle draws.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PartParam {
     /// bits 0-3 `style`: 0 a `ccEff` sprite, 1 a `ccClump`, 2 a `ccAnm`.
     pub style: u8,
@@ -165,7 +165,7 @@ pub struct PartParam {
 
 /// A `ccParticleEffectParam` (0x20): up to four generators about a
 /// character (`startParticleEffect`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EffectParam {
     /// +0x00 `sync[4]`: 2 the offset is above the head, 3 at mid height.
     pub sync: [i16; 4],
@@ -177,7 +177,7 @@ pub struct EffectParam {
 
 /// Everything the particle system reads from the executable, with the
 /// objects `particleCcsAdrs` holds resolved in the effect files.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Tables {
     pub generators: Vec<GenParam>,
     pub force_fields: Vec<FfParam>,

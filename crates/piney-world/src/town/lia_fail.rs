@@ -125,7 +125,7 @@ pub static LIA_FAIL: TownDef = TownDef {
 };
 
 /// One omni point's glow.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Glow {
     /// +0x330: the pattern it draws while it waits.
     pub frame: u16,
@@ -137,7 +137,7 @@ pub struct Glow {
 
 /// Lia Fail's own: the omni points (w 1), their glows and the glow's
 /// `patNum`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Glows {
     pub points: [V4; GLOWS],
     pub glows: [Glow; GLOWS],

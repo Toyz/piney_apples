@@ -106,7 +106,7 @@ fn registered(data: &BattleData, registry: &EventRegistry) -> Vec<i32> {
 }
 
 /// What a frame asks of the rest of the game.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Request {
     /// What the town's set-up asks too: the sound fade, sounds off, the
     /// sequence bank, the BGM, the soft reset, the arrival's effect.
@@ -127,7 +127,7 @@ pub enum Request {
 }
 
 /// What the HUD projects of a battle character ([`World::hud_geometry`]).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct HudGeometry {
     /// `ccCalcTagPosChar(c, p, (0, 0, 0.45 height), 0)`: the target
     /// cursor's point, when it passes.
@@ -146,7 +146,7 @@ pub struct HudGeometry {
 }
 
 /// The field game outside the towns.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct World {
     /// The disc's volume: whose tables the field reads.
     pub(crate) volume: piney_data::volume::Volume,
@@ -291,7 +291,7 @@ impl<'a> Kite<'a> {
 /// `ccSetupGameCtrl`'s stream 107 with `setupMode` set
 /// (`ccThExecuteStream`, `ccRequestLoadStreamGateHack`): the set-up waits
 /// for it before it builds the party.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum GateStream {
     #[default]
     Idle,
@@ -304,7 +304,7 @@ pub(crate) enum GateStream {
 /// What the host plays for [`World::take_gate_stream`]:
 /// `ccRequestLoadStreamGateHack(107, game.town, game.field)`, in the crisis
 /// or not (`saveData` +0x6772).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GateHackStream {
     pub town: i32,
     pub field: i32,
@@ -4265,7 +4265,7 @@ impl talk::Host for CtrlHost<'_> {
 }
 
 /// The field world's values a frame of the battle's tasks reads.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct TaskInfo {
     scene: Scene,
     wm: WorldMan,
@@ -4491,7 +4491,7 @@ pub struct FxView<'a> {
 }
 
 /// What the field staff roll (`STFROLL_VOL4`) asks of the game.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EndingAsk {
     /// `changeCamera(3)`, `cameraSetPos(pos, 3)`, `cameraSetView(view, 3)`.
     Camera { pos: V4, view: V4 },
@@ -4569,7 +4569,7 @@ pub trait FieldFx: CloneFx {
 }
 
 /// What the effects hold at a moment ([`FieldFx::census`]).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FxCensus {
     /// The ids of the live `ccEffect` slots.
     pub effects: Vec<i16>,

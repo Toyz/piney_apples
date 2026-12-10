@@ -114,7 +114,7 @@ pub mod grid {
 }
 
 /// One `ccMenuList`: its items and cursor.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct MenuList {
     /// The name (`str`, the item text other lists show for it).
     name: Vec<u8>,
@@ -142,7 +142,7 @@ struct MenuList {
 }
 
 /// A `ccScFade` element on the menu layer.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct Fade {
     c0: u32,
     c1: u32,
@@ -157,7 +157,7 @@ impl Fade {
 }
 
 /// Where the task picks up next frame.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Resume {
     /// The top of the loop, after its `Breath`.
     Top,
@@ -175,7 +175,7 @@ enum Resume {
 }
 
 /// `ccMenuWindow::DispSelectCursol`'s state: the fading bars and the wing.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct SelectCursor {
     sel: i16,
     idx: usize,
@@ -327,7 +327,7 @@ impl SelectCursor {
 }
 
 /// One window cell of the menu's drawing.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct Cell {
     grid: (i32, i32, i32, i32, i32),
     code: u8,
@@ -354,7 +354,7 @@ impl Cell {
 }
 
 /// A frame of the menu's drawing, sent in `Disp`'s order.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 struct MenuDraw {
     /// `menuKanji` rows: (row, x, y, colour index).
     rows: Vec<(u8, f32, f32, usize)>,
@@ -374,7 +374,7 @@ struct MenuDraw {
 }
 
 /// The option menus' texts.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct Texts {
     on_off: Vec<u8>,
     voice: Vec<u8>,
@@ -406,7 +406,7 @@ pub struct MenuCtx<'a> {
 }
 
 /// `ccDtMenu`.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct DtMenu {
     /// +0x00 `menu`, +0x02 `menuNext`: -1 none.
     pub menu: i16,

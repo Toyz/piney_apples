@@ -49,7 +49,7 @@ pub fn boot_check_req(sys: &mut SaveSys) {
 /// The `ccThSaveSys` task, one frame (taken to run before the title's):
 /// `BootCheckProccess` while proccess is 16, else `MainProccess`
 /// ([`SaveSys::main_proccess_load`], which may load a slot into `save`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SaveSysTask {
     /// Frames until `BootCheckProccess`'s next answer; None before its
     /// first.
@@ -88,7 +88,7 @@ impl SaveSysTask {
 }
 
 /// `BootMem_Control` (0x94 bytes).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct BootMem {
     pub data: DataControl,
     /// +0x8c.

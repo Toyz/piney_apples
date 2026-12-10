@@ -45,7 +45,7 @@ const CIRCLE_CLUT: [usize; 7] = [130, 126, 127, 0, 128, 129, 131];
 
 /// The rings' scales (gp tables, loaded onto `Main`'s stack): from and to
 /// by `param` (0 or 1: `(from[p], to[p]) = (t[p], t[p + 2])`).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Tables {
     /// 82 (main 0x00377f48): 0 -> 2, 2 -> 0.
     pub exec_ring: [F; 4],

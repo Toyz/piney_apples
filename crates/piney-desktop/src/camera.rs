@@ -24,7 +24,7 @@ pub const DEFAULT_FOV: u32 = 0x4234_0000;
 /// view in degrees (`ccCam.viewRange`), as float bits; `matrix` is world to
 /// view (`ccCam.matrix`, +0x10) as the `SetMatrix_*` call that placed the
 /// camera left it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Camera {
     pub pos: [u32; 3],
     pub rot: [u32; 3],
@@ -74,7 +74,7 @@ fn pos_rot_matrix(pos: [u32; 3], rot: [u32; 3], m: Option<&M4>) -> M4 {
 }
 
 /// The view parameters `world_screen` is built from.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Projection {
     /// The screen centre in GS primitive coordinates.
     pub scx: f32,

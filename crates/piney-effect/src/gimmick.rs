@@ -33,7 +33,7 @@ pub const SE_OPEN_TRAP_BOX: i32 = 39;
 pub const IDOL_EFFSW: u16 = 0x1e0;
 
 /// The breakables' pieces: the first of three effect ids each.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Fragment {
     /// `effWoodFragment`: a barrel or wooden box (CMP_x036).
     Wood = 25,

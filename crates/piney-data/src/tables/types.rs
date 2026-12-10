@@ -4,7 +4,7 @@
 //! from Infection's DWARF once, whichever tables use it.
 
 /// `ccAIParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AIParam {
     pub job: i32,
     pub caution_range: f32,
@@ -59,7 +59,7 @@ impl AIParam {
 }
 
 /// `ccAttribute` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Attribute {
     pub soil: i16,
     pub water: i16,
@@ -143,7 +143,7 @@ impl crate::store::Load for BBSThreadList {
 }
 
 /// `ccBattleAbility` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BattleAbility {
     pub p_atk: i16,
     pub p_def: i16,
@@ -189,7 +189,7 @@ impl BattleAbility {
 }
 
 /// `ccBattleEffect` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BattleEffect {
     pub drain_hp: i16,
     pub drain_sp: i16,
@@ -226,7 +226,7 @@ impl BattleEffect {
 }
 
 /// `BOOKITEM` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Bookitem {
     pub cnt: i32,
     pub category: i32,
@@ -257,7 +257,7 @@ impl Bookitem {
 }
 
 /// `BOOKITEMDATA` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Bookitemdata {
     pub category: i32,
     pub item: i32,
@@ -337,7 +337,7 @@ impl BossParamData {
 }
 
 /// `CCSND_STR_BGM` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CcsndStrBgm {
     pub bgm1: i16,
     pub bgm2: i16,
@@ -427,7 +427,7 @@ impl CharBaseParam {
 }
 
 /// `ccCharParamElement` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CharParamElement {
     pub battle_ability: BattleAbility,
     pub attribute: Attribute,
@@ -458,7 +458,7 @@ impl CharParamElement {
 }
 
 /// `ccEffPartParam0580` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EffPartParam0580 {
     pub spd: [f32; 4],
     pub acl: [f32; 4],
@@ -531,7 +531,7 @@ impl EffPartParam0580 {
 }
 
 /// `ccEffThunderData` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EffThunderData {
     pub default_angle: f32,
     pub rand_angle: f32,
@@ -583,7 +583,7 @@ impl EffThunderData {
 }
 
 /// `ccEffTimeTbl` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EffTimeTbl {
     pub time: i8,
     pub param: i8,
@@ -642,7 +642,7 @@ impl EnemyBrInfo {
 }
 
 /// `ccEnemyBrParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EnemyBrParam {
     pub life: u16,
     pub start: u16,
@@ -694,7 +694,7 @@ impl EnemyBrParam {
 }
 
 /// `ccEnemyDustInfo` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EnemyDustInfo {
     pub anm_num: u8,
     pub div: u8,
@@ -813,7 +813,7 @@ impl EnemyParamData {
 }
 
 /// `ccEnemyRace` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EnemyRace {
     pub race_num: i32,
     pub se_category: i32,
@@ -912,7 +912,7 @@ impl EnemyTable {
 }
 
 /// `ccEnemyThinkParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EnemyThinkParam {
     pub area: f32,
     pub territory: f32,
@@ -1060,7 +1060,7 @@ impl Entry {
 }
 
 /// `ccEquipment` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Equipment {
     pub head: i16,
     pub body: i16,
@@ -1181,7 +1181,7 @@ impl EvMsgData {
 }
 
 /// `FIELDMAPICON` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Fieldmapicon {
     pub x: i32,
     pub y: i32,
@@ -1284,7 +1284,7 @@ impl Filedata {
 }
 
 /// `FOOD_PARAM` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FoodParam {
     pub size: i16,
     pub smell: i16,
@@ -1324,7 +1324,7 @@ impl FoodParam {
 }
 
 /// `ccGateHackOut` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GateHackOut {
     pub area_num: i16,
     pub tbl_num: i16,
@@ -1434,7 +1434,7 @@ impl HtmlData {
 }
 
 /// `ICONPOS` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Iconpos {
     pub x: i32,
     pub y: i32,
@@ -1483,7 +1483,7 @@ impl Iconpos {
 }
 
 /// `ccItemList` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ItemList {
     pub id: i16,
     pub category: i8,
@@ -1549,7 +1549,7 @@ impl ItemParam {
 }
 
 /// `ccLandmark` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Landmark {
     pub pos: [f32; 4],
     pub name: i32,
@@ -1598,7 +1598,7 @@ impl Landmark {
 }
 
 /// `ccLevelUpTbl` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LevelUpTbl {
     pub max_hp: i16,
     pub max_sp: i16,
@@ -1723,7 +1723,7 @@ impl NpcTable {
 }
 
 /// `ccObjPartParam0580` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ObjPartParam0580 {
     pub xyspd: f32,
     pub xyacl: f32,
@@ -1791,7 +1791,7 @@ impl crate::store::Load for PCcs {
 }
 
 /// `ccPartCreateParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PartCreateParam {
     pub birth_num1: i32,
     pub birth_num2: i32,
@@ -1822,7 +1822,7 @@ impl PartCreateParam {
 }
 
 /// `ccParticleEffectParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ParticleEffectParam {
     pub sync: [i16; 4],
     pub gene_num: [i16; 4],
@@ -1862,7 +1862,7 @@ impl ParticleEffectParam {
 }
 
 /// `ccParticleForceFieldParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ParticleForceFieldParam {
     pub calc_type: u8,
     pub field_type: u8,
@@ -1910,7 +1910,7 @@ impl ParticleForceFieldParam {
 }
 
 /// `ccParticleGeneratorParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ParticleGeneratorParam {
     pub g_type: u16,
     pub r_type: u16,
@@ -2039,7 +2039,7 @@ impl ParticleGeneratorParam {
 }
 
 /// `ccParticleParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ParticleParam {
     pub style: u16,
     pub anm: u16,
@@ -2342,7 +2342,7 @@ impl Streamdata {
 }
 
 /// `ccTolerance` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tolerance {
     pub spirit: i16,
     pub body: i16,
@@ -2367,7 +2367,7 @@ impl Tolerance {
 }
 
 /// `ccTradeList` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TradeList {
     pub lst: ItemList,
     pub sw: i32,
@@ -2392,7 +2392,7 @@ impl TradeList {
 }
 
 /// `VOICE_DATA` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct VoiceData {
     pub ofs: i32,
     pub siz: i32,
@@ -2488,7 +2488,7 @@ impl WaveData {
 }
 
 /// Which function a `EntryFunc` pointer names, by the function's name.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum EntryFunc {
     /// `ccEntryChibiGuso__FP7ccEntry`
     ChibiGuso,

@@ -69,7 +69,7 @@ fn turned(p: F, y: F, v: V4) -> V4 {
 }
 
 /// `STAR_T` (64 bytes).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Star {
     /// +0x00 its transparency, +0x10 its place, +0x20 where it began.
     pub scale: F,
@@ -85,7 +85,7 @@ pub struct Star {
 }
 
 /// `ccBossEffStarDustFlash` (0x180 bytes).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StarDust {
     pub stars: Vec<Star>,
     /// +0x10: the camera drawn back each frame.
@@ -381,7 +381,7 @@ impl StarDust {
 /// `ep`, drawn out a point a frame, held `life` frames and faded over 30.
 /// Its start follows a star of the star dust (`follow`: the effect's slot
 /// and the star).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Thunder {
     pub sp: V4,
     pub ep: V4,
@@ -457,7 +457,7 @@ impl Thunder {
 
 /// `LASER_T` (784 bytes): sixteen segments (place, transparency, landed)
 /// falling from `start` toward `end` together.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Laser {
     pub segs: Vec<(V4, F, bool)>,
     pub start: V4,
@@ -480,7 +480,7 @@ pub struct Laser {
 /// place 1000 up (within 2000) to a random place on the ground within 1000; the first of
 /// every fourth to land bursts there (with a radiate before 60). Off once
 /// past 120 and none falls.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LaserRain {
     pub center: V4,
     pub count: i32,

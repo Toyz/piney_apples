@@ -58,7 +58,7 @@ pub mod act {
 /// What a brother reports to Gorre (`SendMessage`'s `msg`, also the index
 /// of its own `m_sendMsgFlag`). Msg 1 (a push shared through
 /// `m_invOffset`) has a case but no sender in Outbreak's code.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Msg {
     /// An `EntryAffect` on the brother (its `Affect`).
     Affect = 0,
@@ -77,7 +77,7 @@ pub enum Msg {
 }
 
 /// `ccBoss05Brother`'s own members (INF DWARF, OUT the same offsets).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Brother {
     /// `m_posB` (+0x29400): the place off Gorre's own, world space.
     pub offset: V4,
@@ -193,7 +193,7 @@ fn mov(b: &mut BossBase, x: &mut Brother, cx: &mut Cx) {
 }
 
 /// The Wave's two kinds: Gorre's own (act 4) and its Epitaph's (act 13).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Wave {
     Plain,
     Epitaph,

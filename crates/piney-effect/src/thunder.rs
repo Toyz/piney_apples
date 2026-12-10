@@ -22,7 +22,7 @@ pub const THUNDER_POS: i16 = -17;
 pub const SLOTS2: usize = 100;
 
 /// `ccEffThunderData` (0x40 bytes).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ThunderData {
     pub default_angle: F,
     pub rand_angle: F,
@@ -50,7 +50,7 @@ impl ThunderData {
 }
 
 /// The thunder's tables.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ThunderTables {
     pub skill_thunder_eff2: ThunderData,
     /// `tornadeThunderTbl`: each entry's offset into `lists`.
@@ -78,14 +78,14 @@ impl ThunderTables {
 }
 
 /// `THUNDER_T` (0x20 bytes): a stroke's point and its segments.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ThunderT {
     pub spot: V4,
     pub break_point: i32,
 }
 
 /// `ccThunderBoltElement` (gcmn effect2.cpp, 0x290 bytes).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ThunderBolt {
     pub base: Base,
     /// +0x190 `m_thunderTbl`: `new THUNDER_T[Num + 1]`.
@@ -280,7 +280,7 @@ impl ThunderBolt {
 }
 
 /// `ccEffect2` (main effect.cpp, 0x14 bytes).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Effect2 {
     /// +0x00 `endFlag`, +0x02 `id`, +0x04 `status`, +0x06 `lifeTime`, +0x08
     /// `age`, +0x0a `cnt`.

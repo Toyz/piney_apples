@@ -4,6 +4,7 @@
 //! gives them, which steps by its [`WaterSpec`] and carries in the statics
 //! (docs/engine/town02.md).
 
+use piney_data::keyed::Keyed;
 use std::rc::Rc;
 
 use piney_data::{Error, Result};
@@ -17,7 +18,7 @@ use crate::ee::{self, F, ONE, V4};
 use crate::town::{WaterZero, water_rows};
 
 /// A town's water scroll: its step a frame and how it wraps.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WaterSpec {
     pub step: F,
     pub wrap: Wrap,
@@ -30,7 +31,7 @@ impl WaterSpec {
 }
 
 /// The scene file the water's animation is in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum WaterFile {
     /// The town's own.
     Area,
@@ -39,7 +40,7 @@ pub enum WaterFile {
 }
 
 /// What a town's water is made of and how its `Draw` steps it.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct WaterDef {
     pub file: WaterFile,
     /// `wateranmname[0]` and the model water 0 draws.
@@ -62,10 +63,10 @@ pub struct WaterDef {
 }
 
 /// The water as the last `Draw` left it.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Water {
     def: &'static WaterDef,
-    file: Rc<SceneFile>,
+    file: Keyed<SceneFile>,
     /// `waterAnm[0..2]`.
     plays: [Play; 3],
     /// What the last draw passed `ccAnm::SetUV`: `vftoi12` of the scroll
@@ -80,7 +81,7 @@ impl Water {
     pub fn new(def: &'static WaterDef, cx: &mut BuildCx) -> Result<Water> {
         let file = match def.file {
             WaterFile::Area => cx.file.clone(),
-            WaterFile::Own(stem) => Rc::new(SceneFile::read(cx.archive, stem)?),
+            WaterFile::Own(stem) => SceneFile::read(cx.archive, stem)?,
         };
         let play = Play::new(&file, def.anim).ok_or_else(|| Error::NotFound(def.anim.into()))?;
         let mut plays = [play.clone(), play.clone(), play];

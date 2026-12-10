@@ -48,7 +48,7 @@ pub fn disc_path(name: &str) -> String {
 /// interleaved (left, right, left, ...). It goes to core 0's sound data
 /// input at full volume (`changeInputVolume(0x7fff)`: BVOLL = BVOLR =
 /// 0x7fff) and on through the master volumes like any streamed sound.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MovieAudio {
     pub rate: u32,
     pub channels: u16,
@@ -73,7 +73,7 @@ impl MovieAudio {
 }
 
 /// A PSS movie, decoded as it is played.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Movie {
     decoder: Decoder,
     sequence: Sequence,

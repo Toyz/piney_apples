@@ -33,7 +33,7 @@ const SPIN: F = 0x3d4c_cccd;
 const FLOOR: F = 0x4396_0000;
 
 /// One `LEAF` (0x50 bytes).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Leaf {
     /// +0x04: frames until the spin's direction is drawn again.
     pub timer: i32,
@@ -120,7 +120,7 @@ impl Leaf {
 
 /// The tree and its leaves (none outside the room), the `ccRandF`s owed,
 /// and where the last `Draw` put each leaf.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Leaves {
     rooms: Rc<Rooms>,
     pub tree: Option<Anm>,

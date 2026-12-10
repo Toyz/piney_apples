@@ -16,7 +16,7 @@ use crate::view::{CULL_X1, CULL_Y1, LayerView, XYOFFSET_X, XYOFFSET_Y};
 type Corners = [(i32, i32); 4];
 
 /// A TF sprite: its ccSprite fields.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Sprite {
     /// `ccSprite.layer`: the layer it sends to.
     pub layer: i16,

@@ -24,7 +24,7 @@ impl crate::store::Load for EnemyListEnd {
 }
 
 /// What an equipment row's numbers read as where there is no row (id -1, the bytes before a table).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EquipBefore {
     pub elm: CharParamElement,
     pub beff: BattleEffect,

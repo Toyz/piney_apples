@@ -19,7 +19,7 @@ const STREAM_BUFFSIZE: usize = 1032;
 /// Output buffers there are (`midiGrp[1]`, SNDBASE 0x3564).
 const STREAMS: usize = 3;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct Loop {
     id: u8,
     count: u8,
@@ -35,7 +35,7 @@ const FREE: Loop = Loop { id: 0xff, count: 0xff, rs: 0, nodelta: 0, time: 0, ptr
 pub type Output = Vec<(usize, Vec<u8>)>;
 
 /// One `sceMidiEnv` with its `system[]` state.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Sequencer {
     sq: Vec<u8>,
     midi_chunk: usize,

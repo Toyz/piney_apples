@@ -160,7 +160,7 @@ impl Rng for Gen32<'_> {
 
 /// `ccBossEffMeteoriteMissile` in a manager slot: each meteor's fireball
 /// (particle's `ANM_x300`, never stepped) and its two trails.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Meteorite {
     pub rules_slot: i32,
     fire: Vec<Option<AnmObj>>,
@@ -302,7 +302,7 @@ impl Meteorite {
 /// `ccBossEffThunderbolt` in a manager slot: its strokes' segments of
 /// particle's `CMP_x012`, on `CLT_x012c1` for a bolt of mode 1 (Kyvia's)
 /// and its own palette again for the rest.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Bolt {
     pub rules_slot: i32,
     clump: Option<ObjRef>,
@@ -392,7 +392,7 @@ impl Bolt {
 /// Its generators are the fight's (`Out::KyviaParticles`); a ball the
 /// manager runs alone (the probe's, with no callback and no blur) makes
 /// its own.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Ball {
     pub rules_slot: i32,
     anm: Option<AnmObj>,
@@ -492,7 +492,7 @@ impl BallHost for AloneBall<'_, '_> {
 /// `BungScale`. Its generators are the fight's (`Out::KyviaParticles`); one
 /// the manager runs alone (the probe's: no callback, its own blur) makes
 /// its own.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Hell {
     pub rules_slot: i32,
     anm: Option<AnmObj>,

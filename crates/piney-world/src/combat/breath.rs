@@ -25,7 +25,7 @@ use crate::systems::Smoke;
 
 /// The enemies' breaths by (scene index, slot), and the frame's flames
 /// and bursts.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Breaths {
     pub map: HashMap<(usize, usize), Breath>,
     pub flames: Vec<EffSprite>,

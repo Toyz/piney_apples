@@ -88,7 +88,7 @@ fn step_along(y: F, z: F, len: F) -> V4 {
 // --- the eyes --------------------------------------------------------------------------------------
 
 /// `ccBoss08Eye`'s own members (Quarantine's layout, 0x293d0 bytes).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Eye {
     /// `m_master` (the body's character) and the eye's slot.
     pub master: usize,
@@ -118,7 +118,7 @@ pub struct Eye {
 }
 
 /// What an eye reads of its body this frame.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct MasterView {
     /// The body's place and target (`posP`, `targetChar`), its target's
     /// way and distance.
@@ -319,7 +319,7 @@ fn eye_pre_draw(b: &mut BossBase, x: &mut Eye, cx: &mut Cx) {
 // --- the killer eyes -------------------------------------------------------------------------------
 
 /// `ccBoss08KillerEye`'s own members (Quarantine's layout, 0x293e0 bytes).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Killer {
     pub master: usize,
     pub slave_id: i32,
@@ -366,7 +366,7 @@ pub(crate) fn new_killer(cx: &mut Cx, me: usize, kite_pos: V4, kite_dirc: V4) ->
 }
 
 /// What a killer eye reads of the body.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct KillerView {
     /// The body's character, its `m_pauseSlaveFlag`, its heading and the
     /// dummy's place (as [`MasterView::dummy`]).

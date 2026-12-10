@@ -23,11 +23,11 @@ pub const PC_TRADE_COUNT: usize = 0x686a;
 
 /// The pages' texts (none: the lines are the NPC's own, read through
 /// `base->msg`).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Texts {}
 
 /// What the lists do after a breath.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tail {
     /// A merchant's list after its close for a lost target: the keys, this
     /// frame's pad (Vender stores the shop's type when `store` is set).

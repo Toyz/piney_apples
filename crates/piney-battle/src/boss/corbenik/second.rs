@@ -73,7 +73,7 @@ pub mod act {
 
 /// `BODYELEMENT_T` (0x180 bytes): an element thrown at the target
 /// (`m_elementTbl`) or a body press's image (`m_aiElements`).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Element {
     pub pos: V4,
     pub sp: V4,
@@ -94,7 +94,7 @@ pub struct Element {
 
 /// `RDINFO_T` (+0xfa5c0): the random drive's point, way, speed, after-image
 /// count and step.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RdInfo {
     pub point: V4,
     pub dir: F,
@@ -104,14 +104,14 @@ pub struct RdInfo {
 }
 
 /// `ccBoss08Root` (0x29360): a root, `bossTbl` row 8 on its own character.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Root {
     /// `m_quakeTime`: frames of the master's quake left.
     pub quake_time: i32,
 }
 
 /// `ccBoss08_b`'s own members (offsets as Quarantine's code has them).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Second {
     pub root_me: [usize; ROOTS],
     /// Scratch for [`main`]'s span: the roots out of their characters.

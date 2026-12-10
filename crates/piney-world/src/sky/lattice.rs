@@ -29,7 +29,7 @@ const ALPHA: i32 = 48;
 const LIFE: i16 = 6;
 
 /// A `ccLattice` (0x740 bytes).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Lattice {
     /// +0x04 the colour's type, +0x12 the vertices a row.
     pub ty: i32,
@@ -51,7 +51,7 @@ pub struct Lattice {
 /// One vertex of the strip `Disp` sends: world place, RGBA, and whether
 /// the GS draws a triangle with it (ADC clear) as far as `MakePacket`'s
 /// own tests go (the view's tests are the caller's).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct StripVertex {
     pub pos: V4,
     pub rgba: [u8; 4],

@@ -64,7 +64,7 @@ impl Host for Cx<'_> {
 }
 
 /// One of Fidchell's spells in its effect slot.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Fx {
     Meteo(MeteoSworm),
     Storm(ThunderStorm),
@@ -76,7 +76,7 @@ pub enum Fx {
 /// `ccBossEffMeteo2` (OUT gcmn 0x0047da10-0x0047e0c8): one meteor's fall
 /// in a straight line from `sp` toward `ep`, gathering speed, until it
 /// is at or under `ep`'s height.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Meteor {
     /// `METEO_T`: `enabled`, `interval`, `bSEOn`.
     pub enabled: bool,
@@ -151,7 +151,7 @@ impl Meteor {
 /// meteors from `sp` to points round `ep` within `radius`, each after its
 /// own wait; the last, to `ep` itself, carries the light and the boss's
 /// camera view (`m_syncPos`, 200 over it).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MeteoSworm {
     pub meteors: Vec<Meteor>,
     /// `m_light` (an omni light at the last meteor) in the light group.
@@ -231,7 +231,7 @@ impl MeteoSworm {
 /// `ccBossEffThunder2` (OUT gcmn 0x0047e660, `Draw` 0x0047e9a0, `Shock`
 /// 0x0047ee60): a bolt of nine segments grown one a `Draw`, then the
 /// strike, then a 15-frame fade and 31 frames more.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Thunder {
     pub enabled: bool,
     pub pos: V4,
@@ -336,7 +336,7 @@ impl Thunder {
 /// thunders `radius` round a place at `ccRandF(pi)`, three at a time five
 /// frames apart; once the first is gone a magic square and five more
 /// rumbles, and it ends 85 frames on once all are gone.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ThunderStorm {
     pub pos: V4,
     /// `THUNDER_T`-like rows: the bolt, its state (0 waiting, 1 on, -1
@@ -418,7 +418,7 @@ impl ThunderStorm {
 /// A `TOWER_T`: where it rises, its state (0 waiting, 1 rising, 2 fading,
 /// 3 gone), its wait and fade; and the place and transparency its clump
 /// was drawn with by the last `Draw` (before that `Draw` moved it).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tower {
     pub pos: V4,
     pub scale: F,
@@ -433,7 +433,7 @@ pub struct Tower {
 /// `ccBossEffRockTower` (OUT gcmn 0x0047fcd0, `Draw` 0x004800f0): `n`
 /// towers of rock within 400 of a place, each out of the ground from
 /// 1000 under at 33.3 a frame after its wait, then fading.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RockTower {
     pub towers: Vec<Tower>,
     pub count: i32,

@@ -63,7 +63,7 @@ pub const HOLD_FRAMES: u32 = 2;
 /// How a scene's set-up (`ccSetupGameCtrl`) begins: `ccSys+0x358` (frames
 /// since power-on) as the scene is made, and whether the scene before drew
 /// the fade out.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Arrival {
     pub frames: u32,
     pub faded: bool,
@@ -98,7 +98,7 @@ pub fn town_start(town: i32, before: (V4, V4)) -> (V4, V4) {
 }
 
 /// What a frame asks of the rest of the game.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Request {
     /// `ccSoundFadeOut()`: `ccSetupGameCtrl` on changing scene.
     SoundFadeOut,
@@ -125,7 +125,7 @@ pub enum Request {
 }
 
 /// Where `ccSetupGameCtrl` is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Phase {
     /// The fade out, frames drawn so far.
     FadeOut(u32),
@@ -138,7 +138,7 @@ pub enum Phase {
 
 /// An event's town NPC (`entry 3|4 code marker`) waiting for the entry
 /// control's set-up: the class its row makes, the row, the marker.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct EventEntry {
     class: npc::EventClass,
     code: i16,
@@ -269,7 +269,7 @@ pub fn event_kind(ty: i16) -> Option<entry::Kind> {
 }
 
 /// A character as the HUD shows it ([`World::char_info`]).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CharInfo {
     pub who: world::CharId,
     /// The name's bytes as the game has them.

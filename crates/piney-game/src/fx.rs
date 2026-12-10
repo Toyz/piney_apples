@@ -10,6 +10,7 @@
 mod ambient;
 pub(crate) mod sprites;
 
+use piney_data::keyed::Keyed;
 use std::sync::Arc;
 
 use piney_battle::drain::SideStart as DrainStart;
@@ -29,7 +30,7 @@ use piney_world::town::merchant::SysopEvent;
 use piney_world::world::{CharId, FieldFx, FxView};
 
 /// The effects of an area and what they draw with.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct AreaFx {
     fx: Effects,
     /// `flyFont`'s texture (`TEX_xasc00`).
@@ -50,9 +51,9 @@ pub struct AreaFx {
     conditions: std::collections::HashMap<usize, piney_effect::particle::ConditionEffect>,
     /// The skills' own files (`ctu0ski4` ...), read once each, and each
     /// running skill's animation of its file, by the run's key.
-    skill_files: std::collections::HashMap<String, Option<std::rc::Rc<piney_desktop::assets::SceneFile>>>,
+    skill_files: std::collections::HashMap<String, Option<Keyed<piney_desktop::assets::SceneFile>>>,
     skill_anims:
-        std::collections::HashMap<u32, (std::rc::Rc<piney_desktop::assets::SceneFile>, piney_world::chara::pose::Play)>,
+        std::collections::HashMap<u32, (Keyed<piney_desktop::assets::SceneFile>, piney_world::chara::pose::Play)>,
     /// Quarantine's field staff roll: asked to start (the save's names), and
     /// running.
     ending_asked: Option<piney_desktop::kanji::Names>,
@@ -62,7 +63,7 @@ pub struct AreaFx {
 }
 
 /// `STFROLL_VOL4` as it runs, and what it draws with.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Ending {
     roll: piney_effect::stfroll::StfRoll,
     file: piney_desktop::assets::SceneFile,
@@ -312,7 +313,7 @@ impl FxTasks for AreaFx {
             let f = self
                 .skill_files
                 .entry(file.to_string())
-                .or_insert_with(|| piney_desktop::assets::SceneFile::read(archive, file).ok().map(std::rc::Rc::new))
+                .or_insert_with(|| piney_desktop::assets::SceneFile::read(archive, file).ok())
                 .clone()?;
             let play = piney_world::chara::pose::Play::new(&f, &format!("ANM_{file}"))?;
             self.skill_anims.insert(key, (f, play));

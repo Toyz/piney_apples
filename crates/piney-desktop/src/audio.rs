@@ -65,7 +65,7 @@ pub mod cell {
     pub const SCROLL: (i32, i32, i32, i32) = (0, 368, 7, 7);
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Keys {
     push: u32,
     unpush: u32,
@@ -79,7 +79,7 @@ struct Keys {
 /// the game#W", 1 "for #YVol." 2 "#W movies.", 3-4 "Watch movies " /
 /// "you've obtained.", 5-6 "Change desktop " / "music.", 7 "???", 8
 /// "#YClear the game#W.", 9-10 "Cannot be used in" / "Parody Mode.".
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Strings {
     snd_mode: Vec<u8>,
     str_mode: Vec<u8>,
@@ -97,7 +97,7 @@ impl Strings {
 }
 
 /// A fading element of the movie's (`ccScFade`), and its frames drawn.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct Fade {
     c0: u32,
     c1: u32,
@@ -105,7 +105,7 @@ struct Fade {
 }
 
 /// `Audio_control`.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Audio {
     curs: (TexRef, i32),
     strings: Strings,

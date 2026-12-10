@@ -61,7 +61,7 @@ pub fn sound_request(cmd: i16, p0: i16, p1: i16, p2: i16) -> Option<Event> {
 }
 
 /// What a mode asks of the rest of the game after a frame.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Event {
     /// `ccSeOn(n)`.
     Se(i32),
@@ -357,7 +357,7 @@ pub trait Mode {
 
 /// Every texture of one file laid out on the screen, with a cursor the pad
 /// moves: a check of the GS path and the pad before anything real runs.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct TestCard {
     file: String,
     /// (TEX_ object, CLT_ object, width, height).

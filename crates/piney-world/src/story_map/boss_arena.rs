@@ -7,6 +7,7 @@
 //! models. The collision is the floor model's Hit chunk, with no height map
 //! (docs/engine/evarea.md).
 
+use piney_data::keyed::Keyed;
 use std::borrow::Cow;
 use std::rc::Rc;
 
@@ -225,7 +226,7 @@ pub static ARENA_8: StoryMapDef = StoryMapDef {
 
 /// `EVENTAREAB0`'s own: `modelArray[5]` on refLayer, or objLayer while
 /// `layerSw` (+0x2b4) is set (`SwitchLayer`, gcmn 0x004095b0).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Reflection {
     pub layer_sw: bool,
 }
@@ -256,7 +257,7 @@ impl MapSystem for Reflection {
 
 /// `EVENTAREAB0`'s own: `modelArray[6..8]` bob, each by `sw[k]` (+0x29c, 0
 /// rising): up by `fieldrand(5)` until past 50, down until under -50.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Bobbing {
     pub sw: [i32; 3],
 }
@@ -303,9 +304,9 @@ impl MapSystem for Bobbing {
 /// its floor `CMP_se4_8f01` (+0x2b0) on floorLayer while +0x2bc holds
 /// (Corbenik's lasers switch it: QUA gcmn 0x0030aa40), and the file's hits
 /// for the collision.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct LastStage {
-    pub file: Rc<SceneFile>,
+    pub file: Keyed<SceneFile>,
     pub anm: piney_desktop::anm::Anm,
     pub clump: Vec<u32>,
     pub clump_on: bool,
@@ -316,7 +317,7 @@ pub struct LastStage {
 
 impl LastStage {
     pub fn new(_: &'static (), cx: &mut BuildCx) -> Result<LastStage> {
-        let file = Rc::new(SceneFile::read(cx.archive, LAST_STAGE)?);
+        let file = SceneFile::read(cx.archive, LAST_STAGE)?;
         let mut anm = piney_desktop::anm::Anm::new();
         anm.set(&file, "ANM_se4_8bac1a");
         if file.ccs.find_object("CMP_se4_8f01").is_none() {

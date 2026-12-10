@@ -15,7 +15,7 @@ use crate::ee::{F, V4};
 
 /// The gimmicks' lights in the group (`ccLightGrp::AddGrp` / `DelGrp`), by
 /// scene index, as their last frame left them.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GimmickLights {
     /// The symbols' omni lights (`ccGimSymbol` +0x704): place and
     /// intensity.
@@ -28,7 +28,7 @@ pub struct GimmickLights {
 }
 
 /// What the last walk of the entry control's lists lit its draws by.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct WalkLights {
     /// The enemies' list as the walk took it: each enemy is lit by the
     /// weapons' flashes of the enemies before it as this frame left them.

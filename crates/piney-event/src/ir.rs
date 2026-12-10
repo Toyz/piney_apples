@@ -18,7 +18,7 @@ pub const MAX_BLOCKS: usize = 62;
 /// `==`, `Ge` is game value `>=` operand, `Le` is game value `<=` operand.
 /// Any other value makes the condition fail in the game (it is kept so a
 /// script round-trips exactly).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Cmp {
     Eq,
     Ge,
@@ -141,13 +141,13 @@ macro_rules! instruction_set {
         }
     ) => {
         $(#[$emeta])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
         pub enum $Enum {
             $( $(#[doc = $doc])* $Variant { $( $field: $ty ),* } ),*
         }
 
         /// Which variant, without its fields.
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
         pub enum $Kind {
             $( $Variant ),*
         }
@@ -587,7 +587,7 @@ instruction_set! {
 }
 
 /// A block: precondition settings, conditions, body.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Block {
     pub tags: Vec<Tag>,
     pub conds: Vec<Cond>,
@@ -595,7 +595,7 @@ pub struct Block {
 }
 
 /// A script: the event is live while every open condition holds.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Script {
     pub open: Vec<Cond>,
     pub blocks: Vec<Block>,
@@ -605,7 +605,7 @@ pub struct Script {
 /// `ccKanji::Disp` understands (`#0` the character's name, `#1` the
 /// player's, `#R #G #B #Y #W` colours, `%x` extended font codes). Kept as
 /// bytes so it round-trips exactly.
-#[derive(Clone, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct GameText(pub Vec<u8>);
 
 impl fmt::Debug for GameText {
@@ -628,7 +628,7 @@ impl From<&str> for GameText {
 }
 
 /// One message record (`ccMsgData`: `emode`, speaker, text).
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Message {
     /// `emode`. The game tests only the low byte: 0 a plain line, 3 a
     /// question; the rest is not traced.
@@ -646,7 +646,7 @@ impl Message {
 }
 
 /// One event: its number, label, script and message tables.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Event {
     pub number: u16,
     /// A short label such as a scene code; not shown to the player.

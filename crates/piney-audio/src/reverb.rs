@@ -24,15 +24,17 @@ const FIR: [i32; 39] = [
     10246, 0, -2960, 0, 1332, 0, -616, 0, 266, 0, -103, 0, 35, 0, -10, 0, 2, 0, -1,
 ];
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Reverb {
     r: [u16; 32],
     buf: Vec<i16>,
     cur: usize,
     /// Input history at the output rate, newest last.
+    #[serde(with = "piney_data::keyed::array2")]
     inp: [[i32; 39]; 2],
     /// Output history at the output rate (the wet samples with zeros
     /// between), newest last.
+    #[serde(with = "piney_data::keyed::array2")]
     out: [[i32; 39]; 2],
     phase: bool,
     /// EVOLL / EVOLR.

@@ -41,7 +41,7 @@ const ANM_LAYER: i16 = 0;
 const CARD_LAYER: i16 = 253;
 
 /// `ccLoadDisp +0x170`: which card.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     /// 0: the town's card.
     Town,
@@ -67,7 +67,7 @@ pub fn kind(scene: &Scene, no_field: bool, stream: bool) -> Option<Kind> {
 }
 
 /// A line of the card: text at (x, y) in a colour of `ccSpriteColorTable`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Line {
     text: Vec<u8>,
     x: f32,
@@ -76,7 +76,7 @@ struct Line {
 }
 
 /// The loading display while it is up.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct LoadDisp {
     kind: Kind,
     /// +0x178: the card's alpha.
@@ -111,7 +111,7 @@ impl LoadDisp {
         let metrics = match &fonts {
             Some(f) => f,
             None => {
-                bare = Fonts::of(volume, Vec::new());
+                bare = Fonts::bare(volume);
                 &bare
             }
         };

@@ -55,7 +55,7 @@ const K4096: F = 0x4580_0000;
 
 /// `cc3d->SetFog(near, far, near rate, far rate, colour)` as a town's
 /// constructor calls it: no fog at `near`, `far_rate` percent at `far`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FogParams {
     pub near: f32,
     pub far: f32,
@@ -74,7 +74,7 @@ impl FogParams {
 
 /// The light group a draw environment holds (`ccDrawEnv`'s group at +0x80,
 /// its ambient at +0x30) and the fog it draws with.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TownLights {
     /// The ambient (`SetAmbient`; w unused).
     pub ambient: V4,
@@ -228,7 +228,7 @@ fn soft_fptoui(v: F) -> u32 {
 /// stay until the next), drawn with the picture so far as its texture
 /// (`ccModel::ChangeTex` of the texture `ccLayer::MakePacketDrawBuffTrans`
 /// fills each frame).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct WaterZero {
     /// The water's model: `OBJ_wat00`'s (`wat1`) or `OBJ_sr2wat00`'s.
     pub model: piney_data::model::Model,
@@ -264,13 +264,13 @@ impl WaterZero {
     }
 
     /// The model's texture coordinates and texture as the draw sends them.
-    pub(crate) fn edits(&self) -> std::sync::Arc<piney_draw::VertexEdits> {
+    pub(crate) fn edits(&self) -> piney_data::keyed::SharedSync<piney_draw::VertexEdits> {
         let st = self.st.iter().flatten().enumerate().map(|(i, &st)| (0, i as u32, st)).collect();
         // MakePacketDrawBuffTrans: the picture point-sampled into the
         // 128 x 128 texture the water samples (WORLD +0x53bc, a town's
         // +0x1d4).
         let tex = piney_draw::TexRef::SampledFrame { width: 128, height: 128 };
-        std::sync::Arc::new(piney_draw::VertexEdits { st, tex: Some(tex), ..Default::default() })
+        piney_data::keyed::SharedSync::new(piney_draw::VertexEdits { st, tex: Some(tex), ..Default::default() })
     }
 }
 
@@ -287,7 +287,7 @@ pub struct TownEnv<'a> {
 /// (normal and crisis), its lights, fog and clear colour, where Kite
 /// starts, its systems as its constructor makes them and its `Draw`'s
 /// steps in the game's order. One `static` a town, so a def is its address.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct TownDef {
     /// `game.town`: 0 Mac Anu .. 4 Lia Fail, 5 Quarantine's sixth.
     pub no: i32,
@@ -368,7 +368,7 @@ impl TownDef {
 
 /// A Root Town as the field holds it: its def, the core every area holds,
 /// its systems and what its last `Draw` made.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Town {
     pub def: &'static TownDef,
     /// The file (the crisis one in crisis), the lights, the collision, and

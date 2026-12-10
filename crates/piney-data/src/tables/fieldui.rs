@@ -148,7 +148,7 @@ impl crate::store::Load for RaceRank {
 }
 
 /// A Grunty to race: its `npcTbl` row and its stars.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RaceGrunty {
     pub row: i16,
     pub speed: i16,

@@ -5,7 +5,7 @@ use super::super::{Anm, BossBase, Cx, Output};
 use super::{BossSystem, Systems};
 
 /// `m_anmw`: a `ccAnm` of its own, from `ccAnm::ccAnm`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Wave {
     pub anm: Anm,
 }

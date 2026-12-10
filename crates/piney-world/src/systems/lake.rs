@@ -8,6 +8,7 @@
 //! 0 together once V is past 1. The scroll, `u$4930` and `v$4933`, is the
 //! executable's (gp 0x00378d4c, 0x00378d54) and goes on from field to field.
 
+use piney_data::keyed::Keyed;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -33,9 +34,9 @@ const STEP: F = 0x3ba3_d70a;
 /// alike and step together), the second's model as `waterUVModifi` leaves
 /// it, the scrolled materials, and where they stand (the lake object's
 /// place at height 0).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Water {
-    eff: Rc<SceneFile>,
+    eff: Keyed<SceneFile>,
     play: Play,
     mirror: WaterZero,
     u_mat: Option<u32>,
@@ -45,7 +46,7 @@ struct Water {
 
 /// The lake as the last `Draw` left it (no water without a lake object);
 /// its scroll is the executable's (`ExeStatics::world_lake`).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Lake {
     water: Option<Water>,
     /// What the last frame wrote into the materials.

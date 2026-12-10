@@ -78,7 +78,7 @@ const RUN: F = 0x4140_0000;
 const LAND_MASK: u32 = 0x2000_0002;
 
 /// What a dog's frame asks of the rest of the game.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum DogEvent {
     /// `ccSeSetParamInu(param, dog)`: at `pos`, on ground `attribute`
     /// (params 0 and 1 are steps).
@@ -88,7 +88,7 @@ pub enum DogEvent {
 }
 
 /// One dog.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Dog {
     /// Its row, character, `ccEntryObj`, acts (+0x204 `actNum`, +0x210
     /// `actProcess`, the act's step; +0x214 `actCnt`, act 5's count) and

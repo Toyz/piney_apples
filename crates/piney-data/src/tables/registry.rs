@@ -5,7 +5,7 @@
 use crate::volume::Volume;
 
 /// A group's page count (`lh` of a word).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ItemListPages {
     pub n: i16,
 }

@@ -29,7 +29,7 @@ const FAN_VERTEX_TAG: [u32; 3] = [0x1000_0000, 5, 0];
 /// An XYZ2 as VU1 stores it: `FTOI4` of the divided x, y and z (the GS
 /// takes x's and y's low 16 bits), and the w word an `ISW` wrote, whose bit
 /// 15 is the ADC (the vertex draws no triangle).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Xyz2 {
     pub xyz: [u32; 3],
     pub w: u32,
@@ -46,14 +46,15 @@ impl Xyz2 {
 }
 
 /// A triangle (`N` 3) or a quad (4) of a batch, with its blend.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Polygon<const N: usize> {
     pub blend: Blend,
+    #[serde(with = "piney_data::keyed::array")]
     pub verts: [Xyz2; N],
 }
 
 /// One `XGKICK` of a shadow draw.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Kick {
     /// `mc_DrawShadow2`'s batch, a TRIANGLE list: every triangle, the
     /// clipped ones with their third vertex's ADC set.

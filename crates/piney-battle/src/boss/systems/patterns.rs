@@ -17,7 +17,7 @@ type F = u32;
 /// sets are `ccBoss`'s ([`act`]) in every class, and a word it does not
 /// know lets the neutral go (forbid 1) on every volume (INF gcmn
 /// 0x0045d10c, OUT 0x0046e384, QUA 0x00360c94).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct BaseActs {
     pub dash_w: F,
     pub still_w: F,

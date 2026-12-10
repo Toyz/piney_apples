@@ -20,7 +20,7 @@ use crate::talk::{self, TalkReq, Then};
 use crate::window::disp_square;
 
 /// What the menus do after a breath.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tail {
     /// NorainuMenu after its close for a lost target: ccMsg->Close,
     /// ccEvVoiceStop, then the keys.

@@ -16,7 +16,7 @@ use crate::nodes;
 use crate::sprite::DrawEnv;
 
 /// The camera as the effects see it.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Camera {
     /// `cameraGetPos(camID)`: the eye the `distSW` fade measures from.
     pub eye: V4,
@@ -34,7 +34,7 @@ pub struct Camera {
 }
 
 /// One draw call of an effect or a particle, in the order sent.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum DrawRec {
     /// `ccClump::SetTransparency(alpha)`, `ccClump::Draw` at `matrix`; a
     /// duplicate's CLUT swap (from, to); `fog` its objects' fog bit

@@ -6,6 +6,7 @@
 //! `ChangeRequest(6, 7)`. -2 keeps a value, -1 is none
 //! (docs/engine/field-game.md).
 
+use piney_data::keyed::Keyed;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -29,9 +30,9 @@ pub use map::{AreaMap, Disp, EnterCx, Exit, MapFrame};
 /// `WORLD_MAN.eventStartPos` as a story map's `SetStartPos` left it (w the
 /// facing; a town's stays 0). Its draws take `fieldrand` where the game
 /// keeps it, in the carry ([`crate::systems::Carried`]).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct AreaCore {
-    pub file: Rc<SceneFile>,
+    pub file: Keyed<SceneFile>,
     pub hits: Hits,
     pub lights: TownLights,
     pub start: V4,
@@ -56,7 +57,7 @@ impl AreaCore {
         lights: &[(i32, &str)],
         fog: FogParams,
     ) -> Result<AreaCore> {
-        let file = Rc::new(SceneFile::read(archive, stem)?);
+        let file = SceneFile::read(archive, stem)?;
         let anim = file.anim(light_anim).ok_or_else(|| Error::NotFound(light_anim.into()))?;
         let lights = TownLights { fog: Some(fog), ..crate::town::read_lights(&file, anim, lights, tables)? };
         let hits = Hits::new(tables, HitModel::read(tables, &file.ccs)?);
@@ -95,7 +96,7 @@ pub const GAME_CTRL_MODE: i32 = 6;
 
 /// `ccGame`'s scene fields (+0x14..+0x48), and the executable whose
 /// `ccGame` it is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Scene {
     /// The volume whose code runs `ChangeScene` ([`server_of_town`]).
     pub exe: Volume,
@@ -323,7 +324,7 @@ impl Scene {
 }
 
 /// A scene set-up's restock ([`Scene::restock`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Restock {
     Nothing,
     /// `SetTradeItemTown`.
@@ -460,7 +461,7 @@ mod tests {
 /// What `WORLD_MAN` holds of the area three words make
 /// (`WORLD_MAN::SimGenerateCode` main 0x0019e5c0, `docs/engine/area-words.md`)
 /// and `GO` reads: the field's and dungeons' seeds and attributes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WorldMan {
     /// +0x44 `fieldSeed`, +0x48 `dungeonSeed[3]`.
     pub field_seed: u32,

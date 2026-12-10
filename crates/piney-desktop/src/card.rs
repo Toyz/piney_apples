@@ -9,6 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use piney_data::volume::Volume;
+use serde::{Deserialize, Serialize};
 
 use crate::savesys::{INDEX_SIZE, INFO_COUNT, INFO_SIZE, SaveDataInfo, slot_size};
 
@@ -33,7 +34,7 @@ pub fn slot_file_name(slot: usize) -> String {
 }
 
 /// What `ccMcard::CheckPort(port, 0)` (0x00166c50) reports.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum PortState {
     /// -1: the save directory is there (or the card has room for the rest
     /// of a partial one).
@@ -106,6 +107,9 @@ pub trait MemoryCard: CloneCard {
     /// index; false when any of it fails (9 or 6).
     fn make_dir(&mut self, port: i32) -> bool;
 
+    /// The card as a save state on disk holds it.
+    fn state(&self) -> CardState;
+
     /// `ccMcard::DataRead(port, 0, slot, buf, size, vol)` (0x00166750, the
     /// loads): slot file `slot` (0-11) of volume `vol`'s directory (1-4:
     /// the disc's own, or the previous volume's), the whole file when it
@@ -114,6 +118,31 @@ pub trait MemoryCard: CloneCard {
     /// (DataRead returns 5). A card that only saves need not have it.
     fn read_slot(&mut self, _port: i32, _slot: usize, _vol: i32, _size: usize) -> Option<Vec<u8>> {
         None
+    }
+}
+
+
+/// A card as a save state on disk holds it: which kind, and what it holds.
+#[derive(Serialize, Deserialize)]
+pub enum CardState {
+    None(NoCard),
+    Files(FilesCard),
+    Mem(MemCard),
+}
+
+impl Serialize for Box<dyn MemoryCard> {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.state().serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Box<dyn MemoryCard> {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Ok(match CardState::deserialize(d)? {
+            CardState::None(c) => Box::new(c),
+            CardState::Files(c) => Box::new(c),
+            CardState::Mem(c) => Box::new(c),
+        })
     }
 }
 
@@ -137,10 +166,14 @@ impl Clone for Box<dyn MemoryCard> {
 
 /// Neither port holds a card: every Data screen visit ends at "memory card
 /// ... is not inserted".
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct NoCard;
 
 impl MemoryCard for NoCard {
+    fn state(&self) -> CardState {
+        CardState::None(self.clone())
+    }
+
     fn check_port(&mut self, _port: i32) -> PortState {
         PortState::NoCard
     }
@@ -173,7 +206,7 @@ impl MemoryCard for NoCard {
 /// when the save directory exists and `NoDirectory` otherwise. `make_dir`
 /// writes the slots and the index zeroed, without `icon.sys` and the icons;
 /// `format` changes nothing (it is asked only of an unformatted card).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct FilesCard {
     /// The disc's volume: its directory and slot size.
     volume: Volume,
@@ -222,6 +255,10 @@ impl FilesCard {
 }
 
 impl MemoryCard for FilesCard {
+    fn state(&self) -> CardState {
+        CardState::Files(self.clone())
+    }
+
     fn check_port(&mut self, port: i32) -> PortState {
         match self.save_dir(port) {
             None => PortState::NoCard,
@@ -301,7 +338,7 @@ pub fn save_files(card: &Path) -> Vec<PathBuf> {
 }
 
 /// Which of a source's saves an import takes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Take {
     /// Every part's save directory; a lone slot of a later part's size is
     /// `hint`'s (the disc being played), and refused without one.
@@ -328,7 +365,7 @@ impl Take {
 
 /// One save an import may bring: part `part`'s slot `slot` (0-11) in the
 /// source, and the index record the port writes for it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Offered {
     pub part: Volume,
     pub slot: usize,
@@ -337,7 +374,7 @@ pub struct Offered {
 
 /// One save moved: part `part`'s slot `from` in the source into slot `to`
 /// of the port's card (both 0-11).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Move {
     pub part: Volume,
     pub from: usize,
@@ -346,7 +383,7 @@ pub struct Move {
 
 /// A slot an import writes: where from and to, the save's record, and the
 /// card's save it replaces when that slot was used.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Moved {
     pub from: usize,
     pub to: usize,
@@ -363,7 +400,7 @@ pub fn named(info: &SaveDataInfo) -> String {
 
 /// A save directory or a slot an import brings, and how many of the
 /// card's saves it replaces (the slots their indexes mark used).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Brought {
     pub part: Volume,
     /// The slot written; None: the directory whole.
@@ -388,7 +425,7 @@ impl Brought {
 }
 
 /// What an import wrote, and where the saves it replaced were kept.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Imported {
     pub brought: Vec<Brought>,
     /// The `backup-<secs>` folder beside the card, when anything was there.
@@ -420,7 +457,7 @@ fn card_index(card: &Path, v: Volume) -> Vec<u8> {
 }
 
 /// A save directory's files, as found in an import's source.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Found {
     part: Volume,
     dir: String,
@@ -560,7 +597,7 @@ pub fn slot_record(bytes: &[u8]) -> Result<[u8; INFO_SIZE], String> {
 }
 
 /// A slot's save: its part, its slot in the source, its bytes.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Lone {
     part: Volume,
     slot: usize,
@@ -577,7 +614,7 @@ impl Lone {
 
 /// A source's saves an import takes: whole save directories, or lone slot
 /// files when it has none.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 enum Saves {
     Dirs(Vec<Found>),
     Slots(Vec<Lone>),
@@ -854,7 +891,7 @@ pub fn read_save(card: &Path, part: Volume, slot: usize) -> Result<Vec<u8>, Stri
 
 /// What [`rewrite_slot`] wrote: the slot's new index record, and the
 /// `backup-<secs>` folder holding the slot file and the index as they were.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Rewritten {
     pub record: SaveDataInfo,
     pub backup: PathBuf,
@@ -910,6 +947,86 @@ pub fn restore_slot(card: &Path, part: Volume, slot: usize, backup: &Path) -> Re
     index[slot * INFO_SIZE..(slot + 1) * INFO_SIZE].copy_from_slice(old);
     fs::write(&index_path, &index).map_err(|e| err(&index_path, e))?;
     Ok(SaveDataInfo::from_bytes(old))
+}
+
+/// A memory card kept in memory, in MEMORY CARD slot 1 (slot 2 empty):
+/// formatted, with room, and the game's save directory (its index and the
+/// twelve slot files) when `dir` is set. The default is such a card with no
+/// Infection save: the boot check passes, the load screen says there is no
+/// saved data. The runtime gives the title the card the desktop saves to
+/// ([`FilesCard`]) instead.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct MemCard {
+    pub dir: bool,
+    #[serde(with = "piney_data::keyed::array")]
+    pub index: [u8; INDEX_SIZE],
+    pub slots: Vec<Vec<u8>>,
+    /// The slot files' size `make_dir` writes (Infection's by default).
+    pub slot_size: usize,
+}
+
+impl Default for MemCard {
+    fn default() -> Self {
+        let slot_size = piney_data::save::SIZE;
+        MemCard { dir: false, index: [0; INDEX_SIZE], slots: vec![vec![0; slot_size]; INFO_COUNT], slot_size }
+    }
+}
+
+impl MemoryCard for MemCard {
+    fn state(&self) -> CardState {
+        CardState::Mem(self.clone())
+    }
+
+    fn check_port(&mut self, port: i32) -> PortState {
+        match (port, self.dir) {
+            (0, true) => PortState::Ready,
+            (0, false) => PortState::NoDirectory,
+            _ => PortState::NoCard,
+        }
+    }
+
+    /// One directory: `vol` is not told apart.
+    fn read_index(&mut self, port: i32, _vol: i32) -> Option<Vec<u8>> {
+        (port == 0 && self.dir).then(|| self.index.to_vec())
+    }
+
+    fn write_index(&mut self, port: i32, index: &[u8; INDEX_SIZE]) -> bool {
+        let ok = port == 0 && self.dir;
+        if ok {
+            self.index = *index;
+        }
+        ok
+    }
+
+    fn write_slot(&mut self, port: i32, slot: usize, data: &[u8]) -> bool {
+        let ok = port == 0 && self.dir && slot < INFO_COUNT;
+        if ok {
+            self.slots[slot] = data.to_vec();
+        }
+        ok
+    }
+
+    fn format(&mut self, port: i32) -> bool {
+        port == 0
+    }
+
+    fn make_dir(&mut self, port: i32) -> bool {
+        if port != 0 {
+            return false;
+        }
+        self.dir = true;
+        self.index = [0; INDEX_SIZE];
+        self.slots = vec![vec![0; self.slot_size]; INFO_COUNT];
+        true
+    }
+
+    /// One directory: `vol` is not told apart.
+    fn read_slot(&mut self, port: i32, slot: usize, _vol: i32, size: usize) -> Option<Vec<u8>> {
+        if port != 0 || !self.dir {
+            return None;
+        }
+        self.slots.get(slot).filter(|b| b.len() >= size).map(|b| b[..size].to_vec())
+    }
 }
 
 #[cfg(test)]

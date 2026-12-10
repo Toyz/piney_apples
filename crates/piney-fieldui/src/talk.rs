@@ -22,7 +22,7 @@ pub const SPC_PARAM: usize = 0x7488;
 pub const SPC_PARAM_SIZE: usize = 0xdc;
 
 /// Who a target is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Speaker {
     /// `npcTbl[row]`: a merchant, a walking PC, an administrator, a
     /// Grunty breeder.
@@ -36,14 +36,14 @@ pub enum Speaker {
 /// [`crate::World`] (`cmndTarget`, later `cmndTargetPrev`), `who` its base
 /// parameters. (`game.server`, which picks a merchant's greeting and stock,
 /// is [`crate::Game::server`].)
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TalkTarget {
     pub handle: u32,
     pub who: Speaker,
 }
 
 /// `ccCharBaseParam` (0x24 bytes) as the talk menus read it.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Base {
     /// +0x00 `name`.
     pub name: Vec<u8>,
@@ -80,7 +80,7 @@ impl Base {
 /// `ccMessage::Open` / `Change` take it: `str`'s first three lines
 /// (`ccKanjiStrSeparate`). A null record, or one without text, is
 /// `errorData`.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EvMsg {
     pub emode: i32,
     pub lines: [Vec<u8>; 3],
@@ -88,7 +88,7 @@ pub struct EvMsg {
 
 /// The talk menus' texts: the volume's talk records, and each page's
 /// words.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct TalkTexts {
     pub volume: Volume,
     pub merchant: menus::merchant::Texts,
@@ -216,7 +216,7 @@ pub fn separate(raw: &[u8], k: usize) -> Vec<u8> {
 }
 
 /// The state `ccMenuCtrl` keeps for these menus, and the seam's.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct TalkState {
     /// +0xf6 `talkNum`: which line a PC says (PcMenu, TalkMenu).
     pub talk_num: i16,
@@ -244,7 +244,7 @@ pub struct TalkState {
 }
 
 /// `ccRand()` as the menus draw it.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub enum MenuCc {
     /// The game's Mersenne Twister, `MainMemory`'s, drawn in place.
     #[default]
@@ -292,7 +292,7 @@ impl TalkState {
 }
 
 /// A `ccEvMsgData` in a table, as `ccMsg` holds it for chaining.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Chain {
     pub rec: u32,
     pub name: Vec<u8>,
@@ -398,7 +398,7 @@ pub fn prev_base(m: &MenuCtrl, x: &Ctx) -> Option<Base> {
 }
 
 /// What these menus ask of the rest of the game.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum TalkReq {
     /// `changeCamera(n)` (INF main 0x001617f0): the player's camera back.
     Camera(piney_battle::camera::CamId),
@@ -493,7 +493,7 @@ pub fn breathed(t: Tail) -> crate::ctrl::Flow {
 }
 
 /// The rest of a page after a breath, by page.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tail {
     /// After [`close`]'s breath: its tail, then the page's.
     Closed {
@@ -512,7 +512,7 @@ pub enum Tail {
 }
 
 /// What a page does after its close's tail.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Then {
     Nothing,
     /// `ccMsg->Close()`.

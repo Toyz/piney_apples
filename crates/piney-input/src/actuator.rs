@@ -8,7 +8,7 @@
 
 /// What the pad's two motors do: the small one on or off, the large one's
 /// power (`scePadSetActDirect`'s two bytes).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Motors {
     pub small: bool,
     pub large: u8,
@@ -16,7 +16,7 @@ pub struct Motors {
 
 /// A queued rumble (`ccPad` +0x30 + 4 k): vblanks left, marked to send,
 /// the small motor, the large motor's power.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Entry {
     time: u16,
     send: bool,
@@ -25,7 +25,7 @@ struct Entry {
 }
 
 /// `ccPad::Ctrl`'s sending state (+0x2e) once the pad is ready.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum State {
     #[default]
     Idle,
@@ -33,7 +33,7 @@ enum State {
 }
 
 /// A pad's motor queue and what was last sent to the motors.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Actuator {
     /// `ccPad::actuaterSw`: the Vibration option (the save's `vibration`).
     pub sw: bool,

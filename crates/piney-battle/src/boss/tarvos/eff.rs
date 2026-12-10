@@ -24,7 +24,7 @@ const NEG_HALF_PI: F = 0xbfc9_0fdb;
 const QUARTER_PI: F = 0x3f49_0fdb;
 
 /// A Tarvos effect with a life of its own.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Fx {
     Spikes(Box<SpikeRain>),
     Phantom(Box<Phantom>),
@@ -57,7 +57,7 @@ fn along(pitch: F, heading: F, len: F) -> V4 {
 
 /// One of the rain's 32 spikes (`SPIKE_T`, 0xe0 bytes: a `ccClump` of
 /// `xeffect`'s `CMP_ex71body2`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Spike {
     /// +0xc0 where it is, +0xb0 its first step.
     pub pos: V4,
@@ -70,7 +70,7 @@ pub struct Spike {
 }
 
 /// `ccBossEffSpikeRain` (0x1c60 bytes).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SpikeRain {
     pub spikes: [Spike; 32],
     /// +0x1c20 the point they fly to (half the target's height up), +0x1c10
@@ -179,7 +179,7 @@ impl SpikeRain {
 /// One of the phantom's 14 lights (80 bytes from +0x20): its particles'
 /// generator (the picture's), where it is, its step, state, turn, wait
 /// and the burst it ends in.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Light {
     /// +0x10 where it is, +0x30 its step.
     pub pos: V4,
@@ -197,7 +197,7 @@ pub struct Light {
 pub const BURSTS: [i32; 8] = [2, 1, 0, 3, 4, 5, 1, 2];
 
 /// `ccBossEffPhantom` (0x4f0 bytes).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Phantom {
     pub lights: [Light; 14],
     /// +0x480 the sprite's size, +0x484 the circle's radius, +0x4d8 the

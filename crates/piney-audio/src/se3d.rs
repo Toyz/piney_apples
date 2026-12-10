@@ -32,7 +32,7 @@ const HALF_TURN: F = 0x4700_0000;
 /// What `calcVel` and `calcPan` read of the active camera
 /// (`activeCamPtr`, 0x0037896c, a `CAMERA`). The field's is
 /// `piney_world::camera::Camera::active()`: its `pos`, `view` and `kind`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Listener {
     /// `CAMERA.pos` (+0x00): the eye. x, y and z are read.
     pub pos: V4,
@@ -44,7 +44,7 @@ pub struct Listener {
 
 /// An `SE_NT` row of setbl.cpp (gcmn.prg): `code` the `seData` row, -1 for
 /// none; `note` the note to play it at, 0 for the row's own.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SeNt {
     pub code: i32,
     pub note: i8,
@@ -55,7 +55,7 @@ pub struct SeNt {
 /// The call a note's sound ends in: `ccSeOn3D(code, pos)` when `note` is
 /// `None`, `ccSeOn3DNote(code, pos, note)` otherwise; `pos` the
 /// character's (`ccChar.pos`, +0x40).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct NoteSe {
     pub code: usize,
     pub note: Option<i8>,

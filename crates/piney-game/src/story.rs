@@ -49,7 +49,7 @@ const WORD_SEP: &[u8] = b" ";
 /// The lists `Execute` cuts its lines from (`ccKanjiStrSeparate`):
 /// `serverStr` (INF main .sdata 0x00377e5c, the five servers' letters) and
 /// `getItemMenuStr` (0x00377e0c), the volume's (`tables::fieldui`).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 enum List {
     Server,
     GetItem,
@@ -57,7 +57,7 @@ enum List {
 
 /// What the announcements read: the story areas and their words' text,
 /// `Execute`'s strings, and the image the save's member names point into.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Announcements {
     /// Every story area by code, as [`read`] reads them.
     pub areas: HashMap<i16, StoryArea>,

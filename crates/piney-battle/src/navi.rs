@@ -56,7 +56,7 @@ pub trait NaviWorld: World {
 
 /// `ccNavi` (0x70 bytes, `ccAI` +0xf0) without `finishFlag` (+0x1a),
 /// which is [`crate::party_ai::Ai::navi_finish`].
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Navi {
     /// +0x00 `goalPos`.
     pub goal_pos: V4,
@@ -510,7 +510,7 @@ fn step(d: i32, x: i32, y: i32) -> Option<(i32, i32)> {
 /// the links and the 0x80 / 0x20 marks), `buf2` (0x0070aa70,
 /// `short[256][256]`, the wave) and `bufFlag` (0x00378c30). One set serves
 /// every member.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PathMap {
     pub link: Vec<u8>,
     pub cost: Vec<i16>,
@@ -599,7 +599,7 @@ pub fn pos_3d(c: [F; 2]) -> V4 {
 }
 
 /// A town landmark (`ccLandmark`, 0x30 bytes): the fields the AI reads.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Landmark {
     /// +0x00 its position (the dummy's, after `ccSetNaviMap`).
     pub pos: V4,
@@ -610,7 +610,7 @@ pub struct Landmark {
 /// A Root Town's landmarks: `landMarkNum` (0x00378c38) and the table
 /// `naviMapPtr` (0x00378c3c) points at, entries 0 to `landMarkNum` (the
 /// game reads one past the last: the next town's first).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TownMap {
     pub num: i32,
     pub marks: Vec<Landmark>,

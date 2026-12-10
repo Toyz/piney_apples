@@ -55,7 +55,7 @@ pub mod cell {
     pub const SCROLL: (i32, i32, i32, i32) = (0, 368, 7, 7);
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Keys {
     push: u32,
     unpush: u32,
@@ -65,7 +65,7 @@ struct Keys {
 }
 
 /// `Acces_control`.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Accessory {
     curs: (TexRef, i32),
     table: Vec<WallData>,

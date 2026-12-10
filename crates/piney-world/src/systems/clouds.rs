@@ -13,7 +13,7 @@ use crate::sky::lensflare;
 use crate::sprite::{EffSprite, EffState};
 
 /// Who makes the clouds, and so where they gather.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Made {
     /// The constructor (`EVENTAREAB8`'s) or `ChangeBlock` (`EVENTAREA07`'s),
     /// about the origin: the party is not placed yet.
@@ -23,7 +23,7 @@ pub enum Made {
 }
 
 /// How many clouds are made, of which type, and by whom.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct CloudsDef {
     pub count: usize,
     pub kind: i32,
@@ -31,7 +31,7 @@ pub struct CloudsDef {
 }
 
 /// The clouds as the last `Draw` left them.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Clouds {
     def: &'static CloudsDef,
     /// Set by the first `Draw`, which makes the clouds.

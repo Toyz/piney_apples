@@ -15,7 +15,7 @@ use crate::element::{Base, Element};
 use crate::files::ObjRef;
 
 /// `ccRingElement` (0x200 bytes).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RingElement {
     pub base: Base,
     /// +0x190 `Pos`, +0x1a0 `Rot`, +0x1b0 `Scale`, +0x1c0 `Spoint`.

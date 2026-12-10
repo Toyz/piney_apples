@@ -6,7 +6,7 @@
 use crate::volume::Volume;
 
 /// A prize: the item's category and id.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RacePrize {
     pub id: i16,
     pub cat: i8,

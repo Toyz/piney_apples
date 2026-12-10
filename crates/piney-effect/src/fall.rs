@@ -29,7 +29,7 @@ pub const DARK_METEOR: i16 = 88;
 pub const THUNDER_METEOR: i16 = -14;
 
 /// The fall's tables.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FallTables {
     /// `FallSystemLevelTbl` (main 0x00378260): meteors by level.
     pub level_tbl: [i16; 4],
@@ -503,7 +503,7 @@ pub fn fall_element_generate(cx: &mut Cx, k: usize, atr: i32, level: i32) -> Opt
 }
 
 /// One of `ccFallElement`'s `ELEMENT_T`s (28 bytes).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FallSlot {
     /// +0x00 the drawn element (the class's own `new`).
     pub elm: DrawElm,
@@ -519,7 +519,7 @@ pub struct FallSlot {
 
 /// `ccFallElement` (gcmn effect2.cpp, 0x5c0 bytes): the meteors of levels 3
 /// and 4, falling on the target from all round it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FallElement {
     pub base: Base,
     /// +0x590 `m_elmNum` (`ccMoveElement`'s; its `m_drawElmTbl` stays
@@ -731,7 +731,7 @@ pub(crate) fn damage2_of(cx: &mut Cx, key: u32) {
 }
 
 /// One of `ccThunderFallElement`'s `ELEMENT_T`s (12 bytes).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ThunderFallSlot {
     /// +0x00 the bolt, +0x04 `interval`, +0x08 `status`.
     pub elm: DrawElm,
@@ -741,7 +741,7 @@ pub struct ThunderFallSlot {
 
 /// `ccThunderFallElement` (gcmn effect2.cpp, 0x5c0 bytes): the lightning of
 /// levels 3 and 4.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ThunderFallElement {
     pub base: Base,
     /// +0x590 `m_elmNum`, +0x5a0 `m_elements`, +0x5a4 `m_skillPtr` (its

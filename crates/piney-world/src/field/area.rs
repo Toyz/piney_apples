@@ -8,6 +8,7 @@
 //! (docs/engine/field-walk.md). The weather, the ambient pictures and the
 //! background are the field type's systems ([`crate::field::def::FieldDef`]).
 
+use piney_data::keyed::Keyed;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -21,6 +22,7 @@ use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::layers::Layers;
+use piney_data::keyed::SharedSync;
 use piney_draw::VertexEdits;
 
 use crate::area::AreaCore;
@@ -56,7 +58,7 @@ fn obj2_type(kind: Kind) -> u32 {
 
 /// One placed object: a `FOBJECT` (base and tree objects, 0x50 bytes) or a
 /// `FOBJECT2` (the entrance, key, sub and lake objects, 0x80 bytes).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct FieldObject {
     pub kind: Kind,
     /// A `FOBJECT2`.
@@ -85,7 +87,7 @@ pub struct FieldObject {
 }
 
 /// A field as `WORLD` holds it.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct FieldArea {
     /// The field type's def.
     pub def: &'static FieldDef,
@@ -99,8 +101,8 @@ pub struct FieldArea {
     pub tables: &'static Tables,
     /// The background (`DrawBG`'s clumps and the lens flare's sun) and the
     /// effects' file (`field_eff`).
-    pub bg: Rc<SceneFile>,
-    pub eff: Option<Rc<SceneFile>>,
+    pub bg: Keyed<SceneFile>,
+    pub eff: Option<Keyed<SceneFile>>,
     pub scene: field::Scene,
     /// Every object, in `Generate`'s order.
     pub objects: Vec<FieldObject>,
@@ -117,9 +119,9 @@ pub struct FieldArea {
     pub list: Vec<usize>,
     /// The lit colours `WORLD::Init` wrote into the objects' models, by
     /// model; and the ground tiles' and covers' rewritten vertices.
-    lit: HashMap<u32, Arc<VertexEdits>>,
-    tile_edits: Vec<Arc<VertexEdits>>,
-    cover_edits: Vec<Arc<VertexEdits>>,
+    lit: HashMap<u32, SharedSync<VertexEdits>>,
+    tile_edits: Vec<SharedSync<VertexEdits>>,
+    cover_edits: Vec<SharedSync<VertexEdits>>,
     /// The ground tile model and the covers' models (MDL_ objects).
     ground_model: Option<u32>,
     cover_models: Vec<Option<u32>>,
@@ -203,7 +205,7 @@ fn clump_nodes(scene: &piney_data::scene::Scene, clump: u32) -> Option<&[u32]> {
 pub const BOUNDS: [F; 4] = [0, 0, SIZE, SIZE];
 
 /// `WORLD::GetHeight` over a generated field, for `WORLD_MAN::GetHeight`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Heights(Rc<Field>);
 
 impl crate::hit::Heights for Heights {
@@ -255,12 +257,12 @@ impl FieldArea {
         // The field file (+0x6148): FIELD::SetCCS's models, SNOW's, the
         // minimap's texture; a hacked field's is fieldccs2's.
         let weather = Weather { field_type: ft, b: params.weather, hack: hack as i32 };
-        let file = Rc::new(SceneFile::read(archive, weather.file(volume))?);
+        let file = SceneFile::read(archive, weather.file(volume))?;
         // isHacked other than 2: BGTBL2's background, light and fog.
         let hacked = hack != 2 && tables.backgrounds.has_hacked(ft);
         let bg_name = tables.backgrounds.file_name(ft, params.weather, hacked);
-        let bg = Rc::new(SceneFile::read(archive, &bg_name)?);
-        let eff = SceneFile::read(archive, tables.effect_ccs).ok().map(Rc::new);
+        let bg = SceneFile::read(archive, &bg_name)?;
+        let eff = SceneFile::read(archive, tables.effect_ccs).ok();
         let scene = field.scene_of(tables, &file.ccs, &bg.ccs, hacked)?;
         let hit_models = crate::hit::HitModel::read(volume, &file.ccs)?;
         let mut model_hits = Vec::new();
@@ -289,7 +291,7 @@ impl FieldArea {
                     }
                     edits.rgb.extend(colours.iter().enumerate().map(|(v, c)| (k as u32, v as u32, [c[0], c[1], c[2]])));
                 }
-                lit.insert(m.object, Arc::new(edits));
+                lit.insert(m.object, SharedSync::new(edits));
             }
         }
 
@@ -359,7 +361,7 @@ impl FieldArea {
             .tiles
             .iter()
             .map(|t| {
-                Arc::new(VertexEdits {
+                SharedSync::new(VertexEdits {
                     z: t.z.iter().map(|&(v, z)| (0, u32::from(v), z)).collect(),
                     rgb: t.colours.iter().map(|&(v, c)| (0, u32::from(v), c)).collect(),
                     ..VertexEdits::default()
@@ -370,7 +372,7 @@ impl FieldArea {
             .covers
             .iter()
             .map(|c| {
-                Arc::new(VertexEdits {
+                SharedSync::new(VertexEdits {
                     z: c.z.iter().map(|&(v, z)| (0, u32::from(v), z)).collect(),
                     rgb: c.colours.iter().map(|&(v, c)| (0, u32::from(v), c)).collect(),
                     ..VertexEdits::default()
@@ -1097,7 +1099,7 @@ fn model_fogged(
     layer: i16,
     to_screen: Mat4,
     d: &Draw,
-    edits: Option<&Arc<VertexEdits>>,
+    edits: Option<&SharedSync<VertexEdits>>,
     fog: draw::Fogging,
 ) {
     draw::model_edited(layers, layer, to_screen, d, edits, fog);

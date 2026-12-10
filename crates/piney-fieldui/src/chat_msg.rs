@@ -33,7 +33,7 @@ const COL_TEXT: usize = 7;
 const TEXT_MAX: usize = 70;
 
 /// One of `ccChatMsg`'s four balloons.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ChatSlot {
     /// `data[i]`, `cf[i]`, `cn[i]`.
     pub text: Vec<u8>,
@@ -46,7 +46,7 @@ pub struct ChatSlot {
 }
 
 /// Where a speaker is this frame, as the runtime answers for `Disp`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ChatAt {
     pub who: u32,
     /// `ccCheckTarget(ch)`: on a command list.
@@ -56,7 +56,7 @@ pub struct ChatAt {
 }
 
 /// `ccChatMsg`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ChatMsg {
     pub slots: [ChatSlot; 4],
     /// +0x00 `window`: `SetPrim(48, 0)`, cells 14 x 16 from (0, 336) of
@@ -220,7 +220,7 @@ mod tests {
     use super::*;
 
     fn fonts() -> Fonts {
-        Fonts::of(piney_data::volume::Volume::Inf, Vec::new())
+        Fonts::bare(piney_data::volume::Volume::Inf)
     }
 
     #[test]

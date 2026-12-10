@@ -7,6 +7,7 @@
 //! Once `CheckExit()` the task sets its parameter's +0x14, which
 //! `absent 7` reads.
 
+use piney_data::keyed::Keyed;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -62,7 +63,7 @@ pub const ANM_WAVE: &str = "ANM_xx11wave";
 pub type Clips = HashMap<String, (u32, bool)>;
 
 /// What the field keeps of the boss's tasks.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct BossRun {
     /// `bossFunc`'s code (`eventMng.bossEntry`).
     pub code: i32,
@@ -138,7 +139,7 @@ pub struct BossRun {
 /// before drawing at the new values. The boss's (`m_eai`), a blinking
 /// leaf's of Magus's (its own model) or one of a `ccAnm` of the boss's
 /// file (Kyvia's arm).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AfterImage {
     pub clip: String,
     pub time: u32,
@@ -154,7 +155,7 @@ pub struct AfterImage {
 }
 
 /// What an after-image poses.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Image {
     /// The boss's body.
     Boss,
@@ -169,7 +170,7 @@ pub enum Image {
 /// matrix (lit, in its fog, on charLayer), a clip posed at `time` under
 /// `root` on `layer`, a part's clip drawn once more, or a clump of
 /// [`BossLook::shards`] (objLayer); each at its transparency.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Picture {
     Obj {
         eff: bool,
@@ -300,14 +301,14 @@ impl AfterImage {
 /// What the boss's look needs from the disc: the body, every clip of
 /// its files, the effects' file (the wave), the cinema's skill names and
 /// Innis's images.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct BossLook {
     pub code: i32,
     /// The row it looks like (Skeith's for a code the port lacks).
     pub def: &'static BossDef,
     pub body: Rc<Body>,
     pub clips: Rc<Clips>,
-    pub eff: Rc<piney_desktop::assets::SceneFile>,
+    pub eff: Keyed<piney_desktop::assets::SceneFile>,
     /// `_g_cinemaSkillName[n]` of this boss's file (`OnCinemaMode(n)`'s
     /// name), by `n`: on Infection Skeith's 2 (x11's `TEX_ske_skl`, row
     /// 0); on Mutation Innis's 5-8 and 70 (`TEX_ini_skl`, rows 0-4).
@@ -323,7 +324,7 @@ pub struct BossLook {
     /// Innis's mirrors' shards (`BreakMirror::SetStream(x21, ID)`:
     /// `CMP_ex21ef{ID}1`-`5`), the file and each clump's models, by
     /// `ID * 5 + k`.
-    pub shards: Option<(Rc<piney_desktop::assets::SceneFile>, Vec<Vec<u32>>)>,
+    pub shards: Option<(Keyed<piney_desktop::assets::SceneFile>, Vec<Vec<u32>>)>,
     /// `DMY_dummy1` of the boss's file (Corbenik's third form's eyes ride
     /// it), 0 without one.
     pub dummy: V4,
@@ -358,7 +359,7 @@ impl BossLook {
                 }
             }
         }
-        let eff = Rc::new(piney_desktop::assets::SceneFile::read(archive, EFF_FILE)?);
+        let eff = piney_desktop::assets::SceneFile::read(archive, EFF_FILE)?;
         // SetupSkillName (MUT gcmn 0x00480540, OUT 0x0047bed0): in fields
         // 9-12 the file is "x01" to "x04" whatever the row says (Kyvia's
         // rows name none).

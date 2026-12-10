@@ -12,7 +12,7 @@ use piney_desktop::eef;
 use crate::spr::{Obj, Packet, Spr};
 
 /// `ccDfComp`'s state (0x2c bytes).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct DfComp {
     /// +0x04 the frames left, +0x0c the total (90).
     count: i32,

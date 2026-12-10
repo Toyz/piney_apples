@@ -69,7 +69,7 @@ pub const PARODY_DECIDE: &str = "ANM_xdt_de03";
 
 /// The dummies and window of a panel (Load or Option) opening or closing:
 /// `m_ico_D`, `m_menu_D`, `m_window`, `m_back[0]` and `m_back[3]`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Panel {
     pub ico_d: [Option<&'static str>; 5],
     pub menu_d: [Option<&'static str>; 5],

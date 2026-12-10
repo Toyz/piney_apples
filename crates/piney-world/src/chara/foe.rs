@@ -7,6 +7,7 @@
 //! it at. `ccSetFogBlendColor` (main 0x0013df20) turns the draw environment's
 //! blend into each model's fog (docs/engine/battle.md).
 
+use piney_data::keyed::Keyed;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -77,10 +78,10 @@ pub const DEAD4_COLOUR: u32 = 0x00c0_c060;
 
 /// The scene files of the area's enemies and portals, each read once
 /// (`ccStream::GetCCSAdrs` of a file the area loaded).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Files {
     archive: Arc<Archive>,
-    files: HashMap<String, Rc<SceneFile>>,
+    files: HashMap<String, Keyed<SceneFile>>,
 }
 
 impl Files {
@@ -89,11 +90,11 @@ impl Files {
     }
 
     /// The `DATA.BIN` member `stem` (`egn1`).
-    pub fn get(&mut self, stem: &str) -> Result<Rc<SceneFile>> {
+    pub fn get(&mut self, stem: &str) -> Result<Keyed<SceneFile>> {
         if let Some(f) = self.files.get(stem) {
             return Ok(f.clone());
         }
-        let f = Rc::new(SceneFile::read(&self.archive, stem)?);
+        let f = SceneFile::read(&self.archive, stem)?;
         self.files.insert(stem.to_string(), f.clone());
         Ok(f)
     }
@@ -122,7 +123,7 @@ pub fn second_stem_of(name: &[u8]) -> String {
 /// `ccClump::ChangeClut(clut, material)` (main 0x0013d610) as a swap: the
 /// `ccMaterial` of `material` (object `mat`) drawn through `clut` (`to`),
 /// whatever other material shares its texture's palette.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ClutSwap {
     pub material: String,
     pub clut: String,
@@ -132,7 +133,7 @@ pub struct ClutSwap {
 
 /// A clump of a scene file as `ccClump::Init` makes it and a `ccAnm` draws
 /// it: its nodes, its morphers, and the palette swaps made on it.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Model {
     pub body: Body,
     pub swaps: Vec<ClutSwap>,
@@ -143,11 +144,11 @@ pub struct Model {
 
 impl Model {
     /// `ccClump::Init` of `clump` in `file`.
-    pub fn new(file: Rc<SceneFile>, clump: &str) -> Result<Model> {
+    pub fn new(file: Keyed<SceneFile>, clump: &str) -> Result<Model> {
         Ok(Model { body: Body::of(file, clump)?, swaps: Vec::new(), shadow: true })
     }
 
-    pub fn file(&self) -> &Rc<SceneFile> {
+    pub fn file(&self) -> &Keyed<SceneFile> {
         &self.body.file
     }
 
@@ -316,7 +317,7 @@ impl Model {
 
 /// What an `enemyTbl` row draws with, as the area's loading and the race's
 /// constructor leave it.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct EnemyLook {
     pub ene_id: i32,
     /// The row the file, animations and palette come from: the row itself,
@@ -460,7 +461,7 @@ impl EnemyLook {
 /// (+0x18) is `DataDrainMenu`'s: 0 nothing drawn; 1 from the stream's frame
 /// 30; 3 from 229. The race's base form it builds for a state 2 no caller
 /// sets is not ported (docs/engine/battle.md).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct DrainEnemy {
     look: EnemyLook,
     play: Option<Play>,
@@ -527,7 +528,7 @@ impl DrainEnemy {
 /// `->deg[1]`), the eye view (`checkCameraType() == 1`), the map's bounds
 /// (`WORLD_MAN`'s: a field or dungeon 0..48000) and whether this is a town
 /// (`game.area` 0).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Camera {
     pub player: V4,
     pub cam: V4,
@@ -569,7 +570,7 @@ pub use piney_battle::geom::camera_transparency;
 
 /// `ccDrawEnv::SetFogBlend(rate, colour)` (main 0x001057f0): a rate of 0
 /// is no blend.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FogBlend {
     pub rate: F,
     /// Red in the low byte.
@@ -592,7 +593,7 @@ impl FogBlend {
 }
 
 /// What `ccChar::Draw` decides before `ccAnm::Draw`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CharDraw {
     /// The blend it set (rate 0: none).
     pub blend: FogBlend,
@@ -723,7 +724,7 @@ pub fn char_draw(
 // the magic portal ----------------------------------------------------------------------
 
 /// The magic portal's model and effect, from `gimmickTbl[15]`.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Circle {
     /// `CMP_xmagcir0` with the entry's palette (`CLT_x031c2` for
     /// `MAT_clut`).
@@ -778,7 +779,7 @@ impl Circle {
 /// ccGimBox`, `ccGimIdol::ccGimIdol`, `ccGimFood::ccGimFood`): the clump of its gimmick row's file with the
 /// row's `ccEntryChangeCLUT` (the trapped box, wooden box and barrel's
 /// other palette), and the row's height and width.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct GimLook {
     pub row: i32,
     pub model: Model,
@@ -820,7 +821,7 @@ fn gimmick_row(volume: Volume, row: i32) -> Result<&'static GimmickTable> {
 
 /// A gimmick row's scene file (its `ccEntry`'s file list) and its
 /// `ccEntryChangeCLUT` palette ("" for none).
-fn gimmick_file(files: &mut Files, volume: Volume, row: i32) -> Result<(Rc<SceneFile>, &'static str)> {
+fn gimmick_file(files: &mut Files, volume: Volume, row: i32) -> Result<(Keyed<SceneFile>, &'static str)> {
     let entry = &gimmick_row(volume, row)?.entry;
     let name = entry.file_list.name.ok_or_else(|| Error::NotFound(format!("gimmick row {row}'s file")))?;
     Ok((files.get(&stem_of(name.as_bytes()))?, entry.clut))
@@ -881,14 +882,14 @@ pub const SPC_DMY: [&str; 3] = ["OBJ_dmy_spc0", "OBJ_dmy_spc1", "OBJ_dmy_spc2"];
 /// `OBJ_dmy_spcN` (N counting the members drawn): `_AnimateForward`,
 /// the root the dummy's `lwMatrix`, `ccAnm::Draw` on the stream's layer
 /// and draw environment.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct StrParty {
     members: Vec<(Model, Play)>,
 }
 
 impl StrParty {
     /// The task's start: `members` each (file, `charTbl` row).
-    pub fn new(members: &[(Rc<SceneFile>, i32)]) -> StrParty {
+    pub fn new(members: &[(Keyed<SceneFile>, i32)]) -> StrParty {
         let mut out = Vec::new();
         for (file, id) in members {
             let Ok(model) = Model::new(file.clone(), "CMP_trall") else { continue };

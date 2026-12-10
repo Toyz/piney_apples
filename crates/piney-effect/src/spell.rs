@@ -28,7 +28,7 @@ pub mod attr {
 
 /// Which system `ccSkill::Main` runs for an attack spell (its jump table at
 /// gcmn 0x006e1210 on id - 150).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum System {
     Fall,
     Tornado,
@@ -55,7 +55,7 @@ impl System {
 /// A spell's `ccSkill` (gcmn skill.cpp, 0xb0 bytes; 0xc0 from Mutation on,
 /// [`Spell::t_pos_req`] at +0x70 moving `creator` and all after it 0x10 on)
 /// as the systems and the effects read and write it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Spell {
     /// Not the game's: the runtime's name for the run (the battle crate's
     /// `SkillRun::key`), which the effects and the damage events carry in
@@ -197,7 +197,7 @@ impl Spell {
 }
 
 /// The spells' tables, read from the executable (GCMN.PRG loaded over it).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SpellData {
     /// `skillTbl[id].type` (+0x2c).
     pub skill_types: Vec<i32>,
@@ -291,7 +291,7 @@ impl SpellData {
 }
 
 /// The spells' state in [`Effects`]: their `ccSkill`s, the tables.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Spells {
     /// `SkillEntryTop`'s attack spells, in order (runs deleted by ccThSkill
     /// stay, `live` false, for the effects that still point at them).

@@ -322,7 +322,7 @@ pub fn condition_success(tp: &Char, sid: i32, listed: bool, rng: &mut dyn Rng) -
 }
 
 /// What a condition skill does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Effect {
     /// Set a condition's frames.
     Cond(usize),
@@ -334,7 +334,7 @@ enum Effect {
     Stat(usize, Src),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Src {
     Atk,
     Hit,
@@ -460,7 +460,7 @@ fn modify_one(
 /// What `ccSkillModifyCondition` did beyond the affect events: whom
 /// `effSkillStart(ch, sid, stype == 2, 1)` started on, and who resisted
 /// (`ccEntryFlyFontNew(2, -1, pos)`, the "miss" font).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ModifyEvents {
     pub events: Events,
     pub started: Vec<usize>,
@@ -535,7 +535,7 @@ pub const RESTORATIVE: i32 = 179;
 pub const RESURRECT: i32 = 180;
 
 /// What `ccSkill::RecoverySystem` did.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CureResult {
     /// The skill ended this frame (`ccSkill` status 1).
     pub end: bool,
@@ -728,7 +728,7 @@ fn exdefense_blocks(scene: &Scene, tp: usize, stype: i32) -> bool {
 
 /// The rules of `_ccSkillRequest(cp, tp, sid, stype)` (gcmn 0x00572860),
 /// the start of every skill use, with the `ccSkill` it would create.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Request {
     /// A normal attack of the caster's that was running is ended.
     pub ended_attack: bool,

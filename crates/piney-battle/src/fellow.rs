@@ -50,7 +50,7 @@ pub mod act {
 
 /// What a member's frame reads from the executable and the overlay: the
 /// clip names of its acts and the following's constants.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MotionTables {
     /// `fellowAnimTbl` of `charTbl` rows 1-17 (index row - 1).
     pub anim: Vec<Vec<String>>,
@@ -108,7 +108,7 @@ pub trait FellowWorld: World {
 }
 
 /// The field's globals a frame reads.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Field {
     /// `ghoFlag` (main 0x00378cc0, `ccCheckGtHackAnm`): no AI runs.
     pub gho_flag: bool,
@@ -117,7 +117,7 @@ pub struct Field {
 }
 
 /// What a frame hands to presentation, in call order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Out {
     /// An event of the rules, characters named by scene index: each
     /// `EntryAffect` made (already applied), what the affect showed (the

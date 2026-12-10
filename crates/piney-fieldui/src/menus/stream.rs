@@ -12,7 +12,7 @@ use crate::ctrl::{After, Cont, Flow, MenuCtrl};
 use crate::menus::personal::{check_fade, delete_fade};
 
 /// `StreamMenu`'s locals.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StreamState {
     /// The fade in's element, -1 none.
     pub fade: i32,
@@ -21,7 +21,7 @@ pub struct StreamState {
 }
 
 /// Where `StreamMenu`'s frames resume.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Resume {
     /// The fade in: after its `Disp; Breath`, `CheckFade`.
     Fade,

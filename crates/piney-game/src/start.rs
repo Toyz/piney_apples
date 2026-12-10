@@ -63,7 +63,7 @@ pub const POINTS: [i32; 73] = [
 const ORCA: i32 = 2;
 
 /// Where event `n` opens.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Place {
     /// Story area 14's field.
     Field,
@@ -124,7 +124,7 @@ pub fn log_in_town(n: i32) -> Option<u8> {
 
 /// A start: the save and the event task as the story leaves them, and where
 /// the session starts.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Start {
     pub state: SaveState,
     pub vm: Vm,

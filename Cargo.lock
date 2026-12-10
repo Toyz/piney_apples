@@ -4676,6 +4676,7 @@ dependencies = [
  "cpal",
  "piney-data",
  "piney-stream",
+ "serde",
  "tracing",
 ]
 
@@ -4686,6 +4687,7 @@ dependencies = [
  "piney-data",
  "piney-events",
  "piney-input",
+ "serde",
 ]
 
 [[package]]
@@ -4742,6 +4744,7 @@ dependencies = [
  "piney-draw",
  "piney-gs",
  "piney-input",
+ "serde",
 ]
 
 [[package]]
@@ -4753,11 +4756,16 @@ dependencies = [
  "piney-draw",
  "piney-events",
  "piney-input",
+ "serde",
 ]
 
 [[package]]
 name = "piney-draw"
 version = "0.1.0"
+dependencies = [
+ "piney-data",
+ "serde",
+]
 
 [[package]]
 name = "piney-eemu"
@@ -4780,6 +4788,7 @@ dependencies = [
  "piney-gs",
  "piney-input",
  "piney-world",
+ "serde",
 ]
 
 [[package]]
@@ -4789,6 +4798,7 @@ dependencies = [
  "encoding_rs",
  "piney-data",
  "piney-events",
+ "serde",
  "tracing",
 ]
 
@@ -4815,6 +4825,7 @@ dependencies = [
  "piney-event",
  "piney-events",
  "piney-input",
+ "serde",
 ]
 
 [[package]]
@@ -4842,6 +4853,7 @@ dependencies = [
  "piney-toppage",
  "piney-world",
  "pollster 1.0.1",
+ "serde",
  "tracing",
  "tracing-subscriber",
  "webp-animation",
@@ -4877,6 +4889,9 @@ dependencies = [
 [[package]]
 name = "piney-input"
 version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "piney-launcher"
@@ -4908,6 +4923,7 @@ dependencies = [
  "flate2",
  "piney-data",
  "piney-draw",
+ "serde",
 ]
 
 [[package]]
@@ -4923,6 +4939,7 @@ dependencies = [
  "piney-gs",
  "piney-input",
  "piney-world",
+ "serde",
  "tracing",
 ]
 
@@ -4935,6 +4952,7 @@ dependencies = [
  "piney-desktop",
  "piney-draw",
  "piney-input",
+ "serde",
 ]
 
 [[package]]
@@ -4967,6 +4985,7 @@ dependencies = [
  "piney-events",
  "piney-gs",
  "piney-input",
+ "serde",
  "tracing",
 ]
 

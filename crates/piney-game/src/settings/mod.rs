@@ -40,7 +40,7 @@ fn entry(line: &str) -> Option<(&str, &str)> {
 
 /// The settings given (by the file, a flag or a page); the rest take their
 /// defaults.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Settings {
     given: [Option<Value>; Key::COUNT],
 }
@@ -52,7 +52,7 @@ impl Default for Settings {
 }
 
 /// The picture and the window as the game sets them up.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Display {
     pub fullscreen: bool,
     /// The window's size out of fullscreen, in logical pixels.

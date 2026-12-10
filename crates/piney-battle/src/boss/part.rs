@@ -9,7 +9,7 @@ use super::{Boss, BossBase, BossDef, Cx, SystemKind};
 
 /// One of the fight's parts as the master's frame holds it: its `ccBoss`,
 /// its own members and its character.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Part<T> {
     pub b: Box<Boss>,
     pub x: Box<T>,
@@ -69,7 +69,7 @@ impl<T: SystemKind + Default> Part<T> {
 
 /// A master's parts by index for its frame, each with whether its
 /// character held one ([`Part::take_or_stand_in`]).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Parts<T> {
     list: Vec<Part<T>>,
     found: Vec<bool>,

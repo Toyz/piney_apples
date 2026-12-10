@@ -22,7 +22,7 @@ pub const RING_C: i16 = 91;
 pub const SMOKE_ROW: usize = 196;
 
 /// The rings' interpolation tables: `ccEffect::Main`'s function statics.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RingTables {
     /// Effect 89 (main 0x0033ff50..0x0033ff90): scale x/y from `a` to `b`,
     /// z from `c` to `d`, by param.
@@ -402,7 +402,7 @@ pub fn obj_pre(ctrl: &mut EffectCtrl, _cx: &mut Cx, i: usize) -> Next {
 
 /// `ccTornadeElement` (gcmn effect2.cpp, 0x210 bytes): the tornados of
 /// levels 3 and 4, three (four) at once round the target.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TornadeElement {
     pub base: Base,
     /// +0x190 `m_skillPtr` (its own; `ccEffectElement`'s stays clear).
@@ -422,7 +422,7 @@ pub struct TornadeElement {
 /// The tornado element's timing (gcmn 0x005ed760.. for level 3,
 /// 0x005ed790.. for 4): the smoke's counts, the rings' counts, the rings'
 /// sounds.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TornadeTables {
     pub start_1: [[i32; 4]; 2],
     pub start_2: [[i32; 4]; 2],

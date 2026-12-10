@@ -30,14 +30,14 @@ pub const DEMO_PATH: &str = "DATA/DEMO.PRG";
 /// A `charTbl` row: a party member's record at level 1, as `NewGame`
 /// copies it (the equipment, velocity, job and friendship sit at +0x48 in
 /// the row).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CharRow {
     pub name: Vec<u8>,
     pub param: SpcParam,
 }
 
 /// Every table the rules read.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Tables {
     /// The disc's volume, whose tables these are (and whose rules differ
     /// where the battle code changed after Infection).

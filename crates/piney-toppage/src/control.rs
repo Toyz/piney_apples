@@ -6,6 +6,7 @@
 //! Log out), 2 `_Exit` (30 frames of fade, then the request or the board), 3
 //! `_BBS` (docs/engine/toppage.md, "ccThToppageCtrl").
 
+use piney_data::keyed::Keyed;
 use std::rc::Rc;
 
 use piney_demo::fade::ScFade;
@@ -72,7 +73,7 @@ pub const REQUEST_DESKTOP: (i32, i32) = (3, 7);
 pub const REQUEST_GAME_CTRL: (i32, i32) = (6, 7);
 
 /// The eight `ccAnm`s `new`ed by the constructor, in its order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AnmId {
     Enter = 0,
     Neutral,
@@ -131,9 +132,9 @@ fn entry_flash2(fade: &mut ScFade, t0: i16, t1: i16, c: u32) {
 }
 
 /// `ccThToppageCtrl` (0x44 bytes).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct TopPageCtrl {
-    file: Rc<SceneFile>,
+    file: Keyed<SceneFile>,
     /// `@1088[volumeNum - 1]`: the menu's idle animation, `ANM_xdttop1a` on
     /// Infection (volumeNum 1).
     neutral: String,
@@ -156,7 +157,7 @@ impl TopPageCtrl {
     /// `ccThToppageCtrl::ccThToppageCtrl` (0x004009c0): the animations, the
     /// board (`ccThBBSCtrl::Init`), `Init`, `_ChangeMode(0)`,
     /// `_SetCommand(0)`.
-    pub fn new(file: Rc<SceneFile>, neutral: String, a: &BbsAssets, save: &mut SaveState) -> Self {
+    pub fn new(file: Keyed<SceneFile>, neutral: String, a: &BbsAssets, save: &mut SaveState) -> Self {
         let mut c = TopPageCtrl {
             file,
             neutral,

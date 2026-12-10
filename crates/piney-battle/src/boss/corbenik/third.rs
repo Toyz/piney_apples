@@ -62,7 +62,7 @@ pub mod act {
 }
 
 /// `ccBoss08_c`'s own members (Quarantine's layout, 0xa4fb0 bytes).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Third {
     /// The eyes' and killer eyes' characters, and (for the frame's span)
     /// the parts out of them.

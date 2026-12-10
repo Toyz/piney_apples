@@ -13,7 +13,7 @@ use crate::ir::Message;
 use crate::state::SaveData;
 
 /// `ccGame`: the mode and where the player is.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Game {
     /// `game.status` (+0x00): 1 title (DEMO), 2 desktop, 3 bulletin board (TOPPAGE), 5 in The World.
     pub status: i32,
@@ -38,7 +38,7 @@ pub struct Game {
 }
 
 /// `ccPartyManager` (a `ccParty`): member ids by slot, -1 empty.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Party {
     /// `+0x0c memberID[3]`.
     pub ids: [i32; 3],
@@ -62,7 +62,7 @@ impl Party {
 }
 
 /// The two lists of `g_entCtrl` that `present`/`absent` walk.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EntryList {
     /// Types 5 and 6: `g_entCtrl +0x10` count, `+0x14` list.
     Characters,
@@ -71,7 +71,7 @@ pub enum EntryList {
 }
 
 /// The boss the event manager tracks (`eventMng.bossEntry`, `bossTscb`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Boss {
     /// `eventMng.bossEntry`.
     pub entry: i32,
@@ -81,7 +81,7 @@ pub struct Boss {
 
 /// A character the player acted on: its data's type mask (`+0x08`, bit per
 /// character type) and code (`+0x0c`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CharRef {
     /// A handle for the host's own use.
     pub handle: u32,
@@ -90,7 +90,7 @@ pub struct CharRef {
 }
 
 /// A story area (`eventAreaInfo` record and its keywords).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StoryArea {
     /// `+0x10 server`.
     pub server: i32,
@@ -102,14 +102,14 @@ pub struct StoryArea {
 }
 
 /// A marker in the loaded area: position (`+0x10`) and direction (`+0x28`).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Marker {
     pub pos: [f32; 4],
     pub dirc: f32,
 }
 
 /// Which window a message goes to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MessageKind {
     /// `message`: the speech window (`ccMessage::Change`).
     Speech,
@@ -124,7 +124,7 @@ pub enum MessageKind {
 }
 
 /// The desktop menu's state as windows see it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DesktopMenu {
     /// `ccDtMenu::CheckMenuType()`.
     pub menu_type: i32,
@@ -133,7 +133,7 @@ pub struct DesktopMenu {
 }
 
 /// Where the game shows it, chosen from the phase and the mode.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Place {
     /// Before play starts (phase below 4): the event makes its own window
     /// and draws it itself.
@@ -157,7 +157,7 @@ pub struct MessageCall<'a> {
 
 /// Information boxes the game composes itself (`ccEvent::DispInfo`),
 /// each with sound effect 74 first.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Announce {
     /// `member_add_msg`: a new member's name.
     Member { pc: i16 },
@@ -168,7 +168,7 @@ pub enum Announce {
 }
 
 /// The overlays `overlay` loads.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Overlay {
     Demo,
     Desktop,
@@ -178,7 +178,7 @@ pub enum Overlay {
 
 /// Camera instructions, with the script's values (positions and distances
 /// are in tenths of world units; the game multiplies them by 10).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CameraCommand {
     LookPos {
         x: i16,
@@ -271,7 +271,7 @@ pub enum CameraCommand {
 }
 
 /// Town NPC instructions.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum NpcCommand {
     Act { npc: i16, param: i16 },
     WalkPos { npc: i16, x: i16, y: i16, z: i16 },
@@ -286,7 +286,7 @@ pub enum NpcCommand {
 
 /// Party character instructions (`pc` is a `charTbl` row, -1/-2 a party
 /// slot, -3 the party).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PcCommand {
     Act {
         pc: i16,
@@ -372,7 +372,7 @@ pub enum PcCommand {
 }
 
 /// Gimmick instructions.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum GimmickCommand {
     Radiator { rtype: i16, ty: i16, code: i16, x: i16, y: i16, z: i16, roty: i16, rotz: i16 },
     BossSmoke { floor: i16, block: i16, x: i16, y: i16, z: i16 },
@@ -382,7 +382,7 @@ pub enum GimmickCommand {
 }
 
 /// Blocking instructions the interpreter polls through [`Host::busy`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Wait {
     /// `stream`: the cutscene is playing (after [`Host::stream`]).
     Stream,
@@ -824,7 +824,7 @@ pub trait Host {
 }
 
 /// A host that records every call and otherwise behaves like the defaults.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct LogHost {
     pub save: SaveData,
     pub game: Game,

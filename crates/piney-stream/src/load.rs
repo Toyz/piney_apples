@@ -18,7 +18,7 @@ use piney_data::{Error, Result};
 use crate::table::{Def, Entry};
 
 /// One file of a stream, as read.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Member {
     pub entry: Entry,
     /// Byte offset in the archive.
@@ -45,7 +45,7 @@ impl Member {
 }
 
 /// A member whose bytes are in its stream's archive ([`Member::placed`]).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Placed {
     pub entry: Entry,
     pub stem: String,

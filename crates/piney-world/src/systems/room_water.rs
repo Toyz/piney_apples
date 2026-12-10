@@ -28,7 +28,7 @@ const STEP: F = 0x3ba3_d70a;
 const K4096: F = 0x4580_0000;
 
 /// The type's water animation (`waterAnmName[type]`).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct RoomWaterDef {
     pub anim: &'static str,
 }
@@ -37,7 +37,7 @@ pub struct RoomWaterDef {
 /// 0's model and the texture coordinates `waterUVModifi` last wrote (None:
 /// the file has no `OBJ_f_8s40_`), and what the last `DrawWater` passed
 /// `ccAnm::SetUV`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Water {
     pub name: &'static str,
     pub plays: [Play; 3],
@@ -48,7 +48,7 @@ pub struct Water {
 
 /// The room's water (none in a room without the dummy); the scroll is the
 /// executable's (`ExeStatics::dungeon_water`).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct RoomWater {
     def: &'static RoomWaterDef,
     rooms: Rc<Rooms>,

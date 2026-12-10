@@ -40,7 +40,7 @@ pub const NINE: [(i32, i32); 9] =
     [(0, 0), (-160, 0), (160, 0), (0, -160), (0, 160), (-160, -160), (160, -160), (-160, 160), (160, 160)];
 
 /// A `FIELDMAPICON` (0x18 bytes): the cell (texels) and where it hangs from.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Icon {
     pub x: i32,
     pub y: i32,
@@ -58,7 +58,7 @@ impl Icon {
 
 /// A `FOBJECT` or `FOBJECT2` as the map reads it: `type`, `idx`, the
 /// height cell `mx`, `my`, `wp`, and its icon.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Obj {
     pub kind: u32,
     pub idx: i32,
@@ -71,7 +71,7 @@ pub struct Obj {
 /// A magic portal on the entry control's list (`g_entCtrl+0x20`): its
 /// `ccEntryObj` +0x138, +0x13c (the height cell), +0xe0 bit 5 (opened,
 /// fading) and +0xec (its alpha, which the map fades).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Circle {
     pub mx: i32,
     pub my: i32,
@@ -96,7 +96,7 @@ pub struct Input<'a> {
 }
 
 /// `WORLD`'s map.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct FieldMap {
     pub spr: [Spr; 2],
     /// `WORLD.mapFlag` (+0x6170): `WORLD::ShowMap` has run.
@@ -522,7 +522,7 @@ impl FieldMap {
 
 /// `DrawMiniMap`'s arguments to its helpers: `subx`, `suby`, `xpos[2]`,
 /// `ypos[2]` (the four quarters' places) and the player's position.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Grid {
     mode: i32,
     subx: i32,

@@ -1149,7 +1149,7 @@ fn handle(events: Vec<Event>, audio: Option<&Audio>) {
 
 /// One `--press` item: frames `from..=to` hold `buttons`, or push a stick
 /// fully (x, y; 128 centred), or on frame `from` call a mode's test hook.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct Press {
     from: u32,
     to: u32,
@@ -1158,7 +1158,7 @@ struct Press {
     hook: Option<&'static str>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 enum Stick {
     Left,
     Right,
@@ -1230,7 +1230,7 @@ fn parse_presses(s: &str) -> Result<Vec<Press>, String> {
 }
 
 /// How the game runs, from the command line.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Options {
     iso: PathBuf,
     /// Mails delivered and headlines posted by hand before the desktop.

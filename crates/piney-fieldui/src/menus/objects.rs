@@ -28,7 +28,7 @@ pub const TIME_IDOL_RANKS: usize = 0x6775;
 pub const COLON: &[u8] = b":";
 
 /// The objects' texts.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct ObjTexts {
     /// "Received effects of #Y".
     pub get_skill: Vec<u8>,

@@ -24,7 +24,7 @@ use crate::town::merchant::SysopEvent;
 /// order: the Flag Race's (63), then the entry control's lists (64: the
 /// gate, the race's flags, the NPC list). They go out as [`Show::Cast`]
 /// with the battle's shows.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Out {
     Race(RaceEvent),
     /// The Chaos Gate's `ccSeOn3D` (71 opening, 72 closing).
@@ -43,7 +43,7 @@ pub enum Out {
 /// the Flag Race's task (menu 88's 0x005ff820(kind), its pause's quit,
 /// its end) and the breeder's writes into the Grunty it shows
 /// (`growthNum`; `foodMode` and `chatFlag`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Ask {
     RaceStart(i32),
     RaceQuit,
@@ -55,7 +55,7 @@ pub enum Ask {
 /// What the menus read of the area's own characters (`ccMenuCtrl`'s
 /// reads): the entry control's NPC list (each `entParam.id`), the Grunty
 /// the breeder's menus show and the Flag Race's state.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Seen {
     pub npcs: Vec<i32>,
     pub grunty: Option<GruntySeen>,
@@ -63,7 +63,7 @@ pub struct Seen {
 }
 
 /// A Grunty as the breeder's menus read it (`ccPGuso`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GruntySeen {
     pub who: CharId,
     pub row: i32,
@@ -78,7 +78,7 @@ pub struct GruntySeen {
 }
 
 /// The Flag Race as the menus read it (its task, `0x0038bd44`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RaceSeen {
     pub state: i8,
     pub rank: i8,
@@ -90,7 +90,7 @@ pub struct RaceSeen {
 /// as the world reads its `ccChar`: its place (+0x40), its base's height,
 /// type flags (+0x08) and name (None where the cast has none to give), and
 /// whether it is on a command list (`ccCheckTarget`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Own {
     pub pos: V4,
     pub height: F,
@@ -187,7 +187,7 @@ impl dyn Cast {
 }
 
 /// Held in the world's place while a cast's method has the world.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Lent;
 
 impl Cast for Lent {}
@@ -195,7 +195,7 @@ impl Cast for Lent {}
 /// The world's cast, one of the [`Cast`]s: a Root Town's, the battle's
 /// outside the towns, or [`Lent`] while one of its methods has the world.
 /// Owned plain data, used as the `Cast` it holds.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub enum Lineup {
     Town(Box<crate::town::cast::TownCast>),
     Battle(Box<BattleCast>),
@@ -253,7 +253,7 @@ pub(crate) fn npc_outs(w: &mut World, npcs: &mut Npcs) {
 /// ([`crate::combat::Combat`]); its NPC list the event's NPCs, which
 /// `ccEntryEventMng` makes among the event's enemies in entry order
 /// ([`crate::combat::Combat::start_entries`]).
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct BattleCast {
     pub npcs: Npcs,
 }

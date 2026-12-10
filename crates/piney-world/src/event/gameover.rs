@@ -11,7 +11,7 @@ use piney_draw::Cmd;
 
 /// `ccView::SetFrame(x, y, w, h, cx, cy, ax, ay)` as the noise leaves
 /// sysLayer's view: in the view's 512 x 384 units.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ViewFrame {
     pub x: f32,
     pub y: f32,
@@ -24,7 +24,7 @@ pub struct ViewFrame {
 }
 
 /// What one frame of the noise did.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct NoiseFrame {
     /// `ccNoiz::Draw`'s packets (its own layer, 241).
     pub cmds: Vec<Cmd>,
@@ -42,7 +42,7 @@ pub struct NoiseFrame {
 }
 
 /// `ccGameOverNoise` (0xa8 bytes).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct GameOverNoise {
     /// +0x00.
     pub noiz: Noiz,

@@ -7,6 +7,7 @@
 //! movies ([`LOGOS`]); under it, the disc's copyright and the port's credit
 //! ([`credit`], with the build it was made from).
 
+use piney_data::keyed::Keyed;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -80,16 +81,16 @@ pub fn version() -> String {
 /// title's "digits and copyright behind", `m_back[2]`), drawn as the title
 /// draws it, through `ANM_xdtcam00`, with the animation's other objects
 /// (the digits) off.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Copyright {
-    file: Rc<SceneFile>,
+    file: Keyed<SceneFile>,
     anm: Anm,
     camera: Option<piney_desktop::camera::Camera>,
 }
 
 impl Copyright {
     fn read(archive: &piney_data::archive::Archive, volume: Volume) -> Option<Copyright> {
-        let file = Rc::new(SceneFile::read(archive, piney_demo::names::title_file(volume)).ok()?);
+        let file = SceneFile::read(archive, piney_demo::names::title_file(volume)).ok()?;
         let cop = file.ccs.find_object("OBJ_xdt_cop_00_")?;
         let mut anm = Anm::new();
         anm.set(&file, "ANM_xdt_ne09");
@@ -107,7 +108,7 @@ impl Copyright {
 /// Which build disc is which volume, None where the build lacks it.
 pub type Discs = [Option<PathBuf>; 4];
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct LauncherMode {
     discs: Discs,
     /// The logo playing, and the next to play (all played: [`LOGOS`]'s

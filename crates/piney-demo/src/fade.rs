@@ -19,7 +19,7 @@ pub const THEN_OUT: i16 = 4;
 pub const THEN_HOLD: i16 = 8;
 
 /// One `ccScFadeElement` (0x24 bytes).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Element {
     pub status: i16,
     pub cnt: i16,
@@ -32,7 +32,7 @@ pub struct Element {
 }
 
 /// `ccScFade`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ScFade {
     pub elm: [Element; ELEMENTS],
 }

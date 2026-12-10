@@ -19,7 +19,7 @@ use crate::files::{Assets, ObjRef};
 pub const MIN_TRANSPARENCY: F = 0x3c00_0000;
 
 /// One `ccModel::Draw` of an effect's clump or animation.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ObjDraw {
     /// The object drawn (an ExtObj copy is its own) and its model (MDL_).
     pub obj: u32,

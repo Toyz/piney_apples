@@ -27,7 +27,7 @@ use crate::subtitle::{Look, Subtitles};
 use crate::{Options, Request, Stream};
 
 /// The event instruction's stream, with its subtitles.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct EventStream {
     stream: Stream,
     subtitles: Option<Subtitles>,

@@ -57,7 +57,7 @@ pub fn step(category: i32, bgnum: i32) -> i32 {
 }
 
 /// What the spring gives back for a piece thrown in and Neither answered.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Answer {
     /// The ladder's row `row` (the piece's plus [`step`], held to 0 .. the
     /// limit): `item` (`category << 16 | id`, the id a short as the game

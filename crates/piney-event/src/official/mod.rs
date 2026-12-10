@@ -316,7 +316,7 @@ pub fn tag_code(k: TagKind) -> i16 {
 const END: i16 = -1;
 const CURRENT: i16 = -2;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DecodeError {
     /// Index of the short where decoding stopped.
     pub at: usize,
@@ -441,7 +441,7 @@ pub fn encode(d: Dialect, s: &Script) -> Result<Vec<i16>, String> {
 // Reading the tables.
 
 /// One script as it sits in the executable.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct RawScript {
     pub event: u16,
     pub va: u32,
@@ -574,7 +574,7 @@ fn split_line(exe: &Executable, text: u32, k: u32) -> Vec<u8> {
 
 /// Every event of an executable: decoded scripts, labels, both message
 /// tables.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Official {
     pub layout: Layout,
     pub events: Vec<Event>,

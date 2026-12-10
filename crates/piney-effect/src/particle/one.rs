@@ -19,7 +19,7 @@ use crate::files::{Assets, ObjRef};
 use crate::{Host, space};
 
 /// What a particle draws (`pChar`).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Obj {
     #[default]
     None,
@@ -32,7 +32,7 @@ pub enum Obj {
 }
 
 /// A `ccParticle`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Particle {
     /// +0x00 bits: `style` (0-2, signed 3 bits), `distSW`, `dispSW`,
     /// `endFlag`, `killFlag`, `syncFlag`, `fadeFlag` (signed 4 bits: 0

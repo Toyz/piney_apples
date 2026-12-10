@@ -32,7 +32,7 @@ pub mod act {
 }
 
 /// `DRAWSTATUS`: one of the burst's two pictures' fade and growth.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DrawStatus {
     pub alpha: F,
     pub base_alpha: F,
@@ -59,7 +59,7 @@ impl DrawStatus {
 }
 
 /// `ccBoss03LeafExplode` (0x70 bytes): `EFF_ex31exp2` and `OBJ_ex31exp1`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Explode {
     pub pos: V4,
     pub dirc: V4,
@@ -105,7 +105,7 @@ pub const BLINK: crate::boss::AfterImageParams = crate::boss::AfterImageParams {
 };
 
 /// `ccBoss03Leaf`'s own members (+0x29350 on) and its `ccBoss` links.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Leaf {
     /// `master` (Magus's character), `slaveID` (`SetMaster`), `orderNum`
     /// (`Order`).

@@ -11,7 +11,7 @@ use piney_data::volume::Volume;
 use crate::se3d::{self, Listener, V4};
 
 /// `ccSound`'s state that matters to what is heard.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Driver {
     /// The disc's volume: its code's square root in the distances
     /// ([`piney_data::libm::sqrtf_on`]).
@@ -81,6 +81,7 @@ pub struct Driver {
     voice_file: usize,
     /// The disc's voice tables and file names (Infection's until
     /// [`Driver::set_voice`]).
+    #[serde(with = "piney_data::keyed::fixed")]
     voice: &'static piney_data::tables::voice::Voice,
     /// `ccSnd +0xf0`: the [`SqContext::number`] of the last bank
     /// `ccSndSQLoad` loaded (1 after `ccSndChangeData`), which
@@ -142,7 +143,7 @@ pub struct Driver {
 }
 
 /// A voice slot (`ccSnd +0x140`, two words).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum VoiceSlot {
     /// -1.
     Free,
@@ -153,7 +154,7 @@ pub enum VoiceSlot {
 }
 
 /// `ccSnd +0x63 gateHack`, the gate hack's hold on the music.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum GateHack {
     /// 0.
     Off,
@@ -182,7 +183,7 @@ pub struct VoiceCmd {
 pub const VOICE_VOL: u32 = 0x6fff_6fff;
 
 /// `SQ_FADE` (20 bytes).
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Fade {
     /// Bit 0: set the port each counted frame; bit 1: stop at the end.
     pub sw: u8,
@@ -241,7 +242,7 @@ pub enum Command {
 
 /// `ccSndSQLoad(n)`'s contexts: those whose bank is a fixed row, and those
 /// whose row the world picks, with what picks it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SqContext {
     /// 0: the board (`sqDataToppage`, `ccSetupToppage`).
     Toppage,
@@ -348,7 +349,7 @@ impl SqContext {
 }
 
 /// What [`SqContext::pick`] finds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Pick {
     pub row: Option<(SqLoad, [SqTbl; 3])>,
     /// `ccSnd +0x104`, sent to SNDBASE as its `playtype`: which sequences
@@ -381,7 +382,7 @@ pub fn town_row(volume: Volume, town: u8, crisis: bool) -> usize {
 
 /// What `ccSetupGameCtrl` (0x00168960) reads to pick an area's bank, as it
 /// runs when `game.request[0]` is 0.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AreaMusic {
     /// `game.area` (+0x14): 0 a town, 1 a field, 2 a dungeon.
     pub area: i32,
@@ -440,7 +441,7 @@ pub fn setup_context(a: &AreaMusic) -> Option<SqContext> {
 pub const WATER_TOWN: i32 = 0;
 
 /// What `ccSndBgmCtrl` reads of the world.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BgmWorld {
     /// `ccGame::CheckSceneReplace()` (see [`AreaMusic::scene_replaced`]).
     pub scene_replaced: bool,

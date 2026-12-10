@@ -90,7 +90,7 @@ pub mod act {
 /// What the functions here read besides [`Tables`] (`tables::combat`):
 /// `playerAnimTbl` (INF gcmn 0x006f0560, 26 names of 21 bytes),
 /// `DamActuTbl` (INF main 0x003782b8) and `tsp` (INF main 0x003782b0).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct KiteTables {
     /// `playerAnimTbl`: each act's clip, `ANM_ctu1nut0` ...
     pub anims: Vec<String>,
@@ -124,7 +124,7 @@ impl KiteTables {
 /// are his [`Spc`]'s: `atkAnmCnt`, `actCnt`, `reactCnt`, `transferLag`,
 /// `bodyHit`, `hitAttribute`, `transparency` and `setTransparency`
 /// ([`Spc::atk_anm_cnt`] ... [`Spc::set_transparency`]).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Player {
     /// +0x200 bits: 0 `cameraFlag` (the camera is not placed on him), 1
     /// `inactiveSW` (the stick does nothing), 2 `installSW`.
@@ -188,14 +188,14 @@ impl Default for Player {
 /// `WORLD_MAN` +0x420-+0x42c: the map's bounds, `minX minY maxX maxY`
 /// (float bits). A field's map wraps around them; in a town they are
 /// +-24000 and nothing reaches them.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MapBounds {
     pub min: [F; 2],
     pub max: [F; 2],
 }
 
 /// The pad as `ControlMove` reads it (`ccSys->pad[0]`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Pad {
     /// `powL` (+0x2b0): the left stick's lean, 0-255.
     pub pow_l: u8,
@@ -204,7 +204,7 @@ pub struct Pad {
 }
 
 /// The globals the functions here read that are no character's.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Input {
     pub pad: Pad,
     /// `cmndTarget != 0` (0x00378c64): something is targeted.
@@ -223,7 +223,7 @@ pub struct Input {
 
 /// What Kite's code hands the rest of the game besides the calls that
 /// answer: presentation, and the rules' events, in the game's order.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Out {
     /// An event of the crate's rules (`CalcReal`, `CalcBattleDamage`, an
     /// `affectFunc`) for the runtime to show or run. Never an

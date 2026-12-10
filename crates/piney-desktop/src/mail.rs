@@ -6,7 +6,7 @@
 //! `ccKanji` `Init(3, 16)` in `ccSpriteColorTable[7]`; icons, cursors and
 //! window tiles are cells of `TEX_xddcurs1` (64 x 64).
 
-use std::rc::Rc;
+use piney_data::keyed::Keyed;
 
 use glam::Vec3;
 use piney_data::tables::desktop;
@@ -72,7 +72,7 @@ pub mod cell {
 }
 
 /// The mailer's strings, read once.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Strings {
     yes: Vec<u8>,
     no: Vec<u8>,
@@ -105,14 +105,14 @@ impl Strings {
 /// A mail's `reFlg` and `mailFlg` as the loaded table holds them: the file
 /// has every `mailFlg` 0; the desktop sets them as mails are read and
 /// replied to, and the table is fresh each time the overlay loads.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Flags {
     re_flg: i32,
     mail_flg: i32,
 }
 
 /// The pad as the mailer tests it.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Keys {
     direct: u32,
     push: u32,
@@ -123,9 +123,9 @@ struct Keys {
 }
 
 /// `MailList_control`.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Mailer {
-    desk: Rc<SceneFile>,
+    desk: Keyed<SceneFile>,
     strings: Strings,
     parody: bool,
     /// The volume's own mails ([`content::mail_count`]); the port's extras
@@ -1222,7 +1222,7 @@ impl Mailer {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 enum Scroll {
     Pre,
     Re,
@@ -1251,7 +1251,7 @@ pub(crate) fn cursor_texture(desk: &SceneFile) -> (TexRef, i32) {
 }
 
 /// The views of the layers the mailer draws on.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Views {
     /// Layer 127, `Desktop_control.kanjilayer`.
     pub kanji: LayerView,

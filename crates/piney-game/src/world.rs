@@ -13,7 +13,7 @@ use piney_fieldui::FieldUi;
 use piney_world::event::talk;
 
 /// Where `ccSetupGameCtrl` is with the event task.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Setup {
     /// No event task (a world entered without the scripts).
     Off,
@@ -123,7 +123,7 @@ pub fn new_game_events(disc: &mut Iso) -> Result<(SaveState, Vm), String> {
 }
 
 /// What the player reads on the desktop.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Read {
     /// `mailList[mail]` to 4.
     Mail(usize),

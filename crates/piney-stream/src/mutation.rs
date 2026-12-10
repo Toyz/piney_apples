@@ -82,7 +82,7 @@ fn fade_white(c: &mut Ctrl, frame_now: u32, frame_end: u32) {
 }
 
 /// `Func_str0770` (MUT main 0x0019df80), stream 25.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Str0770 {
     pub ctrl: Ctrl,
 }
@@ -109,7 +109,7 @@ impl Str0770 {
 }
 
 /// `Func_str0780` (MUT main 0x0019e9e0), stream 26.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Str0780 {
     pub ctrl: Ctrl,
 }
@@ -141,7 +141,7 @@ impl Str0780 {
 }
 
 /// `Func_str0820` (MUT main 0x0019f5d0), stream 27's first scene.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Str0820 {
     pub ctrl: Ctrl,
     pub transfers: Vec<Transfer>,
@@ -182,7 +182,7 @@ impl Str0820 {
 }
 
 /// `Func_str0821` (MUT main 0x001a03a0), stream 27's second scene.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Str0821 {
     pub ctrl: Ctrl,
     pub transfers: Vec<Transfer>,
@@ -218,7 +218,7 @@ impl Str0821 {
 }
 
 /// `Func_str0880` (MUT main 0x001a1050), for `str0880` and `str0885`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Str0880 {
     pub ctrl: Ctrl,
     rot: Vec<[u32; 3]>,
@@ -265,7 +265,7 @@ impl Str0880 {
 }
 
 /// `Func_str0932` (MUT main 0x001a1cb0).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Str0932 {
     pub ctrl: Ctrl,
     /// The last pass set [`no_fog`] on the scene, for the host.
@@ -331,7 +331,7 @@ fn shades_1040(c: &mut Ctrl, z: F, k: F, colour: u32) {
 }
 
 /// `Func_str1040` (MUT main 0x001a2880), stream 31.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Str1040 {
     pub ctrl: Ctrl,
     /// The two blocks of lines (0x298 bytes each, as the opening's) and
@@ -421,7 +421,7 @@ impl Str1040 {
 }
 
 /// `Func_str1041` (MUT main 0x001a4930), stream 32.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Str1041 {
     pub ctrl: Ctrl,
 }
@@ -467,7 +467,7 @@ impl Str1041 {
 }
 
 /// `Func_str1050` (MUT main 0x001a5640), stream 33.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Str1050 {
     pub ctrl: Ctrl,
     pub transfers: Vec<Transfer>,
@@ -506,7 +506,7 @@ impl Str1050 {
 }
 
 /// `Func_str1090` (MUT main 0x001a8570), stream 35.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Str1090 {
     pub ctrl: Ctrl,
     pub transfers: Vec<Transfer>,
@@ -545,7 +545,7 @@ impl Str1090 {
 /// `Func_str9204` (MUT main 0x001a92a0), for `str9204`-`str9206`: as
 /// Infection's `Func_str9000` ([`crate::effect::Str9000`]) with no banner
 /// and its own cues.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Str9204 {
     pub ctrl: Ctrl,
 }
@@ -584,7 +584,7 @@ impl Str9204 {
 /// angle and turn in degrees, height, rise, the spins about y and z in
 /// degrees), then the parts a frame in 1/4096, its random part, and the
 /// frames it makes them for.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Param1070 {
     pub f: [F; 14],
     pub rate: i32,
@@ -595,7 +595,7 @@ pub struct Param1070 {
 /// What `Func_str1070` reads (MUT main): its creators' blocks (0x00321c00),
 /// the parts' models (0x00366f70: a chunk and a scale) and the chunks'
 /// names (0x00321e30, in `str1070e`).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tables1070 {
     pub params: Vec<Param1070>,
     pub models: Vec<(usize, F)>,
@@ -619,7 +619,7 @@ impl Tables1070 {
 
 /// A creator (`ccPartCreate`, 0x44): its block, its two counters in 1/4096
 /// (+0x18, +0x1c) and the frames it has run (+0x08).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Creator1070 {
     param: Param1070,
     a: i32,
@@ -629,7 +629,7 @@ struct Creator1070 {
 
 /// A part (0x120): an object circling the scene's origin as it rises and
 /// spins.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Part1070 {
     chunk: usize,
     pos: V4,
@@ -724,7 +724,7 @@ fn part_1070(p: &mut Part1070, out: &mut Vec<PartDraw>) {
 
 /// `Func_str1070` (MUT main 0x001a6af0), stream 34: parts circling and
 /// rising out of `str1070e`, made in bursts and streams at set frames.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Str1070 {
     pub ctrl: Ctrl,
     tables: Tables1070,

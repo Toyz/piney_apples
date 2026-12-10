@@ -130,7 +130,7 @@ pub fn ff_row(table: u32, row: u32) -> u32 {
 
 /// The rows of [`va`], and the volume (its square root and its float to
 /// unsigned conversion differ).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Tables {
     gens: HashMap<u32, GenParam>,
     ffs: HashMap<u32, FfParam>,
@@ -233,7 +233,7 @@ impl Tables {
 }
 
 /// The boss effect manager's effects (`_g_bossEffManager`).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct BossEffects {
     pub slots: Vec<Option<Slot>>,
     /// The generators Kyvia's fight keeps, by the member that holds each.
@@ -247,13 +247,13 @@ pub struct BossEffects {
 }
 
 /// One slot: `m_bEnabled` and the effect.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Slot {
     pub enabled: bool,
     pub eff: BossEff,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub enum BossEff {
     /// `ccBossEffEruption`: its generator started, nothing to draw; made
     /// disabled.
@@ -280,7 +280,7 @@ pub enum BossEff {
 }
 
 /// `ccBossEffWaveShock` (0x40 bytes).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct WaveShock {
     /// +0x10 pos, +0x20 rot (vf0), +0x34 scale.
     pub pos: V4,
@@ -291,7 +291,7 @@ pub struct WaveShock {
 }
 
 /// `ccBossEffLight` (0xc0 bytes): an omni light.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Light {
     /// +0x10 its place, +0x50 its offset (turned), +0x70 the base; and
     /// where its `ccOmniLight` stands (+0x9c's matrix), which mode 1 moves
@@ -321,7 +321,7 @@ pub struct Light {
 }
 
 /// `ccBossEffBrightMagicSquare` (0x60 bytes): its photons.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Bright {
     /// +0x40 the fall a Draw, +0x44 / +0x48 the radius from / to, +0x58
     /// life.
@@ -333,7 +333,7 @@ pub struct Bright {
 }
 
 /// One photon (0x60 bytes).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Photon {
     /// +0x00 its generator: made with the photon, started when its wait is
     /// over (None once killed).
@@ -356,7 +356,7 @@ pub struct Photon {
 }
 
 /// `ccEffSamonRing` (0x80 bytes) as `ccBossEffAutoSamonRing` keeps it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SamonRing {
     /// +0x10 pos, +0x20 rot, +0x30 scale, +0x40 the burst's scale step.
     pub pos: V4,
@@ -376,7 +376,7 @@ pub struct SamonRing {
 }
 
 /// `ccBossEffIceBreak` (0x40 bytes).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct IceBreak {
     /// +0x10 the clump (particle's `CMP_x201d`), +0x14 the count, +0x18 the
     /// state, +0x1c the scale, +0x20 pos, +0x30 transparency, +0x34 the
@@ -391,7 +391,7 @@ pub struct IceBreak {
 }
 
 /// `ccBossEffDead` (0x60 bytes).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Dead {
     /// +0x10 the last generator, +0x30 pos (its z raised stage by stage),
     /// +0x54 the stage, +0x58 the count.
@@ -407,7 +407,7 @@ pub struct Dead {
 /// `n` picks). Each set is a short number and seven long ones: the first
 /// long one is the set's own palette, the next six its `c1`-`c6`. The
 /// long numbers 161-167 and 175-203 read xeffect; the rest particle.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct RingModel {
     pub file: &'static str,
     pub clump: String,
@@ -448,7 +448,7 @@ fn ring_objects(cx: &Cx, n: i32) -> (Option<ObjRef>, Option<(u32, u32)>) {
 }
 
 /// A `ccBossEff*Create` call, with its arguments.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Make {
     WaveShock {
         pos: V4,
@@ -1606,7 +1606,7 @@ fn draw<M: Mirrored>(m: &mut M, ctrl: &mut EffectCtrl, cx: &mut Cx, t: &Tables, 
 }
 
 /// The mirrored pictures' kinds, for [`BossEffects::sync`]'s groups.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Mirror {
     None,
     Missile,

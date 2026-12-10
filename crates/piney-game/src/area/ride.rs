@@ -14,7 +14,7 @@ use super::AreaMode;
 use crate::mode::Event;
 
 /// Where the sequence stands.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RideSeq {
     /// `ccPuccigusoStart` on the menu task, with its fade's element.
     pub start: Option<Start>,
@@ -26,7 +26,7 @@ pub struct RideSeq {
     pub seen: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Start {
     /// `EntryFade(10, 0, 0x80000000)` running.
     Out(i32),
@@ -34,7 +34,7 @@ pub enum Start {
     In(i32),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Task {
     /// `Main` each frame; the count of those done.
     Riding(u32),

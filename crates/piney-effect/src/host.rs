@@ -9,7 +9,7 @@ use crate::ee::{F, ONE, V4};
 use crate::{CharRef, Host, space};
 
 /// A character as the effects read it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CharState {
     pub id: CharRef,
     /// `ccChar` +0x40 `pos`, +0x60 `dirc`.

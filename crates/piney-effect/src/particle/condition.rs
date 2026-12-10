@@ -12,7 +12,7 @@ use crate::effect::EffectCtrl;
 use crate::{CharRef, Cx, VecRef};
 
 /// A `ccConditionEffect`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ConditionEffect {
     /// +0x00 `gene[5]`.
     pub gene: [Option<GenRef>; 5],
@@ -25,7 +25,7 @@ pub struct ConditionEffect {
 }
 
 /// Which of the effect helpers' functions the condition's effect is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Ability {
     /// `effAbilityDown(cp, num)` (num 0-18).
     Down,

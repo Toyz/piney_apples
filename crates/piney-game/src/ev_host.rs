@@ -27,7 +27,7 @@ use crate::stream::{FileList, StreamPlayer};
 /// The scripts' `stream` (`ccEventStream(num, 1)`, [`crate::stream`]): the
 /// disc it plays from and DATA.BIN for its pictures (None: streams count as
 /// played), the player while the call waits, and its frame this game frame.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct EvStream {
     pub iso: Option<PathBuf>,
     pub data: Option<Arc<Archive>>,

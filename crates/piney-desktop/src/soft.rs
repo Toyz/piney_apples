@@ -21,7 +21,7 @@ use piney_draw::{
 };
 
 /// A texture as palette colours in GS units, stored row order.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Image {
     w: usize,
     h: usize,
@@ -74,11 +74,15 @@ struct FileData {
     models: HashMap<u32, Rc<Model>>,
 }
 
-/// Textures and models, read on first use.
-#[derive(Clone)]
+/// Textures and models, read on first use: a state keeps none of them
+/// (each is the disc's alone), and a load reads them again when first used.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Assets {
+    #[serde(with = "piney_data::keyed::archive")]
     archive: std::sync::Arc<Archive>,
+    #[serde(skip)]
     files: HashMap<String, Option<Rc<FileData>>>,
+    #[serde(skip)]
     images: HashMap<(String, u32, u32), Option<Rc<Image>>>,
 }
 
@@ -159,7 +163,7 @@ fn upload_image(u: &Upload) -> Image {
 }
 
 /// The frame buffer.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Canvas {
     pub w: usize,
     pub h: usize,
@@ -174,7 +178,7 @@ pub struct Canvas {
 /// One vertex ready to rasterise: position in pixels, GS Z, texture
 /// coordinates in texels (divided by w for perspective when `q` < 1), and
 /// colour.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct V {
     x: f32,
     y: f32,

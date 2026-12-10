@@ -32,7 +32,7 @@ const TWO: F = 0x4000_0000;
 const RISE: F = 0x4149_999a;
 
 /// The waves' tables (gp, loaded onto `Main`'s stack).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Tables {
     /// 80 (main 0x00377ef0): x, y from `t[p]` to `t[p + 2]`, z from
     /// `t[p + 4]` to `t[p + 6]`; its turn a frame by param (0x00377f10,

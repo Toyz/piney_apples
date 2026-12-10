@@ -11,7 +11,7 @@ use crate::official::Error;
 use crate::official::elf::Executable;
 
 /// Which volume's instruction encoding a script uses.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Dialect {
     /// `.hack//Infection`: 168 Execute entries, code 99 without an operand.
     Infection,
@@ -35,7 +35,7 @@ impl Dialect {
 }
 
 /// Where the tables are in one executable.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Layout {
     pub dialect: Dialect,
     /// `ccEvent::Execute`'s dispatch loop head and jump table.

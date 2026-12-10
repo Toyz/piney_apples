@@ -40,7 +40,7 @@ pub const SIDE: usize = 200;
 /// portal (`mcHead`, +0x20) or a gimmick (`gimHead`, +0x2c): its
 /// `entParam` id (+0x124), floor (+0x130), block (+0x134), position
 /// (+0x100) and `param[2]` (+0x150).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Ent {
     pub id: i32,
     pub floor: i32,
@@ -67,7 +67,7 @@ pub struct Input<'a> {
 
 /// What a room is to the map (`minimap[f][i]` and what `MakeMiniMap`
 /// reads).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Room {
     /// `animIdx[f][i].info` set: the room exists.
     pub made: bool,
@@ -81,7 +81,7 @@ pub struct Room {
 }
 
 /// A floor as the map reads it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Floor {
     pub rooms: Vec<Room>,
     /// `UpRoom[f]`, `DownRoom[f]` (15 none) and `startpos[0][f]`,
@@ -92,7 +92,7 @@ pub struct Floor {
 }
 
 /// `DUNGEON`'s map.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct DungeonMap {
     pub spr: [Spr; 4],
     /// A lake (`DUNGEON.type` 8 or 9): its map shows the lake's own
@@ -111,7 +111,7 @@ pub struct DungeonMap {
 }
 
 /// What a frame of `DrawMap` asks of the rest of the game.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Drawn {
     pub outs: Vec<Out>,
     /// `ccMenu.mapStatus = 1`.

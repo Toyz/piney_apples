@@ -14,7 +14,7 @@ use piney_input::{Buttons, Raw};
 const FLUSH_EVERY: usize = 60;
 
 /// One step of a run: a frame's pad, or a console command between frames.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Step {
     Pad(Raw),
     Console(String),
@@ -55,7 +55,7 @@ pub fn read(path: &str) -> Result<VecDeque<Step>, String> {
 }
 
 /// A pad as kept in memory: the held buttons and the four stick bytes.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Kept {
     buttons: u32,
     sticks: [u8; 4],

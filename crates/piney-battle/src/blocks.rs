@@ -11,7 +11,7 @@ use piney_data::volume::Volume;
 
 /// A row of one of the enemies' named blocks: the game's name for the
 /// block and the row in it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct InfoRef {
     pub table: &'static str,
     pub row: usize,

@@ -21,7 +21,7 @@ use piney_desktop::ExeScroll;
 /// Where `WORLD_MAN::SetCharPosition` stands the party back from the
 /// field's dungeon: from the entrance (`dungeonPos[0]`) each of x and y
 /// on by its offset or kept, facing `facing`.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Back {
     pub x: Option<F>,
     pub y: Option<F>,
@@ -37,7 +37,7 @@ pub use piney_data::field::Skies;
 /// `FIREFLY`s throw (`FIREFLY::Move` by `WORLD_MAN::GetFieldType`), its
 /// systems by who makes them, `DrawBG`'s plain and hacked, and the frame's
 /// steps awake and asleep. One `static` a type.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct FieldDef {
     pub class: GameClass,
     pub ty: u32,

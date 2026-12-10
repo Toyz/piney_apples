@@ -36,7 +36,7 @@ use crate::world::Setup;
 
 mod ride;
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct AreaMode {
     world: Box<World>,
     ui: Box<FieldUi>,
@@ -202,7 +202,7 @@ fn cast_info(w: &World, id: CharId) -> Option<piney_fieldui::CharInfo> {
 
 /// A member's item use (its AI's `ccUseItemRequest`) being played: the
 /// steps its rules left, and the frames left of a wait.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct MemberItem {
     user: usize,
     target: usize,

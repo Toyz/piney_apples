@@ -33,7 +33,7 @@ pub mod stype {
 }
 
 /// A running skill: `ccSkill` (0xb0 bytes).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SkillRun {
     /// +0x00: the skill id.
     pub id: i32,
@@ -127,7 +127,7 @@ pub struct Frame<'a> {
 
 /// An attack spell's element system, which the runtime runs with the
 /// spell's effects: which one, for which skill of the list.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SpellSystem {
     /// `ccSkill::FallSystem` (gcmn 0x00577a30): meteors
     /// (`effMeteoFireBall2`, `ccFallElementGenerate` from level 3); each
@@ -161,7 +161,7 @@ pub fn spell_system(sid: i32) -> Option<SpellSystem> {
 
 /// What a frame of `ccSkill::Main` asked of the runtime besides the
 /// events.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MainOut {
     /// `ccSkillModifyCondition`'s starts and resists.
     pub modify: ModifyEvents,
@@ -561,7 +561,7 @@ fn pair_mut<T>(v: &mut [T], a: usize, b: usize) -> (&mut T, &mut T) {
 }
 
 /// The skills running, in `SkillEntryTop`'s order.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Skills {
     pub runs: Vec<SkillRun>,
     /// The next run's [`SkillRun::key`].
@@ -578,7 +578,7 @@ pub struct Skills {
 pub type AnimFrame = (bool, Vec<(u32, u32)>);
 
 /// What one running skill did in a frame of [`Skills::frame`].
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Step {
     /// The run's [`SkillRun::key`].
     pub key: u32,

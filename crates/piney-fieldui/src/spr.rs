@@ -9,7 +9,7 @@
 use piney_data::tables::kanji;
 
 /// Which of `ccMenuCtrl`'s sprites (and the globals it draws with).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum Obj {
     /// +0x5c `menuWindow`: a `ccMenuWindow` on `menuWin`'s texture
     /// (`xwindow::TEX_xwindo00`), 192 packets.
@@ -118,7 +118,7 @@ impl Obj {
 /// ([`crate::FieldUi::hud_scale`]), a coordinate of the menu's 512 x 448
 /// space a side. An axis left `None` keeps its positions and sizes; both
 /// `None` (the default) is a packet the scale leaves alone.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Anchor {
     pub x: Option<f32>,
     pub y: Option<f32>,
@@ -135,7 +135,7 @@ impl Anchor {
 }
 
 /// One queued cell or string, with the sprite's fields at the call.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Packet {
     pub obj: Obj,
     /// The cell (`MakePacket(code, 1)`), or 0 for a string.
@@ -170,7 +170,7 @@ pub struct Packet {
 
 /// A `ccSprite` (or `ccMenuWindow`, `ccKanji`, `ccFont`) as the menu sets
 /// it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Spr {
     pub obj: Obj,
     /// `ctrl`'s 0x20 bit (FacePanelDisp sets and clears it).

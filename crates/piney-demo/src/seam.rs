@@ -11,85 +11,12 @@ use piney_desktop::card::{MemoryCard, PortState};
 use piney_desktop::dtmenu::{DtMenu, MenuCtx};
 use piney_desktop::kanji::{Fonts, Names};
 use piney_desktop::message::WindowTexture;
-use piney_desktop::savesys::{INDEX_SIZE, INFO_COUNT};
 use piney_input::Pad;
 
 use crate::Request;
 
-/// A memory card kept in memory, in MEMORY CARD slot 1 (slot 2 empty):
-/// formatted, with room, and the game's save directory (its index and the
-/// twelve slot files) when `dir` is set. The default is such a card with no
-/// Infection save: the boot check passes, the load screen says there is no
-/// saved data. The runtime gives the title the card the desktop saves to
-/// (`piney_desktop::card::FilesCard`) instead.
-#[derive(Clone, Debug)]
-pub struct MemCard {
-    pub dir: bool,
-    pub index: [u8; INDEX_SIZE],
-    pub slots: Vec<Vec<u8>>,
-    /// The slot files' size `make_dir` writes (Infection's by default).
-    pub slot_size: usize,
-}
-
-impl Default for MemCard {
-    fn default() -> Self {
-        let slot_size = piney_data::save::SIZE;
-        MemCard { dir: false, index: [0; INDEX_SIZE], slots: vec![vec![0; slot_size]; INFO_COUNT], slot_size }
-    }
-}
-
-impl MemoryCard for MemCard {
-    fn check_port(&mut self, port: i32) -> PortState {
-        match (port, self.dir) {
-            (0, true) => PortState::Ready,
-            (0, false) => PortState::NoDirectory,
-            _ => PortState::NoCard,
-        }
-    }
-
-    /// One directory: `vol` is not told apart.
-    fn read_index(&mut self, port: i32, _vol: i32) -> Option<Vec<u8>> {
-        (port == 0 && self.dir).then(|| self.index.to_vec())
-    }
-
-    fn write_index(&mut self, port: i32, index: &[u8; INDEX_SIZE]) -> bool {
-        let ok = port == 0 && self.dir;
-        if ok {
-            self.index = *index;
-        }
-        ok
-    }
-
-    fn write_slot(&mut self, port: i32, slot: usize, data: &[u8]) -> bool {
-        let ok = port == 0 && self.dir && slot < INFO_COUNT;
-        if ok {
-            self.slots[slot] = data.to_vec();
-        }
-        ok
-    }
-
-    fn format(&mut self, port: i32) -> bool {
-        port == 0
-    }
-
-    fn make_dir(&mut self, port: i32) -> bool {
-        if port != 0 {
-            return false;
-        }
-        self.dir = true;
-        self.index = [0; INDEX_SIZE];
-        self.slots = vec![vec![0; self.slot_size]; INFO_COUNT];
-        true
-    }
-
-    /// One directory: `vol` is not told apart.
-    fn read_slot(&mut self, port: i32, slot: usize, _vol: i32, size: usize) -> Option<Vec<u8>> {
-        if port != 0 || !self.dir {
-            return None;
-        }
-        self.slots.get(slot).filter(|b| b.len() >= size).map(|b| b[..size].to_vec())
-    }
-}
+/// The card the title and the tests keep in memory, now the desktop's.
+pub use piney_desktop::card::MemCard;
 
 /// `ccDtMenu::CheckMenuType` (0x0016a8e0) while no menu is up.
 pub const MENU_NONE: i32 = -1;
@@ -130,7 +57,7 @@ pub trait SystemMenu {
 
 /// The title's system menu, one of the [`SystemMenu`]s: the real one or a
 /// test's stand-in. Owned plain data, used as the menu it holds.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub enum Menu {
     Title(Box<TitleMenu>),
     Stub(StubMenu),
@@ -163,7 +90,7 @@ pub const NO_REQUEST: i16 = -1;
 /// so START opens nothing and the options (list 1: Controller, Vibrate,
 /// Adjust Screen, Sound, Voiceover, Movie Text) open over the running
 /// title, with the title's sounds and without the desktop's dim.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct TitleMenu {
     pub menu: DtMenu,
     /// `dispFlag`.
@@ -229,7 +156,7 @@ impl SystemMenu for TitleMenu {
 /// A stand-in menu for tests without the disc: a request opens it the same
 /// frame, the cancel button closes it the frame it is pushed. Nothing is
 /// drawn.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct StubMenu {
     pub menu: i32,
     /// `openReqNum`.

@@ -44,7 +44,7 @@ const WALLPAPER_STEP: u8 = 10;
 
 /// Case 147 (`staff_roll`) as each volume's executable has it (INF
 /// 0x001b1ca4, MUT 0x001c7070, OUT 0x001bd430, QUA 0x001c4a88).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct RollCase {
     /// `ccThStaffRoll` started and waited for, then 30 frames.
     roll: bool,

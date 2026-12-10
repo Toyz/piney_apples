@@ -109,7 +109,7 @@ fn pick(v: &[i32], k: usize) -> i32 {
 }
 
 /// What Tarvos shows beside its body, and what its effects draw.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Pic {
     /// `ccBossEffTransEffectCreate(pos)` (0x0037db00): three particle
     /// generators (`g_transEffGen`, two of `MagicSquareGenerator`'s), no
@@ -147,7 +147,7 @@ pub enum Pic {
 
 /// `ccBoss07`'s own members (+0x29350 on) beside its wave (`anmw`), as
 /// its constructor starts them (no stage effect).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tarvos {
     /// `m_effAura`, `m_effSpike`, `m_effPhantom`, `m_effDead`.
     pub eff_aura: Option<i32>,

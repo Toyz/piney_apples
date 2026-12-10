@@ -19,7 +19,7 @@ const F1: [i32; 5] = [0, 0, -52, -55, -60];
 
 /// The filter history a decoder carries from sample to sample and frame to
 /// frame: the last two outputs.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct History {
     pub s1: i32,
     pub s2: i32,

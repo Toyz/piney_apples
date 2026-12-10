@@ -29,7 +29,7 @@ const ROWS: i32 = 8;
 /// their last ids; the items (-2: category 10, and 13 from id 24) leave out
 /// id 22; the Grunty food (-3, key items 26-41) and virus cores (-4, key
 /// items 0-11) leave out none.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Shelf {
     ids: i32,
     listed: i32,
@@ -84,7 +84,7 @@ fn item_of(cat: i32, id: i32) -> (i32, i32) {
 /// What the registering counts: new from the bag (`itemNum`), new from
 /// Elf's Haven (`trapNum`), and the list's registered and listed totals
 /// (`temp[0]`, `temp[1]`).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Counts {
     bag: i32,
     haven: i32,
@@ -247,7 +247,7 @@ pub fn event_npc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 }
 
 /// What Item List does after a breath.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tail {
     /// The tasks woken: the count cleared, on.
     Woken,

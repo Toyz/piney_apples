@@ -106,7 +106,7 @@ impl Rng for Gen32<'_> {
 
 /// `ccBossEffNeedle` in a manager slot: each needle xeffect's
 /// `OBJ_ex71body2`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Needles {
     pub rules_slot: i32,
     obj: Option<ObjRef>,

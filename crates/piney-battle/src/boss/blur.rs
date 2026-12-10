@@ -22,7 +22,7 @@ pub const LAYER: i16 = 200;
 
 /// A callback a boss gives the blur (+0x2c), which `Main` calls each
 /// frame while the blur is enabled, with its scale, turn and colour.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum BlurFunc {
     /// `ccBoss03BlurParamCB` (INF gcmn 0x004610e0): Skeith's and
     /// Fidchell's.
@@ -36,7 +36,7 @@ pub enum BlurFunc {
 }
 
 /// A boss's write to the blur.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Set {
     /// +0x24 1 and `m_exit` 0, always written together.
     Enable,
@@ -52,7 +52,7 @@ pub enum Set {
 }
 
 /// What `Main` hands `ccBufferSampling::SetReflex` before `MakePacket`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Reflex {
     pub scale: F,
     pub turn: F,
@@ -61,7 +61,7 @@ pub struct Reflex {
 
 /// The callbacks' function statics, which last until power-off: none of
 /// them is reset by a fight (`init$1068`, `blurRad$1067`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Statics {
     /// `ccBoss03BlurParamCB`'s `blurRad`, None before its first call.
     pub boss03_rad: Option<F>,
@@ -73,7 +73,7 @@ pub struct Statics {
 }
 
 /// `ccBossBlur`'s members (offsets from the blur, the manager's +4).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Blur {
     /// +0x0c and the scale `Main` eases from (+0x10).
     pub scale: F,

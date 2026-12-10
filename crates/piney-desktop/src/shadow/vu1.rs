@@ -39,9 +39,10 @@ const DRAWN: u32 = 0x7f80;
 /// words of VU1 0x1ed-0x211, which an open edge's second face reads (at
 /// `0x211 - face`). VU1's other programs, which run between a frame's
 /// shadow passes, are not followed.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Vu1Carry {
     last_colour: Option<u64>,
+    #[serde(with = "piney_data::keyed::array")]
     below: [u32; DIRECTIONS - BELOW],
 }
 

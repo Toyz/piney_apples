@@ -107,7 +107,7 @@ pub(crate) fn killer_acts(v: Volume, slot: usize) -> &'static [i32] {
 }
 
 /// What Corbenik and its effects show beside its body.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Pic {
     /// A particle generator started at `pos`, by its table and rows.
     Particles {
@@ -259,7 +259,7 @@ pub enum Pic {
 }
 
 /// The generators Corbenik's code starts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Gen {
     /// `OnThinkWave`'s two: `MagicSquareGenerator` row 7 (ff 10, 1) and
     /// row 0 (ff 0, 12), their `distSW` off.

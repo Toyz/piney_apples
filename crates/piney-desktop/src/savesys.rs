@@ -75,7 +75,7 @@ pub mod code {
 }
 
 /// `ccSaveDataInfo`: one slot of the index.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SaveDataInfo {
     /// +0x00: 0 empty, 1 used.
     pub status: i8,
@@ -142,12 +142,14 @@ pub fn check_right_info(index: &[u8; INDEX_SIZE]) -> bool {
 /// `ccSaveSys` (0x2b8 bytes). The game has one, built at boot, so `port`
 /// and `fileNum` carry the last card slot and file used (by the title
 /// screen's load too) into the desktop.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SaveSys {
     /// +0x000 `info[12]`: the index as `ReadSys` and `SaveSys` move it.
+    #[serde(with = "piney_data::keyed::array")]
     pub info: [u8; INDEX_SIZE],
     /// +0x150 `infoPrev[12]`: the previous volume's index, which CONVERT
     /// (`LoadInfoPrevReq`) reads and lists.
+    #[serde(with = "piney_data::keyed::array")]
     pub info_prev: [u8; INDEX_SIZE],
     /// +0x2a0: the card port, 0 or 1.
     pub port: i32,

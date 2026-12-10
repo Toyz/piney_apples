@@ -70,7 +70,7 @@ pub fn entry_param_clear() -> EntryParam {
 /// A `gimmickTbl` row: the base parameters `SetBaseParam`
 /// points its `ccChar.base` at, and its `ccEntry`'s constructor and `esize`
 /// (how many `entryObject(ep)` makes).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SpawnRow {
     pub base: Base,
     pub func: Option<EntryFunc>,
@@ -79,7 +79,7 @@ pub struct SpawnRow {
 
 /// The tables the entry control reads besides [`Tables`]: `gimmickTbl`
 /// and `ccEnemyListInfo`'s lists, the volume's (`battle`).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct SpawnTables {
     pub volume: Volume,
     pub gimmicks: Vec<SpawnRow>,
@@ -105,7 +105,7 @@ impl SpawnTables {
 
 /// One of `ccEnemyListInfo`'s lists where the game keeps it: its rows
 /// (`num` of them) at `va`, then the words up to the next list.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct ListMem {
     va: u32,
     rows: &'static [i32],
@@ -117,7 +117,7 @@ struct ListMem {
 /// (`battle`'s `enemy_lists` and `enemy_list_ends`): each list's rows at
 /// its address, then its fill (the linker's 16-byte alignment, zeros on
 /// every disc) up to the next list, the last's up to `ccEnemyListInfo`.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct EnemyLists {
     lists: Vec<[ListMem; 7]>,
 }
@@ -177,7 +177,7 @@ pub const REGISTER_RANGE: i32 = 3;
 /// (main 0x00378190) and `enemyTbl[i].entry.exist`. The registration does
 /// not check the counts: `cells` holds both tables, so a ninth registered row
 /// lands in the drain table as it does in the game.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Register {
     /// `ccRegisterEnemyTbl[0..8]` then `ccRegisterDrainTbl[0..16]`.
     pub cells: [i32; 24],
@@ -316,7 +316,7 @@ pub fn registers_nothing(volume: Volume, field: i32) -> bool {
 /// (+0x24), `ccRegisterDifficultyEnemy`'s list and rank ([`difficulty`])
 /// and the event's `entry[16]` (`eventMng` +0x80) and `entryMc[16]`
 /// (+0x100), type -1 free.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EventRegistry {
     pub field: i32,
     pub difficulty: Option<(i32, i32, i32)>,
@@ -329,7 +329,7 @@ pub struct EventRegistry {
 /// `WORLD_MAN::GetDungeonType()` (`dungeonType[game.dungeon]`); the merged
 /// `WORDPARAM`'s `areaLevel` (+0x20) and `enemyOfs` (+0x24); the story
 /// area's `EVENTAREA_INFO.enemy` (+0x18); `WORLD_MAN::GetFieldAttrb()`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DifficultyIn {
     pub area: i32,
     pub server: i32,
@@ -489,7 +489,7 @@ fn bump_count(save: &mut SaveData, at: usize) {
 
 /// Where the game is: `game` (`ccGame`) and `worldman` as the entry control
 /// reads them, and Kite.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Game {
     /// `game.area` (+0x14): 0 a Root Town, 1 a field, 2 a dungeon.
     pub area: i32,
@@ -514,7 +514,7 @@ pub struct Game {
 /// What the constructors of the objects that are not enemies leave in
 /// `ccEntryObj` (and the `ccChar` and `ccGimmick` members the entry control
 /// and the circle use): a gimmick's, a magic circle's base.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EntryObj {
     /// `ccChar.dirc`, `transparency`, `setTransparency`.
     pub dirc: V4,
@@ -590,7 +590,7 @@ impl Default for EntryObj {
 /// `ccEff` (0x70 bytes) as a circle's particle uses it: its position,
 /// scale, rotation, colour, pattern count (`patNum`, from the effect's
 /// chunk, `EFF_xmagpat1`) and transparency.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Eff {
     pub pos: V4,
     pub scale_x: F,
@@ -602,7 +602,7 @@ pub struct Eff {
 }
 
 /// `ccMcPart` (0x70 bytes): one of a magic circle's particles.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct McPart {
     /// `anmFlag`: its life is over.
     pub anm_flag: bool,
@@ -624,7 +624,7 @@ pub struct McPart {
 }
 
 /// `ccMagicCircle` (0x39f0 bytes): a magic portal.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MagicCircle {
     pub obj: EntryObj,
     /// `partFlag`: the 128 particles' effects exist.
@@ -637,7 +637,7 @@ pub struct MagicCircle {
 /// Which of the entry control's lists. Its fourth, the NPCs' (`npcNum`
 /// +0x34), is the world's one NPC list (piney-world's `systems::npcs::Npcs`,
 /// walked after these in the same slot), its classes the world's.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     Enemy = 0,
     Circle = 1,
@@ -653,7 +653,7 @@ impl Kind {
 pub const LISTS: usize = 3;
 
 /// A list: `enNum`/`enHead`/`enFoot` and the others.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct List {
     pub num: i32,
     pub head: Option<usize>,
@@ -663,7 +663,7 @@ pub struct List {
 /// What `g_entryList` keeps between areas: each list's objects in order,
 /// with their characters and an enemy's state (see
 /// [`EntryCtrl::keep`]).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct KeptEntries {
     pub lists: [Vec<(Char, Obj, Option<Enemy>)>; LISTS],
     /// Each kept object's scene index in the area it left.
@@ -678,14 +678,14 @@ impl KeptEntries {
 }
 
 /// `ccEntryObj.pre`, `next` (+0x1c0, +0x1c4).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Link {
     pub pre: Option<usize>,
     pub next: Option<usize>,
 }
 
 /// The entry control's own record of an object (by scene index).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Obj {
     /// Not an entry object (Kite, the party), or deleted.
     #[default]
@@ -697,7 +697,7 @@ pub enum Obj {
 }
 
 /// `ccEntryCtrl` (0x40 bytes): where it runs and its lists.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EntryCtrl {
     /// `area`, `areaNum`, `floor`, `block`: `game.area`, the town, field or
     /// dungeon number by area, `game.floor`, `game.block` when the task
@@ -714,7 +714,7 @@ pub struct EntryCtrl {
 }
 
 /// What the entry control asks of the rest of the game, in call order.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Out {
     /// `ccSeOn3D(se, pos)`: a sound at a place.
     Se { se: i32, pos: V4 },
@@ -2279,7 +2279,7 @@ pub fn world_set_magic_circle(
 /// world matrices' last rows, the object's own root at the identity) of
 /// its nodes named `OBJ_xgfood0a*` and `OBJ_xgsymb*`, in the search's
 /// order.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FieldObj {
     pub wp: V4,
     pub anm: bool,
@@ -2293,7 +2293,7 @@ pub struct FieldObj {
 /// object only), `water` (+0x30: the lake's index in `fobj2`, 0 without a
 /// lake), `WORLD_MAN.inPoint[2]` (+0xd0, `GetDungeonMarkerPoint`) and
 /// `eventAreaNumber` (+0x120: `game.field` in a field), and the field type.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FieldGims {
     pub fobj2: Vec<FieldObj>,
     pub fobj: Vec<FieldObj>,
@@ -2419,7 +2419,7 @@ pub fn world_set_special_obj(
 /// floor (+0x20) and room (+0x21) as signed bytes, and what it holds
 /// (+0x22: 0 item box, 1 magic circle, 2 fountain, 3-6 the special
 /// objects; -1 used).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GimSlot {
     pub pos: V4,
     /// +0x10: its heading.
@@ -2433,7 +2433,7 @@ pub struct GimSlot {
 /// `DUNGEON::SetMagicCircle` reads it: floor, room, position in world
 /// units, type (1 a magic circle). piney-data's `EditDungeon` rows
 /// (`dungeon::GimmickData`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EditGim {
     pub floor: i32,
     pub block: i32,
@@ -2449,7 +2449,7 @@ pub struct EditGim {
 /// A story dungeon's `ROOMDATA` row as the gimmick setters read it:
 /// floor, room, `type` (+0x10), `eventFlag` (+0x20) and `itemID` (+0x48,
 /// the idol's item word).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EditRoom {
     pub floor: i32,
     pub block: i32,
@@ -2459,7 +2459,7 @@ pub struct EditRoom {
 }
 
 /// What `DUNGEON::SetMagicCircle` reads and writes of `DUNGEON`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DungeonGims {
     /// `DUNGEON.type` (+0x10).
     pub dtype: i32,
@@ -2607,7 +2607,7 @@ pub trait EntryGimmickSeam {
 }
 
 /// `WORLD_MAN`'s members `EntryGimmick` reads and writes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WorldMan {
     /// `flag` (+0x8): 1 a field, 2 a dungeon.
     pub flag: i32,
@@ -2661,7 +2661,7 @@ pub fn entry_gimmick(wm: &mut WorldMan, ctrl: &mut EntryCtrl, cx: &mut Cx, s: &m
 /// An `evPos` of the event manager (`eventMng` +0x1c0, 0x20 bytes): floor,
 /// block (9999 both: relative to Kite), number, heading, position; the
 /// event VM's `set_pos` and `marker_pos` fill them.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EvPos {
     pub floor: i16,
     pub block: i16,
@@ -2784,7 +2784,7 @@ pub struct EnemySeam<'s> {
 }
 
 /// What the enemy's frame left for the entry control.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 enum Todo {
     Remove,
     Drain(enemy_ai::DrainSpawn),

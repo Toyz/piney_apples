@@ -239,7 +239,7 @@ pub fn get_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 }
 
 /// What ReplaceItemMenu does after its close's breath.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ReplaceTail {
     /// The exchange: the panels out when `panels`, then the picked item
     /// out and the new one in.

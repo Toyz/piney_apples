@@ -36,7 +36,7 @@ const HUNDRED: F = 0x42c8_0000;
 
 /// The cures' generator rows by count (main 0x00340170 A, 0x00340180 B,
 /// 0x00340190 C, 0x003401a0 D), each by -id - 1.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Tables {
     pub a: [i32; 3],
     pub b: [i32; 3],

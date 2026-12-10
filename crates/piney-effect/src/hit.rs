@@ -68,7 +68,7 @@ pub const GUARD_ENTRIES: usize = 20;
 const HALF: F = 0x3f00_0000;
 
 /// The hits' own state.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Hits {
     /// `ccChar` +0x84 `hitFlip` by character: nothing but `ccHitMarkDisp`
     /// reads or writes it (a character not seen yet has it clear).
@@ -406,7 +406,7 @@ pub fn particle_attribute_critical(ctrl: &mut EffectCtrl, cx: &mut Cx, ch: CharR
     Some(i)
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(crate) enum Lift {
     /// z + height / 2.
     Half,

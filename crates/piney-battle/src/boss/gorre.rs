@@ -103,7 +103,7 @@ fn pick(v: &[i32], k: usize) -> i32 {
 
 /// `ccBoss05`'s own members, as its constructor starts them (the boss
 /// camera on).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Gorre {
     /// `m_patMode` (+0x29408): 0 the Normal table, 1 the Super, 2 the
     /// Epitaph's.
@@ -128,7 +128,7 @@ impl Default for Gorre {
 /// The two brothers (+0x29350, +0x29354): each its own [`Boss`] on its
 /// own scene character (`me`), lent out of it for Gorre's frame
 /// ([`Hook::Lend`] to [`Hook::Return`]) and for a brother's own `Affect`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Brothers {
     pub me: [usize; 2],
     parts: Parts<Brother>,
@@ -137,7 +137,7 @@ pub struct Brothers {
 /// The Kerse's members: `m_transparency` (the fade, the brothers' then
 /// Gorre's), `m_talkPos` and `m_talkDirc[2]` (where it shows Gorre, 500
 /// off the target, facing the camera), `m_effAdrs` (its FinalPhotonFlash).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Kerse {
     pub fade: F,
     pub talk_pos: V4,

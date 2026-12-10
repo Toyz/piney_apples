@@ -27,7 +27,7 @@ const THREE: F = 0x4040_0000;
 const HALF: F = 0x3f00_0000;
 
 /// `ccEvCamz` (0x150 bytes): one point of the two-point camera.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Camz {
     /// +0x00 8 (`camz_set`, `camz_move`) or 9 (`camz_path`).
     pub ctrl_type: i16,
@@ -53,7 +53,7 @@ pub struct Camz {
 }
 
 /// `ccEvCamCtrl` (0x310 bytes, `ccEvent`+0x440).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EvCamCtrl {
     /// +0x00, +0x02: how the look-at point and the camera move (the
     /// module's table).
@@ -85,7 +85,7 @@ pub struct EvCamCtrl {
 }
 
 /// Where the event camera's task is.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Task {
     /// `eventMng.camTscb` null: no task.
     #[default]
@@ -119,7 +119,7 @@ pub trait Scene {
 
 /// What a frame of the task reads besides the scene: the camera tutorial's
 /// input (cpCtrl 5-7).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Input {
     /// `ccSys.pad[0]`: `direct`, the right stick, the pressures.
     pub pad: CamPad,
@@ -130,7 +130,7 @@ pub struct Input {
 
 /// The event camera: `eventMng.cam`, the task, and the camera part of
 /// `menu_ban`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EventCam {
     pub ctrl: EvCamCtrl,
     /// `eventMng.camTscb` (+0x7b8).
@@ -154,7 +154,7 @@ impl Default for EventCam {
 /// The fixed 16-lane scratch `CamCtrl` works in (`ccSys+0x25c`, 0x70
 /// bytes): what it does not write there is what an earlier function left,
 /// taken here as zero.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 struct Scratch {
     /// +0x00 the camera point, +0x10 the look-at point, +0x20 the
     /// rotation work vector.

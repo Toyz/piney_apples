@@ -14,7 +14,7 @@ use crate::{Cx, convergence, drawelm, fall, ring, shield, space, summoned, torna
 pub const SLOTS: usize = 1024;
 
 /// `ccAnimateObject` (gcmn effect2.cpp, 0x130 bytes).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Animate {
     /// +0x00 `m_startFade`, +0x04 `m_endFade`, +0x08 `m_fadeSpd`, +0x0c
     /// `m_fadeAccel`, +0x10 `m_fadeFlag`.
@@ -210,7 +210,7 @@ fn clamp_towards(v: &mut V4, start: V4, end: V4) -> bool {
 
 /// `ccEffectElement` (gcmn effect2.cpp, 0x190 bytes): `ccAnimateObject`
 /// and what every element shares.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Base {
     pub anim: Animate,
     /// +0x130 `m_skillPtr`: the spell it serves (its key).
@@ -265,7 +265,7 @@ impl Default for Base {
 }
 
 /// An element in the manager, by class.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Element {
     /// The slot's element is running (taken out while its `Main` runs).
     Busy,
@@ -329,7 +329,7 @@ impl Element {
 }
 
 /// `ccEffectElementManager`: the slots.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Manager {
     pub slots: Vec<Option<Element>>,
     /// The last [`Base::serial`] given.
@@ -343,7 +343,7 @@ impl Default for Manager {
 }
 
 /// A pointer to an element in the manager: its slot and serial.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ElmPtr {
     pub slot: usize,
     pub serial: u32,

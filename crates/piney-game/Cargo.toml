@@ -12,6 +12,7 @@ publish.workspace = true
 doctest = false
 
 [dependencies]
+serde.workspace = true
 piney-audio.workspace = true
 piney-data.workspace = true
 piney-events.workspace = true

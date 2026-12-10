@@ -29,7 +29,7 @@ const ICE_CLUT: &str = "c1";
 const ANCHOR: u32 = 0x8000_0000;
 
 /// One of Innis's missiles in a manager slot, drawn for the rules' slot.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Missile {
     pub rules_slot: i32,
     element: Element,
@@ -46,7 +46,7 @@ pub struct Missile {
 }
 
 /// What a missile draws with.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 enum Pics {
     /// +0xd8 the crystal (particle's `CMP_x202a`); the first's +0xe0
     /// `ANM_ex31lhit` (xeffect) and +0xe4 `ANM_x305`, its objects turned to

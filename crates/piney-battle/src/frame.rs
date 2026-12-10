@@ -16,7 +16,7 @@ use crate::tables::Tables;
 pub const SAVE_OPERATION: usize = 0x6773;
 
 /// The globals `ccThSpc` keeps.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SpcThread {
     /// `spcCheckInBattleOld` (main 0x00378cfc): `inBattle` a frame ago.
     pub in_battle_old: i16,
@@ -37,7 +37,7 @@ impl Default for SpcThread {
 }
 
 /// What a frame of `ccThSpc` asks of the rest of the game.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SpcOut {
     /// `ccChatMsg::OpenChat(ccChat, member 0, text)`: Kite's chat bubble
     /// naming the operation, the text the pieces

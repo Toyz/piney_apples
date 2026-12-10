@@ -28,7 +28,7 @@ pub const PACKET_MAX: usize = 160;
 const SHADOW: [u32; 3] = [16, 16, 16];
 
 /// The strings and the table the fly fonts read from the executable.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Strings {
     pub miss: Vec<u8>,
     pub ff_miss: Vec<u8>,
@@ -65,7 +65,7 @@ pub const FONT_TYPES: [(F, F, i32, i32, i32, i32, i32); 4] = [
 /// One glyph's SPRITE as `MakePacketStr` writes it: RGBAQ's four words,
 /// then UV and XYZ2 of the two corners (12.4 screen units with the
 /// XYOFFSET, 1/16 texels).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Quad {
     pub rgba: [u32; 4],
     pub uv0: (i32, i32),
@@ -78,7 +78,7 @@ pub struct Quad {
 
 /// The `ccSprite` fields of `flyFont` that the fly fonts set and
 /// `MakePacketStr` reads, and its queue.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Font {
     /// +0x04: 1 textured, 0x10 the shadow, 0x20 / 0x40 flipped.
     pub ctrl: i32,
@@ -351,7 +351,7 @@ pub fn send(quads: &[Quad], tex: &TexRef, layers: &mut Layers) {
 }
 
 /// One `flyFontCtrl` entry.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Entry {
     pub color: i32,
     pub timer: i32,
@@ -365,7 +365,7 @@ pub struct Entry {
 }
 
 /// `flyFontCtrl`: the rising numbers.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FlyFonts {
     pub entries: [Entry; ENTRIES],
 }

@@ -20,7 +20,7 @@ const AFTER: i32 = 60;
 
 /// `ccBossEffFinalPhotonFlash` (0x50 bytes): particle's `EFF_x000` on
 /// `CLT_x000c5` shrinking onto the place, then a burst.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct PhotonFlash {
     eff: Option<Box<Eff>>,
     /// +0x20.
@@ -37,7 +37,7 @@ pub struct PhotonFlash {
 
 /// What one `Draw` left: whether the slot stays, and the burst's ring
 /// (`ccBossEffAutoSamonRingCreate(pos, 0, (0, 2/3, 10), 176)`) to make.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Drawn {
     pub on: bool,
     pub ring: Option<V4>,
