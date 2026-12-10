@@ -44,15 +44,22 @@ pub struct FieldDef {
     pub field: bool,
     pub def_se: u32,
     pub back: Back,
-    pub spark: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub spark: piney_data::keyed::Name,
     /// `WORLD::Init`'s, from the seed's `fieldrand`.
+    #[serde(with = "piney_data::keyed::wired")]
     pub init: &'static [SystemDef],
     /// `WORLD::Generate`'s after `SetStartPos`, from the layout's.
+    #[serde(with = "piney_data::keyed::wired")]
     pub generate: &'static [SystemDef],
     /// `DrawBG`'s, `isHacked` 2 and any other.
+    #[serde(with = "piney_data::keyed::wired")]
     pub plain: &'static [SystemDef],
+    #[serde(with = "piney_data::keyed::wired")]
     pub hacked: &'static [SystemDef],
+    #[serde(with = "piney_data::keyed::wired")]
     pub order: &'static [Step],
+    #[serde(with = "piney_data::keyed::wired")]
     pub asleep: &'static [Step],
 }
 

@@ -13,7 +13,8 @@ use piney_data::volume::Volume;
 /// block and the row in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct InfoRef {
-    pub table: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub table: piney_data::keyed::Name,
     pub row: usize,
 }
 

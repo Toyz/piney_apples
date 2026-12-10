@@ -49,7 +49,7 @@ const NONLINEAR_SCALE: [u8; 32] = [
 ];
 
 /// The sequence header and sequence extension.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sequence {
     pub width: u16,
     pub height: u16,
@@ -94,7 +94,7 @@ impl Sequence {
 }
 
 /// picture_coding_type.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
     I = 1,
     P = 2,
@@ -102,7 +102,7 @@ pub enum Kind {
 }
 
 /// The picture header and picture coding extension.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PictureHeader {
     pub temporal_reference: u16,
     pub kind: Kind,
@@ -121,7 +121,7 @@ pub struct PictureHeader {
 }
 
 /// A decoded picture, in display order.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Picture {
     pub width: usize,
     pub height: usize,
@@ -148,7 +148,7 @@ impl Picture {
 }
 
 /// A frame being decoded or kept for reference: whole macroblocks.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 struct Frame {
     y: Vec<u8>,
     cb: Vec<u8>,
@@ -158,7 +158,7 @@ struct Frame {
 }
 
 /// The geometry of the frames: macroblocks across and down, strides.
-#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy)]
 struct Geometry {
     mb_width: usize,
     mb_height: usize,
@@ -194,7 +194,7 @@ impl Geometry {
 }
 
 /// The decoder over a whole video elementary stream.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 pub struct Decoder {
     data: Vec<u8>,
     /// The index of the code byte of every start code (`00 00 01 xx`).
@@ -598,7 +598,7 @@ struct Ctx<'a> {
 
 /// A macroblock's prediction: which directions, and each one's vector in
 /// half samples.
-#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Default)]
 struct Motion {
     flags: i32,
     mv: [[i32; 2]; 2],

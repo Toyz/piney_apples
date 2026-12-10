@@ -39,9 +39,13 @@ pub struct DungeonDef {
     pub family: usize,
     pub door_se: i32,
     pub leaf_off: bool,
+    #[serde(with = "piney_data::keyed::wired")]
     pub systems: &'static [SystemDef],
+    #[serde(with = "piney_data::keyed::wired")]
     pub room: &'static [RoomStep],
+    #[serde(with = "piney_data::keyed::wired")]
     pub order: &'static [Step],
+    #[serde(with = "piney_data::keyed::wired")]
     pub asleep: &'static [Step],
 }
 

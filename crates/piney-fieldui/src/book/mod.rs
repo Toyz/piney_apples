@@ -193,7 +193,9 @@ pub struct Book {
 /// What the book reads of the volume.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Env {
+    #[serde(with = "piney_data::keyed::fixed")]
     pub t: &'static Tables,
+    #[serde(with = "piney_data::keyed::fixed")]
     pub world: &'static piney_data::tables::world::World,
     /// `volumeNum`: 1 Infection ... 4 Quarantine.
     pub volume_num: i32,
@@ -748,9 +750,12 @@ pub struct Cover {
 /// keeps the palette until the town's files go.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CoverPalette {
-    pub file: &'static str,
-    pub material: &'static str,
-    pub clut: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub file: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::name")]
+    pub material: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::name")]
+    pub clut: piney_data::keyed::Name,
 }
 
 impl Cover {

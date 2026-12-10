@@ -17,7 +17,7 @@ pub enum BodyPick {
     Body,
     /// The first image under the Epitaph's clips (by their names' start),
     /// the body under the rest.
-    Epitaph(&'static str),
+    Epitaph(#[serde(with = "piney_data::keyed::name")] piney_data::keyed::Name),
     /// The image whose nodes the clip poses.
     ByClip,
 }
@@ -47,7 +47,7 @@ pub struct Spawn {
 
 /// What a boss is: one `static` a def, so a def is its address (no copies:
 /// a `const` def named from two crates need not share one).
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug)]
 pub struct BossDef {
     /// `bossFunc`'s code (none for Corbenik's later forms and the parts).
     pub code: Option<i32>,
@@ -83,6 +83,13 @@ impl PartialEq for BossDef {
 }
 
 impl Eq for BossDef {}
+
+/// A boss's def is written as its place in [`ALL`].
+impl piney_data::keyed::Static for BossDef {
+    fn all() -> Vec<&'static BossDef> {
+        ALL.to_vec()
+    }
+}
 
 impl BossDef {
     /// Code `code`'s def, None for a code the port lacks.

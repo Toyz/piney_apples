@@ -3,6 +3,8 @@
 
 use std::collections::HashMap;
 
+use piney_data::archive::Archive;
+use piney_data::keyed::{self, Disc, OwnKey, Source};
 use piney_data::tables::fieldui::{self, FieldMenuElement};
 use piney_data::tables::sjis::encode;
 use piney_data::volume::Volume;
@@ -65,9 +67,11 @@ pub struct MenuList {
     pub my: i16,
 }
 
-/// Everything the menus read from the executable.
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+/// Everything the menus read from the executable: disc data, written as
+/// its [`TextsKey`].
+#[derive(Clone, Debug, Default)]
 pub struct Texts {
+    key: TextsKey,
     /// The disc's volume (`volumeNum`).
     pub volume: Volume,
     pub lists: Vec<MenuList>,
@@ -283,13 +287,73 @@ fn list(e: &FieldMenuElement) -> MenuList {
     l
 }
 
+/// Where a [`Texts`] came from.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum TextsKey {
+    /// The volume's with the tutorial's lines and the hack menu's file
+    /// ([`Texts::of_disc`]).
+    Disc(Volume),
+    /// Read or built by a caller (a check's): a state cannot read it again.
+    Given(Volume),
+}
+
+impl Default for TextsKey {
+    fn default() -> Self {
+        TextsKey::Given(Volume::default())
+    }
+}
+
+impl Disc for Texts {
+    type Key = TextsKey;
+
+    fn build(key: &TextsKey, from: &Source<'_>) -> piney_data::Result<Self> {
+        match *key {
+            TextsKey::Disc(_) => Texts::of_disc(&mut from.open_disc()?, from.archive),
+            TextsKey::Given(v) => Err(piney_data::Error::NotFound(format!("{v}'s menu texts as given"))),
+        }
+    }
+}
+
+impl OwnKey for Texts {
+    fn own_key(&self) -> &TextsKey {
+        &self.key
+    }
+}
+
+impl serde::Serialize for Texts {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        keyed::by_key::serialize(self, s)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Texts {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        keyed::by_key::deserialize(d)
+    }
+}
+
 impl Texts {
+    /// The volume's as the menu task reads them ([`crate::FieldUi::new`]):
+    /// with the tutorial's lines from the disc's scripts and the hack
+    /// menu's scene file.
+    pub fn of_disc(iso: &mut piney_data::iso::Iso, archive: &Archive) -> piney_data::Result<Texts> {
+        let volume = iso.volume()?;
+        let mut texts = Texts::read(volume)?;
+        let events = piney_event::official::events(iso)
+            .map_err(|e| piney_data::Error::Format(format!("the event scripts: {e}")))?;
+        texts.read_tutorial(&events).map_err(piney_data::Error::Format)?;
+        texts.hack.scene = piney_desktop::assets::SceneFile::read(archive, crate::menus::hack::HACK_FILE).ok();
+        texts.key = TextsKey::Disc(volume);
+        Ok(texts)
+    }
+
     /// The volume's.
     pub fn read(volume: Volume) -> piney_data::Result<Texts> {
         let t = fieldui::of(volume);
         let dialog = piney_data::tables::dtmenu::of(volume).dialog;
         let battle = piney_battle::Tables::of(volume);
         Ok(Texts {
+            key: TextsKey::Given(volume),
             volume,
             lists: t.elements.iter().map(list).collect(),
             personal_help: t.personal_help.iter().map(|l| three(l)).collect(),

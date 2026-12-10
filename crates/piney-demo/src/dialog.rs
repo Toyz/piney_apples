@@ -6,12 +6,13 @@
 //! `ccSpriteColorTable[7]`; the messages are `saveSysMsg`, split by
 //! `ccKanjiStrSeparate`, the other strings the overlay's `STR_` pointers.
 
+use piney_data::keyed::{self, Disc, OwnKey, Source};
 use piney_data::tables::sjis::encode;
 use piney_data::tables::title;
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
-use piney_desktop::kanji::Fonts;
+use piney_desktop::kanji::{FontKey, Fonts};
 use piney_draw::TexRef;
 
 /// `InfoMessage(pn, FLG)`: at most five lines with FLG, four without.
@@ -23,9 +24,11 @@ pub const KANJI_PACKETS: usize = 16;
 /// ay)`, `ay` 6/7 (0x3f5b6db7).
 pub const LAYER_AY: u32 = 0x3f5b_6db7;
 
-/// The fonts, texts and cursor texture the screens draw with.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+/// The fonts, texts and cursor texture the screens draw with: disc data,
+/// written as its [`DialogKey`].
+#[derive(Clone)]
 pub struct DialogAssets {
+    key: DialogKey,
     pub fonts: Fonts,
     pub yes: Vec<u8>,
     pub no: Vec<u8>,
@@ -52,6 +55,41 @@ pub struct DialogAssets {
     pub cursor_h: i32,
 }
 
+/// What [`DialogAssets::read`] read them from.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct DialogKey {
+    volume: Volume,
+    fonts: FontKey,
+    title: String,
+}
+
+impl Disc for DialogAssets {
+    type Key = DialogKey;
+
+    fn build(key: &DialogKey, from: &Source<'_>) -> Result<Self> {
+        let fonts = Fonts::build(&key.fonts, from)?;
+        DialogAssets::read(key.volume, fonts, &*SceneFile::read(from.archive, &key.title)?)
+    }
+}
+
+impl OwnKey for DialogAssets {
+    fn own_key(&self) -> &DialogKey {
+        &self.key
+    }
+}
+
+impl serde::Serialize for DialogAssets {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        keyed::by_key::serialize(self, s)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for DialogAssets {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        keyed::by_key::deserialize(d)
+    }
+}
+
 impl DialogAssets {
     /// The volume's texts (`piney_data::tables::title`: the `STR_`
     /// pointers in `.sdata` at gp 0x003783ec on, demo.prg's `@1114` "#G"
@@ -69,7 +107,9 @@ impl DialogAssets {
         let clut = find("CLT_xgtcur00")?;
         let (textures, _) = piney_data::texture::read(&title.ccs)?;
         let cursor_h = textures.iter().find(|t| t.object == texture).map_or(0, |t| t.height(0) as i32);
+        let key = DialogKey { volume, fonts: *fonts.own_key(), title: title.stem.clone() };
         Ok(DialogAssets {
+            key,
             fonts,
             yes: encode(title::shared().yes),
             no: encode(title::shared().no),

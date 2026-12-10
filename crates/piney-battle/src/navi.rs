@@ -82,6 +82,7 @@ pub struct Navi {
     pub map_y: i16,
     pub map_s: i16,
     /// +0x2e `route[48]`.
+    #[serde(with = "piney_data::keyed::array")]
     pub route: [u8; 48],
     /// +0x5e: the padding after `route`, which a long way's indices run
     /// into.

@@ -175,7 +175,8 @@ impl Value {
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Pick {
     pub value: Value,
-    pub label: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub label: piney_data::keyed::Name,
 }
 
 const fn pick(n: i32, label: &'static str) -> Pick {
@@ -192,7 +193,7 @@ const fn pick_f(f: f64, label: &'static str) -> Pick {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Other {
     AsFirst,
-    Number(&'static str),
+    Number(#[serde(with = "piney_data::keyed::name")] piney_data::keyed::Name),
 }
 
 /// How a number reads on the page.
@@ -298,15 +299,19 @@ impl Flag {
 pub struct Setting {
     pub key: Key,
     /// Its name in the file, and the console's command for it.
-    pub name: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub name: piney_data::keyed::Name,
     pub section: Section,
     pub kind: Kind,
     pub default: Value,
     /// The default in the Steam Deck's Game Mode, where it differs.
     pub deck_default: Option<Value>,
-    pub label: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub label: piney_data::keyed::Name,
     /// One line for players.
-    pub help: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub help: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::wired")]
     pub flags: &'static [Flag],
     /// Kept in the save's option block too.
     pub save: Option<SaveField>,
@@ -319,12 +324,15 @@ pub struct Setting {
 impl Setting {
     const fn new(
         key: Key,
-        name: &'static str,
+        #[serde(with = "piney_data::keyed::name")]
+        name: piney_data::keyed::Name,
         section: Section,
         kind: Kind,
         default: Value,
-        label: &'static str,
-        help: &'static str,
+        #[serde(with = "piney_data::keyed::name")]
+        label: piney_data::keyed::Name,
+        #[serde(with = "piney_data::keyed::name")]
+        help: piney_data::keyed::Name,
     ) -> Setting {
         Setting {
             key,

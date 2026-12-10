@@ -159,6 +159,7 @@ pub struct PersTexts {
     /// The battle tables (equipment, skills, characters) the Equipment
     /// page's stats come from: `piney_battle::Tables` (set by
     /// [`crate::FieldUi::new`]).
+    #[serde(with = "piney_data::keyed::of_volume")]
     pub battle: piney_battle::Tables,
     /// Equipment's: the equipment tables as `ccGetEquipParam` reads them,
     /// `equipChangeStr` (each page's labels), `equipMenuWarn` (three lines

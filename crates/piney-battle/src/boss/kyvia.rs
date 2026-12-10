@@ -215,6 +215,7 @@ impl Table {
 pub struct GenRow {
     pub table: Table,
     pub row: u8,
+    #[serde(with = "piney_data::keyed::wired")]
     pub ff: &'static [u8],
     pub ff_table: Table,
     pub dist_sw: bool,

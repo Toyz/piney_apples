@@ -148,6 +148,7 @@ pub struct SeekTables {
     /// How near counts as there, by type.
     pub ranges: Vec<F>,
     /// The Grunty's lines by kind: found, none, cancelled, near.
+    #[serde(with = "piney_data::keyed::wired")]
     pub lines: [Vec<&'static str>; 4],
 }
 
@@ -192,7 +193,8 @@ pub struct Seek {
     pub range: F,
     /// +0x24c: the thing's base name for a line's `#a`; none for the
     /// dungeon (the lines then put Kite's).
-    pub name: Option<&'static str>,
+    #[serde(with = "piney_data::keyed::name_opt")]
+    pub name: Option<piney_data::keyed::Name>,
 }
 
 /// `g_entCtrl`'s list the search walks: gimmicks (+0x28) or magic circles
@@ -209,7 +211,8 @@ pub enum SeekList {
 pub struct SeekEntry {
     pub pos: V4,
     pub ty: i32,
-    pub name: Option<&'static str>,
+    #[serde(with = "piney_data::keyed::name_opt")]
+    pub name: Option<piney_data::keyed::Name>,
     pub active: bool,
     pub going: bool,
 }
@@ -345,6 +348,7 @@ pub struct Ride {
     /// From Mutation on, the field search, and +0xe1 the balloon's line
     /// ([`flag::CHAT`] while it waits).
     pub seek: Seek,
+    #[serde(with = "piney_data::keyed::array")]
     pub chat: [u8; CHAT_LEN],
 }
 
@@ -419,7 +423,7 @@ pub enum Out {
     EntryCmnd,
     /// `ccChatMsg::OpenChat(ccChat, this, +0xe1)`: the Grunty's line over
     /// it, to its NUL (MUT gcmn 0x00530dd0).
-    Chat([u8; CHAT_LEN]),
+    Chat(#[serde(with = "piney_data::keyed::array")] [u8; CHAT_LEN]),
 }
 
 /// What the ride asks of the world. Each method is the game function it

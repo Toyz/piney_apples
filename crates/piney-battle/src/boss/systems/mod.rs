@@ -34,7 +34,7 @@ pub enum Step {
     /// `ccBoss::Affect`.
     BaseAffect,
     /// These while `exit` is clear: `ccBoss::Main`'s return.
-    Live(&'static [Step]),
+    Live(#[serde(with = "piney_data::keyed::wired")] &'static [Step]),
     /// A system's step.
     Run(Kind, Hook),
 }
@@ -392,3 +392,5 @@ impl Boss {
         }
     }
 }
+
+piney_data::wired_plain!(Step);

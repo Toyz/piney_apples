@@ -875,6 +875,7 @@ impl From<Picture> for Out {
 /// what it shows ([`Output`]).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Boss {
+    #[serde(with = "piney_data::keyed::fixed")]
     pub def: &'static BossDef,
     pub base: BossBase,
     pub systems: Systems,
@@ -919,6 +920,7 @@ pub struct BossBase {
     pub cam: Option<cam::BossCam>,
     pub cam_sw: bool,
     /// `actAnmTbl` (+0x1a8): the act's clip, by act (none for some).
+    #[serde(with = "piney_data::keyed::wired")]
     pub anm_tbl: &'static [Option<&'static str>],
     pub target_pos: V4,
     pub target_pos_p: V4,

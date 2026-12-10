@@ -30,9 +30,25 @@ pub const SE_BUZZ: i32 = 20;
 pub const SILENT_OPEN: [i16; 6] = [75, 78, 80, 83, 84, 85];
 
 /// A harness's numbers in place of one of the game's generators: the
-/// copies of a snapshot draw from the same ones.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+/// copies of a snapshot draw from the same ones. A state on disk holds none.
+#[derive(Clone)]
 pub struct Numbers(std::sync::Arc<std::sync::Mutex<dyn FnMut() -> i32 + Send>>);
+
+impl piney_data::keyed::Unwritten for Numbers {
+    const WHY: &'static str = "a harness's numbers stand in for a generator";
+}
+
+impl serde::Serialize for Numbers {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        piney_data::keyed::unwritten::serialize(self, s)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Numbers {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        piney_data::keyed::unwritten::deserialize(d)
+    }
+}
 
 impl Numbers {
     pub fn new(f: impl FnMut() -> i32 + Send + 'static) -> Numbers {

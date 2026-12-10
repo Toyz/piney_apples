@@ -33,7 +33,7 @@ pub enum Firefly2Eff {
     /// The area's own file's `bossFireFlyEff`, by `game.field`.
     ByField(&'static [&'static str]),
     /// `field_eff`'s.
-    Field(&'static str),
+    Field(#[serde(with = "piney_data::keyed::name")] piney_data::keyed::Name),
 }
 
 /// How many are made, by whom, and their sprite.
@@ -50,8 +50,10 @@ pub struct Firefly2Def {
 pub struct Fireflies2 {
     def: &'static Firefly2Def,
     pub fireflies: Vec<Firefly>,
-    file: &'static str,
-    eff: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    file: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::name")]
+    eff: piney_data::keyed::Name,
     rains: bool,
 }
 
@@ -164,7 +166,8 @@ pub struct Fireflies {
     night: bool,
     hacked: bool,
     field: bool,
-    spark: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    spark: piney_data::keyed::Name,
     drawn: Vec<EffSprite>,
 }
 

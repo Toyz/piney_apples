@@ -189,8 +189,10 @@ pub enum Gen {
 /// row's own).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GenRow {
-    pub table: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub table: piney_data::keyed::Name,
     pub row: u8,
+    #[serde(with = "piney_data::keyed::wired")]
     pub ff: &'static [u8],
     pub dist_sw: bool,
     pub g_sync: Option<bool>,

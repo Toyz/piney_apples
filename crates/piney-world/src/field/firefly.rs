@@ -125,9 +125,11 @@ impl Spline {
 /// The trail's sixteen sprites and the firefly's own: name, scale.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Looks {
-    pub name: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub name: piney_data::keyed::Name,
     pub scale: F,
-    pub trail: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub trail: piney_data::keyed::Name,
     pub trail_scale: [F; 16],
 }
 

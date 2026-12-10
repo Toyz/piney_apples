@@ -168,7 +168,8 @@ pub enum Start {
     /// writes. A dummy the file lacks is an error, unless `or_keep`
     /// (`EVENTAREA07`'s block 1: the game reads through a null chunk).
     Marker {
-        name: &'static str,
+        #[serde(with = "piney_data::keyed::name")]
+        name: piney_data::keyed::Name,
         lanes: [Option<F>; 4],
         or_keep: bool,
     },
@@ -207,7 +208,9 @@ impl Start {
 /// `skip_missing` (`eventareaB0Light`'s omni lights).
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct LightsDef {
-    pub anim: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub anim: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::wired")]
     pub table: &'static [&'static str],
     pub skip_missing: bool,
 }
@@ -218,12 +221,16 @@ pub struct LightsDef {
 /// a frame the tasks sleep (None the same).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct BlockDef {
-    pub file: Option<&'static str>,
+    #[serde(with = "piney_data::keyed::name_opt")]
+    pub file: Option<piney_data::keyed::Name>,
     pub lights: Option<LightsDef>,
     pub fog: Option<FogParams>,
     pub start: Start,
+    #[serde(with = "piney_data::keyed::wired")]
     pub systems: &'static [SystemDef],
+    #[serde(with = "piney_data::keyed::wired")]
     pub order: &'static [Step],
+    #[serde(with = "piney_data::keyed::wired")]
     pub asleep: Option<&'static [Step]>,
 }
 
@@ -262,21 +269,27 @@ pub struct StageByte {
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct StoryMapDef {
     pub class: StoryMapGameClass,
+    #[serde(with = "piney_data::keyed::wired")]
     pub fields: &'static [i32],
+    #[serde(with = "piney_data::keyed::wired")]
     pub volumes: &'static [Volume],
     /// The stream (+0x1a4); empty for none (the ending's).
-    pub file: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub file: piney_data::keyed::Name,
     /// Infection's for the classes that read them on every disc, None the
     /// disc's own.
     pub tables: Option<Volume>,
-    pub stage: Option<&'static str>,
+    #[serde(with = "piney_data::keyed::name_opt")]
+    pub stage: Option<piney_data::keyed::Name>,
     /// `ccSys.bgColor` as the class leaves it.
     pub clear: [u8; 3],
     pub spread: Spread,
     pub doors: [Door; 2],
+    #[serde(with = "piney_data::keyed::wired")]
     pub blocks: &'static [BlockDef],
     pub start: Option<Start>,
     pub stage_byte: Option<StageByte>,
+    #[serde(with = "piney_data::keyed::wired")]
     pub systems: &'static [SystemDef],
     pub asleep: Asleep,
     /// `ccBossEntryStart` centres the boss on the map's start (the arenas'

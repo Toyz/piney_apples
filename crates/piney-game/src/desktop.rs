@@ -38,12 +38,9 @@ const STATUS_DESKTOP: i32 = 2;
 /// opens its own story: event 100 done on Mutation, 200 on Outbreak, 300 on
 /// Quarantine).
 pub fn boot(iso: &mut Iso, state: &mut SaveState) -> Result<Vm, String> {
-    let volume = iso.volume().map_err(|e| e.to_string())?;
-    let mut events = piney_event::official::events(iso).map_err(|e| format!("event scripts: {e}"))?.to_vec();
-    // The port's own additions (piney_event::extras: Helba's mail).
-    piney_event::extras::apply(&mut events, volume);
+    let lib = Library::of_disc(iso).map_err(|e| format!("event scripts: {e}"))?;
     let story = Arc::new(Announcements::from_disc(iso)?);
-    Ok(boot_with(volume, events, story, state))
+    Ok(boot_with(lib, story, state))
 }
 
 /// [`boot`] on the scripts `events`: `ccEvent::Init`, then
@@ -51,13 +48,9 @@ pub fn boot(iso: &mut Iso, state: &mut SaveState) -> Result<Vm, String> {
 /// volume's replay of the earlier stories runs their gate instructions,
 /// which read the story areas (`gate_add`'s server and words,
 /// `virus_core`'s protect items: MUT main 0x001b1fe0 GetEventAreaInfo).
-pub(crate) fn boot_with(
-    volume: piney_data::volume::Volume,
-    events: Vec<piney_event::ir::Event>,
-    story: Arc<Announcements>,
-    state: &mut SaveState,
-) -> Vm {
-    let mut vm = Vm::new(Arc::new(Library::new(volume, events)));
+pub(crate) fn boot_with(lib: Library, story: Arc<Announcements>, state: &mut SaveState) -> Vm {
+    let volume = lib.volume;
+    let mut vm = Vm::new(Arc::new(lib));
     vm.init();
     let mut st = HostState { announcements: Some(story), ..HostState::default() };
     let mut h = Bridge { target: Target::Setup(state, None), st: &mut st };

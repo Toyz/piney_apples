@@ -79,6 +79,7 @@ pub struct Words {
     pub events: Vec<EventArea>,
     pub dungeon: Vec<(i32, i32)>,
     /// `ccEnemyListInfo`'s lists where the game keeps them.
+    #[serde(with = "piney_data::keyed::of_volume")]
     pub enemy_lists: piney_battle::entry::EnemyLists,
     /// `enemyTbl`'s levels, by row.
     pub enemy_levels: Vec<i32>,

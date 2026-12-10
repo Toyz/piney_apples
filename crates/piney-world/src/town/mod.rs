@@ -293,17 +293,23 @@ pub struct TownDef {
     pub no: i32,
     pub class: TownGameClass,
     /// What the window's title calls it.
-    pub name: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub name: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::wired")]
     pub volumes: &'static [Volume],
-    pub file: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub file: piney_data::keyed::Name,
     /// `town0Nd`, loaded when the save's crisis byte is set.
-    pub crisis_file: Option<&'static str>,
+    #[serde(with = "piney_data::keyed::name_opt")]
+    pub crisis_file: Option<piney_data::keyed::Name>,
     /// Whose statics tables its rows are: Infection's for the first five
     /// on every disc, Quarantine's for the sixth.
     pub tables: Volume,
     /// The light animation and the class's light table (`town00Light`
     /// ..: the distant light, then the omnis).
-    pub light_anim: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub light_anim: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::wired")]
     pub lights: &'static [(i32, &'static str)],
     pub fog: FogParams,
     /// `ccSys.bgColor` as the constructor sets it: None keeps
@@ -316,7 +322,9 @@ pub struct TownDef {
     /// Its `DrawMap`'s minimap (`crate::map::town`), None where it draws
     /// none (the sixth's returns at once).
     pub minimap: Option<&'static MinimapDef>,
+    #[serde(with = "piney_data::keyed::wired")]
     pub systems: &'static [SystemDef],
+    #[serde(with = "piney_data::keyed::wired")]
     pub order: &'static [Step],
 }
 

@@ -447,7 +447,8 @@ pub struct Grunty {
     pub home: (V4, V4),
     /// A grown one's dummy (`DMY_cdog0` .. 2): from Mutation on +0x2c4
     /// points at its name.
-    pub home_dummy: Option<&'static str>,
+    #[serde(with = "piney_data::keyed::name_opt")]
+    pub home_dummy: Option<piney_data::keyed::Name>,
     /// Mutation's or a later volume's.
     pub later: bool,
     /// Its number on the port's character list.

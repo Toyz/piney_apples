@@ -8,7 +8,7 @@ use crate::bits::Bits;
 
 /// A prefix-code decoder: a table indexed by the next `bits` bits, each
 /// entry `value << 8 | length` (length 0: no code starts with those bits).
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 pub(crate) struct Vlc {
     bits: u32,
     table: Vec<i32>,
@@ -58,7 +58,7 @@ pub(crate) const ADDR_STUFFING: i32 = 0x101;
 pub(crate) const DCT_EOB: i32 = -1;
 pub(crate) const DCT_ESCAPE: i32 = -2;
 
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 pub(crate) struct Tables {
     pub addr_inc: Vlc,
     /// macroblock_type by picture_coding_type - 1 (I, P, B).

@@ -12,8 +12,10 @@ use crate::ee::{F, ONE, V4};
 /// scale, turn and transparency, its colour (+0x2c) where the code sets it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EffSprite {
-    pub file: &'static str,
-    pub eff: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub file: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::name")]
+    pub eff: piney_data::keyed::Name,
     pub pos: V4,
     pub pattern: u16,
     pub layer: i16,
@@ -64,7 +66,7 @@ impl EffState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Clut {
     /// `eff->tex.clutChunk = new` outright (an enemy's breath).
-    Set(&'static str),
+    Set(#[serde(with = "piney_data::keyed::name")] piney_data::keyed::Name),
     /// `ccEff::ChangeClut(new, old)` (main 0x0013bb20): `new` while the
     /// palette is `old` (a dungeon's sparks, `DUNGEON::ChangeClut`).
     Change { new: &'static str, old: &'static str },

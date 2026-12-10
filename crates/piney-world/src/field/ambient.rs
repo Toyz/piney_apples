@@ -217,8 +217,10 @@ pub fn uint_float(u: u32) -> F {
 /// every ambient sprite is made; scale 1, no turn, transparency 1.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Eff {
-    pub file: &'static str,
-    pub name: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub file: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::name")]
+    pub name: piney_data::keyed::Name,
     pub pos: V4,
     pub scale: [F; 2],
     pub transparency: F,

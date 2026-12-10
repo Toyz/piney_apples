@@ -21,6 +21,7 @@ pub struct Output {
     pub clumps: Vec<(usize, V4, V4)>,
     /// Objects of the body's clip its draw hides, and whether its
     /// after-images hide them too.
+    #[serde(with = "piney_data::keyed::wired")]
     pub hidden: Vec<&'static str>,
     pub hidden_in_images: bool,
     /// The wave's pose (`m_anmw`), which [`super::Out::DrawWave`] draws.
@@ -63,7 +64,9 @@ pub enum Trail {
     None,
     Keep,
     Row {
-        node: &'static str,
+        #[serde(with = "piney_data::keyed::name")]
+        node: piney_data::keyed::Name,
+        #[serde(with = "piney_data::keyed::names")]
         points: [&'static str; 2],
     },
 }
@@ -112,7 +115,7 @@ pub enum AnmLayer {
 pub enum Root {
     At { pos: V4, dirc: V4 },
     Matrix(M4),
-    Node(&'static str),
+    Node(#[serde(with = "piney_data::keyed::name")] piney_data::keyed::Name),
 }
 
 /// `SetFogBlend(rate, colour)`.
@@ -130,7 +133,8 @@ pub struct Blend {
 pub enum Picture {
     Obj {
         file: PicFile,
-        name: &'static str,
+        #[serde(with = "piney_data::keyed::name")]
+        name: piney_data::keyed::Name,
         at: Root,
         alpha: Option<F>,
         fog: Option<Blend>,

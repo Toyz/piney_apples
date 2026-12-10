@@ -1155,7 +1155,8 @@ struct Press {
     to: u32,
     buttons: Buttons,
     stick: Option<(Stick, u8, u8)>,
-    hook: Option<&'static str>,
+    #[serde(with = "piney_data::keyed::name_opt")]
+    hook: Option<piney_data::keyed::Name>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]

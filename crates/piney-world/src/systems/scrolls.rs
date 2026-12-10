@@ -78,7 +78,7 @@ pub enum Home {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Mat {
     /// The material of that name.
-    Named(&'static str),
+    Named(#[serde(with = "piney_data::keyed::name")] piney_data::keyed::Name),
     /// `WORLD::DrawBG`'s: the background row's sky material (`BgMatName`,
     /// `BgMatName2` hacked).
     Sky,
@@ -147,10 +147,12 @@ pub struct First {
 /// and what its first use sets, the materials, and a field's turns.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ScrollsDef {
+    #[serde(with = "piney_data::keyed::wired")]
     pub steps: &'static [F],
     pub wrap: Wrap,
     pub home: Option<Home>,
     pub first: Option<First>,
+    #[serde(with = "piney_data::keyed::wired")]
     pub mats: &'static [MatScroll],
     pub turns: Option<Turns>,
 }

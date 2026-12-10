@@ -71,11 +71,16 @@ pub const PARODY_DECIDE: &str = "ANM_xdt_de03";
 /// `m_ico_D`, `m_menu_D`, `m_window`, `m_back[0]` and `m_back[3]`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Panel {
+    #[serde(with = "piney_data::keyed::names_opt")]
     pub ico_d: [Option<&'static str>; 5],
+    #[serde(with = "piney_data::keyed::names_opt")]
     pub menu_d: [Option<&'static str>; 5],
-    pub window: &'static str,
-    pub back0: &'static str,
-    pub back3: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub window: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::name")]
+    pub back0: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::name")]
+    pub back3: piney_data::keyed::Name,
 }
 
 /// The dummies that move the icons and items aside for a panel.

@@ -8,7 +8,6 @@
 //! 15. The steps are in docs/engine/field-ui.md (the gate hack).
 
 use piney_data::keyed::Keyed;
-use std::rc::Rc;
 
 use piney_data::vu0;
 use piney_desktop::anm::Anm;

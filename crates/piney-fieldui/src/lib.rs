@@ -341,12 +341,7 @@ impl FieldUi {
     /// the menu tables.
     pub fn new(iso: &mut Iso, archive: &Arc<Archive>) -> piney_data::Result<FieldUi> {
         let volume = iso.volume()?;
-        let mut texts = Texts::read(volume)?;
-        let events = piney_event::official::events(iso)
-            .map_err(|e| piney_data::Error::Format(format!("the event scripts: {e}")))?;
-        texts.read_tutorial(&events).map_err(piney_data::Error::Format)?;
-        texts.hack.scene =
-            piney_desktop::assets::SceneFile::read(archive, menus::hack::HACK_FILE).ok();
+        let texts = Texts::of_disc(iso, archive)?;
         let fonts = piney_desktop::assets::read_fonts(volume, archive)?;
         let textures = Textures::read(archive, &texts);
         let mut ui = FieldUi::with(texts, textures, fonts);

@@ -47,7 +47,7 @@ impl SkyLayer {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum At {
     Origin,
-    Dummy(&'static str),
+    Dummy(#[serde(with = "piney_data::keyed::name")] piney_data::keyed::Name),
     Bob,
     Centre(Option<usize>),
 }
@@ -57,7 +57,7 @@ pub enum At {
 /// field type 6's aurora).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ClumpName {
-    Named(&'static str),
+    Named(#[serde(with = "piney_data::keyed::name")] piney_data::keyed::Name),
     Row(usize),
     Aurora,
 }
@@ -95,6 +95,7 @@ impl SkyClump {
 /// `DrawBG`'s clumps in its order.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SkyDef {
+    #[serde(with = "piney_data::keyed::wired")]
     pub clumps: &'static [SkyClump],
 }
 

@@ -105,6 +105,7 @@ struct Spec {
     gens: u32,
     row: u32,
     ffs: u32,
+    #[serde(with = "piney_data::keyed::wired")]
     ff: &'static [u32],
     dist_off: bool,
     tex: Option<i16>,

@@ -138,7 +138,8 @@ pub struct Base {
     pub msg: u32,
     /// The name's text where the base is a table's row (an enemy's, a
     /// gimmick's, an NPC's); the game keeps only `name`, its pointer.
-    pub label: Option<&'static str>,
+    #[serde(with = "piney_data::keyed::name_opt")]
+    pub label: Option<piney_data::keyed::Name>,
 }
 
 impl Base {
@@ -543,11 +544,14 @@ pub struct EnemyTable {
     /// `entry.anm`: its animation names (attacks 0-5, wait 6, walk 7, the
     /// flinches, dying, ...). A middle boss's row has none on the disc; the
     /// area's loading gives it its base form's ([`crate::tables::Tables`]).
+    #[serde(with = "piney_data::keyed::wired")]
     pub anm: Option<&'static [&'static str]>,
     /// `entry.clut`: the CLUT its model takes (empty for its own), and
     /// `entry.fileList.name`: the model's file.
-    pub clut: &'static str,
-    pub file: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub clut: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::name")]
+    pub file: piney_data::keyed::Name,
     pub think: ThinkParam,
     pub atc: [SkillParam; 2],
     pub mag: [i32; 2],

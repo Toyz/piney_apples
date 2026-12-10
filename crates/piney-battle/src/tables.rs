@@ -37,7 +37,7 @@ pub struct CharRow {
 }
 
 /// Every table the rules read.
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default)]
 pub struct Tables {
     /// The disc's volume, whose tables these are (and whose rules differ
     /// where the battle code changed after Infection).
@@ -77,6 +77,12 @@ pub struct Tables {
     pub area_items: [Vec<Vec<i32>>; 6],
     /// The party's chat lines (`ccAI::ChatMessage*`'s tables).
     pub chat: crate::party_chat::ChatTexts,
+}
+
+impl piney_data::keyed::OfVolume for Tables {
+    fn of_volume(v: Volume) -> Tables {
+        Tables::of(v)
+    }
 }
 
 impl Tables {

@@ -36,7 +36,7 @@ pub enum WaterFile {
     /// The town's own.
     Area,
     /// A file of its own (Mac Anu's `wat1`).
-    Own(&'static str),
+    Own(#[serde(with = "piney_data::keyed::name")] piney_data::keyed::Name),
 }
 
 /// What a town's water is made of and how its `Draw` steps it.
@@ -44,8 +44,10 @@ pub enum WaterFile {
 pub struct WaterDef {
     pub file: WaterFile,
     /// `wateranmname[0]` and the model water 0 draws.
-    pub anim: &'static str,
-    pub model: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub anim: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::name")]
+    pub model: piney_data::keyed::Name,
     /// `waterUVModifi2`'s reach.
     pub reach: F,
     /// Its root's place (`SetMatrix_PosRotZYX`, no turn).
@@ -54,6 +56,7 @@ pub struct WaterDef {
     /// Its scroll's static in the executable.
     pub slot: piney_desktop::ExeScroll,
     /// The waters `Draw` steps and draws, in its order.
+    #[serde(with = "piney_data::keyed::wired")]
     pub drawn: &'static [usize],
     /// The layer of waters 1 and 2 (water 0's is objLayer).
     pub layer: i16,

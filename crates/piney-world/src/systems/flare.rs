@@ -34,7 +34,7 @@ pub enum FlareDraw {
 /// row's, `DMY_<name>_<b + 1>point` (none past the table's `rows`).
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Sun {
-    Dummy(&'static str),
+    Dummy(#[serde(with = "piney_data::keyed::name")] piney_data::keyed::Name),
     Row { name: &'static str, rows: u32 },
 }
 
@@ -42,7 +42,8 @@ pub enum Sun {
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct FlareDef {
     pub sun: Sun,
-    pub file: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub file: piney_data::keyed::Name,
     pub draw: FlareDraw,
 }
 

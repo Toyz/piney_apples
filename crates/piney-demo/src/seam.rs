@@ -7,7 +7,6 @@
 use piney_data::archive::Archive;
 use piney_desktop::SaveState;
 use piney_desktop::anm::Ctx;
-use piney_desktop::card::{MemoryCard, PortState};
 use piney_desktop::dtmenu::{DtMenu, MenuCtx};
 use piney_desktop::kanji::{Fonts, Names};
 use piney_desktop::message::WindowTexture;

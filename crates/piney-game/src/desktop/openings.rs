@@ -204,7 +204,7 @@ fn check(iso: &Path, want: &Opening, what: &str) {
     let mut state = SaveState::fresh_with(&text);
     let events = piney_event::official::events(&mut disc).unwrap().to_vec();
     let story = std::sync::Arc::new(crate::story::Announcements::from_disc(&mut disc).unwrap());
-    let mut vm = boot_with(volume, events, story, &mut state);
+    let mut vm = boot_with(piney_event::vm::Library::new(volume, events), story, &mut state);
     let tables = NewGameTables::of(volume);
     match &want.loaded {
         None => {

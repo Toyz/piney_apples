@@ -127,6 +127,7 @@ pub struct BossRun {
     pub arena_clump: Vec<bool>,
     pub disc_next: bool,
     /// The body's objects its after-images hide this frame.
+    #[serde(with = "piney_data::keyed::wired")]
     pub dropped: Vec<&'static str>,
     /// Each part's `ccAnm` transparency (+0x88) as its last `ccBoss::Draw`
     /// copied it (the constructor's 1 before).
@@ -174,7 +175,8 @@ pub enum Image {
 pub enum Picture {
     Obj {
         eff: bool,
-        name: &'static str,
+        #[serde(with = "piney_data::keyed::name")]
+        name: piney_data::keyed::Name,
         world: glam::Mat4,
         alpha: f32,
         fog: Option<piney_draw::Fog>,

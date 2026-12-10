@@ -79,7 +79,7 @@ pub struct SpawnRow {
 
 /// The tables the entry control reads besides [`Tables`]: `gimmickTbl`
 /// and `ccEnemyListInfo`'s lists, the volume's (`battle`).
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 pub struct SpawnTables {
     pub volume: Volume,
     pub gimmicks: Vec<SpawnRow>,
@@ -105,7 +105,7 @@ impl SpawnTables {
 
 /// One of `ccEnemyListInfo`'s lists where the game keeps it: its rows
 /// (`num` of them) at `va`, then the words up to the next list.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 struct ListMem {
     va: u32,
     rows: &'static [i32],
@@ -117,9 +117,15 @@ struct ListMem {
 /// (`battle`'s `enemy_lists` and `enemy_list_ends`): each list's rows at
 /// its address, then its fill (the linker's 16-byte alignment, zeros on
 /// every disc) up to the next list, the last's up to `ccEnemyListInfo`.
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default)]
 pub struct EnemyLists {
     lists: Vec<[ListMem; 7]>,
+}
+
+impl piney_data::keyed::OfVolume for EnemyLists {
+    fn of_volume(v: Volume) -> EnemyLists {
+        EnemyLists::of(v)
+    }
 }
 
 impl EnemyLists {

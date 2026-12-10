@@ -32,10 +32,12 @@ const K4096: F = 0x4580_0000;
 /// place.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Glow {
-    pub eff: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub eff: piney_data::keyed::Name,
     pub at: [F; 3],
     pub colour: u32,
-    pub eff2: Option<&'static str>,
+    #[serde(with = "piney_data::keyed::name_opt")]
+    pub eff2: Option<piney_data::keyed::Name>,
 }
 
 pub const fn glow(eff: &'static str, at: [F; 3], colour: u32, eff2: Option<&'static str>) -> Glow {
@@ -45,8 +47,11 @@ pub const fn glow(eff: &'static str, at: [F; 3], colour: u32, eff2: Option<&'sta
 /// The type's glows for each dummy of the three searches.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct RoomLightsDef {
+    #[serde(with = "piney_data::keyed::wired")]
     pub m0: &'static [Glow],
+    #[serde(with = "piney_data::keyed::wired")]
     pub s0: &'static [Glow],
+    #[serde(with = "piney_data::keyed::wired")]
     pub altar: &'static [Glow],
 }
 
@@ -55,7 +60,8 @@ pub struct RoomLightsDef {
 /// light's place in the group, and the patterns the last `DrawEff` drew.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RoomLight {
-    pub eff: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub eff: piney_data::keyed::Name,
     pub pos: V4,
     pub pat: u16,
     pub eff2: Option<(&'static str, V4)>,

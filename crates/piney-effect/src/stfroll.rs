@@ -187,7 +187,8 @@ pub struct StfRoll {
     pub book_wait: i32,
     pub book_drawn: i32,
     /// +0x38's texture.
-    pub logo: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub logo: piney_data::keyed::Name,
     /// +0x48 the ring and the book.
     pub anms: [Anm; 2],
     /// +0x50 the camera's view, +0x60 its eye, +0x70 the ring's place,

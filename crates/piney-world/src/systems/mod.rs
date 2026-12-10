@@ -1108,6 +1108,7 @@ impl Systems {
     /// `steps` in order, into `frame` and `events`.
     pub fn run(
         &mut self,
+        #[serde(with = "piney_data::keyed::wired")]
         steps: &'static [Step],
         core: &mut AreaCore,
         carried: &mut Carried,
@@ -1123,6 +1124,7 @@ impl Systems {
     #[allow(clippy::too_many_arguments)]
     pub fn run_rand(
         &mut self,
+        #[serde(with = "piney_data::keyed::wired")]
         steps: &'static [Step],
         core: &mut AreaCore,
         carried: &mut Carried,

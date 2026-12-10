@@ -53,10 +53,13 @@ impl PassLayers {
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ModelsDef {
     /// `RT_MODELTABLE00`, `EA_MODELTABLE02` ..: its symbol.
-    pub table: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub table: piney_data::keyed::Name,
     pub layers: PassLayers,
     pub fog: Fog,
+    #[serde(with = "piney_data::keyed::wired")]
     pub without_fog: &'static [usize],
+    #[serde(with = "piney_data::keyed::wired")]
     pub ride: &'static [usize],
 }
 
@@ -246,9 +249,11 @@ impl MapSystem for StaticModels {
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ObjectsDef {
     /// `RT_OBJTABLE00`, `EA_OBJTABLE02` ..: its symbol.
-    pub table: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub table: piney_data::keyed::Name,
     pub anm_num: Option<usize>,
     pub layers: PassLayers,
+    #[serde(with = "piney_data::keyed::wired")]
     pub ride: &'static [usize],
 }
 

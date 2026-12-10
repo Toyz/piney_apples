@@ -123,7 +123,8 @@ pub enum Balloons {
 pub struct MinimapDef {
     /// The class's signs and the map's texture in the town's file.
     pub signs: SignTable,
-    pub tex: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub tex: piney_data::keyed::Name,
     /// stepw, steph: the constructor's (+0x88, +0x8c).
     pub step: (F, F),
     /// From Mutation on its own layers and the flag race's racers (all

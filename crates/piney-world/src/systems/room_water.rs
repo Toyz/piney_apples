@@ -30,7 +30,8 @@ const K4096: F = 0x4580_0000;
 /// The type's water animation (`waterAnmName[type]`).
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct RoomWaterDef {
-    pub anim: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub anim: piney_data::keyed::Name,
 }
 
 /// The water standing in the room built: the three anms, their root, water
@@ -39,7 +40,8 @@ pub struct RoomWaterDef {
 /// `ccAnm::SetUV`.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Water {
-    pub name: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub name: piney_data::keyed::Name,
     pub plays: [Play; 3],
     pub root: [V4; 4],
     pub water0: Option<WaterZero>,

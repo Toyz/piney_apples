@@ -156,6 +156,7 @@ pub struct Merchant {
     /// +0x1fc `anmOld`.
     pub anm_old: i32,
     /// +0x204 `anmTbl`.
+    #[serde(with = "piney_data::keyed::names")]
     pub anm_tbl: [&'static str; 3],
     /// +0x208 `transrate`: what `main` sets the transparency to (1).
     pub transrate: F,

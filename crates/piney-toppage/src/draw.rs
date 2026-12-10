@@ -38,7 +38,8 @@ pub fn active_view() -> LayerView {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Anim {
     pub anm: Anm,
-    pub label: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub label: piney_data::keyed::Name,
 }
 
 impl Anim {
@@ -84,7 +85,8 @@ impl Anim {
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Text {
     pub k: Kanji,
-    pub label: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub label: piney_data::keyed::Name,
 }
 
 impl Text {

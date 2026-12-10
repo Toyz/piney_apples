@@ -12,13 +12,31 @@ use crate::mode::Event;
 
 /// A PSS movie as `ccDecodeMpeg` plays it: each picture shown for two
 /// frames, the sound started with the first; OK, cancel or START stops it
-/// once twelve pictures are decoded.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+/// once twelve pictures are decoded. A state on disk does not hold one
+/// yet: the decoder's reference pictures and the PSS bytes ahead would be
+/// written whole.
+#[derive(Clone)]
 pub struct Playing {
     movie: Movie,
     /// The picture on screen, and the frames it has been up.
     frame: Frame,
     shown: u32,
+}
+
+impl piney_data::keyed::Unwritten for Playing {
+    const WHY: &'static str = "a movie is playing";
+}
+
+impl serde::Serialize for Playing {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        piney_data::keyed::unwritten::serialize(self, s)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Playing {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        piney_data::keyed::unwritten::deserialize(d)
+    }
 }
 
 /// How a frame of a movie went.

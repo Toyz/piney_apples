@@ -169,7 +169,8 @@ pub trait GhoCam {
 pub struct GhoAnim {
     /// `x<name>.ccs` and its name (`ccGateHackOutCcsName`).
     pub file: Option<Keyed<SceneFile>>,
-    pub name: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub name: piney_data::keyed::Name,
     /// The `ccAnm` while it exists.
     pub cam: Option<Anm>,
 }

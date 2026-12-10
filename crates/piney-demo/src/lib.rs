@@ -22,19 +22,16 @@ pub mod pause;
 pub mod seam;
 
 use piney_data::keyed::Keyed;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
-use piney_data::ccs::Ccs;
 use piney_data::exe::Overlay;
 use piney_data::iso::Iso;
 use piney_data::save::{SaveData, offset};
 use piney_desktop::anm::Ctx;
 use piney_desktop::assets::SceneFile;
-use piney_desktop::kanji::Fonts;
 use piney_desktop::view::View;
-use piney_draw::{Frame, Rgba};
+use piney_draw::Frame;
 use piney_input::Pad;
 
 use piney_desktop::SaveState;
@@ -91,7 +88,11 @@ pub enum Request {
     /// the next step unless the runtime calls [`Demo::movie_skipped`] (the
     /// game's player stops on ok, cancel or START once 11 frames have been
     /// decoded, and returns -1).
-    Movie { path: &'static str, audio: bool },
+    Movie {
+        #[serde(with = "piney_data::keyed::name")]
+        path: piney_data::keyed::Name,
+        audio: bool,
+    },
     /// `ccThExecuteStream` / `ccRequestLoadStream(num)`: an in-engine
     /// stream (the title's intro, `streamTbl[num]`), played before the next
     /// step. `frames` is the frame `PlayOpeningStream` counts it to.

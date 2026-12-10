@@ -8,7 +8,6 @@
 //! volume's save. See docs/engine/title.md ("ccOpening_Control").
 
 use piney_data::keyed::Keyed;
-use std::rc::Rc;
 
 use glam::Vec3;
 use piney_data::vu0;
@@ -175,16 +174,25 @@ pub struct Opening {
     pub transp_ico: f32,
     pub transp_win: f32,
     /// +0x02c .. +0x0a4: the name arrays.
+    #[serde(with = "piney_data::keyed::names_opt")]
     pub ico_d: [Option<&'static str>; 5],
+    #[serde(with = "piney_data::keyed::names_opt")]
     pub ico: [Option<&'static str>; 5],
+    #[serde(with = "piney_data::keyed::names_opt")]
     pub menu_d: [Option<&'static str>; 5],
+    #[serde(with = "piney_data::keyed::names_opt")]
     pub menu: [Option<&'static str>; 5],
+    #[serde(with = "piney_data::keyed::names_opt")]
     pub menu_sel: [Option<&'static str>; 5],
+    #[serde(with = "piney_data::keyed::names")]
     pub back: [&'static str; 4],
-    pub window: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub window: piney_data::keyed::Name,
     /// +0x0b8 `m_coord`, +0x0cc `m_APP_coord`: the dummy objects (names)
     /// `GetSubstAdrsF` found in `m_A_ICO_D[i]` and `m_A_APP_D[i]`.
+    #[serde(with = "piney_data::keyed::names_opt")]
     pub coord: [Option<&'static str>; 5],
+    #[serde(with = "piney_data::keyed::names_opt")]
     pub app_coord: [Option<&'static str>; 5],
     /// +0x0e0 `m_ico_Dvec`, +0x130 `m_app_Dvec`: their positions.
     pub ico_dvec: [Vec3; 5],

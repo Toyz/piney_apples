@@ -17,21 +17,51 @@ use std::sync::Arc;
 use crate::host::{CharRef, Host};
 use crate::ir::{Event, MAX_BLOCKS, Message, Script, Tag};
 use crate::state::{CLOSED, DONE, ScriptSave};
+use piney_data::keyed::{Disc, OwnKey, Source};
 use piney_data::volume::Volume;
 
 /// Scripts and message tables by event number (0-499), and the volume
-/// they are (`volumeNum`, which the scripts and the task test).
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+/// they are (`volumeNum`, which the scripts and the task test). Disc data:
+/// a state writes its [`LibraryKey`] and a load reads the scripts again.
+#[derive(Clone, Debug)]
 pub struct Library {
+    key: LibraryKey,
     events: Vec<Option<Event>>,
     pub volume: Volume,
+}
+
+/// Where a [`Library`]'s scripts came from.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum LibraryKey {
+    /// The disc's scripts with the port's additions ([`Library::of_disc`]).
+    Disc(Volume),
+    /// Scripts a caller gave ([`Library::new`]): a check's or a tool's,
+    /// which a state cannot read again.
+    Given(Volume),
+}
+
+impl Disc for Library {
+    type Key = LibraryKey;
+
+    fn build(key: &LibraryKey, from: &Source<'_>) -> piney_data::Result<Self> {
+        match *key {
+            LibraryKey::Disc(_) => Library::of_disc(&mut from.open_disc()?),
+            LibraryKey::Given(v) => Err(piney_data::Error::NotFound(format!("{v}'s event scripts as given"))),
+        }
+    }
+}
+
+impl OwnKey for Library {
+    fn own_key(&self) -> &LibraryKey {
+        &self.key
+    }
 }
 
 pub const EVENTS: usize = 500;
 
 impl Library {
     pub fn new(volume: Volume, events: impl IntoIterator<Item = Event>) -> Self {
-        let mut lib = Library { events: vec![None; EVENTS], volume };
+        let mut lib = Library { key: LibraryKey::Given(volume), events: vec![None; EVENTS], volume };
         for e in events {
             if let Some(slot) = lib.events.get_mut(e.number as usize) {
                 *slot = Some(e);
@@ -39,6 +69,16 @@ impl Library {
         }
         lib
     }
+    /// The disc's scripts ([`crate::official::events`]) with the port's
+    /// additions ([`crate::extras`]: Helba's mail), as the boot reads them.
+    pub fn of_disc(iso: &mut piney_data::iso::Iso) -> piney_data::Result<Library> {
+        let volume = iso.volume()?;
+        let events = crate::official::events(iso).map_err(|e| piney_data::Error::Format(e.to_string()));
+        let mut events = events?.to_vec();
+        crate::extras::apply(&mut events, volume);
+        Ok(Library { key: LibraryKey::Disc(volume), ..Library::new(volume, events) })
+    }
+
     pub fn event(&self, n: i32) -> Option<&Event> {
         usize::try_from(n).ok().and_then(|i| self.events.get(i)).and_then(|e| e.as_ref())
     }
@@ -327,7 +367,8 @@ pub fn is_town_npc(e: &[i16; 4]) -> bool {
 pub struct Fault {
     pub event: i32,
     pub block: i32,
-    pub what: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub what: piney_data::keyed::Name,
 }
 
 /// A trace line, for comparing the scheduler with the game.
@@ -399,6 +440,7 @@ pub(crate) enum Step {
 /// The interpreter.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Vm {
+    #[serde(with = "piney_data::keyed::by_key_arc")]
     lib: Arc<Library>,
     pub mng: EventMng,
     task: Task,

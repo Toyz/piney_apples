@@ -78,6 +78,7 @@ pub struct Tables {
     /// `ctw2` four more).
     pub anm_tbls: Vec<Vec<String>>,
     /// `rtpcChatTbl[4]`: what a PC says passing Kite.
+    #[serde(with = "piney_data::keyed::names")]
     pub chat: [&'static str; 4],
     /// `rtpcChatMesShop[6][4]`: leaving a shop, by shop.
     pub chat_shop: [[&'static str; 4]; 6],
@@ -223,7 +224,7 @@ pub fn get_dist3d(volume: Volume, a: V4, b: V4) -> F {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PcEvent {
     /// `ccChatMsg::OpenChat(ccChat, pc, text)`: a chat bubble over it.
-    Chat(&'static str),
+    Chat(#[serde(with = "piney_data::keyed::name")] piney_data::keyed::Name),
     /// `effTransfer(pc)`: the gate's transfer effect.
     Transfer,
     /// `rtpcCheckNote` (gcmn 0x00509160) on a step note (1 or 2):

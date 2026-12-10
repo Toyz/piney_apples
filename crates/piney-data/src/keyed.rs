@@ -592,6 +592,227 @@ pub mod name_opt {
     }
 }
 
+/// [`name`] for an array of names.
+pub mod names {
+    use super::*;
+
+    pub fn serialize<S: Serializer, const N: usize>(v: &[Name; N], s: S) -> std::result::Result<S::Ok, S::Error> {
+        v.as_slice().serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>, const N: usize>(d: D) -> std::result::Result<[Name; N], D::Error> {
+        let read: Vec<String> = Vec::deserialize(d)?;
+        let kept: std::result::Result<Vec<Name>, String> = read.into_iter().map(intern).collect();
+        let kept = kept.map_err(|e| D::Error::custom(wrong(e)))?;
+        kept.try_into().map_err(|v: Vec<Name>| D::Error::invalid_length(v.len(), &"the array's names"))
+    }
+}
+
+/// [`name_opt`] for an array of names that may be absent.
+pub mod names_opt {
+    use super::*;
+
+    pub fn serialize<S: Serializer, const N: usize>(
+        v: &[Option<Name>; N],
+        s: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        v.as_slice().serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>, const N: usize>(
+        d: D,
+    ) -> std::result::Result<[Option<Name>; N], D::Error> {
+        let read: Vec<Option<String>> = Vec::deserialize(d)?;
+        let kept: std::result::Result<Vec<Option<Name>>, String> =
+            read.into_iter().map(|n| n.map(intern).transpose()).collect();
+        let kept = kept.map_err(|e| D::Error::custom(wrong(e)))?;
+        kept.try_into().map_err(|v: Vec<Option<Name>>| D::Error::invalid_length(v.len(), &"the array's names"))
+    }
+}
+
+/// A `'static` value a state writes by what it holds and reads back as a
+/// `'static` one again: a name, a list of names, a def's list of steps.
+/// Each list read is kept once a run, as [`name`] keeps names.
+pub trait Wired: Sized + 'static {
+    type Wire: Serialize + DeserializeOwned;
+
+    fn wire(&self) -> Self::Wire;
+    fn unwire(wire: Self::Wire) -> std::result::Result<Self, String>;
+}
+
+impl Wired for Name {
+    type Wire = String;
+
+    fn wire(&self) -> String {
+        self.to_string()
+    }
+
+    fn unwire(wire: String) -> std::result::Result<Name, String> {
+        intern(wire)
+    }
+}
+
+impl<T: Wired> Wired for Option<T> {
+    type Wire = Option<T::Wire>;
+
+    fn wire(&self) -> Self::Wire {
+        self.as_ref().map(T::wire)
+    }
+
+    fn unwire(wire: Self::Wire) -> std::result::Result<Self, String> {
+        wire.map(T::unwire).transpose()
+    }
+}
+
+impl<T: Wired> Wired for Vec<T> {
+    type Wire = Vec<T::Wire>;
+
+    fn wire(&self) -> Self::Wire {
+        self.iter().map(T::wire).collect()
+    }
+
+    fn unwire(wire: Self::Wire) -> std::result::Result<Self, String> {
+        wire.into_iter().map(T::unwire).collect()
+    }
+}
+
+impl<T: Wired + PartialEq + Send + Sync> Wired for &'static [T] {
+    type Wire = Vec<T::Wire>;
+
+    fn wire(&self) -> Self::Wire {
+        self.iter().map(T::wire).collect()
+    }
+
+    fn unwire(wire: Self::Wire) -> std::result::Result<Self, String> {
+        intern_slice(Vec::<T>::unwire(wire)?)
+    }
+}
+
+impl<T: Wired, const N: usize> Wired for [T; N] {
+    type Wire = Vec<T::Wire>;
+
+    fn wire(&self) -> Self::Wire {
+        self.iter().map(T::wire).collect()
+    }
+
+    fn unwire(wire: Self::Wire) -> std::result::Result<Self, String> {
+        let v = Vec::<T>::unwire(wire)?;
+        v.try_into().map_err(|v: Vec<T>| format!("{} items for {N}", v.len()))
+    }
+}
+
+impl<A: Wired, B: Wired> Wired for (A, B) {
+    type Wire = (A::Wire, B::Wire);
+
+    fn wire(&self) -> Self::Wire {
+        (self.0.wire(), self.1.wire())
+    }
+
+    fn unwire(wire: Self::Wire) -> std::result::Result<Self, String> {
+        Ok((A::unwire(wire.0)?, B::unwire(wire.1)?))
+    }
+}
+
+impl<A: Wired, B: Wired, C: Wired> Wired for (A, B, C) {
+    type Wire = (A::Wire, B::Wire, C::Wire);
+
+    fn wire(&self) -> Self::Wire {
+        (self.0.wire(), self.1.wire(), self.2.wire())
+    }
+
+    fn unwire(wire: Self::Wire) -> std::result::Result<Self, String> {
+        Ok((A::unwire(wire.0)?, B::unwire(wire.1)?, C::unwire(wire.2)?))
+    }
+}
+
+/// A plain value as [`Wired`]: written as itself.
+#[macro_export]
+macro_rules! wired_plain {
+    ($($t:ty),*) => {$(
+        impl $crate::keyed::Wired for $t {
+            type Wire = $t;
+
+            fn wire(&self) -> $t {
+                self.clone()
+            }
+
+            fn unwire(wire: $t) -> std::result::Result<$t, String> {
+                Ok(wire)
+            }
+        }
+    )*};
+}
+
+wired_plain!(bool, i16, i32, u8, u16, u32, f32, String, glam::Vec3, glam::Vec4);
+
+/// The lists a state has read back, each kept once for the run.
+static SLICES: std::sync::Mutex<Vec<&'static (dyn Any + Send + Sync)>> = std::sync::Mutex::new(Vec::new());
+
+/// The longest list a state holds.
+const SLICE_MAX: usize = 4096;
+
+fn intern_slice<T: PartialEq + Send + Sync + 'static>(v: Vec<T>) -> std::result::Result<&'static [T], String> {
+    if v.len() > SLICE_MAX {
+        return Err(format!("a list of {} items", v.len()));
+    }
+    let mut kept = SLICES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let found = kept.iter().find_map(|k| k.downcast_ref::<&'static [T]>().filter(|s| ***s == *v));
+    if let Some(&s) = found {
+        return Ok(s);
+    }
+    let s: &'static [T] = Box::leak(v.into_boxed_slice());
+    kept.push(Box::leak(Box::new(s)));
+    Ok(s)
+}
+
+/// `#[serde(with = "piney_data::keyed::wired")]` on a [`Wired`] value.
+pub mod wired {
+    use super::*;
+
+    pub fn serialize<T: Wired, S: Serializer>(v: &T, s: S) -> std::result::Result<S::Ok, S::Error> {
+        v.wire().serialize(s)
+    }
+
+    pub fn deserialize<'de, T: Wired, D: Deserializer<'de>>(d: D) -> std::result::Result<T, D::Error> {
+        T::unwire(T::Wire::deserialize(d)?).map_err(|e| D::Error::custom(wrong(e)))
+    }
+}
+
+/// Disc data a holder keeps by value that is its volume's alone (a table
+/// set built by `of(volume)` and never changed): written as nothing and
+/// built again for the state's volume.
+pub trait OfVolume: Sized {
+    fn of_volume(v: Volume) -> Self;
+}
+
+/// `#[serde(with = "piney_data::keyed::of_volume")]` on an [`OfVolume`].
+pub mod of_volume {
+    use super::*;
+
+    pub fn serialize<T: OfVolume, S: Serializer>(_: &T, s: S) -> std::result::Result<S::Ok, S::Error> {
+        s.serialize_unit()
+    }
+
+    pub fn deserialize<'de, T: OfVolume, D: Deserializer<'de>>(d: D) -> std::result::Result<T, D::Error> {
+        <()>::deserialize(d)?;
+        let v = volume().ok_or_else(|| D::Error::custom(wrong("a volume's tables read outside a state".into())))?;
+        Ok(T::of_volume(v))
+    }
+}
+
+/// [`by_key`] for an `Arc` of the kind, as one holder keeps it.
+pub mod by_key_arc {
+    use super::*;
+
+    pub fn serialize<T: OwnKey, S: Serializer>(v: &Arc<T>, s: S) -> std::result::Result<S::Ok, S::Error> {
+        by_key::serialize(&**v, s)
+    }
+
+    pub fn deserialize<'de, T: OwnKey, D: Deserializer<'de>>(d: D) -> std::result::Result<Arc<T>, D::Error> {
+        by_key::deserialize(d).map(Arc::new)
+    }
+}
+
 /// `#[serde(with = "piney_data::keyed::archive")]` on the disc's archive:
 /// nothing is written, and a load holds the archive it reads against.
 pub mod archive {

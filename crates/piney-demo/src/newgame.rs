@@ -150,6 +150,7 @@ mod spc_param {
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct NewGameTables {
     pub volume: Volume,
+    #[serde(with = "piney_data::keyed::fixed")]
     pub t: &'static NewGame,
 }
 

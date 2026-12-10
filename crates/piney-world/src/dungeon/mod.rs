@@ -106,7 +106,8 @@ pub struct Slot {
     pub rotate: F,
     /// The Anime chunk `SetRoom` plays: `roomobj[r]` of the row, or the
     /// statue room's (`symroom[type]`); None when the room has no model.
-    pub model: Option<&'static str>,
+    #[serde(with = "piney_data::keyed::name_opt")]
+    pub model: Option<piney_data::keyed::Name>,
     /// Built by `MakeRoom` (a slot the floor's rooms never reach is not).
     pub made: bool,
     /// `minimap[f][i].size`: the room's size (0-2), as the map scans it.
@@ -194,7 +195,8 @@ pub struct RoomFile {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Rooms {
     pub file: Keyed<SceneFile>,
-    pub name: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub name: piney_data::keyed::Name,
     pub obj_models: HashMap<u32, Vec<u32>>,
     pub hit_models: HashMap<u32, Vec<HitModel>>,
     pub spccs: Option<RoomFile>,
@@ -2261,6 +2263,7 @@ impl DungeonArea {
     /// the room under the player ([`DungeonArea::draw`] runs the def's).
     pub fn run(
         &mut self,
+        #[serde(with = "piney_data::keyed::wired")]
         steps: &'static [crate::systems::Step],
         view: &MapView,
         here: Option<usize>,

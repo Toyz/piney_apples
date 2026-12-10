@@ -25,6 +25,7 @@ const STEP: F = 0x3b44_9ba6;
 /// (`<prefix><bg + 1><suffix>`) and the layers the clumps draw on.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct LakeSkyDef {
+    #[serde(with = "piney_data::keyed::wired")]
     pub clumps: &'static [&'static str],
     pub material: (&'static str, &'static str),
     pub layers: [i16; 5],

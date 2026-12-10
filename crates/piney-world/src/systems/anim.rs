@@ -17,8 +17,10 @@ use crate::ee::V4;
 /// fog.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct AnimDef {
-    pub anim: &'static str,
-    pub file: Option<&'static str>,
+    #[serde(with = "piney_data::keyed::name")]
+    pub anim: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::name_opt")]
+    pub file: Option<piney_data::keyed::Name>,
     pub pos: V4,
     pub rot: V4,
     pub layer: i16,

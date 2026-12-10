@@ -409,7 +409,8 @@ pub struct Dead {
 /// long numbers 161-167 and 175-203 read xeffect; the rest particle.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct RingModel {
-    pub file: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub file: piney_data::keyed::Name,
     pub clump: String,
     /// (the CLUT replaced, the CLUT drawn).
     pub clut: Option<(String, String)>,

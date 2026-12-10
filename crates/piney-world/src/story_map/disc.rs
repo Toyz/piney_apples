@@ -105,9 +105,12 @@ const BODY_ANIM: &str = "ANM_se4_7_1a";
 /// it starts back in the field it left (`fieldPrev`): its run's end.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Path {
-    pub anim: &'static str,
-    pub dummy: &'static str,
+    #[serde(with = "piney_data::keyed::name")]
+    pub anim: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::name")]
+    pub dummy: piney_data::keyed::Name,
     pub cnt: i32,
+    #[serde(with = "piney_data::keyed::wired")]
     pub stops: &'static [u32],
     pub back_at: Option<u32>,
 }
