@@ -120,25 +120,31 @@ impl ExeStatics {
         }
     }
 
-    /// `k`'s first-use flag, for the scroll that has one (the disc's).
-    pub fn used(&self, k: ExeScroll) -> Option<bool> {
-        (k == ExeScroll::DiscBg).then_some(self.disc_bg_used)
+    /// `k`'s statics to step: its lanes, the first-use flag of the scroll
+    /// that has one (the disc's) and the turns of the one that has them
+    /// (the field's sky).
+    pub fn scroll_mut(&mut self, k: ExeScroll) -> ScrollMut<'_> {
+        match k {
+            ExeScroll::DiscBg => ScrollMut {
+                lanes: std::slice::from_mut(&mut self.disc_bg),
+                used: Some(&mut self.disc_bg_used),
+                turns: None,
+            },
+            ExeScroll::WorldBg => ScrollMut {
+                lanes: std::slice::from_mut(&mut self.world_bg),
+                used: None,
+                turns: Some(&mut self.world_bg_turn),
+            },
+            k => ScrollMut { lanes: self.lanes_mut(k), used: None, turns: None },
+        }
     }
+}
 
-    /// `k`'s turns, for the scroll that has them (the field's sky).
-    pub fn turns(&self, k: ExeScroll) -> Option<[u32; 2]> {
-        (k == ExeScroll::WorldBg).then_some(self.world_bg_turn)
-    }
-
-    /// [`ExeStatics::used`], to set.
-    pub fn used_mut(&mut self, k: ExeScroll) -> Option<&mut bool> {
-        (k == ExeScroll::DiscBg).then_some(&mut self.disc_bg_used)
-    }
-
-    /// [`ExeStatics::turns`], to step.
-    pub fn turns_mut(&mut self, k: ExeScroll) -> Option<&mut [u32; 2]> {
-        (k == ExeScroll::WorldBg).then_some(&mut self.world_bg_turn)
-    }
+/// One scroll's statics as [`ExeStatics::scroll_mut`] lends them.
+pub struct ScrollMut<'a> {
+    pub lanes: &'a mut [u32],
+    pub used: Option<&'a mut bool>,
+    pub turns: Option<&'a mut [u32; 2]>,
 }
 
 /// `WORLD`'s ambient drawing's statics, which outlive every field:
@@ -179,6 +185,14 @@ pub struct SteamStatics {
     pub sleep: i32,
     pub step: u32,
     pub num: i32,
+}
+
+impl SteamStatics {
+    /// `DrawSteam(0)` (INF gcmn 0x005ad664-0x005ad678): asleep 0, `step`
+    /// 0.5, no burst under way; `life` stays.
+    pub fn draw_steam_0(&mut self) {
+        (self.sleep, self.step, self.num) = (0, 0x3f00_0000, 0);
+    }
 }
 
 /// TOBJ's cloth scrolls `u`, `v` (0x00378da0, 0x00378da8), and what the

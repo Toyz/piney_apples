@@ -359,6 +359,8 @@ fn main() {
 #[derive(Default)]
 struct Props {
     towns: [Option<piney_world::town::Town>; 2],
+    /// What each town's steps carry (its water's scroll), from power-on.
+    kept: [Option<Box<piney_desktop::SaveState>>; 2],
     gate: Option<piney_world::event::gate::Gate>,
 }
 
@@ -384,12 +386,13 @@ fn props_command(
     }
     match cmd {
         "town" => {
+            let mut kept =
+                props.kept[n(1) as usize].take().unwrap_or_else(|| Box::new(piney_desktop::SaveState::fresh()));
             let t = town(props, archive, volume, n(1));
             let eye = piney_world::camera::Cam { pos: [n(2), n(3), n(4), ee::ONE], ..Default::default() };
             let cams = piney_world::camera::CamList::new(volume, eye);
             // Mac Anu draws nothing from fieldrand.
-            let mut rng = piney_data::dungeon::Rng::POWER_ON;
-            let carried = &mut piney_world::systems::Carried { field_rand: &mut rng };
+            let carried = &mut piney_world::systems::Carried::of(&mut kept);
             t.step(&piney_world::systems::MapView::new(&cams, &piney_world::systems::NO_SCREEN), carried);
             let s = t.systems();
             let (sky, water) = (s.get::<Sky>().unwrap(), s.get::<Water>().unwrap());
@@ -423,6 +426,7 @@ fn props_command(
                 bg,
                 out.join(", ")
             );
+            props.kept[n(1) as usize] = Some(kept);
         }
         "townobj" => {
             let t = town(props, archive, volume, n(1));
@@ -433,6 +437,7 @@ fn props_command(
         }
         "townreset" => {
             props.towns = [None, None];
+            props.kept = [None, None];
             println!("{{}}");
         }
         "gate" => {

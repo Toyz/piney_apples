@@ -272,8 +272,8 @@ mod tests {
         let Some(mut t) = town() else { return };
         let before = t.systems().get::<Glows>().unwrap().glows;
         let cams = crate::camera::CamList::default();
-        let mut rng = piney_data::dungeon::Rng::POWER_ON;
-        t.step(&MapView::new(&cams, &crate::systems::NO_SCREEN), &mut crate::systems::Carried { field_rand: &mut rng });
+        let mut state = piney_desktop::SaveState::fresh();
+        t.step(&MapView::new(&cams, &crate::systems::NO_SCREEN), &mut crate::systems::Carried::of(&mut state));
         assert_eq!(t.frame()[0], Drawn::Piece(Kind::Sky, Piece::Clump(0)));
         assert!(t.frame().contains(&Drawn::Map));
         let glows = t.frame().iter().filter(|d| matches!(d, Drawn::Piece(Kind::Glows, _))).count();

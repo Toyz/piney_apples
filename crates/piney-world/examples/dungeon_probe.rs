@@ -195,6 +195,7 @@ fn main() {
     let volume = iso.volume().unwrap();
     let mut d: Option<DungeonArea> = None;
     let mut rng = piney_data::dungeon::Rng::POWER_ON;
+    let mut kept = piney_desktop::SaveState::fresh();
     let mut scene = Scene::init(volume);
     let (data, body) = (kite_run::data(&mut iso), kite_run::body(&archive));
     // Kite and the camera in the dungeon.
@@ -244,6 +245,7 @@ fn main() {
                 scene.floor = 0;
                 scene.block = 0;
                 scene.server = n(11) as i32;
+                kept = piney_desktop::SaveState::fresh();
                 match DungeonArea::new_banned(&archive, volume, &wm, &scene, piney_world::dungeon::NO_BANS, &mut rng) {
                     Ok(a) => {
                         let floors: Vec<String> = a
@@ -333,7 +335,12 @@ fn main() {
                 let a = d.as_mut().unwrap();
                 let frames: Vec<String> = (0..n(1))
                     .map(|_| {
-                        a.run(LEAF_EFF, &MapView::new(&still, &NO_SCREEN), None, &mut Carried { field_rand: &mut rng });
+                        a.run(
+                            LEAF_EFF,
+                            &MapView::new(&still, &NO_SCREEN),
+                            None,
+                            &mut Carried::with_rng(&mut rng, &mut kept),
+                        );
                         let l = a.systems().get::<Leaves>();
                         let ms: Vec<String> = l.map_or(&[][..], |l| &l.matrices).iter().map(mat).collect();
                         let r = rng;
@@ -368,13 +375,13 @@ fn main() {
                             DRAW_EFF,
                             &MapView { player, ..MapView::new(&still, &NO_SCREEN) },
                             None,
-                            &mut Carried { field_rand: &mut rng },
+                            &mut Carried::with_rng(&mut rng, &mut kept),
                         ),
                         None => a.run(
                             &DRAW_EFF[..2],
                             &MapView::new(&still, &NO_SCREEN),
                             None,
-                            &mut Carried { field_rand: &mut rng },
+                            &mut Carried::with_rng(&mut rng, &mut kept),
                         ),
                     }
                     let rows = std::collections::HashMap::new();
@@ -407,7 +414,12 @@ fn main() {
                 let here = Some(n(1) as usize);
                 let frames: Vec<String> = (0..n(2))
                     .map(|_| {
-                        a.run(DRAW_BG, &MapView::new(&still, &NO_SCREEN), here, &mut Carried { field_rand: &mut rng });
+                        a.run(
+                            DRAW_BG,
+                            &MapView::new(&still, &NO_SCREEN),
+                            here,
+                            &mut Carried::with_rng(&mut rng, &mut kept),
+                        );
                         let sky = a.systems().get::<LakeSky>();
                         let v = sky.filter(|s| s.material.is_some()).map_or(-1, |s| i64::from(s.shown));
                         let m = sky

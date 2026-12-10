@@ -13,7 +13,7 @@ use std::rc::Rc;
 use glam::Mat4;
 use piney_data::Result;
 
-use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx, Taken, TakenMut};
+use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx};
 use crate::draw::Fogging;
 use crate::dungeon::Rooms;
 use crate::ee::{self, F, ONE};
@@ -31,15 +31,15 @@ pub struct LakeSkyDef {
 }
 
 /// The clumps' models (each its nodes' models in the file), the scrolled
-/// material and its Material chunk's cropV, the scroll, and what the last
-/// frame drew: the V it wrote, the room's centre and size.
+/// material and its Material chunk's cropV, and what the last frame drew:
+/// the V it wrote, the room's centre and size. The scroll is the
+/// executable's (`ExeStatics::dungeon_lake`).
 #[derive(Clone)]
 pub struct LakeSky {
     def: &'static LakeSkyDef,
     rooms: Rc<Rooms>,
     pub clumps: Vec<Vec<u32>>,
     pub material: Option<(u32, u16)>,
-    pub v: F,
     pub shown: u16,
     pub world: Option<Mat4>,
 }
@@ -63,7 +63,7 @@ impl LakeSky {
             let mat = format!("{prefix}{}{suffix}", bg + 1);
             material = file.ccs.find_object(&mat).map(|o| (o, file.scene.materials.get(&o).map_or(0, |m| m.crop_v)));
         }
-        Ok(LakeSky { def, rooms, clumps, material, v: 0, shown: 0, world: None })
+        Ok(LakeSky { def, rooms, clumps, material, shown: 0, world: None })
     }
 }
 
@@ -77,11 +77,12 @@ impl MapSystem for LakeSky {
             return;
         }
         if let Some((_, crop_v)) = self.material {
-            self.shown = (ee::to_int(ee::mul(self.v, 0x4580_0000)) as i16).wrapping_sub(crop_v as i16) as u16;
+            let v = &mut cx.carried.statics.dungeon_lake;
+            self.shown = (ee::to_int(ee::mul(*v, 0x4580_0000)) as i16).wrapping_sub(crop_v as i16) as u16;
             if hook == Hook::Draw {
-                self.v = ee::add(self.v, STEP);
-                if !ee::le(self.v, ONE) {
-                    self.v = ee::sub(self.v, ONE);
+                *v = ee::add(*v, STEP);
+                if !ee::le(*v, ONE) {
+                    *v = ee::sub(*v, ONE);
                 }
             }
         }
@@ -117,13 +118,5 @@ impl MapSystem for LakeSky {
             fog: Fogging::None,
             alpha: 1.0,
         })
-    }
-
-    fn take(&mut self, c: &Taken) {
-        self.v = c.statics.dungeon_lake;
-    }
-
-    fn put(&self, c: &mut TakenMut) {
-        c.statics.dungeon_lake = self.v;
     }
 }

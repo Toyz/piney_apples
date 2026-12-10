@@ -679,3 +679,36 @@ fn a_dungeons_gimmicks_draw_from_fieldrand() {
     let after = world.state().main.field_rand;
     assert!(after.count > before.count, "the gimmicks drew nothing from fieldrand ({before:?})");
 }
+
+/// `WORLD::Init` calls `DrawSteam(0)` for a type 0 field (gcmn
+/// 0x005a6868-0x005a6884: asleep 0, `step` 0.5, `num` 0), and only a new
+/// `WORLD` runs `Init`: `GO(1)` goes on with the one `Quit` kept without it
+/// (INF main 0x001a0700), so the steam's counters, the function's statics,
+/// go on from where they stood. The port had reset them at every set-up.
+#[test]
+fn a_kept_fields_steam_goes_on() {
+    use piney_desktop::SteamStatics;
+    use piney_world::area::{Scene, WorldMan};
+    let Some((mut iso, archive)) = disc() else { return };
+    let save = new_game(&mut iso);
+    let world = World::log_in(&mut iso, archive.clone(), save).unwrap();
+    let mut carry = world.leave();
+    carry.world_man =
+        WorldMan { field_seed: 0x1234_5677, field_type: 0, ground: 1, object: 1, hack: 2, ..WorldMan::default() };
+    let mut scene = Scene::init(piney_data::volume::Volume::Inf);
+    (scene.area, scene.field) = (1, 0);
+    carry.scene = scene;
+    let steam = SteamStatics { life: 20, sleep: 7, step: 0, num: 3 };
+    carry.state.main.ambient.steam = steam;
+    let enter = |iso: &mut Iso, carry| {
+        World::enter(iso, archive.clone(), carry, piney_world::Arrival::default()).map_err(|(e, _)| e).unwrap()
+    };
+    let world = enter(&mut iso, carry);
+    let made = SteamStatics { sleep: 0, step: 0x3f00_0000, num: 0, ..steam };
+    assert_eq!(world.state().main.ambient.steam, made, "a new WORLD's Init");
+    let mut carry = world.leave();
+    assert!(carry.maps.field.is_some(), "Quit keeps the WORLD for a field");
+    carry.state.main.ambient.steam = steam;
+    let world = enter(&mut iso, carry);
+    assert_eq!(world.state().main.ambient.steam, steam, "the kept WORLD has no Init");
+}

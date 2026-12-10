@@ -108,6 +108,7 @@ fn main() {
     let archive = Arc::new(Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let mut town: Option<Town> = None;
     let mut rng = Rng::POWER_ON;
+    let mut kept = piney_desktop::SaveState::fresh();
     let mut waters: [Option<piney_world::town::WaterZero>; 2] = [None, None];
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
@@ -119,6 +120,7 @@ fn main() {
             Some("new") => {
                 let t = Town::open_with(&archive, volume, 1, n(1) != 0, &mut rng).unwrap();
                 rng = Rng::new(n(2));
+                kept = piney_desktop::SaveState::fresh();
                 println!("{}", state(&t));
                 town = Some(t);
             }
@@ -131,7 +133,7 @@ fn main() {
                 let cam = Cam { pos: eye, view, rot, rot3: rot2, kind, ..Cam::default() };
                 let cams = CamList::new(volume, cam);
                 let v = MapView { player, puppet_show: puppet, ..MapView::new(&cams, &NO_SCREEN) };
-                t.step(&v, &mut Carried { field_rand: &mut rng });
+                t.step(&v, &mut Carried::with_rng(&mut rng, &mut kept));
                 let s = t.systems();
                 let (sky, water, clouds) =
                     (s.get::<Sky>().unwrap(), s.get::<Water>().unwrap(), s.get::<Clouds>().unwrap());
@@ -186,7 +188,7 @@ fn main() {
                     list([scrolls.uv(0), scrolls.uv(1)]),
                     bg,
                     rng.seed,
-                    water.u,
+                    kept.main.statics.town02_water,
                     list(&scrolls.v)
                 );
             }

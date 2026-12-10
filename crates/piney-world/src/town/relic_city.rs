@@ -108,8 +108,8 @@ mod tests {
     fn a_frame() {
         let Some(mut t) = town() else { return };
         let cams = crate::camera::CamList::default();
-        let mut rng = piney_data::dungeon::Rng::POWER_ON;
-        t.step(&MapView::new(&cams, &crate::systems::NO_SCREEN), &mut crate::systems::Carried { field_rand: &mut rng });
+        let mut state = piney_desktop::SaveState::fresh();
+        t.step(&MapView::new(&cams, &crate::systems::NO_SCREEN), &mut crate::systems::Carried::of(&mut state));
         let clump = |k: usize| Drawn::Piece(Kind::Sky, Piece::Clump(k));
         let model = |row: usize| Drawn::Piece(Kind::Models, Piece::Model(row));
         assert_eq!(t.frame(), [clump(0), clump(1), clump(2), clump(3), clump(4), model(2), model(1), model(0)]);

@@ -234,10 +234,10 @@ mod tests {
         let player = [0, ee::k(3500.0), 0, ONE];
         let eye = crate::camera::Cam { pos: [0, ee::k(2600.0), ee::k(400.0), ONE], ..Default::default() };
         let cams = crate::camera::CamList::new(Volume::Inf, eye);
-        let mut rng = piney_data::dungeon::Rng::POWER_ON;
+        let mut state = piney_desktop::SaveState::fresh();
         t.step(
             &MapView { player, ..MapView::new(&cams, &crate::systems::NO_SCREEN) },
-            &mut crate::systems::Carried { field_rand: &mut rng },
+            &mut crate::systems::Carried::of(&mut state),
         );
         let (w, sky) = (Kind::Water, Kind::Sky);
         let p = |k: Kind, piece: Piece| Drawn::Piece(k, piece);
@@ -257,6 +257,6 @@ mod tests {
         assert!(t.frame().contains(&Drawn::Map));
         assert_eq!(t.systems().get::<Clouds>().unwrap().clouds.len(), CLOUDS);
         let water = t.systems().get::<Water>().unwrap();
-        assert_eq!((water.uv, water.u), (0, WATER.step));
+        assert_eq!((water.uv, state.main.statics.town02_water), (0, WATER.step));
     }
 }

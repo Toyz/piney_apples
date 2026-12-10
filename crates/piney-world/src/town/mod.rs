@@ -47,7 +47,7 @@ use crate::chara::pose::Play;
 use crate::draw::{self, Draw, OBJ_LAYER};
 use crate::ee::{self, F, ONE, V4};
 use crate::map::town::MinimapDef;
-use crate::systems::{BuildCx, Carried, DrawCx, Drawn, Request, Step, SystemDef, Systems, Taken, TakenMut};
+use crate::systems::{BuildCx, Carried, DrawCx, Drawn, Request, Step, SystemDef, Systems};
 use crate::systems::{MapEvent, MapView};
 
 /// `vftoi12`'s 4096.
@@ -447,16 +447,6 @@ impl Town {
         &self.systems
     }
 
-    /// The scroll statics as the game holds them, into each system.
-    pub fn take_statics(&mut self, s: &piney_desktop::ExeStatics) {
-        self.systems.take(&Taken { statics: s, move_tex: None, field: None });
-    }
-
-    /// Each system's scroll statics written back.
-    pub fn put_statics(&self, s: &mut piney_desktop::ExeStatics) {
-        self.systems.put(&mut TakenMut { statics: s, move_tex: None, field: None });
-    }
-
     /// The town's `Draw` for this frame: its def's steps in order.
     pub fn step(&mut self, v: &MapView, carried: &mut Carried) {
         self.frame.clear();
@@ -510,11 +500,6 @@ impl AreaMap for Town {
 
     fn clear(&self) -> Option<[u8; 3]> {
         self.def.clear
-    }
-
-    /// The scroll statics.
-    fn put(&self, out: &mut piney_desktop::SaveState) {
-        self.put_statics(&mut out.main.statics);
     }
 
     /// `ROOTTOWN0n::Draw`: its def's steps, its pieces painted, its

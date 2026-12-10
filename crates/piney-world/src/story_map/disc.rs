@@ -788,21 +788,18 @@ mod tests {
     /// from where the last disc field left it.
     #[test]
     fn the_discs_scroll_is_the_executables() {
-        use crate::systems::Taken;
         use crate::systems::scrolls::Scrolls;
         let Some(archive) = crate::town::tests::archive_of("mutation") else { return };
         let cams = crate::camera::CamList::default();
         let v = MapView::new(&cams, &crate::systems::NO_SCREEN);
-        let mut s = piney_desktop::ExeStatics::default();
         let mut a = made(&archive, Volume::Mut, &DISC_9, 0, 0);
-        a.take(&Taken { statics: &s, move_tex: None, field: None });
         a.step(&v, true, None);
         let first = a.systems().get::<Scrolls>().unwrap().v[0];
         assert_eq!(first, ee::sub(ONE, 0x3b44_9ba6));
-        a.put(&mut s, &mut piney_desktop::MoveTex::default());
+        let s = a.state.main.statics;
         assert_eq!((s.disc_bg, s.disc_bg_used), (first, true));
         let mut b = made(&archive, Volume::Mut, &DISC_10, 0, 0);
-        b.take(&Taken { statics: &s, move_tex: None, field: None });
+        b.state.main.statics = s;
         b.step(&v, true, None);
         assert_eq!(b.systems().get::<Scrolls>().unwrap().v[0], ee::sub(first, 0x3b44_9ba6));
     }

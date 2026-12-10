@@ -16,7 +16,7 @@ use piney_data::Result;
 use piney_desktop::assets::SceneFile;
 
 use super::haze::{sample, sampled};
-use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx, Taken, TakenMut};
+use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx};
 use crate::chara::pose::Play;
 use crate::ee::{self, F, ONE, V4};
 use crate::field::ambient::Env;
@@ -43,12 +43,11 @@ struct Water {
     at: V4,
 }
 
-/// The lake as the last `Draw` left it (no water without a lake object),
-/// and the scroll.
+/// The lake as the last `Draw` left it (no water without a lake object);
+/// its scroll is the executable's (`ExeStatics::world_lake`).
 #[derive(Clone)]
 pub struct Lake {
     water: Option<Water>,
-    pub uv: [F; 2],
     /// What the last frame wrote into the materials.
     pub shown: [u16; 2],
     pub matrix: [V4; 4],
@@ -69,7 +68,7 @@ impl Lake {
             let at = [w.pos[0].to_bits(), w.pos[1].to_bits(), w.pos[2].to_bits(), ONE];
             Some(Water { eff, play, mirror, u_mat, v_mats, at })
         });
-        Ok(Lake { water, uv: [0; 2], shown: [0; 2], matrix: [[0; 4]; 4] })
+        Ok(Lake { water, shown: [0; 2], matrix: [[0; 4]; 4] })
     }
 
     /// Where the lake stands, None without one.
@@ -107,7 +106,7 @@ impl MapSystem for Lake {
         let Some(w) = &mut self.water else { return };
         match hook {
             Hook::Draw => {
-                self.shown = [ee::vftoi12(self.uv[0]), ee::vftoi12(self.uv[1])];
+                self.shown = cx.carried.statics.world_lake.map(ee::vftoi12);
                 let env = Env::of(cx.core, cx.view);
                 w.at = env.p2w(env.w2p(w.at));
                 self.matrix = [[ONE, 0, 0, 0], [0, ONE, 0, 0], [0, 0, ONE, 0], w.at];
@@ -116,9 +115,10 @@ impl MapSystem for Lake {
                 for k in [0, 2, 1] {
                     cx.put(Kind::Lake, Piece::Anim(k));
                 }
-                self.uv = self.uv.map(|x| ee::add(x, STEP));
-                if !ee::le(self.uv[1], ONE) {
-                    self.uv = [0, 0];
+                let uv = &mut cx.carried.statics.world_lake;
+                *uv = uv.map(|x| ee::add(x, STEP));
+                if !ee::le(uv[1], ONE) {
+                    *uv = [0, 0];
                 }
             }
             Hook::Again => {}
@@ -143,13 +143,5 @@ impl MapSystem for Lake {
             edit: mirror,
             shadow: None,
         })
-    }
-
-    fn take(&mut self, c: &Taken) {
-        self.uv = c.statics.world_lake;
-    }
-
-    fn put(&self, c: &mut TakenMut) {
-        c.statics.world_lake = self.uv;
     }
 }

@@ -181,9 +181,9 @@ fn each_set_up_seeds_ccrand_from_the_frames_at_its_step() {
     assert_eq!(a.world().rand_count(), at, "the first arrival");
     let mut rnds = 0;
     piney_battle::rand::init_rand(at, &mut rnds);
-    assert_eq!(a.world().state_out().main.gens.rand_s, rnds);
+    assert_eq!(a.world().state().main.gens.rand_s, rnds);
     // The next mode (the desktop's staff roll) draws on from the same ccRand.
-    let (mut out, mut cc) = (a.world().state_out().main.gens.cc, a.world().state().main.gens.cc.clone());
+    let (mut out, mut cc) = (a.world().state().main.gens.cc.clone(), a.world().state().main.gens.cc.clone());
     for _ in 0..700 {
         assert_eq!(piney_battle::rand::Rng::rand(&mut out), piney_battle::rand::Rng::rand(&mut cc));
     }

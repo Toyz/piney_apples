@@ -1,7 +1,7 @@
 //! `DrawBG`'s clumps: the sky, the sun, the cloud layers and mountains, and
 //! in crisis (`town0Nd`) the clumps over them, each at the origin, a dummy,
-//! the bob ([`super::bob::Bob`]) or a field's centre turned by its scrolls'
-//! turns on its own layer, its materials offset as the scrolls
+//! the bob ([`super::bob::Bob`]) or a field's centre turned by the
+//! turns its scroll steps on its own layer, its materials offset as the scrolls
 //! ([`super::scrolls::Scrolls`]) last wrote them.
 
 use std::borrow::Cow;
@@ -13,7 +13,6 @@ use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 
 use super::bob::Bob;
-use super::scrolls::Scrolls;
 use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx};
 use crate::draw::Fogging;
 use crate::ee::ONE;
@@ -187,7 +186,9 @@ impl MapSystem for Sky {
             return;
         }
         let bob = others.get::<Bob>().map_or(0, Bob::z);
-        let turn = others.get::<Scrolls>().map_or([0; 2], |s| s.turn);
+        // The field's turns (`rot2.z`, `rot3.z`), statics of the executable
+        // `WORLD::DrawBG` steps beside its scroll.
+        let turn = cx.carried.statics.world_bg_turn;
         let [x, y] = cx.core.hits.center;
         for (k, (c, made)) in self.def.clumps.iter().zip(&mut self.made).enumerate() {
             let Some(made) = made else { continue };

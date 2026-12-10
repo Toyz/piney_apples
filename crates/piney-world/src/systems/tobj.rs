@@ -9,9 +9,10 @@ use std::borrow::Cow;
 use std::rc::Rc;
 
 use piney_data::Result;
+use piney_desktop::ClothStatics;
 use piney_desktop::assets::SceneFile;
 
-use super::{BuildCx, DrawCx, Hook, Kind, MapEvent, MapSystem, Others, Piece, Request, StepCx, Taken, TakenMut};
+use super::{BuildCx, DrawCx, Hook, Kind, MapEvent, MapSystem, Others, Piece, Request, StepCx};
 use crate::chara::pose::Play;
 use crate::ee::{self, F, ONE, V4};
 use crate::field::ambient::{Env, uint_float};
@@ -54,18 +55,6 @@ pub struct Traveller {
     pub alpha: F,
 }
 
-/// TOBJ's function statics: `Move`'s cloth scrolls `u`, `v` (gcmn
-/// 0x00378da0, 0x00378da8), and what the last `Move` wrote into the
-/// balloon's cloths before stepping them: `MAT_sft2clo1`'s V offset
-/// (+0x16) `ftoi12(u)`, `MAT_sft2clo2`'s `ftoi12(v)`, each less the
-/// material's own.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Cloth {
-    pub u: F,
-    pub v: F,
-    pub shown: [i32; 2],
-}
-
 impl Traveller {
     /// `TOBJ::Init(stream, tobjAnm[server], server)` (0x005d0560).
     pub fn new(server: u32, rng: &mut piney_data::dungeon::Rng) -> Traveller {
@@ -103,7 +92,7 @@ impl Traveller {
     }
 
     /// `TOBJ::Move` (0x005d0db0). `cloth` holds the balloon's scrolls.
-    pub fn step(&mut self, env: &Env, cloth: &mut Cloth, rng: &mut piney_data::dungeon::Rng) {
+    pub fn step(&mut self, env: &Env, cloth: &mut ClothStatics, rng: &mut piney_data::dungeon::Rng) {
         if self.sleep != 0 {
             self.sleep -= 1;
             return;
@@ -186,13 +175,17 @@ pub struct TobjDraw {
 }
 
 /// The traveller (none unless `Generate`'s roll made one), its file and
-/// animations (none without the file), the cloth scrolls, and this
-/// frame's draws.
+/// animations (none without the file), and this frame's draws with the
+/// cloths' V offsets as the last `Move` left them. The cloth's scrolls are
+/// TOBJ's function statics (the carry's [`ClothStatics`]): `u`, `v`
+/// (main 0x00378da0, 0x00378da8) and what `Move` wrote into the balloon's
+/// cloths before stepping them, `MAT_sft2clo1`'s V offset (+0x16)
+/// `ftoi12(u)`, `MAT_sft2clo2`'s `ftoi12(v)`, each less the material's own.
 #[derive(Clone)]
 pub struct Tobj {
     pub tobj: Option<Traveller>,
     made: Option<(Rc<SceneFile>, Vec<Play>)>,
-    pub cloth: Cloth,
+    pub shown: [i32; 2],
     pub drawn: Vec<TobjDraw>,
 }
 
@@ -219,7 +212,7 @@ impl Tobj {
             }
             Some((f, plays))
         });
-        Ok(Tobj { tobj, made, cloth: Cloth::default(), drawn: Vec::new() })
+        Ok(Tobj { tobj, made, shown: [0; 2], drawn: Vec::new() })
     }
 
     /// Where its animation puts Ω's runners under the matrix `m`.
@@ -295,7 +288,9 @@ impl MapSystem for Tobj {
         }
         let rng = &mut *cx.carried.field_rand;
         if let Some(t) = &mut self.tobj {
-            t.step(&Env::of(cx.core, cx.view), &mut self.cloth, rng);
+            let cloth = &mut cx.carried.ambient.cloth;
+            t.step(&Env::of(cx.core, cx.view), cloth, rng);
+            self.shown = cloth.shown;
         }
         let mut out = Vec::new();
         self.draw_tobj(&mut out);
@@ -320,7 +315,7 @@ impl MapSystem for Tobj {
         let play = plays.get(d.play)?;
         let mut rows = play.uv_rows(file);
         if self.tobj.as_ref().is_some_and(|t| t.server == 1) {
-            for (name, set) in CLOTHS.into_iter().zip(self.cloth.shown) {
+            for (name, set) in CLOTHS.into_iter().zip(self.shown) {
                 let Some(mat) = file.ccs.find_object(name) else { continue };
                 let Some(m) = file.scene.materials.get(&mat) else { continue };
                 let v = ((set as u16).wrapping_sub(m.crop_v) >> 4) as u8;
@@ -337,16 +332,5 @@ impl MapSystem for Tobj {
             edit: None,
             shadow: Some(d.shadow),
         })
-    }
-
-    fn take(&mut self, c: &Taken) {
-        let Some(a) = c.field else { return };
-        self.cloth = Cloth { u: a.cloth.u, v: a.cloth.v, shown: a.cloth.shown };
-    }
-
-    fn put(&self, c: &mut TakenMut) {
-        let Some(a) = c.field.as_deref_mut() else { return };
-        let c = &self.cloth;
-        a.cloth = piney_desktop::ClothStatics { u: c.u, v: c.v, shown: c.shown };
     }
 }

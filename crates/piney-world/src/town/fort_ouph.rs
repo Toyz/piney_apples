@@ -197,10 +197,10 @@ mod tests {
         let player = [0, ee::k(6000.0), 0, ONE];
         let eye = crate::camera::Cam { pos: [0, ee::k(5000.0), ee::k(400.0), ONE], ..Default::default() };
         let cams = crate::camera::CamList::new(Volume::Inf, eye);
-        let mut rng = piney_data::dungeon::Rng::POWER_ON;
+        let mut state = piney_desktop::SaveState::fresh();
         t.step(
             &MapView { player, ..MapView::new(&cams, &crate::systems::NO_SCREEN) },
-            &mut crate::systems::Carried { field_rand: &mut rng },
+            &mut crate::systems::Carried::of(&mut state),
         );
         let clump = |k: usize| Drawn::Piece(Kind::Sky, Piece::Clump(k));
         assert_eq!(&t.frame()[..5], &[clump(0), clump(1), clump(5), clump(6), clump(7)]);

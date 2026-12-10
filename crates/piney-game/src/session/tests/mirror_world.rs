@@ -365,8 +365,10 @@ fn gate_to_66(s: &mut Session, tables: &piney_data::area::AreaTables) -> (piney_
             && let Some(m) = a.world().area().kind().story().filter(|m| m.def == &piney_world::story_map::sky::MIRROR)
         {
             assert!(!m.systems().get::<Clouds>().unwrap().started, "the map drew before the first look");
-            let v = &m.systems().get::<Scrolls>().unwrap().v;
-            return (a.world().state().main.field_rand, [v[0], v[1]]);
+            // The scroll its first step goes on from: gcmn's row, in place.
+            assert!(m.systems().get::<Scrolls>().is_some());
+            let state = a.world().state();
+            return (state.main.field_rand, state.gcmn.move_tex.ea04[0]);
         }
     }
     panic!("no Mirror World: {}", Mode::title(s));
@@ -444,7 +446,7 @@ fn the_mirror_worlds_scroll_carries_across_visits() {
     if a.in_town() {
         unreachable!()
     }
-    let state = a.world().state_out();
+    let state = a.world().state().clone();
     let mut carry = piney_world::carry::Carry::with_state(volume_of(&s.iso), state);
     crate::session::log_in(&s.iso, &mut carry, 0);
     let state = carry.state;
@@ -470,9 +472,10 @@ fn the_holy_grounds_scroll_carries_across_visits() {
         s.take_events();
     };
     let scroll_of = |s: &Session| match &s.stage {
+        // The scroll as its steps leave it, in place in gcmn's row.
         Stage::Area(a) if !a.in_town() => a.world().area().kind().story().filter(|e| e.def == &HOLY_GROUND).map(|e| {
-            let v = &e.systems().get::<Scrolls>().unwrap().v;
-            [v[0], v[1]]
+            assert!(e.systems().get::<Scrolls>().is_some());
+            a.world().state().gcmn.move_tex.ea02[0]
         }),
         _ => None,
     };
@@ -531,7 +534,8 @@ fn dun_loireags_scrolls_carry_across_visits() {
         Stage::Area(w) if w.in_town() && w.world().area().get::<piney_world::town::Town>()?.def == &DUN_LOIREAG => {
             let systems = w.world().area().get::<piney_world::town::Town>()?.systems();
             let v = systems.get::<Scrolls>()?.v.clone();
-            Some(([v[0], v[1]], v[2], systems.get::<Water>()?.u))
+            systems.get::<Water>()?;
+            Some(([v[0], v[1]], v[2], w.world().state().main.statics.town02_water))
         }
         _ => None,
     };
@@ -549,7 +553,7 @@ fn dun_loireags_scrolls_carry_across_visits() {
     if a.in_town() {
         panic!("{}", Mode::title(&s))
     }
-    let carried = a.world().state_out().main.statics;
+    let carried = a.world().state().main.statics;
     a.gate_out();
     a.vm_mut().unwrap().disable();
     let mut pad = Pad::default();
@@ -589,7 +593,7 @@ fn dun_loireags_scrolls_carry_across_visits() {
     assert!(steps(carried_pulse).any(|r| r == pulse_back), "r$1488 did not go on: {pulse_back:#x}");
     assert!(!steps(0).any(|r| r == pulse_back), "r$1488 restarted: {pulse_back:#x}");
     let state = match &s.stage {
-        Stage::Area(w) if w.in_town() => w.world().state_out(),
+        Stage::Area(w) if w.in_town() => w.world().state().clone(),
         _ => unreachable!(),
     };
     let before = state.main.statics;
@@ -631,7 +635,7 @@ fn dun_loireags_signs_carry_across_visits() {
     if a.in_town() {
         panic!("{}", Mode::title(&s))
     }
-    let carried = a.world().state_out().gcmn.town_signs[slot].expect("the field carries the signs");
+    let carried = a.world().state().gcmn.town_signs[slot].expect("the field carries the signs");
     assert_eq!(carried.map(|r| r.alpha), [0, 0, 128, 128, 128, 128], "{carried:?}");
     assert!(carried.iter().all(|r| r.tmpx != -1), "{carried:?}");
     a.gate_out();
@@ -653,7 +657,7 @@ fn dun_loireags_signs_carry_across_visits() {
     let want: Vec<i32> = (0..=32).map(|k| 4 * k).collect();
     assert_eq!(fade_in, want, "the northern sign fades in again");
     let state = match &s.stage {
-        Stage::Area(w) if w.in_town() => w.world().state_out(),
+        Stage::Area(w) if w.in_town() => w.world().state().clone(),
         _ => panic!("{}", Mode::title(&s)),
     };
     let mut carry = piney_world::carry::Carry::with_state(volume_of(&s.iso), state);

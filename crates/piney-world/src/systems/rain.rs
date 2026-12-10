@@ -8,7 +8,7 @@
 use piney_data::Result;
 use piney_data::dungeon::Rng;
 
-use super::{BuildCx, DrawCx, Hook, Kind, MapEvent, MapSystem, Others, Piece, Request, StepCx, Taken, TakenMut};
+use super::{BuildCx, DrawCx, Hook, Kind, MapEvent, MapSystem, Others, Piece, Request, StepCx};
 use crate::ee::{self, F, V4};
 use crate::field::ambient::{Eff, Env, Weather, uint_float};
 use crate::sprite::EffSprite;
@@ -58,16 +58,13 @@ fn set_rain(weather: u32, rng: &mut Rng) -> Vec<Drop> {
         .collect()
 }
 
-/// The drops (none unless it rains), `DrawRain`'s statics (`tcnt`, None
-/// until the first `DrawRain` draws it, `tcnt2`, `secnt`, `seflag`; gcmn
-/// 0x00378d24-40), and this frame's sprites.
+/// The drops (none unless it rains) and this frame's sprites. `DrawRain`'s
+/// statics (`tcnt`, None until the first `DrawRain` draws it, `tcnt2`,
+/// `secnt`, `seflag`; main 0x00378d24-40) are the carry's
+/// (`AmbientStatics::rain`).
 #[derive(Clone, Debug)]
 pub struct Rain {
     pub drops: Vec<Drop>,
-    pub tcnt: Option<i32>,
-    pub tcnt2: i32,
-    pub secnt: i32,
-    pub seflag: bool,
     drawn: Vec<EffSprite>,
 }
 
@@ -76,7 +73,7 @@ impl Rain {
     pub fn new(_: &'static (), cx: &mut BuildCx) -> Result<Rain> {
         let w = cx.field.expect("a field's rain").weather;
         let drops = if w.rains() { set_rain(w.weather(), &mut *cx.rng) } else { Vec::new() };
-        Ok(Rain { drops, tcnt: None, tcnt2: 750, secnt: 0, seflag: false, drawn: Vec::new() })
+        Ok(Rain { drops, drawn: Vec::new() })
     }
 }
 
@@ -91,8 +88,9 @@ impl MapSystem for Rain {
         self.drawn.clear();
         {
             let env = Env::of(cx.core, cx.view);
-            if self.tcnt.is_none() {
-                self.tcnt = Some(rng.below(60) as i32 + 60);
+            let tcnt = &mut cx.carried.ambient.rain.tcnt;
+            if tcnt.is_none() {
+                *tcnt = Some(rng.below(60) as i32 + 60);
             }
             let eye = env.eye1;
             for d in &mut self.drops {
@@ -129,18 +127,6 @@ impl MapSystem for Rain {
     fn draw<'a>(&'a self, piece: Piece, _: &DrawCx<'a>) -> Option<Request<'a>> {
         let Piece::Item(k) = piece else { return None };
         self.drawn.get(k).map(|s| Request::Sprite(*s))
-    }
-
-    fn take(&mut self, c: &Taken) {
-        let Some(a) = c.field else { return };
-        let r = a.rain;
-        (self.tcnt, self.tcnt2, self.secnt, self.seflag) = (r.tcnt, r.tcnt2, r.secnt, r.seflag);
-    }
-
-    fn put(&self, c: &mut TakenMut) {
-        let Some(a) = c.field.as_deref_mut() else { return };
-        a.rain =
-            piney_desktop::RainStatics { tcnt: self.tcnt, tcnt2: self.tcnt2, secnt: self.secnt, seflag: self.seflag };
     }
 }
 
@@ -180,8 +166,10 @@ impl MapSystem for Thunder {
         if hook != Hook::Draw {
             return;
         }
-        let (Some(effs), Some(rain)) = (&mut self.effs, others.get_mut::<Rain>()) else { return };
+        // Within `DrawRain`: the field's rain draws it.
+        let (Some(effs), true) = (&mut self.effs, others.get::<Rain>().is_some()) else { return };
         let rng = &mut *cx.carried.field_rand;
+        let rain = &mut cx.carried.ambient.rain;
         self.drawn = None;
         let mut out = Vec::new();
         {

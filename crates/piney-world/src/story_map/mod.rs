@@ -37,7 +37,6 @@ use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::layers::Layers;
-use piney_desktop::{ExeStatics, MoveTex};
 
 use crate::area::AreaCore;
 use crate::camera::Camera;
@@ -46,8 +45,7 @@ use crate::ee::{F, ONE, V4};
 use crate::hit::{HitModel, Hits};
 use crate::sprite::EffSprite;
 use crate::systems::{
-    BuildCx, DrawCx, Drawn, MapCx, PlaceCx, Report, Request, Signal, Step, SystemDef, Systems, Taken, TakenMut, paint,
-    shorten,
+    BuildCx, DrawCx, Drawn, MapCx, PlaceCx, Report, Request, Signal, Step, SystemDef, Systems, paint, shorten,
 };
 use crate::systems::{Carried, MapView};
 use crate::town::{FogParams, TownLights};
@@ -369,10 +367,6 @@ pub struct MapEnv<'a> {
     /// `fieldrand` as the scene before left it, which the constructors
     /// draw from in place.
     pub field_rand: &'a mut Rng,
-    /// gcmn's `EA_moveTex` scrolls.
-    pub move_tex: MoveTex,
-    /// The executable's scroll statics.
-    pub statics: ExeStatics,
     /// The field's default sound (`DEF_SE`).
     pub def_se: u32,
     /// `WORLD_MAN.eventmap` (+0x444) as the set-up's `Quit` left it (only
@@ -388,15 +382,10 @@ pub struct MapEnv<'a> {
 /// 0x001a0874), else a new one, gcmn's scrolls carried into it.
 pub fn build(env: &mut MapEnv<'_>, model: i32) -> Result<Option<Box<StoryArea>>> {
     let Some(def) = StoryMapDef::of(env.field, env.volume).filter(|_| model != 0) else { return Ok(None) };
-    let statics = env.statics;
-    if let Some(mut a) = env.kept.take() {
-        a.take(&Taken { statics: &statics, move_tex: None, field: None });
+    if let Some(a) = env.kept.take() {
         return Ok(Some(a));
     }
-    let mut a = StoryArea::new(def, env)?;
-    let move_tex = env.move_tex;
-    a.take(&Taken { statics: &statics, move_tex: Some(&move_tex), field: None });
-    Ok(Some(Box::new(a)))
+    Ok(Some(Box::new(StoryArea::new(def, env)?)))
 }
 
 /// A story map as `WORLD_MAN.eventmap` holds it: its def, the core every
@@ -623,16 +612,6 @@ impl StoryArea {
         self.def.boss_at_start.then_some([x, y, z, ONE])
     }
 
-    /// What outlives the scene, into the systems.
-    pub fn take(&mut self, c: &Taken) {
-        self.systems.take(c);
-    }
-
-    /// The systems' scroll statics and gcmn's scrolls written back.
-    pub fn put(&self, statics: &mut ExeStatics, move_tex: &mut MoveTex) {
-        self.systems.put(&mut TakenMut { statics, move_tex: Some(move_tex), field: None });
-    }
-
     /// The battle's call on `WORLD_MAN.eventmap`.
     pub fn signal(&mut self, s: Signal, rng: &mut Rng) {
         let hit_models = Vec::new();
@@ -698,13 +677,15 @@ impl StoryArea {
         cc: &mut dyn piney_battle::rand::Rng,
         carried: &mut Carried,
     ) -> Vec<EffSprite> {
-        let before = (!awake).then(|| (self.systems.clone(), *carried.field_rand));
+        let before = (!awake).then(|| (self.systems.clone(), carried.snapshot()));
         self.step(v, awake, Some(cc), carried);
-        // Asleep the map is put back as it stood: before the draw
-        // (Standing: the stepped copy's pieces drawn from it), or after.
+        // Asleep the map is put back as it stood, and what it stepped in
+        // the carry: before the draw (Standing: the stepped copy's pieces
+        // drawn from it), or after.
         let after = match (before, self.def.asleep) {
-            (Some((systems, rng)), Asleep::Standing) => {
-                (self.systems, *carried.field_rand) = (systems, rng);
+            (Some((systems, kept)), Asleep::Standing) => {
+                self.systems = systems;
+                carried.restore(kept);
                 None
             }
             (before, _) => before,
@@ -714,8 +695,9 @@ impl StoryArea {
         for r in self.requests(&rows) {
             paint(layers, to_screen, &r, &mut sprites);
         }
-        if let Some((systems, rng)) = after {
-            (self.systems, *carried.field_rand) = (systems, rng);
+        if let Some((systems, kept)) = after {
+            self.systems = systems;
+            carried.restore(kept);
         }
         sprites
     }
@@ -737,10 +719,6 @@ impl crate::area::AreaMap for StoryArea {
 
     fn clear(&self) -> Option<[u8; 3]> {
         Some(StoryArea::clear(self))
-    }
-
-    fn put(&self, out: &mut piney_desktop::SaveState) {
-        StoryArea::put(self, &mut out.main.statics, &mut out.gcmn.move_tex);
     }
 
     /// The map's own scene (area 43's fly-over) while the tasks are awake,
@@ -837,11 +815,12 @@ pub fn light_group<S: AsRef<str>>(
 pub(crate) mod tests {
     use super::*;
 
-    /// A made map with the `fieldrand` its build left, which its steps,
-    /// draws and signals go on drawing from.
+    /// A made map with what outlives the scene as its build left it
+    /// (`fieldrand`, the statics, gcmn's scrolls), which its steps, draws
+    /// and signals go on from.
     pub(crate) struct Made {
         pub area: StoryArea,
-        pub rng: Rng,
+        pub state: piney_desktop::SaveState,
     }
 
     impl std::ops::Deref for Made {
@@ -859,7 +838,7 @@ pub(crate) mod tests {
 
     impl Made {
         pub(crate) fn step(&mut self, v: &MapView, awake: bool, cc: Option<&mut dyn piney_battle::rand::Rng>) {
-            self.area.step(v, awake, cc, &mut Carried { field_rand: &mut self.rng });
+            self.area.step(v, awake, cc, &mut Carried::of(&mut self.state));
         }
 
         pub(crate) fn draw(
@@ -870,19 +849,19 @@ pub(crate) mod tests {
             awake: bool,
             cc: &mut dyn piney_battle::rand::Rng,
         ) -> Vec<EffSprite> {
-            self.area.draw(layers, to_screen, v, awake, cc, &mut Carried { field_rand: &mut self.rng })
+            self.area.draw(layers, to_screen, v, awake, cc, &mut Carried::of(&mut self.state))
         }
 
         pub(crate) fn change_block(&mut self, block: i32, area_prev: i32) -> Result<()> {
-            self.area.change_block(block, area_prev, &mut self.rng)
+            self.area.change_block(block, area_prev, &mut self.state.main.field_rand)
         }
 
         pub(crate) fn enter(&mut self, block: i32, area_prev: i32) -> Result<Enter> {
-            self.area.enter(block, area_prev, &mut self.rng)
+            self.area.enter(block, area_prev, &mut self.state.main.field_rand)
         }
 
         pub(crate) fn signal(&mut self, s: Signal) {
-            self.area.signal(s, &mut self.rng);
+            self.area.signal(s, &mut self.state.main.field_rand);
         }
     }
 
@@ -909,7 +888,8 @@ pub(crate) mod tests {
         server: i32,
     ) -> Made {
         let mut cc = piney_battle::rand::Genrand::default();
-        let mut rng = Rng::new(seed);
+        let mut state = piney_desktop::SaveState::fresh();
+        state.main.field_rand = Rng::new(seed);
         let mut env = MapEnv {
             archive,
             volume,
@@ -919,14 +899,12 @@ pub(crate) mod tests {
             server,
             save,
             event_start: [0, 0, 0, ONE],
-            field_rand: &mut rng,
-            move_tex: MoveTex::FILE,
-            statics: ExeStatics::default(),
+            field_rand: &mut state.main.field_rand,
             def_se: 0,
             kept: &mut None,
             cc: &mut cc,
         };
         let area = StoryArea::new(def, &mut env).unwrap_or_else(|e| panic!("{:?}: {e}", def.class));
-        Made { area, rng }
+        Made { area, state }
     }
 }

@@ -5,7 +5,8 @@
 //! ([`Drawn`]); after the frame each system turns its pieces into generic
 //! draw [`Request`]s, which the world paints the same way for every map
 //! ([`paint`]). Siblings reach each other only by kind ([`Others`]);
-//! carried state goes through each system's `take` / `put` ([`Taken`]).
+//! what outlives the scene each step reaches where the carry holds it
+//! ([`Carried`]).
 
 pub mod anim;
 pub mod bird;
@@ -62,22 +63,6 @@ use crate::hit::HitModel;
 use crate::sprite::EffSprite;
 use crate::story_map::StoryFrame;
 use crate::town::{anm_pieces, object_morph};
-
-/// What outlives a scene that a system takes as it is made: the statics,
-/// gcmn's scrolls for a map made anew (a kept map has its own), and in a
-/// field its drawing's statics.
-pub struct Taken<'a> {
-    pub statics: &'a ExeStatics,
-    pub move_tex: Option<&'a MoveTex>,
-    pub field: Option<&'a AmbientStatics>,
-}
-
-/// Where a system puts what outlives the scene.
-pub struct TakenMut<'a> {
-    pub statics: &'a mut ExeStatics,
-    pub move_tex: Option<&'a mut MoveTex>,
-    pub field: Option<&'a mut AmbientStatics>,
-}
 
 /// `effSmoke(pos, v, s, life, t, in, out)` (main 0x001ce300): a puff of
 /// smoke faded by its distance.
@@ -645,22 +630,53 @@ pub struct Report {
 }
 
 /// What outlives the scene that a map's systems step where the game
-/// keeps it, lent by the World from its carry for each call: `fieldrand`'s
-/// `seed` and `randcnt` (main bss, INF 0x00377d20 and 0x00378a80), one
-/// stream for every area's draws.
+/// keeps it, lent by the World from its carry for each call: `fieldrand`
+/// (main bss, INF 0x00377d20 and 0x00378a80), one stream for every area's
+/// draws; the executable's scroll statics; `WORLD`'s ambient drawing's
+/// function statics; and gcmn's `EA_moveTex` rows.
 pub struct Carried<'a> {
     pub field_rand: &'a mut Rng,
+    pub statics: &'a mut ExeStatics,
+    pub ambient: &'a mut AmbientStatics,
+    pub move_tex: &'a mut MoveTex,
 }
 
 impl Carried<'_> {
     /// The parts of `state` (a test's, a probe's).
     pub fn of(state: &mut piney_desktop::SaveState) -> Carried<'_> {
-        Carried { field_rand: &mut state.main.field_rand }
+        let piney_desktop::SaveState { main, gcmn, .. } = state;
+        Carried {
+            field_rand: &mut main.field_rand,
+            statics: &mut main.statics,
+            ambient: &mut main.ambient,
+            move_tex: &mut gcmn.move_tex,
+        }
+    }
+
+    /// `state`'s parts with `field_rand` in place of its stream (a probe's
+    /// or a test's, which keeps its own).
+    pub fn with_rng<'a>(field_rand: &'a mut Rng, state: &'a mut piney_desktop::SaveState) -> Carried<'a> {
+        Carried { field_rand, ..Carried::of(state) }
     }
 
     /// The same parts lent for a shorter while.
     pub fn reborrow(&mut self) -> Carried<'_> {
-        Carried { field_rand: &mut *self.field_rand }
+        Carried {
+            field_rand: &mut *self.field_rand,
+            statics: &mut *self.statics,
+            ambient: &mut *self.ambient,
+            move_tex: &mut *self.move_tex,
+        }
+    }
+
+    /// A copy of what they hold, for a step to be undone ([`Carried::restore`]).
+    pub fn snapshot(&self) -> (Rng, ExeStatics, AmbientStatics, MoveTex) {
+        (*self.field_rand, *self.statics, *self.ambient, *self.move_tex)
+    }
+
+    /// Back as [`Carried::snapshot`] found them.
+    pub fn restore(&mut self, (rng, statics, ambient, move_tex): (Rng, ExeStatics, AmbientStatics, MoveTex)) {
+        (*self.field_rand, *self.statics, *self.ambient, *self.move_tex) = (rng, statics, ambient, move_tex);
     }
 }
 
@@ -703,10 +719,6 @@ pub(crate) trait MapSystem {
     fn draw<'a>(&'a self, _piece: Piece, _cx: &DrawCx<'a>) -> Option<Request<'a>> {
         None
     }
-
-    /// What it holds of what outlives the scene, as the game holds it.
-    fn take(&mut self, _c: &Taken) {}
-    fn put(&self, _c: &mut TakenMut) {}
 
     fn place(&mut self, _cx: &mut PlaceCx, _others: &mut Others) {}
 
@@ -808,18 +820,6 @@ macro_rules! systems {
             fn draw<'a>(&'a self, piece: Piece, cx: &DrawCx<'a>) -> Option<Request<'a>> {
                 match self {
                     $(System::$v(s) => MapSystem::draw(&**s, piece, cx),)*
-                }
-            }
-
-            fn take(&mut self, c: &Taken) {
-                match self {
-                    $(System::$v(x) => MapSystem::take(&mut **x, c),)*
-                }
-            }
-
-            fn put(&self, c: &mut TakenMut) {
-                match self {
-                    $(System::$v(x) => MapSystem::put(&**x, c),)*
                 }
             }
 
@@ -1151,15 +1151,6 @@ impl Systems {
                 Drawn::Map => None,
             })
             .collect()
-    }
-
-    /// What outlives the scene, into each system as the game holds it.
-    pub fn take(&mut self, c: &Taken) {
-        self.all.iter_mut().for_each(|x| x.take(c));
-    }
-
-    pub fn put(&self, c: &mut TakenMut) {
-        self.all.iter().for_each(|x| x.put(c));
     }
 }
 

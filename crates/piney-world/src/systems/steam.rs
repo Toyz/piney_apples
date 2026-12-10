@@ -2,23 +2,22 @@
 //! asleep, or a burst of 2-6 `effSmoke` puffs at a place about the player
 //! (chosen, with its hiss `ccSeOn3D(43)`, at the first of eight bursts
 //! 3-6 frames apart), then asleep for 120-270 frames. Its counters are
-//! the function's statics, which outlive every field.
+//! the function's statics, which outlive every field (the carry's
+//! `AmbientStatics::steam`).
 
 use piney_data::Result;
 
-use super::{BuildCx, Hook, MapEvent, MapSystem, Others, Smoke, StepCx, Taken, TakenMut};
+use super::{BuildCx, Hook, MapEvent, MapSystem, Others, Smoke, StepCx};
 use crate::ee::{self, F, ONE, V4};
 use crate::field::ambient::{Env, uint_float};
 
 const K100: F = 0x42c8_0000;
 
-/// `DrawSteam`'s statics (gcmn 0x00378d5c-74, 0x00730580).
+/// `DrawSteam`'s place (gcmn bss 0x00730580): only the burst's first
+/// frame writes it, and nothing else reads or writes it, so the field's
+/// own holds what the game's does.
 #[derive(Clone, Debug, Default)]
 pub struct Steam {
-    pub life: i32,
-    pub sleep: i32,
-    pub step: F,
-    pub num: i32,
     pub pos: V4,
 }
 
@@ -34,14 +33,15 @@ impl MapSystem for Steam {
             return;
         }
         let rng = &mut *cx.carried.field_rand;
+        let st = &mut cx.carried.ambient.steam;
         let mut out = Vec::new();
         {
             let env = Env::of(cx.core, cx.view);
-            if self.sleep != 0 {
-                self.sleep -= 1;
+            if st.sleep != 0 {
+                st.sleep -= 1;
                 return;
             }
-            if self.num == 0 {
+            if st.num == 0 {
                 let x = rng.below(2000) as i32 - 1000;
                 let y = rng.below(2000) as i32 - 1000;
                 self.pos[0] = ee::from_int(x);
@@ -51,43 +51,31 @@ impl MapSystem for Steam {
                 self.pos[3] = ONE;
                 out.push(MapEvent::Se3d { n: 43, pos: self.pos });
             }
-            self.sleep = rng.below(4) as i32 + 3;
+            st.sleep = rng.below(4) as i32 + 3;
             let n = rng.below(5) as i32 + 2;
             for _ in 0..n {
                 let vx = ee::div(uint_float(rng.below(50)), K100);
                 let vy = ee::div(uint_float(rng.below(50)), K100);
                 let vz = uint_float(rng.below(10) + 10);
                 let s = rng.below(5) as i32 + 3;
-                self.life = (rng.below(3) as i32 + 1) * 10;
+                st.life = (rng.below(3) as i32 + 1) * 10;
                 out.push(MapEvent::Smoke(Smoke {
                     pos: self.pos,
                     v: [vx, vy, vz, ONE],
                     s: ee::from_int(s),
-                    life: self.life,
+                    life: st.life,
                     t: 109,
                     fade_in: 512,
                     fade_out: 32,
                 }));
             }
-            self.num += 1;
-            if self.num == 8 {
-                self.sleep = (rng.below(6) as i32 + 4) * 30;
-                self.num = 0;
+            st.num += 1;
+            if st.num == 8 {
+                st.sleep = (rng.below(6) as i32 + 4) * 30;
+                st.num = 0;
             }
-            self.sleep -= 1;
+            st.sleep -= 1;
         }
         cx.events.extend(out);
-    }
-
-    /// The statics as the last field left them, then `WORLD::Init`'s
-    /// `DrawSteam(0)`: asleep 0, `step` 0.5, `num` 0.
-    fn take(&mut self, c: &Taken) {
-        let Some(a) = c.field else { return };
-        *self = Steam { life: a.steam.life, sleep: 0, step: 0x3f00_0000, num: 0, pos: self.pos };
-    }
-
-    fn put(&self, c: &mut TakenMut) {
-        let Some(a) = c.field.as_deref_mut() else { return };
-        a.steam = piney_desktop::SteamStatics { life: self.life, sleep: self.sleep, step: self.step, num: self.num };
     }
 }

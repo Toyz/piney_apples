@@ -14,7 +14,6 @@ use glam::Mat4;
 use piney_data::archive::Archive;
 use piney_data::save::SaveData;
 use piney_data::volume::Volume;
-use piney_desktop::SaveState;
 use piney_desktop::anm::Ctx;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::kanji::Fonts;
@@ -148,9 +147,6 @@ pub trait AreaMap: Any {
     fn clear(&self) -> Option<[u8; 3]> {
         None
     }
-
-    /// What outlives the scene, into the state the next mode takes.
-    fn put(&self, out: &mut SaveState);
 
     /// `ccThFieldDisp`'s `Draw`.
     fn disp(&mut self, cx: &mut Disp);

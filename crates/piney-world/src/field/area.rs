@@ -21,7 +21,6 @@ use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::layers::Layers;
-use piney_desktop::{AmbientStatics, ExeStatics};
 use piney_draw::VertexEdits;
 
 use crate::area::AreaCore;
@@ -32,9 +31,7 @@ use crate::field::ambient::Weather;
 use crate::field::def::FieldDef;
 use crate::hit::{HitModel, Hits};
 use crate::sprite::EffSprite;
-use crate::systems::{
-    BuildCx, Carried, DrawCx, Drawn, FieldCx, MapEvent, MapView, Request, Systems, Taken, TakenMut, paint,
-};
+use crate::systems::{BuildCx, Carried, DrawCx, Drawn, FieldCx, MapEvent, MapView, Request, Systems, paint};
 use crate::town::TownLights;
 
 /// The field's size, 48,000 units a side (`WORLD_MAN` bounds in `GO(1)`).
@@ -129,33 +126,14 @@ pub struct FieldArea {
     drawn: Vec<(usize, i16)>,
     /// `WORLD`'s minimap (`crate::map::field`), made by the runtime.
     pub map: Option<Box<crate::map::field::FieldMap>>,
-    /// The field type's systems, what the last frame drew, what their
-    /// constructors started (for the host once the field is up), and the
-    /// drawing's statics as the field took them (a system the field lacks
-    /// leaves its own as they were).
+    /// The field type's systems, what the last frame drew, and what their
+    /// constructors started (for the host once the field is up).
     systems: Systems,
     frame: Vec<Drawn>,
     made: Vec<MapEvent>,
-    statics: AmbientStatics,
 }
 
 impl FieldArea {
-    /// What outlives the field, into its systems: the executable's
-    /// statics, and the drawing's.
-    pub fn take(&mut self, statics: &ExeStatics, field: &AmbientStatics) {
-        self.statics = *field;
-        let carried = Taken { statics, move_tex: None, field: Some(&self.statics) };
-        self.systems.take(&carried);
-    }
-
-    /// The systems' statics written back, and the drawing's for the next
-    /// field.
-    pub fn put(&self, statics: &mut ExeStatics) -> AmbientStatics {
-        let mut field = self.statics;
-        self.systems.put(&mut TakenMut { statics, move_tex: None, field: Some(&mut field) });
-        field
-    }
-
     /// The systems, for tests and probes to read by kind.
     pub fn systems(&self) -> &Systems {
         &self.systems
@@ -450,7 +428,6 @@ impl FieldArea {
             systems: Systems::default(),
             frame: Vec::new(),
             made: Vec::new(),
-            statics: AmbientStatics::POWER_ON,
         };
         // WORLD::Init's systems from the seed's fieldrand (before the
         // layout's draws), DrawBG's, then Generate's after SetStartPos from
@@ -1001,10 +978,6 @@ impl crate::area::AreaMap for FieldArea {
         self.core.hits.center = [x, y];
     }
 
-    fn put(&self, out: &mut piney_desktop::SaveState) {
-        out.main.ambient = FieldArea::put(self, &mut out.main.statics);
-    }
-
     /// Back into `WORLD_MAN`'s `WORLD` (+0x434).
     fn keep(self: Box<Self>, maps: &mut crate::carry::KeptMaps) {
         maps.field = Some(self);
@@ -1222,11 +1195,11 @@ mod tests {
             protect: false,
             skip_init: false,
         };
-        let mut rng = Rng::POWER_ON;
-        let mut f = FieldArea::with_world(&archive, Volume::Inf, params, 2, 0, None, &mut rng).unwrap();
+        let mut state = piney_desktop::SaveState::fresh();
+        let mut f =
+            FieldArea::with_world(&archive, Volume::Inf, params, 2, 0, None, &mut state.main.field_rand).unwrap();
         assert_eq!(f.systems().get::<Tobj>().and_then(|t| t.tobj.as_ref()).map(|t| t.server), Some(0));
         assert_eq!(f.take_made(), [MapEvent::SeLoopStart]);
-        f.take(&ExeStatics::default(), &AmbientStatics::POWER_ON);
         let player = [24000f32.to_bits(), 24000f32.to_bits(), 0, 1f32.to_bits()];
         f.core.hits.center = [player[0], player[1]];
         let mut cc = piney_battle::rand::Genrand::default();
@@ -1234,7 +1207,7 @@ mod tests {
         let cams = crate::camera::CamList::new(Volume::Inf, crate::camera::Cam { pos: player, ..Default::default() });
         for i in 0..120 {
             let v = MapView { player, odd: i & 1 != 0, ..MapView::new(&cams, &crate::systems::NO_SCREEN) };
-            let events = f.step(&v, true, Some(&mut cc), &mut Carried { field_rand: &mut rng });
+            let events = f.step(&v, true, Some(&mut cc), &mut Carried::of(&mut state));
             let hums: Vec<F> =
                 events.iter().filter_map(|e| if let MapEvent::SeLoop(_, r) = e { Some(*r) } else { None }).collect();
             assert_eq!(hums.len(), 1, "frame {i}: {events:?}");

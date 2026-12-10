@@ -8633,8 +8633,6 @@ mod area15 {
             save: &save,
             event_start: [0; 4],
             field_rand: &mut piney_data::dungeon::Rng::new(0),
-            move_tex: Default::default(),
-            statics: piney_desktop::ExeStatics::default(),
             def_se: 0,
             kept: &mut None,
             cc: &mut cc,
@@ -8752,7 +8750,7 @@ mod area15 {
                 }
             }
             match &s.stage {
-                Stage::Area(a) => main = Some(a.world().state_out().main),
+                Stage::Area(a) => main = Some(a.world().state().main.clone()),
                 Stage::Title(t) => {
                     let main = main.as_ref().expect("the field's memory");
                     assert_ne!(main.gens.rand_s, 0, "ccInitRand moved lastRnd on");

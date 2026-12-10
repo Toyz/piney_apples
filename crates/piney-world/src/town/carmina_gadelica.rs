@@ -402,8 +402,8 @@ mod tests {
         let Some(mut t) = town() else { return };
         let cams = crate::camera::CamList::default();
         let v = MapView::new(&cams, &crate::systems::NO_SCREEN);
-        let mut rng = piney_data::dungeon::Rng::POWER_ON;
-        t.step(&v, &mut crate::systems::Carried { field_rand: &mut rng });
+        let mut state = piney_desktop::SaveState::fresh();
+        t.step(&v, &mut crate::systems::Carried::of(&mut state));
         let p = |k: Kind, piece: Piece| Drawn::Piece(k, piece);
         assert_eq!(
             &t.frame()[..7],
@@ -420,7 +420,7 @@ mod tests {
         assert_eq!(t.frame().last(), Some(&Drawn::Map));
         let mut frames = 1;
         while t.systems().get::<Airship>().unwrap().turn == 0 {
-            t.step(&v, &mut crate::systems::Carried { field_rand: &mut rng });
+            t.step(&v, &mut crate::systems::Carried::of(&mut state));
             frames += 1;
             assert!(frames < 2100, "the first leg did not end");
         }

@@ -378,10 +378,10 @@ mod tests {
     use super::*;
     use crate::ee::ONE;
     use crate::story_map::tests::made;
+    use crate::systems::Drawn;
     use crate::systems::MapView;
     use crate::systems::fireflies::Fireflies2;
     use crate::systems::scrolls::Scrolls;
-    use crate::systems::{Drawn, Taken};
 
     /// Skeith's arena: the stage's models, the floor's collision, the
     /// start at the centre, the lights.
@@ -429,13 +429,10 @@ mod tests {
     fn the_arenas_scroll_is_the_executables() {
         let Some(archive) = crate::town::tests::archive() else { return };
         let mut a = made(&archive, Volume::Inf, &ARENA_1, 1, 0);
-        let s = piney_desktop::ExeStatics { arena_bg: 0x3e80_0000, ..Default::default() };
-        a.take(&Taken { statics: &s, move_tex: None, field: None });
-        assert_eq!(a.systems().get::<Scrolls>().unwrap().v[0], 0x3e80_0000);
+        a.state.main.statics.arena_bg = 0x3e80_0000;
         let cams = crate::camera::CamList::default();
         a.step(&MapView::new(&cams, &crate::systems::NO_SCREEN), true, None);
-        let mut out = piney_desktop::ExeStatics::default();
-        a.put(&mut out, &mut piney_desktop::MoveTex::default());
-        assert_eq!(out.arena_bg, ee::add(0x3e80_0000, 0x3ac4_9ba6));
+        assert_eq!(a.state.main.statics.arena_bg, ee::add(0x3e80_0000, 0x3ac4_9ba6));
+        assert_eq!(a.systems().get::<Scrolls>().unwrap().v[0], a.state.main.statics.arena_bg);
     }
 }

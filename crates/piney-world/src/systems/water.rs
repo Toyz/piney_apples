@@ -10,7 +10,7 @@ use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 
 use super::scrolls::Wrap;
-use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx, Taken, TakenMut};
+use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx};
 use crate::chara::pose::Play;
 use crate::draw::{self, OBJ_LAYER};
 use crate::ee::{self, F, ONE, V4};
@@ -68,9 +68,9 @@ pub struct Water {
     file: Rc<SceneFile>,
     /// `waterAnm[0..2]`.
     plays: [Play; 3],
-    /// The scroll (`u$1841`, `u$1777`, `u$1875`), and what the last draw
-    /// passed `ccAnm::SetUV` (`vftoi12` of it).
-    pub u: F,
+    /// What the last draw passed `ccAnm::SetUV`: `vftoi12` of the scroll
+    /// (`u$1841`, `u$1777`, `u$1875`, statics of the executable the carry
+    /// holds).
     pub uv: u16,
     /// Water 0's texture coordinates and texture.
     pub zero: WaterZero,
@@ -89,7 +89,7 @@ impl Water {
             p.forward(&file);
         }
         let zero = WaterZero::new(&file, def.model, def.reach)?;
-        Ok(Water { def, file, plays, u: 0, uv: 0, zero })
+        Ok(Water { def, file, plays, uv: 0, zero })
     }
 
     /// `waterAnm[k]`'s animation time.
@@ -111,7 +111,8 @@ impl MapSystem for Water {
         if hook != Hook::Draw {
             return;
         }
-        self.uv = ee::vftoi12(self.u);
+        let slot = self.def.slot;
+        self.uv = ee::vftoi12(cx.carried.statics.lanes(slot)[0]);
         let (volume, eye) = (cx.core.hits.volume, cx.view.eye());
         self.zero.modify(volume, &self.root(), [0, 0, 0, ONE], eye, cx.view.world_screen);
         for &k in self.def.drawn {
@@ -121,7 +122,8 @@ impl MapSystem for Water {
         if self.def.copy {
             cx.put(Kind::Water, Piece::Copy);
         }
-        self.u = self.def.spec.step(self.u);
+        let u = &mut cx.carried.statics.lanes_mut(slot)[0];
+        *u = self.def.spec.step(*u);
     }
 
     fn draw<'a>(&'a self, piece: Piece, _: &DrawCx<'a>) -> Option<Request<'a>> {
@@ -140,13 +142,5 @@ impl MapSystem for Water {
                 Request::Anim { file, play, root, layer: self.def.layer, rows, fog, edit: None }
             }
         })
-    }
-
-    fn take(&mut self, c: &Taken) {
-        self.u = c.statics.lanes(self.def.slot)[0];
-    }
-
-    fn put(&self, c: &mut TakenMut) {
-        c.statics.lanes_mut(self.def.slot)[0] = self.u;
     }
 }

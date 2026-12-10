@@ -74,8 +74,6 @@ fn make(archive: &Arc<Archive>, volume: piney_data::volume::Volume, field: i32, 
         save: &save,
         event_start: [0, 0, 0, ee::ONE],
         field_rand: &mut rng,
-        move_tex: piney_desktop::MoveTex::FILE,
-        statics: piney_desktop::ExeStatics::default(),
         def_se: 0,
         kept: &mut None,
         cc: &mut cc,
@@ -199,6 +197,7 @@ fn main() {
     let mut area: Option<StoryArea> = None;
     let mut arena: Option<StoryArea> = None;
     let (mut area_rng, mut arena_rng) = (Rng::POWER_ON, Rng::POWER_ON);
+    let (mut area_kept, mut arena_kept) = (piney_desktop::SaveState::fresh(), piney_desktop::SaveState::fresh());
     let mut run: Option<KiteRun> = None;
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
@@ -210,6 +209,7 @@ fn main() {
             Some("new") => {
                 let (a, rng) = make(&archive, volume, holy_ground::AREA, 0);
                 area_rng = rng;
+                area_kept = piney_desktop::SaveState::fresh();
                 assert!(a.def == &HOLY_GROUND);
                 println!("{}", state(&a));
                 area = Some(a);
@@ -227,6 +227,7 @@ fn main() {
             Some("arena") => {
                 let (a, rng) = make(&archive, volume, n(1) as i32, n(2));
                 arena_rng = rng;
+                arena_kept = piney_desktop::SaveState::fresh();
                 assert_eq!(a.systems().get::<Fireflies2>().unwrap().fireflies.len(), FIREFLIES);
                 println!("{}", arena_state(&a));
                 arena = Some(a);
@@ -235,7 +236,7 @@ fn main() {
                 let a = arena.as_mut().unwrap();
                 let cams = CamList::default();
                 let v = MapView { player: [n(1), n(2), n(3), ee::ONE], ..MapView::new(&cams, &NO_SCREEN) };
-                a.step(&v, true, None, &mut Carried { field_rand: &mut arena_rng });
+                a.step(&v, true, None, &mut Carried::with_rng(&mut arena_rng, &mut arena_kept));
                 let mut last = false;
                 let mut out = Vec::new();
                 for (kind, piece, layer, _) in pieces(a) {
@@ -281,7 +282,7 @@ fn main() {
                 let player = [n(5), n(6), n(7), ee::ONE];
                 let cams = CamList::new(volume, Cam { pos: eye, view: v4(9), rot: v4(13), ..Cam::default() });
                 let v = MapView { player, puppet_show: n(8) != 0, ..MapView::new(&cams, &NO_SCREEN) };
-                a.step(&v, true, None, &mut Carried { field_rand: &mut area_rng });
+                a.step(&v, true, None, &mut Carried::with_rng(&mut area_rng, &mut area_kept));
                 let sky = a.systems().get::<Sky>();
                 let objects = a.systems().get::<StaticObjects>();
                 let anim = a.systems().get::<Anim>();

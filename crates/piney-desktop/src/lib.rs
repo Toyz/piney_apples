@@ -50,7 +50,8 @@ use piney_input::Pad;
 
 pub use save::{GcmnData, InitText, MailState, MainMemory, SIGN_TABLES, SaveState, Signs, TownSigns};
 pub use statics::{
-    AmbientStatics, ClothStatics, ExeScroll, ExeStatics, MoveTex, MoveTexTable, Pulses, RainStatics, SteamStatics,
+    AmbientStatics, ClothStatics, ExeScroll, ExeStatics, MoveTex, MoveTexTable, Pulses, RainStatics, ScrollMut,
+    SteamStatics,
 };
 
 use crate::acces::Accessory;

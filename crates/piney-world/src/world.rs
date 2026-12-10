@@ -477,8 +477,6 @@ impl World {
                 save: &carry.state.save,
                 event_start: world_man.event_start,
                 field_rand: &mut carry.state.main.field_rand,
-                move_tex: carry.state.gcmn.move_tex,
-                statics: carry.state.main.statics,
                 def_se,
                 kept: &mut carry.maps.event_map,
                 cc: &mut carry.state.main.gens.cc,
@@ -494,7 +492,7 @@ impl World {
                 // fieldrand from fieldSeed, randcnt 0; the WORLD Quit kept
                 // goes on as it was, with no SetHackFlag, Init or Generate
                 // (0x001a0700), else a new one. The story area is game.field.
-                let mut field = match carry.maps.field.take() {
+                match carry.maps.field.take() {
                     Some(field) => {
                         world_man.hack = carry.world_man.hack;
                         carry.state.main.field_rand = piney_data::dungeon::Rng::new(world_man.field_seed);
@@ -512,11 +510,15 @@ impl World {
                             None,
                             &mut carry.state.main.field_rand,
                         )?;
+                        // WORLD::Init's DrawSteam(0) for field type 0
+                        // (gcmn 0x005a6868-0x005a6884): a new WORLD's
+                        // alone, the kept one's counters go on.
+                        if field.def.ty == 0 {
+                            carry.state.main.ambient.steam.draw_steam_0();
+                        }
                         Box::new(field)
                     }
-                };
-                field.take(&carry.state.main.statics, &carry.state.main.ambient);
-                field
+                }
             }
             kind::DUNGEON => {
                 // WORLD_MAN::GO(2) (MUT main 0x001b5c0c): dungeon[n] as
@@ -548,7 +550,6 @@ impl World {
                 {
                     d.come_back(world_man.last_room, &mut carry.state.main.field_rand);
                 }
-                d.take(&carry.state.main.statics);
                 d.settle(&mut carry.state.main.gens.cc);
                 d
             }
@@ -1222,14 +1223,6 @@ impl World {
         self.rand_count
     }
 
-    /// The state the next mode takes: the save, with the area's statics
-    /// as it left them.
-    pub fn state_out(&self) -> SaveState {
-        let mut out = self.carry.state.clone();
-        self.area.put(&mut out);
-        out
-    }
-
     /// `SimGenerateCode`'s `fieldrand` (a gate menu's words): the one
     /// `fieldrand` goes on from `seed`, `randcnt` moved on by its 13 draws
     /// (INF main 0x0019e5c0).
@@ -1479,7 +1472,6 @@ impl World {
     pub fn leave(mut self) -> Carry {
         self.delete_fellows();
         self.store_conditions();
-        self.carry.state = self.state_out();
         let core = self.area.core();
         self.carry.resident.area =
             Some(crate::carry::AreaFile { stem: core.file.stem.clone(), written: core.written.clone() });
@@ -2676,7 +2668,12 @@ impl World {
                 odd: self.count & 1 != 0,
                 awake,
                 cc: &mut self.carry.state.main.gens.cc,
-                carried: Carried { field_rand: &mut self.carry.state.main.field_rand },
+                carried: Carried {
+                    field_rand: &mut self.carry.state.main.field_rand,
+                    statics: &mut self.carry.state.main.statics,
+                    ambient: &mut self.carry.state.main.ambient,
+                    move_tex: &mut self.carry.state.gcmn.move_tex,
+                },
                 save: &self.carry.state.save,
                 clear_all: no_active(ctrl, foes),
                 clear: &clear,

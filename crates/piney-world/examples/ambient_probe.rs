@@ -280,6 +280,7 @@ fn main() {
     let archive = Arc::new(Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let mut st: Option<(FieldArea, Genrand, u32)> = None;
     let mut rng = Rng::POWER_ON;
+    let mut kept = piney_desktop::SaveState::fresh();
     for line in std::io::stdin().lock().lines() {
         let line = line.unwrap();
         let w: Vec<&str> = line.split_whitespace().collect();
@@ -301,7 +302,7 @@ fn main() {
                 let centre = [n(10), n(11), 0, ONE];
                 let mut f =
                     FieldArea::with_world(&archive, volume, params, hack, server, Some(centre), &mut rng).unwrap();
-                f.take(&piney_desktop::ExeStatics::default(), &piney_desktop::AmbientStatics::POWER_ON);
+                kept = piney_desktop::SaveState::fresh();
                 let init = init_count(&archive, volume, &f, params.seed, hack, centre);
                 let hum = f.take_made().contains(&MapEvent::SeLoopStart);
                 let made = rng.count;
@@ -328,7 +329,7 @@ fn main() {
                     count += 1;
                     piney_battle::rand::Rng::rand(cc)
                 };
-                let events = f.step(&v, true, Some(&mut counted), &mut Carried { field_rand: &mut rng });
+                let events = f.step(&v, true, Some(&mut counted), &mut Carried::with_rng(&mut rng, &mut kept));
                 *cc_count += count;
                 let draws = draws_json(f);
                 let calls: Vec<String> = events.iter().map(call_json).collect();

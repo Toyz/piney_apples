@@ -13,9 +13,7 @@ use std::rc::Rc;
 
 use piney_data::Result;
 
-use super::{
-    BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, RoomCx, RoomPart, StepCx, Taken, TakenMut,
-};
+use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, RoomCx, RoomPart, StepCx};
 use crate::chara::pose::Play;
 use crate::draw::{Fogging, OBJ_LAYER};
 use crate::dungeon::Rooms;
@@ -48,19 +46,19 @@ pub struct Water {
     pub uv: u16,
 }
 
-/// The room's water (none in a room without the dummy) and the scroll.
+/// The room's water (none in a room without the dummy); the scroll is the
+/// executable's (`ExeStatics::dungeon_water`).
 #[derive(Clone)]
 pub struct RoomWater {
     def: &'static RoomWaterDef,
     rooms: Rc<Rooms>,
     pub water: Option<Water>,
-    pub u: F,
 }
 
 impl RoomWater {
     pub fn new(def: &'static RoomWaterDef, cx: &mut BuildCx) -> Result<RoomWater> {
         let rooms = cx.rooms.expect("a dungeon's water").clone();
-        Ok(RoomWater { def, rooms, water: None, u: 0 })
+        Ok(RoomWater { def, rooms, water: None })
     }
 
     /// `waterUVModifi` of water 0's model through the picture.
@@ -91,10 +89,11 @@ impl MapSystem for RoomWater {
                     w.plays.iter_mut().for_each(|p| {
                         p.forward(&file);
                     });
-                    w.uv = (ee::to_int(ee::mul(self.u, K4096)) & 0xffff) as u16;
-                    self.u = ee::add(self.u, STEP);
-                    if !ee::lt(self.u, ONE) {
-                        self.u = 0;
+                    let u = &mut cx.carried.statics.dungeon_water;
+                    w.uv = (ee::to_int(ee::mul(*u, K4096)) & 0xffff) as u16;
+                    *u = ee::add(*u, STEP);
+                    if !ee::lt(*u, ONE) {
+                        *u = 0;
                     }
                 }
             }
@@ -153,13 +152,5 @@ impl MapSystem for RoomWater {
             }
             _ => {}
         }
-    }
-
-    fn take(&mut self, c: &Taken) {
-        self.u = c.statics.dungeon_water;
-    }
-
-    fn put(&self, c: &mut TakenMut) {
-        c.statics.dungeon_water = self.u;
     }
 }

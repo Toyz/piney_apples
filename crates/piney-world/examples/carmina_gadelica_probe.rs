@@ -92,6 +92,7 @@ fn main() {
     let archive = Arc::new(Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let mut town: Option<Town> = None;
     let mut rng = Rng::POWER_ON;
+    let mut kept = piney_desktop::SaveState::fresh();
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
@@ -101,13 +102,14 @@ fn main() {
             Some("new") => {
                 let t = Town::open_with(&archive, volume, 2, n(1) != 0, &mut rng).unwrap();
                 rng = Rng::new(n(2));
+                kept = piney_desktop::SaveState::fresh();
                 println!("{}", state(&t));
                 town = Some(t);
             }
             Some("draw") => {
                 let t = town.as_mut().unwrap();
                 let cams = CamList::new(volume, Cam { pos: [n(1), n(2), n(3), ee::ONE], ..Cam::default() });
-                t.step(&MapView::new(&cams, &NO_SCREEN), &mut Carried { field_rand: &mut rng });
+                t.step(&MapView::new(&cams, &NO_SCREEN), &mut Carried::with_rng(&mut rng, &mut kept));
                 let events = t.take_events();
                 let s = t.systems();
                 let (sky, water, d) = (s.get::<Sky>().unwrap(), s.get::<Water>().unwrap(), s.get::<Airship>().unwrap());
@@ -151,7 +153,7 @@ fn main() {
                     rng.seed,
                     list(&scrolls.v),
                     bg,
-                    water.u
+                    kept.main.statics.town03_water
                 );
             }
             _ => println!("{{}}"),

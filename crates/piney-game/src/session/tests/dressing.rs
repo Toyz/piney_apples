@@ -338,7 +338,8 @@ fn a_lake_by_night_has_its_sky_and_fireflies() {
             panic!("in an area")
         }
         let MapKind::Dungeon(d) = a.world().area().kind() else { panic!("in the dungeon") };
-        let v = d.systems().get::<LakeSky>().expect("a lake's sky").v;
+        d.systems().get::<LakeSky>().expect("a lake's sky");
+        let v = a.world().state().main.statics.dungeon_lake;
         let flies =
             d.systems().get::<Fireflies>().map_or_else(Vec::new, |f| f.fireflies.iter().map(|f| f.pos).collect());
         (v, flies)
