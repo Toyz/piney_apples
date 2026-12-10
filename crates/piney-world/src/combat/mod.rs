@@ -499,7 +499,7 @@ pub struct Combat {
     /// What `ccRestoreSpcCondition` puts back into the characters built
     /// next, by `charTbl` row: the party's `storeCondition` when the scene
     /// restores it ([`crate::chara::party::restores_condition`]), else none.
-    pub restore: [Option<crate::chara::party::StoredCondition>; 18],
+    pub restore: Option<[crate::chara::party::StoredCondition; 18]>,
     /// What the object menus ask of Kite from the menu task, played before
     /// his next frame (the menu task runs after the world's here).
     pub kite_menu: Vec<KiteMenuCall>,
@@ -715,7 +715,7 @@ impl Combat {
             boss: None,
             heap_exit: boss::HEAP_EXIT,
             gens_alive: None,
-            restore: [None; 18],
+            restore: None,
             gimmick_lights: Default::default(),
             walk_lights: Default::default(),
             symbol_fires: Vec::new(),
@@ -786,13 +786,13 @@ impl Combat {
         &mut self,
         x: &mut Tasks,
         restore: bool,
-        store: &[Option<crate::chara::party::StoredCondition>; 18],
+        store: &[crate::chara::party::StoredCondition; 18],
     ) {
         let bounds = Self::bounds(x.scene.area, x.hits);
         let mut ev = Vec::new();
         for &(id, who) in &self.members {
             let ch = &mut self.scene.chars[who];
-            if restore && let Some(st) = usize::try_from(id).ok().and_then(|i| store.get(i)).copied().flatten() {
+            if restore && let Some(st) = usize::try_from(id).ok().and_then(|i| store.get(i)) {
                 st.restore(ch);
             }
             affect::condition_adjustment(ch, piney_battle::event::Who::Char(who), &mut ev);
@@ -811,7 +811,7 @@ impl Combat {
         if ch.party_flag != 1 {
             return;
         }
-        let Some(st) = usize::try_from(id).ok().and_then(|i| self.restore.get(i)).copied().flatten() else { return };
+        let Some(st) = self.restore.as_ref().zip(usize::try_from(id).ok()).and_then(|(r, i)| r.get(i)) else { return };
         st.restore(ch);
         if ch.hp == 0 {
             ch.sp = 0;

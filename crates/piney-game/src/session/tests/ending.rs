@@ -33,17 +33,13 @@ fn event_314_plays_through_field_126() {
     };
     let Some(mut s) = story_session_on("quarantine", 314, left) else { return };
     s.carry.gcmn.spcs = crate::start::party_of(&[2]);
-    s.carry.gcmn.spcs.store[2] = Some(piney_world::chara::party::StoredCondition {
-        cond: [0; 16],
-        speed_value: 0,
-        temp: [0; 16],
-        time: [0; 16],
+    s.carry.gcmn.spcs.store[2] = piney_world::chara::party::StoredCondition {
         hp: 17,
         sp: 5,
         max_hp: 120,
         max_sp: 60,
-        condition_num: 0,
-    });
+        ..piney_world::chara::party::StoredCondition::ZERO
+    };
     let mut party = None;
     let (mut pad, mut pilot) = (Pad::default(), super::survey::StoryPilot::default());
     let (mut field, mut ended, mut rolled) = (None, None, 0u32);
@@ -63,7 +59,12 @@ fn event_314_plays_through_field_126() {
             field = Some((f, w.world_man().event, empty));
             gcmn = Some((w.state().gcmn.move_tex, w.state().gcmn.town_signs));
             let p = w.spcs();
-            party = Some((p.registry.map(|r| r.id), p.member_id, p.num, p.store.iter().all(Option::is_none)));
+            party = Some((
+                p.registry.map(|r| r.id),
+                p.member_id,
+                p.num,
+                p.store.iter().all(|r| *r == piney_world::chara::party::StoredCondition::ZERO),
+            ));
         }
         if let Stage::Area(a) = &s.stage
             && !a.in_town()

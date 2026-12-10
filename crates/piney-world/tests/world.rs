@@ -744,3 +744,38 @@ fn the_spc_globals_outlive_the_scene() {
     let carry = world.leave();
     assert_eq!((carry.spc.opn_cnt, carry.spc.party_strategy, carry.spc.battle_condition), (60, 0, 0));
 }
+
+/// `ccRestoreSpcCondition` (gcmn 0x0056cfc0) copies the character's row of
+/// `storeCondition[18]` (gcmn bss 0x0072fb00) whatever it holds once its
+/// test passes (0x0056cfc0-0x0056d004: not in a town, not after log in, not
+/// field 13 under `eventStatus[39]`): a row never stored is the bss's
+/// zeros, so the party character it is restored into stands as a ghost
+/// with no HP. The port had kept a row unstored as None and restored
+/// nothing.
+#[test]
+fn a_row_never_stored_restores_its_zeros() {
+    use piney_world::area::{Scene, WorldMan};
+    use piney_world::chara::party::StoredCondition;
+    let Some((mut iso, archive)) = disc() else { return };
+    let save = new_game(&mut iso);
+    let world = World::log_in(&mut iso, archive.clone(), save).unwrap();
+    let mut carry = world.leave();
+    carry.gcmn.spcs.store[0] = StoredCondition::ZERO;
+    carry.world_man =
+        WorldMan { field_seed: 0x1234_5677, field_type: 2, ground: 1, object: 1, hack: 2, ..WorldMan::default() };
+    let mut scene = Scene::init(piney_data::volume::Volume::Inf);
+    (scene.area, scene.area_prev, scene.field) = (1, 0, 0);
+    carry.scene = scene;
+    let mut world =
+        World::enter(&mut iso, archive, carry, piney_world::Arrival::default()).map_err(|(e, _)| e).unwrap();
+    let mut pad = Pad::default();
+    let k = loop {
+        if let Some(k) = world.combat().kite {
+            break k;
+        }
+        step(&mut world, &mut pad, Raw::default());
+    };
+    let ch = &world.combat().scene.chars[k];
+    assert_eq!((ch.hp, ch.max_hp, ch.sp), (0, 0, 0));
+    assert_ne!(ch.spc_char.flags & piney_battle::chara::spc_flag::GHOST, 0, "a ghost");
+}

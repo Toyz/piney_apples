@@ -41,7 +41,8 @@ const INVITE_DIST: crate::ee::F = 0x4316_0000;
 /// `ccStoreCondition` (0x70 bytes; `storeCondition[18]`, gcmn 0x0072fb00,
 /// by `charTbl` row): what `ccStoreSpcConditionOne` (0x0056ccd0) keeps of
 /// a party character when a scene ends, for `ccRestoreSpcCondition` to put
-/// back when the next one builds it.
+/// back when the next one builds it. A row never stored holds the bss's
+/// zeros ([`StoredCondition::ZERO`]), which the restore copies all the same.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StoredCondition {
     /// `ccChar.condition` (+0x08: the 16 shorts, +0x28 `speedValue`).
@@ -61,6 +62,19 @@ pub struct StoredCondition {
 }
 
 impl StoredCondition {
+    /// The row as a load of GCMN.PRG leaves it.
+    pub const ZERO: StoredCondition = StoredCondition {
+        cond: [0; 16],
+        speed_value: 0,
+        temp: [0; 16],
+        time: [0; 16],
+        hp: 0,
+        sp: 0,
+        max_hp: 0,
+        max_sp: 0,
+        condition_num: 0,
+    };
+
     /// `ccStoreSpcConditionOne(ch)`.
     pub fn of(ch: &piney_battle::Char) -> Option<StoredCondition> {
         let p = ch.spc()?;
@@ -132,8 +146,8 @@ pub struct Spcs {
     pub member_char: [Option<i32>; SLOTS],
     /// `ccParty::num`.
     pub num: i32,
-    /// `storeCondition[18]` by `charTbl` row (never stored: None).
-    pub store: [Option<StoredCondition>; 18],
+    /// `storeCondition[18]` by `charTbl` row (never stored: zeros).
+    pub store: [StoredCondition; 18],
 }
 
 impl Default for Spcs {
@@ -155,7 +169,7 @@ impl Spcs {
             member_id: [0; SLOTS],
             member_char: [None; SLOTS],
             num: 0,
-            store: [None; 18],
+            store: [StoredCondition::ZERO; 18],
         };
         s.initialise();
         s
@@ -195,7 +209,22 @@ impl Spcs {
             if let (Some(slot), Some(c)) =
                 (usize::try_from(id).ok().and_then(|i| self.store.get_mut(i)), StoredCondition::of(ch))
             {
-                *slot = Some(c);
+                *slot = c;
+            }
+        }
+    }
+
+    /// `storeCondition` as the scene before a jump-in (`--mode story:N`,
+    /// which plays none) would have left it: Kite and each registered
+    /// character as its build from the save gives it (`SpcParam`,
+    /// `SetBaseParam`), untouched, so the restore puts back what the build
+    /// made.
+    pub fn store_as_built(&mut self, save: &piney_data::save::SaveData) {
+        let ids: Vec<i32> = std::iter::once(0).chain(self.registry.iter().map(|r| r.id).filter(|&id| id > 0)).collect();
+        for id in ids {
+            let ch = piney_battle::Char::pc(piney_battle::param::SpcParam::from_save(save, id as usize));
+            if let (Some(slot), Some(c)) = (self.store.get_mut(id as usize), StoredCondition::of(&ch)) {
+                *slot = c;
             }
         }
     }

@@ -793,16 +793,9 @@ impl World {
         self.combat.entrance = self.entrance();
         // ccRestoreSpcCondition's test, for the constructors below.
         let es39 = self.carry.state.save.u8(offset::EVENT_STATUS + 39) as i8;
-        self.combat.restore = if crate::chara::party::restores_condition(
-            area,
-            self.carry.scene.area_prev,
-            self.carry.scene.field,
-            es39,
-        ) {
-            self.carry.gcmn.spcs.store
-        } else {
-            [None; 18]
-        };
+        self.combat.restore =
+            crate::chara::party::restores_condition(area, self.carry.scene.area_prev, self.carry.scene.field, es39)
+                .then_some(self.carry.gcmn.spcs.store);
         let body = Rc::new(self.kite.body.clone());
         let bracelet = self.carry.state.save.u8(offset::PLCOL) != 0;
         let swaps = self.kite.swaps(bracelet);

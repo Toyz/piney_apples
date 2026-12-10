@@ -1071,7 +1071,7 @@ fn gcmn_load_probe(log_in: bool) -> String {
         mc,
         s.member_id,
         s.num,
-        s.store.iter().flatten().count(),
+        s.store.iter().filter(|r| **r != piney_world::chara::party::StoredCondition::ZERO).count(),
         c.gcmn.start_pos == Default::default(),
     )
 }

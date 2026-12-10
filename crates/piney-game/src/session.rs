@@ -432,6 +432,7 @@ impl Session {
                 if let Some(spcs) = spcs {
                     self.carry.gcmn.spcs = spcs;
                 }
+                self.carry.gcmn.spcs.store_as_built(&state.save);
                 self.world_stage(state, vm, false)?
             }
         };
