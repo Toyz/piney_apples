@@ -200,8 +200,8 @@ pub(crate) fn archive_of(iso: &std::path::Path) -> Arc<Archive> {
 }
 
 /// A run of `iso` with `archive` and no memory card, to load a state into.
-pub(crate) fn into(archive: Arc<Archive>, iso: &Path) -> file::Into<'_> {
-    file::Into { archive, disc: iso, card: None }
+pub(crate) fn into(archive: Arc<Archive>, iso: &Path) -> file::Loading<'_> {
+    file::Loading { archive, disc: iso, card: None }
 }
 
 /// Where the tests' state files go: the target folder, beside the tests.

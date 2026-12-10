@@ -136,7 +136,7 @@ pub fn header(bytes: &[u8]) -> Result<(Header, &[u8]), Refusal> {
 
 /// What a state is loaded into: the running game's build's archive, its
 /// disc, and the memory card folder it plays with (the port's, kept).
-pub struct Into<'a> {
+pub struct Loading<'a> {
     pub archive: Arc<Archive>,
     pub disc: &'a Path,
     pub card: Option<PathBuf>,
@@ -144,7 +144,7 @@ pub struct Into<'a> {
 
 /// The state in `bytes`, for the game `here`, loaded `into` it; refused,
 /// saying why, unless all of it is this game's.
-pub fn decode(bytes: &[u8], here: &Here, into: Into) -> Result<Snapshot, Refusal> {
+pub fn decode(bytes: &[u8], here: &Here, into: Loading) -> Result<Snapshot, Refusal> {
     let (h, body) = header(bytes)?;
     if h.port != here.port {
         return Err(Refusal::Port(h.port));
@@ -180,7 +180,7 @@ pub fn save(path: &Path, s: &Snapshot, here: &Here) -> Result<(), String> {
 }
 
 /// The state at `path` ([`decode`]).
-pub fn load(path: &Path, here: &Here, into: Into) -> Result<Snapshot, Refusal> {
+pub fn load(path: &Path, here: &Here, into: Loading) -> Result<Snapshot, Refusal> {
     let bytes = std::fs::read(path).map_err(|e| Refusal::Unreadable(e.to_string()))?;
     decode(&bytes, here, into)
 }

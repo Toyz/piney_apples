@@ -558,7 +558,7 @@ impl App {
             },
             "state_load" => {
                 let into =
-                    states::file::Into { archive: self.archive.clone(), disc: &self.iso, card: self.card.clone() };
+                    states::file::Loading { archive: self.archive.clone(), disc: &self.iso, card: self.card.clone() };
                 let s = match self.states.get(slot, into) {
                     Ok(s) => s,
                     Err(_) if self.states.is_empty(slot) => return format!("State {slot} is empty"),

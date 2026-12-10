@@ -246,7 +246,7 @@ impl Slots {
 
     /// Slot `slot`'s state: as this run kept it, else read from its file
     /// into the running game.
-    pub fn get(&self, slot: usize, into: file::Into) -> Result<Snapshot, String> {
+    pub fn get(&self, slot: usize, into: file::Loading) -> Result<Snapshot, String> {
         if let Some(s) = self.kept.get(slot).and_then(Option::as_ref) {
             return Ok(s.clone());
         }
@@ -307,7 +307,7 @@ impl Headless {
                 }
             }
             Some("state_load") => {
-                let into = file::Into { archive: archive.clone(), disc, card: card.map(Path::to_path_buf) };
+                let into = file::Loading { archive: archive.clone(), disc, card: card.map(Path::to_path_buf) };
                 let s = self.slots.get(slot, into)?;
                 live.restore(s)
             }
