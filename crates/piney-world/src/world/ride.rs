@@ -238,7 +238,7 @@ impl World {
             &mut *self.area,
             &mut self.camera,
             (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-            &mut self.carry.blur,
+            (&mut self.carry.blur, &mut self.carry.spc),
             CamPad::default(),
             &info,
         );

@@ -38,6 +38,8 @@ pub struct KiteRun {
     pub spcs: Spcs,
     /// The boss blur callbacks' statics (main's memory: power-on's).
     pub blur: piney_battle::boss::blur::Statics,
+    /// `ccThSpc`'s globals (main's memory: power-on's).
+    pub spc: piney_battle::frame::SpcThread,
     /// The game's generators (main's memory).
     pub gens: Gens,
     pub save: SaveData,
@@ -67,7 +69,7 @@ impl KiteRun {
         let dirc = [0, 0, s.dirc_z, 0];
         // Kite built on rand() from 1, then the case's seed.
         let mut gens = Gens::default();
-        combat.add_kite(&mut gens, &save, s.pos, s.dirc_z, s.arriving, 0, 1, body.clone(), Vec::new(), hits, s.area);
+        combat.add_kite(&mut gens, 0, &save, s.pos, s.dirc_z, s.arriving, 0, 1, body.clone(), Vec::new(), hits, s.area);
         gens.rand = Rand(u64::from(s.seed));
         let mut spcs = Spcs::new_game();
         spcs.set_party();
@@ -76,6 +78,7 @@ impl KiteRun {
             combat,
             spcs,
             blur: Default::default(),
+            spc: Default::default(),
             gens,
             save,
             camera: Camera::new(hits.volume, s.pos, dirc, s.mode, Scheme::new(s.scheme)),
@@ -136,6 +139,7 @@ impl KiteRun {
             effect_sw: true,
             spcs: Some(&mut self.spcs),
             blur: &mut self.blur,
+            spc: &mut self.spc,
             gens: &mut self.gens,
             own: None,
         };

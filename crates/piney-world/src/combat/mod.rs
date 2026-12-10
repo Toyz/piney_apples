@@ -134,6 +134,8 @@ pub struct Tasks<'a> {
     /// The boss blur callbacks' function statics (main's memory, the
     /// carry's).
     pub blur: &'a mut piney_battle::boss::blur::Statics,
+    /// `ccThSpc`'s globals (main's memory, the carry's).
+    pub spc: &'a mut SpcThread,
     /// The game's generators (main's memory), which the tasks draw from in
     /// place.
     pub gens: &'a mut piney_data::rand::Gens,
@@ -422,7 +424,6 @@ pub struct Combat {
     pub skills: RefCell<Skills>,
     pub ctrl: EntryCtrl,
     pub reg: Register,
-    pub spc: SpcThread,
     pub player: kite::Player,
     /// The globals as the world last gave them (the frame's, or a menu's
     /// at its `EntryAffect`), for a boss's `Affect` run from outside its
@@ -684,7 +685,6 @@ impl Combat {
             skills: RefCell::new(Skills { xnote: true, ..Skills::default() }),
             ctrl: EntryCtrl::default(),
             reg: Register::default(),
-            spc: SpcThread::default(),
             player: kite::Player::default(),
             env: Env::default(),
             kite: None,
@@ -846,6 +846,7 @@ impl Combat {
     pub fn add_kite(
         &mut self,
         g: &mut piney_data::rand::Gens,
+        party_strategy: i32,
         save: &SaveData,
         pos: V4,
         rot: F,
@@ -921,8 +922,7 @@ impl Combat {
         }
         r.write(&mut self.scene, &mut self.crew);
         let chat = if area == 0 { 150 } else { self.entrance.chat };
-        let strategy = self.spc.party_strategy as i16;
-        let mut ai = BAi::new(who, 0, strategy, chat, &mut g.rand);
+        let mut ai = BAi::new(who, 0, party_strategy as i16, chat, &mut g.rand);
         ai.level_old = self.scene.chars[who].level();
         self.crew.ais.insert(who, ai);
         let mut r = spc::SpcRec::read(&self.scene, &self.crew, who, self.kite, true);
@@ -954,6 +954,7 @@ impl Combat {
     pub fn add_member(
         &mut self,
         g: &mut piney_data::rand::Gens,
+        party_strategy: i32,
         save: &SaveData,
         id: i32,
         pos: V4,
@@ -1047,8 +1048,7 @@ impl Combat {
         }
         r.write(&mut self.scene, &mut self.crew);
         let chat = if area == 0 { 150 } else { self.entrance.chat };
-        let strategy = self.spc.party_strategy as i16;
-        let mut ai = BAi::new(who, id as usize, strategy, chat, &mut g.rand);
+        let mut ai = BAi::new(who, id as usize, party_strategy as i16, chat, &mut g.rand);
         ai.level_old = self.scene.chars[who].level();
         self.crew.ais.insert(who, ai);
         let mut r = spc::SpcRec::read(&self.scene, &self.crew, who, self.kite, true);
@@ -1134,7 +1134,7 @@ impl Combat {
         let game = self.entry_game(&x.scene, &x.wm);
         self.ctrl = EntryCtrl::new(&game);
         self.reg.register_event_mng(&d.t, &d.st, registry);
-        self.spc.start(x.save, self.battle.in_battle);
+        x.spc.start(x.save, self.battle.in_battle);
         let kite_pos = self.kite.map_or(ee::VF0, |k| self.scene.chars[k].pos);
         let bounds = Self::bounds(x.scene.area, x.hits);
         let mut outs = Vec::new();
@@ -1516,7 +1516,7 @@ impl Combat {
         // frame's first draw.
         self.drain_chats(x.gens, t, x.save, &party, &[]);
         // ccThSpc (48), ccThAISystem (48).
-        if let Some(SpcOut::Shout { operation }) = self.spc.frame(t, x.save, &party, area, in_battle, x.puppet_show) {
+        if let Some(SpcOut::Shout { operation }) = x.spc.frame(t, x.save, &party, area, in_battle, x.puppet_show) {
             self.shows.push(Show::Shout(operation));
         }
         self.crew.tick();
@@ -1541,8 +1541,8 @@ impl Combat {
             field_attr: 0,
             menu_type: x.menu_type,
             event_lock: i32::from(x.puppet_show),
-            spc_battle_condition: self.spc.battle_condition,
-            party_strategy: self.spc.party_strategy,
+            spc_battle_condition: x.spc.battle_condition,
+            party_strategy: x.spc.party_strategy,
             player: Some(kite_i),
             field_24: x.scene.field,
             pg_ride_flag: i32::from(self.ride.flag),
@@ -2672,6 +2672,7 @@ impl Combat {
         scene: &crate::area::Scene,
         save: &mut SaveData,
         in_battle: i32,
+        spc: &SpcThread,
         f: impl FnOnce(&mut party_ai::Ctx) -> R,
     ) -> R {
         let d = self.data.clone();
@@ -2684,8 +2685,8 @@ impl Combat {
             area,
             field: scene.dungeon,
             menu_type: -1,
-            spc_battle_condition: self.spc.battle_condition,
-            party_strategy: self.spc.party_strategy,
+            spc_battle_condition: spc.battle_condition,
+            party_strategy: spc.party_strategy,
             player: self.kite,
             field_24: scene.field,
             ..party_ai::Game::default()

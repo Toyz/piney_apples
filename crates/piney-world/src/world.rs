@@ -769,8 +769,6 @@ impl World {
             return;
         }
         self.rebooted = true;
-        // The members' AIs start with partyStrategy as the last scene left it.
-        self.combat.spc.party_strategy = self.carry.party_strategy;
         let crate::carry::StartPos { lead: pos, rot, members: starts } = self.carry.gcmn.start_pos;
         // A registry word's partyFlag bits (3, signed).
         let party_flag = |w: i32| (((w & 7) << 5) as i8) >> 5;
@@ -812,6 +810,7 @@ impl World {
         let save = &self.carry.state.save;
         self.combat.add_kite(
             &mut self.carry.state.main.gens,
+            self.carry.spc.party_strategy,
             save,
             pos,
             rot,
@@ -842,6 +841,7 @@ impl World {
                     let save = &self.carry.state.save;
                     self.combat.add_member(
                         &mut self.carry.state.main.gens,
+                        self.carry.spc.party_strategy,
                         save,
                         id,
                         at,
@@ -876,6 +876,7 @@ impl World {
                     let save = &self.carry.state.save;
                     self.combat.add_member(
                         &mut self.carry.state.main.gens,
+                        self.carry.spc.party_strategy,
                         save,
                         r.id,
                         [0, 0, 0, crate::ee::ONE],
@@ -1399,7 +1400,7 @@ impl World {
                 &mut *self.area,
                 &mut self.camera,
                 (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-                &mut self.carry.blur,
+                (&mut self.carry.blur, &mut self.carry.spc),
                 cpad,
                 &info,
             );
@@ -1419,7 +1420,7 @@ impl World {
             &mut *self.area,
             &mut self.camera,
             (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-            &mut self.carry.blur,
+            (&mut self.carry.blur, &mut self.carry.spc),
             cpad,
             &info,
         );
@@ -1456,7 +1457,7 @@ impl World {
             &mut *self.area,
             &mut self.camera,
             (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-            &mut self.carry.blur,
+            (&mut self.carry.blur, &mut self.carry.spc),
             CamPad::default(),
             &info,
         );
@@ -2056,6 +2057,7 @@ impl World {
             &scene,
             &mut self.carry.state.save,
             in_battle,
+            &self.carry.spc,
             f,
         )
     }
@@ -2358,7 +2360,7 @@ impl World {
             &mut *self.area,
             &mut self.camera,
             (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-            &mut self.carry.blur,
+            (&mut self.carry.blur, &mut self.carry.spc),
             CamPad::default(),
             &info,
         );
@@ -2397,7 +2399,7 @@ impl World {
             &mut *self.area,
             &mut self.camera,
             (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-            &mut self.carry.blur,
+            (&mut self.carry.blur, &mut self.carry.spc),
             CamPad::default(),
             &info,
         );
@@ -2557,7 +2559,7 @@ impl World {
             &mut *self.area,
             &mut self.camera,
             (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-            &mut self.carry.blur,
+            (&mut self.carry.blur, &mut self.carry.spc),
             CamPad::default(),
             &info,
         );
@@ -2739,7 +2741,7 @@ impl World {
             &mut *self.area,
             &mut self.camera,
             (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-            &mut self.carry.blur,
+            (&mut self.carry.blur, &mut self.carry.spc),
             *cpad,
             &info,
         );
@@ -2798,7 +2800,7 @@ impl World {
             &mut *self.area,
             &mut self.camera,
             (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-            &mut self.carry.blur,
+            (&mut self.carry.blur, &mut self.carry.spc),
             *cpad,
             &info,
         );
@@ -2816,7 +2818,7 @@ impl World {
                 &mut *self.area,
                 &mut self.camera,
                 (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-                &mut self.carry.blur,
+                (&mut self.carry.blur, &mut self.carry.spc),
                 *cpad,
                 &info,
             );
@@ -2832,7 +2834,6 @@ impl World {
         for _ in 0..transfers {
             self.requests.push(Request::Game(crate::Request::Transfer));
         }
-        self.carry.party_strategy = self.combat.spc.party_strategy;
         if self.carry.gcmn.spcs.party() != before {
             self.combat.set_party(self.carry.gcmn.spcs.party());
         }
@@ -2891,7 +2892,7 @@ impl World {
                 &mut *self.area,
                 &mut self.camera,
                 (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-                &mut self.carry.blur,
+                (&mut self.carry.blur, &mut self.carry.spc),
                 *cpad,
                 &info,
             );
@@ -3807,7 +3808,7 @@ impl World {
                 &mut *self.area,
                 &mut self.camera,
                 (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-                &mut self.carry.blur,
+                (&mut self.carry.blur, &mut self.carry.spc),
                 CamPad::default(),
                 &info,
             );
@@ -3834,7 +3835,7 @@ impl World {
                 &mut *self.area,
                 &mut self.camera,
                 (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-                &mut self.carry.blur,
+                (&mut self.carry.blur, &mut self.carry.spc),
                 CamPad::default(),
                 &info,
             );
@@ -4280,7 +4281,7 @@ fn tasks<'a>(
     area: &'a mut dyn AreaMap,
     camera: &'a mut Camera,
     (save, gens): (&'a mut piney_data::save::SaveData, &'a mut piney_data::rand::Gens),
-    blur: &'a mut piney_battle::boss::blur::Statics,
+    (blur, spc): (&'a mut piney_battle::boss::blur::Statics, &'a mut piney_battle::frame::SpcThread),
     pad: CamPad,
     i: &TaskInfo,
 ) -> combat::Tasks<'a> {
@@ -4309,6 +4310,7 @@ fn tasks<'a>(
         effect_sw: i.effect_sw,
         spcs: None,
         blur,
+        spc,
         gens,
         own: None,
     }

@@ -712,3 +712,35 @@ fn a_kept_fields_steam_goes_on() {
     let world = enter(&mut iso, carry);
     assert_eq!(world.state().main.ambient.steam, steam, "the kept WORLD has no Init");
 }
+
+/// `ccThSpc`'s globals are main's (`partyStrategy` 0x00378ce0, `spcOpnCnt`
+/// 0x003782c0, `spcCheckInBattleOld` 0x00378cfc, `spcBattleCondition`
+/// 0x00378d00) and outlive the scene: Kite's AI, made at the set-up before
+/// `ccThSpc` first runs, takes the strategy the scene before left
+/// (`ccAI::ccAI`), and the frames write them where the carry holds them.
+#[test]
+fn the_spc_globals_outlive_the_scene() {
+    use piney_battle::frame::SpcThread;
+    let Some((mut iso, archive)) = disc() else { return };
+    let save = new_game(&mut iso);
+    let world = World::log_in(&mut iso, archive.clone(), save).unwrap();
+    let mut carry = world.leave();
+    carry.spc = SpcThread { in_battle_old: 0, opn_cnt: 7, battle_condition: 5, party_strategy: 2 };
+    let mut world =
+        World::enter(&mut iso, archive, carry, piney_world::Arrival::default()).map_err(|(e, _)| e).unwrap();
+    let mut pad = Pad::default();
+    let kite = loop {
+        if let Some(k) = world.combat().kite {
+            break k;
+        }
+        step(&mut world, &mut pad, Raw::default());
+    };
+    assert_eq!(world.combat().crew.ais[&kite].strategy, 2, "the scene before's partyStrategy");
+    for _ in 0..30 {
+        step(&mut world, &mut pad, Raw::default());
+    }
+    // In the Root Town ccSpcShoutOperationName puts spcOpnCnt back to 60,
+    // and ccSpcSetOperation takes the save's operation.
+    let carry = world.leave();
+    assert_eq!((carry.spc.opn_cnt, carry.spc.party_strategy, carry.spc.battle_condition), (60, 0, 0));
+}

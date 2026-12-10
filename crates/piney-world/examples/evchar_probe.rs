@@ -51,6 +51,7 @@ struct Run {
     spcs: Spcs,
     /// The boss blur callbacks' statics (main's memory: power-on's).
     blur: piney_battle::boss::blur::Statics,
+    spc: piney_battle::frame::SpcThread,
     save: SaveData,
     camera: Camera,
     /// The game's generators (main's memory).
@@ -237,7 +238,20 @@ fn main() {
                 // ccSPC::Reboot's Kite, arriving in the town (area 0).
                 // Kite built on rand() from 1, then the case's seed.
                 let mut gens = Gens::default();
-                combat.add_kite(&mut gens, &save, pos, dirc[2], true, boot, 1, kite.clone(), Vec::new(), &mut hits, 0);
+                combat.add_kite(
+                    &mut gens,
+                    0,
+                    &save,
+                    pos,
+                    dirc[2],
+                    true,
+                    boot,
+                    1,
+                    kite.clone(),
+                    Vec::new(),
+                    &mut hits,
+                    0,
+                );
                 gens.rand = Rand(u64::from(n(7)));
                 combat.set_party(spcs.party());
                 run = Some(Run {
@@ -245,6 +259,7 @@ fn main() {
                     combat,
                     spcs,
                     blur: Default::default(),
+                    spc: Default::default(),
                     save,
                     camera: Camera::new(volume, pos, dirc, mode, Scheme::new(n(5) as i32)),
                     gens,
@@ -280,7 +295,20 @@ fn main() {
                 let keep = r.gens.rand;
                 let who = r
                     .combat
-                    .build_member(&mut r.gens, &archive, &r.save, code, file, ee::VF0, 0, boot, pf, i, &mut r.hits)
+                    .build_member(
+                        &mut r.gens,
+                        r.spc.party_strategy,
+                        &archive,
+                        &r.save,
+                        code,
+                        file,
+                        ee::VF0,
+                        0,
+                        boot,
+                        pf,
+                        i,
+                        &mut r.hits,
+                    )
                     .unwrap();
                 r.gens.rand = keep;
                 if let Some(s) = r.combat.crew.spc.get_mut(&who) {
@@ -365,6 +393,7 @@ fn main() {
                         effect_sw: true,
                         spcs: Some(&mut r.spcs),
                         blur: &mut r.blur,
+                        spc: &mut r.spc,
                         gens: &mut r.gens,
                         own: None,
                     };

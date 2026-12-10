@@ -25,6 +25,7 @@ impl Combat {
     pub fn build_member(
         &mut self,
         g: &mut piney_data::rand::Gens,
+        party_strategy: i32,
         archive: &Arc<Archive>,
         save: &piney_data::save::SaveData,
         id: i32,
@@ -52,7 +53,7 @@ impl Combat {
                 return None;
             }
         };
-        let w = self.add_member(g, save, id, pos, rot, boot, party_flag, body, hits, 0, list_num);
+        let w = self.add_member(g, party_strategy, save, id, pos, rot, boot, party_flag, body, hits, 0, list_num);
         Some(w)
     }
 

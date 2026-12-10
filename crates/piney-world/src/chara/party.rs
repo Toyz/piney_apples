@@ -671,6 +671,7 @@ impl crate::town::cast::TownCast {
         let (pos, dirc) = self.start_of(world, r.id);
         world.combat.build_member(
             &mut world.carry.state.main.gens,
+            world.carry.spc.party_strategy,
             &world.archive,
             &world.carry.state.save,
             r.id,

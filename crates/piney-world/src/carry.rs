@@ -13,6 +13,7 @@ use crate::dungeon::DungeonArea;
 use crate::ee::{F, V4};
 use crate::field::area::FieldArea;
 use crate::story_map::StoryArea;
+use piney_battle::frame::SpcThread;
 use piney_data::volume::Volume;
 use piney_desktop::SaveState;
 
@@ -45,12 +46,13 @@ pub struct Carry {
     /// slot's `manualSW`. Only `MenuBan` writes it (INF main 0x001b24f4);
     /// `ccEvent::Init` leaves it, so it lasts from boot to power-off.
     pub spc_mode: [bool; party::SLOTS],
-    /// `partyStrategy` (INF main 0x00378ce0): what `ccSpcSetOperation`
-    /// last took from the save's operation (gcmn 0x005a1974-0x005a19a0,
-    /// its only writer), and a new AI's strategy (`ccAI::ccAI`). The
-    /// members a scene builds before its `ccThSpc` first runs get the
-    /// scene before's (0 after power-on).
-    pub party_strategy: i32,
+    /// `ccThSpc`'s globals in main ([`SpcThread`]): `partyStrategy` (INF
+    /// 0x00378ce0, which `ccSpcSetOperation` alone writes, gcmn
+    /// 0x005a1974-0x005a19a0, and a new AI takes in `ccAI::ccAI`, so the
+    /// members a scene builds before its `ccThSpc` first runs get the scene
+    /// before's), `spcOpnCnt`, `spcCheckInBattleOld` and
+    /// `spcBattleCondition`, as the executable starts them at power-on.
+    pub spc: SpcThread,
     /// `gtHackFlag` (INF main 0x00378a98).
     pub gt_hack: bool,
     /// The boss blur callbacks' function statics (main's memory).
@@ -209,7 +211,7 @@ impl Carry {
             resident: Resident::default(),
             gcmn: GcmnBss { spcs: Spcs::new_game(), start_pos: StartPos::default() },
             spc_mode: [false; party::SLOTS],
-            party_strategy: 0,
+            spc: SpcThread::default(),
             gt_hack: false,
             blur: Default::default(),
             event_cam: EventCam::new(),
@@ -271,7 +273,7 @@ mod tests {
     #[test]
     fn a_gcmn_load_resets_its_bss_alone() {
         let mut c = Carry::power_on(Volume::Inf);
-        c.party_strategy = 2;
+        c.spc.party_strategy = 2;
         c.spc_mode = [false, true, true];
         c.gcmn.spcs.num = 3;
         c.gcmn.spcs.member_id = [0, 4, 5];
@@ -279,7 +281,7 @@ mod tests {
         c.load_gcmn();
         assert_eq!(c.gcmn, GcmnBss::loaded());
         assert_eq!((c.gcmn.spcs.member_id, c.gcmn.spcs.num, c.gcmn.spcs.registry_num), ([0; 3], 0, 1));
-        assert_eq!((c.party_strategy, c.spc_mode), (2, [false, true, true]));
+        assert_eq!((c.spc.party_strategy, c.spc_mode), (2, [false, true, true]));
         c.log_in();
         assert_eq!(c.gcmn.spcs, Spcs::new_game());
         assert_eq!((c.gcmn.spcs.member_id, c.gcmn.spcs.num), ([0, -1, -1], 1));
