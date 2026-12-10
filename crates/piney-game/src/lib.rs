@@ -1870,7 +1870,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         // Under `--fast`, the frames not shown, drawn only when a later
         // one reads them (as the window's fast-forward).
         let mut undrawn = catch_up::CatchUp::default();
-        let mut headless_states = states::Headless::new(states::Slots::new(states_dir.clone()));
+        let mut headless_states = states::Headless::new(states::Slots::new(states_dir));
         for f in 0..frames {
             // The console's commands once the mode has run a frame.
             if f == 1

@@ -129,7 +129,7 @@ pub trait MemoryCard: CloneCard {
 pub enum CardState {
     None(NoCard),
     Files(FilesCard),
-    Mem(MemCard),
+    Mem(Box<MemCard>),
 }
 
 impl Serialize for Box<dyn MemoryCard> {
@@ -146,7 +146,7 @@ impl<'de> Deserialize<'de> for Box<dyn MemoryCard> {
         Ok(match CardState::deserialize(d)? {
             CardState::None(c) => Box::new(c),
             CardState::Files(c) => Box::new(c),
-            CardState::Mem(c) => Box::new(c),
+            CardState::Mem(c) => c,
         })
     }
 }
@@ -176,7 +176,7 @@ pub struct NoCard;
 
 impl MemoryCard for NoCard {
     fn state(&self) -> Option<CardState> {
-        Some(CardState::None(self.clone()))
+        Some(CardState::None(*self))
     }
 
     fn check_port(&mut self, _port: i32) -> PortState {
@@ -979,7 +979,7 @@ impl Default for MemCard {
 
 impl MemoryCard for MemCard {
     fn state(&self) -> Option<CardState> {
-        Some(CardState::Mem(self.clone()))
+        Some(CardState::Mem(Box::new(self.clone())))
     }
 
     fn check_port(&mut self, port: i32) -> PortState {

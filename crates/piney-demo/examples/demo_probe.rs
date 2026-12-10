@@ -10,7 +10,6 @@
 use piney_data::keyed::Keyed;
 use std::collections::HashMap;
 use std::io::BufRead;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
@@ -26,7 +25,6 @@ use piney_demo::{Control, Phase, Request, task};
 use piney_desktop::anm::{Ctx, trace};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::card::FilesCard;
-use piney_desktop::kanji::Fonts;
 use piney_desktop::savesys::{OPERATE_TITLE, SaveSys};
 use piney_desktop::view::View;
 use piney_input::{Buttons, Pad};

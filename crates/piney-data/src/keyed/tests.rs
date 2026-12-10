@@ -130,7 +130,7 @@ fn a_damaged_state_is_an_error() {
     }
     let mut s = state(&archive);
     s.c = Keyed(Rc::new(Built { key: 13, value: Square(169) }));
-    let e = get(archive.clone(), &put(&s)).err().unwrap();
+    let e = get(archive, &put(&s)).err().unwrap();
     assert!(e.contains("Square 13: not found: 13"), "{e}");
     let row = put_row(&ROWS[1]);
     assert_eq!(get_row(&row), Ok(&ROWS[1]));

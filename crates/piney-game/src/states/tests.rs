@@ -302,20 +302,16 @@ fn count(s: &mut Snapshot) {
 }
 
 /// A story start's session ([`crate::start::session`]): event `n`'s.
+/// What makes a moment's run, from the disc and its archive.
+type Make<'a> = &'a dyn Fn(&Path, &Arc<Archive>) -> Box<dyn Mode>;
+
 fn story(iso: PathBuf, archive: Arc<Archive>, n: i32) -> Box<dyn Mode> {
     Box::new(crate::start::session(iso, archive, None, n).unwrap())
 }
 
 /// A moment: the run `make` makes, `n` frames into it, then `m` more,
 /// loaded from disk into the title's power-on.
-fn moment(
-    name: &str,
-    make: &dyn Fn(&Path, &Arc<Archive>) -> Box<dyn Mode>,
-    player: &dyn Fn(u64) -> Raw,
-    n: u64,
-    m: u64,
-    perturb: fn(&mut Snapshot),
-) {
+fn moment(name: &str, make: Make, player: &dyn Fn(u64) -> Raw, n: u64, m: u64, perturb: fn(&mut Snapshot)) {
     let Some((iso, archive)) = disc() else { return };
     let mut run = Run::new(make(&iso, &archive), None);
     let fresh = || Run::new(mode(&iso, &archive_of(&iso), "game", false), None);
@@ -664,16 +660,16 @@ fn found_in(state: &[u8], wanted: &std::collections::HashMap<u64, usize>, blob: 
 #[test]
 fn a_state_holds_no_disc_bytes() {
     let Some((iso, archive)) = disc() else { return };
-    let moments: [(&str, &dyn Fn() -> Box<dyn Mode>, u64, bool); 4] = [
-        ("town", &|| mode(&iso, &archive, "world", false), 200, false),
-        ("dungeon", &|| story(iso.clone(), archive.clone(), 4), 300, true),
-        ("desktop", &|| story(iso.clone(), archive.clone(), 10), 900, false),
-        ("title", &|| mode(&iso, &archive, "game", false), 200, false),
+    let moments: [(&str, Make, u64, bool); 4] = [
+        ("town", &|iso, archive| mode(iso, archive, "world", false), 200, false),
+        ("dungeon", &|iso, archive| story(iso.to_path_buf(), archive.clone(), 4), 300, true),
+        ("desktop", &|iso, archive| story(iso.to_path_buf(), archive.clone(), 10), 900, false),
+        ("title", &|iso, archive| mode(iso, archive, "game", false), 200, false),
     ];
     let mut states = Vec::new();
     for (name, make, n, sound) in moments {
         let audio = sound.then(|| Audio::headless(&iso).unwrap());
-        let mut run = Run::new(make(), audio);
+        let mut run = Run::new(make(&iso, &archive), audio);
         let _ = run.play(0, n, &walker);
         let body = piney_data::keyed::write(&run.snapshot(), Volume::Inf).unwrap();
         // Where in the body the kept values are written: a window half or

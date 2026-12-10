@@ -203,9 +203,6 @@ pub struct Rooms {
     pub tex_clut: dungeon::TexClut,
 }
 
-/// The water's own object, whose model water 0 draws with the picture
-/// behind it (@5659).
-
 /// What a dungeon's [`Rooms`] are read from: the type's file (by its
 /// texture set), the event room's file, the palette swaps' weather.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -260,7 +257,7 @@ impl Rooms {
         });
         let eff_pats = eff_patterns(&file.ccs);
         Ok(Rooms {
-            file: file.clone(),
+            file,
             name: tables.ccs_name(dtype, u32::from(tc.tex_type)),
             obj_models,
             hit_models,
@@ -273,6 +270,8 @@ impl Rooms {
     }
 }
 
+/// The water's own object, whose model water 0 draws with the picture
+/// behind it (@5659).
 const WATER_OBJ: &str = "OBJ_f_8s40_";
 
 impl Rooms {
@@ -1008,7 +1007,7 @@ impl DungeonArea {
         let lights = TownLights {
             ambient: [r, g, b, 0],
             lights: vec![light],
-            fog: Some(room_fog_params(&fog)),
+            fog: Some(room_fog_params(fog)),
             volume,
             objects: Vec::new(),
         };

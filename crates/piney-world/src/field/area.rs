@@ -254,7 +254,7 @@ impl FieldArea {
         let bg_name = tables.backgrounds.file_name(ft, params.weather, hacked);
         let bg = SceneFile::read(archive, &bg_name)?;
         let eff = SceneFile::read(archive, tables.effect_ccs).ok();
-        let key = field::SceneKey { volume, params, file: file.stem.clone(), background: bg_name.clone(), hacked };
+        let key = field::SceneKey { volume, params, file: file.stem.clone(), background: bg_name, hacked };
         let scene = Keyed::made_by(key, |_| field.scene_of(tables, &file.ccs, &bg.ccs, hacked))?;
         let hit_models = crate::hit::HitModel::read(volume, &file)?;
         let mut model_hits = Vec::new();
