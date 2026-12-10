@@ -150,13 +150,15 @@ pub struct Session {
 /// `newGameFlag` = 1, `SetSpcBaseMsg`
 /// ([`piney_fieldui::newgame::setup_new_game`]); GCMN.PRG loaded anew, so
 /// the story maps' scrolls are 0 and the towns' signs the file's
-/// ([`SaveState::load_gcmn`]); `WORLD_MAN::Init` (its random area on
+/// ([`SaveState::load_gcmn`]), and its bss is zeroed: the party, the
+/// stored conditions, `StartPos` ([`Carry::load_gcmn`]); `WORLD_MAN::Init` (its random area on
 /// `game.server` as the `ChangeArea` set it, and `fieldrand` from
 /// `ccSys.count`, `frames` at the request plus [`NEW_GAME_FRAMES`]);
 /// `ccSPC::Initialise` and `ccParty::InitParty` ([`Carry::log_in`]).
 pub(crate) fn log_in(iso: &std::path::Path, state: &mut SaveState, carry: &mut Carry, frames: u32) {
     carry.scene.log_in(&mut state.save);
     state.load_gcmn();
+    carry.load_gcmn();
     let done = crate::open_disc(iso).map_err(|e| e.to_string()).and_then(|mut disc| {
         let v = disc.volume().map_err(|e| e.to_string())?;
         piney_fieldui::newgame::setup_new_game(state, &mut disc).map_err(|e| e.to_string())?;
@@ -425,7 +427,7 @@ impl Session {
                     self.carry.world_man = wm;
                 }
                 if let Some(spcs) = spcs {
-                    self.carry.spcs = spcs;
+                    self.carry.gcmn.spcs = spcs;
                 }
                 self.world_stage(state, vm, false)?
             }
@@ -1411,6 +1413,9 @@ impl Session {
         };
         if let Some(on) = self.stage_mode_mut().and_then(|m| m.take_pause_write()) {
             self.pause_flag = on;
+        }
+        if self.stage_mode_mut().is_some_and(|m| m.take_gcmn_load()) {
+            self.carry.load_gcmn();
         }
         self.add_play_time();
         if let Some(num) = change {

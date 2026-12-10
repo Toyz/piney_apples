@@ -8,7 +8,7 @@
 use crate::area::{Scene, WorldMan, kind};
 use crate::camera::CameraStatics;
 use crate::camera::evcam::EventCam;
-use crate::chara::party::Spcs;
+use crate::chara::party::{self, Spcs};
 use crate::dungeon::DungeonArea;
 use crate::ee::{F, V4};
 use crate::field::area::FieldArea;
@@ -33,12 +33,19 @@ pub struct Carry {
     /// `ccFileExistCheck` (INF main 0x001640f0) keeps when its list holds
     /// them too.
     pub resident: Resident,
-    /// `ccSpcManager` and `ccPartyManager` (INF main bss 0x00730340,
-    /// 0x00730310).
-    pub spcs: Spcs,
-    /// `StartPos[]` (INF main bss 0x00730420) as the last set-up's
-    /// `ccGetStartPositions` left it.
-    pub start_pos: StartPos,
+    /// What gcmn's bss holds across scenes, from one load of GCMN.PRG to
+    /// the next.
+    pub gcmn: GcmnBss,
+    /// `eventMng.spcMode[3]` (+0x79c): what `MenuBan` found in each party
+    /// slot's `manualSW`. Only `MenuBan` writes it (INF main 0x001b24f4);
+    /// `ccEvent::Init` leaves it, so it lasts from boot to power-off.
+    pub spc_mode: [bool; party::SLOTS],
+    /// `partyStrategy` (INF main 0x00378ce0): what `ccSpcSetOperation`
+    /// last took from the save's operation (gcmn 0x005a1974-0x005a19a0,
+    /// its only writer), and a new AI's strategy (`ccAI::ccAI`). The
+    /// members a scene builds before its `ccThSpc` first runs get the
+    /// scene before's (0 after power-on).
+    pub party_strategy: i32,
     /// `gtHackFlag` (INF main 0x00378a98).
     pub gt_hack: bool,
     /// The boss blur callbacks' function statics (main's memory).
@@ -120,6 +127,27 @@ impl KeptMaps {
     }
 }
 
+/// gcmn's bss that outlives a scene: `mwLoadOverlay` (INF main
+/// 0x001002c0) zeroes the overlay's bss as it loads GCMN.PRG and runs its
+/// static constructors, so a load at log in or by the scripts' `overlay 3`
+/// resets all of it ([`GcmnBss::loaded`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GcmnBss {
+    /// `ccSpcManager`, `ccPartyManager` and `storeCondition`.
+    pub spcs: Spcs,
+    /// `StartPos[]` (INF gcmn 0x00730420, MUT 0x00774900, OUT 0x00773610,
+    /// QUA 0x00670190) as the last set-up's `ccGetStartPositions` left it.
+    pub start_pos: StartPos,
+}
+
+impl GcmnBss {
+    /// As the load leaves it: the party as `__sinit_spc.cpp` makes it
+    /// ([`Spcs::loaded`]) and `StartPos` zeroed.
+    pub fn loaded() -> Self {
+        GcmnBss { spcs: Spcs::loaded(), start_pos: StartPos::default() }
+    }
+}
+
 /// `StartPos[]`: where `ccGetStartPositions` stands the party, the leader
 /// with his facing (z), then the members.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -167,8 +195,9 @@ impl Carry {
             world_man: WorldMan::default(),
             maps: KeptMaps::default(),
             resident: Resident::default(),
-            spcs: Spcs::new_game(),
-            start_pos: StartPos::default(),
+            gcmn: GcmnBss { spcs: Spcs::new_game(), start_pos: StartPos::default() },
+            spc_mode: [false; party::SLOTS],
+            party_strategy: 0,
             gt_hack: false,
             blur: Default::default(),
             event_cam: EventCam::new(),
@@ -176,13 +205,19 @@ impl Carry {
         }
     }
 
-    /// `ccSetupNewGame`'s `ccSPC::Initialise` (gcmn 0x0059f5f0) and
-    /// `ccParty::InitParty` (0x0059ce00): a new game's party.
-    /// `partyStrategy` (main 0x00378ce0) is main's memory, which only
-    /// `ccSpcSetOperation` writes (gcmn 0x005a1974-0x005a19a0): it stays.
+    /// A load of GCMN.PRG (`ccSetupNewGame`, or the scripts' `overlay 3`
+    /// on the desktop): gcmn's bss as the load leaves it. eventMng's
+    /// `spcMode` and main's `partyStrategy` stay.
+    pub fn load_gcmn(&mut self) {
+        self.gcmn = GcmnBss::loaded();
+    }
+
+    /// The rest of `ccSetupNewGame` after its load of GCMN.PRG:
+    /// `ccSPC::Initialise` (gcmn 0x0059f5f0) again and `ccParty::InitParty`
+    /// (0x0059ce00), Kite alone in the party.
     pub fn log_in(&mut self) {
-        let party_strategy = self.spcs.party_strategy;
-        self.spcs = Spcs { party_strategy, ..Spcs::new_game() };
+        self.gcmn.spcs.initialise();
+        self.gcmn.spcs.init_party();
     }
 
     /// `WORLD_MAN::Quit` on the carry's scene and `eventAreaNumber`:
@@ -210,14 +245,25 @@ impl Carry {
 mod tests {
     use super::*;
 
-    /// Log in makes a new game's party and keeps the strategy main holds.
+    /// A load of GCMN.PRG resets gcmn's bss whole (the party as
+    /// `Initialise` leaves it, nothing stored, `StartPos` zero) and keeps
+    /// eventMng's `spcMode` and main's `partyStrategy`; log in then makes
+    /// a new game's party.
     #[test]
-    fn log_in_keeps_the_party_strategy() {
+    fn a_gcmn_load_resets_its_bss_alone() {
         let mut c = Carry::power_on(Volume::Inf);
-        c.spcs.party_strategy = 2;
-        c.spcs.num = 3;
+        c.party_strategy = 2;
+        c.spc_mode = [false, true, true];
+        c.gcmn.spcs.num = 3;
+        c.gcmn.spcs.member_id = [0, 4, 5];
+        c.gcmn.start_pos.rot = 0x4000_0000;
+        c.load_gcmn();
+        assert_eq!(c.gcmn, GcmnBss::loaded());
+        assert_eq!((c.gcmn.spcs.member_id, c.gcmn.spcs.num, c.gcmn.spcs.registry_num), ([0; 3], 0, 1));
+        assert_eq!((c.party_strategy, c.spc_mode), (2, [false, true, true]));
         c.log_in();
-        assert_eq!(c.spcs, Spcs { party_strategy: 2, ..Spcs::new_game() });
+        assert_eq!(c.gcmn.spcs, Spcs::new_game());
+        assert_eq!((c.gcmn.spcs.member_id, c.gcmn.spcs.num), ([0, -1, -1], 1));
     }
 
     /// Quit by area: a field keeps the WORLD and area 15's story map, a

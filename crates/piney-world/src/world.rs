@@ -379,7 +379,7 @@ impl World {
     /// `StartPos` as this scene's set-up left it: the leader's place and
     /// his facing (z).
     pub fn start(&self) -> (V4, V4) {
-        self.carry.start_pos.lead()
+        self.carry.gcmn.start_pos.lead()
     }
 
     /// `ccSetupGameCtrl` for the carry's scene (area 0: a Root Town; 1: a
@@ -439,7 +439,7 @@ impl World {
         if scene.area == kind::TOWN {
             let mut w = World::town(iso, archive, save, carry)?;
             w.init_rand(at.rand_count());
-            w.carry.spcs.th_spc_delete();
+            w.carry.gcmn.spcs.th_spc_delete();
             if at.faded {
                 w.skip_fade_out();
             }
@@ -593,9 +593,9 @@ impl World {
         }
         // ccDeleteAllThread: the last area's ccThSpc goes, and its delete
         // hook clears the registry's bootParams before this area's passes.
-        carry.spcs.th_spc_delete();
+        carry.gcmn.spcs.th_spc_delete();
         carry.world_man = world_man;
-        carry.start_pos = crate::carry::StartPos { lead: pos, rot, members: starts };
+        carry.gcmn.start_pos = crate::carry::StartPos { lead: pos, rot, members: starts };
         Ok(World {
             save,
             volume,
@@ -767,14 +767,14 @@ impl World {
         }
         self.rebooted = true;
         // The members' AIs start with partyStrategy as the last scene left it.
-        self.combat.spc.party_strategy = self.carry.spcs.party_strategy;
-        let crate::carry::StartPos { lead: pos, rot, members: starts } = self.carry.start_pos;
+        self.combat.spc.party_strategy = self.carry.party_strategy;
+        let crate::carry::StartPos { lead: pos, rot, members: starts } = self.carry.gcmn.start_pos;
         // A registry word's partyFlag bits (3, signed).
         let party_flag = |w: i32| (((w & 7) << 5) as i8) >> 5;
         let boot = |spcs: &crate::chara::party::Spcs, id: i32| {
             spcs.registry.iter().position(|r| r.id == id).map(|i| (i, spcs.registry[i]))
         };
-        let (_slot0, r0) = boot(&self.carry.spcs, 0)
+        let (_slot0, r0) = boot(&self.carry.gcmn.spcs, 0)
             .unwrap_or((0, crate::chara::party::Registry { id: 0, party_flag: 1, boot_param: 0 }));
         // ccPlayer::ccPlayer (gcmn 0x00597d84): a lake area's first dungeon
         // (field type 4, which has no field) is its field, so Kite arrives
@@ -798,7 +798,7 @@ impl World {
             self.carry.scene.field,
             es39,
         ) {
-            self.carry.spcs.store
+            self.carry.gcmn.spcs.store
         } else {
             [None; 18]
         };
@@ -820,11 +820,11 @@ impl World {
             hits,
             area,
         );
-        for (slot, &id) in self.carry.spcs.member_id.clone().iter().enumerate().skip(1) {
+        for (slot, &id) in self.carry.gcmn.spcs.member_id.clone().iter().enumerate().skip(1) {
             if id <= 0 {
                 continue;
             }
-            let Some((list_num, r)) = boot(&self.carry.spcs, id) else { continue };
+            let Some((list_num, r)) = boot(&self.carry.gcmn.spcs, id) else { continue };
             let Some(file) = self.char_files.get(id as usize).cloned() else { continue };
             let at = starts[slot - 1];
             match Body::read(&self.archive, &file, TRALL) {
@@ -854,8 +854,8 @@ impl World {
         }
         // The registered characters outside the party, at the origin (an
         // event's entry then puts them at its marker).
-        let members = self.carry.spcs.member_id;
-        for (list_num, r) in self.carry.spcs.registry.into_iter().enumerate() {
+        let members = self.carry.gcmn.spcs.member_id;
+        for (list_num, r) in self.carry.gcmn.spcs.registry.into_iter().enumerate() {
             if r.id <= 0 || members.contains(&r.id) || self.combat.who(r.id).is_some() {
                 continue;
             }
@@ -893,8 +893,8 @@ impl World {
                 }
             }
         }
-        self.carry.spcs.set_party();
-        self.combat.set_party(self.carry.spcs.party());
+        self.carry.gcmn.spcs.set_party();
+        self.combat.set_party(self.carry.gcmn.spcs.party());
         // ccEntryEventMng: the event's party characters at their markers.
         let kite = self.combat.kite.map_or(pos, |k| self.combat.scene.chars[k].pos);
         for [_, code, marker, param] in std::mem::take(&mut self.spc_entries) {
@@ -1020,9 +1020,9 @@ impl World {
     /// place.
     pub fn set_spc_entries(&mut self, entries: Vec<[i16; 4]>) {
         for e in &entries {
-            let i = self.carry.spcs.entry_spc(i32::from(e[1]));
+            let i = self.carry.gcmn.spcs.entry_spc(i32::from(e[1]));
             if i >= 0 {
-                self.carry.spcs.registry[i as usize].boot_param = i32::from(e[3]);
+                self.carry.gcmn.spcs.registry[i as usize].boot_param = i32::from(e[3]);
             }
         }
         self.spc_entries = entries;
@@ -1051,18 +1051,18 @@ impl World {
 
     /// `ccSpcManager` and `ccPartyManager`, for the next area.
     pub fn spcs(&self) -> &crate::chara::party::Spcs {
-        &self.carry.spcs
+        &self.carry.gcmn.spcs
     }
 
     /// The registry and the party, to change before the party is built
     /// (`rebootSpcManager`).
     pub fn spcs_mut(&mut self) -> &mut crate::chara::party::Spcs {
-        &mut self.carry.spcs
+        &mut self.carry.gcmn.spcs
     }
 
     /// Party members' `charTbl` rows by slot, -1 empty.
     pub fn party(&self) -> [i32; 3] {
-        self.carry.spcs.party()
+        self.carry.gcmn.spcs.party()
     }
 
     /// `charTbl[id].name`.
@@ -1117,7 +1117,7 @@ impl World {
 
     /// [`Finder::find_char_pos`] with `cast` lent.
     pub(crate) fn find_char_pos(&self, cast: &dyn cast::Cast, ty: i16, code: i16) -> Option<V4> {
-        Finder { combat: &self.combat, spcs: &self.carry.spcs, cast }.find_char_pos(ty, code)
+        Finder { combat: &self.combat, spcs: &self.carry.gcmn.spcs, cast }.find_char_pos(ty, code)
     }
 
     pub fn frame_rate(&self) -> u32 {
@@ -2579,7 +2579,7 @@ impl World {
     /// command lists that was the command target lets it go
     /// (`ccChangeCmndTarget(0)`).
     fn ev_party<R>(&mut self, f: impl FnOnce(&mut piney_battle::evparty::EvParty) -> R) -> R {
-        let ids = std::array::from_fn(|i| self.carry.spcs.registry[i].id);
+        let ids = std::array::from_fn(|i| self.carry.gcmn.spcs.registry[i].id);
         let roster = self.combat.roster(ids);
         let area = self.carry.scene.area;
         let positions = self.event_entries.2.clone();
@@ -2741,7 +2741,7 @@ impl World {
             *cpad,
             &info,
         );
-        x.spcs = Some(&mut self.carry.spcs);
+        x.spcs = Some(&mut self.carry.gcmn.spcs);
         x.own = Some(&*cast);
         self.combat.particle_task(&mut x, self.fx.tasks());
     }
@@ -2803,8 +2803,8 @@ impl World {
         x.path_map = std::mem::take(&mut self.path_map);
         // resignParty and disbandSpc of a member leaving (remote command 5)
         // on the one registry and party, as in a town.
-        let before = self.carry.spcs.party();
-        x.spcs = Some(&mut self.carry.spcs);
+        let before = self.carry.gcmn.spcs.party();
+        x.spcs = Some(&mut self.carry.gcmn.spcs);
         let first = self.combat.shows.len();
         let done = self.combat.frame_to_entry(&mut x);
         drop(x);
@@ -2818,7 +2818,7 @@ impl World {
                 *cpad,
                 &info,
             );
-            x.spcs = Some(&mut self.carry.spcs);
+            x.spcs = Some(&mut self.carry.gcmn.spcs);
             x.own = Some(&*cast);
             self.combat.frame_from_entry(&mut x, self.fx.tasks(), done);
         }
@@ -2830,9 +2830,9 @@ impl World {
         for _ in 0..transfers {
             self.requests.push(Request::Game(crate::Request::Transfer));
         }
-        self.carry.spcs.party_strategy = self.combat.spc.party_strategy;
-        if self.carry.spcs.party() != before {
-            self.combat.set_party(self.carry.spcs.party());
+        self.carry.party_strategy = self.combat.spc.party_strategy;
+        if self.carry.gcmn.spcs.party() != before {
+            self.combat.set_party(self.carry.gcmn.spcs.party());
         }
         // What the boss asked of the map: EVENTAREAB8::Move from its
         // CheckDiscMove, field 8's last stage's clump switched by
@@ -2937,7 +2937,7 @@ impl World {
     /// stored in the registry's `storeCondition` for the next area.
     pub fn store_conditions(&mut self) {
         let c = &self.combat;
-        self.carry.spcs.store_conditions(c.members.iter().map(|&(id, who)| (id, &c.scene.chars[who])));
+        self.carry.gcmn.spcs.store_conditions(c.members.iter().map(|&(id, who)| (id, &c.scene.chars[who])));
     }
 
     /// Who stands here ([`cast::Cast`]; tests see its type through
@@ -3025,7 +3025,7 @@ impl World {
             return;
         }
         let pool = (self.carry.scene.area == kind::TOWN).then(|| self.town_pool());
-        let rows = register_event_npcs(&mut self.carry.spcs, regist, entries, &mut self.save.main.gens.cc, pool);
+        let rows = register_event_npcs(&mut self.carry.gcmn.spcs, regist, entries, &mut self.save.main.gens.cc, pool);
         if rows.is_some() {
             self.random_npcs = rows;
         }
@@ -3093,12 +3093,12 @@ impl World {
             }
         });
         for i in 0..crate::chara::party::REGISTRY {
-            if self.carry.spcs.registry[i].id == code {
-                self.carry.spcs.del_spc(i);
+            if self.carry.gcmn.spcs.registry[i].id == code {
+                self.carry.gcmn.spcs.del_spc(i);
             }
         }
         self.combat.drop_party_member(code, &mut self.area.core_mut().hits);
-        self.combat.set_party(self.carry.spcs.party());
+        self.combat.set_party(self.carry.gcmn.spcs.party());
         true
     }
 
@@ -3651,7 +3651,7 @@ impl World {
     ) -> (EvScene<'a>, &'a mut crate::camera::evcam::EventCam, &'a mut Camera) {
         let kite = Kite::of(&self.combat, self.start());
         let scene = EvScene {
-            find: Finder { combat: &self.combat, spcs: &self.carry.spcs, cast },
+            find: Finder { combat: &self.combat, spcs: &self.carry.gcmn.spcs, cast },
             area: &*self.area,
             area_kind: self.carry.scene.area,
             volume: self.volume,
@@ -3707,7 +3707,7 @@ impl World {
         let c = &self.combat;
         let td = |who: usize| c.cast.get(who).is_none_or(|a| a.trans_dist);
         let mut chars = combat::spc::BattleChars::read(&c.scene, &c.crew, &c.members, c.kite, &td);
-        let r = f(&mut self.carry.spcs, &mut chars, &mut self.area.core_mut().hits);
+        let r = f(&mut self.carry.gcmn.spcs, &mut chars, &mut self.area.core_mut().hits);
         let cast = &mut self.combat.cast;
         chars.finish(&mut self.combat.scene, &mut self.combat.crew, &mut |who, t| {
             if let Some(a) = cast.get_mut(who) {
@@ -3717,7 +3717,7 @@ impl World {
         for &(_, who) in &self.combat.members {
             piney_battle::fellow::sync_in(&self.combat.scene, &mut self.combat.crew, who);
         }
-        self.combat.set_party(self.carry.spcs.party());
+        self.combat.set_party(self.carry.gcmn.spcs.party());
         r
     }
 
@@ -3777,19 +3777,22 @@ impl World {
             self.combat.menu_ban_conditions();
             self.combat.store_records(&mut self.save.save);
         }
+        // eventMng's spcMode beside gcmn's party the closure is lent.
+        let mut spc_mode = self.carry.spc_mode;
         self.with_party(|spcs, chars, hits| {
             if on {
-                crate::chara::party::menu_ban(spcs, chars, hits);
+                crate::chara::party::menu_ban(spcs, &mut spc_mode, chars, hits);
             } else {
-                crate::chara::party::menu_clr(spcs, chars, hits, area);
+                crate::chara::party::menu_clr(spcs, &spc_mode, chars, hits, area);
             }
         });
+        self.carry.spc_mode = spc_mode;
         if !on {
             // ccRestoreSpcCondition and ConditionAdjustment on each.
             let es39 = self.save.save.u8(offset::EVENT_STATUS + 39) as i8;
             let restore =
                 crate::chara::party::restores_condition(area, self.carry.scene.area_prev, self.carry.scene.field, es39);
-            let store = self.carry.spcs.store;
+            let store = self.carry.gcmn.spcs.store;
             let info = self.task_info();
             let mut x = tasks(
                 &mut *self.area,
@@ -3816,7 +3819,7 @@ impl World {
             self.combat.store_records(&mut self.save.save);
             self.combat.clear_condition_all_enemy();
         } else {
-            let store = self.carry.spcs.store;
+            let store = self.carry.gcmn.spcs.store;
             let info = self.task_info();
             let mut x = tasks(
                 &mut *self.area,
@@ -3871,8 +3874,8 @@ impl World {
     /// at a town's Chaos Gate). The slot, or -1 (no slot, or no character).
     /// The HUD's party follows (`SetParty`).
     pub fn party_add(&mut self, pc: i32) -> i32 {
-        if self.carry.spcs.member_id.contains(&-1)
-            && self.carry.spcs.find(pc).is_none()
+        if self.carry.gcmn.spcs.member_id.contains(&-1)
+            && self.carry.gcmn.spcs.find(pc).is_none()
             && !self.with_cast(|c, w| c.invite_new(w, pc))
         {
             return -1;
@@ -3883,7 +3886,7 @@ impl World {
     /// `pc_mode pc param` (case 65): a registered character's `bootParam`,
     /// for when the area's set-up builds it (callable before and after).
     pub fn set_boot_param(&mut self, pc: i16, param: i16) {
-        self.carry.spcs.pc_mode(i32::from(pc), i32::from(param));
+        self.carry.gcmn.spcs.pc_mode(i32::from(pc), i32::from(param));
     }
 
     /// The console's `invite_party` in a field or dungeon, where the party
@@ -3892,12 +3895,12 @@ impl World {
     /// `Reboot` builds it beside Kite. The slot, or -1 (no free slot, or
     /// the registry full).
     pub fn invite_next_area(&mut self, id: i32) -> i32 {
-        let Some(s) = self.carry.spcs.member_id.iter().position(|&m| m == -1) else { return -1 };
-        let Ok(i) = usize::try_from(self.carry.spcs.entry_spc(id)) else { return -1 };
-        self.carry.spcs.registry[i].party_flag = 1;
-        self.carry.spcs.member_id[s] = id & 0xffff;
-        self.carry.spcs.member_char[s] = Some(self.carry.spcs.registry[i].id);
-        self.carry.spcs.num += 1;
+        let Some(s) = self.carry.gcmn.spcs.member_id.iter().position(|&m| m == -1) else { return -1 };
+        let Ok(i) = usize::try_from(self.carry.gcmn.spcs.entry_spc(id)) else { return -1 };
+        self.carry.gcmn.spcs.registry[i].party_flag = 1;
+        self.carry.gcmn.spcs.member_id[s] = id & 0xffff;
+        self.carry.gcmn.spcs.member_char[s] = Some(self.carry.gcmn.spcs.registry[i].id);
+        self.carry.gcmn.spcs.num += 1;
         s as i32
     }
 
@@ -3953,7 +3956,7 @@ impl World {
             // list, not drawn (checked against the game in a town:
             // tools/test_evchar_rs.py).
             self.combat.drop_member(w, &mut self.area.core_mut().hits);
-            self.combat.set_party(self.carry.spcs.party());
+            self.combat.set_party(self.carry.gcmn.spcs.party());
         }
     }
 
@@ -4063,7 +4066,7 @@ impl World {
         let bit = 1u32 << (ty as u32 & 31);
         let code = i32::from(code);
         if bit & 4 != 0 {
-            let Some(id) = self.carry.spcs.get_spc(code) else { return false };
+            let Some(id) = self.carry.gcmn.spcs.get_spc(code) else { return false };
             return self.with_party(|_, chars, _| match chars.spc(id) {
                 Some(c) => {
                     *c.trans_dist = on;
@@ -4644,7 +4647,7 @@ impl World {
     /// the old area's `ccThSpcDelete` left them.
     pub fn set_spcs(&mut self, mut spcs: crate::chara::party::Spcs) {
         spcs.th_spc_delete();
-        self.carry.spcs = spcs;
+        self.carry.gcmn.spcs = spcs;
     }
 
     /// `ccSpcMessagePresentOtherFellow(ch)` (gcmn 0x005a1a70) after party
@@ -4654,8 +4657,8 @@ impl World {
     /// sys-msg id), which its AI answers with
     /// `ChatMessagePresentOtherFellow(ch)`.
     pub fn present_other(&mut self, code: i32) {
-        let ids = self.carry.spcs.party();
-        if self.carry.spcs.num < 3 {
+        let ids = self.carry.gcmn.spcs.party();
+        if self.carry.gcmn.spcs.num < 3 {
             return;
         }
         let Some(me) = ids.iter().position(|&i| i == code) else { return };

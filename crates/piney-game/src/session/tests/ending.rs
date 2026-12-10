@@ -9,7 +9,10 @@ use super::*;
 /// map with nothing in it, the party's panels out, Kite hidden) and back to
 /// the desktop for the event's end. Block 2's `overlay 3` loads GCMN.PRG
 /// before it, so gcmn's data (the scrolls, the towns' signs, left set by
-/// the start here) is the file's again in field 126 (worklog 592).
+/// the start here) is the file's again in field 126 (worklog 592), and its
+/// bss as the load leaves it: Kite registered alone by `__sinit_spc.cpp`,
+/// the party zeroed (every `memberID` 0, `num` 0), nothing stored, though
+/// BlackRose was in the party and stored before.
 #[test]
 fn event_314_plays_through_field_126() {
     let left = |st: &mut crate::start::Start| {
@@ -29,6 +32,19 @@ fn event_314_plays_through_field_126() {
         );
     };
     let Some(mut s) = story_session_on("quarantine", 314, left) else { return };
+    s.carry.gcmn.spcs = crate::start::party_of(&[2]);
+    s.carry.gcmn.spcs.store[2] = Some(piney_world::chara::party::StoredCondition {
+        cond: [0; 16],
+        speed_value: 0,
+        temp: [0; 16],
+        time: [0; 16],
+        hp: 17,
+        sp: 5,
+        max_hp: 120,
+        max_sp: 60,
+        condition_num: 0,
+    });
+    let mut party = None;
     let (mut pad, mut pilot) = (Pad::default(), super::survey::StoryPilot::default());
     let (mut field, mut ended, mut rolled) = (None, None, 0u32);
     let mut gcmn = None;
@@ -46,6 +62,8 @@ fn event_314_plays_through_field_126() {
             let empty = w.area().kind().story().is_some_and(|m| m.def == &piney_world::story_map::ending::ENDING);
             field = Some((f, w.world_man().event, empty));
             gcmn = Some((w.state().gcmn.move_tex, w.state().gcmn.town_signs));
+            let p = w.spcs();
+            party = Some((p.registry.map(|r| r.id), p.member_id, p.num, p.store.iter().all(Option::is_none)));
         }
         if let Stage::Area(a) = &s.stage
             && !a.in_town()
@@ -61,6 +79,7 @@ fn event_314_plays_through_field_126() {
     assert!(ended.is_some(), "event 314 did not end: {}", Mode::title(&s));
     let file = ([[0; 2]; piney_desktop::MOVE_TEX_ROWS], [None; piney_desktop::SIGN_TABLES]);
     assert_eq!(gcmn, Some(file), "overlay 3 loads GCMN.PRG");
+    assert_eq!(party, Some(([0, -1, -1, -1, -1], [0; 3], 0, true)), "overlay 3 zeroes gcmn's bss");
     println!("field 126 at {:?}, ended at {ended:?}, rolled {rolled} frames", field.map(|f| f.0));
     assert!(rolled > 11_000, "the staff roll ran {rolled} frames");
 }

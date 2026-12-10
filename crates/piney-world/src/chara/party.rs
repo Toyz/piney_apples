@@ -115,8 +115,10 @@ pub trait SpcChars {
     fn pos(&self, id: i32) -> Option<V4>;
 }
 
-/// `ccSpcManager` and `ccPartyManager`, with `eventMng.spcMode[3]`
-/// (+0x79c: what `menu_ban` found in each slot's `manualSW`).
+/// `ccSpcManager` and `ccPartyManager` with `storeCondition[18]`: gcmn's
+/// bss (INF 0x00730340, 0x00730310 and 0x0072fb00; MUT 0x00774820, OUT
+/// 0x00773530, QUA 0x006700b0 and their neighbours), so they last from one
+/// load of GCMN.PRG to the next ([`Spcs::loaded`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spcs {
     pub registry: [Registry; REGISTRY],
@@ -130,14 +132,8 @@ pub struct Spcs {
     pub member_char: [Option<i32>; SLOTS],
     /// `ccParty::num`.
     pub num: i32,
-    pub spc_mode: [bool; SLOTS],
     /// `storeCondition[18]` by `charTbl` row (never stored: None).
     pub store: [Option<StoredCondition>; 18],
-    /// `partyStrategy` (main 0x00378ce0): what `ccSpcSetOperation` last
-    /// took from the save's operation, and a new AI's strategy
-    /// (`ccAI::ccAI`). A global: the members a scene builds before its
-    /// `ccThSpc` first runs get the scene before's (0 after power-on).
-    pub party_strategy: i32,
 }
 
 impl Default for Spcs {
@@ -147,23 +143,48 @@ impl Default for Spcs {
 }
 
 impl Spcs {
-    /// `ccSPC::Initialise` (0x0059f5f0) and `ccParty::InitParty`
-    /// (0x0059ce00) as `ccSetupNewGame` runs them: Kite (row 0) registered
-    /// in the party, `bootParam` 0, alone in slot 0. `memberChar[0]` is
-    /// whatever `plw` held then; `SetParty` sets it when the town starts.
-    pub fn new_game() -> Self {
-        let mut registry = [Registry::FREE; REGISTRY];
-        registry[0] = Registry { id: 0, party_flag: 1, boot_param: 0 };
-        Spcs {
-            registry,
-            registry_num: 1,
-            member_id: [0, -1, -1],
+    /// As a load of GCMN.PRG leaves them (`ccSetupNewGame` at log in, the
+    /// scripts' `overlay 3`): `mwLoadOverlay` (main 0x001002c0) zeroes the
+    /// overlay's bss and runs its constructors, of which `__sinit_spc.cpp`
+    /// (gcmn 0x006fa800) is `ccSPC::Initialise`. The party is left zeroed
+    /// (every `memberID` 0, `num` 0, no `memberChar`) and nothing stored.
+    pub fn loaded() -> Self {
+        let mut s = Spcs {
+            registry: [Registry::FREE; REGISTRY],
+            registry_num: 0,
+            member_id: [0; SLOTS],
             member_char: [None; SLOTS],
-            num: 1,
-            spc_mode: [false; SLOTS],
+            num: 0,
             store: [None; 18],
-            party_strategy: 0,
-        }
+        };
+        s.initialise();
+        s
+    }
+
+    /// `ccSPC::Initialise` (gcmn 0x0059f5f0): Kite (row 0) registered in
+    /// the party with `bootParam` 0, the other four rows free.
+    pub fn initialise(&mut self) {
+        self.registry = [Registry::FREE; REGISTRY];
+        self.registry[0] = Registry { id: 0, party_flag: 1, boot_param: 0 };
+        self.registry_num = 1;
+    }
+
+    /// `ccParty::InitParty` (gcmn 0x0059ce00): Kite alone in slot 0.
+    /// `memberChar[0]` is what `plw` (gcmn bss) holds, null after the
+    /// load; `SetParty` sets it when the town starts.
+    pub fn init_party(&mut self) {
+        self.member_id = [0, -1, -1];
+        self.member_char = [None; SLOTS];
+        self.num = 1;
+    }
+
+    /// `ccSetupNewGame`'s party: GCMN.PRG loaded, then `Initialise` (which
+    /// changes nothing the load's own run left) and `InitParty`.
+    pub fn new_game() -> Self {
+        let mut s = Spcs::loaded();
+        s.initialise();
+        s.init_party();
+        s
     }
 
     /// `ccStoreSpcCondition()` (gcmn 0x0056cc40), at the start of the next
@@ -529,17 +550,18 @@ fn set_manual_off(c: &mut SpcRef) {
 }
 
 /// `ccEvent::MenuBan` (main 0x001b2460), its party part: each party slot's
-/// member noted (`spcMode`) and put under manual control at remote command 0;
+/// member noted (`spc_mode`, `eventMng.spcMode` +0x79c, the carry's) and put
+/// under manual control at remote command 0;
 /// then every registered character off the command list and its near fade
 /// off (`transDist` 0). `ccStoreSpcCondition` and `ClearCondition` are the
 /// field's (`World::menu_ban_party`, `Combat::menu_ban_conditions`);
 /// `ccSpcConditionEffectOFF` is not kept.
-pub fn menu_ban(spcs: &mut Spcs, chars: &mut dyn SpcChars, hits: &mut Hits) {
+pub fn menu_ban(spcs: &mut Spcs, spc_mode: &mut [bool; SLOTS], chars: &mut dyn SpcChars, hits: &mut Hits) {
     let annihilated = spcs.annihilated(chars);
-    for s in 0..SLOTS {
-        let Some(id) = spcs.member_char[s] else { continue };
+    for (member, mode) in spcs.member_char.iter().zip(spc_mode.iter_mut()) {
+        let Some(id) = *member else { continue };
         let Some(mut c) = chars.spc(id) else { continue };
-        spcs.spc_mode[s] = c.manual();
+        *mode = c.manual();
         c.manual_mode_ai(1, annihilated, hits);
         c.set_remote_cmd(0);
     }
@@ -591,7 +613,7 @@ pub fn fountain_party(spcs: &mut Spcs, chars: &mut dyn SpcChars, hits: &mut Hits
 /// a town (`area` 0) each slot's member back to what `menu_ban` found (manual
 /// again through `ManualModeAI(1)`, or manual control off), Kite always off;
 /// elsewhere manual control off for all.
-pub fn menu_clr(spcs: &mut Spcs, chars: &mut dyn SpcChars, hits: &mut Hits, area: i32) {
+pub fn menu_clr(spcs: &mut Spcs, spc_mode: &[bool; SLOTS], chars: &mut dyn SpcChars, hits: &mut Hits, area: i32) {
     for r in spcs.registry {
         if r.id == -1 {
             continue;
@@ -606,11 +628,11 @@ pub fn menu_clr(spcs: &mut Spcs, chars: &mut dyn SpcChars, hits: &mut Hits, area
         }
     }
     let annihilated = spcs.annihilated(chars);
-    for s in 0..SLOTS {
-        let Some(id) = spcs.member_char[s] else { continue };
+    for (s, (member, &manual)) in spcs.member_char.iter().zip(spc_mode).enumerate() {
+        let Some(id) = *member else { continue };
         let Some(mut c) = chars.spc(id) else { continue };
         if area == 0 {
-            if spcs.spc_mode[s] {
+            if manual {
                 c.manual_mode_ai(1, annihilated, hits);
             } else {
                 set_manual_off(&mut c);
@@ -641,7 +663,7 @@ impl crate::town::cast::TownCast {
     /// `ccSPC::Reboot` ([`crate::world::World::reboot`]): registry slot `i`'s,
     /// at its `StartPos`.
     fn build_spc(&mut self, world: &mut crate::world::World, i: usize) {
-        let r = world.carry.spcs.registry[i];
+        let r = world.carry.gcmn.spcs.registry[i];
         if r.id <= 0 {
             return;
         }
@@ -668,7 +690,7 @@ impl crate::town::cast::TownCast {
     /// start + (200, 100), + (-200, 100), + (0, 300), facing as Kite does),
     /// anyone else at the origin facing 0.
     fn start_of(&self, world: &crate::world::World, id: i32) -> (crate::ee::V4, crate::ee::V4) {
-        let slot = world.carry.spcs.check_member_id(id);
+        let slot = world.carry.gcmn.spcs.check_member_id(id);
         if slot <= 0 {
             return (crate::ee::VF0, [0; 4]);
         }
@@ -687,9 +709,9 @@ impl crate::town::cast::TownCast {
     /// only whole radians are used; x gains 150 sin, y loses 150 cos.
     pub(crate) fn invite_new(&mut self, world: &mut crate::world::World, code: i32) -> bool {
         use crate::ee::{add, cosf, deg2rad, from_int, mul, rad2deg, sinf, sub, to_int};
-        let i = world.carry.spcs.entry_spc(code);
+        let i = world.carry.gcmn.spcs.entry_spc(code);
         let Ok(i) = usize::try_from(i) else { return false };
-        world.carry.spcs.registry[i].party_flag = 1;
+        world.carry.gcmn.spcs.registry[i].party_flag = 1;
         self.build_spc(world, i);
         let heading = rad2deg(self.gate.dirc[2]);
         let a = from_int(to_int(deg2rad(heading.wrapping_add(INVITE_OFFSET[i % INVITE_OFFSET.len()] as i16))));
@@ -698,7 +720,7 @@ impl crate::town::cast::TownCast {
         pos[1] = sub(pos[1], mul(INVITE_DIST, cosf(a)));
         pos[3] = crate::ee::ONE;
         let facing = heading.wrapping_add(i16::MIN);
-        let id = world.carry.spcs.registry[i].id;
+        let id = world.carry.gcmn.spcs.registry[i].id;
         world.with_party(|_, chars, _| {
             let Some(mut c) = chars.spc(id) else { return };
             *c.pos = pos;

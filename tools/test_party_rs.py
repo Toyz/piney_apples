@@ -19,6 +19,14 @@ character it points at), memberID, num, and each character's partyFlag and
 recallFlag. The world_probe `party` request runs the same calls on
 party.rs's `Spcs`.
 
+And a load of GCMN.PRG (test_gcmn_load): the overlay's bss filled with
+random bytes, zeroed as mwLoadOverlay (main 0x001002c0) zeroes it and its
+static constructors run through __initialize_cpp_rts (the header's list,
+__sinit_spc.cpp's ccSPC::Initialise among them), then optionally
+ccSetupNewGame's Initialise and InitParty; against the world_probe
+`gcmnload` request (the carry's GcmnBss::loaded and Carry::log_in): the
+registry, registryNum, ccParty, storeCondition and StartPos.
+
 Skipped when the disc is not extracted or cargo is missing.
 """
 
@@ -34,6 +42,8 @@ import test_world_rs as tw  # noqa: E402
 
 PARTY_MANAGER = inf_va(0x00730310)   # ccParty: memberChar[3], memberID[3] (+0x0c), num (+0x18)
 SPC_MANAGER = inf_va(0x00730340)     # ccSpcManager: 5 x 0x2c {id, partyFlag, bootParam, ..., +0x1c charPtr}, +0xdc num
+STORE_CONDITION = inf_va(0x0072FB00)  # storeCondition[18], 0x70 bytes each
+START_POS = inf_va(0x00730420)       # StartPos[], 320 bytes
 CHAR, CHAR_SIZE = 0x01850000, 0x200
 
 
@@ -158,6 +168,29 @@ class Game:
         return {"ret": ret, "reg": reg, "mc": mc, "mid": [ld(PARTY_MANAGER + 0xC + 4 * sl) for sl in range(3)],
                 "num": ld(PARTY_MANAGER + 0x18), "chars": chars}
 
+    def gcmn_load(self, log_in, r):
+        """GCMN.PRG's load over a dirty bss, then log in's two calls."""
+        m, o = self.m, self.p.overlay
+        bss = o.end - o.bss_size
+        m.mem[bss:o.end] = r.randbytes(o.bss_size)
+        m.mem[bss:o.end] = bytes(o.bss_size)
+        m.call(self.sym("__initialize_cpp_rts"), [o.ctor_start, o.ctor_end, 0, 0])
+        if log_in:
+            m.call(self.sym("Initialise__5ccSPCFv"), [SPC_MANAGER])
+            m.call(self.sym("InitParty__7ccPartyFv"), [PARTY_MANAGER])
+        ld = lambda a: s32(m.load(a, 4))
+        reg = [[ld(SPC_MANAGER + 0x2C * k + f) for f in (0, 4, 8)] for k in range(5)]
+        regs = [SPC_MANAGER + 0x2C * k for k in range(5)]
+        mc = []
+        for sl in range(3):
+            p = m.load(PARTY_MANAGER + 4 * sl, 4)
+            mc.append(regs.index(p) if p in regs else (-1 if p == 0 else -2))
+        rows = [bytes(m.mem[STORE_CONDITION + 0x70 * i:STORE_CONDITION + 0x70 * (i + 1)]) for i in range(18)]
+        return {"reg": reg, "reg_num": ld(SPC_MANAGER + 0xDC), "mc": mc,
+                "mid": [ld(PARTY_MANAGER + 0xC + 4 * sl) for sl in range(3)], "num": ld(PARTY_MANAGER + 0x18),
+                "stored": sum(1 for row in rows if any(row)),
+                "start_zero": not any(m.mem[START_POS:START_POS + 320])}
+
 
 @unittest.skipUnless(os.path.exists(tw.ELF) and os.path.exists(tw.ISO) and shutil.which("cargo"),
                      "needs the extracted disc and cargo")
@@ -179,6 +212,13 @@ class PartyAgainstGame(unittest.TestCase):
                 if bad <= 5:
                     print("state", s, "\n game", want, "\n port", port)
         self.assertEqual(bad, 0)
+
+    def test_gcmn_load(self):
+        r = random.Random(0x6C3E)
+        got = tw.ask(["gcmnload 0", "gcmnload 1"])
+        for log_in, port in zip((False, True), got):
+            want = self.g.gcmn_load(log_in, r)
+            self.assertEqual(port, want, f"log in {log_in}")
 
 
 if __name__ == "__main__":

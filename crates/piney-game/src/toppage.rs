@@ -153,6 +153,10 @@ impl Mode for TopPageMode {
         self.st.pause_write.take()
     }
 
+    fn take_gcmn_load(&mut self) -> bool {
+        std::mem::take(&mut self.st.gcmn_loaded)
+    }
+
     fn step(&mut self, pad: &Pad) -> Frame {
         self.frames += 1;
         self.st.pad = *pad;

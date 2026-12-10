@@ -296,6 +296,13 @@ pub trait Mode {
         None
     }
 
+    /// Whether the scripts loaded GCMN.PRG (`overlay 3`) since the last
+    /// call: the mode reset gcmn's data in its save state, and the session
+    /// resets the carry's part of gcmn's bss ([`piney_world::Carry::load_gcmn`]).
+    fn take_gcmn_load(&mut self) -> bool {
+        false
+    }
+
     /// A test hook by name (`--press F:NAME` for the ones that are not
     /// buttons: `gateout`, `gofield`): true when the mode took it.
     fn hook(&mut self, _name: &str) -> bool {

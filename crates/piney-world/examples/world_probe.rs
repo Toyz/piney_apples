@@ -307,6 +307,10 @@ fn main() {
             // them). `party ...`: the party manager and the registry, then N calls (1
             // `AddMember`, 2 `DelMember`, 3 `expulsionSpc`) on chara/party.rs's `Spcs`.
             Some("party") => println!("{}", party_probe(&w[1..])),
+            // `gcmnload LOGIN`: gcmn's bss as a load of GCMN.PRG leaves it
+            // (the carry's `GcmnBss::loaded`), then with log in's
+            // `Initialise` and `InitParty` when LOGIN is 1.
+            Some("gcmnload") => println!("{}", gcmn_load_probe(n(1) != 0)),
             // `gtclear AREA AREAPREV DTYPE`: ccClearGtHack's rule;
             // `ghoid AREA AREAPREV FIELDTYPE DUNGEON FIELD GT`:
             // ccAddRequestFileListSpc's gateHackingOutID (null: not looked
@@ -1036,6 +1040,32 @@ fn pcs_command(cmd: &str, w: &[&str], archive: &Arc<Archive>, iso: &mut Iso, pcs
         _ => return false,
     }
     true
+}
+
+/// The `gcmnload` request: the registry's (id, partyFlag, bootParam) rows,
+/// `registryNum`, `memberChar` as registry slots (-1 null), `memberID`,
+/// `num`, the stored conditions' count and whether `StartPos` is zero.
+fn gcmn_load_probe(log_in: bool) -> String {
+    let mut c = piney_world::carry::Carry::power_on(piney_data::volume::Volume::Inf);
+    c.load_gcmn();
+    if log_in {
+        c.log_in();
+    }
+    let s = &c.gcmn.spcs;
+    let reg: Vec<String> =
+        s.registry.iter().map(|r| format!("[{}, {}, {}]", r.id, r.party_flag, r.boot_param)).collect();
+    let mc =
+        s.member_char.map(|m| m.and_then(|id| s.registry.iter().position(|r| r.id == id)).map_or(-1, |k| k as i32));
+    format!(
+        "{{\"reg\": [{}], \"reg_num\": {}, \"mc\": {:?}, \"mid\": {:?}, \"num\": {}, \"stored\": {}, \"start_zero\": {}}}",
+        reg.join(", "),
+        s.registry_num,
+        mc,
+        s.member_id,
+        s.num,
+        s.store.iter().flatten().count(),
+        c.gcmn.start_pos == Default::default(),
+    )
 }
 
 /// The `party` request ([`piney_world::chara::party::Spcs`] against `ccParty` and

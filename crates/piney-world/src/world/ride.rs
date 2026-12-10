@@ -232,7 +232,7 @@ impl World {
             ch.spc_char.flags &= !(spc_flag::TRAJECTORY | spc_flag::PAUSE);
         }
         // ConditionAdjustment on each, its events carried out.
-        let store = self.carry.spcs.store;
+        let store = self.carry.gcmn.spcs.store;
         let info = self.task_info();
         let mut x = tasks(
             &mut *self.area,

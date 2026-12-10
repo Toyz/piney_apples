@@ -108,6 +108,9 @@ pub(crate) struct HostState {
     pub(crate) change: Option<crate::field_host::SceneChange>,
     /// The scripts' last write to `game.pauseFlag` (`staff_roll`).
     pub(crate) pause_write: Option<bool>,
+    /// The scripts' `overlay 3` loaded GCMN.PRG since the session last
+    /// looked ([`crate::mode::Mode::take_gcmn_load`]).
+    pub(crate) gcmn_loaded: bool,
 }
 
 impl HostState {
@@ -471,11 +474,12 @@ impl Host for Bridge<'_> {
     /// `overlay`: the game loads DEMO.PRG, DESKTOP.PRG, TOPPAGE.PRG or
     /// GCMN.PRG over its overlay region before a mode change. The port
     /// keeps every overlay's code at once; GCMN.PRG's load brings back its
-    /// data (nine scripts' `overlay 3` before their movies; event 314's
-    /// goes on into field 126 without a log in).
+    /// data and zeroes its bss (nine scripts' `overlay 3` before their
+    /// movies; event 314's goes on into field 126 without a log in).
     fn load_overlay(&mut self, which: piney_event::host::Overlay) {
         if which == piney_event::host::Overlay::Gcmn {
             self.state_mut().load_gcmn();
+            self.st.gcmn_loaded = true;
         }
     }
 
@@ -886,6 +890,10 @@ impl Mode for DesktopMode {
             _ => None,
         };
         sys.or(scripts)
+    }
+
+    fn take_gcmn_load(&mut self) -> bool {
+        std::mem::take(&mut self.st.gcmn_loaded)
     }
 
     fn step(&mut self, pad: &Pad) -> Frame {

@@ -190,7 +190,7 @@ impl World {
         let crisis = save.save.u8(offset::CRISIS) != 0;
         let mut town = Town::open_with(&archive, volume, town_no, crisis, save.main.field_rand)?;
         town.take_statics(&save.main.scroll_statics);
-        town.keep_start(carry.start_pos.lead());
+        town.keep_start(carry.gcmn.start_pos.lead());
         if let Err(e) = town.setup_map(&archive, volume, &scene) {
             tracing::warn!("the town's map: {e}");
         }
@@ -210,7 +210,7 @@ impl World {
         // set, before it branches to the town (the menu's noise reads it,
         // event-vm.md's phase 4). ccGetStartPositions: StartPos.
         carry.world_man.hack = if crisis { 3 } else { 2 };
-        carry.start_pos = carry::StartPos { lead: pos, rot, members: starts };
+        carry.gcmn.start_pos = carry::StartPos { lead: pos, rot, members: starts };
         let scheme = Scheme::new(i32::from(save.save.u8(offset::CAM_TYPE) as i8));
         let mode = save.save.u8(offset::CAMERA_MODE) as i8;
         let camera = Camera::set_up(volume, &carry.camera, scene.same_floor(), start.0, start.1, mode, scheme);

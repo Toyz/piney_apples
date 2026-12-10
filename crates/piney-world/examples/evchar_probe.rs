@@ -58,6 +58,8 @@ struct Run {
     mode: i8,
     /// `eventMng.menuBan` (+0x78c): `cameraMain`'s L2 waits while it is set.
     banned: bool,
+    /// `eventMng.spcMode` (+0x79c): what `MenuBan` found.
+    spc_mode: [bool; party::SLOTS],
 }
 
 fn ai_json(ai: Option<&piney_world::chara::ai::Ai>) -> String {
@@ -248,6 +250,7 @@ fn main() {
                     gens,
                     mode,
                     banned: false,
+                    spc_mode: [false; party::SLOTS],
                 });
                 println!("{{}}");
             }
@@ -402,6 +405,7 @@ fn main() {
             Some(op) => {
                 let r = run.as_mut().unwrap();
                 let mut ban = None;
+                let mut spc_mode = r.spc_mode;
                 let ok = with_chars(r, |spcs, chars, hits| match op {
                     "act" => party::pc_act(spcs, chars, hits, i32::from(s16(1)), i32::from(s16(2))),
                     "mode" => {
@@ -411,9 +415,9 @@ fn main() {
                     "ban" => {
                         ban = Some(n(1) != 0);
                         if n(1) != 0 {
-                            party::menu_ban(spcs, chars, hits);
+                            party::menu_ban(spcs, &mut spc_mode, chars, hits);
                         } else {
-                            party::menu_clr(spcs, chars, hits, 0);
+                            party::menu_clr(spcs, &spc_mode, chars, hits, 0);
                         }
                         true
                     }
@@ -432,6 +436,7 @@ fn main() {
                     }
                     _ => panic!("unknown request {line}"),
                 });
+                r.spc_mode = spc_mode;
                 if let Some(on) = ban {
                     r.banned = on;
                 }
