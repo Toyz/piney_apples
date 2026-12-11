@@ -583,10 +583,13 @@ fn slot_of(name: &str) -> Option<usize> {
     (0..INFO_COUNT).find(|&s| slot_file_name(s) == name)
 }
 
+/// A lone slot file: its slot, its bytes, and the no-cheese sidecar beside it.
+type SlotFile = (usize, Vec<u8>, Option<Vec<u8>>);
+
 /// Slot files given without their directory's index: `src` itself, or the
 /// `dhdataNN` files of the directory `src`, each with the no-cheese sidecar
 /// beside it if there is one. Empty when there are none.
-fn lone_slots(src: &Path) -> Result<Vec<(usize, Vec<u8>, Option<Vec<u8>>)>, String> {
+fn lone_slots(src: &Path) -> Result<Vec<SlotFile>, String> {
     let err = |e: std::io::Error| format!("{}: {e}", src.display());
     let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let beside = |p: &Path, s: usize| fs::read(p.with_file_name(beside_file_name(s))).ok();
