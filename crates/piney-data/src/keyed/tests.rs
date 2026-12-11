@@ -185,3 +185,30 @@ fn a_pool_gives_back_its_values() {
     let _ = write_pooled(&five, Volume::Inf, &mut pool, 2).unwrap();
     assert_eq!((pool.len(), pool.slots.len()), (2, 4), "a freed slot used again");
 }
+
+/// A floor entered five times builds its data five times; the pool keeps
+/// one copy, the newest, and every state of the five reads it back. The
+/// copies before it go with the game's last hold of them.
+#[test]
+fn a_key_met_again_is_kept_once() {
+    let archive = archive();
+    let from = Source::new(&archive, Volume::Inf);
+    let mut pool = Pool::default();
+    let mut bodies = Vec::new();
+    let mut entered = Vec::new();
+    for seq in 0..5 {
+        let floor = Keyed::<Square>::build(7, &from).unwrap();
+        bodies.push(write_pooled(&floor, Volume::Inf, &mut pool, seq).unwrap());
+        entered.push(Rc::downgrade(&floor.0));
+    }
+    assert_eq!((pool.len(), pool.slots.len()), (1, 1), "one copy, not five");
+    assert!(entered[..4].iter().all(|w| w.upgrade().is_none()), "the older copies let go");
+    let newest = entered[4].upgrade().unwrap();
+    let against = || Against { archive: archive.clone(), volume: Volume::Inf, disc: None, card: None };
+    for body in &bodies {
+        let back: Keyed<Square> = read_pooled(body, against(), &mut pool).unwrap();
+        assert!(Rc::ptr_eq(&back.0, &newest));
+    }
+    pool.keep_from(5);
+    assert!(pool.is_empty() && pool.by_key.is_empty());
+}

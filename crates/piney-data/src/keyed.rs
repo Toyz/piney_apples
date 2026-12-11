@@ -6,7 +6,7 @@
 //! `&'static` def or table is written as its place among its kind's
 //! ([`Static`]). Sharing is kept: two holders of one value hold one again.
 
-use std::any::Any;
+use std::any::{Any, TypeId};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
@@ -94,20 +94,26 @@ struct Seen {
 }
 
 /// The disc data a ring of states kept in memory names (the rewind's): each
-/// [`Keyed`] value a write meets is kept here by its address and written as
-/// its slot, and a read of those states takes the very value again instead
-/// of building it from the disc. Two values with one key stay two, as a
-/// state file's read keeps them. A slot no state of the ring names any more
-/// is let go ([`Pool::keep_from`]).
+/// [`Keyed`] value a write meets is kept here and written as its slot, and
+/// a read of those states takes the very value again instead of building it
+/// from the disc. A value met again under a key the pool holds takes that
+/// key's slot, so a floor entered five times is kept once; two values with
+/// one key in one state stay two, as a state file's read keeps them. A slot
+/// no state of the ring names any more is let go ([`Pool::keep_from`]).
 #[derive(Default)]
 pub struct Pool {
     slots: Vec<Option<Slot>>,
     by_addr: HashMap<usize, u32>,
+    by_key: HashMap<PoolKey, u32>,
 }
+
+/// A value's kind and its key's bytes: what it is built from.
+type PoolKey = (TypeId, Vec<u8>);
 
 struct Slot {
     value: Box<dyn Any>,
     addr: usize,
+    key: Option<PoolKey>,
     /// The newest state that names it, by its place in the ring.
     last: u64,
 }
@@ -115,9 +121,13 @@ struct Slot {
 impl Pool {
     /// The values the states from `first` on name kept, the rest let go.
     pub fn keep_from(&mut self, first: u64) {
-        for slot in &mut self.slots {
-            if let Some(s) = slot.take_if(|s| s.last < first) {
-                self.by_addr.remove(&s.addr);
+        for (n, slot) in self.slots.iter_mut().enumerate() {
+            let Some(s) = slot.take_if(|s| s.last < first) else { continue };
+            self.by_addr.remove(&s.addr);
+            if let Some(key) = s.key
+                && self.by_key.get(&key).is_some_and(|&at| at as usize == n)
+            {
+                self.by_key.remove(&key);
             }
         }
     }
@@ -131,16 +141,30 @@ impl Pool {
         self.by_addr.is_empty()
     }
 
-    /// The slot of the value at `addr`, named by state `seq`: its own, or
-    /// a free one given `value()`.
-    fn put(&mut self, addr: usize, seq: u64, value: impl FnOnce() -> Box<dyn Any>) -> u32 {
-        if let Some(&n) = self.by_addr.get(&addr) {
-            if let Some(s) = self.slots[n as usize].as_mut() {
-                s.last = s.last.max(seq);
-            }
+    /// The slot of the value at `addr` if it holds it, now named by `seq`.
+    fn named(&mut self, addr: usize, seq: u64) -> Option<u32> {
+        let n = *self.by_addr.get(&addr)?;
+        if let Some(s) = self.slots[n as usize].as_mut() {
+            s.last = s.last.max(seq);
+        }
+        Some(n)
+    }
+
+    /// A slot for a value it does not hold yet, named by state `seq`: its
+    /// key's, given this value instead when no value of `seq` is in it (the
+    /// states before read it back: it is built from the same key), else a
+    /// free one.
+    fn put(&mut self, addr: usize, key: Option<PoolKey>, seq: u64, value: Box<dyn Any>) -> u32 {
+        let same = key.as_ref().and_then(|k| self.by_key.get(k)).copied();
+        if let Some(n) = same
+            && let Some(s) = self.slots[n as usize].as_mut().filter(|s| s.last < seq)
+        {
+            self.by_addr.remove(&s.addr);
+            *s = Slot { value, addr, key, last: seq };
+            self.by_addr.insert(addr, n);
             return n;
         }
-        let slot = Some(Slot { value: value(), addr, last: seq });
+        let slot = Some(Slot { value, addr, key: key.clone(), last: seq });
         let n = match self.slots.iter().position(Option::is_none) {
             Some(free) => {
                 self.slots[free] = slot;
@@ -153,6 +177,9 @@ impl Pool {
         };
         let n = u32::try_from(n).unwrap_or(u32::MAX);
         self.by_addr.insert(addr, n);
+        if let Some(k) = key {
+            self.by_key.entry(k).or_insert(n);
+        }
         n
     }
 
@@ -268,12 +295,29 @@ fn reading<T: DeserializeOwned>(
 }
 
 /// The slot of the value at `addr` in the pool being written into, if one
-/// is ([`write_pooled`]).
-fn pooled(addr: usize, value: impl FnOnce() -> Box<dyn Any>) -> Option<u32> {
+/// is ([`write_pooled`]); `key` its kind's key, written on its own.
+fn pooled<K: Serialize>(
+    addr: usize,
+    kind: TypeId,
+    key: &K,
+    value: impl FnOnce() -> Box<dyn Any>,
+) -> Option<u32> {
+    let held = WRITING.with(|w| {
+        let mut w = w.borrow_mut();
+        let (pool, seq) = w.as_mut()?.pool.as_mut()?;
+        Some(pool.named(addr, *seq))
+    })?;
+    if let Some(n) = held {
+        return Some(n);
+    }
+    // Written outside this state's write, so nothing in it is numbered.
+    let was = WRITING.with(|w| w.borrow_mut().take());
+    let bytes = postcard::to_allocvec(key).ok();
+    WRITING.with(|w| *w.borrow_mut() = was);
     WRITING.with(|w| {
         let mut w = w.borrow_mut();
         let (pool, seq) = w.as_mut()?.pool.as_mut()?;
-        Some(pool.put(addr, *seq, value))
+        Some(pool.put(addr, bytes.map(|b| (kind, b)), *seq, value()))
     })
 }
 
@@ -473,7 +517,7 @@ macro_rules! keyed {
                 let addr = $ptr::as_ptr(&self.0).addr();
                 match seen(addr) {
                     Ok(n) => Wire::<&T::Key>::Again(n).serialize(s),
-                    Err(_) => match pooled(addr, || Box::new(self.clone())) {
+                    Err(_) => match pooled(addr, TypeId::of::<Self>(), &self.0.key, || Box::new(self.clone())) {
                         Some(slot) => Wire::<&T::Key>::Pool(slot).serialize(s),
                         None => Wire::First(&self.0.key).serialize(s),
                     },
