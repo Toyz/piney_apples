@@ -240,8 +240,8 @@ whole and every difference. The setting's help and `rewind.md` say so.
 
 Clippy at zero (workspace, all targets, and the desktop's, demo's and
 field UI's trace features), fmt, `cargo deny check` clean (zstd was in
-the graph already, through piney-data). The workspace suite: 1392
-passed, 0 failed, 166 ignored with `work/`; 1392 passed, 0 failed with
+the graph already, through piney-data). The workspace suite: 1394
+passed, 0 failed, 167 ignored with `work/`; 1394 passed, 0 failed with
 it hidden (the disc tests return early). The targeted harness on all
 four volumes (lavapipe, `eemu_rs.so` built in the worktree):
 test_demo_rs, test_fobj_rs, test_sound_rs, test_sound3d_rs and
