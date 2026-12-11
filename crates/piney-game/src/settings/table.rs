@@ -678,7 +678,7 @@ pub const TABLE: [Setting; 69] = [
         Kind::Key,
         Value::Key(Some(Keycap::Named(Named::F5))),
         "Save state key",
-        "Keeps the whole running game, at any moment, in the state slot chosen. Not the game's own save: states last until the game closes.",
+        "Keeps the whole running game, at any moment, in the state slot chosen. Not the game's own save: each volume's ten slots are files in the port's folder, kept between plays.",
     )
     .live(),
     Setting::new(
@@ -762,7 +762,7 @@ pub const TABLE: [Setting; 69] = [
         },
         I(256),
         "Rewind memory",
-        "The most memory the rewind keeps play in; past it, the oldest goes first. A minute of play takes 1 to 90 MB, a movie the most.",
+        "The most memory the rewind keeps play in; past it, the oldest goes first. A minute of play takes about 15 to 30 MB (the desktop under 1), a movie playing about 250.",
     )
     .live(),
     Setting::new(

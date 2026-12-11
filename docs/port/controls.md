@@ -354,6 +354,12 @@ the button is taken out of the pad, and while it is held the whole pad
 is let go before the game and the pad log see it. F2 to F10 and F12 are
 bindable keys now (`Named::F2` ..); F1 and F11 stay the window's.
 [save-states.md](save-states.md) has the states themselves.
+
+**The rewind** (`rewind_key`, R; `rewind_button`, L2, R2 or none) is
+read there too, before the state button lets the pad go: the key held,
+or the button held with the state button (L3 and L2 by default; neither
+alone). While it is held the game does not run, so it sees no pad and
+the pad log gets no frame. [rewind.md](rewind.md) has the rest.
 With Infection's disc and tables (else they return early):
 `fast_forward_is_the_same_game` runs event 3's start in area 14's field
 for 360 frames at one a redraw and again at 2x, 3x, 4x and in Max's

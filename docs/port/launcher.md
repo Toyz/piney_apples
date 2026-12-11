@@ -443,6 +443,14 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `fast_forward_speed` | Controls | 2, 3, 4 (frames a picture), 0 Max | 3 | |
 | `fast_forward_key` | Controls | a key, or `none` | `space` | |
 | `fast_forward_button` | Controls | 0 none, 512 L3, 1024 R3 (the pad's bits) | 1024 | |
+| `save_state_key`, `load_state_key` | Controls | a key, or `none` | `f5`, `f8` | |
+| `state_slot_previous_key`, `state_slot_next_key` | Controls | a key, or `none` | `f6`, `f7` | |
+| `state_button` | Controls | 0 none, 512 L3, 1024 R3 | 512 | |
+| `rewind` | Controls | `true` or `false` | true | |
+| `rewind_seconds` | Controls | seconds of play kept (15 to 600 listed, any read) | 60 | |
+| `rewind_memory` | Controls | MB the ring may hold (64 to 2048 listed, any read) | 256 | |
+| `rewind_key` | Controls | a key, or `none` | `r` | |
+| `rewind_button` | Controls | 0 none, 1 L2, 2 R2 (held with `state_button`) | 1 | |
 | `message_window` | Gameplay | 1 on, 0 off (the Movie Text option) | 1 | |
 | `data_drain_movie` | Gameplay | 1 on, 0 off | 1 | |
 | `map_mode` | Gameplay | the towns' map: 0 shown, 1 hidden | 0 | |
@@ -677,6 +685,13 @@ one made by another version of the port, another volume or another build
 of the data is refused with the reason. The five `state_*` rows follow
 fast-forward's on Controls.
 [save-states.md](save-states.md) has the details.
+
+**Rewind** (R held, or the pad's L3 held with L2) runs the game back
+through the last minute of play, `<< 2x` in the top right, silent; let
+go, it plays on from the picture shown, as a load of it would. The five
+`rewind*` rows (on or off, how far back, the memory, the key and the
+button) follow the save states' on Controls.
+[rewind.md](rewind.md) has the details.
 
 **The save folder** is the memory card the game plays with, passed as
 `--card` to every game the launcher starts. By default it is

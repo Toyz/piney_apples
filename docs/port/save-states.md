@@ -12,7 +12,9 @@ Not the game's: `crates/piney-game/src/states.rs`. A save state is the
 whole running game between two frames. Loading one makes the next frame
 the one that followed it, so play goes on frame for frame as it would
 have. Taking one changes nothing the game can see; play with no state
-taken is the same game, frame for frame.
+taken is the same game, frame for frame. The rewind keeps a ring of
+them as play goes on and runs back through it:
+[rewind.md](rewind.md).
 
 ## Using them
 
@@ -233,10 +235,9 @@ picture's draw list).
 
 Taking one copies the state; loading one copies the slot's (the slot is
 kept for another load) and puts it in. Both fit inside a frame's 16 ms.
-A rewind ring of one every five seconds for ten minutes would be about
-120 states, 0.7 to 1.1 GiB at these sizes: workable, and halved or
-better if the ring shared what did not change between two states (the
-SPU's RAM above all), which nothing does yet.
+The rewind keeps one every fourth frame instead, written by keys and
+each held as its difference from the next: 23 to 97 KiB a state, 1 to 30
+MiB a minute of play ([rewind.md](rewind.md), worklog 652).
 
 On disk (`states::tests`, the round trips with `--nocapture`, the same
 profile and machine, a Ryzen 9 9950X3D):
@@ -326,4 +327,3 @@ byte the one-process run's from frame 310 on. The file was 1.8 MiB.
 ## Not done
 
 - **A thumbnail** in the slot line.
-- **Rewind** (a ring of states).

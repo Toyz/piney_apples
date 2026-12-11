@@ -265,13 +265,18 @@ fn the_ring_keeps_to_its_budget() {
 #[ignore]
 fn ring_memory() {
     let Some((iso, archive)) = st::disc() else { return };
-    for on in [false, true] {
+    let only = std::env::var("PINEY_REWIND_ON").ok().map(|v| v == "1");
+    for on in [false, true].into_iter().filter(|&on| only.is_none_or(|o| o == on)) {
         let config = Config { on, ..defaults() };
         let mut run = Run::new(st::story(iso.clone(), archive.clone(), 4), Some(Audio::headless(&iso).unwrap()));
         let mut ring = Ring::default();
         let before = resident();
         let t = Instant::now();
-        let _ = play(&mut run, &mut ring, &config, (0, 36_000), &st::walker);
+        for f in (0..36_000).step_by(6000) {
+            let _ = play(&mut run, &mut ring, &config, (f, 6000), &st::walker);
+            let grew = resident().zip(before).map(|(a, b)| a.saturating_sub(b) >> 20);
+            eprintln!("  frame {}: resident grew {grew:?} MiB, {:.1} MiB kept", f + 6000, ring.bytes() as f64 / f64::from(1 << 20));
+        }
         let grew = resident().zip(before).map(|(a, b)| a.saturating_sub(b) >> 20);
         eprintln!(
             "rewind {}: 36000 frames in {:.0} s, {} states, {:.1} MiB kept, {} disc values; resident grew {grew:?} MiB",

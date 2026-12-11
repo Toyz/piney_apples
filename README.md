@@ -166,6 +166,7 @@ In the game:
 | fast-forward (not the game's) | Space (held) | R3 (held) |
 | save / load a state (not the game's) | F5 / F8 | L3 held, R1 / L1 |
 | state slot before / after | F6 / F7 | L3 held, Left / Right |
+| rewind (not the game's) | R (held) | L3 held, L2 |
 
 **Keys** can be changed on the launcher's **Settings** page, **Keyboard**:
 every button and both sticks' four directions, each with its key and a
@@ -209,6 +210,14 @@ port's folder (`states/`), so they are there the next time you play; a
 state from another version of the port or another build of the data is
 refused, saying why. **Settings**, **Controls** changes the keys and the
 button.
+
+**Rewind**: hold R (or L3 and L2 on the pad) and the game runs backward
+through the last minute of play, `<< 2x` in the corner, faster the
+longer it is held, silent. Let go and it plays on from the picture
+shown, exactly as loading a state there would. **Settings**, **Controls**
+turns it off, sets how far back it goes and how much memory it may use
+(256 MB by default; a minute of play takes about 15 to 30 MB, a movie
+much more), and changes the key and the button.
 
 **Fullscreen**: F11 or Alt+Enter switches the game between a window and
 the whole screen (borderless, on the screen the window is on). The picture

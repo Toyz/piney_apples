@@ -316,6 +316,9 @@ fn squeeze(base: &[u8], data: &[u8]) -> Result<Vec<u8>, String> {
     c.ref_prefix(base).map_err(zstd_says)?;
     let mut out = Vec::with_capacity(zstd::zstd_safe::compress_bound(data.len()));
     c.compress2(&mut out, data).map_err(zstd_says)?;
+    // Only its bytes kept, not the room a whole state needed: kept, that
+    // room made a ten-minute run grow 1 GiB, not 0.35 (worklog 652).
+    out.shrink_to_fit();
     Ok(out)
 }
 
