@@ -906,7 +906,7 @@ mod tests {
 
             let mut fc = FilesCard::slot1(v, &card);
             let mut sys = SaveSys::new(v);
-            let mut got = SaveData::new();
+            let mut got = piney_desktop::SaveState::new(SaveData::new());
             sys.start_req(OPERATE_TITLE);
             sys.load_info_req(0);
             sys.main_proccess_load(&mut fc, &mut got);
@@ -923,6 +923,7 @@ mod tests {
                 sys.main_proccess_load(&mut fc, &mut got);
             }
             assert_eq!(sys.result, savesys::load_done(v), "{v} loads the edit");
+            let got = got.save;
             assert_eq!(got.name(), b"Kite2");
             let kite = piney_battle::param::SpcParam::from_save(&got, 0);
             assert_eq!((kite.base.level, kite.base.gold), (40, 777_777));

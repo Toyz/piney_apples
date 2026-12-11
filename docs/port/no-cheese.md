@@ -1,0 +1,133 @@
+---
+title: No-cheese dungeons, a random dungeon remembered until its statue is opened
+status: solid
+volumes: all
+covers: piney_data::no_cheese (Memory, Key, Dungeon, Standing, Room, the sidecar), piney_world::no_cheese (NoCheese, remembers, standing, statue_opened, gone, breakables), World::remember and no_cheese_entries, Combat::start_entries (DungeonEntries standing and room), SaveState::no_cheese, Carry::no_cheese, SaveSys write and load (the sidecar), MemoryCard write_beside and read_beside, card import_slots, rewrite_slot, restore_slot, save_files, the no_cheese_dungeons setting, INF main 0x001a1f20 (WORLD_MAN::EntryGimmick), INF gcmn 0x005477e0 (ItemIdolMenu), INF gcmn 0x00430200 (deleteEventEntry)
+worklog: 653
+---
+
+# No-cheese dungeons
+
+Not the game's. An opt-in mode, off by default: the Settings page's
+Gameplay row **Dungeons remember** (`no_cheese_dungeons` in
+`settings.toml`, live in a running game). Off, the game plays as the PS2
+game did, frame for frame.
+
+## What the game does
+
+A random dungeon (an area made from three words) is built from its seed
+the same way on every entry, but what lies in it is placed anew.
+`WORLD_MAN::EntryGimmick` (INF main 0x001a1f20, MUT 0x001b6f70, OUT
+0x001acfb0, QUA 0x001b47c0) runs the dungeon's setters while the
+dungeon's `entryFlag` (`WORLD_MAN` +0x58) is clear: `SetItemBox` (INF
+gcmn 0x005beb30), `SetMagicCircle` (0x005bf590) and `SetIDOL`
+(0x005be750), then sets the flag. `GO(0)` and `GO(1)` clear all three
+flags (INF 0x001a03b8 and 0x001a0548; MUT 0x001b52b4, 0x001b5454; OUT
+0x001ab258, 0x001ab410; QUA 0x001b2a68, 0x001b2c20), and a lake's stairs
+and `GoField` clear the one left. So every entry from the field or a
+town puts back every chest, food, portal and statue the player opened,
+took or cleared. Gating out and back in farms them.
+
+What is drawn on each entry, and when:
+
+| what | draw |
+| --- | --- |
+| a box's slot: a food or a chest | `fieldrand(100)` in `SetItemBox`, from the seeded stream: the same each entry |
+| a trapped box's trap | `ccRand() & 3` in `ccGimBox::ccGimBox` (gcmn 0x004534a0), rows 1, 3, 5 (no setter's row) |
+| a chest's item | newlib `rand()` in `ItemBoxMenu` (gcmn 0x00546450), as it is opened |
+| a portal's group | `ccRand` as it opens (`entryCircleObject`, gcmn 0x00430360) |
+| a breakable's row | `fieldrand(4)` per dummy, every room entry (`EntryBreakObjectMain`, 0x005bfc40) |
+| a breakable's drop | `rand() % 3` in `ItemObjMenu` (0x00546fd0) |
+| the statue's item | `rand()` through `AreaItem` in `ItemIdolMenu` |
+
+The places are fixed by the seed. What comes back is the state: an opened
+chest shut again with a new item to draw, a cleared portal with a new
+group, a broken object whole, and in every room a breakable's row drawn
+again from wherever the stream has got to.
+
+**The statue leaves no mark.** `ItemIdolMenu` (INF gcmn 0x005477e0; MUT
+0x00566510, OUT 0x00561fb0, QUA 0x004548f0) writes only `idolCount`
+(save +0x746e: INF 0x00547960-0x00547984, MUT 0x0056669c, OUT 0x00562154,
+QUA 0x00454a94). `ccGimIdol::main` calls `deleteEventEntry` (INF gcmn
+0x00430200; MUT 0x00445b90, OUT 0x004409f0, QUA 0x00333300), which
+clears a save event bit only for an entry with `entRoot` 0 and a
+`param[0]`; a random dungeon's statue has `entRoot` -1. Story dungeons
+already keep their boxes and statue through those event bits.
+
+## What the mode remembers
+
+**Which dungeons.** A random dungeon (no story rows), not a lake's, not
+the tutorial's (`game.field` 14), whose idol slot makes a Gott statue
+(rows 38-43; `timeSym` makes the Zeit statue, row 44, and such a dungeon
+is left to the game). Each is keyed by `game.server`, the three words,
+`game.dungeon` and `dungeonSeed[dungeon]`.
+
+**A visit.** It begins where the setters run (the dungeon entered from
+outside) with the mode on, and is held until the party leaves, whatever
+the setting does meanwhile. Turned on inside a dungeon, the mode starts
+with the next entry. Turned off, it forgets nothing: a dungeon's memory
+waits for the mode to come back on.
+
+**Leaving a room** records its breakables: each dummy's row while its
+object stands, none once broken. The next entry to the room, in this
+visit or a later one, places the rows recorded and leaves out the broken
+ones; `fieldrand(4)` is drawn for every dummy all the same.
+
+**Leaving the dungeon** records what the setters placed that still
+stands: on the entry control's lists, not owned by a portal (`entRoot` -1
+or 0), at rest (a box shut, a food untaken, a portal whose group has not
+come out, nothing fading). It is the state a room change keeps, less the
+portals' groups, which a room change also deletes.
+
+**Coming back** runs the setters as the game does, every draw made, then
+deletes each object they made that the memory does not hold. Nothing is
+drawn again: the places come from the seed, the chests' items and the
+portals' groups are drawn only when opened, and each room's breakables
+are the rows recorded.
+
+**The statue opened** (a Gott statue at act 1 or 2 as a room or the
+dungeon is left) forgets the dungeon. The next entry is the game's, and
+the mode begins remembering it again from there.
+
+## Where it is kept
+
+`SaveState::no_cheese` holds the memory (`piney_data::no_cheese::Memory`),
+so save states and the rewind take it with the rest of the state;
+`Carry::no_cheese` holds the setting and the visit. The PS2 save is not
+changed.
+
+Beside the card's slot file `dhdataNN` the save writes
+`dhdataNN.nocheese` (JSON: a layout number, the blake3 hash of the slot
+file written, the dungeons), or removes it when the memory is empty, so
+a player who never turns the mode on never gets one. A load of the
+disc's own slot takes the sidecar only when its hash is the slot's; any
+other slot bytes (a save written by something else, a copy of the slot
+alone) give an empty memory. CONVERT and a new game start empty.
+
+| what | the sidecar |
+| --- | --- |
+| a save over the slot | written for the new bytes, or removed |
+| a whole save directory imported | comes with it; the replaced one goes to the backup |
+| a lone slot imported into a slot | the source's beside it comes along (it holds for the bytes, not the slot); the one it replaces is backed up and removed |
+| the save editor | backed up with the slot, then bound to the edited bytes |
+| the editor's undo | put back from the backup (removed if there was none) |
+| a pad log's card | recorded with the slot files (`card::save_files`) |
+
+## Tests
+
+`piney-game`'s `session::tests::no_cheese` walks one random dungeon per
+disc (the first words, server 0, whose first floor holds a chest and a
+portal and whose dungeon holds a Gott statue: 1, 13, 26 on all four):
+a chest opened, the first breakable broken, a portal opened and its group
+felled, out by floor 0's stairs and back in from the field.
+
+- `mode_off_plays_as_main_did`: with the mode off, a hash every hundred
+  frames of the title, the events, the frames drawn, the save, the
+  generators (`rand()`, `ccRand`, `ccRandS`, `fieldrand`) and the sound
+  (every frame's events routed from the session's first frame), equal to
+  `tests/no_cheese_off_<disc>.txt`, made by main's code before the mode.
+- `mode_on_leaves_the_dungeon_as_it_was_left`: on, the chest, the portal
+  and the breakable stay gone and the statue stands; the same walk off
+  finds them all again.
+- `the_statue_opened_forgets_the_dungeon`: the statue opened before
+  leaving, everything is back and the memory begun again.

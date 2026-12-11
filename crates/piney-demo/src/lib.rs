@@ -369,7 +369,7 @@ impl Demo {
     /// One game frame.
     pub fn step(&mut self, pad: &Pad) -> Frame {
         self.count = self.count.wrapping_add(1);
-        self.sys_task.frame(&mut self.sys, &mut *self.card, &mut self.state.save);
+        self.sys_task.frame(&mut self.sys, &mut *self.card, &mut self.state);
         let mut ctx = Ctx::new(self.view.clone());
         let asked = self.requests.len();
         let ok = u32::from(self.state.save.assign_pad_ok());
@@ -404,6 +404,8 @@ impl Demo {
             && self.requests[asked..].iter().any(|r| matches!(r, Request::NewGame { .. }))
         {
             new_game(&mut self.state.save, 0, t, newgame::SAVE_VA);
+            // Not the game's: a new game remembers no dungeon.
+            self.state.no_cheese = Default::default();
             // The port's own: Helba's mail, read, on the later volumes.
             piney_desktop::extras::new_game(&mut self.state.save, t.volume);
         }

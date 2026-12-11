@@ -451,7 +451,7 @@ impl FieldUi {
 
     fn run(&mut self, pad: &Pad, world: &World, save: &mut SaveState, count: u32) {
         // ccThSaveSys (priority 20) before ccThMenu (34).
-        menus::record::save_sys_task(&mut self.ctrl.talk.record, &save.save);
+        menus::record::save_sys_task(&mut self.ctrl.talk.record, save);
         let mut x = ctrl::Ctx {
             pad,
             world: world.clone(),

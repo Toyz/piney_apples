@@ -7,7 +7,6 @@
 //! 0x2000 one to acknowledge, 0x8000 a YES / NO question, 0x10000 busy.
 //! The steps are in docs/engine/field-ui.md (the Recorder's Save).
 
-use piney_data::save::SaveData;
 use piney_data::volume::Volume;
 use piney_desktop::card::{MemoryCard, NoCard};
 use piney_desktop::eef::from_int;
@@ -74,9 +73,9 @@ impl Default for State {
 
 /// `ccThSaveSys`'s frame (priority 20, before `ccThMenu`): `MainProccess`
 /// while `StartReq`'s task runs.
-pub fn save_sys_task(st: &mut State, save: &SaveData) {
+pub fn save_sys_task(st: &mut State, state: &piney_desktop::SaveState) {
     if st.save_sys.running {
-        st.save_sys.main_proccess(st.card.as_mut(), save);
+        st.save_sys.main_proccess(st.card.as_mut(), state);
     }
 }
 

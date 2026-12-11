@@ -1437,6 +1437,11 @@ impl World {
         self.carry.no_cheese.on = on;
     }
 
+    /// The no-cheese mode's setting and visit.
+    pub fn no_cheese(&self) -> &crate::no_cheese::NoCheese {
+        &self.carry.no_cheese
+    }
+
     /// The no-cheese mode as a dungeon's entries are made: entered from
     /// outside (the setters to run), a visit begins in a dungeon the mode
     /// remembers, with what stood as the party last left; in every room

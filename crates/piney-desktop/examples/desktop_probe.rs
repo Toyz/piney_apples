@@ -958,7 +958,7 @@ mod data_probe {
             // frame only breathes.
             match menu.save_task {
                 1 => menu.save_task = 2,
-                2 if sys.running => sys.main_proccess(&mut card, &save.save),
+                2 if sys.running => sys.main_proccess(&mut card, &save),
                 _ => {}
             }
             let (push, repeat) = script.get(&f).copied().unwrap_or((0, 0));

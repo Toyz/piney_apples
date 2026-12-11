@@ -313,8 +313,8 @@ impl Data {
 
     /// One frame of `ccThSaveSys` when another screen (the save menu after
     /// the staff roll) started it: `MainProccess` over this screen's card.
-    pub fn save_task(&mut self, save: &piney_data::save::SaveData) {
-        self.save_sys.main_proccess(self.card.as_mut(), save);
+    pub fn save_task(&mut self, state: &crate::SaveState) {
+        self.save_sys.main_proccess(self.card.as_mut(), state);
     }
 
     /// The memory card the task talks to.
@@ -410,7 +410,7 @@ impl Data {
     /// -1 to leave.
     pub fn main(&mut self, x: &mut MailCtx, pad: &Pad) -> i32 {
         if self.save_sys.running {
-            self.save_sys.main_proccess(self.card.as_mut(), &x.save.save);
+            self.save_sys.main_proccess(self.card.as_mut(), x.save);
         }
         let k = Self::keys(pad, x);
         match self.save_mode {

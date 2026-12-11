@@ -25,7 +25,7 @@ pub(super) fn save_to(dir: &Path, volume: Volume, file: i32, save: &SaveData) {
     let mut sys = SaveSys::new(volume);
     sys.info.copy_from_slice(&card.read_index(0, volume.number()).unwrap());
     (sys.file_num, sys.proccess, sys.result) = (file, 12, code::WORKING);
-    sys.main_proccess(&mut card, save);
+    sys.main_proccess(&mut card, &piney_desktop::SaveState::new(save.clone()));
     assert_eq!(sys.result, 0x101c, "{volume}'s save");
 }
 

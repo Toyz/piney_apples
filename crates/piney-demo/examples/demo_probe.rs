@@ -700,9 +700,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     dl.init_next(&mut sys);
                 }
                 // The title's save before the load: the port's fresh one.
-                let mut save = piney_desktop::SaveState::fresh_with(&piney_desktop::InitText::of(disc)).save;
-                let out = load_frames(&mut lines, &mut dl, &mut card, &mut sys, &mut save, &assets)?;
-                let hex: String = save.slot_bytes(disc).iter().map(|b| format!("{b:02x}")).collect();
+                let mut state = piney_desktop::SaveState::fresh_with(&piney_desktop::InitText::of(disc));
+                let out = load_frames(&mut lines, &mut dl, &mut card, &mut sys, &mut state, &assets)?;
+                let hex: String = state.save.slot_bytes(disc).iter().map(|b| format!("{b:02x}")).collect();
                 println!("{{\"frames\":[{}],\"save\":\"{hex}\"}}", out.join(","));
             }
             "loadgame" => {
@@ -735,7 +735,7 @@ fn load_frames(
     dl: &mut DataLoad,
     card: &mut FilesCard,
     sys: &mut SaveSys,
-    save: &mut piney_data::save::SaveData,
+    state: &mut piney_desktop::SaveState,
     assets: &DialogAssets,
 ) -> Result<Vec<String>, Box<dyn std::error::Error>> {
     sys.start_req(OPERATE_TITLE);
@@ -748,7 +748,8 @@ fn load_frames(
             break;
         }
         let p = nums(&mut l.split_whitespace().skip(1).collect::<Vec<_>>().join(" ").split_whitespace());
-        task.frame(sys, card, save);
+        task.frame(sys, card, state);
+        let save = &state.save;
         let (ok, cancel) = (u32::from(save.assign_pad_ok()), u32::from(save.assign_pad_cancel()));
         let pd = pad(p[0] as u32, p[1] as u32, p[2] as u32);
         let mut ctx = Ctx::new(View::default());

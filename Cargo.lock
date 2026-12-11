@@ -4727,10 +4727,12 @@ dependencies = [
 name = "piney-data"
 version = "0.1.0"
 dependencies = [
+ "blake3",
  "flate2",
  "glam",
  "postcard",
  "serde",
+ "serde_json",
  "zstd",
 ]
 

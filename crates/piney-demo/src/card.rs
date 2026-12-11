@@ -7,7 +7,6 @@
 //! checking, so a card put in ends it. The question draws on layer 130; see
 //! docs/engine/title.md ("The memory-card check").
 
-use piney_data::save::SaveData;
 use piney_desktop::card::{MemoryCard, PortState};
 use piney_desktop::savesys::SaveSys;
 
@@ -57,11 +56,11 @@ pub struct SaveSysTask {
 }
 
 impl SaveSysTask {
-    pub fn frame(&mut self, sys: &mut SaveSys, card: &mut dyn MemoryCard, save: &mut SaveData) {
+    pub fn frame(&mut self, sys: &mut SaveSys, card: &mut dyn MemoryCard, state: &mut piney_desktop::SaveState) {
         if sys.proccess != PROCCESS_BOOT_CHECK {
             self.wait = None;
             if sys.running {
-                sys.main_proccess_load(card, save);
+                sys.main_proccess_load(card, state);
             }
             return;
         }

@@ -453,7 +453,7 @@ impl Desktop {
         // before the menu task): its first frame only breathes.
         match self.menu.save_task {
             1 => self.menu.save_task = 2,
-            2 if self.data.save_sys.running => self.data.save_task(&self.save.save),
+            2 if self.data.save_sys.running => self.data.save_task(&self.save),
             _ => {}
         }
         {

@@ -277,7 +277,7 @@ it, delete both.
   the voices' language), Controls (vibration, the camera controls, the
   field camera, each stick's sensitivity and dead zone, the mouse camera),
   Keyboard (a key for every button, how far the stick keys push), Gameplay (the movies' text, the Data Drain movie, the
-  town map, the loading time between areas), Saves and Updates. Each row
+  town map, the loading time between areas, dungeons that remember), Saves and Updates. Each row
   says what it does, with a switch, choices side by side, a slider or
   arrows. With a pad or the keys, up and down move between rows, left and
   right change the value, A switches it and B goes back to the pages.
@@ -481,6 +481,11 @@ them and build on them. You do not have to patch a binary.
 
   The test suite plays the story this way and checks what the game draws
   and plays.
+- **Dungeons that remember** (Settings, Gameplay; off by default). A
+  random dungeon left before its Gott statue is opened keeps its opened
+  chests, broken objects and cleared portals for the next visit, so gating
+  out and back in no longer refills them. The memory is kept beside the
+  save, never in it: [docs/port/no-cheese.md](docs/port/no-cheese.md).
 - **A viewer** (`piney-viewer`) for every scene on the discs: models,
   animations, towns as they are assembled, and any dungeon or field from
   its seed.

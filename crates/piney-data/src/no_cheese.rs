@@ -105,6 +105,48 @@ impl Dungeon {
     }
 }
 
+/// The sidecar's extension: `dhdataNN.nocheese` beside slot file
+/// `dhdataNN`.
+pub const EXT: &str = "nocheese";
+
+/// The sidecar's layout version.
+const FORMAT: u32 = 1;
+
+/// What the sidecar holds (JSON): the slot file's hash it was written
+/// beside, so a slot written since by anything else (another program, an
+/// import, a copy of the slot alone) is not given another save's dungeons.
+#[derive(Serialize, Deserialize)]
+struct Sidecar {
+    format: u32,
+    slot: String,
+    dungeons: Vec<Dungeon>,
+}
+
+fn hash(slot: &[u8]) -> String {
+    blake3::hash(slot).to_hex().to_string()
+}
+
+impl Memory {
+    /// The sidecar for the slot file `slot`.
+    pub fn sidecar(&self, slot: &[u8]) -> Vec<u8> {
+        let s = Sidecar { format: FORMAT, slot: hash(slot), dungeons: self.dungeons.clone() };
+        serde_json::to_vec_pretty(&s).expect("plain data")
+    }
+
+    /// The memory a sidecar holds for the slot file `slot`; None when it
+    /// was written beside other bytes, or is no sidecar of this layout.
+    pub fn of_sidecar(bytes: &[u8], slot: &[u8]) -> Option<Memory> {
+        let s: Sidecar = serde_json::from_slice(bytes).ok()?;
+        (s.format == FORMAT && s.slot == hash(slot)).then_some(Memory { dungeons: s.dungeons })
+    }
+
+    /// A sidecar of the slot file `old` written again for `new` (a save
+    /// edited in place); None when it was not `old`'s.
+    pub fn restamp(bytes: &[u8], old: &[u8], new: &[u8]) -> Option<Vec<u8>> {
+        Some(Memory::of_sidecar(bytes, old)?.sidecar(new))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,5 +175,20 @@ mod tests {
         assert_eq!(m.get(&key).and_then(|d| d.room(0, 1)).map(|r| r.breakables.clone()), Some(vec![None, None]));
         m.forget(&key);
         assert!(m.get(&key).is_none() && !m.is_empty());
+    }
+
+    #[test]
+    fn a_sidecar_is_its_slot_s_alone() {
+        let key = Key { server: 1, words: [3, 4, 5], dungeon: 0, seed: 9 };
+        let mut m = Memory::default();
+        m.entry(key).standing = Some(vec![Standing { circle: false, id: 0, floor: 1, block: 2, at: [7, 8] }]);
+        let (slot, other) = (vec![1u8; 64], vec![2u8; 64]);
+        let side = m.sidecar(&slot);
+        assert_eq!(Memory::of_sidecar(&side, &slot), Some(m.clone()));
+        assert_eq!(Memory::of_sidecar(&side, &other), None, "another slot's bytes");
+        assert_eq!(Memory::of_sidecar(b"{}", &slot), None, "no sidecar");
+        let moved = Memory::restamp(&side, &slot, &other).unwrap();
+        assert_eq!(Memory::of_sidecar(&moved, &other), Some(m));
+        assert_eq!(Memory::restamp(&side, &other, &slot), None);
     }
 }

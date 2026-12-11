@@ -304,27 +304,35 @@ pub(super) struct Back {
     pub breakables: (usize, usize),
     /// The most enemies on the list while the portal's group was out.
     pub foes: usize,
+    /// The memory once back in: each dungeon's standing objects (None
+    /// while its first visit lasts), and the memory whole.
+    pub memory: Vec<Option<usize>>,
+    pub kept: piney_data::no_cheese::Memory,
 }
 
-/// Which way the walk ends its visit.
+/// Which way the walk goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Visit {
     /// The chest, a breakable and the portal, then out and back in.
     Plain,
     /// The same, and the statue opened before leaving.
     Statue,
+    /// Only a look at the chest's room as the party comes in.
+    Look,
 }
 
 /// The walk on `iso`: in the dungeon of the first candidate area with a
 /// Gott statue, `before` run on the session once it is set up; the
 /// chest opened, a breakable broken, the portal opened and its enemies
-/// felled (with `visit` Statue, the statue opened too), out by the
-/// stairs and back in, then a look at the chest's room. The words, the
-/// targets, what was seen back in, and the driver's prints.
+/// felled (with `visit` Statue, the statue opened too), the session handed
+/// to `between` (which may give another), out by the stairs and back in,
+/// then a look at the chest's room. The words, the targets, what was seen,
+/// and the driver's prints.
 pub(super) fn walk(
     iso: &Path,
     visit: Visit,
     before: impl Fn(&mut Session),
+    between: impl FnOnce(Session) -> Session,
 ) -> Option<([i32; 3], Targets, Back, Vec<String>)> {
     for words in candidates(iso, 8) {
         let mut s = in_dungeon(iso, words);
@@ -336,10 +344,21 @@ pub(super) fn walk(
             eprintln!("{words:?}: no chest, portal and Gott statue on the first floor; the next area");
             continue;
         };
-        let back = run(&mut drive, &mut s, &t, visit);
+        let mut back = Back::default();
+        if visit != Visit::Look {
+            play(&mut drive, &mut s, &t, visit, &mut back);
+            s = between(s);
+            out_and_back(&mut drive, &mut s, &t, &mut back);
+        }
+        look(&mut drive, &mut s, &t, &mut back);
         return Some((words, t, back, drive.finish()));
     }
     None
+}
+
+/// The plain walk with the mode off or on.
+pub(super) fn walk_with(iso: &Path, on: bool) -> ([i32; 3], Targets, Back, Vec<String>) {
+    walk(iso, Visit::Plain, |s| s.set_no_cheese(on), |s| s).expect("an area with a Gott statue")
 }
 
 /// The breakables standing in the room (`EntryBreakObject`'s, entRoot 2).
@@ -348,8 +367,9 @@ fn breakables(s: &Session) -> usize {
     c.ctrl.list(Kind::Gimmick).into_iter().filter(|&g| c.ctrl.entry_obj(g).is_some_and(|o| o.ent.ent_root == 2)).count()
 }
 
-fn run(drive: &mut Drive, s: &mut Session, t: &Targets, visit: Visit) -> Back {
-    let mut back = Back::default();
+/// The chest opened, the first breakable broken, the portal opened and
+/// its group felled; with `visit` Statue, the statue opened.
+fn play(drive: &mut Drive, s: &mut Session, t: &Targets, visit: Visit, back: &mut Back) {
     go_to(drive, s, t.chest.room);
     let chest = object_here(s, Kind::Gimmick, |o| o.gim_id == 0 && o.ent.pos[..2] == t.chest.at[..2] && o.act_num == 0)
         .expect("the chest");
@@ -403,6 +423,11 @@ fn run(drive: &mut Drive, s: &mut Session, t: &Targets, visit: Visit) -> Back {
         open_statue(s, statue);
         drive.wait(s, 200);
     }
+}
+
+/// Out by floor 0's stairs, back in from the field, and the broken
+/// breakable's room counted.
+fn out_and_back(drive: &mut Drive, s: &mut Session, t: &Targets, back: &mut Back) {
     go_to(drive, s, (0, t.up as i32));
     take_stairs(s, t.up);
     assert!(drive.until(s, 900, |s| in_field(s, 60)), "not in the field: {}", Mode::title(s));
@@ -413,10 +438,16 @@ fn run(drive: &mut Drive, s: &mut Session, t: &Targets, visit: Visit) -> Back {
         drive.wait(s, 30);
         back.breakables.1 = breakables(s);
     }
+}
+
+/// The chest's room: what the lists hold, and the memory.
+fn look(drive: &mut Drive, s: &mut Session, t: &Targets, back: &mut Back) {
     go_to(drive, s, t.chest.room);
     drive.wait(s, 30);
     back.things = things(s);
-    back
+    let kept = &world(s).state().no_cheese;
+    back.memory = kept.dungeons.iter().map(|d| d.standing.as_ref().map(Vec::len)).collect();
+    back.kept = kept.clone();
 }
 
 /// The prints' fixture of `disc` with the mode off: made by main
@@ -439,7 +470,7 @@ fn mode_off_plays_as_main_did() {
             eprintln!("{disc}.iso not present; skipped");
             continue;
         }
-        let (words, _, back, prints) = walk(&iso, Visit::Plain, |_| {}).expect("an area with a Gott statue");
+        let (words, _, back, prints) = walk_with(&iso, false);
         assert!(back.broke.is_some() && back.foes > 0, "{disc}: the walk broke nothing or met no enemies: {back:?}");
         let text = format!("words {} {} {}\n{}\n", words[0], words[1], words[2], prints.join("\n"));
         let path = fixture(disc);
@@ -477,8 +508,8 @@ fn mode_on_leaves_the_dungeon_as_it_was_left() {
             eprintln!("{disc}.iso not present; skipped");
             continue;
         }
-        let (_, t, off, _) = walk(&iso, Visit::Plain, |_| {}).unwrap();
-        let (_, _, on, _) = walk(&iso, Visit::Plain, |s| s.set_no_cheese(true)).unwrap();
+        let (_, t, off, _) = walk_with(&iso, false);
+        let (_, _, on, _) = walk_with(&iso, true);
         let broke = off.broke.expect("a breakable");
         assert!(holds(&off, &t.chest) && holds(&off, &t.portal), "{disc}: off, the chest and portal made again");
         assert_eq!(off.breakables.1, off.breakables.0, "{disc}: off, the breakables of {broke:?} made again");
@@ -486,5 +517,216 @@ fn mode_on_leaves_the_dungeon_as_it_was_left() {
         assert!(!holds(&on, &t.portal), "{disc}: on, the cleared portal made again");
         assert_eq!(on.breakables.1 + 1, on.breakables.0, "{disc}: on, the broken one in {broke:?} made again");
         assert!(holds(&on, &t.statue), "{disc}: on, the statue gone");
+        assert!(matches!(on.memory[..], [Some(_)]) && off.memory.is_empty(), "{disc}: the memory {:?}", on.memory);
     }
+}
+
+/// The statue opened before leaving: the dungeon is the game's again, and
+/// the next entry makes it all anew (its memory begun again, empty).
+#[test]
+fn the_statue_opened_forgets_the_dungeon() {
+    for disc in DISCS {
+        let iso = crate::check_image(disc);
+        if !iso.exists() {
+            eprintln!("{disc}.iso not present; skipped");
+            continue;
+        }
+        let (_, t, on, _) = walk(&iso, Visit::Statue, |s| s.set_no_cheese(true), |s| s).unwrap();
+        assert!(holds(&on, &t.chest) && holds(&on, &t.portal), "{disc}: the chest and portal not made again");
+        assert_eq!(on.breakables.1, on.breakables.0, "{disc}: the breakables not made again");
+        assert_eq!(on.memory, vec![None], "{disc}: the memory not begun again");
+    }
+}
+
+/// A card folder of the test's own under the target folder.
+fn card_dir(name: &str) -> PathBuf {
+    let exe = std::env::current_exe().unwrap();
+    let dir = exe.parent().unwrap().join("piney-no-cheese-tests").join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// `state` saved into slot 3 of a card as the game's save writes it, then
+/// the game quit and the slot loaded at the title into a new state: what
+/// the load gave.
+fn saved_and_loaded(iso: &Path, dir: &Path, state: &piney_desktop::SaveState) -> piney_desktop::SaveState {
+    use piney_desktop::savesys::{OPERATE_TITLE, SaveSys, code, load_done};
+    let volume = volume_of(iso);
+    let mut card = piney_desktop::card::FilesCard::slot1(volume, dir);
+    if card.check_port(0) != piney_desktop::card::PortState::Ready {
+        assert!(card.make_dir(0));
+    }
+    let mut sys = SaveSys::new(volume);
+    sys.info.copy_from_slice(&card.read_index(0, volume.number()).unwrap());
+    (sys.file_num, sys.proccess, sys.result) = (3, 12, code::WORKING);
+    sys.main_proccess(&mut card, state);
+    assert_eq!(sys.result, 0x101c, "{volume}'s save");
+    let mut card = piney_desktop::card::FilesCard::slot1(volume, dir);
+    let mut sys = SaveSys::new(volume);
+    let mut got = piney_desktop::SaveState::new(piney_data::save::SaveData::new());
+    sys.start_req(OPERATE_TITLE);
+    sys.load_info_req(0);
+    sys.main_proccess_load(&mut card, &mut got);
+    sys.load_data_req(3);
+    for _ in 0..4 {
+        if sys.result == load_done(volume) {
+            break;
+        }
+        if sys.result & code::QUESTION != 0 {
+            sys.next_proccess(1);
+        }
+        sys.main_proccess_load(&mut card, &mut got);
+    }
+    assert_eq!(sys.result, load_done(volume), "{volume}'s load");
+    got
+}
+
+/// The memory saved beside the slot, the game quit and the slot loaded:
+/// the dungeon entered again is as it was left. Saved over with nothing
+/// remembered, the sidecar goes; a slot written by anything else gives
+/// none.
+#[test]
+fn the_memory_survives_a_save_and_a_load() {
+    for disc in DISCS {
+        let iso = crate::check_image(disc);
+        if !iso.exists() || !piney_data::store::has_tables(volume_of(&iso)) {
+            eprintln!("{disc}.iso or its tables not present; skipped");
+            continue;
+        }
+        let (_, t, on, _) = walk_with(&iso, true);
+        let dir = card_dir(disc);
+        let mut state = crate::world::new_game_state(&mut Iso::open(&iso).unwrap()).unwrap();
+        state.no_cheese = on.kept.clone();
+        let got = saved_and_loaded(&iso, &dir, &state);
+        assert_eq!(got.no_cheese, on.kept, "{disc}: the memory loaded");
+        let side = dir.join(piney_desktop::card::own_dir_name(volume_of(&iso))).join("dhdata04.nocheese");
+        assert!(side.is_file(), "{disc}: no sidecar");
+
+        let memory = got.no_cheese.clone();
+        let (_, _, back, _) = walk(
+            &iso,
+            Visit::Look,
+            |s| {
+                s.set_no_cheese(true);
+                if let Stage::Area(a) = &mut s.stage {
+                    a.world_mut().state_mut().no_cheese = memory.clone();
+                }
+            },
+            |s| s,
+        )
+        .unwrap();
+        assert!(!holds(&back, &t.chest) && !holds(&back, &t.portal), "{disc}: loaded, the chest or portal made again");
+        assert!(holds(&back, &t.statue), "{disc}: loaded, the statue gone");
+
+        // The slot written by something else: its sidecar is not its.
+        let slot = side.with_extension("");
+        let mut bytes = std::fs::read(&slot).unwrap();
+        bytes[0x100] ^= 1;
+        std::fs::write(&slot, &bytes).unwrap();
+        let mut card = piney_desktop::card::FilesCard::slot1(volume_of(&iso), &dir);
+        let read = card.read_beside(0, 3, volume_of(&iso).number()).unwrap();
+        assert_eq!(piney_data::no_cheese::Memory::of_sidecar(&read, &bytes), None, "{disc}: another slot's sidecar");
+
+        // Saved with nothing remembered: no sidecar.
+        state.no_cheese = Default::default();
+        let got = saved_and_loaded(&iso, &dir, &state);
+        assert!(got.no_cheese.is_empty() && !side.exists(), "{disc}: the sidecar left");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// The game's state written to a state file and loaded into a new run
+/// (`crate::states`): the session that comes out of it.
+fn through_a_state_file(iso: &Path, s: Session, name: &str) -> Session {
+    use crate::states::{file, tests as st};
+    let mut r = st::Run::new(Box::new(s), None);
+    r.frame(&Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() });
+    let snap = r.snapshot();
+    let here = file::Here::of(iso).unwrap();
+    let path = st::state_dir().join(format!("{name}.state"));
+    file::save(&path, &snap, &here).unwrap();
+    drop(r);
+    let archive = st::archive_of(iso);
+    let mut fresh = st::Run::new(st::mode(iso, &archive, "game", false), None);
+    fresh.restore(file::load(&path, &here, st::into(archive.clone(), iso)).unwrap());
+    let s = fresh.mode.session().expect("a session");
+    std::mem::replace(s, Session::bare(iso.to_path_buf(), archive, false, None, false))
+}
+
+/// A state taken inside the visit (the chest opened, the breakable broken,
+/// the portal cleared), written to disk and loaded into a new run: the
+/// visit and the memory come with it, and the dungeon left and entered
+/// again is as it was left.
+#[test]
+fn a_state_keeps_the_visit_and_the_memory() {
+    let iso = crate::check_image("infection");
+    if !iso.exists() || !piney_data::store::has_tables(volume_of(&iso)) {
+        eprintln!("infection.iso or its tables not present; skipped");
+        return;
+    }
+    let (_, t, on, _) = walk_with(&iso, true);
+    let (_, _, loaded, _) = walk(
+        &iso,
+        Visit::Plain,
+        |s| s.set_no_cheese(true),
+        |s| {
+            let visit = world(&s).no_cheese().visit;
+            assert!(visit.is_some(), "no visit");
+            let mut s = through_a_state_file(&iso, s, "no-cheese");
+            assert_eq!(world(&s).no_cheese().visit, visit, "the visit");
+            s.set_no_cheese(true);
+            s
+        },
+    )
+    .unwrap();
+    assert!(!holds(&loaded, &t.chest) && !holds(&loaded, &t.portal), "the chest or portal made again");
+    assert_eq!(loaded.breakables.1 + 1, loaded.breakables.0, "the broken one made again");
+    assert_eq!(loaded.kept, on.kept, "the memory after the state");
+}
+
+/// The rewind inside the visit: 64 frames played with the ring keeping
+/// states as the window keeps them, then landed on frame 32's. The visit
+/// and the memory come back with it, and the dungeon left and entered
+/// again is as it was left.
+#[test]
+fn the_rewind_keeps_the_visit_and_the_memory() {
+    use crate::states::tests as st;
+    let iso = crate::check_image("infection");
+    if !iso.exists() || !piney_data::store::has_tables(volume_of(&iso)) {
+        eprintln!("infection.iso or its tables not present; skipped");
+        return;
+    }
+    let (_, t, on, _) = walk_with(&iso, true);
+    let (_, _, rewound, _) = walk(
+        &iso,
+        Visit::Plain,
+        |s| s.set_no_cheese(true),
+        |s| {
+            let visit = world(&s).no_cheese().visit;
+            let archive = s.archive.clone();
+            let mut r = st::Run::new(Box::new(s), None);
+            let (mut ring, config) = (crate::rewind::Ring::default(), crate::rewind::tests::defaults());
+            let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
+            for _ in 0..64 {
+                crate::rewind::tests::frame(&mut r, &mut ring, &config, &still);
+            }
+            let against = piney_data::keyed::Against {
+                archive: archive.clone(),
+                volume: volume_of(&iso),
+                disc: Some(iso.clone()),
+                card: None,
+            };
+            r.restore(ring.land_at(32, against).unwrap());
+            let s = r.mode.session().expect("a session");
+            let mut s = std::mem::replace(s, Session::bare(iso.clone(), archive, false, None, false));
+            assert_eq!(world(&s).no_cheese().visit, visit, "the visit");
+            s.set_no_cheese(true);
+            s
+        },
+    )
+    .unwrap();
+    assert!(!holds(&rewound, &t.chest) && !holds(&rewound, &t.portal), "the chest or portal made again");
+    assert_eq!(rewound.breakables.1 + 1, rewound.breakables.0, "the broken one made again");
+    assert_eq!(rewound.kept, on.kept, "the memory after the rewind");
 }
