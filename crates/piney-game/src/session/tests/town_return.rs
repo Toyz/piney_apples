@@ -697,3 +697,35 @@ fn the_operation_holds_from_a_field_s_start() {
     let ai = &c.crew.ais[&orca];
     assert_eq!((ai.strategy, ai.strategy_cmd), (1, 1), "Orca's strategy as the field starts");
 }
+
+/// Issue #3 on every volume: a field with the event's party, then a Root
+/// Town (`town 0`, as a Gate Out). Each scene's new `ccMenuCtrl` sets
+/// every slot's `menuFace` from `memberID` (`ccCheckMenuFaceNameParty`,
+/// called by the constructor: INF gcmn 0x0051c7fc, MUT 0x0053a944, OUT
+/// 0x00535c8c, QUA 0x0042859c), so each member's face, which the Status
+/// page draws, is there in the town as it was in the field.
+#[test]
+fn the_members_faces_come_back_on_every_volume() {
+    for (disc, event) in [("infection", 25), ("mutation", 105), ("outbreak", 205), ("quarantine", 305)] {
+        let Some((mut s, _)) = super::ride::in_field_on(disc, event) else { continue };
+        let field = |s: &Session| match &s.stage {
+            Stage::Area(a) => !a.in_town() && matches!(a.world().phase(), piney_world::Phase::Play(n) if n > 30),
+            _ => false,
+        };
+        hold(&mut s, 128, 128, 2000, field);
+        let faces = |s: &Session| {
+            let Stage::Area(a) = &s.stage else { panic!("{disc}: not in The World: {}", Mode::title(s)) };
+            let (party, tex) = (a.world().party(), a.ui().ctrl.face_tex);
+            (party, (1..3).map(|slot| tex[slot]).collect::<Vec<_>>())
+        };
+        let (party, worn) = faces(&s);
+        assert!(field(&s), "{disc}: never in the field");
+        assert!(party[1] > 0, "{disc}: no member in the field's party: {party:?}");
+        assert_eq!(worn, party[1..], "{disc}: the field's faces");
+        back_to_town(&mut s);
+        assert!(in_town(&s).is_some(), "{disc}: not back in a town: {}", Mode::title(&s));
+        let (back, worn) = faces(&s);
+        assert_eq!(back, party, "{disc}: the town's party");
+        assert_eq!(worn, party[1..], "{disc}: the members' faces back in town");
+    }
+}

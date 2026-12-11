@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-656 entries: audio 53, battle 175, build 41, content 6, decomp 42, disc 6, engine 64, format 18, iop 3, render 140, save 28, script 65, test 289, tooling 75, ui 132, video 20, volumes 122, world 203. 201 entries still have open questions - [listed below](#still-open).
+657 entries: audio 53, battle 175, build 41, content 6, decomp 42, disc 6, engine 64, format 18, iop 3, render 140, save 28, script 65, test 290, tooling 75, ui 133, video 20, volumes 123, world 204. 200 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -323,7 +323,7 @@ The [reference](docs/README.md) says what is true now.
 | 309 | [Back in town: the members' kit and the trade lists restocked, their faces](worklog/0309-back-in-town-the-members-kit-and-the-trade-lists-restocked.md) | 2026-09-30 | world, save, ui |
 | 310 | [Four player reports: added effects in town, sparks after a drain, area skills' marks, a charm cast](worklog/0310-four-player-reports-added-effects-in-town-sparks-after-a.md) | 2026-09-30 | battle, ui, render |
 | 311 | [Two player reports: a member spoken to while running, and the party's battle chatter](worklog/0311-two-player-reports-a-member-spoken-to-while-running-and-the.md) | 2026-09-30 | battle, world |
-| 312 | [Three reports again: a field's effects table, the Status portraits, a member spoken to while running](worklog/0312-three-reports-again-a-field-s-effects-table-the-status.md) - *corrected by [656](worklog/0656-issue-5-was-the-drain-s-missing-clear-after-all-the.md)* | 2026-09-30 | ui, render, world |
+| 312 | [Three reports again: a field's effects table, the Status portraits, a member spoken to while running](worklog/0312-three-reports-again-a-field-s-effects-table-the-status.md) - *corrected by [656](worklog/0656-issue-5-was-the-drain-s-missing-clear-after-all-the.md), [657](worklog/0657-issue-3-was-10d3d88-s-faces-the-status-portrait-and-the.md)* | 2026-09-30 | ui, render, world |
 | 313 | [Three player reports: a scroll's cast, the Book of Law, a story box's body](worklog/0313-three-player-reports-a-scroll-s-cast-the-book-of-law-a.md) | 2026-09-30 | ui, battle, world |
 | 314 | [Outbreak's battle harnesses at 0: a menu word, swapped names, every foe type held, and sqrt.s beyond the battle](worklog/0314-outbreak-s-battle-harnesses-at-0-a-menu-word-swapped-names.md) | 2026-09-30 | battle, volumes |
 | 315 | [Three player reports: Elk left in the party, Natsume's talk, the Gott statue's hold](worklog/0315-three-player-reports-elk-left-in-the-party-natsume-s-talk.md) | 2026-10-01 | script, world |
@@ -668,6 +668,7 @@ The [reference](docs/README.md) says what is true now.
 | 654 | [Every pad part of the save states and rewind rebindable, no hold button acting alone, the Steam Deck documented](worklog/0654-every-pad-part-of-the-save-states-and-rewind-rebindable-no.md) | 2026-12-11 | ui, tooling, test |
 | 655 | [A member's Antidote or Restorative was silent: its item use ran after the effect task, which dropped its skill start](worklog/0655-a-member-s-antidote-or-restorative-was-silent-its-item-use.md) | 2026-12-11 | audio, battle, volumes |
 | 656 | [Issue 5 was the drain's missing clear after all: the reporter's build predates d894a29, and a felled foe never showed it](worklog/0656-issue-5-was-the-drain-s-missing-clear-after-all-the.md) | 2026-12-11 | battle, render, volumes, test |
+| 657 | [Issue 3 was 10d3d88's faces: the Status portrait and the panel face are one menuFace, and the reporter's build predates the fix](worklog/0657-issue-3-was-10d3d88-s-faces-the-status-portrait-and-the.md) | 2026-12-11 | ui, world, volumes, test |
 
 ## Still open
 
@@ -752,7 +753,6 @@ The [reference](docs/README.md) says what is true now.
 - [508. Clean-up section 0, items 1-3: every caller names its volume's tables (the later volumes' thunder is sound 235), one guarded ccGetDircChg, and the bosses' HP kept in a short as the game keeps it](worklog/0508-clean-up-section-0-items-1-3-every-caller-names-its-volume.md) - Why test_field_rt.py's game side returns an arms key that field_probe never prints (it errors before any frame, at HEAD...
 - [481. The water's picture is the game's 128 x 128 point-sampled copy: towns' water 0, the field's haze and lake mirror](worklog/0481-the-water-s-picture-is-the-game-s-128-x-128-point-sampled.md) - whether the GS samples a sprite's texels at each pixel's corner or its centre (half a copy texel; research, hardware)
 - [480. A field's lake and background as the code draws them: the lake's three animations and mirror, the hacked fields' backgrounds, DrawBG's turns and aurora](worklog/0480-a-field-s-lake-and-background-as-the-code-draws-them-the.md) - how the lake's mirror and the hacked skies look on a PS2 beside the port's (the frame copy's size is #97's)
-- [477. Four old reports from the code: the Status faces, the scroll's sparks, Wonder Battle's chatter run against the game, Elk raised again and again](worklog/0477-four-old-reports-from-the-code-the-status-faces-the-scroll.md) - #3: what left the reporter's Mistral page without its face; no path in the game's code or the port's leaves an occupied...
 - [476. The pilot buys and wears a better weapon, walks lone Kite past field 18's foes, grinds where kills pay and holds the members back for drains; Infection reaches area 18's dungeon](worklog/0476-the-pilot-buys-and-wears-a-better-weapon-walks-lone-kite.md) (4 questions) - Why Kite running in the fields gave levels so much slower.
 - [474. Root Towns' scroll statics live in the executable's data and carry across visits, log ins and resets, with the arena's, dungeons' and field's; test_evarea_rs passes on all four volumes](worklog/0474-root-towns-scroll-statics-live-in-the-executable-s-data-and.md) - ccSys.count at WORLD_MAN::Init on a console: the frames GCMN.PRG's read takes, which only the drive decides (worklog...
 - [473. fieldrand is one stream and gcmn's scrolls outlive their maps: the story maps' clouds draw on from the scene before, WORLD_MAN::Init seeds it at log in, and EA_moveTex02 and 04-07 carry across visits](worklog/0473-fieldrand-is-one-stream-and-gcmn-s-scrolls-outlive-their.md) (3 questions) - How long GCMN.PRG's load holds ccSetupNewGame on a console: the port's load takes one frame of the wait, so ccSys.count...
