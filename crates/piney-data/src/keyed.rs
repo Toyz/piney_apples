@@ -215,34 +215,39 @@ thread_local! {
 /// `value` as a state file's body holds it: postcard, sharing kept, the
 /// disc data as keys, the defs as places among `volume`'s.
 pub fn write<T: Serialize>(value: &T, volume: Volume) -> std::result::Result<Vec<u8>, String> {
-    writing(value, volume, Seen::default()).1
+    writing(value, volume, Seen::default(), Vec::new()).1
 }
 
-/// [`write`] with the disc data kept in `pool` and written as its slots,
-/// for a ring's state `seq` (counted on, oldest first): read back only by
-/// [`read_pooled`] with that pool.
+/// [`write`] into `out` (emptied first, its room kept), the disc data kept
+/// in `pool` and written as its slots, for a ring's state `seq` (counted
+/// on, oldest first): read back only by [`read_pooled`] with that pool.
 pub fn write_pooled<T: Serialize>(
     value: &T,
     volume: Volume,
     pool: &mut Pool,
     seq: u64,
-) -> std::result::Result<Vec<u8>, String> {
+    out: &mut Vec<u8>,
+) -> std::result::Result<(), String> {
     let seen = Seen { pool: Some((std::mem::take(pool), seq)), ..Seen::default() };
-    let (done, out) = writing(value, volume, seen);
+    let mut room = std::mem::take(out);
+    room.clear();
+    let (done, written) = writing(value, volume, seen, room);
     if let Some((p, _)) = done.and_then(|d| d.pool) {
         *pool = p;
     }
-    out
+    *out = written?;
+    Ok(())
 }
 
 fn writing<T: Serialize>(
     value: &T,
     volume: Volume,
     seen: Seen,
+    room: Vec<u8>,
 ) -> (Option<Seen>, std::result::Result<Vec<u8>, String>) {
     let was = WRITING.with(|w| w.borrow_mut().replace(seen));
     let vol = VOLUME.with(|c| c.replace(Some(volume)));
-    let out = postcard::to_allocvec(value);
+    let out = postcard::to_extend(value, room);
     VOLUME.with(|c| c.set(vol));
     let mut done = WRITING.with(|w| std::mem::replace(&mut *w.borrow_mut(), was));
     let wrong = done.as_mut().and_then(|d| d.wrong.take());

@@ -27,8 +27,11 @@ pub(crate) fn frame(run: &mut Run, ring: &mut Ring, config: &Config, raw: &Raw) 
     let told = run.frame(raw);
     if config.on && run.frame_no.is_multiple_of(EVERY) {
         let rate = run.mode.frame_rate().max(1);
-        let s = run.snapshot();
-        ring.take(&s, Volume::Inf, rate, config).unwrap();
+        let picture = run.picture.take();
+        let mut live = run.live();
+        let view = live.view(picture.as_ref()).expect("the game");
+        ring.take(&view, Volume::Inf, rate, config).unwrap();
+        run.picture = picture;
     }
     told
 }
@@ -432,7 +435,8 @@ fn a_ring_costs() {
             let s = run.snapshot();
             take.push(ms(t));
             let t = Instant::now();
-            let body = piney_data::keyed::write_pooled(&s, Volume::Inf, &mut pool, f).unwrap();
+            let mut body = Vec::new();
+            piney_data::keyed::write_pooled(&s, Volume::Inf, &mut pool, f, &mut body).unwrap();
             write.push(ms(t));
             pictures.push(postcard::to_allocvec(&s.picture).unwrap());
             bodies.push(body);

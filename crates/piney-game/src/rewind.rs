@@ -18,9 +18,9 @@ use piney_input::actuator::Actuator;
 use piney_input::{Buttons, Pad, Raw};
 use zstd::zstd_safe::{CCtx, CParameter, DCtx, DParameter};
 
-use crate::session::SessionState;
+use crate::session::{SessionState, SessionView};
 use crate::settings::{Key, Settings};
-use crate::states::Snapshot;
+use crate::states::{Snapshot, View};
 
 /// A state is kept after every frame whose number this divides: a fourth
 /// of a state's cost a frame, and a held rewind still shows a new picture
@@ -87,12 +87,12 @@ impl Config {
 #[derive(serde::Serialize)]
 struct Writing<'a> {
     frame_no: u64,
-    picture: &'a Option<Frame>,
-    session: &'a SessionState,
+    picture: Option<&'a Frame>,
+    session: &'a SessionView<'a>,
     pad: &'a Pad,
     actuator: &'a Actuator,
     display_offset: (i32, i32),
-    audio: &'a Option<AudioState>,
+    audio: Option<&'a AudioState>,
 }
 
 /// [`Writing`] read back.
@@ -143,6 +143,11 @@ pub struct Ring {
     vblanks: u64,
     /// The bytes held: the head and the differences.
     held: usize,
+    /// The room the next state is written in (the head before), and the
+    /// room a difference is made in: kept, so a state taken allocates only
+    /// its difference's bytes (worklog 652).
+    spare: Vec<u8>,
+    scratch: Vec<u8>,
 }
 
 impl Ring {
@@ -178,29 +183,30 @@ impl Ring {
     /// frames; the oldest let go while the ring is over `config`'s budget
     /// or reaches further back. A state of a frame not after the newest's
     /// begins the ring again.
-    pub fn take(&mut self, s: &Snapshot, volume: Volume, rate: u32, config: &Config) -> Result<(), String> {
+    pub fn take(&mut self, s: &View, volume: Volume, rate: u32, config: &Config) -> Result<(), String> {
         if self.kept.back().is_some_and(|k| k.frame >= s.frame_no) {
             self.clear();
         }
         let w = Writing {
             frame_no: s.frame_no,
-            picture: &s.picture,
+            picture: s.picture,
             session: &s.session,
-            pad: &s.pad,
-            actuator: &s.actuator,
+            pad: s.pad,
+            actuator: s.actuator,
             display_offset: s.display_offset,
-            audio: &s.audio,
+            audio: s.audio.as_deref(),
         };
-        let body = keyed::write_pooled(&w, volume, &mut self.pool, self.seq)?;
+        keyed::write_pooled(&w, volume, &mut self.pool, self.seq, &mut self.spare)?;
+        let body = &self.spare;
         if let Some(newest) = self.kept.back_mut() {
-            newest.delta = squeeze(&body, &self.head)?;
+            newest.delta = squeeze(body, &self.head, &mut self.scratch)?;
             self.held = self.held - self.head.len() + newest.delta.len();
             self.vblanks += (s.frame_no - newest.frame) * u64::from(rate);
         }
         let kept = Kept { frame: s.frame_no, seq: self.seq, vblanks: self.vblanks, len: body.len(), delta: Vec::new() };
         self.kept.push_back(kept);
         self.held += body.len();
-        self.head = body;
+        std::mem::swap(&mut self.head, &mut self.spare);
         self.seq += 1;
         self.trim(config);
         Ok(())
@@ -270,7 +276,7 @@ impl Ring {
         if let Some(newest) = self.kept.back_mut() {
             newest.delta = Vec::new();
         }
-        self.head = back.body;
+        self.spare = std::mem::replace(&mut self.head, back.body);
         self.held = self.head.len() + self.kept.iter().map(|k| k.delta.len()).sum::<usize>();
         Ok(Snapshot {
             session: r.session,
@@ -302,19 +308,19 @@ fn zstd_says(code: usize) -> String {
     format!("zstd: {}", zstd::zstd_safe::get_error_name(code))
 }
 
-/// `data` written as its difference from `base`.
-fn squeeze(base: &[u8], data: &[u8]) -> Result<Vec<u8>, String> {
+/// `data` written as its difference from `base`, made in `room`.
+fn squeeze(base: &[u8], data: &[u8], room: &mut Vec<u8>) -> Result<Vec<u8>, String> {
     let mut c = CCtx::create();
     c.set_parameter(CParameter::CompressionLevel(LEVEL)).map_err(zstd_says)?;
     c.set_parameter(CParameter::WindowLog(WINDOW_LOG)).map_err(zstd_says)?;
     c.set_parameter(CParameter::HashLog(HASH_LOG)).map_err(zstd_says)?;
     c.ref_prefix(base).map_err(zstd_says)?;
-    let mut out = Vec::with_capacity(zstd::zstd_safe::compress_bound(data.len()));
-    c.compress2(&mut out, data).map_err(zstd_says)?;
-    // Only its bytes kept, not the room a whole state needed: kept, that
-    // room made a ten-minute run grow 1 GiB, not 0.35 (worklog 652).
-    out.shrink_to_fit();
-    Ok(out)
+    room.clear();
+    room.reserve(zstd::zstd_safe::compress_bound(data.len()));
+    c.compress2(room, data).map_err(zstd_says)?;
+    // Only its bytes kept, not the room a whole state needs: kept, that
+    // room made a ten-minute run grow 1 GiB (worklog 652).
+    Ok(room.as_slice().to_vec())
 }
 
 /// [`squeeze`]'s `delta` from `base` back, `len` bytes.

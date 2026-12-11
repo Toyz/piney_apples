@@ -158,7 +158,7 @@ fn a_pool_gives_back_its_values() {
     let archive = archive();
     let s = state(&archive);
     let mut pool = Pool::default();
-    let first = write_pooled(&s, Volume::Inf, &mut pool, 0).unwrap();
+    let first = pooled_body(&s, Volume::Inf, &mut pool, 0);
     assert_eq!(pool.len(), 3, "7, the other 7 and 3");
     assert!(first.len() < put(&s).len() + 4);
     BUILT.with(|b| b.set(0));
@@ -174,7 +174,7 @@ fn a_pool_gives_back_its_values() {
     // once no state from 1 on is kept, and a 5 after takes a freed slot.
     let from = Source::new(&archive, Volume::Inf);
     let four = Keyed::<Square>::build(4, &from).unwrap();
-    let next = write_pooled(&four, Volume::Inf, &mut pool, 1).unwrap();
+    let next = pooled_body(&four, Volume::Inf, &mut pool, 1);
     assert_eq!(pool.len(), 4);
     pool.keep_from(1);
     assert_eq!(pool.len(), 1);
@@ -182,7 +182,7 @@ fn a_pool_gives_back_its_values() {
     assert!(Keyed::ptr_eq(&again, &four));
     assert!(read_pooled::<State>(&first, against(), &mut pool).is_err(), "its values let go");
     let five = Keyed::<Square>::build(5, &from).unwrap();
-    let _ = write_pooled(&five, Volume::Inf, &mut pool, 2).unwrap();
+    let _ = pooled_body(&five, Volume::Inf, &mut pool, 2);
     assert_eq!((pool.len(), pool.slots.len()), (2, 4), "a freed slot used again");
 }
 
@@ -198,7 +198,7 @@ fn a_key_met_again_is_kept_once() {
     let mut entered = Vec::new();
     for seq in 0..5 {
         let floor = Keyed::<Square>::build(7, &from).unwrap();
-        bodies.push(write_pooled(&floor, Volume::Inf, &mut pool, seq).unwrap());
+        bodies.push(pooled_body(&floor, Volume::Inf, &mut pool, seq));
         entered.push(Rc::downgrade(&floor.0));
     }
     assert_eq!((pool.len(), pool.slots.len()), (1, 1), "one copy, not five");
@@ -211,4 +211,11 @@ fn a_key_met_again_is_kept_once() {
     }
     pool.keep_from(5);
     assert!(pool.is_empty() && pool.by_key.is_empty());
+}
+
+/// [`write_pooled`]'s body, in a buffer of its own.
+fn pooled_body<T: Serialize>(value: &T, volume: Volume, pool: &mut Pool, seq: u64) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_pooled(value, volume, pool, seq, &mut out).unwrap();
+    out
 }

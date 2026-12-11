@@ -10,6 +10,7 @@
 
 pub mod file;
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -21,7 +22,7 @@ use piney_input::actuator::Actuator;
 use piney_input::{Buttons, Pad, Raw};
 
 use crate::mode::Mode;
-use crate::session::SessionState;
+use crate::session::{SessionState, SessionView};
 use crate::settings::{Key, Settings};
 
 /// The slots a run has: 0 to 9.
@@ -53,6 +54,34 @@ pub struct Snapshot {
     pub picture: Option<Frame>,
     /// None when the run has no sound.
     pub audio: Option<AudioState>,
+}
+
+/// The running game borrowed as a [`Snapshot`] holds it: what the rewind
+/// writes a state from, nothing copied but the sound's engine (taken under
+/// its lock, which the writing would hold too long).
+pub struct View<'a> {
+    pub session: SessionView<'a>,
+    pub pad: &'a Pad,
+    pub actuator: &'a Actuator,
+    pub frame_no: u64,
+    pub display_offset: (i32, i32),
+    pub picture: Option<&'a Frame>,
+    pub audio: Option<Cow<'a, AudioState>>,
+}
+
+impl View<'_> {
+    /// The state it borrows, owned.
+    pub fn owned(self) -> Snapshot {
+        Snapshot {
+            session: self.session.owned(),
+            pad: *self.pad,
+            actuator: self.actuator.clone(),
+            frame_no: self.frame_no,
+            display_offset: self.display_offset,
+            picture: self.picture.cloned(),
+            audio: self.audio.map(Cow::into_owned),
+        }
+    }
 }
 
 /// How a state file holds the picture last drawn: as drawn, or, while a
@@ -140,15 +169,20 @@ impl Live<'_> {
     /// The game as it stands, `picture` the frame last drawn; None for a
     /// mode that is not the game (the launcher, a loose stream).
     pub fn snapshot(&mut self, picture: Option<&Frame>) -> Option<Snapshot> {
-        let session = self.mode.session()?.snapshot();
-        Some(Snapshot {
-            session,
-            pad: *self.pad,
-            actuator: self.actuator.clone(),
+        self.view(picture).map(View::owned)
+    }
+
+    /// [`Live::snapshot`] borrowed, not copied.
+    pub fn view<'v>(&'v mut self, picture: Option<&'v Frame>) -> Option<View<'v>> {
+        let session: &'v crate::session::Session = self.mode.session()?;
+        Some(View {
+            session: session.view(),
+            pad: self.pad,
+            actuator: self.actuator,
             frame_no: *self.frame_no,
             display_offset: *self.display_offset,
-            picture: picture.cloned(),
-            audio: self.audio.map(Audio::snapshot),
+            picture,
+            audio: self.audio.map(|a| Cow::Owned(a.snapshot())),
         })
     }
 

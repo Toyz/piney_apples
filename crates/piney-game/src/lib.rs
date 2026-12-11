@@ -643,9 +643,9 @@ impl App {
             display_offset: &mut self.display_offset,
             audio: self.audio.as_ref(),
         };
-        let Some(s) = live.snapshot(picture) else { return };
-        let rate = self.mode.frame_rate().max(1);
-        if let Err(e) = self.ring.take(&s, self.volume, rate, &self.rewind) {
+        let rate = live.mode.frame_rate().max(1);
+        let Some(view) = live.view(picture) else { return };
+        if let Err(e) = self.ring.take(&view, self.volume, rate, &self.rewind) {
             tracing::warn!("rewind: frame {}'s state not kept: {e}", self.frame_no);
         }
     }
@@ -2180,12 +2180,13 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 gs.render(fr);
             });
             if rewind_config.on && headless_states.frame_no().is_multiple_of(rewind::EVERY) {
-                let picture = undrawn.latest().cloned();
                 let rate = mode.frame_rate().max(1);
-                if let Some(s) = headless_states.live(mode.as_mut(), &mut pad).snapshot(picture.as_ref())
-                    && let Err(e) = ring.take(&s, volume, rate, &rewind_config)
+                let mut live = headless_states.live(mode.as_mut(), &mut pad);
+                let frame_no = *live.frame_no;
+                if let Some(view) = live.view(undrawn.latest())
+                    && let Err(e) = ring.take(&view, volume, rate, &rewind_config)
                 {
-                    tracing::warn!("rewind: frame {}'s state not kept: {e}", headless_states.frame_no());
+                    tracing::warn!("rewind: frame {frame_no}'s state not kept: {e}");
                 }
             }
             if shown || asked || prompt.is_some() || boot_path.is_some() {

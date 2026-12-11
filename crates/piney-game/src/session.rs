@@ -1490,12 +1490,13 @@ impl Session {
     }
 }
 
-/// The session as a save state holds it ([`Session::snapshot`]): every
+/// The session as a save state holds it ([`Session::view`]): every
 /// part the game's frames read or write, owned, so a copy plays on as the
 /// session would have. The disc, the card's folder, whoever listens and
 /// the port's own settings (the HUD's size, `--dvd`, `settings.toml`'s
-/// place) are not the game's and stay the running session's.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+/// place) are not the game's and stay the running session's. It is
+/// written as its [`SessionView`].
+#[derive(Clone, serde::Deserialize)]
 pub struct SessionState {
     pub(crate) volume: piney_data::volume::Volume,
     scripts: bool,
@@ -1524,6 +1525,145 @@ pub struct SessionState {
     pause: Option<piney_demo::pause::Pause>,
     game_fade: piney_demo::fade::ScFade,
     last_shown: Option<Frame>,
+}
+
+/// A [`SessionState`] borrowed, from the running session or a state: how
+/// either is written. The rewind writes the running session through it, so
+/// a state kept costs no copy of the game (worklog 652).
+#[derive(serde::Serialize)]
+pub struct SessionView<'a> {
+    volume: piney_data::volume::Volume,
+    scripts: bool,
+    name_entry: bool,
+    stage: &'a Stage,
+    events: &'a Vec<Event>,
+    loading: Option<(i32, u32)>,
+    desktop_run: bool,
+    area: Option<(i32, i32)>,
+    card_position: (i32, i32),
+    carry: &'a Carry,
+    leaving: Option<u32>,
+    pending: &'a Option<Pending>,
+    refused: Option<piney_data::area::Go>,
+    shown: &'a Option<Frame>,
+    load_disp: &'a Option<crate::loaddisp::LoadDisp>,
+    at_load: bool,
+    load_started: bool,
+    hold: u32,
+    god: bool,
+    sys_frames: u32,
+    logos_played: i32,
+    settings: Option<crate::settings::Settings>,
+    settings_stage: u8,
+    pause_flag: bool,
+    pause: &'a Option<piney_demo::pause::Pause>,
+    game_fade: &'a piney_demo::fade::ScFade,
+    last_shown: &'a Option<Frame>,
+}
+
+impl SessionView<'_> {
+    /// The state it borrows, owned.
+    pub fn owned(&self) -> SessionState {
+        SessionState {
+            volume: self.volume,
+            scripts: self.scripts,
+            name_entry: self.name_entry,
+            stage: self.stage.clone(),
+            events: self.events.clone(),
+            loading: self.loading,
+            desktop_run: self.desktop_run,
+            area: self.area,
+            card_position: self.card_position,
+            carry: self.carry.clone(),
+            leaving: self.leaving,
+            pending: self.pending.clone(),
+            refused: self.refused,
+            shown: self.shown.clone(),
+            load_disp: self.load_disp.clone(),
+            at_load: self.at_load,
+            load_started: self.load_started,
+            hold: self.hold,
+            god: self.god,
+            sys_frames: self.sys_frames,
+            logos_played: self.logos_played,
+            settings: self.settings,
+            settings_stage: self.settings_stage,
+            pause_flag: self.pause_flag,
+            pause: self.pause.clone(),
+            game_fade: self.game_fade.clone(),
+            last_shown: self.last_shown.clone(),
+        }
+    }
+}
+
+impl serde::Serialize for SessionState {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.view().serialize(s)
+    }
+}
+
+impl SessionState {
+    /// The state borrowed, as a session's is ([`Session::view`]).
+    pub fn view(&self) -> SessionView<'_> {
+        let SessionState {
+            volume,
+            scripts,
+            name_entry,
+            stage,
+            events,
+            loading,
+            desktop_run,
+            area,
+            card_position,
+            carry,
+            leaving,
+            pending,
+            refused,
+            shown,
+            load_disp,
+            at_load,
+            load_started,
+            hold,
+            god,
+            sys_frames,
+            logos_played,
+            settings,
+            settings_stage,
+            pause_flag,
+            pause,
+            game_fade,
+            last_shown,
+        } = self;
+        SessionView {
+            volume: *volume,
+            scripts: *scripts,
+            name_entry: *name_entry,
+            stage,
+            events,
+            loading: *loading,
+            desktop_run: *desktop_run,
+            area: *area,
+            card_position: *card_position,
+            carry,
+            leaving: *leaving,
+            pending,
+            refused: *refused,
+            shown,
+            load_disp,
+            at_load: *at_load,
+            load_started: *load_started,
+            hold: *hold,
+            god: *god,
+            sys_frames: *sys_frames,
+            logos_played: *logos_played,
+            settings: *settings,
+            settings_stage: *settings_stage,
+            pause_flag: *pause_flag,
+            pause,
+            game_fade,
+            last_shown,
+        }
+    }
 }
 
 impl SessionState {
@@ -1599,10 +1739,11 @@ impl SessionState {
 }
 
 impl Session {
-    /// A save state of the session as it stands between two frames. Every
-    /// field is named here, so a new one is a choice: the game's state
-    /// (copied), or the port's (left out, as the listeners are).
-    pub fn snapshot(&self) -> SessionState {
+    /// A save state of the session as it stands between two frames,
+    /// borrowed ([`SessionView::owned`] copies it). Every field is named
+    /// here, so a new one is a choice: the game's state, or the port's
+    /// (left out, as the listeners are).
+    pub fn view(&self) -> SessionView<'_> {
         let Session {
             iso: _,
             archive: _,
@@ -1641,22 +1782,22 @@ impl Session {
             volume,
             listeners: _,
         } = self;
-        SessionState {
+        SessionView {
             volume: *volume,
             scripts: *scripts,
             name_entry: *name_entry,
-            stage: stage.clone(),
-            events: events.clone(),
+            stage,
+            events,
             loading: *loading,
             desktop_run: *desktop_run,
             area: *area,
             card_position: *card_position,
-            carry: carry.clone(),
+            carry,
             leaving: *leaving,
-            pending: pending.clone(),
+            pending,
             refused: *refused,
-            shown: shown.clone(),
-            load_disp: load_disp.clone(),
+            shown,
+            load_disp,
             at_load: *at_load,
             load_started: *load_started,
             hold: *hold,
@@ -1666,9 +1807,9 @@ impl Session {
             settings: *settings,
             settings_stage: *settings_stage,
             pause_flag: *pause_flag,
-            pause: pause.clone(),
-            game_fade: game_fade.clone(),
-            last_shown: last_shown.clone(),
+            pause,
+            game_fade,
+            last_shown,
         }
     }
 
