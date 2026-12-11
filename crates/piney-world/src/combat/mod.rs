@@ -473,10 +473,13 @@ pub struct Combat {
     /// (`rand() & 15` into the infection's row of `dataDrainErosionTbl`,
     /// then the resistance roll `rand() % 1001`) instead of `rand`'s.
     pub force_side_draws: Option<[i32; 2]>,
-    /// The members' `ccUseItemRequest` calls of the frame (their AI's
-    /// `UseItem`, the ocarina command), for the runtime to carry out
-    /// ([`crate::world::world::World::take_member_items`]).
+    /// The rest of the members' `ccUseItemRequest` calls of the frame
+    /// (their AI's `UseItem`, the ocarina command), for the runtime to
+    /// carry out ([`crate::world::world::World::take_member_items`]).
     pub member_items: Vec<MemberItem>,
+    /// `saveData.parodyFlag` (+0x842b) as the frame began, which a
+    /// member's item use reads (the epitaphs' texts).
+    pub parody: bool,
     /// `ccGame`'s battle state (+0x58 `inBattle`, +0x5c `inBattleCnt`,
     /// +0x60 `inBattleDist`), which `ccThGameCtrl` keeps.
     pub battle: crate::event::talk::InBattle,
@@ -590,15 +593,37 @@ impl Entrance {
     }
 }
 
-/// A member's `ccUseItemRequest(me, target, code, arg)` (gcmn 0x0057aa80)
-/// from its AI: `me` uses item `code` on `target`. The AI has taken the
-/// item from the member's list already.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+/// What is left of a member's `ccUseItemRequest` (gcmn 0x0057aa80) from
+/// its AI once the battle carried out the call's start ([`Stage`]'s
+/// `UseItemRequest`): `user`'s steps on `target` from the first the
+/// battle cannot take in its frame, for the runtime to play on.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MemberItem {
     pub user: usize,
     pub target: usize,
-    pub code: i32,
-    pub arg: i32,
+    pub steps: Vec<piney_battle::item::Step>,
+}
+
+/// What `ccUseItemRequest` reads of the world for `cp`'s use: the player,
+/// the party, the parody flag, `cp`'s control mode and system message id,
+/// and whether `cp` has a normal attack running.
+pub(crate) fn item_env(
+    kite: Option<usize>,
+    party: Party,
+    parody: bool,
+    crew: &Crew,
+    skills: &Skills,
+    cp: usize,
+) -> piney_battle::item::ItemEnv {
+    piney_battle::item::ItemEnv {
+        player: kite,
+        party,
+        parody,
+        control_mode: i32::from(kite::check_control_mode(crew, cp)),
+        sys_msg_id: crew.sys_msg_id(cp) as u16,
+        running_attack: skills.attack_running(cp),
+        ..Default::default()
+    }
 }
 
 /// A [`Runtime`] handing each call to the world in the cell.
@@ -721,6 +746,7 @@ impl Combat {
             dust_rings: 0,
             force_side_draws: None,
             member_items: Vec::new(),
+            parody: false,
             battle: crate::event::talk::InBattle::default(),
             recovery: crate::event::talk::RecoveryReqs::default(),
             enter: false,
@@ -776,6 +802,7 @@ impl Combat {
     /// since (a boss's ccClearSpcCondition). The frame writes them back at
     /// its end ([`Combat::store_records`]).
     pub fn load_records(&mut self, save: &piney_data::save::SaveData) {
+        self.parody = save.u8(piney_data::save::offset::PARODY_FLAG) != 0;
         for &(id, m) in &self.members {
             if let Some(p) = self.scene.chars.get_mut(m).and_then(|c| c.spc_mut()) {
                 let saved = SpcParam::from_save(save, id as usize);
@@ -1188,6 +1215,8 @@ impl Combat {
             chats: Vec::new(),
             manual: self.crew.manual_chars(),
             item_uses: &mut self.member_items,
+            party: self.party,
+            parody: self.parody,
             effect_sw: x.effect_sw,
         };
         // The entry control's context over the stage, made again around
@@ -1418,6 +1447,8 @@ impl Combat {
             chats: Vec::new(),
             manual: self.crew.manual_chars(),
             item_uses: &mut self.member_items,
+            party: self.party,
+            parody: self.parody,
             effect_sw: x.effect_sw,
         };
         let mut cx = entry::Cx {
@@ -1629,6 +1660,8 @@ impl Combat {
             chats: Vec::new(),
             manual: self.crew.manual_chars(),
             item_uses: &mut self.member_items,
+            party: self.party,
+            parody: self.parody,
             effect_sw: x.effect_sw,
         };
         // SetPathFindingMap: the room's window of the 2D map into buf.
@@ -2688,6 +2721,8 @@ impl Combat {
             chats: Vec::new(),
             manual: self.crew.manual_chars(),
             item_uses: &mut self.member_items,
+            party: self.party,
+            parody: self.parody,
             effect_sw: self.cond_fx_shown,
         };
         let mut out = Vec::new();
@@ -2768,6 +2803,8 @@ impl Combat {
             chats: Vec::new(),
             manual: self.crew.manual_chars(),
             item_uses: &mut self.member_items,
+            party: self.party,
+            parody: self.parody,
             effect_sw: self.cond_fx_shown,
         };
         let mut ctx = party_ai::Ctx {
@@ -2818,15 +2855,7 @@ impl Combat {
         arg: i32,
     ) -> Vec<piney_battle::item::Step> {
         let t = &self.data.t;
-        let mut env = piney_battle::item::ItemEnv {
-            player: self.kite,
-            party: self.party,
-            parody,
-            control_mode: i32::from(kite::check_control_mode(&self.crew, cp)),
-            sys_msg_id: self.crew.sys_msg_id(cp) as u16,
-            running_attack: self.skills.borrow().attack_running(cp),
-            ..Default::default()
-        };
+        let mut env = item_env(self.kite, self.party, parody, &self.crew, &self.skills.borrow(), cp);
         piney_battle::item::use_item_request(t, &mut self.scene, &mut env, cp, tp, code, arg, &mut g.rand)
     }
 

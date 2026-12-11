@@ -173,3 +173,169 @@ fn an_antidote_sounds_from_power_on() {
     let (_, _, without) = run(Some(held));
     println!("used at {used:?}: {heard:?} energy {energy}, without {held} {without}");
 }
+
+/// What a member's use of a cure was heard as, from the session's first
+/// frame: the 3D sounds asked for from the order on, with their places,
+/// the energy over the 120 frames after the use, Orca's place, and
+/// whether Kite's condition went.
+struct MemberCure {
+    sounds: Vec<(usize, [u32; 4])>,
+    energy: i64,
+    orca: [u32; 4],
+    cured: bool,
+}
+
+/// Orca, in a field of disc `disc` at event `event`, holding one item
+/// `id` of category 10, ordered by CHAT's Designate Skill (`RequestChatCmd`
+/// 5) to cast `sid` on Kite, who has condition `cond`: his AI finds the
+/// item for the skill (`SearchItemListBySkill`) and uses it
+/// (`ccAI::UseItem`, gcmn 0x00589410). Every event routed to a headless
+/// engine from the first frame, SE `drop` held back.
+fn member_cure(disc: &str, event: i32, id: i16, sid: i32, cond: usize, drop: Option<usize>) -> Option<MemberCure> {
+    let (mut s, _) = ride::in_field_on(disc, event)?;
+    let audio = piney_audio::Audio::headless(&s.iso).ok()?;
+    let mut buf = vec![0i16; 2 * 800];
+    let mut pad = Pad::default();
+    let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
+    let (mut ordered, mut used) = (None::<u32>, None::<u32>);
+    let mut out = MemberCure { sounds: Vec::new(), energy: 0, orca: [0; 4], cured: false };
+    for f in 0..3000u32 {
+        if let Stage::Area(a) = &mut s.stage
+            && !a.in_town()
+            && ordered.is_none()
+            && matches!(a.world().phase(), piney_world::Phase::Play(n) if n > 90)
+        {
+            let save = &mut a.world_mut().state_mut().save;
+            let at = piney_data::save::by_id::item_list(2);
+            save.set_i16(at, id);
+            save.set_u8(at + 2, 10);
+            save.set_u8(at + 3, 1);
+            let c = a.world_mut().combat_mut();
+            let (Some(k), Some(o)) = (c.kite, c.party.members[1]) else { panic!("no Orca in {disc}'s party") };
+            c.scene.chars[k].cond[cond] = 5400;
+            a.world_mut().chat_cmd(o, 5, Some(k), sid);
+            ordered = Some(f);
+        }
+        pad.read(&still);
+        s.step(&pad);
+        let events = s.take_events();
+        if ordered.is_some() {
+            out.sounds.extend(events.iter().filter_map(|e| match e {
+                Event::Se3d { n, pos, .. } => Some((*n, *pos)),
+                _ => None,
+            }));
+        }
+        let routed = events.into_iter().filter(|e| !matches!(e, Event::Se3d { n, .. } if Some(*n) == drop));
+        crate::handle(routed.collect(), Some(&audio));
+        audio.frame();
+        audio.render(&mut buf);
+        if let Stage::Area(a) = &s.stage
+            && ordered.is_some()
+        {
+            let c = a.world().combat();
+            let (Some(k), Some(o)) = (c.kite, c.party.members[1]) else { return None };
+            let left = a.world().state().save.u8(piney_data::save::by_id::item_list(2) + 3);
+            if used.is_none() && left == 0 {
+                used = Some(f);
+                out.orca = c.scene.chars[o].pos;
+            }
+            out.cured = c.scene.chars[k].cond[cond] == 0;
+        }
+        if let Some(u) = used {
+            out.energy += buf.iter().map(|&x| i64::from(x).abs()).sum::<i64>();
+            if f > u + 120 {
+                break;
+            }
+        }
+    }
+    used.map(|_| out)
+}
+
+/// Issue #76: a member's Antidote (Rip Teyn, 178, on a poisoned Kite) or
+/// Restorative (Rip Synk, 179, on a sleeping one) sounds the skill start's
+/// 104 at the member, as the game's `_ccSkillRequest` makes it at the
+/// AI's call (gcmn 0x00572b58), and it is heard. The port carried the use
+/// out after the frame, past the effect task: its `effSkillStart` was
+/// dropped, and a member's cure made no sound at all. Every volume.
+#[test]
+fn a_members_cure_sounds_the_skill_start() {
+    use piney_battle::param::cond;
+    for (disc, event) in [("infection", 25), ("mutation", 105), ("outbreak", 205), ("quarantine", 305)] {
+        for (id, sid, c) in [(3, 178, cond::POISON), (4, 179, cond::SLEEP)] {
+            let what = format!("{disc}, item {id}");
+            let Some(heard) = member_cure(disc, event, id, sid, c, None) else { return };
+            let Some(without) = member_cure(disc, event, id, sid, c, Some(104)) else { return };
+            assert!(heard.cured, "{what}: Kite not cured");
+            assert!(
+                heard.sounds.contains(&(104, heard.orca)),
+                "{what}: no effSkillStart sound at Orca {:x?}: {:x?}",
+                heard.orca,
+                heard.sounds
+            );
+            assert!(
+                heard.energy > without.energy,
+                "{what}: 104 not heard ({} against {})",
+                heard.energy,
+                without.energy
+            );
+        }
+    }
+}
+
+/// A member's soul, whose `ccUseItemRequest` affects first and then calls
+/// `effHeal` (gcmn 0x0057aa80, ids 18 to 20): Orca, holding a Mage's Soul
+/// (18), told by a system message of kind 7 (`ccAI::ReadSysMsg`'s use of
+/// `param` on `pointer`) to use it on Kite, whose SP is low. The affect and
+/// what follows are the runtime's, after the frame; the effHeal they make
+/// reaches the effect task, which sounds its 75 at Kite. Its show went
+/// past the effect task and was dropped before.
+#[test]
+fn a_members_soul_sounds_its_heal() {
+    let Some((mut s, _)) = ride::in_field_on("infection", 25) else { return };
+    let Ok(audio) = piney_audio::Audio::headless(&s.iso) else { return };
+    let mut buf = vec![0i16; 2 * 800];
+    let mut pad = Pad::default();
+    let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
+    let (mut sent, mut heard, mut kite, mut sp) = (None::<u32>, Vec::new(), [0; 4], (0, 0));
+    for f in 0..600u32 {
+        if let Stage::Area(a) = &mut s.stage
+            && sent.is_none()
+            && matches!(a.world().phase(), piney_world::Phase::Play(n) if n > 90)
+        {
+            let save = &mut a.world_mut().state_mut().save;
+            let at = piney_data::save::by_id::item_list(2);
+            save.set_i16(at, 18);
+            save.set_u8(at + 2, 10);
+            save.set_u8(at + 3, 1);
+            let c = a.world_mut().combat_mut();
+            let (Some(k), Some(o)) = (c.kite, c.party.members[1]) else { panic!("no Orca in the party") };
+            c.scene.chars[k].sp = 0;
+            let id = c.crew.sys_msg_id(o) as u16;
+            c.crew.send(7 << 16, id, id, 0, 0, 10 << 16 | 18, Some(k));
+            sent = Some(f);
+        }
+        pad.read(&still);
+        s.step(&pad);
+        let events = s.take_events();
+        if sent.is_some() {
+            heard.extend(events.iter().filter_map(|e| match e {
+                Event::Se3d { n, pos, .. } => Some((*n, *pos)),
+                _ => None,
+            }));
+        }
+        crate::handle(events, Some(&audio));
+        audio.frame();
+        audio.render(&mut buf);
+        if let Stage::Area(a) = &s.stage
+            && let Some(k) = a.world().combat().kite
+        {
+            let ch = &a.world().combat().scene.chars[k];
+            (kite, sp) = (ch.pos, (ch.sp, ch.max_sp));
+        }
+        if sent.is_some_and(|t| f > t + 240) {
+            break;
+        }
+    }
+    assert!(sp.0 > 0, "Kite's SP not restored: {sp:?}");
+    assert!(heard.contains(&(75, kite)), "no effHeal sound at Kite {kite:x?}: {heard:x?}");
+}

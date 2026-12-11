@@ -242,11 +242,12 @@ impl AreaMode {
 }
 
 impl AreaMode {
-    /// The members' item uses: the ones their AI made this frame, and each
-    /// one's steps played on as the menu plays Kite's - the world's through
-    /// `item_step`, the sounds, a menu it opens (the ocarina's gate-out,
-    /// 86), a wait's frames. The rest is the menu's presentation of a use
-    /// made from it, which a member's use does not have.
+    /// The members' item uses: what the battle left of the ones their AI
+    /// made last frame, and each one's steps played on as the menu plays
+    /// Kite's - the world's through `item_step`, the sounds, a menu it opens
+    /// (the ocarina's gate-out, 86), a wait's frames. The rest is the menu's
+    /// presentation of a use made from it, which a member's use does not
+    /// have.
     fn member_item_steps(&mut self) {
         use piney_battle::item::Step;
         for (user, target, steps) in self.world.take_member_items() {
@@ -1844,6 +1845,10 @@ impl Mode for AreaMode {
             let (ui, party) = (&mut self.ui, self.world.party());
             ui.menu_task_started(self.world.state_mut(), party, server);
         }
+        // What is left of the members' item uses the last frame's AI made,
+        // played on before this frame's tasks as the menu's are, so what
+        // they start reaches the effect task.
+        self.member_item_steps();
         // ccThMenu (34), before the area's other tasks: what it asks for is
         // acted on, and heard, this frame (worklog 336). It sleeps from a
         // change of scene's ChangeRequest (ccSleepNoSleepThread(1, 1)): a
@@ -1911,7 +1916,6 @@ impl Mode for AreaMode {
         }
         self.ending_asks();
         self.gate_stream(pad);
-        self.member_item_steps();
         // What the tasks showed this frame, in their order: sounds and
         // lines as each comes (the cast's own characters' as Show::Cast),
         // then the effects', the boss's calls and the menus' rules.

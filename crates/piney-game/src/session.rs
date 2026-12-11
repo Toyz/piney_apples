@@ -5087,41 +5087,44 @@ mod tests {
         assert_eq!(s.save_mut().unwrap().i16(piney_battle::exp::SAVE_EROSION), 100);
     }
 
-    /// A member's item use reaches the world: in event 3's field Orca's AI
-    /// asks `ccUseItemRequest(Orca, Kite, recovery row 0, 0)` (as its
-    /// `UseItem` does; the stage queues the call), and the runtime runs the
-    /// use: the item's heal skill (150) runs.
+    /// A member's item use reaches the world: in a field Orca, holding
+    /// recovery row 0 and told by CHAT to cast its skill (150, Repth) on
+    /// Kite, has his AI ask `ccUseItemRequest(Orca, Kite, 10 << 16, 0)` (as
+    /// its `UseItem` does), which the battle makes at the call: the item
+    /// is spent and its heal skill (150) heals Kite.
     #[test]
     fn a_member_uses_an_item() {
-        let Some((mut s, mut f)) = story_to_field(0) else { return };
-        let mut log = Vec::new();
-        story_until(&mut s, &mut f, "menu_ban false", 60, &mut log);
-        {
-            let Stage::Area(a) = &mut s.stage else { panic!("left the area") };
-            if a.in_town() {
-                panic!("left the area")
-            }
-            let c = a.world_mut().combat_mut();
-            let (Some(k), Some(o)) = (c.kite, c.party.members[1]) else { panic!("no Orca in the party") };
-            let ch = &mut c.scene.chars[k];
-            ch.hp = ch.max_hp / 4;
-            c.member_items.push(piney_world::combat::MemberItem { user: o, target: k, code: 10 << 16, arg: 0 });
-        }
+        let Some((mut s, _)) = ride::in_field_on("infection", 25) else { return };
         let mut pad = Pad::default();
         let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
-        let mut cast = None;
-        for _ in 0..30 {
+        let (mut ordered, mut healed) = (false, None);
+        for _ in 0..600 {
             pad.read(&still);
             s.step(&pad);
             s.take_events();
-            let Stage::Area(a) = &s.stage else { break };
-            let skills = a.world().combat().skills.borrow();
-            if let Some(r) = skills.runs.iter().find(|r| r.id == 150) {
-                cast = Some(r.id);
+            let Stage::Area(a) = &mut s.stage else { continue };
+            if !ordered && matches!(a.world().phase(), piney_world::Phase::Play(n) if n > 90) {
+                let save = &mut a.world_mut().state_mut().save;
+                let at = piney_data::save::by_id::item_list(2);
+                save.set_i16(at, 0);
+                save.set_u8(at + 2, 10);
+                save.set_u8(at + 3, 1);
+                let c = a.world_mut().combat_mut();
+                let (Some(k), Some(o)) = (c.kite, c.party.members[1]) else { panic!("no Orca in the party") };
+                let ch = &mut c.scene.chars[k];
+                ch.hp = ch.max_hp / 4;
+                a.world_mut().chat_cmd(o, 5, Some(k), 150);
+                ordered = true;
+            }
+            let c = a.world().combat();
+            let (Some(k), true) = (c.kite, ordered) else { continue };
+            let left = a.world().state().save.u8(piney_data::save::by_id::item_list(2) + 3);
+            if left == 0 && c.scene.chars[k].hp > c.scene.chars[k].max_hp / 4 {
+                healed = Some(c.scene.chars[k].hp);
                 break;
             }
         }
-        assert_eq!(cast, Some(150), "Orca's item skill (heal, 150) never ran");
+        assert!(healed.is_some(), "Orca's item skill (heal, 150) never healed Kite");
     }
 
     /// After [`drain_in_a_fight`] the goblin is its drained form: an enemy

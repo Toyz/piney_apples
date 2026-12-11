@@ -2003,22 +2003,13 @@ impl World {
     }
 
     /// The members' item uses since the last call (their AI's
-    /// `ccUseItemRequest`, the ocarina command): each one's rules run on
-    /// the scene now ([`Combat::use_item`]), and its steps handed back with
-    /// the user and the target, for the runtime to play as the menu plays
-    /// Kite's ([`World::item_step`] for the world's).
+    /// `ccUseItemRequest`, the ocarina command), whose rules and starting
+    /// skill the battle ran at the call: the steps left, with the user and
+    /// the target, for the runtime to play as the menu plays Kite's
+    /// ([`World::item_step`] for the world's).
     pub fn take_member_items(&mut self) -> Vec<(usize, usize, Vec<piney_battle::item::Step>)> {
         let uses = std::mem::take(&mut self.combat.member_items);
-        let parody = self.carry.state.save.u8(0x842b) != 0;
-        uses.into_iter()
-            .map(|u| {
-                (
-                    u.user,
-                    u.target,
-                    self.combat.use_item(&mut self.carry.state.main.gens, u.user, u.target, u.code, parody, u.arg),
-                )
-            })
-            .collect()
+        uses.into_iter().map(|u| (u.user, u.target, u.steps)).collect()
     }
 
     /// One of [`World::use_item`]'s steps on the world, as the menu
