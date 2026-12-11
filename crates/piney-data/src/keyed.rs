@@ -78,14 +78,89 @@ pub struct Built<T: Disc> {
 enum Wire<T> {
     First(T),
     Again(u32),
+    /// Disc data in a [`Pool`]'s states only: the pool's slot holding it.
+    /// A state file never has one.
+    Pool(u32),
 }
 
 /// While a state is written: each shared value's number, by its address,
-/// and the first reason a value could not be written.
+/// the first reason a value could not be written, and the pool written
+/// into with the state's place in its ring.
 #[derive(Default)]
 struct Seen {
     numbers: HashMap<usize, u32>,
     wrong: Option<String>,
+    pool: Option<(Pool, u64)>,
+}
+
+/// The disc data a ring of states kept in memory names (the rewind's): each
+/// [`Keyed`] value a write meets is kept here by its address and written as
+/// its slot, and a read of those states takes the very value again instead
+/// of building it from the disc. Two values with one key stay two, as a
+/// state file's read keeps them. A slot no state of the ring names any more
+/// is let go ([`Pool::keep_from`]).
+#[derive(Default)]
+pub struct Pool {
+    slots: Vec<Option<Slot>>,
+    by_addr: HashMap<usize, u32>,
+}
+
+struct Slot {
+    value: Box<dyn Any>,
+    addr: usize,
+    /// The newest state that names it, by its place in the ring.
+    last: u64,
+}
+
+impl Pool {
+    /// The values the states from `first` on name kept, the rest let go.
+    pub fn keep_from(&mut self, first: u64) {
+        for slot in &mut self.slots {
+            if let Some(s) = slot.take_if(|s| s.last < first) {
+                self.by_addr.remove(&s.addr);
+            }
+        }
+    }
+
+    /// How many values it holds.
+    pub fn len(&self) -> usize {
+        self.by_addr.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.by_addr.is_empty()
+    }
+
+    /// The slot of the value at `addr`, named by state `seq`: its own, or
+    /// a free one given `value()`.
+    fn put(&mut self, addr: usize, seq: u64, value: impl FnOnce() -> Box<dyn Any>) -> u32 {
+        if let Some(&n) = self.by_addr.get(&addr) {
+            if let Some(s) = self.slots[n as usize].as_mut() {
+                s.last = s.last.max(seq);
+            }
+            return n;
+        }
+        let slot = Some(Slot { value: value(), addr, last: seq });
+        let n = match self.slots.iter().position(Option::is_none) {
+            Some(free) => {
+                self.slots[free] = slot;
+                free
+            }
+            None => {
+                self.slots.push(slot);
+                self.slots.len() - 1
+            }
+        };
+        let n = u32::try_from(n).unwrap_or(u32::MAX);
+        self.by_addr.insert(addr, n);
+        n
+    }
+
+    /// Slot `n`'s value, as `P`.
+    fn get<P: Clone + 'static>(&self, n: u32) -> std::result::Result<P, String> {
+        let slot = self.slots.get(n as usize).and_then(Option::as_ref).ok_or_else(|| format!("pool slot {n} is empty"))?;
+        slot.value.downcast_ref::<P>().cloned().ok_or_else(|| format!("pool slot {n} holds another kind"))
+    }
 }
 
 /// While a state is read: what it builds again from, and each shared value
@@ -100,6 +175,8 @@ struct Reading {
     made: Vec<Option<Box<dyn Any>>>,
     /// The first thing found wrong, in words (postcard keeps none).
     wrong: Option<String>,
+    /// The pool the state was written into, if it was.
+    pool: Option<Pool>,
 }
 
 thread_local! {
@@ -110,13 +187,34 @@ thread_local! {
 /// `value` as a state file's body holds it: postcard, sharing kept, the
 /// disc data as keys, the defs as places among `volume`'s.
 pub fn write<T: Serialize>(value: &T, volume: Volume) -> std::result::Result<Vec<u8>, String> {
-    let was = WRITING.with(|w| w.borrow_mut().replace(Seen::default()));
+    writing(value, volume, Seen::default()).1
+}
+
+/// [`write`] with the disc data kept in `pool` and written as its slots,
+/// for a ring's state `seq` (counted on, oldest first): read back only by
+/// [`read_pooled`] with that pool.
+pub fn write_pooled<T: Serialize>(
+    value: &T,
+    volume: Volume,
+    pool: &mut Pool,
+    seq: u64,
+) -> std::result::Result<Vec<u8>, String> {
+    let seen = Seen { pool: Some((std::mem::take(pool), seq)), ..Seen::default() };
+    let (done, out) = writing(value, volume, seen);
+    if let Some((p, _)) = done.and_then(|d| d.pool) {
+        *pool = p;
+    }
+    out
+}
+
+fn writing<T: Serialize>(value: &T, volume: Volume, seen: Seen) -> (Option<Seen>, std::result::Result<Vec<u8>, String>) {
+    let was = WRITING.with(|w| w.borrow_mut().replace(seen));
     let vol = VOLUME.with(|c| c.replace(Some(volume)));
     let out = postcard::to_allocvec(value);
     VOLUME.with(|c| c.set(vol));
-    let done = WRITING.with(|w| std::mem::replace(&mut *w.borrow_mut(), was));
-    let wrong = done.and_then(|d| d.wrong);
-    out.map_err(|e| wrong.unwrap_or_else(|| e.to_string()))
+    let mut done = WRITING.with(|w| std::mem::replace(&mut *w.borrow_mut(), was));
+    let wrong = done.as_mut().and_then(|d| d.wrong.take());
+    (done, out.map_err(|e| wrong.unwrap_or_else(|| e.to_string())))
 }
 
 /// What a state is read against: the running game's archive, volume and
@@ -132,13 +230,55 @@ pub struct Against {
 /// built again from the archive (and the disc), shared values shared again.
 /// Anything wrong is an error saying what, never a panic.
 pub fn read<T: DeserializeOwned>(bytes: &[u8], against: Against) -> std::result::Result<T, String> {
+    reading(bytes, against, None).1
+}
+
+/// A state [`write_pooled`] wrote into `pool`, read back: its disc data
+/// the pool's very values, nothing built again but what a value builds of
+/// its own key ([`OwnKey`]).
+pub fn read_pooled<T: DeserializeOwned>(
+    bytes: &[u8],
+    against: Against,
+    pool: &mut Pool,
+) -> std::result::Result<T, String> {
+    let (done, out) = reading(bytes, against, Some(std::mem::take(pool)));
+    if let Some(p) = done.and_then(|d| d.pool) {
+        *pool = p;
+    }
+    out
+}
+
+fn reading<T: DeserializeOwned>(
+    bytes: &[u8],
+    against: Against,
+    pool: Option<Pool>,
+) -> (Option<Reading>, std::result::Result<T, String>) {
     let Against { archive, volume, disc, card } = against;
-    let state = Reading { archive, volume, disc, card, archives: Vec::new(), made: Vec::new(), wrong: None };
+    let state = Reading { archive, volume, disc, card, archives: Vec::new(), made: Vec::new(), wrong: None, pool };
     let was = READING.with(|r| r.borrow_mut().replace(state));
     let out = postcard::from_bytes(bytes);
-    let done = READING.with(|r| std::mem::replace(&mut *r.borrow_mut(), was));
-    let wrong = done.and_then(|d| d.wrong);
-    out.map_err(|e| wrong.unwrap_or_else(|| e.to_string()))
+    let mut done = READING.with(|r| std::mem::replace(&mut *r.borrow_mut(), was));
+    let wrong = done.as_mut().and_then(|d| d.wrong.take());
+    (done, out.map_err(|e| wrong.unwrap_or_else(|| e.to_string())))
+}
+
+/// The slot of the value at `addr` in the pool being written into, if one
+/// is ([`write_pooled`]).
+fn pooled(addr: usize, value: impl FnOnce() -> Box<dyn Any>) -> Option<u32> {
+    WRITING.with(|w| {
+        let mut w = w.borrow_mut();
+        let (pool, seq) = w.as_mut()?.pool.as_mut()?;
+        Some(pool.put(addr, *seq, value))
+    })
+}
+
+/// Slot `n` of the pool being read from, as `P`.
+fn from_pool<P: Clone + 'static>(n: u32) -> std::result::Result<P, String> {
+    READING.with(|r| {
+        let r = r.borrow();
+        let pool = r.as_ref().and_then(|r| r.pool.as_ref()).ok_or("a pooled value read without its pool")?;
+        pool.get(n)
+    })
 }
 
 /// The archive `origin` names while a state is read: the disc's own, or
@@ -325,9 +465,13 @@ macro_rules! keyed {
 
         impl<T: Disc> Serialize for $name<T> {
             fn serialize<S: Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
-                match seen($ptr::as_ptr(&self.0).addr()) {
+                let addr = $ptr::as_ptr(&self.0).addr();
+                match seen(addr) {
                     Ok(n) => Wire::<&T::Key>::Again(n).serialize(s),
-                    Err(_) => Wire::First(&self.0.key).serialize(s),
+                    Err(_) => match pooled(addr, || Box::new(self.clone())) {
+                        Some(slot) => Wire::<&T::Key>::Pool(slot).serialize(s),
+                        None => Wire::First(&self.0.key).serialize(s),
+                    },
                 }
             }
         }
@@ -336,6 +480,12 @@ macro_rules! keyed {
             fn deserialize<D: Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
                 match Wire::<T::Key>::deserialize(d)? {
                     Wire::Again(n) => again::<$name<T>>(n).map_err(|e| D::Error::custom(wrong(e))),
+                    Wire::Pool(n) => {
+                        let at = reserve();
+                        let made = from_pool::<$name<T>>(n).map_err(|e| D::Error::custom(wrong(e)))?;
+                        keep(at, &made);
+                        Ok(made)
+                    }
                     Wire::First(key) => {
                         let at = reserve();
                         let value = rebuild::<T>(&key).map_err(|e| D::Error::custom(wrong(e)))?;

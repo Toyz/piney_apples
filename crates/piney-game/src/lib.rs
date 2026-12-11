@@ -28,6 +28,7 @@ mod movie;
 mod padlog;
 mod piros;
 mod quit;
+mod rewind;
 mod session;
 pub mod settings;
 mod start;

@@ -4861,6 +4861,7 @@ dependencies = [
  "webp-animation",
  "wgpu",
  "winit",
+ "zstd",
 ]
 
 [[package]]

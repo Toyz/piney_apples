@@ -11,7 +11,7 @@ use super::*;
 use crate::mode::Event;
 
 /// Infection's check image and its archive, or None (the test skips).
-fn disc() -> Option<(PathBuf, Arc<Archive>)> {
+pub(crate) fn disc() -> Option<(PathBuf, Arc<Archive>)> {
     let iso = crate::check_image("infection");
     if !iso.exists() || !piney_data::store::has_tables(Volume::Inf) {
         eprintln!("infection.iso or its tables not present; skipped");
@@ -22,7 +22,7 @@ fn disc() -> Option<(PathBuf, Arc<Archive>)> {
 }
 
 /// A mode as `--mode NAME` makes it, the event scripts running or not.
-fn mode(iso: &std::path::Path, archive: &Arc<Archive>, name: &str, scripts: bool) -> Box<dyn Mode> {
+pub(crate) fn mode(iso: &std::path::Path, archive: &Arc<Archive>, name: &str, scripts: bool) -> Box<dyn Mode> {
     let o = crate::Options {
         iso: iso.to_path_buf(),
         mail: Vec::new(),
@@ -48,7 +48,7 @@ impl std::fmt::Write for Hashed<'_> {
 
 /// A frame told apart: the mode's title, its draw list, its events and
 /// the save it plays on.
-fn print(mode: &mut dyn Mode, frame: &Frame, events: &[Event]) -> u64 {
+pub(crate) fn print(mode: &mut dyn Mode, frame: &Frame, events: &[Event]) -> u64 {
     use std::fmt::Write as _;
     let mut h = DefaultHasher::new();
     let _ = write!(Hashed(&mut h), "{} {frame:?} {events:?}", mode.title());
@@ -63,12 +63,12 @@ fn print(mode: &mut dyn Mode, frame: &Frame, events: &[Event]) -> u64 {
 /// ([`crate::handle`], every frame from the first), the sound's frame and
 /// its samples.
 pub(crate) struct Run {
-    mode: Box<dyn Mode>,
+    pub(crate) mode: Box<dyn Mode>,
     pad: Pad,
     actuator: Actuator,
     frame_no: u64,
     offset: (i32, i32),
-    audio: Option<Audio>,
+    pub(crate) audio: Option<Audio>,
     picture: Option<Frame>,
 }
 
@@ -87,7 +87,7 @@ impl Run {
 
     /// One frame on `raw`: its print, and the hash of the samples the
     /// sound made for it (0 without sound) and whether any was heard.
-    fn frame(&mut self, raw: &Raw) -> Told {
+    pub(crate) fn frame(&mut self, raw: &Raw) -> Told {
         let rate = self.mode.frame_rate().max(1);
         self.pad.read(raw);
         self.frame_no += 1;
@@ -121,7 +121,7 @@ impl Run {
         (p, sound, heard)
     }
 
-    fn live(&mut self) -> Live<'_> {
+    pub(crate) fn live(&mut self) -> Live<'_> {
         Live {
             mode: self.mode.as_mut(),
             pad: &mut self.pad,
@@ -132,7 +132,7 @@ impl Run {
         }
     }
 
-    fn snapshot(&mut self) -> Snapshot {
+    pub(crate) fn snapshot(&mut self) -> Snapshot {
         let picture = self.picture.clone();
         self.live().snapshot(picture.as_ref()).expect("the game")
     }
@@ -153,13 +153,13 @@ impl Run {
         self.picture = Some(frame);
     }
 
-    fn restore(&mut self, s: Snapshot) {
+    pub(crate) fn restore(&mut self, s: Snapshot) {
         self.picture = self.live().restore(s).unwrap();
     }
 
     /// `n` frames on from frame `from`, the pads `player`'s: each frame's
     /// print and sound.
-    fn play(&mut self, from: u64, n: u64, player: &dyn Fn(u64) -> Raw) -> Vec<Told> {
+    pub(crate) fn play(&mut self, from: u64, n: u64, player: &dyn Fn(u64) -> Raw) -> Vec<Told> {
         (from..from + n).map(|f| self.frame(&player(f))).collect()
     }
 }
@@ -182,7 +182,7 @@ pub(crate) fn walker(f: u64) -> Raw {
 }
 
 /// A menu's player: the D-pad down every 23 frames, Cross every 41.
-fn menus(f: u64) -> Raw {
+pub(crate) fn menus(f: u64) -> Raw {
     let mut raw = Raw::default();
     if f % 23 == 3 {
         raw.buttons |= Buttons::DOWN;
@@ -306,19 +306,19 @@ pub(crate) type Change = (fn(&mut Snapshot), Seen);
 pub(crate) const RAND: Change = (|s| s.session.perturb_rand(), Seen::Frames);
 
 /// Kite a step east.
-const KITE: Change = (|s| s.session.perturb_kite(), Seen::Frames);
+pub(crate) const KITE: Change = (|s| s.session.perturb_kite(), Seen::Frames);
 
 /// A byte of the save changed.
-const SAVE: Change = (|s| s.session.perturb_save(), Seen::Frames);
+pub(crate) const SAVE: Change = (|s| s.session.perturb_save(), Seen::Frames);
 
 /// `ccSys.count` a frame on.
-const COUNT: Change = (|s| s.session.perturb_count(), Seen::Frames);
+pub(crate) const COUNT: Change = (|s| s.session.perturb_count(), Seen::Frames);
 
 /// The title's movie a frame nearer or further from its next picture.
-const MOVIE: Change = (|s| s.session.perturb_movie(), Seen::Frames);
+pub(crate) const MOVIE: Change = (|s| s.session.perturb_movie(), Seen::Frames);
 
 /// The sound-data input a stereo sample further into what it streams.
-const STREAMED: Change = (
+pub(crate) const STREAMED: Change = (
     |s| {
         let pos = s.audio.as_mut().and_then(AudioState::stream_pos_mut);
         *pos.expect("a stream playing") += 2;
@@ -328,9 +328,9 @@ const STREAMED: Change = (
 
 /// A story start's session ([`crate::start::session`]): event `n`'s.
 /// What makes a moment's run, from the disc and its archive.
-type Make<'a> = &'a dyn Fn(&Path, &Arc<Archive>) -> Box<dyn Mode>;
+pub(crate) type Make<'a> = &'a dyn Fn(&Path, &Arc<Archive>) -> Box<dyn Mode>;
 
-fn story(iso: PathBuf, archive: Arc<Archive>, n: i32) -> Box<dyn Mode> {
+pub(crate) fn story(iso: PathBuf, archive: Arc<Archive>, n: i32) -> Box<dyn Mode> {
     Box::new(crate::start::session(iso, archive, None, n).unwrap())
 }
 
@@ -395,7 +395,7 @@ fn a_title_restores() {
 /// The title as it boots after a launcher played the three logos, an
 /// empty card in (so the boot's card check asks nothing): OPENING first,
 /// with its sound.
-fn at_opening(iso: &Path, archive: &Arc<Archive>) -> Box<dyn Mode> {
+pub(crate) fn at_opening(iso: &Path, archive: &Arc<Archive>) -> Box<dyn Mode> {
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let card = state_dir().join(format!("card-{}-{n}", std::process::id()));

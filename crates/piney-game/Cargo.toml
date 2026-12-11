@@ -15,6 +15,7 @@ doctest = false
 serde.workspace = true
 postcard.workspace = true
 blake3 = "1"
+zstd = "0.14"
 piney-audio.workspace = true
 piney-data.workspace = true
 piney-events.workspace = true

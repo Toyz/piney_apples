@@ -148,3 +148,40 @@ fn put_row(r: &'static Row) -> Vec<u8> {
 fn get_row(b: &[u8]) -> std::result::Result<&'static Row, String> {
     read::<OneRow>(b, Against { archive: archive(), volume: Volume::Inf, disc: None, card: None }).map(|r| r.0)
 }
+
+/// A pool's states read back with the very values written, nothing built
+/// again, sharing kept as a file keeps it (two equal values stay two); a
+/// pooled state is refused without its pool; values no state from the
+/// first kept on names are let go, and a slot freed is used again.
+#[test]
+fn a_pool_gives_back_its_values() {
+    let archive = archive();
+    let s = state(&archive);
+    let mut pool = Pool::default();
+    let first = write_pooled(&s, Volume::Inf, &mut pool, 0).unwrap();
+    assert_eq!(pool.len(), 3, "7, the other 7 and 3");
+    assert!(first.len() < put(&s).len() + 4);
+    BUILT.with(|b| b.set(0));
+    let against = || Against { archive: archive.clone(), volume: Volume::Inf, disc: None, card: None };
+    let back: State = read_pooled(&first, against(), &mut pool).unwrap();
+    assert_eq!(BUILT.with(std::cell::Cell::get), 0, "nothing built");
+    assert!(Keyed::ptr_eq(&back.a, &s.a) && Keyed::ptr_eq(&back.b, &s.a) && Keyed::ptr_eq(&back.c, &s.c));
+    assert!(!Keyed::ptr_eq(&back.a, &back.c));
+    assert!(Shared::ptr_eq(&back.shared[0], &back.shared[1]));
+    assert!(Keyed::ptr_eq(&back.shared[0].1, &s.a));
+    assert!(read::<State>(&first, against()).is_err(), "a pooled state read as a file's");
+    // The next state names only a new 4: the three of the first are let go
+    // once no state from 1 on is kept, and a 5 after takes a freed slot.
+    let from = Source::new(&archive, Volume::Inf);
+    let four = Keyed::<Square>::build(4, &from).unwrap();
+    let next = write_pooled(&four, Volume::Inf, &mut pool, 1).unwrap();
+    assert_eq!(pool.len(), 4);
+    pool.keep_from(1);
+    assert_eq!(pool.len(), 1);
+    let again: Keyed<Square> = read_pooled(&next, against(), &mut pool).unwrap();
+    assert!(Keyed::ptr_eq(&again, &four));
+    assert!(read_pooled::<State>(&first, against(), &mut pool).is_err(), "its values let go");
+    let five = Keyed::<Square>::build(5, &from).unwrap();
+    let _ = write_pooled(&five, Volume::Inf, &mut pool, 2).unwrap();
+    assert_eq!((pool.len(), pool.slots.len()), (2, 4), "a freed slot used again");
+}
