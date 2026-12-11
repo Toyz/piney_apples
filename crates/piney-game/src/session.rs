@@ -3968,11 +3968,7 @@ mod tests {
             eprintln!("infection.iso not present; skipped");
             return None;
         }
-        let mut disc = Iso::open(&iso).unwrap();
-        let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-        let (mut state, vm) = crate::world::new_game_events(&mut disc).unwrap();
-        let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
-        let mut s = Session::in_world(iso, archive, None, state, Some(vm), scene, None).unwrap();
+        let mut s = first_log_in(iso);
         let mut pad = Pad::default();
         let mut f = 0u64;
         while !matches!(s.stage, Stage::Area(ref t) if !t.in_town()) {
@@ -3993,6 +3989,15 @@ mod tests {
             each(&s);
         }
         Some((s, arrived))
+    }
+
+    /// A new game's first Log in, as the story helpers start it.
+    fn first_log_in(iso: PathBuf) -> Session {
+        let mut disc = Iso::open(&iso).unwrap();
+        let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
+        let (mut state, vm) = crate::world::new_game_events(&mut disc).unwrap();
+        let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
+        Session::in_world(iso, archive, None, state, Some(vm), scene, None).unwrap()
     }
 
     /// Prints what event 3 asked in the field: `cargo test --release -p
@@ -4246,41 +4251,45 @@ mod tests {
     /// [`walk_to_east_portal`], `each` seeing each frame drawn too.
     fn walk_to_east_portal_frames(s: &mut Session, frames: u64, attack: bool, mut each: impl FnMut(&Session, &Frame)) {
         let mut pad = Pad::default();
-        let goal = [28600.0f32, 24600.0];
         for i in 0..frames {
-            let raw = {
-                let Stage::Area(a) = &s.stage else { break };
-                let w = a.world();
-                let c = w.combat();
-                let k = c.kite.unwrap();
-                let p = c.scene.chars[k].pos.map(f32::from_bits);
-                let (dx, dy) = (goal[0] - p[0], goal[1] - p[1]);
-                let enemies = c.enemies();
-                let foe = enemies.iter().copied().find(|&e| c.scene.chars[e].hp > 0);
-                let cam_z = f32::from_bits(w.camera().list.rot()[2]);
-                let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
-                match foe {
-                    // Up to the goblin, then the attack button.
-                    Some(e) if attack => {
-                        let q = c.scene.chars[e].pos.map(f32::from_bits);
-                        let (ex, ey) = (q[0] - p[0], q[1] - p[1]);
-                        if ex * ex + ey * ey > 180.0 * 180.0 {
-                            stick_toward(cam_z, ex.atan2(-ey))
-                        } else if i.is_multiple_of(8) {
-                            Raw { buttons: Buttons::CROSS, ..still }
-                        } else {
-                            still
-                        }
-                    }
-                    _ if !enemies.is_empty() || dx * dx + dy * dy < 2500.0 * 2500.0 => still,
-                    _ => stick_toward(cam_z, dx.atan2(-dy)),
-                }
-            };
+            let Some(raw) = east_portal_pad(s, i, attack) else { break };
             pad.read(&raw);
             let frame = s.step(&pad);
             s.take_events();
             each(s, &frame);
         }
+    }
+
+    /// The pad [`walk_to_east_portal`] gives on its `i`th frame; None out
+    /// of the area.
+    fn east_portal_pad(s: &Session, i: u64, attack: bool) -> Option<Raw> {
+        let goal = [28600.0f32, 24600.0];
+        let Stage::Area(a) = &s.stage else { return None };
+        let w = a.world();
+        let c = w.combat();
+        let k = c.kite.unwrap();
+        let p = c.scene.chars[k].pos.map(f32::from_bits);
+        let (dx, dy) = (goal[0] - p[0], goal[1] - p[1]);
+        let enemies = c.enemies();
+        let foe = enemies.iter().copied().find(|&e| c.scene.chars[e].hp > 0);
+        let cam_z = f32::from_bits(w.camera().list.rot()[2]);
+        let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
+        Some(match foe {
+            // Up to the goblin, then the attack button.
+            Some(e) if attack => {
+                let q = c.scene.chars[e].pos.map(f32::from_bits);
+                let (ex, ey) = (q[0] - p[0], q[1] - p[1]);
+                if ex * ex + ey * ey > 180.0 * 180.0 {
+                    stick_toward(cam_z, ex.atan2(-ey))
+                } else if i.is_multiple_of(8) {
+                    Raw { buttons: Buttons::CROSS, ..still }
+                } else {
+                    still
+                }
+            }
+            _ if !enemies.is_empty() || dx * dx + dy * dy < 2500.0 * 2500.0 => still,
+            _ => stick_toward(cam_z, dx.atan2(-dy)),
+        })
     }
 
     /// A save state in a battle: after event 3's lessons, Kite walked to
@@ -4306,6 +4315,62 @@ mod tests {
         let fresh =
             || st::Run::new(Box::new(crate::start::session(iso.clone(), st::archive_of(&iso), None, 3).unwrap()), None);
         st::round_trip("battle", &mut run, &st::walker, (30, 240), st::RAND, &st::Fresh { iso: &iso, make: &fresh });
+    }
+
+    /// A rewind in a battle: a new game's first Log in played (every
+    /// frame's pad kept) through event 3's lessons to the east portal's
+    /// goblins until the battle is on, then those pads played again from
+    /// power-on as the window plays them, the sound hearing every frame's
+    /// events and the rewind keeping its states; in the fight, the rewind
+    /// held back 300 frames and let go plays on as a load of that point.
+    #[test]
+    fn a_battle_rewinds() {
+        use crate::rewind::tests as rt;
+        use crate::states::tests as st;
+        let Some((iso, archive)) = st::disc() else { return };
+        let mut s = first_log_in(iso.clone());
+        let mut pads = Vec::new();
+        let mut pad = Pad::default();
+        let mut step = |s: &mut Session, raw: Raw| {
+            pads.push(raw);
+            pad.read(&raw);
+            s.step(&pad);
+            s.take_events();
+        };
+        let fighting = |s: &Session| matches!(&s.stage, Stage::Area(a) if a.world().combat().battle.in_battle != 0);
+        let called = |s: &Session| match &s.stage {
+            Stage::Area(a) if !a.in_town() => a.calls().iter().any(|(_, c)| c.starts_with("menu_ban false")),
+            _ => false,
+        };
+        let mut f = 0u64;
+        while !called(&s) {
+            f += 1;
+            assert!(f < 30_000, "no lessons: {}", Mode::title(&s));
+            let raw = story_player(&s, f);
+            step(&mut s, raw);
+        }
+        for _ in 0..60 {
+            f += 1;
+            let raw = story_player(&s, f);
+            step(&mut s, raw);
+        }
+        let mut i = 0;
+        while !fighting(&s) {
+            assert!(i < 1500, "no battle on: {}", Mode::title(&s));
+            let raw = east_portal_pad(&s, i % 10, true).expect("the field");
+            step(&mut s, raw);
+            i += 1;
+        }
+        let reached = pads.len() as u64;
+        drop(s);
+        let audio = piney_audio::Audio::headless(&iso).unwrap();
+        let mut run = st::Run::new(Box::new(first_log_in(iso.clone())), Some(audio));
+        let mut ring = crate::rewind::Ring::default();
+        let config = rt::defaults();
+        let player = |f: u64| pads.get(f as usize).copied().unwrap_or_else(|| st::walker(f));
+        let frames = (reached + 30, 240);
+        let to = rt::rewound("battle", &mut run, &mut ring, &config, &player, frames, st::RAND, (&iso, &archive));
+        assert!(to > reached, "the rewind went back to frame {to}, before the battle at {reached}");
     }
 
     /// Kite walked up to `near` of event 3's east portal (28600, 24600)

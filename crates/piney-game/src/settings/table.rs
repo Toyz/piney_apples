@@ -78,6 +78,11 @@ pub enum Key {
     StateSlotPreviousKey,
     StateSlotNextKey,
     StateButton,
+    Rewind,
+    RewindSeconds,
+    RewindBudget,
+    RewindKey,
+    RewindButton,
     MovieText,
     DataDrainMovie,
     TownMap,
@@ -388,7 +393,7 @@ const fn key(k: Key, name: &'static str, label: &'static str, help: &'static str
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 64] = [
+pub const TABLE: [Setting; 69] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -714,6 +719,70 @@ pub const TABLE: [Setting; 64] = [
         I(0x200),
         "Save state button",
         "Held on the gamepad: R1 saves a state, L1 loads it, Left and Right choose the slot. The game sees none of the pad while it is held.",
+    )
+    .live(),
+    // Not the game's: rewind (`crate::rewind`), states kept as play goes on.
+    Setting::new(
+        Key::Rewind,
+        "rewind",
+        Section::Controls,
+        Switch,
+        ON,
+        "Rewind",
+        "Keeps recent play so the rewind key or button can run the game back through it. Off, nothing is kept.",
+    )
+    .live(),
+    Setting::new(
+        Key::RewindSeconds,
+        "rewind_seconds",
+        Section::Controls,
+        Choice {
+            picks: &[pick(15, "15 s"), pick(30, "30 s"), pick(60, "1 min"), pick(120, "2 min"), pick(300, "5 min"), pick(600, "10 min")],
+            other: Other::Number(" s"),
+        },
+        I(60),
+        "Rewind reaches back",
+        "How much recent play the rewind keeps.",
+    )
+    .live(),
+    Setting::new(
+        Key::RewindBudget,
+        "rewind_memory",
+        Section::Controls,
+        Choice {
+            picks: &[
+                pick(64, "64 MB"),
+                pick(128, "128 MB"),
+                pick(256, "256 MB"),
+                pick(512, "512 MB"),
+                pick(1024, "1 GB"),
+                pick(2048, "2 GB"),
+            ],
+            other: Other::Number(" MB"),
+        },
+        I(256),
+        "Rewind memory",
+        "The most memory the rewind keeps play in; past it, the oldest goes first. A minute of play takes 1 to 90 MB, a movie the most.",
+    )
+    .live(),
+    Setting::new(
+        Key::RewindKey,
+        "rewind_key",
+        Section::Controls,
+        Kind::Key,
+        Value::Key(Some(Keycap::Char('r'))),
+        "Rewind key",
+        "Held, the game runs back through recent play; let go, it plays on from there.",
+    )
+    .live(),
+    Setting::new(
+        Key::RewindButton,
+        "rewind_button",
+        Section::Controls,
+        Choice { picks: &[pick(0, "None"), pick(0x1, "L2"), pick(0x2, "R2")], other: Other::AsFirst },
+        I(0x1),
+        "Rewind button",
+        "Held with the save state button on the gamepad: the game runs back while both are held.",
     )
     .live(),
     // strWinMode: the Movie Text option, the window over the movies.

@@ -347,6 +347,28 @@ impl Headless {
         Headless { slots, ..Headless::default() }
     }
 
+    /// A frame of the game run: counted, as the window counts them.
+    pub fn stepped(&mut self) {
+        self.frame_no += 1;
+    }
+
+    /// The frames run, as the window counts them (the pad log's numbering).
+    pub fn frame_no(&self) -> u64 {
+        self.frame_no
+    }
+
+    /// The running game `mode` with this run's side of it.
+    pub fn live<'a>(&'a mut self, mode: &'a mut dyn Mode, pad: &'a mut Pad) -> Live<'a> {
+        Live {
+            mode,
+            pad,
+            actuator: &mut self.actuator,
+            frame_no: &mut self.frame_no,
+            display_offset: &mut self.display_offset,
+            audio: None,
+        }
+    }
+
     /// `line` done on `disc`'s game (`archive` its `DATA.BIN`, `card` its
     /// memory card folder): a save (Ok(None)) or a load (the picture to draw
     /// again, Ok(Some)), or why not.

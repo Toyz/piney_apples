@@ -777,9 +777,8 @@ mod tests {
         assert_eq!(section_at(&heads, view, Some(DISPLAY)), Some(Group::Game(Section::Gameplay)));
     }
 
-    /// Fast-forward's rows, then the save states', close Controls, worked as
-    /// the page works fast-forward's by
-    /// the pad: Left and Right step the speed and the button, A switches
+    /// Fast-forward's rows, then the save states', then the rewind's close
+    /// Controls, worked as the page works fast-forward's by the pad: Left and Right step the speed and the button, A switches
     /// hold and toggle, A on the key row and then a key puts it there (the
     /// key Cross had: Cross takes Space); the file reads back so.
     #[test]
@@ -789,8 +788,9 @@ mod tests {
         };
         let rows: Vec<Key> = Section::Controls.settings().map(|s| s.key).collect();
         let states = [Key::SaveStateKey, Key::LoadStateKey, Key::StateSlotPreviousKey, Key::StateSlotNextKey];
+        let rewind = [Key::Rewind, Key::RewindSeconds, Key::RewindBudget, Key::RewindKey, Key::RewindButton];
         assert!(
-            rows.ends_with(&[&[Mode, Speed, FfKey, Button][..], &states, &[Key::StateButton]].concat()),
+            rows.ends_with(&[&[Mode, Speed, FfKey, Button][..], &states, &[Key::StateButton], &rewind].concat()),
             "{rows:?}"
         );
         for k in [Mode, Speed, Button] {
@@ -805,6 +805,8 @@ mod tests {
         assert_eq!(states.map(|k| shown(&o, k)), ["F5", "F8", "F6", "F7"], "the save states' keys");
         assert_eq!(shown(&o, Key::StateButton), "L3");
         assert!(states.iter().all(|&k| is_key(k)) && steps(Target::Setting(Key::StateButton)));
+        assert_eq!(rewind.map(|k| shown(&o, k)), ["On", "1 min", "256 MB", "R", "L2"], "the rewind's");
+        assert!(is_key(Key::RewindKey) && [0, 1, 2, 4].map(|i| steps(Target::Setting(rewind[i]))) == [true; 4]);
         // Right, Right on the speed: 4x, then Max; a third stays at Max.
         for want in ["4x", "Max", "Max"] {
             o.change(Speed, Some(true)).unwrap();

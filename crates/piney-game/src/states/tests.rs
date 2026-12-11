@@ -64,12 +64,12 @@ pub(crate) fn print(mode: &mut dyn Mode, frame: &Frame, events: &[Event]) -> u64
 /// its samples.
 pub(crate) struct Run {
     pub(crate) mode: Box<dyn Mode>,
-    pad: Pad,
+    pub(crate) pad: Pad,
     actuator: Actuator,
-    frame_no: u64,
+    pub(crate) frame_no: u64,
     offset: (i32, i32),
     pub(crate) audio: Option<Audio>,
-    picture: Option<Frame>,
+    pub(crate) picture: Option<Frame>,
 }
 
 impl Run {
@@ -230,7 +230,7 @@ pub(crate) enum Seen {
 pub(crate) type Told = (u64, u64, bool);
 
 impl Seen {
-    fn of(self, v: &[Told]) -> Vec<u64> {
+    pub(crate) fn of(self, v: &[Told]) -> Vec<u64> {
         v.iter().map(|p| if let Seen::Frames = self { p.0 } else { p.1 }).collect()
     }
 }

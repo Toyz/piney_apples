@@ -1,11 +1,314 @@
+use std::path::Path;
+use std::sync::Arc;
 use std::time::Instant;
 
 use piney_audio::Audio;
+use piney_data::archive::Archive;
 use piney_data::volume::Volume;
-use piney_input::Raw;
 use zstd::zstd_safe::{CCtx, CParameter, DCtx, DParameter};
 
-use crate::states::tests::{self as st, Run};
+use super::*;
+use crate::states::tests::{self as st, Change, Run, Told};
+
+/// The rewind as the window has it by default: on, 256 MiB, a minute.
+pub(crate) fn defaults() -> Config {
+    Config::of(&Settings::default())
+}
+
+/// What a state of the ring is read against: the check image's game.
+fn against(iso: &Path, archive: &Arc<Archive>) -> Against {
+    Against { archive: archive.clone(), volume: Volume::Inf, disc: Some(iso.to_path_buf()), card: None }
+}
+
+/// A frame as the window plays it with the rewind on: the frame
+/// ([`Run::frame`]: its events through `handle()` to the sound), then a
+/// state kept after every [`EVERY`]th.
+pub(crate) fn frame(run: &mut Run, ring: &mut Ring, config: &Config, raw: &Raw) -> Told {
+    let told = run.frame(raw);
+    if config.on && run.frame_no.is_multiple_of(EVERY) {
+        let rate = run.mode.frame_rate().max(1);
+        let s = run.snapshot();
+        ring.take(&s, Volume::Inf, rate, config).unwrap();
+    }
+    told
+}
+
+/// `n` frames from frame `from` by [`frame`], the pads `player`'s.
+fn play(run: &mut Run, ring: &mut Ring, config: &Config, (from, n): (u64, u64), player: &dyn Fn(u64) -> Raw) -> Vec<Told> {
+    (from..from + n).map(|f| frame(run, ring, config, &player(f))).collect()
+}
+
+/// The rewind held as the window holds it, the game's sound held still and
+/// silent, from the frame played last until it shows the state kept after
+/// frame `to`, each picture it shows read: the state, the sound's hold to
+/// let go once it is put back, and the frames held.
+fn hold_to(run: &mut Run, ring: &mut Ring, to: u64, against: &dyn Fn() -> Against) -> (Back, Option<piney_audio::Hold>, u32) {
+    let rate = run.mode.frame_rate().max(1);
+    let mut h = Holding::new(run.audio.as_ref().map(Audio::hold));
+    let mut held = 0;
+    while h.back.as_ref().is_none_or(|b| b.frame > to) {
+        held += 1;
+        assert!(held < 100_000, "the rewind never reached frame {to}");
+        if h.step(ring, run.frame_no, rate).unwrap() {
+            ring.picture(h.back.as_ref().unwrap(), against()).unwrap();
+        }
+        if let Some(a) = &run.audio {
+            let mut buf = vec![0i16; 1600 * rate as usize];
+            a.render(&mut buf);
+            assert!(buf.iter().all(|&x| x == 0), "sound heard while the rewind is held");
+        }
+    }
+    let (back, sound) = h.finish();
+    let back = back.unwrap();
+    assert_eq!(back.frame, to, "the rewind went past frame {to}");
+    (back, sound, held)
+}
+
+/// A moment's rewind, from a run played to it with the rewind on: about
+/// `n` frames on (to a frame a state is kept after, F), the state there
+/// kept aside as a save state keeps it, and `m` frames on. Then the rewind
+/// held back to F and let go, and the same `m` frames again: they must be
+/// the frames, events, save and sound that followed F the first time, and
+/// those of the kept state loaded. The state let go on, with `change` made
+/// to it, must part from them where `change` shows. Returns F.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn rewound(
+    name: &str,
+    run: &mut Run,
+    ring: &mut Ring,
+    config: &Config,
+    player: &dyn Fn(u64) -> Raw,
+    (n, m): (u64, u64),
+    (perturb, seen): Change,
+    (iso, archive): (&Path, &Arc<Archive>),
+) -> u64 {
+    let against = || against(iso, archive);
+    let to = (run.frame_no + n).next_multiple_of(EVERY);
+    let _ = play(run, ring, config, (run.frame_no, to - run.frame_no), player);
+    let kept = run.snapshot();
+    let first = play(run, ring, config, (to, m), player);
+    let distinct = first.iter().map(|p| p.0).collect::<std::collections::HashSet<_>>().len();
+    assert!(distinct > (m as usize) / 4, "{name}: only {distinct} distinct frames in {m}: {}", run.mode.title());
+    let heard = first.iter().filter(|p| p.2).count();
+    let (states, bytes, pooled, a_minute) = (ring.len(), ring.bytes(), ring.pooled(), a_minute(ring));
+    let t = Instant::now();
+    let (back, sound, held) = hold_to(run, ring, to, &against);
+    let holding = t.elapsed();
+    assert_eq!(ring.picture(&back, against()).unwrap(), kept.picture, "{name}: the picture shown is not frame {to}'s");
+    let t = Instant::now();
+    let s = ring.land(back, against()).unwrap();
+    let landing = t.elapsed();
+    assert_eq!(s.frame_no, to);
+    run.restore(s);
+    drop(sound);
+    let after = play(run, ring, config, (to, m), player);
+    let parted = first.iter().zip(&after).position(|(a, b)| a != b);
+    assert_eq!(parted, None, "{name}: after the rewind the game parted at frame {:?}", parted.map(|p| to + p as u64));
+    // The state kept aside, loaded: what the rewind must equal.
+    let off = Config { on: false, ..*config };
+    let mut none = Ring::default();
+    run.restore(kept);
+    let loaded = play(run, &mut none, &off, (to, m), player);
+    let parted = after.iter().zip(&loaded).position(|(a, b)| a != b);
+    assert_eq!(parted, None, "{name}: the rewound game and the loaded one parted at frame {:?}", parted.map(|p| to + p as u64));
+    let mut changed = ring.land_at(to, against()).unwrap();
+    perturb(&mut changed);
+    run.restore(changed);
+    let other = play(run, &mut none, &off, (to, m), player);
+    assert_ne!(seen.of(&loaded), seen.of(&other), "{name}: a changed state played the same {seen:?}");
+    eprintln!(
+        "{name}: rewound from frame {} to {to} ({held} frames held, {:.1} ms; let go in {:.1} ms): {m} frames the same, {distinct} distinct, {heard} heard; {states} states, {:.1} MiB, {pooled} disc values; {a_minute:.1} MiB a minute",
+        to + m,
+        holding.as_secs_f64() * 1e3,
+        landing.as_secs_f64() * 1e3,
+        bytes as f64 / f64::from(1 << 20)
+    );
+    to
+}
+
+/// What a minute of play costs the ring as it keeps going: the older
+/// states' differences over the time they span, the newest (whole) left out.
+pub(crate) fn a_minute(ring: &Ring) -> f64 {
+    let (Some(first), Some(last)) = (ring.kept.front(), ring.kept.back()) else { return 0.0 };
+    let differences = (ring.held - ring.head.len()) as f64;
+    differences / (last.vblanks - first.vblanks).max(1) as f64 * VBLANK_HZ * 60.0 / f64::from(1 << 20)
+}
+
+/// A moment: the run `make` makes, with its sound, the rewind on from its
+/// first frame, [`rewound`] about `n` frames in.
+fn moment(name: &str, make: st::Make, player: &dyn Fn(u64) -> Raw, frames: (u64, u64), change: Change) {
+    let Some((iso, archive)) = st::disc() else { return };
+    let audio = Audio::headless(&iso).unwrap();
+    let mut run = Run::new(make(&iso, &archive), Some(audio));
+    let mut ring = Ring::default();
+    rewound(name, &mut run, &mut ring, &defaults(), player, frames, change, (&iso, &archive));
+}
+
+#[test]
+fn a_town_rewinds() {
+    moment("town", &|iso, a| st::mode(iso, a, "world", false), &st::walker, (200, 300), st::RAND);
+}
+
+#[test]
+fn a_field_rewinds() {
+    moment("field", &|iso, a| st::mode(iso, a, "field:14", false), &st::walker, (300, 300), st::KITE);
+}
+
+#[test]
+fn a_dungeon_rewinds() {
+    moment("dungeon", &|iso, a| st::story(iso.to_path_buf(), a.clone(), 4), &st::walker, (300, 300), st::KITE);
+}
+
+/// Event 3's script playing in the field (its lessons).
+#[test]
+fn an_event_rewinds() {
+    moment("event", &|iso, a| st::story(iso.to_path_buf(), a.clone(), 3), &st::walker, (300, 300), st::KITE);
+}
+
+/// The desktop with event 10's mail.
+#[test]
+fn a_desktop_rewinds() {
+    moment("desktop", &|iso, a| st::story(iso.to_path_buf(), a.clone(), 10), &st::menus, (900, 300), st::COUNT);
+}
+
+/// Event 11's stream in Mac Anu, its Pcm blocks queued for the sound: the
+/// sound a stereo sample on parts it.
+#[test]
+fn a_cutscene_rewinds() {
+    let still = |_| Raw::default();
+    moment("cutscene", &|iso, a| st::story(iso.to_path_buf(), a.clone(), 11), &still, (300, 300), st::STREAMED);
+}
+
+/// OPENING playing with its sound: each state's picture is the movie's,
+/// so the ring keeps the most here; a frame more or less on the picture
+/// parts the frames.
+#[test]
+fn a_movie_rewinds() {
+    let still = |_| Raw::default();
+    moment("movie", &st::at_opening, &still, (400, 300), st::MOVIE);
+}
+
+/// Taking the rewind's states changes nothing: 900 frames from power-on in
+/// the field with event 3 and its sound, and in Mac Anu, are the same
+/// frames, events, save and samples with the rewind on as with it off.
+#[test]
+fn keeping_states_changes_nothing() {
+    let Some((iso, archive)) = st::disc() else { return };
+    let moments: [(&str, st::Make); 2] = [
+        ("event", &|iso, a| st::story(iso.to_path_buf(), a.clone(), 3)),
+        ("town", &|iso, a| st::mode(iso, a, "world", false)),
+    ];
+    for (name, make) in moments {
+        let told = |config: Config| {
+            let mut run = Run::new(make(&iso, &archive), Some(Audio::headless(&iso).unwrap()));
+            let mut ring = Ring::default();
+            let told = play(&mut run, &mut ring, &config, (0, 900), &st::walker);
+            (told, ring.len())
+        };
+        let (on, kept) = told(defaults());
+        let (off, none) = told(Config { on: false, ..defaults() });
+        assert_eq!((kept, none), (225, 0), "{name}: a state every {EVERY} frames with it on, none off");
+        let parted = on.iter().zip(&off).position(|(a, b)| a != b);
+        assert_eq!(parted, None, "{name}: the rewind's states changed frame {parted:?}");
+        let heard = on.iter().filter(|p| p.2).count();
+        assert!(heard > 300, "{name}: only {heard} frames heard");
+        eprintln!("{name}: 900 frames the same with the rewind on and off ({kept} states kept, {heard} frames heard)");
+    }
+}
+
+/// The ring stays inside its budget and its reach over a long run: three
+/// minutes walking event 4's dungeon with its sound, 16 MiB and 30 s; the
+/// oldest state it still keeps, read back through every difference, is
+/// the state taken then (it plays on as the run did).
+#[test]
+fn the_ring_keeps_to_its_budget() {
+    let Some((iso, archive)) = st::disc() else { return };
+    let config = Config { budget: 16 << 20, seconds: 30, ..defaults() };
+    let mut run = Run::new(st::story(iso.clone(), archive.clone(), 4), Some(Audio::headless(&iso).unwrap()));
+    let mut ring = Ring::default();
+    let (mut most, mut pooled, mut longest) = (0, 0, 0);
+    let mut told = Vec::new();
+    for f in 0..10_800u64 {
+        told.push(frame(&mut run, &mut ring, &config, &st::walker(f)));
+        if run.frame_no.is_multiple_of(EVERY) {
+            assert!(ring.bytes() <= config.budget, "frame {f}: {} bytes kept", ring.bytes());
+            let (first, last) = ring.span().unwrap();
+            let vblanks = (last - first) * u64::from(run.mode.frame_rate().max(1));
+            assert!(vblanks <= config.reach(), "frame {f}: frames {first} to {last} kept");
+            most = most.max(ring.bytes());
+            pooled = pooled.max(ring.pooled());
+            longest = longest.max(last - first);
+        }
+    }
+    assert!(most > (12 << 20), "the budget never bound: at most {most} bytes");
+    let (first, last) = ring.span().unwrap();
+    eprintln!(
+        "budget: 10800 frames, at most {:.1} MiB of 16 kept (at the end {} states, {:.1} MiB, frames {first} to {last}; the longest {longest} frames), at most {pooled} disc values",
+        most as f64 / f64::from(1 << 20),
+        ring.len(),
+        ring.bytes() as f64 / f64::from(1 << 20),
+    );
+    let s = ring.land_at(first, against(&iso, &archive)).unwrap();
+    assert_eq!(s.frame_no, first);
+    run.restore(s);
+    let off = Config { on: false, ..config };
+    let again = play(&mut run, &mut Ring::default(), &off, (first, 600), &st::walker);
+    let parted = again.iter().zip(&told[first as usize..]).position(|(a, b)| a != b);
+    assert_eq!(parted, None, "the oldest state kept parted from the run at frame {:?}", parted.map(|p| first + p as u64));
+}
+
+/// What the ring costs the process: ten minutes of event 4's dungeon with
+/// its sound, the rewind on (256 MiB, a minute) and off, the resident
+/// memory each grew by: `cargo test -p piney-game ring_memory --
+/// --ignored --nocapture`.
+#[test]
+#[ignore]
+fn ring_memory() {
+    let Some((iso, archive)) = st::disc() else { return };
+    for on in [false, true] {
+        let config = Config { on, ..defaults() };
+        let mut run = Run::new(st::story(iso.clone(), archive.clone(), 4), Some(Audio::headless(&iso).unwrap()));
+        let mut ring = Ring::default();
+        let before = resident();
+        let t = Instant::now();
+        let _ = play(&mut run, &mut ring, &config, (0, 36_000), &st::walker);
+        let grew = resident().zip(before).map(|(a, b)| a.saturating_sub(b) >> 20);
+        eprintln!(
+            "rewind {}: 36000 frames in {:.0} s, {} states, {:.1} MiB kept, {} disc values; resident grew {grew:?} MiB",
+            if on { "on" } else { "off" },
+            t.elapsed().as_secs_f64(),
+            ring.len(),
+            ring.bytes() as f64 / f64::from(1 << 20),
+            ring.pooled()
+        );
+    }
+}
+
+/// Pages resident, in bytes (Linux; None elsewhere).
+fn resident() -> Option<u64> {
+    let statm = std::fs::read_to_string("/proc/self/statm").ok()?;
+    Some(statm.split_whitespace().nth(1)?.parse::<u64>().ok()? * 4096)
+}
+
+/// The controls: the key alone, or the button with the save state button
+/// (L3 and L2 by default), never either half alone; nothing while off.
+#[test]
+fn the_controls_are_the_ports() {
+    let c = defaults();
+    assert_eq!((c.key, c.button), (Keycap::parse("r").flatten(), Buttons::L2));
+    let raw = |b: Buttons| Raw { buttons: b, ..Raw::default() };
+    let l3 = Buttons::L3;
+    assert!(c.held(true, &raw(Buttons::NONE), l3));
+    assert!(c.held(false, &raw(l3 | Buttons::L2 | Buttons::CROSS), l3));
+    assert!(!c.held(false, &raw(Buttons::L2), l3), "L2 alone is the game's");
+    assert!(!c.held(false, &raw(l3), l3), "the state button alone");
+    assert!(!c.held(false, &raw(l3 | Buttons::L2), Buttons::NONE), "no state button, no pad rewind");
+    let off = Config { on: false, ..c };
+    assert!(!off.held(true, &raw(l3 | Buttons::L2), l3));
+    // The speed: twice, four times after three seconds held, eight after six.
+    assert_eq!([0, 179, 180, 359, 360, 5000].map(|h| speed(h, 1)), [2, 2, 4, 4, 8, 8]);
+    assert_eq!(speed(90, 2), 4, "three seconds of a 30-a-second scene");
+}
 
 fn ms(t: Instant) -> f64 {
     t.elapsed().as_secs_f64() * 1e3
