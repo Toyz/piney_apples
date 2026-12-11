@@ -5,8 +5,7 @@
 
 use std::path::PathBuf;
 
-use piney_controls::Keycap;
-use piney_game::settings::{Key, Kind, Section, Settings, TABLE, Value};
+use piney_game::settings::{Key, Section, Settings, TABLE, Value};
 
 pub struct Options {
     pub path: PathBuf,
@@ -58,23 +57,25 @@ impl Options {
         }
     }
 
-    /// The key binding `key` given `cap`. A binding that had `cap` takes
-    /// `key`'s old key, so no key is on two buttons; that binding is
-    /// returned, with the key it now has.
-    pub fn bind(&mut self, key: Key, cap: Option<Keycap>) -> std::io::Result<Option<(Key, Option<Keycap>)>> {
-        let (old, new) = (self.get(key), Value::Key(cap));
+    /// The key or button binding `key` given `new`. A row of its kind that
+    /// had it takes `key`'s old one, so no key is on two rows and no
+    /// button on two of the port's pad rows; that row is returned, with
+    /// what it now has.
+    pub fn bind(&mut self, key: Key, new: Value) -> std::io::Result<Option<(Key, Value)>> {
+        let (kind, old) = (key.setting().kind, self.get(key));
         if old == new {
             return Ok(None);
         }
-        let other = cap.and_then(|_| {
-            TABLE.iter().find(|s| matches!(s.kind, Kind::Key) && s.key != key && self.get(s.key) == new).map(|s| s.key)
-        });
+        let set = matches!(new, Value::Key(Some(_)) | Value::Button(Some(_)));
+        let other = set
+            .then(|| TABLE.iter().find(|s| s.kind == kind && s.key != key && self.get(s.key) == new).map(|s| s.key))
+            .flatten();
         self.file.set(key, new);
         if let Some(o) = other {
             self.file.set(o, old);
         }
         self.file.store(&self.path, std::iter::once(key).chain(other))?;
-        Ok(other.map(|o| (o, old.as_key())))
+        Ok(other.map(|o| (o, old)))
     }
 
     /// Whether `section`'s settings are all at their defaults.
@@ -91,6 +92,8 @@ impl Options {
 
 #[cfg(test)]
 mod tests {
+    use piney_controls::{Keycap, PadButton};
+
     use super::*;
 
     /// The page writes the game's file: a step, a choice cycled, a reset,
@@ -124,13 +127,21 @@ mod tests {
         let enter = Keycap::parse("enter").unwrap();
         let x = Keycap::parse("x").unwrap();
         assert_eq!(o.get(Key::KeyCross), Value::Key(enter));
-        assert_eq!(o.bind(Key::KeyCircle, enter).unwrap(), Some((Key::KeyCross, x)));
+        assert_eq!(o.bind(Key::KeyCircle, Value::Key(enter)).unwrap(), Some((Key::KeyCross, Value::Key(x))));
         let back = Options::load(o.path.clone());
         assert_eq!((back.get(Key::KeyCircle), back.get(Key::KeyCross)), (Value::Key(enter), Value::Key(x)));
         let mut o = back;
-        assert_eq!(o.bind(Key::KeyLeftStickUp, None).unwrap(), None, "already none");
-        assert_eq!(o.bind(Key::KeyCircle, None).unwrap(), None);
+        assert_eq!(o.bind(Key::KeyLeftStickUp, Value::Key(None)).unwrap(), None, "already none");
+        assert_eq!(o.bind(Key::KeyCircle, Value::Key(None)).unwrap(), None);
         assert_eq!(Options::load(o.path.clone()).get(Key::KeyCircle), Value::Key(None));
+        // A pad button taken from another of the port's pad rows swaps the
+        // same way, the buttons written by name.
+        let (l3, r1) = (Value::Button(PadButton::parse("l3")), Value::Button(PadButton::parse("r1")));
+        assert_eq!(o.bind(Key::SaveStateButton, l3).unwrap(), Some((Key::StateButton, r1)));
+        let back = Options::load(o.path.clone());
+        assert_eq!((back.get(Key::SaveStateButton), back.get(Key::StateButton)), (l3, r1));
+        let text = std::fs::read_to_string(&o.path).unwrap();
+        assert!(text.contains("save_state_button = \"l3\"") && text.contains("state_button = \"r1\""), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

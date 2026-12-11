@@ -120,6 +120,22 @@ impl Repeater {
     }
 }
 
+/// The pad's buttons newly pressed at each poll: down now and not at the
+/// last, or pressed and let go between the two (the pads' tapped). A
+/// button held from before is not pressed again.
+#[derive(Debug, Default)]
+pub struct Presses {
+    was: Buttons,
+}
+
+impl Presses {
+    pub fn feed(&mut self, held: Buttons, tapped: Buttons) -> Buttons {
+        let pressed = (held & !self.was) | tapped;
+        self.was = held;
+        pressed
+    }
+}
+
 /// The gamepads, read as the game reads them ([`piney_controls::read`],
 /// without the player's sensitivity: the pages want the pad as it is),
 /// with one difference: a press let go between two polls still counts, so
@@ -128,17 +144,34 @@ pub struct Pads {
     source: Source,
     repeater: Repeater,
     keyboard: Keyboard,
+    presses: Presses,
+    /// The buttons pressed at the last poll ([`Presses`]).
+    pressed: Buttons,
 }
 
 impl Pads {
     pub fn new() -> Pads {
-        Pads { source: Source::new(), repeater: Repeater::default(), keyboard: Keyboard::default() }
+        Pads {
+            source: Source::new(),
+            repeater: Repeater::default(),
+            keyboard: Keyboard::default(),
+            presses: Presses::default(),
+            pressed: Buttons::NONE,
+        }
     }
 
     fn held(&mut self) -> Vec<Action> {
         let mut raw = piney_controls::read(&self.keyboard, Some(&mut self.source), None, &Tuning::default(), None);
-        raw.buttons |= self.source.tapped();
+        let tapped = self.source.tapped();
+        self.pressed = self.presses.feed(raw.buttons, tapped);
+        raw.buttons |= tapped;
         held(&raw)
+    }
+
+    /// The buttons newly pressed at the last poll, for a row waiting for
+    /// one (the press that started the wait is not among them).
+    pub fn pressed(&self) -> Buttons {
+        self.pressed
     }
 
     /// This frame's presses.

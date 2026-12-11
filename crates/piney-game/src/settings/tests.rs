@@ -64,6 +64,11 @@ fn every_rows_control_matches_its_type() {
                 assert!(matches!(s.default, Value::Key(_)), "{}", s.name);
                 assert_eq!(s.step(s.default, true), s.default, "{}: a key is not stepped", s.name);
             }
+            Kind::Button => {
+                assert_eq!(control, Control::Button, "{}", s.name);
+                assert!(matches!(s.default, Value::Button(_)) && s.live, "{}", s.name);
+                assert_eq!(s.step(s.default, true), s.default, "{}: a button is not stepped", s.name);
+            }
         }
         assert_eq!(s.fit(s.default), s.default, "{}", s.name);
         if let Some(d) = s.deck_default {
@@ -94,6 +99,7 @@ fn the_file_round_trips() {
             // A key is not stepped: another one, or none.
             Kind::Key if setting.default == Value::Key(None) => Value::Key(Keycap::parse("m").unwrap()),
             Kind::Key => Value::Key(None),
+            Kind::Button => Value::Button(None),
             _ if up != setting.default => up,
             _ => setting.step(setting.default, false),
         };

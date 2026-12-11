@@ -10,7 +10,7 @@
 use std::collections::VecDeque;
 
 use piney_audio::AudioState;
-use piney_controls::Keycap;
+use piney_controls::{Keycap, PadButton};
 use piney_data::keyed::{self, Against, Pool};
 use piney_data::volume::Volume;
 use piney_draw::Frame;
@@ -47,33 +47,38 @@ pub struct Config {
     /// How far back it goes, in seconds of play.
     pub seconds: u32,
     pub key: Option<Keycap>,
-    /// The pad's button for it, held with the save state button (none:
-    /// empty).
-    pub button: Buttons,
+    /// The pad's button for it, held with the state hold button, or alone
+    /// when there is none.
+    pub button: Option<PadButton>,
 }
 
 impl Config {
     /// The `rewind*` rows of `s`.
     pub fn of(s: &Settings) -> Config {
-        let button = match s.get(Key::RewindButton).as_int() {
-            0x1 => Buttons::L2,
-            0x2 => Buttons::R2,
-            _ => Buttons::NONE,
-        };
         Config {
             on: s.get(Key::Rewind).as_bool(),
             budget: s.get(Key::RewindBudget).as_int().max(1) as usize * 1024 * 1024,
             seconds: s.get(Key::RewindSeconds).as_int().max(1) as u32,
             key: s.get(Key::RewindKey).as_key(),
-            button,
+            button: s.get(Key::RewindButton).as_button(),
         }
     }
 
     /// Whether the rewind is held this frame: its key, or its button with
-    /// the save state button (`with`), on the pad as read.
-    pub fn held(&self, key_down: bool, raw: &Raw, with: Buttons) -> bool {
-        let pad = !with.is_empty() && !self.button.is_empty() && raw.buttons.contains(with | self.button);
+    /// the state hold button (`hold`), or alone when there is none, on the
+    /// pad as read.
+    pub fn held(&self, key_down: bool, raw: &Raw, hold: Option<PadButton>) -> bool {
+        let pad = self.button.is_some_and(|b| raw.buttons.contains(b.bits() | PadButton::mask(hold)));
         self.on && (key_down || pad)
+    }
+
+    /// The button the game's pad never gets: the rewind's, while it is on
+    /// and acts alone (no hold button: with one, the hold lets the pad go).
+    pub fn taken(&self, hold: Option<PadButton>) -> Buttons {
+        match (self.on, hold) {
+            (true, None) => PadButton::mask(self.button),
+            _ => Buttons::NONE,
+        }
     }
 
     /// How far back, in vertical blanks.

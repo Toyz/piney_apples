@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use piney_audio::{Audio, AudioState};
-use piney_controls::Keycap;
+use piney_controls::{Keycap, PadButton};
 use piney_data::archive::Archive;
 use piney_draw::Frame;
 use piney_input::actuator::Actuator;
@@ -218,38 +218,54 @@ pub enum Action {
     Slot(bool),
 }
 
-/// The player's save state controls: four keys, and a pad button that,
-/// held, makes R1 save, L1 load and Left and Right choose the slot.
+/// The player's save state controls: four keys, and on the pad a hold
+/// button and four buttons for the same actions. With the hold button,
+/// the four act while it is held; with none, each acts alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Config {
     pub save: Option<Keycap>,
     pub load: Option<Keycap>,
     pub previous: Option<Keycap>,
     pub next: Option<Keycap>,
-    /// The pad's button for them (none: empty), taken from the game's pad.
-    pub button: Buttons,
+    /// The pad's hold button, taken from the game's pad; none: the
+    /// buttons act alone.
+    pub hold: Option<PadButton>,
+    /// The pad's buttons in [`Keys`]' order (none: no button).
+    pub buttons: [Option<PadButton>; 4],
 }
 
 impl Config {
     /// The `state_*` rows of `s`.
     pub fn of(s: &Settings) -> Config {
-        let button = match s.get(Key::StateButton).as_int() {
-            0x200 => Buttons::L3,
-            0x400 => Buttons::R3,
-            _ => Buttons::NONE,
-        };
+        let button = |k| s.get(k).as_button();
         Config {
             save: s.get(Key::SaveStateKey).as_key(),
             load: s.get(Key::LoadStateKey).as_key(),
             previous: s.get(Key::StateSlotPreviousKey).as_key(),
             next: s.get(Key::StateSlotNextKey).as_key(),
-            button,
+            hold: button(Key::StateButton),
+            buttons: [
+                Key::SaveStateButton,
+                Key::LoadStateButton,
+                Key::StateSlotPreviousButton,
+                Key::StateSlotNextButton,
+            ]
+            .map(button),
         }
     }
 
     /// Its keys in [`Keys`]' order.
     pub fn keys(&self) -> [Option<Keycap>; 4] {
         [self.save, self.load, self.previous, self.next]
+    }
+
+    /// The buttons the game's pad never gets: the hold button, or with
+    /// none the four acting alone.
+    pub fn taken(&self) -> Buttons {
+        match self.hold {
+            Some(h) => h.bits(),
+            None => self.buttons.into_iter().fold(Buttons::NONE, |t, b| t | PadButton::mask(b)),
+        }
     }
 }
 
@@ -270,20 +286,16 @@ impl Controls {
     }
 
     /// A frame's controls: the keys held, and the pad as read. While the
-    /// button is held the game's pad is let go (its sticks centred, no
-    /// button), so R1, L1, Left and Right are the states' alone; the
-    /// button itself is always taken out.
+    /// hold button is held the game's pad is let go (its sticks centred,
+    /// no button), so the four buttons are the states' alone; with no hold
+    /// button they act alone and only they are taken out. The hold button
+    /// itself is always taken out.
     pub fn see(&mut self, keys: Keys, raw: &mut Raw) -> Option<Action> {
-        let button = self.config.button;
-        let held = !button.is_empty() && raw.buttons.intersects(button);
-        let pad = |b: Buttons| held && raw.buttons.intersects(b);
-        let now = [
-            keys[0] || pad(Buttons::R1),
-            keys[1] || pad(Buttons::L1),
-            keys[2] || pad(Buttons::LEFT),
-            keys[3] || pad(Buttons::RIGHT),
-        ];
-        raw.buttons = raw.buttons & !button;
+        let down = |b: PadButton| raw.buttons.intersects(b.bits());
+        let held = self.config.hold.is_some_and(down);
+        let armed = held || self.config.hold.is_none();
+        let now: [bool; 4] = std::array::from_fn(|i| keys[i] || (armed && self.config.buttons[i].is_some_and(down)));
+        raw.buttons = raw.buttons & !self.config.taken();
         if held {
             *raw = Raw { analog: raw.analog, ..Raw::default() };
         }

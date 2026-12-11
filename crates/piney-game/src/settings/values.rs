@@ -3,11 +3,25 @@
 //! it to a player, and stepping it as the page's controls do.
 
 use super::table::{Kind, Other, Setting, Show, VOLUME_MAX, VOLUME_STEP, Value, Width};
+use piney_controls::PadButton;
 use piney_controls::keyboard::Keycap;
+use piney_input::Buttons;
 
 /// A float stepped by a fraction, put back on a round number.
 fn tidy(f: f64) -> f64 {
     (f * 1e6).round() / 1e6
+}
+
+/// A pad button by its name, `none`, or its bit as the file had it
+/// before buttons were named (0 none, 512 L3, 1 L2...).
+pub(super) fn button(text: &str) -> Option<Option<PadButton>> {
+    let t = unquote(text);
+    match t.parse::<u32>() {
+        Ok(0) => Some(None),
+        Ok(n) => PadButton::of(Buttons(n)).map(Some),
+        Err(_) if t.eq_ignore_ascii_case("none") => Some(None),
+        Err(_) => PadButton::parse(t).map(Some),
+    }
 }
 
 /// A word of the file, quotes taken off.
@@ -21,8 +35,10 @@ impl Setting {
     /// save's is the game's own and kept as it is (a short, as the save holds
     /// it); the port's own are put in range.
     pub fn parse(&self, text: &str) -> Option<Value> {
-        if self.kind == Kind::Key {
-            return Keycap::parse(unquote(text)).map(Value::Key);
+        match self.kind {
+            Kind::Key => return Keycap::parse(unquote(text)).map(Value::Key),
+            Kind::Button => return button(text).map(Value::Button),
+            _ => {}
         }
         let t = unquote(text).to_ascii_lowercase();
         let short = |t: &str| t.parse::<i16>().ok().map(|n| Value::Int(i32::from(n)));
@@ -39,7 +55,7 @@ impl Setting {
             },
             Kind::Int { .. } | Kind::Volume => int(&t),
             Kind::Float { .. } => t.parse::<f64>().ok().filter(|f| f.is_finite()).map(Value::Float),
-            Kind::Key => None,
+            Kind::Key | Kind::Button => None,
         }?;
         Some(self.fit(v))
     }
@@ -66,6 +82,12 @@ impl Setting {
                 Value::Key(_) => v,
                 _ => self.default,
             },
+            Kind::Button => match v {
+                Value::Button(_) => v,
+                Value::Int(0) => Value::Button(None),
+                Value::Int(n) => PadButton::of(Buttons(n as u32)).map_or(self.default, |b| Value::Button(Some(b))),
+                _ => self.default,
+            },
         }
     }
 
@@ -76,6 +98,7 @@ impl Setting {
             Kind::Float { min, max, .. } => (min..=max).contains(&v.as_float()),
             Kind::Volume => (0..=VOLUME_MAX).contains(&v.as_int()),
             Kind::Key => matches!(v, Value::Key(_)),
+            Kind::Button => matches!(v, Value::Button(_)),
             Kind::Choice { picks, other: Other::AsFirst } => picks.iter().any(|p| p.value == v),
             Kind::Switch | Kind::Choice { .. } => v.as_float() >= 0.0,
         }
@@ -90,6 +113,7 @@ impl Setting {
             (Value::Int(n), _) => n.to_string(),
             (Value::Float(f), _) => tidy(f).to_string(),
             (Value::Key(k), _) => format!("\"{}\"", k.map_or_else(|| "none".into(), Keycap::name)),
+            (Value::Button(b), _) => format!("\"{}\"", b.map_or("none", PadButton::name)),
         }
     }
 
@@ -111,6 +135,7 @@ impl Setting {
             },
             Kind::Volume => format!("{}%", (v.as_float() * 100.0 / f64::from(VOLUME_MAX)).round()),
             Kind::Key => v.as_key().map_or_else(|| "Not set".into(), Keycap::label),
+            Kind::Button => v.as_button().map_or("Not set", PadButton::label).into(),
         }
     }
 
@@ -119,6 +144,7 @@ impl Setting {
         match v {
             Value::Bool(b) => if b { "on" } else { "off" }.into(),
             Value::Key(k) => k.map_or_else(|| "none".into(), Keycap::name),
+            Value::Button(b) => b.map_or("none", PadButton::name).into(),
             _ => match self.kind {
                 Kind::Choice { picks, .. } if picks.first().is_some_and(|p| p.value == v) => {
                     format!("{} ({})", self.write(v), self.show(v).to_ascii_lowercase())
@@ -133,8 +159,8 @@ impl Setting {
     pub fn step(&self, v: Value, up: bool) -> Value {
         match self.kind {
             Kind::Switch => Value::Bool(up),
-            // A key is set by pressing it, not stepped.
-            Kind::Key => v,
+            // A key or a button is set by pressing it, not stepped.
+            Kind::Key | Kind::Button => v,
             Kind::Choice { picks, other } => {
                 let at = picks.iter().position(|p| p.value == v);
                 let i = match (at, other) {
@@ -198,7 +224,7 @@ impl Setting {
             Kind::Int { min, max, step, .. } => (f64::from(min), f64::from(max), f64::from(step)),
             Kind::Float { min, max, step, .. } => (min, max, step),
             Kind::Volume => (0.0, f64::from(VOLUME_MAX), f64::from(VOLUME_STEP)),
-            Kind::Switch | Kind::Choice { .. } | Kind::Key => return None,
+            Kind::Switch | Kind::Choice { .. } | Kind::Key | Kind::Button => return None,
         };
         let count = ((hi - lo) / step).round() as usize + 1;
         let at = ((v.as_float().clamp(lo, hi) - lo) / step).round() as usize;
@@ -212,7 +238,7 @@ impl Setting {
             Kind::Int { min, max, step, .. } => Value::Int((min + i * step).min(max)),
             Kind::Float { min, max, step, .. } => Value::Float(tidy((min + f64::from(i) * step).min(max))),
             Kind::Volume => Value::Int((i * VOLUME_STEP).min(VOLUME_MAX)),
-            Kind::Switch | Kind::Choice { .. } | Kind::Key => self.default,
+            Kind::Switch | Kind::Choice { .. } | Kind::Key | Kind::Button => self.default,
         }
     }
 

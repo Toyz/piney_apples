@@ -298,7 +298,15 @@ impl App {
             | Key::LoadStateKey
             | Key::StateSlotPreviousKey
             | Key::StateSlotNextKey
-            | Key::StateButton => self.state_controls.config = states::Config::of(&self.run),
+            | Key::SaveStateButton
+            | Key::LoadStateButton
+            | Key::StateSlotPreviousButton
+            | Key::StateSlotNextButton => self.state_controls.config = states::Config::of(&self.run),
+            // The hold button decides whether the rewind's button acts alone.
+            Key::StateButton => {
+                self.state_controls.config = states::Config::of(&self.run);
+                self.rewind = rewind::Config::of(&self.run);
+            }
             Key::Rewind | Key::RewindSeconds | Key::RewindBudget | Key::RewindKey | Key::RewindButton => {
                 self.rewind = rewind::Config::of(&self.run);
                 if self.rewind.on {
@@ -779,10 +787,12 @@ impl App {
             // The save states' keys and button: the same, and between two
             // frames, so a state is the game as the last frame left it.
             let keys = self.state_controls.config.keys().map(|k| k.is_some_and(|k| self.keyboard.holds(k)));
-            // The rewind's key, or its button with the state button, read
-            // before the state button lets the pad go.
+            // The rewind's key, or its button with the hold button (alone
+            // with none), read before the hold button lets the pad go.
+            let hold = self.state_controls.config.hold;
             let rewind_key = self.rewind.key.is_some_and(|k| self.keyboard.holds(k));
-            let rewind_held = self.rewind.held(rewind_key, &live, self.state_controls.config.button);
+            let rewind_held = self.rewind.held(rewind_key, &live, hold);
+            live.buttons = live.buttons & !self.rewind.taken(hold);
             let action = self.state_controls.see(keys, &mut live);
             // The quit prompt stops the game under it.
             if self.quit.is_some() {

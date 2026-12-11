@@ -30,7 +30,7 @@ use import::Importer;
 use piney_data::home::Places;
 use piney_data::volume::Volume;
 use piney_desktop::card::Take;
-use piney_game::settings::Key;
+use piney_game::settings::{Key, Value};
 use saves::SavePage;
 use settings_page::Group;
 
@@ -145,8 +145,8 @@ enum Target {
     /// A row of the game's settings, and a section's Reset to defaults
     /// with its question's two answers.
     Setting(Key),
-    /// A key binding's Clear.
-    ClearKey(Key),
+    /// A key or button binding's Clear.
+    Clear(Key),
     Reset(Group),
     ConfirmReset(Group),
     CancelReset,
@@ -908,7 +908,7 @@ impl Launcher {
             Block::Intro => vec![Target::FindDiscs, Target::AddDiscs],
             Block::Volume(v) => row_targets(v, &self.library.state(v)),
             Block::Heading(g) => self.heading_targets(g),
-            Block::Setting(k) if settings_page::is_key(k) => vec![Target::Setting(k), Target::ClearKey(k)],
+            Block::Setting(k) if settings_page::is_binding(k) => vec![Target::Setting(k), Target::Clear(k)],
             Block::Setting(k) => vec![Target::Setting(k)],
             Block::Update => vec![Target::UpdateGet, Target::UpdateSkip],
             Block::UpdateCheck => vec![Target::UpdateCheck],
@@ -1032,9 +1032,10 @@ impl Launcher {
             return;
         }
         // A row waiting for a key: the pad's Back stops it, else the pad
-        // waits too (a key press binds; `key_down`).
-        if self.binding.is_some() {
-            if a == Action::Back {
+        // waits too (a key press binds; `key_down`). One waiting for a
+        // button takes the pad's next press instead (`poll_pads`).
+        if let Some(k) = self.binding {
+            if a == Action::Back && !settings_page::is_button(k) {
                 self.binding = None;
             }
             cx.notify();
@@ -1179,7 +1180,8 @@ impl Launcher {
                 _ => {}
             },
             Target::Setting(_) | Target::UpdateCheck => self.change_option(t, None),
-            Target::ClearKey(k) => self.bind_key(k, None),
+            Target::Clear(k) if settings_page::is_button(k) => self.bind(k, Value::Button(None)),
+            Target::Clear(k) => self.bind(k, Value::Key(None)),
             Target::Reset(_) | Target::ConfirmReset(_) | Target::CancelReset => self.answer_reset(t),
             Target::UpdateGet => {
                 if let Some(r) = self.shown_update() {
@@ -1293,6 +1295,16 @@ impl Launcher {
         }
         let acts = self.pads.poll(Instant::now());
         self.log_pads();
+        // A row waiting for a button takes the pad's next press; its
+        // presses do nothing else meanwhile.
+        if self.binding.is_some_and(settings_page::is_button) {
+            if self.buttons_for_binding(self.pads.pressed()) {
+                self.pad_input = true;
+                self.show_focus = true;
+                cx.notify();
+            }
+            return;
+        }
         for a in acts {
             self.pad_input = true;
             self.act(a, window, cx);

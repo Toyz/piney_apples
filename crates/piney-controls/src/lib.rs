@@ -13,6 +13,7 @@
 
 pub mod keyboard;
 pub mod mouse;
+pub mod pad_button;
 pub mod pads;
 mod read;
 mod rumble;
@@ -20,6 +21,7 @@ pub mod tuning;
 
 pub use keyboard::{Bindings, Keyboard, Keycap};
 pub use mouse::MouseCamera;
+pub use pad_button::PadButton;
 pub use pads::Pads;
 pub use read::{button, read};
 pub use rumble::Rumble;

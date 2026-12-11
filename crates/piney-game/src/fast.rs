@@ -8,10 +8,10 @@
 
 use std::time::{Duration, Instant};
 
-use piney_controls::Keycap;
+use piney_controls::{Keycap, PadButton};
 use piney_desktop::kanji::Fonts;
 use piney_gs::Overlay;
-use piney_input::{Buttons, Raw};
+use piney_input::Raw;
 
 use crate::console::{PX_LINE, PX_MARGIN, put, text, text_width};
 use crate::settings::{Key, Settings};
@@ -60,8 +60,8 @@ pub struct Config {
     pub how: How,
     pub speed: Speed,
     pub key: Option<Keycap>,
-    /// The pad's button for it (none: empty), taken from the game's pad.
-    pub button: Buttons,
+    /// The pad's button for it, taken from the game's pad.
+    pub button: Option<PadButton>,
 }
 
 impl Config {
@@ -75,12 +75,12 @@ impl Config {
             0 => Speed::Max,
             n => Speed::Times(n.clamp(2, 4) as u32),
         };
-        let button = match s.get(Key::FastForwardButton).as_int() {
-            0x200 => Buttons::L3,
-            0x400 => Buttons::R3,
-            _ => Buttons::NONE,
-        };
-        Config { how, speed, key: s.get(Key::FastForwardKey).as_key(), button }
+        Config {
+            how,
+            speed,
+            key: s.get(Key::FastForwardKey).as_key(),
+            button: s.get(Key::FastForwardButton).as_button(),
+        }
     }
 }
 
@@ -103,8 +103,8 @@ impl FastForward {
     /// whose fast-forward button is taken out before the game (and the
     /// pad log) sees it.
     pub fn see(&mut self, key_down: bool, raw: &mut Raw) {
-        let button = self.config.button;
-        let down = key_down || (!button.is_empty() && raw.buttons.intersects(button));
+        let button = PadButton::mask(self.config.button);
+        let down = key_down || raw.buttons.intersects(button);
         raw.buttons = raw.buttons & !button;
         match self.config.how {
             How::Hold => self.on = down,

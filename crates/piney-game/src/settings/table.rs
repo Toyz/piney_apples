@@ -6,6 +6,7 @@
 
 use piney_data::save::offset;
 
+use piney_controls::PadButton;
 use piney_controls::keyboard::{Bindings, Keycap, Named};
 
 use super::keys;
@@ -78,6 +79,10 @@ pub enum Key {
     StateSlotPreviousKey,
     StateSlotNextKey,
     StateButton,
+    SaveStateButton,
+    LoadStateButton,
+    StateSlotPreviousButton,
+    StateSlotNextButton,
     Rewind,
     RewindSeconds,
     RewindBudget,
@@ -138,6 +143,8 @@ pub enum Value {
     Float(f64),
     /// A key, or none.
     Key(Option<Keycap>),
+    /// A pad button, or none.
+    Button(Option<PadButton>),
 }
 
 impl Value {
@@ -147,6 +154,7 @@ impl Value {
             Value::Int(n) => n != 0,
             Value::Float(f) => f != 0.0,
             Value::Key(k) => k.is_some(),
+            Value::Button(b) => b.is_some(),
         }
     }
 
@@ -156,6 +164,7 @@ impl Value {
             Value::Int(n) => n,
             Value::Float(f) => f.round() as i32,
             Value::Key(k) => i32::from(k.is_some()),
+            Value::Button(b) => PadButton::mask(b).bits() as i32,
         }
     }
 
@@ -165,6 +174,7 @@ impl Value {
             Value::Int(n) => f64::from(n),
             Value::Float(f) => f,
             Value::Key(k) => f64::from(u8::from(k.is_some())),
+            Value::Button(b) => f64::from(PadButton::mask(b).bits()),
         }
     }
 
@@ -172,6 +182,14 @@ impl Value {
     pub fn as_key(self) -> Option<Keycap> {
         match self {
             Value::Key(k) => k,
+            _ => None,
+        }
+    }
+
+    /// The pad button a binding holds.
+    pub fn as_button(self) -> Option<PadButton> {
+        match self {
+            Value::Button(b) => b,
             _ => None,
         }
     }
@@ -228,6 +246,9 @@ pub enum Kind {
     Volume,
     /// A keyboard key for a pad's button or stick direction.
     Key,
+    /// A pad button for one of the port's own controls (fast-forward, the
+    /// save states, the rewind).
+    Button,
 }
 
 /// The volumes' range and step (`(t << 8) / 32`).
@@ -246,6 +267,8 @@ pub enum Control {
     Stepper,
     /// A key, set by pressing it.
     Key,
+    /// A pad button, set by pressing it.
+    Button,
 }
 
 /// The longest choice shown side by side.
@@ -259,6 +282,7 @@ impl Kind {
             Kind::Choice { .. } => Control::Stepper,
             Kind::Int { .. } | Kind::Float { .. } | Kind::Volume => Control::Slider,
             Kind::Key => Control::Key,
+            Kind::Button => Control::Button,
         }
     }
 }
@@ -393,8 +417,20 @@ const fn key(k: Key, name: &'static str, label: &'static str, help: &'static str
     Setting::new(k, name, Section::Keyboard, Kind::Key, Value::Key(default), label, help)
 }
 
+/// A pad button's row for one of the port's own controls, live: the
+/// console changes it in a running game.
+const fn pad_button(
+    k: Key,
+    name: &'static str,
+    default: Option<PadButton>,
+    label: &'static str,
+    help: &'static str,
+) -> Setting {
+    Setting::new(k, name, Section::Controls, Kind::Button, Value::Button(default), label, help).live()
+}
+
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 70] = [
+pub const TABLE: [Setting; 74] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -661,16 +697,13 @@ pub const TABLE: [Setting; 70] = [
         "The keyboard key for fast-forward.",
     )
     .live(),
-    Setting::new(
+    pad_button(
         Key::FastForwardButton,
         "fast_forward_button",
-        Section::Controls,
-        Choice { picks: &[pick(0, "None"), pick(0x200, "L3"), pick(0x400, "R3")], other: Other::AsFirst },
-        I(0x400),
+        Some(PadButton::R3),
         "Fast-forward button",
-        "The gamepad button for fast-forward: a stick pressed in, which the game never reads. The game does not see the one chosen.",
-    )
-    .live(),
+        "The gamepad button for fast-forward. The game does not get the one chosen; it never reads L3 or R3 (the sticks pressed in).",
+    ),
     // Not the game's: save states (`crate::states`), kept for the run.
     Setting::new(
         Key::SaveStateKey,
@@ -712,16 +745,41 @@ pub const TABLE: [Setting; 70] = [
         "Chooses the state slot after (0 to 9).",
     )
     .live(),
-    Setting::new(
+    pad_button(
         Key::StateButton,
         "state_button",
-        Section::Controls,
-        Choice { picks: &[pick(0, "None"), pick(0x200, "L3"), pick(0x400, "R3")], other: Other::AsFirst },
-        I(0x200),
+        Some(PadButton::L3),
+        "State hold button",
+        "Held on the gamepad, the four buttons below save, load and choose the slot, and the rewind button rewinds; the game sees none of the pad meanwhile. Not set: each of them you set acts alone, and the game no longer gets it.",
+    ),
+    pad_button(
+        Key::SaveStateButton,
+        "save_state_button",
+        Some(PadButton::R1),
         "Save state button",
-        "Held on the gamepad: R1 saves a state, L1 loads it, Left and Right choose the slot. The game sees none of the pad while it is held.",
-    )
-    .live(),
+        "With the hold button held, saves a state into the slot chosen.",
+    ),
+    pad_button(
+        Key::LoadStateButton,
+        "load_state_button",
+        Some(PadButton::L1),
+        "Load state button",
+        "With the hold button held, loads the slot chosen.",
+    ),
+    pad_button(
+        Key::StateSlotPreviousButton,
+        "state_slot_previous_button",
+        Some(PadButton::Left),
+        "Previous state slot button",
+        "With the hold button held, chooses the slot before.",
+    ),
+    pad_button(
+        Key::StateSlotNextButton,
+        "state_slot_next_button",
+        Some(PadButton::Right),
+        "Next state slot button",
+        "With the hold button held, chooses the slot after.",
+    ),
     // Not the game's: rewind (`crate::rewind`), states kept as play goes on.
     Setting::new(
         Key::Rewind,
@@ -776,16 +834,13 @@ pub const TABLE: [Setting; 70] = [
         "Held, the game runs back through recent play; let go, it plays on from there.",
     )
     .live(),
-    Setting::new(
+    pad_button(
         Key::RewindButton,
         "rewind_button",
-        Section::Controls,
-        Choice { picks: &[pick(0, "None"), pick(0x1, "L2"), pick(0x2, "R2")], other: Other::AsFirst },
-        I(0x1),
+        Some(PadButton::L2),
         "Rewind button",
-        "Held with the save state button on the gamepad: the game runs back while both are held.",
-    )
-    .live(),
+        "Held with the state hold button, or alone when that is not set: the game runs back while it is held.",
+    ),
     // strWinMode: the Movie Text option, the window over the movies.
     Setting::new(
         Key::MovieText,

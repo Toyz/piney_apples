@@ -12,8 +12,9 @@ use gpui::{
     AnyElement, ClickEvent, Context, FontWeight, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, SharedString,
     div, point, prelude::*, px,
 };
-use piney_controls::Keycap;
+use piney_controls::{Keycap, PadButton};
 use piney_game::settings::{Control, Key, Kind, Section, Setting, Value};
+use piney_input::Buttons;
 
 use super::{Block, Focus, Launcher, Look, Page, Target, Tone, banner, panel, widgets};
 use crate::found::game_mode;
@@ -47,10 +48,26 @@ pub(super) fn is_key(k: Key) -> bool {
     matches!(k.setting().kind, Kind::Key)
 }
 
-/// Whether left and right change `t` (a key row's move to its Clear).
+/// Whether `k` is a pad button's row (the port's own pad controls).
+pub(super) fn is_button(k: Key) -> bool {
+    matches!(k.setting().kind, Kind::Button)
+}
+
+/// Whether `k` is set by pressing a key or a button, with a Clear beside.
+pub(super) fn is_binding(k: Key) -> bool {
+    is_key(k) || is_button(k)
+}
+
+/// The pad button a row waiting for one (`binding`) takes from the
+/// buttons pressed since the last poll: the first of them, if any.
+pub(super) fn pad_binding(binding: Option<Key>, pressed: Buttons) -> Option<(Key, PadButton)> {
+    Some((binding.filter(|&k| is_button(k))?, PadButton::first_in(pressed)?))
+}
+
+/// Whether left and right change `t` (a binding row's move to its Clear).
 pub(super) fn steps(t: Target) -> bool {
     match t {
-        Target::Setting(k) => !is_key(k),
+        Target::Setting(k) => !is_binding(k),
         Target::UpdateCheck => true,
         _ => false,
     }
@@ -77,9 +94,13 @@ pub(super) fn section_at(heads: &[(Group, f32)], (top, bottom): (f32, f32), jump
     heads.iter().take_while(|&&(_, y)| y <= top + SLACK).last().or(heads.first()).map(|&(g, _)| g)
 }
 
-/// A key as a player reads it, or that there is none.
-fn key_label(cap: Option<Keycap>) -> String {
-    cap.map_or_else(|| "no key".into(), Keycap::label)
+/// A key or button as a player reads it, or that there is none.
+fn bound_label(v: Value) -> String {
+    match v {
+        Value::Key(cap) => cap.map_or_else(|| "no key".into(), Keycap::label),
+        Value::Button(b) => b.map_or("no button", PadButton::label).into(),
+        _ => String::new(),
+    }
 }
 
 /// A slider's track, and its thumb.
@@ -237,9 +258,9 @@ impl Launcher {
                 Ok(())
             }
             Target::Setting(_) if !self.game_free() => Ok(()),
-            // A key row: A waits for a key (or stops waiting); left and
-            // right move to its Clear.
-            Target::Setting(k) if is_key(k) => {
+            // A key or button row: A waits for one (or stops waiting);
+            // left and right move to its Clear.
+            Target::Setting(k) if is_binding(k) => {
                 if step.is_none() {
                     self.binding = if self.binding == Some(k) { None } else { Some(k) };
                 }
@@ -265,26 +286,42 @@ impl Launcher {
         }
     }
 
-    /// The key binding `k` given `cap`; one that had `cap` swaps with it.
-    pub(super) fn bind_key(&mut self, k: Key, cap: Option<Keycap>) {
+    /// The binding `k` given `v` (a key or a button); a row of its kind
+    /// that had it swaps with it. A button the game no longer gets is said.
+    pub(super) fn bind(&mut self, k: Key, v: Value) {
         self.binding = None;
         if !self.game_free() {
             return;
         }
-        self.banner = match self.options.bind(k, cap) {
+        self.banner = match self.options.bind(k, v) {
             Ok(Some((other, old))) => banner(
                 Tone::Good,
                 format!(
                     "{} was on {}: {} now has {}.",
-                    key_label(cap),
+                    bound_label(v),
                     other.setting().label,
                     other.setting().label,
-                    key_label(old)
+                    bound_label(old)
                 ),
             ),
-            Ok(None) => None,
+            Ok(None) => self.taken_note(k),
             Err(e) => banner(Tone::Bad, format!("The setting could not be saved: {e}")),
         };
+    }
+
+    /// What a pad row now takes from the game, if anything: its button
+    /// when the game reads it, or with no hold button that the others act
+    /// alone.
+    fn taken_note(&self, k: Key) -> Option<super::Banner> {
+        let file = &self.options.file;
+        if k == Key::StateButton && file.get(k) == Value::Button(None) {
+            return banner(
+                Tone::Note,
+                "No hold button: the save, load, slot and rewind buttons act alone, and the game no longer gets them. One left at its default is not used: set each you want.",
+            );
+        }
+        let b = file.get(k).as_button().filter(|b| b.game_reads() && file.takes_from_game(k))?;
+        banner(Tone::Note, format!("The game no longer gets {}: it is the {} now.", b.label(), k.setting().label))
     }
 
     /// A key pressed while a row waits for one (GPUI's name for it):
@@ -293,7 +330,16 @@ impl Launcher {
     pub(super) fn key_for_binding(&mut self, k: Key, name: &str) {
         match Keycap::parse(name) {
             _ if name == "escape" => self.binding = None,
-            Some(Some(cap)) => self.bind_key(k, Some(cap)),
+            _ if is_button(k) => {
+                self.banner = banner(
+                    Tone::Bad,
+                    format!(
+                        "This row takes a gamepad button: press one on the pad, or Escape to keep {}.",
+                        bound_label(self.options.get(k))
+                    ),
+                );
+            }
+            Some(Some(cap)) => self.bind(k, Value::Key(Some(cap))),
             _ => {
                 let mut shown = name.to_string();
                 if let Some(first) = shown.get_mut(..1) {
@@ -303,7 +349,7 @@ impl Launcher {
                     Tone::Bad,
                     format!(
                         "{shown} cannot be used: Escape, F1, F11 and ` are the game's own, and only letters, digits, marks and the named keys can be. Press another key, or Escape to keep {}.",
-                        key_label(self.options.get(k).as_key())
+                        bound_label(self.options.get(k))
                     ),
                 );
             }
@@ -313,7 +359,7 @@ impl Launcher {
     /// Shift or Ctrl pressed on its own while a row waits for a key: GPUI
     /// tells a modifier by itself only as a change of modifiers.
     pub(super) fn modifiers_for_binding(&mut self, m: &Modifiers) {
-        let Some(k) = self.binding else { return };
+        let Some(k) = self.binding.filter(|&k| is_key(k)) else { return };
         let named = if m.shift {
             "shift"
         } else if m.control {
@@ -321,7 +367,15 @@ impl Launcher {
         } else {
             return;
         };
-        self.bind_key(k, Keycap::parse(named).flatten());
+        self.bind(k, Value::Key(Keycap::parse(named).flatten()));
+    }
+
+    /// The pad's buttons pressed since the last poll, while a button row
+    /// waits: the first is bound. Whether one was.
+    pub(super) fn buttons_for_binding(&mut self, pressed: Buttons) -> bool {
+        let Some((k, b)) = pad_binding(self.binding, pressed) else { return false };
+        self.bind(k, Value::Button(Some(b)));
+        true
     }
 
     /// A Reset to defaults: asked first, then done or not.
@@ -423,9 +477,14 @@ impl Launcher {
             Control::Segmented => self.segmented(s, v, free, cx),
             Control::Slider => self.slider(s, v, free, cx),
             Control::Stepper => self.stepper(s, v, free, cx),
-            Control::Key => self.keycap(k, v.as_key(), free, cx),
+            Control::Key | Control::Button => self.binding_field(k, v, free, cx),
         };
-        self.row(Some(Target::Setting(k)), s.label, s.help, control)
+        let help = match v.as_button() {
+            _ if self.binding != Some(k) || !is_button(k) => s.help.to_string(),
+            Some(b) => format!("Press the gamepad button to put here; {} or Escape keeps it as it is.", b.label()),
+            None => "Press the gamepad button to put here, or Escape to leave it unset.".into(),
+        };
+        self.row(Some(Target::Setting(k)), s.label, &help, control)
     }
 
     /// The update check's row: the launcher's own, changeable any time.
@@ -635,14 +694,15 @@ impl Launcher {
             .into_any_element()
     }
 
-    /// A key binding: the key in a box (or the wait for one, in the accent
-    /// colour), a click starting the wait, and Clear beside it.
-    fn keycap(&self, k: Key, cap: Option<Keycap>, enabled: bool, cx: &mut Context<Self>) -> AnyElement {
+    /// A key or button binding: it in a box (or the wait for one, in the
+    /// accent colour), a click starting the wait, and Clear beside it.
+    fn binding_field(&self, k: Key, v: Value, enabled: bool, cx: &mut Context<Self>) -> AnyElement {
         let waiting = self.binding == Some(k);
-        let shown = match cap {
-            _ if waiting => "Press a key".to_string(),
-            Some(c) => c.label(),
-            None => "Not set".to_string(),
+        let set = v.as_bool();
+        let shown = match waiting {
+            true if is_button(k) => "Press a button".to_string(),
+            true => "Press a key".to_string(),
+            false => k.setting().show(v),
         };
         let field = div()
             .id(SharedString::from(format!("{k:?}-key")))
@@ -655,10 +715,10 @@ impl Launcher {
             .border_1()
             .border_color(if waiting { theme::accent() } else { theme::line_strong() })
             .text_size(px(14.))
-            .text_color(match cap {
-                _ if waiting => theme::accent(),
-                Some(_) => theme::ink_light(),
-                None => theme::muted_light(),
+            .text_color(match (waiting, set) {
+                (true, _) => theme::accent(),
+                (false, true) => theme::ink_light(),
+                (false, false) => theme::muted_light(),
             })
             .child(shown)
             .when(enabled, |d| {
@@ -675,7 +735,7 @@ impl Launcher {
             .gap_2()
             .when(!enabled, |d| d.opacity(0.5))
             .child(field)
-            .child(self.small_button(Target::ClearKey(k), "Clear", Look::Secondary, enabled && cap.is_some(), cx))
+            .child(self.small_button(Target::Clear(k), "Clear", Look::Secondary, enabled && set, cx))
             .into_any_element()
     }
 
@@ -778,9 +838,10 @@ mod tests {
     }
 
     /// Fast-forward's rows, then the save states', then the rewind's close
-    /// Controls, worked as the page works fast-forward's by the pad: Left and Right step the speed and the button, A switches
-    /// hold and toggle, A on the key row and then a key puts it there (the
-    /// key Cross had: Cross takes Space); the file reads back so.
+    /// Controls, worked as the page works them by the pad: Left and Right
+    /// step the speed, A switches hold and toggle, A on a key row and then
+    /// a key puts it there (the key Cross had: Cross takes Space), and a
+    /// button row is pressed, not stepped; the file reads back so.
     #[test]
     fn fast_forward_by_the_pad() {
         use Key::{
@@ -788,25 +849,30 @@ mod tests {
         };
         let rows: Vec<Key> = Section::Controls.settings().map(|s| s.key).collect();
         let states = [Key::SaveStateKey, Key::LoadStateKey, Key::StateSlotPreviousKey, Key::StateSlotNextKey];
+        let pad = [
+            Key::StateButton,
+            Key::SaveStateButton,
+            Key::LoadStateButton,
+            Key::StateSlotPreviousButton,
+            Key::StateSlotNextButton,
+        ];
         let rewind = [Key::Rewind, Key::RewindSeconds, Key::RewindBudget, Key::RewindKey, Key::RewindButton];
-        assert!(
-            rows.ends_with(&[&[Mode, Speed, FfKey, Button][..], &states, &[Key::StateButton], &rewind].concat()),
-            "{rows:?}"
-        );
-        for k in [Mode, Speed, Button] {
-            assert!(steps(Target::Setting(k)) && !is_key(k), "{k:?} steps by Left and Right");
+        assert!(rows.ends_with(&[&[Mode, Speed, FfKey, Button][..], &states, &pad, &rewind].concat()), "{rows:?}");
+        for k in [Mode, Speed] {
+            assert!(steps(Target::Setting(k)) && !is_binding(k), "{k:?} steps by Left and Right");
         }
-        assert!(is_key(FfKey) && !steps(Target::Setting(FfKey)), "a key is pressed, not stepped");
+        for k in [FfKey, Button, Key::RewindKey, Key::RewindButton].into_iter().chain(states).chain(pad) {
+            assert!(is_binding(k) && !steps(Target::Setting(k)), "{k:?} is pressed, not stepped");
+        }
+        assert!(is_button(Button) && is_button(Key::RewindButton) && pad.iter().all(|&k| is_button(k)));
         let dir = std::env::current_exe().unwrap().with_file_name("piney-launcher-fast-forward-test");
         let _ = std::fs::remove_dir_all(&dir);
         let mut o = crate::options::Options::load(dir.join("settings.toml"));
         let shown = |o: &crate::options::Options, k: Key| k.setting().show(o.get(k));
         assert_eq!([Mode, Speed, FfKey, Button].map(|k| shown(&o, k)), ["Hold", "3x", "Space", "R3"], "the defaults");
         assert_eq!(states.map(|k| shown(&o, k)), ["F5", "F8", "F6", "F7"], "the save states' keys");
-        assert_eq!(shown(&o, Key::StateButton), "L3");
-        assert!(states.iter().all(|&k| is_key(k)) && steps(Target::Setting(Key::StateButton)));
+        assert_eq!(pad.map(|k| shown(&o, k)), ["L3", "R1", "L1", "Left", "Right"], "and buttons, as before");
         assert_eq!(rewind.map(|k| shown(&o, k)), ["On", "1 min", "256 MB", "R", "L2"], "the rewind's");
-        assert!(is_key(Key::RewindKey) && [0, 1, 2, 4].map(|i| steps(Target::Setting(rewind[i]))) == [true; 4]);
         // Right, Right on the speed: 4x, then Max; a third stays at Max.
         for want in ["4x", "Max", "Max"] {
             o.change(Speed, Some(true)).unwrap();
@@ -814,20 +880,54 @@ mod tests {
         }
         o.change(Speed, Some(false)).unwrap();
         assert_eq!(shown(&o, Speed), "4x");
-        // A on the mode: Toggle; Left on the button: L3, then None.
+        // A on the mode: Toggle; the button cleared.
         o.change(Mode, None).unwrap();
-        o.change(Button, Some(false)).unwrap();
-        assert_eq!(shown(&o, Button), "L3");
-        o.change(Button, Some(false)).unwrap();
+        o.bind(Button, Value::Button(None)).unwrap();
+        assert_eq!(shown(&o, Button), "Not set");
         // A on the key row waits; Enter pressed is put there, Cross's.
         let (enter, space) = (Keycap::parse("enter").flatten(), Keycap::parse("space").flatten());
-        assert_eq!(o.bind(FfKey, enter).unwrap(), Some((Key::KeyCross, space)));
+        assert_eq!(o.bind(FfKey, Value::Key(enter)).unwrap(), Some((Key::KeyCross, Value::Key(space))));
         let back = crate::options::Options::load(dir.join("settings.toml"));
         assert_eq!(
             [Mode, Speed, FfKey, Button, Key::KeyCross].map(|k| back.get(k)),
-            [Value::Int(1), Value::Int(4), Value::Key(enter), Value::Int(0), Value::Key(space)]
+            [Value::Int(1), Value::Int(4), Value::Key(enter), Value::Button(None), Value::Key(space)]
         );
         assert!(!back.is_default(Section::Controls));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A button row bound with the pad alone, as the window does it: A on
+    /// the row (Cross, its press counted) starts the wait; Cross still held
+    /// is no press; the next button pressed is bound, and one already on
+    /// another of the pad rows swaps. A key row or no wait takes no button.
+    #[test]
+    fn a_button_bound_by_the_pad() {
+        let mut presses = crate::nav::Presses::default();
+        let cross = Buttons::CROSS;
+        assert_eq!(presses.feed(cross, cross), cross, "A on the row: a press, which starts the wait");
+        let waiting = Some(Key::SaveStateButton);
+        let still = presses.feed(cross, Buttons::NONE);
+        assert_eq!(pad_binding(waiting, still), None, "Cross still held from the A");
+        let r2 = presses.feed(cross | Buttons::R2, Buttons::NONE);
+        assert_eq!(pad_binding(waiting, r2), Some((Key::SaveStateButton, PadButton::R2)));
+        // A tap between two polls counts; so does Cross pressed again.
+        assert_eq!(presses.feed(Buttons::NONE, Buttons::L1), Buttons::L1);
+        assert_eq!(
+            pad_binding(waiting, presses.feed(cross, Buttons::NONE)),
+            Some((Key::SaveStateButton, PadButton::Cross))
+        );
+        assert_eq!(pad_binding(Some(Key::SaveStateKey), Buttons::R1), None, "a key row waits for a key");
+        assert_eq!(pad_binding(None, Buttons::R1), None);
+        // Bound: L3, the hold button's, swaps; the file has both by name.
+        let dir = std::env::current_exe().unwrap().with_file_name("piney-launcher-pad-binding-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut o = crate::options::Options::load(dir.join("settings.toml"));
+        let (l3, r1) = (Value::Button(Some(PadButton::L3)), Value::Button(Some(PadButton::R1)));
+        assert_eq!(o.bind(Key::SaveStateButton, l3).unwrap(), Some((Key::StateButton, r1)));
+        assert_eq!(o.bind(Key::SaveStateButton, l3).unwrap(), None, "pressed again: kept");
+        let back = crate::options::Options::load(dir.join("settings.toml"));
+        assert_eq!([Key::StateButton, Key::SaveStateButton].map(|k| back.get(k)), [r1, l3]);
+        assert!(back.file.takes_from_game(Key::StateButton), "R1 held lets the pad go: the game loses it");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -3,12 +3,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use piney_audio::{Audio, AudioState};
+use piney_controls::PadButton;
+use piney_controls::keyboard::Named::{F5, F6, F7, F8};
 use piney_data::archive::Archive;
 use piney_data::volume::Volume;
 use piney_input::{Buttons, Raw};
 
 use super::*;
 use crate::mode::Event;
+use crate::settings::Value;
 
 /// Infection's check image and its archive, or None (the test skips).
 pub(crate) fn disc() -> Option<(PathBuf, Arc<Archive>)> {
@@ -571,13 +574,14 @@ fn a_state_costs() {
     }
 }
 
-/// The controls as the window reads them: the button held makes R1 a
-/// save, L1 a load, Left and Right the slot, on the press only, and the
+/// The controls as the window reads them: the hold button held makes R1
+/// a save, L1 a load, Left and Right the slot, on the press only, and the
 /// game's pad let go meanwhile; without it R1 is the game's. The keys act
 /// alone, and nothing fires for what was held when the run began.
 #[test]
 fn the_controls_are_the_ports() {
-    let mut c = Controls::new(Config { save: None, load: None, previous: None, next: None, button: Buttons::L3 });
+    let mut c = Controls::new(Config::of(&Settings::default()));
+    assert_eq!(c.config.keys(), [F5, F8, F6, F7].map(|n| Some(Keycap::Named(n))));
     let pad = |b: Buttons| Raw { buttons: b, lx: 0, ly: 255, ..Raw::default() };
     let mut see = |keys: Keys, b: Buttons| {
         let mut raw = pad(b);
@@ -601,6 +605,195 @@ fn the_controls_are_the_ports() {
     assert_eq!(see([true, true, false, false], Buttons::NONE).0, Some(Action::Save), "the load key still held");
     let (_, raw) = see(none, Buttons::L3);
     assert_eq!(raw.buttons, Buttons::NONE, "the button itself is never the game's");
+}
+
+/// Rebound from the settings, every pad part: Select held makes Triangle
+/// a save, Square a load, Up and Down the slot; the old buttons are the
+/// game's, and the pad is let go while Select is held, as L3 let it go.
+#[test]
+fn rebound_buttons_act() {
+    let s = Settings::read(
+        "state_button = \"select\"\nsave_state_button = \"triangle\"\nload_state_button = \"square\"\n\
+         state_slot_previous_button = \"up\"\nstate_slot_next_button = \"down\"\n",
+    );
+    let mut c = Controls::new(Config::of(&s));
+    let pad = |b: Buttons| Raw { buttons: b, lx: 0, ly: 255, ..Raw::default() };
+    let mut see = |b: Buttons| {
+        let mut raw = pad(b);
+        (c.see([false; 4], &mut raw), raw)
+    };
+    assert_eq!(see(Buttons::NONE).0, None);
+    let sel = Buttons::SELECT;
+    for (b, want) in [
+        (Buttons::TRIANGLE, Action::Save),
+        (Buttons::SQUARE, Action::Load),
+        (Buttons::UP, Action::Slot(false)),
+        (Buttons::DOWN, Action::Slot(true)),
+    ] {
+        assert_eq!(see(sel | b), (Some(want), Raw::default()), "{b:?} with Select: the pad let go");
+        assert_eq!(see(sel).0, None);
+    }
+    for b in [Buttons::R1, Buttons::L1, Buttons::LEFT, Buttons::RIGHT] {
+        assert_eq!(see(sel | b).0, None, "{b:?}: not the states' now");
+        assert_eq!(see(b), (None, pad(b)), "{b:?} alone: the game's");
+    }
+    assert_eq!(see(Buttons::L3), (None, pad(Buttons::L3)), "L3 is the game's again (it never reads it)");
+    assert_eq!(see(sel | Buttons::CROSS).1, Raw::default(), "Select never reaches the game");
+}
+
+/// No hold button: each state button the player set acts alone and is
+/// taken out of the game's pad, the rest of the pad going through; one
+/// left at its default is not used (R1, L1, Left, Right and L2 stay the
+/// game's), so a player who only clears the hold button loses nothing.
+#[test]
+fn no_hold_button_acts_alone() {
+    let cleared = Settings::read("state_button = \"none\"\n");
+    let c = Config::of(&cleared);
+    assert_eq!((c.hold, c.buttons, c.taken()), (None, [None; 4], Buttons::NONE));
+    assert_eq!(crate::rewind::Config::of(&cleared).button, None, "the rewind's L2 is the game's too");
+    for k in crate::settings::ALONE {
+        assert_eq!(k.setting().show(cleared.get(k)), "Not set", "{k:?}");
+        assert!(cleared.takes_from_game(k) == cleared.get(k).as_bool());
+    }
+    let mut c = Controls::new(c);
+    let mut raw = Raw { buttons: Buttons::R1 | Buttons::L1 | Buttons::LEFT, ..Raw::default() };
+    assert_eq!(c.see([false; 4], &mut raw), None);
+    assert_eq!(raw.buttons, Buttons::R1 | Buttons::L1 | Buttons::LEFT, "the game's pad untouched");
+    // Set by the player: R3 saves and L3 loads, alone; the console's
+    // numbers read too.
+    let mut s = cleared;
+    s.set(Key::SaveStateButton, Value::Button(Some(PadButton::R3)));
+    s.set(Key::LoadStateButton, crate::settings::console_value(Key::LoadStateButton.setting(), "l3").unwrap());
+    s.set(Key::RewindButton, crate::settings::console_value(Key::RewindButton.setting(), "2").unwrap());
+    let mut c = Controls::new(Config::of(&s));
+    assert_eq!(c.config.taken(), Buttons::R3 | Buttons::L3);
+    let rewind = crate::rewind::Config::of(&s);
+    assert_eq!((rewind.button, rewind.taken(None)), (Some(PadButton::R2), Buttons::R2));
+    let pad = |b: Buttons| Raw { buttons: b, lx: 30, ..Raw::default() };
+    let mut see = |b: Buttons| {
+        let mut raw = pad(b);
+        (c.see([false; 4], &mut raw), raw)
+    };
+    assert_eq!(see(Buttons::NONE).0, None);
+    assert_eq!(see(Buttons::R3 | Buttons::CROSS), (Some(Action::Save), pad(Buttons::CROSS)), "the pad goes on");
+    assert_eq!(see(Buttons::R3).0, None, "still held");
+    assert_eq!(see(Buttons::L3).0, Some(Action::Load));
+    assert_eq!(see(Buttons::R1 | Buttons::LEFT), (None, pad(Buttons::R1 | Buttons::LEFT)));
+    assert!(rewind.held(false, &pad(Buttons::R2), None));
+    assert!(s.takes_from_game(Key::SaveStateButton) && !s.takes_from_game(Key::StateSlotNextButton));
+}
+
+/// A settings.toml written before the pad's buttons were rows loads to
+/// what it did: no lines, the defaults (L3 held with R1, L1, Left, Right,
+/// L2); the old numbers for L3 or R3 and L2 or R2; and the old "none" (0),
+/// which turned the pad's states and rewind off, still has the game keep
+/// every button, a rewind button written as a number included.
+#[test]
+fn old_settings_load_the_same() {
+    let defaults = Config::of(&Settings::default());
+    let b = Some;
+    assert_eq!(defaults.hold, b(PadButton::L3));
+    assert_eq!(defaults.buttons, [b(PadButton::R1), b(PadButton::L1), b(PadButton::Left), b(PadButton::Right)]);
+    assert_eq!(crate::rewind::Config::of(&Settings::default()).button, b(PadButton::L2));
+    let old = Settings::read("state_button = 512\nrewind_button = 1\nfast_forward_button = 1024\n");
+    assert_eq!(Config::of(&old), defaults);
+    assert_eq!(crate::rewind::Config::of(&old), crate::rewind::Config::of(&Settings::default()));
+    assert_eq!(crate::fast::Config::of(&old), crate::fast::Config::of(&Settings::default()));
+    let r3 = Settings::read("state_button = 1024\nrewind_button = 2\n");
+    assert_eq!((Config::of(&r3).hold, crate::rewind::Config::of(&r3).button), (b(PadButton::R3), b(PadButton::R2)));
+    for text in ["state_button = 0\n", "state_button = 0\nrewind_button = 2\n", "rewind_button = 1\nstate_button = 0\n"]
+    {
+        let s = Settings::read(text);
+        let (c, rewind) = (Config::of(&s), crate::rewind::Config::of(&s));
+        assert_eq!((c.hold, c.buttons, c.taken()), (None, [None; 4], Buttons::NONE), "{text}");
+        assert_eq!((rewind.button, rewind.taken(None)), (None, Buttons::NONE), "{text}");
+    }
+    // The new way of writing it: by name, as the page and the file do.
+    let mut s = Settings::default();
+    s.set(Key::StateButton, Value::Button(None));
+    s.set(Key::RewindButton, Value::Button(b(PadButton::L2)));
+    let line = |k: Key| format!("{} = {}\n", k.setting().name, k.setting().write(s.get(k)));
+    let text = line(Key::StateButton) + &line(Key::RewindButton);
+    assert!(text.contains("state_button = \"none\"") && text.contains("rewind_button = \"l2\""), "{text}");
+    assert_eq!(crate::rewind::Config::of(&Settings::read(&text)).button, b(PadButton::L2), "given by name: alone");
+}
+
+/// Rebound pad controls as the window reads them record a pad log that
+/// replays as the same run: each action a `state_save` or `state_load`
+/// line between the frames it fell between, and the pad the game got,
+/// none of the states' buttons in it. Held (Select, Triangle saves, Square
+/// loads; the pad let go meanwhile) and alone (R3 saves, L3 loads). The
+/// load at frame 400 with the pads from 150 on plays frames 150 on again.
+#[test]
+fn rebound_controls_replay() {
+    use crate::padlog::{self, Record, Step};
+    let Some((iso, archive)) = disc() else { return };
+    let dir = state_dir().join(format!("rebound-{}", std::process::id()));
+    let held = "state_button = \"select\"\nsave_state_button = \"triangle\"\nload_state_button = \"square\"\n";
+    let alone = "state_button = \"none\"\nsave_state_button = \"r3\"\nload_state_button = \"l3\"\n";
+    let schemes = [
+        ("held", held, Buttons::SELECT, Buttons::TRIANGLE, Buttons::SQUARE),
+        ("alone", alone, Buttons::NONE, Buttons::R3, Buttons::L3),
+    ];
+    for (name, text, hold, save, load) in schemes {
+        let mut controls = Controls::new(Config::of(&Settings::read(text)));
+        let player = |f: u64| {
+            let mut raw = walker(if f >= 400 { f - 250 } else { f });
+            match f {
+                150..=152 => raw.buttons |= hold | save,
+                400..=402 => raw.buttons |= hold | load,
+                _ => {}
+            }
+            raw
+        };
+        let mut run = Run::new(mode(&iso, &archive, "world", false), None);
+        let mut record = Record::new(None);
+        let log = dir.join(format!("{name}.log"));
+        record.start(&log, "rebound controls test").unwrap();
+        let (mut slot, mut prints) = (None, Vec::new());
+        for f in 0..600 {
+            let mut raw = player(f);
+            match controls.see([false; 4], &mut raw) {
+                Some(Action::Save) => {
+                    slot = Some(run.snapshot());
+                    record.console("state_save 0");
+                }
+                Some(Action::Load) => {
+                    run.restore(slot.clone().unwrap());
+                    record.console("state_load 0");
+                }
+                other => assert_eq!(other, None, "{name}: frame {f}"),
+            }
+            assert!(!raw.buttons.intersects(hold | save | load), "{name}: frame {f}: a state button reached the game");
+            if !hold.is_empty() && (150..=152).contains(&f) {
+                assert_eq!(raw, Raw { analog: raw.analog, ..Raw::default() }, "{name}: the pad let go");
+            }
+            record.pad(&raw, || format!("{f} | {} |", crate::pad_bytes(&raw)));
+            prints.push(run.frame(&raw).0);
+        }
+        record.stop();
+        assert_eq!(prints[400..], prints[150..350], "{name}: the load put the game back as saved");
+        let steps = padlog::read(log.to_str().unwrap()).unwrap();
+        let lines: Vec<&str> = steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::Console(l) => Some(l.as_str()),
+                Step::Pad(_) => None,
+            })
+            .collect();
+        assert_eq!(lines, ["state_save 0", "state_load 0"], "{name}");
+        let mut replay = Run::new(mode(&iso, &archive, "world", false), None);
+        let (mut slot, mut again) = (None, Vec::new());
+        for step in steps {
+            match step {
+                Step::Console(l) if l == "state_save 0" => slot = Some(replay.snapshot()),
+                Step::Console(_) => replay.restore(slot.clone().unwrap()),
+                Step::Pad(raw) => again.push(replay.frame(&raw).0),
+            }
+        }
+        assert_eq!(again, prints, "{name}: the replay is the run");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// What a replay of play costs, the route a state on disk could take

@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use piney_audio::Audio;
+use piney_controls::PadButton;
 use piney_data::archive::Archive;
 use piney_data::volume::Volume;
 use zstd::zstd_safe::{CCtx, CParameter, DCtx, DParameter};
@@ -341,21 +342,35 @@ fn resident() -> Option<u64> {
     Some(statm.split_whitespace().nth(1)?.parse::<u64>().ok()? * 4096)
 }
 
-/// The controls: the key alone, or the button with the save state button
-/// (L3 and L2 by default), never either half alone; nothing while off.
+/// The controls: the key alone, or the button with the hold button (L3
+/// and L2 by default), never either half alone; rebound, the buttons
+/// chosen; with no hold button the button alone, taken from the game's
+/// pad; nothing while off, and then the game keeps the button.
 #[test]
 fn the_controls_are_the_ports() {
     let c = defaults();
-    assert_eq!((c.key, c.button), (Keycap::parse("r").flatten(), Buttons::L2));
+    assert_eq!((c.key, c.button), (Keycap::parse("r").flatten(), Some(PadButton::L2)));
     let raw = |b: Buttons| Raw { buttons: b, ..Raw::default() };
-    let l3 = Buttons::L3;
+    let l3 = Some(PadButton::L3);
     assert!(c.held(true, &raw(Buttons::NONE), l3));
-    assert!(c.held(false, &raw(l3 | Buttons::L2 | Buttons::CROSS), l3));
+    assert!(c.held(false, &raw(Buttons::L3 | Buttons::L2 | Buttons::CROSS), l3));
     assert!(!c.held(false, &raw(Buttons::L2), l3), "L2 alone is the game's");
-    assert!(!c.held(false, &raw(l3), l3), "the state button alone");
-    assert!(!c.held(false, &raw(l3 | Buttons::L2), Buttons::NONE), "no state button, no pad rewind");
+    assert!(!c.held(false, &raw(Buttons::L3), l3), "the hold button alone");
+    assert_eq!(c.taken(l3), Buttons::NONE, "with a hold button, the hold lets the pad go");
+    // Rebound: Select, held with R1 as the hold button.
+    let select = Config { button: Some(PadButton::Select), ..c };
+    let r1 = Some(PadButton::R1);
+    assert!(select.held(false, &raw(Buttons::R1 | Buttons::SELECT), r1));
+    assert!(!select.held(false, &raw(Buttons::L3 | Buttons::L2), r1), "the old buttons do nothing");
+    assert!(!select.held(false, &raw(Buttons::SELECT), r1));
+    // No hold button: the button alone, which the game no longer gets.
+    assert!(c.held(false, &raw(Buttons::L2), None));
+    assert_eq!(c.taken(None), Buttons::L2);
+    let unset = Config { button: None, ..c };
+    assert!(!unset.held(false, &raw(Buttons::L3 | Buttons::L2), l3) && unset.taken(None) == Buttons::NONE);
     let off = Config { on: false, ..c };
-    assert!(!off.held(true, &raw(l3 | Buttons::L2), l3));
+    assert!(!off.held(true, &raw(Buttons::L3 | Buttons::L2), l3));
+    assert_eq!(off.taken(None), Buttons::NONE, "off, the game keeps it");
     // The speed: twice, four times after three seconds held, eight after six.
     assert_eq!([0, 179, 180, 359, 360, 5000].map(|h| speed(h, 1)), [2, 2, 4, 4, 8, 8]);
     assert_eq!(speed(90, 2), 4, "three seconds of a 30-a-second scene");

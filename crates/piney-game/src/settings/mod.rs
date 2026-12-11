@@ -38,6 +38,15 @@ fn entry(line: &str) -> Option<(&str, &str)> {
     Some((name.trim(), value.trim()))
 }
 
+/// The pad buttons the state hold button holds: with none, each acts alone.
+pub const ALONE: [Key; 5] = [
+    Key::SaveStateButton,
+    Key::LoadStateButton,
+    Key::StateSlotPreviousButton,
+    Key::StateSlotNextButton,
+    Key::RewindButton,
+];
+
 /// The settings given (by the file, a flag or a page); the rest take their
 /// defaults.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -70,12 +79,22 @@ impl Settings {
     /// read (a line it cannot is left out, as are names it does not know).
     pub fn read(text: &str) -> Settings {
         let mut s = Settings::default();
+        let mut numbered_rewind = false;
         for (name, value) in text.lines().filter_map(entry) {
             if let Some(setting) = TABLE.iter().find(|s| s.name == name)
                 && let Some(v) = setting.parse(value)
             {
                 s.given[setting.key as usize] = Some(v);
+                if setting.key == Key::RewindButton {
+                    numbered_rewind = value.parse::<u32>().is_ok();
+                }
             }
+        }
+        // A rewind button written as a number is from before the buttons
+        // acted alone: it only ever worked with the hold button, so with
+        // none it is not the player's choice to take it from the game.
+        if numbered_rewind && s.given[Key::StateButton as usize] == Some(Value::Button(None)) {
+            s.clear(Key::RewindButton);
         }
         s
     }
@@ -100,15 +119,33 @@ impl Settings {
             Some(v) if deck => v,
             _ => s.default,
         };
-        // A key the player gave another row stays theirs: a default key
-        // row on the same key has none (the defaults moved under some
-        // players' own lines: Enter was Start's, Tab nobody's).
-        let taken = || {
-            TABLE
-                .iter()
-                .any(|o| o.key != key && matches!(o.kind, Kind::Key) && self.given[o.key as usize] == Some(default))
-        };
-        if matches!(s.kind, Kind::Key) && default != Value::Key(None) && taken() { Value::Key(None) } else { default }
+        // A key or button the player gave another row stays theirs: a
+        // default row of its kind on the same one has none (the defaults
+        // moved under some players' own lines: Enter was Start's, Tab
+        // nobody's).
+        let taken =
+            || TABLE.iter().any(|o| o.key != key && o.kind == s.kind && self.given[o.key as usize] == Some(default));
+        // With no hold button the state and rewind buttons act alone, taken
+        // from the game: only those the player gave, never a default.
+        let alone = || ALONE.contains(&key) && self.value(Key::StateButton, deck) == Value::Button(None);
+        match default {
+            Value::Key(Some(_)) if taken() => Value::Key(None),
+            Value::Button(Some(_)) if taken() || alone() => Value::Button(None),
+            _ => default,
+        }
+    }
+
+    /// Whether the pad row `key`'s button is taken from the game's pad:
+    /// fast-forward's and the hold button always, the state and rewind
+    /// buttons when they act alone (no hold button; the rewind's while on).
+    pub fn takes_from_game(&self, key: Key) -> bool {
+        let alone = self.get(Key::StateButton) == Value::Button(None);
+        self.get(key).as_button().is_some()
+            && match key {
+                Key::FastForwardButton | Key::StateButton => true,
+                Key::RewindButton => alone && self.get(Key::Rewind).as_bool(),
+                k => alone && ALONE.contains(&k),
+            }
     }
 
     pub fn is_given(&self, key: Key) -> bool {
@@ -307,6 +344,7 @@ pub fn console_value(s: &Setting, arg: &str) -> Result<Value, String> {
         Kind::Int { .. } | Kind::Volume => arg.parse::<i32>().ok().map(Value::Int),
         Kind::Float { .. } => arg.parse::<f64>().ok().map(Value::Float),
         Kind::Key => Keycap::parse(arg).map(Value::Key),
+        Kind::Button => values::button(arg).map(Value::Button),
     };
     raw.filter(|&v| s.in_range(v)).map(|v| s.fit(v)).ok_or_else(|| format!("{} {}", s.name, cli::range(s)))
 }

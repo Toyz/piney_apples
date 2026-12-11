@@ -2,9 +2,10 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use piney_controls::PadButton;
 use piney_data::archive::Archive;
 use piney_data::volume::Volume;
-use piney_input::Pad;
+use piney_input::{Buttons, Pad};
 
 use super::*;
 use crate::catch_up::CatchUp;
@@ -52,7 +53,7 @@ fn the_frames_a_redraw_runs() {
 /// button never reaches the game, the other buttons do.
 #[test]
 fn hold_toggle_and_the_button_taken() {
-    let config = Config { how: How::Hold, speed: Speed::Times(3), key: None, button: Buttons::R3 };
+    let config = Config { how: How::Hold, speed: Speed::Times(3), key: None, button: Some(PadButton::R3) };
     let mut f = FastForward::new(config);
     let mut raw = Raw { buttons: Buttons::R3 | Buttons::CROSS, ..Raw::default() };
     f.see(false, &mut raw);
@@ -72,7 +73,7 @@ fn hold_toggle_and_the_button_taken() {
         .collect();
     assert_eq!(on, [true, true, true, true, false, false, true]);
     // No button chosen: R3 is the game's.
-    let mut f = FastForward::new(Config { button: Buttons::NONE, ..config });
+    let mut f = FastForward::new(Config { button: None, ..config });
     let mut raw = Raw { buttons: Buttons::R3, ..Raw::default() };
     f.see(false, &mut raw);
     assert_eq!((f.speed(), raw.buttons), (None, Buttons::R3));
@@ -85,14 +86,15 @@ fn the_defaults() {
     assert_eq!(c.how, How::Hold);
     assert_eq!(c.speed, Speed::Times(3));
     assert_eq!(c.key, Keycap::parse("space").flatten());
-    assert_eq!(c.button, Buttons::R3);
+    assert_eq!(c.button, Some(PadButton::R3));
     let c = Config::of(&Settings::read(
         "fast_forward_mode = 1\nfast_forward_speed = 0\nfast_forward_key = \"f\"\nfast_forward_button = 0\n",
     ));
-    assert_eq!(
-        (c.how, c.speed, c.key, c.button),
-        (How::Toggle, Speed::Max, Keycap::parse("f").flatten(), Buttons::NONE)
-    );
+    assert_eq!((c.how, c.speed, c.key, c.button), (How::Toggle, Speed::Max, Keycap::parse("f").flatten(), None));
+    // The button as the file had it before buttons were named (L3's bit),
+    // and by name: any of the pad's.
+    assert_eq!(Config::of(&Settings::read("fast_forward_button = 512\n")).button, Some(PadButton::L3));
+    assert_eq!(Config::of(&Settings::read("fast_forward_button = \"select\"\n")).button, Some(PadButton::Select));
     // Space given to Cross: fast-forward's default key gives way.
     assert_eq!(Config::of(&Settings::read("key_cross = \"space\"\n")).key, None);
 }
@@ -235,7 +237,7 @@ impl Run {
 fn fast_forward_is_the_same_game() {
     let Some((iso, archive)) = disc() else { return };
     const FRAMES: u32 = 360;
-    let off = FastForward::new(Config { how: How::Hold, speed: Speed::Times(3), key: None, button: Buttons::NONE });
+    let off = FastForward::new(Config { how: How::Hold, speed: Speed::Times(3), key: None, button: None });
     let mut normal = Run::new(&iso, &archive, off);
     let mut plain = |f| {
         let mut raw = player(f);
@@ -260,7 +262,8 @@ fn fast_forward_is_the_same_game() {
     ];
     for (name, redraws) in runs {
         assert_eq!(redraws.iter().sum::<u32>(), FRAMES, "{name}");
-        let held = FastForward::new(Config { how: How::Hold, speed: Speed::Times(3), key: None, button: Buttons::R3 });
+        let held =
+            FastForward::new(Config { how: How::Hold, speed: Speed::Times(3), key: None, button: Some(PadButton::R3) });
         let mut fast = Run::new(&iso, &archive, held);
         let mut shown = 0;
         for k in redraws {
@@ -298,7 +301,8 @@ fn a_fast_recording_replays_without_it() {
     let Some((iso, archive)) = disc() else { return };
     let dir = std::env::temp_dir().join(format!("piney-ff-padlog-{}", std::process::id()));
     for (name, redraws) in [("3x", vec![3u32; 120]), ("max", uneven(360))] {
-        let held = FastForward::new(Config { how: How::Hold, speed: Speed::Times(3), key: None, button: Buttons::R3 });
+        let held =
+            FastForward::new(Config { how: How::Hold, speed: Speed::Times(3), key: None, button: Some(PadButton::R3) });
         let mut fast = Run::new(&iso, &archive, held);
         let log = dir.join(format!("{name}.log"));
         fast.record.start(&log, "fast-forward test").unwrap();
@@ -313,7 +317,7 @@ fn a_fast_recording_replays_without_it() {
             steps.iter().all(|s| matches!(s, padlog::Step::Pad(r) if !r.buttons.intersects(Buttons::R3))),
             "{name}: fast-forward's button is not in the log"
         );
-        let off = FastForward::new(Config { how: How::Hold, speed: Speed::Times(3), key: None, button: Buttons::NONE });
+        let off = FastForward::new(Config { how: How::Hold, speed: Speed::Times(3), key: None, button: None });
         let mut replay = Run::new(&iso, &archive, off);
         let mut from_log = |_| match steps.pop_front() {
             Some(padlog::Step::Pad(r)) => r,

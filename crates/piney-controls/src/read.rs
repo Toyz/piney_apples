@@ -7,6 +7,7 @@ use piney_input::{Buttons, Raw};
 
 use crate::keyboard::Keyboard;
 use crate::mouse::MouseCamera;
+use crate::pad_button::PadButton;
 use crate::pads::Pads;
 use crate::tuning::{Tuning, key_push};
 
@@ -54,27 +55,9 @@ fn combine(keyboard: &Keyboard, pad: Option<Raw>, mouse: Option<(u8, u8)>, tunin
 
 /// Buttons by name, for scripted presses: `cross`, `circle`, `square`,
 /// `triangle`, `up`, `down`, `left`, `right`, `start`, `select`, `l1`,
-/// `r1`, `l2`, `r2`, `l3`, `r3`.
+/// `r1`, `l2`, `r2`, `l3`, `r3` ([`PadButton::parse`]).
 pub fn button(name: &str) -> Option<Buttons> {
-    Some(match name {
-        "cross" | "x" => Buttons::CROSS,
-        "circle" | "o" => Buttons::CIRCLE,
-        "square" => Buttons::SQUARE,
-        "triangle" => Buttons::TRIANGLE,
-        "up" => Buttons::UP,
-        "down" => Buttons::DOWN,
-        "left" => Buttons::LEFT,
-        "right" => Buttons::RIGHT,
-        "start" => Buttons::START,
-        "select" => Buttons::SELECT,
-        "l1" => Buttons::L1,
-        "r1" => Buttons::R1,
-        "l2" => Buttons::L2,
-        "r2" => Buttons::R2,
-        "l3" => Buttons::L3,
-        "r3" => Buttons::R3,
-        _ => return None,
-    })
+    PadButton::parse(name).map(PadButton::bits)
 }
 
 #[cfg(test)]

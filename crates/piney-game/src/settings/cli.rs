@@ -57,6 +57,7 @@ pub fn hint(s: &Setting) -> String {
     match s.kind {
         Kind::Switch => "on|off".into(),
         Kind::Key => "KEY".into(),
+        Kind::Button => "BUTTON".into(),
         _ => s
             .flags
             .iter()
@@ -76,6 +77,10 @@ pub fn range(s: &Setting) -> String {
         Kind::Float { min, max, .. } => format!("N, N from {min} to {max}"),
         Kind::Volume => format!("N, N from 0 to {VOLUME_MAX}"),
         Kind::Key => "a letter, a digit, a mark's word (minus, slash...), enter, space, up, shift..., or none".into(),
+        Kind::Button => {
+            let names: Vec<&str> = piney_controls::PadButton::ALL.iter().map(|b| b.name()).collect();
+            format!("{}, or none", names.join(", "))
+        }
         Kind::Choice { picks, other: Other::Number(_) } => {
             let first = picks.first().map(|p| (s.write(p.value), p.label.to_ascii_lowercase()));
             match first {
