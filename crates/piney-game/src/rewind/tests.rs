@@ -579,3 +579,19 @@ fn a_ring_costs() {
         );
     }
 }
+
+/// The mark at a window's size: a band with the box at its right, its text
+/// in the console's font, nothing at its left.
+#[test]
+fn the_mark_is_drawn() {
+    let Some((iso, archive)) = st::disc() else { return };
+    let fonts = crate::console_fonts(&iso, &archive).expect("the console's font");
+    for (w, h) in [(960, 720), (1920, 1440)] {
+        let o = mark(&fonts, w, h, 2).expect("a mark");
+        assert_eq!(o.width, w);
+        let lit: Vec<u32> =
+            (0..w).filter(|&x| (0..o.height).any(|y| o.rgba[((y * w + x) * 4 + 3) as usize] > 0)).collect();
+        let (first, last) = (lit[0], lit[lit.len() - 1]);
+        assert!(first > w * 3 / 4 && last < w && last > w - 40, "{w}x{h}: the box spans {first} to {last}");
+    }
+}
