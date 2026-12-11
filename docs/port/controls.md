@@ -2,8 +2,8 @@
 title: piney-controls, the host's controls as the PS2 pad
 status: partial
 volumes: all
-covers: crates/piney-controls (pads: Pads, the HID descriptor parser and layout, the HID reader, the XInput reader, the mapping lines, the guard, the merge, the PS2 bytes; keyboard: Keycap, Bindings, Keyboard, winit's events; read, button, Rumble; tuning; mouse), piney_game::settings::tuning, piney_game::settings::keys, piney_launcher::nav::Pads, piney_game::fast (fast-forward), piney_audio::Pace
-worklog: 630, 631, 632, 633, 635, 636, 638, 644
+covers: crates/piney-controls (pads: Pads, the HID descriptor parser and layout, the HID reader, the XInput reader, the mapping lines, the guard, the merge, the PS2 bytes; keyboard: Keycap, Bindings; PadButton (the port's pad rows' buttons, by name), Keyboard, winit's events; read, button, Rumble; tuning; mouse), piney_game::settings::tuning, piney_game::settings::keys, piney_launcher::nav::Pads, piney_game::fast (fast-forward), piney_audio::Pace
+worklog: 630, 631, 632, 633, 635, 636, 638, 644, 654
 ---
 
 # piney-controls, the host's controls as the PS2 pad
@@ -320,11 +320,13 @@ decode N to a picture and their sound comes N times as fast; their own
 skip is unchanged.
 
 **The controls**: a keyboard key (`fast_forward_key`, Space) and a pad
-button (`fast_forward_button`, R3; L3 or none on the page), held
+button (`fast_forward_button`, R3; any button or none on the page, a
+`Kind::Button` row as the save states' are), held
 (`fast_forward_mode` 0) or pressed to switch on and off (1). Tab, a
 common fast-forward key, is Start here (worklog 636). The game never reads L3 or R3 (no part of
 the port tests either bit); the button chosen is taken out of the pad the
-game and the pad log see all the same, so the game cannot tell. On the
+game and the pad log see all the same, so the game cannot tell (another
+button chosen, the game no longer gets it). On the
 keyboard R3 is also V, so V fast-forwards too while R3 is the button.
 The key is one of the Kind::Key rows: binding it on the page swaps with a
 pad button's key, and a player's own key on Space leaves its default
@@ -347,19 +349,57 @@ toggle and the button taken; the settings' defaults; the sound's pace.
 ## Save state controls
 
 Not the game's either: F5 saves a state, F8 loads it, F6 and F7 choose
-the slot, and a pad button (`state_button`, L3; R3 or none) held makes
-R1 save, L1 load and Left and Right choose the slot. They are read where
-fast-forward's are (`states::Controls::see`, after `FastForward::see`):
-the button is taken out of the pad, and while it is held the whole pad
-is let go before the game and the pad log see it. F2 to F10 and F12 are
-bindable keys now (`Named::F2` ..); F1 and F11 stay the window's.
+the slot. On the pad a hold button (`state_button`, L3) held makes four
+buttons act: `save_state_button` (R1) saves, `load_state_button` (L1)
+loads, `state_slot_previous_button` and `state_slot_next_button` (Left
+and Right) choose the slot. They are read where fast-forward's are
+(`states::Controls::see`, after `FastForward::see`): the hold button is
+taken out of the pad, and while it is held the whole pad is let go before
+the game and the pad log see it, so the four can be any of the pad's
+buttons without the game seeing them. F2 to F10 and F12 are bindable keys
+(`Named::F2` ..); F1 and F11 stay the window's.
 [save-states.md](save-states.md) has the states themselves.
 
-**The rewind** (`rewind_key`, R; `rewind_button`, L2, R2 or none) is
-read there too, before the state button lets the pad go: the key held,
-or the button held with the state button (L3 and L2 by default; neither
-alone). While it is held the game does not run, so it sees no pad and
-the pad log gets no frame. [rewind.md](rewind.md) has the rest.
+**Any button.** Every pad row of the port's own (fast-forward's, the hold
+button, the four, the rewind's) is a `Kind::Button` row holding one
+`piney_controls::PadButton` or none: any of the pad's sixteen buttons.
+The launcher's Controls page sets one by pressing it on the pad
+([launcher.md](launcher.md#settings)). A button already on another of
+these rows swaps with it, as a key does, so no button is on two of them
+(in a frame they would fight: fast-forward's is taken out first). A
+default whose button the player gave another of them has none
+(`Settings::value`), as a key's does. Choosing a button the game reads
+for fast-forward or the hold button takes it from the game: the player's
+choice, and the page says so. The defaults take nothing it reads (L3 and
+R3; no part of the port tests either bit).
+
+**No hold button.** With `state_button` none the four, and the rewind's
+button, act alone: each is taken out of the game's pad for good
+(`states::Config::taken`, `rewind::Config::taken`, the rewind's only
+while it is on) and acts on its press; the rest of the pad goes through
+and is never let go. A row still on its default is then none
+(`settings::ALONE`): R1, L1, Left, Right and L2 were chosen to go with
+the hold button, not to be taken from the game, so only a button the
+player set acts alone. Clearing the hold button changes nothing the game
+gets until one is set; the page then shows those rows as Not set.
+
+**The file.** A button is written by its name, quoted (`state_button =
+"l3"`, `rewind_button = "none"`). The numbers earlier versions wrote (0
+none, 1 L2, 2 R2, 512 L3, 1024 R3; any one of the pad's bits) still
+read. Their `state_button = 0` turned the pad's states and rewind off,
+and still does: the four are on their defaults, so none, and a
+`rewind_button` written as a number goes with it (it only ever worked
+with the hold button), so L2 or R2 stays the game's
+(`Settings::read`). The console takes a name, `none` or a number:
+`state_button none`, `save_state_button r3`.
+
+**The rewind** (`rewind_key`, R; `rewind_button`, L2) is read there
+too, before the hold button lets the pad go: the key held, or the button
+held with the hold button (L3 and L2 by default; neither alone), or alone
+when there is no hold button. While it is held the game does not run, so
+it sees no pad and the pad log gets no frame. [rewind.md](rewind.md) has
+the rest.
+
 With Infection's disc and tables (else they return early):
 `fast_forward_is_the_same_game` runs event 3's start in area 14's field
 for 360 frames at one a redraw and again at 2x, 3x, 4x and in Max's
@@ -373,6 +413,43 @@ Max's runs, replays the pad log at one a redraw and finds the same frames
 and last picture. piney-audio's `fast_sound_keeps_in_step_with_the_game`
 holds the engine after a fast stretch to a normal render of N times the
 samples, and the played samples to their means.
+
+## The Steam Deck
+
+Steam gives the game the Deck's controls as a gamepad, read as any
+other: A, B, X and Y are Cross, Circle, Square and Triangle by their
+places, L1 and R1 the bumpers, L2 and R2 the triggers, L3 and R3 the
+sticks pressed in. So by default on the Deck: hold the left stick pressed
+in (L3) and press R1 to save a state, L1 to load it, Left or Right on the
+D-pad to choose the slot, or L2 to rewind (held, with L3); hold the right
+stick pressed in (R3) to fast-forward.
+
+**The back grips** (L4, R4, L5, R5) are not part of that gamepad, and the
+game cannot read them. Steam Input can map each one, per game, to a
+keyboard key or to a gamepad button, in the game's controller settings
+in Steam. Two ways to use them:
+
+- **To keys** (the simplest): F5 (save), F8 (load) and R (rewind, held),
+  and on the fourth F6 or F7 (the slot) or Space (fast-forward, held).
+  The keys act alone, never reach the game, and are the defaults, so
+  nothing on the Controls page changes.
+- **To pad buttons**: a grip is one button, so the actions must act
+  alone. On the launcher's Controls page clear State hold button, then
+  set Save state button, Load state button and Rewind button to the
+  buttons the grips give. L3 and R3 are the ones the game never reads
+  (R3 is fast-forward's by default: the row that takes it swaps, so
+  fast-forward is left with none); any other is taken from the game
+  while it is bound.
+
+**Rebinding with the Deck alone** (Game Mode): the launcher's Settings,
+Controls; the D-pad moves, A chooses. A on a button row shows "Press a
+button", and the next button pressed is put there; while it waits every
+button counts (B too), and the one the row already has keeps it as it
+is. Right then A is Clear (no button; on State hold button, the others
+then act alone). A button already on another of these rows swaps with
+it. Each change is written to `settings.toml` at once. The key rows wait
+for a key from a keyboard; with the grips mapped to the default keys
+they need no change.
 
 ## The log
 

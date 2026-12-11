@@ -3,7 +3,7 @@ title: Rewind, recent play run back
 status: partial
 volumes: all
 covers: piney_game::rewind (Config, Ring, Back, Holding, speed, mark, EVERY), piney_data::keyed's Pool (write_pooled, read_pooled, Wire::Pool), piney_game::session::SessionView, piney_game::states::View, the rewind* settings rows, the console's rewind_to, states::Headless (stepped, live), the window's keep_rewind_state, rewind_frame, rewind_release and rewind_line
-worklog: 652
+worklog: 652, 654
 ---
 
 # Rewind, recent play run back
@@ -18,7 +18,7 @@ sound included. Keeping the states changes nothing of play.
 
 ## Using it
 
-| | keyboard | gamepad |
+| | keyboard | gamepad (by default) |
 | --- | --- | --- |
 | rewind (held) | R | L3 held, L2 |
 
@@ -40,15 +40,20 @@ save states' (all live, so the console changes them for the run):
 | Rewind reaches back | `rewind_seconds` | 15 s to 10 min, or any number | 60 |
 | Rewind memory | `rewind_memory` | 64 MB to 2 GB, or any number | 256 |
 | Rewind key | `rewind_key` | a key, or none | `r` |
-| Rewind button | `rewind_button` | 0 none, 1 L2, 2 R2 (held with the save state button) | 1 |
+| Rewind button | `rewind_button` | any of the pad's buttons, or none (held with the state hold button; alone without one) | `l2` |
 
 R is free: the game's keyboard table does not use it, and Backspace (a
 common rewind key elsewhere) is Select here. A key put on the row swaps
 with whatever had it, as the other key rows do. The pad needs two
-buttons because the game uses every one but L3 and R3, and those two are
-fast-forward's and the save states'. L2 with the save state button held
-is free: the state button lets the whole pad go, and its own actions are
-R1, L1, Left and Right. The game never sees L2 then.
+buttons by default because the game uses every one but L3 and R3, and
+those two are fast-forward's and the save states'. L2 with the hold
+button held is free: the hold button lets the whole pad go, and its own
+actions are R1, L1, Left and Right. The game never sees L2 then. The
+button can be any of the pad's (a button put on the row swaps with
+whichever of the port's pad rows had it). With no hold button it acts
+alone and is taken from the game's pad while the rewind is on; left at
+its default it is then none, so the game keeps L2
+([controls.md](controls.md#save-state-controls)).
 
 A state load, `story N` and a boot from the launcher clear the ring:
 the rewind does not go back across them.
@@ -248,7 +253,9 @@ event 4's dungeon for 10800 frames with 16 MiB and 30 s: the bytes held
 never pass 16 MiB, the span never passes 30 s, and the oldest kept state,
 undone through every difference, plays on as the run did.
 `the_controls_are_the_ports` checks the key, L3 and L2 together (neither
-alone), none while off, and the speeds. `the_mark_is_drawn` builds the
+alone), another button with another hold button, the button alone and
+taken from the pad with no hold button, none while off (the game then
+keeps it), and the speeds. `the_mark_is_drawn` builds the
 mark at 960x720 and 1920x1440 with the disc's font: a band whose box is
 at its right. `keyed::tests::a_key_met_again_is_kept_once` writes one
 key's value built five times (five floor loads) as five states: the pool

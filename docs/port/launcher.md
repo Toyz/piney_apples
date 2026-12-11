@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654
 ---
 
 # piney-apples, the player's launcher
@@ -442,15 +442,17 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `fast_forward_mode` | Controls | 0 hold, 1 toggle | 0 | |
 | `fast_forward_speed` | Controls | 2, 3, 4 (frames a picture), 0 Max | 3 | |
 | `fast_forward_key` | Controls | a key, or `none` | `space` | |
-| `fast_forward_button` | Controls | 0 none, 512 L3, 1024 R3 (the pad's bits) | 1024 | |
+| `fast_forward_button` | Controls | a pad button, or `none` | `r3` | |
 | `save_state_key`, `load_state_key` | Controls | a key, or `none` | `f5`, `f8` | |
 | `state_slot_previous_key`, `state_slot_next_key` | Controls | a key, or `none` | `f6`, `f7` | |
-| `state_button` | Controls | 0 none, 512 L3, 1024 R3 | 512 | |
+| `state_button` | Controls | a pad button, or `none` (the four below then act alone) | `l3` | |
+| `save_state_button`, `load_state_button` | Controls | a pad button, or `none` | `r1`, `l1` | |
+| `state_slot_previous_button`, `state_slot_next_button` | Controls | a pad button, or `none` | `left`, `right` | |
 | `rewind` | Controls | `true` or `false` | true | |
 | `rewind_seconds` | Controls | seconds of play kept (15 to 600 listed, any read) | 60 | |
 | `rewind_memory` | Controls | MB the ring may hold (64 to 2048 listed, any read) | 256 | |
 | `rewind_key` | Controls | a key, or `none` | `r` | |
-| `rewind_button` | Controls | 0 none, 1 L2, 2 R2 (held with `state_button`) | 1 | |
+| `rewind_button` | Controls | a pad button, or `none` (held with `state_button`, alone without one) | `l2` | |
 | `message_window` | Gameplay | 1 on, 0 off (the Movie Text option) | 1 | |
 | `data_drain_movie` | Gameplay | 1 on, 0 off | 1 | |
 | `map_mode` | Gameplay | the towns' map: 0 shown, 1 hidden | 0 | |
@@ -474,6 +476,14 @@ with that printed on it in the player's layout (on AZERTY, `z` is the key
 marked Z). Escape, F1, F11 and `` ` `` are the game's own and cannot be
 bound. The mouse is not bound: the game uses it only for the console's
 scroll bar.
+
+**A pad button** (`piney_controls::PadButton`) is written by its name,
+quoted: `cross`, `circle`, `square`, `triangle`, `up`, `down`, `left`,
+`right`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `start`, `select`, or
+`none`. The numbers earlier versions wrote for the three button rows (0
+none, 1 L2, 2 R2, 512 L3, 1024 R3) still read; their `state_button = 0`
+still turns the pad's states and rewind off
+([controls.md](controls.md#save-state-controls)).
 
 The thirteen kept in the save's option block (the volumes, output, screen,
 vibration, `controller_type`, voice, `message_window`, `data_drain_movie`,
@@ -517,7 +527,17 @@ key ("Press a key", in the accent colour): the next key pressed is bound,
 Shift or Ctrl alone too; Escape, the pad's B, a click on another control or another
 page stops waiting; a key that cannot be bound says so and keeps waiting.
 A key already on another row swaps with it, and the notice says which
-row now has which key. Left and right change the row with the
+row now has which key. A pad button row (fast-forward's, the save
+states' and the rewind's) is the same box: A or a click waits for a
+button ("Press a button"), and the next button pressed on the pad is
+bound (`nav::Presses`: down now and not at the last poll, or tapped
+between two, so the A that started the wait is not taken). While it
+waits every button counts, B too, and the pad does nothing else; the
+row's line says that the button it has (or Escape) keeps it. A key
+pressed instead says the row wants a button. A button already on
+another of those rows swaps with it, and the notice says so; one the
+game reads, put where the game no longer gets it, is said too, as is
+clearing the hold button (the others then act alone). Left and right change the row with the
 focus (on a key row they move between the box and Clear), A flips a switch or takes the next choice round, B goes back to the
 column; the column shows "Left / Right change" while the pad is in use.
 Each section's heading has Reset to defaults, which asks first and is
@@ -679,11 +699,12 @@ while the console or the quit prompt is open.
 `fast_forward_*` rows are on the Settings page's Controls.
 
 **Save states** (F5 save, F8 load, F6 and F7 the slot; the pad's L3 held
-with R1, L1, Left and Right) keep the whole running game in one of ten
+with R1, L1, Left and Right, by default) keep the whole running game in one of ten
 slots a volume and put it back, a line in the top left saying so. Each
 slot is a file under the folder's `states/`, so a state outlives the run;
 one made by another version of the port, another volume or another build
-of the data is refused with the reason. The five `state_*` rows follow
+of the data is refused with the reason. The nine `state_*` rows (four
+keys, the hold button and four buttons, any of the pad's) follow
 fast-forward's on Controls.
 [save-states.md](save-states.md) has the details.
 

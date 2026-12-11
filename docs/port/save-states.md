@@ -3,7 +3,7 @@ title: Save states, the whole running game kept and put back
 status: partial
 volumes: all
 covers: piney_game::states (Snapshot, Picture, Live, Controls, Config, Slots, Headless, notice), piney_game::states::file (the state file, Here, Refusal, identity), piney_data::keyed (Keyed, KeyedSync, Shared, Static, OfVolume, OwnKey, Wired, Unwritten, write and read), piney_data::pcm (Pcm, Piece, Blocks), piney_game::movie (Playing, At), piney_mpeg::Movie::seek and Decoder::skip_to, piney_stream::subtitle::Table, piney_draw::Colours, Session::view and restore (SessionState, SessionView), piney_audio::Audio::snapshot and restore (AudioState), piney_game::catch_up::CatchUp (the last picture), the state_* settings rows and console lines, --states
-worklog: 649, 650, 651
+worklog: 649, 650, 651, 654
 ---
 
 # Save states, the whole running game kept and put back
@@ -18,25 +18,35 @@ them as play goes on and runs back through it:
 
 ## Using them
 
-| | keyboard | gamepad |
+| | keyboard | gamepad (by default) |
 | --- | --- | --- |
 | save a state into the slot chosen | F5 | L3 held, R1 |
 | load the slot chosen | F8 | L3 held, L1 |
 | the slot before / after (0 to 9) | F6 / F7 | L3 held, Left / Right |
 
+Every key and button can be changed, and the hold button can be none, the
+four buttons then acting alone ([controls.md](controls.md#save-state-controls)).
+
 A line in the window's top left says what happened (`State 3 saved`,
 `State 3 loaded`, `State 3 is empty`, `State slot 4 (empty)`,
 `State 3 not loaded: it is Mutation's`) for two seconds. While the
-state button is held the game sees no pad at all (its sticks centred, no
-button), and the button itself never reaches the
+hold button is held the game sees no pad at all (its sticks centred, no
+button), and the hold button itself never reaches the
 game, as fast-forward's never does (the game never reads L3 or R3). The
-five rows are on the launcher's **Settings**, **Controls**, after
+nine rows are on the launcher's **Settings**, **Controls**, after
 fast-forward's: `save_state_key`, `load_state_key`,
 `state_slot_previous_key`, `state_slot_next_key` (Kind::Key rows, so a
-key put on one swaps with whatever had it) and `state_button` (None, L3
-or R3). They are live: the console's `state_button 0` turns the pad's
-off. F2 to F10 and F12 can now be bound to any key row; F1 (the console)
-and F11 (fullscreen) stay the window's.
+key put on one swaps with whatever had it), `state_button` (the hold
+button, L3) and `save_state_button`, `load_state_button`,
+`state_slot_previous_button`, `state_slot_next_button` (R1, L1, Left,
+Right): Kind::Button rows, any of the pad's buttons or none, a button put
+on one swapping with whichever of the port's pad rows had it. With no
+hold button the four act alone, each taken from the game's pad; one
+still on its default is none then, so clearing the hold button alone
+takes nothing from the game. They are live: the console's
+`state_button none` makes the buttons act alone, `save_state_button r3`
+sets one. F2 to F10 and F12 can now be bound to any key row; F1 (the
+console) and F11 (fullscreen) stay the window's.
 
 The console has `state_save [N]`, `state_load [N]` and `state_slot [N]`
 (the slot chosen without N). The keys and the button go through the same
@@ -281,7 +291,17 @@ a frame on, a save byte) and must see the frames part, so each test can
 fail. `the_sound_restores` routes every frame's events through
 `handle()` from the session's first frame, and compares each frame's
 samples (hash) after a restore; with the SPU's master volume a step
-down they part. `the_controls_are_the_ports` checks the button and keys.
+down they part. `the_controls_are_the_ports` checks the defaults, the
+hold button and the keys; `rebound_buttons_act` every pad part rebound
+(Select held, Triangle, Square, Up, Down), the pad let go and the old
+buttons the game's; `no_hold_button_acts_alone` the buttons the player
+set acting alone and taken from the pad, the rest going through, and
+the defaults then none; `old_settings_load_the_same` the files earlier
+versions wrote (no lines, the old numbers, the old none);
+`rebound_controls_replay` a run held and one alone, through the
+controls as the window reads them, saving at frame 150 and loading at
+400: the log has the two lines and none of the buttons, and replays as
+the same frames.
 
 `a_movie_restores` takes the title 400 frames into OPENING (the logos
 played by a launcher, an empty card in) with its sound, and

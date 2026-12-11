@@ -121,6 +121,30 @@ game ends.
 
 ![Find discs in Game Mode](docs/images/launcher/deck-find-discs.png)
 
+### Save states, rewind and fast-forward on the Deck
+
+By default: hold the left stick pressed in (L3) and press R1 to save a
+state, L1 to load it, Left or Right on the D-pad to choose the slot, or
+hold L2 to rewind; hold the right stick pressed in (R3) to fast-forward.
+
+The back grips (L4, R4, L5, R5) are not part of the gamepad Steam gives
+the game, so the game cannot see them, but Steam Input can map each one
+to a keyboard key or a gamepad button for this game, in its controller
+settings in Steam. The easiest setup maps them to keys: **F5** (save),
+**F8** (load) and **R** (rewind, held), and the fourth to F6 or F7 (the
+slot) or Space (fast-forward). Those keys are the defaults and act on
+their own, so nothing else needs changing. To map grips to gamepad
+buttons instead, first clear **State hold button** on the Controls page
+(the save, load, slot and rewind buttons then act on their own), then
+set those rows to the buttons the grips give; L3 and R3 are the only
+ones the game never uses.
+
+Every button can be changed with the Deck's own controls: in the
+launcher's **Settings**, **Controls**, press A on a button row and then
+the button to put there (the one it already has keeps it); move right
+to **Clear** to take it off. See [Controls](#controls) and
+[docs/port/controls.md](docs/port/controls.md#the-steam-deck).
+
 ## Which discs work
 
 Disc images (`.iso`) of the four North American releases:
@@ -168,6 +192,8 @@ In the game:
 | state slot before / after | F6 / F7 | L3 held, Left / Right |
 | rewind (not the game's) | R (held) | L3 held, L2 |
 
+The last four rows' keys and buttons can all be changed (below).
+
 **Keys** can be changed on the launcher's **Settings** page, **Keyboard**:
 every button and both sticks' four directions, each with its key and a
 **Clear**; choose a row (A, Enter or a click) and press the key to put
@@ -197,9 +223,9 @@ its frames for each one shown: nothing about how it plays changes, and a
 pad log made while fast-forwarding replays the same at normal speed. The
 sound comes at that speed. **Settings**, **Controls** sets it to toggle
 (a press turns it on, the next off), the speed (2x, 3x, 4x, or Max, as
-fast as your computer goes, silent), the key and the pad button (R3, L3
-or none; the game never uses the stick clicks). It waits while the
-console or the quit prompt is open.
+fast as your computer goes, silent), the key and the pad button (R3 by
+default; the game never uses the stick clicks, and loses any other button
+you choose). It waits while the console or the quit prompt is open.
 
 **Save states**: F5 (or L3 held and R1) keeps the whole running game,
 any moment, battle and cutscene included, in the slot chosen; F8 (L3
@@ -208,8 +234,13 @@ F6 and F7 (L3 held and Left or Right) choose the slot, 0 to 9. They are
 not the game's saves: each volume has its own ten, kept as files in the
 port's folder (`states/`), so they are there the next time you play; a
 state from another version of the port or another build of the data is
-refused, saying why. **Settings**, **Controls** changes the keys and the
-button.
+refused, saying why. **Settings**, **Controls** changes the keys and
+every pad button: the hold button (L3) and the four it works with, each
+set by pressing it on the pad (A on the row, then the button; a button
+already used by another of these rows swaps with it). With no hold
+button, the save, load and slot buttons you set work on their own, and
+the game no longer gets those buttons; ones left at their defaults are
+not used then, so clearing the hold button takes nothing from the game.
 
 **Rewind**: hold R (or L3 and L2 on the pad) and the game runs backward
 through the last minute of play, `<< 2x` in the corner, faster the
@@ -217,7 +248,8 @@ longer it is held, silent. Let go and it plays on from the picture
 shown, exactly as loading a state there would. **Settings**, **Controls**
 turns it off, sets how far back it goes and how much memory it may use
 (256 MB by default; a minute of play takes about 15 to 30 MB, a movie
-much more), and changes the key and the button.
+much more), and changes the key and the button (held with the state hold
+button, or on its own when there is none).
 
 **Fullscreen**: F11 or Alt+Enter switches the game between a window and
 the whole screen (borderless, on the screen the window is on). The picture
