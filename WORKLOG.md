@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-650 entries: audio 52, battle 173, build 41, content 6, decomp 42, disc 6, engine 62, format 18, iop 3, render 139, save 25, script 65, test 284, tooling 74, ui 129, video 20, volumes 120, world 202. 197 entries still have open questions - [listed below](#still-open).
+651 entries: audio 52, battle 173, build 41, content 6, decomp 42, disc 6, engine 63, format 18, iop 3, render 139, save 26, script 65, test 285, tooling 74, ui 129, video 20, volumes 120, world 202. 198 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -662,10 +662,12 @@ The [reference](docs/README.md) says what is true now.
 | 648 | [A carry system, legs 4 and 5: the systems step the carry in place, and it clones](worklog/0648-a-carry-system-legs-4-and-5-the-systems-step-the-carry-in.md) | 2026-12-10 | engine, world |
 | 649 | [Save states in memory: the whole running game kept and put back, frame for frame](worklog/0649-save-states-in-memory-the-whole-running-game-kept-and-put.md) | 2026-12-10 | engine, test, build |
 | 650 | [Save states on disk: rebuild keys chosen over replay, the file, refusals](worklog/0650-save-states-on-disk-rebuild-keys-chosen-over-replay-the.md) | 2026-12-10 | save, engine, test |
+| 651 | [Save states mid-movie and mid-cutscene sound on disk; table tests skip without work/](worklog/0651-save-states-mid-movie-and-mid-cutscene-sound-on-disk-table.md) | 2026-12-10 | save, engine, test |
 
 ## Still open
 
-- [650. Save states on disk: rebuild keys chosen over replay, the file, refusals](worklog/0650-save-states-on-disk-rebuild-keys-chosen-over-replay-the.md) (5 questions) - a state taken while a movie plays, or while a cutscene's or a movie's own sound plays, is kept for the run only: the...
+- [651. Save states mid-movie and mid-cutscene sound on disk; table tests skip without work/](worklog/0651-save-states-mid-movie-and-mid-cutscene-sound-on-disk-table.md) (3 questions) - a_state_holds_no_disc_bytes looks for decoded data only where a moment names it (the movie's picture, the queued...
+- [650. Save states on disk: rebuild keys chosen over replay, the file, refusals](worklog/0650-save-states-on-disk-rebuild-keys-chosen-over-replay-the.md) (2 questions) - the launcher's Controls rows for the states are still checked by its test only, not by a screenshot (from #649)
 - [648. A carry system, legs 4 and 5: the systems step the carry in place, and it clones](worklog/0648-a-carry-system-legs-4-and-5-the-systems-step-the-carry-in.md) - The heap (_ccMalloc's history, the clean-up's heap item) and the gate's inviteSpc build are still outside the carry.
 - [647. A carry system, leg 3: the streams' rand in place, the server by executable, WORLD_MAN::Quit by area, eventMng's camera, tcam, gcmn's bss as each load leaves it](worklog/0647-a-carry-system-leg-3-the-streams-rand-in-place-the-server.md) - Do the golden shots and the 412-run sweep on the branch tip match main's, as each commit's targeted harness does?
 - [644. Fast-forward: while Space or R3 is held (or toggled) the window runs 2, 3 or 4 of the game's frames a picture, or as many as fit in 12 ms, each frame reading the pad, logged and heard as at normal speed, only the last drawn](worklog/0644-fast-forward-while-space-or-r3-is-held-or-toggled-the.md) - what the sound engine costs at 8x on a slow machine.
