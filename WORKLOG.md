@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-654 entries: audio 52, battle 173, build 41, content 6, decomp 42, disc 6, engine 64, format 18, iop 3, render 139, save 28, script 65, test 288, tooling 75, ui 132, video 20, volumes 120, world 203. 201 entries still have open questions - [listed below](#still-open).
+655 entries: audio 53, battle 174, build 41, content 6, decomp 42, disc 6, engine 64, format 18, iop 3, render 139, save 28, script 65, test 288, tooling 75, ui 132, video 20, volumes 121, world 203. 200 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -562,7 +562,7 @@ The [reference](docs/README.md) says what is true now.
 | 548 | [Tarvos's drain plays its own movie: a boss's Affect runs inside EntryAffect](worklog/0548-tarvos-s-drain-plays-its-own-movie-a-boss-s-affect-runs.md) | 2026-11-01 | battle, video, ui |
 | 549 | [Cubia's white flashes were its gomoras' after-images drawn as the whole body; Tartarga posed through his skin's own clump](worklog/0549-cubia-s-white-flashes-were-its-gomoras-after-images-drawn.md) | 2026-11-01 | battle, render, world |
 | 550 | [Area 125's fifteen floors: the dungeon runtime keeps the disc's floor count, so B10 has its stairs down](worklog/0550-area-125-s-fifteen-floors-the-dungeon-runtime-keeps-the.md) | 2026-11-02 | world, volumes, ui |
-| 551 | [The cures' only sound is the skill start's: Antidote and Restorative play 104 as the game does](worklog/0551-the-cures-only-sound-is-the-skill-start-s-antidote-and.md) | 2026-11-02 | audio, battle |
+| 551 | [The cures' only sound is the skill start's: Antidote and Restorative play 104 as the game does](worklog/0551-the-cures-only-sound-is-the-skill-start-s-antidote-and.md) - *corrected by [655](worklog/0655-a-member-s-antidote-or-restorative-was-silent-its-item-use.md)* | 2026-11-02 | audio, battle |
 | 552 | [Mac Anu's frame drops: a redraw that catches up draws only the frames it shows (#77)](worklog/0552-mac-anu-s-frame-drops-a-redraw-that-catches-up-draws-only.md) | 2026-11-02 | render, engine, test |
 | 553 | [Bosses as defs: Kyvia made of systems, its core and gomoras lent, its disc and the fourth's places; the baselines taken anew at 9aaea16](worklog/0553-bosses-as-defs-kyvia-made-of-systems-its-core-and-gomoras.md) | 2026-11-02 | battle |
 | 554 | [Bosses as defs: Innis made of systems, its wave, its missiles' pass, its images and its own; the images' Main written out](worklog/0554-bosses-as-defs-innis-made-of-systems-its-wave-its-missiles.md) | 2026-11-02 | battle |
@@ -666,6 +666,7 @@ The [reference](docs/README.md) says what is true now.
 | 652 | [Rewind: a ring of keyed states every fourth frame, older ones as differences; held, the game runs back; let go, a load](worklog/0652-rewind-a-ring-of-keyed-states-every-fourth-frame-older-ones.md) | 2026-12-10 | engine, save, test, ui |
 | 653 | [No-cheese dungeons: what re-rolls on entry, no statue flag in the save, a sidecar per slot that keeps a Gott dungeon as left until its statue is opened](worklog/0653-no-cheese-dungeons-what-re-rolls-on-entry-no-statue-flag-in.md) | 2026-12-10 | world, save, ui, test |
 | 654 | [Every pad part of the save states and rewind rebindable, no hold button acting alone, the Steam Deck documented](worklog/0654-every-pad-part-of-the-save-states-and-rewind-rebindable-no.md) | 2026-12-11 | ui, tooling, test |
+| 655 | [A member's Antidote or Restorative was silent: its item use ran after the effect task, which dropped its skill start](worklog/0655-a-member-s-antidote-or-restorative-was-silent-its-item-use.md) | 2026-12-11 | audio, battle, volumes |
 
 ## Still open
 
@@ -732,7 +733,6 @@ The [reference](docs/README.md) says what is true now.
 - [554. Bosses as defs: Innis made of systems, its wave, its missiles' pass, its images and its own; the images' Main written out](worklog/0554-bosses-as-defs-innis-made-of-systems-its-wave-its-missiles.md) - nothing this step opened; Corbenik remains to convert, then Class, each_class! and BossData out.
 - [553. Bosses as defs: Kyvia made of systems, its core and gomoras lent, its disc and the fourth's places; the baselines taken anew at 9aaea16](worklog/0553-bosses-as-defs-kyvia-made-of-systems-its-core-and-gomoras.md) - nothing this step opened; Innis and Corbenik remain to convert, then Class, each_class! and BossData out.
 - [552. Mac Anu's frame drops: a redraw that catches up draws only the frames it shows (#77)](worklog/0552-mac-anu-s-frame-drops-a-redraw-that-catches-up-draws-only.md) - whether the reporter's machine passes a refresh at the bridge only through catch-up, or also on its first frame there.
-- [551. The cures' only sound is the skill start's: Antidote and Restorative play 104 as the game does](worklog/0551-the-cures-only-sound-is-the-skill-start-s-antidote-and.md) - what the reporter heard as silence: the port asks for and plays the game's one sound for these items (104); whether...
 - [548. Tarvos's drain plays its own movie: a boss's Affect runs inside EntryAffect](worklog/0548-tarvos-s-drain-plays-its-own-movie-a-boss-s-affect-runs.md) - the movie's pictures (stream 100's Tarvos) are not compared with the game's frame by frame
 - [547. Bosses as defs: Magus made of systems, its wave, leaves, laser, needles and its own; the body read through the field](worklog/0547-bosses-as-defs-magus-made-of-systems-its-wave-leaves-laser.md) - nothing this step opened; Kyvia, Innis and Corbenik remain to convert, then Class, each_class! and BossData out.
 - [546. Bosses as defs: Gorre made of systems, its brothers, its own and its Kerse; a part's own a system on its def's list](worklog/0546-bosses-as-defs-gorre-made-of-systems-its-brothers-its-own.md) - nothing this step opened; Magus, Kyvia, Innis and Corbenik remain to convert, then Class, each_class! and BossData out.
