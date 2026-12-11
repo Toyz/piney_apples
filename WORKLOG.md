@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-652 entries: audio 52, battle 173, build 41, content 6, decomp 42, disc 6, engine 64, format 18, iop 3, render 139, save 27, script 65, test 286, tooling 74, ui 130, video 20, volumes 120, world 202. 199 entries still have open questions - [listed below](#still-open).
+653 entries: audio 52, battle 173, build 41, content 6, decomp 42, disc 6, engine 64, format 18, iop 3, render 139, save 28, script 65, test 287, tooling 74, ui 131, video 20, volumes 120, world 203. 200 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -664,9 +664,11 @@ The [reference](docs/README.md) says what is true now.
 | 650 | [Save states on disk: rebuild keys chosen over replay, the file, refusals](worklog/0650-save-states-on-disk-rebuild-keys-chosen-over-replay-the.md) | 2026-12-10 | save, engine, test |
 | 651 | [Save states mid-movie and mid-cutscene sound on disk; table tests skip without work/](worklog/0651-save-states-mid-movie-and-mid-cutscene-sound-on-disk-table.md) | 2026-12-10 | save, engine, test |
 | 652 | [Rewind: a ring of keyed states every fourth frame, older ones as differences; held, the game runs back; let go, a load](worklog/0652-rewind-a-ring-of-keyed-states-every-fourth-frame-older-ones.md) | 2026-12-10 | engine, save, test, ui |
+| 653 | [No-cheese dungeons: what re-rolls on entry, no statue flag in the save, a sidecar per slot that keeps a Gott dungeon as left until its statue is opened](worklog/0653-no-cheese-dungeons-what-re-rolls-on-entry-no-statue-flag-in.md) | 2026-12-10 | world, save, ui, test |
 
 ## Still open
 
+- [653. No-cheese dungeons: what re-rolls on entry, no statue flag in the save, a sidecar per slot that keeps a Gott dungeon as left until its statue is opened](worklog/0653-no-cheese-dungeons-what-re-rolls-on-entry-no-statue-flag-in.md) - One dungeon per disc is walked end to end (words 1, 13, 26); dungeons whose rooms hold entRoot 0 objects or several...
 - [652. Rewind: a ring of keyed states every fourth frame, older ones as differences; held, the game runs back; let go, a load](worklog/0652-rewind-a-ring-of-keyed-states-every-fourth-frame-older-ones.md) - pictures shown while held across a mode change (a stream started or ended) are drawn with the current mode's overlay...
 - [651. Save states mid-movie and mid-cutscene sound on disk; table tests skip without work/](worklog/0651-save-states-mid-movie-and-mid-cutscene-sound-on-disk-table.md) (2 questions) - a_state_holds_no_disc_bytes looks for decoded data only where a moment names it (the movie's picture, the queued...
 - [650. Save states on disk: rebuild keys chosen over replay, the file, refusals](worklog/0650-save-states-on-disk-rebuild-keys-chosen-over-replay-the.md) (2 questions) - the launcher's Controls rows for the states are still checked by its test only, not by a screenshot (from #649)

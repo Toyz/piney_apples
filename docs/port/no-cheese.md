@@ -131,3 +131,16 @@ felled, out by floor 0's stairs and back in from the field.
   finds them all again.
 - `the_statue_opened_forgets_the_dungeon`: the statue opened before
   leaving, everything is back and the memory begun again.
+- `the_memory_survives_a_save_and_a_load` (every disc): the walk's memory
+  saved to slot 4 through the save system, loaded back, and the dungeon
+  entered again is as left. A slot changed by anything else makes its
+  sidecar unread; a save with nothing remembered removes the sidecar.
+- `a_state_keeps_the_visit_and_the_memory` (Infection): a state taken
+  inside the visit, written to a file and loaded into a new run keeps the
+  visit; the dungeon left and entered again is as left.
+- `the_rewind_keeps_the_visit_and_the_memory` (Infection): 64 frames on
+  the rewind's ring inside the visit, landed on frame 32: the same.
+
+`piney-desktop`'s `card::tests::a_sidecar_goes_with_its_save` covers
+import (the sidecar goes with the slot; a stale one is removed), the save
+editor's rewrite (re-stamped to the new bytes) and its undo (restored).
