@@ -2,7 +2,7 @@
 title: Save states, the whole running game kept and put back
 status: partial
 volumes: all
-covers: piney_game::states (Snapshot, Picture, Live, Controls, Config, Slots, Headless, notice), piney_game::states::file (the state file, Here, Refusal, identity), piney_data::keyed (Keyed, KeyedSync, Shared, Static, OfVolume, OwnKey, Wired, Unwritten, write and read), piney_data::pcm (Pcm, Piece, Blocks), piney_game::movie (Playing, At), piney_mpeg::Movie::seek and Decoder::skip_to, piney_stream::subtitle::Table, piney_draw::Colours, Session::snapshot and restore (SessionState), piney_audio::Audio::snapshot and restore (AudioState), piney_game::catch_up::CatchUp (the last picture), the state_* settings rows and console lines, --states
+covers: piney_game::states (Snapshot, Picture, Live, Controls, Config, Slots, Headless, notice), piney_game::states::file (the state file, Here, Refusal, identity), piney_data::keyed (Keyed, KeyedSync, Shared, Static, OfVolume, OwnKey, Wired, Unwritten, write and read), piney_data::pcm (Pcm, Piece, Blocks), piney_game::movie (Playing, At), piney_mpeg::Movie::seek and Decoder::skip_to, piney_stream::subtitle::Table, piney_draw::Colours, Session::view and restore (SessionState, SessionView), piney_audio::Audio::snapshot and restore (AudioState), piney_game::catch_up::CatchUp (the last picture), the state_* settings rows and console lines, --states
 worklog: 649, 650, 651
 ---
 
@@ -77,14 +77,16 @@ another.
 
 `states::Snapshot`:
 
-- **The session** (`SessionState`, from `Session::snapshot`): the stage
+- **The session** (`SessionState`, from `Session::view`): the stage
   (the title's demo, the desktop, the top page, the World's mode with
   its scene, event task, field UI and battle), the carry (the save, the
   executable's statics, gcmn's, the party's stored conditions), the
   loading screen, the pause menu and its fade, the frame counter
   `ccSys.count`, and the last frame shown (the desktop's loading picture).
-  `Session::snapshot` and `restore` name every field of `Session`, so a
-  field added later does not compile until it is put on one side.
+  `Session::view` and `restore` name every field of `Session`, so a
+  field added later does not compile until it is put on one side. The
+  view (`SessionView`) borrows the session and is what both a state file
+  and the rewind write; `SessionView::owned` is the copy a save takes.
 - **The pad** as `ccPad` last read it (its pushes and repeats count
   against it), **the motors' queue** (`Actuator`), the window's frame
   count (the pad log's numbering) and `SetDisplayOffset`'s place.

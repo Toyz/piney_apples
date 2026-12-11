@@ -284,33 +284,47 @@ fn the_ring_keeps_to_its_budget() {
     );
 }
 
-/// What the ring costs the process: ten minutes of event 4's dungeon with
-/// its sound, the rewind on (256 MiB, a minute) and off, the resident
-/// memory each grew by: `cargo test -p piney-game ring_memory --
-/// --ignored --nocapture`.
+/// What the ring costs the process: ten minutes of event 4's dungeon, or
+/// of the town (`PINEY_REWIND_SCENE=town`), with its sound, the rewind on
+/// (256 MiB, a minute) and off: `cargo test -p piney-game ring_memory --
+/// --ignored --nocapture`. The battle's is `battle_ring_memory`.
 #[test]
 #[ignore]
 fn ring_memory() {
     let Some((iso, archive)) = st::disc() else { return };
+    let town = std::env::var("PINEY_REWIND_SCENE").is_ok_and(|s| s == "town");
+    let start = || {
+        let mode = if town { st::mode(&iso, &archive, "world", false) } else { st::story(iso.clone(), archive.clone(), 4) };
+        Run::new(mode, Some(Audio::headless(&iso).unwrap()))
+    };
+    memory(if town { "town" } else { "dungeon" }, &start, &st::walker);
+}
+
+/// [`ring_memory`] from where `start`'s run stands, the pads `player`'s:
+/// 36,000 frames, the rewind on and off (`PINEY_REWIND_ON=1|0` one only,
+/// as a process of its own measures it), the resident memory each grew by.
+pub(crate) fn memory(name: &str, start: &dyn Fn() -> Run, player: Player) {
     let only = std::env::var("PINEY_REWIND_ON").ok().map(|v| v == "1");
     for on in [false, true].into_iter().filter(|&on| only.is_none_or(|o| o == on)) {
         let config = Config { on, ..defaults() };
-        let mut run = Run::new(st::story(iso.clone(), archive.clone(), 4), Some(Audio::headless(&iso).unwrap()));
+        let mut run = start();
         let mut ring = Ring::default();
         let before = resident();
         let t = Instant::now();
-        for f in (0..36_000).step_by(6000) {
-            let _ = play(&mut run, &mut ring, &config, (f, 6000), &st::walker);
+        let from = run.frame_no;
+        for f in (from..from + 36_000).step_by(6000) {
+            let _ = play(&mut run, &mut ring, &config, (f, 6000), player);
             let grew = resident().zip(before).map(|(a, b)| a.saturating_sub(b) >> 20);
             eprintln!(
-                "  frame {}: resident grew {grew:?} MiB, {:.1} MiB kept",
-                f + 6000,
-                ring.bytes() as f64 / f64::from(1 << 20)
+                "  {name} frame {}: resident grew {grew:?} MiB, {:.1} MiB kept, {} disc values",
+                f + 6000 - from,
+                ring.bytes() as f64 / f64::from(1 << 20),
+                ring.pooled()
             );
         }
         let grew = resident().zip(before).map(|(a, b)| a.saturating_sub(b) >> 20);
         eprintln!(
-            "rewind {}: 36000 frames in {:.0} s, {} states, {:.1} MiB kept, {} disc values; resident grew {grew:?} MiB",
+            "{name}, rewind {}: 36000 frames in {:.0} s, {} states, {:.1} MiB kept, {} disc values; resident grew {grew:?} MiB",
             if on { "on" } else { "off" },
             t.elapsed().as_secs_f64(),
             ring.len(),

@@ -4469,7 +4469,22 @@ mod tests {
         use crate::rewind::tests as rt;
         use crate::states::tests as st;
         let Some((iso, archive)) = st::disc() else { return };
-        let mut s = first_log_in(iso.clone());
+        let pads = pads_to_a_battle(&iso);
+        let reached = pads.len() as u64;
+        let audio = piney_audio::Audio::headless(&iso).unwrap();
+        let mut run = st::Run::new(Box::new(first_log_in(iso.clone())), Some(audio));
+        let mut ring = crate::rewind::Ring::default();
+        let config = rt::defaults();
+        let player = |f: u64| pads.get(f as usize).copied().unwrap_or_else(|| st::walker(f));
+        let frames = (reached + 30, 240);
+        let to = rt::rewound("battle", &mut run, &mut ring, &config, &player, frames, st::RAND, (&iso, &archive));
+        assert!(to > reached, "the rewind went back to frame {to}, before the battle at {reached}");
+    }
+
+    /// The pads from power-on that log in, play event 3's lessons and walk
+    /// Kite out to his first battle, to its first frame.
+    fn pads_to_a_battle(iso: &std::path::Path) -> Vec<Raw> {
+        let mut s = first_log_in(iso.to_path_buf());
         let mut pads = Vec::new();
         let mut pad = Pad::default();
         let mut step = |s: &mut Session, raw: Raw| {
@@ -4502,16 +4517,28 @@ mod tests {
             step(&mut s, raw);
             i += 1;
         }
-        let reached = pads.len() as u64;
-        drop(s);
-        let audio = piney_audio::Audio::headless(&iso).unwrap();
-        let mut run = st::Run::new(Box::new(first_log_in(iso.clone())), Some(audio));
-        let mut ring = crate::rewind::Ring::default();
-        let config = rt::defaults();
-        let player = |f: u64| pads.get(f as usize).copied().unwrap_or_else(|| st::walker(f));
-        let frames = (reached + 30, 240);
-        let to = rt::rewound("battle", &mut run, &mut ring, &config, &player, frames, st::RAND, (&iso, &archive));
-        assert!(to > reached, "the rewind went back to frame {to}, before the battle at {reached}");
+        pads
+    }
+
+    /// What the ring costs the process from the first battle on: ten
+    /// minutes of the walker's pads, the rewind on and off
+    /// ([`crate::rewind::tests::memory`]): `cargo test -p piney-game
+    /// battle_ring_memory -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn battle_ring_memory() {
+        use crate::states::tests as st;
+        let Some((iso, _)) = st::disc() else { return };
+        let pads = pads_to_a_battle(&iso);
+        let start = || {
+            let audio = piney_audio::Audio::headless(&iso).unwrap();
+            let mut run = st::Run::new(Box::new(first_log_in(iso.clone())), Some(audio));
+            for raw in &pads {
+                let _ = run.frame(raw);
+            }
+            run
+        };
+        crate::rewind::tests::memory("battle", &start, &st::walker);
     }
 
     /// Kite walked up to `near` of event 3's east portal (28600, 24600)
