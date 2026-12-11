@@ -1390,6 +1390,9 @@ impl World {
             return;
         }
         let keep = !self.carry.scene.changed();
+        if let Some(key) = self.carry.no_cheese.visit {
+            self.remember(key, keep);
+        }
         let info = self.task_info();
         let cpad = CamPad::default();
         let kept = {
@@ -1405,6 +1408,62 @@ impl World {
         };
         let actors = kept.olds.iter().flatten().map(|o| self.combat.cast.actors.remove(o)).collect();
         self.carry.entry_list = crate::carry::EntryList { kept: Some(kept), actors };
+    }
+
+    /// The no-cheese mode as a room or the dungeon of `key` is left: the
+    /// statue opened forgets the dungeon; otherwise the room's breakables
+    /// and, leaving the dungeon (`keep` false), what still stands.
+    fn remember(&mut self, key: piney_data::no_cheese::Key, keep: bool) {
+        let ctrl = &self.combat.ctrl;
+        let memory = &mut self.carry.state.no_cheese;
+        if crate::no_cheese::statue_opened(ctrl) {
+            memory.forget(&key);
+            self.carry.no_cheese.visit = None;
+            return;
+        }
+        let at = memory.entry(key);
+        let dummies = &self.carry.no_cheese.dummies;
+        if !dummies.is_empty() {
+            at.set_room(ctrl.floor, ctrl.block, crate::no_cheese::breakables(ctrl, dummies));
+        }
+        if !keep {
+            at.standing = Some(crate::no_cheese::standing(ctrl));
+            self.carry.no_cheese.visit = None;
+        }
+    }
+
+    /// The no-cheese mode's setting (the session's, each frame).
+    pub fn set_no_cheese(&mut self, on: bool) {
+        self.carry.no_cheese.on = on;
+    }
+
+    /// The no-cheese mode as a dungeon's entries are made: entered from
+    /// outside (the setters to run), a visit begins in a dungeon the mode
+    /// remembers, with what stood as the party last left; in every room
+    /// of a visit, the room's breakables.
+    fn no_cheese_entries(&mut self, d: &mut combat::DungeonEntries) {
+        let (scene, wm) = (self.carry.scene, self.carry.world_man);
+        let nc = &mut self.carry.no_cheese;
+        let memory = &mut self.carry.state.no_cheese;
+        if let Some(g) = &d.gims {
+            let key = piney_data::no_cheese::Key {
+                server: scene.server,
+                words: wm.words,
+                dungeon: scene.dungeon,
+                seed: wm.dungeon_seed[scene.dungeon.clamp(0, 2) as usize],
+            };
+            nc.visit = (nc.on && crate::no_cheese::remembers(g, scene.field)).then_some(key);
+            if nc.visit.is_some() {
+                d.standing = memory.entry(key).standing.clone();
+            }
+        }
+        nc.dummies.clear();
+        if let Some(key) = nc.visit {
+            d.room = memory.get(&key).and_then(|m| m.room(scene.floor, scene.block)).map(|r| r.breakables.clone());
+            if d.rows.is_some() {
+                nc.dummies = d.breakables.iter().map(|&(_, pos)| pos).collect();
+            }
+        }
     }
 
     /// A gimmick of row `id` put at `pos` facing `dirc` in the room Kite
@@ -2867,6 +2926,7 @@ impl World {
             let list = std::mem::take(&mut self.carry.entry_list);
             if let Some(d) = entries.dungeon.as_mut() {
                 (d.kept, d.actors) = (list.kept, list.actors);
+                self.no_cheese_entries(d);
             }
             let info = self.task_info();
             // An event's NPC: its row made as its class onto the cast's

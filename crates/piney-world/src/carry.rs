@@ -69,6 +69,10 @@ pub struct Carry {
     pub camera: CameraStatics,
     /// `g_entryList` (gcmn's data, INF 0x005d58a0).
     pub entry_list: EntryList,
+    /// Not the game's: the no-cheese mode's setting and visit
+    /// ([`crate::no_cheese`]).
+    #[serde(default)]
+    pub no_cheese: crate::no_cheese::NoCheese,
 }
 
 /// `g_entryList`: what `ccThEntryCtrlDelete` (gcmn 0x00431d10) left of the
@@ -235,6 +239,7 @@ impl Carry {
             event_cam: EventCam::new(),
             camera: CameraStatics::default(),
             entry_list: EntryList::default(),
+            no_cheese: Default::default(),
         }
     }
 

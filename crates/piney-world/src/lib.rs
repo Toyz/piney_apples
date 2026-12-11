@@ -26,6 +26,7 @@ pub mod field;
 pub mod grunty;
 pub mod hit;
 pub mod map;
+pub mod no_cheese;
 pub mod sky;
 pub mod sprite;
 pub mod story_map;

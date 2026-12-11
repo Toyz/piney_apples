@@ -454,3 +454,37 @@ fn mode_off_plays_as_main_did() {
         assert_eq!(text.lines().count(), want.lines().count(), "{disc}: the run's length");
     }
 }
+
+/// Whether `back` holds `thing` (its list, row and room, its place within
+/// a unit).
+fn holds(back: &Back, thing: &Thing) -> bool {
+    let near = |a: u32, b: u32| (f32::from_bits(a) - f32::from_bits(b)).abs() < 1.0;
+    back.things.iter().any(|t| {
+        (t.kind, t.id, t.room) == (thing.kind, thing.id, thing.room)
+            && near(t.at[0], thing.at[0])
+            && near(t.at[1], thing.at[1])
+    })
+}
+
+/// The mode on: back in, the chest opened, the breakable broken and the
+/// portal cleared stay so, and the statue stands; the same walk with the
+/// mode off finds them all again (the check can fail).
+#[test]
+fn mode_on_leaves_the_dungeon_as_it_was_left() {
+    for disc in DISCS {
+        let iso = crate::check_image(disc);
+        if !iso.exists() {
+            eprintln!("{disc}.iso not present; skipped");
+            continue;
+        }
+        let (_, t, off, _) = walk(&iso, Visit::Plain, |_| {}).unwrap();
+        let (_, _, on, _) = walk(&iso, Visit::Plain, |s| s.set_no_cheese(true)).unwrap();
+        let broke = off.broke.expect("a breakable");
+        assert!(holds(&off, &t.chest) && holds(&off, &t.portal), "{disc}: off, the chest and portal made again");
+        assert_eq!(off.breakables.1, off.breakables.0, "{disc}: off, the breakables of {broke:?} made again");
+        assert!(!holds(&on, &t.chest), "{disc}: on, the opened chest made again");
+        assert!(!holds(&on, &t.portal), "{disc}: on, the cleared portal made again");
+        assert_eq!(on.breakables.1 + 1, on.breakables.0, "{disc}: on, the broken one in {broke:?} made again");
+        assert!(holds(&on, &t.statue), "{disc}: on, the statue gone");
+    }
+}

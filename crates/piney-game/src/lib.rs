@@ -261,6 +261,7 @@ impl App {
                     self.mode = Box::new(s);
                     self.ring.clear();
                     self.mode.set_hud_scale(self.screen.hud_scale);
+                    self.mode.set_no_cheese(self.run.no_cheese());
                     self.listen();
                     format!("story {n}")
                 }
@@ -289,6 +290,7 @@ impl App {
                 }
             }
             Key::HudScale => self.mode.set_hud_scale(self.screen.hud_scale),
+            Key::NoCheese => self.mode.set_no_cheese(self.run.no_cheese()),
             Key::FastForwardMode | Key::FastForwardSpeed | Key::FastForwardKey | Key::FastForwardButton => {
                 self.fast.set_config(fast::Config::of(&self.run));
             }
@@ -472,6 +474,7 @@ impl App {
         self.volume = booted.volume;
         self.mode = booted.mode;
         self.mode.set_hud_scale(self.screen.hud_scale);
+        self.mode.set_no_cheese(self.run.no_cheese());
         self.listen();
         self.iso = path;
         self.options = options;
@@ -1987,6 +1990,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         };
         gs.set_scale(display.render_scale);
         mode.set_hud_scale(display.hud_scale);
+        mode.set_no_cheese(run.no_cheese());
         let mut pad = Pad::default();
         let mut replay = replay;
         if !frames_given && !replay.is_empty() {
@@ -2327,6 +2331,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         launching,
     };
     app.mode.set_hud_scale(app.screen.hud_scale);
+    app.mode.set_no_cheese(app.run.no_cheese());
     app.listen();
     // The console's lines typed, kept between runs in the build's folder.
     if let Some(places) = piney_data::home::places().filter(|p| p.root.is_dir()) {

@@ -24,6 +24,7 @@ pub mod keyed;
 pub mod libm;
 pub mod light;
 pub mod model;
+pub mod no_cheese;
 pub mod pack;
 pub mod pcm;
 pub mod ps2card;

@@ -116,6 +116,9 @@ pub struct Session {
     /// Not the game's: the HUD's size ([`Mode::set_hud_scale`]), handed to
     /// the field UI every frame.
     hud_scale: f32,
+    /// Not the game's: the no-cheese dungeon mode ([`Mode::set_no_cheese`]),
+    /// handed to The World every frame.
+    no_cheese: bool,
     /// `ccSys+0x358`, which `ccSystem::Ctrl` (main 0x0010a6bc) adds one to
     /// every frame from power-on. A town's `ccInitRand` draws the walking
     /// PCs' generator that many times, so each arrival has its own PCs.
@@ -262,6 +265,7 @@ impl Session {
             god: false,
             codex: None,
             hud_scale: 1.0,
+            no_cheese: false,
             sys_frames: 0,
             logos_played: 0,
             settings_path: None,
@@ -1260,6 +1264,7 @@ impl Session {
         match &mut self.stage {
             Stage::Area(a) => {
                 a.ui_mut().hud_scale = self.hud_scale;
+                a.world_mut().set_no_cheese(self.no_cheese);
                 a.set_sys_frames(self.sys_frames);
             }
             Stage::Desktop(d) => d.set_sys_frames(self.sys_frames),
@@ -1769,6 +1774,7 @@ impl Session {
             god,
             codex: _,
             hud_scale: _,
+            no_cheese: _,
             sys_frames,
             logos_played,
             settings_path: _,
@@ -1882,6 +1888,10 @@ impl Session {
 impl Mode for Session {
     fn set_hud_scale(&mut self, k: f32) {
         self.hud_scale = k;
+    }
+
+    fn set_no_cheese(&mut self, on: bool) {
+        self.no_cheese = on;
     }
 
     fn session(&mut self) -> Option<&mut Session> {

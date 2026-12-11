@@ -87,6 +87,7 @@ pub enum Key {
     DataDrainMovie,
     TownMap,
     DiscSpeed,
+    NoCheese,
     KeyUp,
     KeyDown,
     KeyLeft,
@@ -393,7 +394,7 @@ const fn key(k: Key, name: &'static str, label: &'static str, help: &'static str
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 69] = [
+pub const TABLE: [Setting; 70] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -841,6 +842,17 @@ pub const TABLE: [Setting; 69] = [
         "Instant, or the loading screens stay up as long as a PS2 disc at that speed took.",
     )
     .flags(&[Flag::Optional("--dvd", "SPEED", DVD), Flag::Optional("--cdrom", "SPEED", DVD)]),
+    // Not the game's: docs/port/no-cheese.md.
+    Setting::new(
+        Key::NoCheese,
+        "no_cheese_dungeons",
+        Section::Gameplay,
+        Switch,
+        OFF,
+        "Dungeons remember",
+        "A random dungeon left before its Gott statue is opened keeps its opened chests, broken objects and cleared portals for the next visit. Off plays as the PS2 game did.",
+    )
+    .live(),
     key(Key::KeyUp, "key_up", "D-pad up", "Also moves the cursor in menus."),
     key(Key::KeyDown, "key_down", "D-pad down", "Also moves the cursor in menus."),
     key(Key::KeyLeft, "key_left", "D-pad left", "Also moves the cursor in menus."),

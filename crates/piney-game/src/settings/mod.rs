@@ -178,6 +178,11 @@ impl Settings {
         Some(self.get(Key::DiscSpeed).as_float()).filter(|&v| v > 0.0)
     }
 
+    /// The no-cheese dungeon mode (docs/port/no-cheese.md).
+    pub fn no_cheese(&self) -> bool {
+        self.get(Key::NoCheese).as_bool()
+    }
+
     pub fn display(&self) -> Display {
         let int = |k| self.get(k).as_int().max(0) as u32;
         Display {
