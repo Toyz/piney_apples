@@ -505,6 +505,12 @@ list every pad the same way, the one read marked `[read]`.
   XInput pad, else gilrs's first with force feedback, else the first
   XInput pad; chosen once, at the game's first rumble); a pad read through
   HID does not vibrate (that needs Sony's own output reports).
+- The Controls page's button rows have not been bound with a real pad:
+  the shots (worklog 654) were driven by keys in a nested session with
+  no pad, which go through the same `act`; the pad's part (`nav::Presses`,
+  `pad_binding`) is tested on its own. Nor has a Deck run the Steam
+  Deck part above: the back grips mapped in Steam Input to keys or to
+  pad buttons are what Steam is known to offer, not tried here.
 - The mouse camera has not been played: its arithmetic is tested, but
   how 4 stick units per count at 100% feels, and whether holding the
   pointer behaves on Windows (confined, not locked), waits for a player.
