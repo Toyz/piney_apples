@@ -8441,6 +8441,9 @@ mod tests {
     /// Issue #77: Mac Anu's frame times, a diagnostic.
     mod mac_anu_frames;
 
+    /// The no-cheese dungeon mode: a dungeon left as it was played.
+    mod no_cheese;
+
     /// A story start's session (`--mode story:N`), its event task recording
     /// the blocks it plays. None without the disc.
     fn story_session(n: i32) -> Option<Session> {
