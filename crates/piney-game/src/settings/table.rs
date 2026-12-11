@@ -757,28 +757,28 @@ pub const TABLE: [Setting; 74] = [
         "save_state_button",
         Some(PadButton::R1),
         "Save state button",
-        "With the hold button held, saves a state into the slot chosen.",
+        "With the hold button held (or alone, with no hold button), saves a state into the slot chosen.",
     ),
     pad_button(
         Key::LoadStateButton,
         "load_state_button",
         Some(PadButton::L1),
         "Load state button",
-        "With the hold button held, loads the slot chosen.",
+        "With the hold button held (or alone, with no hold button), loads the slot chosen.",
     ),
     pad_button(
         Key::StateSlotPreviousButton,
         "state_slot_previous_button",
         Some(PadButton::Left),
         "Previous state slot button",
-        "With the hold button held, chooses the slot before.",
+        "With the hold button held (or alone, with no hold button), chooses the slot before.",
     ),
     pad_button(
         Key::StateSlotNextButton,
         "state_slot_next_button",
         Some(PadButton::Right),
         "Next state slot button",
-        "With the hold button held, chooses the slot after.",
+        "With the hold button held (or alone, with no hold button), chooses the slot after.",
     ),
     // Not the game's: rewind (`crate::rewind`), states kept as play goes on.
     Setting::new(
