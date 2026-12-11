@@ -224,7 +224,9 @@ event 4's dungeon for 10800 frames with 16 MiB and 30 s: the bytes held
 never pass 16 MiB, the span never passes 30 s, and the oldest kept state,
 undone through every difference, plays on as the run did.
 `the_controls_are_the_ports` checks the key, L3 and L2 together (neither
-alone), none while off, and the speeds. `ring_memory` (ignored) measures
+alone), none while off, and the speeds. `the_mark_is_drawn` builds the
+mark at 960x720 and 1920x1440 with the disc's font: a band whose box is
+at its right. `ring_memory` (ignored) measures
 the process's resident memory with the rewind on and off.
 
 Real run (worklog 652): `piney-game --mode story:3 --replay LOG --shot
@@ -235,3 +237,11 @@ walks 600 frames, has `console rewind_to 300`, and walks frames 301 to
 (all 60 different from each other). With `rewind_to 296` instead, all 30
 differ. In that run the ring is kept only because the log has a
 `rewind_to` line; it holds nothing otherwise.
+
+In a window (the game on lavapipe in a nested `kwin_wayland --virtual
+--xwayland`, R held by xdotool): the pictures go back while R is held,
+every present carries the 960x36 mark, and letting go logs `Rewound to
+frame F`. A screenshot there moves the keyboard focus, and winit lets
+held keys go when focus leaves, so a picture of the mark could not be
+taken that way (fast-forward's neither); the console's overlay, drawn
+the same way, shows.

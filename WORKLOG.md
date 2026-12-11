@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-651 entries: audio 52, battle 173, build 41, content 6, decomp 42, disc 6, engine 63, format 18, iop 3, render 139, save 26, script 65, test 285, tooling 74, ui 129, video 20, volumes 120, world 202. 198 entries still have open questions - [listed below](#still-open).
+652 entries: audio 52, battle 173, build 41, content 6, decomp 42, disc 6, engine 64, format 18, iop 3, render 139, save 27, script 65, test 286, tooling 74, ui 130, video 20, volumes 120, world 202. 199 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -663,10 +663,12 @@ The [reference](docs/README.md) says what is true now.
 | 649 | [Save states in memory: the whole running game kept and put back, frame for frame](worklog/0649-save-states-in-memory-the-whole-running-game-kept-and-put.md) | 2026-12-10 | engine, test, build |
 | 650 | [Save states on disk: rebuild keys chosen over replay, the file, refusals](worklog/0650-save-states-on-disk-rebuild-keys-chosen-over-replay-the.md) | 2026-12-10 | save, engine, test |
 | 651 | [Save states mid-movie and mid-cutscene sound on disk; table tests skip without work/](worklog/0651-save-states-mid-movie-and-mid-cutscene-sound-on-disk-table.md) | 2026-12-10 | save, engine, test |
+| 652 | [Rewind: a ring of keyed states every fourth frame, older ones as differences; held, the game runs back; let go, a load](worklog/0652-rewind-a-ring-of-keyed-states-every-fourth-frame-older-ones.md) | 2026-12-10 | engine, save, test, ui |
 
 ## Still open
 
-- [651. Save states mid-movie and mid-cutscene sound on disk; table tests skip without work/](worklog/0651-save-states-mid-movie-and-mid-cutscene-sound-on-disk-table.md) (3 questions) - a_state_holds_no_disc_bytes looks for decoded data only where a moment names it (the movie's picture, the queued...
+- [652. Rewind: a ring of keyed states every fourth frame, older ones as differences; held, the game runs back; let go, a load](worklog/0652-rewind-a-ring-of-keyed-states-every-fourth-frame-older-ones.md) (3 questions) - how much of the process's growth over the ring's bytes (282 to 371 MiB, against 39 with the rewind off) is the pool's...
+- [651. Save states mid-movie and mid-cutscene sound on disk; table tests skip without work/](worklog/0651-save-states-mid-movie-and-mid-cutscene-sound-on-disk-table.md) (2 questions) - a_state_holds_no_disc_bytes looks for decoded data only where a moment names it (the movie's picture, the queued...
 - [650. Save states on disk: rebuild keys chosen over replay, the file, refusals](worklog/0650-save-states-on-disk-rebuild-keys-chosen-over-replay-the.md) (2 questions) - the launcher's Controls rows for the states are still checked by its test only, not by a screenshot (from #649)
 - [648. A carry system, legs 4 and 5: the systems step the carry in place, and it clones](worklog/0648-a-carry-system-legs-4-and-5-the-systems-step-the-carry-in.md) - The heap (_ccMalloc's history, the clean-up's heap item) and the gate's inviteSpc build are still outside the carry.
 - [647. A carry system, leg 3: the streams' rand in place, the server by executable, WORLD_MAN::Quit by area, eventMng's camera, tcam, gcmn's bss as each load leaves it](worklog/0647-a-carry-system-leg-3-the-streams-rand-in-place-the-server.md) - Do the golden shots and the 412-run sweep on the branch tip match main's, as each commit's targeted harness does?
