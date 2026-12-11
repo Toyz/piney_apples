@@ -76,3 +76,27 @@ fn a_blow_with_the_party_down_ends_the_sparks() {
     assert_eq!(c.scene.chars[foe].condition_num, -1);
     sparks_gone(&mut s, foe, "the blow");
 }
+
+/// Issue #5's other half: a paralysed foe felled, not drained (here by
+/// poison at 1 HP), loses its sparks as it dies: its dying count's frames
+/// still run. The drain takes the foe off the lists at once, so only
+/// `clearConditionEnemy`'s clear can end them there.
+#[test]
+fn a_paralysed_foe_felled_ends_its_sparks() {
+    let Some(mut s) = field_with_mia_and_elk() else { return };
+    let foe = paralysed_foe(&mut s, 600.0);
+    let ch = &mut area(&mut s).world_mut().combat_mut().scene.chars[foe];
+    ch.cond.v[cond::POISON] = 3050;
+    ch.hp = 1;
+    let mut felled = false;
+    for _ in 0..600 {
+        step(&mut s, 1);
+        let c = area(&mut s).world().combat();
+        felled |= c.scene.chars[foe].cond[cond::DEAD] != 0;
+        if felled && !c.enemies().contains(&foe) {
+            break;
+        }
+    }
+    assert!(felled, "the Mimic was not felled");
+    sparks_gone(&mut s, foe, "the fall");
+}
