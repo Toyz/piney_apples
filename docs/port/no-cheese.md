@@ -10,7 +10,8 @@ worklog: 653
 
 Not the game's. An opt-in mode, off by default: the Settings page's
 Gameplay row **Dungeons remember** (`no_cheese_dungeons` in
-`settings.toml`, live in a running game). Off, the game plays as the PS2
+`settings.toml`, live in a running game, and the console's
+`no_cheese_dungeons on|off`). Off, the game plays as the PS2
 game did, frame for frame.
 
 ## What the game does

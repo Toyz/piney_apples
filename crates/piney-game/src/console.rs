@@ -711,6 +711,7 @@ mod tests {
                 "import_card",
                 "load_state_key",
                 "memory",
+                "no_cheese_dungeons",
                 "pad_log",
                 "pads",
                 "render_scale",
