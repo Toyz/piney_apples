@@ -34,7 +34,13 @@ pub(crate) fn frame(run: &mut Run, ring: &mut Ring, config: &Config, raw: &Raw) 
 }
 
 /// `n` frames from frame `from` by [`frame`], the pads `player`'s.
-fn play(run: &mut Run, ring: &mut Ring, config: &Config, (from, n): (u64, u64), player: &dyn Fn(u64) -> Raw) -> Vec<Told> {
+fn play(
+    run: &mut Run,
+    ring: &mut Ring,
+    config: &Config,
+    (from, n): (u64, u64),
+    player: &dyn Fn(u64) -> Raw,
+) -> Vec<Told> {
     (from..from + n).map(|f| frame(run, ring, config, &player(f))).collect()
 }
 
@@ -42,7 +48,12 @@ fn play(run: &mut Run, ring: &mut Ring, config: &Config, (from, n): (u64, u64), 
 /// silent, from the frame played last until it shows the state kept after
 /// frame `to`, each picture it shows read: the state, the sound's hold to
 /// let go once it is put back, and the frames held.
-fn hold_to(run: &mut Run, ring: &mut Ring, to: u64, against: &dyn Fn() -> Against) -> (Back, Option<piney_audio::Hold>, u32) {
+fn hold_to(
+    run: &mut Run,
+    ring: &mut Ring,
+    to: u64,
+    against: &dyn Fn() -> Against,
+) -> (Back, Option<piney_audio::Hold>, u32) {
     let rate = run.mode.frame_rate().max(1);
     let mut h = Holding::new(run.audio.as_ref().map(Audio::hold));
     let mut held = 0;
@@ -110,7 +121,12 @@ pub(crate) fn rewound(
     run.restore(kept);
     let loaded = play(run, &mut none, &off, (to, m), player);
     let parted = after.iter().zip(&loaded).position(|(a, b)| a != b);
-    assert_eq!(parted, None, "{name}: the rewound game and the loaded one parted at frame {:?}", parted.map(|p| to + p as u64));
+    assert_eq!(
+        parted,
+        None,
+        "{name}: the rewound game and the loaded one parted at frame {:?}",
+        parted.map(|p| to + p as u64)
+    );
     let mut changed = ring.land_at(to, against()).unwrap();
     perturb(&mut changed);
     run.restore(changed);
@@ -133,6 +149,9 @@ pub(crate) fn a_minute(ring: &Ring) -> f64 {
     let differences = (ring.held - ring.head.len()) as f64;
     differences / (last.vblanks - first.vblanks).max(1) as f64 * VBLANK_HZ * 60.0 / f64::from(1 << 20)
 }
+
+/// A moment's pads, frame by frame.
+type Player<'a> = &'a dyn Fn(u64) -> Raw;
 
 /// A moment: the run `make` makes, with its sound, the rewind on from its
 /// first frame, [`rewound`] about `n` frames in.
@@ -254,7 +273,12 @@ fn the_ring_keeps_to_its_budget() {
     let off = Config { on: false, ..config };
     let again = play(&mut run, &mut Ring::default(), &off, (first, 600), &st::walker);
     let parted = again.iter().zip(&told[first as usize..]).position(|(a, b)| a != b);
-    assert_eq!(parted, None, "the oldest state kept parted from the run at frame {:?}", parted.map(|p| first + p as u64));
+    assert_eq!(
+        parted,
+        None,
+        "the oldest state kept parted from the run at frame {:?}",
+        parted.map(|p| first + p as u64)
+    );
 }
 
 /// What the ring costs the process: ten minutes of event 4's dungeon with
@@ -275,7 +299,11 @@ fn ring_memory() {
         for f in (0..36_000).step_by(6000) {
             let _ = play(&mut run, &mut ring, &config, (f, 6000), &st::walker);
             let grew = resident().zip(before).map(|(a, b)| a.saturating_sub(b) >> 20);
-            eprintln!("  frame {}: resident grew {grew:?} MiB, {:.1} MiB kept", f + 6000, ring.bytes() as f64 / f64::from(1 << 20));
+            eprintln!(
+                "  frame {}: resident grew {grew:?} MiB, {:.1} MiB kept",
+                f + 6000,
+                ring.bytes() as f64 / f64::from(1 << 20)
+            );
         }
         let grew = resident().zip(before).map(|(a, b)| a.saturating_sub(b) >> 20);
         eprintln!(
@@ -375,7 +403,7 @@ fn unsqueeze(base: Option<&[u8]>, z: &[u8], len: usize) -> f64 {
 fn a_ring_costs() {
     let Some((iso, archive)) = st::disc() else { return };
     let still = |_: u64| Raw::default();
-    let moments: [(&str, st::Make, u64, bool, &dyn Fn(u64) -> Raw); 7] = [
+    let moments: [(&str, st::Make, u64, bool, Player); 7] = [
         ("town", &|iso, a| st::mode(iso, a, "world", false), 200, false, &st::walker),
         ("field", &|iso, a| st::mode(iso, a, "field:14", false), 300, false, &st::walker),
         ("event 3 in the field", &|iso, a| st::story(iso.to_path_buf(), a.clone(), 3), 300, true, &st::walker),

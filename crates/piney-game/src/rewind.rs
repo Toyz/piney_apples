@@ -134,6 +134,7 @@ pub struct Back {
 }
 
 /// The states kept, oldest first, and the disc data they name.
+#[derive(Default)]
 pub struct Ring {
     kept: VecDeque<Kept>,
     head: Vec<u8>,
@@ -142,12 +143,6 @@ pub struct Ring {
     vblanks: u64,
     /// The bytes held: the head and the differences.
     held: usize,
-}
-
-impl Default for Ring {
-    fn default() -> Ring {
-        Ring { kept: VecDeque::new(), head: Vec::new(), pool: Pool::default(), seq: 0, vblanks: 0, held: 0 }
-    }
 }
 
 impl Ring {

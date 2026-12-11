@@ -158,7 +158,8 @@ impl Pool {
 
     /// Slot `n`'s value, as `P`.
     fn get<P: Clone + 'static>(&self, n: u32) -> std::result::Result<P, String> {
-        let slot = self.slots.get(n as usize).and_then(Option::as_ref).ok_or_else(|| format!("pool slot {n} is empty"))?;
+        let slot =
+            self.slots.get(n as usize).and_then(Option::as_ref).ok_or_else(|| format!("pool slot {n} is empty"))?;
         slot.value.downcast_ref::<P>().cloned().ok_or_else(|| format!("pool slot {n} holds another kind"))
     }
 }
@@ -207,7 +208,11 @@ pub fn write_pooled<T: Serialize>(
     out
 }
 
-fn writing<T: Serialize>(value: &T, volume: Volume, seen: Seen) -> (Option<Seen>, std::result::Result<Vec<u8>, String>) {
+fn writing<T: Serialize>(
+    value: &T,
+    volume: Volume,
+    seen: Seen,
+) -> (Option<Seen>, std::result::Result<Vec<u8>, String>) {
     let was = WRITING.with(|w| w.borrow_mut().replace(seen));
     let vol = VOLUME.with(|c| c.replace(Some(volume)));
     let out = postcard::to_allocvec(value);

@@ -128,11 +128,32 @@ the newest is whole and taking a state touches only the newest two.
 **Why a pool.** Without one, a rewind's landing rebuilt every disc value
 the state names from the disc: 21 to 392 ms, a visible stall. With the
 pool, the same values come back (`Rc::ptr_eq`) in 3.5 to 11.5 ms. The
-values are the disc's, shared with the running game, so the pool adds
-only what the game has let go since (under 1000 values after ten
-minutes in a dungeon). That memory is not counted in the budget.
-Movies and stream cutscenes are not pooled: their sound (`Pcm`) and the
+values are the disc's, shared with the running game, so the pool costs
+only what the game has let go while a kept state still names it. Movies
+and stream cutscenes are not pooled: their sound (`Pcm`) and the
 movie's place are rebuilt from their own key, as a file's are.
+
+**What the process pays** (`ring_memory`, ignored: ten minutes walking
+event 4's dungeon with the sound, the defaults): with the rewind off the
+process grew 39 MiB; on, 282 MiB after the first 6000 frames and 371
+MiB at 36000, the ring holding 17 to 23 MiB the whole time. The rest:
+
+- The pool. After 6000 frames it held 1107 values: 867 effect scene
+  files, 145 hit-poly sets, and five copies of the floor (its Field,
+  Scene and Rooms), because the walker re-entered the floor five times
+  in the minute kept and every load builds new values. A state from
+  before a reload names that load's values, so they stay. Dropping the
+  pool freed 81 MiB (with glibc's mmap threshold fixed at 256 KiB).
+- The allocator. Each state is a full copy of the game and a body of
+  several MiB, made and freed every fourth frame among the long-lived
+  values, and glibc keeps the freed memory. A ring of whole-state
+  buffers reused in place, all the differences in one log, was tried
+  and grew more (555 MiB against 515 after 6000 frames), so it was left.
+- Before the differences were cut to their length, each kept the room
+  a whole state needed (`compress_bound`), and the run grew 1032 MiB.
+
+The budget is the ring's own bytes, as the setting says; the pool's
+values and the allocator's keep are on top of it.
 
 ## Going back and letting go
 
@@ -165,9 +186,9 @@ same state. A line whose frame the ring no longer keeps is refused and
 the run goes on.
 
 **Not done**: while held, the pictures are drawn with the current
-mode's overlay archive, so in a mode change (a stream started, a
-boot) an older picture can miss textures until let go. The pool's
-memory is not in the budget.
+mode's overlay archive, so across a mode change (a stream started or
+ended) an older picture can miss textures until let go. The pool's
+values and the allocator's keep are not in the budget (above).
 
 ## Tests
 
@@ -206,4 +227,11 @@ undone through every difference, plays on as the run did.
 alone), none while off, and the speeds. `ring_memory` (ignored) measures
 the process's resident memory with the rewind on and off.
 
-Real run: RESULT
+Real run (worklog 652): `piney-game --mode story:3 --replay LOG --shot
+S.png --frames 900 --every 10 --fast 4` on lavapipe, with a pad log that
+walks 600 frames, has `console rewind_to 300`, and walks frames 301 to
+600's pads again. Its 30 pictures after the rewind are frames 310 to
+600's, byte for byte, and its 60 before it are a run's without the line
+(all 60 different from each other). With `rewind_to 296` instead, all 30
+differ. In that run the ring is kept only because the log has a
+`rewind_to` line; it holds nothing otherwise.
