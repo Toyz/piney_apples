@@ -301,12 +301,7 @@ fn reading<T: DeserializeOwned>(
 
 /// The slot of the value at `addr` in the pool being written into, if one
 /// is ([`write_pooled`]); `key` its kind's key, written on its own.
-fn pooled<K: Serialize>(
-    addr: usize,
-    kind: TypeId,
-    key: &K,
-    value: impl FnOnce() -> Box<dyn Any>,
-) -> Option<u32> {
+fn pooled<K: Serialize>(addr: usize, kind: TypeId, key: &K, value: impl FnOnce() -> Box<dyn Any>) -> Option<u32> {
     let held = WRITING.with(|w| {
         let mut w = w.borrow_mut();
         let (pool, seq) = w.as_mut()?.pool.as_mut()?;

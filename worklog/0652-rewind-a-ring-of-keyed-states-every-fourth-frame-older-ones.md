@@ -156,39 +156,85 @@ The launcher's `fast_forward_by_the_pad` and the console's
 `tab_completes_the_commands` know the new rows and `rewind_to`.
 `the_mark_is_drawn` builds the mark at 960x720 and 1920x1440 with the
 disc's font: a band with its box at the right.
+`keyed::tests::a_key_met_again_is_kept_once` builds one key's value five
+times, as five floor loads do, and writes each into the pool as its own
+state. The pool holds one value, the four older copies are dropped, and
+every one of the five states reads back the newest.
 
 In a window too: the game on lavapipe in a nested `kwin_wayland
---virtual --xwayland`, R held by xdotool. The pictures went back while
-it was held, every present (64 in the second held) carried the 960x36
-mark, and letting go logged `Rewound to frame 1260`. No picture of the
-mark: the screenshot moves the keyboard focus, winit lets held keys go
-when focus leaves, and so every capture came after the release
-(fast-forward's mark the same). The console's overlay, drawn by the same
-presenter path, shows in that session.
+--virtual --xwayland`, R held by xdotool. The pictures go back while it
+is held and letting go logs `Rewound to frame F`. The mark was captured
+with ImageMagick's `import -window` on the nested Xwayland (an
+XGetImage of the game's window: nothing opens, the focus stays). In that
+session a key held once by xdotool is let go after about a second, with
+or without a capture: the game logged the landing a second after the
+press, the key still down. That is the harness's path, not the game's.
+Xwayland 24.1 sends XTEST's keys through libei to KWin (its log:
+`[xwayland ei]`), and KWin hands them back as a Wayland keyboard's; a
+real keyboard does not go that way. Pressed again every tenth of a
+second the key stays held, and the frames taken 0.6 to 2 s in show the
+mark:
+
+![The rewind held in a window: `<< 2x` at the top right](0652-rewind-a-ring-of-keyed-states-every-fourth-frame-older-ones/rewind-mark.png)
 
 ## What the process pays
 
-`ring_memory` (ignored) walks event 4's dungeon for 36000 frames with the
-defaults. With the rewind off the process grew 39 MiB; on, it grew 1032
-MiB, against 23 MiB held. Each difference was kept in a buffer the size
-of a whole state (`compress_bound`), touched memory the allocator could
-not give back. Cut to its length (`shrink_to_fit`), the run grows 282
-MiB by frame 6000 and 371 by 36000. Split, after 6000 frames:
+`ring_memory` (ignored) plays ten minutes (36000 frames) with the sound
+and the defaults (256 MB, a minute), one process with the rewind on and
+one with it off, and reads the resident memory (`/proc/self/statm`)
+every 6000 frames. The first build grew 1032 MiB in event 4's dungeon
+against 39 off, the ring holding 23. Three things were found and cut:
 
-- Taking snapshots alone grows the process 54 MiB, writing them 62, writing
-  and squeezing 52; keeping them grows it 283.
-- The pool held 1107 values then (80 at frame 36000): 867 effect scene
-  files, 145 hit-poly sets, and five copies of the floor's Field, Scene
-  and Rooms. The walker re-enters the floor five times in the minute
-  kept, each load builds new values, and a state from before a reload
-  names that load's. With glibc's mmap threshold fixed at 256 KiB,
-  dropping the pool frees 81 MiB and the ring 20 more.
-- The rest is the allocator: the freed copies and bodies stay with glibc
-  among the long-lived values.
+- **Each difference kept the room of a whole state** (`compress_bound`).
+  Cut to its length: 347 to 371 MiB.
+- **The pool kept every load's copy of the disc data.** It kept values
+  by address, and each floor load builds new ones. The walker re-enters
+  the floor five times a minute, so after 6000 frames the pool held 1107
+  values: 867 effect scene files, 145 hit-poly sets and five copies of
+  the floor's Field, Scene and Rooms. A state from before a reload named
+  that load's copy, so it stayed. Now a value met under a key the pool
+  holds (its kind and its key's bytes) takes that key's slot, and the
+  older states read the newest copy, built from the same key. Two values
+  with one key in one state still stay two. The pool holds 79 to 118
+  values; the dungeon's growth fell to 110 MiB.
+- **Each take copied the whole game** (`Session::snapshot`, the picture
+  and the sound) and wrote a fresh body, then a fresh zstd output the
+  size of a body. The ring now writes the running game through a
+  borrowed view (`SessionView`, `states::View`), with only the sound's
+  engine copied under its lock. It writes into a body buffer it keeps
+  (the head before last) and makes each difference in a kept room,
+  copied out at its length. It takes no snapshot.
 
-A ring that kept all differences in one `VecDeque` log and wrote each
-body into the last one's buffer grew more (555 MiB against 515), so it
-was left. The budget is the ring's own bytes, as its help says.
+After all three:
+
+| ten minutes | off | on | on - off | ring's bytes (most) |
+| --- | --- | --- | --- | --- |
+| event 4's dungeon | 38 MiB | 108 MiB | 70 MiB | 22.6 MiB |
+| Mac Anu | 17 | 66 | 49 | 23.9 (1.7 after a minute) |
+| from event 3's first battle on | 0 | 48 | 48 | 27.5 |
+
+The battle row starts at the first frame of the fight
+(`session::tests::battle_ring_memory`, the walker's pads after it).
+
+What is over the ring's bytes, 25 to 50 MiB:
+
+- Two buffers of a body's size kept for reuse, the spare body and the
+  difference's room (a body is 1.3 to 9.3 MiB), and zstd's context made
+  for each difference (a 2^20 table).
+- The pool's values that the game has let go while a kept state still
+  names them.
+- The allocator's keep. The ring's most is not given back when it
+  shrinks: Mac Anu's minute fell from 23.9 MiB to 1.7, and the process
+  did not. With glibc's mmap threshold fixed at 128 KiB
+  (`GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072`, no code), on -
+  off is 54 MiB in the dungeon (61 against 7) and 33 in Mac Anu (42
+  against 9). The dungeon's ten minutes then take 320 s, not 266. That
+  16 MiB is not worth an allocator crate or a `malloc_trim` (which
+  piney-game, forbidding unsafe code, cannot call), so none was added.
+
+So with the rewind on, the process grows by the ring's budget at most,
+plus 25 to 50 MiB. The budget is the ring's bytes: the newest state
+whole and every difference. The setting's help and `rewind.md` say so.
 
 ## Checks
 
@@ -213,6 +259,4 @@ as every other section.
 
 **Still unknown:**
 
-- how much of the process's growth over the ring's bytes (282 to 371 MiB, against 39 with the rewind off) is the pool's let-go values and how much the allocator's keep in ordinary play: only event 4's dungeon under the test walker, which re-enters the floor five times a minute, was measured
-- no picture of the mark in a window: a capture in the nested session moves the focus, which lets the held key go; a capture that keeps the focus, or a rewind held on a pad, would show it
 - pictures shown while held across a mode change (a stream started or ended) are drawn with the current mode's overlay archive and may miss textures until let go; not tested

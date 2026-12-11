@@ -2,7 +2,7 @@
 title: Rewind, recent play run back
 status: partial
 volumes: all
-covers: piney_game::rewind (Config, Ring, Back, Holding, speed, mark, EVERY), piney_data::keyed's Pool (write_pooled, read_pooled, Wire::Pool), the rewind* settings rows, the console's rewind_to, states::Headless (stepped, live), the window's keep_rewind_state, rewind_frame, rewind_release and rewind_line
+covers: piney_game::rewind (Config, Ring, Back, Holding, speed, mark, EVERY), piney_data::keyed's Pool (write_pooled, read_pooled, Wire::Pool), piney_game::session::SessionView, piney_game::states::View, the rewind* settings rows, the console's rewind_to, states::Headless (stepped, live), the window's keep_rewind_state, rewind_frame, rewind_release and rewind_line
 worklog: 652
 ---
 
@@ -58,25 +58,33 @@ the rewind does not go back across them.
 After every frame whose number (the pad log's count) is a multiple of
 4 (`rewind::EVERY`), `Ring::take` writes the state as
 [the save state body](save-states.md#what-a-state-holds) is written, by
-keys, with two differences:
+keys. It writes the running game through a borrowed view
+(`states::Live::view`, `Session::view`), so no copy of the game is made;
+only the sound's engine is copied, under its lock. There are two
+differences from a file's body:
 
 - **Disc data by its place in a pool** (`keyed::write_pooled`,
   `Wire::Pool`). The disc's values a state names (models, textures,
   tables, the movie's sound) are kept once in the ring's `Pool`, alive,
   and the state says which slot. Reading one back takes the value from
-  the pool, not the disc. A slot is freed once no kept state names it
-  (`Pool::keep_from`). A state file never has a pool slot, and reading a
-  pooled body as a file fails.
+  the pool, not the disc. A value met again under a key the pool already
+  holds (its kind and its key's bytes) takes that key's slot, so a floor
+  loaded five times is kept once and the older states read the newest
+  copy, built from the same key. Two values with one key in one state
+  stay two, as a file's read keeps them. A slot is freed once no kept
+  state names it (`Pool::keep_from`). A state file never has a pool
+  slot, and reading a pooled body as a file fails.
 - **The picture first** (`Writing`), so the rewind can show a state's
   picture without reading the rest of it (`Shown`).
 
 The newest state is held whole. When the next comes, the older one is
 kept only as its difference from the newer (`squeeze`, zstd with the
 newer body as its prefix, level 1). To go back, each difference is
-undone from the state after it (`unsqueeze`). The oldest go first
+undone from the state after it (`unsqueeze`). The body is written into
+a buffer the ring keeps (the head before last), and each difference is
+made in a kept room and copied out at its length. The oldest go first
 while the ring holds more than its budget or reaches further back than
-its seconds. The budget counts the bytes held: the newest whole and
-every difference.
+its seconds.
 
 ### The measurements
 
@@ -127,33 +135,49 @@ the newest is whole and taking a state touches only the newest two.
 
 **Why a pool.** Without one, a rewind's landing rebuilt every disc value
 the state names from the disc: 21 to 392 ms, a visible stall. With the
-pool, the same values come back (`Rc::ptr_eq`) in 3.5 to 11.5 ms. The
-values are the disc's, shared with the running game, so the pool costs
-only what the game has let go while a kept state still names it. Movies
+pool, the same values come back (`Rc::ptr_eq`) in 3.5 to 11.5 ms. Movies
 and stream cutscenes are not pooled: their sound (`Pcm`) and the
 movie's place are rebuilt from their own key, as a file's are.
 
-**What the process pays** (`ring_memory`, ignored: ten minutes walking
-event 4's dungeon with the sound, the defaults): with the rewind off the
-process grew 39 MiB; on, 282 MiB after the first 6000 frames and 371
-MiB at 36000, the ring holding 17 to 23 MiB the whole time. The rest:
+## What the memory setting covers, and what the process pays
 
-- The pool. After 6000 frames it held 1107 values: 867 effect scene
-  files, 145 hit-poly sets, and five copies of the floor (its Field,
-  Scene and Rooms), because the walker re-entered the floor five times
-  in the minute kept and every load builds new values. A state from
-  before a reload names that load's values, so they stay. Dropping the
-  pool freed 81 MiB (with glibc's mmap threshold fixed at 256 KiB).
-- The allocator. Each state is a full copy of the game and a body of
-  several MiB, made and freed every fourth frame among the long-lived
-  values, and glibc keeps the freed memory. A ring of whole-state
-  buffers reused in place, all the differences in one log, was tried
-  and grew more (555 MiB against 515 after 6000 frames), so it was left.
-- Before the differences were cut to their length, each kept the room
-  a whole state needed (`compress_bound`), and the run grew 1032 MiB.
+**The budget** (`rewind_memory`) is the ring's own bytes: the newest
+state whole and every difference. It is what `memory` (the console)
+reports and what the oldest states are let go to keep under.
 
-The budget is the ring's own bytes, as the setting says; the pool's
-values and the allocator's keep are on top of it.
+**The process pays more.** On top of the ring's bytes come:
+
+- two buffers of a state's size kept for reuse (the spare body and the
+  room a difference is made in; a body is 1.3 to 9.3 MiB), and zstd's
+  context made for each difference;
+- the disc values the game has let go while a kept state still names
+  them (the pool: 79 to 118 values in the dungeon);
+- what glibc keeps. When the ring shrinks, the memory it held is not
+  given back.
+
+Measured (`ring_memory`, ignored, and `session::tests::battle_ring_memory`;
+ten minutes with the sound and the defaults, one process on and one off,
+resident memory from `/proc/self/statm`):
+
+| ten minutes | off | on | on - off | ring's bytes (most) |
+| --- | --- | --- | --- | --- |
+| event 4's dungeon | 38 MiB | 108 MiB | 70 MiB | 22.6 MiB |
+| Mac Anu | 17 | 66 | 49 | 23.9 |
+| from event 3's first battle on | 0 | 48 | 48 | 27.5 |
+
+So with the rewind on, the process grows by at most the ring's most
+(never more than the budget), plus 25 to 50 MiB. Mac Anu's ring fell to
+1.7 MiB after its first minute; the process kept the 23.9. With glibc's
+mmap threshold fixed (`GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072`)
+on - off is 54 MiB in the dungeon and 33 in Mac Anu, but the dungeon's
+ten minutes take 20% longer. No allocator change was made for that 16
+MiB.
+
+How it got there (worklog 652): the first build grew 1032 MiB in the
+dungeon. Each difference kept the room of a whole state; the pool kept
+every floor load's copy of the disc data (1107 values after 6000
+frames, five copies of the floor); and each take copied the whole game.
+Those three were cut.
 
 ## Going back and letting go
 
@@ -187,8 +211,8 @@ the run goes on.
 
 **Not done**: while held, the pictures are drawn with the current
 mode's overlay archive, so across a mode change (a stream started or
-ended) an older picture can miss textures until let go. The pool's
-values and the allocator's keep are not in the budget (above).
+ended) an older picture can miss textures until let go. The process's
+cost over the budget (above) is not counted in it.
 
 ## Tests
 
@@ -226,8 +250,11 @@ undone through every difference, plays on as the run did.
 `the_controls_are_the_ports` checks the key, L3 and L2 together (neither
 alone), none while off, and the speeds. `the_mark_is_drawn` builds the
 mark at 960x720 and 1920x1440 with the disc's font: a band whose box is
-at its right. `ring_memory` (ignored) measures
-the process's resident memory with the rewind on and off.
+at its right. `keyed::tests::a_key_met_again_is_kept_once` writes one
+key's value built five times (five floor loads) as five states: the pool
+keeps one, the older copies are dropped, and all five read the newest.
+`ring_memory` and `battle_ring_memory` (ignored) measure the process's
+resident memory with the rewind on and off (above).
 
 Real run (worklog 652): `piney-game --mode story:3 --replay LOG --shot
 S.png --frames 900 --every 10 --fast 4` on lavapipe, with a pad log that
@@ -240,8 +267,8 @@ differ. In that run the ring is kept only because the log has a
 
 In a window (the game on lavapipe in a nested `kwin_wayland --virtual
 --xwayland`, R held by xdotool): the pictures go back while R is held,
-every present carries the 960x36 mark, and letting go logs `Rewound to
-frame F`. A screenshot there moves the keyboard focus, and winit lets
-held keys go when focus leaves, so a picture of the mark could not be
-taken that way (fast-forward's neither); the console's overlay, drawn
-the same way, shows.
+the mark shows (`import -window` on the nested Xwayland, which leaves
+the focus alone), and letting go logs `Rewound to frame F`. There a key
+xdotool holds once is let go after about a second: Xwayland 24.1 sends
+XTEST's keys through libei to KWin. Pressed again every tenth of a
+second, it stays held.

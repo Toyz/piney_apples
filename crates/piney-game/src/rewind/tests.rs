@@ -294,7 +294,8 @@ fn ring_memory() {
     let Some((iso, archive)) = st::disc() else { return };
     let town = std::env::var("PINEY_REWIND_SCENE").is_ok_and(|s| s == "town");
     let start = || {
-        let mode = if town { st::mode(&iso, &archive, "world", false) } else { st::story(iso.clone(), archive.clone(), 4) };
+        let mode =
+            if town { st::mode(&iso, &archive, "world", false) } else { st::story(iso.clone(), archive.clone(), 4) };
         Run::new(mode, Some(Audio::headless(&iso).unwrap()))
     };
     memory(if town { "town" } else { "dungeon" }, &start, &st::walker);

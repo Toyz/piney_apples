@@ -762,7 +762,7 @@ pub const TABLE: [Setting; 69] = [
         },
         I(256),
         "Rewind memory",
-        "The most memory the rewind keeps play in; past it, the oldest goes first. A minute of play takes about 15 to 30 MB (the desktop under 1), a movie playing about 250.",
+        "The most memory the rewind keeps play in; past it, the oldest goes first. A minute of play takes about 15 to 30 MB (the desktop under 1), a movie playing about 250. The game takes up to 50 MB more while the rewind is on.",
     )
     .live(),
     Setting::new(
