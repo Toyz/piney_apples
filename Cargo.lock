@@ -4861,6 +4861,7 @@ dependencies = [
  "pollster 1.0.1",
  "postcard",
  "serde",
+ "serde_json",
  "tracing",
  "tracing-subscriber",
  "webp-animation",
