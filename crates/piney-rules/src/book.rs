@@ -1,0 +1,424 @@
+//! The port's book of the rules: the switches and settings as the session
+//! last gave them, and each rule's state by id. It lives in the save state
+//! (`piney_desktop::SaveState`), so save states, their files and the
+//! rewind keep it with the game; its saved part goes in the slot's sidecar
+//! ([`crate::sidecar`]).
+
+use std::collections::BTreeMap;
+
+use piney_data::save::SaveData;
+use piney_data::volume::Volume;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+
+use crate::action::Action;
+use crate::hook::{Hook, HookKind};
+use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
+use crate::{Config, Cx, Rule};
+
+/// A value as JSON text: a rule's state, whatever its shape (a host
+/// outside Rust hands JSON in and out). `null` is nothing.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Json(String);
+
+impl Default for Json {
+    fn default() -> Self {
+        Json("null".into())
+    }
+}
+
+impl Json {
+    pub fn is_null(&self) -> bool {
+        self.0 == "null"
+    }
+
+    /// The value as `T`; T's default for nothing (or text that is not a
+    /// `T`, said in the log).
+    pub fn get<T: DeserializeOwned + Default>(&self) -> T {
+        serde_json::from_str(&self.0).unwrap_or_else(|e| {
+            tracing::warn!("a rule's state is not what it reads: {e}");
+            T::default()
+        })
+    }
+
+    pub fn set<T: Serialize>(&mut self, v: &T) {
+        self.0 = serde_json::to_string(v).expect("plain data");
+    }
+
+    pub fn text(&self) -> &str {
+        &self.0
+    }
+
+    pub(crate) fn value(&self) -> serde_json::Value {
+        serde_json::from_str(&self.0).unwrap_or_default()
+    }
+
+    pub(crate) fn of_value(v: &serde_json::Value) -> Json {
+        Json(v.to_string())
+    }
+}
+
+/// A rule's state: what it keeps with the save (the sidecar), what it
+/// keeps only while the game runs (save states and the rewind take it, a
+/// save does not, a load clears it), and the mails it has delivered.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct State {
+    saved: Json,
+    run: Json,
+    mails: Vec<PortMail>,
+}
+
+impl State {
+    pub fn saved<T: DeserializeOwned + Default>(&self) -> T {
+        self.saved.get()
+    }
+
+    pub fn set_saved<T: Serialize>(&mut self, v: &T) {
+        self.saved.set(v);
+    }
+
+    pub fn run<T: DeserializeOwned + Default>(&self) -> T {
+        self.run.get()
+    }
+
+    /// What it has under way; a value that writes as `null` (None) is
+    /// nothing, and the rule is no longer [`State::running`].
+    pub fn set_run<T: Serialize>(&mut self, v: &T) {
+        self.run.set(v);
+    }
+
+    /// Something under way: it hears its hooks even while off.
+    pub fn running(&self) -> bool {
+        !self.run.is_null()
+    }
+
+    /// The slot its mail `key` has.
+    pub fn mail_slot(&self, key: &str) -> Option<u16> {
+        self.mails.iter().find(|m| m.key == key).map(|m| m.slot)
+    }
+
+    pub fn mails(&self) -> &[PortMail] {
+        &self.mails
+    }
+
+    fn is_empty(&self) -> bool {
+        self.saved.is_null() && self.mails.is_empty()
+    }
+
+    pub(crate) fn kept(&self) -> (&Json, &[PortMail]) {
+        (&self.saved, &self.mails)
+    }
+
+    pub(crate) fn of_kept(saved: Json, mails: Vec<PortMail>) -> State {
+        State { saved, run: Json::default(), mails }
+    }
+}
+
+/// An older port's data a load found, offered to every rule's
+/// [`Rule::migrate`]: 0.1.13's `dhdataNN.nocheese` (its dungeons, the
+/// format it wrote) and the port's slots the save uses that no rule has.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Legacy {
+    pub no_cheese: Option<serde_json::Value>,
+    pub unclaimed: Vec<u16>,
+}
+
+/// The switches, the settings and every rule's state.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Book {
+    config: Config,
+    states: BTreeMap<String, State>,
+}
+
+impl Book {
+    /// The switches and settings the session holds, taken each frame.
+    pub fn configure(&mut self, config: &Config) {
+        if self.config != *config {
+            self.config = config.clone();
+        }
+    }
+
+    pub fn config(&self) -> &Config {
+        &self.config
+    }
+
+    pub fn state(&self, id: &str) -> Option<&State> {
+        self.states.get(id)
+    }
+
+    /// Rule `id`'s state, begun empty.
+    pub fn state_mut(&mut self, id: &str) -> &mut State {
+        self.states.entry(id.to_string()).or_default()
+    }
+
+    /// The rules a hook of `kind` reaches: on, or with something under way.
+    fn reached(&self, kind: HookKind) -> impl Iterator<Item = &'static dyn Rule> + '_ {
+        crate::all().into_iter().filter(move |r| {
+            let m = r.manifest();
+            m.hooks.contains(&kind) && (self.config.is_on(m) || self.states.get(m.id).is_some_and(State::running))
+        })
+    }
+
+    /// Whether a hook of `kind` reaches any rule: when none, the hook's
+    /// point need not build its view.
+    pub fn listening(&self, kind: HookKind) -> bool {
+        self.reached(kind).next().is_some()
+    }
+
+    /// The hook told to each rule it reaches, in the registry's order. The
+    /// mail actions are carried out on `save` here; the rest are handed
+    /// back for the hook's point. No rule reached, nothing changes.
+    pub fn hook(&mut self, volume: Volume, hook: &Hook, save: &mut SaveData) -> Vec<Action> {
+        let rules: Vec<&'static dyn Rule> = self.reached(hook.kind()).collect();
+        let mut out = Vec::new();
+        for rule in rules {
+            let m = rule.manifest();
+            let cx = Cx { volume, on: self.config.is_on(m), manifest: m, config: &self.config };
+            let mut state = self.states.remove(m.id).unwrap_or_default();
+            let actions = rule.hook(&cx, hook, &mut state);
+            for a in actions {
+                if let Some(a) = Self::mail_action(m.id, &mut state, &self.states, a, save) {
+                    out.push(a);
+                }
+            }
+            self.states.insert(m.id.to_string(), state);
+        }
+        out
+    }
+
+    /// A mail action of rule `id` carried out on `save`; any other handed
+    /// back.
+    fn mail_action(
+        id: &str,
+        state: &mut State,
+        others: &BTreeMap<String, State>,
+        a: Action,
+        save: &mut SaveData,
+    ) -> Option<Action> {
+        match a {
+            Action::Deliver { key, mail, read, order } => {
+                let slot = match state.mails.iter_mut().find(|m| m.key == key) {
+                    Some(m) => {
+                        m.mail = mail;
+                        m.slot
+                    }
+                    None => {
+                        let taken = |n: u16| {
+                            mail::used(save, n)
+                                || state.mail_slot_taken(n)
+                                || others.values().any(|s| s.mails.iter().any(|m| m.slot == n))
+                        };
+                        let Some(slot) = PORT_SLOTS.rev().find(|&n| !taken(n)) else {
+                            tracing::warn!("rule {id}: no port mail slot left for {key}");
+                            return None;
+                        };
+                        state.mails.push(PortMail { key, slot, mail });
+                        slot
+                    }
+                };
+                mail::deliver(save, slot, read, order);
+                None
+            }
+            Action::MarkRead { key } => {
+                match state.mail_slot(&key) {
+                    Some(slot) => mail::mark_read(save, slot),
+                    None => tracing::warn!("rule {id}: no mail {key} to mark read"),
+                }
+                None
+            }
+            Action::Claim { .. } => {
+                tracing::warn!("rule {id}: a claim is a migration's only");
+                None
+            }
+            a => Some(a),
+        }
+    }
+
+    /// A new game: every rule's state begun again (the switches stay).
+    pub fn new_game(&mut self) {
+        self.states.clear();
+    }
+
+    /// A save carried in from the volume before (CONVERT): what the rules
+    /// that carry keep with it stays, the rest begins again.
+    pub fn carried(&mut self) {
+        let carries = |id: &str| crate::find(id).is_some_and(|r| r.manifest().carries);
+        self.states.retain(|id, _| carries(id));
+        for s in self.states.values_mut() {
+            s.run = Json::default();
+        }
+    }
+
+    /// A save loaded: the rules' states as `kept` holds them (the slot's
+    /// sidecar, none when it had none), nothing under way, and an older
+    /// port's data offered to the rules ([`Legacy`]; the unclaimed port
+    /// slots worked out here from `save`).
+    pub fn loaded(&mut self, kept: BTreeMap<String, State>, no_cheese: Option<serde_json::Value>, save: &SaveData) {
+        self.states = kept;
+        let mapped = |n: u16| self.states.values().any(|s| s.mails.iter().any(|m| m.slot == n));
+        let unclaimed: Vec<u16> = PORT_SLOTS.filter(|&n| mail::used(save, n) && !mapped(n)).collect();
+        if no_cheese.is_none() && unclaimed.is_empty() {
+            return;
+        }
+        let legacy = Legacy { no_cheese, unclaimed };
+        for rule in crate::all() {
+            let m = rule.manifest();
+            let mut state = self.states.remove(m.id).unwrap_or_default();
+            for a in rule.migrate(&legacy, &mut state) {
+                match a {
+                    Action::Claim { slot, key, mail } if legacy.unclaimed.contains(&slot) && !self.slot_mapped(slot) => {
+                        state.mails.retain(|m| m.key != key);
+                        state.mails.push(PortMail { key, slot, mail });
+                    }
+                    a => tracing::warn!("rule {}: {a:?} is not a migration's", m.id),
+                }
+            }
+            if !state.is_empty() || state.running() {
+                self.states.insert(m.id.to_string(), state);
+            }
+        }
+    }
+
+    fn slot_mapped(&self, n: u16) -> bool {
+        self.states.values().any(|s| s.mails.iter().any(|m| m.slot == n))
+    }
+
+    /// The rules' states that go with a save, by id; empty when no rule
+    /// keeps anything (no sidecar then).
+    pub fn kept(&self) -> BTreeMap<&str, &State> {
+        self.states.iter().filter(|(_, s)| !s.is_empty()).map(|(id, s)| (id.as_str(), s)).collect()
+    }
+
+    /// The text of the rules' mail in slot `n`, and whose it is.
+    pub fn mail(&self, n: u16) -> Option<(MailId, &MailText)> {
+        self.states.iter().find_map(|(id, s)| {
+            s.mails.iter().find(|m| m.slot == n).map(|m| (MailId { rule: id.clone(), key: m.key.clone() }, &m.mail))
+        })
+    }
+
+    /// Every rule's mail by slot.
+    pub fn mails(&self) -> impl Iterator<Item = (u16, &MailText)> {
+        self.states.values().flat_map(|s| s.mails.iter().map(|m| (m.slot, &m.mail)))
+    }
+}
+
+impl State {
+    fn mail_slot_taken(&self, n: u16) -> bool {
+        self.mails.iter().any(|m| m.slot == n)
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::action::{Breakable, Order};
+    use crate::hook::{DesktopEntered, GameStarted};
+    use crate::{Manifest, Setting, Value};
+
+    /// A rule of the tests' own: at each desktop entry it counts (saved)
+    /// and asks for the room's first breakable broken, and at a new game
+    /// it delivers a mail, read when its setting `read` is on.
+    pub(crate) struct Toy;
+
+    pub(crate) static TOY: Manifest = Manifest {
+        id: "toy_book",
+        name: "Toy",
+        about: "the book's tests' rule",
+        on_by_default: false,
+        carries: false,
+        hooks: &[HookKind::DesktopEntered, HookKind::GameStarted],
+        settings: &[Setting { name: "read", default: Value::Bool(false), help: "its mail comes read" }],
+    };
+
+    impl Rule for Toy {
+        fn manifest(&self) -> &'static Manifest {
+            &TOY
+        }
+
+        fn hook(&self, cx: &Cx<'_>, hook: &Hook, state: &mut State) -> Vec<Action> {
+            match hook {
+                Hook::DesktopEntered(_) => {
+                    let n: u32 = state.saved();
+                    state.set_saved(&(n + 1));
+                    vec![Action::Breakables(vec![Breakable::Broken])]
+                }
+                Hook::GameStarted(_) => {
+                    let read = cx.setting("read") == Some(Value::Bool(true));
+                    let mail = MailText { title: "Toy".into(), ..MailText::default() };
+                    vec![Action::Deliver { key: "hello".into(), mail, read, order: Order::Last }]
+                }
+                _ => Vec::new(),
+            }
+        }
+    }
+
+    fn registered() {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| crate::register(&Toy).unwrap());
+    }
+
+    fn save() -> SaveData {
+        let mut s = SaveData::new();
+        for i in 0..piney_data::save::MAIL_SLOTS {
+            s.set_mail_order(i, -1);
+        }
+        s
+    }
+
+    #[test]
+    fn off_the_hook_changes_nothing() {
+        registered();
+        let mut book = Book::default();
+        book.configure(&Config { on: [("old_worlds".to_string(), false)].into(), ..Config::default() });
+        let (mut s, before) = (save(), book.clone());
+        let fresh = s.clone();
+        assert!(!book.listening(HookKind::DesktopEntered));
+        assert!(book.hook(Volume::Mut, &Hook::GameStarted(GameStarted { carried: false }), &mut s).is_empty());
+        assert_eq!((s, book), (fresh, before));
+    }
+
+    #[test]
+    fn a_rule_on_acts_and_keeps_its_state() {
+        registered();
+        let mut book = Book::default();
+        let mut config = Config::default();
+        config.apply_line("rule toy_book on").unwrap();
+        config.apply_line("rule old_worlds off").unwrap();
+        book.configure(&config);
+        let mut s = save();
+        let entered = Hook::DesktopEntered(DesktopEntered { first: true });
+        assert_eq!(book.hook(Volume::Inf, &entered, &mut s), [Action::Breakables(vec![Breakable::Broken])]);
+        book.hook(Volume::Inf, &entered, &mut s);
+        assert_eq!(book.state("toy_book").unwrap().saved::<u32>(), 2);
+        assert!(book.hook(Volume::Inf, &Hook::GameStarted(GameStarted { carried: false }), &mut s).is_empty());
+        let slot = book.state("toy_book").unwrap().mail_slot("hello").unwrap();
+        assert_eq!((slot, s.mail(511), s.mail_order(0)), (511, 1, 511));
+        assert_eq!(book.mail(511).unwrap().0, MailId { rule: "toy_book".into(), key: "hello".into() });
+        // Another rule's mail goes below it.
+        config.apply_line("rule toy_book read on").unwrap();
+        book.configure(&config);
+        book.state_mut("toy_book").mails.clear();
+        book.hook(Volume::Inf, &Hook::GameStarted(GameStarted { carried: false }), &mut s);
+        assert_eq!((s.mail(510), s.mail_order(1)), (4, 510), "511 is used in the save, so 510; read");
+        // A new game forgets it all; the switches stay.
+        book.new_game();
+        assert!(book.kept().is_empty() && book.config().is_on(&TOY));
+    }
+
+    #[test]
+    fn a_load_offers_an_unclaimed_slot() {
+        registered();
+        let mut s = save();
+        s.new_mail(511);
+        let mut book = Book::default();
+        book.loaded(BTreeMap::new(), None, &s);
+        let (id, text) = book.mail(511).expect("claimed");
+        assert_eq!((id.rule.as_str(), id.key.as_str(), text.title.as_str()), ("old_worlds", "helba", "Old Worlds"));
+        // Claimed already: the next load leaves it.
+        let kept: BTreeMap<String, State> = book.kept().into_iter().map(|(k, v)| (k.to_string(), v.clone())).collect();
+        let mut again = Book::default();
+        again.loaded(kept, None, &s);
+        assert_eq!(again.kept(), book.kept());
+    }
+}

@@ -1,0 +1,17 @@
+[package]
+name = "piney-rules"
+version = "0.1.0"
+description = "Rules that may change play: hooks with plain data views in and actions out, each rule's state kept by the port per rule id (the save's sidecar, save states, the rewind, the pad log), and the bundled rules (Dungeons remember, Old Worlds)."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+piney-data.workspace = true
+serde.workspace = true
+serde_json = "1.0.151"
+blake3 = "1"
+tracing.workspace = true
+
+[lints]
+workspace = true

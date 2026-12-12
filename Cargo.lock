@@ -4931,6 +4931,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "piney-rules"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "piney-data",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
 name = "piney-stream"
 version = "0.1.0"
 dependencies = [

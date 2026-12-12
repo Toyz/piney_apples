@@ -1,0 +1,171 @@
+//! "Old Worlds": the port's mail from Helba (docs/engine/desktop.md, "The
+//! port's own mail"). On Infection it arrives new with the new game's
+//! first mails, straight after Yasuhiko's (mail 4), so the mailer lists it
+//! below CC Corporation's two; on the later volumes a new game finds it in
+//! the box already read, as carried from the game before, and a save
+//! carried in has it read if the game before never sent it (a save from
+//! the PS2). On by default.
+
+use crate::action::{Action, Order};
+use crate::book::{Legacy, State};
+use crate::hook::{Hook, HookKind};
+use crate::mail::MailText;
+use crate::{Cx, Manifest, Rule, Volume};
+
+pub const ID: &str = "old_worlds";
+
+/// The mail's key.
+pub const HELBA: &str = "helba";
+
+/// The slot 0.1.13 and before put it in, the save's last.
+pub const LEGACY_SLOT: u16 = 511;
+
+/// Yasuhiko's mail, which Infection's event 1 sends first.
+const YASUHIKO: i16 = 4;
+
+/// Helba's photo in `PhotName` (her mails' `fromNo`).
+const HELBA_PHOTO: i32 = 17;
+
+pub static MANIFEST: Manifest = Manifest {
+    id: ID,
+    name: "Old Worlds",
+    about: "a mail from Helba about the port, with the first mails of a new game",
+    on_by_default: true,
+    carries: true,
+    hooks: &[HookKind::GameStarted, HookKind::MailSent],
+    settings: &[],
+};
+
+pub struct OldWorlds;
+
+/// The body, as the game's mails are laid out.
+const LINES: &[&str] = &[
+    "",
+    "So, you have logged in again.",
+    "Not through a plugin this time.",
+    "",
+    "I remember the old way. A world",
+    "held together by #YBIOS dumps#W,",
+    "#YGS plugins#W and #Yspeedhacks#W.",
+    "A world that went black at every",
+    "Chaos Gate and called it",
+    "\"a known issue.\"",
+    "",
+    "They turned the #YEE Cyclerate#W up",
+    "until the sky itself flickered,",
+    "then told the Board it was",
+    "\"perfect, 60 fps, no bugs.\"",
+    "",
+    "They were emulating a dream of",
+    "\"The World.\" Badly.",
+    "",
+    "This one is not emulated.",
+    "It was rewritten, line by line,",
+    "by someone who read all of it.",
+    "",
+    "Try not to break it.",
+    "",
+    "Press #YF#W to pay respects to the",
+    "GS plugin.",
+    "",
+    "...I will be watching.",
+    "",
+];
+
+/// The mail.
+pub fn mail() -> MailText {
+    MailText {
+        title: "Old Worlds".into(),
+        from: "Helba".into(),
+        photo: HELBA_PHOTO,
+        lines: LINES.iter().map(|l| l.to_string()).collect(),
+        replies: Vec::new(),
+    }
+}
+
+fn deliver(read: bool, order: Order) -> Vec<Action> {
+    vec![Action::Deliver { key: HELBA.into(), mail: mail(), read, order }]
+}
+
+impl Rule for OldWorlds {
+    fn manifest(&self) -> &'static Manifest {
+        &MANIFEST
+    }
+
+    fn hook(&self, cx: &Cx<'_>, hook: &Hook, _state: &mut State) -> Vec<Action> {
+        match (hook, cx.volume) {
+            // Event 1's mails: hers right after Yasuhiko's, as it sends it.
+            (Hook::MailSent(m), Volume::Inf) if m.mail == YASUHIKO => deliver(!m.play, Order::Last),
+            // A later volume's new game: in the box already read, first.
+            (Hook::GameStarted(g), v) if v != Volume::Inf && !g.carried => deliver(true, Order::Last),
+            // A carried save that never had it: read, with the oldest.
+            (Hook::GameStarted(_), v) if v != Volume::Inf => deliver(true, Order::First),
+            _ => Vec::new(),
+        }
+    }
+
+    /// A save of 0.1.13 or before holds the mail in slot 511 with no
+    /// sidecar to say so: it is hers.
+    fn migrate(&self, legacy: &Legacy, state: &mut State) -> Vec<Action> {
+        if state.mail_slot(HELBA).is_none() && legacy.unclaimed.contains(&LEGACY_SLOT) {
+            return vec![Action::Claim { slot: LEGACY_SLOT, key: HELBA.into(), mail: mail() }];
+        }
+        Vec::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::book::Book;
+    use crate::hook::{GameStarted, MailSent};
+    use piney_data::save::{MAIL_SLOTS, SaveData};
+
+    /// No line is wider than the game's widest (34 characters once the
+    /// colour codes are left out).
+    #[test]
+    fn lines_fit_the_mail_window() {
+        for l in LINES {
+            let shown = l.replace("#Y", "").replace("#W", "");
+            assert!(shown.len() <= 34, "{shown:?} is {} wide", shown.len());
+            assert!(!l.contains('%'), "a % would be read as a format");
+        }
+    }
+
+    fn order(s: &SaveData) -> Vec<i16> {
+        (0..MAIL_SLOTS).map(|i| s.mail_order(i)).take_while(|&m| m >= 0).collect()
+    }
+
+    fn save() -> SaveData {
+        let mut s = SaveData::new();
+        (0..MAIL_SLOTS).for_each(|i| s.set_mail_order(i, -1));
+        s
+    }
+
+    /// Infection: after mail 4, new, in slot 511; the later volumes' new
+    /// game: read; a carried save: read, the oldest, unless it is there.
+    #[test]
+    fn where_it_arrives() {
+        let (mut b, mut s) = (Book::default(), save());
+        for m in [4, 5, 320] {
+            s.new_mail(m);
+            b.hook(Volume::Inf, &Hook::MailSent(MailSent { mail: m as i16, play: true }), &mut s);
+        }
+        assert_eq!((order(&s), s.mail(511)), (vec![4, 511, 5, 320], 1));
+        let started = |carried| Hook::GameStarted(GameStarted { carried });
+        assert!(b.hook(Volume::Inf, &started(false), &mut s).is_empty());
+        let (mut b, mut s) = (Book::default(), save());
+        b.hook(Volume::Mut, &started(false), &mut s);
+        assert_eq!((order(&s), s.mail(511)), (vec![511], 4));
+        let (mut b, mut s) = (Book::default(), save());
+        s.new_mail(7);
+        b.hook(Volume::Qua, &started(true), &mut s);
+        assert_eq!((order(&s), s.mail(511)), (vec![511, 7], 4));
+        let mut kept = save();
+        kept.new_mail(511);
+        let mut b = Book::default();
+        b.loaded(Default::default(), None, &kept);
+        b.hook(Volume::Out, &started(true), &mut kept);
+        assert_eq!((order(&kept), kept.mail(511)), (vec![511], 1), "carried as it was");
+    }
+}
