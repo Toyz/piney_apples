@@ -522,8 +522,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 // chat HANDLE V0..V5: a member's personality +200 on.
                 let h = n(1) as u32;
                 for c in world.party.iter_mut().flatten().filter(|c| c.handle == h) {
-                    for k in 0..6 {
-                        c.chat[k] = n(2 + k) as i16;
+                    for (k, v) in c.chat.iter_mut().enumerate().take(6) {
+                        *v = n(2 + k) as i16;
                     }
                 }
             }
