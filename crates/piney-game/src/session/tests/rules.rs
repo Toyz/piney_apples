@@ -158,15 +158,6 @@ fn a_rule_s_switch_replays_from_a_pad_log() {
     assert_eq!((boxes(s), entries(nc::world(s).state())), (0, 1), "the replay's dungeon");
 }
 
-/// Every rule off, as the console and the pad log switch them.
-fn all_off() -> Config {
-    let mut c = Config::default();
-    for r in piney_rules::all() {
-        c.apply_line(&Config::line(r.manifest().id, false)).unwrap();
-    }
-    c
-}
-
 /// No rule on, the no-cheese walk on every disc here is main's: on
 /// Infection (where the walk meets no port mail) the fixture main made
 /// before the rules existed; on the later volumes the walk as the
@@ -180,7 +171,7 @@ fn no_rule_on_plays_as_main() {
             eprintln!("{disc}.iso not present; skipped");
             continue;
         }
-        let off = Setup { rules: all_off(), blind: disc != "infection" };
+        let off = Setup { rules: Config::none_on(), blind: disc != "infection" };
         let lines = |s: &mut Session| {
             for r in piney_rules::all() {
                 s.console(&Config::line(r.manifest().id, false));
@@ -226,12 +217,14 @@ fn a_later_volume_s_new_game_has_helba_s_mail_read() {
             eprintln!("{disc}.iso not present; skipped");
             continue;
         }
+        let count = piney_desktop::content::mail_count(volume_of(&iso));
+        assert_eq!(count, 375, "{disc}: the volume's own mails, below the port's slots");
         let mut d = Iso::open(&iso).unwrap();
         let (on, _) = crate::world::new_game_ruled(&mut d, &Config::default()).unwrap();
         assert_eq!(old_worlds::slot(&on.rules), Some(511), "{disc}: the slot");
         assert_eq!(on.save.mail(511), 4, "{disc}: read");
         assert_eq!(order(&on.save).last(), Some(&511), "{disc}: in the order");
-        let (off, _) = crate::world::new_game_ruled(&mut d, &all_off()).unwrap();
+        let (off, _) = crate::world::new_game_ruled(&mut d, &Config::none_on()).unwrap();
         assert!(port_used(&off.save).is_empty() && off.rules.kept().is_empty(), "{disc}: port mail with it off");
         let mut blind = on.save;
         nc::without_port_mail(&mut blind);
@@ -248,6 +241,7 @@ fn infection_without_old_worlds_has_the_game_s_mail_alone() {
     new_game(&mut s, &mut pad);
     settle(&mut s, &mut pad);
     run(&mut s, &mut pad, 0..400, &[]);
+    assert_eq!(piney_desktop::content::mail_count(Volume::Inf), 326, "Infection's own mails");
     let save = s.save_mut().expect("the desktop's save");
     assert_eq!(order(save), [4, 5, 320]);
     assert!(port_used(save).is_empty(), "port mail");
@@ -303,7 +297,7 @@ fn helba_s_mail_is_carried_infection_to_quarantine() {
         eprintln!("skipped: no tables");
         return;
     }
-    for (case, with_helba, rules) in [("port", true, Config::default()), ("ps2", false, Config::default()), ("off", false, all_off())] {
+    for (case, with_helba, rules) in [("port", true, Config::default()), ("ps2", false, Config::default()), ("off", false, Config::none_on())] {
         let dir = nc::card_dir(&format!("carry-{case}"));
         let mut state = piney_desktop::SaveState::fresh();
         state.save.bytes_mut()[..5].copy_from_slice(b"Haru\0");
@@ -359,7 +353,7 @@ fn a_0_1_13_save_loads_and_migrates() {
             continue;
         }
         let dir = nc::card_dir(&format!("old-{disc}"));
-        let mut state = crate::world::new_game_ruled(&mut Iso::open(&iso).unwrap(), &all_off()).unwrap().0;
+        let mut state = crate::world::new_game_ruled(&mut Iso::open(&iso).unwrap(), &Config::none_on()).unwrap().0;
         state.save.read_new_mail(511);
         nc::saved(&iso, &dir, &state);
         let folder = dir.join(piney_desktop::card::own_dir_name(volume_of(&iso)));

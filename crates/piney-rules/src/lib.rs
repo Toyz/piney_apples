@@ -88,6 +88,12 @@ pub struct Config {
 }
 
 impl Config {
+    /// Every rule off: the game as the PS2 plays it (a check against the
+    /// game's own recordings).
+    pub fn none_on() -> Config {
+        Config { on: all().iter().map(|r| (r.manifest().id.to_string(), false)).collect(), ..Config::default() }
+    }
+
     pub fn is_on(&self, m: &Manifest) -> bool {
         self.on.get(m.id).copied().unwrap_or(m.on_by_default)
     }

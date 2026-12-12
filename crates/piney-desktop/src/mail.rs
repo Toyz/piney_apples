@@ -113,7 +113,7 @@ impl Strings {
 /// A mail's `reFlg` and `mailFlg` as the loaded table holds them: the file
 /// has every `mailFlg` 0; the desktop sets them as mails are read and
 /// replied to, and the table is fresh each time the overlay loads.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Flags {
     re_flg: i32,
     mail_flg: i32,
@@ -130,9 +130,10 @@ struct Keys {
     cancel: u32,
 }
 
-/// Mail `m` of the table, or the rule's mail over its slot.
+/// Mail `m` of the table, or the rule's mail over its slot; a slot of
+/// neither shows nothing ([`content::NO_MAIL`]).
 fn row<'a>(table: &'a [Mail], port: &'a std::collections::BTreeMap<usize, Mail>, m: usize) -> &'a Mail {
-    port.get(&m).unwrap_or(&table[m])
+    port.get(&m).or(table.get(m)).unwrap_or(&content::NO_MAIL)
 }
 
 /// `MailList_control`.
@@ -143,8 +144,7 @@ pub struct Mailer {
     strings: Strings,
     parody: bool,
     volume: Volume,
-    /// The volume's own mails ([`content::mail_count`]); empty rows follow
-    /// them in `table` to the save's last slot.
+    /// The volume's own mails ([`content::mail_count`]), `table`'s rows.
     count: usize,
     /// The table, in RAM.
     table: Keyed<Rows<Mail>>,
@@ -213,7 +213,9 @@ impl Mailer {
         let parody = save.parody();
         let count = content::mail_count(assets.volume);
         let table = Keyed::with((assets.volume, parody), Rows(content::mail_table(assets.volume, parody)));
-        let flags = table.iter().map(|m| Flags { re_flg: m.re_flg, mail_flg: m.mail_flg }).collect();
+        let flags = (0..MAIL_SLOTS)
+            .map(|m| table.get(m).map_or(Flags::default(), |m| Flags { re_flg: m.re_flg, mail_flg: m.mail_flg }))
+            .collect();
         let curs = cursor_texture(&assets.desk);
         let mut mailer = Mailer {
             desk: assets.desk.clone(),
@@ -322,7 +324,7 @@ impl Mailer {
                 }
                 MailState::Other(_) => {}
             }
-            if m < self.table.len() {
+            if m < MAIL_SLOTS {
                 self.list.insert(0, m);
             }
         }

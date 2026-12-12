@@ -457,7 +457,9 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `data_drain_movie` | Gameplay | 1 on, 0 off | 1 | |
 | `map_mode` | Gameplay | the towns' map: 0 shown, 1 hidden | 0 | |
 | `disc_speed` | Gameplay | 0 instant, else DVD 1x multiples (1 to 8 listed, any read) | 0 | `--dvd [SPEED]`, `--cdrom [SPEED]` |
-| `no_cheese_dungeons` | Gameplay | `true` or `false`: a random dungeon keeps what was opened, broken and cleared until its Gott statue is opened ([no-cheese.md](no-cheese.md)) | false | |
+| `no_cheese_dungeons` | Gameplay | `true` or `false`: a random dungeon keeps what was opened, broken and cleared until its Gott statue is opened ([no-cheese.md](no-cheese.md)); the rule `dungeons_remember` | false | |
+| `old_worlds_mail` | Gameplay | `true` or `false`: a new game gets Helba's mail about the port; off, none arrives and one in the box stays; the rule `old_worlds` ([rules.md](rules.md)) | true | |
+| `rule.ID`, `rule.ID.SETTING` | (none) | `on` or `off`, or the setting's value: a rule without a row of its own ([rules.md](rules.md)) | the rule's | |
 | `key_up`, `key_down`, `key_left`, `key_right` | Keyboard | a key, or `none` | `up`, `down`, `left`, `right` | |
 | `key_cross`, `key_circle`, `key_square`, `key_triangle` | Keyboard | a key, or `none` | `enter`, `x`, `a`, `s` | |
 | `key_l1`, `key_r1`, `key_l2`, `key_r2`, `key_l3`, `key_r3` | Keyboard | a key, or `none` | `q`, `w`, `1`, `2`, `c`, `v` | |

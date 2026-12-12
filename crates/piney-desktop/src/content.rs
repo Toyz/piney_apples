@@ -45,14 +45,23 @@ where
 }
 
 /// The mailer's table as the overlay loads it: the volume's mails (Parody
-/// Mode's or not), then empty rows to the save's last slot. The rules'
-/// mails lie over the port's slots among them ([`port_mail`]).
+/// Mode's or not). The rules' mails are the port's slots' ([`port_mail`]).
 pub fn mail_table(v: Volume, parody: bool) -> Vec<Mail> {
-    let count = mail_count(v);
-    let mut table: Vec<_> = (0..count).map(|i| mail(v, i, parody)).collect();
-    table.extend((count..crate::save::MAIL_SLOTS).map(|n| Mail { no: n as i32, ..Mail::default() }));
-    table
+    (0..mail_count(v)).map(|i| mail(v, i, parody)).collect()
 }
+
+/// A slot past the table that no rule's mail holds: nothing to show.
+pub static NO_MAIL: Mail = Mail {
+    no: -1,
+    re_flg: 0,
+    mail_flg: 0,
+    title: Vec::new(),
+    from: Vec::new(),
+    from_no: 0,
+    lines: Vec::new(),
+    one_res: None,
+    two_res: None,
+};
 
 /// Not the game's: a rule's mail in slot `n` as the table holds a mail
 /// (docs/port/rules.md); with replies it waits for an answer.

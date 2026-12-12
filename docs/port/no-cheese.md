@@ -2,8 +2,8 @@
 title: No-cheese dungeons, a random dungeon remembered until its statue is opened
 status: solid
 volumes: all
-covers: piney_data::no_cheese (Memory, Key, Dungeon, Standing, Room, the sidecar), piney_world::no_cheese (NoCheese, remembers, standing, statue_opened, gone, breakables), World::remember and no_cheese_entries, Combat::start_entries (DungeonEntries standing and room), SaveState::no_cheese, Carry::no_cheese, SaveSys write and load (the sidecar), MemoryCard write_beside and read_beside, card import_slots, rewrite_slot, restore_slot, save_files, the no_cheese_dungeons setting, INF main 0x001a1f20 (WORLD_MAN::EntryGimmick), INF gcmn 0x005477e0 (ItemIdolMenu), INF gcmn 0x00430200 (deleteEventEntry)
-worklog: 653
+covers: piney_rules::bundled::dungeons_remember (DungeonsRemember, Memory, Dungeon, Standing, Room, remembers), piney_rules::hook (DungeonKey, Thing, Fresh, Statue, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft), piney_world::rules (Room, placed, standing, opened_statues, breakables), World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook, Remove and Breakables), Carry::rule_room, SaveState::rules, the dhdataNN.rules sidecar and 0.1.13's dhdataNN.nocheese, MemoryCard write_beside and read_beside, card import_slots, rewrite_slot, restore_slot, save_files, the no_cheese_dungeons setting, INF main 0x001a1f20 (WORLD_MAN::EntryGimmick), INF gcmn 0x005477e0 (ItemIdolMenu), INF gcmn 0x00430200 (deleteEventEntry)
+worklog: 653, 658
 ---
 
 # No-cheese dungeons
@@ -11,8 +11,14 @@ worklog: 653
 Not the game's. An opt-in mode, off by default: the Settings page's
 Gameplay row **Dungeons remember** (`no_cheese_dungeons` in
 `settings.toml`, live in a running game, and the console's
-`no_cheese_dungeons on|off`). Off, the game plays as the PS2
-game did, frame for frame.
+`no_cheese_dungeons on|off` or `rule dungeons_remember on|off`). Off,
+the game plays as the PS2 game did, frame for frame.
+
+It is the bundled rule `dungeons_remember`
+(`crates/piney-rules/src/bundled/dungeons_remember.rs`) on the port's rule
+hooks ([rules.md](rules.md)): the core only reports the dungeon entered,
+rooms and the dungeon left and statues opened, and removes what the rule
+asks. Its logic and memory are the rule's.
 
 ## What the game does
 
@@ -90,24 +96,43 @@ are the rows recorded.
 dungeon is left) forgets the dungeon. The next entry is the game's, and
 the mode begins remembering it again from there.
 
+## How the hooks carry it
+
+| hook | the rule |
+| --- | --- |
+| `DungeonEntered`, fresh | with the rule on and the dungeon one it remembers, a visit begins (its `run` state, the dungeon's key); a dungeon remembered already gets `Remove` for every placed object its standing list does not match |
+| `DungeonEntered` | in a visit, `Breakables` from the room's record (none: the game's draw) |
+| `StatueOpened`, a Gott statue | in a visit: the dungeon forgotten, the visit over |
+| `RoomLeft` | in a visit: the room's breakables recorded |
+| `DungeonLeft` | in a visit: what still stands recorded, the visit over |
+
+A visit under way keeps the rule reached while it is off, so turning it
+off mid-visit still records to the visit's end.
+
 ## Where it is kept
 
-`SaveState::no_cheese` holds the memory (`piney_data::no_cheese::Memory`),
-so save states and the rewind take it with the rest of the state;
-`Carry::no_cheese` holds the setting and the visit. The PS2 save is not
-changed.
+The memory is the rule's saved state, the visit its run state, both in
+`SaveState::rules` ([rules.md](rules.md)), so save states and the rewind
+take them with the rest of the state. `Carry::rule_room` holds the room's
+key and dummies between a room's set-up and its leaving. The PS2 save is
+not changed.
 
-Beside the card's slot file `dhdataNN` the save writes
-`dhdataNN.nocheese` (JSON: a layout number, the blake3 hash of the slot
-file written, the dungeons), or removes it when the memory is empty, so
-a player who never turns the mode on never gets one. A load of the
-disc's own slot takes the sidecar only when its hash is the slot's; any
-other slot bytes (a save written by something else, a copy of the slot
-alone) give an empty memory. CONVERT and a new game start empty.
+Beside the card's slot file `dhdataNN` the save writes `dhdataNN.rules`
+(every rule's saved state in one JSON file with the blake3 hash of the
+slot file written), without this rule's entry when the memory is empty;
+the file is removed when no rule keeps anything, so a player who never
+turns the mode on gets none from it. A load of the disc's own slot takes
+the sidecar only when its hash is the slot's; any other slot bytes (a
+save written by something else, a copy of the slot alone) give an empty
+memory. CONVERT and a new game start empty (the rule does not carry).
+
+0.1.13 wrote `dhdataNN.nocheese` (a layout number, the hash, the
+dungeons). It still loads: its dungeons become the rule's memory, and the
+next save writes the `.rules` and removes the `.nocheese`.
 
 | what | the sidecar |
 | --- | --- |
-| a save over the slot | written for the new bytes, or removed |
+| a save over the slot | written for the new bytes, or removed (a `.nocheese` with it) |
 | a whole save directory imported | comes with it; the replaced one goes to the backup |
 | a lone slot imported into a slot | the source's beside it comes along (it holds for the bytes, not the slot); the one it replaces is backed up and removed |
 | the save editor | backed up with the slot, then bound to the edited bytes |
@@ -142,6 +167,15 @@ felled, out by floor 0's stairs and back in from the field.
 - `the_rewind_keeps_the_visit_and_the_memory` (Infection): 64 frames on
   the rewind's ring inside the visit, landed on frame 32: the same.
 
-`piney-desktop`'s `card::tests::a_sidecar_goes_with_its_save` covers
-import (the sidecar goes with the slot; a stale one is removed), the save
-editor's rewrite (re-stamped to the new bytes) and its undo (restored).
+The tests set the rule's switch as the Settings row and the pad log do
+(`rule dungeons_remember on|off`) and read its state from the book; their
+assertions are 653's. A save with nothing remembered leaves nothing of
+the rule's beside the slot (on the later volumes the sidecar stays for
+Helba's mail). `session::tests::rules::a_0_1_13_save_loads_and_migrates`
+loads a `.nocheese` and saves it as `.rules`.
+
+`piney-desktop`'s `card::tests::a_sidecar_goes_with_its_save` (a
+`.nocheese`) and `a_rules_sidecar_goes_with_its_save` cover import (the
+sidecar goes with the slot; a stale one is removed), the save editor's
+rewrite (re-stamped to the new bytes, in the file's own layout) and its
+undo (restored).

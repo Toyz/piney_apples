@@ -182,23 +182,33 @@ rest.
 - A mod never touches the player's discs or the build's own data; the
   original scripts are always there to fall back to.
 
-### Rule hooks, and "Dungeons remember" as the first plugin
+### Rule hooks, and the bundled plugins
 
-Today piney-events only observes (raise/Observer); a mod that changes
-play needs hooks that may act. The first set comes from the one built-in
-rule that already changes play, "Dungeons remember" (worklog 653,
-docs/port/no-cheese.md):
-- a hook at dungeon entry, after the setters run, that may remove placed
-  objects (boxes, portals, idols) and set a room's breakables;
-- a hook when a room or the dungeon is left, seeing what still stands;
-- the plugin's own state kept by the port: in the save's sidecar, in
-  save states and their files (keyed), in the rewind ring, and in the
-  pad log, so --replay reproduces it.
-When the hooks land, "Dungeons remember" is rebuilt on them as a bundled
-plugin, off by default, with the same Settings row. Until then it stays
-built in. It is the check that the hooks can carry a real stateful rule:
-the mode-off and mode-on tests of 653 must hold unchanged. Decided
-2026-12-12, after the user asked whether it should be a plugin.
+The hooks exist (worklog 658, docs/port/rules.md): `crates/piney-rules`,
+a `Rule` trait that takes plain views and returns actions, its state kept
+by the port in a per-slot sidecar (`dhdataNN.rules`), save states and
+their files, the rewind ring, and the pad log's `rule` lines, so
+`--replay` reproduces it. Dungeon hooks (entered after the setters, may
+remove placed objects and set a room's breakables; room left; dungeon
+left; statue opened) and mail hooks (game started or carried, desktop
+entered, mail sent, read and replied; actions deliver a rule's own mail
+into a port slot the layer hands out, and mark it read). Two rules are
+bundled on them: "Dungeons remember" (worklog 653, off by default) and
+Old Worlds, Helba's mail (on). The 653 tests hold unchanged; with no rule
+on the game is main's.
+
+What remains for mods to add rules of their own:
+- **Loading**: rules from the mods folder beside the build, by id, with
+  load order between rules that answer the same hook, reported, not
+  guessed.
+- **Sandboxing**: a WASM (or script) host behind `impl Rule`: views,
+  `Cx` and the state's JSON text in, actions and text out; a fuel or
+  time limit per call; no other way into the game.
+- **The manifest**: a file format for what `Manifest` holds (id, name,
+  hooks, settings, carries), read before the module runs, so the
+  Settings page and the console know a rule without running it.
+- More hooks as rules need them (a battle's start and end, an area
+  entered, an item taken), each with the no-rule-on check.
 
 ## Testing
 

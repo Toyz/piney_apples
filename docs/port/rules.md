@@ -1,0 +1,254 @@
+---
+title: Rule hooks, the port's rules that may change play
+status: solid
+volumes: all
+covers: piney_rules (Rule, Manifest, Setting, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied), piney_rules::action (Action, Breakable, Order), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, the old_worlds_mail and no_cheese_dungeons rows, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
+worklog: 658
+---
+
+# Rule hooks
+
+Not the game's. A **rule** is a piece of the port that may change play:
+hooks at fixed points of the game hand it plain data, it answers with
+actions, and the port keeps its state for it. `crates/piney-rules`. Two
+rules are bundled: **Dungeons remember** ([no-cheese.md](no-cheese.md),
+off by default) and **Old Worlds** (Helba's mail, on by default). A rule
+is written in Rust today; the interface is shaped so that a WASM module
+or a script can stand behind it later: views and state in, state and
+actions out, nothing shared.
+
+**With no rule on, the game is the PS2's.** A hook point first asks
+whether any rule listens (`Book::listening`); with none it builds no
+view and changes nothing, and no hook draws from any generator. The
+tests check it frame for frame (Tests, below).
+
+The crate is its own, not part of `piney-events`: those events are
+observe-only ("listening never changes the game", docs/port/events.md),
+and the launcher and the journal depend on that crate. Rules act, keep
+saved state and need the save.
+
+## A rule
+
+```rust
+pub trait Rule: Sync + Send {
+    fn manifest(&self) -> &'static Manifest;
+    fn hook(&self, cx: &Cx<'_>, hook: &Hook, state: &mut State) -> Vec<Action>;
+    fn migrate(&self, legacy: &Legacy, state: &mut State) -> Vec<Action>; // default: nothing
+}
+```
+
+A rule keeps nothing between calls; everything it remembers is its
+`State`. The **manifest** gives:
+
+| field | what |
+| --- | --- |
+| `id` | the key of its state, its switch and its settings (`dungeons_remember`) |
+| `name`, `about` | for the Settings page and the console's `rules` |
+| `on_by_default` | its switch when the player has not set it |
+| `carries` | whether its state goes with a save CONVERT carries into the next volume |
+| `hooks` | the hooks it listens to; it hears no other |
+| `settings` | its own settings: a name, a default (`Value::Bool` or `Value::Int`), a line of help |
+
+`Cx` hands the volume, whether the rule is on, and its settings
+(`cx.setting(name)`).
+
+**Registered by id.** The bundled rules are `piney_rules::bundled::ALL`;
+`piney_rules::register(&'static dyn Rule)` adds one more (a test's, a
+host's), refused when its id is taken. Hooks reach rules in that order:
+the bundled ones, then the registered.
+
+**Reached.** A hook reaches a rule that listens to it and is on, or that
+has something under way (its `run` state is not null). So a visit begun
+with the rule on goes on to its end when the switch goes off meanwhile
+(Dungeons remember's "off mid-visit still records").
+
+## The hooks
+
+Each hook is a variant of `piney_rules::Hook` carrying its view, all
+plain data (serde, no references into the game).
+
+| hook | fires | view | actions taken |
+| --- | --- | --- | --- |
+| `DungeonEntered` | each dungeon room set-up, after `WORLD_MAN::EntryGimmick`'s setters (`Combat::start_entries`) | the dungeon's key (server, words, dungeon, seed), the field, floor and block, how many breakables the room has; on an entry from outside (the setters ran), `fresh`: story or not, a lake's or not, the idol slot's statue (Gott, Zeit, Spring) and every object the setters placed, each with a handle | `Remove(handle)`, `Breakables` |
+| `StatueOpened` | as a room or the dungeon is left, for each idol row at act 1 or 2 | the key, the statue, its row | none |
+| `RoomLeft` | as a room is left | the key, floor, block, each breakable dummy's row while it stands (None once broken) | none |
+| `DungeonLeft` | as the dungeon is left (after the room's) | the key, every placed object still standing (on the lists, not owned, at rest) | none |
+| `GameStarted` | the title's New Game, or CONVERT's `ConvGame` (and `--mode world`'s new game) | `carried` | mail |
+| `DesktopEntered` | the desktop set up, from the title or back from The World | `first`: from the title | mail |
+| `MailSent` | the event VM's `mail_add` (`NewMail` / `ReadNewMail`), right after the game's own delivery | the mail number, whether it was sent unread | mail |
+| `MailRead` | the mailer opens a mail (`pre_mode` 7) | its number, and whose it is when it is a rule's (`MailId`: rule, key) | mail |
+| `MailReplied` | a reply sent | the same, and the answer (1 or 2) | mail |
+
+The objects' things (`Thing`) are an object kind (a portal, or a
+gimmick: a box, a food, a statue, a breakable), the row (`ent.id`; a box
+is 0), the floor, block and place (x, y as float bits); `Thing::matches`
+compares two within a unit, as an object placed again from the same seed
+lands.
+
+## The actions
+
+`piney_rules::Action` (`#[non_exhaustive]`; more come with more hooks):
+
+| action | at | what |
+| --- | --- | --- |
+| `Remove(handle)` | `DungeonEntered` (fresh) | the placed object deleted (`delete_magic_circle` or `delete_gimmick`), after every draw was made |
+| `Breakables(Vec<Breakable>)` | `DungeonEntered` | the room's dummies in order: `Game` (the row drawn), `Stands(row)`, `Broken` (none placed); `fieldrand(4)` is drawn for each all the same |
+| `Deliver { key, mail, read, order }` | any hook | the rule's mail `key` delivered (new, or read), then moved in the order list: `Last`, `First`, `Before(n)`, `After(n)`; once (a mail in the list already is left alone) |
+| `MarkRead { key }` | any hook | the rule's mail marked read when it is new or seen |
+| `Claim { slot, key, mail }` | `migrate` only | an older port's mail in a port slot taken as the rule's |
+
+The mail actions are carried out by the book itself at every hook; the
+others go back to the hook's point, and a point that takes none says in
+the log what it left undone (`Book::tell`).
+
+## State
+
+`SaveState::rules` is a `Book`: the switches and settings (`Config`,
+refreshed from the session each frame) and each rule's `State`. Being
+in the save state, it goes into save states and their files and into the
+rewind ring with nothing else to do. A `State` is:
+
+- **saved** — JSON text the rule reads and writes as any serde type
+  (`state.saved::<T>()`, `set_saved`); `null` is nothing. It goes with
+  the save (the sidecar).
+- **run** — the same, for what is under way in the running game only: a
+  load clears it, a save does not keep it; not null, the rule is reached
+  while off.
+- **mails** — the rule's port mails: its key, the slot the book gave it,
+  its text.
+
+The state is JSON text, not a Rust type, so a host outside Rust hands
+the same bytes in and out, and the save state needs no type per rule.
+
+**A new game** clears every rule's state; **CONVERT** keeps the states
+of the rules that carry (`Book::carried`), less what was under way.
+
+### The sidecar
+
+Beside the card's slot file `dhdataNN` the save writes `dhdataNN.rules`,
+one file for every rule:
+
+```json
+{ "format": 2, "slot": "<blake3 of the slot file>",
+  "rules": { "old_worlds": { "saved": null, "mails": [ ... ] },
+             "dungeons_remember": { "saved": { "dungeons": [ ... ] }, "mails": [] } } }
+```
+
+A rule with nothing saved and no mail is left out; with none left the
+file is removed, so a player with no rule keeping anything gets none.
+One file per slot, not one per rule: the card's moves (import, the save
+editor, its undo, the pad log's card) handle one name beside a slot
+already, and a rule added later needs nothing from them. A load takes the
+file only when its hash is the slot's (any other bytes: no state), then
+offers the older port's data to every rule's `migrate`, on or off (it
+moves data, never changes play).
+
+**0.1.13's `dhdataNN.nocheese`** (format 1, the dungeons alone) still
+loads: its dungeons are handed to Dungeons remember's `migrate`. The next
+save writes the `.rules` and removes the `.nocheese`. Until then the save
+editor re-stamps each file in its own layout, and import and undo carry
+both names.
+
+| what | the sidecar |
+| --- | --- |
+| a save over the slot | written for the new bytes, or removed (with any `.nocheese`) |
+| a whole save directory imported | comes with it; the replaced one goes to the backup |
+| a lone slot imported | the source's beside it comes along; the one it replaces is backed up and removed |
+| the save editor | backed up with the slot, then bound to the edited bytes |
+| the editor's undo | put back from the backup (removed if there was none) |
+| a pad log's card | recorded with the slot files |
+| CONVERT | the previous volume's, read for the rules that carry |
+
+## The port's mail
+
+A rule's mail is its own content (`MailText`: title, from, photo row,
+lines, up to two replies), handed to the book with `Deliver`. No rule
+names a mail number. The book gives each new mail key a **port slot**
+from the save's unused range, `PORT_SLOTS` = 375..512, highest first, not
+used in the save and not held by another rule's mail, and keeps the
+mapping in the rule's state (so in the sidecar). The volumes' own mails
+are 0-325 on Infection and 0-374 from Mutation on, so the range is free
+on every volume and a slot stays the
+same from volume to volume, as a carried save needs. Helba's mail, the
+first ever given, is 511, the slot 0.1.13 used.
+
+The mailer shows a rule's mail over its slot (`content::port_mail`,
+taken from the book at each `AddMailList`); its table is the game's alone.
+The game reads a save's mail order list as indexes into its own table,
+so a card holding a port mail is for the port.
+
+A save of 0.1.13 or before holds Helba's mail in 511 with nothing to say
+whose: at load the book offers the port slots the save uses that no rule
+holds (`Legacy::unclaimed`), and Old Worlds claims 511.
+
+## Switches and settings
+
+- **A bundled rule's Settings row**: Dungeons remember is Gameplay's
+  `no_cheese_dungeons` (off), Old Worlds is `old_worlds_mail` ("Helba's
+  mail", on). Both live. `piney_game::settings::RULE_ROWS` maps rows to
+  ids.
+- **Any rule**: `settings.toml` lines `rule.ID = on|off` and
+  `rule.ID.SETTING = VALUE` (read, and written back as they were), and
+  the console's `rule ID on|off`, `rule ID SETTING VALUE` (for the run)
+  and `rules` (each rule, on or off, its settings and line).
+- **The pad log** gets a `rule ID on|off` line (and one per setting) at
+  power-on and at each change; the session takes the line as the console
+  does, so `--replay` switches the rules as the run had them.
+
+## Writing a rule
+
+1. A unit struct, a `static Manifest`, `impl Rule`. Listen only to the
+   hooks it needs; match on the `Hook` variant and return actions.
+2. Keep everything in `State`: `saved` for what goes with the save, `run`
+   for what is under way. Write `null` (None) when there is nothing, so
+   no sidecar is made for it.
+3. Mail: give each mail a key of the rule's own and `Deliver` it; the
+   book finds the slot. `MarkRead` by key.
+4. Add it to `bundled::ALL` (or `register` it), and, for a Settings row,
+   a row in the table and `RULE_ROWS`.
+5. Tests: the rule's own unit tests on the book (no disc: hand it views),
+   then a session test.
+
+`bundled/dungeons_remember.rs` is the model of a stateful dungeon rule,
+`bundled/old_worlds.rs` of a mail rule; `session::tests::rules` has a toy
+rule that removes every box.
+
+## For a host outside Rust
+
+What a WASM or script host has to do, behind one `impl Rule`:
+
+- the manifest from the module (its id, hooks, settings, carries);
+- each call: the hook and `Cx` serialised (serde JSON or a binary form),
+  the state's `saved` and `run` text in; actions and the new text out.
+  The views and actions are plain data already, `#[non_exhaustive]` so
+  they can grow;
+- a fuel or time limit per call, and no other way into the game.
+
+Not done yet (plans/event-language.md): loading modules from a mods
+folder, the sandbox, a manifest file format, and load order between rules
+that answer the same hook.
+
+## Tests
+
+- `piney-rules`: the book with a toy rule (off changes nothing; on, it
+  acts and keeps its state; a load offers an unclaimed slot), the mail
+  placement, the sidecar (its slot's alone; a `.nocheese` reads), each
+  bundled rule's logic, the `rule` lines.
+- `piney-game` `session::tests::no_cheese`: the 653 tests unchanged, on
+  the rule.
+- `piney-game` `session::tests::rules`: the toy rule `no_boxes` removes
+  every box at entry and its count comes through a save and load, a state
+  file, the rewind and a recorded pad log replayed on a new session, frame
+  for frame; `no_rule_on_plays_as_main` (every rule off: Infection's walk
+  equal to 653's fixture, the later volumes' equal to the fixture walk
+  with the port's mail slots left out of the hash); Helba's mail on each
+  later volume's new game (and none with the rule off, the save otherwise
+  identical), Infection with it off (the game's three alone), through a
+  state and the rewind, carried Infection to Quarantine (as it was, or
+  read and first for a save that never had it, none with the rule off);
+  a 0.1.13 save (511 and a `.nocheese`) loads, migrates and saves as
+  `.rules`.
+- `piney-game` `desktop::tests::new_game_events_run_on_the_desktop`: a
+  toy rule hears each `MailRead`, Helba's with its `MailId`.
+- `desktop::openings::openings_match_the_game` runs with every rule off,
+  against the game's own recording.

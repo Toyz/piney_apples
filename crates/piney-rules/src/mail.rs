@@ -1,5 +1,5 @@
 //! A rule's mails: their text, and the port's slots in the save's mail
-//! lists they are delivered into (docs/port/rules.md, "Mail"). The save's
+//! lists they are delivered into (docs/port/rules.md, "The port's mail"). The save's
 //! `mailList` and `mailOrderList` have 512 slots; each volume's table uses
 //! the first ones (326 on Infection, 375 from Mutation on). The port hands
 //! out [`PORT_SLOTS`] from the top down, the same numbers on every volume,
