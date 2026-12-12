@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-657 entries: audio 53, battle 175, build 41, content 6, decomp 42, disc 6, engine 64, format 18, iop 3, render 140, save 28, script 65, test 290, tooling 75, ui 133, video 20, volumes 123, world 204. 200 entries still have open questions - [listed below](#still-open).
+658 entries: audio 53, battle 175, build 41, content 6, decomp 42, disc 6, engine 65, format 18, iop 3, render 140, save 29, script 66, test 291, tooling 75, ui 134, video 20, volumes 123, world 205. 201 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -669,9 +669,11 @@ The [reference](docs/README.md) says what is true now.
 | 655 | [A member's Antidote or Restorative was silent: its item use ran after the effect task, which dropped its skill start](worklog/0655-a-member-s-antidote-or-restorative-was-silent-its-item-use.md) | 2026-12-11 | audio, battle, volumes |
 | 656 | [Issue 5 was the drain's missing clear after all: the reporter's build predates d894a29, and a felled foe never showed it](worklog/0656-issue-5-was-the-drain-s-missing-clear-after-all-the.md) | 2026-12-11 | battle, render, volumes, test |
 | 657 | [Issue 3 was 10d3d88's faces: the Status portrait and the panel face are one menuFace, and the reporter's build predates the fix](worklog/0657-issue-3-was-10d3d88-s-faces-the-status-portrait-and-the.md) | 2026-12-11 | ui, world, volumes, test |
+| 658 | [Rule hooks: piney-rules, with Dungeons remember and Helba's mail rebuilt on them as the first bundled rules](worklog/0658-rule-hooks-piney-rules-with-dungeons-remember-and-helba-s.md) | 2026-12-12 | engine, world, save, ui, script, test |
 
 ## Still open
 
+- [658. Rule hooks: piney-rules, with Dungeons remember and Helba's mail rebuilt on them as the first bundled rules](worklog/0658-rule-hooks-piney-rules-with-dungeons-remember-and-helba-s.md) - No WASM or script host exists yet: the interface is shaped for one (plain views, JSON state, non-exhaustive enums), but...
 - [656. Issue 5 was the drain's missing clear after all: the reporter's build predates d894a29, and a felled foe never showed it](worklog/0656-issue-5-was-the-drain-s-missing-clear-after-all-the.md) - whether the port's drawing of the two row-198 generators looks like the screenshot's glow and arc, pixel for pixel.
 - [654. Every pad part of the save states and rewind rebindable, no hold button acting alone, the Steam Deck documented](worklog/0654-every-pad-part-of-the-save-states-and-rewind-rebindable-no.md) - the button rows bound with a real pad (the shots were driven by keys in a nested session with no pad; the pad's part is...
 - [653. No-cheese dungeons: what re-rolls on entry, no statue flag in the save, a sidecar per slot that keeps a Gott dungeon as left until its statue is opened](worklog/0653-no-cheese-dungeons-what-re-rolls-on-entry-no-statue-flag-in.md) - One dungeon per disc is walked end to end (words 1, 13, 26); dungeons whose rooms hold entRoot 0 objects or several...
