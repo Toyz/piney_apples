@@ -273,8 +273,8 @@ impl Weapon {
             }
             None => {
                 let step = div(ONE, from_int(i32::from(self.edges)));
-                for i in 0..n {
-                    self.rate[i] = mul(step, from_int(i as i32));
+                for (i, r) in self.rate.iter_mut().enumerate().take(n) {
+                    *r = mul(step, from_int(i as i32));
                 }
             }
         }

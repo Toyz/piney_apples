@@ -1039,7 +1039,7 @@ impl Combat {
             };
             if !piney_data::keyed::Shared::ptr_eq(&a.ch.body, &body) {
                 let clip = f.anm.clip.clone().unwrap_or_default();
-                if let Some(n) = Actor::new(body.clone(), &clip, Look::Boss, pos, f.dirc, 0, 0) {
+                if let Some(n) = Actor::new(body, &clip, Look::Boss, pos, f.dirc, 0, 0) {
                     *a = n;
                 }
             }

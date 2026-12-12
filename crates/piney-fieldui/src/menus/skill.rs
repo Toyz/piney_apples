@@ -167,13 +167,9 @@ pub fn skill_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// The member a chat menu (72) is about: the `chatMember`th of party
 /// slots 1 and 2 that are filled.
 pub fn chat_member(m: &MenuCtrl, x: &Ctx) -> Option<CharInfo> {
-    let mut n = 0;
-    for slot in 1..3 {
-        if let Some(c) = &x.world.party[slot] {
-            if n == m.chat_member() {
-                return Some(c.clone());
-            }
-            n += 1;
+    for (c, n) in x.world.party.iter().take(3).skip(1).flatten().zip(0..) {
+        if n == m.chat_member() {
+            return Some(c.clone());
         }
     }
     // The loop leaves the last filled slot's character.

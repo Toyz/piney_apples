@@ -416,7 +416,7 @@ impl Thunder {
         let seg = ee::div(dist3d(cx, spp, epp), ee::from_int(n));
         let yaw = get_dirc(spp, epp);
         let pt = pitch(cx, spp, epp);
-        for k in 0..n as usize {
+        for (k, p) in self.pts.iter_mut().enumerate() {
             let mut v = [ee::mul(ee::from_int(k as i32), seg), 0, 0, ONE];
             let j = rand_f(cx.cc, 0x4348_0000);
             let rx = rand_f(cx.cc, PI);
@@ -425,7 +425,7 @@ impl Thunder {
             v = geom::vadd(v, jv);
             let _ = rand_f(cx.cc, PI);
             let v = turned(pt, yaw, v);
-            self.pts[k] = geom::vadd(s, v);
+            *p = geom::vadd(s, v);
         }
         self.pts[0] = s;
         let last = self.pts.len() - 1;

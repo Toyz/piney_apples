@@ -72,8 +72,8 @@ fn order_all(x: &mut Ctx, cmd: i32) {
 fn to_member(m: &mut MenuCtrl, x: &Ctx) -> Flow {
     let sel = m.list().select;
     let mut n = 0;
-    for k in 1..3 {
-        if x.world.party[k].is_some() {
+    for p in x.world.party.iter().take(3).skip(1) {
+        if p.is_some() {
             if n == sel {
                 m.chat_mem[0] = sel;
                 m.lists[71].select = 0;

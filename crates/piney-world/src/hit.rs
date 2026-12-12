@@ -651,8 +651,7 @@ impl Hits {
                 if ev == 0 {
                     step = 3;
                     let mut stop = false;
-                    for e in 0..3 {
-                        let vp = p.vp[e];
+                    for (e, &vp) in p.vp.iter().enumerate() {
                         let tv = vsub(vp, q.cp);
                         let d2 = dot(tv, tv);
                         if e < 2 {
@@ -768,8 +767,7 @@ impl Hits {
         };
         if d.is_some() {
             self.grouping();
-            for i in 0..(self.num as usize).min(RESULTS) {
-                let h = self.results[i];
+            for &h in self.results.iter().take((self.num as usize).min(RESULTS)) {
                 if h.temp == -1 {
                     continue;
                 }

@@ -473,9 +473,7 @@ impl ConvergenceElement {
                 attr::THUNDER => DrawElm::plasma_ball(cx),
                 attr::DARK => {
                     let mut e = DrawElm::dark_bat(cx);
-                    for k in 0..3 {
-                        e.base.anim.scale[k] = 0x4080_0000;
-                    }
+                    e.base.anim.scale[..3].fill(0x4080_0000);
                     e
                 }
                 // The game stores to address 0 for any other.
@@ -515,9 +513,7 @@ impl ConvergenceElement {
                 a.sp = sp;
                 a.ep = tp;
                 a.pos = sp;
-                for k in 0..3 {
-                    a.scale[k] = 0x3f33_3333;
-                }
+                a.scale[..3].fill(0x3f33_3333);
                 a.transparency = 0;
                 slot.interval = (i as i32 / 3) * 5;
                 slot.time = 0;

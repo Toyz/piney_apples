@@ -145,11 +145,11 @@ fn read_world(t: &mut Toks) -> W {
     let target = opt(t.int());
     let d = v4(t);
     let mut roster = Roster::default();
-    for i in 0..5 {
-        roster.ids[i] = t.i32();
+    for id in roster.ids.iter_mut().take(5) {
+        *id = t.i32();
     }
-    for i in 0..5 {
-        roster.chars[i] = opt(t.int());
+    for c in roster.chars.iter_mut().take(5) {
+        *c = opt(t.int());
     }
     let members: [Option<usize>; 3] = std::array::from_fn(|_| opt(t.int()));
     let ids: [i32; 3] = std::array::from_fn(|_| t.i32());

@@ -1201,7 +1201,7 @@ impl DungeonArea {
             let real = dungeon::real_map(edit, level);
             // MakeFloor: UpRoom 0, DownRoom the row with the down stairs.
             let mut layout = FloorLayout {
-                map: real.map.clone(),
+                map: real.map,
                 rooms: vec![Slot::default(); 15],
                 up: 0,
                 down: NO_ROOM as usize,

@@ -439,7 +439,7 @@ pub fn build(c: &Ccs, anime: Option<usize>, only: Option<usize>, placed_only: bo
     for row in obj_table.map_or(&[][..], |t| t.rows) {
         for (i, w, animator) in object_instances(c, &sc, row)? {
             if let Some(&k) = index_of.get(&i) {
-                jobs.push(Job { model: k, pose: Some(w.clone()), offset: Vec3::ZERO, animator });
+                jobs.push(Job { model: k, pose: Some(w), offset: Vec3::ZERO, animator });
                 handled[k] = true;
                 mesh.stats.placed += 1;
             }

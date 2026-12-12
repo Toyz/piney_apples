@@ -6974,7 +6974,7 @@ mod tests {
                     _ => Buttons::UP,
                 };
                 let p = c.scene.chars[k].pos.map(f32::from_bits);
-                let list = if alive.is_empty() { c.ctrl.list(Kind::Circle) } else { alive.clone() };
+                let list = if alive.is_empty() { c.ctrl.list(Kind::Circle) } else { alive };
                 let target = list.iter().map(|&e| c.scene.chars[e].pos.map(f32::from_bits)).min_by(|a, b| {
                     let d = |q: [f32; 4]| (q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2);
                     d(*a).total_cmp(&d(*b))

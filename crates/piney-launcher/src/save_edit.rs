@@ -805,7 +805,7 @@ mod tests {
                 assert_eq!(e.bytes().len(), start.len());
                 assert!(!e.changes().is_empty(), "{v} {what} is said");
             }
-            let mut e = base.clone();
+            let mut e = base;
             for f in [Field::PlayTime, Field::Gold(0), Field::Level(0), Field::Stat(0, 0), Field::DrainCount] {
                 let now = e.value(f);
                 e.set(f, now);

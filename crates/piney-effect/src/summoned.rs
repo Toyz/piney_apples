@@ -1096,9 +1096,7 @@ impl Summoned {
         if level == 3 {
             let mut v: Vec<SplineSlot> = (0..32).map(|_| blank(DrawElm::dark_bat(cx))).collect();
             for b in v.iter_mut() {
-                for k in 0..3 {
-                    b.elm.base.anim.scale[k] = 0x4000_0000;
-                }
+                b.elm.base.anim.scale[..3].fill(0x4000_0000);
                 b.status = 0;
             }
             bats = Some(v);
@@ -1149,10 +1147,10 @@ impl Summoned {
             b.cp[0][1] = ee::add(b.cp[0][1], ee::mul(0x4396_0000, ee::sinf(a)));
         } else {
             b.cp[0] = space::w2p(pos, player, bounds);
-            for i in 0..2 {
+            for c in b.cp[0].iter_mut().take(2) {
                 let r = thunder::rand_f(cx, 0x4348_0000);
                 let d = if ee::lt(r, 0) { ee::mul(0x4396_0000, 0xbf80_0000) } else { 0x4396_0000 };
-                b.cp[0][i] = ee::add(b.cp[0][i], ee::add(r, d));
+                *c = ee::add(*c, ee::add(r, d));
             }
             let r = thunder::rand_f(cx, 0x4348_0000);
             b.cp[0][2] = ee::add(b.cp[0][2], r);
@@ -1773,9 +1771,7 @@ impl Summoned {
                     pause(cx, gp_tail, true);
                 }
                 let an = &mut st.elm.base.anim;
-                for k in 0..3 {
-                    an.scale[k] = 0x4040_0000;
-                }
+                an.scale[..3].fill(0x4040_0000);
                 fade(an, 0, ONE, 0x3e4c_cccd);
                 an.speed[2] = 0xc120_0000;
                 st.elm.base.accel[2] = 0xc120_0000;
@@ -1855,9 +1851,7 @@ impl Summoned {
             an.sp = gpos;
             an.ep = ep;
             an.pos = gpos;
-            for k in 0..3 {
-                an.scale[k] = 0x4040_0000;
-            }
+            an.scale[..3].fill(0x4040_0000);
             if let DrawKind::Star { gp_tail, .. } = e.star.kind {
                 pause(cx, gp_tail, false);
             }

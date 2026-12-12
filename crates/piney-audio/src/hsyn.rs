@@ -1783,10 +1783,10 @@ impl Synth {
                 self.midi(port, &input, regs);
             }
         }
-        for core in 0..2 {
-            if self.koff[core] != 0 {
-                regs.set_switch(S_KOFF | core as u16, self.koff[core]);
-                self.koff[core] = 0;
+        for (core, koff) in self.koff.iter_mut().enumerate() {
+            if *koff != 0 {
+                regs.set_switch(S_KOFF | core as u16, *koff);
+                *koff = 0;
             }
         }
         for core in 0..2 {

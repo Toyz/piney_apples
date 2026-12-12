@@ -568,10 +568,10 @@ impl Missile {
             if no == 1 {
                 self.shown = Shown::Burst;
             }
-            for k in 0..3 {
-                self.scale[k] = ee::add(self.scale[k], grow);
-                if !ee::le(self.scale[k], 0x42c8_0000) {
-                    self.scale[k] = 0x42c8_0000;
+            for s in self.scale.iter_mut().take(3) {
+                *s = ee::add(*s, grow);
+                if !ee::le(*s, 0x42c8_0000) {
+                    *s = 0x42c8_0000;
                 }
             }
             self.transparency = ee::sub(self.transparency, fade);
@@ -2282,14 +2282,14 @@ impl Slave {
     fn set_lotate(&mut self, sb: &mut BossBase, cx: &mut Cx) {
         sb.dirc[0] = ee::add(sb.dirc[0], self.spin[0]);
         sb.dirc[2] = ee::add(sb.dirc[2], self.spin[2]);
-        for k in 0..3 {
-            if !ee::le(sb.dirc[k], PI) {
-                sb.dirc[k] = ee::sub(sb.dirc[k], TWO_PI);
+        for d in sb.dirc.iter_mut().take(3) {
+            if !ee::le(*d, PI) {
+                *d = ee::sub(*d, TWO_PI);
             }
         }
-        for k in 0..3 {
-            if ee::lt(sb.dirc[k], NEG_PI) {
-                sb.dirc[k] = ee::add(sb.dirc[k], TWO_PI);
+        for d in sb.dirc.iter_mut().take(3) {
+            if ee::lt(*d, NEG_PI) {
+                *d = ee::add(*d, TWO_PI);
             }
         }
         self.pos = cx.scene.chars[self.me].pos;
@@ -2381,21 +2381,21 @@ impl Mirror {
     fn set_data(&mut self, cx: &mut Cx) {
         self.set_point_flg = 1;
         self.m_rot = vec![VF0; 60];
-        for k in 0..60 {
+        for v in self.v0.iter_mut().take(60) {
             let r = rand_mod(cx, 6) * 10;
-            self.v0[k] = ee::add(abs_f(r), 0x42a0_0000);
+            *v = ee::add(abs_f(r), 0x42a0_0000);
         }
-        for k in 0..60 {
-            self.spin[k][0] = rand_f(cx.cc, 0x3ecc_cccd);
-            self.spin[k][1] = rand_f(cx.cc, 0x3f19_999a);
-            self.spin[k][2] = rand_f(cx.cc, 0x3f00_0000);
+        for s in self.spin.iter_mut().take(60) {
+            s[0] = rand_f(cx.cc, 0x3ecc_cccd);
+            s[1] = rand_f(cx.cc, 0x3f19_999a);
+            s[2] = rand_f(cx.cc, 0x3f00_0000);
         }
-        for k in 0..60 {
+        for th in self.theta.iter_mut().take(60) {
             let _ = cx.rand.rand();
-            self.theta[k] = ee::div(ee::mul(PI, 0x425c_0000), 0x4334_0000);
+            *th = ee::div(ee::mul(PI, 0x425c_0000), 0x4334_0000);
         }
-        for k in 0..60 {
-            self.zrot[k] = rand_f(cx.cc, 0x4048_f5c3);
+        for z in self.zrot.iter_mut().take(60) {
+            *z = rand_f(cx.cc, 0x4048_f5c3);
         }
         for k in 0..60 {
             let t = dp(self.theta[k]);

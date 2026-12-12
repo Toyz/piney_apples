@@ -2295,9 +2295,9 @@ impl Meteorite {
     /// trails (their pictures piney-effect's).
     fn new(cx: &mut Cx, pos: V4, range: F, n: usize) -> Meteorite {
         let m = Meteorite::make(cx.cc, pos, range, n);
-        for k in 0..n {
-            particles(cx, Gen::Trail(6), Place::At(m.now[k]), None);
-            particles(cx, Gen::Trail(7), Place::At(m.now[k]), None);
+        for &p in m.now.iter().take(n) {
+            particles(cx, Gen::Trail(6), Place::At(p), None);
+            particles(cx, Gen::Trail(7), Place::At(p), None);
         }
         m
     }

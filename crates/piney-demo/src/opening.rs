@@ -1043,14 +1043,14 @@ impl Opening {
 
     /// `AllAnimate` (0x004047e0).
     pub fn all_animate(&mut self) {
-        for i in 0..3 {
-            fwd(&mut self.a_back[i]);
+        for a in self.a_back.iter_mut().take(3) {
+            fwd(a);
         }
-        for i in 0..3 {
-            fwd(&mut self.a_app[i]);
+        for a in self.a_app.iter_mut().take(3) {
+            fwd(a);
         }
-        for i in 0..3 {
-            fwd(&mut self.a_ico[i]);
+        for a in self.a_ico.iter_mut().take(3) {
+            fwd(a);
         }
         let n = self.items();
         // Items 3 and 4 as the volume has them (volume 1's item 3 is
@@ -1192,14 +1192,14 @@ impl Opening {
     /// and the window for the actions that show them.
     pub fn all_draw(&self, ctx: &mut Ctx) {
         let f = &self.file;
-        for i in 0..3 {
-            draw_anm(ctx, f, &self.a_back[i]);
+        for a in self.a_back.iter().take(3) {
+            draw_anm(ctx, f, a);
         }
-        for i in 0..3 {
-            draw_anm(ctx, f, &self.a_app[i]);
+        for a in self.a_app.iter().take(3) {
+            draw_anm(ctx, f, a);
         }
-        for i in 0..3 {
-            draw_anm(ctx, f, &self.a_ico[i]);
+        for a in self.a_ico.iter().take(3) {
+            draw_anm(ctx, f, a);
         }
         for i in 3..self.items() {
             draw_anm(ctx, f, &self.a_ico[i]);

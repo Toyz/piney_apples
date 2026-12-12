@@ -614,8 +614,8 @@ pub fn menu_ban(spcs: &mut Spcs, spc_mode: &mut [bool; SLOTS], chars: &mut dyn S
 /// unless down.
 pub fn fountain_party(spcs: &mut Spcs, chars: &mut dyn SpcChars, hits: &mut Hits, on: bool) {
     let annihilated = spcs.annihilated(chars);
-    for s in 0..SLOTS {
-        let Some(id) = spcs.member_char[s] else { continue };
+    for (s, &member) in spcs.member_char.iter().enumerate().take(SLOTS) {
+        let Some(id) = member else { continue };
         let Some(mut c) = chars.spc(id) else { continue };
         if on {
             c.manual_mode_ai(1, annihilated, hits);

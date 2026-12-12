@@ -697,8 +697,8 @@ fn on_dash_center(b: &mut BossBase, x: &mut G<'_>, cx: &mut Cx) {
                 b.act_proccess += 1;
                 return;
             }
-            for k in 0..2 {
-                cx.affect(x.brothers[k].me, 5, 0);
+            for br in x.brothers.iter().take(2) {
+                cx.affect(br.me, 5, 0);
             }
             let p = super::w2p(cx, b.dash_pos);
             let pp = cx.scene.chars[me].pos_p;

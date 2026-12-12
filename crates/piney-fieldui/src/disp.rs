@@ -290,8 +290,8 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
     }
     send(m, Obj::ItemIcon);
     send(m, Obj::MenuWindowA);
-    for i in 0..3 {
-        if x.world.party[i].is_some() {
+    for (i, c) in x.world.party.iter().enumerate().take(3) {
+        if c.is_some() {
             send(m, Obj::MenuFace(i as u8));
         }
     }

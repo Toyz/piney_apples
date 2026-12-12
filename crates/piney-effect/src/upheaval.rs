@@ -1047,9 +1047,7 @@ impl UpheavalMngr {
                 let mut up = false;
                 if c == 0 {
                     off[2] = 0xc3fa_0000;
-                    for k in 0..3 {
-                        t.tree_animate.speed[k] = 0x4234_0000;
-                    }
+                    t.tree_animate.speed[..3].fill(0x4234_0000);
                     cx.raise(Event::Sound3d { se: 56, pos: tp });
                     cx.raise(Event::Sound3d { se: 67, pos: tp });
                 } else {
@@ -1193,9 +1191,7 @@ impl UpheavalPart {
         let name = cx.spells.data.upheaval.trees[i as usize].clone();
         let mut base = Self::fading_in(0x3e00_0000);
         base.attr = attr::WIND;
-        for k in 0..3 {
-            base.anim.scale[k] = 0x4000_0000;
-        }
+        base.anim.scale[..3].fill(0x4000_0000);
         UpheavalPart { base, kind: PartKind::Tree { tree: drawelm::particle_clump(cx, &name) } }
     }
 
@@ -1304,28 +1300,20 @@ impl UpheavalPart {
         let a = &mut self.base.anim;
         if c == 0 {
             off[2] = 0xc3fa_0000;
-            for k in 0..3 {
-                a.speed[k] = 0x4234_0000;
-            }
+            a.speed[..3].fill(0x4234_0000);
         } else if c < 14 {
             let s = ee::sub(a.speed[0], 0x3f8c_cccd);
-            for k in 0..3 {
-                a.speed[k] = s;
-            }
+            a.speed[..3].fill(s);
             off[2] = ee::add(off[2], s);
         } else if c < 17 {
             let s = ee::mul(0xbf00_0000, a.speed[0]);
-            for k in 0..3 {
-                a.speed[k] = s;
-            }
+            a.speed[..3].fill(s);
             off[2] = ee::add(off[2], s);
         } else if c < 60 {
             if c == 17 {
                 cx.raise(Event::Sound3d { se: 56, pos: a.pos });
             }
-            for k in 0..3 {
-                a.speed[k] = 0xc120_0000;
-            }
+            a.speed[..3].fill(0xc120_0000);
         } else {
             off[2] = ee::add(off[2], a.speed[0]);
         }

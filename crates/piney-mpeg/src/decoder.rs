@@ -654,9 +654,9 @@ impl Decoder {
                     let mut b = Bits::new(unit);
                     match b.read(4) {
                         8 => {
-                            for s in 0..2 {
-                                for t in 0..2 {
-                                    h.f_code[s][t] = b.read(4) as u8;
+                            for row in &mut h.f_code {
+                                for f in row {
+                                    *f = b.read(4) as u8;
                                 }
                             }
                             h.intra_dc_precision = b.read(2) as u8;

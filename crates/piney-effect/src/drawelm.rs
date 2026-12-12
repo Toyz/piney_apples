@@ -313,8 +313,8 @@ impl DrawElm {
     /// `new ccDarkElement` (0x004fa5b0): its heading three ccRandF(pi).
     pub fn dark(cx: &mut Cx) -> DrawElm {
         let mut base = Base::default();
-        for k in 0..3 {
-            base.anim.dirc[k] = thunder::rand_f(cx, PI);
+        for d in base.anim.dirc.iter_mut().take(3) {
+            *d = thunder::rand_f(cx, PI);
         }
         DrawElm { base, kind: DrawKind::Dark { cmp: particle_clump(cx, "CMP_x604") } }
     }
@@ -588,8 +588,8 @@ impl DrawElm {
             }
             DrawKind::Dark { cmp } => {
                 draw_clump(cx, *cmp, vu0::pos_rot_zyx_scale(a.pos, a.dirc, a.scale), a.transparency, true);
-                for k in 1..3 {
-                    self.base.anim.dirc[k] = turn(self.base.anim.dirc[k], 0x3e56_7750);
+                for d in self.base.anim.dirc.iter_mut().take(3).skip(1) {
+                    *d = turn(*d, 0x3e56_7750);
                 }
             }
             DrawKind::Ice { cmp } => {
@@ -656,9 +656,7 @@ impl DrawElm {
                         *scale_spd = 0;
                         b.status[1] += 1;
                     }
-                    for k in 0..3 {
-                        b.anim.scale[k] = v;
-                    }
+                    b.anim.scale[..3].fill(v);
                 }
                 if !ee::eq(0, *fade_spd) {
                     let mut t = ee::add(b.anim.transparency, *fade_spd);

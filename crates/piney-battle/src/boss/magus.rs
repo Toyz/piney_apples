@@ -1763,8 +1763,8 @@ fn on_laser(b: &mut BossBase, x: &mut Magus, l: &mut Laser, cx: &mut Cx) {
                     b.anm.forward();
                 }
                 setup_laser_shock(l);
-                for k in 0..LEAVES {
-                    let at = Place::At(l.shock_pos[k]);
+                for &pos in &l.shock_pos {
+                    let at = Place::At(pos);
                     cx.out(Pic::Particles { which: Gen::Thunder, at, held: None });
                 }
                 cx.out(Out::Se { se: 68 });

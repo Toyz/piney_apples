@@ -514,13 +514,13 @@ fn read_case(t: &mut Toks) -> Case {
     // A foe's ccEntryObj lies under these offsets: the harness writes a
     // party member's block only, and echoes a foe's.
     let mut echo = Vec::with_capacity(n);
-    for i in 0..n {
+    for (i, ch) in scene.chars.iter_mut().enumerate().take(n) {
         let s = crew.spc.get_mut(&i).expect("every character's Spc");
-        if scene.chars[i].ty() & 7 != 0 {
-            read_fellow(t, &mut scene.chars[i], s);
+        if ch.ty() & 7 != 0 {
+            read_fellow(t, ch, s);
             echo.push(None);
         } else {
-            let (mut c, mut s) = (scene.chars[i].clone(), *s);
+            let (mut c, mut s) = (ch.clone(), *s);
             read_fellow(t, &mut c, &mut s);
             echo.push(Some(fellow_json(&c, &s)));
         }

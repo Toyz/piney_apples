@@ -125,8 +125,8 @@ pub fn start_particle_effect2(
 ) -> Vec<GenRef> {
     let row = cx.assets.particle.effects[num];
     let mut out = Vec::new();
-    for k in 0..4 {
-        let Ok(gr) = usize::try_from(row.gene_num[k]) else { continue };
+    for &gene in &row.gene_num {
+        let Ok(gr) = usize::try_from(gene) else { continue };
         let mut g: Generator = cx.particles.generator(cx.assets, gr);
         g.sync_sw = sw;
         if g.g_sync {

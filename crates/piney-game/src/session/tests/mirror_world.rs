@@ -213,7 +213,7 @@ fn fields_66_and_91_are_their_maps() {
         let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
         let wm = crate::area::story_world_man(&mut d, field, false).unwrap();
         scene.change_scene(1, 1, field, -1, -1, -1, &mut state.save);
-        let mut s = Session::in_world(iso.clone(), archive, None, state, Some(vm), scene, Some(wm)).unwrap();
+        let mut s = Session::in_world(iso, archive, None, state, Some(vm), scene, Some(wm)).unwrap();
         let mut pad = Pad::default();
         let mut door = None;
         for _ in 0..400 {

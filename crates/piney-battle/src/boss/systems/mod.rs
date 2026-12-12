@@ -377,8 +377,7 @@ impl Boss {
             s.draw(base, systems, cx, output);
         }
         let me = cx.me;
-        for k in 0..self.output.parts.len() {
-            let p = self.output.parts[k];
+        for &p in &self.output.parts {
             let Some(mut b) = cx.scene.chars.get_mut(p).and_then(|c| c.foe_state_mut()).and_then(|f| f.boss.take())
             else {
                 continue;

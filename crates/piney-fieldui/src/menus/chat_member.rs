@@ -22,13 +22,12 @@ fn idx(m: &MenuCtrl) -> usize {
 /// found, the loop leaves slot 2 (filled or not) and index -1.
 fn member_of(m: &MenuCtrl, x: &Ctx) -> (Option<CharInfo>, i32) {
     let mut n = 0;
-    for slot in 1..3 {
-        if let Some(c) = &x.world.party[slot] {
-            if n == m.chat_member() {
-                return (Some(c.clone()), slot as i32 - 1);
-            }
-            n += 1;
+    for (slot, c) in x.world.party.iter().enumerate().take(3).skip(1) {
+        let Some(c) = c else { continue };
+        if n == m.chat_member() {
+            return (Some(c.clone()), slot as i32 - 1);
         }
+        n += 1;
     }
     (x.world.party[2].clone(), -1)
 }
@@ -288,13 +287,9 @@ fn order(m: &mut MenuCtrl, x: &mut Ctx, member: Option<&CharInfo>, slot: i32) ->
 /// The `chatMember`th filled slot of 1 and 2 (the orders' own loop: none
 /// when it is not there).
 fn member_by_count(m: &MenuCtrl, x: &Ctx) -> Option<CharInfo> {
-    let mut n = 0;
-    for slot in 1..3 {
-        if let Some(c) = &x.world.party[slot] {
-            if n == m.chat_member() {
-                return Some(c.clone());
-            }
-            n += 1;
+    for (c, n) in x.world.party.iter().take(3).skip(1).flatten().zip(0..) {
+        if n == m.chat_member() {
+            return Some(c.clone());
         }
     }
     None

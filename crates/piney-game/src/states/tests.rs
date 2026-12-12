@@ -558,7 +558,7 @@ fn a_state_costs() {
         let snap = run.snapshot();
         let took = t.elapsed();
         let t = std::time::Instant::now();
-        run.restore(snap.clone());
+        run.restore(snap);
         let load = t.elapsed();
         let before = resident();
         let kept: Vec<Snapshot> = (0..10).map(|_| run.snapshot()).collect();

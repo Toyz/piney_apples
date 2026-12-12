@@ -527,8 +527,8 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
     let running = t.i32();
     let menu = t.int() != 0;
     let mut party = Party::default();
-    for k in 0..3 {
-        party.ids[k] = t.i32();
+    for id in &mut party.ids {
+        *id = t.i32();
     }
     let check = move |_: usize| running;
     let actx = AffectCtx { party: &party, menu, skill_check: &check, boss: None, volume: crate::probe_volume() };

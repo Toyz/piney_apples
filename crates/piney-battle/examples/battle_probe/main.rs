@@ -589,8 +589,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let flags = t.u32();
                 let exp_flags = t.u32();
                 let mut party = exp::Party::default();
-                for k in 0..3 {
-                    party.ids[k] = t.i32();
+                for id in &mut party.ids {
+                    *id = t.i32();
                 }
                 let mut save = SaveData::new();
                 save.set_i32(exp::SAVE_PARTY_MEMBER_FLAG, flags as i32);
@@ -931,8 +931,8 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
         }
         "drainfx" => {
             let mut party = exp::Party::default();
-            for k in 0..3 {
-                party.members[k] = usize::try_from(t.int()).ok();
+            for m in &mut party.members {
+                *m = usize::try_from(t.int()).ok();
             }
             let mut save = SaveData::new();
             save.set_i16(exp::SAVE_EROSION, t.i16());
@@ -1005,8 +1005,8 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
             let running = t.i32();
             let menu = t.int() != 0;
             let mut party = exp::Party::default();
-            for k in 0..3 {
-                party.ids[k] = t.i32();
+            for id in &mut party.ids {
+                *id = t.i32();
             }
             rng = Rand(t.int() as u64);
             let check = move |_: usize| running;

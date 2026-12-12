@@ -341,12 +341,12 @@ fn generate_constants(p: &Program) -> Result<Constants, String> {
     let mut sizes = HashMap::new();
     for (&call, &counter) in hill_calls.iter().zip(&counters) {
         let (mut base, mut range) = (None, None);
-        for k in call.saturating_sub(8)..call {
-            let (op, rs, rt, _, _, _, simm) = fields(c.words[k]);
+        for &w in &c.words[call.saturating_sub(8)..call] {
+            let (op, rs, rt, _, _, _, simm) = fields(w);
             if op == 0x09 && rs == V0 && rt == A1 {
                 // addiu $a1, $v0, base
                 base = Some(simm);
-            } else if let Some((A0, v)) = li(c.words[k]) {
+            } else if let Some((A0, v)) = li(w) {
                 range = Some(v);
             }
         }

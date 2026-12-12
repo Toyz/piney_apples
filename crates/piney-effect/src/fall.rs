@@ -561,9 +561,7 @@ impl FallElement {
                 // The game stores to address 0 here.
                 _ => (DrawElm::rock(cx), 0x3fc0_0000),
             };
-            for k in 0..3 {
-                elm.base.anim.scale[k] = scale;
-            }
+            elm.base.anim.scale[..3].fill(scale);
             elements.push(FallSlot { elm, height: 0, radius: 0, rad: 0, interval: 0, status: 0, se_on: 0 });
         }
         let mut e = FallElement {
@@ -781,9 +779,7 @@ impl ThunderFallElement {
                 a.sp = sp;
                 a.ep = ep;
                 a.pos = sp;
-                for k in 0..3 {
-                    a.scale[k] = 0x4000_0000;
-                }
+                a.scale[..3].fill(0x4000_0000);
                 e.elements.push(ThunderFallSlot { elm, interval: i * 5, status: 0 });
                 if i & 1 != 0 {
                     cx.raise(Event::Sound3dNote { se: 41, pos: ep, note: 67 });

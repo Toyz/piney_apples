@@ -852,8 +852,7 @@ fn pcs_command(cmd: &str, w: &[&str], archive: &Arc<Archive>, iso: &mut Iso, pcs
             let mut regist = n(2) as i32;
             let pool = pc_pool(volume, n(3), n(4));
             let mut spcs = piney_world::chara::party::Spcs::new_game();
-            for k in 0..5 {
-                let r = &mut spcs.registry[k];
+            for (k, r) in spcs.registry.iter_mut().enumerate().take(5) {
                 (r.id, r.boot_param) = (n(6 + k) as i32, n(11 + k) as i32);
             }
             spcs.registry_num = n(5) as i32;
@@ -1247,8 +1246,8 @@ fn gate_probe(w: &[&str], volume: piney_data::volume::Volume) -> String {
         if a != 0xffff_ffff {
             act = a as i32 as i16;
         }
-        for m in 0..3 {
-            cam.markers[m] = [next(), next(), next(), ee::ONE];
+        for mk in cam.markers.iter_mut().take(3) {
+            *mk = [next(), next(), next(), ee::ONE];
         }
         let k = Kite {
             pos: &mut pos,

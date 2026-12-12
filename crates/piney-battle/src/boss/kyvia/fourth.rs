@@ -230,8 +230,8 @@ fn init_wall_gp_start(f: &mut Places, cx: &mut Cx) {
     let at = add(f.core_appear_pos[3], up);
     let to = add(f.wall_pos2[3], up);
     particles(cx, Gen::Fourth(Make::Wall2(3)), Place::Line(at, to), Some(Held::Wall2(3)));
-    for k in 0..4 {
-        f.made[k][3] = true;
+    for m in &mut f.made {
+        m[3] = true;
     }
     for k in 1..4u8 {
         for h in [Held::Wall(k), Held::Wall2(k), Held::CoreApp(k), Held::CoreApp2(k)] {

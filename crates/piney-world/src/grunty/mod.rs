@@ -253,8 +253,8 @@ pub fn set_chibi_guso(save: &mut SaveData, town: i32) -> Vec<i32> {
         return out;
     }
     let mut g = Growth::read(save, town);
-    for s in 0..3 {
-        if g.ty[s] == 0 {
+    for (s, &t) in g.ty.iter().enumerate().take(3) {
+        if t == 0 {
             continue;
         }
         if let Some(row) = piney_data::world::grown_grunty(s, town) {

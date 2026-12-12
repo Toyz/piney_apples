@@ -88,8 +88,8 @@ fn on_report_affect(b: &mut BossBase, x: &mut G<'_>, from: usize, cx: &mut Cx) {
             // `SetBaseParam(brother, row 4, &Gorre's param)` (0x004ae160,
             // 0x004ae188): both brothers point at Gorre's block from now
             // on, which the row sets twice over.
-            for k in 0..2 {
-                crate::boss::kyvia::set_base_param_of(cx, x.brothers[k].me, ROW, me);
+            for br in x.brothers.iter().take(2) {
+                crate::boss::kyvia::set_base_param_of(cx, br.me, ROW, me);
             }
             for c in [me, x.brothers[0].me, x.brothers[1].me] {
                 let ch = &mut cx.scene.chars[c];

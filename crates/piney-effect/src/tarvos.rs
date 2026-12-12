@@ -147,13 +147,13 @@ fn eruption(cx: &mut Cx, t: &Tables, pos: V4) {
 /// paused; the first eight going.
 fn phantom_start(cx: &mut Cx, t: &Tables, kept: &mut Kept) {
     *kept = Kept::default();
-    for k in 0..14 {
+    for (k, slot) in kept.gens.iter_mut().enumerate() {
         let Some(mut g) = t.generator(cx, va::PHANTOM, [va::PHANTOM_FF, 0, 0, 0]) else { continue };
         g.p_tex_mod = LIGHT_TEX + (k as i16 & 7);
         g.sync_pos_type = false;
         g.sync_pos = Some(VecRef::Anchor(ANCHOR + k as u32));
         g.pause = k >= 8;
-        kept.gens[k] = Some(cx.particles.start(g));
+        *slot = Some(cx.particles.start(g));
     }
 }
 
@@ -175,13 +175,13 @@ fn phantom_lights(ctrl: &mut EffectCtrl, cx: &mut Cx, t: &Tables, kept: &mut Kep
                 cx.particles.particle_delete(r);
             }
         }
-        for k in 0..7 {
+        for (k, slot) in kept.gens.iter_mut().enumerate().take(7) {
             let Some(mut g) = t.generator(cx, gen_row(va::PHANTOM, 1), [va::PHANTOM_FF, 0, 0, 0]) else { continue };
             g.p_sync = true;
             g.p_tex_mod = LIGHT_TEX + ((2 * k) as i16 & 7);
             g.sync_pos_type = false;
             g.sync_pos = Some(VecRef::Anchor(ANCHOR + k as u32));
-            kept.gens[k] = Some(cx.particles.start(g));
+            *slot = Some(cx.particles.start(g));
         }
     }
     for (k, &(_, s)) in lights.iter().enumerate() {

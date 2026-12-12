@@ -184,8 +184,8 @@ fn jukebox_rows_play_as_modhsyn_plays_them() {
         let (row, vols) = inf().wave(&w).unwrap();
         let bank = KeyedSync::made_by(BankKey::Row(row), |k| snd.bank(k)).unwrap();
         let at = MUSIC_SPU_BASE + inf().commse[2];
-        for i in 0..3 {
-            if i == 0 || row.sq_size[i] != 0 {
+        for (i, &size) in row.sq_size.iter().enumerate().take(3) {
+            if i == 0 || size != 0 {
                 syn.load(i + 1, bank.clone(), at);
                 syn.set_attr(i + 1, 0x2010);
             }

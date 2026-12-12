@@ -286,8 +286,8 @@ impl Thunder {
             self.points[k + 1] = geom::vadd(geom::apply(&m, [x, 0, z, ONE]), top);
         }
         let mut s0 = self.anm_index;
-        for k in 0..s0 as usize {
-            self.pats[k] = h.cc().rand();
+        for p in self.pats.iter_mut().take(s0 as usize) {
+            *p = h.cc().rand();
         }
         self.shown = s0;
         self.alpha = self.transparency;

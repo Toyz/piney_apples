@@ -122,8 +122,8 @@ pub fn set_condition_effect(
             default_rows = true;
         }
         -1 => {
-            for k in 0..2 {
-                ep.gene[k] = Some(make(cx, 209, -1, [Some(105 + k), Some(107 + k)], cp, h1));
+            for (k, g) in ep.gene.iter_mut().enumerate().take(2) {
+                *g = Some(make(cx, 209, -1, [Some(105 + k), Some(107 + k)], cp, h1));
             }
             ep.gene[2] = Some(make(cx, 210, -1, [None; 2], cp, ee::add(0, ee::add(FIFTY, h))));
         }

@@ -825,8 +825,7 @@ impl Vm {
         let party = host.party();
         let rate = host.frame_rate();
         let volume = self.volume();
-        for slot in 1..3 {
-            let pc = party.ids[slot];
+        for &pc in party.ids.iter().take(3).skip(1) {
             if pc <= 0 {
                 continue;
             }

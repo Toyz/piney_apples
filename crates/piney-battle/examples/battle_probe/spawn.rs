@@ -1632,8 +1632,8 @@ fn enemies_request(t_: &Tables, st: &SpawnTables, s: &mut Setup, t: &mut Toks) -
     let running = t.i32();
     let menu = t.int() != 0;
     let mut party = Party::default();
-    for k in 0..3 {
-        party.ids[k] = t.i32();
+    for id in &mut party.ids {
+        *id = t.i32();
     }
     let puppet_show = t.int() != 0;
     let ride = t.int() != 0;

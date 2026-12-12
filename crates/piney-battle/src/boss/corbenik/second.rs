@@ -978,12 +978,11 @@ fn entry_element(b: &BossBase, x: &mut Second, cx: &mut Cx) {
 fn draw_elements(b: &mut BossBase, x: &mut Second, cx: &mut Cx) -> bool {
     let mut any = false;
     let tp = w2p(cx, b.target_pos);
-    for k in 0..ELEMENTS {
-        if x.elements[k].state == 0 {
+    for e in x.elements.iter_mut().take(ELEMENTS) {
+        if e.state == 0 {
             continue;
         }
         any = true;
-        let e = &mut x.elements[k];
         let d = [NEG_HALF_PI, 0, get_dirc(w2p(cx, e.sp), tp), 0];
         let (pos, alpha) = (e.pos, e.alpha);
         super::pictures::element(cx, pos, d, alpha);
@@ -1003,7 +1002,7 @@ fn draw_elements(b: &mut BossBase, x: &mut Second, cx: &mut Cx) -> bool {
                     b.effect_at(cx, EffKind::AutoSamonRingOf { n: 195, param }, tpos, [rx, 0, rz, 0]);
                     cx.out(Out::SeNote { se: 171, note: 60 });
                 }
-                x.elements[k].alpha = f;
+                e.alpha = f;
             }
             2 => {
                 let mut f = ee::sub(ONE, ee::div(crate::boss::dist(cx, tp, cur), 0x447a_0000));
@@ -1015,14 +1014,12 @@ fn draw_elements(b: &mut BossBase, x: &mut Second, cx: &mut Cx) -> bool {
             }
             _ => {}
         }
-        let e = &mut x.elements[k];
         let n = e.count;
         e.count += 1;
         if n & 3 == 0 {
             let pos = e.pos;
             cx.out(Pic::ElementSmoke { pos, vec: e.vec });
         }
-        let e = &mut x.elements[k];
         e.pos = p2w(cx, geom::vadd(cur, e.vec));
     }
     any
