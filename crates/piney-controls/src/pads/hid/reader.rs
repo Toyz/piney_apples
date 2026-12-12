@@ -147,7 +147,7 @@ fn look(mut api: HidApi, shared: &Arc<Shared>) {
                     let pad = Pad { id, vendor: info.vendor_id(), product: info.product_id(), line, reading: None };
                     shared.slots.lock().unwrap_or_else(PoisonError::into_inner).push(Slot {
                         pad,
-                        path: path.clone(),
+                        path,
                         connected: true,
                         tapped: Buttons::NONE,
                     });

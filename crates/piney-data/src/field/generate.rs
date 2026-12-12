@@ -162,9 +162,9 @@ impl Fractal {
         let (n, size) = (KEYS, self.size);
         let mut rows = vec![ZERO; n * size];
         for r in 0..n {
-            for k in 0..n {
+            for (k, key) in self.keys.iter_mut().enumerate().take(n) {
                 let rim = k == 0 || k == n - 1 || r == 0 || r == n - 1;
-                self.keys[k].val = ee::from_int(rng.below(if rim { KEY_RIM } else { KEY_INSIDE }) as i32);
+                key.val = ee::from_int(rng.below(if rim { KEY_RIM } else { KEY_INSIDE }) as i32);
             }
             self.init_spline();
             for s in 0..size {
@@ -172,8 +172,8 @@ impl Fractal {
             }
         }
         for col in 0..size {
-            for k in 0..n {
-                self.keys[k].val = rows[k * size + col];
+            for (k, key) in self.keys.iter_mut().enumerate().take(n) {
+                key.val = rows[k * size + col];
             }
             self.init_spline();
             self.advance();
