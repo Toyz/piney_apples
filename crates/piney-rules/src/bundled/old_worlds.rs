@@ -72,12 +72,12 @@ const LINES: &[&str] = &[
     "",
 ];
 
-/// The mail.
 /// The slot Helba's mail was given in this save, if it has one.
 pub fn slot(book: &Book) -> Option<u16> {
     book.state(ID).and_then(|s| s.mail_slot(HELBA))
 }
 
+/// The mail.
 pub fn mail() -> MailText {
     MailText {
         title: "Old Worlds".into(),
@@ -101,7 +101,8 @@ impl Rule for OldWorlds {
         match (hook, cx.volume) {
             // Event 1's mails: hers right after Yasuhiko's, as it sends it.
             (Hook::MailSent(m), Volume::Inf) if m.mail == YASUHIKO => deliver(!m.play, Order::Last),
-            // A later volume's new game: in the box already read, first.
+            // A later volume's new game: in the box already read, where
+            // `ReadNewMail` puts it (the first empty place).
             (Hook::GameStarted(g), v) if v != Volume::Inf && !g.carried => deliver(true, Order::Last),
             // A carried save that never had it: read, with the oldest.
             (Hook::GameStarted(_), v) if v != Volume::Inf => deliver(true, Order::First),

@@ -76,8 +76,8 @@ plain data (serde, no references into the game).
 | `GameStarted` | the title's New Game, or CONVERT's `ConvGame` (and `--mode world`'s new game) | `carried` | mail |
 | `DesktopEntered` | the desktop set up, from the title or back from The World | `first`: from the title | mail |
 | `MailSent` | the event VM's `mail_add` (`NewMail` / `ReadNewMail`), right after the game's own delivery | the mail number, whether it was sent unread | mail |
-| `MailRead` | the mailer opens a mail (`pre_mode` 7) | its number, and whose it is when it is a rule's (`MailId`: rule, key) | mail |
-| `MailReplied` | a reply sent | the same, and the answer (1 or 2) | mail |
+| `MailRead` | the mailer closes a mail it showed and marks it read (`pre_mode` 7; a mail that waits for a reply is never marked read: it is replied) | its number, and whose it is when it is a rule's (`MailId`: rule, key) | mail |
+| `MailReplied` | a reply sent | the same, and the answer (0 the first, 1 the second) | mail |
 
 The objects' things (`Thing`) are an object kind (a portal, or a
 gimmick: a box, a food, a statue, a breakable), the row (`ent.id`; a box

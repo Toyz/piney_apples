@@ -646,3 +646,98 @@ fn name_entry_writes_the_names() {
     pad.read(&Raw { buttons: Buttons::CROSS, ..Raw::default() });
     assert!(ne.step(&pad, &mut state).cmds.is_empty());
 }
+
+/// A toy rule's mails: a letter that waits for a reply, and a notice.
+struct PenPal;
+
+static PEN_PAL: piney_rules::Manifest = piney_rules::Manifest {
+    id: "pen_pal",
+    name: "Pen pal",
+    about: "a test's: a mail with replies and a notice, and what is read and replied",
+    on_by_default: false,
+    carries: false,
+    hooks: &[piney_rules::HookKind::DesktopEntered, piney_rules::HookKind::MailRead, piney_rules::HookKind::MailReplied],
+    settings: &[],
+};
+
+impl piney_rules::Rule for PenPal {
+    fn manifest(&self) -> &'static piney_rules::Manifest {
+        &PEN_PAL
+    }
+
+    fn hook(&self, _: &piney_rules::Cx<'_>, hook: &piney_rules::Hook, state: &mut piney_rules::State) -> Vec<piney_rules::Action> {
+        use piney_rules::{Action, Hook, MailText, Order, Reply};
+        let text = |title: &str, replies: Vec<Reply>| MailText {
+            title: title.into(),
+            from: "Helba".into(),
+            photo: 17,
+            lines: vec![String::new(), "A line.".into()],
+            replies,
+        };
+        let reply = |t: &str| Reply { title: t.into(), from: "Kite".into(), lines: vec![String::new(), "Yes.".into()] };
+        let mut heard: Vec<String> = state.saved();
+        let out = match hook {
+            Hook::DesktopEntered(e) if e.first => vec![
+                Action::Deliver { key: "letter".into(), mail: text("Letter", vec![reply("Yes"), reply("No")]), read: false, order: Order::Last },
+                Action::Deliver { key: "notice".into(), mail: text("Notice", Vec::new()), read: false, order: Order::First },
+            ],
+            Hook::DesktopEntered(_) => vec![Action::MarkRead { key: "notice".into() }],
+            Hook::MailRead(r) => {
+                heard.push(format!("read {} {:?}", r.mail, r.port.as_ref().map(|p| &p.key)));
+                Vec::new()
+            }
+            Hook::MailReplied(r) => {
+                heard.push(format!("replied {} {:?} {}", r.mail, r.port.as_ref().map(|p| &p.key), r.answer));
+                Vec::new()
+            }
+            _ => Vec::new(),
+        };
+        state.set_saved(&heard);
+        out
+    }
+}
+
+/// A rule's mail with two replies: listed from its port slot, opened and
+/// replied with the first answer (the rule hears the reply); then its
+/// notice marked read by the rule.
+#[test]
+fn a_rule_s_mail_is_read_and_replied() {
+    use piney_data::volume::Volume;
+    use piney_rules::hook::DesktopEntered;
+    piney_rules::register(&PenPal).unwrap();
+    let mut state = SaveState::fresh();
+    let mut config = piney_rules::Config::none_on();
+    config.apply_line(&piney_rules::Config::line(PEN_PAL.id, true)).unwrap();
+    state.rules.configure(&config);
+    let SaveState { rules, save, .. } = &mut state;
+    rules.tell(Volume::Inf, &piney_rules::Hook::DesktopEntered(DesktopEntered { first: true }), save);
+    let slots = |s: &SaveState| -> Vec<u16> { s.rules.state("pen_pal").unwrap().mails().iter().map(|m| m.slot).collect() };
+    assert_eq!(slots(&state), [511, 510], "the port's slots from the top");
+    let Some((mut r, _)) = Run::new(state) else { return };
+    r.reach_main_screen();
+    assert_eq!(r.d.mailer().list, vec![511, 510], "newest first: the letter, then the notice");
+    r.idle(10);
+    r.press(Buttons::CROSS);
+    r.idle(5);
+    r.press(Buttons::CROSS);
+    assert_eq!(r.d.mailer().open_mail(), Some(511));
+    assert_eq!(r.d.mailer().mail_mode, 3, "the letter waits for a reply");
+    r.idle(5);
+    r.press(Buttons::CROSS);
+    r.idle(20);
+    r.press(Buttons::CROSS);
+    r.idle(5);
+    r.press(Buttons::CROSS);
+    r.idle(20);
+    r.press(Buttons::UP);
+    r.press(Buttons::CROSS);
+    r.idle(5);
+    assert_eq!(r.d.state().mail(511), MailState::RepliedOne);
+    let heard: Vec<String> = r.d.state().rules.state("pen_pal").unwrap().saved();
+    // A mail that waits for a reply is never marked read: replied, not read.
+    assert_eq!(heard, ["replied 511 Some(\"letter\") 0"]);
+    let mut state = r.d.state().clone();
+    let SaveState { rules, save, .. } = &mut state;
+    rules.tell(Volume::Inf, &piney_rules::Hook::DesktopEntered(DesktopEntered { first: false }), save);
+    assert_eq!(state.mail(510), MailState::Read, "the notice marked read");
+}
