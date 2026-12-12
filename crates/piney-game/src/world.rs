@@ -47,14 +47,17 @@ const PASS_FRAMES: u32 = 10_000;
 /// `ccThMother`'s `ccStartEvent(volumeNum, 0)` ([`crate::desktop::boot`]:
 /// a later volume's earlier events brought forward, event 11's bracelet
 /// among them), the title's `NewGame(1)` and `NewGame(0)`
-/// (`piney_fieldui::newgame::new_game_on`) and the port's Helba mail. The
+/// (`piney_fieldui::newgame::new_game_on`) and the rules' new game (Helba's
+/// mail on the later volumes, `piney_rules::bundled::old_worlds`). The
 /// save and the boot's event task; Log in adds `ccSetupNewGame`'s part.
 pub fn new_game(disc: &mut Iso) -> Result<(SaveState, Vm), String> {
     let text = piney_desktop::InitText::from_disc(disc).map_err(|e| format!("ccSaveData::Init: {e}"))?;
     let mut state = SaveState::fresh_with(&text);
     let vm = crate::desktop::boot(disc, &mut state)?;
     piney_fieldui::newgame::new_game_on(&mut state, disc, false)?;
-    piney_desktop::extras::new_game(&mut state.save, disc.volume().map_err(|e| e.to_string())?);
+    let volume = disc.volume().map_err(|e| e.to_string())?;
+    let started = piney_rules::Hook::GameStarted(piney_rules::hook::GameStarted { carried: false });
+    state.rules.tell(volume, &started, &mut state.save);
     Ok((state, vm))
 }
 

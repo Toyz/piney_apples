@@ -38,6 +38,30 @@ fn entry(line: &str) -> Option<(&str, &str)> {
     Some((name.trim(), value.trim()))
 }
 
+/// The bundled rules' Settings rows: each row is its rule's switch.
+pub const RULE_ROWS: [(Key, &str); 2] = [
+    (Key::NoCheese, piney_rules::bundled::dungeons_remember::ID),
+    (Key::OldWorlds, piney_rules::bundled::old_worlds::ID),
+];
+
+/// The `rule.ID = on|off` and `rule.ID.SETTING = VALUE` lines of a
+/// settings file's text: the rules without a row of their own. A line for
+/// a rule or setting no rule has is left out.
+pub fn rule_lines(text: &str) -> piney_rules::Config {
+    let mut c = piney_rules::Config::default();
+    for (name, value) in text.lines().filter_map(entry) {
+        let Some(rest) = name.strip_prefix("rule.") else { continue };
+        let line = match rest.split_once('.') {
+            Some((id, setting)) => format!("rule {id} {setting} {value}"),
+            None => format!("rule {rest} {value}"),
+        };
+        if let Err(e) = c.apply_line(&line) {
+            tracing::warn!("settings: {name} = {value}: {e}");
+        }
+    }
+    c
+}
+
 /// The pad buttons the state hold button holds: with none, each acts alone.
 pub const ALONE: [Key; 5] = [
     Key::SaveStateButton,
@@ -215,9 +239,15 @@ impl Settings {
         Some(self.get(Key::DiscSpeed).as_float()).filter(|&v| v > 0.0)
     }
 
-    /// The no-cheese dungeon mode (docs/port/no-cheese.md).
-    pub fn no_cheese(&self) -> bool {
-        self.get(Key::NoCheese).as_bool()
+    /// The rules' switches (docs/port/rules.md): the bundled rules' rows
+    /// ([`RULE_ROWS`]), then the `rule.ID` and `rule.ID.SETTING` lines of
+    /// `extra` (the file's, for rules without a row).
+    pub fn rules(&self, extra: &piney_rules::Config) -> piney_rules::Config {
+        let mut c = extra.clone();
+        for &(key, id) in &RULE_ROWS {
+            c.on.insert(id.to_string(), self.get(key).as_bool());
+        }
+        c
     }
 
     pub fn display(&self) -> Display {
@@ -280,12 +310,13 @@ const HEADER: &str = "\
 /// note after it too); a name piney does not know is kept at the end.
 fn text(old: &str, changes: &[(Key, Option<Value>)]) -> String {
     let mut lines: [Option<String>; Key::COUNT] = std::array::from_fn(|_| None);
-    let mut unknown = Vec::new();
+    let (mut unknown, mut rules) = (Vec::new(), Vec::new());
     for line in old.lines() {
         let Some((name, value)) = entry(line) else { continue };
         match TABLE.iter().find(|s| s.name == name) {
             Some(s) if s.parse(value).is_some() => lines[s.key as usize] = Some(line.trim().to_string()),
             Some(_) => {}
+            None if name.starts_with("rule.") => rules.push(line.trim().to_string()),
             None => unknown.push(line.trim().to_string()),
         }
     }
@@ -302,6 +333,13 @@ fn text(old: &str, changes: &[(Key, Option<Value>)]) -> String {
                 out.push_str(l);
                 out.push('\n');
             }
+        }
+    }
+    if !rules.is_empty() {
+        out.push_str("\n# Rules without a row of their own (docs/port/rules.md)\n");
+        for l in rules {
+            out.push_str(&l);
+            out.push('\n');
         }
     }
     if !unknown.is_empty() {

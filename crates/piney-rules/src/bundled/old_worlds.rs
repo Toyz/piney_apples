@@ -7,7 +7,7 @@
 //! the PS2). On by default.
 
 use crate::action::{Action, Order};
-use crate::book::{Legacy, State};
+use crate::book::{Book, Legacy, State};
 use crate::hook::{Hook, HookKind};
 use crate::mail::MailText;
 use crate::{Cx, Manifest, Rule, Volume};
@@ -73,6 +73,11 @@ const LINES: &[&str] = &[
 ];
 
 /// The mail.
+/// The slot Helba's mail was given in this save, if it has one.
+pub fn slot(book: &Book) -> Option<u16> {
+    book.state(ID).and_then(|s| s.mail_slot(HELBA))
+}
+
 pub fn mail() -> MailText {
     MailText {
         title: "Old Worlds".into(),

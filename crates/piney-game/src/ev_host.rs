@@ -242,6 +242,11 @@ impl<W: HostWorld> Host for EvHost<'_, W> {
         &mut self.world.state_mut().save
     }
 
+    fn rules(&mut self) -> Option<(&mut piney_rules::Book, &mut SaveData)> {
+        let s = self.world.state_mut();
+        Some((&mut s.rules, &mut s.save))
+    }
+
     fn game(&self) -> Game {
         self.world.game(self.st)
     }

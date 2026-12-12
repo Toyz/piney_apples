@@ -212,6 +212,11 @@ impl Host for Bridge<'_> {
         }
     }
 
+    fn rules(&mut self) -> Option<(&mut piney_rules::Book, &mut SaveData)> {
+        let s = self.target.state_mut();
+        Some((&mut s.rules, &mut s.save))
+    }
+
     fn game(&self) -> Game {
         Game { status: self.st.status, ..Game::default() }
     }
@@ -769,6 +774,27 @@ impl DesktopMode {
         }
     }
 
+    /// The save state the desktop holds: its set-up's, then its play's.
+    fn save_state_mut(&mut self) -> Option<&mut SaveState> {
+        match &mut self.stage {
+            Stage::Play(d) => Some(d.state_mut()),
+            Stage::Setup { save, .. } => Some(save),
+            Stage::Gone => None,
+        }
+    }
+
+    /// Not the game's: the rules' book beside the save.
+    pub fn rules_mut(&mut self) -> Option<&mut piney_rules::Book> {
+        self.save_state_mut().map(|s| &mut s.rules)
+    }
+
+    /// Not the game's: a hook the desktop's set-up tells the rules.
+    pub fn tell_rules(&mut self, volume: piney_data::volume::Volume, hook: &piney_rules::Hook) {
+        if let Some(s) = self.save_state_mut() {
+            s.rules.tell(volume, hook, &mut s.save);
+        }
+    }
+
     /// The save the desktop holds, for the main loop's play time.
     pub fn save_mut(&mut self) -> Option<&mut SaveData> {
         match &mut self.stage {
@@ -1040,6 +1066,9 @@ mod tests {
         fn save(&mut self) -> &mut SaveData {
             self.b.save()
         }
+        fn rules(&mut self) -> Option<(&mut piney_rules::Book, &mut SaveData)> {
+            self.b.rules()
+        }
         fn game(&self) -> Game {
             self.b.game()
         }
@@ -1106,7 +1135,8 @@ mod tests {
         let init = piney_desktop::InitText::from_disc(&mut disc).unwrap();
         let mut base = SaveState::fresh_with(&init);
         piney_fieldui::newgame::new_game_on(&mut base, &mut disc, false).unwrap();
-        piney_desktop::extras::new_game(&mut base.save, volume);
+        let started = piney_rules::Hook::GameStarted(piney_rules::hook::GameStarted { carried: false });
+        base.rules.tell(volume, &started, &mut base.save);
         let ann = Announcements::from_disc(&mut disc).unwrap();
         let mut n = 0;
         for line in text.lines().filter(|l| l.starts_with("announce ")) {
@@ -1408,6 +1438,9 @@ mod tests {
             assert!(setup < 2000, "the setup does not end");
         }
         assert!(setup > 61, "{setup} frames: the lines waited for no one");
+        fn helba_slot(book: &piney_rules::Book) -> u16 {
+            piney_rules::bundled::old_worlds::slot(book).expect("Helba's mail has a slot")
+        }
         fn desktop(m: &DesktopMode) -> &Desktop {
             match &m.stage {
                 Stage::Play(d) => d,
@@ -1436,7 +1469,7 @@ mod tests {
         run(&mut mode, 460..510, &[(460, Buttons::CROSS), (490, Buttons::CROSS)]);
         assert_eq!(desktop(&mode).menu_state().0, -1, "the window has closed");
         // Up to the mailer, open it and read the four mails (the game's
-        // three and the port's from Helba, piney_event::extras, on top).
+        // three and the port's from Helba, the Old Worlds rule's, on top).
         let (c, o, d) = (Buttons::CROSS, Buttons::CIRCLE, Buttons::DOWN);
         let reads = [
             (510, Buttons::UP),
@@ -1455,8 +1488,9 @@ mod tests {
             (920, o),
         ];
         run(&mut mode, 510..980, &reads);
-        let save = &desktop(&mode).state().save;
-        let helba = piney_event::extras::HELBA_MAIL as usize;
+        let state = desktop(&mode).state();
+        let save = &state.save;
+        let helba = helba_slot(&state.rules) as usize;
         assert!([4, 5, 320, helba].iter().all(|&m| save.mail(m) >= 4), "mail read");
         assert_eq!(mode.vm.as_ref().unwrap().operate(), 0, "locks released");
     }

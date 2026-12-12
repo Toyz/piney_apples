@@ -116,9 +116,9 @@ pub struct Session {
     /// Not the game's: the HUD's size ([`Mode::set_hud_scale`]), handed to
     /// the field UI every frame.
     hud_scale: f32,
-    /// Not the game's: the no-cheese dungeon mode ([`Mode::set_no_cheese`]),
-    /// handed to The World every frame.
-    no_cheese: bool,
+    /// Not the game's: the rules' switches and settings ([`Mode::set_rules`]),
+    /// handed to the stage's save state every frame.
+    rules: piney_rules::Config,
     /// `ccSys+0x358`, which `ccSystem::Ctrl` (main 0x0010a6bc) adds one to
     /// every frame from power-on. A town's `ccInitRand` draws the walking
     /// PCs' generator that many times, so each arrival has its own PCs.
@@ -265,7 +265,7 @@ impl Session {
             god: false,
             codex: None,
             hud_scale: 1.0,
-            no_cheese: false,
+            rules: piney_rules::Config::default(),
             sys_frames: 0,
             logos_played: 0,
             settings_path: None,
@@ -707,6 +707,14 @@ impl Session {
         if cmd == "where" {
             return Mode::title(self);
         }
+        // A pad log's rules (the window writes them at power-on and as they
+        // change), or the console's in a run with no window.
+        if cmd == "rules" {
+            return self.rules.describe();
+        }
+        if cmd == "rule" {
+            return self.rules.apply_line(line).unwrap_or_else(|e| e);
+        }
         if cmd == "gate" {
             return self.gate(w.get(1..).unwrap_or_default().join(" ").as_str());
         }
@@ -1145,12 +1153,15 @@ impl Session {
         // The mode's own set-up loads its lists: none of The World's stays.
         self.carry.resident.files.clear();
         let stage = std::mem::replace(&mut self.stage, Stage::Gone);
+        let from_title = matches!(stage, Stage::Title(_));
         self.stage = match (num, stage) {
             (request::DESKTOP, Stage::Title(t)) => {
                 let Title { demo, mut state, vm, .. } = *t;
                 // The title writes into its own copy of the save: New
-                // Game's, or the one Load read from the card.
+                // Game's, or the one Load read from the card; and the
+                // rules' states with it (a load's sidecar).
                 state.save = demo.save().clone();
+                state.rules = demo.rules().clone();
                 let mut d = DesktopMode::enter(
                     self.iso.clone(),
                     self.archive.clone(),
@@ -1252,19 +1263,41 @@ impl Session {
                 stage
             }
         };
+        // Not the game's: the rules hear of the desktop set up.
+        if let (request::DESKTOP, Stage::Desktop(d)) = (num, &mut self.stage) {
+            let entered = piney_rules::hook::DesktopEntered { first: from_title };
+            d.tell_rules(self.volume, &piney_rules::Hook::DesktopEntered(entered));
+        }
         Ok(())
     }
 }
 
 impl Session {
+    /// Not the game's: the rules' switches and settings into the book of
+    /// every save state the stage holds (the title's two).
+    fn configure_rules(&mut self) {
+        let c = &self.rules;
+        match &mut self.stage {
+            Stage::Title(t) => {
+                t.state.rules.configure(c);
+                t.demo.rules_mut().configure(c);
+            }
+            Stage::Desktop(d) => d.rules_mut().into_iter().for_each(|b| b.configure(c)),
+            Stage::TopPage(t) => t.rules_mut().into_iter().for_each(|b| b.configure(c)),
+            Stage::Area(a) => a.world_mut().state_mut().rules.configure(c),
+            Stage::Gone => {}
+        }
+        self.carry.state.rules.configure(c);
+    }
+
     /// One frame of `ccThMother` and the mode, as [`Mode::step`] runs it
     /// with its events collected.
     fn frame(&mut self, pad: &Pad) -> Frame {
+        self.configure_rules();
         self.sys_frames = self.sys_frames.wrapping_add(1);
         match &mut self.stage {
             Stage::Area(a) => {
                 a.ui_mut().hud_scale = self.hud_scale;
-                a.world_mut().set_no_cheese(self.no_cheese);
                 a.set_sys_frames(self.sys_frames);
             }
             Stage::Desktop(d) => d.set_sys_frames(self.sys_frames),
@@ -1774,7 +1807,7 @@ impl Session {
             god,
             codex: _,
             hud_scale: _,
-            no_cheese: _,
+            rules: _,
             sys_frames,
             logos_played,
             settings_path: _,
@@ -1890,8 +1923,8 @@ impl Mode for Session {
         self.hud_scale = k;
     }
 
-    fn set_no_cheese(&mut self, on: bool) {
-        self.no_cheese = on;
+    fn set_rules(&mut self, config: &piney_rules::Config) {
+        self.rules.clone_from(config);
     }
 
     fn session(&mut self) -> Option<&mut Session> {
@@ -2199,6 +2232,15 @@ mod tests {
 
     /// A session with an empty card in slot 1, so the boot's card check
     /// passes without a question.
+    /// The slot the Old Worlds rule gave Helba's mail: the top port slot.
+    fn helba_slot(s: &Session) -> u16 {
+        let Stage::Desktop(d) = &s.stage else { panic!("not on the desktop") };
+        let book = &d.desktop().expect("the desktop").state().rules;
+        let slot = piney_rules::bundled::old_worlds::slot(book).expect("Helba's mail has a slot");
+        assert_eq!(slot, 511, "the first port slot, 0.1.13's");
+        slot
+    }
+
     fn session(scripts: bool) -> Option<Session> {
         session_with(scripts, Some(empty_card()))
     }
@@ -2254,7 +2296,7 @@ mod tests {
         // Event 1's mail in the order it came: Yasuhiko's, the port's from
         // Helba, CC Corporation's two. The mailer lists the newest first,
         // so Helba's shows straight below CC Corporation's.
-        let helba = piney_event::extras::HELBA_MAIL;
+        let helba = helba_slot(&s) as i16;
         let save = s.save_mut().expect("the desktop's save");
         let order: Vec<i16> =
             (0..piney_data::save::MAIL_SLOTS).map(|i| save.mail_order(i)).take_while(|&m| m >= 0).collect();
@@ -2316,7 +2358,7 @@ mod tests {
         run(&mut s, &mut pad, 0..400, &[]);
         assert!(matches!(s.stage, Stage::Desktop(_)), "{}", Mode::title(&s));
         // The port's mail from Helba is in the box, already read.
-        let helba = piney_event::extras::HELBA_MAIL as usize;
+        let helba = helba_slot(&s) as usize;
         let save = s.save_mut().expect("the desktop's save");
         assert_eq!(save.mail(helba), 4, "Helba's mail read");
         assert!((0..piney_data::save::MAIL_SLOTS).any(|i| save.mail_order(i) == helba as i16), "in the order list");

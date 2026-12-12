@@ -133,6 +133,9 @@ impl Host for Logged<'_> {
     fn save(&mut self) -> &mut SaveData {
         self.b.save()
     }
+    fn rules(&mut self) -> Option<(&mut piney_rules::Book, &mut SaveData)> {
+        self.b.rules()
+    }
     fn game(&self) -> Game {
         self.b.game()
     }

@@ -278,8 +278,9 @@ pub trait Mode {
     /// part toward its corner (`piney_fieldui::FieldUi::hud_scale`).
     fn set_hud_scale(&mut self, _k: f32) {}
 
-    /// Not the game's: the no-cheese dungeon mode (docs/port/no-cheese.md).
-    fn set_no_cheese(&mut self, _on: bool) {}
+    /// Not the game's: the rules' switches and settings
+    /// (docs/port/rules.md), handed to the game every frame.
+    fn set_rules(&mut self, _config: &piney_rules::Config) {}
 
     /// `ccSys.count` (+0x358) for this frame: the frames since power-on,
     /// which `ccSystem::Ctrl` (main 0x0010a6bc) counts once a frame for

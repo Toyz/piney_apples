@@ -101,7 +101,9 @@ settings  every setting as this run has it (the file's, a flag's or the console'
 state_save [N]  keep the whole running game in save state slot N (0-9; the slot chosen without N), written to the game's states folder
 state_load [N]  put the game back as slot N kept it, this run or an earlier one; play goes on exactly as it would have
 state_slot [N]  choose the save state slot (F6 and F7 step it)
-rewind_to F  put the game back as the rewind kept it after frame F (what letting go of the rewind does, kept in a pad log)";
+rewind_to F  put the game back as the rewind kept it after frame F (what letting go of the rewind does, kept in a pad log)
+rules  every rule that may change play: on or off, its settings, what it does
+rule ID [on|off]  a rule on or off for this run (a bundled one's Settings row); rule ID SETTING VALUE sets one of its own";
 
 /// The window's console commands with the settings' live ones.
 fn window_help() -> String {
@@ -119,6 +121,11 @@ struct App {
     /// scale (handed to the GS once it exists), the HUD's size (to each
     /// mode), fullscreen.
     run: Settings,
+    /// The rules without a Settings row of their own: `settings.toml`'s
+    /// `rule.` lines and the console's for this run.
+    rule_lines: piney_rules::Config,
+    /// The rules as the pad log last wrote them (None before power-on's).
+    rules_logged: Option<piney_rules::Config>,
     screen: settings::Display,
     /// `settings.toml`, in a window: F11 and the window's size go there.
     settings_path: Option<PathBuf>,
@@ -233,6 +240,9 @@ impl App {
             }
             return format!("{} {}", s.name, s.say(self.run.get(s.key)));
         }
+        if let Some(&("rule" | "rules")) = w.first() {
+            return self.rule_line(line);
+        }
         if w.first() == Some(&"import_card") {
             let Some(src) = line.split_once(' ').map(|(_, p)| p.trim()).filter(|p| !p.is_empty()) else {
                 return "import_card PATH: a PCSX2 card (.ps2), folder card, exported save directory or dhdataNN slot file".into();
@@ -261,7 +271,7 @@ impl App {
                     self.mode = Box::new(s);
                     self.ring.clear();
                     self.mode.set_hud_scale(self.screen.hud_scale);
-                    self.mode.set_no_cheese(self.run.no_cheese());
+                    self.apply_rules();
                     self.listen();
                     format!("story {n}")
                 }
@@ -269,6 +279,44 @@ impl App {
             };
         }
         self.mode.console(line)
+    }
+
+    /// The rules into the game, and into the pad log where they differ from
+    /// what it last wrote (power-on writes them all), so a `--replay`
+    /// plays under the same rules.
+    fn apply_rules(&mut self) {
+        let config = self.run.rules(&self.rule_lines);
+        self.mode.set_rules(&config);
+        for l in config.lines_since(self.rules_logged.as_ref()) {
+            self.record.console(&l);
+        }
+        self.rules_logged = Some(config);
+    }
+
+    /// The console's `rules` (every rule, on or off) and `rule ID on|off`
+    /// or `rule ID SETTING VALUE`: a bundled rule's switch is its Settings
+    /// row's, for this run; the rest are kept beside the settings.
+    fn rule_line(&mut self, line: &str) -> String {
+        let w: Vec<&str> = line.split_whitespace().collect();
+        if w.len() == 1 {
+            return self.run.rules(&self.rule_lines).describe();
+        }
+        let row = settings::RULE_ROWS.iter().find(|&&(_, id)| w.get(1) == Some(&id)).map(|&(k, _)| k);
+        let switch = w.get(2).and_then(|v| piney_rules::Value::parse(v)).filter(|_| w.len() == 3);
+        match (row, switch) {
+            (Some(key), Some(piney_rules::Value::Bool(on))) => {
+                self.set_live(key, Value::Bool(on));
+                piney_rules::Config::line(w[1], on)
+            }
+            _ if w.len() == 2 => self.run.rules(&self.rule_lines).apply_line(line).unwrap_or_else(|e| e),
+            _ => match self.rule_lines.apply_line(line) {
+                Ok(said) => {
+                    self.apply_rules();
+                    said
+                }
+                Err(e) => e,
+            },
+        }
     }
 
     /// A setting changed for this run (the console, F11), and put into
@@ -290,7 +338,7 @@ impl App {
                 }
             }
             Key::HudScale => self.mode.set_hud_scale(self.screen.hud_scale),
-            Key::NoCheese => self.mode.set_no_cheese(self.run.no_cheese()),
+            Key::NoCheese | Key::OldWorlds => self.apply_rules(),
             Key::FastForwardMode | Key::FastForwardSpeed | Key::FastForwardKey | Key::FastForwardButton => {
                 self.fast.set_config(fast::Config::of(&self.run));
             }
@@ -482,7 +530,7 @@ impl App {
         self.volume = booted.volume;
         self.mode = booted.mode;
         self.mode.set_hud_scale(self.screen.hud_scale);
-        self.mode.set_no_cheese(self.run.no_cheese());
+        self.apply_rules();
         self.listen();
         self.iso = path;
         self.options = options;
@@ -1938,6 +1986,11 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let settings_path = windowed.then(settings::path).flatten();
     let file = settings_path.as_deref().and_then(settings::Settings::load);
     let run = file.unwrap_or_default().with(&over);
+    let rule_lines = settings_path
+        .as_deref()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .map(|t| settings::rule_lines(&t))
+        .unwrap_or_default();
     let display = run.display();
     // The disc's time between areas (issue #81), and the voices' language.
     if let Some(speed) = run.disc_speed() {
@@ -2000,7 +2053,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         };
         gs.set_scale(display.render_scale);
         mode.set_hud_scale(display.hud_scale);
-        mode.set_no_cheese(run.no_cheese());
+        mode.set_rules(&run.rules(&rule_lines));
         let mut pad = Pad::default();
         let mut replay = replay;
         if !frames_given && !replay.is_empty() {
@@ -2291,6 +2344,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         mode,
         display_offset: (0, 0),
         run,
+        rule_lines,
+        rules_logged: None,
         screen: display,
         settings_path,
         window_size: display.window,
@@ -2341,7 +2396,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         launching,
     };
     app.mode.set_hud_scale(app.screen.hud_scale);
-    app.mode.set_no_cheese(app.run.no_cheese());
+    app.apply_rules();
     app.listen();
     // The console's lines typed, kept between runs in the build's folder.
     if let Some(places) = piney_data::home::places().filter(|p| p.root.is_dir()) {

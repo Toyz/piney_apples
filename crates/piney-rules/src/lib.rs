@@ -133,6 +133,26 @@ impl Config {
         }
     }
 
+    /// The `rule` lines that take `before` to these switches and settings
+    /// (every rule's when there is no `before`): a pad log's record of
+    /// the rules a run played under.
+    pub fn lines_since(&self, before: Option<&Config>) -> Vec<String> {
+        let mut out = Vec::new();
+        for r in all() {
+            let m = r.manifest();
+            if before.is_none_or(|b| b.is_on(m) != self.is_on(m)) {
+                out.push(Config::line(m.id, self.is_on(m)));
+            }
+            for s in m.settings {
+                let now = self.setting(m, s.name);
+                if before.is_none_or(|b| b.setting(m, s.name) != now) {
+                    out.push(format!("rule {} {} {}", m.id, s.name, now.unwrap_or(s.default)));
+                }
+            }
+        }
+        out
+    }
+
     /// Every rule's line, as `rules` lists them: on or off and its
     /// settings.
     pub fn describe(&self) -> String {

@@ -19,6 +19,7 @@ zstd = "0.14"
 piney-audio.workspace = true
 piney-data.workspace = true
 piney-events.workspace = true
+piney-rules.workspace = true
 piney-demo = { path = "../piney-demo" }
 piney-desktop.workspace = true
 piney-event = { path = "../piney-event" }

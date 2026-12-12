@@ -182,8 +182,9 @@ impl Rule for DungeonsRemember {
         if before.0 != visit {
             state.set_run(&visit);
         }
+        // Nothing remembered keeps nothing (no sidecar for it, as 0.1.13).
         if before.1 != memory {
-            state.set_saved(&memory);
+            state.set_saved(&Some(&memory).filter(|m| !m.dungeons.is_empty()));
         }
         out
     }
@@ -228,7 +229,7 @@ mod tests {
 
     fn entered(fresh: bool) -> Hook {
         let placed = vec![Placed { handle: 7, thing: chest() }, Placed { handle: 9, thing: portal() }];
-        let fresh = fresh.then(|| Fresh { story: false, lake: false, statue: Some(Statue::Gott), placed });
+        let fresh = fresh.then_some(Fresh { story: false, lake: false, statue: Some(Statue::Gott), placed });
         Hook::DungeonEntered(DungeonEntered { key: KEY, field: 3, floor: 0, block: 2, fresh, breakables: 2 })
     }
 

@@ -285,9 +285,9 @@ impl Mailer {
     }
 
     /// Not the game's: a hook of the mailer's ([`piney_rules::Book::tell`]).
-    fn tell(&self, save: &mut SaveState, hook: piney_rules::Hook) {
+    fn tell(&self, save: &mut SaveState, hook: &piney_rules::Hook) {
         let SaveState { rules, save, .. } = save;
-        rules.tell(self.volume, &hook, save);
+        rules.tell(self.volume, hook, save);
     }
 
     pub fn parody(&self) -> bool {
@@ -732,7 +732,7 @@ impl Mailer {
                 }
                 if x.save.rules.listening(piney_rules::HookKind::MailRead) {
                     let (mail, port) = (m as u16, x.save.rules.mail(m as u16).map(|(id, _)| id));
-                    self.tell(x.save, piney_rules::Hook::MailRead(piney_rules::hook::MailRead { mail, port }));
+                    self.tell(x.save, &piney_rules::Hook::MailRead(piney_rules::hook::MailRead { mail, port }));
                 }
                 if self.flags[m].mail_flg == 0 {
                     self.new_mail_num -= 1;
@@ -998,7 +998,7 @@ impl Mailer {
                                 let (mail, port) = (m as u16, x.save.rules.mail(m as u16).map(|(id, _)| id));
                                 let answer = u8::from(self.res_no != 0);
                                 let replied = piney_rules::hook::MailReplied { mail, port, answer };
-                                self.tell(x.save, piney_rules::Hook::MailReplied(replied));
+                                self.tell(x.save, &piney_rules::Hook::MailReplied(replied));
                             }
                             self.preview_res(x, k, re, m, 1);
                         }
