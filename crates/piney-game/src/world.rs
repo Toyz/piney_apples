@@ -51,8 +51,14 @@ const PASS_FRAMES: u32 = 10_000;
 /// mail on the later volumes, `piney_rules::bundled::old_worlds`). The
 /// save and the boot's event task; Log in adds `ccSetupNewGame`'s part.
 pub fn new_game(disc: &mut Iso) -> Result<(SaveState, Vm), String> {
+    new_game_ruled(disc, &piney_rules::Config::default())
+}
+
+/// [`new_game`] with the rules switched as `rules` has them.
+pub fn new_game_ruled(disc: &mut Iso, rules: &piney_rules::Config) -> Result<(SaveState, Vm), String> {
     let text = piney_desktop::InitText::from_disc(disc).map_err(|e| format!("ccSaveData::Init: {e}"))?;
     let mut state = SaveState::fresh_with(&text);
+    state.rules.configure(rules);
     let vm = crate::desktop::boot(disc, &mut state)?;
     piney_fieldui::newgame::new_game_on(&mut state, disc, false)?;
     let volume = disc.volume().map_err(|e| e.to_string())?;

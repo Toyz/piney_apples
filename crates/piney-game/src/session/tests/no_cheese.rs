@@ -28,7 +28,7 @@ pub(super) fn set_mode(s: &mut Session, on: bool) {
 }
 
 /// The rule's memory in `state`.
-fn memory_of(state: &piney_desktop::SaveState) -> Memory {
+pub(super) fn memory_of(state: &piney_desktop::SaveState) -> Memory {
     state.rules.state(ID).map(|r| r.saved::<Memory>()).unwrap_or_default()
 }
 
@@ -39,7 +39,7 @@ fn visit_of(s: &Session) -> Option<DungeonKey> {
 
 /// The first `n` word triples, in the tables' order (the first word
 /// fastest), that make a random area on Δ (server 0) with a field.
-fn candidates(iso: &Path, n: usize) -> Vec<[i32; 3]> {
+pub(super) fn candidates(iso: &Path, n: usize) -> Vec<[i32; 3]> {
     let Ok(mut disc) = Iso::open(iso) else { return Vec::new() };
     let t = crate::area::area_tables(&mut disc).unwrap();
     let words = |slot: usize| t.words.iter().filter(|w| w.slot == slot).map(|w| w.id).collect::<Vec<_>>();
@@ -61,12 +61,40 @@ fn candidates(iso: &Path, n: usize) -> Vec<[i32; 3]> {
     out
 }
 
+/// How a walk is set up: the rules as the new game has them (the
+/// session's switches are `before`'s), and whether the prints are blind
+/// to the port's mail slots.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Setup {
+    pub rules: piney_rules::Config,
+    pub blind: bool,
+}
+
+/// `save` as it would be with no port mail: the port's slots empty and out
+/// of the order list (what follows them moved up).
+pub(super) fn without_port_mail(save: &mut piney_data::save::SaveData) {
+    use piney_data::save::MAIL_SLOTS;
+    let port = |m: i16| u16::try_from(m).is_ok_and(|m| piney_rules::mail::PORT_SLOTS.contains(&m));
+    for n in piney_rules::mail::PORT_SLOTS {
+        save.set_mail(usize::from(n), 0);
+    }
+    let order: Vec<i16> = (0..MAIL_SLOTS).map(|i| save.mail_order(i)).filter(|&m| !port(m)).collect();
+    for i in 0..MAIL_SLOTS {
+        save.set_mail_order(i, order.get(i).copied().unwrap_or(-1));
+    }
+}
+
 /// A new game on `iso` put in the first dungeon of `words`' area, from
 /// Mac Anu's gate (Δ) as the field's entrance leaves it.
-fn in_dungeon(iso: &Path, words: [i32; 3]) -> Session {
+pub(super) fn in_dungeon(iso: &Path, words: [i32; 3]) -> Session {
+    in_dungeon_ruled(iso, words, &piney_rules::Config::default())
+}
+
+/// [`in_dungeon`] with the new game's rules as `rules` has them.
+pub(super) fn in_dungeon_ruled(iso: &Path, words: [i32; 3], rules: &piney_rules::Config) -> Session {
     let mut d = Iso::open(iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let (mut state, _) = crate::world::new_game_ruled(&mut d, rules).unwrap();
     state.save.set_u8(offset::LAST_TOWN, 0);
     let mut scene = Scene::first_log_in(volume_of(iso), &mut state.save);
     let tables = crate::area::area_tables(&mut d).unwrap();
@@ -77,7 +105,7 @@ fn in_dungeon(iso: &Path, words: [i32; 3]) -> Session {
 }
 
 /// The dungeon, once its scene has played `n` frames.
-fn dungeon_at(s: &Session, n: u32) -> Option<&DungeonArea> {
+pub(super) fn dungeon_at(s: &Session, n: u32) -> Option<&DungeonArea> {
     let Stage::Area(a) = &s.stage else { return None };
     if a.in_town() {
         return None;
@@ -102,7 +130,7 @@ fn in_field(s: &Session, n: u32) -> bool {
 }
 
 /// The world of a field or dungeon.
-fn world_mut(s: &mut Session) -> &mut piney_world::world::World {
+pub(super) fn world_mut(s: &mut Session) -> &mut piney_world::world::World {
     let title = Mode::title(s);
     match &mut s.stage {
         Stage::Area(a) if !a.in_town() => a.world_mut(),
@@ -110,7 +138,7 @@ fn world_mut(s: &mut Session) -> &mut piney_world::world::World {
     }
 }
 
-fn world(s: &Session) -> &piney_world::world::World {
+pub(super) fn world(s: &Session) -> &piney_world::world::World {
     match &s.stage {
         Stage::Area(a) if !a.in_town() => a.world(),
         _ => panic!("not in a field or dungeon: {}", Mode::title(s)),
@@ -179,6 +207,8 @@ pub(super) struct Drive {
     pub frames: u32,
     hundred: blake3::Hasher,
     pub prints: Vec<String>,
+    /// The save hashed without the port's mail ([`without_port_mail`]).
+    pub blind: bool,
 }
 
 impl Drive {
@@ -190,6 +220,7 @@ impl Drive {
             frames: 0,
             hundred: blake3::Hasher::new(),
             prints: Vec::new(),
+            blind: false,
         }
     }
 
@@ -201,7 +232,10 @@ impl Drive {
         h.update(Mode::title(s).as_bytes());
         h.update(format!("{events:?}").as_bytes());
         h.update(format!("{frame:?}").as_bytes());
-        if let Some(save) = s.save_copy() {
+        if let Some(mut save) = s.save_copy() {
+            if self.blind {
+                without_port_mail(&mut save);
+            }
             h.update(save.record());
         }
         if let Stage::Area(a) = &s.stage {
@@ -352,10 +386,22 @@ pub(super) fn walk(
     before: impl Fn(&mut Session),
     between: impl FnOnce(Session) -> Session,
 ) -> Option<([i32; 3], Targets, Back, Vec<String>)> {
+    walk_set(iso, visit, &Setup::default(), before, between)
+}
+
+/// [`walk`] set up as `setup` asks.
+pub(super) fn walk_set(
+    iso: &Path,
+    visit: Visit,
+    setup: &Setup,
+    before: impl Fn(&mut Session),
+    between: impl FnOnce(Session) -> Session,
+) -> Option<([i32; 3], Targets, Back, Vec<String>)> {
     for words in candidates(iso, 8) {
-        let mut s = in_dungeon(iso, words);
+        let mut s = in_dungeon_ruled(iso, words, &setup.rules);
         before(&mut s);
         let mut drive = Drive::new(&s);
+        drive.blind = setup.blind;
         s.console("god");
         assert!(drive.until(&mut s, 900, |s| dungeon_at(s, 30).is_some()), "{words:?}: the dungeon");
         let Some(t) = targets(&s) else {
@@ -470,7 +516,7 @@ fn look(drive: &mut Drive, s: &mut Session, t: &Targets, back: &mut Back) {
 
 /// The prints' fixture of `disc` with the mode off: made by main
 /// (3102667f) before the mode existed.
-fn fixture(disc: &str) -> PathBuf {
+pub(super) fn fixture(disc: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("tests/no_cheese_off_{disc}.txt"))
 }
 
@@ -557,7 +603,7 @@ fn the_statue_opened_forgets_the_dungeon() {
 }
 
 /// A card folder of the test's own under the target folder.
-fn card_dir(name: &str) -> PathBuf {
+pub(super) fn card_dir(name: &str) -> PathBuf {
     let exe = std::env::current_exe().unwrap();
     let dir = exe.parent().unwrap().join("piney-no-cheese-tests").join(name);
     let _ = std::fs::remove_dir_all(&dir);
@@ -568,8 +614,14 @@ fn card_dir(name: &str) -> PathBuf {
 /// `state` saved into slot 3 of a card as the game's save writes it, then
 /// the game quit and the slot loaded at the title into a new state: what
 /// the load gave.
-fn saved_and_loaded(iso: &Path, dir: &Path, state: &piney_desktop::SaveState) -> piney_desktop::SaveState {
-    use piney_desktop::savesys::{OPERATE_TITLE, SaveSys, code, load_done};
+pub(super) fn saved_and_loaded(iso: &Path, dir: &Path, state: &piney_desktop::SaveState) -> piney_desktop::SaveState {
+    saved(iso, dir, state);
+    loaded(iso, dir)
+}
+
+/// `state` saved into slot 3 of the card `dir` as the game's save writes it.
+pub(super) fn saved(iso: &Path, dir: &Path, state: &piney_desktop::SaveState) {
+    use piney_desktop::savesys::{SaveSys, code};
     let volume = volume_of(iso);
     let mut card = piney_desktop::card::FilesCard::slot1(volume, dir);
     if card.check_port(0) != piney_desktop::card::PortState::Ready {
@@ -580,6 +632,12 @@ fn saved_and_loaded(iso: &Path, dir: &Path, state: &piney_desktop::SaveState) ->
     (sys.file_num, sys.proccess, sys.result) = (3, 12, code::WORKING);
     sys.main_proccess(&mut card, state);
     assert_eq!(sys.result, 0x101c, "{volume}'s save");
+}
+
+/// Slot 3 of the card `dir` loaded at the title into a new state.
+pub(super) fn loaded(iso: &Path, dir: &Path) -> piney_desktop::SaveState {
+    use piney_desktop::savesys::{OPERATE_TITLE, SaveSys, code, load_done};
+    let volume = volume_of(iso);
     let mut card = piney_desktop::card::FilesCard::slot1(volume, dir);
     let mut sys = SaveSys::new(volume);
     let mut got = piney_desktop::SaveState::new(piney_data::save::SaveData::new());
@@ -659,7 +717,7 @@ fn the_memory_survives_a_save_and_a_load() {
 
 /// The game's state written to a state file and loaded into a new run
 /// (`crate::states`): the session that comes out of it.
-fn through_a_state_file(iso: &Path, s: Session, name: &str) -> Session {
+pub(super) fn through_a_state_file(iso: &Path, s: Session, name: &str) -> Session {
     use crate::states::{file, tests as st};
     let mut r = st::Run::new(Box::new(s), None);
     r.frame(&Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() });
@@ -672,6 +730,28 @@ fn through_a_state_file(iso: &Path, s: Session, name: &str) -> Session {
     let mut fresh = st::Run::new(st::mode(iso, &archive, "game", false), None);
     fresh.restore(file::load(&path, &here, st::into(archive.clone(), iso)).unwrap());
     let s = fresh.mode.session().expect("a session");
+    std::mem::replace(s, Session::bare(iso.to_path_buf(), archive, false, None, false))
+}
+
+/// 64 frames played with the ring keeping states as the window keeps
+/// them, then landed on frame 32's: the session that comes out of it.
+pub(super) fn through_the_rewind(iso: &Path, s: Session) -> Session {
+    use crate::states::tests as st;
+    let archive = s.archive.clone();
+    let mut r = st::Run::new(Box::new(s), None);
+    let (mut ring, config) = (crate::rewind::Ring::default(), crate::rewind::tests::defaults());
+    let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
+    for _ in 0..64 {
+        crate::rewind::tests::frame(&mut r, &mut ring, &config, &still);
+    }
+    let against = piney_data::keyed::Against {
+        archive: archive.clone(),
+        volume: volume_of(iso),
+        disc: Some(iso.to_path_buf()),
+        card: None,
+    };
+    r.restore(ring.land_at(32, against).unwrap());
+    let s = r.mode.session().expect("a session");
     std::mem::replace(s, Session::bare(iso.to_path_buf(), archive, false, None, false))
 }
 
@@ -712,7 +792,6 @@ fn a_state_keeps_the_visit_and_the_memory() {
 /// again is as it was left.
 #[test]
 fn the_rewind_keeps_the_visit_and_the_memory() {
-    use crate::states::tests as st;
     let iso = crate::check_image("infection");
     if !iso.exists() || !piney_data::store::has_tables(volume_of(&iso)) {
         eprintln!("infection.iso or its tables not present; skipped");
@@ -725,22 +804,7 @@ fn the_rewind_keeps_the_visit_and_the_memory() {
         |s| set_mode(s, true),
         |s| {
             let visit = visit_of(&s);
-            let archive = s.archive.clone();
-            let mut r = st::Run::new(Box::new(s), None);
-            let (mut ring, config) = (crate::rewind::Ring::default(), crate::rewind::tests::defaults());
-            let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
-            for _ in 0..64 {
-                crate::rewind::tests::frame(&mut r, &mut ring, &config, &still);
-            }
-            let against = piney_data::keyed::Against {
-                archive: archive.clone(),
-                volume: volume_of(&iso),
-                disc: Some(iso.clone()),
-                card: None,
-            };
-            r.restore(ring.land_at(32, against).unwrap());
-            let s = r.mode.session().expect("a session");
-            let mut s = std::mem::replace(s, Session::bare(iso.clone(), archive, false, None, false));
+            let mut s = through_the_rewind(&iso, s);
             assert_eq!(visit_of(&s), visit, "the visit");
             set_mode(&mut s, true);
             s

@@ -775,7 +775,7 @@ impl DesktopMode {
     }
 
     /// The save state the desktop holds: its set-up's, then its play's.
-    fn save_state_mut(&mut self) -> Option<&mut SaveState> {
+    pub(crate) fn save_state_mut(&mut self) -> Option<&mut SaveState> {
         match &mut self.stage {
             Stage::Play(d) => Some(d.state_mut()),
             Stage::Setup { save, .. } => Some(save),
@@ -1048,6 +1048,45 @@ mod tests {
     /// FNV-1a, as `tools/test_desktop_announce_rs.py` hashes the lines.
     fn fnv(b: &[u8]) -> u32 {
         b.iter().fold(0x811c_9dc5u32, |h, &c| (h ^ u32::from(c)).wrapping_mul(0x0100_0193))
+    }
+
+    static MAIL_LOG: piney_rules::Manifest = piney_rules::Manifest {
+        id: "mail_log",
+        name: "Mail log",
+        about: "a test's: every mail read, kept",
+        on_by_default: false,
+        carries: false,
+        hooks: &[piney_rules::HookKind::MailRead],
+        settings: &[],
+    };
+
+    /// A toy rule that keeps each mail read (its number, and whose for the
+    /// port's) in its saved state.
+    struct MailLog;
+
+    impl piney_rules::Rule for MailLog {
+        fn manifest(&self) -> &'static piney_rules::Manifest {
+            &MAIL_LOG
+        }
+
+        fn hook(
+            &self,
+            _: &piney_rules::Cx<'_>,
+            hook: &piney_rules::Hook,
+            state: &mut piney_rules::State,
+        ) -> Vec<piney_rules::Action> {
+            if let piney_rules::Hook::MailRead(r) = hook {
+                let mut heard: Vec<(u16, Option<String>)> = state.saved();
+                heard.push((r.mail, r.port.as_ref().map(|p| format!("{}/{}", p.rule, p.key))));
+                state.set_saved(&heard);
+            }
+            Vec::new()
+        }
+    }
+
+    fn mail_log() {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| piney_rules::register(&MailLog).expect("the toy rule"));
     }
 
     /// The Bridge as the harness's `Execute` sees the rest of the game: the
@@ -1469,7 +1508,12 @@ mod tests {
         run(&mut mode, 460..510, &[(460, Buttons::CROSS), (490, Buttons::CROSS)]);
         assert_eq!(desktop(&mode).menu_state().0, -1, "the window has closed");
         // Up to the mailer, open it and read the four mails (the game's
-        // three and the port's from Helba, the Old Worlds rule's, on top).
+        // three and the port's from Helba, the Old Worlds rule's, on top),
+        // a toy rule hearing each read.
+        mail_log();
+        let mut config = piney_rules::Config::default();
+        config.apply_line(&piney_rules::Config::line(MAIL_LOG.id, true)).unwrap();
+        mode.rules_mut().expect("the desktop's rules").configure(&config);
         let (c, o, d) = (Buttons::CROSS, Buttons::CIRCLE, Buttons::DOWN);
         let reads = [
             (510, Buttons::UP),
@@ -1492,6 +1536,12 @@ mod tests {
         let save = &state.save;
         let helba = helba_slot(&state.rules) as usize;
         assert!([4, 5, 320, helba].iter().all(|&m| save.mail(m) >= 4), "mail read");
+        let heard: Vec<(u16, Option<String>)> = state.rules.state(MAIL_LOG.id).unwrap().saved();
+        let mut mails: Vec<u16> = heard.iter().map(|h| h.0).collect();
+        mails.sort_unstable();
+        mails.dedup();
+        assert_eq!(mails, [4, 5, 320, helba as u16], "the reads the rule heard: {heard:?}");
+        assert!(heard.iter().all(|(m, port)| (*m == helba as u16) == (port.as_deref() == Some("old_worlds/helba"))));
         assert_eq!(mode.vm.as_ref().unwrap().operate(), 0, "locks released");
     }
 }

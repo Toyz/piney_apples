@@ -2230,8 +2230,6 @@ mod tests {
         dir
     }
 
-    /// A session with an empty card in slot 1, so the boot's card check
-    /// passes without a question.
     /// The slot the Old Worlds rule gave Helba's mail: the top port slot.
     fn helba_slot(s: &Session) -> u16 {
         let Stage::Desktop(d) = &s.stage else { panic!("not on the desktop") };
@@ -2241,6 +2239,8 @@ mod tests {
         slot
     }
 
+    /// A session with an empty card in slot 1, so the boot's card check
+    /// passes without a question.
     fn session(scripts: bool) -> Option<Session> {
         session_with(scripts, Some(empty_card()))
     }
@@ -8498,6 +8498,7 @@ mod tests {
 
     /// The no-cheese dungeon mode: a dungeon left as it was played.
     mod no_cheese;
+    mod rules;
 
     /// A story start's session (`--mode story:N`), its event task recording
     /// the blocks it plays. None without the disc.
