@@ -1467,14 +1467,8 @@ impl World {
             placed: Vec::new(),
         });
         let breakables = if d.rows.is_some() { d.breakables.len() } else { 0 };
-        d.hook = Some(DungeonEntered {
-            key,
-            field: scene.field,
-            floor: scene.floor,
-            block: scene.block,
-            fresh,
-            breakables,
-        });
+        d.hook =
+            Some(DungeonEntered { key, field: scene.field, floor: scene.floor, block: scene.block, fresh, breakables });
     }
 
     /// A gimmick of row `id` put at `pos` facing `dirc` in the room Kite

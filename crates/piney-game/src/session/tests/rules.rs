@@ -11,10 +11,10 @@ use std::sync::Once;
 use piney_battle::entry::Kind;
 use piney_data::save::{MAIL_SLOTS, SaveData, offset};
 use piney_data::volume::Volume;
-use piney_rules::{Action, State};
 use piney_rules::bundled::{dungeons_remember, old_worlds};
 use piney_rules::hook::{DungeonKey, Hook, HookKind, MailSent, Object};
 use piney_rules::mail::PORT_SLOTS;
+use piney_rules::{Action, State};
 use piney_rules::{Config, Cx, Manifest, Rule};
 
 use super::convert::{convert_chosen, convert_list};
@@ -297,7 +297,9 @@ fn helba_s_mail_is_carried_infection_to_quarantine() {
         eprintln!("skipped: no tables");
         return;
     }
-    for (case, with_helba, rules) in [("port", true, Config::default()), ("ps2", false, Config::default()), ("off", false, Config::none_on())] {
+    for (case, with_helba, rules) in
+        [("port", true, Config::default()), ("ps2", false, Config::default()), ("off", false, Config::none_on())]
+    {
         let dir = nc::card_dir(&format!("carry-{case}"));
         let mut state = piney_desktop::SaveState::fresh();
         state.save.bytes_mut()[..5].copy_from_slice(b"Haru\0");
@@ -357,7 +359,8 @@ fn a_0_1_13_save_loads_and_migrates() {
         state.save.read_new_mail(511);
         nc::saved(&iso, &dir, &state);
         let folder = dir.join(piney_desktop::card::own_dir_name(volume_of(&iso)));
-        let (slot, rules, old) = (folder.join("dhdata04"), folder.join("dhdata04.rules"), folder.join("dhdata04.nocheese"));
+        let (slot, rules, old) =
+            (folder.join("dhdata04"), folder.join("dhdata04.rules"), folder.join("dhdata04.nocheese"));
         assert!(!rules.exists(), "{disc}: a sidecar for a save with no rule's state");
         let key = DungeonKey { server: 0, words: [1, 2, 3], dungeon: 0, seed: 77 };
         let memory = Memory { dungeons: vec![Dungeon { key, standing: Some(Vec::new()), rooms: Vec::new() }] };

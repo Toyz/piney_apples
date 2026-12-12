@@ -41,9 +41,7 @@ pub fn listed(ctrl: &EntryCtrl) -> Vec<usize> {
 /// The objects of `made` (scene indices the setters just made) with their
 /// lists and views, in that order: a hook's handle is the place here.
 pub fn placed(ctrl: &EntryCtrl, made: &[usize]) -> Vec<(Kind, usize, Thing)> {
-    made.iter()
-        .filter_map(|&who| seen(ctrl, who).map(|(kind, o, object)| (kind, who, thing_of(o, object))))
-        .collect()
+    made.iter().filter_map(|&who| seen(ctrl, who).map(|(kind, o, object)| (kind, who, thing_of(o, object)))).collect()
 }
 
 /// The setters' objects as they stand: on the lists, not owned (`entRoot`

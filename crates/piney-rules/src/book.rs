@@ -275,7 +275,9 @@ impl Book {
             let mut state = self.states.remove(m.id).unwrap_or_default();
             for a in rule.migrate(&legacy, &mut state) {
                 match a {
-                    Action::Claim { slot, key, mail } if legacy.unclaimed.contains(&slot) && !self.slot_mapped(slot) => {
+                    Action::Claim { slot, key, mail }
+                        if legacy.unclaimed.contains(&slot) && !self.slot_mapped(slot) =>
+                    {
                         state.mails.retain(|m| m.key != key);
                         state.mails.push(PortMail { key, slot, mail });
                     }

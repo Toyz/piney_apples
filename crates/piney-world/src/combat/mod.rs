@@ -1273,9 +1273,11 @@ impl Combat {
                 use piney_rules::{Action, Hook, hook::Placed};
                 let mut made = Vec::new();
                 if let Some(f) = view.fresh.as_mut() {
-                    let new: Vec<usize> = crate::rules::listed(&self.ctrl).into_iter().filter(|w| !before.contains(w)).collect();
+                    let new: Vec<usize> =
+                        crate::rules::listed(&self.ctrl).into_iter().filter(|w| !before.contains(w)).collect();
                     made = crate::rules::placed(&self.ctrl, &new);
-                    let handle = |(i, &(_, _, thing)): (usize, &(entry::Kind, usize, _))| Placed { handle: i as u32, thing };
+                    let handle =
+                        |(i, &(_, _, thing)): (usize, &(entry::Kind, usize, _))| Placed { handle: i as u32, thing };
                     f.placed = made.iter().enumerate().map(handle).collect();
                 }
                 let mut removed = Vec::new();

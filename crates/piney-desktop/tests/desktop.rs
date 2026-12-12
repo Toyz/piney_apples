@@ -656,7 +656,11 @@ static PEN_PAL: piney_rules::Manifest = piney_rules::Manifest {
     about: "a test's: a mail with replies and a notice, and what is read and replied",
     on_by_default: false,
     carries: false,
-    hooks: &[piney_rules::HookKind::DesktopEntered, piney_rules::HookKind::MailRead, piney_rules::HookKind::MailReplied],
+    hooks: &[
+        piney_rules::HookKind::DesktopEntered,
+        piney_rules::HookKind::MailRead,
+        piney_rules::HookKind::MailReplied,
+    ],
     settings: &[],
 };
 
@@ -665,7 +669,12 @@ impl piney_rules::Rule for PenPal {
         &PEN_PAL
     }
 
-    fn hook(&self, _: &piney_rules::Cx<'_>, hook: &piney_rules::Hook, state: &mut piney_rules::State) -> Vec<piney_rules::Action> {
+    fn hook(
+        &self,
+        _: &piney_rules::Cx<'_>,
+        hook: &piney_rules::Hook,
+        state: &mut piney_rules::State,
+    ) -> Vec<piney_rules::Action> {
         use piney_rules::{Action, Hook, MailText, Order, Reply};
         let text = |title: &str, replies: Vec<Reply>| MailText {
             title: title.into(),
@@ -678,8 +687,18 @@ impl piney_rules::Rule for PenPal {
         let mut heard: Vec<String> = state.saved();
         let out = match hook {
             Hook::DesktopEntered(e) if e.first => vec![
-                Action::Deliver { key: "letter".into(), mail: text("Letter", vec![reply("Yes"), reply("No")]), read: false, order: Order::Last },
-                Action::Deliver { key: "notice".into(), mail: text("Notice", Vec::new()), read: false, order: Order::First },
+                Action::Deliver {
+                    key: "letter".into(),
+                    mail: text("Letter", vec![reply("Yes"), reply("No")]),
+                    read: false,
+                    order: Order::Last,
+                },
+                Action::Deliver {
+                    key: "notice".into(),
+                    mail: text("Notice", Vec::new()),
+                    read: false,
+                    order: Order::First,
+                },
             ],
             Hook::DesktopEntered(_) => vec![Action::MarkRead { key: "notice".into() }],
             Hook::MailRead(r) => {
@@ -711,7 +730,8 @@ fn a_rule_s_mail_is_read_and_replied() {
     state.rules.configure(&config);
     let SaveState { rules, save, .. } = &mut state;
     rules.tell(Volume::Inf, &piney_rules::Hook::DesktopEntered(DesktopEntered { first: true }), save);
-    let slots = |s: &SaveState| -> Vec<u16> { s.rules.state("pen_pal").unwrap().mails().iter().map(|m| m.slot).collect() };
+    let slots =
+        |s: &SaveState| -> Vec<u16> { s.rules.state("pen_pal").unwrap().mails().iter().map(|m| m.slot).collect() };
     assert_eq!(slots(&state), [511, 510], "the port's slots from the top");
     let Some((mut r, _)) = Run::new(state) else { return };
     r.reach_main_screen();

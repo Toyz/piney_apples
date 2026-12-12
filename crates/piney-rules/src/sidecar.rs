@@ -102,7 +102,11 @@ pub fn read(side: &Side, slot: &[u8]) -> Option<Read> {
         Side::Rules(b) => {
             let f: File = serde_json::from_slice(b).ok()?;
             (f.format == FORMAT && f.slot == hash(slot)).then(|| Read {
-                states: f.rules.into_iter().map(|(id, k)| (id, State::of_kept(Json::of_value(&k.saved), k.mails))).collect(),
+                states: f
+                    .rules
+                    .into_iter()
+                    .map(|(id, k)| (id, State::of_kept(Json::of_value(&k.saved), k.mails)))
+                    .collect(),
                 no_cheese: None,
             })
         }
