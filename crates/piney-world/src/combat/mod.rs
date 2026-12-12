@@ -339,12 +339,10 @@ pub struct DungeonEntries {
     /// ([`crate::dungeon::DungeonArea::breakables_here`]).
     pub rows: Option<[i32; 4]>,
     pub breakables: Vec<(u8, V4)>,
-    /// Not the game's: the no-cheese mode's memory ([`crate::no_cheese`]):
-    /// the setters' objects that stood as the party last left (the others
-    /// taken away again once made), and this room's breakables' rows (None
-    /// for one broken).
-    pub standing: Option<Vec<piney_data::no_cheese::Standing>>,
-    pub room: Option<Vec<Option<i32>>>,
+    /// Not the game's: the rules' hook for this room, when one listens
+    /// ([`crate::rules`]): its view, which the set-up finishes with what
+    /// the setters made.
+    pub hook: Option<piney_rules::hook::DungeonEntered>,
 }
 
 /// What a generated field hands the entry control's set-up for
@@ -1175,6 +1173,7 @@ impl Combat {
         field: Option<FieldEntries>,
         field_rand: &mut piney_data::dungeon::Rng,
         npc: &mut EnterNpc,
+        rules: &mut piney_rules::Book,
     ) -> Entered {
         if self.started {
             return Entered::default();
@@ -1252,11 +1251,11 @@ impl Combat {
                 restored = made.into_iter().zip(d.actors).collect();
             }
             let rng = &mut *field_rand;
+            let mut before = Vec::new();
             if let Some(mut g) = d.gims {
-                let lists = |c: &EntryCtrl| {
-                    [entry::Kind::Circle, entry::Kind::Gimmick].into_iter().flat_map(|k| c.list(k)).collect()
-                };
-                let before: Vec<usize> = if d.standing.is_some() { lists(&self.ctrl) } else { Vec::new() };
+                if d.hook.is_some() {
+                    before = crate::rules::listed(&self.ctrl);
+                }
                 // What SetItemBox leaves in its entry, a story circle's w
                 // from Outbreak on.
                 let box_w = piney_battle::gimmick::item_box_w(&g);
@@ -1265,30 +1264,50 @@ impl Combat {
                     entry::dungeon_set_magic_circle(&mut self.ctrl, &mut cx, &mut seam, &mut g, box_w);
                 }
                 piney_battle::gimmick::set_idol(&mut self.ctrl, &mut cx, &mut seam, &mut g);
-                // The no-cheese mode: what the party had opened, taken or
-                // cleared goes again, the draws made as the game makes them.
-                if let Some(standing) = &d.standing {
-                    let made: Vec<usize> = lists(&self.ctrl).into_iter().filter(|w| !before.contains(w)).collect();
-                    for (kind, who) in crate::no_cheese::gone(&self.ctrl, &made, standing) {
-                        match kind {
-                            entry::Kind::Circle => self.ctrl.delete_magic_circle(&mut cx, who),
-                            _ => self.ctrl.delete_gimmick(&mut cx, who),
-                        }
+            }
+            // Not the game's: the rules' hook, after the setters (every draw
+            // made as the game makes it); a rule may take away again what
+            // they made and set the room's breakables.
+            let mut room = Vec::new();
+            if let Some(mut view) = d.hook {
+                use piney_rules::{Action, Hook, hook::Placed};
+                let mut made = Vec::new();
+                if let Some(f) = view.fresh.as_mut() {
+                    let new: Vec<usize> = crate::rules::listed(&self.ctrl).into_iter().filter(|w| !before.contains(w)).collect();
+                    made = crate::rules::placed(&self.ctrl, &new);
+                    let handle = |(i, &(_, _, thing)): (usize, &(entry::Kind, usize, _))| Placed { handle: i as u32, thing };
+                    f.placed = made.iter().enumerate().map(handle).collect();
+                }
+                let mut removed = Vec::new();
+                for a in rules.hook(cx.st.volume, &Hook::DungeonEntered(view), &mut *cx.save) {
+                    match a {
+                        Action::Remove(h) => match made.get(h as usize) {
+                            Some(&(kind, who, _)) if !removed.contains(&who) => {
+                                removed.push(who);
+                                match kind {
+                                    entry::Kind::Circle => self.ctrl.delete_magic_circle(&mut cx, who),
+                                    _ => self.ctrl.delete_gimmick(&mut cx, who),
+                                }
+                            }
+                            _ => tracing::warn!("a rule's Remove({h}): no such placed object"),
+                        },
+                        Action::Breakables(b) => room = b,
+                        a => tracing::warn!("{a:?} is not taken at a dungeon's entry"),
                     }
                 }
             }
             // DUNGEON::EntryBreakObject, every time: the room's breakables,
-            // gimmicks of entRoot 2 (deleted as the room is left). The
-            // no-cheese mode keeps each dummy's first row and leaves out a
-            // broken one, the draws made all the same.
+            // gimmicks of entRoot 2 (deleted as the room is left). A rule may
+            // give a dummy its row or leave it out, the draws made all the
+            // same.
             if let Some(rows) = d.rows {
                 for (i, (family, pos)) in d.breakables.into_iter().enumerate() {
                     let pick = rows[rng.below(4) as usize];
-                    let id = match d.room.as_ref().and_then(|r| r.get(i)) {
-                        Some(None) => continue,
-                        Some(&Some(row)) => row,
-                        None if family == 2 => pick,
-                        None => rows[usize::from(family - 4)],
+                    let id = match room.get(i).copied().unwrap_or(piney_rules::Breakable::Game) {
+                        piney_rules::Breakable::Broken => continue,
+                        piney_rules::Breakable::Stands(row) => row,
+                        piney_rules::Breakable::Game if family == 2 => pick,
+                        piney_rules::Breakable::Game => rows[usize::from(family - 4)],
                     };
                     let mut ep = entry::entry_param_clear();
                     ep.pos = pos;

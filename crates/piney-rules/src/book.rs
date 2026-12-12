@@ -187,6 +187,14 @@ impl Book {
         out
     }
 
+    /// A hook whose point takes the mail actions only: any other is left
+    /// undone, said in the log.
+    pub fn tell(&mut self, volume: Volume, hook: &Hook, save: &mut SaveData) {
+        for a in self.hook(volume, hook, save) {
+            tracing::warn!("{a:?} is not taken at {:?}", hook.kind());
+        }
+    }
+
     /// A mail action of rule `id` carried out on `save`; any other handed
     /// back.
     fn mail_action(

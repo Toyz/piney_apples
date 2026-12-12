@@ -10,6 +10,7 @@ publish.workspace = true
 serde.workspace = true
 piney-data.workspace = true
 piney-events.workspace = true
+piney-rules.workspace = true
 encoding_rs = "0.8.35"
 tracing.workspace = true
 

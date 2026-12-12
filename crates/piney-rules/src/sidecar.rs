@@ -27,7 +27,7 @@ const FORMAT: u32 = 2;
 const LEGACY_FORMAT: u32 = 1;
 
 /// A sidecar found beside a slot.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Side {
     Rules(Vec<u8>),
     NoCheese(Vec<u8>),
@@ -85,7 +85,7 @@ pub fn write(kept: &BTreeMap<&str, &State>, slot: &[u8]) -> Vec<u8> {
             (id.to_string(), Kept { saved: saved.value(), mails: mails.to_vec() })
         })
         .collect();
-    serde_json::to_vec_pretty(&File { format: FORMAT, slot: hash(slot), rules }).expect("plain data")
+    pretty(&File { format: FORMAT, slot: hash(slot), rules })
 }
 
 /// What a sidecar found beside the slot file `slot` gives: the rules'
@@ -117,23 +117,35 @@ pub fn read(side: &Side, slot: &[u8]) -> Option<Read> {
 /// A sidecar of the slot file `old` stamped again for `new` (a save edited
 /// in place), in its own layout; None when it was not `old`'s.
 pub fn restamp(side: &Side, old: &[u8], new: &[u8]) -> Option<Side> {
-    let b = side.bytes();
-    let mut v: serde_json::Value = serde_json::from_slice(b).ok()?;
-    let format = match side {
-        Side::Rules(_) => FORMAT,
-        Side::NoCheese(_) => LEGACY_FORMAT,
-    };
-    let ours = v.get("format").and_then(serde_json::Value::as_u64) == Some(u64::from(format))
-        && v.get("slot").and_then(serde_json::Value::as_str) == Some(hash(old).as_str());
-    if !ours {
-        return None;
+    match side {
+        Side::Rules(b) => {
+            let mut f: File = serde_json::from_slice(b).ok()?;
+            if f.format != FORMAT || f.slot != hash(old) {
+                return None;
+            }
+            f.slot = hash(new);
+            Some(Side::Rules(pretty(&f)))
+        }
+        Side::NoCheese(b) => {
+            let mut f: Legacy = serde_json::from_slice(b).ok()?;
+            if f.format != LEGACY_FORMAT || f.slot != hash(old) {
+                return None;
+            }
+            f.slot = hash(new);
+            Some(Side::NoCheese(pretty(&f)))
+        }
     }
-    v["slot"] = serde_json::Value::String(hash(new));
-    let bytes = serde_json::to_vec_pretty(&v).expect("plain data");
-    Some(match side {
-        Side::Rules(_) => Side::Rules(bytes),
-        Side::NoCheese(_) => Side::NoCheese(bytes),
-    })
+}
+
+/// 0.1.13's `.nocheese` for the slot file `slot`, byte for byte as it
+/// wrote one (an old card for the tests).
+pub fn legacy(dungeons: serde_json::Value, slot: &[u8]) -> Vec<u8> {
+    pretty(&Legacy { format: LEGACY_FORMAT, slot: hash(slot), dungeons })
+}
+
+/// Written as the port writes a sidecar.
+fn pretty<T: Serialize>(v: &T) -> Vec<u8> {
+    serde_json::to_vec_pretty(v).expect("plain data")
 }
 
 #[cfg(test)]
@@ -161,17 +173,14 @@ mod tests {
     #[test]
     fn a_nocheese_file_reads() {
         let slot = vec![7u8; 32];
-        let text = format!(
-            r#"{{"format": 1, "slot": "{}", "dungeons": [{{"key": {{"server": 0, "words": [1, 13, 26], "dungeon": 0, "seed": 9}}, "standing": null, "rooms": []}}]}}"#,
-            hash(&slot)
-        );
-        let side = Side::NoCheese(text.into_bytes());
+        let dungeons = serde_json::json!([{"key": {"server": 0, "words": [1, 13, 26], "dungeon": 0, "seed": 9}, "standing": null, "rooms": []}]);
+        let side = Side::NoCheese(legacy(dungeons.clone(), &slot));
         let got = read(&side, &slot).expect("its slot's");
         assert!(got.states.is_empty());
         assert_eq!(got.no_cheese.unwrap()[0]["key"]["words"][2], 26);
         assert_eq!(read(&side, &[0u8; 32]), None);
         let moved = restamp(&side, &slot, &[0u8; 32]).unwrap();
         assert_eq!(moved.ext(), LEGACY_EXT);
-        assert!(read(&moved, &[0u8; 32]).is_some());
+        assert_eq!(moved, Side::NoCheese(legacy(dungeons, &[0u8; 32])), "as 0.1.13 would write it");
     }
 }

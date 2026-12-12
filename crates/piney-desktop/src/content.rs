@@ -45,13 +45,35 @@ where
 }
 
 /// The mailer's table as the overlay loads it: the volume's mails (Parody
-/// Mode's or not), then the port's ([`crate::extras`]) to the last slot.
+/// Mode's or not), then empty rows to the save's last slot. The rules'
+/// mails lie over the port's slots among them ([`port_mail`]).
 pub fn mail_table(v: Volume, parody: bool) -> Vec<Mail> {
     let count = mail_count(v);
     let mut table: Vec<_> = (0..count).map(|i| mail(v, i, parody)).collect();
-    let extra = |n| crate::extras::mail(n).unwrap_or_else(|| crate::extras::empty(n));
-    table.extend((count..crate::save::MAIL_SLOTS).map(extra));
+    table.extend((count..crate::save::MAIL_SLOTS).map(|n| Mail { no: n as i32, ..Mail::default() }));
     table
+}
+
+/// Not the game's: a rule's mail in slot `n` as the table holds a mail
+/// (docs/port/rules.md); with replies it waits for an answer.
+pub fn port_mail(n: u16, m: &piney_rules::MailText) -> Mail {
+    let reply = |r: &piney_rules::Reply| ReMail {
+        mail_flg: 0,
+        title: encode(&r.title),
+        from: encode(&r.from),
+        lines: r.lines.iter().map(|l| encode(l)).collect(),
+    };
+    Mail {
+        no: i32::from(n),
+        re_flg: i32::from(!m.replies.is_empty()),
+        mail_flg: 0,
+        title: encode(&m.title),
+        from: encode(&m.from),
+        from_no: m.photo,
+        lines: m.lines.iter().map(|l| encode(l)).collect(),
+        one_res: m.replies.first().map(reply),
+        two_res: m.replies.get(1).map(reply),
+    }
 }
 
 impl Disc for Rows<Mail> {

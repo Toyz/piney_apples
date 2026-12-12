@@ -130,6 +130,11 @@ struct Keys {
     cancel: u32,
 }
 
+/// Mail `m` of the table, or the rule's mail over its slot.
+fn row<'a>(table: &'a [Mail], port: &'a std::collections::BTreeMap<usize, Mail>, m: usize) -> &'a Mail {
+    port.get(&m).unwrap_or(&table[m])
+}
+
 /// `MailList_control`.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Mailer {
@@ -137,11 +142,16 @@ pub struct Mailer {
     #[serde(with = "piney_data::keyed::of_volume")]
     strings: Strings,
     parody: bool,
-    /// The volume's own mails ([`content::mail_count`]); the port's extras
-    /// follow them in `table`.
+    volume: Volume,
+    /// The volume's own mails ([`content::mail_count`]); empty rows follow
+    /// them in `table` to the save's last slot.
     count: usize,
     /// The table, in RAM.
     table: Keyed<Rows<Mail>>,
+    /// Not the game's: the rules' mails over the port's slots
+    /// ([`content::port_mail`]), as the save state's rules hold them at
+    /// the last `AddMailList`.
+    port: std::collections::BTreeMap<usize, Mail>,
     flags: Vec<Flags>,
     /// `maillist`: mail numbers, newest first.
     pub list: Vec<usize>,
@@ -205,12 +215,14 @@ impl Mailer {
         let table = Keyed::with((assets.volume, parody), Rows(content::mail_table(assets.volume, parody)));
         let flags = table.iter().map(|m| Flags { re_flg: m.re_flg, mail_flg: m.mail_flg }).collect();
         let curs = cursor_texture(&assets.desk);
-        Ok(Mailer {
+        let mut mailer = Mailer {
             desk: assets.desk.clone(),
             strings: Strings::new(),
             parody,
+            volume: assets.volume,
             count,
             table,
+            port: Default::default(),
             flags,
             list: Vec::new(),
             new_mail_num: 0,
@@ -251,7 +263,31 @@ impl Mailer {
             mailview: Anm::new(),
             mask: Sprite::mask(KANJI_LAYER, curs.0.clone(), curs.1, 64),
             resmask: Sprite::mask(RES_LAYER, curs.0, curs.1, 300),
-        })
+        };
+        mailer.take_port_mails(save);
+        Ok(mailer)
+    }
+
+    /// Not the game's: the rules' mails as the save state holds them now,
+    /// each new one's flags as a table row's are loaded.
+    fn take_port_mails(&mut self, save: &SaveState) {
+        for (n, text) in save.rules.mails() {
+            let m = usize::from(n);
+            if m >= self.flags.len() || self.port.get(&m).is_some_and(|row| content::port_mail(n, text) == *row) {
+                continue;
+            }
+            let row = content::port_mail(n, text);
+            if !self.port.contains_key(&m) {
+                self.flags[m] = Flags { re_flg: row.re_flg, mail_flg: row.mail_flg };
+            }
+            self.port.insert(m, row);
+        }
+    }
+
+    /// Not the game's: a hook of the mailer's ([`piney_rules::Book::tell`]).
+    fn tell(&self, save: &mut SaveState, hook: piney_rules::Hook) {
+        let SaveState { rules, save, .. } = save;
+        rules.tell(self.volume, &hook, save);
     }
 
     pub fn parody(&self) -> bool {
@@ -262,6 +298,7 @@ impl Mailer {
     /// inbox from `mailOrderList`, newest first. Returns 1 when a mail was
     /// never seen before (the new-mail notice).
     pub fn add_mail_list(&mut self, save: &mut SaveState) -> i32 {
+        self.take_port_mails(save);
         let mut ret = 0;
         for i in 0..self.count.min(MAIL_SLOTS) {
             let m = save.save.mail_order(i);
@@ -500,7 +537,7 @@ impl Mailer {
     /// animation.
     fn set_phot(&mut self) {
         let Some(&m) = self.list.get(self.mail_no.max(0) as usize) else { return };
-        let from = self.table[m].from_no.max(0) as usize;
+        let from = row(&self.table, &self.port, m).from_no.max(0) as usize;
         self.now_phot = Some((from, self.phot_pos()));
     }
 
@@ -577,7 +614,7 @@ impl Mailer {
         for (r, &m) in self.list.iter().skip(top.max(0) as usize).take(ROWS as usize).enumerate() {
             let r = r as i32;
             let y = (ROW_Y + ROW_H * r) as f32;
-            let mail = &self.table[m];
+            let mail = row(&self.table, &self.port, m);
             let (mut title, mut from) = (Vec::new(), Vec::new());
             if self.mail_no == top + r {
                 title.extend_from_slice(b"#G");
@@ -650,7 +687,7 @@ impl Mailer {
     /// title and sender (no shadow), and the read / unread icon.
     fn write_mail(&mut self, x: &mut MailCtx, pos: i32, m: usize) {
         let view = x.views.kanji;
-        let mail = &self.table[m];
+        let mail = row(&self.table, &self.port, m);
         for (r, line) in mail.lines.iter().skip(pos.max(0) as usize).take(ROWS as usize).enumerate() {
             x.text(KANJI_LAYER, &view, 8.0, (ROW_Y + ROW_H * r as i32) as f32, line, true);
         }
@@ -666,7 +703,7 @@ impl Mailer {
     /// `PreviewMail(mail)` (0x0040aac0): reading a mail that takes no reply.
     fn preview_mail(&mut self, x: &mut MailCtx, k: Keys) {
         let Some(m) = self.mail else { return };
-        let line = self.table[m].lines.len() as i32;
+        let line = row(&self.table, &self.port, m).lines.len() as i32;
         if self.pre_mode == 5 {
             self.set_mail_data();
             self.pre_mode = 6;
@@ -692,6 +729,10 @@ impl Mailer {
                 let s = x.save.mail(m);
                 if s != MailState::RepliedOne && s != MailState::RepliedTwo {
                     x.save.set_mail(m, MailState::Read);
+                }
+                if x.save.rules.listening(piney_rules::HookKind::MailRead) {
+                    let (mail, port) = (m as u16, x.save.rules.mail(m as u16).map(|(id, _)| id));
+                    self.tell(x.save, piney_rules::Hook::MailRead(piney_rules::hook::MailRead { mail, port }));
                 }
                 if self.flags[m].mail_flg == 0 {
                     self.new_mail_num -= 1;
@@ -762,7 +803,7 @@ impl Mailer {
 
     /// `SubReplyMail(mail)` (0x0040af20).
     fn sub_reply_mail(&mut self, x: &mut MailCtx, k: Keys, m: usize) {
-        let line = self.table[m].lines.len() as i32;
+        let line = row(&self.table, &self.port, m).lines.len() as i32;
         let mut s0 = -1;
         match self.resub_mode {
             8 | 9 => {
@@ -812,7 +853,7 @@ impl Mailer {
     }
 
     fn chosen(&self, m: usize) -> Option<ReMail> {
-        let mail = &self.table[m];
+        let mail = row(&self.table, &self.port, m);
         match self.res_no {
             0 => mail.one_res.clone(),
             1 => mail.two_res.clone(),
@@ -953,6 +994,12 @@ impl Mailer {
                                 m,
                                 if self.res_no == 0 { MailState::RepliedOne } else { MailState::RepliedTwo },
                             );
+                            if x.save.rules.listening(piney_rules::HookKind::MailReplied) {
+                                let (mail, port) = (m as u16, x.save.rules.mail(m as u16).map(|(id, _)| id));
+                                let answer = u8::from(self.res_no != 0);
+                                let replied = piney_rules::hook::MailReplied { mail, port, answer };
+                                self.tell(x.save, piney_rules::Hook::MailReplied(replied));
+                            }
                             self.preview_res(x, k, re, m, 1);
                         }
                         self.alpha = 0;
@@ -1087,7 +1134,7 @@ impl Mailer {
     fn reply_list(&mut self, x: &mut MailCtx, m: usize) {
         let view = x.views.resk;
         let a = self.res_kanji_alpha;
-        let mail = &self.table[m];
+        let mail = row(&self.table, &self.port, m);
         let one = mail.one_res.as_ref().map(|r| r.title.clone()).unwrap_or_default();
         let two = mail.two_res.as_ref().map(|r| r.title.clone()).unwrap_or_default();
         x.text_a(RESK_LAYER, &view, 24.0, 22.0, &one, a);
@@ -1366,7 +1413,8 @@ pub mod probe {
         pub fn probe_reset_inbox(&mut self) {
             self.list.clear();
             self.new_mail_num = 0;
-            for (f, m) in self.flags.iter_mut().zip(self.table.iter()) {
+            for (n, f) in self.flags.iter_mut().enumerate() {
+                let m = row(&self.table, &self.port, n);
                 *f = Flags { re_flg: m.re_flg, mail_flg: m.mail_flg };
             }
         }

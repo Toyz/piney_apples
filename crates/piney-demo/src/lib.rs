@@ -330,6 +330,23 @@ impl Demo {
         &self.state.save
     }
 
+    /// Not the game's: the rules as the title leaves them (a load's
+    /// sidecar taken, a new game's begun again).
+    pub fn rules(&self) -> &piney_rules::Book {
+        &self.state.rules
+    }
+
+    pub fn rules_mut(&mut self) -> &mut piney_rules::Book {
+        &mut self.state.rules
+    }
+
+    /// Not the game's: the rules' hook as a game begins, new or carried
+    /// in (`ConvGame`).
+    fn started(&mut self, volume: piney_data::volume::Volume, carried: bool) {
+        let hook = piney_rules::Hook::GameStarted(piney_rules::hook::GameStarted { carried });
+        self.state.rules.tell(volume, &hook, &mut self.state.save);
+    }
+
     /// The same, to change: the port puts its kept options in it.
     pub fn save_mut(&mut self) -> &mut SaveData {
         &mut self.state.save
@@ -404,10 +421,9 @@ impl Demo {
             && self.requests[asked..].iter().any(|r| matches!(r, Request::NewGame { .. }))
         {
             new_game(&mut self.state.save, 0, t, newgame::SAVE_VA);
-            // Not the game's: a new game remembers no dungeon.
-            self.state.no_cheese = Default::default();
-            // The port's own: Helba's mail, read, on the later volumes.
-            piney_desktop::extras::new_game(&mut self.state.save, t.volume);
+            // Not the game's: the rules begin again and hear of it.
+            self.state.rules.new_game();
+            self.started(t.volume, false);
         }
         // Main returned 3: saveData->LoadGame().
         if let Some(t) = &self.tables
@@ -422,6 +438,7 @@ impl Demo {
         {
             newgame::start_event_convert(&mut self.state.save, t.volume);
             newgame::conv_game(&mut self.state.save, t, newgame::SAVE_VA);
+            self.started(t.volume, true);
         }
         // ccThDtMenu, after ccThDemo.
         let names = self.state.names();

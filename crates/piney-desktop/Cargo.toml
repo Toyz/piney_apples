@@ -10,9 +10,13 @@ publish.workspace = true
 serde.workspace = true
 piney-data.workspace = true
 piney-events.workspace = true
+piney-rules.workspace = true
 piney-draw.workspace = true
 piney-input.workspace = true
 glam.workspace = true
+
+[dev-dependencies]
+serde_json = "1.0.151"
 
 [features]
 # Records ccAnm calls for tools/test_desktop_rs.py (see anm::trace).

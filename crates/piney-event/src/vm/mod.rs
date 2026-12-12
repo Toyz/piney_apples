@@ -69,14 +69,12 @@ impl Library {
         }
         lib
     }
-    /// The disc's scripts ([`crate::official::events`]) with the port's
-    /// additions ([`crate::extras`]: Helba's mail), as the boot reads them.
+    /// The disc's scripts ([`crate::official::events`]), as the boot reads
+    /// them.
     pub fn of_disc(iso: &mut piney_data::iso::Iso) -> piney_data::Result<Library> {
         let volume = iso.volume()?;
         let events = crate::official::events(iso).map_err(|e| piney_data::Error::Format(e.to_string()));
-        let mut events = events?.to_vec();
-        crate::extras::apply(&mut events, volume);
-        Ok(Library { key: LibraryKey::Disc(volume), ..Library::new(volume, events) })
+        Ok(Library { key: LibraryKey::Disc(volume), ..Library::new(volume, events?.to_vec()) })
     }
 
     pub fn event(&self, n: i32) -> Option<&Event> {

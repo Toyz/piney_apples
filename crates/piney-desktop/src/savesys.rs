@@ -321,9 +321,9 @@ impl SaveSys {
     /// as [`SaveSys::main_proccess`], and the loads' steps. 6 asks "Load
     /// this data?" and 8 reads the slot into `save`; CONVERT's (volumes
     /// 2-4) read the previous volume's index (4), ask (7) and read its
-    /// slot (9). Not the game's: a load of the disc's own slot takes the
-    /// no-cheese sidecar beside it into `state` (if it is that save's),
-    /// CONVERT none.
+    /// slot (9). Not the game's: a load takes the rules' sidecar beside the
+    /// slot into `state` (if it is that save's; 0.1.13's no-cheese one is
+    /// migrated), CONVERT only what the rules that carry keep.
     pub fn main_proccess_load(&mut self, card: &mut dyn MemoryCard, state: &mut SaveState) {
         if !self.gate(card) {
             return;
@@ -339,19 +339,27 @@ impl SaveSys {
             8 => {
                 let sum = self.record(self.file_index()).sum;
                 if let Some(slot) = self.read_data(card, &mut state.save, self.volume, sum) {
-                    let side = card.read_beside(self.port, self.file_index(), self.volume.number());
-                    state.no_cheese =
-                        side.and_then(|b| piney_data::no_cheese::Memory::of_sidecar(&b, &slot)).unwrap_or_default();
+                    self.read_rules(card, state, self.volume, &slot);
                 }
             }
             9 => {
                 let sum = self.record_prev(self.file_index()).sum;
-                if self.read_data(card, &mut state.save, prev_volume(self.volume), sum).is_some() {
-                    state.no_cheese = Default::default();
+                let prev = prev_volume(self.volume);
+                if let Some(slot) = self.read_data(card, &mut state.save, prev, sum) {
+                    self.read_rules(card, state, prev, &slot);
+                    state.rules.carried();
                 }
             }
             _ => self.dispatch(card, state),
         }
+    }
+
+    /// Not the game's: the rules' states the sidecar beside slot `slot` of
+    /// volume `vol` keeps for its bytes, into `state` (none without one).
+    fn read_rules(&self, card: &mut dyn MemoryCard, state: &mut SaveState, vol: Volume, slot: &[u8]) {
+        let side = card.read_beside(self.port, self.file_index(), vol.number());
+        let read = side.and_then(|s| piney_rules::sidecar::read(&s, slot)).unwrap_or_default();
+        state.rules.loaded(read.states, read.no_cheese, &state.save);
     }
 
     /// proccess 6 and 7: the load's question up, the task idle.
@@ -581,11 +589,11 @@ impl SaveSys {
             if !card.write_index(self.port, &self.info) || !card.write_slot(self.port, self.file_index(), slot) {
                 0x201d
             } else {
-                // Not the game's: the no-cheese sidecar, or none when the
-                // mode remembers nothing (docs/port/no-cheese.md). The save
-                // stands whatever becomes of it.
-                let memory = &state.no_cheese;
-                let side = (!memory.is_empty()).then(|| memory.sidecar(slot));
+                // Not the game's: the rules' sidecar, or none when no rule
+                // keeps anything (docs/port/rules.md). The save stands
+                // whatever becomes of it.
+                let kept = state.rules.kept();
+                let side = (!kept.is_empty()).then(|| piney_rules::sidecar::write(&kept, slot));
                 let _ = card.write_beside(self.port, self.file_index(), side.as_deref());
                 piney_events::raise(piney_events::Event::Saved { slot: self.file_index() as u8 });
                 0x101c

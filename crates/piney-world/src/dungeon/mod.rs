@@ -741,8 +741,7 @@ impl crate::area::AreaMap for DungeonArea {
             gims,
             rows: self.def.breakables,
             breakables: self.breakables_here(scene.field, scene.block),
-            standing: None,
-            room: None,
+            hook: None,
         };
         crate::combat::AreaEntries { dungeon: Some(dungeon), field: None }
     }

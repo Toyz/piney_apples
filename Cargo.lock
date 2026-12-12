@@ -4727,12 +4727,10 @@ dependencies = [
 name = "piney-data"
 version = "0.1.0"
 dependencies = [
- "blake3",
  "flate2",
  "glam",
  "postcard",
  "serde",
- "serde_json",
  "zstd",
 ]
 
@@ -4746,6 +4744,7 @@ dependencies = [
  "piney-draw",
  "piney-gs",
  "piney-input",
+ "piney-rules",
  "serde",
 ]
 
@@ -4758,7 +4757,9 @@ dependencies = [
  "piney-draw",
  "piney-events",
  "piney-input",
+ "piney-rules",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -4800,6 +4801,7 @@ dependencies = [
  "encoding_rs",
  "piney-data",
  "piney-events",
+ "piney-rules",
  "serde",
  "tracing",
 ]
@@ -5000,6 +5002,7 @@ dependencies = [
  "piney-events",
  "piney-gs",
  "piney-input",
+ "piney-rules",
  "serde",
  "tracing",
 ]

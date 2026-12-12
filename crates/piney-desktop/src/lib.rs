@@ -21,7 +21,6 @@ pub mod data;
 pub mod desktop;
 pub mod dtmenu;
 pub mod eef;
-pub mod extras;
 pub mod fade;
 pub mod frames;
 pub mod kanji;

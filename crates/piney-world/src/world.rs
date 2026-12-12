@@ -1390,9 +1390,7 @@ impl World {
             return;
         }
         let keep = !self.carry.scene.changed();
-        if let Some(key) = self.carry.no_cheese.visit {
-            self.remember(key, keep);
-        }
+        self.rules_leave(keep);
         let info = self.task_info();
         let cpad = CamPad::default();
         let kept = {
@@ -1410,65 +1408,73 @@ impl World {
         self.carry.entry_list = crate::carry::EntryList { kept: Some(kept), actors };
     }
 
-    /// The no-cheese mode as a room or the dungeon of `key` is left: the
-    /// statue opened forgets the dungeon; otherwise the room's breakables
-    /// and, leaving the dungeon (`keep` false), what still stands.
-    fn remember(&mut self, key: piney_data::no_cheese::Key, keep: bool) {
-        let ctrl = &self.combat.ctrl;
-        let memory = &mut self.carry.state.no_cheese;
-        if crate::no_cheese::statue_opened(ctrl) {
-            memory.forget(&key);
-            self.carry.no_cheese.visit = None;
+    /// The rules' hooks as a room of the dungeon is left, or the dungeon
+    /// (`keep` false): a statue opened, the room's breakables, and leaving
+    /// the dungeon what still stands. Nothing when no rule listens.
+    fn rules_leave(&mut self, keep: bool) {
+        use piney_rules::hook::{DungeonLeft, RoomLeft, StatueOpened};
+        use piney_rules::{Hook, HookKind};
+        let room = if keep { self.carry.rule_room.clone() } else { self.carry.rule_room.take() };
+        let Some(room) = room else { return };
+        let book = &self.carry.state.rules;
+        let listening = [HookKind::StatueOpened, HookKind::RoomLeft, HookKind::DungeonLeft];
+        if !listening.into_iter().any(|k| book.listening(k)) {
             return;
         }
-        let at = memory.entry(key);
-        let dummies = &self.carry.no_cheese.dummies;
-        if !dummies.is_empty() {
-            at.set_room(ctrl.floor, ctrl.block, crate::no_cheese::breakables(ctrl, dummies));
-        }
+        let ctrl = &self.combat.ctrl;
+        let key = room.key;
+        let mut hooks: Vec<Hook> = crate::rules::opened_statues(ctrl)
+            .into_iter()
+            .map(|(statue, row)| Hook::StatueOpened(StatueOpened { key, statue, row }))
+            .collect();
+        let breakables = crate::rules::breakables(ctrl, &room.dummies);
+        hooks.push(Hook::RoomLeft(RoomLeft { key, floor: ctrl.floor, block: ctrl.block, breakables }));
         if !keep {
-            at.standing = Some(crate::no_cheese::standing(ctrl));
-            self.carry.no_cheese.visit = None;
+            hooks.push(Hook::DungeonLeft(DungeonLeft { key, standing: crate::rules::standing(ctrl) }));
+        }
+        let state = &mut self.carry.state;
+        for h in hooks {
+            state.rules.tell(self.volume, &h, &mut state.save);
         }
     }
 
-    /// The no-cheese mode's setting (the session's, each frame).
-    pub fn set_no_cheese(&mut self, on: bool) {
-        self.carry.no_cheese.on = on;
-    }
-
-    /// The no-cheese mode's setting and visit.
-    pub fn no_cheese(&self) -> &crate::no_cheese::NoCheese {
-        &self.carry.no_cheese
-    }
-
-    /// The no-cheese mode as a dungeon's entries are made: entered from
-    /// outside (the setters to run), a visit begins in a dungeon the mode
-    /// remembers, with what stood as the party last left; in every room
-    /// of a visit, the room's breakables.
-    fn no_cheese_entries(&mut self, d: &mut combat::DungeonEntries) {
+    /// The rules' hooks as a dungeon's room is set up: which dungeon and
+    /// room for the view and for the hooks as it is left
+    /// ([`crate::rules::Room`]); the view itself is finished by the entry
+    /// control's set-up, once the setters have run.
+    fn rules_entries(&mut self, d: &mut combat::DungeonEntries) {
         let (scene, wm) = (self.carry.scene, self.carry.world_man);
-        let nc = &mut self.carry.no_cheese;
-        let memory = &mut self.carry.state.no_cheese;
-        if let Some(g) = &d.gims {
-            let key = piney_data::no_cheese::Key {
-                server: scene.server,
-                words: wm.words,
-                dungeon: scene.dungeon,
-                seed: wm.dungeon_seed[scene.dungeon.clamp(0, 2) as usize],
-            };
-            nc.visit = (nc.on && crate::no_cheese::remembers(g, scene.field)).then_some(key);
-            if nc.visit.is_some() {
-                d.standing = memory.entry(key).standing.clone();
-            }
+        let key = piney_rules::hook::DungeonKey {
+            server: scene.server,
+            words: wm.words,
+            dungeon: scene.dungeon,
+            seed: wm.dungeon_seed[scene.dungeon.clamp(0, 2) as usize],
+        };
+        let dummies = if d.rows.is_some() { d.breakables.iter().map(|&(_, pos)| pos).collect() } else { Vec::new() };
+        self.carry.rule_room = Some(crate::rules::Room { key, dummies });
+        if !self.carry.state.rules.listening(piney_rules::HookKind::DungeonEntered) {
+            return;
         }
-        nc.dummies.clear();
-        if let Some(key) = nc.visit {
-            d.room = memory.get(&key).and_then(|m| m.room(scene.floor, scene.block)).map(|r| r.breakables.clone());
-            if d.rows.is_some() {
-                nc.dummies = d.breakables.iter().map(|&(_, pos)| pos).collect();
-            }
-        }
+        use piney_rules::hook::{DungeonEntered, Fresh, Statue};
+        let fresh = d.gims.as_ref().map(|g| Fresh {
+            story: g.story,
+            lake: g.lake,
+            statue: g.slots.iter().any(|s| s.kind == 2).then_some(match (g.time_sym, g.lake) {
+                (1, _) => Statue::Zeit,
+                (_, true) => Statue::Spring,
+                _ => Statue::Gott,
+            }),
+            placed: Vec::new(),
+        });
+        let breakables = if d.rows.is_some() { d.breakables.len() } else { 0 };
+        d.hook = Some(DungeonEntered {
+            key,
+            field: scene.field,
+            floor: scene.floor,
+            block: scene.block,
+            fresh,
+            breakables,
+        });
     }
 
     /// A gimmick of row `id` put at `pos` facing `dirc` in the room Kite
@@ -2922,7 +2928,7 @@ impl World {
             let list = std::mem::take(&mut self.carry.entry_list);
             if let Some(d) = entries.dungeon.as_mut() {
                 (d.kept, d.actors) = (list.kept, list.actors);
-                self.no_cheese_entries(d);
+                self.rules_entries(d);
             }
             let info = self.task_info();
             // An event's NPC: its row made as its class onto the cast's
@@ -2965,6 +2971,7 @@ impl World {
                 entries.field,
                 &mut self.carry.state.main.field_rand,
                 &mut npc,
+                &mut self.carry.state.rules,
             );
             drop(x);
             cast.placed(self);

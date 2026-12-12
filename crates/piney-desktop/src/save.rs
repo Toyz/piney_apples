@@ -74,10 +74,10 @@ pub struct SaveState {
     /// GCMN.PRG's data: from one load of the overlay to the next
     /// ([`GcmnData`]).
     pub gcmn: GcmnData,
-    /// Not the game's: the no-cheese mode's dungeons, with the save they
-    /// were left in (a sidecar beside the card's slot, docs/port/no-cheese.md).
+    /// Not the game's: the rules' switches and states (docs/port/rules.md),
+    /// with the save they belong to (a sidecar beside the card's slot).
     #[serde(default)]
-    pub no_cheese: piney_data::no_cheese::Memory,
+    pub rules: piney_rules::Book,
 }
 
 /// What the game keeps in main's own image and bss (its generators and
@@ -178,7 +178,7 @@ impl SaveState {
             operate_set: -1,
             main: MainMemory::power_on(),
             gcmn: GcmnData::FILE,
-            no_cheese: Default::default(),
+            rules: Default::default(),
         }
     }
 

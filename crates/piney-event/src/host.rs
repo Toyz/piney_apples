@@ -437,6 +437,12 @@ pub trait Host {
     /// The save the scripts read and write.
     fn save(&mut self) -> &mut SaveData;
 
+    /// Not the game's: the rules' book beside the save, for the hooks the
+    /// scripts reach (`piney_rules`); None where no rule can act (tools).
+    fn rules(&mut self) -> Option<(&mut piney_rules::Book, &mut SaveData)> {
+        None
+    }
+
     // --- The world, as conditions and the scheduler see it -------------------------------
 
     fn game(&self) -> Game {

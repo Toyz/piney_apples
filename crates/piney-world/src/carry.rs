@@ -69,10 +69,10 @@ pub struct Carry {
     pub camera: CameraStatics,
     /// `g_entryList` (gcmn's data, INF 0x005d58a0).
     pub entry_list: EntryList,
-    /// Not the game's: the no-cheese mode's setting and visit
-    /// ([`crate::no_cheese`]).
+    /// Not the game's: the dungeon room the party is in, for the rules'
+    /// hooks as it is left ([`crate::rules`]).
     #[serde(default)]
-    pub no_cheese: crate::no_cheese::NoCheese,
+    pub rule_room: Option<crate::rules::Room>,
 }
 
 /// `g_entryList`: what `ccThEntryCtrlDelete` (gcmn 0x00431d10) left of the
@@ -239,7 +239,7 @@ impl Carry {
             event_cam: EventCam::new(),
             camera: CameraStatics::default(),
             entry_list: EntryList::default(),
-            no_cheese: Default::default(),
+            rule_room: None,
         }
     }
 

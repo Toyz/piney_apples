@@ -10,7 +10,6 @@
 #![deny(clippy::print_stdout)]
 #![forbid(unsafe_code)]
 
-pub mod extras;
 pub mod host;
 pub mod ir;
 pub mod official;

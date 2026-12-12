@@ -9,6 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use piney_data::volume::Volume;
+pub use piney_rules::sidecar::Side;
 use serde::{Deserialize, Serialize};
 
 use crate::savesys::{INDEX_SIZE, INFO_COUNT, INFO_SIZE, SaveDataInfo, slot_size};
@@ -33,10 +34,29 @@ pub fn slot_file_name(slot: usize) -> String {
     format!("dhdata{:02}", slot + 1)
 }
 
-/// Not the game's: the no-cheese sidecar beside slot `slot`'s file,
-/// `dhdataNN.nocheese` (`piney_data::no_cheese`).
+/// Not the game's: the rules' sidecar beside slot `slot`'s file,
+/// `dhdataNN.rules` (`piney_rules::sidecar`).
 pub fn beside_file_name(slot: usize) -> String {
-    format!("{}.{}", slot_file_name(slot), piney_data::no_cheese::EXT)
+    format!("{}.{}", slot_file_name(slot), piney_rules::sidecar::EXT)
+}
+
+/// 0.1.13's no-cheese sidecar beside slot `slot`'s file, `dhdataNN.nocheese`:
+/// read and carried still, removed by the next save.
+pub fn legacy_beside_file_name(slot: usize) -> String {
+    format!("{}.{}", slot_file_name(slot), piney_rules::sidecar::LEGACY_EXT)
+}
+
+/// Every sidecar's name beside slot `slot`'s file, the newest first.
+pub fn beside_file_names(slot: usize) -> [String; 2] {
+    [beside_file_name(slot), legacy_beside_file_name(slot)]
+}
+
+/// The sidecars beside the slot file at `slot_path` (slot `slot`), the
+/// newest first.
+fn sides_at(slot_path: &Path, slot: usize) -> Vec<Side> {
+    let read = |name: String| fs::read(slot_path.with_file_name(name)).ok();
+    let rules = read(beside_file_name(slot)).map(Side::Rules);
+    rules.into_iter().chain(read(legacy_beside_file_name(slot)).map(Side::NoCheese)).collect()
 }
 
 /// What `ccMcard::CheckPort(port, 0)` (0x00166c50) reports.
@@ -129,16 +149,18 @@ pub trait MemoryCard: CloneCard {
         None
     }
 
-    /// Not the game's: the no-cheese sidecar beside slot file `slot` of
-    /// the disc's directory written, or with None removed
-    /// ([`beside_file_name`]); false when that fails. A card that keeps
-    /// none has nothing to do.
+    /// Not the game's: the rules' sidecar beside slot file `slot` of the
+    /// disc's directory written, or with None removed ([`beside_file_name`]),
+    /// and 0.1.13's no-cheese one removed either way (the save holds what
+    /// it held now); false when that fails. A card that keeps none has
+    /// nothing to do.
     fn write_beside(&mut self, _port: i32, _slot: usize, _data: Option<&[u8]>) -> bool {
         true
     }
 
-    /// The sidecar beside slot file `slot` of volume `vol`'s directory.
-    fn read_beside(&mut self, _port: i32, _slot: usize, _vol: i32) -> Option<Vec<u8>> {
+    /// The sidecar beside slot file `slot` of volume `vol`'s directory: the
+    /// rules', else 0.1.13's.
+    fn read_beside(&mut self, _port: i32, _slot: usize, _vol: i32) -> Option<Side> {
         None
     }
 }
@@ -325,18 +347,20 @@ impl MemoryCard for FilesCard {
 
     fn write_beside(&mut self, port: i32, slot: usize, data: Option<&[u8]>) -> bool {
         let Some(d) = self.save_dir(port).filter(|d| d.is_dir() && slot < INFO_COUNT) else { return false };
-        let path = d.join(beside_file_name(slot));
-        match data {
+        let gone = |p: &Path| fs::remove_file(p).is_ok() || !p.exists();
+        let (path, legacy) = (d.join(beside_file_name(slot)), d.join(legacy_beside_file_name(slot)));
+        let written = match data {
             Some(b) => fs::write(&path, b).is_ok(),
-            None => fs::remove_file(&path).is_ok() || !path.exists(),
-        }
+            None => gone(&path),
+        };
+        written && gone(&legacy)
     }
 
-    fn read_beside(&mut self, port: i32, slot: usize, vol: i32) -> Option<Vec<u8>> {
+    fn read_beside(&mut self, port: i32, slot: usize, vol: i32) -> Option<Side> {
         if slot >= INFO_COUNT {
             return None;
         }
-        fs::read(self.slot_path(port, slot, vol)?.with_file_name(beside_file_name(slot))).ok()
+        sides_at(&self.slot_path(port, slot, vol)?, slot).into_iter().next()
     }
 
     fn make_dir(&mut self, port: i32) -> bool {
@@ -371,7 +395,7 @@ pub fn save_files(card: &Path) -> Vec<PathBuf> {
     dirs.into_iter()
         .flat_map(|d| {
             let dir = Path::new(d);
-            let slots = (0..INFO_COUNT).flat_map(|s| [slot_file_name(s), beside_file_name(s)]);
+            let slots = (0..INFO_COUNT).flat_map(|s| std::iter::once(slot_file_name(s)).chain(beside_file_names(s)));
             std::iter::once(dir.join(d)).chain(slots.map(move |f| dir.join(f)))
         })
         .filter(|rel| card.join(rel).is_file())
@@ -521,12 +545,9 @@ impl Found {
         let index = self.index().unwrap_or_default();
         (0..INFO_COUNT).filter(move |&s| record(index, s).is_some()).filter_map(move |slot| {
             let file = |name: String| self.files.iter().find(|(n, _)| *n == name).map(|(_, b)| b.clone());
-            Some(Lone {
-                part: self.part,
-                slot,
-                bytes: file(slot_file_name(slot))?,
-                beside: file(beside_file_name(slot)),
-            })
+            let rules = file(beside_file_name(slot)).map(Side::Rules);
+            let beside = rules.into_iter().chain(file(legacy_beside_file_name(slot)).map(Side::NoCheese)).collect();
+            Some(Lone { part: self.part, slot, bytes: file(slot_file_name(slot))?, beside })
         })
     }
 }
@@ -583,19 +604,19 @@ fn slot_of(name: &str) -> Option<usize> {
     (0..INFO_COUNT).find(|&s| slot_file_name(s) == name)
 }
 
-/// A lone slot file: its slot, its bytes, and the no-cheese sidecar beside it.
-type SlotFile = (usize, Vec<u8>, Option<Vec<u8>>);
+/// A lone slot file: its slot, its bytes, and the rules' sidecars beside it.
+type SlotFile = (usize, Vec<u8>, Vec<Side>);
 
 /// Slot files given without their directory's index: `src` itself, or the
-/// `dhdataNN` files of the directory `src`, each with the no-cheese sidecar
-/// beside it if there is one. Empty when there are none.
+/// `dhdataNN` files of the directory `src`, each with the rules' sidecars
+/// beside it (the port's, 0.1.13's no-cheese one). Empty when there are
+/// none.
 fn lone_slots(src: &Path) -> Result<Vec<SlotFile>, String> {
     let err = |e: std::io::Error| format!("{}: {e}", src.display());
     let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let beside = |p: &Path, s: usize| fs::read(p.with_file_name(beside_file_name(s))).ok();
     if src.is_file() {
         return Ok(match slot_of(&name(src)) {
-            Some(s) => vec![(s, fs::read(src).map_err(err)?, beside(src, s))],
+            Some(s) => vec![(s, fs::read(src).map_err(err)?, sides_at(src, s))],
             None => Vec::new(),
         });
     }
@@ -603,7 +624,7 @@ fn lone_slots(src: &Path) -> Result<Vec<SlotFile>, String> {
     for e in fs::read_dir(src).map_err(err)? {
         let p = e.map_err(err)?.path();
         if let (true, Some(s)) = (p.is_file(), slot_of(&name(&p))) {
-            out.push((s, fs::read(&p).map_err(err)?, beside(&p, s)));
+            out.push((s, fs::read(&p).map_err(err)?, sides_at(&p, s)));
         }
     }
     out.sort();
@@ -647,14 +668,14 @@ pub fn slot_record(bytes: &[u8]) -> Result<[u8; INFO_SIZE], String> {
 }
 
 /// A slot's save: its part, its slot in the source, its bytes, and the
-/// no-cheese sidecar beside it (bound to the bytes, so it goes where they
+/// rules' sidecars beside it (bound to the bytes, so they go where they
 /// go).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Lone {
     part: Volume,
     slot: usize,
     bytes: Vec<u8>,
-    beside: Option<Vec<u8>>,
+    beside: Vec<Side>,
 }
 
 impl Lone {
@@ -807,7 +828,7 @@ fn import_slots(card: &Path, writes: &[(&Lone, usize)], backup: &Path) -> Result
         let over: Vec<String> = mine
             .iter()
             .filter(|&&(_, to, _)| record(&index, to).is_some())
-            .flat_map(|&(_, to, _)| [slot_file_name(to), beside_file_name(to)])
+            .flat_map(|&(_, to, _)| std::iter::once(slot_file_name(to)).chain(beside_file_names(to)))
             .collect();
         if !over.is_empty() {
             let to = backup.join(dir_name);
@@ -822,12 +843,14 @@ fn import_slots(card: &Path, writes: &[(&Lone, usize)], backup: &Path) -> Result
         for (l, to, rec) in mine {
             let p = dir.join(slot_file_name(to));
             fs::write(&p, &l.bytes).map_err(|e| err(&p, e))?;
-            // The slot's sidecar is the save's that came, or none.
-            let side = dir.join(beside_file_name(to));
-            match &l.beside {
-                Some(b) => fs::write(&side, b).map_err(|e| err(&side, e))?,
-                None if side.is_file() => fs::remove_file(&side).map_err(|e| err(&side, e))?,
-                None => {}
+            // The slot's sidecars are the save's that came, or none.
+            for name in beside_file_names(to) {
+                let side = dir.join(&name);
+                match l.beside.iter().find(|b| name.ends_with(b.ext())) {
+                    Some(b) => fs::write(&side, b.bytes()).map_err(|e| err(&side, e))?,
+                    None if side.is_file() => fs::remove_file(&side).map_err(|e| err(&side, e))?,
+                    None => {}
+                }
             }
             index[to * INFO_SIZE..(to + 1) * INFO_SIZE].copy_from_slice(rec);
         }
@@ -962,7 +985,8 @@ pub struct Rewritten {
 /// then the slot written and its index record rebuilt from the new bytes
 /// ([`slot_record`]), so the load screens show its new name, level and play
 /// time and the load's sum check passes. The other records are kept; the
-/// slot's no-cheese sidecar is backed up too and bound to the new bytes.
+/// slot's rules sidecar (or 0.1.13's) is backed up too and bound to the
+/// new bytes.
 pub fn rewrite_slot(card: &Path, part: Volume, slot: usize, bytes: &[u8]) -> Result<Rewritten, String> {
     let err = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
     if slot >= INFO_COUNT {
@@ -974,22 +998,25 @@ pub fn rewrite_slot(card: &Path, part: Volume, slot: usize, bytes: &[u8]) -> Res
     let (slot_path, index_path) = (dir.join(slot_file_name(slot)), dir.join(dir_name));
     let mut index = fs::read(&index_path).map_err(|e| err(&index_path, e))?;
     index.resize(INDEX_SIZE, 0);
-    let side_path = dir.join(beside_file_name(slot));
+    let side_paths = beside_file_names(slot).map(|n| dir.join(n));
     let backup = backup_beside(card);
     let kept = backup.join(dir_name);
     fs::create_dir_all(&kept).map_err(|e| err(&kept, e))?;
-    for p in [&slot_path, &index_path, &side_path].into_iter().filter(|p| p.is_file()) {
+    for p in [&slot_path, &index_path].into_iter().chain(&side_paths).filter(|p| p.is_file()) {
         let to = kept.join(p.file_name().unwrap_or_default());
         fs::copy(p, &to).map_err(|e| err(p, e))?;
     }
-    // The no-cheese sidecar stays the save's: bound to the new bytes.
+    // The sidecars stay the save's: bound to the new bytes.
     let old = fs::read(&slot_path).map_err(|e| err(&slot_path, e))?;
-    let side = fs::read(&side_path).ok().and_then(|b| piney_data::no_cheese::Memory::restamp(&b, &old, bytes));
+    let sides = sides_at(&slot_path, slot);
     fs::write(&slot_path, bytes).map_err(|e| err(&slot_path, e))?;
-    match side {
-        Some(b) => fs::write(&side_path, b).map_err(|e| err(&side_path, e))?,
-        None if side_path.is_file() => fs::remove_file(&side_path).map_err(|e| err(&side_path, e))?,
-        None => {}
+    for p in &side_paths {
+        let side = sides.iter().find(|s| p.extension().is_some_and(|e| e == s.ext()));
+        match side.and_then(|s| piney_rules::sidecar::restamp(s, &old, bytes)) {
+            Some(s) => fs::write(p, s.bytes()).map_err(|e| err(p, e))?,
+            None if p.is_file() => fs::remove_file(p).map_err(|e| err(p, e))?,
+            None => {}
+        }
     }
     index[slot * INFO_SIZE..(slot + 1) * INFO_SIZE].copy_from_slice(&rec);
     fs::write(&index_path, &index).map_err(|e| err(&index_path, e))?;
@@ -997,9 +1024,9 @@ pub fn rewrite_slot(card: &Path, part: Volume, slot: usize, bytes: &[u8]) -> Res
 }
 
 /// Slot `slot` of part `part` put back as [`rewrite_slot`] found it, from
-/// its `backup` folder: the slot file, its no-cheese sidecar (none if it
-/// had none) and the slot's index record as they were; the other records
-/// as they are now.
+/// its `backup` folder: the slot file, its sidecars (none if it had none)
+/// and the slot's index record as they were; the other records as they
+/// are now.
 pub fn restore_slot(card: &Path, part: Volume, slot: usize, backup: &Path) -> Result<SaveDataInfo, String> {
     let err = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
     let dir_name = own_dir_name(part);
@@ -1015,11 +1042,13 @@ pub fn restore_slot(card: &Path, part: Volume, slot: usize, backup: &Path) -> Re
     index.resize(INDEX_SIZE, 0);
     let slot_path = dir.join(slot_file_name(slot));
     fs::write(&slot_path, &bytes).map_err(|e| err(&slot_path, e))?;
-    let (old_side, side_path) = (kept.join(beside_file_name(slot)), dir.join(beside_file_name(slot)));
-    if old_side.is_file() {
-        fs::copy(&old_side, &side_path).map_err(|e| err(&old_side, e))?;
-    } else if side_path.is_file() {
-        fs::remove_file(&side_path).map_err(|e| err(&side_path, e))?;
+    for name in beside_file_names(slot) {
+        let (old_side, side_path) = (kept.join(&name), dir.join(&name));
+        if old_side.is_file() {
+            fs::copy(&old_side, &side_path).map_err(|e| err(&old_side, e))?;
+        } else if side_path.is_file() {
+            fs::remove_file(&side_path).map_err(|e| err(&side_path, e))?;
+        }
     }
     index[slot * INFO_SIZE..(slot + 1) * INFO_SIZE].copy_from_slice(old);
     fs::write(&index_path, &index).map_err(|e| err(&index_path, e))?;
@@ -1040,7 +1069,7 @@ pub struct MemCard {
     pub slots: Vec<Vec<u8>>,
     /// The slot files' size `make_dir` writes (Infection's by default).
     pub slot_size: usize,
-    /// Not the game's: the no-cheese sidecars, by slot.
+    /// Not the game's: the rules' sidecars, by slot.
     #[serde(default)]
     pub beside: std::collections::BTreeMap<usize, Vec<u8>>,
 }
@@ -1125,8 +1154,8 @@ impl MemoryCard for MemCard {
         ok
     }
 
-    fn read_beside(&mut self, port: i32, slot: usize, _vol: i32) -> Option<Vec<u8>> {
-        (port == 0 && self.dir).then(|| self.beside.get(&slot).cloned()).flatten()
+    fn read_beside(&mut self, port: i32, slot: usize, _vol: i32) -> Option<Side> {
+        (port == 0 && self.dir).then(|| self.beside.get(&slot).cloned().map(Side::Rules)).flatten()
     }
 }
 
@@ -1507,18 +1536,19 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// A no-cheese memory and its sidecar beside `bytes`' slot.
+    /// 0.1.13's no-cheese memory of one dungeon and its sidecar beside
+    /// `bytes`' slot, as 0.1.13 wrote it.
     fn sidecar(seed: u32, bytes: &[u8]) -> Vec<u8> {
-        let mut m = piney_data::no_cheese::Memory::default();
-        m.entry(piney_data::no_cheese::Key { server: 0, words: [1, 2, 3], dungeon: 0, seed });
-        m.sidecar(bytes)
+        let key = serde_json::json!({"server": 0, "words": [1, 2, 3], "dungeon": 0, "seed": seed});
+        let dungeons = serde_json::json!([{"key": key, "standing": null, "rooms": []}]);
+        piney_rules::sidecar::legacy(dungeons, bytes)
     }
 
     /// The no-cheese sidecar goes where its save goes: a lone slot brought
     /// in carries the source's (into whatever slot), a slot written over
     /// has its own kept in the backup and removed, the save editor binds it
     /// to the edited bytes and its undo puts the old one back, and a pad
-    /// log's card holds it.
+    /// log's card holds it. (0.1.13's `.nocheese`, as cards keep them.)
     #[test]
     fn a_sidecar_goes_with_its_save() {
         if !tables(&[Volume::Inf]) {
@@ -1531,7 +1561,7 @@ mod tests {
         let (rose, mia) = (inf_save("BlackRose", 20, 60), inf_save("Mia", 12, 60));
         inf_dir(&src.join(dir), &[(0, &kite), (2, &orca)]);
         inf_dir(&card.join(dir), &[(0, &rose), (4, &mia)]);
-        let side = |at: &Path, slot: usize| at.join(dir).join(beside_file_name(slot));
+        let side = |at: &Path, slot: usize| at.join(dir).join(legacy_beside_file_name(slot));
         fs::write(side(&src, 0), sidecar(1, &kite)).unwrap();
         fs::write(side(&card, 0), sidecar(2, &rose)).unwrap();
         fs::write(side(&card, 4), sidecar(3, &mia)).unwrap();
@@ -1546,7 +1576,7 @@ mod tests {
         assert_eq!(fs::read(side(&backup, 4)).unwrap(), sidecar(3, &mia));
         let mut c = FilesCard::slot1(Volume::Inf, &card);
         let read = c.read_beside(0, 0, 1).unwrap();
-        assert!(piney_data::no_cheese::Memory::of_sidecar(&read, &kite).is_some(), "the load takes it");
+        assert!(piney_rules::sidecar::read(&read, &kite).is_some(), "the load takes it");
         // The editor: bound to the new bytes, the old one backed up; undone.
         let edited = inf_save("Haseo", 99, 7200);
         let done = rewrite_slot(&card, Volume::Inf, 0, &edited).unwrap();
@@ -1559,6 +1589,49 @@ mod tests {
         assert!(!side(&card, 4).exists() && !side(&done.backup, 4).exists());
         restore_slot(&card, Volume::Inf, 4, &done.backup).unwrap();
         assert!(!side(&card, 4).exists());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// The port's own `.rules` goes the same ways, and a save writes it in
+    /// place of 0.1.13's (which goes).
+    #[test]
+    fn a_rules_sidecar_goes_with_its_save() {
+        if !tables(&[Volume::Inf]) {
+            return;
+        }
+        let root = scratch("piney-rules-sidecar");
+        let (src, card) = (root.join("pcsx2"), root.join("memcard").join("slot1"));
+        let dir = own_dir_name(Volume::Inf);
+        let (kite, rose) = (inf_save("Kite", 34, 60), inf_save("BlackRose", 20, 60));
+        inf_dir(&src.join(dir), &[(0, &kite)]);
+        inf_dir(&card.join(dir), &[(0, &rose)]);
+        let rules = |bytes: &[u8], n: u32| {
+            let mut s = piney_rules::State::default();
+            s.set_saved(&n);
+            piney_rules::sidecar::write(&std::collections::BTreeMap::from([("toy", &s)]), bytes)
+        };
+        let side = |at: &Path, name: String| at.join(dir).join(name);
+        fs::write(side(&src, beside_file_name(0)), rules(&kite, 1)).unwrap();
+        fs::write(side(&card, legacy_beside_file_name(0)), sidecar(2, &rose)).unwrap();
+        assert!(save_files(&src).contains(&Path::new(dir).join("dhdata01.rules")), "a pad log's card");
+        let take = Take::Part(Volume::Inf);
+        let done = import_moves(&src, &card, take, &[Move { part: Volume::Inf, from: 0, to: 0 }]).unwrap();
+        let backup = done.backup.expect("kept");
+        assert_eq!(fs::read(side(&card, beside_file_name(0))).unwrap(), rules(&kite, 1), "Kite's came");
+        assert!(!side(&card, legacy_beside_file_name(0)).exists(), "BlackRose's old one went");
+        assert!(side(&backup, legacy_beside_file_name(0)).is_file(), "and is kept");
+        let mut c = FilesCard::slot1(Volume::Inf, &card);
+        assert_eq!(c.read_beside(0, 0, 1), Some(Side::Rules(rules(&kite, 1))));
+        let edited = inf_save("Haseo", 99, 7200);
+        let done = rewrite_slot(&card, Volume::Inf, 0, &edited).unwrap();
+        assert_eq!(fs::read(side(&card, beside_file_name(0))).unwrap(), rules(&edited, 1));
+        restore_slot(&card, Volume::Inf, 0, &done.backup).unwrap();
+        assert_eq!(fs::read(side(&card, beside_file_name(0))).unwrap(), rules(&kite, 1));
+        // A save over a slot with 0.1.13's: the new one written, the old gone.
+        fs::write(side(&card, legacy_beside_file_name(0)), sidecar(2, &kite)).unwrap();
+        assert!(c.write_beside(0, 0, Some(&rules(&kite, 3))));
+        assert!(!side(&card, legacy_beside_file_name(0)).exists());
+        assert!(c.write_beside(0, 0, None) && !side(&card, beside_file_name(0)).exists());
         let _ = fs::remove_dir_all(&root);
     }
 }
