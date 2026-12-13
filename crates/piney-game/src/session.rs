@@ -116,6 +116,9 @@ pub struct Session {
     /// Not the game's: the HUD's size ([`Mode::set_hud_scale`]), handed to
     /// the field UI every frame.
     hud_scale: f32,
+    /// Not the game's: the minimap's size ([`Mode::set_minimap_scale`]),
+    /// handed to the area every frame.
+    minimap_scale: f32,
     /// Not the game's: the rules' switches and settings ([`Mode::set_rules`]),
     /// handed to the stage's save state every frame.
     rules: piney_rules::Config,
@@ -265,6 +268,7 @@ impl Session {
             god: false,
             codex: None,
             hud_scale: 1.0,
+            minimap_scale: 1.0,
             rules: piney_rules::Config::default(),
             sys_frames: 0,
             logos_played: 0,
@@ -1298,6 +1302,7 @@ impl Session {
         match &mut self.stage {
             Stage::Area(a) => {
                 a.ui_mut().hud_scale = self.hud_scale;
+                a.set_minimap_scale(self.minimap_scale);
                 a.set_sys_frames(self.sys_frames);
             }
             Stage::Desktop(d) => d.set_sys_frames(self.sys_frames),
@@ -1807,6 +1812,7 @@ impl Session {
             god,
             codex: _,
             hud_scale: _,
+            minimap_scale: _,
             rules: _,
             sys_frames,
             logos_played,
@@ -1921,6 +1927,10 @@ impl Session {
 impl Mode for Session {
     fn set_hud_scale(&mut self, k: f32) {
         self.hud_scale = k;
+    }
+
+    fn set_minimap_scale(&mut self, k: f32) {
+        self.minimap_scale = k;
     }
 
     fn set_rules(&mut self, config: &piney_rules::Config) {

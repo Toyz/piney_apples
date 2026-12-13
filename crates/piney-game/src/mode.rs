@@ -278,6 +278,10 @@ pub trait Mode {
     /// part toward its corner (`piney_fieldui::FieldUi::hud_scale`).
     fn set_hud_scale(&mut self, _k: f32) {}
 
+    /// Not the game's: the minimap drawn at `k` of its size (0.5 to 1),
+    /// toward the screen's top right.
+    fn set_minimap_scale(&mut self, _k: f32) {}
+
     /// Not the game's: the rules' switches and settings
     /// (docs/port/rules.md), handed to the game every frame.
     fn set_rules(&mut self, _config: &piney_rules::Config) {}

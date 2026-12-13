@@ -147,6 +147,10 @@ pub fn colour(i: usize, a: u8) -> [u8; 4] {
     [c[0], c[1], c[2], a]
 }
 
+fn full_scale() -> f32 {
+    1.0
+}
+
 /// What a runtime keeps of the map between frames: `WORLD_MAN`'s modes and
 /// `mapAlpha`, and the frame last drawn (while every task sleeps the layers
 /// keep it).
@@ -156,16 +160,17 @@ pub struct MapState {
     /// `WORLD_MAN.mapAlpha` (+0x148), as the field UI last set it.
     pub alpha: F,
     pub last: Vec<Out>,
-    /// Not the game's: the HUD scale (the field UI's `hud_scale`), which
-    /// shrinks the map toward the screen's top right.
-    pub hud_scale: f32,
+    /// Not the game's: the minimap's own scale, which shrinks it toward
+    /// the screen's top right. The port keeps it out of save states.
+    #[serde(skip, default = "full_scale")]
+    pub scale: f32,
 }
 
 impl MapState {
     /// `ccThGameCtrl`'s set-up: the modes from the save; the alpha 0 until
     /// the field UI sets it.
     pub fn new(save: &SaveState) -> MapState {
-        MapState { modes: MapModes::from_save(save), alpha: 0, last: Vec::new(), hud_scale: 1.0 }
+        MapState { modes: MapModes::from_save(save), alpha: 0, last: Vec::new(), scale: 1.0 }
     }
 
     /// `WORLD_MAN::SetMapAlpha(a)` (main 0x001a3b70), the field UI's
@@ -193,9 +198,9 @@ pub(crate) fn town_minimap(map: &mut town::TownMap, f: &mut crate::area::MapFram
     render(&st.last, &place, &|_| None, None, f.ctx);
 }
 
-/// Not the game's: everything drawn since `mark` shrunk by the HUD scale
-/// `k` toward the screen's top right, where the map stands.
-fn hud_shrink(ctx: &mut Ctx, mark: &[(i16, usize)], k: f32) {
+/// Not the game's: everything drawn since `mark` shrunk by the minimap's
+/// scale `k` toward the screen's top right, where the map stands.
+fn minimap_shrink(ctx: &mut Ctx, mark: &[(i16, usize)], k: f32) {
     if k != 1.0 {
         ctx.layers.map_since(mark, |c| shrink_toward(c, k, [512.0, 0.0]));
     }
@@ -261,11 +266,11 @@ pub fn show_field_map(map: &mut field::FieldMap, field_model: i32) -> bool {
 }
 
 /// The minimap's frame of the area (`ccThFieldDisp`'s `DrawMiniMap`,
-/// `MakeMiniMap` and `DrawMap`), the HUD's scale on it.
+/// `MakeMiniMap` and `DrawMap`), its own scale on it.
 pub fn area_frame(area: &mut dyn crate::area::AreaMap, f: &mut crate::area::MapFrame) -> bool {
     let mark = f.ctx.layers.mark();
     let status = area.minimap(f);
-    hud_shrink(f.ctx, &mark, f.st.hud_scale);
+    minimap_shrink(f.ctx, &mark, f.st.scale);
     status
 }
 
@@ -330,11 +335,22 @@ pub(crate) fn dungeon_minimap(d: &mut crate::dungeon::DungeonArea, f: &mut crate
 mod tests {
     use super::*;
 
-    /// Not the game's: under the HUD scale the town's map is the one at
+    /// The minimap's scale is the player's runtime setting, not world
+    /// state: a state written with it reads back at full size until the
+    /// session hands the setting down again.
+    #[test]
+    fn the_minimap_scale_is_not_saved() {
+        let st = MapState { modes: MapModes::default(), alpha: 0, last: Vec::new(), scale: 0.5 };
+        let bytes = postcard::to_allocvec(&st).unwrap();
+        let back: MapState = postcard::from_bytes(&bytes).unwrap();
+        assert_eq!(back.scale, 1.0);
+    }
+
+    /// Not the game's: under its own scale the town's map is the one at
     /// full size shrunk toward the screen's top right, every corner and
     /// scissor with it. The town's map had been left at full size.
     #[test]
-    fn the_hud_scale_shrinks_the_town_map() {
+    fn the_minimap_scale_shrinks_the_town_map() {
         use crate::area::AreaMap as _;
         let Some(archive) = crate::town::tests::archive() else { return };
         let volume = piney_data::volume::Volume::Inf;
@@ -345,7 +361,7 @@ mod tests {
             let mut save = SaveState::fresh();
             let mut st = MapState::new(&save);
             st.set_alpha(1.0);
-            st.hud_scale = k;
+            st.scale = k;
             let mut ctx = Ctx::new(piney_desktop::view::View::default());
             let mut ents = Entries::default();
             let mut f = crate::area::MapFrame {

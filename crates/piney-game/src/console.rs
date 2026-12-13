@@ -712,6 +712,7 @@ mod tests {
                 "load_state_button",
                 "load_state_key",
                 "memory",
+                "minimap_scale",
                 "no_cheese_dungeons",
                 "old_worlds_mail",
                 "pad_log",

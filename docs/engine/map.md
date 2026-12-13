@@ -3,7 +3,7 @@ title: The minimap - town, field and dungeon maps, the map button and ShowMap
 status: partial
 volumes: INF, MUT, OUT, QUA
 covers: INF SLUS_202.67:0x001a4430 ccThFieldDisp, 0x001a3fd0 WORLD_MAN::ChangeMapMode, 0x001a3b70 WORLD_MAN::SetMapAlpha, 0x001a3b80 WORLD_MAN::GetMapAlpha, 0x001a3ee0 WORLD_MAN::ShowMap, 0x0015a960 ccSprite::SetPrim, 0x0015ae80 ccSprite::MakePacket, 0x0015aed0 ccSprite::MakePacketStr, 0x0015c4b0 ccMask::ccMask, 0x0015c690 ccMask::MakePacketS, 0x0015c5e0 ccMask::SendPacketS, 0x00102190 ccRotate, 0x00104ae0 ccView::SetFrame, 0x001538d0 ccHitCheckLM, 0x00129d08 fptoui; INF gcmn.prg:0x00517800 ccThGameCtrl, 0x00421470 ROOTTOWN01::ROOTTOWN01, 0x00422d00 ROOTTOWN01::DrawMap, 0x005d4ad0 RT01ICONPOS, 0x004240c0 ROOTTOWN02::ROOTTOWN02, 0x00425760 ROOTTOWN02::DrawMap, 0x005d4e90 RT02ICONPOS, 0x005d52c0 RT03ICONPOS, 0x005d5570 RT04ICONPOS, 0x005d57c0 RT05ICONPOS, 0x005a4cd0 WORLD::Init, 0x005a6da0 WORLD::Generate, 0x005a97b0 WORLD::Draw, 0x005a3940 WORLD::DrawMiniMap, 0x005a3170 WORLD::DrawHeightOnMiniMap, 0x005a1b60 WORLD::DrawKeyObjectOnMiniMap, 0x005a1ff0 WORLD::DrawSubObjectOnMiniMap, 0x005a2510 WORLD::DrawLakeOnMiniMap, 0x005a2840 WORLD::DrawCircleOnMiniMap, 0x005a2c60 WORLD::DrawDungeonOnMiniMap, 0x005ad990 WORLD::ShowMap, 0x0042e0c0 ccCheckFountain, 0x00658680 KeyIconTBL, 0x006586b0 SubIconTBL, 0x006586e0 BaseIconTBL, 0x00658710 TreeIconTBL, 0x006584b0 FP_DUNGEON, 0x006571f0 fieldminimap, 0x005b7c00 DUNGEON::DUNGEON, 0x005ce930 DUNGEON::Draw, 0x005cd850 DUNGEON::MakeMiniMap, 0x005cc160 DUNGEON::DrawMap, 0x005cf260 DUNGEON::ShowMap, 0x005c7c30 DUNGEON::SetDoor, 0x0042e010 ccCheckActiveObject, 0x00695550 levelstr; INF SLUS_202.67:0x003782f8 mapmsg, 0x00378b4c r$1560, 0x00378b64 r$1488, 0x00378b78 r$1569, 0x00378b88 r$1407, 0x00378ba0 r$1313, 0x00378d04 r$3072, 0x00378d78 r$8238, 0x00100008 _start; QUA gcmn.prg:0x004ecdd0 ROOTTOWN06::DrawMap; INF SLUS_202.67:0x001687a0 ccSetupNewGame, 0x001b0318 ccEvOverlay; MUT gcmn.prg:0x00602db0 RT01ICONPOS, 0x00603aa0 RT05ICONPOS; OUT gcmn.prg:0x006007e0 RT01ICONPOS, 0x00601490 RT05ICONPOS; QUA gcmn.prg:0x004f7b60 RT01ICONPOS, 0x004f8810 RT05ICONPOS
-worklog: 494, 497, 577, 591, 592
+worklog: 494, 497, 577, 591, 592, 661
 ---
 
 # The minimap - town, field and dungeon maps, the map button and ShowMap
@@ -516,10 +516,10 @@ builds the room again with its doors shut, as they were.
   `dungeon.rs` (`DungeonMap`, `floors_of`, `show_map_step`): the three
   draws, each returning what it sent (`Out`: sends and texts) in order.
 - `mod.rs`: `MapModes` and `button` (`ChangeMapMode` and the save),
-  `MapState` (the modes, `mapAlpha`, the last frame), `area_frame` (the
-  area's `AreaMap::minimap`: `town_minimap`, `field_minimap`,
-  `dungeon_minimap`), `show_field_map`; the area's `AreaMap::setup_map`
-  makes its map.
+  `MapState` (the modes, `mapAlpha`, the last frame and the port's minimap
+  scale, kept out of states), `area_frame` (the area's `AreaMap::minimap`:
+  `town_minimap`, `field_minimap`, `dungeon_minimap`), `show_field_map`; the area's
+  `AreaMap::setup_map` makes its map.
 
 The field's and dungeon's painted textures go to the frame as PSMT8
 uploads with their files' palettes. A `Town`, a `FieldArea` and a
@@ -547,6 +547,12 @@ live ones), filling its slot from the image at its first draw. Every
 mode hands them on; `SaveState::load_gcmn` (log in's
 `session::log_in`, and the desktop host's `overlay 3`) sets them back
 to None with the story maps' `move_tex`; the soft reset carries them.
+
+Not the game's: the minimap has its own scale, separate from the field
+UI's. The session hands `minimap_scale` to the area, and `area_frame`
+shrinks what the map drew toward the screen's top right: sprites, scissors,
+and the far edges of side-by-side terrain tiles, which otherwise stop 1/16
+pixel short of each other. At 1 nothing is touched.
 
 `piney-game` runs it as the game orders the tasks: the map button right
 after `ccThGameCtrl`'s step, when that frame reached its test

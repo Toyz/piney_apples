@@ -58,6 +58,10 @@ mod with_fx {
     }
 }
 
+fn full_minimap() -> f32 {
+    1.0
+}
+
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct AreaMode {
     #[serde(with = "with_fx")]
@@ -87,6 +91,11 @@ pub struct AreaMode {
     /// field's or the dungeon's), whether every task sleeps, and the fonts
     /// its labels are drawn with.
     map_st: piney_world::map::MapState,
+    /// Not the game's: the minimap's size, handed to `map_st` each frame.
+    /// The session keeps it across save states, so a state reads back at
+    /// full size only until the next frame sets it again.
+    #[serde(skip, default = "full_minimap")]
+    minimap_scale: f32,
     asleep: bool,
     /// A story map's message is up (area 43's `kiteSelfTalk`).
     story_message: bool,
@@ -339,6 +348,7 @@ impl AreaMode {
             book_stream: false,
             cover_palette: None,
             map_st,
+            minimap_scale: 1.0,
             asleep: false,
             story_message: false,
             item_use: None,
@@ -492,6 +502,11 @@ impl AreaMode {
 
     pub fn ui_mut(&mut self) -> &mut FieldUi {
         &mut self.ui
+    }
+
+    /// Not the game's: the minimap's size for the frames after this one.
+    pub fn set_minimap_scale(&mut self, k: f32) {
+        self.minimap_scale = k;
     }
 
     /// The scripts' host over this area, lent to `f` (for tests).
@@ -1984,7 +1999,7 @@ impl Mode for AreaMode {
             // Hidden with the world (Data Drain's black and its movie).
             let mut unseen = Ctx::new(View::default());
             let map_ctx = if self.world_hidden { &mut unseen } else { &mut ctx };
-            self.map_st.hud_scale = self.ui.hud_scale;
+            self.map_st.scale = self.minimap_scale;
             let (area, statics, signs) = self.world.map_parts();
             let mut f = piney_world::area::MapFrame {
                 st: &mut self.map_st,

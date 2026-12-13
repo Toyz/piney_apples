@@ -5005,6 +5005,7 @@ dependencies = [
  "piney-gs",
  "piney-input",
  "piney-rules",
+ "postcard",
  "serde",
  "tracing",
 ]
