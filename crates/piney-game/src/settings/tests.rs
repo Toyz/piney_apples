@@ -380,3 +380,16 @@ fn key_bindings_round_trip() {
     assert_eq!(back.get(Key::KeyCross), Value::Key(Some(Keycap::Named(piney_controls::keyboard::Named::Enter))));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Settings go into every save state and rewind state through postcard,
+/// which needs each sequence's length up front: none given, some given.
+#[test]
+fn settings_go_through_postcard() {
+    let mut s = Settings::default();
+    for _ in 0..2 {
+        let bytes = postcard::to_allocvec(&s).expect("postcard takes the settings");
+        let back: Settings = postcard::from_bytes(&bytes).unwrap();
+        assert_eq!(postcard::to_allocvec(&back).unwrap(), bytes);
+        s.set(Key::RenderScale, Value::Int(3));
+    }
+}

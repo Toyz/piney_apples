@@ -279,7 +279,10 @@ impl Settings {
 /// them, and reads them back as the file is read.
 impl serde::Serialize for Settings {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        let given = TABLE.iter().filter_map(|t| self.given[t.key as usize].map(|v| (t.name, t.write(v))));
+        // Collected first: postcard writes a sequence's length ahead of it,
+        // and a filtered iterator has none to give (every state refused).
+        let given: Vec<_> =
+            TABLE.iter().filter_map(|t| self.given[t.key as usize].map(|v| (t.name, t.write(v)))).collect();
         s.collect_seq(given)
     }
 }
