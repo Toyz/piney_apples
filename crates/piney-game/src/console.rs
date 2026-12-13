@@ -700,6 +700,7 @@ mod tests {
         assert_eq!(
             c.commands,
             [
+                "aspect_ratio",
                 "deflicker",
                 "fast_forward_button",
                 "fast_forward_key",

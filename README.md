@@ -253,8 +253,9 @@ button, or on its own when there is none).
 
 **Fullscreen**: F11 or Alt+Enter switches the game between a window and
 the whole screen (borderless, on the screen the window is on). The picture
-keeps the PS2's 4:3 shape, with black bars at the sides of a wide screen,
-and the mouse pointer is hidden. piney remembers the choice, and the
+keeps the PS2's 4:3 shape by default, with black bars at the sides of a
+wide screen; **Settings**, **Picture shape** can stretch it to 16:9. The
+mouse pointer is hidden. piney remembers the choice, and the
 window's size, for next time; **Settings**, **Fullscreen** sets it too. In
 the Steam Deck's Game Mode the game starts fullscreen. Escape still asks
 to quit and does not leave fullscreen. For one run only, `--fullscreen`
@@ -281,11 +282,12 @@ bar; Tab completes a command and its arguments.
 On a console the game softens the picture for an interlaced TV, mixing
 each line with the one above. The port shows it sharp, as PCSX2 does by
 default; **Settings**, **TV softening** shows it as the console did. The
-picture's other settings (render scale, HUD size, vsync, the frame rate
-cap) are on the Settings page too. The console changes them for the run
-only: `deflicker on`, `render_scale N` (1 to 8), `vsync off`, `fps_cap N`
-(0 for none), `hud_scale N` (0.5 to 1) and `fullscreen on`; `settings`
-lists them all as the run has them. The game itself runs at its own rate
+picture's other settings (picture shape, render scale, HUD size, vsync,
+the frame rate cap) are on the Settings page too. The console changes them
+for the run only: `deflicker on`, `aspect_ratio N` (0 for 4:3, 1 for 16:9),
+`render_scale N` (1 to 8), `vsync off`, `fps_cap N` (0 for none),
+`hud_scale N` (0.5 to 1) and `fullscreen on`; `settings` lists them all as
+the run has them. The game itself runs at its own rate
 whatever these are.
 
 ## Saves, settings and logs
@@ -304,8 +306,8 @@ it, delete both.
   originals stay where they are, and a folder that already holds saves is
   never overwritten. **Reset to default** goes back.
 - **Settings**: the Settings page has a section each for Display
-  (fullscreen, render scale, HUD size, vsync, the frame rate cap, TV
-  softening, the picture's position), Sound (the volumes, stereo or mono,
+  (fullscreen, picture shape, render scale, HUD size, vsync, the frame
+  rate cap, TV softening, the picture's position), Sound (the volumes, stereo or mono,
   the voices' language), Controls (vibration, the camera controls, the
   field camera, each stick's sensitivity and dead zone, the mouse camera),
   Keyboard (a key for every button, how far the stick keys push), Gameplay (the movies' text, the Data Drain movie, the

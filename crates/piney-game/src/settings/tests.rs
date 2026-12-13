@@ -163,6 +163,7 @@ disc_speed = 2.5 # a slow drive
     assert_eq!(s.main_volume(), 200);
     // The port's new settings were not in it: their defaults.
     assert_eq!(s.display().render_scale, 1);
+    assert_eq!(s.display().aspect_ratio, piney_gs::DISPLAY_ASPECT_4_3);
     assert!(s.display().vsync && !s.display().deflicker);
     // A menu's change stored: the hand-written line kept as it was, the
     // options written as numbers an older piney reads.
@@ -201,16 +202,30 @@ fn odd_values() {
 /// rest are handed back; the file is not touched.
 #[test]
 fn flags_override_the_file_for_the_run() {
-    let args = ["--iso", "x.iso", "--render-scale", "3", "--fullscreen", "--dvd", "--mute", "--voice", "jp"];
+    let args = [
+        "--iso",
+        "x.iso",
+        "--render-scale",
+        "3",
+        "--fullscreen",
+        "--aspect-ratio",
+        "16:9",
+        "--dvd",
+        "--mute",
+        "--voice",
+        "jp",
+    ];
     let (over, left) = cli::take(args.map(String::from)).unwrap();
     assert_eq!(left, ["--iso", "x.iso", "--mute"]);
     assert_eq!(over.get(Key::RenderScale), Value::Int(3));
     assert_eq!(over.get(Key::Fullscreen), Value::Bool(true));
+    assert_eq!(over.get(Key::AspectRatio), Value::Int(1));
     assert_eq!(over.disc_speed(), Some(crate::dvd::DEFAULT_SPEED));
     assert_eq!(over.get(Key::Voice), Value::Int(0));
     let file = Settings::read("render_scale = 2\nfullscreen = false\nhud_scale = 0.75\nvsync = false\n");
     let run = file.with(&over);
     assert_eq!(run.display().render_scale, 3);
+    assert_eq!(run.display().aspect_ratio, piney_gs::DISPLAY_ASPECT_16_9);
     assert!(run.display().fullscreen);
     assert_eq!(run.display().hud_scale, 0.75);
     assert!(!run.display().vsync);
@@ -280,6 +295,10 @@ fn steps_and_shows() {
     let hud = Key::HudScale.setting();
     assert_eq!(hud.show(Value::Float(0.75)), "75%");
     assert_eq!(hud.step(Value::Float(0.75), false), Value::Float(0.7));
+    let aspect = Key::AspectRatio.setting();
+    assert_eq!(aspect.show(Value::Int(0)), "4:3");
+    assert_eq!(aspect.show(Value::Int(1)), "16:9");
+    assert_eq!(aspect.cycle(Value::Int(0)), Value::Int(1));
     assert_eq!(Key::RenderScale.setting().show(Value::Int(3)), "3x");
     assert_eq!(Key::Vsync.setting().cycle(Value::Bool(true)), Value::Bool(false));
     let fps = Key::FpsCap.setting();
@@ -302,6 +321,7 @@ fn the_console() {
     let help = console_help();
     assert!(help.lines().any(|l| l.starts_with("fullscreen [on|off]  ") && l.contains("--fullscreen")));
     assert!(help.lines().any(|l| l.starts_with("render_scale [N]  ")));
+    assert!(help.lines().any(|l| l.starts_with("aspect_ratio [N]  ") && l.contains("--aspect-ratio")));
     assert!(!help.contains("main_volume"));
 }
 

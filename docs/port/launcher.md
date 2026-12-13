@@ -422,6 +422,7 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | key | section | values | default | flag |
 | --- | --- | --- | --- | --- |
 | `fullscreen` | Display | `true` or `false` | false; true in Game Mode | `--fullscreen`, `--windowed` |
+| `aspect_ratio` | Display | 0 for 4:3, 1 for 16:9 (stretched) | 0 | `--aspect-ratio 4:3` or `16:9` |
 | `render_scale` | Display | 1 to 8 | 1 | `--render-scale N` |
 | `hud_scale` | Display | 0.5 to 1 by 0.05 | 1 | `--hud-scale N` |
 | `vsync` | Display | `true` or `false` | true | `--no-vsync` |
@@ -468,6 +469,10 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `key_right_stick_up`, `_down`, `_left`, `_right` | Keyboard | a key, or `none` | `i`, `k`, `j`, `l` | |
 | `key_left_stick_strength`, `key_right_stick_strength` | Keyboard | 0.1 to 1 by 0.05 | 1 | |
 
+`aspect_ratio` changes only how the finished PS2 frame is presented: 16:9
+stretches the 4:3 picture horizontally. It does not widen the game's field
+of view or lay its HUD out for widescreen.
+
 **A key** (`piney_controls::Keycap`) is written by its name, quoted: a
 letter `a` to `z`, a digit, a mark by its word (`minus`, `equal`,
 `bracketleft`, `bracketright`, `backslash`, `semicolon`, `quote`,
@@ -511,7 +516,7 @@ closes (`window_width` and `window_height`, when the player resized it out
 of fullscreen and not maximised), and the launcher's Settings page. A flag
 gives its setting a value for that run only, over the file's, and is
 never written back; so do the console's commands (`fullscreen`,
-`render_scale`, `hud_scale`, `vsync`, `fps_cap`, `deflicker`, the four
+`aspect_ratio`, `render_scale`, `hud_scale`, `vsync`, `fps_cap`, `deflicker`, the four
 `fast_forward_*`, each refusing a value out of range, and `settings`, which lists every setting
 as the run has it). `--voice` goes through the game's voice override,
 over the save's own as well. A headless run (`--shot`, `--webp`) reads no

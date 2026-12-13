@@ -1068,7 +1068,15 @@ impl App {
             }
             None => overlay,
         };
-        let commands = w.presenter.present(gs, &view, w.config.width, w.config.height, crtc, overlay.as_ref());
+        let commands = w.presenter.present(
+            gs,
+            &view,
+            w.config.width,
+            w.config.height,
+            self.screen.aspect_ratio,
+            crtc,
+            overlay.as_ref(),
+        );
         gs.queue().submit([commands]);
         w.window.pre_present_notify();
         gs.queue().present(frame);

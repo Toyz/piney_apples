@@ -1,6 +1,6 @@
 //! Draws [`piney_draw::Frame`]s as the GS draws them, on wgpu, into the game's
 //! own 512 x 448 frame buffer in the art's gamma (only [`Presenter`]
-//! linearises, stretching to 4:3). Geometry is the CPU's ([`convert`], moved
+//! linearises, stretching to its display shape). Geometry is the CPU's ([`convert`], moved
 //! half a pixel for the top-left rule); pixels the shader's; blending the
 //! pipeline's ([`convert::blend_state`], GS Z as depth). A frame-buffer
 //! texture ends the render pass and copies its rectangle. Not modelled: a
@@ -1246,10 +1246,10 @@ fn push(verts: &mut Vec<GVertex>, draws: &mut Vec<Draw>, mut draw: Draw, test: A
     draws.push(fail_draw);
 }
 
-/// Puts the frame buffer on a window: stretched to 4:3 as a television
-/// shows 512 x 448, letterboxed in the window, scaled sharp bilinear (each
-/// pixel a solid block, only the seams blended), and made linear for an
-/// sRGB surface.
+/// Puts the frame buffer on a window at a display aspect ratio: 4:3 as a
+/// television shows 512 x 448, or stretched wide where asked. The picture is
+/// letterboxed in the window, scaled sharp bilinear (each pixel a solid
+/// block, only the seams blended), and made linear for an sRGB surface.
 pub struct Presenter {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
@@ -1271,8 +1271,10 @@ pub struct Overlay {
     pub rgba: Vec<u8>,
 }
 
-/// The display's shape.
-pub const DISPLAY_ASPECT: f32 = 4.0 / 3.0;
+/// The display's original shape: 512 x 448 as a television shows it.
+pub const DISPLAY_ASPECT_4_3: f32 = 4.0 / 3.0;
+/// A widescreen display's shape, the picture stretched horizontally.
+pub const DISPLAY_ASPECT_16_9: f32 = 16.0 / 9.0;
 
 impl Presenter {
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
@@ -1348,14 +1350,15 @@ impl Presenter {
         Presenter { pipeline, layout, sampler, overlay, nearest, shift }
     }
 
-    /// Draw `gs`'s frame buffer into `view`, `width` x `height` pixels, as
-    /// `crtc` shows it, and `overlay` over it.
+    /// Draw `gs`'s frame buffer into `view`, `width` x `height` pixels, in
+    /// an `aspect`-shaped box as `crtc` shows it, and `overlay` over it.
     pub fn present(
         &self,
         gs: &Gs,
         view: &wgpu::TextureView,
         width: u32,
         height: u32,
+        aspect: f32,
         crtc: Pcrtc,
         overlay: Option<&Overlay>,
     ) -> wgpu::CommandBuffer {
@@ -1374,7 +1377,7 @@ impl Presenter {
         let bytes: Vec<u8> = frac.iter().flat_map(|v: &f32| v.to_le_bytes()).collect();
         gs.queue().write_buffer(&self.shift, 0, &bytes);
         let (w, h) = (width.max(1) as f32, height.max(1) as f32);
-        let (vw, vh) = if w / h > DISPLAY_ASPECT { (h * DISPLAY_ASPECT, h) } else { (w, w / DISPLAY_ASPECT) };
+        let (vw, vh) = if w / h > aspect { (h * aspect, h) } else { (w, w / aspect) };
         let mut encoder = device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -2275,9 +2278,15 @@ mod tests {
         assert_eq!(pixel(&img, w, 300, 300)[..3], [0x40, 0x40, 0x40]);
     }
 
-    /// `gs`'s frame put on a `w` x `h` sRGB surface by the [`Presenter`],
-    /// shown as `crtc` says, read back: RGB at (x, y).
+    /// `gs`'s frame put on a `w` x `h` sRGB surface by the [`Presenter`]
+    /// at the original aspect, shown as `crtc` says, read back: RGB at (x, y).
     fn presented(gs: &Gs, w: u32, h: u32, crtc: Pcrtc) -> impl Fn(u32, u32) -> [u8; 3] + use<> {
+        presented_aspect(gs, w, h, DISPLAY_ASPECT_4_3, crtc)
+    }
+
+    /// `gs`'s frame put on a `w` x `h` sRGB surface by the [`Presenter`]
+    /// at `aspect`, shown as `crtc` says, read back: RGB at (x, y).
+    fn presented_aspect(gs: &Gs, w: u32, h: u32, aspect: f32, crtc: Pcrtc) -> impl Fn(u32, u32) -> [u8; 3] + use<> {
         let format = wgpu::TextureFormat::Rgba8UnormSrgb;
         let target = gs.device().create_texture(&wgpu::TextureDescriptor {
             label: None,
@@ -2291,7 +2300,7 @@ mod tests {
         });
         let view = target.create_view(&Default::default());
         let presenter = Presenter::new(gs.device(), format);
-        gs.queue().submit([presenter.present(gs, &view, w, h, crtc, None)]);
+        gs.queue().submit([presenter.present(gs, &view, w, h, aspect, crtc, None)]);
         let row = (w * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
         let buf = gs.device().create_buffer(&wgpu::BufferDescriptor {
             label: None,
@@ -2494,6 +2503,22 @@ mod tests {
         let mid = at(400, 225);
         for (got, want) in mid.iter().zip([0x33u8, 0x66, 0x99]) {
             assert!(got.abs_diff(want) <= 1, "{mid:?}");
+        }
+    }
+
+    /// The wide choice stretches the same frame to fill a 16:9 surface.
+    #[test]
+    fn present_wide_fills_a_16_9_surface() {
+        let Some(mut gs) = gs() else { return };
+        let mut frame = Frame::new();
+        frame.clear = Rgba::new(0x33, 0x66, 0x99, 0);
+        gs.render(&frame);
+        let at = presented_aspect(&gs, 800, 450, DISPLAY_ASPECT_16_9, Pcrtc::default());
+        for x in [1, 400, 798] {
+            let p = at(x, 225);
+            for (got, want) in p.iter().zip([0x33u8, 0x66, 0x99]) {
+                assert!(got.abs_diff(want) <= 1, "x {x}: {p:?}");
+            }
         }
     }
 

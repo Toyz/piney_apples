@@ -88,6 +88,8 @@ impl Default for Settings {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Display {
     pub fullscreen: bool,
+    /// The shape the frame is presented in, width over height.
+    pub aspect_ratio: f32,
     /// The window's size out of fullscreen, in logical pixels.
     pub window: (u32, u32),
     pub render_scale: u32,
@@ -254,6 +256,10 @@ impl Settings {
         let int = |k| self.get(k).as_int().max(0) as u32;
         Display {
             fullscreen: self.get(Key::Fullscreen).as_bool(),
+            aspect_ratio: match self.get(Key::AspectRatio).as_int() {
+                1 => piney_gs::DISPLAY_ASPECT_16_9,
+                _ => piney_gs::DISPLAY_ASPECT_4_3,
+            },
             window: (int(Key::WindowWidth), int(Key::WindowHeight)),
             render_scale: int(Key::RenderScale),
             vsync: self.get(Key::Vsync).as_bool(),

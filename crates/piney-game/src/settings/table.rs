@@ -46,6 +46,7 @@ impl Section {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Key {
     Fullscreen,
+    AspectRatio,
     RenderScale,
     HudScale,
     Vsync,
@@ -431,7 +432,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 75] = [
+pub const TABLE: [Setting; 76] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -443,6 +444,17 @@ pub const TABLE: [Setting; 75] = [
     )
     .deck(ON)
     .flags(&[Flag::Set("--fullscreen", ON), Flag::Set("--windowed", OFF)])
+    .live(),
+    Setting::new(
+        Key::AspectRatio,
+        "aspect_ratio",
+        Section::Display,
+        Choice { picks: &[pick(0, "4:3"), pick(1, "16:9")], other: Other::AsFirst },
+        I(0),
+        "Picture shape",
+        "The shape the picture fills: the game's own 4:3, or stretched wide to 16:9.",
+    )
+    .flags(&[Flag::Words("--aspect-ratio", &[("4:3", I(0)), ("standard", I(0)), ("16:9", I(1)), ("wide", I(1))])])
     .live(),
     Setting::new(
         Key::RenderScale,
