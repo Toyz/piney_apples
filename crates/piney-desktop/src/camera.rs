@@ -117,6 +117,35 @@ pub fn screen_z(fov: u32) -> u32 {
     ee::div(ee::from_int(SCREEN_W as i32), ee::mul(TWO, tan))
 }
 
+/// Not the game's: the port's widescreen scale on the projection's x, as
+/// bits. The frame is drawn 4:3 and the window stretches it wide; times x by
+/// (4:3)/(16:9) = 0.75 the world renders a wider view compressed into the
+/// same frame, and the stretch undoes the squeeze - PCSX2's widescreen
+/// patches the same way. Exactly 1.0 is the game unchanged.
+static WIDE_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000);
+
+/// Not the game's: the widescreen scale for the frames after this one.
+pub fn set_wide_scale(v: f32) {
+    WIDE_SCALE.store(v.to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Not the game's: the widescreen scale, 1.0 unless the port set it.
+pub fn wide_scale() -> f32 {
+    f32::from_bits(WIDE_SCALE.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// Not the game's: `m`'s x scale times the widescreen scale, the rest of
+/// the matrix untouched. At exactly 1.0 `m` itself, bit for bit.
+pub fn wide_x(m: &M4) -> M4 {
+    let k = wide_scale();
+    if k == 1.0 {
+        return *m;
+    }
+    let mut out = *m;
+    out[0][0] = ee::mul(m[0][0], k.to_bits());
+    out
+}
+
 /// View space to GS primitive coordinates (homogeneous; divide by w =
 /// v.z): `ccSetViewScreenClipMatrix`'s view-screen half, Sony's
 /// `sceVu0ViewScreenMatrix`, the scale and centre times the screen distance.
@@ -131,7 +160,7 @@ pub fn view_screen(fov: u32, p: &Projection) -> M4 {
     let cz = ee::div(ee::add(ee::mul(neg(zmax), near), ee::mul(zmin, far)), depth);
     let scale = [[ax, 0, 0, 0], [0, ay, 0, 0], [0, 0, az, 0], [cx, cy, cz, ONE]];
     let distance = [[scrz, 0, 0, 0], [0, scrz, 0, 0], [0, 0, 0, ONE], [0, 0, ONE, 0]];
-    mul_matrix(&scale, &distance)
+    wide_x(&mul_matrix(&scale, &distance))
 }
 
 /// `world_screen` for `cam` through `p`: `SetView`'s `sceVu0MulMatrix` of
@@ -177,5 +206,26 @@ mod tests {
         assert_eq!(vs[1], [0, 0x4434_42e3, 0, 0]);
         assert_eq!(vs[2], [0x4500_0000, 0x44ff_ffff, 0xc4ff_e07f, ONE]);
         assert_eq!(vs[3], [0, 0, 0x4f00_003f, 0]);
+    }
+
+    /// Not the game's: the widescreen scale tightens the projection's x and
+    /// nothing else, so a wider view compresses into the same frame - and at
+    /// exactly 1.0 the matrix is the game's own, bit for bit.
+    #[test]
+    fn the_wide_scale_tightens_only_x() {
+        let m: M4 = [
+            [0x441a_827a, 0, 0, 0],
+            [0, 0x4434_42e3, 0, 0],
+            [0x4500_0000, 0x44ff_ffff, 0xc4ff_e07f, ONE],
+            [0, 0, 0x4f00_003f, 0],
+        ];
+        assert_eq!(wide_x(&m), m, "the default is the identity");
+        set_wide_scale(0.75);
+        let w = wide_x(&m);
+        assert_eq!(w[0][0], ee::mul(0x441a_827a, 0.75f32.to_bits()));
+        assert_eq!([w[1], w[2], w[3]], [m[1], m[2], m[3]], "the rest is untouched");
+        assert!((f32::from_bits(w[0][0]) - f32::from_bits(m[0][0]) * 0.75).abs() < 0.001);
+        set_wide_scale(1.0);
+        assert_eq!(wide_x(&m), m);
     }
 }

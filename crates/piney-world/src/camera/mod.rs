@@ -674,7 +674,7 @@ impl Camera {
         let p = fw2lw(pos);
         let v = fw2lw(view);
         self.world_view = pos_target(p, v);
-        self.world_screen = piney_data::vu0::mul_matrix(&VIEW_SCREEN, &self.world_view);
+        self.world_screen = piney_data::vu0::mul_matrix(&view_screen(), &self.world_view);
     }
 }
 
@@ -693,6 +693,15 @@ pub const VIEW_SCREEN: [V4; 4] = [
     [0x4500_0000, 0x44ff_ffff, 0xc4ff_e07f, ONE],
     [0, 0, 0x4f00_003f, 0],
 ];
+
+/// Not the game's: `VIEW_SCREEN` as the frames after this one draw it - the
+/// game's own, or its x scale tightened by the port's widescreen scale
+/// ([`piney_desktop::camera::wide_x`]) so the world renders a wider view
+/// into the same frame, the window's stretch undoing the squeeze. At 1.0 the
+/// const itself, bit for bit.
+pub fn view_screen() -> [V4; 4] {
+    piney_desktop::camera::wide_x(&VIEW_SCREEN)
+}
 
 /// `ccCam::SetMatrix_PosTarget(P, V)` (0x001387a0) through
 /// `sceVu0CameraMatrix` (0x00110ca0): world to view, looking from `p` at
@@ -819,5 +828,18 @@ mod tests {
         frame(&mut c, CamPad { pow_r: 255, dirc_r: 0, ..CamPad::default() });
         assert_eq!(c.list.cam(CamId::Field).dist, 0x4484_6666);
         assert_eq!(c.list.cam(CamId::Field).pos, [0x4444_c614, 0xc4d8_8dc7, 0x43a1_80b9, ONE]);
+    }
+
+    /// Not the game's: `view_screen` is the game's own matrix until the
+    /// widescreen scale tightens its x, and the game's own again after.
+    #[test]
+    fn the_view_screen_widens_only_with_the_scale() {
+        assert_eq!(view_screen(), VIEW_SCREEN, "the default is the game's own");
+        piney_desktop::camera::set_wide_scale(0.75);
+        let w = view_screen();
+        assert!(f32::from_bits(w[0][0]) < f32::from_bits(VIEW_SCREEN[0][0]));
+        assert_eq!([w[1], w[2], w[3]], [VIEW_SCREEN[1], VIEW_SCREEN[2], VIEW_SCREEN[3]]);
+        piney_desktop::camera::set_wide_scale(1.0);
+        assert_eq!(view_screen(), VIEW_SCREEN);
     }
 }

@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 660, 664
 ---
 
 # piney-apples, the player's launcher
@@ -422,7 +422,7 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | key | section | values | default | flag |
 | --- | --- | --- | --- | --- |
 | `fullscreen` | Display | `true` or `false` | false; true in Game Mode | `--fullscreen`, `--windowed` |
-| `aspect_ratio` | Display | 0 for 4:3, 1 for 16:9 (stretched) | 0 | `--aspect-ratio 4:3` or `16:9` |
+| `aspect_ratio` | Display | 0 for 4:3, 1 for 16:9 (widescreen) | 0 | `--aspect-ratio 4:3` or `16:9` |
 | `render_scale` | Display | 1 to 8 | 1 | `--render-scale N` |
 | `hud_scale` | Display | 0.5 to 1 by 0.05 | 1 | `--hud-scale N` |
 | `vsync` | Display | `true` or `false` | true | `--no-vsync` |
@@ -469,9 +469,14 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `key_right_stick_up`, `_down`, `_left`, `_right` | Keyboard | a key, or `none` | `i`, `k`, `j`, `l` | |
 | `key_left_stick_strength`, `key_right_stick_strength` | Keyboard | 0.1 to 1 by 0.05 | 1 | |
 
-`aspect_ratio` changes only how the finished PS2 frame is presented: 16:9
-stretches the 4:3 picture horizontally. It does not widen the game's field
-of view or lay its HUD out for widescreen.
+`aspect_ratio` at 16:9 renders the world widescreen for real: the
+projection's horizontal view widens by the ratio change, the wider view
+compressing into the same 4:3 frame and the presentation's stretch undoing
+the squeeze, as PCSX2's widescreen patches do it. More of the world is
+visible to the sides, at its own proportions. The interface - the HUD,
+menus, the desktop with its mail and forums, the pre-rendered movies - is
+drawn in screen space and simply stretches, as does anything drawn for the
+4:3 frame; the settings table's wording says so.
 
 **A key** (`piney_controls::Keycap`) is written by its name, quoted: a
 letter `a` to `z`, a digit, a mark by its word (`minus`, `equal`,

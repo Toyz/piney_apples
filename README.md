@@ -254,7 +254,8 @@ button, or on its own when there is none).
 **Fullscreen**: F11 or Alt+Enter switches the game between a window and
 the whole screen (borderless, on the screen the window is on). The picture
 keeps the PS2's 4:3 shape by default, with black bars at the sides of a
-wide screen; **Settings**, **Picture shape** can stretch it to 16:9. The
+wide screen; **Settings**, **Picture shape** widens it to a true 16:9 -
+the world rendering a wider view while the interface stretches. The
 mouse pointer is hidden. piney remembers the choice, and the
 window's size, for next time; **Settings**, **Fullscreen** sets it too. In
 the Steam Deck's Game Mode the game starts fullscreen. Escape still asks

@@ -452,7 +452,7 @@ pub const TABLE: [Setting; 76] = [
         Choice { picks: &[pick(0, "4:3"), pick(1, "16:9")], other: Other::AsFirst },
         I(0),
         "Picture shape",
-        "The shape the picture fills: the game's own 4:3, or stretched wide to 16:9.",
+        "The shape the picture fills: the game's own 4:3, or widened to 16:9 - the world rendering a wider view while the interface stretches.",
     )
     .flags(&[Flag::Words("--aspect-ratio", &[("4:3", I(0)), ("standard", I(0)), ("16:9", I(1)), ("wide", I(1))])])
     .live(),

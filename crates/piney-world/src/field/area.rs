@@ -1108,7 +1108,7 @@ impl crate::camera::Camera {
         let p = fw2lw(a.pos);
         let v = fw2lw(a.view);
         self.world_view = crate::camera::pos_target(p, v);
-        self.world_screen = piney_data::vu0::mul_matrix(&crate::camera::VIEW_SCREEN, &self.world_view);
+        self.world_screen = piney_data::vu0::mul_matrix(&crate::camera::view_screen(), &self.world_view);
     }
 }
 

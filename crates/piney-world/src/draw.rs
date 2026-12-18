@@ -272,7 +272,7 @@ pub fn go_shadows(lights: &crate::town::TownLights, world_screen: &[V4; 4]) -> p
     let (w, h) = (f32::from(piney_draw::SCREEN_WIDTH), f32::from(piney_draw::SCREEN_HEIGHT));
     let view = piney_desktop::shadow::ShadowView {
         world_screen: *world_screen,
-        view_screen: crate::camera::VIEW_SCREEN,
+        view_screen: crate::camera::view_screen(),
         near: 8.0f32.to_bits(),
         far: 1_048_576.0f32.to_bits(),
         clip: [ox, oy, ox + w, oy + h].map(f32::to_bits),
