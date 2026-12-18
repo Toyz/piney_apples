@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-662 entries: audio 53, battle 175, build 41, content 6, decomp 42, disc 6, engine 65, format 18, iop 3, render 141, save 30, script 66, test 293, tooling 75, ui 136, video 20, volumes 123, world 205. 203 entries still have open questions - [listed below](#still-open).
+663 entries: audio 53, battle 175, build 41, content 6, decomp 42, disc 6, engine 65, format 18, iop 3, render 142, save 30, script 66, test 293, tooling 75, ui 136, video 20, volumes 123, world 205. 204 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -674,9 +674,11 @@ The [reference](docs/README.md) says what is true now.
 | 660 | [A 16:9 picture shape, the 4:3 frame stretched wide by the presenter](worklog/0660-a-16-9-picture-shape-the-4-3-frame-stretched-wide-by-the.md) | 2026-12-11 | ui, test |
 | 664 | [True widescreen - the world renders wider, the frame stretch undoes it](worklog/0664-true-widescreen-the-world-renders-wider-the-frame-stretch.md) | 2026-12-19 | render |
 | 665 | [The picture shape's three ways - stretch kept beside the widescreen](worklog/0665-the-picture-shape-s-three-ways-stretch-kept-beside-the.md) | 2026-12-19 | ui |
+| 666 | [Widescreen is the world's - the desktop and the videos stretch whole](worklog/0666-widescreen-is-the-world-s-the-desktop-and-the-videos.md) | 2026-12-19 | render |
 
 ## Still open
 
+- [666. Widescreen is the world's - the desktop and the videos stretch whole](worklog/0666-widescreen-is-the-world-s-the-desktop-and-the-videos.md) - whether the sky and mountain layers cover the wider angles in the open fields, and whether any in-world event framing...
 - [665. The picture shape's three ways - stretch kept beside the widescreen](worklog/0665-the-picture-shape-s-three-ways-stretch-kept-beside-the.md) - nothing new - #664's question of how the wider view reads in play stands.
 - [664. True widescreen - the world renders wider, the frame stretch undoes it](worklog/0664-true-widescreen-the-world-renders-wider-the-frame-stretch.md) - how it looks in play - in particular whether the sky and mountain layers cover the wider angles in the open fields...
 - [658. Rule hooks: piney-rules, with Dungeons remember and Helba's mail rebuilt on them as the first bundled rules](worklog/0658-rule-hooks-piney-rules-with-dungeons-remember-and-helba-s.md) - No WASM or script host exists yet: the interface is shaped for one (plain views, JSON state, non-exhaustive enums), but...

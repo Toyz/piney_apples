@@ -160,7 +160,12 @@ pub fn view_screen(fov: u32, p: &Projection) -> M4 {
     let cz = ee::div(ee::add(ee::mul(neg(zmax), near), ee::mul(zmin, far)), depth);
     let scale = [[ax, 0, 0, 0], [0, ay, 0, 0], [0, 0, az, 0], [cx, cy, cz, ONE]];
     let distance = [[scrz, 0, 0, 0], [0, scrz, 0, 0], [0, 0, 0, ONE], [0, 0, ONE, 0]];
-    wide_x(&mul_matrix(&scale, &distance))
+    // Not wide_x'd: the desktop's layers and the streams mix this matrix
+    // with 2D screen-space layout, which only the world's own camera is
+    // free of - widening here breaks the desktop's pages against their
+    // backdrop and the movies against the frame. The world's matrix takes
+    // the scale in piney-world instead.
+    mul_matrix(&scale, &distance)
 }
 
 /// `world_screen` for `cam` through `p`: `SetView`'s `sceVu0MulMatrix` of
