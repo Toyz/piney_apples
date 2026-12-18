@@ -226,6 +226,12 @@ fn flags_override_the_file_for_the_run() {
     let run = file.with(&over);
     assert_eq!(run.display().render_scale, 3);
     assert_eq!(run.display().aspect_ratio, piney_gs::DISPLAY_ASPECT_16_9);
+    assert!(!run.display().widescreen, "16:9 the word is the stretch");
+    let (wide, _) = cli::take(["--aspect-ratio", "wide"].map(String::from)).unwrap();
+    assert_eq!(wide.get(Key::AspectRatio), Value::Int(2));
+    assert!(file.with(&wide).display().widescreen);
+    assert_eq!(file.with(&wide).display().aspect_ratio, piney_gs::DISPLAY_ASPECT_16_9);
+    assert!(!file.display().widescreen && file.display().aspect_ratio == piney_gs::DISPLAY_ASPECT_4_3);
     assert!(run.display().fullscreen);
     assert_eq!(run.display().hud_scale, 0.75);
     assert!(!run.display().vsync);
@@ -297,8 +303,10 @@ fn steps_and_shows() {
     assert_eq!(hud.step(Value::Float(0.75), false), Value::Float(0.7));
     let aspect = Key::AspectRatio.setting();
     assert_eq!(aspect.show(Value::Int(0)), "4:3");
-    assert_eq!(aspect.show(Value::Int(1)), "16:9");
+    assert_eq!(aspect.show(Value::Int(1)), "16:9 stretch");
+    assert_eq!(aspect.show(Value::Int(2)), "16:9 wide");
     assert_eq!(aspect.cycle(Value::Int(0)), Value::Int(1));
+    assert_eq!(aspect.cycle(Value::Int(1)), Value::Int(2));
     assert_eq!(Key::RenderScale.setting().show(Value::Int(3)), "3x");
     assert_eq!(Key::Vsync.setting().cycle(Value::Bool(true)), Value::Bool(false));
     let fps = Key::FpsCap.setting();

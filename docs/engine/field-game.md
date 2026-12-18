@@ -430,7 +430,7 @@ without it reads 0, the fixed rate.
   `sceVu0CameraMatrix(P, V - P, up)` inverted (x = NORM(yd x zd), z =
   NORM(zd), y = z x x); `ccView::SetView` makes `world_screen =
   view_screen * world_view` with the field's `view_screen` (fov 45, near
-  8, far 2^20, Z 1..2^28; scrz 0x441a827a, scy 0x44ffffff). The port's 16:9
+  8, far 2^20, Z 1..2^28; scrz 0x441a827a, scy 0x44ffffff). The port's 16:9 wide
   picture shape tightens the matrix's x scale by (4:3)/(16:9) before the
   multiply - the world renders a wider view into the same frame, the
   window's stretch undoing the squeeze - and every consumer of the matrix

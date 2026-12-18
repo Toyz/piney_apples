@@ -239,7 +239,7 @@ primitive coordinates; the frame buffer pixel is (X - 1792, Y - 1824)
 (XYOFFSET is (0x7000, 0x7200) in 12.4, no half-pixel offset). With fov 10,
 `scrz` = 2926.09: at z = 0, 100 world units a pixel.
 
-The port's 16:9 picture shape multiplies the x scale of the matrix this
+The port's 16:9 wide picture shape multiplies the x scale of the matrix this
 makes by (4:3)/(16:9) = 0.75 - smaller `scrz` is a wider horizontal view,
 and the window stretching the frame wide undoes the squeeze, so the world
 shows more to its sides at its own proportions; exactly 1.0 leaves the

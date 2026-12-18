@@ -449,12 +449,12 @@ pub const TABLE: [Setting; 76] = [
         Key::AspectRatio,
         "aspect_ratio",
         Section::Display,
-        Choice { picks: &[pick(0, "4:3"), pick(1, "16:9")], other: Other::AsFirst },
+        Choice { picks: &[pick(0, "4:3"), pick(1, "16:9 stretch"), pick(2, "16:9 wide")], other: Other::AsFirst },
         I(0),
         "Picture shape",
-        "The shape the picture fills: the game's own 4:3, or widened to 16:9 - the world rendering a wider view while the interface stretches.",
+        "The shape the picture fills: the game's own 4:3; 16:9 with the 4:3 picture stretched wide; or 16:9 widescreen, the world rendering a wider view while the interface stretches.",
     )
-    .flags(&[Flag::Words("--aspect-ratio", &[("4:3", I(0)), ("standard", I(0)), ("16:9", I(1)), ("wide", I(1))])])
+    .flags(&[Flag::Words("--aspect-ratio", &[("4:3", I(0)), ("standard", I(0)), ("16:9", I(1)), ("stretch", I(1)), ("stretched", I(1)), ("widescreen", I(2)), ("wide", I(2))])])
     .live(),
     Setting::new(
         Key::RenderScale,
