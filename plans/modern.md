@@ -124,8 +124,8 @@ game depends only on the cores; which backend runs is a setting.
 
 ## Built on defs and systems: achievements
 
-The maintainer's idea, 2026-10-30. Achievements are a def and a system
-like any other (plans/rust-cleanup.md, "Defs and systems"):
+The maintainer's idea, 2026-10-30; the full design is plans/achievements.md,
+built after this pass. Achievements are a def and a system like any other (plans/rust-cleanup.md, "Defs and systems"):
 
 ```rust
 pub struct AchievementDef {
