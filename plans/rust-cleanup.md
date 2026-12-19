@@ -282,7 +282,7 @@ Where the code does by hand, per kind, what a system should do once:
       clone plays on frame for frame as the original. The heap and the
       gate's `inviteSpc` build stay outside it, below and in the party
       work.)
-- [ ] **The game's heap.** Where `_ccMalloc` puts each object and what
+- [x] **The game's heap.** Where `_ccMalloc` puts each object and what
       a reused block still holds decide behaviour in places: Tarvos's
       phantom reads its target's address as its first view, Gorre's and
       `ccBoss08`'s `m_exit` read a word an earlier object left (a decoded
@@ -298,8 +298,10 @@ Where the code does by hand, per kind, what a system should do once:
       thread hand out blocks in turn as the disc's sectors arrive, so the
       layout follows the drive's timing too: in eemu, half the streamed
       reads a vblank late put 8,552 of 9,333 held blocks elsewhere, inputs
-      unchanged. No history of inputs names one layout. Waiting on the
-      maintainer's call.)
+      unchanged. No history of inputs names one layout. The maintainer's
+      call, 2026-12-19: keep one outcome, `HEAP_EXIT`, `BOSS08_HEAP_EXIT`
+      and `PARTY_VA` as one drive timing's; no shadow heap. The vf21 stays
+      as worklog 614 left it.)
 - [ ] **A placement (entry) system.** Who stands where for an event is
       decided in several places (`event/entry.rs`, the town's
       `place_entries`, `Combat::start_entries`' `EnterNpc`, the merchants'

@@ -33,8 +33,8 @@ use crate::sky::lattice::{Lattice, StripVertex};
 /// the word of stream 64's decoded mesh where the manager lands in the
 /// hole the cutscene leaves: 0x1882c in, for the save loaded after 900
 /// frames at the title (docs/engine/heap.md "Gorre's m_exit"). Where it
-/// lands moves with the play since power-on; the port has no game heap
-/// and keeps this history's word. Not 0: no blur.
+/// lands moves with the play and with the disc's timing (worklog 664);
+/// the port keeps this outcome's word. Not 0: no blur.
 pub const HEAP_EXIT: u32 = 0x0100_003f;
 
 /// Quarantine's `ccBoss08` (code 7, event 313): its first form writes
@@ -50,8 +50,9 @@ pub const BOSS08_HEAP_EXIT: u32 = 0;
 /// `ccParty.member[k]`: Kite's `ccPlayer`, BlackRose's and Balmung's
 /// `ccFellow`, for the save loaded after 900 frames at the title, town 4,
 /// the two invited (docs/engine/heap.md "Tarvos's phantom"). It moves with
-/// the play; the port keeps this history's. The phantom's first view reads
-/// its target's as a float (`piney_battle::chara::Env::party_va`).
+/// the play and the disc's timing; the port keeps this outcome's. The
+/// phantom's first view reads its target's as a float
+/// (`piney_battle::chara::Env::party_va`).
 pub const PARTY_VA: [u32; 3] = [0x00dd_1070, 0x0130_42f0, 0x0130_ae40];
 
 /// The effects' file.

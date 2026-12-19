@@ -100,7 +100,8 @@ in its turn when the request comes are not tied to the frame. So the
 heap after a load, and every word read from it unwritten, follows from
 the disc's timing as well as from the play, and no history of inputs
 names one layout. The tables below are each one drive timing's outcome
-(eemu's, every read at once).
+(eemu's, every read at once), and the port keeps one outcome for each
+read, with no heap of its own (the maintainer's call, 2026-12-19).
 
 ## Gorre's m_exit
 
