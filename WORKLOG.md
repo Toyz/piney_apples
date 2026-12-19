@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-664 entries: audio 53, battle 176, build 44, content 6, decomp 43, disc 6, engine 66, format 18, iop 3, render 140, save 30, script 66, test 292, tooling 76, ui 138, video 20, volumes 124, world 205. 204 entries still have open questions - [listed below](#still-open).
+665 entries: audio 53, battle 176, build 44, content 6, decomp 44, disc 6, engine 66, format 18, iop 3, render 140, save 30, script 67, test 292, tooling 76, ui 138, video 20, volumes 124, world 206. 205 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -676,9 +676,11 @@ The [reference](docs/README.md) says what is true now.
 | 662 | [The launcher's Rules page: every rule from its manifest, one stored form for all of them](worklog/0662-the-launcher-s-rules-page-every-rule-from-its-manifest-one.md) | 2026-12-19 | ui, build |
 | 663 | [The launcher fits small screens: the first size within the screen, a tighter column under 900 px](worklog/0663-the-launcher-fits-small-screens-the-first-size-within-the.md) | 2026-12-19 | ui, build |
 | 664 | [The game's heap follows the disc's timing, not only the play: the heap-model lift cannot be the game's for any history](worklog/0664-the-game-s-heap-follows-the-disc-s-timing-not-only-the-play.md) | 2026-12-19 | engine, decomp, tooling |
+| 665 | [ccEntryEventMng frees the entries it walks: a stream's reload counts only what was entered since](worklog/0665-ccentryeventmng-frees-the-entries-it-walks-a-stream-s.md) | 2026-12-19 | script, world, decomp |
 
 ## Still open
 
+- [665. ccEntryEventMng frees the entries it walks: a stream's reload counts only what was entered since](worklog/0665-ccentryeventmng-frees-the-entries-it-walks-a-stream-s.md) - which event, if any, plays a stream in play in the same area after set-up entries, where the port's old reload...
 - [664. The game's heap follows the disc's timing, not only the play: the heap-model lift cannot be the game's for any history](worklog/0664-the-game-s-heap-follows-the-disc-s-timing-not-only-the-play.md) - which way the maintainer takes the heap lift: keep the one-history words (HEAP_EXIT, BOSS08_HEAP_EXIT, PARTY_VA) as one...
 - [663. The launcher fits small screens: the first size within the screen, a tighter column under 900 px](worklog/0663-the-launcher-fits-small-screens-the-first-size-within-the.md) - whether the reported Steam Deck overflow was Desktop Mode (the first-frame fit) or Game Mode (gamescope, fullscreen...
 - [662. The launcher's Rules page: every rule from its manifest, one stored form for all of them](worklog/0662-the-launcher-s-rules-page-every-rule-from-its-manifest-one.md) - whether the Rules page needs a mods section of its own once rules load from files (plans/event-language.md), or the...

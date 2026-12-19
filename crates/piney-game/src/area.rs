@@ -778,6 +778,7 @@ impl AreaMode {
                         self.st.log(format!("entry {} {} {} {}", e[0], e[1], e[2], e[3]));
                     }
                     self.world.set_spc_entries(spc);
+                    vm.mng.entered();
                     self.world.set_loading(false);
                     self.setup = Setup::Start;
                 }

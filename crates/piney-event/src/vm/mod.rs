@@ -289,6 +289,25 @@ impl EventMng {
         self.regist_npc_num
     }
 
+    /// What `ccEntryEventMng` (INF main 0x001b62e0, once as
+    /// `ccThEntryCtrl` starts) leaves of the lists it walks: every entry
+    /// not free marked free (0x001b6980), whatever its type made; an
+    /// `entry_mc` only when its type is 0 or 1 (0x001b6c04), the portals it
+    /// makes. A later `ccRegisterEventMng` (a stream's file list reloaded)
+    /// counts only what was entered since.
+    pub fn entered(&mut self) {
+        for e in &mut self.entries {
+            if e[0] != -1 {
+                e[0] = -1;
+            }
+        }
+        for e in &mut self.entries_mc {
+            if matches!(e[0], 0 | 1) {
+                e[0] = -1;
+            }
+        }
+    }
+
     /// `ccEvent::AddOperate(num, except, sf)`.
     pub fn add_operate(&mut self, num: i32, except: i32, sf: bool) {
         let (lo, hi) = if sf { (19, 29) } else { (0, 18) };
@@ -989,6 +1008,26 @@ impl Vm {
 #[cfg(test)]
 mod tests {
     use super::{is_town_npc, story_stages};
+
+    /// `ccEntryEventMng` frees every entry it walks and the portals it
+    /// makes, so a reload's count finds the town NPCs entered since.
+    #[test]
+    fn entered_entries_are_free_for_the_reload() {
+        let mut m = super::EventMng::default();
+        m.entries[0] = [3, 120, 2, 0];
+        m.entries[1] = [5, 140, 0, 0];
+        m.entries[2] = [9, 1, 2, 3];
+        m.entries_mc[0] = [1, 4, 0, 0];
+        m.entries_mc[1] = [2, 4, 0, 0];
+        m.entered();
+        assert!(m.entries[..3].iter().all(|e| e[0] == -1));
+        assert_eq!(m.entries[0][1..], [120, 2, 0]);
+        assert_eq!(m.entries_mc[0][0], -1);
+        assert_eq!(m.entries_mc[1][0], 2);
+        assert_eq!(m.register_npcs(), 0);
+        m.entries[3] = [4, 29, 1, 0];
+        assert_eq!(m.register_npcs(), 1);
+    }
 
     /// `sllv` shifts by the type's low five bits alone.
     #[test]
