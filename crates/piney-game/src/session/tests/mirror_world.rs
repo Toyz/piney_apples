@@ -354,7 +354,7 @@ fn gate_to_66(s: &mut Session, tables: &piney_data::area::AreaTables) -> (piney_
     use piney_world::systems::clouds::Clouds;
     use piney_world::systems::scrolls::Scrolls;
     let code = piney_data::area::story_area_code(tables, 66, false).unwrap();
-    s.go(Pending::Words([code.a, code.b, code.c]));
+    s.change_request(SceneTo::Words([code.a, code.b, code.c]));
     let mut pad = Pad::default();
     for _ in 0..400 {
         pad.read(&still());
@@ -483,7 +483,7 @@ fn the_holy_grounds_scroll_carries_across_visits() {
         for _ in 0..200 {
             step(s);
         }
-        s.go(Pending::Words([code.a, code.b, code.c]));
+        s.change_request(SceneTo::Words([code.a, code.b, code.c]));
         let mut first = None;
         for _ in 0..700 {
             step(s);

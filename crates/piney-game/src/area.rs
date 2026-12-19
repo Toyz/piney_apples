@@ -31,7 +31,7 @@ use piney_world::{Phase, Request as GameRequest};
 
 use crate::ev_host::{self, EvHost, EvStream, HostWorld};
 use crate::field_host::{FieldState, MENU_LAYER, STATUS_WORLD};
-use crate::mode::{Event, Mode};
+use crate::mode::{Event, Mode, SceneTo};
 use crate::world::Setup;
 
 mod ride;
@@ -71,9 +71,9 @@ pub struct AreaMode {
     setup: Setup,
     frames: u64,
     events: Vec<Event>,
-    /// Where a change of scene was asked to go (raised once; the title
-    /// shows it).
-    leaving: Option<String>,
+    /// Where a change of scene was asked to go ([`AreaMode::change_request`],
+    /// taken once; the title shows it).
+    leaving: Option<SceneTo>,
     /// The last menu the port closed at once (unported).
     unported: Option<i16>,
     /// `ccGame.areaLevel`, which the Chaos Gate's keyword screen writes.
@@ -684,12 +684,11 @@ impl AreaMode {
         s.operate_set = vm.operate_set();
         self.world.set_event_targets(&vm.mng.targets);
         self.events.append(&mut self.st.events);
-        if self.st.change.is_some() {
-            // ChangeRequest(6, 7): the task asleep inside the instruction,
-            // every task with it.
-            vm.disable();
-            self.setup = Setup::Left;
-            self.world.set_asleep(true);
+        // The scripts' `scene`: the task asleep inside the instruction.
+        if let Some(c) = self.st.change.clone() {
+            if let Some(e) = self.change_request(SceneTo::Story(c)) {
+                self.events.push(e);
+            }
             return;
         }
         match self.setup {
@@ -1058,13 +1057,36 @@ impl AreaMode {
         self.world.gate_out();
     }
 
-    /// `ccGame::ChangeArea(area, n)` as a menu makes it (the console's
-    /// `town`): the world's change of scene, whose `ChangeRequest` disables
-    /// the event task and puts the tasks to sleep as any other does.
+    /// `ccGame::ChangeArea(area, n)` as a menu makes it (Gate Out, the
+    /// console's `town`): the world's change of scene, whose
+    /// `ChangeRequest` is [`AreaMode::change_request`]. Asked again while
+    /// leaving, the first change goes on.
     pub fn change_area(&mut self, area: i32, n: i32) {
         if self.leaving.is_none() {
             self.world.change_area(area, n);
         }
+    }
+
+    /// `ccGame::ChangeRequest(6, 7)` (INF main 0x001671e0) in the area,
+    /// whoever asked ([`SceneTo`]): `ccDisableThEvent`, the event task idle
+    /// until the next set-up's `ccEnableThEvent(0)`; then
+    /// `ccSleepNoSleepThread(1, 1)`, every task but the event's asleep (a
+    /// door's `DUNGEON::Draw` would map the new floor from the old place).
+    /// The ride's task goes with the scene (`ccThPuccigusoDelete`). The
+    /// event for the session, once: a later change is dropped.
+    fn change_request(&mut self, to: SceneTo) -> Option<Event> {
+        if self.leaving.is_some() {
+            return None;
+        }
+        self.leaving = Some(to.clone());
+        self.ride_leave();
+        if let Some(vm) = &mut self.vm {
+            vm.disable();
+            self.setup = Setup::Left;
+        }
+        self.asleep = true;
+        self.world.set_asleep(true);
+        Some(Event::ChangeScene(to))
     }
 
     fn talk(&mut self, t: TalkRequest) {
@@ -1508,14 +1530,13 @@ impl AreaMode {
             // Gate Out's ChangeArea(0, town) (menu 10, after its
             // DeleteNoPartyMember, which has no one to let go here yet),
             // or any other the menus make; once.
-            R::ChangeArea { area, n } if self.leaving.is_none() => self.world.change_area(area, n),
+            R::ChangeArea { area, n } => self.change_area(area, n),
             // TransFieldMenu (86): WORLD_MAN::GoField, from a dungeon to
-            // its field.
+            // its field; asked again while leaving, the first goes on.
             R::GoField if self.leaving.is_none() => {
                 self.world.go_field();
             }
-            // Asked again while leaving: the first change goes on.
-            R::ChangeArea { .. } | R::GoField => {}
+            R::GoField => {}
             // Log Out (4, 7) and OPTION's Title Screen (1, 7):
             // ccGame::ChangeRequest, for the session.
             R::ChangeMode { num, sf } => self.events.push(Event::ChangeMode { num, sf }),
@@ -1670,15 +1691,12 @@ impl AreaMode {
                     vm.mng.area_code_set = words;
                 }
             }
-            // The gate's SetGenerateCode: ChangeRequest's ccDisableThEvent,
-            // then the session's change of scene to the words' area.
+            // The gate's SetGenerateCode: its ChangeArea's ChangeRequest;
+            // the session makes the words' area.
             R::GoToArea(words) => {
-                let [a, b, c] = words;
-                self.leaving = Some(format!("to the area of words {a} {b} {c}"));
-                if let Some(vm) = &mut self.vm {
-                    vm.disable();
+                if let Some(e) = self.change_request(SceneTo::Words(words)) {
+                    self.events.push(e);
                 }
-                self.events.push(Event::GoToArea(words));
             }
             // GtHackMenu's OK: gtHackFlag (ccSetGtHack, main 0x001b7840) and
             // ccGame.setupMode 1, for the next scene's set-up.
@@ -2175,28 +2193,8 @@ impl Mode for AreaMode {
                     | GameRequest::Transfer
                     | GameRequest::WarpTransfer,
                 ) => {}
-                // ChangeScene's ChangeRequest(6, 7) (main 0x001671e0) calls
-                // ccDisableThEvent whoever asked: the event task idles from
-                // its next frame (phase -1) until the next set-up's
-                // ccEnableThEvent(0). Then the session fades this scene out
-                // and sets the next one up.
-                Request::ChangeScene => {
-                    if self.leaving.is_none() {
-                        self.leaving = Some(format!("ChangeScene({}, {})", scene.area, scene.town));
-                        // ccThPuccigusoDelete: a dungeon's way in ridden into.
-                        self.ride_leave();
-                        if let Some(vm) = &mut self.vm {
-                            vm.disable();
-                        }
-                        // ccSleepNoSleepThread(1, 1): every task but the
-                        // event's sleeps from here (a door's or the stairs'
-                        // DUNGEON::Draw would otherwise map the new floor
-                        // from where Kite stood on the old).
-                        self.asleep = true;
-                        self.world.set_asleep(true);
-                        out.push(Event::ChangeScene(scene));
-                    }
-                }
+                // The world's ChangeArea or ChangeScene: its ChangeRequest.
+                Request::ChangeScene => out.extend(self.change_request(SceneTo::Made(scene))),
             }
         }
         out.append(&mut self.events);

@@ -22,7 +22,7 @@ use piney_world::{Arrival, World};
 
 use crate::area::AreaMode;
 use crate::desktop::{self, DesktopMode};
-use crate::mode::{Event, Mode};
+use crate::mode::{Event, Mode, SceneTo};
 use crate::stream::StreamPlayer;
 use crate::toppage::TopPageMode;
 use piney_data::store::Table;
@@ -91,7 +91,7 @@ pub struct Session {
     leaving: Option<u32>,
     /// A change asked by a mode that does not hold the scene, made on it
     /// when that mode leaves (with its save).
-    pending: Option<Pending>,
+    pending: Option<SceneTo>,
     /// The last change refused (a town not ported), not to repeat it.
     refused: Option<piney_data::area::Go>,
     /// The picture on screen: the last frame of The World the layers
@@ -193,14 +193,23 @@ pub(crate) fn log_in(iso: &std::path::Path, carry: &mut Carry, frames: u32) {
 /// longer).
 const NEW_GAME_FRAMES: u32 = 3;
 
-/// A change of scene the session makes itself.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-enum Pending {
-    /// `WORLD_MAN::SetGenerateCode(a, b, c)`.
-    Words([i32; 3]),
-    /// The event scripts' `scene` (`ccGame::ChangeScene`), after the
-    /// `area` that made its story area.
-    Story(crate::field_host::SceneChange),
+/// What a mode asked of the session with `ccGame::ChangeRequest` (INF
+/// main 0x001671e0): every change goes through
+/// [`Session::change_request`].
+#[derive(Clone, Debug, PartialEq)]
+enum Change {
+    /// `ChangeRequest(num)`: another mode, set up at once (from the title
+    /// after `DESKTOP.PRG`'s load).
+    Mode(i32),
+    /// Mode 6's own `ChangeRequest(6, 7)`: The World's next scene, set up
+    /// once the fade out over this one is drawn.
+    Scene(SceneTo),
+}
+
+impl From<SceneTo> for Change {
+    fn from(to: SceneTo) -> Self {
+        Change::Scene(to)
+    }
 }
 
 /// Frames between the title's `ChangeRequest` and the desktop's setup:
@@ -539,7 +548,7 @@ impl Session {
             }
         };
         match self.pending.take() {
-            Some(Pending::Words(words)) => {
+            Some(SceneTo::Words(words)) => {
                 let server = self.carry.scene.server;
                 match crate::area::set_generate_code(&self.iso, words, server, &state.save) {
                     Ok((wm, go)) => {
@@ -550,8 +559,9 @@ impl Session {
                     Err(e) => tracing::warn!("{e}"),
                 }
             }
-            Some(Pending::Story(c)) => self.story_scene(&c, &mut state),
-            None => {}
+            Some(SceneTo::Story(c)) => self.story_scene(&c, &mut state),
+            // The scene holds the change it made.
+            Some(SceneTo::Made(_)) | None => {}
         }
         self.stage = self.world_stage(state, vm, true)?;
         if let Stage::Area(a) = &mut self.stage {
@@ -830,7 +840,7 @@ impl Session {
     }
 
     /// The console's `gate A B C`: the Chaos Gate's own warp
-    /// (`WORLD_MAN::SetGenerateCode`, [`Pending::Words`]) to the area the
+    /// (`WORLD_MAN::SetGenerateCode`, [`SceneTo::Words`]) to the area the
     /// three keywords make on the server the party is on, from anywhere in
     /// The World. A keyword may be two words; ids are taken too.
     fn gate(&mut self, text: &str) -> String {
@@ -844,7 +854,7 @@ impl Session {
         };
         let on = server.map_or_else(String::new, |s| format!(" on the {}", codex.server_name(s)));
         let said = format!("to {}{on}", codex.address(words));
-        self.go(Pending::Words(words));
+        self.change_request(SceneTo::Words(words));
         said
     }
 
@@ -954,35 +964,46 @@ impl Session {
         }
     }
 
-    /// Start the fade out of a change of scene the session makes.
-    fn go(&mut self, p: Pending) {
+    /// `ccGame::ChangeRequest` as the session takes it, the one way every
+    /// change goes: its `gameInterrupt`; then another mode set up
+    /// ([`Session::change_mode`]), or `ccSetupGameCtrl`'s fade out drawn
+    /// over the scene (a replaced one's `ccSoundFadeOut`, MUT main
+    /// 0x00168bb4) before the next is set up ([`Session::change_scene`]).
+    /// A change of scene asked during one is dropped, as is a story scene
+    /// in a Root Town the port does not have.
+    fn change_request(&mut self, c: impl Into<Change>) {
+        let to = match c.into() {
+            Change::Mode(num) => {
+                self.events.push(Event::GameInterrupt);
+                if matches!(self.stage, Stage::Title(_)) && num == request::DESKTOP {
+                    self.loading = Some((num, LOAD_FRAMES));
+                } else if let Err(e) = self.change_mode(num) {
+                    tracing::warn!("{e}");
+                }
+                return;
+            }
+            Change::Scene(to) => to,
+        };
         if self.leaving.is_some() {
             return;
         }
-        let go = match &p {
-            Pending::Story(c) => Some(piney_data::area::Go::ChangeScene(c.scene.map(i32::from))),
-            Pending::Words(_) => None,
-        };
-        if let Some(go) = go
-            && !Self::ported(go)
-        {
-            if self.refused != Some(go) {
-                tracing::warn!("{go:?}: not a Root Town the port has");
-                self.refused = Some(go);
+        let replaced = match &to {
+            SceneTo::Made(scene) => scene.changed(),
+            // A gate's words always take a town's party out to a new area.
+            SceneTo::Words(_) => true,
+            SceneTo::Story(c) => {
+                let go = piney_data::area::Go::ChangeScene(c.scene.map(i32::from));
+                if !Self::ported(go) {
+                    if self.refused != Some(go) {
+                        tracing::warn!("{go:?}: not a Root Town the port has");
+                        self.refused = Some(go);
+                    }
+                    return;
+                }
+                self.scene().replaced_by(go)
             }
-            return;
-        }
-        // A gate's words always take a town's party out to a new area.
-        let replaced = go.is_none_or(|go| self.scene().replaced_by(go));
-        self.pending = Some(p);
-        self.leave(replaced);
-    }
-
-    /// `ChangeRequest`'s `gameInterrupt`, then `ccSetupGameCtrl`'s fade out
-    /// (the session draws it over the old scene), which a new scene starts
-    /// with `ccSoundFadeOut` (MUT main 0x00168bb4); its `ccAllSoundOff`
-    /// comes with the next scene's set-up.
-    fn leave(&mut self, replaced: bool) {
+        };
+        self.pending = Some(to);
         self.leaving = Some(0);
         self.events.push(Event::GameInterrupt);
         if replaced {
@@ -990,9 +1011,8 @@ impl Session {
         }
     }
 
-    /// What The World's modes ask of the session: a change of scene (its
-    /// fade out starts over the old scene; `ChangeRequest` interrupts the
-    /// sound), `WORLD_MAN`'s area; the rest goes on.
+    /// What The World's modes ask of the session: a change of scene, the
+    /// mode a menu asks for; the rest goes on.
     fn world_events(&mut self, events: Vec<Event>) -> Option<i32> {
         let mut change = None;
         for e in events {
@@ -1000,13 +1020,9 @@ impl Session {
                 self.load_started = true;
             }
             match e {
-                Event::ChangeScene(scene) => {
-                    if self.leaving.is_none() {
-                        self.leave(scene.changed());
-                    }
-                }
-                Event::GoToArea(words) => self.go(Pending::Words(words)),
-                // ChangeScene's ChangeRequest(6, 7): the session's own change.
+                Event::ChangeScene(to) => self.change_request(to),
+                // The scripts' `scene` asks ChangeRequest(6, 7) as well: the
+                // area's ChangeScene above.
                 Event::ChangeMode { num: 6, .. } => {}
                 // Log Out (4) and OPTION's Title Screen (1).
                 Event::ChangeMode { num, .. } => change = Some(num),
@@ -1146,22 +1162,86 @@ impl Session {
         self.pause_font.as_ref()
     }
 
-    /// Go where `ChangeRequest(num)` asks.
-    fn change(&mut self, num: i32) -> Result<(), String> {
-        // `ccSystem`'s frame rate, which the next setup starts with.
-        let rate = Mode::frame_rate(self);
-        // The mode's own set-up loads its lists: none of The World's stays.
-        self.carry.resident.files.clear();
-        let stage = std::mem::replace(&mut self.stage, Stage::Gone);
-        let from_title = matches!(stage, Stage::Title(_));
-        self.stage = match (num, stage) {
-            (request::DESKTOP, Stage::Title(t)) => {
+    /// Whether the port goes from the stage to mode `num`.
+    fn goes_to(&self, num: i32) -> bool {
+        use request::*;
+        match (num, &self.stage) {
+            (RESET | TITLE, _) => true,
+            (DESKTOP, Stage::Title(_) | Stage::Desktop(_) | Stage::TopPage(_) | Stage::Area(_)) => true,
+            (TOPPAGE, Stage::Desktop(_) | Stage::Area(_)) => true,
+            (NEW_GAME | GAME_CTRL, Stage::TopPage(_)) => true,
+            // The scripts' `scene` from the desktop.
+            (NEW_GAME | GAME_CTRL, Stage::Desktop(d)) => d.scene_change().is_some(),
+            _ => false,
+        }
+    }
+
+    /// The stage left for mode `num`: the save and the event task it hands
+    /// on, and what else the next mode reads of it.
+    fn leave_stage(&mut self, stage: Stage, num: i32) -> Option<Left> {
+        let left = |(state, vm)| Left { state, vm, scene: None, card_position: None };
+        Some(match stage {
+            Stage::Title(t) => {
                 let Title { demo, mut state, vm, .. } = *t;
                 // The title writes into its own copy of the save: New
                 // Game's, or the one Load read from the card; and the
                 // rules' states with it (a load's sidecar).
                 state.save = demo.save().clone();
                 state.rules = demo.rules().clone();
+                // One `ccSaveSys` from boot: the Data screen starts where
+                // the title's Load left it.
+                Left { card_position: Some(demo.card_position()), ..left((state, vm)) }
+            }
+            Stage::Desktop(d) => {
+                let scene = d.scene_change().cloned();
+                Left { scene, ..left(d.leave()) }
+            }
+            Stage::TopPage(t) => left(t.leave()),
+            Stage::Area(a) => left(self.leave_for_mode(*a, num)),
+            Stage::Gone => return None,
+        })
+    }
+
+    /// Mode `num` set up, as `ChangeRequest(num)` asked: the stage left
+    /// ([`Session::leave_stage`]), the next one entered on what it handed
+    /// on.
+    fn change_mode(&mut self, num: i32) -> Result<(), String> {
+        use request::*;
+        if !self.goes_to(num) {
+            tracing::warn!("mode {num} is not ported");
+            return Ok(());
+        }
+        // `ccSystem`'s frame rate, which the next setup starts with.
+        let rate = Mode::frame_rate(self);
+        // The mode's own set-up loads its lists: none of The World's stays.
+        self.carry.resident.files.clear();
+        let stage = std::mem::replace(&mut self.stage, Stage::Gone);
+        let from_title = matches!(stage, Stage::Title(_));
+        let left = self.leave_stage(stage, num);
+        self.stage = match (num, left) {
+            (RESET | TITLE, held) => {
+                // ccGame::Init (main 0x00167180) clears pauseFlag.
+                self.pause_flag = false;
+                // The soft reset is the mother task's (no new boot): the
+                // C library's rand() runs on, and what else memory holds.
+                self.carry.soft_reset();
+                let mut stage = self.boot_title(false)?;
+                self.title_sound();
+                if let Stage::Title(t) = &mut stage {
+                    if let Some(h) = &held {
+                        t.state.carry_memory(&h.state);
+                    }
+                    self.events.push(crate::mode::display_offset(&t.state.save));
+                }
+                stage
+            }
+            (_, None) => return Err(format!("mode {num} from no stage")),
+            // Log Out: The World's ChangeRequest(4, 7), back to its top
+            // page; the field or dungeon is left behind.
+            (TOPPAGE, Some(Left { state, vm, .. })) => {
+                Stage::TopPage(Box::new(TopPageMode::enter(&self.iso.clone(), self.archive.clone(), state, vm)?))
+            }
+            (DESKTOP, Some(Left { state, vm, card_position: Some(position), .. })) => {
                 let mut d = DesktopMode::enter(
                     self.iso.clone(),
                     self.archive.clone(),
@@ -1170,75 +1250,27 @@ impl Session {
                     self.card.clone(),
                     self.name_entry,
                 )?;
-                // One `ccSaveSys` from boot: the Data screen starts where the
-                // title's Load left it.
-                self.card_position = demo.card_position();
-                d.set_card_position(self.card_position);
+                self.card_position = position;
+                d.set_card_position(position);
                 self.desktop_run = true;
                 Stage::Desktop(Box::new(d))
             }
-            (request::RESET | request::TITLE, old) => {
-                // ccGame::Init (main 0x00167180) clears pauseFlag.
-                self.pause_flag = false;
-                // The soft reset is the mother task's (no new boot): the
-                // C library's rand() runs on, and what else memory holds.
-                let held = match old {
-                    Stage::Title(t) => Some(t.state.clone()),
-                    Stage::Desktop(d) => Some(d.leave().0),
-                    Stage::TopPage(t) => Some(t.leave().0),
-                    Stage::Area(a) => Some(self.leave_for_mode(*a, num).0),
-                    Stage::Gone => None,
-                };
-                self.carry.soft_reset();
-                let mut stage = self.boot_title(false)?;
-                self.title_sound();
-                if let Stage::Title(t) = &mut stage {
-                    if let Some(h) = &held {
-                        t.state.carry_memory(h);
-                    }
-                    self.events.push(crate::mode::display_offset(&t.state.save));
-                }
-                stage
-            }
-            (request::TOPPAGE, Stage::Desktop(d)) => {
-                let (state, vm) = d.leave();
-                Stage::TopPage(Box::new(TopPageMode::enter(&self.iso.clone(), self.archive.clone(), state, vm)?))
-            }
-            // Log Out: The World's ChangeRequest(4, 7), back to its top
-            // page; the field or dungeon is left behind.
-            (request::TOPPAGE, Stage::Area(a)) => {
-                let (state, vm) = self.leave_for_mode(*a, num);
-                Stage::TopPage(Box::new(TopPageMode::enter(&self.iso.clone(), self.archive.clone(), state, vm)?))
-            }
-            (request::DESKTOP, Stage::TopPage(t)) => {
-                let (state, vm) = t.leave();
-                self.enter_desktop(state, vm, rate)?
-            }
-            // The event scripts' `mode 3` from The World (event 4 +0x02a2,
-            // from the dungeon) and from the desktop's own setup (+0x02d8,
-            // which sets the desktop up again on the same event task).
-            (request::DESKTOP, Stage::Area(a)) => {
-                let (state, vm) = self.leave_for_mode(*a, num);
-                self.enter_desktop(state, vm, rate)?
-            }
-            (request::DESKTOP, Stage::Desktop(d)) => {
-                let (state, vm) = d.leave();
-                self.enter_desktop(state, vm, rate)?
-            }
+            // From the board; the event scripts' `mode 3` from The World
+            // (event 4 +0x02a2, from the dungeon) and from the desktop's
+            // own setup (+0x02d8, which sets the desktop up again on the
+            // same event task).
+            (DESKTOP, Some(Left { state, vm, .. })) => self.enter_desktop(state, vm, rate)?,
             // The scripts' `scene` from the desktop (event 314's field 126
             // after its `mode 5`): ccSetupGameCtrl for that scene, on the
             // WORLD_MAN and party the last area left.
-            (request::NEW_GAME | request::GAME_CTRL, Stage::Desktop(d)) if d.scene_change().is_some() => {
-                let c = d.scene_change().cloned().expect("a scene change");
-                let (mut state, vm) = d.leave();
+            (NEW_GAME | GAME_CTRL, Some(Left { mut state, vm, scene: Some(c), .. })) => {
                 self.story_scene(&c, &mut state);
                 self.area = Some((self.carry.scene.area, self.carry.scene.town));
                 self.world_stage(state, vm, false)?
             }
-            (request::NEW_GAME | request::GAME_CTRL, Stage::TopPage(t)) => {
-                // Log in: `ccSetupNewGame` (GCMN.PRG), then `ccSetupGameCtrl`
-                // in the area `ChangeArea` left (area 0, a Root Town).
-                let (state, vm) = t.leave();
+            // Log in: `ccSetupNewGame` (GCMN.PRG), then `ccSetupGameCtrl`
+            // in the area `ChangeArea` left (area 0, a Root Town).
+            (NEW_GAME | GAME_CTRL, Some(Left { state, vm, .. })) => {
                 self.carry.state = state;
                 log_in(&self.iso, &mut self.carry, self.sys_frames);
                 let state = self.carry.lend_state();
@@ -1258,18 +1290,25 @@ impl Session {
                     }
                 }
             }
-            (num, stage) => {
-                tracing::warn!("mode {num} is not ported");
-                stage
-            }
+            (_, Some(_)) => return Err(format!("mode {num} is not ported")),
         };
         // Not the game's: the rules hear of the desktop set up.
-        if let (request::DESKTOP, Stage::Desktop(d)) = (num, &mut self.stage) {
+        if let (DESKTOP, Stage::Desktop(d)) = (num, &mut self.stage) {
             let entered = piney_rules::hook::DesktopEntered { first: from_title };
             d.tell_rules(self.volume, &piney_rules::Hook::DesktopEntered(entered));
         }
         Ok(())
     }
+}
+
+/// A stage left for another mode ([`Session::leave_stage`]).
+struct Left {
+    state: SaveState,
+    vm: Option<Vm>,
+    /// The scripts' `scene` on the desktop, which The World follows.
+    scene: Option<crate::field_host::SceneChange>,
+    /// The title's `ccSaveSys`, for the desktop's Data screen.
+    card_position: Option<(i32, i32)>,
 }
 
 impl Session {
@@ -1331,7 +1370,7 @@ impl Session {
                 return Frame::new();
             }
             self.loading = None;
-            if let Err(e) = self.change(num) {
+            if let Err(e) = self.change_mode(num) {
                 tracing::warn!("{e}");
             }
         }
@@ -1440,11 +1479,7 @@ impl Session {
                     a.heal_party();
                 }
                 let events = a.take_events();
-                let story = a.scene_change().cloned();
                 change = self.world_events(events);
-                if let Some(c) = story {
-                    self.go(Pending::Story(c));
-                }
                 frame
             }
             Stage::TopPage(t) => {
@@ -1470,13 +1505,7 @@ impl Session {
         }
         self.add_play_time();
         if let Some(num) = change {
-            // `ChangeRequest` interrupts the sound (`gameInterrupt`).
-            self.events.push(Event::GameInterrupt);
-            if matches!(self.stage, Stage::Title(_)) && num == request::DESKTOP {
-                self.loading = Some((num, LOAD_FRAMES));
-            } else if let Err(e) = self.change(num) {
-                tracing::warn!("{e}");
-            }
+            self.change_request(Change::Mode(num));
         }
         // `ccSetupGameCtrl`'s fade out over the scene that asked for the
         // change, its tasks still running under it; then the next scene.
@@ -1549,7 +1578,7 @@ pub struct SessionState {
     card_position: (i32, i32),
     carry: Carry,
     leaving: Option<u32>,
-    pending: Option<Pending>,
+    pending: Option<SceneTo>,
     refused: Option<piney_data::area::Go>,
     shown: Option<Frame>,
     load_disp: Option<crate::loaddisp::LoadDisp>,
@@ -1583,7 +1612,7 @@ pub struct SessionView<'a> {
     card_position: (i32, i32),
     carry: &'a Carry,
     leaving: Option<u32>,
-    pending: &'a Option<Pending>,
+    pending: &'a Option<SceneTo>,
     refused: Option<piney_data::area::Go>,
     shown: &'a Option<Frame>,
     load_disp: &'a Option<crate::loaddisp::LoadDisp>,
@@ -8891,7 +8920,7 @@ mod tests {
         assert_eq!(Mode::frame_rate(&s), 2);
         // Block 8's `mode 3`, as the area's host hands it on.
         assert_eq!(s.world_events(vec![Event::ChangeMode { num: 3, sf: 7 }]), Some(3));
-        s.change(request::DESKTOP).unwrap();
+        s.change_mode(request::DESKTOP).unwrap();
         assert!(matches!(&s.stage, Stage::Desktop(d) if !d.playing()), "{}", Mode::title(&s));
         let stream_of = |s: &Session| {
             let t = Mode::title(s);
@@ -8958,7 +8987,7 @@ mod tests {
         run(&mut s, &mut pad, 0..1, &[]);
         let t = std::time::Instant::now();
         s.world_events(vec![Event::ChangeMode { num: 3, sf: 7 }]);
-        s.change(request::DESKTOP).unwrap();
+        s.change_mode(request::DESKTOP).unwrap();
         println!("to the desktop: {:.1} ms", t.elapsed().as_secs_f64() * 1e3);
         let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
         // The sound as the window runs it: the events handed on, a frame of
@@ -9040,7 +9069,7 @@ mod tests {
         let mut pad = Pad::default();
         run(&mut s, &mut pad, 0..30, &[]);
         assert!(matches!(s.stage, Stage::Area(ref t) if t.in_town()), "{}", Mode::title(&s));
-        s.change(request::DESKTOP).unwrap();
+        s.change_mode(request::DESKTOP).unwrap();
         assert_eq!(Mode::frame_rate(&s), 2);
         settle(&mut s, &mut pad);
         assert_eq!(Mode::frame_rate(&s), 1);
@@ -9338,7 +9367,7 @@ mod area15 {
         let mut s = start(&iso, &archive, None);
         hold(&mut s, 128, 128, 200, |s| matches!(&s.stage, Stage::Area(t) if t.in_town()));
         wait(&mut s, 100);
-        s.go(Pending::Words([code.a, code.b, code.c]));
+        s.change_request(SceneTo::Words([code.a, code.b, code.c]));
         hold(&mut s, 128, 128, 400, |s| playing(s).is_some());
         let w = playing(&s).unwrap();
         assert_eq!((w.scene().area, w.scene().field), (1, 15));
@@ -9388,7 +9417,7 @@ mod area15 {
         s.dvd = Some(crate::dvd::Dvd { rate: 3.0 * 1_385_000.0, seek: 0.12 });
         hold(&mut s, 128, 128, 200, |s| matches!(&s.stage, Stage::Area(t) if t.in_town()));
         wait(&mut s, 100);
-        s.go(Pending::Words([code.a, code.b, code.c]));
+        s.change_request(SceneTo::Words([code.a, code.b, code.c]));
         hold(&mut s, 128, 128, 400, |s| s.hold > 0);
         let (blanks, rate) = (s.hold, Mode::frame_rate(&s));
         assert_eq!(rate, 2, "the field's frame rate");
@@ -9585,7 +9614,7 @@ mod area15 {
         let mut s = start(&iso, &archive, None);
         hold(&mut s, 128, 128, 200, |s| matches!(&s.stage, Stage::Area(t) if t.in_town()));
         wait(&mut s, 100);
-        s.go(Pending::Words([131, 13, 26]));
+        s.change_request(SceneTo::Words([131, 13, 26]));
         hold(&mut s, 128, 128, 400, |s| playing(s).is_some());
         let w = playing(&s).unwrap();
         assert!(w.world_man().time_sym());
@@ -9634,7 +9663,7 @@ mod area15 {
             s.step(&pad);
             s.take_events();
         }
-        s.go(Pending::Words([code.a, code.b, code.c]));
+        s.change_request(SceneTo::Words([code.a, code.b, code.c]));
         hold(&mut s, 128, 128, 600, |s| playing(s).is_some());
         let w = playing(&s).unwrap();
         assert_eq!((w.scene().area, w.scene().field), (1, 15));

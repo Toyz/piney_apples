@@ -25,8 +25,9 @@ pub enum Setup {
     Start,
     /// Play: one event frame per game frame.
     Play,
-    /// `ChangeScene` asked for another area: the task sleeps in it and
-    /// the field is not followed there.
+    /// A change of scene asked (`ChangeRequest(6, 7)`,
+    /// [`crate::area::AreaMode`]'s `change_request`): the task idles until
+    /// the next scene's set-up, the area not followed there.
     Left,
 }
 

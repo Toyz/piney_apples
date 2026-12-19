@@ -324,7 +324,7 @@ area level (2)", "the enemies' strength (-6)").
 
 ## The console's gate
 
-`gate A B C` runs the Chaos Gate's own warp (`Pending::Words`,
+`gate A B C` runs the Chaos Gate's own warp (`SceneTo::Words`,
 `WORLD_MAN::SetGenerateCode`, the change of scene a gate's Warp makes)
 to the area the address makes on the server the party is on, from any
 town, field or dungeon. It skips what the gate's menu checks first: that

@@ -64,7 +64,7 @@ fn heading(s: &Session, marker: &str) -> u32 {
 /// The event scripts' `scene` to `town`: the fade out, the new scene's set-up,
 /// its play.
 fn to_town(s: &mut Session, town: i16) {
-    s.go(Pending::Story(crate::field_host::SceneChange { scene: [0, town, -1, -1, -1, -1], area: None }));
+    s.change_request(SceneTo::Story(crate::field_host::SceneChange { scene: [0, town, -1, -1, -1, -1], area: None }));
     let pad = Pad::default();
     for _ in 0..600 {
         s.step(&pad);
@@ -114,7 +114,7 @@ fn the_event_npcs_turned_marker_lasts_while_the_towns_file_does() {
 /// change's fade out and set-up, until it plays.
 fn sound_to_town(s: &mut Session, town: i16) -> Vec<crate::mode::Event> {
     use crate::mode::Event;
-    s.go(Pending::Story(crate::field_host::SceneChange { scene: [0, town, -1, -1, -1, -1], area: None }));
+    s.change_request(SceneTo::Story(crate::field_host::SceneChange { scene: [0, town, -1, -1, -1, -1], area: None }));
     let pad = Pad::default();
     let mut out = Vec::new();
     let mut set_up = false;

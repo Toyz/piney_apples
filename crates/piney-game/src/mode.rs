@@ -240,14 +240,37 @@ pub enum Event {
         num: i32,
         sf: i32,
     },
-    /// `ccGame::ChangeScene` (or `ChangeArea`) in The World, then its
-    /// `ChangeRequest(6, 7)`: `ccSetupGameCtrl` for this scene, after the
-    /// fade out over the one that asked.
-    ChangeScene(piney_world::area::Scene),
-    /// `WORLD_MAN::SetGenerateCode(a, b, c)` (the Chaos Gate's warp): the
-    /// area the three word IDs make, and the change of scene to its field
-    /// or dungeon.
-    GoToArea([i32; 3]),
+    /// `ChangeRequest(6, 7)` in The World, whoever asked: `ccSetupGameCtrl`
+    /// for the next scene, after the fade out over this one.
+    ChangeScene(SceneTo),
+}
+
+/// Where a change of scene in The World goes ([`Event::ChangeScene`]): the
+/// three ways the game reaches `ccGame::ChangeScene` and its
+/// `ChangeRequest(6, 7)` (INF main 0x00167380, 0x001671e0).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum SceneTo {
+    /// `ChangeArea` or `ChangeScene` made in the scene (a menu, a door or
+    /// the stairs, Gate Out, the scripts' `change_area`): the scene it
+    /// made, as the world holds it.
+    Made(piney_world::area::Scene),
+    /// `WORLD_MAN::SetGenerateCode(a, b, c)` (the Chaos Gate's warp, the
+    /// console's `gate`): the area the three word ids make, its field or
+    /// dungeon.
+    Words([i32; 3]),
+    /// The scripts' `scene` (`ccGame::ChangeScene`), after the `area`
+    /// that made its story area.
+    Story(crate::field_host::SceneChange),
+}
+
+impl std::fmt::Display for SceneTo {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            SceneTo::Made(s) => write!(f, "ChangeScene({}, {})", s.area, s.town),
+            SceneTo::Words([a, b, c]) => write!(f, "to the area of words {a} {b} {c}"),
+            SceneTo::Story(c) => write!(f, "the scripts' scene {:?}", c.scene),
+        }
+    }
 }
 
 pub trait Mode {

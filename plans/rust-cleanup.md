@@ -360,10 +360,13 @@ Where the code does by hand, per kind, what a system should do once:
       `RoomStep`s over its systems (`RoomWater`, `Sparks`, `RoomLights`,
       `Pieces`, `LakeSky`, `Fireflies` made by the room, `Leaves`), `Draw`
       its order; no world or game code names a dungeon type.)
-- [ ] **Scene transitions.** The session's `change`, `leave`, `enter_world`
+- [x] **Scene transitions.** The session's `change`, `leave`, `enter_world`
       and the modes' `change_area` / `scene_change` / `leave` repeat the
       same request handling (worklog 503 had the console's `town` skip it);
-      one transition path every change goes through.
+      one transition path every change goes through. (worklog 667:
+      `Session::change_request(Change)` and `AreaMode::change_request(SceneTo)`;
+      `change_mode` leaves the stage once through `leave_stage`; the gate's
+      warp sleeps the town as the game's sf-7 `ChangeRequest` does.)
 
 - [x] `Table` trait (`const NAME`, default `of(v)` / `shared()`) and one
       keyed cache with a per-key `OnceLock` in `store.rs`; piney-gen emits

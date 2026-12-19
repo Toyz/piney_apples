@@ -1952,7 +1952,7 @@ fn a_lake_symbol_glows_and_puffs() {
     let mut s = start(&iso, &archive, None);
     hold(&mut s, 128, 128, 200, |s| matches!(&s.stage, Stage::Area(t) if t.in_town()));
     wait(&mut s, 100);
-    s.go(Pending::Words([1, 136, 150]));
+    s.change_request(SceneTo::Words([1, 136, 150]));
     hold(&mut s, 128, 128, 600, |s| playing(s).is_some_and(|w| w.scene().area == kind::DUNGEON));
     let symbol = |s: &Session| -> Option<(usize, (i32, i32), i32, i32)> {
         let Stage::Area(a) = &s.stage else { return None };
