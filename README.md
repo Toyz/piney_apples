@@ -310,7 +310,7 @@ it, delete both.
   the voices' language), Controls (vibration, the camera controls, the
   field camera, each stick's sensitivity and dead zone, the mouse camera),
   Keyboard (a key for every button, how far the stick keys push), Gameplay (the movies' text, the Data Drain movie, the
-  town map, the loading time between areas, dungeons that remember), Saves and Updates. Each row
+  town map, the loading time between areas), Saves and Updates. Each row
   says what it does, with a switch, choices side by side, a slider or
   arrows. With a pad or the keys, up and down move between rows, left and
   right change the value, A switches it and B goes back to the pages.
@@ -321,6 +321,10 @@ it, delete both.
   can change any time. The game's own settings live in
   `piney-apples-data/settings.toml`, and each part's Option menu changes
   the same values.
+- **Rules**: the port's optional rules, each with a switch and a line
+  saying what it changes: Dungeons remember, Helba's mail, Fortune Wire at
+  hand. Off plays as the PS2 game did; a change takes effect the next time
+  a game starts. Rules from mods will be listed here too.
 - **Logs**: each game, build and launcher run writes a log to
   `piney-apples-data/logs` (Logs and help, **Open logs folder**).
 
@@ -514,7 +518,7 @@ them and build on them. You do not have to patch a binary.
 
   The test suite plays the story this way and checks what the game draws
   and plays.
-- **Dungeons that remember** (Settings, Gameplay; off by default). A
+- **Dungeons that remember** (the launcher's Rules page; off by default). A
   random dungeon left before its Gott statue is opened keeps its opened
   chests, broken objects and cleared portals for the next visit, so gating
   out and back in no longer refills them. The memory is kept beside the
@@ -522,8 +526,7 @@ them and build on them. You do not have to patch a binary.
   It is a rule on the port's rule hooks, as Helba's mail is
   ([docs/port/rules.md](docs/port/rules.md)): the start of rules that mods
   can add.
-- **Fortune Wire at hand** (off by default; `rule.fortune_wire = on` in
-  `settings.toml`, or `rule fortune_wire on` in the console). The action
+- **Fortune Wire at hand** (the Rules page; off by default). The action
   button on a trapped chest with a Fortune Wire in the bag uses the wire
   first, as the Items menu would, so the trap never goes off; the chest
   then opens as a disarmed one. Without a wire it opens as ever.

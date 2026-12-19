@@ -28,8 +28,8 @@ const HELBA_PHOTO: i32 = 17;
 
 pub static MANIFEST: Manifest = Manifest {
     id: ID,
-    name: "Old Worlds",
-    about: "a mail from Helba about the port, with the first mails of a new game",
+    name: "Helba's mail",
+    about: "a new game gets one more mail, from Helba, about this port (Old Worlds); off, none arrives, and one already in the box stays",
     on_by_default: true,
     carries: true,
     hooks: &[HookKind::GameStarted, HookKind::MailSent],

@@ -8,10 +8,10 @@ worklog: 653, 658
 
 # No-cheese dungeons
 
-Not the game's. An opt-in mode, off by default: the Settings page's
-Gameplay row **Dungeons remember** (`no_cheese_dungeons` in
-`settings.toml`, live in a running game, and the console's
-`no_cheese_dungeons on|off` or `rule dungeons_remember on|off`). Off,
+Not the game's. An opt-in mode, off by default: the launcher's Rules
+page, **Dungeons remember** (`rule.dungeons_remember = on` in
+`settings.toml`; 0.1.13's `no_cheese_dungeons` line still reads as it),
+and the console's `rule dungeons_remember on|off` in a running game. Off,
 the game plays as the PS2 game did, frame for frame.
 
 It is the bundled rule `dungeons_remember`

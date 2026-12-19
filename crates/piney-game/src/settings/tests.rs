@@ -315,9 +315,33 @@ fn a_sections_reset() {
     assert_eq!(s.get(Key::RenderScale), Value::Int(1));
     assert_eq!(s.get(Key::WindowWidth), Value::Int(1200));
     assert_eq!(s.main_volume(), 8);
-    let t = text("render_scale = 4\nmain_volume = 8\nsomething_else = 1\n", &[(Key::RenderScale, None)]);
+    let t = text("render_scale = 4\nmain_volume = 8\nsomething_else = 1\n", &[(Key::RenderScale, None)], &[]);
     assert!(!t.contains("render_scale") && t.contains("# Sound\nmain_volume = 8\n"), "{t}");
     assert!(t.ends_with("# Not piney's, kept as they were.\nsomething_else = 1\n"), "{t}");
+}
+
+/// The rules' lines: the two old rows read as their rules' switches and
+/// rewritten as `rule.` lines, one line a name (the last), a rule line set
+/// and taken out by the launcher's writer, the other lines kept.
+#[test]
+fn rule_lines_and_the_old_rows() {
+    let old = "no_cheese_dungeons = true\nold_worlds_mail = false\nrule.old_worlds = on\nmain_volume = 8\n";
+    let c = rule_lines(old);
+    let (dr, ow) = (&piney_rules::bundled::dungeons_remember::MANIFEST, &piney_rules::bundled::old_worlds::MANIFEST);
+    assert!(c.is_on(dr) && c.is_on(ow), "the old row read, the later rule line winning");
+    let t = text(old, &[], &[]);
+    assert!(t.contains("# Sound\nmain_volume = 8\n"), "{t}");
+    assert!(t.ends_with("rule.dungeons_remember = on\nrule.old_worlds = on\n"), "{t}");
+    assert!(!t.contains("no_cheese") && !t.contains("old_worlds_mail"), "{t}");
+    let dir = scratch("rule_lines");
+    let path = dir.join("settings.toml");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(&path, old).unwrap();
+    store_rules(&path, &[("rule.fortune_wire".into(), Some("on".into())), ("rule.old_worlds".into(), None)]).unwrap();
+    let c = rule_lines(&std::fs::read_to_string(&path).unwrap());
+    assert!(c.is_on(&piney_rules::bundled::fortune_wire::MANIFEST) && c.is_on(dr));
+    assert_eq!(c.on.get("old_worlds"), None, "taken out: its default");
+    assert_eq!(Settings::load(&path).unwrap().main_volume(), 8);
 }
 
 /// The game's own options from one save to another through the file, the

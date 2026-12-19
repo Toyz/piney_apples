@@ -68,7 +68,7 @@ pub(super) fn pad_binding(binding: Option<Key>, pressed: Buttons) -> Option<(Key
 pub(super) fn steps(t: Target) -> bool {
     match t {
         Target::Setting(k) => !is_binding(k),
-        Target::UpdateCheck => true,
+        Target::UpdateCheck | Target::Rule(_) | Target::RuleSetting(..) => true,
         _ => false,
     }
 }
@@ -232,7 +232,7 @@ impl Launcher {
 
     /// Whether the game's settings can change now: not while it runs, as
     /// it keeps its own copy and writes the file as its menus change it.
-    fn game_free(&self) -> bool {
+    pub(super) fn game_free(&self) -> bool {
         self.game.is_none()
     }
 
@@ -267,6 +267,10 @@ impl Launcher {
                 Ok(())
             }
             Target::Setting(k) => self.options.change(k, step),
+            Target::Rule(_) | Target::RuleSetting(..) => {
+                self.change_rule(t, step);
+                Ok(())
+            }
             _ => Ok(()),
         };
         if let Err(e) = written {
@@ -542,7 +546,7 @@ impl Launcher {
 
     /// A row: the label and its line on the left, the control on the right,
     /// rimmed while the focus is on `rim`.
-    fn row(&self, rim: Option<Target>, label: &str, help: &str, control: AnyElement) -> AnyElement {
+    pub(super) fn row(&self, rim: Option<Target>, label: &str, help: &str, control: AnyElement) -> AnyElement {
         panel()
             .flex()
             .items_center()
@@ -567,7 +571,7 @@ impl Launcher {
     }
 
     /// On and off: a track with a knob, its word beside it.
-    fn switch(&self, t: Target, on: bool, enabled: bool, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn switch(&self, t: Target, on: bool, enabled: bool, cx: &mut Context<Self>) -> AnyElement {
         let track = div()
             .id(SharedString::from(format!("switch-{t:?}")))
             .w(px(44.))

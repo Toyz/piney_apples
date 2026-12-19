@@ -9,6 +9,7 @@
 
 mod database;
 mod import;
+mod rules_page;
 mod saves;
 mod settings_page;
 mod widgets;
@@ -61,12 +62,13 @@ pub enum Page {
     Library,
     Database,
     Saves,
+    Rules,
     Settings,
     Help,
 }
 
 impl Page {
-    const ALL: [Page; 5] = [Page::Library, Page::Database, Page::Saves, Page::Settings, Page::Help];
+    const ALL: [Page; 6] = [Page::Library, Page::Database, Page::Saves, Page::Rules, Page::Settings, Page::Help];
 
     /// The page `--page` names.
     pub fn named(name: &str) -> Option<Page> {
@@ -74,6 +76,7 @@ impl Page {
             "library" => Some(Page::Library),
             "database" => Some(Page::Database),
             "saves" => Some(Page::Saves),
+            "rules" => Some(Page::Rules),
             "settings" => Some(Page::Settings),
             "help" => Some(Page::Help),
             _ => None,
@@ -85,6 +88,7 @@ impl Page {
             Page::Library => "Library",
             Page::Database => "Database",
             Page::Saves => "Saves",
+            Page::Rules => "Rules",
             Page::Settings => "Settings",
             Page::Help => "Logs and help",
         }
@@ -194,6 +198,11 @@ enum Target {
     DbMore,
     /// The Saves page: the pad's presses go to its own model.
     SaveEditor,
+    /// The Rules page: a rule's switch, one of its own settings (rule,
+    /// setting, by their places), and Reset to defaults.
+    Rule(u8),
+    RuleSetting(u8, u8),
+    RulesReset,
 }
 
 /// A page's parts, top to bottom. Each is a child of the page's scroll
@@ -242,6 +251,10 @@ enum Block {
     SaveTop,
     SaveRow(u16),
     SaveFoot,
+    /// The Rules page: its note, a rule, a rule's own setting.
+    RulesNote,
+    Rule(u8),
+    RuleSetting(u8, u8),
 }
 
 /// Where the focus is: the page column, a Settings section listed under
@@ -881,6 +894,10 @@ impl Launcher {
                 b.extend(banner);
                 b.extend(self.save_blocks());
             }
+            Page::Rules => {
+                b.extend(banner);
+                b.extend(self.rules_blocks());
+            }
             Page::Settings => {
                 b.extend(banner);
                 b.extend(self.settings_blocks());
@@ -934,6 +951,7 @@ impl Launcher {
             | Block::DbMore => self.database_targets(b),
             Block::SaveTop => vec![Target::SaveEditor],
             Block::SaveRow(_) | Block::SaveFoot => vec![],
+            Block::RulesNote | Block::Rule(_) | Block::RuleSetting(..) => self.rules_targets(b),
             Block::Playing | Block::Banner | Block::SettingsNote | Block::LogTail | Block::Unwritable => vec![],
         }
     }
@@ -962,9 +980,9 @@ impl Launcher {
             return Focus::On(first_ready.map_or(Target::AddDiscs, Target::Volume));
         }
         let (rows, lens) = self.grid();
-        // Settings: its first row, not a section's Reset.
-        let first_row = rows.iter().flatten().find(|t| matches!(t, Target::Setting(_)));
-        if let (Page::Settings, Some(&t)) = (self.page, first_row) {
+        // Settings and Rules: the first row, not a Reset.
+        let first_row = rows.iter().flatten().find(|t| matches!(t, Target::Setting(_) | Target::Rule(_)));
+        if let (Page::Settings | Page::Rules, Some(&t)) = (self.page, first_row) {
             return Focus::On(t);
         }
         match nav::clamp(&lens, (0, 0)) {
@@ -1180,6 +1198,8 @@ impl Launcher {
                 _ => {}
             },
             Target::Setting(_) | Target::UpdateCheck => self.change_option(t, None),
+            Target::Rule(_) | Target::RuleSetting(..) => self.change_rule(t, None),
+            Target::RulesReset => self.reset_rules(),
             Target::Clear(k) if settings_page::is_button(k) => self.bind(k, Value::Button(None)),
             Target::Clear(k) => self.bind(k, Value::Key(None)),
             Target::Reset(_) | Target::ConfirmReset(_) | Target::CancelReset => self.answer_reset(t),
@@ -1646,7 +1666,10 @@ impl Launcher {
                     .text_color(theme::muted_light())
                     .child("A  choose")
                     .child("B  back")
-                    .children(matches!(self.page, Page::Settings | Page::Saves).then_some("Left / Right  change"))
+                    .children(
+                        matches!(self.page, Page::Settings | Page::Saves | Page::Rules)
+                            .then_some("Left / Right  change"),
+                    )
                     .child("L1 / R1  pages")
             }))
             .child(self.repo_link(cx))
@@ -1726,6 +1749,9 @@ impl Launcher {
             | Block::DbEntry(_)
             | Block::DbMore => self.database_view(b, cx),
             Block::SaveTop | Block::SaveRow(_) | Block::SaveFoot => self.save_block_view(b, cx),
+            Block::RulesNote => self.rules_note(cx),
+            Block::Rule(i) => self.rule_row(i, cx),
+            Block::RuleSetting(i, j) => self.rule_setting_row(i, j, cx),
         }
     }
 
@@ -2532,7 +2558,8 @@ mod tests {
     fn the_pages_in_turn() {
         assert_eq!(Page::Library.moved(1), Page::Database);
         assert_eq!(Page::Database.moved(1), Page::Saves);
-        assert_eq!(Page::Saves.moved(1), Page::Settings);
+        assert_eq!(Page::Saves.moved(1), Page::Rules);
+        assert_eq!(Page::Rules.moved(1), Page::Settings);
         assert_eq!(Page::Help.moved(1), Page::Help);
         assert_eq!(Page::Library.moved(-1), Page::Library);
         assert_eq!(Page::Help.moved(-1), Page::Settings);

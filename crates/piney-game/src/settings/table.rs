@@ -93,8 +93,6 @@ pub enum Key {
     DataDrainMovie,
     TownMap,
     DiscSpeed,
-    NoCheese,
-    OldWorlds,
     KeyUp,
     KeyDown,
     KeyLeft,
@@ -432,7 +430,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 76] = [
+pub const TABLE: [Setting; 74] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -910,28 +908,6 @@ pub const TABLE: [Setting; 76] = [
         "Instant, or the loading screens stay up as long as a PS2 disc at that speed took.",
     )
     .flags(&[Flag::Optional("--dvd", "SPEED", DVD), Flag::Optional("--cdrom", "SPEED", DVD)]),
-    // Not the game's: the bundled rules' switches (docs/port/rules.md):
-    // Dungeons remember (docs/port/no-cheese.md) and Old Worlds.
-    Setting::new(
-        Key::NoCheese,
-        "no_cheese_dungeons",
-        Section::Gameplay,
-        Switch,
-        OFF,
-        "Dungeons remember",
-        "A random dungeon left before its Gott statue is opened keeps its opened chests, broken objects and cleared portals for the next visit. Off plays as the PS2 game did.",
-    )
-    .live(),
-    Setting::new(
-        Key::OldWorlds,
-        "old_worlds_mail",
-        Section::Gameplay,
-        Switch,
-        ON,
-        "Helba's mail",
-        "A new game gets one more mail, from Helba, about this port (Old Worlds). Off, no mail of the port's arrives; one already in the box stays.",
-    )
-    .live(),
     key(Key::KeyUp, "key_up", "D-pad up", "Also moves the cursor in menus."),
     key(Key::KeyDown, "key_down", "D-pad down", "Also moves the cursor in menus."),
     key(Key::KeyLeft, "key_left", "D-pad left", "Also moves the cursor in menus."),

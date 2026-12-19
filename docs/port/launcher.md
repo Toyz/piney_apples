@@ -2,7 +2,7 @@
 title: piney-apples, the player's launcher
 status: solid
 volumes: all
-covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
+covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
 worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654
 ---
 
@@ -458,8 +458,6 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `data_drain_movie` | Gameplay | 1 on, 0 off | 1 | |
 | `map_mode` | Gameplay | the towns' map: 0 shown, 1 hidden | 0 | |
 | `disc_speed` | Gameplay | 0 instant, else DVD 1x multiples (1 to 8 listed, any read) | 0 | `--dvd [SPEED]`, `--cdrom [SPEED]` |
-| `no_cheese_dungeons` | Gameplay | `true` or `false`: a random dungeon keeps what was opened, broken and cleared until its Gott statue is opened ([no-cheese.md](no-cheese.md)); the rule `dungeons_remember` | false | |
-| `old_worlds_mail` | Gameplay | `true` or `false`: a new game gets Helba's mail about the port; off, none arrives and one in the box stays; the rule `old_worlds` ([rules.md](rules.md)) | true | |
 | `rule.ID`, `rule.ID.SETTING` | (none) | `on` or `off`, or the setting's value: a rule without a row of its own ([rules.md](rules.md)) | the rule's | |
 | `key_up`, `key_down`, `key_left`, `key_right` | Keyboard | a key, or `none` | `up`, `down`, `left`, `right` | |
 | `key_cross`, `key_circle`, `key_square`, `key_triangle` | Keyboard | a key, or `none` | `enter`, `x`, `a`, `s` | |
@@ -502,8 +500,11 @@ written even outside its menu's list (a hand edit), but for an on/off
 option any number but 0 reads as on and is written back as 1; the
 port's own are put in range. Writing changes only the names asked for: the file is
 written back grouped under `# Display`, `# Sound`, `# Controls`,
-`# Keyboard` and `# Gameplay`, each other line as it was (a note after it too), and names
-piney does not know kept at the end. A setting reset is taken out of the
+`# Keyboard` and `# Gameplay`, each other line as it was (a note after it too), then the
+rules' `rule.` lines under `# Rules`, and names piney does not know kept at the end. The
+rows 0.1.13 and 0.1.14 had for two rules, `no_cheese_dungeons` and `old_worlds_mail`,
+are read as `rule.dungeons_remember` and `rule.old_worlds` and written back so
+(`settings::RULE_ALIASES`). A setting reset is taken out of the
 file, so it takes its default.
 
 **Who writes it.** The game's Option menus (the thirteen, whenever a menu
@@ -554,6 +555,23 @@ cannot reach the top. The mark is worked out from the headings' places
 in the last frame (`section_at`, `jump_offset`). While a game runs the game's
 rows are dimmed and do not change (it keeps its own copy and writes the
 file); Saves and Updates still change.
+
+## Rules
+
+The **Rules** page (`app/rules_page.rs`, `--page rules`, between Saves and
+Settings) lists every rule the game knows (`piney_rules::all()`: the bundled
+ones, later a mod's) from its manifest: a row each with its name, its line
+and its switch, then a row per setting of its own (a switch, or a number
+Left and Right step). They are the `rule.ID = on|off` and
+`rule.ID.SETTING = VALUE` lines of `settings.toml` (`Options::set_rule`,
+`set_rule_setting`, `piney_game::settings::store_rules`), which the game
+reads as it starts ([rules.md](rules.md)); a note says a change takes effect
+the next time a game starts. **Reset to defaults** (shown while any rule is
+set) takes every rule's line out. Like the game's settings the rows wait
+while a game runs. The page replaced the Gameplay rows Dungeons remember
+and Helba's mail had in 0.1.13 and 0.1.14.
+
+![The Rules page at 1280x800: Dungeons remember, Helba's mail and Fortune Wire at hand, Reset to defaults](../images/launcher/rules.png)
 
 ## Importing PCSX2 saves
 

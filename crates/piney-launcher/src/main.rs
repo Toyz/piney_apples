@@ -50,7 +50,7 @@ pub fn version() -> String {
 const HELP: &str = "\
 piney-apples                 the launcher's window
 piney-apples --add-disc ISO  the disc checked and remembered (repeatable), then the window
-piney-apples --page NAME     the window on library, database, settings or help
+piney-apples --page NAME     the window on library, database, saves, rules, settings or help
 piney-apples --status        each volume's state and whether a rebuild is due
 piney-apples --build         the remembered discs built, the progress printed
 piney-apples --start N [-- GAME ARGS]  volume N (1-4) played as its Play does, waited for
@@ -109,7 +109,7 @@ fn parse(args: Vec<OsString>) -> Result<Run, String> {
             "--page" => {
                 let name = it.next().unwrap_or_default();
                 page = app::Page::named(&name)
-                    .ok_or(format!("--page wants library, database, settings or help, not {name}"))?;
+                    .ok_or(format!("--page wants library, database, saves, rules, settings or help, not {name}"))?;
             }
             "--status" => h.status = true,
             "--build" => h.build = true,

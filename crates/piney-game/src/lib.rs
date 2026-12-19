@@ -285,7 +285,7 @@ impl App {
     /// what it last wrote (power-on writes them all), so a `--replay`
     /// plays under the same rules.
     fn apply_rules(&mut self) {
-        let config = self.run.rules(&self.rule_lines);
+        let config = self.rule_lines.clone();
         self.mode.set_rules(&config);
         for l in config.lines_since(self.rules_logged.as_ref()) {
             self.record.console(&l);
@@ -294,21 +294,13 @@ impl App {
     }
 
     /// The console's `rules` (every rule, on or off) and `rule ID on|off`
-    /// or `rule ID SETTING VALUE`: a bundled rule's switch is its Settings
-    /// row's, for this run; the rest are kept beside the settings.
+    /// or `rule ID SETTING VALUE`, for this run (the launcher's Rules page
+    /// keeps them beside the settings).
     fn rule_line(&mut self, line: &str) -> String {
         let w: Vec<&str> = line.split_whitespace().collect();
-        if w.len() == 1 {
-            return self.run.rules(&self.rule_lines).describe();
-        }
-        let row = settings::RULE_ROWS.iter().find(|&&(_, id)| w.get(1) == Some(&id)).map(|&(k, _)| k);
-        let switch = w.get(2).and_then(|v| piney_rules::Value::parse(v)).filter(|_| w.len() == 3);
-        match (row, switch) {
-            (Some(key), Some(piney_rules::Value::Bool(on))) => {
-                self.set_live(key, Value::Bool(on));
-                piney_rules::Config::line(w[1], on)
-            }
-            _ if w.len() == 2 => self.run.rules(&self.rule_lines).apply_line(line).unwrap_or_else(|e| e),
+        match w.len() {
+            1 => self.rule_lines.describe(),
+            2 => self.rule_lines.clone().apply_line(line).unwrap_or_else(|e| e),
             _ => match self.rule_lines.apply_line(line) {
                 Ok(said) => {
                     self.apply_rules();
@@ -338,7 +330,6 @@ impl App {
                 }
             }
             Key::HudScale | Key::MinimapScale => self.mode.set_hud(self.screen.hud()),
-            Key::NoCheese | Key::OldWorlds => self.apply_rules(),
             Key::FastForwardMode | Key::FastForwardSpeed | Key::FastForwardKey | Key::FastForwardButton => {
                 self.fast.set_config(fast::Config::of(&self.run));
             }
@@ -2053,7 +2044,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         };
         gs.set_scale(display.render_scale);
         mode.set_hud(display.hud());
-        mode.set_rules(&run.rules(&rule_lines));
+        mode.set_rules(&rule_lines);
         let mut pad = Pad::default();
         let mut replay = replay;
         if !frames_given && !replay.is_empty() {

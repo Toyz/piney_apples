@@ -392,8 +392,8 @@ object's transparency.
 
 **The port's own mail.** Not the game's: Helba's "Old Worlds" (her photo,
 `fromNO` 17), the bundled rule `old_worlds` on the port's mail hooks
-([docs/port/rules.md](../port/rules.md)), on by default (Settings,
-Gameplay, "Helba's mail", `old_worlds_mail`). On Infection it arrives new
+([docs/port/rules.md](../port/rules.md)), on by default (the launcher's
+Rules page, "Helba's mail", `rule.old_worlds`). On Infection it arrives new
 as event 1 runs: the `MailSent` hook fires right after the VM delivers
 Yasuhiko's "Registered yet?" (4), and the rule's mail goes in last, before
 CC Corporation's "Thank You" (5) and "Version Update" (320) are sent; the

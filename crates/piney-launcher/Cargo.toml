@@ -22,6 +22,7 @@ piney-events.workspace = true
 piney-fieldui = { path = "../piney-fieldui" }
 piney-desktop.workspace = true
 piney-game = { path = "../piney-game" }
+piney-rules = { path = "../piney-rules" }
 piney-input.workspace = true
 piney-controls.workspace = true
 # Zed's UI framework, pinned to its crates.io release.

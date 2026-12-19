@@ -38,19 +38,30 @@ fn entry(line: &str) -> Option<(&str, &str)> {
     Some((name.trim(), value.trim()))
 }
 
-/// The bundled rules' Settings rows: each row is its rule's switch.
-pub const RULE_ROWS: [(Key, &str); 2] = [
-    (Key::NoCheese, piney_rules::bundled::dungeons_remember::ID),
-    (Key::OldWorlds, piney_rules::bundled::old_worlds::ID),
+/// The rows 0.1.13 and 0.1.14 kept two rules' switches in, read as those
+/// rules' `rule.ID` lines and written back as such.
+pub const RULE_ALIASES: [(&str, &str); 2] = [
+    ("no_cheese_dungeons", piney_rules::bundled::dungeons_remember::ID),
+    ("old_worlds_mail", piney_rules::bundled::old_worlds::ID),
 ];
 
+/// A line's rule name: `rule.ID` or `rule.ID.SETTING` as it is, an old
+/// row's name as its rule's `rule.ID`; None for any other.
+fn rule_name(name: &str) -> Option<String> {
+    if name.starts_with("rule.") {
+        return Some(name.to_string());
+    }
+    RULE_ALIASES.iter().find(|(old, _)| *old == name).map(|(_, id)| format!("rule.{id}"))
+}
+
 /// The `rule.ID = on|off` and `rule.ID.SETTING = VALUE` lines of a
-/// settings file's text: the rules without a row of their own. A line for
-/// a rule or setting no rule has is left out.
+/// settings file's text (and the old rows', [`RULE_ALIASES`]), the last of
+/// a name winning. A line for a rule or setting no rule has is left out.
 pub fn rule_lines(text: &str) -> piney_rules::Config {
     let mut c = piney_rules::Config::default();
     for (name, value) in text.lines().filter_map(entry) {
-        let Some(rest) = name.strip_prefix("rule.") else { continue };
+        let Some(name) = rule_name(name) else { continue };
+        let rest = &name["rule.".len()..];
         let line = match rest.split_once('.') {
             Some((id, setting)) => format!("rule {id} {setting} {value}"),
             None => format!("rule {rest} {value}"),
@@ -248,17 +259,6 @@ impl Settings {
         Some(self.get(Key::DiscSpeed).as_float()).filter(|&v| v > 0.0)
     }
 
-    /// The rules' switches (docs/port/rules.md): the bundled rules' rows
-    /// ([`RULE_ROWS`]), then the `rule.ID` and `rule.ID.SETTING` lines of
-    /// `extra` (the file's, for rules without a row).
-    pub fn rules(&self, extra: &piney_rules::Config) -> piney_rules::Config {
-        let mut c = extra.clone();
-        for &(key, id) in &RULE_ROWS {
-            c.on.insert(id.to_string(), self.get(key).as_bool());
-        }
-        c
-    }
-
     pub fn display(&self) -> Display {
         let int = |k| self.get(k).as_int().max(0) as u32;
         Display {
@@ -278,11 +278,23 @@ impl Settings {
     pub fn store(&self, path: &Path, keys: impl IntoIterator<Item = Key>) -> std::io::Result<()> {
         let old = std::fs::read_to_string(path).unwrap_or_default();
         let changes: Vec<(Key, Option<Value>)> = keys.into_iter().map(|k| (k, self.given[k as usize])).collect();
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        std::fs::write(path, text(&old, &changes))
+        write(path, &text(&old, &changes, &[]))
     }
+}
+
+/// Rule lines written into the file at `path`: each `(name, value)` a
+/// `rule.ID` or `rule.ID.SETTING` line set to `value` (None: taken out),
+/// every other line as the file had it.
+pub fn store_rules(path: &Path, changes: &[(String, Option<String>)]) -> std::io::Result<()> {
+    let old = std::fs::read_to_string(path).unwrap_or_default();
+    write(path, &text(&old, &[], changes))
+}
+
+fn write(path: &Path, text: &str) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(path, text)
 }
 
 /// A save state writes the settings given as the file's lines would name
@@ -318,24 +330,45 @@ const HEADER: &str = "\
 # default.
 ";
 
-/// The file's text: `old`'s settings with `changes` made, grouped by section
-/// in the table's order. A setting not changed keeps its line as written (a
-/// note after it too); a name piney does not know is kept at the end.
-fn text(old: &str, changes: &[(Key, Option<Value>)]) -> String {
+/// The file's text: `old`'s settings with `changes` and the rule lines'
+/// `rules` made, grouped by section in the table's order, then the rules.
+/// A setting not changed keeps its line as written (a note after it too);
+/// an old row of a rule becomes its `rule.ID` line; a name piney does not
+/// know is kept at the end.
+fn text(old: &str, changes: &[(Key, Option<Value>)], rule_changes: &[(String, Option<String>)]) -> String {
     let mut lines: [Option<String>; Key::COUNT] = std::array::from_fn(|_| None);
-    let (mut unknown, mut rules) = (Vec::new(), Vec::new());
+    let (mut unknown, mut rules) = (Vec::new(), Vec::<(String, String)>::new());
+    // A rule line set (None: taken out), in the place of the name's last.
+    fn set_rule(rules: &mut Vec<(String, String)>, name: String, line: Option<String>) {
+        match (rules.iter().position(|(n, _)| *n == name), line) {
+            (Some(i), Some(l)) => rules[i].1 = l,
+            (Some(i), None) => drop(rules.remove(i)),
+            (None, Some(l)) => rules.push((name, l)),
+            (None, None) => {}
+        }
+    }
     for line in old.lines() {
         let Some((name, value)) = entry(line) else { continue };
         match TABLE.iter().find(|s| s.name == name) {
             Some(s) if s.parse(value).is_some() => lines[s.key as usize] = Some(line.trim().to_string()),
             Some(_) => {}
-            None if name.starts_with("rule.") => rules.push(line.trim().to_string()),
-            None => unknown.push(line.trim().to_string()),
+            None => match rule_name(name) {
+                Some(r) if r == name => set_rule(&mut rules, r, Some(line.trim().to_string())),
+                Some(r) => {
+                    let v = piney_rules::Value::parse(value).map_or(value.to_string(), |v| v.to_string());
+                    let l = format!("{r} = {v}");
+                    set_rule(&mut rules, r, Some(l));
+                }
+                None => unknown.push(line.trim().to_string()),
+            },
         }
     }
     for &(key, v) in changes {
         let s = key.setting();
         lines[key as usize] = v.map(|v| format!("{} = {}", s.name, s.write(v)));
+    }
+    for (name, v) in rule_changes {
+        set_rule(&mut rules, name.clone(), v.as_ref().map(|v| format!("{name} = {v}")));
     }
     let mut out = String::from(HEADER);
     for section in Section::ALL {
@@ -349,8 +382,8 @@ fn text(old: &str, changes: &[(Key, Option<Value>)]) -> String {
         }
     }
     if !rules.is_empty() {
-        out.push_str("\n# Rules without a row of their own (docs/port/rules.md)\n");
-        for l in rules {
+        out.push_str("\n# Rules (the launcher's Rules page; docs/port/rules.md)\n");
+        for (_, l) in rules {
             out.push_str(&l);
             out.push('\n');
         }
