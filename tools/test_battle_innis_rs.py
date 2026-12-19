@@ -49,7 +49,6 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import volume  # noqa: E402
 from volume import va as inf_va  # noqa: E402
 
 import eemu  # noqa: E402
@@ -60,8 +59,8 @@ eemu.Machine = test_anim.machine_class()
 import test_battle_enemy_ai_rs as eai  # noqa: E402
 import test_battle_rs as rs  # noqa: E402
 import test_battle_boss_rs as bb  # noqa: E402
-from test_battle_boss_rs import forward_clip, rnd_member, s16, s32  # noqa: E402
-from test_battle_rs import F_ONE, NEW, SCN, fbits, ser_char  # noqa: E402
+from test_battle_boss_rs import f32s, rnd_member, s16, s32  # noqa: E402
+from test_battle_rs import F_ONE, SCN, fbits  # noqa: E402
 
 BOSS = 0x01300000               # the ccBoss02 (0x295c0 bytes)
 FAKE = 0x01340000               # stand-in streams, chunks and effects
@@ -85,173 +84,46 @@ def eff_life(kind, n=0):
     return 120
 
 
-class Game:
+class Game(bb.BossGame):
     """The machine with Innis's hooks."""
 
-    def __init__(self):
-        self.c = rs.Checks()
-        g = self.c.game
-        self.g, self.m = g, g.m
-        self.clips = rs.ask(["innisclips"])[0]
-        self.names = {}         # a stand-in chunk or stream -> its name
-        self.anms = {}          # a ccAnm -> [clip, time]
-        self.effs = {}          # a stand-in effect -> [kind, count, life]
+    CLIPS = "innisclips"
+    FAKE, HEAP, MGR, STAGE = FAKE, SLAVES, MGR, STAGE
+
+    def own(self):
         self.gens = {}          # a particle generator -> its param
-        self.out = []
         self.shards = 0
-        self.hooks()
-        bb.install_blur(self)
-        bb.install_draw(self)
+        self.center, self.ground = [0, 0, 0, F_ONE], 0
+        # The natives' kinds by vtable: the ring 6, the missiles 7-9.
+        self.vtables = {self.sym(n): k for n, k in (
+            ("__vt__14ccEffSamonRing", 6), ("__vt__19ccBossEffIceMissile", 7),
+            ("__vt__25ccBossEffLightningMissile", 8), ("__vt__21ccBossEffBlazeMissile", 9))}
 
-    def sym(self, name):
-        return self.g.sym(name)
-
-    def alloc(self, n, name=None):
-        a = self.fake_at
-        self.fake_at += (n + 15) & ~15
-        self.m.mem[a:a + n] = bytes(n)
-        if name is not None:
-            self.names[a] = name
-        return a
-
-    def cstr(self, a):
-        m = self.m
-        out = bytearray()
-        while m.mem[a]:
-            out.append(m.mem[a])
-            a += 1
-        return out.decode("latin-1")
-
-    def hooks(self):
-        m = self.m
-        h = m.hooks
-        out = self.out
-        sym = self.sym
-
-        def hook(name, fn):
-            h[sym(name)] = fn
-
-        nop = lambda mm, *a: 0  # noqa: E731
-        this = lambda mm, a, *_: a  # noqa: E731
-        h.pop(sym("EntryAffect__6ccCharFP6ccCharssss"), None)
-        h.pop(sym("checkPartyAnnihilation__Fv"), None)
-
-        def new_array(mm, n, *_):
-            a = self.slaves_at
-            self.slaves_at += (n + 15) & ~15
-            mm.mem[a:a + n] = bytes(n)
-            return a
-        hook("__nwa__FUi", new_array)
-        hook("GetCCSAdrs__8ccStreamFPCc", lambda mm, n, *_: self.alloc(16, self.cstr(n)))
-
-        def chunk(mm, s, n, *_):
-            name = self.cstr(n)
-            a = self.alloc(32, name)
-            if name == "DMY_center01":
-                for k in range(4):
-                    mm.store(a + 16 + 4 * k, 4, self.center[k])
-            return a
-        hook("GetChunkAdrsF__8ccStreamFPCci", chunk)
-        hook("GetObjAdrsF__7ccClumpFPCciP19ccSubstSearchResult", lambda mm, *a: self.alloc(0x100))
-        hook("GetSubstAdrsF__5ccAnmFPCcb", lambda mm, *a: self.alloc(0x100))
-        hook("__ct__7ccCoordFv", this)
-        hook("Init__7ccClumpFP12ccClumpChunk", nop)
-        hook("ApplyClump__5ccAnmFP7ccClumpP8ccStream", nop)
-
-        def anm_ct(mm, a, *_):
-            mm.mem[a:a + 0x110] = bytes(0x110)
-            mm.store(a + 0x9C, 2, 256)
-            self.anms[a] = [None, 0]
-            return a
-        hook("__ct__5ccAnmFv", anm_ct)
-
-        def set_anm(a, name):
-            self.anms[a] = [name, 0]
-            m.store(a + 0xAC, 4, 1)
-            m.store(a + 0x98, 4, 0)
-
-        hook("SetAnm__5ccAnmFP10ccAnmChunkUi", lambda mm, a, ch, *_: set_anm(a, self.names.get(ch)) or 0)
-        hook("SetAnm__5ccAnmFP8ccStreamPcUi", lambda mm, a, s, n, *_: set_anm(a, self.cstr(n)) or 0)
-
-        def forward(mm, a, step, *_):
-            clip, time = self.anms.get(a, [None, 0])
-            frames, looping = self.clips.get(clip, [0, 0])
-            new, ended = forward_clip(frames, looping, time, step & 0xFFFF)
-            self.anms[a] = [clip, new]
-            mm.store(a + 0x98, 4, new >> 8)
-            return int(ended)
-        hook("_AnimateForward__5ccAnmFUi", forward)
-        for name in ("SetMatrix_PosRotZYX__7ccCoordFPfPf", "Draw__5ccAnmFv", "Draw__6ccBossFv",
-                     "DrawAfterImages__6ccBossFv", "DrawParts__6ccBossFP5ccAnmi", "DrawStageEffect__6ccBossFv",
-                     "InitAfterImage__6ccBossFP5ccAnmi", "__dl__FPv", "DrawBossEffect__6ccBossFv",
-                     "SetMatrix_PosRotXYZScale__7ccCoordFPfPfPf",
-                     "SetMatrix_PosRotZYXScale__7ccCoordFPfPfPf", "Draw__7ccClumpFv",
-                     "SetTransparency__7ccClumpFf", "Duplicate__5ccObjFUi",
-                     "ChangeClut__7ccModelFP11ccClutChunkP11ccClutChunk",
-                     "ChangeClut__7ccClumpFP11ccClutChunkP11ccClutChunk", "Duplicate__7ccClumpFUi",
-                     "__dt__7ccClumpFv", "ParticleKill__19ccParticleGeneratorFv", "effIceRock__FPfPfffi",
-                     "ccEnemyEffDust__FPfif", "Init__7ccLayerFsP6ccView", "SetFrame__6ccViewFffffffff",
-                     "__dt__7ccLayerFv", "ccSqFade__FiUsiUc", "changeCamera__Fi", "SetHitSW__9ccCharHitFi"):
-            hook(name, nop)
-        hook("CollisionDetection__9ccCharHitFv", lambda mm, *a: 0)
-        hook("__ct__16ccDrawPacketCtrlFv", this)
+    def boss_hooks(self):
+        out, hook, sym = self.out, self.hook, self.sym
+        self.hook_new(scalar=False)
+        self.hook_chunks()
+        self.hook_objs()
+        self.hook_anm_ct()
+        self.nops(bb.CLUMP_NOPS + (
+            "ApplyClump__5ccAnmFP7ccClumpP8ccStream", "DrawParts__6ccBossFP5ccAnmi", "DrawBossEffect__6ccBossFv",
+            "Duplicate__5ccObjFUi", "ChangeClut__7ccModelFP11ccClutChunkP11ccClutChunk",
+            "ChangeClut__7ccClumpFP11ccClutChunkP11ccClutChunk", "Duplicate__7ccClumpFUi",
+            "ParticleKill__19ccParticleGeneratorFv", "effIceRock__FPfPfffi", "ccEnemyEffDust__FPfif",
+            "ccSqFade__FiUsiUc", "changeCamera__Fi", "SetHitSW__9ccCharHitFi", "CollisionDetection__9ccCharHitFv"))
 
         def shard(mm, *_):
             self.shards += 1
             return 0
         hook("DrawPartsClump__6ccBossFP7ccClump", shard)
-
-
-        def stage_init(mm, a, *_):
-            mm.store(a + 0x29340, 4, STAGE + 0x100)
-            mm.store(a + 0x29344, 4, STAGE)
-            mm.store(a + 0x29348, 1, 1)
-            mm.store(a + 0x2934C, 4, 0)
-            mm.store(a + 0x2933C, 1, 1)
-            return 0
-        hook("InitStageEffect__6ccBossFv", stage_init)
-        self.stage_on = False
-
-        def begin_stage(mm, a, rgba, t0, t1, *_):
-            out.append(["stage_begin", rgba & 0xFFFFFFFF, s32(t0), s32(t1), s32(mm.r[8])])
-            self.stage_on = True
-            return 0
-        hook("BeginStageEffect__6ccBossFiiii", begin_stage)
-
-        def end_stage(mm, a, ref, rgba, t, *_):
-            i = s32(mm.load(ref, 4))
-            if 0 <= i < 4 and self.stage_on:
-                out.append(["stage_end", rgba & 0xFFFFFFFF, s32(t)])
-                self.stage_on = False
-            mm.store(ref, 4, 0xFFFFFFFF)
-            return 0
-        hook("EndStageEffect__6ccBossFRiii", end_stage)
-
-        def flash(mm, f, t, c, *_):
-            out.append(["flash", s32(t), c & 0xFFFFFFFF])
-            return 0
-        hook("EntryFlash__8ccScFadeFiiffff", flash)
-        hook("ccSeOn3D__FiPf", lambda mm, se, p, *_: out.append(["se3d", s32(se)]) or 0)
-        hook("ccSeOn__Fi", lambda mm, se, *_: out.append(["se", s32(se)]) or 0)
-        hook("ccSeOn3DNote__FiPfc", lambda mm, se, p, n, *_: out.append(["se3dnote", s32(se), n & 0xFF]) or 0)
-        hook("EntryAfterImage__6ccBossFP17ENTRYAFTERIMAGE_T", lambda mm, *a: out.append(["afterimage"]) or 0)
-        hook("OnCinemaMode__16ccBossEffManagerFi", lambda mm, a, n, *_: out.append(["cinema", s32(n)]) or 0)
-        hook("OffCinemaMode__16ccBossEffManagerFv", lambda mm, *a: out.append(["cinema", -99]) or 0)
-        hook("ccEntryFlyFontNew__FiiPfP6ccCharff",
-             lambda mm, k, n, *_: out.append(["flyfont", s32(k), s32(n)]) or 0)
-        hook("ccHitMarkDisp__FP6ccCharP6ccChar", lambda mm, *a: out.append(["hitmark"]) or 0)
-        hook("ccClearSpcCondition__Fv", lambda mm, *a: out.append(["clear_spc"]) or 0)
+        self.hook_flash()
+        self.hook_notes((("EntryAfterImage__6ccBossFP17ENTRYAFTERIMAGE_T", "afterimage"),))
         hook("effResistantShield__FP6ccCharii", lambda mm, ch, magic, *a: out.append(["shield", s32(magic)]) or 0)
-
-
-        hook("ccTransPosW2P__FPfPf", lambda mm, o, i, *_: mm.mem.__setitem__(slice(o, o + 16), mm.mem[i:i + 16]) or 0)
-        hook("ccTransPosP2W__FPfPf", lambda mm, o, i, *_: mm.mem.__setitem__(slice(o, o + 16), mm.mem[i:i + 16]) or 0)
 
         def land(mm, *_):
             mm.f[0] = self.ground
             return 0
         hook("ccLandHitCheck__FPfUi", land)
-
         tables = {sym("InisFieldGenerator"): "InisField", sym("TornadoGenerator"): "Tornado",
                   sym("BurstGenerator"): "Burst"}
 
@@ -268,74 +140,18 @@ class Game:
                     out.append(["particles", name, (param - base) // 0x38])
             return 0
         hook("startParticleGenerator__FP19ccParticleGenerator", gen_start)
-
-        def effect(kind):
-            def create(mm, *a):
-                n = s32(mm.r[5]) if kind == 1 else 0
-                e = self.alloc(16)
-                mm.store(e, 1, 1)
-                self.effs[e] = [kind, 0, eff_life(kind, n)]
-                for k in range(1024):
-                    if mm.load(MGR + 52 + 4 * k, 4) == 0:
-                        mm.store(MGR + 52 + 4 * k, 4, e)
-                        out.append(["eff", kind, k])
-                        return k
-                out.append(["eff", kind, -1])
-                return 0xFFFFFFFF
-            return create
-        hook("ccBossEffWaveShockCreate__FPfPff", effect(0))
-        hook("ccBossEffMagicSquareCreate__FPfi", effect(1))
-        hook("ccBossEffDeadCreate__FPfPfi", effect(5))
-        # The rings and the missiles run natively; their slots are noted
-        # as they are made.
-        for name, kind in (("ccBossEffSamonRingCreate__FPfPfPfi", 6),
-                           ("ccBossEffIceMissileCreate__FPA4_fiPFPfi_iP9ccBossCam", 7),
-                           ("ccBossEffLightningMissileCreate__FPA4_fiPFPfi_iP9ccBossCam", 8),
-                           ("ccBossEffBlazeMissileCreate__FPA4_fiPFPfi_iP9ccBossCam", 9)):
-            self.natives = getattr(self, "natives", {})
-            self.natives[sym(name)] = kind
-
-        def skill(mm, cp, tp, sid, flag, *_):
-            out.append(["skill", s32(sid)])
-            return 0
-        hook("ccItemSkillRequest__FP6ccCharP6ccCharii", skill)
+        # The magic square's life by its element (a1); the rings and the
+        # missiles run natively.
+        for name, kind in (("ccBossEffWaveShockCreate__FPfPff", 0), ("ccBossEffMagicSquareCreate__FPfi", 1),
+                           ("ccBossEffDeadCreate__FPfPfi", 5)):
+            hook(name, self.stand_in(kind, lambda mm, a, kind=kind: eff_life(kind, s32(mm.r[5]) if kind == 1 else 0)))
+        hook("ccItemSkillRequest__FP6ccCharP6ccCharii", lambda mm, cp, tp, sid, *_: out.append(["skill", s32(sid)]) or 0)
 
     def effects_pass(self):
-        """ccBossEffManager::Draw's loop: a disabled effect freed, a
-        stand-in's life counted, a native effect's Draw (vtable +8) run."""
-        m = self.m
-        for k in range(1024):
-            e = m.load(MGR + 52 + 4 * k, 4)
-            if not e:
-                continue
-            if not m.load(e, 1):
-                m.store(MGR + 52 + 4 * k, 4, 0)
-                continue
-            st = self.effs.get(e)
-            if st is not None:
-                st[1] += 1
-                if st[1] >= st[2]:
-                    m.store(e, 1, 0)
-                continue
-            draw = m.load(m.load(e + 12, 4) + 8, 4)
-            m.call(draw, (e,))
-        bb.blur_main(self, MGR)
+        self.manager_pass()
 
     def effects(self):
-        m = self.m
-        out = []
-        for k in range(1024):
-            e = m.load(MGR + 52 + 4 * k, 4)
-            if e:
-                kind = self.effs[e][0] if e in self.effs else self.kind_of(e)
-                out.append([k, kind, m.load(e, 1)])
-        return out
-
-    def kind_of(self, e):
-        """A native effect's kind by its vtable (the ring 6, the missiles
-        7-9)."""
-        vt = self.m.load(e + 12, 4)
-        return self.vtables.get(vt, -1)
+        return self.effects_by_vtable(self.vtables)
 
 
 def rnd_case(c, rnd):
@@ -386,86 +202,31 @@ def rnd_case(c, rnd):
 
 
 def run_game(game, case):
-    c, g, m = game.c, game.g, game.m
-    c.reset()
-    c.scene.new_at = NEW
-    game.fake_at = FAKE
-    game.slaves_at = SLAVES
-    game.effs.clear()
-    game.anms.clear()
+    m = game.m
     game.gens.clear()
-    game.out.clear()
-    game.stage_on = False
-    game.center = case["center"]
     game.ground = case["ground"]
-    m.mem[BOSS:BOSS + BOSS_SIZE] = bytes(BOSS_SIZE)
-    bb.put_draw_camera(game, case)
-    bb.make_manager(game, MGR, case)
-    m.store(game.sym("_g_bossEffManager"), 4, MGR)
-    m.store(game.sym("scFadeDef"), 4, STAGE + 0x200)
+    sys_ = bb.begin_case(game, case, BOSS, BOSS_SIZE, MENU, PLW, PARTY, WM, ene_root=False)
     # worldman->+1092 (the event area) ->+420 (its stream)
-    m.store(game.sym("worldman"), 4, WM)
-    m.store(WM + 1092, 4, WM + 0x800)
     m.store(WM + 0x800 + 420, 4, WM + 0x1000)
     party = case["party"]
-    c.scene.put(party, list(range(len(party))), [])
-    m.store(game.sym("cmndPcLast"), 4, SCN + 0x1000 * (len(party) - 1))
-    m.store(game.sym("cmndEneLast"), 4, 0)
-    m.store(inf_va(0x00378C5C), 4, 0)
-    kite = SCN
-    m.store(PLW + 0x20, 4, kite)
-    for k in range(3):
-        m.store(PARTY + 4 * k, 4, SCN + 0x1000 * k if k < len(party) else 0)
-        m.store(PARTY + 12 + 4 * k, 4, party[k].id if k < len(party) else 0xFFFFFFFF)
-    m.store(PARTY + 24, 4, len(party))
-    for k in range(len(party)):
-        m.store(SCN + 0x1000 * k + 0x94, 4, 0)
-    g.set_rand(case["rand"])
-    mt = eai.sgenrand(case["seed"])
-    for k in range(624):
-        m.store(eai.MT + 8 * k, 8, mt[k])
-    m.store(eai.MTI, 4, case["mti"])
-    g.env.menu_type = -1
-    m.mem[MENU:MENU + 0x240] = bytes(0x240)
-    sys_ = m.load(g.sym("ccSys"), 4)
-    m.store(sys_ + 0x358, 4, case["count"])
-    game.vtables = {game.sym(n): k for n, k in (("__vt__14ccEffSamonRing", 6), ("__vt__19ccBossEffIceMissile", 7),
-                                                  ("__vt__25ccBossEffLightningMissile", 8),
-                                                  ("__vt__21ccBossEffBlazeMissile", 9))}
     game.out.clear()
     game.shards = 0
     m.call(game.sym("__ct__8ccBoss02Fv"), (BOSS,))
     bb.post_cams(game, BOSS, case["cam"])
     frames = [game_state(game, len(party))]
-    menus = case["menus"]
-    ea = game.sym("EntryAffect__6ccCharFP6ccCharssss")
+    acts = {0: lambda p0: bb.hit(game, BOSS, p0), 1: lambda p0: bb.set_gauge(game, BOSS, p0),
+            2: lambda p0: bb.affect(game, BOSS, 13), 3: lambda p0: bb.affect(game, BOSS, 21),
+            4: lambda p0: bb.set_restore(game, BOSS, p0)}
     for f in range(case["frames"]):
-        game.out.clear()
+        bb.frame_start(game, case, f, sys_)
         game.shards = 0
-        m.store(sys_ + 0x358, 4, case["count"] + 1 + f)
-        mt_now = [v for k, v in menus if k <= f]
-        g.env.menu_type = mt_now[-1] if mt_now else -1
         for sf, kind, p0 in case["script"]:
-            if sf != f:
-                continue
-            if kind == 0:
-                m.call(ea, (BOSS, kite, 1, p0 & 0xFFFF, 0, 0))
-            elif kind == 1:
-                m.store(BOSS + 0xE0 + 0x60, 2, p0 & 0xFFFF)
-            elif kind == 2:
-                m.call(ea, (BOSS, kite, 13, 0, 0, 0))
-            elif kind == 3:
-                m.call(ea, (BOSS, kite, 21, 0, 0, 0))
-            elif kind == 4:
-                m.store(BOSS + 0xE0 + 0x62, 2, p0 & 0xFFFF)
+            if sf == f and kind in acts:
+                acts[kind](p0)
         game.effects_pass()
         m.call(game.sym("Main__8ccBoss02Fv"), (BOSS,))
         frames.append(game_state(game, len(party)))
     return frames
-
-
-def f32s(m, a, n):
-    return [m.load(a + 4 * k, 4) for k in range(n)]
 
 
 def fields(m, base, spec):
@@ -567,64 +328,18 @@ def game_state(game, n):
     }
 
 
-def boss_char_pre(game):
-    """Innis's ccChar as SetBaseParam leaves it (bossTbl row 1)."""
-    import types
-    row = dict(game.c.data.bosses[1])
-    ch = types.SimpleNamespace()
-    ch.row = row
-    ch.type = row.get("type", 0x80)
-    ch.id, ch.level, ch.exp = 1, row.get("level", 1), 0
-    ch.real = list(row["elm"])
-    ch.temp, ch.time = [0] * 16, [0] * 16
-    ch.PP = ch.PPcount = ch.PPrestore = 0
-    ch.HP, ch.SP, ch.maxHP, ch.maxSP = row["maxHP"], row["maxSP"], row["maxHP"], row["maxSP"]
-    ch.cond = [0] * 16
-    ch.speed_value = F_ONE
-    ch.ent_root = 0
-    ch.pos = [0, 0, 0, F_ONE]
-    ch.pos_p = [0, 0, 0, F_ONE]
-    ch.width = row.get("width", 0)
-    return ch
-
-
 def request(game, case, pre):
     """The probe's `innis` request."""
-    b = game.c.b
-    party = case["party"]
-    chars = [ser_char(p, b) for p in party] + [ser_char(pre, b)]
-    n = len(party)
-    members = [k if k < n else -1 for k in range(3)]
-    ids = [party[k].id if k < n else -1 for k in range(3)]
-    kite = party[0]
-    parts = (["innis", len(chars)] + chars + [n] + list(range(n)) + members + ids + [n]
-             + case["center"][:3] + list(kite.pos) + [0, 0, 0, 0]
-             + [case["rand"], case["seed"], case["mti"], case["count"], case["frames"]]
-             + [case["ground"]]
-             + [len(case["script"])])
-    for s in case["script"]:
-        parts += list(s)
-    parts.append(len(case["menus"]))
-    for mm in case["menus"]:
-        parts += list(mm)
+    parts = (bb.party_tokens(game, "innis", case, pre)
+             + [case["rand"], case["seed"], case["mti"], case["count"], case["frames"], case["ground"]]
+             + bb.list_tokens(case["script"]) + bb.list_tokens(case["menus"]))
     parts += bb.blur_tokens(case)
     parts += bb.draw_tokens(case)
     return " ".join(str(x) for x in parts)
 
 
 def compare(game, case, label):
-    pre = boss_char_pre(game)
-    g_frames = run_game(game, case)
-    p_frames = rs.ask([request(game, case, pre)])[0]
-    for f, (a, b_) in enumerate(zip(g_frames, p_frames)):
-        a = rs.norm(a)
-        for k in a:
-            if a[k] != b_.get(k):
-                raise AssertionError(f"{label} frame {f - 1}: {k}\n game {a[k]}\n port {b_.get(k)}\n"
-                                     f" game {a}\n port {b_}")
-    if len(g_frames) != len(p_frames):
-        raise AssertionError(f"{label}: {len(g_frames)} game frames, {len(p_frames)} port frames")
-    return g_frames
+    return bb.compare_frames(label, run_game(game, case), request(game, case, bb.boss_char(game, 1)))
 
 
 # The stand-ins' Creates as Innis calls them (pos and dirc aside): the
@@ -640,48 +355,14 @@ CREATES = {
 
 
 def native_life(game, key):
-    """The Draws the game's effect runs until it clears m_bEnabled: its
-    Create run natively (the stand-in unhooked), then the Draw of what it
-    put in the manager, frame after frame."""
-    m, sym = game.m, game.sym
     name, ptrs, floats, ints = CREATES[key]
-    game.fake_at = FAKE
-    m.mem[MGR:MGR + 0x1038] = bytes(0x1038)
-    m.store(sym("_g_bossEffManager"), 4, MGR)
-
-    def vec(*v):
-        a = game.alloc(16)
-        for k, x in enumerate(v):
-            m.store(a + 4 * k, 4, fbits(x))
-        return a
-    pos, dirc = vec(100.0, -200.0, 0.0, 1.0), vec(0.0, 0.0, 0.5, 0.0)
-    args = tuple({"p": pos, "d": dirc}[c] for c in ptrs) + ints
-    for k, x in enumerate(floats):
-        m.f[12 + k] = fbits(x)
-    stand_in = m.hooks.pop(sym(name))
-    try:
-        k = s32(m.call(sym(name), args))
-    finally:
-        m.hooks[sym(name)] = stand_in
-    made = [e for e in (m.load(MGR + 52 + 4 * j, 4) for j in range(1024)) if e]
-    e = m.load(MGR + 52 + 4 * k, 4) if k >= 0 else made[0]
-    draw = m.load(m.load(e + 12, 4) + 8, 4)
-    n = 0
-    while m.load(e, 1) and n < 2000:
-        m.call(draw, (e,))
-        n += 1
-    m.mem[MGR:MGR + 0x1038] = bytes(0x1038)
-    return n
+    return bb.native_life(game, name, ptrs, floats, ints, bb.NATIVE_VECS[:2], fade=False)
 
 
 class Against(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        if volume.NAME != "mutation":
-            raise unittest.SkipTest("Innis is Mutation's: PINEY_VOLUME=mutation")
-        if not (os.path.exists(rs.ELF) and os.path.exists(rs.ISO)):
-            raise unittest.SkipTest("the disc is not extracted")
-        rs.build()
+        bb.needs(cls, "Innis", ("mutation",))
         cls.game = Game()
 
     def test_effect_lives(self):

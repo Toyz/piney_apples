@@ -50,7 +50,7 @@ eemu.Machine = test_anim.machine_class()
 
 import test_battle_enemy_ai_rs as eai  # noqa: E402
 import test_battle_rs as rs  # noqa: E402
-from test_battle_rs import F_ONE, SCN, fbits, ser_char  # noqa: E402
+from test_battle_rs import F_ONE, NEW, SCN, fbits, ser_char  # noqa: E402
 
 BOSS = 0x01300000               # the ccBoss01 (0x296b0 bytes)
 FAKE = 0x01340000               # stand-in streams, chunks and effects
@@ -352,15 +352,18 @@ def blur_main(game, mgr):
     game.m.call(game.sym("Main__10ccBossBlurFv"), (mgr + 4,))
 
 
-def blur_state(game, mgr):
+def blur_state(game, mgr, own=None):
     """The blur's members as battle_probe's ProbeBlur gives them: scale and
     its start, turn and its start, colour and its copy, enabled, m_exit,
-    the callback, blurRad, and the frame's SetReflex."""
+    the callback (ccBoss03's by name, and `own`, a boss's (symbol, name)),
+    blurRad, and the frame's SetReflex."""
     m = game.m
     b = mgr + 4
     func = m.load(b + 0x2C, 4)
-    cb = game.sym("ccBoss03BlurParamCB__FPfPfPUi")
-    name = 0 if func == 0 else "boss03" if func == cb else hex(func)
+    names = {game.sym("ccBoss03BlurParamCB__FPfPfPUi"): "boss03"}
+    if own is not None:
+        names[game.sym(own[0])] = own[1]
+    name = 0 if func == 0 else names.get(func, hex(func))
     rad_at, init_at = blur_statics(game)
     inited = init_at is None or m.load(init_at, 1) != 0
     return ([m.load(b + o, 4) for o in (0x0C, 0x10, 0x14, 0x18, 0x1C, 0x20, 0x24, 0x28)] + [name]
@@ -412,23 +415,71 @@ def s32(v):
     return v - (1 << 32) if v & 0x80000000 else v
 
 
-class Game:
-    """The machine with Skeith's hooks."""
+# The machine every boss harness runs: the game's battle code
+# (test_battle_rs's Checks) with what each boss's harness stands in for the
+# same way (the streams, ccAnm's clips, the stage fader, the calls noted),
+# and helpers for what several share. A boss's Game names its clips and
+# addresses and adds its own hooks in `boss_hooks`.
+NOP = lambda mm, *a: 0  # noqa: E731
+THIS = lambda mm, a, *_: a  # noqa: E731
+# Left out in every boss's harness: drawing, the layers, the coords.
+NOPS = ("DrawAfterImages__6ccBossFv", "DrawStageEffect__6ccBossFv", "Draw__5ccAnmFv", "Draw__6ccBossFv",
+        "InitAfterImage__6ccBossFP5ccAnmi", "Init__7ccClumpFP12ccClumpChunk", "Init__7ccLayerFsP6ccView",
+        "SetFrame__6ccViewFffffffff", "SetMatrix_PosRotZYX__7ccCoordFPfPf", "__dl__FPv", "__dt__7ccLayerFv")
+# The spells' dust and bursts Fidchell, Macha and Tarvos note.
+SPELL_NOTES = (("effSmoke__FPfPffiiUsUs", "smoke"), ("effSmokeRock__FPfPffiii", "smokerock"),
+               ("ccParticleExplode__FPfPffi", "explode"), ("effRadiateSomething2__FPfPffii", "radiate"),
+               ("effFlareRing__FPfi", "flare"))
+# The clumps' draws and matrices, left out by every boss but Skeith.
+CLUMP_NOPS = ("SetMatrix_PosRotXYZScale__7ccCoordFPfPfPf", "SetMatrix_PosRotZYXScale__7ccCoordFPfPfPf",
+              "Draw__7ccClumpFv", "SetTransparency__7ccClumpFf", "__dt__7ccClumpFv")
+# The lights, the reversed buffer and the anm's render state, left out by
+# Outbreak's and Quarantine's bosses (and Corbenik).
+LIGHT_NOPS = ("Init__11ccOmniLightFP12ccLightChunk", "AddGrp__10ccLightGrpFP7ccLight",
+              "DelGrp__10ccLightGrpFP7ccLight", "__dt__11ccOmniLightFv", "ccSetColor__FPfUif", "__dt__5ccAnmFv",
+              "MakePacket__15ccBufferReverceFv", "SetRenderState__5ccAnmF20CC_RENDER_STATE_TYPEi")
+# Left out by the bosses built on Fidchell's harness (Gorre, Macha, Tarvos,
+# Corbenik): the lights, the clumps, the fades, the font.
+TEMPLATE_NOPS = LIGHT_NOPS + CLUMP_NOPS + (
+    "ChangeClut__7ccClumpFP11ccClutChunkP11ccClutChunk", "__dla__FPv", "ccSqFade__FiUsiUc", "SetHitSW__9ccCharHitFi",
+    "SetActiveLayer__9WORLD_MANFi", "Draw__5ccEffFPfUs", "ResetFogBlend__9ccDrawEnvFv", "SetType__6ccFontFi")
+
+
+class BossGame:
+    """The machine with what every boss's harness hooks alike."""
+
+    CLIPS = ""          # battle_probe's request for the clips' lengths
+    FAKE = MGR = STAGE = 0
+    HEAP = None
+    ANM_CHUNK = ()      # where SetAnm puts a stand-in chunk with frameMax (+0x10)
 
     def __init__(self):
         self.c = rs.Checks()
         g = self.c.game
-        self.g, self.m, self.b = g, g.m, self.c.b
-        self.sym = g.sym
-        self.clips = rs.ask(["bossclips"])[0]
-        self.fake_at = FAKE
+        self.g, self.m = g, g.m
+        self.clips = rs.ask([self.CLIPS])[0]
         self.names = {}         # a stand-in chunk or stream -> its name
         self.anms = {}          # a ccAnm -> [clip, time]
         self.effs = {}          # a stand-in effect -> [kind, count, life]
         self.out = []
+        self.fake_at, self.heap_at = self.FAKE, self.HEAP
+        self.own()
         self.hooks()
         install_blur(self)
         install_draw(self)
+
+    def own(self):
+        """The boss's own state, before its hooks."""
+
+    def sym(self, name):
+        return self.g.sym(name)
+
+    def hook(self, name, fn):
+        self.m.hooks[self.sym(name)] = fn
+
+    def nops(self, names, fn=NOP):
+        for name in names:
+            self.hook(name, fn)
 
     def alloc(self, n, name=None):
         a = self.fake_at
@@ -447,40 +498,26 @@ class Game:
         return out.decode("latin-1")
 
     def hooks(self):
-        m, sym = self.m, self.sym
-        h = m.hooks
-        out = self.out
-
-        def hook(name, fn):
-            h[sym(name)] = fn
-
-        nop = lambda mm, *a: 0  # noqa: E731
-        this = lambda mm, a, *_: a  # noqa: E731
-        # EntryAffect and checkPartyAnnihilation run natively (the boss's
-        # bossAffectFunc, the party's store and hold); GameBattle's stand-ins go.
-        h.pop(sym("EntryAffect__6ccCharFP6ccCharssss"), None)
-        h.pop(sym("checkPartyAnnihilation__Fv"), None)
-        hook("__construct_array", lambda mm, a, *_: a)
+        """EntryAffect and checkPartyAnnihilation run natively (the boss's
+        bossAffectFunc, the party's store and hold); GameBattle's stand-ins
+        go. Then the hooks every boss shares, and the boss's own."""
+        m, h, out = self.m, self.m.hooks, self.out
+        h.pop(self.sym("EntryAffect__6ccCharFP6ccCharssss"), None)
+        h.pop(self.sym("checkPartyAnnihilation__Fv"), None)
+        hook = self.hook
+        self.nops(NOPS)
+        self.nops(("__ct__7ccCoordFv", "__ct__16ccDrawPacketCtrlFv"), THIS)
         hook("GetCCSAdrs__8ccStreamFPCc", lambda mm, n, *_: self.alloc(16, self.cstr(n)))
-        hook("GetChunkAdrsF__8ccStreamFPCci", lambda mm, s, n, *_: self.alloc(16, self.cstr(n)))
-        hook("GetObjAdrsF__7ccClumpFPCciP19ccSubstSearchResult", lambda mm, *a: self.alloc(0x100))
-        hook("__ct__7ccCoordFv", this)
-        hook("Init__7ccClumpFP12ccClumpChunk", nop)
-        hook("ApplyClump__5ccAnmFP7ccClumpP8ccStream", nop)
-        hook("__ct__9ccLatticeFii", this)
-
-        def anm_ct(mm, a, *_):
-            mm.mem[a:a + 0x110] = bytes(0x110)
-            mm.store(a + 0x9C, 2, 256)
-            self.anms[a] = [None, 0]
-            return a
-        hook("__ct__5ccAnmFv", anm_ct)
 
         def set_anm(a, name):
             self.anms[a] = [name, 0]
             m.store(a + 0xAC, 4, 1)
             m.store(a + 0x98, 4, 0)
-
+            if self.ANM_CHUNK:
+                ch = self.alloc(32, name)
+                m.store(ch + 0x10, 4, self.clips.get(name, [0, 0])[0])
+                for o in self.ANM_CHUNK:
+                    m.store(a + o, 4, ch)
         hook("SetAnm__5ccAnmFP10ccAnmChunkUi", lambda mm, a, ch, *_: set_anm(a, self.names.get(ch)) or 0)
         hook("SetAnm__5ccAnmFP8ccStreamPcUi", lambda mm, a, s, n, *_: set_anm(a, self.cstr(n)) or 0)
 
@@ -492,47 +529,16 @@ class Game:
             mm.store(a + 0x98, 4, new >> 8)
             return int(ended)
         hook("_AnimateForward__5ccAnmFUi", forward)
-        for name in ("SetMatrix_PosRotZYX__7ccCoordFPfPf", "Draw__5ccAnmFv", "Draw__6ccBossFv",
-                     "DrawAfterImages__6ccBossFv", "DrawParts__6ccBossFP5ccAnmi", "DrawStageEffect__6ccBossFv",
-                     "InitAfterImage__6ccBossFP5ccAnmi", "NextVertex__9ccLatticeFv", "SetPos__9ccLatticeFPfi",
-                     "Disp__9ccLatticeFv", "__dl__FPv", "MakePacket__15ccBufferReverceFv"):
-            hook(name, nop)
-        hook("__ct__15ccBufferReverceFv", this)
-        hook("Init__7ccLayerFsP6ccView", nop)
-        hook("SetFrame__6ccViewFffffffff", nop)
-        hook("__dt__7ccLayerFv", nop)
-        hook("__ct__16ccDrawPacketCtrlFv", this)
-
-        def center(mm, a, *_):
-            for k in range(4):
-                mm.store(a + 0x1E0 + 4 * k, 4, self.center[k])
-                mm.store(a + 0x1F0 + 4 * k, 4, self.center[k])
-            return 0
-        hook("InitCenterPos__6ccBossFv", center)
 
         def stage_init(mm, a, *_):
-            mm.store(a + 0x29340, 4, STAGE + 0x100)
-            mm.store(a + 0x29344, 4, STAGE)
+            mm.store(a + 0x29340, 4, self.STAGE + 0x100)
+            mm.store(a + 0x29344, 4, self.STAGE)
             mm.store(a + 0x29348, 1, 1)
             mm.store(a + 0x2934C, 4, 0)
             mm.store(a + 0x2933C, 1, 1)
             return 0
         hook("InitStageEffect__6ccBossFv", stage_init)
-        # the stage fader: one element, on from EntryFlash3 to DeleteFade
         self.stage_on = False
-
-        def flash3(mm, f, t0, t1, t2, *_):
-            if f == STAGE:
-                self.stage_on = True
-            return 0
-        hook("EntryFlash3__8ccScFadeFiiiiffff", flash3)
-        hook("CheckFade__8ccScFadeFi", lambda mm, f, i, *_: int(self.stage_on and i == 0))
-
-        def delete_fade(mm, f, i, *_):
-            if f == STAGE:
-                self.stage_on = False
-            return 0
-        hook("DeleteFade__8ccScFadeFi", delete_fade)
 
         def begin_stage(mm, a, rgba, t0, t1, *_):
             out.append(["stage_begin", rgba & 0xFFFFFFFF, s32(t0), s32(t1), s32(mm.r[8])])
@@ -548,83 +554,547 @@ class Game:
             mm.store(ref, 4, 0xFFFFFFFF)
             return 0
         hook("EndStageEffect__6ccBossFRiii", end_stage)
-
-        def flash(mm, f, t, c, *_):
-            out.append(["flash", s32(t), c & 0xFFFFFFFF])
-            return 0
-        hook("EntryFlash__8ccScFadeFiiffff", flash)
         hook("ccSeOn3D__FiPf", lambda mm, se, p, *_: out.append(["se3d", s32(se)]) or 0)
         hook("ccSeOn__Fi", lambda mm, se, *_: out.append(["se", s32(se)]) or 0)
         hook("ccSeOn3DNote__FiPfc", lambda mm, se, p, n, *_: out.append(["se3dnote", s32(se), n & 0xFF]) or 0)
-        hook("EntryAfterImage__6ccBossFP17ENTRYAFTERIMAGE_T", lambda mm, *a: out.append(["afterimage"]) or 0)
         hook("OnCinemaMode__16ccBossEffManagerFi", lambda mm, a, n, *_: out.append(["cinema", s32(n)]) or 0)
         hook("OffCinemaMode__16ccBossEffManagerFv", lambda mm, *a: out.append(["cinema", -99]) or 0)
-        # Unnamed in Outbreak's build (0x00417db0, as test_battle_gorre_rs.py
-        # finds it): OnMagicAtk's only unnamed callee.
-        named = volume.program(volume.ELF).symbol_named("SwitchLayer__11EVENTAREAB0Fv")
-        at = named.value if named else volume.callee("OnMagicAtk__8ccBoss01Fv", 0)
-        h[at] = lambda mm, *a: out.append(["switch_layer"]) or 0
         hook("ccEntryFlyFontNew__FiiPfP6ccCharff",
              lambda mm, k, n, *_: out.append(["flyfont", s32(k), s32(n)]) or 0)
         hook("ccHitMarkDisp__FP6ccCharP6ccChar", lambda mm, *a: out.append(["hitmark"]) or 0)
         hook("ccClearSpcCondition__Fv", lambda mm, *a: out.append(["clear_spc"]) or 0)
-        hook("ccSqFade__FiUsiUc", nop)
-        hook("ccTransPosW2P__FPfPf", lambda mm, o, i, *_: mm.mem.__setitem__(slice(o, o + 16), mm.mem[i:i + 16]) or 0)
-        hook("ccTransPosP2W__FPfPf", lambda mm, o, i, *_: mm.mem.__setitem__(slice(o, o + 16), mm.mem[i:i + 16]) or 0)
-        hook("SetHitSW__9ccCharHitFi", nop)
-        hook("CollisionDetection__9ccCharHitFv", lambda mm, *a: 0)
+        # W2P/P2W are identity.
+        copy = lambda mm, o, i, *_: mm.mem.__setitem__(slice(o, o + 16), mm.mem[i:i + 16]) or 0  # noqa: E731
+        hook("ccTransPosW2P__FPfPf", copy)
+        hook("ccTransPosP2W__FPfPf", copy)
+        self.boss_hooks()
 
-        def effect(kind):
-            def create(mm, *a):
-                args = [s32(mm.r[6]), s32(mm.r[7])] if kind == 2 else ([s32(mm.r[7])] if kind == 3 else [])
-                if kind == 2:
-                    args = [s32(mm.r[6]), s32(mm.r[7])]      # num, life
-                e = self.alloc(16)
-                mm.store(e, 1, 1)
-                self.effs[e] = [kind, 0, eff_life(kind, args)]
-                for k in range(1024):
-                    if mm.load(MGR + 52 + 4 * k, 4) == 0:
-                        mm.store(MGR + 52 + 4 * k, 4, e)
-                        out.append(["eff", kind, k])
-                        return k
-                out.append(["eff", kind, -1])
-                return 0xFFFFFFFF
-            return create
-        hook("ccBossEffWaveShockCreate__FPfPff", effect(0))
-        hook("ccBossEffMagicSquareCreate__FPfi", effect(1))
-        hook("ccBossEffForceGeneratorCreate__FPfPffffiii", effect(2))
-        hook("ccBossEffAutoSamonRingCreate__FPfPfPfi", effect(3))
-        hook("ccBossEffIceBreakCreate__FPff", effect(4))
-        hook("ccBossEffDeadCreate__FPfPfi", effect(5))
+    def boss_hooks(self):
+        """The boss's own hooks."""
 
-        def skill(mm, cp, tp, sid, flag, *_):
-            out.append(["skill", s32(sid)])
+    # What several bosses' harnesses hook alike, each called by those that do.
+
+    def hook_new(self, scalar=True):
+        """operator new[] (and with `scalar`, new) from the boss's heap."""
+        def new(mm, n, *_):
+            a = self.heap_at
+            self.heap_at += (n + 15) & ~15
+            mm.mem[a:a + n] = bytes(n)
+            return a
+        if scalar:
+            self.hook("__nw__FUi", new)
+        self.hook("__nwa__FUi", new)
+
+    def hook_chunks(self):
+        """GetChunkAdrsF: a stand-in chunk; DMY_center01 at the case's centre
+        (game.center)."""
+        def chunk(mm, s, n, *_):
+            name = self.cstr(n)
+            a = self.alloc(32, name)
+            if name == "DMY_center01":
+                for k in range(4):
+                    mm.store(a + 16 + 4 * k, 4, self.center[k])
+            return a
+        self.hook("GetChunkAdrsF__8ccStreamFPCci", chunk)
+
+    def hook_anm_ct(self):
+        """ccAnm::ccAnm: the object cleared, its speed 256, no clip."""
+        def anm_ct(mm, a, *_):
+            mm.mem[a:a + 0x110] = bytes(0x110)
+            mm.store(a + 0x9C, 2, 256)
+            self.anms[a] = [None, 0]
+            return a
+        self.hook("__ct__5ccAnmFv", anm_ct)
+
+    def hook_push(self):
+        """CollisionDetection finds nothing but in the case's push frames
+        (game.push, game.frame_no)."""
+        def collide(mm, hit, *_):
+            if self.push[0] <= self.frame_no < self.push[1]:
+                mm.mem[hit + 0x30:hit + 0x40] = bytes(16)
+                return 1
             return 0
-        hook("ccItemSkillRequest__FP6ccCharP6ccCharii", skill)
+        self.hook("CollisionDetection__9ccCharHitFv", collide)
 
-    def effects_pass(self):
+    def hook_objs(self):
+        """GetObjAdrsF and GetSubstAdrsF: a stand-in object each (Mutation's
+        bosses)."""
+        self.hook("GetObjAdrsF__7ccClumpFPCciP19ccSubstSearchResult", lambda mm, *a: self.alloc(0x100))
+        self.hook("GetSubstAdrsF__5ccAnmFPCcb", lambda mm, *a: self.alloc(0x100))
+
+    def hook_flash3(self):
+        """EntryFlash3 noted with its three times and t0's colour."""
+        def flash3(mm, f, t_in, t_out, hold, *_):
+            self.out.append(["flash3", s32(t_in), s32(t_out), s32(hold), mm.r[8] & 0xFFFFFFFF])
+            return 0
+        self.hook("EntryFlash3__8ccScFadeFiiiiffff", flash3)
+
+    def hook_count(self):
+        """A countdown's number over a character: its place always on
+        screen, the number noted."""
+        self.hook("ccCalcTagPos__FRA4_fRA4_iPf", lambda mm, *a: 1)
+        self.hook("MakeSignedNum__6ccFontFil", lambda mm, f, k, n, *_: self.out.append(["count", s32(n)]) or 0)
+
+    def hook_flash(self):
+        self.hook("EntryFlash__8ccScFadeFiiffff",
+                  lambda mm, f, t, c, *_: self.out.append(["flash", s32(t), c & 0xFFFFFFFF]) or 0)
+
+    def hook_skills(self):
+        """ccItemSkillRequest and Compel noted; cast through it (flag set),
+        _ccSkillRequest's caster side: skillID, skillStatus 9 and
+        targetChar (gcmn 0x00572b78)."""
+        def skill(mm, cp, tp, sid, flag, *_):
+            self.out.append(["skill", s32(sid), int(flag != 0)])
+            if flag:
+                mm.store(cp + 0x7C, 2, sid & 0xFFFF)
+                mm.store(cp + 0x7E, 2, 9)
+                mm.store(cp + 0x78, 4, tp)
+            return 0
+        self.hook("ccItemSkillRequest__FP6ccCharP6ccCharii", skill)
+        self.hook("ccItemSkillCompel__FP6ccCharP6ccCharii", skill)
+
+    def hook_eff_init(self):
+        """ccEff::Init: one pattern (+0x30), so a ccRand() % it holds."""
+        def eff_init(mm, e, *_):
+            mm.store(e + 0x30, 4, 1)
+            return 0
+        self.hook("Init__5ccEffFP10ccEffChunki", eff_init)
+
+    def hook_notes(self, pairs):
+        """Calls that only note themselves: (name, key) each."""
+        for name, key in pairs:
+            self.hook(name, lambda mm, *a, key=key: self.out.append([key]) or 0)
+
+    def hook_after_image_kind(self):
+        """EntryAfterImage noted with its table's first word and +0x14."""
+        def after_image(mm, a, t, *_):
+            self.out.append(["afterimage", mm.load(t, 4), mm.load(t + 0x14, 4)] if t else ["afterimage"])
+            return 0
+        self.hook("EntryAfterImage__6ccBossFP17ENTRYAFTERIMAGE_T", after_image)
+
+    def hook_plane(self):
+        """ccHitCheckLM finds the plane z 0: -1 short of a point above it."""
+        def land(mm, sp, ep, mask, *_):
+            z = mm.load(ep + 8, 4)
+            below = (z & 0x7FFFFFFF) == 0 or z >> 31 == 1
+            mm.f[0] = 0 if below else 0xBF800000
+            return 0
+        self.hook("ccHitCheckLM__FPfPfUi", land)
+
+    def stand_in(self, kind, life, ret=lambda k: k):
+        """A ccBossEff*Create stood in for: a 16-byte effect, m_bEnabled
+        set, in the manager's first free slot, enabled for `life(mm, args)`
+        of the manager's passes; it answers `ret(slot)` (-1 when full)."""
+        def create(mm, *a):
+            e = self.alloc(16)
+            mm.store(e, 1, 1)
+            self.effs[e] = [kind, 0, life(mm, a)]
+            for k in range(1024):
+                if mm.load(self.MGR + 52 + 4 * k, 4) == 0:
+                    mm.store(self.MGR + 52 + 4 * k, 4, e)
+                    self.out.append(["eff", kind, k])
+                    return ret(k)
+            self.out.append(["eff", kind, -1])
+            return 0xFFFFFFFF
+        return create
+
+    def slots(self):
+        """The manager's slots in use: (slot, effect)."""
         m = self.m
         for k in range(1024):
-            e = m.load(MGR + 52 + 4 * k, 4)
+            e = m.load(self.MGR + 52 + 4 * k, 4)
+            if e:
+                yield k, e
+
+    def effects_by_vtable(self, vt):
+        """Each slot's [slot, kind, enabled]: a stand-in's kind, a native's
+        by its vtable (vt: vtable -> kind, -1 when not listed)."""
+        m = self.m
+        return [[k, self.effs[e][0] if e in self.effs else vt.get(m.load(e + 12, 4), -1), m.load(e, 1)]
+                for k, e in self.slots()]
+
+    def manager_pass(self, starts=None, start_life=0):
+        """ccBossEffManager::Draw's loop: a disabled effect freed, a
+        stand-in's life counted, a native effect's Draw (vtable +8) run;
+        then the skill starts' lives (`starts`: effect -> count, endFlag
+        bit 3 of +0x60 from `start_life`) and ccBossBlur::Main."""
+        m = self.m
+        # Read slot by slot: a native Draw may fill a later slot this pass.
+        for k in range(1024):
+            e = m.load(self.MGR + 52 + 4 * k, 4)
             if not e:
                 continue
             if not m.load(e, 1):
-                m.store(MGR + 52 + 4 * k, 4, 0)
+                m.store(self.MGR + 52 + 4 * k, 4, 0)
                 continue
-            st = self.effs[e]
-            st[1] += 1
-            if st[1] >= st[2]:
-                m.store(e, 1, 0)
-        blur_main(self, MGR)
+            st = self.effs.get(e)
+            if st is not None:
+                st[1] += 1
+                if st[1] >= st[2]:
+                    m.store(e, 1, 0)
+                continue
+            m.call(m.load(m.load(e + 12, 4) + 8, 4), (e,))
+        for e in starts or ():
+            starts[e] += 1
+            if starts[e] >= start_life:
+                m.store(e + 0x60, 1, m.load(e + 0x60, 1) | 8)
+        blur_main(self, self.MGR)
+
+
+# A case's run, as every boss's harness lays it.
+
+def seed_rands(game, case):
+    """newlib's rand() at the case's state, ccRand's table from its seed at
+    its index."""
+    m = game.m
+    game.g.set_rand(case["rand"])
+    mt = eai.sgenrand(case["seed"])
+    for k in range(624):
+        m.store(eai.MT + 8 * k, 8, mt[k])
+    m.store(eai.MTI, 4, case["mti"])
+
+
+def lay_party(game, party, plw, party_at):
+    """The party on the command lists' scene, Kite the player (plw +0x20),
+    the party's members and ids (party_at), each member's +0x94 cleared."""
+    m = game.m
+    game.c.scene.put(party, list(range(len(party))), [])
+    m.store(plw + 0x20, 4, SCN)
+    for k in range(3):
+        m.store(party_at + 4 * k, 4, SCN + 0x1000 * k if k < len(party) else 0)
+        m.store(party_at + 12 + 4 * k, 4, party[k].id if k < len(party) else 0xFFFFFFFF)
+    m.store(party_at + 24, 4, len(party))
+    for k in range(len(party)):
+        m.store(SCN + 0x1000 * k + 0x94, 4, 0)
+
+
+def reset_menu(game, case, menu):
+    """No menu up, test_battle's ccMenu cleared, ccSys's count at the case's;
+    ccSys's address."""
+    m = game.m
+    game.g.env.menu_type = -1
+    m.mem[menu:menu + 0x240] = bytes(0x240)
+    sys_ = m.load(game.sym("ccSys"), 4)
+    m.store(sys_ + 0x358, 4, case["count"])
+    return sys_
+
+
+def begin_case(game, case, boss, size, menu, plw, party_at, wm=None, ene_root=True):
+    """A case laid out: the scene reset (new objects at NEW), the stand-ins'
+    and heap's places back, the centre (if the case has one), the boss's
+    memory cleared, the cameras, the manager and the stage fader; worldman
+    (wm) and its event area; the party and the command lists' ends
+    (cmndEneRoot cleared with `ene_root`), the rands, the menu. ccSys's
+    address."""
+    c, m = game.c, game.m
+    c.reset()
+    c.scene.new_at = NEW
+    game.fake_at, game.heap_at = game.FAKE, game.HEAP
+    game.effs.clear()
+    game.anms.clear()
+    game.out.clear()
+    game.stage_on = False
+    if "center" in case:
+        game.center = case["center"]
+    m.mem[boss:boss + size] = bytes(size)
+    put_draw_camera(game, case)
+    make_manager(game, game.MGR, case)
+    m.store(game.sym("_g_bossEffManager"), 4, game.MGR)
+    m.store(game.sym("scFadeDef"), 4, game.STAGE + 0x200)
+    if wm is not None:
+        m.store(game.sym("worldman"), 4, wm)
+        m.store(wm + 1092, 4, wm + 0x800)
+    party = case["party"]
+    lay_party(game, party, plw, party_at)
+    m.store(game.sym("cmndPcLast"), 4, SCN + 0x1000 * (len(party) - 1))
+    m.store(game.sym("cmndEneLast"), 4, 0)
+    if ene_root:
+        m.store(game.sym("cmndEneRoot"), 4, 0)
+    m.store(inf_va(0x00378C5C), 4, 0)
+    seed_rands(game, case)
+    return reset_menu(game, case, menu)
+
+
+def frame_start(game, case, f, sys_):
+    """A frame's start: the out cleared, ccSys's count, the menu up at f."""
+    game.out.clear()
+    game.m.store(sys_ + 0x358, 4, case["count"] + 1 + f)
+    now = [v for k, v in case["menus"] if k <= f]
+    game.g.env.menu_type = now[-1] if now else -1
+
+
+# The script's affects every boss's harness has, on `boss` from Kite.
+
+def hit(game, boss, p0, skill=0, by=None):
+    game.m.call(game.sym("EntryAffect__6ccCharFP6ccCharssss"),
+                (boss, SCN if by is None else by, 1, p0 & 0xFFFF, skill & 0xFFFF, 0))
+
+
+def affect(game, boss, kind, p0=0, skill=0):
+    """EntryAffect(boss, Kite, kind, p0, skill): 13 and 21 the drain's, 3 a
+    hold."""
+    game.m.call(game.sym("EntryAffect__6ccCharFP6ccCharssss"), (boss, SCN, kind, p0 & 0xFFFF, skill & 0xFFFF, 0))
+
+
+def set_gauge(game, boss, p0):
+    """The protect gauge (PP, +0x140)."""
+    game.m.store(boss + 0xE0 + 0x60, 2, p0 & 0xFFFF)
+
+
+def set_restore(game, boss, p0):
+    """The gauge's restore (+0x142)."""
+    game.m.store(boss + 0xE0 + 0x62, 2, p0 & 0xFFFF)
+
+
+def stop_skill(game, boss):
+    """skillID and skillStatus cleared."""
+    game.m.store(boss + 0x7C, 2, 0)
+    game.m.store(boss + 0x7E, 2, 0)
+
+
+def member_hp(game, who, p0):
+    """Member `who`'s HP (0 down)."""
+    game.m.store(SCN + 0x1000 * who + 8, 2, p0 & 0xFFFF)
+
+
+def set_act(game, boss, p0):
+    """The act (+0x1a2) at p0, its process and count at 0."""
+    m = game.m
+    m.store(boss + 0x1A2, 2, p0 & 0xFFFF)
+    m.store(boss + 0x1A4, 2, 0)
+    m.store(boss + 0x1A6, 2, 0)
+
+
+def listed(game, ch):
+    """Whether ch is on the enemies' command list (cmndEneRoot, +0xbc)."""
+    m = game.m
+    a = m.load(game.sym("cmndEneRoot"), 4)
+    n = 0
+    while a and n < 64:
+        if a == ch:
+            return 1
+        a = m.load(a + 0xBC, 4)
+        n += 1
+    return 0
+
+
+def f32s(m, a, n):
+    return [m.load(a + 4 * k, 4) for k in range(n)]
+
+
+def boss_char(game, r):
+    """A boss's ccChar as SetBaseParam leaves it (bossTbl row r), at the
+    origin: the probe makes the boss on it as the game did."""
+    import types
+    row = dict(game.c.data.bosses[r])
+    ch = types.SimpleNamespace()
+    ch.row = row
+    ch.type = row.get("type", 0x80)
+    ch.id, ch.level, ch.exp = r, row.get("level", 1), 0
+    ch.real = list(row["elm"])
+    ch.temp, ch.time = [0] * 16, [0] * 16
+    ch.PP = ch.PPcount = ch.PPrestore = 0
+    ch.HP, ch.SP, ch.maxHP, ch.maxSP = row["maxHP"], row["maxSP"], row["maxHP"], row["maxSP"]
+    ch.cond = [0] * 16
+    ch.speed_value = F_ONE
+    ch.ent_root = 0
+    ch.pos = [0, 0, 0, F_ONE]
+    ch.pos_p = [0, 0, 0, F_ONE]
+    ch.width = row.get("width", 0)
+    return ch
+
+
+def char_tokens(game, case, pre, va=False):
+    """The party and the boss's character as a probe request reads them,
+    then the slots (with `va`, the members' addresses too)."""
+    b = game.c.b
+    party = case["party"]
+    chars = [ser_char(p, b) for p in party] + [ser_char(pre, b)]
+    n = len(party)
+    members = [k if k < n else -1 for k in range(3)]
+    ids = [party[k].id if k < n else -1 for k in range(3)]
+    vas = [SCN + 0x1000 * k if k < n else 0 for k in range(3)] if va else []
+    return [len(chars)] + chars + [n] + list(range(n)) + members + ids + vas + [n]
+
+
+def party_tokens(game, name, case, pre, va=False):
+    """The head of a boss's probe request: its name, the characters and
+    slots (char_tokens), the centre and Kite's place."""
+    return ([name] + char_tokens(game, case, pre, va) + case["center"][:3] + list(case["party"][0].pos)
+            + [0, 0, 0, 0])
+
+
+def list_tokens(rows):
+    """A list of rows as the probe reads it: the count, then each row."""
+    out = [len(rows)]
+    for r in rows:
+        out += list(r)
+    return out
+
+
+# The vectors a stand-in's native Create is given, made in this order: pos,
+# dirc, two turns, a ring's param.
+NATIVE_VECS = (("p", (100.0, -200.0, 0.0, 1.0)), ("d", (0.0, 0.0, 0.5, 0.0)), ("r", (1.5707964, 0, 0, 1.0)),
+               ("q", (1.5707964, 0, 0, -1.0)), ("s", (0.0, 0.33333334, 10.0, 0.0)))
+
+
+def native_life(game, name, ptrs, floats, ints, vecs=NATIVE_VECS, fade=True):
+    """The Draws the game's effect runs until it clears m_bEnabled: its
+    Create `name` run natively (the stand-in unhooked) on the vectors
+    `ptrs` names, `floats` in f12 on and `ints` after them, then the Draw of
+    what it put in the manager, frame after frame (the particles' check
+    native too). `fade`: scFadeDef at the stage fader."""
+    m, sym = game.m, game.sym
+    game.fake_at, game.heap_at = game.FAKE, game.HEAP
+    m.mem[game.MGR:game.MGR + 0x1038] = bytes(0x1038)
+    m.store(sym("_g_bossEffManager"), 4, game.MGR)
+    if fade:
+        m.store(sym("scFadeDef"), 4, game.STAGE + 0x200)
+    made_vecs = {}
+    for key, v in vecs:
+        a = game.alloc(16)
+        for k, x in enumerate(v):
+            m.store(a + 4 * k, 4, fbits(x))
+        made_vecs[key] = a
+    args = tuple(made_vecs[c] for c in ptrs) + tuple(ints)
+    for k, x in enumerate(floats):
+        m.f[12 + k] = fbits(x)
+    stand_in = m.hooks.pop(sym(name))
+    try:
+        k = s32(m.call(sym(name), args))
+    finally:
+        m.hooks[sym(name)] = stand_in
+    # The effect the id names (a magic square's -1: the one it made).
+    made = [e for _, e in game.slots()]
+    e = m.load(game.MGR + 52 + 4 * k, 4) if k >= 0 else made[0]
+    draw = m.load(m.load(e + 12, 4) + 8, 4)
+    check = sym("ccCheckParticleGenerator__FP19ccParticleGenerator")
+    alive = m.hooks.pop(check, None)
+    n = 0
+    try:
+        while m.load(e, 1) and n < 2000:
+            m.call(draw, (e,))
+            n += 1
+    finally:
+        if alive is not None:
+            m.hooks[check] = alive
+    m.mem[game.MGR:game.MGR + 0x1038] = bytes(0x1038)
+    return n
+
+
+def diffs(a, b_, path=""):
+    """Where two JSON values part: the paths and both sides."""
+    if isinstance(a, list) and isinstance(b_, list) and len(a) == len(b_):
+        out = []
+        for k, (x, y) in enumerate(zip(a, b_)):
+            out += diffs(x, y, f"{path}[{k}]")
+        return out
+    if isinstance(a, dict) and isinstance(b_, dict):
+        out = []
+        for k in a:
+            out += diffs(a[k], b_.get(k), f"{path}.{k}")
+        return out
+    return [] if a == b_ else [f"{path}: game {a} port {b_}"]
+
+
+def compare_frames(label, g_frames, line, same=None):
+    """The game's frames against the probe's answer to `line`, frame by
+    frame (`same` first makes both sides comparable); the game's frames."""
+    p_frames = rs.ask([line])[0]
+    for f, (a, b_) in enumerate(zip(g_frames, p_frames)):
+        a = rs.norm(a)
+        if same is not None:
+            same(a, b_)
+        for k in a:
+            if a[k] != b_.get(k):
+                d = "\n  ".join(diffs(a[k], b_.get(k))[:12])
+                raise AssertionError(f"{label} frame {f - 1}: {k}\n  {d}\n act {a.get('act')} port {b_.get('act')}\n"
+                                     f" out {a.get('out')}\n port {b_.get('out')}")
+    if len(g_frames) != len(p_frames):
+        raise AssertionError(f"{label}: {len(g_frames)} game frames, {len(p_frames)} port frames")
+    return g_frames
+
+
+def needs(cls, name, volumes):
+    """setUpClass's checks: the boss's volume and the extracted disc; then
+    the probe built."""
+    if volume.NAME not in volumes:
+        raise unittest.SkipTest(f"{name} is {' and '.join(v.capitalize() + chr(39) + 's' for v in volumes)}: "
+                                f"PINEY_VOLUME={' or '.join(volumes)}")
+    if not (os.path.exists(rs.ELF) and os.path.exists(rs.ISO)):
+        raise unittest.SkipTest("the disc is not extracted")
+    rs.build()
+
+
+class Game(BossGame):
+    """The machine with Skeith's hooks."""
+
+    CLIPS = "bossclips"
+    FAKE, MGR, STAGE = FAKE, MGR, STAGE
+
+    def own(self):
+        self.b = self.c.b
+
+    def boss_hooks(self):
+        m, out = self.m, self.out
+        hook, nop, this = self.hook, NOP, THIS
+        hook("__construct_array", lambda mm, a, *_: a)
+        hook("GetChunkAdrsF__8ccStreamFPCci", lambda mm, s, n, *_: self.alloc(16, self.cstr(n)))
+        hook("GetObjAdrsF__7ccClumpFPCciP19ccSubstSearchResult", lambda mm, *a: self.alloc(0x100))
+        hook("ApplyClump__5ccAnmFP7ccClumpP8ccStream", nop)
+        hook("__ct__9ccLatticeFii", this)
+        self.hook_anm_ct()
+        self.nops(("DrawParts__6ccBossFP5ccAnmi", "NextVertex__9ccLatticeFv", "SetPos__9ccLatticeFPfi",
+                   "Disp__9ccLatticeFv", "MakePacket__15ccBufferReverceFv", "ccSqFade__FiUsiUc",
+                   "SetHitSW__9ccCharHitFi", "CollisionDetection__9ccCharHitFv"))
+        hook("__ct__15ccBufferReverceFv", this)
+
+        def center(mm, a, *_):
+            for k in range(4):
+                mm.store(a + 0x1E0 + 4 * k, 4, self.center[k])
+                mm.store(a + 0x1F0 + 4 * k, 4, self.center[k])
+            return 0
+        hook("InitCenterPos__6ccBossFv", center)
+
+        # the stage fader: one element, on from EntryFlash3 to DeleteFade
+        def flash3(mm, f, t0, t1, t2, *_):
+            if f == STAGE:
+                self.stage_on = True
+            return 0
+        hook("EntryFlash3__8ccScFadeFiiiiffff", flash3)
+        hook("CheckFade__8ccScFadeFi", lambda mm, f, i, *_: int(self.stage_on and i == 0))
+
+        def delete_fade(mm, f, i, *_):
+            if f == STAGE:
+                self.stage_on = False
+            return 0
+        hook("DeleteFade__8ccScFadeFi", delete_fade)
+        self.hook_flash()
+        hook("EntryAfterImage__6ccBossFP17ENTRYAFTERIMAGE_T", lambda mm, *a: out.append(["afterimage"]) or 0)
+        # Unnamed in Outbreak's build (0x00417db0, as test_battle_gorre_rs.py
+        # finds it): OnMagicAtk's only unnamed callee.
+        named = volume.program(volume.ELF).symbol_named("SwitchLayer__11EVENTAREAB0Fv")
+        at = named.value if named else volume.callee("OnMagicAtk__8ccBoss01Fv", 0)
+        m.hooks[at] = lambda mm, *a: out.append(["switch_layer"]) or 0
+
+        # Kind 2's (num, life), kind 3's ring by its last argument.
+        def life(kind):
+            return lambda mm, a: eff_life(kind, [s32(mm.r[6]), s32(mm.r[7])] if kind == 2
+                                          else [s32(mm.r[7])] if kind == 3 else [])
+        for kind, name in enumerate(("ccBossEffWaveShockCreate__FPfPff", "ccBossEffMagicSquareCreate__FPfi",
+                                     "ccBossEffForceGeneratorCreate__FPfPffffiii",
+                                     "ccBossEffAutoSamonRingCreate__FPfPfPfi", "ccBossEffIceBreakCreate__FPff",
+                                     "ccBossEffDeadCreate__FPfPfi")):
+            hook(name, self.stand_in(kind, life(kind)))
+        hook("ccItemSkillRequest__FP6ccCharP6ccCharii",
+             lambda mm, cp, tp, sid, *_: out.append(["skill", s32(sid)]) or 0)
+
+    def effects_pass(self):
+        """The manager's pass: Skeith's effects are all stand-ins."""
+        self.manager_pass()
 
     def effects(self):
-        m = self.m
-        out = []
-        for k in range(1024):
-            e = m.load(MGR + 52 + 4 * k, 4)
-            if e:
-                out.append([k, self.effs[e][0], m.load(e, 1)])
-        return out
+        return self.effects_by_vtable({})
 
 
 def rnd_member(c, rnd, slot):
@@ -678,7 +1148,7 @@ def rnd_case(c, rnd):
 
 
 def run_game(game, case):
-    c, g, m = game.c, game.g, game.m
+    c, m = game.c, game.m
     c.reset()
     game.fake_at = FAKE
     game.effs.clear()
@@ -691,54 +1161,25 @@ def run_game(game, case):
     m.store(game.sym("_g_bossEffManager"), 4, MGR)
     m.store(game.sym("scFadeDef"), 4, STAGE + 0x200)
     party = case["party"]
-    chars = party
-    c.scene.put(chars, list(range(len(chars))), [])
+    lay_party(game, party, PLW, PARTY)
     # the command lists' ends, for ccEntryCmnd: the party's last, no enemies
-    m.store(inf_va(0x00378C4C), 4, SCN + 0x1000 * (len(chars) - 1))
+    m.store(inf_va(0x00378C4C), 4, SCN + 0x1000 * (len(party) - 1))
     m.store(inf_va(0x00378C54), 4, 0)
     m.store(inf_va(0x00378C5C), 4, 0)
     game.center = case["center"]
-    kite = SCN
-    m.store(PLW + 0x20, 4, kite)
-    for k in range(3):
-        m.store(PARTY + 4 * k, 4, SCN + 0x1000 * k if k < len(party) else 0)
-        m.store(PARTY + 12 + 4 * k, 4, party[k].id if k < len(party) else 0xFFFFFFFF)
-    m.store(PARTY + 24, 4, len(party))
-    for k in range(len(party)):
-        m.store(SCN + 0x1000 * k + 0x94, 4, 0)
-    g.set_rand(case["rand"])
-    mt = eai.sgenrand(case["seed"])
-    for k in range(624):
-        m.store(eai.MT + 8 * k, 8, mt[k])
-    m.store(eai.MTI, 4, case["mti"])
-    g.env.menu_type = -1
-    m.mem[MENU:MENU + 0x240] = bytes(0x240)
-    sys_ = m.load(g.sym("ccSys"), 4)
-    m.store(sys_ + 0x358, 4, case["count"])
+    seed_rands(game, case)
+    sys_ = reset_menu(game, case, MENU)
     m.call(game.sym("__ct__8ccBoss01Fv"), (BOSS,))
     post_cams(game, BOSS, case["cam"])
     frames = [game_state(game, len(party))]
-    menus = case["menus"]
-    kite_va = SCN
-    ea = game.sym("EntryAffect__6ccCharFP6ccCharssss")
+    acts = {0: lambda p0: hit(game, BOSS, p0), 1: lambda p0: set_gauge(game, BOSS, p0),
+            2: lambda p0: affect(game, BOSS, 13), 3: lambda p0: affect(game, BOSS, 21),
+            4: lambda p0: set_restore(game, BOSS, p0)}
     for f in range(case["frames"]):
-        game.out.clear()
-        m.store(sys_ + 0x358, 4, case["count"] + 1 + f)
-        mt_now = [v for k, v in menus if k <= f]
-        g.env.menu_type = mt_now[-1] if mt_now else -1
+        frame_start(game, case, f, sys_)
         for sf, kind, p0 in case["script"]:
-            if sf != f:
-                continue
-            if kind == 0:
-                m.call(ea, (BOSS, kite_va, 1, p0 & 0xFFFF, 0, 0))
-            elif kind == 1:
-                m.store(BOSS + 0xE0 + 0x60, 2, p0 & 0xFFFF)
-            elif kind == 2:
-                m.call(ea, (BOSS, kite_va, 13, 0, 0, 0))
-            elif kind == 3:
-                m.call(ea, (BOSS, kite_va, 21, 0, 0, 0))
-            elif kind == 4:
-                m.store(BOSS + 0xE0 + 0x62, 2, p0 & 0xFFFF)
+            if sf == f:
+                acts[kind](p0)
         game.effects_pass()
         m.call(game.sym("Main__8ccBoss01Fv"), (BOSS,))
         # the menu's bar, as Main writes it
@@ -796,62 +1237,16 @@ def pat_tbl(p):
 
 def request(game, case, pre):
     """The probe's `boss` request: the scene as the constructor found it."""
-    b = game.b
-    party = case["party"]
-    chars = [ser_char(p, b) for p in party] + [ser_char(pre, b)]
-    n = len(party)
-    members = [k if k < n else -1 for k in range(3)]
-    ids = [party[k].id if k < n else -1 for k in range(3)]
-    kite = party[0]
-    kdirc = [0, 0, 0, 0]
-    parts = (["boss", len(chars)] + chars + [n] + list(range(n)) + members + ids + [n]
-             + case["center"][:3] + list(kite.pos) + kdirc
-             + [case["rand"], case["seed"], case["mti"], case["count"], case["frames"], len(case["script"])])
-    for s in case["script"]:
-        parts += list(s)
-    parts.append(len(case["menus"]))
-    for mm in case["menus"]:
-        parts += list(mm)
+    parts = (party_tokens(game, "boss", case, pre)
+             + [case["rand"], case["seed"], case["mti"], case["count"], case["frames"]]
+             + list_tokens(case["script"]) + list_tokens(case["menus"]))
     parts += blur_tokens(case)
     parts += draw_tokens(case)
     return " ".join(str(x) for x in parts)
 
 
 def compare(game, case, label):
-    # The boss's character before the constructor: the row's, at the
-    # origin; the probe makes Skeith on it as the game did.
-    pre = boss_char_pre(game)
-    g_frames = run_game(game, case)
-    p_frames = rs.ask([request(game, case, pre)])[0]
-    for f, (a, b_) in enumerate(zip(g_frames, p_frames)):
-        a = rs.norm(a)
-        for k in a:
-            if a[k] != b_.get(k):
-                raise AssertionError(f"{label} frame {f - 1}: {k}\n game {a[k]}\n port {b_.get(k)}\n"
-                                     f" game {a}\n port {b_}")
-    if len(g_frames) != len(p_frames):
-        raise AssertionError(f"{label}: {len(g_frames)} game frames, {len(p_frames)} port frames")
-
-
-def boss_char_pre(game):
-    """Skeith's ccChar as SetBaseParam leaves it (bossTbl row 0)."""
-    import types
-    row = dict(game.c.data.bosses[0])
-    ch = types.SimpleNamespace()
-    ch.row = row
-    ch.type = row.get("type", 0x80)
-    ch.id, ch.level, ch.exp = 0, row.get("level", 1), 0
-    ch.real = list(row["elm"])
-    ch.temp, ch.time = [0] * 16, [0] * 16
-    ch.PP = ch.PPcount = ch.PPrestore = 0
-    ch.HP, ch.SP, ch.maxHP, ch.maxSP = row["maxHP"], row["maxSP"], row["maxHP"], row["maxSP"]
-    ch.cond = [0] * 16
-    ch.speed_value = F_ONE
-    ch.ent_root = 0
-    ch.pos = [0, 0, 0, F_ONE]
-    ch.pos_p = [0, 0, 0, F_ONE]
-    ch.width = row.get("width", 0)
-    return ch
+    return compare_frames(label, run_game(game, case), request(game, case, boss_char(game, 0)))
 
 
 # Skeith's calls (the arguments ccBoss01 passes; pos and dirc aside)
@@ -865,42 +1260,12 @@ CREATES = {
 }
 
 
-def native_life(game, kind):
-    """The Draws the game's effect runs until it clears m_bEnabled: its
-    ccBossEff*Create run natively (the stand-in unhooked), then the Draw of
-    what it put in the manager, frame after frame."""
-    m, sym = game.m, game.sym
+def skeith_life(game, kind):
+    """native_life for Skeith's kind: its ring's param OnMagicAtk's
+    (0, 1/3, 10)."""
     name, ptrs, floats, ints = CREATES[kind]
-    m.mem[MGR:MGR + 0x1038] = bytes(0x1038)
-    m.store(sym("_g_bossEffManager"), 4, MGR)
-
-    def vec(*v):
-        a = game.alloc(16)
-        for k, x in enumerate(v):
-            m.store(a + 4 * k, 4, fbits(x))
-        return a
-    pos, dirc = vec(100.0, -200.0, 0.0, 1.0), vec(0.0, 0.0, 0.5, 0.0)
-    # AutoSamonRing's param: OnMagicAtk's (0, 1/3, 10)
-    prm = vec(0.0, 1.0 / 3, 10.0, 0.0)
-    args = tuple({"p": pos, "d": dirc, "q": prm}[c] for c in ptrs) + ints
-    for k, x in enumerate(floats):
-        m.f[12 + k] = fbits(x)
-    stand_in = m.hooks.pop(sym(name))
-    try:
-        k = s32(m.call(sym(name), args))
-    finally:
-        m.hooks[sym(name)] = stand_in
-    # the effect the id names (MagicSquare's returns -1: the one it made)
-    made = [e for e in (m.load(MGR + 52 + 4 * j, 4) for j in range(1024)) if e]
-    e = m.load(MGR + 52 + 4 * k, 4) if k >= 0 else made[0]
-    assert k >= 0 or len(made) == 1, made
-    draw = m.load(m.load(e + 12, 4) + 8, 4)
-    n = 0
-    while m.load(e, 1) and n < 2000:
-        m.call(draw, (e,))
-        n += 1
-    m.mem[MGR:MGR + 0x1038] = bytes(0x1038)
-    return n
+    vecs = NATIVE_VECS[:2] + (("q", (0.0, 1.0 / 3, 10.0, 0.0)),)
+    return native_life(game, name, ptrs, floats, ints, vecs, fade=False)
 
 
 class Against(unittest.TestCase):
@@ -915,7 +1280,7 @@ class Against(unittest.TestCase):
         for kind, (name, _, _, ints) in CREATES.items():
             args = list(ints[:2]) if kind == 2 else []
             with self.subTest(name):
-                self.assertEqual(native_life(self.game, kind), eff_life(kind, args))
+                self.assertEqual(skeith_life(self.game, kind), eff_life(kind, args))
 
     def test_blur_main(self):
         """ccBossBlur::Main (INF gcmn 0x00461200) on blurs in any state,

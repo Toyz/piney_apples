@@ -502,10 +502,16 @@ Where the code does by hand, per kind, what a system should do once:
       four files. (worklog 529: a `BossDef` row per code, a `Shape` impl per
       class, one `Picture` list; `Out::Wave`, `Out::AfterImageAnm` and
       `Out::DrawAnm` shared; the effects' `Pic`s stay for `GenSpec`.)
-- [ ] Bosses, the Python harnesses: `tools/test_battle_*_rs.py` (13 files)
+- [x] Bosses, the Python harnesses: `tools/test_battle_*_rs.py` (13 files)
       repeat set-up, stand-ins and per-frame compares; lift what they share
       into `test_battle_boss_rs.py`'s helpers (as `draw_case` and the forced
-      cameras were), leaving each file its boss's own cases.
+      cameras were), leaving each file its boss's own cases. (Worklog 668:
+      `BossGame` with the 30 hooks every boss has and opt-in `hook_*`s,
+      `stand_in`, `manager_pass`, `effects_by_vtable`; `begin_case`,
+      `frame_start`, the affects, `char_tokens`/`party_tokens`,
+      `compare_frames`, `native_life`, `needs`. The eleven boss files went
+      from 8,385 lines to 5,756; every Game hooks the same addresses as
+      before.)
 - [x] Boss effects: `enum Fx` in place of 10 `Option<Box>` fields, one
       `Effects::pass(PassMode)` (snapshot vs live length, set vs clear-only
       kept per boss), `BossBase::make_fx`; effect side a `Mirrored` trait,

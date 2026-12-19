@@ -30,8 +30,8 @@ eemu.Machine = test_anim.machine_class()
 import test_battle_enemy_ai_rs as eai  # noqa: E402
 import test_battle_rs as rs  # noqa: E402
 import test_battle_boss_rs as bb  # noqa: E402
-from test_battle_boss_rs import forward_clip, rnd_member, s16, s32  # noqa: E402
-from test_battle_rs import F_ONE, NEW, SCN, fbits, ser_char  # noqa: E402
+from test_battle_boss_rs import f32s, listed, rnd_member, s16, s32  # noqa: E402
+from test_battle_rs import F_ONE, SCN, fbits  # noqa: E402
 
 BOSS = 0x01300000               # the ccBossKyvia01 (0x296a0 bytes) or 02 (0x29740)
 FAKE = 0x01340000               # stand-in streams, chunks and effects
@@ -71,43 +71,28 @@ TABLES = ("KyviaGenerator", "KyviaDmgGenerator", "CoreGenerator", "GomoraGenerat
           "MissileSmokeGenerator", "BurstSmokeGenerator")
 
 
-class Game:
+class Game(bb.BossGame):
     """The machine with Kyvia's hooks."""
 
-    def __init__(self):
-        self.c = rs.Checks()
-        g = self.c.game
-        self.g, self.m = g, g.m
-        self.clips = rs.ask([f"kyviaclips {FIGHT}"])[0]
-        self.names = {}         # a stand-in chunk or stream -> its name
-        self.anms = {}          # a ccAnm -> [clip, time]
+    CLIPS = f"kyviaclips {FIGHT}"
+    FAKE, HEAP, MGR, STAGE = FAKE, SLAVES, MGR, STAGE
+
+    def own(self):
         self.gens = {}          # a particle generator -> (param, first force field)
-        self.out = []
+        self.marker = [0, 0, 0, F_ONE]
         self.moving = 0
         self.ride = 0           # frames the disc rides on after Move
-        self.hooks()
-        bb.install_blur(self)
-        bb.install_draw(self)
+        self.ride2 = 0
+        sym = self.sym
+        self.ball_vt = sym("__vt__20ccBossEffMagicalBall")
+        self.hell_vt = sym("__vt__18HellSpecialExpress") if FIGHT == 4 else -1
+        # The natives' kinds by vtable (battle_probe's eff_num).
+        self.vtables = {sym("__vt__25ccBossEffMeteoriteMissile"): 10, sym("__vt__20ccBossEffThunderbolt"): 17,
+                        self.ball_vt: 18, self.hell_vt: 19}
 
     def sym(self, name):
         s = self.g.prog.symbol_named(name)
         return s.value if s is not None else UNNAMED[volume.NAME][name]
-
-    def alloc(self, n, name=None):
-        a = self.fake_at
-        self.fake_at += (n + 15) & ~15
-        self.m.mem[a:a + n] = bytes(n)
-        if name is not None:
-            self.names[a] = name
-        return a
-
-    def cstr(self, a):
-        m = self.m
-        out = bytearray()
-        while m.mem[a]:
-            out.append(m.mem[a])
-            a += 1
-        return out.decode("latin-1")
 
     def member(self, mm, ptr, kind):
         """Who keeps generator `ptr` ("held"), or whose vector `ptr` is
@@ -145,27 +130,9 @@ class Game:
                 return [role, "aura"]
         return ["?", ptr]
 
-    def hooks(self):
-        m = self.m
-        h = m.hooks
-        out = self.out
-        sym = self.sym
-
-        def hook(name, fn):
-            h[sym(name)] = fn
-
-        nop = lambda mm, *a: 0  # noqa: E731
-        this = lambda mm, a, *_: a  # noqa: E731
-        h.pop(sym("EntryAffect__6ccCharFP6ccCharssss"), None)
-        h.pop(sym("checkPartyAnnihilation__Fv"), None)
-
-        def new_array(mm, n, *_):
-            a = self.slaves_at
-            self.slaves_at += (n + 15) & ~15
-            mm.mem[a:a + n] = bytes(n)
-            return a
-        hook("__nwa__FUi", new_array)
-        hook("GetCCSAdrs__8ccStreamFPCc", lambda mm, n, *_: self.alloc(16, self.cstr(n)))
+    def boss_hooks(self):
+        h, out, hook, sym = self.m.hooks, self.out, self.hook, self.sym
+        self.hook_new(scalar=False)
 
         def chunk(mm, s, n, *_):
             name = self.cstr(n)
@@ -175,11 +142,7 @@ class Game:
                     mm.store(a + 16 + 4 * k, 4, self.marker[k])
             return a
         hook("GetChunkAdrsF__8ccStreamFPCci", chunk)
-        hook("GetObjAdrsF__7ccClumpFPCciP19ccSubstSearchResult", lambda mm, *a: self.alloc(0x100))
-        hook("GetSubstAdrsF__5ccAnmFPCcb", lambda mm, *a: self.alloc(0x100))
-        hook("__ct__7ccCoordFv", this)
-        hook("Init__7ccClumpFP12ccClumpChunk", nop)
-        hook("ApplyClump__5ccAnmFP7ccClumpP8ccStream", nop)
+        self.hook_objs()
 
         def anm_ct(mm, a, *_):
             mm.mem[a:a + 0x110] = bytes(0x110)
@@ -190,33 +153,12 @@ class Game:
             self.anms[a] = [None, 0]
             return a
         hook("__ct__5ccAnmFv", anm_ct)
-
-        def set_anm(a, name):
-            self.anms[a] = [name, 0]
-            m.store(a + 0xAC, 4, 1)
-            m.store(a + 0x98, 4, 0)
-
-        hook("SetAnm__5ccAnmFP10ccAnmChunkUi", lambda mm, a, ch, *_: set_anm(a, self.names.get(ch)) or 0)
-        hook("SetAnm__5ccAnmFP8ccStreamPcUi", lambda mm, a, s, n, *_: set_anm(a, self.cstr(n)) or 0)
-
-        def forward(mm, a, step, *_):
-            clip, time = self.anms.get(a, [None, 0])
-            frames, looping = self.clips.get(clip, [0, 0])
-            new, ended = forward_clip(frames, looping, time, step & 0xFFFF)
-            self.anms[a] = [clip, new]
-            mm.store(a + 0x98, 4, new >> 8)
-            return int(ended)
-        hook("_AnimateForward__5ccAnmFUi", forward)
-        for name in ("SetMatrix_PosRotZYX__7ccCoordFPfPf", "Draw__5ccAnmFv", "Draw__6ccBossFv",
-                     "DrawAfterImages__6ccBossFv", "DrawStageEffect__6ccBossFv",
-                     "InitAfterImage__6ccBossFP5ccAnmi", "__dl__FPv", "DrawBossEffect__6ccBossFv",
-                     "SetMatrix_PosRotXYZScale__7ccCoordFPfPfPf",
-                     "SetMatrix_PosRotZYXScale__7ccCoordFPfPfPf", "SetMatrix_PosRotXYZ__7ccCoordFPfPf",
-                     "Draw__7ccClumpFv", "SetTransparency__7ccClumpFf", "__dt__7ccClumpFv",
-                     "ParticleDelete__19ccParticleGeneratorFv",
-                     "Init__7ccLayerFsP6ccView", "SetFrame__6ccViewFffffffff", "__dt__7ccLayerFv",
-                     "changeCamera__Fi", "DrawPartsClump__6ccBossFP7ccClump", "Init__5ccEffFP10ccEffChunki"):
-            hook(name, nop)
+        self.nops(bb.CLUMP_NOPS + (
+            "ApplyClump__5ccAnmFP7ccClumpP8ccStream", "DrawBossEffect__6ccBossFv", "SetMatrix_PosRotXYZ__7ccCoordFPfPf",
+            "ParticleDelete__19ccParticleGeneratorFv", "changeCamera__Fi", "DrawPartsClump__6ccBossFP7ccClump",
+            "Init__5ccEffFP10ccEffChunki", "ccLandHitCheck__FPfUi",
+            # The thunderbolts' clump (their picture is not compared).
+            "Duplicate__7ccClumpFUi", "ChangeClut__7ccClumpFP11ccClutChunkP11ccClutChunk"))
 
         # The hits' list (SetHitSW, HitEnable, HitDisable and
         # CollisionDetection) runs natively from an empty list each case:
@@ -226,20 +168,7 @@ class Game:
             mm.f[0] = 0xBF800000
             return 0
         hook("ccModelHitCheckQ__FPfPffUii", no_ground)
-        hook("__ct__16ccDrawPacketCtrlFv", this)
 
-
-        def stage_init(mm, a, *_):
-            mm.store(a + 0x29340, 4, STAGE + 0x100)
-            mm.store(a + 0x29344, 4, STAGE)
-            mm.store(a + 0x29348, 1, 1)
-            mm.store(a + 0x2934C, 4, 0)
-            mm.store(a + 0x2933C, 1, 1)
-            return 0
-        hook("InitStageEffect__6ccBossFv", stage_init)
-        hook("ccSeOn3D__FiPf", lambda mm, se, p, *_: out.append(["se3d", s32(se)]) or 0)
-        hook("ccSeOn__Fi", lambda mm, se, *_: out.append(["se", s32(se)]) or 0)
-        hook("ccSeOn3DNote__FiPfc", lambda mm, se, p, n, *_: out.append(["se3dnote", s32(se), n & 0xFF]) or 0)
         def afterimage(mm, this, eai, *_):
             # A core's or a gomora's own: its anm's frame (this->anm,
             # +0xd4; frameNow +0x98) and its m_eai's first six words.
@@ -261,15 +190,9 @@ class Game:
             out.append(["afterimage_anm", s32(mm.load(anm + 0x98, 4))] + vec + words)
             return 0
         hook("EntryAfterImageAnm__6ccBossFP5ccAnmPfPfP17ENTRYAFTERIMAGE_T", afterimage_anm)
-        hook("OnCinemaMode__16ccBossEffManagerFi", lambda mm, a, n, *_: out.append(["cinema", s32(n)]) or 0)
-        hook("OffCinemaMode__16ccBossEffManagerFv", lambda mm, *a: out.append(["cinema", -99]) or 0)
-        hook("ccEntryFlyFontNew__FiiPfP6ccCharff",
-             lambda mm, k, n, *_: out.append(["flyfont", s32(k), s32(n)]) or 0)
-        hook("ccHitMarkDisp__FP6ccCharP6ccChar", lambda mm, *a: out.append(["hitmark"]) or 0)
-        hook("ccClearSpcCondition__Fv", lambda mm, *a: out.append(["clear_spc"]) or 0)
         hook("effResistantShield__FP6ccCharii", lambda mm, ch, k, *_: out.append(["shield", s32(k)]) or 0)
         hook("ccSqFade__FiUsiUc", lambda mm, a, b_, t, *_: out.append(["music_fade", s32(t)]) or 0)
-        hook("effSmokeRock__FPfPffiii", lambda mm, *a: out.append(["smoke_rock"]) or 0)
+        self.hook_notes((("effSmokeRock__FPfPffiii", "smoke_rock"),))
         hook("effSkillStart__FP6ccChariii", lambda mm, ch, sid, *_: out.append(["skill_start", s32(sid)]) or 0)
         hook("ccItemSkillRequest__FP6ccCharP6ccCharii",
              lambda mm, cp, tp, sid, *_: out.append(["skill", s32(sid)]) or 0)
@@ -323,31 +246,6 @@ class Game:
             # EVENTAREAB8's body[n] hit off and on (field 12's walls).
             hook("HitOff__11EVENTAREAB8Fi", lambda mm, a, n, *_: out.append(["gate", s32(n), 0]) or 0)
             hook("HitOn__11EVENTAREAB8Fi", lambda mm, a, n, *_: out.append(["gate", s32(n), 1]) or 0)
-        self.stage_on = False
-
-        def begin_stage(mm, a, rgba, t0, t1, *_):
-            out.append(["stage_begin", rgba & 0xFFFFFFFF, s32(t0), s32(t1), s32(mm.r[8])])
-            self.stage_on = True
-            return 0
-        hook("BeginStageEffect__6ccBossFiiii", begin_stage)
-
-        def end_stage(mm, a, ref, rgba, t, *_):
-            i = s32(mm.load(ref, 4))
-            if 0 <= i < 4 and self.stage_on:
-                out.append(["stage_end", rgba & 0xFFFFFFFF, s32(t)])
-                self.stage_on = False
-            mm.store(ref, 4, 0xFFFFFFFF)
-            return 0
-        hook("EndStageEffect__6ccBossFRiii", end_stage)
-        # The thunderbolts' clump (their picture is not compared).
-        hook("Duplicate__7ccClumpFUi", nop)
-        hook("ChangeClut__7ccClumpFP11ccClutChunkP11ccClutChunk", nop)
-
-
-        hook("ccTransPosW2P__FPfPf", lambda mm, o, i, *_: mm.mem.__setitem__(slice(o, o + 16), mm.mem[i:i + 16]) or 0)
-        hook("ccTransPosP2W__FPfPf", lambda mm, o, i, *_: mm.mem.__setitem__(slice(o, o + 16), mm.mem[i:i + 16]) or 0)
-        hook("ccLandHitCheck__FPfUi", lambda mm, *_: 0)
-
         tables = {sym(n): n[:-len("Generator")] for n in TABLES}
         aura_ff = sym("GomoraAuraGeneratorForceField")
         ff_tables = {n[:-len("Generator")]: sym(n.replace("Generator", "ForceField") if n.endswith("SmokeGenerator")
@@ -432,15 +330,7 @@ class Game:
         bb.blur_main(self, MGR)
 
     def effects(self):
-        m = self.m
-        out = []
-        for k in range(1024):
-            e = m.load(MGR + 52 + 4 * k, 4)
-            if e:
-                vt = m.load(e + 12, 4)
-                kind = {self.meteor_vt: 10, self.bolt_vt: 17, self.ball_vt: 18, self.hell_vt: 19}.get(vt, -1)
-                out.append([k, kind, m.load(e, 1)])
-        return out
+        return self.effects_by_vtable(self.vtables)
 
 
 def rnd_case(c, rnd):
@@ -563,59 +453,24 @@ def gomora_of(m, k):
 
 def run_game(game, case):
     c, g, m = game.c, game.g, game.m
-    c.reset()
     # bossTbl as on the disc: a core's deaths add to its rows' maxHP.
     rows = c.data.bosses
     g.restore(rows[0]["va"], 0x68 * len(rows))
-    c.scene.new_at = NEW
-    game.fake_at = FAKE
-    game.slaves_at = SLAVES
-    game.anms.clear()
     game.gens.clear()
-    game.out.clear()
     game.marker = case["marker"]
     game.moving = case["moving"][0]
-    game.meteor_vt = game.sym("__vt__25ccBossEffMeteoriteMissile")
-    game.bolt_vt = game.sym("__vt__20ccBossEffThunderbolt")
-    game.ball_vt = game.sym("__vt__20ccBossEffMagicalBall")
-    game.hell_vt = game.sym("__vt__18HellSpecialExpress") if FIGHT == 4 else -1
-    game.ride, game.ride2, game.stage_on = 0, case["ride2"], False
+    game.ride, game.ride2 = 0, case["ride2"]
     f_ = FIGHTS[FIGHT]
-    m.mem[BOSS:BOSS + f_["size"]] = bytes(f_["size"])
-    bb.put_draw_camera(game, case)
-    bb.make_manager(game, MGR, case)
+    sys_ = bb.begin_case(game, case, BOSS, f_["size"], MENU, PLW, PARTY)
     m.mem[WM:WM + 0x5000] = bytes(0x5000)
-    m.store(game.sym("_g_bossEffManager"), 4, MGR)
     for name in ("ccCharHitTop", "ccCharHitTail", "ccCharHitEntryNum"):
         m.store(game.sym(name), 4, 0)
-    m.store(game.sym("scFadeDef"), 4, STAGE + 0x200)
     # worldman->eventmap (+1092), its stream (+420) and discPrevPos (+0xca0)
     m.store(game.sym("worldman"), 4, WM)
     m.store(WM + 1092, 4, AREA)
     m.store(AREA + 420, 4, AREA_CCS)
     party = case["party"]
-    c.scene.put(party, list(range(len(party))), [])
-    m.store(game.sym("cmndPcLast"), 4, SCN + 0x1000 * (len(party) - 1))
-    m.store(game.sym("cmndEneLast"), 4, 0)
-    m.store(game.sym("cmndEneRoot"), 4, 0)
-    m.store(inf_va(0x00378C5C), 4, 0)
     kite = SCN
-    m.store(PLW + 0x20, 4, kite)
-    for k in range(3):
-        m.store(PARTY + 4 * k, 4, SCN + 0x1000 * k if k < len(party) else 0)
-        m.store(PARTY + 12 + 4 * k, 4, party[k].id if k < len(party) else 0xFFFFFFFF)
-    m.store(PARTY + 24, 4, len(party))
-    for k in range(len(party)):
-        m.store(SCN + 0x1000 * k + 0x94, 4, 0)
-    g.set_rand(case["rand"])
-    mt = eai.sgenrand(case["seed"])
-    for k in range(624):
-        m.store(eai.MT + 8 * k, 8, mt[k])
-    m.store(eai.MTI, 4, case["mti"])
-    g.env.menu_type = -1
-    m.mem[MENU:MENU + 0x240] = bytes(0x240)
-    sys_ = m.load(g.sym("ccSys"), 4)
-    m.store(sys_ + 0x358, 4, case["count"])
 
     def disc(f):
         p = case["prev"][f]
@@ -630,13 +485,8 @@ def run_game(game, case):
     m.call(game.sym(f_["ct"]), (BOSS, f_["level"]), sp=BOSS_STACK)
     bb.post_cams(game, BOSS, case["cam"])
     frames = [game_state(game, len(party))]
-    menus = case["menus"]
-    ea = game.sym("EntryAffect__6ccCharFP6ccCharssss")
     for f in range(case["frames"]):
-        game.out.clear()
-        m.store(sys_ + 0x358, 4, case["count"] + 1 + f)
-        mt_now = [v for k, v in menus if k <= f]
-        g.env.menu_type = mt_now[-1] if mt_now else -1
+        bb.frame_start(game, case, f, sys_)
         for sf, kind, who, p0, p1 in case["script"]:
             if sf != f:
                 continue
@@ -644,12 +494,11 @@ def run_game(game, case):
             if s16(m.load(on + 8, 2)) != 0 or m.load(on + 0x1D4, 1) != 0:
                 continue
             if kind == 3:
-                # The core's act forced (actNum, actProccess, actCount).
-                for off, v in ((0x1A2, p0), (0x1A4, 0), (0x1A6, 0)):
-                    m.store(on + off, 2, v & 0xFFFF)
-                continue
-            ty = 7 if kind == 2 else 1
-            m.call(ea, (on, kite, ty, p0 & 0xFFFF, p1 & 0xFFFF, 0))
+                bb.set_act(game, on, p0)        # the core's act forced
+            elif kind == 2:
+                bb.affect(game, on, 7, p0, p1)
+            else:
+                bb.hit(game, on, p0, p1)
         disc(f)
         for wf, p in case.get("walks", []):
             if wf == f:
@@ -663,10 +512,6 @@ def run_game(game, case):
         fade_step(m, STAGE + 0x200)
         frames.append(game_state(game, len(party)))
     return frames
-
-
-def f32s(m, a, n):
-    return [m.load(a + 4 * k, 4) for k in range(n)]
 
 
 def fields(m, base, spec):
@@ -788,18 +633,6 @@ GOMORA = ([(0x29368, "u"), (0x2936C, "i"), (0x29370, "f"), (0x293D0, "i"), (0x29
              (0x270, "v")])
 
 
-def listed(game, ch):
-    m = game.m
-    a = m.load(game.sym("cmndEneRoot"), 4)
-    n = 0
-    while a and n < 64:
-        if a == ch:
-            return 1
-        a = m.load(a + 0xBC, 4)
-        n += 1
-    return 0
-
-
 def boss_part(game, a):
     """A ccBoss's as battle_probe's boss_json has them."""
     m = game.m
@@ -901,48 +734,14 @@ def hell_state(game):
     return None
 
 
-def boss_char_pre(game):
-    """The body's ccChar as SetBaseParam leaves it (bossTbl row 12 or 13)."""
-    import types
-    r = FIGHTS[FIGHT]["row"]
-    row = dict(game.c.data.bosses[r])
-    ch = types.SimpleNamespace()
-    ch.row = row
-    ch.type = row.get("type", 0x80)
-    ch.id, ch.level, ch.exp = r, row.get("level", 1), 0
-    ch.real = list(row["elm"])
-    ch.temp, ch.time = [0] * 16, [0] * 16
-    ch.PP = ch.PPcount = ch.PPrestore = 0
-    ch.HP, ch.SP, ch.maxHP, ch.maxSP = row["maxHP"], row["maxSP"], row["maxHP"], row["maxSP"]
-    ch.cond = [0] * 16
-    ch.speed_value = F_ONE
-    ch.ent_root = 0
-    ch.pos = [0, 0, 0, F_ONE]
-    ch.pos_p = [0, 0, 0, F_ONE]
-    ch.width = row.get("width", 0)
-    return ch
-
-
 def request(game, case, pre):
     """The probe's `kyvia` request."""
-    b = game.c.b
-    party = case["party"]
-    chars = [ser_char(p, b) for p in party] + [ser_char(pre, b)]
-    n = len(party)
-    members = [k if k < n else -1 for k in range(3)]
-    ids = [party[k].id if k < n else -1 for k in range(3)]
-    parts = (["kyvia", FIGHT, len(chars)] + chars + [n] + list(range(n)) + members + ids + [n]
-             + case["marker"][:3]
+    parts = (["kyvia", FIGHT] + bb.char_tokens(game, case, pre) + case["marker"][:3]
              + [case["rand"], case["seed"], case["mti"], case["count"], case["frames"], case["ride2"]]
              + case["moving"])
     for p in case["prev"]:
         parts += p
-    parts.append(len(case["script"]))
-    for s in case["script"]:
-        parts += list(s)
-    parts.append(len(case["menus"]))
-    for mm in case["menus"]:
-        parts += list(mm)
+    parts += bb.list_tokens(case["script"]) + bb.list_tokens(case["menus"])
     if FIGHT == 4:
         parts.append(len(case["walks"]))
         for wf, p in case["walks"]:
@@ -952,40 +751,15 @@ def request(game, case, pre):
     return " ".join(str(x) for x in parts)
 
 
-def first_diff(a, b):
-    """Where two values first differ: a list's index with a few around."""
-    if isinstance(a, list) and isinstance(b, list):
-        for i, (x, y) in enumerate(zip(a, b)):
-            if x != y:
-                return f" at [{i}] game {x}\n       port {y}\n around game {a[max(0, i - 3):i + 4]}\n" \
-                       f"        port {b[max(0, i - 3):i + 4]}"
-        return f" lengths {len(a)} {len(b)}: game tail {a[len(b):][:4]} port tail {b[len(a):][:4]}"
-    return f" game {a} port {b}"
-
-
 def compare(game, case, label):
-    pre = boss_char_pre(game)
-    g_frames = run_game(game, case)
-    p_frames = rs.ask([request(game, case, pre)])[0]
-    for f, (a, b_) in enumerate(zip(g_frames, p_frames)):
-        a = rs.norm(a)
-        for k in a:
-            if a[k] != b_.get(k):
-                raise AssertionError(f"{label} frame {f - 1}: {k}\n{first_diff(a[k], b_.get(k))}\n"
-                                     f" game {a[k]}\n port {b_.get(k)}\n game {a}\n port {b_}")
-    if len(g_frames) != len(p_frames):
-        raise AssertionError(f"{label}: {len(g_frames)} game frames, {len(p_frames)} port frames")
-    return g_frames
+    pre = bb.boss_char(game, FIGHTS[FIGHT]["row"])
+    return bb.compare_frames(label, run_game(game, case), request(game, case, pre))
 
 
 class Against(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        if volume.NAME not in ("mutation", "outbreak", "quarantine") or (FIGHT == 4 and volume.NAME != "quarantine"):
-            raise unittest.SkipTest("Kyvia is Mutation's and Outbreak's: PINEY_VOLUME=mutation or outbreak")
-        if not (os.path.exists(rs.ELF) and os.path.exists(rs.ISO)):
-            raise unittest.SkipTest("the disc is not extracted")
-        rs.build()
+        bb.needs(cls, "Kyvia", ("quarantine",) if FIGHT == 4 else ("mutation", "outbreak", "quarantine"))
         cls.game = Game()
 
     def test_parts_shapes(self):

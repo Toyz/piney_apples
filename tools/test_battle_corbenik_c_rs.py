@@ -37,25 +37,22 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import volume  # noqa: E402
-from volume import va as inf_va  # noqa: E402
 
 import test_battle_corbenik_rs as cb  # noqa: E402
 import test_battle_corbenik_b_rs as cbb  # noqa: E402
 import test_battle_enemy_ai_rs as eai  # noqa: E402
 import test_battle_rs as rs  # noqa: E402
 import test_battle_boss_rs as bb  # noqa: E402
-from test_battle_boss_rs import rnd_member, s16, s32  # noqa: E402
-from test_battle_rs import F_ONE, NEW, SCN, fbits, ser_char  # noqa: E402
+from test_battle_boss_rs import f32s, listed, rnd_member, s16, s32  # noqa: E402
+from test_battle_rs import F_ONE, SCN, fbits  # noqa: E402
 
 BOSS = 0x01800000               # the ccBoss08_c (0xa4fb0 bytes, its killer eyes inside)
 BOSS_SIZE = 0xA4FB0
 KILLER0, KILLER_SIZE = 0x293A0, 0x293E0
 EYE_SIZE = 0x293D0
 SCRATCH = 0x01AC4000            # ccSys's matrix stack for SetMatrix_*
-FAKE, MGR, STAGE, WM, FONT, HEAP = cb.FAKE, cb.MGR, cb.STAGE, cb.WM, cb.FONT, cb.HEAP
+MGR, WM = cb.MGR, cb.WM
 PLW, PARTY, MENU = cb.PLW, cb.PARTY, cb.MENU
-DENV = cbb.DENV
 
 WAVE, RING = 0, 3
 TERA, REFRECT = 32, 33
@@ -86,15 +83,7 @@ class Game(cbb.Game):
         self.hooks_c()
 
     def hooks_c(self):
-        m = self.m
-        h = m.hooks
-        out = self.out
-        sym = self.sym
-
-        def hook(name, fn):
-            h[sym(name)] = fn
-
-        nop = lambda mm, *a: 0  # noqa: E731
+        h, out, hook, sym = self.m.hooks, self.out, self.hook, self.sym
         unit = [F_ONE, 0, 0, 0, 0, F_ONE, 0, 0, 0, 0, F_ONE, 0, 0, 0, 0, F_ONE]
 
         def anm_ct(mm, a, *_):
@@ -116,8 +105,7 @@ class Game(cbb.Game):
             mm.mem[a:a + 0x40] = mm.mem[a + 0x40:a + 0x80]
             return 0
         hook("Draw__5ccAnmFv", anm_draw)
-        for name in ("GetAmbient__9ccDrawEnvFPf", "SetAmbient__9ccDrawEnvFPf", "SleepDistantLight__9WORLD_MANFv"):
-            hook(name, nop)
+        self.nops(("GetAmbient__9ccDrawEnvFPf", "SetAmbient__9ccDrawEnvFPf", "SleepDistantLight__9WORLD_MANFv"))
 
         base_chunk = h[sym("GetChunkAdrsF__8ccStreamFPCci")]
 
@@ -150,21 +138,13 @@ class Game(cbb.Game):
         h[0x0030AA40] = lambda mm, ea, on, *_: out.append(["clump", int(on == 1)]) or 0
         hook("EntryFade__8ccScFadeFiiiffff",
              lambda mm, f, t, mode, colour, *_: out.append(["fade", s32(t), s32(mode), colour & 0xFFFFFFFF]) or 0)
-        for name in ("SetBlendTypeAfterImage__6ccBossFUc", "ChangeClut__5ccEffFP11ccClutChunkP11ccClutChunk",
-                     "Draw__5ccObjFf", "Init__5ccObjFP10ccObjChunkPP7ccCoordUi", "SetBlendType__5ccAnmFUc"):
-            hook(name, nop)
+        self.nops(("SetBlendTypeAfterImage__6ccBossFUc", "ChangeClut__5ccEffFP11ccClutChunkP11ccClutChunk",
+                   "Draw__5ccObjFf", "Init__5ccObjFP10ccObjChunkPP7ccCoordUi", "SetBlendType__5ccAnmFUc"))
 
     def effects(self):
-        m = self.m
-        out = []
-        vt = {self.sym("__vt__18ccBossEffTeraLaser"): TERA, self.sym("__vt__24ccBossEffRefrectionLaser"): REFRECT,
-              self.sym("__vt__14ccBossEffDrain"): cbb.DRAIN}
-        for k in range(1024):
-            e = m.load(MGR + 52 + 4 * k, 4)
-            if e:
-                kind = self.effs[e][0] if e in self.effs else vt.get(m.load(e + 12, 4), -1)
-                out.append([k, kind, m.load(e, 1)])
-        return out
+        return self.effects_by_vtable({
+            self.sym("__vt__18ccBossEffTeraLaser"): TERA, self.sym("__vt__24ccBossEffRefrectionLaser"): REFRECT,
+            self.sym("__vt__14ccBossEffDrain"): cbb.DRAIN})
 
 
 def killer_at(k):
@@ -221,106 +201,40 @@ def rnd_case(c, rnd):
 
 
 def run_game(game, case):
-    c, g, m = game.c, game.g, game.m
-    c.reset()
-    c.scene.new_at = NEW
-    game.fake_at = FAKE
-    game.heap_at = HEAP
-    game.effs.clear()
-    game.anms.clear()
-    game.out.clear()
+    m = game.m
     game.gen_made.clear()
     game.gen_life = case["gen_life"]
     game.frame_no = 0
-    game.stage_on = False
-    game.center = case["center"]
     # camera.cpp as the case lays it; a field's game.area: ccBoss::Draw's
     # fade from 7000 over 600.
-    bb.put_draw_camera(game, case)
-    m.mem[FONT:FONT + 0x100] = bytes(0x100)
-    m.store(game.sym("font"), 4, FONT)
-    m.mem[DENV:DENV + 0x200] = bytes(0x200)
-    m.store(game.sym("active__9ccDrawEnv"), 4, DENV)
-    m.store(game.sym("cmn_bossCam__10ccIBossEff"), 4, 0)
-    m.store(game.sym("blurRad$1026"), 4, 0)
-    m.mem[BOSS:BOSS + BOSS_SIZE] = bytes(BOSS_SIZE)
-    bb.make_manager(game, MGR, case)
-    m.store(game.sym("_g_bossEffManager"), 4, MGR)
-    m.store(game.sym("scFadeDef"), 4, STAGE + 0x200)
-    m.store(game.sym("worldman"), 4, WM)
-    m.store(WM + 1092, 4, WM + 0x800)
-    party = case["party"]
-    c.scene.put(party, list(range(len(party))), [])
-    m.store(game.sym("cmndPcLast"), 4, SCN + 0x1000 * (len(party) - 1))
-    m.store(game.sym("cmndEneLast"), 4, 0)
-    m.store(game.sym("cmndEneRoot"), 4, 0)
-    m.store(inf_va(0x00378C5C), 4, 0)
-    kite = SCN
-    m.store(PLW + 0x20, 4, kite)
-    for k in range(3):
-        m.store(PARTY + 4 * k, 4, SCN + 0x1000 * k if k < len(party) else 0)
-        m.store(PARTY + 12 + 4 * k, 4, party[k].id if k < len(party) else 0xFFFFFFFF)
-    m.store(PARTY + 24, 4, len(party))
-    for k in range(len(party)):
-        m.store(SCN + 0x1000 * k + 0x94, 4, 0)
-    g.set_rand(case["rand"])
-    mt = eai.sgenrand(case["seed"])
-    for k in range(624):
-        m.store(eai.MT + 8 * k, 8, mt[k])
-    m.store(eai.MTI, 4, case["mti"])
-    g.env.menu_type = -1
-    m.mem[MENU:MENU + 0x240] = bytes(0x240)
-    sys_ = m.load(g.sym("ccSys"), 4)
-    m.store(sys_ + 0x358, 4, case["count"])
+    cb.statics(game, cam_id=False, denv=True)
+    sys_ = bb.begin_case(game, case, BOSS, BOSS_SIZE, MENU, PLW, PARTY, WM)
     m.store(sys_ + 604, 4, SCRATCH)
+    party = case["party"]
     game.out.clear()
     m.call(game.sym("__ct__10ccBoss08_cFv"), (BOSS,))
     bb.post_cams(game, BOSS, case["cam"])
     eyes = m.load(BOSS + 656, 4)
     frames = [game_state(game, len(party), eyes)]
-    menus = case["menus"]
-    ea = game.sym("EntryAffect__6ccCharFP6ccCharssss")
+    acts = cb.form_acts(game, party)
+    acts[16] = lambda who, p0: cb.set_hp(game, killer_at(who % 3), p0)
     for f in range(case["frames"]):
-        game.out.clear()
+        bb.frame_start(game, case, f, sys_)
         game.frame_no = f
-        m.store(sys_ + 0x358, 4, case["count"] + 1 + f)
-        mt_now = [v for k, v in menus if k <= f]
-        g.env.menu_type = mt_now[-1] if mt_now else -1
         for sf, kind, who, p0, p1 in case["script"]:
             if sf != f:
                 continue
-            if kind == 0:
-                m.call(ea, (BOSS, kite, 1, p0 & 0xFFFF, 0, 0))
-            elif kind == 2:
-                m.call(ea, (BOSS, kite, 13, 0, 0, 0))
-            elif kind in (5, 6):
-                m.call(ea, (BOSS, kite, kind, 0, 0, 0))
-            elif kind == 7 and who < len(party):
-                m.store(SCN + 0x1000 * who + 8, 2, p0 & 0xFFFF)
-            elif kind == 8:
-                m.store(BOSS + 0x1A2, 2, p0 & 0xFFFF)
-                m.store(BOSS + 0x1A4, 2, 0)
-                m.store(BOSS + 0x1A6, 2, 0)
-            elif kind == 9:
-                m.call(ea, (BOSS, kite, 3, p0 & 0xFFFF, 0, 0))
-            elif kind == 10:
-                m.call(ea, (BOSS, kite, 1, p0 & 0xFFFF, who & 0xFFFF, 0))
-            elif kind == 13:
-                m.store(BOSS + 0x7C, 2, 0)
-                m.store(BOSS + 0x7E, 2, 0)
-            elif kind == 14:
-                m.store(BOSS + 0x70, 2, p0 & 0xFFFF)
-            elif kind == 15:
-                m.call(ea, (killer_at(who % 3), kite, 1, p0 & 0xFFFF, p1 & 0xFFFF, 0))
-            elif kind == 16:
-                m.store(killer_at(who % 3) + 0x70, 2, p0 & 0xFFFF)
+            if kind == 15:
+                # A killer eye hit, with skill p1.
+                bb.hit(game, killer_at(who % 3), p0, p1)
+            elif kind in acts:
+                acts[kind](who, p0)
         game.effects_pass()
         m.call(game.sym("Main__10ccBoss08_cFv"), (BOSS,))
         frames.append(game_state(game, len(party), eyes))
     return frames
 
 
-f32s = cbb.f32s
 
 
 def target_of(n, tgt):
@@ -351,7 +265,7 @@ def killer_state(game, a, n):
             + f32s(m, a + 0x50, 3) + f32s(m, a + 0x60, 3)
             + [ld(0x70, 2, True), ld(0x74, 2, True), ld(0x1D4, 1, True), ld(0x1D5, 1, True), ld(0x1D6, 1, True),
                ld(0x1D0, 1, True), ld(0x88), ld(0x8C), ld(0x188), ld(0x18C)] + f32s(m, a + 0x190, 3)
-            + [target_of(n, ld(0x78)), cb.listed(game, a), int(ld(0x29350) != 0)] + f32s(m, a + 0x293B0, 3)
+            + [target_of(n, ld(0x78)), listed(game, a), int(ld(0x29350) != 0)] + f32s(m, a + 0x293B0, 3)
             + [ld(0x293C0), ld(0x293C4), clip[0] or "", clip[1] >> 8, ld(0x29328, 4, True), ld(0x20C, 4, True)]
             + f32s(m, a + 0x1B0, 3))
 
@@ -383,7 +297,7 @@ def game_state(game, n, eyes):
         "flags": [ld(0x1D0, 1, True), ld(0x1D1, 1, True), ld(0x1D2, 1, True), ld(0x1D3, 1, True),
                   ld(0x1D4, 1, True), ld(0x1D5, 1, True), ld(0x1D6, 1, True), ld(0x1D7, 1, True),
                   s32(ld(0x2BC)), s32(ld(0x29334)), int(ld(0x29338) != 0), ld(0x1A0, 2, True),
-                  cb.listed(game, a)],
+                  listed(game, a)],
         "tr": [ld(0x88), ld(0x8C)],
         "anm": [clip[0] or "", clip[1] >> 8, m.load(anm + 0x9C, 2)],
         "third": third,
@@ -403,65 +317,23 @@ def game_state(game, n, eyes):
     }
 
 
-def boss_char_pre(game):
-    """The third form's ccChar as SetBaseParam leaves it (bossTbl row 9)."""
-    ch = cb.boss_char_pre(game)
-    row = dict(game.c.data.bosses[ROW])
-    ch.row = row
-    ch.type = row.get("type", 0x80)
-    ch.id, ch.level = ROW, row.get("level", 1)
-    ch.real = list(row["elm"])
-    ch.HP, ch.SP, ch.maxHP, ch.maxSP = row["maxHP"], row["maxSP"], row["maxHP"], row["maxSP"]
-    ch.width = row.get("width", 0)
-    return ch
-
-
 def request(game, case, pre):
-    b = game.c.b
-    party = case["party"]
-    chars = [ser_char(p, b) for p in party] + [ser_char(pre, b)]
-    n = len(party)
-    members = [k if k < n else -1 for k in range(3)]
-    ids = [party[k].id if k < n else -1 for k in range(3)]
-    kite = party[0]
-    parts = (["corbenikc", len(chars)] + chars + [n] + list(range(n)) + members + ids + [n]
-             + case["center"][:3] + list(kite.pos) + [0, 0, 0, 0]
-             + [case["rand"], case["seed"], case["mti"], case["count"], case["frames"], case["gen_life"]])
-    parts.append(len(case["script"]))
-    for s in case["script"]:
-        parts += list(s)
-    parts.append(len(case["menus"]))
-    for mm in case["menus"]:
-        parts += list(mm)
+    parts = (bb.party_tokens(game, "corbenikc", case, pre)
+             + [case["rand"], case["seed"], case["mti"], case["count"], case["frames"], case["gen_life"]]
+             + bb.list_tokens(case["script"]) + bb.list_tokens(case["menus"]))
     parts += bb.blur_tokens(case)
     parts += bb.draw_tokens(case)
     return " ".join(str(x) for x in parts)
 
 
 def compare(game, case, label):
-    pre = boss_char_pre(game)
-    g_frames = run_game(game, case)
-    p_frames = rs.ask([request(game, case, pre)])[0]
-    for f, (a, b_) in enumerate(zip(g_frames, p_frames)):
-        a = rs.norm(a)
-        for k in a:
-            if a[k] != b_.get(k):
-                d = "\n  ".join(cb.diffs(a[k], b_.get(k))[:12])
-                raise AssertionError(f"{label} frame {f - 1}: {k}\n  {d}\n act {a['act']} port {b_['act']}\n"
-                                     f" out {a['out']}\n port {b_['out']}")
-    if len(g_frames) != len(p_frames):
-        raise AssertionError(f"{label}: {len(g_frames)} game frames, {len(p_frames)} port frames")
-    return g_frames
+    return bb.compare_frames(label, run_game(game, case), request(game, case, bb.boss_char(game, ROW)))
 
 
 class Against(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        if volume.NAME != "quarantine":
-            raise unittest.SkipTest("Corbenik is Quarantine's: PINEY_VOLUME=quarantine")
-        if not (os.path.exists(rs.ELF) and os.path.exists(rs.ISO)):
-            raise unittest.SkipTest("the disc is not extracted")
-        rs.build()
+        bb.needs(cls, "Corbenik", ("quarantine",))
         cls.game = Game()
 
     def test_cases(self):
