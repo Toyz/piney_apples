@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 
 use piney_data::archive::Archive;
-use piney_desktop::layers::Layers;
+use piney_desktop::draw::layers::Layers;
 use piney_effect::draw::Camera as FxCamera;
 use piney_effect::eff::Eff;
 use piney_effect::files::{Assets, ObjRef};

@@ -443,7 +443,7 @@ The pushes are read from `ccSys` +0x2d0 against the save's `assignPADok` and
   `SetLoadPar`.
 
 `ccSaveSys` (sdmng.cpp, the desktop's port in
-`piney_desktop::savesys`) for the load:
+`piney_desktop::card::savesys`) for the load:
 
 ```
 LoadSelectReq (0x00171990)   proccess 5, result 16          (5 waits)

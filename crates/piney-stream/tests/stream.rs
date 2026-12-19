@@ -12,7 +12,7 @@ use std::path::PathBuf;
 
 use piney_data::iso::Iso;
 use piney_data::volume::Volume;
-use piney_desktop::view::View;
+use piney_desktop::draw::view::View;
 use piney_stream::file::StreamFile;
 use piney_stream::scene::{Loaded, Scene};
 use piney_stream::{draw, load, table};
@@ -337,7 +337,7 @@ fn play(iso: &mut Iso, volume: Volume, fx: &[Vec<String>], num: usize) -> (usize
         // The camera: SetMatrix_PosRotXYZDebug and SetView in VU0's
         // arithmetic, bit for bit (the fixture's %.9g reads back exact).
         let c = by_step[&("camera", k)];
-        let view = View::new(piney_desktop::camera::default_projection(), sc.view_camera());
+        let view = View::new(piney_desktop::draw::camera::default_projection(), sc.view_camera());
         let got: Vec<u32> = view.world_screen_bits().concat();
         let want: Vec<u32> = c[4..20].iter().map(|x| x.parse::<f32>().unwrap().to_bits()).collect();
         assert_eq!(got, want, "stream {num} step {k} world_screen");

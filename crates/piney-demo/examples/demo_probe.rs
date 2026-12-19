@@ -22,11 +22,11 @@ use piney_demo::newgame::{NewGameTables, load_game, new_game};
 use piney_demo::opening::{Env, Opening};
 use piney_demo::seam::{MenuFrame, SystemMenu};
 use piney_demo::{Control, Phase, Request, task};
-use piney_desktop::anm::{Ctx, trace};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::card::FilesCard;
-use piney_desktop::savesys::{OPERATE_TITLE, SaveSys};
-use piney_desktop::view::View;
+use piney_desktop::card::savesys::{OPERATE_TITLE, SaveSys};
+use piney_desktop::draw::anm::{Ctx, trace};
+use piney_desktop::draw::view::View;
 use piney_input::{Buttons, Pad};
 
 /// A system menu stuck at one `CheckMenuType`, recording the requests.
@@ -817,7 +817,7 @@ fn lit(iso_path: &str, archive: &Arc<Archive>, frames: &[i64]) -> Result<String,
             })
             .collect();
         let o = d.opening();
-        let mut anms: Vec<&piney_desktop::anm::Anm> = vec![&o.camera, &o.a_win];
+        let mut anms: Vec<&piney_desktop::draw::anm::Anm> = vec![&o.camera, &o.a_win];
         for group in [&o.a_ico, &o.a_ico_d, &o.a_app, &o.a_app_d] {
             anms.extend(group.iter());
         }

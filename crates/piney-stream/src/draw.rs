@@ -11,10 +11,10 @@ use glam::Mat4;
 use piney_data::field::ee;
 use piney_data::light::Light;
 use piney_data::vu0::{self, M4, V4, to_mat4};
-use piney_desktop::anm::{Ctx, OPAQUE_TRANSPARENCY, model_lights, model_state, sort_key};
 use piney_desktop::assets::{TEX_FLAG_CLAMP, TEX_FLAG_SORTED};
-use piney_desktop::camera::frame_projection;
-use piney_desktop::view::View;
+use piney_desktop::draw::anm::{Ctx, OPAQUE_TRANSPARENCY, model_lights, model_state, sort_key};
+use piney_desktop::draw::camera::frame_projection;
+use piney_desktop::draw::view::View;
 use piney_draw::{AlphaFail, AlphaTest, Cmd, Compare, Filter, Lights, MmatDraw, ModelDraw, TexFunc, TexParams, Wrap};
 
 use crate::scene::{Loaded, Scene};
@@ -42,9 +42,9 @@ pub fn draw(ctx: &mut Ctx, loaded: &Loaded, scene: &Scene) {
 /// `InitScene`'s shadow packets (mode 1, darkness 0x20, each on its shadow
 /// layer) over the scene's view: its frame's clip box
 /// (`ccView::GetScreenClip`), near 8, far 2^20.
-fn shadows(scene: &Scene, view: &View) -> piney_desktop::shadow::Shadows {
-    use piney_desktop::shadow::{ShadowPacket, ShadowView, Shadows};
-    use piney_desktop::view::{XYOFFSET_X, XYOFFSET_Y};
+fn shadows(scene: &Scene, view: &View) -> piney_desktop::draw::shadow::Shadows {
+    use piney_desktop::draw::shadow::{ShadowPacket, ShadowView, Shadows};
+    use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
     if scene.shadows.is_empty() {
         return Shadows::default();
     }
@@ -57,7 +57,7 @@ fn shadows(scene: &Scene, view: &View) -> piney_desktop::shadow::Shadows {
             .collect(),
         view: Some(ShadowView {
             world_screen: *view.world_screen_bits(),
-            view_screen: piney_desktop::camera::view_screen(view.camera().fov, view.projection()),
+            view_screen: piney_desktop::draw::camera::view_screen(view.camera().fov, view.projection()),
             near: 8.0f32.to_bits(),
             far: 1_048_576.0f32.to_bits(),
             clip: [lo[0], lo[1], hi[0], hi[1]].map(f32::to_bits),
@@ -88,7 +88,7 @@ fn cast_shadow(ctx: &mut Ctx, loaded: &Loaded, scene: &Scene, i: usize) {
         .model
         .zip(scene.visible(i))
         .and_then(|((g, m), tp)| loaded.files[g].sf.models.get(&m)?.checked_max(tp.to_bits()));
-    env.cast(mesh, scale.to_bits(), scene.world(i), piney_desktop::shadow::Prelude { parent: true, checked });
+    env.cast(mesh, scale.to_bits(), scene.world(i), piney_desktop::draw::shadow::Prelude { parent: true, checked });
 }
 
 /// The scene's world-to-screen matrix, its camera as [`draw`] sets it: for
@@ -263,7 +263,7 @@ fn draw_model(
 /// `ccModel::Draw`'s sort key for a model without a bounding box (a bone or
 /// skin model: a rigid one keys on its vertex box,
 /// [`piney_data::model::Model::vertex_box`]), `M[2][3] / M[3][3]` of
-/// `world_screen * lw` ([`piney_desktop::anm::sort_key`]), in VU0's
+/// `world_screen * lw` ([`piney_desktop::draw::anm::sort_key`]), in VU0's
 /// arithmetic. The view screen's w row is (0, 0, 1, 0), so the key needs only
 /// `world_view`'s third row and `lw`, taken as the game has them
 /// (`Scene::view_camera`): for planes square to the view the key is the

@@ -24,7 +24,7 @@ use piney_data::volume::Volume;
 use piney_data::vu0::{UNIT, invers, mul_matrix, rot_matrix, trans_matrix};
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
-use piney_desktop::layers::Layers;
+use piney_desktop::draw::layers::Layers;
 
 pub mod def;
 

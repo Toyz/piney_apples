@@ -13,7 +13,7 @@ use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_demo::{Config, Demo, Request};
 use piney_desktop::card::{FilesCard, NoCard};
-use piney_desktop::soft::{self, Canvas};
+use piney_desktop::draw::soft::{self, Canvas};
 use piney_draw::{Cmd, Frame};
 use piney_input::{Buttons, Pad, Raw};
 

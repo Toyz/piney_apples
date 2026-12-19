@@ -318,7 +318,7 @@ beyond 6,000 again of an eighth-size one: the distance goes soft. sysLayer,
 made at start-up, draws after `GO`'s objLayer of the same priority 0
 (piney-desktop's `Layers::older`), so the sky, the ground and the objects
 soften while the characters (charLayer) and the effects stay sharp. The
-port draws them as `piney_desktop::noiz::Sampling::shade_own`'s strips on
+port draws them as `piney_desktop::draw::noiz::Sampling::shade_own`'s strips on
 `TexRef::ScaledFrame`, a texture the renderer reads through the smaller
 copy; the strips match what the game's `MakePacket` sends in eemu (places,
 Z, UVs, colour).

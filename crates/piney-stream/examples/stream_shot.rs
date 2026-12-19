@@ -14,7 +14,7 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_data::save::{InitText, SaveData, offset};
-use piney_desktop::soft::{self, Canvas};
+use piney_desktop::draw::soft::{self, Canvas};
 use piney_draw::Frame;
 use piney_input::Pad;
 use piney_stream::event::EventStream;
@@ -90,8 +90,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut data = None;
     if banner {
         let d = Arc::new(Archive::new(iso.read_path("DATA/DATA.BIN")?)?);
-        let w = piney_desktop::message::WindowTexture::read_named(&d, SkillNames::FILE, SkillNames::TEXTURE, None)
-            .ok_or("no TEX_detadrain in DATA.BIN")?;
+        let w =
+            piney_desktop::event::message::WindowTexture::read_named(&d, SkillNames::FILE, SkillNames::TEXTURE, None)
+                .ok_or("no TEX_detadrain in DATA.BIN")?;
         if let piney_draw::TexRef::Ccs { texture, clut, .. } = w.tex {
             opts.skill_names = Some(SkillNames { texture, clut, tex_h: w.tex_h });
         }

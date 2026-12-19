@@ -6,7 +6,7 @@
 //! `ccEntryFlyFontNew*` functions the battle code calls (0x0051afc0 ..). The
 //! rules are in docs/engine/effects.md ("The stacked numbers").
 
-use piney_desktop::view::LayerView;
+use piney_desktop::draw::view::LayerView;
 
 use crate::ee::{self, F, ONE, V4};
 use crate::flyfont::{self, Font, Strings};

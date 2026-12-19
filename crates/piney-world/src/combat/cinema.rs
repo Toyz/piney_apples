@@ -10,10 +10,10 @@
 
 use piney_data::field::ee::{self, le, lt};
 use piney_data::volume::Volume;
-use piney_desktop::anm::Ctx;
-use piney_desktop::fade;
-use piney_desktop::sprite::Sprite;
-use piney_desktop::view::{LayerView, View};
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::fade;
+use piney_desktop::draw::sprite::Sprite;
+use piney_desktop::draw::view::{LayerView, View};
 use piney_draw::{Cmd, TexRef};
 
 /// The cinema's layer: `ccLayer::Init(241, sysLayer's view)`.

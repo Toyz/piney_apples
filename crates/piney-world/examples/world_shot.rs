@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
-use piney_desktop::soft::{self, Canvas};
+use piney_desktop::draw::soft::{self, Canvas};
 use piney_draw::Frame;
 use piney_input::{Pad, Raw};
 use piney_world::{SaveState, World, ee};

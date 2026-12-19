@@ -16,14 +16,14 @@ use piney_data::vu0;
 use piney_draw::TexRef;
 use piney_input::{Buttons, Pad};
 
-use crate::anm::{Anm, Ctx, Instance, draw_model};
 use crate::assets::{Assets, SceneFile};
 use crate::content::{self, Mail, ReMail, Rows};
-use crate::kanji::{Fonts, Kanji, Names};
-use crate::layers::{KANJI_LAYER, RES_LAYER, RESK_LAYER};
+use crate::draw::anm::{Anm, Ctx, Instance, draw_model};
+use crate::draw::kanji::{Fonts, Kanji, Names};
+use crate::draw::layers::{KANJI_LAYER, RES_LAYER, RESK_LAYER};
+use crate::draw::sprite::Sprite;
+use crate::draw::view::LayerView;
 use crate::save::{MAIL_SLOTS, MailState, SaveState};
-use crate::sprite::Sprite;
-use crate::view::LayerView;
 use crate::{Request, Se};
 use piney_data::tables::kanji;
 

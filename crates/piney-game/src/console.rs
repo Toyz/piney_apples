@@ -10,9 +10,9 @@
 
 use std::cell::Cell;
 
-use piney_desktop::anm::Ctx;
-use piney_desktop::kanji::{Fonts, Kanji, Names};
-use piney_desktop::view::View;
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::kanji::{Fonts, Kanji, Names};
+use piney_desktop::draw::view::View;
 use piney_draw::Frame;
 use piney_gs::Overlay;
 
@@ -506,8 +506,8 @@ impl Console {
         let log = &self.log[self.log.len().saturating_sub(SHOT_LINES)..];
         let lines = log.len() + 1;
         let h = LINE_H * lines as f32 + 8.0;
-        piney_desktop::fade::draw_rect(&mut ctx, LAYER, [0.0, 0.0, 512.0, h], 0x6000_0000, 0x6000_0000, 0, 1);
-        let view = piney_desktop::message::menu_view();
+        piney_desktop::draw::fade::draw_rect(&mut ctx, LAYER, [0.0, 0.0, 512.0, h], 0x6000_0000, 0x6000_0000, 0, 1);
+        let view = piney_desktop::event::message::menu_view();
         let names = Names::default();
         let prompt = format!("] {}_", self.line);
         for (i, text) in log.iter().chain(std::iter::once(&prompt)).enumerate() {
@@ -848,6 +848,6 @@ mod tests {
             }
         }
         let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/shots".into());
-        std::fs::write(format!("{dir}/console.png"), piney_desktop::soft::png(1280, 960, &img)).unwrap();
+        std::fs::write(format!("{dir}/console.png"), piney_desktop::draw::soft::png(1280, 960, &img)).unwrap();
     }
 }

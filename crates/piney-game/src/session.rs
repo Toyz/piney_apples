@@ -142,7 +142,7 @@ pub struct Session {
     game_fade: piney_demo::fade::ScFade,
     last_shown: Option<Frame>,
     /// `fontSys` and the volume's two pause texts, made at the first pause.
-    pause_font: Option<(piney_desktop::sprite::Sprite, [Vec<u8>; 2])>,
+    pause_font: Option<(piney_desktop::draw::sprite::Sprite, [Vec<u8>; 2])>,
     /// Not the game's: the disc's volume, and whoever listens to what
     /// happens in play (piney-events), told at each frame's end.
     volume: piney_data::volume::Volume,
@@ -1127,14 +1127,14 @@ impl Session {
             Some(f) => f.clone(),
             None => Frame::new(),
         };
-        let mut ctx = piney_desktop::anm::Ctx::new(piney_desktop::view::View::default());
+        let mut ctx = piney_desktop::draw::anm::Ctx::new(piney_desktop::draw::view::View::default());
         for (c0, c1, cnt, tcnt) in f.fades {
             let (cnt, tcnt) = (cnt.max(0) as u32, tcnt.max(0) as u32);
-            piney_desktop::fade::draw_older(&mut ctx, piney_world::draw::FADE_LAYER, c0, c1, cnt, tcnt);
+            piney_desktop::draw::fade::draw_older(&mut ctx, piney_world::draw::FADE_LAYER, c0, c1, cnt, tcnt);
         }
         frame.cmds.extend(ctx.finish().cmds);
         if let Some((font, _)) = self.pause_font.as_mut() {
-            let mut ctx = piney_desktop::anm::Ctx::new(piney_desktop::view::View::default());
+            let mut ctx = piney_desktop::draw::anm::Ctx::new(piney_desktop::draw::view::View::default());
             pause::draw_texts(&mut ctx, font, &f.texts);
             frame.cmds.extend(ctx.finish().cmds);
         }
@@ -1142,7 +1142,7 @@ impl Session {
     }
 
     /// `fontSys` and the pause's texts, read once.
-    fn pause_font(&mut self) -> Option<&(piney_desktop::sprite::Sprite, [Vec<u8>; 2])> {
+    fn pause_font(&mut self) -> Option<&(piney_desktop::draw::sprite::Sprite, [Vec<u8>; 2])> {
         if self.pause_font.is_none() {
             let volume = match crate::open_disc(&self.iso).and_then(|mut d| d.volume()) {
                 Ok(v) => v,
@@ -1521,8 +1521,8 @@ impl Session {
         if let Some(k) = self.leaving {
             let held = self.shown.get_or_insert_with(|| frame.clone());
             frame = held.clone();
-            let mut ctx = piney_desktop::anm::Ctx::new(piney_desktop::view::View::default());
-            piney_desktop::fade::draw_on(
+            let mut ctx = piney_desktop::draw::anm::Ctx::new(piney_desktop::draw::view::View::default());
+            piney_desktop::draw::fade::draw_on(
                 &mut ctx,
                 piney_world::draw::FADE_LAYER,
                 0,
@@ -2761,7 +2761,7 @@ mod tests {
     /// starts on it, its Data screen at the slot the load used.
     #[test]
     fn load_from_the_card() {
-        use piney_desktop::savesys::{INDEX_SIZE, LOAD_DONE, LOAD_QUESTION, LOAD_SELECT};
+        use piney_desktop::card::savesys::{INDEX_SIZE, LOAD_DONE, LOAD_QUESTION, LOAD_SELECT};
         if !piney_data::store::has_tables(piney_data::volume::Volume::Inf) {
             eprintln!("skipped: no tables");
             return;
@@ -9533,7 +9533,7 @@ mod area15 {
     #[test]
     fn kite_casts_his_shadow() {
         let Some((iso, archive)) = disc() else { return };
-        let mut soft_assets = piney_desktop::soft::Assets::new(archive.clone());
+        let mut soft_assets = piney_desktop::draw::soft::Assets::new(archive.clone());
         for (name, field) in [("field", Some(14)), ("town", None)] {
             let mut s = start(&iso, &archive, field);
             if field.is_some() {
@@ -9554,7 +9554,7 @@ mod area15 {
             let tris: usize = pass.groups.iter().map(|g| g.tris.len()).sum();
             assert!(pass.groups.iter().any(|g| g.alpha == 128) && tris > 100, "{name}: {tris} triangles");
             let mut render = |f: &Frame| {
-                let mut c = piney_desktop::soft::Canvas::new(512, 448, f.clear);
+                let mut c = piney_desktop::draw::soft::Canvas::new(512, 448, f.clear);
                 c.draw(f, &mut soft_assets);
                 c.rgba()
             };

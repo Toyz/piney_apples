@@ -10,7 +10,7 @@ use piney_draw::Scissor;
 
 use piney_data::vu0::{M4, to_mat4};
 
-use crate::camera::{Camera, Projection, default_projection, world_screen};
+use crate::draw::camera::{Camera, Projection, default_projection, world_screen};
 
 /// `ccSys.screenW`, `screenH`.
 pub const SCREEN_W: u32 = 512;

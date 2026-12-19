@@ -13,11 +13,11 @@ use piney_data::Result;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_data::save::SaveData;
-use piney_desktop::anm::Ctx;
 use piney_desktop::assets::read_fonts;
-use piney_desktop::kanji::{Fonts, Kanji, Names};
-use piney_desktop::message::MsgDraw;
-use piney_desktop::view::View;
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::kanji::{Fonts, Kanji, Names};
+use piney_desktop::draw::view::View;
+use piney_desktop::event::message::MsgDraw;
 use piney_draw::Frame;
 use piney_input::Pad;
 
@@ -89,7 +89,7 @@ impl EventStream {
         &mut self,
         pad: &Pad,
         rand: &mut Rand,
-        extra: &mut dyn FnMut(&mut piney_desktop::anm::Ctx, &crate::scene::Scene),
+        extra: &mut dyn FnMut(&mut piney_desktop::draw::anm::Ctx, &crate::scene::Scene),
     ) -> Frame {
         self.draws.clear();
         if self.stream.done() {

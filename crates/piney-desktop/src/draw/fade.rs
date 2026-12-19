@@ -6,9 +6,9 @@
 
 use piney_draw::{Blend, Cmd, DrawState, Prim, PrimKind, Rgba, Vertex};
 
-use crate::anm::Ctx;
-use crate::layers::FONT_LAYER;
-use crate::view::{LOGICAL_H, LOGICAL_W, LayerView, XYOFFSET_X, XYOFFSET_Y};
+use crate::draw::anm::Ctx;
+use crate::draw::layers::FONT_LAYER;
+use crate::draw::view::{LOGICAL_H, LOGICAL_W, LayerView, XYOFFSET_X, XYOFFSET_Y};
 
 /// `ChooseMode`'s `EntryFade(20, 0, 0x80000000, 0, 0, 512, 384)`: to
 /// black. Colours are RGBA with R in the low byte.
@@ -56,7 +56,7 @@ pub fn corners(rect: [f32; 4]) -> [(i32, i32); 4] {
 }
 
 /// As [`draw_on`] on the older layer of priority `layer`
-/// ([`crate::layers::Layers::older`]): `ccGame.layer` (254, the mother
+/// ([`crate::draw::layers::Layers::older`]): `ccGame.layer` (254, the mother
 /// task's, made at boot) beside a boss's own 254.
 pub fn draw_older(ctx: &mut Ctx, layer: i16, c0: u32, c1: u32, cnt: u32, tcnt: u32) {
     ctx.layers.older(layer, vec![element(FULL, c0, c1, cnt, tcnt)]);

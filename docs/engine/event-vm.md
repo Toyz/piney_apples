@@ -553,7 +553,7 @@ frames here.
 `member_add_msg`). While the set-up's passes run (phases 0 and 2, before
 the menu task exists) they are the event's own window on the set-up's
 black screen instead, as on the desktop's set-up (`FieldUi::set_setup`,
-`piney_desktop::setup::SetupScreen`), and the runtime shows that screen
+`piney_desktop::event::setup::SetupScreen`), and the runtime shows that screen
 while the load holds. In Infection the one such window in a field is
 event 11's church: block 24's "The book. / Open the book." before the
 streams 10-12; `field_menu` is `ccMenuCtrl::CheckMenuType`; `menu`,

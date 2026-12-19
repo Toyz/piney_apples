@@ -16,7 +16,7 @@ use piney_data::archive::Archive;
 use piney_data::field;
 use piney_data::iso::Iso;
 use piney_data::volume::Volume;
-use piney_desktop::layers::Layers;
+use piney_desktop::draw::layers::Layers;
 use piney_draw::Frame;
 use piney_world::camera::{VIEW_SCREEN, pos_target};
 use piney_world::chara::foe::{self, Camera, CharDraw, Circle, EnemyLook, Files, Model};

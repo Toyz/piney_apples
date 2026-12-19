@@ -21,7 +21,7 @@ use piney_data::light::Light;
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
-use piney_desktop::layers::Layers;
+use piney_desktop::draw::layers::Layers;
 use piney_draw::VertexEdits;
 
 use crate::area::AreaCore;
@@ -1073,7 +1073,7 @@ pub fn fog_params(fog: &field::Fog) -> crate::town::FogParams {
 /// 3,000 (then 6,000), blended at 0x48: the ground, objects and sky are
 /// softened with distance, not the characters or effects (docs/engine/field.md).
 fn depth_shades() -> Vec<piney_draw::Cmd> {
-    use piney_desktop::noiz::Sampling;
+    use piney_desktop::draw::noiz::Sampling;
     [(8, 7, 3000.0f32), (7, 6, 6000.0)]
         .into_iter()
         .map(|(tw, th, z)| piney_draw::Cmd::Prim(Sampling::shade_own(tw, th, z.to_bits(), 0x4880_8080).prim()))

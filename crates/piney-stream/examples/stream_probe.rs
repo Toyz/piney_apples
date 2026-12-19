@@ -8,7 +8,7 @@
 
 use piney_data::iso::Iso;
 use piney_data::vu0::to_mat4;
-use piney_desktop::view::View;
+use piney_desktop::draw::view::View;
 use piney_input::Pad;
 use piney_stream::Stream;
 

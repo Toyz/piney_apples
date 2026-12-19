@@ -2331,7 +2331,7 @@ runs event 2's character flow through the World API.
   started while ccSleepAllThread holds the others runs; the EE kernel's
   first-in first-out order within a priority is inferred; only a town's
   markers (not a field's `evPos`) are checked.
-- The CPU renderer (`piney_desktop::soft`) still drops triangles behind
+- The CPU renderer (`piney_desktop::draw::soft`) still drops triangles behind
   the camera instead of cutting them at the near plane.
 - `rand()`'s sequence is shared with every caller in the game, so when the
   fidget starts cannot match the game's.

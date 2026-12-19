@@ -717,7 +717,7 @@ pub fn fountain_menu_disp3(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.dx = 35.0;
     m.win.dy = 96.0;
     let names = x.save.names();
-    disp_target(&mut m.win, piney_desktop::message::str_len(&name, &names), 0);
+    disp_target(&mut m.win, piney_desktop::event::message::str_len(&name, &names), 0);
     let mut buf = Vec::new();
     crate::menus::system::str_cat(&mut buf, &name, 16);
     m.setting_text[0] = buf;

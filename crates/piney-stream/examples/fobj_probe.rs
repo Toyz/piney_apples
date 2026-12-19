@@ -25,8 +25,8 @@ use piney_data::archive::Archive;
 use piney_data::ccs::{self, Ccs};
 use piney_data::iso::Iso;
 use piney_data::vu0::M4;
-use piney_desktop::anm::Anm;
 use piney_desktop::assets::SceneFile;
+use piney_desktop::draw::anm::Anm;
 use piney_stream::{load, table};
 
 /// Outbreak's archive no stream table lists.

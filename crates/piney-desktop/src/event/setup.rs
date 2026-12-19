@@ -13,12 +13,12 @@ use piney_data::iso::Iso;
 use piney_draw::Frame;
 use piney_input::Pad;
 
-use crate::anm::Ctx;
 use crate::assets::read_fonts;
-use crate::kanji::{Fonts, Names};
-use crate::message::{MessageKind, MsgWindow, WindowTexture, render};
+use crate::draw::anm::Ctx;
+use crate::draw::kanji::{Fonts, Names};
+use crate::draw::view::View;
+use crate::event::message::{MessageKind, MsgWindow, WindowTexture, render};
 use crate::save::SaveState;
-use crate::view::View;
 use crate::{FRAME_RATE, Request};
 
 /// `Disp` calls after `Check` has answered: 15 for a speech line, 8 for

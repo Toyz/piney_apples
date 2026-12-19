@@ -10,9 +10,9 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
-use piney_desktop::anm::Ctx;
-use piney_desktop::soft::{self, Canvas};
-use piney_desktop::view::View;
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::soft::{self, Canvas};
+use piney_desktop::draw::view::View;
 use piney_draw::Frame;
 use piney_effect::draw::Camera;
 use piney_effect::host::{CharState, Simple};

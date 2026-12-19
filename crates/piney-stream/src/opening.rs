@@ -312,7 +312,7 @@ impl Str0710 {
             55 => {
                 c.shades.list.clear();
                 for i in 0..2u8 {
-                    let s = piney_desktop::noiz::Sampling::shade_own(7 - i, 7 - i, SHADE_Z_55, SHADE_COLOUR_55);
+                    let s = piney_desktop::draw::noiz::Sampling::shade_own(7 - i, 7 - i, SHADE_Z_55, SHADE_COLOUR_55);
                     c.shades.list.push(s);
                 }
                 c.shades.count = 2;

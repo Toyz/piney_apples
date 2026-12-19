@@ -12,9 +12,9 @@ pub mod damupr;
 use piney_data::Result;
 use piney_data::tables::kanji;
 use piney_data::volume::Volume;
-use piney_desktop::layers::Layers;
-use piney_desktop::message::MENU_LAYER;
-use piney_desktop::view::{CULL_X1, CULL_Y1, LayerView, XYOFFSET_X, XYOFFSET_Y};
+use piney_desktop::draw::layers::Layers;
+use piney_desktop::draw::view::{CULL_X1, CULL_Y1, LayerView, XYOFFSET_X, XYOFFSET_Y};
+use piney_desktop::event::message::MENU_LAYER;
 use piney_draw::{Blend, Cmd, Prim, Rgba, TexRef};
 
 use crate::ee::{self, F, ONE, V4};
@@ -320,7 +320,7 @@ pub fn int2str_ff(pow10: &[i32; 9], v: i32, n: i32) -> Vec<u8> {
 /// scissor, blended as `alphaBlendTbl[0]`.
 pub fn quad_prim(q: &Quad, tex: TexRef, view: &LayerView) -> Prim {
     let rgba = Rgba(q.rgba.map(|c| c as u8));
-    piney_desktop::sprite::sprite_prim(
+    piney_desktop::draw::sprite::sprite_prim(
         (q.xy0.0, q.xy0.1, q.uv0.0, q.uv0.1),
         (q.xy1.0, q.xy1.1, q.uv1.0, q.uv1.1),
         rgba,
@@ -347,7 +347,7 @@ pub fn font_tex(archive: &piney_data::archive::Archive) -> Result<TexRef> {
 /// these: a runtime that draws them apart appends [`quad_prim`]s of these
 /// to their group instead.
 pub fn send(quads: &[Quad], tex: &TexRef, layers: &mut Layers) {
-    let view = piney_desktop::message::menu_view();
+    let view = piney_desktop::event::message::menu_view();
     let group = quads.iter().map(|q| Cmd::Prim(quad_prim(q, tex.clone(), &view))).collect();
     layers.prepend(MENU_LAYER, group);
 }
@@ -491,7 +491,7 @@ mod tests {
     #[test]
     fn the_menu_view_and_a_glyph() {
         // The harness builds the menu layer's view from these.
-        let v = piney_desktop::message::menu_view();
+        let v = piney_desktop::event::message::menu_view();
         assert_eq!((v.sx, v.sy, v.ox, v.oy), (16.0, 16.0, 28672.5, 29184.5));
         // '5' in type 2 at (100, 50), 10 x 12: cell 21 of 12 a row.
         let mut f = Font::fly();
@@ -517,7 +517,7 @@ mod tests {
         // A view straight down the y axis: the point's screen position is
         // fixed, so only the rise and the fade move it.
         let m = [[ONE, 0, 0, 0], [0, 0, 0, ONE], [0, ONE, 0, 0], [0x44f0_0000, 0x4500_0000, ONE, 0]];
-        let view = piney_desktop::message::menu_view();
+        let view = piney_desktop::event::message::menu_view();
         let mut ff = FlyFonts::default();
         let s =
             Strings { miss: b"MISS".to_vec(), ff_miss: vec![], ff_exp: vec![], ff_level_down: vec![], pow10: [0; 9] };

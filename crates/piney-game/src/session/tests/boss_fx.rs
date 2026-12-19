@@ -960,7 +960,7 @@ fn gorre_brothers_model_shots() {
                     &piney_world::camera::VIEW_SCREEN,
                     &piney_world::camera::pos_target(eye, at),
                 );
-                let mut layers = piney_desktop::layers::Layers::default();
+                let mut layers = piney_desktop::draw::layers::Layers::default();
                 body.draw(&mut layers, draw::CHAR_LAYER, draw::screen(&ws), &play, root, 1.0, lights, false, &[]);
                 let mut frame = Frame::new();
                 frame.cmds = layers.flatten();

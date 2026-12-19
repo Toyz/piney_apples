@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-670 entries: audio 53, battle 178, build 46, content 6, decomp 46, disc 6, engine 68, format 18, iop 3, render 140, save 30, script 68, test 295, tooling 77, ui 138, video 20, volumes 125, world 208. 207 entries still have open questions - [listed below](#still-open).
+671 entries: audio 53, battle 178, build 47, content 6, decomp 46, disc 6, engine 68, format 18, iop 3, render 140, save 30, script 69, test 296, tooling 77, ui 139, video 20, volumes 125, world 208. 207 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -682,6 +682,7 @@ The [reference](docs/README.md) says what is true now.
 | 668 | [Boss Python harnesses share one machine and one case set-up](worklog/0668-boss-python-harnesses-share-one-machine-and-one-case-set-up.md) | 2026-12-19 | test, battle, tooling |
 | 669 | [piney-effect by system: a module tree, effects by kind as rows, one dmath](worklog/0669-piney-effect-by-system-a-module-tree-effects-by-kind-as.md) | 2026-12-19 | engine, build, test |
 | 670 | [piney-battle by system: enemy, party, rules, gimmick, boss; the boss rows in the registry](worklog/0670-piney-battle-by-system-enemy-party-rules-gimmick-boss-the.md) | 2026-12-19 | battle, build, test |
+| 671 | [piney-desktop by system: app, event, draw, card; the applications as one App trait](worklog/0671-piney-desktop-by-system-app-event-draw-card-the.md) | 2026-12-19 | script, ui, build, test |
 
 ## Still open
 

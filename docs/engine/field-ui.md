@@ -353,7 +353,7 @@ in pairs) and the alpha times `transp`. `targetCursol` is the one rotated
 sprite of the menu's (`SetPrim` TRF): its cells are strips of four
 corners turned about (cx, cy), as the minimap's second sprites are
 ([map.md](map.md#the-sprites)); the cursor's diamond turns by pi/4.
-`piney_desktop::sprite::Sprite`'s `rot` and `vcol` draw both.
+`piney_desktop::draw::sprite::Sprite`'s `rot` and `vcol` draw both.
 
 ### The noise (`ccNoiz`, +0xe8)
 
@@ -408,7 +408,7 @@ draw.
 - **The constructor.** Its eight `Init`s draw 216 numbers from `rand`.
 
 The port:
-- `piney_desktop::noiz` has `Band`, `Sampling`, `reverse_prim` and
+- `piney_desktop::draw::noiz` has `Band`, `Sampling`, `reverse_prim` and
   `Noiz`. `piney_stream::effect` uses the first three too.
 - `MenuCtrl::noiz` holds the state. `disp::noiz` makes the menus' calls
   and `disp::inter_noiz` makes Disp's.
@@ -847,7 +847,7 @@ the cores in.
 **The port.** `crates/piney-fieldui/src/menus/hack.rs`:
 - The frames are `Resume` steps (`After::Hack`); the screen is
   `MenuCtrl::hack`.
-- The animations are `piney_desktop::anm::Anm`, with an owner's
+- The animations are `piney_desktop::draw::anm::Anm`, with an owner's
   `dispSW` and matrix writes (`set_disp`, `set_local`, `object_named`,
   `objects_prefixed`).
 - `Draw::Hack` carries them for `render.rs`, which draws them on layer 127

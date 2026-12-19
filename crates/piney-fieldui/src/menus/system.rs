@@ -45,7 +45,7 @@ pub fn str_cat(buf: &mut Vec<u8>, s: &[u8], n: usize) {
             t += 1;
             continue;
         }
-        let e = piney_desktop::kanji::extended_code(u16::from_be_bytes([c, at(i + 1)]));
+        let e = piney_desktop::draw::kanji::extended_code(u16::from_be_bytes([c, at(i + 1)]));
         if (e >> 8) as u8 == b'%' {
             buf.extend_from_slice(&e.to_be_bytes());
             i += 2;

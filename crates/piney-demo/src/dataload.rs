@@ -1,7 +1,7 @@
 //! The load screen: `DataLoad_Control` (DEMO.PRG, DataControl.cpp;
 //! `Main_Control` 0x004037f0), which `PlayDataLoad` runs a frame at a time once
 //! the Load panel is open, over the `ccSaveSys` task
-//! ([`piney_desktop::savesys::SaveSys`]): the card slot, the index, the save
+//! ([`piney_desktop::card::savesys::SaveSys`]): the card slot, the index, the save
 //! list, then "Load this data?" and the load. Each step reads
 //! `saveSys->result` once, at its start; the pushes are `ccSys` +0x2d0 against
 //! the save's `assignPADok` / `assignPADcancel`. Layout from
@@ -9,12 +9,12 @@
 
 use piney_data::tables::kanji;
 use piney_data::volume::Volume;
-use piney_desktop::anm::Ctx;
+use piney_desktop::card::savesys::{INFO_SIZE, SaveDataInfo, SaveSys, code};
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::kanji::{Kanji, Names, dec2sjis};
+use piney_desktop::draw::sprite::Sprite;
+use piney_desktop::draw::view::LayerView;
 use piney_desktop::eef::{add, div, from_int, lt, mul, sub, to_int};
-use piney_desktop::kanji::{Kanji, Names, dec2sjis};
-use piney_desktop::savesys::{INFO_SIZE, SaveDataInfo, SaveSys, code};
-use piney_desktop::sprite::Sprite;
-use piney_desktop::view::LayerView;
 use piney_draw::TexRef;
 use piney_input::{Buttons, Pad};
 
@@ -756,7 +756,7 @@ impl DataLoad {
             d.question(dr, k, sys, req);
         }
         d.info_message(dr, s, false);
-        if s == code::DONE || s == piney_desktop::savesys::LOAD_SELECT {
+        if s == code::DONE || s == piney_desktop::card::savesys::LOAD_SELECT {
             d.data_no = i32::from(d.cur_no);
             d.info_state = d.data_no.clamp(0, 11) as usize;
             if k.push() & k.cancel != 0 {

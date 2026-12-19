@@ -4,12 +4,12 @@
 
 use piney_data::keyed::Keyed;
 
-use piney_desktop::anm::{Anm, Ctx};
 use piney_desktop::assets::SceneFile;
-use piney_desktop::kanji::{Fonts, Kanji, Names};
-use piney_desktop::layers::BACK_LAYER;
-use piney_desktop::sprite::Sprite;
-use piney_desktop::view::LayerView;
+use piney_desktop::draw::anm::{Anm, Ctx};
+use piney_desktop::draw::kanji::{Fonts, Kanji, Names};
+use piney_desktop::draw::layers::BACK_LAYER;
+use piney_desktop::draw::sprite::Sprite;
+use piney_desktop::draw::view::LayerView;
 
 /// `ccLayer::active` while the top page runs: `sysLayer` (0x00379b10,
 /// priority 0), which `ccThToppage` makes active. Every `ccAnm` draws

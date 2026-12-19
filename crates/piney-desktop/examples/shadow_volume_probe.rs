@@ -14,7 +14,9 @@ use std::io::{BufRead, Write};
 
 use piney_data::model::{Kind, Mmat};
 use piney_data::shadow::ShadowMesh;
-use piney_desktop::shadow::{Mode, Params, Prelude, ShadowView, Vf21, Vu1Carry, draw, gs_triangles, kicks, model_box};
+use piney_desktop::draw::shadow::{
+    Mode, Params, Prelude, ShadowView, Vf21, Vu1Carry, draw, gs_triangles, kicks, model_box,
+};
 
 fn main() {
     let alpha = piney_data::tables::kanji::shared().alpha_blend_tbl;

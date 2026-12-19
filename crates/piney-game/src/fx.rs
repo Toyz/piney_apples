@@ -19,7 +19,7 @@ use piney_battle::scene::Scene;
 use piney_battle::{enemy, enemy::entry, party::fellow, party::kite};
 use piney_data::archive::Archive;
 use piney_data::vu0;
-use piney_desktop::anm::Ctx;
+use piney_desktop::draw::anm::Ctx;
 use piney_effect::draw::{Camera as FxCamera, DrawRec};
 use piney_effect::eff::Eff;
 use piney_effect::portal::{CircleFrame, MagicCircle};
@@ -57,7 +57,7 @@ pub struct AreaFx {
         std::collections::HashMap<u32, (Keyed<piney_desktop::assets::SceneFile>, piney_world::chara::pose::Play)>,
     /// Quarantine's field staff roll: asked to start (the save's names), and
     /// running.
-    ending_asked: Option<piney_desktop::kanji::Names>,
+    ending_asked: Option<piney_desktop::draw::kanji::Names>,
     ending: Option<Box<Ending>>,
     /// `cc3d`'s fog this frame ([`FieldFx::set_fog`]).
     fog: Option<piney_world::town::FogParams>,
@@ -68,8 +68,8 @@ pub struct AreaFx {
 struct Ending {
     roll: piney_effect::stfroll::StfRoll,
     file: Keyed<piney_desktop::assets::SceneFile>,
-    fonts: Option<piney_desktop::kanji::Fonts>,
-    names: piney_desktop::kanji::Names,
+    fonts: Option<piney_desktop::draw::kanji::Fonts>,
+    names: piney_desktop::draw::kanji::Names,
     /// The logo's textures by name, found once each (a cache: a load finds
     /// them again).
     #[serde(skip)]
@@ -100,14 +100,14 @@ impl Ending {
         const SYS_LAYER: i16 = 0;
         // sysLayer's `SetFrame(0, 0, 512, 384, 256, 192, 1, 1)`, which the
         // roll's text layer takes too.
-        let view = piney_desktop::view::LayerView::default_layer();
+        let view = piney_desktop::draw::view::LayerView::default_layer();
         let to_screen = piney_world::draw::screen(&camera.world_screen);
         for d in &self.draws {
             match d {
                 Draw::Line { x, y, text, .. } => {
                     let Some(fonts) = &self.fonts else { continue };
-                    let mut k = piney_desktop::kanji::Kanji::init(3, 16);
-                    k.kt = piney_desktop::kanji::Kt::LargeFixed;
+                    let mut k = piney_desktop::draw::kanji::Kanji::init(3, 16);
+                    k.kt = piney_desktop::draw::kanji::Kt::LargeFixed;
                     let c = piney_data::tables::kanji::shared().sprite_color_table[7];
                     k.colour = [c[0], c[1], c[2], 0x80];
                     k.dx = f32::from_bits(*x);
@@ -117,10 +117,10 @@ impl Ending {
                 }
                 Draw::Logo { tex, transp } => {
                     let found = self.logos.entry(tex).or_insert_with(|| {
-                        piney_desktop::staffroll::picture_tex(archive, piney_effect::stfroll::CCS, tex)
+                        piney_desktop::event::staffroll::picture_tex(archive, piney_effect::stfroll::CCS, tex)
                     });
                     let Some((t, h)) = found else { continue };
-                    let mut m = piney_desktop::sprite::Sprite::mask(SYS_LAYER, t.clone(), *h, 1);
+                    let mut m = piney_desktop::draw::sprite::Sprite::mask(SYS_LAYER, t.clone(), *h, 1);
                     m.transp = f32::from_bits(*transp);
                     (m.dx, m.dy, m.sx, m.sy) = (0.0, 0.0, 512.0, 384.0);
                     (m.su, m.sv, m.wu, m.wv, m.wi) = (512, 512, 0, 0, 1);
@@ -381,7 +381,7 @@ impl FieldFx for AreaFx {
         self
     }
 
-    fn ending_start(&mut self, names: piney_desktop::kanji::Names) {
+    fn ending_start(&mut self, names: piney_desktop::draw::kanji::Names) {
         self.ending_asked = Some(names);
     }
 

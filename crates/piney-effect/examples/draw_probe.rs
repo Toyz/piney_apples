@@ -10,7 +10,7 @@ use std::io::BufRead;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
-use piney_desktop::layers::Layers;
+use piney_desktop::draw::layers::Layers;
 use piney_draw::{AlphaTest, Cmd, PrimKind, TexRef};
 use piney_effect::Effects;
 use piney_effect::draw::Camera;

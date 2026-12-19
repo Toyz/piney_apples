@@ -6,7 +6,7 @@
 
 use piney_data::rand::{Genrand, Rand};
 use piney_data::volume::Volume;
-use piney_desktop::staffroll::{Draw, LINES, StaffRoll};
+use piney_desktop::event::staffroll::{Draw, LINES, StaffRoll};
 
 /// Each volume's fixture (`PINEY_VOLUME=... python3
 /// tools/test_staffroll_rs.py fixture`) and its scene file.
@@ -121,7 +121,7 @@ fn the_staff_roll_is_the_games() {
 
 /// The layer's view: the game's `SetFrame` at s1, `SetLayerCenter(256, 192)`
 /// and `SetFrame` again at s2 keep the centre, as
-/// [`piney_desktop::view::LayerView::frame_centred`] builds it; each point
+/// [`piney_desktop::draw::view::LayerView::frame_centred`] builds it; each point
 /// through `ApplyLayerScreenMatrix`.
 #[test]
 fn the_staff_roll_view_is_the_games() {
@@ -131,7 +131,7 @@ fn the_staff_roll_view_is_the_games() {
         let f = |i: usize| f32::from_bits(u32::from_str_radix(w[i], 16).unwrap());
         let (s2, x, y) = (f(2), f(3), f(4));
         let want: (i32, i32) = (w[5].parse().unwrap(), w[6].parse().unwrap());
-        let v = piney_desktop::view::LayerView::frame_centred(0.0, 0.0, 512.0, 384.0, s2, s2, 256.0, 192.0);
+        let v = piney_desktop::draw::view::LayerView::frame_centred(0.0, 0.0, 512.0, 384.0, s2, s2, 256.0, 192.0);
         assert_eq!(v.apply(x, y), want, "{line}");
         n += 1;
     }

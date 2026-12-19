@@ -5,7 +5,7 @@
 //! task and before the stream's own (`docs/engine/stream.md`, "Subtitles"). A
 //! record shows with Movie Text on or its flag 0x800. When the stream returns
 //! the window vanishes without its fade; it is the desktop's speech window
-//! ([`piney_desktop::message`]), and no page cursor ever shows.
+//! ([`piney_desktop::event::message`]), and no page cursor ever shows.
 
 use piney_data::archive::Archive;
 use piney_data::keyed::{Disc, OwnKey, Source};
@@ -13,11 +13,11 @@ use piney_data::save::{SaveData, offset};
 use piney_data::tables::{sjis, stream};
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
-use piney_desktop::anm::Ctx;
 use piney_desktop::assets::read_fonts;
-use piney_desktop::kanji::{Fonts, Names};
-use piney_desktop::message::{MENU_LAYER, MsgDraw, MsgWindow, WindowTexture, render};
-use piney_desktop::view::View;
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::kanji::{Fonts, Names};
+use piney_desktop::draw::view::View;
+use piney_desktop::event::message::{MENU_LAYER, MsgDraw, MsgWindow, WindowTexture, render};
 use piney_draw::Frame;
 
 /// `ccMsgData.emode` the call passes: not 0x100 (typed from nothing).

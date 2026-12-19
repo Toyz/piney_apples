@@ -854,7 +854,7 @@ fn title() -> Group {
 }
 
 // The bitmap fonts: 9 rows of glyphs each, which reaches glyph 130 (%Z),
-// past the 112 drawn (piney_desktop::kanji).
+// past the 112 drawn (piney_desktop::draw::kanji).
 fn fonts() -> Group {
     group(
         "fonts",

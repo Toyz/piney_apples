@@ -313,7 +313,7 @@ constructor's or random, and the boot (ccSound's constructor, ccSaveData's
 constructor over random bytes, `Init(1)`), and compares every byte with
 `piney_data::save::SaveData::init` and `SaveData::boot`.
 
-Not the game's: the port's slot load (`piney_desktop::savesys`, the
+Not the game's: the port's slot load (`piney_desktop::card::savesys`, the
 title's Load) repairs saves that the port wrote before it ran Init whole
 (`SaveData::repair_port_save`). Those saves have only ok and cancel of the
 eleven buttons and zero bytes where Init writes -1. If `assignPADaction` ..

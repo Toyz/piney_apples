@@ -11,8 +11,8 @@ use piney_data::iso::Iso;
 use piney_data::tables::sjis::encode;
 use piney_data::tables::{game, toppage};
 use piney_desktop::assets::{SceneFile, read_fonts};
-use piney_desktop::kanji::Fonts;
-use piney_desktop::message::WindowTexture;
+use piney_desktop::draw::kanji::Fonts;
+use piney_desktop::event::message::WindowTexture;
 
 use crate::bbs::{BbsAssets, Labels, MASK_TEX};
 use crate::content;

@@ -16,8 +16,8 @@ use piney_data::save::SaveData;
 use piney_data::tables::book::Book as Tables;
 use piney_data::tables::sjis::encode;
 use piney_data::volume::Volume;
+use piney_desktop::draw::kanji::{Kt, str_width};
 use piney_desktop::eef::from_int;
-use piney_desktop::kanji::{Kt, str_width};
 
 use crate::Request;
 use crate::ctrl::{Ctx, Draw, MenuCtrl};

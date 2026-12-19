@@ -9,7 +9,7 @@
 use piney_data::keyed::Keyed;
 use piney_draw::{Blend, Colours, DrawState, Prim, PrimKind, Rgba, TexRef, TexState, Upload, UploadFormat, Vertex};
 
-use crate::view::{CULL_X1, CULL_Y1, LayerView, XYOFFSET_X, XYOFFSET_Y};
+use crate::draw::view::{CULL_X1, CULL_Y1, LayerView, XYOFFSET_X, XYOFFSET_Y};
 use piney_data::keyed::{self, Disc, OwnKey, Source};
 use piney_data::tables::kanji;
 use piney_data::volume::Volume;

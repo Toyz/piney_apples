@@ -13,7 +13,7 @@ use piney_draw::{
     TexState, Vertex, Wrap, ZTest,
 };
 
-use crate::view::{Frame, LayerView, XYOFFSET_X, XYOFFSET_Y};
+use crate::draw::view::{Frame, LayerView, XYOFFSET_X, XYOFFSET_Y};
 
 /// sysLayer's view, which the effects' layers share (`ccLayer::Init(pri,
 /// sysLayer's view)`, `SetFrame(0, 0, 512, 384, ...)`): `bboxClipMin` /

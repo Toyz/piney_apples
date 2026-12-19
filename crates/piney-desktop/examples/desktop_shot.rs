@@ -1,5 +1,5 @@
 //! Run the desktop headless for some frames and write the last one as a PNG,
-//! drawn by the crate's CPU GS (`piney_desktop::soft`). `--mail`, `--news`,
+//! drawn by the crate's CPU GS (`piney_desktop::draw::soft`). `--mail`, `--news`,
 //! `--walls`, `--bgm` and `--movies` deliver and unlock content as the events
 //! do before the desktop starts; `--press F:BUTTON` presses a button on frame
 //! F and `--hold F-G:BUTTON` holds it; `--say F:NAME:LINE/LINE` opens an event
@@ -10,9 +10,9 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
-use piney_desktop::message::MessageKind;
+use piney_desktop::draw::soft::{self, Canvas};
+use piney_desktop::event::message::MessageKind;
 use piney_desktop::save::offset;
-use piney_desktop::soft::{self, Canvas};
 use piney_desktop::{Desktop, SaveState};
 use piney_draw::Cmd;
 use piney_input::{Buttons, Pad, Raw};

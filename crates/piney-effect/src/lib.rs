@@ -38,7 +38,7 @@ use piney_data::Result;
 use piney_data::archive::Archive;
 use piney_data::keyed::Keyed;
 use piney_data::volume::Volume;
-use piney_desktop::layers::Layers;
+use piney_desktop::draw::layers::Layers;
 
 pub use piney_world::ee::{self, F, ONE, V4};
 
@@ -1239,7 +1239,7 @@ impl Effects {
     /// [`flyfont::Font::take`]n when the menu sends `flyFont`.
     pub fn fly_fonts(&mut self, host: &dyn Host, pause: bool, game_over: bool) {
         let ws = host.camera().world_screen;
-        let view = piney_desktop::message::menu_view();
+        let view = piney_desktop::event::message::menu_view();
         self.fly.ctrl(pause, &mut self.font, &ws, &view);
         if !pause {
             self.dam.ctrl_all(host, &ws);

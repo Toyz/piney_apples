@@ -9,8 +9,8 @@
 
 use piney_data::keyed::Keyed;
 
-use piney_desktop::anm::Anm;
 use piney_desktop::assets::SceneFile;
+use piney_desktop::draw::anm::Anm;
 
 use piney_data::volume::Volume;
 

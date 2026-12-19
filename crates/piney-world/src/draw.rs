@@ -1,6 +1,6 @@
 //! Drawing the field: `ccModel::Draw` (0x0013eab0) for a model at a world matrix
 //! through the field view, into `WORLD_MAN::GO`'s layers, with the per-mmat rules
-//! `piney_desktop::anm::draw_model` applies, plus the screen matrix, lights,
+//! `piney_desktop::draw::anm::draw_model` applies, plus the screen matrix, lights,
 //! nodes, morph weights and palette swaps. Near the camera the unlit pieces go
 //! through `mc_DrawTriSFast`, which cuts a triangle crossing the near plane, and
 //! the lit or skinned ones drop it (docs/engine/render.md).
@@ -8,11 +8,11 @@
 use std::collections::HashMap;
 
 use glam::{Mat4, Vec3, Vec4};
-use piney_desktop::anm::{MIN_TRANSPARENCY, OPAQUE_TRANSPARENCY, model_state, sort_key};
 use piney_desktop::assets::{SceneFile, TEX_FLAG_CLAMP, TEX_FLAG_SORTED};
-use piney_desktop::layers::Layers;
-use piney_desktop::shadow::Prelude;
-use piney_desktop::view::{XYOFFSET_X, XYOFFSET_Y};
+use piney_desktop::draw::anm::{MIN_TRANSPARENCY, OPAQUE_TRANSPARENCY, model_state, sort_key};
+use piney_desktop::draw::layers::Layers;
+use piney_desktop::draw::shadow::Prelude;
+use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
 use piney_draw::{Cmd, Filter, Lights, MmatDraw, ModelDraw, TexFunc, TexParams, Wrap};
 
 use crate::ee::V4;
@@ -254,12 +254,12 @@ pub fn cast_shadows(layers: &mut Layers, file: &SceneFile, objects: impl IntoIte
     }
 }
 
-/// `WORLD_MAN::GO`'s shadow packets ([`piney_desktop::shadow::Shadows::
+/// `WORLD_MAN::GO`'s shadow packets ([`piney_desktop::draw::shadow::Shadows::
 /// field`]) for a frame: the light the area's distant light (`WORLD_MAN::
 /// SetLightDirection`: `ccDistantLight::GetDirc`, the way it travels), the
 /// view sysLayer's (`world_screen` as the camera left it, near 8, far
 /// 2^20, the whole frame).
-pub fn go_shadows(lights: &crate::town::TownLights, world_screen: &[V4; 4]) -> piney_desktop::shadow::Shadows {
+pub fn go_shadows(lights: &crate::town::TownLights, world_screen: &[V4; 4]) -> piney_desktop::draw::shadow::Shadows {
     let dir = lights
         .lights
         .iter()
@@ -270,7 +270,7 @@ pub fn go_shadows(lights: &crate::town::TownLights, world_screen: &[V4; 4]) -> p
         .unwrap_or([0, 0, 0xbf80_0000, 0]);
     let (ox, oy) = (XYOFFSET_X as f32 / 16.0, XYOFFSET_Y as f32 / 16.0);
     let (w, h) = (f32::from(piney_draw::SCREEN_WIDTH), f32::from(piney_draw::SCREEN_HEIGHT));
-    let view = piney_desktop::shadow::ShadowView {
+    let view = piney_desktop::draw::shadow::ShadowView {
         world_screen: *world_screen,
         view_screen: crate::camera::VIEW_SCREEN,
         near: 8.0f32.to_bits(),
@@ -278,5 +278,5 @@ pub fn go_shadows(lights: &crate::town::TownLights, world_screen: &[V4; 4]) -> p
         clip: [ox, oy, ox + w, oy + h].map(f32::to_bits),
         offset: [ox, oy],
     };
-    piney_desktop::shadow::Shadows::field(dir, view)
+    piney_desktop::draw::shadow::Shadows::field(dir, view)
 }

@@ -623,7 +623,7 @@ pub fn breeding_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         3 if m.menu_status == 0 => {
             let t = &x.texts.talk.breeder;
             let mut s = t.help[0].clone();
-            s.extend(piney_desktop::kanji::dec2sjis(i32::from(m.wait_count), 16, 0));
+            s.extend(piney_desktop::draw::kanji::dec2sjis(i32::from(m.wait_count), 16, 0));
             s.extend_from_slice(&x.texts.talk.talk.green);
             s.extend(x.texts.items.item_name(m.item_num >> 16, m.item_num & 0xffff));
             s.extend_from_slice(&x.texts.talk.talk.end);

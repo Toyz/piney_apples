@@ -9,13 +9,13 @@
 use piney_draw::TexRef;
 use piney_input::{Buttons, Pad};
 
+use crate::app::mail::{MailCtx, cursor_alpha, cursor_texture, frame};
 use crate::assets::Assets;
 use crate::content::{self, Rows, WallData};
-use crate::layers::{KANJI_LAYER, RESK_LAYER};
-use crate::mail::{MailCtx, cursor_alpha, cursor_texture, frame};
+use crate::draw::layers::{KANJI_LAYER, RESK_LAYER};
+use crate::draw::sprite::Sprite;
+use crate::draw::view::LayerView;
 use crate::save::{ORIGINAL_WALL_1, SaveState};
-use crate::sprite::Sprite;
-use crate::view::LayerView;
 use crate::{Request, Se};
 use piney_data::keyed::Keyed;
 

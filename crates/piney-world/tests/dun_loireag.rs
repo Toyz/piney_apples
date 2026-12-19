@@ -168,7 +168,7 @@ impl piney_world::world::FieldFx for SpriteCount {
         &mut self,
         sprites: &[piney_world::sprite::EffSprite],
         _camera: &piney_world::camera::Camera,
-        _ctx: &mut piney_desktop::anm::Ctx,
+        _ctx: &mut piney_desktop::draw::anm::Ctx,
     ) {
         self.0.set(self.0.get() + sprites.len());
     }

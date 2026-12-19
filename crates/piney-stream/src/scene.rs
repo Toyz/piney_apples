@@ -14,8 +14,8 @@ use piney_data::field::ee;
 use piney_data::light::{self, Falloff};
 use piney_data::pcm::Blocks;
 use piney_data::vu0::{self, M4, ONE, UNIT, mul_matrix};
-use piney_desktop::camera::Camera;
-use piney_desktop::view::Frame;
+use piney_desktop::draw::camera::Camera;
+use piney_desktop::draw::view::Frame;
 
 use crate::file::{self, StreamFile};
 

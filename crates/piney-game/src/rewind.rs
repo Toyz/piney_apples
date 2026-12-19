@@ -410,7 +410,12 @@ impl Holding {
 }
 
 /// The mark while the rewind is held (`<< 2x`), where fast-forward's goes.
-pub fn mark(fonts: &piney_desktop::kanji::Fonts, width: u32, height: u32, speed: u64) -> Option<piney_gs::Overlay> {
+pub fn mark(
+    fonts: &piney_desktop::draw::kanji::Fonts,
+    width: u32,
+    height: u32,
+    speed: u64,
+) -> Option<piney_gs::Overlay> {
     crate::fast::band(fonts, width, height, &format!("<< {speed}x"), true)
 }
 

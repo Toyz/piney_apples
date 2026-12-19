@@ -7,7 +7,7 @@
 //! `mailOrderList`, `webnewsList`, `assignPADok` / `assignPADcancel` and
 //! `parodyFlag` (their offsets are in docs/formats/save.md).
 
-use crate::statics::{AmbientStatics, ExeStatics, MoveTex};
+use crate::draw::statics::{AmbientStatics, ExeStatics, MoveTex};
 pub use piney_data::save::{InitText, MAIL_SLOTS, MAX_WAVE_NUM, ORIGINAL_WALL_1, SaveData, offset};
 /// `assignPADaction` (+0x8404): the first of the eleven button assignments.
 pub const ASSIGN_PAD: usize = 0x8404;
@@ -245,8 +245,8 @@ impl SaveState {
     }
 
     /// `#0` and `#1`.
-    pub fn names(&self) -> crate::kanji::Names {
-        crate::kanji::Names { name: self.save.name().to_vec(), real: self.save.real_name().to_vec() }
+    pub fn names(&self) -> crate::draw::kanji::Names {
+        crate::draw::kanji::Names { name: self.save.name().to_vec(), real: self.save.real_name().to_vec() }
     }
 
     pub fn mail(&self, n: usize) -> MailState {

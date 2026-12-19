@@ -5,8 +5,8 @@
 use std::path::PathBuf;
 
 use piney_desktop::Desktop;
+use piney_desktop::card::savesys::{INFO_SIZE, SaveDataInfo, code};
 use piney_desktop::card::{FilesCard, MemoryCard};
-use piney_desktop::savesys::{INFO_SIZE, SaveDataInfo, code};
 use piney_input::{Buttons, Raw};
 
 use super::*;
@@ -273,7 +273,7 @@ fn ending_saves_the_clear_data() {
         assert_eq!(SaveDataInfo::from_bytes(&index[INFO_SIZE * i..INFO_SIZE * (i + 1)]).status, 0, "record {i}");
     }
     let slot = c
-        .read_slot(0, 0, 1, piney_desktop::savesys::slot_size(piney_data::volume::Volume::Inf))
+        .read_slot(0, 0, 1, piney_desktop::card::savesys::slot_size(piney_data::volume::Volume::Inf))
         .expect("no first file");
     let saved = piney_data::save::SaveData::from_bytes(&slot).unwrap();
     assert_eq!(saved.clear_flag(), 1);

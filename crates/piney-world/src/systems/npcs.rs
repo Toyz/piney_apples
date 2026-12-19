@@ -12,7 +12,7 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 use piney_data::save::{SaveData, offset};
 use piney_data::{Error, Result};
-use piney_desktop::layers::Layers;
+use piney_desktop::draw::layers::Layers;
 
 use crate::camera::CamList;
 use crate::chara::npc::{Core, EventClass, NpcRow};

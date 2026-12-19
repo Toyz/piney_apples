@@ -14,7 +14,7 @@ use piney_data::archive::Archive;
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
-use piney_desktop::layers::Layers;
+use piney_desktop::draw::layers::Layers;
 
 use crate::camera::CamList;
 use crate::chara::body::{Body, TRALL};

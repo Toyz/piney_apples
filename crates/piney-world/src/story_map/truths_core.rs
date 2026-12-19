@@ -199,7 +199,7 @@ mod tests {
         let f = a.systems().get::<Flicker>().unwrap();
         assert!(f.pat_num > 0);
         assert!(f.glows.iter().all(|g| g.frame < u32::from(f.pat_num) && (30..130).contains(&g.wait)));
-        let mut layers = piney_desktop::layers::Layers::default();
+        let mut layers = piney_desktop::draw::layers::Layers::default();
         let mut cc = piney_battle::rand::Genrand::default();
         let cams = crate::camera::CamList::default();
         let v = crate::systems::MapView::new(&cams, &crate::systems::NO_SCREEN);

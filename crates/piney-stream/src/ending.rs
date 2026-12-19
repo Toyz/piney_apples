@@ -741,8 +741,11 @@ impl Str0581 {
                 let mut off = SHADE_OFFSET;
                 c.shades.list.clear();
                 for i in 0..2i32 {
-                    let mut s =
-                        piney_desktop::noiz::Sampling::shade(2 << i, SHADE_Z, ((4 - i) as u32) << 28 | 0x0080_8080);
+                    let mut s = piney_desktop::draw::noiz::Sampling::shade(
+                        2 << i,
+                        SHADE_Z,
+                        ((4 - i) as u32) << 28 | 0x0080_8080,
+                    );
                     s.offset = [off, off];
                     c.shades.list.push(s);
                     off = ee::mul(off, 0x4000_0000);

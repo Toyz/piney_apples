@@ -15,9 +15,9 @@ use piney_data::iso::Iso;
 use piney_data::save::offset;
 use piney_data::store::Table;
 use piney_desktop::SaveState;
-use piney_desktop::anm::Ctx;
 use piney_desktop::assets::SceneFile;
-use piney_desktop::view::View;
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::view::View;
 use piney_draw::Frame;
 use piney_input::Pad;
 
@@ -1556,14 +1556,14 @@ impl World {
     pub fn step_into_with(&mut self, pad: &Pad, ctx: &mut Ctx, fades: &mut dyn crate::grunty::race::RaceHost) {
         match self.phase {
             Phase::FadeOut(k) => {
-                piney_desktop::fade::draw_older(ctx, draw::FADE_LAYER, 0, 0x8000_0000, k, FADE_FRAMES);
+                piney_desktop::draw::fade::draw_older(ctx, draw::FADE_LAYER, 0, 0x8000_0000, k, FADE_FRAMES);
                 self.phase = if k + 1 < FADE_FRAMES { Phase::FadeOut(k + 1) } else { Phase::Hold(0) };
                 if k + 1 == FADE_FRAMES {
                     self.requests.push(Request::Game(self.carry.scene.sound_off()));
                 }
             }
             Phase::Hold(k) => {
-                piney_desktop::fade::draw_older(ctx, draw::FADE_LAYER, 0, 0x8000_0000, FADE_FRAMES, FADE_FRAMES);
+                piney_desktop::draw::fade::draw_older(ctx, draw::FADE_LAYER, 0, 0x8000_0000, FADE_FRAMES, FADE_FRAMES);
                 if self.tasks_start() {
                     // After a gate hack's stream (setupMode 0 at the
                     // set-up's end) its ccSndSQLoad came before it.
@@ -1596,7 +1596,7 @@ impl World {
                     self.with_cast(|c, w| w.entry_setup(&CamPad::from_pad(pad), c));
                 }
                 if f < FADE_FRAMES {
-                    piney_desktop::fade::draw_older(ctx, draw::FADE_LAYER, 0x8000_0000, 0, f, FADE_FRAMES);
+                    piney_desktop::draw::fade::draw_older(ctx, draw::FADE_LAYER, 0x8000_0000, 0, f, FADE_FRAMES);
                 } else if f == FADE_FRAMES {
                     self.requests.push(Request::Game(crate::Request::BgmCtrl));
                 }
@@ -3384,8 +3384,8 @@ impl World {
         // The manager's blur: `SetReflex` and `MakePacket` on its layer, the
         // last frame's picture over the view (the task outlives the boss).
         if let Some(r) = self.combat.boss.as_ref().and_then(|r| r.reflex) {
-            let s = piney_desktop::noiz::Sampling::reflex(r.scale, r.turn, r.abgr);
-            let view = piney_desktop::noiz::EffView::sys();
+            let s = piney_desktop::draw::noiz::Sampling::reflex(r.scale, r.turn, r.abgr);
+            let view = piney_desktop::draw::noiz::EffView::sys();
             ctx.layers.prepend(piney_battle::boss::blur::LAYER, vec![piney_draw::Cmd::Prim(s.prim_in(&view))]);
         }
         let Some(run) = self.combat.boss.as_ref().filter(|r| !r.exit) else { return };
@@ -3567,7 +3567,7 @@ impl World {
     /// calls start the strip with the inner pair; the outer pair kicks the
     /// ray's two triangles only where `pair_continues` holds.
     fn draw_rays(&self, ctx: &mut Ctx) {
-        use piney_desktop::view::{XYOFFSET_X, XYOFFSET_Y};
+        use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
         use piney_draw::{
             AlphaFail, AlphaTest, Blend, Cmd, Compare, Depth, DrawState, Prim, PrimKind, Rgba, Scissor, Vertex, ZTest,
         };
@@ -3617,7 +3617,7 @@ impl World {
     /// a vertex draws nothing. Under two pairs nothing is sent
     /// (docs/engine/battle.md).
     fn draw_trails(&self, ctx: &mut Ctx) {
-        use piney_desktop::view::{XYOFFSET_X, XYOFFSET_Y};
+        use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
         use piney_draw::{
             AlphaFail, AlphaTest, Blend, Cmd, Compare, Depth, DrawState, Prim, PrimKind, Rgba, Scissor, Vertex, ZTest,
         };
@@ -4507,7 +4507,7 @@ fn reverse_packet() -> piney_draw::Cmd {
 /// (`MakePacket`) one behind the eye or more than 640 x 576 pixels off the
 /// display's corner; so the strip goes as the triangles it draws.
 pub(crate) fn trail_packet(strip: &[crate::sky::lattice::StripVertex], ws: &[V4; 4]) -> Option<piney_draw::Cmd> {
-    use piney_desktop::view::{XYOFFSET_X, XYOFFSET_Y};
+    use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
     use piney_draw::{
         AlphaFail, AlphaTest, Blend, Cmd, Compare, Depth, DrawState, Prim, PrimKind, Rgba, Scissor, Vertex, ZTest,
     };
@@ -4607,7 +4607,7 @@ pub trait FieldFx: CloneFx {
     }
     /// Quarantine's `ending_kanji`: the field staff roll started, its
     /// lines' `#0` and `#1` the save's names.
-    fn ending_start(&mut self, _names: piney_desktop::kanji::Names) {}
+    fn ending_start(&mut self, _names: piney_desktop::draw::kanji::Names) {}
     /// Whether the staff roll still runs (its tscb's +0x14 not yet set).
     fn ending_running(&self) -> bool {
         false

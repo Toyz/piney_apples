@@ -9,8 +9,8 @@
 
 use piney_data::ccs::Ccs;
 use piney_data::vu0::{self, M4};
-use piney_desktop::layers::Layers;
-use piney_desktop::view::{XYOFFSET_X, XYOFFSET_Y};
+use piney_desktop::draw::layers::Layers;
+use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
 use piney_draw::{
     AlphaFail, AlphaTest, Blend, Cmd, Compare, Depth, DrawState, Filter, Fog, Prim, PrimKind, Rgba, Scissor, TexFunc,
     TexRef, TexState, Vertex, Wrap, ZTest,

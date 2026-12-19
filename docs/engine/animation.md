@@ -243,7 +243,7 @@ of every enemy's and of the ending's book, came out different.
 The Anime chunks that carry F_Camera (0x0502) and the light records are
 played by code that reads those itself, not by `ccAnm`'s pose:
 - **Cameras.** The streams' scenes (`piney-stream`'s `scene.rs`) and the
-  desktop's and the title's clips (`piney-desktop`'s `anm.rs`, its
+  desktop's and the title's clips (`piney-desktop`'s `draw/anm.rs`, its
   `camera`).
 - **Ambient and lights.** F_Ambient (`ccAnm::GetAmbient`: each byte
   over 255) and the distant (0x0603), direct (0x0605), spot (0x0607) and
@@ -417,7 +417,7 @@ arithmetic from the anm's own matrix down (`body::root` is
 `SetMatrix_PosRotZYX`, 0x001382f0: `sceVu0RotMatrix`, then
 `sceVu0TransMatrix`), and a node's transparency the anm's times its own by
 `mul.s`. `tools/test_foe_rs.py` and `tools/test_world_rs.py` compare every
-word of the nodes' and the hands' matrices. The desktop's anm (`piney_desktop::anm`) and the effects'
+word of the nodes' and the hands' matrices. The desktop's anm (`piney_desktop::draw::anm`) and the effects'
 (`piney_effect::nodes::anm`) already drew by entry. `tools/test_foe_rs.py`
 checks the index against the game's `ConvLCNum2ALCNum` (`index`), and
 nodes named through several copies (`ecx1`, `ecc1`, `eus1`, `evb1`)

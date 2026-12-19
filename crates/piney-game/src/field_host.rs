@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use piney_data::save::{SaveData, offset};
-use piney_desktop::anm::Ctx;
+use piney_desktop::draw::anm::Ctx;
 use piney_event::host::{Game, StoryArea};
 use piney_input::Pad;
 
@@ -163,7 +163,7 @@ impl ScFade {
         for e in self.elems.iter().filter(|e| e.status & 1 != 0) {
             let cnt = u32::try_from(e.cnt).unwrap_or(0);
             let tcnt = u32::try_from(e.tcnt).unwrap_or(0).max(1);
-            piney_desktop::fade::draw_on(ctx, layer, e.col0, e.col1, cnt, tcnt);
+            piney_desktop::draw::fade::draw_on(ctx, layer, e.col0, e.col1, cnt, tcnt);
         }
         self.count();
     }
@@ -173,7 +173,7 @@ impl ScFade {
         self.elems.iter().find(|e| e.status & 1 != 0).map(|e| {
             let cnt = u32::try_from(e.cnt).unwrap_or(0);
             let tcnt = u32::try_from(e.tcnt).unwrap_or(0).max(1);
-            piney_desktop::fade::colour(e.col0, e.col1, cnt, tcnt)[3]
+            piney_desktop::draw::fade::colour(e.col0, e.col1, cnt, tcnt)[3]
         })
     }
 }

@@ -10,9 +10,9 @@ use std::sync::Arc;
 
 use glam::{Mat4, Vec4};
 use piney_data::archive::Archive;
-use piney_desktop::anm::{Anm, Ctx};
 use piney_desktop::assets::SceneFile;
-use piney_desktop::view::View;
+use piney_desktop::draw::anm::{Anm, Ctx};
+use piney_desktop::draw::view::View;
 use piney_draw::{Cmd, Frame, Rgba};
 use piney_world::event::gameover::{GameOverNoise, ViewFrame};
 
@@ -124,7 +124,7 @@ impl GameOverTask {
             && let Some(noise) = self.noise.as_mut()
         {
             let (active, out) = noise.main(cc, rand);
-            ctx.layers.prepend(piney_desktop::noiz::NOIZ_LAYER, out.cmds);
+            ctx.layers.prepend(piney_desktop::draw::noiz::NOIZ_LAYER, out.cmds);
             events.extend(out.se.into_iter().map(Event::Se));
             if out.flash {
                 self.fade.flash(6, 0x80ff_ffff);

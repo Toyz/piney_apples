@@ -4,7 +4,7 @@
 //! they set, the buffer shades and the cues (`docs/engine/stream.md`,
 //! "Mutation's other effect tasks").
 
-use piney_desktop::noiz::Sampling;
+use piney_desktop::draw::noiz::Sampling;
 use piney_world::ee::{self, F, ONE};
 
 use crate::effect::{Ctrl, Cue, Draws, EFFECT_LAYER, FADE_WHITE, HitMark, MAX_CUES, Rand, Tables, Transfer, hit_mark};

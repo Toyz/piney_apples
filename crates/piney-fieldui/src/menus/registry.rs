@@ -7,8 +7,8 @@
 
 use piney_data::save::{by_id, offset};
 use piney_data::tables::{fieldui, registry, sjis::encode, world};
+use piney_desktop::draw::kanji::dec2sjis;
 use piney_desktop::eef::from_int;
-use piney_desktop::kanji::dec2sjis;
 
 use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};

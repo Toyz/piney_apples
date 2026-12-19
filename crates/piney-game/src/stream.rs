@@ -47,7 +47,8 @@ fn options(save: &SaveData, title_after_desktop: bool) -> Options {
 /// `TEX_detadrain`): the banner the member-drained stream shows while the
 /// game runs.
 fn skill_names(data: &Archive) -> Option<SkillNames> {
-    let w = piney_desktop::message::WindowTexture::read_named(data, SkillNames::FILE, SkillNames::TEXTURE, None)?;
+    let w =
+        piney_desktop::event::message::WindowTexture::read_named(data, SkillNames::FILE, SkillNames::TEXTURE, None)?;
     let piney_draw::TexRef::Ccs { texture, clut, .. } = w.tex else { return None };
     Some(SkillNames { texture, clut, tex_h: w.tex_h })
 }
@@ -320,7 +321,7 @@ impl StreamPlayer {
         pad: &Pad,
         rand: &mut piney_data::rand::Rand,
         events: &mut Vec<Event>,
-        extra: &mut dyn FnMut(&mut piney_desktop::anm::Ctx, &piney_stream::scene::Scene),
+        extra: &mut dyn FnMut(&mut piney_desktop::draw::anm::Ctx, &piney_stream::scene::Scene),
     ) -> Option<Frame> {
         if self.stream.done() {
             events.push(Event::MovieAudioStop);

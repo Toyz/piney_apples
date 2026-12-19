@@ -10,10 +10,10 @@
 use crate::file;
 use crate::scene::{Loaded, Scene, SceneFog};
 use piney_data::field::ee;
-use piney_desktop::fade;
-use piney_desktop::layers::FONT_LAYER;
-use piney_desktop::noiz::{Band, EffView, Sampling, reverse_prim_in};
-use piney_desktop::view::Frame;
+use piney_desktop::draw::fade;
+use piney_desktop::draw::layers::FONT_LAYER;
+use piney_desktop::draw::noiz::{Band, EffView, Sampling, reverse_prim_in};
+use piney_desktop::draw::view::Frame;
 use piney_draw::{Cmd, Prim};
 
 /// The C library's `rand` (newlib, 0x00133a38), the whole game's one
@@ -482,7 +482,7 @@ impl Ctrl {
             // ccScFade::SendPacket: the element at its count, then one on,
             // held at the end.
             let fd = &mut self.fade;
-            let mut ctx = piney_desktop::anm::Ctx::new(piney_desktop::view::View::default());
+            let mut ctx = piney_desktop::draw::anm::Ctx::new(piney_desktop::draw::view::View::default());
             let f = &self.frame;
             fade::draw_rect(&mut ctx, FONT_LAYER, [f.x, f.y, f.w, f.h], fd.col0, fd.col1, fd.cnt, fd.tcnt);
             out.push((FONT_LAYER, ctx.layers.flatten()));
@@ -747,7 +747,7 @@ impl Str9000 {
 /// pass: row `n` of the texture, 256 x 20 texels, at (128, 10) on a layer
 /// of the default view, colour 0x80 at transparency 1.
 fn banner(tex: &piney_draw::TexRef, tex_h: i32, n: i32) -> Vec<Cmd> {
-    use piney_desktop::sprite::Sprite;
+    use piney_desktop::draw::sprite::Sprite;
     let mut sp = Sprite::mask(BANNER_LAYER, tex.clone(), tex_h, 128);
     sp.transp = 1.0;
     sp.wu = 0;
@@ -759,8 +759,8 @@ fn banner(tex: &piney_draw::TexRef, tex_h: i32, n: i32) -> Vec<Cmd> {
     sp.sv = 20;
     sp.dx = 128.0;
     sp.dy = 10.0;
-    sp.make_packet(0, &piney_desktop::view::LayerView::default_layer());
-    let mut ctx = piney_desktop::anm::Ctx::new(piney_desktop::view::View::default());
+    sp.make_packet(0, &piney_desktop::draw::view::LayerView::default_layer());
+    let mut ctx = piney_desktop::draw::anm::Ctx::new(piney_desktop::draw::view::View::default());
     sp.send(&mut ctx.layers);
     ctx.layers.flatten()
 }

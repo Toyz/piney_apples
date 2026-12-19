@@ -6,7 +6,7 @@
 //! moves an overlapping balloon up until it meets none. The steps are in
 //! docs/engine/field-ui.md (the chat balloons).
 
-use piney_desktop::kanji::{Fonts, Kt, Names, str_width};
+use piney_desktop::draw::kanji::{Fonts, Kt, Names, str_width};
 
 use crate::Request;
 use crate::ctrl::{Ctx, Draw, MenuCtrl};

@@ -15,6 +15,13 @@ selected icon, and 2D text and cursors over it. It is the `DESKTOP.PRG`
 [overlay](../formats/prg.md); its content tables are on
 [the desktop text page](text.md). `crates/piney-desktop` is the port,
 checked against the game's code by `tools/test_desktop_rs.py`, `tools/test_desktop_data_rs.py`, `tools/test_desktop_menu_rs.py` and `tools/test_desktop_name_rs.py`; the event scripts' announcements on it by `tools/test_desktop_announce_rs.py`.
+The crate sits by system: `app/` (the five applications behind the icons,
+each an `App`: `enter`, `main`, `draw_back` or `draw_over`, `page`, `close`,
+with its quirks in its own impl), `event/` (the menu layer, messages, name
+entry, setup passes, staff roll), `draw/` (animations, sprites, text,
+layers, views, fades, noise, shadows, the software GS) and `card/` (the
+memory card seam and `ccSaveSys`), with `Desktop_control` (`desktop`), the
+content, the assets and the save seam at the root.
 
 ## Setup and the task
 
@@ -225,7 +232,7 @@ Z = az / v.z + cz    az = far near (zmax - zmin) / (far - near)
 `(0.0174533 fov) / 2`; `ccSetViewScreenClipMatrix` (0x00101f60) builds the
 scale-and-centre matrix (`az`, `cz` with a `mula.s` / `madd.s` whose product
 is rounded first) and `sceVu0MulMatrix`es it with the distance matrix;
-`world_screen` is that times the camera's matrix. `piney_desktop::camera`
+`world_screen` is that times the camera's matrix. `piney_desktop::draw::camera`
 does the same arithmetic. `tools/test_stream_rs.py cameras` runs
 `SetMatrix_PosRotXYZ` and `SetView` in eemu for `ANM_xddcamer` and 300
 seeded cameras (near-zero turns, records without a fov; the default,
@@ -665,7 +672,7 @@ message, question or operation is up. The kanji layer is framed
 `SetFrame(0, 0, 512, 448, 256, 224, 1, 1)` (and left so), layer 128 the
 same, layer 129 with `ay` 6/7.
 
-The port's card calls (`card.rs`: a `MemoryCard` trait the runtime
+The port's card calls (`card/mod.rs`: a `MemoryCard` trait the runtime
 installs with `Desktop::set_card`, and `FilesCard`, a directory per card
 slot in Infection's layout without the icons) complete at once, so the
 frames a console spends on "Saving....", "Formatting...." and "Creating
@@ -807,7 +814,7 @@ panel, the name frame, the windows).
 wide (always full), "---/---" in the system font on the font layer (240),
 and the face `xwin_f00::TEX_xwin_f18` (96 x 96) at (x, y).
 
-`crates/piney-desktop/src/name_entry.rs` is the port;
+`crates/piney-desktop/src/event/name_entry.rs` is the port;
 `tools/test_desktop_name_rs.py` checks it against the game in eemu: the
 logic and names every frame over random pads, and every draw call over a
 scripted pass through the screens.
@@ -1177,7 +1184,7 @@ Each frame `Main` runs one phase:
   frame's events in the game's order: the event task's pass, then the
   desktop's own (`DesktopMode::take_events`). Outbreak's pass settles in
   the frame of its `sound 10` (worklog 438).
-- **The port.** piney-desktop's `staffroll.rs` is the controller, and
+- **The port.** piney-desktop's `event/staffroll.rs` is the controller, and
   `Desktop::start_staff_roll` the task. Its `srand` takes `ccSys.count`,
   which the session hands the desktop each frame (`Desktop::set_count`:
   the frames since power-on, so the cursor blink's phase follows them

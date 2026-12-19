@@ -109,7 +109,7 @@ pub struct BossRun {
     /// A clip of the boss's file on a layer of its own ([`Out::AnmText`],
     /// Fidchell's prediction): its clip, the layer and its `ccAnm`; and
     /// whether it was drawn this frame.
-    pub text: Option<(String, i16, piney_desktop::anm::Anm)>,
+    pub text: Option<(String, i16, piney_desktop::draw::anm::Anm)>,
     pub text_shown: bool,
     /// The images it keeps (their characters), drawn while theirs `drawSW`
     /// holds.
@@ -371,7 +371,7 @@ impl BossLook {
             _ => f.map(str::to_string),
         };
         let mut names = HashMap::new();
-        let mut textures: HashMap<&str, Option<piney_desktop::message::WindowTexture>> = HashMap::new();
+        let mut textures: HashMap<&str, Option<piney_desktop::event::message::WindowTexture>> = HashMap::new();
         let rows = piney_data::tables::combat::of(volume).cinema_skill_names.iter().enumerate();
         for (n, row) in rows.filter(|&(n, _)| super::cinema::takes(volume, n as i32)) {
             let (Some(f), Some(tex)) = (row_file(row.file), row.tex) else { continue };
@@ -380,18 +380,19 @@ impl BossLook {
             }
             let w = textures
                 .entry(tex)
-                .or_insert_with(|| piney_desktop::message::WindowTexture::read_named(archive, file, tex, None));
+                .or_insert_with(|| piney_desktop::event::message::WindowTexture::read_named(archive, file, tex, None));
             if let Some(w) = w {
                 names.insert(n as i32, CinemaName { tex: w.tex.clone(), tex_h: w.tex_h, row: row.row });
             }
         }
         let mut skill_names = HashMap::new();
-        let mut skill_tex: HashMap<(String, &str), Option<piney_desktop::message::WindowTexture>> = HashMap::new();
+        let mut skill_tex: HashMap<(String, &str), Option<piney_desktop::event::message::WindowTexture>> =
+            HashMap::new();
         for row in piney_data::tables::combat::of(volume).cinema_skill_rows.iter().filter(|r| r.field == field) {
             let (Some(f), Some(tex)) = (row_file(row.file), row.tex) else { continue };
             let w = skill_tex
                 .entry((f.clone(), tex))
-                .or_insert_with(|| piney_desktop::message::WindowTexture::read_named(archive, &f, tex, None));
+                .or_insert_with(|| piney_desktop::event::message::WindowTexture::read_named(archive, &f, tex, None));
             if let Some(w) = w {
                 skill_names.insert(row.sid, CinemaName { tex: w.tex.clone(), tex_h: w.tex_h, row: row.row });
             }
@@ -792,7 +793,7 @@ impl Combat {
                     // _AnimateForward and Draw each frame.
                     Out::AnmText { clip, layer } => {
                         if !text_was || r.text.as_ref().is_none_or(|(c, _, _)| c != clip) {
-                            let mut a = piney_desktop::anm::Anm::new();
+                            let mut a = piney_desktop::draw::anm::Anm::new();
                             a.set(&r.look.body.file, clip);
                             a.zenable = false;
                             r.text = Some((clip.clone(), *layer, a));

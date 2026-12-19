@@ -1,6 +1,6 @@
 //! The Recorder's page: `RecordMenu` (gcmn 0x00558260, menu 53: Save) and
 //! `RecordMenuDisp` (0x00558db0), over `ccSaveSys` (main sdmng.cpp, the
-//! desktop Data screen's own: [`piney_desktop::savesys::SaveSys`]).
+//! desktop Data screen's own: [`piney_desktop::card::savesys::SaveSys`]).
 //! `StartReq(3)` starts the `ccThSaveSys` task (priority 20: it runs before
 //! `ccThMenu` from the next frame on); the page asks it for each step and
 //! follows its `result`: the low 12 bits a `saveSysMsg` message, 0x1000 /
@@ -8,9 +8,9 @@
 //! The steps are in docs/engine/field-ui.md (the Recorder's Save).
 
 use piney_data::volume::Volume;
+use piney_desktop::card::savesys::{INFO_SIZE, OPERATE_DESKTOP, SaveSys};
 use piney_desktop::card::{MemoryCard, NoCard};
 use piney_desktop::eef::from_int;
-use piney_desktop::savesys::{INFO_SIZE, OPERATE_DESKTOP, SaveSys};
 
 use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
@@ -43,7 +43,7 @@ impl Texts {
         use crate::tables::piece;
         let record = piney_data::tables::fieldui::of(volume).record_str;
         Texts {
-            record_str: piney_desktop::dtmenu::slots(record),
+            record_str: piney_desktop::event::dtmenu::slots(record),
             colon: STR_COLON.to_vec(),
             max_time: STR_MAX_TIME.to_vec(),
             messages: piney_data::tables::title::of(volume)
@@ -276,7 +276,7 @@ fn common(m: &mut MenuCtrl, x: &mut Ctx) {
     if matches!(n, 28 | 38 | 34) {
         if new {
             x.se(74);
-            m.wait_count = piney_desktop::savesys::saved_hold(&m.talk.record.save_sys, x.pad);
+            m.wait_count = piney_desktop::card::savesys::saved_hold(&m.talk.record.save_sys, x.pad);
         }
     } else if matches!(n, 0 | 29 | 24 | 39 | 35) && new {
         m.wait_count = 10;

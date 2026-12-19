@@ -9,7 +9,7 @@
 use std::io::BufRead;
 
 use piney_data::volume::Volume;
-use piney_desktop::kanji::{Fonts, Names};
+use piney_desktop::draw::kanji::{Fonts, Names};
 use piney_fieldui::chat_msg::{ChatAt, ChatMsg};
 use piney_fieldui::ctrl::Draw;
 

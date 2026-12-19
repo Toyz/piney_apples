@@ -175,7 +175,7 @@ fn load_with_no_save_returns_to_the_menu() {
 #[test]
 fn load_reads_a_save_and_leaves_for_the_desktop() {
     use piney_demo::seam::MemCard;
-    use piney_desktop::savesys::{LOAD_DONE, LOAD_QUESTION, LOAD_SELECT};
+    use piney_desktop::card::savesys::{LOAD_DONE, LOAD_QUESTION, LOAD_SELECT};
     // A card with one save, in slot 3: a new game's save with a play time,
     // and its index record.
     let mut data = piney_desktop::SaveState::fresh().save.bytes().to_vec();

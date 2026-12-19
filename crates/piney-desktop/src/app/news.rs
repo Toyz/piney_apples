@@ -13,12 +13,12 @@ use piney_data::ccs::Ccs;
 use piney_draw::TexRef;
 use piney_input::{Buttons, Pad};
 
+use crate::app::mail::{MailCtx, cursor_alpha, cursor_texture, frame};
 use crate::assets::Assets;
 use crate::content::{self, HtmlData, Rows};
-use crate::layers::KANJI_LAYER;
-use crate::mail::{MailCtx, cursor_alpha, cursor_texture, frame};
+use crate::draw::layers::KANJI_LAYER;
+use crate::draw::sprite::Sprite;
 use crate::save::SaveState;
-use crate::sprite::Sprite;
 use crate::{Request, Se};
 use piney_data::keyed::Keyed;
 

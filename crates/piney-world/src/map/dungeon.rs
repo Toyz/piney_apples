@@ -12,11 +12,11 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 use piney_data::keyed::Keyed;
 use piney_data::volume::Volume;
-use piney_desktop::anm::Ctx;
 use piney_desktop::assets::SceneFile;
-use piney_desktop::kanji::Fonts;
-use piney_desktop::message::WindowTexture;
-use piney_desktop::view::LayerView;
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::kanji::Fonts;
+use piney_desktop::draw::view::LayerView;
+use piney_desktop::event::message::WindowTexture;
 use piney_draw::{Colours, TexRef, Upload, UploadFormat};
 
 use super::sprite::{FLIP, Out, Place, Spr, Text};

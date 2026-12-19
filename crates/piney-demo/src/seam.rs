@@ -6,10 +6,10 @@
 
 use piney_data::archive::Archive;
 use piney_desktop::SaveState;
-use piney_desktop::anm::Ctx;
-use piney_desktop::dtmenu::{DtMenu, MenuCtx};
-use piney_desktop::kanji::{Fonts, Names};
-use piney_desktop::message::WindowTexture;
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::kanji::{Fonts, Names};
+use piney_desktop::event::dtmenu::{DtMenu, MenuCtx};
+use piney_desktop::event::message::WindowTexture;
 use piney_input::Pad;
 
 use crate::Request;
@@ -84,7 +84,7 @@ impl std::ops::DerefMut for Menu {
 /// `ccDtMenu.openReqNum` with nothing asked for.
 pub const NO_REQUEST: i16 = -1;
 
-/// The system menu as the title runs it: `piney_desktop::dtmenu`'s
+/// The system menu as the title runs it: `piney_desktop::event::dtmenu`'s
 /// `ccDtMenu` with `ccGame.status` 1 (`ccSetupDemo`) and `enableReset` 0,
 /// so START opens nothing and the options (list 1: Controller, Vibrate,
 /// Adjust Screen, Sound, Voiceover, Movie Text) open over the running
@@ -103,8 +103,8 @@ impl TitleMenu {
         let window = WindowTexture::read(archive);
         let control = WindowTexture::read_named(
             archive,
-            piney_desktop::dtmenu::CONTROL_FILE,
-            piney_desktop::dtmenu::CONTROL_TEX,
+            piney_desktop::event::dtmenu::CONTROL_FILE,
+            piney_desktop::event::dtmenu::CONTROL_TEX,
             None,
         );
         let mut menu = DtMenu::new(volume, window, control);

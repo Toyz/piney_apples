@@ -3,9 +3,9 @@
 
 use piney_battle::rand::Rand;
 use piney_desktop::SaveState;
-use piney_desktop::kanji::Fonts;
-use piney_desktop::message::{MsgDraw, MsgWindow};
-use piney_desktop::noiz::Noiz;
+use piney_desktop::draw::kanji::Fonts;
+use piney_desktop::draw::noiz::Noiz;
+use piney_desktop::event::message::{MsgDraw, MsgWindow};
 use piney_input::Pad;
 
 use crate::Request;
@@ -101,7 +101,7 @@ pub enum Draw {
     /// ([`crate::menus::hack`]).
     Hack(Box<crate::menus::hack::HackDraw>),
     /// `ccNoiz::Draw` on the noise's own layer
-    /// ([`piney_desktop::noiz::NOIZ_LAYER`]), in the GS's order.
+    /// ([`piney_desktop::draw::noiz::NOIZ_LAYER`]), in the GS's order.
     Noiz(Vec<piney_draw::Cmd>),
 }
 

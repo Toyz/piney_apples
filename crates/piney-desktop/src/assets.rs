@@ -18,7 +18,7 @@ use piney_data::shadow::{ShadowKey, ShadowMesh};
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 
-use crate::kanji::Fonts;
+use crate::draw::kanji::Fonts;
 
 /// The desktop overlay (`ccSetupDesktop` loads `cdrom0:\DATA\DESKTOP.PRG`).
 pub const PRG_PATH: &str = "DATA/DESKTOP.PRG";
@@ -53,7 +53,7 @@ pub struct ModelInfo {
     /// The header flag's low two bits (`ccModelChunk` +0x4c): the index into
     /// `alphaBlendTbl`. A model of a type other than 0 is drawn in the
     /// sorted group whatever its transparency (`ccModel::Draw` 0x0013ed70,
-    /// `ccModel.flag` 0x20), and writes no Z ([`crate::anm::model_state`]).
+    /// `ccModel.flag` 0x20), and writes no Z ([`crate::draw::anm::model_state`]).
     pub blend_type: u8,
     pub mmats: Vec<MmatInfo>,
     /// The model's vertex box (`ccModel` +4), in whose centre the sorted
@@ -74,7 +74,7 @@ impl ModelInfo {
     /// The box's greatest corner when `ccModel::Draw` checks it: a rigid
     /// model with mmats (+0x22) seen above 1/128 (`ccObj::Draw` 0x0013f2b0).
     pub fn checked_max(&self, transparency: u32) -> Option<[u32; 4]> {
-        let seen = piney_data::field::ee::lt(crate::anm::MIN_TRANSPARENCY.to_bits(), transparency);
+        let seen = piney_data::field::ee::lt(crate::draw::anm::MIN_TRANSPARENCY.to_bits(), transparency);
         self.vertex_box.filter(|_| seen && !self.mmats.is_empty()).map(|b| b.max)
     }
 }

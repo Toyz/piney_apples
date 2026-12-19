@@ -14,7 +14,7 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_desktop::SaveState;
-use piney_desktop::message::MsgDraw;
+use piney_desktop::event::message::MsgDraw;
 use piney_fieldui::ctrl::{Draw, MenuRand};
 use piney_fieldui::spr::Packet;
 use piney_fieldui::{CharInfo, FieldUi, Request, World};
@@ -609,7 +609,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 let names = save.names();
                 // The disc's glyphs, for the centred lines' widths.
-                let fonts = piney_desktop::kanji::Fonts::bare(volume);
+                let fonts = piney_desktop::draw::kanji::Fonts::bare(volume);
                 let mut checking = false;
                 for fr in 1..=frames {
                     if movie_end == Some(fr) {
@@ -810,7 +810,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         MsgDraw::Text { line, text, count, dx, dy, rgba, centred } => mt.push(format!(
                                             "[{line},{},{count},{},{},[{},{},{},{}]]",
                                             jstr(text),
-                                            f(piney_desktop::message::text_dx(
+                                            f(piney_desktop::event::message::text_dx(
                                                 *dx,
                                                 text,
                                                 *centred,
@@ -1186,8 +1186,8 @@ mod sim_card {
     use std::rc::Rc;
 
     use piney_data::volume::Volume;
+    use piney_desktop::card::savesys::INDEX_SIZE;
     use piney_desktop::card::{self, MemoryCard, PortState};
-    use piney_desktop::savesys::INDEX_SIZE;
 
     #[derive(Clone, Default)]
     pub struct SimPort {
@@ -1302,7 +1302,7 @@ mod sim_card {
                 return false;
             }
             for s in 0..12 {
-                p.files.insert(slot_path(v, s), vec![0; piney_desktop::savesys::slot_size(v)]);
+                p.files.insert(slot_path(v, s), vec![0; piney_desktop::card::savesys::slot_size(v)]);
             }
             if p.fail_sys {
                 p.files.entry(index_path(self.1)).or_default();

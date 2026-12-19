@@ -26,7 +26,12 @@ fn record_lines(call: &MessageCall<'_>) -> (i32, Option<Vec<u8>>, [Vec<u8>; 3]) 
 }
 
 /// `Host::message_open` in the field.
-pub fn open(m: &mut MenuCtrl, call: &MessageCall<'_>, names: &piney_desktop::kanji::Names, req: &mut Vec<Request>) {
+pub fn open(
+    m: &mut MenuCtrl,
+    call: &MessageCall<'_>,
+    names: &piney_desktop::draw::kanji::Names,
+    req: &mut Vec<Request>,
+) {
     let (mode, name, lines) = record_lines(call);
     let grp = i32::from(call.event);
     let msg = i32::from(call.msg);
@@ -56,8 +61,12 @@ pub fn open(m: &mut MenuCtrl, call: &MessageCall<'_>, names: &piney_desktop::kan
 
 /// `Host::message_open` on the set-up's screen: the event's own window
 /// (a tutorial prompt opens as speech), its voice asked as it opens.
-pub fn open_setup(screen: &mut piney_desktop::setup::SetupScreen, call: &MessageCall<'_>, req: &mut Vec<Request>) {
-    use piney_desktop::message::MessageKind as Window;
+pub fn open_setup(
+    screen: &mut piney_desktop::event::setup::SetupScreen,
+    call: &MessageCall<'_>,
+    req: &mut Vec<Request>,
+) {
+    use piney_desktop::event::message::MessageKind as Window;
     let (mode, name, lines) = record_lines(call);
     let refs: Vec<&[u8]> = lines.iter().map(|l| &l[..]).collect();
     let window = match call.kind {

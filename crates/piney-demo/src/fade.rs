@@ -4,10 +4,10 @@
 //! hack (`EntryFlash2` 0x001602d0). An element's `status` bits: 1 draws it, 2
 //! ends it after its ramp, 4 and 8 chain further ramps; each ramp is `c0 +
 //! trunc((c1 - c0) * cnt / tcnt)` per channel. Every element is drawn by
-//! `piney_desktop::fade::draw_colours` over the whole 512 x 384 screen on the
+//! `piney_desktop::draw::fade::draw_colours` over the whole 512 x 384 screen on the
 //! font layer (docs/engine/title.md, "The fader").
 
-use piney_desktop::anm::Ctx;
+use piney_desktop::draw::anm::Ctx;
 
 /// Elements in a `ccScFade` (`elm[4]`).
 pub const ELEMENTS: usize = 4;
@@ -156,7 +156,7 @@ pub fn colour(c0: u32, c1: u32, cnt: i16, tcnt: i16) -> [u8; 4] {
 fn draw(ctx: &mut Ctx, c0: u32, c1: u32, cnt: i16, tcnt: i16) {
     // draw_colours takes the same formula with unsigned counts; the counts
     // here are never negative.
-    piney_desktop::fade::draw_colours(ctx, c0, c1, cnt.max(0) as u32, tcnt.max(0) as u32);
+    piney_desktop::draw::fade::draw_colours(ctx, c0, c1, cnt.max(0) as u32, tcnt.max(0) as u32);
 }
 
 #[cfg(test)]

@@ -13,9 +13,9 @@ pub mod sprite;
 pub mod town;
 
 use piney_desktop::SaveState;
-use piney_desktop::anm::Ctx;
-use piney_desktop::kanji::{Fonts, Kanji, Kt, Names};
-use piney_desktop::view::LayerView;
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names};
+use piney_desktop::draw::view::LayerView;
 
 use crate::area::kind;
 use crate::ee::{self, F};
@@ -207,7 +207,7 @@ fn shrink_toward(c: &mut piney_draw::Cmd, k: f32, at: [f32; 2]) {
     let piney_draw::Cmd::Prim(p) = c else { return };
     let sprite = p.kind == piney_draw::PrimKind::Sprite && p.verts.len() == 2;
     if sprite && p.state.texture.is_some() {
-        piney_desktop::sprite::inset_uv(p, [0.5; 2]);
+        piney_desktop::draw::sprite::inset_uv(p, [0.5; 2]);
     }
     // A sprite's far edges stop 1/16 pixel short of the next tile's start
     // (the map's terrain, in four): scaled from there, side by side tiles
@@ -346,7 +346,7 @@ mod tests {
             let mut st = MapState::new(&save);
             st.set_alpha(1.0);
             st.hud_scale = k;
-            let mut ctx = Ctx::new(piney_desktop::view::View::default());
+            let mut ctx = Ctx::new(piney_desktop::draw::view::View::default());
             let mut ents = Entries::default();
             let mut f = crate::area::MapFrame {
                 st: &mut st,

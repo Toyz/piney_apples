@@ -9,8 +9,8 @@ use piney_data::tables::sjis::encode;
 use piney_data::volume::Volume;
 
 use super::{C_WHITE, DtMenu, MENU_SAVE, MenuCtx, MenuDraw, Resume};
-use crate::kanji::Names;
-use crate::savesys::{SaveSys, code};
+use crate::card::savesys::{SaveSys, code};
+use crate::draw::kanji::Names;
 use crate::{Request, Se};
 
 /// What `SaveMenu`'s `ccSaveSys::StartReq` is given: the `$a1`
@@ -334,7 +334,7 @@ impl DtMenu {
         }
         if SAVED_MESSAGES.contains(&n) && r as i32 != i32::from(self.lists[m].last) {
             x.req.push(Request::Se(SE_SAVED));
-            self.wait_count = crate::savesys::saved_hold(sys, x.pad);
+            self.wait_count = crate::card::savesys::saved_hold(sys, x.pad);
         }
         if r & (code::ACK | code::ERROR) != 0 {
             if self.menu_status != 0 && self.menu_status != 3 {

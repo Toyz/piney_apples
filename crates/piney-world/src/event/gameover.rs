@@ -6,7 +6,7 @@
 //! one frame of `ccGameOverNoise::Main`: its draws, sounds, flash and
 //! sysLayer's view frame.
 
-use piney_desktop::noiz::Noiz;
+use piney_desktop::draw::noiz::Noiz;
 use piney_draw::Cmd;
 
 /// `ccView::SetFrame(x, y, w, h, cx, cy, ax, ay)` as the noise leaves

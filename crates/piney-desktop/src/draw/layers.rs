@@ -36,7 +36,7 @@ pub struct Layers {
     /// The shadow packets and the draw environment's shadow: models cast
     /// into them as they draw, and each packet's pass joins its layer at
     /// [`Layers::flatten`] (`SetShadowPacketAll`, at the frame's end).
-    pub shadows: crate::shadow::Shadows,
+    pub shadows: crate::draw::shadow::Shadows,
 }
 
 impl Layers {

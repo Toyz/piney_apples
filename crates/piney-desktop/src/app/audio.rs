@@ -11,16 +11,16 @@ use piney_data::volume::Volume;
 use piney_draw::TexRef;
 use piney_input::{Buttons, Pad};
 
-use crate::anm::Ctx;
+use crate::app::mail::{MailCtx, cursor_alpha, cursor_texture, frame};
 use crate::assets::Assets;
 use crate::content::{self, Rows, StrData, WaveData};
-use crate::kanji::dec2sjis;
-use crate::layers::{KANJI_LAYER, RESK_LAYER};
-use crate::mail::{MailCtx, cursor_alpha, cursor_texture, frame};
+use crate::draw::anm::Ctx;
+use crate::draw::kanji::dec2sjis;
+use crate::draw::layers::{KANJI_LAYER, RESK_LAYER};
+use crate::draw::sprite::Sprite;
+use crate::draw::view::LayerView;
 use crate::save::SaveState;
-use crate::sprite::Sprite;
-use crate::view::LayerView;
-use crate::{Request, Se, fade};
+use crate::{Request, Se, draw::fade};
 use piney_data::keyed::Keyed;
 use piney_data::tables::kanji;
 

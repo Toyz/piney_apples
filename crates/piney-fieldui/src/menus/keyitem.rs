@@ -621,7 +621,7 @@ pub fn throw_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let list = throw_list(m, x, false);
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
             let mut text = x.texts.item_help.get(7).map(|h| h[0].clone()).unwrap_or_default();
-            text.extend_from_slice(&piney_desktop::kanji::dec2sjis(i32::from(m.wait_count), 16, 0));
+            text.extend_from_slice(&piney_desktop::draw::kanji::dec2sjis(i32::from(m.wait_count), 16, 0));
             text.extend_from_slice(b" #G");
             text.extend_from_slice(&x.texts.items.item_name(i32::from(it.cat), i32::from(it.id)));
             text.extend_from_slice(b"#W.");

@@ -1018,7 +1018,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.set_alpha(a);
     m.win.dx = 40.0;
     m.win.dy = 24.0;
-    disp_target(&mut m.win, piney_desktop::message::str_len(&t.name, &names), 0);
+    disp_target(&mut m.win, piney_desktop::event::message::str_len(&t.name, &names), 0);
     m.setting[0].dx = 65.0;
     m.setting[0].dy = 30.0;
     m.setting[0].make_packet(2);
@@ -1046,7 +1046,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.set_alpha(a);
     m.win.dx = 322.0;
     m.win.dy = 24.0;
-    disp_target(&mut m.win, piney_desktop::message::str_len(&kite, &names), 0);
+    disp_target(&mut m.win, piney_desktop::event::message::str_len(&kite, &names), 0);
     m.setting[0].dx = 347.0;
     m.setting[0].dy = 30.0;
     m.setting[0].make_packet(3);

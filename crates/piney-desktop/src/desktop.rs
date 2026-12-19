@@ -9,8 +9,8 @@ use piney_data::keyed::Keyed;
 
 use piney_data::vu0;
 
-use crate::anm::{Anm, Ctx, FogBlend};
 use crate::assets::{Assets, SceneFile};
+use crate::draw::anm::{Anm, Ctx, FogBlend};
 use crate::{Request, SaveState, Se};
 
 /// `Back[5]` (`BackAnm`): the camera, the static back, the tunnel, the

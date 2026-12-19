@@ -459,7 +459,7 @@ So a line shows on the frame its note is in; a skip's -1 is read the next
 frame, the stream's one blank frame after a skip.
 
 **The port.** `piney_stream::subtitle::Subtitles` (the table read from
-the executable, the pass on `piney_desktop::message::MsgWindow`) and
+the executable, the pass on `piney_desktop::event::message::MsgWindow`) and
 `piney_stream::event::EventStream` (the stream, then the pass on
 `Stream::demo_msg`, drawn on layer 242 over the stream's frame: every layer
 a stream draws on is below it). `piney-game`'s `StreamPlayer::event`
@@ -614,7 +614,7 @@ everything before it.
 
 **The port** (`piney_stream::effect`): the task in `Stream::step` after the
 scene's draw, its first pass folded into the stream's start; the band, the
-feedback's draw and the inversion from `piney_desktop::noiz`, which the
+feedback's draw and the inversion from `piney_desktop::draw::noiz`, which the
 field menu's noise ([`ccNoiz`](field-ui.md#the-noise-ccnoiz-0xe8)) shares;
 `Stream::with_resident` for the CCSF files a place keeps in memory (Data
 Drain's streams resolve their models against them, [the drain
@@ -791,10 +791,10 @@ task's layer (100); the noise bands' texture is set to (896, 0) after
 **The port**: `Str0090`, `Str0110`, `Str0130`, `Str0150`, `Str0240`,
 `Str0250`, `Str0301`, `Str0305`, `Str0350`, `Str0570`, `Str0610`. A transfer comes out as `Request::Transfer` (not drawn), the
 hit marks as `Request::HitMark`. `Ctrl::framed` keeps the
-frame (`piney_desktop::view::Frame`), and the bands, the feedback and
+frame (`piney_desktop::draw::view::Frame`), and the bands, the feedback and
 the inversion take their scissor, clip box and scales from it
-(`piney_desktop::noiz::EffView`); the fade draws over its rectangle
-(`piney_desktop::fade::draw_rect`). The scene's `frame` gives its
+(`piney_desktop::draw::noiz::EffView`); the fade draws over its rectangle
+(`piney_desktop::draw::fade::draw_rect`). The scene's `frame` gives its
 models the letterbox's projection (`camera::frame_projection`) and
 scissor.
 
@@ -988,7 +988,7 @@ sixteenths of the view's size.
   gives the effects, their assets read `str0580e` from the stream's
   archive. A rock is its model from the loaded `str0580e`
   (`draw::draw_rigid`, with the scene's lights and fog).
-- **The shades** are `Ctrl::shades` (`piney_desktop::noiz::Sampling::shade`).
+- **The shades** are `Ctrl::shades` (`piney_desktop::draw::noiz::Sampling::shade`).
   `piney_draw::Wrap::Region` carries REGION_REPEAT. The software
   rasterizer reads it, and `piney-gs`'s shader fetches the texel `(u &
   MINU) | MAXU`, `(v & MINV) | MAXV` itself (`Params::REGION`,
@@ -1250,7 +1250,7 @@ the data addresses and the cue jump tables (0x00365d20, 0x00365c90,
   gives it as `Options::skill_names` (`SkillNames`: the texture and palette
   objects and the height). `piney-game`'s `StreamPlayer` does, for the
   drain and event streams.
-- **The banner** is a `piney_desktop::sprite::Sprite` mask on layer 101.
+- **The banner** is a `piney_desktop::draw::sprite::Sprite` mask on layer 101.
 - **`stream_shot --banner`** gives it too.
 
 ## The tasks' fog
@@ -1357,7 +1357,7 @@ and writes `crates/piney-stream/tests/stream_fixture.txt`;
 | `ccStreamInit` + `RequestStrPlay` (`searchPreLoad` native) | 134 streams x 2 languages | the header, the `ccsTbl`, the files read whole, in order |
 | `WaitEnd` | 180 cases: mode, `DESKTOP_FLG`, flags, pushes | `canselFlag` |
 | `DecodeSetup` + `InitScene` on the files | streams 0, 106, 2, 15 (`str0580`), 6 and 18 (`str9102` over the desktop's `str8000e`, `str8001e` and `str8800e`) | every node in `Draw`'s order, its layer and parent |
-| `DecodeFrameSection`, `SetView`, `ccStreamDrawLayerList::Draw` (`ccModel::Draw` hooked) per frame | 410 + 397 frames, stream 2's first 200, stream 15's first 420, stream 6's first 60 and stream 18's 350 | the frame, the end, the notes; each object drawn (up to 273 a frame in stream 18): name, transparency and `lwMatrix` bit for bit; `world_screen` bit for bit (`SetMatrix_PosRotXYZDebug` and `SetView` in VU0's and the EE's arithmetic, `piney_desktop::camera`) and `SetLightMatrix` bit for bit |
+| `DecodeFrameSection`, `SetView`, `ccStreamDrawLayerList::Draw` (`ccModel::Draw` hooked) per frame | 410 + 397 frames, stream 2's first 200, stream 15's first 420, stream 6's first 60 and stream 18's 350 | the frame, the end, the notes; each object drawn (up to 273 a frame in stream 18): name, transparency and `lwMatrix` bit for bit; `world_screen` bit for bit (`SetMatrix_PosRotXYZDebug` and `SetView` in VU0's and the EE's arithmetic, `piney_desktop::draw::camera`) and `SetLightMatrix` bit for bit |
 | the same on each disc's stream with direct or spot lights (`test_stream_rs.py lights`, `stream_lights_*.txt`) | str0090's first 300 frames (Infection, Mutation), str1070's 300 (Outbreak), str2062's 120 (Quarantine) | `SetLightMatrix` at every object drawn, bit for bit (an FNV-1a of each frame's); 1200, 1200, 14223 and 22043 objects reached by a beam or a cone |
 
 `tools/test_stream_rs.py gatehack` writes

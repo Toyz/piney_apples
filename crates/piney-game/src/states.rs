@@ -33,7 +33,12 @@ pub const NOTICE_FOR: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// A save state's line (`State 3 saved`) at the window's top left, drawn
 /// over the picture by the presenter as fast-forward's mark is.
-pub fn notice(fonts: &piney_desktop::kanji::Fonts, width: u32, height: u32, line: &str) -> Option<piney_gs::Overlay> {
+pub fn notice(
+    fonts: &piney_desktop::draw::kanji::Fonts,
+    width: u32,
+    height: u32,
+    line: &str,
+) -> Option<piney_gs::Overlay> {
     crate::fast::band(fonts, width, height, line, false)
 }
 

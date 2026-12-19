@@ -14,7 +14,7 @@ use gpui::{AnyElement, ClickEvent, Context, FontWeight, SharedString, div, prelu
 use piney_data::save::{Held, Stock};
 use piney_data::volume::Volume;
 use piney_desktop::card;
-use piney_desktop::savesys::{INFO_COUNT, SaveDataInfo};
+use piney_desktop::card::savesys::{INFO_COUNT, SaveDataInfo};
 
 use super::{
     Banner, Block, Focus, Launcher, Look, Page, Target, Tone, banner_line, button, panel, shown_path, styled_button,
@@ -353,7 +353,7 @@ impl Editing {
             }
             (Open::Name { mut text, cursor, .. }, Action::Up | Action::Down) => {
                 let chars = self.edit.rules.name_chars();
-                if !chars.is_empty() && cursor < piney_desktop::name_entry::GAME_MAX as usize {
+                if !chars.is_empty() && cursor < piney_desktop::event::name_entry::GAME_MAX as usize {
                     let by = if a == Action::Up { 1 } else { chars.len() - 1 };
                     let now = text.get(cursor).and_then(|c| chars.iter().position(|x| x == c));
                     let next =
@@ -469,7 +469,7 @@ impl Editing {
                     }
                     ("backspace", _) => {}
                     (_, Some(c)) if c.is_ascii() && !c.is_ascii_control() => {
-                        if text.len() < piney_desktop::name_entry::GAME_MAX as usize {
+                        if text.len() < piney_desktop::event::name_entry::GAME_MAX as usize {
                             text.insert(*cursor, c);
                             *cursor += 1;
                         }
@@ -1557,8 +1557,8 @@ fn sheet(title: String, body: AnyElement, hints: &str, buttons: Vec<AnyElement>)
 mod tests {
     use std::sync::Arc;
 
+    use piney_desktop::card::savesys::{INDEX_SIZE, check_right_info};
     use piney_desktop::card::{own_dir_name, slot_record};
-    use piney_desktop::savesys::{INDEX_SIZE, check_right_info};
 
     use super::*;
     use crate::save_edit::testing::{fresh, put, rules, scratch};

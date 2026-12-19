@@ -9,7 +9,7 @@
 use std::time::{Duration, Instant};
 
 use piney_controls::{Keycap, PadButton};
-use piney_desktop::kanji::Fonts;
+use piney_desktop::draw::kanji::Fonts;
 use piney_gs::Overlay;
 use piney_input::Raw;
 

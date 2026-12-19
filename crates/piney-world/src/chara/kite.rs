@@ -14,9 +14,9 @@ use glam::Mat4;
 use piney_data::archive::Archive;
 use piney_data::light::{Kind, Light, SHADE};
 use piney_data::{Error, Result};
-use piney_desktop::anm::model_lights;
 use piney_desktop::assets::SceneFile;
-use piney_desktop::layers::Layers;
+use piney_desktop::draw::anm::model_lights;
+use piney_desktop::draw::layers::Layers;
 use piney_draw::Lights;
 
 use crate::chara::body::Body;

@@ -10,7 +10,7 @@ use piney_data::field::ee;
 use piney_data::libm::{neg, tanf};
 use piney_data::vu0::{M4, ONE, UNIT, invers, mul_matrix, rot_matrix_x, rot_matrix_y, rot_matrix_z, trans_matrix};
 
-use crate::view::{Frame, SCREEN_H, SCREEN_W};
+use crate::draw::view::{Frame, SCREEN_H, SCREEN_W};
 
 const TWO: u32 = 0x4000_0000;
 const PI: u32 = 0x4049_0fdb;

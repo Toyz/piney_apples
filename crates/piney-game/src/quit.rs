@@ -1,6 +1,6 @@
 //! Not the game's: the quit prompt. Escape or the window's close button
 //! opens the desktop menu's own confirmation window (`ccDtMenu`'s Reset,
-//! menu 6, with the port's lines, [`piney_desktop::dtmenu::QUIT_INFO`]) over
+//! menu 6, with the port's lines, [`piney_desktop::event::dtmenu::QUIT_INFO`]) over
 //! the game, which stands still under it, picture and sound: its last
 //! picture, read back from the GS once, is shown each frame (drawing the
 //! game again would feed the window back through `TexRef::PreviousFrame`),
@@ -15,11 +15,11 @@ use piney_data::archive::Archive;
 use piney_data::save::{SaveData, offset};
 use piney_data::volume::Volume;
 use piney_desktop::SaveState;
-use piney_desktop::anm::Ctx;
-use piney_desktop::dtmenu::{DtMenu, MenuCtx};
-use piney_desktop::kanji::{Fonts, Names};
-use piney_desktop::message::WindowTexture;
-use piney_desktop::view::View;
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::kanji::{Fonts, Names};
+use piney_desktop::draw::view::View;
+use piney_desktop::event::dtmenu::{DtMenu, MenuCtx};
+use piney_desktop::event::message::WindowTexture;
 use piney_draw::{
     AlphaTest, Cmd, Depth, DrawState, Filter, Frame, Prim, PrimKind, Rgba, Scissor, TexFunc, TexRef, TexState, Upload,
     UploadFormat, Vertex, Wrap,

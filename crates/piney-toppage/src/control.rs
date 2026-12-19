@@ -10,9 +10,9 @@ use piney_data::keyed::Keyed;
 
 use piney_demo::fade::ScFade;
 use piney_desktop::SaveState;
-use piney_desktop::anm::Ctx;
 use piney_desktop::assets::SceneFile;
-use piney_desktop::kanji::{Fonts, Names};
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::kanji::{Fonts, Names};
 use piney_input::{Buttons, Pad};
 
 use crate::Request;

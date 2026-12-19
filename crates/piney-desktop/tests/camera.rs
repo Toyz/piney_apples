@@ -4,8 +4,8 @@
 //! camera's matrix and the view's `world_screen`. This decodes the same
 //! records into one camera, in order, and compares both bit for bit.
 
-use piney_desktop::camera::{Camera, frame_projection};
-use piney_desktop::view::{Frame, View};
+use piney_desktop::draw::camera::{Camera, frame_projection};
+use piney_desktop::draw::view::{Frame, View};
 
 const FIXTURE: &str = include_str!("camera_fixture.txt");
 

@@ -1122,7 +1122,7 @@ player until one of these turns out wrong.
 - [[280]] Mutation's convergence aim, effSkillChargeObj's new argument, the drill's endFlag — answered by [[281]] (tools/test_effect_spell_rs.py on MUT, 0 mismatches)
 - [[317]] the Ryu Book cover's palette from the second book on — answered by [[390]] (`ccThBook` puts `stream_cluts[n]` on `str8800e`'s `MAT_clut`, kept while the town's files are; `a_ryu_books_cover_takes_the_books_palette`) / docs/engine/stream.md "The streams' common files"
 - [[347]] the Ryu Books' pages on the later volumes — answered by [[390]] (Mutation's book.cpp ported, Outbreak's and Quarantine's changes; every test_book_* on all four volumes) / docs/engine/field-ui.md "The later volumes' books"
-- [[388]] the draw turns the stream camera with glam's sine, not libvu0's — answered by [[389]] (`piney_desktop::camera`: SetMatrix_PosRotXYZ(Debug), SetView and ccSetViewScreenClipMatrix in VU0's and the EE's arithmetic; world_screen bit for bit on all 1837 fixture frames and on 301 cameras of tools/test_stream_rs.py cameras) / docs/engine/desktop.md "The 3D draw"
+- [[388]] the draw turns the stream camera with glam's sine, not libvu0's — answered by [[389]] (`piney_desktop::draw::camera`: SetMatrix_PosRotXYZ(Debug), SetView and ccSetViewScreenClipMatrix in VU0's and the EE's arithmetic; world_screen bit for bit on all 1837 fixture frames and on 301 cameras of tools/test_stream_rs.py cameras) / docs/engine/desktop.md "The 3D draw"
 
 ## Dead
 

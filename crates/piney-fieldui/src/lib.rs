@@ -33,8 +33,8 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_desktop::SaveState;
-use piney_desktop::kanji::Fonts;
-use piney_desktop::setup::SetupScreen;
+use piney_desktop::draw::kanji::Fonts;
+use piney_desktop::event::setup::SetupScreen;
 use piney_draw::Frame;
 use piney_input::Pad;
 
@@ -326,7 +326,7 @@ pub struct FieldUi {
     /// The set-up's screen: while `ccSetupGameCtrl` runs the event passes
     /// at phases 0 and 2 (`setup_on`), before the menu task exists, the
     /// scripts' windows are the event's own there, as on the desktop's
-    /// set-up (`piney_desktop::setup`).
+    /// set-up (`piney_desktop::event::setup`).
     setup: SetupScreen,
     setup_on: bool,
     /// `ccThDfComp`, while it runs.
@@ -404,7 +404,7 @@ impl FieldUi {
         world: &World,
         save: &mut SaveState,
         count: u32,
-        ctx: &mut piney_desktop::anm::Ctx,
+        ctx: &mut piney_desktop::draw::anm::Ctx,
     ) {
         self.run(pad, world, save, count);
         let faces = self.ctrl.face_tex;
@@ -413,7 +413,7 @@ impl FieldUi {
 
     /// The global `font`'s packets a field task made this frame (`fontLayer`,
     /// sent at the flip): drawn into the frame the field is building.
-    pub fn send_font(&self, packets: Vec<spr::Packet>, save: &SaveState, ctx: &mut piney_desktop::anm::Ctx) {
+    pub fn send_font(&self, packets: Vec<spr::Packet>, save: &SaveState, ctx: &mut piney_desktop::draw::anm::Ctx) {
         let faces = self.ctrl.face_tex;
         let draws = [ctrl::Draw::Send(packets)];
         render::draw(&draws, &self.textures, &self.fonts, &save.names(), &faces, ctx, self.hud_scale);
@@ -519,7 +519,7 @@ impl FieldUi {
     /// The answer to [`Request::StreamMenu`]: its stream has ended.
     /// `ccChatMsg::OpenChat(ch, text)`: a chat balloon over the character
     /// with handle `who` ([`CharInfo::handle`]) for two seconds.
-    pub fn open_chat(&mut self, who: u32, text: &[u8], names: &piney_desktop::kanji::Names) {
+    pub fn open_chat(&mut self, who: u32, text: &[u8], names: &piney_desktop::draw::kanji::Names) {
         self.ctrl.chat.open(who, text, &self.fonts, names);
     }
 
@@ -531,7 +531,7 @@ impl FieldUi {
     /// `ccSpcShoutOperationName()` (gcmn 0x005a17e0): the leader (`who`)
     /// calls the party's strategy in a balloon, `chatActionStr`'s piece 5,
     /// `chatMenuStr`'s `operation + 1` and `chatActionStr`'s 6.
-    pub fn shout(&mut self, who: u32, operation: i32, names: &piney_desktop::kanji::Names) {
+    pub fn shout(&mut self, who: u32, operation: i32, names: &piney_desktop::draw::kanji::Names) {
         let t = &self.texts;
         let piece =
             |v: &Vec<Vec<u8>>, k: i32| usize::try_from(k).ok().and_then(|k| v.get(k)).cloned().unwrap_or_default();
@@ -617,7 +617,7 @@ impl FieldUi {
         pad: &Pad,
         save: &mut SaveState,
         count: u32,
-        ctx: Option<&mut piney_desktop::anm::Ctx>,
+        ctx: Option<&mut piney_desktop::draw::anm::Ctx>,
     ) {
         let Some((world, target, target_prev)) = self.held.take() else { return };
         self.ctrl.answer_item(steps);
@@ -733,7 +733,7 @@ impl FieldUi {
         if self.setup_on {
             self.setup.update(save);
             let refs: Vec<&[u8]> = lines.iter().map(|l| l.as_deref().unwrap_or(&[])).collect();
-            self.setup.open_message(piney_desktop::message::MessageKind::Info, 0, None, &refs);
+            self.setup.open_message(piney_desktop::event::message::MessageKind::Info, 0, None, &refs);
             return;
         }
         let l = |i: usize| lines[i].as_deref();
@@ -897,7 +897,7 @@ mod tests {
     fn the_menu_task_draws_its_noise_from_the_saves_rand() {
         let Some((mut ui, _, mut save)) = field_ui() else { return };
         let mut n = 0;
-        let _ = piney_desktop::noiz::Noiz::new(&mut || {
+        let _ = piney_desktop::draw::noiz::Noiz::new(&mut || {
             n += 1;
             0
         });

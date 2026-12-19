@@ -7,9 +7,9 @@
 //! a controller back, the START line, and START ends it. See
 //! docs/engine/overview.md ("The pause").
 
-use piney_desktop::anm::Ctx;
-use piney_desktop::sprite::Sprite;
-use piney_desktop::view::LayerView;
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::sprite::Sprite;
+use piney_desktop::draw::view::LayerView;
 
 use crate::fade::ScFade;
 
@@ -172,7 +172,7 @@ pub fn font(archive: &piney_data::archive::Archive) -> piney_data::Result<Sprite
     let (textures, _) = piney_data::texture::read(&ccs)?;
     let t = textures.iter().find(|t| t.object == object).ok_or_else(|| Error::NotFound("TEX_xasc00".into()))?;
     let tex = piney_draw::TexRef::Ccs { file: "xasc00".into(), texture: object, clut: t.clut };
-    Ok(Sprite::mask(piney_desktop::layers::FONT_LAYER, tex, 1 << t.th, 512))
+    Ok(Sprite::mask(piney_desktop::draw::layers::FONT_LAYER, tex, 1 << t.th, 512))
 }
 
 /// The texts on `fontSys` (`ccSpriteColorTable[20]`, alpha 128), each a

@@ -1,6 +1,6 @@
 //! How the title draws a `ccAnm`: `ccAnm::Draw` (0x001524d0) through
 //! `ccObj::Draw` (0x0013f220) and `ccModel::Draw` (0x0013eab0), as
-//! `piney_desktop::anm` ports them, but on `sysLayer` (0x00379b10, priority 0)
+//! `piney_desktop::draw::anm` ports them, but on `sysLayer` (0x00379b10, priority 0)
 //! under the dialogs (130) and the fader (240), and with the title's light:
 //! one white `ccOmniLight` at (-8500, 0, 6500) from `ccOpening_Control::Init`
 //! (0x00405f50) and the ambient `ccDefAmbientColor` (0.35, 0.35, 0.35), which
@@ -8,11 +8,11 @@
 //! draw").
 
 use glam::Mat4;
-use piney_desktop::anm::{
+use piney_desktop::assets::{SceneFile, TEX_FLAG_CLAMP, TEX_FLAG_SORTED};
+use piney_desktop::draw::anm::{
     Anm, Ctx, FOG_BLEND_F, Instance, MIN_TRANSPARENCY, OPAQUE_TRANSPARENCY, model_state, sort_key,
 };
-use piney_desktop::assets::{SceneFile, TEX_FLAG_CLAMP, TEX_FLAG_SORTED};
-use piney_desktop::view::View;
+use piney_desktop::draw::view::View;
 use piney_draw::{Cmd, Filter, Fog, Lights, MmatDraw, ModelDraw, TexFunc, TexParams, Wrap};
 
 /// `sysLayer`'s priority (`InitCCSys` stores 0 at `sysLayer+4`).
@@ -43,13 +43,13 @@ pub fn omni_lights(world: Mat4) -> Lights {
     let pos = trans_matrix(&UNIT, [x, y, z, ONE])[3];
     let omni = Light { priority: 1, ..Light::omni(pos, light::colour_of(0x00ff_ffff, ONE), ONE, Falloff::default()) };
     let [r, g, b] = AMBIENT.map(f32::to_bits);
-    piney_desktop::anm::model_lights(piney_data::volume::Volume::Inf, [omni], [r, g, b, 0], world)
+    piney_desktop::draw::anm::model_lights(piney_data::volume::Volume::Inf, [omni], [r, g, b, 0], world)
 }
 
 /// `ccAnm::Draw` of `anm` (an animation of `file`) on the title's layer.
 pub fn draw_anm(ctx: &mut Ctx, file: &SceneFile, anm: &Anm) {
     #[cfg(feature = "trace")]
-    if piney_desktop::anm::trace::record("draw", anm.label, String::from("None")).is_some() {
+    if piney_desktop::draw::anm::trace::record("draw", anm.label, String::from("None")).is_some() {
         return;
     }
     if !anm.is_set() {
@@ -66,7 +66,7 @@ pub fn draw_anm(ctx: &mut Ctx, file: &SceneFile, anm: &Anm) {
 
 /// `ccObj::Draw(tp)` / `ccModel::Draw` for one object: the opaque mmats
 /// prepended to the layer, the translucent ones a node of its sorted group,
-/// each in reverse mmat order (`piney_desktop::anm::draw_model`, with the
+/// each in reverse mmat order (`piney_desktop::draw::anm::draw_model`, with the
 /// light added and the title's layer).
 fn draw_instance(ctx: &mut Ctx, view: &View, file: &SceneFile, inst: &Instance, localtp: f32) {
     let tp = localtp * inst.alpha;

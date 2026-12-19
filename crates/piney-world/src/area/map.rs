@@ -14,10 +14,10 @@ use glam::Mat4;
 use piney_data::archive::Archive;
 use piney_data::save::SaveData;
 use piney_data::volume::Volume;
-use piney_desktop::anm::Ctx;
 use piney_desktop::assets::SceneFile;
-use piney_desktop::kanji::Fonts;
-use piney_desktop::layers::Layers;
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::kanji::Fonts;
+use piney_desktop::draw::layers::Layers;
 
 use super::{AreaCore, Scene, WorldMan};
 use crate::camera::Camera;

@@ -19,14 +19,14 @@ use piney_data::{Error, Result};
 use piney_draw::{Frame, TexRef};
 use piney_input::{Buttons, Pad};
 
-use crate::anm::Ctx;
 use crate::assets::{FONT_FILE, read_fonts};
+use crate::draw::anm::Ctx;
+use crate::draw::kanji::{Fonts, Kanji, Kt, Names};
+use crate::draw::sprite::Sprite;
+use crate::draw::view::{LayerView, View};
 use crate::eef;
-use crate::kanji::{Fonts, Kanji, Kt, Names};
-use crate::message::{MsgDraw, WindowTexture, square};
+use crate::event::message::{MsgDraw, WindowTexture, square};
 use crate::save::{SaveState, offset};
-use crate::sprite::Sprite;
-use crate::view::{LayerView, View};
 use crate::{FRAME_RATE, Request, Se};
 use piney_data::tables::kanji;
 

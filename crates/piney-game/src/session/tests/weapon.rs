@@ -52,7 +52,7 @@ fn goblin_swing_draws_a_trail() {
 #[test]
 #[ignore]
 fn weapon_shots() {
-    use piney_desktop::view::{XYOFFSET_X, XYOFFSET_Y};
+    use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/weapon/shots".into());
     std::fs::create_dir_all(&dir).unwrap();
     let iso = crate::check_image("infection");
@@ -160,7 +160,7 @@ fn orcas_swings_leave_trails() {
 #[test]
 #[ignore]
 fn party_trail_shots() {
-    use piney_desktop::view::{XYOFFSET_X, XYOFFSET_Y};
+    use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/weapon/shots".into());
     std::fs::create_dir_all(&dir).unwrap();
     let iso = crate::check_image("infection");

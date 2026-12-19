@@ -193,7 +193,7 @@ impl Announcements {
                     0..=2 => self.book[1 + ty as usize].clone(),
                     _ => Vec::new(),
                 };
-                l0.extend_from_slice(&piney_desktop::kanji::dec2sjis(i32::from(id), 3, 0));
+                l0.extend_from_slice(&piney_desktop::draw::kanji::dec2sjis(i32::from(id), 3, 0));
                 l0.extend_from_slice(&self.book[0]);
                 vec![l0]
             }

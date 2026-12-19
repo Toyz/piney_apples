@@ -10,35 +10,15 @@
 #![deny(clippy::print_stdout)]
 #![forbid(unsafe_code)]
 
-pub mod acces;
-pub mod anm;
+pub mod app;
 pub mod assets;
-pub mod audio;
-pub mod camera;
 pub mod card;
 pub mod content;
-pub mod data;
 pub mod desktop;
-pub mod dtmenu;
+pub mod draw;
 pub mod eef;
-pub mod fade;
-pub mod frames;
-pub mod kanji;
-pub mod layers;
-pub mod mail;
-pub mod message;
-pub mod name_entry;
-pub mod news;
-pub mod noiz;
+pub mod event;
 pub mod save;
-pub mod savesys;
-pub mod setup;
-pub mod shadow;
-pub mod soft;
-pub mod sprite;
-pub mod staffroll;
-pub mod statics;
-pub mod view;
 
 use std::sync::Arc;
 
@@ -53,18 +33,24 @@ pub use statics::{
     SteamStatics,
 };
 
-use crate::acces::Accessory;
-use crate::anm::Ctx;
+use crate::app::acces::Accessory;
+use crate::app::audio::Audio;
+use crate::app::data::Data;
+use crate::app::mail::{MailCtx, Mailer, Views};
+use crate::app::news::News;
+use crate::app::{App, Page, Pass};
 use crate::assets::Assets;
-use crate::audio::Audio;
 use crate::card::MemoryCard;
-use crate::data::Data;
 use crate::desktop::{DesktopControl, Icon};
-use crate::dtmenu::{DtMenu, MenuCtx};
-use crate::mail::{MailCtx, Mailer, Views};
-use crate::message::{MessageKind, WindowTexture};
-use crate::news::News;
-use crate::view::View;
+use crate::draw::anm::Ctx;
+use crate::draw::fade;
+use crate::draw::kanji;
+use crate::draw::statics;
+use crate::draw::view::View;
+use crate::event::dtmenu;
+use crate::event::dtmenu::{DtMenu, MenuCtx};
+use crate::event::message::{MessageKind, WindowTexture};
+use crate::event::staffroll;
 
 /// `ccSystem.frameRate` on the desktop: one vertical blank a frame
 /// (`ccSetupDesktop` 0x00168320 calls `SetFrameRate(1)`).
@@ -313,7 +299,7 @@ impl Desktop {
     /// What the Data screen's and the save menu's `ccSaveSys` last wrote
     /// to `game.pauseFlag` ([`SaveSys::take_pause_write`]).
     ///
-    /// [`SaveSys::take_pause_write`]: crate::savesys::SaveSys::take_pause_write
+    /// [`SaveSys::take_pause_write`]: crate::card::savesys::SaveSys::take_pause_write
     pub fn take_pause_write(&mut self) -> Option<bool> {
         self.data.save_sys.take_pause_write()
     }
@@ -648,56 +634,32 @@ impl Desktop {
         self.ctl.app = -1;
     }
 
+    /// The icon's application and the context its calls take (None for
+    /// The World, which has no loop): the one place an icon names its app.
+    fn app<'a>(&'a mut self, icon: Icon, ctx: &'a mut Ctx) -> Option<(&'a mut dyn App, MailCtx<'a>)> {
+        let app: &mut dyn App = match icon {
+            Icon::World => return None,
+            Icon::Mail => &mut self.mailer,
+            Icon::News => &mut self.news,
+            Icon::Wallpaper => &mut self.acces,
+            Icon::Audio => &mut self.audio,
+            Icon::Data => &mut self.data,
+        };
+        Some((app, mail_ctx!(self, ctx)))
+    }
+
     /// ChooseMode entering an icon's loop, and its first pass.
     fn enter(&mut self, icon: Icon, pad: &Pad, ctx: &mut Ctx) {
-        match icon {
-            Icon::World => {
-                self.requests.push(Request::EnableReset(false));
-                self.requests.push(Request::Se(Se::WORLD));
-                self.requests.push(Request::SoundFadeOut);
-                self.world_frame(0, ctx);
-                return;
-            }
-            Icon::Mail => {
-                if self.ctl.draw_flg == 1 {
-                    self.ctl.draw_flg = 0;
-                }
-                self.mailer.set_back(&mut self.views);
-                self.requests.push(Request::Se(Se::OPEN));
-            }
-            Icon::News => {
-                if self.ctl.draw_flg == 1 {
-                    self.ctl.draw_flg = 0;
-                }
-                let mut x = mail_ctx!(self, ctx);
-                self.news.set_data(&mut x);
-                self.requests.push(Request::Se(Se::OPEN));
-            }
-            Icon::Audio => {
-                if self.ctl.draw_flg == 1 {
-                    self.ctl.draw_flg = 0;
-                }
-                let mut x = mail_ctx!(self, ctx);
-                self.audio.control_data_set(&mut x);
-                self.requests.push(Request::Se(Se::OPEN));
-            }
-            Icon::Wallpaper => {
-                let mut x = mail_ctx!(self, ctx);
-                self.acces.control_data_set(&mut x);
-                self.requests.push(Request::Se(Se::OPEN));
-                if self.ctl.draw_flg == 1 {
-                    self.ctl.draw_flg = 0;
-                }
-            }
-            Icon::Data => {
-                if self.ctl.draw_flg == 1 {
-                    self.ctl.draw_flg = 0;
-                }
-                self.requests.push(Request::EnableReset(false));
-                self.requests.push(Request::Se(Se::OPEN));
-                let mut x = mail_ctx!(self, ctx);
-                self.data.enter(&mut x);
-            }
+        let Some((app, mut x)) = self.app(icon, ctx) else {
+            self.requests.push(Request::EnableReset(false));
+            self.requests.push(Request::Se(Se::WORLD));
+            self.requests.push(Request::SoundFadeOut);
+            self.world_frame(0, ctx);
+            return;
+        };
+        app.enter(&mut x);
+        if self.ctl.draw_flg == 1 {
+            self.ctl.draw_flg = 0;
         }
         self.phase = Phase::Mode(icon);
         self.mode_frame(icon, pad, ctx);
@@ -707,45 +669,27 @@ impl Desktop {
     /// ChooseMode's order (the mode's `DrawBack` before the desktop's,
     /// but after it for the Accessory).
     fn mode_frame(&mut self, icon: Icon, pad: &Pad, ctx: &mut Ctx) {
-        let r = {
-            let mut x = mail_ctx!(self, ctx);
-            match icon {
-                Icon::Mail => self.mailer.main(&mut x, pad),
-                Icon::News => self.news.main(&mut x, pad),
-                Icon::Wallpaper => self.acces.main(&mut x, pad),
-                Icon::Audio => self.audio.main(&mut x, pad),
-                Icon::Data => self.data.main(&mut x, pad),
-                // Not ported: the page shows until cancel, as if its screen
-                // closed at once.
-                _ => {
-                    if pad.push.bits() & x.save.cancel() != 0 {
-                        -1
-                    } else {
-                        0
-                    }
-                }
-            }
+        let cancel = pad.push.bits() & self.save.cancel() != 0;
+        let pass = match self.app(icon, ctx) {
+            Some((app, mut x)) => app.main(&mut x, pad),
+            // Not ported: the page shows until cancel, as if its screen
+            // closed at once.
+            None if cancel => Pass::Close,
+            None => Pass::Open,
         };
-        if r == -1 {
+        if pass == Pass::Close {
             self.requests.push(Request::Se(Se::CLOSE));
-            if icon == Icon::Data {
-                self.requests.push(Request::EnableReset(true));
-                self.data.end_req();
+            if let Some((app, mut x)) = self.app(icon, ctx) {
+                app.close(&mut x);
             }
             self.phase = Phase::Main;
             self.main_frame(ctx);
             return;
         }
-        {
-            let mut x = mail_ctx!(self, ctx);
-            match icon {
-                Icon::Mail => self.mailer.draw_back(&mut x),
-                Icon::News => self.news.draw_back(&mut x),
-                Icon::Audio => self.audio.draw_back(&mut x),
-                Icon::Data => self.data.draw_back(&mut x),
-                _ => {}
-            }
-        }
+        let page = self.app(icon, ctx).map(|(app, mut x)| {
+            app.draw_back(&mut x);
+            app.page()
+        });
         if let Some(w) = self.acces.take_swap() {
             // ChangeWall: ScrBack->SetAnm(the new file, AnmName) and one step.
             if let Ok(file) = self.assets.file(&w.name) {
@@ -755,17 +699,15 @@ impl Desktop {
             }
         }
         let (new_mail, new_news) = self.new_marks();
-        match icon {
-            Icon::Mail => self.ctl.draw_mailer_back(ctx, new_mail, new_news),
-            Icon::News => self.ctl.draw_page(ctx, icon, new_mail, new_news, self.news.closing()),
-            _ => self.ctl.draw_page(ctx, icon, new_mail, new_news, false),
+        match page.unwrap_or(Page::Titled { closing: false }) {
+            Page::Mailer => self.ctl.draw_mailer_back(ctx, new_mail, new_news),
+            Page::Titled { closing } => self.ctl.draw_page(ctx, icon, new_mail, new_news, closing),
         }
         // The new-mail notice, from inside Desktop_control::DrawBack.
         self.notice(ctx);
         self.audio.draw_fade(ctx);
-        if icon == Icon::Wallpaper {
-            let mut x = mail_ctx!(self, ctx);
-            self.acces.draw_back(&mut x);
+        if let Some((app, mut x)) = self.app(icon, ctx) {
+            app.draw_over(&mut x);
         }
     }
 

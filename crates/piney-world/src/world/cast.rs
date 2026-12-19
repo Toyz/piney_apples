@@ -10,7 +10,7 @@
 
 use std::any::Any;
 
-use piney_desktop::anm::Ctx;
+use piney_desktop::draw::anm::Ctx;
 
 use super::{CharId, World};
 use crate::combat::Show;

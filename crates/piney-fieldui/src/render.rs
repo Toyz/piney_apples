@@ -6,11 +6,11 @@
 //! prepends), so the last sent is drawn first.
 
 use piney_data::archive::Archive;
-use piney_desktop::anm::Ctx as DrawCtx;
-use piney_desktop::kanji::{Fonts, Kanji, Kt, Names, expand, extract};
-use piney_desktop::message::{MENU_LAYER, WindowTexture, menu_view};
-use piney_desktop::sprite::Sprite;
-use piney_desktop::view::View;
+use piney_desktop::draw::anm::Ctx as DrawCtx;
+use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names, expand, extract};
+use piney_desktop::draw::sprite::Sprite;
+use piney_desktop::draw::view::View;
+use piney_desktop::event::message::{MENU_LAYER, WindowTexture, menu_view};
 use piney_draw::{Frame, TexRef};
 
 use crate::ctrl::Draw;
@@ -93,7 +93,7 @@ fn layer(obj: Obj) -> i16 {
     match obj {
         Obj::HackMask => crate::menus::hack::MASK_LAYER,
         Obj::BookButton => crate::book::BUTTON_LAYER,
-        Obj::SysFont => piney_desktop::layers::FONT_LAYER,
+        Obj::SysFont => piney_desktop::draw::layers::FONT_LAYER,
         _ => MENU_LAYER,
     }
 }
@@ -103,9 +103,9 @@ fn layer(obj: Obj) -> i16 {
 /// (`ccLayer::Init(n, NULL)`: `SetFrame(0, 0, 512, 384, 256, 192, 1, 1)`),
 /// `fontInit`'s `fontLayer` (the global `font`) and the gate hack's mask
 /// layer 128.
-fn view_of(obj: Obj, menu: &piney_desktop::view::LayerView) -> piney_desktop::view::LayerView {
+fn view_of(obj: Obj, menu: &piney_desktop::draw::view::LayerView) -> piney_desktop::draw::view::LayerView {
     match obj {
-        Obj::SysFont | Obj::HackMask => piney_desktop::view::LayerView::frame(0.0, 0.0, 512.0, 384.0, 1.0, 1.0),
+        Obj::SysFont | Obj::HackMask => piney_desktop::draw::view::LayerView::frame(0.0, 0.0, 512.0, 384.0, 1.0, 1.0),
         _ => *menu,
     }
 }
@@ -129,7 +129,7 @@ fn shrink(a: Option<f32>, k: f32, d: f32, size: f32, c: f32) -> (f32, f32, f32) 
 
 /// One packet through a sprite: a cell, or a string of cells; `k` the HUD
 /// scale ([`crate::spr::Anchor`]).
-fn packet(s: &mut Sprite, p: &Packet, view: &piney_desktop::view::LayerView, k: f32) {
+fn packet(s: &mut Sprite, p: &Packet, view: &piney_desktop::draw::view::LayerView, k: f32) {
     let (dx, sx, cx) = shrink(p.anchor.x, k, p.dx, p.sx, p.cx);
     let (dy, sy, cy) = shrink(p.anchor.y, k, p.dy, p.sy, p.cy);
     let pulled = |a: Option<f32>| if a.is_some() && k != 1.0 { 0.5 } else { 0.0 };
@@ -170,12 +170,18 @@ fn packet(s: &mut Sprite, p: &Packet, view: &piney_desktop::view::LayerView, k: 
 /// `MakePacketStr` does by swapping the quad's two V rows): each packet
 /// made alone, its SPRITE's V swapped when flipped, all sent as the one
 /// group `SendPacket` makes.
-fn send_flipped(s: &Sprite, packets: &[Packet], view: &piney_desktop::view::LayerView, ctx: &mut DrawCtx, k: f32) {
+fn send_flipped(
+    s: &Sprite,
+    packets: &[Packet],
+    view: &piney_desktop::draw::view::LayerView,
+    ctx: &mut DrawCtx,
+    k: f32,
+) {
     let mut group = Vec::new();
     for p in packets {
         let mut one = s.clone();
         packet(&mut one, p, view, k);
-        let mut layers = piney_desktop::layers::Layers::default();
+        let mut layers = piney_desktop::draw::layers::Layers::default();
         one.send(&mut layers);
         for mut c in layers.flatten() {
             if p.flip_v
@@ -214,7 +220,7 @@ pub fn draw(
     let view = menu_view();
     for d in draws {
         match d {
-            Draw::Msg(m) => piney_desktop::message::render(m, ctx, fonts, names, textures.window.as_ref()),
+            Draw::Msg(m) => piney_desktop::event::message::render(m, ctx, fonts, names, textures.window.as_ref()),
             Draw::Send(packets) => {
                 let Some(first) = packets.first() else { continue };
                 let Some(tex) = texture(textures, first.obj, faces) else { continue };
@@ -243,9 +249,16 @@ pub fn draw(
                     a.draw_on(ctx, l, &v);
                 }
             }
-            Draw::Noiz(cmds) => ctx.layers.prepend(piney_desktop::noiz::NOIZ_LAYER, cmds.clone()),
+            Draw::Noiz(cmds) => ctx.layers.prepend(piney_desktop::draw::noiz::NOIZ_LAYER, cmds.clone()),
             Draw::Fade { c0, c1, cnt, tcnt } => {
-                piney_desktop::fade::draw_on(ctx, MENU_LAYER, *c0, *c1, (*cnt).max(0) as u32, (*tcnt).max(0) as u32);
+                piney_desktop::draw::fade::draw_on(
+                    ctx,
+                    MENU_LAYER,
+                    *c0,
+                    *c1,
+                    (*cnt).max(0) as u32,
+                    (*tcnt).max(0) as u32,
+                );
             }
             Draw::Text { text, dx, dy, rgba, count, kt, .. } => {
                 let mut k = Kanji::init(3, 24);

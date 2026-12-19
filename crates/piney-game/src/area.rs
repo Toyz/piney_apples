@@ -14,8 +14,8 @@ use piney_data::iso::Iso;
 use piney_data::save::offset;
 use piney_data::store::Table;
 use piney_desktop::SaveState;
-use piney_desktop::anm::Ctx;
-use piney_desktop::view::View;
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::view::View;
 use piney_draw::Frame;
 use piney_event::vm::Vm;
 use piney_fieldui::FieldUi;
@@ -90,7 +90,7 @@ pub struct AreaMode {
     asleep: bool,
     /// A story map's message is up (area 43's `kiteSelfTalk`).
     story_message: bool,
-    fonts: Option<piney_desktop::kanji::Fonts>,
+    fonts: Option<piney_desktop::draw::kanji::Fonts>,
     /// The scripts' cutscene streams (`stream`).
     stream: EvStream,
     /// The item use the menu task is inside (`ccUseItemRequest`): the
@@ -1332,7 +1332,7 @@ impl AreaMode {
     fn cast_out(
         &mut self,
         o: &piney_world::world::cast::Out,
-        names: &piney_desktop::kanji::Names,
+        names: &piney_desktop::draw::kanji::Names,
         ear: Option<piney_audio::se3d::Listener>,
     ) {
         use piney_world::world::cast::Out;
@@ -1358,7 +1358,7 @@ impl AreaMode {
         &mut self,
         code: i32,
         e: piney_world::systems::npcs::NpcEvent,
-        names: &piney_desktop::kanji::Names,
+        names: &piney_desktop::draw::kanji::Names,
         ear: Option<piney_audio::se3d::Listener>,
     ) {
         use piney_world::systems::npcs::NpcEvent;
@@ -2066,13 +2066,13 @@ impl Mode for AreaMode {
         }
         // The boss's stage fader: ccBoss::DrawStageEffect each frame.
         for (c0, c1, cnt, tcnt) in self.stage_fade.advance() {
-            piney_desktop::fade::draw_on(&mut ctx, 2, c0, c1, cnt.max(0) as u32, tcnt.max(0) as u32);
+            piney_desktop::draw::fade::draw_on(&mut ctx, 2, c0, c1, cnt.max(0) as u32, tcnt.max(0) as u32);
         }
         // ccMenu's fader, sent last by Disp (so drawn first on its layer).
         if self.setup != Setup::Left {
             self.st.fade.send(&mut ctx, MENU_LAYER);
             // scFadeDef: the screen's own flashes (piros_colour's).
-            self.st.fade_def.send(&mut ctx, piney_desktop::layers::FONT_LAYER);
+            self.st.fade_def.send(&mut ctx, piney_desktop::draw::layers::FONT_LAYER);
         }
         // The global font, sent at the flip after the area's tasks.
         self.boss_counts(&shows, &mut ctx);

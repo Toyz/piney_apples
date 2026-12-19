@@ -2,13 +2,13 @@
 //! DataControl.cpp; `Main_Control` 0x00403c00, `BootCheck` 0x00403d40) and the
 //! part of `ccSaveSys` it asks (`BootCheckReq` 0x00171a60, `BootCheckProccess`
 //! 0x00171a80, `NextProccess` 0x00173f90), on the one `ccSaveSys`
-//! ([`piney_desktop::savesys::SaveSys`]) over the runtime's [`MemoryCard`]. No
+//! ([`piney_desktop::card::savesys::SaveSys`]) over the runtime's [`MemoryCard`]. No
 //! card or no room asks a YES / NO question (0x8028, 0x8029) and keeps
 //! checking, so a card put in ends it. The question draws on layer 130; see
 //! docs/engine/title.md ("The memory-card check").
 
+use piney_desktop::card::savesys::SaveSys;
 use piney_desktop::card::{MemoryCard, PortState};
-use piney_desktop::savesys::SaveSys;
 
 use crate::dataload::{BOOT_LAYER, CancelSound, DataControl, Draw, Keys, mask};
 use crate::opening::Env;

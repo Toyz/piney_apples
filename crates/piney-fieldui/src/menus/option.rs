@@ -74,7 +74,7 @@ impl OptionTexts {
     pub fn of(volume: piney_data::volume::Volume) -> OptionTexts {
         use crate::tables::piece;
         use piney_data::tables::sjis::encode;
-        use piney_desktop::dtmenu::slots;
+        use piney_desktop::event::dtmenu::slots;
         let d = piney_data::tables::dtmenu::of(volume);
         let f = piney_data::tables::fieldui::of(volume);
         let two = |l: &[&str]| [piece(l, 0), piece(l, 1)];

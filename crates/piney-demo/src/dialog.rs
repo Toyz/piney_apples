@@ -12,7 +12,7 @@ use piney_data::tables::title;
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
-use piney_desktop::kanji::{FontKey, Fonts};
+use piney_desktop::draw::kanji::{FontKey, Fonts};
 use piney_draw::TexRef;
 
 /// `InfoMessage(pn, FLG)`: at most five lines with FLG, four without.

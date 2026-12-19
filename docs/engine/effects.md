@@ -1223,7 +1223,7 @@ only moves on by the cell width; a quad wholly outside (0x7000..0x9000,
 byte. The colour is RGBAQ's words r, g, b and alpha times `transp` (1).
 The port records each quad (`flyfont::Quad`, the packet's RGBAQ, UV and
 XYZ2 words) and turns it into a primitive with
-`piney_desktop::sprite::sprite_prim` (`flyfont::quad_prim`, `flyfont::send`).
+`piney_desktop::draw::sprite::sprite_prim` (`flyfont::quad_prim`, `flyfont::send`).
 
 Both fly-font draws scale `flyFont`'s cx and cy along with sx and sy
 (they stay 0: nothing sets them), set ctrl 0x10 and never clear it, and

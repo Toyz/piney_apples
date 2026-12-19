@@ -164,7 +164,7 @@ mod tests {
         assert_eq!(a.core.lights.lights.len(), 1);
         assert!(!a.systems().get::<FlyOver>().unwrap().flag);
         // Draw: both pass-0 models go out on objLayer.
-        let mut layers = piney_desktop::layers::Layers::default();
+        let mut layers = piney_desktop::draw::layers::Layers::default();
         let mut cc = piney_battle::rand::Genrand::default();
         let cams = crate::camera::CamList::default();
         a.draw(

@@ -28,15 +28,15 @@ use piney_data::archive::Archive;
 use piney_data::exe::Overlay;
 use piney_data::iso::Iso;
 use piney_data::save::{SaveData, offset};
-use piney_desktop::anm::Ctx;
 use piney_desktop::assets::SceneFile;
-use piney_desktop::view::View;
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::view::View;
 use piney_draw::Frame;
 use piney_input::Pad;
 
 use piney_desktop::SaveState;
 use piney_desktop::card::MemoryCard;
-use piney_desktop::savesys::{OPERATE_TITLE, SaveSys};
+use piney_desktop::card::savesys::{OPERATE_TITLE, SaveSys};
 
 use crate::card::SaveSysTask;
 use crate::dialog::DialogAssets;

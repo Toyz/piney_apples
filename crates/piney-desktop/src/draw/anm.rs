@@ -20,9 +20,9 @@ use piney_draw::{
 };
 
 use crate::assets::{SceneFile, TEX_FLAG_CLAMP, TEX_FLAG_SORTED};
-use crate::camera::Camera;
-use crate::layers::{BACK_LAYER, Layers};
-use crate::view::View;
+use crate::draw::camera::Camera;
+use crate::draw::layers::{BACK_LAYER, Layers};
+use crate::draw::view::View;
 
 /// `ccAnm.frameSpd` after the constructor: one frame a step.
 pub const FRAME_SPD_DEFAULT: u32 = 256;
@@ -71,12 +71,12 @@ impl Ctx {
     /// an upload, its runs at the front of `layer` through `view`.
     pub fn disp(
         &mut self,
-        fonts: &crate::kanji::Fonts,
-        k: &mut crate::kanji::Kanji,
+        fonts: &crate::draw::kanji::Fonts,
+        k: &mut crate::draw::kanji::Kanji,
         layer: i16,
-        view: &crate::view::LayerView,
+        view: &crate::draw::view::LayerView,
         s: &[u8],
-        names: &crate::kanji::Names,
+        names: &crate::draw::kanji::Names,
     ) {
         let quads = k.disp(fonts, s, -1, view, names);
         if quads.is_empty() {
@@ -85,7 +85,7 @@ impl Ctx {
         let id = self.uploads.len() as u32;
         self.uploads.push(k.upload(id, fonts));
         let blend = Blend::TABLE[k.alpha_blend.min(8)];
-        let prims = quads.iter().map(|q| Cmd::Prim(crate::kanji::quad_prim(q, view, id, blend))).collect();
+        let prims = quads.iter().map(|q| Cmd::Prim(crate::draw::kanji::quad_prim(q, view, id, blend))).collect();
         self.layers.prepend(layer, prims);
     }
 
@@ -93,12 +93,12 @@ impl Ctx {
     #[allow(clippy::too_many_arguments)]
     pub fn disp_count(
         &mut self,
-        fonts: &crate::kanji::Fonts,
-        k: &mut crate::kanji::Kanji,
+        fonts: &crate::draw::kanji::Fonts,
+        k: &mut crate::draw::kanji::Kanji,
         layer: i16,
-        view: &crate::view::LayerView,
+        view: &crate::draw::view::LayerView,
         s: &[u8],
-        names: &crate::kanji::Names,
+        names: &crate::draw::kanji::Names,
         count: i32,
     ) {
         let quads = k.disp(fonts, s, count, view, names);
@@ -108,7 +108,7 @@ impl Ctx {
         let id = self.uploads.len() as u32;
         self.uploads.push(k.upload(id, fonts));
         let blend = Blend::TABLE[k.alpha_blend.min(8)];
-        let prims = quads.iter().map(|q| Cmd::Prim(crate::kanji::quad_prim(q, view, id, blend))).collect();
+        let prims = quads.iter().map(|q| Cmd::Prim(crate::draw::kanji::quad_prim(q, view, id, blend))).collect();
         self.layers.prepend(layer, prims);
     }
 
@@ -315,7 +315,7 @@ impl Anm {
             self.fobj.insert(r.object, r.set);
         }
         // DecodeF_Camera: flag bit 0 carries nothing.
-        for (frame, _, flag, v) in crate::frames::camera_records(file, self.anim) {
+        for (frame, _, flag, v) in crate::draw::frames::camera_records(file, self.anim) {
             if frame >= from && frame <= to && flag & 1 == 0 {
                 self.camera = Some(self.camera.unwrap_or_default().decode(flag, &v));
             }

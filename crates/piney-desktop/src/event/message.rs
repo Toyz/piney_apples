@@ -10,10 +10,10 @@ use piney_data::archive::Archive;
 use piney_data::ccs::Ccs;
 use piney_draw::TexRef;
 
-use crate::anm::Ctx;
-use crate::kanji::{Fonts, Kanji, Kt, Names, extended_code, str_width};
-use crate::sprite::Sprite;
-use crate::view::LayerView;
+use crate::draw::anm::Ctx;
+use crate::draw::kanji::{Fonts, Kanji, Kt, Names, extended_code, str_width};
+use crate::draw::sprite::Sprite;
+use crate::draw::view::LayerView;
 use crate::{Request, Se};
 use piney_data::tables::kanji;
 

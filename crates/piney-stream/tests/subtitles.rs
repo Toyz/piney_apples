@@ -11,7 +11,7 @@ use std::path::PathBuf;
 
 use piney_data::iso::Iso;
 use piney_data::save::{InitText, SaveData, offset};
-use piney_desktop::message::MsgDraw;
+use piney_desktop::event::message::MsgDraw;
 use piney_input::{Buttons, Pad};
 use piney_stream::event::EventStream;
 use piney_stream::subtitle::Subtitles;

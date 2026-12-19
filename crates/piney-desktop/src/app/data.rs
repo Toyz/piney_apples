@@ -15,16 +15,16 @@ use piney_data::volume::Volume;
 use piney_draw::TexRef;
 use piney_input::{Buttons, Pad};
 
-use crate::anm::Anm;
+use crate::app::mail::{AY_SQUARE, MailCtx, cursor_texture};
 use crate::assets::{Assets, SceneFile};
+use crate::card::savesys::{INFO_SIZE, OPERATE_DESKTOP, SaveDataInfo, SaveSys, code};
 use crate::card::{MemoryCard, NoCard};
+use crate::draw::anm::Anm;
+use crate::draw::kanji::{Kanji, dec2sjis};
+use crate::draw::layers::{KANJI_LAYER, Layers, RES_LAYER, RESK_LAYER};
+use crate::draw::sprite::Sprite;
+use crate::draw::view::LayerView;
 use crate::eef::{add, div, from_int, lt, mul, sub, to_int};
-use crate::kanji::{Kanji, dec2sjis};
-use crate::layers::{KANJI_LAYER, Layers, RES_LAYER, RESK_LAYER};
-use crate::mail::{AY_SQUARE, MailCtx, cursor_texture};
-use crate::savesys::{INFO_SIZE, OPERATE_DESKTOP, SaveDataInfo, SaveSys, code};
-use crate::sprite::Sprite;
-use crate::view::LayerView;
 use crate::{Request, Se};
 use piney_data::tables::kanji;
 

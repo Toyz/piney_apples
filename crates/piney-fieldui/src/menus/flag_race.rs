@@ -6,7 +6,7 @@
 //! through `GetItemMenu`. The steps are in docs/engine/flag-race.md.
 
 use piney_data::tables::{fieldui, race, sjis::encode, world};
-use piney_desktop::kanji::dec2sjis;
+use piney_desktop::draw::kanji::dec2sjis;
 
 use crate::Request;
 use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};

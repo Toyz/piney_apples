@@ -7,7 +7,7 @@
 //! 0x001da8b0). The layouts are in docs/engine/field-game.md.
 
 use glam::Mat4;
-use piney_desktop::layers::Layers;
+use piney_desktop::draw::layers::Layers;
 
 use crate::chara::body::{Body, root};
 use crate::chara::pose::Play;

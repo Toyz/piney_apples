@@ -306,7 +306,7 @@ impl MapSystem for Bobbing {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct LastStage {
     pub file: Keyed<SceneFile>,
-    pub anm: piney_desktop::anm::Anm,
+    pub anm: piney_desktop::draw::anm::Anm,
     pub clump: Vec<u32>,
     pub clump_on: bool,
     hit_models: Vec<HitModel>,
@@ -317,7 +317,7 @@ pub struct LastStage {
 impl LastStage {
     pub fn new(_: &'static (), cx: &mut BuildCx) -> Result<LastStage> {
         let file = SceneFile::read(cx.archive, LAST_STAGE)?;
-        let mut anm = piney_desktop::anm::Anm::new();
+        let mut anm = piney_desktop::draw::anm::Anm::new();
         anm.set(&file, "ANM_se4_8bac1a");
         if file.ccs.find_object("CMP_se4_8f01").is_none() {
             return Err(Error::NotFound(format!("{LAST_STAGE}: CMP_se4_8f01")));

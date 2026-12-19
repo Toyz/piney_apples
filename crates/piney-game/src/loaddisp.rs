@@ -13,12 +13,12 @@ use piney_data::tables::loaddisp;
 use piney_data::tables::sjis::encode;
 use piney_data::volume::Volume;
 use piney_data::world::{Server, Town};
-use piney_desktop::anm::{Anm, Ctx};
 use piney_desktop::assets::SceneFile;
-use piney_desktop::kanji::{Fonts, Kanji, Kt, Names, str_width};
-use piney_desktop::message::{WindowTexture, menu_view};
-use piney_desktop::sprite::Sprite;
-use piney_desktop::view::View;
+use piney_desktop::draw::anm::{Anm, Ctx};
+use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names, str_width};
+use piney_desktop::draw::sprite::Sprite;
+use piney_desktop::draw::view::View;
+use piney_desktop::event::message::{WindowTexture, menu_view};
 use piney_draw::Frame;
 use piney_world::area::Scene;
 

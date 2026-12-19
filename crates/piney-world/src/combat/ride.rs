@@ -19,7 +19,7 @@ use piney_battle::party::ride::{
 use piney_battle::rand::Rand;
 use piney_battle::scene::Scene;
 use piney_battle::world::{CharHit, Note, World};
-use piney_desktop::layers::Layers;
+use piney_desktop::draw::layers::Layers;
 
 use super::spc;
 use super::stage::{Show, Stage};

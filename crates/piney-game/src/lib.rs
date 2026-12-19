@@ -1400,7 +1400,7 @@ const HOOKS: [&str; 2] = ["gateout", "gofield"];
 /// a test hook (`gateout`, `gofield`).
 /// The console's font: the game's own bitmap fonts with `xasc00`'s
 /// palette; None (no console text) when they cannot be read.
-fn console_fonts(iso: &std::path::Path, archive: &Archive) -> Option<piney_desktop::kanji::Fonts> {
+fn console_fonts(iso: &std::path::Path, archive: &Archive) -> Option<piney_desktop::draw::kanji::Fonts> {
     let volume = crate::open_disc(iso).ok()?.volume().ok()?;
     piney_desktop::assets::read_fonts(volume, archive).map_err(|e| tracing::warn!("the console's font: {e}")).ok()
 }

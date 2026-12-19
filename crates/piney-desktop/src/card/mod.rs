@@ -5,6 +5,8 @@
 //! `sceMcSync` do not happen here (see `savesys.rs`). Each call takes the card
 //! port, 0 or 1; the game always passes slot 0 of the port's multitap.
 
+pub mod savesys;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -12,7 +14,7 @@ use piney_data::volume::Volume;
 pub use piney_rules::sidecar::Side;
 use serde::{Deserialize, Serialize};
 
-use crate::savesys::{INDEX_SIZE, INFO_COUNT, INFO_SIZE, SaveDataInfo, slot_size};
+use crate::card::savesys::{INDEX_SIZE, INFO_COUNT, INFO_SIZE, SaveDataInfo, slot_size};
 
 /// `mcDirName[vol - 1]` on the disc of `volume` (`INF SLUS_202.67:0x00306be0`)
 /// without its leading `/`: volume `vol`'s (1-4) save directory, which is
@@ -1187,7 +1189,7 @@ mod tests {
         assert_eq!(fs::read(done.backup.join(dir).join(dir)).unwrap(), index_before);
         assert_eq!(read_save(&card, Volume::Inf, 0).unwrap(), edited);
         let index: [u8; INDEX_SIZE] = fs::read(card.join(dir).join(dir)).unwrap().try_into().unwrap();
-        assert!(crate::savesys::check_right_info(&index));
+        assert!(crate::card::savesys::check_right_info(&index));
         assert_eq!(index[INFO_SIZE..], index_before[INFO_SIZE..], "the other records kept");
         assert_eq!(slots(&card, Volume::Inf)[0].map(|r| named(&r)), Some("Haseo (level 99)".into()));
         assert_eq!(named(&restore_slot(&card, Volume::Inf, 0, &done.backup).unwrap()), "Kite (level 34)");
@@ -1372,7 +1374,7 @@ mod tests {
         assert_eq!(seen(&import(&lone, &card, all).unwrap().brought), slot(Volume::Inf, 0));
         let mut c = FilesCard::slot1(Volume::Inf, &card);
         let index: [u8; INDEX_SIZE] = c.read_index(0, 1).unwrap().try_into().unwrap();
-        assert!(crate::savesys::check_right_info(&index));
+        assert!(crate::card::savesys::check_right_info(&index));
         let r = SaveDataInfo::from_bytes(&index[11 * INFO_SIZE..]);
         assert_eq!((r.status, r.name(), r.sum), (1, &b"Kite"[..], save.sum()));
         assert!((0..11).all(|s| index[s * INFO_SIZE] == 0), "the other slots empty");
@@ -1479,7 +1481,7 @@ mod tests {
         );
         let mut c = FilesCard::slot1(Volume::Inf, &card);
         let index: [u8; INDEX_SIZE] = c.read_index(0, 1).unwrap().try_into().unwrap();
-        assert!(crate::savesys::check_right_info(&index), "the game reads the index");
+        assert!(crate::card::savesys::check_right_info(&index), "the game reads the index");
         let _ = fs::remove_dir_all(&root);
     }
 

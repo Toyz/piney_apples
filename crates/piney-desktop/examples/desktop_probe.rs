@@ -13,16 +13,16 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
-use piney_desktop::acces::Accessory;
-use piney_desktop::anm::{Ctx, trace};
+use piney_desktop::app::acces::Accessory;
+use piney_desktop::app::audio::Audio;
+use piney_desktop::app::mail::{MailCtx, Mailer, Views, cursor_alpha};
+use piney_desktop::app::news::News;
 use piney_desktop::assets::Assets;
-use piney_desktop::audio::Audio;
 use piney_desktop::desktop::DesktopControl;
-use piney_desktop::kanji::{Kanji, Kt, Names};
-use piney_desktop::mail::{MailCtx, Mailer, Views, cursor_alpha};
-use piney_desktop::message::{MsgDraw, MsgWindow};
-use piney_desktop::news::News;
-use piney_desktop::view::{LayerView, View};
+use piney_desktop::draw::anm::{Ctx, trace};
+use piney_desktop::draw::kanji::{Kanji, Kt, Names};
+use piney_desktop::draw::view::{LayerView, View};
+use piney_desktop::event::message::{MsgDraw, MsgWindow};
 use piney_desktop::{Request, SaveState};
 use piney_draw::Scissor;
 
@@ -285,7 +285,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let v = nums(&mut words);
                     script.insert(v[0] as usize, (v[1] as u32, v[2] as u32));
                 }
-                let mut menu = piney_desktop::dtmenu::DtMenu::new(assets.volume, None, None);
+                let mut menu = piney_desktop::event::dtmenu::DtMenu::new(assets.volume, None, None);
                 menu.title = title_open.is_some();
                 let mut state = fresh(&assets);
                 let names = state.names();
@@ -300,7 +300,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         ..Default::default()
                     };
                     let mut req = Vec::new();
-                    let mut x = piney_desktop::dtmenu::MenuCtx {
+                    let mut x = piney_desktop::event::dtmenu::MenuCtx {
                         save: &mut state,
                         req: &mut req,
                         pad: &pad,
@@ -378,7 +378,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             grid.4
                         ),
                         MsgDraw::Text { text, count, dx, dy, rgba, centred, .. } => {
-                            let dx = piney_desktop::message::text_dx(*dx, text, *centred, &assets.fonts, &msg_names);
+                            let dx =
+                                piney_desktop::event::message::text_dx(*dx, text, *centred, &assets.fonts, &msg_names);
                             let h: String = text.iter().map(|b| format!("{b:02x}")).collect();
                             format!(
                                 "[\"kanji\",\"{h}\",{count},{},{},[{},{},{},{}]]",
@@ -436,7 +437,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             "dec" => {
                 let v = nums(&mut it);
-                let s = piney_desktop::kanji::dec2sjis(v[0] as i32, v[1] as i32, v[2] as i32);
+                let s = piney_desktop::draw::kanji::dec2sjis(v[0] as i32, v[1] as i32, v[2] as i32);
                 let h: String = s.iter().map(|b| format!("{b:02x}")).collect();
                 println!("\"{h}\"");
             }
@@ -637,13 +638,13 @@ mod data_probe {
     use std::rc::Rc;
 
     use piney_data::volume::Volume;
-    use piney_desktop::anm::Ctx;
+    use piney_desktop::app::data::{Data, trace};
+    use piney_desktop::app::mail::{MailCtx, Views};
     use piney_desktop::assets::Assets;
+    use piney_desktop::card::savesys::{INDEX_SIZE, INFO_SIZE};
     use piney_desktop::card::{self, MemoryCard, PortState};
-    use piney_desktop::data::{Data, trace};
-    use piney_desktop::mail::{MailCtx, Views};
-    use piney_desktop::savesys::{INDEX_SIZE, INFO_SIZE};
-    use piney_desktop::view::View;
+    use piney_desktop::draw::anm::Ctx;
+    use piney_desktop::draw::view::View;
     use piney_input::{Buttons, Pad};
 
     type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -756,7 +757,7 @@ mod data_probe {
             return false;
         }
         for s in 0..12 {
-            p.files.insert(slot_path(v, s), vec![0; piney_desktop::savesys::slot_size(v)]);
+            p.files.insert(slot_path(v, s), vec![0; piney_desktop::card::savesys::slot_size(v)]);
         }
         if p.fail_sys {
             p.files.entry(index_path(v)).or_default();
@@ -898,8 +899,8 @@ mod data_probe {
         use std::collections::HashMap;
 
         use piney_desktop::Request;
-        use piney_desktop::dtmenu::{DtMenu, MenuCtx};
-        use piney_desktop::savesys::SaveSys;
+        use piney_desktop::card::savesys::SaveSys;
+        use piney_desktop::event::dtmenu::{DtMenu, MenuCtx};
 
         let mut card = SimCard::new(assets.volume);
         let mut sys = SaveSys::new(assets.volume);
@@ -1059,7 +1060,7 @@ mod data_probe {
 /// The name entry's requests (`tools/test_desktop_name_rs.py`).
 mod name_probe {
     use piney_desktop::assets::Assets;
-    use piney_desktop::name_entry::{NameEntry, SPC_MAX_HP, SPC_MAX_SP, trace};
+    use piney_desktop::event::name_entry::{NameEntry, SPC_MAX_HP, SPC_MAX_SP, trace};
     use piney_desktop::save::offset;
     use piney_desktop::{Request, Se};
     use piney_input::{Buttons, Pad};

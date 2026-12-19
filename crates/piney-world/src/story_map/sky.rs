@@ -242,7 +242,7 @@ mod tests {
                 let own: Vec<u32> = s.get::<StaticModels>().unwrap().iter().map(|p| p.model).collect();
                 assert!(m.core.hits.models.iter().all(|h| own.contains(&h.parent)), "{:?}", def.class);
                 assert_eq!(m.rows().len(), 1, "{:?}", def.class);
-                let mut layers = piney_desktop::layers::Layers::default();
+                let mut layers = piney_desktop::draw::layers::Layers::default();
                 let cams = crate::camera::CamList::default();
                 let v = MapView { player: m.core.start, ..MapView::new(&cams, &crate::systems::NO_SCREEN) };
                 let mut cc = piney_battle::rand::Genrand::default();

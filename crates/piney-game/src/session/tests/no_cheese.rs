@@ -621,7 +621,7 @@ pub(super) fn saved_and_loaded(iso: &Path, dir: &Path, state: &piney_desktop::Sa
 
 /// `state` saved into slot 3 of the card `dir` as the game's save writes it.
 pub(super) fn saved(iso: &Path, dir: &Path, state: &piney_desktop::SaveState) {
-    use piney_desktop::savesys::{SaveSys, code};
+    use piney_desktop::card::savesys::{SaveSys, code};
     let volume = volume_of(iso);
     let mut card = piney_desktop::card::FilesCard::slot1(volume, dir);
     if card.check_port(0) != piney_desktop::card::PortState::Ready {
@@ -636,7 +636,7 @@ pub(super) fn saved(iso: &Path, dir: &Path, state: &piney_desktop::SaveState) {
 
 /// Slot 3 of the card `dir` loaded at the title into a new state.
 pub(super) fn loaded(iso: &Path, dir: &Path) -> piney_desktop::SaveState {
-    use piney_desktop::savesys::{OPERATE_TITLE, SaveSys, code, load_done};
+    use piney_desktop::card::savesys::{OPERATE_TITLE, SaveSys, code, load_done};
     let volume = volume_of(iso);
     let mut card = piney_desktop::card::FilesCard::slot1(volume, dir);
     let mut sys = SaveSys::new(volume);

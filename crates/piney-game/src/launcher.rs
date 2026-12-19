@@ -13,9 +13,9 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::volume::Volume;
-use piney_desktop::anm::{Anm, Ctx};
 use piney_desktop::assets::SceneFile;
-use piney_desktop::kanji::{Fonts, Kanji, Names};
+use piney_desktop::draw::anm::{Anm, Ctx};
+use piney_desktop::draw::kanji::{Fonts, Kanji, Names};
 use piney_draw::Frame;
 use piney_input::{Buttons, Pad};
 
@@ -84,7 +84,7 @@ pub fn version() -> String {
 struct Copyright {
     file: Keyed<SceneFile>,
     anm: Anm,
-    camera: Option<piney_desktop::camera::Camera>,
+    camera: Option<piney_desktop::draw::camera::Camera>,
 }
 
 impl Copyright {
@@ -332,7 +332,7 @@ impl LauncherMode {
     /// The copyright line and the port's credit over `frame`, their
     /// uploads numbered after the frame's own.
     fn credits(&self, frame: &mut Frame) {
-        let mut view = piney_desktop::view::View::default();
+        let mut view = piney_desktop::draw::view::View::default();
         if let Some(cam) = self.copyright.as_ref().and_then(|c| c.camera) {
             view.set_camera(&cam);
         }
@@ -342,7 +342,7 @@ impl LauncherMode {
             piney_demo::draw::draw_anm(&mut ctx, &c.file, &c.anm);
         }
         if let Some(fonts) = &self.fonts {
-            let view = piney_desktop::message::menu_view();
+            let view = piney_desktop::event::message::menu_view();
             let mut k = Kanji::init(2, 96);
             let credit = credit();
             k.dx = credit_x(credit.len());
@@ -359,10 +359,10 @@ impl LauncherMode {
     fn list(&self) -> Frame {
         let mut f = Frame::new();
         let Some(fonts) = &self.fonts else { return f };
-        let mut ctx = piney_desktop::anm::Ctx::new(piney_desktop::view::View::default());
-        let view = piney_desktop::message::menu_view();
+        let mut ctx = piney_desktop::draw::anm::Ctx::new(piney_desktop::draw::view::View::default());
+        let view = piney_desktop::event::message::menu_view();
         let names = Names::default();
-        let line = |ctx: &mut piney_desktop::anm::Ctx, y: f32, text: &str, colour: [u8; 4]| {
+        let line = |ctx: &mut piney_desktop::draw::anm::Ctx, y: f32, text: &str, colour: [u8; 4]| {
             let mut k = Kanji::init(2, 96);
             k.dx = 128.0;
             k.dy = y;

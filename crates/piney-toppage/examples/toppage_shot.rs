@@ -1,5 +1,5 @@
 //! Run the top page headless for some frames and write the last one as a PNG,
-//! drawn by the desktop crate's CPU GS (`piney_desktop::soft`). `--post T:P`
+//! drawn by the desktop crate's CPU GS (`piney_desktop::draw::soft`). `--post T:P`
 //! posts message P of thread T as `bbs_post` does (state 1), `--write` as
 //! `bbs_post7` (7), `--read` marks it read (3); `--press F:BUTTON` and `--hold
 //! F-G:BUTTON` press and hold buttons; `--info` prints the scene's animations
@@ -13,7 +13,7 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_desktop::SaveState;
-use piney_desktop::soft::{self, Canvas};
+use piney_desktop::draw::soft::{self, Canvas};
 use piney_draw::Cmd;
 use piney_input::{Buttons, Pad, Raw};
 use piney_toppage::TopPage;

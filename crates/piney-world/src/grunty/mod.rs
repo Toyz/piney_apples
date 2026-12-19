@@ -2016,7 +2016,12 @@ impl Grunty {
     }
 
     /// Draws what the last frame drew.
-    pub fn draw(&self, layers: &mut piney_desktop::layers::Layers, to_screen: Mat4, lights: &crate::town::TownLights) {
+    pub fn draw(
+        &self,
+        layers: &mut piney_desktop::draw::layers::Layers,
+        to_screen: Mat4,
+        lights: &crate::town::TownLights,
+    ) {
         for &(which, alpha, scaled) in &self.drawn {
             let root = self.root(scaled);
             let shaded = self.core.ch.hit_attribute & crate::chara::char::SHADED != 0;

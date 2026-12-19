@@ -11,8 +11,8 @@ use piney_data::keyed::Keyed;
 
 use glam::Vec3;
 use piney_data::vu0;
-use piney_desktop::anm::{Anm, Ctx};
 use piney_desktop::assets::SceneFile;
+use piney_desktop::draw::anm::{Anm, Ctx};
 use piney_desktop::eef;
 use piney_input::{Buttons, Pad};
 
@@ -140,7 +140,7 @@ pub struct Env<'a> {
     pub fade: &'a mut ScFade,
     pub menu: &'a mut dyn SystemMenu,
     /// `saveSys`: the boot check and the load screen's requests.
-    pub sys: &'a mut piney_desktop::savesys::SaveSys,
+    pub sys: &'a mut piney_desktop::card::savesys::SaveSys,
     /// `saveData->parodyFlag`, which `PlayParodyGame` sets.
     pub parody_flag: &'a mut bool,
     /// What the memory-card question and the load screen draw with
@@ -287,7 +287,7 @@ fn animate_frame(a: &mut Anm, frame: u32) {
 /// dummy looked up (the name is kept; its position is read each time).
 fn subst(a: &Anm, name: &'static str) -> Option<&'static str> {
     #[cfg(feature = "trace")]
-    piney_desktop::anm::trace::record("subst", a.label, name.to_string());
+    piney_desktop::draw::anm::trace::record("subst", a.label, name.to_string());
     let _ = a;
     Some(name)
 }
@@ -296,7 +296,7 @@ fn subst(a: &Anm, name: &'static str) -> Option<&'static str> {
 /// `None`, `SetMatrix_PosRotXYZ(pos, rot)` otherwise.
 fn place(a: &mut Anm, pos: Vec3, rot: Option<[f32; 3]>) {
     #[cfg(feature = "trace")]
-    piney_desktop::anm::trace::record("place", a.label, rot.map_or(0, |r| r[1].to_bits()).to_string());
+    piney_desktop::draw::anm::trace::record("place", a.label, rot.map_or(0, |r| r[1].to_bits()).to_string());
     let pos = [pos.x, pos.y, pos.z, 1.0].map(f32::to_bits);
     a.set_root(match rot {
         None => vu0::translation(pos),

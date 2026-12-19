@@ -651,8 +651,8 @@ pub fn picture_tex(archive: &piney_data::archive::Archive, ccs: &str, tex: &str)
 impl StaffRoll {
     /// The layer's view as the controller left it: `SetFrame(0, 0, 512,
     /// 384, 256, 192, sx, sy)` with the centre `ChangePage` set.
-    pub fn view(&self) -> crate::view::LayerView {
-        crate::view::LayerView::frame_centred(0.0, 0.0, 512.0, 384.0, f(self.sx), f(self.sy), 256.0, 192.0)
+    pub fn view(&self) -> crate::draw::view::LayerView {
+        crate::draw::view::LayerView::frame_centred(0.0, 0.0, 512.0, 384.0, f(self.sx), f(self.sy), 256.0, 192.0)
     }
 
     /// This frame's [`Draw`]s as primitives on [`LAYER`], in the game's
@@ -661,17 +661,17 @@ impl StaffRoll {
     /// through its mask.
     pub fn render(
         &self,
-        ctx: &mut crate::anm::Ctx,
-        fonts: &crate::kanji::Fonts,
-        names: &crate::kanji::Names,
+        ctx: &mut crate::draw::anm::Ctx,
+        fonts: &crate::draw::kanji::Fonts,
+        names: &crate::draw::kanji::Names,
         picture: Option<&(piney_draw::TexRef, i32)>,
     ) {
         let view = self.view();
         for d in &self.draws {
             match d {
                 Draw::Text { x, y, alpha, text, shadow, .. } => {
-                    let mut k = crate::kanji::Kanji::init(3, 16);
-                    k.kt = crate::kanji::Kt::LargeFixed;
+                    let mut k = crate::draw::kanji::Kanji::init(3, 16);
+                    k.kt = crate::draw::kanji::Kt::LargeFixed;
                     // ccSprite takes an entry's low three bytes.
                     let c = kanji::shared().sprite_color_table[if *shadow { SHADOW_COLOUR } else { TEXT_COLOUR }];
                     k.colour = [c[0], c[1], c[2], 0x80];
@@ -682,7 +682,7 @@ impl StaffRoll {
                 }
                 Draw::Picture { alpha, dx, dy, sx, sy, su, sv, .. } => {
                     let Some((tex, tex_h)) = picture else { continue };
-                    let mut m = crate::sprite::Sprite::mask(LAYER, tex.clone(), *tex_h, 1);
+                    let mut m = crate::draw::sprite::Sprite::mask(LAYER, tex.clone(), *tex_h, 1);
                     m.transp = f(*alpha);
                     m.dx = f(*dx);
                     m.dy = f(*dy);

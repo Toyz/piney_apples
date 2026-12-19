@@ -114,8 +114,8 @@ fn main_screen_draws() {
     let f = r.step(Buttons::NONE);
     let models = f.cmds.iter().filter(|c| matches!(c, Cmd::Model(_))).count();
     assert!(models > 40, "{models} model draws");
-    let mut assets = piney_desktop::soft::Assets::new(archive);
-    let mut canvas = piney_desktop::soft::Canvas::new(512, 448, f.clear);
+    let mut assets = piney_desktop::draw::soft::Assets::new(archive);
+    let mut canvas = piney_desktop::draw::soft::Canvas::new(512, 448, f.clear);
     canvas.draw(&f, &mut assets);
     let lit = canvas.px.iter().filter(|p| p[0] as u32 + p[1] as u32 + p[2] as u32 > 30).count();
     assert!(lit > 512 * 448 / 2, "{lit} pixels drawn");
@@ -357,7 +357,7 @@ fn music_is_changed() {
 #[test]
 fn data_saves_to_a_files_card() {
     use piney_desktop::card::FilesCard;
-    use piney_desktop::savesys::{INDEX_SIZE, SaveDataInfo};
+    use piney_desktop::card::savesys::{INDEX_SIZE, SaveDataInfo};
 
     // The test's disc is Infection's.
     const DIR_NAME: &str = "BASLUS-20267DOTHACK";
@@ -437,7 +437,7 @@ fn data_saves_to_a_files_card() {
 
 #[test]
 fn event_message_freezes_the_desktop() {
-    use piney_desktop::message::MessageKind;
+    use piney_desktop::event::message::MessageKind;
     let Some((mut r, _)) = Run::new(SaveState::fresh()) else { return };
     r.reach_main_screen();
     r.d.open_message(MessageKind::Speech, 0, None, &[b"A line."]);
@@ -503,8 +503,8 @@ fn start_opens_the_options_and_title_screen_resets() {
 
 #[test]
 fn setup_line_runs_its_frames() {
-    use piney_desktop::message::MessageKind;
-    use piney_desktop::setup::SetupScreen;
+    use piney_desktop::event::message::MessageKind;
+    use piney_desktop::event::setup::SetupScreen;
     let Some(path) = iso_path() else { return };
     let mut iso = Iso::open(path).unwrap();
     let archive = Arc::new(Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap());
@@ -583,7 +583,7 @@ fn options_set_the_save() {
 /// accepted, YES, the last three pages; then the names are in the save.
 #[test]
 fn name_entry_writes_the_names() {
-    use piney_desktop::name_entry::NameEntry;
+    use piney_desktop::event::name_entry::NameEntry;
     let Some(p) = iso_path() else {
         eprintln!("infection.iso not present; skipped");
         return;

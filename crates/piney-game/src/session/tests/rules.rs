@@ -267,8 +267,8 @@ fn helba_s_mail_goes_through_a_state_and_the_rewind() {
 /// `state` into slot `file` of `volume`'s directory on the card `dir`, as
 /// that volume's save menu writes it, the rules' sidecar with it.
 fn save_state_to(dir: &Path, volume: Volume, file: i32, state: &piney_desktop::SaveState) {
+    use piney_desktop::card::savesys::{SaveSys, code};
     use piney_desktop::card::{FilesCard, MemoryCard, PortState};
-    use piney_desktop::savesys::{SaveSys, code};
     let mut card = FilesCard::slot1(volume, dir);
     if card.check_port(0) != PortState::Ready {
         assert!(card.make_dir(0));

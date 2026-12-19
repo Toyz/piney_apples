@@ -312,12 +312,12 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let (cat, id) = split(code);
             let h = x.texts.talk.shop.buy_help[1].clone();
             let mut s = h[0].clone();
-            s.extend(piney_desktop::kanji::dec2sjis(i32::from(m.wait_count), 16, 0));
+            s.extend(piney_desktop::draw::kanji::dec2sjis(i32::from(m.wait_count), 16, 0));
             s.extend_from_slice(&x.texts.talk.talk.green);
             s.extend(x.texts.items.item_name(cat, id));
             s.extend_from_slice(&h[1]);
             let cost = price(x, cat, id).wrapping_mul(i32::from(m.wait_count)).min(GOLD_MAX);
-            s.extend(piney_desktop::kanji::dec2sjis(cost, 16, 0));
+            s.extend(piney_desktop::draw::kanji::dec2sjis(cost, 16, 0));
             s.extend_from_slice(&h[2]);
             open_info(m, x, [Some(&s), None, None]);
             m.exception_disp = 0;
@@ -667,12 +667,12 @@ pub fn sell_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let (cat, id) = (i32::from(it.cat), i32::from(it.id));
             let h = x.texts.talk.shop.sell_help[1].clone();
             let mut s = h[0].clone();
-            s.extend(piney_desktop::kanji::dec2sjis(i32::from(m.wait_count), 16, 0));
+            s.extend(piney_desktop::draw::kanji::dec2sjis(i32::from(m.wait_count), 16, 0));
             s.extend_from_slice(&x.texts.talk.talk.green);
             s.extend(x.texts.items.item_name(cat, id));
             s.extend_from_slice(&h[1]);
             let pay = (i32::from(m.wait_count).wrapping_mul(price(x, cat, id) / 2)).min(GOLD_MAX);
-            s.extend(piney_desktop::kanji::dec2sjis(pay, 16, 0));
+            s.extend(piney_desktop::draw::kanji::dec2sjis(pay, 16, 0));
             s.extend_from_slice(&h[2]);
             open_info(m, x, [Some(&s), None, None]);
             m.exception_disp = 0;
@@ -903,7 +903,7 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
             let list = haven_list(m, x, h, false);
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
             let mut s = help[1][0].clone();
-            s.extend(piney_desktop::kanji::dec2sjis(i32::from(m.wait_count), 16, 0));
+            s.extend(piney_desktop::draw::kanji::dec2sjis(i32::from(m.wait_count), 16, 0));
             s.extend_from_slice(&x.texts.talk.talk.green);
             s.extend(x.texts.items.item_name(i32::from(it.cat), i32::from(it.id)));
             s.extend_from_slice(&x.texts.talk.talk.end);

@@ -637,7 +637,7 @@ the top one. The boss asks for it with `OnCinemaMode(n)` and
 - **The outro** holds the bars for the name's fade from Mutation on
   (`Cinema::hold_out`).
 - **The draw.** The field draws the cinema on layer 241 with
-  `piney_desktop::sprite` and `fade::draw_rect`.
+  `piney_desktop::draw::sprite` and `fade::draw_rect`.
 - **`tempDat`** starts at 0, as a fresh heap block has it. So the first
   cinema's first frame draws both bars at the top.
 
@@ -977,7 +977,7 @@ In the port, `piney_battle::boss::blur` is `ccBossBlur`: `Blur::new`,
 (`BossRun::blur`) and runs `main` at the manager's pass, as long as the
 manager's task runs: past the boss's exit, until the scene ends. The
 field draws the reflex on layer 200 with
-`piney_desktop::noiz::Sampling::reflex`. The session carries the statics
+`piney_desktop::draw::noiz::Sampling::reflex`. The session carries the statics
 from area to area. The effects whose rules the port keeps for Kyvia
 (meteors, bolts, the magical ball) run in `Boss::effects_pass`, before
 `main` as the manager's `Draw` runs before the boss's task: what they

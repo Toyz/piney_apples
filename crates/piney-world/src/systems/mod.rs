@@ -48,7 +48,7 @@ use piney_data::save::SaveData;
 use piney_data::statics::DrawPass;
 use piney_data::volume::Volume;
 use piney_desktop::assets::SceneFile;
-use piney_desktop::layers::Layers;
+use piney_desktop::draw::layers::Layers;
 use piney_desktop::{AmbientStatics, ExeStatics, MoveTex};
 
 use crate::area::AreaCore;
@@ -394,7 +394,7 @@ pub enum Request<'a> {
     /// A `ccMask`'s puffs (`MakePacket(0, 1)` each: a 512 x 512 sprite of
     /// the 128 x 128 texture, the colour's alpha 0x60 by the puff's
     /// transparency), then one `SendPacketS`: each (transparency, x, y).
-    Masks { layer: i16, tex: &'a piney_desktop::message::WindowTexture, puffs: &'a [[F; 3]] },
+    Masks { layer: i16, tex: &'a piney_desktop::event::message::WindowTexture, puffs: &'a [[F; 3]] },
 }
 
 /// `r` into the layers; a sprite goes to `sprites` for the host.
@@ -460,7 +460,7 @@ pub fn paint(layers: &mut Layers, to_screen: Mat4, r: &Request, sprites: &mut Ve
             }
             if let Some((length, shadow_alpha)) = *shadow {
                 let back = layers.shadows.active;
-                layers.shadows.active = back.map(|_| piney_desktop::shadow::TOBJ_PACKET);
+                layers.shadows.active = back.map(|_| piney_desktop::draw::shadow::TOBJ_PACKET);
                 layers.shadows.length = length;
                 layers.shadows.alpha = shadow_alpha;
                 let tp = |a: f32| crate::ee::f(crate::ee::mul(alpha.to_bits(), a.to_bits()));
@@ -470,7 +470,7 @@ pub fn paint(layers: &mut Layers, to_screen: Mat4, r: &Request, sprites: &mut Ve
             }
         }
         Request::Masks { layer, tex, puffs } if !puffs.is_empty() => {
-            let mut sp = piney_desktop::sprite::Sprite::mask(*layer, tex.tex.clone(), tex.tex_h, 64);
+            let mut sp = piney_desktop::draw::sprite::Sprite::mask(*layer, tex.tex.clone(), tex.tex_h, 64);
             sp.colour = [0x80, 0x80, 0x80, 0x60];
             for &[alpha, x, y] in puffs.iter() {
                 sp.transp = crate::ee::f(alpha);
@@ -485,7 +485,7 @@ pub fn paint(layers: &mut Layers, to_screen: Mat4, r: &Request, sprites: &mut Ve
                 sp.wu = 0;
                 sp.wv = 0;
                 sp.wi = 1;
-                sp.make_packet(0, &piney_desktop::view::LayerView::default_layer());
+                sp.make_packet(0, &piney_desktop::draw::view::LayerView::default_layer());
             }
             sp.send(layers);
         }

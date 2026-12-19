@@ -325,7 +325,7 @@ pub fn noiz(m: &mut MenuCtrl, x: &mut Ctx, n: Noise) {
     match n {
         Noise::Set(a, b, c) => {
             if m.noiz.set_noiz(a, b, c, &mut || m.rng.rand(&mut x.save.main.gens.rand)) {
-                x.se(piney_desktop::noiz::NOIZ_SE);
+                x.se(piney_desktop::draw::noiz::NOIZ_SE);
             }
         }
         Noise::Rn(v) => m.noiz.set_rn(v, &mut || m.rng.rand(&mut x.save.main.gens.rand)),
@@ -827,7 +827,7 @@ fn target_window(m: &mut MenuCtrl, x: &mut Ctx, t: &CharInfo) {
     m.win.dx = 35.0;
     m.win.dy = 96.0;
     let names = x.save.names();
-    let sn = piney_desktop::message::str_len(&t.name, &names);
+    let sn = piney_desktop::event::message::str_len(&t.name, &names);
     disp_target(&mut m.win, sn, 0);
     m.name.set_colour(7);
     m.name.set_alpha(ta);

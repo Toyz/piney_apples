@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""piney-desktop's staff roll (crates/piney-desktop/src/staffroll.rs)
+"""piney-desktop's staff roll (crates/piney-desktop/src/event/staffroll.rs)
 against the game's own ccThStaffRollCtrl (desktop.prg 0x004126d0) run in
 eemu (the Rust eemu_rs when it is built into tools/, as
 test_anim.machine_class picks).

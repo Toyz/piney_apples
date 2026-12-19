@@ -10,8 +10,8 @@
 use piney_data::keyed::Keyed;
 
 use piney_data::vu0;
-use piney_desktop::anm::Anm;
 use piney_desktop::assets::SceneFile;
+use piney_desktop::draw::anm::Anm;
 use piney_desktop::eef::{add, div, from_int, mul, sub};
 
 use crate::Request;

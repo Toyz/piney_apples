@@ -9,7 +9,7 @@
 
 use piney_data::volume::Volume;
 use piney_data::vu0;
-use piney_desktop::layers::Layers;
+use piney_desktop::draw::layers::Layers;
 use piney_world::chara::pose::Play;
 use piney_world::draw::{self as wdraw, Draw};
 

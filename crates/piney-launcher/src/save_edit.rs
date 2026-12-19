@@ -16,8 +16,8 @@ use piney_codex::items::{Category, Kind};
 use piney_data::save::{self, Held, KEY_ITEMS, SaveData, Stock, by_id};
 use piney_data::volume::Volume;
 use piney_data::world::Town;
-use piney_desktop::name_entry::GAME_MAX;
-use piney_desktop::savesys::PLAY_TIME_LIMIT;
+use piney_desktop::card::savesys::PLAY_TIME_LIMIT;
+use piney_desktop::event::name_entry::GAME_MAX;
 use piney_fieldui::menus::equip::{EquipRaw, add_skill, change_equipment, del_skill, job_weapon};
 
 /// The most of one item a list or the key items hold (`AddItem`).
@@ -637,8 +637,8 @@ pub(crate) mod testing {
     use piney_codex::Codex;
     use piney_data::save::{InitText, SaveData};
     use piney_data::volume::Volume;
+    use piney_desktop::card::savesys::{INDEX_SIZE, INFO_SIZE};
     use piney_desktop::card::{FilesCard, MemoryCard, PortState, slot_record};
-    use piney_desktop::savesys::{INDEX_SIZE, INFO_SIZE};
 
     use super::Rules;
 
@@ -689,8 +689,8 @@ mod tests {
     use std::ops::Range;
 
     use piney_data::save::{BAG_SLOTS, NAME_FIELD, STORAGE_SLOTS, offset};
+    use piney_desktop::card::savesys::{self, INDEX_SIZE, OPERATE_TITLE, SaveSys, check_right_info};
     use piney_desktop::card::{self, FilesCard, slot_record};
-    use piney_desktop::savesys::{self, INDEX_SIZE, OPERATE_TITLE, SaveSys, check_right_info};
 
     use super::testing::{fresh, put, rules, scratch};
     use super::*;

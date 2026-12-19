@@ -25,10 +25,10 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_demo::fade::ScFade;
-use piney_desktop::anm::Ctx;
-use piney_desktop::dtmenu::{self, DtMenu, MenuCtx};
-use piney_desktop::message::{MessageKind, WindowTexture};
-use piney_desktop::view::View;
+use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::view::View;
+use piney_desktop::event::dtmenu::{self, DtMenu, MenuCtx};
+use piney_desktop::event::message::{MessageKind, WindowTexture};
 use piney_draw::Frame;
 use piney_input::Pad;
 

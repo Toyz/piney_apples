@@ -744,7 +744,7 @@ pub fn item_status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.set_alpha(a);
     m.win.dx = 87.0;
     m.win.dy = 28.0;
-    let n = piney_desktop::message::str_len(&c.name, &x.save.names());
+    let n = piney_desktop::event::message::str_len(&c.name, &x.save.names());
     disp_target(&mut m.win, n, 0);
     let k = &mut m.name;
     k.set_colour(7);

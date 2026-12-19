@@ -15,10 +15,10 @@ use piney_data::archive::Archive;
 use piney_data::save::SaveData;
 use piney_data::volume::Volume;
 use piney_desktop::assets::SceneFile;
-use piney_desktop::layers::Layers;
-use piney_desktop::message::WindowTexture;
-use piney_desktop::sprite::Sprite;
-use piney_desktop::view::LayerView;
+use piney_desktop::draw::layers::Layers;
+use piney_desktop::draw::sprite::Sprite;
+use piney_desktop::draw::view::LayerView;
+use piney_desktop::event::message::WindowTexture;
 
 use crate::chara::entry_obj::EntryObj;
 use crate::chara::foe::Model;
@@ -408,7 +408,7 @@ pub enum Clip {
 /// camera (0x005ff880).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct ClipDraw {
-    anm: piney_desktop::anm::Anm,
+    anm: piney_desktop::draw::anm::Anm,
     pos: V4,
     rot: V4,
 }
@@ -447,12 +447,12 @@ impl RaceFiles {
     }
 
     /// `ccAnm::SetAnm` of a clip of `xp_text` or `xp_cup`.
-    fn anm(&self, c: Clip, name: &str) -> Option<piney_desktop::anm::Anm> {
+    fn anm(&self, c: Clip, name: &str) -> Option<piney_desktop::draw::anm::Anm> {
         let file = match c {
             Clip::Count | Clip::Out | Clip::Over => &self.text,
             Clip::Cup | Clip::Place | Clip::Chnut => &self.cup,
         };
-        let mut a = piney_desktop::anm::Anm::new();
+        let mut a = piney_desktop::draw::anm::Anm::new();
         a.set(file, name);
         a.is_set().then_some(a)
     }
@@ -501,12 +501,12 @@ pub struct Race {
     files: piney_data::keyed::Shared<RaceFiles>,
     /// `ccAnm`s: the countdown's (+0x08) and the chain's (+0x20), the
     /// result's (+0x10, +0x18, +0x28, +0x2c) once set.
-    count_play: Option<piney_desktop::anm::Anm>,
-    chnut_play: Option<piney_desktop::anm::Anm>,
-    cup_play: Option<piney_desktop::anm::Anm>,
-    place_play: Option<piney_desktop::anm::Anm>,
-    out_play: Option<piney_desktop::anm::Anm>,
-    over_play: Option<piney_desktop::anm::Anm>,
+    count_play: Option<piney_desktop::draw::anm::Anm>,
+    chnut_play: Option<piney_desktop::draw::anm::Anm>,
+    cup_play: Option<piney_desktop::draw::anm::Anm>,
+    place_play: Option<piney_desktop::draw::anm::Anm>,
+    out_play: Option<piney_desktop::draw::anm::Anm>,
+    over_play: Option<piney_desktop::draw::anm::Anm>,
     /// What the last frame drew (kept while the tasks sleep).
     clips: Vec<ClipDraw>,
     cells: Vec<HudCell>,
@@ -577,8 +577,8 @@ impl Race {
 
     /// What the last frame drew: the clips on their layer (through the
     /// world's camera, `world_screen`), the timer and flags on theirs.
-    pub fn draw(&self, ctx: &mut piney_desktop::anm::Ctx, world_screen: &[V4; 4]) {
-        let view = piney_desktop::view::View::of_world_screen(*world_screen);
+    pub fn draw(&self, ctx: &mut piney_desktop::draw::anm::Ctx, world_screen: &[V4; 4]) {
+        let view = piney_desktop::draw::view::View::of_world_screen(*world_screen);
         for c in &self.clips {
             let mut a = c.anm.clone();
             // The race's `SetMatrix_PosRotZYX(pos, rot)` (MUT gcmn 0x005fe590).

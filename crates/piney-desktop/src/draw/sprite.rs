@@ -8,8 +8,8 @@
 
 use piney_draw::{Blend, DrawState, Prim, PrimKind, Rgba, TexRef, TexState, Vertex};
 
-use crate::layers::Layers;
-use crate::view::{CULL_X1, CULL_Y1, LayerView, XYOFFSET_X, XYOFFSET_Y};
+use crate::draw::layers::Layers;
+use crate::draw::view::{CULL_X1, CULL_Y1, LayerView, XYOFFSET_X, XYOFFSET_Y};
 
 /// A strip's four corners in 12.4 (top left, bottom left, top right,
 /// bottom right).

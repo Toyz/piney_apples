@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::volume::Volume;
-use piney_desktop::message::WindowTexture;
-use piney_desktop::view::LayerView;
+use piney_desktop::draw::view::LayerView;
+use piney_desktop::event::message::WindowTexture;
 use piney_desktop::{Signs, TownSigns};
 
 use super::sprite::{FLIP, MIRROR, Out, Place, Spr};

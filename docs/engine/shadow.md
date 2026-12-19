@@ -340,7 +340,7 @@ and `str7110`-`7112` (225 `F_Shadow` records each) and `str0090`, `0110`,
 piney_data::shadow         ShadowMesh::build: DecodeShadowModel
 piney_data::vu1            VU1's arithmetic: ITOF12, FTOI4, the divide, the
                            MAC flag's sign
-piney_desktop::shadow      draw (draw.rs): ccShadowModel::Draw to a Setup
+piney_desktop::draw::shadow      draw (draw.rs): ccShadowModel::Draw to a Setup
                            (the matrices, the box check, Mode and the two
                            Blends); kicks (vu1.rs): VU1's programs to Kicks
                            (Triangles, Quads, FanTag, Fan of Xyz2s), with
@@ -353,13 +353,13 @@ piney_desktop::shadow      draw (draw.rs): ccShadowModel::Draw to a Setup
                            cast, the frame's passes, VU0's vf21 and the
                            Vu1Carry kept); Vf21 (Known, Chain) and
                            Prelude, what the owner's ccObj::Draw leaves
-piney_desktop::layers      Layers::shadows; flatten puts each pass on its
+piney_desktop::draw::layers      Layers::shadows; flatten puts each pass on its
                            layer
 piney_draw                 Cmd::Shadow(ShadowPass), ShadowTri::pixels (the
                            GS's pixels and Z, exactly)
 piney_gs::shadow           the pass on the GPU: the Z copy, the counts
                            (R16Float, additive), the alpha, the composite
-piney_desktop::soft        the same on the CPU, exactly
+piney_desktop::draw::soft        the same on the CPU, exactly
 piney_world::draw          go_shadows (GO's packets from the area's distant
                            light), char_shadow / shadow_env (ccChar::Draw's
                            alpha and length), cast_shadows (ccObj::Draw's
