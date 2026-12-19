@@ -764,7 +764,7 @@ mod tests {
         assert_eq!(c.log.last().map(String::as_str), Some("off  on"));
         assert_eq!(tab(&mut c, "pad_log st"), "pad_log stop ");
         assert_eq!(tab(&mut c, "import_card sr"), "import_card src/");
-        assert_eq!(tab(&mut c, "import_card src/conso"), "import_card src/console.rs ");
+        assert_eq!(tab(&mut c, "import_card src/extra/conso"), "import_card src/extra/console.rs ");
         assert_eq!(tab(&mut c, "story 1"), "story 1");
         assert_eq!(tab(&mut c, "deflicker on x"), "deflicker on x");
     }

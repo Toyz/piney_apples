@@ -24,7 +24,7 @@ fn in_town(town: u8) -> Option<Session> {
     }
     let mut d = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::LAST_TOWN, town);
     state.save.set_u8(ITEM_COMPLETE, 1);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
@@ -64,7 +64,10 @@ fn heading(s: &Session, marker: &str) -> u32 {
 /// The event scripts' `scene` to `town`: the fade out, the new scene's set-up,
 /// its play.
 fn to_town(s: &mut Session, town: i16) {
-    s.change_request(SceneTo::Story(crate::field_host::SceneChange { scene: [0, town, -1, -1, -1, -1], area: None }));
+    s.change_request(SceneTo::Story(crate::host::field_host::SceneChange {
+        scene: [0, town, -1, -1, -1, -1],
+        area: None,
+    }));
     let pad = Pad::default();
     for _ in 0..600 {
         s.step(&pad);
@@ -114,7 +117,10 @@ fn the_event_npcs_turned_marker_lasts_while_the_towns_file_does() {
 /// change's fade out and set-up, until it plays.
 fn sound_to_town(s: &mut Session, town: i16) -> Vec<crate::mode::Event> {
     use crate::mode::Event;
-    s.change_request(SceneTo::Story(crate::field_host::SceneChange { scene: [0, town, -1, -1, -1, -1], area: None }));
+    s.change_request(SceneTo::Story(crate::host::field_host::SceneChange {
+        scene: [0, town, -1, -1, -1, -1],
+        area: None,
+    }));
     let pad = Pad::default();
     let mut out = Vec::new();
     let mut set_up = false;

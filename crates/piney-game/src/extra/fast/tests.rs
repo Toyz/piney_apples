@@ -8,9 +8,9 @@ use piney_data::volume::Volume;
 use piney_input::{Buttons, Pad};
 
 use super::*;
-use crate::catch_up::CatchUp;
+use crate::extra::catch_up::CatchUp;
+use crate::extra::padlog::{self, Record};
 use crate::mode::Mode;
-use crate::padlog::{self, Record};
 
 fn ms(n: u64) -> Duration {
     Duration::from_millis(n)
@@ -131,7 +131,7 @@ fn disc() -> Option<(PathBuf, Arc<Archive>)> {
 /// Event 3's start: Kite in story area 14's field, the pad his from frame
 /// 153 on (event 11's town start plays its scene past 2000 frames).
 fn field(iso: &Path, archive: &Arc<Archive>) -> Box<dyn Mode> {
-    Box::new(crate::start::session(iso.to_path_buf(), archive.clone(), None, 3).unwrap())
+    Box::new(crate::mode::start::session(iso.to_path_buf(), archive.clone(), None, 3).unwrap())
 }
 
 /// The player's pad for game frame `f`: walking, turning the camera,

@@ -16,7 +16,7 @@ use piney_desktop::draw::view::View;
 use piney_draw::{Cmd, Frame, Rgba};
 use piney_world::event::gameover::{GameOverNoise, ViewFrame};
 
-use crate::field_host::ScFade;
+use crate::host::field_host::ScFade;
 use crate::mode::Event;
 
 /// `ccThGameOver`'s first wait: 180 `Breath`s, then one more before the

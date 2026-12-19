@@ -14,7 +14,7 @@ use piney_event::vm::Vm;
 use piney_input::Pad;
 use piney_toppage::{Request, TopPage};
 
-use crate::desktop::{self, Bridge, HostState, Target};
+use crate::mode::desktop::{self, Bridge, HostState, Target};
 use crate::mode::{Event, Mode};
 
 /// `ccGame.status` on the board.
@@ -219,7 +219,7 @@ impl Mode for TopPageMode {
     }
 
     fn archive(&self) -> Option<Arc<Archive>> {
-        self.st.stream.as_ref().map(crate::stream::StreamPlayer::archive)
+        self.st.stream.as_ref().map(crate::host::stream::StreamPlayer::archive)
     }
 
     fn title(&self) -> String {
@@ -261,7 +261,7 @@ mod tests {
         }
         let mut disc = Iso::open(&iso).unwrap();
         let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-        let start = crate::start::build(&iso, 14).unwrap();
+        let start = crate::mode::start::build(&iso, 14).unwrap();
         let mut mode = TopPageMode::enter(&iso, archive, start.state, Some(start.vm)).unwrap();
         let areas = mode.st.announcements.clone().expect("the story areas");
         let mut pad = Pad::default();

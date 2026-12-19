@@ -1,7 +1,7 @@
 //! Mode 6, `ccSetupGameCtrl` for every scene: a Root Town (area 0), a field
 //! (1), a dungeon (2), a story map, with the menus and HUD (`piney-fieldui`)
 //! over `piney_world::world`. A frame runs the event task (`ccThEvent`,
-//! [`crate::ev_host`]), `ccThGameCtrl`, `ccThMenu`, then the area's tasks.
+//! [`crate::host::ev_host`]), `ccThGameCtrl`, `ccThMenu`, then the area's tasks.
 //! The event task arrives asleep in the scene that asked for this one and
 //! ends it before `ccStartThEvent`; then the passes at 0 and 2,
 //! `rebootSpcManager`, and `ccEnableThEvent(4)` at F0 (docs/engine/field-game.md).
@@ -29,21 +29,21 @@ use piney_world::world::cast::Ask;
 use piney_world::world::{Request, World};
 use piney_world::{Phase, Request as GameRequest};
 
-use crate::ev_host::{self, EvHost, EvStream, HostWorld};
-use crate::field_host::{FieldState, MENU_LAYER, STATUS_WORLD};
+use crate::host::ev_host::{self, EvHost, EvStream, HostWorld};
+use crate::host::field_host::{FieldState, MENU_LAYER, STATUS_WORLD};
+use crate::mode::world::Setup;
 use crate::mode::{Event, Mode, SceneTo};
-use crate::world::Setup;
 
 mod ride;
 
 /// The world as a state holds it, with its effects beside it: [`World`]
-/// leaves its `FieldFx` out (they are this crate's [`crate::fx::AreaFx`]),
+/// leaves its `FieldFx` out (they are this crate's [`crate::host::fx::AreaFx`]),
 /// and a load gives them back to it.
 mod with_fx {
     use piney_world::world::World;
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-    use crate::fx::AreaFx;
+    use crate::host::fx::AreaFx;
 
     pub fn serialize<S: Serializer>(w: &World, s: S) -> Result<S::Ok, S::Error> {
         (w, w.fx().as_any().downcast_ref::<AreaFx>()).serialize(s)
@@ -102,7 +102,7 @@ pub struct AreaMode {
     world_hidden: bool,
     /// Data Drain's movie (`ccThExecuteStream`, [`piney_fieldui::Request::DrainMovie`]),
     /// a step a frame over the area until it ends.
-    drain_movie: Option<crate::stream::StreamPlayer>,
+    drain_movie: Option<crate::host::stream::StreamPlayer>,
     /// Its `ccThDrainEnemy`, drawn into it.
     drain_enemy: Option<piney_world::chara::foe::DrainEnemy>,
     /// The members' item uses being played ([`MemberItem`]).
@@ -119,7 +119,7 @@ pub struct AreaMode {
     dummy_target: Option<usize>,
     str_party: Option<piney_world::chara::foe::StrParty>,
     /// The game over past `ccThGameCtrl`'s signal (`ccThGameOver`).
-    game_over: Option<crate::gameover::GameOverTask>,
+    game_over: Option<crate::mode::gameover::GameOverTask>,
     /// The riding Grunty's sequence (`ride.rs`).
     ride: ride::RideSeq,
     /// A Fairy's Orb's `WORLD_MAN::ShowMap` still to finish: called once a
@@ -290,7 +290,7 @@ impl AreaMode {
         let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
         let volume = disc.volume().map_err(|e| e.to_string())?;
         let mut ui = FieldUi::new(&mut disc, archive).map_err(|e| format!("the field's menus: {e}"))?;
-        crate::world::repair_buttons(world.state_mut());
+        crate::mode::world::repair_buttons(world.state_mut());
         // The menu faces (ccCheckMenuFaceNameParty, gcmn 0x0056a930): party
         // slot 0 Kite with the bracelet's colours or without, then the
         // members the party brought.
@@ -305,15 +305,15 @@ impl AreaMode {
         // Area Information (menu 87): the words WORLD_MAN holds.
         ui.set_area_words(world.world_man().words, scene.server, world.state());
         let stories = if vm.is_some() {
-            crate::story::from_tables(piney_data::area::AreaTables::of(volume))
+            crate::host::story::from_tables(piney_data::area::AreaTables::of(volume))
         } else {
             Default::default()
         };
         let mut st = FieldState::new(&world.state().save, stories);
-        st.game = crate::field_host::game_of(&scene);
-        st.announcements = crate::desktop::announcements(iso);
+        st.game = crate::host::field_host::game_of(&scene);
+        st.announcements = crate::mode::desktop::announcements(iso);
         // ccThEffect's and ccThParticle's set-up.
-        match crate::fx::AreaFx::new(archive, volume) {
+        match crate::host::fx::AreaFx::new(archive, volume) {
             Ok(fx) => world.set_fx(Box::new(fx)),
             Err(e) => tracing::warn!("the area's effects: {e}"),
         }
@@ -377,7 +377,7 @@ impl AreaMode {
     }
 
     /// The area the scripts sent the player to, once they did.
-    pub fn scene_change(&self) -> Option<&crate::field_host::SceneChange> {
+    pub fn scene_change(&self) -> Option<&crate::host::field_host::SceneChange> {
         self.st.change.as_ref()
     }
 
@@ -479,7 +479,7 @@ impl AreaMode {
 
     /// `scFadeDef`, the fader the bosses' flashes and the events use.
     #[cfg(test)]
-    pub(crate) fn fade_def(&self) -> &crate::field_host::ScFade {
+    pub(crate) fn fade_def(&self) -> &crate::host::field_host::ScFade {
         &self.st.fade_def
     }
 
@@ -517,11 +517,19 @@ impl AreaMode {
     /// the field's files take to read.
     fn gate_stream(&mut self, pad: &Pad) {
         if let Some(g) = self.world.take_gate_stream() {
-            let game = piney_audio::stream::StreamGame { status: crate::field_host::STATUS_WORLD, field: g.field };
+            let game =
+                piney_audio::stream::StreamGame { status: crate::host::field_host::STATUS_WORLD, field: g.field };
             let iso = self.stream.iso.clone().unwrap_or_default();
             let state = self.world.state_mut();
-            match crate::stream::StreamPlayer::gate_hack(&iso, g.town, g.field, g.crisis, state, game, &mut self.events)
-            {
+            match crate::host::stream::StreamPlayer::gate_hack(
+                &iso,
+                g.town,
+                g.field,
+                g.crisis,
+                state,
+                game,
+                &mut self.events,
+            ) {
                 Ok(p) => {
                     self.st.log(format!("gate hack stream {} {}", g.town, g.field));
                     self.stream.player = Some(p);
@@ -624,7 +632,7 @@ impl AreaMode {
     /// The scene a stream playing here plays (or is about to), for tests.
     #[cfg(test)]
     pub fn stream_scene(&self) -> Option<String> {
-        self.stream.player.as_ref().and_then(crate::stream::StreamPlayer::entry_name)
+        self.stream.player.as_ref().and_then(crate::host::stream::StreamPlayer::entry_name)
     }
 
     /// What Quarantine's field staff roll (`STFROLL_VOL4`) asked this
@@ -1208,12 +1216,12 @@ impl AreaMode {
     fn start_movie(&mut self, num: i32) {
         self.str_party = None;
         let started = match (usize::try_from(num), self.stream.data.as_deref()) {
-            (Ok(n), Some(data)) => crate::stream::StreamPlayer::drain(
+            (Ok(n), Some(data)) => crate::host::stream::StreamPlayer::drain(
                 self.stream.iso.as_deref().unwrap_or(Path::new("")),
                 data,
                 n,
                 self.world.state_mut(),
-                crate::stream::FileList::Field,
+                crate::host::stream::FileList::Field,
                 &mut self.events,
             ),
             _ => Err(format!("stream {num}: no DATA.BIN")),
@@ -1787,7 +1795,7 @@ impl AreaMode {
         let started = match (self.stream.iso.clone(), self.stream.data.clone()) {
             (Some(iso), Some(data)) => usize::try_from(num).map_err(|_| format!("stream {num}")).and_then(|n| {
                 let state = self.world.state_mut();
-                crate::stream::StreamPlayer::cover(&iso, &data, n, state, self.cover_palette, &mut self.events)
+                crate::host::stream::StreamPlayer::cover(&iso, &data, n, state, self.cover_palette, &mut self.events)
             }),
             _ => Err("no disc for the book's stream".into()),
         };
@@ -1842,7 +1850,7 @@ impl Mode for AreaMode {
         // (ccEventStream): the area's tasks go on, its frame is what shows.
         let stream_frame = self.stream.frame.take();
         let mut ctx = Ctx::new(View::default());
-        self.world.set_menu_view(crate::world::menu_view(&self.ui));
+        self.world.set_menu_view(crate::mode::world::menu_view(&self.ui));
         self.world.set_menu_type(self.ui.menu_type());
         // scFadeDef as the boss's task finds it.
         let fades =
@@ -1883,7 +1891,7 @@ impl Mode for AreaMode {
             self.st.pause_write = Some(true);
             self.ui.message_close();
             self.ui.ctrl.forbid = 1;
-            self.game_over = Some(crate::gameover::GameOverTask::new(self.stream.data.clone()));
+            self.game_over = Some(crate::mode::gameover::GameOverTask::new(self.stream.data.clone()));
         }
         for t in self.world.take_talk() {
             self.talk(t);
@@ -2085,8 +2093,8 @@ impl Mode for AreaMode {
         // The noise's view squeezes only the layers sharing sysLayer's.
         let mut frame = match over.as_ref().and_then(|s| s.view) {
             Some(v) => ctx.finish_with(|pri, older, c| {
-                if crate::gameover::through_sys_view(pri, older) {
-                    crate::gameover::squeeze(c, &v);
+                if crate::mode::gameover::through_sys_view(pri, older) {
+                    crate::mode::gameover::squeeze(c, &v);
                 }
             }),
             None => ctx.finish(),
@@ -2161,7 +2169,7 @@ impl Mode for AreaMode {
                         field_model,
                         field_type: wm.field_type as u8,
                         bg: wm.weather as u8,
-                        piros: self.world.party().contains(&crate::piros::PIROS),
+                        piros: self.world.party().contains(&crate::host::piros::PIROS),
                         dungeon_type: wm.dungeon_type[scene.dungeon.clamp(0, 2) as usize],
                         special_room: self.world.special_room(),
                         area_prev: scene.area_prev,
@@ -2214,7 +2222,7 @@ impl Mode for AreaMode {
     /// A stream's own files while the scripts play one, a menu's movie or
     /// a Ryu Book's cover.
     fn archive(&self) -> Option<Arc<Archive>> {
-        self.stream.player.as_ref().or(self.drain_movie.as_ref()).map(crate::stream::StreamPlayer::archive)
+        self.stream.player.as_ref().or(self.drain_movie.as_ref()).map(crate::host::stream::StreamPlayer::archive)
     }
 
     fn hook(&mut self, name: &str) -> bool {
@@ -2319,7 +2327,7 @@ impl HostWorld for World {
 
     /// `ccGame` as the area's scene holds it, `cntStop` the scripts'.
     fn game(&self, st: &FieldState) -> piney_event::host::Game {
-        let mut g = crate::field_host::game_of(&self.scene()).view();
+        let mut g = crate::host::field_host::game_of(&self.scene()).view();
         g.cnt_stop = st.game.cnt_stop;
         g
     }
@@ -2338,12 +2346,12 @@ impl HostWorld for World {
     /// by `ccGame`, the file list the area's set-up loaded
     /// (`ccSetFileListTown` for area 0, main 0x00169690; `Field` and
     /// `Dungeon`'s the same, 0x001697a0, 0x001698b0).
-    fn stream_game(&self, _st: &FieldState) -> (piney_audio::stream::StreamGame, crate::stream::FileList) {
+    fn stream_game(&self, _st: &FieldState) -> (piney_audio::stream::StreamGame, crate::host::stream::FileList) {
         let scene = self.scene();
         let game = piney_audio::stream::StreamGame { status: STATUS_WORLD, field: scene.field };
         let list = match scene.area {
-            piney_world::area::kind::TOWN => crate::stream::FileList::Town,
-            _ => crate::stream::FileList::Field,
+            piney_world::area::kind::TOWN => crate::host::stream::FileList::Town,
+            _ => crate::host::stream::FileList::Field,
         };
         (game, list)
     }

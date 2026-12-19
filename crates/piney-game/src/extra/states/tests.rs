@@ -329,12 +329,12 @@ pub(crate) const STREAMED: Change = (
     Seen::Sound,
 );
 
-/// A story start's session ([`crate::start::session`]): event `n`'s.
+/// A story start's session ([`crate::mode::start::session`]): event `n`'s.
 /// What makes a moment's run, from the disc and its archive.
 pub(crate) type Make<'a> = &'a dyn Fn(&Path, &Arc<Archive>) -> Box<dyn Mode>;
 
 pub(crate) fn story(iso: PathBuf, archive: Arc<Archive>, n: i32) -> Box<dyn Mode> {
-    Box::new(crate::start::session(iso, archive, None, n).unwrap())
+    Box::new(crate::mode::start::session(iso, archive, None, n).unwrap())
 }
 
 /// A moment: the run `make` makes, `n` frames into it, then `m` more,
@@ -650,7 +650,7 @@ fn no_hold_button_acts_alone() {
     let cleared = Settings::read("state_button = \"none\"\n");
     let c = Config::of(&cleared);
     assert_eq!((c.hold, c.buttons, c.taken()), (None, [None; 4], Buttons::NONE));
-    assert_eq!(crate::rewind::Config::of(&cleared).button, None, "the rewind's L2 is the game's too");
+    assert_eq!(crate::extra::rewind::Config::of(&cleared).button, None, "the rewind's L2 is the game's too");
     for k in crate::settings::ALONE {
         assert_eq!(k.setting().show(cleared.get(k)), "Not set", "{k:?}");
         assert!(cleared.takes_from_game(k) == cleared.get(k).as_bool());
@@ -667,7 +667,7 @@ fn no_hold_button_acts_alone() {
     s.set(Key::RewindButton, crate::settings::console_value(Key::RewindButton.setting(), "2").unwrap());
     let mut c = Controls::new(Config::of(&s));
     assert_eq!(c.config.taken(), Buttons::R3 | Buttons::L3);
-    let rewind = crate::rewind::Config::of(&s);
+    let rewind = crate::extra::rewind::Config::of(&s);
     assert_eq!((rewind.button, rewind.taken(None)), (Some(PadButton::R2), Buttons::R2));
     let pad = |b: Buttons| Raw { buttons: b, lx: 30, ..Raw::default() };
     let mut see = |b: Buttons| {
@@ -694,17 +694,20 @@ fn old_settings_load_the_same() {
     let b = Some;
     assert_eq!(defaults.hold, b(PadButton::L3));
     assert_eq!(defaults.buttons, [b(PadButton::R1), b(PadButton::L1), b(PadButton::Left), b(PadButton::Right)]);
-    assert_eq!(crate::rewind::Config::of(&Settings::default()).button, b(PadButton::L2));
+    assert_eq!(crate::extra::rewind::Config::of(&Settings::default()).button, b(PadButton::L2));
     let old = Settings::read("state_button = 512\nrewind_button = 1\nfast_forward_button = 1024\n");
     assert_eq!(Config::of(&old), defaults);
-    assert_eq!(crate::rewind::Config::of(&old), crate::rewind::Config::of(&Settings::default()));
-    assert_eq!(crate::fast::Config::of(&old), crate::fast::Config::of(&Settings::default()));
+    assert_eq!(crate::extra::rewind::Config::of(&old), crate::extra::rewind::Config::of(&Settings::default()));
+    assert_eq!(crate::extra::fast::Config::of(&old), crate::extra::fast::Config::of(&Settings::default()));
     let r3 = Settings::read("state_button = 1024\nrewind_button = 2\n");
-    assert_eq!((Config::of(&r3).hold, crate::rewind::Config::of(&r3).button), (b(PadButton::R3), b(PadButton::R2)));
+    assert_eq!(
+        (Config::of(&r3).hold, crate::extra::rewind::Config::of(&r3).button),
+        (b(PadButton::R3), b(PadButton::R2))
+    );
     for text in ["state_button = 0\n", "state_button = 0\nrewind_button = 2\n", "rewind_button = 1\nstate_button = 0\n"]
     {
         let s = Settings::read(text);
-        let (c, rewind) = (Config::of(&s), crate::rewind::Config::of(&s));
+        let (c, rewind) = (Config::of(&s), crate::extra::rewind::Config::of(&s));
         assert_eq!((c.hold, c.buttons, c.taken()), (None, [None; 4], Buttons::NONE), "{text}");
         assert_eq!((rewind.button, rewind.taken(None)), (None, Buttons::NONE), "{text}");
     }
@@ -715,7 +718,11 @@ fn old_settings_load_the_same() {
     let line = |k: Key| format!("{} = {}\n", k.setting().name, k.setting().write(s.get(k)));
     let text = line(Key::StateButton) + &line(Key::RewindButton);
     assert!(text.contains("state_button = \"none\"") && text.contains("rewind_button = \"l2\""), "{text}");
-    assert_eq!(crate::rewind::Config::of(&Settings::read(&text)).button, b(PadButton::L2), "given by name: alone");
+    assert_eq!(
+        crate::extra::rewind::Config::of(&Settings::read(&text)).button,
+        b(PadButton::L2),
+        "given by name: alone"
+    );
 }
 
 /// Rebound pad controls as the window reads them record a pad log that
@@ -726,7 +733,7 @@ fn old_settings_load_the_same() {
 /// load at frame 400 with the pads from 150 on plays frames 150 on again.
 #[test]
 fn rebound_controls_replay() {
-    use crate::padlog::{self, Record, Step};
+    use crate::extra::padlog::{self, Record, Step};
     let Some((iso, archive)) = disc() else { return };
     let dir = state_dir().join(format!("rebound-{}", std::process::id()));
     let held = "state_button = \"select\"\nsave_state_button = \"triangle\"\nload_state_button = \"square\"\n";

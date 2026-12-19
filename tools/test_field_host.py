@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""piney-game's field host (crates/piney-game/src/field_host.rs) against the
+"""piney-game's field host (crates/piney-game/src/host/field_host.rs) against the
 game's own code run in tools/eemu.py:
 
 - ccScFade (fade.cpp), the fader the event scripts' `fade` and `fade_more`

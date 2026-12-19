@@ -19,7 +19,7 @@ generation is on [Field generation](field.md) and the dungeon's on
 [Dungeon generation](dungeon.md).
 
 `crates/piney-world` (`area`, `field_area`, `field_world`, `dungeon_area`)
-and `crates/piney-game` (`area.rs`, the session) are the port;
+and `crates/piney-game` (`mode/area.rs`, the session) are the port;
 `tools/test_field_rt.py` and `tools/test_area_rs.py` check it against the
 game's own code in `tools/eemu.py` (see [Checks](#checks)).
 

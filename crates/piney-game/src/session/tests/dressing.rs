@@ -41,7 +41,7 @@ pub(super) fn lake_areas(server: i32, types: &[u8]) -> Vec<[i32; 3]> {
 fn areas_where(server: i32, types: &[u8], lake: bool) -> Vec<[i32; 3]> {
     let iso = crate::check_image("infection");
     let Ok(mut disc) = Iso::open(&iso) else { return Vec::new() };
-    let t = crate::area::area_tables(&mut disc).unwrap();
+    let t = crate::mode::area::area_tables(&mut disc).unwrap();
     let words = |slot: usize| t.words.iter().filter(|w| w.slot == slot).map(|w| w.id).collect::<Vec<_>>();
     let (a, b, c) = (words(0), words(1), words(2));
     let mut found: BTreeMap<u8, [i32; 3]> = BTreeMap::new();
@@ -73,7 +73,7 @@ pub(super) fn in_random_dungeon(town: i32, words: [i32; 3]) -> Option<Session> {
         return None;
     }
     let mut disc = Iso::open(&iso).unwrap();
-    let tables = crate::area::area_tables(&mut disc).unwrap();
+    let tables = crate::mode::area::area_tables(&mut disc).unwrap();
     story_session_with(25, |start| {
         let save = &mut start.state.save;
         save.set_u8(offset::LAST_TOWN, town as u8);
@@ -84,7 +84,7 @@ pub(super) fn in_random_dungeon(town: i32, words: [i32; 3]) -> Option<Session> {
         start.at = crate::session::Resume::World(Box::new(crate::session::InWorld {
             scene,
             world_man: Some(wm),
-            spcs: Some(crate::start::party(25)),
+            spcs: Some(crate::mode::start::party(25)),
         }));
     })
 }
@@ -303,7 +303,7 @@ fn dressed_room_shots() {
 fn night_lake(server: i32) -> Option<[i32; 3]> {
     let iso = crate::check_image("infection");
     let mut disc = Iso::open(&iso).ok()?;
-    let t = crate::area::area_tables(&mut disc).unwrap();
+    let t = crate::mode::area::area_tables(&mut disc).unwrap();
     let words = |slot: usize| t.words.iter().filter(|w| w.slot == slot).map(|w| w.id).collect::<Vec<_>>();
     let (a, b, c) = (words(0), words(1), words(2));
     for &z in &c {
@@ -511,7 +511,7 @@ fn many_dungeons_walk() {
     let n: usize = std::env::var("PINEY_DUNGEONS").ok().and_then(|v| v.parse().ok()).unwrap_or(16);
     let iso = crate::check_image("infection");
     let Ok(mut disc) = Iso::open(&iso) else { return };
-    let t = crate::area::area_tables(&mut disc).unwrap();
+    let t = crate::mode::area::area_tables(&mut disc).unwrap();
     let words = |slot: usize| t.words.iter().filter(|w| w.slot == slot).map(|w| w.id).collect::<Vec<_>>();
     let (a, b, c) = (words(0), words(1), words(2));
     let mut all = Vec::new();

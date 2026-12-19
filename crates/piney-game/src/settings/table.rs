@@ -407,8 +407,8 @@ const OFF: Value = Bool(false);
 const WINDOW: Kind = Int { min: 320, max: 16384, step: 1, show: Show::Plain };
 const ENGLISH_JAPANESE: &[(&str, Value)] =
     &[("en", I(1)), ("english", I(1)), ("jp", I(0)), ("ja", I(0)), ("japanese", I(0))];
-/// `--dvd` alone: `crate::dvd::DEFAULT_SPEED`.
-const DVD: Value = Value::Float(crate::dvd::DEFAULT_SPEED);
+/// `--dvd` alone: `crate::extra::dvd::DEFAULT_SPEED`.
+const DVD: Value = Value::Float(crate::extra::dvd::DEFAULT_SPEED);
 
 /// A key binding's row: the keyboard key for one of the pad's buttons or
 /// stick directions ([`keys::KEYS`]), its default piney-controls'.
@@ -677,7 +677,7 @@ pub const TABLE: [Setting; 74] = [
         "Moving the mouse forward tilts the camera the other way.",
     ),
     // Not the game's: the port runs more of its frames for each one shown
-    // (`crate::fast`).
+    // (`crate::extra::fast`).
     Setting::new(
         Key::FastForwardMode,
         "fast_forward_mode",
@@ -715,7 +715,7 @@ pub const TABLE: [Setting; 74] = [
         "Fast-forward button",
         "The gamepad button for fast-forward. The game does not get the one chosen; it never reads L3 or R3 (the sticks pressed in).",
     ),
-    // Not the game's: save states (`crate::states`), kept for the run.
+    // Not the game's: save states (`crate::extra::states`), kept for the run.
     Setting::new(
         Key::SaveStateKey,
         "save_state_key",
@@ -791,7 +791,7 @@ pub const TABLE: [Setting; 74] = [
         "Next state slot button",
         "With the hold button held (or alone, with no hold button), chooses the slot after.",
     ),
-    // Not the game's: rewind (`crate::rewind`), states kept as play goes on.
+    // Not the game's: rewind (`crate::extra::rewind`), states kept as play goes on.
     Setting::new(
         Key::Rewind,
         "rewind",
@@ -884,7 +884,7 @@ pub const TABLE: [Setting; 74] = [
         "The map in a town's corner. The map button switches it in the game.",
     )
     .saved(offset::MAP_MODE, Width::Byte),
-    // Not the game's: issue #81, `crate::dvd`.
+    // Not the game's: issue #81, `crate::extra::dvd`.
     Setting::new(
         Key::DiscSpeed,
         "disc_speed",

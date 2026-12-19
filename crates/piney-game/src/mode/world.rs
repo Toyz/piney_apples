@@ -3,7 +3,7 @@
 //! `ccSetupGameCtrl` is with the event task ([`Setup`]; the passes 0, 2, then
 //! 4 at F0 are in docs/engine/event-vm.md) and what `ccThGameCtrl` reads of
 //! `ccMenu`. Mode 6 itself, a Root Town as a field or a dungeon, is
-//! [`crate::area::AreaMode`].
+//! [`crate::mode::area::AreaMode`].
 
 use piney_data::iso::Iso;
 use piney_desktop::SaveState;
@@ -26,7 +26,7 @@ pub enum Setup {
     /// Play: one event frame per game frame.
     Play,
     /// A change of scene asked (`ChangeRequest(6, 7)`,
-    /// [`crate::area::AreaMode`]'s `change_request`): the task idles until
+    /// [`crate::mode::area::AreaMode`]'s `change_request`): the task idles until
     /// the next scene's set-up, the area not followed there.
     Left,
 }
@@ -45,7 +45,7 @@ impl Setup {
 const PASS_FRAMES: u32 = 10_000;
 
 /// A player's New Game as the boot and the title make it: `ccSaveData::Init`,
-/// `ccThMother`'s `ccStartEvent(volumeNum, 0)` ([`crate::desktop::boot`]:
+/// `ccThMother`'s `ccStartEvent(volumeNum, 0)` ([`crate::mode::desktop::boot`]:
 /// a later volume's earlier events brought forward, event 11's bracelet
 /// among them), the title's `NewGame(1)` and `NewGame(0)`
 /// (`piney_fieldui::newgame::new_game_on`) and the rules' new game (Helba's
@@ -60,7 +60,7 @@ pub fn new_game_ruled(disc: &mut Iso, rules: &piney_rules::Config) -> Result<(Sa
     let text = piney_desktop::InitText::from_disc(disc).map_err(|e| format!("ccSaveData::Init: {e}"))?;
     let mut state = SaveState::fresh_with(&text);
     state.rules.configure(rules);
-    let vm = crate::desktop::boot(disc, &mut state)?;
+    let vm = crate::mode::desktop::boot(disc, &mut state)?;
     piney_fieldui::newgame::new_game_on(&mut state, disc, false)?;
     let volume = disc.volume().map_err(|e| e.to_string())?;
     let started = piney_rules::Hook::GameStarted(piney_rules::hook::GameStarted { carried: false });
@@ -214,7 +214,7 @@ mod tests {
     use piney_world::World;
 
     use super::*;
-    use crate::area::AreaMode;
+    use crate::mode::area::AreaMode;
     use crate::mode::{Event, Mode};
 
     /// `ccSetupNewGame` and `ccSetupGameCtrl` in the town the save logs in

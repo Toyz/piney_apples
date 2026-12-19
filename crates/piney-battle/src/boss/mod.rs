@@ -354,7 +354,7 @@ pub enum EffKind {
     RockTower { n: i32 },
     /// `ccBossEffFinalPhotonFlashCreate(pos)` (OUT gcmn, Gorre's
     /// `OnThinkKerse`): a finishing flash at the target. No picture yet
-    /// (crates/piney-game/src/fx.rs); its life (72 frames) is measured.
+    /// (crates/piney-game/src/host/fx.rs); its life (72 frames) is measured.
     FinalPhotonFlash,
     /// `ccBossEffThunderboltCreate(pos, time, range, num, dat)` (OUT gcmn
     /// 0x00489540): `num` bolts of Kyvia's ([`kyvia::thunder::Bolt`]).

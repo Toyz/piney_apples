@@ -24,7 +24,7 @@ pub const FORMAT: u32 = 1;
 /// The port as a state names it: its version and the commit it was built
 /// from, which fix how the game's state is laid out.
 pub fn port() -> String {
-    format!("{}+{}", env!("CARGO_PKG_VERSION"), crate::launcher::BUILD)
+    format!("{}+{}", env!("CARGO_PKG_VERSION"), crate::mode::launcher::BUILD)
 }
 
 /// A build's data, hashed ([`identity`]).

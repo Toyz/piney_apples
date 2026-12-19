@@ -30,7 +30,7 @@ fn arrived() -> Option<Session> {
         start.play_ops(EVENT, 24, &[Op::StatusSet { index: 0, num: 1 }]);
         start.state.save.set_u8(offset::LAST_TOWN, 1);
         let scene = piney_world::area::Scene::first_log_in(start.vm.library().volume, &mut start.state.save);
-        let spcs = Some(crate::start::party_of(&[BLACK_ROSE]));
+        let spcs = Some(crate::mode::start::party_of(&[BLACK_ROSE]));
         start.at = Resume::World(Box::new(InWorld { scene, world_man: None, spcs }));
     })?;
     let playing = |s: &Session| matches!(&s.stage, Stage::Area(w) if w.in_town() && matches!(w.world().phase(), piney_world::Phase::Play(n) if n > 30));

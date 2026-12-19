@@ -74,7 +74,7 @@ fn in_area_33(point: i32) -> Option<Session> {
             let save = &mut start.state.save;
             let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), save);
             scene.change_scene(2, 1, 33, 1, room.0, room.1, save);
-            let wm = crate::area::story_world_man(&mut Iso::open(&iso).unwrap(), 33, false).ok();
+            let wm = crate::mode::area::story_world_man(&mut Iso::open(&iso).unwrap(), 33, false).ok();
             start.at = Resume::World(Box::new(InWorld { scene, world_man: wm, spcs: None }));
         })?;
         let playing = |s: &Session| matches!(&s.stage, Stage::Area(w) if !w.in_town() && matches!(w.world().phase(), piney_world::Phase::Play(n) if n > 2));

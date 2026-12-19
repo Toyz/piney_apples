@@ -8,7 +8,7 @@ worklog: 649, 650, 651, 654
 
 # Save states, the whole running game kept and put back
 
-Not the game's: `crates/piney-game/src/states.rs`. A save state is the
+Not the game's: `crates/piney-game/src/extra/states.rs`. A save state is the
 whole running game between two frames. Loading one makes the next frame
 the one that followed it, so play goes on frame for frame as it would
 have. Taking one changes nothing the game can see; play with no state

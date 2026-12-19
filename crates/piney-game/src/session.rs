@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::movie::{Played, Playing};
+use crate::host::movie::{Played, Playing};
 use piney_data::archive::Archive;
 use piney_data::save::{SaveData, offset};
 use piney_demo::{Config, Demo, Request};
@@ -20,11 +20,11 @@ use piney_input::Pad;
 use piney_world::carry::Carry;
 use piney_world::{Arrival, World};
 
-use crate::area::AreaMode;
-use crate::desktop::{self, DesktopMode};
+use crate::host::stream::StreamPlayer;
+use crate::mode::area::AreaMode;
+use crate::mode::desktop::{self, DesktopMode};
+use crate::mode::toppage::TopPageMode;
 use crate::mode::{Event, Mode, SceneTo};
-use crate::stream::StreamPlayer;
-use crate::toppage::TopPageMode;
 use piney_data::store::Table;
 
 /// `ccGame::ChangeRequest` numbers.
@@ -100,11 +100,11 @@ pub struct Session {
     /// `ccLoadDisp`, put up as a scene's set-up loads its files, whether
     /// the set-up has reached that load (its event passes made) and whether
     /// the scene has started (`ccSnd.gameStart`).
-    load_disp: Option<crate::loaddisp::LoadDisp>,
+    load_disp: Option<crate::host::loaddisp::LoadDisp>,
     at_load: bool,
     load_started: bool,
     /// `--dvd`'s disc timing, when on ...
-    dvd: Option<crate::dvd::Dvd>,
+    dvd: Option<crate::extra::dvd::Dvd>,
     /// ... the vertical blanks the new scene waits for the files it reads
     /// anew (the carry's resident files hold the last set-up's), under the
     /// loading display (each frame takes its `frameRate`).
@@ -269,7 +269,7 @@ impl Session {
             load_disp: None,
             at_load: false,
             load_started: false,
-            dvd: crate::dvd::get(),
+            dvd: crate::extra::dvd::get(),
             hold: 0,
             god: false,
             codex: None,
@@ -414,7 +414,7 @@ impl Session {
     }
 
     /// A game resumed on `state` with the event task `vm` (the story's start
-    /// points, `crate::start`): the desktop, the board or The World, the
+    /// points, `crate::mode::start`): the desktop, the board or The World, the
     /// desktop counted as run since power-on.
     pub fn resume(
         iso: PathBuf,
@@ -514,10 +514,10 @@ impl Session {
     }
 
     /// `ccFileListLoad`'s `ccLoadDispInit` for the scene being set up
-    /// ([`crate::loaddisp::kind`]): the gate hack's stream (`setupMode`)
+    /// ([`crate::host::loaddisp::kind`]): the gate hack's stream (`setupMode`)
     /// plays instead of any card.
     fn put_up_load_disp(&mut self) {
-        use crate::loaddisp::{LoadDisp, kind};
+        use crate::host::loaddisp::{LoadDisp, kind};
         let no_field = self.carry.world_man.no_field();
         (self.at_load, self.load_started) = (false, false);
         self.load_disp = kind(&self.carry.scene, no_field, self.carry.setup_mode).map(|k| {
@@ -550,9 +550,9 @@ impl Session {
         match self.pending.take() {
             Some(SceneTo::Words(words)) => {
                 let server = self.carry.scene.server;
-                match crate::area::set_generate_code(&self.iso, words, server, &state.save) {
+                match crate::mode::area::set_generate_code(&self.iso, words, server, &state.save) {
                     Ok((wm, go)) => {
-                        crate::area::sim_field_rand(&self.iso, Some(words), 0, server, &mut state);
+                        crate::mode::area::sim_field_rand(&self.iso, Some(words), 0, server, &mut state);
                         self.carry.world_man = wm.keeping_own(&self.carry.world_man);
                         self.carry.scene.go(go, &mut state.save);
                     }
@@ -596,16 +596,16 @@ impl Session {
 
     /// The scripts' `area n` and `scene` (`c`) applied to the session's
     /// `WORLD_MAN` and scene.
-    fn story_scene(&mut self, c: &crate::field_host::SceneChange, state: &mut SaveState) {
+    fn story_scene(&mut self, c: &crate::host::field_host::SceneChange, state: &mut SaveState) {
         // Instruction 118 `area n` (ccEvAreaCodeAdd): a story area past 13
         // is SimGenerateCode of its words on this server. Its `scene`
         // follows in the same frame and puts every task to sleep, so no
         // draw comes between.
         if let Some((n, _)) = c.area {
             let server = self.carry.scene.server;
-            crate::area::sim_field_rand(&self.iso, None, i32::from(n), server, state);
+            crate::mode::area::sim_field_rand(&self.iso, None, i32::from(n), server, state);
             let save = &mut state.save;
-            match crate::area::ev_area_world_man(&self.iso, i32::from(n), server, save) {
+            match crate::mode::area::ev_area_world_man(&self.iso, i32::from(n), server, save) {
                 // SimGenerateCode frees nothing: the scene's set-up runs
                 // Quit.
                 Ok(Some(wm)) => self.carry.world_man = wm.keeping_own(&self.carry.world_man),
@@ -613,15 +613,17 @@ impl Session {
                 // WORLD_MAN takes the number (its fixed story map, model
                 // and flags). For 1-13 WORLD_MAN::Quit runs first on the
                 // scene as it is, unless in a town (INF main 0x001b0500).
-                Ok(None) => match crate::area::ev_area_number(&self.iso, i32::from(n), &self.carry.world_man, save) {
-                    Ok(wm) => {
-                        if (1..=13).contains(&n) && self.carry.scene.area != piney_world::area::kind::TOWN {
-                            self.carry.quit_maps();
+                Ok(None) => {
+                    match crate::mode::area::ev_area_number(&self.iso, i32::from(n), &self.carry.world_man, save) {
+                        Ok(wm) => {
+                            if (1..=13).contains(&n) && self.carry.scene.area != piney_world::area::kind::TOWN {
+                                self.carry.quit_maps();
+                            }
+                            self.carry.world_man = wm;
                         }
-                        self.carry.world_man = wm;
+                        Err(e) => tracing::warn!("{e}"),
                     }
-                    Err(e) => tracing::warn!("{e}"),
-                },
+                }
                 Err(e) => tracing::warn!("{e}"),
             }
         }
@@ -686,7 +688,7 @@ impl Session {
         }
     }
 
-    /// A debug console line ([`crate::console`]).
+    /// A debug console line ([`crate::extra::console`]).
     fn console_line(&mut self, line: &str) -> String {
         use piney_event::ScriptSave;
         let w: Vec<&str> = line.split_whitespace().collect();
@@ -1308,7 +1310,7 @@ struct Left {
     state: SaveState,
     vm: Option<Vm>,
     /// The scripts' `scene` on the desktop, which The World follows.
-    scene: Option<crate::field_host::SceneChange>,
+    scene: Option<crate::host::field_host::SceneChange>,
     /// The title's `ccSaveSys`, for the desktop's Data screen.
     card_position: Option<(i32, i32)>,
 }
@@ -1583,7 +1585,7 @@ pub struct SessionState {
     pending: Option<SceneTo>,
     refused: Option<piney_data::area::Go>,
     shown: Option<Frame>,
-    load_disp: Option<crate::loaddisp::LoadDisp>,
+    load_disp: Option<crate::host::loaddisp::LoadDisp>,
     at_load: bool,
     load_started: bool,
     hold: u32,
@@ -1617,7 +1619,7 @@ pub struct SessionView<'a> {
     pending: &'a Option<SceneTo>,
     refused: Option<piney_data::area::Go>,
     shown: &'a Option<Frame>,
-    load_disp: &'a Option<crate::loaddisp::LoadDisp>,
+    load_disp: &'a Option<crate::host::loaddisp::LoadDisp>,
     at_load: bool,
     load_started: bool,
     hold: u32,
@@ -3331,7 +3333,7 @@ mod tests {
     /// The story areas the events marked on the town's server
     /// (`gate_mark`: `gateListMark[server]`) that its Word List
     /// (`gateOrderList[server]`) holds, by their row in the list.
-    fn marked_areas(w: &crate::area::AreaMode) -> Vec<(usize, i16)> {
+    fn marked_areas(w: &crate::mode::area::AreaMode) -> Vec<(usize, i16)> {
         use piney_fieldui::menus::gate::{GATE_LIST_MARK, GATE_ORDER_LIST};
         let save = &w.world().state().save;
         let server = w.server().clamp(0, 4) as usize;
@@ -3349,7 +3351,7 @@ mod tests {
 
     /// The row, in the gate's Towns list (`townMoveFlag`'s towns but this
     /// one), of a town on a server where the events marked a story area.
-    fn marked_town(w: &crate::area::AreaMode) -> Option<usize> {
+    fn marked_town(w: &crate::mode::area::AreaMode) -> Option<usize> {
         use piney_fieldui::menus::gate::{GATE_LIST_MARK, TOWN_MOVE_FLAG};
         let save = &w.world().state().save;
         let here = w.world().scene().town;
@@ -3640,7 +3642,7 @@ mod tests {
 
     /// The row of `town` in the gate's Towns list (`townMoveFlag`'s towns
     /// but this one).
-    fn town_row(w: &crate::area::AreaMode, town: i32) -> Option<usize> {
+    fn town_row(w: &crate::mode::area::AreaMode, town: i32) -> Option<usize> {
         use piney_fieldui::menus::gate::TOWN_MOVE_FLAG;
         let save = &w.world().state().save;
         let here = w.world().scene().town;
@@ -3654,7 +3656,7 @@ mod tests {
 
     /// The row of `area` in this server's Word List, or the town (by its
     /// row in the Towns list) on a server whose list has it.
-    fn area_way(w: &crate::area::AreaMode, area: i16) -> Option<GateGoal> {
+    fn area_way(w: &crate::mode::area::AreaMode, area: i16) -> Option<GateGoal> {
         use piney_fieldui::menus::gate::{GATE_ORDER_LIST, TOWN_MOVE_FLAG};
         let save = &w.world().state().save;
         let list = |server: usize| -> Vec<i16> {
@@ -3676,7 +3678,7 @@ mod tests {
     /// The member to call into the party: of those with an address who
     /// answer calls (`callable`'s bits) and are not in it, one who knows
     /// Rip Maen, else one with a recovery skill, else the first.
-    fn companion(w: &crate::area::AreaMode, party: &[i32], callable: u32) -> Option<i32> {
+    fn companion(w: &crate::mode::area::AreaMode, party: &[i32], callable: u32) -> Option<i32> {
         let state = w.world().state();
         let items = &w.ui().texts().items;
         let skills = |pc: i32| (0..20).map(move |k| piney_fieldui::items::save_skill(state, pc as usize, k));
@@ -3742,7 +3744,7 @@ mod tests {
     /// The Buy menu's stock row of `item` at merchant `code` of this town:
     /// its list by the merchant's type (`BuyMenu`: 0x100 the equipment's,
     /// 0x800 the magic's, else the items') on this server.
-    fn stock_row(w: &crate::area::AreaMode, code: i32, (cat, id): (i8, i16)) -> Option<usize> {
+    fn stock_row(w: &crate::mode::area::AreaMode, code: i32, (cat, id): (i8, i16)) -> Option<usize> {
         let world = w.world();
         let ty = town_cast(world).npcs().merchants().find(|m| m.core.code() == code)?.core.row.flags;
         let f = piney_data::tables::fieldui::of(world.volume());
@@ -3772,7 +3774,7 @@ mod tests {
 
     /// How many of `buy` Kite still wants (none past 99 carried), as many
     /// as his gold pays for.
-    fn short_of(w: &crate::area::AreaMode, buy: &Buy) -> i32 {
+    fn short_of(w: &crate::mode::area::AreaMode, buy: &Buy) -> i32 {
         let state = w.world().state();
         let (cat, id) = buy.item;
         let have: i32 = (0..piney_fieldui::items::ITEMS)
@@ -3786,7 +3788,7 @@ mod tests {
     }
 
     /// How many of `sell` Kite has over the `carry` he keeps.
-    fn over(w: &crate::area::AreaMode, sell: &Buy) -> i32 {
+    fn over(w: &crate::mode::area::AreaMode, sell: &Buy) -> i32 {
         let state = w.world().state();
         let have: i32 = (0..piney_fieldui::items::ITEMS)
             .map(|k| piney_fieldui::items::save_item(state, 0, k))
@@ -3798,7 +3800,7 @@ mod tests {
 
     /// A merchant of this town who buys (`VenderMenu`'s three: 0x100, 0x400,
     /// 0x800), when Kite has any of `sells` over what he keeps.
-    fn sell_at(w: &crate::area::AreaMode, sells: &[Buy]) -> Option<i32> {
+    fn sell_at(w: &crate::mode::area::AreaMode, sells: &[Buy]) -> Option<i32> {
         sells.iter().any(|b| over(w, b) > 0).then_some(())?;
         // The nearest of them to Kite.
         let world = w.world();
@@ -3819,7 +3821,7 @@ mod tests {
 
     /// The merchant of this town who sells the first of `buys` Kite is
     /// short of: its code.
-    fn shop_for(w: &crate::area::AreaMode, buys: &[Buy]) -> Option<i32> {
+    fn shop_for(w: &crate::mode::area::AreaMode, buys: &[Buy]) -> Option<i32> {
         let world = w.world();
         buys.iter().filter(|b| short_of(w, b) > 0).find_map(|b| {
             town_cast(world).npcs().merchants().map(|m| m.core.code()).find(|&c| stock_row(w, c, b.item).is_some())
@@ -3830,7 +3832,7 @@ mod tests {
     /// NPC to talk to, a mail or post unread (log out), another town, a
     /// member to call, an area's words, the marks. None with none.
     pub(super) fn gate_goal(
-        w: &crate::area::AreaMode,
+        w: &crate::mode::area::AreaMode,
         talked: &[piney_world::world::CharId],
         errands: &Errands,
     ) -> Option<GateGoal> {
@@ -3873,7 +3875,7 @@ mod tests {
             _ => None,
         });
         let others = only.is_some_and(|pc| party.iter().skip(1).any(|&m| m != -1 && m != pc));
-        let closing = crate::start::story(world.volume()).iter().any(|&n| {
+        let closing = crate::mode::start::story(world.volume()).iter().any(|&n| {
             let x = save.event_flag(n as usize);
             x & 1 << 63 != 0 && x & 1 << 62 == 0
         });
@@ -3995,7 +3997,7 @@ mod tests {
     /// Log Out (11) and OK. None with neither, or while a window waits
     /// (the rest of [`story_player`] then).
     fn gate_player(
-        w: &crate::area::AreaMode,
+        w: &crate::mode::area::AreaMode,
         f: u64,
         talked: &[piney_world::world::CharId],
         errands: &Errands,
@@ -4221,7 +4223,7 @@ mod tests {
     fn first_log_in(iso: PathBuf) -> Session {
         let mut disc = Iso::open(&iso).unwrap();
         let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-        let (mut state, vm) = crate::world::new_game_events(&mut disc).unwrap();
+        let (mut state, vm) = crate::mode::world::new_game_events(&mut disc).unwrap();
         let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
         Session::in_world(iso, archive, None, state, Some(vm), scene, None).unwrap()
     }
@@ -4408,7 +4410,7 @@ mod tests {
         }
         let mut disc = Iso::open(&iso).unwrap();
         let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-        let (mut state, vm) = crate::world::new_game_events(&mut disc).unwrap();
+        let (mut state, vm) = crate::mode::world::new_game_events(&mut disc).unwrap();
         let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
         let mut s = Session::in_world(iso, archive, None, state, Some(vm), scene, None).unwrap();
         let mut f = 0;
@@ -4528,7 +4530,7 @@ mod tests {
     /// and one with `rand()` a draw on does not.
     #[test]
     fn a_battle_restores() {
-        use crate::states::tests as st;
+        use crate::extra::states::tests as st;
         let Some((mut s, mut f)) = story_to_field(0) else { return };
         let mut log = Vec::new();
         story_until(&mut s, &mut f, "menu_ban false", 60, &mut log);
@@ -4542,8 +4544,12 @@ mod tests {
         assert!(fighting(&s), "no battle on: {}", Mode::title(&s));
         let iso = crate::check_image("infection");
         let mut run = st::Run::new(Box::new(s), None);
-        let fresh =
-            || st::Run::new(Box::new(crate::start::session(iso.clone(), st::archive_of(&iso), None, 3).unwrap()), None);
+        let fresh = || {
+            st::Run::new(
+                Box::new(crate::mode::start::session(iso.clone(), st::archive_of(&iso), None, 3).unwrap()),
+                None,
+            )
+        };
         st::round_trip("battle", &mut run, &st::walker, (30, 240), st::RAND, &st::Fresh { iso: &iso, make: &fresh });
     }
 
@@ -4555,14 +4561,14 @@ mod tests {
     /// held back 300 frames and let go plays on as a load of that point.
     #[test]
     fn a_battle_rewinds() {
-        use crate::rewind::tests as rt;
-        use crate::states::tests as st;
+        use crate::extra::rewind::tests as rt;
+        use crate::extra::states::tests as st;
         let Some((iso, archive)) = st::disc() else { return };
         let pads = pads_to_a_battle(&iso);
         let reached = pads.len() as u64;
         let audio = piney_audio::Audio::headless(&iso).unwrap();
         let mut run = st::Run::new(Box::new(first_log_in(iso.clone())), Some(audio));
-        let mut ring = crate::rewind::Ring::default();
+        let mut ring = crate::extra::rewind::Ring::default();
         let config = rt::defaults();
         let player = |f: u64| pads.get(f as usize).copied().unwrap_or_else(|| st::walker(f));
         let frames = (reached + 30, 240);
@@ -4611,12 +4617,12 @@ mod tests {
 
     /// What the ring costs the process from the first battle on: ten
     /// minutes of the walker's pads, the rewind on and off
-    /// ([`crate::rewind::tests::memory`]): `cargo test -p piney-game
+    /// ([`crate::extra::rewind::tests::memory`]): `cargo test -p piney-game
     /// battle_ring_memory -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn battle_ring_memory() {
-        use crate::states::tests as st;
+        use crate::extra::states::tests as st;
         let Some((iso, _)) = st::disc() else { return };
         let pads = pads_to_a_battle(&iso);
         let start = || {
@@ -4627,7 +4633,7 @@ mod tests {
             }
             run
         };
-        crate::rewind::tests::memory("battle", &start, &st::walker);
+        crate::extra::rewind::tests::memory("battle", &start, &st::walker);
     }
 
     /// Kite walked up to `near` of event 3's east portal (28600, 24600)
@@ -6507,7 +6513,7 @@ mod tests {
             .collect();
         let mut disc = Iso::open(&iso).unwrap();
         let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-        let (mut state, vm) = crate::world::new_game_events(&mut disc).unwrap();
+        let (mut state, vm) = crate::mode::world::new_game_events(&mut disc).unwrap();
         let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
         let mut s = Session::in_world(iso, archive.clone(), None, state, Some(vm), scene, None).unwrap();
         let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap();
@@ -7217,7 +7223,7 @@ mod tests {
             .collect();
         let mut disc = Iso::open(&iso).unwrap();
         let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-        let (mut state, vm) = crate::world::new_game_events(&mut disc).unwrap();
+        let (mut state, vm) = crate::mode::world::new_game_events(&mut disc).unwrap();
         let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
         let mut s = Session::in_world(iso, archive.clone(), None, state, Some(vm), scene, None).unwrap();
         let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap();
@@ -7304,7 +7310,7 @@ mod tests {
         let more = std::env::var("PINEY_MORE").ok().and_then(|v| v.parse().ok()).unwrap_or(60);
         let mut disc = Iso::open(&iso).unwrap();
         let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-        let (mut state, vm) = crate::world::new_game_events(&mut disc).unwrap();
+        let (mut state, vm) = crate::mode::world::new_game_events(&mut disc).unwrap();
         let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
         let mut s = Session::in_world(iso, archive, None, state, Some(vm), scene, None).unwrap();
         let mut f = 0;
@@ -7409,8 +7415,8 @@ mod tests {
         }
         let mut disc = Iso::open(&iso).unwrap();
         let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-        let mut state = crate::world::new_game_state(&mut disc).unwrap();
-        let wm = crate::area::story_world_man(&mut disc, 33, false).unwrap();
+        let mut state = crate::mode::world::new_game_state(&mut disc).unwrap();
+        let wm = crate::mode::area::story_world_man(&mut disc, 33, false).unwrap();
         assert_eq!(wm.field_type, 4, "area 33 is a lake");
         let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
         scene.change_scene(2, scene.town, 33, 0, 0, 0, &mut state.save);
@@ -7474,8 +7480,8 @@ mod tests {
         }
         let mut disc = Iso::open(&iso).unwrap();
         let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-        let mut state = crate::world::new_game_state(&mut disc).unwrap();
-        let wm = crate::area::story_world_man(&mut disc, 33, false).unwrap();
+        let mut state = crate::mode::world::new_game_state(&mut disc).unwrap();
+        let wm = crate::mode::area::story_world_man(&mut disc, 33, false).unwrap();
         assert_eq!(wm.field_type, 4, "area 33 is a lake");
         let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
         scene.change_scene(1, scene.town, 33, -1, -1, -1, &mut state.save);
@@ -8650,7 +8656,7 @@ mod tests {
     }
 
     /// [`story_session`], `prepare` making changes to the start first.
-    fn story_session_with(n: i32, prepare: impl FnOnce(&mut crate::start::Start)) -> Option<Session> {
+    fn story_session_with(n: i32, prepare: impl FnOnce(&mut crate::mode::start::Start)) -> Option<Session> {
         story_session_on("infection", n, prepare)
     }
 
@@ -8683,14 +8689,14 @@ mod tests {
     }
 
     /// [`story_session_with`] on the disc `disc` (`work/DISC/DISC.iso`).
-    fn story_session_on(disc: &str, n: i32, prepare: impl FnOnce(&mut crate::start::Start)) -> Option<Session> {
+    fn story_session_on(disc: &str, n: i32, prepare: impl FnOnce(&mut crate::mode::start::Start)) -> Option<Session> {
         let iso = crate::check_image(disc);
         if !iso.exists() {
             return None;
         }
         let mut disc = Iso::open(&iso).unwrap();
         let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-        let mut start = crate::start::build(&iso, n).unwrap();
+        let mut start = crate::mode::start::build(&iso, n).unwrap();
         start.vm.trace = Some(Vec::new());
         prepare(&mut start);
         Some(Session::resume(iso, archive, None, start.state, start.vm, start.at).unwrap())
@@ -8861,17 +8867,17 @@ mod tests {
     /// Each start point of the disc's story opens its event where it
     /// should, without the story before it playing again.
     fn starts_open_their_event(disc: &str) {
-        use crate::start::{POINTS, Place};
+        use crate::mode::start::{POINTS, Place};
         let iso = crate::check_image(disc);
         let Some(volume) = Iso::open(&iso).ok().and_then(|mut d| d.volume().ok()) else { return };
-        let story = crate::start::story(volume);
+        let story = crate::mode::start::story(volume);
         let mut checked = 0;
         for n in POINTS.into_iter().filter(|n| story.contains(n)) {
             let Some(mut s) = story_session_on(disc, n, |_| {}) else { return };
             checked += 1;
             let mut pad = Pad::default();
             run(&mut s, &mut pad, 0..120, &[]);
-            let place = crate::start::place(n).unwrap();
+            let place = crate::mode::start::place(n).unwrap();
             let what = Mode::title(&s);
             match (&s.stage, place) {
                 (Stage::Desktop(_), Place::Desktop) | (Stage::TopPage(_), Place::Board) => {}
@@ -9163,11 +9169,11 @@ mod area15 {
     /// starts it.
     pub(super) fn start(iso: &Path, archive: &Arc<Archive>, field: Option<i32>) -> Session {
         let mut d = Iso::open(iso).unwrap();
-        let mut state = crate::world::new_game_state(&mut d).unwrap();
+        let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
         let mut scene = piney_world::area::Scene::first_log_in(volume_of(iso), &mut state.save);
         let mut wm = None;
         if let Some(n) = field {
-            wm = Some(crate::area::story_world_man(&mut d, n, false).unwrap());
+            wm = Some(crate::mode::area::story_world_man(&mut d, n, false).unwrap());
             scene.change_scene(1, scene.town, n, -1, -1, -1, &mut state.save);
         }
         Session::in_world(iso.to_path_buf(), archive.clone(), None, state, None, scene, wm).unwrap()
@@ -9369,7 +9375,7 @@ mod area15 {
     fn the_gate_takes_its_words_to_the_holy_ground() {
         let Some((iso, archive)) = disc() else { return };
         let mut d = Iso::open(&iso).unwrap();
-        let tables = crate::area::area_tables(&mut d).unwrap();
+        let tables = crate::mode::area::area_tables(&mut d).unwrap();
         let code = piney_data::area::story_area_code(tables, 15, false).unwrap();
         let mut s = start(&iso, &archive, None);
         hold(&mut s, 128, 128, 200, |s| matches!(&s.stage, Stage::Area(t) if t.in_town()));
@@ -9395,7 +9401,7 @@ mod area15 {
     fn the_console_gate_warps_as_the_gate_does() {
         let Some((iso, archive)) = disc() else { return };
         let mut d = Iso::open(&iso).unwrap();
-        let tables = crate::area::area_tables(&mut d).unwrap();
+        let tables = crate::mode::area::area_tables(&mut d).unwrap();
         let code = piney_data::area::story_area_code(tables, 15, false).unwrap();
         let mut s = start(&iso, &archive, None);
         hold(&mut s, 128, 128, 200, |s| matches!(&s.stage, Stage::Area(t) if t.in_town()));
@@ -9418,10 +9424,10 @@ mod area15 {
     fn a_warp_waits_for_the_disc_under_the_loading_display() {
         let Some((iso, archive)) = disc() else { return };
         let mut d = Iso::open(&iso).unwrap();
-        let tables = crate::area::area_tables(&mut d).unwrap();
+        let tables = crate::mode::area::area_tables(&mut d).unwrap();
         let code = piney_data::area::story_area_code(tables, 15, false).unwrap();
         let mut s = start(&iso, &archive, None);
-        s.dvd = Some(crate::dvd::Dvd { rate: 3.0 * 1_385_000.0, seek: 0.12 });
+        s.dvd = Some(crate::extra::dvd::Dvd { rate: 3.0 * 1_385_000.0, seek: 0.12 });
         hold(&mut s, 128, 128, 200, |s| matches!(&s.stage, Stage::Area(t) if t.in_town()));
         wait(&mut s, 100);
         s.change_request(SceneTo::Words([code.a, code.b, code.c]));
@@ -9654,11 +9660,11 @@ mod area15 {
     fn story_11_warps_to_the_holy_ground() {
         let Some((iso, archive)) = disc() else { return };
         let mut d = Iso::open(&iso).unwrap();
-        let tables = crate::area::area_tables(&mut d).unwrap();
+        let tables = crate::mode::area::area_tables(&mut d).unwrap();
         let code = piney_data::area::story_area_code(tables, 15, false).unwrap();
-        let mut start = crate::start::build(&iso, 11).unwrap();
+        let mut start = crate::mode::start::build(&iso, 11).unwrap();
         start.vm.trace = Some(Vec::new());
-        let crate::start::Start { state, vm, at: resume } = start;
+        let crate::mode::start::Start { state, vm, at: resume } = start;
         let mut s = Session::resume(iso, archive, None, state, vm, resume).unwrap();
         hold(&mut s, 128, 128, 300, |s| matches!(&s.stage, Stage::Area(t) if t.in_town()));
         // Event 11's first line in Mac Anu, closed as a player would (the

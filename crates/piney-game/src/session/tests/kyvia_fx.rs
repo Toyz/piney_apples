@@ -39,14 +39,14 @@ pub(super) fn on_the_disc_in(
     }
     let mut d = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let start = crate::start::build(&iso, n).unwrap();
+    let start = crate::mode::start::build(&iso, n).unwrap();
     let mut state = start.state;
     let f = state.save.event_flag(n as usize);
     state.save.set_event_flag(n as usize, f | ((1 << block) - 1));
     state.save.set_u8(offset::EVENT_STATUS, status);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
-    let wm = crate::area::story_world_man(&mut d, area, false).unwrap();
-    let wm = crate::area::ev_area_number(&iso, field, &wm, &state.save).unwrap();
+    let wm = crate::mode::area::story_world_man(&mut d, area, false).unwrap();
+    let wm = crate::mode::area::ev_area_number(&iso, field, &wm, &state.save).unwrap();
     scene.change_scene(1, town, field, -1, -1, -1, &mut state.save);
     Some(Session::in_world(iso, archive, None, state, Some(start.vm), scene, Some(wm)).unwrap())
 }

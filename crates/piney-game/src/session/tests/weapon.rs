@@ -239,13 +239,13 @@ fn rare_walk(
     use piney_input::Raw;
     let (iso, archive) = crate::session::area15::disc()?;
     let mut d = Iso::open(&iso).unwrap();
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     let data = piney_world::combat::BattleData::read(&mut d).unwrap();
     prepare(&mut state.save, &data.t);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut wm = None;
     if let Some(n) = field {
-        wm = Some(crate::area::story_world_man(&mut d, n, false).unwrap());
+        wm = Some(crate::mode::area::story_world_man(&mut d, n, false).unwrap());
         scene.change_scene(1, scene.town, n, -1, -1, -1, &mut state.save);
     }
     let mut s = Session::in_world(iso, archive, None, state, None, scene, wm).unwrap();

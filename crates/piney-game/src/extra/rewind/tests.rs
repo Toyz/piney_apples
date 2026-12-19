@@ -9,7 +9,7 @@ use piney_data::volume::Volume;
 use zstd::zstd_safe::{CCtx, CParameter, DCtx, DParameter};
 
 use super::*;
-use crate::states::tests::{self as st, Change, Run, Told};
+use crate::extra::states::tests::{self as st, Change, Run, Told};
 
 /// The rewind as the window has it by default: on, 256 MiB, a minute.
 pub(crate) fn defaults() -> Config {
@@ -596,13 +596,13 @@ fn a_ring_costs() {
         };
         let plain = piney_data::keyed::write(&run.snapshot(), Volume::Inf).unwrap();
         let t = Instant::now();
-        let back: crate::states::Snapshot = piney_data::keyed::read(&plain, against()).unwrap();
+        let back: crate::extra::states::Snapshot = piney_data::keyed::read(&plain, against()).unwrap();
         let built = ms(t);
         drop(back);
         let mut read = Vec::new();
         for b in bodies.iter().rev().step_by(40) {
             let t = Instant::now();
-            let back: crate::states::Snapshot = piney_data::keyed::read_pooled(b, against(), &mut pool).unwrap();
+            let back: crate::extra::states::Snapshot = piney_data::keyed::read_pooled(b, against(), &mut pool).unwrap();
             read.push(ms(t));
             drop(back);
         }

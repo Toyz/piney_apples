@@ -129,7 +129,7 @@ fn spot(block: &Block) -> Option<Spot> {
 /// given), the blocks before the first set in a field or dungeon (else a
 /// town) marked run, and the start moved there with the members the event
 /// asks for. That block and its place.
-fn place(iso: &Path, start: &mut crate::start::Start, n: i32, done: &[i32]) -> Option<(usize, Spot)> {
+fn place(iso: &Path, start: &mut crate::mode::start::Start, n: i32, done: &[i32]) -> Option<(usize, Spot)> {
     let lib = start.vm.library().clone();
     let base = 100 * (lib.volume.number() - 1);
     for &d in done {
@@ -181,7 +181,7 @@ fn place(iso: &Path, start: &mut crate::start::Start, n: i32, done: &[i32]) -> O
             };
             let (town, field) = (i32::from(town), i32::from(field));
             scene.change_scene(area, town, field, dungeon, floor, floor, save);
-            let wm = crate::area::story_world_man(&mut Iso::open(iso).ok()?, field, false).ok();
+            let wm = crate::mode::area::story_world_man(&mut Iso::open(iso).ok()?, field, false).ok();
             (scene, wm)
         }
     };
@@ -197,7 +197,7 @@ fn place(iso: &Path, start: &mut crate::start::Start, n: i32, done: &[i32]) -> O
         .collect();
     members.sort_unstable();
     members.dedup();
-    let spcs = (!members.is_empty()).then(|| crate::start::party_of(&members));
+    let spcs = (!members.is_empty()).then(|| crate::mode::start::party_of(&members));
     start.at = Resume::World(Box::new(InWorld { scene, world_man, spcs }));
     Some((b0, at))
 }
@@ -529,7 +529,7 @@ fn a_followed_side_event_wants_its_foes_down_and_its_marker() {
     let Some(iso) = outbreak() else { return };
     let wants = |n: i32, follow: bool| {
         let case = out_case(n);
-        let mut start = crate::start::build(&iso, case.story).unwrap();
+        let mut start = crate::mode::start::build(&iso, case.story).unwrap();
         place(&iso, &mut start, n, case.done).unwrap();
         // The next mode's `ccStartThEvent`: the closed events done.
         for e in 0..450 {
@@ -787,11 +787,11 @@ fn natsume_dungeon(point: i32) -> Option<Session> {
         return None;
     }
     let archive = Arc::new(Archive::new(Iso::open(&iso).unwrap().read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut start = crate::start::build(&iso, 18).unwrap();
+    let mut start = crate::mode::start::build(&iso, 18).unwrap();
     start.state.save.update_flags(61, |f| f | 0b11);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut start.state.save);
     scene.change_scene(2, 0, 35, 0, 0, 0, &mut start.state.save);
-    let wm = crate::area::story_world_man(&mut Iso::open(&iso).unwrap(), 35, false).ok();
+    let wm = crate::mode::area::story_world_man(&mut Iso::open(&iso).unwrap(), 35, false).ok();
     let at = Resume::World(Box::new(InWorld { scene, world_man: wm, spcs: None }));
     let mut s = Session::resume(iso, archive, None, start.state, start.vm, at).unwrap();
     let mut pad = Pad::default();

@@ -15,7 +15,7 @@ use super::*;
 /// BlackRose was in the party and stored before.
 #[test]
 fn event_314_plays_through_field_126() {
-    let left = |st: &mut crate::start::Start| {
+    let left = |st: &mut crate::mode::start::Start| {
         st.state.gcmn.move_tex.ea02[0] = [5, 6];
         st.state.gcmn.town_signs[1] = Some(
             [piney_data::tables::types::Iconpos {
@@ -32,7 +32,7 @@ fn event_314_plays_through_field_126() {
         );
     };
     let Some(mut s) = story_session_on("quarantine", 314, left) else { return };
-    s.carry.gcmn.spcs = crate::start::party_of(&[2]);
+    s.carry.gcmn.spcs = crate::mode::start::party_of(&[2]);
     s.carry.gcmn.spcs.store[2] = piney_world::chara::party::StoredCondition {
         hp: 17,
         sp: 5,
@@ -96,7 +96,7 @@ fn event_314_save_bytes() {
     if !iso.exists() {
         return;
     }
-    let (mut state, _) = crate::start::state_at(&iso, 314).unwrap();
+    let (mut state, _) = crate::mode::start::state_at(&iso, 314).unwrap();
     let f = state.save.event_flag(314);
     state.save.set_event_flag(314, f | 0b111);
     std::fs::write(out, state.save.bytes()).unwrap();
@@ -205,7 +205,7 @@ fn issue_75_replay() {
     let every = std::env::var("PINEY_EVERY").ok().and_then(|v| v.parse::<u32>().ok());
     let mut gs: Option<piney_gs::Gs> = None;
     let (mut last, mut buf) = (String::new(), vec![0i16; 2 * 1600]);
-    crate::launcher::replay_pad_log(&log.into_string().unwrap(), |f, mode, events, audio, frame| {
+    crate::mode::launcher::replay_pad_log(&log.into_string().unwrap(), |f, mode, events, audio, frame| {
         let rate = mode.frame_rate();
         audio.render(&mut buf[..1600 * rate.min(2) as usize]);
         if f < from {

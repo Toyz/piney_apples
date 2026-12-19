@@ -28,8 +28,8 @@ pub(super) fn field_with_mia_and_elk() -> Option<Session> {
         }
         let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), save);
         scene.change_scene(1, scene.town, 14, -1, -1, -1, save);
-        let wm = crate::area::story_world_man(&mut Iso::open(&iso).unwrap(), 14, false).ok();
-        let spcs = Some(crate::start::party_of(&[MIA, ELK]));
+        let wm = crate::mode::area::story_world_man(&mut Iso::open(&iso).unwrap(), 14, false).ok();
+        let spcs = Some(crate::mode::start::party_of(&[MIA, ELK]));
         start.at = Resume::World(Box::new(InWorld { scene, world_man: wm, spcs }));
     })?;
     for _ in 0..1200 {
@@ -57,7 +57,7 @@ pub(super) fn step(s: &mut Session, n: u32) {
     }
 }
 
-pub(super) fn area(s: &mut Session) -> &mut crate::area::AreaMode {
+pub(super) fn area(s: &mut Session) -> &mut crate::mode::area::AreaMode {
     match &mut s.stage {
         Stage::Area(a) if !a.in_town() => a,
         _ => panic!("left the field"),

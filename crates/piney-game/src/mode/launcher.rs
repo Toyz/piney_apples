@@ -19,9 +19,9 @@ use piney_desktop::draw::kanji::{Fonts, Kanji, Names};
 use piney_draw::Frame;
 use piney_input::{Buttons, Pad};
 
+use crate::host::movie::{Played, Playing};
+use crate::host::stream::StreamPlayer;
 use crate::mode::{Event, Mode};
-use crate::movie::{Played, Playing};
-use crate::stream::StreamPlayer;
 
 /// The logo movies played before the choice: the title's three
 /// (`piney_demo::names::LOGO_MOVIES`), Bandai's, CyberConnect2's and
@@ -532,16 +532,16 @@ pub(crate) fn replay_pad_log_booting(
     let row = std::env::var("PINEY_LAUNCHER_ROW").ok().and_then(|r| r.parse::<usize>().ok()).or(row);
     let memo = PathBuf::from(format!("{log}.launcher-test"));
     std::fs::write(&memo, row.unwrap_or(0).to_string()).unwrap();
-    let mut steps = crate::padlog::read(log).unwrap();
+    let mut steps = crate::extra::padlog::read(log).unwrap();
     let mut audio = piney_audio::Audio::headless(&launcher_iso).unwrap();
     let mut mode: Box<dyn Mode> = Box::new(LauncherMode::new(discs, Some(memo), None, None));
     let mut pad = Pad::default();
     let mut line = 0u32;
     while let Some(step) = steps.pop_front() {
         let raw = match step {
-            crate::padlog::Step::Pad(raw) => raw,
+            crate::extra::padlog::Step::Pad(raw) => raw,
             // A console line before the frame's pad, as `main` runs it.
-            crate::padlog::Step::Console(l) => {
+            crate::extra::padlog::Step::Console(l) => {
                 eprintln!("replay console> {l}: {}", mode.console(&l));
                 continue;
             }

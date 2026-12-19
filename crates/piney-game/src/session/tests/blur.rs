@@ -221,7 +221,7 @@ fn event_313_save_bytes() {
         return;
     }
     let blocks: u32 = std::env::var("PINEY_SAVE_BLOCKS").ok().and_then(|v| v.parse().ok()).unwrap_or(15);
-    let (mut state, _) = crate::start::state_at(&iso, 313).unwrap();
+    let (mut state, _) = crate::mode::start::state_at(&iso, 313).unwrap();
     let f = state.save.event_flag(313);
     state.save.set_event_flag(313, f | ((1 << blocks) - 1));
     state.save.set_u8(offset::EVENT_STATUS, 1);

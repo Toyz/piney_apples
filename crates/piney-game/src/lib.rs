@@ -8,37 +8,14 @@
 //! `dungeon:N`, `story:N`, `test-card[:FILE]`, `loose:PATH`.
 #![forbid(unsafe_code)]
 
-mod area;
-mod catch_up;
-mod console;
-mod desktop;
-mod dvd;
-mod ev_host;
-mod fast;
-mod field_host;
-mod fullscreen;
-mod fx;
-mod gameover;
-mod launcher;
-mod loaddisp;
-mod logging;
-mod loose;
+mod extra;
+mod host;
 mod mode;
-mod movie;
-mod padlog;
-mod piros;
-mod quit;
-mod rewind;
 mod session;
 pub mod settings;
-mod start;
-mod states;
-mod story;
-mod stream;
-mod toppage;
-mod webp;
-mod world;
 
+use crate::extra::{catch_up, console, dvd, fast, fullscreen, logging, padlog, quit, rewind, states, webp};
+use crate::mode::{area, desktop, launcher, loose, start, world};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;

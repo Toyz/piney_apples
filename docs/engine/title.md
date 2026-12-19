@@ -1060,7 +1060,7 @@ the list is what any implementation must keep, with the gaps found.
   reaches the audio on the next frame, so the port's leaving fade gets
   about three steps (224, 192, 160) before it is cut; the game also gives
   it `ccSetupDesktop`'s frames up to its `ccAllSoundOff` [inferred from
-  `crates/piney-game/src/session.rs` and `desktop.rs`, not run; the game's
+  `crates/piney-game/src/session.rs` and `mode/desktop.rs`, not run; the game's
   count not measured].
 
 ## Checks

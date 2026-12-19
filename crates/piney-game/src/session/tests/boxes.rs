@@ -26,12 +26,13 @@ fn in_story_dungeon(event: i32, area: i32) -> Option<Session> {
         save.set_u8(offset::LAST_TOWN, 0);
         let mut scene = Scene::first_log_in(volume_of(&iso), save);
         scene.go(piney_data::area::Go::ChangeScene([1, 0, area, -1, -1, -1]), save);
-        let wm = crate::area::ev_area_world_man(&iso, area, scene.server, save).unwrap().expect("the area's words");
+        let wm =
+            crate::mode::area::ev_area_world_man(&iso, area, scene.server, save).unwrap().expect("the area's words");
         scene.change_area(kind::DUNGEON, 0, save);
         start.at = crate::session::Resume::World(Box::new(crate::session::InWorld {
             scene,
             world_man: Some(wm),
-            spcs: Some(crate::start::party(event)),
+            spcs: Some(crate::mode::start::party(event)),
         }));
     })
 }

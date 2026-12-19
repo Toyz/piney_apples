@@ -23,7 +23,7 @@ fn story_11() -> Option<Session> {
     }
     let mut disc = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut start = crate::start::build(&iso, 11).unwrap();
+    let mut start = crate::mode::start::build(&iso, 11).unwrap();
     start.vm.trace = Some(Vec::new());
     Some(Session::resume(iso, archive, None, start.state, start.vm, start.at).unwrap())
 }
@@ -36,7 +36,7 @@ fn from_card(file: &str) -> Option<Session> {
     let bytes = std::fs::read(file).ok()?;
     let mut disc = Iso::open(&iso).ok()?;
     let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let (mut state, mut vm) = crate::world::new_game(&mut disc).unwrap();
+    let (mut state, mut vm) = crate::mode::world::new_game(&mut disc).unwrap();
     vm.trace = Some(Vec::new());
     state.save = piney_data::save::SaveData::from_bytes(&bytes).unwrap();
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
@@ -298,7 +298,7 @@ fn event_11_shots() {
 
 /// The field side of the player: windows closed every 24 frames, else Kite
 /// walked toward `goal` (x, y) under the field's camera.
-fn field_player(a: &crate::area::AreaMode, f: u64, goal: [f32; 2]) -> Raw {
+fn field_player(a: &crate::mode::area::AreaMode, f: u64, goal: [f32; 2]) -> Raw {
     let waiting = a.calls().iter().rev().find_map(|(_, c)| {
         if c.starts_with("message_open") || c.starts_with("announce") || c.starts_with("info_lines") {
             Some(true)

@@ -28,7 +28,7 @@ fn story_19() -> Option<Session> {
     }
     let mut disc = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut start = crate::start::build(&iso, 19).unwrap();
+    let mut start = crate::mode::start::build(&iso, 19).unwrap();
     let s = &mut start.state.save;
     let p = s.i32(offset::PROTECT_AREA) as u32 & !(1 << AREA);
     s.set_i32(offset::PROTECT_AREA, p as i32);

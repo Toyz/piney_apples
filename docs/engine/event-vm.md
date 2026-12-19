@@ -264,7 +264,7 @@ In the port:
   the line. The interpreter then plays sound 74 and runs `DispInfo`'s wait
   itself (the announcements' code, the window opened by
   `Host::info_lines`), before the host's `Wait::PirosColour`.
-- `crates/piney-game/src/piros.rs`'s `Sequence` gives each frame's actions
+- `crates/piney-game/src/host/piros.rs`'s `Sequence` gives each frame's actions
   to the host's `busy`; its first `busy` is the instruction's own frame.
 - The town host flashes its `scFadeDef` (on the font layer) and tints the
   town's Piros (`piney_world::chara::char::AffectColour`, drawn through
@@ -471,7 +471,7 @@ that reaches the desktop.
 
 ## Starting later in the story
 
-`piney-game --mode story:N` (`start.rs`) starts where event N of the
+`piney-game --mode story:N` (`mode/start.rs`) starts where event N of the
 story opens (3, 4, 10-31: to the ending). It takes a new game's save
 and the boot's task, then brings each event of the story before N forward
 with the task's own `ccEventFlagSet` - every block at level 1, as
@@ -725,7 +725,7 @@ work refused, so only the counting runs: 1,863 calls from 83 faders,
 every status bit and both chained counts, the events' own fade and
 Magus's two flashes, worklog 428) and `ccGame::ChangeScene` (122 random
 `ccGame` states, towns within the server table) in eemu and writes
-`crates/piney-game/tests/field_host_fixture.txt`; `field_host.rs`'s tests
+`crates/piney-game/tests/field_host_fixture.txt`; `host/field_host.rs`'s tests
 replay it: the whole fader after each call, every word of `ccGame` and
 `lastTown`, 0 mismatches. `story.rs`'s test takes all 126 `eventAreaInfo`
 records and their words from the generated area tables

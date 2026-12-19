@@ -21,13 +21,13 @@ fn area_27() -> Option<Session> {
     }
     let mut d = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let start = crate::start::build(&iso, 30).unwrap();
+    let start = crate::mode::start::build(&iso, 30).unwrap();
     let mut state = start.state;
     let f = state.save.event_flag(30);
     state.save.set_event_flag(30, f | ((1 << 17) - 1));
     state.save.set_u8(offset::EVENT_STATUS, 4);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
-    let wm = crate::area::story_world_man(&mut d, 27, false).unwrap();
+    let wm = crate::mode::area::story_world_man(&mut d, 27, false).unwrap();
     scene.change_scene(1, 1, 27, -1, -1, -1, &mut state.save);
     let mut s = Session::in_world(iso, archive, None, state, Some(start.vm), scene, Some(wm)).unwrap();
     let Stage::Area(a) = &mut s.stage else { panic!("not in area 27") };

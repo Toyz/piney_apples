@@ -5,7 +5,7 @@
 //! it, the movie's picture and sound together.
 
 use super::*;
-use crate::quit::{Answer, QuitPrompt};
+use crate::extra::quit::{Answer, QuitPrompt};
 
 /// A game frame as the window runs one: the pad, the step, every event to
 /// the sound, its sound frame, then 800 samples.

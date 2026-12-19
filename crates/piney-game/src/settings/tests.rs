@@ -206,7 +206,7 @@ fn flags_override_the_file_for_the_run() {
     assert_eq!(left, ["--iso", "x.iso", "--mute"]);
     assert_eq!(over.get(Key::RenderScale), Value::Int(3));
     assert_eq!(over.get(Key::Fullscreen), Value::Bool(true));
-    assert_eq!(over.disc_speed(), Some(crate::dvd::DEFAULT_SPEED));
+    assert_eq!(over.disc_speed(), Some(crate::extra::dvd::DEFAULT_SPEED));
     assert_eq!(over.get(Key::Voice), Value::Int(0));
     let file = Settings::read("render_scale = 2\nfullscreen = false\nhud_scale = 0.75\nvsync = false\n");
     let run = file.with(&over);

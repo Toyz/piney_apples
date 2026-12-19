@@ -59,13 +59,13 @@ fn in_area_47_dungeon_of(disc: &str, n: i32, block: u32) -> Option<Ear> {
     }
     let mut d = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let start = crate::start::build(&iso, n).unwrap();
+    let start = crate::mode::start::build(&iso, n).unwrap();
     let mut state = start.state;
     let f = state.save.event_flag(n as usize);
     state.save.set_event_flag(n as usize, f | ((1 << block) - 1));
     state.save.set_u8(offset::EVENT_STATUS, 1);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
-    let wm = crate::area::story_world_man(&mut d, 47, false).unwrap();
+    let wm = crate::mode::area::story_world_man(&mut d, 47, false).unwrap();
     scene.change_scene(2, 2, 47, 0, 0, 0, &mut state.save);
     let s = Session::in_world(iso.clone(), archive, None, state, Some(start.vm), scene, Some(wm)).unwrap();
     Some(Ear { s, pad: Pad::default(), audio: piney_audio::Audio::headless(&iso).unwrap() })

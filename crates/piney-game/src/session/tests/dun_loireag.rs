@@ -157,7 +157,7 @@ fn warp(s: &mut Session, to: i32, max: u64) -> Option<u64> {
 fn the_gate_warps_to_dun_loireag_and_back() {
     let Some((iso, archive)) = disc() else { return };
     let mut d = Iso::open(&iso).unwrap();
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     state.save.set_i16(offset::TOWN_MOVE_FLAG, 0b11);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut s = Session::in_world(iso, archive, None, state, None, scene, None).unwrap();
@@ -187,7 +187,7 @@ fn the_gate_warps_to_dun_loireag_and_back() {
 fn the_gate_menu_flashes() {
     let Some((iso, archive)) = disc() else { return };
     let mut d = Iso::open(&iso).unwrap();
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     state.save.set_i16(offset::TOWN_MOVE_FLAG, 0b11);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut s = Session::in_world(iso, archive, None, state, None, scene, None).unwrap();
@@ -221,7 +221,7 @@ fn the_gate_menu_flashes() {
 #[test]
 fn story_22_reaches_dun_loireag() {
     let Some((iso, archive)) = disc() else { return };
-    let mut start = crate::start::build(&iso, 22).unwrap();
+    let mut start = crate::mode::start::build(&iso, 22).unwrap();
     start.vm.trace = Some(Vec::new());
     assert_ne!(start.state.save.i16(offset::TOWN_MOVE_FLAG) & 2, 0, "event 20's town_move 1");
     let mut s = Session::resume(iso, archive, None, start.state, start.vm, start.at).unwrap();
@@ -283,7 +283,7 @@ fn dun_loireag_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/dunloireag/shots".into());
     std::fs::create_dir_all(&dir).unwrap();
     let mut d = Iso::open(&iso).unwrap();
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::LAST_TOWN, 1);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut s = Session::in_world(iso, archive.clone(), None, state, None, scene, None).unwrap();
@@ -347,7 +347,7 @@ fn the_dogs_walk_their_routes_and_sit_to_talk() {
     use piney_event::host::PcCommand;
     let Some((iso, archive)) = disc() else { return };
     let mut d = Iso::open(&iso).unwrap();
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::LAST_TOWN, 1);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut s = Session::in_world(iso, archive, None, state, None, scene, None).unwrap();
@@ -454,7 +454,7 @@ fn a_dogs_talk_line_draws_the_towns_ccrand() {
     use piney_event::host::PcCommand;
     let Some((iso, archive)) = disc() else { return };
     let mut d = Iso::open(&iso).unwrap();
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::LAST_TOWN, 1);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut s = Session::in_world(iso, archive, None, state, None, scene, None).unwrap();
@@ -561,7 +561,7 @@ fn open_grunty(s: &mut Session, pad: &mut Pad, code: i32, menu: i32) -> Option<u
 fn the_grunty_eats_and_grows() {
     let Some((iso, archive)) = disc() else { return };
     let mut d = Iso::open(&iso).unwrap();
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::LAST_TOWN, 1);
     state.save.set_u8(0x0cfc + 26, 3);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
@@ -701,7 +701,7 @@ fn a_grown_grunty_talks_and_trades_as_its_kind() {
     let Some((iso, archive)) = disc() else { return };
     let volume = Iso::open(&iso).unwrap().volume().unwrap();
     let mut d = Iso::open(&iso).unwrap();
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::LAST_TOWN, 1);
     state.save.set_u8(0x0cfc + 26, 3);
     let rec = piney_world::grunty::SAVE_GROWTH + 0x18;
@@ -819,7 +819,7 @@ fn grunty_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/grunties/shots".into());
     std::fs::create_dir_all(&dir).unwrap();
     let mut d = Iso::open(&iso).unwrap();
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::LAST_TOWN, 1);
     state.save.set_u8(0x0cfc + 26, 3);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
@@ -941,7 +941,7 @@ fn grunty_shots() {
 fn the_grown_grunty_talks() {
     let Some((iso, archive)) = disc() else { return };
     let mut d = Iso::open(&iso).unwrap();
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::LAST_TOWN, 1);
     let g = piney_world::grunty::Growth { level: 4, size: 40, ty: [1, 0, 0], food_num: -1, ..Default::default() };
     g.write(&mut state.save, 1);
@@ -1014,7 +1014,7 @@ fn a_walker_stands_through_its_talk() {
     use piney_event::host::PcCommand;
     let Some((iso, archive)) = disc() else { return };
     let mut d = Iso::open(&iso).unwrap();
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::LAST_TOWN, 0);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut s = Session::in_world(iso, archive, None, state, None, scene, None).unwrap();
@@ -1109,7 +1109,7 @@ fn a_walker_stands_through_its_talk() {
 fn a_random_warp_counts_one_area() {
     let Some((iso, archive)) = disc() else { return };
     let mut d = Iso::open(&iso).unwrap();
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut s = Session::in_world(iso, archive, None, state, None, scene, None).unwrap();
     let mut pad = Pad::default();

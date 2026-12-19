@@ -236,7 +236,7 @@ The still set has what a menu over the rows would need:
   background (`bac_01`).
 
 The code that placed them is on no disc. The port's launcher
-(`crates/piney-game/src/launcher.rs`) puts row X's highlight on the posed
+(`crates/piney-game/src/mode/launcher.rs`) puts row X's highlight on the posed
 row, 7,504.7 units left of its origin so the two texts line up.
 
 **The viewer.** Not the game's: `--mode loose:PATH[:N]` reads an archive

@@ -51,7 +51,7 @@ fn dun_loireag(pens: usize, mail: u8) -> Option<Session> {
     }
     let mut d = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     for k in 0..pens {
         // growth[server].type[k]: a grown Grunty in pen k.
         state.save.set_i16(0x2194 + 24 * usize::from(TOWN) + 0xe + 2 * k, 1);

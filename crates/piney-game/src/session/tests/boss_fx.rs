@@ -177,14 +177,14 @@ pub(super) fn event_218_arena() -> Option<Session> {
     }
     let mut d = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let start = crate::start::build(&iso, 218).unwrap();
+    let start = crate::mode::start::build(&iso, 218).unwrap();
     let mut state = start.state;
     let f = state.save.event_flag(218);
     state.save.set_event_flag(218, f | ((1 << 10) - 1));
     state.save.set_u8(offset::EVENT_STATUS, 2);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
-    let wm = crate::area::story_world_man(&mut d, 71, false).unwrap();
-    let wm = crate::area::ev_area_number(&iso, 5, &wm, &state.save).unwrap();
+    let wm = crate::mode::area::story_world_man(&mut d, 71, false).unwrap();
+    let wm = crate::mode::area::ev_area_number(&iso, 5, &wm, &state.save).unwrap();
     scene.change_scene(1, 3, 5, -1, -1, -1, &mut state.save);
     Some(Session::in_world(iso, archive, None, state, Some(start.vm), scene, Some(wm)).unwrap())
 }
@@ -762,7 +762,7 @@ fn event_218_save_bytes() {
     }
     let blocks: u32 = std::env::var("PINEY_SAVE_BLOCKS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
     let extra: u64 = std::env::var("PINEY_SAVE_DONE").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
-    let start = crate::start::build(&iso, 218).unwrap();
+    let start = crate::mode::start::build(&iso, 218).unwrap();
     let mut state = start.state;
     let f = state.save.event_flag(218);
     state.save.set_event_flag(218, f | ((1 << blocks) - 1) | extra);

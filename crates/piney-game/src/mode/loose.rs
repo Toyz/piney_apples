@@ -12,8 +12,8 @@ use piney_draw::Frame;
 use piney_input::{Buttons, Pad};
 use piney_stream::table::Entry;
 
+use crate::host::stream::StreamPlayer;
 use crate::mode::{Event, Mode};
-use crate::stream::StreamPlayer;
 
 #[derive(Clone)]
 pub struct LooseMode {

@@ -147,7 +147,7 @@ fn an_antidote_sounds_from_power_on() {
             Raw { buttons: b, ..still }
         };
         let routed = |e: &Event| !matches!(e, Event::Se3d { n, .. } if Some(*n) == drop);
-        crate::launcher::replay_pad_log_with(&log, pad_of, routed, |f, mode, events, audio, _| {
+        crate::mode::launcher::replay_pad_log_with(&log, pad_of, routed, |f, mode, events, audio, _| {
             audio.render(&mut buf);
             if given.get() && used.get().is_none() {
                 let gone = mode.session().is_some_and(|s| match &s.stage {

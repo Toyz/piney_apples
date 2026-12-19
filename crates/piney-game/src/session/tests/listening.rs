@@ -30,7 +30,7 @@ fn replay(log: &str, mut attach: impl FnMut(&mut piney_events::Events, Volume)) 
         let volume = m.session().map(|s| s.volume).unwrap_or_default();
         attach(m.listeners().expect("the game's session has listeners"), volume);
     };
-    crate::launcher::replay_pad_log_booting(
+    crate::mode::launcher::replay_pad_log_booting(
         log,
         |_, _, raw| raw,
         |_| true,

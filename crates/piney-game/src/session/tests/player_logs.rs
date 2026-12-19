@@ -22,7 +22,7 @@ fn player_log_replay() {
     let mut last = String::new();
     let mut calls_seen = 0usize;
     let mut then = std::time::Instant::now();
-    crate::launcher::replay_pad_log(&log.into_string().unwrap(), |f, mode, _events, _audio, frame| {
+    crate::mode::launcher::replay_pad_log(&log.into_string().unwrap(), |f, mode, _events, _audio, frame| {
         let ms = then.elapsed().as_secs_f64() * 1000.0;
         let title = mode.title();
         if ms > slow_ms {

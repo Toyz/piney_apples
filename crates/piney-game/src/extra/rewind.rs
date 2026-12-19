@@ -18,9 +18,9 @@ use piney_input::actuator::Actuator;
 use piney_input::{Buttons, Pad, Raw};
 use zstd::zstd_safe::{CCtx, CParameter, DCtx, DParameter};
 
+use crate::extra::states::{Snapshot, View};
 use crate::session::{SessionState, SessionView};
 use crate::settings::{Key, Settings};
-use crate::states::{Snapshot, View};
 
 /// A state is kept after every frame whose number this divides: a fourth
 /// of a state's cost a frame, and a held rewind still shows a new picture
@@ -35,7 +35,7 @@ const HASH_LOG: u32 = 20;
 const WINDOW_LOG: u32 = 26;
 
 /// NTSC vertical blanks a second, for how far back the ring goes.
-const VBLANK_HZ: f64 = crate::fast::VBLANK_HZ;
+const VBLANK_HZ: f64 = crate::extra::fast::VBLANK_HZ;
 
 /// The player's rewind settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -416,7 +416,7 @@ pub fn mark(
     height: u32,
     speed: u64,
 ) -> Option<piney_gs::Overlay> {
-    crate::fast::band(fonts, width, height, &format!("<< {speed}x"), true)
+    crate::extra::fast::band(fonts, width, height, &format!("<< {speed}x"), true)
 }
 
 #[cfg(test)]

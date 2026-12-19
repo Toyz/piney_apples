@@ -20,11 +20,11 @@ use piney_event::host::{
 };
 use piney_fieldui::FieldUi;
 
-use crate::field_host::{FieldState, SceneChange};
+use crate::host::field_host::{FieldState, SceneChange};
+use crate::host::stream::{FileList, StreamPlayer};
 use crate::mode::Event;
-use crate::stream::{FileList, StreamPlayer};
 
-/// The scripts' `stream` (`ccEventStream(num, 1)`, [`crate::stream`]): the
+/// The scripts' `stream` (`ccEventStream(num, 1)`, [`crate::host::stream`]): the
 /// disc it plays from and DATA.BIN for its pictures (None: streams count as
 /// played), the player while the call waits, and its frame this game frame.
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
@@ -189,16 +189,16 @@ pub fn teach_input(pad: &piney_input::Pad, ctrl_type: i32) -> [bool; 3] {
 
 impl<W: HostWorld> EvHost<'_, W> {
     /// A frame of `piros_colour`: its flashes (`scFadeDef`) and Piros's
-    /// tint ([`crate::piros`]).
-    fn piros_actions(&mut self, acts: Vec<crate::piros::Action>) {
-        use crate::piros::Action;
+    /// tint ([`crate::host::piros`]).
+    fn piros_actions(&mut self, acts: Vec<crate::host::piros::Action>) {
+        use crate::host::piros::Action;
         for a in acts {
             match a {
                 Action::Flash { count, colour } => {
                     self.st.fade_def.flash(count, colour);
                 }
                 Action::Tint(t) => {
-                    self.world.set_affect_colour(crate::piros::PIROS, t.fix, t.rate, t.colour);
+                    self.world.set_affect_colour(crate::host::piros::PIROS, t.fix, t.rate, t.colour);
                 }
             }
         }
@@ -362,7 +362,7 @@ impl<W: HostWorld> Host for EvHost<'_, W> {
     /// `DispInfo` (0x001b27b0): it waits for the menus to be shut and shows
     /// the lines `Execute` composed: a member's address as the field UI
     /// words it, a gate address or a desktop item as the desktop does
-    /// ([`crate::story::Announcements`]).
+    /// ([`crate::host::story::Announcements`]).
     fn announce(&mut self, a: Announce) {
         self.st.log(format!("announce {a:?}"));
         let save = self.world.state().clone();
@@ -439,13 +439,13 @@ impl<W: HostWorld> Host for EvHost<'_, W> {
         }
     }
 
-    /// `piros_colour` ([`crate::piros`]): on `eventStatus[1]`, with Piros
+    /// `piros_colour` ([`crate::host::piros`]): on `eventStatus[1]`, with Piros
     /// among the area's characters; its breaths are the wait's.
     fn piros_colour(&mut self, code: i16) -> bool {
         self.st.log(format!("piros_colour {code}"));
-        let status = self.world.state().save.u8(crate::piros::STATUS) as i8;
-        let loaded = self.world.spc_loaded(crate::piros::PIROS);
-        let seq = crate::piros::Sequence::new(status, code, loaded);
+        let status = self.world.state().save.u8(crate::host::piros::STATUS) as i8;
+        let loaded = self.world.spc_loaded(crate::host::piros::PIROS);
+        let seq = crate::host::piros::Sequence::new(status, code, loaded);
         let tells = seq.tells();
         self.st.piros = Some(seq);
         tells

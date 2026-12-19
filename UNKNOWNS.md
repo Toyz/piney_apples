@@ -788,7 +788,7 @@ player until one of these turns out wrong.
 - [[49]] the other volumes' movies — answered by [[245]] (later_openings_match_ffmpeg_exactly)
 - [[50]] LoadGame's vibration — answered by [[232]] (piney_input::actuator)
 - [[50]] [[51]] [[196]] Adjust Screen's display offset (`Request::DisplayOffset`) was dropped — answered by [[339]] (`Event::DisplayOffset`, the presenter moves the picture; present_moves_the_picture_by_the_display_offset) / docs/engine/overview.md "The screen"
-- [[50]] LoadGame's camera scheme — answered by crates/piney-world/src/camera/mod.rs (camera_mode from the save), CameraType requests applied (crates/piney-game/src/world.rs, area.rs); [[254]]
+- [[50]] LoadGame's camera scheme — answered by crates/piney-world/src/camera/mod.rs (camera_mode from the save), CameraType requests applied (crates/piney-game/src/mode/world.rs, area.rs); [[254]]
 - [[51]] the port's all-sound-off cutting only the voices — answered by BUGS.md (the dungeon music under Helba's theme; all_sound_off_stops_the_music)
 - [[52]] the streams' effect objects and effect tasks (StreamDemoFuncTbl) — answered by [[54]], [[57]], [[121]], [[122]], [[124]], [[125]], [[126]], [[133]], [[156]], [[160]]
 - [[52]] the subtitles under a stream — answered by [[85]]
@@ -834,7 +834,7 @@ player until one of these turns out wrong.
 - [[65]] the other ccThGameCtrl buttons and the talk requests' menus — answered by [[66]], [[70]], [[77]], [[135]] (menu ban)
 - [[65]] the walking PCs' texture variants, footsteps and dust — answered by [[139]]
 - [[66]] the menu buttons not run in eemu — answered by [[80]] (tools/test_gamectrl_rs.py "frames": ccThGameCtrl with its buttons)
-- [[66]] the menus' target requests (TargetFix, Target, TargetClear) dropped — answered by [[70]] / crates/piney-game/src/world.rs, area.rs apply them
+- [[66]] the menus' target requests (TargetFix, Target, TargetClear) dropped — answered by [[70]] / crates/piney-game/src/mode/world.rs, area.rs apply them
 - [[66]] the talk, shop and gate menus and the map button — answered by [[68]], [[70]], [[77]]
 - [[66]] PERSONAL's last row drew " og Out" — answered by [[68]] ("Log Out lost its L")
 - [[67]] the runtime's animation and notes — answered by [[78]], [[139]], [[278]]
@@ -889,7 +889,7 @@ player until one of these turns out wrong.
 - [[74]] registered characters outside the party are not built — answered by [[180]]
 - [[74]] when the event task wakes after `scene` — answered by [[330]] (it never sleeps: flags |= 3; the pass runs on in the frame, phase -1)
 - [[75]] the town's event host gap for teach_camera3 — answered by crates/piney-world/src/lib.rs World::teach_camera (the town's)
-- [[76]] per-frame CalcReal only in Mac Anu — answered by BUGS.md (kites_buff_times_out_in_town; the field's frame ran it already), crates/piney-game/src/world.rs calc_real_party
+- [[76]] per-frame CalcReal only in Mac Anu — answered by BUGS.md (kites_buff_times_out_in_town; the field's frame ran it already), crates/piney-game/src/mode/world.rs calc_real_party
 - [[76]] what partyMemberCall 0x3fffe, tactics 7, drainDemo and growth are for — answered by [[246]] / docs/formats/save.md
 - [[77]] portals, gimmicks and fountains not fed into the map; Fairy's Orb's yellow areas — answered by [[164]], BUGS.md (a_fairys_orb_shows_the_portals)
 - [[77]] what sets mapHideFlag — answered by docs/engine/map.md (constructor, RoomSelect, the stairs in GotoNextRoom; BUGS.md minimap fix)
@@ -966,7 +966,7 @@ player until one of these turns out wrong.
 - [[98]] the objects' menus 34-37 and 39, DataDrainMenu (66) — answered by [[148]], [[102]]
 - [[98]] the map item step (WaitMap) — answered by BUGS.md (a_fairys_orb_shows_the_portals)
 - [[98]] the Grunty ride item step — answered by [[166]]
-- [[98]] DisableThEvent — answered by crates/piney-game/src/world.rs, area.rs (ccDisableThEvent)
+- [[98]] DisableThEvent — answered by crates/piney-game/src/mode/world.rs, area.rs (ccDisableThEvent)
 - [[98]] the party AI's UseItemRequest does nothing in the field — answered by [[230]]
 - [[98]] the epitaphs (`ccEpitaphMsg`) and a Ryu Book's use (`ccThBook`) as item steps — answered by [[292]] (the Key Items menu's use, the epitaph's pages in `menus::useitem`) and [[317]], [[318]] (books 1-3)
 - [[98]] [[317]] Ryu Books 4-8's pages and rewards — answered by [[347]] (`Disp04`-`08`, `PadControl04`, `05`, `08`, `CheckItemGet04`-`08`; test_book_4 to test_book_8 against the game)

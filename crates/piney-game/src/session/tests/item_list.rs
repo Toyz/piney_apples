@@ -32,7 +32,7 @@ fn dun_loireag(bag: &[(i8, i16)], full: bool, missing: &[(i32, i32)]) -> Option<
     }
     let mut d = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     let s = &mut state.save;
     s.set_u8(offset::LAST_TOWN, 1);
     s.set_u8(ITEM_COMPLETE, 1);
@@ -59,7 +59,7 @@ fn dun_loireag(bag: &[(i8, i16)], full: bool, missing: &[(i32, i32)]) -> Option<
     Some(Session::in_world(iso, archive, None, state, None, scene, None).unwrap())
 }
 
-fn world(s: &Session) -> &crate::area::AreaMode {
+fn world(s: &Session) -> &crate::mode::area::AreaMode {
     match &s.stage {
         Stage::Area(w) if w.in_town() => w,
         _ => panic!("left the town: {}", Mode::title(s)),

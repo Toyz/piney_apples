@@ -27,7 +27,7 @@ fn ending_on(disc: &str, n: i32, card: PathBuf, dt_bgm: Option<u8>) -> Option<Se
     }
     let mut d = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut start = crate::start::build(&iso, n).unwrap();
+    let mut start = crate::mode::start::build(&iso, n).unwrap();
     if let Some(b) = dt_bgm {
         start.state.save.set_u8(offset::DT_BGM, b);
     }
@@ -330,7 +330,7 @@ fn the_staff_roll_draws_from_the_frames_and_the_last_scenes_ccrand() {
     }
     let mut disc = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut start = crate::start::build(&iso, 31).unwrap();
+    let mut start = crate::mode::start::build(&iso, 31).unwrap();
     // As a field's set-up would leave it, some draws on.
     let mut left = Genrand::seeded(4352);
     (0..1000).for_each(|_| _ = left.rand());

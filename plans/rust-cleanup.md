@@ -530,7 +530,7 @@ Where the code does by hand, per kind, what a system should do once:
       start }` in every story map and in the towns' `Base`; `StoryMap`
       defaults the getters through `core()`, the towns' `fieldrand` is the
       core's, `RootTown::field_rand` gone.)
-- [ ] Module trees and dispatch registries. The crates' `src/` roots are
+- [x] Module trees and dispatch registries. The crates' `src/` roots are
       flooded (piney-world 60 files and 4 folders, piney-effect 51,
       piney-battle 39, piney-desktop 30, piney-game 28), and per-kind
       things are dispatched by hand-written `match` arms whose constructors
@@ -571,7 +571,8 @@ Where the code does by hand, per kind, what a system should do once:
         `boss/`, and `BossDef::row` / `rows` for the last code matches.
         Worklog 671: piney-desktop's `app/` (the `App` table), `event/`,
         `draw/`, `card/`. Worklog 672: piney-fieldui's `MenuDef` table; its
-        `menus/` was already the tree.)
+        `menus/` was already the tree. Worklog 673: piney-game's `mode/`,
+        `host/`, `extra/`; its stage dispatch is the session item's.)
 - [x] Towns: `step_scrolls`, `Sky` (clouds and lens flare), `WaterSpec`
       with the two real wrap rules as data, `Base::passes`, statics slots.
       (worklog 532: `step_scrolls`, `Wrap` and `WaterSpec`; `Sky`,

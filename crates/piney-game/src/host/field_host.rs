@@ -1,4 +1,4 @@
-//! What the event scripts' host ([`crate::ev_host`]) holds of The World
+//! What the event scripts' host ([`crate::host::ev_host`]) holds of The World
 //! besides the world and the UI: `ccGame`, the faders (`ccMenu`'s and
 //! `scFadeDef`), `piros_colour`'s run, the call log, the `area` and `scene`
 //! the scripts asked for; the instructions are in docs/engine/events.md.
@@ -318,8 +318,8 @@ pub struct FieldState {
     /// `scFadeDef`, the screen's own fader (the flashes of
     /// `piros_colour`), on the font layer.
     pub fade_def: ScFade,
-    /// A `piros_colour` running ([`crate::piros`]).
-    pub piros: Option<crate::piros::Sequence>,
+    /// A `piros_colour` running ([`crate::host::piros`]).
+    pub piros: Option<crate::host::piros::Sequence>,
     /// Every host call with its frame.
     pub calls: Vec<(u64, String)>,
     /// `eventAreaInfo` by code.
@@ -332,7 +332,7 @@ pub struct FieldState {
     pub shown: Vec<(u16, i16)>,
     /// `DispInfo`'s gate-address and desktop-item lines, as the desktop
     /// composes them (None: those windows open empty).
-    pub announcements: Option<piney_data::keyed::KeyedSync<crate::story::Announcements>>,
+    pub announcements: Option<piney_data::keyed::KeyedSync<crate::host::story::Announcements>>,
     /// `ccSystem::SetFrameRate` from the scripts, over the town's own.
     pub frame_rate: Option<u32>,
     /// The frame's last write to `game.pauseFlag`: the scripts', the game

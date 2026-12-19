@@ -108,7 +108,7 @@ fn disc(name: &str) -> Option<(PathBuf, Arc<Archive>, &'static AreaTables, Volum
     }
     let mut d = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let t = crate::area::area_tables(&mut d).unwrap();
+    let t = crate::mode::area::area_tables(&mut d).unwrap();
     Some((iso, archive, t, d.volume().unwrap()))
 }
 
@@ -117,8 +117,8 @@ fn disc(name: &str) -> Option<(PathBuf, Arc<Archive>, &'static AreaTables, Volum
 /// its first dungeon).
 fn in_area(iso: &Path, archive: &Arc<Archive>, server: i32, crisis: bool, words: [i32; 3], area: i32) -> Session {
     let mut d = Iso::open(iso).unwrap();
-    let t = crate::area::area_tables(&mut d).unwrap();
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let t = crate::mode::area::area_tables(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     let save = &mut state.save;
     save.set_u8(offset::LAST_TOWN, server as u8);
     save.set_u8(offset::CRISIS, u8::from(crisis));
@@ -309,7 +309,7 @@ fn dungeons_of(disc_name: &str, dir: &str) {
     for ty in (0..10u8).filter(|ty| !made.contains(ty)) {
         let found = [false, true].into_iter().find_map(|crisis| {
             (1..=200).find_map(|n| {
-                let wm = crate::area::story_world_man(&mut Iso::open(&iso).unwrap(), n, crisis).ok()?;
+                let wm = crate::mode::area::story_world_man(&mut Iso::open(&iso).unwrap(), n, crisis).ok()?;
                 let types = rule.types(wm.field_type, n, wm.hack as i32, false);
                 (0..2).find(|&code| types[code] == ty).map(|code| (n, code as i32, crisis))
             })
@@ -322,7 +322,7 @@ fn dungeons_of(disc_name: &str, dir: &str) {
         });
     }
     // Area 101's dungeon: its event room of type 32, the tree and leaves.
-    if crate::area::story_world_man(&mut Iso::open(&iso).unwrap(), 101, false).is_err() {
+    if crate::mode::area::story_world_man(&mut Iso::open(&iso).unwrap(), 101, false).is_err() {
         return;
     }
     let mut s = in_story_dungeon(&iso, &archive, 101, 0, false);
@@ -341,8 +341,8 @@ fn dungeons_of(disc_name: &str, dir: &str) {
 /// story area `n`'s dungeon `code`.
 fn in_story_dungeon(iso: &Path, archive: &Arc<Archive>, n: i32, code: i32, crisis: bool) -> Session {
     let mut d = Iso::open(iso).unwrap();
-    let wm = crate::area::story_world_man(&mut d, n, crisis).unwrap();
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let wm = crate::mode::area::story_world_man(&mut d, n, crisis).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::CRISIS, u8::from(crisis));
     let mut scene = Scene::first_log_in(volume_of(iso), &mut state.save);
     scene.change_scene(2, scene.town, n, code, 0, 0, &mut state.save);

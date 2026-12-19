@@ -1,5 +1,5 @@
 //! Event 22 (PIRO02) in Mac Anu: Piros drinks Mia's potion, and the
-//! event's `piros_colour` turns him orange ([`crate::piros`]).
+//! event's `piros_colour` turns him orange ([`crate::host::piros`]).
 
 use piney_input::{Buttons, Raw};
 use piney_world::world::CharId;
@@ -28,7 +28,7 @@ fn story_in_mac_anu(n: i32, played: u64) -> Option<Session> {
     }
     let mut disc = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut start = crate::start::build(&iso, n).unwrap();
+    let mut start = crate::mode::start::build(&iso, n).unwrap();
     start.state.save.update_flags(n, |f| f | played);
     start.vm.trace = Some(Vec::new());
     if matches!(start.at, crate::session::Resume::Desktop) {
@@ -77,7 +77,7 @@ fn player(w: &AreaMode, f: u64) -> Raw {
 
 /// Piros's tint as the town holds it.
 fn tint(w: &AreaMode) -> Option<piney_world::chara::char::AffectColour> {
-    w.world().fellow_affect(crate::piros::PIROS)
+    w.world().fellow_affect(crate::host::piros::PIROS)
 }
 
 /// Block 4: two `status_add 1` and `piros_colour 0` (status 1: the flash
@@ -188,22 +188,22 @@ fn story_22_in_area_31(dungeon: bool) -> Option<Session> {
     }
     let mut disc = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut start = crate::start::build(&iso, 22).unwrap();
+    let mut start = crate::mode::start::build(&iso, 22).unwrap();
     start.vm.trace = Some(Vec::new());
     let save = &mut start.state.save;
     // eventStatus[1] 2; eventStatus[0] is the board's ([`board_done`]).
-    save.set_u8(crate::piros::STATUS, 2);
+    save.set_u8(crate::host::piros::STATUS, 2);
     let mut scene = Scene::first_log_in(volume_of(&iso), save);
-    let wm = crate::area::ev_area_world_man(&iso, 31, scene.server, save).unwrap().expect("area 31's words");
+    let wm = crate::mode::area::ev_area_world_man(&iso, 31, scene.server, save).unwrap().expect("area 31's words");
     scene.go(piney_data::area::Go::ChangeScene([1, 0, 31, -1, -1, -1]), save);
     if dungeon {
         scene.change_area(kind::DUNGEON, 0, save);
     }
     let mut spcs = piney_world::chara::party::Spcs::new_game();
-    let i = spcs.entry_spc(crate::piros::PIROS) as usize;
+    let i = spcs.entry_spc(crate::host::piros::PIROS) as usize;
     spcs.registry[i].party_flag = 1;
-    spcs.member_id[1] = crate::piros::PIROS;
-    spcs.member_char[1] = Some(crate::piros::PIROS);
+    spcs.member_id[1] = crate::host::piros::PIROS;
+    spcs.member_char[1] = Some(crate::host::piros::PIROS);
     spcs.num = 2;
     let at = Resume::World(Box::new(InWorld { scene, world_man: Some(wm), spcs: Some(spcs) }));
     Some(Session::resume(iso, archive, None, start.state, start.vm, at).unwrap())
@@ -218,12 +218,12 @@ fn board_done(s: &mut Session) {
         && !a.in_town()
         && !matches!(a.world().phase(), piney_world::Phase::Play(n) if n >= 1)
     {
-        a.world_mut().state_mut().save.set_u8(crate::piros::STATUS - 1, 1);
+        a.world_mut().state_mut().save.set_u8(crate::host::piros::STATUS - 1, 1);
     }
 }
 
 /// The area's player: windows closed every 24 frames.
-fn area_player(a: &crate::area::AreaMode, f: u64) -> Raw {
+fn area_player(a: &crate::mode::area::AreaMode, f: u64) -> Raw {
     let waiting = a.calls().iter().rev().find_map(|(_, c)| {
         if c.starts_with("message_open")
             || c.starts_with("announce")
@@ -263,7 +263,7 @@ fn event_22_tints_piros_in_area_31() {
             if let Stage::Area(a) = &s.stage
                 && !a.in_town()
                 && a.calls().iter().any(|(_, c)| c.starts_with("piros_colour"))
-                && let Some(t) = a.world().affect_of(crate::piros::PIROS).filter(|t| t.fix == 1)
+                && let Some(t) = a.world().affect_of(crate::host::piros::PIROS).filter(|t| t.fix == 1)
             {
                 seen = Some(t);
                 break;
@@ -368,7 +368,7 @@ fn event_22_dungeon_shot() {
         if a.in_town() {
             continue;
         }
-        if tinted.is_none() && a.world().affect_of(crate::piros::PIROS).is_some_and(|t| t.fix == 1) {
+        if tinted.is_none() && a.world().affect_of(crate::host::piros::PIROS).is_some_and(|t| t.fix == 1) {
             tinted = Some(f);
         }
         if tinted.is_some_and(|t| f == t + 90 + TURN) {
@@ -410,7 +410,7 @@ fn the_town_takes_the_party_back() {
             {
                 // Event 22's town blocks (eventStatus[0] 1) are for a party
                 // without Piros; they are kept out of Mac Anu.
-                a.world_mut().state_mut().save.set_u8(crate::piros::STATUS - 1, 2);
+                a.world_mut().state_mut().save.set_u8(crate::host::piros::STATUS - 1, 2);
                 a.gate_out();
                 out = true;
             }
@@ -429,7 +429,7 @@ fn the_town_takes_the_party_back() {
         _ => String::new(),
     };
     let (party, pos) = placed.unwrap_or_else(|| panic!("not back in Mac Anu with Piros: {}\n{calls}", Mode::title(&s)));
-    assert_eq!(party, [0, crate::piros::PIROS, -1]);
+    assert_eq!(party, [0, crate::host::piros::PIROS, -1]);
     assert_eq!(pos, Some([200.0, 5700.0, 600.0, 1.0]), "Piros's StartPos");
 }
 
@@ -452,7 +452,7 @@ fn mac_anu_with_piros() -> Option<(Session, u64)> {
             Stage::Area(a)
                 if !a.in_town() && !out && matches!(a.world().phase(), piney_world::Phase::Play(n) if n >= 30) =>
             {
-                a.world_mut().state_mut().save.set_u8(crate::piros::STATUS - 1, 2);
+                a.world_mut().state_mut().save.set_u8(crate::host::piros::STATUS - 1, 2);
                 a.gate_out();
                 out = true;
             }
@@ -480,7 +480,7 @@ fn piros_says_his_arrival_line_in_mac_anu() {
         if !w.in_town() {
             continue;
         }
-        let who = CharId::Member(crate::piros::PIROS).handle();
+        let who = CharId::Member(crate::host::piros::PIROS).handle();
         if let Some(slot) = w.ui().ctrl.chat.slots.iter().find(|x| x.cf > 0 && x.who == who) {
             said = Some((f - f0, String::from_utf8_lossy(&slot.text).into_owned()));
             break;
@@ -529,7 +529,7 @@ fn piros_in_mac_anu(follow: bool, frames: u64) -> Option<(f32, f32, Vec<i16>, f3
             if !w.in_town() {
                 return None;
             }
-            if let Some(m) = w.world().combat().who(crate::piros::PIROS) {
+            if let Some(m) = w.world().combat().who(crate::host::piros::PIROS) {
                 w.world_mut().chat_cmd(m, 9, None, 0);
             }
         }
@@ -607,7 +607,7 @@ fn piros_follow_shots() {
         if f == f0 + 100
             && let Stage::Area(w) = &mut s.stage
             && w.in_town()
-            && let Some(m) = w.world().combat().who(crate::piros::PIROS)
+            && let Some(m) = w.world().combat().who(crate::host::piros::PIROS)
         {
             w.world_mut().chat_cmd(m, 9, None, 0);
         }
@@ -810,10 +810,10 @@ fn piros_menu_shot() {
                 opened = Some(f);
                 break;
             }
-            if world.command_target_id() == Some(CharId::Member(crate::piros::PIROS)) {
+            if world.command_target_id() == Some(CharId::Member(crate::host::piros::PIROS)) {
                 still(if f % 20 == 0 { Buttons::CROSS } else { Buttons::NONE })
             } else if let (Some((at, _)), kite) =
-                (world.char_place(CharId::Member(crate::piros::PIROS)), world.kite().pos())
+                (world.char_place(CharId::Member(crate::host::piros::PIROS)), world.kite().pos())
             {
                 let (dx, dy) =
                     (f32::from_bits(at[0]) - f32::from_bits(kite[0]), f32::from_bits(at[1]) - f32::from_bits(kite[1]));
@@ -828,7 +828,7 @@ fn piros_menu_shot() {
     let f = opened.expect("Piros's menu did not open");
     println!("menu 21 up at frame {f}");
     let at = |s: &Session| match &s.stage {
-        Stage::Area(w) if w.in_town() => w.world().char_place(CharId::Member(crate::piros::PIROS)).map(|p| p.0),
+        Stage::Area(w) if w.in_town() => w.world().char_place(CharId::Member(crate::host::piros::PIROS)).map(|p| p.0),
         _ => None,
     };
     let before = at(&s);
@@ -864,7 +864,7 @@ fn piros_stops_when_spoken_to_while_running() {
             panic!("left the town: {}", Mode::title(s))
         }
         let tp = w.world().combat();
-        let k = tp.who(crate::piros::PIROS).expect("Piros in town");
+        let k = tp.who(crate::host::piros::PIROS).expect("Piros in town");
         let ch = &tp.scene.chars[k];
         (ch.spc_char.act_num, ch.pos.map(|v| f32::from_bits(v) as i32))
     };
@@ -881,7 +881,7 @@ fn piros_stops_when_spoken_to_while_running() {
     if !w.in_town() {
         panic!("left the town")
     }
-    w.world_mut().affect(CharId::Member(crate::piros::PIROS), 14, [0; 2]);
+    w.world_mut().affect(CharId::Member(crate::host::piros::PIROS), 14, [0; 2]);
     for _ in 0..10 {
         step(&mut s);
     }
@@ -914,15 +914,15 @@ fn a_member_reports_his_equipment_in_town() {
         w.ui().chat_speakers()
     };
     let before = speakers(&mut s, Some((0, 0)));
-    speakers(&mut s, Some((crate::piros::PIROS, 11)));
+    speakers(&mut s, Some((crate::host::piros::PIROS, 11)));
     pad.read(&still(Buttons::NONE));
     s.step(&pad);
     s.take_events();
     assert_eq!(speakers(&mut s, None), before, "Kite, or n 11");
-    speakers(&mut s, Some((crate::piros::PIROS, 0)));
+    speakers(&mut s, Some((crate::host::piros::PIROS, 0)));
     s.step(&pad);
     s.take_events();
-    let piros = CharId::Member(crate::piros::PIROS).handle();
+    let piros = CharId::Member(crate::host::piros::PIROS).handle();
     assert!(speakers(&mut s, None).contains(&piros), "Piros's line up");
 }
 
@@ -959,7 +959,7 @@ fn event_22_finale_plays_in_the_room_and_gives_the_diary() {
         }
         if !given && a.calls().iter().any(|(_, c)| c.starts_with("piros_colour")) {
             let save = &mut a.world_mut().state_mut().save;
-            save.set_u8(crate::piros::STATUS, 8);
+            save.set_u8(crate::host::piros::STATUS, 8);
             save.add_item(0, 15, 57, 1);
             given = true;
         }
@@ -982,6 +982,6 @@ fn event_22_finale_plays_in_the_room_and_gives_the_diary() {
     let save = &w.world().state().save;
     let diary = (0..40).map(|k| save.item(0, k)).find(|it| it.category == 12 && it.id == 24);
     assert_eq!(diary.map(|it| it.count), Some(1));
-    assert_eq!(save.u8(crate::piros::STATUS), 10);
+    assert_eq!(save.u8(crate::host::piros::STATUS), 10);
     assert_eq!(piney_event::host::take_unported(), Vec::<&str>::new());
 }

@@ -12,7 +12,7 @@ use piney_stream::file::StreamFile;
 use super::fairy_orb::{BookRead, menus, read_ryu_book};
 use super::ride::raw;
 use super::*;
-use crate::stream::tests::work_iso;
+use crate::host::stream::tests::work_iso;
 
 fn in_town(s: &Session) -> bool {
     matches!(&s.stage, Stage::Area(w) if w.in_town() && matches!(w.world().phase(), piney_world::Phase::Play(n) if n > 30))

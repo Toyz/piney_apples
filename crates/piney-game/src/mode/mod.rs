@@ -1,5 +1,18 @@
 //! What runs: one mode at a time, stepped once per game frame, as
 //! `ccThMother` runs the demo, the desktop, the top page or the game.
+//! The modes: the desktop ([`desktop`]), the top page ([`toppage`]), the
+//! new game and what every scene shares ([`world`]), a scene of The World
+//! ([`area`]) and its game over ([`gameover`]); the port's own launcher
+//! ([`launcher`]), loose scenes ([`loose`]) and story start points ([`start`]).
+
+pub mod area;
+pub mod desktop;
+pub mod gameover;
+pub mod launcher;
+pub mod loose;
+pub mod start;
+pub mod toppage;
+pub mod world;
 
 use std::sync::Arc;
 
@@ -260,7 +273,7 @@ pub enum SceneTo {
     Words([i32; 3]),
     /// The scripts' `scene` (`ccGame::ChangeScene`), after the `area`
     /// that made its story area.
-    Story(crate::field_host::SceneChange),
+    Story(crate::host::field_host::SceneChange),
 }
 
 impl std::fmt::Display for SceneTo {
@@ -336,7 +349,7 @@ pub trait Mode {
         false
     }
 
-    /// A debug console line ([`crate::console`]): the answer to show.
+    /// A debug console line ([`crate::extra::console`]): the answer to show.
     fn console(&mut self, _line: &str) -> String {
         "no console commands here".into()
     }
@@ -348,7 +361,7 @@ pub trait Mode {
     }
 
     /// The game's session: what a save state snapshots and restores
-    /// ([`crate::states`]), and what tests that replay a player's log read.
+    /// ([`crate::extra::states`]), and what tests that replay a player's log read.
     fn session(&mut self) -> Option<&mut crate::session::Session> {
         None
     }

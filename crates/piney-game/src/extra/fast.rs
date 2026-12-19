@@ -1,6 +1,6 @@
 //! Not the game's: fast-forward. While it is on, the window runs several
 //! of the game's frames for each picture it shows, and draws only what is
-//! seen ([`crate::catch_up`]). Every frame is the frame it would be at
+//! seen ([`crate::extra::catch_up`]). Every frame is the frame it would be at
 //! normal speed: it reads the pad, goes into the pad log and hands its
 //! sound on, and the sound engine keeps in step ([`piney_audio::Pace`]).
 //! Only how many frames a redraw runs changes ([`Pace`]). Its controls,
@@ -13,7 +13,7 @@ use piney_desktop::draw::kanji::Fonts;
 use piney_gs::Overlay;
 use piney_input::Raw;
 
-use crate::console::{PX_LINE, PX_MARGIN, put, text, text_width};
+use crate::extra::console::{PX_LINE, PX_MARGIN, put, text, text_width};
 use crate::settings::{Key, Settings};
 
 /// NTSC vertical blanks a second.

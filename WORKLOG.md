@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-672 entries: audio 53, battle 178, build 48, content 6, decomp 46, disc 6, engine 68, format 18, iop 3, render 140, save 30, script 69, test 297, tooling 77, ui 140, video 20, volumes 125, world 208. 207 entries still have open questions - [listed below](#still-open).
+673 entries: audio 53, battle 178, build 49, content 6, decomp 46, disc 6, engine 69, format 18, iop 3, render 140, save 30, script 69, test 298, tooling 77, ui 140, video 20, volumes 125, world 208. 207 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -684,6 +684,7 @@ The [reference](docs/README.md) says what is true now.
 | 670 | [piney-battle by system: enemy, party, rules, gimmick, boss; the boss rows in the registry](worklog/0670-piney-battle-by-system-enemy-party-rules-gimmick-boss-the.md) | 2026-12-19 | battle, build, test |
 | 671 | [piney-desktop by system: app, event, draw, card; the applications as one App trait](worklog/0671-piney-desktop-by-system-app-event-draw-card-the.md) | 2026-12-19 | script, ui, build, test |
 | 672 | [piney-fieldui: one MenuDef table, the menus' shared helpers on MenuCtrl, one MenuTail](worklog/0672-piney-fieldui-one-menudef-table-the-menus-shared-helpers-on.md) | 2026-12-19 | ui, build, test |
+| 673 | [piney-game by system: mode, host, extra; the module-tree item closed](worklog/0673-piney-game-by-system-mode-host-extra-the-module-tree-item.md) | 2026-12-19 | engine, build, test |
 
 ## Still open
 

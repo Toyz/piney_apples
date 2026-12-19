@@ -197,14 +197,14 @@ fn lia_fail_after_tarvos() -> Option<Session> {
     }
     let mut d = piney_data::iso::Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let start = crate::start::build(&iso, 310).unwrap();
+    let start = crate::mode::start::build(&iso, 310).unwrap();
     let mut state = start.state;
     let f = state.save.event_flag(310);
     state.save.set_event_flag(310, f | 0x1fff);
     state.save.set_u8(offset::EVENT_STATUS, 1);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     scene.change_scene(0, 4, -1, -1, -1, -1, &mut state.save);
-    let spcs = Some(crate::start::party_of(&[15, 6]));
+    let spcs = Some(crate::mode::start::party_of(&[15, 6]));
     let at = Resume::World(Box::new(InWorld { scene, world_man: None, spcs }));
     Some(Session::resume(iso, archive, None, state, start.vm, at).unwrap())
 }
@@ -299,7 +299,7 @@ fn event_310_save_bytes() {
     if !iso.exists() {
         return;
     }
-    let (mut state, _) = crate::start::state_at(&iso, 310).unwrap();
+    let (mut state, _) = crate::mode::start::state_at(&iso, 310).unwrap();
     let f = state.save.event_flag(310);
     state.save.set_event_flag(310, f | EVENT_310.done);
     state.save.set_u8(offset::EVENT_STATUS, 0);

@@ -41,7 +41,7 @@ fn visit_of(s: &Session) -> Option<DungeonKey> {
 /// fastest), that make a random area on Δ (server 0) with a field.
 pub(super) fn candidates(iso: &Path, n: usize) -> Vec<[i32; 3]> {
     let Ok(mut disc) = Iso::open(iso) else { return Vec::new() };
-    let t = crate::area::area_tables(&mut disc).unwrap();
+    let t = crate::mode::area::area_tables(&mut disc).unwrap();
     let words = |slot: usize| t.words.iter().filter(|w| w.slot == slot).map(|w| w.id).collect::<Vec<_>>();
     let (a, b, c) = (words(0), words(1), words(2));
     let mut out = Vec::new();
@@ -94,10 +94,10 @@ pub(super) fn in_dungeon(iso: &Path, words: [i32; 3]) -> Session {
 pub(super) fn in_dungeon_ruled(iso: &Path, words: [i32; 3], rules: &piney_rules::Config) -> Session {
     let mut d = Iso::open(iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let (mut state, _) = crate::world::new_game_ruled(&mut d, rules).unwrap();
+    let (mut state, _) = crate::mode::world::new_game_ruled(&mut d, rules).unwrap();
     state.save.set_u8(offset::LAST_TOWN, 0);
     let mut scene = Scene::first_log_in(volume_of(iso), &mut state.save);
-    let tables = crate::area::area_tables(&mut d).unwrap();
+    let tables = crate::mode::area::area_tables(&mut d).unwrap();
     let (wm, _) = WorldMan::set_generate_code(tables, words, scene.server, &state.save).expect("the words");
     scene.change_scene(1, 0, 0, -1, -1, -1, &mut state.save);
     scene.change_area(kind::DUNGEON, 0, &mut state.save);
@@ -672,7 +672,7 @@ fn the_memory_survives_a_save_and_a_load() {
         }
         let (_, t, on, _) = walk_with(&iso, true);
         let dir = card_dir(disc);
-        let mut state = crate::world::new_game_state(&mut Iso::open(&iso).unwrap()).unwrap();
+        let mut state = crate::mode::world::new_game_state(&mut Iso::open(&iso).unwrap()).unwrap();
         state.rules.state_mut(ID).set_saved(&on.kept);
         let got = saved_and_loaded(&iso, &dir, &state);
         assert_eq!(memory_of(&got), on.kept, "{disc}: the memory loaded");
@@ -716,9 +716,9 @@ fn the_memory_survives_a_save_and_a_load() {
 }
 
 /// The game's state written to a state file and loaded into a new run
-/// (`crate::states`): the session that comes out of it.
+/// (`crate::extra::states`): the session that comes out of it.
 pub(super) fn through_a_state_file(iso: &Path, s: Session, name: &str) -> Session {
-    use crate::states::{file, tests as st};
+    use crate::extra::states::{file, tests as st};
     let mut r = st::Run::new(Box::new(s), None);
     r.frame(&Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() });
     let snap = r.snapshot();
@@ -736,13 +736,13 @@ pub(super) fn through_a_state_file(iso: &Path, s: Session, name: &str) -> Sessio
 /// 64 frames played with the ring keeping states as the window keeps
 /// them, then landed on frame 32's: the session that comes out of it.
 pub(super) fn through_the_rewind(iso: &Path, s: Session) -> Session {
-    use crate::states::tests as st;
+    use crate::extra::states::tests as st;
     let archive = s.archive.clone();
     let mut r = st::Run::new(Box::new(s), None);
-    let (mut ring, config) = (crate::rewind::Ring::default(), crate::rewind::tests::defaults());
+    let (mut ring, config) = (crate::extra::rewind::Ring::default(), crate::extra::rewind::tests::defaults());
     let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
     for _ in 0..64 {
-        crate::rewind::tests::frame(&mut r, &mut ring, &config, &still);
+        crate::extra::rewind::tests::frame(&mut r, &mut ring, &config, &still);
     }
     let against = piney_data::keyed::Against {
         archive: archive.clone(),

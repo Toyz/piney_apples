@@ -20,13 +20,13 @@ fn in_story_map(disc: &str, n: i32) -> Option<Session> {
     let iso = crate::check_image(disc);
     let mut d = Iso::open(&iso).ok()?;
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").ok()?).ok()?);
-    let mut state = crate::world::new_game_state(&mut d).ok()?;
+    let mut state = crate::mode::world::new_game_state(&mut d).ok()?;
     let mut scene = Scene::first_log_in(volume_of(&iso), &mut state.save);
-    let wm = match crate::area::story_world_man(&mut d, n, false) {
+    let wm = match crate::mode::area::story_world_man(&mut d, n, false) {
         Ok(wm) => wm,
         Err(_) => {
-            let base = crate::area::story_world_man(&mut d, 15, false).ok()?;
-            crate::area::ev_area_number(&iso, n, &base, &state.save).ok()?
+            let base = crate::mode::area::story_world_man(&mut d, 15, false).ok()?;
+            crate::mode::area::ev_area_number(&iso, n, &base, &state.save).ok()?
         }
     };
     scene.change_scene(1, scene.town, n, -1, -1, -1, &mut state.save);
@@ -102,7 +102,7 @@ fn field_type_shots() {
     std::fs::create_dir_all(&dir).unwrap();
     let iso = crate::check_image("infection");
     let Ok(mut disc) = Iso::open(&iso) else { return };
-    let t = crate::area::area_tables(&mut disc).unwrap();
+    let t = crate::mode::area::area_tables(&mut disc).unwrap();
     // Type 4 makes no field (its areas are dungeons).
     for ty in (0..=10).filter(|&ty| ty != 4) {
         for bg in 0..8 {
@@ -117,7 +117,7 @@ fn field_type_shots() {
                 start.at = crate::session::Resume::World(Box::new(crate::session::InWorld {
                     scene,
                     world_man: Some(wm),
-                    spcs: Some(crate::start::party(25)),
+                    spcs: Some(crate::mode::start::party(25)),
                 }));
             }) else {
                 return;

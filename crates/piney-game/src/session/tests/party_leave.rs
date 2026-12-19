@@ -28,8 +28,8 @@ fn event_18_at_point_1(iso: &Path) -> Option<Session> {
         }
         let mut scene = piney_world::area::Scene::first_log_in(volume_of(iso), save);
         scene.change_scene(2, 0, 19, 0, 0, 0, save);
-        let wm = crate::area::story_world_man(&mut Iso::open(iso).unwrap(), 19, false).ok();
-        let spcs = Some(crate::start::party_of(&[ELK, MIA]));
+        let wm = crate::mode::area::story_world_man(&mut Iso::open(iso).unwrap(), 19, false).ok();
+        let spcs = Some(crate::mode::start::party_of(&[ELK, MIA]));
         start.at = Resume::World(Box::new(InWorld { scene, world_man: wm, spcs }));
     })?;
     let mut pad = Pad::default();
@@ -146,7 +146,7 @@ fn event_18_leaves_kite_alone() {
 /// field. Area 19's field (model 0) with Kite and Piros.
 #[test]
 fn piros_along_plays_his_field_music() {
-    use crate::piros::PIROS;
+    use crate::host::piros::PIROS;
     let iso = crate::check_image("infection");
     let Some(mut s) = story_session_on("infection", 18, |start| {
         let save = &mut start.state.save;
@@ -155,8 +155,8 @@ fn piros_along_plays_his_field_music() {
         }
         let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), save);
         scene.change_scene(1, 0, 19, -1, -1, -1, save);
-        let wm = crate::area::story_world_man(&mut Iso::open(&iso).unwrap(), 19, false).ok();
-        let spcs = Some(crate::start::party_of(&[PIROS]));
+        let wm = crate::mode::area::story_world_man(&mut Iso::open(&iso).unwrap(), 19, false).ok();
+        let spcs = Some(crate::mode::start::party_of(&[PIROS]));
         start.at = Resume::World(Box::new(InWorld { scene, world_man: wm, spcs }));
     }) else {
         return;
@@ -196,8 +196,8 @@ fn event_162_at_its_end() -> Option<Session> {
         save.update_flags(162, |f| f | 0b0110_0011);
         let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), save);
         scene.change_scene(2, 2, 65, 0, 0, 0, save);
-        let wm = crate::area::story_world_man(&mut Iso::open(&iso).unwrap(), 65, false).ok();
-        let spcs = Some(crate::start::party_of(&[MOONSTONE]));
+        let wm = crate::mode::area::story_world_man(&mut Iso::open(&iso).unwrap(), 65, false).ok();
+        let spcs = Some(crate::mode::start::party_of(&[MOONSTONE]));
         start.at = Resume::World(Box::new(InWorld { scene, world_man: wm, spcs }));
     })
 }

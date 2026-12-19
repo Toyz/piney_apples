@@ -20,7 +20,7 @@ fn issue_74_replay() {
     let mut gs: Option<piney_gs::Gs> = None;
     let mut last = String::new();
     let mut shoot_at = Vec::<u32>::new();
-    crate::launcher::replay_pad_log(&log.into_string().unwrap(), |f, mode, _events, _audio, frame| {
+    crate::mode::launcher::replay_pad_log(&log.into_string().unwrap(), |f, mode, _events, _audio, frame| {
         let title = mode.title();
         let overlay = mode.archive();
         let Some(s) = mode.session() else { return };
@@ -84,12 +84,12 @@ fn in_area_66_dungeon(disc: &str) -> Option<Session> {
     }
     let mut d = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let (mut state, vm) = crate::start::state_at(&iso, 116).unwrap();
+    let (mut state, vm) = crate::mode::start::state_at(&iso, 116).unwrap();
     let f = state.save.event_flag(115);
     state.save.set_event_flag(115, f | piney_event::state::DONE);
     state.save.set_event_flag(163, 0b11);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
-    let wm = crate::area::story_world_man(&mut d, 66, false).unwrap();
+    let wm = crate::mode::area::story_world_man(&mut d, 66, false).unwrap();
     scene.change_scene(2, 1, 66, 0, 2, 0, &mut state.save);
     Some(Session::in_world(iso, archive, None, state, Some(vm), scene, Some(wm)).unwrap())
 }
@@ -209,9 +209,9 @@ fn fields_66_and_91_are_their_maps() {
         }
         let mut d = Iso::open(&iso).unwrap();
         let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-        let (mut state, vm) = crate::start::state_at(&iso, 116).unwrap();
+        let (mut state, vm) = crate::mode::start::state_at(&iso, 116).unwrap();
         let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
-        let wm = crate::area::story_world_man(&mut d, field, false).unwrap();
+        let wm = crate::mode::area::story_world_man(&mut d, field, false).unwrap();
         scene.change_scene(1, 1, field, -1, -1, -1, &mut state.save);
         let mut s = Session::in_world(iso, archive, None, state, Some(vm), scene, Some(wm)).unwrap();
         let mut pad = Pad::default();
@@ -332,8 +332,8 @@ fn in_dun_loireag() -> Option<(Session, &'static piney_data::area::AreaTables)> 
     }
     let mut d = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let tables = crate::area::area_tables(&mut d).unwrap();
-    let (mut state, vm) = crate::start::state_at(&iso, 116).unwrap();
+    let tables = crate::mode::area::area_tables(&mut d).unwrap();
+    let (mut state, vm) = crate::mode::start::state_at(&iso, 116).unwrap();
     state.save.set_u8(offset::LAST_TOWN, piney_world::town::dun_loireag::DUN_LOIREAG.no as u8);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut s = Session::in_world(iso, archive, None, state, Some(vm), scene, None).unwrap();
@@ -462,7 +462,7 @@ fn the_holy_grounds_scroll_carries_across_visits() {
     use piney_world::systems::scrolls::Scrolls;
     let Some((iso, archive)) = crate::session::area15::disc() else { return };
     let mut d = Iso::open(&iso).unwrap();
-    let tables = crate::area::area_tables(&mut d).unwrap();
+    let tables = crate::mode::area::area_tables(&mut d).unwrap();
     let code = piney_data::area::story_area_code(tables, 15, false).unwrap();
     let mut s = crate::session::area15::start(&iso, &archive, None);
     let mut pad = Pad::default();

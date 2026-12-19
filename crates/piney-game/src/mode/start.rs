@@ -137,14 +137,14 @@ impl Start {
     /// (`ccEventFlagSet`: every block at level 1): a side event another
     /// needs, for the side-event surveys.
     pub fn bring_forward(&mut self, n: i32) {
-        let areas = crate::story::from_tables(piney_data::area::AreaTables::of(self.vm.library().volume));
+        let areas = crate::host::story::from_tables(piney_data::area::AreaTables::of(self.vm.library().volume));
         self.vm.flag_set(n, &mut Replay { save: &mut self.state.save, areas: &areas });
     }
 
     /// The instructions `ops` of event `n`'s block `b` run at level 1, as
     /// [`Self::bring_forward`] runs a whole event's.
     pub fn play_ops(&mut self, n: i32, b: usize, ops: &[piney_event::ir::Op]) {
-        let areas = crate::story::from_tables(piney_data::area::AreaTables::of(self.vm.library().volume));
+        let areas = crate::host::story::from_tables(piney_data::area::AreaTables::of(self.vm.library().volume));
         self.vm.execute_now(&mut Replay { save: &mut self.state.save, areas: &areas }, n, b, 1, ops);
     }
 }
@@ -319,7 +319,7 @@ pub fn build(iso: &Path, n: i32) -> Result<Start, String> {
             // Log in, then event 2's `area 14` (ccEvAreaCodeAdd: the area
             // made from its words) and `scene 1 0 14 -1 -1 -1`.
             let mut scene = Scene::first_log_in(volume, &mut state.save);
-            let wm = crate::area::ev_area_world_man(iso, 14, scene.server, &state.save)?
+            let wm = crate::mode::area::ev_area_world_man(iso, 14, scene.server, &state.save)?
                 .ok_or("area 14: no words make it")?;
             scene.go(piney_data::area::Go::ChangeScene([1, 0, 14, -1, -1, -1]), &mut state.save);
             if place == Place::Dungeon {
@@ -338,8 +338,8 @@ pub fn state_at(iso: &Path, n: i32) -> Result<(SaveState, Vm), String> {
     let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
     let volume = disc.volume().map_err(|e| e.to_string())?;
     let story = story(volume);
-    let areas = crate::story::from_tables(piney_data::area::AreaTables::of(volume));
-    let (mut state, mut vm) = crate::world::new_game(&mut disc)?;
+    let areas = crate::host::story::from_tables(piney_data::area::AreaTables::of(volume));
+    let (mut state, mut vm) = crate::mode::world::new_game(&mut disc)?;
     for &e in story.iter().take_while(|&&e| e < n) {
         vm.flag_set(e, &mut Replay { save: &mut state.save, areas: &areas });
         // The first Log in, which the story's second event opens after.

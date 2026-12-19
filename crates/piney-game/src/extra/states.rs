@@ -39,7 +39,7 @@ pub fn notice(
     height: u32,
     line: &str,
 ) -> Option<piney_gs::Overlay> {
-    crate::fast::band(fonts, width, height, line, false)
+    crate::extra::fast::band(fonts, width, height, line, false)
 }
 
 /// The running game as a save state holds it.

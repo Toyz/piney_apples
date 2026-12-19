@@ -16,7 +16,7 @@ const BLACKROSE: i32 = 15;
 const MISTRAL: i32 = 16;
 
 /// The town's world once its set-up is well over.
-pub(super) fn in_town(s: &Session) -> Option<&crate::area::AreaMode> {
+pub(super) fn in_town(s: &Session) -> Option<&crate::mode::area::AreaMode> {
     match &s.stage {
         Stage::Area(w) if w.in_town() && matches!(w.world().phase(), piney_world::Phase::Play(n) if n > 30) => Some(w),
         _ => None,
@@ -25,7 +25,7 @@ pub(super) fn in_town(s: &Session) -> Option<&crate::area::AreaMode> {
 
 /// PERSONAL, Party, Add, member `pc`'s face, OK, the greeting closed: the
 /// pad for the menus as they stand (`None` once done).
-fn invite_pad(w: &crate::area::AreaMode, f: u64, pc: i32) -> Option<Raw> {
+fn invite_pad(w: &crate::mode::area::AreaMode, f: u64, pc: i32) -> Option<Raw> {
     let ui = w.ui();
     let c = &ui.ctrl;
     let still = |b: Buttons| Raw { buttons: b, analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
@@ -81,7 +81,7 @@ fn invite(s: &mut Session, pc: i32) {
 /// From the town to story area 14's field, until its fade in.
 pub(super) fn to_the_field(s: &mut Session, iso: &Path) {
     let mut d = Iso::open(iso).unwrap();
-    s.carry.world_man = crate::area::story_world_man(&mut d, 14, false).unwrap();
+    s.carry.world_man = crate::mode::area::story_world_man(&mut d, 14, false).unwrap();
     s.change_area_now(1, 14);
     hold(s, 128, 128, 900, |s| playing(s).is_some());
 }
@@ -130,7 +130,7 @@ fn faces_come_back_from_a_field() {
 }
 
 /// PERSONAL, Status, then R1 to party page `page` (`None` once there).
-fn status_pad(w: &crate::area::AreaMode, f: u64, page: i16) -> Option<Raw> {
+fn status_pad(w: &crate::mode::area::AreaMode, f: u64, page: i16) -> Option<Raw> {
     let c = &w.ui().ctrl;
     let still = |b: Buttons| Raw { buttons: b, analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
     let every = |n: u64, b: Buttons| still(if f.is_multiple_of(n) { b } else { Buttons::NONE });
@@ -154,7 +154,7 @@ fn status_pad(w: &crate::area::AreaMode, f: u64, page: i16) -> Option<Raw> {
 
 /// PERSONAL (menu 1 in a field), Gate Out (10), YES: the pad at frame
 /// `f`.
-fn gate_out_pad(a: &crate::area::AreaMode, f: u64) -> Raw {
+fn gate_out_pad(a: &crate::mode::area::AreaMode, f: u64) -> Raw {
     let ui = a.ui();
     let m = &ui.ctrl;
     let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };

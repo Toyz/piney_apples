@@ -4,7 +4,7 @@
 //! the town's or area's card with the server's, or "NOW LOADING" alone. Its
 //! task (`ccLoadDispTh`, 0x0019c290, priority 17) fades the card in until
 //! `ccSnd.gameStart`, holds 30 frames and fades 17 more; the port's loads take
-//! no time, so the card mostly shows those 47 (`--dvd`, [`crate::dvd`]). The
+//! no time, so the card mostly shows those 47 (`--dvd`, [`crate::extra::dvd`]). The
 //! card's layout is in docs/engine/field-walk.md.
 
 use piney_data::archive::Archive;

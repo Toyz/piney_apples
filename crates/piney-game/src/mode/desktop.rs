@@ -26,9 +26,9 @@ use piney_event::vm::{Library, Vm};
 use piney_input::Pad;
 use piney_toppage::TopPage;
 
+use crate::host::story::Announcements;
+use crate::host::stream::{FileList, StreamPlayer};
 use crate::mode::{Event, Mode};
-use crate::story::Announcements;
-use crate::stream::{FileList, StreamPlayer};
 
 /// `game.status` on the desktop.
 const STATUS_DESKTOP: i32 = 2;
@@ -101,7 +101,7 @@ pub(crate) struct HostState {
     /// The `area` instruction's story area and its words, and the `scene`
     /// that follows it (event 314's way into field 126 from here).
     pub(crate) area: Option<(i16, [Option<i32>; 3])>,
-    pub(crate) change: Option<crate::field_host::SceneChange>,
+    pub(crate) change: Option<crate::host::field_host::SceneChange>,
     /// The scripts' last write to `game.pauseFlag` (`staff_roll`).
     pub(crate) pause_write: Option<bool>,
     /// The scripts' `overlay 3` loaded GCMN.PRG since the session last
@@ -463,7 +463,7 @@ impl Host for Bridge<'_> {
     /// `ChangeRequest(6, 7)`, the last request of the frame.
     fn change_scene(&mut self, area: i16, town: i16, field: i16, dungeon: i16, floor: i16, block: i16) {
         let scene = [area, town, field, dungeon, floor, block];
-        self.st.change = Some(crate::field_host::SceneChange { scene, area: self.st.area });
+        self.st.change = Some(crate::host::field_host::SceneChange { scene, area: self.st.area });
         self.st.events.push(Event::ChangeMode { num: 6, sf: 7 });
     }
 
@@ -807,7 +807,7 @@ impl DesktopMode {
     /// Leave the desktop: the save and the event task, for the next mode.
     /// `ccGame::ChangeRequest` disables the task's phase.
     /// The scene the scripts sent the player to from the desktop.
-    pub fn scene_change(&self) -> Option<&crate::field_host::SceneChange> {
+    pub fn scene_change(&self) -> Option<&crate::host::field_host::SceneChange> {
         self.st.change.as_ref()
     }
 

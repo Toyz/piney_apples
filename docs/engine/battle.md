@@ -3722,9 +3722,9 @@ ccThFieldDisp (96)      the characters, the effects, WORLD::Draw /
 | the event instructions | [The events' battle instructions](#the-events-battle-instructions) over the combat (`World::pc_command`, `player_skill_*`, `set_event_hold`, `battle_ready`) |
 | the members' chat lines | the stage's runtime runs `Call::Chat` and `ChatMessageSender` (`Show::Chat`); `combat::chat` runs the rules' chat events on the members' AIs; piney-game opens the text in the member's balloon ([the chat lines](#the-chat-lines)) |
 | the battle music | `inBattle` each frame into the sound's `bgmChange` ([sound](sound.md#battle-music-bgmchange)) |
-| the effects | piney-game's `fx.rs` (`AreaFx`), installed into the world as `FieldFx`, one for every area: [effects](effects.md#driving-it) |
+| the effects | piney-game's `host/fx.rs` (`AreaFx`), installed into the world as `FieldFx`, one for every area: [effects](effects.md#driving-it) |
 | a character's name (the game's `ccChar` pointer) | `world::CharId`: `Member` (charTbl row), `Scene` (battle index), `Ride`, `Npc` (`GetNpc` code, the cast's), `Object` (`gimmickTbl` row, the cast's: the Chaos Gate); one `u32` handle for the menus (kind << 24: `Member` 1, `Scene` 2, `Ride` 3, `Object` 4, `Npc` 5); `World::char_place`, `tag_pos`, `chat_point`, `char_info` answer each, the cast through `Cast::own` |
-| the event host and the mode | piney-game's `ev_host.rs` (`EvHost<W: HostWorld>`, one `impl HostWorld for World` in `area.rs`) and one mode for every area, `AreaMode` (`Stage::Area`) |
+| the event host and the mode | piney-game's `host/ev_host.rs` (`EvHost<W: HostWorld>`, one `impl HostWorld for World` in `mode/area.rs`) and one mode for every area, `AreaMode` (`Stage::Area`) |
 | the lights each draw sees | `world::lights`: [field-game, the light group](field-game.md) |
 
 The effects' starters run where the next effect task is (the start of

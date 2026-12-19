@@ -31,12 +31,12 @@ fn in_area_23() -> Option<Session> {
         save.set_byte_at(offset::EVENT_STATUS, 80, 0, 1);
         let mut scene = Scene::first_log_in(volume_of(&iso), save);
         scene.go(piney_data::area::Go::ChangeScene([1, 1, 23, -1, -1, -1]), save);
-        let wm = crate::area::ev_area_world_man(&iso, 23, scene.server, save).unwrap().expect("area 23's words");
+        let wm = crate::mode::area::ev_area_world_man(&iso, 23, scene.server, save).unwrap().expect("area 23's words");
         scene.change_area(kind::DUNGEON, 0, save);
         start.at = crate::session::Resume::World(Box::new(crate::session::InWorld {
             scene,
             world_man: Some(wm),
-            spcs: Some(crate::start::party(25)),
+            spcs: Some(crate::mode::start::party(25)),
         }));
     })
 }
@@ -180,7 +180,7 @@ impl Walker {
     /// A foe of this room fought for three times [`HOPELESS`] and still
     /// standing (healers out of a lone Kite's reach): the story pilot
     /// drains any foe whose protect breaks then.
-    pub(super) fn held(&self, a: &crate::area::AreaMode, now: u64) -> bool {
+    pub(super) fn held(&self, a: &crate::mode::area::AreaMode, now: u64) -> bool {
         let c = a.world().combat();
         self.fought
             .iter()
@@ -813,12 +813,13 @@ fn in_story_dungeon(n: i32, town: i32, area: i32, played: u64, room: (i32, i32))
         save.update_flags(n, |f| f | played);
         let mut scene = Scene::first_log_in(volume_of(&iso), save);
         scene.go(piney_data::area::Go::ChangeScene([1, town, area, -1, -1, -1]), save);
-        let wm = crate::area::ev_area_world_man(&iso, area, scene.server, save).unwrap().expect("the area's words");
+        let wm =
+            crate::mode::area::ev_area_world_man(&iso, area, scene.server, save).unwrap().expect("the area's words");
         scene.change_scene(2, -2, -2, 0, room.0, room.1, save);
         start.at = crate::session::Resume::World(Box::new(crate::session::InWorld {
             scene,
             world_man: Some(wm),
-            spcs: Some(crate::start::party(n)),
+            spcs: Some(crate::mode::start::party(n)),
         }));
     })
 }
@@ -2060,7 +2061,7 @@ fn a_rooms_menu_is_made_anew_after_its_passes() {
             continue;
         }
         // What a script's menu_ban or noise in a pass would write.
-        if let crate::world::Setup::Pass(_) = a.setup() {
+        if let crate::mode::world::Setup::Pass(_) = a.setup() {
             let c = &mut a.ui_mut().ctrl;
             (c.forbid, c.inter_noiz, c.panel_alpha, c.mail_cnt) = (1, 3, 128, 7);
         }

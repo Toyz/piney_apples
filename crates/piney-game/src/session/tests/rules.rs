@@ -122,8 +122,8 @@ fn a_rule_s_actions_apply_and_its_state_goes_with_the_game() {
 /// same, the dungeon without its boxes and the entry counted.
 #[test]
 fn a_rule_s_switch_replays_from_a_pad_log() {
-    use crate::padlog::{self, Record, Step};
-    use crate::states::tests as st;
+    use crate::extra::padlog::{self, Record, Step};
+    use crate::extra::states::tests as st;
     no_boxes();
     let Some(iso) = infection() else { return };
     let words = nc::candidates(&iso, 1)[0];
@@ -220,11 +220,11 @@ fn a_later_volume_s_new_game_has_helba_s_mail_read() {
         let count = piney_desktop::content::mail_count(volume_of(&iso));
         assert_eq!(count, 375, "{disc}: the volume's own mails, below the port's slots");
         let mut d = Iso::open(&iso).unwrap();
-        let (on, _) = crate::world::new_game_ruled(&mut d, &Config::default()).unwrap();
+        let (on, _) = crate::mode::world::new_game_ruled(&mut d, &Config::default()).unwrap();
         assert_eq!(old_worlds::slot(&on.rules), Some(511), "{disc}: the slot");
         assert_eq!(on.save.mail(511), 4, "{disc}: read");
         assert_eq!(order(&on.save).last(), Some(&511), "{disc}: in the order");
-        let (off, _) = crate::world::new_game_ruled(&mut d, &Config::none_on()).unwrap();
+        let (off, _) = crate::mode::world::new_game_ruled(&mut d, &Config::none_on()).unwrap();
         assert!(port_used(&off.save).is_empty() && off.rules.kept().is_empty(), "{disc}: port mail with it off");
         let mut blind = on.save;
         nc::without_port_mail(&mut blind);
@@ -355,7 +355,8 @@ fn a_0_1_13_save_loads_and_migrates() {
             continue;
         }
         let dir = nc::card_dir(&format!("old-{disc}"));
-        let mut state = crate::world::new_game_ruled(&mut Iso::open(&iso).unwrap(), &Config::none_on()).unwrap().0;
+        let mut state =
+            crate::mode::world::new_game_ruled(&mut Iso::open(&iso).unwrap(), &Config::none_on()).unwrap().0;
         state.save.read_new_mail(511);
         nc::saved(&iso, &dir, &state);
         let folder = dir.join(piney_desktop::card::own_dir_name(volume_of(&iso)));

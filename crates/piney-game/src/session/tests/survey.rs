@@ -361,7 +361,7 @@ impl StoryPilot {
     /// strongest common foe met in this field or its dungeon by
     /// [`GRIND_OVER`], and everyone stands with most of his HP (out of a
     /// fight the pilot mends first).
-    fn grinding(&mut self, a: &crate::area::AreaMode) -> bool {
+    fn grinding(&mut self, a: &crate::mode::area::AreaMode) -> bool {
         use piney_battle::chara::Body;
         self.grind_wanted = false;
         if !self.unaided {
@@ -456,7 +456,7 @@ impl StoryPilot {
 
     /// A grinding exit: out and back in for the portals anew, unless the
     /// last one asked here has not come in [`GRIND_EXIT`] frames.
-    fn grind_leave(&mut self, a: &crate::area::AreaMode, f: u64) {
+    fn grind_leave(&mut self, a: &crate::mode::area::AreaMode, f: u64) {
         let sc = a.world().scene();
         let area = (sc.area, sc.field);
         if self.had_portals != Some(area) {
@@ -477,7 +477,7 @@ impl StoryPilot {
     /// Grinding in a field ([`Self::grinding`]): to the nearest magic
     /// portal and X to open it, its foes then fought; with none left, out
     /// by the gate and back for them anew.
-    fn grind_field(&mut self, a: &crate::area::AreaMode, f: u64) -> Option<Raw> {
+    fn grind_field(&mut self, a: &crate::mode::area::AreaMode, f: u64) -> Option<Raw> {
         let w = a.world();
         let c = w.combat();
         let playing = matches!(w.phase(), piney_world::Phase::Play(n) if n > 12);
@@ -554,7 +554,7 @@ impl StoryPilot {
     /// player rests. SP comes back out of a fight, the faster standing
     /// (`maxSP / 20` a second, `ccSpcChar::CheckSpRegeneSpeed`), and the
     /// heal follows. Not where the events hold the party, nor for one down.
-    fn resting(&self, a: &crate::area::AreaMode) -> bool {
+    fn resting(&self, a: &crate::mode::area::AreaMode) -> bool {
         if !self.unaided {
             return false;
         }
@@ -597,8 +597,10 @@ impl StoryPilot {
         if let Some(&lv) = self.needs.get(&(server, n)) {
             return lv;
         }
-        let lv =
-            Iso::open(iso).ok().and_then(|mut d| crate::area::story_world_man(&mut d, n, false).ok()).map_or(0, |wm| {
+        let lv = Iso::open(iso)
+            .ok()
+            .and_then(|mut d| crate::mode::area::story_world_man(&mut d, n, false).ok())
+            .map_or(0, |wm| {
                 let volume = piney_data::volume::Volume::from_number(words.volume).unwrap_or_default();
                 let (k, r) = story_rank(&wm, volume, server, n);
                 (0..4).map(|fl| words.analyze_enemies(server, k, r + fl)).max().unwrap_or(0) as i16
@@ -614,7 +616,7 @@ impl StoryPilot {
     /// of it by [`GRIND_OVER`] (the same, rated above it); or before an
     /// area behind a gate hack, while Virus Cores are short (an area whose
     /// foes' drains give one).
-    fn plan_detour(&mut self, s: &Session, w: &crate::area::AreaMode) {
+    fn plan_detour(&mut self, s: &Session, w: &crate::mode::area::AreaMode) {
         let Some(vm) = w.vm() else { return };
         let save = &w.world().state().save;
         let wants = story_wants(vm, save);
@@ -707,7 +709,7 @@ impl StoryPilot {
     /// Foe `e` Data Drain may give a Virus Core the story's next gated area
     /// is short of (`enemyTbl.item`: three codes, category 15 in the high
     /// half), while Kite's infection is under 60%: kills bring it down.
-    fn core_foe(&self, a: &crate::area::AreaMode, e: usize) -> bool {
+    fn core_foe(&self, a: &crate::mode::area::AreaMode, e: usize) -> bool {
         if !self.unaided || self.cores_short.is_empty() {
             return false;
         }
@@ -726,7 +728,7 @@ impl StoryPilot {
     /// ([`Want::Alone`]): he goes past the foes, as a player does, rather
     /// than fight them all on his own (Infection's field 18, foes of 7 in
     /// threes, killed Kite at 9 with his SP and potions spent).
-    fn lone_here(&self, a: &crate::area::AreaMode) -> bool {
+    fn lone_here(&self, a: &crate::mode::area::AreaMode) -> bool {
         let w = a.world();
         self.unaided
             && w.combat().members.len() == 1
@@ -736,7 +738,7 @@ impl StoryPilot {
     /// In a fight, a [`Self::core_foe`] up with its protect whole, unless
     /// holding back here has gone [`HOLD_TRIES`] frames with no break
     /// (QUA's Napylons heal each other faster than Kite's blows hurt).
-    fn holds_back(&self, a: &crate::area::AreaMode) -> bool {
+    fn holds_back(&self, a: &crate::mode::area::AreaMode) -> bool {
         let c = a.world().combat();
         let sc = a.world().scene();
         self.hold_failed != Some((sc.area, sc.field))
@@ -1035,7 +1037,7 @@ impl StoryPilot {
     /// In [`Self::item_spot`]'s room: to the box (or statue) and OK once it
     /// is the command target (the box's and the idol's menus are
     /// [`story_player`]'s). With none left to open, the room is noted done.
-    fn open_item(&mut self, a: &crate::area::AreaMode, wants: &[Want], f: u64) -> Option<Raw> {
+    fn open_item(&mut self, a: &crate::mode::area::AreaMode, wants: &[Want], f: u64) -> Option<Raw> {
         let w = a.world();
         let sc = w.scene();
         let (fl, room, at) = self.item_spot(w, wants)?;
@@ -1092,7 +1094,7 @@ impl StoryPilot {
     /// not yet opened: up to it and X, as a player takes what the
     /// rooms hold (the items sold for gold; `GetItemMenu`'s lines are the
     /// story player's OK).
-    fn open_box(&mut self, a: &crate::area::AreaMode, f: u64) -> Option<Raw> {
+    fn open_box(&mut self, a: &crate::mode::area::AreaMode, f: u64) -> Option<Raw> {
         if !self.unaided {
             return None;
         }
@@ -1142,7 +1144,7 @@ impl StoryPilot {
     /// [`Self::open_item`] goes. A block that waits on `no_active` waits on
     /// a switched-on statue too (`no_active_object`): MOON-2's (261) point
     /// 2 gives the Moon Knife it then takes.
-    fn open_point_statue(&mut self, a: &crate::area::AreaMode, wants: &[Want], f: u64) -> Option<Raw> {
+    fn open_point_statue(&mut self, a: &crate::mode::area::AreaMode, wants: &[Want], f: u64) -> Option<Raw> {
         let w = a.world();
         let sc = w.scene();
         let vm = a.vm()?;
@@ -1179,7 +1181,7 @@ impl StoryPilot {
     /// 300 frames: from a field PERSONAL (menu 1), Gate Out (menu 10), YES,
     /// back to town; from a dungeon a member's Sprite Ocarina (CHAT's
     /// eighth order), back to its field.
-    fn gate_out(&mut self, a: &crate::area::AreaMode, f: u64) -> Option<Raw> {
+    fn gate_out(&mut self, a: &crate::mode::area::AreaMode, f: u64) -> Option<Raw> {
         let w = a.world();
         let sc = w.scene();
         let vm = a.vm()?;
@@ -1284,7 +1286,7 @@ impl StoryPilot {
     /// A town's event NPC spoken to: once the talk the pilot started bans
     /// the menus (its event block plays), he is passed by after, as the
     /// `add_target`s of repeatable lines stay on the list (event 108's six).
-    fn note_town_talk(&mut self, w: &crate::area::AreaMode, f: u64) {
+    fn note_town_talk(&mut self, w: &crate::mode::area::AreaMode, f: u64) {
         let town = w.world().scene().town;
         if self.talk_town != Some(town) {
             (self.town_talked, self.town_talking, self.talk_town) = (Vec::new(), None, Some(town));
@@ -1318,7 +1320,7 @@ impl StoryPilot {
     /// (an event's NPC, else the Chaos Gate), planned again when Kite
     /// stops; within 400 of him, or with a menu or window up, None (the
     /// straight walk and the talk of [`story_player`]).
-    fn walk_in_town(&mut self, w: &crate::area::AreaMode, f: u64) -> Option<Raw> {
+    fn walk_in_town(&mut self, w: &crate::mode::area::AreaMode, f: u64) -> Option<Raw> {
         let world = w.world();
         let marker = |m: i16| world.marker(m).map(|mk| mk.pos);
         let (target, to) = match gate_goal(w, &self.town_talked, &self.errands())? {
@@ -1365,7 +1367,7 @@ impl StoryPilot {
     /// (`add_target`) and not yet spoken to here: the way to him round
     /// the walls, and OK once he is the command target. A talk counts once
     /// the event it starts bans the menus; else it is tried again.
-    fn talk_in_field(&mut self, a: &crate::area::AreaMode, f: u64) -> Option<Raw> {
+    fn talk_in_field(&mut self, a: &crate::mode::area::AreaMode, f: u64) -> Option<Raw> {
         let w = a.world();
         let sc = w.scene();
         if self.talk_place != Some((sc.area, sc.field)) {
@@ -1434,7 +1436,7 @@ impl StoryPilot {
     /// The fight through the menus, one action at a time ([`Self::choose`]);
     /// a heal, cure or revive before a walk after the foe. Against a boss
     /// the party's HP is watched for the most a member loses in a second.
-    fn fight(&mut self, a: &crate::area::AreaMode, f: u64) -> Option<Raw> {
+    fn fight(&mut self, a: &crate::mode::area::AreaMode, f: u64) -> Option<Raw> {
         self.now = f;
         // The hold's clock: from its start to a break or its end.
         let sc = a.world().scene();
@@ -1755,7 +1757,7 @@ impl StoryPilot {
     /// a member's heal, else Kite's, a potion, First Aid!; someone dry of SP
     /// (a third out of a fight, a sixth against a boss), a Mage's Soul; in a
     /// fight, Kite's strongest skill in reach that hurts the nearest foe.
-    fn choose(&self, a: &crate::area::AreaMode) -> Option<Action> {
+    fn choose(&self, a: &crate::mode::area::AreaMode) -> Option<Action> {
         let w = a.world();
         let ui = a.ui();
         let c = w.combat();
@@ -2226,7 +2228,7 @@ impl StoryPilot {
     /// fight that outlasts them (the goblins heal, and one outruns him)
     /// weighs again, at their full HP, one charm more for each run that
     /// fell short (GOB3-1's on Outbreak's own food draws, worklog 596).
-    fn provision(&mut self, a: &crate::area::AreaMode) {
+    fn provision(&mut self, a: &crate::mode::area::AreaMode) {
         let w = a.world();
         let sc = w.scene();
         // A field whose events want no clearing: no goblins' charms kept
@@ -2291,7 +2293,7 @@ impl StoryPilot {
     /// knows Data Drain: a walk to it, fight or not (its HP stops at half;
     /// only a drain ends it), as [`Self::walk_after`] goes (event 206's, in
     /// field 13's story map, roams far from the party).
-    fn approach_bug(&mut self, a: &crate::area::AreaMode, f: u64) -> Option<Raw> {
+    fn approach_bug(&mut self, a: &crate::mode::area::AreaMode, f: u64) -> Option<Raw> {
         let w = a.world();
         let c = w.combat();
         if piney_fieldui::items::skill_list(&a.ui().texts().items, w.state(), 0, 5)[0] != DATA_DRAIN {
@@ -2307,7 +2309,7 @@ impl StoryPilot {
     /// foe within 300: a walk to the live foe with the least HP (the nearest
     /// of those), as [`Self::walk_after`] goes. Side event 251's three
     /// golden goblins run from Kite and heal: one at a time.
-    fn approach_foe(&mut self, a: &crate::area::AreaMode, f: u64) -> Option<Raw> {
+    fn approach_foe(&mut self, a: &crate::mode::area::AreaMode, f: u64) -> Option<Raw> {
         let w = a.world();
         let c = w.combat();
         let sc = w.scene();
@@ -2411,7 +2413,7 @@ impl StoryPilot {
     /// ([`Want::Marker`]), in this field or this room of the dungeon, while
     /// nothing holds him: straight at it across a room, the field's way
     /// round its walls as [`Self::walk_after`]'s.
-    fn walk_to_marker(&mut self, a: &crate::area::AreaMode, wants: &[Want], f: u64) -> Option<Raw> {
+    fn walk_to_marker(&mut self, a: &crate::mode::area::AreaMode, wants: &[Want], f: u64) -> Option<Raw> {
         let w = a.world();
         let sc = w.scene();
         let playing = matches!(w.phase(), piney_world::Phase::Play(n) if n > 12);
@@ -2503,7 +2505,7 @@ impl StoryPilot {
     /// A frame of the walk into the field's dungeon, while nothing holds
     /// Kite: straight at the entrance's middle while far, then along
     /// [`entrance_path`] (made again whenever a check finds him stopped).
-    fn walk_into_dungeon(&mut self, a: &crate::area::AreaMode, f: u64) -> Option<Raw> {
+    fn walk_into_dungeon(&mut self, a: &crate::mode::area::AreaMode, f: u64) -> Option<Raw> {
         let w = a.world();
         let playing = matches!(w.phase(), piney_world::Phase::Play(n) if n > 12);
         let banned = a.calls().iter().rev().find_map(|(_, c)| match c.as_str() {
@@ -3052,10 +3054,10 @@ fn whole_story(disc: &str) {
     let frames: u64 = std::env::var("PINEY_SURVEY_FRAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(2_000_000);
     let iso = crate::check_image(disc);
     let Some(volume) = Iso::open(&iso).ok().and_then(|mut d| d.volume().ok()) else { return };
-    let story = crate::start::story(volume);
+    let story = crate::mode::start::story(volume);
     // The first event a story start can be made at (Infection's 1 and 2 are
     // the desktop's).
-    let first = story.iter().copied().find(|n| crate::start::POINTS.contains(n));
+    let first = story.iter().copied().find(|n| crate::mode::start::POINTS.contains(n));
     let (Some(first), Some(&last)) = (first, story.last()) else { return };
     let Some(mut s) = story_session_on(disc, first, |_| {}) else { return };
     let aids = Aids::from_env();
@@ -3218,7 +3220,7 @@ fn survey(disc: &str, events: std::ops::RangeInclusive<i32>) {
         if !iso.exists() {
             return;
         }
-        if crate::start::build(&iso, n).is_err() {
+        if crate::mode::start::build(&iso, n).is_err() {
             println!("story {n:2}: no start");
             continue;
         }
@@ -3400,7 +3402,7 @@ const DRAIN_NEAR: f32 = 1200.0;
 /// In a fight, a boss with its protect broken farther than [`DRAIN_NEAR`]
 /// from Kite, who knows Data Drain: the stick toward it (the target menu
 /// finds no one out of reach, and Innis roams where Skeith came to him).
-fn approach_boss(a: &crate::area::AreaMode) -> Option<Raw> {
+fn approach_boss(a: &crate::mode::area::AreaMode) -> Option<Raw> {
     let w = a.world();
     let c = w.combat();
     if c.battle.in_battle == 0
@@ -3457,7 +3459,7 @@ pub(super) fn run_toward(cam_z: f32, h: f32) -> Raw {
 /// `maxSpd` (22) times 1 + 1.6 `crisisRate` squared (`moveGold` act 1,
 /// `crisisRate` 1 - distance / 1300): 40 within 400. Kite runs about 26 a
 /// frame, 46 hasted (x1.75).
-fn haste_for_gold(a: &crate::area::AreaMode) -> Option<Action> {
+fn haste_for_gold(a: &crate::mode::area::AreaMode) -> Option<Action> {
     let w = a.world();
     let c = w.combat();
     let &(_, k) = c.members.first()?;
@@ -3519,7 +3521,7 @@ fn blows_land(c: &piney_world::combat::Combat, e: usize) -> bool {
 
 /// In a fight with nothing holding Kite: away from the nearest foe until
 /// the fight is over (Gate Out refuses in one: `GateoutMenu`).
-fn out_of_battle(a: &crate::area::AreaMode) -> Option<Raw> {
+fn out_of_battle(a: &crate::mode::area::AreaMode) -> Option<Raw> {
     let w = a.world();
     let c = w.combat();
     let playing = matches!(w.phase(), piney_world::Phase::Play(n) if n > 12);
@@ -3578,7 +3580,7 @@ fn focus(c: &piney_world::combat::Combat) -> Option<usize> {
 /// holds (`impItemList`, the cores at category 15), when the gate will
 /// ask its hack: its words' protect (`EVENTAREA_INFO.protect`, four
 /// (core, count) pairs), and the whole ask.
-fn cores_short(w: &crate::area::AreaMode) -> (Cores, Cores) {
+fn cores_short(w: &crate::mode::area::AreaMode) -> (Cores, Cores) {
     let Some(vm) = w.vm() else { return (Vec::new(), Vec::new()) };
     let save = &w.world().state().save;
     let words = &w.ui().texts().words;
@@ -3618,7 +3620,8 @@ fn story_rank(wm: &piney_world::area::WorldMan, volume: piney_data::volume::Volu
 /// registers from its rank ([`story_rank`], the next three, and each floor's
 /// one on) and their `enemyTbl.item` codes of category 15.
 fn area_cores(iso: &std::path::Path, volume: piney_data::volume::Volume, server: i32, n: i32) -> Vec<i32> {
-    let Some(wm) = Iso::open(iso).ok().and_then(|mut d| crate::area::story_world_man(&mut d, n, false).ok()) else {
+    let Some(wm) = Iso::open(iso).ok().and_then(|mut d| crate::mode::area::story_world_man(&mut d, n, false).ok())
+    else {
         return Vec::new();
     };
     let (k, r) = story_rank(&wm, volume, server, n);
@@ -3669,7 +3672,7 @@ fn better_weapon(
 /// Kite starts with 1000 GP and a blade of 20 attack, Mac Anu's sells 40):
 /// one over the one worn that the server's weapon shop sells and the gold
 /// pays for, none while the bag holds one to put on.
-fn shop_weapon(w: &crate::area::AreaMode) -> Option<i16> {
+fn shop_weapon(w: &crate::mode::area::AreaMode) -> Option<i16> {
     let world = w.world();
     let state = world.state();
     let raw = &w.ui().texts().pers.equip_raw;
@@ -3702,7 +3705,7 @@ fn bag_weapon(raw: &piney_fieldui::menus::equip::EquipRaw, state: &piney_desktop
 /// equipment he carries (categories 0-9; none is worn from the bag), the
 /// gifts and odds (13 but the Fairy's Orb, 14), and of the spell charms
 /// (11) all but three of each (the Speed Charms kept whole).
-fn spare(w: &crate::area::AreaMode) -> Vec<Buy> {
+fn spare(w: &crate::mode::area::AreaMode) -> Vec<Buy> {
     let state = w.world().state();
     let wear = bag_weapon(&w.ui().texts().pers.equip_raw, state);
     let mut out: Vec<Buy> = Vec::new();
@@ -3794,7 +3797,7 @@ fn nearest_seed(c: &piney_world::combat::Combat) -> Option<usize> {
 /// A Corbenik seed about to burst (under 40 frames left) within 950 of
 /// Kite: he runs from the nearest such, as a player who has seen the
 /// count does.
-fn flee_seeds(a: &crate::area::AreaMode) -> Option<Raw> {
+fn flee_seeds(a: &crate::mode::area::AreaMode) -> Option<Raw> {
     let w = a.world();
     let c = w.combat();
     let p = w.kite().pos().map(f32::from_bits);
@@ -3815,7 +3818,7 @@ fn flee_seeds(a: &crate::area::AreaMode) -> Option<Raw> {
 
 /// In a fight with no field foe near, a walk to within 350 of [`focus`]'s
 /// part, else of the boss's nearest listed part.
-fn approach_part(a: &crate::area::AreaMode) -> Option<Raw> {
+fn approach_part(a: &crate::mode::area::AreaMode) -> Option<Raw> {
     let w = a.world();
     let c = w.combat();
     if c.battle.in_battle == 0 {
@@ -3847,7 +3850,7 @@ fn approach_part(a: &crate::area::AreaMode) -> Option<Raw> {
 /// Gorre's dash to the centre, Macha's escapes), and on until it is his
 /// command target (Macha floats out of his facing); battle mode or not
 /// (Macha's escapes take her past its 2,200).
-fn approach_roamer(a: &crate::area::AreaMode) -> Option<Raw> {
+fn approach_roamer(a: &crate::mode::area::AreaMode) -> Option<Raw> {
     let w = a.world();
     let c = w.combat();
     let r = c
@@ -3875,7 +3878,7 @@ fn approach_roamer(a: &crate::area::AreaMode) -> Option<Raw> {
 }
 
 /// Kyvia's fourth fight a line (`PINEY_DEBUG_PILOT`).
-fn kyvia_trace(a: &crate::area::AreaMode, f: u64) {
+fn kyvia_trace(a: &crate::mode::area::AreaMode, f: u64) {
     use piney_battle::boss::kyvia::fourth::Places;
     use piney_battle::boss::kyvia::{Disc, Kyvia, SlaveCore};
     let w = a.world();
@@ -3907,7 +3910,7 @@ fn kyvia_trace(a: &crate::area::AreaMode, f: u64) {
 /// Kyvia's fourth body waiting for Kite (`StFlg` 1, not rising): the walk
 /// to the next place it opened (`CoreAppearPos[CoreLvCount]`), to within
 /// 100, as a player goes on past the opened gate.
-fn kyvia_place(a: &crate::area::AreaMode) -> Option<Raw> {
+fn kyvia_place(a: &crate::mode::area::AreaMode) -> Option<Raw> {
     use piney_battle::boss::kyvia::Disc;
     use piney_battle::boss::kyvia::fourth::Places;
     let w = a.world();
@@ -3929,7 +3932,7 @@ fn kyvia_place(a: &crate::area::AreaMode) -> Option<Raw> {
 /// Macha winding up her wave (its blow 55 frames on reaches 900, takes
 /// SP and confuses): Kite runs from her while within 1,000, as a player
 /// who has seen it does.
-fn flee_wave(a: &crate::area::AreaMode) -> Option<Raw> {
+fn flee_wave(a: &crate::mode::area::AreaMode) -> Option<Raw> {
     use piney_battle::boss::macha::act;
     let w = a.world();
     let c = w.combat();
@@ -3951,7 +3954,7 @@ fn flee_wave(a: &crate::area::AreaMode) -> Option<Raw> {
 /// Kite straight to the story map's door ([`piney_world::world::World::door`]),
 /// the story wanting the block beyond it: while the field plays, no menu
 /// is up and the events do not bar it.
-fn walk_to_door(a: &crate::area::AreaMode) -> Option<Raw> {
+fn walk_to_door(a: &crate::mode::area::AreaMode) -> Option<Raw> {
     let w = a.world();
     let playing = matches!(w.phase(), piney_world::Phase::Play(n) if n > 12);
     let banned = a.calls().iter().rev().find_map(|(_, c)| match c.as_str() {
@@ -3981,7 +3984,7 @@ fn arena_door(w: &piney_world::world::World, wants: &[Want]) -> Option<(usize, u
 
 /// The party's and the foes' HP and levels (the foes by name), for
 /// `PINEY_DEBUG_PILOT`.
-pub(super) fn fighters(a: &crate::area::AreaMode) -> String {
+pub(super) fn fighters(a: &crate::mode::area::AreaMode) -> String {
     use piney_battle::chara::Body;
     let c = a.world().combat();
     let one = |k: usize| {
@@ -4339,14 +4342,14 @@ fn event_115_field_13_talks_to_six() {
     }
     let mut d = Iso::open(&iso).unwrap();
     let archive = std::sync::Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let start = crate::start::build(&iso, 115).unwrap();
+    let start = crate::mode::start::build(&iso, 115).unwrap();
     let mut state = start.state;
     let flag = state.save.event_flag(115);
     state.save.set_event_flag(115, flag | ((1 << 13) - 1));
     state.save.set_u8(piney_data::save::offset::EVENT_STATUS, 1);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
-    let wm = crate::area::story_world_man(&mut d, 52, false).unwrap();
-    let wm = crate::area::ev_area_number(&iso, 13, &wm, &state.save).unwrap();
+    let wm = crate::mode::area::story_world_man(&mut d, 52, false).unwrap();
+    let wm = crate::mode::area::ev_area_number(&iso, 13, &wm, &state.save).unwrap();
     scene.change_scene(1, 2, 13, -1, -1, -1, &mut state.save);
     let mut s = Session::in_world(iso, archive, None, state, Some(start.vm), scene, Some(wm)).unwrap();
     let mut pad = Pad::default();

@@ -4,7 +4,7 @@
 //! the boot's `ccStartEvent(volumeNum, 0)` brings Infection's events
 //! forward, event 11's `data_drain` among them, so a New Game there starts
 //! with the bracelet's colours. The towns built straight from
-//! [`crate::world::new_game_state`] once left the boot out.
+//! [`crate::mode::world::new_game_state`] once left the boot out.
 
 use super::*;
 
@@ -22,7 +22,7 @@ fn title_new_game(disc: &str) -> Option<SaveData> {
     Some(s.save_mut().expect("the desktop's save").clone())
 }
 
-/// [`crate::world::new_game_state`] is the title's New Game, byte for
+/// [`crate::mode::world::new_game_state`] is the title's New Game, byte for
 /// byte but the play time the desktop has begun to count, on every volume:
 /// on the later ones with the bracelet.
 #[test]
@@ -30,7 +30,7 @@ fn the_built_new_game_is_the_title_s() {
     for disc in DISCS {
         let Some(title) = title_new_game(disc) else { continue };
         let iso = crate::check_image(disc);
-        let built = crate::world::new_game_state(&mut Iso::open(&iso).unwrap()).unwrap().save;
+        let built = crate::mode::world::new_game_state(&mut Iso::open(&iso).unwrap()).unwrap().save;
         let differ: Vec<usize> = (0..title.bytes().len())
             .filter(|&i| !PLAY_TIME.contains(&i) && title.bytes()[i] != built.bytes()[i])
             .take(16)
@@ -52,7 +52,7 @@ fn kite_wears_the_bracelet_s_colours_in_a_later_volume_s_town() {
         }
         let mut d = Iso::open(&iso).unwrap();
         let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-        let mut state = crate::world::new_game_state(&mut d).unwrap();
+        let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
         let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
         let s = Session::in_world(iso, archive, None, state, None, scene, None).unwrap();
         let Stage::Area(w) = &s.stage else { panic!("{disc}: not in the town") };

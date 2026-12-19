@@ -8,7 +8,7 @@ worklog: 652, 654
 
 # Rewind, recent play run back
 
-Not the game's: `crates/piney-game/src/rewind.rs`. While play goes on,
+Not the game's: `crates/piney-game/src/extra/rewind.rs`. While play goes on,
 the window keeps a state of the whole game every fourth frame in a ring.
 Hold the rewind and the game runs backward through them; let go and it
 plays on from the state shown. Letting go is a load of that state, so

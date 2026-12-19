@@ -328,7 +328,7 @@ pause), `Shocks`, `ShockBurst`, `LeafAfterImage`, `Count`.
 `piney_effect::boss::magus` makes the generators (`start`, `gen_op`), the
 needles (`Needles`, drawn from the rules' `Needle` each frame), a leaf's
 burst (`leaf_explode`), a shock (`laser_shock`) and its burst
-(`shock_burst`); piney-game's `fx.rs` starts them from the shows and syncs
+(`shock_burst`); piney-game's `host/fx.rs` starts them from the shows and syncs
 the needles, bursts and markers after the boss's task (`magus_shows`).
 `piney_world::combat::boss` finds the shocks (`magus_shocks`: the laser
 clip `ANM_ex31atc2` one step on, or from frame 0 when another clip plays,

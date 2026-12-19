@@ -21,7 +21,7 @@ fn give_flute(save: &mut piney_data::save::SaveData, server: i32) {
 fn field_words(disc: &str, server: i32) -> Option<[i32; 3]> {
     let iso = crate::check_image(disc);
     let mut disc = Iso::open(&iso).ok()?;
-    let t = crate::area::area_tables(&mut disc).unwrap();
+    let t = crate::mode::area::area_tables(&mut disc).unwrap();
     let words = |slot: usize| t.words.iter().filter(|w| w.slot == slot).map(|w| w.id).collect::<Vec<_>>();
     let (a, b, c) = (words(0), words(1), words(2));
     for &z in &c {
@@ -55,9 +55,9 @@ fn new_game_in_field(disc_name: &str) -> Option<(Session, i32)> {
         return None;
     }
     let mut d = Iso::open(&iso).unwrap();
-    let tables = crate::area::area_tables(&mut d).unwrap();
+    let tables = crate::mode::area::area_tables(&mut d).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut state = crate::world::new_game_state(&mut d).unwrap();
+    let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     let save = &mut state.save;
     save.set_u8(offset::LAST_TOWN, 1);
     let mut scene = Scene::first_log_in(volume_of(&iso), save);
@@ -88,7 +88,7 @@ pub(super) fn in_field_on(disc_name: &str, event: i32) -> Option<(Session, i32)>
         return None;
     }
     let mut disc = Iso::open(&iso).unwrap();
-    let tables = crate::area::area_tables(&mut disc).unwrap();
+    let tables = crate::mode::area::area_tables(&mut disc).unwrap();
     let mut server = 0;
     let s = story_session_on(disc_name, event, |start| {
         let save = &mut start.state.save;
@@ -104,7 +104,7 @@ pub(super) fn in_field_on(disc_name: &str, event: i32) -> Option<(Session, i32)>
         start.at = crate::session::Resume::World(Box::new(crate::session::InWorld {
             scene,
             world_man: Some(wm),
-            spcs: Some(crate::start::party(event)),
+            spcs: Some(crate::mode::start::party(event)),
         }));
     })?;
     Some((s, server))
@@ -114,7 +114,7 @@ pub(super) fn raw(buttons: Buttons, ly: u8) -> Raw {
     Raw { buttons, analog: true, lx: 128, ly, rx: 128, ry: 128, ..Raw::default() }
 }
 
-pub(super) fn area(s: &Session) -> &crate::area::AreaMode {
+pub(super) fn area(s: &Session) -> &crate::mode::area::AreaMode {
     match &s.stage {
         Stage::Area(a) if !a.in_town() => a,
         _ => panic!("not in the field: {}", Mode::title(s)),

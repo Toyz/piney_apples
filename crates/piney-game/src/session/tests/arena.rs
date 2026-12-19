@@ -56,7 +56,7 @@ pub(super) fn arena_session(a: &Arena, members: &[i32]) -> Option<Session> {
     }
     let mut d = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let start = crate::start::build(&iso, a.event).unwrap();
+    let start = crate::mode::start::build(&iso, a.event).unwrap();
     let mut state = start.state;
     let f = state.save.event_flag(a.event as usize);
     state.save.set_event_flag(a.event as usize, f | a.done);
@@ -65,10 +65,10 @@ pub(super) fn arena_session(a: &Arena, members: &[i32]) -> Option<Session> {
         state.save.set_u8(offset::EVENT_STATUS + k, v);
     }
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
-    let wm = crate::area::story_world_man(&mut d, a.dungeon, false).unwrap();
-    let wm = crate::area::ev_area_number(&iso, a.field, &wm, &state.save).unwrap();
+    let wm = crate::mode::area::story_world_man(&mut d, a.dungeon, false).unwrap();
+    let wm = crate::mode::area::ev_area_number(&iso, a.field, &wm, &state.save).unwrap();
     scene.change_scene(1, a.town, a.field, -1, -1, -1, &mut state.save);
-    let spcs = Some(crate::start::party_of(members));
+    let spcs = Some(crate::mode::start::party_of(members));
     let at = Resume::World(Box::new(InWorld { scene, world_man: Some(wm), spcs }));
     Some(Session::resume(iso, archive, None, state, start.vm, at).unwrap())
 }

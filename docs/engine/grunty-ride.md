@@ -18,7 +18,7 @@ no heed, the party's AI keeps still, and the music is `BGM.BIN`'s first
 track. The port is `crates/piney-battle/src/party/ride.rs` (the object's
 rules), `crates/piney-world/src/combat/ride.rs` (its frame on the field's
 tasks, its two clumps), `crates/piney-world/src/field/world/ride.rs` (the
-party asleep and awake, the flags) and `crates/piney-game/src/area/ride.rs`
+party asleep and awake, the flags) and `crates/piney-game/src/mode/area/ride.rs`
 (the sequence on the fader, the menu and the music).
 
 ## The call
