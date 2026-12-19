@@ -10,55 +10,28 @@
 #![deny(clippy::print_stdout)]
 #![forbid(unsafe_code)]
 
-pub mod ability;
-pub mod arrival;
+#[doc(alias = "ccBossEffManager")]
 pub mod boss;
-pub mod convergence;
-pub mod corbenik;
-pub mod damupr;
-pub mod debris;
 pub mod dmath;
-pub mod drain;
 pub mod draw;
-pub mod drawelm;
-pub mod dust;
 pub mod eff;
+#[doc(alias = "ccEffectCtrl")]
 pub mod effect;
+#[doc(alias = "ccEffectElementManager")]
 pub mod element;
-pub mod fall;
-pub mod fidchell;
 pub mod files;
+#[doc(alias = "flyFontCtrl")]
 pub mod flyfont;
-pub mod gimmick;
-pub mod gorre;
-pub mod heal;
-pub mod hit;
 pub mod host;
-pub mod innis;
-pub mod kyvia;
-pub mod levelup;
-pub mod macha;
-pub mod magus;
 pub mod nodes;
 pub mod particle;
-pub mod pfx;
-pub mod pg;
 pub mod portal;
-pub mod ring;
-pub mod shield;
-pub mod shockwave;
-pub mod skillstart;
 pub mod space;
+#[doc(alias = "ccSkill")]
 pub mod spell;
 pub mod sprite;
 pub mod stfroll;
 pub mod strfx;
-pub mod summoned;
-pub mod summons;
-pub mod tarvos;
-pub mod thunder;
-pub mod tornado;
-pub mod upheaval;
 
 use piney_battle::camera::CamId;
 use piney_data::Result;
@@ -69,9 +42,13 @@ use piney_desktop::layers::Layers;
 
 pub use piney_world::ee::{self, F, ONE, V4};
 
+use crate::boss::{corbenik, fidchell, innis, kyvia, macha, magus, tarvos};
 use crate::draw::{Camera, DrawRec};
 use crate::effect::EffectCtrl;
+use crate::effect::{ability, arrival, drain, dust, gimmick, heal, hit, levelup, pg, shockwave, skillstart};
+use crate::element::shield;
 use crate::files::Assets;
+use crate::flyfont::damupr;
 use crate::particle::Particles;
 
 /// What `ccLandHitCheck2` answers for no hit: 9900.0.

@@ -17,7 +17,7 @@ use piney_effect::draw::{Camera, DrawRec};
 use piney_effect::eff::Eff;
 use piney_effect::effect::{Effect, Obj};
 use piney_effect::portal::{CircleEvent, CircleInput, MagicCircle};
-use piney_effect::{CharRef, Effects, Event, Host, ONE, V4, VecRef, dmath, drain, space};
+use piney_effect::{CharRef, Effects, Event, Host, ONE, V4, VecRef, dmath, effect::drain, space};
 use piney_world::Rand;
 
 fn hex(s: &str) -> u32 {

@@ -161,7 +161,7 @@ the phantom takes its target's.
 - `piney_world::combat::boss` starts it for `entry 7 6` (`TARVOS`), its
   body `CMP_trall`, the drained `CMP_trall2`, the waves and the
   transfer's fog over the body.
-- `piney_effect::tarvos` draws the spikes, the sprite, the lights'
+- `piney_effect::boss::tarvos` draws the spikes, the sprite, the lights'
   generators, the bursts, the transfer's and eruption's generators and
   the shield.
 

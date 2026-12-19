@@ -359,7 +359,7 @@ eye and pitch are calls on the boss's own camera
 and its `xrot`) at the rules' point. The blur's colour, the
 particles and the shield are `Out::Blur`, `Particles` and `Shield`.
 
-`piney_effect::innis` draws the missiles: each made at its `Out::Effect`
+`piney_effect::boss::innis` draws the missiles: each made at its `Out::Effect`
 and drawn after the boss's task from the flight its rules' `Draw` left
 (`BossEffects::sync_missiles`), its trails on anchors, its landing's calls
 made there (the rocks' and the dust's `rand()` come after the boss's task,

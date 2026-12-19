@@ -16,18 +16,18 @@ use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_data::volume::Volume;
 use piney_effect::draw::{Camera, DrawRec};
-use piney_effect::drawelm::{AnmObj, DrawElm, DrawKind};
 use piney_effect::eff::Eff;
+use piney_effect::effect::thunder::{Effect2, ThunderBolt, ThunderData};
 use piney_effect::effect::{Effect, Obj};
 use piney_effect::element::ElmPtr;
+use piney_effect::element::drawelm::{AnmObj, DrawElm, DrawKind};
 use piney_effect::element::{Animate, Base, Element};
 use piney_effect::files::ObjRef;
 use piney_effect::particle::Generator;
 use piney_effect::spell::Spell;
-use piney_effect::summoned::{SummonKind, Summoned};
-use piney_effect::thunder::{Effect2, ThunderBolt, ThunderData};
-use piney_effect::upheaval::{MngrKind, PartKind};
-use piney_effect::{CharRef, Effects, Event, Host, IntRef, ONE, V4, VecRef, convergence, summons};
+use piney_effect::spell::summoned::{SummonKind, Summoned};
+use piney_effect::spell::upheaval::{MngrKind, PartKind};
+use piney_effect::{CharRef, Effects, Event, Host, IntRef, ONE, V4, VecRef, spell::convergence, spell::summons};
 use piney_world::Rand;
 
 fn hex(s: &str) -> u32 {
@@ -135,7 +135,7 @@ impl Host for Probe {
     /// The ccChar's word at +0x1e0 (an idol's `effsw`), else on.
     fn char_int(&self, c: CharRef, off: u16) -> i32 {
         match off {
-            piney_effect::gimmick::IDOL_EFFSW => self.ch(c).map_or(0, |c| c.effsw),
+            piney_effect::effect::gimmick::IDOL_EFFSW => self.ch(c).map_or(0, |c| c.effsw),
             _ => 1,
         }
     }
@@ -736,7 +736,7 @@ fn summoned(fx: &Effects, u: &Summoned) -> String {
     format!("[\"{}\", {}]", u.class(), j.s())
 }
 
-fn fall_elm(fx: &Effects, f: &piney_effect::fall::FallElement) -> String {
+fn fall_elm(fx: &Effects, f: &piney_effect::spell::fall::FallElement) -> String {
     let mut j = J::new();
     base(&mut j, &f.base);
     j.raw("m_drawElmTbl", &format!("[{}]", vec!["null"; 256].join(", "))).i("m_elmNum", f.elm_num);
@@ -1223,7 +1223,7 @@ fn main() {
                     "removetrap" => fx.remove_trap(&mut host, v3(1), i(4), i(5)),
                     "virus" => fx.virus_crystal(&mut host, v3(1)),
                     "crushbarrel" | "crushegg" | "crushpot" | "crushcorpse" => {
-                        use piney_effect::gimmick::Fragment;
+                        use piney_effect::effect::gimmick::Fragment;
                         let kind = match name {
                             "crushbarrel" => Fragment::Wood,
                             "crushegg" => Fragment::Eggshell,
@@ -1244,7 +1244,7 @@ fn main() {
                     "brothershield" => fx.brother_shield(&mut host, n(1), i(2)),
                     "icerock" => {
                         let (ctrl, mut cx) = fx.split(&mut host);
-                        piney_effect::debris::eff_ice_rock(ctrl, &mut cx, v3(1), v3(4), n(7), n(8), i(9))
+                        piney_effect::effect::debris::eff_ice_rock(ctrl, &mut cx, v3(1), v3(4), n(7), n(8), i(9))
                     }
                     "spawn" => {
                         let (ctrl, cx) = fx.split(&mut host);

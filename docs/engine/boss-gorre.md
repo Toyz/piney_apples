@@ -329,7 +329,7 @@ place, and a scale of 1000. Its `Draw` (0x00480b70):
 - Burst: 60 more `Draw`s, then the slot frees. Eleven shrinking `Draw`s
   (1000 down to 0) and sixty-one after: the 72 the rules count.
 
-In the port: `piney_effect::gorre::PhotonFlash`, made by `Make::FinalPhotonFlash`
+In the port: `piney_effect::boss::gorre::PhotonFlash`, made by `Make::FinalPhotonFlash`
 from piney-game's `boss_make`; it runs alone in the effects' manager, the
 ring made after its `Draw` in the same pass.
 

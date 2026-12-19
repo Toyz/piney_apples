@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-668 entries: audio 53, battle 177, build 44, content 6, decomp 46, disc 6, engine 67, format 18, iop 3, render 140, save 30, script 68, test 293, tooling 77, ui 138, video 20, volumes 125, world 208. 207 entries still have open questions - [listed below](#still-open).
+669 entries: audio 53, battle 177, build 45, content 6, decomp 46, disc 6, engine 68, format 18, iop 3, render 140, save 30, script 68, test 294, tooling 77, ui 138, video 20, volumes 125, world 208. 207 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -680,6 +680,7 @@ The [reference](docs/README.md) says what is true now.
 | 666 | [One marker reader for ccEntryEventMng's branches and the event camera; the party's entries placed in the one walk of entry[]](worklog/0666-one-marker-reader-for-ccentryeventmng-s-branches-and-the.md) | 2026-12-19 | world, script, decomp, volumes |
 | 667 | [Every change of scene and mode through one ChangeRequest path; the gate's warp puts the town to sleep](worklog/0667-every-change-of-scene-and-mode-through-one-changerequest.md) | 2026-12-19 | engine, world, decomp |
 | 668 | [Boss Python harnesses share one machine and one case set-up](worklog/0668-boss-python-harnesses-share-one-machine-and-one-case-set-up.md) | 2026-12-19 | test, battle, tooling |
+| 669 | [piney-effect by system: a module tree, effects by kind as rows, one dmath](worklog/0669-piney-effect-by-system-a-module-tree-effects-by-kind-as.md) | 2026-12-19 | engine, build, test |
 
 ## Still open
 

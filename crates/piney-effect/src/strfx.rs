@@ -8,7 +8,7 @@
 
 use crate::ee::{self, F, ONE, V4};
 use crate::effect::{EffectCtrl, Next};
-use crate::{Cx, VecRef, arrival, hit};
+use crate::{Cx, VecRef, effect::arrival, effect::hit};
 
 pub const HIT_MARK: i16 = 0;
 pub const HIT_RING: i16 = 1;

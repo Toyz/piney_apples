@@ -417,7 +417,10 @@ impl FieldFx for AreaFx {
             effsw_generators: (self.fx.particles.gens.iter())
                 .filter(|g| g.kill_flag < 2)
                 .filter(|g| {
-                    matches!(g.sync_sw, Some(piney_effect::IntRef::CharAt(_, piney_effect::gimmick::IDOL_EFFSW)))
+                    matches!(
+                        g.sync_sw,
+                        Some(piney_effect::IntRef::CharAt(_, piney_effect::effect::gimmick::IDOL_EFFSW))
+                    )
                 })
                 .count(),
             char_generators: (self.fx.particles.gens.iter())
@@ -704,7 +707,7 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
         }
         // ccGimBox::breakObject: the breakable's pieces and dust.
         Show::Entry(entry::Out::Crush { what, pos }) => {
-            if let Some(kind) = piney_effect::gimmick::Fragment::of_crush(*what) {
+            if let Some(kind) = piney_effect::effect::gimmick::Fragment::of_crush(*what) {
                 fx.crush(h, kind, *pos, 0);
             }
         }
@@ -849,9 +852,9 @@ fn cast_start(fx: &mut Effects, h: &mut BattleHost, o: &piney_world::world::cast
                 NpcEvent::Merchant(SysopEvent::Vanish) => {
                     let pos = h.char_pos(me);
                     let (ctrl, mut cx) = fx.split(h);
-                    piney_effect::skillstart::eff_skill_exec_force_ring(ctrl, &mut cx, me, 4, 1);
-                    piney_effect::skillstart::eff_skill_exec_force_ring2(ctrl, &mut cx, me, 4, 1);
-                    piney_effect::tornado::eff_skill_tornade_rings_pos(ctrl, &mut cx, pos, 4, 3);
+                    piney_effect::effect::skillstart::eff_skill_exec_force_ring(ctrl, &mut cx, me, 4, 1);
+                    piney_effect::effect::skillstart::eff_skill_exec_force_ring2(ctrl, &mut cx, me, 4, 1);
+                    piney_effect::effect::tornado::eff_skill_tornade_rings_pos(ctrl, &mut cx, pos, 4, 3);
                 }
                 NpcEvent::Dog(DogEvent::Smoke { pos, v }) => {
                     fx.smoke(h, pos, v, 0x4040_0000, 10, 1, 512, 32);
@@ -1143,7 +1146,7 @@ impl Host for BattleHost<'_, '_> {
     /// the idol is gone.
     fn char_int(&self, c: CharRef, off: u16) -> i32 {
         match off {
-            piney_effect::gimmick::IDOL_EFFSW => match self.w.ctrl.entry_obj(c as usize).map(|o| &o.class) {
+            piney_effect::effect::gimmick::IDOL_EFFSW => match self.w.ctrl.entry_obj(c as usize).map(|o| &o.class) {
                 Some(piney_battle::gimmick::Class::Idol(i)) => i.effsw,
                 Some(piney_battle::gimmick::Class::Etc(e)) => e.effsw,
                 _ => 0,

@@ -5,10 +5,10 @@
 //! (the particle fades out); `fieldType` 3 ends a particle within two frames'
 //! flight of the generator. The cases are in docs/engine/particles.md.
 
-use super::dmath;
 use super::one::Particle;
 use super::tables::FfParam;
 use super::{Generator, normal2angle};
+use crate::dmath;
 use crate::ee::{self, F, ONE, V4};
 use piney_data::volume::Volume;
 use piney_data::vu0;

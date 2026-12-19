@@ -134,7 +134,7 @@ comes.
   with the case's places); the ball (`Out::Picture`)
   and its light (`Out::Light`), the waves at their scale, and the laser's
   land hits through `Field::line`.
-- `piney_effect::macha` draws the bolts, blasts, bursts and dust.
+- `piney_effect::boss::macha` draws the bolts, blasts, bursts and dust.
 
 ## Checks
 

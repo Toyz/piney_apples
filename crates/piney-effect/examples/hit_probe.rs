@@ -12,9 +12,9 @@ use std::io::BufRead;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
-use piney_effect::damupr::DamUprStr;
 use piney_effect::draw::{Camera, DrawRec};
 use piney_effect::effect::{Effect, Obj};
+use piney_effect::flyfont::damupr::DamUprStr;
 use piney_effect::flyfont::{FlyFonts, Font};
 use piney_effect::particle::{Generator, Obj as PObj, Particle};
 use piney_effect::{CharRef, Effects, Event, F, Host, IntRef, ONE, V4, VecRef};

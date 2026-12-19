@@ -8,7 +8,6 @@
 //! [`IntRef`], read through the [`Host`]. See docs/engine/particles.md.
 
 mod condition;
-pub mod dmath;
 pub mod force;
 mod generator;
 pub mod one;
@@ -223,7 +222,7 @@ impl Particles {
     }
 
     /// `new ccParticleGenerator(param, 0, 0, 0, 0)` of any row (another
-    /// table's, read with [`GenParam::read`]).
+    /// table's, read with [`tables::GenParam::other`]).
     pub fn generator_from(&mut self, assets: &Assets, param: GenParam) -> Generator {
         Generator::new(Some(param), [None; 4], &assets.particle.force_fields, &mut self.generator_serial)
     }

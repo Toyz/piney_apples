@@ -924,9 +924,9 @@ arrival.
 What the battle shows where a blow lands: the hit spark, ring and photons,
 the protect gauge's break, the attribute guard and critical, the words
 (CRITICAL, DYING, NO DAMAGE), and the damage and recovery numbers. Ported in
-`crates/piney-effect`: `hit.rs` (the effects), `flyfont.rs` (the rising
-numbers and the `flyFont` sprite they and the stacked numbers draw with),
-`damupr.rs` (the stacked numbers). Every function below is checked bit-exact against the game's own code in
+`crates/piney-effect`: `effect/hit.rs` (the effects), `flyfont/mod.rs` (the
+rising numbers and the `flyFont` sprite they and the stacked numbers draw
+with), `flyfont/damupr.rs` (the stacked numbers). Every function below is checked bit-exact against the game's own code in
 eemu ([Checks](#checks)), except where [Unknown](#unknown) says otherwise.
 
 ### Entry points
@@ -2043,24 +2043,24 @@ inputs: the run-time supplies them, and this crate does not port them.
 
 | module | what |
 | --- | --- |
-| `effect.rs` | `ccEffect`, `ccEffectCtrl` (`EffectCtrl`): `init_effect`, `new_effect`, `main` / `main_one` with the draw, the per-id dispatch to each kind's module, the fades, `check_camera_deg` |
+| `effect/mod.rs` | `ccEffect`, `ccEffectCtrl` (`EffectCtrl`): `init_effect`, `new_effect`, `main` / `main_one` with the draw, the per-id dispatch (each kind module's `KINDS` rows, `KindDef { ids, run }`, gathered into one table built once), the fades, `check_camera_deg` |
 | `files.rs` | `Assets`: the effect files (`SceneFile`s), `effectTbl`, `effectTbl2`, `alphaBlendTbl`, the sprites' textures and the particle tables, read from the disc and the executable at start; `add_file` for another scene file (the portal's) |
 | `eff.rs` | the Eff chunk, `ccEff::Init`, `SetBlendType` |
 | `sprite.rs` | `ccEff::Draw` and `mc_DrawEff`: `Eff::packet`, `Eff::render`, `fview`, `DrawEnv` |
 | `nodes.rs`, `draw.rs` | what `ccClump::Draw` and `ccAnm::Draw` hand `ccObj::Draw`; `DrawRec` (a sprite, clump or animation with its matrix, transparency, palette swap and layer) and `Camera`; rendering through piney-world's model draw into piney-desktop's `Layers` |
-| `space.rs`, `dmath.rs` | the map wrap; `acosf` and newlib's double `sin` / `cos` - bit for bit (`libvu0`'s matrix routines and `ccCoord::SetMatrix_PosRot*Scale` are `piney_data::vu0`'s) |
-| `arrival.rs` | `effTransfer`, `effTransferRing`, `effWarpTransfer`: effects 3, 4, -25 |
-| `hit.rs` | the hit mark, protect, attribute guard and critical, the words: effects 19-24 (their second chain), 131, 150-154, 169, 170, -23 |
-| `flyfont.rs`, `damupr.rs` | the rising and the stacked numbers, the `flyFont` sprite |
-| `levelup.rs` | `effLevelUp`: effect 2 |
-| `drain.rs` | `effDrainCtrl`, `effDrain`, `effAfterDrain`: effects -24, 132, 133, 12-14 |
+| `space.rs`, `dmath.rs` | the map wrap; `acosf`, newlib's double `sin` / `cos` and `ccSetQuaternion` / `ccQuaternionToMatrix` (the drain's orb has the latter inlined, main 0x001c66a8) - bit for bit, for the drain and the particles both (`libvu0`'s matrix routines and `ccCoord::SetMatrix_PosRot*Scale` are `piney_data::vu0`'s) |
+| `effect/arrival.rs` | `effTransfer`, `effTransferRing`, `effWarpTransfer`: effects 3, 4, -25 |
+| `effect/hit.rs` | the hit mark, protect, attribute guard and critical, the words: effects 19-24 (their second chain), 131, 150-154, 169, 170, -23 |
+| `flyfont/mod.rs`, `flyfont/damupr.rs` | the rising and the stacked numbers, the `flyFont` sprite |
+| `effect/levelup.rs` | `effLevelUp`: effect 2 |
+| `effect/drain.rs` | `effDrainCtrl`, `effDrain`, `effAfterDrain`: effects -24, 132, 133, 12-14 |
 | `portal.rs` | `ccMagicCircle` and `ccMcPart` |
-| `skillstart.rs` | `effSkillStart` (both), `effSkillStartEffect`, the exec and force rings and the circles: effects -12, -13, 82-86 |
-| `shockwave.rs` | `effPhysicalSkillHitShockWave`: effects 79-81 (the pieces are `debris.rs`') |
-| `heal.rs` | `effHeal`, `effHealSkill`, `effCure`, `effSanity`, `effResurrect`, `effOpenBox`, `effRemoveTrap`: effects 130, -19, -1, -2, -3, -6 |
-| `ability.rs` | `effAbilityUp`, `effAbilityDown`, `checkEffAbilityColor`: effects -20, -21, -22; `eff_ability` is what `setConditionEffect` takes |
-| `shield.rs` | `effResistantShield` (both) and `ccResistantShieldElement` (an element of the manager) |
-| `spell.rs` | the attack spells: the `ccSkill` mirror `Spell`, the systems' dispatch; with `tornado.rs`, `thunder.rs`, `fall.rs`, `convergence.rs`, `upheaval.rs`, `summons.rs` (289's drill), `summoned.rs`, `debris.rs` (the tumbling pieces), `element.rs` (the element manager), `drawelm.rs` (the drawn elements), `ring.rs`, `pfx.rs` (the spells' generators) |
+| `effect/skillstart.rs` | `effSkillStart` (both), `effSkillStartEffect`, the exec and force rings and the circles: effects -12, -13, 82-86 |
+| `effect/shockwave.rs` | `effPhysicalSkillHitShockWave`: effects 79-81 (the pieces are `effect/debris.rs`') |
+| `effect/heal.rs` | `effHeal`, `effHealSkill`, `effCure`, `effSanity`, `effResurrect`, `effOpenBox`, `effRemoveTrap`: effects 130, -19, -1, -2, -3, -6 |
+| `effect/ability.rs` | `effAbilityUp`, `effAbilityDown`, `checkEffAbilityColor`: effects -20, -21, -22; `eff_ability` is what `setConditionEffect` takes |
+| `element/shield.rs` | `effResistantShield` (both) and `ccResistantShieldElement` (an element of the manager) |
+| `spell/mod.rs` | the attack spells: the `ccSkill` mirror `Spell`, the systems' dispatch; with `effect/tornado.rs`, `effect/thunder.rs`, `spell/fall.rs`, `spell/convergence.rs`, `spell/upheaval.rs`, `spell/summons.rs` (289's drill), `spell/summoned.rs`, `effect/debris.rs` (the tumbling pieces), `element/mod.rs` (the element manager), `element/drawelm.rs` (the drawn elements), `element/ring.rs`, `spell/pfx.rs` (the spells' generators) |
 | `particle.rs`, `particle/` | `ccThParticle` ([the particle system](particles.md)) |
 | `host.rs` | `host::Simple`: a `Host` from values the runtime has at hand; `Camera::from_field`, `CharState::player` |
 
@@ -2340,7 +2340,7 @@ every draw in order, every event and `rand()`'s state:
   All 0 mismatches. The generators started are compared by their row,
   what they follow, their switch and offset (their particles are the
   particle harness's). The dying blow, the words and `effProtect` run
-  through `hit.rs` here too (this harness was written against a second port
+  through `effect/hit.rs` here too (this harness was written against a second port
   of them): both harnesses agree with the game.
 - `tools/test_effect_spell_rs.py` (`examples/spell_probe.rs`): the game's
   own ccSkill (its constructor, `_ccSkillRequest`'s set-up, `ccSkill::Main`
