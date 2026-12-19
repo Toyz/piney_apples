@@ -22,6 +22,7 @@ pub enum HookKind {
     MailSent,
     MailRead,
     MailReplied,
+    Operate,
 }
 
 /// A hook and its view.
@@ -37,6 +38,7 @@ pub enum Hook {
     MailSent(MailSent),
     MailRead(MailRead),
     MailReplied(MailReplied),
+    Operate(Operate),
 }
 
 impl Hook {
@@ -51,6 +53,7 @@ impl Hook {
             Hook::MailSent(_) => HookKind::MailSent,
             Hook::MailRead(_) => HookKind::MailRead,
             Hook::MailReplied(_) => HookKind::MailReplied,
+            Hook::Operate(_) => HookKind::Operate,
         }
     }
 }
@@ -221,4 +224,100 @@ pub struct MailReplied {
     pub mail: u16,
     pub port: Option<MailId>,
     pub answer: u8,
+}
+
+/// A trap (a gimmick's `skillID`, as `TrapBoxMenu` and `TrapObjMenu` name
+/// it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Trap {
+    /// Skill 1.
+    Explosion,
+    /// Skill 156.
+    PoisonGas,
+    /// Skill 162.
+    CursedGas,
+    /// Any other skill: the menu shows no trap line.
+    Other(i16),
+}
+
+impl Trap {
+    pub fn of_skill(skill: i16) -> Trap {
+        match skill {
+            1 => Trap::Explosion,
+            156 => Trap::PoisonGas,
+            162 => Trap::CursedGas,
+            n => Trap::Other(n),
+        }
+    }
+}
+
+/// A field object by its base type, the menu the action button opens on
+/// it (`ccThGameCtrl`'s table; docs/engine/field-ui.md, the field objects).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum ObjectKind {
+    /// 0x4000, `ItemBoxMenu`.
+    Box,
+    /// 0x8000, `TrapBoxMenu`: row 1, from a story row, a portal or a
+    /// fallen enemy.
+    TrappedBox,
+    /// 0x10000, `ItemObjMenu`: a wooden box, barrel, jar ...
+    Breakable,
+    /// 0x20000, `TrapObjMenu`.
+    TrappedBreakable,
+    /// 0x40000, `SymbolMenu`.
+    Symbol,
+    /// 0x80000, `VirusMenu`.
+    VirusCrystal,
+    /// 0x100000, `ItemIdolMenu`: a Gott statue.
+    Statue,
+    /// 0x200000, `TimeIdolMenu`: the Zeit statue.
+    TimeStatue,
+    /// 0x400000: a lake's Spring of Myst.
+    Spring,
+    /// 0x800000, `FoodMenu`: a Grunty food.
+    Food,
+}
+
+impl ObjectKind {
+    /// The kind a target of these base type flags is, if an object.
+    pub fn of_flags(flags: u32) -> Option<ObjectKind> {
+        const TABLE: [(u32, ObjectKind); 10] = [
+            (0x4000, ObjectKind::Box),
+            (0x8000, ObjectKind::TrappedBox),
+            (0x1_0000, ObjectKind::Breakable),
+            (0x2_0000, ObjectKind::TrappedBreakable),
+            (0x4_0000, ObjectKind::Symbol),
+            (0x8_0000, ObjectKind::VirusCrystal),
+            (0x10_0000, ObjectKind::Statue),
+            (0x20_0000, ObjectKind::TimeStatue),
+            (0x40_0000, ObjectKind::Spring),
+            (0x80_0000, ObjectKind::Food),
+        ];
+        TABLE.iter().find(|(m, _)| flags & m != 0).map(|&(_, k)| k)
+    }
+}
+
+/// What the action button is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum Target {
+    /// A field object: its kind, its gimmick row, and its trap when it is
+    /// a trapped one.
+    Object { kind: ObjectKind, row: i32, trap: Option<Trap> },
+    /// A party member (by `spcTbl` code).
+    Member(i32),
+    /// A town's or a field's NPC (by `npcTbl` code).
+    Npc(i32),
+    /// Anything else, by its base type flags.
+    Other(u32),
+}
+
+/// The action button on a target (`ccEvent::CheckOperate(9)` passed, no
+/// event takes it), before the menu it opens: `menu` that menu
+/// (`openReqNum`). Action: [`crate::Action::UseItem`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Operate {
+    pub target: Target,
+    pub menu: u16,
 }

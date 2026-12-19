@@ -8062,6 +8062,106 @@ mod tests {
         assert_eq!(a.world().state().save.i16(offset::ITEM_BOX_COUNT), boxes + 1, "itemBoxCount");
     }
 
+    /// What came of the action button pressed at trapped box `b` until its
+    /// item was got: the menus opened, Kite's lowest HP against his first,
+    /// the Fortune Wires before and after, whether the wire was used.
+    struct Opened {
+        menus: Vec<i32>,
+        hurt: bool,
+        wires: (i32, i32),
+        used: bool,
+    }
+
+    /// Fortune Wire at hand (piney-rules' `fortune_wire`) on, with or
+    /// without a wire in the bag, and the action button alone at a trapped
+    /// box (row 1, trap 0), pressed until its item comes.
+    fn open_with_rule(wire: bool) -> Option<Opened> {
+        use crate::mode::Mode as _;
+        use piney_event::state::ScriptSave as _;
+        let (mut s, mut f, b) = story_4_with_box(1)?;
+        let mut c = piney_rules::Config::default();
+        c.apply_line("rule fortune_wire on").unwrap();
+        s.set_rules(&c);
+        let (wires, got, hp) = {
+            let Stage::Area(a) = &mut s.stage else { panic!() };
+            let w = a.world_mut();
+            if !wire {
+                let n = piney_battle::item::get_item_num(&w.state().save, 0, 13, 0);
+                w.state_mut().save.del_item(0, 13, 0, n as i16);
+            }
+            let save = &w.state().save;
+            let k = w.combat().kite.unwrap();
+            (
+                piney_battle::item::get_item_num(save, 0, 13, 0),
+                piney_battle::item::get_item_num(save, 0, 10, 1),
+                w.combat().scene.chars[k].hp,
+            )
+        };
+        let spot = {
+            let Stage::Area(a) = &s.stage else { panic!() };
+            a.world().combat().scene.chars[b].pos
+        };
+        let mut pad = Pad::default();
+        let (mut menus, mut low, mut twin) = (Vec::new(), hp, None);
+        for _ in 0..4000 {
+            f += 1;
+            let raw = at_box(&s, f, twin.unwrap_or(b), false);
+            pad.read(&raw);
+            s.step(&pad);
+            s.take_events();
+            let Stage::Area(a) = &s.stage else { panic!("left the area") };
+            if a.in_town() {
+                panic!("left the area")
+            }
+            let c = a.world().combat();
+            low = low.min(c.scene.chars[c.kite.unwrap()].hp);
+            if twin.is_none() {
+                twin = c.ctrl.list(piney_battle::entry::Kind::Gimmick).into_iter().find(|&g| {
+                    c.ctrl.entry_obj(g).is_some_and(|o| o.gim_id == 0 && o.ent.param[2] == 3)
+                        && c.scene.chars[g].pos == spot
+                });
+            }
+            let m = a.ui().menu_type();
+            if m != -1 && m != 88 && menus.last() != Some(&m) {
+                menus.push(m);
+            }
+            if piney_battle::item::get_item_num(&a.world().state().save, 0, 10, 1) > got && m == -1 {
+                let calls: Vec<&str> = a.calls().iter().map(|c| c.1.as_str()).collect();
+                let left = piney_battle::item::get_item_num(&a.world().state().save, 0, 13, 0);
+                return Some(Opened {
+                    menus,
+                    hurt: low < hp,
+                    wires: (wires, left),
+                    used: calls.contains(&"use_item 0xd0000"),
+                });
+            }
+        }
+        panic!("the box's item never came: menus {menus:?}")
+    }
+
+    /// The rule on and a wire in the bag: the action button on the trapped
+    /// box opens 33, whose handler gives way to the wire's use (its
+    /// window, one gone), so its trap never touches Kite; the untrapped
+    /// twin opens with the next press (32, the danger list), then 29.
+    #[test]
+    fn the_rule_uses_a_fortune_wire_on_a_trapped_box() {
+        let Some(o) = open_with_rule(true) else { return };
+        assert!(o.used, "the wire used");
+        assert!(!o.hurt, "the trap never went off");
+        assert_eq!(o.wires.1, o.wires.0 - 1, "one wire gone");
+        assert_eq!(o.menus, [33, 32, 29]);
+    }
+
+    /// The rule on and no wire: the box opens as the game opens it (33,
+    /// then 29) and its trap goes off.
+    #[test]
+    fn the_rule_without_a_wire_opens_the_box_as_it_is() {
+        let Some(o) = open_with_rule(false) else { return };
+        assert!(!o.used, "no wire to use");
+        assert_eq!(o.menus, [33, 29]);
+        assert!(o.hurt, "the trap went off");
+    }
+
     /// `--mode story:4` played by [`play_dungeon`]'s legs: prints every
     /// event call with its room, then the host defaults that ran:
     /// `cargo test --release -p piney-game story_4_log -- --ignored

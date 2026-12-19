@@ -1095,8 +1095,8 @@ Infection (`gimmickTbl`, gcmn 0x0061e0f0):
 
 | menu | type | gimmick rows | placed by |
 | ---: | --- | --- | --- |
-| 32 `ItemBoxMenu` | 0x4000 | 0 Treasure | `SetItemBox`: the dungeons' box slots; story rows type 0 |
-| 33 `TrapBoxMenu` | 0x8000 | 1 Risky Treasure | story rows type 3 kind 1 (event area 14) |
+| 32 `ItemBoxMenu` | 0x4000 | 0 Treasure | `SetItemBox`: the dungeons' box slots; story rows type 0; the other half of the portals' and fallen enemies' boxes (row 33's) |
+| 33 `TrapBoxMenu` | 0x8000 | 1 Risky Treasure | story rows type 3 kind 1 (event area 14); an opened portal's gimmick (`entryCircleObject`: 1 in 8, row `ccRand() & 1`); a fallen enemy of a portal (`entryEnemyObject`: `param[2]` not 0, 1 in 4, row `ccRand() & 1`), on every volume |
 | 34 `ItemObjMenu` | 0x10000 | 2, 4, 7-14: Wooden Box, Barrel, Jar, Urn, Skeleton, Warrior's Body, Egg, Small Eggs | `EntryBreakObject` in every room (rows 7-14); story rows type 0 kinds 1 and 2 (rows 2, 4) |
 | 35 `TrapObjMenu` | 0x20000 | 3 Wooden Box, 5 Barrel | nothing found |
 | 36 `SymbolMenu` | 0x40000 | 17, 18 Symbol (`ccGimSymbol`) | story rows type 3 kind 4 (event areas 17, 18, 20, 24, 120 and later volumes'); 18 in the lake dungeons (types 8, 9: `SetMagicCircle`) |

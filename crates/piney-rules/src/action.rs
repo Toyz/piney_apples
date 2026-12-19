@@ -26,6 +26,12 @@ pub enum Action {
     /// [`crate::Rule::migrate`] only: a mail an older port left in the
     /// port's slots made the rule's mail `key`, with its text.
     Claim { slot: u16, key: String, mail: MailText },
+    /// [`crate::hook::Operate`]: item `cat:id` from the bag used on the
+    /// target instead of the menu, as the Items menu uses it on a target
+    /// (its sound, effect and window, one taken from the bag). Left undone,
+    /// the menu opening as ever, when the bag holds none or the item is not
+    /// for that target.
+    UseItem { cat: i32, id: i32 },
 }
 
 /// A breakable dummy's object.

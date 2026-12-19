@@ -1089,6 +1089,9 @@ impl AreaMode {
         if let Some((who, speaker)) = speaker {
             self.ui.talk_to(Some(TalkTarget { handle: who.handle(), who: speaker }));
         }
+        if let TalkRequest::Menu { menu, who } = &t {
+            self.rules_operate(*menu, *who);
+        }
         let area = self.world.scene().area;
         // openReqNum, mode, firstTime.
         let c = &mut self.ui.ctrl;
@@ -1119,6 +1122,44 @@ impl AreaMode {
                     vm.mng.operate_target = self.world.command_target_ref();
                 }
                 self.world.close_menu();
+            }
+        }
+    }
+
+    /// Not the game's: the rules' `Operate` hook as the action button opens
+    /// `menu` on `who` (docs/port/rules.md); an item a rule asks to use
+    /// instead goes to the menu task, which uses it only when the bag
+    /// holds one and the item is for that target.
+    fn rules_operate(&mut self, menu: u16, who: CharId) {
+        use piney_rules::hook::{ObjectKind, Operate, Target, Trap};
+        use piney_rules::{Action, Hook, HookKind};
+        if !self.world.state().rules.listening(HookKind::Operate) {
+            return;
+        }
+        let target = match who {
+            CharId::Member(code) => Target::Member(code),
+            CharId::Npc(code) => Target::Npc(code),
+            _ => {
+                let flags = self.world.char_info(who).map_or(0, |c| c.flags);
+                match (ObjectKind::of_flags(flags), self.world.scene_index(who)) {
+                    (Some(kind), Some(i)) => {
+                        let c = self.world.combat();
+                        let row = c.ctrl.entry_obj(i).map_or(-1, |o| o.gim_id);
+                        let trapped = matches!(kind, ObjectKind::TrappedBox | ObjectKind::TrappedBreakable);
+                        let trap = trapped.then(|| Trap::of_skill(c.scene.chars[i].skill_id));
+                        Target::Object { kind, row, trap }
+                    }
+                    _ => Target::Other(flags),
+                }
+            }
+        };
+        let volume = self.world.volume();
+        let state = self.world.state_mut();
+        let actions = state.rules.hook(volume, &Hook::Operate(Operate { target, menu }), &mut state.save);
+        for a in actions {
+            match a {
+                Action::UseItem { cat, id } => self.ui.ctrl.use_instead = Some((cat, id)),
+                a => tracing::warn!("{a:?} is not taken at Operate"),
             }
         }
     }

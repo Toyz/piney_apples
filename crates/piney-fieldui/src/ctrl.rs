@@ -452,6 +452,11 @@ pub struct MenuCtrl {
     /// The OPTION pages' members (the Sound page's settings, +0x18c); see
     /// [`crate::menus::option`].
     pub option: crate::menus::option::OptionState,
+    /// Not the game's: a rule's item (category, id) to use on the target
+    /// the action button opened this menu on, instead of the menu
+    /// (piney-rules' `Action::UseItem`; [`crate::menus::target::use_instead`]).
+    #[serde(default)]
+    pub use_instead: Option<(i32, i32)>,
     /// A trace of calls for the harness (feature `trace`).
     #[cfg(feature = "trace")]
     pub trace: Vec<String>,
@@ -592,6 +597,7 @@ impl MenuCtrl {
             draws: Vec::new(),
             chat: crate::chat_msg::ChatMsg::new(),
             option: Default::default(),
+            use_instead: None,
             #[cfg(feature = "trace")]
             trace: Vec::new(),
         }

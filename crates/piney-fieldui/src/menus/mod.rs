@@ -62,6 +62,11 @@ pub fn handler(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     if t == m.changing() {
         return Flow::Done;
     }
+    if let Some(item) = m.use_instead.take()
+        && let Some(f) = target::use_instead(m, x, item)
+    {
+        return f;
+    }
     match t {
         -1 => Flow::Done,
         0..=2 | 12 => system::system_menu(m, x),

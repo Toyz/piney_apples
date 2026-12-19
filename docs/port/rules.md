@@ -2,7 +2,7 @@
 title: Rule hooks, the port's rules that may change play
 status: solid
 volumes: all
-covers: piney_rules (Rule, Manifest, Setting, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied), piney_rules::action (Action, Breakable, Order), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, the old_worlds_mail and no_cheese_dungeons rows, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
+covers: piney_rules (Rule, Manifest, Setting, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap), piney_rules::action (Action, Breakable, Order), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire), Area::rules_operate (the Operate hook), MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, the old_worlds_mail and no_cheese_dungeons rows, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
 worklog: 658
 ---
 
@@ -12,7 +12,8 @@ Not the game's. A **rule** is a piece of the port that may change play:
 hooks at fixed points of the game hand it plain data, it answers with
 actions, and the port keeps its state for it. `crates/piney-rules`. Two
 rules are bundled: **Dungeons remember** ([no-cheese.md](no-cheese.md),
-off by default) and **Old Worlds** (Helba's mail, on by default). A rule
+off by default), **Old Worlds** (Helba's mail, on by default) and
+**Fortune Wire at hand** (issue #86, off by default). A rule
 is written in Rust today; the interface is shaped so that a WASM module
 or a script can stand behind it later: views and state in, state and
 actions out, nothing shared.
@@ -78,6 +79,7 @@ plain data (serde, no references into the game).
 | `MailSent` | the event VM's `mail_add` (`NewMail` / `ReadNewMail`), right after the game's own delivery | the mail number, whether it was sent unread | mail |
 | `MailRead` | the mailer closes a mail it showed and marks it read (`pre_mode` 7; a mail that waits for a reply is never marked read: it is replied) | its number, and whose it is when it is a rule's (`MailId`: rule, key) | mail |
 | `MailReplied` | a reply sent | the same, and the answer (0 the first, 1 the second) | mail |
+| `Operate` | the action button on a target, `CheckOperate(9)` passed and no event taking it, before the menu it opens (`Area::talk`'s `TalkRequest::Menu`) | the target (`Target`: an object by its kind (`ObjectKind`, the base type's menu: box, trapped box, breakable, symbol, statue, food ...), gimmick row and trap; a party member; an NPC; else its base type flags) and the menu (`openReqNum`) | `UseItem` |
 
 The objects' things (`Thing`) are an object kind (a portal, or a
 gimmick: a box, a food, a statue, a breakable), the row (`ent.id`; a box
@@ -96,6 +98,7 @@ lands.
 | `Deliver { key, mail, read, order }` | any hook | the rule's mail `key` delivered (new, or read), then moved in the order list: `Last`, `First`, `Before(n)`, `After(n)`; once (a mail in the list already is left alone) |
 | `MarkRead { key }` | any hook | the rule's mail marked read when it is new or seen |
 | `Claim { slot, key, mail }` | `migrate` only | an older port's mail in a port slot taken as the rule's |
+| `UseItem { cat, id }` | `Operate` | the item used on the target in place of the menu, as Items then Target use it (`del_item`, `ccUseItemRequest`, the menu closing as an item used at once closes it); only when the bag holds one and the Target menu would list this target for it (`menus::target::candidates`), else the menu opens as ever. The menu opened is the one asked for; its handler gives way on its first frame (`MenuCtrl::use_instead`) |
 
 The mail actions are carried out by the book itself at every hook; the
 others go back to the hook's point, and a point that takes none says in
@@ -186,7 +189,7 @@ holds (`Legacy::unclaimed`), and Old Worlds claims 511.
 - **A bundled rule's Settings row**: Dungeons remember is Gameplay's
   `no_cheese_dungeons` (off), Old Worlds is `old_worlds_mail` ("Helba's
   mail", on). Both live. `piney_game::settings::RULE_ROWS` maps rows to
-  ids.
+  ids. Fortune Wire at hand has no row: `rule.fortune_wire = on`.
 - **Any rule**: `settings.toml` lines `rule.ID = on|off` and
   `rule.ID.SETTING = VALUE` (read, and written back as they were), and
   the console's `rule ID on|off`, `rule ID SETTING VALUE` (for the run)
