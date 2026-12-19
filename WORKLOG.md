@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-663 entries: audio 53, battle 176, build 44, content 6, decomp 42, disc 6, engine 65, format 18, iop 3, render 140, save 30, script 66, test 292, tooling 75, ui 138, video 20, volumes 124, world 205. 203 entries still have open questions - [listed below](#still-open).
+664 entries: audio 53, battle 176, build 44, content 6, decomp 43, disc 6, engine 66, format 18, iop 3, render 140, save 30, script 66, test 292, tooling 76, ui 138, video 20, volumes 124, world 205. 204 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -675,9 +675,11 @@ The [reference](docs/README.md) says what is true now.
 | 661 | [Fortune Wire at hand: the Operate hook, UseItem, and trapped boxes from portals and fallen enemies](worklog/0661-fortune-wire-at-hand-the-operate-hook-useitem-and-trapped.md) | 2026-12-19 | battle, ui, volumes |
 | 662 | [The launcher's Rules page: every rule from its manifest, one stored form for all of them](worklog/0662-the-launcher-s-rules-page-every-rule-from-its-manifest-one.md) | 2026-12-19 | ui, build |
 | 663 | [The launcher fits small screens: the first size within the screen, a tighter column under 900 px](worklog/0663-the-launcher-fits-small-screens-the-first-size-within-the.md) | 2026-12-19 | ui, build |
+| 664 | [The game's heap follows the disc's timing, not only the play: the heap-model lift cannot be the game's for any history](worklog/0664-the-game-s-heap-follows-the-disc-s-timing-not-only-the-play.md) | 2026-12-19 | engine, decomp, tooling |
 
 ## Still open
 
+- [664. The game's heap follows the disc's timing, not only the play: the heap-model lift cannot be the game's for any history](worklog/0664-the-game-s-heap-follows-the-disc-s-timing-not-only-the-play.md) - which way the maintainer takes the heap lift: keep the one-history words (HEAP_EXIT, BOSS08_HEAP_EXIT, PARTY_VA) as one...
 - [663. The launcher fits small screens: the first size within the screen, a tighter column under 900 px](worklog/0663-the-launcher-fits-small-screens-the-first-size-within-the.md) - whether the reported Steam Deck overflow was Desktop Mode (the first-frame fit) or Game Mode (gamescope, fullscreen...
 - [662. The launcher's Rules page: every rule from its manifest, one stored form for all of them](worklog/0662-the-launcher-s-rules-page-every-rule-from-its-manifest-one.md) - whether the Rules page needs a mods section of its own once rules load from files (plans/event-language.md), or the...
 - [658. Rule hooks: piney-rules, with Dungeons remember and Helba's mail rebuilt on them as the first bundled rules](worklog/0658-rule-hooks-piney-rules-with-dungeons-remember-and-helba-s.md) - No WASM or script host exists yet: the interface is shaped for one (plain views, JSON state, non-exhaustive enums), but...

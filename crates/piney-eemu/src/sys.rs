@@ -494,6 +494,14 @@ impl Sys {
         self.threads[k].ctx.as_ref().map(|c| c.cpu.r[29] as u32)
     }
 
+    /// From a hook: the running thread waits for the next vertical blank
+    /// (return `Hooked::Wait`).
+    pub fn wait_vsync(&mut self) {
+        if let Some(k) = self.cur {
+            self.threads[k].state = State::VSync;
+        }
+    }
+
     pub fn current_id(&self) -> u32 {
         self.cur.map_or(0, |k| self.threads[k].id)
     }

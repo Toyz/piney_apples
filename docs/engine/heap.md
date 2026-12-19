@@ -2,8 +2,8 @@
 title: The heap - ccHeap and what it leaves behind
 status: solid
 volumes: OUT, QUA
-covers: OUT SLUS_205.63:0x00100390 ccHeap::InitFirst, 0x00100500 ccHeapFree::SearchFree, 0x001005b0 ccHeapFree::AddTbl, 0x001006e0 _ccMalloc, 0x001009a0 _ccFree, 0x00100b60 ccMemReduce, 0x00100c90 ccMalloc, 0x00100cb0 ccMallocB, 0x00100cd0 ccMemalign, 0x00100ce0 ccMemalignB, 0x00100cf0 ccFree, 0x00386b80 heapTop, 0x00386b84 heapEnd, 0x00386b8c useEnd, 0x00386b90 useEndB, 0x003872d0 freeTbl; OUT gcmn.prg:0x00472e90 ccThBossEffect (its operator new); QUA gcmn.prg:0x003657a0 ccThBossEffect, 0x003aca30 ccThBoss08, 0x003acbd0 ccBoss08::ccBoss08, 0x003b2270 ccBoss08_b::ccBoss08_b's blur write, 0x003b9640 ccBoss08_c::ccBoss08_c's blur write, 0x0037a4b0 ccBossEffPhantom::ccBossEffPhantom, 0x0037dca0 ccBossEffPhantomCreate, 0x003aaea0 ccBoss07::OnThinkPhantom, 0x004b2900 ccPlayerStart, 0x0057b5a0 ccSpcStart; QUA SLUS_205.64:0x0013ab68 ccClump::Init's new(0xb0), 0x00104200 ccBltData::Init, 0x00100390 ccHeap::InitFirst, 0x00160580 cameraGetRot
-worklog: 432, 436, 439, 602, 614
+covers: OUT SLUS_205.63:0x00100390 ccHeap::InitFirst, 0x00100500 ccHeapFree::SearchFree, 0x001005b0 ccHeapFree::AddTbl, 0x001006e0 _ccMalloc, 0x001009a0 _ccFree, 0x00100b60 ccMemReduce, 0x00100c90 ccMalloc, 0x00100cb0 ccMallocB, 0x00100cd0 ccMemalign, 0x00100ce0 ccMemalignB, 0x00100cf0 ccFree, 0x00386b80 heapTop, 0x00386b84 heapEnd, 0x00386b8c useEnd, 0x00386b90 useEndB, 0x003872d0 freeTbl; OUT gcmn.prg:0x00472e90 ccThBossEffect (its operator new); QUA gcmn.prg:0x003657a0 ccThBossEffect, 0x003aca30 ccThBoss08, 0x003acbd0 ccBoss08::ccBoss08, 0x003b2270 ccBoss08_b::ccBoss08_b's blur write, 0x003b9640 ccBoss08_c::ccBoss08_c's blur write, 0x0037a4b0 ccBossEffPhantom::ccBossEffPhantom, 0x0037dca0 ccBossEffPhantomCreate, 0x003aaea0 ccBoss07::OnThinkPhantom, 0x004b2900 ccPlayerStart, 0x0057b5a0 ccSpcStart; QUA SLUS_205.64:0x0013ab68 ccClump::Init's new(0xb0), 0x00104200 ccBltData::Init, 0x00100390 ccHeap::InitFirst, 0x00160580 cameraGetRot; INF SLUS_202.67:0x00159a40 ccCdStRead, 0x001598a0 ccCdvd::Read2
+worklog: 432, 436, 439, 602, 614, 664
 ---
 
 # The heap - ccHeap and what it leaves behind
@@ -71,6 +71,36 @@ when it is the lowest (`useEndB`), which then becomes the block above.
 `ccMemReduce(p, n)` (0x00100b60) cuts a block to `(n + 31) & ~15`; the
 cut-off tail joins the hole above it. The stream decoder cuts its
 animation buffers this way (`Decode_Anime`).
+
+## The disc's timing decides it too
+
+Two threads hand out blocks while a file loads: the loader
+(`ccFileListLoad`, which runs the `ccStream` chunk decoders) and the
+ungzip thread (`ccUngzip::Decode` and `huft_build`, its 32K window and
+Huffman tables). They take turns as the sectors come in:
+`ccCdStRead` (INF main 0x00159a40) calls `sceCdStRead` in blocking mode,
+so a thread sleeps until its sectors arrive and the other runs. In the
+first 3,000 vblanks of Quarantine 6,333 of the decoders' handouts are made
+while an ungzip block is held, so where each lands depends on how far
+the ungzip thread has got.
+
+`ee_run`'s disc answers every read at once. With `EE_CD_JITTER=seed`
+about half the streamed reads arrive at the next vertical blank instead,
+the inputs unchanged:
+
+| run | handouts to vblank 3,000 | first one placed elsewhere | blocks held at 3,000 | at other addresses |
+| --- | --- | --- | --- | --- |
+| reads at once | 30,623 | - | 9,333 | - |
+| seed 1 | 30,528 | the 82nd | 9,333 | 8,552 |
+| seed 2 | 30,523 | the 484th | 9,333 | 8,621 |
+
+The same blocks are held, nearly all at other addresses. A drive's
+timing is not set by the player: a seek's length and where the disc is
+in its turn when the request comes are not tied to the frame. So the
+heap after a load, and every word read from it unwritten, follows from
+the disc's timing as well as from the play, and no history of inputs
+names one layout. The tables below are each one drive timing's outcome
+(eemu's, every read at once).
 
 ## Gorre's m_exit
 
@@ -252,7 +282,9 @@ game's own `_ccMalloc` on `InitFirst`'s region instead.
   `_ccMalloc`'s return and `ccThBossEffect`'s `new` by symbol.
   `EE_AREA=n` or `EE_THEN`'s `118,n` is the event instruction `area n`
   (`WORLD_MAN.eventAreaNumber`). `EE_FILL=word` fills the heap's one
-  hole at the first handout.
+  hole at the first handout. `EE_CD_JITTER=seed` delivers about half the
+  streamed reads at the next vertical blank, the reading thread asleep
+  meanwhile (`Sys::wait_vsync`).
 - `EE_SAVE` writes the save over `saveData`, then calls
   `ccSaveData::LoadGame()`, as `ccThDemo` does after a load (worklog 466).
   `LoadGame` rebuilds the names' pointers and allocates nothing.

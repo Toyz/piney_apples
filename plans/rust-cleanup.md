@@ -294,6 +294,12 @@ Where the code does by hand, per kind, what a system should do once:
       the game's for any history. After the carry system. It also settles
       the shadow box check's vf21 (worklog 614): `_SetLWMatrix` leaves a
       ccCoord's heap address there, which the port reads as 0.
+      (worklog 664: cannot be met as written. The loader and the ungzip
+      thread hand out blocks in turn as the disc's sectors arrive, so the
+      layout follows the drive's timing too: in eemu, half the streamed
+      reads a vblank late put 8,552 of 9,333 held blocks elsewhere, inputs
+      unchanged. No history of inputs names one layout. Waiting on the
+      maintainer's call.)
 - [ ] **A placement (entry) system.** Who stands where for an event is
       decided in several places (`event/entry.rs`, the town's
       `place_entries`, `Combat::start_entries`' `EnterNpc`, the merchants'

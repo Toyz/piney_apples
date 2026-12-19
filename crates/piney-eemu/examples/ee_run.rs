@@ -212,18 +212,32 @@ fn main() {
             }
         }
         let d = disc.clone();
+        // EE_CD_JITTER=seed: a streamed read's sectors arrive at the next
+        // vertical blank in place of at once, for about half the reads
+        // (from `seed`), as a drive still seeking would deliver them; the
+        // thread sleeps meanwhile. Off, every read is whole at once.
+        let mut jitter: Option<u64> = std::env::var("EE_CD_JITTER").ok().and_then(|v| v.parse().ok());
         if let Some(a) = sym("sceCdStRead") {
             sys.hook(a, move |sys, a| {
                 let mut d = d.borrow_mut();
                 let lsn = d.stream;
-                let buf = d.read(lsn, a[0]);
-                d.stream += a[0];
+                let late = jitter.as_mut().is_some_and(|x| {
+                    *x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    (*x >> 33) & 1 == 1
+                });
+                let n = a[0];
+                let buf = d.read(lsn, n);
+                d.stream += n;
                 drop(d);
                 sys.write(a[1], &buf);
                 if a[3] != 0 {
                     sys.w32(a[3], 0);
                 }
-                Hooked::Ret(a[0])
+                if late {
+                    sys.wait_vsync();
+                    return Hooked::Wait(n);
+                }
+                Hooked::Ret(n)
             });
         }
     }
