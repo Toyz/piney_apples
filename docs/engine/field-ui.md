@@ -2954,6 +2954,16 @@ the battle as `ccSkillRequest`, `EntryAffect` and
 written as the game does (the item lists, `tactics`, the operation lock's
 `operateSet`).
 
+Inside, `ccThMenu`'s jump table is `menus::MENUS`: one `MenuDef` a menu
+(its numbers, its handler, its page in `ExceptionDisp`, and `twice` for
+84's case, which has no break and runs `ItemBoxMenuT` again as 85).
+`MenuCtrl` holds what every menu shared: `cur` (the open list's place),
+`init_cursors`, `back_to_list`, `msg_check`, `open_info` / `change_info`
+(with the save's names); `Ctx::pushed_key` is the cancel-or-OK read with
+its sound. A page that breathes and goes on next frame names its tail
+(`talk::Tail::page`, `Then::page`); each page's `Tail` is a `MenuTail`
+whose `run` is that frame.
+
 What comes back, in the game's order, as `Request`s: sounds, sleep / wake
 of the other tasks and the frozen layers, voice calls, `cmndTargetFix`,
 target changes (`ccChangeCmndTarget`: the runtime moves `cmndTarget` to

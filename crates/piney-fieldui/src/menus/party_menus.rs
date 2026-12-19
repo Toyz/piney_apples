@@ -67,15 +67,6 @@ impl PartyTexts {
     }
 }
 
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
-fn back(m: &mut MenuCtrl) {
-    let prev = m.lists[idx(m)].prev;
-    m.back_to_prev(prev);
-}
-
 /// The cancel or OK of a Select, its sound played (cancel first).
 fn key(x: &mut Ctx) -> Option<bool> {
     if x.pushed_cancel() {
@@ -89,16 +80,11 @@ fn key(x: &mut Ctx) -> Option<bool> {
     }
 }
 
-fn info(m: &mut MenuCtrl, x: &Ctx, lines: [Option<&[u8]>; 4]) {
-    let names = x.save.names();
-    m.msg.open_info(lines, &names);
-}
-
 /// A refusal: `partyMenuWarn[k]`'s first `n` lines.
 fn warn(m: &mut MenuCtrl, x: &Ctx, k: usize, n: usize) {
     let w = x.texts.pers.party.warn.get(k).cloned().unwrap_or_default();
     let l = |i: usize| (i < n).then_some(&w[i][..]);
-    info(m, x, [l(0), l(1), l(2), None]);
+    m.open_info(x, [l(0), l(1), l(2), None]);
 }
 
 /// `ccMsg->Open(spcMsg..[id], name, -30, id * 3 + n)`.
@@ -136,14 +122,14 @@ fn del_member(x: &mut Ctx, slot: i32) {
 
 /// `PartyMenu` (menu 9).
 pub fn party_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let step = m.proccess;
     match step {
         0 => {
             if x.world.game.area != 0 {
                 m.lists[i].disp = 4;
                 let w = x.texts.pers.party.warn.first().map(|w| w[0].clone()).unwrap_or_default();
-                info(m, x, [Some(&w), None, None, None]);
+                m.open_info(x, [Some(&w), None, None, None]);
                 m.proccess = 10;
             } else {
                 let n = x.world.party_num();
@@ -165,7 +151,7 @@ pub fn party_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             // again on a move.
             m.select(0, 0, true, x);
             match key(x) {
-                Some(false) => back(m),
+                Some(false) => m.back_to_list(),
                 Some(true) => {
                     let _ = m.change_menu(x);
                 }
@@ -174,7 +160,7 @@ pub fn party_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         10 if check(m, x) => {
             m.msg.close();
-            back(m);
+            m.back_to_list();
         }
         _ => {}
     }
@@ -194,7 +180,7 @@ fn check_spc(x: &Ctx, id: i32) -> Option<usize> {
 
 /// `PartyInMenu` (menu 68).
 pub fn party_in_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let face = i32::from(m.face_num);
     let step = m.proccess;
     match step {
@@ -248,13 +234,13 @@ pub fn party_in_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             match key(x) {
                 Some(false) => {
                     m.panel_status = 3;
-                    back(m);
+                    m.back_to_list();
                 }
                 Some(true) => {
                     m.menu_status = 3;
                     m.panel_status = 3;
                     m.lists[i].index = m.lists[i].select;
-                    m.cursors_init();
+                    m.init_cursors();
                     m.proccess += 1;
                 }
                 None => {}
@@ -279,15 +265,15 @@ pub fn party_in_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let mut s = a;
             s.extend_from_slice(&member_name(x, face));
             s.extend_from_slice(&b);
-            info(m, x, [Some(&s), None, None, None]);
-            m.cursors_init();
+            m.open_info(x, [Some(&s), None, None, None]);
+            m.init_cursors();
             m.proccess += 1;
         }
         5 => {
             m.select(0, 0, false, x);
             if let Some(ok) = key(x) {
                 m.menu_status = 3;
-                m.cursors_init();
+                m.init_cursors();
                 m.msg.close();
                 if !ok || m.lists[i].select == 1 {
                     m.proccess += 1;
@@ -307,14 +293,14 @@ pub fn party_in_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         6 => {
             if m.menu_status == 0 {
                 m.lists[i].x = 9;
-                m.cursors_init();
+                m.init_cursors();
                 m.proccess = 1;
             }
         }
         10 => {
             if check(m, x) {
                 m.msg.close();
-                back(m);
+                m.back_to_list();
             }
         }
         20 | 30 => {
@@ -329,7 +315,7 @@ pub fn party_in_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     }
                 }
                 let [a, b] = x.texts.party_in_info[1].clone();
-                info(m, x, [Some(&a), Some(&b), None, None]);
+                m.open_info(x, [Some(&a), Some(&b), None, None]);
                 m.wait_count = 0;
                 if m.proccess == 30 {
                     // ccStartThread(ccThPartyAdd): ccParty::AddMember(face)
@@ -344,15 +330,14 @@ pub fn party_in_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.wait_count += 1;
             if w >= 41 {
                 let t = x.texts.pers.party.warn.get(4).cloned().unwrap_or_default();
-                let names = x.save.names();
-                m.msg.change_info([Some(&t[0]), Some(&t[1]), Some(&t[2]), None], &names);
+                m.change_info(x, [Some(&t[0]), Some(&t[1]), Some(&t[2]), None]);
                 m.proccess += 1;
             }
         }
         22 => {
             if check(m, x) {
                 m.msg.close();
-                m.cursors_init();
+                m.init_cursors();
                 m.proccess = 1;
             }
         }
@@ -395,7 +380,7 @@ fn others(x: &Ctx) -> Vec<(usize, crate::world::CharInfo)> {
 
 /// `PartyOutMenu` (menu 69).
 pub fn party_out_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let step = m.proccess;
     match step {
         0 => {
@@ -428,7 +413,7 @@ pub fn party_out_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             match key(x) {
                 Some(false) => {
                     m.panel_status = 3;
-                    back(m);
+                    m.back_to_list();
                 }
                 Some(true) => {
                     let sel = usize::try_from(m.lists[i].select).ok();
@@ -438,7 +423,7 @@ pub fn party_out_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     m.lists[i].index = m.lists[i].select;
                     m.panel_status = 3;
                     m.menu_status = 3;
-                    m.cursors_init();
+                    m.init_cursors();
                     m.proccess += 1;
                 }
                 None => {}
@@ -463,15 +448,15 @@ pub fn party_out_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let mut s = a;
             s.extend_from_slice(&x.world.party[slot].as_ref().map(|c| c.name.clone()).unwrap_or_default());
             s.extend_from_slice(&b);
-            info(m, x, [Some(&s), None, None, None]);
-            m.cursors_init();
+            m.open_info(x, [Some(&s), None, None, None]);
+            m.init_cursors();
             m.proccess += 1;
         }
         5 => {
             m.select(0, 0, false, x);
             if let Some(ok) = key(x) {
                 m.menu_status = 3;
-                m.cursors_init();
+                m.init_cursors();
                 m.msg.close();
                 if !ok || m.lists[i].select == 1 {
                     m.proccess += 1;
@@ -484,14 +469,14 @@ pub fn party_out_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         6 => {
             if m.menu_status == 0 {
                 m.lists[i].x = 9;
-                m.cursors_init();
+                m.init_cursors();
                 m.proccess = 1;
             }
         }
         10 => {
             if check(m, x) {
                 m.msg.close();
-                back(m);
+                m.back_to_list();
             }
         }
         20 => {
@@ -517,7 +502,7 @@ pub fn party_out_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 
 /// `PartyDisbandMenu` (menu 70).
 pub fn party_disband_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let step = m.proccess;
     match step {
         0 => {
@@ -529,7 +514,7 @@ pub fn party_disband_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.panel_status = 1;
                 m.lists[i].disp = 11;
                 let s = x.texts.pers.party.out_info[1][0].clone();
-                info(m, x, [Some(&s), None, None, None]);
+                m.open_info(x, [Some(&s), None, None, None]);
                 let d = x.texts.dialog_default.clone();
                 extract_menu(m, d);
                 m.lists[i].select = 0;
@@ -544,18 +529,18 @@ pub fn party_disband_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     m.msg.close();
                     if m.lists[i].select == 1 {
                         m.panel_status = 3;
-                        back(m);
+                        m.back_to_list();
                     } else {
                         m.menu_status = 3;
                         m.panel_status = 3;
-                        m.cursors_init();
+                        m.init_cursors();
                         m.proccess = 20;
                     }
                 }
                 Some(false) => {
                     m.msg.close();
                     m.panel_status = 3;
-                    back(m);
+                    m.back_to_list();
                 }
                 None => {}
             }
@@ -563,7 +548,7 @@ pub fn party_disband_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         10 => {
             if check(m, x) {
                 m.msg.close();
-                back(m);
+                m.back_to_list();
             }
         }
         20 => {

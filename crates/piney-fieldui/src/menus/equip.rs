@@ -341,10 +341,6 @@ pub fn calc_real(t: &piney_battle::Tables, save: &mut crate::SaveState, c: &mut 
     c.max_sp = ch.max_sp;
 }
 
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
 /// `ccSaveData::GetEquipmentNum(id, category)`.
 pub fn equipment_num(x: &Ctx, id: i32, cat: i32) -> i32 {
     slot(cat).map_or(-1, |s| i32::from(spc_i16(x, id, SPC_EQUIPMENT + 2 * s)))
@@ -390,7 +386,7 @@ fn out_of_grid(l: &mut crate::tables::MenuList) {
 /// The moves of proccess 1 (0x005373c0 - 0x0053799c): whether the help
 /// changes.
 fn cursor(m: &mut MenuCtrl, x: &mut Ctx) -> i32 {
-    let i = idx(m);
+    let i = m.cur();
     let r = x.pad.repeat.bits();
     let (right, left, up, down) = (r & 0x2000 != 0, r & 0x8000 != 0, r & 0x1000 != 0, r & 0x4000 != 0);
     let mut moved = 0;
@@ -552,7 +548,7 @@ fn to_top(l: &mut crate::tables::MenuList) {
 
 /// `EquipmentMenu` (menu 63).
 pub fn equipment_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let id = i32::from(m.equip_spc_num());
     let mut p = page(x, id, m.lists[i].page);
     m.lists[i].my = p.list.len() as i16;
@@ -675,8 +671,7 @@ fn warning(m: &mut MenuCtrl, x: &mut Ctx) {
     }
     m.exception_disp = 0;
     let w = x.texts.pers.equip_warn.get(m.wait_count.max(0) as usize).cloned().unwrap_or_default();
-    let names = x.save.names();
-    m.msg.open_info([Some(&w[0]), Some(&w[1]), Some(&w[2]), None], &names);
+    m.open_info(x, [Some(&w[0]), Some(&w[1]), Some(&w[2]), None]);
     m.proccess += 1;
 }
 
@@ -709,7 +704,7 @@ fn change(x: &mut Ctx, id: i32, cat: i32, worn: i32, new: i32) {
 /// The help of the cursor's place (0x00537e24 on).
 fn help(m: &mut MenuCtrl, x: &Ctx, id: i32, cat: i32, item: i32) {
     let pv = preview(x, id, cat, item);
-    let l = m.lists[idx(m)].clone();
+    let l = m.lists[m.cur()].clone();
     let (sx, sy) = (i32::from(l.sx), i32::from(l.sy));
     let t = &x.texts.pers;
     let mut text = t.status_help.get((sx * 15 + sy).max(0) as usize).cloned().unwrap_or_default();
@@ -751,7 +746,7 @@ fn member<'a>(x: &'a Ctx, id: i32) -> Option<&'a crate::world::CharInfo> {
 
 /// `EquipmentMenuDisp`.
 pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     let l = m.lists[i].clone();
     let id = i32::from(m.equip_spc_num());
     let p = page(x, id, l.page);

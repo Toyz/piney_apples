@@ -165,9 +165,8 @@ pub fn system_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         2 => {
             if m.menu_status == 0 {
-                let names = x.save.names();
                 let info = x.texts.dead_info.clone();
-                m.msg.open_info([Some(&info), None, None, None], &names);
+                m.open_info(x, [Some(&info), None, None, None]);
                 m.note(|| "[\"open_info\"]".into());
                 m.proccess += 1;
             }

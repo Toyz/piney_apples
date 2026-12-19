@@ -101,9 +101,8 @@ pub fn check(m: &mut MenuCtrl, x: &mut Ctx) -> bool {
 /// `ccMsg->OpenInfo(sep(s, 0), sep(s, 1) or null, 0, 0)`: a two-line
 /// refusal, the second line left out when it is empty.
 pub fn open_info2(m: &mut MenuCtrl, x: &Ctx, lines: &[Vec<u8>; 2]) {
-    let names = x.save.names();
     let second = if lines[1].is_empty() { None } else { Some(&lines[1][..]) };
-    m.msg.open_info([Some(&lines[0]), second, None, None], &names);
+    m.open_info(x, [Some(&lines[0]), second, None, None]);
 }
 
 /// `menuFade->ContinueFade(n, t, c)` (main 0x00160490): element `n` ramps

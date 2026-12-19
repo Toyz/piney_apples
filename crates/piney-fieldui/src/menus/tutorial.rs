@@ -177,10 +177,8 @@ pub fn party_in_menu_t(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let mut info = a;
             info.extend_from_slice(&crate::disp::member_name(x, i32::from(m.face_num)));
             info.extend_from_slice(&b);
-            let names = x.save.names();
-            m.msg.open_info([Some(&info), None, None, None], &names);
-            m.cursor.init(true);
-            m.cursor_pr.init(true);
+            m.open_info(x, [Some(&info), None, None, None]);
+            m.init_cursors();
             m.proccess += 1;
         }
         5 => {
@@ -200,8 +198,7 @@ pub fn party_in_menu_t(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if m.menu_status == 0 {
                 m.lists[i].x = 9;
                 let [a, b] = x.texts.party_in_info[1].clone();
-                let names = x.save.names();
-                m.msg.open_info([Some(&a), Some(&b), None, None], &names);
+                m.open_info(x, [Some(&a), Some(&b), None, None]);
                 m.wait_count = 0;
                 // ccStartThread(ccThPartyAdd): the member joins as the
                 // thread runs, before the menu's next step.
@@ -412,8 +409,7 @@ pub fn target_menu_t(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             x.change_target(c.as_ref());
             m.target_forbid = 0;
             open(m, x, 3, 36);
-            m.cursor.init(true);
-            m.cursor_pr.init(true);
+            m.init_cursors();
             m.wait_count = 0;
             m.proccess += 1;
         }

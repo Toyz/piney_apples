@@ -71,10 +71,6 @@ pub enum Tail {
     Hold,
 }
 
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
 /// The keys as the three menus read them: cancel first (sound 19), then
 /// OK (18); `Some(true)` OK.
 fn key(x: &mut Ctx) -> Option<bool> {
@@ -89,12 +85,6 @@ fn key(x: &mut Ctx) -> Option<bool> {
     }
 }
 
-/// `InitCursol(1)` on both cursors.
-fn cursors(m: &mut MenuCtrl) {
-    m.cursor.init(true);
-    m.cursor_pr.init(true);
-}
-
 /// The message's Check.
 fn checked(m: &mut MenuCtrl, x: &mut Ctx) -> bool {
     let ok = x.save.ok();
@@ -107,12 +97,11 @@ fn checked(m: &mut MenuCtrl, x: &mut Ctx) -> bool {
 /// `OpenInfo(help[k]'s pieces, 0, grp, msg)`: the voice asked when `voice`.
 fn info(m: &mut MenuCtrl, x: &mut Ctx, k: usize, voice: bool, change: bool) {
     let h = x.texts.fountain.help.get(k).cloned().unwrap_or_default();
-    let names = x.save.names();
     let lines = [Some(h[0].as_slice()), Some(h[1].as_slice()), Some(h[2].as_slice()), None];
     if change {
-        m.msg.change_info(lines, &names);
+        m.change_info(x, lines);
     } else {
-        m.msg.open_info(lines, &names);
+        m.open_info(x, lines);
     }
     if voice {
         x.req.push(Request::VoiceRequest { grp: VOICE_GRP, msg: k as i32 });
@@ -121,8 +110,7 @@ fn info(m: &mut MenuCtrl, x: &mut Ctx, k: usize, voice: bool, change: bool) {
 
 /// `OpenInfo(line, 0, 0, 0, -1, -1)`: one line, no voice.
 fn line(m: &mut MenuCtrl, x: &mut Ctx, s: &[u8]) {
-    let names = x.save.names();
-    m.msg.open_info([Some(s), None, None, None], &names);
+    m.open_info(x, [Some(s), None, None, None]);
 }
 
 /// `EntryAffect(cmndTargetPrev, plw, 11)`: the spring on a state.
@@ -168,7 +156,7 @@ fn code(it: Item) -> i32 {
 
 /// `FountainMenu` (menu 40).
 pub fn fountain_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             m.bg_status = 1;
@@ -187,7 +175,7 @@ pub fn fountain_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 Some(true) => {
                     m.msg.close();
                     x.req.push(Request::VoiceStop);
-                    cursors(m);
+                    m.init_cursors();
                     if m.lists[i].select == 1 {
                         return shut(m, x, After::Nothing);
                     }
@@ -196,7 +184,7 @@ pub fn fountain_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 }
                 Some(false) => {
                     m.msg.close();
-                    cursors(m);
+                    m.init_cursors();
                     x.req.push(Request::TargetFix(false));
                     x.req.push(Request::VoiceStop);
                     shut(m, x, After::Nothing)
@@ -210,7 +198,7 @@ pub fn fountain_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 
 /// `FountainMenu2` (menu 41).
 pub fn fountain_menu2(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let bag = throwables(x);
     m.lists[i].my = bag.len() as i16;
     match m.proccess {
@@ -248,12 +236,12 @@ pub fn fountain_menu2(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             } else {
                 match key(x) {
                     Some(false) => {
-                        cursors(m);
+                        m.init_cursors();
                         return shut(m, x, After::Fountain(Tail::ItemHelp));
                     }
                     Some(true) => {
                         m.item_num = code(it);
-                        cursors(m);
+                        m.init_cursors();
                         m.change_menu_to(42);
                     }
                     None => {}
@@ -290,7 +278,7 @@ pub fn after(m: &mut MenuCtrl, t: Tail, x: &mut Ctx) {
     match t {
         Tail::ItemHelp => {
             let bag = throwables(x);
-            let i = idx(m);
+            let i = m.cur();
             let it = bag.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
             item_help(m, x, it);
         }
@@ -331,7 +319,7 @@ fn camera(m: &MenuCtrl, x: &mut Ctx) {
 }
 
 fn menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let proccess = m.proccess;
     match proccess {
         0 => {
@@ -351,16 +339,16 @@ fn menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             match key(x) {
                 Some(false) => {
                     m.msg.close();
-                    cursors(m);
+                    m.init_cursors();
                     let prev = m.lists[i].prev;
-                    back(m, prev);
+                    m.back_to_prev(prev);
                 }
                 Some(true) => {
                     m.msg.close();
-                    cursors(m);
+                    m.init_cursors();
                     if m.lists[i].select != 0 {
                         let prev = m.lists[i].prev;
-                        back(m, prev);
+                        m.back_to_prev(prev);
                     } else {
                         spring_on(x);
                         m.proccess += 1;
@@ -395,7 +383,7 @@ fn menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 let c = (i32::from(x.save.save.i16(at)) + 1).min(10000);
                 x.save.save.set_i16(at, c as i16);
                 m.talk.talk_num = if high { 15 } else { 4 };
-                cursors(m);
+                m.init_cursors();
                 m.wait_count = 0;
                 let l = &mut m.lists[i];
                 l.select = 0;
@@ -418,7 +406,7 @@ fn menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.menu_status = 3;
                 x.req.push(Request::VoiceStop);
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 spring_on(x);
                 m.wait_count = 0;
                 m.proccess += 1;
@@ -572,28 +560,17 @@ fn menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     Flow::Done
 }
 
-/// Back to the list (menu 41), as the game writes it.
-fn back(m: &mut MenuCtrl, prev: i16) {
-    m.menu_next = prev;
-    m.menu_status = 3;
-    m.proccess = 0;
-    m.wait_count = 0;
-    cursors(m);
-}
-
 /// `OpenInfo(help[k]'s first two pieces, 0, 0, -20, k)`.
 fn info2(m: &mut MenuCtrl, x: &mut Ctx, k: usize) {
     let h = x.texts.fountain.help.get(k).cloned().unwrap_or_default();
-    let names = x.save.names();
-    m.msg.open_info([Some(h[0].as_slice()), Some(h[1].as_slice()), None, None], &names);
+    m.open_info(x, [Some(h[0].as_slice()), Some(h[1].as_slice()), None, None]);
     x.req.push(Request::VoiceRequest { grp: VOICE_GRP, msg: k as i32 });
 }
 
 /// `ChangeInfo(help[k]'s first two pieces, 0, 0, -20, k)`.
 fn info_change(m: &mut MenuCtrl, x: &mut Ctx, k: usize) {
     let h = x.texts.fountain.help.get(k).cloned().unwrap_or_default();
-    let names = x.save.names();
-    m.msg.change_info([Some(h[0].as_slice()), Some(h[1].as_slice()), None, None], &names);
+    m.change_info(x, [Some(h[0].as_slice()), Some(h[1].as_slice()), None, None]);
     x.req.push(Request::VoiceRequest { grp: VOICE_GRP, msg: k as i32 });
 }
 
@@ -611,7 +588,7 @@ fn hold(m: &mut MenuCtrl, x: &mut Ctx) {
 
 /// Step 15's answer: the item Monsieur gives, and his line.
 fn result(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     match m.lists[i].select {
         1 | 2 => {
             m.drain_num = 1;
@@ -658,7 +635,7 @@ fn result(m: &mut MenuCtrl, x: &mut Ctx) {
 /// bar past eight), the cursor, the names and counts. The rows are drawn
 /// before their names are extracted (the game's order).
 pub fn fountain_menu_disp2(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     let l = m.lists[i].clone();
     let a = m.alpha;
     m.win.dx = 39.0;

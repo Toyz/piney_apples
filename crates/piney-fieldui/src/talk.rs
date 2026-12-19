@@ -325,33 +325,36 @@ pub fn open_data(m: &mut MenuCtrl, x: &Ctx, emode: i32, name: &[u8], lines: [&[u
     m.talk.chain = None;
 }
 
-/// `ccMsg->Check(1)` (main 0x001a5960): as `Check(0)`, and a record of
-/// emode 1 whose close count runs out is followed by the next record of
-/// its table (`Change(rec + 1, name, grp, msg + 1)`, the voice with it).
-pub fn msg_check(m: &mut MenuCtrl, x: &mut Ctx) -> i32 {
-    let w = m.msg.wait_close_cnt;
-    let chains = m.msg.emode & 0xff == 1 && w != 0 && (w - 1).min(2) <= 0;
-    let mut req = Vec::new();
-    let r = m.msg.check(x.pad.push.bits(), x.pad.repeat.bits(), x.save.ok(), &mut req);
-    crate::menus::system::push_msg_requests(x, req);
-    if chains && let Some(c) = m.talk.chain.as_mut() {
-        if c.grp != -1 {
-            c.msg += 1;
+impl MenuCtrl {
+    /// `ccMsg->Check(1)` (main 0x001a5960) answered (its nonzero): as
+    /// `Check(0)`, and a record of emode 1 whose close count runs out is
+    /// followed by the next record of its table (`Change(rec + 1, name,
+    /// grp, msg + 1)`, the voice with it).
+    pub fn msg_check(&mut self, x: &mut Ctx) -> bool {
+        let w = self.msg.wait_close_cnt;
+        let chains = self.msg.emode & 0xff == 1 && w != 0 && (w - 1).min(2) <= 0;
+        let mut req = Vec::new();
+        let r = self.msg.check(x.pad.push.bits(), x.pad.repeat.bits(), x.save.ok(), &mut req);
+        crate::menus::system::push_msg_requests(x, req);
+        if chains && let Some(c) = self.talk.chain.as_mut() {
+            if c.grp != -1 {
+                c.msg += 1;
+            }
+            c.rec = c.rec.wrapping_add(12);
+            if !x.texts.talk.has_text(c.rec) {
+                c.rec = piney_data::tables::fieldui::of(x.texts.volume).error_data_va;
+            }
+            let c = c.clone();
+            let r = x.texts.talk.ev_msg(c.rec);
+            if c.grp != -1 {
+                x.req.push(Request::VoiceRequest { grp: c.grp, msg: c.msg });
+            }
+            let names = x.save.names();
+            let lines: Vec<&[u8]> = r.lines.iter().map(|l| &l[..]).collect();
+            self.msg.change_record(r.emode, Some(&c.name), &lines, &names);
         }
-        c.rec = c.rec.wrapping_add(12);
-        if !x.texts.talk.has_text(c.rec) {
-            c.rec = piney_data::tables::fieldui::of(x.texts.volume).error_data_va;
-        }
-        let c = c.clone();
-        let r = x.texts.talk.ev_msg(c.rec);
-        if c.grp != -1 {
-            x.req.push(Request::VoiceRequest { grp: c.grp, msg: c.msg });
-        }
-        let names = x.save.names();
-        let lines: Vec<&[u8]> = r.lines.iter().map(|l| &l[..]).collect();
-        m.msg.change_record(r.emode, Some(&c.name), &lines, &names);
+        r != 0
     }
-    r
 }
 
 /// The base parameters of the character with this handle (the talk
@@ -492,15 +495,16 @@ pub fn breathed(t: Tail) -> crate::ctrl::Flow {
     crate::ctrl::Flow::Breathed(Cont { woke: false, cursors: false, after: crate::ctrl::After::Talk(t) })
 }
 
-/// The rest of a page after a breath, by page.
+/// A page's own continuation, run the frame after its breath: `Some` when
+/// it breathed again (its own `Disp` done), `None` when it returned to the
+/// task loop, whose `Disp` ends the frame. Each page's `Tail` is one.
+pub trait MenuTail {
+    fn run(self, m: &mut MenuCtrl, x: &mut Ctx) -> Option<Cont>;
+}
+
+/// The pages that continue after a breath, each with its own tail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum Tail {
-    /// After [`close`]'s breath: its tail, then the page's.
-    Closed {
-        woke: bool,
-        then: Then,
-    },
-    /// A page's own continuation (it runs its close's tail itself).
+pub enum PageTail {
     Merchant(menus::merchant::Tail),
     Talk(menus::talk::Tail),
     Trade(menus::trade::Tail),
@@ -511,24 +515,100 @@ pub enum Tail {
     Registry(menus::registry::Tail),
 }
 
+impl From<menus::merchant::Tail> for PageTail {
+    fn from(t: menus::merchant::Tail) -> PageTail {
+        PageTail::Merchant(t)
+    }
+}
+
+impl From<menus::talk::Tail> for PageTail {
+    fn from(t: menus::talk::Tail) -> PageTail {
+        PageTail::Talk(t)
+    }
+}
+
+impl From<menus::trade::Tail> for PageTail {
+    fn from(t: menus::trade::Tail) -> PageTail {
+        PageTail::Trade(t)
+    }
+}
+
+impl From<menus::shop::Tail> for PageTail {
+    fn from(t: menus::shop::Tail) -> PageTail {
+        PageTail::Shop(t)
+    }
+}
+
+impl From<menus::record::Tail> for PageTail {
+    fn from(t: menus::record::Tail) -> PageTail {
+        PageTail::Record(t)
+    }
+}
+
+impl From<menus::breeder::Tail> for PageTail {
+    fn from(t: menus::breeder::Tail) -> PageTail {
+        PageTail::Breeder(t)
+    }
+}
+
+impl From<menus::inu::Tail> for PageTail {
+    fn from(t: menus::inu::Tail) -> PageTail {
+        PageTail::Inu(t)
+    }
+}
+
+impl From<menus::registry::Tail> for PageTail {
+    fn from(t: menus::registry::Tail) -> PageTail {
+        PageTail::Registry(t)
+    }
+}
+
+impl MenuTail for PageTail {
+    fn run(self, m: &mut MenuCtrl, x: &mut Ctx) -> Option<Cont> {
+        match self {
+            PageTail::Merchant(t) => t.run(m, x),
+            PageTail::Talk(t) => t.run(m, x),
+            PageTail::Trade(t) => t.run(m, x),
+            PageTail::Shop(t) => t.run(m, x),
+            PageTail::Record(t) => t.run(m, x),
+            PageTail::Breeder(t) => t.run(m, x),
+            PageTail::Inu(t) => t.run(m, x),
+            PageTail::Registry(t) => t.run(m, x),
+        }
+    }
+}
+
+/// The rest of a page after a breath.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Tail {
+    /// After [`close`]'s breath: its tail, then the page's.
+    Closed { woke: bool, then: Then },
+    /// A page's own continuation (it runs its close's tail itself).
+    Page(PageTail),
+}
+
+impl Tail {
+    pub fn page(t: impl Into<PageTail>) -> Tail {
+        Tail::Page(t.into())
+    }
+}
+
 /// What a page does after its close's tail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Then {
     Nothing,
     /// `ccMsg->Close()`.
     MsgClose,
-    Merchant(menus::merchant::Tail),
-    Talk(menus::talk::Tail),
-    Trade(menus::trade::Tail),
-    Shop(menus::shop::Tail),
-    Record(menus::record::Tail),
-    Breeder(menus::breeder::Tail),
-    Inu(menus::inu::Tail),
+    Page(PageTail),
 }
 
-/// Runs a [`Tail`] (the frame after the breath). `Some` when it breathed
-/// again (its own `Disp` done), `None` when it returned to the task loop,
-/// whose `Disp` ends the frame.
+impl Then {
+    pub fn page(t: impl Into<PageTail>) -> Then {
+        Then::Page(t.into())
+    }
+}
+
+/// Runs a [`Tail`] (the frame after the breath): [`MenuTail::run`]'s answer.
 pub fn tail(m: &mut MenuCtrl, t: Tail, x: &mut Ctx) -> Option<Cont> {
     match t {
         Tail::Closed { woke, then } => {
@@ -543,23 +623,10 @@ pub fn tail(m: &mut MenuCtrl, t: Tail, x: &mut Ctx) -> Option<Cont> {
                     m.msg.close();
                     None
                 }
-                Then::Merchant(t) => menus::merchant::tail(m, t, x),
-                Then::Talk(t) => menus::talk::tail(m, t, x),
-                Then::Trade(t) => menus::trade::tail(m, t, x),
-                Then::Shop(t) => menus::shop::tail(m, t, x),
-                Then::Record(t) => menus::record::tail(m, t, x),
-                Then::Breeder(t) => menus::breeder::tail(m, t, x),
-                Then::Inu(t) => menus::inu::tail(m, t, x),
+                Then::Page(t) => t.run(m, x),
             }
         }
-        Tail::Merchant(t) => menus::merchant::tail(m, t, x),
-        Tail::Talk(t) => menus::talk::tail(m, t, x),
-        Tail::Trade(t) => menus::trade::tail(m, t, x),
-        Tail::Shop(t) => menus::shop::tail(m, t, x),
-        Tail::Record(t) => menus::record::tail(m, t, x),
-        Tail::Breeder(t) => menus::breeder::tail(m, t, x),
-        Tail::Inu(t) => menus::inu::tail(m, t, x),
-        Tail::Registry(t) => menus::registry::tail(m, t, x),
+        Tail::Page(t) => t.run(m, x),
     }
 }
 

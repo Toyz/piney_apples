@@ -23,14 +23,9 @@ fn drain_blocked_help(v: Volume) -> i16 {
     if v >= Volume::Qua { 3 } else { 2 }
 }
 
-/// The menu's list: `menuList[menu]`.
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
 /// `SetSkillList(0, page, list, 1)`: the list's count into `my`.
 pub fn set_skill_list_fit(m: &mut MenuCtrl, x: &Ctx, pc: usize) -> [i16; SKILL_SLOTS] {
-    let i = idx(m);
+    let i = m.cur();
     let page = i32::from(m.lists[i].page);
     let list = items::skill_list(&x.texts.items, x.save, pc, page);
     let n = items::skill_count(&x.texts.items, x.save, pc, page);
@@ -39,11 +34,11 @@ pub fn set_skill_list_fit(m: &mut MenuCtrl, x: &Ctx, pc: usize) -> [i16; SKILL_S
 }
 
 fn drain_page_status(m: &mut MenuCtrl) {
-    m.drain_status = if m.lists[idx(m)].page == 5 { 1 } else { 3 };
+    m.drain_status = if m.lists[m.cur()].page == 5 { 1 } else { 3 };
 }
 
 pub fn skill_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             x.req.push(crate::Request::TargetFix(true));
@@ -132,9 +127,8 @@ pub fn skill_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if m.menu_status == 0 {
                 let wc = m.wait_count.max(0) as usize;
                 let h = x.texts.skill_help[wc].clone();
-                let names = x.save.names();
                 let second = if m.wait_count == 2 { Some(&h[1][..]) } else { None };
-                m.msg.open_info([Some(&h[0]), second, None, None], &names);
+                m.open_info(x, [Some(&h[0]), second, None, None]);
                 m.proccess += 1;
             }
         }
@@ -184,7 +178,7 @@ fn page_colour(m: &MenuCtrl) -> usize {
 /// The tabs, the scroll bar, the L1 / R1 buttons and the cursor the item
 /// and skill pages share.
 pub fn tab_frame(m: &mut MenuCtrl, x: &Ctx, tag: &[u8], item_page: bool) {
-    let i = idx(m);
+    let i = m.cur();
     let l = m.lists[i].clone();
     m.win.dx = 39.0;
     m.win.dy = 96.0;
@@ -222,7 +216,7 @@ pub fn tab_frame(m: &mut MenuCtrl, x: &Ctx, tag: &[u8], item_page: bool) {
 
 /// `SkillMenuDisp`.
 pub fn skill_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     let who = if m.menu == 72 { chat_member(m, x) } else { x.world.player().cloned() };
     set_type(&mut m.win, 1);
     let c = page_colour(m);

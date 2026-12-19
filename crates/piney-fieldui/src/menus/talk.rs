@@ -19,7 +19,7 @@ use crate::items::{self, Item};
 use crate::menus::system::{extract_menu, item_rows, push_msg_requests};
 use crate::menus::{breeder, equip, merchant};
 use crate::spr::{make_num, set_clm};
-use crate::talk::{self, TalkReq, Then};
+use crate::talk::{self, MenuTail, TalkReq, Then};
 use crate::window::disp_square_w2;
 
 /// gcmn's literals: " #G", "#W.", "#W, ", "#W,".
@@ -78,26 +78,17 @@ pub enum Tail {
     Present(PresentTail),
 }
 
-/// The pages' tails.
-pub fn tail(m: &mut MenuCtrl, t: Tail, x: &mut Ctx) -> Option<Cont> {
-    match t {
-        Tail::TalkClosed => {
-            m.proccess += 1;
-            None
+impl MenuTail for Tail {
+    /// The pages' tails.
+    fn run(self, m: &mut MenuCtrl, x: &mut Ctx) -> Option<Cont> {
+        match self {
+            Tail::TalkClosed => {
+                m.proccess += 1;
+                None
+            }
+            Tail::Present(t) => present_tail(m, t, x),
         }
-        Tail::Present(t) => present_tail(m, t, x),
     }
-}
-
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
-/// Back to the list the page came from (`menuNext = prev`, the window
-/// closing, proccess and waitCount 0, both cursors reset).
-fn back(m: &mut MenuCtrl) {
-    let prev = m.lists[idx(m)].prev;
-    m.back_to_prev(prev);
 }
 
 /// `TalkMenu`.
@@ -105,11 +96,11 @@ pub fn talk_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     match m.proccess {
         0 => {
             if x.target.is_none() {
-                return talk::close(m, x, Then::Talk(Tail::TalkClosed));
+                return talk::close(m, x, Then::page(Tail::TalkClosed));
             }
             let base = talk::target_base(m, x).unwrap_or_default();
             if base.msg == 0 {
-                back(m);
+                m.back_to_list();
                 m.proccess += 1;
                 return Flow::Done;
             }
@@ -170,8 +161,8 @@ pub fn talk_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if x.target.is_none() {
                 return talk::close(m, x, Then::Nothing);
             }
-            if talk::msg_check(m, x) != 0 {
-                back(m);
+            if m.msg_check(x) {
+                m.back_to_list();
             }
             Flow::Done
         }
@@ -242,19 +233,6 @@ fn trading_pc(m: &mut MenuCtrl, x: &mut Ctx, base: &talk::Base) {
     talk::open_data(m, x, 0, &base.name, [&lines[0], &lines[1], &lines[2]]);
 }
 
-/// The key the lists read: cancel (sound 19), else OK (18), else 0.
-fn pushed_key(x: &mut Ctx) -> u32 {
-    if x.pushed_cancel() {
-        x.se(SE_BACK);
-        x.save.cancel()
-    } else if x.pushed_ok() {
-        x.se(SE_OK);
-        x.save.ok()
-    } else {
-        0
-    }
-}
-
 /// `EntryAffect(cmndTarget, plw, n)`.
 fn affect_target(x: &mut Ctx, n: i16) {
     if let Some(t) = x.target.as_ref() {
@@ -283,11 +261,11 @@ pub fn npc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     match m.proccess {
         0 => {
             if x.target.is_none() {
-                return talk::close(m, x, Then::Talk(Tail::TalkClosed));
+                return talk::close(m, x, Then::page(Tail::TalkClosed));
             }
             let base = talk::target_base(m, x).unwrap_or_default();
             if base.msg == 0 {
-                return talk::close(m, x, Then::Talk(Tail::TalkClosed));
+                return talk::close(m, x, Then::page(Tail::TalkClosed));
             }
             affect_target(x, 15);
             talk::open_record(m, x, base.msg, &base.name, -1, -1);
@@ -298,7 +276,7 @@ pub fn npc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if x.target.is_none() || x.world.game.in_battle != 0 {
                 return talk::close(m, x, Then::MsgClose);
             }
-            if talk::msg_check(m, x) != 0 {
+            if m.msg_check(x) {
                 return talk::close(m, x, Then::Nothing);
             }
             Flow::Done
@@ -312,7 +290,7 @@ pub fn npc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// (48), Gift (50). The first time it greets (voice -31, `2 id`) and starts
 /// the member's trade count. The steps are in docs/engine/field-ui.md.
 pub fn spc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             x.req.push(Request::TargetFix(true));
@@ -348,7 +326,7 @@ pub fn spc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 affect_target(x, 0);
                 return talk::close(m, x, Then::MsgClose);
             }
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
                 x.req.push(Request::VoiceStop);
                 affect_target(x, 0);
@@ -685,11 +663,6 @@ fn add_spc_item_end(x: &mut Ctx, g: SpcGift) -> i32 {
     g.ret
 }
 
-fn cursors(m: &mut MenuCtrl) {
-    m.cursor.init(true);
-    m.cursor_pr.init(true);
-}
-
 /// `ccMsg->Check(0)`.
 fn check(m: &mut MenuCtrl, x: &mut Ctx) -> i32 {
     let mut req = Vec::new();
@@ -700,8 +673,7 @@ fn check(m: &mut MenuCtrl, x: &mut Ctx) -> i32 {
 
 /// `OpenInfo(s, 0, 0, 0, -1, -1)`.
 fn open_info(m: &mut MenuCtrl, x: &Ctx, s: &[u8]) {
-    let names = x.save.names();
-    m.msg.open_info([Some(s), None, None, None], &names);
+    m.open_info(x, [Some(s), None, None, None]);
 }
 
 /// The count (`waitCount`, 1 .. `most`): up and down by one, left up and
@@ -748,7 +720,7 @@ fn count_keys(m: &mut MenuCtrl, x: &mut Ctx, most: i32) {
 
 /// The bag's entry under the cursor (`SetItemList(0, page, list, 0)`).
 fn bag_item(m: &MenuCtrl, x: &Ctx, k: i16) -> Item {
-    let i = idx(m);
+    let i = m.cur();
     let list = items::item_list(&x.texts.items, x.save, 0, i32::from(m.lists[i].page));
     list.get(k.max(0) as usize).copied().unwrap_or(Item::NONE)
 }
@@ -760,7 +732,7 @@ fn bag_item(m: &MenuCtrl, x: &Ctx, k: i16) -> Item {
 /// Nothing sets proccess 20 ("No items you can give.") on menu 50. The
 /// steps and the worth's thresholds are in docs/engine/field-ui.md (Gift).
 pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             if m.still == 0 {
@@ -794,12 +766,12 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.change_menu_to(64);
                 return Flow::Done;
             }
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
-                cursors(m);
+                m.init_cursors();
                 m.proccess = 10;
             } else if key == x.save.ok() {
-                cursors(m);
+                m.init_cursors();
                 if it.cat >= 0 {
                     m.exception_disp = 2;
                     m.wait_count = 1;
@@ -811,14 +783,14 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         2 => {
             let it = bag_item(m, x, m.lists[i].select);
             count_keys(m, x, i32::from(it.num));
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
                 m.exception_disp = 1;
-                cursors(m);
+                m.init_cursors();
                 m.proccess = 1;
             } else if key == x.save.ok() {
                 m.menu_status = 3;
-                cursors(m);
+                m.init_cursors();
                 m.proccess += 1;
             }
             let h = present_help(x, 0);
@@ -845,20 +817,20 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             l.select = 0;
             let d = x.texts.dialog_default.clone();
             extract_menu(m, d);
-            cursors(m);
+            m.init_cursors();
             m.proccess += 1;
         }
         4 => {
             m.select(0, 0, false, x);
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
                 m.menu_status = 3;
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 m.proccess += 1;
             } else if key == x.save.ok() {
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 m.menu_status = 3;
                 if m.lists[i].select == 1 {
                     m.proccess += 1;
@@ -877,7 +849,7 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 return match add_spc_item(m, x, member, sid, cat, id, n, true) {
                     Added::Done(r) => given(m, x, r, cat, id, n),
                     Added::Breathed(gift) => {
-                        talk::breathed(talk::Tail::Talk(Tail::Present(PresentTail::Equip { gift, cat, id, n })))
+                        talk::breathed(talk::Tail::page(Tail::Present(PresentTail::Equip { gift, cat, id, n })))
                     }
                 };
             }
@@ -890,7 +862,7 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             l.disp = 4;
             m.exception_disp = 1;
             m.menu_status = 1;
-            cursors(m);
+            m.init_cursors();
             m.proccess = 1;
         }
         6 if m.menu_status == 0 => {
@@ -944,7 +916,7 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                         Flow::Done
                     }
                     Added::Breathed(gift) => {
-                        talk::breathed(talk::Tail::Talk(Tail::Present(PresentTail::Gave { gift, cat, id, n })))
+                        talk::breathed(talk::Tail::page(Tail::Present(PresentTail::Gave { gift, cat, id, n })))
                     }
                 };
             }
@@ -956,7 +928,7 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.bg_status = 3;
                 x.req.push(Request::WakeAll);
                 crate::disp::disp(m, x);
-                return talk::breathed(talk::Tail::Talk(Tail::Present(PresentTail::Given)));
+                return talk::breathed(talk::Tail::page(Tail::Present(PresentTail::Given)));
             }
         }
         10 => {
@@ -965,7 +937,7 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if m.mode == 1 && m.still == 1 {
                 x.req.push(Request::WakeAll);
                 crate::disp::disp(m, x);
-                return talk::breathed(talk::Tail::Talk(Tail::Present(PresentTail::Back)));
+                return talk::breathed(talk::Tail::page(Tail::Present(PresentTail::Back)));
             }
             present_back(m);
         }
@@ -1018,7 +990,7 @@ fn asked(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     if x.world.game.area == 0 {
         x.req.push(Request::WakeAll);
         crate::disp::disp(m, x);
-        return talk::breathed(talk::Tail::Talk(Tail::Present(PresentTail::Town)));
+        return talk::breathed(talk::Tail::page(Tail::Present(PresentTail::Town)));
     }
     m.proccess += 2;
     Flow::Done
@@ -1126,12 +1098,12 @@ fn what_was_done(m: &mut MenuCtrl, x: &mut Ctx) {
 /// proccess 10's end: back to the member's list.
 fn present_back(m: &mut MenuCtrl) {
     m.bg_status = 3;
-    let prev = m.lists[idx(m)].prev;
+    let prev = m.lists[m.cur()].prev;
     m.menu_next = prev;
     m.menu_status = 3;
     m.proccess = 0;
     m.wait_count = 0;
-    cursors(m);
+    m.init_cursors();
 }
 
 /// PresentMenu's tails.
@@ -1192,7 +1164,7 @@ pub fn present_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     if m.exception_disp != 2 {
         return;
     }
-    let l = m.lists[idx(m)].clone();
+    let l = m.lists[m.cur()].clone();
     let a = m.alpha;
     let s1 = i32::from(l.x) * 14 + 87;
     let s0 = (i32::from(l.select) - i32::from(l.dy)) * 20 + 112;

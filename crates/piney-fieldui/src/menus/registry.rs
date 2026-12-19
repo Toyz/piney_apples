@@ -11,11 +11,11 @@ use piney_desktop::draw::kanji::dec2sjis;
 use piney_desktop::eef::from_int;
 
 use crate::Request;
-use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
+use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK};
 use crate::menus::flag_race::wallpaper;
 use crate::menus::system::{extract_menu, item_rows, str_cat};
 use crate::spr::{font_type, set_clm};
-use crate::talk::{self, Then};
+use crate::talk::{self, MenuTail, Then};
 use crate::window::{disp_button, disp_scroll_bar, disp_square_tag, set_type};
 
 /// `ccSeOn(74)`: a desktop item's sound.
@@ -155,28 +155,6 @@ fn count(x: &mut Ctx, cat: i32, c: &mut Counts) {
     }
 }
 
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
-fn cursors(m: &mut MenuCtrl) {
-    m.cursor.init(true);
-    m.cursor_pr.init(true);
-}
-
-/// The key the pages read: cancel (sound 19), else OK (18), else 0.
-fn pushed_key(x: &mut Ctx) -> u32 {
-    if x.pushed_cancel() {
-        x.se(SE_BACK);
-        x.save.cancel()
-    } else if x.pushed_ok() {
-        x.se(SE_OK);
-        x.save.ok()
-    } else {
-        0
-    }
-}
-
 fn affect_target(x: &mut Ctx, n: i16) {
     if let Some(h) = x.target.as_ref().map(|t| t.handle) {
         talk::affect(x, h, n);
@@ -194,7 +172,7 @@ fn still_on(m: &mut MenuCtrl, x: &mut Ctx) {
 /// `EventNpcMenu` (MUT gcmn 0x0058d470, menu 90): the Event NPC's list,
 /// Talk (47) and Item List (91). The first time it greets by server.
 pub fn event_npc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             x.req.push(Request::TargetFix(true));
@@ -225,7 +203,7 @@ pub fn event_npc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.map_status = 1;
                 return talk::close(m, x, Then::MsgClose);
             }
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
                 affect_target(x, 0);
                 m.map_status = 1;
@@ -255,34 +233,37 @@ pub enum Tail {
     Back,
 }
 
-/// Item List's tails: `still` 0 and the layers flipping again, then its
-/// own.
-pub fn tail(m: &mut MenuCtrl, t: Tail, x: &mut Ctx) -> Option<Cont> {
-    m.still = 0;
-    x.req.push(Request::Still(false));
-    match t {
-        Tail::Woken => {
-            m.wait_count = 0;
-            m.proccess += 1;
+impl MenuTail for Tail {
+    /// Item List's tails: `still` 0 and the layers flipping again, then its
+    /// own.
+    fn run(self, m: &mut MenuCtrl, x: &mut Ctx) -> Option<Cont> {
+        let t = self;
+        m.still = 0;
+        x.req.push(Request::Still(false));
+        match t {
+            Tail::Woken => {
+                m.wait_count = 0;
+                m.proccess += 1;
+            }
+            Tail::Back => {
+                m.bg_status = 3;
+                let i = m.cur();
+                m.menu_next = m.lists[i].prev;
+                m.menu_status = 3;
+                m.proccess = 0;
+                m.wait_count = 0;
+                m.init_cursors();
+            }
         }
-        Tail::Back => {
-            m.bg_status = 3;
-            let i = idx(m);
-            m.menu_next = m.lists[i].prev;
-            m.menu_status = 3;
-            m.proccess = 0;
-            m.wait_count = 0;
-            cursors(m);
-        }
+        None
     }
-    None
 }
 
 /// The tasks woken, `Disp` and the breath; `t` next frame.
 fn wake(m: &mut MenuCtrl, x: &mut Ctx, t: Tail) -> Flow {
     x.req.push(Request::WakeAll);
     crate::disp::disp(m, x);
-    talk::breathed(talk::Tail::Registry(t))
+    talk::breathed(talk::Tail::page(t))
 }
 
 /// Seven frames counted (`waitCount`), then `then`.
@@ -300,12 +281,6 @@ fn check(m: &mut MenuCtrl, x: &mut Ctx) -> bool {
     r != 0
 }
 
-/// `OpenInfo(l0, l1, l2, l3, -1, -1)`.
-fn info(m: &mut MenuCtrl, x: &Ctx, lines: [Option<&[u8]>; 4]) {
-    let names = x.save.names();
-    m.msg.open_info(lines, &names);
-}
-
 /// A desktop item's window kept open (`ChangeInfo`): `add`'s word and the
 /// number in three digits, then `bookItemAddMsg`.
 fn desktop_item(m: &mut MenuCtrl, x: &mut Ctx, add: usize, n: i32) {
@@ -313,8 +288,7 @@ fn desktop_item(m: &mut MenuCtrl, x: &mut Ctx, add: usize, n: i32) {
     let mut s = encode(book.get(add).copied().unwrap_or(""));
     s.extend(dec2sjis(n, 3, 0));
     let msg = encode(book.first().copied().unwrap_or(""));
-    let names = x.save.names();
-    m.msg.change_info([Some(&s), Some(&msg), None, None], &names);
+    m.change_info(x, [Some(&s), Some(&msg), None, None]);
     x.se(SE_DESKTOP);
 }
 
@@ -339,7 +313,7 @@ fn registered_info(m: &mut MenuCtrl, x: &Ctx, lines: &[&str], n: i32) {
     let num = dec2sjis(n, 2, 0);
     let p = |k| crate::tables::piece(lines, k);
     let (l0, l1) = if mutation(x) { ([p(0), num, p(1)].concat(), p(2)) } else { ([num, p(0)].concat(), p(1)) };
-    info(m, x, [Some(&l0), Some(&l1), None, None]);
+    m.open_info(x, [Some(&l0), Some(&l1), None, None]);
 }
 
 /// The category of the page `l` shows.
@@ -359,7 +333,7 @@ fn listed(cat: i32) -> i16 {
 
 /// `ItemListMenu` (MUT gcmn 0x0058d9f0, menu 91).
 pub fn item_list_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let s = fieldui::of(x.texts.volume).item_list_str;
     match m.proccess {
         // Everything held, worn and kept at Elf's Haven registered.
@@ -392,7 +366,7 @@ pub fn item_list_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 // One line on Mutation, two from Outbreak on.
                 let (l0, l1) = (crate::tables::piece(s.none, 0), crate::tables::piece(s.none, 1));
                 let l1 = (!mutation(x)).then_some(&l1[..]);
-                info(m, x, [Some(&l0), l1, None, None]);
+                m.open_info(x, [Some(&l0), l1, None, None]);
                 m.proccess += 1;
             } else {
                 m.proccess = 40;
@@ -464,7 +438,7 @@ pub fn item_list_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             Flow::Done
         }
         12 => {
-            if talk::msg_check(m, x) != 0 {
+            if m.msg_check(x) {
                 m.msg.close();
                 x.change_target(None);
                 m.bg_status = 1;
@@ -544,21 +518,21 @@ pub fn item_list_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.menu_status = 1;
             let rows = encode(fieldui::of(x.texts.volume).item_list_rows);
             extract_menu(m, rows);
-            cursors(m);
+            m.init_cursors();
             m.proccess += 1;
             Flow::Done
         }
         41 => {
             m.select(0, 0, false, x);
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
-                cursors(m);
+                m.init_cursors();
                 let prev = x.target_prev.clone();
                 x.change_target(prev.as_ref());
                 return wake(m, x, Tail::Back);
             }
             if key == x.save.ok() {
-                cursors(m);
+                m.init_cursors();
                 m.menu_status = 3;
                 m.wait_count = 0;
                 m.proccess += 1;
@@ -602,7 +576,7 @@ pub fn item_list_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             l.my = listed(cat);
             l.select = 0;
             l.dy = 0;
-            cursors(m);
+            m.init_cursors();
             m.proccess += 1;
             Flow::Done
         }
@@ -643,7 +617,7 @@ pub fn item_list_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// `ItemListMenuDisp` (MUT gcmn 0x0058edc0): a category's page, its
 /// items named and lit where registered.
 pub fn item_list_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     let l = m.lists[i].clone();
     let (a, ka) = (m.alpha, m.kanji_alpha);
     font_type(&mut m.font, 1);

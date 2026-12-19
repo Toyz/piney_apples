@@ -515,8 +515,7 @@ impl Book {
                     return false;
                 }
                 Step::Info(lines) => {
-                    let names = x.save.names();
-                    m.msg.open_info([lines[0].as_deref(), lines[1].as_deref(), lines[2].as_deref(), None], &names);
+                    m.open_info(x, [lines[0].as_deref(), lines[1].as_deref(), lines[2].as_deref(), None]);
                     m.msg.set_pos(INFO_POS.0, INFO_POS.1);
                     self.msg_disp_flag = 1;
                     self.steps.push_front(Step::Wait);

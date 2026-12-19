@@ -14,10 +14,6 @@ use crate::menus::skill::set_skill_list_fit;
 use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
 use crate::world::CharInfo;
 
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
 /// The `chatMember`th filled slot of 1 and 2 and its index (0 or 1); not
 /// found, the loop leaves slot 2 (filled or not) and index -1.
 fn member_of(m: &MenuCtrl, x: &Ctx) -> (Option<CharInfo>, i32) {
@@ -37,12 +33,6 @@ fn piece(v: &[Vec<u8>], k: usize) -> Vec<u8> {
     v.get(k).cloned().unwrap_or_default()
 }
 
-/// Back to the list this one came from.
-fn back(m: &mut MenuCtrl) {
-    let prev = m.list().prev;
-    m.back_to_prev(prev);
-}
-
 /// 71's warning once the menu's window has gone (proccess 10):
 /// `deadInfo` alone, or both pieces of `chatMenuWarn[waitCount]` (the
 /// second whatever `ccKanjiStrSeparate` finds past the first).
@@ -50,14 +40,13 @@ fn warn(m: &mut MenuCtrl, x: &mut Ctx) {
     if m.menu_status != 0 {
         return;
     }
-    let names = x.save.names();
     let w = m.wait_count;
     if w == 0 {
         let d = x.texts.dead_info.clone();
-        m.msg.open_info([Some(&d), None, None, None], &names);
+        m.open_info(x, [Some(&d), None, None, None]);
     } else {
         let l = x.texts.chat_warn.get(w.max(0) as usize).cloned().unwrap_or_default();
-        m.msg.open_info([Some(&l[0]), Some(&l[1]), None, None], &names);
+        m.open_info(x, [Some(&l[0]), Some(&l[1]), None, None]);
     }
     m.proccess += 1;
 }
@@ -121,12 +110,12 @@ fn action(x: &Ctx, sel: i16) -> Option<i16> {
 
 /// `ChatMenu1` (menu 71).
 pub fn chat_menu1(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let (member, slot) = member_of(m, x);
     match m.proccess {
         0 => {
             let Some(c) = member else {
-                back(m);
+                m.back_to_list();
                 return Flow::Done;
             };
             m.lists[i].disp = 7;
@@ -167,7 +156,7 @@ pub fn chat_menu1(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.select(0, 0, true, x);
             let (cancel, ok) = keys(x);
             if cancel {
-                back(m);
+                m.back_to_list();
             } else if ok {
                 let flow = order(m, x, member.as_ref(), slot);
                 if let Some(f) = flow {
@@ -203,7 +192,7 @@ pub fn chat_menu1(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// OK on 71's row: a refusal (`Some(Done)`, no help), the menu shut
 /// (`Some(Breathed)`), or `None` (the help after).
 fn order(m: &mut MenuCtrl, x: &mut Ctx, member: Option<&CharInfo>, slot: i32) -> Option<Flow> {
-    let i = idx(m);
+    let i = m.cur();
     let sel = m.lists[i].select;
     let g = x.world.game;
     let dead = member.is_some_and(|c| c.condition[0] != 0);
@@ -330,20 +319,19 @@ fn disp_help(m: &mut MenuCtrl, x: &mut Ctx, k: i32) {
 
 /// `ChatMenu2` (menu 72).
 pub fn chat_menu2(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let (member, _) = member_of(m, x);
     match m.proccess {
         0 => {
             let Some(c) = member else {
-                back(m);
+                m.back_to_list();
                 return Flow::Done;
             };
             let pc = c.id.max(0) as usize;
             let known = (0..items::SKILL_SLOTS).filter(|&k| items::save_skill(x.save, pc, k) >= 0).count();
             if known == 0 {
                 let w = x.texts.chat_warn[0].clone();
-                let names = x.save.names();
-                m.msg.open_info([Some(&w[0]), None, None, None], &names);
+                m.open_info(x, [Some(&w[0]), None, None, None]);
                 m.proccess = 11;
                 return Flow::Done;
             }
@@ -375,7 +363,7 @@ pub fn chat_menu2(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let (cancel, ok) = keys(x);
             let sel = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(-1);
             if cancel {
-                back(m);
+                m.back_to_list();
                 return Flow::Done;
             }
             if ok && sel >= 0 {
@@ -408,8 +396,7 @@ pub fn chat_menu2(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         10 => {
             if m.menu_status == 0 {
                 let h = x.texts.skill_help.get(m.wait_count.clamp(0, 2) as usize).cloned().unwrap_or_default();
-                let names = x.save.names();
-                m.msg.open_info([Some(&h[0]), None, None, None], &names);
+                m.open_info(x, [Some(&h[0]), None, None, None]);
                 m.proccess += 1;
             }
             Flow::Done
@@ -425,7 +412,7 @@ pub fn chat_menu2(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let w = m.wait_count;
             m.wait_count += 1;
             if w >= 7 {
-                back(m);
+                m.back_to_list();
             }
             Flow::Done
         }
@@ -494,7 +481,7 @@ fn sub_targets(m: &mut MenuCtrl, x: &Ctx) {
 
 /// `ChatMenu3` (menu 73).
 pub fn chat_menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let (member, _) = member_of(m, x);
     let cands = candidates(m, x);
     match m.proccess {
@@ -506,9 +493,8 @@ pub fn chat_menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             l.my = cands.len() as i16;
             l.y = 0;
             if l.my <= 0 {
-                let names = x.save.names();
                 let w = x.texts.target_warn.clone();
-                m.msg.open_info([Some(&w), None, None, None], &names);
+                m.open_info(x, [Some(&w), None, None, None]);
                 m.proccess = 10;
                 return Flow::Done;
             }
@@ -521,7 +507,7 @@ pub fn chat_menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         1 => {}
         10 => {
             if checked(m, x) {
-                back(m);
+                m.back_to_list();
             }
             return Flow::Done;
         }
@@ -548,7 +534,7 @@ pub fn chat_menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     if cancel {
         x.change_target(None);
         m.bg_status = 1;
-        back(m);
+        m.back_to_list();
         return Flow::Done;
     }
     if ok {

@@ -18,7 +18,7 @@ use crate::menus::merchant::{TPC_TRADE_LIST_SW, add_trade_count};
 use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
 use crate::menus::talk::{Added, SpcGift, add_spc_item, add_spc_item_after};
 use crate::spr::{Spr, font_type, make_num, set_clm};
-use crate::talk::{self, Then};
+use crate::talk::{self, MenuTail, Then};
 use crate::window::{disp_square, disp_square_sb, disp_target, set_type};
 
 /// `tradeMenuHelp[7]` (main 0x0033ec40): the pages' help, questions and
@@ -95,31 +95,29 @@ pub enum SpcThen {
     Rest(usize),
 }
 
-/// The pages' tails.
-pub fn tail(m: &mut MenuCtrl, t: Tail, x: &mut Ctx) -> Option<Cont> {
-    match t {
-        Tail::Leave { sub } => {
-            m.still = 0;
-            x.req.push(Request::Still(false));
-            back(m, sub);
-            None
-        }
-        Tail::Spc { gift, then } => {
-            let tr = trader(m, x).unwrap_or_default();
-            let r = add_spc_item_after(x, gift);
-            match then {
-                SpcThen::Equip(k) => {
-                    equipped(m, x, &tr, k, r);
-                    None
+impl MenuTail for Tail {
+    /// The pages' tails.
+    fn run(self, m: &mut MenuCtrl, x: &mut Ctx) -> Option<Cont> {
+        match self {
+            Tail::Leave { sub } => {
+                m.still = 0;
+                x.req.push(Request::Still(false));
+                back(m, sub);
+                None
+            }
+            Tail::Spc { gift, then } => {
+                let tr = trader(m, x).unwrap_or_default();
+                let r = add_spc_item_after(x, gift);
+                match then {
+                    SpcThen::Equip(k) => {
+                        equipped(m, x, &tr, k, r);
+                        None
+                    }
+                    SpcThen::Rest(k) => talk::then(rest(m, x, &tr, k + 1)),
                 }
-                SpcThen::Rest(k) => talk::then(rest(m, x, &tr, k + 1)),
             }
         }
     }
-}
-
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
 }
 
 /// Where a trader's offers are.
@@ -383,28 +381,9 @@ fn wants_met(x: &Ctx, t: &Trader, k: i32, d: &[i32; 17], n: &[i32; 8]) -> (i32, 
     (all, met)
 }
 
-/// The key the lists read from the push: cancel (sound 19), else OK (18).
-fn pushed_key(x: &mut Ctx) -> u32 {
-    if x.pushed_cancel() {
-        x.se(SE_BACK);
-        x.save.cancel()
-    } else if x.pushed_ok() {
-        x.se(SE_OK);
-        x.save.ok()
-    } else {
-        0
-    }
-}
-
-fn cursors(m: &mut MenuCtrl) {
-    m.cursor.init(true);
-    m.cursor_pr.init(true);
-}
-
 /// `OpenInfo(l0, l1, l2, 0, -1, -1)`.
 fn open_info(m: &mut MenuCtrl, x: &Ctx, lines: [Option<&[u8]>; 3]) {
-    let names = x.save.names();
-    m.msg.open_info([lines[0], lines[1], lines[2], None], &names);
+    m.open_info(x, [lines[0], lines[1], lines[2], None]);
 }
 
 /// `ccMsg->Check(0)`.
@@ -454,7 +433,7 @@ fn refusal_check(m: &mut MenuCtrl, x: &mut Ctx) {
 /// `proccess 1`: until the help is dismissed (the index 0), else six
 /// frames on.
 fn first_help(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     if m.lists[i].index == 0 {
         if check(m, x) == 0 {
             return;
@@ -471,7 +450,7 @@ fn first_help(m: &mut MenuCtrl, x: &mut Ctx) {
 /// `proccess 100` (0x0054f3c8, 0x00551468): the window and dim out, the
 /// target back, and (after a breath when the tasks slept) back to the list.
 fn leave(m: &mut MenuCtrl, x: &mut Ctx, sub: bool) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     m.menu_status = 3;
     m.bg_status = 3;
     m.lists[i].index = 0;
@@ -481,7 +460,7 @@ fn leave(m: &mut MenuCtrl, x: &mut Ctx, sub: bool) -> Flow {
     if m.mode == 1 && m.still == 1 {
         x.req.push(Request::WakeAll);
         crate::disp::disp(m, x);
-        return talk::breathed(talk::Tail::Trade(Tail::Leave { sub }));
+        return talk::breathed(talk::Tail::page(Tail::Leave { sub }));
     }
     back(m, sub);
     Flow::Done
@@ -490,7 +469,7 @@ fn leave(m: &mut MenuCtrl, x: &mut Ctx, sub: bool) -> Flow {
 /// Back to the list the page came from; 49 first takes 48's prev, so it
 /// goes back to the PC's list.
 fn back(m: &mut MenuCtrl, sub: bool) {
-    let i = idx(m);
+    let i = m.cur();
     if sub {
         let p = m.list_at(m.lists[i].prev);
         m.lists[i].prev = m.lists[p].prev;
@@ -501,7 +480,7 @@ fn back(m: &mut MenuCtrl, sub: bool) {
 
 /// `TradeMenu` (gcmn 0x0054e720, menu 48).
 pub fn trade_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let (_, nb) = bag_slots(x);
     let t = trader(m, x);
     let (slots, nt) = t.as_ref().map_or(([-1; 16], 0), |t| offer_slots(x, t));
@@ -568,7 +547,7 @@ pub fn trade_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 
 /// TradeMenu's `proccess 3` (0x0054ecc4).
 fn offer_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, slots: &[i16; 16]) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     m.lists[i].select = m.talk.temp[4] as i16;
     m.lists[i].dy = m.talk.temp[5] as i16;
     m.select_scr(0, 0, 0, x);
@@ -581,12 +560,12 @@ fn offer_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, slots: &[i16; 16]) -> F
         m.change_menu_to(64);
         return Flow::Done;
     }
-    let key = pushed_key(x);
+    let key = x.pushed_key();
     if key == x.save.cancel() {
-        cursors(m);
+        m.init_cursors();
         m.proccess = 100;
     } else if key == x.save.ok() {
-        cursors(m);
+        m.init_cursors();
         m.talk.drain_item[0] = it.code();
         m.talk.temp[0] = i32::from(it.num);
         m.menu_status = 3;
@@ -600,7 +579,7 @@ fn offer_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, slots: &[i16; 16]) -> F
 
 /// `TradeSubMenu` (gcmn 0x0054f4b0, menu 49).
 pub fn trade_sub_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let (bag, nb) = bag_slots(x);
     let t = trader(m, x);
     let (slots, _) = t.as_ref().map_or(([-1; 16], 0), |t| offer_slots(x, t));
@@ -629,7 +608,7 @@ pub fn trade_sub_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.lists[i].y = nb.min(8) as i16;
                 m.menu_status = 1;
                 m.exception_disp = 2;
-                cursors(m);
+                m.init_cursors();
                 m.proccess += 1;
             }
         }
@@ -645,22 +624,22 @@ pub fn trade_sub_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.wait_count = 0;
             let d = x.texts.dialog_default.clone();
             extract_menu(m, d);
-            cursors(m);
+            m.init_cursors();
             let h = help(x, 2);
             open_info(m, x, [Some(&h[0]), None, None]);
             m.proccess += 1;
         }
         5 => {
             m.select(0, 0, false, x);
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
                 m.menu_status = 3;
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 m.proccess = 100;
             } else if key == x.save.ok() {
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 m.menu_status = 3;
                 if m.lists[i].select == 1 {
                     m.proccess = 100;
@@ -723,7 +702,7 @@ pub fn trade_sub_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 
 /// TradeSubMenu's `proccess 3` (0x0054f9f8).
 fn give_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, bag: &[i16; 40], slots: &[i16; 16]) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     m.lists[i].select = m.talk.temp[6] as i16;
     m.lists[i].dy = m.talk.temp[7] as i16;
     m.select_scr(0, 0, 0, x);
@@ -762,7 +741,7 @@ fn give_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, bag: &[i16; 40], slots: 
             m.proccess = 100;
         }
         if took {
-            cursors(m);
+            m.init_cursors();
             x.se(SE_BACK);
         }
     } else if key == ok {
@@ -775,7 +754,7 @@ fn give_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, bag: &[i16; 40], slots: 
         };
         if balanced {
             if push & ok != 0 {
-                cursors(m);
+                m.init_cursors();
                 x.se(SE_OK);
                 m.menu_status = 3;
                 m.proccess += 1;
@@ -807,14 +786,14 @@ fn offer_more(m: &mut MenuCtrl, x: &mut Ctx, it: Item) {
         more = true;
     }
     if more {
-        cursors(m);
+        m.init_cursors();
         x.se(SE_OK);
     }
 }
 
 /// TradeSubMenu's `proccess 6` (0x00550674): the trade.
 fn trade(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, slots: &[i16; 16]) {
-    let i = idx(m);
+    let i = m.cur();
     let (d, n) = (m.talk.drain_item, m.talk.temp);
     let held = |x: &Ctx, c: i32| bitem::get_item_num(&x.save.save, 0, c >> 16, c & 0xffff);
     let (h0, h1, h2, h3) = (held(x, d[0]), held(x, d[1]), held(x, d[2]), held(x, d[3]));
@@ -929,7 +908,7 @@ fn equipment(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader) -> Flow {
             equipped(m, x, t, k, r);
             Flow::Done
         }
-        Added::Breathed(gift) => talk::breathed(talk::Tail::Trade(Tail::Spc { gift, then: SpcThen::Equip(k) })),
+        Added::Breathed(gift) => talk::breathed(talk::Tail::page(Tail::Spc { gift, then: SpcThen::Equip(k) })),
     }
 }
 
@@ -955,7 +934,7 @@ fn rest(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, from: usize) -> Flow {
             continue;
         }
         if let Added::Breathed(gift) = add_spc_item(m, x, t.handle, t.id, c >> 16, c & 0xffff, m.talk.temp[k], true) {
-            return talk::breathed(talk::Tail::Trade(Tail::Spc { gift, then: SpcThen::Rest(k) }));
+            return talk::breathed(talk::Tail::page(Tail::Spc { gift, then: SpcThen::Rest(k) }));
         }
     }
     x.req.push(Request::TargetFix(false));

@@ -116,8 +116,7 @@ fn freeze(m: &mut MenuCtrl, x: &mut Ctx) {
 }
 
 fn open_info(m: &mut MenuCtrl, x: &Ctx, l0: &[u8], l1: Option<&[u8]>) {
-    let names = x.save.names();
-    m.msg.open_info([Some(l0), l1, None, None], &names);
+    m.open_info(x, [Some(l0), l1, None, None]);
 }
 
 /// The infection over two, as `sra 1` rounds it.
@@ -442,9 +441,8 @@ fn run(m: &mut MenuCtrl, x: &mut Ctx, r: Resume) -> Flow {
 }
 
 fn change_info(m: &mut MenuCtrl, x: &Ctx, k: usize) {
-    let names = x.save.names();
     let [l0, l1] = x.texts.drain.evolution.get(k).cloned().unwrap_or_default();
-    m.msg.change_info([Some(&l0), Some(&l1), None, None], &names);
+    m.change_info(x, [Some(&l0), Some(&l1), None, None]);
 }
 
 /// Step 20: the drain count and the bracelet's growth, its pages, then the

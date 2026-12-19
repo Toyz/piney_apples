@@ -13,10 +13,10 @@ use piney_desktop::card::{MemoryCard, NoCard};
 use piney_desktop::eef::from_int;
 
 use crate::Request;
-use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
+use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_OK};
 use crate::menus::system::{extract_menu, str_cat};
 use crate::spr::{font_type, make_num, set_clm};
-use crate::talk;
+use crate::talk::{self, MenuTail};
 use crate::window::{disp_square, set_type};
 
 /// gcmn's ":" and "999:59:59".
@@ -87,39 +87,23 @@ pub enum Tail {
     Closed,
 }
 
-/// The page's tails.
-pub fn tail(m: &mut MenuCtrl, t: Tail, x: &mut Ctx) -> Option<Cont> {
-    match t {
-        Tail::Closed => {
-            m.still = 0;
-            x.req.push(Request::Still(false));
-            let i = idx(m);
-            m.menu_next = m.lists[i].prev;
-            m.menu_status = 3;
-            m.proccess = 0;
-            m.wait_count = 0;
-            m.cursor.init(true);
-            m.cursor_pr.init(true);
-            common(m, x);
-            None
+impl MenuTail for Tail {
+    /// The page's tails.
+    fn run(self, m: &mut MenuCtrl, x: &mut Ctx) -> Option<Cont> {
+        match self {
+            Tail::Closed => {
+                m.still = 0;
+                x.req.push(Request::Still(false));
+                let i = m.cur();
+                m.menu_next = m.lists[i].prev;
+                m.menu_status = 3;
+                m.proccess = 0;
+                m.wait_count = 0;
+                m.init_cursors();
+                common(m, x);
+                None
+            }
         }
-    }
-}
-
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
-/// The key the page reads: cancel (sound 19), else OK (18), else 0.
-fn pushed_key(x: &mut Ctx) -> u32 {
-    if x.pushed_cancel() {
-        x.se(SE_BACK);
-        x.save.cancel()
-    } else if x.pushed_ok() {
-        x.se(SE_OK);
-        x.save.ok()
-    } else {
-        0
     }
 }
 
@@ -129,7 +113,7 @@ fn sys(m: &mut MenuCtrl) -> &mut SaveSys {
 
 /// `RecordMenu`.
 pub fn record_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 | 1 => {
             if m.proccess == 0 {
@@ -164,7 +148,7 @@ pub fn record_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.select(0, 0, false, x);
             let l = &mut m.lists[i];
             l.index = l.select;
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.ok() {
                 m.cursor.init(true);
                 let port = i32::from(m.lists[i].index);
@@ -205,7 +189,7 @@ pub fn record_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.select(0, 0, false, x);
                 let l = &mut m.lists[i];
                 l.page = l.select;
-                let key = pushed_key(x);
+                let key = x.pushed_key();
                 if key == x.save.ok() {
                     m.cursor.init(true);
                     let file = i32::from(m.lists[i].page);
@@ -239,7 +223,7 @@ pub fn record_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             x.change_target(prev.as_ref());
             x.req.push(Request::WakeAll);
             crate::disp::disp(m, x);
-            return talk::breathed(talk::Tail::Record(Tail::Closed));
+            return talk::breathed(talk::Tail::page(Tail::Closed));
         }
         _ => {}
     }
@@ -250,7 +234,7 @@ pub fn record_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// The frame's common tail (0x00558838 on): the wait counted down, and for
 /// proccess 1-99 `ccSaveSys`'s result followed.
 fn common(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     if m.wait_count > 0 {
         m.wait_count -= 1;
     } else {
@@ -310,7 +294,7 @@ fn common(m: &mut MenuCtrl, x: &mut Ctx) {
         }
         if m.wait_count == 0 {
             m.select(0, 0, false, x);
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.ok() {
                 let sel = i32::from(m.lists[i].select);
                 m.talk.record.save_sys.next_proccess(1 - sel);
@@ -345,7 +329,7 @@ fn common(m: &mut MenuCtrl, x: &mut Ctx) {
 /// `RecordMenuDisp`: the card slots (exceptionDisp 1) or the twelve files
 /// with each record's name, level and play time (2).
 pub fn record_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     let l = m.lists[i].clone();
     let a = m.alpha;
     let rs = x.texts.talk.record.record_str.clone();

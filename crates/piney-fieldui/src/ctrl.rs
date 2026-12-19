@@ -232,6 +232,19 @@ impl Ctx<'_> {
     pub fn pushed_cancel(&self) -> bool {
         self.pad.push.bits() & self.save.cancel() != 0
     }
+    /// The key pushed this frame, cancel before OK, with its sound: the
+    /// save's assignment of it, or 0.
+    pub fn pushed_key(&mut self) -> u32 {
+        if self.pushed_cancel() {
+            self.se(SE_BACK);
+            self.save.cancel()
+        } else if self.pushed_ok() {
+            self.se(SE_OK);
+            self.save.ok()
+        } else {
+            0
+        }
+    }
     /// `ccChangeCmndTarget(c)` (gcmn 0x005198c0): a new target, the old
     /// one kept as the previous. `c` is taken to pass `ccCheckTarget`.
     pub fn change_target(&mut self, c: Option<&crate::world::CharInfo>) {
@@ -636,7 +649,7 @@ impl MenuCtrl {
     }
 
     /// Both select cursors back (`InitCursol(1)` on each window).
-    pub fn cursors_init(&mut self) {
+    pub fn init_cursors(&mut self) {
         self.cursor.init(true);
         self.cursor_pr.init(true);
     }
@@ -689,9 +702,14 @@ impl MenuCtrl {
         };
     }
 
+    /// The list of the menu open, by its place in `lists`.
+    pub fn cur(&self) -> usize {
+        self.list_at(self.menu)
+    }
+
     /// The list of the menu open.
     pub fn list(&self) -> &MenuList {
-        &self.lists[self.list_at(self.menu)]
+        &self.lists[self.cur()]
     }
 
     pub fn list_mut(&mut self) -> &mut MenuList {
@@ -790,8 +808,7 @@ impl MenuCtrl {
                     x.req.push(Request::TargetFix(false));
                 }
             }
-            self.cursor.init(true);
-            self.cursor_pr.init(true);
+            self.init_cursors();
         }
         let flow = crate::menus::handler(self, x);
         if let Flow::Breathed(c) = flow {
@@ -828,8 +845,7 @@ impl MenuCtrl {
         }
         self.close_tail(c.woke, x);
         if c.cursors {
-            self.cursor.init(true);
-            self.cursor_pr.init(true);
+            self.init_cursors();
         }
         match c.after {
             After::Nothing => {}
@@ -951,8 +967,7 @@ impl MenuCtrl {
             }
             self.menu_status = 3;
             self.first_time = 0;
-            self.cursor.init(true);
-            self.cursor_pr.init(true);
+            self.init_cursors();
             Flow::Done
         } else {
             self.menu_next = -1;
@@ -974,8 +989,7 @@ impl MenuCtrl {
         self.wait_count = 0;
         self.menu_status = 3;
         self.first_time = 0;
-        self.cursor.init(true);
-        self.cursor_pr.init(true);
+        self.init_cursors();
     }
 
     /// Back to the list this one came from (`menuNext = prev`), the
@@ -985,8 +999,23 @@ impl MenuCtrl {
         self.menu_status = 3;
         self.proccess = 0;
         self.wait_count = 0;
-        self.cursor.init(true);
-        self.cursor_pr.init(true);
+        self.init_cursors();
+    }
+
+    /// `ccMsg->OpenInfo(lines)` with the save's names.
+    pub fn open_info(&mut self, x: &Ctx, lines: [Option<&[u8]>; 4]) {
+        self.msg.open_info(lines, &x.save.names());
+    }
+
+    /// `ccMsg->ChangeInfo(lines)` with the save's names.
+    pub fn change_info(&mut self, x: &Ctx, lines: [Option<&[u8]>; 4]) {
+        self.msg.change_info(lines, &x.save.names());
+    }
+
+    /// Back to the open list's previous menu.
+    pub fn back_to_list(&mut self) {
+        let prev = self.list().prev;
+        self.back_to_prev(prev);
     }
 
     /// `Select(pn, lim, af)` (0x00526170): up / down through the rows

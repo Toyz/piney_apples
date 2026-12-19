@@ -570,7 +570,8 @@ Where the code does by hand, per kind, what a system should do once:
         670: piney-battle's `enemy/`, `party/`, `rules/`, `gimmick/`,
         `boss/`, and `BossDef::row` / `rows` for the last code matches.
         Worklog 671: piney-desktop's `app/` (the `App` table), `event/`,
-        `draw/`, `card/`.)
+        `draw/`, `card/`. Worklog 672: piney-fieldui's `MenuDef` table; its
+        `menus/` was already the tree.)
 - [x] Towns: `step_scrolls`, `Sky` (clouds and lens flare), `WaterSpec`
       with the two real wrap rules as data, `Base::passes`, statics slots.
       (worklog 532: `step_scrolls`, `Wrap` and `WaterSpec`; `Sky`,
@@ -612,9 +613,11 @@ Where the code does by hand, per kind, what a system should do once:
       of scene, the stream's file list, the battle's entries, waits and
       area instructions with a town's nothing-here defaults); `FieldHost`,
       `AreaHost`, `AreaStream` and `TownStream` gone for one `EvStream`.)
-- [ ] fieldui: one `MenuDef` table for the two parallel id matches (84 runs
+- [x] fieldui: one `MenuDef` table for the two parallel id matches (84 runs
       twice: an explicit flag), `MenuCtrl::{cur, init_cursors, msg_check,
       info, back_to_list}`, `Ctx::pushed_key`, a `MenuTail` trait.
+      (worklog 672: `menus::MENUS`; `info` is `open_info` / `change_info`;
+      `talk::PageTail` holds the pages' tails once for `Tail` and `Then`.)
 - [ ] A shared `cc` math module: `get_dist`, `get_dist3d`, `get_dirc`,
       `get_dirc_chg`, `rand_f`, named angle wraps (`wrap_hi_lo`,
       `wrap_lo_hi`, `wrap_hi`, `wrap_lo`: the order matters), `cam_matrix`,

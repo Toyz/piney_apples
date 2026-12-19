@@ -304,8 +304,7 @@ fn epitaph(m: &mut MenuCtrl, x: &mut Ctx) -> bool {
             fn line(l: &[u8]) -> Option<&[u8]> {
                 (!l.is_empty()).then_some(l)
             }
-            let names = x.save.names();
-            m.msg.change_info([line(&lines[0]), line(&lines[1]), line(&lines[2]), None], &names);
+            m.change_info(x, [line(&lines[0]), line(&lines[1]), line(&lines[2]), None]);
             // +0x1e and +0x34 zeroed: the lines without the window.
             m.msg.window_status = 0;
             m.msg.window_alpha = 0;
@@ -336,22 +335,21 @@ fn epitaph(m: &mut MenuCtrl, x: &mut Ctx) -> bool {
 /// `ccMessage::OpenInfo` with the use's text.
 fn open_info(m: &mut MenuCtrl, x: &mut Ctx, info: Info) {
     let t = &x.texts.use_texts;
-    let names = x.save.names();
     match info {
-        Info::TrapDischarge => m.msg.open_info([Some(&t.trap_discharge), None, None, None], &names),
-        Info::ShowMap => m.msg.open_info([Some(&t.show_map), None, None, None], &names),
+        Info::TrapDischarge => m.open_info(x, [Some(&t.trap_discharge), None, None, None]),
+        Info::ShowMap => m.open_info(x, [Some(&t.show_map), None, None, None]),
         Info::StatusUp { stat, amount } => {
             let piece = |k: i32| t.status_up.get(k.max(0) as usize).cloned().unwrap_or_default();
             let mut line = piece(stat);
             line.extend_from_slice(&piece(if amount < 0 { 1 } else { 0 }));
             line.extend_from_slice(&piney_desktop::draw::kanji::dec2sjis(amount.abs(), 16, 0));
             line.extend_from_slice(&t.status_up_stop);
-            m.msg.open_info([Some(&line), None, None, None], &names);
+            m.open_info(x, [Some(&line), None, None, None]);
         }
-        Info::EpitaphUnknown => m.msg.open_info([Some(&t.epitaph_unknown), None, None, None], &names),
+        Info::EpitaphUnknown => m.open_info(x, [Some(&t.epitaph_unknown), None, None, None]),
         Info::InstallWarn => {
             let w = &t.install_warn;
-            m.msg.open_info([Some(&w[0]), Some(&w[1]), Some(&w[2]), None], &names);
+            m.open_info(x, [Some(&w[0]), Some(&w[1]), Some(&w[2]), None]);
         }
     }
 }

@@ -19,10 +19,6 @@ pub const ITEM_BOX_COUNT: usize = 0x7440;
 /// `ccSeOn(74)`: an item got.
 pub const SE_GET: i32 = 74;
 
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
 /// `ccSaveData::GetItemNum(pc, cat, id)` (main 0x00177990).
 pub fn item_count(x: &Ctx, pc: usize, cat: i32, id: i32) -> i32 {
     if pc == 0 && cat == 15 {
@@ -82,11 +78,10 @@ fn line(x: &Ctx, k: usize, code: i32, tail: &[u8]) -> Vec<u8> {
 }
 
 fn info(m: &mut MenuCtrl, x: &Ctx, a: &[u8], b: Option<&[u8]>, open: bool) {
-    let names = x.save.names();
     if open {
-        m.msg.open_info([Some(a), b, None, None], &names);
+        m.open_info(x, [Some(a), b, None, None]);
     } else {
-        m.msg.change_info([Some(a), b, None, None], &names);
+        m.change_info(x, [Some(a), b, None, None]);
     }
 }
 
@@ -107,7 +102,7 @@ fn wait(m: &mut MenuCtrl, n: i16) {
 /// from the box tutorial, 84, only for the plain get) or when opened by
 /// itself or while the menus are held.
 fn leave(m: &mut MenuCtrl, x: &mut Ctx, from_box: bool) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let prev = m.lists[i].prev;
     if prev == 67 {
         let w = m.wait_count;
@@ -127,7 +122,7 @@ fn leave(m: &mut MenuCtrl, x: &mut Ctx, from_box: bool) -> Flow {
 
 /// `GetItemMenu` (menu 29): `itemNum` got.
 pub fn get_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let code = m.item_num;
     match m.proccess {
         0 => {
@@ -221,8 +216,7 @@ pub fn get_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.select(0, 0, false, x);
             if x.pushed_ok() {
                 x.se(SE_OK);
-                m.cursor.init(true);
-                m.cursor_pr.init(true);
+                m.init_cursors();
                 m.menu_status = 3;
                 if m.lists[i].select == 1 {
                     m.proccess += 1;
@@ -263,7 +257,7 @@ fn answer(x: &mut Ctx) -> u8 {
 
 /// The OK / Cancel question over the list: the list's place kept.
 fn question(m: &mut MenuCtrl, x: &mut Ctx, a: &[u8], b: Option<&[u8]>) {
-    let i = idx(m);
+    let i = m.cur();
     info(m, x, a, b, true);
     m.cursor.init(false);
     m.cursor_pr.init(false);
@@ -285,7 +279,7 @@ fn question(m: &mut MenuCtrl, x: &mut Ctx, a: &[u8], b: Option<&[u8]>) {
 
 /// The list back as it was before the question.
 fn restore(m: &mut MenuCtrl) {
-    let i = idx(m);
+    let i = m.cur();
     let w = m.wait_count;
     let l = &mut m.lists[i];
     l.disp = 4;
@@ -295,7 +289,7 @@ fn restore(m: &mut MenuCtrl) {
 }
 
 fn item_at(m: &MenuCtrl, x: &Ctx) -> Item {
-    let i = idx(m);
+    let i = m.cur();
     let list = items::item_list(&x.texts.items, x.save, 0, i32::from(m.lists[i].page));
     list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE)
 }
@@ -303,7 +297,7 @@ fn item_at(m: &MenuCtrl, x: &Ctx) -> Item {
 /// The end of the exchange or the give-up: into the Data Drain (67) when
 /// 29 came from it, else shut.
 fn replace_leave(m: &mut MenuCtrl, x: &mut Ctx, swap: bool) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let prev = m.lists[m.list_at(m.lists[i].prev)].prev;
     if prev == 67 {
         m.change_menu_to(67);
@@ -351,7 +345,7 @@ pub fn replace_after(m: &mut MenuCtrl, t: ReplaceTail, x: &mut Ctx) {
 /// `ReplaceItemMenu` (menu 30): the bag is full; `trapNum` is the new
 /// item.
 pub fn replace_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let new = m.trap_num;
     match m.proccess {
         0 => {
@@ -384,15 +378,13 @@ pub fn replace_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
             match answer(x) {
                 2 => {
-                    m.cursor.init(true);
-                    m.cursor_pr.init(true);
+                    m.init_cursors();
                     m.menu_status = 3;
                     m.proccess = 10;
                     return Flow::Done;
                 }
                 1 => {
-                    m.cursor.init(true);
-                    m.cursor_pr.init(true);
+                    m.init_cursors();
                     if it.cat >= 0 {
                         m.menu_status = 3;
                         m.proccess += 1;
@@ -440,14 +432,12 @@ pub fn replace_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let a = answer(x);
             let sel = m.lists[i].select;
             if a == 1 && sel == 0 {
-                m.cursor.init(true);
-                m.cursor_pr.init(true);
+                m.init_cursors();
                 m.menu_status = 3;
                 m.msg.close();
                 m.proccess += 1;
             } else if (a == 1 && sel == 1) || a == 2 {
-                m.cursor.init(true);
-                m.cursor_pr.init(true);
+                m.init_cursors();
                 m.menu_status = 3;
                 m.msg.close();
                 m.proccess = 100;
@@ -486,8 +476,7 @@ pub fn replace_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         100 if m.menu_status == 0 => {
             m.menu_status = 1;
             restore(m);
-            m.cursor.init(true);
-            m.cursor_pr.init(true);
+            m.init_cursors();
             m.proccess = 0;
         }
         _ => {}
@@ -694,10 +683,9 @@ pub fn trap_box_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     return Flow::Done;
                 }
             };
-            let names = x.save.names();
             let t = &x.texts.trap_menu;
             let l = |k: usize| t.get(k).map(Vec::as_slice);
-            m.msg.open_info([l(0), l(line), None, None], &names);
+            m.open_info(x, [l(0), l(line), None, None]);
             m.wait_count = 0;
             m.proccess += 1;
         }

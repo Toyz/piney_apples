@@ -153,7 +153,7 @@ pub fn resume(m: &mut MenuCtrl, r: Resume, x: &mut Ctx) -> Option<Cont> {
         },
         Resume::Close2 => {
             m.note(|| "[\"file_delete\"]".into());
-            back(m);
+            m.back_to_list();
             None
         }
     }
@@ -181,13 +181,6 @@ fn key(x: &mut Ctx) -> Option<Key> {
 
 fn list_index(m: &MenuCtrl) -> usize {
     m.list_at(m.menu)
-}
-
-/// Back to OPTION: `menuNext = prev`, the window out, `proccess` and
-/// `waitCount` 0, `InitCursol(1)` on both windows.
-fn back(m: &mut MenuCtrl) {
-    let prev = m.list().prev;
-    m.back_to_prev(prev);
 }
 
 /// `ccKanji::Extract(settingKanji[i], s)`.
@@ -302,8 +295,7 @@ pub fn controller_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 fn controller_help(m: &mut MenuCtrl, x: &mut Ctx) {
     let i = m.list().index.clamp(0, 3) as usize;
     let [a, b] = x.texts.option.ctrl_help[i].clone();
-    let names = x.save.names();
-    m.msg.change_info([Some(&a), Some(&b), None, None], &names);
+    m.change_info(x, [Some(&a), Some(&b), None, None]);
     m.msg.set_pos(39.0, 444.0);
 }
 
@@ -369,9 +361,8 @@ fn on_off_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         l.x = 6;
         l.y = 2;
         let info = on_off_info(m.menu, x.texts)[if on { 0 } else { 1 }].clone();
-        let names = x.save.names();
         let second = if two_lines(m.menu, x.texts.volume) { Some(&info[1][..]) } else { None };
-        m.msg.open_info([Some(&info[0]), second, None, None], &names);
+        m.open_info(x, [Some(&info[0]), second, None, None]);
         m.note(|| "[\"open_info\"]".into());
         m.exception_disp = 1;
         m.proccess += 1;
@@ -383,7 +374,7 @@ fn on_off_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     match key(x) {
         Some(Key::Cancel) => {
             m.msg.close();
-            back(m);
+            m.back_to_list();
         }
         Some(Key::Ok) => {
             let row = usize::from(m.lists[li].select != 0);
@@ -393,11 +384,9 @@ fn on_off_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 x.req.push(Request::Vibration { on: row == 0 });
             }
             let info = on_off_info(m.menu, x.texts)[row].clone();
-            let names = x.save.names();
             let second = if two_lines(m.menu, x.texts.volume) { Some(&info[1][..]) } else { None };
-            m.msg.change_info([Some(&info[0]), second, None, None], &names);
-            m.cursor.init(true);
-            m.cursor_pr.init(true);
+            m.change_info(x, [Some(&info[0]), second, None, None]);
+            m.init_cursors();
         }
         None => {}
     }
@@ -451,7 +440,7 @@ pub fn screen_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             x.save.save.set_i16(SCREEN_Y, oy);
             if x.pushed_cancel() {
                 x.se(SE_BACK);
-                back(m);
+                m.back_to_list();
             }
         }
         _ => {}
@@ -512,7 +501,7 @@ pub fn sound_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
             if x.pushed_cancel() {
                 x.se(SE_BACK);
-                back(m);
+                m.back_to_list();
             }
             if moved {
                 let t = m.option.sound;
@@ -550,8 +539,7 @@ pub fn reset_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.lists[li].select = 1;
             m.wait_count = 0;
             let info = x.texts.option.reset_info.clone();
-            let names = x.save.names();
-            m.msg.open_info([Some(&info), None, None, None], &names);
+            m.open_info(x, [Some(&info), None, None, None]);
             m.note(|| "[\"open_info\"]".into());
             m.proccess += 1;
         }
@@ -561,7 +549,7 @@ pub fn reset_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 Some(Key::Ok) => {
                     m.msg.close();
                     if m.lists[li].select == 1 {
-                        back(m);
+                        m.back_to_list();
                     } else if m.proccess == 1 {
                         m.menu_status = 3;
                         m.proccess += 1;
@@ -572,7 +560,7 @@ pub fn reset_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 }
                 Some(Key::Cancel) => {
                     m.msg.close();
-                    back(m);
+                    m.back_to_list();
                 }
                 None => {}
             }
@@ -580,8 +568,7 @@ pub fn reset_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         2 if m.menu_status == 0 => {
             m.menu_status = 1;
             let [a, b] = x.texts.option.reset_confirm.clone();
-            let names = x.save.names();
-            m.msg.open_info([Some(&a), Some(&b), None, None], &names);
+            m.open_info(x, [Some(&a), Some(&b), None, None]);
             m.note(|| "[\"open_info\"]".into());
             m.lists[li].select = 1;
             m.wait_count = 0;

@@ -12,11 +12,11 @@ use piney_data::tables::fieldui;
 use piney_desktop::eef::from_int;
 
 use crate::Request;
-use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_MOVE, SE_OK};
+use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_MOVE};
 use crate::menus::personal;
 use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
 use crate::spr::{Spr, font_type, make_num, set_clm};
-use crate::talk::{self, Base, TalkReq, Then};
+use crate::talk::{self, Base, MenuTail, TalkReq, Then};
 use crate::window::{disp_line_h, disp_square, disp_square_sb, set_type};
 use piney_data::volume::Volume;
 
@@ -156,51 +156,31 @@ pub enum Tail {
     Race(crate::menus::flag_race::Tail),
 }
 
-/// The pages' tails.
-pub fn tail(m: &mut MenuCtrl, t: Tail, x: &mut Ctx) -> Option<Cont> {
-    match t {
-        Tail::Keys => {
-            m.msg.close();
-            talk::then(breeder_keys(m, x))
+impl MenuTail for Tail {
+    /// The pages' tails.
+    fn run(self, m: &mut MenuCtrl, x: &mut Ctx) -> Option<Cont> {
+        match self {
+            Tail::Keys => {
+                m.msg.close();
+                talk::then(breeder_keys(m, x))
+            }
+            Tail::TeachClosed => {
+                m.msg.close();
+                m.proccess += 1;
+                None
+            }
+            Tail::Woken => {
+                m.still = 0;
+                x.req.push(Request::Still(false));
+                m.bg_status = 3;
+                m.proccess = 20;
+                None
+            }
+            Tail::Race(t) => {
+                crate::menus::flag_race::tail(m, t, x);
+                None
+            }
         }
-        Tail::TeachClosed => {
-            m.msg.close();
-            m.proccess += 1;
-            None
-        }
-        Tail::Woken => {
-            m.still = 0;
-            x.req.push(Request::Still(false));
-            m.bg_status = 3;
-            m.proccess = 20;
-            None
-        }
-        Tail::Race(t) => {
-            crate::menus::flag_race::tail(m, t, x);
-            None
-        }
-    }
-}
-
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
-fn cursors(m: &mut MenuCtrl) {
-    m.cursor.init(true);
-    m.cursor_pr.init(true);
-}
-
-/// The key the pages read: cancel (sound 19), else OK (18), else 0.
-fn pushed_key(x: &mut Ctx) -> u32 {
-    if x.pushed_cancel() {
-        x.se(SE_BACK);
-        x.save.cancel()
-    } else if x.pushed_ok() {
-        x.se(SE_OK);
-        x.save.ok()
-    } else {
-        0
     }
 }
 
@@ -227,7 +207,7 @@ fn check(m: &mut MenuCtrl, x: &mut Ctx) -> i32 {
 
 /// `BreederMenu` (gcmn 0x00543930, menu 27).
 pub fn breeder_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             x.req.push(Request::TargetFix(true));
@@ -271,7 +251,7 @@ pub fn breeder_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if x.target.is_none() {
                 talk::req(x, TalkReq::Camera(piney_battle::camera::CamId::Field));
                 m.map_status = 1;
-                return talk::close(m, x, Then::Breeder(Tail::Keys));
+                return talk::close(m, x, Then::page(Tail::Keys));
             }
             breeder_keys(m, x)
         }
@@ -279,7 +259,7 @@ pub fn breeder_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if x.target.is_none() {
                 talk::req(x, TalkReq::Camera(piney_battle::camera::CamId::Field));
                 m.map_status = 1;
-                return talk::close(m, x, Then::Breeder(Tail::TeachClosed));
+                return talk::close(m, x, Then::page(Tail::TeachClosed));
             }
             affect_target(x, 15);
             let base = talk::target_base(m, x).unwrap_or_default();
@@ -294,7 +274,7 @@ pub fn breeder_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             Flow::Done
         }
         3 => {
-            if talk::msg_check(m, x) != 0 {
+            if m.msg_check(x) {
                 m.menu_status = 1;
                 m.proccess = 0;
                 m.first_time = 0;
@@ -307,8 +287,8 @@ pub fn breeder_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 
 /// BreederMenu's keys (0x00543c80 on).
 fn breeder_keys(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
-    let key = pushed_key(x);
+    let i = m.cur();
+    let key = x.pushed_key();
     if key == x.save.cancel() {
         affect_target(x, 0);
         talk::req(x, TalkReq::Camera(piney_battle::camera::CamId::Field));
@@ -333,7 +313,7 @@ fn breeder_keys(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.wait_count = 0;
                 m.menu_status = 3;
                 m.first_time = 0;
-                cursors(m);
+                m.init_cursors();
                 m.msg.close();
                 return Flow::Done;
             }
@@ -361,16 +341,16 @@ pub fn rankings_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             x.change_target(None);
             m.proccess += 1;
         }
-        1 if pushed_key(x) != 0 => {
+        1 if x.pushed_key() != 0 => {
             let prev = x.target_prev.clone();
             x.change_target(prev.as_ref());
             x.se(SE_BACK);
-            let i = idx(m);
+            let i = m.cur();
             m.menu_next = m.lists[i].prev;
             m.menu_status = 3;
             m.proccess = 0;
             m.wait_count = 0;
-            cursors(m);
+            m.init_cursors();
         }
         _ => {}
     }
@@ -487,12 +467,12 @@ fn grunty(x: &Ctx) -> Grunty {
 fn back(m: &mut MenuCtrl, x: &mut Ctx) {
     let prev = x.target_prev.clone();
     x.change_target(prev.as_ref());
-    let i = idx(m);
+    let i = m.cur();
     m.menu_next = m.lists[i].prev;
     m.menu_status = 3;
     m.proccess = 0;
     m.wait_count = 0;
-    cursors(m);
+    m.init_cursors();
 }
 
 /// The count (`waitCount`, 1 .. `most`), as the shops'.
@@ -538,8 +518,7 @@ fn count_keys(m: &mut MenuCtrl, x: &mut Ctx, most: i32) {
 
 /// `OpenInfo(l0, l1, 0, 0, -1, -1)`.
 fn open_info(m: &mut MenuCtrl, x: &Ctx, l0: &[u8], l1: Option<&[u8]>) {
-    let names = x.save.names();
-    m.msg.open_info([Some(l0), l1, None, None], &names);
+    m.open_info(x, [Some(l0), l1, None, None]);
 }
 
 /// `ccMsg->Open(rec, 0, -1, -1)` / `Change(rec, 0, -1, -1)`: a record with
@@ -558,7 +537,7 @@ fn record_nameless(m: &mut MenuCtrl, x: &Ctx, rec: u32, change: bool) {
 
 /// `BreedingMenu` (gcmn 0x0054bdd0, menu 56).
 pub fn breeding_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let pg = grunty(x);
     match m.proccess {
         0 => {
@@ -581,14 +560,14 @@ pub fn breeding_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         1 => {
             m.select_scr(0, 0, 0, x);
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
-                cursors(m);
+                m.init_cursors();
                 back(m, x);
             } else if key == x.save.ok() {
                 m.exception_disp = 2;
                 m.wait_count = 1;
-                cursors(m);
+                m.init_cursors();
                 m.proccess += 1;
             }
         }
@@ -609,14 +588,14 @@ pub fn breeding_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 seen += 1;
             }
             count_keys(m, x, most);
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
                 m.exception_disp = 1;
-                cursors(m);
+                m.init_cursors();
                 m.proccess = 1;
             } else if key == x.save.ok() {
                 m.menu_status = 3;
-                cursors(m);
+                m.init_cursors();
                 m.proccess += 1;
             }
         }
@@ -638,15 +617,15 @@ pub fn breeding_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             l.disp = 11;
             m.exception_disp = 0;
             m.menu_status = 1;
-            cursors(m);
+            m.init_cursors();
             m.proccess += 1;
         }
         4 => {
             m.select(0, 0, false, x);
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 m.proccess += 1;
             } else if key == x.save.ok() {
                 m.msg.close();
@@ -656,7 +635,7 @@ pub fn breeding_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     talk::req(x, TalkReq::Feed { target: pg.handle, food, num: n });
                     bitem::del_item(&mut x.save.save, 0, cat, id, n);
                 }
-                cursors(m);
+                m.init_cursors();
                 m.proccess += 1;
             }
         }
@@ -671,7 +650,7 @@ pub fn breeding_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             } else {
                 m.lists[i].disp = 4;
                 m.menu_status = 1;
-                cursors(m);
+                m.init_cursors();
                 m.proccess = 0;
             }
         }
@@ -704,11 +683,11 @@ pub fn breeding_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         11 => {
             m.lists[i].disp = 4;
             m.menu_status = 1;
-            cursors(m);
+            m.init_cursors();
             m.proccess = 0;
         }
         12 => {
-            if talk::msg_check(m, x) != 0 {
+            if m.msg_check(x) {
                 m.lists[i].index = 1;
                 if pg.exist != 0 {
                     m.proccess += 1;
@@ -752,7 +731,7 @@ pub fn breeding_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.msg.close();
                 x.req.push(Request::WakeAll);
                 crate::disp::disp(m, x);
-                return talk::breathed(talk::Tail::Breeder(Tail::Woken));
+                return talk::breathed(talk::Tail::page(Tail::Woken));
             }
         }
         20 => {
@@ -821,7 +800,7 @@ pub fn make_signed_num(s: &mut Spr, n: i32, v: i32) {
 /// Grunty, `growth[game.server]`; while counting, what the food would
 /// make of them, coloured by the food's sign), and the count's window.
 pub fn breeding_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     let l = m.lists[i].clone();
     let a = m.alpha;
     let fr = x.frame_rate;

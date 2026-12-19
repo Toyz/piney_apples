@@ -68,15 +68,6 @@ pub fn tail(m: &mut MenuCtrl, t: Tail, x: &mut Ctx) {
     }
 }
 
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
-fn cursors(m: &mut MenuCtrl) {
-    m.cursor.init(true);
-    m.cursor_pr.init(true);
-}
-
 /// The key the pages read: cancel (sound 19), else OK (18), else 0.
 fn key(x: &mut Ctx) -> u32 {
     if x.pushed_cancel() {
@@ -97,8 +88,7 @@ fn line(lines: &[&str], k: usize) -> Vec<u8> {
 
 /// `OpenInfo(l0, 0, 0, 0, -1, -1)`.
 fn info(m: &mut MenuCtrl, x: &Ctx, l0: &[u8], l1: Option<&[u8]>) {
-    let names = x.save.names();
-    m.msg.open_info([Some(l0), l1, None, None], &names);
+    m.open_info(x, [Some(l0), l1, None, None]);
 }
 
 /// `cmndTargetPrev->base->name`, the breeder's.
@@ -141,7 +131,7 @@ fn wake(m: &mut MenuCtrl, x: &mut Ctx, t: Tail) -> Flow {
     m.bg_status = 3;
     x.req.push(Request::WakeAll);
     crate::disp::disp(m, x);
-    talk::breathed(talk::Tail::Breeder(breeder::Tail::Race(t)))
+    talk::breathed(talk::Tail::page(breeder::Tail::Race(t)))
 }
 
 /// A wallpaper given: its window (`bookWallPaperAdd` and the number in
@@ -162,7 +152,7 @@ pub(crate) fn wallpaper(m: &mut MenuCtrl, x: &mut Ctx, wp: i16) {
 
 /// `FlagRace` (MUT gcmn 0x0058a4f0, menu 88).
 pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let rs = fieldui::of(x.texts.volume).race_str;
     let race = x.world.race;
     match m.proccess {
@@ -176,7 +166,7 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.proccess += 1;
         }
         1 => {
-            if talk::msg_check(m, x) != 0 {
+            if m.msg_check(x) {
                 x.change_target(None);
                 m.wait_count = 0;
                 m.proccess += 1;
@@ -195,7 +185,7 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.menu_status = 1;
                 m.exception_disp = 0;
                 m.lists[i].select = 0;
-                cursors(m);
+                m.init_cursors();
                 let d = x.texts.dialog_default.clone();
                 extract_menu(m, d);
                 info(m, x, &line(rs.cost, 0), None);
@@ -208,13 +198,13 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let sel = m.lists[i].select;
             if (k == x.save.ok() && sel == 1) || k == x.save.cancel() {
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 m.menu_status = 3;
                 m.wait_count = 0;
                 m.proccess += 2;
             } else if k == x.save.ok() && sel == 0 {
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 m.menu_status = 3;
                 let gold = x.save.save.i32(GOLD);
                 if gold >= COST {
@@ -228,7 +218,7 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         4 if m.menu_status == 0 => {
             m.lists[i].select = 0;
-            cursors(m);
+            m.init_cursors();
             m.proccess = 10;
         }
         // Not raced: "I await your returning challenge" or "not enough
@@ -249,7 +239,7 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.menu_status = 3;
                 m.proccess = 0;
                 m.wait_count = 0;
-                cursors(m);
+                m.init_cursors();
             }
         }
         // The town's three Grunties ([`flag_race_menu_disp`]).
@@ -274,7 +264,7 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.select(0, 0, false, x);
             if x.pushed_ok() {
                 x.se(SE_OK);
-                cursors(m);
+                m.init_cursors();
                 m.menu_status = 3;
                 m.proccess += 1;
             } else {
@@ -297,7 +287,7 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let d = x.texts.dialog_default.clone();
             extract_menu(m, d);
             info(m, x, &line(rs.start, 0), None);
-            cursors(m);
+            m.init_cursors();
             m.proccess += 1;
         }
         13 => {
@@ -306,12 +296,12 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let sel = m.lists[i].select;
             if (k == x.save.ok() && sel == 1) || k == x.save.cancel() {
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 m.menu_status = 3;
                 m.proccess += 1;
             } else if k == x.save.ok() && sel == 0 {
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 m.menu_status = 3;
                 if let Some(t) = x.target_prev.as_ref() {
                     let h = t.handle;
@@ -322,7 +312,7 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         14 if m.menu_status == 0 => {
             m.lists[i].select = m.lists[i].page;
-            cursors(m);
+            m.init_cursors();
             m.proccess = 10;
         }
         // The race (0x005ff820): the kind is the Grunty's row less 145.
@@ -359,7 +349,7 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             l.my = l.y;
             extract_menu(m, encode(fieldui::of(x.texts.volume).race_pause));
             info(m, x, &line(rs.paused, 0), None);
-            cursors(m);
+            m.init_cursors();
             m.proccess += 1;
         }
         23 => {
@@ -390,7 +380,7 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let d = x.texts.dialog_default.clone();
             extract_menu(m, d);
             info(m, x, &line(rs.quit, 0), None);
-            cursors(m);
+            m.init_cursors();
             m.proccess += 1;
         }
         26 => {
@@ -399,12 +389,12 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let sel = m.lists[i].select;
             if (k == x.save.ok() && sel == 1) || k == x.save.cancel() {
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 m.menu_status = 3;
                 m.proccess += 1;
             } else if k == x.save.ok() && sel == 0 {
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 m.menu_status = 3;
                 m.msg.close();
                 return wake(m, x, Tail::Quit);
@@ -462,7 +452,7 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.proccess += 1;
         }
         41 | 43 | 54 => {
-            if talk::msg_check(m, x) != 0 {
+            if m.msg_check(x) {
                 m.wait_count = 0;
                 m.proccess += 1;
             }
@@ -513,7 +503,7 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.wait_count = 0;
                 m.menu_status = 3;
                 m.first_time = 0;
-                cursors(m);
+                m.init_cursors();
             }
         }
         // A town's first win: its wallpaper.
@@ -604,7 +594,7 @@ pub fn flag_race_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
 }
 
 fn grunty_page(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     let (lx, ly, sel) = (m.lists[i].x, m.lists[i].y, m.lists[i].select);
     let a = m.alpha;
     m.win.set_colour(7);

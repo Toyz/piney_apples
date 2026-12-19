@@ -11,9 +11,9 @@ use piney_data::save::by_id;
 use piney_data::volume::Volume;
 
 use crate::Request;
-use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
+use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl};
 use crate::menus::system::{extract_menu, item_rows};
-use crate::talk::{self, Base, TalkReq, Then};
+use crate::talk::{self, Base, MenuTail, TalkReq, Then};
 
 /// `saveData.tpcTradeListSW[24][3]` (+0x1e7c): a trading PC's (66-89)
 /// three trades, 1 while open.
@@ -32,10 +32,6 @@ pub enum Tail {
     /// A merchant's list after its close for a lost target: the keys, this
     /// frame's pad (Vender stores the shop's type when `store` is set).
     Keys { store: bool },
-}
-
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
 }
 
 /// Where `ccSaveData`'s trade counts keep trader (`type`, `id`)'s: on
@@ -101,7 +97,7 @@ fn rows(m: &mut MenuCtrl) {
 
 /// `VenderMenu`, `RecorderMenu`, `FairyshopMenu`: `store` for Vender.
 pub fn merchant_menu(m: &mut MenuCtrl, x: &mut Ctx, store: bool) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             x.req.push(Request::TargetFix(true));
@@ -131,7 +127,7 @@ pub fn merchant_menu(m: &mut MenuCtrl, x: &mut Ctx, store: bool) -> Flow {
             if x.target.is_none() {
                 talk::req(x, TalkReq::Camera(piney_battle::camera::CamId::Field));
                 m.map_status = 1;
-                return talk::close(m, x, Then::Merchant(Tail::Keys { store }));
+                return talk::close(m, x, Then::page(Tail::Keys { store }));
             }
             merchant_keys(m, x, store)
         }
@@ -141,8 +137,8 @@ pub fn merchant_menu(m: &mut MenuCtrl, x: &mut Ctx, store: bool) -> Flow {
 
 /// The merchants' keys (0x00542b44 on).
 fn merchant_keys(m: &mut MenuCtrl, x: &mut Ctx, store: bool) -> Flow {
-    let i = idx(m);
-    let key = pushed_key(x);
+    let i = m.cur();
+    let key = x.pushed_key();
     if key == x.save.cancel() {
         if x.target.is_some() {
             affect(x, 0);
@@ -169,19 +165,6 @@ fn merchant_keys(m: &mut MenuCtrl, x: &mut Ctx, store: bool) -> Flow {
     Flow::Done
 }
 
-/// The key the lists read: cancel (sound 19), else OK (18), else 0.
-fn pushed_key(x: &mut Ctx) -> u32 {
-    if x.pushed_cancel() {
-        x.se(SE_BACK);
-        x.save.cancel()
-    } else if x.pushed_ok() {
-        x.se(SE_OK);
-        x.save.ok()
-    } else {
-        0
-    }
-}
-
 /// Whether `PcMenu` gives row `id` Talk and a line at random: the walking
 /// PCs 30-65, and from Mutation on (MUT gcmn 0x00560bf4) Sieg and Kaz (120,
 /// 121) and the four sign PCs (180-183) too. Anyone else past the trading
@@ -192,7 +175,7 @@ fn talks(volume: Volume, id: i32) -> bool {
 
 /// `PcMenu`.
 pub fn pc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             x.req.push(Request::TargetFix(true));
@@ -239,7 +222,7 @@ pub fn pc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if x.target.is_none() || x.world.game.in_battle != 0 {
                 return talk::close(m, x, Then::MsgClose);
             }
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
                 affect(x, 0);
                 return talk::close(m, x, Then::MsgClose);
@@ -278,12 +261,14 @@ fn trading_line(m: &mut MenuCtrl, x: &mut Ctx, base: &Base, first: bool) {
     }
 }
 
-/// The lists' tails.
-pub fn tail(m: &mut MenuCtrl, t: Tail, x: &mut Ctx) -> Option<Cont> {
-    match t {
-        Tail::Keys { store } => {
-            m.msg.close();
-            talk::then(merchant_keys(m, x, store))
+impl MenuTail for Tail {
+    /// The lists' tails.
+    fn run(self, m: &mut MenuCtrl, x: &mut Ctx) -> Option<Cont> {
+        match self {
+            Tail::Keys { store } => {
+                m.msg.close();
+                talk::then(merchant_keys(m, x, store))
+            }
         }
     }
 }

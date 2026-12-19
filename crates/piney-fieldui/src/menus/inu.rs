@@ -16,7 +16,7 @@ use crate::menus::breeder::{FOODS, Grunty, IMP_ITEM_LIST, SAVE_GROWTH, make_sign
 use crate::menus::personal;
 use crate::menus::system::{extract_menu, str_cat};
 use crate::spr::{font_type, set_clm};
-use crate::talk::{self, TalkReq, Then};
+use crate::talk::{self, MenuTail, TalkReq, Then};
 use crate::window::disp_square;
 
 /// What the menus do after a breath.
@@ -35,37 +35,35 @@ pub enum Tail {
     Woken,
 }
 
-/// The tails.
-pub fn tail(m: &mut MenuCtrl, t: Tail, x: &mut Ctx) -> Option<Cont> {
-    match t {
-        Tail::Keys => {
-            m.msg.close();
-            x.req.push(Request::VoiceStop);
-            talk::then(keys(m, x))
-        }
-        Tail::Shut => {
-            m.msg.close();
-            x.req.push(Request::VoiceStop);
-            None
-        }
-        Tail::OtonaKeys => {
-            m.msg.close();
-            talk::then(otona_keys(m, x))
-        }
-        Tail::Woken => {
-            m.still = 0;
-            x.req.push(Request::Still(false));
-            let prev = x.target_prev.clone();
-            x.change_target(prev.as_ref());
-            m.bg_status = 3;
-            m.proccess = 4;
-            None
+impl MenuTail for Tail {
+    /// The tails.
+    fn run(self, m: &mut MenuCtrl, x: &mut Ctx) -> Option<Cont> {
+        match self {
+            Tail::Keys => {
+                m.msg.close();
+                x.req.push(Request::VoiceStop);
+                talk::then(keys(m, x))
+            }
+            Tail::Shut => {
+                m.msg.close();
+                x.req.push(Request::VoiceStop);
+                None
+            }
+            Tail::OtonaKeys => {
+                m.msg.close();
+                talk::then(otona_keys(m, x))
+            }
+            Tail::Woken => {
+                m.still = 0;
+                x.req.push(Request::Still(false));
+                let prev = x.target_prev.clone();
+                x.change_target(prev.as_ref());
+                m.bg_status = 3;
+                m.proccess = 4;
+                None
+            }
         }
     }
-}
-
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
 }
 
 /// `EntryAffect(cmndTarget, plw, n)`.
@@ -78,7 +76,7 @@ fn affect_target(x: &mut Ctx, n: i16) {
 
 /// `NorainuMenu`.
 pub fn norainu_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             x.req.push(Request::TargetFix(true));
@@ -112,7 +110,7 @@ pub fn norainu_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         1 => {
             m.select(0, 0, false, x);
             if x.target.is_none() {
-                return talk::close(m, x, Then::Inu(Tail::Keys));
+                return talk::close(m, x, Then::page(Tail::Keys));
             }
             keys(m, x)
         }
@@ -122,7 +120,7 @@ pub fn norainu_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 
 /// The keys (0x0054a9a4 on).
 fn keys(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let key = if x.pushed_cancel() {
         x.se(SE_BACK);
         x.save.cancel()
@@ -134,7 +132,7 @@ fn keys(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     };
     if key == x.save.cancel() {
         affect_target(x, 0);
-        return talk::close(m, x, Then::Inu(Tail::Shut));
+        return talk::close(m, x, Then::page(Tail::Shut));
     }
     if key == x.save.ok() {
         if m.lists[i].select != 0 {
@@ -198,7 +196,7 @@ fn affect_grunty(x: &mut Ctx, handle: u32, kind: i16) {
 
 /// `OtonainuMenu`.
 pub fn otonainu_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             x.req.push(Request::TargetFix(true));
@@ -228,7 +226,7 @@ pub fn otonainu_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.select(0, 0, false, x);
             if x.target.is_none() {
                 x.req.push(Request::VoiceStop);
-                return talk::close(m, x, Then::Inu(Tail::OtonaKeys));
+                return talk::close(m, x, Then::page(Tail::OtonaKeys));
             }
             otona_keys(m, x)
         }
@@ -238,7 +236,7 @@ pub fn otonainu_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 
 /// OtonainuMenu's keys (0x0054af34 on).
 fn otona_keys(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let key = if x.pushed_cancel() {
         x.se(SE_BACK);
         x.save.cancel()
@@ -272,7 +270,7 @@ fn otona_keys(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 
 /// `InuMenu`.
 pub fn inu_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             if x.target.is_none() {
@@ -379,8 +377,7 @@ pub fn inu_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         10 => {
             if m.menu_status == 0 {
                 let help = x.texts.talk.breeder.no_food.clone();
-                let names = x.save.names();
-                m.msg.open_info([Some(&help[..]), None, None, None], &names);
+                m.open_info(x, [Some(&help[..]), None, None, None]);
                 m.proccess += 1;
             }
         }
@@ -392,7 +389,7 @@ pub fn inu_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.msg.close();
                 x.req.push(Request::WakeAll);
                 crate::disp::disp(m, x);
-                return talk::breathed(talk::Tail::Inu(Tail::Woken));
+                return talk::breathed(talk::Tail::page(Tail::Woken));
             }
         }
         20 => {

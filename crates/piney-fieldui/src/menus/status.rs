@@ -26,10 +26,6 @@ pub const SPC_REAL: usize = 0x48;
 pub const SPC_EQUIPMENT: usize = 0xc8;
 pub const SPC_JOB: usize = 0xd8;
 
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
 /// The `page`-th filled party slot and its character; none (the loop's
 /// last slot) as the game leaves it.
 pub fn page_member(x: &Ctx, page: i32) -> Option<(usize, CharInfo)> {
@@ -48,7 +44,7 @@ pub fn page_member(x: &Ctx, page: i32) -> Option<(usize, CharInfo)> {
 /// The member a Status page is on (`list.page` reset to 0, the player,
 /// when it names none).
 fn status_member(m: &mut MenuCtrl, x: &Ctx) -> (usize, CharInfo) {
-    let i = idx(m);
+    let i = m.cur();
     match page_member(x, i32::from(m.lists[i].page)) {
         Some(v) => v,
         None => {
@@ -75,7 +71,7 @@ pub fn skill_list(x: &Ctx, id: i32) -> [i16; 20] {
 
 /// The cursor moves of Status (0x00535800 - 0x00535cd8): whether it moved.
 fn status_cursor(m: &mut MenuCtrl, x: &mut Ctx) -> i32 {
-    let i = idx(m);
+    let i = m.cur();
     let r = x.pad.repeat.bits();
     let (right, left, up, down) = (r & 0x2000 != 0, r & 0x8000 != 0, r & 0x1000 != 0, r & 0x4000 != 0);
     let l = &mut m.lists[i];
@@ -212,7 +208,7 @@ fn status_cursor(m: &mut MenuCtrl, x: &mut Ctx) -> i32 {
 /// The help of a Status row: `statusMenuHelp[sx * 15 + sy]`, a skill's own
 /// help, an added effect's (`statusBeffStr`) among those the character has.
 fn status_help(m: &mut MenuCtrl, x: &Ctx, c: &CharInfo) {
-    let l = m.lists[idx(m)].clone();
+    let l = m.lists[m.cur()].clone();
     let (sx, sy) = (i32::from(l.sx), i32::from(l.sy));
     let t = &x.texts.pers;
     let mut help = t.status_help.get((sx * 15 + sy).max(0) as usize).cloned().unwrap_or_default();
@@ -257,7 +253,7 @@ fn status_help(m: &mut MenuCtrl, x: &Ctx, c: &CharInfo) {
 
 /// `StatusMenu` (menu 8).
 pub fn status_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let (_, mut c) = status_member(m, x);
     let mut moved = 0;
     match m.proccess {
@@ -336,7 +332,7 @@ pub fn status_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// `StatusMenuDisp`.
 pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let (slot, c) = status_member(m, x);
-    let l = m.lists[idx(m)].clone();
+    let l = m.lists[m.cur()].clone();
     let id = i32::from(c.id);
     let a = m.alpha;
     m.win.set_colour(7);
@@ -663,7 +659,7 @@ pub fn items_member(m: &MenuCtrl, x: &Ctx) -> Option<(usize, CharInfo)> {
 }
 
 fn member_item_list(m: &mut MenuCtrl, x: &Ctx, pc: usize) -> [Item; ITEMS] {
-    let i = idx(m);
+    let i = m.cur();
     let list = items::item_list(&x.texts.items, x.save, pc, i32::from(m.lists[i].page));
     let n = list.iter().filter(|it| it.cat >= 0).count() as i16;
     items::fit_list(&mut m.lists[i], n);
@@ -672,7 +668,7 @@ fn member_item_list(m: &mut MenuCtrl, x: &Ctx, pc: usize) -> [Item; ITEMS] {
 
 /// `ItemStatusMenu` (menu 31).
 pub fn item_status_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let who = items_member(m, x);
     match m.proccess {
         0 => {
@@ -758,7 +754,7 @@ pub fn item_status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
 
 /// The cursor of EquipStatus (0x005394a4 - 0x005398e4).
 fn equip_status_cursor(m: &mut MenuCtrl, x: &mut Ctx) -> i32 {
-    let i = idx(m);
+    let i = m.cur();
     let r = x.pad.repeat.bits();
     let (right, left, up, down) = (r & 0x2000 != 0, r & 0x8000 != 0, r & 0x1000 != 0, r & 0x4000 != 0);
     let l = &mut m.lists[i];
@@ -888,7 +884,7 @@ pub fn equip_by_code(x: &Ctx, code: i32) -> Option<piney_battle::param::EquipPar
 
 /// `EquipStatusMenu` (menu 64).
 pub fn equip_status_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let mut moved = 0;
     match m.proccess {
         0 => {
@@ -958,7 +954,7 @@ pub fn equip_status_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 
 /// `EquipStatusMenuDisp`.
 pub fn equip_status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
-    let l = m.lists[idx(m)].clone();
+    let l = m.lists[m.cur()].clone();
     let a = m.alpha;
     m.win.set_colour(7);
     m.win.set_alpha(a);

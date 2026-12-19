@@ -24,10 +24,6 @@ pub const IMP_ITEMS: usize = 291;
 pub const GRUNTY_FLUTE: i16 = 49;
 pub const RYU_BOOKS: std::ops::Range<i16> = 273..281;
 
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
 /// `SetImportantItemList(page, list, 0)` (0x005274f0): the key items held
 /// on a page, `{id, 15, count}` each; the rest of the 291 empty.
 pub fn important_list(save: &piney_desktop::SaveState, page: i32) -> Vec<Item> {
@@ -55,7 +51,7 @@ pub fn important_list(save: &piney_desktop::SaveState, page: i32) -> Vec<Item> {
 
 /// `SetImportantItemList(page, list, 1)`: the list and its count fitted.
 fn important_list_fit(m: &mut MenuCtrl, x: &Ctx) -> Vec<Item> {
-    let i = idx(m);
+    let i = m.cur();
     let list = important_list(x.save, i32::from(m.lists[i].page));
     let n = list.iter().filter(|it| it.cat >= 0).count() as i16;
     items::fit_list(&mut m.lists[i], n);
@@ -88,7 +84,7 @@ fn refuse(m: &mut MenuCtrl, help: i16) {
 
 /// `ImportantItemMenu` (menu 6).
 pub fn important_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             x.req.push(Request::TargetFix(true));
@@ -197,8 +193,7 @@ pub fn important_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.menu_status = 1;
             restore_list(m, i);
             m.lists[i].select = m.temp[0] as i16;
-            m.cursor.init(true);
-            m.cursor_pr.init(true);
+            m.init_cursors();
             m.proccess = 0;
         }
         35 if m.menu_status == 0 => return grunty_call(m, x, i),
@@ -298,8 +293,7 @@ fn grunty_list(m: &mut MenuCtrl, x: &mut Ctx, i: usize) -> Flow {
     l.y = n;
     l.my = n;
     extract_menu(m, buf);
-    m.cursor.init(true);
-    m.cursor_pr.init(true);
+    m.init_cursors();
     m.proccess = 30;
     Flow::Done
 }
@@ -321,8 +315,7 @@ fn grunty_select(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     match key(x) {
         Some(ok) => {
             m.menu_status = 3;
-            m.cursor.init(true);
-            m.cursor_pr.init(true);
+            m.init_cursors();
             m.proccess = if ok { 35 } else { 31 };
         }
         None => {
@@ -398,7 +391,7 @@ fn key_item_greyed(x: &Ctx, it: Item) -> bool {
 
 /// `ImportantItemMenuDisp`.
 pub fn important_item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     let l = m.lists[i].clone();
     m.win.set_alpha(m.alpha);
     set_type(&mut m.win, 1);
@@ -489,7 +482,7 @@ pub fn important_item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
 
 /// `SetItemList(0, page, list, flag)`: the player's items on a page.
 fn throw_list(m: &mut MenuCtrl, x: &Ctx, fit: bool) -> [Item; ITEMS] {
-    let i = idx(m);
+    let i = m.cur();
     let list = items::item_list(&x.texts.items, x.save, 0, i32::from(m.lists[i].page));
     if fit {
         let n = list.iter().filter(|it| it.cat >= 0).count() as i16;
@@ -498,14 +491,9 @@ fn throw_list(m: &mut MenuCtrl, x: &Ctx, fit: bool) -> [Item; ITEMS] {
     list
 }
 
-fn init_cursors(m: &mut MenuCtrl) {
-    m.cursor.init(true);
-    m.cursor_pr.init(true);
-}
-
 /// `ThrowItemMenu` (menu 7).
 pub fn throw_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             x.req.push(Request::TargetFix(true));
@@ -540,13 +528,13 @@ pub fn throw_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
             match key(x) {
                 Some(false) => {
-                    init_cursors(m);
+                    m.init_cursors();
                     let prev = m.lists[i].prev;
                     m.back_to_prev(prev);
                     return Flow::Done;
                 }
                 Some(true) => {
-                    init_cursors(m);
+                    m.init_cursors();
                     if it.cat >= 0 {
                         m.exception_disp = 2;
                         m.wait_count = 1;
@@ -600,12 +588,12 @@ pub fn throw_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             match key(x) {
                 Some(false) => {
                     m.exception_disp = 1;
-                    init_cursors(m);
+                    m.init_cursors();
                     m.proccess = 1;
                 }
                 Some(true) => {
                     m.menu_status = 3;
-                    init_cursors(m);
+                    m.init_cursors();
                     m.proccess += 1;
                 }
                 None => {}
@@ -625,8 +613,7 @@ pub fn throw_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             text.extend_from_slice(b" #G");
             text.extend_from_slice(&x.texts.items.item_name(i32::from(it.cat), i32::from(it.id)));
             text.extend_from_slice(b"#W.");
-            let names = x.save.names();
-            m.msg.open_info([Some(&text), None, None, None], &names);
+            m.open_info(x, [Some(&text), None, None, None]);
             m.exception_disp = 0;
             m.menu_status = 1;
             let l = &mut m.lists[i];
@@ -639,7 +626,7 @@ pub fn throw_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             l.select = 0;
             let d = x.texts.dialog_default.clone();
             extract_menu(m, d);
-            init_cursors(m);
+            m.init_cursors();
             m.proccess += 1;
         }
         4 => {
@@ -648,12 +635,12 @@ pub fn throw_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 Some(false) => {
                     m.menu_status = 3;
                     m.msg.close();
-                    init_cursors(m);
+                    m.init_cursors();
                     m.proccess += 1;
                 }
                 Some(true) => {
                     m.msg.close();
-                    init_cursors(m);
+                    m.init_cursors();
                     if m.lists[i].select == 1 {
                         m.menu_status = 3;
                         m.proccess += 1;
@@ -680,7 +667,7 @@ pub fn throw_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             l.disp = 4;
             m.exception_disp = 1;
             m.menu_status = 1;
-            init_cursors(m);
+            m.init_cursors();
             // From Mutation the list is fitted again at once (MUT gcmn
             // 0x00550054), so the frame draws it without what was thrown.
             if x.texts.volume >= Volume::Mut {
@@ -700,7 +687,7 @@ pub fn throw_item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     if m.exception_disp != 2 {
         return;
     }
-    let l = m.lists[idx(m)].clone();
+    let l = m.lists[m.cur()].clone();
     let wx = i32::from(l.x) * 14 + 87;
     let wy = (i32::from(l.select) - i32::from(l.dy)) * 20 + 112;
     let a = m.alpha;

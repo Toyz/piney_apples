@@ -11,11 +11,11 @@ use piney_battle::rules::item::{self as bitem, CategoryOrder};
 use piney_desktop::eef::from_int;
 
 use crate::Request;
-use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_MOVE, SE_OK};
+use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_MOVE, SE_OK};
 use crate::items::{self, Item};
 use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
 use crate::spr::{font_type, make_num, set_clm};
-use crate::talk;
+use crate::talk::{self, MenuTail};
 use crate::window::{disp_scroll_bar, disp_square_tag, disp_square_w2, set_type};
 
 pub const STOCK: usize = 24;
@@ -81,45 +81,41 @@ pub enum Tail {
     SellCancel,
 }
 
-/// The pages' tails.
-pub fn tail(m: &mut MenuCtrl, t: Tail, x: &mut Ctx) -> Option<Cont> {
-    match t {
-        Tail::BuyCancel => {
-            m.still = 0;
-            x.req.push(Request::Still(false));
-            m.bg_status = 3;
-            let i = idx(m);
-            let prev = m.lists[i].prev;
-            m.menu_next = prev;
-            m.menu_status = 3;
-            m.proccess = 0;
-            m.wait_count = 0;
-            m.cursor.init(true);
-            m.cursor_pr.init(true);
-            let stock = stock(m, x);
-            let code = stock.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(-1);
-            item_help(m, x, code);
-            None
-        }
-        Tail::SellCancel => {
-            m.still = 0;
-            x.req.push(Request::Still(false));
-            m.bg_status = 3;
-            let i = idx(m);
-            let prev = m.lists[i].prev;
-            m.menu_next = prev;
-            m.menu_status = 3;
-            m.proccess = 0;
-            m.wait_count = 0;
-            m.cursor.init(true);
-            m.cursor_pr.init(true);
-            None
+impl MenuTail for Tail {
+    /// The pages' tails.
+    fn run(self, m: &mut MenuCtrl, x: &mut Ctx) -> Option<Cont> {
+        match self {
+            Tail::BuyCancel => {
+                m.still = 0;
+                x.req.push(Request::Still(false));
+                m.bg_status = 3;
+                let i = m.cur();
+                let prev = m.lists[i].prev;
+                m.menu_next = prev;
+                m.menu_status = 3;
+                m.proccess = 0;
+                m.wait_count = 0;
+                m.init_cursors();
+                let stock = stock(m, x);
+                let code = stock.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(-1);
+                item_help(m, x, code);
+                None
+            }
+            Tail::SellCancel => {
+                m.still = 0;
+                x.req.push(Request::Still(false));
+                m.bg_status = 3;
+                let i = m.cur();
+                let prev = m.lists[i].prev;
+                m.menu_next = prev;
+                m.menu_status = 3;
+                m.proccess = 0;
+                m.wait_count = 0;
+                m.init_cursors();
+                None
+            }
         }
     }
-}
-
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
 }
 
 /// The player's gold (`plw.pw->base->gold`).
@@ -130,7 +126,7 @@ pub fn gold(x: &Ctx) -> i32 {
 /// The stock of the shop the list came from: its `index` (the merchant's
 /// type) and `game.server`.
 pub fn stock(m: &MenuCtrl, x: &Ctx) -> Vec<i32> {
-    let prev = m.list_at(m.lists[idx(m)].prev);
+    let prev = m.list_at(m.lists[m.cur()].prev);
     let t = m.lists[prev].index;
     let s = &x.texts.talk.shop;
     let lists = if t & 0x100 != 0 {
@@ -153,24 +149,6 @@ pub fn price(x: &Ctx, cat: i32, id: i32) -> i32 {
     x.texts.items.item(cat, id).map_or(0, |p| p.price)
 }
 
-/// The key the pages read: cancel (sound 19), else OK (18), else 0.
-fn pushed_key(x: &mut Ctx) -> u32 {
-    if x.pushed_cancel() {
-        x.se(SE_BACK);
-        x.save.cancel()
-    } else if x.pushed_ok() {
-        x.se(SE_OK);
-        x.save.ok()
-    } else {
-        0
-    }
-}
-
-fn cursors(m: &mut MenuCtrl) {
-    m.cursor.init(true);
-    m.cursor_pr.init(true);
-}
-
 /// `DispMsg({0x100, name, comment}, 0)` for an item, or an empty one.
 fn item_help(m: &mut MenuCtrl, x: &mut Ctx, code: i32) {
     let names = x.save.names();
@@ -191,8 +169,7 @@ fn help_lines(m: &mut MenuCtrl, x: &Ctx, l: &[Vec<u8>; 3]) {
 
 /// `OpenInfo(l0, l1, l2, 0, -1, -1)`.
 fn open_info(m: &mut MenuCtrl, x: &Ctx, lines: [Option<&[u8]>; 3]) {
-    let names = x.save.names();
-    m.msg.open_info([lines[0], lines[1], lines[2], None], &names);
+    m.open_info(x, [lines[0], lines[1], lines[2], None]);
 }
 
 /// `ccMsg->Check(0)`.
@@ -206,7 +183,7 @@ fn check(m: &mut MenuCtrl, x: &mut Ctx) -> i32 {
 /// The OK / Cancel dialog a page's question turns its list into (disp 11,
 /// 6 cells, 2 rows, the cursor kept in `index`).
 fn dialog(m: &mut MenuCtrl, x: &Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     let l = &mut m.lists[i];
     l.disp = 11;
     l.x = 6;
@@ -215,12 +192,12 @@ fn dialog(m: &mut MenuCtrl, x: &Ctx) {
     l.select = 0;
     let d = x.texts.dialog_default.clone();
     extract_menu(m, d);
-    cursors(m);
+    m.init_cursors();
 }
 
 /// `BuyMenu`.
 pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let stock = stock(m, x);
     let at = |k: i16| stock.get(k.max(0) as usize).copied().unwrap_or(-1);
     if m.proccess == 0 {
@@ -256,19 +233,19 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.change_menu_to(64);
                 return Flow::Done;
             }
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
                 let prev = x.target_prev.clone();
                 x.change_target(prev.as_ref());
                 x.req.push(Request::WakeAll);
                 crate::disp::disp(m, x);
-                return talk::breathed(talk::Tail::Shop(Tail::BuyCancel));
+                return talk::breathed(talk::Tail::page(Tail::BuyCancel));
             }
             if key == x.save.ok() && code >= 0 {
                 m.exception_disp = 2;
                 let n = bitem::get_item_num(&x.save.save, 0, cat, id);
                 m.wait_count = if n >= 99 { 0 } else { 1 };
-                cursors(m);
+                m.init_cursors();
                 m.proccess += 1;
             }
             item_help(m, x, code);
@@ -282,14 +259,14 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             } else {
                 m.wait_count = 0;
             }
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
-                cursors(m);
+                m.init_cursors();
                 m.proccess = 0;
                 return Flow::Done;
             }
             if key == x.save.ok() {
-                cursors(m);
+                m.init_cursors();
                 m.menu_status = 3;
                 let cost = price(x, cat, id).wrapping_mul(i32::from(m.wait_count));
                 if gold(x) < cost {
@@ -328,15 +305,15 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         4 => {
             let code = at(m.lists[i].index);
             m.select(0, 0, false, x);
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
                 m.menu_status = 3;
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 m.proccess += 1;
             } else if key == x.save.ok() {
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 if m.lists[i].select != 1 {
                     let (cat, id) = split(code);
                     let n = i32::from(m.wait_count);
@@ -353,7 +330,7 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         5 if m.menu_status == 0 => {
             let l = &mut m.lists[i];
             l.select = l.index;
-            cursors(m);
+            m.init_cursors();
             m.proccess = 0;
         }
         10 if m.menu_status == 0 => {
@@ -459,7 +436,7 @@ fn counts(m: &mut MenuCtrl, x: &Ctx) {
 
 /// `BuyMenuDisp`.
 pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     let l = m.lists[i].clone();
     let prev = m.list_at(l.prev);
     let shop_type = m.lists[prev].index;
@@ -593,7 +570,7 @@ pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
 /// (`price / 2`, the gold at most 9999999). The steps are in
 /// docs/engine/field-ui.md (Sell).
 pub fn sell_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             m.exception_disp = 1;
@@ -624,17 +601,17 @@ pub fn sell_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.change_menu_to(64);
                 return Flow::Done;
             }
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
-                cursors(m);
+                m.init_cursors();
                 let prev = x.target_prev.clone();
                 x.change_target(prev.as_ref());
                 x.req.push(Request::WakeAll);
                 crate::disp::disp(m, x);
-                return talk::breathed(talk::Tail::Shop(Tail::SellCancel));
+                return talk::breathed(talk::Tail::page(Tail::SellCancel));
             }
             if key == x.save.ok() {
-                cursors(m);
+                m.init_cursors();
                 if it.cat >= 0 {
                     m.exception_disp = 2;
                     m.wait_count = 1;
@@ -648,14 +625,14 @@ pub fn sell_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let list = items::item_list(&x.texts.items, x.save, 0, i32::from(m.lists[i].page));
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
             count_keys(m, x, i32::from(it.num));
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
                 m.exception_disp = 1;
-                cursors(m);
+                m.init_cursors();
                 m.proccess = 1;
             } else if key == x.save.ok() {
                 m.menu_status = 3;
-                cursors(m);
+                m.init_cursors();
                 m.proccess += 1;
             }
             let h = x.texts.talk.shop.sell_help[0].clone();
@@ -687,20 +664,20 @@ pub fn sell_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             l.select = 0;
             let d = x.texts.dialog_default.clone();
             extract_menu(m, d);
-            cursors(m);
+            m.init_cursors();
             m.proccess += 1;
         }
         4 => {
             m.select(0, 0, false, x);
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
                 m.menu_status = 3;
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 m.proccess += 1;
             } else if key == x.save.ok() {
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 if m.lists[i].select != 1 {
                     let list = items::item_list(&x.texts.items, x.save, 0, i32::from(m.lists[i].page));
                     let it = list.get(m.lists[i].index.max(0) as usize).copied().unwrap_or(Item::NONE);
@@ -722,7 +699,7 @@ pub fn sell_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             l.disp = 4;
             m.exception_disp = 1;
             m.menu_status = 1;
-            cursors(m);
+            m.init_cursors();
             m.proccess = 1;
         }
         _ => {}
@@ -764,7 +741,7 @@ pub fn pl_item_list(x: &Ctx, page: i32) -> Vec<Item> {
 /// The page's list (`SetItemList(0, page, ..)` or `SetPlItemList`), with
 /// the count fitted into the list when `fit`.
 fn haven_list(m: &mut MenuCtrl, x: &Ctx, h: Haven, fit: bool) -> Vec<Item> {
-    let i = idx(m);
+    let i = m.cur();
     let page = i32::from(m.lists[i].page);
     let list = match h {
         Haven::Store => items::item_list(&x.texts.items, x.save, 0, page).to_vec(),
@@ -799,7 +776,7 @@ fn other_slot(x: &Ctx, h: Haven) -> i32 {
 /// take are greyed (`reverseHead`); the move adds first, then deletes. The
 /// steps are in docs/engine/field-ui.md (Elf's Haven).
 fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let help = match h {
         Haven::Store => x.texts.talk.shop.deposit_help.clone(),
         Haven::Withdraw => x.texts.talk.shop.draw_help.clone(),
@@ -848,17 +825,17 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
                 m.change_menu_to(64);
                 return Flow::Done;
             }
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
-                cursors(m);
+                m.init_cursors();
                 let prev = x.target_prev.clone();
                 x.change_target(prev.as_ref());
                 x.req.push(Request::WakeAll);
                 crate::disp::disp(m, x);
-                return talk::breathed(talk::Tail::Shop(Tail::SellCancel));
+                return talk::breathed(talk::Tail::page(Tail::SellCancel));
             }
             if key == x.save.ok() {
-                cursors(m);
+                m.init_cursors();
                 if it.id >= 0 && it.num > 0 {
                     let (cat, id) = (i32::from(it.cat), i32::from(it.id));
                     if other_slot(x, h) < 0 && other_num(x, h, cat, id) <= 0 {
@@ -887,14 +864,14 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
             let room = 99 - other_num(x, h, i32::from(it.cat), i32::from(it.id));
             let most = i32::from(it.num).min(room);
             haven_count_keys(m, x, most);
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
                 m.exception_disp = 1;
-                cursors(m);
+                m.init_cursors();
                 m.proccess = 1;
             } else if key == x.save.ok() {
                 m.menu_status = 3;
-                cursors(m);
+                m.init_cursors();
                 m.proccess += 1;
             }
             help_lines(m, x, &help[0]);
@@ -920,21 +897,21 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
             l.select = 0;
             let d = x.texts.dialog_default.clone();
             extract_menu(m, d);
-            cursors(m);
+            m.init_cursors();
             m.reverse_head = 0;
             m.proccess += 1;
         }
         4 => {
             m.select(0, 0, false, x);
-            let key = pushed_key(x);
+            let key = x.pushed_key();
             if key == x.save.cancel() {
                 m.menu_status = 3;
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 m.proccess += 1;
             } else if key == x.save.ok() {
                 m.msg.close();
-                cursors(m);
+                m.init_cursors();
                 if m.lists[i].select != 1 {
                     let list = haven_list(m, x, h, false);
                     let it = list.get(m.lists[i].index.max(0) as usize).copied().unwrap_or(Item::NONE);
@@ -964,7 +941,7 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
             l.disp = 4;
             m.exception_disp = 1;
             m.menu_status = 1;
-            cursors(m);
+            m.init_cursors();
             m.proccess = 1;
         }
         10 if m.menu_status == 0 => {
@@ -1050,7 +1027,7 @@ pub fn item_draw_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// The count's three windows beside the row (0x0055a73c on): the count
 /// (`shopStr` row `count_row`), then two holdings.
 fn haven_counts(m: &mut MenuCtrl, x: &Ctx, rows: [(i32, i32); 3]) {
-    let i = idx(m);
+    let i = m.cur();
     let l = m.lists[i].clone();
     let a = m.alpha;
     let s2 = i32::from(l.x) * 14 + 87;
@@ -1100,7 +1077,7 @@ pub fn item_deposit_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     if m.exception_disp != 2 {
         return;
     }
-    let i = idx(m);
+    let i = m.cur();
     let list = items::item_list(&x.texts.items, x.save, 0, i32::from(m.lists[i].page));
     let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
     let stored = bitem::get_pl_item_num(&x.save.save, i32::from(it.cat), i32::from(it.id));
@@ -1111,7 +1088,7 @@ pub fn item_deposit_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
 /// `ItemMenuDisp` draws the bag's), and while counting: Withdraw (the
 /// count), In Storage, Possess.
 pub fn item_draw_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     let a = m.alpha;
     font_type(&mut m.font, 1);
     m.font.set_colour(7);
@@ -1220,7 +1197,7 @@ fn money(m: &mut MenuCtrl, x: &Ctx) {
 /// counting the price and count windows beside the row.
 pub fn sell_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     crate::menus::item::item_menu_disp(m, x);
-    let i = idx(m);
+    let i = m.cur();
     let l = m.lists[i].clone();
     let list = items::item_list(&x.texts.items, x.save, 0, i32::from(l.page));
     let it = list.get(l.select.max(0) as usize).copied().unwrap_or(Item::NONE);

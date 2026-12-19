@@ -192,10 +192,9 @@ pub fn trap_obj_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     return Flow::Done;
                 }
             };
-            let names = x.save.names();
             let t = &x.texts.trap_menu;
             let l = |k: usize| t.get(k).map(Vec::as_slice);
-            m.msg.open_info([l(0), l(line), None, None], &names);
+            m.open_info(x, [l(0), l(line), None, None]);
             m.wait_count = 0;
             m.proccess += 1;
         }
@@ -248,8 +247,7 @@ pub fn symbol_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let mut line = t.objects.get_skill.clone();
             line.extend_from_slice(&t.items.skill(m.trap_num).map(|p| p.name.clone()).unwrap_or_default());
             line.extend_from_slice(&t.gi_bang);
-            let names = x.save.names();
-            m.msg.open_info([Some(&line), None, None, None], &names);
+            m.open_info(x, [Some(&line), None, None, None]);
             m.wait_count = 0;
             m.proccess += 1;
         }

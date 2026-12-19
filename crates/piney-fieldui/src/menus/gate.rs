@@ -49,10 +49,6 @@ pub enum GateAfter {
     TutorialDone,
 }
 
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
 fn bit(x: &Ctx, base: usize, k: i32) -> bool {
     if k < 0 {
         return false;
@@ -133,11 +129,10 @@ fn temp3(m: &MenuCtrl) -> [i32; 3] {
 
 /// `ChangeInfo(l0, l1)` / `OpenInfo(...)` at (39, 444).
 fn info(m: &mut MenuCtrl, x: &Ctx, l: [Option<&[u8]>; 2], open: bool) {
-    let names = x.save.names();
     if open {
-        m.msg.open_info([l[0], l[1], None, None], &names);
+        m.open_info(x, [l[0], l[1], None, None]);
     } else {
-        m.msg.change_info([l[0], l[1], None, None], &names);
+        m.change_info(x, [l[0], l[1], None, None]);
     }
     m.msg.set_pos(39.0, 444.0);
 }
@@ -329,7 +324,7 @@ pub fn after(m: &mut MenuCtrl, g: GateAfter, x: &mut Ctx) {
 // --- GateMenu (28) ------------------------------------------------------------------
 
 pub fn gate_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             x.req.push(Request::TargetFix(true));
@@ -410,7 +405,7 @@ fn random_word(m: &mut MenuCtrl, x: &mut Ctx, part: i32) -> i32 {
 }
 
 pub fn random_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 | 1 => {
             if m.proccess == 0 {
@@ -443,12 +438,12 @@ pub fn random_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if x.pushed_cancel() {
                 x.se(SE_BACK);
                 m.msg.close();
-                m.cursors_init();
+                m.init_cursors();
                 m.proccess = 20;
             } else if x.pushed_ok() {
                 x.se(SE_OK);
                 m.msg.close();
-                m.cursors_init();
+                m.init_cursors();
                 m.proccess = if m.lists[i].select == 0 { m.proccess + 1 } else { 20 };
             }
         }
@@ -479,7 +474,7 @@ pub fn random_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 
 /// A part's list: the rows (`my`) and the cursor on the word kept.
 fn open_part(m: &mut MenuCtrl, x: &Ctx, part: usize, excp: i16) {
-    let i = idx(m);
+    let i = m.cur();
     let h = x.texts.gt_new_info.get(part).cloned().unwrap_or_default();
     info(m, x, [Some(&h[0]), Some(&h[1])], false);
     m.menu_status = 1;
@@ -501,7 +496,7 @@ fn open_part(m: &mut MenuCtrl, x: &Ctx, part: usize, excp: i16) {
 
 /// OK on a part's list: its word and scroll kept.
 fn pick_part(m: &mut MenuCtrl, x: &Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     let part = m.lists[i].index.clamp(0, 2) as usize;
     let list = part_words(x, part as i32);
     if let Some(&w) = list.get(m.lists[i].select.max(0) as usize) {
@@ -511,7 +506,7 @@ fn pick_part(m: &mut MenuCtrl, x: &Ctx) {
 }
 
 pub fn new_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 | 1 => {
             if m.proccess == 0 {
@@ -539,7 +534,7 @@ pub fn new_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if x.pushed_cancel() {
                 x.se(SE_BACK);
                 m.kanji_alpha = -24;
-                m.cursors_init();
+                m.init_cursors();
                 match m.proccess {
                     2 => {
                         m.msg.close();
@@ -551,7 +546,7 @@ pub fn new_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             } else if x.pushed_ok() {
                 x.se(SE_OK);
                 m.kanji_alpha = -24;
-                m.cursors_init();
+                m.init_cursors();
                 pick_part(m, x);
                 m.proccess += 1;
             }
@@ -576,7 +571,7 @@ pub fn new_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if x.pushed_cancel() {
                 x.se(SE_BACK);
                 m.kanji_alpha = -24;
-                m.cursors_init();
+                m.init_cursors();
                 m.proccess = 5;
             } else if x.pushed_ok() {
                 x.se(SE_OK);
@@ -584,7 +579,7 @@ pub fn new_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 if x.texts.words.volume > 1 {
                     m.kanji_alpha = -24;
                 }
-                m.cursors_init();
+                m.init_cursors();
                 m.proccess = if m.lists[i].select == 0 { m.proccess + 1 } else { 5 };
             }
         }
@@ -635,15 +630,14 @@ fn list_help(m: &mut MenuCtrl, x: &mut Ctx) {
 
 /// The first three steps both lists share (proccess 0, 1).
 fn list_open(m: &mut MenuCtrl, x: &Ctx, n: usize, cursors: bool) {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             m.bg_status = 1;
             m.lists[i].disp = 4;
             if n == 0 {
                 let w = x.texts.gt_list_warn.clone();
-                let names = x.save.names();
-                m.msg.open_info([Some(&w), None, None, None], &names);
+                m.open_info(x, [Some(&w), None, None, None]);
                 m.proccess = 10;
             } else {
                 m.lists[i].index = 0;
@@ -660,7 +654,7 @@ fn list_open(m: &mut MenuCtrl, x: &Ctx, n: usize, cursors: bool) {
             m.menu_status = 1;
             m.exception_disp = 1;
             if cursors {
-                m.cursors_init();
+                m.init_cursors();
             }
             m.proccess += 1;
         }
@@ -670,13 +664,13 @@ fn list_open(m: &mut MenuCtrl, x: &Ctx, n: usize, cursors: bool) {
 
 /// The confirmation for a listed address (proccess 3).
 fn list_confirm(m: &mut MenuCtrl, x: &mut Ctx, ids: [i32; 3]) {
-    let i = idx(m);
+    let i = m.cur();
     m.temp[..3].copy_from_slice(&ids);
     m.menu_status = 1;
     m.exception_disp = 4;
     m.lists[i].y = 2;
     m.lists[i].select = 0;
-    m.cursors_init();
+    m.init_cursors();
     let text = address(x, ids);
     let head = x.texts.gt_menu_info.clone();
     info(m, x, [Some(&head), Some(&text)], true);
@@ -686,20 +680,20 @@ fn list_confirm(m: &mut MenuCtrl, x: &mut Ctx, ids: [i32; 3]) {
 
 /// The Warp / Cancel question (proccess 4) and its return (5).
 fn list_question(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         4 => {
             m.select(0, 0, false, x);
             if x.pushed_cancel() {
                 x.se(SE_BACK);
                 m.msg.close();
-                m.cursors_init();
+                m.init_cursors();
                 m.menu_status = 3;
                 m.proccess += 1;
             } else if x.pushed_ok() {
                 x.se(SE_OK);
                 m.msg.close();
-                m.cursors_init();
+                m.init_cursors();
                 if m.lists[i].select == 0 {
                     m.proccess += 2;
                 } else {
@@ -710,7 +704,7 @@ fn list_question(m: &mut MenuCtrl, x: &mut Ctx) {
         }
         5 if m.menu_status == 0 => {
             if m.menu == 60 {
-                m.cursors_init();
+                m.init_cursors();
             }
             m.proccess = 1;
         }
@@ -719,7 +713,7 @@ fn list_question(m: &mut MenuCtrl, x: &mut Ctx) {
 }
 
 pub fn list_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let codes = order_list(x);
     m.lists[i].my = codes.len() as i16;
     match m.proccess {
@@ -732,7 +726,7 @@ pub fn list_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
             if x.pushed_ok() {
                 x.se(SE_OK);
-                m.cursors_init();
+                m.init_cursors();
                 m.menu_status = 3;
                 m.lists[i].index = m.lists[i].select;
                 m.proccess += 1;
@@ -778,7 +772,7 @@ fn check_back(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 }
 
 pub fn record_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let recs = records(x);
     match m.proccess {
         0 | 1 => {
@@ -795,7 +789,7 @@ pub fn record_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
             if x.pushed_ok() {
                 x.se(SE_OK);
-                m.cursors_init();
+                m.init_cursors();
                 m.menu_status = 3;
                 m.lists[i].index = m.lists[i].select;
                 m.proccess += 1;
@@ -834,7 +828,7 @@ fn town_help(m: &mut MenuCtrl, x: &mut Ctx) {
 }
 
 pub fn town_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             if !check_operate(x, 16, 0) {
@@ -850,8 +844,7 @@ pub fn town_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.lists[i].y = ts.len() as i16;
             if ts.is_empty() {
                 let w = x.texts.gt_town_warn.clone();
-                let names = x.save.names();
-                m.msg.open_info([Some(&w), None, None, None], &names);
+                m.open_info(x, [Some(&w), None, None, None]);
                 m.proccess = 1;
             } else {
                 m.lists[i].disp = 8;
@@ -871,7 +864,7 @@ pub fn town_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
             if x.pushed_ok() {
                 x.se(SE_OK);
-                m.cursors_init();
+                m.init_cursors();
                 m.menu_status = 3;
                 m.lists[i].index = ts.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(0) as i16;
                 m.proccess += 1;
@@ -897,9 +890,8 @@ pub fn town_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let t = m.lists[i].index.max(0) as usize;
             text.extend_from_slice(&x.texts.gt_town_str.get(t).cloned().unwrap_or_default());
             text.extend_from_slice(&x.texts.gt_dot);
-            let names = x.save.names();
-            m.msg.open_info([Some(&text), None, None, None], &names);
-            m.cursors_init();
+            m.open_info(x, [Some(&text), None, None, None]);
+            m.init_cursors();
             m.proccess += 1;
         }
         5 => {
@@ -907,13 +899,13 @@ pub fn town_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if x.pushed_cancel() {
                 x.se(SE_BACK);
                 m.msg.close();
-                m.cursors_init();
+                m.init_cursors();
                 m.menu_status = 3;
                 m.proccess += 1;
             } else if x.pushed_ok() {
                 x.se(SE_OK);
                 m.msg.close();
-                m.cursors_init();
+                m.init_cursors();
                 if m.lists[i].select == 1 {
                     m.menu_status = 3;
                     m.proccess += 1;
@@ -927,7 +919,7 @@ pub fn town_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 let l = &mut m.lists[i];
                 l.x = 9;
                 l.select = l.page;
-                m.cursors_init();
+                m.init_cursors();
                 m.proccess = 0;
             }
         }
@@ -1023,7 +1015,7 @@ fn frame_box(m: &mut MenuCtrl, x0: i32, y0: i32, mid: f32, tall: f32, right: f32
 
 /// `GtNewMenuDisp` (gcmn 0x0055f430): the keyword screen.
 pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     let fp = if m.menu == 79 { 16 } else { 32 };
     let t = x.texts;
     let alpha = m.alpha;
@@ -1288,7 +1280,7 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
 
 /// The Word List's and history's rows, drawn at once at (x, 20 r + 112).
 fn list_rows(m: &mut MenuCtrl, x: &mut Ctx, rows: Vec<(Vec<u8>, bool)>, text_x: f32) {
-    let i = idx(m);
+    let i = m.cur();
     let l = m.lists[i].clone();
     font_type(&mut m.font, 1);
     m.font.shadow = true;
@@ -1410,12 +1402,11 @@ fn object_of(x: &Ctx, types: u32, id: i16) -> Option<crate::world::CharInfo> {
 fn tutorial_info(m: &mut MenuCtrl, x: &mut Ctx, n: usize, open: bool) {
     let r = crate::menus::tutorial::record(x, 2, n).unwrap_or_default();
     let l: Vec<Vec<u8>> = (0..3).map(|k| r.lines.get(k).map(|t| t.as_bytes().to_vec()).unwrap_or_default()).collect();
-    let names = x.save.names();
     let lines = [Some(&l[0][..]), Some(&l[1][..]), Some(&l[2][..]), None];
     if open {
-        m.msg.open_info(lines, &names);
+        m.open_info(x, lines);
     } else {
-        m.msg.change_info(lines, &names);
+        m.change_info(x, lines);
     }
     m.msg.set_pos(39.0, 444.0);
     x.req.push(Request::VoiceRequest { grp: 2, msg: n as i32 });
@@ -1495,7 +1486,7 @@ pub fn gate_menu_t(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// A part's list in the tutorial: its words counted, the cursor on the
 /// word kept (`with_select`), all rows but the first greyed.
 fn tutorial_part(m: &mut MenuCtrl, x: &Ctx, part: usize, with_select: bool) {
-    let i = idx(m);
+    let i = m.cur();
     m.lists[i].my = 0;
     for w in part_words(x, part as i32) {
         if with_select && m.temp[part] == w {
@@ -1508,7 +1499,7 @@ fn tutorial_part(m: &mut MenuCtrl, x: &Ctx, part: usize, with_select: bool) {
 /// The tutorial's part list: OK only on the first row; the rows greyed
 /// but the first (all while scrolled).
 fn tutorial_pick(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     m.select_scr(0, 0, 0, x);
     if x.pushed_ok() {
         if m.lists[i].select == 0 {
@@ -1527,7 +1518,7 @@ fn tutorial_pick(m: &mut MenuCtrl, x: &mut Ctx) {
 /// lessons (messages 35 to 56), the first word of each part only, and
 /// the party's leave; the event does the rest.
 pub fn new_menu_t(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             m.lists[i].disp = 4;

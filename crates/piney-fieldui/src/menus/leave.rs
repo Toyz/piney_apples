@@ -24,15 +24,6 @@ pub enum LeaveTail {
     TransGo,
 }
 
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
-fn back(m: &mut MenuCtrl) {
-    let prev = m.lists[idx(m)].prev;
-    m.back_to_prev(prev);
-}
-
 /// The close after a fade or a wait (inlined `CloseMenu`): the tasks woken
 /// if asleep, `Disp`, the breath; `then` next frame.
 fn close_then(m: &mut MenuCtrl, x: &mut Ctx, then: LeaveTail) -> Flow {
@@ -74,10 +65,9 @@ pub fn tail(m: &mut MenuCtrl, c: Cont, t: LeaveTail, x: &mut Ctx) -> Option<Cont
 
 /// The confirmation: `info` with OK / Cancel (list disp 11), Cancel on.
 fn ask(m: &mut MenuCtrl, x: &mut Ctx, info: &[u8]) {
-    let i = idx(m);
+    let i = m.cur();
     m.lists[i].disp = 11;
-    let names = x.save.names();
-    m.msg.open_info([Some(info), None, None, None], &names);
+    m.open_info(x, [Some(info), None, None, None]);
     let d = x.texts.dialog_default.clone();
     extract_menu(m, d);
     m.lists[i].select = 1;
@@ -91,20 +81,19 @@ fn answer(m: &mut MenuCtrl, x: &mut Ctx) {
     match key(x) {
         Some(true) => {
             m.msg.close();
-            if m.lists[idx(m)].select == 1 {
-                back(m);
+            if m.lists[m.cur()].select == 1 {
+                m.back_to_list();
                 return;
             }
             m.menu_status = 3;
             // EntryFade(20, clear, black, 0, 0, 512, 448).
             m.fade = m.menu_fade.entry_fade(20, 0, 0x8000_0000) as i16;
-            m.cursor.init(true);
-            m.cursor_pr.init(true);
+            m.init_cursors();
             m.proccess += 1;
         }
         Some(false) => {
             m.msg.close();
-            back(m);
+            m.back_to_list();
         }
         None => {}
     }
@@ -116,11 +105,10 @@ pub fn gateout_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     match step {
         0 => {
             if x.world.game.in_battle != 0 {
-                let i = idx(m);
+                let i = m.cur();
                 m.lists[i].disp = 4;
-                let names = x.save.names();
                 let w = x.texts.pers.in_battle_warn.clone();
-                m.msg.open_info([Some(&w), None, None, None], &names);
+                m.open_info(x, [Some(&w), None, None, None]);
                 m.proccess = 10;
             } else {
                 let info = x.texts.pers.gateout_info.clone();
@@ -135,7 +123,7 @@ pub fn gateout_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         10 if check(m, x) => {
             m.msg.close();
-            back(m);
+            m.back_to_list();
         }
         _ => {}
     }
@@ -203,7 +191,7 @@ pub fn area_info_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         1 if x.pushed_cancel() => {
             x.se(crate::ctrl::SE_BACK);
-            back(m);
+            m.back_to_list();
         }
         _ => {}
     }

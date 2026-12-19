@@ -16,13 +16,9 @@ use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
 use crate::spr::{font_type, make_num, set_clm};
 use crate::window::set_type;
 
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
 /// `SetItemList(0, page, list, 1)`.
 pub fn set_item_list_fit(m: &mut MenuCtrl, x: &Ctx, pc: usize) -> [Item; ITEMS] {
-    let i = idx(m);
+    let i = m.cur();
     let page = i32::from(m.lists[i].page);
     let list = items::item_list(&x.texts.items, x.save, pc, page);
     let n = list.iter().filter(|it| it.cat >= 0).count() as i16;
@@ -54,7 +50,7 @@ fn refuse(m: &mut MenuCtrl, wc: i16) {
 }
 
 pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     match m.proccess {
         0 => {
             x.req.push(Request::TargetFix(true));
@@ -117,8 +113,7 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                                     m.proccess += 1;
                                 }
                                 None => {
-                                    m.cursor.init(true);
-                                    m.cursor_pr.init(true);
+                                    m.init_cursors();
                                     m.proccess = 10;
                                 }
                             }
@@ -156,9 +151,8 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         2 => {
             if m.menu_status == 0 {
                 let h = x.texts.item_help.get(m.wait_count.clamp(0, 9) as usize).cloned().unwrap_or_default();
-                let names = x.save.names();
                 let second = if h[1].is_empty() { None } else { Some(&h[1][..]) };
-                m.msg.open_info([Some(&h[0]), second, None, None], &names);
+                m.open_info(x, [Some(&h[0]), second, None, None]);
                 m.proccess += 1;
             }
         }
@@ -185,8 +179,7 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         10 => {
             if m.menu_status == 0 {
                 let h = x.texts.item_help.get(9).cloned().unwrap_or_default();
-                let names = x.save.names();
-                m.msg.open_info([Some(&h[0]), None, None, None], &names);
+                m.open_info(x, [Some(&h[0]), None, None, None]);
                 m.exception_disp = 0;
                 m.reverse_head = 0;
                 m.menu_status = 1;
@@ -200,8 +193,7 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 l.select = 1;
                 let d = x.texts.dialog_default.clone();
                 extract_menu(m, d);
-                m.cursor.init(true);
-                m.cursor_pr.init(true);
+                m.init_cursors();
                 m.proccess += 1;
             }
         }
@@ -213,14 +205,12 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 x.se(SE_BACK);
                 m.menu_status = 3;
                 m.msg.close();
-                m.cursor.init(true);
-                m.cursor_pr.init(true);
+                m.init_cursors();
                 m.proccess += 2;
             } else if ok {
                 x.se(SE_OK);
                 m.msg.close();
-                m.cursor.init(true);
-                m.cursor_pr.init(true);
+                m.init_cursors();
                 m.menu_status = 3;
                 m.proccess += if m.lists[i].select != 1 { 1 } else { 2 };
             }
@@ -244,8 +234,7 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             l.disp = 4;
             m.exception_disp = 1;
             m.menu_status = 1;
-            m.cursor.init(true);
-            m.cursor_pr.init(true);
+            m.init_cursors();
             m.proccess = 1;
         }
         _ => {}
@@ -305,7 +294,7 @@ fn held(list: impl Iterator<Item = Item>) -> i32 {
 
 /// `ItemMenuDisp`.
 pub fn item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     // ItemStatusMenuDisp's (31): the member Status chose.
     let who = if m.menu == 31 { crate::menus::status::items_member(m, x) } else { None };
     // The item box's count only for the player (party slot 0).

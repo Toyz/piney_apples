@@ -13,10 +13,6 @@ use crate::menus::check_operate;
 use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
 use crate::spr::{Obj, set_clm};
 
-fn idx(m: &MenuCtrl) -> usize {
-    m.list_at(m.menu)
-}
-
 /// Whether the Sprite Ocarina's order shows: in a dungeon, not floors 8 or
 /// 9, not in battle, operation 14 allowed.
 fn ocarina(x: &mut Ctx) -> bool {
@@ -88,7 +84,7 @@ fn to_member(m: &mut MenuCtrl, x: &Ctx) -> Flow {
 
 /// The members' page's rows: 1 with one member, else 2.
 fn members_rows(m: &mut MenuCtrl, x: &Ctx) {
-    let i = idx(m);
+    let i = m.cur();
     let l = &mut m.lists[i];
     l.my = if x.world.party_num() < 3 { 1 } else { 2 };
     if l.select >= l.my {
@@ -97,7 +93,7 @@ fn members_rows(m: &mut MenuCtrl, x: &Ctx) {
 }
 
 pub fn chat_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let flow = match m.proccess {
         0 => open(m, x),
         10 => {
@@ -158,7 +154,7 @@ pub fn chat_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 }
 
 fn open(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     x.req.push(Request::TargetFix(true));
     x.change_target(None);
     m.bg_status = 1;
@@ -168,8 +164,7 @@ fn open(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         m.menu_status = 3;
         m.lists[i].disp = 4;
         let w = x.texts.party_warn.get(1).cloned().unwrap_or_default();
-        let names = x.save.names();
-        m.msg.open_info([Some(&w[0]), Some(&w[1]), None, None], &names);
+        m.open_info(x, [Some(&w[0]), Some(&w[1]), None, None]);
         m.proccess = 50;
         return Flow::Done;
     }
@@ -221,7 +216,7 @@ fn open(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 }
 
 fn keys(m: &mut MenuCtrl, x: &mut Ctx, town: bool) -> Flow {
-    let i = idx(m);
+    let i = m.cur();
     let cancel = x.pushed_cancel();
     let ok = !cancel && x.pushed_ok();
     if cancel {
@@ -324,7 +319,7 @@ pub fn chat_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     if m.kanji_alpha <= 0 {
         return;
     }
-    let i = idx(m);
+    let i = m.cur();
     let page = i32::from(m.lists[i].page);
     let t = x.texts;
     let piece = |v: &Vec<Vec<u8>>, k: i32| v.get(k.max(0) as usize).cloned().unwrap_or_default();
