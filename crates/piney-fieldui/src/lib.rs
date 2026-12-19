@@ -312,6 +312,9 @@ pub struct FieldUi {
     /// Not the game's: the HUD drawn this size (0.5 to 1; 1 is the game's),
     /// each part shrunk toward its own corner ([`spr::Anchor`]).
     pub hud_scale: f32,
+    /// Not the game's: the minimap's share of [`FieldUi::hud_scale`] (0.5
+    /// to 1). The field UI does not draw the minimap; the area's map reads it.
+    pub minimap_scale: f32,
     texts: Texts,
     textures: Textures,
     fonts: Fonts,
@@ -356,6 +359,7 @@ impl FieldUi {
         FieldUi {
             ctrl,
             hud_scale: 1.0,
+            minimap_scale: 1.0,
             texts,
             textures,
             fonts,

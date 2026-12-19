@@ -393,3 +393,15 @@ fn settings_go_through_postcard() {
         s.set(Key::RenderScale, Value::Int(3));
     }
 }
+
+/// The minimap's size is its own setting, a share of the HUD's: the
+/// default leaves it at the HUD's, as before it was a setting.
+#[test]
+fn the_minimap_takes_a_share_of_the_hud() {
+    let mut s = Settings::default();
+    assert_eq!(s.display().hud(), crate::mode::Hud { scale: 1.0, minimap: 1.0 });
+    s.set(Key::HudScale, Value::Float(0.8));
+    s.set(Key::MinimapScale, Value::Float(0.5));
+    assert_eq!(s.display().hud(), crate::mode::Hud { scale: 0.8, minimap: 0.5 });
+    assert_eq!(Key::MinimapScale.setting().section, Section::Display);
+}

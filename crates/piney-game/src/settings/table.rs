@@ -48,6 +48,7 @@ pub enum Key {
     Fullscreen,
     RenderScale,
     HudScale,
+    MinimapScale,
     Vsync,
     FpsCap,
     Deflicker,
@@ -431,7 +432,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 75] = [
+pub const TABLE: [Setting; 76] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -465,6 +466,17 @@ pub const TABLE: [Setting; 75] = [
         "The panels and maps over the game, smaller and each toward its corner.",
     )
     .flags(&[Flag::Takes("--hud-scale", "N")])
+    .live(),
+    Setting::new(
+        Key::MinimapScale,
+        "minimap_scale",
+        Section::Display,
+        Float { min: 0.5, max: 1.0, step: 0.05, show: Show::Percent },
+        Value::Float(1.0),
+        "Minimap size",
+        "The map in the top right corner, as a share of the HUD size, so it can be smaller than the party's panels.",
+    )
+    .flags(&[Flag::Takes("--minimap-scale", "N")])
     .live(),
     Setting::new(
         Key::Vsync,

@@ -113,9 +113,9 @@ pub struct Session {
     god: bool,
     /// The console's `items`: the volume's reference, built at the first.
     codex: Option<piney_codex::Codex>,
-    /// Not the game's: the HUD's size ([`Mode::set_hud_scale`]), handed to
-    /// the field UI every frame.
-    hud_scale: f32,
+    /// Not the game's: the HUD's size ([`Mode::set_hud`]), handed to the
+    /// field UI every frame.
+    hud: crate::mode::Hud,
     /// Not the game's: the rules' switches and settings ([`Mode::set_rules`]),
     /// handed to the stage's save state every frame.
     rules: piney_rules::Config,
@@ -264,7 +264,7 @@ impl Session {
             hold: 0,
             god: false,
             codex: None,
-            hud_scale: 1.0,
+            hud: crate::mode::Hud::default(),
             rules: piney_rules::Config::default(),
             sys_frames: 0,
             logos_played: 0,
@@ -1297,7 +1297,9 @@ impl Session {
         self.sys_frames = self.sys_frames.wrapping_add(1);
         match &mut self.stage {
             Stage::Area(a) => {
-                a.ui_mut().hud_scale = self.hud_scale;
+                let ui = a.ui_mut();
+                ui.hud_scale = self.hud.scale;
+                ui.minimap_scale = self.hud.minimap;
                 a.set_sys_frames(self.sys_frames);
             }
             Stage::Desktop(d) => d.set_sys_frames(self.sys_frames),
@@ -1806,7 +1808,7 @@ impl Session {
             hold,
             god,
             codex: _,
-            hud_scale: _,
+            hud: _,
             rules: _,
             sys_frames,
             logos_played,
@@ -1919,8 +1921,8 @@ impl Session {
 }
 
 impl Mode for Session {
-    fn set_hud_scale(&mut self, k: f32) {
-        self.hud_scale = k;
+    fn set_hud(&mut self, hud: crate::mode::Hud) {
+        self.hud = hud;
     }
 
     fn set_rules(&mut self, config: &piney_rules::Config) {

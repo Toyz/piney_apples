@@ -270,7 +270,7 @@ impl App {
                 Ok(s) => {
                     self.mode = Box::new(s);
                     self.ring.clear();
-                    self.mode.set_hud_scale(self.screen.hud_scale);
+                    self.mode.set_hud(self.screen.hud());
                     self.apply_rules();
                     self.listen();
                     format!("story {n}")
@@ -337,7 +337,7 @@ impl App {
                     gs.set_scale(self.screen.render_scale);
                 }
             }
-            Key::HudScale => self.mode.set_hud_scale(self.screen.hud_scale),
+            Key::HudScale | Key::MinimapScale => self.mode.set_hud(self.screen.hud()),
             Key::NoCheese | Key::OldWorlds => self.apply_rules(),
             Key::FastForwardMode | Key::FastForwardSpeed | Key::FastForwardKey | Key::FastForwardButton => {
                 self.fast.set_config(fast::Config::of(&self.run));
@@ -529,7 +529,7 @@ impl App {
         self.archive = booted.archive;
         self.volume = booted.volume;
         self.mode = booted.mode;
-        self.mode.set_hud_scale(self.screen.hud_scale);
+        self.mode.set_hud(self.screen.hud());
         self.apply_rules();
         self.listen();
         self.iso = path;
@@ -2052,7 +2052,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             }
         };
         gs.set_scale(display.render_scale);
-        mode.set_hud_scale(display.hud_scale);
+        mode.set_hud(display.hud());
         mode.set_rules(&run.rules(&rule_lines));
         let mut pad = Pad::default();
         let mut replay = replay;
@@ -2395,7 +2395,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         mute,
         launching,
     };
-    app.mode.set_hud_scale(app.screen.hud_scale);
+    app.mode.set_hud(app.screen.hud());
     app.apply_rules();
     app.listen();
     // The console's lines typed, kept between runs in the build's folder.

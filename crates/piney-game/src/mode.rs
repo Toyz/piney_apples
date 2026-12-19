@@ -274,9 +274,9 @@ pub trait Mode {
     /// For the window's title.
     fn title(&self) -> String;
 
-    /// Not the game's: the HUD drawn at `k` of its size (0.5 to 1), each
-    /// part toward its corner (`piney_fieldui::FieldUi::hud_scale`).
-    fn set_hud_scale(&mut self, _k: f32) {}
+    /// Not the game's: the HUD's size ([`Hud`]), each part toward its
+    /// corner (`piney_fieldui::FieldUi::hud_scale`).
+    fn set_hud(&mut self, _hud: Hud) {}
 
     /// Not the game's: the rules' switches and settings
     /// (docs/port/rules.md), handed to the game every frame.
@@ -490,5 +490,20 @@ mod sound_request_tests {
         assert_eq!(sound_request(0, 2, -1, -1), Some(Event::SqPlay(2)));
         assert_eq!(sound_request(7, -1, -1, -1), Some(Event::VoiceStop));
         assert_eq!(sound_request(9, 1, -1, -1), None);
+    }
+}
+
+/// Not the game's: the HUD drawn at `scale` of its size (0.5 to 1), and the
+/// minimap at `minimap` of that (0.5 to 1), so it can be smaller than the
+/// party's panels. 1 and 1 are the game's.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hud {
+    pub scale: f32,
+    pub minimap: f32,
+}
+
+impl Default for Hud {
+    fn default() -> Hud {
+        Hud { scale: 1.0, minimap: 1.0 }
     }
 }

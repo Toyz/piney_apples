@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-659 entries: audio 53, battle 175, build 41, content 6, decomp 42, disc 6, engine 65, format 18, iop 3, render 140, save 30, script 66, test 292, tooling 75, ui 134, video 20, volumes 123, world 205. 201 entries still have open questions - [listed below](#still-open).
+660 entries: audio 53, battle 175, build 42, content 6, decomp 42, disc 6, engine 65, format 18, iop 3, render 140, save 30, script 66, test 292, tooling 75, ui 135, video 20, volumes 123, world 205. 201 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -671,6 +671,7 @@ The [reference](docs/README.md) says what is true now.
 | 657 | [Issue 3 was 10d3d88's faces: the Status portrait and the panel face are one menuFace, and the reporter's build predates the fix](worklog/0657-issue-3-was-10d3d88-s-faces-the-status-portrait-and-the.md) | 2026-12-11 | ui, world, volumes, test |
 | 658 | [Rule hooks: piney-rules, with Dungeons remember and Helba's mail rebuilt on them as the first bundled rules](worklog/0658-rule-hooks-piney-rules-with-dungeons-remember-and-helba-s.md) | 2026-12-12 | engine, world, save, ui, script, test |
 | 659 | [Save states and the rewind refused every state in a window with a settings file](worklog/0659-save-states-and-the-rewind-refused-every-state-in-a-window.md) | 2026-12-12 | save, test |
+| 660 | [Minimap size, a share of the HUD size (#85)](worklog/0660-minimap-size-a-share-of-the-hud-size-85.md) | 2026-12-18 | ui, build |
 
 ## Still open
 

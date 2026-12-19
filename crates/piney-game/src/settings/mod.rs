@@ -95,7 +95,16 @@ pub struct Display {
     /// 0 for no cap.
     pub fps_cap: u32,
     pub hud_scale: f32,
+    /// The minimap's share of the HUD's size.
+    pub minimap_scale: f32,
     pub deflicker: bool,
+}
+
+impl Display {
+    /// The HUD's size and the minimap's share of it, as the game takes them.
+    pub fn hud(&self) -> crate::mode::Hud {
+        crate::mode::Hud { scale: self.hud_scale, minimap: self.minimap_scale }
+    }
 }
 
 impl Settings {
@@ -259,6 +268,7 @@ impl Settings {
             vsync: self.get(Key::Vsync).as_bool(),
             fps_cap: int(Key::FpsCap),
             hud_scale: self.get(Key::HudScale).as_float() as f32,
+            minimap_scale: self.get(Key::MinimapScale).as_float() as f32,
             deflicker: self.get(Key::Deflicker).as_bool(),
         }
     }

@@ -1625,8 +1625,10 @@ pulls its texture coordinates in by half a texel, so that a bilinear
 sample at a fractional edge stays in its cell. The field's minimap is
 shrunk toward the top right after it is drawn: its sprites, scissors, and
 far edges taken from the next tile's start, since its terrain tiles stop
-1/16 pixel short of each other. At 1 nothing is touched, and the frames
-are the game's.
+1/16 pixel short of each other. It is shrunk by the HUD scale times its
+own share, `FieldUi::minimap_scale` (the port's `--minimap-scale`, 0.5 to
+1, issue #85), so it can be smaller than the party's panels. At 1 and 1
+nothing is touched, and the frames are the game's.
 
 ## The Ryu Books (`BOOK`, gcmn book.cpp)
 
