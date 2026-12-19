@@ -34,6 +34,7 @@ pub mod gimetc;
 pub mod gimmick;
 pub mod item;
 pub mod kite;
+pub mod marker;
 pub mod navi;
 pub mod param;
 pub mod party_ai;

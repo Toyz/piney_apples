@@ -302,11 +302,23 @@ Where the code does by hand, per kind, what a system should do once:
       call, 2026-12-19: keep one outcome, `HEAP_EXIT`, `BOSS08_HEAP_EXIT`
       and `PARTY_VA` as one drive timing's; no shadow heap. The vf21 stays
       as worklog 614 left it.)
-- [ ] **A placement (entry) system.** Who stands where for an event is
+- [x] **A placement (entry) system.** Who stands where for an event is
       decided in several places (`event/entry.rs`, the town's
       `place_entries`, `Combat::start_entries`' `EnterNpc`, the merchants'
       `dummy_of`, the registry count `regist_npc_num`); one entry system
       that resolves markers and dummies for any area.
+      (worklog 665: `EventMng::entered` frees the entries as
+      `ccEntryEventMng` does, so `regist_npc_num` grows only by live
+      entries on a reload. Worklog 666: `piney_battle::marker::Markers`
+      reads every marker, the party, NPC, object, portal and camera
+      branches by the game's own rules, with the stack place (`Slot`) the
+      party and NPC branches hand on; the party's entries are placed in
+      `start_entries`' one walk of `entry[]`, in order, not at `Reboot`;
+      `event_npc_at`, `event_pos`, `event_marker_in` and
+      `World::event_marker` gone. A town's event NPCs stay with its cast
+      (they need the whole World), which changes nothing: a town's
+      branches overwrite the slot and the party draws no `ccRand`.
+      `dummy_of` is `setMerchant`'s own jump table, not a marker.)
 - [x] **The map's own systems** (the contract above): water, sky, clouds,
       lens flare, fireflies (`FIREFLY` and `FIREFLY2` are two real game
       classes; keep both, as systems), static objects and models, scrolls,

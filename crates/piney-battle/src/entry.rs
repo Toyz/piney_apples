@@ -2676,30 +2676,18 @@ pub struct EvPos {
     pub pos: V4,
 }
 
-/// The position an event entry's marker names: the `evPos` of that number
-/// (Kite's position added when its floor and block are 9999 or more), else
-/// (0, 0, 0, 1).
-pub(crate) fn event_pos(positions: &[EvPos], marker: i16, kite: V4) -> Option<EvPos> {
-    let p = positions.iter().take(16).find(|p| p.num == i32::from(marker))?;
-    let mut e = *p;
-    if p.floor >= 9999 && p.block >= 9999 {
-        e.pos = geom::vadd(e.pos, kite);
-    }
-    Some(e)
-}
-
 /// The entry `ccEntryEventMng` (main 0x001b62e0) makes for an event's
 /// `entry_mc TYPE CODE MARKER PARAM` (type 0 or 1): a magic circle (gimmick
 /// 15, `entRoot` 0) at the marker's position ([`EvPos`]) on the current area,
 /// floor and block, giving `param[1]` TYPE, `param[2]` CODE and `param[3]`
-/// PARAM (0 and 1 mean 1). The runtime hands it to [`EntryCtrl::entry_object`];
+/// PARAM (0 and 1 mean 1) ([`crate::marker::Markers::object`]). The runtime hands it to [`EntryCtrl::entry_object`];
 /// in a dungeon the game also closes the room's doors (`DUNGEON::CloseDoor`).
-pub fn event_magic_circle(e: [i16; 4], positions: &[EvPos], kite: V4, game: &Game) -> Option<EntryParam> {
+pub fn event_magic_circle(e: [i16; 4], markers: &crate::marker::Markers, game: &Game) -> Option<EntryParam> {
     if e[0] != 0 && e[0] != 1 {
         return None;
     }
     let mut ep = entry_param_clear();
-    ep.pos = event_pos(positions, e[2], kite).map_or(ZERO_POS, |p| p.pos);
+    ep.pos = markers.object(e[2]).map_or(ZERO_POS, |p| p.pos);
     ep.ty = 1;
     ep.id = MAGIC_CIRCLE;
     ep.area = game.area;
@@ -2726,9 +2714,9 @@ pub fn event_magic_circle(e: [i16; 4], positions: &[EvPos], kite: V4, game: &Gam
 /// facing its heading, on the current area, floor and block; the runtime
 /// makes PARAM of them (0 and 1 mean 1) with
 /// [`EntryCtrl::entry_object_n`]. Returns the entry and the count.
-pub fn event_enemy(e: [i16; 4], positions: &[EvPos], kite: V4, game: &Game) -> (EntryParam, i32) {
+pub fn event_enemy(e: [i16; 4], markers: &crate::marker::Markers, game: &Game) -> (EntryParam, i32) {
     let mut ep = entry_param_clear();
-    match event_pos(positions, e[2], kite) {
+    match markers.object(e[2]) {
         Some(p) => {
             ep.pos = p.pos;
             ep.dirc = [0, 0, p.dirc, ONE];

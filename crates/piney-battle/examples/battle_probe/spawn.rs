@@ -1490,10 +1490,17 @@ fn spawn_request(t_: &Tables, st: &SpawnTables, t: &mut Toks) -> String {
                 .collect();
             let mcs: Vec<[i16; 4]> = (0..16).map(|_| std::array::from_fn(|_| t.i16())).collect();
             let game = s.game;
+            let markers = piney_battle::marker::Markers {
+                area: game.area,
+                positions: &positions,
+                kite,
+                town: &|_| None,
+                stand_from_99: false,
+            };
             let mut eps = Vec::new();
             run(t_, st, &mut s, &mut out, |c, cx, seam| {
                 for e in mcs.iter().filter(|e| e[0] != -1) {
-                    if let Some(mut ep) = entry::event_magic_circle(*e, &positions, kite, &game) {
+                    if let Some(mut ep) = entry::event_magic_circle(*e, &markers, &game) {
                         eps.push(list(ent_vec(&ep)));
                         c.entry_object(cx, seam, &mut ep);
                     }
@@ -1508,7 +1515,14 @@ fn spawn_request(t_: &Tables, st: &SpawnTables, t: &mut Toks) -> String {
                 .collect();
             let e: [i16; 4] = std::array::from_fn(|_| t.i16());
             let game = s.game;
-            let (mut ep, n) = entry::event_enemy(e, &positions, kite, &game);
+            let markers = piney_battle::marker::Markers {
+                area: game.area,
+                positions: &positions,
+                kite,
+                town: &|_| None,
+                stand_from_99: false,
+            };
+            let (mut ep, n) = entry::event_enemy(e, &markers, &game);
             run(t_, st, &mut s, &mut out, |c, cx, seam| {
                 c.entry_object_n(cx, seam, &mut ep, n);
             });

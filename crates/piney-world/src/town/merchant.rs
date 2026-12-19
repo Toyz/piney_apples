@@ -654,7 +654,7 @@ pub fn set_merchants(
 /// merchant's row): `ccSetMerchant(code)` or `ccSetRtownPC(code, -1)` makes
 /// it at the origin (`setMerchant` gives rows 29 and 158 no dummy), then
 /// `ccEntryEventMng` writes its marker's position and rotation `at`
-/// ([`crate::World::event_marker`]) into its `pos` and `dirc` alone.
+/// ([`piney_battle::marker::Markers::npc`]) into its `pos` and `dirc` alone.
 pub fn event_merchant(
     archive: &Arc<Archive>,
     row: &NpcRow,

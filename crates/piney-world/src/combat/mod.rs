@@ -682,28 +682,6 @@ pub struct Entered {
 /// (`type code marker param`) and its place and heading.
 pub type EnterNpc<'a> = dyn FnMut(&mut crate::hit::Hits, &mut Genrand, [i16; 4], (V4, V4)) + 'a;
 
-/// Where `ccEntryEventMng` puts an event's NPC (INF main 0x001b6888-
-/// 0x001b6978): the first of the 16 `evPos` with the marker's number (or
-/// the last of them when none has it), plus Kite's place for floor and
-/// block 9999, facing its heading; the origin for a marker below 0.
-fn event_npc_at(marker: i16, positions: &[entry::EvPos], kite: V4) -> (V4, V4) {
-    if marker < 0 {
-        return (ee::VF0, ee::VF0);
-    }
-    let p = positions
-        .iter()
-        .take(16)
-        .find(|p| p.num == i32::from(marker))
-        .or_else(|| positions.get(15))
-        .copied()
-        .unwrap_or_default();
-    let mut pos = p.pos;
-    if p.floor >= 9999 && p.block >= 9999 {
-        pos = ee::vadd(pos, kite);
-    }
-    (pos, [0, 0, p.dirc, ONE])
-}
-
 /// `+0xe0` bits.
 mod bit {
     pub const DISP: u32 = 1 << 1;
@@ -1168,7 +1146,8 @@ impl Combat {
         registry: &entry::EventRegistry,
         entries_mc: &[[i16; 4]],
         entries: &[[i16; 4]],
-        positions: &[entry::EvPos],
+        markers: &piney_battle::marker::Markers,
+        roster: &piney_battle::evparty::Roster,
         dungeon: Option<DungeonEntries>,
         field: Option<FieldEntries>,
         field_rand: &mut piney_data::dungeon::Rng,
@@ -1185,6 +1164,7 @@ impl Combat {
         self.reg.register_event_mng(&d.t, &d.st, registry);
         x.spc.start(x.save, self.battle.in_battle);
         let kite_pos = self.kite.map_or(ee::VF0, |k| self.scene.chars[k].pos);
+        let markers = piney_battle::marker::Markers { kite: kite_pos, ..*markers };
         let bounds = Self::bounds(x.scene.area, x.hits);
         let mut outs = Vec::new();
         let mut stage = Stage {
@@ -1343,28 +1323,56 @@ impl Combat {
             entry::world_set_special_obj(&mut self.ctrl, &mut cx, &mut seam, &f.gims, field_rand);
         }
         // ccEntryEventMng (main 0x001b62e0): entry[] in its order
-        // (0x001b6304-0x001b69a4), an enemy or object of type 5 or 6 through
-        // entryObject, an NPC of 3 or 4 made by its class (ccSetRtownPC,
-        // ccSetMerchant) and put at its marker; then entryMc[] (0x001b69b8
+        // (0x001b6304-0x001b69a4), a party character of type 0-2 put at its
+        // marker, an enemy or object of type 5 or 6 through entryObject, an
+        // NPC of 3 or 4 made by its class (ccSetRtownPC, ccSetMerchant) and
+        // put at its marker, the party and NPCs handing the stack's place
+        // on ([`piney_battle::marker::Slot`]); then entryMc[] (0x001b69b8
         // on), each a magic portal.
         let mut boss = None;
+        let mut slot = piney_battle::marker::Slot::default();
         for e in entries {
             match e[0] {
+                // The party's (types 0-2): their characters at their
+                // markers; the battle's own GetNpc is not read here.
+                0..=2 => {
+                    let mut out = Vec::new();
+                    let mut party = piney_battle::evparty::EvParty {
+                        scene: &mut self.scene,
+                        crew: &mut self.crew,
+                        roster,
+                        ctrl: &self.ctrl,
+                        foes: &mut self.foes,
+                        world: &mut stage,
+                        area: markers.area,
+                        positions: markers.positions,
+                        town_marker: &|_| None,
+                        npc_pos: &|_| None,
+                        out: &mut out,
+                    };
+                    party.place_entry(e[1], e[2], e[3], &markers, &mut slot);
+                }
                 5 | 6 => {
                     let mut cx = entry_cx!();
-                    let (mut ep, n) = entry::event_enemy(*e, positions, kite_pos, &game);
+                    let (mut ep, n) = entry::event_enemy(*e, &markers, &game);
                     for _ in 0..n {
                         self.ctrl.entry_object_n(&mut cx, &mut seam, &mut ep, 1);
                     }
                 }
-                3 | 4 => npc(stage.hits, &mut x.gens.cc, *e, event_npc_at(e[2], positions, kite_pos)),
+                // A Root Town's NPC with no dummy (`At::Stands`) never
+                // comes here: the town's cast makes those.
+                3 | 4 => {
+                    if let piney_battle::marker::At::Slot(at) = markers.npc(&mut slot, e[2]) {
+                        npc(stage.hits, &mut x.gens.cc, *e, (at.pos, at.dirc));
+                    }
+                }
                 7 => boss = Some(i32::from(e[1])),
                 _ => {}
             }
         }
         let mut cx = entry_cx!();
         for e in entries_mc.iter().filter(|e| e[0] >= 0) {
-            if let Some(mut ep) = entry::event_magic_circle(*e, positions, kite_pos, &game) {
+            if let Some(mut ep) = entry::event_magic_circle(*e, &markers, &game) {
                 self.ctrl.entry_object(&mut cx, &mut seam, &mut ep);
             }
         }

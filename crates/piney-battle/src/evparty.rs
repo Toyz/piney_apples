@@ -14,6 +14,7 @@ use crate::entry::{self, Cx, EntryCtrl, EvPos, Kind, Out};
 use crate::event::Events;
 use crate::exp::Party;
 use crate::geom::{self, F, ONE, V4};
+use crate::marker::{At, Markers, Slot};
 use crate::param::cond;
 use crate::party_ai::Crew;
 use crate::rand::Rng;
@@ -458,30 +459,18 @@ impl EvParty<'_> {
         self.set_dirc_z(c, geom::rad2deg(rot) as u16);
     }
 
-    /// `ccEntryEventMng` (main 0x001b62e0) for an event's `entry TYPE CODE
-    /// MARKER PARAM` of a party character (types 0-2) in a field or a
-    /// dungeon: the character of the registry slot whose id is `code` put at
-    /// the event position numbered `marker` (Kite's position `kite` added
-    /// when that position's floor and block are 9999 or more; a negative
-    /// marker, or none of that number, the origin), facing its `dirc`
-    /// (`SetDircZ(RAD2DEG(dirc))`); in a Root Town at the marker's dummy
-    /// (a negative marker the origin; none, where it stands). With `param` 5
-    /// onto its command list (`ccEntryCmnd`). False when `code` has no
-    /// character.
-    pub fn place_entry(&mut self, code: i16, marker: i16, param: i16, kite: V4) -> bool {
+    /// `ccEntryEventMng`'s party branch (main 0x001b6388) for an event's
+    /// `entry TYPE CODE MARKER PARAM` (types 0-2): the character of the
+    /// registry slot whose id is `code` put where [`Markers::party`] reads
+    /// the marker, `slot` the place the entries hand on, facing its heading
+    /// (`SetDircZ(RAD2DEG(dirc.z))`). With `param` 5 onto its command list
+    /// (`ccEntryCmnd`). False when `code` has no character.
+    pub fn place_entry(&mut self, code: i16, marker: i16, param: i16, markers: &Markers, slot: &mut Slot) -> bool {
         let Some(c) = self.roster.registered(code) else { return false };
-        let origin = ([0, 0, 0, ONE], 0);
-        let (pos, dirc) = match self.area {
-            // A Root Town: the marker's dummy (none: where it stands).
-            0 if marker >= 0 => match (self.town_marker)(marker) {
-                Some(at) => at,
-                None => (self.scene.chars[c].pos, self.crew.spc.get(&c).map_or(0, |s| s.dirc[2])),
-            },
-            0 => origin,
-            _ => {
-                let p = if marker >= 0 { entry::event_pos(self.positions, marker, kite) } else { None };
-                p.map_or(origin, |p| (p.pos, p.dirc))
-            }
+        let own = Slot { pos: self.scene.chars[c].pos, dirc: self.dirc(c) };
+        let (pos, dirc) = match markers.party(slot, marker, own) {
+            At::Slot(s) => (s.pos, s.dirc[2]),
+            At::Stands => (own.pos, own.dirc[2]),
         };
         self.place(c, pos, dirc);
         if param == 5 {

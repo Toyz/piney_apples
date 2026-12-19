@@ -219,8 +219,9 @@ impl TownCast {
         let file = &world.area.core().file;
         self.npcs.pcs_or(|| crate::town::pc::TownPcs::new(world.volume, no, file))?;
         let mut files = crate::town::pc::Files::new();
+        let mut slot = piney_battle::marker::Slot::default();
         for e in std::mem::take(&mut self.event_npcs) {
-            self.place_event_npc(world, &mut files, e)?;
+            self.place_event_npc(world, &mut files, &mut slot, e)?;
         }
         let player = world.kite().pos();
         let event_npc = world.carry.state.save.u8(offset::EVENT_STATUS + merchant::EVENT_NPC_STATUS) != 0;
@@ -275,6 +276,7 @@ impl TownCast {
         &mut self,
         world: &mut crate::world::World,
         files: &mut crate::town::pc::Files,
+        slot: &mut piney_battle::marker::Slot,
         e: EventEntry,
     ) -> piney_data::Result<()> {
         let row = npc::NpcRow::of(world.volume, e.code as usize)?;
@@ -305,7 +307,18 @@ impl TownCast {
                 self.npcs.push(Npc::Pc(Box::new(pc)));
             }
             class => {
-                let at = world.event_marker(e.marker);
+                let town = |m: i16| world.marker_dummy(m);
+                let markers = piney_battle::marker::Markers {
+                    area: crate::area::kind::TOWN,
+                    positions: &[],
+                    kite: player,
+                    town: &town,
+                    stand_from_99: false,
+                };
+                let at = match markers.npc(slot, e.marker) {
+                    piney_battle::marker::At::Slot(s) => Some((s.pos, s.dirc)),
+                    piney_battle::marker::At::Stands => None,
+                };
                 let hits = &mut world.area.core_mut().hits;
                 let cc = &mut world.carry.state.main.gens.cc;
                 self.npcs.enter_event(&world.archive, files, &row, class, hits, cc, no, player, at)?;
@@ -338,7 +351,8 @@ impl TownCast {
             return true;
         }
         let mut files = crate::town::pc::Files::new();
-        self.place_event_npc(world, &mut files, e).is_ok()
+        let mut slot = piney_battle::marker::Slot::default();
+        self.place_event_npc(world, &mut files, &mut slot, e).is_ok()
     }
 
     /// `ccSetChibiGuso` (gcmn 0x0050f0b0) in towns 1-3 (1-4 from Mutation

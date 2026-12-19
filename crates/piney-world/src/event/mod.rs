@@ -56,17 +56,6 @@ pub fn dummy_in(file: &piney_desktop::assets::SceneFile, name: &str) -> Option<(
     Some((pos, [x, y, z, 0]))
 }
 
-/// Where `ccEntryEventMng` puts an event's town NPC (main 0x001cbf10 on
-/// Mutation): `pos` (+0x40) and `dirc` (+0x60) from [`marker_dummy_in`], or
-/// both `vf0` for a marker below 0; None for a marker with no dummy.
-pub fn event_marker_in(
-    file: &piney_desktop::assets::SceneFile,
-    volume: piney_data::volume::Volume,
-    marker: i16,
-) -> Option<(V4, V4)> {
-    if marker < 0 { Some((ee::VF0, ee::VF0)) } else { marker_dummy_in(file, volume, marker) }
-}
-
 /// `ccGetDirc(from, to)` (0x001d9ce0): the heading that faces `to` from
 /// `from` - `pi/2 + atan2f(dy, dx)` wrapped into (-pi, pi] - as the 16-bit
 /// angle `pc_face` hands `ccAI::SetDircZ` (`RAD2DEG`).

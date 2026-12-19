@@ -125,7 +125,8 @@ fn every_entry_in_fort_ouph_and_lia_fail_is_placed() {
                         assert_eq!(world.char_pos(e.ty, e.code), before, "{what}: {e:?} moved");
                     }
                 }
-                world.set_spc_entries(spc);
+                world.set_spc_entries(&spc);
+                world.set_event_entries(Vec::new(), spc, Vec::new());
                 let mut pad = Pad::default();
                 for _ in 0..(FADE_FRAMES + HOLD_FRAMES + 1) {
                     pad.read(&Raw::default());

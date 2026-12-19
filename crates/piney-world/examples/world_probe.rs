@@ -511,11 +511,23 @@ fn merchant_command(cmd: &str, w: &[&str], archive: &Arc<Archive>, iso_path: &st
             let mut town = piney_world::town::Town::open(archive, volume, no, false).unwrap();
             let t = &mut town;
             ms.list.clear();
+            let mut slot = piney_battle::marker::Slot::default();
             for e in w.get(5..).unwrap_or_default().chunks(3) {
                 let [ty, code, marker] = [0, 1, 2].map(|k| hex(e[k]) as i16);
                 let row = piney_world::chara::npc::NpcRow::of(volume, code as usize).unwrap();
                 if row.event_class(ty) == Some(piney_world::chara::npc::EventClass::Merchant) {
-                    let at = piney_world::event::event_marker_in(&t.core.file, volume, marker);
+                    let town = |m: i16| piney_world::event::marker_dummy_in(&t.core.file, volume, m);
+                    let markers = piney_battle::marker::Markers {
+                        area: 0,
+                        positions: &[],
+                        kite: ee::VF0,
+                        town: &town,
+                        stand_from_99: false,
+                    };
+                    let at = match markers.npc(&mut slot, marker) {
+                        piney_battle::marker::At::Slot(s) => Some((s.pos, s.dirc)),
+                        piney_battle::marker::At::Stands => None,
+                    };
                     let m = merchant::event_merchant(archive, &row, &mut t.core.hits, no, v3(1), at);
                     ms.list.push(m.unwrap());
                 }

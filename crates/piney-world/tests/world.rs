@@ -178,7 +178,9 @@ fn markers_and_event_commands() {
     // Reboot has built him (`GetSpc(0)` before it finds no one).
     assert!(!world.pc_command(PcCommand::Turn { pc: 0, dirc: -32768, chg: 0 }));
     let mut pad = Pad::default();
-    world.set_spc_entries(vec![[1, 2, 3, 5]]);
+    // Registered (ccRegisterEventMng), then placed (ccEntryEventMng).
+    world.set_spc_entries(&[[1, 2, 3, 5]]);
+    world.set_event_entries(Vec::new(), vec![[1, 2, 3, 5]], Vec::new());
     for _ in 0..(FADE_FRAMES + HOLD_FRAMES + 1) {
         step(&mut world, &mut pad, Raw::default());
     }
@@ -330,7 +332,9 @@ fn event_two_characters() {
     let save = new_game(&mut iso);
     let mut world = World::log_in(&mut iso, archive, save).unwrap();
     let mut pad = Pad::default();
-    world.set_spc_entries(vec![[2, 2, 3, 5]]);
+    // Registered (ccRegisterEventMng), then placed (ccEntryEventMng).
+    world.set_spc_entries(&[[2, 2, 3, 5]]);
+    world.set_event_entries(Vec::new(), vec![[2, 2, 3, 5]], Vec::new());
     assert!(world.pc_command(PcCommand::Mode { pc: -3, param: 6 }));
     let r = world.spcs().registry;
     assert_eq!((r[0].id, r[0].boot_param, r[1].id, r[1].boot_param), (0, 6, 2, 5));
@@ -418,7 +422,9 @@ fn a_member_spoken_to_stands_facing_kite() {
     let save = new_game(&mut iso);
     let mut world = World::log_in(&mut iso, archive, save).unwrap();
     let mut pad = Pad::default();
-    world.set_spc_entries(vec![[2, 2, 3, 5]]);
+    // Registered (ccRegisterEventMng), then placed (ccEntryEventMng).
+    world.set_spc_entries(&[[2, 2, 3, 5]]);
+    world.set_event_entries(Vec::new(), vec![[2, 2, 3, 5]], Vec::new());
     // The town's set-up, then a few frames of his Main (posP, which
     // Greeting measures from, is his place in Kite's frame as the last
     // Main left it).

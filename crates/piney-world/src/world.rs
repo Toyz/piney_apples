@@ -216,9 +216,6 @@ pub struct World {
     pub(crate) loading: bool,
     /// Whether `rebootSpcManager` has run.
     pub(crate) rebooted: bool,
-    /// The event's `entry`s of party characters (types 0-2), registered by
-    /// [`World::set_spc_entries`] and placed after `Reboot`.
-    pub(crate) spc_entries: Vec<[i16; 4]>,
     /// The event's `entry[16]` and `entryMc[16]` as `ccRegisterEventMng(0)`
     /// read them (the set-up's first pass), None with no event.
     pub(crate) registry_entries: Option<Box<EventEntries>>,
@@ -364,7 +361,6 @@ impl World {
             char_files,
             loading: false,
             rebooted: false,
-            spc_entries: Vec::new(),
             registry_entries: None,
             random_npcs: None,
             voices_off: false,
@@ -635,7 +631,6 @@ impl World {
             char_files,
             loading: false,
             rebooted: false,
-            spc_entries: Vec::new(),
             registry_entries: None,
             random_npcs: None,
             voices_off: false,
@@ -900,11 +895,6 @@ impl World {
         }
         self.carry.gcmn.spcs.set_party();
         self.combat.set_party(self.carry.gcmn.spcs.party());
-        // ccEntryEventMng: the event's party characters at their markers.
-        let kite = self.combat.kite.map_or(pos, |k| self.combat.scene.chars[k].pos);
-        for [_, code, marker, param] in std::mem::take(&mut self.spc_entries) {
-            self.ev_party(|p| p.place_entry(code, marker, param, kite));
-        }
     }
 
     /// The fights.
@@ -1023,14 +1013,13 @@ impl World {
     /// `[type, code, marker, param]`) registered (`ccSPC::EntrySpc`) with
     /// `bootParam = param`, for `Reboot` to build and `ccEntryEventMng` to
     /// place.
-    pub fn set_spc_entries(&mut self, entries: Vec<[i16; 4]>) {
-        for e in &entries {
+    pub fn set_spc_entries(&mut self, entries: &[[i16; 4]]) {
+        for e in entries {
             let i = self.carry.gcmn.spcs.entry_spc(i32::from(e[1]));
             if i >= 0 {
                 self.carry.gcmn.spcs.registry[i as usize].boot_param = i32::from(e[3]);
             }
         }
-        self.spc_entries = entries;
     }
 
     /// `ccMenuCtrl::CheckMenuType()` for the battle's rules and targeting.
@@ -1092,12 +1081,6 @@ impl World {
     /// town's `setMerchant` writes one, [`crate::area::AreaCore::written`]).
     pub fn marker_dummy(&self, n: i16) -> Option<(V4, V4)> {
         marker_dummy_of(&*self.area, self.volume, n)
-    }
-
-    /// [`crate::event::event_marker_in`] as [`World::marker_dummy`] reads
-    /// the marker.
-    pub fn event_marker(&self, marker: i16) -> Option<(V4, V4)> {
-        if marker < 0 { Some((crate::ee::VF0, crate::ee::VF0)) } else { self.marker_dummy(marker) }
     }
 
     /// [`World::marker_bits`] as the interpreter's `Host::marker`.
@@ -2925,6 +2908,13 @@ impl World {
                 self.rules_entries(d);
             }
             let info = self.task_info();
+            let roster = self.combat.roster(std::array::from_fn(|i| self.carry.gcmn.spcs.registry[i].id));
+            // A Root Town's markers (`markerEvTbl`'s dummies), for
+            // `ccEntryEventMng`'s reads ([`piney_battle::marker::Markers`]).
+            let town: Vec<Option<(V4, V4)>> = match self.carry.scene.area {
+                kind::TOWN => (0..crate::event::MARKERS).map(|m| self.marker_dummy(m)).collect(),
+                _ => Vec::new(),
+            };
             // An event's NPC: its row made as its class onto the cast's
             // NPC list, with the walking PCs' state outside the towns.
             let (archive, volume, scene, player) =
@@ -2955,12 +2945,20 @@ impl World {
                 *cpad,
                 &info,
             );
+            let markers = piney_battle::marker::Markers {
+                area: scene.area,
+                positions: &pos,
+                kite: crate::ee::VF0,
+                town: &|m| town.get(usize::try_from(m).ok()?).copied().flatten(),
+                stand_from_99: volume != piney_data::volume::Volume::Inf,
+            };
             let entered = self.combat.start_entries(
                 &mut x,
                 &registry,
                 &mc,
                 &en,
-                &pos,
+                &markers,
+                &roster,
                 entries.dungeon,
                 entries.field,
                 &mut self.carry.state.main.field_rand,
@@ -4259,13 +4257,15 @@ impl crate::camera::evcam::Scene for EvScene<'_> {
     /// field's or dungeon's `evPos` of that number (eventMng +0x1c0, 16 of
     /// 0x20 bytes: number +0x04, position +0x10), anything else nothing.
     fn marker_pos(&self, marker: i16) -> Option<V4> {
-        match self.area_kind {
-            kind::TOWN => marker_dummy_of(self.area, self.volume, marker).map(|(p, _)| p),
-            kind::FIELD | kind::DUNGEON => {
-                self.positions.iter().take(16).find(|e| e.num == i32::from(marker)).map(|e| e.pos)
-            }
-            _ => None,
-        }
+        let town = |m: i16| marker_dummy_of(self.area, self.volume, m);
+        let markers = piney_battle::marker::Markers {
+            area: self.area_kind,
+            positions: self.positions,
+            kite: self.kite.pos(),
+            town: &town,
+            stand_from_99: false,
+        };
+        markers.look(marker)
     }
     fn player_dirc(&self) -> V4 {
         self.kite.dirc()

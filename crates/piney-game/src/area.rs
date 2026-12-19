@@ -744,13 +744,13 @@ impl AreaMode {
                     vm.enable(2);
                     self.setup = Setup::Pass(2);
                 } else {
-                    // ccEntryEventMng: the entries the passes registered
-                    // (party members are the registry's): what the cast
-                    // places itself (a town's NPCs), then the magic portals
-                    // (entry_mc) and the rest (enemies, entry 5, 6) to the
-                    // entry control when the tasks start.
+                    // ccEntryEventMng: the entries the passes registered:
+                    // what the cast places itself (a town's NPCs), then the
+                    // rest in order (the party's 0-2, enemies and objects 5
+                    // and 6, a boss's 7) and the magic portals (entry_mc) to
+                    // the entry control when the tasks start.
                     let mc: Vec<[i16; 4]> = vm.mng.entries_mc.iter().copied().filter(|e| e[0] >= 0).collect();
-                    let en: Vec<[i16; 4]> = vm.mng.entries.iter().copied().filter(|e| e[0] >= 3).collect();
+                    let en: Vec<[i16; 4]> = vm.mng.entries.iter().copied().filter(|e| e[0] >= 0).collect();
                     let en: Vec<[i16; 4]> = en.into_iter().filter(|&e| !self.world.event_entry(e)).collect();
                     for e in &mc {
                         self.st.log(format!("entry_mc {} {} {} {}", e[0], e[1], e[2], e[3]));
@@ -774,10 +774,7 @@ impl AreaMode {
                     // ccRegisterEventMng: the party characters' entries.
                     let spc: Vec<[i16; 4]> =
                         vm.mng.entries.iter().copied().filter(|e| (0..=2).contains(&e[0])).collect();
-                    for e in &spc {
-                        self.st.log(format!("entry {} {} {} {}", e[0], e[1], e[2], e[3]));
-                    }
-                    self.world.set_spc_entries(spc);
+                    self.world.set_spc_entries(&spc);
                     vm.mng.entered();
                     self.world.set_loading(false);
                     self.setup = Setup::Start;
