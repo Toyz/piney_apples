@@ -56,6 +56,9 @@ const PAD_POLL: Duration = Duration::from_millis(20);
 /// Lines of the disc finder a page turn moves.
 const LIST_PAGE: isize = 8;
 
+/// A window less high than this gets the compact page column.
+const COMPACT_BELOW: f32 = 900.;
+
 /// The pages, as the left column lists them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
@@ -311,6 +314,8 @@ pub struct Launcher {
     /// The key binding waiting for the next key pressed.
     binding: Option<Key>,
     gpu: Option<String>,
+    /// Whether the window was checked against its display ([`Launcher::fit_display`]).
+    fitted: bool,
     gpu_rx: Option<Receiver<String>>,
     /// The newer release the start's check found, and the check's answer
     /// while it is awaited.
@@ -407,6 +412,7 @@ impl Launcher {
             confirm_reset: None,
             binding: None,
             gpu: None,
+            fitted: false,
             gpu_rx: Some(rx),
             update: None,
             update_rx,
@@ -1590,7 +1596,10 @@ fn panel() -> gpui::Div {
 }
 
 impl Launcher {
-    fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The page column. `compact` (a window under [`COMPACT_BELOW`] high,
+    /// as the Steam Deck's 800) spaces it tighter, so the pages, Settings'
+    /// sections and the foot fit without the list scrolling.
+    fn sidebar(&self, compact: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let mut entries: Vec<AnyElement> = Vec::new();
         for p in Page::ALL {
             let current = p == self.page;
@@ -1598,7 +1607,7 @@ impl Launcher {
             let entry = div()
                 .id(SharedString::from(format!("page-{p:?}")))
                 .px_4()
-                .py_2()
+                .py(px(if compact { 6. } else { 8. }))
                 .rounded_md()
                 .text_size(px(16.))
                 .cursor_pointer()
@@ -1606,7 +1615,7 @@ impl Launcher {
                 .border_color(if focused { theme::focus() } else { theme::clear() })
                 .when(current, |d| d.bg(theme::accent()).font_weight(FontWeight::SEMIBOLD))
                 .when(!current, |d| d.hover(|s| s.bg(theme::hover())))
-                .mb_2()
+                .mb(px(if compact { 4. } else { 8. }))
                 .child(p.title())
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     this.show_focus = false;
@@ -1616,7 +1625,7 @@ impl Launcher {
                 }));
             entries.push(entry.into_any_element());
             if current && p == Page::Settings {
-                entries.extend(self.section_links(cx));
+                entries.extend(self.section_links(compact, cx));
             }
         }
         div()
@@ -1626,7 +1635,7 @@ impl Launcher {
             .flex()
             .flex_col()
             .px_4()
-            .pt_6()
+            .pt(px(if compact { 16. } else { 24. }))
             .bg(theme::column())
             .border_r_1()
             .border_color(theme::line())
@@ -1634,7 +1643,7 @@ impl Launcher {
                 div()
                     .flex()
                     .flex_col()
-                    .mb_8()
+                    .mb(px(if compact { 14. } else { 32. }))
                     .child(div().text_size(px(26.)).font_weight(FontWeight::SEMIBOLD).child("piney apples"))
                     .child(
                         div()
@@ -1672,7 +1681,7 @@ impl Launcher {
                     )
                     .child("L1 / R1  pages")
             }))
-            .child(self.repo_link(cx))
+            .child(self.repo_link(compact, cx))
             .child(
                 div()
                     .px_3()
@@ -1684,14 +1693,14 @@ impl Launcher {
     }
 
     /// The repository's quiet link at the foot of the column.
-    fn repo_link(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn repo_link(&self, compact: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let focused = self.show_focus && self.focus == Focus::RepoLink && self.finder.is_none();
         div()
             .id("repo-link")
-            .mt_2()
-            .mb_3()
+            .mt(px(if compact { 4. } else { 8. }))
+            .mb(px(if compact { 4. } else { 12. }))
             .px_3()
-            .py_1p5()
+            .py(px(if compact { 4. } else { 6. }))
             .rounded_md()
             .flex()
             .flex_col()
@@ -2474,11 +2483,33 @@ fn open_folder(dir: &Path, cx: &mut App) {
     cx.open_with_system(dir);
 }
 
+impl Launcher {
+    /// Once the window knows its display (on Wayland only after it is
+    /// shown): a window bigger than the display, as a scaled small screen
+    /// gives, is made to fit it ([`crate::first_size`]'s share).
+    fn fit_display(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.fitted || window.is_fullscreen() || window.is_maximized() {
+            return;
+        }
+        let Some(screen) = window.display(cx).map(|d| d.bounds().size) else { return };
+        self.fitted = true;
+        let (sw, sh) = (f32::from(screen.width), f32::from(screen.height));
+        let now = window.viewport_size();
+        let (w, h) = (f32::from(now.width), f32::from(now.height));
+        let (fw, fh) = crate::first_size(Some((sw, sh)));
+        if w > sw || h > sh {
+            window.resize(gpui::size(px(fw.min(w)), px(fh.min(h))));
+        }
+    }
+}
+
 impl Render for Launcher {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.fit_display(window, cx);
         let blocks: Vec<AnyElement> = std::iter::once(self.title_bar())
             .chain(self.blocks().into_iter().map(|b| self.block_view(b, cx)))
             .collect();
+        let compact = window.viewport_size().height < px(COMPACT_BELOW);
         let framed = frame::drawn(window);
         // The edges resize where the window manager does not.
         let resizes = framed && cfg!(target_os = "linux");
@@ -2528,7 +2559,7 @@ impl Render for Launcher {
             .drag_over::<ExternalPaths>(|s, _, _, _| s.border_2().border_color(theme::focus()))
             .children(bar)
             .child(
-                div().flex().flex_grow().min_h_0().child(self.sidebar(cx)).child(
+                div().flex().flex_grow().min_h_0().child(self.sidebar(compact, cx)).child(
                     div()
                         .id("page")
                         .flex()

@@ -102,7 +102,7 @@ in its tables of enemies and treasure. The game writes this to
    them from anywhere with **Add discs** (the normal file dialog).
 3. Right-click the AppImage, Properties, Permissions, tick **Is
    executable**. Run it once and add your discs; the game builds by
-   itself.
+   itself. The launcher's window opens to fit the Deck's screen.
 4. In Steam, **Add a Non-Steam Game**, browse to the AppImage and add it.
    It now starts from Game Mode, where the launcher and the game fill the
    screen and work with the Deck's own controls.

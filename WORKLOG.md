@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-662 entries: audio 53, battle 176, build 43, content 6, decomp 42, disc 6, engine 65, format 18, iop 3, render 140, save 30, script 66, test 292, tooling 75, ui 137, video 20, volumes 124, world 205. 202 entries still have open questions - [listed below](#still-open).
+663 entries: audio 53, battle 176, build 44, content 6, decomp 42, disc 6, engine 65, format 18, iop 3, render 140, save 30, script 66, test 292, tooling 75, ui 138, video 20, volumes 124, world 205. 203 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -674,9 +674,11 @@ The [reference](docs/README.md) says what is true now.
 | 660 | [Minimap size, a share of the HUD size (#85)](worklog/0660-minimap-size-a-share-of-the-hud-size-85.md) | 2026-12-18 | ui, build |
 | 661 | [Fortune Wire at hand: the Operate hook, UseItem, and trapped boxes from portals and fallen enemies](worklog/0661-fortune-wire-at-hand-the-operate-hook-useitem-and-trapped.md) | 2026-12-19 | battle, ui, volumes |
 | 662 | [The launcher's Rules page: every rule from its manifest, one stored form for all of them](worklog/0662-the-launcher-s-rules-page-every-rule-from-its-manifest-one.md) | 2026-12-19 | ui, build |
+| 663 | [The launcher fits small screens: the first size within the screen, a tighter column under 900 px](worklog/0663-the-launcher-fits-small-screens-the-first-size-within-the.md) | 2026-12-19 | ui, build |
 
 ## Still open
 
+- [663. The launcher fits small screens: the first size within the screen, a tighter column under 900 px](worklog/0663-the-launcher-fits-small-screens-the-first-size-within-the.md) - whether the reported Steam Deck overflow was Desktop Mode (the first-frame fit) or Game Mode (gamescope, fullscreen...
 - [662. The launcher's Rules page: every rule from its manifest, one stored form for all of them](worklog/0662-the-launcher-s-rules-page-every-rule-from-its-manifest-one.md) - whether the Rules page needs a mods section of its own once rules load from files (plans/event-language.md), or the...
 - [658. Rule hooks: piney-rules, with Dungeons remember and Helba's mail rebuilt on them as the first bundled rules](worklog/0658-rule-hooks-piney-rules-with-dungeons-remember-and-helba-s.md) - No WASM or script host exists yet: the interface is shaped for one (plain views, JSON state, non-exhaustive enums), but...
 - [656. Issue 5 was the drain's missing clear after all: the reporter's build predates d894a29, and a felled foe never showed it](worklog/0656-issue-5-was-the-drain-s-missing-clear-after-all-the.md) - whether the port's drawing of the two row-198 generators looks like the screenshot's glow and arc, pixel for pixel.

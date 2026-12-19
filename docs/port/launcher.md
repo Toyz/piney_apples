@@ -17,10 +17,10 @@ discs' formats are elsewhere in the reference.
 ## One executable, three roles
 
 ```
-piney-apples                     the window (Library, Database, Saves, Settings, Logs and help)
+piney-apples                     the window (Library, Database, Saves, Rules, Settings, Logs and help)
 piney-apples --play ARGS...      game mode: piney_game::run(ARGS)
 piney-apples --add-disc ISO      a disc checked and remembered, then the window
-piney-apples --page NAME         the window on library, database, saves, settings or help
+piney-apples --page NAME         the window on library, database, saves, rules, settings or help
 piney-apples --status            each volume's state, and whether a rebuild is due
 piney-apples --build             the remembered discs built, progress printed
 piney-apples --start N [-- ARGS] volume N played as its row's Play does, waited for
@@ -235,6 +235,13 @@ paths in `motif.rs`), the pad's focus rim, the main button.
   system's bar stays and this one is not drawn. Windows and macOS get a
   transparent system title bar with this one drawn under it (macOS keeps
   its traffic lights). Fullscreen has none.
+- **Size.** The window opens at 1180x760 logical pixels, made smaller to
+  fit 94% of the screen's width and 90% of its height, never under
+  760x480 (its least size too). Wayland under GPUI 0.2.2 names no screen
+  before the window opens, so on the first frame it is shrunk to fit the
+  screen it opened on, unless maximised or fullscreen. Under 900 pixels
+  tall (the Steam Deck's 800 among them) the column of pages and the
+  Settings section links are drawn tighter, so every page's name shows.
 - **Dialogs** are the system's: `prompt_for_paths`, which is the XDG file
   chooser portal on Linux (Wayland and X11 alike) and the native dialog on
   Windows and macOS. GPUI 0.2.2 offers no file-type filter. When the

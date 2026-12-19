@@ -166,11 +166,34 @@ fn main() -> ExitCode {
     }
 }
 
+/// The smallest the window may be made.
+const MIN_SIZE: (f32, f32) = (760., 480.);
+
+/// The window's first size on a screen `screen` big (logical pixels): 1180
+/// by 760, within 94% of its width and 90% of its height, never under
+/// [`MIN_SIZE`].
+pub(crate) fn first_size(screen: Option<(f32, f32)>) -> (f32, f32) {
+    let (w, h) = (1180_f32, 760_f32);
+    match screen {
+        Some((sw, sh)) => (w.min(sw * 0.94).max(MIN_SIZE.0), h.min(sh * 0.9).max(MIN_SIZE.1)),
+        None => (w, h),
+    }
+}
+
 fn window(program: PathBuf, places: Places, add: Vec<PathBuf>, page: app::Page) -> ExitCode {
     let unwritable = config::writable(&places.root).err();
     Application::new().run(move |cx: &mut App| {
         let font = theme::load_fonts(cx);
-        let bounds = Bounds::centered(None, size(px(1180.), px(760.)), cx);
+        // 1180 by 760, or less on a smaller screen (a Steam Deck desktop
+        // scaled to 1.25 or 1.5 is 1024 by 640 or 853 by 533).
+        // Wayland names no primary display (gpui 0.2.2): the smallest output.
+        let screen = cx.primary_display().map(|d| d.bounds().size).or_else(|| {
+            cx.displays().iter().map(|d| d.bounds().size).min_by(|a, b| {
+                (f32::from(a.width) * f32::from(a.height)).total_cmp(&(f32::from(b.width) * f32::from(b.height)))
+            })
+        });
+        let (w, h) = first_size(screen.map(|s| (f32::from(s.width), f32::from(s.height))));
+        let bounds = Bounds::centered(None, size(px(w), px(h)), cx);
         // In the Steam Deck's Game Mode the window is the whole screen;
         // elsewhere a window of its own.
         let gamescope = found::game_mode();
@@ -188,7 +211,7 @@ fn window(program: PathBuf, places: Places, add: Vec<PathBuf>, page: app::Page) 
                 traffic_light_position: Some(point(px(12.), px(10.))),
             }),
             window_decorations: Some(WindowDecorations::Client),
-            window_min_size: Some(size(px(900.), px(600.))),
+            window_min_size: Some(size(px(MIN_SIZE.0), px(MIN_SIZE.1))),
             app_id: Some("piney-apples".into()),
             window_background: WindowBackgroundAppearance::Opaque,
             ..Default::default()
@@ -306,6 +329,17 @@ fn headless(program: &Path, places: &Places, h: Headless) -> ExitCode {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_first_size_fits_the_screen() {
+        use super::first_size;
+        assert_eq!(first_size(None), (1180., 760.));
+        assert_eq!(first_size(Some((1920., 1080.))), (1180., 760.));
+        let (w, h) = first_size(Some((1024., 640.)));
+        assert!(w <= 1024. && h <= 640., "a Deck desktop at 1.25: {w} x {h}");
+        let (w, h) = first_size(Some((853., 533.)));
+        assert!((w - 801.82).abs() < 0.01 && h == 480., "at 1.5, never under the least: {w} x {h}");
+    }
+
     use super::*;
 
     fn args(s: &[&str]) -> Vec<String> {
@@ -322,6 +356,7 @@ mod tests {
         assert_eq!(parse(args(&[])), Ok(Run::Window { add: vec![], page: lib }));
         assert_eq!(parse(args(&["--page", "help"])), Ok(Run::Window { add: vec![], page: app::Page::Help }));
         assert!(parse(args(&["--page", "desktop"])).is_err());
+        assert_eq!(parse(args(&["--page", "rules"])), Ok(Run::Window { add: vec![], page: app::Page::Rules }));
         assert_eq!(parse(args(&["--play", "--volume", "2"])), Ok(Run::Game(args(&["--volume", "2"]))));
         assert_eq!(parse(args(&["--add-disc", "a.iso"])), Ok(Run::Window { add: vec!["a.iso".into()], page: lib }));
         let h = parse(args(&["--add-disc", "a.iso", "--build", "--start", "3", "--", "--shot", "x.png"])).unwrap();

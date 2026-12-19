@@ -185,7 +185,7 @@ impl Launcher {
 
     /// The page's sections under Settings in the sidebar, smaller and set
     /// in: the marked one in the accent, the pad's focus rimmed.
-    pub(super) fn section_links(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn section_links(&self, compact: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let marked = self.marked_section();
         let groups: Vec<Group> = Group::all().collect();
         let last = groups.len() - 1;
@@ -199,8 +199,14 @@ impl Launcher {
                     .id(SharedString::from(format!("section-{g:?}")))
                     .ml_4()
                     .px_3()
-                    .py_1()
-                    .mb(px(if i == last { 8. } else { 2. }))
+                    .py(px(if compact { 2. } else { 4. }))
+                    .mb(px(if i == last {
+                        8.
+                    } else if compact {
+                        1.
+                    } else {
+                        2.
+                    }))
                     .rounded_md()
                     .text_size(px(14.))
                     .cursor_pointer()
