@@ -3,15 +3,15 @@
 
 use super::leaf::{Leaf, act as leaf_act};
 use super::*;
-use crate::affect::{self, AffectCtx};
 use crate::boss::{BossEnv, FxCall, VF0};
 use crate::camera::CamId;
 use crate::chara::{AffectFunc, Char, Env};
-use crate::enemy_ai::{Genrand, IDENTITY, World};
+use crate::enemy::ai::{Genrand, IDENTITY, World};
 use crate::event::Events;
-use crate::exp::Party;
 use crate::param::{Base, SpcParam};
 use crate::rand::Rand;
+use crate::rules::affect::{self, AffectCtx};
+use crate::rules::exp::Party;
 use crate::scene::Scene;
 use crate::tables::Tables;
 use piney_data::volume::Volume;

@@ -6,7 +6,7 @@
 //! lake's Spring of Myst (row 20), the foods and symbols the objects'
 //! nodes drew.
 
-use piney_battle::entry::Kind;
+use piney_battle::enemy::entry::Kind;
 use piney_world::area::{Scene, WorldMan, kind};
 
 use super::*;
@@ -110,7 +110,7 @@ fn a_field_has_its_portals_entrance_and_foods() {
     assert_eq!(gims.iter().filter(|&&g| g == 21).count(), 2, "the entrance's swirls");
     assert!(!gims.contains(&20), "no lake, no spring");
     // SetFood: every food the field's type gives.
-    let food = piney_battle::entry::field_food(ft);
+    let food = piney_battle::enemy::entry::field_food(ft);
     assert!(gims.iter().all(|&g| matches!(g, 18 | 21) || g == food), "only symbols, swirls and {food}: {gims:?}");
 }
 
@@ -127,7 +127,7 @@ fn a_lake_field_has_its_spring() {
 /// and alive.
 fn other_race(c: &piney_world::combat::Combat, i: usize) -> bool {
     c.foes.get(i).and_then(|f| f.as_ref()).is_some_and(|e| {
-        let race = piney_battle::enemy_ai::enemy_race(&c.data.t, e.ene_id).map_or(-1, |r| r.0);
+        let race = piney_battle::enemy::ai::enemy_race(&c.data.t, e.ene_id).map_or(-1, |r| r.0);
         !matches!(race, 5 | 10 | 13 | 15 | 19) && c.scene.chars[i].hp > 0
     })
 }
@@ -193,7 +193,7 @@ fn a_higher_fields_other_races_move() {
         let c = a.world().combat();
         for i in c.ctrl.list(Kind::Enemy) {
             let Some(e) = c.foes.get(i).and_then(|f| f.as_ref()) else { continue };
-            let race = piney_battle::enemy_ai::enemy_race(&c.data.t, e.ene_id).map_or(-1, |r| r.0);
+            let race = piney_battle::enemy::ai::enemy_race(&c.data.t, e.ene_id).map_or(-1, |r| r.0);
             if matches!(race, 5 | 10 | 13 | 15 | 19) {
                 continue;
             }

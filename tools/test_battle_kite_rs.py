@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""piney_battle::kite against the game's ccPlayer (player.cpp) run in
+"""piney_battle::party::kite against the game's ccPlayer (player.cpp) run in
 tools/eemu.py (the Rust machine, crates/piney-eemu, when built).
 
 Each check builds a random world on tools/test_battle_party_ai_rs.py's:

@@ -683,7 +683,7 @@ impl MenuCtrl {
     ) {
         self.pg_adult_num = match server {
             Some(s) if volume != piney_data::volume::Volume::Inf => {
-                (0..3).filter(|&k| piney_battle::ride::adult_check(save, s, k) >= 0).count() as i16
+                (0..3).filter(|&k| piney_battle::party::ride::adult_check(save, s, k) >= 0).count() as i16
             }
             _ => 0,
         };

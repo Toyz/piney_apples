@@ -13,7 +13,7 @@ pub use piney_data::vu0::{
     trans_matrix, vadd, vscale, vscale_xyz, vsub,
 };
 
-pub use crate::enemy_ai::{get_dist, get_dist_on, rad_disperse, rand_f};
+pub use crate::enemy::ai::{get_dist, get_dist_on, rad_disperse, rand_f};
 
 /// `3.14159274` (0x40490fdb), the code's pi.
 pub const PI: F = 0x4049_0fdb;

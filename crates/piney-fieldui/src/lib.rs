@@ -159,7 +159,7 @@ pub enum Request {
     WorldHidden(bool),
     // --- Data Drain (menu 66, [`menus::drain`]) ---
     /// `DataDrainMenu`'s rules on the world after the movie (gcmn
-    /// 0x00533010-0x00533470, `piney_battle::drain::drain`):
+    /// 0x00533010-0x00533470, `piney_battle::rules::drain::drain`):
     /// `AddLvErosion` into the save, the drops rolled, and `ccDeleteCmnd`
     /// on a target that is not a boss (a boss's `EntryAffect(21)` came
     /// before the movie, as [`Request::Affect`]). The runtime answers with
@@ -186,7 +186,7 @@ pub enum Request {
     /// enemy, and at the stream's frame 30 its drained form, drawn into
     /// the stream's scene until it ends.
     DrainEnemy(u32),
-    /// Step 10's side effect on the party (`piney_battle::drain::
+    /// Step 10's side effect on the party (`piney_battle::rules::drain::
     /// side_effect`): answered with [`FieldUi::drain_side_effect`].
     DrainSideEffect,
     /// Step 11's frame 30: `ccChar::LevelDown(plw)` and
@@ -226,7 +226,7 @@ pub enum Request {
     /// `ccUseItemRequest` reaches it ([`crate::menus::useitem`]): the
     /// affects, the skill, the effects, the pauses, the messages to the
     /// party.
-    ItemStep(piney_battle::item::Step),
+    ItemStep(piney_battle::rules::item::Step),
     /// `ccSpcMessageOpenTreasureBox()` (gcmn 0x005a1a10): the party's line
     /// on a box or idol opened, `ccAISysMsgSend(0x10010, -1, Kite's AI,
     /// 0xffff, 0, 30)`.
@@ -608,12 +608,12 @@ impl FieldUi {
     }
 
     /// The runtime's answer to [`Request::UseItem`]: the use's steps
-    /// (`piney_battle::item::use_item_request`, none for nothing to do).
+    /// (`piney_battle::rules::item::use_item_request`, none for nothing to do).
     /// The frame goes on in the call to its first breath, the menu's layer
     /// drawn into `ctx` when given.
     pub fn answer_item(
         &mut self,
-        steps: Vec<piney_battle::item::Step>,
+        steps: Vec<piney_battle::rules::item::Step>,
         pad: &Pad,
         save: &mut SaveState,
         count: u32,

@@ -874,8 +874,8 @@ impl FieldArea {
     /// An object's nodes are its anm's controllers, or with no anm its clump's
     /// nodes at rest. `inPoint[k]` is `DMY_inpoint<k>` plus the entrance's `wp`;
     /// `water` the lake's index among the `FOBJECT2`s.
-    pub fn field_gims(&self, event_area: i32) -> piney_battle::entry::FieldGims {
-        use piney_battle::entry::{FieldGims, FieldObj};
+    pub fn field_gims(&self, event_area: i32) -> piney_battle::enemy::entry::FieldGims {
+        use piney_battle::enemy::entry::{FieldGims, FieldObj};
         let file = &self.core.file;
         let name = |o: u32| file.ccs.object_name(o).unwrap_or("");
         let obj = |k: usize| -> FieldObj {

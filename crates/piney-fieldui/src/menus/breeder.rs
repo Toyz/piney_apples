@@ -7,7 +7,7 @@
 //! write the menu makes to it is a request ([`TalkReq::GruntyGrowth`]). The
 //! steps are in docs/engine/field-ui.md.
 
-use piney_battle::item as bitem;
+use piney_battle::rules::item as bitem;
 use piney_data::tables::fieldui;
 use piney_desktop::eef::from_int;
 

@@ -14,7 +14,7 @@ use super::{Follow, Gen, GenOp, Held, Place, as_me, catmull, dp, fp, plain_boss,
 use crate::boss::Part;
 use crate::boss::systems::{BossSystem, Hook, Others, Systems};
 use crate::boss::{Anm, BodyDraw, BossBase, Cx, Out, Output, VF0};
-use crate::enemy_ai::rand_f;
+use crate::enemy::ai::rand_f;
 use crate::geom::{self, V4};
 use crate::param::cond;
 use crate::world::CharHit;
@@ -125,7 +125,7 @@ pub const GOMORA_AFTERIMAGE: crate::boss::AfterImageParams = crate::boss::AfterI
 /// `kyviaGomora::kyviaGomora` (MUT gcmn 0x004ff220, `InitData` 0x004fdf10),
 /// `GomoraInit(lv)` (0x004fe460) and `SetMaster(core, k)`.
 /// A gomora's `bossTbl` row by attribute (0-3) and level (1-4).
-pub fn row(attr: usize, lv: i16) -> usize {
+pub const fn row(attr: usize, lv: i16) -> usize {
     16 + attr + 4 * (lv as usize - 1)
 }
 
@@ -399,7 +399,7 @@ fn think(g: &mut Part<Gomora>, acts: &[i16], cx: &mut Cx) {
                 g.x.hit.mask = 0x80;
                 g.x.hit.mask2 = 0;
                 hit(g, cx, true);
-                crate::fellow::entry_cmnd(cx.scene, me);
+                crate::party::fellow::entry_cmnd(cx.scene, me);
                 g.x.dp_cou = 3;
                 let r = rand_abs(cx, 0x3ba3_d70a);
                 g.x.time_count = fp(dp(0x3ba3_d70a) + dp(r));
@@ -795,9 +795,10 @@ fn check_count_atk_time(g: &mut Part<Gomora>, acts: &[i16], cx: &mut Cx) {
         0 => {
             cx.out(Out::SkillStart { who: me, sid: 295 });
             let master = g.x.master;
-            let request = crate::skill::request(cx.t, cx.scene, me, master, 295, 0, false, cx.rand);
-            let skill = crate::item::ItemSkill { sid: 295, stype: 0, param: None, compel: false, request };
-            let skill = crate::item::ItemSkill { param: skill.request.is_some().then_some(g.x.ripus_num), ..skill };
+            let request = crate::rules::skill::request(cx.t, cx.scene, me, master, 295, 0, false, cx.rand);
+            let skill = crate::rules::item::ItemSkill { sid: 295, stype: 0, param: None, compel: false, request };
+            let skill =
+                crate::rules::item::ItemSkill { param: skill.request.is_some().then_some(g.x.ripus_num), ..skill };
             cx.out(Out::SkillFrom { user: me, target: master, skill });
             g.b.base.change_action(cx, act::SKILL, 0, true);
         }
@@ -812,7 +813,7 @@ fn check_count_atk_time(g: &mut Part<Gomora>, acts: &[i16], cx: &mut Cx) {
             };
             if let Some(t) = cx.scene.chars[me].target_char
                 && let Some(skill) =
-                    crate::item::item_skill_request(cx.t, cx.scene, me, t, i32::from(sid), 0, false, cx.rand)
+                    crate::rules::item::item_skill_request(cx.t, cx.scene, me, t, i32::from(sid), 0, false, cx.rand)
             {
                 cx.out(Out::SkillFrom { user: me, target: t, skill });
             }
@@ -995,7 +996,7 @@ fn dead(g: &mut Part<Gomora>, cx: &mut Cx) {
     at[2] = ee::add(at[2], 0x437a_0000);
     match g.b.base.act_proccess {
         0 => {
-            crate::fellow::delete_cmnd(cx.scene, me);
+            crate::party::fellow::delete_cmnd(cx.scene, me);
             hit(g, cx, false);
             super::gen_op(cx, Held::GomoraAura(me), GenOp::Kill);
             g.x.my_aura = false;

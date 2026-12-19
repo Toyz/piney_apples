@@ -70,7 +70,7 @@ HEAP, HEAP_END = 0x01C00000, 0x01E00000
 
 def race_tables():
     """Every (weapon table, rows) the race constructors name
-    (crates/piney-battle/src/races.rs: a row's type, then its weapon)."""
+    (crates/piney-battle/src/enemy/races.rs: a row's type, then its weapon)."""
     import re
     src = open(os.path.join(ROOT, "crates", "piney-battle", "src", "races.rs")).read()
     out = []

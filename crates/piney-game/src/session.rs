@@ -801,10 +801,12 @@ impl Session {
             "infection" => match num(1) {
                 Some(n) => {
                     let v = n.clamp(0, 100) as i16;
-                    save.set_i16(piney_battle::exp::SAVE_EROSION, v);
+                    save.set_i16(piney_battle::rules::exp::SAVE_EROSION, v);
                     format!("infection {v}%")
                 }
-                None => format!("infection {}% (infection N sets it)", save.i16(piney_battle::exp::SAVE_EROSION)),
+                None => {
+                    format!("infection {}% (infection N sets it)", save.i16(piney_battle::rules::exp::SAVE_EROSION))
+                }
             },
             "gold" => match num(1) {
                 Some(n) => {
@@ -4281,7 +4283,7 @@ mod tests {
             let k = c.kite.unwrap_or(0);
             let ens: Vec<String> = c
                 .ctrl
-                .list(piney_battle::entry::Kind::Enemy)
+                .list(piney_battle::enemy::entry::Kind::Enemy)
                 .iter()
                 .map(|&e| {
                     format!(
@@ -4292,8 +4294,12 @@ mod tests {
                     )
                 })
                 .collect();
-            let mcs: Vec<String> =
-                c.ctrl.list(piney_battle::entry::Kind::Circle).iter().map(|&e| format!("{e}:{:?}", pos(e))).collect();
+            let mcs: Vec<String> = c
+                .ctrl
+                .list(piney_battle::enemy::entry::Kind::Circle)
+                .iter()
+                .map(|&e| format!("{e}:{:?}", pos(e)))
+                .collect();
             println!(
                 "{} kite {:?} act {} hp {}/{} lv{} exp{} skill {}/{} runs {} listed {} target {:?} enemies {:?} circles {:?} inBattle {}",
                 Mode::title(s),
@@ -5157,7 +5163,7 @@ mod tests {
             assert_eq!(ch.hp, ch.max_hp);
         }
         assert_eq!(s.console("infection 150"), "infection 100%");
-        assert_eq!(s.save_mut().unwrap().i16(piney_battle::exp::SAVE_EROSION), 100);
+        assert_eq!(s.save_mut().unwrap().i16(piney_battle::rules::exp::SAVE_EROSION), 100);
     }
 
     /// A member's item use reaches the world: in a field Orca, holding
@@ -5219,7 +5225,7 @@ mod tests {
         };
         let Stage::Area(a) = &s.stage else { panic!() };
         let t = &a.world().combat().data.t;
-        let forms: Vec<i32> = seen.iter().map(|&id| piney_battle::enemy_ai::drain_id(t, id)).collect();
+        let forms: Vec<i32> = seen.iter().map(|&id| piney_battle::enemy::ai::drain_id(t, id)).collect();
         eprintln!("rows seen {seen:?}, their drained forms {forms:?}, at the end {last:?}");
         assert!(last.iter().any(|x| forms.contains(&x.1)), "no drained form: {last:?}");
     }
@@ -6027,7 +6033,7 @@ mod tests {
                             // on the list too, switched off).
                             let circles: Vec<usize> = c
                                 .ctrl
-                                .list(piney_battle::entry::Kind::Circle)
+                                .list(piney_battle::enemy::entry::Kind::Circle)
                                 .into_iter()
                                 .filter(|&m| c.ctrl.entry_obj(m).is_some_and(|o| o.obj_flag))
                                 .collect();
@@ -6058,7 +6064,7 @@ mod tests {
                         } else if l == Leg::Open {
                             // The room's boxes and idols still shut (on the
                             // command lists); none: open.
-                            let shut = c.ctrl.list(piney_battle::entry::Kind::Gimmick).into_iter().find(|&g| {
+                            let shut = c.ctrl.list(piney_battle::enemy::entry::Kind::Gimmick).into_iter().find(|&g| {
                                 c.ctrl.entry_obj(g).is_some_and(|o| {
                                     o.obj_flag && o.act_num == 0 && (o.gim_id <= 5 || (38..=44).contains(&o.gim_id))
                                 }) && c.scene.listed(g)
@@ -6178,7 +6184,7 @@ mod tests {
                 // list, switched off).
                 let circle = c
                     .ctrl
-                    .list(piney_battle::entry::Kind::Circle)
+                    .list(piney_battle::enemy::entry::Kind::Circle)
                     .into_iter()
                     .any(|m| c.ctrl.entry_obj(m).is_some_and(|o| o.obj_flag));
                 shut |= circle && !d.doors.is_empty() && !d.door.door_flag && !d.door.still_open;
@@ -6300,7 +6306,8 @@ mod tests {
             };
             let party: Vec<String> = c.members.iter().map(|m| d(m.1)).collect();
             let foes: Vec<String> = c.enemies().into_iter().map(d).collect();
-            let circles: Vec<String> = c.ctrl.list(piney_battle::entry::Kind::Circle).into_iter().map(d).collect();
+            let circles: Vec<String> =
+                c.ctrl.list(piney_battle::enemy::entry::Kind::Circle).into_iter().map(d).collect();
             let last_call = a.calls().last().map(|c| c.1.clone()).unwrap_or_default();
             println!(
                 "{k}: {} party {party:?} foes {foes:?} circles {circles:?} inBattle {} menu {} last {last_call}",
@@ -6375,7 +6382,7 @@ mod tests {
             // The portals: act, its count, the clip's end, switched on.
             let circles: Vec<String> = c
                 .ctrl
-                .list(piney_battle::entry::Kind::Circle)
+                .list(piney_battle::enemy::entry::Kind::Circle)
                 .into_iter()
                 .filter_map(|m| {
                     let o = c.ctrl.entry_obj(m)?;
@@ -6432,7 +6439,7 @@ mod tests {
                 return;
             }
             let c = a.world().combat();
-            let circles = c.ctrl.list(piney_battle::entry::Kind::Circle);
+            let circles = c.ctrl.list(piney_battle::enemy::entry::Kind::Circle);
             if watched.is_none() {
                 watched = circles.iter().copied().find(|&m| c.ctrl.entry_obj(m).is_some_and(|o| o.act_num >= 1));
             }
@@ -6953,7 +6960,7 @@ mod tests {
     /// hit the monster, its end ends the skill, and the menu shuts.
     #[test]
     fn mutation_skill_from_the_menus() {
-        use piney_battle::entry::Kind;
+        use piney_battle::enemy::entry::Kind;
         let iso = crate::check_image("mutation");
         if !iso.exists() {
             return;
@@ -7252,7 +7259,7 @@ mod tests {
             let foe = c.enemies().first().map(|&e| c.scene.chars[e].hp);
             let room3 = (w.scene().floor, w.scene().block) == (0, 3);
             let (doors_open, circles) = match w.area().kind() {
-                MapKind::Dungeon(d) => (d.door.door_flag, c.ctrl.list(piney_battle::entry::Kind::Circle).len()),
+                MapKind::Dungeon(d) => (d.door.door_flag, c.ctrl.list(piney_battle::enemy::entry::Kind::Circle).len()),
                 _ => (false, 0),
             };
             shut |= room3 && circles > 0 && !doors_open;
@@ -7428,7 +7435,7 @@ mod tests {
         };
         let mut arrived = false;
         for _ in 0..600 {
-            arrived |= kite_act(&a) == Some(piney_battle::kite::act::ARRIVE);
+            arrived |= kite_act(&a) == Some(piney_battle::party::kite::act::ARRIVE);
             if arrived && matches!(a.world().phase(), piney_world::Phase::Play(n) if n > 120) {
                 break;
             }
@@ -7566,7 +7573,7 @@ mod tests {
             }
             let save = &a.world().state().save;
             Some((
-                piney_battle::item::get_item_num(save, 0, cat, id),
+                piney_battle::rules::item::get_item_num(save, 0, cat, id),
                 save.i16(offset::ITEM_BOX_COUNT),
                 save.i16(offset::ITEM_IDOL_COUNT),
             ))
@@ -7605,7 +7612,7 @@ mod tests {
             let c = w.combat();
             let gims: Vec<(i32, i32, [i32; 2], i32)> = c
                 .ctrl
-                .list(piney_battle::entry::Kind::Gimmick)
+                .list(piney_battle::enemy::entry::Kind::Gimmick)
                 .into_iter()
                 .filter_map(|g| {
                     let o = c.ctrl.entry_obj(g)?;
@@ -7749,7 +7756,7 @@ mod tests {
         let mut pos = w.combat().scene.chars[k].pos;
         pos[0] = (f32::from_bits(pos[0]) + 250.0).to_bits();
         let b = w.put_box(row, pos, 0, 0xa_0001, 0)?;
-        if piney_battle::item::get_item_num(&w.state().save, 0, 13, 0) == 0 {
+        if piney_battle::rules::item::get_item_num(&w.state().save, 0, 13, 0) == 0 {
             w.state_mut().save.add_item(0, 13, 0, 1);
         }
         Some((s, f, b))
@@ -7789,7 +7796,7 @@ mod tests {
     /// (w 1.0) and changes the scene to it, as a door does.
     #[test]
     fn story_4_item_add_and_room() {
-        use piney_battle::item::get_item_num;
+        use piney_battle::rules::item::get_item_num;
         use piney_event::host::Host;
         let Some((mut s, _)) = story_4_first_room() else { return };
         let Stage::Area(a) = &mut s.stage else { panic!("not in the area") };
@@ -7971,8 +7978,8 @@ mod tests {
             let save = &w.state().save;
             let k = w.combat().kite.unwrap();
             (
-                piney_battle::item::get_item_num(save, 0, 13, 0),
-                piney_battle::item::get_item_num(save, 0, 10, 1),
+                piney_battle::rules::item::get_item_num(save, 0, 13, 0),
+                piney_battle::rules::item::get_item_num(save, 0, 10, 1),
                 save.i16(offset::ITEM_BOX_COUNT),
                 w.combat().scene.chars[k].hp,
             )
@@ -8000,13 +8007,13 @@ mod tests {
             let c = a.world().combat();
             hps.push(c.scene.chars[c.kite.unwrap()].hp);
             if twin.is_none() {
-                twin = c.ctrl.list(piney_battle::entry::Kind::Gimmick).into_iter().find(|&g| {
+                twin = c.ctrl.list(piney_battle::enemy::entry::Kind::Gimmick).into_iter().find(|&g| {
                     c.ctrl.entry_obj(g).is_some_and(|o| o.gim_id == 0 && o.ent.param[2] == 3)
                         && c.scene.chars[g].pos == spot
                 });
             }
             let save = &a.world().state().save;
-            if piney_battle::item::get_item_num(save, 0, 10, 1) > got && a.ui().menu_type() == -1 {
+            if piney_battle::rules::item::get_item_num(save, 0, 10, 1) > got && a.ui().menu_type() == -1 {
                 opened = true;
                 break;
             }
@@ -8022,7 +8029,7 @@ mod tests {
         assert!(opened, "the twin opened, its item got");
         assert!(hps.iter().all(|&h| h == hp), "Kite's HP: {hp} then {hps:?}");
         let save = &a.world().state().save;
-        assert_eq!(piney_battle::item::get_item_num(save, 0, 13, 0), wires - 1, "the wire used up");
+        assert_eq!(piney_battle::rules::item::get_item_num(save, 0, 13, 0), wires - 1, "the wire used up");
         assert_eq!(save.i16(offset::ITEM_BOX_COUNT), boxes + 1, "itemBoxCount");
     }
 
@@ -8043,7 +8050,7 @@ mod tests {
             let save = &w.state().save;
             let k = w.combat().kite.unwrap();
             (
-                piney_battle::item::get_item_num(save, 0, 10, 1),
+                piney_battle::rules::item::get_item_num(save, 0, 10, 1),
                 save.i16(offset::ITEM_BOX_COUNT),
                 w.combat().scene.chars[k].hp,
             )
@@ -8076,7 +8083,7 @@ mod tests {
             if m != -1 && m != 88 && menus.last() != Some(&m) {
                 menus.push(m);
             }
-            if piney_battle::item::get_item_num(&a.world().state().save, 0, 10, 1) > got && m == -1 {
+            if piney_battle::rules::item::get_item_num(&a.world().state().save, 0, 10, 1) > got && m == -1 {
                 opened = true;
                 break;
             }
@@ -8115,14 +8122,14 @@ mod tests {
             let Stage::Area(a) = &mut s.stage else { panic!() };
             let w = a.world_mut();
             if !wire {
-                let n = piney_battle::item::get_item_num(&w.state().save, 0, 13, 0);
+                let n = piney_battle::rules::item::get_item_num(&w.state().save, 0, 13, 0);
                 w.state_mut().save.del_item(0, 13, 0, n as i16);
             }
             let save = &w.state().save;
             let k = w.combat().kite.unwrap();
             (
-                piney_battle::item::get_item_num(save, 0, 13, 0),
-                piney_battle::item::get_item_num(save, 0, 10, 1),
+                piney_battle::rules::item::get_item_num(save, 0, 13, 0),
+                piney_battle::rules::item::get_item_num(save, 0, 10, 1),
                 w.combat().scene.chars[k].hp,
             )
         };
@@ -8145,7 +8152,7 @@ mod tests {
             let c = a.world().combat();
             low = low.min(c.scene.chars[c.kite.unwrap()].hp);
             if twin.is_none() {
-                twin = c.ctrl.list(piney_battle::entry::Kind::Gimmick).into_iter().find(|&g| {
+                twin = c.ctrl.list(piney_battle::enemy::entry::Kind::Gimmick).into_iter().find(|&g| {
                     c.ctrl.entry_obj(g).is_some_and(|o| o.gim_id == 0 && o.ent.param[2] == 3)
                         && c.scene.chars[g].pos == spot
                 });
@@ -8154,9 +8161,9 @@ mod tests {
             if m != -1 && m != 88 && menus.last() != Some(&m) {
                 menus.push(m);
             }
-            if piney_battle::item::get_item_num(&a.world().state().save, 0, 10, 1) > got && m == -1 {
+            if piney_battle::rules::item::get_item_num(&a.world().state().save, 0, 10, 1) > got && m == -1 {
                 let calls: Vec<&str> = a.calls().iter().map(|c| c.1.as_str()).collect();
-                let left = piney_battle::item::get_item_num(&a.world().state().save, 0, 13, 0);
+                let left = piney_battle::rules::item::get_item_num(&a.world().state().save, 0, 13, 0);
                 return Some(Opened {
                     menus,
                     hurt: low < hp,
@@ -8214,11 +8221,11 @@ mod tests {
                 (mode, seen) = (here, 0);
             }
             let c = a.world().combat();
-            let n = c.ctrl.list(piney_battle::entry::Kind::Gimmick).len()
-                + c.ctrl.list(piney_battle::entry::Kind::Circle).len();
+            let n = c.ctrl.list(piney_battle::enemy::entry::Kind::Gimmick).len()
+                + c.ctrl.list(piney_battle::enemy::entry::Kind::Circle).len();
             if c.started && (printed != (sc.floor, sc.block) || n != count) {
                 (printed, count) = ((sc.floor, sc.block), n);
-                for k in [piney_battle::entry::Kind::Circle, piney_battle::entry::Kind::Gimmick] {
+                for k in [piney_battle::enemy::entry::Kind::Circle, piney_battle::enemy::entry::Kind::Gimmick] {
                     for i in c.ctrl.list(k) {
                         let o = c.ctrl.entry_obj(i).unwrap();
                         let p = c.scene.chars[i].pos.map(f32::from_bits);
@@ -8368,7 +8375,7 @@ mod tests {
             }
             let gims: Vec<(i32, bool, i32, Option<bool>)> = c
                 .ctrl
-                .list(piney_battle::entry::Kind::Gimmick)
+                .list(piney_battle::enemy::entry::Kind::Gimmick)
                 .into_iter()
                 .filter_map(|i| {
                     c.ctrl.entry_obj(i).map(|o| (o.gim_id, o.obj_flag, o.act_num, c.cast.get(i).map(|a| a.drawn)))
@@ -8767,7 +8774,7 @@ mod tests {
         }
         assert!(!a.ui().df_comp_on());
         let shows = &mut a.world_mut().combat_mut().shows;
-        shows.push(piney_world::combat::Show::Entry(piney_battle::entry::Out::AreaCleared));
+        shows.push(piney_world::combat::Show::Entry(piney_battle::enemy::entry::Out::AreaCleared));
         let mut on = 0;
         for _ in 0..120 {
             press(&mut s, &mut pad, Buttons::NONE);
@@ -8798,7 +8805,7 @@ mod tests {
             panic!()
         }
         let shows = &mut a.world_mut().combat_mut().shows;
-        shows.push(piney_world::combat::Show::Entry(piney_battle::entry::Out::AreaCleared));
+        shows.push(piney_world::combat::Show::Entry(piney_battle::enemy::entry::Out::AreaCleared));
         std::fs::create_dir_all(&dir).unwrap();
         let mut gs: Option<piney_gs::Gs> = None;
         for n in 1..=90u32 {
@@ -9628,11 +9635,11 @@ mod area15 {
         let c = w.combat();
         let idols: Vec<i32> = c
             .ctrl
-            .list(piney_battle::entry::Kind::Gimmick)
+            .list(piney_battle::enemy::entry::Kind::Gimmick)
             .into_iter()
             .filter_map(|g| match c.ctrl.objs.get(g) {
                 // The idols: the spring (20), the Gott statues (38-43), Zeit (44).
-                Some(piney_battle::entry::Obj::Gimmick(o)) if matches!(o.ent.id, 20 | 38..=44) => Some(o.ent.id),
+                Some(piney_battle::enemy::entry::Obj::Gimmick(o)) if matches!(o.ent.id, 20 | 38..=44) => Some(o.ent.id),
                 _ => None,
             })
             .collect();

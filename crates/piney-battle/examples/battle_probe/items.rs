@@ -1,4 +1,4 @@
-//! `battle_probe` requests for items (`piney_battle::item`), as
+//! `battle_probe` requests for items (`piney_battle::rules::item`), as
 //! `tools/test_battle_items_rs.py` sends them: `useful` (`ccCheckItemUseful`),
 //! `skilluseful` (`ccCheckSkillUseful`), `itemskill` (KIND 0
 //! `ccItemSkillRequest`, 1 `ccItemSkillRequestParam`, 2 `ccItemSkillCompel`),
@@ -10,8 +10,8 @@
 use std::sync::OnceLock;
 
 use piney_battle::event::{Event, Who};
-use piney_battle::item::{self, Info, ItemEnv, ItemSkill, SortEntry, Step};
 use piney_battle::rand::Rand;
+use piney_battle::rules::item::{self, Info, ItemEnv, ItemSkill, SortEntry, Step};
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_data::iso::Iso;
@@ -53,8 +53,8 @@ fn opt(v: i64) -> Option<usize> {
     usize::try_from(v).ok()
 }
 
-fn read_party(t: &mut Toks) -> piney_battle::exp::Party {
-    let mut p = piney_battle::exp::Party::default();
+fn read_party(t: &mut Toks) -> piney_battle::rules::exp::Party {
+    let mut p = piney_battle::rules::exp::Party::default();
     for n in 0..3 {
         p.members[n] = opt(t.int());
         if p.members[n].is_some() {

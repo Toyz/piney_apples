@@ -1,15 +1,15 @@
 //! The enemies' feet: `ccEnemyDustCtrl` (gcmn dust.cpp 0x0043a8e0), the
 //! controller a race's constructor makes over its `ccEnemyDustInfo` rows, run
 //! from the race's `exclusive()` (flag 0) and on its notes 1 and 2 (flag 1)
-//! ([`enemy_motion::Call::DustCtrl`]): each row raises dust rings in a window
+//! ([`piney_battle::enemy::motion::Call::DustCtrl`]): each row raises dust rings in a window
 //! of its animation's frames. It draws nothing random, so it runs where the
 //! effects start the frame's shows (`Combat::fx_call`).
 //! `tools/test_dust_ctrl_rs.py` runs the game's `ctrl` against [`ctrl`]
 //! (docs/engine/effects.md).
 
-use piney_battle::blocks::{self, InfoRef};
-use piney_battle::enemy_motion::{Call, DustAt};
-use piney_battle::entry;
+use piney_battle::enemy::blocks::{self, InfoRef};
+use piney_battle::enemy::entry;
+use piney_battle::enemy::motion::{Call, DustAt};
 use piney_data::tables::combat;
 
 use super::Combat;

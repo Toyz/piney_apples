@@ -13,10 +13,10 @@ pub(crate) mod sprites;
 use piney_data::keyed::Keyed;
 use std::sync::Arc;
 
-use piney_battle::drain::SideStart as DrainStart;
 use piney_battle::event::{Event as Rule, Who};
+use piney_battle::rules::drain::SideStart as DrainStart;
 use piney_battle::scene::Scene;
-use piney_battle::{enemy_ai, enemy_motion, entry, fellow, kite};
+use piney_battle::{enemy, enemy::entry, party::fellow, party::kite};
 use piney_data::archive::Archive;
 use piney_data::vu0;
 use piney_desktop::anm::Ctx;
@@ -317,7 +317,7 @@ impl FxTasks for AreaFx {
     /// The run's `ANM_<file>` from the skill's file (`GetCCSAdrs(file)`,
     /// `GetChunkAdrsF("ANM_" file)`, `SetAnm(chunk, 0)` at its first
     /// call), then `_AnimateForward(256)` and `NoteProcess` each frame.
-    fn skill_anim(&mut self, key: u32, file: &str) -> Option<piney_battle::flow::AnimFrame> {
+    fn skill_anim(&mut self, key: u32, file: &str) -> Option<piney_battle::rules::flow::AnimFrame> {
         if !self.skill_anims.contains_key(&key) {
             let archive = &self.archive;
             let f = self
@@ -683,14 +683,14 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
         Show::Kite(who, kite::Out::ArmsParticles { a, b, attr: row }) | Show::ArmsParticles { who, a, b, row } => {
             fx.arms_particles(h, cref(*who), *a, *b, *row);
         }
-        Show::Enemy(e, enemy_motion::Call::Rule(enemy_ai::Out::SkillStart(Some(r)))) => {
+        Show::Enemy(e, enemy::motion::Call::Rule(enemy::ai::Out::SkillStart(Some(r)))) => {
             let ene_id = h.w.foes.get(*e).and_then(Option::as_ref).map_or(-1, |f| f.ene_id);
             if let Some(p) = r.get(h.w.t, ene_id) {
-                let normal = matches!(r, enemy_ai::SkillRef::Table(1));
+                let normal = matches!(r, enemy::ai::SkillRef::Table(1));
                 fx.skill_start_param(h, cref(*e), p.ty, normal, 0, 0);
             }
         }
-        Show::Enemy(e, enemy_motion::Call::Rule(enemy_ai::Out::Rule(r))) => event(fx, h, Some(*e), r),
+        Show::Enemy(e, enemy::motion::Call::Rule(enemy::ai::Out::Rule(r))) => event(fx, h, Some(*e), r),
         Show::Entry(entry::Out::AfterDrain { who }) => {
             fx.after_drain(h, cref(*who), -1);
         }
@@ -735,7 +735,7 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
         Show::Entry(entry::Out::UseSymbol { pos }) => fx.use_symbol(h, *pos),
         Show::Entry(entry::Out::SymbolSpark { pos, v }) => fx.particle_explode(h, *pos, *v, 0x3fc0_0000, 1),
         // ccPucciguso::PawSmoke: the riding Grunty's dust at a leg.
-        Show::Ride(piney_battle::ride::Out::Smoke { pos, v, s, life, t }) => {
+        Show::Ride(piney_battle::party::ride::Out::Smoke { pos, v, s, life, t }) => {
             fx.smoke(h, *pos, *v, *s, *life, *t, 512, 32);
         }
         // ccGimSymbol::objMain: a lake symbol's puff every other frame.
@@ -755,12 +755,12 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
         }
         // A gold goblin running: ccTransPosFW2LW, then ccEnemyEffDust(p, 1,
         // size, 6, eneSmoke).
-        Show::Enemy(_, enemy_motion::Call::Dust { pos, size, smoke }) => {
+        Show::Enemy(_, enemy::motion::Call::Dust { pos, size, smoke }) => {
             let p = piney_effect::space::fw2lw(*pos, h.player_pos(), h.bounds());
             fx.enemy_dust(h, p, 1, *size, 6, i32::from(*smoke));
         }
         // A scorpion spinning: ccEnemyEffDust(wheel, 2, 3, 20, eneSmoke).
-        Show::Enemy(_, enemy_motion::Call::EffDust { pos, n, size, life, smoke }) => {
+        Show::Enemy(_, enemy::motion::Call::EffDust { pos, n, size, life, smoke }) => {
             fx.enemy_dust(h, *pos, *n, *size, *life, i32::from(*smoke));
         }
         Show::Exp(g) if g.in_party => {
@@ -1132,7 +1132,7 @@ impl Host for BattleHost<'_, '_> {
     }
     fn object_size(&self, c: CharRef) -> i32 {
         match self.w.foes.get(c as usize) {
-            Some(Some(f)) => enemy_ai::object_size(self.w.t, &f.ent),
+            Some(Some(f)) => enemy::ai::object_size(self.w.t, &f.ent),
             _ => 0,
         }
     }

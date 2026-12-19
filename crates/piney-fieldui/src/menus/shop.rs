@@ -7,7 +7,7 @@
 //! (it is `cmndTargetPrev` on these pages) before `ChangeMenu`. Buy's stock
 //! and the steps are in docs/engine/field-ui.md (Buy, Sell, Elf's Haven).
 
-use piney_battle::item::{self as bitem, CategoryOrder};
+use piney_battle::rules::item::{self as bitem, CategoryOrder};
 use piney_desktop::eef::from_int;
 
 use crate::Request;

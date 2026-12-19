@@ -133,7 +133,7 @@ pub fn new(cx: &mut Cx, kite_pos: V4, kite_dirc: V4, center: V4) -> Boss {
     ch.pos = pos;
     b.dirc = kite_dirc;
     b.change_action(cx, act::NEUTRAL, 0, true);
-    crate::fellow::entry_cmnd(cx.scene, me);
+    crate::party::fellow::entry_cmnd(cx.scene, me);
     b.stop_time = 0;
     b.stop_counter = 0;
     b.set_pattern_tbl(Tbl::Normal);
@@ -588,7 +588,7 @@ fn action(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
             0 => {
                 b.move_spd = 0;
                 b.move_vector = [0; 4];
-                crate::fellow::delete_cmnd(cx.scene, cx.me);
+                crate::party::fellow::delete_cmnd(cx.scene, cx.me);
                 cx.out(Out::DeleteCmnd);
                 s.eff_dead = Some(b.begin_dead_effect(cx, 0x44fa_0000, 0x44fa_0000));
                 s.animate_dead.set(ONE, 0, 0x41f0_0000);

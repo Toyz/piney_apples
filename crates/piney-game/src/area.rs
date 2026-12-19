@@ -161,7 +161,7 @@ fn char_info(w: &World, who: usize, names: &dyn Fn(i32) -> Vec<u8>) -> Option<pi
             .and_then(|f| f.as_ref())
             .map(|e| &e.ent)
             .or(c.ctrl.entry_obj(who).map(|o| &o.ent))
-            .map_or(0, |ent| piney_battle::drain::check_object_size(&c.data.t, ent.ty, ent.id)),
+            .map_or(0, |ent| piney_battle::rules::drain::check_object_size(&c.data.t, ent.ty, ent.id)),
         name,
         height: f(base.height),
         hp: ch.hp,
@@ -183,7 +183,7 @@ fn char_info(w: &World, who: usize, names: &dyn Fn(i32) -> Vec<u8>) -> Option<pi
         act_num: c.ctrl.entry_obj(who).map_or(0, |o| o.act_num),
         attribute: if ch.is_foe() { piney_battle::chara::check_char_attribute(ch, 0) } else { -1 },
         exdefense: ch.foe_state().map_or(0, |f| f.row.exdefense),
-        exdefense_lowered: piney_battle::damage::exdefense_lowered(&c.scene, who) as i16,
+        exdefense_lowered: piney_battle::rules::damage::exdefense_lowered(&c.scene, who) as i16,
         tag: g.tag,
         bar_res: g.bar_res,
         bar: g.bar,
@@ -229,7 +229,7 @@ fn cast_info(w: &World, id: CharId) -> Option<piney_fieldui::CharInfo> {
 struct MemberItem {
     user: usize,
     target: usize,
-    steps: std::collections::VecDeque<piney_battle::item::Step>,
+    steps: std::collections::VecDeque<piney_battle::rules::item::Step>,
     wait: u32,
 }
 
@@ -249,7 +249,7 @@ impl AreaMode {
     /// presentation of a use made from it, which a member's use does not
     /// have.
     fn member_item_steps(&mut self) {
-        use piney_battle::item::Step;
+        use piney_battle::rules::item::Step;
         for (user, target, steps) in self.world.take_member_items() {
             self.member_items.push(MemberItem { user, target, steps: steps.into(), wait: 0 });
         }
@@ -761,7 +761,7 @@ impl AreaMode {
                         .mng
                         .positions
                         .iter()
-                        .map(|p| piney_battle::entry::EvPos {
+                        .map(|p| piney_battle::enemy::entry::EvPos {
                             floor: p.floor,
                             block: p.block,
                             num: p.num,
@@ -1022,7 +1022,7 @@ impl AreaMode {
                 }
                 // ctrlFountain's flashes: EntryFlash2(scFadeDef, t0, t1,
                 // colour) and EntryFlash(scFadeDef, t0, colour).
-                Show::Entry(piney_battle::entry::Out::Flash { t0, t1, colour }) => match t1 {
+                Show::Entry(piney_battle::enemy::entry::Out::Flash { t0, t1, colour }) => match t1 {
                     Some(t1) => {
                         self.stage_fade.entry_flash2(*t0, *t1, *colour);
                     }
@@ -1186,7 +1186,7 @@ impl AreaMode {
 
     /// `ccUseItemRequest(plw, target, code, arg)` from the menus: its rules
     /// on the world now, its steps for the menu task.
-    fn use_item(&mut self, target: u32, code: i32, arg: i32) -> Vec<piney_battle::item::Step> {
+    fn use_item(&mut self, target: u32, code: i32, arg: i32) -> Vec<piney_battle::rules::item::Step> {
         let (Some(t), Some(k)) = (handle_index(&self.world, target), self.world.combat().kite) else {
             return Vec::new();
         };
@@ -1475,13 +1475,13 @@ impl AreaMode {
             // The gate menu's SimGenerateCode reseeds fieldrand.
             R::FieldSeed(seed) => self.world.set_field_seed(seed),
             // The Grunty Flute's: ccClearConditionAllEnemy, ccPuccigusoStart.
-            R::ItemStep(piney_battle::item::Step::ClearConditionAllEnemy) => {
+            R::ItemStep(piney_battle::rules::item::Step::ClearConditionAllEnemy) => {
                 self.world.combat_mut().clear_condition_all_enemy();
             }
-            R::ItemStep(piney_battle::item::Step::Pucciguso(n)) => self.ride_start(n),
+            R::ItemStep(piney_battle::rules::item::Step::Pucciguso(n)) => self.ride_start(n),
             // A Fairy's Orb (ccUseItemRequest, gcmn 0x0057b988): the first
             // WORLD_MAN::ShowMap call; the rest come a frame at a time.
-            R::ItemStep(piney_battle::item::Step::WaitMap) => self.map_showing = !self.item_show_map(),
+            R::ItemStep(piney_battle::rules::item::Step::WaitMap) => self.map_showing = !self.item_show_map(),
             // An item use's step on the world, as the menu task reaches it.
             R::ItemStep(s) => {
                 let (user, target) = self.item_use.unwrap_or_default();
@@ -1757,13 +1757,13 @@ impl AreaMode {
             // member's record.
             TalkReq::SpcUseItem { spc, code } => {
                 if let Some(CharId::Member(id)) = CharId::from_handle(spc)
-                    && code >> 16 == piney_battle::item::category::BOOK
+                    && code >> 16 == piney_battle::rules::item::category::BOOK
                     && let Ok(i) = usize::try_from(id)
                 {
                     let volume = self.world.volume();
                     let save = &mut self.world.state_mut().save;
                     let mut p = piney_battle::param::SpcParam::from_save(save, i);
-                    piney_battle::item::book_on_record(&mut p, code & 0xffff, volume);
+                    piney_battle::rules::item::book_on_record(&mut p, code & 0xffff, volume);
                     p.store(save, i);
                 }
             }
@@ -1993,7 +1993,7 @@ impl Mode for AreaMode {
                     Show::Cast(o) => self.cast_out(o, &names, ear),
                     // ccPlayer::DamageActuate: Kite hit, the small motor and
                     // the hit's power for 100 ms.
-                    Show::Kite(_, piney_battle::kite::Out::Actuate { power }) => {
+                    Show::Kite(_, piney_battle::party::kite::Out::Actuate { power }) => {
                         self.events.push(Event::Actuate { small: true, power: *power as u8, ms: 100 });
                     }
                     s => {
@@ -2548,7 +2548,7 @@ impl HostWorld for World {
     }
 
     fn event_positions(&mut self, positions: &[piney_event::vm::EvPos]) {
-        let to = |p: &piney_event::vm::EvPos| piney_battle::entry::EvPos {
+        let to = |p: &piney_event::vm::EvPos| piney_battle::enemy::entry::EvPos {
             floor: p.floor,
             block: p.block,
             num: p.num,
@@ -2731,36 +2731,36 @@ pub(crate) fn show_sounds(
     let mut out = Vec::new();
     for s in shows {
         let (se, at) = match s {
-            Show::Enemy(e, piney_battle::enemy_motion::Call::Sound { param, category }) => {
+            Show::Enemy(e, piney_battle::enemy::motion::Call::Sound { param, category }) => {
                 (se3d::enemy_note(v, *param, *category), pos(*e))
             }
-            Show::Enemy(_, piney_battle::enemy_motion::Call::Sound3d { id, pos: p }) => {
+            Show::Enemy(_, piney_battle::enemy::motion::Call::Sound3d { id, pos: p }) => {
                 (usize::try_from(*id).ok().map(|code| se3d::NoteSe { code, note: None }), *p)
             }
-            Show::Kite(k, piney_battle::kite::Out::Sound { param }) => (spc(*k, *param), pos(*k)),
-            Show::Member(m, piney_battle::fellow::Out::Se { param }) => (spc(*m, *param), pos(*m)),
-            Show::Entry(piney_battle::entry::Out::Se { se, pos: p }) => {
+            Show::Kite(k, piney_battle::party::kite::Out::Sound { param }) => (spc(*k, *param), pos(*k)),
+            Show::Member(m, piney_battle::party::fellow::Out::Se { param }) => (spc(*m, *param), pos(*m)),
+            Show::Entry(piney_battle::enemy::entry::Out::Se { se, pos: p }) => {
                 (usize::try_from(*se).ok().map(|code| se3d::NoteSe { code, note: None }), *p)
             }
             // The area's last portal opened: ccStartThread(ccThDfComp).
-            Show::Entry(piney_battle::entry::Out::AreaCleared) => {
+            Show::Entry(piney_battle::enemy::entry::Out::AreaCleared) => {
                 let sc = world.scene();
                 ui.df_comp(sc.area, world.world_man().field_type as i32, sc.dungeon);
                 (None, [0; 4])
             }
             // ccSeOn(se): the spring's (215, 104), the boxes' (104)
             // and the virus crystal's (75) sounds, with no place.
-            Show::Entry(piney_battle::entry::Out::Se2d(se)) => {
+            Show::Entry(piney_battle::enemy::entry::Out::Se2d(se)) => {
                 out.push(Event::Se(*se));
                 (None, [0; 4])
             }
             // A Grunty food taken: ccSeOn3DNote(179, pos, 70).
-            Show::Entry(piney_battle::entry::Out::SeNote { se, pos: p, note }) => {
+            Show::Entry(piney_battle::enemy::entry::Out::SeNote { se, pos: p, note }) => {
                 (usize::try_from(*se).ok().map(|code| se3d::NoteSe { code, note: Some(*note as i8) }), *p)
             }
             // ccVoicePgFood: a Grunty food calls out, out of battle
             // (game.inBattle 0).
-            Show::Entry(piney_battle::entry::Out::FoodVoice { kind }) => {
+            Show::Entry(piney_battle::enemy::entry::Out::FoodVoice { kind }) => {
                 if c.battle.in_battle == 0 {
                     out.push(Event::Voice { event: piney_data::sound::voice::FOOD_GROUP, msg: *kind });
                 }
@@ -2803,7 +2803,7 @@ pub(crate) fn show_sounds(
                 (None, [0; 4])
             }
             // The riding Grunty's notes: ccSeSetParamInu(param, pcgs).
-            Show::Ride(piney_battle::ride::Out::Sound { param, attribute }) => {
+            Show::Ride(piney_battle::party::ride::Out::Sound { param, attribute }) => {
                 let at = c.ride.obj.as_ref().map_or([0, 0, 0, 0x3f80_0000], |o| o.ride.pos);
                 (se3d::inu_note(v, *param, *attribute), at)
             }
@@ -2913,7 +2913,7 @@ pub(crate) fn party_chats(world: &World, ui: &mut FieldUi, shows: &[piney_world:
                 let Some(id) = world.combat().scene.chars.get(*w).map(|c| c.id()) else { continue };
                 ui.open_chat((1 << 24) | u32::from(id as u16), text, &names);
             }
-            Show::Ride(piney_battle::ride::Out::Chat(text)) => ui.open_chat(CharId::Ride.handle(), text, &names),
+            Show::Ride(piney_battle::party::ride::Out::Chat(text)) => ui.open_chat(CharId::Ride.handle(), text, &names),
             _ => {}
         }
     }
@@ -2934,9 +2934,9 @@ pub(crate) fn menu_rules(
     for s in shows {
         let (me, e) = match s {
             Show::Rule(e) => (None, e),
-            Show::Kite(k, piney_battle::kite::Out::Rule(e)) => (Some(*k), e),
-            Show::Member(m, piney_battle::fellow::Out::Rule(e)) => (Some(*m), e),
-            Show::Enemy(n, piney_battle::enemy_motion::Call::Rule(piney_battle::enemy_ai::Out::Rule(e))) => {
+            Show::Kite(k, piney_battle::party::kite::Out::Rule(e)) => (Some(*k), e),
+            Show::Member(m, piney_battle::party::fellow::Out::Rule(e)) => (Some(*m), e),
+            Show::Enemy(n, piney_battle::enemy::motion::Call::Rule(piney_battle::enemy::ai::Out::Rule(e))) => {
                 (Some(*n), e)
             }
             _ => continue,
@@ -2946,8 +2946,8 @@ pub(crate) fn menu_rules(
             // Influence's DamageActuate (his own rules give Out::Actuate).
             Rule::DamageActuate { value, act } if !matches!(s, Show::Kite(..)) => {
                 let kt = &world.combat().data.kt;
-                if let Some(piney_battle::kite::Out::Actuate { power }) =
-                    piney_battle::kite::damage_actuate(kt, act, value)
+                if let Some(piney_battle::party::kite::Out::Actuate { power }) =
+                    piney_battle::party::kite::damage_actuate(kt, act, value)
                 {
                     events.push(Event::Actuate { small: true, power: power as u8, ms: 100 });
                 }

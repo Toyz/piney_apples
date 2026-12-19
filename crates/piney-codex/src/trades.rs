@@ -3,7 +3,7 @@
 //! (`npcTradeRateTbl`), each trading PC's three swaps (`tpcTradeList`),
 //! the grown Grunties' lists, where each stands, and the piece of
 //! equipment a town may add to a walking PC's list on arrival
-//! (`SetTradeItemTown`, `piney_battle::restock`).
+//! (`SetTradeItemTown`, `piney_battle::rules::restock`).
 
 use piney_data::tables::types as gt;
 use piney_data::tables::{fieldui::FieldUi, newgame::NewGame};
@@ -69,7 +69,7 @@ pub struct Swap {
 pub enum Trades {
     /// A list taken from by an offer worth as much: `rates` its
     /// `npcTradeRateTbl` row, in tenths
-    /// (`piney_battle::item::trade_rate_slot`'s order).
+    /// (`piney_battle::rules::item::trade_rate_slot`'s order).
     List { offers: Vec<Offer>, rates: [i16; 14] },
     /// Three swaps, each once; `open` while `tpcTradeListSW` is set,
     /// which a new game sets for all three when the first gives an item.
@@ -108,7 +108,7 @@ fn held(l: &gt::ItemList) -> Option<(ItemId, i8)> {
 
 /// What kind PC `id` is and where it stands, None where it has no Trade:
 /// `PcMenu` shows Trade to the walking and trading PCs
-/// (`piney_battle::item::pc_trades`), `OtonainuMenu` to a grown Grunty.
+/// (`piney_battle::rules::item::pc_trades`), `OtonainuMenu` to a grown Grunty.
 pub(crate) fn place(volume: Volume, id: u16) -> Option<(Kind, Where)> {
     let id = i32::from(id);
     let extra = piney_data::tables::world::of(volume).walk_extra_rows;
@@ -116,7 +116,7 @@ pub(crate) fn place(volume: Volume, id: u16) -> Option<(Kind, Where)> {
     let towns: Vec<Town> =
         (1..=4).filter(|&t| (0..3).any(|k| grown_grunty(k, t) == Some(id))).filter_map(Town::from_index).collect();
     let trading = TRADING_PCS.contains(&(id as u16));
-    match (piney_battle::item::pc_trades(volume, id), WALKING_PCS.contains(&id)) {
+    match (piney_battle::rules::item::pc_trades(volume, id), WALKING_PCS.contains(&id)) {
         (true, true) => Some((if trading { Kind::Trading } else { Kind::Walking }, Where::Walks { after: None })),
         (true, false) => Some((Kind::Walking, Where::Walks { after })),
         (false, _) if !towns.is_empty() => Some((Kind::Grunty, Where::Pens(towns))),
@@ -131,7 +131,7 @@ pub(crate) fn traders(volume: Volume, n: &NewGame, f: &FieldUi, named: impl Fn(u
     let mut out = Vec::new();
     for id in crate::sources::npc_ids() {
         let Some(name) = named(id) else { continue };
-        let row = usize::try_from(piney_battle::item::npc_trade_row(volume, i32::from(id))).ok();
+        let row = usize::try_from(piney_battle::rules::item::npc_trade_row(volume, i32::from(id))).ok();
         let Some(list) = row.and_then(|r| n.npc_trade.get(r)) else { continue };
         let offers: Vec<Offer> = list
             .iter()
@@ -167,8 +167,9 @@ pub(crate) fn ladders(volume: Volume, f: &FieldUi) -> Vec<Ladder> {
     (0..10)
         .filter_map(|cat| {
             let category = Category::from_number(cat)?;
-            let last = Server::ALL
-                .map(|s| usize::try_from(piney_battle::restock::town_pick_limit(volume, s as i32, cat)).unwrap_or(0));
+            let last = Server::ALL.map(|s| {
+                usize::try_from(piney_battle::rules::restock::town_pick_limit(volume, s as i32, cat)).unwrap_or(0)
+            });
             let rows = f.fe_tbl.get(cat as usize)?;
             let end = last.iter().max().map_or(0, |&m| m + 1).min(rows.len());
             let items = rows[..end].iter().map(|&id| ItemId { category, id: u16::try_from(id).unwrap_or(0) }).collect();

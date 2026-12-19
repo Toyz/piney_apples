@@ -1,4 +1,4 @@
-//! The enemies' weapon controller ([`piney_battle::weapon::WeaponCtrl`])
+//! The enemies' weapon controller ([`piney_battle::enemy::weapon::WeaponCtrl`])
 //! driven line by line for `tools/test_enemy_weapon_rs.py`, which runs the
 //! game's own `ccEnemyWeaponCtrl` in eemu and compares: `new` (a controller
 //! over `ccEnemyWpInfo` rows), `chunk` (a chunk's place and turn), `mat` (the
@@ -10,9 +10,9 @@
 use std::collections::BTreeMap;
 use std::io::{BufRead, Write};
 
+use piney_battle::enemy::weapon::{Pair, Weapon, WeaponAt, WeaponCtrl, WeaponOut, WeaponWorld, WpInfo};
 use piney_battle::geom::{self, M4, V4};
-use piney_battle::prim::{RadOut, RadWorld, Radiate};
-use piney_battle::weapon::{Pair, Weapon, WeaponAt, WeaponCtrl, WeaponOut, WeaponWorld, WpInfo};
+use piney_battle::gimmick::prim::{RadOut, RadWorld, Radiate};
 use piney_battle::world::Note;
 
 struct World {
@@ -198,7 +198,7 @@ fn main() {
             Some("cont") => {
                 let w = |k: usize| hexw(t[k]) as i32;
                 let pair = [[w(2), w(3), w(4), 0], [w(5), w(6), w(7), 0]];
-                let on = piney_battle::prim::pair_continues(pair, t[1] == "1");
+                let on = piney_battle::gimmick::prim::pair_continues(pair, t[1] == "1");
                 writeln!(stdout, "{{\"cont\":{on}}}").unwrap();
                 stdout.flush().unwrap();
                 continue;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""piney_battle::party_ai against the game's ccAI (personal.cpp) and ccFellow
+"""piney_battle::party::ai against the game's ccAI (personal.cpp) and ccFellow
 (fellow.cpp) run in tools/eemu.py.
 
 Each check builds a random world: party members (Kite in slot 0, fellows in

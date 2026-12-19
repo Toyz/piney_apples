@@ -319,7 +319,7 @@ def item_list_at(save, ext, cid):
     return ext + 160 * (cid - 18)
 
 
-# The remarks Mutation adds (piney_battle::party_chat::Remark), unnamed in
+# The remarks Mutation adds (piney_battle::party::chat::Remark), unnamed in
 # its code: our name, the caller and which of its unnamed callees, and
 # whether it takes the item's code.
 REMARKS = (("ChatMessagePhysicalTolerance", "ChatMessageAttack__4ccAIFP6ccCharii", 1, False),

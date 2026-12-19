@@ -1,7 +1,7 @@
-//! `battle_probe` requests for the party's AI (`piney_battle::party_ai`), as
+//! `battle_probe` requests for the party's AI (`piney_battle::party::ai`), as
 //! `tools/test_battle_party_ai_rs.py` sends them: `pai FN ARGS... WORLD`, and
 //! `chat FN N ME ARGS... SAVE220D AREAPREV SERVER K TRICKS[K] L TEXT[L] WORLD`
-//! for a chat line ([`piney_battle::party_chat`]). `WORLD` is every character
+//! for a chat line ([`piney_battle::party::chat`]). `WORLD` is every character
 //! (the `read_char` format and its motion fields), the lists, the party, the
 //! game globals, the save's lists, the AIs, the bus, the AI globals, the RNG
 //! and the scripts of `ccHitCheckLM` and `CheckGoalBeaconPos`. The answer is
@@ -9,9 +9,9 @@
 
 use std::collections::VecDeque;
 
-use piney_battle::exp::Party;
-use piney_battle::party_ai::*;
+use piney_battle::party::ai::*;
 use piney_battle::rand::{Rand, Rng};
+use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_data::save::SaveData;
@@ -112,7 +112,7 @@ impl Runtime for Script {
         if self.chat_names {
             format!("N{ch}").into_bytes()
         } else {
-            piney_battle::party_chat::char_name(t, save, scene, ch)
+            piney_battle::party::chat::char_name(t, save, scene, ch)
         }
     }
 
@@ -551,7 +551,7 @@ fn chat_of(f: &str, a: &dyn Fn(usize) -> i64, hp: i16) -> Option<Chat> {
         "ChatMessageAttackTarget" => Chat::AttackTarget(o(a(1))),
         "ChatMessageReencounter" => Chat::Reencounter,
         "ChatMessage" => {
-            use piney_battle::ai_move::TownLine as L;
+            use piney_battle::party::ai_move::TownLine as L;
             let table = [
                 L::Byebye,
                 L::GotoWeaponShop,

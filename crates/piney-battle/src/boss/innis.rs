@@ -16,13 +16,17 @@ use super::systems::{BossSystem, Hook, Others, Systems};
 use super::{Anm, BodyDraw, Boss, BossBase, Cx, EffKind, Figure, Fx, FxCall, Out, Output, PassMode, VF0, word};
 use crate::camera::CamId;
 use crate::chara::AffectFunc;
-use crate::enemy_ai::rand_f;
+use crate::enemy::ai::rand_f;
 use crate::geom::get_dirc;
 use crate::geom::{self, M4, V4};
-use crate::item;
 use crate::param::cond;
+use crate::rules::item;
 
 type F = u32;
+
+/// Innis's `bossTbl` row, and its images' (`ccGetBossParam(10)`).
+pub const ROW: usize = 1;
+pub const SLAVE_ROW: usize = 10;
 
 const ONE: F = 0x3f80_0000;
 const PI: F = 0x4049_0fdb;
@@ -350,7 +354,7 @@ pub fn new(cx: &mut Cx, kite_pos: V4, kite_dirc: V4, center: V4) -> Boss {
     let slaves = (0..3).map(|k| Slave::new(cx, k)).collect();
     x.vec_center = [center[0], center[1], center[2], ONE];
     x.vec_center_p = super::w2p(cx, x.vec_center);
-    crate::fellow::entry_cmnd(cx.scene, me);
+    crate::party::fellow::entry_cmnd(cx.scene, me);
     let mut boss = Boss::build(&crate::boss::defs::INNIS, b);
     let (own, mut o) = boss.systems.split::<Innis>().expect("Innis's def has its own");
     *own = x;
@@ -363,7 +367,7 @@ impl Slave {
     /// `ccBoss02Slave::ccBoss02Slave` (0x0049c310) and `SetMaster(boss,
     /// k)`: a bare `ccBoss` of `bossTbl` row 10, not drawn, exited.
     fn new(cx: &mut Cx, k: i32) -> Slave {
-        let row = cx.t.bosses.get(10).cloned().unwrap_or_default();
+        let row = cx.t.bosses.get(SLAVE_ROW).cloned().unwrap_or_default();
         let mut ch = crate::chara::Char::foe(row);
         ch.condition_num = -1;
         ch.affect.func = AffectFunc::None;
@@ -1944,7 +1948,7 @@ fn action(b: &mut BossBase, x: &mut Innis, wave: &mut Anm, ims: &mut Images, cx:
         act::DEAD => match b.act_proccess {
             0 => {
                 b.body_hit_sw = 0;
-                crate::fellow::delete_cmnd(cx.scene, me);
+                crate::party::fellow::delete_cmnd(cx.scene, me);
                 cx.out(Out::DeleteCmnd);
                 b.move_spd = 0;
                 b.move_vector = VF0;
@@ -2115,7 +2119,7 @@ pub(super) fn affect(b: &mut BossBase, cx: &mut Cx) {
                 if h <= 0 {
                     h = 0;
                     cx.out(Out::ClearSpcCondition);
-                    crate::affect::clear_conditions(&mut cx.scene.chars[me]);
+                    crate::rules::affect::clear_conditions(&mut cx.scene.chars[me]);
                     b.change_action(cx, act::DEAD, 2, true);
                 } else if t == 1 {
                     let n = if cx.env.count & 1 != 0 { act::DAMAGE0 } else { act::DAMAGE1 };
@@ -2123,7 +2127,7 @@ pub(super) fn affect(b: &mut BossBase, cx: &mut Cx) {
                 }
                 cx.scene.chars[me].hp = h;
             }
-            if crate::skill::check_type_of(cx.t, i32::from(p1)) == 1 {
+            if crate::rules::skill::check_type_of(cx.t, i32::from(p1)) == 1 {
                 cx.out(Out::Shield { magic: 1, stretched: false });
             }
         }
@@ -2472,14 +2476,14 @@ impl Mirror {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::affect::{self, AffectCtx};
     use crate::boss::BossEnv;
     use crate::chara::{Char, Env};
-    use crate::enemy_ai::{Genrand, IDENTITY, World};
+    use crate::enemy::ai::{Genrand, IDENTITY, World};
     use crate::event::Events;
-    use crate::exp::Party;
     use crate::param::{Base, SpcParam};
     use crate::rand::Rand;
+    use crate::rules::affect::{self, AffectCtx};
+    use crate::rules::exp::Party;
     use crate::scene::Scene;
     use crate::tables::Tables;
     use piney_data::volume::Volume;

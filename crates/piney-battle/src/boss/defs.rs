@@ -51,6 +51,15 @@ pub struct Spawn {
 pub struct BossDef {
     /// `bossFunc`'s code (none for Corbenik's later forms and the parts).
     pub code: Option<i32>,
+    /// Its own `bossTbl` row, as the events name the boss
+    /// ([`super::Boss::own_row`]): a code's is the code (Kyvia's third 14,
+    /// though its constructor reads row 13's param, [`kyvia::Fight::row`]),
+    /// Corbenik's later forms their own. None for a part.
+    pub row: Option<usize>,
+    /// The rows the fight `bossFunc[code]` starts reads, the constants its
+    /// classes pass `ccGetBossParam` (INF gcmn, the same on every volume):
+    /// the body, then its parts. Empty but for a code's def.
+    pub rows: &'static [usize],
     pub class: BossGameClass,
     /// Its file and body clump, the clumps of that file its images and
     /// parts draw with, Innis's mirrors' shards, which body draws its
@@ -106,6 +115,8 @@ fn bare(_: &mut Cx, _: &Spawn) -> Boss {
 /// `ccBoss`: `x11`'s `CMP_trall` for a look, no camera.
 pub static BASE_BOSS: BossDef = BossDef {
     code: None,
+    row: None,
+    rows: &[],
     class: BossGameClass::CcBoss,
     file: "",
     clump: "CMP_trall",
@@ -138,6 +149,8 @@ pub static BASE_PART: BossDef = BossDef { order: &[], ..BASE_BOSS };
 /// hold let go and his `DrawCross`; his `Affect` his own.
 pub static SKEITH: BossDef = BossDef {
     code: Some(0),
+    row: Some(0),
+    rows: &[0],
     class: BossGameClass::CcBoss01,
     file: "x11",
     make: |cx, s| skeith::new(cx, s.kite_pos, s.kite_dirc, s.center),
@@ -170,6 +183,8 @@ pub static SKEITH: BossDef = BossDef {
 /// body's `Draw`, `Slave()` (each image's `Main`) and the hold let go.
 pub static INNIS: BossDef = BossDef {
     code: Some(1),
+    row: Some(innis::ROW),
+    rows: &[innis::ROW, innis::SLAVE_ROW],
     class: BossGameClass::CcBoss02,
     file: "x21",
     images: &["CMP_ex21mon1", "CMP_ex21mon2", "CMP_ex21mon3"],
@@ -204,6 +219,8 @@ pub static INNIS: BossDef = BossDef {
 /// `CalcCamera`, the PP count, the holds let go.
 pub static MAGUS: BossDef = BossDef {
     code: Some(2),
+    row: Some(magus::ROW),
+    rows: &[magus::ROW, magus::LEAF_ROW],
     class: BossGameClass::CcBoss03,
     file: "x31",
     images: &["CMP_ex31leaf"],
@@ -242,6 +259,8 @@ pub static MAGUS: BossDef = BossDef {
 /// clips (`ANM_ex4x*`) move. `InitBossCamera(250, 1500)`.
 pub static FIDCHELL: BossDef = BossDef {
     code: Some(3),
+    row: Some(fidchell::ROW),
+    rows: &[fidchell::ROW],
     class: BossGameClass::CcBoss04,
     file: fidchell::FILE,
     clump: "CMP_trall1",
@@ -278,6 +297,8 @@ pub static FIDCHELL: BossDef = BossDef {
 /// (`Slave`) and the hold let go. Its `Affect` is empty.
 pub static GORRE: BossDef = BossDef {
     code: Some(4),
+    row: Some(gorre::ROW),
+    rows: &[gorre::ROW, gorre::BROTHER_ROW[0], gorre::BROTHER_ROW[1]],
     class: BossGameClass::CcBoss05,
     file: gorre::FILE,
     images: &["CMP_trall", "CMP_trall2", "CMP_trallx"],
@@ -302,6 +323,8 @@ pub static GORRE: BossDef = BossDef {
 /// again and the PP count.
 pub static MACHA: BossDef = BossDef {
     code: Some(5),
+    row: Some(macha::ROW),
+    rows: &[macha::ROW],
     class: BossGameClass::CcBoss06,
     file: macha::FILE,
     clump: "CMP_trall1",
@@ -332,6 +355,8 @@ pub static MACHA: BossDef = BossDef {
 /// (`ANM_ex7x*`) move.
 pub static TARVOS: BossDef = BossDef {
     code: Some(6),
+    row: Some(tarvos::ROW),
+    rows: &[tarvos::ROW, tarvos::GUARD_ROWS[0], tarvos::GUARD_ROWS[1]],
     class: BossGameClass::CcBoss07,
     file: tarvos::FILE,
     images: &["CMP_trall2"],
@@ -371,6 +396,17 @@ pub static TARVOS: BossDef = BossDef {
 /// exits its hand-over makes the second form.
 pub static CORBENIK: BossDef = BossDef {
     code: Some(7),
+    row: Some(corbenik::ROW),
+    rows: &[
+        corbenik::ROW,
+        corbenik::second::ROW,
+        corbenik::eye::ROW,
+        corbenik::SEED_ROW,
+        corbenik::second::BARRIER_ROW,
+        corbenik::eye::KILLER_ROW,
+        corbenik::eye::KILLER_ROW + 1,
+        corbenik::eye::KILLER_ROW + 2,
+    ],
     class: BossGameClass::CcBoss08,
     file: corbenik::FILE,
     clump: corbenik::BODIES[0],
@@ -415,6 +451,8 @@ pub static CORBENIK: BossDef = BossDef {
 /// own `PreDrawAnm` and `Slave` (each root's `Main`), the hold let go.
 pub static CORBENIK_SECOND: BossDef = BossDef {
     code: None,
+    row: Some(corbenik::second::ROW),
+    rows: &[],
     class: BossGameClass::CcBoss08B,
     systems: &[Kind::CorbenikSecond],
     order: &[
@@ -446,6 +484,8 @@ pub static CORBENIK_SECOND: BossDef = BossDef {
 /// `Slave` (each eye's `Main`, then each killer eye's), the hold let go.
 pub static CORBENIK_THIRD: BossDef = BossDef {
     code: None,
+    row: Some(corbenik::third::ROW),
+    rows: &[],
     class: BossGameClass::CcBoss08C,
     systems: &[Kind::CorbenikThird],
     order: &[
@@ -485,6 +525,8 @@ pub static CORBENIK_THIRD: BossDef = BossDef {
 /// is `ccBoss`'s; the effects' pass before the blur is its own.
 pub static KYVIA: BossDef = BossDef {
     code: Some(12),
+    row: Some(kyvia::CODE as usize),
+    rows: &kyvia::Fight::First.rows(),
     class: BossGameClass::CcBossKyvia01,
     file: kyvia::Fight::First.file(),
     clump: "CMP_trallex01",
@@ -522,6 +564,8 @@ pub static KYVIA: BossDef = BossDef {
 
 pub static KYVIA_SECOND: BossDef = BossDef {
     code: Some(13),
+    row: Some(kyvia::CODE_SECOND as usize),
+    rows: &kyvia::Fight::Second.rows(),
     class: BossGameClass::CcBossKyvia02,
     file: kyvia::Fight::Second.file(),
     clump: "CMP_trallex02",
@@ -531,6 +575,8 @@ pub static KYVIA_SECOND: BossDef = BossDef {
 
 pub static KYVIA_THIRD: BossDef = BossDef {
     code: Some(14),
+    row: Some(kyvia::CODE_THIRD as usize),
+    rows: &kyvia::Fight::Third.rows(),
     class: BossGameClass::CcBossKyvia03,
     file: kyvia::Fight::Third.file(),
     clump: "CMP_trallex03",
@@ -543,6 +589,8 @@ pub static KYVIA_THIRD: BossDef = BossDef {
 /// body's hold go after `Slave()`.
 pub static KYVIA_FOURTH: BossDef = BossDef {
     code: Some(15),
+    row: Some(kyvia::CODE_FOURTH as usize),
+    rows: &kyvia::Fight::Fourth.rows(),
     class: BossGameClass::CcBossKyvia04,
     file: kyvia::Fight::Fourth.file(),
     clump: "CMP_trallex04",
@@ -692,8 +740,11 @@ mod tests {
             let code = d.code.unwrap();
             assert_eq!(BossDef::of(code).map(|x| x.class), Some(d.class));
             assert!(!d.file.is_empty(), "code {code}");
+            assert_eq!(d.row, usize::try_from(code).ok(), "code {code}");
+            assert!(!d.rows.is_empty(), "code {code}");
         }
         assert!(BossDef::of(8).is_none());
+        assert!(ALL.iter().filter(|d| d.code.is_none()).all(|d| d.rows.is_empty()));
     }
 
     /// A def is its address: each static one, the code's the same one.

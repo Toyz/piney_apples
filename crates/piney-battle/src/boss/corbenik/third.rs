@@ -174,7 +174,7 @@ pub fn new(cx: &mut Cx, kite_pos: V4, kite_dirc: V4, center: V4, dummy: V4) -> B
         ..Third::default()
     });
     x.anm_w.set(ANM_WAVE, cx.clips);
-    crate::fellow::entry_cmnd(cx.scene, me);
+    crate::party::fellow::entry_cmnd(cx.scene, me);
     setup_slave(&mut x, cx);
     b.center_pos = [center[0], center[1], center[2], ONE];
     b.center_pos_p = w2p(cx, b.center_pos);
@@ -496,7 +496,7 @@ fn on_die(b: &mut BossBase, x: &mut Third, cx: &mut Cx) {
             killers_targets(x, cx, false);
             b.erase_cmnd_target(cx);
             cx.cursor(true);
-            crate::fellow::delete_cmnd(cx.scene, me);
+            crate::party::fellow::delete_cmnd(cx.scene, me);
             cx.out(Out::DeleteCmnd);
             let pos = cx.pos();
             let mut view = pos;
@@ -507,7 +507,7 @@ fn on_die(b: &mut BossBase, x: &mut Third, cx: &mut Cx) {
             x.dead_pos = super::out_from(cx, pos, d, [0x4248_0000, 0, 0, ONE]);
             x.dead_pos[2] = ee::add(x.dead_pos[2], 0x4396_0000);
             for p in &x.killers {
-                crate::fellow::delete_cmnd(cx.scene, p.me);
+                crate::party::fellow::delete_cmnd(cx.scene, p.me);
                 cx.out(Out::DeleteCmnd);
             }
             b.act_proccess += 1;
@@ -559,7 +559,7 @@ fn on_die(b: &mut BossBase, x: &mut Third, cx: &mut Cx) {
 fn on_exit(b: &mut BossBase, x: &mut Third, cx: &mut Cx) {
     for p in &mut x.killers {
         eye::on_exit(&mut p.b.base, cx);
-        crate::fellow::delete_cmnd(cx.scene, p.me);
+        crate::party::fellow::delete_cmnd(cx.scene, p.me);
         cx.out(Out::DeleteCmnd);
     }
     b.exit = 1;
@@ -802,7 +802,7 @@ fn on_tera_laser(b: &mut BossBase, x: &mut Third, cx: &mut Cx) {
                     p.b.base.set_transparency = 0;
                 }
                 for p in &mut x.killers {
-                    crate::fellow::delete_cmnd(cx.scene, p.me);
+                    crate::party::fellow::delete_cmnd(cx.scene, p.me);
                     cx.out(Out::DeleteCmnd);
                     eye::on_exit(&mut p.b.base, cx);
                 }

@@ -1,4 +1,4 @@
-//! `battle_probe` requests for the enemies' AI (`piney_battle::enemy_ai`), as
+//! `battle_probe` requests for the enemies' AI (`piney_battle::enemy::ai`), as
 //! `tools/test_battle_enemy_ai_rs.py` sends them: `escene` (a scene, each foe's
 //! `ccEnemy` state by [`read_enemy`], the globals, generators, environment and
 //! enemy book, then one operation: `think`, `interrupt`, `begin`, `routine`,
@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use piney_battle::chara::{Char, enemy_flag, spc_flag};
-use piney_battle::enemy_ai::{
+use piney_battle::enemy::ai::{
     self, Ai, Begin, Enemy, EnemySkill, EntryParam, Genrand, IDENTITY, Out, SkillRef, SkillUse, World,
 };
 use piney_battle::param::{EnemyTable, SkillParam};
@@ -35,8 +35,8 @@ pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<Str
             let id = t.i32();
             let anm = anm6(t);
             let mut e = Enemy { ene_id: id, ..Enemy::default() };
-            enemy_ai::clear_skill_list(&mut e);
-            enemy_ai::init_skill_list(tables, &mut e, anm);
+            ai::clear_skill_list(&mut e);
+            ai::init_skill_list(tables, &mut e, anm);
             format!("{{\"num\":{},\"list\":{}}}", e.skill_num, skill_list_json(&e))
         }
         "einit" => {
@@ -44,7 +44,7 @@ pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<Str
             let anm = anm6(t);
             let dust = t.i16();
             let mut cc = genrand(t);
-            let (ch, e) = enemy_ai::init_enemy(tables, &ent, anm, dust, &IDENTITY, &mut cc);
+            let (ch, e) = ai::init_enemy(tables, &ent, anm, dust, &IDENTITY, &mut cc);
             format!("{{\"char\":{},\"foe\":{},\"cc\":{}}}", char_json(&ch), enemy_json(&e, &ch), cc_json(&cc))
         }
         "genrand" => {
@@ -53,8 +53,8 @@ pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<Str
             let v: Vec<u32> = (0..n).map(|_| cc.next_u32()).collect();
             format!("{{\"v\":{},\"cc\":{}}}", list(v), cc_json(&cc))
         }
-        "drainid" => enemy_ai::drain_id(tables, t.i32()).to_string(),
-        "race" => match enemy_ai::enemy_race(tables, t.i32()) {
+        "drainid" => ai::drain_id(tables, t.i32()).to_string(),
+        "race" => match ai::enemy_race(tables, t.i32()) {
             Some((r, k)) => format!("[{r},{k}]"),
             None => "null".into(),
         },
@@ -480,7 +480,7 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
     }
     let ene_id = foes[me].as_ref().map_or(0, |e| e.ene_id);
     let mut save = SaveData::new();
-    save.set_u8(enemy_ai::SAVE_ENEMY_KILL_COUNT + ene_id as usize, kill_count);
+    save.set_u8(ai::SAVE_ENEMY_KILL_COUNT + ene_id as usize, kill_count);
     let world = World { puppet_show, ride, active_enemies, player, frame: &IDENTITY };
     let mut ai = Ai { t: tables, scene: &mut s, foes: &mut foes, world, rand: &mut rand, cc: &mut cc, out: Vec::new() };
     let mut extra: Vec<String> = Vec::new();
@@ -575,20 +575,20 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
             cl.push(j);
         }
         match o {
-            Out::KillRecord { ene_id } => enemy_ai::record_kill(&mut save, *ene_id, server, area),
+            Out::KillRecord { ene_id } => ai::record_kill(&mut save, *ene_id, server, area),
             Out::DrainSpawn(sp) => {
                 let mut e = Enemy::default();
                 let mut c = Char::foe(Default::default());
-                enemy_ai::after_drain_spawn(&mut e, &mut c, sp);
+                ai::after_drain_spawn(&mut e, &mut c, sp);
                 new = list([i32::from(c.cond[0]), i32::from(e.drain_cnt)]);
             }
             _ => {}
         }
     }
     cl.extend(extra);
-    let at = enemy_ai::SAVE_ENEMY_KILL_AREA + 8 * ene_id as usize;
+    let at = ai::SAVE_ENEMY_KILL_AREA + 8 * ene_id as usize;
     let kill = list([
-        i32::from(save.u8(enemy_ai::SAVE_ENEMY_KILL_COUNT + ene_id as usize) as i8),
+        i32::from(save.u8(ai::SAVE_ENEMY_KILL_COUNT + ene_id as usize) as i8),
         i32::from(save.i16(at)),
         i32::from(save.i16(at + 2)),
         i32::from(save.i16(at + 4)),

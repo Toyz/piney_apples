@@ -9,9 +9,9 @@
 use std::path::PathBuf;
 
 use piney_battle::chara::{self, Char, Env};
-use piney_battle::damage::{self, Roll};
-use piney_battle::exp;
 use piney_battle::param::{Base, SpcParam, elm, ty};
+use piney_battle::rules::damage::{self, Roll};
+use piney_battle::rules::exp;
 use piney_battle::tables::{self, Tables};
 use piney_data::iso::Iso;
 

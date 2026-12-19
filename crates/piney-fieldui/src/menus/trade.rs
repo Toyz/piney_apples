@@ -7,7 +7,7 @@
 //! steps and the trade's worth (`ccGetItemTradeRate`) are in
 //! docs/engine/field-ui.md (Trade).
 
-use piney_battle::item as bitem;
+use piney_battle::rules::item as bitem;
 use piney_data::save::by_id;
 use piney_desktop::eef::{add, from_int, sub};
 

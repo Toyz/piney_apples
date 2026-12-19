@@ -403,7 +403,7 @@ fn the_spring_of_myst_takes_an_item() {
         }
         let c = a.world().combat();
         c.ctrl
-            .list(piney_battle::entry::Kind::Gimmick)
+            .list(piney_battle::enemy::entry::Kind::Gimmick)
             .into_iter()
             .find(|&g| c.ctrl.entry_obj(g).is_some_and(|o| o.gim_id == 20))
     };
@@ -491,7 +491,7 @@ fn the_spring_of_myst_takes_an_item() {
     }
     let save = &a.world().state().save;
     let code = words[0] * 1_000_000 + words[1] * 1000 + words[2];
-    assert!(piney_battle::entry::check_fountain(save, 0, code), "SetFountain(area's code)");
+    assert!(piney_battle::enemy::entry::check_fountain(save, 0, code), "SetFountain(area's code)");
     assert_eq!(save.i16(0x7470), 1, "fountainCount[0]");
     // bgnum 2 by night: a weapon one row on (Looks like it changed
     // into): feTbl[0]'s third, id 2.
@@ -564,7 +564,7 @@ fn many_dungeons_walk() {
             let sc = w.scene();
             rooms.insert((sc.floor, sc.block));
             let c = w.combat();
-            for i in c.ctrl.list(piney_battle::entry::Kind::Enemy) {
+            for i in c.ctrl.list(piney_battle::enemy::entry::Kind::Enemy) {
                 if let Some(e) = c.foes.get(i).and_then(|f| f.as_ref()) {
                     met.entry(e.ene_id).or_default().insert(e.act_num);
                 }
@@ -601,5 +601,5 @@ fn members_stand_in_a_dungeon() {
         }
     }
     assert!(!seen.is_empty(), "the members were built");
-    assert!(!seen.contains(&piney_battle::fellow::act::TRANSFER_IN), "no transfer in: {seen:?}");
+    assert!(!seen.contains(&piney_battle::party::fellow::act::TRANSFER_IN), "no transfer in: {seen:?}");
 }

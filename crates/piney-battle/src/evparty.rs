@@ -7,17 +7,17 @@
 //! cases, who `pc` names ([`Roster`]) and the goals are in
 //! docs/engine/battle.md ("The events' battle instructions").
 
-use crate::affect::{self, AffectCtx};
 use crate::chara::spc_flag;
-use crate::enemy_ai::Enemy;
-use crate::entry::{self, Cx, EntryCtrl, EvPos, Kind, Out};
+use crate::enemy::ai::Enemy;
+use crate::enemy::entry::{self, Cx, EntryCtrl, EvPos, Kind, Out};
 use crate::event::Events;
-use crate::exp::Party;
 use crate::geom::{self, F, ONE, V4};
 use crate::marker::{At, Markers, Slot};
 use crate::param::cond;
-use crate::party_ai::Crew;
+use crate::party::ai::Crew;
 use crate::rand::Rng;
+use crate::rules::affect::{self, AffectCtx};
+use crate::rules::exp::Party;
 use crate::scene::Scene;
 use crate::tables::Tables;
 use crate::world::World;
@@ -743,7 +743,7 @@ pub enum SkillStep {
 }
 
 /// `player_skill`'s step: `skill_check` is `ccSkillCheck(plw)` (gcmn
-/// 0x005723e0, [`crate::flow::Skills::check`]), `push` the pad's pushed
+/// 0x005723e0, [`crate::rules::flow::Skills::check`]), `push` the pad's pushed
 /// buttons (`ccSys.pad[0].push`, +0x2d0) and `assign_ok` the save's
 /// confirm button (`saveData.assignPADok`, +0x840e, sign extended into the
 /// mask).

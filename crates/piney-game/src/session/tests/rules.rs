@@ -8,7 +8,7 @@
 use std::path::Path;
 use std::sync::Once;
 
-use piney_battle::entry::Kind;
+use piney_battle::enemy::entry::Kind;
 use piney_data::save::{MAIL_SLOTS, SaveData, offset};
 use piney_data::volume::Volume;
 use piney_rules::bundled::{dungeons_remember, old_worlds};

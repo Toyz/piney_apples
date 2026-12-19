@@ -10,46 +10,21 @@
 #![deny(clippy::print_stdout)]
 #![forbid(unsafe_code)]
 
-pub mod affect;
-pub mod ai_move;
-pub mod blocks;
 pub mod boss;
-pub mod breath;
 pub mod camera;
 pub mod chara;
-pub mod damage;
-pub mod drain;
-pub mod enemy_ai;
-pub mod enemy_motion;
-pub mod entry;
+pub mod enemy;
 pub mod event;
 pub mod evparty;
-pub mod exp;
-pub mod fellow;
-pub mod flow;
-pub mod follow;
-pub mod frame;
 pub mod geom;
-pub mod gimetc;
 pub mod gimmick;
-pub mod item;
-pub mod kite;
 pub mod marker;
-pub mod navi;
 pub mod param;
-pub mod party_ai;
-pub mod party_chat;
-pub mod party_motion;
-pub mod prim;
-pub mod races;
+pub mod party;
 pub mod rand;
-pub mod restock;
-pub mod ride;
+pub mod rules;
 pub mod scene;
-pub mod skill;
-pub mod spring;
 pub mod tables;
-pub mod weapon;
 pub mod world;
 
 pub use chara::{Body, Char, Env, Foe};

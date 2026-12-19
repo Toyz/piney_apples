@@ -5,7 +5,7 @@
 //! and for `cam_look_marker` (0x001aaec0), whose rules differ where the
 //! game's code does.
 
-use crate::entry::EvPos;
+use crate::enemy::entry::EvPos;
 use crate::geom::{self, ONE, V4, VF0};
 
 /// What a marker is read against.

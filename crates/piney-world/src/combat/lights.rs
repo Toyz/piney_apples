@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use piney_battle::prim::OmniLight;
+use piney_battle::gimmick::prim::OmniLight;
 
 use crate::ee::{F, V4};
 

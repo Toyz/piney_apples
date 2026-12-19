@@ -26,8 +26,8 @@ use super::{
 };
 use crate::geom::get_dirc;
 use crate::geom::{self, V4};
-use crate::item;
 use crate::param::cond;
+use crate::rules::item;
 
 type F = u32;
 
@@ -264,7 +264,7 @@ pub fn new(cx: &mut Cx, kite_pos: V4, kite_dirc: V4, center: V4) -> Boss {
     cx.scene.chars[me].pos = pos;
     b.dirc = kite_dirc;
     b.change_action(cx, act::NEUTRAL, 0, true);
-    crate::fellow::entry_cmnd(cx.scene, me);
+    crate::party::fellow::entry_cmnd(cx.scene, me);
     // InitCenterPos; InitStageEffect; InitBossCamera(250, 1500), its
     // MaxRenge 600; the blur on under ccBoss03BlurParamCB.
     b.center_pos = [center[0], center[1], center[2], ONE];
@@ -1290,7 +1290,7 @@ fn on_dead(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
         0 => {
             b.move_spd = 0;
             b.move_vector = VF0;
-            crate::fellow::delete_cmnd(cx.scene, cx.me);
+            crate::party::fellow::delete_cmnd(cx.scene, cx.me);
             cx.out(Out::DeleteCmnd);
             x.eff_dead = Some(b.begin_dead_effect(cx, 0x44fa_0000, 0x44fa_0000));
             b.act_proccess += 1;

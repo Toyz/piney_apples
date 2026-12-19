@@ -133,7 +133,7 @@ pub trait Cast: Any {
     /// What the ride's slot (49) reads of the cast's tasks as they last
     /// left them: a town's Flag Race's handling and whether it is over
     /// (0x005ff760).
-    fn race_ride(&self) -> Option<(piney_battle::ride::RaceRide, bool)> {
+    fn race_ride(&self) -> Option<(piney_battle::party::ride::RaceRide, bool)> {
         None
     }
     /// Its draws as its tasks left them (the entry control's NPC list, 64,

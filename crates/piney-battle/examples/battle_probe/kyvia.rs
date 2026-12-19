@@ -7,18 +7,18 @@
 //! gomora P1, 2 a heal on the core). One JSON line: the state after the
 //! constructor, then each frame.
 
-use piney_battle::affect::{self, AffectCtx};
 use piney_battle::boss::kyvia::core::Core;
 use piney_battle::boss::kyvia::fourth::Places;
 use piney_battle::boss::kyvia::gomora::Gomora;
 use piney_battle::boss::kyvia::{Disc, Fight, Gen, GenOp, Held, Kyvia, Place, SlaveCore};
 use piney_battle::boss::{Boss, BossEnv, Cx, DiscView, EffKind, FadeView, Field, Follow, Fx, FxCall, Out, Picture};
 use piney_battle::chara::{AffectFunc, Env};
-use piney_battle::enemy_ai::{Genrand, IDENTITY, World};
+use piney_battle::enemy::ai::{Genrand, IDENTITY, World};
 use piney_battle::event::{Event, Events, Who};
-use piney_battle::exp::Party;
 use piney_battle::param::cond;
 use piney_battle::rand::Rand;
+use piney_battle::rules::affect::{self, AffectCtx};
+use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_battle::world::{CharHit, char_push};

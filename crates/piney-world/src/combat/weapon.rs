@@ -1,4 +1,4 @@
-//! The enemies' weapon trails and flashes ([`piney_battle::weapon`]): the
+//! The enemies' weapon trails and flashes ([`piney_battle::enemy::weapon`]): the
 //! controller a race's constructor makes, run from the race's `exclusive()`
 //! and handed its notes. They draw nothing random, so they run where the
 //! effects start the frame's shows (`Combat::fx_call`), on each enemy's body
@@ -9,13 +9,13 @@
 use std::collections::HashMap;
 
 use glam::Mat4;
-use piney_battle::blocks::{self, InfoRef};
-use piney_battle::enemy_ai::Frame;
-use piney_battle::enemy_motion::Call;
-use piney_battle::entry;
+use piney_battle::enemy::ai::Frame;
+use piney_battle::enemy::blocks::{self, InfoRef};
+use piney_battle::enemy::entry;
+use piney_battle::enemy::motion::Call;
+use piney_battle::enemy::weapon::{Pair, WeaponCtrl, WeaponOut, WeaponWorld};
 use piney_battle::geom::M4;
-use piney_battle::prim::{RadOut, RadWorld};
-use piney_battle::weapon::{Pair, WeaponCtrl, WeaponOut, WeaponWorld};
+use piney_battle::gimmick::prim::{RadOut, RadWorld};
 
 use super::Combat;
 use super::cast::Actor;
@@ -39,7 +39,7 @@ pub struct Weapons {
     pub last: HashMap<usize, M4>,
     /// The flashes' omni lights in the group, by (enemy, weapon), as their
     /// last `setLight` left them.
-    pub lights: std::collections::BTreeMap<(usize, usize), piney_battle::prim::OmniLight>,
+    pub lights: std::collections::BTreeMap<(usize, usize), piney_battle::gimmick::prim::OmniLight>,
     /// For tests: the trails' pairs and the flashes' frames drawn so far.
     pub pairs: u64,
     pub flashes: u64,

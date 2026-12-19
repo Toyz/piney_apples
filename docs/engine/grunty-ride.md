@@ -15,7 +15,7 @@ rides the Grunty (`ccPucciguso`, `source\pgrider.cpp`, gcmn
 0x00510880-0x005130ac) with the left stick until the cancel button sets
 him down with the party about him. Riding, the enemies go home and pay
 no heed, the party's AI keeps still, and the music is `BGM.BIN`'s first
-track. The port is `crates/piney-battle/src/ride.rs` (the object's
+track. The port is `crates/piney-battle/src/party/ride.rs` (the object's
 rules), `crates/piney-world/src/combat/ride.rs` (its frame on the field's
 tasks, its two clumps), `crates/piney-world/src/field/world/ride.rs` (the
 party asleep and awake, the flags) and `crates/piney-game/src/area/ride.rs`
@@ -45,7 +45,7 @@ it finds none ("There are no Grunties you can call ..."). With a
 kind `n` it calls `ccUseItemRequest(plw, plw, 0xf0031, n)` and shuts the
 menu when the call returns (after the ride).
 
-The use (`piney_battle::item`'s `grunty`) is: the player's `noDeathFlag`
+The use (`piney_battle::rules::item`'s `grunty`) is: the player's `noDeathFlag`
 set (kept), `CloseMenuDisp`, `panelStatus` 3, `ccWakeAllThread`, a frame,
 `StillOff`, 8 frames, the message closed at once; then, on the menu task,
 `while (checkPartyAnnihilation() || compulsionGameOver)` a frame of
@@ -328,7 +328,7 @@ for the Flag Race ([flag-race.md](flag-race.md)):
 - 0x00531090 asks whether the ride is up; 0x005310b0 puts it at a place
   and heading (the race's finish).
 
-The port: `piney_battle::ride`'s `Ride::later`, `main_later`,
+The port: `piney_battle::party::ride`'s `Ride::later`, `main_later`,
 `control_move_later` and `RaceRide`, and the one ride of every area,
 `piney_world::combat::ride` (`Riding`, its `frame` at `ccThPucciguso`'s
 slot after `ccThPlayer`, `exit_town`), started in a town by
@@ -396,7 +396,7 @@ bit 6 is the search on, bit 7 a line waiting in +0xe1 (0x51 bytes).
   found line (`ControlMove` answers 0); else the none line. Their run,
   search and lines are Mutation's (`sqrt.s` for `sqrtf`).
 
-The port: `seek` and `seek_move` in `piney_battle::ride`, with
+The port: `seek` and `seek_move` in `piney_battle::party::ride`, with
 `Ride::seek`, `Ride::chat`, `SeekTables` (`tables::combat`'s
 `ride_seek_*`, which piney-gen finds through the constructor and
 `ControlMove`), `Out::EntryCmnd` and `Out::Chat`. The field's
@@ -406,7 +406,7 @@ balloon over the ride (`CharId::Ride`, handle `3 << 24`, through `World::chat_po
 
 ## The port
 
-`piney_battle::ride` is the object and its functions: `Ride::new`,
+`piney_battle::party::ride` is the object and its functions: `Ride::new`,
 `main`, `control_move`, `pad_lever_power`, `anim_ctrl`, `check_note`,
 `paw_smoke`, `collision_test`, `map_loop_adjust_pos`, `camera_pos_calc`,
 `camera_pos_set`, `draw_pg`, `exit_place` (a member's place) and

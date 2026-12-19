@@ -1716,7 +1716,7 @@ ended-act table (0x006a50d0; acts 12 and 13 also zero actCnt), frameSpd
 running; transparency = cloak, then Draw.
 
 The port: Kite is the battle's character in every area
-(`piney_battle::kite`, built by `Combat::add_kite` at `ccSPC::Reboot`, run
+(`piney_battle::party::kite`, built by `Combat::add_kite` at `ccSPC::Reboot`, run
 at `ccThPlayer`'s slot, 49, by `Combat::frame_to_entry`); the members are
 the battle's characters too (see below).
 
@@ -1728,10 +1728,10 @@ The town's party members are the battle's characters, run by
 `Combat::add_member` (`ccFellow::Initialize` and Reboot's AI,
 `arrivalChatCnt` 150), and each frame `Combat::frame_to_entry` runs
 `ccThSpc`, `ccThAISystem`, Kite's `ccPlayer::Main` (49) and each member's
-`ccFellow::Main` (50; `piney_battle::fellow::Frame::main` with the
+`ccFellow::Main` (50; `piney_battle::party::fellow::Frame::main` with the
 `party_motion::Movement` runtime), whose `ccAI::Brains` takes a member out
 of manual control through `ccAI::ActInTown` (gcmn 0x0057f660,
-`piney_battle::ai_move`) and one under it through `ManualControl`. The
+`piney_battle::party::ai_move`) and one under it through `ManualControl`. The
 event instructions reach them as everywhere: `World::with_party` lends
 Kite and the members through the battle's records (`combat::spc::SpcRec`),
 written back after.

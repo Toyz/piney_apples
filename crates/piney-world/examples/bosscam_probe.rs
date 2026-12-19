@@ -11,7 +11,7 @@ use std::io::BufRead;
 use std::sync::Arc;
 
 use piney_battle::boss::cam::{BossCam, off_boss_camera};
-use piney_battle::kite;
+use piney_battle::party::kite;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_world::camera::{Cam, CamPad, Camera};

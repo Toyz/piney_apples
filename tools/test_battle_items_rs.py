@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""crates/piney-battle's items (piney_battle::item) against the game's code in tools/eemu.py.
+"""crates/piney-battle's items (piney_battle::rules::item) against the game's code in tools/eemu.py.
 
 Each check builds a random case, runs the game's function natively in the
 interpreter over a scene of characters (tools/test_battle_rs.py's

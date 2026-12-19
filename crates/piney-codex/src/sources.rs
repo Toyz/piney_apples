@@ -31,7 +31,7 @@ impl Shop {
     }
 }
 
-/// An area's item list (`AreaItem`'s kinds, `piney_battle::exp::AreaList`),
+/// An area's item list (`AreaItem`'s kinds, `piney_battle::rules::exp::AreaList`),
 /// by server and the field's element or by server alone: a treasure box's
 /// (`ItemBoxMenu`; the trapped list for a trapped box or one in eight), a
 /// set-off trap box's (`TrapBoxMenu`), an item object's (`ItemObjMenu`), a
@@ -61,7 +61,7 @@ impl AreaList {
         }
     }
 
-    /// `AreaItem`'s `kind` for it (`piney_battle::exp::AreaList`).
+    /// `AreaItem`'s `kind` for it (`piney_battle::rules::exp::AreaList`).
     pub fn kind(self) -> i32 {
         self as i32
     }
@@ -200,7 +200,7 @@ impl Index {
     /// axes. A piece given back as itself (held at row 0) is no source.
     pub(crate) fn spring(&mut self, f: &FieldUi, open: &[Server]) {
         use crate::spring::{LAKES, Level, answer};
-        use piney_battle::spring::Answer;
+        use piney_battle::rules::spring::Answer;
         for (cat, ladder) in f.fe_tbl.iter().enumerate() {
             let most = open
                 .iter()
@@ -256,7 +256,7 @@ impl Index {
             let (rows, seen): (Vec<usize>, Seen) = match f.foe {
                 crate::story::Foe::Enemy(row) => (vec![usize::from(row)], Seen::Event { event: f.event, spot: f.spot }),
                 crate::story::Foe::Boss(code) => {
-                    let rows = piney_battle::boss::fight_rows(code).into_iter().map(|r| bosses + r).collect();
+                    let rows = piney_battle::boss::fight_rows(code).iter().map(|&r| bosses + r).collect();
                     (rows, Seen::Boss { event: f.event, spot: f.spot })
                 }
             };
@@ -303,7 +303,7 @@ impl Index {
                 self.saw(id, Seen::Story { code: s.code, places });
             }
         }
-        let lists = piney_battle::entry::EnemyLists::of(v);
+        let lists = piney_battle::enemy::entry::EnemyLists::of(v);
         for &server in open {
             for (ty, element) in crate::Element::ALL.into_iter().enumerate() {
                 let rows = lists.rows(server as i32, ty as i32).unwrap_or_default();
@@ -349,7 +349,7 @@ impl Index {
 
     /// `BuyMenu`'s stock: by `game.server`, each town's own (`@1489`).
     fn shops(&mut self, volume: Volume, f: &FieldUi) {
-        let end = piney_battle::item::stock_end(volume);
+        let end = piney_battle::rules::item::stock_end(volume);
         for (shop, lists) in [(Shop::Item, f.item_shop), (Shop::Weapon, f.equip_shop), (Shop::Magic, f.magic_shop)] {
             for (town, stock) in Town::ALL.into_iter().zip(lists) {
                 for &code in stock.iter().take_while(|&&c| !end(c)) {
@@ -390,12 +390,12 @@ impl Index {
         }
     }
 
-    /// The wanted gifts (`piney_battle::item::gift_wanted`): Infection's
+    /// The wanted gifts (`piney_battle::rules::item::gift_wanted`): Infection's
     /// one written in its code; from Mutation on `gift_wants`' entries,
     /// but a row of blank entries (members 18-20 on Mutation and Outbreak)
     /// is [`blank_gift_row`]'s, worded on the member.
     fn gifts(&mut self, volume: Volume, f: &FieldUi) {
-        use piney_battle::item::{GiftRule, INF_GIFT_WANTED};
+        use piney_battle::rules::item::{GiftRule, INF_GIFT_WANTED};
         match GiftRule::of(volume) {
             GiftRule::Price => {
                 let (sid, cat, id) = INF_GIFT_WANTED;
@@ -422,7 +422,7 @@ impl Index {
         }
         // Only those with a Trade to choose (`trades::place`).
         for id in npc_ids().filter(|&id| pcs.contains_key(&id) && crate::trades::place(volume, id).is_some()) {
-            let row = usize::try_from(piney_battle::item::npc_trade_row(volume, i32::from(id))).ok();
+            let row = usize::try_from(piney_battle::rules::item::npc_trade_row(volume, i32::from(id))).ok();
             for t in row.and_then(|r| n.npc_trade.get(r)).into_iter().flat_map(|l| l.iter()) {
                 self.source(held(&t.lst), Source::Trade { trader: Trader::Pc(id) });
             }

@@ -1,4 +1,4 @@
-//! `battle_probe` requests for Kite's code (`piney_battle::kite`), as
+//! `battle_probe` requests for Kite's code (`piney_battle::party::kite`), as
 //! `tools/test_battle_kite_rs.py` sends them: `kite FN FRAMES NARGS ARGS...
 //! WORLD KITE SCRIPT NPOKES POKES...` and `kite frames BOUNDS[4] PLAYER[4]
 //! POINT[4]`. `WORLD` is the party AI harness's world, `KITE` Kite's
@@ -13,14 +13,14 @@ use std::sync::OnceLock;
 
 use piney_battle::chara::{Char, Env};
 use piney_battle::event::{Event, Who};
-use piney_battle::exp::Party;
-use piney_battle::fellow::MotionTables;
 use piney_battle::geom::V4;
-use piney_battle::kite::{self, Cx, Host, Input, KiteTables, KiteWorld, MapBounds, Out, Pad, Player};
-use piney_battle::navi::{Navi, NaviWorld};
-use piney_battle::party_ai::*;
-use piney_battle::party_motion::Keep;
+use piney_battle::party::ai::*;
+use piney_battle::party::fellow::MotionTables;
+use piney_battle::party::kite::{self, Cx, Host, Input, KiteTables, KiteWorld, MapBounds, Out, Pad, Player};
+use piney_battle::party::motion::Keep;
+use piney_battle::party::navi::{Navi, NaviWorld};
 use piney_battle::rand::{Rand, Rng};
+use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit, Note, World};

@@ -23,11 +23,11 @@ use super::{
     AfterImageParams, Anm, BaseActs, Boss, BossBase, Cx, EffKind, Fx as BossFx, Out, PassMode, Patterns, Tbl, VF0,
     base_exec_pattern_index, word,
 };
-use crate::enemy_ai::rand_f;
+use crate::enemy::ai::rand_f;
 use crate::geom::get_dirc;
 use crate::geom::{self, V4};
-use crate::item;
 use crate::param::cond;
+use crate::rules::item;
 
 type F = u32;
 
@@ -248,7 +248,7 @@ pub fn new(cx: &mut Cx, kite_pos: V4, kite_dirc: V4, center: V4) -> Boss {
     cx.scene.chars[me].pos = pos;
     b.dirc = kite_dirc;
     b.change_action(cx, act::NEUTRAL, 0, true);
-    crate::fellow::entry_cmnd(cx.scene, me);
+    crate::party::fellow::entry_cmnd(cx.scene, me);
     // InitCenterPos, InitAfterImage(anm, 32), InitBossEffect(32),
     // InitStageEffect, InitBossCamera(250, 1000).
     b.center_pos = [center[0], center[1], center[2], ONE];
@@ -287,10 +287,10 @@ fn set_pattern_mode(b: &mut BossBase, x: &mut Macha, cx: &mut Cx, m: i32) {
 /// The light ball's light (`OnThinkLightBall` step 0): `ccLight(4, 1)` at
 /// `pos`, white (`ccSetColor(0x00ffffff, 1.0)`), intensity 1, full to 0
 /// and gone at 500 (`farDownEnd2` 250000).
-fn ball_light(pos: V4) -> crate::prim::OmniLight {
+fn ball_light(pos: V4) -> crate::gimmick::prim::OmniLight {
     let mut matrix = geom::UNIT;
     matrix[3] = pos;
-    crate::prim::OmniLight {
+    crate::gimmick::prim::OmniLight {
         matrix,
         mat_calc: false,
         rgb: 0x00ff_ffff,
@@ -1146,7 +1146,7 @@ fn on_eye_laser(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
 fn on_dead(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
     match b.act_proccess {
         0 => {
-            crate::fellow::delete_cmnd(cx.scene, cx.me);
+            crate::party::fellow::delete_cmnd(cx.scene, cx.me);
             cx.out(Out::DeleteCmnd);
             x.eff_dead = Some(b.begin_dead_effect(cx, 0x44fa_0000, 0x44fa_0000));
             b.act_proccess += 1;
@@ -1305,7 +1305,7 @@ fn affect(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
     if h <= 0 {
         h = 0;
         cx.out(Out::ClearSpcCondition);
-        crate::affect::clear_conditions(&mut cx.scene.chars[me]);
+        crate::rules::affect::clear_conditions(&mut cx.scene.chars[me]);
         b.move_spd = 0;
         b.move_vector = VF0;
         b.change_action(cx, act::DEAD, 2, true);

@@ -11,15 +11,15 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use piney_battle::affect::{self, AffectCtx};
 use piney_battle::boss::corbenik::second::{self, Second};
 use piney_battle::boss::corbenik::{self, Pic};
 use piney_battle::boss::{Boss, BossEnv, Cx, Effects, FxCall, Out};
 use piney_battle::chara::{AffectFunc, Env};
-use piney_battle::enemy_ai::{Genrand, IDENTITY, World};
+use piney_battle::enemy::ai::{Genrand, IDENTITY, World};
 use piney_battle::event::Events;
-use piney_battle::exp::Party;
 use piney_battle::rand::Rand;
+use piney_battle::rules::affect::{self, AffectCtx};
+use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 

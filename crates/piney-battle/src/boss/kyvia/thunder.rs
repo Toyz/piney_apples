@@ -9,7 +9,7 @@ use piney_data::field::ee;
 
 use super::{Fight, Kyvia, Tree, as_me, core_fade_check, core_state, core_state_is, dp, fabs, fp};
 use crate::boss::{BossBase, Cx, EffKind, Out, VF0};
-use crate::enemy_ai::rand_f;
+use crate::enemy::ai::rand_f;
 use crate::geom::{self, M4, V4};
 use crate::rand::Rng;
 

@@ -5,7 +5,7 @@
 
 #![allow(dead_code)]
 
-use piney_battle::kite::Out;
+use piney_battle::party::kite::Out;
 use piney_data::rand::Gens;
 use piney_data::save::{SaveData, offset};
 use piney_world::Rand;
@@ -37,7 +37,7 @@ pub struct KiteRun {
     /// The boss blur callbacks' statics (main's memory: power-on's).
     pub blur: piney_battle::boss::blur::Statics,
     /// `ccThSpc`'s globals (main's memory: power-on's).
-    pub spc: piney_battle::frame::SpcThread,
+    pub spc: piney_battle::party::frame::SpcThread,
     /// The game's generators (main's memory).
     pub gens: Gens,
     pub save: SaveData,

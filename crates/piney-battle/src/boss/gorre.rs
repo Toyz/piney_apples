@@ -27,7 +27,7 @@ use crate::boss::{Part, Parts};
 use crate::event::{Event, Who};
 use crate::geom::get_dirc;
 use crate::geom::{self, V4};
-use crate::item;
+use crate::rules::item;
 
 type F = u32;
 
@@ -317,7 +317,7 @@ pub fn new(cx: &mut Cx, kite_pos: V4, kite_dirc: V4, center: V4) -> Boss {
         let row = BROTHER_ROW[k];
         let bm = super::kyvia::new_char(cx, row);
         super::kyvia::set_base_param(cx, bm, row);
-        crate::fellow::entry_cmnd(cx.scene, bm);
+        crate::party::fellow::entry_cmnd(cx.scene, bm);
         let sign = if k == 0 { BROTHER_OFFSET } else { BROTHER_OFFSET ^ 0x8000_0000 };
         let part = brother::new(cx, bm, me, [sign, 0, 0, ONE], kite_dirc, k as i32);
         part.put(cx);
@@ -804,7 +804,7 @@ fn on_wander(b: &mut BossBase, x: &mut G<'_>, cx: &mut Cx) {
     let me = cx.me;
     match b.act_proccess {
         0 => {
-            b.act_dirc[2] = crate::enemy_ai::rand_f(cx.cc, PI);
+            b.act_dirc[2] = crate::enemy::ai::rand_f(cx.cc, PI);
             b.act_proccess += 1;
         }
         1 => {

@@ -961,8 +961,8 @@ fn event_61_the_statue_holds_block_11() {
             unreachable!()
         }
         let c = a.world().combat();
-        c.ctrl.list(piney_battle::entry::Kind::Gimmick).into_iter().find(|&i| {
-            matches!(c.ctrl.objs.get(i), Some(piney_battle::entry::Obj::Gimmick(o))
+        c.ctrl.list(piney_battle::enemy::entry::Kind::Gimmick).into_iter().find(|&i| {
+            matches!(c.ctrl.objs.get(i), Some(piney_battle::enemy::entry::Obj::Gimmick(o))
                 if matches!(o.class, piney_battle::gimmick::Class::Idol(_)) && o.obj_flag)
         })
     };
@@ -1001,7 +1001,7 @@ fn event_61_the_statue_holds_block_11() {
         windows_61(&s, &mut lines);
         if let Stage::Area(a) = &s.stage
             && !a.in_town()
-            && let Some(piney_battle::entry::Obj::Gimmick(o)) = a.world().combat().ctrl.objs.get(statue)
+            && let Some(piney_battle::enemy::entry::Obj::Gimmick(o)) = a.world().combat().ctrl.objs.get(statue)
         {
             opened |= o.cmnd_flag;
         }
@@ -1075,8 +1075,8 @@ fn the_tutorial_statue_s_glow_ends() {
             return None;
         }
         let c = a.world().combat();
-        c.ctrl.list(piney_battle::entry::Kind::Gimmick).into_iter().find_map(|i| match c.ctrl.objs.get(i) {
-            Some(piney_battle::entry::Obj::Gimmick(o)) => match &o.class {
+        c.ctrl.list(piney_battle::enemy::entry::Kind::Gimmick).into_iter().find_map(|i| match c.ctrl.objs.get(i) {
+            Some(piney_battle::enemy::entry::Obj::Gimmick(o)) => match &o.class {
                 piney_battle::gimmick::Class::Idol(d) => Some((i, o.act_num, d.effsw)),
                 _ => None,
             },

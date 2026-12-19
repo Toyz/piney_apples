@@ -298,10 +298,11 @@ impl Codex {
             Use::Gift { member } => vec![text(format!(
                 "{} wants it as a gift: worth {} to them{}",
                 self.member_name(*member),
-                piney_battle::item::GIFT_WANTED,
-                match piney_battle::item::GiftRule::of(self.volume) {
-                    piney_battle::item::GiftRule::Price => "",
-                    piney_battle::item::GiftRule::Weighed => " unless it is equipment they already carry or wear",
+                piney_battle::rules::item::GIFT_WANTED,
+                match piney_battle::rules::item::GiftRule::of(self.volume) {
+                    piney_battle::rules::item::GiftRule::Price => "",
+                    piney_battle::rules::item::GiftRule::Weighed =>
+                        " unless it is equipment they already carry or wear",
                 }
             ))],
             Use::Food(f) => vec![text(format!(
@@ -672,9 +673,9 @@ impl Codex {
     }
 
     /// A member's wanted gifts and what one does, as the volume's
-    /// `PresentMenu` weighs a gift (`piney_battle::item::GiftRule`).
+    /// `PresentMenu` weighs a gift (`piney_battle::rules::item::GiftRule`).
     fn gift_lines(&self, id: u16, wants: Vec<Piece>) -> Vec<Vec<Piece>> {
-        use piney_battle::item::{GIFT_WANTED, GiftRule};
+        use piney_battle::rules::item::{GIFT_WANTED, GiftRule};
         let f = piney_data::tables::fieldui::of(self.volume);
         let mut lines = Vec::new();
         if !wants.is_empty() {
@@ -703,7 +704,7 @@ impl Codex {
     }
 
     /// The protect gauge, its defences, how a hit fills it and what a
-    /// break does (`piney_battle::damage`'s `protect`, `calc_real`).
+    /// break does (`piney_battle::rules::damage`'s `protect`, `calc_real`).
     fn protect_lines(&self, e: &crate::enemies::Enemy) -> Vec<Vec<Piece>> {
         let Some(p) = e.protect else {
             return vec![vec![text("No protect gauge: it cannot be Protect Broken")]];
@@ -831,7 +832,7 @@ impl Codex {
     }
 
     /// The piece a town may add to a walking PC's list
-    /// (`piney_battle::restock::set_trade_item_town`), and each
+    /// (`piney_battle::rules::restock::set_trade_item_town`), and each
     /// category's ladder with the servers' last rows.
     pub fn random_offer_sections(&self) -> Vec<Section> {
         let rule = [
@@ -958,7 +959,7 @@ impl Codex {
 }
 
 /// The kind a trade rate row's rate `k` is for
-/// (`piney_battle::item::trade_rate_slot`'s order).
+/// (`piney_battle::rules::item::trade_rate_slot`'s order).
 fn rate_kind(k: usize) -> Option<String> {
     Some(match k {
         0..=4 => Category::from_number(10 + k as i32)?.name().to_string(),

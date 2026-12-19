@@ -17,11 +17,11 @@ use crate::boss::systems::{BossSystem, Hook, Others, Systems};
 use crate::boss::{
     AfterImageParams, BaseActs, BossBase, Cx, EffKind, Out, Patterns, Tbl, VF0, base_exec_pattern_index,
 };
-use crate::enemy_ai::rand_f;
+use crate::enemy::ai::rand_f;
 use crate::geom::get_dirc;
 use crate::geom::{self, M4, V4};
-use crate::item;
 use crate::param::cond;
+use crate::rules::item;
 use crate::world::CharHit;
 
 type F = u32;
@@ -771,7 +771,7 @@ fn on_generate(b: &mut BossBase, x: &mut Killer, v: &KillerView, cx: &mut Cx) {
             b.draw_sw = 1;
             b.exit = 0;
             b.body_hit_sw = 1;
-            crate::fellow::entry_cmnd(cx.scene, me);
+            crate::party::fellow::entry_cmnd(cx.scene, me);
             cx.scene.chars[me].hp = cx.scene.chars[me].max_hp;
         }
         _ => {}
@@ -931,7 +931,7 @@ fn on_dead(mb: &mut BossBase, b: &mut BossBase, x: &mut Killer, cx: &mut Cx) {
             let key = KILLER_GEN_KEY + x.slave_id as u32;
             let d = super::eff::Drain::new(pos, key);
             x.boss_eff = Some(mb.make_fx(cx, EffKind::RootDrain, super::eff::Fx::Drain(Box::new(d)), pos, VF0));
-            crate::fellow::delete_cmnd(cx.scene, cx.me);
+            crate::party::fellow::delete_cmnd(cx.scene, cx.me);
             cx.out(Out::DeleteCmnd);
             b.act_proccess += 1;
         }
@@ -1012,7 +1012,7 @@ pub(crate) fn affect(b: &mut BossBase, cx: &mut Cx) {
         let pos = cx.pos();
         if h <= 0 {
             h = 0;
-            crate::affect::clear_conditions(&mut cx.scene.chars[me]);
+            crate::rules::affect::clear_conditions(&mut cx.scene.chars[me]);
             b.change_action(cx, killer_act::DEAD, 2, true);
             cx.out(Out::Se3dNote { se: 175, pos, note: 48 });
         } else {
@@ -1021,7 +1021,7 @@ pub(crate) fn affect(b: &mut BossBase, cx: &mut Cx) {
         cx.scene.chars[me].hp = h;
     }
     let ex = cx.scene.chars[me].foe_state().map_or(0, |f| f.row.exdefense);
-    let kind = crate::skill::check_type_of(cx.t, i32::from(p1));
+    let kind = crate::rules::skill::check_type_of(cx.t, i32::from(p1));
     match ex {
         1 if kind == 0 => cx.out(Pic::KillerShield { eye: me, magic: 0 }),
         2 if kind == 1 => cx.out(Pic::KillerShield { eye: me, magic: 1 }),

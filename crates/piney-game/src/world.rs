@@ -640,7 +640,7 @@ mod tests {
     /// host declines and the interpreter puts it in the save.
     #[test]
     fn item_add_for_a_companion_goes_through_the_menu() {
-        use piney_battle::item::get_item_num;
+        use piney_battle::rules::item::get_item_num;
         use piney_event::host::Host;
         let Some((mut mode, _, _, _)) = play_event_2() else { return };
         let job = mode.world().state().save.i16(offset::SPC_PARAM + offset::SPC_PARAM_SIZE * 2 + 0xd8);

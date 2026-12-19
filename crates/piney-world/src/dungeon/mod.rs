@@ -1652,7 +1652,7 @@ impl DungeonArea {
         let mut best = ee::from_int(12000);
         let mut pick = None;
         for p in found {
-            let dist = piney_battle::enemy_ai::get_dist_on(self.core.hits.volume, at, p);
+            let dist = piney_battle::enemy::ai::get_dist_on(self.core.hits.volume, at, p);
             if !ee::le(best, dist) {
                 best = dist;
                 pick = Some(p);
@@ -1704,7 +1704,7 @@ impl DungeonArea {
         }
         let volume = self.core.hits.volume;
         let dist: [F; 4] = std::array::from_fn(|k| {
-            places.get(k).map_or(FAR, |m| piney_battle::enemy_ai::get_dist_on(volume, target, m[3]))
+            places.get(k).map_or(FAR, |m| piney_battle::enemy::ai::get_dist_on(volume, target, m[3]))
         });
         let lt = |a: usize, b: usize| ee::f(dist[a]) < ee::f(dist[b]);
         let a = if lt(0, 1) { 0 } else { 1 };
@@ -2443,7 +2443,7 @@ impl DungeonArea {
     /// `DUNGEON::SetAllGim(room)` (gcmn 0x005bb340) over every room the dungeon
     /// built, in `MakeRoom`'s order: each dummy of the room's model that a search
     /// finds and its roll kept becomes a `gimPos` slot ([`gim_heading`]).
-    pub fn gim_slots(&mut self) -> Vec<piney_battle::entry::GimSlot> {
+    pub fn gim_slots(&mut self) -> Vec<piney_battle::enemy::entry::GimSlot> {
         let mut out = Vec::new();
         for (f, fl) in self.floors.iter().enumerate() {
             for &i in &fl.order {
@@ -2454,7 +2454,7 @@ impl DungeonArea {
                         continue;
                     }
                     let heading = gim_heading(GIM_KINDS[k], &w);
-                    out.push(piney_battle::entry::GimSlot {
+                    out.push(piney_battle::enemy::entry::GimSlot {
                         pos: gim_place(GIM_KINDS[k], &w),
                         dirc: [0, 0, heading, 0],
                         floor: f as i8,
@@ -2515,8 +2515,8 @@ impl DungeonArea {
     /// `timeSym` ([`crate::area::WorldMan::time_sym`]), `GetFieldAttrb()`
     /// and `GetFood()` (by the dungeon's type: 34-37 for types 0-7 in fours,
     /// 33 for the lakes, else 23).
-    pub fn dungeon_gims(&mut self, field_attr: i32, time_sym: bool) -> piney_battle::entry::DungeonGims {
-        use piney_battle::entry::{DungeonGims, EditGim, EditRoom};
+    pub fn dungeon_gims(&mut self, field_attr: i32, time_sym: bool) -> piney_battle::enemy::entry::DungeonGims {
+        use piney_battle::enemy::entry::{DungeonGims, EditGim, EditRoom};
         let slots = self.gim_slots();
         let food = self.def.food;
         let edit = self.edit.map(|e| {

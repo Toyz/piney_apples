@@ -1,4 +1,4 @@
-//! The enemies' fire breath ([`piney_battle::breath`]): the breaths a race's
+//! The enemies' fire breath ([`piney_battle::enemy::breath`]): the breaths a race's
 //! constructor makes, asked for a flame ([`Call::BreathSet`]) and run
 //! ([`Call::BreathCtrl`]) from the race's `exclusive()`. Like the weapon
 //! trails they run in `Combat::fx_call`, so the flames' bursts draw
@@ -8,11 +8,11 @@
 
 use std::collections::HashMap;
 
-use piney_battle::blocks::{self, InfoRef};
-use piney_battle::breath::{Breath, BreathOut, BreathWorld};
-use piney_battle::enemy_ai::Frame;
-use piney_battle::enemy_motion::Call;
-use piney_battle::entry;
+use piney_battle::enemy::ai::Frame;
+use piney_battle::enemy::blocks::{self, InfoRef};
+use piney_battle::enemy::breath::{Breath, BreathOut, BreathWorld};
+use piney_battle::enemy::entry;
+use piney_battle::enemy::motion::Call;
 use piney_battle::geom::{F, M4};
 
 use super::Combat;

@@ -4,7 +4,7 @@
 //! revival (Rip Maen, 180) or a party member's blow never reached
 //! `interruptThink`.
 
-use piney_battle::enemy_ai::act;
+use piney_battle::enemy::ai::act;
 use piney_battle::param::cond;
 
 use super::revive::{area, field_with_mia_and_elk, step};

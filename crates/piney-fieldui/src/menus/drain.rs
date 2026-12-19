@@ -1,7 +1,7 @@
 //! Data Drain (gcmn menu.cpp): `DataDrainMenu` (66, 0x00532ae0), the menu
 //! TargetMenu opens when Kite drains (`itemNum` +0x238 the skill: 2 Data
 //! Drain, 3 Drain Arc, 4 2128 Drain, 5 Drain Heart; the target
-//! `cmndTarget`). The rules are `piney_battle::drain`'s, which the runtime
+//! `cmndTarget`). The rules are `piney_battle::rules::drain`'s, which the runtime
 //! runs on its world ([`Request::DataDrain`], [`Request::DrainSideEffect`])
 //! and answers with [`crate::FieldUi::drain_drops`] and
 //! [`crate::FieldUi::drain_side_effect`]. `waitCount` is only zeroed at 0's
@@ -454,7 +454,7 @@ fn evolve(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     if x.texts.volume >= piney_data::volume::Volume::Out {
         x.req.push(Request::PauseFlag(false));
     }
-    let (stage, item) = piney_battle::drain::evolution(&mut x.save.save, x.texts.volume.number());
+    let (stage, item) = piney_battle::rules::drain::evolution(&mut x.save.save, x.texts.volume.number());
     if let Some(code) = item {
         x.save.save.add_item(0, (code >> 16) as i16, (code & 0xffff) as i16, 1);
         crate::items::got(code >> 16, code & 0xffff, 1, piney_events::Source::Drain);

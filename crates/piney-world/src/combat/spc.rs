@@ -6,7 +6,7 @@
 //! character's `bodyHit` ([`CharHit`]) under [`body_id`] in [`Hits::chars`].
 
 use piney_battle::chara::spc_flag;
-use piney_battle::party_ai::{Ai as BAi, Crew};
+use piney_battle::party::ai::{Ai as BAi, Crew};
 use piney_battle::scene::Scene;
 use piney_battle::world::CharHit;
 
@@ -282,9 +282,9 @@ impl SpcRec {
             ai_into(w, a);
         }
         match (self.listed, scene.listed(who)) {
-            (true, false) => piney_battle::fellow::entry_cmnd(scene, who),
+            (true, false) => piney_battle::party::fellow::entry_cmnd(scene, who),
             (false, true) => {
-                piney_battle::fellow::delete_cmnd(scene, who);
+                piney_battle::party::fellow::delete_cmnd(scene, who);
             }
             _ => {}
         }

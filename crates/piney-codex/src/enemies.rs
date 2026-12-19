@@ -5,13 +5,13 @@
 
 use piney_data::tables::types as gt;
 
-use piney_battle::enemy_ai;
+use piney_battle::enemy;
 
 use crate::items::{Effect, ItemId, Stat, effects};
 use crate::text::Text;
 use crate::{Element, elements};
 
-/// How likely a drained item is (`piney_battle::drain`'s pick): the roll
+/// How likely a drained item is (`piney_battle::rules::drain`'s pick): the roll
 /// is `rand() % 100` plus half the bracelet's infection (plus 60 for 2128
 /// Drain and Drain Heart); a drain of the one aimed at gives the first
 /// below 50, the second from 50, the third from 96.
@@ -35,7 +35,7 @@ impl Odds {
 }
 
 /// The protect gauge (`maxPP`, `pDefPP`, `mDefPP`), which a hit fills
-/// as damage is figured (`piney_battle::damage`'s `protect`): the attack
+/// as damage is figured (`piney_battle::rules::damage`'s `protect`): the attack
 /// squared over twice the defence of its kind, by the hit rate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Protect {
@@ -46,7 +46,7 @@ pub struct Protect {
 
 /// An Exdefense bit (`exdefense`): a kind of attack the foe takes no
 /// damage from while its defence against it is not lowered below the
-/// row's (`CalcBattleDamage`, `piney_battle::damage`).
+/// row's (`CalcBattleDamage`, `piney_battle::rules::damage`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Guard {
     Physical,
@@ -203,7 +203,7 @@ impl Enemy {
             [s.atc0.name, s.atc1.name, s.ski0.name, s.ski1.name].into_iter().map(Text::of).filter(|t| !t.is_empty());
         let middle_boss = p.base.kind == piney_battle::param::ty::MIDDLE_BOSS;
         let id = row as i32;
-        let becomes = enemy_ai::drain_id_of(race_num, if middle_boss { p.base.gold } else { -1 }, id);
+        let becomes = enemy::ai::drain_id_of(race_num, if middle_boss { p.base.gold } else { -1 }, id);
         Enemy {
             index: row as u16,
             row: row as u16,

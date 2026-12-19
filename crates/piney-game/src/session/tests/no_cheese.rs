@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
-use piney_battle::entry::{Kind, Obj};
+use piney_battle::enemy::entry::{Kind, Obj};
 use piney_rules::bundled::dungeons_remember::{ID, Memory};
 use piney_rules::hook::DungeonKey;
 use piney_world::area::{Scene, WorldMan, kind};
@@ -303,7 +303,7 @@ fn go_to(drive: &mut Drive, s: &mut Session, room: (i32, i32)) {
 
 /// An object of the lists on and at rest in this room, by its row and
 /// place: its scene index.
-fn object_here(s: &Session, kind: Kind, want: impl Fn(&piney_battle::entry::EntryObj) -> bool) -> Option<usize> {
+fn object_here(s: &Session, kind: Kind, want: impl Fn(&piney_battle::enemy::entry::EntryObj) -> bool) -> Option<usize> {
     let c = world(s).combat();
     c.ctrl.list(kind).into_iter().find(|&who| c.ctrl.entry_obj(who).is_some_and(|o| o.obj_flag && want(o)))
 }

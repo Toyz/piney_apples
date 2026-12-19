@@ -306,11 +306,11 @@ fn init(p: &mut Part<Leaf>, mb: &BossBase, hang: &[V4; LEAVES], cx: &mut Cx) {
 /// `PrepareExplode` (0x004a6620): off the lists, the burst readied.
 fn prepare_explode(p: &mut Part<Leaf>, cx: &mut Cx) {
     p.x.prepare_explode = 1;
-    crate::fellow::delete_cmnd(cx.scene, p.me);
+    crate::party::fellow::delete_cmnd(cx.scene, p.me);
     p.x.shock_scale = ONE;
     p.x.exp.init();
     marker_off(&mut p.x, p.me, cx);
-    crate::affect::clear_conditions(&mut cx.scene.chars[p.me]);
+    crate::rules::affect::clear_conditions(&mut cx.scene.chars[p.me]);
 }
 
 /// The marker's smoke stopped (`m_forbid` 1, its generators paused) once
@@ -421,7 +421,7 @@ fn on_exit(ls: &mut Leaves, k: usize, mb: &mut BossBase, mx: &mut Magus, cx: &mu
         let mme = ls.parts[k].x.master;
         as_me(cx, mme, |cx| super::on_exit_leaf(mb, mx, ls, cx));
     }
-    crate::fellow::delete_cmnd(cx.scene, ls.parts[k].me);
+    crate::party::fellow::delete_cmnd(cx.scene, ls.parts[k].me);
     ls.parts[k].x.prepare_explode = 0;
 }
 
@@ -450,7 +450,7 @@ fn on_drop(p: &mut Part<Leaf>, cx: &mut Cx) {
         p.x.marker_forbid = 0;
         marker_pause(me, false, cx);
     }
-    crate::fellow::entry_cmnd(cx.scene, me);
+    crate::party::fellow::entry_cmnd(cx.scene, me);
 }
 
 /// `OnThinkFire` (0x004a5db0): the burst over, the leaf goes; the last of
@@ -547,7 +547,7 @@ fn count_down(ls: &mut Leaves, k: usize, mb: &mut BossBase, mx: &mut Magus, cx: 
             mx.prepare_explode_all = 0;
         }
     }
-    crate::fellow::delete_cmnd(cx.scene, ls.parts[k].me);
+    crate::party::fellow::delete_cmnd(cx.scene, ls.parts[k].me);
 }
 
 /// `OnThinkDie` (0x004a57a0): off the lists, its death's sound, smoke and
@@ -559,9 +559,9 @@ fn on_die(ls: &mut Leaves, k: usize, mb: &mut BossBase, mx: &mut Magus, cx: &mut
         0 => {
             p.x.exit_alpha = ONE;
             p.b.base.act_proccess += 1;
-            crate::fellow::delete_cmnd(cx.scene, me);
+            crate::party::fellow::delete_cmnd(cx.scene, me);
             marker_off(&mut p.x, me, cx);
-            crate::affect::clear_conditions(&mut cx.scene.chars[me]);
+            crate::rules::affect::clear_conditions(&mut cx.scene.chars[me]);
             let dirc = p.b.base.dirc;
             dead_effect(mb, dirc, cx);
         }
@@ -636,7 +636,7 @@ pub(crate) fn affect(b: &mut BossBase, cx: &mut Cx) {
     let mut h = crate::boss::hit_hp(hp, p0, (b.cheat_hp != 0).then_some(10), mhp);
     if h <= 0 {
         h = 0;
-        crate::affect::clear_conditions(&mut cx.scene.chars[me]);
+        crate::rules::affect::clear_conditions(&mut cx.scene.chars[me]);
         leaf_change_action(b, cx, act::DIE, 2);
     } else if t == 1 {
         let n = if cx.env.count & 1 != 0 { 1 } else { 2 };

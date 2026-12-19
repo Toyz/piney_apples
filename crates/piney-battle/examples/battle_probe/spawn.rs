@@ -1,5 +1,5 @@
 //! `battle_probe` requests for the entry control, the magic circle and the
-//! race constructors (`piney_battle::entry`, `piney_battle::races`), as
+//! race constructors (`piney_battle::enemy::entry`, `piney_battle::enemy::races`), as
 //! `tools/test_battle_spawn_rs.py` sends them: `spawn SCENE OP ARGS` (a scene
 //! by [`read_scene`], then one operation, answered by [`scene_json`] with the
 //! world's calls and outputs), `fenemies` ([`enemies_request`]: frames of
@@ -10,24 +10,24 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use piney_battle::affect::AffectCtx;
-use piney_battle::blocks::InfoRef;
 use piney_battle::chara::{AffectFunc, Body, Char, enemy_flag, spc_flag};
-use piney_battle::enemy_ai::{self, Enemy, EntryParam, Frame, Genrand, SkillRef};
-use piney_battle::enemy_motion::{At, Call, MotionData, MotionWorld};
-use piney_battle::entry::{
+use piney_battle::enemy::ai::{self, Enemy, EntryParam, Frame, Genrand, SkillRef};
+use piney_battle::enemy::blocks::InfoRef;
+use piney_battle::enemy::entry::{
     self, Cx, DungeonGims, EditGim, EditRoom, EnemySeam, EntryCtrl, EntryGimmickSeam, EntryObj, EvPos, FieldMap, Game,
     GimSlot, Kind, Link, List, MagicCircle, McPart, Obj, Out, Register, Seam, SpawnTables, WorldMan,
 };
+use piney_battle::enemy::motion::{At, Call, MotionData, MotionWorld};
+use piney_battle::enemy::races::{self, Gold};
 use piney_battle::event::{Event, Who};
-use piney_battle::exp::Party;
 use piney_battle::geom::{self, F, M4, V4};
-use piney_battle::gimetc::Etc;
+use piney_battle::gimmick::gimetc::Etc;
+use piney_battle::gimmick::prim::{OmniLight, PrimPart, PrimVert, RadOut, Radiate};
 use piney_battle::gimmick::{self, Class, Food, Idol};
 use piney_battle::param::{Base, Elm};
-use piney_battle::prim::{OmniLight, PrimPart, PrimVert, RadOut, Radiate};
-use piney_battle::races::{self, Gold};
 use piney_battle::rand::Rand;
+use piney_battle::rules::affect::AffectCtx;
+use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit, Note, World};
@@ -321,7 +321,7 @@ impl MotionWorld for ScriptWorld {
         let me = n(who);
         let line = match c {
             // ccSkillRequest(ch, 0, 0): the request it makes
-            Call::Rule(enemy_ai::Out::Rule(Event::CancelAttack(w))) => {
+            Call::Rule(ai::Out::Rule(Event::CancelAttack(w))) => {
                 let w = match w {
                     Who::Char(i) => n(i),
                     _ => me,
@@ -329,17 +329,17 @@ impl MotionWorld for ScriptWorld {
                 format!("[\"request\",{w},0,0,0]")
             }
             // it deletes an effect only when one is shown, which none is
-            Call::Rule(enemy_ai::Out::Rule(Event::ClearConditionEffect(_))) => return,
-            Call::Rule(enemy_ai::Out::Rule(ev)) => {
+            Call::Rule(ai::Out::Rule(Event::ClearConditionEffect(_))) => return,
+            Call::Rule(ai::Out::Rule(ev)) => {
                 let me_name = format!("c{who}");
                 let chars = (0..at.scene.chars.len()).map(|i| format!("c{i}")).collect();
                 let names = Names { me: &me_name, target: "c?", chars, ai: false };
                 let s = calls(&[ev], &names);
                 s[1..s.len() - 1].to_string()
             }
-            Call::Rule(enemy_ai::Out::Exp { level }) => format!("[\"ccExpDistributor\",{level}]"),
-            Call::Rule(enemy_ai::Out::SkillStart(r)) => format!("[\"effSkillStart\",{},{},0,0]", me, skill_code(r)),
-            Call::Rule(enemy_ai::Out::InBattleDist(d)) => {
+            Call::Rule(ai::Out::Exp { level }) => format!("[\"ccExpDistributor\",{level}]"),
+            Call::Rule(ai::Out::SkillStart(r)) => format!("[\"effSkillStart\",{},{},0,0]", me, skill_code(r)),
+            Call::Rule(ai::Out::InBattleDist(d)) => {
                 self.ibd = Some(d);
                 return;
             }
@@ -491,7 +491,7 @@ fn read_obj_common(t: &mut Toks) -> EntryObj {
 /// actCnt param[4] light(matrix[16] matCalc rgb intensity far[3]) then
 /// each part's `col0 col1` and four points' `color pos[4]`.
 fn read_rad(t: &mut Toks, user: usize) -> Radiate {
-    let mut r = Radiate::new(piney_battle::prim::BOX_RAD_INFO, Some(user));
+    let mut r = Radiate::new(piney_battle::gimmick::prim::BOX_RAD_INFO, Some(user));
     let f = t.int();
     r.rad_flag = f & 1 != 0;
     r.lgt_flag = f & 2 != 0;
@@ -533,8 +533,8 @@ fn read_rad(t: &mut Toks, user: usize) -> Radiate {
     };
     // The info the game's constructor gave: a radiator's 32 rays, else a
     // box's or idol's 16.
-    if r.pnum == piney_battle::prim::GIM_RAD_INFO.pnum {
-        r.info = piney_battle::prim::GIM_RAD_INFO;
+    if r.pnum == piney_battle::gimmick::prim::GIM_RAD_INFO.pnum {
+        r.info = piney_battle::gimmick::prim::GIM_RAD_INFO;
     }
     r.parts = (0..r.pnum)
         .map(|_| {
@@ -1188,7 +1188,7 @@ fn scene_json(s: &Setup, out: &[Out], full: bool) -> String {
         .map(|a| i64::from(s.save.i16(a)))
         .to_vec();
     save.extend((0..100).map(|k| i64::from(s.save.i32(entry::SAVE_FOUNTAIN + 4 * k))));
-    save.push(i64::from(s.save.i16(piney_battle::gimetc::SAVE_FOUNTAIN_COUNT)));
+    save.push(i64::from(s.save.i16(piney_battle::gimmick::gimetc::SAVE_FOUNTAIN_COUNT)));
     let ev: Vec<i32> = (0..6)
         .map(|k| s.save.i32(entry::SAVE_EVENT_ENTRY + 24 * s.game.field.clamp(0, 160) as usize + 4 * k))
         .collect();
@@ -1616,9 +1616,9 @@ fn apply_event(s: &mut Setup, i: usize, kind: i64, a: i32, b: i32) {
 fn kill_json(save: &SaveData) -> String {
     let mut v = Vec::new();
     for r in 0..313usize {
-        let n = save.u8(enemy_ai::SAVE_ENEMY_KILL_COUNT + r);
+        let n = save.u8(ai::SAVE_ENEMY_KILL_COUNT + r);
         if n != 0 {
-            let a = enemy_ai::SAVE_ENEMY_KILL_AREA + 8 * r;
+            let a = ai::SAVE_ENEMY_KILL_AREA + 8 * r;
             v.push(list([
                 r as i64,
                 i64::from(n as i8),

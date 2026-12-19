@@ -657,10 +657,10 @@ player until one of these turns out wrong.
 - [[11]] what SetDungeonTypeFromField decides — answered by [[19]] (the dungeon type; 12,288 inputs checked) / docs/engine/dungeon.md
 - [[11]] the save flag behind area 71 — answered by [[220]] (eventFlag[217] bit 62, event 217 done; +0x5bc0)
 - [[12]] what the enemy table's type, Exdefense, entry.* and AI fields drive — answered by [[22]], [[67]], [[78]] / docs/engine/battle.md (type bits, Exdefense +0x64, entryEnemy); only type bits 0x100/0x200 remain (battle.md Unknown)
-- [[12]] how enemyList00..15 and enemyOfs pick rows — answered by [[13]], [[275]] / crates/piney-battle/src/entry.rs register_list (tools/test_battle_spawn_rs.py)
-- [[12]] skill and item effect fields — answered by [[22]], [[67]] / docs/engine/battle.md, crates/piney-battle/src/skill.rs, item.rs
+- [[12]] how enemyList00..15 and enemyOfs pick rows — answered by [[13]], [[275]] / crates/piney-battle/src/enemy/entry.rs register_list (tools/test_battle_spawn_rs.py)
+- [[12]] skill and item effect fields — answered by [[22]], [[67]] / docs/engine/battle.md, crates/piney-battle/src/rules/skill.rs, item.rs
 - [[12]] the msg pointer in the character and boss rows — answered by [[208]] (an address of its message table)
-- [[13]] the race/drain expansion for type-64 entries — answered by [[78]]: 0x40 rows are middle bosses, their base and drained forms registered (crates/piney-battle/src/entry.rs Register::register; tools/test_battle_spawn_rs.py); docs/engine/area-words.md still says "not modelled" (stale)
+- [[13]] the race/drain expansion for type-64 entries — answered by [[78]]: 0x40 rows are middle bosses, their base and drained forms registered (crates/piney-battle/src/enemy/entry.rs Register::register; tools/test_battle_spawn_rs.py); docs/engine/area-words.md still says "not modelled" (stale)
 - [[13]] what ccGame.field holds — answered by [[84]] / docs/engine/evarea.md (the story area number, eventAreaNumber; 0 for a generated area)
 - [[13]] how the three registered enemies become encounters (magic portals, circleOfs) — answered by [[78]], [[164]] / docs/engine/battle.md "Where the entries come from"
 - [[13]] how itemOfs picks treasure — answered by [[68]] / crates/piney-fieldui/src/menus/getitem.rs area_item (tools/test_battle_flow_rs.py per [[67]])
@@ -697,7 +697,7 @@ player until one of these turns out wrong.
 - [[22]] _ccSkillRequest's attribute-critical roll and area splash damage — answered by [[67]] (tools/test_battle_rs.py: ccSkillDamage single/area/point, _ccSkillRequest)
 - [[22]] the effects of sleep, paralysis, charm and confusion on behaviour — answered by [[67]], [[78]] / docs/engine/battle.md "Enemy AI", "Status effects"
 - [[22]] boss skills (_ccBossSkillDamage) — answered by [[109]] / docs/engine/boss.md
-- [[22]] item use — answered by [[67]], [[230]] / crates/piney-battle/src/item.rs (tools/test_battle_items_rs.py)
+- [[22]] item use — answered by [[67]], [[230]] / crates/piney-battle/src/rules/item.rs (tools/test_battle_items_rs.py)
 - [[22]] enemy AI beyond its structure — answered by [[67]], [[78]] (tools/test_battle_enemy_ai_rs.py)
 - [[22]] what noDeathFlag means — answered by docs/engine/battle.md (a member with it: HP and SP only rise), [[192]]
 - [[22]] whether plcol is the bracelet — answered by docs/engine/battle.md (data_drain sets it with Kite's skill 2)
@@ -1165,7 +1165,7 @@ no `## Unknown`; its "Not yet known or not ported" list is cited above.)
 
 - docs/content/game-data.md: the meaning of the enemy type, Exdefense, AI and entry fields — answered (stale; docs/engine/battle.md ([[22]], [[67]], [[78]]); duplicates [[12]])
 - docs/content/game-data.md: skill and item effect encodings — answered (stale; docs/engine/battle.md ([[22]], [[67]]))
-- docs/content/game-data.md: how areas choose enemies (enemyList00..15, enemyOfs) — answered (stale; [[13]], [[275]], crates/piney-battle/src/entry.rs register_list)
+- docs/content/game-data.md: how areas choose enemies (enemyList00..15, enemyOfs) — answered (stale; [[13]], [[275]], crates/piney-battle/src/enemy/entry.rs register_list)
 - docs/content/game-data.md: the msg field's target — answered (stale; [[208]], [[214]] (its message table's address))
 
 ### docs/disc/volumes.md
@@ -1180,7 +1180,7 @@ no `## Unknown`; its "Not yet known or not ported" list is cited above.)
 ### docs/engine/area-words.md
 
 - docs/engine/area-words.md: what the values of fieldType, weather, ground, object, circleOfs produce — research (duplicates [[11]])
-- docs/engine/area-words.md: how itemOfs selects items, and the type-64 enemy expansion — answered (stale; crates/piney-fieldui/src/menus/getitem.rs area_item ([[68]]), crates/piney-battle/src/entry.rs Register::register ([[78]], tools/test_battle_spawn_rs.py))
+- docs/engine/area-words.md: how itemOfs selects items, and the type-64 enemy expansion — answered (stale; crates/piney-fieldui/src/menus/getitem.rs area_item ([[68]]), crates/piney-battle/src/enemy/entry.rs Register::register ([[78]], tools/test_battle_spawn_rs.py))
 - docs/engine/area-words.md: EVENTAREA_INFO.model beyond the music bank, .protect beyond protect[1] and the item pairs, .dungeonNum — research (duplicates [[11]], [[19]])
 - docs/engine/area-words.md: the port reads Infection's addresses only; the other volumes' tables by tools/areas.py alone — answered (stale; per-volume generated area tables ([[181]], [[220]]; tools/test_area_rs.py on PINEY_VOLUME))
 

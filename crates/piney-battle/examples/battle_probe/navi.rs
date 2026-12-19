@@ -1,5 +1,5 @@
 //! `battle_probe` requests for the party's navigation and the AI's own movers
-//! (`piney_battle::navi`, `piney_battle::ai_move`), as
+//! (`piney_battle::party::navi`, `piney_battle::party::ai_move`), as
 //! `tools/test_battle_navi_rs.py` sends them: `navi PATH NOPS (OP NARGS
 //! ARGS...)... WORLD`. The operations run in order on one world, each answered
 //! with its return and a snapshot of what the movers can change (with `PATH` 1
@@ -10,16 +10,16 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
 
-use piney_battle::ai_move::{self, Nav};
 use piney_battle::chara::Body;
-use piney_battle::exp::Party;
-use piney_battle::fellow::MotionTables;
-use piney_battle::follow::FollowState;
 use piney_battle::geom::V4;
-use piney_battle::navi::{Landmark, Navi, NaviWorld, PathMap, TownMap};
-use piney_battle::party_ai::*;
-use piney_battle::party_motion::{Keep, Movement};
+use piney_battle::party::ai::*;
+use piney_battle::party::ai_move::{self, Nav};
+use piney_battle::party::fellow::MotionTables;
+use piney_battle::party::follow::FollowState;
+use piney_battle::party::motion::{Keep, Movement};
+use piney_battle::party::navi::{Landmark, Navi, NaviWorld, PathMap, TownMap};
 use piney_battle::rand::{Rand, Rng};
+use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit, Note, World};
@@ -254,8 +254,8 @@ fn motion_tables() -> &'static MotionTables {
 /// Row `i` of the line table at `at` (Infection's address), the volume's
 /// bytes in hex (`-` for a null entry or an empty line).
 fn town_text(at: u32, i: i32) -> String {
-    static TEXTS: std::sync::OnceLock<piney_battle::party_chat::ChatTexts> = std::sync::OnceLock::new();
-    let t = TEXTS.get_or_init(|| piney_battle::party_chat::ChatTexts::of(crate::probe_volume()));
+    static TEXTS: std::sync::OnceLock<piney_battle::party::chat::ChatTexts> = std::sync::OnceLock::new();
+    let t = TEXTS.get_or_init(|| piney_battle::party::chat::ChatTexts::of(crate::probe_volume()));
     format!("\"{}\"", hex(t.line(at, i).unwrap_or_default().iter().copied()))
 }
 

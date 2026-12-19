@@ -2,14 +2,14 @@
 //! every clip 60 frames long.
 
 use super::*;
-use crate::affect::AffectCtx;
 use crate::boss::BossEnv;
 use crate::chara::{AffectFunc, Char, Env};
-use crate::enemy_ai::{Genrand, IDENTITY, World};
+use crate::enemy::ai::{Genrand, IDENTITY, World};
 use crate::event::Events;
-use crate::exp::Party;
 use crate::param::{Base, SpcParam};
 use crate::rand::Rand;
+use crate::rules::affect::AffectCtx;
+use crate::rules::exp::Party;
 use crate::scene::Scene;
 use crate::tables::Tables;
 use piney_data::volume::Volume;
@@ -107,7 +107,7 @@ impl Fight {
             AffectCtx { party: &self.party, menu: true, skill_check: &check, boss: Some(&benv), volume: Volume::Out };
         let mut ev = Events::new();
         let kite = self.party.members[0];
-        crate::affect::entry_affect(
+        crate::rules::affect::entry_affect(
             &self.t,
             &mut self.scene,
             &actx,

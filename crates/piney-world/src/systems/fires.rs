@@ -41,7 +41,7 @@ impl MapSystem for Fires {
             let env = Env::of(cx.core, cx.view);
             for fire in &mut self.places {
                 *fire = env.p2w(env.w2p(*fire));
-                let d = piney_battle::enemy_ai::get_dist_on(env.volume, env.eye, *fire);
+                let d = piney_battle::enemy::ai::get_dist_on(env.volume, env.eye, *fire);
                 if !ee::lt(d, 0x45cb_2000) || env.odd {
                     continue;
                 }

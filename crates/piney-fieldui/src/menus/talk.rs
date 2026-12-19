@@ -7,7 +7,7 @@
 //! list when `Check(1)` answers. The steps are in docs/engine/field-ui.md
 //! (Talk, SpcMenu, Gift).
 
-use piney_battle::item as bitem;
+use piney_battle::rules::item as bitem;
 use piney_data::save::by_id;
 use piney_data::tables::fieldui;
 use piney_data::volume::Volume;

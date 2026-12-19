@@ -13,11 +13,11 @@ use std::sync::Arc;
 
 use glam::Mat4;
 use piney_battle::chara::{AffectState, Char as Fighter};
-use piney_battle::enemy_ai;
-use piney_battle::enemy_motion::{CLIP_SLOTS, Kind};
+use piney_battle::enemy;
+use piney_battle::enemy::motion::{CLIP_SLOTS, Kind};
+use piney_battle::enemy::races::boss_anm_name;
 use piney_battle::geom::M4;
 use piney_battle::param::cond;
-use piney_battle::races::boss_anm_name;
 use piney_battle::tables::Tables;
 use piney_data::archive::Archive;
 use piney_data::tables::types::GimmickTable;
@@ -342,7 +342,7 @@ impl EnemyLook {
             .ok()
             .and_then(|i| t.enemies.get(i))
             .ok_or(Error::NotFound(format!("enemyTbl row {ene_id}")))?;
-        let base = enemy_ai::middle_boss(t, ene_id);
+        let base = enemy::ai::middle_boss(t, ene_id);
         let src = if base >= 0 { base } else { ene_id };
         let e = t.enemies.get(src as usize).ok_or(Error::NotFound(format!("enemyTbl row {src}")))?;
         let name = e.file.as_bytes().to_vec();

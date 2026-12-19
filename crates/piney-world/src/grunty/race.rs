@@ -10,7 +10,7 @@
 use piney_data::keyed::Keyed;
 
 use glam::Mat4;
-use piney_battle::ride::RaceRide;
+use piney_battle::party::ride::RaceRide;
 use piney_data::archive::Archive;
 use piney_data::save::SaveData;
 use piney_data::volume::Volume;

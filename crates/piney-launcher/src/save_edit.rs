@@ -9,8 +9,8 @@
 use std::sync::Arc;
 
 use piney_battle::chara::set_level_param;
-use piney_battle::item::{self, CategoryOrder};
 use piney_battle::param::SpcParam;
+use piney_battle::rules::item::{self, CategoryOrder};
 use piney_codex::Codex;
 use piney_codex::items::{Category, Kind};
 use piney_data::save::{self, Held, KEY_ITEMS, SaveData, Stock, by_id};

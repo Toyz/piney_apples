@@ -7,7 +7,7 @@
 //! party kept up (and the infection at 0), `PINEY_DEBUG_PILOT` the pilot's trace.
 
 use piney_battle::boss::defs;
-use piney_battle::enemy_ai::act as enemy_act;
+use piney_battle::enemy::ai::act as enemy_act;
 use piney_world::area::kind;
 use piney_world::world::CharId;
 
@@ -391,7 +391,7 @@ impl StoryPilot {
             let was = self.seen.map_or(0, |(_, l)| l);
             self.seen = Some((field, was.max(lv)));
         }
-        if !c.ctrl.list(piney_battle::entry::Kind::Circle).is_empty() {
+        if !c.ctrl.list(piney_battle::enemy::entry::Kind::Circle).is_empty() {
             self.had_portals = Some(area);
             if !self.ground.contains(&(field as i16)) {
                 self.ground.push(field as i16);
@@ -501,7 +501,7 @@ impl StoryPilot {
         let tried = &self.portals_tried.1;
         let Some(m) = c
             .ctrl
-            .list(piney_battle::entry::Kind::Circle)
+            .list(piney_battle::enemy::entry::Kind::Circle)
             .into_iter()
             .filter(|m| !tried.contains(m))
             .min_by(|&x, &y| dist(x).total_cmp(&dist(y)))
@@ -711,7 +711,7 @@ impl StoryPilot {
         if !self.unaided || self.cores_short.is_empty() {
             return false;
         }
-        let erosion = a.world().state().save.i16(piney_battle::exp::SAVE_EROSION);
+        let erosion = a.world().state().save.i16(piney_battle::rules::exp::SAVE_EROSION);
         let c = a.world().combat();
         erosion < 60
             && c.scene.chars[e].foe_state().is_some_and(|f| {
@@ -1054,7 +1054,7 @@ impl StoryPilot {
             let c = w.combat();
             let gims: Vec<_> = c
                 .ctrl
-                .list(piney_battle::entry::Kind::Gimmick)
+                .list(piney_battle::enemy::entry::Kind::Gimmick)
                 .into_iter()
                 .map(|i| {
                     let o = c.ctrl.entry_obj(i).map(|o| (o.obj_flag, o.cmnd_flag, o.gim_id));
@@ -1107,7 +1107,7 @@ impl StoryPilot {
             return None;
         }
         let p = w.kite().pos().map(f32::from_bits);
-        let i = c.ctrl.list(piney_battle::entry::Kind::Gimmick).into_iter().find(|&i| {
+        let i = c.ctrl.list(piney_battle::enemy::entry::Kind::Gimmick).into_iter().find(|&i| {
             // `gimmickTbl` rows 0 and 1, `ccGimBox`'s treasure boxes (the
             // breakables and the virus crystal are rows 2-14).
             c.ctrl.entry_obj(i).is_some_and(|o| {
@@ -1782,9 +1782,9 @@ impl StoryPilot {
             let Some(k) = chars.first().copied().flatten() else { return -1 };
             let mut tgt = c.scene.view(e).into_owned();
             let (mut none, env) = (|| 0, piney_battle::chara::Env::default());
-            let roll = piney_battle::damage::Roll::Quiet(100);
-            let one = piney_battle::damage::F_ONE;
-            piney_battle::damage::calc_battle_damage(
+            let roll = piney_battle::rules::damage::Roll::Quiet(100);
+            let one = piney_battle::rules::damage::F_ONE;
+            piney_battle::rules::damage::calc_battle_damage(
                 t,
                 k,
                 &mut tgt,
@@ -3493,9 +3493,9 @@ fn kite_hit(c: &piney_world::combat::Combat, e: usize, sid: i32, roll: i32) -> i
     let (Some(&(_, k)), Some(sk)) = (c.members.first(), c.data.t.skill(sid)) else { return -1 };
     let mut tgt = c.scene.view(e).into_owned();
     let (mut none, env) = (|| 0, piney_battle::chara::Env::default());
-    let roll = piney_battle::damage::Roll::Quiet(roll);
-    let (t, one) = (&c.data.t, piney_battle::damage::F_ONE);
-    piney_battle::damage::calc_battle_damage(
+    let roll = piney_battle::rules::damage::Roll::Quiet(roll);
+    let (t, one) = (&c.data.t, piney_battle::rules::damage::F_ONE);
+    piney_battle::rules::damage::calc_battle_damage(
         t,
         &c.scene.chars[k],
         &mut tgt,
@@ -3607,10 +3607,10 @@ fn cores_short(w: &crate::area::AreaMode) -> (Cores, Cores) {
 }
 
 /// `ccRegisterDifficultyEnemy`'s list type and rank in story field `n`'s
-/// field (`piney_battle::entry::difficulty`).
+/// field (`piney_battle::enemy::entry::difficulty`).
 fn story_rank(wm: &piney_world::area::WorldMan, volume: piney_data::volume::Volume, server: i32, n: i32) -> (i32, i32) {
     let d = wm.difficulty_in(1, server, n, 0, 0);
-    piney_battle::entry::difficulty(volume, &d).map_or((6, 0), |(_, k, r)| (k, r))
+    piney_battle::enemy::entry::difficulty(volume, &d).map_or((6, 0), |(_, k, r)| (k, r))
 }
 
 /// The Virus Cores (their ids, A-H as 0-7) the foes of story area `n`'s
@@ -3730,10 +3730,10 @@ fn portal_room(w: &piney_world::world::World) -> Option<(usize, usize)> {
     let sc = w.scene();
     let rooms: Vec<(i32, i32)> = c
         .ctrl
-        .list(piney_battle::entry::Kind::Circle)
+        .list(piney_battle::enemy::entry::Kind::Circle)
         .into_iter()
         .filter_map(|m| match c.ctrl.objs.get(m) {
-            Some(piney_battle::entry::Obj::Circle(o)) => Some((o.obj.ent.floor, o.obj.ent.block)),
+            Some(piney_battle::enemy::entry::Obj::Circle(o)) => Some((o.obj.ent.floor, o.obj.ent.block)),
             _ => None,
         })
         .filter(|&(fl, b)| fl >= 0 && b >= 0)

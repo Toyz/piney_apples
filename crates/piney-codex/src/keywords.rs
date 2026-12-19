@@ -6,8 +6,8 @@
 //! registers and the items each of its lists can give, and the field
 //! itself (`piney_data::field::generate`) for a map.
 
-use piney_battle::entry::{self, EnemyLists};
-use piney_battle::exp::{self, AreaInfo};
+use piney_battle::enemy::entry::{self, EnemyLists};
+use piney_battle::rules::exp::{self, AreaInfo};
 use piney_data::area::{self, AreaCode, AreaTables, UNSET, WordAttrs};
 use piney_data::field;
 use piney_data::volume::Volume;

@@ -9,16 +9,16 @@
 
 use std::cell::RefCell;
 
-use piney_battle::affect::AffectCtx;
 use piney_battle::chara::{Char, spc_flag};
-use piney_battle::enemy_ai::Enemy;
-use piney_battle::entry::{EntryCtrl, EvPos, Kind, Link, List, Out};
+use piney_battle::enemy::ai::Enemy;
+use piney_battle::enemy::entry::{EntryCtrl, EvPos, Kind, Link, List, Out};
 use piney_battle::evparty::{self, Boss, EvParty, Hold, Roster, SkillMenu};
-use piney_battle::exp::Party;
 use piney_battle::geom::{self, V4};
 use piney_battle::param::{Base, cond};
-use piney_battle::party_ai::{Ai, Crew};
+use piney_battle::party::ai::{Ai, Crew};
 use piney_battle::rand::Rand;
+use piney_battle::rules::affect::AffectCtx;
+use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit, Note, World};

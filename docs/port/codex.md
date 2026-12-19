@@ -2,7 +2,7 @@
 title: piney-codex, the player's reference
 status: partial
 volumes: all
-covers: crates/piney-codex (Codex, items, keywords, enemies, members, skills, sources, trades, describe, text, spring, story), the console's items and gate, piney_data::area::field_attr, piney_data::field::skies, piney_data::dungeon::story_floors, piney_data::dungeon::random_floors, piney_data::world::grown_grunty, piney_battle::param::job_weapon, piney_battle::item::stock_end, piney_battle::item::npc_trade_row, piney_battle::item::gift_wanted, piney_battle::item::trade_rate_slot, piney_battle::exp::area_entry, piney_battle::restock::town_pick_limit, piney_battle::spring, piney_battle::boss::fight_rows, piney_event::official::read_events, piney_data::store::disc, piney_data::store::work_image
+covers: crates/piney-codex (Codex, items, keywords, enemies, members, skills, sources, trades, describe, text, spring, story), the console's items and gate, piney_data::area::field_attr, piney_data::field::skies, piney_data::dungeon::story_floors, piney_data::dungeon::random_floors, piney_data::world::grown_grunty, piney_battle::param::job_weapon, piney_battle::rules::item::stock_end, piney_battle::rules::item::npc_trade_row, piney_battle::rules::item::gift_wanted, piney_battle::rules::item::trade_rate_slot, piney_battle::rules::exp::area_entry, piney_battle::rules::restock::town_pick_limit, piney_battle::rules::spring, piney_battle::boss::fight_rows, piney_event::official::read_events, piney_data::store::disc, piney_data::store::work_image
 worklog: 624, 625, 626, 627, 628, 640
 ---
 
@@ -77,11 +77,11 @@ only in its own job's category. A shop pays half the price, toward zero
 
 | source | table | rule |
 | --- | --- | --- |
-| a town's item, weapon or magic shop | `itemShopItemList`, `equipShopItemList`, `magicShopItemList`, by server | stock up to the first code of 0 or below on Infection, below 0 from Mutation (`piney_battle::item::stock_end`); server n is town n (`@1489`) |
+| a town's item, weapon or magic shop | `itemShopItemList`, `equipShopItemList`, `magicShopItemList`, by server | stock up to the first code of 0 or below on Infection, below 0 from Mutation (`piney_battle::rules::item::stock_end`); server n is town n (`@1489`) |
 | an area list | `ItemBoxList`, `DangerItemBoxList`, `areaItemList`, `idolItemList` by `server * 6 + element`; `SukaItemBoxList`, `idolSubItemList` by server | the positions (0-129) the item fills; `AreaItem` takes the area's item level plus the floor plus `rand() % 5` |
 | a time attack idol | `timeIdolItem` | by place |
 | a new game | `playerDefaultItemList`, `playerDefaultImportantItemList` (Kite), `spcDefaultItemList` rows 1-17 | entries with a count above 0 |
-| a trade offer | `spcDefTradeList` (members 1-17, 1-20), `npcDefTradeList` | entries with a count above 0; a PC's row by `piney_battle::item::npc_trade_row(volume, id)` (from Mutation on the six NPCs 181, 180, 182, 183, 121, 120 rows 48-53, MUT main 0x0017aa60), for the ids of `npcTbl` from 30 that are not trading PCs |
+| a trade offer | `spcDefTradeList` (members 1-17, 1-20), `npcDefTradeList` | entries with a count above 0; a PC's row by `piney_battle::rules::item::npc_trade_row(volume, id)` (from Mutation on the six NPCs 181, 180, 182, 183, 121, 120 rows 48-53, MUT main 0x0017aa60), for the ids of `npcTbl` from 30 that are not trading PCs |
 | a trading PC | `tpcTradeList[id - 66]`, ids 66-79 | trade k: what it gives, then up to three items it wants; offered while the PC's first trade names an item (`InitTradeItem` sets every `tpcTradeListSW[j][k]` from trade 0) |
 | a story event | the event scripts (`piney_event`'s IR) | each `item_add` and `item_add_menu` of the volume's own events (`n / 100` its index) and the mail events (400 on), to Kite or a member, with the place its block plays (below) |
 | the Spring of Myst | `feTbl`, `f_limitTbl` | each piece it gives back for a known one, by the step of the lake's kind; the Golden and Silver Axes for any piece (below) |
@@ -91,7 +91,7 @@ only in its own job's category. A shop pays half the price, toward zero
 | use | table |
 | --- | --- |
 | a trading PC's trade, as one of the items it wants | `tpcTradeList` |
-| a member's wanted gift | `piney_battle::item::gift_wanted`: Infection's one written in its code (member 1, item 14 10); from Mutation on the wanted gifts, members 1-20 (MUT main 0x0035f850), worth 50000 unless it is equipment the member carries or wears (`weighed_worth`) |
+| a member's wanted gift | `piney_battle::rules::item::gift_wanted`: Infection's one written in its code (member 1, item 14 10); from Mutation on the wanted gifts, members 1-20 (MUT main 0x0035f850), worth 50000 unless it is equipment the member carries or wears (`weighed_worth`) |
 | a Grunty's food: its six stats | `foodTbl`, key items 26 on |
 
 ## Keywords
@@ -110,8 +110,8 @@ where all three are keywords, and `IsProtectArea`). `Keywords::area(server,
 | the battle level | the gate screen's: `ccAnalyzeEnemyList` on list type 6 at the story area's `enemy` (by the level where it has none, held at 0), else on the element's list at `25 (areaLevel - 1) + 10 + enemyOfs` |
 | the places | the field (`ccGame.floor` -1), or for field type 4 the lake its gate leads into (`game.dungeon` 0, floor 0, a lake type: one floor); then each floor of the dungeon below (`game.dungeon` 0, or 1 under a lake) |
 | the floors | a story area's dungeon where `EditDungeon` has one for it (`DUNGEON::DUNGEON` clears `isEventArea` for a lake): floor 0 and each floor below one with stairs down, `MakeFloor` looking on every one of `edit_floor_count(event)` but the last (`piney_data::dungeon::story_floors`; area 108 has ten on every volume, area 125 fifteen from Mutation on); else `Generate`'s: `dungeonData[dungeonSize].levelMax`, four for the first word 131, one for the lake types (`piney_data::dungeon::random_floors`, which `generate` calls) |
-| the enemies of each place | `ccRegisterDifficultyEnemy` then `ccRegisterEnemyList` (`piney_battle::entry::difficulty`, `list_rows`) with the place's `ccGame.area` and `floor` and `dungeonType[game.dungeon]` (`SetDungeonTypeFromField`'s, its save flag clear); past a list's end Infection reads on into the next list, the later volumes hold at its last three rows (`list_rows`) |
-| the items of each place | `AreaItem` (`piney_battle::exp::area_entry`, `list_entry`, which `area_item` calls): entries `base + floor + 1 + rand() % 5` (at most 129) of each area list at `server * 6 + element` or `server`, 0 outside it; `base` the story area's `item` in a story area, else `25 (areaLevel - 1) + 10 + itemOfs` |
+| the enemies of each place | `ccRegisterDifficultyEnemy` then `ccRegisterEnemyList` (`piney_battle::enemy::entry::difficulty`, `list_rows`) with the place's `ccGame.area` and `floor` and `dungeonType[game.dungeon]` (`SetDungeonTypeFromField`'s, its save flag clear); past a list's end Infection reads on into the next list, the later volumes hold at its last three rows (`list_rows`) |
+| the items of each place | `AreaItem` (`piney_battle::rules::exp::area_entry`, `list_entry`, which `area_item` calls): entries `base + floor + 1 + rand() % 5` (at most 129) of each area list at `server * 6 + element` or `server`, 0 outside it; `base` the story area's `item` in a story area, else `25 (areaLevel - 1) + 10 + itemOfs` |
 | the field | `piney_data::field::generate` from `fieldSeed`, the field type, the sky, ground, objects, the story area and `IsProtectArea`; none for field type 4 |
 
 `field_map` draws a generated field's 80 x 80 height cells for the
@@ -138,7 +138,7 @@ area lists name it) then `bossTbl`'s, each with its level, HP, SP, protect
 (`maxPP`, broken before a Data Drain), the non-zero battle abilities,
 elements and tolerances, its attacks' and skills' names
 (`EnemySkillParam`), the two spells it casts (`mag0`, `mag1`, `skillTbl`
-ids) and its Data Drain items (`item[3]`). `piney_battle::drain` picks
+ids) and its Data Drain items (`item[3]`). `piney_battle::rules::drain` picks
 among those by a roll of `rand() % 100` plus half the bracelet's infection
 (plus 60 for 2128 Drain and Drain Heart): the target aimed at gives
 `item[0]` below 50, `item[1]` from 50, `item[2]` from 96 (common,
@@ -221,7 +221,7 @@ and `Codex::ladders` what a town's pick reads:
 | trading PC | 66-79 | `tpcTradeList[id - 66]`: three swaps, each what it gives and up to three items it wants; each once (`tpcTradeListSW` cleared), all open from a new game when the first gives an item | among the fifty, as above |
 | grown Grunty | 145-153 | rows 36-44, as a walking PC's (`OtonainuMenu`'s Trade) | the pens of the towns `ccSetChibiGuso` places it in (`grown_grunty`: 145 in towns 1-4, 144 + 2t and 145 + 2t in town t) once a Grunty raised there has grown into it |
 
-Who has a Trade at all is `PcMenu`'s rule (`piney_battle::item::pc_trades`,
+Who has a Trade at all is `PcMenu`'s rule (`piney_battle::rules::item::pc_trades`,
 shared with the menu): Talk and Trade for the walking PCs 30-65, the
 trading PCs and, from Mutation on, 120, 121 and 180-183; one row, Talk,
 for anyone else (its list is never offered, though from Mutation on ids
@@ -254,7 +254,7 @@ Server" (`gtTownMenuStr`).
 
 ## The Spring of Myst
 
-`piney_battle::spring` is `FountainMenu3`'s rule (gcmn 0x00548a00, steps
+`piney_battle::rules::spring` is `FountainMenu3`'s rule (gcmn 0x00548a00, steps
 7 and 15), shared with `piney-fieldui`'s menu: the spring knows the first
 `f_limitTbl[server + 10 from area level 4 + 5 for category 2]` rows of
 `feTbl[category]` (the first equal id), and only the bag's categories 0-9

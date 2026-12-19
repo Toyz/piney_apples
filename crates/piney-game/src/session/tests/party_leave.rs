@@ -80,7 +80,7 @@ fn party(s: &Session) -> ([i32; 3], Vec<i32>) {
 fn portal(w: &piney_world::world::World) -> Option<[u32; 4]> {
     let c = w.combat();
     c.ctrl
-        .list(piney_battle::entry::Kind::Circle)
+        .list(piney_battle::enemy::entry::Kind::Circle)
         .into_iter()
         .find(|&i| c.ctrl.entry_obj(i).is_some_and(|o| o.obj_flag))
         .map(|i| c.scene.chars[i].pos)

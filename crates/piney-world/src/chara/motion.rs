@@ -1,6 +1,6 @@
 //! Kite's acts and the animation of each (`playerAnimTbl`, gcmn
 //! 0x006f0560). His `ccPlayer::AnimCtrl` is the battle's
-//! (`piney_battle::kite`), in every area.
+//! (`piney_battle::party::kite`), in every area.
 
 /// `playerAnimTbl`: the animation of each act (26 entries of 21 bytes).
 pub const PLAYER_ANIM_TBL: [&str; 26] = [

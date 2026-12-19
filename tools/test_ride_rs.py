@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""piney_battle::ride (the riding Grunty, ccPucciguso, gcmn pucciguso.cpp)
+"""piney_battle::party::ride (the riding Grunty, ccPucciguso, gcmn pucciguso.cpp)
 against the game's own code run in tools/eemu.py (the Rust machine,
 crates/piney-eemu, when built) over test_battle's GameBattle (GCMN.PRG
 loaded).

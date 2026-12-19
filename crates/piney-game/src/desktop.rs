@@ -405,7 +405,7 @@ impl Host for Bridge<'_> {
         if save.mail(MAIL) != 0 {
             return;
         }
-        if (1..=4).any(|town| (0..3).all(|pen| piney_battle::ride::adult_check(save, town, pen) >= 0)) {
+        if (1..=4).any(|town| (0..3).all(|pen| piney_battle::party::ride::adult_check(save, town, pen) >= 0)) {
             save.new_mail(MAIL);
         }
     }

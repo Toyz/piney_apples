@@ -862,7 +862,7 @@ fn drain_with_side(side: Side, mut each: impl FnMut(&mut Session, i16, i16, &FxC
             if in_drain && a.ui().ctrl.proccess == 10 && !forced {
                 forced = true;
                 let w = a.world_mut();
-                w.state_mut().save.set_i16(piney_battle::exp::SAVE_EROSION, side.erosion);
+                w.state_mut().save.set_i16(piney_battle::rules::exp::SAVE_EROSION, side.erosion);
                 // Kite's experience and level into his record in the save,
                 // which the battle's frame reads its copy from.
                 if let Some((exp, level)) = side.kite_exp {

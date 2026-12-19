@@ -337,7 +337,7 @@ impl Item {
     }
 
     fn consumable(id: ItemId, i: &gt::ItemParam) -> Item {
-        let usable = match piney_battle::item::item_useful(i32::from(id.category.number()), i32::from(id.id)) {
+        let usable = match piney_battle::rules::item::item_useful(i32::from(id.category.number()), i32::from(id.id)) {
             1 => Usable::OnATarget,
             2 => Usable::AtOnce,
             _ => Usable::Never,

@@ -595,12 +595,12 @@ mod tests {
     }
 
     /// The wanted gifts are what the game's check matches
-    /// (`piney_battle::item::gift_wanted`): Infection's one, the later
+    /// (`piney_battle::rules::item::gift_wanted`): Infection's one, the later
     /// volumes' table; a row of blank entries (members 18-20 on Mutation
     /// and Outbreak) is worded as the quirk it is, not listed.
     #[test]
     fn wanted_gifts_as_the_code_reads_them() {
-        use piney_battle::item::gift_wanted;
+        use piney_battle::rules::item::gift_wanted;
         for v in test_volumes() {
             let c = Codex::of(v);
             let f = fieldui::of(v);

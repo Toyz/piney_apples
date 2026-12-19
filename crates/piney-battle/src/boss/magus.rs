@@ -28,11 +28,11 @@ use super::{
     base_exec_pattern_index, word,
 };
 use crate::boss::Part;
-use crate::enemy_ai::rand_f;
+use crate::enemy::ai::rand_f;
 use crate::geom::get_dirc;
 use crate::geom::{self, V4};
-use crate::item;
 use crate::param::{SkillParam, cond};
+use crate::rules::item;
 
 type F = u32;
 
@@ -535,7 +535,7 @@ pub fn new(cx: &mut Cx, kite_pos: V4, kite_dirc: V4, center: V4) -> Boss {
     b.dirc = kite_dirc;
     let mut x = Magus { atk_wait: (cx.cc.rand() & 31).abs(), ..Magus::default() };
     let leaves: Vec<usize> = (0..LEAVES).map(|k| leaf::new(cx, k as i32)).collect();
-    crate::fellow::entry_cmnd(cx.scene, me);
+    crate::party::fellow::entry_cmnd(cx.scene, me);
     change_action(&mut b, &mut x, cx, act::NEUTRAL, 3, true);
     // InitCenterPos; InitStageEffect (the stage fader).
     b.center_pos = [center[0], center[1], center[2], ONE];
@@ -1275,7 +1275,7 @@ fn on_needle(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
 fn on_die(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
     match b.act_proccess {
         0 => {
-            crate::fellow::delete_cmnd(cx.scene, cx.me);
+            crate::party::fellow::delete_cmnd(cx.scene, cx.me);
             cx.out(Out::DeleteCmnd);
             b.move_spd = 0;
             b.move_vector = VF0;
@@ -2104,7 +2104,7 @@ fn affect(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
                 if h <= 0 {
                     h = 0;
                     cx.out(Out::ClearSpcCondition);
-                    crate::affect::clear_conditions(&mut cx.scene.chars[me]);
+                    crate::rules::affect::clear_conditions(&mut cx.scene.chars[me]);
                     change_action(b, x, cx, act::DIE, 2, true);
                 } else if t == 1 {
                     let n = if cx.env.count & 1 != 0 { act::DMG0 } else { act::DMG1 };

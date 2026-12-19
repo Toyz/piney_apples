@@ -606,7 +606,7 @@ impl HellHost for AloneHell<'_, '_> {
             HellOut::Quake(q) => {
                 let mut g = Gen32(&mut *self.cx.host);
                 for v in q {
-                    piney_battle::enemy_ai::rand_f(&mut g, v);
+                    piney_battle::enemy::ai::rand_f(&mut g, v);
                 }
             }
             HellOut::Gen(which, at, held) => start(self.cx, self.t, self.kept, Gen::Hell(which), at, held),

@@ -50,7 +50,7 @@ struct Run {
     spcs: Spcs,
     /// The boss blur callbacks' statics (main's memory: power-on's).
     blur: piney_battle::boss::blur::Statics,
-    spc: piney_battle::frame::SpcThread,
+    spc: piney_battle::party::frame::SpcThread,
     save: SaveData,
     camera: Camera,
     /// The game's generators (main's memory).
@@ -110,7 +110,7 @@ fn with_chars<R>(r: &mut Run, f: impl FnOnce(&mut Spcs, &mut dyn SpcChars, &mut 
         }
     });
     for &(_, w) in &r.combat.members {
-        piney_battle::fellow::sync_in(&r.combat.scene, &mut r.combat.crew, w);
+        piney_battle::party::fellow::sync_in(&r.combat.scene, &mut r.combat.crew, w);
     }
     r.combat.set_party(r.spcs.party());
     out
@@ -353,7 +353,7 @@ fn main() {
                 // (eventMng +0x78c), then the battle's tasks as the world
                 // runs them in every area.
                 // A leaver's task wakes to its exit and ends (World::fellows_gone).
-                let exit = piney_battle::fellow::flag::EXIT;
+                let exit = piney_battle::party::fellow::flag::EXIT;
                 let gone: Vec<(i32, usize)> = (r.combat.members.iter().copied())
                     .filter(|&(id, w)| id != 0 && r.combat.scene.chars[w].spc_char.flags & exit != 0)
                     .collect();

@@ -17,7 +17,7 @@ use super::{
 use crate::boss::Part;
 use crate::boss::systems::{BossSystem, Hook, Others};
 use crate::boss::{Anm, BossBase, Cx, Out, VF0};
-use crate::enemy_ai::rand_f;
+use crate::enemy::ai::rand_f;
 use crate::geom::{self, V4};
 use crate::param::cond;
 
@@ -450,7 +450,7 @@ fn aura_stop(c: &Part<Core>, cx: &mut Cx, k: u8, on: bool) {
 /// (the one of the other attribute not emitting), its damage limit.
 fn action_start(c: &mut Part<Core>, cx: &mut Cx) {
     let me = c.me;
-    crate::fellow::entry_cmnd(cx.scene, me);
+    crate::party::fellow::entry_cmnd(cx.scene, me);
     if !c.x.aura {
         let up = Place::Follows(Follow::Char(me), [0, 0, 0x437a_0000, ONE]);
         c.x.aura = true;
@@ -486,7 +486,7 @@ fn action_start(c: &mut Part<Core>, cx: &mut Cx) {
 /// its deaths (30% of its HP after three, 900 after four).
 fn action_start_k(c: &mut Part<Core>, cx: &mut Cx) {
     let me = c.me;
-    crate::fellow::entry_cmnd(cx.scene, me);
+    crate::party::fellow::entry_cmnd(cx.scene, me);
     let max_hp = i32::from(cx.scene.chars[me].max_hp);
     let max = ee::from_int(max_hp);
     let part = |k: F| ee::to_int(ee::mul(k, max));
@@ -852,7 +852,7 @@ fn dead(c: &mut Part<Core>, gs: &mut [Part<Gomora>], cx: &mut Cx) {
     let me = c.me;
     match c.b.base.act_proccess {
         0 => {
-            crate::fellow::delete_cmnd(cx.scene, me);
+            crate::party::fellow::delete_cmnd(cx.scene, me);
             // Both auras killed and let go.
             for (k, on) in [(0, c.x.aura), (1, c.x.aura2)] {
                 if on {
@@ -963,7 +963,7 @@ fn affect(b: &mut BossBase, x: &Core, cx: &mut Cx) {
         return;
     }
     let sid = i32::from(cx.scene.chars[me].affect.param[1]);
-    let k = crate::skill::check_type_of(cx.t, sid);
+    let k = crate::rules::skill::check_type_of(cx.t, sid);
     let magic = match (k, x.attr) {
         (0, 0) => 0,
         (1, 1) => 1,

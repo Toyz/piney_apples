@@ -18,11 +18,11 @@ use crate::boss::{
     BaseActs, BodyDraw, Boss, BossBase, Cx, EffKind, Out, Output, Patterns, Tbl, VF0, base_change_next_pattern,
     base_exec_pattern_index,
 };
-use crate::enemy_ai::rand_f2;
+use crate::enemy::ai::rand_f2;
 use crate::geom::get_dirc;
 use crate::geom::{self, V4};
-use crate::item;
 use crate::param::cond;
+use crate::rules::item;
 
 type F = u32;
 
@@ -139,7 +139,7 @@ pub fn new(cx: &mut Cx, kite_pos: V4, kite_dirc: V4, center: V4) -> Boss {
     cx.scene.chars[me].pos = pos;
     b.dirc = kite_dirc;
     b.change_action(cx, act::NEUTRAL, 0, true);
-    crate::fellow::entry_cmnd(cx.scene, me);
+    crate::party::fellow::entry_cmnd(cx.scene, me);
     b.center_pos = [center[0], center[1], center[2], ONE];
     b.center_pos_p = crate::boss::w2p(cx, b.center_pos);
     b.use_stage_eff = true;
@@ -594,7 +594,7 @@ fn on_die(b: &mut BossBase, x: &mut First, cx: &mut Cx) {
                 x.stage_eff = 0;
                 cx.out(Out::FlashFade { t_in: 100, t_out: 20, hold: Some(1), colour: 0x80ff_ffff });
                 cx.out(Out::PanelStatus(3));
-                crate::fellow::delete_cmnd(cx.scene, me);
+                crate::party::fellow::delete_cmnd(cx.scene, me);
                 cx.out(Out::DeleteCmnd);
             }
             if x.boss_eff.is_some() && !b.effects.enabled(x.boss_eff) {
@@ -611,7 +611,7 @@ fn on_die(b: &mut BossBase, x: &mut First, cx: &mut Cx) {
                 return;
             }
             b.exit = 1;
-            crate::fellow::delete_cmnd(cx.scene, me);
+            crate::party::fellow::delete_cmnd(cx.scene, me);
             cx.out(Out::DeleteCmnd);
             cx.cams().change(CamId::Field);
         }

@@ -4,7 +4,7 @@
 //! opened portal gives is drawn from `ccRand`, which each scene's set-up
 //! seeds anew from the frames since power-on (`ccInitRand`).
 
-use piney_battle::entry::Kind;
+use piney_battle::enemy::entry::Kind;
 use piney_event::host::PcCommand;
 use piney_world::area::Scene;
 use piney_world::{HOLD_FRAMES, Phase};

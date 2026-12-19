@@ -13,7 +13,7 @@ impl Combat {
     /// Member `w` taken off the town (`remove 2 code`, or its task's
     /// delete): off the command lists and the collision, not drawn.
     pub fn drop_member(&mut self, w: usize, hits: &mut Hits) {
-        piney_battle::fellow::delete_cmnd(&mut self.scene, w);
+        piney_battle::party::fellow::delete_cmnd(&mut self.scene, w);
         if let Some(s) = self.crew.spc.get_mut(&w)
             && s.body_hit.sw
         {

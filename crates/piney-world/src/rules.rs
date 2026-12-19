@@ -4,7 +4,7 @@
 //! breakables, a statue opened) and what the carry keeps of the room it is
 //! in for the hooks as it is left.
 
-use piney_battle::entry::{EntryCtrl, EntryObj, Kind, Obj};
+use piney_battle::enemy::entry::{EntryCtrl, EntryObj, Kind, Obj};
 use piney_rules::hook::{DungeonKey, Object, Statue, Thing};
 
 use crate::ee::V4;

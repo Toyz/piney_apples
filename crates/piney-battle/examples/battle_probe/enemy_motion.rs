@@ -1,5 +1,5 @@
 //! `battle_probe` requests for the enemies' motion
-//! (`piney_battle::enemy_motion`), as `tools/test_battle_enemy_motion_rs.py`
+//! (`piney_battle::enemy::motion`), as `tools/test_battle_enemy_motion_rs.py`
 //! sends them: `mhelp FN ARGS` (one of the helpers: `setrad`, `setdist`,
 //! `dircchgf`, `setdirc`, `getdirc`, `getdist`, `disperse`, `pilimit`, the
 //! rotations, `boss`) and `mscene`: `enemy_ai`'s `escene`, each foe's motion
@@ -10,15 +10,15 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 
-use piney_battle::affect::AffectCtx;
-use piney_battle::blocks::InfoRef;
 use piney_battle::chara::{AffectFunc, Char, enemy_flag, spc_flag};
-use piney_battle::enemy_ai::{self, Ai, Enemy, Frame, Out, SkillRef};
-use piney_battle::enemy_motion::{self, At, Call, Kind, Motion, MotionData, MotionWorld};
+use piney_battle::enemy::ai::{self, Ai, Enemy, Frame, Out, SkillRef};
+use piney_battle::enemy::blocks::InfoRef;
+use piney_battle::enemy::motion::{self, At, Call, Kind, Motion, MotionData, MotionWorld};
 use piney_battle::event::Event;
-use piney_battle::exp::Party;
 use piney_battle::geom::{self, F, M4, V4};
 use piney_battle::rand::{Genrand, Rand};
+use piney_battle::rules::affect::AffectCtx;
+use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit, Note, World};
@@ -311,7 +311,7 @@ fn code(r: Option<SkillRef>) -> i32 {
     }
 }
 
-fn ent_json(e: &enemy_ai::EntryParam) -> String {
+fn ent_json(e: &ai::EntryParam) -> String {
     let mut v: Vec<i64> = e.pos.iter().chain(e.dirc.iter()).map(|&x| i64::from(x)).collect();
     v.extend([e.ty, e.id, e.area, e.area_num, e.floor, e.block, e.x, e.y, e.ent_root, e.land].map(i64::from));
     v.extend(e.param.map(i64::from));
@@ -373,7 +373,7 @@ impl MotionWorld for &SWorld {
                 if let Out::DrainSpawn(sp) = o {
                     let mut e = Enemy::default();
                     let mut ch = Char::foe(Default::default());
-                    enemy_ai::after_drain_spawn(&mut e, &mut ch, &sp);
+                    ai::after_drain_spawn(&mut e, &mut ch, &sp);
                     BOOK.with(|b| b.borrow_mut().new = Some(list([i32::from(ch.cond[0]), i32::from(e.drain_cnt)])));
                 }
                 let me_name = format!("c{who}");
@@ -546,10 +546,10 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
     let me = t.int() as usize;
     let ene_id = foes[me].as_ref().map_or(0, |e| e.ene_id);
     let mut save = SaveData::new();
-    save.set_u8(enemy_ai::SAVE_ENEMY_KILL_COUNT + ene_id as usize, kill_count);
+    save.set_u8(ai::SAVE_ENEMY_KILL_COUNT + ene_id as usize, kill_count);
     BOOK.with(|b| *b.borrow_mut() = Book::default());
     let sw = SWorld(RefCell::new(script));
-    let world = enemy_ai::World { puppet_show, ride, active_enemies, player, frame: &sw };
+    let world = ai::World { puppet_show, ride, active_enemies, player, frame: &sw };
     let mut ret: i64 = 0;
     let mut frames: Vec<String> = Vec::new();
     if op == "main" {
@@ -627,9 +627,9 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
                 let a: [u32; 7] = std::array::from_fn(|_| t.u32());
                 let e = m.ai.foes[me].as_mut().unwrap();
                 match which {
-                    0 => enemy_motion::act_move(e, a[0], a[1], a[2], a[3], a[4], a[5], a[6]),
-                    1 => enemy_motion::act_follow(e, a[0], a[1], a[2], a[3], a[4]),
-                    _ => enemy_motion::act_slide(e, a[0], a[1], a[2], a[3], a[4]),
+                    0 => motion::act_move(e, a[0], a[1], a[2], a[3], a[4], a[5], a[6]),
+                    1 => motion::act_follow(e, a[0], a[1], a[2], a[3], a[4]),
+                    _ => motion::act_slide(e, a[0], a[1], a[2], a[3], a[4]),
                 }
             }
             "escape" => m.act_escape(me),
@@ -650,7 +650,7 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
             }
             "freeze" => {
                 let mut e = m.ai.foes[me].take().unwrap();
-                ret = i64::from(enemy_motion::freeze_g(m.ai.scene, me, &mut e));
+                ret = i64::from(motion::freeze_g(m.ai.scene, me, &mut e));
                 m.ai.foes[me] = Some(e);
             }
             _ => return format!("{{\"error\":\"unknown motion op {op}\"}}"),
@@ -661,11 +661,11 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
     let log = std::mem::take(&mut sw.0.borrow_mut().log);
     let book = BOOK.with(|b| std::mem::take(&mut *b.borrow_mut()));
     for id in &book.kills {
-        enemy_ai::record_kill(&mut save, *id, server, area);
+        ai::record_kill(&mut save, *id, server, area);
     }
-    let at = enemy_ai::SAVE_ENEMY_KILL_AREA + 8 * ene_id as usize;
+    let at = ai::SAVE_ENEMY_KILL_AREA + 8 * ene_id as usize;
     let kill = list([
-        i32::from(save.u8(enemy_ai::SAVE_ENEMY_KILL_COUNT + ene_id as usize) as i8),
+        i32::from(save.u8(ai::SAVE_ENEMY_KILL_COUNT + ene_id as usize) as i8),
         i32::from(save.i16(at)),
         i32::from(save.i16(at + 2)),
         i32::from(save.i16(at + 4)),

@@ -9,7 +9,7 @@ use super::brother::Msg;
 use super::{CAM_Y, G, ROW, act, change_action, entry_brothers, on_brother, pick, words};
 use crate::boss::{BossBase, Cx, Out, Patterns, Tbl};
 use crate::event::{Event, Who};
-use crate::item;
+use crate::rules::item;
 
 /// `@2074`: the spells a brother casts on Gorre's target 120 frames into
 /// the Tornade, one by `ccRand() & 3`.

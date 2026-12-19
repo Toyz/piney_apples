@@ -10,7 +10,7 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
-use piney_battle::prim::OmniLight;
+use piney_battle::gimmick::prim::OmniLight;
 use piney_data::light::Light;
 
 use super::{World, omni_light, symbol_light};

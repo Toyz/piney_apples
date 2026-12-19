@@ -531,7 +531,7 @@ against the tolerance of every condition it brings (resisted below it).
 Nothing happens to Kite while he is down. The effects and numbers it
 starts on each character, in order, are in
 [the field menus](field-ui.md#data-drain-datadrainmenu-menu-66)
-(`piney_battle::drain::SideStart`).
+(`piney_battle::rules::drain::SideStart`).
 
 | effect | what |
 | ---: | --- |
@@ -813,7 +813,7 @@ true. `GetNearDoorPosition` first copies `in` to `out`; with no marks it
 returns 0 (the row's place stays), and with marks all farther than 12,000
 it leaves `out` as its stack's words.
 
-The port is `crates/piney-battle/src/gimetc.rs` (`etc_new`, `main`) and
+The port is `crates/piney-battle/src/gimmick/gimetc.rs` (`etc_new`, `main`) and
 `gimmick::check_boss_effect`; piney-world's `DungeonArea::near_door`
 gives `SetItemBox` the places, and draws the spring (both clumps loaded,
 blend 4) with its two lights. `tools/test_battle_spawn_rs.py`'s
@@ -835,8 +835,8 @@ from TARGET disarms a trapped box (`EntryAffect(box, plw, 12)` after
 Event 4's tutorial disarms its own trapped box (`remove_trap`: "Orca used
 the Fortune Wire!").
 
-**The port.** `crates/piney-battle/src/gimmick.rs` (`box_new`,
-`idol_new`, `food_new`, `main`, `set_item_box`, `set_idol`) and `prim.rs`
+**The port.** `crates/piney-battle/src/gimmick/mod.rs` (`box_new`,
+`idol_new`, `food_new`, `main`, `set_item_box`, `set_idol`) and `gimmick/prim.rs`
 (the rays), from the entry control's seams (`EnemySeam::gimmick_main`);
 piney-world draws the boxes, idols and foods with their rows' palettes
 (`GimLook`; a food at its scaled matrix), the rays on the effect layer,
@@ -1496,7 +1496,7 @@ outside a story dungeon (+0x28 is 0), from a town, `EnteredField` too. Then
 the count goes down one. `ccAI::ccAI` starts it at 150 in a town or in a
 field reached from one, else at -1 (after a gate hack, for one).
 
-**In the port** it is `piney_battle::party_chat`. `ChatTexts` reads the 77
+**In the port** it is `piney_battle::party::chat`. `ChatTexts` reads the 77
 tables and `getAttributeStr`'s from GCMN.PRG. `Ctx::chat_line` is the
 functions, `Ctx::chat_sender` the sender and `Ctx::greeting` the greeting,
 and the stage's runtime answers `Call::Chat` and `Call::ChatMessageSender`
@@ -2145,7 +2145,7 @@ game's own search found, and one script answers every `ccHitCheckLM`.
 
 ### The entry control
 
-`g_entCtrl` (`ccEntryCtrl`, 0x40 bytes) keeps four doubly linked lists of `ccEntryObj`s: enemies, magic circles, gimmicks and NPCs, each with `head`, `foot` and `num`, each object's `pre` and `next` at +0x1c0 and +0x1c4. `ccThEntryCtrl` (gcmn 0x00431970), a task at priority 64, sets the lists up when an area starts and then, once a frame after `ccTscb::Breath`, walks the four lists in that order. Each list is walked from its head for as many objects as it held when its turn began, the next object taken before each runs, so objects made during the walk wait a frame and a deleted object does not break it (measured). An object with `objFlag` runs `ccEntryObj::routine` (gcmn 0x0042fa60) and then its class's `main` through vtable slot +8; a non-zero result deletes it with `deleteEnemy` (gcmn 0x004312d0), `deleteMagicCircle` (0x004314e0), `deleteGimmick` (0x004316a0) or `deleteNpc` (0x00431860): unlinked, its body out of the collision, off the command list (`ccDeleteCmnd`, gcmn 0x00519700), its class's clean-up hook (`destFunc`, +0x1c8). The port calls an enemy's `ccEnemy::main` (gcmn 0x00432cd0) and a gimmick's `main` through a seam at exactly that point. Its battle entry control (`piney_battle::entry::EntryCtrl`) holds the first three lists; the fourth, the NPCs', is the world's one NPC list (`systems::npcs::Npcs`, [field-game, Characters](field-game.md#characters)), which the cast steps in the same slot right after them, its classes made through the world, so no battle object is an NPC. A magic circle never gives one: its `param[1]` is -1 (`WORLD::SetMagicCircle`, `DUNGEON::SetMagicCircle`) or the event's `entryMc` type, which `ccEntryEventMng` takes only for 0 and 1 (INF main 0x001b69d8, MUT 0x001cc0f8, OUT 0x001c27c8, QUA 0x001c9e48).
+`g_entCtrl` (`ccEntryCtrl`, 0x40 bytes) keeps four doubly linked lists of `ccEntryObj`s: enemies, magic circles, gimmicks and NPCs, each with `head`, `foot` and `num`, each object's `pre` and `next` at +0x1c0 and +0x1c4. `ccThEntryCtrl` (gcmn 0x00431970), a task at priority 64, sets the lists up when an area starts and then, once a frame after `ccTscb::Breath`, walks the four lists in that order. Each list is walked from its head for as many objects as it held when its turn began, the next object taken before each runs, so objects made during the walk wait a frame and a deleted object does not break it (measured). An object with `objFlag` runs `ccEntryObj::routine` (gcmn 0x0042fa60) and then its class's `main` through vtable slot +8; a non-zero result deletes it with `deleteEnemy` (gcmn 0x004312d0), `deleteMagicCircle` (0x004314e0), `deleteGimmick` (0x004316a0) or `deleteNpc` (0x00431860): unlinked, its body out of the collision, off the command list (`ccDeleteCmnd`, gcmn 0x00519700), its class's clean-up hook (`destFunc`, +0x1c8). The port calls an enemy's `ccEnemy::main` (gcmn 0x00432cd0) and a gimmick's `main` through a seam at exactly that point. Its battle entry control (`piney_battle::enemy::entry::EntryCtrl`) holds the first three lists; the fourth, the NPCs', is the world's one NPC list (`systems::npcs::Npcs`, [field-game, Characters](field-game.md#characters)), which the cast steps in the same slot right after them, its classes made through the world, so no battle object is an NPC. A magic circle never gives one: its `param[1]` is -1 (`WORLD::SetMagicCircle`, `DUNGEON::SetMagicCircle`) or the event's `entryMc` type, which `ccEntryEventMng` takes only for 0 and 1 (INF main 0x001b69d8, MUT 0x001cc0f8, OUT 0x001c27c8, QUA 0x001c9e48).
 
 Set-up in a field or dungeon: `restoreEntry` (gcmn 0x00431070) when the area was only left for a moment (every kept object `initObject`ed again, so only those of the current place come back on), else `initEntryCCS` (resource lookups only), `WORLD_MAN::EntryGimmick` (main 0x001a1f20) and the event manager's entries (`ccEntryEventMng`, main 0x001b62e0). The Root Town runs the same frame loop; it does not call `EntryGimmick`, and the event manager places the merchants, the Chaos Gate and the walking PCs (read from the code, not checked).
 
@@ -2218,7 +2218,7 @@ Registration: `ccRegisterEnemyList(server, type, rank)` (gcmn 0x0042ed70) regist
 
 How far a list is read. The row is the word at `list + 4 * rank` (`sll 2`, `addu`; no check). Infection (0x0042ed70, 0x0042f290) steps the rank back by one only when it steps onto `num`, so a start at `num` or past it never comes back: it reads on through the list's fill and into the next list. From Mutation on (`ccRegisterEnemyList` MUT 0x004446f0, OUT 0x0043f9a0, QUA 0x003322b0; `ccAnalyzeEnemyList` MUT 0x00444c20, OUT 0x0043fa50, QUA 0x00332360) a start with `num < rank + range` moves to `num - range` first and nothing is clamped after; Outbreak and Quarantine register through `ccRegisterEnemyOne`, and analyze `range` rows into a 16-byte stack buffer of which the first three are compared. A negative rank reads the list before's tail on every volume.
 
-What lies there. The 35 lists sit in memory in `ccEnemyListInfo`'s order (server, then type), each aligned to 16 bytes: 130 rows (520 bytes) then two zero words on Infection and Mutation (stride 528); on Outbreak and Quarantine lists 06 (143 rows, one zero word), 36 (170, two) and 46 (138, two) are longer. After the last list's fill comes `ccEnemyListInfo` itself (INF 0x005da200, MUT 0x006084e0, OUT 0x00605f80, QUA 0x004fd300: list addresses and counts), then `e1x1AnmTbl`'s names; before the first list, `wpRadInfo`. So on Infection rank 130 and 131 read 0 (row 0, Razine) and 132 on read the next list's rows. The port holds each list's address and fill from the disc (`battle`'s `enemy_list_ends`, `piney_battle::entry::EnemyLists::word`); a read from `ccEnemyListInfo` on would take an address for a row, which no input of the game's reaches, and ends the rows there.
+What lies there. The 35 lists sit in memory in `ccEnemyListInfo`'s order (server, then type), each aligned to 16 bytes: 130 rows (520 bytes) then two zero words on Infection and Mutation (stride 528); on Outbreak and Quarantine lists 06 (143 rows, one zero word), 36 (170, two) and 46 (138, two) are longer. After the last list's fill comes `ccEnemyListInfo` itself (INF 0x005da200, MUT 0x006084e0, OUT 0x00605f80, QUA 0x004fd300: list addresses and counts), then `e1x1AnmTbl`'s names; before the first list, `wpRadInfo`. So on Infection rank 130 and 131 read 0 (row 0, Razine) and 132 on read the next list's rows. The port holds each list's address and fill from the disc (`battle`'s `enemy_list_ends`, `piney_battle::enemy::entry::EnemyLists::word`); a read from `ccEnemyListInfo` on would take an address for a row, which no input of the game's reaches, and ends the rows there.
 
 Which inputs get past the end. In ordinary play none, on any volume: outside a story area the rank is at most `25 * 4 + 10 + 10` (the words' and the generator's highest `enemyOfs`) plus a dungeon's `floor + 1` of at most 5 (`levelMax`), 125; Infection's story areas give at most 125 (area 42, a four-floor dungeon: 129) and 123 (area 25, five floors: 128), and from 128 the rank holds on row 129. Mutation's story ranks up to 162 are clamped. The tools/test_battle_spawn_rs.py `register` check runs both functions on ranks past each list's end and before its start, all four volumes.
 
@@ -2610,7 +2610,7 @@ In the port the breaths run where the effects start the frame's shows
 enemies' frame instead of inside it. The flames are drawn as the
 field's ambient sprites, from the enemy's own file.
 `tools/test_enemy_breath_rs.py` runs the game's `initBreath`,
-`setBreath` and `ctrlBreath` against [`piney_battle::breath`].
+`setBreath` and `ctrlBreath` against [`piney_battle::enemy::breath`].
 
 ### The gold goblins (`thinkGold` 0x00447b20, `moveGold` 0x00448520)
 
@@ -3394,7 +3394,7 @@ the points' mean z. `sendPacket` (0x00438820) sends nothing under 2 pairs.
 its outer points are in front of the eye and on the screen. A flash
 behind the camera draws nothing; the port drew every ray, and a weapon's
 flash behind an event's camera came out mirrored on Kite (issue #66).
-Port: `piney_battle::prim::pair_continues`, for the trails and the rays.
+Port: `piney_battle::gimmick::prim::pair_continues`, for the trails and the rays.
 It sends a GIF tag of `cczEffGSprim` (TEST 0x73001, ZBUF no write, ALPHA
 0x44) and `cczGsPrimPoly` (PRIM 0x4c, a gouraud blended strip) or
 `cczGsPrimLine` (PRIM 0x49, lines), each vertex RGBAQ and XYZ2.
@@ -3433,7 +3433,7 @@ giving the place w 1. The first five races' rows:
 | V 2 (rows 271-273) | 0x005e9340-0x005e9760 | 1, 1, 0 | flash | the animation's `EXT_evb1body01` ... |
 | V 4 | 0x005e98e0 | 1-4, 1-24, 0-2 | bezier (the dummies) and spline, both packets, flash | head, tail, dummies |
 
-**In the port.** `piney_battle::weapon` holds the rules: `WeaponCtrl`
+**In the port.** `piney_battle::enemy::weapon` holds the rules: `WeaponCtrl`
 (`ctrl`, `note`), `Weapon` (the cells as an array with indices for the
 links) and `rad_ctrl`. Its world (`WeaponWorld`, over `prim::RadWorld`)
 answers the node's matrix, `ccTransPosFW2LW` and the camera's turn. The
@@ -3520,7 +3520,7 @@ first call and re-read by `change_equip`. `Combat::arms_shown` runs the
 frame's `ArmsEffect`, `ClearArmsEffect` and `SetArmsEffectColor` shows
 in order, before `ccThEffect`. It poses the hands as the actor's play
 stands. `field_world` sends the strips on the effect layer as the cross's
-(`trail_packet`). `piney_battle::skill::start_arms_effect` is
+(`trail_packet`). `piney_battle::rules::skill::start_arms_effect` is
 `StartArmsEffect`: Kite's `AnimCtrl` calls it in piney-battle, a member's
 `fellow::Out::StartArmsEffect` in the combat. `Effects::arms_particles`
 starts the particles. The host answers `weaponEffPos` from the actor's
@@ -3570,7 +3570,7 @@ not the game's `ccObj` matrices.
 combat loop owns the characters (`Scene`: the `Char`s and the three command
 lists), newlib's `rand` (`Rand`) and `ccRand` (`Genrand`), calls a rule when
 the game would, and turns the `Event`s it returns (in call order) into
-effects; `affect::apply` runs every `EntryAffect` among them on the scene.
+effects; `rules::affect::apply` runs every `EntryAffect` among them on the scene.
 An enemy's `affectFlag`, `affectType`, `affectParam[0]` and `drainFlag`
 live on its `Char` only (`Char::enemy_affected`, `take_enemy_affect`,
 `enemy_drained`), as in the game's one object: an `Enemy` copy missed
@@ -3578,57 +3578,60 @@ every affect made outside an enemy's own frame (worklog 0372).
 The motion layer runs whole frames of the field's tasks, asks the world
 through `world::World` and its sub-traits, applies the affects it makes
 where the game makes them, and hands presentation back as outputs in the
-game's order.
+game's order. The modules sit by system: `enemy/`, `party/`, `rules/`,
+`gimmick/` and `boss/`, with the shared core (`tables`, `param`, `chara`,
+`scene`, `event`, `evparty`, `marker`, `camera`, `world`, `geom`, `rand`)
+at the root.
 
 | module | holds |
 | --- | --- |
 | `tables` | every table, read from `SLUS_202.67`, `DATA/GCMN.PRG` and `DATA/DEMO.PRG` at run time |
 | `param`, `chara` | the structures; `CalcReal`, `ConditionTimeCount`, levels |
-| `damage` | `CalcBattleDamage`, the protect gauge, `ccSkillDamage`, `ccSkillDamageValue` |
-| `skill` | types, costs, healing, holding, conditions, cures, `_ccSkillRequest` |
-| `flow` | `ccSkill` and `ccThSkill`, the normal attack's hit |
-| `affect` | `EntryAffect` and each character's `affectFunc` |
-| `exp`, `drain` | experience, infection, drops, Data Drain, `AreaItem` |
-| `item` | `useitem.cpp`, the save's item lists |
-| `enemy_ai` | `enemy.cpp`'s decisions, spawning and draining an enemy |
-| `party_ai` | `ccAI` and the message bus, `ccFellow::UseSkill`/`Attack` |
-| `party_chat` | `ccAI::ChatMessage*`, `ChatMessageModify`, `ChatMessageSender`, `Greeting`; the chat tables (`ChatTexts`) |
+| `rules::damage` | `CalcBattleDamage`, the protect gauge, `ccSkillDamage`, `ccSkillDamageValue` |
+| `rules::skill` | types, costs, healing, holding, conditions, cures, `_ccSkillRequest` |
+| `rules::flow` | `ccSkill` and `ccThSkill`, the normal attack's hit |
+| `rules::affect` | `EntryAffect` and each character's `affectFunc` |
+| `rules::exp`, `rules::drain` | experience, infection, drops, Data Drain, `AreaItem` |
+| `rules::item` | `useitem.cpp`, the save's item lists |
+| `enemy::ai` | `enemy.cpp`'s decisions, spawning and draining an enemy |
+| `party::ai` | `ccAI` and the message bus, `ccFellow::UseSkill`/`Attack` |
+| `party::chat` | `ccAI::ChatMessage*`, `ChatMessageModify`, `ChatMessageSender`, `Greeting`; the chat tables (`ChatTexts`) |
 | `world`, `geom` | the world's queries (`World`, `CharHit`, `Note`); the EE arithmetic: libvu0's vectors and matrices, the angle helpers (`ccSetDirc`, `ccSetRad`, `ccSetDist`, `ccGetDircChgF`, `ccPiLimit` ...) |
-| `frame` | `ccThSpc`: the strategy, the shout, `spcBattleCondition` |
-| `kite` | `ccPlayer::Main`, `ControlMove`, `AnimCtrl`, `CheckNote`, `Attack`, `AttackCancel`, `BreakSomething`, the player's frame conversions (`W2MPos`, `W2PPos`, `P2WPos`); `KiteWorld` |
-| `fellow`, `follow` | `ccFellow::Main`, `Move`, `Action`, `CheckNote`, `ccSpcChar::HitCheck`; `ccAI::FollowPlayer`, `LeavePlayer`, `FollowTarget`, `FollowTargetDirc`, `CheckFrontObstacle(F)`; `FellowWorld`, `Follow` (a runtime performing the follow calls) |
-| `navi`, `ai_move` | `ccNavi` (dungeon ways, town landmarks), `SetPathFindingMap`; `MoveP2P`, `FollowBeacon`, `CheckGoalBeaconPos`, `ManualControl`, `ActInTown`; `NaviWorld` |
-| `party_motion` | `Movement`: every movement call of the party AI performed by the modules above, as one runtime; `Share`, the world shared through a `RefCell` |
-| `entry`, `races` | the entry control (`ccThEntryCtrl`, `ccEntryObj::routine`, the entry functions, `ccMagicCircle`), where the entries come from (`EntryGimmick`, `WORLD`/`DUNGEON::SetMagicCircle`, the event's `entry_mc`), registration; the race constructors |
-| `enemy_motion` | `moveEnemy`, `animEnemy`, `ccEnemyCheckNote`, `dispEnemy`, the act helpers, the races' `action()`, `exclusive()`, `note()`; `ccEnemy::main` as a whole frame; `MotionWorld` |
+| `party::frame` | `ccThSpc`: the strategy, the shout, `spcBattleCondition` |
+| `party::kite` | `ccPlayer::Main`, `ControlMove`, `AnimCtrl`, `CheckNote`, `Attack`, `AttackCancel`, `BreakSomething`, the player's frame conversions (`W2MPos`, `W2PPos`, `P2WPos`); `KiteWorld` |
+| `party::fellow`, `party::follow` | `ccFellow::Main`, `Move`, `Action`, `CheckNote`, `ccSpcChar::HitCheck`; `ccAI::FollowPlayer`, `LeavePlayer`, `FollowTarget`, `FollowTargetDirc`, `CheckFrontObstacle(F)`; `FellowWorld`, `Follow` (a runtime performing the follow calls) |
+| `party::navi`, `party::ai_move` | `ccNavi` (dungeon ways, town landmarks), `SetPathFindingMap`; `MoveP2P`, `FollowBeacon`, `CheckGoalBeaconPos`, `ManualControl`, `ActInTown`; `NaviWorld` |
+| `party::motion` | `Movement`: every movement call of the party AI performed by the modules above, as one runtime; `Share`, the world shared through a `RefCell` |
+| `enemy::entry`, `enemy::races` | the entry control (`ccThEntryCtrl`, `ccEntryObj::routine`, the entry functions, `ccMagicCircle`), where the entries come from (`EntryGimmick`, `WORLD`/`DUNGEON::SetMagicCircle`, the event's `entry_mc`), registration; the race constructors |
+| `enemy::motion` | `moveEnemy`, `animEnemy`, `ccEnemyCheckNote`, `dispEnemy`, the act helpers, the races' `action()`, `exclusive()`, `note()`; `ccEnemy::main` as a whole frame; `MotionWorld` |
 | `evparty` | the events' party instructions (`pc_command`, the walks and puts, `pc_turn`, `pc_face`, `enemy_put`, `remove`), `hold` and `ccThEvHold`, `player_skill`, `battle_ready` |
 
 Once a frame the loop runs the field's tasks in their order ([A frame of the
-field](#a-frame-of-the-field)): `frame::SpcThread::frame` (`ccThSpc`);
-`party_ai::Crew::tick` (`ccThAISystem`); `kite::main` (`ccThPlayer`); for
-each party member `fellow::Frame::main`, its runtime a
-`party_motion::Movement` around the loop's own; `entry::EntryCtrl::frame`
+field](#a-frame-of-the-field)): `party::frame::SpcThread::frame` (`ccThSpc`);
+`party::ai::Crew::tick` (`ccThAISystem`); `party::kite::main` (`ccThPlayer`); for
+each party member `party::fellow::Frame::main`, its runtime a
+`party::motion::Movement` around the loop's own; `enemy::entry::EntryCtrl::frame`
 (`ccThEntryCtrl`), whose enemies each run
-`enemy_motion::Motion::enemy_main` through `entry::EnemySeam` (the rules of
-`enemy_ai` inside it);
-`flow::Skills::frame` with each running skill's animation state (finished,
-notes passed). Per action: `flow::Skills::request` when anyone starts a
+`enemy::motion::Motion::enemy_main` through `enemy::entry::EnemySeam` (the rules of
+`enemy::ai` inside it);
+`rules::flow::Skills::frame` with each running skill's animation state (finished,
+notes passed). Per action: `rules::flow::Skills::request` when anyone starts a
 skill (synchronously: the code reads `skillStatus` right after);
-`item::menu_use_item` from the item menu; the `drain` steps from the Data
+`rules::item::menu_use_item` from the item menu; the `rules::drain` steps from the Data
 Drain menu. At an area's start: the entry control's registration and
-`EntryGimmick`, the event's entries, `navi::PathMap::set_path_finding_map`
+`EntryGimmick`, the event's entries, `party::navi::PathMap::set_path_finding_map`
 (again after each dungeon room is built), a dungeon member's
 `Navi::set_dungeon_map_info`, the town's `TownMap::set_navi_map`.
 
 The world is one object behind `world::World` and the sub-traits
-(`navi::NaviWorld`, `fellow::FellowWorld`, `enemy_motion::MotionWorld`,
-`kite::KiteWorld`, `entry::Seam`, `entry::EntryGimmickSeam`); the frames and
+(`party::navi::NaviWorld`, `party::fellow::FellowWorld`, `enemy::motion::MotionWorld`,
+`party::kite::KiteWorld`, `enemy::entry::Seam`, `enemy::entry::EntryGimmickSeam`); the frames and
 the movement runtime call it in turn, never at once, so the loop shares it
-through a `RefCell` (`party_motion::Share`; `kite::Host` is Kite's world
+through a `RefCell` (`party::motion::Share`; `party::kite::Host` is Kite's world
 over it). The following's `aiOpenDirc` and the path finding's `buf`,
-`buf2` and `bufFlag` live in `party_motion::Keep`, kept from frame to frame.
+`buf2` and `bufFlag` live in `party::motion::Keep`, kept from frame to frame.
 `ccSkillCheck`
-(`flow::Skills::check`) is asked while the skills are lent to the frame, so
+(`rules::flow::Skills::check`) is asked while the skills are lent to the frame, so
 the loop keeps `Skills` in a `RefCell` too.
 
 **Checks.** Each check runs the game's function natively in `tools/eemu.py`

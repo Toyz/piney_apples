@@ -7,7 +7,7 @@
 
 use piney_battle::chara::spc_flag;
 use piney_battle::event::{Event, Who};
-use piney_battle::ride::{self, RideTables};
+use piney_battle::party::ride::{self, RideTables};
 
 use super::{World, tasks};
 use crate::camera::CamPad;

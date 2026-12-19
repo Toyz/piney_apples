@@ -176,7 +176,7 @@ pub(crate) fn base_exec_pattern_index<C: Patterns + ?Sized>(
 fn skill(cx: &mut Cx, on: Option<usize>, sid: i32, last: i32) {
     let me = cx.me;
     if let Some(tp) = on
-        && let Some(k) = crate::item::item_skill_request(cx.t, cx.scene, me, tp, sid, last, false, cx.rand)
+        && let Some(k) = crate::rules::item::item_skill_request(cx.t, cx.scene, me, tp, sid, last, false, cx.rand)
     {
         cx.out(Out::Skill(tp, k));
     }

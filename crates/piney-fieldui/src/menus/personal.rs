@@ -167,7 +167,7 @@ pub struct PersTexts {
     pub equip_raw: crate::menus::equip::EquipRaw,
     pub equip_change: Vec<Vec<u8>>,
     pub equip_warn: Vec<[Vec<u8>; 3]>,
-    pub category_order: piney_battle::item::CategoryOrder,
+    pub category_order: piney_battle::rules::item::CategoryOrder,
     /// PARTY's (menus 9, 68-70).
     pub party: crate::menus::party_menus::PartyTexts,
 }

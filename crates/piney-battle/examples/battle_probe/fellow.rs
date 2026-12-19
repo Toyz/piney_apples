@@ -1,5 +1,5 @@
 //! `battle_probe` requests for a party member's frame and its following
-//! (`piney_battle::fellow`, `piney_battle::follow`), as
+//! (`piney_battle::party::fellow`, `piney_battle::party::follow`), as
 //! `tools/test_battle_fellow_rs.py` sends them: `fel FN NARGS ARGS... WORLD
 //! FELLOW SCRIPT [NAVI] [RUN]`. `WORLD` is the party AI harness's world,
 //! `FELLOW` each character's state ([`read_fellow`]), `SCRIPT` the world's
@@ -12,14 +12,14 @@ use std::collections::VecDeque;
 use std::sync::OnceLock;
 
 use piney_battle::chara::{Char, Env};
-use piney_battle::exp::Party;
-use piney_battle::fellow::{self, FellowWorld, Field, Frame, MotionTables, Out};
-use piney_battle::follow::{self, Follow, FollowState};
 use piney_battle::geom::V4;
-use piney_battle::navi::{Navi, NaviWorld};
-use piney_battle::party_ai::*;
-use piney_battle::party_motion::{Keep, Movement, Share};
+use piney_battle::party::ai::*;
+use piney_battle::party::fellow::{self, FellowWorld, Field, Frame, MotionTables, Out};
+use piney_battle::party::follow::{self, Follow, FollowState};
+use piney_battle::party::motion::{Keep, Movement, Share};
+use piney_battle::party::navi::{Navi, NaviWorld};
 use piney_battle::rand::{Rand, Rng};
+use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit, Note, World};

@@ -1,4 +1,4 @@
-//! The enemies' fire breath ([`piney_battle::breath::Breath`]) driven line by
+//! The enemies' fire breath ([`piney_battle::enemy::breath::Breath`]) driven line by
 //! line for `tools/test_enemy_breath_rs.py`, which runs the game's own
 //! `ccEnemyBreath` in eemu and compares: `new KIND SMOKE SEED MTI`
 //! (`initBreath`), `set PARAMHEX DISP TRANS CNT M..` (`setBreath` with the
@@ -10,7 +10,7 @@
 use std::collections::VecDeque;
 use std::io::{BufRead, Write};
 
-use piney_battle::breath::{BrInfo, BrParam, BrPart, Breath, BreathOut, BreathWorld};
+use piney_battle::enemy::breath::{BrInfo, BrParam, BrPart, Breath, BreathOut, BreathWorld};
 use piney_battle::geom::{self, F, M4, V4};
 use piney_battle::rand::Genrand;
 

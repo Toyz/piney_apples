@@ -13,7 +13,7 @@ use super::*;
 /// The flute (key item 49) and a grown Grunty in pen 1 of `server`.
 fn give_flute(save: &mut piney_data::save::SaveData, server: i32) {
     save.set_u8(0x0cfc + 49, 1);
-    save.set_i16(piney_battle::ride::SAVE_GROWTH + 24 * server as usize + 0xe + 2, 1);
+    save.set_i16(piney_battle::party::ride::SAVE_GROWTH + 24 * server as usize + 0xe + 2, 1);
 }
 
 /// The first word triple in the tables' order that makes a random area on
@@ -268,12 +268,12 @@ fn the_grunty_flute_rides_and_dismounts() {
         assert_eq!(l.kite_pos, l.ride_pos, "plw.pos is the ride's");
     }
     assert!(dist(start, l.ride_pos) > 600.0, "it did not go far: {start:?} {l:?}");
-    assert!(acts.contains(&piney_battle::ride::act::RUN), "{acts:?}");
+    assert!(acts.contains(&piney_battle::party::ride::act::RUN), "{acts:?}");
     // Let go; it slows to a stand.
     for _ in 0..40 {
         l = step(&mut s, &mut pad, Buttons::NONE, 128, &mut events);
     }
-    assert_eq!(l.act, piney_battle::ride::act::IDLE, "{l:?}");
+    assert_eq!(l.act, piney_battle::party::ride::act::IDLE, "{l:?}");
     let stood = l.ride_pos;
     // Circle, the cancel button: the dismount's fade out with Main (10),
     // then the party awake and placed, the fade in (15).
@@ -378,7 +378,7 @@ fn seek_look(s: &Session) -> (bool, i32, [f32; 3], Option<Vec<u8>>) {
     let o = a.world().combat().ride.obj.as_ref().expect("riding");
     let t = o.ride.seek.target.map(f32::from_bits);
     let balloon = a.ui().ctrl.chat.slots.iter().find(|b| b.cf > 0 && b.who == 3 << 24).map(|b| b.text.clone());
-    (o.ride.flags & piney_battle::ride::flag::SEEK != 0, o.ride.seek.lead, [t[0], t[1], t[2]], balloon)
+    (o.ride.flags & piney_battle::party::ride::flag::SEEK != 0, o.ride.seek.lead, [t[0], t[1], t[2]], balloon)
 }
 
 /// Riding from the flute's call to the Grunty standing with Kite on it.

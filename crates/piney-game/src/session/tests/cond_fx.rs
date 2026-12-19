@@ -3,9 +3,9 @@
 //! it: `selectTarget`'s clear with no party to fight (0x00436d84) run from
 //! a blow outside the foe's frame, and `ccClearConditionAllEnemy`
 //! (0x0042e4f0, the Grunty Flute's). Another foe's blow is
-//! `piney_battle::enemy_motion`'s test.
+//! `piney_battle::enemy::motion`'s test.
 
-use piney_battle::enemy_ai::act;
+use piney_battle::enemy::ai::act;
 use piney_battle::param::cond;
 
 use super::revive::{area, field_with_mia_and_elk, generators_on, step};

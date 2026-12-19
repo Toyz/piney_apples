@@ -1,4 +1,4 @@
-//! Answers `tools/test_ride_rs.py`: runs `piney_battle::ride` (the riding
+//! Answers `tools/test_ride_rs.py`: runs `piney_battle::party::ride` (the riding
 //! Grunty, `ccPucciguso`) on the states and scripts it is sent and prints one
 //! JSON line per request (`ride_probe ISO < requests`). The commands:
 //! `tables`, `new` (the constructor), `main FRAMES ...`, `fn NAME ...`
@@ -12,9 +12,11 @@ use std::collections::VecDeque;
 use std::io::{BufRead, Write};
 
 use piney_battle::geom::V4;
-use piney_battle::kite::{MapBounds, Pad};
+use piney_battle::party::kite::{MapBounds, Pad};
+use piney_battle::party::ride::{
+    self, Globals, Input, Out, Ride, RideAnm, RideTables, RideWorld, Seek, SeekEntry, SeekList,
+};
 use piney_battle::rand::Rand;
-use piney_battle::ride::{self, Globals, Input, Out, Ride, RideAnm, RideTables, RideWorld, Seek, SeekEntry, SeekList};
 use piney_battle::world::{CharHit, Note};
 use piney_data::iso::Iso;
 
@@ -189,7 +191,7 @@ impl RideWorld for Script {
         (self.event_area, self.dungeon)
     }
     fn w2p(&mut self, pos: V4) -> V4 {
-        piney_battle::kite::w2p_pos(&self.bounds, self.player, pos).0
+        piney_battle::party::kite::w2p_pos(&self.bounds, self.player, pos).0
     }
     fn kite_name(&mut self) -> Vec<u8> {
         b"Kite".to_vec()

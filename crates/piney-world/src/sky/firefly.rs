@@ -272,7 +272,7 @@ impl Firefly {
                 return;
             }
         } else if let Some(r) = fly.roam
-            && !ee::le(piney_battle::enemy_ai::get_dist_on(fly.volume, r.eye, self.pos), ROAM)
+            && !ee::le(piney_battle::enemy::ai::get_dist_on(fly.volume, r.eye, self.pos), ROAM)
         {
             self.transparency = 0;
             back = Some(fly.player);

@@ -13,7 +13,7 @@ use crate::boss::Part;
 use crate::boss::kyvia::{as_me, plain_boss, set_base_param};
 use crate::boss::systems::{BossSystem, Hook, Others, Systems};
 use crate::boss::{BossBase, Cx, EffKind, Out, VF0};
-use crate::enemy_ai::rand_f;
+use crate::enemy::ai::rand_f;
 use crate::geom::{self, V4};
 use crate::param::cond;
 use crate::world::CharHit;
@@ -193,7 +193,7 @@ pub(crate) fn order(b: &mut BossBase, x: &mut Seed, cx: &mut Cx, n: i32, master_
             b.change_action(cx, act::FLY, 3, true);
         }
         4 => {
-            crate::fellow::entry_cmnd(cx.scene, me);
+            crate::party::fellow::entry_cmnd(cx.scene, me);
             x.exp_count = 150;
             x.blink_time = 30;
             x.charge = true;
@@ -229,7 +229,7 @@ fn on_exit(b: &mut BossBase, x: &mut Seed, cx: &mut Cx) {
     b.draw_sw = 0;
     b.body_hit_sw = 0;
     x.range_out = false;
-    crate::fellow::delete_cmnd(cx.scene, cx.me);
+    crate::party::fellow::delete_cmnd(cx.scene, cx.me);
     cx.out(Out::DeleteCmnd);
     charge_off(x, cx);
 }
@@ -379,7 +379,7 @@ fn on_fire(mb: &mut BossBase, x: &mut First, p: &mut Part<Seed>, cx: &mut Cx) {
 fn on_dead(b: &mut BossBase, x: &mut Seed, cx: &mut Cx) {
     match b.act_proccess {
         0 => {
-            crate::fellow::delete_cmnd(cx.scene, cx.me);
+            crate::party::fellow::delete_cmnd(cx.scene, cx.me);
             cx.out(Out::DeleteCmnd);
             b.body_hit_sw = 0;
             b.act_proccess += 1;
@@ -452,7 +452,7 @@ pub(crate) fn affect(b: &mut BossBase, cx: &mut Cx) {
         let mut h = crate::boss::hit_hp(hp, p0, (b.cheat_hp != 0).then_some(5), mhp);
         if h <= 0 {
             h = 0;
-            crate::affect::clear_conditions(&mut cx.scene.chars[me]);
+            crate::rules::affect::clear_conditions(&mut cx.scene.chars[me]);
             b.change_action(cx, act::DEAD, 2, true);
         } else if t == 1 {
             let n = if cx.env.count & 1 != 0 { 1 } else { 2 };
@@ -460,7 +460,7 @@ pub(crate) fn affect(b: &mut BossBase, cx: &mut Cx) {
         }
         cx.scene.chars[me].hp = h;
     }
-    if crate::skill::check_type_of(cx.t, i32::from(p1)) == 1 {
+    if crate::rules::skill::check_type_of(cx.t, i32::from(p1)) == 1 {
         cx.out(Pic::SeedShield { seed: me });
     }
 }

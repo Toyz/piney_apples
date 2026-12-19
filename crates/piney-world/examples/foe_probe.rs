@@ -80,10 +80,9 @@ fn answer(d: &Disc, files: &mut Files, looks: &mut HashMap<i32, EnemyLook>, circ
                     let swaps = list(l.model.swaps.iter().map(|s| format!("[{:?}, {:?}]", s.material, s.clut)));
                     let second = l.second.as_ref().map_or("null".to_string(), |m| format!("{:?}", m.file().stem));
                     let wait = l.clip(6).to_string();
-                    let wait2 = l
-                        .second
-                        .as_ref()
-                        .map_or("null".to_string(), |_| format!("{:?}", piney_battle::races::boss_anm_name(&wait)));
+                    let wait2 = l.second.as_ref().map_or("null".to_string(), |_| {
+                        format!("{:?}", piney_battle::enemy::races::boss_anm_name(&wait))
+                    });
                     println!(
                         "{{\"row\": {row}, \"src\": {}, \"file\": {:?}, \"clump\": {:?}, \"swaps\": {swaps}, \
                          \"anim\": {wait:?}, \"second\": {second}, \"anim2\": {wait2}}}",

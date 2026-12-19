@@ -1,6 +1,6 @@
 //! An item used from the menus: `ccUseItemRequest(plw, target, code, 0)`
 //! (gcmn 0x0057aa80) is one blocking call on the menu task in the game.
-//! The port splits it: `piney_battle::item::use_item_request` works out
+//! The port splits it: `piney_battle::rules::item::use_item_request` works out
 //! the whole use as steps ([`Step`]), the runtime answers the menu's
 //! [`Request::UseItem`] with them ([`crate::FieldUi::answer_item`]), and
 //! this module plays them where the call stood: the menu's own steps here,
@@ -9,7 +9,7 @@
 
 use std::collections::VecDeque;
 
-use piney_battle::item::{Info, Step};
+use piney_battle::rules::item::{Info, Step};
 
 use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl};

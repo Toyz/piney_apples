@@ -23,11 +23,11 @@ use super::{
     BaseActs, Boss, BossBase, Cx, EffKind, Fx as BossFx, Out, PassMode, Patterns, Tbl, VF0, base_exec_pattern_index,
     word,
 };
-use crate::enemy_ai::rand_f;
+use crate::enemy::ai::rand_f;
 use crate::geom::get_dirc;
 use crate::geom::{self, V4};
-use crate::item;
 use crate::param::cond;
+use crate::rules::item;
 
 type F = u32;
 
@@ -256,7 +256,7 @@ pub fn new(cx: &mut Cx, kite_pos: V4, kite_dirc: V4, center: V4) -> Boss {
     cx.scene.chars[me].pos = pos;
     b.dirc = kite_dirc;
     b.change_action(cx, act::NEUTRAL, 0, true);
-    crate::fellow::entry_cmnd(cx.scene, me);
+    crate::party::fellow::entry_cmnd(cx.scene, me);
     // InitAfterImage(anm, 30), InitStageEffect, InitCenterPos,
     // InitBossEffect(32), InitBossCamera(200, 1000).
     b.use_stage_eff = true;
@@ -540,7 +540,7 @@ fn on_dead(b: &mut BossBase, x: &mut Tarvos, cx: &mut Cx) {
     b.move_vector = VF0;
     match b.act_proccess {
         0 => {
-            crate::fellow::delete_cmnd(cx.scene, cx.me);
+            crate::party::fellow::delete_cmnd(cx.scene, cx.me);
             cx.out(Out::DeleteCmnd);
             x.eff_dead = Some(b.begin_dead_effect(cx, 0x44fa_0000, 0x44fa_0000));
             b.act_proccess += 1;
@@ -1345,7 +1345,7 @@ pub(super) fn affect(b: &mut BossBase, x: &mut Tarvos, cx: &mut Cx) {
         return;
     }
     let sid = i32::from(cx.scene.chars[me].affect.param[1]);
-    let kind = crate::skill::check_type_of(cx.t, sid);
+    let kind = crate::rules::skill::check_type_of(cx.t, sid);
     let shield = match x.def_mode {
         0 => kind == 0,
         1 => kind == 1,

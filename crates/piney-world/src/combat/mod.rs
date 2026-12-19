@@ -26,23 +26,29 @@ pub mod weapon;
 use std::cell::RefCell;
 
 use piney_battle::Char as BChar;
-use piney_battle::affect::{self, AffectCtx};
 use piney_battle::chara::CondFx;
 use piney_battle::chara::{AffectFunc, Env, spc_flag};
-use piney_battle::enemy_ai::{self, Enemy, EntryParam};
-use piney_battle::enemy_motion::MotionData;
-use piney_battle::entry::{self, EntryCtrl, EntryObj, Register, SpawnTables};
+use piney_battle::enemy::entry::{self, EntryCtrl, EntryObj, Register, SpawnTables};
+use piney_battle::enemy::motion::MotionData;
+use piney_battle::enemy::{
+    self,
+    ai::{Enemy, EntryParam},
+};
 use piney_battle::event::{Event, Events, Who};
 use piney_battle::evparty::{self, EvParty, Roster};
-use piney_battle::exp::{self, Party};
-use piney_battle::fellow::{self, MotionTables};
-use piney_battle::flow::{self, Skills};
-use piney_battle::frame::{SpcOut, SpcThread};
-use piney_battle::kite::{self, KiteTables, MapBounds};
 use piney_battle::param::{SpcParam, cond};
-use piney_battle::party_ai::{self, Ai as BAi, Crew, Parts, Runtime};
-use piney_battle::party_motion::{Keep, Movement, Share};
+use piney_battle::party::fellow::{self, MotionTables};
+use piney_battle::party::frame::{SpcOut, SpcThread};
+use piney_battle::party::kite::{self, KiteTables, MapBounds};
+use piney_battle::party::motion::{Keep, Movement, Share};
+use piney_battle::party::{
+    self,
+    ai::{Ai as BAi, Crew, Parts, Runtime},
+};
 use piney_battle::rand::{Genrand, Rand, Rng};
+use piney_battle::rules::affect::{self, AffectCtx};
+use piney_battle::rules::exp::{self, Party};
+use piney_battle::rules::flow::{self, Skills};
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit};
@@ -98,7 +104,7 @@ impl BattleData {
 pub struct KiteRef<'a> {
     pub who: usize,
     pub ch: &'a BChar,
-    pub spc: &'a party_ai::Spc,
+    pub spc: &'a party::ai::Spc,
     pub actor: Option<&'a Actor>,
     pub listed: bool,
 }
@@ -223,15 +229,17 @@ impl FxWorld<'_> {
         let (scene, rand) = (&mut *self.scene, &mut *self.rand);
         match call {
             SpellDamage::Target { attacker: Some(a), target: Some(tg), .. } => {
-                piney_battle::damage::skill_damage(t, scene, a, tg, sk, &mut ac, sid, rand, d.env, d.ev);
+                piney_battle::rules::damage::skill_damage(t, scene, a, tg, sk, &mut ac, sid, rand, d.env, d.ev);
             }
             SpellDamage::At { attacker: Some(a), pos, ttype, .. } => {
-                piney_battle::damage::skill_damage_at(t, scene, a, w2p(pos), ttype, sk, sid, rand, d.env, d.ev);
+                piney_battle::rules::damage::skill_damage_at(t, scene, a, w2p(pos), ttype, sk, sid, rand, d.env, d.ev);
             }
             SpellDamage::Area { attacker: Some(a), target, pos, ttype, .. } => {
                 let tg = target.unwrap_or(a);
                 let pos = w2p(pos);
-                piney_battle::damage::skill_damage2(t, scene, a, tg, pos, ttype, sk, &mut ac, sid, rand, d.env, d.ev);
+                piney_battle::rules::damage::skill_damage2(
+                    t, scene, a, tg, pos, ttype, sk, &mut ac, sid, rand, d.env, d.ev,
+                );
             }
             _ => {}
         }
@@ -416,9 +424,9 @@ fn enemy_cleared(
     fx: &mut std::collections::HashMap<usize, i32>,
     shows: &mut Vec<Show>,
     c: usize,
-    out: &[enemy_ai::Out],
+    out: &[enemy::ai::Out],
 ) {
-    let cleared = out.iter().any(|o| matches!(o, enemy_ai::Out::ClearConditionEffect));
+    let cleared = out.iter().any(|o| matches!(o, enemy::ai::Out::ClearConditionEffect));
     if cleared && fx.remove(&c).is_some() {
         shows.push(Show::ConditionEffect { who: c, act: CondFx::Delete, num: -1 });
     }
@@ -493,7 +501,7 @@ pub struct Combat {
     pub ev_hold: Option<evparty::Hold>,
     /// The boxes' and idols' rays this frame (`ccPrimRadiate::disp`): each
     /// ray's four points in the world with their colours.
-    pub rays: Vec<Vec<[piney_battle::prim::PrimVert; 4]>>,
+    pub rays: Vec<Vec<[piney_battle::gimmick::prim::PrimVert; 4]>>,
     /// The enemies' weapon controllers ([`weapon`]) and their trails this
     /// frame.
     pub weapons: weapon::Weapons,
@@ -599,7 +607,7 @@ impl Entrance {
 pub struct MemberItem {
     pub user: usize,
     pub target: usize,
-    pub steps: Vec<piney_battle::item::Step>,
+    pub steps: Vec<piney_battle::rules::item::Step>,
 }
 
 /// What `ccUseItemRequest` reads of the world for `cp`'s use: the player,
@@ -612,8 +620,8 @@ pub(crate) fn item_env(
     crew: &Crew,
     skills: &Skills,
     cp: usize,
-) -> piney_battle::item::ItemEnv {
-    piney_battle::item::ItemEnv {
+) -> piney_battle::rules::item::ItemEnv {
+    piney_battle::rules::item::ItemEnv {
         player: kite,
         party,
         parody,
@@ -629,10 +637,10 @@ pub(crate) fn item_env(
 struct Own<'c, 'w, W: ?Sized>(&'c RefCell<&'w mut W>);
 
 impl<W: Runtime + ?Sized> Runtime for Own<'_, '_, W> {
-    fn call(&mut self, call: party_ai::Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
+    fn call(&mut self, call: party::ai::Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
         self.0.borrow_mut().call(call, scene, crew, rng)
     }
-    fn call_ctx(&mut self, call: party_ai::Call, p: Parts<'_>) -> i32 {
+    fn call_ctx(&mut self, call: party::ai::Call, p: Parts<'_>) -> i32 {
         self.0.borrow_mut().call_ctx(call, p)
     }
     fn w2p(&mut self, pos: V4) -> V4 {
@@ -655,7 +663,7 @@ impl entry::Seam for Objects {
         false
     }
     fn make_enemy(&mut self, cx: &mut entry::Cx, _race: i32, ent: &EntryParam, who: usize) -> (BChar, Enemy) {
-        piney_battle::races::init_enemy(cx, ent, who)
+        piney_battle::enemy::races::init_enemy(cx, ent, who)
     }
     fn make_gimmick(&mut self, cx: &mut entry::Cx, ent: &EntryParam, _who: usize) -> (BChar, EntryObj) {
         let mut ch = entry::gimmick_char(cx.st, ent.id);
@@ -760,7 +768,7 @@ impl Combat {
         let who: Vec<usize> = self.ctrl.active_enemies(&self.foes).collect();
         for c in who {
             let mut out = Vec::new();
-            enemy_ai::clear_condition_enemy(&mut self.scene.chars[c], &mut out);
+            enemy::ai::clear_condition_enemy(&mut self.scene.chars[c], &mut out);
             enemy_cleared(&mut self.cond_fx, &mut self.shows, c, &out);
         }
     }
@@ -1551,9 +1559,9 @@ impl Combat {
         let members: Vec<usize> =
             (self.members.iter().map(|m| m.1)).filter(|&w| Some(w) != kite && self.crew.spc.contains_key(&w)).collect();
         for &w in &members {
-            piney_battle::fellow::sync_in(&self.scene, &mut self.crew, w);
+            piney_battle::party::fellow::sync_in(&self.scene, &mut self.crew, w);
         }
-        let game = party_ai::Game { in_battle: self.battle.in_battle, ..party_ai::Game::default() };
+        let game = party::ai::Game { in_battle: self.battle.in_battle, ..party::ai::Game::default() };
         let mut rt = chat::Quiet;
         let p =
             Parts { t, scene: &mut self.scene, party, save, crew: &mut self.crew, game: &game, ents, rng: &mut g.rand };
@@ -1565,7 +1573,7 @@ impl Combat {
         // moveFlag and runFlag 0) into the character, or the member's next
         // frame reads the old flags back and it runs on while spoken to.
         for w in members {
-            piney_battle::fellow::sync_out(&mut self.scene, &self.crew, w);
+            piney_battle::party::fellow::sync_out(&mut self.scene, &self.crew, w);
         }
     }
 
@@ -1639,7 +1647,7 @@ impl Combat {
         };
         self.env = env;
         let annihilated = self.annihilated();
-        let game = party_ai::Game {
+        let game = party::ai::Game {
             in_battle,
             area,
             field: x.scene.dungeon,
@@ -1873,7 +1881,7 @@ impl Combat {
                     }
                     fellow::Out::StartArmsEffect(sid) => {
                         let ch = &mut self.scene.chars[m];
-                        for [a, b, row] in piney_battle::skill::start_arms_effect(t, ch, i32::from(sid)) {
+                        for [a, b, row] in piney_battle::rules::skill::start_arms_effect(t, ch, i32::from(sid)) {
                             stage.shows.push(Show::ArmsParticles { who: m, a, b, row });
                         }
                     }
@@ -1908,11 +1916,11 @@ impl Combat {
         let pframe = stage::PlayerFrame { bounds, player: self.scene.chars[kite_i].pos };
         let mut cleared = Vec::new();
         {
-            let mut ai = enemy_ai::Ai {
+            let mut ai = enemy::ai::Ai {
                 t,
                 scene: &mut self.scene,
                 foes: &mut self.foes[..],
-                world: enemy_ai::World {
+                world: enemy::ai::World {
                     puppet_show: x.puppet_show,
                     ride: self.ride.flag,
                     active_enemies: 0,
@@ -2090,14 +2098,14 @@ impl Combat {
                     }
                     stage.shows.push(Show::Entry(o));
                 }
-                entry::Out::Radiate { out: piney_battle::prim::RadOut::Draw(ref rays), .. } => {
+                entry::Out::Radiate { out: piney_battle::gimmick::prim::RadOut::Draw(ref rays), .. } => {
                     self.rays.push(rays.clone());
                 }
                 // ccPrimRadiate::setLight's AddGrp, delLight's DelGrp.
-                entry::Out::Radiate { who, out: piney_battle::prim::RadOut::LightOn(l) } => {
+                entry::Out::Radiate { who, out: piney_battle::gimmick::prim::RadOut::LightOn(l) } => {
                     self.gimmick_lights.rays.insert(who, l);
                 }
-                entry::Out::Radiate { who, out: piney_battle::prim::RadOut::LightOff } => {
+                entry::Out::Radiate { who, out: piney_battle::gimmick::prim::RadOut::LightOff } => {
                     self.gimmick_lights.rays.remove(&who);
                 }
                 // ccSpcMessageOpenTrapBox: ccAISysMsgSend(name, -1, Kite's
@@ -2120,13 +2128,13 @@ impl Combat {
                 let Some(sk) = t.skill(sid).cloned() else { continue };
                 let mut ev = Events::new();
                 let att = self.scene.chars[who].clone();
-                let d = piney_battle::damage::calc_battle_damage(
+                let d = piney_battle::rules::damage::calc_battle_damage(
                     t,
                     &att,
                     &mut self.scene.chars[tg],
                     &sk,
                     ONE,
-                    piney_battle::damage::Roll::Draw,
+                    piney_battle::rules::damage::Roll::Draw,
                     listed,
                     &mut x.gens.rand,
                     &env,
@@ -2155,14 +2163,14 @@ impl Combat {
         let exps: Vec<i16> = stage.shows[first_show..]
             .iter()
             .filter_map(|s| match s {
-                Show::Enemy(_, piney_battle::enemy_motion::Call::Rule(enemy_ai::Out::Exp { level })) => Some(*level),
+                Show::Enemy(_, piney_battle::enemy::motion::Call::Rule(enemy::ai::Out::Exp { level })) => Some(*level),
                 _ => None,
             })
             .collect();
         // A gold goblin shaking off a hold: game.inBattleDist, which
         // ccThGameCtrl reads on the next frame.
         let dist = stage.shows[first_show..].iter().rev().find_map(|s| match s {
-            Show::Enemy(_, piney_battle::enemy_motion::Call::Rule(enemy_ai::Out::InBattleDist(d))) => Some(*d),
+            Show::Enemy(_, piney_battle::enemy::motion::Call::Rule(enemy::ai::Out::InBattleDist(d))) => Some(*d),
             _ => None,
         });
         drop(stage);
@@ -2200,7 +2208,7 @@ impl Combat {
         if self.boss.is_some() {
             self.fx_call(x, bounds, |fx, w| fx.boss_effects(w), fx, None);
             self.gens_alive = fx.boss_gens_alive();
-            let world = enemy_ai::World {
+            let world = enemy::ai::World {
                 puppet_show: x.puppet_show,
                 ride: self.ride.flag,
                 active_enemies: 0,
@@ -2480,11 +2488,11 @@ impl Combat {
             Event::EnemyRetarget(Who::Char(c)) => {
                 let Some(k) = self.kite else { return };
                 let pframe = stage::PlayerFrame { bounds, player: self.scene.chars[k].pos };
-                let mut ai = enemy_ai::Ai {
+                let mut ai = enemy::ai::Ai {
                     t: &self.data.t,
                     scene: &mut self.scene,
                     foes: &mut self.foes[..],
-                    world: enemy_ai::World {
+                    world: enemy::ai::World {
                         puppet_show,
                         ride: self.ride.flag,
                         active_enemies: 0,
@@ -2543,7 +2551,7 @@ impl Combat {
     /// `clearConditionEnemy` as it dies, a felled party character's
     /// `Influence`), shows from `from` on, in order.
     fn disp_conditions_shown(&mut self, from: usize) {
-        use piney_battle::{enemy_ai, enemy_motion, fellow, kite};
+        use piney_battle::{enemy, party::fellow, party::kite};
         let who = |me: usize, w: Who| match w {
             Who::Me => Some(me),
             Who::Char(c) => Some(c),
@@ -2565,17 +2573,17 @@ impl Combat {
                 | Show::Member(k, fellow::Out::Rule(Event::DispCondition(w))) => {
                     who(*k, *w).map(|c| (c, Call::Disp { party: true }))
                 }
-                Show::Enemy(k, enemy_motion::Call::Rule(enemy_ai::Out::Rule(Event::DispCondition(w)))) => {
+                Show::Enemy(k, enemy::motion::Call::Rule(enemy::ai::Out::Rule(Event::DispCondition(w)))) => {
                     who(*k, *w).map(|c| (c, Call::Disp { party: false }))
                 }
-                Show::Enemy(k, enemy_motion::Call::Rule(enemy_ai::Out::ClearConditionEffect)) => {
+                Show::Enemy(k, enemy::motion::Call::Rule(enemy::ai::Out::ClearConditionEffect)) => {
                     Some((*k, Call::Clear))
                 }
                 // Influence's ClearConditionEffect from an affect in a
                 // frame (Kite or a member felled by a blow there, by poison).
                 Show::Kite(k, kite::Out::Rule(Event::ClearConditionEffect(w)))
                 | Show::Member(k, fellow::Out::Rule(Event::ClearConditionEffect(w)))
-                | Show::Enemy(k, enemy_motion::Call::Rule(enemy_ai::Out::Rule(Event::ClearConditionEffect(w)))) => {
+                | Show::Enemy(k, enemy::motion::Call::Rule(enemy::ai::Out::Rule(Event::ClearConditionEffect(w)))) => {
                     who(*k, *w).map(|c| (c, Call::Clear))
                 }
                 _ => None,
@@ -2652,7 +2660,7 @@ impl Combat {
                 Call::Clear => w.clear(),
                 Call::Colour(sid) => {
                     let stype = t.skill(sid).map_or(0, |s| s.ty);
-                    w.set_color(piney_battle::skill::check_type_attribute(stype));
+                    w.set_color(piney_battle::rules::skill::check_type_attribute(stype));
                 }
             }
         }
@@ -2773,7 +2781,7 @@ impl Combat {
     }
 
     /// A decision of the party AI made outside the frames (the CHAT
-    /// menu's orders): `f` on a [`party_ai::Ctx`] whose runtime is the
+    /// menu's orders): `f` on a [`party::ai::Ctx`] whose runtime is the
     /// field.
     #[allow(clippy::too_many_arguments)]
     pub fn with_ai<R>(
@@ -2785,14 +2793,14 @@ impl Combat {
         save: &mut SaveData,
         in_battle: i32,
         spc: &SpcThread,
-        f: impl FnOnce(&mut party_ai::Ctx) -> R,
+        f: impl FnOnce(&mut party::ai::Ctx) -> R,
     ) -> R {
         let d = self.data.clone();
         let t = &d.t;
         let area = scene.area;
         let bounds = Self::bounds(area, hits);
         let player = self.kite.map_or(ee::VF0, |k| self.scene.chars[k].pos);
-        let game = party_ai::Game {
+        let game = party::ai::Game {
             in_battle,
             area,
             field: scene.dungeon,
@@ -2801,7 +2809,7 @@ impl Combat {
             party_strategy: spc.party_strategy,
             player: self.kite,
             field_24: scene.field,
-            ..party_ai::Game::default()
+            ..party::ai::Game::default()
         };
         let ents = self.ctrl.list(entry::Kind::Enemy);
         let annihilated = self.party.annihilated(&self.scene);
@@ -2836,7 +2844,7 @@ impl Combat {
             parody: self.parody,
             effect_sw: self.cond_fx_shown,
         };
-        let mut ctx = party_ai::Ctx {
+        let mut ctx = party::ai::Ctx {
             t,
             scene: &mut self.scene,
             party: &self.party,
@@ -2872,7 +2880,7 @@ impl Combat {
         out
     }
 
-    /// `ccUseItemRequest(cp, tp, code, 0)`'s rules (`piney_battle::item`):
+    /// `ccUseItemRequest(cp, tp, code, 0)`'s rules (`piney_battle::rules::item`):
     /// the steps of the use, the scene already changed by it.
     pub fn use_item(
         &mut self,
@@ -2882,16 +2890,16 @@ impl Combat {
         code: i32,
         parody: bool,
         arg: i32,
-    ) -> Vec<piney_battle::item::Step> {
+    ) -> Vec<piney_battle::rules::item::Step> {
         let t = &self.data.t;
         let mut env = item_env(self.kite, self.party, parody, &self.crew, &self.skills.borrow(), cp);
-        piney_battle::item::use_item_request(t, &mut self.scene, &mut env, cp, tp, code, arg, &mut g.rand)
+        piney_battle::rules::item::use_item_request(t, &mut self.scene, &mut env, cp, tp, code, arg, &mut g.rand)
     }
 
     /// An item's skill (`ccItemSkillRequest` and its variants, as
     /// `ccUseItemRequest` made it) started: the caster's normal attack
     /// ended, the run added with the item's amount, `effSkillStart`.
-    pub fn item_skill(&mut self, cp: usize, tp: usize, k: &piney_battle::item::ItemSkill) {
+    pub fn item_skill(&mut self, cp: usize, tp: usize, k: &piney_battle::rules::item::ItemSkill) {
         let t = &self.data.t;
         if self.skills.borrow_mut().add_item(t, &self.scene, cp, tp, k).is_some() {
             stage::skill_shows(&mut self.shows, cp, Some(tp), k.sid, k.request.as_ref());
@@ -2993,7 +3001,7 @@ impl Combat {
     /// `DataDrainMenu`'s rules after its movie (gcmn 0x00533010-0x00533470)
     /// on Kite's target `tp` with skill `sid`: the infection into `save`,
     /// the drops, and `ccDeleteCmnd` on a target that is not a boss
-    /// ([`piney_battle::drain::drain`]). A boss's `EntryAffect(21)` is the
+    /// ([`piney_battle::rules::drain::drain`]). A boss's `EntryAffect(21)` is the
     /// menu's own request, before the movie.
     pub fn data_drain(
         &mut self,
@@ -3001,9 +3009,9 @@ impl Combat {
         tp: usize,
         sid: i32,
         save: &mut piney_data::save::SaveData,
-    ) -> piney_battle::drain::Drain {
-        let Some(k) = self.kite else { return piney_battle::drain::Drain::default() };
-        let d = piney_battle::drain::drain(&self.data.t, &self.scene, save, k, tp, sid, &mut g.rand);
+    ) -> piney_battle::rules::drain::Drain {
+        let Some(k) = self.kite else { return piney_battle::rules::drain::Drain::default() };
+        let d = piney_battle::rules::drain::drain(&self.data.t, &self.scene, save, k, tp, sid, &mut g.rand);
         if d.remove_target {
             fellow::delete_cmnd(&mut self.scene, tp);
         }
@@ -3011,21 +3019,23 @@ impl Combat {
     }
 
     /// Data Drain's side effect on the party (step 10,
-    /// [`piney_battle::drain::side_effect`]), and what it starts
+    /// [`piney_battle::rules::drain::side_effect`]), and what it starts
     /// ([`Show::DrainSide`], in the game's order).
     pub fn drain_side_effect(
         &mut self,
         g: &mut piney_data::rand::Gens,
         save: &mut piney_data::save::SaveData,
-    ) -> piney_battle::drain::SideEffect {
-        let Some(k) = self.kite else { return piney_battle::drain::SideEffect::default() };
+    ) -> piney_battle::rules::drain::SideEffect {
+        let Some(k) = self.kite else { return piney_battle::rules::drain::SideEffect::default() };
         let party = self.party;
         let s = match self.force_side_draws.take() {
             Some(first) => {
                 let mut rng = Primed { first: first.into_iter(), rest: &mut g.rand };
-                piney_battle::drain::side_effect(&self.data.t, &mut self.scene, &party, k, save, &mut rng)
+                piney_battle::rules::drain::side_effect(&self.data.t, &mut self.scene, &party, k, save, &mut rng)
             }
-            None => piney_battle::drain::side_effect(&self.data.t, &mut self.scene, &party, k, save, &mut g.rand),
+            None => {
+                piney_battle::rules::drain::side_effect(&self.data.t, &mut self.scene, &party, k, save, &mut g.rand)
+            }
         };
         self.shows.extend(s.starts.iter().map(|&st| Show::DrainSide(st)));
         s

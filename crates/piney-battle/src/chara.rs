@@ -144,7 +144,7 @@ pub struct Char {
     /// `ccChar.targetChar` (+0x78): whom the character's skill aims at; a
     /// party member hit by a foe turns to it.
     pub target_char: Option<usize>,
-    /// How [`crate::affect`] applies an affect to this character, and what
+    /// How [`crate::rules::affect`] applies an affect to this character, and what
     /// the last one left (`affectType`, `affectParam`, `affectPerson`).
     pub affect: AffectState,
     /// The `ccSpcChar` (and `ccFellow`, `ccEnemy`) members the affects

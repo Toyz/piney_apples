@@ -1,11 +1,11 @@
-//! The Spring of Myst (`FountainMenu3`'s answer, `piney_battle::spring`)
+//! The Spring of Myst (`FountainMenu3`'s answer, `piney_battle::rules::spring`)
 //! for players: which lakes it stands in, what each kind of lake does to a
 //! piece thrown in, and what it knows on each server below and from area
 //! level 4. A lake's kind is its `bgnum` (`WORLD_MAN::GetBG`), the
 //! area's weather row: field type 4 holds it below 4
 //! (`piney_data::area::clamp_weather`), so a lake is 0-3.
 
-use piney_battle::spring::{self as rule, Answer};
+use piney_battle::rules::spring::{self as rule, Answer};
 use piney_data::tables::fieldui::FieldUi;
 use piney_data::world::Server;
 

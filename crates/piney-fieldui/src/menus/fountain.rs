@@ -25,7 +25,7 @@ pub const QUESTION: &[u8] = b"#W?";
 pub const FOUNTAIN_COUNT: [usize; 2] = [0x7470, 0x7472];
 /// The voices' group (`ccEvVoiceRequest(-20, talkNum ...)`).
 pub const VOICE_GRP: i32 = -20;
-pub use piney_battle::spring::{GOLDEN_AXE, SILVER_AXE};
+pub use piney_battle::rules::spring::{GOLDEN_AXE, SILVER_AXE};
 
 /// The spring's texts and tables.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -302,10 +302,10 @@ pub fn after(m: &mut MenuCtrl, t: Tail, x: &mut Ctx) {
 }
 
 /// Whether the spring knows item `item` (`category << 16 | id`) here
-/// (`piney_battle::spring::known`).
+/// (`piney_battle::rules::spring::known`).
 fn known(x: &Ctx, item: i32) -> bool {
     let (g, f) = (x.world.game, &x.texts.fountain);
-    piney_battle::spring::known(&f.fe, &f.f_limit, g.server, g.word_level, item).0.is_some()
+    piney_battle::rules::spring::known(&f.fe, &f.f_limit, g.server, g.word_level, item).0.is_some()
 }
 
 /// The line `talkNum + k`.
@@ -620,7 +620,7 @@ fn result(m: &mut MenuCtrl, x: &mut Ctx) {
             m.proccess = 17;
         }
         0 => {
-            use piney_battle::spring::{Answer, answer};
+            use piney_battle::rules::spring::{Answer, answer};
             let item = m.item_num;
             let (g, f) = (x.world.game, &x.texts.fountain);
             let Answer::Moved { item: given, step, .. } =

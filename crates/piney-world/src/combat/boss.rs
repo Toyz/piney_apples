@@ -11,13 +11,13 @@ use piney_data::keyed::Keyed;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use piney_battle::affect::AffectCtx;
 use piney_battle::boss::defs::{self, BodyPick, BossDef, PartBody, Spawn};
 use piney_battle::boss::{self, Boss, BossEnv, Cams, Out, WavePlace};
 use piney_battle::chara::{AffectFunc, Env};
-use piney_battle::enemy_ai::World;
+use piney_battle::enemy::ai::World;
 use piney_battle::event::{Event, Events, Who};
 use piney_battle::param::cond;
+use piney_battle::rules::affect::AffectCtx;
 use piney_battle::world::CharHit;
 
 use super::Combat;
@@ -84,7 +84,7 @@ pub struct BossRun {
     /// the boss's place and heading (Gorre's brothers each their own).
     pub waves: Vec<(u32, V4, V4, WavePlace)>,
     /// The boss's omni light while it is in the group ([`Out::Light`]).
-    pub light: Option<piney_battle::prim::OmniLight>,
+    pub light: Option<piney_battle::gimmick::prim::OmniLight>,
     /// Its `PreDrawAnm`'s `SetFogBlend` this frame ([`Out::Fog`]), which its
     /// body's draw keeps when `ccBoss::Draw` sets no blend of its own.
     pub fog: Option<crate::chara::foe::FogBlend>,
@@ -1130,7 +1130,7 @@ struct FieldView<'h, 'w, 'c> {
     hits: &'h RefCell<&'w mut crate::hit::Hits>,
     kite: Option<usize>,
     actors: &'c std::collections::BTreeMap<usize, Actor>,
-    spc: &'c std::collections::BTreeMap<usize, piney_battle::party_ai::Spc>,
+    spc: &'c std::collections::BTreeMap<usize, piney_battle::party::ai::Spc>,
 }
 
 impl boss::Field for FieldView<'_, '_, '_> {

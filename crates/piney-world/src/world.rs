@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use piney_battle::entry::EventRegistry;
+use piney_battle::enemy::entry::EventRegistry;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_data::save::offset;
@@ -50,7 +50,7 @@ pub use lights::CastLights;
 pub type EventEntries = ([[i16; 4]; 16], [[i16; 4]; 16]);
 
 /// What `ccRegisterEventMng(0)` reads for its enemy rows in `scene`
-/// (`piney_battle::entry::EventRegistry`): `game.field`,
+/// (`piney_battle::enemy::entry::EventRegistry`): `game.field`,
 /// `ccRegisterDifficultyEnemy`'s list and rank, the event's entries.
 fn event_registry(
     volume: piney_data::volume::Volume,
@@ -62,7 +62,7 @@ fn event_registry(
     let (en, mc) = entries.map_or_else(Default::default, |(en, mc)| (en.to_vec(), mc.to_vec()));
     EventRegistry {
         field: scene.field,
-        difficulty: piney_battle::entry::difficulty(volume, &d),
+        difficulty: piney_battle::enemy::entry::difficulty(volume, &d),
         entries: en,
         entries_mc: mc,
     }
@@ -99,7 +99,7 @@ fn entry_bit(e: &[i16; 4]) -> u32 {
 /// `entry.exist`, their drained forms too), whose files
 /// `ccEntryCtrl::initEntryCCS` loads.
 fn registered(data: &BattleData, registry: &EventRegistry) -> Vec<i32> {
-    let mut reg = piney_battle::entry::Register::default();
+    let mut reg = piney_battle::enemy::entry::Register::default();
     reg.register_event_mng(&data.t, &data.st, registry);
     reg.existing().collect()
 }
@@ -174,7 +174,7 @@ pub struct World {
     pub(crate) combat: Combat,
     /// The event's entries `ccEntryEventMng` places when the entry control
     /// starts: `entry_mc`, `entry`, and the event positions.
-    pub(crate) event_entries: (Vec<[i16; 4]>, Vec<[i16; 4]>, Vec<piney_battle::entry::EvPos>),
+    pub(crate) event_entries: (Vec<[i16; 4]>, Vec<[i16; 4]>, Vec<piney_battle::enemy::entry::EvPos>),
     /// `compulsionGameOver` (main 0x00378c74): a game over forced from
     /// outside the battle. Nothing the port runs sets it yet.
     pub compulsion_game_over: bool,
@@ -994,7 +994,7 @@ impl World {
         &mut self,
         entries_mc: Vec<[i16; 4]>,
         entries: Vec<[i16; 4]>,
-        positions: Vec<piney_battle::entry::EvPos>,
+        positions: Vec<piney_battle::enemy::entry::EvPos>,
     ) {
         // The enemies' and portals' files are a field's or a dungeon's
         // list's (ccSetFileListField, ccSetFileListDungeon); a town's
@@ -1092,7 +1092,7 @@ impl World {
     /// The event manager's 16 positions as the script has set them since
     /// the area's set-up (`set_pos`, `marker_pos`): what an NPC's put or
     /// walk to a marker reads (`evPos`, eventMng +0x1c0).
-    pub fn set_event_positions(&mut self, positions: Vec<piney_battle::entry::EvPos>) {
+    pub fn set_event_positions(&mut self, positions: Vec<piney_battle::enemy::entry::EvPos>) {
         self.event_entries.2 = positions;
     }
 
@@ -1366,7 +1366,7 @@ impl World {
     /// survives it goes into `g_entryList`, which the carry holds for the
     /// next room's set-up (the magic portals, the boxes and idols of
     /// `EntryGimmick`, an event's enemies; see
-    /// `piney_battle::entry::EntryCtrl::keep`). For another scene (a lake's
+    /// `piney_battle::enemy::entry::EntryCtrl::keep`). For another scene (a lake's
     /// other dungeon) every object is deleted and nothing is kept.
     fn keep_entries(&mut self) {
         if !self.area.keeps_entries() || !self.combat.started {
@@ -1482,7 +1482,7 @@ impl World {
         let mut files = crate::chara::foe::Files::new(self.archive.clone());
         self.combat.cast.looks.add_enemies(&mut files, &self.combat.data, &[row]);
         let s = self.carry.scene;
-        let mut ep = piney_battle::entry::entry_param_clear();
+        let mut ep = piney_battle::enemy::entry::entry_param_clear();
         ep.pos = pos;
         ep.dirc = [0, 0, dirc, ONE];
         ep.id = row;
@@ -1870,7 +1870,7 @@ impl World {
     pub fn remove_trap_effect(&mut self) {
         let Some(i) = self.command_target() else { return };
         let pos = self.combat.scene.chars[i].pos;
-        self.combat.shows.push(combat::Show::Entry(piney_battle::entry::Out::TrapRemoved { pos }));
+        self.combat.shows.push(combat::Show::Entry(piney_battle::enemy::entry::Out::TrapRemoved { pos }));
     }
 
     /// `cmndTargetFix` from the field's menus.
@@ -1904,7 +1904,7 @@ impl World {
         let area = self.carry.scene.area;
         let hits = &mut self.area.core_mut().hits;
         let b = Combat::bounds(area, hits);
-        let ents = self.combat.ctrl.list(piney_battle::entry::Kind::Enemy);
+        let ents = self.combat.ctrl.list(piney_battle::enemy::entry::Kind::Enemy);
         // The globals as the caller (a menu, a script) finds them.
         self.combat.env = piney_battle::chara::Env {
             plcol: self.carry.state.save.u8(piney_data::save::offset::PLCOL),
@@ -1934,7 +1934,7 @@ impl World {
     /// Data Drain's rules on the scene ([`Combat::data_drain`]): Kite drains
     /// `target` with skill `sid`; the save's infection rises, and the drops
     /// come back.
-    pub fn data_drain(&mut self, target: usize, sid: i32) -> piney_battle::drain::Drain {
+    pub fn data_drain(&mut self, target: usize, sid: i32) -> piney_battle::rules::drain::Drain {
         self.combat.data_drain(&mut self.carry.state.main.gens, target, sid, &mut self.carry.state.save)
     }
 
@@ -1965,7 +1965,7 @@ impl World {
     }
 
     /// Data Drain's side effect on the party ([`Combat::drain_side_effect`]).
-    pub fn drain_side_effect(&mut self) -> piney_battle::drain::SideEffect {
+    pub fn drain_side_effect(&mut self) -> piney_battle::rules::drain::SideEffect {
         self.combat.drain_side_effect(&mut self.carry.state.main.gens, &mut self.carry.state.save)
     }
 
@@ -1979,7 +1979,7 @@ impl World {
     /// now, and the whole use as steps in the game's order, which the menu
     /// plays (its windows and waits) and hands back one at a time
     /// ([`World::item_step`]). Nothing without Kite.
-    pub fn use_item(&mut self, target: usize, code: i32, arg: i32) -> Vec<piney_battle::item::Step> {
+    pub fn use_item(&mut self, target: usize, code: i32, arg: i32) -> Vec<piney_battle::rules::item::Step> {
         let Some(k) = self.combat.kite else { return Vec::new() };
         let parody = self.carry.state.save.u8(0x842b) != 0;
         self.combat.use_item(&mut self.carry.state.main.gens, k, target, code, parody, arg)
@@ -1990,7 +1990,7 @@ impl World {
     /// skill the battle ran at the call: the steps left, with the user and
     /// the target, for the runtime to play as the menu plays Kite's
     /// ([`World::item_step`] for the world's).
-    pub fn take_member_items(&mut self) -> Vec<(usize, usize, Vec<piney_battle::item::Step>)> {
+    pub fn take_member_items(&mut self) -> Vec<(usize, usize, Vec<piney_battle::rules::item::Step>)> {
         let uses = std::mem::take(&mut self.combat.member_items);
         uses.into_iter().map(|u| (u.user, u.target, u.steps)).collect()
     }
@@ -2000,9 +2000,9 @@ impl World {
     /// skill, the effects, the trap box's entry word, Kite's hold, the
     /// system message. False for a step the port does not carry out here
     /// (the Grunty's ride, the book, the map, the event task's stop).
-    pub fn item_step(&mut self, s: &piney_battle::item::Step, user: usize, target: usize) -> bool {
+    pub fn item_step(&mut self, s: &piney_battle::rules::item::Step, user: usize, target: usize) -> bool {
         use piney_battle::event::{Event, Who};
-        use piney_battle::item::Step;
+        use piney_battle::rules::item::Step;
         let who = |w: Who| match w {
             Who::Char(c) => Some(c),
             Who::Me => Some(user),
@@ -2034,7 +2034,7 @@ impl World {
                 }
             }
             Step::RemoveTrap(pos) => {
-                self.combat.shows.push(combat::Show::Entry(piney_battle::entry::Out::TrapRemoved { pos }));
+                self.combat.shows.push(combat::Show::Entry(piney_battle::enemy::entry::Out::TrapRemoved { pos }));
             }
             Step::BoxEnt { on, value } => {
                 if let Some(c) = who(on) {
@@ -2081,7 +2081,7 @@ impl World {
     }
 
     /// The world in hand for a party-AI call from the menus.
-    fn ai_call<R>(&mut self, f: impl FnOnce(&mut piney_battle::party_ai::Ctx) -> R) -> R {
+    fn ai_call<R>(&mut self, f: impl FnOnce(&mut piney_battle::party::ai::Ctx) -> R) -> R {
         let scene = self.carry.scene;
         let in_battle = self.combat.battle.in_battle;
         let hits = &mut self.area.core_mut().hits;
@@ -2111,7 +2111,7 @@ impl World {
     /// left, `n` 0 `ChatMessageEquipOK`, 7 `ChatMessageEquipNOT(1)`, 1-10
     /// otherwise `ChatMessageEquipNOT(0)`, anything else nothing.
     pub fn equip_report(&mut self, member: usize, n: i16) {
-        use piney_battle::party_ai::Chat;
+        use piney_battle::party::ai::Chat;
         let id = self.combat.scene.chars.get(member).map_or(0, |c| c.id());
         if id == 0 || !(0..11).contains(&n) || !self.combat.crew.ais.contains_key(&member) {
             return;
@@ -2189,7 +2189,7 @@ impl World {
         let bounds = Combat::bounds(self.carry.scene.area, hits);
         let player = self.kite().pos();
         // The copy nearest the player (ccTransPosFW2LW).
-        let pos = piney_battle::kite::fw2lw(&bounds, player, c.pos);
+        let pos = piney_battle::party::kite::fw2lw(&bounds, player, c.pos);
         let h = c.base().height;
         let ws = &self.camera.world_screen;
         let tag = crate::chara::char::calc_tag_pos(ws, pos, [0, 0, ee::mul(h, 0x3ee6_6666), 0], 0)
@@ -2205,7 +2205,7 @@ impl World {
             ee::to_int(ee::add(0x4380_0000, ee::mul(0xc3c0_0000, ee::cosf(r)))),
         );
         let cam = self.camera.list.active();
-        let w2p = |p: V4| piney_battle::kite::w2p_pos(&bounds, player, p).0;
+        let w2p = |p: V4| piney_battle::party::kite::w2p_pos(&bounds, player, p).0;
         let (p, cp, vp) = (w2p(c.pos), w2p(cam.pos), w2p(cam.view));
         let a = ee::rad2deg(ee::atan2f(ee::sub(p[1], cp[1]), ee::sub(p[0], cp[0])));
         let b = ee::rad2deg(ee::atan2f(ee::sub(vp[1], cp[1]), ee::sub(vp[0], cp[0])));
@@ -2220,7 +2220,7 @@ impl World {
     /// ([`crate::map::Entries`]): the portals (`mcHead`) and gimmicks
     /// (`gimHead`), a fountain (gimmick 20) among them.
     pub fn map_entries(&self) -> crate::map::Entries {
-        use piney_battle::entry::Kind;
+        use piney_battle::enemy::entry::Kind;
         let c = &self.combat;
         let mut e = crate::map::Entries::default();
         self.cast.map_entries(&mut e);
@@ -2252,7 +2252,7 @@ impl World {
 
     /// The portals' alphas as the field's map faded them (`+0xec`).
     pub fn set_map_alphas(&mut self, e: &crate::map::Entries) {
-        use piney_battle::entry::Kind;
+        use piney_battle::enemy::entry::Kind;
         let list = self.combat.ctrl.list(Kind::Circle);
         for (i, c) in list.into_iter().zip(&e.circles) {
             if let Some(o) = self.combat.ctrl.entry_obj_mut(i) {
@@ -2278,7 +2278,7 @@ impl World {
     pub fn char_place(&self, id: CharId) -> Option<(V4, F)> {
         let near = |p: V4| {
             let bounds = Combat::bounds(self.carry.scene.area, &self.area.core().hits);
-            piney_battle::kite::fw2lw(&bounds, self.kite().pos(), p)
+            piney_battle::party::kite::fw2lw(&bounds, self.kite().pos(), p)
         };
         match id {
             CharId::Member(_) | CharId::Scene(_) => {
@@ -2286,7 +2286,9 @@ impl World {
                 Some((near(c.pos), c.base().height))
             }
             // pcgsTbl's height.
-            CharId::Ride => self.combat.ride.obj.as_deref().map(|o| (near(o.ride.pos), piney_battle::ride::SIZE)),
+            CharId::Ride => {
+                self.combat.ride.obj.as_deref().map(|o| (near(o.ride.pos), piney_battle::party::ride::SIZE))
+            }
             CharId::Npc(_) | CharId::Object(_) => self.cast.own(self, id).map(|o| (o.pos, o.height)),
         }
     }
@@ -2417,7 +2419,7 @@ impl World {
         if !self.combat.started {
             return None;
         }
-        let mut ep = piney_battle::entry::entry_param_clear();
+        let mut ep = piney_battle::enemy::entry::entry_param_clear();
         ep.pos = pos;
         ep.dirc = [0, 0, dirc, 0];
         ep.ty = 1;
@@ -2456,7 +2458,7 @@ impl World {
 
     /// The event's positions as the area's set-up took them
     /// (`eventMng.evPos`).
-    pub fn event_positions(&self) -> &[piney_battle::entry::EvPos] {
+    pub fn event_positions(&self) -> &[piney_battle::enemy::entry::EvPos] {
         &self.event_entries.2
     }
 
@@ -2504,7 +2506,8 @@ impl World {
     /// `code`.
     pub fn entry_present(&self, gimmicks: bool, ty: i16, code: i16) -> bool {
         let c = &self.combat;
-        let k = if gimmicks { piney_battle::entry::Kind::Gimmick } else { piney_battle::entry::Kind::Enemy };
+        let k =
+            if gimmicks { piney_battle::enemy::entry::Kind::Gimmick } else { piney_battle::enemy::entry::Kind::Enemy };
         c.ctrl.list(k).into_iter().any(|i| {
             let ch = &c.scene.chars[i];
             ch.ty() & (1 << (ty & 31)) != 0 && ch.id() == code
@@ -2536,7 +2539,7 @@ impl World {
             (p[0] - at[0]).hypot(p[1] - at[1])
         };
         c.ctrl
-            .list(piney_battle::entry::Kind::Gimmick)
+            .list(piney_battle::enemy::entry::Kind::Gimmick)
             .into_iter()
             .filter(|&i| c.ctrl.entry_obj(i).is_some_and(|o| o.obj_flag && !o.cmnd_flag) && i < c.scene.chars.len())
             .min_by(|&a, &b| dist(a).total_cmp(&dist(b)))
@@ -2546,7 +2549,7 @@ impl World {
     /// (`cmndFlag` clear), not yet opened: its scene index.
     pub fn unopened_statue(&self) -> Option<usize> {
         let c = &self.combat;
-        c.ctrl.list(piney_battle::entry::Kind::Gimmick).into_iter().find(|&i| {
+        c.ctrl.list(piney_battle::enemy::entry::Kind::Gimmick).into_iter().find(|&i| {
             c.ctrl.entry_obj(i).is_some_and(|o| o.obj_flag && !o.cmnd_flag)
                 && c.scene.chars.get(i).is_some_and(|ch| ch.ty() & IDOL_TYPE != 0)
         })
@@ -2567,13 +2570,13 @@ impl World {
     /// `ccCheckTargetTypeId`), then `entryObject(ep, 1)` of gimmick row 19
     /// at (10 x, 10 y, 10 z) turned (0, `DEG2RAD(roty)`, `DEG2RAD(rotz)`),
     /// `entRoot` 0, `param[2]` `rtype`, `param[3]` the character: with
-    /// `rtype` 0 the rays at its right hand ([`piney_battle::gimetc`]).
+    /// `rtype` 0 the rays at its right hand ([`piney_battle::gimmick::gimetc`]).
     #[allow(clippy::too_many_arguments)]
     pub fn radiator(&mut self, rtype: i16, ty: i16, code: i16, x: i16, y: i16, z: i16, roty: i16, rotz: i16) {
         use piney_battle::geom::deg2rad;
         let user = self.ev_party(|p| p.radiator_user(ty, code));
         let s = self.carry.scene;
-        let mut ep = piney_battle::entry::entry_param_clear();
+        let mut ep = piney_battle::enemy::entry::entry_param_clear();
         let k = |v: i16| ee::mul(0x4120_0000, ee::from_int(i32::from(v)));
         (ep.pos[0], ep.pos[1], ep.pos[2]) = (k(x), k(y), k(z));
         (ep.dirc[0], ep.dirc[1], ep.dirc[2]) = (0, deg2rad(roty), deg2rad(rotz));
@@ -2588,7 +2591,7 @@ impl World {
         }
         (ep.floor, ep.block, ep.ent_root) = (s.floor, s.block, 0);
         ep.param[2] = i32::from(rtype);
-        ep.param[3] = piney_battle::gimetc::rad_user_param(user);
+        ep.param[3] = piney_battle::gimmick::gimetc::rad_user_param(user);
         let info = self.task_info();
         let mut x = tasks(
             &mut *self.area,
@@ -2635,7 +2638,7 @@ impl World {
         let (r, out) =
             self.combat.with_ev_party(hits, &mut self.camera, area, &roster, &positions, &town_marker, &npc_pos, f);
         for o in out {
-            if let piney_battle::entry::Out::DeleteCmnd(c) = o
+            if let piney_battle::enemy::entry::Out::DeleteCmnd(c) = o
                 && self.command_target() == Some(c)
             {
                 self.targeting.set_target(None);
@@ -2864,7 +2867,7 @@ impl World {
         // Kite's effTransfers, asked of the game too.
         let transfers = self.combat.shows[first..]
             .iter()
-            .filter(|s| matches!(s, Show::Kite(_, piney_battle::kite::Out::Transfer)))
+            .filter(|s| matches!(s, Show::Kite(_, piney_battle::party::kite::Out::Transfer)))
             .count();
         for _ in 0..transfers {
             self.requests.push(Request::Game(crate::Request::Transfer));
@@ -2995,8 +2998,8 @@ impl World {
         let c = &self.combat;
         let kite = c.kite.and_then(|k| c.scene.chars.get(k));
         let p = kite.map_or(self.kite().pos(), |k| k.pos);
-        let at = piney_battle::kite::w2p_pos(&b, p, pos).0;
-        piney_battle::enemy_ai::get_dist_on(self.volume, at, kite.map_or([0, 0, p[2], ONE], |k| k.pos_p))
+        let at = piney_battle::party::kite::w2p_pos(&b, p, pos).0;
+        piney_battle::enemy::ai::get_dist_on(self.volume, at, kite.map_or([0, 0, p[2], ONE], |k| k.pos_p))
     }
 
     /// `ccStoreSpcCondition()` as the next scene's `ccSetupGameCtrl` runs
@@ -3088,7 +3091,7 @@ impl World {
     /// [`register_event_npcs`] in this scene (from Mutation on not in
     /// story field 126), the walking PCs kept for `ccEntryEventMng`.
     fn register_event_entries(&mut self, entries: &[[i16; 4]; 16], regist: &mut i32) {
-        if piney_battle::entry::registers_nothing(self.volume, self.carry.scene.field) {
+        if piney_battle::enemy::entry::registers_nothing(self.volume, self.carry.scene.field) {
             return;
         }
         let pool = (self.carry.scene.area == kind::TOWN).then(|| self.town_pool());
@@ -3124,7 +3127,7 @@ impl World {
             self.combat.cast.looks = load_looks(&self.archive, &data, &rows);
             self.combat.part_pats = self.combat.cast.looks.circle.as_ref().map_or(0, |c| c.pat_num);
         }
-        if piney_battle::entry::registers_nothing(self.volume, self.carry.scene.field) {
+        if piney_battle::enemy::entry::registers_nothing(self.volume, self.carry.scene.field) {
             return;
         }
         self.register_event_entries(&entries.0, regist);
@@ -3585,7 +3588,7 @@ impl World {
         for rays in &self.combat.rays {
             for r in rays {
                 let p = r.map(|v| ee::rot_trans_pers(&ws, v.pos));
-                if !piney_battle::prim::pair_continues([p[2], p[3]], true) {
+                if !piney_battle::gimmick::prim::pair_continues([p[2], p[3]], true) {
                     continue;
                 }
                 let verts = r
@@ -3632,9 +3635,9 @@ impl World {
             fog: None,
         };
         // A pair's two vertices and whether they draw (no ADC).
-        let pair = |q: &piney_battle::weapon::Pair| {
+        let pair = |q: &piney_battle::enemy::weapon::Pair| {
             let p = q.pos.map(|v| ee::rot_trans_pers(&ws, v));
-            let draws = piney_battle::prim::pair_continues(p, q.cont);
+            let draws = piney_battle::gimmick::prim::pair_continues(p, q.cont);
             let v = |k: usize| Vertex {
                 x: p[k][0].wrapping_sub(XYOFFSET_X) as f32 / 16.0,
                 y: p[k][1].wrapping_sub(XYOFFSET_Y) as f32 / 16.0,
@@ -3783,7 +3786,7 @@ impl World {
             }
         });
         for &(_, who) in &self.combat.members {
-            piney_battle::fellow::sync_in(&self.combat.scene, &mut self.combat.crew, who);
+            piney_battle::party::fellow::sync_in(&self.combat.scene, &mut self.combat.crew, who);
         }
         self.combat.set_party(self.carry.gcmn.spcs.party());
         r
@@ -3825,7 +3828,7 @@ impl World {
         });
         for (&(_, w), dead) in members.iter().zip(deads) {
             let ch = &mut self.combat.scene.chars[w];
-            piney_battle::affect::clear_condition(ch);
+            piney_battle::rules::affect::clear_condition(ch);
             ch.cond[piney_battle::param::cond::DEAD] = dead;
         }
         self.combat.store_records(&mut self.carry.state.save);
@@ -4005,7 +4008,7 @@ impl World {
     /// task's delete (its registry slot freed unless it is a member again:
     /// `DelSpc`), its frames and its draw stopped.
     pub(crate) fn fellows_gone(&mut self) {
-        use piney_battle::fellow::flag::EXIT;
+        use piney_battle::party::fellow::flag::EXIT;
         let gone: Vec<(i32, usize)> = self
             .combat
             .members
@@ -4241,7 +4244,7 @@ pub(crate) struct EvScene<'a> {
     area_kind: i32,
     volume: piney_data::volume::Volume,
     /// eventMng's `evPos`s (+0x1c0).
-    positions: &'a [piney_battle::entry::EvPos],
+    positions: &'a [piney_battle::enemy::entry::EvPos],
     kite: Kite<'a>,
 }
 
@@ -4344,7 +4347,7 @@ fn tasks<'a>(
     area: &'a mut dyn AreaMap,
     camera: &'a mut Camera,
     (save, gens): (&'a mut piney_data::save::SaveData, &'a mut piney_data::rand::Gens),
-    (blur, spc): (&'a mut piney_battle::boss::blur::Statics, &'a mut piney_battle::frame::SpcThread),
+    (blur, spc): (&'a mut piney_battle::boss::blur::Statics, &'a mut piney_battle::party::frame::SpcThread),
     pad: CamPad,
     i: &TaskInfo,
 ) -> combat::Tasks<'a> {
@@ -4385,13 +4388,15 @@ const IDOL_TYPE: i32 = 1 << 20;
 
 /// `ccCheckActiveObject()` (gcmn 0x0042df70): no enemy and no magic
 /// circle of the entry control's switched on (`objFlag`).
-fn no_active(ctrl: &piney_battle::entry::EntryCtrl, foes: &[Option<piney_battle::enemy_ai::Enemy>]) -> bool {
+fn no_active(ctrl: &piney_battle::enemy::entry::EntryCtrl, foes: &[Option<piney_battle::enemy::ai::Enemy>]) -> bool {
     let on = |i: usize| match ctrl.objs.get(i) {
-        Some(piney_battle::entry::Obj::Enemy) => foes.get(i).and_then(Option::as_ref).is_some_and(|e| e.obj_flag),
+        Some(piney_battle::enemy::entry::Obj::Enemy) => {
+            foes.get(i).and_then(Option::as_ref).is_some_and(|e| e.obj_flag)
+        }
         _ => ctrl.entry_obj(i).is_some_and(|o| o.obj_flag),
     };
-    !ctrl.list(piney_battle::entry::Kind::Enemy).into_iter().any(on)
-        && !ctrl.list(piney_battle::entry::Kind::Circle).into_iter().any(on)
+    !ctrl.list(piney_battle::enemy::entry::Kind::Enemy).into_iter().any(on)
+        && !ctrl.list(piney_battle::enemy::entry::Kind::Circle).into_iter().any(on)
 }
 
 /// `ccCheckActiveObject(floor, block)` (gcmn 0x0042e010): no enemy and no
@@ -4399,20 +4404,20 @@ fn no_active(ctrl: &piney_battle::entry::EntryCtrl, foes: &[Option<piney_battle:
 /// block, switched on or not (`DUNGEON::SetDoor` opens a room's doors
 /// then).
 fn room_clear(
-    ctrl: &piney_battle::entry::EntryCtrl,
-    foes: &[Option<piney_battle::enemy_ai::Enemy>],
+    ctrl: &piney_battle::enemy::entry::EntryCtrl,
+    foes: &[Option<piney_battle::enemy::ai::Enemy>],
     floor: i32,
     block: i32,
 ) -> bool {
     let here = |i: usize| {
         let ent = match ctrl.objs.get(i) {
-            Some(piney_battle::entry::Obj::Enemy) => foes.get(i).and_then(Option::as_ref).map(|e| e.ent),
+            Some(piney_battle::enemy::entry::Obj::Enemy) => foes.get(i).and_then(Option::as_ref).map(|e| e.ent),
             _ => ctrl.entry_obj(i).map(|o| o.ent),
         };
         ent.is_some_and(|e| e.floor == floor && e.block == block)
     };
-    !ctrl.list(piney_battle::entry::Kind::Enemy).into_iter().any(here)
-        && !ctrl.list(piney_battle::entry::Kind::Circle).into_iter().any(here)
+    !ctrl.list(piney_battle::enemy::entry::Kind::Enemy).into_iter().any(here)
+        && !ctrl.list(piney_battle::enemy::entry::Kind::Circle).into_iter().any(here)
 }
 
 /// A symbol's light at `p` (`ccGimSymbol`'s constructor): `ccLight(4, 1)`,
@@ -4433,7 +4438,7 @@ fn symbol_light(p: V4, intensity: F) -> piney_data::light::Light {
 /// A spring's or the rays' `ccOmniLight` (`ccLight(4, 1)`) as its frame
 /// left it: at its matrix's place, `ccSetColor`'s RGB (red the low byte,
 /// each over 255), its intensity and fall-off.
-fn omni_light(o: &piney_battle::prim::OmniLight) -> piney_data::light::Light {
+fn omni_light(o: &piney_battle::gimmick::prim::OmniLight) -> piney_data::light::Light {
     let far = piney_data::light::Falloff { start: o.far_start, end: o.far_end, end2: o.far_end2 };
     let colour = piney_data::light::colour_of(o.rgb, ONE);
     piney_data::light::Light { priority: 1, ..piney_data::light::Light::omni(o.matrix[3], colour, o.intensity, far) }
@@ -4543,10 +4548,10 @@ pub(crate) fn trail_packet(strip: &[crate::sky::lattice::StripVertex], ws: &[V4;
 #[derive(Clone)]
 pub struct FxView<'a> {
     pub scene: &'a piney_battle::scene::Scene,
-    pub ctrl: &'a piney_battle::entry::EntryCtrl,
+    pub ctrl: &'a piney_battle::enemy::entry::EntryCtrl,
     pub cast: &'a combat::Cast,
     pub camera: &'a Camera,
-    pub bounds: piney_battle::kite::MapBounds,
+    pub bounds: piney_battle::party::kite::MapBounds,
     pub kite: Option<usize>,
 }
 

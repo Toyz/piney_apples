@@ -897,7 +897,7 @@ impl Effects {
 
     /// `effSkillStart(ch, sp, a, b)` (main 0x001d3650) for a
     /// `ccSkillParam` outside `skillTbl` (an enemy's own attacks, piney-
-    /// battle's `enemy_ai::Out::SkillStart`): its `type` (+0x2c), and
+    /// battle's `enemy::ai::Out::SkillStart`): its `type` (+0x2c), and
     /// whether it is `skillTbl[1]` (the normal attack).
     pub fn skill_start_param(
         &mut self,

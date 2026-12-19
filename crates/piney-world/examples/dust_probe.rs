@@ -6,7 +6,7 @@
 
 use std::io::BufRead;
 
-use piney_battle::enemy_motion::DustAt;
+use piney_battle::enemy::motion::DustAt;
 use piney_world::combat::dust;
 
 fn hex(s: &str) -> u32 {

@@ -22,7 +22,7 @@ use super::blur::Set;
 use super::systems::{BossSystem, Hook, Others, Systems};
 use super::{AfterImageParams, Anm, BodyDraw, Boss, BossBase, Cx, EffKind, Fx, Out, Output, PassMode, VF0};
 use crate::boss::{Follow, Part};
-use crate::enemy_ai::rand_f;
+use crate::enemy::ai::rand_f;
 use crate::geom::get_dirc;
 use crate::geom::{self, M4, V4};
 use crate::param::cond;
@@ -95,7 +95,7 @@ impl Fight {
 
     /// The body's `bossTbl` row: its code, but the third's constructor
     /// takes 13 as the second's does (QUA gcmn 0x003d0bec).
-    pub fn row(self) -> usize {
+    pub const fn row(self) -> usize {
         match self {
             Fight::First => 12,
             Fight::Second | Fight::Third => 13,
@@ -106,12 +106,11 @@ impl Fight {
     /// Every `bossTbl` row the fight reads: the body's, the core's two by
     /// attribute (`SetCoreBaseParam`, 32 + 2 (level - 1)) and the four
     /// gomoras' (`GomoraInit`, [`gomora::row`]).
-    pub fn rows(self) -> Vec<usize> {
+    pub const fn rows(self) -> [usize; 7] {
         let lv = self.level();
         let core = 32 + 2 * (lv as usize - 1);
-        let mut v = vec![self.row(), core, core + 1];
-        v.extend((0..4).map(|attr| gomora::row(attr, lv)));
-        v
+        let g = [gomora::row(0, lv), gomora::row(1, lv), gomora::row(2, lv), gomora::row(3, lv)];
+        [self.row(), core, core + 1, g[0], g[1], g[2], g[3]]
     }
 
     /// The core's and the gomoras' level (`CoreInit(kLv)`).
@@ -565,7 +564,7 @@ pub(crate) fn set_base_param_of(cx: &mut Cx, who: usize, row: usize, owner: usiz
     ch.max_sp = sp;
     ch.hp = hp;
     ch.sp = sp;
-    crate::affect::clear_conditions(ch);
+    crate::rules::affect::clear_conditions(ch);
     ch.cond[cond::DEAD] = 0;
 }
 
@@ -641,7 +640,7 @@ pub(crate) fn part_affect(b: &mut BossBase, cx: &mut Cx) -> bool {
                 let mut h = super::hit_hp(hp, p0, (b.cheat_hp != 0).then_some(10), mhp);
                 if h <= 0 {
                     h = 0;
-                    crate::affect::clear_conditions(&mut cx.scene.chars[me]);
+                    crate::rules::affect::clear_conditions(&mut cx.scene.chars[me]);
                     b.change_action(cx, 14, 2, true);
                 } else if t == 1 {
                     let n = if cx.env.count & 1 != 0 { 1 } else { 2 };

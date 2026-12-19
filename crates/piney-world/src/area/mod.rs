@@ -9,7 +9,7 @@
 use piney_data::keyed::Keyed;
 use std::sync::Arc;
 
-use piney_battle::entry::DifficultyIn;
+use piney_battle::enemy::entry::DifficultyIn;
 use piney_data::archive::Archive;
 use piney_data::save::{SaveData, offset};
 use piney_data::volume::Volume;
@@ -335,7 +335,7 @@ pub enum Restock {
 impl Restock {
     /// Into the save; `server` is the scene's, `rand` newlib's.
     pub fn apply(self, save: &mut SaveData, volume: piney_data::volume::Volume, server: i32, rand: &mut crate::Rand) {
-        use piney_battle::restock::{set_spc_item_town, set_trade_item_town};
+        use piney_battle::rules::restock::{set_spc_item_town, set_trade_item_town};
         if self == Restock::KitAndTrades {
             set_spc_item_town(save, volume);
         }
@@ -651,7 +651,7 @@ impl WorldMan {
     /// scene (`game.area`, `server`, `field`, `dungeon`, `floor`) of
     /// `WORLD_MAN`: `dungeonType[game.dungeon]`, the merged words' level
     /// and offset, the story area's `enemy` and `GetFieldAttrb()`
-    /// ([`piney_battle::entry::difficulty`]).
+    /// ([`piney_battle::enemy::entry::difficulty`]).
     pub fn difficulty_in(&self, area: i32, server: i32, field: i32, dungeon: i32, floor: i32) -> DifficultyIn {
         let dungeon_type = usize::try_from(dungeon).ok().and_then(|d| self.dungeon_type.get(d));
         DifficultyIn {

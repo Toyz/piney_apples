@@ -13,7 +13,7 @@ use crate::dungeon::DungeonArea;
 use crate::ee::{F, V4};
 use crate::field::area::FieldArea;
 use crate::story_map::StoryArea;
-use piney_battle::frame::SpcThread;
+use piney_battle::party::frame::SpcThread;
 use piney_data::volume::Volume;
 use piney_desktop::SaveState;
 
@@ -84,7 +84,7 @@ pub struct Carry {
 /// anew.
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct EntryList {
-    pub kept: Option<piney_battle::entry::KeptEntries>,
+    pub kept: Option<piney_battle::enemy::entry::KeptEntries>,
     /// The kept objects' actors (their bodies and animation players), in
     /// the kept lists' order.
     pub actors: Vec<Option<crate::combat::Actor>>,

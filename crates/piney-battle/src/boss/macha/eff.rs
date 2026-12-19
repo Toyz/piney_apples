@@ -10,7 +10,7 @@ use piney_data::libm;
 
 use super::Pic;
 use crate::boss::Cx;
-use crate::enemy_ai::rand_f;
+use crate::enemy::ai::rand_f;
 use crate::geom::get_dirc;
 use crate::geom::{self, V4};
 

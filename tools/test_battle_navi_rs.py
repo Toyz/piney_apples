@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""piney_battle::navi and piney_battle::ai_move against the game's ccNavi
+"""piney_battle::party::navi and piney_battle::party::ai_move against the game's ccNavi
 (ccnavi.cpp) and the party AI's movers (personal.cpp) run in tools/eemu.py.
 
 Each check builds a random world - a party member with its ccAI (and the
@@ -22,7 +22,7 @@ TransferOut, resignParty, disbandSpc, HitEnable, ChatMessage and
 ChatMessageReencounter are recorded. ccMalloc is a bump allocator.
 
 The composed runs (ActInTownFull, ManualControlFull, BrainsDungeon) check
-the movement as crates/piney-battle/src/party_motion.rs assembles it: on the
+the movement as crates/piney-battle/src/party/motion.rs assembles it: on the
 game's side ccAI::ActInTown, ManualControl or the whole ccAI::Brains run
 natively with everything they call (FollowPlayer, LeavePlayer,
 FollowTargetTown, the TownNavigators, HitEnable, ActInDungeon's path

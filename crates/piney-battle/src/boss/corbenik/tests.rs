@@ -6,14 +6,14 @@ use piney_data::volume::Volume;
 use super::first::{self, First, act};
 use super::seed::{self, Seed};
 use super::{Pic, ROW, SEEDS};
-use crate::affect::{self, AffectCtx};
 use crate::boss::{Boss, BossEnv, Cx, FxCall, Out, Tbl, VF0};
 use crate::chara::{AffectFunc, Char, Env};
-use crate::enemy_ai::{Genrand, IDENTITY, World};
+use crate::enemy::ai::{Genrand, IDENTITY, World};
 use crate::event::Events;
-use crate::exp::Party;
 use crate::param::{Base, SpcParam};
 use crate::rand::Rand;
+use crate::rules::affect::{self, AffectCtx};
+use crate::rules::exp::Party;
 use crate::scene::Scene;
 use crate::tables::Tables;
 use crate::world::CharHit;
@@ -234,7 +234,7 @@ fn a_spell_on_a_seed_shows_its_shield() {
         }
     }
     let s = s.expect("a seed counts down");
-    let spell = (1..f.t.skills.len() as i32).find(|&k| crate::skill::check_type_of(&f.t, k) == 1).unwrap();
+    let spell = (1..f.t.skills.len() as i32).find(|&k| crate::rules::skill::check_type_of(&f.t, k) == 1).unwrap();
     let out = f.affect(s, 1, 5, spell as i16);
     assert!(out.contains(&Pic::SeedShield { seed: s }.into()));
     let out = f.affect(s, 1, 5, 1);

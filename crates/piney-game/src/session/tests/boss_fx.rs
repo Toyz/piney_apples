@@ -89,8 +89,8 @@ fn break_protect(c: &mut Combat, me: usize, sid: i32) -> bool {
     let env = piney_battle::chara::Env::default();
     let mut rng = piney_battle::rand::Rand::new(1);
     let mut ev = Vec::new();
-    let roll = piney_battle::damage::Roll::Given(100);
-    piney_battle::damage::calc_damage_in(
+    let roll = piney_battle::rules::damage::Roll::Given(100);
+    piney_battle::rules::damage::calc_damage_in(
         &d.t,
         &mut c.scene,
         k,
@@ -290,7 +290,7 @@ fn gorres_brothers_share_its_param_after_the_drain() {
         if on_gorre && hit.is_none() && c.scene.listed(b1) {
             let t = c.data.t.clone();
             let mut ev = Vec::new();
-            c.scene.lend(b1, |ch| piney_battle::skill::modify_condition(&t, ch, 163, &mut ev));
+            c.scene.lend(b1, |ch| piney_battle::rules::skill::modify_condition(&t, ch, 163, &mut ev));
             hit = Some(i);
         }
         // Skill 163 lowers field 0; Gorre's and brother 0's see it.

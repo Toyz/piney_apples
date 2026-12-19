@@ -17,7 +17,7 @@ use super::{
 use crate::boss::blur::Set;
 use crate::boss::systems::{BossSystem, Hook, Others};
 use crate::boss::{BossBase, Cx, Out, VF0};
-use crate::enemy_ai::rand_f;
+use crate::enemy::ai::rand_f;
 use crate::geom::{self, V4};
 
 type F = u32;
@@ -906,9 +906,16 @@ pub(super) fn skill_atk(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut 
                 let sid = combat::of(cx.volume()).kyvia_skills_various.get(k).copied().unwrap_or(1);
                 if let (Some(c), Some(tg)) = (t.core.as_ref(), target) {
                     let user = c.me;
-                    if let Some(skill) =
-                        crate::item::item_skill_request(cx.t, cx.scene, user, tg, i32::from(sid), 0, false, cx.rand)
-                    {
+                    if let Some(skill) = crate::rules::item::item_skill_request(
+                        cx.t,
+                        cx.scene,
+                        user,
+                        tg,
+                        i32::from(sid),
+                        0,
+                        false,
+                        cx.rand,
+                    ) {
                         cx.out(Out::SkillFrom { user, target: tg, skill });
                     }
                 }

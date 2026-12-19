@@ -76,7 +76,7 @@ pub struct Tables {
     /// idol, idol sub; each a list of `int[130]` item codes.
     pub area_items: [Vec<Vec<i32>>; 6],
     /// The party's chat lines (`ccAI::ChatMessage*`'s tables).
-    pub chat: crate::party_chat::ChatTexts,
+    pub chat: crate::party::chat::ChatTexts,
 }
 
 impl piney_data::keyed::OfVolume for Tables {
@@ -180,7 +180,7 @@ impl Tables {
                 area(f.idol_item_list),
                 area(f.idol_sub_item_list),
             ],
-            chat: crate::party_chat::ChatTexts::of(volume),
+            chat: crate::party::chat::ChatTexts::of(volume),
         }
     }
 

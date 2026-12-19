@@ -3,7 +3,7 @@
 //! damage, healing, a condition), the particles and effects, the protect
 //! gauge's display. The rules never draw; the runtime turns these into
 //! effects and applies each [`Event::Affect`] through
-//! [`crate::affect`].
+//! [`crate::rules::affect`].
 
 /// Who an event is about: the acting character (`this`, the attacker, the
 /// caster), the single target, or a character by its index in the slice
@@ -22,7 +22,7 @@ pub enum Event {
     /// `on->EntryAffect(by, kind, p0, p1, p2)` (gcmn 0x0056b020): `kind` 1
     /// damage (p0 the amount, p1 the skill), 3 poison, 4 SP loss, 7
     /// healing, 9 HP gain, 10 SP gain, 16 a cure, 17 a buff, 18 a
-    /// debuff, 20 revival ...; see [`crate::affect`].
+    /// debuff, 20 revival ...; see [`crate::rules::affect`].
     Affect {
         on: Who,
         by: Who,
@@ -131,7 +131,7 @@ pub enum Event {
     },
     ChatResurrectPlz(Who),
     /// From Mutation on, the hit (`value`) a party member or Kite took,
-    /// for its AI's record ([`crate::party_ai::Ai::note_hit`], gcmn
+    /// for its AI's record ([`crate::party::ai::Ai::note_hit`], gcmn
     /// 0x005c1a60).
     NoteHit {
         on: Who,

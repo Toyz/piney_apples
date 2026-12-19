@@ -1,5 +1,5 @@
 //! The riding Grunty on the battle's tasks, in a field and (from Mutation
-//! on) in a town's Flag Race: `ccPucciguso` ([`piney_battle::ride`]) and the
+//! on) in a town's Flag Race: `ccPucciguso` ([`piney_battle::party::ride`]) and the
 //! state around it the battle's tasks read ([`Riding`]). `ccThPucciguso`
 //! (gcmn 0x00510880, priority 49, started after `ccThPlayer`) runs after
 //! `kite::main` while the riders' tasks sleep; its world is
@@ -10,13 +10,13 @@
 
 use glam::Mat4;
 use piney_battle::chara::spc_flag;
-use piney_battle::entry::{self, EntryCtrl, Obj};
-use piney_battle::kite::{KiteWorld, Pad};
-use piney_battle::party_ai::Crew;
-use piney_battle::rand::Rand;
-use piney_battle::ride::{
+use piney_battle::enemy::entry::{self, EntryCtrl, Obj};
+use piney_battle::party::ai::Crew;
+use piney_battle::party::kite::{KiteWorld, Pad};
+use piney_battle::party::ride::{
     self, Globals, Input, Out, RaceRide, Ride, RideAnm, RideTables, RideWorld, SeekEntry, SeekList,
 };
+use piney_battle::rand::Rand;
 use piney_battle::scene::Scene;
 use piney_battle::world::{CharHit, Note, World};
 use piney_desktop::layers::Layers;
@@ -451,7 +451,7 @@ pub fn exit_town(
         }
     });
     for &(_, w) in members {
-        piney_battle::fellow::sync_in(scene, crew, w);
+        piney_battle::party::fellow::sync_in(scene, crew, w);
     }
     scene.chars[kite].spc_char.flags &= !spc_flag::PAUSE;
     *r = Riding::default();

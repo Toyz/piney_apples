@@ -612,12 +612,12 @@ pub fn equipment_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     x.se(SE_OK);
                     let pc = id;
                     let s = &x.save.save;
-                    let worn_n = piney_battle::item::get_item_num(s, pc, p.cat, p.worn);
+                    let worn_n = piney_battle::rules::item::get_item_num(s, pc, p.cat, p.worn);
                     if worn_n >= 99 {
                         (m.menu_status, m.wait_count, m.proccess) = (3, 1, 10);
-                    } else if piney_battle::item::get_item_slot(s, pc) < 0
+                    } else if piney_battle::rules::item::get_item_slot(s, pc) < 0
                         && worn_n <= 0
-                        && piney_battle::item::get_item_num(s, pc, p.cat, new) >= 2
+                        && piney_battle::rules::item::get_item_num(s, pc, p.cat, new) >= 2
                     {
                         (m.menu_status, m.wait_count, m.proccess) = (3, 0, 10);
                     } else {
@@ -684,8 +684,8 @@ fn warning(m: &mut MenuCtrl, x: &mut Ctx) {
 /// the stats again; the model.
 fn change(x: &mut Ctx, id: i32, cat: i32, worn: i32, new: i32) {
     let order = x.texts.pers.category_order;
-    piney_battle::item::del_item(&mut x.save.save, id, cat, new, 1);
-    piney_battle::item::add_item(&mut x.save.save, &order, id, cat, worn, 1);
+    piney_battle::rules::item::del_item(&mut x.save.save, id, cat, new, 1);
+    piney_battle::rules::item::add_item(&mut x.save.save, &order, id, cat, worn, 1);
     let at = SPC_PARAM + SPC_SIZE * id.clamp(0, 17) as usize;
     let mut eq: [i16; 6] = std::array::from_fn(|k| x.save.save.i16(at + SPC_EQUIPMENT + 2 * k));
     let mut sk = skill_list(x, id);

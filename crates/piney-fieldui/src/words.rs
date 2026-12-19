@@ -80,7 +80,7 @@ pub struct Words {
     pub dungeon: Vec<(i32, i32)>,
     /// `ccEnemyListInfo`'s lists where the game keeps them.
     #[serde(with = "piney_data::keyed::of_volume")]
-    pub enemy_lists: piney_battle::entry::EnemyLists,
+    pub enemy_lists: piney_battle::enemy::entry::EnemyLists,
     /// `enemyTbl`'s levels, by row.
     pub enemy_levels: Vec<i32>,
 }
@@ -138,7 +138,7 @@ impl Words {
             .collect();
         let dungeon = area.dungeon_data.iter().map(|d| (d.level_max, d.room_max)).collect();
         let enemy_levels = battle.enemies.iter().map(|r| i32::from(r.param.base.level)).collect();
-        let enemy_lists = piney_battle::entry::EnemyLists::of(volume);
+        let enemy_lists = piney_battle::enemy::entry::EnemyLists::of(volume);
         Words { volume: volume.number(), words, events, dungeon, enemy_lists, enemy_levels }
     }
 
@@ -300,17 +300,17 @@ pub use piney_data::area::field_attr;
 
 impl Words {
     /// `ccAnalyzeEnemyList(server, type, rank)` (INF gcmn 0x0042f290;
-    /// `piney_battle::entry::analyze_levels`).
+    /// `piney_battle::enemy::entry::analyze_levels`).
     pub fn analyze_enemies(&self, server: i32, kind: i32, rank: i32) -> i32 {
         let volume = piney_data::volume::Volume::from_number(self.volume).unwrap_or_default();
         let level = |id: i32| usize::try_from(id).ok().and_then(|i| self.enemy_levels.get(i)).copied();
-        piney_battle::entry::analyze_levels(
+        piney_battle::enemy::entry::analyze_levels(
             volume,
             &self.enemy_lists,
             server,
             kind,
             rank,
-            piney_battle::entry::REGISTER_RANGE,
+            piney_battle::enemy::entry::REGISTER_RANGE,
             level,
         )
     }

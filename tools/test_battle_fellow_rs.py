@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""piney_battle::fellow and ::follow against the game's ccFellow (fellow.cpp)
+"""piney_battle::party::fellow and ::follow against the game's ccFellow (fellow.cpp)
 and ccAI's following (personal.cpp) run in the EE interpreter.
 
 Each check builds a random world on tools/test_battle_party_ai_rs.py's (party
@@ -41,7 +41,7 @@ frames of ccThAISystem and ccFellow::Main for Orca (charTbl row 2) following
 Kite along a scripted path, and compare everything after every frame.
 
 RunDungeonNavi and RunFieldNavi check the party's movement assembled: the
-port's frame runs with piney_battle::party_motion::Movement for its runtime
+port's frame runs with piney_battle::party::motion::Movement for its runtime
 (the following, the dungeon's path finding, FollowBeacon and
 CheckGoalBeaconPos all the port's), and in the game PathFindingInDungeon
 with everything under it, SetPathFindingMap (before the first frame),

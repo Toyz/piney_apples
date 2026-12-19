@@ -6,20 +6,20 @@
 //! protect gauge set to P0, 2 affect 13, 3 affect 21, 4 the break count set
 //! to P0). One JSON line: the state after the constructor, then each frame.
 
-use piney_battle::affect::{self, AffectCtx};
 use piney_battle::boss::blur::{Blur, BlurFunc, Reflex, Statics};
 use piney_battle::boss::skeith::{self, Skeith};
 use piney_battle::boss::systems::wave::Wave;
+use piney_battle::rules::affect::{self, AffectCtx};
 use std::cell::RefCell;
 
 use piney_battle::boss::{Boss, BossBase, BossEnv, Cams, Cx, EffKind, FxCall, Out, Tbl};
 use piney_battle::camera::{Cam, CamId, CamList, Scheme, Shake};
 use piney_battle::chara::{AffectFunc, Env};
-use piney_battle::enemy_ai::{Genrand, IDENTITY, World};
+use piney_battle::enemy::ai::{Genrand, IDENTITY, World};
 use piney_battle::event::Events;
-use piney_battle::exp::Party;
 use piney_battle::geom::{ONE, V4};
 use piney_battle::rand::Rand;
+use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_data::archive::Archive;

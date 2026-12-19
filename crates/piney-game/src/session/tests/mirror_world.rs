@@ -102,7 +102,7 @@ fn portal(s: &Session) -> Option<piney_world::ee::V4> {
         return None;
     }
     let c = a.world().combat();
-    let mut circles = c.ctrl.list(piney_battle::entry::Kind::Circle).into_iter();
+    let mut circles = c.ctrl.list(piney_battle::enemy::entry::Kind::Circle).into_iter();
     circles.find(|&i| c.ctrl.entry_obj(i).is_some_and(|o| o.obj_flag)).map(|i| c.scene.chars[i].pos)
 }
 

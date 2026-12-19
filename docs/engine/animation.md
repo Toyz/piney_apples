@@ -268,7 +268,7 @@ played by code that reads those itself, not by `ccAnm`'s pose:
 
 The field changes `frameSpd` (`ccAnm` +0x9c), which is 256 by default:
 - **Kite.** `ccPlayer::AnimCtrl` sets it by act and speed (`piney-battle`'s
-  `kite.rs`).
+  `party/kite.rs`).
 - **The town player.** The same (`piney-world`'s `motion.rs`).
 - **Enemies and members.** Their motion code sets it
   (`combat/cast.rs`).

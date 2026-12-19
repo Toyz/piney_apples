@@ -250,7 +250,7 @@ impl Looks {
     /// constructor make it ([`crate::chara::foe::EnemyLook`]).
     pub fn add_enemies(&mut self, files: &mut crate::chara::foe::Files, data: &super::BattleData, rows: &[i32]) {
         let own = rows.iter().copied().filter(|&r| r >= 0);
-        let drains = own.clone().map(|r| piney_battle::enemy_ai::drain_id(&data.t, r));
+        let drains = own.clone().map(|r| piney_battle::enemy::ai::drain_id(&data.t, r));
         let mut rows: Vec<i32> = own.chain(drains).filter(|&r| r >= 0).collect();
         rows.sort_unstable();
         rows.dedup();
@@ -337,7 +337,7 @@ impl Cast {
 }
 
 /// The looks of an area: the `rows` registered
-/// ([`piney_battle::entry::Register::register_event_mng`]) and their
+/// ([`piney_battle::enemy::entry::Register::register_event_mng`]) and their
 /// drained forms, each as `ccEntryCtrl::initEntryCCS` and the race's
 /// constructor make it ([`crate::chara::foe::EnemyLook`]); and the magic
 /// portal ([`crate::chara::foe::Circle`], `xmagcir`'s `CMP_xmagcir0`).
@@ -366,7 +366,7 @@ pub fn load_looks(
     }
     // The Spring of Myst (row 20, XGWATER0.CCS): both clumps, the clip
     // picking one ([`Looks::find`]); `SetBlendType(4)`.
-    for (clump, _) in piney_battle::gimetc::SPRING_MODEL {
+    for (clump, _) in piney_battle::gimmick::gimetc::SPRING_MODEL {
         let Ok(g) = crate::chara::foe::GimLook::load_clump(&mut files, data.volume, 20, clump) else { continue };
         let mut body = g.model.body.clone();
         body.blend = Some(4);

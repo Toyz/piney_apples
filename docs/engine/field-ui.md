@@ -864,7 +864,7 @@ the cores in.
 
 TargetMenu opens 66 once Kite's Data Drain has a target. The skill is in
 `itemNum` (+0x238: 2 Data Drain, 3 Drain Arc, 4 2128 Drain, 5 Drain Heart)
-and the target is `cmndTarget`. The rules are `piney_battle::drain`'s; the
+and the target is `cmndTarget`. The rules are `piney_battle::rules::drain`'s; the
 menu is `crates/piney-fieldui/src/menus/drain.rs`. From Outbreak on step 0
 sets `game.pauseFlag` (+0x7c) first and clears it once `cmndTarget` is
 cleared, and step 20 clears it again (OUT gcmn 0x0054c574, 0x0054cecc,
@@ -929,7 +929,7 @@ The runtime answers two requests with the rules' results:
   only reads the save's infection three frames later.
 - **`Request::DrainSideEffect`** is answered with
   `FieldUi::drain_side_effect`. The rules' `SideEffect::starts`
-  (`piney_battle::drain::SideStart`) become `Show::DrainSide`, which the
+  (`piney_battle::rules::drain::SideStart`) become `Show::DrainSide`, which the
   field's effects start in order; `DrainLevelDown` adds
   `Show::DrainLevelDown`.
 
@@ -2998,7 +2998,7 @@ seam below), and the unported menus. The event engine's field host
   `Talk(TalkReq)`: `MerchantCamera` and `Camera(1)`; `SpcUseItem { spc,
   code }` (`ccUseItemRequest(spc, spc, code, 0)`: a member reads a book it
   was given; in the town the port raises the record's stat,
-  `piney_battle::item::book_on_record`, as the book's effect writes it
+  `piney_battle::rules::item::book_on_record`, as the book's effect writes it
   through `ccChar` +4); `PresentOther(member)`
   (`ccSpcMessagePresentOtherFellow`, gcmn 0x005a1a70: with three in the
   party, the third member is sent AI message 0x10011 with the receiver,

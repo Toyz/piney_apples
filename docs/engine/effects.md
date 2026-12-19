@@ -2102,7 +2102,7 @@ tasks' order:
    still, game_over)` after the enemy labels are queued on `flyFont`, then
    `flyfont::send` of `fx.font.take()` on the menu layer, 242);
 7. the magic portals from `ccThEntryCtrl` (64): `MagicCircle::main` after
-   the entry's `routine`, `MagicCircle::render` (piney-battle's `entry.rs`
+   the entry's `routine`, `MagicCircle::render` (piney-battle's `enemy/entry.rs`
    ports the same `ccMagicCircle` and `ccMcPart` for the entry control,
    with `CircleDraw` / `PartDraw` events for what they draw; both are checked
    against the game, so a runtime keeps one of the two);
@@ -2479,7 +2479,7 @@ every draw in order, every event and `rand()`'s state:
   reference over 255 spilling into AFAIL (ported as the OR, never reached:
   aref 112); the shadow model switch for effect objects (never reached).
 - Effects the game calls that are not ported (Skeith's `BeginDeadEffect`
-  and `ccBossEffDead` are, in piney-battle's `boss.rs` and
+  and `ccBossEffDead` are, in piney-battle's `boss/mod.rs` and
   piney-effect's): the later volumes' bosses' `effSmoke`.
   `ccRtownPC::eventMode`'s -3 is ported: `effAfterDrain`,
   `effVirusCrystal` and `effRemoveTrap`

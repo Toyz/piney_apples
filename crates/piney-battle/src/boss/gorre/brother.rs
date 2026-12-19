@@ -509,7 +509,7 @@ fn on_dead(gb: &mut BossBase, gx: &mut G<'_>, k: usize, cx: &mut Cx) {
 }
 
 fn delete_cmnd(cx: &mut Cx) {
-    crate::fellow::delete_cmnd(cx.scene, cx.me);
+    crate::party::fellow::delete_cmnd(cx.scene, cx.me);
     cx.out(Out::DeleteCmnd);
 }
 
@@ -594,7 +594,7 @@ fn local_affect(b: &mut BossBase, cx: &mut Cx) {
         1 | 3 => {
             // Row 40 resists the physical (its shield `ANM_x070`), 41 the
             // spells (`ANM_x069`); the element is then reshaped.
-            let check = || crate::skill::check_type_of(cx.t, i32::from(p1));
+            let check = || crate::rules::skill::check_type_of(cx.t, i32::from(p1));
             let magic = match cx.scene.chars[me].id() {
                 40 if check() == 0 => Some(0),
                 41 if check() == 1 => Some(1),

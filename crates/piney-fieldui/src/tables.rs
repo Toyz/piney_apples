@@ -472,7 +472,7 @@ impl Texts {
     }
 }
 
-/// The windows an item's use opens ([`piney_battle::item::Info`]).
+/// The windows an item's use opens ([`piney_battle::rules::item::Info`]).
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct UseTexts {
     pub trap_discharge: Vec<u8>,

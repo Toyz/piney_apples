@@ -871,7 +871,7 @@ fn piros_stops_when_spoken_to_while_running() {
     let mut running = false;
     for _ in 0..3000 {
         step(&mut s);
-        if piros(&s).0 == piney_battle::fellow::act::RUN {
+        if piros(&s).0 == piney_battle::party::fellow::act::RUN {
             running = true;
             break;
         }

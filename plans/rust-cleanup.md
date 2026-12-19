@@ -566,7 +566,9 @@ Where the code does by hand, per kind, what a system should do once:
         (an app table), piney-fieldui (the `MenuDef` table), piney-game
         (modes and hosts). Probes and tests named after old files follow.
         (worklog 669: piney-effect's `effect/`, `element/`, `spell/`,
-        `boss/`, `flyfont/` and the `KindDef` rows; one `dmath`.)
+        `boss/`, `flyfont/` and the `KindDef` rows; one `dmath`. Worklog
+        670: piney-battle's `enemy/`, `party/`, `rules/`, `gimmick/`,
+        `boss/`, and `BossDef::row` / `rows` for the last code matches.)
 - [x] Towns: `step_scrolls`, `Sky` (clouds and lens flare), `WaterSpec`
       with the two real wrap rules as data, `Base::passes`, statics slots.
       (worklog 532: `step_scrolls`, `Wrap` and `WaterSpec`; `Sky`,

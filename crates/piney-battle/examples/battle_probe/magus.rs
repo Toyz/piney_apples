@@ -7,17 +7,17 @@
 //! case's places; a shock's beam misses on the case's frames. One JSON line:
 //! the state after the constructor, then each frame.
 
-use piney_battle::affect::{self, AffectCtx};
 use piney_battle::boss::magus::leaf::Leaf;
 use piney_battle::boss::magus::{self, Gen, Held, Laser, Leaves, Magus, Pic, Place};
 use piney_battle::boss::systems::wave::Wave;
 use piney_battle::boss::{Boss, BossEnv, Cx, EffKind, FxCall, GenOp, LoopOp, Out};
 use piney_battle::chara::{AffectFunc, Env};
-use piney_battle::enemy_ai::{Genrand, IDENTITY, World};
+use piney_battle::enemy::ai::{Genrand, IDENTITY, World};
 use piney_battle::event::Events;
-use piney_battle::exp::Party;
 use piney_battle::param::cond;
 use piney_battle::rand::Rand;
+use piney_battle::rules::affect::{self, AffectCtx};
+use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_data::archive::Archive;

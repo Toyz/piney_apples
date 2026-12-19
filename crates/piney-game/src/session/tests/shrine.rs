@@ -319,13 +319,13 @@ impl Walker {
                         }
                     } else if let Some(m) = c
                         .ctrl
-                        .list(piney_battle::entry::Kind::Circle)
+                        .list(piney_battle::enemy::entry::Kind::Circle)
                         .into_iter()
                         // In the goal room too: an event's portal there
                         // holds its `no_active` until its foes fall.
                         .filter(|_| !self.wary || self.grind || self.stuck >= 2 || self.blocked > 0 || in_goal)
                         .find(|&m| {
-                            matches!(c.ctrl.objs.get(m), Some(piney_battle::entry::Obj::Circle(o))
+                            matches!(c.ctrl.objs.get(m), Some(piney_battle::enemy::entry::Obj::Circle(o))
                         if (o.obj.ent.floor, o.obj.ent.block) == (sc.floor, sc.block))
                         })
                     {
@@ -482,7 +482,7 @@ fn detour(d: &DungeonArea, p: [f32; 4], q: [f32; 2]) -> (Vec<[f32; 2]>, bool) {
 /// y + 1, x - 1; cells of 300, `WORLD_MAN::Get2DPos`), breadth first
 /// within 48 cells: the centres of its cells after the first, to the
 /// reached cell nearest `to` when `to`'s is not reached. Empty with none.
-fn route(map: &piney_battle::navi::PathMap, from: [f32; 2], to: [f32; 2]) -> Vec<[f32; 2]> {
+fn route(map: &piney_battle::party::navi::PathMap, from: [f32; 2], to: [f32; 2]) -> Vec<[f32; 2]> {
     let cell = |p: [f32; 2]| ((p[0] / 300.0) as i32, (p[1] / 300.0) as i32);
     let (start, goal) = (cell(from), cell(to));
     let near = |c: (i32, i32)| (c.0 - start.0).abs() <= 48 && (c.1 - start.1).abs() <= 48;
@@ -1205,10 +1205,10 @@ fn the_rooms_have_their_breakables() {
         let c = w.combat();
         let n = c
             .ctrl
-            .list(piney_battle::entry::Kind::Gimmick)
+            .list(piney_battle::enemy::entry::Kind::Gimmick)
             .into_iter()
             .filter(|&g| {
-                matches!(c.ctrl.objs.get(g), Some(piney_battle::entry::Obj::Gimmick(o))
+                matches!(c.ctrl.objs.get(g), Some(piney_battle::enemy::entry::Obj::Gimmick(o))
                     if o.ent.ent_root == 2 && (7..=14).contains(&o.ent.id))
             })
             .count();
@@ -1413,10 +1413,10 @@ fn open_an_object(as_obj: Option<AsObject>, rand: ObjRand, mut each: impl FnMut(
                 let c = a.world().combat();
                 let p = c.kite.map(|k| c.scene.chars[k].pos.map(f32::from_bits));
                 c.ctrl
-                    .list(piney_battle::entry::Kind::Gimmick)
+                    .list(piney_battle::enemy::entry::Kind::Gimmick)
                     .into_iter()
                     .filter(|&g| {
-                        matches!(c.ctrl.objs.get(g), Some(piney_battle::entry::Obj::Gimmick(o))
+                        matches!(c.ctrl.objs.get(g), Some(piney_battle::enemy::entry::Obj::Gimmick(o))
                             if o.ent.ent_root == 2 && (7..=14).contains(&o.ent.id))
                     })
                     .min_by(|&x, &y| {
@@ -1431,7 +1431,7 @@ fn open_an_object(as_obj: Option<AsObject>, rand: ObjRand, mut each: impl FnMut(
                 let c = a.world_mut().combat_mut();
                 c.scene.chars[g].base_mut().ty = o.ty;
                 c.scene.chars[g].skill_id = o.skill;
-                if let Some(piney_battle::entry::Obj::Gimmick(e)) = c.ctrl.objs.get_mut(g) {
+                if let Some(piney_battle::enemy::entry::Obj::Gimmick(e)) = c.ctrl.objs.get_mut(g) {
                     e.ent.param[1] = o.item;
                 }
             }
@@ -1459,7 +1459,7 @@ fn open_an_object(as_obj: Option<AsObject>, rand: ObjRand, mut each: impl FnMut(
             let press = |b: Buttons| if f.is_multiple_of(9) { Raw { buttons: b, ..still } } else { still };
             match c.kite {
                 Some(k) if (34..=39).contains(&t) => {
-                    run.broke |= c.scene.chars[k].spc_char.act_num == piney_battle::kite::act::BREAK;
+                    run.broke |= c.scene.chars[k].spc_char.act_num == piney_battle::party::kite::act::BREAK;
                     under += 1;
                     // The windows' OK (TrapObjMenu's own, the others' Check).
                     if under > 60 { press(Buttons::CROSS) } else { still }
@@ -1548,7 +1548,7 @@ fn the_object_menus_open_by_type() {
 /// GetItemMenu (29) and its `foodCount` goes up.
 #[test]
 fn a_grunty_food_is_picked_up() {
-    use piney_battle::entry::Obj;
+    use piney_battle::enemy::entry::Obj;
     use piney_battle::gimmick::Class;
     let Some(mut s) = in_area_26((0, 0)) else { return };
     walk_to(&mut s, (0, 6), 3000, |_, _, _| {});
@@ -1711,7 +1711,7 @@ fn grunty_food_shots() {
         }
         let c = a.world_mut().combat_mut();
         c.scene.chars[first].affect.ty = 11;
-        if let Some(piney_battle::entry::Obj::Gimmick(o)) = c.ctrl.objs.get_mut(first) {
+        if let Some(piney_battle::enemy::entry::Obj::Gimmick(o)) = c.ctrl.objs.get_mut(first) {
             o.affect_flag = true;
         }
     }
@@ -1784,7 +1784,7 @@ fn object_menu_shots() {
 /// spent (act 2) with its light out, `symbolCount` one up.
 #[test]
 fn event_17s_symbol_casts_its_skill() {
-    use piney_battle::entry::Obj;
+    use piney_battle::enemy::entry::Obj;
     use piney_battle::gimmick::{Class, SYMBOL_SKILLS};
     let Some(mut s) = in_story_dungeon(17, 0, 18, 0x7f, (0, 2)) else { return };
     let symbol = |s: &Session| -> Option<(usize, i32, i16)> {
@@ -1893,7 +1893,7 @@ fn event_17s_symbol_casts_its_skill() {
 #[test]
 #[ignore]
 fn symbol_shot() {
-    use piney_battle::entry::Obj;
+    use piney_battle::enemy::entry::Obj;
     use piney_battle::gimmick::Class;
     let Some(mut s) = in_story_dungeon(17, 0, 18, 0x7f, (0, 2)) else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/symbol".into());
@@ -1960,8 +1960,8 @@ fn a_lake_symbol_glows_and_puffs() {
             return None;
         }
         let c = a.world().combat();
-        c.ctrl.list(piney_battle::entry::Kind::Gimmick).into_iter().find_map(|g| match c.ctrl.objs.get(g) {
-            Some(piney_battle::entry::Obj::Gimmick(o)) if o.ent.id == 18 => match &o.class {
+        c.ctrl.list(piney_battle::enemy::entry::Kind::Gimmick).into_iter().find_map(|g| match c.ctrl.objs.get(g) {
+            Some(piney_battle::enemy::entry::Obj::Gimmick(o)) if o.ent.id == 18 => match &o.class {
                 piney_battle::gimmick::Class::Symbol(sym) => Some((g, (o.ent.floor, o.ent.block), sym.act, sym.cnt)),
                 _ => None,
             },

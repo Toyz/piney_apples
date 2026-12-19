@@ -726,7 +726,7 @@ fn a_kept_fields_steam_goes_on() {
 /// (`ccAI::ccAI`), and the frames write them where the carry holds them.
 #[test]
 fn the_spc_globals_outlive_the_scene() {
-    use piney_battle::frame::SpcThread;
+    use piney_battle::party::frame::SpcThread;
     let Some((mut iso, archive)) = disc() else { return };
     let save = new_game(&mut iso);
     let world = World::log_in(&mut iso, archive.clone(), save).unwrap();

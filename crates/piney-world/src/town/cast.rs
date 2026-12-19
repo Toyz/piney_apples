@@ -75,7 +75,7 @@ impl crate::world::cast::Cast for TownCast {
         out.extend(self.gate.lights());
     }
 
-    fn race_ride(&self) -> Option<(piney_battle::ride::RaceRide, bool)> {
+    fn race_ride(&self) -> Option<(piney_battle::party::ride::RaceRide, bool)> {
         self.race.as_ref().map(|r| (r.ride, r.end))
     }
 

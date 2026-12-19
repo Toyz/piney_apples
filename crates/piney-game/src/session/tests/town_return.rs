@@ -372,7 +372,7 @@ fn kit(v: Volume) -> Vec<(i32, i32, i32)> {
 /// counts with his own gold, not Kite's.
 #[test]
 fn the_kit_comes_back_in_town() {
-    use piney_battle::item::{del_item, get_item_num};
+    use piney_battle::rules::item::{del_item, get_item_num};
     let Some((iso, archive)) = disc() else { return };
     let mut s = start(&iso, &archive, Some(14));
     hold(&mut s, 128, 128, 900, |s| playing(s).is_some());
@@ -402,7 +402,7 @@ fn the_kit_comes_back_in_town() {
     let mut cost = 0;
     for &(cat, id, n) in &kit {
         assert_eq!(get_item_num(save, ORCA, cat, id), n, "item {cat}/{id}");
-        cost += n * piney_battle::restock::item_price(Volume::Inf, cat, id);
+        cost += n * piney_battle::rules::restock::item_price(Volume::Inf, cat, id);
     }
     assert_eq!(save.i32(gold), (5000 - cost).max(0), "Orca's gold");
     assert_eq!(save.i32(piney_data::save::by_id::spc_param(0) + offset::SPC_GOLD), kite_gold, "Kite's gold");
@@ -531,7 +531,7 @@ fn mistral_spoken_to_while_running_stands_facing_kite() {
             unreachable!()
         }
         let world = w.world();
-        let raw = if f < 300 || act != piney_battle::fellow::act::RUN {
+        let raw = if f < 300 || act != piney_battle::party::fellow::act::RUN {
             still
         } else if world.command_target_id() == Some(CharId::Member(MISTRAL)) {
             Raw { buttons: if f % 30 == 0 { Buttons::CROSS } else { Buttons::NONE }, ..still }
@@ -564,7 +564,10 @@ fn mistral_spoken_to_while_running_stands_facing_kite() {
     for f in 0..300 {
         step(&mut s, Buttons::NONE);
         let (_, _, act, moving, _, menu) = mistral(&s);
-        assert!(!moving && act != piney_battle::fellow::act::RUN, "Mistral moves {f} frames into Talk (act {act})");
+        assert!(
+            !moving && act != piney_battle::party::fellow::act::RUN,
+            "Mistral moves {f} frames into Talk (act {act})"
+        );
         assert!(menu == 47 || f < 10, "not in her Talk page: menu {menu}");
     }
 }
@@ -640,7 +643,7 @@ fn mistral_running_after_kite_stops_when_spoken_to() {
             let kite = world.kite().pos();
             let near =
                 (0..2).map(|j| (f32::from_bits(at[j]) - f32::from_bits(kite[j])).powi(2)).sum::<f32>() < 500.0 * 500.0;
-            let running = act == piney_battle::fellow::act::RUN && matches!(act_type, 3 | 94);
+            let running = act == piney_battle::party::fellow::act::RUN && matches!(act_type, 3 | 94);
             let raw = if !running {
                 still
             } else if world.command_target_id() == Some(CharId::Member(MISTRAL)) {
@@ -680,7 +683,7 @@ fn the_operation_holds_from_a_field_s_start() {
     if !w.in_town() {
         unreachable!()
     }
-    w.world_mut().state_mut().save.set_u8(piney_battle::frame::SAVE_OPERATION, 8);
+    w.world_mut().state_mut().save.set_u8(piney_battle::party::frame::SAVE_OPERATION, 8);
     let mut pad = Pad::default();
     for _ in 0..5 {
         pad.read(&Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() });

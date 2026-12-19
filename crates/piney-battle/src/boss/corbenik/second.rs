@@ -18,11 +18,11 @@ use crate::boss::{
     base_change_next_pattern, base_exec_pattern_index, blur,
 };
 use crate::boss::{Part, Parts};
-use crate::enemy_ai::rand_f;
+use crate::enemy::ai::rand_f;
 use crate::geom::get_dirc;
 use crate::geom::{self, V4};
-use crate::item;
 use crate::param::cond;
+use crate::rules::item;
 
 type F = u32;
 
@@ -246,7 +246,7 @@ pub fn new(cx: &mut Cx, kite_pos: V4, kite_dirc: V4, center: V4, effects: crate:
         x.anm_barrier.set(c, cx.clips);
     }
     b.change_action(cx, act::NEUTRAL, 0, true);
-    crate::fellow::entry_cmnd(cx.scene, me);
+    crate::party::fellow::entry_cmnd(cx.scene, me);
     b.center_pos = [center[0], center[1], center[2], ONE];
     b.center_pos_p = w2p(cx, b.center_pos);
     b.use_stage_eff = true;
@@ -1273,7 +1273,7 @@ fn on_die(b: &mut BossBase, _x: &mut Second, cx: &mut Cx) {
             b.draw_sw = 0;
             b.cam_mode(cx, 6);
             b.exit = 1;
-            crate::fellow::delete_cmnd(cx.scene, me);
+            crate::party::fellow::delete_cmnd(cx.scene, me);
             cx.out(Out::DeleteCmnd);
         }
         _ => {}

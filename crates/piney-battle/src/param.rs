@@ -280,7 +280,7 @@ pub struct SkillParam {
     pub target_type: i32,
     /// SP.
     pub cost: i32,
-    /// Type bits: see [`crate::skill::bits`].
+    /// Type bits: see [`crate::rules::skill::bits`].
     pub ty: i32,
     pub level: i16,
     pub dmg_rate: i16,

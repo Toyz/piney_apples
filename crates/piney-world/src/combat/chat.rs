@@ -1,12 +1,12 @@
-//! The party's chat lines in the field's frame ([`piney_battle::party_chat`]).
+//! The party's chat lines in the field's frame ([`piney_battle::party::chat`]).
 //! The lines the decisions call for and `ChatMessageSender`'s balloon run in
 //! the stage's runtime ([`super::stage::Stage`]); the lines a hit or an
 //! affect raises come out of the rules as events ([`line_of`]), which the
 //! frame runs after the task that raised them.
 
-use piney_battle::enemy_ai::Enemy;
+use piney_battle::enemy::ai::Enemy;
 use piney_battle::event::{Event, Who};
-use piney_battle::party_ai::{Chat, Ctx};
+use piney_battle::party::ai::{Chat, Ctx};
 use piney_battle::tables::Tables;
 
 /// What an event asks of a member's AI.
@@ -78,12 +78,12 @@ pub fn condition_skills(t: &Tables, foes: &[Option<Enemy>], n: usize) -> Vec<i32
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Quiet;
 
-impl piney_battle::party_ai::Runtime for Quiet {
+impl piney_battle::party::ai::Runtime for Quiet {
     fn call(
         &mut self,
-        _call: piney_battle::party_ai::Call,
+        _call: piney_battle::party::ai::Call,
         _scene: &mut piney_battle::scene::Scene,
-        _crew: &mut piney_battle::party_ai::Crew,
+        _crew: &mut piney_battle::party::ai::Crew,
         _rng: &mut dyn piney_battle::rand::Rng,
     ) -> i32 {
         0

@@ -4,7 +4,7 @@
 //! it skips `DUNGEON::SetMagicCircle` when `volumeNum` is 2 and
 //! `game.field` is 27. Its boxes and idols are placed as anywhere.
 
-use piney_battle::entry::Kind;
+use piney_battle::enemy::entry::Kind;
 use piney_data::volume::Volume;
 use piney_world::area::Scene;
 

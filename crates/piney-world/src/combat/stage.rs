@@ -9,19 +9,22 @@
 
 use std::cell::RefCell;
 
-use piney_battle::entry;
+use piney_battle::enemy::entry;
 use piney_battle::event::Event;
-use piney_battle::fellow::{self, FellowWorld};
-use piney_battle::flow::Skills;
 use piney_battle::geom::{self, F as BF, M4, MINUS_ONE};
-use piney_battle::kite::{self, KiteWorld, MapBounds};
-use piney_battle::navi::{Navi, NaviWorld};
-use piney_battle::party_ai::{self, Call, Crew, Runtime};
+use piney_battle::party::fellow::{self, FellowWorld};
+use piney_battle::party::kite::{self, KiteWorld, MapBounds};
+use piney_battle::party::navi::{Navi, NaviWorld};
+use piney_battle::party::{
+    self,
+    ai::{Call, Crew, Runtime},
+};
 use piney_battle::rand::Rng;
+use piney_battle::rules::flow::Skills;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit, Note, World};
-use piney_battle::{Char as BChar, enemy_motion};
+use piney_battle::{Char as BChar, enemy};
 
 use crate::camera::{CamPad, Camera};
 use crate::chara::char::CharFade;
@@ -61,10 +64,10 @@ pub enum Show {
     Member(usize, fellow::Out),
     /// The entry control's (sounds, the circles' draws, a corpse's box).
     Entry(entry::Out),
-    /// An enemy's presentation calls (`enemy_motion::Call`: sounds, the
+    /// An enemy's presentation calls (`enemy::motion::Call`: sounds, the
     /// weapon trail and dust controllers, the camera shake, a gold
     /// goblin's dust).
-    Enemy(usize, enemy_motion::Call),
+    Enemy(usize, enemy::motion::Call),
     /// A dust ring an enemy's `ccEnemyDustCtrl` raised this frame
     /// ([`super::dust`]): `ccEnemyEffDustRing(ch, ofs, s, r, n, life, t)`
     /// for the enemy at `pos` facing `dirc`.
@@ -73,7 +76,7 @@ pub enum Show {
     Rule(Event),
     /// A party member's chat balloon: `ccAI::ChatMessageSender`'s
     /// `ccChatMsg::OpenChat(body, text)` over the member (its scene index)
-    /// with the text its last line left ([`piney_battle::party_chat`]).
+    /// with the text its last line left ([`piney_battle::party::chat`]).
     Chat(usize, Vec<u8>),
     /// `effSkillStart(who, sid, a, b)` as a skill request starts it.
     SkillStart { who: usize, sid: i32, a: i32, b: i32 },
@@ -91,10 +94,10 @@ pub enum Show {
     ShockWave { pos: V4, attr: i32 },
     /// A kill's experience, each member's share
     /// (`ccEntryFlyFontNewExp(19, exp, pos, ch)` over those in the party).
-    Exp(piney_battle::exp::ExpGain),
+    Exp(piney_battle::rules::exp::ExpGain),
     /// `ccThSkill`'s step of a running skill (spell systems, the heal
     /// sound, shock waves, footsteps).
-    Skill(piney_battle::flow::Step),
+    Skill(piney_battle::rules::flow::Step),
     /// The sounds of that step with whom they belong to: the heal sound
     /// (`ccSeOn3D(75, target position)`) and the notes'
     /// `ccSeSetParamSPC(value, caster)`.
@@ -106,7 +109,7 @@ pub enum Show {
     /// What Data Drain's side effect starts (`DataDrainMenu` step 10), in
     /// the game's order: the heals, a MISS over whoever resisted,
     /// `effSkillStartEffect`, the exp lost and `effAfterDrain`.
-    DrainSide(piney_battle::drain::SideStart),
+    DrainSide(piney_battle::rules::drain::SideStart),
     /// `ccEntryFlyFontNewLevelDown(23, pos, plw)` over Kite as step 11's
     /// frame 30 takes his level.
     DrainLevelDown(usize),
@@ -124,9 +127,9 @@ pub enum Show {
     /// (a town's race task, the NPC list: [`crate::world::cast::Out`]), in
     /// their order; an NPC in it is named by its code.
     Cast(crate::world::cast::Out),
-    /// The riding Grunty's sounds and dust (`piney_battle::ride::Out`'s
+    /// The riding Grunty's sounds and dust (`piney_battle::party::ride::Out`'s
     /// `Sound` and `Smoke`; [`super::ride`]).
-    Ride(piney_battle::ride::Out),
+    Ride(piney_battle::party::ride::Out),
 }
 
 /// What `_ccSkillRequest` (gcmn 0x00572860) shows of a request: its
@@ -138,7 +141,7 @@ pub fn skill_shows(
     who: usize,
     target: Option<usize>,
     sid: i32,
-    req: Option<&piney_battle::skill::Request>,
+    req: Option<&piney_battle::rules::skill::Request>,
 ) {
     use piney_battle::event::Who;
     let Some(r) = req else { return };
@@ -222,7 +225,7 @@ pub struct Stage<'a> {
     /// their AI) for the runtime after the frame ([`super::MemberItem`]).
     pub item_uses: &'a mut Vec<super::MemberItem>,
     /// `ccPartyManager` and `saveData.parodyFlag`, as an item use reads them.
-    pub party: piney_battle::exp::Party,
+    pub party: piney_battle::rules::exp::Party,
     pub parody: bool,
     /// `ccSpcConditionEffectSW()` as the frame found it (`ccChar::Draw`'s
     /// blend reads it).
@@ -258,12 +261,12 @@ impl TownNavData {
         volume: piney_data::volume::Volume,
         town: usize,
         file: &piney_desktop::assets::SceneFile,
-        keep: &mut piney_battle::party_motion::Keep,
+        keep: &mut piney_battle::party::motion::Keep,
     ) -> piney_data::Result<TownNavData> {
         let map = crate::chara::navi::NaviMap::read(volume, town, file)?;
-        keep.town = piney_battle::navi::TownMap {
+        keep.town = piney_battle::party::navi::TownMap {
             num: map.num,
-            marks: map.marks.iter().map(|m| piney_battle::navi::Landmark { pos: m.pos, name: m.name }).collect(),
+            marks: map.marks.iter().map(|m| piney_battle::party::navi::Landmark { pos: m.pos, name: m.name }).collect(),
         };
         let mut points = vec![ee::VF0; Self::POINTS];
         let names = &piney_data::tables::world::of(volume).navi_points;
@@ -301,9 +304,9 @@ impl Stage<'_> {
         flag: i32,
     ) {
         use piney_battle::event::Who;
-        use piney_battle::item::Step;
+        use piney_battle::rules::item::Step;
         let mut env = super::item_env(self.kite, self.party, self.parody, crew, &self.skills.borrow(), me);
-        let mut now = piney_battle::item::use_item_request(self.t, scene, &mut env, me, target, item, flag, rng);
+        let mut now = piney_battle::rules::item::use_item_request(self.t, scene, &mut env, me, target, item, flag, rng);
         let who = |w: Who| match w {
             Who::Char(c) => Some(c),
             Who::Me => Some(me),
@@ -619,7 +622,7 @@ impl FellowWorld for Stage<'_> {
     }
 }
 
-impl enemy_motion::MotionWorld for Stage<'_> {
+impl enemy::motion::MotionWorld for Stage<'_> {
     /// `checkCameraShakeRange(pos)` (main 0x00162f10): `pos` in the
     /// active camera's view (`ccCheckCameraDeg(pos, 12288)`) and nearer
     /// its eye than 2000.
@@ -631,8 +634,8 @@ impl enemy_motion::MotionWorld for Stage<'_> {
         ee::lt(ee::sqrtf_on(self.camera.list.volume(), ee::dot(d, d)), 0x44fa_0000)
     }
 
-    fn call(&mut self, who: usize, c: enemy_motion::Call, at: &mut enemy_motion::At) {
-        use enemy_motion::Call as C;
+    fn call(&mut self, who: usize, c: enemy::motion::Call, at: &mut enemy::motion::At) {
+        use enemy::motion::Call as C;
         match c {
             C::SkillRequest { target, sid } => {
                 let (_, req) = self.skills.borrow_mut().request(at.t, at.scene, who, target, sid, 0, at.rand);
@@ -670,7 +673,7 @@ impl enemy_motion::MotionWorld for Stage<'_> {
                 self.traps.push((who, target, sid, true, listed));
             }
             C::TrapSkill { target, sid } => self.traps.push((who, target, sid, false, false)),
-            C::Rule(piney_battle::enemy_ai::Out::Rule(e))
+            C::Rule(piney_battle::enemy::ai::Out::Rule(e))
                 if super::chat::line_of(&e).is_some() || super::RuleParts::takes(&e) =>
             {
                 // HitDisable's list at once, as Influence calls it: the
@@ -682,7 +685,7 @@ impl enemy_motion::MotionWorld for Stage<'_> {
                     }
                 }
                 self.chats.push(e);
-                self.shows.push(Show::Enemy(who, C::Rule(piney_battle::enemy_ai::Out::Rule(e))));
+                self.shows.push(Show::Enemy(who, C::Rule(piney_battle::enemy::ai::Out::Rule(e))));
             }
             c => self.shows.push(Show::Enemy(who, c)),
         }
@@ -763,7 +766,7 @@ impl Runtime for Stage<'_> {
     /// A chat line (`ccAI::ChatMessage*`) and the chat's sender
     /// (`ccAI::ChatMessageSender`: the balloon it opens goes to the shows)
     /// run with the decision's whole context; the rest as [`Stage::call`].
-    fn call_ctx(&mut self, call: Call, p: party_ai::Parts<'_>) -> i32 {
+    fn call_ctx(&mut self, call: Call, p: party::ai::Parts<'_>) -> i32 {
         match call {
             Call::Chat { me, msg } => p.ctx(self).chat_line(me, msg),
             Call::ChatMessageSender { me } => {
@@ -894,7 +897,7 @@ impl KiteWorld for Stage<'_> {
         _me: usize,
         ch: &mut BChar,
         p: &mut kite::Player,
-        spc: &mut piney_battle::party_ai::Spc,
+        spc: &mut piney_battle::party::ai::Spc,
     ) {
         let k = super::gate_out::Kite {
             pos: &mut ch.pos,
@@ -910,7 +913,7 @@ impl KiteWorld for Stage<'_> {
     }
 }
 
-/// `ccTransPosW2P` / `P2W` for the enemies' rules (`enemy_ai::Frame`):
+/// `ccTransPosW2P` / `P2W` for the enemies' rules (`enemy::ai::Frame`):
 /// Kite's position and the bounds, fixed for the entry control's task.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct PlayerFrame {
@@ -918,7 +921,7 @@ pub struct PlayerFrame {
     pub player: V4,
 }
 
-impl piney_battle::enemy_ai::Frame for PlayerFrame {
+impl piney_battle::enemy::ai::Frame for PlayerFrame {
     fn w2p(&self, v: V4) -> V4 {
         kite::w2p_pos(&self.bounds, self.player, v).0
     }

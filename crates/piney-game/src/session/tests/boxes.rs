@@ -4,7 +4,7 @@
 //! box's `pos` into it each frame, and the list holds the body itself, so
 //! the others collide with where the box stands.
 
-use piney_battle::entry::{Kind, Obj};
+use piney_battle::enemy::entry::{Kind, Obj};
 use piney_world::area::{Scene, kind};
 use piney_world::combat::spc::body_id;
 

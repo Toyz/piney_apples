@@ -8,7 +8,7 @@
 //! from. The steps are in docs/engine/field-game.md.
 
 use piney_battle::Tables;
-use piney_battle::item::{self as bitem, CategoryOrder};
+use piney_battle::rules::item::{self as bitem, CategoryOrder};
 use piney_data::save::{SaveData, offset};
 use piney_desktop::SaveState;
 

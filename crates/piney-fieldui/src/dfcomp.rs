@@ -1,7 +1,7 @@
 //! `ccThDfComp` (gcmn 0x004008c0, priority 33, stack 4096): the banner an
 //! area shows when its last magic portal is opened. The entry control
 //! starts it (`ccEntryObj::routine`'s circle, act 4, when `g_entCtrl`
-//! +0x1c is 1: `piney_battle::entry::Out::AreaCleared`); the task runs
+//! +0x1c is 1: `piney_battle::enemy::entry::Out::AreaCleared`); the task runs
 //! `ccDfComp::Main` (0x00400980) once a frame until it answers 0. `Init`
 //! (0x00400da0) picks the banner's rows from the area's kind; the 90
 //! frames' alpha, slide and scale are in docs/engine/field-ui.md (all
