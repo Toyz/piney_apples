@@ -12,12 +12,11 @@ use std::rc::Rc;
 
 use piney_data::le::Le;
 
+use crate::context::Gen;
 use crate::elf::{STT_FUNC, STT_OBJECT, Symbol};
 use crate::program::Program;
-use crate::volume::{Vol, ctx, elf_path};
-use crate::xfer::{
-    Ordered, Row, SECTIONS, Side, Votes, addresses, normalise, propagate, side, span, transfer, unanimous,
-};
+use crate::volume::{Volume, elf_path};
+use crate::xfer::{Ordered, Row, SECTIONS, Side, Votes, addresses, normalise, propagate, span, transfer, unanimous};
 
 /// A section's name as the rows keep it.
 fn sec_name(s: &str) -> &'static str {
@@ -36,8 +35,8 @@ fn overlay(sec: &str) -> Option<&'static str> {
     (sec != "main").then(|| sec_name(sec))
 }
 
-fn prog(v: Vol, sec: &str) -> Rc<Program> {
-    ctx(v, overlay(sec)).p
+fn prog(cx: &Gen, v: Volume, sec: &str) -> Rc<Program> {
+    cx.ctx(v, overlay(sec)).p
 }
 
 /// The section a section header names: an overlay's, else main.
@@ -74,7 +73,7 @@ fn strings_in(data: &[u8], lo: u32, out: &mut HashMap<Vec<u8>, Vec<u32>>) {
 /// edited around it hides from the aligned runs, and the overlays' globals
 /// main's functions build (`wavPlay`'s gcmn `bgmWavTbl`, which Mutation
 /// moved into main), the overlay told by Infection's relocation.
-fn cross(v: Vol, rows: &[Row]) -> Vec<Row> {
+fn cross(cx: &Gen, v: Volume, rows: &[Row]) -> Vec<Row> {
     let mut named: HashMap<&str, u32> = HashMap::new();
     for r in rows.iter().filter(|r| r.kind == "OBJECT") {
         named.entry(&r.name).or_insert(r.va);
@@ -83,7 +82,7 @@ fn cross(v: Vol, rows: &[Row]) -> Vec<Row> {
     let mut votes: Votes<(String, u32, &'static str), i64> = Default::default();
     for ov in SECTIONS {
         let sec = ov.unwrap_or("main");
-        let (src, dst) = (side(Vol::Inf, ov), side(v, ov));
+        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
         let mut fns: HashMap<&str, (u32, u32)> = HashMap::new();
         for r in rows.iter().filter(|r| r.sec == sec && r.kind == "FUNC") {
             fns.insert(&r.name, (r.va, r.size));
@@ -157,7 +156,7 @@ fn cross(v: Vol, rows: &[Row]) -> Vec<Row> {
     }
     let mut out = Vec::new();
     let mut taken: HashSet<i64> = rows.iter().map(|r| i64::from(r.va)).collect();
-    let main = ctx(v, None).p.main_seg;
+    let main = cx.ctx(v, None).p.main_seg;
     for ((name, size, tsec), va) in unanimous(&votes) {
         if have.contains(&(tsec, name.as_str())) || named.contains_key(name.as_str()) || taken.contains(&va) {
             continue;
@@ -171,7 +170,7 @@ fn cross(v: Vol, rows: &[Row]) -> Vec<Row> {
         if tsec == "main" {
             continue;
         }
-        let dp = ctx(v, Some(tsec)).p;
+        let dp = cx.ctx(v, Some(tsec)).p;
         if let Some(o) = &dp.overlay
             && i64::from(o.text + o.text_size) <= va
             && va < i64::from(dp.overlay_space.1)
@@ -206,13 +205,13 @@ fn text_at(p: &Program, va: u32) -> Option<Vec<u8>> {
 /// pointer a pointer. One place only, and at least one string or two
 /// non-zero numbers to tell it by. This names the tables a recompiled body
 /// no longer shows (Outbreak's and Quarantine's `EA_MODELTABLE`s).
-fn content(v: Vol, rows: &[Row]) -> Result<Vec<Row>, String> {
+fn content(cx: &Gen, v: Volume, rows: &[Row]) -> Result<Vec<Row>, String> {
     let mut have: HashSet<(&str, String)> = rows.iter().map(|r| (r.sec, r.name.clone())).collect();
     let mut taken: HashSet<(&str, u32)> = rows.iter().map(|r| (r.sec, r.va)).collect();
     let mut out = Vec::new();
     for ov in SECTIONS {
         let sec = ov.unwrap_or("main");
-        let (sp, dp) = (ctx(Vol::Inf, ov).p, ctx(v, ov).p);
+        let (sp, dp) = (cx.ctx(Volume::Inf, ov).p, cx.ctx(v, ov).p);
         let (s_lo, s_hi, d_lo, d_hi) = match (&sp.overlay, &dp.overlay) {
             (Some(so), Some(d_o)) => (
                 so.text + so.text_size,
@@ -362,11 +361,11 @@ fn content(v: Vol, rows: &[Row]) -> Result<Vec<Row>, String> {
 /// branches below it). This names the recompiled constructors the order
 /// pass could not (Outbreak's `EVENTAREA` and `ROOTTOWN`s, found through
 /// their tables).
-fn refs(v: Vol, rows: &[Row]) -> Result<Vec<Row>, String> {
+fn refs(cx: &Gen, v: Volume, rows: &[Row]) -> Result<Vec<Row>, String> {
     let mut out = Vec::new();
     for ov in SECTIONS {
         let sec = ov.unwrap_or("main");
-        let (src, dst) = (side(Vol::Inf, ov), side(v, ov));
+        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
         let mut named_fn: HashSet<u32> =
             rows.iter().filter(|r| r.sec == sec && r.kind == "FUNC").map(|r| r.va).collect();
         let taken_fn: HashSet<&str> =
@@ -479,11 +478,11 @@ fn refs(v: Vol, rows: &[Row]) -> Result<Vec<Row>, String> {
 /// loop), not named yet and a function's own (see
 /// [`crate::xfer::Side::branches_back`]). Mutation's `ccThEvHold` changed
 /// after its opening.
-fn prefixes(v: Vol, rows: &[Row]) -> Vec<Row> {
+fn prefixes(cx: &Gen, v: Volume, rows: &[Row]) -> Vec<Row> {
     let mut out = Vec::new();
     for ov in SECTIONS {
         let sec = ov.unwrap_or("main");
-        let (src, dst) = (side(Vol::Inf, ov), side(v, ov));
+        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
         let funcs = || rows.iter().filter(|r| r.sec == sec && r.kind == "FUNC");
         let named: HashSet<&str> = funcs().map(|r| r.name.as_str()).collect();
         let named_fn: HashSet<u32> = funcs().map(|r| r.va).collect();
@@ -545,12 +544,12 @@ fn own_size(dst: &Side, starts: &[u32], va: u32) -> u32 {
 /// name not yet placed, a few rounds. Outbreak's `ccEnemyV::ccEnemyV` (a
 /// `ref`) stores `ccDestEnemyV` (gcmn 0x004625e0) as its clean-up hook,
 /// the one code address it builds, as Infection's does.
-fn late_calls(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize) {
+fn late_calls(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize) {
     let mut rows = rows;
     let mut n = 0;
     for ov in SECTIONS {
         let sec = ov.unwrap_or("main");
-        let (src, dst) = (side(Vol::Inf, ov), side(v, ov));
+        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
         let starts = dst.entries();
         let span = |va: u32| own_size(&dst, &starts, va);
         let by_name: HashMap<&str, &Symbol> =
@@ -649,7 +648,7 @@ fn objects(rows: &[Row]) -> (Ordered<Key, u32>, HashMap<Key, &'static str>) {
 /// pointers where Infection has relocations, none where it has none), and a
 /// candidate must fall in the same region, text for text. A unanimous vote
 /// also corrects a global the data or pointer pass placed elsewhere.
-fn pointers(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize, usize) {
+fn pointers(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize, usize) {
     const ROUNDS: usize = 6;
     let (mut named, mut how) = objects(&rows);
     let mut at: HashMap<(&'static str, u32), String> = HashMap::new();
@@ -657,7 +656,7 @@ fn pointers(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize, usize) {
         at.insert((sec, va), name.clone());
     }
     let dst_floor = named.iter().filter(|(k, _)| k.0 == "main").map(|(_, &va)| va).min().unwrap_or(0);
-    let src_main = ctx(Vol::Inf, None).p;
+    let src_main = cx.ctx(Volume::Inf, None).p;
     let src_floor = src_main
         .elf
         .symbols
@@ -689,7 +688,7 @@ fn pointers(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize, usize) {
     // Every pointer word, whatever it points at.
     let mut relocated: HashSet<(&'static str, u32)> = HashSet::new();
     for ov in SECTIONS {
-        let sp = ctx(Vol::Inf, ov).p;
+        let sp = cx.ctx(Volume::Inf, ov).p;
         let sec = ov.unwrap_or("main");
         let (lo, hi, _) = span(&sp, ov);
         for r in sp.relocs() {
@@ -714,10 +713,10 @@ fn pointers(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize, usize) {
         if let Some(&ok) = layout_ok.get(&(sec, o.name.clone())) {
             return ok;
         }
-        let (sp, dp) = (prog(Vol::Inf, sec), prog(v, sec));
+        let (sp, dp) = (prog(cx, Volume::Inf, sec), prog(cx, v, sec));
         let (mut p_all, mut p_ok, mut n_all, mut n_ok) = (0u32, 0u32, 0u32, 0u32);
         let others: Vec<Rc<Program>> =
-            if sec == "main" { SECTIONS.iter().map(|&x| ctx(v, x).p).collect() } else { vec![dp.clone()] };
+            if sec == "main" { SECTIONS.iter().map(|&x| cx.ctx(v, x).p).collect() } else { vec![dp.clone()] };
         for off in (0..o.size.saturating_sub(3)).step_by(4) {
             if !dp.mapped(dva + off) {
                 break;
@@ -742,18 +741,18 @@ fn pointers(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize, usize) {
     for _ in 0..ROUNDS {
         let mut votes: Votes<(String, u32, &'static str), u32> = Default::default();
         for (sec, off_va, tsec, target) in &refs {
-            let sp = prog(Vol::Inf, sec);
+            let sp = prog(cx, Volume::Inf, sec);
             let Some((o, off)) = sp.symbol_at(*off_va, 0) else { continue };
             let Some(&dva) = named.get(&(*sec, o.name.clone())) else { continue };
             if o.kind != STT_OBJECT || !keeps_layout(sec, o, dva) {
                 continue;
             }
-            let dp = prog(v, sec);
+            let dp = prog(cx, v, sec);
             if !dp.mapped(dva + off) {
                 continue;
             }
             let cand = dp.u32(dva + off).unwrap_or(0);
-            let (tsp, tdp) = (prog(Vol::Inf, tsec), prog(v, tsec));
+            let (tsp, tdp) = (prog(cx, Volume::Inf, tsec), prog(cx, v, tsec));
             let treg = region(&tsp, target.value, src_floor);
             if cand == 0 || treg.is_none() || region(&tdp, cand, dst_floor) != treg {
                 continue;
@@ -831,8 +830,9 @@ fn pointers(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize, usize) {
 /// How well a global's words in the other volume agree with Infection's:
 /// equal numbers, and pointers (non-zero, mapped) where Infection has a
 /// relocated word.
-struct Agreement {
-    v: Vol,
+struct Agreement<'g> {
+    cx: &'g Gen,
+    v: Volume,
     /// Infection's sized globals by section, in the order the symbols first
     /// name the section.
     objs: Vec<(&'static str, Vec<Symbol>)>,
@@ -840,9 +840,9 @@ struct Agreement {
     relocated: HashSet<(&'static str, u32)>,
 }
 
-impl Agreement {
-    fn new(v: Vol) -> Agreement {
-        let src_main = prog(Vol::Inf, "main");
+impl<'g> Agreement<'g> {
+    fn new(cx: &'g Gen, v: Volume) -> Agreement<'g> {
+        let src_main = prog(cx, Volume::Inf, "main");
         let mut objs: Vec<(&'static str, Vec<Symbol>)> = Vec::new();
         let mut count = HashMap::new();
         for sym in &src_main.elf.symbols {
@@ -863,13 +863,13 @@ impl Agreement {
         }
         let mut relocated = HashSet::new();
         for (sec, _) in &objs {
-            for r in prog(Vol::Inf, sec).relocs() {
+            for r in prog(cx, Volume::Inf, sec).relocs() {
                 if r.kind == 2 && r.addr.is_some_and(|a| a != 0) {
                     relocated.insert((*sec, r.offset));
                 }
             }
         }
-        Agreement { v, objs, count, relocated }
+        Agreement { cx, v, objs, count, relocated }
     }
 
     /// The string at `va`, when it is one and not a pointer's bytes.
@@ -885,8 +885,9 @@ impl Agreement {
     /// The share of `o`'s words that agree at `dva`; None in .bss. A
     /// pointer to a string agrees when it points at the same string.
     fn score(&self, sec: &'static str, o: &Symbol, dva: i64) -> Option<f64> {
+        let cx = self.cx;
         let dva = u32::try_from(dva).ok()?;
-        let (sp, dp) = (prog(Vol::Inf, sec), prog(self.v, sec));
+        let (sp, dp) = (prog(cx, Volume::Inf, sec), prog(cx, self.v, sec));
         let (mut ok, mut total) = (0u32, 0u32);
         for off in (0..o.size.saturating_sub(3)).step_by(4) {
             let (sw, dw) = (sp.u32(o.value + off).ok()?, dp.u32(dva.wrapping_add(off)).ok()?);
@@ -924,10 +925,10 @@ impl Agreement {
 /// between keep their offsets, named or moved there when their words agree
 /// (better). A span holding another pass's placement is left alone; string
 /// literals (`@123`) are not placed.
-fn layout(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize, usize) {
+fn layout(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize, usize) {
     const MAX_SPAN: u32 = 0x2000;
     const SURE: f64 = 0.9;
-    let agree = Agreement::new(v);
+    let agree = Agreement::new(cx, v);
     let (named0, how) = objects(&rows);
     let mut named: HashMap<Key, i64> = named0.iter().map(|(k, &va)| (k.clone(), i64::from(va))).collect();
     let mut moves: Ordered<Key, (u32, u32)> = Default::default();
@@ -975,7 +976,7 @@ fn layout(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize, usize) {
         }
         // The spans. Main's globals an overlay's code builds are carried
         // under the overlay's name: they count as inside main's spans too.
-        let window = i64::from(prog(v, "main").overlay_space.0);
+        let window = i64::from(prog(cx, v, "main").overlay_space.0);
         let mut placed: Vec<(i64, &str)> = named0
             .iter()
             .map(|(k, _)| (named[k], k))
@@ -1062,13 +1063,13 @@ fn layout(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize, usize) {
 /// other global holds that place. The data pass pairs one body's globals
 /// by their order, which an edited body can mislead: it put Mutation's
 /// `MailTbl` 194 rows below the table the mailer reads.
-fn code_checks(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize) {
+fn code_checks(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize) {
     let (named, how) = objects(&rows);
     let held: HashSet<(&'static str, u32)> = named.iter().map(|(k, &va)| (k.0, va)).collect();
     let mut votes: Votes<Key, u32> = Default::default();
     for ov in SECTIONS {
         let sec = ov.unwrap_or("main");
-        let (src, dst) = (side(Vol::Inf, ov), side(v, ov));
+        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
         let fns: HashMap<&str, (u32, u32)> = rows
             .iter()
             .filter(|r| r.sec == sec && r.kind == "FUNC")
@@ -1135,12 +1136,12 @@ fn code_checks(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize) {
 /// Outbreak and Quarantine moved `ccThEntryCtrl`'s frame walk into a new
 /// function of `deleteAllObject`'s shape just before it (OUT gcmn
 /// 0x004416d0), and the order pass named that one.
-fn callees(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize) {
+fn callees(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize) {
     let jal = |at: u32, w: u32| (w >> 26 == 3).then(|| ((at + 4) & 0xF000_0000) | ((w & 0x03FF_FFFF) << 2));
     let mut moves: HashMap<usize, (u32, u32)> = HashMap::new();
     for ov in SECTIONS {
         let sec = ov.unwrap_or("main");
-        let (src, dst) = (side(Vol::Inf, ov), side(v, ov));
+        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
         let starts = dst.entries();
         let mut fns: Vec<usize> = (0..rows.len()).filter(|&i| rows[i].sec == sec && rows[i].kind == "FUNC").collect();
         fns.sort_by_key(|&i| rows[i].va);
@@ -1259,7 +1260,7 @@ fn live_in(words: &[u32]) -> u32 {
 /// Outbreak's and Quarantine's `WORLD_MAN::GetEventAreaInfo()` (which loads
 /// `eventAreaNumber` into `$a1`) was filed as the `(int)` one: the order
 /// pass placed it by a body grown alike in both.
-fn overloads(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize) {
+fn overloads(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize) {
     let mut groups: HashMap<(&'static str, &str), Vec<usize>> = HashMap::new();
     for (i, r) in rows.iter().enumerate() {
         if r.kind == "FUNC"
@@ -1276,7 +1277,7 @@ fn overloads(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize) {
             continue;
         }
         let ov = SECTIONS.into_iter().find(|o| o.unwrap_or("main") == sec).flatten();
-        let dst = side(v, ov);
+        let dst = cx.side(v, ov);
         let arg = if base.ends_with("__F") { 1 << 4 } else { 1 << 5 };
         let reads = |r: &Row| dst.run(r.va, r.size / 4).map(|w| live_in(w) & arg != 0);
         let (Some(ra), Some(rb)) = (reads(&rows[a]), reads(&rows[b])) else { continue };
@@ -1302,10 +1303,10 @@ fn overloads(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize) {
 /// names them: their bodies are runs of copies that match anywhere (the
 /// desktop's `__sinit_NameEntry.cpp`, which fills the name entry's
 /// `InfoMsg`).
-fn ctors(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize) {
+fn ctors(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize) {
     let mut add: Vec<Row> = Vec::new();
     for ov in SECTIONS.into_iter().flatten() {
-        let (ip, p) = (ctx(Vol::Inf, Some(ov)).p, ctx(v, Some(ov)).p);
+        let (ip, p) = (cx.ctx(Volume::Inf, Some(ov)).p, cx.ctx(v, Some(ov)).p);
         let list = |q: &Program| {
             let o = q.overlay.as_ref().unwrap();
             (o.ctor_start..o.ctor_end).step_by(4).map(|a| q.u32(a).unwrap()).collect::<Vec<_>>()
@@ -1346,39 +1347,39 @@ fn ctors(v: Vol, rows: Vec<Row>) -> (Vec<Row>, usize) {
 }
 
 /// The volume's sidecar rows, every pass in turn, with what each found.
-fn carry_symbols(v: Vol) -> Result<Vec<Row>, String> {
-    crate::volume::load(Vol::Inf)?;
-    crate::volume::load(v)?;
-    let (rows, stats) = transfer(v);
+fn carry_symbols(cx: &Gen, v: Volume) -> Result<Vec<Row>, String> {
+    cx.load(Volume::Inf)?;
+    cx.load(v)?;
+    let (rows, stats) = transfer(cx, v);
     // Agreeing calls outrank the order pass's pairing.
-    let (mut rows, n_callees) = callees(v, rows);
-    let across = cross(v, &rows);
+    let (mut rows, n_callees) = callees(cx, v, rows);
+    let across = cross(cx, v, &rows);
     let n_across = across.len();
     rows.extend(across);
     // The code's own addresses outrank the data pass's pairing.
-    let (mut rows, n_code) = code_checks(v, rows);
+    let (mut rows, n_code) = code_checks(cx, v, rows);
     // What a global holds (its numbers, the strings it points at) outranks
     // a table's pointer to it: Mutation's pcMsg4 keeps Infection's layout
     // with rows added to what it points at.
-    let found = content(v, &rows)?;
+    let found = content(cx, v, &rows)?;
     let mut n_content = found.len();
     rows.extend(found);
-    let (rows2, mut n_pointer, mut n_moved) = pointers(v, rows);
-    let (mut rows, n_layout, n_relaid) = layout(v, rows2);
-    let more = content(v, &rows)?;
+    let (rows2, mut n_pointer, mut n_moved) = pointers(cx, v, rows);
+    let (mut rows, n_layout, n_relaid) = layout(cx, v, rows2);
+    let more = content(cx, v, &rows)?;
     n_content += more.len();
     rows.extend(more);
-    let by_ref = refs(v, &rows)?;
+    let by_ref = refs(cx, v, &rows)?;
     let n_ref = by_ref.len();
     rows.extend(by_ref);
-    let by_prefix = prefixes(v, &rows);
+    let by_prefix = prefixes(cx, v, &rows);
     let n_prefix = by_prefix.len();
     rows.extend(by_prefix);
-    let (rows, n_late) = late_calls(v, rows);
+    let (rows, n_late) = late_calls(cx, v, rows);
     // What the content pass found can name more through its pointers.
-    let (rows, n_more, n_moved2) = pointers(v, rows);
-    let (rows, n_ctor) = ctors(v, rows);
-    let (rows, n_swapped) = overloads(v, rows);
+    let (rows, n_more, n_moved2) = pointers(cx, v, rows);
+    let (rows, n_ctor) = ctors(cx, v, rows);
+    let (rows, n_swapped) = overloads(cx, v, rows);
     n_pointer += n_more;
     n_moved += n_moved2;
     eprintln!("{}:", v.tag());
@@ -1401,10 +1402,12 @@ fn carry_symbols(v: Vol) -> Result<Vec<Row>, String> {
 }
 
 /// The symbols carried to the volume, as its sidecar's text.
-pub fn text(v: Vol) -> Result<String, String> {
-    let rows = carry_symbols(v)?;
-    let mut text =
-        format!("# symbols carried from {} by piney-gen syms\n# section\tva\tsize\ttype\tname\thow\n", Vol::Inf.exe());
+pub fn text(cx: &Gen, v: Volume) -> Result<String, String> {
+    let rows = carry_symbols(cx, v)?;
+    let mut text = format!(
+        "# symbols carried from {} by piney-gen syms\n# section\tva\tsize\ttype\tname\thow\n",
+        Volume::Inf.executable()
+    );
     for r in &rows {
         text.push_str(&format!("{}\t{:08x}\t{}\t{}\t{}\t{}\n", r.sec, r.va, r.size, r.kind, r.name, r.how));
     }
@@ -1413,8 +1416,8 @@ pub fn text(v: Vol) -> Result<String, String> {
 
 /// Carry the symbols to the volume and write its sidecar (or with `check`,
 /// say whether the sidecar holds them).
-pub fn write(v: Vol, check: bool) -> Result<bool, String> {
-    let text = text(v)?;
+pub fn write(cx: &Gen, v: Volume, check: bool) -> Result<bool, String> {
+    let text = text(cx, v)?;
     let rows = text.lines().filter(|l| !l.starts_with('#')).count();
     let path = std::path::PathBuf::from(format!("{}.syms", elf_path(v).display()));
     if check {

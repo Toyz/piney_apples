@@ -6,8 +6,9 @@
 //! ([`extent`]).
 
 use super::Out;
+use crate::context::Gen;
 use crate::program::Program;
-use crate::volume::{Vol, ctx};
+use crate::volume::Volume;
 use piney_data::le::Le;
 
 const FIELD_LOAD: [&str; 9] = ["typeA", "typeC", "typeE", "typeG", "typeI", "typeK", "typeM", "typeO", "piroshi"];
@@ -126,11 +127,11 @@ fn play(out: &mut Out, rows: &[Vec<u8>]) {
 }
 
 /// The volume's `Tables`.
-pub fn bytes(v: Vol) -> Result<Vec<u8>, String> {
-    let main = ctx(v, Some("gcmn"));
-    let desk = ctx(v, Some("desktop"));
-    let later = v != Vol::Inf;
-    let (rmain, rdesk) = (ctx(Vol::Inf, Some("gcmn")), ctx(Vol::Inf, Some("desktop")));
+pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
+    let main = cx.ctx(v, Some("gcmn"));
+    let desk = cx.ctx(v, Some("desktop"));
+    let later = v != Volume::Inf;
+    let (rmain, rdesk) = (cx.ctx(Volume::Inf, Some("gcmn")), cx.ctx(Volume::Inf, Some("desktop")));
     let (m, d) = (&*main.p, &*desk.p);
     let (rm, rd) = (later.then_some(&*rmain.p), later.then_some(&*rdesk.p));
     let mut out = Out::default();
@@ -212,8 +213,8 @@ pub fn bytes(v: Vol) -> Result<Vec<u8>, String> {
 /// `SE_NT` rows {int code; char note, velocity; short dummy} (padding and
 /// the pointer tables included), `spcSeTbl` and `enemySeTbl` as the row
 /// each pointer names (None for NULL), and `inuSeData`'s row.
-pub fn setbl(v: Vol) -> Result<Option<Vec<u8>>, String> {
-    let c = ctx(v, Some("gcmn"));
+pub fn setbl(cx: &Gen, v: Volume) -> Result<Option<Vec<u8>>, String> {
+    let c = cx.ctx(v, Some("gcmn"));
     let p = &*c.p;
     // Outbreak's and Quarantine's carried names miss `spc0SeData`; it is
     // `spcSeTbl[0]` on all four (setbl.cpp's first array).

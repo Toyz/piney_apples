@@ -7,7 +7,6 @@
 //! build, by bytes, through pointers (`by_pointers`), by order in a changed
 //! function (`by_sequence`), and the two bitmap fonts by content (worklog 212).
 
-use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
@@ -15,10 +14,11 @@ use piney_data::le::Le;
 
 use memchr::memmem;
 
+use crate::context::Gen;
 use crate::elf::{STT_FUNC, STT_OBJECT, Symbol};
 use crate::program::Program;
-use crate::volume::{Vol, ctx, root};
-use crate::xfer::{self, Side, side};
+use crate::volume::{Volume, root};
+use crate::xfer::{self, Side};
 
 /// The overlays, by their PRG header ids (`docs/formats/prg.md`).
 const OVERLAYS: [(&str, u32); 4] = [("gcmn", 1), ("demo", 2), ("desktop", 3), ("toppage", 4)];
@@ -107,20 +107,11 @@ fn word_relocs(p: &Program) -> HashMap<u32, u16> {
 }
 
 /// {word relocation's address: its symbol's section}.
-type WordRelocs = Rc<HashMap<u32, u16>>;
-
-thread_local! {
-    static RELOCS: RefCell<HashMap<Option<&'static str>, WordRelocs>> = RefCell::new(HashMap::new());
-}
+pub(crate) type WordRelocs = Rc<HashMap<u32, u16>>;
 
 /// Infection's word relocations with the overlay loaded.
-fn inf_relocs(overlay: Option<&'static str>) -> WordRelocs {
-    if let Some(r) = RELOCS.with(|m| m.borrow().get(&overlay).cloned()) {
-        return r;
-    }
-    let r = Rc::new(word_relocs(&ctx(Vol::Inf, overlay).p));
-    RELOCS.with(|m| m.borrow_mut().insert(overlay, r.clone()));
-    r
+fn inf_relocs(cx: &Gen, overlay: Option<&'static str>) -> WordRelocs {
+    cx.relocs.get(overlay, || Rc::new(word_relocs(&cx.ctx(Volume::Inf, overlay).p)))
 }
 
 /// {(name, Infection's address, size): the volume's address} of every
@@ -182,13 +173,14 @@ enum Sig {
 /// Whether a global of Infection's (at `value`, `size` bytes) is more like
 /// Infection's at the `named` place than at the `built` one: word for
 /// word, a pointer (Infection's word relocations) standing for the bytes
-/// it points at, up to a NUL or 64; a pointer to data with no text is left
-/// out (it points at the volume's own tables). The later volumes change
-/// their tables a little, so neither place need match whole.
+/// it points at, up to a NUL or 64 (`relocated`, Infection's relocations
+/// in the global's overlay); a pointer to data with no text is left out (it
+/// points at the volume's own tables). The later volumes change their
+/// tables a little, so neither place need match whole.
 fn content_agrees(
+    relocated: &WordRelocs,
     src: &Side,
     dst: &Side,
-    overlay: Option<&'static str>,
     value: u32,
     size: u32,
     named: u32,
@@ -198,7 +190,6 @@ fn content_agrees(
         return false;
     }
     let size = size.min(0x400);
-    let relocated = inf_relocs(overlay);
     let signature = |p: &Program, at: u32| -> Option<Vec<Sig>> {
         let mut out = Vec::new();
         for k in (0..size).step_by(4) {
@@ -219,13 +210,13 @@ fn content_agrees(
 }
 
 /// The volume's carry: the rows, sorted.
-pub fn carry(v: Vol) -> Result<Rows, String> {
-    crate::volume::load(Vol::Inf)?;
-    crate::volume::load(v)?;
+pub fn carry(cx: &Gen, v: Volume) -> Result<Rows, String> {
+    cx.load(Volume::Inf)?;
+    cx.load(v)?;
     let mut out: Out = BTreeMap::new();
-    let vol_main = section_symbols(&ctx(v, None).p, None);
+    let vol_main = section_symbols(&cx.ctx(v, None).p, None);
     for (ov, sec) in sections() {
-        let (src, dst) = (side(Vol::Inf, ov), side(v, ov));
+        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
         let inf = section_symbols(&src.p, ov);
         let mine = section_symbols(&dst.p, ov);
         for (name, s) in inf.iter() {
@@ -263,7 +254,7 @@ pub fn carry(v: Vol) -> Result<Rows, String> {
             if let Some(&(_, at)) = out.get(&key)
                 && at != va
             {
-                if content_agrees(&src, &dst, ov, value, size, at, va) {
+                if content_agrees(&inf_relocs(cx, ov), &src, &dst, value, size, at, va) {
                     continue;
                 }
                 eprintln!("{}: {name} named at {at:08x}, built at {va:08x}; the code wins", v.tag());
@@ -271,10 +262,10 @@ pub fn carry(v: Vol) -> Result<Rows, String> {
             out.insert(key, (size, va));
         }
     }
-    by_content(v, &mut out);
-    by_pointers(v, &mut out);
-    by_sequence(v, &mut out);
-    let (src, dp) = (ctx(Vol::Inf, None).p, ctx(v, None).p);
+    by_content(cx, v, &mut out);
+    by_pointers(cx, v, &mut out);
+    by_sequence(cx, v, &mut out);
+    let (src, dp) = (cx.ctx(Volume::Inf, None).p, cx.ctx(v, None).p);
     // Main's file part, and Infection's own fonts in it, cannot miss.
     let main =
         dp.read(dp.main_seg.vaddr, dp.main_seg.filesz as usize).unwrap_or_else(|e| panic!("{}: main: {e}", v.tag()));
@@ -289,14 +280,14 @@ pub fn carry(v: Vol) -> Result<Rows, String> {
 
 /// An uncarried global of 8 bytes or more (no pointers in it, as
 /// Infection's relocations say) found exactly once in the volume's section.
-fn by_content(v: Vol, out: &mut Out) {
+fn by_content(cx: &Gen, v: Volume, out: &mut Out) {
     for (ov, sec) in sections() {
-        let (src, dst) = (ctx(Vol::Inf, ov).p, ctx(v, ov).p);
+        let (src, dst) = (cx.ctx(Volume::Inf, ov).p, cx.ctx(v, ov).p);
         let want = section_index(&src, ov);
         let (lo, hi, _) = xfer::span(&dst, ov);
         // The section's own span: a read of it cannot miss.
         let hay = dst.read(lo, (hi - lo) as usize).unwrap_or_else(|e| panic!("{}: its own span: {e}", v.tag()));
-        let relocated = inf_relocs(ov);
+        let relocated = inf_relocs(cx, ov);
         for sym in &src.symbols {
             if sym.shndx as usize != want
                 || sym.kind != STT_OBJECT
@@ -335,9 +326,9 @@ type Signature = Vec<Option<(Target, Vec<u8>)>>;
 /// header's `static const char *` repeated in every translation unit is
 /// one: the name entry's `STR_INFO_MSG_0`, which only its unnamed `__sinit`
 /// builds, so no code votes for it.
-fn by_pointers(v: Vol, out: &mut Out) {
-    let inf = |ov: Target| ctx(Vol::Inf, ov).p;
-    let dst = |ov: Target| ctx(v, ov).p;
+fn by_pointers(cx: &Gen, v: Volume, out: &mut Out) {
+    let inf = |ov: Target| cx.ctx(Volume::Inf, ov).p;
+    let dst = |ov: Target| cx.ctx(v, ov).p;
     let base = inf(None);
     let mut section_of: HashMap<u16, Target> = HashMap::new();
     section_of.insert(base.main_index as u16, None);
@@ -377,7 +368,7 @@ fn by_pointers(v: Vol, out: &mut Out) {
     for (ov, sec) in sections() {
         let p = inf(ov);
         let want_sec = section_index(&p, ov);
-        let words32 = inf_relocs(ov);
+        let words32 = inf_relocs(cx, ov);
         let mut found: Vec<(Symbol, Signature)> = Vec::new();
         'sym: for sym in &p.symbols {
             if sym.shndx as usize != want_sec
@@ -540,14 +531,14 @@ fn similar(
 /// compiler label (`@123`) the name pass carried counts as neither, and a
 /// global with no pointer moves only where the volume's bytes are Infection's.
 /// Mutation's `ConvergenceSystem` grew, so `@3329` sits on its `@3328`.
-fn by_sequence(v: Vol, out: &mut Out) {
+fn by_sequence(cx: &Gen, v: Volume, out: &mut Out) {
     // {((section, address), size): {the volume's address: votes}}, in the
     // order first voted.
     let mut order: Vec<((u32, u32), u32)> = Vec::new();
     let mut votes: HashMap<((u32, u32), u32), HashMap<u32, u32>> = HashMap::new();
     for (ov, sec) in sections() {
-        let (src, dst) = (side(Vol::Inf, ov), side(v, ov));
-        let relocated = inf_relocs(ov);
+        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
+        let relocated = inf_relocs(cx, ov);
         // None for a global with pointers in it, else whether the volume's
         // bytes at `va` are Infection's.
         let bytes_agree = |sym: &Symbol, va: u32| -> Option<bool> {
@@ -631,8 +622,19 @@ fn by_sequence(v: Vol, out: &mut Out) {
     }
 }
 
-fn path(v: Vol) -> std::path::PathBuf {
-    root().join("work/analysis/carry").join(format!("{}.json", v.module()))
+/// The carry file's name: the tag in lower case, `mut_` for Mutation (a
+/// keyword as a module name).
+fn module(v: Volume) -> &'static str {
+    match v {
+        Volume::Inf => "inf",
+        Volume::Mut => "mut_",
+        Volume::Out => "out",
+        Volume::Qua => "qua",
+    }
+}
+
+fn path(v: Volume) -> std::path::PathBuf {
+    root().join("work/analysis/carry").join(format!("{}.json", module(v)))
 }
 
 /// The rows as the cache holds them: a JSON list of four-number lists.
@@ -643,8 +645,8 @@ fn json(rows: &[(u32, u32, u32, u32)]) -> String {
 
 /// Make the volume's carry and write it (or with `check`, say whether the
 /// cache holds it).
-pub fn write(v: Vol, check: bool) -> Result<bool, String> {
-    let text = json(&carry(v)?);
+pub fn write(cx: &Gen, v: Volume, check: bool) -> Result<bool, String> {
+    let text = json(&carry(cx, v)?);
     let p = path(v);
     if check {
         let same = std::fs::read_to_string(&p).is_ok_and(|t| t == text);
@@ -660,28 +662,18 @@ pub fn write(v: Vol, check: bool) -> Result<bool, String> {
 
 /// A carry's rows: (section, Infection's address, its size, the volume's
 /// address).
-type Rows = Vec<(u32, u32, u32, u32)>;
-
-thread_local! {
-    /// The carries made this run from a named disc, by volume.
-    static MADE: RefCell<HashMap<Vol, Rc<Rows>>> = RefCell::new(HashMap::new());
-}
+pub(crate) type Rows = Vec<(u32, u32, u32, u32)>;
 
 /// The volume's carry: made in memory when a disc is named for it
-/// ([`crate::source::use_disc`]), else from the cache in `work/`, made
+/// ([`Gen::use_disc`]), else from the cache in `work/`, made
 /// when missing.
-pub fn cached(v: Vol) -> Result<Rows, String> {
-    if crate::source::disc(v).is_some() {
-        if let Some(c) = MADE.with(|m| m.borrow().get(&v).cloned()) {
-            return Ok((*c).clone());
-        }
-        let c = Rc::new(carry(v)?);
-        MADE.with(|m| m.borrow_mut().insert(v, c.clone()));
-        return Ok((*c).clone());
+pub fn cached(cx: &Gen, v: Volume) -> Result<Rows, String> {
+    if cx.disc(v).is_some() {
+        return Ok((*cx.carries.try_get(v, || carry(cx, v).map(Rc::new))?).clone());
     }
     let p = path(v);
     if !p.exists() {
-        write(v, false)?;
+        write(cx, v, false)?;
     }
     let text = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
     let raw: Vec<[u64; 4]> = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", p.display()))?;

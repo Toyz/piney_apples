@@ -6,17 +6,16 @@
 //! port's readers used; the INF citations in the crates stay beside the
 //! readers.
 
-use std::cell::RefCell;
 use std::rc::Rc;
 
 use piney_data::le::Le;
 
-use crate::dtype;
+use crate::context::Gen;
 use crate::layout::{Count, CountFn, CustomFn, Layout, Num, Read, StructDef, Until, Value};
-use crate::locate::{extract, find};
+use crate::locate::find;
 use crate::sinit;
 use crate::talk;
-use crate::volume::{Ctx, Vol};
+use crate::volume::{Ctx, Volume};
 
 /// A field of a group. `inf` is Infection's address; or `after` is
 /// (another entry's name, bytes past it): what follows that entry in the
@@ -31,7 +30,7 @@ pub struct Entry {
     pub after: Option<(&'static str, i64)>,
     /// Where the volume has no such table (Quarantine's desktop has no
     /// staff roll): the value that stands for it.
-    pub absent: Vec<(Vol, Value)>,
+    pub absent: Vec<(Volume, Value)>,
     /// Placed where the carry (or the volume's name) puts it, without the
     /// vote by likeness: an entry read past its table's end, whose bytes
     /// there are the volume's own.
@@ -44,7 +43,7 @@ impl Entry {
         self
     }
 
-    fn absent(mut self, v: Vol, value: Value) -> Entry {
+    fn absent(mut self, v: Volume, value: Value) -> Entry {
         self.absent.push((v, value));
         self
     }
@@ -337,8 +336,8 @@ fn strukt(name: &str, size: u32, fields: Vec<(&str, u32, Layout)>, doc: &str) ->
 
 /// The struct Infection's DWARF declares as `name`, a member's layout
 /// overridden by its name (dotted for a nested one).
-fn ty(name: &str, over: Vec<(&str, Layout)>) -> Layout {
-    dtype::ty(name, &over.into_iter().map(|(k, l)| (k.to_string(), l)).collect::<Vec<_>>())
+fn ty(cx: &Gen, name: &str, over: Vec<(&str, Layout)>) -> Layout {
+    cx.ty(name, &over.into_iter().map(|(k, l)| (k.to_string(), l)).collect::<Vec<_>>())
 }
 
 /// A table indexed by one of The World's fixed sets (`crate::world`): one
@@ -365,7 +364,7 @@ fn kyvia_rows() -> CountFn {
 /// `SkillMenu` shows for a barred drain from `volumeNum` 4 on (QUA gcmn
 /// 0x0043906c). Infection's and Mutation's word there is 0.
 fn skill_help_rows() -> CountFn {
-    Rc::new(|c| Ok(if c.volume >= Vol::Out { 4 } else { 3 }))
+    Rc::new(|c| Ok(if c.volume >= Volume::Out { 4 } else { 3 }))
 }
 
 /// `CheckName`'s forbidden names: its loop's bound (the `slti` before the
@@ -385,7 +384,7 @@ fn forbidden_names() -> CountFn {
 }
 
 fn later(inf: usize, later: usize) -> CountFn {
-    Rc::new(move |c| Ok(if c.volume == Vol::Inf { inf } else { later }))
+    Rc::new(move |c| Ok(if c.volume == Volume::Inf { inf } else { later }))
 }
 
 /// A row whose field `i` is the text `t` (a table's terminator row).
@@ -403,8 +402,9 @@ fn identity(n: i128) -> Value {
 /// ccKanjiStrSeparate reads them (a reader stops at its own count, or at
 /// the first empty one); None where the entry is NULL.
 fn save_sys_msg_lines(c: &Ctx) -> Read {
+    let cx = c.cx;
     let mut out = Vec::new();
-    for &va in sinit::save_sys_msg(c.volume)?.iter() {
+    for &va in sinit::save_sys_msg(cx, c.volume)?.iter() {
         out.push(if va == 0 { Value::None } else { lines(5).read(c, va)? });
     }
     Ok(Value::List(out))
@@ -556,13 +556,13 @@ fn item_pages(item: u32, layout: Layout) -> CustomFn {
 /// none) up to Outbreak, 22 on Quarantine, whose two new members (rows 20
 /// and 21) speak in their own spellings; the tables end in a null pad.
 fn by_char(k: usize) -> Layout {
-    array_by(opt(cstr()), Rc::new(move |c: &Ctx| Ok(k * if c.volume == Vol::Qua { 22 } else { 19 })))
+    array_by(opt(cstr()), Rc::new(move |c: &Ctx| Ok(k * if c.volume == Volume::Qua { 22 } else { 19 })))
 }
 
 fn remark(name: &'static str, caller: u32, nth: usize, doc: &'static str) -> Entry {
     let rows = || by_char(1);
     derived(name, custom(callee_table(caller, nth, rows()), rows()), GCMN, doc)
-        .absent(Vol::Inf, Value::List(Vec::new()))
+        .absent(Volume::Inf, Value::List(Vec::new()))
 }
 
 /// `ccCheckVoiceGrp` (main 0x0017fff0): its `sltiu` bound (+4), its jump
@@ -607,34 +607,41 @@ fn reply_links() -> Layout {
     Layout::ReplyLinks
 }
 
-fn mail_row() -> Layout {
-    ty("ccMailData", vec![("line", omit()), ("sentence", lines_counted(-4)), ("oneRes", omit()), ("twoRes", omit())])
+fn mail_row(cx: &Gen) -> Layout {
+    ty(
+        cx,
+        "ccMailData",
+        vec![("line", omit()), ("sentence", lines_counted(-4)), ("oneRes", omit()), ("twoRes", omit())],
+    )
 }
 
-fn remail_row() -> Layout {
-    ty("ccReMailData", vec![("line", omit()), ("sentence", lines_counted(-4))])
+fn remail_row(cx: &Gen) -> Layout {
+    ty(cx, "ccReMailData", vec![("line", omit()), ("sentence", lines_counted(-4))])
 }
 
 /// `MailTbl` (`MailTblp`), as many rows as its initialiser fills.
 fn mails(parody: bool) -> CustomFn {
     Rc::new(move |c| {
-        let m = sinit::mail_links(c.volume, parody)?;
-        array(mail_row(), m.links.len()).read(c, find(c, if parody { 0x0042_5280 } else { 0x0041_DFD0 }, DESKTOP)?)
+        let cx = c.cx;
+        let m = sinit::mail_links(cx, c.volume, parody)?;
+        array(mail_row(cx), m.links.len()).read(c, find(c, if parody { 0x0042_5280 } else { 0x0041_DFD0 }, DESKTOP)?)
     })
 }
 
 /// `ReMail` (`ReMailp`): the rows below `MailTbl` its initialiser copies.
 fn remails(parody: bool) -> CustomFn {
     Rc::new(move |c| {
-        let m = sinit::mail_links(c.volume, parody)?;
-        array(remail_row(), m.remail_rows as usize).read(c, m.remail)
+        let cx = c.cx;
+        let m = sinit::mail_links(cx, c.volume, parody)?;
+        array(remail_row(cx), m.remail_rows as usize).read(c, m.remail)
     })
 }
 
 /// Each mail's two replies, rows of `ReMail` (-1 none).
 fn replies(parody: bool) -> CustomFn {
     Rc::new(move |c| {
-        let m = sinit::mail_links(c.volume, parody)?;
+        let cx = c.cx;
+        let m = sinit::mail_links(cx, c.volume, parody)?;
         let row = |&(a, b): &(i32, i32)| Value::List(vec![Value::Int(i128::from(a)), Value::Int(i128::from(b))]);
         Ok(Value::List(m.links.iter().map(row).collect()))
     })
@@ -678,11 +685,15 @@ fn two_lines() -> Layout {
 }
 
 /// The top page's (toppage.prg) board thread: its posts.
-fn bbs_thread() -> Layout {
+fn bbs_thread(cx: &Gen) -> Layout {
     ty(
+        cx,
         "ccBBSThreadList",
         vec![
-            ("msgList", counted_ptr(ty("ccBBSMsgList", vec![("message", lines_counted(-4)), ("maxLines", omit())]), 4)),
+            (
+                "msgList",
+                counted_ptr(ty(cx, "ccBBSMsgList", vec![("message", lines_counted(-4)), ("maxLines", omit())]), 4),
+            ),
             ("msgNum", omit()),
         ],
     )
@@ -712,8 +723,8 @@ fn field_menu_element() -> Layout {
 }
 
 /// A talk record (`ccEvMsgData`), its text three lines.
-pub fn ev_msg() -> Layout {
-    ty("ccEvMsgData", vec![("str", opt(lines(3)))])
+pub fn ev_msg(cx: &Gen) -> Layout {
+    ty(cx, "ccEvMsgData", vec![("str", opt(lines(3)))])
 }
 
 /// A `char *` to `n` NUL-separated lines (`ccKanjiStrSeparate` 0..n-1).
@@ -750,30 +761,30 @@ fn enemy_over() -> Vec<(&'static str, Layout)> {
     v
 }
 
-fn skill() -> Layout {
-    ty("ccSkillParam", vec![("str", opt(lines(3)))])
+fn skill(cx: &Gen) -> Layout {
+    ty(cx, "ccSkillParam", vec![("str", opt(lines(3)))])
 }
 
-fn item() -> Layout {
-    ty("ccItemParam", vec![("str", opt(lines(3)))])
+fn item(cx: &Gen) -> Layout {
+    ty(cx, "ccItemParam", vec![("str", opt(lines(3)))])
 }
 
-fn equip() -> Layout {
-    ty("ccEquipmentParam", vec![("str", opt(lines(3)))])
+fn equip(cx: &Gen) -> Layout {
+    ty(cx, "ccEquipmentParam", vec![("str", opt(lines(3)))])
 }
 
-fn item_list() -> Layout {
-    ty("ccItemList", vec![])
+fn item_list(cx: &Gen) -> Layout {
+    ty(cx, "ccItemList", vec![])
 }
 
 /// What an equipment row's numbers read as where there is no row.
-fn equip_before() -> Layout {
+fn equip_before(cx: &Gen) -> Layout {
     strukt(
         "EquipBefore",
         0x48,
         vec![
-            ("elm", 0x0A, ty("ccCharParamElement", vec![])),
-            ("beff", 0x2A, ty("ccBattleEffect", vec![])),
+            ("elm", 0x0A, ty(cx, "ccCharParamElement", vec![])),
+            ("beff", 0x2A, ty(cx, "ccBattleEffect", vec![])),
             ("level", 0x38, I16),
             ("skill_id", 0x3A, fixed(I16, 3)),
             ("price", 0x40, I32),
@@ -786,7 +797,7 @@ fn equip_before() -> Layout {
 // pointer table the people's lines reach, where the volume keeps it, since
 // the save and npcTbl hold those addresses.
 
-fn msg_records() -> Layout {
+fn msg_records(cx: &Gen) -> Layout {
     let record_va = strukt(
         "RecordVa",
         12,
@@ -796,7 +807,7 @@ fn msg_records() -> Layout {
     strukt(
         "MsgRecords",
         0,
-        vec![("va", 0, U32), ("records", 4, array(ev_msg(), 0)), ("addresses", 8, array(record_va, 0))],
+        vec![("va", 0, U32), ("records", 4, array(ev_msg(cx), 0)), ("addresses", 8, array(record_va, 0))],
         "A record array (`ccEvMsgData[]`), where the volume keeps it, and the addresses its records hold (a \
          table read as text shows them).",
     )
@@ -910,7 +921,7 @@ fn loaddisp() -> Group {
     )
 }
 
-fn newgame() -> Group {
+fn newgame(cx: &Gen) -> Group {
     group(
         "newgame",
         "NewGame",
@@ -919,28 +930,28 @@ fn newgame() -> Group {
             e(
                 "chars",
                 0x0040_DC80,
-                array_by(ty("ccSpcParamData", vec![]), later(18, 21)),
+                array_by(ty(cx, "ccSpcParamData", vec![]), later(18, 21)),
                 DEMO,
                 "`charTbl` (demo.prg; main from Outbreak on): 18 characters, 21 from Mutation on.",
             ),
             e(
                 "spc_trade",
                 0x0034_5F10,
-                array_by(fixed_empty(ty("ccTradeList", vec![]), 16, no_trade()), later(17, 20)),
+                array_by(fixed_empty(ty(cx, "ccTradeList", vec![]), 16, no_trade()), later(17, 20)),
                 MAIN,
                 "`spcDefTradeList`: characters 1-17 (1-20 from Mutation on), each its trades (up to 16; the rest are empty).",
             ),
             e(
                 "npc_trade",
                 0x0034_6790,
-                array_by(fixed_empty(ty("ccTradeList", vec![]), 16, no_trade()), later(48, 54)),
+                array_by(fixed_empty(ty(cx, "ccTradeList", vec![]), 16, no_trade()), later(48, 54)),
                 MAIN,
                 "`npcDefTradeList`: 48 NPCs (54 from Mutation on), each its trades (up to 16).",
             ),
             e(
                 "tpc_trade",
                 0x0034_7F90,
-                array(fixed(fixed(ty("ccItemList", vec![]), 4), 3), 24),
+                array(fixed(fixed(ty(cx, "ccItemList", vec![]), 4), 3), 24),
                 MAIN,
                 "`tpcTradeList`: per town PC, three lists of four items.",
             ),
@@ -1000,7 +1011,7 @@ fn dtmenu() -> Group {
     )
 }
 
-fn desktop() -> Group {
+fn desktop(cx: &Gen) -> Group {
     group(
         "desktop",
         "Desktop",
@@ -1009,21 +1020,21 @@ fn desktop() -> Group {
             e(
                 "walls",
                 0x0042_B1B0,
-                array_until(ty("WallData", vec![("Wall", omit()), ("comment", two_lines())]), titled(0, b"NULL")),
+                array_until(ty(cx, "WallData", vec![("Wall", omit()), ("comment", two_lines())]), titled(0, b"NULL")),
                 DESKTOP,
                 "`WallTbl`: the wallpapers, up to its row titled \"NULL\".",
             ),
             e(
                 "waves",
                 0x0042_B6F0,
-                array_until(ty("WaveData", vec![("comment", two_lines())]), titled(0, b"NULL")),
+                array_until(ty(cx, "WaveData", vec![("comment", two_lines())]), titled(0, b"NULL")),
                 DESKTOP,
                 "`Wave`: the jukebox's music, up to its row titled \"NULL\" (Mutation's \"BGM 51\" before it has category -1).",
             ),
             e(
                 "streams",
                 0x0041_B640,
-                array_until(ty("StrData", vec![("comment", two_lines())]), titled(0, b"NULL")),
+                array_until(ty(cx, "StrData", vec![("comment", two_lines())]), titled(0, b"NULL")),
                 DESKTOP,
                 "`Stream`: the movies the Audio screen plays, up to its row named \"NULL\".",
             ),
@@ -1037,7 +1048,7 @@ fn desktop() -> Group {
             e(
                 "news",
                 0x0041_C120,
-                array_until(ty("HtmlData", vec![("html", omit())]), titled(2, b"NULL")),
+                array_until(ty(cx, "HtmlData", vec![("html", omit())]), titled(2, b"NULL")),
                 DESKTOP,
                 "`HtmlTbl`: the news headlines and their pages, up to its row titled \"NULL\".",
             ),
@@ -1104,18 +1115,18 @@ fn kanji() -> Group {
     )
 }
 
-fn staffroll() -> Group {
+fn staffroll(cx: &Gen) -> Group {
     group("staffroll", "StaffRoll", "The staff roll's pages (desktop.prg `g_srDataGrp`), its scene file and its timings.", vec![
-        e("pages", 0x0042_C500, array_until(ty("ccSRDataGrp", vec![("data", counted_ptr(ty("ccSRData", vec![]), 4)), ("dataNum", omit())]), Rc::new(|r| r.list() == [Value::None, Value::None])), DESKTOP, "`g_srDataGrp`: the pages, each its credits (none for a picture alone) and picture; none on Quarantine, whose desktop has no staff roll.").absent(Vol::Qua, Value::List(Vec::new())),
-        e("ccs", 0x0042_BBF0, custom(by_volume(0x0042_BBF0, ptr(cstr())), cstr()), DESKTOP, "`SR_CCS_NAME`: the volume's staff roll scene file (the table `ccThStaffRoll` indexes by `volumeNum - 1`); none on Quarantine.").absent(Vol::Qua, Value::Bytes(Vec::new())),
-        e("rnd_fadein", 0x0037_8758, I32, DESKTOP, "`SR_RND_FADEIN_TIME`").absent(Vol::Qua, Value::Int(0)),
-        e("rnd_fadeout", 0x0037_875C, I32, DESKTOP, "`SR_RND_FADEOUT_TIME`").absent(Vol::Qua, Value::Int(0)),
-        e("bg_fix", 0x0037_8760, I32, DESKTOP, "`SR_BG_FIX_TIME`").absent(Vol::Qua, Value::Int(0)),
-        e("bg_fadein", 0x0037_8764, I32, DESKTOP, "`SR_BG_FADEIN_TIME`").absent(Vol::Qua, Value::Int(0)),
-        e("bg_fadeout", 0x0037_8768, I32, DESKTOP, "`SR_BG_FADEOUT_TIME`").absent(Vol::Qua, Value::Int(0)),
-        e("onlybg_fadein", 0x0037_876C, I32, DESKTOP, "`SR_ONLYBG_FADEIN_TIME`").absent(Vol::Qua, Value::Int(0)),
-        e("onlybg_fadeout", 0x0037_8770, I32, DESKTOP, "`SR_ONLYBG_FADEOUT_TIME`").absent(Vol::Qua, Value::Int(0)),
-        e("onlybg_fix", 0x0037_8774, I32, DESKTOP, "`SR_ONLYBG_FIX_TIME`").absent(Vol::Qua, Value::Int(0)),
+        e("pages", 0x0042_C500, array_until(ty(cx, "ccSRDataGrp", vec![("data", counted_ptr(ty(cx, "ccSRData", vec![]), 4)), ("dataNum", omit())]), Rc::new(|r| r.list() == [Value::None, Value::None])), DESKTOP, "`g_srDataGrp`: the pages, each its credits (none for a picture alone) and picture; none on Quarantine, whose desktop has no staff roll.").absent(Volume::Qua, Value::List(Vec::new())),
+        e("ccs", 0x0042_BBF0, custom(by_volume(0x0042_BBF0, ptr(cstr())), cstr()), DESKTOP, "`SR_CCS_NAME`: the volume's staff roll scene file (the table `ccThStaffRoll` indexes by `volumeNum - 1`); none on Quarantine.").absent(Volume::Qua, Value::Bytes(Vec::new())),
+        e("rnd_fadein", 0x0037_8758, I32, DESKTOP, "`SR_RND_FADEIN_TIME`").absent(Volume::Qua, Value::Int(0)),
+        e("rnd_fadeout", 0x0037_875C, I32, DESKTOP, "`SR_RND_FADEOUT_TIME`").absent(Volume::Qua, Value::Int(0)),
+        e("bg_fix", 0x0037_8760, I32, DESKTOP, "`SR_BG_FIX_TIME`").absent(Volume::Qua, Value::Int(0)),
+        e("bg_fadein", 0x0037_8764, I32, DESKTOP, "`SR_BG_FADEIN_TIME`").absent(Volume::Qua, Value::Int(0)),
+        e("bg_fadeout", 0x0037_8768, I32, DESKTOP, "`SR_BG_FADEOUT_TIME`").absent(Volume::Qua, Value::Int(0)),
+        e("onlybg_fadein", 0x0037_876C, I32, DESKTOP, "`SR_ONLYBG_FADEIN_TIME`").absent(Volume::Qua, Value::Int(0)),
+        e("onlybg_fadeout", 0x0037_8770, I32, DESKTOP, "`SR_ONLYBG_FADEOUT_TIME`").absent(Volume::Qua, Value::Int(0)),
+        e("onlybg_fix", 0x0037_8774, I32, DESKTOP, "`SR_ONLYBG_FIX_TIME`").absent(Volume::Qua, Value::Int(0)),
     ])
 }
 
@@ -1194,11 +1205,12 @@ fn stfroll_line() -> Layout {
     )
 }
 
-fn stfroll() -> Group {
+fn stfroll(cx: &Gen) -> Group {
     let none = || Value::List(Vec::new());
-    let qua_only = |e: Entry| e.absent(Vol::Inf, none()).absent(Vol::Mut, none()).absent(Vol::Out, none());
-    let qua_only_va =
-        |e: Entry| e.absent(Vol::Inf, Value::Int(0)).absent(Vol::Mut, Value::Int(0)).absent(Vol::Out, Value::Int(0));
+    let qua_only = |e: Entry| e.absent(Volume::Inf, none()).absent(Volume::Mut, none()).absent(Volume::Out, none());
+    let qua_only_va = |e: Entry| {
+        e.absent(Volume::Inf, Value::Int(0)).absent(Volume::Mut, Value::Int(0)).absent(Volume::Out, Value::Int(0))
+    };
     let lines = || array_through(stfroll_line(), Rc::new(|r: &Value| r.list()[2] == Value::None));
     group(
         "stfroll",
@@ -1207,7 +1219,7 @@ fn stfroll() -> Group {
         vec![
             qua_only(derived(
                 "gens",
-                stfroll_at(0, array(gen_param(), 9)),
+                stfroll_at(0, array(gen_param(cx), 9)),
                 GCMN,
                 "The nine generators (QUA gcmn 0x005cee00): 0 and 1 the two glows; 5 a comet's main generator, 4 its other, 2 and 3 started with it and left running; 6 and 7 phase 3's two at the ring's place; 8 the last comet's main.",
             )),
@@ -1219,7 +1231,7 @@ fn stfroll() -> Group {
             )),
             qua_only(derived(
                 "ffs",
-                stfroll_at(0x200, array(ff_param(), 11)),
+                stfroll_at(0x200, array(ff_param(cx), 11)),
                 GCMN,
                 "The force fields after them (0x005cf000), 0x20 bytes each.",
             )),
@@ -1258,7 +1270,7 @@ fn stfroll() -> Group {
     )
 }
 
-fn mail() -> Group {
+fn mail(cx: &Gen) -> Group {
     group(
         "mail",
         "Mail",
@@ -1267,7 +1279,7 @@ fn mail() -> Group {
             e(
                 "mails",
                 0x0041_DFD0,
-                custom(mails(false), array(mail_row(), 0)),
+                custom(mails(false), array(mail_row(cx), 0)),
                 DESKTOP,
                 "`MailTbl`: 326 mails, 375 from Mutation on.",
             ),
@@ -1279,18 +1291,18 @@ fn mail() -> Group {
             ),
             derived(
                 "remails",
-                custom(remails(false), array(remail_row(), 0)),
+                custom(remails(false), array(remail_row(cx), 0)),
                 DESKTOP,
                 "`ReMail`: the replies (294; 364 from Mutation on).",
             ),
-            e("mails_parody", 0x0042_5280, custom(mails(true), array(mail_row(), 0)), DESKTOP, "`MailTblp`."),
+            e("mails_parody", 0x0042_5280, custom(mails(true), array(mail_row(cx), 0)), DESKTOP, "`MailTblp`."),
             derived(
                 "replies_parody",
                 custom(replies(true), reply_links()),
                 DESKTOP,
                 "`MailTblp`'s replies, as rows of `remails_parody`.",
             ),
-            derived("remails_parody", custom(remails(true), array(remail_row(), 0)), DESKTOP, "`ReMailp`."),
+            derived("remails_parody", custom(remails(true), array(remail_row(cx), 0)), DESKTOP, "`ReMailp`."),
         ],
     )
 }
@@ -1390,7 +1402,7 @@ fn nameentry() -> Group {
 
 // The top page (toppage.prg): the board's threads and posts, the words it
 // draws, the idle animation by volume.
-fn toppage() -> Group {
+fn toppage(cx: &Gen) -> Group {
     group(
         "toppage",
         "TopPage",
@@ -1399,11 +1411,11 @@ fn toppage() -> Group {
             e(
                 "threads",
                 0x0040_6450,
-                array(bbs_thread(), 63),
+                array(bbs_thread(cx), 63),
                 TOPPAGE,
                 "`bbsThreadTbl`: the 63 threads, each its posts (`message` is the post's lines).",
             ),
-            e("threads_parody", 0x0040_8200, array(bbs_thread(), 63), TOPPAGE, "`bbsThreadTblP`: Parody Mode's."),
+            e("threads_parody", 0x0040_8200, array(bbs_thread(cx), 63), TOPPAGE, "`bbsThreadTblP`: Parody Mode's."),
             e(
                 "neutral",
                 0x0040_4990,
@@ -1425,7 +1437,7 @@ fn game() -> Group {
     group("game", "Game", "`ccGame`'s own tables (main).", vec![
         // Mutation on dropped the table: their ChangeScene sets the server
         // to the town number itself.
-        e("town_server", 0x0030_6DC0, array(I32, 8), MAIN, "`ccGame::ChangeScene`'s server of each town: Infection's `@1489`; the later volumes' ChangeScene sets the server to the town itself.").absent(Vol::Mut, identity(8)).absent(Vol::Out, identity(8)).absent(Vol::Qua, identity(8)),
+        e("town_server", 0x0030_6DC0, array(I32, 8), MAIN, "`ccGame::ChangeScene`'s server of each town: Infection's `@1489`; the later volumes' ChangeScene sets the server to the town itself.").absent(Volume::Mut, identity(8)).absent(Volume::Out, identity(8)).absent(Volume::Qua, identity(8)),
         derived(
             "pause_texts",
             custom(Rc::new(pause_texts), array(cstr(), 2)),
@@ -1437,7 +1449,7 @@ fn game() -> Group {
 
 // The field UI (ccMenuCtrl, gcmn): its lists, help texts, windows' words and
 // the item lists the boxes draw from.
-fn fieldui() -> Group {
+fn fieldui(cx: &Gen) -> Group {
     group(
         "fieldui",
         "FieldUi",
@@ -1456,11 +1468,11 @@ fn fieldui() -> Group {
             // From Mutation on, the Flag Race's texts follow `helpStr`.
             derived("race_str", race_str(), GCMN, "The Flag Race's texts (MUT main 0x00353d40).")
                 .after("help", 16)
-                .absent(Vol::Inf, Value::List(vec![Value::List(Vec::new()); 12])),
+                .absent(Volume::Inf, Value::List(vec![Value::List(Vec::new()); 12])),
             // Then Item List's (menu 91): its messages and its pages' titles.
             derived("item_list_str", item_list_str(), GCMN, "Item List's messages (MUT main 0x00353d70).")
                 .after("help", 64)
-                .absent(Vol::Inf, Value::List(vec![Value::List(Vec::new()); 4])),
+                .absent(Volume::Inf, Value::List(vec![Value::List(Vec::new()); 4])),
             derived(
                 "item_list_tags",
                 array(text_lines(6), 4),
@@ -1468,18 +1480,18 @@ fn fieldui() -> Group {
                 "Item List's page titles by group, a piece a page (MUT main 0x00353d80).",
             )
             .after("help", 80)
-            .absent(Vol::Inf, Value::List(Vec::new())),
+            .absent(Volume::Inf, Value::List(Vec::new())),
             e("dead_info", 0x0037_7E6C, ptr(cstr()), GCMN, "`deadInfo`"),
             e("new_mail", 0x0037_7E8C, ptr(cstr()), GCMN, "`newMailStr`"),
             e("kyvia_status", 0x0037_7E90, text_lines(8), GCMN, "`kyviaStatusStr`: eight pieces."),
             // From Mutation on the Flag Race's pause follows it.
             derived("race_pause", ptr(cstr()), GCMN, "The Flag Race's pause: Continue, Quit, in columns of 16.")
                 .after("kyvia_status", 4)
-                .absent(Vol::Inf, Value::Bytes(Vec::new())),
+                .absent(Volume::Inf, Value::Bytes(Vec::new())),
             // Then Item List's groups (Weapons, Armors, Items, Key Items).
             derived("item_list_rows", ptr(cstr()), GCMN, "Item List's groups, in columns of 16.")
                 .after("kyvia_status", 8)
-                .absent(Vol::Inf, Value::Bytes(Vec::new())),
+                .absent(Volume::Inf, Value::Bytes(Vec::new())),
             e("cheat_hp", 0x0037_7E88, ptr(cstr()), GCMN, "`cheatHpStr`: the digits for 5-digit HP."),
             e("panel_flash", 0x006E_01D0, array(U32, 5), GCMN, "`panelFlashTbl`: the panel flash's grey steps."),
             e(
@@ -1551,7 +1563,7 @@ fn fieldui() -> Group {
                     opt(strukt(
                         "GateRefusal",
                         0,
-                        vec![("status", 0, I32), ("areas", 4, array(I32, 0)), ("msg", 8, ev_msg())],
+                        vec![("status", 0, I32), ("areas", 4, array(I32, 0)), ("msg", 8, ev_msg(cx))],
                         "The gate's refusal: while `saveData.eventStatus[status]` is set, a warp to one of these story areas (`GetEventAreaNumber`) shows `msg` and closes the gate instead.",
                     )),
                 ),
@@ -1680,42 +1692,42 @@ fn fieldui() -> Group {
             e(
                 "spc_msg0",
                 0x0063_7F90,
-                array_by(opt(ev_msg()), later(18, 21)),
+                array_by(opt(ev_msg(cx)), later(18, 21)),
                 GCMN,
                 "A party message table, a record a member.",
             ),
             e(
                 "spc_msg1",
                 0x0063_7FF0,
-                array_by(opt(ev_msg()), later(18, 21)),
+                array_by(opt(ev_msg(cx)), later(18, 21)),
                 GCMN,
                 "A party message table, a record a member.",
             ),
             e(
                 "spc_msg2",
                 0x0063_8150,
-                array_by(opt(ev_msg()), later(18, 21)),
+                array_by(opt(ev_msg(cx)), later(18, 21)),
                 GCMN,
                 "A party message table, a record a member.",
             ),
             e(
                 "spc_msg3",
                 0x0063_81B0,
-                array_by(opt(ev_msg()), later(18, 21)),
+                array_by(opt(ev_msg(cx)), later(18, 21)),
                 GCMN,
                 "A party message table, a record a member.",
             ),
             e(
                 "spc_msg4",
                 0x0063_8310,
-                array_by(opt(ev_msg()), later(18, 21)),
+                array_by(opt(ev_msg(cx)), later(18, 21)),
                 GCMN,
                 "A party message table, a record a member.",
             ),
             e(
                 "spc_msg5",
                 0x0063_8370,
-                array_by(opt(ev_msg()), later(18, 21)),
+                array_by(opt(ev_msg(cx)), later(18, 21)),
                 GCMN,
                 "A party message table, a record a member.",
             ),
@@ -1775,7 +1787,7 @@ fn fieldui() -> Group {
                 0x0037_7E24,
                 custom(
                     Rc::new(|c| {
-                        text_lines(if c.volume == Vol::Inf { 3 } else { 5 }).read(c, find(c, 0x0037_7E24, GCMN)?)
+                        text_lines(if c.volume == Volume::Inf { 3 } else { 5 }).read(c, find(c, 0x0037_7E24, GCMN)?)
                     }),
                     text_lines(5),
                 ),
@@ -1790,14 +1802,14 @@ fn fieldui() -> Group {
                 GCMN,
                 "The Flag Race's rankings before the player's, three a town (MUT gcmn 0x006d8610).",
             )
-            .absent(Vol::Inf, Value::List(Vec::new())),
+            .absent(Volume::Inf, Value::List(Vec::new())),
             derived(
                 "race_grunties",
                 custom(Rc::new(|c| race_grunties().read(c, race_tables(c)?[1])), race_grunties()),
                 GCMN,
                 "The three Grunties a town's Flag Race offers, with their stars (MUT gcmn 0x006d8670).",
             )
-            .absent(Vol::Inf, Value::List(Vec::new())),
+            .absent(Volume::Inf, Value::List(Vec::new())),
             e("breeding_str", 0x0037_7E28, ptr(cstr()), GCMN, "`breedingMenuStr`: the status rows."),
             e(
                 "breeding_help",
@@ -1809,7 +1821,7 @@ fn fieldui() -> Group {
             e(
                 "food",
                 0x005E_E450,
-                array(ty("FOOD_PARAM", vec![]), 16),
+                array(ty(cx, "FOOD_PARAM", vec![]), 16),
                 GCMN,
                 "`foodTbl`: what each food (key items 26-41) does to a Grunty's six stats.",
             ),
@@ -1825,32 +1837,32 @@ fn fieldui() -> Group {
             // has before the thanks (MUT gcmn 0x00573660); none on Infection.
             derived(
                 "gift_wants",
-                custom(Rc::new(|c| wants().read(c, gift_tables(c)?[0])), wants()),
+                custom(Rc::new(|c| wants(c.cx).read(c, gift_tables(c)?[0])), wants(cx)),
                 GCMN,
                 "Members 1-20's wanted gifts, 16 each: one worth 50000 unless the member has it (MUT main 0x0035f850).",
             )
-            .absent(Vol::Inf, Value::List(Vec::new())),
+            .absent(Volume::Inf, Value::List(Vec::new())),
             derived(
                 "gift_bands",
                 custom(Rc::new(|c| bands().read(c, gift_tables(c)?[1])), bands()),
                 GCMN,
                 "The worth bands of the thanks: equipment's (over the member's best of its kind), then the rest's.",
             )
-            .absent(Vol::Inf, Value::List(Vec::new())),
+            .absent(Volume::Inf, Value::List(Vec::new())),
             derived(
                 "gift_rates",
                 custom(Rc::new(|c| rates().read(c, gift_tables(c)?[2])), rates()),
                 GCMN,
                 "Members 1-20's rates for a gift, as `spcTradeRateTbl`'s (MUT main 0x0035f620; Trade keeps that one).",
             )
-            .absent(Vol::Inf, Value::List(Vec::new())),
+            .absent(Volume::Inf, Value::List(Vec::new())),
             e("friendship_cap", 0x0030_7180, array(I32, 5), GCMN, "`@3218`: `AddFriendship`'s cap by volume."),
             // Where the talk pages start from (`talk`): read as the
             // records they point at, each with its address.
             e(
                 "spc_msg_present10",
                 0x0063_8800,
-                array_by(opt(ev_msg()), later(18, 21)),
+                array_by(opt(ev_msg(cx)), later(18, 21)),
                 GCMN,
                 "`spcMsgPresent10`: each member's first thanks record for a gift.",
             ),
@@ -1858,7 +1870,7 @@ fn fieldui() -> Group {
             e(
                 "spc_msg_present11",
                 0x0063_8890,
-                array_by(opt(ev_msg()), later(18, 21)),
+                array_by(opt(ev_msg(cx)), later(18, 21)),
                 GCMN,
                 "`spcMsgPresent11`: the same once the member's story has begun.",
             ),
@@ -1866,22 +1878,22 @@ fn fieldui() -> Group {
             e(
                 "breed_teach",
                 0x0063_1C90,
-                array(opt(ev_msg()), 3),
+                array(opt(ev_msg(cx)), 3),
                 GCMN,
                 "`breedTeachMsgTbl`: the About pages' records.",
             ),
             derived("breed_teach_va", addr(), GCMN, "Where it is.").after("breed_teach", 0),
-            e("breed_teach2", 0x0063_1CA0, array(opt(ev_msg()), 3), GCMN, "`breedTeachMsgTbl2`: elsewhere."),
+            e("breed_teach2", 0x0063_1CA0, array(opt(ev_msg(cx)), 3), GCMN, "`breedTeachMsgTbl2`: elsewhere."),
             derived("breed_teach2_va", addr(), GCMN, "Where it is.").after("breed_teach2", 0),
-            e("pg_evo_msg", 0x0063_8DC0, array(ev_msg(), 2), GCMN, "`pgEvoMsg`: a Grunty growing up."),
+            e("pg_evo_msg", 0x0063_8DC0, array(ev_msg(cx), 2), GCMN, "`pgEvoMsg`: a Grunty growing up."),
             derived("pg_evo_msg_va", addr(), GCMN, "Where it is.").after("pg_evo_msg", 0),
-            e("error_data", 0x0035_5888, ev_msg(), GCMN, "`errorData`: the record shown for a missing line."),
+            e("error_data", 0x0035_5888, ev_msg(cx), GCMN, "`errorData`: the record shown for a missing line."),
             derived("error_data_va", addr(), GCMN, "Where `errorData` is, which a chain of records holds.")
                 .after("error_data", 0),
             e(
                 "kite_self_talk",
                 0x0063_9548,
-                ev_msg(),
+                ev_msg(cx),
                 GCMN,
                 "`kiteSelfTalk`: Kite's line as area 43's map sends the party back (`EVENTAREA03::Draw`).",
             ),
@@ -1900,39 +1912,39 @@ fn fieldui() -> Group {
     )
 }
 
-fn battle() -> Group {
+fn battle(cx: &Gen) -> Group {
     group(
         "battle",
         "Battle",
         "The battle's and menus' parameters (gcmn): skills, items, equipment, enemies, bosses, the party's AI.",
         vec![
-            e("skills", 0x0061_F4A0, array(skill(), 304), GCMN, "`skillTbl`: `ccGetSkillParam(i)`."),
+            e("skills", 0x0061_F4A0, array(skill(cx), 304), GCMN, "`skillTbl`: `ccGetSkillParam(i)`."),
             e(
                 "boss_skills",
                 0x0069_6CE0,
-                array_by(skill(), later(61, 79)),
+                array_by(skill(cx), later(61, 79)),
                 GCMN,
                 "`BossSkillTbl`: 79 from Mutation on.",
             ),
-            e("enemies", 0x005F_1E70, array(ty("ccEnemyTable", enemy_over()), 303), GCMN, "`enemyTbl`"),
+            e("enemies", 0x005F_1E70, array(ty(cx, "ccEnemyTable", enemy_over()), 303), GCMN, "`enemyTbl`"),
             e(
                 "gimmicks",
                 0x0061_E0F0,
-                array_by(ty("ccGimmickTable", entry_over()), later(45, 46)),
+                array_by(ty(cx, "ccGimmickTable", entry_over()), later(45, 46)),
                 GCMN,
                 "`gimmickTbl`: 46 from Mutation on.",
             ),
             e(
                 "npcs",
                 0x0061_9460,
-                array_by(ty("ccNpcTable", entry_over()), later(175, 184)),
+                array_by(ty(cx, "ccNpcTable", entry_over()), later(175, 184)),
                 GCMN,
                 "`npcTbl`: the towns' people (`param.base.msg` is where their lines are); 184 from Mutation on.",
             ),
             e(
                 "enemy_lists",
                 0x005D_A200,
-                array(fixed(ty("ccEnemyList", vec![("list", counted_ptr(I32, 4)), ("num", omit())]), 7), 5),
+                array(fixed(ty(cx, "ccEnemyList", vec![("list", counted_ptr(I32, 4)), ("num", omit())]), 7), 5),
                 GCMN,
                 "`ccEnemyListInfo`: by server and type, the `enemyTbl` rows an area spawns.",
             ),
@@ -1943,65 +1955,65 @@ fn battle() -> Group {
                 "Where each `ccEnemyListInfo` list is, and the words after it up to the next list (the last's: up \
                  to `ccEnemyListInfo`), which Infection's `ccRegisterEnemyList` reads on into past a list's end.",
             ),
-            e("bosses", 0x0061_30B0, array(ty("ccBossParamData", vec![]), 49), GCMN, "`bossTbl`"),
-            e("item_r", 0x0062_3720, array(item(), 24), GCMN, "`itemTblR`: category 10."),
-            e("item_d", 0x0062_3900, array(item(), 72), GCMN, "`itemTblD`: category 11."),
-            e("item_u", 0x0062_3EA0, array(item(), 34), GCMN, "`itemTblU`: category 12."),
-            e("item_x", 0x0062_4150, array(item(), 3), GCMN, "`itemTblX`: category 13."),
-            e("item_t", 0x0062_4190, array(item(), 22), GCMN, "`itemTblT`: category 14."),
-            e("item_e", 0x0062_4350, array(item(), 291), GCMN, "`itemTblE`: category 15."),
-            e("head", 0x0063_A8D0, array(equip(), 69), GCMN, "`equipmentHeadTbl`: category 6."),
-            e("body", 0x0063_BC40, array(equip(), 68), GCMN, "`equipmentBodyTbl`: category 7."),
-            e("arm", 0x0063_CF60, array(equip(), 67), GCMN, "`equipmentArmTbl`: category 8."),
-            e("leg", 0x0063_E240, array(equip(), 68), GCMN, "`equipmentLegTbl`: category 9."),
+            e("bosses", 0x0061_30B0, array(ty(cx, "ccBossParamData", vec![]), 49), GCMN, "`bossTbl`"),
+            e("item_r", 0x0062_3720, array(item(cx), 24), GCMN, "`itemTblR`: category 10."),
+            e("item_d", 0x0062_3900, array(item(cx), 72), GCMN, "`itemTblD`: category 11."),
+            e("item_u", 0x0062_3EA0, array(item(cx), 34), GCMN, "`itemTblU`: category 12."),
+            e("item_x", 0x0062_4150, array(item(cx), 3), GCMN, "`itemTblX`: category 13."),
+            e("item_t", 0x0062_4190, array(item(cx), 22), GCMN, "`itemTblT`: category 14."),
+            e("item_e", 0x0062_4350, array(item(cx), 291), GCMN, "`itemTblE`: category 15."),
+            e("head", 0x0063_A8D0, array(equip(cx), 69), GCMN, "`equipmentHeadTbl`: category 6."),
+            e("body", 0x0063_BC40, array(equip(cx), 68), GCMN, "`equipmentBodyTbl`: category 7."),
+            e("arm", 0x0063_CF60, array(equip(cx), 67), GCMN, "`equipmentArmTbl`: category 8."),
+            e("leg", 0x0063_E240, array(equip(cx), 68), GCMN, "`equipmentLegTbl`: category 9."),
             e(
                 "weapon1",
                 0x0063_F560,
-                array_by(equip(), later(82, 83)),
+                array_by(equip(cx), later(82, 83)),
                 GCMN,
                 "`equipmentWeapon1Tbl`: job 0's, category 0 (a row more from Mutation on).",
             ),
-            e("weapon2", 0x0064_0C70, array(equip(), 77), GCMN, "`equipmentWeapon2Tbl`"),
-            e("weapon3", 0x0064_2220, array(equip(), 97), GCMN, "`equipmentWeapon3Tbl`"),
+            e("weapon2", 0x0064_0C70, array(equip(cx), 77), GCMN, "`equipmentWeapon2Tbl`"),
+            e("weapon3", 0x0064_2220, array(equip(cx), 97), GCMN, "`equipmentWeapon3Tbl`"),
             e(
                 "weapon4",
                 0x0064_3D70,
-                array_by(equip(), later(75, 76)),
+                array_by(equip(cx), later(75, 76)),
                 GCMN,
                 "`equipmentWeapon4Tbl` (a row more from Mutation on)",
             ),
-            e("weapon5", 0x0064_5290, array(equip(), 74), GCMN, "`equipmentWeapon5Tbl`"),
+            e("weapon5", 0x0064_5290, array(equip(cx), 74), GCMN, "`equipmentWeapon5Tbl`"),
             e(
                 "weapon6",
                 0x0064_6760,
-                array_by(equip(), later(76, 77)),
+                array_by(equip(cx), later(76, 77)),
                 GCMN,
                 "`equipmentWeapon6Tbl` (a row more from Mutation on)",
             ),
             // An empty equipment slot (id -1) reads the row before its table:
             // the numbers the equipment page reads there.
-            derived("head_before", equip_before(), GCMN, "The 0x48 bytes before `head`, as a row.")
+            derived("head_before", equip_before(cx), GCMN, "The 0x48 bytes before `head`, as a row.")
                 .after("head", -0x48),
-            derived("body_before", equip_before(), GCMN, "The 0x48 bytes before `body`, as a row.")
+            derived("body_before", equip_before(cx), GCMN, "The 0x48 bytes before `body`, as a row.")
                 .after("body", -0x48),
-            derived("arm_before", equip_before(), GCMN, "The 0x48 bytes before `arm`, as a row.").after("arm", -0x48),
-            derived("leg_before", equip_before(), GCMN, "The 0x48 bytes before `leg`, as a row.").after("leg", -0x48),
-            derived("weapon1_before", equip_before(), GCMN, "The 0x48 bytes before `weapon1`, as a row.")
+            derived("arm_before", equip_before(cx), GCMN, "The 0x48 bytes before `arm`, as a row.").after("arm", -0x48),
+            derived("leg_before", equip_before(cx), GCMN, "The 0x48 bytes before `leg`, as a row.").after("leg", -0x48),
+            derived("weapon1_before", equip_before(cx), GCMN, "The 0x48 bytes before `weapon1`, as a row.")
                 .after("weapon1", -0x48),
-            derived("weapon2_before", equip_before(), GCMN, "The 0x48 bytes before `weapon2`, as a row.")
+            derived("weapon2_before", equip_before(cx), GCMN, "The 0x48 bytes before `weapon2`, as a row.")
                 .after("weapon2", -0x48),
-            derived("weapon3_before", equip_before(), GCMN, "The 0x48 bytes before `weapon3`, as a row.")
+            derived("weapon3_before", equip_before(cx), GCMN, "The 0x48 bytes before `weapon3`, as a row.")
                 .after("weapon3", -0x48),
-            derived("weapon4_before", equip_before(), GCMN, "The 0x48 bytes before `weapon4`, as a row.")
+            derived("weapon4_before", equip_before(cx), GCMN, "The 0x48 bytes before `weapon4`, as a row.")
                 .after("weapon4", -0x48),
-            derived("weapon5_before", equip_before(), GCMN, "The 0x48 bytes before `weapon5`, as a row.")
+            derived("weapon5_before", equip_before(cx), GCMN, "The 0x48 bytes before `weapon5`, as a row.")
                 .after("weapon5", -0x48),
-            derived("weapon6_before", equip_before(), GCMN, "The 0x48 bytes before `weapon6`, as a row.")
+            derived("weapon6_before", equip_before(cx), GCMN, "The 0x48 bytes before `weapon6`, as a row.")
                 .after("weapon6", -0x48),
             e(
                 "level_up",
                 0x005D_1800,
-                array_by(ty("ccLevelUpTbl", vec![]), later(18, 21)),
+                array_by(ty(cx, "ccLevelUpTbl", vec![]), later(18, 21)),
                 GCMN,
                 "`LevelUpParamTbl`, by character (21 from Mutation on).",
             ),
@@ -2009,7 +2021,7 @@ fn battle() -> Group {
             e(
                 "races",
                 0x005F_1D60,
-                array(ty("ccEnemyRace", vec![("func", omit())]), 22),
+                array(ty(cx, "ccEnemyRace", vec![("func", omit())]), 22),
                 GCMN,
                 "`ccEntryRaceTbl`: `enemyTbl` in groups of `raceNum` rows.",
             ),
@@ -2024,17 +2036,17 @@ fn battle() -> Group {
             e(
                 "spc_default_items",
                 0x0064_7D80,
-                array_by(fixed(item_list(), 10), later(18, 21)),
+                array_by(fixed(item_list(cx), 10), later(18, 21)),
                 GCMN,
                 "`spcDefaultItemList` (21 from Mutation on)",
             ),
             // charitem.cpp's three lists sit together on every volume; the later
             // volumes' InitSpcParam changed round the first two.
-            derived("player_default_items", array(item_list(), 24), GCMN, "`playerDefaultItemList`")
+            derived("player_default_items", array(item_list(cx), 24), GCMN, "`playerDefaultItemList`")
                 .after("spc_default_items", -0xC0),
-            derived("player_default_important", array(item_list(), 24), GCMN, "`playerDefaultImportantItemList`")
+            derived("player_default_important", array(item_list(cx), 24), GCMN, "`playerDefaultImportantItemList`")
                 .after("spc_default_items", -0x60),
-            e("ai_params", 0x0065_3CA0, array(ty("ccAIParam", vec![]), 18), GCMN, "`spcAIParam`"),
+            e("ai_params", 0x0065_3CA0, array(ty(cx, "ccAIParam", vec![]), 18), GCMN, "`spcAIParam`"),
             e("debuff_priority", 0x0065_3F30, array(fixed(I16, 9), 3), GCMN, "`spcDebuffPriorityType`"),
             e("buff_priority", 0x0065_3F70, array(fixed(I16, 5), 3), GCMN, "`spcBuffPriorityType`"),
             e("debuff_table_index", 0x0065_3F90, array_by(I16, later(18, 21)), GCMN, "`debuffTableIndex`"),
@@ -2210,7 +2222,8 @@ fn kyvia_gomora_lists_4(c: &Ctx) -> Read {
 /// its rows.
 fn named_blocks(suffix: &'static str, row: &'static str, size: u32) -> CustomFn {
     Rc::new(move |c| {
-        let inf = crate::volume::ctx(Vol::Inf, GCMN).p;
+        let cx = c.cx;
+        let inf = cx.ctx(Volume::Inf, GCMN).p;
         let gcmn = inf.overlay_index["gcmn"] as u16;
         let mut syms: Vec<(String, u32, u32)> = inf
             .symbols
@@ -2220,7 +2233,7 @@ fn named_blocks(suffix: &'static str, row: &'static str, size: u32) -> CustomFn 
             .collect();
         syms.sort();
         syms.dedup();
-        let layout = ty(row, vec![]);
+        let layout = ty(cx, row, vec![]);
         let mut out = Vec::new();
         for (name, value, bytes) in syms {
             let va = find(c, value, GCMN)?;
@@ -2235,8 +2248,8 @@ fn named_blocks(suffix: &'static str, row: &'static str, size: u32) -> CustomFn 
 }
 
 /// A named block's layout: its name, where the volume keeps it, its rows.
-fn named_block(name: &str, row: &str, doc: &str) -> Layout {
-    strukt(name, 0, vec![("name", 0, cstr()), ("va", 4, U32), ("rows", 8, array(ty(row, vec![]), 0))], doc)
+fn named_block(cx: &Gen, name: &str, row: &str, doc: &str) -> Layout {
+    strukt(name, 0, vec![("name", 0, cstr()), ("va", 4, U32), ("rows", 8, array(ty(cx, row, vec![]), 0))], doc)
 }
 
 /// A table of the ride's search in a field (Mutation on, found through its
@@ -2244,10 +2257,10 @@ fn named_block(name: &str, row: &str, doc: &str) -> Layout {
 fn seek(name: &'static str, f: fn(&crate::ride_seek::SeekAddrs) -> u32, l: Layout, doc: &'static str) -> Entry {
     let read = l.clone();
     let layout = custom(Rc::new(move |c| read.read(c, f(&crate::ride_seek::addrs(c)?))), l);
-    derived(name, layout, GCMN, doc).absent(Vol::Inf, Value::List(Vec::new()))
+    derived(name, layout, GCMN, doc).absent(Volume::Inf, Value::List(Vec::new()))
 }
 
-fn combat() -> Group {
+fn combat(cx: &Gen) -> Group {
     group(
         "combat",
         "Combat",
@@ -2912,6 +2925,7 @@ fn combat() -> Group {
                     named_blocks("WpInfo", "ccEnemyWpInfo", 0x60),
                     array(
                         named_block(
+                            cx,
                             "WpInfos",
                             "ccEnemyWpInfo",
                             "An enemy weapon block (`*WpInfo`, `ccEnemyWpInfo[]`) by name, where the volume keeps it.",
@@ -2928,6 +2942,7 @@ fn combat() -> Group {
                     named_blocks("DustInfo", "ccEnemyDustInfo", 0x20),
                     array(
                         named_block(
+                            cx,
                             "DustInfos",
                             "ccEnemyDustInfo",
                             "An enemy dust block (`*DustInfo`, `ccEnemyDustInfo[]`) by name, where the volume keeps it.",
@@ -2941,7 +2956,7 @@ fn combat() -> Group {
             e(
                 "ehk_breath_info",
                 0x005E_27A0,
-                array(ty("ccEnemyBrInfo", vec![("objp", omit()), ("ccsc", omit())]), 2),
+                array(ty(cx, "ccEnemyBrInfo", vec![("objp", omit()), ("ccsc", omit())]), 2),
                 GCMN,
                 "`ehkBreathInfo`: `ccEnemyH`'s two fire breaths.",
             ),
@@ -2949,7 +2964,7 @@ fn combat() -> Group {
             e(
                 "el_br_info",
                 0x005E_5AE0,
-                array(ty("ccEnemyBrInfo", vec![("objp", omit()), ("ccsc", omit())]), 17),
+                array(ty(cx, "ccEnemyBrInfo", vec![("objp", omit()), ("ccsc", omit())]), 17),
                 GCMN,
                 "`elBrInfo`: `ccEnemyL`'s breaths.",
             ),
@@ -2957,12 +2972,18 @@ fn combat() -> Group {
             e(
                 "ehk_br_param",
                 0x005E_2760,
-                array(ty("ccEnemyBrParam", vec![]), 1),
+                array(ty(cx, "ccEnemyBrParam", vec![]), 1),
                 GCMN,
                 "`ehkBrParam`: the fire breath's timing and parameters.",
             ),
             derived("ehk_br_param_va", addr(), GCMN, "Where the volume keeps it.").after("ehk_br_param", 0),
-            e("el_br_param", 0x005E_5A20, array(ty("ccEnemyBrParam", vec![]), 3), GCMN, "`elBrParam`: `ccEnemyL`'s."),
+            e(
+                "el_br_param",
+                0x005E_5A20,
+                array(ty(cx, "ccEnemyBrParam", vec![]), 3),
+                GCMN,
+                "`elBrParam`: `ccEnemyL`'s.",
+            ),
             derived("el_br_param_va", addr(), GCMN, "Where the volume keeps it.").after("el_br_param", 0),
             e(
                 "foot_objs",
@@ -2976,8 +2997,8 @@ fn combat() -> Group {
 }
 
 /// A `STREAMDATA` record: a file of a stream.
-fn stream_data() -> Layout {
-    ty("STREAMDATA", vec![])
+fn stream_data(cx: &Gen) -> Layout {
+    ty(cx, "STREAMDATA", vec![])
 }
 
 /// The streams each volume numbers: 134 on Infection, 140 from Mutation on
@@ -2990,13 +3011,13 @@ fn streams() -> CountFn {
 
 /// `streamTbl[]` (or `streamTblE`): each stream's list, its header and
 /// files up to the record with no name.
-fn stream_lists() -> Layout {
-    array_by(opt(array_until(stream_data(), Rc::new(|r| r.list()[0] == Value::None))), streams())
+fn stream_lists(cx: &Gen) -> Layout {
+    array_by(opt(array_until(stream_data(cx), Rc::new(|r| r.list()[0] == Value::None))), streams())
 }
 
 /// A gate-hack table: per row its setup file and its scene.
-fn gate_rows(n: usize) -> Layout {
-    array(fixed(stream_data(), 2), n)
+fn gate_rows(cx: &Gen, n: usize) -> Layout {
+    array(fixed(stream_data(cx), 2), n)
 }
 
 /// `evStrMsgTbl` (`evStrMsgTblp`): each stream's subtitle records, read
@@ -3007,8 +3028,9 @@ fn gate_rows(n: usize) -> Layout {
 /// `ccEventStream` does.
 fn subtitles(inf: u32) -> CustomFn {
     Rc::new(move |c| {
+        let cx = c.cx;
         let t = find(c, inf, None)?;
-        let ev = ev_msg();
+        let ev = ev_msg(cx);
         let mut out = Vec::new();
         for k in 0..streams()(c)? as u32 {
             let base = c.p.u32(t + 4 * k)?;
@@ -3032,15 +3054,15 @@ fn subtitles(inf: u32) -> CustomFn {
 /// A `ccEventObjTbl` row as the ending's tasks take it: its cue, name, and
 /// by its `type` the puff burst's parameters (0), the rock creator's (1)
 /// or both through a pair of pointers (2); none for another type.
-fn event_obj() -> Layout {
+fn event_obj(cx: &Gen) -> Layout {
     strukt(
         "EventObj",
         0x10,
         vec![
             ("cue", 0, U32),
             ("name", 4, opt(cstr())),
-            ("eff", 12, opt(ty("ccEffPartParam0580", vec![]))),
-            ("rock", 12, opt(ty("ccObjPartParam0580", vec![]))),
+            ("eff", 12, opt(ty(cx, "ccEffPartParam0580", vec![]))),
+            ("rock", 12, opt(ty(cx, "ccObjPartParam0580", vec![]))),
         ],
         "An ending event entry (`ccEventObjTbl`): its cue, name and what it starts.",
     )
@@ -3060,7 +3082,8 @@ fn event_objs(c: &Ctx) -> Read {
 
 /// One `ccEventObjTbl` row at `at`, as [`event_obj`] lays it out.
 fn event_obj_row(c: &Ctx, at: u32) -> Read {
-    let (eff, rock) = (ty("ccEffPartParam0580", vec![]), ty("ccObjPartParam0580", vec![]));
+    let cx = c.cx;
+    let (eff, rock) = (ty(cx, "ccEffPartParam0580", vec![]), ty(cx, "ccObjPartParam0580", vec![]));
     let (cue, name, kind, param) = (c.p.u32(at)?, c.p.u32(at + 4)?, c.p.u32(at + 8)?, c.p.u32(at + 12)?);
     let name = if name == 0 { Value::None } else { cstr().read(c, name).unwrap_or(Value::None) };
     let (e, r) = match kind {
@@ -3191,7 +3214,7 @@ fn race() -> Group {
         entries
             .into_iter()
             .map(|(n, l, d)| {
-                derived(n, l, GCMN, d).absent(Vol::Inf, if n.ends_with("_va") { Value::Int(0) } else { none() })
+                derived(n, l, GCMN, d).absent(Volume::Inf, if n.ends_with("_va") { Value::Int(0) } else { none() })
             })
             .collect(),
     )
@@ -3253,7 +3276,7 @@ fn registry() -> Group {
             .into_iter()
             .map(|(n, l, d)| {
                 derived(n, l, GCMN, d)
-                    .absent(Vol::Inf, if n.ends_with("_va") { Value::Int(0) } else { Value::List(Vec::new()) })
+                    .absent(Volume::Inf, if n.ends_with("_va") { Value::Int(0) } else { Value::List(Vec::new()) })
             })
             .collect(),
     )
@@ -3297,8 +3320,8 @@ fn race_tables(c: &Ctx) -> Result<[u32; 2], String> {
 }
 
 /// `gift_wants`' and `gift_bands`' layouts.
-fn wants() -> Layout {
-    array(fixed(item_list(), 16), 20)
+fn wants(cx: &Gen) -> Layout {
+    array(fixed(item_list(cx), 16), 20)
 }
 fn bands() -> Layout {
     array(fixed(I32, 4), 2)
@@ -3403,7 +3426,7 @@ fn part_param_1070() -> Layout {
 /// `Ctrl` (the class's vtable slot 3). Mutation's only: Outbreak's
 /// `Func_str1070` is other code, not read yet.
 fn str1070_blocks(c: &Ctx) -> Result<Option<(Vec<u32>, u32)>, String> {
-    if c.volume != Vol::Mut {
+    if c.volume != Volume::Mut {
         return Ok(None);
     }
     let Some(code) = demo_func(c, b"str1070")? else { return Ok(None) };
@@ -3465,7 +3488,7 @@ fn part_models_1070(c: &Ctx) -> Read {
 /// name pointers): the first address it builds after its effect file's.
 fn part_chunks_1070(c: &Ctx) -> Read {
     let none = || Ok(Value::List(vec![Value::None; 6]));
-    if c.volume != Vol::Mut {
+    if c.volume != Volume::Mut {
         return none();
     }
     let Some(code) = demo_func(c, b"str1070")? else { return none() };
@@ -3487,46 +3510,46 @@ fn hit_rot_0880(c: &Ctx) -> Read {
     array_stride(fixed(float(), 3), 4, 16).read(c, table)
 }
 
-fn stream() -> Group {
+fn stream(cx: &Gen) -> Group {
     group(
         "stream",
         "Stream",
         "What the in-engine streams read (main): each stream's files, its music changes, the gate hack's \
          files, the subtitles, the stream effects' and the ending's tables.",
         vec![
-            e("lists", 0x0030_EF90, stream_lists(), MAIN, "`streamTbl`: each stream's header record, then its files; none on Outbreak and Quarantine, whose `ccStreamInit` takes `streamTblE` whatever the voice.")
-                .absent(Vol::Out, Value::List(Vec::new()))
-                .absent(Vol::Qua, Value::List(Vec::new())),
-            e("lists_e", 0x0031_02F0, stream_lists(), MAIN, "`streamTblE`: the same with English voices (`saveData.voice`)."),
-            e("bgm", 0x0030_B950, array_by(ty("ccSndStrTbl", vec![("strse", omit()), ("strbgm", opt(array_through(ty("CCSND_STR_BGM", vec![]), Rc::new(|r| r.list()[0].int() < 0 && r.list()[5].int() == 5))))]), streams()), MAIN, "`strSndTbl`: per stream its BGM table (`strbgm`), up to and with its end record (`bgm1` below 0, `param` 5)."),
+            e("lists", 0x0030_EF90, stream_lists(cx), MAIN, "`streamTbl`: each stream's header record, then its files; none on Outbreak and Quarantine, whose `ccStreamInit` takes `streamTblE` whatever the voice.")
+                .absent(Volume::Out, Value::List(Vec::new()))
+                .absent(Volume::Qua, Value::List(Vec::new())),
+            e("lists_e", 0x0031_02F0, stream_lists(cx), MAIN, "`streamTblE`: the same with English voices (`saveData.voice`)."),
+            e("bgm", 0x0030_B950, array_by(ty(cx, "ccSndStrTbl", vec![("strse", omit()), ("strbgm", opt(array_through(ty(cx, "CCSND_STR_BGM", vec![]), Rc::new(|r| r.list()[0].int() < 0 && r.list()[5].int() == 5))))]), streams()), MAIN, "`strSndTbl`: per stream its BGM table (`strbgm`), up to and with its end record (`bgm1` below 0, `param` 5)."),
             // The Japanese-voice gate-hack tables: none on Outbreak and
             // Quarantine, whose gate hack reads the E ones.
-            e("gate_pre", 0x0030_E1A0, array(stream_data(), 1), MAIN, "`str7000TblPre`: the Chaos Gate movie's setup file.")
-                .absent(Vol::Out, Value::List(Vec::new()))
-                .absent(Vol::Qua, Value::List(Vec::new())),
-            e("gate_town", 0x0030_E1D0, gate_rows(5), MAIN, "`str7000TblTown`: per town its setup file and departure scene.")
-                .absent(Vol::Out, Value::List(Vec::new()))
-                .absent(Vol::Qua, Value::List(Vec::new())),
-            e("gate_town_crisis", 0x0030_E2B0, gate_rows(5), MAIN, "`str7000TblTownC`: the same in the crisis.")
-                .absent(Vol::Out, Value::List(Vec::new()))
-                .absent(Vol::Qua, Value::List(Vec::new())),
-            e("gate_after", 0x0030_E390, gate_rows(27), MAIN, "`str7000TblAfter`: per arrival its setup file and scene.")
-                .absent(Vol::Out, Value::List(Vec::new()))
-                .absent(Vol::Qua, Value::List(Vec::new())),
-            e("gate_pre_e", 0x0030_F2B0, array(stream_data(), 1), MAIN, "`str7000TblPreE`."),
-            e("gate_town_e", 0x0030_F2E0, gate_rows(5), MAIN, "`str7000TblTownE`."),
-            e("gate_town_crisis_e", 0x0030_F3C0, gate_rows(5), MAIN, "`str7000TblTownCE`."),
-            e("gate_after_e", 0x0030_F4A0, gate_rows(27), MAIN, "`str7000TblAfterE`."),
-            e("gate_out", 0x0030_F1B0, array_until(ty("ccGateHackOut", vec![]), Rc::new(|r| r.list()[0].int() < 0)), MAIN, "`str7000Out`: a field's arrival row, up to a negative field."),
-            e("subtitles", 0x0031_12F0, custom(subtitles(0x0031_12F0), array(opt(array(ev_msg(), 0)), 0)), MAIN, "`evStrMsgTbl`: each stream's subtitles, read on past its own records as the game's pointer walks (none for a stream without)."),
-            e("subtitles_parody", 0x0031_1510, custom(subtitles(0x0031_1510), array(opt(array(ev_msg(), 0)), 0)), MAIN, "`evStrMsgTblp`: Parody Mode's."),
+            e("gate_pre", 0x0030_E1A0, array(stream_data(cx), 1), MAIN, "`str7000TblPre`: the Chaos Gate movie's setup file.")
+                .absent(Volume::Out, Value::List(Vec::new()))
+                .absent(Volume::Qua, Value::List(Vec::new())),
+            e("gate_town", 0x0030_E1D0, gate_rows(cx, 5), MAIN, "`str7000TblTown`: per town its setup file and departure scene.")
+                .absent(Volume::Out, Value::List(Vec::new()))
+                .absent(Volume::Qua, Value::List(Vec::new())),
+            e("gate_town_crisis", 0x0030_E2B0, gate_rows(cx, 5), MAIN, "`str7000TblTownC`: the same in the crisis.")
+                .absent(Volume::Out, Value::List(Vec::new()))
+                .absent(Volume::Qua, Value::List(Vec::new())),
+            e("gate_after", 0x0030_E390, gate_rows(cx, 27), MAIN, "`str7000TblAfter`: per arrival its setup file and scene.")
+                .absent(Volume::Out, Value::List(Vec::new()))
+                .absent(Volume::Qua, Value::List(Vec::new())),
+            e("gate_pre_e", 0x0030_F2B0, array(stream_data(cx), 1), MAIN, "`str7000TblPreE`."),
+            e("gate_town_e", 0x0030_F2E0, gate_rows(cx, 5), MAIN, "`str7000TblTownE`."),
+            e("gate_town_crisis_e", 0x0030_F3C0, gate_rows(cx, 5), MAIN, "`str7000TblTownCE`."),
+            e("gate_after_e", 0x0030_F4A0, gate_rows(cx, 27), MAIN, "`str7000TblAfterE`."),
+            e("gate_out", 0x0030_F1B0, array_until(ty(cx, "ccGateHackOut", vec![]), Rc::new(|r| r.list()[0].int() < 0)), MAIN, "`str7000Out`: a field's arrival row, up to a negative field."),
+            e("subtitles", 0x0031_12F0, custom(subtitles(0x0031_12F0), array(opt(array(ev_msg(cx), 0)), 0)), MAIN, "`evStrMsgTbl`: each stream's subtitles, read on past its own records as the game's pointer walks (none for a stream without)."),
+            e("subtitles_parody", 0x0031_1510, custom(subtitles(0x0031_1510), array(opt(array(ev_msg(cx), 0)), 0)), MAIN, "`evStrMsgTblp`: Parody Mode's."),
             e("hit_rot_0120a", 0x0034_F320, array_stride(fixed(float(), 3), 8, 16), MAIN, "`hitRot0120a` (x, y, z degrees; three), read on to eight as the cues 610-614 do (the next data, the jump table's denormal floats, which the EE takes as 0).").carried(),
             e("hit_rot_0240", 0x0034_E3D0, array_stride(fixed(float(), 3), 8, 16), MAIN, "`hitRot0240` (seven), its eighth mark reading on into the next data.").carried(),
             e("hit_rot_0250", 0x0034_E450, fixed(float(), 3), MAIN, "`hitRot0250`: `Func_str0250`'s rotation."),
             e("hit_rot_0301", 0x0034_F310, fixed(float(), 3), MAIN, "`hitRot0301`: `Func_str0301`'s rotation."),
-            e("event_objs", 0x0034_EB60, custom(Rc::new(event_objs), array(event_obj(), 0)), MAIN, "`eventObjTbl_0580` read on through `eventObjTbl_0581`: the ending's cues."),
+            e("event_objs", 0x0034_EB60, custom(Rc::new(event_objs), array(event_obj(cx), 0)), MAIN, "`eventObjTbl_0580` read on through `eventObjTbl_0581`: the ending's cues."),
             e("rock_scale", 0x0034_E490, fixed(float(), 3), MAIN, "`rockScaleTbl`: a rock's scale by its model."),
-            derived("opening_events", custom(Rc::new(opening_events), array(event_obj(), 0)), MAIN, "`eventObjTbl_0710` (MUT main 0x00366e30): the opening's (`Func_str0710`) cues, up to its end row; none on Infection."),
+            derived("opening_events", custom(Rc::new(opening_events), array(event_obj(cx), 0)), MAIN, "`eventObjTbl_0710` (MUT main 0x00366e30): the opening's (`Func_str0710`) cues, up to its end row; none on Infection."),
             derived("opening_text", custom(Rc::new(opening_text), fixed(opt(cstr()), 4)), MAIN, "The opening's texts (`Func_str0710`'s cues 700 and 710), each normal then Parody Mode's; none on Infection."),
             derived("part_params_1070", custom(Rc::new(part_params_1070), array(part_param_1070(), 0)), MAIN, "`Func_str1070`'s part creators' blocks (MUT main 0x00321c00); none on Infection."),
             derived("part_models_1070", custom(Rc::new(part_models_1070), array(strukt("PartModel1070", 8, vec![("chunk", 0, I32), ("scale", 4, float())], "A `Func_str1070` part's model: the chunk and its scale."), 0)), MAIN, "`Func_str1070`'s part models (MUT main 0x00366f70, ten); none on Infection."),
@@ -3537,13 +3560,13 @@ fn stream() -> Group {
 }
 
 /// A particle generator's row (`ccParticleGeneratorParam`).
-fn gen_param() -> Layout {
-    ty("ccParticleGeneratorParam", vec![])
+fn gen_param(cx: &Gen) -> Layout {
+    ty(cx, "ccParticleGeneratorParam", vec![])
 }
 
 /// A particle force field's row (`ccParticleForceFieldParam`).
-fn ff_param() -> Layout {
-    ty("ccParticleForceFieldParam", vec![])
+fn ff_param(cx: &Gen) -> Layout {
+    ty(cx, "ccParticleForceFieldParam", vec![])
 }
 
 /// An `effectTbl` row: the file, the object and its kind.
@@ -3624,7 +3647,7 @@ fn thunder_offsets(c: &Ctx) -> Read {
     Ok(Value::List(out))
 }
 
-fn effect() -> Group {
+fn effect(cx: &Gen) -> Group {
     let ints = |n| array(I32, n);
     let floats = |n| array(float(), n);
     let names = |n| array(ptr(cstr()), n);
@@ -3635,35 +3658,35 @@ fn effect() -> Group {
          and the fly font's, the boss effects' generator rows.",
         vec![
             // The files and the rows (effect.cpp, main).
-            e("files", 0x002F_D4F0, array_until(ty("FILEDATA", vec![("fn", fixed_text(32))]), Rc::new(|r| r.list()[0].bytes().is_empty())), MAIN, "`effectCCSTbl`: the effect files, up to the row with no name."),
+            e("files", 0x002F_D4F0, array_until(ty(cx, "FILEDATA", vec![("fn", fixed_text(32))]), Rc::new(|r| r.list()[0].bytes().is_empty())), MAIN, "`effectCCSTbl`: the effect files, up to the row with no name."),
             e("rows", 0x0033_F240, array(effect_row(), 173), MAIN, "`effectTbl`."),
             e("rows2", 0x0033_FA60, array(effect_row(), 4), MAIN, "`effectTbl2`."),
             e("str_rows", 0x0033_FA90, array(effect_row(), 3), MAIN, "`effectStrTbl`."),
             // The particle system (main).
-            e("generators", 0x0034_02F0, array(gen_param(), 244), MAIN, "`particleGeneratorTbl`."),
+            e("generators", 0x0034_02F0, array(gen_param(cx), 244), MAIN, "`particleGeneratorTbl`."),
             derived("generators_va", addr(), MAIN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("generators", 0),
-            e("force_fields", 0x0034_3850, array(ff_param(), 148), MAIN, "`particleForceFieldTbl`."),
+            e("force_fields", 0x0034_3850, array(ff_param(cx), 148), MAIN, "`particleForceFieldTbl`."),
             derived("force_fields_va", addr(), MAIN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("force_fields", 0),
-            e("particles", 0x0034_0220, array(ty("ccParticleParam", vec![]), 245), MAIN, "`particleTbl` (101 rows), read on to 245 as `Setup` indexes it by texture id (id 237 falls through its switch): rows 101 on are the halfwords that follow.").carried(),
-            e("particle_effects", 0x0034_4AD0, array(ty("ccParticleEffectParam", vec![]), 49), MAIN, "`particleEffectTbl`: up to four generators about a character."),
-            e("ccs_anm", 0x0037_39E0, array(ty("P_CCS", vec![]), 245), MAIN, "`particleCcsAnmTbl`: each particle object's file and name."),
+            e("particles", 0x0034_0220, array(ty(cx, "ccParticleParam", vec![]), 245), MAIN, "`particleTbl` (101 rows), read on to 245 as `Setup` indexes it by texture id (id 237 falls through its switch): rows 101 on are the halfwords that follow.").carried(),
+            e("particle_effects", 0x0034_4AD0, array(ty(cx, "ccParticleEffectParam", vec![]), 49), MAIN, "`particleEffectTbl`: up to four generators about a character."),
+            e("ccs_anm", 0x0037_39E0, array(ty(cx, "P_CCS", vec![]), 245), MAIN, "`particleCcsAnmTbl`: each particle object's file and name."),
             e("polyhedron", 0x0033_EF90, array(fixed(float(), 4), 42), MAIN, "`Polyhedron82Table`: 42 points about the origin (w 1), `Generate`'s rType 3."),
-            e("smoke_ff1", 0x0033_FAC0, ff_param(), MAIN, "`ccpffpSmoke1`: effect.cpp's force field for its static generators."),
+            e("smoke_ff1", 0x0033_FAC0, ff_param(cx), MAIN, "`ccpffpSmoke1`: effect.cpp's force field for its static generators."),
             derived("smoke_ff1_va", addr(), MAIN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("smoke_ff1", 0),
-            e("smoke_ff2", 0x0033_FAE0, ff_param(), MAIN, "`ccpffpSmoke2`."),
+            e("smoke_ff2", 0x0033_FAE0, ff_param(cx), MAIN, "`ccpffpSmoke2`."),
             derived("smoke_ff2_va", addr(), MAIN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("smoke_ff2", 0),
-            e("smoke_ff3", 0x0033_FB00, ff_param(), MAIN, "`ccpffpSmoke3`."),
+            e("smoke_ff3", 0x0033_FB00, ff_param(cx), MAIN, "`ccpffpSmoke3`."),
             derived("smoke_ff3_va", addr(), MAIN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("smoke_ff3", 0),
-            e("smoke_ff4", 0x0033_FB20, ff_param(), MAIN, "`ccpffpSmoke4`."),
+            e("smoke_ff4", 0x0033_FB20, ff_param(cx), MAIN, "`ccpffpSmoke4`."),
             derived("smoke_ff4_va", addr(), MAIN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("smoke_ff4", 0),
-            e("hit_photon_ff1", 0x0033_FED0, ff_param(), MAIN, "`hitPhotonDummyF1`."),
+            e("hit_photon_ff1", 0x0033_FED0, ff_param(cx), MAIN, "`hitPhotonDummyF1`."),
             derived("hit_photon_ff1_va", addr(), MAIN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("hit_photon_ff1", 0),
-            e("hit_photon_ff2", 0x0033_FEF0, ff_param(), MAIN, "`hitPhotonDummyF2`."),
+            e("hit_photon_ff2", 0x0033_FEF0, ff_param(cx), MAIN, "`hitPhotonDummyF2`."),
             derived("hit_photon_ff2_va", addr(), MAIN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("hit_photon_ff2", 0),
             e("tex_switch", 0x001B_F0F0, custom(Rc::new(tex_switch), strukt("TexSwitch", 0, vec![("first", 0, I32), ("map", 4, array(fixed(I32, 2), 0))], "`ccParticle::Setup`'s texture-id switch: from `first`, each id's (particleTbl row, CLUT flag); ids outside are their own row with no CLUT.")), MAIN, "`ccParticle::Setup`'s switch on a texture id, decoded from its code."),
-            e("element_generators", 0x005E_CF70, array(gen_param(), 13), GCMN, "`effElementGeneratorTbl`: the element spells' generator rows."),
+            e("element_generators", 0x005E_CF70, array(gen_param(cx), 13), GCMN, "`effElementGeneratorTbl`: the element spells' generator rows."),
             derived("element_generators_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("element_generators", 0),
-            e("element_ffs", 0x005E_D250, array(ff_param(), 22), GCMN, "`effElementFFTbl`: their force fields."),
+            e("element_ffs", 0x005E_D250, array(ff_param(cx), 22), GCMN, "`effElementFFTbl`: their force fields."),
             derived("element_ffs_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("element_ffs", 0),
             // The hits and the fly font.
             e("panel_cam_dist", 0x0037_7EEC, float(), MAIN, "`panelCamDist`."),
@@ -3679,11 +3702,11 @@ fn effect() -> Group {
             e("ring91", 0x0034_0030, array(fixed(fixed(float(), 4), 4), 5), MAIN, "Ring 91's rows."),
             e("turn90", 0x0037_7FA8, array(I16, 2), MAIN, "Ring 90's turns."),
             e("turn91", 0x0037_7FB0, array(I16, 4), MAIN, "Ring 91's turns."),
-            e("tornado_smoke1", 0x0033_FB40, array(ff_param(), 4), MAIN, "`skillTornadeSmokePFF1`, by level."),
+            e("tornado_smoke1", 0x0033_FB40, array(ff_param(cx), 4), MAIN, "`skillTornadeSmokePFF1`, by level."),
             derived("tornado_smoke1_va", addr(), MAIN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("tornado_smoke1", 0),
-            e("tornado_smoke2", 0x0033_FBC0, array(ff_param(), 4), MAIN, "`skillTornadeSmokePFF2`."),
+            e("tornado_smoke2", 0x0033_FBC0, array(ff_param(cx), 4), MAIN, "`skillTornadeSmokePFF2`."),
             derived("tornado_smoke2_va", addr(), MAIN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("tornado_smoke2", 0),
-            e("tornado_smoke3", 0x0033_FC40, array(ff_param(), 4), MAIN, "`skillTornadeSmokePFF3`."),
+            e("tornado_smoke3", 0x0033_FC40, array(ff_param(cx), 4), MAIN, "`skillTornadeSmokePFF3`."),
             derived("tornado_smoke3_va", addr(), MAIN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("tornado_smoke3", 0),
             e("tornade_start1", 0x005E_D760, ints(4), GCMN, "The tornado's first start frames, by element (fire)."),
             e("tornade_start1b", 0x005E_D790, ints(4), GCMN, "The same, the second table."),
@@ -3691,9 +3714,9 @@ fn effect() -> Group {
             e("tornade_start2b", 0x005E_D7A0, ints(4), GCMN, "The same, the second table."),
             e("tornade_sndcode", 0x005E_D780, ints(4), GCMN, "The tornado's sound codes."),
             e("tornade_sndcodeb", 0x005E_D7B0, ints(4), GCMN, "The same, the second table."),
-            e("thunder_eff", 0x0033_FCC0, ty("ccEffThunderData", vec![]), MAIN, "`skillThunderEff`."),
-            e("thunder_eff2", 0x0033_FD00, ty("ccEffThunderData", vec![]), MAIN, "`skillThunderEff2`."),
-            e("thunder_times", 0x0033_FD40, array(ty("ccEffTimeTbl", vec![]), 256), MAIN, "The lists `tornadeThunderTbl` points into (`ccEffTimeTbl` pairs), read on as an entry's cursor walks.").carried(),
+            e("thunder_eff", 0x0033_FCC0, ty(cx, "ccEffThunderData", vec![]), MAIN, "`skillThunderEff`."),
+            e("thunder_eff2", 0x0033_FD00, ty(cx, "ccEffThunderData", vec![]), MAIN, "`skillThunderEff2`."),
+            e("thunder_times", 0x0033_FD40, array(ty(cx, "ccEffTimeTbl", vec![]), 256), MAIN, "The lists `tornadeThunderTbl` points into (`ccEffTimeTbl` pairs), read on as an entry's cursor walks.").carried(),
             e("thunder_offsets", 0x0033_FDB0, custom(Rc::new(thunder_offsets), ints(16)), MAIN, "`tornadeThunderTbl`: where each entry's list starts, in bytes into `thunder_times`."),
             e("fall_level", 0x0037_8260, array(I16, 4), MAIN, "`FallSystemLevelTbl`."),
             e("fall_delay", 0x0037_8268, array(I16, 4), MAIN, "`fsDelay`."),
@@ -3753,118 +3776,118 @@ fn effect() -> Group {
             e("ability_up", 0x0033_FDF0, array(ints(8), 4), MAIN, "`tableAbilityUpS1-4`."),
             e("ability_down", 0x0033_FE70, array(ints(8), 3), MAIN, "`tableAbilityDownS1-3`."),
             // The boss effects' rows (GCMN.PRG).
-            e("boss_eruption", 0x005E_EA30, gen_param(), GCMN, "`g_eruptionGenerator`."),
+            e("boss_eruption", 0x005E_EA30, gen_param(cx), GCMN, "`g_eruptionGenerator`."),
             derived("boss_eruption_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_eruption", 0),
-            e("boss_eruption_ff", 0x005E_EA70, array(ff_param(), 2), GCMN, "`g_eruptionForceField`."),
+            e("boss_eruption_ff", 0x005E_EA70, array(ff_param(cx), 2), GCMN, "`g_eruptionForceField`."),
             derived("boss_eruption_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_eruption_ff", 0),
-            e("boss_magic_square", 0x005E_FF60, array(gen_param(), 8), GCMN, "`MagicSquareGenerator`."),
+            e("boss_magic_square", 0x005E_FF60, array(gen_param(cx), 8), GCMN, "`MagicSquareGenerator`."),
             derived("boss_magic_square_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_magic_square", 0),
-            e("boss_magic_square_ff", 0x005F_0120, array(ff_param(), 13), GCMN, "`MagicSquareForceField`."),
+            e("boss_magic_square_ff", 0x005F_0120, array(ff_param(cx), 13), GCMN, "`MagicSquareForceField`."),
             derived("boss_magic_square_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_magic_square_ff", 0),
-            e("boss_energy_out", 0x005F_0580, gen_param(), GCMN, "`g_energyOutGenerator`."),
+            e("boss_energy_out", 0x005F_0580, gen_param(cx), GCMN, "`g_energyOutGenerator`."),
             derived("boss_energy_out_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_energy_out", 0),
-            e("boss_energy_out_ff", 0x005F_05C0, array(ff_param(), 3), GCMN, "`g_energyOutForceField`."),
+            e("boss_energy_out_ff", 0x005F_05C0, array(ff_param(cx), 3), GCMN, "`g_energyOutForceField`."),
             derived("boss_energy_out_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_energy_out_ff", 0),
-            e("boss_ice_smoke", 0x005F_02C0, gen_param(), GCMN, "`g_IceSmokeGenerator`."),
+            e("boss_ice_smoke", 0x005F_02C0, gen_param(cx), GCMN, "`g_IceSmokeGenerator`."),
             derived("boss_ice_smoke_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_ice_smoke", 0),
-            e("boss_ice_smoke_ff", 0x005F_0300, array(ff_param(), 3), GCMN, "`g_IceSmokeForceField`."),
+            e("boss_ice_smoke_ff", 0x005F_0300, array(ff_param(cx), 3), GCMN, "`g_IceSmokeForceField`."),
             derived("boss_ice_smoke_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_ice_smoke_ff", 0),
-            e("boss_dead", 0x005E_EED0, array(gen_param(), 3), GCMN, "`BossDeadGenerator`."),
+            e("boss_dead", 0x005E_EED0, array(gen_param(cx), 3), GCMN, "`BossDeadGenerator`."),
             derived("boss_dead_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_dead", 0),
-            e("boss_dead_ff", 0x005E_EF80, array(ff_param(), 7), GCMN, "`BossDeadForceField`."),
+            e("boss_dead_ff", 0x005E_EF80, array(ff_param(cx), 7), GCMN, "`BossDeadForceField`."),
             derived("boss_dead_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_dead_ff", 0),
-            e("boss_inis_field", 0x005E_EAB0, array(gen_param(), 5), GCMN, "`InisFieldGenerator`: Innis's field and its skill's glow."),
+            e("boss_inis_field", 0x005E_EAB0, array(gen_param(cx), 5), GCMN, "`InisFieldGenerator`: Innis's field and its skill's glow."),
             derived("boss_inis_field_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_inis_field", 0),
-            e("boss_inis_field_ff", 0x005E_EBD0, array(ff_param(), 4), GCMN, "`InisFieldForceField`."),
+            e("boss_inis_field_ff", 0x005E_EBD0, array(ff_param(cx), 4), GCMN, "`InisFieldForceField`."),
             derived("boss_inis_field_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_inis_field_ff", 0),
-            e("boss_tornado", 0x005E_EC50, array(gen_param(), 1), GCMN, "`TornadoGenerator`: Innis's escape."),
+            e("boss_tornado", 0x005E_EC50, array(gen_param(cx), 1), GCMN, "`TornadoGenerator`: Innis's escape."),
             derived("boss_tornado_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_tornado", 0),
-            e("boss_tornado_ff", 0x005E_EC90, array(ff_param(), 3), GCMN, "`TornadoForceField`."),
+            e("boss_tornado_ff", 0x005E_EC90, array(ff_param(cx), 3), GCMN, "`TornadoForceField`."),
             derived("boss_tornado_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_tornado_ff", 0),
-            e("boss_burst", 0x005E_ECF0, array(gen_param(), 5), GCMN, "`BurstGenerator`: Innis's fall and its images' bursts."),
+            e("boss_burst", 0x005E_ECF0, array(gen_param(cx), 5), GCMN, "`BurstGenerator`: Innis's fall and its images' bursts."),
             derived("boss_burst_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_burst", 0),
-            e("boss_burst_ff", 0x005E_EE10, array(ff_param(), 6), GCMN, "`BurstForceField`."),
+            e("boss_burst_ff", 0x005E_EE10, array(ff_param(cx), 6), GCMN, "`BurstForceField`."),
             derived("boss_burst_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_burst_ff", 0),
-            e("boss_missile_smoke", 0x005E_F060, array(gen_param(), 30), GCMN, "`MissileSmokeGenerator`: the missiles' trails."),
+            e("boss_missile_smoke", 0x005E_F060, array(gen_param(cx), 30), GCMN, "`MissileSmokeGenerator`: the missiles' trails."),
             derived("boss_missile_smoke_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_missile_smoke", 0),
-            e("boss_missile_smoke_ff", 0x005E_F6F0, array(ff_param(), 24), GCMN, "`MissileSmokeForceField`."),
+            e("boss_missile_smoke_ff", 0x005E_F6F0, array(ff_param(cx), 24), GCMN, "`MissileSmokeForceField`."),
             derived("boss_missile_smoke_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_missile_smoke_ff", 0),
-            e("boss_burst_smoke", 0x005E_F9F0, array(gen_param(), 14), GCMN, "`BurstSmokeGenerator`: the missiles' landings."),
+            e("boss_burst_smoke", 0x005E_F9F0, array(gen_param(cx), 14), GCMN, "`BurstSmokeGenerator`: the missiles' landings."),
             derived("boss_burst_smoke_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_burst_smoke", 0),
-            e("boss_burst_smoke_ff", 0x005E_FD00, array(ff_param(), 19), GCMN, "`BurstSmokeForceField`."),
+            e("boss_burst_smoke_ff", 0x005E_FD00, array(ff_param(cx), 19), GCMN, "`BurstSmokeForceField`."),
             derived("boss_burst_smoke_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_burst_smoke_ff", 0),
-            e("boss_kyvia", 0x005F_0DB0, array_by(gen_param(), kyvia_rows()), GCMN, "`KyviaGenerator`: Kyvia's beams, light and smoke (28 rows on Mutation, 30 from Outbreak: to `KyviaDmgGenerator`)."),
+            e("boss_kyvia", 0x005F_0DB0, array_by(gen_param(cx), kyvia_rows()), GCMN, "`KyviaGenerator`: Kyvia's beams, light and smoke (28 rows on Mutation, 30 from Outbreak: to `KyviaDmgGenerator`)."),
             derived("boss_kyvia_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_kyvia", 0),
-            e("boss_kyvia_ff", 0x005F_14E0, array(ff_param(), 29), GCMN, "`KyviaGeneratorForceField`."),
+            e("boss_kyvia_ff", 0x005F_14E0, array(ff_param(cx), 29), GCMN, "`KyviaGeneratorForceField`."),
             derived("boss_kyvia_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_kyvia_ff", 0),
-            e("boss_kyvia_dmg", 0x005F_13D0, array(gen_param(), 2), GCMN, "`KyviaDmgGenerator`: the body's hurt smoke."),
+            e("boss_kyvia_dmg", 0x005F_13D0, array(gen_param(cx), 2), GCMN, "`KyviaDmgGenerator`: the body's hurt smoke."),
             derived("boss_kyvia_dmg_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_kyvia_dmg", 0),
-            e("boss_kyvia_dmg_ff", 0x005F_1440, array(ff_param(), 5), GCMN, "`KyviaDmgGeneratorForceField`."),
+            e("boss_kyvia_dmg_ff", 0x005F_1440, array(ff_param(cx), 5), GCMN, "`KyviaDmgGeneratorForceField`."),
             derived("boss_kyvia_dmg_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_kyvia_dmg_ff", 0),
-            e("boss_core", 0x005F_0B30, array(gen_param(), 9), GCMN, "`CoreGenerator`: Kyvia's core, its auras and its death."),
+            e("boss_core", 0x005F_0B30, array(gen_param(cx), 9), GCMN, "`CoreGenerator`: Kyvia's core, its auras and its death."),
             derived("boss_core_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_core", 0),
-            e("boss_core_ff", 0x005F_0D30, array(ff_param(), 4), GCMN, "`CoreGeneratorForceField`."),
+            e("boss_core_ff", 0x005F_0D30, array(ff_param(cx), 4), GCMN, "`CoreGeneratorForceField`."),
             derived("boss_core_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_core_ff", 0),
-            e("boss_gomora", 0x005F_0620, array(gen_param(), 7), GCMN, "`GomoraGenerator`: a gomora's coming, attacks and death."),
+            e("boss_gomora", 0x005F_0620, array(gen_param(cx), 7), GCMN, "`GomoraGenerator`: a gomora's coming, attacks and death."),
             derived("boss_gomora_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_gomora", 0),
-            e("boss_gomora_ff", 0x005F_07B0, array(ff_param(), 11), GCMN, "`GomoraGeneratorForceField`."),
+            e("boss_gomora_ff", 0x005F_07B0, array(ff_param(cx), 11), GCMN, "`GomoraGeneratorForceField`."),
             derived("boss_gomora_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_gomora_ff", 0),
-            e("boss_gomora_aura", 0x005F_0910, array(gen_param(), 8), GCMN, "`GomoraAuraGenerator`: a gomora's aura by level, then its attack's by attribute."),
+            e("boss_gomora_aura", 0x005F_0910, array(gen_param(cx), 8), GCMN, "`GomoraAuraGenerator`: a gomora's aura by level, then its attack's by attribute."),
             derived("boss_gomora_aura_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_gomora_aura", 0),
-            e("boss_gomora_aura_ff", 0x005F_0AD0, array(ff_param(), 3), GCMN, "`GomoraAuraGeneratorForceField`."),
+            e("boss_gomora_aura_ff", 0x005F_0AD0, array(ff_param(cx), 3), GCMN, "`GomoraAuraGeneratorForceField`."),
             derived("boss_gomora_aura_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_gomora_aura_ff", 0),
-            e("boss_thunder", 0x005E_E9B0, array(gen_param(), 1), GCMN, "`g_thunderGenerator`: Magus's laser's thunder."),
+            e("boss_thunder", 0x005E_E9B0, array(gen_param(cx), 1), GCMN, "`g_thunderGenerator`: Magus's laser's thunder."),
             derived("boss_thunder_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_thunder", 0),
-            e("boss_thunder_ff", 0x005E_E9F0, array(ff_param(), 2), GCMN, "`g_thunderForceField`."),
+            e("boss_thunder_ff", 0x005E_E9F0, array(ff_param(cx), 2), GCMN, "`g_thunderForceField`."),
             derived("boss_thunder_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_thunder_ff", 0),
-            e("boss_energy_charge", 0x005F_0360, array(gen_param(), 5), GCMN, "`g_energyChargeGenerator`: the charge of Magus's leaves as they grow."),
+            e("boss_energy_charge", 0x005F_0360, array(gen_param(cx), 5), GCMN, "`g_energyChargeGenerator`: the charge of Magus's leaves as they grow."),
             derived("boss_energy_charge_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_energy_charge", 0),
-            e("boss_energy_charge_ff", 0x005F_0480, array(ff_param(), 8), GCMN, "`g_energyChargeForceField`."),
+            e("boss_energy_charge_ff", 0x005F_0480, array(ff_param(cx), 8), GCMN, "`g_energyChargeForceField`."),
             derived("boss_energy_charge_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_energy_charge_ff", 0),
-            e("boss_leaf_marker", 0x005F_1880, array(gen_param(), 1), GCMN, "`g_leafMarkerGen`: a leaf's marker."),
+            e("boss_leaf_marker", 0x005F_1880, array(gen_param(cx), 1), GCMN, "`g_leafMarkerGen`: a leaf's marker."),
             derived("boss_leaf_marker_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_leaf_marker", 0),
-            e("boss_leaf_marker_ff", 0x005F_18C0, array(ff_param(), 3), GCMN, "`g_leafMarkerFF`."),
+            e("boss_leaf_marker_ff", 0x005F_18C0, array(ff_param(cx), 3), GCMN, "`g_leafMarkerFF`."),
             derived("boss_leaf_marker_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_leaf_marker_ff", 0),
-            e("boss_leaf_dead", 0x005F_1920, array(gen_param(), 1), GCMN, "`g_leafDeadGen`: a dying leaf's smoke."),
+            e("boss_leaf_dead", 0x005F_1920, array(gen_param(cx), 1), GCMN, "`g_leafDeadGen`: a dying leaf's smoke."),
             derived("boss_leaf_dead_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_leaf_dead", 0),
-            e("boss_leaf_dead_ff", 0x005F_1960, array(ff_param(), 2), GCMN, "`g_leafDeadFF`."),
+            e("boss_leaf_dead_ff", 0x005F_1960, array(ff_param(cx), 2), GCMN, "`g_leafDeadFF`."),
             derived("boss_leaf_dead_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_leaf_dead_ff", 0),
-            e("boss_seed_shot_smoke", 0x005F_1A90, array(gen_param(), 1), GCMN, "`g_seedShotSmokeGen`: Corbenik's seeds thrown."),
+            e("boss_seed_shot_smoke", 0x005F_1A90, array(gen_param(cx), 1), GCMN, "`g_seedShotSmokeGen`: Corbenik's seeds thrown."),
             derived("boss_seed_shot_smoke_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_seed_shot_smoke", 0),
-            e("boss_seed_shot_smoke_ff", 0x005F_1AD0, array(ff_param(), 2), GCMN, "`g_seedShotSmokeFF`."),
+            e("boss_seed_shot_smoke_ff", 0x005F_1AD0, array(ff_param(cx), 2), GCMN, "`g_seedShotSmokeFF`."),
             derived("boss_seed_shot_smoke_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_seed_shot_smoke_ff", 0),
-            e("boss_trans_eff", 0x005F_19A0, array(gen_param(), 1), GCMN, "`g_transEffGen`: Tarvos's transfer."),
+            e("boss_trans_eff", 0x005F_19A0, array(gen_param(cx), 1), GCMN, "`g_transEffGen`: Tarvos's transfer."),
             derived("boss_trans_eff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_trans_eff", 0),
-            e("boss_trans_eff_ff", 0x005F_19E0, array(ff_param(), 1), GCMN, "`g_transEffFF`."),
+            e("boss_trans_eff_ff", 0x005F_19E0, array(ff_param(cx), 1), GCMN, "`g_transEffFF`."),
             derived("boss_trans_eff_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_trans_eff_ff", 0),
-            e("boss_phantom", 0x005F_1A00, array(gen_param(), 2), GCMN, "`g_phantomGen`: the phantom's lights, circling then thrown out."),
+            e("boss_phantom", 0x005F_1A00, array(gen_param(cx), 2), GCMN, "`g_phantomGen`: the phantom's lights, circling then thrown out."),
             derived("boss_phantom_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_phantom", 0),
-            e("boss_phantom_ff", 0x005F_1A70, array(ff_param(), 1), GCMN, "`g_phantomFF`."),
+            e("boss_phantom_ff", 0x005F_1A70, array(ff_param(cx), 1), GCMN, "`g_phantomFF`."),
             derived("boss_phantom_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_phantom_ff", 0),
-            e("boss_seed_shot", 0x005F_1A90, array(gen_param(), 1), GCMN, "`g_seedShotSmokeGen`: Corbenik's seeds thrown."),
+            e("boss_seed_shot", 0x005F_1A90, array(gen_param(cx), 1), GCMN, "`g_seedShotSmokeGen`: Corbenik's seeds thrown."),
             derived("boss_seed_shot_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_seed_shot", 0),
-            e("boss_seed_shot_ff", 0x005F_1AD0, array(ff_param(), 2), GCMN, "`g_seedShotSmokeFF`."),
+            e("boss_seed_shot_ff", 0x005F_1AD0, array(ff_param(cx), 2), GCMN, "`g_seedShotSmokeFF`."),
             derived("boss_seed_shot_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_seed_shot_ff", 0),
-            e("boss_root_drain", 0x005F_1B10, array(gen_param(), 3), GCMN, "`g_rootDrainGen`: the second form's root drain, in four turns."),
+            e("boss_root_drain", 0x005F_1B10, array(gen_param(cx), 3), GCMN, "`g_rootDrainGen`: the second form's root drain, in four turns."),
             derived("boss_root_drain_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_root_drain", 0),
-            e("boss_root_drain_ff", 0x005F_1BC0, array(ff_param(), 7), GCMN, "`g_rootDrainFF`."),
+            e("boss_root_drain_ff", 0x005F_1BC0, array(ff_param(cx), 7), GCMN, "`g_rootDrainFF`."),
             derived("boss_root_drain_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_root_drain_ff", 0),
-            e("boss_transform", 0x005F_1CA0, array(gen_param(), 1), GCMN, "`g_transformGen`: the barrier's transform."),
+            e("boss_transform", 0x005F_1CA0, array(gen_param(cx), 1), GCMN, "`g_transformGen`: the barrier's transform."),
             derived("boss_transform_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_transform", 0),
-            e("boss_transform_ff", 0x005F_1CE0, array(ff_param(), 1), GCMN, "`g_transformFF`."),
+            e("boss_transform_ff", 0x005F_1CE0, array(ff_param(cx), 1), GCMN, "`g_transformFF`."),
             derived("boss_transform_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_transform_ff", 0),
-            e("boss_generate_eye", 0x005F_1D00, array(gen_param(), 1), GCMN, "`g_generateEyeGen`: where the killer eyes are born."),
+            e("boss_generate_eye", 0x005F_1D00, array(gen_param(cx), 1), GCMN, "`g_generateEyeGen`: where the killer eyes are born."),
             derived("boss_generate_eye_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_generate_eye", 0),
-            e("boss_generate_eye_ff", 0x005F_1D40, array(ff_param(), 1), GCMN, "`g_generateEyeFF`."),
+            e("boss_generate_eye_ff", 0x005F_1D40, array(ff_param(cx), 1), GCMN, "`g_generateEyeFF`."),
             derived("boss_generate_eye_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_generate_eye_ff", 0),
-            derived("boss_tera_charge", array(gen_param(), 1), GCMN, "The tera laser's charge's own generator (QUA gcmn 0x00515490), from Mutation on right after `g_generateEyeFF`.").after("boss_generate_eye_ff", 0x20).absent(Vol::Inf, Value::List(Vec::new())),
-            derived("boss_tera_charge_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_tera_charge", 0).absent(Vol::Inf, Value::Int(0)),
-            derived("boss_tera_charge_ff", array(ff_param(), 1), GCMN, "Its force field (QUA 0x005154d0).").after("boss_generate_eye_ff", 0x60).absent(Vol::Inf, Value::List(Vec::new())),
-            derived("boss_tera_charge_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_tera_charge_ff", 0).absent(Vol::Inf, Value::Int(0)),
-            derived("boss_tera_fall", array(gen_param(), 1), GCMN, "The tera laser's beam's fall (QUA 0x005154f0), following the beam.").after("boss_generate_eye_ff", 0x80).absent(Vol::Inf, Value::List(Vec::new())),
-            derived("boss_tera_fall_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_tera_fall", 0).absent(Vol::Inf, Value::Int(0)),
-            derived("boss_tera_fall_ff", array(ff_param(), 1), GCMN, "Its force field (QUA 0x00515530).").after("boss_generate_eye_ff", 0xc0).absent(Vol::Inf, Value::List(Vec::new())),
-            derived("boss_tera_fall_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_tera_fall_ff", 0).absent(Vol::Inf, Value::Int(0)),
+            derived("boss_tera_charge", array(gen_param(cx), 1), GCMN, "The tera laser's charge's own generator (QUA gcmn 0x00515490), from Mutation on right after `g_generateEyeFF`.").after("boss_generate_eye_ff", 0x20).absent(Volume::Inf, Value::List(Vec::new())),
+            derived("boss_tera_charge_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_tera_charge", 0).absent(Volume::Inf, Value::Int(0)),
+            derived("boss_tera_charge_ff", array(ff_param(cx), 1), GCMN, "Its force field (QUA 0x005154d0).").after("boss_generate_eye_ff", 0x60).absent(Volume::Inf, Value::List(Vec::new())),
+            derived("boss_tera_charge_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_tera_charge_ff", 0).absent(Volume::Inf, Value::Int(0)),
+            derived("boss_tera_fall", array(gen_param(cx), 1), GCMN, "The tera laser's beam's fall (QUA 0x005154f0), following the beam.").after("boss_generate_eye_ff", 0x80).absent(Volume::Inf, Value::List(Vec::new())),
+            derived("boss_tera_fall_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_tera_fall", 0).absent(Volume::Inf, Value::Int(0)),
+            derived("boss_tera_fall_ff", array(ff_param(cx), 1), GCMN, "Its force field (QUA 0x00515530).").after("boss_generate_eye_ff", 0xc0).absent(Volume::Inf, Value::List(Vec::new())),
+            derived("boss_tera_fall_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_tera_fall_ff", 0).absent(Volume::Inf, Value::Int(0)),
         ],
     )
 }
@@ -3873,8 +3896,9 @@ fn effect() -> Group {
 /// them: `ccNaviGetLandmarkPos` reads one past the last (the next town's
 /// first).
 fn navi_landmarks(c: &Ctx) -> Read {
+    let cx = c.cx;
     let (marks, towns) = (find(c, 0x0061_9408, None)?, find(c, 0x0061_9420, None)?);
-    let row = ty("ccLandmark", vec![]);
+    let row = ty(cx, "ccLandmark", vec![]);
     let mut out = Vec::new();
     for town in 0..5 {
         let num = c.p.read(marks + 2 * town, 2).map(|b| b.read_le::<i16>(0))?;
@@ -3934,11 +3958,12 @@ fn names_until_null() -> Layout {
 
 /// The sign PCs' weapons: one for each `npcTbl` row from 180.
 fn sign_weapon_names(c: &Ctx) -> Read {
+    let cx = c.cx;
     let a = crate::rtownpc::addrs(c)?.sign.ok_or("no sign PCs' weapons")?;
-    let g = groups()?;
+    let g = cx.groups()?;
     let battle = g.iter().find(|x| x.name == "battle").ok_or("no battle group")?;
     let k = battle.entries.iter().position(|e| e.name == "npcs").ok_or("no npcs")?;
-    let rows = extract(battle, c.volume)?[k].list().len();
+    let rows = cx.extract(battle, c.volume)?[k].list().len();
     array(opt(cstr()), rows.saturating_sub(180)).read(c, a)
 }
 
@@ -3966,8 +3991,9 @@ fn walk_extra_rows(c: &Ctx) -> Read {
 /// the volume's symbol there holds), none for a null.
 fn map_icons(inf: u32) -> CustomFn {
     Rc::new(move |c| {
+        let cx = c.cx;
         let t = find(c, inf, GCMN)?;
-        let row = ty("FIELDMAPICON", vec![]);
+        let row = ty(cx, "FIELDMAPICON", vec![]);
         let mut out = Vec::new();
         for k in 0..11 {
             let a = c.p.u32(t + 4 * k)?;
@@ -3983,7 +4009,7 @@ fn map_icons(inf: u32) -> CustomFn {
     })
 }
 
-fn world() -> Group {
+fn world(cx: &Gen) -> Group {
     group(
         "world",
         "World",
@@ -4015,7 +4041,7 @@ fn world() -> Group {
             e(
                 "navi_landmarks",
                 0x0061_9420,
-                custom(Rc::new(navi_landmarks), array(array(ty("ccLandmark", vec![]), 0), 0)),
+                custom(Rc::new(navi_landmarks), array(array(ty(cx, "ccLandmark", vec![]), 0), 0)),
                 GCMN,
                 "`naviMapTownTable`: each town's landmarks, one past its last as `ccNaviGetLandmarkPos` reads (the next town's first).",
             ),
@@ -4060,14 +4086,14 @@ fn world() -> Group {
                 GCMN,
                 "From Mutation on, the sign PCs' weapons: `npcTbl` rows 180 on (MUT gcmn 0x0061c280).",
             )
-            .absent(Vol::Inf, Value::List(Vec::new())),
+            .absent(Volume::Inf, Value::List(Vec::new())),
             derived(
                 "search_marks",
                 custom(Rc::new(search_marks), array(opt(array(fixed(I8, 4), 0)), 0)),
                 GCMN,
                 "From Mutation on, the SEARCH PCs' `markPos` by row - 159 and stage (`eventStatus[row - 117]`): a start landmark, the first target, then, from stage 5, the dummy (MUT gcmn 0x0061c890).",
             )
-            .absent(Vol::Inf, Value::List(Vec::new())),
+            .absent(Volume::Inf, Value::List(Vec::new())),
             derived(
                 "search_dummies",
                 custom(
@@ -4080,14 +4106,14 @@ fn world() -> Group {
                 GCMN,
                 "From Mutation on, the dummies a SEARCH PC stands at from stage 5, by its `markPos[0]` (MUT gcmn 0x0061c8c0).",
             )
-            .absent(Vol::Inf, Value::List(Vec::new())),
+            .absent(Volume::Inf, Value::List(Vec::new())),
             derived(
                 "walk_extra_rows",
                 custom(Rc::new(walk_extra_rows), array(I32, 0)),
                 MAIN,
                 "From Mutation on, the rows `ccRegisterRandomNpc` draws past the fifty walking PCs, from index 50 (MUT main 0x0032ef10).",
             )
-            .absent(Vol::Inf, Value::List(Vec::new())),
+            .absent(Volume::Inf, Value::List(Vec::new())),
             derived(
                 "rtpc_anms",
                 custom(Rc::new(rtpc_anms), array(array(opt(cstr()), 0), 0)),
@@ -4148,36 +4174,36 @@ fn world() -> Group {
                 "town_icons",
                 custom(
                     named_blocks("ICONPOS", "ICONPOS", 0x24),
-                    array(named_block("TownIcons", "ICONPOS", "A town map's signs (`RT0nICONPOS`) by name."), 0),
+                    array(named_block(cx, "TownIcons", "ICONPOS", "A town map's signs (`RT0nICONPOS`) by name."), 0),
                 ),
                 GCMN,
                 "`RT01ICONPOS` ..: each town map's signs.",
             ),
             derived(
                 "key_icons",
-                custom(map_icons(0x0065_8680), array(opt(array(ty("FIELDMAPICON", vec![]), 0)), 0)),
+                custom(map_icons(0x0065_8680), array(opt(array(ty(cx, "FIELDMAPICON", vec![]), 0)), 0)),
                 GCMN,
                 "`KeyIconTBL`: by field type, the key objects' icons on the field map.",
             ),
             derived(
                 "sub_icons",
-                custom(map_icons(0x0065_86B0), array(opt(array(ty("FIELDMAPICON", vec![]), 0)), 0)),
+                custom(map_icons(0x0065_86B0), array(opt(array(ty(cx, "FIELDMAPICON", vec![]), 0)), 0)),
                 GCMN,
                 "`SubIconTBL`.",
             ),
             derived(
                 "base_icons",
-                custom(map_icons(0x0065_86E0), array(opt(array(ty("FIELDMAPICON", vec![]), 0)), 0)),
+                custom(map_icons(0x0065_86E0), array(opt(array(ty(cx, "FIELDMAPICON", vec![]), 0)), 0)),
                 GCMN,
                 "`BaseIconTBL`.",
             ),
             derived(
                 "tree_icons",
-                custom(map_icons(0x0065_8710), array(opt(array(ty("FIELDMAPICON", vec![]), 0)), 0)),
+                custom(map_icons(0x0065_8710), array(opt(array(ty(cx, "FIELDMAPICON", vec![]), 0)), 0)),
                 GCMN,
                 "`TreeIconTBL`.",
             ),
-            e("fp_dungeon", 0x0065_84B0, ty("FIELDMAPICON", vec![]), GCMN, "`FP_DUNGEON`: the dungeon's icon."),
+            e("fp_dungeon", 0x0065_84B0, ty(cx, "FIELDMAPICON", vec![]), GCMN, "`FP_DUNGEON`: the dungeon's icon."),
             e(
                 "field_minimap",
                 0x0065_71F0,
@@ -4197,17 +4223,17 @@ fn world() -> Group {
 }
 
 /// A `VOICE_DATA` table of an event: its rows by message.
-fn voice_rows() -> Layout {
-    array(opt(array(ty("VOICE_DATA", vec![]), 0)), 0)
+fn voice_rows(cx: &Gen) -> Layout {
+    array(opt(array(ty(cx, "VOICE_DATA", vec![]), 0)), 0)
 }
 
 /// One of `ccEvVoiceRequest`'s tables: its file (`voiceFile`), the
 /// Japanese rows and, where the code asks `saveData.voice`, the English.
-fn voice_branch() -> Layout {
+fn voice_branch(cx: &Gen) -> Layout {
     strukt(
         "VoiceBranch",
         0,
-        vec![("file", 0, I32), ("jp", 4, voice_rows()), ("en", 8, opt(voice_rows()))],
+        vec![("file", 0, I32), ("jp", 4, voice_rows(cx)), ("en", 8, opt(voice_rows(cx)))],
         "A table `ccEvVoiceRequest` picks: its `voiceFile`, then per event (from its first) the rows by message; `en` where the code takes another table when `saveData.voice` is set.",
     )
 }
@@ -4220,6 +4246,7 @@ fn voice_branch() -> Layout {
 /// table less 4 times the first event, and a table runs to the next (at most
 /// 50 events).
 fn event_voices(c: &Ctx) -> Read {
+    let cx = c.cx;
     use std::collections::{BTreeSet, HashMap};
     let f = find(c, 0x0017_E810, MAIN)?;
     let size = match c.p.symbol_at(f, 0) {
@@ -4280,7 +4307,7 @@ fn event_voices(c: &Ctx) -> Read {
         entries.insert(t, e);
     }
     let edges: BTreeSet<u32> = arrays.iter().chain(&starts).copied().collect();
-    let row = ty("VOICE_DATA", vec![]);
+    let row = ty(cx, "VOICE_DATA", vec![]);
     let read = |t: u32| -> Read {
         let mut out = Vec::new();
         for &a in &entries[&t] {
@@ -4354,6 +4381,7 @@ fn file_names(inf: u32) -> CustomFn {
 /// to (the next `$gp` word), and the record its `ccMessage::Open` shows
 /// (built into `$a1`). None where the code has no such test (Infection).
 fn gate_refusal(c: &Ctx) -> Read {
+    let cx = c.cx;
     use std::collections::HashMap;
     let f = find(c, 0x0055_DF10, GCMN)?;
     let w = body(c, f)?;
@@ -4396,7 +4424,7 @@ fn gate_refusal(c: &Ctx) -> Read {
         }
     }
     let record = record.ok_or("the refusal's record is not built into $a1")?;
-    Ok(Value::List(vec![Value::Int(status), Value::List(areas), ev_msg().read(c, record)?]))
+    Ok(Value::List(vec![Value::Int(status), Value::List(areas), ev_msg(cx).read(c, record)?]))
 }
 
 /// The Grunty Flute's list help ("Please select the Grunty you would like
@@ -4454,6 +4482,7 @@ fn body(c: &Ctx, f: u32) -> Result<Vec<u32>, String> {
 /// is kept: the skill words' tables close with one, which `skillVoicePlay`
 /// sends like any other.
 fn voice_table(c: &Ctx, a: u32, bound: Option<u32>, end: bool) -> Read {
+    let cx = c.cx;
     let syms = &c.p.symbols;
     let next = syms.get(syms.partition_point(|s| s.value <= a)).map(|s| s.value);
     let bound = match (bound, next) {
@@ -4461,7 +4490,7 @@ fn voice_table(c: &Ctx, a: u32, bound: Option<u32>, end: bool) -> Read {
         (x, y) => x.or(y),
     };
     let n = bound.map_or(256, |b| (b.saturating_sub(a) / 8).min(256));
-    let row = ty("VOICE_DATA", vec![]);
+    let row = ty(cx, "VOICE_DATA", vec![]);
     let mut rows = Vec::new();
     for i in 0..n {
         let (ofs, siz) = (c.p.u32(a + 8 * i)? as i32, c.p.u32(a + 8 * i + 4)? as i32);
@@ -4670,7 +4699,7 @@ type SkillSide = Option<(Value, u32)>;
 /// Mutation on), Japanese (`spcVoiceData`, `voiceData`) and English
 /// (`spcVoiceDataE`, `voiceDataE`).
 fn skill_voice_tables(c: &Ctx) -> Result<Vec<[SkillSide; 2]>, String> {
-    let chars = if c.volume == Vol::Inf { 18 } else { 21 };
+    let chars = if c.volume == Volume::Inf { 18 } else { 21 };
     let found = |(f, r): (u32, u32)| -> Result<(u32, u32), String> { Ok((find(c, f, MAIN)?, find(c, r, MAIN)?)) };
     let sides = [found((0x0030_7230, 0x0030_71E0))?, found((0x0030_72D0, 0x0030_7280))?];
     let side = |k: u32, (files, rows): (u32, u32)| -> Result<SkillSide, String> {
@@ -4737,8 +4766,9 @@ fn skill_voices(c: &Ctx) -> Read {
 /// arrays, the strings it points into), stretch after stretch. A row
 /// outside a character's table plays what lies there, as the game does.
 fn skill_memory(c: &Ctx) -> Read {
+    let cx = c.cx;
     let spans = skill_memory_spans(&skill_voice_tables(c)?);
-    let row = ty("VOICE_DATA", vec![]);
+    let row = ty(cx, "VOICE_DATA", vec![]);
     let rows =
         (spans.iter().flat_map(|&(s, e)| (s..e).step_by(8))).map(|a| row.read(c, a)).collect::<Result<Vec<_>, _>>()?;
     Ok(Value::List(rows))
@@ -4753,20 +4783,20 @@ fn skill_words() -> Layout {
     )
 }
 
-fn voice_table_layout() -> Layout {
+fn voice_table_layout(cx: &Gen) -> Layout {
     strukt(
         "VoiceTable",
         0,
         vec![
             ("file", 0, I32),
-            ("jp", 4, array(ty("VOICE_DATA", vec![]), 0)),
-            ("en", 8, array(ty("VOICE_DATA", vec![]), 0)),
+            ("jp", 4, array(ty(cx, "VOICE_DATA", vec![]), 0)),
+            ("en", 8, array(ty(cx, "VOICE_DATA", vec![]), 0)),
         ],
         "A field voice table: the file it sets (`voiceFile`), its rows by message, and the English rows (`saveData.voice`).",
     )
 }
 
-fn voice() -> Group {
+fn voice(cx: &Gen) -> Group {
     group(
         "voice",
         "Voice",
@@ -4793,9 +4823,9 @@ fn voice() -> Group {
                             "VoiceSection",
                             0,
                             vec![
-                                ("main", 0, opt(voice_branch())),
-                                ("side", 4, opt(voice_branch())),
-                                ("parody", 8, opt(voice_branch())),
+                                ("main", 0, opt(voice_branch(cx))),
+                                ("side", 4, opt(voice_branch(cx))),
+                                ("parody", 8, opt(voice_branch(cx))),
                             ],
                             "A hundred of events in `ccEvVoiceRequest`: the main events' table, the side events', Parody Mode's for the main events.",
                         ),
@@ -4815,7 +4845,7 @@ fn voice() -> Group {
                             0,
                             vec![
                                 ("group", 0, I32),
-                                ("table", 4, voice_table_layout()),
+                                ("table", 4, voice_table_layout(cx)),
                                 (
                                     "alt",
                                     8,
@@ -4828,7 +4858,7 @@ fn voice() -> Group {
                                             ("talk", 8, I32),
                                             ("add", 12, I32),
                                             ("file", 16, I32),
-                                            ("rows", 20, array(ty("VOICE_DATA", vec![]), 0)),
+                                            ("rows", 20, array(ty(cx, "VOICE_DATA", vec![]), 0)),
                                         ],
                                         "English messages `first..end` another file plays while `talkNum[talk]` is set: row `msg + add` of `rows` from file `file` (Mutation's `MIAE.BIN`).",
                                     )),
@@ -4844,7 +4874,7 @@ fn voice() -> Group {
             ),
             derived(
                 "food",
-                custom(Rc::new(|c| field_voices(c, true)), voice_table_layout()),
+                custom(Rc::new(|c| field_voices(c, true)), voice_table_layout(cx)),
                 GCMN,
                 "`ccVoicePgFood`'s table: a Grunty food calling out.",
             ),
@@ -4867,7 +4897,7 @@ fn voice() -> Group {
             ),
             derived(
                 "skill_memory",
-                custom(Rc::new(skill_memory), array(ty("VOICE_DATA", vec![]), 0)),
+                custom(Rc::new(skill_memory), array(ty(cx, "VOICE_DATA", vec![]), 0)),
                 GCMN,
                 "The memory `skillVoicePlay` reads its rows from: every table and the rows within reach of them (ids 0-303), as `VOICE_DATA`.",
             ),
@@ -5068,13 +5098,13 @@ fn cover_stream(c: &Ctx) -> Read {
         .ok_or_else(|| "ccThBook adds nothing to its argument".into())
 }
 
-fn book() -> Group {
+fn book(cx: &Gen) -> Group {
     let mut v = vec![
         e("ofs", 0x005D_3530, array(I32, 24), GCMN, "`BookOfs`: each book's window (y, width, height in cells)."),
         e(
             "item_list",
             0x005D_2F40,
-            array(ty("BOOKITEMDATA", vec![]), 189),
+            array(ty(cx, "BOOKITEMDATA", vec![]), 189),
             GCMN,
             "`bookItemList`: the rewards in the order given (`saveData.hyItem`): 1 a BGM, 2 a wallpaper, 4 a movie.",
         ),
@@ -5082,7 +5112,7 @@ fn book() -> Group {
         e(
             "count_stop",
             0x005D_2988,
-            array_by(opt(cstr()), Rc::new(|c| Ok(if matches!(c.volume, Vol::Out | Vol::Qua) { 4 } else { 3 }))),
+            array_by(opt(cstr()), Rc::new(|c| Ok(if matches!(c.volume, Volume::Out | Volume::Qua) { 4 } else { 3 }))),
             GCMN,
             "`countStopMsg`: by `volumeNum` - 1; three, four from Outbreak on (\"in Vol. 4.\").",
         ),
@@ -5112,19 +5142,20 @@ fn book() -> Group {
             GCMN,
             "Book IV's skill for enemies 203-206, from Mutation on (none on Infection).",
         )
-        .absent(Vol::Inf, Value::Bytes(Vec::new())),
+        .absent(Volume::Inf, Value::Bytes(Vec::new())),
     );
     for &(name, inf, doc) in BOOK_MSGS {
         v.push(e(name, inf, book_msg(), GCMN, doc));
     }
     for &(name, inf, doc) in BOOK_ITEMS {
         let end: Until = Rc::new(|r| r.list()[0].int() == -1);
-        v.push(e(name, inf, array_until(ty("BOOKITEM", vec![]), end), GCMN, doc));
+        v.push(e(name, inf, array_until(ty(cx, "BOOKITEM", vec![]), end), GCMN, doc));
     }
     // Three volumes' caps, four from Outbreak on (its tables add a row
     // for Quarantine).
     for &(name, inf, doc, n) in BOOK_LIMITS {
-        let rows = Rc::new(move |c: &Ctx| Ok(if matches!(c.volume, Vol::Out | Vol::Qua) { n / 3 * 4 } else { n }));
+        let rows =
+            Rc::new(move |c: &Ctx| Ok(if matches!(c.volume, Volume::Out | Volume::Qua) { n / 3 * 4 } else { n }));
         v.push(e(name, inf, array_by(I32, rows), GCMN, doc));
     }
     group("book", "Book", "The Ryu Books (`BOOK`, gcmn book.cpp): the windows, the rewards and their texts.", v)
@@ -5219,7 +5250,7 @@ const CHAT_CHAIN: [(u32, usize); 74] = [
 fn chained(name: &'static str, inf: u32) -> Entry {
     let k = CHAT_CHAIN.iter().find(|&&(a, _)| a == inf).map_or(1, |&(_, k)| k);
     let f: CustomFn = Rc::new(move |c| {
-        let per: usize = if c.volume == Vol::Qua { 22 } else { 19 };
+        let per: usize = if c.volume == Volume::Qua { 22 } else { 19 };
         let before: usize =
             CHAT_CHAIN.iter().take_while(|&&(a, _)| a != inf).map(|&(_, k)| (4 * per * k).div_ceil(16) * 16).sum();
         let at = find(c, CHAT_CHAIN[0].0, None)? + before as u32;
@@ -5339,7 +5370,7 @@ fn party_chat() -> Group {
     )
 }
 
-fn talk() -> Group {
+fn talk(cx: &Gen) -> Group {
     group(
         "talk",
         "Talk",
@@ -5347,7 +5378,7 @@ fn talk() -> Group {
         vec![
             derived(
                 "records",
-                custom(Rc::new(talk::records), array(msg_records(), 0)),
+                custom(Rc::new(talk::records), array(msg_records(cx), 0)),
                 GCMN,
                 "The record arrays, by address.",
             ),
@@ -5361,44 +5392,41 @@ fn talk() -> Group {
     )
 }
 
-thread_local! {
-    static GROUPS: RefCell<Option<Rc<Vec<Group>>>> = const { RefCell::new(None) };
-}
-
-/// Every group, in the order the tables module lists them; built once.
-pub fn groups() -> Result<Rc<Vec<Group>>, String> {
-    if let Some(g) = GROUPS.with(|g| g.borrow().clone()) {
-        return Ok(g);
+impl Gen {
+    /// Every group, in the order the tables module lists them; built once a
+    /// run.
+    pub fn groups(&self) -> Result<Rc<Vec<Group>>, String> {
+        self.groups.try_get((), || {
+            // The layouts of Infection's types come from its DWARF.
+            self.dwarf()?;
+            let cx = self;
+            Ok(Rc::new(vec![
+                title(),
+                fonts(),
+                loaddisp(),
+                newgame(cx),
+                dtmenu(),
+                desktop(cx),
+                mail(cx),
+                kanji(),
+                staffroll(cx),
+                stfroll(cx),
+                nameentry(),
+                toppage(cx),
+                game(),
+                fieldui(cx),
+                battle(cx),
+                combat(cx),
+                stream(cx),
+                effect(cx),
+                world(cx),
+                party_chat(),
+                talk(cx),
+                voice(cx),
+                book(cx),
+                race(),
+                registry(),
+            ]))
+        })
     }
-    // The layouts of Infection's types come from its DWARF.
-    dtype::dwarf()?;
-    let g = Rc::new(vec![
-        title(),
-        fonts(),
-        loaddisp(),
-        newgame(),
-        dtmenu(),
-        desktop(),
-        mail(),
-        kanji(),
-        staffroll(),
-        stfroll(),
-        nameentry(),
-        toppage(),
-        game(),
-        fieldui(),
-        battle(),
-        combat(),
-        stream(),
-        effect(),
-        world(),
-        party_chat(),
-        talk(),
-        voice(),
-        book(),
-        race(),
-        registry(),
-    ]);
-    GROUPS.with(|x| *x.borrow_mut() = Some(g.clone()));
-    Ok(g)
 }

@@ -5,10 +5,11 @@
 //! live in the build (`PINEY/TABLES/<group>.bin`) and, for the tools and
 //! the checks, in `work/data/<volume>/TABLES/`.
 
-use crate::layout::{FUNCS, Layout, Value, func_variant};
+use crate::context::Gen;
+use crate::layout::{Layout, Value, func_variant};
 use crate::manifest::Group;
 use crate::text;
-use crate::volume::Vol;
+use crate::volume::Volume;
 
 /// The groups whose values are data in the build, not Rust in the repository.
 pub const IN_BUILD: &[&str] = &[
@@ -46,25 +47,25 @@ fn count(out: &mut Vec<u8>, n: usize) {
     out.extend_from_slice(&(n as u32).to_le_bytes());
 }
 
-fn string(out: &mut Vec<u8>, raw: &[u8]) -> Result<(), String> {
+fn string(cx: &Gen, out: &mut Vec<u8>, raw: &[u8]) -> Result<(), String> {
     // As `emit` would: checked to round-trip, its characters counted.
-    text::literal(raw)?;
+    text::literal(cx, raw)?;
     let s = text::decode(raw)?;
     count(out, s.len());
     out.extend_from_slice(s.as_bytes());
     Ok(())
 }
 
-fn strings(out: &mut Vec<u8>, v: &Value) -> Result<(), String> {
+fn strings(cx: &Gen, out: &mut Vec<u8>, v: &Value) -> Result<(), String> {
     count(out, v.list().len());
     for x in v.list() {
-        string(out, x.bytes())?;
+        string(cx, out, x.bytes())?;
     }
     Ok(())
 }
 
 /// `value` (of `l`) as `Load` reads the type `l.rust()` names.
-pub fn write(l: &Layout, value: &Value, out: &mut Vec<u8>) -> Result<(), String> {
+pub fn write(cx: &Gen, l: &Layout, value: &Value, out: &mut Vec<u8>) -> Result<(), String> {
     match l {
         Layout::Num(n) | Layout::Bits { num: n, .. } => {
             let bytes = value.int().to_le_bytes();
@@ -76,7 +77,7 @@ pub fn write(l: &Layout, value: &Value, out: &mut Vec<u8>) -> Result<(), String>
             v => {
                 let name = String::from_utf8_lossy(v.bytes()).into_owned();
                 let variant = func_variant(&name);
-                FUNCS.with(|f| f.borrow_mut().entry(e).or_default().insert(variant.clone(), name));
+                cx.funcs.borrow_mut().entry(e).or_default().insert(variant.clone(), name);
                 out.push(1);
                 count(out, variant.len());
                 out.extend_from_slice(variant.as_bytes());
@@ -87,11 +88,13 @@ pub fn write(l: &Layout, value: &Value, out: &mut Vec<u8>) -> Result<(), String>
                 count(out, value.list().len());
             }
             for v in value.list() {
-                write(inner, v, out)?;
+                write(cx, inner, v, out)?;
             }
         }
-        Layout::CStr | Layout::FixedText(_) => string(out, value.bytes())?,
-        Layout::TextRows { .. } | Layout::Slots(_) | Layout::Lines(_) | Layout::LinesCounted(_) => strings(out, value)?,
+        Layout::CStr | Layout::FixedText(_) => string(cx, out, value.bytes())?,
+        Layout::TextRows { .. } | Layout::Slots(_) | Layout::Lines(_) | Layout::LinesCounted(_) => {
+            strings(cx, out, value)?
+        }
         Layout::Bytes { .. } => {
             count(out, value.bytes().len());
             out.extend_from_slice(value.bytes());
@@ -109,38 +112,38 @@ pub fn write(l: &Layout, value: &Value, out: &mut Vec<u8>) -> Result<(), String>
                 out.push(1);
                 count(out, v.list().len());
                 for x in v.list() {
-                    write(inner, x, out)?;
+                    write(cx, inner, x, out)?;
                 }
             }
         },
         Layout::Addr => out.extend_from_slice(&(value.int() as u32).to_le_bytes()),
-        Layout::Ptr(inner) => write(inner, value, out)?,
+        Layout::Ptr(inner) => write(cx, inner, value, out)?,
         Layout::Opt(inner) => match value {
             Value::None => out.push(0),
             v => {
                 out.push(1);
-                write(inner, v, out)?;
+                write(cx, inner, v, out)?;
             }
         },
         Layout::Array { inner, .. } => {
             count(out, value.list().len());
             for v in value.list() {
-                write(inner, v, out)?;
+                write(cx, inner, v, out)?;
             }
         }
         Layout::Struct(s) => {
             let kept = s.fields.iter().filter(|f| !matches!(f.2, Layout::Omit));
             for ((_, _, l), v) in kept.zip(value.list()) {
-                write(l, v, out)?;
+                write(cx, l, v, out)?;
             }
         }
         Layout::Keyed { inner, .. } => {
             count(out, value.list().len());
             for v in value.list() {
-                write(inner, v, out)?;
+                write(cx, inner, v, out)?;
             }
         }
-        Layout::Custom { layout, .. } => write(layout, value, out)?,
+        Layout::Custom { layout, .. } => write(cx, layout, value, out)?,
         Layout::MessageLines => {
             count(out, value.list().len());
             for v in value.list() {
@@ -148,7 +151,7 @@ pub fn write(l: &Layout, value: &Value, out: &mut Vec<u8>) -> Result<(), String>
                     Value::None => out.push(0),
                     v => {
                         out.push(1);
-                        strings(out, v)?;
+                        strings(cx, out, v)?;
                     }
                 }
             }
@@ -172,11 +175,11 @@ pub fn write(l: &Layout, value: &Value, out: &mut Vec<u8>) -> Result<(), String>
 
 /// Every entry of `g` for volume `v`, in the manifest's order: the file a
 /// built group's `Load` reads.
-pub fn group_bytes(g: &Group, v: Vol) -> Result<Vec<u8>, String> {
-    let values = crate::locate::extract(g, v)?;
+pub fn group_bytes(cx: &Gen, g: &Group, v: Volume) -> Result<Vec<u8>, String> {
+    let values = cx.extract(g, v)?;
     let mut out = Vec::new();
     for (e, value) in g.entries.iter().zip(values.iter()) {
-        write(&e.layout, value, &mut out).map_err(|m| format!("{}.{} ({}): {m}", g.name, e.name, v.tag()))?;
+        write(cx, &e.layout, value, &mut out).map_err(|m| format!("{}.{} ({}): {m}", g.name, e.name, v.tag()))?;
     }
     Ok(out)
 }

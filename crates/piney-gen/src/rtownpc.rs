@@ -5,11 +5,9 @@
 //! past the fifty walking PCs (main). Each function's tables are its
 //! `lui`/`addiu` pairs, as `crate::race` reads them.
 
-use std::cell::RefCell;
-use std::collections::HashMap;
 
 use crate::race::{body, code, named, pair, start_of, tables};
-use crate::volume::{Ctx, Vol};
+use crate::volume::Ctx;
 
 /// Where the walking PCs' moved and new tables are (MUT addresses in the
 /// docs).
@@ -26,10 +24,6 @@ pub struct PcAddrs {
     /// `ccRegisterRandomNpc` (MUT main 0x001ccdf0): its rows table, read
     /// from index 50, and the count it draws from (56).
     pub extra: Option<(u32, u32)>,
-}
-
-thread_local! {
-    static FOUND: RefCell<HashMap<Vol, Result<PcAddrs, String>>> = RefCell::new(HashMap::new());
 }
 
 /// `addiu $v0, $v0, -159`, `-180` and `addiu $v0, $a0, -159`: the row
@@ -95,10 +89,5 @@ fn find(c: &Ctx) -> Result<PcAddrs, String> {
 
 /// The volume's walking PCs' table addresses.
 pub fn addrs(c: &Ctx) -> Result<PcAddrs, String> {
-    if let Some(r) = FOUND.with(|m| m.borrow().get(&c.volume).cloned()) {
-        return r;
-    }
-    let r = find(c);
-    FOUND.with(|m| m.borrow_mut().insert(c.volume, r.clone()));
-    r
+    c.cx.pc_addrs.get(c.volume, || find(c))
 }

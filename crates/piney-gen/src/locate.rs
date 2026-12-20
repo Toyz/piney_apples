@@ -4,15 +4,15 @@
 //! neighbours went, each that reads as the layout scored by how much of it
 //! is like Infection's.
 
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
 use piney_data::le::Le;
 
+use crate::context::Gen;
 use crate::layout::Value;
 use crate::manifest::{Entry, Group};
-use crate::volume::{Ctx, Vol, ctx};
+use crate::volume::{Ctx, Volume};
 
 /// The carry's section of an overlay: 0 main, then the PRG ids.
 pub fn section(overlay: Option<&str>) -> u32 {
@@ -26,33 +26,22 @@ pub fn section(overlay: Option<&str>) -> u32 {
     }
 }
 
-type Values = Rc<Vec<Value>>;
-type Rows = Rc<Vec<(u32, u32, u32, u32)>>;
+pub(crate) type Values = Rc<Vec<Value>>;
+pub(crate) type Rows = Rc<Vec<(u32, u32, u32, u32)>>;
 /// A code range: its start, its words and their opcode keys.
-type Code = Rc<(u32, Vec<u32>, Vec<u16>)>;
+pub(crate) type Code = Rc<(u32, Vec<u32>, Vec<u16>)>;
 
-thread_local! {
-    static CARRY: RefCell<HashMap<Vol, Rows>> = RefCell::new(HashMap::new());
-    static CODE: RefCell<HashMap<(Vol, Option<&'static str>), Code>> = RefCell::new(HashMap::new());
-    static EXTRACTED: RefCell<HashMap<(String, Vol), Values>> = RefCell::new(HashMap::new());
-}
-
-fn rows(v: Vol) -> Result<Rows, String> {
-    if let Some(r) = CARRY.with(|c| c.borrow().get(&v).cloned()) {
-        return Ok(r);
-    }
-    let r = Rc::new(crate::carry::cached(v)?);
-    CARRY.with(|c| c.borrow_mut().insert(v, r.clone()));
-    Ok(r)
+fn rows(cx: &Gen, v: Volume) -> Result<Rows, String> {
+    cx.carry_rows.try_get(v, || crate::carry::cached(cx, v).map(Rc::new))
 }
 
 /// Infection's `inf` in the volume by the carry: a global holding it, or a
 /// stretch between two rows laid out alike.
-pub fn carried(v: Vol, sec: u32, inf: u32) -> Result<Option<u32>, String> {
-    if v == Vol::Inf {
+pub fn carried(cx: &Gen, v: Volume, sec: u32, inf: u32) -> Result<Option<u32>, String> {
+    if v == Volume::Inf {
         return Ok(Some(inf));
     }
-    let rows = rows(v)?;
+    let rows = rows(cx, v)?;
     let key = (sec, inf, u32::MAX, u32::MAX);
     let i = rows.partition_point(|r| *r <= key);
     for r in rows[i.saturating_sub(8)..i].iter().rev() {
@@ -70,37 +59,38 @@ pub fn carried(v: Vol, sec: u32, inf: u32) -> Result<Option<u32>, String> {
 }
 
 /// [`carried`] in the overlay's section, or main's for a low address.
-fn carry_of(v: Vol, overlay: Option<&str>, inf: u32) -> Result<Option<u32>, String> {
+fn carry_of(cx: &Gen, v: Volume, overlay: Option<&str>, inf: u32) -> Result<Option<u32>, String> {
     let sec = if inf >= 0x0040_0000 { section(overlay) } else { 0 };
-    match carried(v, sec, inf)? {
-        None if sec == 0 && overlay.is_some() => carried(v, section(overlay), inf),
+    match carried(cx, v, sec, inf)? {
+        None if sec == 0 && overlay.is_some() => carried(cx, v, section(overlay), inf),
         found => Ok(found),
     }
 }
 
 /// The entry's address in the volume: the carry's, the volume's own name
 /// for it, or the code's.
-pub fn locate(v: Vol, overlay: Option<&'static str>, inf: u32) -> Result<Option<u32>, String> {
-    if v == Vol::Inf {
+pub fn locate(cx: &Gen, v: Volume, overlay: Option<&'static str>, inf: u32) -> Result<Option<u32>, String> {
+    if v == Volume::Inf {
         return Ok(Some(inf));
     }
-    if let Some(va) = carry_of(v, overlay, inf)? {
+    if let Some(va) = carry_of(cx, v, overlay, inf)? {
         return Ok(Some(va));
     }
-    let ip = ctx(Vol::Inf, overlay).p;
+    let ip = cx.ctx(Volume::Inf, overlay).p;
     if let Some((s, 0)) = ip.symbol_at(inf, 0)
         && ip.symbol_named(&s.name).is_some()
-        && let Some(mine) = ctx(v, overlay).p.symbol_named(&s.name)
+        && let Some(mine) = cx.ctx(v, overlay).p.symbol_named(&s.name)
     {
         return Ok(Some(mine.value));
     }
-    Ok(by_code(v, overlay, inf))
+    Ok(by_code(cx, v, overlay, inf))
 }
 
 /// Infection's `inf` in the context's volume (for a custom entry).
 pub fn find(c: &Ctx, inf: u32, overlay: Option<&'static str>) -> Result<u32, String> {
+    let cx = c.cx;
     let ov = overlay.or(c.overlay);
-    locate(c.volume, ov, inf)?
+    locate(cx, c.volume, ov, inf)?
         .ok_or_else(|| format!("{}: find (Infection 0x{inf:08x}) not found: give it a finder", c.volume.tag()))
 }
 
@@ -116,21 +106,16 @@ fn sext(imm: u32) -> u32 {
     (imm as u16 as i16) as i32 as u32
 }
 
-fn code(v: Vol, overlay: Option<&'static str>) -> Code {
-    CODE.with(|c| {
-        c.borrow_mut()
-            .entry((v, overlay))
-            .or_insert_with(|| {
-                let p = ctx(v, overlay).p;
-                let (lo, hi) = p.code_range(overlay.is_some());
-                let n = (hi - lo) / 4;
-                // The program's own code range: a read of it cannot miss.
-                let raw = p.read(lo, 4 * n as usize).unwrap_or_else(|e| panic!("{}: its own code: {e}", v.tag()));
-                let words: Vec<u32> = raw.le_iter::<u32>().collect();
-                let keys = words.iter().map(|&w| key(w)).collect();
-                Rc::new((lo, words, keys))
-            })
-            .clone()
+fn code(cx: &Gen, v: Volume, overlay: Option<&'static str>) -> Code {
+    cx.code.get((v, overlay), || {
+        let p = cx.ctx(v, overlay).p;
+        let (lo, hi) = p.code_range(overlay.is_some());
+        let n = (hi - lo) / 4;
+        // The program's own code range: a read of it cannot miss.
+        let raw = p.read(lo, 4 * n as usize).unwrap_or_else(|e| panic!("{}: its own code: {e}", v.tag()));
+        let words: Vec<u32> = raw.le_iter::<u32>().collect();
+        let keys = words.iter().map(|&w| key(w)).collect();
+        Rc::new((lo, words, keys))
     })
 }
 
@@ -164,15 +149,15 @@ fn pairs(ws: &[u32], gp: Option<u32>) -> Vec<(usize, usize, u32)> {
     out
 }
 
-fn by_code_window(v: Vol, overlay: Option<&'static str>, inf: u32, window: usize) -> Option<u32> {
-    let i = code(Vol::Inf, overlay);
-    let igp = ctx(Vol::Inf, overlay).p.gp;
+fn by_code_window(cx: &Gen, v: Volume, overlay: Option<&'static str>, inf: u32, window: usize) -> Option<u32> {
+    let i = code(cx, Volume::Inf, overlay);
+    let igp = cx.ctx(Volume::Inf, overlay).p.gp;
     let sites: Vec<(usize, usize)> = pairs(&i.1, igp).into_iter().filter(|p| p.2 == inf).map(|p| (p.0, p.1)).collect();
     if sites.is_empty() {
         return None;
     }
-    let d = code(v, overlay);
-    let vgp = ctx(v, overlay).p.gp;
+    let d = code(cx, v, overlay);
+    let vgp = cx.ctx(v, overlay).p.gp;
     let (vws, vkeys) = (&d.1, &d.2);
     let mut found = std::collections::BTreeSet::new();
     for (si, sj) in sites {
@@ -206,14 +191,14 @@ fn by_code_window(v: Vol, overlay: Option<&'static str>, inf: u32, window: usize
 }
 
 /// The widest window of the code round the reference that gives one answer.
-pub fn by_code(v: Vol, overlay: Option<&'static str>, inf: u32) -> Option<u32> {
-    [8, 5, 3].into_iter().find_map(|w| by_code_window(v, overlay, inf, w))
+pub fn by_code(cx: &Gen, v: Volume, overlay: Option<&'static str>, inf: u32) -> Option<u32> {
+    [8, 5, 3].into_iter().find_map(|w| by_code_window(cx, v, overlay, inf, w))
 }
 
-fn code_candidates(v: Vol, overlay: Option<&'static str>, inf: u32) -> Vec<u32> {
+fn code_candidates(cx: &Gen, v: Volume, overlay: Option<&'static str>, inf: u32) -> Vec<u32> {
     let mut out = Vec::new();
     for w in [8, 5, 3] {
-        if let Some(va) = by_code_window(v, overlay, inf, w)
+        if let Some(va) = by_code_window(cx, v, overlay, inf, w)
             && !out.contains(&va)
         {
             out.push(va);
@@ -224,8 +209,8 @@ fn code_candidates(v: Vol, overlay: Option<&'static str>, inf: u32) -> Vec<u32> 
 
 /// Where the nearest of Infection's other globals went, shifted by their
 /// distance: a block of globals keeps its order.
-fn neighbour_candidates(v: Vol, overlay: Option<&'static str>, inf: u32) -> Result<Vec<u32>, String> {
-    let p = ctx(Vol::Inf, overlay).p;
+fn neighbour_candidates(cx: &Gen, v: Volume, overlay: Option<&'static str>, inf: u32) -> Result<Vec<u32>, String> {
+    let p = cx.ctx(Volume::Inf, overlay).p;
     let sec = if inf >= 0x0040_0000 { section(overlay) } else { 0 };
     let mut near: Vec<(u32, u32)> = p
         .symbols
@@ -234,13 +219,13 @@ fn neighbour_candidates(v: Vol, overlay: Option<&'static str>, inf: u32) -> Resu
         .map(|s| (s.value.abs_diff(inf), s.value))
         .collect();
     near.sort();
-    let place = |v: Vol, at: u32| match carried(v, sec, at)? {
-        None if sec == 0 && overlay.is_some() => carried(v, section(overlay), at),
+    let place = |v: Volume, at: u32| match carried(cx, v, sec, at)? {
+        None if sec == 0 && overlay.is_some() => carried(cx, v, section(overlay), at),
         found => Ok(found),
     };
     // Past Mutation a block laid out as Mutation's (a table that grew there)
     // keeps Mutation's distances, not Infection's.
-    let mutation = if matches!(v, Vol::Out | Vol::Qua) { place(Vol::Mut, inf)? } else { None };
+    let mutation = if matches!(v, Volume::Out | Volume::Qua) { place(Volume::Mut, inf)? } else { None };
     let mut out = Vec::new();
     for &(_, at) in near.iter().take(12) {
         if let Some(c) = place(v, at)? {
@@ -248,7 +233,7 @@ fn neighbour_candidates(v: Vol, overlay: Option<&'static str>, inf: u32) -> Resu
             if !out.contains(&va) {
                 out.push(va);
             }
-            if let (Some(m), Some(m_at)) = (mutation, place(Vol::Mut, at)?) {
+            if let (Some(m), Some(m_at)) = (mutation, place(Volume::Mut, at)?) {
                 let va = c.wrapping_add(m).wrapping_sub(m_at);
                 if !out.contains(&va) {
                     out.push(va);
@@ -264,19 +249,22 @@ fn read_at(g: &Group, e: &Entry, c: &Ctx, va: u32) -> Result<Value, String> {
     e.layout.read(c, va).map_err(|err| format!("{}: {}.{} at 0x{va:08x}: {err}", c.volume.tag(), g.name, e.name))
 }
 
-/// Every entry's value in the volume.
-pub fn extract(g: &Group, v: Vol) -> Result<Rc<Vec<Value>>, String> {
-    let k = (g.name.to_string(), v);
-    if let Some(x) = EXTRACTED.with(|m| m.borrow().get(&k).cloned()) {
-        return Ok(x);
+impl Gen {
+    /// Every entry's value in the volume, read once a run.
+    pub fn extract(&self, g: &Group, v: Volume) -> Result<Values, String> {
+        self.extracted.try_get((g.name.to_string(), v), || extract(self, g, v))
     }
-    crate::volume::load(Vol::Inf)?;
-    crate::volume::load(v)?;
-    let inf = if v == Vol::Inf { None } else { Some(extract(g, Vol::Inf)?) };
+}
+
+/// Every entry's value in the volume ([`Gen::extract`]).
+fn extract(cx: &Gen, g: &Group, v: Volume) -> Result<Values, String> {
+    cx.load(Volume::Inf)?;
+    cx.load(v)?;
+    let inf = if v == Volume::Inf { None } else { Some(cx.extract(g, Volume::Inf)?) };
     let mut out = Vec::new();
     let mut found: HashMap<&str, u32> = HashMap::new();
     for (i, e) in g.entries.iter().enumerate() {
-        let c = ctx(v, e.overlay);
+        let c = cx.ctx(v, e.overlay);
         if let Some((_, val)) = e.absent.iter().find(|(av, _)| *av == v) {
             out.push(val.clone());
             continue;
@@ -292,16 +280,16 @@ pub fn extract(g: &Group, v: Vol) -> Result<Rc<Vec<Value>>, String> {
             out.push(read_at(g, e, &c, 0)?);
             continue;
         };
-        if v == Vol::Inf {
+        if v == Volume::Inf {
             out.push(read_at(g, e, &c, infa)?);
             found.insert(e.name, infa);
             continue;
         }
-        let first = locate(v, e.overlay, infa)?;
+        let first = locate(cx, v, e.overlay, infa)?;
         let mut cands: Vec<u32> = first.into_iter().collect();
         if !(e.carried && first.is_some()) {
-            cands.extend(code_candidates(v, e.overlay, infa));
-            cands.extend(neighbour_candidates(v, e.overlay, infa)?);
+            cands.extend(code_candidates(cx, v, e.overlay, infa));
+            cands.extend(neighbour_candidates(cx, v, e.overlay, infa)?);
         }
         let mut tried: Vec<(u32, Value)> = Vec::new();
         let mut errors = Vec::new();
@@ -331,7 +319,5 @@ pub fn extract(g: &Group, v: Vol) -> Result<Rc<Vec<Value>>, String> {
         out.push(val);
         found.insert(e.name, va);
     }
-    let out = Rc::new(out);
-    EXTRACTED.with(|m| m.borrow_mut().insert(k, out.clone()));
-    Ok(out)
+    Ok(Rc::new(out))
 }

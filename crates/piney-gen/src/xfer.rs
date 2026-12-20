@@ -4,16 +4,16 @@
 //! transfer (`syms`), which pair the functions and the globals their code
 //! builds.
 
-use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::Hash;
 use std::rc::Rc;
 
 use piney_data::le::Le;
 
+use crate::context::Gen;
 use crate::elf::{STT_OBJECT, Symbol};
 use crate::program::Program;
-use crate::volume::{Vol, ctx};
+use crate::volume::Volume;
 
 /// Words compared before the full body.
 const KEY: usize = 6;
@@ -410,30 +410,18 @@ pub fn span(p: &Program, overlay: Option<&str>) -> (u32, u32, u32) {
     }
 }
 
-type Sides = HashMap<(Vol, Option<&'static str>), Rc<Side>>;
-
-thread_local! {
-    static SIDES: RefCell<Sides> = RefCell::new(HashMap::new());
-}
-
-/// Drop the volume's sides read so far.
-pub fn forget(v: Vol) {
-    SIDES.with(|m| m.borrow_mut().retain(|k, _| k.0 != v));
-}
-
-/// The volume's section `overlay` (main for None), read once.
-pub fn side(v: Vol, overlay: Option<&'static str>) -> Rc<Side> {
-    if let Some(s) = SIDES.with(|m| m.borrow().get(&(v, overlay)).cloned()) {
-        return s;
+impl Gen {
+    /// The volume's section `overlay` (main for None), read once.
+    pub fn side(&self, v: Volume, overlay: Option<&'static str>) -> Rc<Side> {
+        self.sides.get((v, overlay), || {
+            let p = self.ctx(v, overlay).p;
+            let (lo, hi, code_hi) = span(&p, overlay);
+            // The program's own span lies in its file: a read of it cannot miss.
+            let raw = p.read(lo, (hi - lo) as usize).unwrap_or_else(|e| panic!("{}: its own span: {e}", v.tag()));
+            let words = raw.le_iter::<u32>().collect();
+            Rc::new(Side { p, lo, hi, code_hi, words })
+        })
     }
-    let p = ctx(v, overlay).p;
-    let (lo, hi, code_hi) = span(&p, overlay);
-    // The program's own span lies in its file: a read of it cannot miss.
-    let raw = p.read(lo, (hi - lo) as usize).unwrap_or_else(|e| panic!("{}: its own span: {e}", v.tag()));
-    let words = raw.le_iter::<u32>().collect();
-    let s = Rc::new(Side { p, lo, hi, code_hi, words });
-    SIDES.with(|m| m.borrow_mut().insert((v, overlay), s.clone()));
-    s
 }
 
 /// A map that keeps its keys in the order first inserted, as Python's
@@ -817,12 +805,12 @@ pub const SECTIONS: [Option<&str>; 5] = [None, Some("gcmn"), Some("demo"), Some(
 /// The first passes, a section at a time: exact bodies, then for a few
 /// rounds the callees and globals the paired bodies name (`propagate`)
 /// and the functions between paired neighbours (`by_order`).
-pub fn transfer(v: Vol) -> (Vec<Row>, Stats) {
+pub fn transfer(cx: &Gen, v: Volume) -> (Vec<Row>, Stats) {
     const ROUNDS: usize = 6;
     let (mut rows, mut stats) = (Vec::new(), Vec::new());
     for ov in SECTIONS {
         let sec = ov.unwrap_or("main");
-        let (src, dst) = (side(Vol::Inf, ov), side(v, ov));
+        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
         let starts = dst.entries();
         let next_start = |va: u32| -> u32 {
             let i = starts.partition_point(|&s| s <= va);

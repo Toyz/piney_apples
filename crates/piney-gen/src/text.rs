@@ -3,17 +3,11 @@
 //! Unicode does not assign (a glyph of the game's own font) kept as the
 //! private-use character U+F0000 + its code.
 
-use std::cell::RefCell;
-use std::collections::BTreeSet;
+use crate::context::Gen;
 
 use encoding_rs::SHIFT_JIS;
 
 pub const GLYPH_BASE: u32 = 0xF0000;
-
-thread_local! {
-    /// Every non-ASCII character the generated text uses, for `sjis.rs`.
-    pub static USED: RefCell<BTreeSet<char>> = const { RefCell::new(BTreeSet::new()) };
-}
 
 /// Code page 932's single bytes WHATWG's Shift_JIS leaves unmapped.
 fn single_extra(b: u8) -> Option<char> {
@@ -97,7 +91,7 @@ pub fn plausible(b: &[u8]) -> bool {
 
 /// The game's Shift-JIS bytes as a Rust string literal, checked to encode
 /// back to the same bytes (`crate::tables::sjis::encode`).
-pub fn literal(raw: &[u8]) -> Result<String, String> {
+pub fn literal(cx: &Gen, raw: &[u8]) -> Result<String, String> {
     let t = decode(raw)?;
     if encode(&t)? != raw {
         return Err(format!("does not round-trip through Shift-JIS: {:?}", &raw[..raw.len().min(24)]));
@@ -112,7 +106,7 @@ pub fn literal(raw: &[u8]) -> Result<String, String> {
             c if (c as u32) < 0x20 || (c as u32) >= GLYPH_BASE => out.push_str(&format!("\\u{{{:x}}}", c as u32)),
             c => {
                 if (c as u32) >= 0x80 {
-                    USED.with(|u| u.borrow_mut().insert(c));
+                    cx.used.borrow_mut().insert(c);
                 }
                 out.push(c);
             }

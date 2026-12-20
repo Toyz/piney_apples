@@ -8,15 +8,16 @@
 
 use std::process::ExitCode;
 
-use piney_gen::volume::{self, Vol};
-use piney_gen::{carry, dtype, dwarf, locate, manifest, render, syms};
+use piney_gen::context::Gen;
+use piney_gen::volume::{self, Volume};
+use piney_gen::{carry, dwarf, render, syms};
 
 const USAGE: &str = "usage: piney-gen gen [--group G] [--check] | show GROUP [--volume INF|MUT|OUT|QUA] | carry|syms [--volume MUT|OUT|QUA] [--check]";
 
 /// The command; a fault in the discs or the manifest is said, and the run
 /// ends with status 2.
 fn main() -> ExitCode {
-    run().unwrap_or_else(|e| {
+    run(&Gen::new()).unwrap_or_else(|e| {
         eprintln!("piney-gen: {e}");
         ExitCode::from(2)
     })
@@ -45,19 +46,19 @@ fn formatted(text: Result<String, String>) -> Result<String, String> {
     text.and_then(|t| render::rustfmt(&t))
 }
 
-fn run() -> Result<ExitCode, String> {
+fn run(cx: &Gen) -> Result<ExitCode, String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let groups = manifest::groups()?;
+    let groups = cx.groups()?;
     match args.first().map(String::as_str) {
         Some("show") => {
             let name = args.get(1).ok_or(USAGE)?;
             let v = match args.get(2).map(String::as_str) {
-                None => Vol::Inf,
-                Some("--volume") => args.get(3).and_then(|t| Vol::from_tag(t)).ok_or(USAGE)?,
+                None => Volume::Inf,
+                Some("--volume") => args.get(3).and_then(|t| Volume::from_tag(t)).ok_or(USAGE)?,
                 Some(_) => return Err(USAGE.into()),
             };
             let g = groups.iter().find(|g| g.name == name).ok_or_else(|| format!("no group {name}"))?;
-            for (e, v) in g.entries.iter().zip(locate::extract(g, v)?.iter()) {
+            for (e, v) in g.entries.iter().zip(cx.extract(g, v)?.iter()) {
                 let line = format!("{}: {v:?}", e.name);
                 println!("{}", line.chars().take(200).collect::<String>());
             }
@@ -84,11 +85,11 @@ fn run() -> Result<ExitCode, String> {
                 if only.as_deref().is_some_and(|o| o != g.name) {
                     continue;
                 }
-                put(formatted(render::render(g))?, &format!("{}.rs", g.name))?;
+                put(formatted(render::render(cx, g))?, &format!("{}.rs", g.name))?;
                 // A built group's values: the tools' and checks' copy.
                 if piney_gen::data::in_build(g) {
-                    for v in volume::VOLUMES {
-                        let bytes = piney_gen::data::group_bytes(g, v)?;
+                    for v in Volume::ALL {
+                        let bytes = piney_gen::data::group_bytes(cx, g, v)?;
                         let file = volume::work_tables(v).join(format!("{}.bin", g.name));
                         data_current &= write_bytes_or_check(&bytes, &file, check)?;
                     }
@@ -99,8 +100,8 @@ fn run() -> Result<ExitCode, String> {
                 if only.as_deref().is_some_and(|o| o != *name) {
                     continue;
                 }
-                for v in volume::VOLUMES {
-                    let made = bytes_of(v).map_err(|e| format!("{name} ({}): {e}", v.tag()))?;
+                for v in Volume::ALL {
+                    let made = bytes_of(cx, v).map_err(|e| format!("{name} ({}): {e}", v.tag()))?;
                     let Some(bytes) = made else { continue };
                     let file = volume::work_tables(v).join(format!("{name}.bin"));
                     data_current &= write_bytes_or_check(&bytes, &file, check)?;
@@ -108,18 +109,18 @@ fn run() -> Result<ExitCode, String> {
             }
             if only.is_none() {
                 put(formatted(Ok(render::mod_rs(&groups)))?, "mod.rs")?;
-                put(formatted(render::types_rs(&groups))?, "types.rs")?;
+                put(formatted(render::types_rs(cx, &groups))?, "types.rs")?;
                 // Every group rendered: the characters they use are all known.
-                put(formatted(render::sjis_rs())?, "sjis.rs")?;
+                put(formatted(render::sjis_rs(cx))?, "sjis.rs")?;
                 // The game's classes, beside the tables.
                 let file = volume::root().join("crates/piney-data/src/classes.rs");
-                current &= render::write_or_check(&formatted(piney_gen::classes::render())?, &file, check)?;
+                current &= render::write_or_check(&formatted(piney_gen::classes::render(cx))?, &file, check)?;
             }
             Ok(if current && data_current { ExitCode::SUCCESS } else { ExitCode::FAILURE })
         }
         Some("global") => {
             // Infection's DWARF: each global's type, and its struct's members.
-            let dw = dtype::dwarf()?;
+            let dw = cx.dwarf()?;
             for name in &args[1..] {
                 if dw.global_named(name).is_empty()
                     && let Some((ms, size)) = dw.members(name)
@@ -153,14 +154,14 @@ fn run() -> Result<ExitCode, String> {
             let mut rest = args[1..].iter();
             while let Some(a) = rest.next() {
                 match a.as_str() {
-                    "--volume" => only = Some(rest.next().and_then(|t| Vol::from_tag(t)).ok_or(USAGE)?),
+                    "--volume" => only = Some(rest.next().and_then(|t| Volume::from_tag(t)).ok_or(USAGE)?),
                     "--check" => check = true,
                     _ => return Err(USAGE.into()),
                 }
             }
             let mut current = true;
-            for v in volume::VOLUMES.into_iter().filter(|&v| v != Vol::Inf && only.is_none_or(|o| o == v)) {
-                let written = if cmd == "carry" { carry::write(v, check) } else { syms::write(v, check) };
+            for v in Volume::ALL.into_iter().filter(|&v| v != Volume::Inf && only.is_none_or(|o| o == v)) {
+                let written = if cmd == "carry" { carry::write(cx, v, check) } else { syms::write(cx, v, check) };
                 current &= written?;
             }
             Ok(if current { ExitCode::SUCCESS } else { ExitCode::FAILURE })

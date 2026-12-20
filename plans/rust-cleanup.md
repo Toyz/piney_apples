@@ -636,10 +636,13 @@ Where the code does by hand, per kind, what a system should do once:
       `le_iter`, `Reader`); `VolumeRules` became `Volume::later()` and
       `Volume`'s order, the checks being one-off behaviours;
       `piney_data::png`, four copies in all.)
-- [ ] piney-gen: a `Gen` context in place of 14 thread-locals and its own
-      `DISCS`; `Vol` becomes `Volume`; a `record!` macro emitting `Load` and
-      `Store` in one field order; drop the second (Rust literal) serialiser
-      once `registry` and `stfroll` are in the build. Byte-compare output.
+- [x] piney-gen: a `Gen` context in place of 14 thread-locals and its own
+      `DISCS`; `Vol` becomes `Volume`. Byte-compare output. (worklog 677:
+      20 thread-local statics and the `DISCS` mutex into
+      `piney_gen::context::Gen`; gen, carry and syms checks current.)
+- [ ] piney-gen: a `record!` macro emitting `Load` and `Store` in one field
+      order; drop the second (Rust literal) serialiser once `registry` and
+      `stfroll` are in the build. Byte-compare output.
 - [ ] battle_probe: a `BossProbe` trait and an owned `Probe` (nine
       near-identical files with their own thread-locals).
 - [ ] Probe commands as types: the 44 `*_probe` examples match the line

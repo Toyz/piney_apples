@@ -19,19 +19,18 @@ use piney_data::iso::Iso;
 use piney_data::pack::{self, DATA_VERSION, VERSION_FILE};
 use piney_data::volume::Volume;
 
-/// The disc the generator reads volume `v`'s files from (its executable,
-/// overlays and `DATA.BIN`), from here on. The later volumes also need
-/// Infection's: their carried names and the tables' layouts are made from
-/// it. A volume with no disc named is read from the discs extracted in
-/// `work/` (the tools' copy).
-pub fn use_disc(v: Volume, disc: &Path) {
-    piney_gen::source::use_disc(piney_gen::volume::VOLUMES[v as usize], disc.to_path_buf());
-}
+/// A run of the generator: the discs it reads each volume's files from
+/// (its executable, overlays and `DATA.BIN`, named by `Gen::use_disc`), and
+/// what it reads from them once. The later volumes also need Infection's:
+/// their carried names and the tables' layouts are made from it. A volume
+/// with no disc named is read from the discs extracted in `work/` (the
+/// tools' copy).
+pub use piney_gen::context::Gen;
 
 /// Every port file of a disc, by its path under `PINEY/`: the data
 /// version, the event scripts and messages, and the generator's groups
 /// whose values are in the build (`piney_gen::data::IN_BUILD`).
-pub fn port_files(disc: &mut Iso) -> Result<Vec<(String, Vec<u8>)>, String> {
+pub fn port_files(cx: &Gen, disc: &mut Iso) -> Result<Vec<(String, Vec<u8>)>, String> {
     let v = disc.volume().map_err(|e| e.to_string())?;
     let off = piney_event::official::load_iso(disc).map_err(|e| format!("{v}'s scripts: {e}"))?;
     let mut files = vec![
@@ -42,14 +41,13 @@ pub fn port_files(disc: &mut Iso) -> Result<Vec<(String, Vec<u8>)>, String> {
         ),
     ];
     // The generator reads the volume's files from the disc named for it
-    // ([`use_disc`]).
-    let gv = piney_gen::volume::VOLUMES[v as usize];
-    for g in piney_gen::manifest::groups()?.iter().filter(|g| piney_gen::data::in_build(g)) {
-        let bytes = piney_gen::data::group_bytes(g, gv)?;
+    // ([`Gen::use_disc`]).
+    for g in cx.groups()?.iter().filter(|g| piney_gen::data::in_build(g)) {
+        let bytes = piney_gen::data::group_bytes(cx, g, v)?;
         files.push((format!("{}/{}.bin", piney_data::store::TABLES_DIR, g.name), bytes));
     }
     for (name, bytes_of) in piney_gen::placement::GROUPS {
-        if let Some(bytes) = bytes_of(gv).map_err(|e| format!("{name}: {e}"))? {
+        if let Some(bytes) = bytes_of(cx, v).map_err(|e| format!("{name}: {e}"))? {
             files.push((format!("{}/{name}.bin", piney_data::store::TABLES_DIR), bytes));
         }
     }
@@ -61,12 +59,11 @@ pub fn port_files(disc: &mut Iso) -> Result<Vec<(String, Vec<u8>)>, String> {
 /// DWARF, and its globals are found by Infection's own; the owner chose
 /// that over committing them). An error to show the player, where the
 /// generator would end the process.
-pub fn infection_beside(v: Volume) -> Result<(), String> {
+pub fn infection_beside(cx: &Gen, v: Volume) -> Result<(), String> {
     if v == Volume::Inf {
         return Ok(());
     }
-    let inf = piney_gen::volume::Vol::Inf;
-    piney_gen::source::read(inf, inf.exe())
+    cx.read(Volume::Inf, Volume::Inf.executable())
         .map(|_| ())
         .map_err(|e| format!("{v}'s data is made once with Infection's disc beside it; give its image too ({e})"))
 }
@@ -74,7 +71,7 @@ pub fn infection_beside(v: Volume) -> Result<(), String> {
 /// A disc image's port data, made in its data folder
 /// ([`piney_data::home::image_data`]) when missing or of another version; true
 /// when it was made. A build's disc has its own and is left alone.
-pub fn image_data(image: &Path) -> Result<bool, String> {
+pub fn image_data(cx: &mut Gen, image: &Path) -> Result<bool, String> {
     let err = |e: &dyn std::fmt::Display| format!("{}: {e}", image.display());
     let mut iso = Iso::open(image).map_err(|e| err(&e))?;
     if iso.is_pack() || pack::has_port_data(&mut iso) {
@@ -82,9 +79,9 @@ pub fn image_data(image: &Path) -> Result<bool, String> {
     }
     let dir = iso.data_dir().ok_or_else(|| err(&"no port folder to keep its data in"))?.to_path_buf();
     let v = iso.volume().map_err(|e| err(&e))?;
-    use_disc(v, image);
-    infection_beside(v).map_err(|e| err(&e))?;
-    let files = port_files(&mut iso).map_err(|e| err(&e))?;
+    cx.use_disc(v, image.to_path_buf());
+    infection_beside(cx, v).map_err(|e| err(&e))?;
+    let files = port_files(cx, &mut iso).map_err(|e| err(&e))?;
     // The version last (it is first in the list): until it is there, the
     // data counts as missing.
     for (path, bytes) in files.iter().rev() {
@@ -103,14 +100,16 @@ pub fn image_data(image: &Path) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     /// A later volume without Infection's disc is an error to show, not
     /// the generator's end of the process; Infection needs no other.
     #[test]
     fn a_later_volume_asks_for_infections_disc() {
-        assert_eq!(infection_beside(Volume::Inf), Ok(()));
-        use_disc(Volume::Inf, Path::new("/nonexistent/infection.iso"));
-        let e = infection_beside(Volume::Mut).unwrap_err();
+        let mut cx = Gen::new();
+        assert_eq!(infection_beside(&cx, Volume::Inf), Ok(()));
+        cx.use_disc(Volume::Inf, PathBuf::from("/nonexistent/infection.iso"));
+        let e = infection_beside(&cx, Volume::Mut).unwrap_err();
         assert!(e.contains("Infection's disc"), "{e}");
     }
 }

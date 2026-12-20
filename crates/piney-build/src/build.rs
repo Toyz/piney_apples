@@ -16,6 +16,7 @@ use piney_data::iso::{Entry, Iso};
 use piney_data::pack::{self, Chunk, Manifest, PackEntry};
 use piney_data::volume::Volume;
 
+use crate::Gen;
 use crate::disc::{self, DiscId};
 use crate::stamp::Stamp;
 
@@ -98,7 +99,7 @@ pub struct Options {
 }
 
 /// `--export-symbols`: each disc's executable's names into `dir`.
-fn export_symbols(sources: &[Source], dir: &Path, report: &mut dyn Report) -> Result<(), String> {
+fn export_symbols(cx: &Gen, sources: &[Source], dir: &Path, report: &mut dyn Report) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let has_inf = sources.iter().any(|s| s.volume == Volume::Inf);
     for s in sources {
@@ -107,8 +108,7 @@ fn export_symbols(sources: &[Source], dir: &Path, report: &mut dyn Report) -> Re
                 .say(&format!("{}: no names (the carried names need Infection's disc in the build)", s.volume.title()));
             continue;
         }
-        let v = piney_gen::volume::VOLUMES[s.volume as usize];
-        let text = piney_gen::source::symbols_text(v)?;
+        let text = cx.symbols_text(s.volume)?;
         let path = dir.join(format!("{}.syms", s.volume.executable()));
         std::fs::write(&path, &text).map_err(|e| format!("{}: {e}", path.display()))?;
         let n = text.lines().filter(|l| !l.starts_with('#')).count();
@@ -158,16 +158,17 @@ fn build(o: &Options, pak_part: &Path, report: &mut dyn Report) -> Result<(), St
     // The generator reads each volume's files from its own disc, and
     // Infection's for the later volumes' carried names and the tables'
     // layouts.
+    let mut cx = Gen::new();
     for s in &sources {
-        crate::use_disc(s.volume, &s.path);
+        cx.use_disc(s.volume, s.path.clone());
     }
     // A later volume made fresh needs Infection's disc: said here, before
     // anything is written, rather than by the generator ending the run.
     for s in sources.iter().filter(|s| !s.from_build) {
-        crate::infection_beside(s.volume)?;
+        crate::infection_beside(&cx, s.volume)?;
     }
     if let Some(dir) = &o.export {
-        export_symbols(&sources, dir, report)?;
+        export_symbols(&cx, &sources, dir, report)?;
         // With no disc given, only the names: the build stays as it is.
         if o.inputs.is_empty() {
             return Ok(());
@@ -175,7 +176,7 @@ fn build(o: &Options, pak_part: &Path, report: &mut dyn Report) -> Result<(), St
     }
     let mut pending = Vec::new();
     for s in &sources {
-        pending.push(add_disc(&mut pak, s, report)?);
+        pending.push(add_disc(&cx, &mut pak, s, report)?);
     }
     pak.finish()?;
     let manifests: Vec<Manifest> = pending.into_iter().map(|p| p.manifest(&pak)).collect();
@@ -427,7 +428,7 @@ impl Read for FileReader<'_> {
 }
 
 /// Every file and directory of the disc into the build.
-fn add_disc(pak: &mut Pak, s: &Source, report: &mut dyn Report) -> Result<Pending, Stop> {
+fn add_disc(cx: &Gen, pak: &mut Pak, s: &Source, report: &mut dyn Report) -> Result<Pending, Stop> {
     let err = |e: &dyn std::fmt::Display| format!("{}: {e}", s.path.display());
     let mut disc = Iso::open(&s.path).map_err(|e| err(&e))?;
     // The images' volume identifiers are blank: the boot file's name
@@ -495,7 +496,7 @@ fn add_disc(pak: &mut Pak, s: &Source, report: &mut dyn Report) -> Result<Pendin
     // at no place on the disc: their LBA is out of its range.
     let t = Instant::now();
     tell(report, Step::PortData, 0, 1);
-    let files = crate::port_files(&mut disc).map_err(|e| err(&e))?;
+    let files = crate::port_files(cx, &mut disc).map_err(|e| err(&e))?;
     out.push((Entry { path: pack::PORT_DIR.to_string(), lba: u32::MAX, size: 0, dir: true }, [0; 32], Vec::new()));
     let mut port = 0u64;
     for (path, bytes) in files {

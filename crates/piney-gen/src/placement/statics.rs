@@ -6,8 +6,9 @@
 //! constructor asks `ccStream::GetCCSAdrs` for.
 
 use super::{Out, latin1};
+use crate::context::Gen;
 use crate::program::Program;
-use crate::volume::Vol;
+use crate::volume::Volume;
 use piney_data::le::Le;
 
 const MODEL_ROW: u32 = 0x14;
@@ -213,8 +214,8 @@ fn scene_sets(p: &Program) -> Result<Vec<(String, Vec<String>)>, String> {
 
 /// {table: [member stems holding every object it names]}, for `named`
 /// ([(table, [object])]).
-fn scenes_for(named: &[(String, Vec<String>)], v: Vol) -> Result<Vec<Vec<String>>, String> {
-    let data = crate::source::read(v, "DATA/DATA.BIN")?;
+fn scenes_for(cx: &Gen, named: &[(String, Vec<String>)], v: Volume) -> Result<Vec<Vec<String>>, String> {
+    let data = cx.read(v, "DATA/DATA.BIN")?;
     let archive = piney_data::archive::Archive::new(data).map_err(|e| e.to_string())?;
     let mut found = vec![Vec::new(); named.len()];
     for m in archive.members() {
@@ -261,8 +262,8 @@ fn opt(out: &mut Out, s: &Option<String>) {
 }
 
 /// The volume's statics: model tables, object tables, scene sets.
-pub fn bytes(v: Vol) -> Result<Vec<u8>, String> {
-    let ctx = crate::volume::ctx(v, Some("gcmn"));
+pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
+    let ctx = cx.ctx(v, Some("gcmn"));
     let p = &ctx.p;
     let models = model_tables(p)?;
     let objs = obj_tables(p)?;
@@ -272,7 +273,7 @@ pub fn bytes(v: Vol) -> Result<Vec<u8>, String> {
         objs.iter()
             .map(|(n, _, rows)| (n.clone(), rows.iter().flat_map(|r| [r.1.clone(), r.2.clone()]).flatten().collect())),
     );
-    let scenes = scenes_for(&named, v)?;
+    let scenes = scenes_for(cx, &named, v)?;
     let mut out = Out::default();
     out.count(models.len());
     for (k, (name, va, rows)) in models.iter().enumerate() {

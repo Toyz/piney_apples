@@ -2,7 +2,6 @@
 //! interpreter (`piney-eemu`): `saveSysMsg` (`__sinit_sdmng.cpp`) and the
 //! mail tables' replies (`__sinit_mailtbl.cpp`, `__sinit_mailtblp.cpp`).
 
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -11,9 +10,10 @@ use piney_data::le::Le;
 use piney_eemu::cpu::Features;
 use piney_eemu::machine::Machine;
 
+use crate::context::Gen;
 use crate::locate::carried;
 use crate::program::Program;
-use crate::volume::{Vol, ctx};
+use crate::volume::Volume;
 use crate::xfer;
 
 const SAVE_SYS_MSG_WORDS: u32 = 64;
@@ -59,27 +59,22 @@ fn store(m: &mut Machine, a: u32, v: u32) {
     m.ram[a as usize..a as usize + 4].copy_from_slice(&v.to_le_bytes());
 }
 
-thread_local! {
-    static SAVE_SYS: RefCell<HashMap<Vol, Rc<Vec<u32>>>> = RefCell::new(HashMap::new());
-    static MAIL: RefCell<HashMap<(Vol, bool), Rc<MailLinks>>> = RefCell::new(HashMap::new());
-}
-
 /// `saveSysMsg` as `__sinit_sdmng.cpp` fills it: each message's address,
 /// 0 for none.
-pub fn save_sys_msg(v: Vol) -> Result<Rc<Vec<u32>>, String> {
-    if let Some(x) = SAVE_SYS.with(|m| m.borrow().get(&v).cloned()) {
-        return Ok(x);
-    }
-    let c = ctx(v, None);
+pub fn save_sys_msg(cx: &Gen, v: Volume) -> Result<Rc<Vec<u32>>, String> {
+    cx.save_sys.try_get(v, || run_save_sys_msg(cx, v))
+}
+
+/// [`save_sys_msg`] run.
+fn run_save_sys_msg(cx: &Gen, v: Volume) -> Result<Rc<Vec<u32>>, String> {
+    let c = cx.ctx(v, None);
     let mut m = machine(&c.p, Features { vu: true, ..Features::default() });
     let named = |name: &str| c.p.symbol_named(name).map(|s| s.value).ok_or_else(|| format!("{}: no {name}", v.tag()));
     let table = named("saveSysMsg")?;
     m.ram[table as usize..(table + 4 * SAVE_SYS_MSG_WORDS) as usize].fill(0);
     let init = named("__sinit_sdmng.cpp")?;
     m.call(init, &[], 5_000_000).map_err(|e| format!("{}: __sinit_sdmng.cpp: {e:?}", v.tag()))?;
-    let out = Rc::new((0..SAVE_SYS_MSG_WORDS).map(|i| load(&m, table + 4 * i)).collect::<Vec<_>>());
-    SAVE_SYS.with(|x| x.borrow_mut().insert(v, out.clone()));
-    Ok(out)
+    Ok(Rc::new((0..SAVE_SYS_MSG_WORDS).map(|i| load(&m, table + 4 * i)).collect::<Vec<_>>()))
 }
 
 /// The words of the program's code or data at `va`.
@@ -90,9 +85,9 @@ fn run(p: &Program, va: u32, n: u32) -> Result<Vec<u32>, String> {
 
 /// {Infection's name: (address, end)} of the volume's desktop.prg static
 /// initialisers, by their places in the overlay's constructor list.
-fn initialisers(v: Vol) -> Result<HashMap<String, (u32, u32)>, String> {
-    let inf = ctx(Vol::Inf, Some("desktop")).p;
-    let p = ctx(v, Some("desktop")).p;
+fn initialisers(cx: &Gen, v: Volume) -> Result<HashMap<String, (u32, u32)>, String> {
+    let inf = cx.ctx(Volume::Inf, Some("desktop")).p;
+    let p = cx.ctx(v, Some("desktop")).p;
     let listed = |q: &Program| {
         let ov = q.overlay.as_ref().unwrap();
         (ov.ctor_start..ov.ctor_end).step_by(4).map(|a| q.u32(a).unwrap()).collect::<Vec<_>>()
@@ -131,18 +126,20 @@ pub struct MailLinks {
 }
 
 /// The mail tables' replies, `MailTbl`'s or `MailTblp`'s.
-pub fn mail_links(v: Vol, parody: bool) -> Result<Rc<MailLinks>, String> {
-    if let Some(x) = MAIL.with(|m| m.borrow().get(&(v, parody)).cloned()) {
-        return Ok(x);
-    }
-    let p = ctx(v, Some("desktop")).p;
-    let inits = initialisers(v)?;
+pub fn mail_links(cx: &Gen, v: Volume, parody: bool) -> Result<Rc<MailLinks>, String> {
+    cx.mail.try_get((v, parody), || read_mail_links(cx, v, parody))
+}
+
+/// [`mail_links`] run.
+fn read_mail_links(cx: &Gen, v: Volume, parody: bool) -> Result<Rc<MailLinks>, String> {
+    let p = cx.ctx(v, Some("desktop")).p;
+    let inits = initialisers(cx, v)?;
     let name = |parody: bool| if parody { "__sinit_mailtblp.cpp" } else { "__sinit_mailtbl.cpp" };
     // The run of addresses the initialiser builds right below its MailTbl:
     // the ReMail rows it copies.
     let remail = |parody: bool| -> Result<(u32, u32), String> {
         let (a, end) = inits[name(parody)];
-        let tbl = carried(v, DESKTOP, INF_MAIL_TBL[usize::from(parody)])?
+        let tbl = carried(cx, v, DESKTOP, INF_MAIL_TBL[usize::from(parody)])?
             .ok_or_else(|| format!("{}: MailTbl not carried", v.tag()))?;
         let mut below: Vec<u32> =
             xfer::addresses(&run(&p, a, (end - a) / 4)?, p.gp).into_values().filter(|&x| x < tbl).collect();
@@ -191,7 +188,5 @@ pub fn mail_links(v: Vol, parody: bool) -> Result<Rc<MailLinks>, String> {
         }
         links.push((row[0], row[1]));
     }
-    let out = Rc::new(MailLinks { remail: rem, remail_rows: nre, links });
-    MAIL.with(|x| x.borrow_mut().insert((v, parody), out.clone()));
-    Ok(out)
+    Ok(Rc::new(MailLinks { remail: rem, remail_rows: nre, links }))
 }

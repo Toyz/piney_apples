@@ -7,8 +7,9 @@ use std::rc::Rc;
 
 use piney_data::le::Le;
 
+use crate::context::Gen;
 use crate::text;
-use crate::volume::{Ctx, Vol};
+use crate::volume::{Ctx, Volume};
 
 /// A read value: a number (a float by its bits), text or bytes, nothing
 /// (a null pointer), or a list (an array, a struct's fields).
@@ -463,6 +464,7 @@ impl Layout {
     /// The value as a Rust expression: (raw, text), the text with repeated
     /// parts named by `em`.
     pub fn emit(&self, value: &Value, em: &mut Emitter, hint: &str) -> Result<(String, String), String> {
+        let cx = em.cx;
         Ok(match self {
             Layout::Num(n) => {
                 let v = value.int();
@@ -482,7 +484,7 @@ impl Layout {
                 v => {
                     let name = String::from_utf8_lossy(v.bytes()).into_owned();
                     let variant = func_variant(&name);
-                    FUNCS.with(|f| f.borrow_mut().entry(e).or_default().insert(variant.clone(), name));
+                    em.cx.funcs.borrow_mut().entry(e).or_default().insert(variant.clone(), name);
                     let t = format!("Some(crate::tables::types::{e}::{variant})");
                     (t.clone(), t)
                 }
@@ -500,17 +502,17 @@ impl Layout {
                 em.node(&self.rust(), join(open, &parts, 0), join(open, &parts, 1), hint, false)?
             }
             Layout::CStr => {
-                let t = text::literal(value.bytes())?;
+                let t = text::literal(cx, value.bytes())?;
                 em.node(&self.rust(), t.clone(), t, hint, false)?
             }
             Layout::FixedText(_) => {
-                let t = text::literal(value.bytes())?;
+                let t = text::literal(cx, value.bytes())?;
                 (t.clone(), t)
             }
             Layout::TextRows { .. } => {
                 let mut parts = Vec::new();
                 for v in value.list() {
-                    parts.push(text::literal(v.bytes())?);
+                    parts.push(text::literal(cx, v.bytes())?);
                 }
                 let t = format!("&[{}]", parts.join(", "));
                 (t.clone(), t)
@@ -544,7 +546,7 @@ impl Layout {
             Layout::Slots(_) => {
                 let mut parts = Vec::new();
                 for v in value.list() {
-                    let l = text::literal(v.bytes())?;
+                    let l = text::literal(cx, v.bytes())?;
                     parts.push(em.node("&'static str", l.clone(), l, &format!("{hint}_slot"), false)?);
                 }
                 em.node(&self.rust(), join("&[", &parts, 0), join("&[", &parts, 1), hint, false)?
@@ -553,7 +555,7 @@ impl Layout {
                 let t = format!("0x{:08x}", value.int());
                 (t.clone(), t)
             }
-            Layout::Lines(_) => lines_emit(value, em, hint)?,
+            Layout::Lines(_) => lines_emit(cx, value, em, hint)?,
             Layout::Ptr(inner) => inner.emit(value, em, hint)?,
             Layout::Opt(inner) => match value {
                 Value::None => ("None".into(), "None".into()),
@@ -595,7 +597,7 @@ impl Layout {
                         Value::None => some.push(("None".to_string(), "None".to_string())),
                         v => {
                             let h = format!("{hint}_{i}");
-                            let (r, t) = lines_emit(v, em, &h)?;
+                            let (r, t) = lines_emit(cx, v, em, &h)?;
                             let (r, t) = em.node("&'static [&'static str]", r, t, &h, true)?;
                             some.push((format!("Some({r})"), format!("Some({t})")));
                         }
@@ -623,22 +625,17 @@ fn join(open: &str, parts: &[(String, String)], k: usize) -> String {
     format!("{open}{}{close}", items.join(", "))
 }
 
-fn lines_emit(value: &Value, em: &mut Emitter, hint: &str) -> Result<(String, String), String> {
+fn lines_emit(cx: &Gen, value: &Value, em: &mut Emitter, hint: &str) -> Result<(String, String), String> {
     let mut parts = Vec::new();
     for v in value.list() {
-        let l = text::literal(v.bytes())?;
+        let l = text::literal(cx, v.bytes())?;
         parts.push(em.node("&'static str", l.clone(), l, &format!("{hint}_line"), false)?);
     }
     em.node("&'static [&'static str]", join("&[", &parts, 0), join("&[", &parts, 1), hint, false)
 }
 
 /// {enum: {variant: symbol}}.
-type Funcs = std::collections::BTreeMap<&'static str, std::collections::BTreeMap<String, String>>;
-
-thread_local! {
-    /// Every function a `Func` layout named, for `types.rs`.
-    pub static FUNCS: std::cell::RefCell<Funcs> = const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
-}
+pub(crate) type Funcs = std::collections::BTreeMap<&'static str, std::collections::BTreeMap<String, String>>;
 
 /// A function's variant: its name without the arguments' mangling and the
 /// `ccEntry` of the entry constructors, capitalised
@@ -652,12 +649,12 @@ const LATER_FUNCS: [(&str, [u32; 3]); 1] = [
     ("ccEntryGimPgFlag", [0x005F_CB40, 0x005F_A570, 0x004E_CFD0]),
 ];
 
-fn later_func(v: Vol, va: u32) -> Option<&'static str> {
+fn later_func(v: Volume, va: u32) -> Option<&'static str> {
     let k = match v {
-        Vol::Inf => return None,
-        Vol::Mut => 0,
-        Vol::Out => 1,
-        Vol::Qua => 2,
+        Volume::Inf => return None,
+        Volume::Mut => 0,
+        Volume::Out => 1,
+        Volume::Qua => 2,
     };
     LATER_FUNCS.iter().find(|f| f.1[k] == va).map(|f| f.0)
 }
@@ -697,8 +694,9 @@ pub fn float_literal(bits: u32) -> String {
 /// Two passes over every volume's values: the first counts each part,
 /// the second writes every part seen more than once as one const and
 /// refers to it.
-#[derive(Default)]
-pub struct Emitter {
+pub struct Emitter<'g> {
+    /// The run, which keeps every function a `Func` names.
+    pub cx: &'g Gen,
     pub counting: bool,
     counts: HashMap<(String, String), usize>,
     names: HashMap<(String, String), String>,
@@ -706,7 +704,18 @@ pub struct Emitter {
     pub consts: Vec<String>,
 }
 
-impl Emitter {
+impl<'g> Emitter<'g> {
+    pub fn new(cx: &'g Gen) -> Self {
+        Emitter {
+            cx,
+            counting: false,
+            counts: HashMap::new(),
+            names: HashMap::new(),
+            taken: std::collections::HashSet::new(),
+            consts: Vec::new(),
+        }
+    }
+
     /// Only a whole row of an entry's array, or a whole entry (`hoist`), is
     /// written once and named when two or more volumes hold it.
     pub fn node(

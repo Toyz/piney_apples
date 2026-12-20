@@ -52,7 +52,7 @@ pub(crate) fn check_image(disc: &str) -> PathBuf {
     let iso = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../work/{disc}/{disc}.iso"));
     if iso.exists() {
         let _one = MAKING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        piney_build::image_data(&iso).unwrap_or_else(|e| panic!("{e}"));
+        piney_build::image_data(&mut piney_build::Gen::new(), &iso).unwrap_or_else(|e| panic!("{e}"));
     }
     iso
 }
@@ -1856,13 +1856,14 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let playing: Vec<PathBuf> = if built.is_empty() { vec![iso.clone()] } else { built };
     // Every disc named first: a later volume's data is made with
     // Infection's beside it, whichever comes first or has its data.
+    let mut cx = piney_build::Gen::new();
     for path in &playing {
         if let Ok(v) = crate::open_disc(path).and_then(|mut d| d.volume()) {
-            piney_build::use_disc(v, path);
+            cx.use_disc(v, path.clone());
         }
     }
     for path in &playing {
-        match piney_build::image_data(path) {
+        match piney_build::image_data(&mut cx, path) {
             Ok(true) => println!("{}: the port's data made from the disc (once)", path.display()),
             Ok(false) => {}
             Err(e) => {

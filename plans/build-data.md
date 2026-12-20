@@ -78,7 +78,7 @@ stable ids so an override can name one line rather than replace a file.
    tools' and checks' copy in `work/data/<volume>/TABLES/`, which
    `piney-gen gen` writes). 12 MB of Rust became 388 KB of types.
    The generator reads the discs themselves (`piney_gen::source`, named
-   by `piney_build::use_disc`): each volume's executable, overlays and
+   by `Gen::use_disc` on the run's `piney_gen::context::Gen`): each volume's executable, overlays and
    `DATA.BIN` from its own disc, and the later volumes' carried names and
    carry made in memory from it and Infection's disc (about 17 s for
    Mutation, 35 s each for Outbreak and Quarantine), the tables' layouts

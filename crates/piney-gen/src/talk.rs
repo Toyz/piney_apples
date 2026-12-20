@@ -7,17 +7,16 @@
 //! volume's are told by shape (`emode`, a name and a text), as long as
 //! Infection's at least where the carry puts that very object.
 
-use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
-use crate::dtype::dwarf;
+use crate::context::Gen;
 use crate::dwarf::{Dwarf, Ty};
 use crate::layout::{Value, text_at};
-use crate::locate::{carried, extract};
-use crate::manifest::{ev_msg, groups};
+use crate::locate::carried;
+use crate::manifest::ev_msg;
 use crate::text::plausible;
-use crate::volume::{Ctx, Vol, ctx};
+use crate::volume::{Ctx, Volume};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -31,12 +30,7 @@ const INF_CHARACTERS: u32 = 18;
 const LATER_CHARACTERS: u32 = 21;
 
 /// {address: (kind, count)}.
-type Objects = Rc<BTreeMap<u32, (Kind, u32)>>;
-
-thread_local! {
-    static INF: RefCell<Option<Objects>> = const { RefCell::new(None) };
-    static CLOSURE: RefCell<HashMap<Vol, Objects>> = RefCell::new(HashMap::new());
-}
+pub(crate) type Objects = Rc<BTreeMap<u32, (Kind, u32)>>;
 
 fn classify(dw: &Dwarf, t: &Ty) -> Option<(Kind, Option<u32>)> {
     let (n, inner) = match t {
@@ -60,12 +54,14 @@ fn classify(dw: &Dwarf, t: &Ty) -> Option<(Kind, Option<u32>)> {
 }
 
 /// Infection's message globals: {address: (kind, count)}.
-fn inf_objects() -> Result<Objects, String> {
-    if let Some(x) = INF.with(|i| i.borrow().clone()) {
-        return Ok(x);
-    }
+fn inf_objects(cx: &Gen) -> Result<Objects, String> {
+    cx.talk_inf.try_get((), || find_inf_objects(cx))
+}
+
+/// [`inf_objects`] read from the DWARF.
+fn find_inf_objects(cx: &Gen) -> Result<Objects, String> {
     let mut out: BTreeMap<u32, (Kind, u32)> = BTreeMap::new();
-    let dw = dwarf()?;
+    let dw = cx.dwarf()?;
     for (addr, t) in dw.globals() {
         let Some((kind, n)) = classify(&dw, &t) else { continue };
         let n = match n {
@@ -73,7 +69,7 @@ fn inf_objects() -> Result<Objects, String> {
             None => {
                 // An extern declaration: the symbol's size.
                 let ov = if addr < 0x0040_0000 { None } else { Some("gcmn") };
-                let p = ctx(Vol::Inf, ov).p;
+                let p = cx.ctx(Volume::Inf, ov).p;
                 match p.symbol_at(addr, 0) {
                     Some((s, 0)) if s.size != 0 => s.size / if kind == Kind::Rec { RECORD } else { 4 },
                     _ => continue,
@@ -87,9 +83,7 @@ fn inf_objects() -> Result<Objects, String> {
             }
         }
     }
-    let out = Rc::new(out);
-    INF.with(|i| *i.borrow_mut() = Some(out.clone()));
-    Ok(out)
+    Ok(Rc::new(out))
 }
 
 fn text(c: &Ctx, va: u32) -> Option<Vec<u8>> {
@@ -131,12 +125,12 @@ fn shape(c: &Ctx, va: u32) -> (Kind, u32) {
 }
 
 /// The addresses the talk pages start from in the volume.
-fn roots(v: Vol) -> Result<Vec<u32>, String> {
-    let gs = groups()?;
+fn roots(cx: &Gen, v: Volume) -> Result<Vec<u32>, String> {
+    let gs = cx.groups()?;
     let get = |g: &str, e: &str| -> Result<Value, String> {
         let g = gs.iter().find(|x| x.name == g).unwrap();
         let i = g.entries.iter().position(|x| x.name == e).unwrap();
-        Ok(extract(g, v)?[i].clone())
+        Ok(cx.extract(g, v)?[i].clone())
     };
     let mut out: Vec<u32> = Vec::new();
     for row in get("battle", "npcs")?.list() {
@@ -168,13 +162,8 @@ fn roots(v: Vol) -> Result<Vec<u32>, String> {
 }
 
 /// {address: (kind, count)} of every object the roots reach.
-fn closure(v: Vol) -> Result<Objects, String> {
-    if let Some(x) = CLOSURE.with(|m| m.borrow().get(&v).cloned()) {
-        return Ok(x);
-    }
-    let out = Rc::new(if v == Vol::Inf { inf_closure()? } else { later_closure(v)? });
-    CLOSURE.with(|m| m.borrow_mut().insert(v, out.clone()));
-    Ok(out)
+fn closure(cx: &Gen, v: Volume) -> Result<Objects, String> {
+    cx.talk_closure.try_get(v, || Ok(Rc::new(if v == Volume::Inf { inf_closure(cx)? } else { later_closure(cx, v)? })))
 }
 
 /// The size of one of an object's elements.
@@ -184,15 +173,15 @@ fn stride(kind: Kind) -> u32 {
 
 /// Infection's closure: each address reached is in the object its DWARF
 /// declares there.
-fn inf_closure() -> Result<BTreeMap<u32, (Kind, u32)>, String> {
-    let c = ctx(Vol::Inf, Some("gcmn"));
-    let mut known: BTreeMap<u32, (Kind, u32)> = (*inf_objects()?).clone();
+fn inf_closure(cx: &Gen) -> Result<BTreeMap<u32, (Kind, u32)>, String> {
+    let c = cx.ctx(Volume::Inf, Some("gcmn"));
+    let mut known: BTreeMap<u32, (Kind, u32)> = (*inf_objects(cx)?).clone();
     let containing = |known: &BTreeMap<u32, (Kind, u32)>, a: u32| -> Option<u32> {
         let (&s, &(kind, n)) = known.range(..=a).next_back()?;
         (a < s + n * stride(kind)).then_some(s)
     };
     let mut out: BTreeMap<u32, (Kind, u32)> = BTreeMap::new();
-    let mut todo = roots(Vol::Inf)?;
+    let mut todo = roots(cx, Volume::Inf)?;
     while let Some(a) = todo.pop() {
         if a == 0 {
             continue;
@@ -227,13 +216,13 @@ fn follow(c: &Ctx, s: u32, (kind, n): (Kind, u32), todo: &mut Vec<u32>) {
 /// them), so each address reached is an object of its own shape, at least
 /// Infection's count where the carry puts that very object there; objects
 /// that overlap are then one.
-fn later_closure(v: Vol) -> Result<BTreeMap<u32, (Kind, u32)>, String> {
-    let c = ctx(v, Some("gcmn"));
+fn later_closure(cx: &Gen, v: Volume) -> Result<BTreeMap<u32, (Kind, u32)>, String> {
+    let c = cx.ctx(v, Some("gcmn"));
     let mut inf: HashMap<u32, (Kind, u32)> = HashMap::new();
-    for (&at, &(kind, n)) in inf_objects()?.iter() {
+    for (&at, &(kind, n)) in inf_objects(cx)?.iter() {
         let sec = if at >= 0x0040_0000 { 1 } else { 0 };
-        let found = match carried(v, sec, at)? {
-            None if sec == 0 => carried(v, 1, at)?,
+        let found = match carried(cx, v, sec, at)? {
+            None if sec == 0 => carried(cx, v, 1, at)?,
             found => found,
         };
         let Some(va) = found else { continue };
@@ -243,7 +232,7 @@ fn later_closure(v: Vol) -> Result<BTreeMap<u32, (Kind, u32)>, String> {
         inf.insert(va, (kind, n));
     }
     let mut found: BTreeMap<u32, (Kind, u32)> = BTreeMap::new();
-    let mut todo = roots(v)?;
+    let mut todo = roots(cx, v)?;
     while let Some(a) = todo.pop() {
         if a == 0 || found.contains_key(&a) || !mapped(&c, a) {
             continue;
@@ -277,9 +266,10 @@ fn later_closure(v: Vol) -> Result<BTreeMap<u32, (Kind, u32)>, String> {
 /// [(address, [record], [(name, str) addresses])] of the record arrays
 /// reached, by address.
 pub fn records(c: &Ctx) -> Result<Value, String> {
-    let ev = ev_msg();
+    let cx = c.cx;
+    let ev = ev_msg(cx);
     let mut out = Vec::new();
-    for (&s, &(kind, n)) in closure(c.volume)?.iter() {
+    for (&s, &(kind, n)) in closure(cx, c.volume)?.iter() {
         if kind != Kind::Rec {
             continue;
         }
@@ -301,8 +291,9 @@ pub fn records(c: &Ctx) -> Result<Value, String> {
 
 /// [(address, [word])] of the pointer tables reached, by address.
 pub fn pointers(c: &Ctx) -> Result<Value, String> {
+    let cx = c.cx;
     let mut out = Vec::new();
-    for (&s, &(kind, n)) in closure(c.volume)?.iter() {
+    for (&s, &(kind, n)) in closure(cx, c.volume)?.iter() {
         if kind != Kind::Ptr {
             continue;
         }

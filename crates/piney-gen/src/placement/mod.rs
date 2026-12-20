@@ -11,28 +11,29 @@ pub mod field;
 pub mod sound;
 pub mod statics;
 
-use crate::volume::Vol;
+use crate::context::Gen;
+use crate::volume::Volume;
 
 /// What makes a placement group's file for a volume: None where the
 /// volume has no such table.
-pub type Maker = fn(Vol) -> Result<Option<Vec<u8>>, String>;
+pub type Maker = fn(&Gen, Volume) -> Result<Option<Vec<u8>>, String>;
 
 /// The placement groups, by their file's name.
 pub const GROUPS: &[(&str, Maker)] = &[
-    ("area", |v| read(v, |v| area::bytes(v).map(Some))),
-    ("dungeon", |v| read(v, |v| dungeon::bytes(v).map(Some))),
-    ("field", |v| read(v, |v| field::bytes(v).map(Some))),
-    ("setbl", |v| read(v, sound::setbl)),
-    ("sound", |v| read(v, |v| sound::bytes(v).map(Some))),
-    ("statics", |v| read(v, |v| statics::bytes(v).map(Some))),
+    ("area", |cx, v| read(cx, v, |cx, v| area::bytes(cx, v).map(Some))),
+    ("dungeon", |cx, v| read(cx, v, |cx, v| dungeon::bytes(cx, v).map(Some))),
+    ("field", |cx, v| read(cx, v, |cx, v| field::bytes(cx, v).map(Some))),
+    ("setbl", |cx, v| read(cx, v, sound::setbl)),
+    ("sound", |cx, v| read(cx, v, |cx, v| sound::bytes(cx, v).map(Some))),
+    ("statics", |cx, v| read(cx, v, |cx, v| statics::bytes(cx, v).map(Some))),
 ];
 
 /// `make` for the volume once its programs and Infection's are read
-/// ([`crate::volume::load`]).
-fn read(v: Vol, make: Maker) -> Result<Option<Vec<u8>>, String> {
-    crate::volume::load(Vol::Inf)?;
-    crate::volume::load(v)?;
-    make(v)
+/// ([`Gen::load`]).
+fn read(cx: &Gen, v: Volume, make: Maker) -> Result<Option<Vec<u8>>, String> {
+    cx.load(Volume::Inf)?;
+    cx.load(v)?;
+    make(cx, v)
 }
 
 /// Bytes in `piney_data::store`'s form.

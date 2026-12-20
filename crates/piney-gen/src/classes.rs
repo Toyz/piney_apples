@@ -14,9 +14,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use piney_data::le::Le;
 
+use crate::context::Gen;
 use crate::dwarf::{TAG_CLASS, TAG_STRUCT, Ty};
 use crate::program::{OVERLAYS, Program};
-use crate::volume::VOLUMES;
+use crate::volume::Volume;
 
 /// DWARF 1's `TAG_inheritance`: a base class, its type the base.
 const TAG_INHERITANCE: u16 = 0x1c;
@@ -54,8 +55,8 @@ fn variant(name: &str) -> String {
 }
 
 /// Every class with its base and addresses.
-fn classes() -> Result<BTreeMap<String, Class>, String> {
-    let dw = crate::dtype::dwarf()?;
+fn classes(cx: &Gen) -> Result<BTreeMap<String, Class>, String> {
+    let dw = cx.dwarf()?;
     // Infection's DWARF: each named class and struct, with its first base.
     let mut bases: BTreeMap<String, Option<String>> = BTreeMap::new();
     for d in &dw.dies {
@@ -75,8 +76,8 @@ fn classes() -> Result<BTreeMap<String, Class>, String> {
         }
     }
     let mut out: BTreeMap<String, Class> = BTreeMap::new();
-    for v in VOLUMES {
-        let text = crate::source::symbols_text(v)?;
+    for v in Volume::ALL {
+        let text = cx.symbols_text(v)?;
         for line in text.lines().filter(|l| !l.starts_with('#')) {
             let f: Vec<&str> = line.split('\t').collect();
             let (Some(va), Some(sym)) = (f.get(1).and_then(|a| u32::from_str_radix(a, 16).ok()), f.get(4)) else {
@@ -108,7 +109,7 @@ fn classes() -> Result<BTreeMap<String, Class>, String> {
         // the code: the Root Towns (Quarantine's `ROOTTOWN06`, which
         // Mutation's and Outbreak's gcmn carry unreached) and `ccSpcStart`'s
         // fellows (Quarantine's 18-20).
-        let p = crate::volume::open(v, Some("gcmn"))?.p;
+        let p = cx.open(v, Some("gcmn"))?.p;
         let k = v.index();
         for f in found(&p)? {
             let c = out
@@ -137,7 +138,7 @@ fn classes() -> Result<BTreeMap<String, Class>, String> {
         // What every other constructor stores into its object.
         for c in out.values_mut() {
             if let (Some(ctor), true) = (c.ctor[k], c.stores[k].is_empty()) {
-                let p = crate::volume::open(v, c.overlay[k])?.p;
+                let p = cx.open(v, c.overlay[k])?.p;
                 c.stores[k] = stores(&p, ctor, sized_end(&p, ctor)?)?;
             }
         }
@@ -187,7 +188,7 @@ fn vtables(out: &mut BTreeMap<String, Class>) -> Result<(), String> {
     };
     let mut own: BTreeMap<(String, usize), u32> = BTreeMap::new();
     for (n, c) in out.iter() {
-        for (k, v) in VOLUMES.iter().enumerate() {
+        for (k, v) in Volume::ALL.iter().enumerate() {
             for a in ancestors(n) {
                 let Some(t) = out.get(&a).and_then(|c| c.vtable[k]) else { continue };
                 let Some(&(at, _)) = c.stores[k].iter().rfind(|s| s.1 == t) else { continue };
@@ -200,7 +201,7 @@ fn vtables(out: &mut BTreeMap<String, Class>) -> Result<(), String> {
     let polymorphic = |a: &String| out.get(a).is_some_and(|c| c.vtable.iter().any(Option::is_some));
     let mut read: Vec<(String, usize, u32)> = Vec::new();
     for (n, c) in out.iter() {
-        for (k, v) in VOLUMES.iter().enumerate() {
+        for (k, v) in Volume::ALL.iter().enumerate() {
             if c.ctor[k].is_none() {
                 continue;
             }
@@ -242,10 +243,10 @@ fn vtables(out: &mut BTreeMap<String, Class>) -> Result<(), String> {
 /// no symbol names is the class's own, the named one then stored by no
 /// constructor (Mutation's `ccBossEffEnergyGrow2`).
 fn reassign(out: &mut BTreeMap<String, Class>, n: &str, k: usize, t: u32) -> Result<(), String> {
-    let v = VOLUMES[k];
+    let v = Volume::ALL[k];
     let c = &out[n];
     let named = c.vtable[k];
-    if v == crate::volume::Vol::Inf {
+    if v == crate::volume::Volume::Inf {
         return Err(format!("{} {n}: the symbols' vtable {named:x?}, the code's {t:#x}", v.tag()));
     }
     let Some(m) = out.keys().find(|m| out[*m].vtable[k] == Some(t)).cloned() else {
@@ -453,8 +454,8 @@ fn found(p: &Program) -> Result<Vec<Found>, String> {
 /// `crates/piney-data/src/classes.rs`, unformatted: the enum (names
 /// only), one table row a class, and the families as narrow enums with
 /// the same discriminants.
-pub fn render() -> Result<String, String> {
-    let cs = classes()?;
+pub fn render(cx: &Gen) -> Result<String, String> {
+    let cs = classes(cx)?;
     let mut seen = BTreeSet::new();
     for n in cs.keys() {
         if !seen.insert(variant(n)) {

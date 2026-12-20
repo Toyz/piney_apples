@@ -36,6 +36,8 @@ pub struct VolumeInfo {
     pub executable: &'static str,
     /// Its folder under `work/`, and the tools' name for it.
     pub dir: &'static str,
+    /// The worklog's and the tools' tag: `INF`, `MUT`, `OUT`, `QUA`.
+    pub tag: &'static str,
     /// `GCMN.PRG`'s length and its FNV-1a 64-bit hash.
     pub gcmn: (usize, u64),
     /// `charTbl`'s rows, the characters: 18, and from Mutation on 21 (the
@@ -49,6 +51,7 @@ static INFO: PerVolume<VolumeInfo> = PerVolume::new([
         name: "Infection",
         executable: "SLUS_202.67",
         dir: "infection",
+        tag: "INF",
         gcmn: (3_121_280, 0x9349_383e_707e_0cad),
         characters: 18,
     },
@@ -57,6 +60,7 @@ static INFO: PerVolume<VolumeInfo> = PerVolume::new([
         name: "Mutation",
         executable: "SLUS_205.62",
         dir: "mutation",
+        tag: "MUT",
         gcmn: (3_322_624, 0x5fb2_3ba6_c872_3733),
         characters: 21,
     },
@@ -65,6 +69,7 @@ static INFO: PerVolume<VolumeInfo> = PerVolume::new([
         name: "Outbreak",
         executable: "SLUS_205.63",
         dir: "outbreak",
+        tag: "OUT",
         gcmn: (3_335_680, 0xe10a_f1cf_b577_2638),
         characters: 21,
     },
@@ -73,6 +78,7 @@ static INFO: PerVolume<VolumeInfo> = PerVolume::new([
         name: "Quarantine",
         executable: "SLUS_205.64",
         dir: "quarantine",
+        tag: "QUA",
         gcmn: (3_377_280, 0x97a3_9d71_5e01_020f),
         characters: 21,
     },
@@ -136,6 +142,16 @@ impl Volume {
     /// Its folder under `work/` ([`VolumeInfo::dir`]).
     pub fn dir(self) -> &'static str {
         self.info().dir
+    }
+
+    /// Its tag ([`VolumeInfo::tag`]).
+    pub fn tag(self) -> &'static str {
+        self.info().tag
+    }
+
+    /// The volume a tag names: `INF`, `MUT`, `OUT` or `QUA`.
+    pub fn from_tag(tag: &str) -> Option<Volume> {
+        Volume::ALL.into_iter().find(|v| v.tag() == tag)
     }
 }
 

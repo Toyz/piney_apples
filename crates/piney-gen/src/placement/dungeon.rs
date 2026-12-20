@@ -14,8 +14,9 @@ use piney_data::le::Le;
 use piney_eemu::cpu::Features;
 
 use super::{Out, latin1};
+use crate::context::Gen;
 use crate::program::Program;
-use crate::volume::{Vol, ctx};
+use crate::volume::Volume;
 use crate::xfer;
 
 /// Dungeon type -> room table suffix (MakeFloor's jump tables).
@@ -578,8 +579,8 @@ fn fog(p: &Program) -> Result<(u32, Vec<FogBlock>), String> {
 
 /// WORLD_MAN::SetDungeonTexClut for a random area (eventAreaNumber 0), run
 /// in piney-eemu: [server][field type] -> (clutType, texType).
-fn tex_clut(v: Vol) -> Result<Vec<Vec<(u32, u32)>>, String> {
-    let c = ctx(v, None);
+fn tex_clut(cx: &Gen, v: Volume) -> Result<Vec<Vec<(u32, u32)>>, String> {
+    let c = cx.ctx(v, None);
     let p = &c.p;
     let mut m = crate::sinit::machine(p, Features::default());
     let (wm, game) = (0x0120_0000u32, 0x0120_2000u32);
@@ -613,8 +614,8 @@ fn exits(bits: u32, what: &str) -> Result<u8, String> {
 }
 
 /// The volume's `piney_data::dungeon::Tables`.
-pub fn bytes(v: Vol) -> Result<Vec<u8>, String> {
-    let c = ctx(v, Some("gcmn"));
+pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
+    let c = cx.ctx(v, Some("gcmn"));
     let p = &c.p;
     let mut out = Out::default();
     out.u32(p.u32(sym(p, "volumeNum")?)?);
@@ -808,7 +809,7 @@ pub fn bytes(v: Vol) -> Result<Vec<u8>, String> {
         out.u32(at(hacked));
         out.u32(at(forest));
     }
-    for row in tex_clut(v)? {
+    for row in tex_clut(cx, v)? {
         for (clut, tex) in row {
             out.u8(clut as u8);
             out.u8(tex as u8);

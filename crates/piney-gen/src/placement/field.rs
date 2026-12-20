@@ -15,8 +15,9 @@ use piney_eemu::cpu::Features;
 use piney_eemu::machine::Machine;
 
 use super::{Out, latin1};
+use crate::context::Gen;
 use crate::program::Program;
-use crate::volume::{Vol, ctx};
+use crate::volume::Volume;
 use crate::xfer;
 
 const FIELD_TYPES: u32 = 11;
@@ -625,8 +626,8 @@ fn aurora(p: &Program) -> Result<Vec<String>, String> {
 }
 
 /// The volume's `piney_data::field::Tables`.
-pub fn bytes(v: Vol) -> Result<Vec<u8>, String> {
-    let c = ctx(v, Some("gcmn"));
+pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
+    let c = cx.ctx(v, Some("gcmn"));
     let p = &c.p;
     let mut out = Out::default();
     out.u32(p.u32(sym(p, "volumeNum")?.0)?);

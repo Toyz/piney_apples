@@ -7,8 +7,9 @@
 //! symbols).
 
 use super::{Out, latin1};
+use crate::context::Gen;
 use crate::program::Program;
-use crate::volume::Vol;
+use crate::volume::Volume;
 use piney_data::le::Le;
 
 fn sym(p: &Program, name: &str) -> Result<(u32, u32), String> {
@@ -68,8 +69,8 @@ fn substitutes(p: &Program) -> Result<Vec<u32>, String> {
 }
 
 /// The volume's `AreaTables`.
-pub fn bytes(v: Vol) -> Result<Vec<u8>, String> {
-    let ctx = crate::volume::ctx(v, None);
+pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
+    let ctx = cx.ctx(v, None);
     let p = &ctx.p;
     let mut out = Out::default();
     // words: every table's rows, in search order.

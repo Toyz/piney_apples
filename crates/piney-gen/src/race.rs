@@ -4,12 +4,10 @@
 //! `lui`/`addiu` pairs into the overlay's data, strings aside) are its
 //! tables, in the order the code first builds them. None on Infection.
 
-use std::cell::RefCell;
-use std::collections::HashMap;
 
 use piney_data::le::Le;
 
-use crate::volume::{Ctx, Vol};
+use crate::volume::{Ctx, Volume};
 
 /// Every table address the race reads (MUT gcmn addresses in the docs).
 #[derive(Clone, Debug, Default)]
@@ -59,10 +57,6 @@ pub struct RaceAddrs {
     /// The breeder's Talk once the race is offered (`TalkMenu`, menu 47,
     /// MUT 0x0056d2a8): its record (0x00660b40).
     pub talk: u32,
-}
-
-thread_local! {
-    static FOUND: RefCell<HashMap<Vol, Result<RaceAddrs, String>>> = RefCell::new(HashMap::new());
 }
 
 /// The overlay's code as (first address, words).
@@ -274,13 +268,8 @@ fn find_word(c: &Ctx, v: u32) -> Option<u32> {
 
 /// The race's table addresses on the volume (Mutation on).
 pub fn addrs(c: &Ctx) -> Result<RaceAddrs, String> {
-    if c.volume == Vol::Inf {
+    if c.volume == Volume::Inf {
         return Err("Infection has no Flag Race".into());
     }
-    if let Some(r) = FOUND.with(|m| m.borrow().get(&c.volume).cloned()) {
-        return r;
-    }
-    let r = find(c);
-    FOUND.with(|m| m.borrow_mut().insert(c.volume, r.clone()));
-    r
+    c.cx.race_addrs.get(c.volume, || find(c))
 }
