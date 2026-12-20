@@ -13,6 +13,7 @@ use crate::geom::{
 use crate::gimmick::prim::{RadInfo, RadOut, RadWorld, Radiate, fractional_hsv};
 use crate::rules::damage::fptosi;
 use crate::world::Note;
+use piney_data::le::Le;
 
 /// `sizeof(ccEnemyWpInfo)`.
 pub const INFO_SIZE: usize = 0x60;
@@ -76,18 +77,16 @@ impl WpInfo {
     /// A row from its 0x60 bytes and the names its +0x00 and +0x04 point
     /// at.
     pub fn from_bytes(b: &[u8], chunk: String, node: String) -> WpInfo {
-        let w = |o: usize| u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]);
-        let h = |o: usize| u16::from_le_bytes([b[o], b[o + 1]]);
         WpInfo {
             chunk,
             node,
-            flags: w(8),
-            scale: w(0xc),
-            tension: w(0x10),
-            between: h(0x14),
-            life: h(0x16),
-            edges: h(0x18),
-            pts: std::array::from_fn(|i| std::array::from_fn(|k| w(0x20 + 16 * i + 4 * k))),
+            flags: b.read_le::<u32>(8),
+            scale: b.read_le::<u32>(0xc),
+            tension: b.read_le::<u32>(0x10),
+            between: b.read_le::<u16>(0x14),
+            life: b.read_le::<u16>(0x16),
+            edges: b.read_le::<u16>(0x18),
+            pts: std::array::from_fn(|i| std::array::from_fn(|k| b.read_le::<u32>(0x20 + 16 * i + 4 * k))),
         }
     }
 

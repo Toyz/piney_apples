@@ -5,6 +5,7 @@
 //! makes are the samples play queued, and the sound's place in them is the
 //! engine's own.
 
+use crate::le::Le;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::archive::FileKey;
@@ -35,12 +36,11 @@ impl Blocks {
 
     /// The blocks' samples in `data`, interleaved left, right.
     fn decode(&self, data: &[u8], out: &mut Vec<i16>) {
-        let sample = |at: usize| data.get(at..at + 2).map_or(0, |b| i16::from_le_bytes([b[0], b[1]]));
         for b in 0..self.count {
             let block = self.at + 4 * self.words * b;
             for i in 0..self.words {
-                out.push(sample(block + 2 * i));
-                out.push(sample(block + 2 * (self.words + i)));
+                out.push(data.get_le::<i16>(block + 2 * i).unwrap_or(0));
+                out.push(data.get_le::<i16>(block + 2 * (self.words + i)).unwrap_or(0));
             }
         }
     }

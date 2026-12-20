@@ -6,28 +6,25 @@
 //! from that frame on (`ccStream::DecodeFrameChunk` 0x0014e1b0).
 
 use crate::assets::SceneFile;
+use piney_data::le::Le;
 
 const TOP: u16 = 0xff01;
 const F_CAMERA: u16 = 0x0502;
-
-fn u32_at(d: &[u8], at: usize) -> u32 {
-    d.get(at..at + 4).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()))
-}
 
 /// Every sub-chunk of animation `anim`: (frame, kind, payload offset, words).
 fn walk(file: &SceneFile, anim: usize) -> Vec<(u32, u16, usize, usize)> {
     let d = &file.ccs.data;
     let a = &file.anims[anim];
-    let words = u32_at(d, a.offset + 16) as usize;
+    let words = d.get_le::<u32>(a.offset + 16).unwrap_or(0) as usize;
     let mut p = a.offset + 20;
     let end = p + 4 * words;
     let mut frame = 0u32;
     let mut out = Vec::new();
     while p + 8 <= end.min(d.len()) {
-        let kind = u32_at(d, p) as u16;
-        let n = u32_at(d, p + 4) as usize;
+        let kind = d.get_le::<u32>(p).unwrap_or(0) as u16;
+        let n = d.get_le::<u32>(p + 4).unwrap_or(0) as usize;
         if kind == TOP {
-            frame = u32_at(d, p + 8);
+            frame = d.get_le::<u32>(p + 8).unwrap_or(0);
         } else {
             out.push((frame, kind, p + 8, n));
         }
@@ -45,13 +42,13 @@ pub fn camera_records(file: &SceneFile, anim: usize) -> Vec<(u32, u32, u32, [u32
         if kind != F_CAMERA || n < 2 {
             continue;
         }
-        let obj = u32_at(d, q);
-        let flag = u32_at(d, q + 4);
+        let obj = d.get_le::<u32>(q).unwrap_or(0);
+        let flag = d.get_le::<u32>(q + 4).unwrap_or(0);
         let mut vals = [0u32; 8];
         let mut at = q + 8;
         for (bit, v) in vals.iter_mut().enumerate() {
             if flag & (2 << bit) == 0 && at + 4 <= q + 4 * n {
-                *v = u32_at(d, at);
+                *v = d.get_le::<u32>(at).unwrap_or(0);
                 at += 4;
             }
         }

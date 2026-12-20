@@ -504,7 +504,7 @@ pub fn bgm_plan(volume: Volume, context: i32, play_type: i8, hold: bool, w: &Bgm
 pub fn desktop_second(volume: Volume, no: i32) -> bool {
     match no {
         27 | 7 => true,
-        47 => matches!(volume, Volume::Out | Volume::Qua),
+        47 => volume >= Volume::Out,
         _ => false,
     }
 }
@@ -1391,7 +1391,7 @@ impl Driver {
 
     /// `ccSnd +0x13a` as the voice stops read it; Infection's never do.
     fn race_holds_channel(&self) -> bool {
-        self.race_music && self.volume != Volume::Inf
+        self.race_music && self.volume.later()
     }
 
     /// `ccMesVoicePlay` / `ccEvVoiceStop`: flag the slots and take the first

@@ -71,7 +71,7 @@ fn mac_anu_chat_shots() {
         g.render(frame);
         let (wd, ht) = g.target_size();
         let path = format!("{dir}/chat-{f:04}.png");
-        std::fs::write(&path, piney_gs::png::encode(wd, ht, &g.read_back())).unwrap();
+        std::fs::write(&path, piney_data::png::encode(wd, ht, &g.read_back())).unwrap();
         println!("{path}");
         taken += 1;
         taken >= 6
@@ -142,7 +142,7 @@ fn member_chat_shot() {
             g.render(frame);
             let (wd, ht) = g.target_size();
             let path = format!("{dir}/member-{n:04}.png");
-            std::fs::write(&path, piney_gs::png::encode(wd, ht, &g.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(wd, ht, &g.read_back())).unwrap();
             println!("{path}");
         }
     });
@@ -325,7 +325,7 @@ fn chat_member_shots() {
         let (wd, ht) = g.target_size();
         let name = if t == 0 { "order".to_string() } else { format!("menu{t}") };
         let path = format!("{dir}/{name}.png");
-        std::fs::write(&path, piney_gs::png::encode(wd, ht, &g.read_back())).unwrap();
+        std::fs::write(&path, piney_data::png::encode(wd, ht, &g.read_back())).unwrap();
         println!("{path}");
     });
     if run.is_some() {

@@ -7,6 +7,8 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use piney_data::le::Le;
+
 use crate::volume::{Ctx, Vol};
 
 /// Every table address the race reads (MUT gcmn addresses in the docs).
@@ -267,9 +269,7 @@ fn find_word(c: &Ctx, v: u32) -> Option<u32> {
     let lo = (o.text + o.text_size - o.base) as usize;
     let hi = (o.text + o.text_size + o.data_size - o.base) as usize;
     let d = o.data.get(lo..hi.min(o.data.len()))?;
-    (0..d.len() / 4)
-        .find(|&k| u32::from_le_bytes(d[4 * k..4 * k + 4].try_into().unwrap()) == v)
-        .map(|k| o.base + (lo + 4 * k) as u32)
+    (0..d.len() / 4).find(|&k| d.read_le::<u32>(4 * k) == v).map(|k| o.base + (lo + 4 * k) as u32)
 }
 
 /// The race's table addresses on the volume (Mutation on).

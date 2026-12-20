@@ -11,6 +11,7 @@
 //! systems ([`def::DungeonDef`]).
 
 use piney_data::keyed::Keyed;
+use piney_data::le::Le;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -411,7 +412,6 @@ impl Rooms {
 /// (4096 = 1) at +4 of each (`crates/piney-effect/src/eff.rs`).
 fn eff_patterns(ccs: &Ccs) -> HashMap<u32, Vec<u16>> {
     let d: &[u8] = &ccs.data;
-    let u16_at = |p: usize| u16::from_le_bytes([d[p], d[p + 1]]);
     let mut out = HashMap::new();
     for ch in ccs.walk().chunks {
         if ch.in_frames || ch.kind != 0x0e00 {
@@ -421,12 +421,12 @@ fn eff_patterns(ccs: &Ccs) -> HashMap<u32, Vec<u16>> {
         if p + 36 > d.len() {
             continue;
         }
-        let n = usize::from(u16_at(p + 14));
+        let n = usize::from(d.read_le::<u16>(p + 14));
         if p + 36 + 8 * n > d.len() {
             continue;
         }
-        let object = u32::from_le_bytes([d[p], d[p + 1], d[p + 2], d[p + 3]]);
-        out.insert(object, (0..n).map(|i| u16_at(p + 36 + 8 * i + 4)).collect());
+        let object = d.read_le::<u32>(p);
+        out.insert(object, (0..n).map(|i| d.read_le::<u16>(p + 36 + 8 * i + 4)).collect());
     }
     out
 }

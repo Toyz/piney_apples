@@ -136,7 +136,7 @@ fn every_walking_pcs_every_box_is_a_line_on_every_volume() {
             .enumerate()
             .filter(|(_, n)| n.param.base.kind & 8 != 0 && n.param.base.msg != 0)
             .map(|(k, _)| k as i32)
-            .filter(|&k| (30..66).contains(&k) || (volume != Volume::Inf && matches!(k, 120 | 121 | 180..=183)))
+            .filter(|&k| (30..66).contains(&k) || (volume.later() && matches!(k, 120 | 121 | 180..=183)))
             .collect();
         let mut bad = Vec::new();
         let mut seen = 0;
@@ -215,6 +215,6 @@ fn oborozukiyo_shot() {
     g.render(&frame);
     let (w, h) = g.target_size();
     let path = format!("{dir}/mut-oborozukiyo-second-box.png");
-    std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+    std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
     println!("{path}");
 }

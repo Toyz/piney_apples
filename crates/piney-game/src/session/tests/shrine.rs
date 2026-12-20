@@ -734,7 +734,7 @@ fn shrine_map_shots() {
         {
             let (wd, h) = gs.target_size();
             let path = format!("{dir}/f{}-b{}-{n:03}.png", sc.floor, sc.block);
-            std::fs::write(&path, piney_gs::png::encode(wd, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(wd, h, &gs.read_back())).unwrap();
             let (level, info) = match w.area().kind() {
                 MapKind::Dungeon(d) => {
                     let info = d.map.as_ref().map(|m| {
@@ -792,7 +792,7 @@ fn shrine_door_shots() {
         if since <= 120 && since.is_multiple_of(6) {
             let (wd, h) = gs.target_size();
             let path = format!("{dir}/f{}-b{}-{since:03}.png", sc.floor, sc.block);
-            std::fs::write(&path, piney_gs::png::encode(wd, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(wd, h, &gs.read_back())).unwrap();
         }
     });
 }
@@ -971,7 +971,7 @@ fn event_29_shots() {
         {
             let (w, h) = gs.target_size();
             let path = format!("{dir}/{:05}.png", f - t);
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             let c = a.world().combat();
             let kite = c.kite.map(|k| (c.scene.chars[k].hp, c.dead(k)));
             println!("{path}: {} (Kite hp, dead {kite:?})", Mode::title(s));
@@ -1318,7 +1318,7 @@ fn target_cursor_shot() {
             gs.render(&frame);
             let (w, h) = gs.target_size();
             let path = format!("{dir}/cursor{taken}.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             eprintln!("{path}");
             taken += 1;
             if taken == 2 {
@@ -1694,7 +1694,7 @@ fn grunty_food_shots() {
         gs.render(frame);
         let (w, h) = gs.target_size();
         let path = format!("{dir}/{name}.png");
-        std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+        std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
         println!("{path}: {}", Mode::title(s));
     };
     let mut pad = Pad::default();
@@ -1767,7 +1767,7 @@ fn object_menu_shots() {
             g.render(frame);
             let (wd, ht) = g.target_size();
             let path = format!("{dir}/{shot}.png");
-            std::fs::write(&path, piney_gs::png::encode(wd, ht, &g.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(wd, ht, &g.read_back())).unwrap();
             println!("{path}");
         });
         if run.is_none() {
@@ -1932,7 +1932,7 @@ fn symbol_shot() {
             gs.render(&frame);
             let (w, h) = gs.target_size();
             let path = format!("{dir}/symbol.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             eprintln!("{path}");
             return;
         }

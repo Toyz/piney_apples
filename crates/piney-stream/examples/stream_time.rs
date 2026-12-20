@@ -108,7 +108,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             && (at - from) % every == 0
         {
             let (w, h) = gs.target_size();
-            std::fs::write(format!("{dir}/f{at}.png"), piney_gs::png::encode(w, h, &rgba))?;
+            std::fs::write(format!("{dir}/f{at}.png"), piney_data::png::encode(w, h, &rgba))?;
         }
     }
     let n = times.len().max(1) as f64;

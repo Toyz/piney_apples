@@ -96,6 +96,6 @@ fn hopeless_nothingness_shot() {
     g.render(&frame);
     let (w, h) = g.target_size();
     let path = format!("{dir}/mut-field27-dungeon.png");
-    std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+    std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
     println!("{path}: portals and gimmicks {:?}", placed(&s));
 }

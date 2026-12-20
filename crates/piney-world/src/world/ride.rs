@@ -46,7 +46,7 @@ impl World {
     /// `pgDIN` 0 and the camera's type locked. The menu's ban and panels,
     /// `ccPgBgmInit` and the fade (a field's) are the caller's.
     pub fn ride_start(&mut self) -> bool {
-        let town = self.carry.scene.area == 0 && self.volume != piney_data::volume::Volume::Inf;
+        let town = self.carry.scene.area == 0 && self.volume.later();
         let r = &mut self.combat.ride;
         if (self.carry.scene.area != 1 && !town) || r.g.pg_r != 0 {
             return false;

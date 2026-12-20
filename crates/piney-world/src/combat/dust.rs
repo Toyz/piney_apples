@@ -10,6 +10,7 @@
 use piney_battle::enemy::blocks::{self, InfoRef};
 use piney_battle::enemy::entry;
 use piney_battle::enemy::motion::{Call, DustAt};
+use piney_data::le::Le;
 use piney_data::tables::combat;
 
 use super::Combat;
@@ -111,10 +112,8 @@ pub struct Ring {
 pub fn ctrl(rows: &[[u8; 32]], last: &mut [i16], flag: i32, at: &DustAt) -> Vec<Ring> {
     let mut out = Vec::new();
     for (i, (r, last)) in rows.iter().zip(last.iter_mut()).enumerate() {
-        let h = |o: usize| i16::from_le_bytes([r[o], r[o + 1]]);
-        let w = |o: usize| u32::from_le_bytes([r[o], r[o + 1], r[o + 2], r[o + 3]]);
         let (anm, every) = (r[0], r[3]);
-        let (first, end) = (h(4), h(6));
+        let (first, end) = (r.read_le::<i16>(4), r.read_le::<i16>(6));
         let matches = if matches!(anm, 2 | 3) { matches!(at.anm_num, 2 | 3) } else { at.anm_num == i16::from(anm) };
         let f = at.frame_num;
         if !matches || f < first || end < f {
@@ -134,9 +133,9 @@ pub fn ctrl(rows: &[[u8; 32]], last: &mut [i16], flag: i32, at: &DustAt) -> Vec<
         }
         out.push(Ring {
             row: i,
-            ofs: [w(16), w(20), w(24), w(28)],
-            s: w(8),
-            r: w(12),
+            ofs: [r.read_le::<u32>(16), r.read_le::<u32>(20), r.read_le::<u32>(24), r.read_le::<u32>(28)],
+            s: r.read_le::<u32>(8),
+            r: r.read_le::<u32>(12),
             n: i32::from(r[1]),
             life: i32::from(r[2]),
         });

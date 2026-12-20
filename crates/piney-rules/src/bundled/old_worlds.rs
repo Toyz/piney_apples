@@ -103,9 +103,9 @@ impl Rule for OldWorlds {
             (Hook::MailSent(m), Volume::Inf) if m.mail == YASUHIKO => deliver(!m.play, Order::Last),
             // A later volume's new game: in the box already read, where
             // `ReadNewMail` puts it (the first empty place).
-            (Hook::GameStarted(g), v) if v != Volume::Inf && !g.carried => deliver(true, Order::Last),
+            (Hook::GameStarted(g), v) if v.later() && !g.carried => deliver(true, Order::Last),
             // A carried save that never had it: read, with the oldest.
-            (Hook::GameStarted(_), v) if v != Volume::Inf => deliver(true, Order::First),
+            (Hook::GameStarted(_), v) if v.later() => deliver(true, Order::First),
             _ => Vec::new(),
         }
     }

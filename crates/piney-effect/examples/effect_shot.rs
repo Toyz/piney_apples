@@ -339,7 +339,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             };
             let out = format!("{dir}/{effect}_{n:03}.png");
-            std::fs::write(&out, piney_gs::png::encode(w, h, &rgba))?;
+            std::fs::write(&out, piney_data::png::encode(w, h, &rgba))?;
             let live = fx.ctrl.effects.iter().filter(|e| e.status != 0).count();
             println!(
                 "{out}: frame {i}, {live} effects, {} particles, {} draws",

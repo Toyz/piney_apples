@@ -10,6 +10,8 @@
 pub mod elf;
 pub mod locate;
 
+use piney_data::le::Le;
+use piney_data::volume::PerVolume;
 use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::{Arc, OnceLock};
@@ -475,7 +477,7 @@ pub fn raw_scripts(exe: &Executable, layout: &Layout) -> Vec<RawScript> {
     for (event, va, label) in entries {
         let end = starts.range(va + 1..).next().copied().unwrap_or(va + 0x10000);
         let Some(bytes) = exe.read(va, (end - va) as usize) else { continue };
-        let mut shorts: Vec<i16> = bytes.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c)).collect();
+        let mut shorts: Vec<i16> = bytes.le_iter::<i16>().collect();
         while shorts.last() == Some(&0) {
             shorts.pop();
         }
@@ -540,9 +542,9 @@ impl<'a> MessageTables<'a> {
         (0..self.count(base))
             .filter_map(|k| {
                 let r = exe.read(base + RECORD * k, RECORD as usize)?;
-                let mode = i32::from_le_bytes(r[0..4].try_into().unwrap());
-                let name = u32::from_le_bytes(r[4..8].try_into().unwrap());
-                let text = u32::from_le_bytes(r[8..12].try_into().unwrap());
+                let mode = r.read_le::<i32>(0);
+                let name = r.read_le::<u32>(4);
+                let text = r.read_le::<u32>(8);
                 let name = (name != 0).then(|| GameText(exe.cstr(name, 128).unwrap_or_default()));
                 let mut lines: Vec<GameText> =
                     if text != 0 { (0..3).map(|j| GameText(split_line(exe, text, j))).collect() } else { Vec::new() };
@@ -639,14 +641,14 @@ pub fn events_text(v: piney_data::volume::Volume, events: &[Event]) -> String {
 
 /// Each volume's events once read ([`events`]); a read that failed is not
 /// kept, so the next call tries again.
-static PARSED: [OnceLock<Arc<[Event]>>; 4] = [const { OnceLock::new() }; 4];
+static PARSED: PerVolume<OnceLock<Arc<[Event]>>> = PerVolume::new([const { OnceLock::new() }; 4]);
 
 /// Every event of the disc's volume, from its port data ([`EVENTS_FILE`]);
 /// a disc without it (a tool's or a check's image) from its executable.
 /// Read once a run; later calls share it.
 pub fn events(iso: &mut piney_data::iso::Iso) -> Result<Arc<[Event]>, Error> {
     let v = iso.volume()?;
-    let slot = &PARSED[v as usize];
+    let slot = &PARSED[v];
     if let Some(read) = slot.get() {
         return Ok(read.clone());
     }
@@ -670,7 +672,7 @@ pub fn read_events(iso: &mut piney_data::iso::Iso) -> Result<Vec<Event>, Error> 
 
 /// A volume's events as [`events`] read them earlier this run.
 pub fn events_of(v: piney_data::volume::Volume) -> Result<Arc<[Event]>, Error> {
-    PARSED[v as usize].get().cloned().ok_or_else(|| Error::Format(format!("{v}'s scripts are not read yet")))
+    PARSED[v].get().cloned().ok_or_else(|| Error::Format(format!("{v}'s scripts are not read yet")))
 }
 
 #[cfg(test)]

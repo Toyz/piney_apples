@@ -8,6 +8,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use piney_data::le::Le;
+
 use piney_world::area::{Scene, WorldMan, kind};
 use piney_world::dungeon::DungeonArea;
 
@@ -285,7 +287,7 @@ fn dressed_room_shots() {
                 let (wd, h) = gs.target_size();
                 let [x, y, z] = words;
                 let path = format!("{dir}/t{town}-{x}-{y}-{z}-f{}-b{}-{n:03}.png", sc.floor, sc.block);
-                std::fs::write(&path, piney_gs::png::encode(wd, h, &gs.read_back())).unwrap();
+                std::fs::write(&path, piney_data::png::encode(wd, h, &gs.read_back())).unwrap();
                 let [lights, sparks, statues, walls, animated, water] = pieces(d);
                 println!(
                     "{path}: type {} lights {lights} sparks {sparks} walls {walls} animated {animated} water {water} \
@@ -417,7 +419,7 @@ fn the_spring_of_myst_takes_an_item() {
         (0..40)
             .map(|k| 0x30 + 4 * k)
             .filter(|&at| (0..10).contains(&(b[at + 2] as i8)))
-            .map(|at| (i32::from(b[at + 2] as i8) << 16) | i32::from(u16::from_le_bytes([b[at], b[at + 1]])))
+            .map(|at| (i32::from(b[at + 2] as i8) << 16) | i32::from(b.read_le::<u16>(at)))
             .collect()
     };
     // Event 25's bag holds nothing the spring takes (categories 0-9): a

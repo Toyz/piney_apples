@@ -9,7 +9,6 @@
 #![forbid(unsafe_code)]
 
 mod mesh;
-mod png;
 mod render;
 
 use std::path::PathBuf;
@@ -712,7 +711,7 @@ fn shot_mesh(cname: &str, mesh: &Mesh, opts: &Shot) -> Result<(), String> {
     let light = ((camera.eye() - camera.target).normalize_or_zero() + Vec3::Z * 0.6).normalize_or_zero();
     let vp = camera.view_proj(w as f32 / h as f32);
     let rgba = renderer.snapshot(Some(&scene), vp, light.extend(opts.bright), opts.fog, w, h);
-    std::fs::write(out, png::encode(w, h, &rgba)).map_err(|e| e.to_string())?;
+    std::fs::write(out, piney_data::png::encode(w, h, &rgba)).map_err(|e| e.to_string())?;
     let s = &mesh.stats;
     println!(
         "{}: {} models, {} mmats, {} vertices, {} triangles, {} textures{} -> {out}",

@@ -39,7 +39,7 @@ pub enum Tail {
 /// +0x685d + id); from Mutation on also members 18-20 and six NPCs in the
 /// extension ([`by_id::trade_count`], MUT 0x00179ec0 and 0x0017a150).
 fn count_at(x: &Ctx, types: u32, id: i32) -> Option<usize> {
-    if x.texts.volume != Volume::Inf {
+    if x.texts.volume.later() {
         return by_id::trade_count(types as i32, id);
     }
     let k = if types & 4 != 0 {

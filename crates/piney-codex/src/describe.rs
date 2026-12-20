@@ -734,7 +734,7 @@ impl Codex {
         if e.guards.is_empty() {
             return Vec::new();
         }
-        if e.guards_off && self.volume != piney_data::volume::Volume::Inf {
+        if e.guards_off && self.volume.later() {
             return vec![vec![text("Its guards are turned off")]];
         }
         e.guards

@@ -6,7 +6,8 @@
 //! `SSbd` header. It is 16-bit PCM, 48,000 Hz stereo, in 512-byte blocks of
 //! 256 left then 256 right samples, the SPU2's own streaming format.
 
-use crate::{Bytes, Result, format_err};
+use crate::le::Le;
+use crate::{Result, format_err};
 
 pub const PACK: u8 = 0xba;
 pub const SYSTEM_HEADER: u8 = 0xbb;
@@ -55,17 +56,17 @@ pub fn packets(bytes: &[u8]) -> Result<Vec<Packet>> {
             PACK => {
                 // MPEG-2 pack header: 10 bytes after the code, the last's low
                 // three bits the stuffing length.
-                let b4 = bytes.u8_at(p + 4)?;
+                let b4 = bytes.try_le::<u8>(p + 4)?;
                 if b4 & 0xc0 != 0x40 {
                     return format_err(format!("PSS: MPEG-1 pack header at 0x{p:x}"));
                 }
-                p += 14 + (bytes.u8_at(p + 13)? & 7) as usize;
+                p += 14 + (bytes.try_le::<u8>(p + 13)? & 7) as usize;
             }
             END => break,
             _ if id < 0xb9 => return format_err(format!("PSS: start code {id:02x} outside a PES packet at 0x{p:x}")),
             _ => {
-                let len = u16::from_be_bytes([bytes.u8_at(p + 4)?, bytes.u8_at(p + 5)?]) as usize;
-                let body = bytes.slice_at(p + 6, len)?;
+                let len = u16::from_be_bytes([bytes.try_le::<u8>(p + 4)?, bytes.try_le::<u8>(p + 5)?]) as usize;
+                let body = bytes.try_slice(p + 6, len)?;
                 let start = p + 6;
                 p = start + len;
                 if id == SYSTEM_HEADER || id == PADDING {
@@ -78,7 +79,7 @@ pub fn packets(bytes: &[u8]) -> Result<Vec<Packet>> {
                 let stream = if (0xe0..0xf0).contains(&id) {
                     Stream::Video(id - 0xe0)
                 } else if id == PRIVATE_STREAM_1 {
-                    let sub = bytes.slice_at(offset, 4)?;
+                    let sub = bytes.try_slice(offset, 4)?;
                     if sub[0] != 0xff || sub[2] != 0 {
                         return format_err(format!("PSS: private stream sub-header {sub:02x?} at 0x{offset:x}"));
                     }
@@ -97,14 +98,14 @@ pub fn packets(bytes: &[u8]) -> Result<Vec<Packet>> {
 
 /// The MPEG-2 PES header: PTS, DTS and its length (3 + header_data_length).
 fn pes_header(body: &[u8]) -> Result<(Option<u64>, Option<u64>, usize)> {
-    let flags = body.u8_at(0)?;
+    let flags = body.try_le::<u8>(0)?;
     if flags & 0xc0 != 0x80 {
         return format_err("PSS: not an MPEG-2 PES header");
     }
-    let pd = body.u8_at(1)? >> 6;
-    let hl = body.u8_at(2)? as usize;
+    let pd = body.try_le::<u8>(1)? >> 6;
+    let hl = body.try_le::<u8>(2)? as usize;
     let ts = |at: usize| -> Result<u64> {
-        let b = body.slice_at(at, 5)?;
+        let b = body.try_slice(at, 5)?;
         Ok((u64::from(b[0] >> 1) & 7) << 30
             | u64::from(b[1]) << 22
             | u64::from(b[2] >> 1) << 15
@@ -156,18 +157,18 @@ impl Audio {
         if raw.len() < Self::HEADER || &raw[0..4] != b"SShd" || &raw[32..36] != b"SSbd" {
             return format_err("PSS: audio does not start with SShd / SSbd");
         }
-        if raw.u32_at(4)? != 0x18 {
+        if raw.try_le::<u32>(4)? != 0x18 {
             return format_err("PSS: SShd size is not 0x18");
         }
         let header = SoundHeader {
-            format: raw.i32_at(8)?,
-            rate: raw.i32_at(12)?,
-            channels: raw.i32_at(16)?,
-            interleave: raw.i32_at(20)?,
-            loop_start: raw.i32_at(24)?,
-            loop_end: raw.i32_at(28)?,
+            format: raw.try_le::<i32>(8)?,
+            rate: raw.try_le::<i32>(12)?,
+            channels: raw.try_le::<i32>(16)?,
+            interleave: raw.try_le::<i32>(20)?,
+            loop_start: raw.try_le::<i32>(24)?,
+            loop_end: raw.try_le::<i32>(28)?,
         };
-        Ok(Audio { kind, header, body_size: raw.u32_at(36)?, data: raw[Self::HEADER..].to_vec() })
+        Ok(Audio { kind, header, body_size: raw.try_le::<u32>(36)?, data: raw[Self::HEADER..].to_vec() })
     }
 
     /// The sound as interleaved 16-bit samples (left, right, left, ...) for
@@ -189,7 +190,7 @@ impl Audio {
             for i in 0..per {
                 for c in 0..ch {
                     let at = c * il + 2 * i;
-                    out.push(i16::from_le_bytes([blocks[at], blocks[at + 1]]));
+                    out.push(blocks.read_le::<i16>(at));
                 }
             }
         }

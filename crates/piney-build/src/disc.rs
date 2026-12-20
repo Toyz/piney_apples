@@ -9,6 +9,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 use piney_data::iso::{Iso, SECTOR};
+use piney_data::le::Le;
 use piney_data::volume::{GCMN_PATH, Volume, fnv1a64};
 
 /// A disc the port plays, as the build and its stamp name it.
@@ -109,8 +110,8 @@ fn claimed_size(path: &Path) -> Result<Option<u64>, String> {
     if pvd[0] != 1 || &pvd[1..6] != b"CD001" {
         return Ok(None);
     }
-    let blocks = u32::from_le_bytes([pvd[80], pvd[81], pvd[82], pvd[83]]);
-    let block = u16::from_le_bytes([pvd[128], pvd[129]]);
+    let blocks = pvd.read_le::<u32>(80);
+    let block = pvd.read_le::<u16>(128);
     Ok(Some(u64::from(blocks) * u64::from(block)))
 }
 
@@ -272,7 +273,8 @@ pub(crate) mod tests {
     #[test]
     fn the_four_discs() {
         let work = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../work");
-        for (v, dir) in Volume::ALL.into_iter().zip(["infection", "mutation", "outbreak", "quarantine"]) {
+        for v in Volume::ALL {
+            let dir = v.dir();
             let path = work.join(dir).join(format!("{dir}.iso"));
             if !path.exists() {
                 continue;

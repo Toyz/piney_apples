@@ -113,6 +113,6 @@ fn the_show_shots() {
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (w, h) = g.target_size();
-        std::fs::write(format!("{dir}/show-{f:04}.png"), piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+        std::fs::write(format!("{dir}/show-{f:04}.png"), piney_data::png::encode(w, h, &g.read_back())).unwrap();
     });
 }

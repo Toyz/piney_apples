@@ -628,10 +628,14 @@ Where the code does by hand, per kind, what a system should do once:
       (worklog 674: `piney_data::cc`; the order does not matter, checked on
       all 2^32 floats, so `pi_limit`, `wrap_hi`, `wrap_lo`; `orbit` is
       `ahead`; piney-effect's `CcRand`; geom a prelude over cc.)
-- [ ] One little-endian reader trait (about ten copies, each with
+- [x] One little-endian reader trait (about ten copies, each with
       `try_into().unwrap()`); `PerVolume<T>`, `VolumeInfo`, `VolumeRules`
       (no more `[OnceLock; 4]` and `v as usize`, `party_ai`'s 39 `later`
       checks); one PNG encoder (two byte-identical copies).
+      (worklog 675: `piney_data::le::Le` (`read_le` / `get_le` / `try_le`,
+      `le_iter`, `Reader`); `VolumeRules` became `Volume::later()` and
+      `Volume`'s order, the checks being one-off behaviours;
+      `piney_data::png`, four copies in all.)
 - [ ] piney-gen: a `Gen` context in place of 14 thread-locals and its own
       `DISCS`; `Vol` becomes `Volume`; a `record!` macro emitting `Load` and
       `Store` in one field order; drop the second (Rust literal) serialiser

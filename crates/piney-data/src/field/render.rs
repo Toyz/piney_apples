@@ -11,11 +11,12 @@ use super::ee::{self, bits};
 use super::{CHIPS, Cover, Field, MAP, MeshCell, Tables};
 use crate::cc::PI;
 use crate::ccs::{self, Ccs};
+use crate::le::Le;
 use crate::vu0::{
     M4, UNIT, V4, apply, cross, dot, normalize, rot_matrix, rot_matrix_x, rot_matrix_y, rot_matrix_z, vadd, vdiv,
     vscale, vsub,
 };
-use crate::{Bytes, Result, format_err};
+use crate::{Result, format_err};
 
 const ONE: u32 = bits(1.0);
 const MINUS_ONE: u32 = bits(-1.0);
@@ -225,16 +226,16 @@ impl Light {
             if ch.kind == ccs::FRAME {
                 break;
             }
-            if ch.kind != ccs::ANIME || name(d.u32_at(ch.payload())?) != Some(anime) {
+            if ch.kind != ccs::ANIME || name(d.try_le::<u32>(ch.payload())?) != Some(anime) {
                 continue;
             }
-            let words = d.u32_at(ch.payload() + 8)? as usize;
+            let words = d.try_le::<u32>(ch.payload() + 8)? as usize;
             let (mut q, end) = (ch.payload() + 12, ch.payload() + 12 + 4 * words);
             let (mut ambient, mut found) = (None, None);
             while q < end {
-                let kind = d.u32_at(q)? & 0xffff;
-                let n = d.u32_at(q + 4)? as usize;
-                let w = |i: usize| d.u32_at(q + 8 + 4 * i);
+                let kind = d.try_le::<u32>(q)? & 0xffff;
+                let n = d.try_le::<u32>(q + 4)? as usize;
+                let w = |i: usize| d.try_le::<u32>(q + 8 + 4 * i);
                 match kind {
                     TOP if w(0)? != 0 => break,
                     F_AMBIENT => ambient = Some(w(0)?),

@@ -15,6 +15,7 @@ use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::spr::{font_type, make_num, set_clm};
 use crate::talk::{self, TalkReq};
 use crate::window::{disp_square, disp_square_sb, disp_target};
+use piney_data::le::Le;
 
 /// The two strings `FountainMenu3` builds its lines with (gcmn @13687,
 /// @13904: "#G" and "#W?").
@@ -143,7 +144,7 @@ pub fn throwables(x: &Ctx) -> Vec<Item> {
     (0..40)
         .map(|k| {
             let at = 0x30 + 4 * k;
-            Item { id: i16::from_le_bytes([b[at], b[at + 1]]), cat: b[at + 2] as i8, num: b[at + 3] as i8 }
+            Item { id: b.read_le::<i16>(at), cat: b[at + 2] as i8, num: b[at + 3] as i8 }
         })
         .filter(|it| (0..10).contains(&it.cat))
         .collect()

@@ -11,6 +11,8 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
+use piney_data::le::Le;
+
 use memchr::memmem;
 
 use crate::elf::{STT_FUNC, STT_OBJECT, Symbol};
@@ -357,7 +359,7 @@ fn by_pointers(v: Vol, out: &mut Out) {
             let mut found: HashMap<Vec<u8>, Vec<u32>> = HashMap::new();
             let mut k = 0;
             while k + 3 < words.len() {
-                let w = u32::from_le_bytes(words[k..k + 4].try_into().unwrap());
+                let w = words.read_le::<u32>(k);
                 if tlo <= w
                     && w < thi
                     && let Some(t) = text(&tp, w)

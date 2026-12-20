@@ -9,6 +9,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use piney_data::le::Le;
+
 use piney_eemu::cpu::Features;
 use piney_eemu::machine::Machine;
 
@@ -56,7 +58,7 @@ impl<'a> Code<'a> {
     fn new(p: &'a Program, name: &str) -> Result<Code<'a>, String> {
         let s = p.symbol_named(name).ok_or_else(|| format!("no symbol {name}"))?;
         let b = p.read(s.value, (s.size / 4 * 4) as usize)?;
-        let words: Vec<u32> = b.as_chunks::<4>().0.iter().map(|c| u32::from_le_bytes(*c)).collect();
+        let words: Vec<u32> = b.le_iter::<u32>().collect();
         let addrs = xfer::addresses(&words, p.gp);
         Ok(Code { p, va: s.value, words, addrs })
     }
@@ -468,13 +470,13 @@ fn mesh_tables(p: &Program) -> Result<[Vec<MeshCell>; 4], String> {
     let read = |m: &Machine, ox: i32, oy: i32| {
         let (mut z, mut col) = (Vec::new(), Vec::new());
         for k in 0..256u32 {
-            let v = u16::from_le_bytes(get(m, MESH_VERTS + 6 * k + 4, 2).try_into().unwrap());
+            let v = get(m, MESH_VERTS + 6 * k + 4, 2).read_le::<u16>(0);
             if v != MESH_SENTINEL {
                 let v = i32::from(v);
                 z.push((k as u8, (v / MAP as i32 - ox) as i8, (v % MAP as i32 - oy) as i8));
             }
             let c = get(m, MESH_COLS + 4 * k, 4);
-            if u32::from_le_bytes(c.try_into().unwrap()) != COL_SENTINEL {
+            if c.read_le::<u32>(0) != COL_SENTINEL {
                 col.push((k as u8, (i32::from(c[0]) - ox) as i8, (i32::from(c[1]) - oy) as i8));
             }
         }
@@ -569,8 +571,7 @@ fn names_by_type(p: &Program, name: &str, out: &mut Out) -> Result<(), String> {
 
 /// One `FOBJECT_INFO_TABLE` row as `ObjectInfo`.
 fn object_row(p: &Program, va: u32, out: &mut Out) -> Result<(), String> {
-    let w: Vec<u32> =
-        p.read(va, OBJECT_ROW as usize)?.as_chunks::<4>().0.iter().map(|c| u32::from_le_bytes(*c)).collect();
+    let w: Vec<u32> = p.read(va, OBJECT_ROW as usize)?.le_iter::<u32>().collect();
     let where_ = format!("the object row at 0x{va:08x}");
     opt(out, &text(p, w[0])?);
     out.str(&named(p, w[1], &where_)?);
@@ -592,7 +593,7 @@ fn object_row(p: &Program, va: u32, out: &mut Out) -> Result<(), String> {
 
 /// One `BG_INFO_TABLE` row as `BgRow`.
 fn bg_row(p: &Program, va: u32, out: &mut Out) -> Result<(), String> {
-    let w: Vec<u32> = p.read(va, BG_ROW as usize)?.as_chunks::<4>().0.iter().map(|c| u32::from_le_bytes(*c)).collect();
+    let w: Vec<u32> = p.read(va, BG_ROW as usize)?.le_iter::<u32>().collect();
     let where_ = format!("the background row at 0x{va:08x}");
     opt(out, &text(p, w[0])?);
     for &c in &w[1..7] {

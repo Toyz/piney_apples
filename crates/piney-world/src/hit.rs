@@ -8,6 +8,7 @@
 //! game's own functions beside it (docs/engine/field-game.md).
 
 use piney_data::keyed::{Disc, Keyed, Source};
+use piney_data::le::Le;
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
@@ -187,9 +188,7 @@ impl HitModel {
         let mut out = Vec::new();
         let d = &c.data;
         let word = |q: usize| -> Result<u32> {
-            d.get(q..q + 4)
-                .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
-                .ok_or_else(|| Error::Format(format!("Hit chunk runs past the end at 0x{q:x}")))
+            d.get_le::<u32>(q).ok_or_else(|| Error::Format(format!("Hit chunk runs past the end at 0x{q:x}")))
         };
         for ch in c.walk().chunks {
             if ch.in_frames || ch.kind != HIT {

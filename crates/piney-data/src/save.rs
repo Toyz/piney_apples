@@ -7,6 +7,7 @@
 //! characters 18-20 follows the 0x8530 bytes as in the slot file ([`EXT`]);
 //! on Infection it is zero and unwritten.
 
+use crate::le::Le;
 use crate::{Error, Result};
 
 mod fields;
@@ -360,7 +361,7 @@ impl SaveData {
     }
 
     pub fn i16(&self, at: usize) -> i16 {
-        i16::from_le_bytes([self.0[at], self.0[at + 1]])
+        self.0.read_le::<i16>(at)
     }
 
     pub fn set_i16(&mut self, at: usize, v: i16) {
@@ -368,7 +369,7 @@ impl SaveData {
     }
 
     pub fn i32(&self, at: usize) -> i32 {
-        i32::from_le_bytes(self.0[at..at + 4].try_into().unwrap())
+        self.0.read_le::<i32>(at)
     }
 
     pub fn set_i32(&mut self, at: usize, v: i32) {
@@ -399,7 +400,7 @@ impl SaveData {
     }
 
     pub fn u64(&self, at: usize) -> u64 {
-        u64::from_le_bytes(self.0[at..at + 8].try_into().unwrap())
+        self.0.read_le::<u64>(at)
     }
 
     pub fn set_u64(&mut self, at: usize, v: u64) {

@@ -213,7 +213,7 @@ fn kyvia_stage_shots() {
         drawing += t.elapsed();
         if i.is_multiple_of(200) {
             let path = format!("{dir}/fight-{i:04}.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &picture)).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &picture)).unwrap();
             println!("{path}");
         }
     }
@@ -248,7 +248,7 @@ fn kyvia_attack_shots() {
         g.render(frame);
         let (w, h) = g.target_size();
         let path = format!("{dir}/kyvia-{i:05}-act{}.png", now.act);
-        std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+        std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
     });
 }
 
@@ -296,7 +296,7 @@ fn kyvia_core_wave_shots() {
             g.set_overlay(Mode::archive(s));
             g.render(frame);
             let (w, h) = g.target_size();
-            std::fs::write(format!("{dir}/wave-{i:05}.png"), piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+            std::fs::write(format!("{dir}/wave-{i:05}.png"), piney_data::png::encode(w, h, &g.read_back())).unwrap();
         },
     );
     assert!(at_core > 30, "the wave drawn at the core on {at_core} frames");

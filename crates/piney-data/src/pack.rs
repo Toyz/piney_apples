@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::iso::Entry;
+use crate::le::{Le, Reader};
 use crate::volume::Volume;
 use crate::{Error, Result, format_err};
 
@@ -155,39 +156,41 @@ impl Manifest {
     }
 
     pub fn decode(b: &[u8]) -> Result<Manifest> {
-        let mut r = Reader { b, at: 0 };
-        if r.take(8)? != DISC_MAGIC {
+        let mut r = Reader::new(b);
+        if r.bytes(8)? != DISC_MAGIC {
             return format_err("not a .disc file");
         }
-        let version = r.u32()?;
+        let version = r.take::<u32>()?;
         if version != VERSION {
             return format_err(format!(".disc version {version}; this build of the port reads {VERSION}"));
         }
-        let volume =
-            Volume::ALL.get(r.u32()? as usize).copied().ok_or_else(|| Error::Format(".disc: no such volume".into()))?;
-        let count = r.u32()? as usize;
-        let nrefs = r.u32()? as usize;
-        let label = r.take(32)?;
+        let volume = Volume::ALL
+            .get(r.take::<u32>()? as usize)
+            .copied()
+            .ok_or_else(|| Error::Format(".disc: no such volume".into()))?;
+        let count = r.take::<u32>()? as usize;
+        let nrefs = r.take::<u32>()? as usize;
+        let label = r.bytes(32)?;
         let label = String::from_utf8_lossy(&label[..label.iter().position(|&c| c == 0).unwrap_or(32)]).into_owned();
         let mut heads = Vec::with_capacity(count);
         for _ in 0..count {
-            let n = usize::from(r.u16()?);
-            let path = String::from_utf8(r.take(n)?.to_vec())
+            let n = usize::from(r.take::<u16>()?);
+            let path = String::from_utf8(r.bytes(n)?.to_vec())
                 .map_err(|_| Error::Format(".disc: a path is not UTF-8".into()))?;
-            let lba = r.u32()?;
-            let size = r.u32()?;
-            let dir = r.take(1)?[0] != 0;
-            let first = r.u32()? as usize;
-            let chunks = r.u32()? as usize;
+            let lba = r.take::<u32>()?;
+            let size = r.take::<u32>()?;
+            let dir = r.bytes(1)?[0] != 0;
+            let first = r.take::<u32>()? as usize;
+            let chunks = r.take::<u32>()? as usize;
             let hash = r.array::<32>()?;
             heads.push((Entry { path, lba, size, dir }, first, chunks, hash));
         }
         let mut refs = Vec::with_capacity(nrefs);
         for _ in 0..nrefs {
-            let offset = r.u64()?;
-            let stored = r.u32()?;
-            let len = r.u32()?;
-            let zstd = match r.take(1)?[0] {
+            let offset = r.take::<u64>()?;
+            let stored = r.take::<u32>()?;
+            let len = r.take::<u32>()?;
+            let zstd = match r.bytes(1)?[0] {
                 CODEC_RAW => false,
                 CODEC_ZSTD => true,
                 c => return format_err(format!(".disc: unknown chunk codec {c}")),
@@ -211,34 +214,6 @@ impl Manifest {
             entries.push(e);
         }
         Ok(Manifest::new(volume, label, entries))
-    }
-}
-
-#[derive(Clone)]
-struct Reader<'a> {
-    b: &'a [u8],
-    at: usize,
-}
-
-impl<'a> Reader<'a> {
-    fn take(&mut self, n: usize) -> Result<&'a [u8]> {
-        let s = self.b.get(self.at..self.at + n).ok_or_else(|| Error::Format(".disc: cut short".into()))?;
-        self.at += n;
-        Ok(s)
-    }
-    fn array<const N: usize>(&mut self) -> Result<[u8; N]> {
-        let mut a = [0; N];
-        a.copy_from_slice(self.take(N)?);
-        Ok(a)
-    }
-    fn u16(&mut self) -> Result<u16> {
-        Ok(u16::from_le_bytes(self.array()?))
-    }
-    fn u32(&mut self) -> Result<u32> {
-        Ok(u32::from_le_bytes(self.array()?))
-    }
-    fn u64(&mut self) -> Result<u64> {
-        Ok(u64::from_le_bytes(self.array()?))
     }
 }
 
@@ -285,7 +260,7 @@ impl PackDisc {
         if &head[..8] != PAK_MAGIC {
             return format_err(format!("{}: not a chunks.pak", pak_path.display()));
         }
-        let version = u32::from_le_bytes([head[8], head[9], head[10], head[11]]);
+        let version = head.read_le::<u32>(8);
         if version != VERSION {
             return format_err(format!(
                 "{}: version {version}; this build of the port reads {VERSION}",

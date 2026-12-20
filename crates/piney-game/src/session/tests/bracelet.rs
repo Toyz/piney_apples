@@ -170,7 +170,7 @@ fn bracelet_shots() {
         g.render(frame);
         let (w, h) = g.target_size();
         let path = format!("{dir}/bracelet-{f:04}.png");
-        std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+        std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
         println!("{path}");
     });
 }

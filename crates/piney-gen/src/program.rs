@@ -6,6 +6,8 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use piney_data::le::Le;
+
 use crate::elf::{Elf, STT_FILE, STT_FUNC, STT_OBJECT, STT_SECTION, Segment, Symbol};
 
 pub const OVERLAYS: [&str; 4] = ["gcmn", "demo", "desktop", "toppage"];
@@ -35,7 +37,7 @@ impl Overlay {
         if data.len() < 0x40 || &data[..4] != b"MWo3" {
             return Err(format!("{what}: not an MWo3 overlay"));
         }
-        let w = |k: usize| u32::from_le_bytes(data[4 * k..4 * k + 4].try_into().unwrap());
+        let w = |k: usize| data.read_le::<u32>(4 * k);
         let (base, text_size, data_size, bss_size) = (w(2), w(3), w(4), w(5));
         let text = base + 0x40;
         Ok(Overlay {
@@ -173,7 +175,7 @@ impl Program {
             .sections
             .iter()
             .find(|s| s.name == ".reginfo")
-            .map(|s| u32::from_le_bytes(elf.data[s.offset as usize + 20..s.offset as usize + 24].try_into().unwrap()))
+            .map(|s| elf.data.read_le::<u32>(s.offset as usize + 20))
             .filter(|&g| g != 0)
             .or_else(|| elf.symbols.iter().find(|s| s.name == "_gp").map(|s| s.value));
         let (ov, overlay_name) = match overlay {
@@ -272,8 +274,7 @@ impl Program {
     }
 
     pub fn u32(&self, va: u32) -> Result<u32, String> {
-        let b = self.read(va, 4)?;
-        Ok(u32::from_le_bytes(b.try_into().unwrap()))
+        Ok(self.read(va, 4)?.read_le(0))
     }
 
     pub fn symbol_named(&self, name: &str) -> Option<&Symbol> {

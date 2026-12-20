@@ -240,7 +240,7 @@ fn gate_hack_shots() {
             gs.render(&frame);
             let (w, h) = gs.target_size();
             let path = format!("{dir}/{name}.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             println!("{path}: {}", Mode::title(&s));
             taken.push(name);
         }
@@ -406,7 +406,7 @@ fn gate_hack_arrival_shots() {
             gs.render(&frame);
             let (w, h) = gs.target_size();
             let path = format!("{dir}/arrive-{}-{key}.png", taken.len());
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             println!("{path}: {}", Mode::title(&s));
             taken.push(key.clone());
             if key == "after" {

@@ -8,10 +8,10 @@
 //! [`BreathOut`]s. The flames' rules are in docs/engine/battle.md.
 
 use crate::geom::{pi_limit, rand_f};
+use piney_data::le::Le;
 use piney_data::libm;
 
 use crate::geom::*;
-use crate::param::le32;
 use crate::rand::Rng;
 
 /// A breath's flames (`initBreath` makes 64).
@@ -57,19 +57,17 @@ pub struct BrParam {
 impl BrParam {
     /// From its 0x40 bytes.
     pub fn read(b: &[u8]) -> BrParam {
-        let w = |o: usize| le32(b, o);
-        let h = |o: usize| u16::from_le_bytes([b[o], b[o + 1]]);
         BrParam {
-            life: h(0),
-            start: h(2),
-            end: h(4),
-            mask: h(6),
-            vel: [w(0x10), w(0x14), w(0x18)],
-            scale: w(0x1c),
-            accel: [w(0x20), w(0x24), w(0x28)],
-            grow: w(0x2c),
-            grav: [w(0x30), w(0x34), w(0x38)],
-            grow2: w(0x3c),
+            life: b.read_le::<u16>(0),
+            start: b.read_le::<u16>(2),
+            end: b.read_le::<u16>(4),
+            mask: b.read_le::<u16>(6),
+            vel: [b.read_le::<u32>(0x10), b.read_le::<u32>(0x14), b.read_le::<u32>(0x18)],
+            scale: b.read_le::<u32>(0x1c),
+            accel: [b.read_le::<u32>(0x20), b.read_le::<u32>(0x24), b.read_le::<u32>(0x28)],
+            grow: b.read_le::<u32>(0x2c),
+            grav: [b.read_le::<u32>(0x30), b.read_le::<u32>(0x34), b.read_le::<u32>(0x38)],
+            grow2: b.read_le::<u32>(0x3c),
         }
     }
 }

@@ -15,9 +15,6 @@ use piney_world::dungeon::DungeonArea;
 
 use super::*;
 
-/// The discs, by their folder under `work/`.
-const DISCS: [&str; 4] = ["infection", "mutation", "outbreak", "quarantine"];
-
 /// The Gott statues' gimmick rows (`SetIDOL` by the field's attribute;
 /// 44 is the Zeit statue).
 const GOTT: std::ops::RangeInclusive<i32> = 38..=43;
@@ -528,7 +525,7 @@ pub(super) fn fixture(disc: &str) -> PathBuf {
 #[test]
 fn mode_off_plays_as_main_did() {
     let bless = std::env::var_os("PINEY_BLESS").is_some();
-    for disc in DISCS {
+    for disc in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
         let iso = crate::check_image(disc);
         if !iso.exists() {
             eprintln!("{disc}.iso not present; skipped");
@@ -566,7 +563,7 @@ fn holds(back: &Back, thing: &Thing) -> bool {
 /// mode off finds them all again (the check can fail).
 #[test]
 fn mode_on_leaves_the_dungeon_as_it_was_left() {
-    for disc in DISCS {
+    for disc in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
         let iso = crate::check_image(disc);
         if !iso.exists() {
             eprintln!("{disc}.iso not present; skipped");
@@ -589,7 +586,7 @@ fn mode_on_leaves_the_dungeon_as_it_was_left() {
 /// the next entry makes it all anew (its memory begun again, empty).
 #[test]
 fn the_statue_opened_forgets_the_dungeon() {
-    for disc in DISCS {
+    for disc in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
         let iso = crate::check_image(disc);
         if !iso.exists() {
             eprintln!("{disc}.iso not present; skipped");
@@ -664,7 +661,7 @@ pub(super) fn loaded(iso: &Path, dir: &Path) -> piney_desktop::SaveState {
 /// none.
 #[test]
 fn the_memory_survives_a_save_and_a_load() {
-    for disc in DISCS {
+    for disc in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
         let iso = crate::check_image(disc);
         if !iso.exists() || !piney_data::store::has_tables(volume_of(&iso)) {
             eprintln!("{disc}.iso or its tables not present; skipped");

@@ -84,8 +84,8 @@ pub fn stream_ctrl(
     game: StreamGame,
     out: &mut Vec<Command>,
 ) {
-    let later = volume != Volume::Inf;
-    let outbreak = matches!(volume, Volume::Out | Volume::Qua);
+    let later = volume.later();
+    let outbreak = volume >= Volume::Out;
     if !after {
         if size & BEFORE == 0 {
             return;

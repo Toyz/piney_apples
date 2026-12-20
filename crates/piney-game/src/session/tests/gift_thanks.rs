@@ -154,6 +154,6 @@ fn blackroses_thanks_shot() {
     g.render(&frame);
     let (w, h) = g.target_size();
     let path = format!("{dir}/mut-blackrose-thanks.png");
-    std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+    std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
     println!("{path}");
 }

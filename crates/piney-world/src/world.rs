@@ -2625,7 +2625,7 @@ impl World {
         let markers: Vec<Option<(V4, F)>> = match area {
             kind::TOWN => {
                 let n = piney_data::tables::world::of(self.volume).markers.len();
-                let late = self.volume != piney_data::volume::Volume::Inf;
+                let late = self.volume.later();
                 (0..n as i16).map(|m| if late && m >= 99 { None } else { self.marker_bits(m) }).collect()
             }
             _ => Vec::new(),
@@ -2953,7 +2953,7 @@ impl World {
                 positions: &pos,
                 kite: crate::ee::VF0,
                 town: &|m| town.get(usize::try_from(m).ok()?).copied().flatten(),
-                stand_from_99: volume != piney_data::volume::Volume::Inf,
+                stand_from_99: volume.later(),
             };
             let entered = self.combat.start_entries(
                 &mut x,
@@ -3762,7 +3762,7 @@ impl World {
     /// The field's fellow tasks deleted as the scene changes
     /// ([`crate::chara::party::Spcs::delete_fellows`]).
     pub fn delete_fellows(&mut self) {
-        let keep_recalled = self.volume != piney_data::volume::Volume::Inf;
+        let keep_recalled = self.volume.later();
         self.with_party(|spcs, chars, _| spcs.delete_fellows(chars, keep_recalled));
     }
 

@@ -8,6 +8,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use piney_data::le::Le;
+
 use crate::layout::Value;
 use crate::manifest::{Entry, Group};
 use crate::volume::{Ctx, Vol, ctx};
@@ -124,7 +126,7 @@ fn code(v: Vol, overlay: Option<&'static str>) -> Code {
                 let n = (hi - lo) / 4;
                 // The program's own code range: a read of it cannot miss.
                 let raw = p.read(lo, 4 * n as usize).unwrap_or_else(|e| panic!("{}: its own code: {e}", v.tag()));
-                let words: Vec<u32> = raw.chunks(4).map(|b| u32::from_le_bytes(b.try_into().unwrap())).collect();
+                let words: Vec<u32> = raw.le_iter::<u32>().collect();
                 let keys = words.iter().map(|&w| key(w)).collect();
                 Rc::new((lo, words, keys))
             })

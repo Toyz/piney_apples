@@ -165,7 +165,7 @@ fn a_rule_s_switch_replays_from_a_pad_log() {
 /// save's hash, Helba's mail being the only difference.
 #[test]
 fn no_rule_on_plays_as_main() {
-    for disc in ["infection", "mutation", "outbreak", "quarantine"] {
+    for disc in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
         let iso = crate::check_image(disc);
         if !iso.exists() {
             eprintln!("{disc}.iso not present; skipped");

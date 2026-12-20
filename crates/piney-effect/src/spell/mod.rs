@@ -377,7 +377,7 @@ impl Effects {
             && host.check_target(t)
         {
             s.t_pos = host.char_pos(t);
-            if self.assets.volume != Volume::Inf {
+            if self.assets.volume.later() {
                 s.t_pos_req = s.t_pos;
             }
             s.t_type = host.char_type(t);

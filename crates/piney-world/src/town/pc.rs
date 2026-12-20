@@ -118,7 +118,7 @@ impl Tables {
             chat_mes: std::array::from_fn(|s| std::array::from_fn(|k| text(rows(w.rtpc_chat_mes, s), k))),
             mark_pos: std::array::from_fn(|m| w.mark_pos.get(m).copied().unwrap_or_default()),
             merchan_num: w.merchan_num,
-            later: volume != Volume::Inf,
+            later: volume.later(),
         }
     }
 

@@ -1398,7 +1398,7 @@ mod tests {
                 if steps.contains(&step) {
                     let (w, h) = gs.target_size();
                     let path = format!("{dir}/{name}-{step:04}.png");
-                    std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+                    std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
                     println!("{path}");
                 }
             }

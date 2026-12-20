@@ -5,7 +5,8 @@
 //! executable's bitmap fonts). The port never reads the executable at run
 //! time ([`Image::elf`] is for the tools and the checks).
 
-use crate::{Bytes, Result, format_err};
+use crate::le::Le;
+use crate::{Result, format_err};
 
 /// One loaded range of the image.
 #[derive(Clone, Debug)]
@@ -28,26 +29,26 @@ impl Image {
     /// The PT_LOAD segments of a 32-bit little-endian ELF with their file
     /// bytes (the retail ELF's overlay segments carry none).
     pub fn elf(data: &[u8]) -> Result<Self> {
-        if data.slice_at(0, 4)? != b"\x7fELF" || data.u8_at(4)? != 1 || data.u8_at(5)? != 1 {
+        if data.try_slice(0, 4)? != b"\x7fELF" || data.try_le::<u8>(4)? != 1 || data.try_le::<u8>(5)? != 1 {
             return format_err("not a 32-bit little-endian ELF");
         }
-        let phoff = data.u32_at(28)? as usize;
-        let phentsize = data.u16_at(42)? as usize;
-        let phnum = data.u16_at(44)? as usize;
+        let phoff = data.try_le::<u32>(28)? as usize;
+        let phentsize = data.try_le::<u16>(42)? as usize;
+        let phnum = data.try_le::<u16>(44)? as usize;
         let mut spans = Vec::new();
         for i in 0..phnum {
             let p = phoff + i * phentsize;
-            if data.u32_at(p)? != 1 {
+            if data.try_le::<u32>(p)? != 1 {
                 continue;
             }
-            let offset = data.u32_at(p + 4)? as usize;
-            let va = data.u32_at(p + 8)?;
-            let filesz = data.u32_at(p + 16)? as usize;
-            let memsz = data.u32_at(p + 20)?;
+            let offset = data.try_le::<u32>(p + 4)? as usize;
+            let va = data.try_le::<u32>(p + 8)?;
+            let filesz = data.try_le::<u32>(p + 16)? as usize;
+            let memsz = data.try_le::<u32>(p + 20)?;
             if filesz == 0 {
                 continue;
             }
-            spans.push(Span { va, bytes: data.slice_at(offset, filesz)?.to_vec(), mem_end: va + memsz });
+            spans.push(Span { va, bytes: data.try_slice(offset, filesz)?.to_vec(), mem_end: va + memsz });
         }
         Ok(Image { spans, ..Image::default() })
     }
@@ -87,7 +88,7 @@ impl Image {
     }
 
     pub fn u16(&self, va: u32) -> Result<u16> {
-        Ok(u16::from_le_bytes(self.read(va, 2)?.try_into().unwrap()))
+        self.read(va, 2)?.try_le(0)
     }
 
     pub fn i16(&self, va: u32) -> Result<i16> {
@@ -95,7 +96,7 @@ impl Image {
     }
 
     pub fn u32(&self, va: u32) -> Result<u32> {
-        Ok(u32::from_le_bytes(self.read(va, 4)?.try_into().unwrap()))
+        self.read(va, 4)?.try_le(0)
     }
 
     pub fn i32(&self, va: u32) -> Result<i32> {
@@ -150,17 +151,17 @@ pub struct Overlay {
 
 impl Overlay {
     pub fn parse(data: Vec<u8>) -> Result<Self> {
-        if data.slice_at(0, 4)? != b"MWo3" {
+        if data.try_slice(0, 4)? != b"MWo3" {
             return format_err("not an MWo3 overlay");
         }
-        let id = data.u32_at(4)?;
-        let load_va = data.u32_at(8)?;
-        let text_size = data.u32_at(12)?;
-        let data_size = data.u32_at(16)?;
-        let bss_size = data.u32_at(20)?;
-        let ctor_start = data.u32_at(24)?;
-        let ctor_end = data.u32_at(28)?;
-        let name = crate::cstr(data.slice_at(32, 32)?);
+        let id = data.try_le::<u32>(4)?;
+        let load_va = data.try_le::<u32>(8)?;
+        let text_size = data.try_le::<u32>(12)?;
+        let data_size = data.try_le::<u32>(16)?;
+        let bss_size = data.try_le::<u32>(20)?;
+        let ctor_start = data.try_le::<u32>(24)?;
+        let ctor_end = data.try_le::<u32>(28)?;
+        let name = crate::cstr(data.try_slice(32, 32)?);
         let mem_end = load_va + data.len() as u32 + bss_size;
         let image = Image { spans: vec![Span { va: load_va, bytes: data, mem_end }], overlay: id };
         Ok(Overlay { id, load_va, text_size, data_size, bss_size, ctor_start, ctor_end, name, image })

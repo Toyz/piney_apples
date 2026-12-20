@@ -6,6 +6,7 @@
 //! The tables are read from the executable with `GCMN.PRG` loaded over it
 //! at run time; nothing of them is copied into the sources.
 
+use piney_data::le::Le;
 use piney_desktop::SaveState;
 use piney_desktop::eef::{add, le, mul};
 
@@ -163,7 +164,7 @@ pub fn save_item(save: &SaveState, pc: usize, k: usize) -> Item {
 pub fn pl_item(save: &SaveState, k: usize) -> Item {
     let at = PL_ITEM_LIST + 4 * k;
     let b = save.save.bytes();
-    Item { id: i16::from_le_bytes([b[at], b[at + 1]]), cat: b[at + 2] as i8, num: b[at + 3] as i8 }
+    Item { id: b.read_le::<i16>(at), cat: b[at + 2] as i8, num: b[at + 3] as i8 }
 }
 
 /// `saveData.skillList[pc][k]`.
@@ -366,7 +367,7 @@ pub fn check_skill_useful(t: &ItemTables, w: &World, skill: i32, drain_off: bool
 /// From Mutation on, `saveData.eventStatus[40]` (the bracelet turned
 /// off, which also hides its gauge): the Data Drain skills find no target.
 pub fn drain_off(volume: piney_data::volume::Volume, save: &piney_data::save::SaveData) -> bool {
-    volume != piney_data::volume::Volume::Inf && save.u8(EVENT_STATUS + 40) != 0
+    volume.later() && save.u8(EVENT_STATUS + 40) != 0
 }
 
 /// The horizontal distance `sqrtf(|a - b|)` with z dropped, as TargetMenu

@@ -54,7 +54,7 @@ fn write_field(expr: &str, at: &At, l: &Layout, depth: usize) -> Vec<String> {
             let t = num.rust_name();
             vec![
                 "{".into(),
-                format!("    let w = {t}::from_le_bytes(b[{a}..{b}].try_into().unwrap());"),
+                format!("    let w = b.read_le::<{t}>({a});"),
                 format!("    let m: {t} = ((1u64 << {width}) - 1) as {t};"),
                 format!("    let w = (w & !(m << {shift})) | (({expr} & m) << {shift});"),
                 format!("    b[{a}..{b}].copy_from_slice(&w.to_le_bytes());"),
@@ -510,6 +510,8 @@ pub fn types_rs(groups: &[Group]) -> Result<String, String> {
         String::new(),
         "//! The game's own structs, as the generated tables hold them: each built".into(),
         "//! from Infection's DWARF once, whichever tables use it.".into(),
+        String::new(),
+        "use crate::le::Le;".into(),
         String::new(),
     ];
     for s in out.values() {

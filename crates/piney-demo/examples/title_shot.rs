@@ -145,7 +145,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     };
-    std::fs::write(&out, piney_gs::png::encode(w, h, &rgba))?;
+    std::fs::write(&out, piney_data::png::encode(w, h, &rgba))?;
     println!("{frames} frames, {:?}, cursor {} -> {out}", d.phase(), d.cursor());
     Ok(())
 }

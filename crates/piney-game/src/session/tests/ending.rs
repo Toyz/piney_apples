@@ -143,7 +143,7 @@ fn staff_roll_shots() {
             gs.render(&frame);
             let (w, h) = gs.target_size();
             let path = format!("{dir}/roll_{f:05}.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             println!("{path}");
         }
     }
@@ -255,7 +255,7 @@ fn issue_75_replay() {
             gs.render(frame);
             let (w, h) = gs.target_size();
             let path = format!("{dir}/f{f:05}.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             println!("  {path}");
         }
     });

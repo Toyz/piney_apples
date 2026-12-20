@@ -9,6 +9,7 @@
 
 use piney_battle::rules::item as bitem;
 use piney_data::tables::fieldui;
+use piney_data::volume::Volume;
 use piney_desktop::eef::from_int;
 
 use crate::Request;
@@ -18,7 +19,6 @@ use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
 use crate::spr::{Spr, font_type, make_num, set_clm};
 use crate::talk::{self, Base, MenuTail, TalkReq, Then};
 use crate::window::{disp_line_h, disp_square, disp_square_sb, set_type};
-use piney_data::volume::Volume;
 
 /// gcmn's literal "STATUS" (`@15433`).
 pub const STR_STATUS: &[u8] = b"STATUS";
@@ -63,7 +63,7 @@ pub struct Texts {
 
 impl Texts {
     /// The volume's (`piney_data::tables::fieldui`).
-    pub fn of(volume: piney_data::volume::Volume) -> Texts {
+    pub fn of(volume: Volume) -> Texts {
         use crate::tables::piece;
         let f = piney_data::tables::fieldui::of(volume);
         let rows = f.breeder_str;
@@ -71,7 +71,7 @@ impl Texts {
         Texts {
             breeder_rows: [piece(rows, 0), piece(rows, 1), piece(rows, 2)],
             race_rows: [piece(rows, 3), piece(rows, 4)],
-            race: (volume != piney_data::volume::Volume::Inf).then(|| RaceTexts::of(f)),
+            race: (volume.later()).then(|| RaceTexts::of(f)),
             status_rows: piney_data::tables::sjis::encode(f.breeding_str),
             no_food: piece(help[0], 0),
             help: [piece(help[1], 0), piece(help[1], 1), piece(help[1], 2)],
@@ -225,7 +225,7 @@ pub fn breeder_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 str_cat(&mut buf, r, 16);
             }
             // From Mutation on the list's rows are set: Talk and two or three.
-            if x.texts.volume != Volume::Inf {
+            if x.texts.volume.later() {
                 m.lists[i].y = 1 + rows.len() as i16;
             }
             extract_menu(m, buf);
@@ -328,7 +328,7 @@ fn breeder_keys(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// From Mutation on (MUT gcmn 0x005625fc): a grown Grunty in each of the
 /// town's three pens when the menu was made, and the race's mail read.
 fn race_offered(m: &MenuCtrl, x: &Ctx) -> bool {
-    x.texts.volume != Volume::Inf && m.pg_adult_num >= 3 && x.save.save.mail(RACE_MAIL) as i8 >= 3
+    x.texts.volume.later() && m.pg_adult_num >= 3 && x.save.save.mail(RACE_MAIL) as i8 >= 3
 }
 
 /// `Rankings` (MUT gcmn 0x0058c930, menu 89): the town's three best times

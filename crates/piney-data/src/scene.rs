@@ -12,8 +12,9 @@ use std::collections::{HashMap, HashSet};
 use glam::{Mat4, Vec3};
 
 use crate::ccs::{self, Ccs};
+use crate::le::Le;
 use crate::model::{self, Kind, Mmat, Model};
-use crate::{Bytes, Result, format_err};
+use crate::{Result, format_err};
 
 /// Obj2 flag bit 1, `partFlag` (`ccObj::Init` main 0x0013b5c0).
 const OBJ2_PART: u32 = 2;
@@ -120,14 +121,14 @@ impl Scene {
             let q = ch.payload();
             match ch.kind {
                 ccs::OBJ => {
-                    let obj = d.u32_at(q)?;
-                    s.parent.insert(obj, d.u32_at(q + 4)?);
-                    let model = d.u32_at(q + 8)?;
+                    let obj = d.try_le::<u32>(q)?;
+                    s.parent.insert(obj, d.try_le::<u32>(q + 4)?);
+                    let model = d.try_le::<u32>(q + 8)?;
                     if model != 0 {
                         s.model_of.insert(obj, model);
                     }
                     // A shadow model word follows from version 0x96 on.
-                    let shadow = if c.version >= 0x96 { d.u32_at(q + 12)? } else { 0 };
+                    let shadow = if c.version >= 0x96 { d.try_le::<u32>(q + 12)? } else { 0 };
                     if shadow != 0 {
                         s.shadow_of.insert(obj, shadow);
                     }
@@ -138,45 +139,49 @@ impl Scene {
                     }
                 }
                 ccs::CLUMP => {
-                    let obj = d.u32_at(q)?;
-                    let n = d.u16_at(q + 4)? as usize;
-                    let nodes = (0..n).map(|k| d.u32_at(q + 8 + 4 * k)).collect::<Result<_>>()?;
+                    let obj = d.try_le::<u32>(q)?;
+                    let n = d.try_le::<u16>(q + 4)? as usize;
+                    let nodes = (0..n).map(|k| d.try_le::<u32>(q + 8 + 4 * k)).collect::<Result<_>>()?;
                     s.clumps.push((obj, nodes));
                 }
                 ccs::MATERIAL => {
                     // The decoder keeps the first chunk for an object and
                     // skips later ones (0x0014d36c).
-                    s.materials.entry(d.u32_at(q)?).or_insert(Material {
-                        texture: d.u32_at(q + 4)?,
-                        transparency: d.f32_at(q + 8)?,
-                        crop_u: d.u16_at(q + 12)?,
-                        crop_v: d.u16_at(q + 14)?,
+                    s.materials.entry(d.try_le::<u32>(q)?).or_insert(Material {
+                        texture: d.try_le::<u32>(q + 4)?,
+                        transparency: d.try_le::<f32>(q + 8)?,
+                        crop_u: d.try_le::<u16>(q + 12)?,
+                        crop_v: d.try_le::<u16>(q + 14)?,
                     });
                 }
                 ccs::EXT_OBJ => {
-                    let obj = d.u32_at(q)?;
-                    s.ext.insert(obj, d.u32_at(q + 8)?);
-                    s.ext_parent.insert(obj, d.u32_at(q + 4)?);
+                    let obj = d.try_le::<u32>(q)?;
+                    s.ext.insert(obj, d.try_le::<u32>(q + 8)?);
+                    s.ext_parent.insert(obj, d.try_le::<u32>(q + 4)?);
                 }
                 ccs::OBJ2 => {
-                    let obj = d.u32_at(q)?;
-                    if d.u32_at(q + 4)? & OBJ2_PART != 0 {
+                    let obj = d.try_le::<u32>(q)?;
+                    if d.try_le::<u32>(q + 4)? & OBJ2_PART != 0 {
                         s.parts.insert(obj);
                     }
-                    let modifier = d.u32_at(q + 8)?;
+                    let modifier = d.try_le::<u32>(q + 8)?;
                     if modifier != 0 {
                         s.modifier.insert(obj, modifier);
                     }
                 }
                 ccs::DUMMY_POS | ccs::DUMMY_POS_ROT => {
                     let v3 = |at: usize| -> Result<Vec3> {
-                        Ok(Vec3::new(d.f32_at(at)?, d.f32_at(at + 4)?, d.f32_at(at + 8)?))
+                        Ok(Vec3::new(d.try_le::<f32>(at)?, d.try_le::<f32>(at + 4)?, d.try_le::<f32>(at + 8)?))
                     };
                     let rot = if ch.kind == ccs::DUMMY_POS_ROT { Some(v3(q + 16)?) } else { None };
-                    s.dummies.insert(d.u32_at(q)?, Dummy { pos: v3(q + 4)?, rot });
+                    s.dummies.insert(d.try_le::<u32>(q)?, Dummy { pos: v3(q + 4)?, rot });
                 }
                 ccs::ANIME => {
-                    s.animes.push(Anime { object: d.u32_at(q)?, offset: ch.offset, frames: d.u32_at(q + 4)? });
+                    s.animes.push(Anime {
+                        object: d.try_le::<u32>(q)?,
+                        offset: ch.offset,
+                        frames: d.try_le::<u32>(q + 4)?,
+                    });
                 }
                 _ => {}
             }
@@ -195,21 +200,21 @@ impl Scene {
     /// `docs/engine/animation.md`).
     pub fn anime_frame0(&self, c: &Ccs, anime: &Anime) -> Result<HashMap<u32, Transform>> {
         let d = &c.data;
-        let words = d.u32_at(anime.offset + 16)? as usize;
+        let words = d.try_le::<u32>(anime.offset + 16)? as usize;
         let mut p = anime.offset + 20;
         let end = p + 4 * words;
         let mut out = HashMap::new();
         while p < end {
-            let kind = d.u32_at(p)? as u16;
-            let n = d.u32_at(p + 4)? as usize;
+            let kind = d.try_le::<u32>(p)? as u16;
+            let n = d.try_le::<u32>(p + 4)? as usize;
             if kind == 0x0102 {
-                let obj = d.u32_at(p + 8)?;
-                let flags = d.u32_at(p + 12)?;
+                let obj = d.try_le::<u32>(p + 8)?;
+                let flags = d.try_le::<u32>(p + 12)?;
                 let mut q = p + 16;
                 let mut vals = [Vec3::ZERO, Vec3::ZERO, Vec3::ONE];
                 for (k, shift) in [0, 3, 6].into_iter().enumerate() {
                     let v3 = |at: usize| -> Result<Vec3> {
-                        Ok(Vec3::new(d.f32_at(at)?, d.f32_at(at + 4)?, d.f32_at(at + 8)?))
+                        Ok(Vec3::new(d.try_le::<f32>(at)?, d.try_le::<f32>(at + 4)?, d.try_le::<f32>(at + 8)?))
                     };
                     match flags >> shift & 7 {
                         1 => {
@@ -217,7 +222,7 @@ impl Scene {
                             q += 12;
                         }
                         2 => {
-                            let keys = d.u32_at(q)? as usize;
+                            let keys = d.try_le::<u32>(q)? as usize;
                             vals[k] = v3(q + 8)?;
                             q += 4 + 16 * keys;
                         }
@@ -240,21 +245,21 @@ impl Scene {
     /// piece stay separate. Returns (controller object, local transform).
     pub fn anime_controllers0(&self, c: &Ccs, anime: &Anime) -> Result<Vec<(u32, Transform)>> {
         let d = &c.data;
-        let words = d.u32_at(anime.offset + 16)? as usize;
+        let words = d.try_le::<u32>(anime.offset + 16)? as usize;
         let mut p = anime.offset + 20;
         let end = p + 4 * words;
         let mut out = Vec::new();
         while p < end {
-            let kind = d.u32_at(p)? as u16;
-            let n = d.u32_at(p + 4)? as usize;
+            let kind = d.try_le::<u32>(p)? as u16;
+            let n = d.try_le::<u32>(p + 4)? as usize;
             if kind == 0x0102 {
-                let obj = d.u32_at(p + 8)?;
-                let flags = d.u32_at(p + 12)?;
+                let obj = d.try_le::<u32>(p + 8)?;
+                let flags = d.try_le::<u32>(p + 12)?;
                 let mut q = p + 16;
                 let mut vals = [Vec3::ZERO, Vec3::ZERO, Vec3::ONE];
                 for (k, shift) in [0, 3, 6].into_iter().enumerate() {
                     let v3 = |at: usize| -> Result<Vec3> {
-                        Ok(Vec3::new(d.f32_at(at)?, d.f32_at(at + 4)?, d.f32_at(at + 8)?))
+                        Ok(Vec3::new(d.try_le::<f32>(at)?, d.try_le::<f32>(at + 4)?, d.try_le::<f32>(at + 8)?))
                     };
                     match flags >> shift & 7 {
                         1 => {
@@ -262,7 +267,7 @@ impl Scene {
                             q += 12;
                         }
                         2 => {
-                            let keys = d.u32_at(q)? as usize;
+                            let keys = d.try_le::<u32>(q)? as usize;
                             vals[k] = v3(q + 8)?;
                             q += 4 + 16 * keys;
                         }

@@ -115,7 +115,7 @@ fn shutdown_shots() {
         g.render(&frame);
         let (wd, ht) = g.target_size();
         let path = format!("{dir}/carmina-{f:03}.png");
-        std::fs::write(&path, piney_gs::png::encode(wd, ht, &g.read_back())).unwrap();
+        std::fs::write(&path, piney_data::png::encode(wd, ht, &g.read_back())).unwrap();
         println!("{path} ({} PCs)", pc_rows(&s).len());
     }
 }

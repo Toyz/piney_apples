@@ -9,6 +9,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::Hash;
 use std::rc::Rc;
 
+use piney_data::le::Le;
+
 use crate::elf::{STT_OBJECT, Symbol};
 use crate::program::Program;
 use crate::volume::{Vol, ctx};
@@ -428,7 +430,7 @@ pub fn side(v: Vol, overlay: Option<&'static str>) -> Rc<Side> {
     let (lo, hi, code_hi) = span(&p, overlay);
     // The program's own span lies in its file: a read of it cannot miss.
     let raw = p.read(lo, (hi - lo) as usize).unwrap_or_else(|e| panic!("{}: its own span: {e}", v.tag()));
-    let words = raw.as_chunks::<4>().0.iter().map(|&c| u32::from_le_bytes(c)).collect();
+    let words = raw.le_iter::<u32>().collect();
     let s = Rc::new(Side { p, lo, hi, code_hi, words });
     SIDES.with(|m| m.borrow_mut().insert((v, overlay), s.clone()));
     s

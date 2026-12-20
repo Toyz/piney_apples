@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use piney_build::build::Step;
 use piney_data::home::Places;
-use piney_data::volume::Volume;
+use piney_data::volume::{PerVolume, Volume};
 
 use crate::builder::{Message, Order};
 use crate::logs::{self, Kind};
@@ -88,7 +88,7 @@ pub enum Outcome {
 /// What the window reads of a running build.
 #[derive(Clone, Debug, Default)]
 pub struct Shared {
-    pub discs: [DiscProgress; 4],
+    pub discs: PerVolume<DiscProgress>,
     /// The account's last line.
     pub line: String,
     pub outcome: Option<Outcome>,
@@ -219,8 +219,7 @@ fn read_messages(
                 lock(shared).line = t.trim().to_string();
             }
             Some(Message::Progress(p)) => {
-                lock(shared).discs[p.volume as usize] =
-                    DiscProgress { step: Some(p.step), done: p.done, total: p.total };
+                lock(shared).discs[p.volume] = DiscProgress { step: Some(p.step), done: p.done, total: p.total };
             }
             Some(Message::End(o)) => outcome = Some(o),
             None => write_log(log, &format!("(not a message from the builder) {line}")),
@@ -564,11 +563,8 @@ mod tests {
     fn a_cancelled_build() {
         let dir = scratch("cancel");
         let mut job = fake("cancel", &dir, QUIET_AFTER_CANCEL);
-        wait(&mut job, |s| s.line == "working" && s.discs[Volume::Mut as usize].done == 5);
-        assert_eq!(
-            job.snapshot().discs[Volume::Mut as usize],
-            DiscProgress { step: Some(Step::Files), done: 5, total: 10 }
-        );
+        wait(&mut job, |s| s.line == "working" && s.discs[Volume::Mut].done == 5);
+        assert_eq!(job.snapshot().discs[Volume::Mut], DiscProgress { step: Some(Step::Files), done: 5, total: 10 });
         job.cancel();
         assert_eq!(outcome(&mut job), Outcome::Cancelled);
         assert_eq!(job.snapshot().line, "build cancelled; the build before it is as it was");

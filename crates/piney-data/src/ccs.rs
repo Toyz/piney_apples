@@ -5,7 +5,8 @@
 //! follow from their own fields. After the Frame chunk (0x0005) the frame
 //! section has its own kinds, each exactly `size` words.
 
-use crate::{Bytes, Result, align4, cstr, format_err};
+use crate::le::Le;
+use crate::{Result, align4, cstr, format_err};
 
 pub const HEADER: u16 = 0x0001;
 pub const INDEX: u16 = 0x0002;
@@ -140,28 +141,28 @@ pub struct Ccs {
 
 impl Ccs {
     pub fn parse(data: Vec<u8>) -> Result<Self> {
-        if data.u32_at(0)? != 0xcccc_0001 || data.slice_at(8, 4)? != b"CCSF" {
+        if data.try_le::<u32>(0)? != 0xcccc_0001 || data.try_slice(8, 4)? != b"CCSF" {
             return format_err("not a CCSF file");
         }
-        let name = cstr(data.slice_at(12, 32)?);
+        let name = cstr(data.try_slice(12, 32)?);
         // DecodeHeaderSection (0x00149d20): u16 version, pad to 4, u32 frames,
         // u32 count, u32[count].
-        let version = data.u16_at(44)?;
-        let frames = data.u32_at(48)?;
-        let count = data.u32_at(52)? as usize;
-        let header_words = (0..count).map(|k| data.u32_at(56 + 4 * k)).collect::<Result<_>>()?;
+        let version = data.try_le::<u16>(44)?;
+        let frames = data.try_le::<u32>(48)?;
+        let count = data.try_le::<u32>(52)? as usize;
+        let header_words = (0..count).map(|k| data.try_le::<u32>(56 + 4 * k)).collect::<Result<_>>()?;
         let index = 56 + 4 * count;
-        if data.u32_at(index)? != 0xcccc_0002 {
+        if data.try_le::<u32>(index)? != 0xcccc_0002 {
             return format_err(format!("chunk at 0x{index:x} is not the name table"));
         }
-        let fc = data.u32_at(index + 8)? as usize;
-        let oc = data.u32_at(index + 12)? as usize;
+        let fc = data.try_le::<u32>(index + 8)? as usize;
+        let oc = data.try_le::<u32>(index + 12)? as usize;
         let base = index + 16;
-        let files = (0..fc).map(|k| Ok(cstr(data.slice_at(base + 32 * k, 32)?))).collect::<Result<_>>()?;
+        let files = (0..fc).map(|k| Ok(cstr(data.try_slice(base + 32 * k, 32)?))).collect::<Result<_>>()?;
         let objects = (0..oc)
             .map(|k| {
-                let raw = data.slice_at(base + 32 * (fc + k), 32)?;
-                Ok(Object { name: cstr(&raw[..30]), file: raw.u16_at(30)? })
+                let raw = data.try_slice(base + 32 * (fc + k), 32)?;
+                Ok(Object { name: cstr(&raw[..30]), file: raw.try_le::<u16>(30)? })
             })
             .collect::<Result<_>>()?;
         Ok(Ccs { data, name, version, frames, header_words, files, objects })
@@ -191,13 +192,13 @@ impl Ccs {
         let mut q = p + 8 + if self.version >= 0x92 { 12 } else { 8 };
         let mut mipmaps = 0;
         if self.version >= 0x90 {
-            mipmaps = d.u8_at(q + 2)?;
+            mipmaps = d.try_le::<u8>(q + 2)?;
             q += 8;
         } else {
             q += 4;
         }
         for _ in 0..=mipmaps {
-            let n = d.u32_at(q + 4)? as usize;
+            let n = d.try_le::<u32>(q + 4)? as usize;
             q += 8 + 4 * n;
         }
         Ok(q)
@@ -207,8 +208,8 @@ impl Ccs {
     /// and the mmat decoders it calls read it.
     pub fn model_end(&self, p: usize) -> Result<usize> {
         let d = &self.data;
-        let mut mtype = d.u16_at(p + 16)?;
-        let count = d.u16_at(p + 18)?;
+        let mut mtype = d.try_le::<u16>(p + 16)?;
+        let count = d.try_le::<u16>(p + 18)?;
         if self.version < 0x100 {
             mtype &= 0xff;
         }
@@ -216,18 +217,18 @@ impl Ccs {
         for _ in 0..count {
             let (vn, on);
             if mtype & 2 != 0 {
-                vn = d.u32_at(q + 8)? as usize;
-                on = d.u32_at(q + 16)? as usize;
+                vn = d.try_le::<u32>(q + 8)? as usize;
+                on = d.try_le::<u32>(q + 16)? as usize;
                 q += 20;
             } else if mtype & 4 != 0 {
-                vn = d.u32_at(q + 4)? as usize;
-                on = d.u32_at(q + 8)? as usize;
+                vn = d.try_le::<u32>(q + 4)? as usize;
+                on = d.try_le::<u32>(q + 8)? as usize;
                 q += 12;
             } else if mtype & 8 != 0 {
                 vn = 0;
                 on = 0;
             } else {
-                vn = d.u32_at(q + 8)? as usize;
+                vn = d.try_le::<u32>(q + 8)? as usize;
                 on = 0;
                 q += 12;
             }
@@ -235,15 +236,15 @@ impl Ccs {
                 if on > 0 {
                     let mut ends = 0;
                     for k in 0..on {
-                        ends += (d.u8_at(q + 8 * k + 7)? >> 1 & 1) as usize;
+                        ends += (d.try_le::<u8>(q + 8 * k + 7)? >> 1 & 1) as usize;
                     }
                     q += 12 * on + 4 * ends;
                 } else {
                     q = align4(q + 4 + 6 * vn) + 8 * vn;
                 }
             } else if mtype & 8 != 0 {
-                let vnum = d.i32_at(q)?;
-                let inum = d.i32_at(q + 4)?;
+                let vnum = d.try_le::<i32>(q)?;
+                let inum = d.try_le::<i32>(q + 4)?;
                 q += 8;
                 if vnum != 0 {
                     q = align4(q + 6 * vnum as usize) + 12 * (inum / 3) as usize;
@@ -267,7 +268,7 @@ impl Ccs {
         let mut p = 0usize;
         let mut in_frames = false;
         while p + 8 <= d.len() {
-            let (Ok(word), Ok(size)) = (d.u32_at(p), d.u32_at(p + 4)) else { break };
+            let (Ok(word), Ok(size)) = (d.try_le::<u32>(p), d.try_le::<u32>(p + 4)) else { break };
             let kind = word as u16;
             let tag = (word >> 16) as u16;
             let known = if in_frames {

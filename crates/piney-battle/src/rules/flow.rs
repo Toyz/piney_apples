@@ -596,7 +596,7 @@ impl Skills {
     /// casting act (17, 18); 0 for none. Only for characters of type
     /// 0x0700000f; Mutation's rule (0x00597bb0) is in docs/engine/battle.md.
     pub fn check(&self, t: &Tables, scene: &Scene, ch: usize, player_act: i16) -> i32 {
-        if t.volume != piney_data::volume::Volume::Inf {
+        if t.volume.later() {
             let c = &scene.chars[ch];
             return self
                 .runs

@@ -12,8 +12,9 @@ use std::any::Any;
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
+use crate::le::Le;
 use crate::tables::{GROUPS, NAMES};
-use crate::volume::Volume;
+use crate::volume::{PerVolume, Volume};
 
 /// Where a group's file lives on a disc, under `PINEY/`.
 pub const TABLES_DIR: &str = "PINEY/TABLES";
@@ -59,7 +60,7 @@ macro_rules! load_num {
     ($($t:ty),*) => {$(
         impl Load for $t {
             fn load(r: &mut Reader) -> Self {
-                <$t>::from_le_bytes(r.take(size_of::<$t>()).try_into().unwrap())
+                r.take(size_of::<$t>()).read_le(0)
             }
         }
     )*};
@@ -110,19 +111,21 @@ impl<T: Load> Load for Option<T> {
 }
 
 /// Where each volume's port data comes from, once the game says.
-static DISCS: Mutex<[Option<PathBuf>; 4]> = Mutex::new([None, None, None, None]);
+static DISCS: Mutex<PerVolume<Option<PathBuf>>> = Mutex::new(PerVolume::new([None, None, None, None]));
 
 /// A group's values, read once by whichever thread asks first.
 type Slot = OnceLock<&'static (dyn Any + Send + Sync)>;
 
-/// Where [`Table::shared`]'s values sit in a group's row, after the four
-/// volumes'.
-const SHARED: usize = 4;
+/// A group's slots: one per volume and one for [`Table::shared`]'s values.
+struct Slots {
+    each: PerVolume<Slot>,
+    shared: Slot,
+}
 
-/// Each group's values by [`Table::ID`]: a slot per volume and one for the
-/// shared values. Each slot reads its group once however many threads ask,
-/// and a read once made is one atomic load.
-static SLOTS: [[Slot; 5]; GROUPS] = [const { [const { OnceLock::new() }; 5] }; GROUPS];
+/// Each group's slots by [`Table::ID`]. Each slot reads its group once
+/// however many threads ask, and a read once made is one atomic load.
+static SLOTS: [Slots; GROUPS] =
+    [const { Slots { each: PerVolume::new([const { OnceLock::new() }; 4]), shared: OnceLock::new() } }; GROUPS];
 
 /// A group of tables: one file per volume under [`TABLES_DIR`], read once a
 /// run. The generated groups and the hand-written ones (`field`, `dungeon`,
@@ -134,14 +137,14 @@ pub trait Table: Load + Send + Sync + 'static {
 
     /// Volume `v`'s values.
     fn of(v: Volume) -> &'static Self {
-        let values = SLOTS[Self::ID][v as usize].get_or_init(|| read::<Self>(v));
+        let values = SLOTS[Self::ID].each[v].get_or_init(|| read::<Self>(v));
         values.downcast_ref::<Self>().expect("a group read as another type")
     }
 
     /// The values every volume has alike, from whichever volume's tables
     /// can be had first (fixed at the first call).
     fn shared() -> &'static Self {
-        let values = SLOTS[Self::ID][SHARED].get_or_init(|| Self::of(shared_volume::<Self>()));
+        let values = SLOTS[Self::ID].shared.get_or_init(|| Self::of(shared_volume::<Self>()));
         values.downcast_ref::<Self>().expect("a group read as another type")
     }
 }
@@ -149,18 +152,18 @@ pub trait Table: Load + Send + Sync + 'static {
 /// The disc (an image or a build's `.disc`) whose port data is volume
 /// `v`'s tables from here on.
 pub fn use_disc(v: Volume, disc: PathBuf) {
-    DISCS.lock().unwrap()[v as usize] = Some(disc);
+    DISCS.lock().unwrap()[v] = Some(disc);
 }
 
 /// The disc registered for volume `v` ([`use_disc`]), if any.
 pub fn disc(v: Volume) -> Option<PathBuf> {
-    DISCS.lock().unwrap()[v as usize].clone()
+    DISCS.lock().unwrap()[v].clone()
 }
 
 /// Whether volume `v`'s tables can be had: its disc registered, or the
 /// tools' copy there.
 pub fn has_tables(v: Volume) -> bool {
-    DISCS.lock().unwrap()[v as usize].is_some() || work_tables(v).is_dir()
+    DISCS.lock().unwrap()[v].is_some() || work_tables(v).is_dir()
 }
 
 /// The repository's `work/` (this crate is `crates/piney-data`).
@@ -184,7 +187,7 @@ pub fn work_image(v: Volume) -> PathBuf {
 /// A group's file for a volume.
 fn bytes(v: Volume, name: &str) -> Vec<u8> {
     let path = format!("{TABLES_DIR}/{name}.bin");
-    let disc = DISCS.lock().unwrap()[v as usize].clone();
+    let disc = DISCS.lock().unwrap()[v].clone();
     if let Some(d) = disc {
         let mut iso = crate::iso::Iso::open(&d).unwrap_or_else(|e| panic!("{}: {e}", d.display()));
         return iso.read_path(&path).unwrap_or_else(|e| panic!("{} {path}: {e}", d.display()));
@@ -214,7 +217,7 @@ fn read<T: Table>(v: Volume) -> &'static T {
 fn shared_volume<T: Table>() -> Volume {
     let registered: Vec<Volume> = {
         let d = DISCS.lock().unwrap();
-        Volume::ALL.into_iter().filter(|&v| d[v as usize].is_some()).collect()
+        d.iter().filter(|(_, disc)| disc.is_some()).map(|(v, _)| v).collect()
     };
     registered
         .first()

@@ -1759,7 +1759,7 @@ impl Combat {
             push: x.pad.push,
             pow_r: x.pad.pow_r,
         };
-        let seek = if self.ride.main_on && self.data.volume != piney_data::volume::Volume::Inf {
+        let seek = if self.ride.main_on && self.data.volume.later() {
             ride::SeekView::of(&self.ctrl, &self.scene, x.wm.event, x.dungeon, x.save.name().to_vec())
         } else {
             ride::SeekView::default()

@@ -8,6 +8,7 @@
 use super::{Out, latin1};
 use crate::program::Program;
 use crate::volume::Vol;
+use piney_data::le::Le;
 
 const MODEL_ROW: u32 = 0x14;
 const OBJ_ROW: u32 = 0x18;
@@ -18,7 +19,7 @@ type ModelRow = (i32, String, i32, Option<String>, u32);
 type ObjRow = (i32, Option<String>, Option<String>, i32, Option<String>, u32);
 
 fn words(b: &[u8]) -> Vec<u32> {
-    b.as_chunks::<4>().0.iter().map(|c| u32::from_le_bytes(*c)).collect()
+    b.le_iter::<u32>().collect()
 }
 
 fn text(p: &Program, va: u32) -> Result<Option<String>, String> {

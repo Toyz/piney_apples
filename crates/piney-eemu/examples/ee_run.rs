@@ -11,6 +11,8 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::rc::Rc;
 
+use piney_data::le::Le;
+
 use piney_eemu::heap::Heap;
 use piney_eemu::sys::{Hooked, State, Sys};
 
@@ -53,17 +55,15 @@ fn symbols(path: &str) -> HashMap<String, (String, u32)> {
 }
 
 fn load_elf(sys: &mut Sys, data: &[u8]) -> u32 {
-    let u32_at = |o: usize| u32::from_le_bytes(data[o..o + 4].try_into().unwrap());
-    let u16_at = |o: usize| u16::from_le_bytes(data[o..o + 2].try_into().unwrap());
-    let (phoff, n) = (u32_at(0x1c) as usize, u16_at(0x2c) as usize);
+    let (phoff, n) = (data.read_le::<u32>(0x1c) as usize, data.read_le::<u16>(0x2c) as usize);
     for i in 0..n {
         let p = phoff + 32 * i;
         let (ty, off, va, fsz, msz) = (
-            u32_at(p),
-            u32_at(p + 4) as usize,
-            u32_at(p + 8) as usize,
-            u32_at(p + 16) as usize,
-            u32_at(p + 20) as usize,
+            data.read_le::<u32>(p),
+            data.read_le::<u32>(p + 4) as usize,
+            data.read_le::<u32>(p + 8) as usize,
+            data.read_le::<u32>(p + 16) as usize,
+            data.read_le::<u32>(p + 20) as usize,
         );
         if ty != 1 || fsz == 0 {
             continue;
@@ -71,7 +71,7 @@ fn load_elf(sys: &mut Sys, data: &[u8]) -> u32 {
         sys.ram[va..va + fsz].copy_from_slice(&data[off..off + fsz]);
         sys.ram[va + fsz..va + msz.max(fsz)].fill(0);
     }
-    u32_at(0x18)
+    data.read_le::<u32>(0x18)
 }
 
 /// The disc: ISO 9660 lookups and sector reads, and the stream's place.
@@ -392,9 +392,9 @@ fn main() {
     // Overlays' functions, guarded by their first word in the PRG.
     let prg_word = |d: &Rc<RefCell<Disc>>, file: &str, addr: u32| -> u32 {
         let data = d.borrow_mut().iso.read_path(file).expect("the overlay");
-        let load = u32::from_le_bytes(data[8..12].try_into().unwrap());
+        let load = data.read_le::<u32>(8);
         let o = (addr - load) as usize;
-        u32::from_le_bytes(data[o..o + 4].try_into().unwrap())
+        data.read_le::<u32>(o)
     };
     // The movies (the logos): over at once.
     if let Some(a) = sym("ccDecodeMpeg__FPcUi") {

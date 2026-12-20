@@ -3,6 +3,8 @@
 //! The game's own structs, as the generated tables hold them: each built
 //! from Infection's DWARF once, whichever tables use it.
 
+use crate::le::Le;
+
 /// `ccAIParam` (Infection's DWARF).
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AIParam {
@@ -1893,7 +1895,7 @@ impl ParticleForceFieldParam {
     /// field, which the game's code sets itself, is left alone).
     pub fn write(&self, b: &mut [u8]) {
         {
-            let w = u8::from_le_bytes(b[0x0..0x1].try_into().unwrap());
+            let w = b.read_le::<u8>(0x0);
             let m: u8 = ((1u64 << 1) - 1) as u8;
             let w = (w & !(m << 0)) | ((self.calc_type & m) << 0);
             b[0x0..0x1].copy_from_slice(&w.to_le_bytes());
@@ -1975,43 +1977,43 @@ impl ParticleGeneratorParam {
     /// field, which the game's code sets itself, is left alone).
     pub fn write(&self, b: &mut [u8]) {
         {
-            let w = u16::from_le_bytes(b[0x0..0x2].try_into().unwrap());
+            let w = b.read_le::<u16>(0x0);
             let m: u16 = ((1u64 << 4) - 1) as u16;
             let w = (w & !(m << 0)) | ((self.g_type & m) << 0);
             b[0x0..0x2].copy_from_slice(&w.to_le_bytes());
         }
         {
-            let w = u16::from_le_bytes(b[0x0..0x2].try_into().unwrap());
+            let w = b.read_le::<u16>(0x0);
             let m: u16 = ((1u64 << 4) - 1) as u16;
             let w = (w & !(m << 4)) | ((self.r_type & m) << 4);
             b[0x0..0x2].copy_from_slice(&w.to_le_bytes());
         }
         {
-            let w = u16::from_le_bytes(b[0x0..0x2].try_into().unwrap());
+            let w = b.read_le::<u16>(0x0);
             let m: u16 = ((1u64 << 4) - 1) as u16;
             let w = (w & !(m << 8)) | ((self.d_type & m) << 8);
             b[0x0..0x2].copy_from_slice(&w.to_le_bytes());
         }
         {
-            let w = u8::from_le_bytes(b[0x1..0x2].try_into().unwrap());
+            let w = b.read_le::<u8>(0x1);
             let m: u8 = ((1u64 << 1) - 1) as u8;
             let w = (w & !(m << 4)) | ((self.g_sync & m) << 4);
             b[0x1..0x2].copy_from_slice(&w.to_le_bytes());
         }
         {
-            let w = u8::from_le_bytes(b[0x1..0x2].try_into().unwrap());
+            let w = b.read_le::<u8>(0x1);
             let m: u8 = ((1u64 << 1) - 1) as u8;
             let w = (w & !(m << 5)) | ((self.p_sync & m) << 5);
             b[0x1..0x2].copy_from_slice(&w.to_le_bytes());
         }
         {
-            let w = u8::from_le_bytes(b[0x1..0x2].try_into().unwrap());
+            let w = b.read_le::<u8>(0x1);
             let m: u8 = ((1u64 << 1) - 1) as u8;
             let w = (w & !(m << 6)) | ((self.p_rot_rnd & m) << 6);
             b[0x1..0x2].copy_from_slice(&w.to_le_bytes());
         }
         {
-            let w = u16::from_le_bytes(b[0x2..0x4].try_into().unwrap());
+            let w = b.read_le::<u16>(0x2);
             let m: u16 = ((1u64 << 4) - 1) as u16;
             let w = (w & !(m << 0)) | ((self.p_pat_rnd & m) << 0);
             b[0x2..0x4].copy_from_slice(&w.to_le_bytes());
@@ -2064,19 +2066,19 @@ impl ParticleParam {
     /// field, which the game's code sets itself, is left alone).
     pub fn write(&self, b: &mut [u8]) {
         {
-            let w = u16::from_le_bytes(b[0x0..0x2].try_into().unwrap());
+            let w = b.read_le::<u16>(0x0);
             let m: u16 = ((1u64 << 4) - 1) as u16;
             let w = (w & !(m << 0)) | ((self.style & m) << 0);
             b[0x0..0x2].copy_from_slice(&w.to_le_bytes());
         }
         {
-            let w = u16::from_le_bytes(b[0x0..0x2].try_into().unwrap());
+            let w = b.read_le::<u16>(0x0);
             let m: u16 = ((1u64 << 4) - 1) as u16;
             let w = (w & !(m << 4)) | ((self.anm & m) << 4);
             b[0x0..0x2].copy_from_slice(&w.to_le_bytes());
         }
         {
-            let w = u16::from_le_bytes(b[0x0..0x2].try_into().unwrap());
+            let w = b.read_le::<u16>(0x0);
             let m: u16 = ((1u64 << 8) - 1) as u16;
             let w = (w & !(m << 8)) | ((self.pat & m) << 8);
             b[0x0..0x2].copy_from_slice(&w.to_le_bytes());

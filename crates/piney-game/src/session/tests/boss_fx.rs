@@ -494,7 +494,7 @@ fn innis_unforced_shots() {
         g.render(frame);
         let (w, h) = g.target_size();
         let path = format!("{dir}/innis-{i:05}-row{}-{:?}.png", c.row, c.element);
-        std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+        std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
     });
 }
 
@@ -577,7 +577,7 @@ fn innis_shots() {
             g.render(&frame);
             let (w, h) = g.target_size();
             let path = format!("{dir}/innis-{i:05}-act{act}-w{word}.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
         }
         if i > 6000 {
             break;
@@ -706,7 +706,8 @@ fn gorre_shield_shots() {
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (w, h) = g.target_size();
-        std::fs::write(format!("{dir}/gorre-shield-{i:05}.png"), piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+        std::fs::write(format!("{dir}/gorre-shield-{i:05}.png"), piney_data::png::encode(w, h, &g.read_back()))
+            .unwrap();
     });
 }
 
@@ -746,7 +747,7 @@ fn gorre_kerse_shots() {
         g.set_overlay(Mode::archive(&s));
         g.render(&frame);
         let (w, h) = g.target_size();
-        std::fs::write(format!("{dir}/gorre-{n:05}.png"), piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+        std::fs::write(format!("{dir}/gorre-{n:05}.png"), piney_data::png::encode(w, h, &g.read_back())).unwrap();
     }
 }
 
@@ -907,7 +908,7 @@ fn gorre_brothers_shots() {
         g.render(frame);
         if i.is_multiple_of(100) {
             let (w, h) = g.target_size();
-            std::fs::write(format!("{dir}/gorre-{i:05}.png"), piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+            std::fs::write(format!("{dir}/gorre-{i:05}.png"), piney_data::png::encode(w, h, &g.read_back())).unwrap();
         }
     });
 }
@@ -968,7 +969,7 @@ fn gorre_brothers_model_shots() {
                 gs.render(&frame);
                 let (w, h) = gs.target_size();
                 let path = format!("{dir}/{clump}-{name}-{turn:03}.png");
-                std::fs::write(path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+                std::fs::write(path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             }
         }
     }

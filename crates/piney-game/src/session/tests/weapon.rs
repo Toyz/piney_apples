@@ -72,7 +72,7 @@ fn weapon_shots() {
         let (w, h) = gs.target_size();
         let px = gs.read_back();
         let path = format!("{dir}/swing-{n}.png");
-        std::fs::write(&path, piney_gs::png::encode(w, h, &px)).unwrap();
+        std::fs::write(&path, piney_data::png::encode(w, h, &px)).unwrap();
         println!("{path}: {pairs} pairs");
         // The trail's points on the screen, and about them.
         let Stage::Area(a) = &s.stage else { return };
@@ -109,7 +109,7 @@ fn weapon_shots() {
             }
         }
         let path = format!("{dir}/swing-{n}-near.png");
-        std::fs::write(&path, piney_gs::png::encode(cw, ch, &cut)).unwrap();
+        std::fs::write(&path, piney_data::png::encode(cw, ch, &cut)).unwrap();
         println!("{path}");
         n += 1;
     });
@@ -192,7 +192,7 @@ fn party_trail_shots() {
         let (w, h) = gs.target_size();
         let px = gs.read_back();
         let path = format!("{dir}/orca-{n}.png");
-        std::fs::write(&path, piney_gs::png::encode(w, h, &px)).unwrap();
+        std::fs::write(&path, piney_data::png::encode(w, h, &px)).unwrap();
         println!("{path}: {} vertices", pts.len());
         let ws = a.world().camera().world_screen;
         let (sx, sy) = (w as f32 / 512.0, h as f32 / 448.0);
@@ -220,7 +220,7 @@ fn party_trail_shots() {
             }
         }
         let path = format!("{dir}/orca-{n}-near.png");
-        std::fs::write(&path, piney_gs::png::encode(cw, ch, &cut)).unwrap();
+        std::fs::write(&path, piney_data::png::encode(cw, ch, &cut)).unwrap();
         println!("{path}");
         n += 1;
     });
@@ -402,7 +402,7 @@ fn rare_weapon_aura_shots() {
             gs.render(frame);
             let (w, h) = gs.target_size();
             let path = format!("{dir}/aura-{name}-{k}.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             println!("{path}: {} red trail triangles", red_trail_triangles(frame));
         });
     }

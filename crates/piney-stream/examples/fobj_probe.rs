@@ -24,6 +24,7 @@ use piney_data::anim::{Animation, FObj};
 use piney_data::archive::Archive;
 use piney_data::ccs::{self, Ccs};
 use piney_data::iso::Iso;
+use piney_data::le::Le;
 use piney_data::vu0::M4;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::Anm;
@@ -111,22 +112,23 @@ fn data_bin(iso: &mut Iso) -> Result<(), Box<dyn std::error::Error>> {
 /// each follows.
 fn stream_file(stem: &str, c: &Ccs, seen: &mut HashSet<(FObj, bool)>) {
     let d = &c.data;
-    let u32_at = |at: usize| d.get(at..at + 4).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()));
     let chunks = c.walk().chunks;
     let parts: HashSet<u32> = chunks
         .iter()
-        .filter(|ch| !ch.in_frames && ch.kind == ccs::OBJ2 && u32_at(ch.payload() + 4) & OBJ2_PART != 0)
-        .map(|ch| u32_at(ch.payload()))
+        .filter(|ch| {
+            !ch.in_frames && ch.kind == ccs::OBJ2 && d.get_le::<u32>(ch.payload() + 4).unwrap_or(0) & OBJ2_PART != 0
+        })
+        .map(|ch| d.get_le::<u32>(ch.payload()).unwrap_or(0))
         .collect();
     let mut frame = 0;
     let mut k = 0;
     for ch in chunks.iter().filter(|ch| ch.in_frames) {
         let q = ch.payload();
         match ch.kind {
-            ccs::TOP => frame = u32_at(q),
+            ccs::TOP => frame = d.get_le::<u32>(q).unwrap_or(0),
             ccs::F_OBJ => {
-                let set = FObj::from_words(std::array::from_fn(|i| u32_at(q + 8 + 4 * i)));
-                let part = parts.contains(&u32_at(q));
+                let set = FObj::from_words(std::array::from_fn(|i| d.get_le::<u32>(q + 8 + 4 * i).unwrap_or(0)));
+                let part = parts.contains(&d.get_le::<u32>(q).unwrap_or(0));
                 if seen.insert((set, part)) {
                     rec(&format!("{stem} -"), k, frame, part, &set);
                 }

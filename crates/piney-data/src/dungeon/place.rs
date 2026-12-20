@@ -13,8 +13,9 @@ use glam::{Mat4, Vec3};
 
 use super::{Doors, EAST, Floor, NORTH, Room, SOUTH, Tables, WEST};
 use crate::ccs::Ccs;
+use crate::le::Le;
 use crate::scene::{Scene, Transform};
-use crate::{Bytes, Error, Result, format_err};
+use crate::{Error, Result, format_err};
 
 /// The matrix `SetRoom` gives a room's animation: `T(pos) * Rz(rotate)`, in
 /// host floats for piney-viewer's map (no game value reads it).
@@ -61,20 +62,22 @@ pub fn pieces(c: &Ccs, sc: &Scene, anime: &str, frame: Frame) -> Result<Vec<Piec
         .and_then(|o| sc.animes.iter().find(|a| a.object == o))
         .ok_or_else(|| Error::NotFound(format!("{}: no Anime chunk {anime}", c.name)))?;
     let d = &c.data;
-    let words = d.u32_at(a.offset + 16)? as usize;
+    let words = d.try_le::<u32>(a.offset + 16)? as usize;
     let mut p = a.offset + 20;
     let end = p + 4 * words;
     let mut tracks = Vec::new();
     let mut alpha = HashMap::new();
     while p < end {
-        let kind = d.u32_at(p)? as u16;
-        let n = d.u32_at(p + 4)? as usize;
+        let kind = d.try_le::<u32>(p)? as u16;
+        let n = d.try_le::<u32>(p + 4)? as usize;
         if kind == OBJECT_CONTROLLER {
-            let obj = d.u32_at(p + 8)?;
-            let flags = d.u32_at(p + 12)?;
+            let obj = d.try_le::<u32>(p + 8)?;
+            let flags = d.try_le::<u32>(p + 12)?;
             let mut q = p + 16;
             let mut vals = [Vec3::ZERO, Vec3::ZERO, Vec3::ONE];
-            let v3 = |at: usize| -> Result<Vec3> { Ok(Vec3::new(d.f32_at(at)?, d.f32_at(at + 4)?, d.f32_at(at + 8)?)) };
+            let v3 = |at: usize| -> Result<Vec3> {
+                Ok(Vec3::new(d.try_le::<f32>(at)?, d.try_le::<f32>(at + 4)?, d.try_le::<f32>(at + 8)?))
+            };
             for (k, val) in vals.iter_mut().enumerate() {
                 match flags >> (3 * k) & 7 {
                     0 => {}
@@ -83,7 +86,7 @@ pub fn pieces(c: &Ccs, sc: &Scene, anime: &str, frame: Frame) -> Result<Vec<Piec
                         q += 12;
                     }
                     2 => {
-                        let keys = d.u32_at(q)? as usize;
+                        let keys = d.try_le::<u32>(q)? as usize;
                         if keys > 0 {
                             let key = if frame == Frame::Last { keys - 1 } else { 0 };
                             *val = v3(q + 4 + 16 * key + 4)?;
@@ -96,13 +99,13 @@ pub fn pieces(c: &Ccs, sc: &Scene, anime: &str, frame: Frame) -> Result<Vec<Piec
             match flags >> 9 & 7 {
                 0 => {}
                 1 => {
-                    alpha.insert(obj, d.f32_at(q)?);
+                    alpha.insert(obj, d.try_le::<f32>(q)?);
                 }
                 2 => {
-                    let keys = d.u32_at(q)? as usize;
+                    let keys = d.try_le::<u32>(q)? as usize;
                     if keys > 0 {
                         let key = if frame == Frame::Last { keys - 1 } else { 0 };
-                        alpha.insert(obj, d.f32_at(q + 4 + 8 * key + 4)?);
+                        alpha.insert(obj, d.try_le::<f32>(q + 4 + 8 * key + 4)?);
                     }
                 }
                 other => return format_err(format!("{anime}: controller kind {other}")),

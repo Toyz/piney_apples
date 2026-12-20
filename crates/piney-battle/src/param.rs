@@ -3,6 +3,7 @@
 //! member's record, as the save keeps it) and the table rows of skills,
 //! items, equipment, enemies and bosses. Offsets are Infection's DWARF.
 
+use piney_data::le::Le;
 use piney_data::tables::sjis::encode;
 use piney_data::tables::types as gt;
 use piney_data::vu0::ONE;
@@ -93,14 +94,6 @@ pub mod ty {
     pub const FOE: i32 = ENEMY | BOSS;
 }
 
-pub(crate) fn le16(b: &[u8], at: usize) -> i16 {
-    i16::from_le_bytes([b[at], b[at + 1]])
-}
-
-pub(crate) fn le32(b: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes(b[at..at + 4].try_into().unwrap())
-}
-
 pub(crate) fn put16(b: &mut [u8], at: usize, v: i16) {
     b[at..at + 2].copy_from_slice(&v.to_le_bytes());
 }
@@ -110,7 +103,7 @@ pub(crate) fn put32(b: &mut [u8], at: usize, v: u32) {
 }
 
 pub(crate) fn read_elm(b: &[u8], at: usize) -> Elm {
-    std::array::from_fn(|i| le16(b, at + 2 * i))
+    std::array::from_fn(|i| b.read_le::<i16>(at + 2 * i))
 }
 
 pub(crate) fn write_elm(b: &mut [u8], at: usize, e: &Elm) {
@@ -143,16 +136,16 @@ pub struct Base {
 impl Base {
     pub fn parse(b: &[u8]) -> Base {
         Base {
-            name: le32(b, 0),
-            ccsname: le32(b, 4),
-            ty: le32(b, 8) as i32,
-            id: le16(b, 0xc),
-            level: le16(b, 0xe),
-            exp: le16(b, 0x10),
-            gold: le32(b, 0x14) as i32,
-            height: le32(b, 0x18),
-            width: le32(b, 0x1c),
-            msg: le32(b, 0x20),
+            name: b.read_le::<u32>(0),
+            ccsname: b.read_le::<u32>(4),
+            ty: b.read_le::<u32>(8) as i32,
+            id: b.read_le::<i16>(0xc),
+            level: b.read_le::<i16>(0xe),
+            exp: b.read_le::<i16>(0x10),
+            gold: b.read_le::<u32>(0x14) as i32,
+            height: b.read_le::<u32>(0x18),
+            width: b.read_le::<u32>(0x1c),
+            msg: b.read_le::<u32>(0x20),
             label: None,
         }
     }
@@ -214,17 +207,17 @@ impl SpcParam {
     pub fn parse(b: &[u8]) -> SpcParam {
         SpcParam {
             base: Base::parse(b),
-            max_hp: le16(b, 0x24),
-            max_sp: le16(b, 0x26),
+            max_hp: b.read_le::<i16>(0x24),
+            max_sp: b.read_le::<i16>(0x26),
             elm: read_elm(b, 0x28),
             real: read_elm(b, 0x48),
             tune: read_elm(b, 0x68),
             temp: read_elm(b, 0x88),
             time: read_elm(b, 0xa8),
-            equipment: std::array::from_fn(|i| le16(b, 0xc8 + 2 * i)),
-            velocity: le32(b, 0xd4),
-            job: le16(b, 0xd8),
-            friendship: le16(b, 0xda),
+            equipment: std::array::from_fn(|i| b.read_le::<i16>(0xc8 + 2 * i)),
+            velocity: b.read_le::<u32>(0xd4),
+            job: b.read_le::<i16>(0xd8),
+            friendship: b.read_le::<i16>(0xda),
         }
     }
 
@@ -598,7 +591,7 @@ pub struct ItemList {
 
 impl ItemList {
     pub fn parse(b: &[u8]) -> ItemList {
-        ItemList { id: le16(b, 0), category: b[2] as i8, num: b[3] as i8 }
+        ItemList { id: b.read_le::<i16>(0), category: b[2] as i8, num: b[3] as i8 }
     }
 
     pub fn write(&self, b: &mut [u8]) {
@@ -643,17 +636,17 @@ pub struct AiParam {
 impl AiParam {
     pub fn parse(b: &[u8]) -> AiParam {
         AiParam {
-            job: le32(b, 0) as i32,
-            caution_range: le32(b, 4),
-            territory: le32(b, 8),
-            arms_range: le32(b, 0xc),
-            attack_range: le32(b, 0x10),
-            stop_range: le32(b, 0x14),
-            no_turn_range: le32(b, 0x18),
-            heal_rate: le16(b, 0x1c),
-            mercy: le16(b, 0x1e),
-            saving_sp: le16(b, 0x20),
-            dummy: le16(b, 0x22),
+            job: b.read_le::<u32>(0) as i32,
+            caution_range: b.read_le::<u32>(4),
+            territory: b.read_le::<u32>(8),
+            arms_range: b.read_le::<u32>(0xc),
+            attack_range: b.read_le::<u32>(0x10),
+            stop_range: b.read_le::<u32>(0x14),
+            no_turn_range: b.read_le::<u32>(0x18),
+            heal_rate: b.read_le::<i16>(0x1c),
+            mercy: b.read_le::<i16>(0x1e),
+            saving_sp: b.read_le::<i16>(0x20),
+            dummy: b.read_le::<i16>(0x22),
         }
     }
 
@@ -694,8 +687,8 @@ mod tests {
         let mut c = b;
         p.write(&mut c);
         assert_eq!(b, c);
-        assert_eq!(p.max_hp, le16(&b, 0x24));
-        assert_eq!(p.equipment[4], le16(&b, 0xd0));
+        assert_eq!(p.max_hp, b.read_le::<i16>(0x24));
+        assert_eq!(p.equipment[4], b.read_le::<i16>(0xd0));
     }
 
     #[test]

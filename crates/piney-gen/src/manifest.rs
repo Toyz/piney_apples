@@ -9,6 +9,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use piney_data::le::Le;
+
 use crate::dtype;
 use crate::layout::{Count, CountFn, CustomFn, Layout, Num, Read, StructDef, Until, Value};
 use crate::locate::{extract, find};
@@ -2104,7 +2106,7 @@ fn kyvia_gomora_lists(c: &Ctx) -> Read {
             break;
         }
         let row = (0..5)
-            .map(|j| c.p.read(l + 2 * j, 2).map(|b| Value::Int(i128::from(i16::from_le_bytes([b[0], b[1]])))))
+            .map(|j| c.p.read(l + 2 * j, 2).map(|b| Value::Int(i128::from(b.read_le::<i16>(0)))))
             .collect::<Result<Vec<_>, _>>()?;
         out.push(Value::List(row));
     }
@@ -2129,7 +2131,7 @@ fn kyvia_gomora_lists_2(c: &Ctx) -> Read {
                 break;
             }
             let row = (0..5)
-                .map(|i| c.p.read(l + 2 * i, 2).map(|b| Value::Int(i128::from(i16::from_le_bytes([b[0], b[1]])))))
+                .map(|i| c.p.read(l + 2 * i, 2).map(|b| Value::Int(i128::from(b.read_le::<i16>(0)))))
                 .collect::<Result<Vec<_>, _>>()?;
             step.push(Value::List(row));
         }
@@ -2154,7 +2156,7 @@ fn gomora_steps(c: &Ctx, at: u32, steps: u32) -> Read {
                 break;
             }
             let row = (0..5)
-                .map(|i| c.p.read(l + 2 * i, 2).map(|b| Value::Int(i128::from(i16::from_le_bytes([b[0], b[1]])))))
+                .map(|i| c.p.read(l + 2 * i, 2).map(|b| Value::Int(i128::from(b.read_le::<i16>(0)))))
                 .collect::<Result<Vec<_>, _>>()?;
             step.push(Value::List(row));
         }
@@ -3875,7 +3877,7 @@ fn navi_landmarks(c: &Ctx) -> Read {
     let row = ty("ccLandmark", vec![]);
     let mut out = Vec::new();
     for town in 0..5 {
-        let num = c.p.read(marks + 2 * town, 2).map(|b| i16::from_le_bytes([b[0], b[1]]))?;
+        let num = c.p.read(marks + 2 * town, 2).map(|b| b.read_le::<i16>(0))?;
         let base = c.p.u32(towns + 4 * town)?;
         let mut rows = Vec::new();
         for k in 0..=num.max(0) as u32 {

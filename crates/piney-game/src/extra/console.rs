@@ -848,6 +848,6 @@ mod tests {
             }
         }
         let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/shots".into());
-        std::fs::write(format!("{dir}/console.png"), piney_desktop::draw::soft::png(1280, 960, &img)).unwrap();
+        std::fs::write(format!("{dir}/console.png"), piney_data::png::encode(1280, 960, &img)).unwrap();
     }
 }

@@ -69,6 +69,7 @@ impl Recorder {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use piney_data::le::Le;
 
     /// Three 8x8 frames, two game frames apart, the last held for two
     /// more: a looping RIFF WEBP whose frames (ANMF, 24-bit durations at
@@ -87,7 +88,7 @@ mod tests {
         assert_eq!((&d[..4], &d[8..12]), (&b"RIFF"[..], &b"WEBP"[..]));
         let (mut i, mut total, mut frames) = (12, 0u32, 0);
         while i + 8 <= d.len() {
-            let n = u32::from_le_bytes(d[i + 4..i + 8].try_into().unwrap()) as usize;
+            let n = d.read_le::<u32>(i + 4) as usize;
             if &d[i..i + 4] == b"ANMF" {
                 let b = &d[i + 8..];
                 total += u32::from(b[12]) | u32::from(b[13]) << 8 | u32::from(b[14]) << 16;

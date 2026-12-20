@@ -5,6 +5,8 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use piney_data::le::Le;
+
 use crate::text;
 use crate::volume::{Ctx, Vol};
 
@@ -105,11 +107,11 @@ impl Num {
         match self {
             Num::U8 => i128::from(b[0]),
             Num::I8 => i128::from(b[0] as i8),
-            Num::U16 => i128::from(u16::from_le_bytes([b[0], b[1]])),
-            Num::I16 => i128::from(i16::from_le_bytes([b[0], b[1]])),
-            Num::U32 => i128::from(u32::from_le_bytes(b[..4].try_into().unwrap())),
-            Num::I32 => i128::from(i32::from_le_bytes(b[..4].try_into().unwrap())),
-            Num::U64 => i128::from(u64::from_le_bytes(b[..8].try_into().unwrap())),
+            Num::U16 => i128::from(b.read_le::<u16>(0)),
+            Num::I16 => i128::from(b.read_le::<i16>(0)),
+            Num::U32 => i128::from(b.read_le::<u32>(0)),
+            Num::I32 => i128::from(b.read_le::<i32>(0)),
+            Num::U64 => i128::from(b.read_le::<u64>(0)),
         }
     }
 }
@@ -347,20 +349,18 @@ impl Layout {
             }
             Layout::CountedI16s(max) => {
                 let b = ctx.p.read(va, 2)?;
-                let n = i16::from_le_bytes([b[0], b[1]]).clamp(0, *max) as usize;
+                let n = b.read_le::<i16>(0).clamp(0, *max) as usize;
                 let b = ctx.p.read(va + 2, 2 * n)?;
-                Value::List(
-                    (0..n).map(|k| Value::Int(i128::from(i16::from_le_bytes([b[2 * k], b[2 * k + 1]])))).collect(),
-                )
+                Value::List((0..n).map(|k| Value::Int(i128::from(b.read_le::<i16>(2 * k)))).collect())
             }
             Layout::Omit => panic!("an omitted member is not read"),
             Layout::LinesCounted(delta) => {
-                let n = i32::from_le_bytes(ctx.p.read(va.wrapping_add(*delta as u32), 4)?.try_into().unwrap());
+                let n = ctx.p.read(va.wrapping_add(*delta as u32), 4)?.read_le::<i32>(0);
                 let w = ctx.p.u32(va)?;
                 if w != 0 && n > 0 { Layout::Lines(n as usize).read(ctx, w)? } else { Value::List(Vec::new()) }
             }
             Layout::CountedPtr { inner, delta } => {
-                let n = i32::from_le_bytes(ctx.p.read(va.wrapping_add(*delta as u32), 4)?.try_into().unwrap());
+                let n = ctx.p.read(va.wrapping_add(*delta as u32), 4)?.read_le::<i32>(0);
                 let w = ctx.p.u32(va)?;
                 if w == 0 {
                     Value::None

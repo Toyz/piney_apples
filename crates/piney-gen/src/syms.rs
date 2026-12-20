@@ -10,6 +10,8 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use piney_data::le::Le;
+
 use crate::elf::{STT_FUNC, STT_OBJECT, Symbol};
 use crate::program::Program;
 use crate::volume::{Vol, ctx, elf_path};
@@ -243,7 +245,7 @@ fn content(v: Vol, rows: &[Row]) -> Result<Vec<Row>, String> {
             }
         }
         let raw = dp.read(d_lo, (d_hi - d_lo) as usize)?;
-        let words: Vec<u32> = raw.as_chunks::<4>().0.iter().map(|&c| u32::from_le_bytes(c)).collect();
+        let words: Vec<u32> = raw.le_iter::<u32>().collect();
         let mut by_value: HashMap<u32, Vec<usize>> = HashMap::new();
         for (i, &w) in words.iter().enumerate() {
             if w != 0 {

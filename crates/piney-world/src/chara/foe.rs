@@ -8,6 +8,7 @@
 //! blend into each model's fog (docs/engine/battle.md).
 
 use piney_data::keyed::Keyed;
+use piney_data::le::Le;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -837,12 +838,9 @@ pub fn eff_pat_num(file: &SceneFile, name: &str) -> Result<u16> {
             continue;
         }
         let q = ch.payload();
-        let word = |k: usize| d.get(q + k..q + k + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
+        let word = |k: usize| d.get_le::<u32>(q + k);
         if word(0) == Some(obj) {
-            return d
-                .get(q + 14..q + 16)
-                .map(|b| u16::from_le_bytes([b[0], b[1]]))
-                .ok_or(Error::Format("short Eff".into()));
+            return d.get(q + 14..q + 16).map(|b| b.read_le::<u16>(0)).ok_or(Error::Format("short Eff".into()));
         }
     }
     Err(Error::NotFound(name.into()))

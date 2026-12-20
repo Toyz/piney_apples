@@ -54,7 +54,7 @@ fn issue_74_replay() {
             gs.render(frame);
             let (w, h) = gs.target_size();
             let path = format!("{dir}/f{f:05}.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             println!("  {path}");
         }
     });
@@ -303,7 +303,7 @@ fn mirror_world_shots() {
         if f.is_multiple_of(100) {
             let (w, h) = gs.target_size();
             let path = format!("{dir}/arena-{f:04}.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             println!("{path}");
         }
         if f == 400

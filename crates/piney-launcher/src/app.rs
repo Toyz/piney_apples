@@ -1924,13 +1924,13 @@ impl Launcher {
         let Some(job) = &self.job else { return div().into_any_element() };
         let snap = job.snapshot();
         let part: Vec<Volume> = Volume::ALL.into_iter().filter(|&v| self.building(v)).collect();
-        let overall = part.iter().map(|&v| snap.discs[v as usize].fraction()).sum::<f32>() / part.len().max(1) as f32;
+        let overall = part.iter().map(|&v| snap.discs[v].fraction()).sum::<f32>() / part.len().max(1) as f32;
         // The disc being worked on: the last one started and not done.
         let now = part
             .iter()
             .rev()
-            .find(|&&v| snap.discs[v as usize].step.is_some() && snap.discs[v as usize].fraction() < 1.0)
-            .map(|&v| format!("{}: {}", v.name(), snap.discs[v as usize].text()))
+            .find(|&&v| snap.discs[v].step.is_some() && snap.discs[v].fraction() < 1.0)
+            .map(|&v| format!("{}: {}", v.name(), snap.discs[v].text()))
             .unwrap_or_else(|| "Starting".to_string());
         let title = match self.job_kind {
             JobKind::Discs => "Building the game from your discs",

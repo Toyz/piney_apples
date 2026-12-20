@@ -8,6 +8,7 @@
 //! packets twice: checked against the module in `tools/eemu.py`.
 
 use piney_data::keyed::KeyedSync;
+use piney_data::le::Le;
 use piney_data::sound::voice::Line;
 
 /// `BgmInit(ch, 0xc000)`: the buffer `wordPlay` allocates.
@@ -135,8 +136,8 @@ impl Word {
             }
         }
         let b = self.half * SPU_PACKET + (self.at / 256) * 1024 + (self.at % 256) * 2;
-        let l = i16::from_le_bytes([self.mem[b], self.mem[b + 1]]);
-        let r = i16::from_le_bytes([self.mem[b + 512], self.mem[b + 513]]);
+        let l = self.mem.read_le::<i16>(b);
+        let r = self.mem.read_le::<i16>(b + 512);
         self.at += 1;
         Some((l, r))
     }
@@ -242,7 +243,7 @@ mod tests {
             let heard = play(file.clone(), size);
             let packets = (size as usize).div_ceil(RAW_PACKET) - 1;
             assert_eq!(heard.len(), packets * HALF_SAMPLES, "{size}");
-            let want: Vec<i16> = file.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c)).collect();
+            let want: Vec<i16> = file.le_iter::<i16>().collect();
             assert_eq!(heard[..], want[..heard.len()], "{size}");
         }
     }

@@ -196,7 +196,7 @@ fn kyvia_third_shots() {
         if (ball && n.is_multiple_of(60)) || n.is_multiple_of(600) {
             let (w, h) = g.target_size();
             let path = format!("{dir}/kyvia3-{n:05}{}.png", if ball { "-ball" } else { "" });
-            std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
         }
     });
 }

@@ -137,7 +137,7 @@ pub fn talk_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 // From Mutation on (MUT gcmn 0x0056d244) a breeder whose
                 // town has three grown Grunties and mail 324 at 3 or more
                 // talks of the race.
-                let race = x.texts.volume != Volume::Inf
+                let race = x.texts.volume.later()
                     && base.types & 0x0800_0000 != 0
                     && m.pg_adult_num >= 3
                     && x.save.save.mail(breeder::RACE_MAIL) as i8 >= 3;

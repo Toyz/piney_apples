@@ -248,7 +248,7 @@ fn breeder_race_shot() {
         g.render(frame);
         let (w, h) = g.target_size();
         let path = format!("{dir}/{name}");
-        std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+        std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
         path
     };
     println!("{}: {}", shot(&frame, "mut-breeder-race.png"), breeder_rows(&s));
@@ -559,7 +559,7 @@ fn flag_race_shots() {
         g.render(frame);
         let (w, h) = g.target_size();
         let path = format!("{dir}/{name}");
-        std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+        std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
         println!("{path}");
     };
     let step = |s: &mut Session, b: Buttons| {

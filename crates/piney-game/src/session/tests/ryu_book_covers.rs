@@ -119,7 +119,7 @@ fn ryu_book_cover_shots() {
         });
         let Some(((w, h), rgba, num)) = shot else { panic!("book {}: no frame 90", book + 1) };
         let path = format!("{dir}/mut-book{}-stream{}.png", book + 1, num.unwrap_or(0));
-        std::fs::write(&path, piney_gs::png::encode(w, h, &rgba)).unwrap();
+        std::fs::write(&path, piney_data::png::encode(w, h, &rgba)).unwrap();
         println!("{path}");
     }
 }

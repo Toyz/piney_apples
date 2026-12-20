@@ -11,8 +11,9 @@ use glam::Vec3;
 
 use crate::ccs::{self, Ccs};
 use crate::field::ee;
+use crate::le::Le;
 use crate::vu0::{ONE, V4};
-use crate::{Bytes, Result, align4, format_err};
+use crate::{Result, align4, format_err};
 
 /// `sceVu0ITOF4Vector`'s 16, `Decode_Mmat02`'s 256 and `ccBbox_SetBox`'s
 /// 4096 (`lui 0x4180`, `0x4380`, `0x4580`).
@@ -275,7 +276,7 @@ pub fn strip_triangles(flags: &[u8]) -> Vec<[u32; 3]> {
 
 fn positions(d: &[u8], q: usize, n: usize) -> Result<(Vec<[i16; 3]>, usize)> {
     let out = (0..n)
-        .map(|i| Ok([d.i16_at(q + 6 * i)?, d.i16_at(q + 6 * i + 2)?, d.i16_at(q + 6 * i + 4)?]))
+        .map(|i| Ok([d.try_le::<i16>(q + 6 * i)?, d.try_le::<i16>(q + 6 * i + 2)?, d.try_le::<i16>(q + 6 * i + 4)?]))
         .collect::<Result<_>>()?;
     Ok((out, align4(q + 6 * n)))
 }
@@ -284,7 +285,7 @@ fn normals(d: &[u8], q: usize, n: usize) -> Result<(Vec<[i8; 3]>, Vec<u8>, usize
     let mut nrm = Vec::with_capacity(n);
     let mut flags = Vec::with_capacity(n);
     for i in 0..n {
-        let w = d.slice_at(q + 4 * i, 4)?;
+        let w = d.try_slice(q + 4 * i, 4)?;
         nrm.push([w[0] as i8, w[1] as i8, w[2] as i8]);
         flags.push(w[3]);
     }
@@ -292,7 +293,8 @@ fn normals(d: &[u8], q: usize, n: usize) -> Result<(Vec<[i8; 3]>, Vec<u8>, usize
 }
 
 fn uvs(d: &[u8], q: usize, n: usize) -> Result<(Vec<[u16; 2]>, usize)> {
-    let out = (0..n).map(|i| Ok([d.u16_at(q + 4 * i)?, d.u16_at(q + 4 * i + 2)?])).collect::<Result<_>>()?;
+    let out =
+        (0..n).map(|i| Ok([d.try_le::<u16>(q + 4 * i)?, d.try_le::<u16>(q + 4 * i + 2)?])).collect::<Result<_>>()?;
     Ok((out, q + 4 * n))
 }
 
@@ -301,12 +303,12 @@ fn uvs(d: &[u8], q: usize, n: usize) -> Result<(Vec<[u16; 2]>, usize)> {
 pub fn decode(c: &Ccs, p: usize) -> Result<Model> {
     let d = &c.data;
     let mut q = p + 8;
-    let object = d.u32_at(q)?;
-    let scale = d.f32_at(q + 4)?;
-    let mut mtype = d.u16_at(q + 8)?;
-    let count = d.u16_at(q + 10)?;
-    let flag = d.u16_at(q + 12)?;
-    let zoffs = d.i16_at(q + 14)?;
+    let object = d.try_le::<u32>(q)?;
+    let scale = d.try_le::<f32>(q + 4)?;
+    let mut mtype = d.try_le::<u16>(q + 8)?;
+    let count = d.try_le::<u16>(q + 10)?;
+    let flag = d.try_le::<u16>(q + 12)?;
+    let zoffs = d.try_le::<i16>(q + 14)?;
     if c.version < 0x100 {
         mtype &= 0xff;
     }
@@ -315,16 +317,16 @@ pub fn decode(c: &Ccs, p: usize) -> Result<Model> {
     for _ in 0..count {
         let (name, material, vn, on);
         if mtype & 2 != 0 {
-            name = Some(d.u32_at(q)?);
-            material = Some(d.u32_at(q + 4)?);
-            vn = d.u32_at(q + 8)? as usize;
-            on = d.u32_at(q + 16)? as usize;
+            name = Some(d.try_le::<u32>(q)?);
+            material = Some(d.try_le::<u32>(q + 4)?);
+            vn = d.try_le::<u32>(q + 8)? as usize;
+            on = d.try_le::<u32>(q + 16)? as usize;
             q += 20;
         } else if mtype & 4 != 0 {
             name = None;
-            material = Some(d.u32_at(q)?);
-            vn = d.u32_at(q + 4)? as usize;
-            on = d.u32_at(q + 8)? as usize;
+            material = Some(d.try_le::<u32>(q)?);
+            vn = d.try_le::<u32>(q + 4)? as usize;
+            on = d.try_le::<u32>(q + 8)? as usize;
             q += 12;
         } else if mtype & 8 != 0 {
             name = None;
@@ -332,9 +334,9 @@ pub fn decode(c: &Ccs, p: usize) -> Result<Model> {
             vn = 0;
             on = 0;
         } else {
-            name = Some(d.u32_at(q)?);
-            material = Some(d.u32_at(q + 4)?);
-            vn = d.u32_at(q + 8)? as usize;
+            name = Some(d.try_le::<u32>(q)?);
+            material = Some(d.try_le::<u32>(q + 4)?);
+            vn = d.try_le::<u32>(q + 8)? as usize;
             on = 0;
             q += 12;
         }
@@ -345,7 +347,10 @@ pub fn decode(c: &Ccs, p: usize) -> Result<Model> {
                 let mut entries = Vec::with_capacity(on);
                 for k in 0..on {
                     let e = q + 8 * k;
-                    entries.push(([d.i16_at(e)?, d.i16_at(e + 2)?, d.i16_at(e + 4)?], d.u16_at(e + 6)?));
+                    entries.push((
+                        [d.try_le::<i16>(e)?, d.try_le::<i16>(e + 2)?, d.try_le::<i16>(e + 4)?],
+                        d.try_le::<u16>(e + 6)?,
+                    ));
                 }
                 q += 8 * on;
                 let (nrm, flags, nq) = normals(d, q, on)?;
@@ -365,7 +370,7 @@ pub fn decode(c: &Ccs, p: usize) -> Result<Model> {
                 q = nq;
             } else {
                 mm = Mmat::new(Kind::Bone);
-                mm.slot = Some(d.u32_at(q)?);
+                mm.slot = Some(d.try_le::<u32>(q)?);
                 let (p, nq) = positions(d, q + 4, vn)?;
                 let (n, f, nq) = normals(d, nq, vn)?;
                 let (u, nq) = uvs(d, nq, vn)?;
@@ -374,8 +379,8 @@ pub fn decode(c: &Ccs, p: usize) -> Result<Model> {
             mm.triangles = strip_triangles(&mm.flags);
         } else if mtype & 8 != 0 {
             mm = Mmat::new(Kind::Shadow);
-            let vnum = d.i32_at(q)?;
-            let inum = d.i32_at(q + 4)?;
+            let vnum = d.try_le::<i32>(q)?;
+            let inum = d.try_le::<i32>(q + 4)?;
             q += 8;
             if vnum != 0 {
                 let (p, nq) = positions(d, q, vnum as usize)?;
@@ -383,7 +388,11 @@ pub fn decode(c: &Ccs, p: usize) -> Result<Model> {
                 q = nq;
                 for k in 0..(inum / 3) as usize {
                     let t = q + 12 * k;
-                    mm.triangles.push([d.i32_at(t)? as u32, d.i32_at(t + 4)? as u32, d.i32_at(t + 8)? as u32]);
+                    mm.triangles.push([
+                        d.try_le::<i32>(t)? as u32,
+                        d.try_le::<i32>(t + 4)? as u32,
+                        d.try_le::<i32>(t + 8)? as u32,
+                    ]);
                 }
                 q += 12 * (inum / 3) as usize;
             }
@@ -399,8 +408,7 @@ pub fn decode(c: &Ccs, p: usize) -> Result<Model> {
             if mtype & 0x200 == 0 {
                 // Read either way; with mtype & 1 (lit) the decoder drops them.
                 if mtype & 1 == 0 {
-                    mm.colours =
-                        (0..vn).map(|i| Ok(d.slice_at(q + 4 * i, 4)?.try_into().unwrap())).collect::<Result<_>>()?;
+                    mm.colours = (0..vn).map(|i| d.try_array(q + 4 * i)).collect::<Result<_>>()?;
                 }
                 q += 4 * vn;
             }

@@ -308,7 +308,7 @@ fn shot(d: &Disc, s: &Shot) -> Result<(), Box<dyn std::error::Error>> {
     frame.clear = piney_draw::Rgba([0x30, 0x40, 0x60, 0x80]);
     frame.cmds = layers.flatten();
     let (w, h, rgba) = render(d.archive.clone(), &frame)?;
-    std::fs::write(&s.out, piney_gs::png::encode(w, h, &rgba))?;
+    std::fs::write(&s.out, piney_data::png::encode(w, h, &rgba))?;
     println!("{}: {w}x{h}, {} commands", s.out, frame.cmds.len());
     Ok(())
 }

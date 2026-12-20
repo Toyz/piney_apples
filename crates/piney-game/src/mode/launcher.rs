@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
-use piney_data::volume::Volume;
+use piney_data::volume::{PerVolume, Volume};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::{Anm, Ctx};
 use piney_desktop::draw::kanji::{Fonts, Kanji, Names};
@@ -105,7 +105,7 @@ impl Copyright {
 }
 
 /// Which build disc is which volume, None where the build lacks it.
-pub type Discs = [Option<PathBuf>; 4];
+pub type Discs = PerVolume<Option<PathBuf>>;
 
 #[derive(Clone)]
 pub struct LauncherMode {
@@ -116,7 +116,7 @@ pub struct LauncherMode {
     next_logo: usize,
     /// Where the last choice is kept (`launcher.txt` in the build).
     memo: Option<PathBuf>,
-    cursor: usize,
+    cursor: Volume,
     selector: Option<StreamPlayer>,
     /// Not the game's: the selector's own `rand()` (its scene starts no
     /// effect task, so nothing draws from it).
@@ -132,7 +132,7 @@ pub struct LauncherMode {
     /// The icons' turn about y (`m_Rot_ICO.y`, the title's).
     icon_rot: f32,
     /// The row chosen and the frames until its game starts.
-    chosen: Option<(usize, u32)>,
+    chosen: Option<(Volume, u32)>,
     frame: u32,
     events: Vec<Event>,
 }
@@ -149,12 +149,13 @@ impl LauncherMode {
         fonts: Option<Fonts>,
         archive: Option<(&piney_data::archive::Archive, Volume)>,
     ) -> LauncherMode {
-        let first = discs.iter().position(Option::is_some).unwrap_or(0);
+        let first = discs.iter().find(|(_, d)| d.is_some()).map_or(Volume::Inf, |(v, _)| v);
         let remembered = memo
             .as_ref()
             .and_then(|m| std::fs::read_to_string(m).ok())
             .and_then(|s| s.trim().parse::<usize>().ok())
-            .filter(|&r| r < 4 && discs[r].is_some());
+            .and_then(|r| Volume::ALL.get(r).copied())
+            .filter(|&v| discs[v].is_some());
         LauncherMode {
             discs,
             logo: None,
@@ -182,7 +183,7 @@ impl LauncherMode {
 
     /// The logos' disc: Outbreak's, else the first the build has.
     fn logo_disc(&self) -> Option<&Path> {
-        self.discs[Volume::Out as usize].as_deref().or_else(|| self.discs.iter().flatten().next().map(PathBuf::as_path))
+        self.discs[Volume::Out].as_deref().or_else(|| self.discs.values().flatten().next().map(PathBuf::as_path))
     }
 
     /// A frame of the logos while they last: the next one opened as the
@@ -224,7 +225,7 @@ impl LauncherMode {
                 Event::MainVolume(i32::from(main)),
                 Event::SqPlay(0),
             ]);
-            self.selector = self.discs[Volume::Out as usize].clone().and_then(|out| {
+            self.selector = self.discs[Volume::Out].clone().and_then(|out| {
                 match selector(&out, &mut self.rand, &mut self.events) {
                     Ok(p) => Some(p),
                     Err(e) => {
@@ -239,9 +240,13 @@ impl LauncherMode {
     }
 
     /// The next row up or down with a disc, if any.
-    fn next(&self, down: bool) -> Option<usize> {
-        let rows: Vec<usize> = if down { (self.cursor + 1..4).collect() } else { (0..self.cursor).rev().collect() };
-        rows.into_iter().find(|&r| self.discs[r].is_some())
+    fn next(&self, down: bool) -> Option<Volume> {
+        let have = |v: &Volume| self.discs[*v].is_some();
+        if down {
+            Volume::ALL.into_iter().filter(|&v| v > self.cursor).find(have)
+        } else {
+            Volume::ALL.into_iter().rev().filter(|&v| v < self.cursor).find(have)
+        }
     }
 
     fn input(&mut self, pad: &Pad) {
@@ -281,7 +286,7 @@ impl LauncherMode {
         let cursor = self.chosen.map_or(self.cursor, |(r, _)| r);
         let flash = self.chosen.is_some();
         let pulse = 0.7 + 0.3 * (self.frame as f32 * 0.12).sin();
-        let have: Vec<bool> = self.discs.iter().map(Option::is_some).collect();
+        let have: Vec<bool> = self.discs.values().map(Option::is_some).collect();
         let frame = self.frame;
         // The title's m_Rot_ICO a vblank on, twice a launcher frame.
         if menu {
@@ -291,7 +296,7 @@ impl LauncherMode {
         let Some(scene) = self.selector.as_mut().and_then(|p| p.stream_mut().scene_mut()) else { return };
         let first = |scene: &piney_stream::scene::Scene, name: &str| scene.nodes_named(name).first().copied();
         for (row, &have) in have.iter().enumerate() {
-            let lit = menu && row == cursor;
+            let lit = menu && row == cursor.index();
             // The row's own text at full; the glows faint, pulsing, and
             // flashing once the row is chosen.
             let (text, glow) = if !lit {
@@ -371,8 +376,8 @@ impl LauncherMode {
         };
         line(&mut ctx, 120.0, "Choose a game", [128, 128, 128, 128]);
         for (row, v) in Volume::ALL.iter().enumerate() {
-            let chosen = row == self.chosen.map_or(self.cursor, |(r, _)| r);
-            let colour = if self.discs[row].is_none() {
+            let chosen = *v == self.chosen.map_or(self.cursor, |(r, _)| r);
+            let colour = if self.discs[*v].is_none() {
                 [48, 48, 48, 128]
             } else if chosen {
                 [128, 128, 40, 128]
@@ -413,7 +418,7 @@ impl Mode for LauncherMode {
             if left == 0 {
                 if let Some(path) = self.discs[row].clone() {
                     if let Some(m) = &self.memo {
-                        let _ = std::fs::write(m, format!("{row}\n"));
+                        let _ = std::fs::write(m, format!("{}\n", row.index()));
                     }
                     self.events.push(Event::Boot(path));
                 }
@@ -461,7 +466,7 @@ impl Mode for LauncherMode {
             return format!("launcher - logo {}", self.next_logo);
         }
         let row = self.chosen.map_or(self.cursor, |(r, _)| r);
-        format!("launcher - {} - frame {}", Volume::ALL[row].title(), self.frame)
+        format!("launcher - {} - frame {}", row.title(), self.frame)
     }
 }
 
@@ -514,9 +519,9 @@ pub(crate) fn replay_pad_log_booting(
     }
     let dir = piney_data::home::build().expect("a build");
     let disc = |v: &str| Some(dir.join(format!("{v}.disc"))).filter(|p| p.exists());
-    let discs = [disc("infection"), disc("mutation"), disc("outbreak"), disc("quarantine")];
-    let first = discs.iter().flatten().next().unwrap().clone();
-    let launcher_iso = discs[2].clone().unwrap_or(first);
+    let discs = PerVolume::from_fn(|v| disc(v.dir()));
+    let first = discs.values().flatten().next().unwrap().clone();
+    let launcher_iso = discs[Volume::Out].clone().unwrap_or(first);
     let card = PathBuf::from(format!("{log}.card-test"));
     let _ = std::fs::remove_dir_all(&card);
     copy(Path::new(&format!("{log}.card")), &card);
@@ -592,7 +597,12 @@ mod tests {
             return;
         }
         let audio = piney_audio::Audio::headless(&out).unwrap();
-        let mut l = LauncherMode::new([Some(out.clone()), Some(out.clone()), Some(out), None], None, None, None);
+        let mut l = LauncherMode::new(
+            PerVolume::new([Some(out.clone()), Some(out.clone()), Some(out), None]),
+            None,
+            None,
+            None,
+        );
         let mut pad = Pad::default();
         let mut buf = vec![0i16; 2 * 800];
         let (mut logo_heard, mut menu_heard) = (0, 0);
@@ -636,7 +646,7 @@ mod tests {
         // The disc's fonts as main gives them, so the credit is drawn too.
         let archive = Archive::new(Iso::open(&out).unwrap().read_path("DATA/DATA.BIN").unwrap()).unwrap();
         let fonts = crate::console_fonts(&out, &archive);
-        let discs = [Some(out.clone()), Some(out.clone()), Some(out.clone()), Some(out)];
+        let discs = PerVolume::new([Some(out.clone()), Some(out.clone()), Some(out.clone()), Some(out)]);
         let mut l = LauncherMode::new(discs, None, fonts, Some((&archive, Volume::Out)));
         let mut pad = Pad::default();
         let mut gs = None;
@@ -655,7 +665,7 @@ mod tests {
             gs.render(&frame);
             let (w, h) = gs.target_size();
             let path = format!("{dir}/l-{:03}.png", l.frame);
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             shots += 1;
             if shots == 12 {
                 break;

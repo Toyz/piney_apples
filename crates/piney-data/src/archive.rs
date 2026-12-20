@@ -16,7 +16,8 @@ use std::io::Read;
 
 use flate2::read::GzDecoder;
 
-use crate::{Bytes, Error, Result};
+use crate::le::Le;
+use crate::{Error, Result};
 
 pub const SECTOR: usize = 2048;
 
@@ -161,11 +162,11 @@ impl Archive {
         let mut members = Vec::with_capacity(starts.len());
         for (i, &o) in starts.iter().enumerate() {
             let end = starts.get(i + 1).copied().unwrap_or(data.len());
-            let flags = data.u8_at(o + 3)?;
-            let mtime = data.u32_at(o + 4)?;
+            let flags = data.try_le::<u8>(o + 3)?;
+            let mtime = data.try_le::<u32>(o + 4)?;
             let mut p = o + 10;
             if flags & 4 != 0 {
-                p += 2 + data.u16_at(p)? as usize;
+                p += 2 + data.try_le::<u16>(p)? as usize;
             }
             let mut name = String::new();
             if flags & 8 != 0 {
@@ -194,7 +195,7 @@ impl Archive {
                 r.insert(m.name.clone(), (m.offset, m.length));
             }
         });
-        let raw = self.data.slice_at(m.offset, m.length)?;
+        let raw = self.data.try_slice(m.offset, m.length)?;
         let mut out = Vec::new();
         GzDecoder::new(raw).read_to_end(&mut out).map_err(|e| Error::Format(format!("{}: {e}", m.name)))?;
         // The reader grows the buffer by doubling; what it is kept as (a
@@ -216,7 +217,7 @@ pub fn gzip_name(raw: &[u8]) -> Option<String> {
     }
     let mut p = 10;
     if raw[3] & 4 != 0 {
-        p += 2 + u16::from_le_bytes([raw[10], raw[11]]) as usize;
+        p += 2 + raw.read_le::<u16>(10) as usize;
     }
     let rest = raw.get(p..)?;
     let nul = rest.iter().position(|&b| b == 0)?;
@@ -232,7 +233,7 @@ pub fn renamed(raw: &[u8], name: &str) -> Option<Vec<u8>> {
     }
     let mut p = 10;
     if raw[3] & 4 != 0 {
-        p += 2 + u16::from_le_bytes([*raw.get(10)?, *raw.get(11)?]) as usize;
+        p += 2 + raw.get_le::<u16>(10)? as usize;
     }
     let nul = p + raw.get(p..)?.iter().position(|&b| b == 0)?;
     let mut out = Vec::with_capacity(raw.len() + name.len());

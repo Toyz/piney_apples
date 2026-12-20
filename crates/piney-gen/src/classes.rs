@@ -12,6 +12,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use piney_data::le::Le;
+
 use crate::dwarf::{TAG_CLASS, TAG_STRUCT, Ty};
 use crate::program::{OVERLAYS, Program};
 use crate::volume::VOLUMES;
@@ -272,7 +274,7 @@ fn reassign(out: &mut BTreeMap<String, Class>, n: &str, k: usize, t: u32) -> Res
 /// The code at `va` up to `end` as words.
 fn code_words(p: &Program, va: u32, end: u32) -> Result<Vec<u32>, String> {
     let b = p.read(va, (end - va) as usize)?;
-    Ok(b.as_chunks::<4>().0.iter().map(|c| u32::from_le_bytes(*c)).collect())
+    Ok(b.le_iter::<u32>().collect())
 }
 
 /// The end of the function at `va`: past its first `jr ra` and the delay
@@ -429,7 +431,7 @@ fn found(p: &Program) -> Result<Vec<Found>, String> {
     let Some(table) = p.symbol_named("ccSpcStart").map(|s| s.value) else { return Ok(out) };
     let new = p.symbol_named("__nw__FUi").map(|s| s.value);
     for k in 1.. {
-        let Some(start) = p.read(table + 4 * k, 4).ok().map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])) else {
+        let Some(start) = p.read(table + 4 * k, 4).ok().map(|b| b.read_le::<u32>(0)) else {
             break;
         };
         if start == 0 {

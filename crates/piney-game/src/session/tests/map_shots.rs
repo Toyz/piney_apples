@@ -9,8 +9,6 @@ use piney_world::area::{Scene, WorldMan, kind};
 
 use super::*;
 
-const VOLUMES: [&str; 4] = ["infection", "mutation", "outbreak", "quarantine"];
-
 /// The fields `GO(1)` makes a story map for.
 const STORY_FIELDS: [i32; 19] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 43, 66, 67, 91];
 
@@ -58,7 +56,7 @@ fn shoot(s: &mut Session, dir: &str, name: &str, frames: u32, walk: u32, at: &[u
         {
             let (w, h) = gs.target_size();
             let path = format!("{dir}/{name}-{p:03}.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             println!("{path}: {}", Mode::title(s));
         }
     }
@@ -69,7 +67,7 @@ fn shoot(s: &mut Session, dir: &str, name: &str, frames: u32, walk: u32, at: &[u
 fn story_map_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/story_maps".into());
     std::fs::create_dir_all(&dir).unwrap();
-    for disc in VOLUMES {
+    for disc in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
         for n in STORY_FIELDS {
             let Some(mut s) = in_story_map(disc, n) else { continue };
             shoot(&mut s, &dir, &format!("{disc}-{n:02}"), 420, 90, &[10, 60, 150, 280, 400]);

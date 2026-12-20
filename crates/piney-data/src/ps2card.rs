@@ -20,6 +20,7 @@
 // A disc or file reader: its data may be any length and any bytes.
 #![deny(clippy::cast_possible_truncation, clippy::unwrap_used, clippy::expect_used)]
 
+use crate::le::Le;
 use crate::{Error, Result};
 
 const MAGIC: &[u8] = b"Sony PS2 Memory Card Format ";
@@ -52,15 +53,11 @@ impl Entry {
         let name = &name[..name.iter().position(|&b| b == 0).unwrap_or(name.len())];
         Entry {
             name: String::from_utf8_lossy(name).into_owned(),
-            mode: u16::from_le_bytes([raw[0], raw[1]]),
-            length: u32_at(raw, 4),
-            cluster: u32_at(raw, 0x10),
+            mode: raw.read_le::<u16>(0),
+            length: raw.read_le::<u32>(4),
+            cluster: raw.read_le::<u32>(0x10),
         }
     }
-}
-
-fn u32_at(b: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]])
 }
 
 /// A card image, opened.
@@ -81,8 +78,8 @@ impl Card {
         if data.len() < 0x154 || !data.starts_with(MAGIC) {
             return Err(Error::Format("not a PS2 memory card image (no superblock)".into()));
         }
-        let page_len = usize::from(u16::from_le_bytes([data[0x28], data[0x29]]));
-        let pages_per_cluster = usize::from(u16::from_le_bytes([data[0x2a], data[0x2b]]));
+        let page_len = usize::from(data.read_le::<u16>(0x28));
+        let pages_per_cluster = usize::from(data.read_le::<u16>(0x2a));
         if page_len == 0 || pages_per_cluster == 0 {
             return Err(Error::Format("the superblock's page sizes are 0".into()));
         }
@@ -95,8 +92,8 @@ impl Card {
             page_len
         };
         let mut card = Card {
-            alloc_offset: u32_at(&data, 0x34),
-            root: u32_at(&data, 0x3c),
+            alloc_offset: data.read_le::<u32>(0x34),
+            root: data.read_le::<u32>(0x3c),
             data,
             raw_page,
             page_len,
@@ -128,18 +125,17 @@ impl Card {
     fn read_fat(&self) -> Result<Vec<u32>> {
         let mut fat = Vec::new();
         for k in 0..32 {
-            let ifc = u32_at(&self.data, 0x50 + 4 * k);
+            let ifc = self.data.read_le::<u32>(0x50 + 4 * k);
             if ifc == 0 || ifc == u32::MAX {
                 break;
             }
             let ind = self.cluster(ifc)?;
-            for e in ind.as_chunks::<4>().0 {
-                let fc = u32::from_le_bytes(*e);
+            for fc in ind.le_iter::<u32>() {
                 if fc == 0 || fc == u32::MAX {
                     break;
                 }
                 let words = self.cluster(fc)?;
-                fat.extend(words.as_chunks::<4>().0.iter().map(|w| u32::from_le_bytes(*w)));
+                fat.extend(words.le_iter::<u32>());
             }
         }
         if fat.is_empty() {

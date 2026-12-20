@@ -166,7 +166,7 @@ fn event_22_shot() {
             gs.render(&frame);
             let (w, h) = gs.target_size();
             let path = format!("{dir}/{name}.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             println!("{path}: {}", Mode::title(&s));
             if name == "2-orange" {
                 break;
@@ -376,7 +376,7 @@ fn event_22_dungeon_shot() {
             gs.render(&frame);
             let (w, h) = gs.target_size();
             let path = format!("{dir}/3-dungeon-orange.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             println!("{path}: {}", Mode::title(&s));
             return;
         }
@@ -625,7 +625,7 @@ fn piros_follow_shots() {
             gs.render(&frame);
             let (w, h) = gs.target_size();
             let path = format!("{dir}/follow-{:03}.png", f - f0);
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             println!("{path}: {}", Mode::title(&s));
         }
     }
@@ -841,7 +841,7 @@ fn piros_menu_shot() {
     gs.render(&frame);
     let (w, h) = gs.target_size();
     let path = format!("{dir}/piros-menu.png");
-    std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+    std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
     println!("{path}: {}", Mode::title(&s));
 }
 

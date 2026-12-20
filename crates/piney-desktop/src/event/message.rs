@@ -175,7 +175,7 @@ impl MsgWindow {
 
     /// The constructor's window on `volume`'s `Disp` ([`MsgWindow::narrow`]).
     pub fn of(volume: piney_data::volume::Volume) -> Self {
-        MsgWindow { narrow: volume != piney_data::volume::Volume::Inf, ..MsgWindow::default() }
+        MsgWindow { narrow: volume.later(), ..MsgWindow::default() }
     }
 }
 

@@ -8,6 +8,7 @@
 //! SEWORDS.IRX streams it, is `piney-audio`'s.
 
 use crate::iso::Iso;
+use crate::le::Le;
 use crate::{Error, Result};
 
 /// The event number the port's runtime gives `ccVoicePgFood(food)` (main
@@ -21,7 +22,7 @@ pub const FOOD_GROUP: i32 = -100;
 /// A line's samples: its `size` bytes as 16-bit little-endian, as
 /// `tools/sound.py export-voices` writes them.
 pub fn voice_pcm(bytes: &[u8]) -> Vec<i16> {
-    bytes.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c)).collect()
+    bytes.le_iter::<i16>().collect()
 }
 
 /// `len` bytes of voice file `path` (`VOICE_E/EVVOL1_E.BIN`) from `ofs` on

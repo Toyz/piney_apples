@@ -22,11 +22,13 @@ pub mod field;
 pub mod home;
 pub mod iso;
 pub mod keyed;
+pub mod le;
 pub mod libm;
 pub mod light;
 pub mod model;
 pub mod pack;
 pub mod pcm;
+pub mod png;
 pub mod ps2card;
 pub mod pss;
 pub mod rand;
@@ -75,45 +77,6 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 pub(crate) fn format_err<T>(msg: impl Into<String>) -> Result<T> {
     Err(Error::Format(msg.into()))
-}
-
-/// Little-endian reads that fail instead of panicking on short data.
-pub(crate) trait Bytes {
-    fn u8_at(&self, at: usize) -> Result<u8>;
-    fn u16_at(&self, at: usize) -> Result<u16>;
-    fn i16_at(&self, at: usize) -> Result<i16>;
-    fn u32_at(&self, at: usize) -> Result<u32>;
-    fn i32_at(&self, at: usize) -> Result<i32>;
-    fn f32_at(&self, at: usize) -> Result<f32>;
-    fn slice_at(&self, at: usize, len: usize) -> Result<&[u8]>;
-}
-
-impl Bytes for [u8] {
-    fn u8_at(&self, at: usize) -> Result<u8> {
-        self.get(at).copied().ok_or_else(|| short(at, 1, self.len()))
-    }
-    fn u16_at(&self, at: usize) -> Result<u16> {
-        Ok(u16::from_le_bytes(self.slice_at(at, 2)?.try_into().unwrap()))
-    }
-    fn i16_at(&self, at: usize) -> Result<i16> {
-        Ok(i16::from_le_bytes(self.slice_at(at, 2)?.try_into().unwrap()))
-    }
-    fn u32_at(&self, at: usize) -> Result<u32> {
-        Ok(u32::from_le_bytes(self.slice_at(at, 4)?.try_into().unwrap()))
-    }
-    fn i32_at(&self, at: usize) -> Result<i32> {
-        Ok(i32::from_le_bytes(self.slice_at(at, 4)?.try_into().unwrap()))
-    }
-    fn f32_at(&self, at: usize) -> Result<f32> {
-        Ok(f32::from_le_bytes(self.slice_at(at, 4)?.try_into().unwrap()))
-    }
-    fn slice_at(&self, at: usize, len: usize) -> Result<&[u8]> {
-        at.checked_add(len).and_then(|end| self.get(at..end)).ok_or_else(|| short(at, len, self.len()))
-    }
-}
-
-fn short(at: usize, len: usize, have: usize) -> Error {
-    Error::Format(format!("read of {len} bytes at 0x{at:x} runs past the end (0x{have:x})"))
 }
 
 /// A NUL-terminated name in a fixed field, as Latin-1.

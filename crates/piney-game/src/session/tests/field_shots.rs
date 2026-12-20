@@ -17,8 +17,6 @@ use piney_world::area::{Scene, WorldMan, kind};
 
 use super::*;
 
-const VOLUMES: [&str; 4] = ["infection", "mutation", "outbreak", "quarantine"];
-
 /// FNV-1a over `bytes`, a digest that is the same on every run.
 fn digest(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
@@ -54,7 +52,7 @@ impl Record {
         if png {
             let (w, h) = self.gs.target_size();
             let path = format!("{}/{}-{:05}.png", self.dir, self.name, self.n);
-            std::fs::write(&path, piney_gs::png::encode(w, h, &pixels)).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &pixels)).unwrap();
         }
         self.n += 1;
     }
@@ -361,7 +359,7 @@ fn shots_dir() -> String {
 #[ignore]
 fn field_shots() {
     let dir = shots_dir();
-    for disc in VOLUMES {
+    for disc in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
         fields_of(disc, &dir);
         tobj_fields_of(disc, &dir);
     }
@@ -371,7 +369,7 @@ fn field_shots() {
 #[ignore]
 fn dungeon_shots() {
     let dir = shots_dir();
-    for disc in VOLUMES {
+    for disc in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
         dungeons_of(disc, &dir);
     }
 }

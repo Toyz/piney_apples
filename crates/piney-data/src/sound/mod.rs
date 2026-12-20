@@ -16,6 +16,7 @@ pub use hd::{Hd, Program, Sample, SampleSet, Split, Vag};
 pub use sq::Sq;
 
 use crate::iso::Iso;
+use crate::le::Le;
 use crate::store::{Load, Reader, Table};
 use crate::volume::Volume;
 use crate::{Result, format_err};
@@ -512,5 +513,5 @@ pub fn bgm_pcm(bgm_bin: &[u8], track: &BgmTrack) -> Result<Vec<i16>> {
     let raw = bgm_bin
         .get(a..a + n)
         .ok_or_else(|| crate::Error::Format(format!("BGM.BIN track 0x{a:x}+{n} runs past the file")))?;
-    Ok(raw.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c)).collect())
+    Ok(raw.le_iter::<i16>().collect())
 }

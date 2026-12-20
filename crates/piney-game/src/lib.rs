@@ -1807,10 +1807,10 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         built = found.iter().map(|(_, p)| p.clone()).collect();
         let mut discs: launcher::Discs = Default::default();
         for (v, path) in &found {
-            discs[*v as usize] = Some(path.clone());
+            discs[*v] = Some(path.clone());
         }
         iso = match volume_arg {
-            Some(v) => match discs[v as usize].clone() {
+            Some(v) => match discs[v].clone() {
                 Some(p) => p,
                 None => {
                     tracing::error!("{}: the build has no {}", dir.display(), v.title());
@@ -1818,7 +1818,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 }
             },
             // The launcher plays from Outbreak's disc when there is one.
-            None => discs[piney_data::volume::Volume::Out as usize].clone().unwrap_or_else(|| found[0].1.clone()),
+            None => discs[piney_data::volume::Volume::Out].clone().unwrap_or_else(|| found[0].1.clone()),
         };
         if volume_arg.is_none() && mode_name == "game" && found.len() > 1 {
             launch = Some((dir.clone(), discs));
@@ -2187,7 +2187,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                     let _ = n;
                     let (w, h) = gs.target_size();
                     let path = format!("{stem}-{:06}.png", f + 1);
-                    if let Err(e) = std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())) {
+                    if let Err(e) = std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())) {
                         tracing::warn!("{path}: {e}");
                     }
                 }
@@ -2241,7 +2241,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 let _ = n;
                 let (w, h) = gs.target_size();
                 let path = format!("{stem}-{:06}.png", f + 1);
-                if let Err(e) = std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())) {
+                if let Err(e) = std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())) {
                     tracing::warn!("{path}: {e}");
                 }
                 println!("{path}: {}", mode.title());
@@ -2270,7 +2270,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         let full = |p: &str| std::fs::canonicalize(p).map_or_else(|_| p.to_string(), |a| a.display().to_string());
         if !out.is_empty() {
             let (w, h) = gs.target_size();
-            if let Err(e) = std::fs::write(&out, piney_gs::png::encode(w, h, &gs.read_back())) {
+            if let Err(e) = std::fs::write(&out, piney_data::png::encode(w, h, &gs.read_back())) {
                 tracing::error!("{out}: {e}");
                 return ExitCode::from(1);
             }

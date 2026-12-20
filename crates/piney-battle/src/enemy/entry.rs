@@ -310,7 +310,7 @@ const UNREGISTERED_FIELD: i32 = 126;
 /// Whether `ccRegisterEventMng` stops after `ccInitRegisterAll` in story
 /// field `field` ([`UNREGISTERED_FIELD`], from Mutation on).
 pub fn registers_nothing(volume: Volume, field: i32) -> bool {
-    volume != Volume::Inf && field == UNREGISTERED_FIELD
+    volume.later() && field == UNREGISTERED_FIELD
 }
 
 /// What `ccRegisterEventMng(0)` reads for its enemies: `game.field`
@@ -360,7 +360,7 @@ pub fn difficulty(volume: Volume, d: &DifficultyIn) -> Option<(i32, i32, i32)> {
     } else {
         (d.field_attr, by_level)
     };
-    let one_floor = volume != Volume::Inf && matches!(d.dungeon_type, 8 | 9);
+    let one_floor = volume.later() && matches!(d.dungeon_type, 8 | 9);
     if d.area == 2 && !one_floor {
         rank += (d.floor + 1).max(0);
     }
@@ -376,7 +376,7 @@ pub fn difficulty(volume: Volume, d: &DifficultyIn) -> Option<(i32, i32, i32)> {
 /// row is there; no input of the game's reaches it).
 pub fn list_rows(volume: Volume, lists: &EnemyLists, server: i32, ty: i32, rank: i32, range: i32) -> Vec<i32> {
     let Some(num) = lists.rows(server, ty).map(|r| r.len() as i32) else { return Vec::new() };
-    let later = volume != Volume::Inf;
+    let later = volume.later();
     let mut rank = if later && num < rank.wrapping_add(range) { num - range } else { rank };
     let mut out = Vec::new();
     for _ in 0..range {
@@ -2477,11 +2477,6 @@ pub(crate) fn take_slot(d: &mut DungeonGims, kind: i8) -> Option<GimSlot> {
     Some(*s)
 }
 
-/// `@1781`'s second word on Infection and Mutation (INF main 0x003781b0,
-/// MUT 0x0038b150: `{13, the CCS name buffer}`): INF 0x006a7b78, MUT
-/// 0x006dd8c0.
-const CCS_NAME_BUFFER: [F; 2] = [0x006a_7b78, 0x006d_d8c0];
-
 /// The `w` of a story circle's position in `DUNGEON::SetMagicCircle`, a
 /// stack word the call never writes, as the set-up before it leaves it.
 /// Infection and Mutation: `initEntryCCS`'s `sd @1781, 264(sp)` for each
@@ -2490,7 +2485,10 @@ const CCS_NAME_BUFFER: [F; 2] = [0x006a_7b78, 0x006d_d8c0];
 /// last entry's `pos[3]` (`item_box_w`). docs/engine/battle.md.
 pub fn story_circle_w(volume: Volume, reg: &Register, item_box_w: F) -> F {
     match volume {
-        Volume::Inf | Volume::Mut if reg.exist.iter().any(|&e| e != 0) => CCS_NAME_BUFFER[volume as usize],
+        // `@1781`'s second word (INF main 0x003781b0, MUT 0x0038b150:
+        // `{13, the CCS name buffer}`).
+        Volume::Inf if reg.exist.iter().any(|&e| e != 0) => 0x006a_7b78,
+        Volume::Mut if reg.exist.iter().any(|&e| e != 0) => 0x006d_d8c0,
         Volume::Inf | Volume::Mut => 0,
         Volume::Out | Volume::Qua => item_box_w,
     }

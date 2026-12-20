@@ -6,7 +6,8 @@
 //! Every chunk starts with the creator and type as little-endian u32s, so
 //! the bytes read backwards: `IECSsreV` is `SCEI` `Vers`.
 
-use crate::{Bytes, Result, format_err};
+use crate::le::Le;
+use crate::{Result, format_err};
 
 const NONE: u32 = 0xffff_ffff;
 
@@ -148,11 +149,11 @@ pub struct Hd {
 
 /// `(creator, type, size)`, with the four-character codes the right way round.
 fn chunk_at(d: &[u8], p: usize) -> Result<([u8; 4], [u8; 4], u32)> {
-    let mut c: [u8; 4] = d.slice_at(p, 4)?.try_into().unwrap();
-    let mut k: [u8; 4] = d.slice_at(p + 4, 4)?.try_into().unwrap();
+    let mut c: [u8; 4] = d.try_array(p)?;
+    let mut k: [u8; 4] = d.try_array(p + 4)?;
     c.reverse();
     k.reverse();
-    Ok((c, k, d.u32_at(p + 8)?))
+    Ok((c, k, d.try_le::<u32>(p + 8)?))
 }
 
 fn expect(d: &[u8], p: usize, kind: &[u8; 4]) -> Result<()> {
@@ -171,20 +172,19 @@ fn expect(d: &[u8], p: usize, kind: &[u8; 4]) -> Result<()> {
 /// The absolute offsets of a chunk's entries, `None` for empty slots.
 pub(crate) fn table(d: &[u8], p: usize, kind: &[u8; 4]) -> Result<Vec<Option<usize>>> {
     expect(d, p, kind)?;
-    let top = d.u32_at(p + 12)? as usize;
+    let top = d.try_le::<u32>(p + 12)? as usize;
     (0..=top)
         .map(|i| {
-            let o = d.u32_at(p + 16 + 4 * i)?;
+            let o = d.try_le::<u32>(p + 16 + 4 * i)?;
             Ok((o != NONE).then_some(p + o as usize))
         })
         .collect()
 }
 
 fn sample_at(d: &[u8], o: usize) -> Result<Sample> {
-    let r = d.slice_at(o, SAMPLE_SIZE)?;
-    let u16_at = |a: usize| u16::from_le_bytes([r[a], r[a + 1]]);
+    let r = d.try_slice(o, SAMPLE_SIZE)?;
     Ok(Sample {
-        vag: u16_at(0),
+        vag: r.read_le::<u16>(0),
         vel_low: r[2],
         vel_crossfade: r[3],
         vel_high: r[4],
@@ -201,8 +201,8 @@ fn sample_at(d: &[u8], o: usize) -> Result<Sample> {
         priority: r[15],
         volume: r[16],
         reserved: r[17],
-        adsr1: u16_at(18),
-        adsr2: u16_at(20),
+        adsr1: r.read_le::<u16>(18),
+        adsr2: r.read_le::<u16>(20),
         kf_ar: r[22] as i8,
         kf_ar_center: r[23],
         kf_dr: r[24] as i8,
@@ -213,26 +213,25 @@ fn sample_at(d: &[u8], o: usize) -> Result<Sample> {
         kf_rr_center: r[29],
         kf_sl: r[30] as i8,
         kf_sl_center: r[31],
-        pitch_lfo_delay: u16_at(32),
-        pitch_lfo_fade: u16_at(34),
-        amp_lfo_delay: u16_at(36),
-        amp_lfo_fade: u16_at(38),
+        pitch_lfo_delay: r.read_le::<u16>(32),
+        pitch_lfo_fade: r.read_le::<u16>(34),
+        amp_lfo_delay: r.read_le::<u16>(36),
+        amp_lfo_fade: r.read_le::<u16>(38),
         lfo_attr: r[40],
         spu_attr: r[41],
     })
 }
 
 fn split_at(d: &[u8], o: usize) -> Result<Split> {
-    let r = d.slice_at(o, SPLIT_SIZE)?;
-    let u16_at = |a: usize| u16::from_le_bytes([r[a], r[a + 1]]);
+    let r = d.try_slice(o, SPLIT_SIZE)?;
     Ok(Split {
-        sample_set: u16_at(0),
+        sample_set: r.read_le::<u16>(0),
         key_low: r[2],
         key_crossfade: r[3],
         key_high: r[4],
         number: r[5],
-        bend_low: u16_at(6),
-        bend_high: u16_at(8),
+        bend_low: r.read_le::<u16>(6),
+        bend_high: r.read_le::<u16>(8),
         key_follow_pitch: r[10] as i8,
         key_follow_pitch_center: r[11],
         key_follow_amp: r[12] as i8,
@@ -247,11 +246,9 @@ fn split_at(d: &[u8], o: usize) -> Result<Split> {
 }
 
 fn program_at(d: &[u8], o: usize) -> Result<Program> {
-    let r = d.slice_at(o, PROGRAM_SIZE)?;
-    let u16_at = |a: usize| u16::from_le_bytes([r[a], r[a + 1]]);
-    let i16_at = |a: usize| i16::from_le_bytes([r[a], r[a + 1]]);
+    let r = d.try_slice(o, PROGRAM_SIZE)?;
     let mut p = Program {
-        split_offset: d.u32_at(o)?,
+        split_offset: d.try_le::<u32>(o)?,
         n_split: r[4],
         split_size: r[5],
         volume: r[6],
@@ -268,12 +265,12 @@ fn program_at(d: &[u8], o: usize) -> Result<Program> {
         lfo_phase2: r[17],
         lfo_random: r[18],
         lfo_random2: r[19],
-        lfo_cycle: u16_at(20),
-        lfo_cycle2: u16_at(22),
-        lfo_pitch_depth: i16_at(24),
-        lfo_pitch_depth2: i16_at(26),
-        lfo_midi_pitch_depth: i16_at(28),
-        lfo_midi_pitch_depth2: i16_at(30),
+        lfo_cycle: r.read_le::<u16>(20),
+        lfo_cycle2: r.read_le::<u16>(22),
+        lfo_pitch_depth: r.read_le::<i16>(24),
+        lfo_pitch_depth2: r.read_le::<i16>(26),
+        lfo_midi_pitch_depth: r.read_le::<i16>(28),
+        lfo_midi_pitch_depth2: r.read_le::<i16>(30),
         lfo_amp_depth: r[32] as i8,
         lfo_amp_depth2: r[33] as i8,
         lfo_midi_amp_depth: r[34] as i8,
@@ -291,21 +288,22 @@ impl Hd {
         expect(d, 0, b"Vers")?;
         expect(d, 16, b"Head")?;
         let mut hd = Hd {
-            version: (d.u8_at(14)?, d.u8_at(15)?),
-            hd_size: d.u32_at(28)?,
-            bd_size: d.u32_at(32)?,
-            se_timbre: d.u32_at(52)?,
+            version: (d.try_le::<u8>(14)?, d.try_le::<u8>(15)?),
+            hd_size: d.try_le::<u32>(28)?,
+            bd_size: d.try_le::<u32>(32)?,
+            se_timbre: d.try_le::<u32>(52)?,
             ..Hd::default()
         };
-        let (prog, sset, smpl, vagi) = (d.u32_at(36)?, d.u32_at(40)?, d.u32_at(44)?, d.u32_at(48)?);
+        let (prog, sset, smpl, vagi) =
+            (d.try_le::<u32>(36)?, d.try_le::<u32>(40)?, d.try_le::<u32>(44)?, d.try_le::<u32>(48)?);
         if vagi != NONE {
             for o in table(d, vagi as usize, b"Vagi")? {
                 hd.vags.push(match o {
                     Some(o) => Some(Vag {
-                        offset: d.u32_at(o)?,
-                        rate: d.u16_at(o + 4)?,
-                        looped: d.u8_at(o + 6)? != 0,
-                        reserved: d.u8_at(o + 7)?,
+                        offset: d.try_le::<u32>(o)?,
+                        rate: d.try_le::<u16>(o + 4)?,
+                        looped: d.try_le::<u8>(o + 6)? != 0,
+                        reserved: d.try_le::<u8>(o + 7)?,
                     }),
                     None => None,
                 });
@@ -320,12 +318,12 @@ impl Hd {
             for o in table(d, sset as usize, b"Sset")? {
                 hd.sample_sets.push(match o {
                     Some(o) => {
-                        let n = d.u8_at(o + 3)? as usize;
-                        let samples = (0..n).map(|i| d.u16_at(o + 4 + 2 * i)).collect::<Result<_>>()?;
+                        let n = d.try_le::<u8>(o + 3)? as usize;
+                        let samples = (0..n).map(|i| d.try_le::<u16>(o + 4 + 2 * i)).collect::<Result<_>>()?;
                         Some(SampleSet {
-                            vel_curve: d.u8_at(o)?,
-                            vel_low: d.u8_at(o + 1)?,
-                            vel_high: d.u8_at(o + 2)?,
+                            vel_curve: d.try_le::<u8>(o)?,
+                            vel_low: d.try_le::<u8>(o + 1)?,
+                            vel_high: d.try_le::<u8>(o + 2)?,
                             samples,
                         })
                     }

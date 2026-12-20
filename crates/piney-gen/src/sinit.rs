@@ -6,6 +6,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use piney_data::le::Le;
+
 use piney_eemu::cpu::Features;
 use piney_eemu::machine::Machine;
 
@@ -50,7 +52,7 @@ pub(crate) fn machine(p: &Program, features: Features) -> Machine {
 }
 
 fn load(m: &Machine, a: u32) -> u32 {
-    u32::from_le_bytes(m.ram[a as usize..a as usize + 4].try_into().unwrap())
+    m.ram.read_le::<u32>(a as usize)
 }
 
 fn store(m: &mut Machine, a: u32, v: u32) {
@@ -83,7 +85,7 @@ pub fn save_sys_msg(v: Vol) -> Result<Rc<Vec<u32>>, String> {
 /// The words of the program's code or data at `va`.
 fn run(p: &Program, va: u32, n: u32) -> Result<Vec<u32>, String> {
     let b = p.read(va, 4 * n as usize)?;
-    Ok(b.chunks(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect())
+    Ok(b.le_iter::<u32>().collect())
 }
 
 /// {Infection's name: (address, end)} of the volume's desktop.prg static

@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 use piney_data::iso::Iso;
+use piney_data::le::Le;
 use piney_data::pss;
 use piney_mpeg::Movie;
 
@@ -174,13 +175,13 @@ fn opening_audio() {
     assert_eq!((a.header.loop_start, a.header.loop_end), (-1, -1));
     let body = &raw[40..];
     assert_eq!(body.len(), 17_727_488);
-    assert_eq!(u32::from_le_bytes(raw[36..40].try_into().unwrap()) as usize, body.len());
+    assert_eq!(raw.read_le::<u32>(36) as usize, body.len());
     // 17,312 blocks of 256 left then 256 right samples.
     assert_eq!(a.frames(), 17_312 * 256);
     for (k, set) in body.as_chunks::<1024>().0.iter().enumerate() {
         for i in 0..256 {
-            let l = i16::from_le_bytes([set[2 * i], set[2 * i + 1]]);
-            let r = i16::from_le_bytes([set[512 + 2 * i], set[513 + 2 * i]]);
+            let l = set.read_le::<i16>(2 * i);
+            let r = set.read_le::<i16>(512 + 2 * i);
             let at = (k * 256 + i) * 2;
             assert_eq!((a.samples[at], a.samples[at + 1]), (l, r));
         }

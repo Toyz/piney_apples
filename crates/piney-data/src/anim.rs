@@ -15,10 +15,11 @@ use glam::{Mat3, Mat4, Vec3};
 
 use crate::ccs::{self, Ccs};
 use crate::field::ee;
+use crate::le::Le;
 use crate::libm;
 use crate::scene::{Anime, Scene};
 use crate::vu0::{self, F, M4, ONE, UNIT, V4, mul_matrix, rot_matrix};
-use crate::{Bytes, Result, format_err};
+use crate::{Result, format_err};
 
 /// Time in 1/256 frames, as `ccAnm` counts it (frameNow * 256 + frameCnt).
 pub type Ticks = u32;
@@ -570,7 +571,7 @@ pub(crate) fn read_ctrl<const N: usize>(d: &[u8], q: &mut usize, kind: u32, fram
     let vals = |at: usize| -> Result<[u32; N]> {
         let mut v = [0; N];
         for (k, x) in v.iter_mut().enumerate() {
-            *x = d.u32_at(at + 4 * k)?;
+            *x = d.try_le::<u32>(at + 4 * k)?;
         }
         Ok(v)
     };
@@ -590,7 +591,7 @@ pub(crate) fn read_ctrl<const N: usize>(d: &[u8], q: &mut usize, kind: u32, fram
 }
 
 pub(crate) fn read_keys<const N: usize>(d: &[u8], q: &mut usize) -> Result<Vec<(u32, [u32; N])>> {
-    let n = d.u32_at(*q)? as usize;
+    let n = d.try_le::<u32>(*q)? as usize;
     if n == 0 {
         return format_err(format!("keyed controller without keys at 0x{:x}", *q));
     }
@@ -599,9 +600,9 @@ pub(crate) fn read_keys<const N: usize>(d: &[u8], q: &mut usize) -> Result<Vec<(
         let p = *q + 4 + (4 + 4 * N) * i;
         let mut v = [0; N];
         for (k, x) in v.iter_mut().enumerate() {
-            *x = d.u32_at(p + 4 + 4 * k)?;
+            *x = d.try_le::<u32>(p + 4 + 4 * k)?;
         }
-        keys.push((d.u32_at(p)?, v));
+        keys.push((d.try_le::<u32>(p)?, v));
     }
     *q += 4 + (4 + 4 * N) * n;
     Ok(keys)
@@ -611,7 +612,7 @@ fn read_rot(d: &[u8], q: &mut usize, kind: u32, frames: u32) -> Result<RotCtrl> 
     match kind {
         0 => Ok(RotCtrl::None),
         1 => {
-            let deg = [d.u32_at(*q)?, d.u32_at(*q + 4)?, d.u32_at(*q + 8)?];
+            let deg = [d.try_le::<u32>(*q)?, d.try_le::<u32>(*q + 4)?, d.try_le::<u32>(*q + 8)?];
             *q += 12;
             Ok(RotCtrl::Const(bits_mat3(&turned(const_radians(deg)))))
         }
@@ -637,10 +638,10 @@ fn resolve(ext: &HashMap<u32, u32>, mut obj: u32) -> u32 {
 impl Animation {
     pub fn read(c: &Ccs, scene: &Scene, anime: &Anime) -> Result<Self> {
         let d = &c.data;
-        let words = d.u32_at(anime.offset + 16)? as usize;
-        let frames = d.u32_at(anime.offset + 12)?;
+        let words = d.try_le::<u32>(anime.offset + 16)? as usize;
+        let frames = d.try_le::<u32>(anime.offset + 12)?;
         let mut a = Animation {
-            object: d.u32_at(anime.offset + 8)?,
+            object: d.try_le::<u32>(anime.offset + 8)?,
             offset: anime.offset,
             frames,
             looping: false,
@@ -656,19 +657,19 @@ impl Animation {
         let end = p + 4 * words;
         let mut frame = 0u32;
         while p < end {
-            let kind = d.u32_at(p)? as u16;
-            let n = d.u32_at(p + 4)? as usize;
+            let kind = d.try_le::<u32>(p)? as u16;
+            let n = d.try_le::<u32>(p + 4)? as usize;
             let mut q = p + 8;
             match kind {
                 ccs::TOP => {
-                    frame = d.u32_at(q)?;
+                    frame = d.try_le::<u32>(q)?;
                     if frame >= 0xffff_ff00 {
                         a.looping = frame == END_LOOP;
                     }
                 }
                 OBJECT => {
-                    let object = d.u32_at(q)?;
-                    let flags = d.u32_at(q + 4)?;
+                    let object = d.try_le::<u32>(q)?;
+                    let flags = d.try_le::<u32>(q + 4)?;
                     q += 8;
                     let pos = read_ctrl::<3>(d, &mut q, flags & 7, frames)?;
                     let rot = read_rot(d, &mut q, flags >> 3 & 7, frames)?;
@@ -679,18 +680,18 @@ impl Animation {
                     a.tracks.push(Track { object, target, flags, pos, rot, scale, alpha });
                 }
                 MATERIAL => {
-                    let material = d.u32_at(q)?;
-                    let flags = d.u32_at(q + 4)?;
+                    let material = d.try_le::<u32>(q)?;
+                    let flags = d.try_le::<u32>(q + 4)?;
                     q += 8;
                     let u = read_ctrl::<1>(d, &mut q, flags & 7, frames)?;
                     let v = read_ctrl::<1>(d, &mut q, flags >> 3 & 7, frames)?;
                     a.materials.push(MaterialTrack { material, u, v });
                 }
                 F_MORPHER => {
-                    let morpher = d.u32_at(q)?;
-                    let count = d.u16_at(q + 4)? as usize;
+                    let morpher = d.try_le::<u32>(q)?;
+                    let count = d.try_le::<u16>(q + 4)? as usize;
                     let targets = (0..count)
-                        .map(|i| Ok((d.u32_at(q + 8 + 8 * i)?, d.f32_at(q + 12 + 8 * i)?)))
+                        .map(|i| Ok((d.try_le::<u32>(q + 8 + 8 * i)?, d.try_le::<f32>(q + 12 + 8 * i)?)))
                         .collect::<Result<Vec<_>>>()?;
                     match a.morphs.iter_mut().find(|m| m.morpher == morpher) {
                         Some(m) => m.keys.push((frame, targets)),
@@ -698,15 +699,20 @@ impl Animation {
                     }
                 }
                 F_NOTE => {
-                    let object = d.u32_at(q)?;
+                    let object = d.try_le::<u32>(q)?;
                     a.name(object, resolve(&scene.ext, object));
-                    a.notes.push(NoteRecord { frame, object, event: d.u32_at(q + 4)?, param: d.u32_at(q + 8)? });
+                    a.notes.push(NoteRecord {
+                        frame,
+                        object,
+                        event: d.try_le::<u32>(q + 4)?,
+                        param: d.try_le::<u32>(q + 8)?,
+                    });
                 }
                 F_OBJ => {
-                    let object = d.u32_at(q)?;
+                    let object = d.try_le::<u32>(q)?;
                     let mut w = [0; 11];
                     for (k, x) in w.iter_mut().enumerate() {
-                        *x = d.u32_at(q + 8 + 4 * k)?;
+                        *x = d.try_le::<u32>(q + 8 + 4 * k)?;
                     }
                     let target = resolve(&scene.ext, object);
                     a.name(object, target);
@@ -897,7 +903,7 @@ pub fn morphers(c: &Ccs) -> Result<HashMap<u32, u32>> {
             break;
         }
         if ch.kind == MORPHER {
-            out.insert(c.data.u32_at(ch.payload())?, c.data.u32_at(ch.payload() + 4)?);
+            out.insert(c.data.try_le::<u32>(ch.payload())?, c.data.try_le::<u32>(ch.payload() + 4)?);
         }
     }
     Ok(out)

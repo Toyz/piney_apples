@@ -93,7 +93,7 @@ impl Cinema {
             name_tp: 0,
             draw_name: false,
             name: None,
-            hold_out: volume != Volume::Inf,
+            hold_out: volume.later(),
         }
     }
 

@@ -922,7 +922,7 @@ impl UpheavalMngr {
             }
             2 if c & 7 == 7 => {
                 // 43 spikes a wave; 42 from Outbreak on (OUT gcmn 0x005067e0).
-                let wave = if matches!(cx.assets.volume, Volume::Inf | Volume::Mut) { 43 } else { 42 };
+                let wave = if cx.assets.volume < Volume::Out { 43 } else { 42 };
                 if self.ice_entry(128, wave) == -1 {
                     self.base.count = 0;
                     self.base.proccess += 1;

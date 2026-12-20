@@ -1936,7 +1936,7 @@ fn interrupt_think(cx: &mut Cx, e: &mut Enemy) {
         e.mad_flag = false;
         select_target(cx, e);
         // From Mutation on it also stops what it was doing.
-        if cx.t.volume != piney_data::volume::Volume::Inf {
+        if cx.t.volume.later() {
             set_act(cx, e, act::WAIT);
         }
     }
@@ -2225,9 +2225,9 @@ mod tests {
             for id in heads {
                 let r = row(id);
                 let hp = match id {
-                    203 if matches!(vol, Volume::Inf | Volume::Mut) => 20806,
+                    203 if vol < Volume::Out => 20806,
                     203 => 3000,
-                    288 if vol != Volume::Inf => 1000,
+                    288 if vol.later() => 1000,
                     _ => 50,
                 };
                 assert_eq!((r.max_hp, r.exdefense), (hp, 0), "{vol:?} head {id}");

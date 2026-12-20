@@ -50,7 +50,7 @@ pub fn stock_end(v: piney_data::volume::Volume) -> fn(i32) -> bool {
 /// random: the walking PCs 30-65, and from Mutation on (MUT gcmn
 /// 0x00560bf4) PCs 120 and 121 and the four sign PCs (180-183).
 pub fn pc_talks(v: piney_data::volume::Volume, id: i32) -> bool {
-    (30..66).contains(&id) || (v != piney_data::volume::Volume::Inf && matches!(id, 120 | 121 | 180..=183))
+    (30..66).contains(&id) || (v.later() && matches!(id, 120 | 121 | 180..=183))
 }
 
 /// Whether `PcMenu` shows PC `id` both its rows, Talk and Trade: the
@@ -71,7 +71,7 @@ pub fn npc_trade_row(v: piney_data::volume::Volume, id: i32) -> i32 {
         return id - 109;
     }
     match NPC_TRADE_CODES.iter().position(|&c| c == id) {
-        Some(k) if v != piney_data::volume::Volume::Inf => 48 + k as i32,
+        Some(k) if v.later() => 48 + k as i32,
         _ => id - 30,
     }
 }
@@ -211,7 +211,7 @@ pub fn skill_useful(t: &Tables, scene: &Scene, party: &Party, sorted: &[SortEntr
         if !(2..=5).contains(&sid) {
             return true;
         }
-        if drain_off && t.volume != piney_data::volume::Volume::Inf {
+        if drain_off && t.volume.later() {
             continue;
         }
         if base.ty & ty::FOE == 0 {
@@ -623,7 +623,7 @@ fn book_on(ch: &mut Char, up: Up, later: bool) {
 /// message.
 pub fn book_on_record(p: &mut crate::param::SpcParam, id: i32, volume: piney_data::volume::Volume) -> (i32, i32) {
     let mut scene = Scene { chars: vec![Char::pc(*p)], ..Scene::default() };
-    let r = book(&mut scene, 0, id, volume != piney_data::volume::Volume::Inf);
+    let r = book(&mut scene, 0, id, volume.later());
     if let Some(q) = scene.chars[0].spc() {
         *p = *q;
     }
@@ -662,7 +662,7 @@ pub fn use_item_request(
     let pos = scene.chars[tp].pos;
     let (ctp, ccp) = (Who::Char(tp), Who::Char(cp));
     let item_sid = |t: &Tables| t.item(code).map(|p| p.skill_id);
-    let later = t.volume != piney_data::volume::Volume::Inf;
+    let later = t.volume.later();
     let running = env.running_attack;
     match cat {
         category::RECOVERY => {
@@ -924,7 +924,7 @@ pub fn ai_use_item(
         .and_then(|at| (0..ITEM_SLOTS).map(|k| get(save, at + 4 * k)).find(|&s| matches(s, cat, id)))
         .map_or(0, |s| s.num);
     let left = consume_item_list(save, char_id, code);
-    if t.volume != piney_data::volume::Volume::Inf {
+    if t.volume.later() {
         steps.push(Step::UseItemRemark { last: n == 1, code });
     }
     (steps, left)

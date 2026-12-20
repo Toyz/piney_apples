@@ -492,7 +492,7 @@ impl Merchant {
         // Infection's acts and collides for every one; from Mutation on
         // (MUT gcmn 0x00521134) only the Administrator, the quiz man, the
         // Grunt Shops and the Event NPC do.
-        let event_npc = hits.volume != Volume::Inf && EVENT_NPC.contains(&self.core.code());
+        let event_npc = hits.volume.later() && EVENT_NPC.contains(&self.core.code());
         let acts = SYSOPE.contains(&self.core.code())
             || hits.volume == Volume::Inf
             || INFLUENCED.contains(&self.core.code())
@@ -631,7 +631,7 @@ pub fn set_merchants(
     event_npc: bool,
 ) -> Result<Vec<Merchant>> {
     let rows = TOWN_ROWS.get(town as usize).ok_or_else(|| Error::NotFound(format!("town {town}")))?.clone();
-    let event_row = (volume != Volume::Inf && event_npc).then(|| *EVENT_NPC.start() as usize + town as usize);
+    let event_row = (volume.later() && event_npc).then(|| *EVENT_NPC.start() as usize + town as usize);
     let mut bodies: Vec<(String, piney_data::keyed::Shared<Body>)> = Vec::new();
     let mut out = Vec::new();
     for r in rows.chain(event_row) {

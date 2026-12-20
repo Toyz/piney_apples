@@ -179,7 +179,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut assets = soft::Assets::new(archive);
     let mut canvas = Canvas::new(frame.width as usize, frame.height as usize, frame.clear);
     canvas.draw(&frame, &mut assets);
-    std::fs::write(&out, soft::png(frame.width as u32, frame.height as u32, &canvas.rgba()))?;
+    std::fs::write(&out, piney_data::png::encode(frame.width as u32, frame.height as u32, &canvas.rgba()))?;
     println!("{frames} frames, {} -> {out}", d.status());
     Ok(())
 }

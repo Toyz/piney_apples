@@ -6,6 +6,7 @@
 //! Outbreak on) in `docs/formats/voice.md`.
 
 use piney_data::keyed::Keyed;
+use piney_data::le::Le;
 use std::collections::HashMap;
 
 use piney_data::Result;
@@ -222,7 +223,7 @@ impl StreamFile {
     }
 
     pub fn u32_at(&self, at: usize) -> u32 {
-        self.data().get(at..at + 4).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()))
+        self.data().get_le::<u32>(at).unwrap_or(0)
     }
 
     pub fn f32_at(&self, at: usize) -> f32 {
@@ -259,8 +260,6 @@ impl StreamFile {
 
 fn parse(c: &ccs::Ccs) -> Result<(Setup, Vec<Record>)> {
     let d = &c.data;
-    let u32_at = |at: usize| d.get(at..at + 4).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()));
-    let u16_at = |at: usize| d.get(at..at + 2).map_or(0, |b| u16::from_le_bytes(b.try_into().unwrap()));
     let mut s = Setup::default();
     let mut records = Vec::new();
     for ch in c.walk().chunks {
@@ -269,26 +268,36 @@ fn parse(c: &ccs::Ccs) -> Result<(Setup, Vec<Record>)> {
             records.push(Record { kind: ch.kind, at: q, words: ch.size_words as usize });
             continue;
         }
-        let first = u32_at(q);
+        let first = d.get_le::<u32>(q).unwrap_or(0);
         match ch.kind {
             OBJ => {
-                let shadow = if c.version >= 0x96 { u32_at(q + 12) } else { 0 };
-                s.objs.insert(first, ObjDef { parent: u32_at(q + 4), model: u32_at(q + 8), shadow });
+                let shadow = if c.version >= 0x96 { d.get_le::<u32>(q + 12).unwrap_or(0) } else { 0 };
+                s.objs.insert(
+                    first,
+                    ObjDef {
+                        parent: d.get_le::<u32>(q + 4).unwrap_or(0),
+                        model: d.get_le::<u32>(q + 8).unwrap_or(0),
+                        shadow,
+                    },
+                );
                 s.kind.insert(first, OBJ);
             }
             EXT_OBJ => {
-                s.exts.insert(first, ExtDef { parent: u32_at(q + 4), target: u32_at(q + 8) });
+                s.exts.insert(
+                    first,
+                    ExtDef { parent: d.get_le::<u32>(q + 4).unwrap_or(0), target: d.get_le::<u32>(q + 8).unwrap_or(0) },
+                );
                 s.kind.insert(first, EXT_OBJ);
             }
             SHADOW => {
-                let f = d.get(q + 20..q + 24).map_or(0.0, |b| f32::from_le_bytes(b.try_into().unwrap()));
+                let f = d.get_le::<f32>(q + 20).unwrap_or(0.0);
                 s.shadows.insert(
                     first,
                     ShadowChunk {
-                        x: u16_at(q + 4),
-                        y: u16_at(q + 6),
-                        w: u16_at(q + 8),
-                        h: u16_at(q + 10),
+                        x: d.get_le::<u16>(q + 4).unwrap_or(0),
+                        y: d.get_le::<u16>(q + 6).unwrap_or(0),
+                        w: d.get_le::<u16>(q + 8).unwrap_or(0),
+                        h: d.get_le::<u16>(q + 10).unwrap_or(0),
                         passes: d.get(q + 16).copied().unwrap_or(0),
                         spread: d.get(q + 17).copied().unwrap_or(0),
                         length: f,
@@ -299,16 +308,16 @@ fn parse(c: &ccs::Ccs) -> Result<(Setup, Vec<Record>)> {
                 s.obj2.insert(
                     first,
                     Obj2 {
-                        flags: u32_at(q + 4),
-                        modifier: u32_at(q + 8),
-                        layer: u32_at(q + 12),
-                        slayer: u32_at(q + 16),
+                        flags: d.get_le::<u32>(q + 4).unwrap_or(0),
+                        modifier: d.get_le::<u32>(q + 8).unwrap_or(0),
+                        layer: d.get_le::<u32>(q + 12).unwrap_or(0),
+                        slayer: d.get_le::<u32>(q + 16).unwrap_or(0),
                     },
                 );
             }
             CLUMP => {
-                let n = u16_at(q + 4) as usize;
-                s.clumps.push((first, (0..n).map(|k| u32_at(q + 8 + 4 * k)).collect()));
+                let n = d.get_le::<u16>(q + 4).unwrap_or(0) as usize;
+                s.clumps.push((first, (0..n).map(|k| d.get_le::<u32>(q + 8 + 4 * k).unwrap_or(0)).collect()));
                 s.kind.insert(first, CLUMP);
             }
             CAMERA => {
@@ -316,14 +325,15 @@ fn parse(c: &ccs::Ccs) -> Result<(Setup, Vec<Record>)> {
                 s.kind.insert(first, CAMERA);
             }
             LIGHT => {
-                s.lights.push((first, u16_at(q + 4) as i16));
+                s.lights.push((first, d.get_le::<u16>(q + 4).unwrap_or(0) as i16));
                 s.kind.insert(first, LIGHT);
             }
             LAYER => {
-                let n = u16_at(q) as usize;
+                let n = d.get_le::<u16>(q).unwrap_or(0) as usize;
                 let mut t = LayerTable::default();
-                let entries: Vec<(u8, u32)> =
-                    (0..n).map(|k| (d.get(q + 4 + 8 * k).copied().unwrap_or(0), u32_at(q + 8 + 8 * k))).collect();
+                let entries: Vec<(u8, u32)> = (0..n)
+                    .map(|k| (d.get(q + 4 + 8 * k).copied().unwrap_or(0), d.get_le::<u32>(q + 8 + 8 * k).unwrap_or(0)))
+                    .collect();
                 // Decode_Layer: without a null draw-layer entry the default
                 // layer comes first; without a null shadow-layer (kind 1)
                 // entry the default shadow layer next; then each entry in
@@ -356,8 +366,8 @@ fn parse(c: &ccs::Ccs) -> Result<(Setup, Vec<Record>)> {
                 s.pcms.push(PcmChunk {
                     lang: d.get(q + 7).copied().unwrap_or(0),
                     at: q + 16,
-                    blocks: u32_at(q + 8) as usize,
-                    words: u32_at(q + 12) as usize,
+                    blocks: d.get_le::<u32>(q + 8).unwrap_or(0) as usize,
+                    words: d.get_le::<u32>(q + 12).unwrap_or(0) as usize,
                 });
             }
             ccs::FRAME => s.frames = first,

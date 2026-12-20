@@ -362,7 +362,7 @@ impl Follow<'_> {
             a.dist_tg = dist;
         }
         // From Mutation on it turns whatever the distance.
-        let later = self.t.volume != Volume::Inf;
+        let later = self.t.volume.later();
         if can_act(scene, crew, body, 2, self.t.volume) && (later || !le(dist, pr.no_turn_range)) {
             dir[2] = h;
         }

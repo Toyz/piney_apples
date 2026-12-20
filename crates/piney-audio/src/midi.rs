@@ -6,6 +6,7 @@
 //! disc. The data (a set bit 7 means no delta next; loops are NRPN 99 / 6 /
 //! 38) is in docs/engine/sound.md ("The sequencer").
 
+use piney_data::le::Le;
 use piney_data::sound::Sq;
 
 /// `sceMidiEnv.status` bits.
@@ -117,11 +118,11 @@ impl Sequencer {
     }
 
     fn u16(&self, p: usize) -> u16 {
-        self.sq.get(p..p + 2).map_or(0, |b| u16::from_le_bytes([b[0], b[1]]))
+        self.sq.get(p..p + 2).map_or(0, |b| b.read_le::<u16>(0))
     }
 
     fn u32(&self, p: usize) -> u32 {
-        self.sq.get(p..p + 4).map_or(0xffff_ffff, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        self.sq.get_le::<u32>(p).unwrap_or(0xffff_ffff)
     }
 
     fn chunk_ok(&self, p: usize, kind: &[u8; 4]) -> bool {

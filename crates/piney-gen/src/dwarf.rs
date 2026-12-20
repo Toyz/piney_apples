@@ -4,6 +4,8 @@
 
 use std::collections::HashMap;
 
+use piney_data::le::Le;
+
 use crate::elf::Elf;
 
 pub const TAG_ARRAY: u16 = 0x01;
@@ -118,25 +120,17 @@ pub fn fund_name(ft: u16) -> &'static str {
     }
 }
 
-fn u16_at(b: &[u8], p: usize) -> u16 {
-    u16::from_le_bytes([b[p], b[p + 1]])
-}
-
-fn u32_at(b: &[u8], p: usize) -> u32 {
-    u32::from_le_bytes(b[p..p + 4].try_into().unwrap())
-}
-
 fn read_form(b: &[u8], p: usize, form: u16) -> Result<(Attr, usize), String> {
     Ok(match form {
-        1 | 2 | 6 => (Attr::Num(u64::from(u32_at(b, p))), p + 4),
-        5 => (Attr::Num(u64::from(u16_at(b, p))), p + 2),
-        7 => (Attr::Num(u64::from_le_bytes(b[p..p + 8].try_into().unwrap())), p + 8),
+        1 | 2 | 6 => (Attr::Num(u64::from(b.read_le::<u32>(p))), p + 4),
+        5 => (Attr::Num(u64::from(b.read_le::<u16>(p))), p + 2),
+        7 => (Attr::Num(b.read_le::<u64>(p)), p + 8),
         3 => {
-            let k = u16_at(b, p) as usize;
+            let k = b.read_le::<u16>(p) as usize;
             (Attr::Block(b[p + 2..p + 2 + k].to_vec()), p + 2 + k)
         }
         4 => {
-            let k = u32_at(b, p) as usize;
+            let k = b.read_le::<u32>(p) as usize;
             (Attr::Block(b[p + 4..p + 4 + k].to_vec()), p + 4 + k)
         }
         8 => {
@@ -155,7 +149,7 @@ pub fn loc_ops(b: &[u8]) -> Vec<(u8, Option<u32>)> {
         let op = b[p];
         p += 1;
         if [1, 2, 3, 4, 0x80].contains(&op) && p + 4 <= b.len() {
-            out.push((op, Some(u32_at(b, p))));
+            out.push((op, Some(b.read_le::<u32>(p))));
             p += 4;
         } else {
             out.push((op, None));
@@ -189,7 +183,7 @@ impl Dwarf {
             if n - off < 4 {
                 break;
             }
-            let length = u32_at(buf, off) as usize;
+            let length = buf.read_le::<u32>(off) as usize;
             if length < 8 {
                 off += length.max(4);
                 continue;
@@ -198,11 +192,11 @@ impl Dwarf {
             if end > n {
                 return Err(format!("DIE at 0x{off:x} runs past .debug"));
             }
-            let tag = u16_at(buf, off + 4);
+            let tag = buf.read_le::<u16>(off + 4);
             let mut attrs = Vec::new();
             let mut p = off + 6;
             while p < end {
-                let code = u16_at(buf, p);
+                let code = buf.read_le::<u16>(p);
                 let (v, q) = read_form(buf, p + 2, code & 15)?;
                 attrs.push((code, v));
                 p = q;
@@ -238,10 +232,10 @@ impl Dwarf {
             return Some(self.udt(r as u32));
         }
         if let Some(b) = d.block(AT_MOD_FUND_TYPE) {
-            return Some(modified(&b[..b.len() - 2], Ty::Fund(u16_at(b, b.len() - 2))));
+            return Some(modified(&b[..b.len() - 2], Ty::Fund(b.read_le::<u16>(b.len() - 2))));
         }
         if let Some(b) = d.block(AT_MOD_U_D_TYPE) {
-            return Some(modified(&b[..b.len() - 4], self.udt(u32_at(b, b.len() - 4))));
+            return Some(modified(&b[..b.len() - 4], self.udt(b.read_le::<u32>(b.len() - 4))));
         }
         None
     }
@@ -268,7 +262,7 @@ impl Dwarf {
             let fmt = b[p];
             p += 1;
             if fmt == 8 {
-                let code = u16_at(b, p);
+                let code = b.read_le::<u16>(p);
                 if let Ok((v, _)) = read_form(b, p + 2, code & 15) {
                     let one = Die { tag: 0, attrs: vec![(code, v)], children: Vec::new() };
                     elem = self.type_of(&one);
@@ -279,10 +273,10 @@ impl Dwarf {
             let mut bounds = [None, None];
             for (k, expr) in [fmt & 2, fmt & 1].into_iter().enumerate() {
                 if expr != 0 {
-                    let k2 = u16_at(b, p) as usize;
+                    let k2 = b.read_le::<u16>(p) as usize;
                     p += 2 + k2;
                 } else {
-                    bounds[k] = Some(u32_at(b, p));
+                    bounds[k] = Some(b.read_le::<u32>(p));
                     p += 4;
                 }
             }

@@ -4318,7 +4318,7 @@ fn after_a_fight_shots() {
             gs.render(&frame);
             let (w, h) = gs.target_size();
             let path = format!("{dir}/after-{}.png", n - e);
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             println!("{path}: {}", Mode::title(&s));
             shots += 1;
             if shots == 4 {

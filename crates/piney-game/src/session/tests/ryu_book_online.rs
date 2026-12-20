@@ -108,6 +108,6 @@ fn ryu_book_online_shot() {
     g.render(&frame);
     let (w, h) = g.target_size();
     let path = format!("{dir}/book3-pc{pc}.png");
-    std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+    std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
     println!("{path}");
 }

@@ -4,7 +4,8 @@
 //! data blocks, relative to the chunk.
 
 use super::hd::table;
-use crate::{Bytes, Result, format_err};
+use crate::le::Le;
+use crate::{Result, format_err};
 
 const NONE: u32 = 0xffff_ffff;
 
@@ -26,8 +27,8 @@ impl Sq {
     pub fn parse(data: Vec<u8>) -> Result<Sq> {
         let d = &data[..];
         let kind = |p: usize| -> Result<([u8; 4], [u8; 4])> {
-            let mut c: [u8; 4] = d.slice_at(p, 4)?.try_into().unwrap();
-            let mut k: [u8; 4] = d.slice_at(p + 4, 4)?.try_into().unwrap();
+            let mut c: [u8; 4] = d.try_array(p)?;
+            let mut k: [u8; 4] = d.try_array(p + 4)?;
             c.reverse();
             k.reverse();
             Ok((c, k))
@@ -38,10 +39,10 @@ impl Sq {
         if kind(16)? != (*b"SCEI", *b"Sequ") {
             return format_err("no Sequ chunk at 0x10");
         }
-        let size = d.u32_at(28)?;
+        let size = d.try_le::<u32>(28)?;
         let mut chunks = [None; 4];
         for (i, c) in chunks.iter_mut().enumerate() {
-            let v = d.u32_at(32 + 4 * i)?;
+            let v = d.try_le::<u32>(32 + 4 * i)?;
             *c = (v != NONE).then_some(v);
         }
         let midi = match chunks[1] {

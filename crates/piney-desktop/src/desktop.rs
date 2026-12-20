@@ -7,6 +7,7 @@
 
 use piney_data::keyed::Keyed;
 
+use piney_data::volume::PerVolume;
 use piney_data::vu0;
 
 use crate::assets::{Assets, SceneFile};
@@ -47,7 +48,8 @@ pub const OPEN_ANM: &str = "ANM_xddesk01";
 /// `MailviewAnm`: the mail page and the sender's photo frame.
 pub const MAILVIEW_ANM: [&str; 2] = ["ANM_xddpage2", "ANM_xddphot0"];
 /// `WebnewsAnm` by `volumeNum` (Infection's is 1: `ANM_xddpage3_1`).
-pub const WEBNEWS_ANM: [&str; 4] = ["ANM_xddpage3_1", "ANM_xddpage3_2", "ANM_xddpage3_3", "ANM_xddpage3_4"];
+pub const WEBNEWS_ANM: PerVolume<&str> =
+    PerVolume::new(["ANM_xddpage3_1", "ANM_xddpage3_2", "ANM_xddpage3_3", "ANM_xddpage3_4"]);
 pub const ACCES_ANM: &str = "ANM_xddpage4";
 pub const AUDIO_ANM: &str = "ANM_xddpage5";
 pub const DATA_ANM: [&str; 4] = ["ANM_xddpage6", "ANM_xddsel60", "ANM_xddsel61", "ANM_xddsel62"];
@@ -261,8 +263,8 @@ impl DesktopControl {
             logo: set(LOGO_ANM[0]),
             opening: set(OPEN_ANM),
             mailview: [set(MAILVIEW_ANM[0]), set(MAILVIEW_ANM[1])],
-            webnews: set(WEBNEWS_ANM[assets.volume as usize]),
-            webnews_anm: WEBNEWS_ANM[assets.volume as usize],
+            webnews: set(WEBNEWS_ANM[assets.volume]),
+            webnews_anm: WEBNEWS_ANM[assets.volume],
             acces: set(ACCES_ANM),
             audio: set(AUDIO_ANM),
             data: std::array::from_fn(|i| set(DATA_ANM[i])),

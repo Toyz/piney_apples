@@ -14,7 +14,6 @@
 
 pub mod assets;
 pub mod convert;
-pub mod png;
 mod shadow;
 
 use std::collections::{HashMap, HashSet};

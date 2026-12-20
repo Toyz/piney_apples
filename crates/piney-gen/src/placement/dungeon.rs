@@ -9,6 +9,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use piney_data::le::Le;
+
 use piney_eemu::cpu::Features;
 
 use super::{Out, latin1};
@@ -84,7 +86,7 @@ impl Code {
             _ => s.size,
         };
         let b = p.read(s.value, (size / 4 * 4) as usize)?;
-        let words: Vec<u32> = b.as_chunks::<4>().0.iter().map(|c| u32::from_le_bytes(*c)).collect();
+        let words: Vec<u32> = b.le_iter::<u32>().collect();
         let addrs = xfer::addresses(&words, p.gp);
         Ok(Code { va: s.value, words, addrs })
     }
@@ -219,8 +221,7 @@ fn room_tables(p: &Program) -> Result<(Vec<RoomTable>, Vec<[u32; 10]>), String> 
         let mut rows = Vec::new();
         for k in 0..count {
             let b = p.read(va + 16 * k, 16)?;
-            let w = |o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
-            let (objs, num, exit, r) = (w(0), w(4), b[8], w(12));
+            let (objs, num, exit, r) = (b.read_le::<u32>(0), b.read_le::<u32>(4), b[8], b.read_le::<u32>(12));
             let models = (0..num).map(|j| text(p, p.u32(objs + 4 * j)?)).collect::<Result<Vec<_>, _>>()?;
             rows.push((exit, r, models));
         }
@@ -585,9 +586,7 @@ fn tex_clut(v: Vol) -> Result<Vec<Vec<(u32, u32)>>, String> {
     let put = |m: &mut piney_eemu::machine::Machine, a: u32, v: u32| {
         m.ram[a as usize..a as usize + 4].copy_from_slice(&v.to_le_bytes());
     };
-    let get = |m: &piney_eemu::machine::Machine, a: u32| {
-        u32::from_le_bytes(m.ram[a as usize..a as usize + 4].try_into().unwrap())
-    };
+    let get = |m: &piney_eemu::machine::Machine, a: u32| m.ram.read_le::<u32>(a as usize);
     put(&mut m, sym(p, "worldman")?, wm);
     put(&mut m, sym(p, "game")?, game);
     let f = sym(p, "SetDungeonTexClut__9WORLD_MANFv")?;
@@ -708,8 +707,14 @@ pub fn bytes(v: Vol) -> Result<Vec<u8>, String> {
     };
     for i in 0..edit_count(p)? {
         let b = p.read(base + 24 * i, 24)?;
-        let w = |o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
-        let (ev, idx, r, nr, g, ng) = (w(0) as i32, w(4) as i32, w(8), w(12), w(16), w(20));
+        let (ev, idx, r, nr, g, ng) = (
+            b.read_le::<u32>(0) as i32,
+            b.read_le::<u32>(4) as i32,
+            b.read_le::<u32>(8),
+            b.read_le::<u32>(12),
+            b.read_le::<u32>(16),
+            b.read_le::<u32>(20),
+        );
         edits.push((ev, idx, name_of(p, r, "rooms"), place(&mut rooms, r, nr), place(&mut gims, g, ng)));
     }
     out.count(rooms.len());
@@ -717,7 +722,7 @@ pub fn bytes(v: Vol) -> Result<Vec<u8>, String> {
         out.count(n as usize);
         for k in 0..n {
             let b = p.read(va + 76 * k, 76)?;
-            let r: Vec<i32> = b.as_chunks::<4>().0.iter().map(|c| i32::from_le_bytes(*c)).collect();
+            let r: Vec<i32> = b.le_iter::<i32>().collect();
             let what = format!("the room at 0x{:08x}", va + 76 * k);
             for &x in &r[0..5] {
                 out.i32(x);

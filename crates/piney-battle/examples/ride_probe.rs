@@ -478,7 +478,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             "main" | "fn" => {
                 let (frames, name) = if cmd == "main" { (t.int(), String::new()) } else { (1, t.word().to_string()) };
-                let later = tables.volume != piney_data::volume::Volume::Inf;
+                let later = tables.volume.later();
                 let mut r = read_ride(&mut t, later);
                 let input = read_input(&mut t, later);
                 let mut g = Globals { pg_r: t.i32(), pg_din: t.i32() };

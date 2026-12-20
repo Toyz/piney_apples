@@ -8,6 +8,7 @@
 use super::Out;
 use crate::program::Program;
 use crate::volume::{Vol, ctx};
+use piney_data::le::Le;
 
 const FIELD_LOAD: [&str; 9] = ["typeA", "typeC", "typeE", "typeG", "typeI", "typeK", "typeM", "typeO", "piroshi"];
 const FIELD_VOL: [&str; 8] = [
@@ -79,20 +80,12 @@ fn rows(p: &Program, re: Option<&Program>, name: &str, row: u32) -> Result<Vec<V
     (0..count).map(|i| p.read(s.value + row * i, row as usize)).collect()
 }
 
-fn i32_at(b: &[u8], at: usize) -> i32 {
-    i32::from_le_bytes(b[at..at + 4].try_into().unwrap())
-}
-
-fn u16_at(b: &[u8], at: usize) -> u16 {
-    u16::from_le_bytes(b[at..at + 2].try_into().unwrap())
-}
-
 /// An `SQ_LOAD` table: {ofs, hdSize, sqSize1..3, bdSize}.
 fn load(out: &mut Out, rows: &[Vec<u8>]) {
     out.count(rows.len());
     for r in rows {
         for k in 0..6 {
-            out.i32(i32_at(r, 4 * k));
+            out.i32(r.read_le::<i32>(4 * k));
         }
     }
 }
@@ -103,9 +96,9 @@ fn vol(out: &mut Out, rows: &[Vec<u8>]) {
     out.count(rows.len());
     for r in rows {
         for k in 0..3 {
-            out.i32(i32_at(r, 12 * k));
-            out.i32(i32_at(r, 12 * k + 4));
-            out.0.extend_from_slice(&u16_at(r, 12 * k + 8).to_le_bytes());
+            out.i32(r.read_le::<i32>(12 * k));
+            out.i32(r.read_le::<i32>(12 * k + 4));
+            out.0.extend_from_slice(&r.read_le::<u16>(12 * k + 8).to_le_bytes());
         }
     }
 }
@@ -143,7 +136,7 @@ pub fn bytes(v: Vol) -> Result<Vec<u8>, String> {
     let mut out = Out::default();
     // commse.
     for r in rows(m, rm, "commseTbl", 4)?.iter().take(3) {
-        out.u32(u32::from_le_bytes(r[..4].try_into().unwrap()));
+        out.u32(r.read_le::<u32>(0));
     }
     // The field's contexts, by the tables sqDataField, sqVolTblField and
     // playTypeTbl point at.
@@ -151,7 +144,7 @@ pub fn bytes(v: Vol) -> Result<Vec<u8>, String> {
         rows(m, rm, name, 4)?
             .iter()
             .map(|r| {
-                let w = u32::from_le_bytes(r[..4].try_into().unwrap());
+                let w = r.read_le::<u32>(0);
                 m.name_at(w, 0).ok_or_else(|| format!("{name}: nothing at 0x{w:08x}"))
             })
             .collect()
@@ -193,24 +186,24 @@ pub fn bytes(v: Vol) -> Result<Vec<u8>, String> {
     }
     // wave: the desktop's jukebox, {category, fieldType, bgNum, NO}, to the
     // NULL row.
-    let wave: Vec<Vec<u8>> = rows(d, rd, "Wave", 24)?.into_iter().take_while(|r| i32_at(r, 4) >= 0).collect();
+    let wave: Vec<Vec<u8>> = rows(d, rd, "Wave", 24)?.into_iter().take_while(|r| r.read_le::<i32>(4) >= 0).collect();
     out.count(wave.len());
     for r in &wave {
         for at in [4, 8, 12, 20] {
-            out.i32(i32_at(r, at));
+            out.i32(r.read_le::<i32>(at));
         }
     }
     // bgm: bgmWavTbl {ofs, siz} with bgmParam {mode; volR, volL}, the
     // tracks that have a size.
     let (wav, param) = (rows(m, rm, "bgmWavTbl", 8)?, rows(m, rm, "bgmParam", 8)?);
-    let tracks: Vec<_> = wav.iter().zip(&param).filter(|(w, _)| i32_at(w, 4) > 0).collect();
+    let tracks: Vec<_> = wav.iter().zip(&param).filter(|(w, _)| w.read_le::<i32>(4) > 0).collect();
     out.count(tracks.len());
     for (w, pa) in tracks {
-        out.i32(i32_at(w, 0));
-        out.i32(i32_at(w, 4));
-        out.i32(i32_at(pa, 0));
-        out.0.extend_from_slice(&u16_at(pa, 4).to_le_bytes());
-        out.0.extend_from_slice(&u16_at(pa, 6).to_le_bytes());
+        out.i32(w.read_le::<i32>(0));
+        out.i32(w.read_le::<i32>(4));
+        out.i32(pa.read_le::<i32>(0));
+        out.0.extend_from_slice(&pa.read_le::<u16>(4).to_le_bytes());
+        out.0.extend_from_slice(&pa.read_le::<u16>(6).to_le_bytes());
     }
     Ok(out.0)
 }
@@ -238,7 +231,7 @@ pub fn setbl(v: Vol) -> Result<Option<Vec<u8>>, String> {
     out.count(((end - start) / 8) as usize);
     for a in (start..end).step_by(8) {
         let b = p.read(a, 8)?;
-        out.i32(i32_at(&b, 0));
+        out.i32(b.read_le::<i32>(0));
         out.u8(b[4]);
         out.u8(b[5]);
     }

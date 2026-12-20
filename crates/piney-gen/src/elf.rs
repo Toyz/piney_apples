@@ -3,6 +3,8 @@
 
 use std::path::Path;
 
+use piney_data::le::Le;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Segment {
     pub kind: u32,
@@ -45,14 +47,6 @@ pub struct Elf {
     pub symbols: Vec<Symbol>,
 }
 
-fn u16_at(d: &[u8], at: usize) -> u16 {
-    u16::from_le_bytes([d[at], d[at + 1]])
-}
-
-fn u32_at(d: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes(d[at..at + 4].try_into().unwrap())
-}
-
 fn cstr(d: &[u8], at: usize) -> String {
     let end = d[at..].iter().position(|&b| b == 0).map_or(d.len(), |n| at + n);
     // Latin-1: one char a byte.
@@ -70,29 +64,29 @@ impl Elf {
         if data.len() < 52 || &data[..4] != b"\x7fELF" || data[4] != 1 || data[5] != 1 {
             return Err(format!("{what}: not a 32-bit little-endian ELF"));
         }
-        let phoff = u32_at(&data, 28) as usize;
-        let shoff = u32_at(&data, 32) as usize;
-        let phentsize = u16_at(&data, 42) as usize;
-        let phnum = u16_at(&data, 44) as usize;
-        let shentsize = u16_at(&data, 46) as usize;
-        let shnum = u16_at(&data, 48) as usize;
-        let shstrndx = u16_at(&data, 50) as usize;
+        let phoff = data.read_le::<u32>(28) as usize;
+        let shoff = data.read_le::<u32>(32) as usize;
+        let phentsize = data.read_le::<u16>(42) as usize;
+        let phnum = data.read_le::<u16>(44) as usize;
+        let shentsize = data.read_le::<u16>(46) as usize;
+        let shnum = data.read_le::<u16>(48) as usize;
+        let shstrndx = data.read_le::<u16>(50) as usize;
         let segments = (0..phnum)
             .map(|i| {
                 let p = phoff + i * phentsize;
                 Segment {
-                    kind: u32_at(&data, p),
-                    offset: u32_at(&data, p + 4),
-                    vaddr: u32_at(&data, p + 8),
-                    filesz: u32_at(&data, p + 16),
-                    memsz: u32_at(&data, p + 20),
+                    kind: data.read_le::<u32>(p),
+                    offset: data.read_le::<u32>(p + 4),
+                    vaddr: data.read_le::<u32>(p + 8),
+                    filesz: data.read_le::<u32>(p + 16),
+                    memsz: data.read_le::<u32>(p + 20),
                 }
             })
             .collect();
         let raw: Vec<[u32; 10]> = if shoff == 0 {
             Vec::new()
         } else {
-            (0..shnum).map(|i| std::array::from_fn(|k| u32_at(&data, shoff + i * shentsize + 4 * k))).collect()
+            (0..shnum).map(|i| std::array::from_fn(|k| data.read_le::<u32>(shoff + i * shentsize + 4 * k))).collect()
         };
         let mut sections = Vec::with_capacity(raw.len());
         if let Some(strtab) = raw.get(shstrndx) {
@@ -117,11 +111,11 @@ impl Elf {
             for off in (s.offset..s.offset + s.size).step_by(16) {
                 let off = off as usize;
                 symbols.push(Symbol {
-                    name: cstr(&data, (strs.offset + u32_at(&data, off)) as usize),
-                    value: u32_at(&data, off + 4),
-                    size: u32_at(&data, off + 8),
+                    name: cstr(&data, (strs.offset + data.read_le::<u32>(off)) as usize),
+                    value: data.read_le::<u32>(off + 4),
+                    size: data.read_le::<u32>(off + 8),
                     kind: data[off + 12] & 15,
-                    shndx: u16_at(&data, off + 14),
+                    shndx: data.read_le::<u16>(off + 14),
                 });
             }
         }
@@ -160,8 +154,8 @@ impl Elf {
             }
             for off in (s.offset..s.offset + s.size).step_by(8) {
                 let off = off as usize;
-                let info = u32_at(&self.data, off + 4);
-                out.push((u32_at(&self.data, off), (info & 0xff) as u8, (info >> 8) as usize));
+                let info = self.data.read_le::<u32>(off + 4);
+                out.push((self.data.read_le::<u32>(off), (info & 0xff) as u8, (info >> 8) as usize));
             }
         }
         out

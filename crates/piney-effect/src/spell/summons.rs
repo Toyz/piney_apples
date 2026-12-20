@@ -927,7 +927,7 @@ pub fn drill_pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
             }
             // From Mutation on it ends here too (MUT main 0x001dcae8); on
             // Infection it runs out its life.
-            if cx.assets.volume != Volume::Inf {
+            if cx.assets.volume.later() {
                 ctrl.effects[i].end_flag = true;
             }
             return Next::End;

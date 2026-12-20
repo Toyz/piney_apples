@@ -15,7 +15,6 @@ use std::collections::VecDeque;
 use piney_data::save::SaveData;
 use piney_data::tables::book::Book as Tables;
 use piney_data::tables::sjis::encode;
-use piney_data::volume::Volume;
 use piney_desktop::draw::kanji::{Kt, str_width};
 use piney_desktop::eef::from_int;
 
@@ -218,7 +217,7 @@ impl Env {
             t: piney_data::tables::book::of(v),
             world: piney_data::tables::world::of(v),
             volume_num: v.number(),
-            later: v != Volume::Inf,
+            later: v.later(),
         }
     }
 

@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
+use piney_data::le::Le;
 use piney_data::volume::Volume;
 
 use super::Snapshot;
@@ -122,7 +123,7 @@ pub fn encode(s: &Snapshot, here: &Here, written: u64) -> Result<Vec<u8>, String
 /// A file's header and body, its format checked; the body not yet.
 pub fn header(bytes: &[u8]) -> Result<(Header, &[u8]), Refusal> {
     let rest = bytes.strip_prefix(&MAGIC).ok_or(Refusal::NotAState)?;
-    let word = |b: &[u8]| b.first_chunk::<4>().map(|w| u32::from_le_bytes(*w));
+    let word = |b: &[u8]| b.get_le::<u32>(0);
     let format = word(rest).ok_or(Refusal::Damaged("it ends in its header".into()))?;
     if format != FORMAT {
         return Err(Refusal::Format(format));

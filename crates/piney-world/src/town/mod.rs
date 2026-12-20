@@ -232,7 +232,7 @@ pub fn water_st(
     }
     let scale = ee::div(model.scale.to_bits(), K4096);
     let mm = model.mmats.first()?;
-    let held = matches!(volume, piney_data::volume::Volume::Out | piney_data::volume::Volume::Qua);
+    let held = volume >= Volume::Out;
     // `x < 0` to 0, else anything not `<= top` (a NaN too) to `top`.
     let hold = |x: F, top: F| {
         if ee::lt(x, 0) {

@@ -708,7 +708,7 @@ impl Grunty {
             sel_food: 0,
             home: (pos, rot),
             home_dummy: None,
-            later: hits.volume != piney_data::volume::Volume::Inf,
+            later: hits.volume.later(),
             num,
             events: Vec::new(),
             notes: Vec::new(),
@@ -1864,7 +1864,7 @@ impl Grunty {
     /// `ccPGuso::adultMain` (gcmn 0x0050bba0), act 9: a grown one at its
     /// pen: pushed out of others, its notes, its anm stepped, drawn.
     fn adult_main(&mut self, ctx: &mut NpcCtx) {
-        let later = ctx.hits.volume != piney_data::volume::Volume::Inf;
+        let later = ctx.hits.volume.later();
         if later {
             match ctx.race.as_mut() {
                 Some(race) if race.kind == self.inu_id - ROW_ADULT => {

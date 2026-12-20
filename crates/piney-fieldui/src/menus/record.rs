@@ -7,6 +7,7 @@
 //! 0x2000 one to acknowledge, 0x8000 a YES / NO question, 0x10000 busy.
 //! The steps are in docs/engine/field-ui.md (the Recorder's Save).
 
+use piney_data::le::Le;
 use piney_data::volume::Volume;
 use piney_desktop::card::savesys::{INFO_SIZE, OPERATE_DESKTOP, SaveSys};
 use piney_desktop::card::{MemoryCard, NoCard};
@@ -445,7 +446,7 @@ fn files(m: &mut MenuCtrl, x: &mut Ctx, l: &crate::tables::MenuList) {
             }
             m.font.dx = from_int(s1 + 282);
             m.font.dy = from_int(y);
-            let time = i32::from_le_bytes([rec[24], rec[25], rec[26], rec[27]]);
+            let time = rec.read_le::<i32>(24);
             if time < TIME_LIMIT {
                 let h = time / 216_000;
                 let rem = time - h * 216_000;

@@ -8,7 +8,8 @@
 use std::collections::HashMap;
 
 use crate::ccs::{self, Ccs};
-use crate::{Bytes, Result, format_err};
+use crate::le::Le;
+use crate::{Result, format_err};
 
 pub const PSMT8: u8 = 0x13;
 pub const PSMT4: u8 = 0x14;
@@ -69,12 +70,12 @@ impl Texture {
         match self.psm {
             PSMT8 => {
                 for i in 0..w * h {
-                    out.extend_from_slice(&colour(lv.pixels.u8_at(i)? as usize));
+                    out.extend_from_slice(&colour(lv.pixels.try_le::<u8>(i)? as usize));
                 }
             }
             PSMT4 => {
                 for i in 0..w * h {
-                    let b = lv.pixels.u8_at(i >> 1)?;
+                    let b = lv.pixels.try_le::<u8>(i >> 1)?;
                     let idx = if i & 1 == 1 { b >> 4 } else { b & 15 };
                     out.extend_from_slice(&colour(idx as usize));
                 }
@@ -107,34 +108,33 @@ pub fn read(c: &Ccs) -> Result<(Vec<Texture>, HashMap<u32, Clut>)> {
         let mut q = ch.payload();
         match ch.kind {
             ccs::CLUT => {
-                let object = d.u32_at(q)?;
+                let object = d.try_le::<u32>(q)?;
                 q += if c.version >= 0x92 { 8 } else { 4 };
-                let flag = d.u8_at(q)?;
-                let buf_x = d.u16_at(q + 4)?;
-                let buf_y = d.u16_at(q + 6)?;
-                let count = d.u32_at(q + 8)? as usize;
+                let flag = d.try_le::<u8>(q)?;
+                let buf_x = d.try_le::<u16>(q + 4)?;
+                let buf_y = d.try_le::<u16>(q + 6)?;
+                let count = d.try_le::<u32>(q + 8)? as usize;
                 q += 12;
-                let colours =
-                    (0..count).map(|i| Ok(d.slice_at(q + 4 * i, 4)?.try_into().unwrap())).collect::<Result<_>>()?;
+                let colours = (0..count).map(|i| d.try_array(q + 4 * i)).collect::<Result<_>>()?;
                 cluts.insert(object, Clut { object, flag, buf_x, buf_y, colours });
             }
             ccs::TEXTURE => {
                 if c.version < 0x90 {
                     return format_err("textures before version 0x90 carry no size");
                 }
-                let object = d.u32_at(q)?;
-                let clut = d.u32_at(q + 4)?;
-                let blt_group = if c.version >= 0x92 { Some(d.u32_at(q + 8)?) } else { None };
+                let object = d.try_le::<u32>(q)?;
+                let clut = d.try_le::<u32>(q + 4)?;
+                let blt_group = if c.version >= 0x92 { Some(d.try_le::<u32>(q + 8)?) } else { None };
                 q += if c.version >= 0x92 { 12 } else { 8 };
-                let f = d.slice_at(q, 6)?;
+                let f = d.try_slice(q, 6)?;
                 let (flag, psm, mipmap, aref, tw, th) = (f[0], f[1], f[2], f[3], f[4], f[5]);
                 q += 8;
                 let mut levels = Vec::new();
                 for _ in 0..=mipmap {
-                    let buf_x = d.u16_at(q)?;
-                    let buf_y = d.u16_at(q + 2)?;
-                    let count = d.u32_at(q + 4)? as usize;
-                    levels.push(Level { buf_x, buf_y, pixels: d.slice_at(q + 8, 4 * count)?.to_vec() });
+                    let buf_x = d.try_le::<u16>(q)?;
+                    let buf_y = d.try_le::<u16>(q + 2)?;
+                    let count = d.try_le::<u32>(q + 4)? as usize;
+                    levels.push(Level { buf_x, buf_y, pixels: d.try_slice(q + 8, 4 * count)?.to_vec() });
                     q += 8 + 4 * count;
                 }
                 textures.push(Texture { object, clut, blt_group, flag, psm, mipmap, aref, tw, th, levels });

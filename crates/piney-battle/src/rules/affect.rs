@@ -326,7 +326,7 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
                 return store(ch, hp, sp);
             }
             ev.push(Event::HitMark { on: me, by: by_w });
-            let later = ctx.volume != piney_data::volume::Volume::Inf;
+            let later = ctx.volume.later();
             if fellow {
                 hp = hp.wrapping_sub(p0).max(0);
                 if later {
@@ -439,11 +439,7 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
             drained(ch, &mut hp, &mut sp);
             // From Mutation on (MUT ccFellow::Influence 0x0043010c) the
             // member remarks on it, as on kinds 16-18.
-            if fellow
-                && ctx.volume != piney_data::volume::Volume::Inf
-                && by_info.is_some_and(|(_, _, listed)| listed)
-                && other_id(ch)
-            {
+            if fellow && ctx.volume.later() && by_info.is_some_and(|(_, _, listed)| listed) && other_id(ch) {
                 ev.push(Event::AffectMessages { on: me, kind: 13, by: by_w, n: i32::from(p1), hp: ch.hp });
             }
         }

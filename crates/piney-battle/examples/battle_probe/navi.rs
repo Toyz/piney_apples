@@ -8,6 +8,7 @@
 //! RNG, the maps, the landmarks and the scripts of the world's answers.
 
 use piney_data::cc::MINUS_ONE;
+use piney_data::le::Le;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
 
@@ -465,7 +466,7 @@ fn read_world(t: &mut Toks) -> Setup {
         for y in 0..h {
             let i = (x * h + y) as usize;
             path.set_link(x0 + x, y0 + y, link[i]);
-            path.set_cost(x0 + x, y0 + y, i16::from_le_bytes([cost[2 * i], cost[2 * i + 1]]));
+            path.set_cost(x0 + x, y0 + y, cost.read_le::<i16>(2 * i));
         }
     }
     let mut script = Script { map2d: vec![0; 0x1_0000], ..Script::default() };

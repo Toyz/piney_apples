@@ -572,7 +572,7 @@ impl Ctx<'_> {
             let a = self.ai_at(me);
             a.navi_finish = 1;
             a.act_type = 0;
-            if self.t.volume != Volume::Inf {
+            if self.t.volume.later() {
                 self.stand(body);
                 if drop_cmd && !listed {
                     let a = self.ai_at(me);
@@ -662,7 +662,7 @@ impl Ctx<'_> {
         }
         // From Mutation on a party member stands back (actType 100) while it
         // or Kite goes through a gate (act 12).
-        if self.t.volume != Volume::Inf
+        if self.t.volume.later()
             && party_flag(self.scene.chars[body].party_flag) == 1
             && self.ai_ref(me).act_type != 100
         {
@@ -976,7 +976,7 @@ impl Ctx<'_> {
     /// From Mutation on, Kite rides the Grunty (`pgRideFlag`): the member
     /// neither greets him nor goes to him.
     fn riding(&self) -> bool {
-        self.t.volume != Volume::Inf && self.game.pg_ride_flag != 0
+        self.t.volume.later() && self.game.pg_ride_flag != 0
     }
 
     /// `actType` 96: waiting for Kite (while transferring in, `actNum` 13,

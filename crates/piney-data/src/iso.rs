@@ -8,7 +8,8 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-use crate::{Bytes, Error, Result, format_err};
+use crate::le::Le;
+use crate::{Error, Result, format_err};
 
 pub const SECTOR: u64 = 2048;
 /// [`SECTOR`] as a length.
@@ -163,7 +164,7 @@ impl Iso {
                 p = (p / SECTOR_LEN + 1) * SECTOR_LEN;
                 continue;
             }
-            let rec = data.slice_at(p, len)?;
+            let rec = data.try_slice(p, len)?;
             // The root's `.` record comes back as the root itself: not a
             // child (a walk would enter it again and again).
             if let Some(e) = record(rec, &dir.path)?.filter(|e| !e.path.is_empty()) {
@@ -239,11 +240,11 @@ fn port_path(path: &str) -> Option<&str> {
 
 /// A directory record; None for the `.` and `..` entries.
 fn record(rec: &[u8], parent: &str) -> Result<Option<Entry>> {
-    let lba = rec.u32_at(2)?;
-    let size = rec.u32_at(10)?;
-    let flags = rec.u8_at(25)?;
-    let nlen = rec.u8_at(32)? as usize;
-    let raw = rec.slice_at(33, nlen)?;
+    let lba = rec.try_le::<u32>(2)?;
+    let size = rec.try_le::<u32>(10)?;
+    let flags = rec.try_le::<u8>(25)?;
+    let nlen = rec.try_le::<u8>(32)? as usize;
+    let raw = rec.try_slice(33, nlen)?;
     if nlen == 1 && (raw[0] == 0 || raw[0] == 1) {
         return Ok(if parent.is_empty() && raw[0] == 0 {
             // The root's own record.

@@ -7,6 +7,7 @@
 //! the executable's buffers (character 0's at the save itself, which
 //! [`new_game`] takes). See docs/engine/title.md ("ccSaveData::NewGame").
 
+use piney_data::le::Le;
 use piney_data::save::{SaveData, by_id};
 use piney_data::tables::newgame::{ItemList, NewGame, SpcParamData};
 use piney_data::volume::Volume;
@@ -212,7 +213,7 @@ pub fn new_game(save: &mut SaveData, sw: i32, tables: &NewGameTables, save_va: u
     b[offset::PLAY_TIME..offset::PLAY_TIME + 4].fill(0);
     // SetDefaultWord.
     for &(at, bits) in default_words(tables.volume) {
-        let v = u32::from_le_bytes(b[at..at + 4].try_into().unwrap()) | bits;
+        let v = b.read_le::<u32>(at) | bits;
         b[at..at + 4].copy_from_slice(&v.to_le_bytes());
     }
     init_trade_item(b, tables);
@@ -334,7 +335,7 @@ pub fn load_game(save: &mut SaveData, tables: &NewGameTables, save_va: u32) -> N
         b[p + offset::VELOCITY..p + offset::VELOCITY + 4].copy_from_slice(&c.velocity.to_le_bytes());
     }
     for &(at, bits) in default_words(tables.volume) {
-        let v = u32::from_le_bytes(b[at..at + 4].try_into().unwrap()) | bits;
+        let v = b.read_le::<u32>(at) | bits;
         b[at..at + 4].copy_from_slice(&v.to_le_bytes());
     }
     names

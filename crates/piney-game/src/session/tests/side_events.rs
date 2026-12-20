@@ -708,7 +708,7 @@ fn search_bt_shot() {
     gs.render(&frame.unwrap());
     let (w, h) = gs.target_size();
     let path = format!("{dir}/out-search-bt.png");
-    std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+    std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
     println!("{path}");
 }
 

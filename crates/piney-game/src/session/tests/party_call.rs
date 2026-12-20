@@ -114,7 +114,7 @@ fn party_call(s: &mut Session, row: i16, mut each: impl FnMut(&Session, &Frame, 
 /// answers.
 #[test]
 fn kite_calls_the_party_in_town() {
-    for disc in ["infection", "mutation", "outbreak", "quarantine"] {
+    for disc in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
         let Some(mut s) = mac_anu_with_black_rose(disc) else { continue };
         for (row, line) in [(0, "Everyone gather!"), (1, "Let's scatter!")] {
             let call = party_call(&mut s, row, |_, _, _| {});
@@ -192,7 +192,7 @@ fn party_call_shots() {
         g.render(frame);
         let (wd, ht) = g.target_size();
         let path = format!("{dir}/gather-{n:03}.png");
-        std::fs::write(&path, piney_gs::png::encode(wd, ht, &g.read_back())).unwrap();
+        std::fs::write(&path, piney_data::png::encode(wd, ht, &g.read_back())).unwrap();
         println!("{path}");
     });
 }

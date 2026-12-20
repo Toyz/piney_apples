@@ -291,8 +291,8 @@ fn headless(program: &Path, places: &Places, h: Headless) -> ExitCode {
             let s = job.snapshot();
             let line: Vec<String> = Volume::ALL
                 .iter()
-                .filter(|&&v| s.discs[v as usize].step.is_some())
-                .map(|&v| format!("{}: {}", v.name(), s.discs[v as usize].text()))
+                .filter(|&&v| s.discs[v].step.is_some())
+                .map(|&v| format!("{}: {}", v.name(), s.discs[v].text()))
                 .collect();
             println!("{}", line.join("; "));
         };

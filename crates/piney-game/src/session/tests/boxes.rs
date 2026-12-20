@@ -258,7 +258,7 @@ fn chest_cursor_shots() {
             gs.set_overlay(Mode::archive(&s));
             gs.render(&frame);
             let (wd, h) = gs.target_size();
-            std::fs::write(format!("{dir}/f{f:02}.png"), piney_gs::png::encode(wd, h, &gs.read_back())).unwrap();
+            std::fs::write(format!("{dir}/f{f:02}.png"), piney_data::png::encode(wd, h, &gs.read_back())).unwrap();
         }
     }
 }

@@ -349,7 +349,7 @@ fn breath_shots() {
                     if burning && n % 5 == 0 && shots < 40 {
                         let (wd, h) = gs.target_size();
                         let path = format!("{dir}/row{row}-{n:04}.png");
-                        std::fs::write(&path, piney_gs::png::encode(wd, h, &gs.read_back())).unwrap();
+                        std::fs::write(&path, piney_data::png::encode(wd, h, &gs.read_back())).unwrap();
                         println!("{path}");
                         shots += 1;
                     }
@@ -469,7 +469,7 @@ fn higher_field_shots() {
                 let (wd, h) = gs.target_size();
                 let [x, y, z] = words;
                 let path = format!("{dir}/l{level}-{x}-{y}-{z}-{n:04}.png");
-                std::fs::write(&path, piney_gs::png::encode(wd, h, &gs.read_back())).unwrap();
+                std::fs::write(&path, piney_data::png::encode(wd, h, &gs.read_back())).unwrap();
                 println!("{path}");
                 shots += 1;
             }
@@ -507,7 +507,7 @@ fn field_gims_shots() {
                 let (wd, h) = gs.target_size();
                 let [x, y, z] = words;
                 let path = format!("{dir}/{x}-{y}-{z}-{p:03}.png");
-                std::fs::write(&path, piney_gs::png::encode(wd, h, &gs.read_back())).unwrap();
+                std::fs::write(&path, piney_data::png::encode(wd, h, &gs.read_back())).unwrap();
                 println!("{path}");
             }
         }

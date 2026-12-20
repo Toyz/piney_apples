@@ -102,7 +102,7 @@ fn export_symbols(sources: &[Source], dir: &Path, report: &mut dyn Report) -> Re
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let has_inf = sources.iter().any(|s| s.volume == Volume::Inf);
     for s in sources {
-        if s.volume != Volume::Inf && !has_inf {
+        if s.volume.later() && !has_inf {
             report
                 .say(&format!("{}: no names (the carried names need Infection's disc in the build)", s.volume.title()));
             continue;

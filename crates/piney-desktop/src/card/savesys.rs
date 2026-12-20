@@ -6,6 +6,7 @@
 //! the busy states ("Saving....", "Formatting....", "Creating save data.")
 //! and `gameCntStop` are set and replaced within one `MainProccess`.
 
+use piney_data::le::Le;
 use piney_data::save::{SaveData, offset};
 use piney_data::volume::Volume;
 
@@ -104,8 +105,8 @@ impl SaveDataInfo {
             clear_flag: b[2] as i8,
             parody_flag: b[3] as i8,
             name,
-            sum: u16::from_le_bytes([b[0x16], b[0x17]]),
-            playtime: i32::from_le_bytes([b[0x18], b[0x19], b[0x1a], b[0x1b]]),
+            sum: b.read_le::<u16>(0x16),
+            playtime: b.read_le::<i32>(0x18),
         }
     }
 

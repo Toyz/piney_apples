@@ -6,6 +6,7 @@
 //! Python holds it: 128-bit GPRs, HI / LO whole, raw `u32` FPU and VU0
 //! registers, `pc` / `npc` as 64-bit values; nothing checks alignment.
 
+use piney_data::le::Le;
 use piney_data::vu0::ONE;
 use std::collections::HashMap;
 use std::fmt;
@@ -341,10 +342,10 @@ pub fn load(ram: &[u8], addr: u32, n: u32) -> Result<u128, Fault> {
     let a = addr as usize;
     Ok(match n {
         1 => u128::from(ram[a]),
-        2 => u128::from(u16::from_le_bytes([ram[a], ram[a + 1]])),
-        4 => u128::from(u32::from_le_bytes(ram[a..a + 4].try_into().unwrap())),
-        8 => u128::from(u64::from_le_bytes(ram[a..a + 8].try_into().unwrap())),
-        16 => u128::from_le_bytes(ram[a..a + 16].try_into().unwrap()),
+        2 => u128::from(ram.read_le::<u16>(a)),
+        4 => u128::from(ram.read_le::<u32>(a)),
+        8 => u128::from(ram.read_le::<u64>(a)),
+        16 => ram.read_le::<u128>(a),
         _ => ram[a..a + n as usize].iter().rev().fold(0, |v, &b| v << 8 | u128::from(b)),
     })
 }
@@ -355,7 +356,7 @@ fn load32(ram: &[u8], addr: u32) -> Result<u32, Fault> {
         return Err(Fault::Read { addr, n: 4 });
     }
     let a = addr as usize;
-    Ok(u32::from_le_bytes(ram[a..a + 4].try_into().unwrap()))
+    Ok(ram.read_le::<u32>(a))
 }
 
 /// eemu's `sx(v, 32) & M64`: the low word sign-extended to 64 bits.
@@ -1016,7 +1017,7 @@ impl Cpu {
     /// VU0 data memory quadword `a` (masked to 256 quadwords).
     fn qword(vu: &[u8], a: u16) -> [u32; 4] {
         let a = usize::from(a & 0xff) * 16;
-        std::array::from_fn(|k| u32::from_le_bytes(vu[a + 4 * k..a + 4 * k + 4].try_into().unwrap()))
+        std::array::from_fn(|k| vu.read_le::<u32>(a + 4 * k))
     }
 
     fn store_qword(vu: &mut [u8], a: u16, mask: u32, vals: [u32; 4]) {

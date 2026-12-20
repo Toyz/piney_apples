@@ -11,7 +11,7 @@ use piney_build::disc::{self, DiscId, Verdict};
 use piney_build::stamp::Stamp;
 use piney_data::home::Places;
 use piney_data::pack;
-use piney_data::volume::Volume;
+use piney_data::volume::{PerVolume, Volume};
 
 /// A remembered disc image, checked again.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,7 +84,7 @@ pub fn state(v: Volume, disc: Option<&Remembered>, built: bool, stamp: Option<&S
     }
     match (disc, found) {
         (None, _) => State::NoDisc,
-        (Some(_), Some(_)) if v != Volume::Inf && !infection_there => State::WantsInfection,
+        (Some(_), Some(_)) if v.later() && !infection_there => State::WantsInfection,
         (Some(_), Some(_)) => State::ReadyToBuild,
         (Some(d), None) => State::Moved(d.path.clone()),
     }
@@ -102,9 +102,9 @@ fn parse_list(text: &str) -> Vec<(Volume, PathBuf)> {
         .collect()
 }
 
-fn list_text(discs: &[Option<Remembered>; 4]) -> String {
+fn list_text(discs: &PerVolume<Option<Remembered>>) -> String {
     let mut t = String::from("# The disc images piney-apples was given: volume, then path.\n");
-    for (v, d) in Volume::ALL.iter().zip(discs) {
+    for (v, d) in discs.iter() {
         if let Some(d) = d {
             t.push_str(&format!("{} {}\n", v.number(), d.path.display()));
         }
@@ -123,8 +123,8 @@ pub struct Added {
 
 pub struct Library {
     places: Places,
-    discs: [Option<Remembered>; 4],
-    built: [bool; 4],
+    discs: PerVolume<Option<Remembered>>,
+    built: PerVolume<bool>,
     stamp: Option<Stamp>,
 }
 
@@ -132,13 +132,13 @@ impl Library {
     /// The library in the data folder, every remembered image checked
     /// again by its own data.
     pub fn load(places: Places) -> Library {
-        let mut discs: [Option<Remembered>; 4] = Default::default();
+        let mut discs: PerVolume<Option<Remembered>> = Default::default();
         let text = std::fs::read_to_string(places.discs()).unwrap_or_default();
         for (v, path) in parse_list(&text) {
             let check = recheck(v, &path);
-            discs[v as usize] = Some(Remembered { path, check });
+            discs[v] = Some(Remembered { path, check });
         }
-        let mut lib = Library { places, discs, built: [false; 4], stamp: None };
+        let mut lib = Library { places, discs, built: PerVolume::default(), stamp: None };
         lib.reload_build();
         lib
     }
@@ -149,28 +149,28 @@ impl Library {
     /// from the tools' `work/` a player never has (worklog 637).
     pub fn reload_build(&mut self) {
         let build = self.places.build();
-        self.built = [false; 4];
+        self.built = PerVolume::default();
         for (v, disc) in pack::volumes_in(&build) {
-            self.built[v as usize] = true;
+            self.built[v] = true;
             piney_data::store::use_disc(v, disc);
         }
         self.stamp = Stamp::read(&build);
     }
 
     pub fn disc(&self, v: Volume) -> Option<&Remembered> {
-        self.discs[v as usize].as_ref()
+        self.discs[v].as_ref()
     }
 
     pub fn is_built(&self, v: Volume) -> bool {
-        self.built[v as usize]
+        self.built[v]
     }
 
     /// Volume `v`'s card.
     pub fn state(&self, v: Volume) -> State {
-        let inf = Volume::Inf as usize;
+        let inf = Volume::Inf;
         let infection_there =
             self.built[inf] || matches!(self.discs[inf], Some(Remembered { check: Check::Found(_), .. }));
-        state(v, self.disc(v), self.built[v as usize], self.stamp.as_ref(), infection_there)
+        state(v, self.disc(v), self.built[v], self.stamp.as_ref(), infection_there)
     }
 
     /// An image the player gave: checked, and remembered for its volume
@@ -181,7 +181,7 @@ impl Library {
         let Verdict::Hack(id) = verdict else { return Added { message, volume: None } };
         let v = id.volume;
         let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-        self.discs[v as usize] = Some(Remembered { path, check: Check::Found(id) });
+        self.discs[v] = Some(Remembered { path, check: Check::Found(id) });
         // The list is the player's record; a failed write shows next start.
         let _ = self.save();
         Added { message, volume: Some(v) }
@@ -199,7 +199,7 @@ impl Library {
 
     /// Whether anything is built.
     pub fn any_built(&self) -> bool {
-        self.built.iter().any(|&b| b)
+        self.built.values().any(|&b| b)
     }
 
     /// The images a build is made from: every remembered disc found, but
@@ -224,7 +224,7 @@ impl Library {
     /// disc it was made from. The builder keeps such a volume's files and
     /// makes its port data again from them, so its image is not needed.
     pub fn rebuilds_from_build(&self, v: Volume) -> bool {
-        self.built[v as usize] && self.stamp.as_ref().is_some_and(|s| s.pack == pack::VERSION && s.disc(v).is_some())
+        self.built[v] && self.stamp.as_ref().is_some_and(|s| s.pack == pack::VERSION && s.disc(v).is_some())
     }
 
     /// At start: a build of another version is made again, from the
@@ -237,7 +237,7 @@ impl Library {
         }
         let missing: Vec<Volume> = Volume::ALL
             .into_iter()
-            .filter(|&v| self.built[v as usize] && !matches!(self.disc(v).map(|d| &d.check), Some(Check::Found(_))))
+            .filter(|&v| self.built[v] && !matches!(self.disc(v).map(|d| &d.check), Some(Check::Found(_))))
             .filter(|&v| !self.rebuilds_from_build(v))
             .collect();
         if missing.is_empty() { AutoRebuild::Start(self.build_inputs()) } else { AutoRebuild::Waiting(missing) }
@@ -311,15 +311,20 @@ mod tests {
 
     #[test]
     fn the_list_round_trips() {
-        let mut discs: [Option<Remembered>; 4] = Default::default();
-        discs[1] = Some(found(Volume::Mut, 1));
-        discs[3] = Some(Remembered { path: "/x y/quarantine.iso".into(), check: Check::Moved });
+        let mut discs: PerVolume<Option<Remembered>> = Default::default();
+        discs[Volume::Mut] = Some(found(Volume::Mut, 1));
+        discs[Volume::Qua] = Some(Remembered { path: "/x y/quarantine.iso".into(), check: Check::Moved });
         let back = parse_list(&list_text(&discs));
         assert_eq!(back, [(Volume::Mut, "/isos/Mut.iso".into()), (Volume::Qua, "/x y/quarantine.iso".into())]);
     }
 
     fn library(discs: [Option<Remembered>; 4], built: [bool; 4], stamp: Option<Stamp>) -> Library {
-        Library { places: Places::new("/nowhere".into()), discs, built, stamp }
+        Library {
+            places: Places::new("/nowhere".into()),
+            discs: PerVolume::new(discs),
+            built: PerVolume::new(built),
+            stamp,
+        }
     }
 
     /// A stale build is made again from the remembered discs, or waits

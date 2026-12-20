@@ -8,6 +8,7 @@
 
 use piney_data::ccs::Ccs;
 use piney_data::dungeon::Rng;
+use piney_data::le::Le;
 use piney_data::volume::Volume;
 
 use crate::chara::char::{p2w, w2p};
@@ -71,10 +72,9 @@ pub struct Cloud {
 pub fn eff_pat_num(ccs: &Ccs, name: &str) -> Option<u16> {
     let object = ccs.find_object(name)?;
     let d = &ccs.data;
-    let u32_at = |p: usize| d.get(p..p + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
     ccs.walk().chunks.iter().filter(|c| !c.in_frames && c.kind == EFF_CHUNK).find_map(|c| {
         let p = c.payload();
-        (u32_at(p)? == object).then(|| d.get(p + 14..p + 16).map(|b| u16::from_le_bytes([b[0], b[1]])))?
+        (d.get_le::<u32>(p)? == object).then(|| d.get_le::<u16>(p + 14))?
     })
 }
 

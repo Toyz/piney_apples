@@ -10,6 +10,8 @@ use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
+use piney_data::le::Le;
+
 use crate::cpu::{self, Bus, Cpu, Event, Fault, Features, HookKind, HookSet, Mem, RAM, Run, RunOpts, VU_MEM};
 
 /// The end of user RAM.
@@ -63,10 +65,10 @@ impl Io {
     fn q64(&self, ram: &[u8], addr: u32) -> u64 {
         if addr & 0x8000_0000 != 0 {
             let a = (addr & 0x3ff0) as usize;
-            u64::from_le_bytes(self.spr[a..a + 8].try_into().unwrap())
+            self.spr.read_le::<u64>(a)
         } else {
             let a = (addr & 0x01ff_fff0) as usize;
-            u64::from_le_bytes(ram[a..a + 8].try_into().unwrap())
+            ram.read_le::<u64>(a)
         }
     }
 

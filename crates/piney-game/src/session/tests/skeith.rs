@@ -262,7 +262,7 @@ fn skeith_shots() {
         g.render(frame);
         let (w, h) = g.target_size();
         let path = format!("{dir}/skeith-{i:04}.png");
-        std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+        std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
         println!("{path}");
     });
 }
@@ -293,7 +293,7 @@ fn skeith_act_shots() {
             g.render(frame);
             let (w, h) = g.target_size();
             let path = format!("{dir}/act{act}-{i:04}.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
         }
     });
 }
@@ -373,7 +373,7 @@ fn event_30_stream_shots() {
         }
         let (w, h) = g.target_size();
         let path = format!("{dir}/str9101-{step:04}.png");
-        std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+        std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
         println!("{path}");
     }
 }
@@ -785,7 +785,7 @@ fn member_drain_shots() {
                 g.render(&frame);
                 let (w, h) = g.target_size();
                 let path = format!("{dir}/member-{n:04}.png");
-                std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+                std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
                 println!("{path}");
             }
             continue;
@@ -1078,7 +1078,7 @@ fn drain_side_effect_shots() {
             n += 1;
             if [2, 8, 16, 24].contains(&n) || count == 31 {
                 let (w, h) = g.target_size();
-                shots.push((n, piney_gs::png::encode(w, h, &g.read_back())));
+                shots.push((n, piney_data::png::encode(w, h, &g.read_back())));
             }
         });
         let Some(id) = id else { return };

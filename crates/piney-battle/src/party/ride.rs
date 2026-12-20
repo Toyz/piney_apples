@@ -234,7 +234,7 @@ impl RideTables {
         let owned = |v: &[&str]| v.iter().map(|s| s.to_string()).collect();
         let mut angles = [0; SLOTS];
         angles.copy_from_slice(&t.ride_angles[..SLOTS]);
-        let seek = (volume != Volume::Inf).then(|| SeekTables {
+        let seek = (volume.later()).then(|| SeekTables {
             types: t.ride_seek_types.to_vec(),
             ranges: t.ride_seek_ranges.iter().map(|v| v.to_bits()).collect(),
             lines: [t.ride_seek_found, t.ride_seek_none, t.ride_seek_cancel, t.ride_seek_near].map(<[_]>::to_vec),
@@ -551,7 +551,7 @@ impl Ride {
                 ..CharHit::default()
             },
             frame_spd: [256, 256],
-            later: t.volume != Volume::Inf,
+            later: t.volume.later(),
             // From Mutation on (MUT gcmn 0x0052de50): nothing found, 10
             // frames' hold, the kind's range.
             seek: Seek {
@@ -579,7 +579,7 @@ impl Ride {
 /// draws (Kite's clump, then the Grunty's, [`draw_pg`]). The order is in
 /// docs/engine/grunty-ride.md ("A frame: Main").
 pub fn main(r: &mut Ride, w: &mut dyn RideWorld, input: &Input, g: &mut Globals, t: &RideTables, rng: &mut dyn Rng) {
-    if t.volume != Volume::Inf {
+    if t.volume.later() {
         return main_later(r, w, input, g, t, rng);
     }
     r.flags = (r.flags & !flag::PAUSE) | u8::from(input.pause);
@@ -758,7 +758,7 @@ pub fn pad_lever_power(power: F) -> F {
 /// heading unless in the eye view (docs/engine/grunty-ride.md, "The stick").
 pub fn control_move(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: &Input, rng: &mut dyn Rng) -> i32 {
     let volume = t.volume;
-    if volume != Volume::Inf {
+    if volume.later() {
         return control_move_later(t, r, w, input, rng);
     }
     let mut s0 = (i32::from(geom::rad2deg(add(PI, r.rot[2]))) - 32768) as i16;
@@ -846,7 +846,7 @@ fn control_move_later(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input
     let volume = t.volume;
     let field = input.area == 1;
     let triangle = input.push & TRIANGLE != 0;
-    if matches!(volume, Volume::Out | Volume::Qua) && field && r.flags & flag::SEEK == 0 && triangle {
+    if volume >= Volume::Out && field && r.flags & flag::SEEK == 0 && triangle {
         // OUT gcmn 0x00529834: the start (Mutation has none).
         if seek(t, r, w, input) != 0 {
             r.flags |= flag::SEEK;

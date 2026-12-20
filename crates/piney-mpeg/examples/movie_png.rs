@@ -7,53 +7,17 @@
 //! (`opening.pss`); N are display-order picture numbers, default 0, 30, 60
 //! and the last. Also prints the stream's header and the audio's format.
 
-use std::io::Write;
 use std::path::PathBuf;
 
-use flate2::Compression;
-use flate2::write::ZlibEncoder;
 use piney_data::iso::Iso;
 use piney_mpeg::Movie;
 use piney_mpeg::movie::disc_path;
 
-fn crc32(chunks: &[&[u8]]) -> u32 {
-    let mut crc = !0u32;
-    for data in chunks {
-        for &b in *data {
-            crc ^= u32::from(b);
-            for _ in 0..8 {
-                crc = if crc & 1 != 0 { (crc >> 1) ^ 0xedb8_8320 } else { crc >> 1 };
-            }
-        }
-    }
-    !crc
-}
-
 /// An 8-bit RGBA PNG, top row first, alpha forced opaque (the IPU's 0x80
 /// is the GS's 1.0).
 fn png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
-    let mut raw = Vec::with_capacity((width as usize * 4 + 1) * height as usize);
-    for row in rgba.chunks_exact(width as usize * 4) {
-        raw.push(0);
-        for [r, g, b, _] in row.as_chunks::<4>().0 {
-            raw.extend_from_slice(&[*r, *g, *b, 255]);
-        }
-    }
-    let mut z = ZlibEncoder::new(Vec::new(), Compression::default());
-    z.write_all(&raw).unwrap();
-    let idat = z.finish().unwrap();
-    let mut ihdr = Vec::new();
-    ihdr.extend_from_slice(&width.to_be_bytes());
-    ihdr.extend_from_slice(&height.to_be_bytes());
-    ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
-    let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
-    for (kind, data) in [(b"IHDR", &ihdr[..]), (b"IDAT", &idat[..]), (b"IEND", &[][..])] {
-        out.extend_from_slice(&(data.len() as u32).to_be_bytes());
-        out.extend_from_slice(kind);
-        out.extend_from_slice(data);
-        out.extend_from_slice(&crc32(&[kind, data]).to_be_bytes());
-    }
-    out
+    let opaque: Vec<u8> = rgba.as_chunks::<4>().0.iter().flat_map(|&[r, g, b, _]| [r, g, b, 255]).collect();
+    piney_data::png::encode(width, height, &opaque)
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

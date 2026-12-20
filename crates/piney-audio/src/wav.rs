@@ -33,12 +33,13 @@ pub fn write(path: impl AsRef<std::path::Path>, pcm: &[i16], rate: u32, channels
 
 #[cfg(test)]
 mod tests {
+    use piney_data::le::Le;
     #[test]
     fn header() {
         let w = super::encode(&[1, -1, 2, -2], 48_000, 2);
         assert_eq!(&w[..4], b"RIFF");
-        assert_eq!(u32::from_le_bytes(w[4..8].try_into().unwrap()), 36 + 8);
-        assert_eq!(u32::from_le_bytes(w[24..28].try_into().unwrap()), 48_000);
+        assert_eq!(w.read_le::<u32>(4), 36 + 8);
+        assert_eq!(w.read_le::<u32>(24), 48_000);
         assert_eq!(w.len(), 44 + 8);
     }
 }

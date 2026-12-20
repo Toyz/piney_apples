@@ -96,7 +96,7 @@ impl SaveData {
     /// setters, the blocks at +0x8432 and +0x8462) are keyed on `later`
     /// (`docs/formats/save.md`, The extension).
     pub fn init(&mut self, flag: i32, snd: &SoundLevels, text: &InitText) {
-        let later = text.volume != Volume::Inf;
+        let later = text.volume.later();
         self.set_u8(PL_REAL_NAME, 0);
         self.fill_items(PL_ITEM_LIST, 99);
         self.fill(IMP_ITEM_LIST, 320, 0);

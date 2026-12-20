@@ -7,6 +7,7 @@
 //! (`crate::sprite`).
 
 use piney_data::ccs::Ccs;
+use piney_data::le::Le;
 
 use crate::ee::{F, ONE, V4};
 use crate::files::ObjRef;
@@ -47,8 +48,6 @@ impl EffChunk {
 /// Every Eff chunk of a file's setup section.
 pub fn decode(ccs: &Ccs) -> Vec<EffChunk> {
     let d = &ccs.data;
-    let u16_at = |p: usize| u16::from_le_bytes([d[p], d[p + 1]]);
-    let u32_at = |p: usize| u32::from_le_bytes(d[p..p + 4].try_into().unwrap());
     let mut out = Vec::new();
     for ch in ccs.walk().chunks {
         if ch.in_frames || ch.kind != 0x0e00 {
@@ -58,28 +57,28 @@ pub fn decode(ccs: &Ccs) -> Vec<EffChunk> {
         if p + 36 > d.len() {
             continue;
         }
-        let n = usize::from(u16_at(p + 14));
+        let n = usize::from(d.read_le::<u16>(p + 14));
         if p + 36 + 8 * n > d.len() {
             continue;
         }
         let pats = (0..n)
             .map(|i| {
                 let q = p + 36 + 8 * i;
-                UvPat { u: u16_at(q), v: u16_at(q + 2), transparency: u16_at(q + 4) }
+                UvPat { u: d.read_le::<u16>(q), v: d.read_le::<u16>(q + 2), transparency: d.read_le::<u16>(q + 4) }
             })
             .collect();
         out.push(EffChunk {
-            object: u32_at(p),
-            texture: u32_at(p + 4),
-            flag: u16_at(p + 8),
-            zoffs: u16_at(p + 10) as i16,
-            unknown_0c: u16_at(p + 12),
-            x0: u32_at(p + 16),
-            y0: u32_at(p + 20),
-            x1: u32_at(p + 24),
-            y1: u32_at(p + 28),
-            w: u16_at(p + 32),
-            h: u16_at(p + 34),
+            object: d.read_le::<u32>(p),
+            texture: d.read_le::<u32>(p + 4),
+            flag: d.read_le::<u16>(p + 8),
+            zoffs: d.read_le::<u16>(p + 10) as i16,
+            unknown_0c: d.read_le::<u16>(p + 12),
+            x0: d.read_le::<u32>(p + 16),
+            y0: d.read_le::<u32>(p + 20),
+            x1: d.read_le::<u32>(p + 24),
+            y1: d.read_le::<u32>(p + 28),
+            w: d.read_le::<u16>(p + 32),
+            h: d.read_le::<u16>(p + 34),
             pats,
         });
     }

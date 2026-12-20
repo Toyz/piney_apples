@@ -286,7 +286,7 @@ fn event_11_shots() {
             gs.render(&frame);
             let (w, h) = gs.target_size();
             let path = format!("{dir}/{name}.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             println!("{path}: {}", Mode::title(&s));
             taken.push(name);
             if name == "4-holy-ground" {
@@ -511,7 +511,7 @@ fn event_11_church_shots() {
         {
             let (w, h) = gs.target_size();
             let path = format!("{dir}/{:05}.png", f - c);
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             println!("{path}: {}", Mode::title(&s));
         }
     }
@@ -553,7 +553,7 @@ fn event_11_warp_shots() {
         {
             let (w, h) = gs.target_size();
             let path = format!("{dir}/{:04}.png", f - l);
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             println!("{path}: {}", Mode::title(&s));
             if f - l >= 260 {
                 break;

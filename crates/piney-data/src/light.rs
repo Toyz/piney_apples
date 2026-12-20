@@ -10,12 +10,13 @@
 use crate::anim::{Ctrl, RotKeyed, Ticks, const_radians, read_ctrl, read_keys};
 use crate::cc::{MINUS_ONE, PI};
 use crate::field::ee::{add, div, eq, from_int, from_u32, le, lt, mul, rsqrt, sub};
+use crate::le::Le;
 use crate::libm::{neg, sqrtf_on, tanf};
 use crate::volume::Volume;
 use crate::vu0::{
     F, M4, ONE, UNIT, V4, apply, invers, mul_matrix, normalize, rot_matrix, trans_matrix, transpose, vmul, vscale, vsub,
 };
-use crate::{Bytes, Result, format_err};
+use crate::{Result, format_err};
 
 /// `lightVector` (INF main 0x002fb100; every disc's holds the same).
 pub const LIGHT_VECTOR: V4 = [0, 0, 0xbf80_0000, 0];
@@ -362,7 +363,7 @@ impl Colour {
     fn read(d: &[u8], q: &mut usize, kind: u32, frames: u32) -> Result<Colour> {
         match kind {
             1 => {
-                let c = d.u32_at(*q)?;
+                let c = d.try_le::<u32>(*q)?;
                 *q += 4;
                 Ok(Colour::Const(c))
             }
@@ -426,7 +427,7 @@ impl Rot {
         match kind {
             0 => Ok(Rot::Unit),
             1 => {
-                let deg = [d.u32_at(*q)?, d.u32_at(*q + 4)?, d.u32_at(*q + 8)?];
+                let deg = [d.try_le::<u32>(*q)?, d.try_le::<u32>(*q + 4)?, d.try_le::<u32>(*q + 8)?];
                 *q += 12;
                 let [x, y, z] = const_radians(deg);
                 Ok(Rot::Const(rot_matrix(&UNIT, [x, y, z, 0])))
@@ -511,14 +512,14 @@ impl AnimLight {
 /// record at or before frame 1, for [`ambient`]) and its light records,
 /// each object's last.
 pub fn anim_lights(data: &[u8], offset: usize) -> Result<(Option<u32>, Vec<AnimLight>)> {
-    let frames = data.u32_at(offset + 12)?;
-    let words = data.u32_at(offset + 16)? as usize;
+    let frames = data.try_le::<u32>(offset + 12)?;
+    let words = data.try_le::<u32>(offset + 16)? as usize;
     let (mut p, end) = (offset + 20, offset + 20 + 4 * words);
     let (mut frame, mut packed) = (0u32, None);
     let mut lights: Vec<AnimLight> = Vec::new();
     while p < end {
-        let kind = data.u32_at(p)? as u16;
-        let n = data.u32_at(p + 4)? as usize;
+        let kind = data.try_le::<u32>(p)? as u16;
+        let n = data.try_le::<u32>(p + 4)? as usize;
         let mut q = p + 8;
         let record = match kind {
             0x0603 => Some(Record::Distant),
@@ -528,11 +529,11 @@ pub fn anim_lights(data: &[u8], offset: usize) -> Result<(Option<u32>, Vec<AnimL
             _ => None,
         };
         match (kind, record) {
-            (0xff01, _) => frame = data.u32_at(q)?,
-            (0x0601, _) if frame <= 1 => packed = Some(data.u32_at(q)?),
+            (0xff01, _) => frame = data.try_le::<u32>(q)?,
+            (0x0601, _) if frame <= 1 => packed = Some(data.try_le::<u32>(q)?),
             (_, Some(record)) => {
-                let object = data.u32_at(q)?;
-                let flags = data.u32_at(q + 4)?;
+                let object = data.try_le::<u32>(q)?;
+                let flags = data.try_le::<u32>(q + 4)?;
                 q += 8;
                 let field = |shift: u32| (flags >> shift) & 7;
                 let placed = record != Record::Distant;

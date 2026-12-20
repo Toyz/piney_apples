@@ -12,9 +12,10 @@ use std::fmt;
 
 use crate::archive::Archive;
 use crate::ccs::{self, Ccs};
+use crate::le::Le;
 use crate::store::{Load, Reader, Table};
 use crate::volume::Volume;
-use crate::{Bytes, Result, format_err};
+use crate::{Result, format_err};
 
 pub mod place;
 mod random;
@@ -847,7 +848,7 @@ impl Dummies {
             match ch.kind {
                 ccs::FRAME => break,
                 ccs::EXT_OBJ => {
-                    ext.insert(d.u32_at(ch.payload())?, d.u32_at(ch.payload() + 8)?);
+                    ext.insert(d.try_le::<u32>(ch.payload())?, d.try_le::<u32>(ch.payload() + 8)?);
                 }
                 ccs::ANIME => animes.push(ch.payload()),
                 _ => {}
@@ -859,15 +860,15 @@ impl Dummies {
         };
         let mut by_anime = HashMap::new();
         for q in animes {
-            let name = name_of(d.u32_at(q)?)?.to_string();
-            let words = d.u32_at(q + 8)? as usize;
+            let name = name_of(d.try_le::<u32>(q)?)?.to_string();
+            let words = d.try_le::<u32>(q + 8)? as usize;
             let (mut p, end) = (q + 12, q + 12 + 4 * words);
             let mut counts = [0u16; 8];
             while p < end {
-                let kind = d.u32_at(p)? as u16;
-                let n = d.u32_at(p + 4)? as usize;
+                let kind = d.try_le::<u32>(p)? as u16;
+                let n = d.try_le::<u32>(p + 4)? as usize;
                 if kind == OBJECT_CONTROLLER {
-                    let mut obj = d.u32_at(p + 8)?;
+                    let mut obj = d.try_le::<u32>(p + 8)?;
                     for _ in 0..EXT_HOPS {
                         match ext.get(&obj) {
                             Some(&t) => obj = t,

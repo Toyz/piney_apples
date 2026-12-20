@@ -128,7 +128,7 @@ fn player_log_replay() {
                 }
                 if shoot {
                     let (w, h) = gs.target_size();
-                    std::fs::write(format!("{dir}/f{f:05}.png"), piney_gs::png::encode(w, h, &pixels)).unwrap();
+                    std::fs::write(format!("{dir}/f{f:05}.png"), piney_data::png::encode(w, h, &pixels)).unwrap();
                 }
             }
         }

@@ -2409,7 +2409,7 @@ mod tests {
     #[ignore]
     fn volume_sound_survey() {
         let only = std::env::var("PINEY_SURVEY_ONLY").ok();
-        for disc in ["infection", "mutation", "outbreak", "quarantine"] {
+        for disc in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
             if only.as_deref().is_some_and(|o| o != disc) {
                 continue;
             }
@@ -5684,7 +5684,7 @@ mod tests {
             g.render(frame);
             let (w, h) = g.target_size();
             let path = format!("{dir}/movie-{n:03}.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
             println!("{path}");
         });
         assert!(n > 0, "no movie frames");
@@ -6478,7 +6478,7 @@ mod tests {
                 let (tw, th) = gs.target_size();
                 let act = state.map_or(9, |x| x.0);
                 let path = format!("{dir}/portal_{n:04}_act{act}.png");
-                std::fs::write(&path, piney_gs::png::encode(tw, th, &gs.read_back())).unwrap();
+                std::fs::write(&path, piney_data::png::encode(tw, th, &gs.read_back())).unwrap();
                 println!("{path}: {info}");
             } else {
                 println!("{info}");
@@ -6540,7 +6540,7 @@ mod tests {
                 if due[k] == Some(f) {
                     let (w, h) = gs.target_size();
                     let path = format!("{dir}/{name}.png");
-                    std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+                    std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
                     println!("{path}: {}", Mode::title(&s));
                     done[k] = true;
                 }
@@ -6647,7 +6647,7 @@ mod tests {
                 for &(at, name) in due.iter().filter(|d| d.0 == i) {
                     let (w, h) = gs.target_size();
                     let path = format!("{dir}/{name}.png");
-                    std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+                    std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
                     println!("{path}: {} ({at})", Mode::title(&s));
                 }
             }
@@ -6803,7 +6803,7 @@ mod tests {
                 if shot_at == Some(i) {
                     let (w, h) = gs.target_size();
                     let path = format!("{dir}/spell_{sid}.png");
-                    std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+                    std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
                     println!("{path}");
                 }
             }
@@ -7113,7 +7113,7 @@ mod tests {
             gs.render(frame);
             let (w, h) = gs.target_size();
             let path = format!("{dir}/flame-{n}.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
             println!("{path}");
             n += 1;
         });
@@ -7286,7 +7286,7 @@ mod tests {
                 if due[k] == Some(n) {
                     let (w, h) = gs.target_size();
                     let path = format!("{dir}/{name}.png");
-                    std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+                    std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
                     println!("{path}: {}", Mode::title(s));
                     done[k] = true;
                 }
@@ -7910,7 +7910,7 @@ mod tests {
                     if n % 15 == 0 {
                         let (tw, th) = gs.target_size();
                         let path = format!("{dir}/wall{k}_{n:03}.png");
-                        std::fs::write(&path, piney_gs::png::encode(tw, th, &gs.read_back())).unwrap();
+                        std::fs::write(&path, piney_data::png::encode(tw, th, &gs.read_back())).unwrap();
                         println!("{path}: {info}");
                     } else {
                         println!("frame {k}/{n}: {info}");
@@ -8352,7 +8352,7 @@ mod tests {
             let save = |name: &str, gs: &piney_gs::Gs, info: &str| {
                 let (w, h) = gs.target_size();
                 let path = format!("{dir}/{name}.png");
-                std::fs::write(&path, piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+                std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
                 println!("{path}: {info}");
             };
             if sc.area == 2 && here != room {
@@ -8360,7 +8360,7 @@ mod tests {
                     run_name = format!("run{changes}_{}{}_{}{}", room.0, room.1, here.0, here.1);
                     for (k, sz, px, inf) in ring.drain(..) {
                         let path = format!("{dir}/{run_name}_m{:02}.png", n - k);
-                        std::fs::write(&path, piney_gs::png::encode(sz.0, sz.1, &px)).unwrap();
+                        std::fs::write(&path, piney_data::png::encode(sz.0, sz.1, &px)).unwrap();
                         println!("{path}: {inf}");
                     }
                     run_left = 30;
@@ -8683,7 +8683,7 @@ mod tests {
             g.render(frame);
             if let Some(path) = path {
                 let (w, h) = g.target_size();
-                std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+                std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
             }
         }
     }
@@ -8826,7 +8826,7 @@ mod tests {
             g.render(&frame);
             let (w, h) = g.target_size();
             let path = format!("{dir}/dfcomp-{n:02}.png");
-            std::fs::write(&path, piney_gs::png::encode(w, h, &g.read_back())).unwrap();
+            std::fs::write(&path, piney_data::png::encode(w, h, &g.read_back())).unwrap();
             println!("{path}");
         }
     }
@@ -9524,7 +9524,8 @@ mod area15 {
             gs.render(&frame);
             if [150, 200, 250, 276, 283, 286, 292, 300, 360, 400, 440].contains(&f) {
                 let (w, h) = gs.target_size();
-                std::fs::write(format!("{dir}/over-{f:03}.png"), piney_gs::png::encode(w, h, &gs.read_back())).unwrap();
+                std::fs::write(format!("{dir}/over-{f:03}.png"), piney_data::png::encode(w, h, &gs.read_back()))
+                    .unwrap();
             }
             if matches!(s.stage, Stage::Title(_)) {
                 break;
@@ -9604,7 +9605,7 @@ mod area15 {
                 if [59, 150].contains(&f) {
                     let (w, h) = gs.target_size();
                     let with = gs.read_back();
-                    std::fs::write(format!("{dir}/{name}-{f:03}.png"), piney_gs::png::encode(w, h, &with)).unwrap();
+                    std::fs::write(format!("{dir}/{name}-{f:03}.png"), piney_data::png::encode(w, h, &with)).unwrap();
                     let mut bare = frame.clone();
                     bare.cmds.retain(|c| !matches!(c, piney_draw::Cmd::Shadow(_)));
                     gs.render(&bare);

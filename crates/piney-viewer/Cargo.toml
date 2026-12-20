@@ -8,7 +8,6 @@ publish.workspace = true
 
 [dependencies]
 piney-data.workspace = true
-flate2.workspace = true
 glam.workspace = true
 wgpu = "30.0.1"
 winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen", "wayland-csd-adwaita-notitle"] }
