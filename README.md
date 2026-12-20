@@ -400,8 +400,8 @@ Settings turns this off ("Check GitHub for a new version at start").
 On the **Logs and help** page, **Copy bug report** puts what a report needs
 on the clipboard: the version, your system and graphics card, your discs'
 ids, the save folder and the last lines of the newest log, with your home
-folder and user name taken out. **Report on GitHub** opens a new issue in
-your browser with the same text. Nothing is sent by the program itself.
+folder and user name taken out. **Report on GitHub** opens the bug form in
+your browser with the same facts filled in. Nothing is sent by the program itself.
 Then say which part, where you were, what you did and what you expected.
 The build is also in brackets after "Ported by helba" on the disc menu and
 in the console's `version` (a 7-digit commit such as `fc82e63`). A
@@ -598,6 +598,8 @@ and extract them under `work/` (both are ignored by git).
 [docs/](docs/README.md) is the reference: what the formats are and how the
 engine works, with an honesty status on every page.
 [WORKLOG.md](WORKLOG.md) is how each piece was worked out.
+[CONTRIBUTING.md](CONTRIBUTING.md) says what a pull request must keep and
+how to report a bug.
 
 ### Building from source
 

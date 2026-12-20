@@ -1,0 +1,7 @@
+# Blank issues stay open: launchers up to 0.1.14 open /issues/new with the
+# report in the body, not this repository's forms.
+blank_issues_enabled: true
+contact_links:
+  - name: If something goes wrong
+    url: https://github.com/Toyz/piney_apples#if-something-goes-wrong
+    about: The README's fixes for common problems (discs, gamepads, graphics) before filing.

@@ -1,0 +1,29 @@
+# Labels issues by their form answers and title, pull requests by the paths
+# they change (.github/triage.py). pull_request_target so a fork's pull
+# request can be labelled: it checks out this repository's own default
+# branch, never the pull request's code, and the script only reads the
+# event and the list of changed files.
+name: triage
+
+on:
+  issues:
+    types: [opened, edited]
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github
+      - name: Label
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/triage.py

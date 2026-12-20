@@ -37,10 +37,17 @@ pub struct Facts {
 }
 
 impl Facts {
-    /// The report's text, the home folder and user name taken out.
+    /// The whole report for the clipboard: a place to say what happened,
+    /// then the facts.
     pub fn text(&self, home: Option<&Path>, user: Option<&str>) -> String {
+        let what = "**What happened** (where you were, what you did, what you expected):\n\n\n";
+        format!("{what}\n{}", self.system(home, user))
+    }
+
+    /// The facts alone (the bug form's System report), the home folder and
+    /// user name taken out.
+    pub fn system(&self, home: Option<&Path>, user: Option<&str>) -> String {
         let mut t = String::new();
-        let _ = writeln!(t, "**What happened** (where you were, what you did, what you expected):\n\n\n");
         let _ = writeln!(t, "**System**\n");
         let _ = writeln!(t, "- piney-apples {}, {}", self.version, self.build);
         let _ = writeln!(t, "- OS: {}", self.os);
@@ -105,19 +112,24 @@ fn replace_word(text: &str, word: &str, with: &str) -> String {
     out
 }
 
-/// The new-issue page with the title and the report filled in, the
+/// The repository's bug form (.github/ISSUE_TEMPLATE/bug.yml) and its
+/// System report field, which the new-issue page fills from the URL.
+const BUG_FORM: &str = "bug.yml";
+const REPORT_FIELD: &str = "report";
+
+/// The bug form with the title and the System report filled in, the
 /// report cut to what a URL carries.
-pub fn issue_url(title: &str, body: &str) -> String {
-    let body = if body.len() > URL_BODY_MAX {
+pub fn issue_url(title: &str, report: &str) -> String {
+    let report = if report.len() > URL_BODY_MAX {
         let mut cut = URL_BODY_MAX;
-        while !body.is_char_boundary(cut) {
+        while !report.is_char_boundary(cut) {
             cut -= 1;
         }
-        format!("{}\n...\n(cut: \"Copy bug report\" has all of it)", &body[..cut])
+        format!("{}\n...\n(cut: \"Copy bug report\" has all of it)", &report[..cut])
     } else {
-        body.to_string()
+        report.to_string()
     };
-    format!("{NEW_ISSUE}?title={}&body={}", encode(title), encode(&body))
+    format!("{NEW_ISSUE}?template={BUG_FORM}&title={}&{REPORT_FIELD}={}", encode(title), encode(&report))
 }
 
 /// Percent-encoding for a query value.
@@ -190,7 +202,7 @@ mod tests {
     #[test]
     fn the_issue_url() {
         let u = issue_url("Crash in Mac Anu", "a b&c\n");
-        assert_eq!(u, format!("{NEW_ISSUE}?title=Crash%20in%20Mac%20Anu&body=a%20b%26c%0A"));
+        assert_eq!(u, format!("{NEW_ISSUE}?template=bug.yml&title=Crash%20in%20Mac%20Anu&report=a%20b%26c%0A"));
         let long = "x".repeat(10_000);
         assert!(issue_url("t", &long).len() < 6200);
     }
@@ -222,5 +234,8 @@ mod tests {
         ] {
             assert!(t.contains(want), "{want} in {t}");
         }
+        // The form asks what happened itself: its System report is the facts.
+        let s = f.system(Some(Path::new("/home/u")), Some("u"));
+        assert!(s.starts_with("**System**") && t.ends_with(&s));
     }
 }

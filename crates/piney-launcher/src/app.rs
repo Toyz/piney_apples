@@ -873,6 +873,12 @@ impl Launcher {
         let (home, user) = report::who();
         self.facts().text(home.as_deref(), user.as_deref())
     }
+
+    /// The facts alone, for the bug form's System report.
+    fn report_system(&self) -> String {
+        let (home, user) = report::who();
+        self.facts().system(home.as_deref(), user.as_deref())
+    }
 }
 
 /// The focus: what each page holds, moving through it, and acting.
@@ -1238,7 +1244,7 @@ impl Launcher {
                 self.banner = banner(Tone::Good, "The bug report is on the clipboard.");
             }
             Target::GitHub => {
-                let url = report::issue_url("", &self.report_text());
+                let url = report::issue_url("", &self.report_system());
                 cx.open_url(&url);
             }
             Target::KeepBuilding => {

@@ -1,0 +1,87 @@
+name: Bug report
+description: Something in the game or the launcher does not work, or does not match the PS2 game.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The quickest way in is the launcher: **Logs and help**, then
+        **Report on GitHub**, which opens this form with the system report already filled in.
+        Please do not attach disc images or files taken from the discs.
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Where you were, what you did, what you saw, and what the PS2 game does there.
+      placeholder: |
+        In Mac Anu, after talking to the shopkeeper, the menu stayed on screen...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: volume
+    attributes:
+      label: Volume
+      description: Which game it happened in. Pick more than one if it shows in several.
+      multiple: true
+      options:
+        - Infection
+        - Mutation
+        - Outbreak
+        - Quarantine
+        - None (the launcher)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: The part of the game it is about, if you can tell. Pick any that fit.
+      multiple: true
+      options:
+        - Battle
+        - Party AI
+        - Graphics
+        - Menus, HUD, desktop
+        - Sound and music
+        - Fields, dungeons, towns, events
+        - Saves
+        - Controls and gamepads
+        - Performance
+        - Steam Deck
+        - Launcher
+        - Rules and options
+        - Console (F1)
+
+  - type: textarea
+    id: report
+    attributes:
+      label: System report
+      description: |
+        From the launcher: **Logs and help**, **Copy bug report**, then paste it here. It has the
+        version, your system and graphics card, your discs' ids and the last lines of the log,
+        with your home folder and user name taken out.
+      placeholder: "**System** ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: recording
+    attributes:
+      label: Pad log, saves, screenshots
+      description: |
+        A recording helps most. Open the console (F1), type `pad_log`, play until the bug shows,
+        then `pad_log stop`. Drag the log and the `.card` folder (zipped) here, with any
+        screenshots or video. See "Reporting a bug" in the README.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: I searched the open issues and this is not one of them.
+          required: true
+        - label: I am on the newest release, or I said above which build I am on.
+          required: true

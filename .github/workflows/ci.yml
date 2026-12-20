@@ -1,0 +1,75 @@
+# The checks every push and pull request must pass: formatting, clippy with
+# the workspace's lints, the workspace's tests (those that need the discs
+# skip themselves: CI has none), the Python tools compiling, and no game
+# data in the tree. Licences and advisories are licences.yml; the Windows
+# build is launcher.yml.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Debug info off: the workspace's test build would not fit the runner's disk.
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
+
+jobs:
+  no-game-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: No disc images, executables or extracted files
+        run: |
+          bad=$(git ls-files | grep -iE '(^|/)(originals|work)/|\.(iso|7z|cso|chd|elf|irx|prg|pss)$|SLUS_2' || true)
+          if [ -n "$bad" ]; then
+            echo "Game data must never be committed:"
+            echo "$bad"
+            exit 1
+          fi
+
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --all --check
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tools compile
+        run: python3 -m compileall -q tools .github
+
+  clippy-and-test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Linux build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev libudev-dev libfontconfig-dev libfreetype-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev libwayland-dev libvulkan-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets
+
+      - name: Test
+        run: cargo test --locked --workspace

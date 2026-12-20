@@ -1,0 +1,71 @@
+name: Feature request
+description: An idea for the launcher, an option, or a rule that changes how the game plays.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The port plays exactly as the PS2 game does by default. Anything that changes that goes in
+        as an option or a rule the player turns on, off until they do. CONTRIBUTING.md says more.
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What you would like, and what it would let you do.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      description: How it touches the game.
+      options:
+        - Launcher or tools (nothing in the game changes)
+        - Presentation (how it looks or sounds; play is the same)
+        - Play (changes the rules of the game; would be an optional rule)
+        - Not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: volume
+    attributes:
+      label: Volume
+      description: The games it is about.
+      multiple: true
+      options:
+        - Infection
+        - Mutation
+        - Outbreak
+        - Quarantine
+        - All of them
+        - None (the launcher)
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: The part of the game it is about. Pick any that fit.
+      multiple: true
+      options:
+        - Battle
+        - Party AI
+        - Graphics
+        - Menus, HUD, desktop
+        - Sound and music
+        - Fields, dungeons, towns, events
+        - Saves
+        - Controls and gamepads
+        - Performance
+        - Steam Deck
+        - Launcher
+        - Rules and options
+        - Console (F1)
+
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Pictures, how another .hack game does it, how you would expect to turn it on.
