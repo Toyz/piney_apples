@@ -28,11 +28,11 @@ use piney_effect::spell::Spell;
 use piney_effect::spell::summoned::{SummonKind, Summoned};
 use piney_effect::spell::upheaval::{MngrKind, PartKind};
 use piney_effect::{CharRef, Effects, Event, Host, IntRef, ONE, V4, VecRef, spell::convergence, spell::summons};
+use piney_probe::Command;
 use piney_world::Rand;
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
-}
+mod args;
+use args::{Maybe, Quad, V3};
 
 fn list(v: &[u32]) -> String {
     format!("[{}]", v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", "))
@@ -1003,6 +1003,250 @@ fn skill_main(fx: &mut Effects, host: &mut Probe, key: u32) -> i8 {
     s.status
 }
 
+/// The harness's requests, numbers in hex.
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    /// The seeds (`rand`'s and `genrand`'s) and the area (a town when its
+    /// first is 0).
+    Reset {
+        seed: u32,
+        gseed: u32,
+        area: (i32, i32, i32),
+    },
+    Player(V3),
+    Ground(u32),
+    Camera {
+        eye: V3,
+        pos: V3,
+        view: V3,
+    },
+    /// A character: its handle, place, size, direction and state. What the
+    /// requests below set on it is kept.
+    Char {
+        handle: u32,
+        pos: V3,
+        height: u32,
+        width: u32,
+        dirc: [u32; 3],
+        listed: bool,
+        dead: i16,
+        ty: i32,
+        size: i32,
+    },
+    /// `ccSkill::Request`: the key, skill, state, caster and target.
+    Skill {
+        key: u32,
+        sid: i32,
+        st: i8,
+        caster: Maybe,
+        target: Maybe,
+    },
+    Frame,
+    Posp {
+        handle: u32,
+        pos: V4,
+    },
+    Affect {
+        handle: u32,
+        by: Maybe,
+    },
+    Effsw {
+        handle: u32,
+        sw: i32,
+    },
+    Endflag(usize),
+    /// A slot's field, as the game's code would set it.
+    Set {
+        slot: usize,
+        field: Field,
+    },
+    #[command(flatten)]
+    Start(Start),
+}
+
+/// A slot's field and its value.
+#[derive(Command)]
+#[command(hex)]
+enum Field {
+    Pos(Quad),
+    Offset(Quad),
+    Rot(Quad),
+    Speed(Quad),
+    Scale(Quad),
+    #[command(name = "posT")]
+    PosT(Quad),
+    Temp(Quad),
+    Life(i16),
+    Transparency(u32),
+    Param(i32),
+    Flags(i32),
+    Target(Maybe),
+}
+
+/// The starters: each answers what it returned, the events and the
+/// generators it started.
+#[derive(Command)]
+#[command(hex)]
+enum Start {
+    #[command(name = "skillstart")]
+    Skill {
+        ch: u32,
+        sid: i32,
+        a: i32,
+        b: i32,
+    },
+    #[command(name = "skillstartp")]
+    SkillParam {
+        ch: u32,
+        sid: i32,
+        a: i32,
+        b: i32,
+    },
+    #[command(name = "skillstarteffect")]
+    SkillEffect {
+        ch: u32,
+        attr: i32,
+        b: i32,
+    },
+    Shock {
+        pos: V3,
+        attr: i32,
+    },
+    Heal {
+        ch: u32,
+        n: i32,
+    },
+    #[command(name = "healskill")]
+    HealSkill {
+        ch: u32,
+        sid: i32,
+    },
+    Cure(u32),
+    Sanity(u32),
+    Resurrect(u32),
+    #[command(name = "openbox")]
+    OpenBox(V3),
+    #[command(name = "removetrap")]
+    RemoveTrap {
+        pos: V3,
+        a: i32,
+        b: i32,
+    },
+    Virus(V3),
+    #[command(name = "crushbarrel")]
+    CrushBarrel {
+        pos: V3,
+        x: i32,
+    },
+    #[command(name = "crushegg")]
+    CrushEgg {
+        pos: V3,
+        x: i32,
+    },
+    #[command(name = "crushpot")]
+    CrushPot {
+        pos: V3,
+        x: i32,
+    },
+    #[command(name = "crushcorpse")]
+    CrushCorpse {
+        pos: V3,
+        x: i32,
+    },
+    #[command(name = "opentrap")]
+    OpenTrap {
+        pos: V3,
+        kind: i32,
+        trap: i32,
+    },
+    Statue {
+        pos: V3,
+        idol: u32,
+    },
+    #[command(name = "abilityup")]
+    AbilityUp {
+        ch: u32,
+        num: i32,
+    },
+    #[command(name = "abilitydown")]
+    AbilityDown {
+        ch: u32,
+        num: i32,
+    },
+    Shield {
+        ch: u32,
+        magic: i32,
+        n: i32,
+    },
+    #[command(name = "brothershield")]
+    BrotherShield {
+        ch: u32,
+        magic: i32,
+    },
+    #[command(name = "icerock")]
+    IceRock {
+        pos: V3,
+        r: V3,
+        v: u32,
+        s: u32,
+        n: i32,
+    },
+    Spawn(i16),
+}
+
+impl Start {
+    /// Runs the starter: the slot it made, if it says.
+    fn run(self, fx: &mut Effects, host: &mut Probe) -> Option<usize> {
+        use piney_effect::effect::gimmick::Fragment;
+        fn crush(fx: &mut Effects, host: &mut Probe, kind: Fragment, pos: V3, x: i32) -> Option<usize> {
+            fx.crush(host, kind, pos.0, x);
+            Some(1)
+        }
+        match self {
+            Start::Skill { ch, sid, a, b } => fx.skill_start(host, ch, sid, a, b),
+            Start::SkillParam { ch, sid, a, b } => {
+                let ty = fx.spells.data.skill_type(sid);
+                fx.skill_start_param(host, ch, ty, sid == 1, a, b)
+            }
+            Start::SkillEffect { ch, attr, b } => fx.skill_start_effect(host, ch, attr, b),
+            Start::Shock { pos, attr } => fx.shock_wave(host, pos.0, attr),
+            Start::Heal { ch, n } => fx.heal(host, ch, n),
+            Start::HealSkill { ch, sid } => fx.heal_skill(host, ch, sid),
+            Start::Cure(ch) => fx.cure(host, ch),
+            Start::Sanity(ch) => fx.sanity(host, ch),
+            Start::Resurrect(ch) => fx.resurrect(host, ch),
+            Start::OpenBox(pos) => {
+                fx.open_box(host, pos.0);
+                Some(1)
+            }
+            Start::RemoveTrap { pos, a, b } => fx.remove_trap(host, pos.0, a, b),
+            Start::Virus(pos) => fx.virus_crystal(host, pos.0),
+            Start::OpenTrap { pos, kind, trap } => fx.open_trap_box(host, pos.0, kind, trap),
+            Start::Statue { pos, idol } => {
+                fx.statue_of_god(host, pos.0, idol);
+                Some(1)
+            }
+            Start::AbilityUp { ch, num } => fx.ability_up(host, ch, num),
+            Start::AbilityDown { ch, num } => fx.ability_down(host, ch, num),
+            Start::Shield { ch, magic, n } => fx.resistant_shield(host, ch, magic, n),
+            Start::BrotherShield { ch, magic } => fx.brother_shield(host, ch, magic),
+            Start::IceRock { pos, r, v, s, n } => {
+                let (ctrl, mut cx) = fx.split(host);
+                piney_effect::effect::debris::eff_ice_rock(ctrl, &mut cx, pos.0, r.0, v, s, n)
+            }
+            Start::Spawn(object) => {
+                let (ctrl, cx) = fx.split(host);
+                ctrl.new_effect(&cx, object)
+            }
+            Start::CrushBarrel { pos, x } => crush(fx, host, Fragment::Wood, pos, x),
+            Start::CrushEgg { pos, x } => crush(fx, host, Fragment::Eggshell, pos, x),
+            Start::CrushPot { pos, x } => crush(fx, host, Fragment::Pot, pos, x),
+            Start::CrushCorpse { pos, x } => crush(fx, host, Fragment::Bone, pos, x),
+        }
+    }
+}
+
 fn main() {
     let iso_path = std::env::args().nth(1).unwrap_or_else(|| "work/infection/infection.iso".into());
     let mut iso = Iso::open(&iso_path).unwrap();
@@ -1016,242 +1260,93 @@ fn main() {
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        if w.is_empty() {
+        if line.trim().is_empty() {
             continue;
         }
-        let n = |i: usize| hex(w[i]);
-        let v3 = |i: usize| [hex(w[i]), hex(w[i + 1]), hex(w[i + 2]), ONE];
-        match w[0] {
-            "reset" => {
+        match Req::parse(&line).unwrap_or_else(|e| panic!("{e}")) {
+            Req::Reset { seed, gseed, area } => {
                 fx.ctrl = piney_effect::effect::EffectCtrl::new();
-                fx.ctrl.town = n(3) == 0;
+                fx.ctrl.town = area.0 == 0;
                 fx.particles = Default::default();
                 fx.spells = fresh.clone();
                 fx.take_events();
-                host = Probe::new(u64::from(n(1)), n(2), (n(3) as i32, n(4) as i32, n(5) as i32));
+                host = Probe::new(u64::from(seed), gseed, area);
                 println!("{{}}");
             }
-            "player" => {
-                host.player = v3(1);
+            Req::Player(pos) => {
+                host.player = pos.0;
                 println!("{{}}");
             }
-            "ground" => {
-                host.ground = n(1);
+            Req::Ground(ground) => {
+                host.ground = ground;
                 println!("{{}}");
             }
-            "camera" => {
-                host.camera.eye = v3(1);
-                host.camera.cam_pos = v3(4);
-                host.camera.cam_view = v3(7);
+            Req::Camera { eye, pos, view } => {
+                host.camera.eye = eye.0;
+                host.camera.cam_pos = pos.0;
+                host.camera.cam_view = view.0;
                 println!("{{}}");
             }
-            "char" => {
-                let (old, pos_p, affect, effsw) =
-                    host.chars.get(&n(1)).map_or(([0, 0], None, None, 0), |c| (c.skill, c.pos_p, c.affect, c.effsw));
-                host.chars.insert(
-                    n(1),
-                    Char {
-                        pos: v3(2),
-                        height: n(5),
-                        width: n(6),
-                        dirc: [n(7), n(8), n(9), 0],
-                        listed: n(10) != 0,
-                        dead: n(11) as i16,
-                        ty: n(12) as i32,
-                        size: n(13) as i32,
-                        skill: old,
-                        pos_p,
-                        affect,
-                        effsw,
-                    },
-                );
+            Req::Char { handle, pos, height, width, dirc: [dx, dy, dz], listed, dead, ty, size } => {
+                let (skill, pos_p, affect, effsw) =
+                    host.chars.get(&handle).map_or(([0, 0], None, None, 0), |c| (c.skill, c.pos_p, c.affect, c.effsw));
+                let dirc = [dx, dy, dz, 0];
+                let ch = Char { pos: pos.0, height, width, dirc, listed, dead, ty, size, skill, pos_p, affect, effsw };
+                host.chars.insert(handle, ch);
                 println!("{{}}");
             }
-            "skill" => {
-                let opt = |v: u32| if v == u32::MAX { None } else { Some(v) };
-                let (key, sid, st, cp, tp) = (n(1), n(2) as i32, n(3) as i8, opt(n(4)), opt(n(5)));
-                fx.spell_request(&host, key, sid, st, cp, tp);
-                if let Some(c) = cp
+            Req::Skill { key, sid, st, caster, target } => {
+                fx.spell_request(&host, key, sid, st, caster.0, target.0);
+                if let Some(c) = caster.0
                     && let Some(ch) = host.chars.get_mut(&c)
                 {
                     ch.skill = [sid as i16, 1];
                 }
                 println!("{{}}");
             }
-            "frame" => {
-                fx.step(&mut host);
-                let keys: Vec<u32> = fx.spells.runs.iter().filter(|s| s.live).map(|s| s.key).collect();
-                for k in keys {
-                    if skill_main(&mut fx, &mut host, k) != 0 {
-                        fx.spell_remove(k);
-                    }
-                }
-                let events = fx.take_events();
-                for e in &events {
-                    if let Event::SkillRelease { ch } = e
-                        && let Some(c) = host.chars.get_mut(ch)
-                    {
-                        c.skill = [0, 0];
-                    }
-                }
-                let slots: Vec<String> = fx
-                    .ctrl
-                    .effects
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, e)| e.status != 0)
-                    .map(|(i, e)| slot(&fx, i, e))
-                    .collect();
-                let draws: Vec<String> = fx.draws().iter().map(|d| draw(&fx, d)).collect();
-                let fogs: Vec<String> = fx.draws().iter().filter_map(|d| fog(&fx, d)).collect();
-                let events: Vec<String> = events.iter().filter_map(event).collect();
-                let gens: Vec<String> = std::mem::take(&mut fx.particles.started).iter().map(generator).collect();
-                let mut skills: Vec<&Spell> = fx.spells.runs.iter().collect();
-                skills.sort_by_key(|s| s.key);
-                let skills: Vec<String> = skills.iter().map(|s| skill(&fx, s)).collect();
-                let elements: Vec<String> = fx
-                    .spells
-                    .elements
-                    .slots
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(i, e)| {
-                        e.as_ref().map(|e| format!("[{i}, {}]", element(&fx, e)[1..].trim_end_matches(']')))
-                    })
-                    .collect();
-                let eff2: Vec<String> = fx
-                    .spells
-                    .effect2
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, e)| e.status != 0)
-                    .map(|(i, e)| effect2(&fx, i, e))
-                    .collect();
-                let mut ids: Vec<&CharRef> = host.chars.keys().collect();
-                ids.sort();
-                let chars: Vec<String> = ids
-                    .iter()
-                    .map(|c| format!("\"{}\": [{}, {}]", c, host.chars[c].skill[0], host.chars[c].skill[1]))
-                    .collect();
-                println!(
-                    concat!(
-                        "{{\"slots\": [{}], \"draws\": [{}], \"fog\": [{}], \"events\": [{}], \"gens\": [{}], ",
-                        "\"skills\": [{}], \"chars\": {{{}}}, \"elements\": [{}], \"eff2\": [{}], \"rand\": {}, ",
-                        "\"genrand\": {}}}"
-                    ),
-                    slots.join(", "),
-                    draws.join(", "),
-                    fogs.join(", "),
-                    events.join(", "),
-                    gens.join(", "),
-                    skills.join(", "),
-                    chars.join(", "),
-                    elements.join(", "),
-                    eff2.join(", "),
-                    host.rand.0,
-                    host.draws
-                );
-            }
-            "posp" => {
-                if let Some(c) = host.chars.get_mut(&n(1)) {
-                    c.pos_p = Some([n(2), n(3), n(4), n(5)]);
+            Req::Frame => frame(&mut fx, &mut host),
+            Req::Posp { handle, pos } => {
+                if let Some(c) = host.chars.get_mut(&handle) {
+                    c.pos_p = Some(pos);
                 }
                 println!("{{}}");
             }
-            "affect" => {
-                let by = if n(2) == u32::MAX { None } else { Some(n(2)) };
-                if let Some(c) = host.chars.get_mut(&n(1)) {
-                    c.affect = by;
+            Req::Affect { handle, by } => {
+                if let Some(c) = host.chars.get_mut(&handle) {
+                    c.affect = by.0;
                 }
                 println!("{{}}");
             }
-            "effsw" => {
-                if let Some(c) = host.chars.get_mut(&n(1)) {
-                    c.effsw = n(2) as i32;
+            Req::Effsw { handle, sw } => {
+                if let Some(c) = host.chars.get_mut(&handle) {
+                    c.effsw = sw;
                 }
                 println!("{{}}");
             }
-            "endflag" => {
-                fx.ctrl.effects[n(1) as usize].end_flag = true;
+            Req::Endflag(slot) => {
+                fx.ctrl.effects[slot].end_flag = true;
                 println!("{{}}");
             }
-            "set" => {
-                let e = &mut fx.ctrl.effects[n(1) as usize];
-                let v4 = [
-                    n(3),
-                    w.get(4).map_or(0, |s| hex(s)),
-                    w.get(5).map_or(0, |s| hex(s)),
-                    w.get(6).map_or(0, |s| hex(s)),
-                ];
-                match w[2] {
-                    "pos" => e.pos = v4,
-                    "offset" => e.offset = v4,
-                    "rot" => e.rot = v4,
-                    "speed" => e.speed = v4,
-                    "scale" => e.scale = v4,
-                    "posT" => e.pos_t = v4,
-                    "temp" => e.temp = v4,
-                    "life" => e.life_time = n(3) as i16,
-                    "transparency" => e.transparency = n(3),
-                    "param" => e.param = n(3) as i32,
-                    "flags" => e.flags = n(3) as i32,
-                    "target" => e.target = (n(3) != u32::MAX).then_some(n(3)),
-                    other => panic!("unknown field {other}"),
+            Req::Set { slot, field } => {
+                let e = &mut fx.ctrl.effects[slot];
+                match field {
+                    Field::Pos(v) => e.pos = v.0,
+                    Field::Offset(v) => e.offset = v.0,
+                    Field::Rot(v) => e.rot = v.0,
+                    Field::Speed(v) => e.speed = v.0,
+                    Field::Scale(v) => e.scale = v.0,
+                    Field::PosT(v) => e.pos_t = v.0,
+                    Field::Temp(v) => e.temp = v.0,
+                    Field::Life(v) => e.life_time = v,
+                    Field::Transparency(v) => e.transparency = v,
+                    Field::Param(v) => e.param = v,
+                    Field::Flags(v) => e.flags = v,
+                    Field::Target(v) => e.target = v.0,
                 }
                 println!("{{}}");
             }
-            name => {
-                let i = |k: usize| n(k) as i32;
-                let ret = match name {
-                    "skillstart" => fx.skill_start(&mut host, n(1), i(2), i(3), i(4)),
-                    "skillstartp" => {
-                        let ty = fx.spells.data.skill_type(i(2));
-                        fx.skill_start_param(&mut host, n(1), ty, i(2) == 1, i(3), i(4))
-                    }
-                    "skillstarteffect" => fx.skill_start_effect(&mut host, n(1), i(2), i(3)),
-                    "shock" => fx.shock_wave(&mut host, v3(1), i(4)),
-                    "heal" => fx.heal(&mut host, n(1), i(2)),
-                    "healskill" => fx.heal_skill(&mut host, n(1), i(2)),
-                    "cure" => fx.cure(&mut host, n(1)),
-                    "sanity" => fx.sanity(&mut host, n(1)),
-                    "resurrect" => fx.resurrect(&mut host, n(1)),
-                    "openbox" => {
-                        fx.open_box(&mut host, v3(1));
-                        Some(1)
-                    }
-                    "removetrap" => fx.remove_trap(&mut host, v3(1), i(4), i(5)),
-                    "virus" => fx.virus_crystal(&mut host, v3(1)),
-                    "crushbarrel" | "crushegg" | "crushpot" | "crushcorpse" => {
-                        use piney_effect::effect::gimmick::Fragment;
-                        let kind = match name {
-                            "crushbarrel" => Fragment::Wood,
-                            "crushegg" => Fragment::Eggshell,
-                            "crushpot" => Fragment::Pot,
-                            _ => Fragment::Bone,
-                        };
-                        fx.crush(&mut host, kind, v3(1), i(4));
-                        Some(1)
-                    }
-                    "opentrap" => fx.open_trap_box(&mut host, v3(1), i(4), i(5)),
-                    "statue" => {
-                        fx.statue_of_god(&mut host, v3(1), n(4));
-                        Some(1)
-                    }
-                    "abilityup" => fx.ability_up(&mut host, n(1), i(2)),
-                    "abilitydown" => fx.ability_down(&mut host, n(1), i(2)),
-                    "shield" => fx.resistant_shield(&mut host, n(1), i(2), i(3)),
-                    "brothershield" => fx.brother_shield(&mut host, n(1), i(2)),
-                    "icerock" => {
-                        let (ctrl, mut cx) = fx.split(&mut host);
-                        piney_effect::effect::debris::eff_ice_rock(ctrl, &mut cx, v3(1), v3(4), n(7), n(8), i(9))
-                    }
-                    "spawn" => {
-                        let (ctrl, cx) = fx.split(&mut host);
-                        ctrl.new_effect(&cx, n(1) as i16)
-                    }
-                    other => panic!("unknown request {other}"),
-                };
+            Req::Start(start) => {
+                let ret = start.run(&mut fx, &mut host);
                 let events: Vec<String> = fx.take_events().iter().filter_map(event).collect();
                 let gens: Vec<String> = std::mem::take(&mut fx.particles.started).iter().map(generator).collect();
                 println!(
@@ -1265,4 +1360,65 @@ fn main() {
             }
         }
     }
+}
+
+/// One frame: the effects' pass, then `ccSkill::Main` on every live spell,
+/// answered as every slot, draw, event and run.
+fn frame(fx: &mut Effects, host: &mut Probe) {
+    fx.step(host);
+    let keys: Vec<u32> = fx.spells.runs.iter().filter(|s| s.live).map(|s| s.key).collect();
+    for k in keys {
+        if skill_main(fx, host, k) != 0 {
+            fx.spell_remove(k);
+        }
+    }
+    let events = fx.take_events();
+    for e in &events {
+        if let Event::SkillRelease { ch } = e
+            && let Some(c) = host.chars.get_mut(ch)
+        {
+            c.skill = [0, 0];
+        }
+    }
+    let slots: Vec<String> =
+        fx.ctrl.effects.iter().enumerate().filter(|(_, e)| e.status != 0).map(|(i, e)| slot(fx, i, e)).collect();
+    let draws: Vec<String> = fx.draws().iter().map(|d| draw(fx, d)).collect();
+    let fogs: Vec<String> = fx.draws().iter().filter_map(|d| fog(fx, d)).collect();
+    let events: Vec<String> = events.iter().filter_map(event).collect();
+    let gens: Vec<String> = std::mem::take(&mut fx.particles.started).iter().map(generator).collect();
+    let mut skills: Vec<&Spell> = fx.spells.runs.iter().collect();
+    skills.sort_by_key(|s| s.key);
+    let skills: Vec<String> = skills.iter().map(|s| skill(fx, s)).collect();
+    let elements: Vec<String> = fx
+        .spells
+        .elements
+        .slots
+        .iter()
+        .enumerate()
+        .filter_map(|(i, e)| e.as_ref().map(|e| format!("[{i}, {}]", element(fx, e)[1..].trim_end_matches(']'))))
+        .collect();
+    let eff2: Vec<String> =
+        fx.spells.effect2.iter().enumerate().filter(|(_, e)| e.status != 0).map(|(i, e)| effect2(fx, i, e)).collect();
+    let mut ids: Vec<&CharRef> = host.chars.keys().collect();
+    ids.sort();
+    let chars: Vec<String> =
+        ids.iter().map(|c| format!("\"{}\": [{}, {}]", c, host.chars[c].skill[0], host.chars[c].skill[1])).collect();
+    println!(
+        concat!(
+            "{{\"slots\": [{}], \"draws\": [{}], \"fog\": [{}], \"events\": [{}], \"gens\": [{}], ",
+            "\"skills\": [{}], \"chars\": {{{}}}, \"elements\": [{}], \"eff2\": [{}], \"rand\": {}, ",
+            "\"genrand\": {}}}"
+        ),
+        slots.join(", "),
+        draws.join(", "),
+        fogs.join(", "),
+        events.join(", "),
+        gens.join(", "),
+        skills.join(", "),
+        chars.join(", "),
+        elements.join(", "),
+        eff2.join(", "),
+        host.rand.0,
+        host.draws
+    );
 }

@@ -10,6 +10,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use piney_battle::chara::Env;
 use piney_battle::chara::{Char, enemy_flag, spc_flag};
 use piney_battle::enemy::ai::{
     self, Ai, Begin, Enemy, EnemySkill, EntryParam, Genrand, IDENTITY, Out, SkillRef, SkillUse, World,
@@ -20,55 +21,106 @@ use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_data::save::SaveData;
 
-use crate::{Names, Toks, calls, list, read_char, read_env, read_skill, state};
+use piney_probe::{Arg, Command, Counted, Error, Radix, Words};
+
+use crate::{Acting, Gen, Ix, Names, Rec, Record, Toks, When, calls, list, read_env, state, v4};
 
 thread_local! {
     static SAVED: RefCell<HashMap<usize, EnemyTable>> = RefCell::new(HashMap::new());
     static SAVED_SKILLS: RefCell<HashMap<usize, SkillParam>> = RefCell::new(HashMap::new());
 }
 
-/// Answers a command this module knows; None for any other.
-pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<String> {
-    Some(match cmd {
-        "escene" => scene_request(tables, t),
-        "eskills" => {
-            let id = t.i32();
-            let anm = anm6(t);
+#[derive(Command)]
+pub(crate) enum Req {
+    /// A scene with each character's place and each foe's state, the
+    /// globals, then one operation by its acting foe.
+    Escene {
+        case: Rec<EScene>,
+        op: Acting<Op>,
+    },
+    Eskills {
+        id: i32,
+        anm: [bool; 6],
+    },
+    Einit {
+        ent: Ent,
+        anm: [bool; 6],
+        dust: i16,
+        cc: Gen,
+    },
+    Genrand {
+        cc: Gen,
+        n: usize,
+    },
+    Drainid(i32),
+    Race(i32),
+    Epatch(RowPatch),
+    /// A row patched where flagged, and skill rows (`SID SKILL`).
+    Eprep {
+        row: When<RowPatch>,
+        skills: Counted<(usize, Rec<SkillParam>)>,
+    },
+    /// The row put back where flagged, and the skill rows.
+    Eunprep {
+        has_row: bool,
+        id: usize,
+        sids: Counted<usize>,
+    },
+    Erestore(usize),
+}
+
+/// A foe's operation.
+#[derive(Command)]
+pub(crate) enum Op {
+    Think,
+    Interrupt,
+    Begin,
+    Routine,
+    Check,
+    Crisis,
+    Setact(i16),
+    Attack,
+    Skills,
+    Target(i32),
+    Target0,
+    Interval,
+    Start,
+    Affect,
+    Clearcond,
+    Skilltarget(i32),
+}
+
+pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
+    match req {
+        Req::Escene { case: Rec(case), op } => scene_request(tables, case, op),
+        Req::Eskills { id, anm } => {
             let mut e = Enemy { ene_id: id, ..Enemy::default() };
             ai::clear_skill_list(&mut e);
             ai::init_skill_list(tables, &mut e, anm);
             format!("{{\"num\":{},\"list\":{}}}", e.skill_num, skill_list_json(&e))
         }
-        "einit" => {
-            let ent = read_ent(t);
-            let anm = anm6(t);
-            let dust = t.i16();
-            let mut cc = genrand(t);
+        Req::Einit { ent: Ent(ent), anm, dust, cc: Gen(mut cc) } => {
             let (ch, e) = ai::init_enemy(tables, &ent, anm, dust, &IDENTITY, &mut cc);
             format!("{{\"char\":{},\"foe\":{},\"cc\":{}}}", char_json(&ch), enemy_json(&e, &ch), cc_json(&cc))
         }
-        "genrand" => {
-            let mut cc = genrand(t);
-            let n = t.int() as usize;
+        Req::Genrand { cc: Gen(mut cc), n } => {
             let v: Vec<u32> = (0..n).map(|_| cc.next_u32()).collect();
             format!("{{\"v\":{},\"cc\":{}}}", list(v), cc_json(&cc))
         }
-        "drainid" => ai::drain_id(tables, t.i32()).to_string(),
-        "race" => match ai::enemy_race(tables, t.i32()) {
+        Req::Drainid(id) => ai::drain_id(tables, id).to_string(),
+        Req::Race(id) => match ai::enemy_race(tables, id) {
             Some((r, k)) => format!("[{r},{k}]"),
             None => "null".into(),
         },
-        "epatch" => {
-            patch_row(tables, t);
+        Req::Epatch(p) => {
+            patch_row(tables, p);
             "0".into()
         }
-        "eprep" => {
-            if t.int() != 0 {
-                patch_row(tables, t);
+        Req::Eprep { row, skills } => {
+            if let When(Some(p)) = row {
+                patch_row(tables, p);
             }
-            for _ in 0..t.int() {
-                let sid = t.int() as usize;
-                let sk = read_skill(t);
+            for (sid, Rec(sk)) in skills.0 {
                 let row = &mut tables.skills[sid];
                 SAVED_SKILLS.with(|s| {
                     s.borrow_mut().entry(sid).or_insert_with(|| row.clone());
@@ -86,73 +138,68 @@ pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<Str
             }
             "0".into()
         }
-        "eunprep" => {
-            let has_row = t.int() != 0;
-            let id = t.int() as usize;
+        Req::Eunprep { has_row, id, sids } => {
             if has_row {
                 restore_row(tables, id);
             }
-            for _ in 0..t.int() {
-                let sid = t.int() as usize;
+            for sid in sids.0 {
                 if let Some(row) = SAVED_SKILLS.with(|s| s.borrow_mut().remove(&sid)) {
                     tables.skills[sid] = row;
                 }
             }
             "0".into()
         }
-        "erestore" => {
-            restore_row(tables, t.int() as usize);
+        Req::Erestore(id) => {
+            restore_row(tables, id);
             "0".into()
         }
-        _ => return None,
-    })
+    }
 }
 
-/// `ID THINK[10] MAG[2] (TYPE TRIGGER COST)x4 ESIZE TYPE GOLD MAXPP`.
-fn patch_row(tables: &mut Tables, t: &mut Toks) {
-    let id = t.int() as usize;
-    let row = &mut tables.enemies[id];
+/// `ID THINK[10] MAG[2] (TYPE TRIGGER COST)x4 ESIZE TYPE GOLD MAXPP`: the
+/// think block's ranges, attack delay, speeds and target type.
+#[derive(Arg, Clone, Copy)]
+pub(crate) struct RowPatch {
+    id: usize,
+    ranges: [u32; 6],
+    attack_delay: i32,
+    spd: [u32; 2],
+    target_type: i32,
+    mag: [i32; 2],
+    skills: [(i32, u32, i32); 4],
+    esize: u32,
+    ty: i32,
+    gold: i32,
+    max_pp: i16,
+}
+
+fn patch_row(tables: &mut Tables, p: RowPatch) {
+    let row = &mut tables.enemies[p.id];
     SAVED.with(|s| {
-        s.borrow_mut().entry(id).or_insert_with(|| row.clone());
+        s.borrow_mut().entry(p.id).or_insert_with(|| row.clone());
     });
     let th = &mut row.think;
-    th.area = t.u32();
-    th.territory = t.u32();
-    th.view_range = t.u32();
-    th.atk_range_a = t.u32();
-    th.atk_range_b = t.u32();
-    th.atk_range_c = t.u32();
-    th.attack_delay = t.i32();
-    th.max_spd = t.u32();
-    th.anm_spd = t.u32();
-    th.target_type = t.i32();
-    row.mag = [t.i32(), t.i32()];
-    for k in 0..4 {
+    [th.area, th.territory, th.view_range, th.atk_range_a, th.atk_range_b, th.atk_range_c] = p.ranges;
+    th.attack_delay = p.attack_delay;
+    [th.max_spd, th.anm_spd] = p.spd;
+    th.target_type = p.target_type;
+    row.mag = p.mag;
+    for (k, (ty, trigger_range, cost)) in p.skills.into_iter().enumerate() {
         let sk = if k < 2 { &mut row.atc[k] } else { &mut row.ski[k - 2] };
-        sk.ty = t.i32();
-        sk.trigger_range = t.u32();
-        sk.cost = t.i32();
+        sk.ty = ty;
+        sk.trigger_range = trigger_range;
+        sk.cost = cost;
     }
-    row.esize = t.u32() as i32;
-    row.param.base.ty = t.i32();
-    row.param.base.gold = t.i32();
-    row.param.max_pp = t.i16();
+    row.esize = p.esize as i32;
+    row.param.base.ty = p.ty;
+    row.param.base.gold = p.gold;
+    row.param.max_pp = p.max_pp;
 }
 
 fn restore_row(tables: &mut Tables, id: usize) {
     if let Some(row) = SAVED.with(|s| s.borrow_mut().remove(&id)) {
         tables.enemies[id] = row;
     }
-}
-
-fn anm6(t: &mut Toks) -> [bool; 6] {
-    std::array::from_fn(|_| t.int() != 0)
-}
-
-fn genrand(t: &mut Toks) -> Genrand {
-    let mut g = Genrand::seeded(t.u32());
-    g.mti = t.i32();
-    g
 }
 
 /// `mti` and an FNV-1a hash of the 624 words.
@@ -165,10 +212,6 @@ fn cc_json(g: &Genrand) -> String {
         }
     }
     format!("[{},{}]", g.mti, h)
-}
-
-fn v4(t: &mut Toks) -> [u32; 4] {
-    std::array::from_fn(|_| t.u32())
 }
 
 fn idx(v: i64) -> Option<usize> {
@@ -195,22 +238,32 @@ fn code(r: Option<SkillRef>) -> i32 {
     }
 }
 
-fn read_ent(t: &mut Toks) -> EntryParam {
-    EntryParam {
-        pos: v4(t),
-        dirc: v4(t),
-        ty: t.i32(),
-        id: t.i32(),
-        area: t.i32(),
-        area_num: t.i32(),
-        floor: t.i32(),
-        block: t.i32(),
-        x: t.i32(),
-        y: t.i32(),
-        ent_root: t.i32(),
-        land: t.i32(),
-        param: std::array::from_fn(|_| t.i32()),
+/// An entry: `pos[4] dirc[4] type id area areaNum floor block x y entRoot
+/// land param[..]`.
+pub(crate) struct Ent(pub(crate) EntryParam);
+
+impl Arg for Ent {
+    fn take(w: &mut Words<'_>, _: Radix) -> Result<Ent, Error> {
+        read_ent(&mut Toks(w)).map(Ent)
     }
+}
+
+pub(crate) fn read_ent(t: &mut Toks) -> Result<EntryParam, Error> {
+    Ok(EntryParam {
+        pos: v4(t)?,
+        dirc: v4(t)?,
+        ty: t.arg::<i32>()?,
+        id: t.arg::<i32>()?,
+        area: t.arg::<i32>()?,
+        area_num: t.arg::<i32>()?,
+        floor: t.arg::<i32>()?,
+        block: t.arg::<i32>()?,
+        x: t.arg::<i32>()?,
+        y: t.arg::<i32>()?,
+        ent_root: t.arg::<i32>()?,
+        land: t.arg::<i32>()?,
+        param: t.arg()?,
+    })
 }
 
 fn ent_json(e: &EntryParam) -> String {
@@ -226,10 +279,10 @@ fn ent_json(e: &EntryParam) -> String {
 /// percentage skiParam skiTarget)x6`). Pointers are scene indices (-1 none),
 /// skill pointers codes (-1 none, 1000 + slot for the row's own, else the
 /// `skillTbl` id).
-pub(crate) fn read_enemy(t: &mut Toks) -> (Enemy, OnChar) {
-    let mut e = Enemy { dirc: v4(t), ..Enemy::default() };
-    let mut on = OnChar { ty: t.i16(), p0: t.i16(), ..OnChar::default() };
-    let f = t.int();
+pub(crate) fn read_enemy(t: &mut Toks) -> Result<(Enemy, OnChar), Error> {
+    let mut e = Enemy { dirc: v4(t)?, ..Enemy::default() };
+    let mut on = OnChar { ty: t.arg::<i16>()?, p0: t.arg::<i16>()?, ..OnChar::default() };
+    let f = t.arg::<i64>()?;
     e.obj_flag = f & 1 != 0;
     e.init_flag = f & 2 != 0;
     e.freeze_flag = f & 4 != 0;
@@ -238,13 +291,13 @@ pub(crate) fn read_enemy(t: &mut Toks) -> (Enemy, OnChar) {
     e.dest_flag = f & 0x20 != 0;
     e.cmnd_flag = f & 0x40 != 0;
     e.ccs2_flag = f & 0x80 != 0;
-    e.fade_flag = t.i16();
-    e.fade_cnt = t.i16();
-    e.ent = read_ent(t);
-    e.ene_id = t.i32();
-    e.race = t.i32();
-    e.race_id = t.i32();
-    let f = t.int();
+    e.fade_flag = t.arg::<i16>()?;
+    e.fade_cnt = t.arg::<i16>()?;
+    e.ent = read_ent(t)?;
+    e.ene_id = t.arg::<i32>()?;
+    e.race = t.arg::<i32>()?;
+    e.race_id = t.arg::<i32>()?;
+    let f = t.arg::<i64>()?;
     e.target_flag = f & 1 != 0;
     e.action_flag = f & 2 != 0;
     on.drain = f & 4 != 0;
@@ -253,56 +306,56 @@ pub(crate) fn read_enemy(t: &mut Toks) -> (Enemy, OnChar) {
     e.virus_flag = f & 0x40 != 0;
     e.opt_flag0 = f & 0x80 != 0;
     e.opt_flag1 = f & 0x100 != 0;
-    e.ene_type = t.i16();
-    e.ene_rand = t.i16();
-    e.ene_smoke = t.i16();
-    e.ene_part = t.i16();
-    e.act_num = t.i16();
-    e.act_cnt = t.i16();
-    e.atk_num = t.i16();
-    e.atk_cnt = t.i16();
-    e.atk_dellay = t.i16();
-    e.drain_cnt = t.i16();
-    e.damage_cnt = t.i16();
-    e.target = idx(t.int());
-    e.target_dirc = t.u32();
-    e.target_dist = t.u32();
-    e.crisis_rate = t.u32();
-    e.base_dirc = t.u32();
-    e.base_dist = t.u32();
-    e.bpos = v4(t);
-    e.mdirc = v4(t);
-    e.max_spd = t.u32();
-    e.rad_cnt = t.u32();
-    e.hit_cnt = t.i32();
-    e.hit_spd = t.u32();
-    e.speed = t.u32();
-    e.yoffs = t.u32();
-    e.zoffs = t.u32();
-    e.anm_num = t.i16();
-    e.anm_num_old = t.i16();
-    e.frame_num = t.int() as u16;
-    e.anm_flag = t.i16();
-    e.life_rate = t.u32();
-    e.skill_id = t.i32();
-    e.skill_param = skill_ref(t.i32());
-    e.skill_target = idx(t.int());
-    e.skill_num = t.i32();
+    e.ene_type = t.arg::<i16>()?;
+    e.ene_rand = t.arg::<i16>()?;
+    e.ene_smoke = t.arg::<i16>()?;
+    e.ene_part = t.arg::<i16>()?;
+    e.act_num = t.arg::<i16>()?;
+    e.act_cnt = t.arg::<i16>()?;
+    e.atk_num = t.arg::<i16>()?;
+    e.atk_cnt = t.arg::<i16>()?;
+    e.atk_dellay = t.arg::<i16>()?;
+    e.drain_cnt = t.arg::<i16>()?;
+    e.damage_cnt = t.arg::<i16>()?;
+    e.target = idx(t.arg::<i64>()?);
+    e.target_dirc = t.arg::<u32>()?;
+    e.target_dist = t.arg::<u32>()?;
+    e.crisis_rate = t.arg::<u32>()?;
+    e.base_dirc = t.arg::<u32>()?;
+    e.base_dist = t.arg::<u32>()?;
+    e.bpos = v4(t)?;
+    e.mdirc = v4(t)?;
+    e.max_spd = t.arg::<u32>()?;
+    e.rad_cnt = t.arg::<u32>()?;
+    e.hit_cnt = t.arg::<i32>()?;
+    e.hit_spd = t.arg::<u32>()?;
+    e.speed = t.arg::<u32>()?;
+    e.yoffs = t.arg::<u32>()?;
+    e.zoffs = t.arg::<u32>()?;
+    e.anm_num = t.arg::<i16>()?;
+    e.anm_num_old = t.arg::<i16>()?;
+    e.frame_num = t.arg::<u16>()?;
+    e.anm_flag = t.arg::<i16>()?;
+    e.life_rate = t.arg::<u32>()?;
+    e.skill_id = t.arg::<i32>()?;
+    e.skill_param = skill_ref(t.arg::<i32>()?);
+    e.skill_target = idx(t.arg::<i64>()?);
+    e.skill_num = t.arg::<i32>()?;
     for s in e.skill_list.iter_mut() {
-        let f = t.int();
+        let f = t.arg::<i64>()?;
         *s = EnemySkill {
             atk_flag: f & 1 != 0,
             int_flag: f & 2 != 0,
             range_flag: f & 4 != 0,
             cost_flag: f & 8 != 0,
-            atk_id: t.int() as i8,
-            ski_id: t.i16(),
-            percentage: t.u32(),
-            ski_param: skill_ref(t.i32()),
-            ski_target: idx(t.int()),
+            atk_id: t.arg::<i8>()?,
+            ski_id: t.arg::<i16>()?,
+            percentage: t.arg::<u32>()?,
+            ski_param: skill_ref(t.arg::<i32>()?),
+            ski_target: idx(t.arg::<i64>()?),
         };
     }
-    (e, on)
+    Ok((e, on))
 }
 
 /// The words of `ccEnemy` the port keeps on the enemy's character only:
@@ -332,17 +385,19 @@ impl OnChar {
 }
 
 /// `n` foes (each flagged present first) onto `chars`, read already.
-pub(crate) fn read_foes(t: &mut Toks, chars: &mut [Char]) -> Vec<Option<Enemy>> {
-    chars
-        .iter_mut()
-        .map(|c| {
-            (t.int() != 0).then(|| {
-                let (e, on) = read_enemy(t);
-                on.put(c);
-                e
-            })
-        })
-        .collect()
+pub(crate) fn read_foes(t: &mut Toks, chars: &mut [Char]) -> Result<Vec<Option<Enemy>>, Error> {
+    let mut foes = Vec::with_capacity(chars.len());
+    for c in chars {
+        let foe = if t.arg::<bool>()? {
+            let (e, on) = read_enemy(t)?;
+            on.put(c);
+            Some(e)
+        } else {
+            None
+        };
+        foes.push(foe);
+    }
+    Ok(foes)
 }
 
 fn skill_list_json(e: &Enemy) -> String {
@@ -445,33 +500,64 @@ fn out_json(o: &Out, me: usize, names: &Names) -> Option<String> {
     })
 }
 
-fn scene_request(tables: &Tables, t: &mut Toks) -> String {
-    let n = t.int() as usize;
-    let mut s = Scene::default();
-    for _ in 0..n {
-        let c = read_char(t);
-        s.chars.push(c);
+/// `escene`'s scene: every character's place after it, each foe's state,
+/// then `PUPPETSHOW RIDE ACTIVE PLAYER RAND GENRAND ENV KILLCOUNT SERVER
+/// AREA[3]`.
+pub(crate) struct EScene {
+    pub(crate) s: Scene,
+    pub(crate) foes: Vec<Option<Enemy>>,
+    pub(crate) puppet_show: bool,
+    pub(crate) ride: bool,
+    pub(crate) active_enemies: i32,
+    pub(crate) player: Option<usize>,
+    pub(crate) rand: Rand,
+    pub(crate) cc: Genrand,
+    pub(crate) env: Env,
+    pub(crate) kill_count: u8,
+    pub(crate) server: i32,
+    pub(crate) area: [i32; 3],
+}
+
+impl Record for EScene {
+    fn read(t: &mut Toks) -> Result<EScene, Error> {
+        let mut s = Scene::read(t)?;
+        for c in s.chars.iter_mut() {
+            c.pos = t.arg()?;
+        }
+        let foes = read_foes(t, &mut s.chars)?;
+        Ok(EScene {
+            s,
+            foes,
+            puppet_show: t.arg()?,
+            ride: t.arg()?,
+            active_enemies: t.arg()?,
+            player: t.arg::<Ix>()?.0,
+            rand: Rand(t.arg()?),
+            cc: t.arg::<Gen>()?.0,
+            env: read_env(t)?,
+            kill_count: t.arg()?,
+            server: t.arg()?,
+            area: t.arg()?,
+        })
     }
-    let k = t.int();
-    s.pc_list = (0..k).map(|_| t.int() as usize).collect();
-    let k = t.int();
-    s.ene_list = (0..k).map(|_| t.int() as usize).collect();
-    for c in s.chars.iter_mut() {
-        c.pos = v4(t);
-    }
-    let mut foes = read_foes(t, &mut s.chars);
-    let puppet_show = t.int() != 0;
-    let ride = t.int() != 0;
-    let active_enemies = t.i32();
-    let player = idx(t.int());
-    let mut rand = Rand(t.int() as u64);
-    let mut cc = genrand(t);
-    let env = read_env(t);
-    let kill_count = t.int() as u8;
-    let server = t.i32();
-    let area: [i32; 3] = std::array::from_fn(|_| t.i32());
-    let op = t.word().to_string();
-    let me = t.int() as usize;
+}
+
+fn scene_request(tables: &Tables, case: EScene, Acting { me, op }: Acting<Op>) -> String {
+    let EScene {
+        mut s,
+        mut foes,
+        puppet_show,
+        ride,
+        active_enemies,
+        player,
+        mut rand,
+        mut cc,
+        env,
+        kill_count,
+        server,
+        area,
+    } = case;
+    let n = s.chars.len();
     for (c, f) in s.chars.iter_mut().zip(&foes) {
         // A foe's entRoot and ccChar word +0x140 are one.
         if let Some(f) = f {
@@ -484,16 +570,16 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
     let world = World { puppet_show, ride, active_enemies, player, frame: &IDENTITY };
     let mut ai = Ai { t: tables, scene: &mut s, foes: &mut foes, world, rand: &mut rand, cc: &mut cc, out: Vec::new() };
     let mut extra: Vec<String> = Vec::new();
-    let ret: i64 = match op.as_str() {
-        "think" => {
+    let ret: i64 = match op {
+        Op::Think => {
             ai.default_think(me);
             0
         }
-        "interrupt" => {
+        Op::Interrupt => {
             ai.interrupt_think(me);
             0
         }
-        "begin" => match ai.begin_frame(me, &env) {
+        Op::Begin => match ai.begin_frame(me, &env) {
             Begin::Continue => {
                 // The rest of main: think() (empty on ccEnemy), then the
                 // stubbed interruptThink, action() (empty), hold cleared,
@@ -510,35 +596,31 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
             Begin::Removed | Begin::Drained => 1,
             Begin::Frozen { ret } => i64::from(ret),
         },
-        "routine" => {
+        Op::Routine => {
             ai.routine_enemy(me, &env);
             0
         }
-        "check" => {
+        Op::Check => {
             ai.check_enemy(me);
             0
         }
-        "crisis" => {
+        Op::Crisis => {
             ai.check_crisis_rate(me);
             0
         }
-        "setact" => {
-            let a = t.i16();
+        Op::Setact(a) => {
             ai.set_act(me, a);
             0
         }
-        "attack" => i64::from(ai.select_attack(me)),
-        "skills" => i64::from(ai.check_skill_list(me)),
-        "target" => {
-            let lt = t.i32();
-            i64::from(ai.select_target_by(me, lt))
-        }
-        "target0" => i64::from(ai.select_target(me)),
-        "interval" => {
+        Op::Attack => i64::from(ai.select_attack(me)),
+        Op::Skills => i64::from(ai.check_skill_list(me)),
+        Op::Target(lt) => i64::from(ai.select_target_by(me, lt)),
+        Op::Target0 => i64::from(ai.select_target(me)),
+        Op::Interval => {
             ai.set_interval(me);
             0
         }
-        "start" => {
+        Op::Start => {
             if let SkillUse::Request { target, sid } = ai.start_skill(me) {
                 extra.push(format!(
                     "[\"request\",\"c{}\",{},{},0]",
@@ -549,22 +631,20 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
             }
             0
         }
-        "affect" => {
+        Op::Affect => {
             if let Some((tg, r)) = ai.affect_skill(me) {
                 extra.push(format!("[\"ccSkillDamage\",\"c{me}\",\"c{tg}\",{},0]", code(Some(r))));
             }
             0
         }
-        "clearcond" => {
+        Op::Clearcond => {
             ai.clear_condition_enemy(me);
             0
         }
-        "skilltarget" => {
-            let sid = t.i32();
+        Op::Skilltarget(sid) => {
             let sk = tables.skills[sid as usize].clone();
             ix(ai.select_skill_target(me, sid, &sk))
         }
-        _ => return format!("{{\"error\":\"unknown enemy op {op}\"}}"),
     };
     let me_name = format!("c{me}");
     let names = Names { me: &me_name, target: "c?", chars: (0..n).map(|i| format!("c{i}")).collect(), ai: false };

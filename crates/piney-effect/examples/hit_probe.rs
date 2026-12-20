@@ -18,10 +18,106 @@ use piney_effect::flyfont::damupr::DamUprStr;
 use piney_effect::flyfont::{FlyFonts, Font};
 use piney_effect::particle::{Generator, Obj as PObj, Particle};
 use piney_effect::{CharRef, Effects, Event, F, Host, IntRef, ONE, V4, VecRef};
+use piney_probe::Command;
 use piney_world::Rand;
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
+mod args;
+use args::V3;
+
+/// The harness's requests, numbers in hex; all ones is none.
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    Reset {
+        town: bool,
+        seed: u32,
+    },
+    /// The stream demo's systems in place of the field's: ccEffectCtrl(1)
+    /// and ccParticleCtrl(1).
+    Strreset {
+        seed: u32,
+    },
+    Strhit {
+        pos: V3,
+        rot: [u32; 3],
+        layer: u32,
+    },
+    Strtransfer {
+        pos: V3,
+        height: u32,
+        layer: u32,
+    },
+    Player(V3),
+    Camera {
+        eye: V3,
+        pos: V3,
+        view: V3,
+    },
+    Screen([[u32; 4]; 4]),
+    Camid {
+        id: i32,
+        kind: i32,
+    },
+    Char {
+        handle: u32,
+        pos: V3,
+        height: u32,
+        width: u32,
+        dirc: [u32; 3],
+        kind: i32,
+        slot: i32,
+        icons: i32,
+        size: i32,
+        alive: bool,
+        attribute: Option<i32>,
+    },
+    Hit {
+        ch: u32,
+        attacker: u32,
+    },
+    Protect {
+        ch: u32,
+        broken: i32,
+        kind: i32,
+    },
+    Critical(u32),
+    Crit(u32),
+    Dying(u32),
+    Nodamage(u32),
+    Guard {
+        ch: u32,
+        attacker: u32,
+    },
+    Flynum {
+        color: i32,
+        num: i32,
+        pos: V3,
+        sx: u32,
+        sy: u32,
+        ofs_x: i32,
+    },
+    Flynew {
+        kind: i32,
+        value: i32,
+        ch: u32,
+    },
+    Flyexp {
+        kind: i32,
+        value: i32,
+        ch: u32,
+    },
+    Flylevel {
+        kind: i32,
+        ch: u32,
+    },
+    Flymiss {
+        ch: u32,
+    },
+    Frame,
+    Fly {
+        pause: bool,
+        game_over: bool,
+    },
 }
 
 fn list(v: &[u32]) -> String {
@@ -521,17 +617,14 @@ fn main() {
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        if w.is_empty() {
+        if line.trim().is_empty() {
             continue;
         }
-        let n = |i: usize| hex(w[i]);
-        let v3 = |i: usize| [hex(w[i]), hex(w[i + 1]), hex(w[i + 2]), ONE];
         let opt = |x: u32| (x != 0xffff_ffff).then_some(x);
-        match w[0] {
-            "reset" => {
+        match Req::parse(&line).expect("a request") {
+            Req::Reset { town, seed } => {
                 fx.ctrl = piney_effect::effect::EffectCtrl::new();
-                fx.ctrl.town = n(1) != 0;
+                fx.ctrl.town = town;
                 fx.particles = Default::default();
                 fx.particles.install_statics(&fx.assets);
                 fx.hits.flip.clear();
@@ -540,90 +633,86 @@ fn main() {
                 fx.dam = Default::default();
                 fx.font = Font::fly();
                 fx.take_events();
-                host = Probe::new(u64::from(n(2)));
+                host = Probe::new(u64::from(seed));
                 println!("{{}}");
             }
-            "strreset" => {
-                // The stream demo's systems in place of the field's:
-                // ccEffectCtrl(1) and ccParticleCtrl(1).
+            Req::Strreset { seed } => {
                 fx.ctrl = piney_effect::effect::EffectCtrl::stream();
                 fx.particles = piney_effect::particle::Particles::stream();
                 fx.particles.install_statics(&fx.assets);
                 fx.take_events();
-                host = Probe::new(u64::from(n(1)));
+                host = Probe::new(u64::from(seed));
                 println!("{{}}");
             }
-            "strhit" => {
+            Req::Strhit { pos, rot: [x, y, z], layer } => {
                 let (ctrl, mut cx) = fx.split(&mut host);
-                let rot = [n(4), n(5), n(6), 0];
-                piney_effect::strfx::eff_hit_mark_str(ctrl, &mut cx, v3(1), rot, opt(n(7)).map(|l| l as i16));
+                piney_effect::strfx::eff_hit_mark_str(ctrl, &mut cx, pos.0, [x, y, z, 0], opt(layer).map(|l| l as i16));
                 println!("{{{}}}", extras(&mut fx));
             }
-            "strtransfer" => {
+            Req::Strtransfer { pos, height, layer } => {
                 let (ctrl, mut cx) = fx.split(&mut host);
-                piney_effect::strfx::eff_transfer_str(ctrl, &mut cx, v3(1), n(4), opt(n(5)).map(|l| l as i16));
+                piney_effect::strfx::eff_transfer_str(ctrl, &mut cx, pos.0, height, opt(layer).map(|l| l as i16));
                 println!("{{{}}}", extras(&mut fx));
             }
-            "player" => {
-                host.player = v3(1);
+            Req::Player(V3(p)) => {
+                host.player = p;
                 println!("{{}}");
             }
-            "camera" => {
-                host.camera.eye = v3(1);
-                host.camera.cam_pos = v3(4);
-                host.camera.cam_view = v3(7);
+            Req::Camera { eye, pos, view } => {
+                host.camera.eye = eye.0;
+                host.camera.cam_pos = pos.0;
+                host.camera.cam_view = view.0;
                 println!("{{}}");
             }
-            "screen" => {
-                for k in 0..16 {
-                    host.camera.world_screen[k / 4][k % 4] = n(1 + k);
-                }
+            Req::Screen(m) => {
+                host.camera.world_screen = m;
                 println!("{{}}");
             }
-            "camid" => {
-                host.cam_id = piney_battle::camera::CamId::from_raw(n(1) as i32).expect("camID 0-3");
-                host.cam_type = n(2) as i32;
+            Req::Camid { id, kind } => {
+                host.cam_id = piney_battle::camera::CamId::from_raw(id).expect("camID 0-3");
+                host.cam_type = kind;
                 println!("{{}}");
             }
-            "char" => {
+            Req::Char { handle, pos, height, width, dirc: [x, y, z], kind, slot, icons, size, alive, attribute } => {
                 let c = Char {
-                    pos: v3(2),
-                    height: n(5),
-                    width: n(6),
-                    dirc: [n(7), n(8), n(9), 0],
-                    kind: n(10) as i32,
-                    slot: n(11) as i32,
-                    icons: n(12) as i32,
-                    size: n(13) as i32,
-                    alive: n(14) != 0,
-                    attribute: w.get(15).map_or(-1, |s| hex(s) as i32),
+                    pos: pos.0,
+                    height,
+                    width,
+                    dirc: [x, y, z, 0],
+                    kind,
+                    slot,
+                    icons,
+                    size,
+                    alive,
+                    attribute: attribute.unwrap_or(-1),
                 };
-                host.chars.insert(n(1), c);
+                host.chars.insert(handle, c);
                 println!("{{}}");
             }
-            "hit" => {
-                fx.hit_mark(&mut host, n(1), n(2));
+            Req::Hit { ch, attacker } => {
+                fx.hit_mark(&mut host, ch, attacker);
                 println!("{{{}}}", extras(&mut fx));
             }
-            "protect" => {
-                let i = fx.protect(&mut host, n(1), n(2) as i32, n(3) as i32);
+            Req::Protect { ch, broken, kind } => {
+                let i = fx.protect(&mut host, ch, broken, kind);
                 println!("{{\"slot\": {}, {}}}", i.map_or(-1, |i| i as i64), extras(&mut fx));
             }
-            "critical" | "crit" | "dying" | "nodamage" => {
-                let i = match w[0] {
-                    "critical" => fx.attribute_critical(&mut host, n(1)),
-                    "crit" => fx.critical(&mut host, n(1)),
-                    "dying" => fx.dying(&mut host, n(1)),
-                    _ => fx.no_damage(&mut host, n(1)),
+            r @ (Req::Critical(_) | Req::Crit(_) | Req::Dying(_) | Req::Nodamage(_)) => {
+                let i = match r {
+                    Req::Critical(c) => fx.attribute_critical(&mut host, c),
+                    Req::Crit(c) => fx.critical(&mut host, c),
+                    Req::Dying(c) => fx.dying(&mut host, c),
+                    Req::Nodamage(c) => fx.no_damage(&mut host, c),
+                    _ => unreachable!("one of the four"),
                 };
                 println!("{{\"slot\": {}, {}}}", i.map_or(-1, |i| i as i64), extras(&mut fx));
             }
-            "guard" => {
-                let i = fx.attribute_guard(&mut host, n(1), n(2));
+            Req::Guard { ch, attacker } => {
+                let i = fx.attribute_guard(&mut host, ch, attacker);
                 println!("{{\"slot\": {}, {}}}", i.map_or(-1, |i| i as i64), extras(&mut fx));
             }
-            "flynum" => {
-                let i = fx.fly_font_num(n(1) as i32, n(2) as i32, v3(3), n(6), n(7), n(8) as i32);
+            Req::Flynum { color, num, pos, sx, sy, ofs_x } => {
+                let i = fx.fly_font_num(color, num, pos.0, sx, sy, ofs_x);
                 println!(
                     "{{\"slot\": {}, \"fly\": {}, {}}}",
                     i.map_or(-1, |i| i as i64),
@@ -631,16 +720,17 @@ fn main() {
                     extras(&mut fx)
                 );
             }
-            "flynew" | "flyexp" | "flylevel" | "flymiss" => {
-                let i = match w[0] {
-                    "flynew" => fx.fly_font(opt(n(3)), n(1) as i32, n(2) as i32),
-                    "flyexp" => fx.fly_font_exp(opt(n(3)), n(1) as i32, n(2) as i32),
-                    "flylevel" => fx.fly_font_level_down(opt(n(2)), n(1) as i32),
-                    _ => fx.fly_font_miss(opt(n(1))),
+            r @ (Req::Flynew { .. } | Req::Flyexp { .. } | Req::Flylevel { .. } | Req::Flymiss { .. }) => {
+                let i = match r {
+                    Req::Flynew { kind, value, ch } => fx.fly_font(opt(ch), kind, value),
+                    Req::Flyexp { kind, value, ch } => fx.fly_font_exp(opt(ch), kind, value),
+                    Req::Flylevel { kind, ch } => fx.fly_font_level_down(opt(ch), kind),
+                    Req::Flymiss { ch } => fx.fly_font_miss(opt(ch)),
+                    _ => unreachable!("one of the four"),
                 };
                 println!("{{\"node\": {}, \"dam\": {}, {}}}", i, dam(&fx.dam), extras(&mut fx));
             }
-            "frame" => {
+            Req::Frame => {
                 fx.step(&mut host);
                 fx.step_particles(&mut host);
                 let slots: Vec<String> = fx
@@ -663,8 +753,8 @@ fn main() {
                     host.rand.0
                 );
             }
-            "fly" => {
-                fx.fly_fonts(&host, n(1) != 0, n(2) != 0);
+            Req::Fly { pause, game_over } => {
+                fx.fly_fonts(&host, pause, game_over);
                 let quads: Vec<String> = fx
                     .font
                     .take()
@@ -694,7 +784,6 @@ fn main() {
                     x
                 );
             }
-            other => panic!("unknown request {other}"),
         }
     }
 }

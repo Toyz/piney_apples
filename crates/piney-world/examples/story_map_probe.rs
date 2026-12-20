@@ -30,10 +30,35 @@ use piney_world::systems::{Drawn, Kind, Piece, Request};
 
 #[path = "common/kite_run.rs"]
 mod kite_run;
-use kite_run::{KiteRun, Start};
+#[path = "common/pad.rs"]
+mod pad;
+use kite_run::{Begin, KiteRun};
+use pad::Pad;
+use piney_probe::Command;
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    New,
+    Block(i32),
+    Enter(i32),
+    /// `arena AREA SEED`.
+    Arena(i32, u32),
+    /// The player's x y z.
+    Arenadraw([u32; 3]),
+    Arenaswitch,
+    Revroot,
+    Charpos,
+    Draw {
+        eye: V4,
+        player: [u32; 3],
+        puppet: bool,
+        view: V4,
+        rot: V4,
+    },
+    Land([u32; 3]),
+    Start(Begin),
+    Pad(Pad),
 }
 
 fn list<T: std::fmt::Display>(v: impl IntoIterator<Item = T>) -> String {
@@ -202,11 +227,8 @@ fn main() {
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let n = |i: usize| hex(w[i]);
-        let v4 = |i: usize| -> V4 { [n(i), n(i + 1), n(i + 2), n(i + 3)] };
-        match w.first().copied() {
-            Some("new") => {
+        match Req::parse(&line).unwrap_or_else(|e| panic!("bad request {line}: {e}")) {
+            Req::New => {
                 let (a, rng) = make(&archive, volume, holy_ground::AREA, 0);
                 area_rng = rng;
                 area_kept = piney_desktop::SaveState::fresh();
@@ -214,28 +236,28 @@ fn main() {
                 println!("{}", state(&a));
                 area = Some(a);
             }
-            Some("block") => {
+            Req::Block(b) => {
                 let a = area.as_mut().unwrap();
-                a.change_block(n(1) as i32, 1, &mut area_rng).unwrap();
+                a.change_block(b, 1, &mut area_rng).unwrap();
                 println!("{}", state(a));
             }
-            Some("enter") => {
+            Req::Enter(door) => {
                 let a = area.as_mut().unwrap();
-                let Enter::Block(to) = a.enter(n(1) as i32, 1, &mut area_rng).unwrap() else { panic!("no door") };
+                let Enter::Block(to) = a.enter(door, 1, &mut area_rng).unwrap() else { panic!("no door") };
                 println!("{{\"to\": {to}, \"state\": {}}}", state(a));
             }
-            Some("arena") => {
-                let (a, rng) = make(&archive, volume, n(1) as i32, n(2));
+            Req::Arena(ar, seed) => {
+                let (a, rng) = make(&archive, volume, ar, seed);
                 arena_rng = rng;
                 arena_kept = piney_desktop::SaveState::fresh();
                 assert_eq!(a.systems().get::<Fireflies2>().unwrap().fireflies.len(), FIREFLIES);
                 println!("{}", arena_state(&a));
                 arena = Some(a);
             }
-            Some("arenadraw") => {
+            Req::Arenadraw([x, y, z]) => {
                 let a = arena.as_mut().unwrap();
                 let cams = CamList::default();
-                let v = MapView { player: [n(1), n(2), n(3), ee::ONE], ..MapView::new(&cams, &NO_SCREEN) };
+                let v = MapView { player: [x, y, z, ee::ONE], ..MapView::new(&cams, &NO_SCREEN) };
                 a.step(&v, true, None, &mut Carried::with_rng(&mut arena_rng, &mut arena_kept));
                 let mut last = false;
                 let mut out = Vec::new();
@@ -263,25 +285,24 @@ fn main() {
                 let v = ee::vftoi12(a.systems().get::<Scrolls>().unwrap().before[0]);
                 println!("{{\"pieces\": {}, \"bob\": {bob}, \"v\": {v}, \"seed\": {}}}", list(out), arena_rng.seed);
             }
-            Some("arenaswitch") => {
+            Req::Arenaswitch => {
                 arena.as_mut().unwrap().signal(piney_world::systems::Signal::SwitchLayer, &mut arena_rng);
                 println!("{{}}");
             }
-            Some("revroot") => {
+            Req::Revroot => {
                 println!("{}", mat(&piney_data::vu0::pos_rot_zyx(holy_ground::REV_POS, holy_ground::REV_ROT)))
             }
-            Some("charpos") => {
+            Req::Charpos => {
                 let a = area.as_ref().unwrap();
                 let (p, dirc, m) = a.start_positions();
                 let members = list(m.iter().map(|v| list([v[0], v[1], v[2], dirc])));
                 println!("[{}, {}, {}, {dirc}, {members}]", p[0], p[1], p[2]);
             }
-            Some("draw") => {
+            Req::Draw { eye, player: [x, y, z], puppet, view, rot } => {
                 let a = area.as_mut().unwrap();
-                let eye = v4(1);
-                let player = [n(5), n(6), n(7), ee::ONE];
-                let cams = CamList::new(volume, Cam { pos: eye, view: v4(9), rot: v4(13), ..Cam::default() });
-                let v = MapView { player, puppet_show: n(8) != 0, ..MapView::new(&cams, &NO_SCREEN) };
+                let player = [x, y, z, ee::ONE];
+                let cams = CamList::new(volume, Cam { pos: eye, view, rot, ..Cam::default() });
+                let v = MapView { player, puppet_show: puppet, ..MapView::new(&cams, &NO_SCREEN) };
                 a.step(&v, true, None, &mut Carried::with_rng(&mut area_rng, &mut area_kept));
                 let sky = a.systems().get::<Sky>();
                 let objects = a.systems().get::<StaticObjects>();
@@ -310,9 +331,9 @@ fn main() {
                 }));
                 println!("{{\"pieces\": {out}, \"tex\": {}}}", tex(a));
             }
-            Some("land") => {
+            Req::Land([x, y, z]) => {
                 let a = area.as_mut().unwrap();
-                let z = a.core.hits.land([n(1), n(2), n(3), ee::ONE], hit::LAND_MASK);
+                let z = a.core.hits.land([x, y, z, ee::ONE], hit::LAND_MASK);
                 let h = &a.core.hits;
                 println!(
                     "{{\"z\": {z}, \"num\": {}, \"att\": {}, \"cp\": {}, \"attribute\": {}}}",
@@ -322,28 +343,20 @@ fn main() {
                     h.attribute()
                 );
             }
-            Some("start") => {
+            Req::Start(begin) => {
                 let a = area.as_mut().unwrap();
-                let pos = [n(1), n(2), n(3), ee::ONE];
+                // A story map's Kite (game.area 1: GO(1)), arriving.
+                let start = begin.start(1);
+                let pos = start.pos;
                 a.core.hits.center = [pos[0], pos[1]];
                 a.core.hits.chars.clear();
-                // A story map's Kite (game.area 1: GO(1)), arriving.
-                let start = Start {
-                    pos,
-                    dirc_z: n(4),
-                    scheme: n(5) as i32,
-                    mode: n(6) as i8,
-                    seed: n(7),
-                    area: 1,
-                    arriving: true,
-                };
                 run = Some(KiteRun::new(&data, &body, &mut a.core.hits, &start));
                 println!("{{}}");
             }
-            Some("pad") => {
+            Req::Pad(Pad(pad)) => {
                 let a = area.as_mut().unwrap();
                 let r = run.as_mut().unwrap();
-                r.frame(kite_run::pad_at(&w, 1), &mut a.core.hits);
+                r.frame(pad, &mut a.core.hits);
                 let extra = [
                     ("enter", kite_run::b(r.enter)),
                     ("center", list(a.core.hits.center)),
@@ -351,7 +364,6 @@ fn main() {
                 ];
                 println!("{}", r.json(&extra));
             }
-            _ => println!("{{\"error\": \"{line}\"}}"),
         }
     }
 }

@@ -12,5 +12,8 @@ piney-data.workspace = true
 piney-events.workspace = true
 piney-input.workspace = true
 
+[dev-dependencies]
+piney-probe = { path = "../piney-probe" }
+
 [lints]
 workspace = true

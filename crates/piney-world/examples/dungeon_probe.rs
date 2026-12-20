@@ -11,6 +11,8 @@
 use std::io::BufRead;
 use std::sync::Arc;
 
+use piney_probe::{Arg, Command, Error, Radix, Words};
+
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_world::area::Exit;
@@ -30,7 +32,13 @@ use piney_world::systems::{Carried, Hook, Kind, MapView, NO_SCREEN, Request, Ste
 
 #[path = "common/kite_run.rs"]
 mod kite_run;
-use kite_run::{KiteRun, Start};
+use kite_run::{Begin, KiteRun, Start};
+#[path = "common/new_dungeon.rs"]
+mod new_dungeon;
+use new_dungeon::NewDungeon;
+#[path = "common/pad.rs"]
+mod pad;
+use pad::{Pad, pad};
 
 /// `DrawEff`'s steps: the sparks, the room lights, a lake's fireflies.
 const DRAW_EFF: &[Step] = &[
@@ -47,8 +55,79 @@ const LEAF_EFF: &[Step] = &[
 /// A lake's `DrawBG`.
 const DRAW_BG: &[Step] = &[Step::Run(Kind::LakeSky, Hook::Draw)];
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
+#[derive(Command)]
+enum Req {
+    New(NewDungeon),
+    Room(usize, usize),
+    Back(i32),
+    Leaves(u32),
+    Leafeff(i64),
+    Gims,
+    /// `draweff FRAMES [X Y]`: with Kite's place (hex), the fireflies too.
+    Draweff(i64, #[command(hex)] Option<[u32; 2]>),
+    Drawbg(usize, i64),
+    Rng(u32, u32),
+    Select(usize, usize),
+    Roomc(usize, usize, bool),
+    Movedoor(usize, usize, bool, bool),
+    Opendoor(usize, usize),
+    Closedoor(usize, usize),
+    Closedoor2,
+    Warnrows,
+    Doormarks(usize, usize),
+    Neardoor(usize, usize, [u32; 4]),
+    Info(usize, i32),
+    Eventdata(i32, i32, #[command(hex)] u32),
+    /// `slots POINT[16] POS[16] CALL...`.
+    Slots([i32; 16], [i32; 16], Vec<SlotCall>),
+    Land(#[command(hex)] [u32; 3]),
+    Height(#[command(hex)] [u32; 2]),
+    Goto(Move),
+    Enter(Move),
+    Ban([i32; 4]),
+    Bans,
+    Evlight,
+    Fog,
+    Drawn(#[command(hex)] [u32; 2]),
+    Start(#[command(hex)] Begin),
+    Pad(#[command(hex)] Option<Pad>),
+}
+
+/// `X Y Z` (hex) `LEVEL FLOOR BLOCK`: Kite's place and the scene's.
+#[derive(Arg)]
+struct Move {
+    #[command(hex)]
+    now: [u32; 3],
+    level: usize,
+    floor: i32,
+    block: i32,
+}
+
+/// One of `slots`' calls, `:` between its numbers: `p:FLOOR:BLOCK:NUM`
+/// (SetEventPoint), or anything else then `:FLOOR:BLOCK:NUM:DIRC:X:Y:Z`
+/// (SetEventPos, the floats their bits in hex).
+enum SlotCall {
+    Point(i32, i32, i32),
+    Pos(i32, i32, i32, f32, [f32; 3]),
+}
+
+impl Arg for SlotCall {
+    fn take(w: &mut Words<'_>, _: Radix) -> Result<SlotCall, Error> {
+        let word = w.word("a slot call")?;
+        let (kind, rest) = word.split_once(':').unwrap_or((word, ""));
+        let rest = rest.replace(':', " ");
+        let mut nums = Words::new(&rest);
+        let (floor, block, num) = <(i32, i32, i32)>::take(&mut nums, Radix::Dec)?;
+        let call = match kind {
+            "p" => SlotCall::Point(floor, block, num),
+            _ => {
+                let [dirc, x, y, z] = <[u32; 4]>::take(&mut nums, Radix::Hex)?;
+                SlotCall::Pos(floor, block, num, f32::from_bits(dirc), [x, y, z].map(f32::from_bits))
+            }
+        };
+        nums.finish()?;
+        Ok(call)
+    }
 }
 
 fn list(v: &[u32]) -> String {
@@ -213,38 +292,21 @@ fn main() {
     let still = CamList::default();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let Some(&cmd) = w.first() else { continue };
-        let n = |i: usize| -> i64 { w[i].parse().unwrap() };
-        match cmd {
-            "new" => {
+        let req = match Req::parse(&line) {
+            Ok(req) => req,
+            Err(Error::Empty) => continue,
+            Err(e) => {
+                println!("{{\"error\": \"{e}\"}}");
+                continue;
+            }
+        };
+        match req {
+            Req::New(nd) => {
                 for k in 0..32 * 4 {
                     save.set_u8(piney_data::save::offset::AREA_BAN + k, 0xff);
                 }
-                let wm = WorldMan {
-                    field_seed: 0,
-                    dungeon_seed: [n(1) as u32, n(2) as u32, n(3) as u32],
-                    field_type: n(4) as u32,
-                    weather: n(5) as u32,
-                    ground: 0,
-                    object: 0,
-                    event: n(9) as i32,
-                    protect: false,
-                    level_max: n(6) as u32,
-                    room_max: n(7) as u32,
-                    hack: n(8) as u32,
-                    field_model: 0,
-                    dungeon_type: [0; 3],
-                    words: [0; 3],
-                    ..WorldMan::default()
-                };
-                scene = Scene::init(volume);
-                scene.area = 2;
-                scene.field = n(9) as i32;
-                scene.dungeon = n(10) as i32;
-                scene.floor = 0;
-                scene.block = 0;
-                scene.server = n(11) as i32;
+                let wm = nd.world_man();
+                scene = nd.scene(volume);
                 kept = piney_desktop::SaveState::fresh();
                 match DungeonArea::new_banned(&archive, volume, &wm, &scene, piney_world::dungeon::NO_BANS, &mut rng) {
                     Ok(a) => {
@@ -305,15 +367,15 @@ fn main() {
                     Err(e) => println!("{{\"error\": \"{e}\"}}"),
                 }
             }
-            "room" => {
+            Req::Room(f, i) => {
                 let a = d.as_mut().unwrap();
-                a.set_room(n(1) as usize, n(2) as usize, &mut rng);
+                a.set_room(f, i, &mut rng);
                 println!("{{\"doors\": {}, \"hits\": {}, \"dress\": {}}}", a.doors.len(), hit_list(a), dress(a, rng));
             }
-            "back" => {
+            Req::Back(at) => {
                 // GO(2)'s way back up to a field type 4 area's lake.
                 let a = d.as_mut().unwrap();
-                a.come_back(n(1) as i32, &mut rng);
+                a.come_back(at, &mut rng);
                 let r = rng;
                 println!(
                     "{{\"position\": {}, \"hits\": {}, \"rng\": [{}, {}]}}",
@@ -323,17 +385,17 @@ fn main() {
                     r.count
                 );
             }
-            "leaves" => {
+            Req::Leaves(seed) => {
                 // The owed ccRandF()s from sgenrand(seed)'s words.
                 let a = d.as_mut().unwrap();
-                let mut cc = piney_battle::rand::Genrand::seeded(n(1) as u32);
+                let mut cc = piney_battle::rand::Genrand::seeded(seed);
                 a.settle(&mut cc);
                 let r = rng;
                 println!("{{\"leaves\": {}, \"rng\": [{}, {}]}}", leaves(a), r.seed, r.count);
             }
-            "leafeff" => {
+            Req::Leafeff(frames) => {
                 let a = d.as_mut().unwrap();
-                let frames: Vec<String> = (0..n(1))
+                let frames: Vec<String> = (0..frames)
                     .map(|_| {
                         a.run(
                             LEAF_EFF,
@@ -355,7 +417,7 @@ fn main() {
                     .collect();
                 println!("{{\"frames\": [{}]}}", frames.join(", "));
             }
-            "gims" => {
+            Req::Gims => {
                 // SetAllGim's gimPos slots in their order.
                 let a = d.as_mut().unwrap();
                 let rows: Vec<String> = a
@@ -365,11 +427,11 @@ fn main() {
                     .collect();
                 println!("{{\"gims\": [{}]}}", rows.join(", "));
             }
-            "draweff" => {
+            Req::Draweff(count, at) => {
                 let a = d.as_mut().unwrap();
                 let mut frames = Vec::new();
-                let player = (w.len() > 3).then(|| [hex(w[2]), hex(w[3]), 0, ee::ONE]);
-                for _ in 0..n(1) {
+                let player = at.map(|[x, y]| [x, y, 0, ee::ONE]);
+                for _ in 0..count {
                     match player {
                         Some(player) => a.run(
                             DRAW_EFF,
@@ -409,10 +471,10 @@ fn main() {
                 }
                 println!("{{\"frames\": [{}]}}", frames.join(", "));
             }
-            "drawbg" => {
+            Req::Drawbg(here, frames) => {
                 let a = d.as_mut().unwrap();
-                let here = Some(n(1) as usize);
-                let frames: Vec<String> = (0..n(2))
+                let here = Some(here);
+                let frames: Vec<String> = (0..frames)
                     .map(|_| {
                         a.run(
                             DRAW_BG,
@@ -431,14 +493,14 @@ fn main() {
                 let clumps = a.systems().get::<LakeSky>().map_or(0, |l| l.clumps.len());
                 println!("{{\"clumps\": {clumps}, \"frames\": [{}]}}", frames.join(", "));
             }
-            "rng" => {
-                rng = piney_data::dungeon::Rng { seed: n(1) as u32, count: n(2) as u32 };
+            Req::Rng(seed, count) => {
+                rng = piney_data::dungeon::Rng { seed, count };
                 let r = rng;
                 println!("{{\"rng\": [{}, {}]}}", r.seed, r.count);
             }
-            "select" => {
+            Req::Select(f, i) => {
                 let a = d.as_mut().unwrap();
-                a.room_select(n(1) as usize, n(2) as usize, true, &mut rng);
+                a.room_select(f, i, true, &mut rng);
                 println!(
                     "{{\"position\": {}, \"level\": {}, \"enter\": {}, \"special\": {}, \"hits\": {}}}",
                     list(&a.position),
@@ -448,37 +510,37 @@ fn main() {
                     hit_list(a)
                 );
             }
-            "roomc" => {
+            Req::Roomc(f, i, close) => {
                 let a = d.as_mut().unwrap();
-                a.level = n(1) as usize;
-                a.set_room_with(n(1) as usize, n(2) as usize, n(3) != 0, &mut rng);
+                a.level = f;
+                a.set_room_with(f, i, close, &mut rng);
                 println!("{{{}}}", doors(a));
             }
-            "movedoor" => {
+            Req::Movedoor(level, here, x, y) => {
                 let a = d.as_mut().unwrap();
-                a.level = n(1) as usize;
-                let here = Some(n(2) as usize).filter(|&h| h != usize::from(piney_data::dungeon::NO_ROOM));
-                let sounds = a.move_door(here, n(3) != 0, n(4) != 0);
+                a.level = level;
+                let here = Some(here).filter(|&h| h != usize::from(piney_data::dungeon::NO_ROOM));
+                let sounds = a.move_door(here, x, y);
                 let sounds: Vec<String> =
                     sounds.iter().map(|(k, p)| format!("[{k}, {}, {}, {}]", p[0], p[1], p[2])).collect();
                 println!("{{\"sounds\": [{}], {}}}", sounds.join(", "), doors(a));
             }
-            "opendoor" => {
+            Req::Opendoor(f, i) => {
                 let a = d.as_mut().unwrap();
-                a.open_door(n(1) as usize, n(2) as usize);
+                a.open_door(f, i);
                 println!("{{{}}}", doors(a));
             }
-            "closedoor" => {
+            Req::Closedoor(f, i) => {
                 let a = d.as_mut().unwrap();
-                a.close_door(n(1) as usize, n(2) as usize);
+                a.close_door(f, i);
                 println!("{{{}}}", doors(a));
             }
-            "closedoor2" => {
+            Req::Closedoor2 => {
                 let a = d.as_mut().unwrap();
                 a.close_door2();
                 println!("{{{}}}", doors(a));
             }
-            "warnrows" => {
+            Req::Warnrows => {
                 // The boss rooms' warnings' rows (type 3, kind 6): floor,
                 // room, x, y.
                 let a = d.as_ref().unwrap();
@@ -494,9 +556,9 @@ fn main() {
                     .unwrap_or_default();
                 println!("{{\"rows\": [{}]}}", rows.join(", "));
             }
-            "doormarks" => {
+            Req::Doormarks(f, i) => {
                 let a = d.as_ref().unwrap();
-                match a.door_marks(n(1) as usize, n(2) as usize) {
+                match a.door_marks(f, i) {
                     Some(v) => {
                         let v: Vec<String> = v.iter().map(|p| list(p)).collect();
                         println!("{{\"marks\": [{}]}}", v.join(", "));
@@ -504,26 +566,21 @@ fn main() {
                     None => println!("{{\"marks\": null}}"),
                 }
             }
-            "neardoor" => {
+            Req::Neardoor(f, i, at) => {
                 let a = d.as_ref().unwrap();
-                let at = [n(3) as u32, n(4) as u32, n(5) as u32, n(6) as u32];
-                match a.near_door(n(1) as usize, n(2) as usize, at) {
+                match a.near_door(f, i, at) {
                     Some(p) => println!("{{\"pos\": {}}}", list(&p)),
                     None => println!("{{\"pos\": null}}"),
                 }
             }
-            "info" => {
+            Req::Info(level, kind) => {
                 let a = d.as_mut().unwrap();
-                a.level = n(1) as usize;
-                println!("{{\"info\": {:?}}}", a.map_2d_info(n(2) as i32));
+                a.level = level;
+                println!("{{\"info\": {:?}}}", a.map_2d_info(kind));
             }
-            "eventdata" => {
-                let e = piney_world::dungeon::set_event_data(
-                    piney_data::dungeon::tables_of(volume),
-                    n(1) as i32,
-                    n(2) as i32,
-                    hex(w[3]),
-                );
+            Req::Eventdata(event, dungeon, flags) => {
+                let e =
+                    piney_world::dungeon::set_event_data(piney_data::dungeon::tables_of(volume), event, dungeon, flags);
                 let points: Vec<String> = e.points.iter().map(|p| format!("{p:?}")).collect();
                 let pos: Vec<String> = e
                     .positions
@@ -539,25 +596,17 @@ fn main() {
                     warps.join(", ")
                 );
             }
-            "slots" => {
+            Req::Slots(points, positions, calls) => {
                 let mut m = piney_event::vm::EventMng::default();
                 for k in 0..16 {
-                    m.points[k] = piney_event::vm::EvPoint { floor: -1, block: -1, num: n(1 + k) as i32 };
-                    m.positions[k] = piney_event::vm::EvPos {
-                        floor: -1,
-                        block: -1,
-                        num: n(17 + k) as i32,
-                        dirc: 0.0,
-                        pos: [0.0; 4],
-                    };
+                    m.points[k] = piney_event::vm::EvPoint { floor: -1, block: -1, num: points[k] };
+                    m.positions[k] =
+                        piney_event::vm::EvPos { floor: -1, block: -1, num: positions[k], dirc: 0.0, pos: [0.0; 4] };
                 }
-                for c in &w[33..] {
-                    let v: Vec<&str> = c.split(':').collect();
-                    let i = |k: usize| v[k].parse::<i32>().unwrap();
-                    let fl = |k: usize| f32::from_bits(hex(v[k]));
-                    match v[0] {
-                        "p" => m.set_event_point(i(1), i(2), i(3)),
-                        _ => m.set_event_pos(i(1), i(2), i(3), fl(4), [fl(5), fl(6), fl(7), 0.0]),
+                for c in calls {
+                    match c {
+                        SlotCall::Point(f, b, n) => m.set_event_point(f, b, n),
+                        SlotCall::Pos(f, b, n, dirc, [x, y, z]) => m.set_event_pos(f, b, n, dirc, [x, y, z, 0.0]),
                     }
                 }
                 let points: Vec<String> =
@@ -581,9 +630,9 @@ fn main() {
                     .collect();
                 println!("{{\"points\": [{}], \"positions\": [{}]}}", points.join(", "), pos.join(", "));
             }
-            "land" => {
+            Req::Land([x, y, z]) => {
                 let a = d.as_mut().unwrap();
-                let pos = [hex(w[1]), hex(w[2]), hex(w[3]), 0x3f80_0000];
+                let pos = [x, y, z, 0x3f80_0000];
                 let z = a.core.hits.land(pos, LAND_MASK);
                 let h = &a.core.hits;
                 println!(
@@ -595,16 +644,17 @@ fn main() {
                     h.attribute()
                 );
             }
-            "height" => {
+            Req::Height([x, y]) => {
                 let a = d.as_ref().unwrap();
-                println!("{{\"h\": {}}}", a.core.hits.ground_height(hex(w[1]), hex(w[2])));
+                println!("{{\"h\": {}}}", a.core.hits.ground_height(x, y));
             }
-            "goto" => {
+            Req::Goto(m) => {
                 let a = d.as_mut().unwrap();
-                let now = [hex(w[1]), hex(w[2]), hex(w[3]), 0x3f80_0000];
-                a.level = n(4) as usize;
-                scene.floor = n(5) as i32;
-                scene.block = n(6) as i32;
+                let [x, y, z] = m.now;
+                let now = [x, y, z, 0x3f80_0000];
+                a.level = m.level;
+                scene.floor = m.floor;
+                scene.block = m.block;
                 let r = a.goto_next_room(now, &scene, &mut save, &mut rng);
                 let at = a.room_at.map_or("null".to_string(), |(f, i)| format!("[{f}, {i}]"));
                 println!(
@@ -615,12 +665,13 @@ fn main() {
                     hit_list(a)
                 );
             }
-            "enter" => {
+            Req::Enter(m) => {
                 let a = d.as_mut().unwrap();
-                let now = [hex(w[1]), hex(w[2]), hex(w[3]), 0x3f80_0000];
-                a.level = n(4) as usize;
-                scene.floor = n(5) as i32;
-                scene.block = n(6) as i32;
+                let [x, y, z] = m.now;
+                let now = [x, y, z, 0x3f80_0000];
+                a.level = m.level;
+                scene.floor = m.floor;
+                scene.block = m.block;
                 let out = match a.enter(now, &scene, &|_, _| true, &mut save, &mut held, &mut rng) {
                     Some(Exit::Scene { area, town, field, dungeon, floor, block }) => {
                         format!("[\"scene\", {area}, {town}, {field}, {dungeon}, {floor}, {block}]")
@@ -630,22 +681,22 @@ fn main() {
                 };
                 println!("{{\"exit\": {out}, \"level\": {}}}", a.level);
             }
-            "ban" => {
-                piney_world::dungeon::ban_area(&mut save, [n(1) as i32, n(2) as i32, n(3) as i32, n(4) as i32]);
+            Req::Ban(ban) => {
+                piney_world::dungeon::ban_area(&mut save, ban);
                 // The dungeon reads the save's bans when it builds a room.
                 if let Some(a) = d.as_mut() {
                     a.bans = piney_world::dungeon::bans_of(&save);
                 }
                 println!("{{}}");
             }
-            "bans" => {
+            Req::Bans => {
                 let at = piney_data::save::offset::AREA_BAN;
                 let b: Vec<u32> = (0..128).map(|k| u32::from(save.u8(at + k))).collect();
                 println!("{{\"bans\": {}}}", list(&b));
             }
             // The event room's light as the group holds it: its lwMatrix,
             // colour, intensity, the beam's start and end and radii.
-            "evlight" => {
+            Req::Evlight => {
                 let a = d.as_ref().unwrap();
                 let words = a.core.lights.lights.iter().skip(1).find_map(|l| match l.kind {
                     piney_data::light::Kind::Direct { matrix, far, radius } => {
@@ -661,7 +712,7 @@ fn main() {
                     None => println!("{{\"light\": null}}"),
                 }
             }
-            "fog" => {
+            Req::Fog => {
                 let a = d.as_ref().unwrap();
                 let f = &a.room_fog();
                 let amb = a.core.lights.ambient;
@@ -676,38 +727,28 @@ fn main() {
                     amb[2]
                 );
             }
-            "drawn" => {
+            Req::Drawn([x, y]) => {
                 let a = d.as_ref().unwrap();
-                let (here, room, doors) = a.shown([hex(w[1]), hex(w[2]), 0, ee::ONE]);
+                let (here, room, doors) = a.shown([x, y, 0, ee::ONE]);
                 let here = here.map_or(-1, |h| h as i64);
                 println!("{{\"here\": {here}, \"room\": {}, \"doors\": {doors}}}", u8::from(room));
             }
-            "start" => {
+            Req::Start(begin) => {
                 let a = d.as_mut().unwrap();
-                let pos = [hex(w[1]), hex(w[2]), hex(w[3]), ee::ONE];
-                a.core.hits.chars.clear();
-                a.core.hits.center = [pos[0], pos[1]];
                 // A dungeon's Kite (game.area 2), standing, his body on
                 // the list.
-                let start = Start {
-                    pos,
-                    dirc_z: hex(w[4]),
-                    scheme: hex(w[5]) as i32,
-                    mode: hex(w[6]) as i8,
-                    seed: hex(w[7]),
-                    area: 2,
-                    arriving: false,
-                };
+                let start = Start { arriving: false, ..begin.start(2) };
+                a.core.hits.chars.clear();
+                a.core.hits.center = [start.pos[0], start.pos[1]];
                 run = Some(KiteRun::new(&data, &body, &mut a.core.hits, &start));
                 println!("{{}}");
             }
-            "pad" => {
+            Req::Pad(p) => {
                 let a = d.as_mut().unwrap();
                 let r = run.as_mut().unwrap();
-                r.frame(kite_run::pad_at(&w, 1), &mut a.core.hits);
+                r.frame(pad(p), &mut a.core.hits);
                 println!("{}", r.json(&[("enter", kite_run::b(r.enter))]));
             }
-            _ => println!("{{\"error\": \"unknown request {cmd}\"}}"),
         }
     }
 }

@@ -4472,6 +4472,7 @@ version = "0.1.0"
 dependencies = [
  "cpal",
  "piney-data",
+ "piney-probe",
  "piney-stream",
  "serde",
  "tracing",
@@ -4484,6 +4485,7 @@ dependencies = [
  "piney-data",
  "piney-events",
  "piney-input",
+ "piney-probe",
  "serde",
 ]
 
@@ -4527,6 +4529,7 @@ dependencies = [
  "flate2",
  "glam",
  "piney-derive",
+ "piney-probe",
  "postcard",
  "serde",
  "zstd",
@@ -4542,6 +4545,7 @@ dependencies = [
  "piney-draw",
  "piney-gs",
  "piney-input",
+ "piney-probe",
  "piney-rules",
  "serde",
 ]
@@ -4564,6 +4568,7 @@ dependencies = [
  "piney-draw",
  "piney-events",
  "piney-input",
+ "piney-probe",
  "piney-rules",
  "serde",
  "serde_json",
@@ -4597,6 +4602,7 @@ dependencies = [
  "piney-draw",
  "piney-gs",
  "piney-input",
+ "piney-probe",
  "piney-world",
  "serde",
 ]
@@ -4636,6 +4642,7 @@ dependencies = [
  "piney-event",
  "piney-events",
  "piney-input",
+ "piney-probe",
  "serde",
 ]
 
@@ -4742,6 +4749,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "piney-probe"
+version = "0.1.0"
+dependencies = [
+ "piney-derive",
+]
+
+[[package]]
 name = "piney-rules"
 version = "0.1.0"
 dependencies = [
@@ -4778,6 +4792,7 @@ dependencies = [
  "piney-desktop",
  "piney-draw",
  "piney-input",
+ "piney-probe",
  "serde",
 ]
 
@@ -4810,6 +4825,7 @@ dependencies = [
  "piney-events",
  "piney-gs",
  "piney-input",
+ "piney-probe",
  "piney-rules",
  "serde",
  "tracing",

@@ -17,10 +17,44 @@ use piney_world::hit;
 
 #[path = "common/kite_run.rs"]
 mod kite_run;
-use kite_run::{KiteRun, Start};
+#[path = "common/pad.rs"]
+mod pad;
+use kite_run::{Begin, KiteRun};
+use pad::Pad;
+use piney_probe::Command;
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    New {
+        seed: u32,
+        field_type: u32,
+        weather: u32,
+        ground: u32,
+        object: u32,
+        event: i32,
+    },
+    /// `charpos EVENTAREA TYPE START[3] DUNGEON[3]`.
+    Charpos {
+        event_area: i32,
+        field_type: u32,
+        start: [u32; 3],
+        dungeon: [u32; 3],
+    },
+    Dgpos([u32; 3], u32),
+    Place(usize),
+    Clear,
+    Land([u32; 3]),
+    /// `hitcheck POS[3] MOVE[2] MASK ON`.
+    Hitcheck {
+        pos: [u32; 3],
+        mv: [u32; 2],
+        mask: u32,
+        on: bool,
+    },
+    Step([u32; 3]),
+    Start(Begin),
+    Pad(Pad),
 }
 
 fn list<T: std::fmt::Display>(v: impl IntoIterator<Item = T>) -> String {
@@ -48,17 +82,15 @@ fn main() {
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let n = |i: usize| hex(w[i]);
-        match w.first().copied() {
-            Some("new") => {
+        match Req::parse(&line).unwrap_or_else(|e| panic!("bad request {line}: {e}")) {
+            Req::New { seed, field_type, weather, ground, object, event } => {
                 let params = field::Params {
-                    seed: n(1),
-                    field_type: n(2),
-                    weather: n(3),
-                    ground: n(4),
-                    object: n(5),
-                    event: n(6) as i32,
+                    seed,
+                    field_type,
+                    weather,
+                    ground,
+                    object,
+                    event,
                     protect: false,
                     skip_init: false,
                 };
@@ -86,33 +118,33 @@ fn main() {
                 );
                 area = Some(f);
             }
-            Some("charpos") => {
-                let start = [n(3), n(4), n(5), ee::ONE];
-                let dungeon = [n(6), n(7), n(8), ee::ONE];
-                let back = piney_world::field::def::FieldDef::of(n(2)).expect("a field type").back;
-                let (p, rot) = piney_world::field::area::field_start(n(1) as i32, &back, start, Some(dungeon));
+            Req::Charpos { event_area, field_type, start: [sx, sy, sz], dungeon: [dx, dy, dz] } => {
+                let start = [sx, sy, sz, ee::ONE];
+                let dungeon = [dx, dy, dz, ee::ONE];
+                let back = piney_world::field::def::FieldDef::of(field_type).expect("a field type").back;
+                let (p, rot) = piney_world::field::area::field_start(event_area, &back, start, Some(dungeon));
                 let m = piney_world::area::map::party_starts(1, p, rot);
                 let members = list(m.iter().map(|v| list([v[0], v[1], v[2], rot])));
                 println!("[{}, {}, {}, {rot}, {members}]", p[0], p[1], p[2]);
             }
-            Some("dgpos") => {
-                let m = piney_world::area::map::party_starts(2, [n(1), n(2), n(3), ee::ONE], n(4));
-                println!("{}", list(m.iter().map(|v| list([v[0], v[1], v[2], n(4)]))));
+            Req::Dgpos([x, y, z], dirc) => {
+                let m = piney_world::area::map::party_starts(2, [x, y, z, ee::ONE], dirc);
+                println!("{}", list(m.iter().map(|v| list([v[0], v[1], v[2], dirc]))));
             }
-            Some("place") => {
+            Req::Place(k) => {
                 let f = area.as_mut().unwrap();
-                f.place(n(1) as usize);
+                f.place(k);
                 println!("{{\"list\": {}}}", hit_list(f));
             }
-            Some("clear") => {
+            Req::Clear => {
                 let f = area.as_mut().unwrap();
                 f.list.clear();
                 f.core.hits.models.clear();
                 println!("{{}}");
             }
-            Some("land") => {
+            Req::Land([x, y, z]) => {
                 let f = area.as_mut().unwrap();
-                let z = f.core.hits.land([n(1), n(2), n(3), ee::ONE], hit::LAND_MASK);
+                let z = f.core.hits.land([x, y, z, ee::ONE], hit::LAND_MASK);
                 let h = &f.core.hits;
                 println!(
                     "{{\"z\": {z}, \"num\": {}, \"att\": {}, \"cp\": {}, \"attribute\": {}}}",
@@ -122,17 +154,17 @@ fn main() {
                     h.attribute()
                 );
             }
-            Some("hitcheck") => {
+            Req::Hitcheck { pos: [x, y, z], mv: [mx, my], mask, on } => {
                 let f = area.as_mut().unwrap();
-                let pos: V4 = [n(1), n(2), n(3), ee::ONE];
-                let mv: V4 = [n(4), n(5), 0, ee::ONE];
+                let pos: V4 = [x, y, z, ee::ONE];
+                let mv: V4 = [mx, my, 0, ee::ONE];
                 let mut body = hit::Body { pos, radius: 0x4234_0000, ..hit::Body::default() };
-                let (r, out) = f.core.hits.hit_check(&mut body, pos, mv, 0x4234_0000, n(6), n(7) != 0);
+                let (r, out) = f.core.hits.hit_check(&mut body, pos, mv, 0x4234_0000, mask, on);
                 println!("{{\"r\": {r}, \"move\": {}}}", list(out));
             }
-            Some("step") => {
+            Req::Step([x, y, z]) => {
                 let f = area.as_mut().unwrap();
-                let player: V4 = [n(1), n(2), n(3), ee::ONE];
+                let player: V4 = [x, y, z, ee::ONE];
                 f.ofs = [player[0], player[1]];
                 let drawn = f.step_objects(player);
                 let objs = list(f.objects.iter().map(|o| {
@@ -151,28 +183,20 @@ fn main() {
                     hit_list(f)
                 );
             }
-            Some("start") => {
+            Req::Start(begin) => {
                 let f = area.as_mut().unwrap();
-                let pos = [n(1), n(2), n(3), ee::ONE];
+                // A field's Kite (game.area 1), arriving.
+                let start = begin.start(1);
+                let pos = start.pos;
                 f.set_center(pos[0], pos[1]);
                 f.core.hits.center = [pos[0], pos[1]];
-                // A field's Kite (game.area 1), arriving.
-                let start = Start {
-                    pos,
-                    dirc_z: n(4),
-                    scheme: n(5) as i32,
-                    mode: n(6) as i8,
-                    seed: n(7),
-                    area: 1,
-                    arriving: true,
-                };
                 run = Some(KiteRun::new(&data, &body, &mut f.core.hits, &start));
                 println!("{{}}");
             }
-            Some("pad") => {
+            Req::Pad(Pad(pad)) => {
                 let f = area.as_mut().unwrap();
                 let r = run.as_mut().unwrap();
-                r.frame(kite_run::pad_at(&w, 1), &mut f.core.hits);
+                r.frame(pad, &mut f.core.hits);
                 f.ofs = f.core.hits.center;
                 f.step_objects(r.pos());
                 let extra = [
@@ -183,7 +207,6 @@ fn main() {
                 ];
                 println!("{}", r.json(&extra));
             }
-            _ => println!("{{\"error\": \"{line}\"}}"),
         }
     }
 }

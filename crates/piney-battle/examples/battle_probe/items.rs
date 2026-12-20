@@ -17,62 +17,139 @@ use piney_battle::tables::Tables;
 use piney_data::iso::Iso;
 use piney_data::save::SaveData;
 
-use crate::{Toks, list, read_char, state};
+use piney_probe::{Arg, Command, Counted, Error, HexBytes, Radix, Words};
 
-/// Answers a command this module knows; None for any other.
-pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<String> {
-    Some(match cmd {
-        "useful" => {
-            let c = t.i32();
-            let id = t.i32();
-            item::item_useful(c, id).to_string()
+use crate::{Ix, Rec, Record, Toks, list, state};
+
+/// Its requests. A SCENE is a [`Scene`] record, an ENV an [`ItemEnv`].
+#[derive(Command)]
+pub(crate) enum Req {
+    Useful {
+        c: i32,
+        id: i32,
+    },
+    /// The scene, the party, the characters by distance (`CH DIST INVIEW`),
+    /// the skill and whether drains are off.
+    Skilluseful {
+        scene: Rec<Scene>,
+        party: PartyArg,
+        sorted: Counted<(usize, u32, bool)>,
+        sid: i32,
+        drain_off: bool,
+    },
+    Itemskill {
+        scene: Rec<Scene>,
+        kind: i64,
+        cp: usize,
+        tp: usize,
+        sid: i32,
+        param: i32,
+        flag: i32,
+        running: bool,
+        seed: u64,
+    },
+    /// The target's place is set before the call.
+    Useitem {
+        scene: Rec<Scene>,
+        env: Rec<ItemEnv>,
+        cp: usize,
+        tp: usize,
+        code: i32,
+        pn: i32,
+        pos: [u32; 4],
+        seed: u64,
+    },
+    Give {
+        scene: Rec<Scene>,
+        env: Rec<ItemEnv>,
+        ch: usize,
+        id: i32,
+        num: i32,
+        seed: u64,
+    },
+    /// The user's item list as hex.
+    Aiuse {
+        scene: Rec<Scene>,
+        env: Rec<ItemEnv>,
+        ch: usize,
+        tp: usize,
+        code: i32,
+        list: HexBytes,
+        seed: u64,
+    },
+    /// The lists as hex: the character's, the player's and the important.
+    Inv {
+        op: InvOp,
+        ch: i32,
+        cat: i32,
+        id: i32,
+        num: i32,
+        list: HexBytes,
+        pl: HexBytes,
+        imp: HexBytes,
+    },
+}
+
+/// The inventory's calls.
+#[derive(Command, Clone, Copy)]
+pub(crate) enum InvOp {
+    Add,
+    Del,
+    Num,
+    Slot,
+    Addpl,
+    Delpl,
+    Numpl,
+    Slotpl,
+    Consume,
+}
+
+pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
+    match req {
+        Req::Useful { c, id } => item::item_useful(c, id).to_string(),
+        Req::Skilluseful { scene: Rec(scene), party: PartyArg(party), sorted, sid, drain_off } => {
+            let sorted: Vec<SortEntry> =
+                sorted.0.into_iter().map(|(ch, dist, in_view)| SortEntry { ch, dist, in_view }).collect();
+            u8::from(item::skill_useful(tables, &scene, &party, &sorted, sid, drain_off)).to_string()
         }
-        "skilluseful" => skill_useful(t, tables),
-        "itemskill" => item_skill(t, tables),
-        "useitem" | "give" | "aiuse" => use_item(cmd, t, tables),
-        "inv" => inventory(t),
-        _ => return None,
-    })
-}
-
-fn read_scene(t: &mut Toks) -> Scene {
-    let n = t.int() as usize;
-    let mut s = Scene::default();
-    for _ in 0..n {
-        let c = read_char(t);
-        s.chars.push(c);
-    }
-    let k = t.int();
-    s.pc_list = (0..k).map(|_| t.int() as usize).collect();
-    let k = t.int();
-    s.ene_list = (0..k).map(|_| t.int() as usize).collect();
-    s
-}
-
-fn opt(v: i64) -> Option<usize> {
-    usize::try_from(v).ok()
-}
-
-fn read_party(t: &mut Toks) -> piney_battle::rules::exp::Party {
-    let mut p = piney_battle::rules::exp::Party::default();
-    for n in 0..3 {
-        p.members[n] = opt(t.int());
-        if p.members[n].is_some() {
-            p.num += 1;
+        Req::Itemskill { scene: Rec(scene), kind, cp, tp, sid, param, flag, running, seed } => {
+            item_skill(tables, scene, kind, (cp, tp), (sid, param, flag), running, Rand(seed))
         }
+        Req::Useitem { scene: Rec(mut scene), env: Rec(mut env), cp, tp, code, pn, pos, seed } => {
+            scene.chars[tp].pos = pos;
+            let mut rng = Rand(seed);
+            let steps = item::use_item_request(tables, &mut scene, &mut env, cp, tp, code, pn, &mut rng);
+            walk(&scene, &env, cp, tp, &steps, &rng, "")
+        }
+        Req::Aiuse { scene: Rec(mut scene), env: Rec(mut env), ch, tp, code, list, seed } => {
+            let at = piney_data::save::by_id::item_list(scene.chars[ch].id() as usize);
+            let mut save = SaveData::new();
+            hex_in(&mut save, at, &list.0);
+            let mut rng = Rand(seed);
+            let (steps, _left) = item::ai_use_item(tables, &mut scene, &mut save, &mut env, ch, tp, code, &mut rng);
+            let extra = format!(",\"list\":\"{}\"", hex_out(&save, at, 160));
+            walk(&scene, &env, ch, tp, &steps, &rng, &extra)
+        }
+        Req::Give { scene: Rec(mut scene), env: Rec(mut env), ch, id, num, seed } => {
+            let mut rng = Rand(seed);
+            let steps = item::give_stat_items(tables, &mut scene, &mut env, ch, id, num, &mut rng);
+            // AddSpcItem answers 2 for books.
+            walk(&scene, &env, ch, ch, &steps, &rng, ",\"ret\":2")
+        }
+        Req::Inv { op, ch, cat, id, num, list, pl, imp } => inventory(op, (ch, cat, id, num), [list, pl, imp]),
     }
-    p
 }
 
-fn skill_useful(t: &mut Toks, tables: &Tables) -> String {
-    let scene = read_scene(t);
-    let party = read_party(t);
-    let n = t.int();
-    let sorted: Vec<SortEntry> =
-        (0..n).map(|_| SortEntry { ch: t.int() as usize, dist: t.u32(), in_view: t.int() != 0 }).collect();
-    let sid = t.i32();
-    let drain_off = t.int() != 0;
-    u8::from(item::skill_useful(tables, &scene, &party, &sorted, sid, drain_off)).to_string()
+/// The party: three members' indices, -1 for none.
+pub(crate) struct PartyArg(piney_battle::rules::exp::Party);
+
+impl Arg for PartyArg {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<PartyArg, Error> {
+        let members: [Ix; 3] = w.arg(radix)?;
+        let members = members.map(|m| m.0);
+        let num = members.iter().flatten().count() as i32;
+        Ok(PartyArg(piney_battle::rules::exp::Party { members, num, ..Default::default() }))
+    }
 }
 
 fn name(i: usize) -> String {
@@ -136,16 +213,15 @@ fn skill_calls(k: &ItemSkill, cp: usize, tp: usize, out: &mut Vec<String>) {
     }
 }
 
-fn item_skill(t: &mut Toks, tables: &Tables) -> String {
-    let mut scene = read_scene(t);
-    let kind = t.int();
-    let cp = t.int() as usize;
-    let tp = t.int() as usize;
-    let sid = t.i32();
-    let param = t.i32();
-    let flag = t.i32();
-    let running = t.int() != 0;
-    let mut rng = Rand(t.int() as u64);
+fn item_skill(
+    tables: &Tables,
+    mut scene: Scene,
+    kind: i64,
+    (cp, tp): (usize, usize),
+    (sid, param, flag): (i32, i32, i32),
+    running: bool,
+    mut rng: Rand,
+) -> String {
     let k = match kind {
         0 => item::item_skill_request(tables, &mut scene, cp, tp, sid, flag, running, &mut rng),
         1 => item::item_skill_request_param(tables, &mut scene, cp, tp, sid, param, flag, running, &mut rng),
@@ -305,58 +381,27 @@ impl Walk {
     }
 }
 
-fn read_env(t: &mut Toks) -> ItemEnv {
-    ItemEnv {
-        player: opt(t.int()),
-        party: read_party(t),
-        player_pause: t.int() != 0,
-        plw_pause: t.int() != 0,
-        dne_flag: t.i32(),
-        parody: t.int() != 0,
-        control_mode: t.i32(),
-        sys_msg_id: t.int() as u16,
-        running_attack: t.int() != 0,
+/// `PLAYER PARTY[3] PAUSE PLWPAUSE DNE PARODY CTRLMODE SYSMSGID RUNNING`
+/// (-1 for none).
+impl Record for ItemEnv {
+    fn read(t: &mut Toks) -> Result<ItemEnv, Error> {
+        Ok(ItemEnv {
+            player: t.arg::<Ix>()?.0,
+            party: t.arg::<PartyArg>()?.0,
+            player_pause: t.arg()?,
+            plw_pause: t.arg()?,
+            dne_flag: t.arg()?,
+            parody: t.arg()?,
+            control_mode: t.arg()?,
+            sys_msg_id: t.arg()?,
+            running_attack: t.arg()?,
+        })
     }
 }
 
-fn use_item(cmd: &str, t: &mut Toks, tables: &Tables) -> String {
-    let mut scene = read_scene(t);
-    let mut env = read_env(t);
-    let mut extra = String::new();
-    let (cp, tp, steps, rng) = match cmd {
-        "useitem" => {
-            let cp = t.int() as usize;
-            let tp = t.int() as usize;
-            let code = t.i32();
-            let pn = t.i32();
-            scene.chars[tp].pos = std::array::from_fn(|_| t.u32());
-            let mut rng = Rand(t.int() as u64);
-            let steps = item::use_item_request(tables, &mut scene, &mut env, cp, tp, code, pn, &mut rng);
-            (cp, tp, steps, rng)
-        }
-        "aiuse" => {
-            let ch = t.int() as usize;
-            let tp = t.int() as usize;
-            let code = t.i32();
-            let at = piney_data::save::by_id::item_list(scene.chars[ch].id() as usize);
-            let mut save = SaveData::new();
-            hex_in(&mut save, at, t.word());
-            let mut rng = Rand(t.int() as u64);
-            let (steps, _left) = item::ai_use_item(tables, &mut scene, &mut save, &mut env, ch, tp, code, &mut rng);
-            extra = format!(",\"list\":\"{}\"", hex_out(&save, at, 160));
-            (ch, tp, steps, rng)
-        }
-        _ => {
-            let ch = t.int() as usize;
-            let id = t.i32();
-            let num = t.i32();
-            let mut rng = Rand(t.int() as u64);
-            let steps = item::give_stat_items(tables, &mut scene, &mut env, ch, id, num, &mut rng);
-            // AddSpcItem answers 2 for books.
-            extra = ",\"ret\":2".into();
-            (ch, ch, steps, rng)
-        }
-    };
+/// The calls an item's use made, walked from its steps, and every
+/// character's state after.
+fn walk(scene: &Scene, env: &ItemEnv, cp: usize, tp: usize, steps: &[Step], rng: &Rand, extra: &str) -> String {
     // The walk starts from the state before the call: every temporary
     // write in the steps is put back by the end, so the final state serves.
     let mut w = Walk {
@@ -370,16 +415,16 @@ fn use_item(cmd: &str, t: &mut Toks, tables: &Tables) -> String {
         page: 0,
         out: Vec::new(),
     };
-    for s in &steps {
+    for s in steps {
         w.step(s);
     }
     let chars: Vec<String> =
-        (0..scene.chars.len()).map(|i| char_state(&scene, i, env.player == Some(i) && env.player_pause)).collect();
+        (0..scene.chars.len()).map(|i| char_state(scene, i, env.player == Some(i) && env.player_pause)).collect();
     format!(
         "{{\"calls\":[{}],\"chars\":[{}],\"skill\":{},\"rand\":{},\"env\":{},\"menu\":{}{}}}",
         w.out.join(","),
         chars.join(","),
-        skill_json(item::skill_of(&steps), cp, tp),
+        skill_json(item::skill_of(steps), cp, tp),
         rng.0,
         list([i32::from(env.plw_pause), env.dne_flag]),
         list([w.panel, w.bg]),
@@ -397,9 +442,9 @@ fn order() -> &'static item::CategoryOrder {
     })
 }
 
-fn hex_in(save: &mut SaveData, at: usize, s: &str) {
-    for (k, i) in (0..s.len()).step_by(2).enumerate() {
-        save.set_u8(at + k, u8::from_str_radix(&s[i..i + 2], 16).unwrap());
+fn hex_in(save: &mut SaveData, at: usize, bytes: &[u8]) {
+    for (k, &b) in bytes.iter().enumerate() {
+        save.set_u8(at + k, b);
     }
 }
 
@@ -407,40 +452,34 @@ fn hex_out(save: &SaveData, at: usize, n: usize) -> String {
     save.record()[at..at + n].iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn inventory(t: &mut Toks) -> String {
-    let op = t.word().to_string();
-    let ch = t.i32();
-    let cat = t.i32();
-    let id = t.i32();
-    let num = t.i32();
+fn inventory(op: InvOp, (ch, cat, id, num): (i32, i32, i32, i32), [list, pl, imp]: [HexBytes; 3]) -> String {
     let list_at = item::SAVE_ITEM_LIST + 160 * ch as usize;
     let mut save = SaveData::new();
-    hex_in(&mut save, list_at, t.word());
-    hex_in(&mut save, item::SAVE_PL_ITEM_LIST, t.word());
-    hex_in(&mut save, item::SAVE_IMP_ITEM_LIST, t.word());
-    let ret = match op.as_str() {
-        "add" => {
+    hex_in(&mut save, list_at, &list.0);
+    hex_in(&mut save, item::SAVE_PL_ITEM_LIST, &pl.0);
+    hex_in(&mut save, item::SAVE_IMP_ITEM_LIST, &imp.0);
+    let ret = match op {
+        InvOp::Add => {
             item::add_item(&mut save, order(), ch, cat, id, num);
             0
         }
-        "del" => {
+        InvOp::Del => {
             item::del_item(&mut save, ch, cat, id, num);
             0
         }
-        "num" => item::get_item_num(&save, ch, cat, id),
-        "slot" => item::get_item_slot(&save, ch),
-        "addpl" => {
+        InvOp::Num => item::get_item_num(&save, ch, cat, id),
+        InvOp::Slot => item::get_item_slot(&save, ch),
+        InvOp::Addpl => {
             item::add_pl_item(&mut save, order(), cat, id, num);
             0
         }
-        "delpl" => {
+        InvOp::Delpl => {
             item::del_pl_item(&mut save, cat, id, num);
             0
         }
-        "numpl" => item::get_pl_item_num(&save, cat, id),
-        "slotpl" => item::get_pl_item_slot(&save),
-        "consume" => item::consume_item_list(&mut save, ch, (cat << 16) | (id & 0xffff)),
-        _ => return format!("{{\"error\":\"unknown inventory op {op}\"}}"),
+        InvOp::Numpl => item::get_pl_item_num(&save, cat, id),
+        InvOp::Slotpl => item::get_pl_item_slot(&save),
+        InvOp::Consume => item::consume_item_list(&mut save, ch, (cat << 16) | (id & 0xffff)),
     };
     format!(
         "{{\"ret\":{},\"list\":\"{}\",\"pl\":\"{}\",\"imp\":\"{}\"}}",

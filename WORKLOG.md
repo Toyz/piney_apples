@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-679 entries: audio 53, battle 180, build 54, content 6, decomp 46, disc 6, engine 71, format 18, iop 3, render 140, save 30, script 69, test 302, tooling 81, ui 141, video 20, volumes 126, world 208. 207 entries still have open questions - [listed below](#still-open).
+680 entries: audio 53, battle 180, build 55, content 6, decomp 46, disc 6, engine 71, format 18, iop 3, render 140, save 30, script 69, test 303, tooling 82, ui 141, video 20, volumes 126, world 208. 207 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -691,6 +691,7 @@ The [reference](docs/README.md) says what is true now.
 | 677 | [piney-gen: one Gen context in place of its thread-locals and DISCS; Vol is Volume](worklog/0677-piney-gen-one-gen-context-in-place-of-its-thread-locals-and.md) | 2026-12-20 | tooling, build |
 | 678 | [Every table in the build, one field order: #[derive(Load, Store)]](worklog/0678-every-table-in-the-build-one-field-order-derive-load-store.md) | 2026-12-20 | tooling, build, test |
 | 679 | [battle_probe: one BossProbe trait and an owned Probe for the nine boss probes](worklog/0679-battle-probe-one-bossprobe-trait-and-an-owned-probe-for-the.md) | 2026-12-20 | test, battle, tooling |
+| 680 | [Probe commands as types: one parsed request enum per probe](worklog/0680-probe-commands-as-types-one-parsed-request-enum-per-probe.md) | 2026-12-20 | tooling, test, build |
 
 ## Still open
 

@@ -15,14 +15,56 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_desktop::save::SaveState;
+use piney_probe::Command;
 use piney_world::camera::{Cam, CamList, kind};
 use piney_world::ee::{ONE, V4};
 use piney_world::grunty::{self, Bodies, Growth, Grunty, GruntyEvent, Tables};
 use piney_world::systems::npcs::NpcCtx;
 use piney_world::town::Town;
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    /// `set TOWN LEVEL SIZE SMELL CROOKED CRUEL IQ PURE TYPE[3] FOODNUM
+    /// B49`: the growth record, then `ccSetChibiGuso`.
+    Set {
+        town: i32,
+        stats: [i16; 7],
+        ty: [i16; 3],
+        food_num: i32,
+        b49: u8,
+    },
+    New {
+        id: i32,
+        town: i32,
+        seed: u32,
+    },
+    Poke(Poke),
+    /// `frame PLAYER[3] DIRCZ EYE[3] PITCH EYEVIEW [AFFECT[3]]`.
+    Frame {
+        player: [u32; 3],
+        dirc_z: u32,
+        eye: [u32; 3],
+        pitch: i16,
+        eye_view: bool,
+        affect: Option<[i16; 3]>,
+    },
+}
+
+/// The menus' writes and the Flag Race.
+#[derive(Command)]
+#[command(hex)]
+enum Poke {
+    /// growthNum (BreedingMenu).
+    Growth(i8),
+    /// foodMode (InuMenu).
+    Foodmode(u8),
+    Race {
+        kind: i32,
+        server: i32,
+        step: i16,
+    },
+    Norace,
 }
 
 fn list<T: std::fmt::Display>(v: impl IntoIterator<Item = T>) -> String {
@@ -185,35 +227,20 @@ fn main() {
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let n = |i: usize| hex(w[i]);
-        match w.first().copied() {
-            Some("set") => {
-                let t = n(1) as i32;
-                let s = |i: usize| n(i) as i16;
-                let rec = Growth {
-                    level: s(2),
-                    size: s(3),
-                    smell: s(4),
-                    crooked: s(5),
-                    cruel: s(6),
-                    iq: s(7),
-                    pure: s(8),
-                    ty: [s(9), s(10), s(11)],
-                    food_num: n(12) as i32,
-                };
+        match Req::parse(&line).unwrap_or_else(|e| panic!("bad request {line}: {e}")) {
+            Req::Set { town: t, stats: [level, size, smell, crooked, cruel, iq, pure], ty, food_num, b49 } => {
+                let rec = Growth { level, size, smell, crooked, cruel, iq, pure, ty, food_num };
                 rec.write(&mut save, t);
-                save.set_u8(0x0cfc + 49, n(13) as u8);
+                save.set_u8(0x0cfc + 49, b49);
                 let rows = grunty::set_chibi_guso(&mut save, t);
                 println!("{{\"rows\":{},\"grow\":{}}}", list(rows), growth(&Growth::read(&save, t)));
             }
-            Some("new") => {
-                let (id, t) = (n(1) as i32, n(2) as i32);
+            Req::New { id, town: t, seed } => {
                 if town.as_ref().is_none_or(|x| x.def.no != t) {
                     town = Some(Town::open(&archive, volume, t, false).unwrap());
                 }
                 let tw = town.as_mut().unwrap();
-                rand = piney_world::Rand(u64::from(n(3)));
+                rand = piney_world::Rand(u64::from(seed));
                 mt = piney_battle::rand::init_rand(0, &mut 0);
                 g = grunty::set_dog(&archive, &tables, &mut bodies, &tw.core.file, &mut tw.core.hits, &save, t, id, 0)
                     .unwrap();
@@ -222,37 +249,27 @@ fn main() {
                     None => println!("null"),
                 }
             }
-            Some("poke") => {
-                // The menus' writes: growthNum (BreedingMenu), foodMode
-                // (InuMenu).
-                if let Some(x) = g.as_mut() {
-                    match w[1] {
-                        "growth" => x.growth_num = n(2) as i8,
-                        "foodmode" => x.food_mode = n(2) as u8,
-                        _ => {}
-                    }
-                }
-                match w[1] {
-                    "race" => race = Some((n(2) as i32, n(3) as i32, n(4) as i16)),
-                    "norace" => race = None,
-                    _ => {}
-                }
-            }
-            Some("frame") => {
+            Req::Poke(p) => match p {
+                Poke::Growth(v) => g.iter_mut().for_each(|x| x.growth_num = v),
+                Poke::Foodmode(v) => g.iter_mut().for_each(|x| x.food_mode = v),
+                Poke::Race { kind, server, step } => race = Some((kind, server, step)),
+                Poke::Norace => race = None,
+            },
+            Req::Frame { player: [px, py, pz], dirc_z, eye: [ex, ey, ez], pitch, eye_view, affect } => {
                 let (Some(x), Some(tw)) = (g.as_mut(), town.as_mut()) else {
                     println!("null");
                     continue;
                 };
-                let mut player: V4 = [n(1), n(2), n(3), ONE];
-                let mut player_dirc: V4 = [0, 0, n(4), 0];
+                let mut player: V4 = [px, py, pz, ONE];
+                let mut player_dirc: V4 = [0, 0, dirc_z, 0];
                 // tcam's eye, pitch and type as the frame finds them.
                 let t = cams.cam_mut(piney_world::camera::CamId::Field);
-                t.pos = [n(5), n(6), n(7), ONE];
-                t.deg[1] = n(8) as i16;
-                t.kind = if n(9) != 0 { kind::EYE } else { kind::FOLLOW };
+                t.pos = [ex, ey, ez, ONE];
+                t.deg[1] = pitch;
+                t.kind = if eye_view { kind::EYE } else { kind::FOLLOW };
                 x.events.clear();
-                if w.len() > 12 {
-                    x.affect(n(10) as i16, n(11) as i16, n(12) as i16, &mut mt, player_dirc, &mut cams);
+                if let Some([a, b, c]) = affect {
+                    x.affect(a, b, c, &mut mt, player_dirc, &mut cams);
                 }
                 // Kite put at his place (affect 11) before the frame.
                 for e in &x.events {
@@ -294,7 +311,6 @@ fn main() {
                     cams_json(&cams),
                 );
             }
-            _ => println!("null"),
         }
     }
 }

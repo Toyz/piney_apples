@@ -11,16 +11,38 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
-use piney_world::camera::{self, Cam, CamPad, Camera, MerchantView};
+use piney_world::camera::{self, Cam, Camera, MerchantView};
 use piney_world::ee;
 use piney_world::hit::{HitModel, Hits};
 
 #[path = "common/kite_run.rs"]
 mod kite_run;
-use kite_run::{KiteRun, Start};
+#[path = "common/pad.rs"]
+mod pad;
+use kite_run::{Begin, KiteRun};
+use pad::{Pad, pad};
+use piney_probe::Command;
+use piney_world::ee::V4;
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    Merchants,
+    /// `start AREA X Y Z DIRCZ SCHEME MODE SEED`: Kite and the camera (in a
+    /// town whatever AREA says).
+    Start {
+        _area: u32,
+        begin: Begin,
+    },
+    Frame(Option<Pad>),
+    Merchant {
+        breeder: bool,
+        server: i32,
+        pos: V4,
+        dirc: V4,
+    },
+    Change(i32),
+    Getrot(i32, V4),
 }
 
 fn list(v: &[u32]) -> String {
@@ -58,11 +80,8 @@ fn main() {
     let mut run: Option<Run> = None;
     for line in std::io::stdin().lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let n = |i: usize| hex(w[i]);
-        let v4 = |i: usize| [n(i), n(i + 1), n(i + 2), n(i + 3)];
-        match w.first().copied() {
-            Some("merchants") => {
+        match Req::parse(&line).unwrap_or_else(|e| panic!("bad request {line}: {e}")) {
+            Req::Merchants => {
                 let mut town = piney_world::town::Town::open(&archive, volume, 0, false).unwrap();
                 let player = [0, 0x45af_0000, 0x4416_0000, ee::ONE];
                 let t = &mut town;
@@ -91,61 +110,37 @@ fn main() {
                     .collect();
                 println!("[{}]", out.join(", "));
             }
-            Some("start") => {
+            Req::Start { begin, .. } => {
                 let mut hits = Hits::new(volume, models.clone());
-                let start = Start {
-                    pos: [n(2), n(3), n(4), ee::ONE],
-                    dirc_z: n(5),
-                    scheme: n(6) as i32,
-                    mode: n(7) as i8,
-                    seed: n(8),
-                    area: 0,
-                    arriving: true,
-                };
+                let start = begin.start(0);
                 let kite = KiteRun::new(&data, &body, &mut hits, &start);
                 run = Some(Run { hits, kite });
                 println!("{{}}");
             }
-            Some("frame") => {
+            Req::Frame(p) => {
                 let r = run.as_mut().unwrap();
-                let mut pad = CamPad::default();
-                if w.len() >= 19 {
-                    pad = CamPad {
-                        direct: n(1),
-                        push: n(2),
-                        pow_l: n(3) as u8,
-                        dirc_l: n(4),
-                        pow_r: n(5) as u8,
-                        dirc_r: n(6),
-                        pow: std::array::from_fn(|k| n(7 + k) as u8),
-                    };
-                }
-                r.kite.frame(pad, &mut r.hits);
+                r.kite.frame(pad(p), &mut r.hits);
                 println!("{}", cameras(&r.kite.camera));
             }
-            Some("merchant") => {
+            Req::Merchant { breeder, server, pos, dirc } => {
                 let r = run.as_mut().unwrap();
-                let target = if n(1) != 0 {
-                    camera::breeder_view(volume, n(2) as i32).unwrap()
+                let target = if breeder {
+                    camera::breeder_view(volume, server).unwrap()
                 } else {
-                    MerchantView::Char { pos: v4(3), dirc: v4(7) }
+                    MerchantView::Char { pos, dirc }
                 };
                 r.kite.camera.set_merchant(target);
                 println!("{}", cameras(&r.kite.camera));
             }
-            Some("change") => {
+            Req::Change(id) => {
                 let r = run.as_mut().unwrap();
-                r.kite.camera.list.change(CamId::from_raw(n(1) as i32).expect("camID 0-3"));
+                r.kite.camera.list.change(CamId::from_raw(id).expect("camID 0-3"));
                 println!("{}", cameras(&r.kite.camera));
             }
-            Some("getrot") => {
+            Req::Getrot(id, v) => {
                 let r = run.as_mut().unwrap();
-                println!(
-                    "{}",
-                    list(&r.kite.camera.list.get_rot(CamId::from_raw(n(1) as i32).expect("camID 0-3"), v4(2)))
-                );
+                println!("{}", list(&r.kite.camera.list.get_rot(CamId::from_raw(id).expect("camID 0-3"), v)));
             }
-            _ => panic!("bad request: {line}"),
         }
     }
 }

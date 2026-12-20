@@ -8,20 +8,143 @@
 //! dx, dy, rgba, transp]`.
 
 use std::io::BufRead;
+
 use std::sync::Arc;
+
+#[path = "common/new_dungeon.rs"]
+mod new_dungeon;
+use new_dungeon::NewDungeon;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_data::store::Table;
-use piney_world::area::{Scene, WorldMan};
+use piney_probe::{Arg, Command, Counted, Error, Radix, Words};
 use piney_world::dungeon::DungeonArea;
 use piney_world::ee::ONE;
 use piney_world::field::area::FieldArea;
 use piney_world::map::sprite::{Out, Place, corners};
 use piney_world::map::{self, dungeon, field, town};
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    /// The town by its file (town01 .. town05, or the crisis one).
+    Town(String),
+    Tframe {
+        mode: i32,
+        alpha: u32,
+        pos: [u32; 3],
+        dirc: u32,
+        race: Option<Race>,
+    },
+    Field {
+        seed: u32,
+        field_type: u32,
+        weather: u32,
+        ground: u32,
+        object: u32,
+        event: i32,
+    },
+    Fframe {
+        mode: i32,
+        alpha: u32,
+        pos: [u32; 3],
+        dirc: u32,
+        event_area: i32,
+        fountain: bool,
+        map_flag: bool,
+        circles: Counted<Circle>,
+    },
+    Dungeon(NewDungeon),
+    Droom(usize, usize),
+    Dframe {
+        floor: usize,
+        mode: i32,
+        special_room: i32,
+        alpha: u32,
+        pos: [u32; 3],
+        dirc: u32,
+        map_hide: i32,
+        event_hold: bool,
+        circles: Counted<Ent>,
+        gims: Counted<Ent>,
+    },
+    /// `modes CHANGE TOWN FIELD DUNGEON`.
+    Modes(i32, i32, i32, i32),
+    Showmap(i32),
+    Dshow {
+        level: usize,
+        x: u32,
+        y: u32,
+    },
+    Dset(usize, usize),
+    Dsquares(usize),
+}
+
+/// While the flag race runs: `race`, then each racer as its x, y and fade
+/// (`- - -` for none).
+struct Race([Option<town::Racer>; 3]);
+
+impl Arg for Race {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<Race, Error> {
+        match w.word("race")? {
+            "race" => {}
+            word => return Err(Error::Bad { what: "race", word: word.into() }),
+        }
+        let mut racers = [None; 3];
+        for r in &mut racers {
+            *r = if w.peek() == Some("-") {
+                for _ in 0..3 {
+                    match w.word("racer")? {
+                        "-" => {}
+                        word => return Err(Error::Bad { what: "a racer's -", word: word.into() }),
+                    }
+                }
+                None
+            } else {
+                let [x, y, fade] = <[u32; 3]>::take(w, radix)?;
+                Some(town::Racer { pos: [x, y, 0, ONE], fade })
+            };
+        }
+        Ok(Race(racers))
+    }
+}
+
+#[derive(Arg)]
+struct Circle {
+    mx: i32,
+    my: i32,
+    fading: bool,
+    alpha: i32,
+}
+
+#[derive(Arg, Clone, Copy)]
+struct Ent {
+    id: i32,
+    floor: i32,
+    block: i32,
+    pos: [u32; 2],
+    param2: i32,
+}
+
+impl From<&Ent> for dungeon::Ent {
+    fn from(e: &Ent) -> dungeon::Ent {
+        dungeon::Ent { id: e.id, floor: e.floor, block: e.block, pos: e.pos, param2: e.param2 }
+    }
+}
+
+/// A floor's squares that are not empty, as `[x, y, square]`.
+fn squares(m: &dungeon::DungeonMap, f: usize) -> String {
+    let mut sq = Vec::new();
+    for x in 0..dungeon::SIDE {
+        for y in 0..dungeon::SIDE {
+            let v = m.square(f, x, y);
+            if v != 0 {
+                sq.push(format!("[{x}, {y}, {v}]"));
+            }
+        }
+    }
+    format!("[{}]", sq.join(", "))
 }
 
 fn list<T: std::fmt::Display>(v: impl IntoIterator<Item = T>) -> String {
@@ -99,46 +222,34 @@ fn main() {
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let Some(&cmd) = w.first() else { continue };
-        let n = |i: usize| hex(w[i]);
-        match cmd {
-            "town" => {
-                // The town by its file (town01 .. town05, or the crisis one).
-                let def = piney_world::town::TOWNS.iter().find(|d| d.file == &w[1][..6]).and_then(|d| d.minimap);
-                let t = town::TownMap::open(&archive, volume, def.unwrap(), w[1]).unwrap();
+        let req = match Req::parse(&line) {
+            Ok(req) => req,
+            Err(Error::Empty) => continue,
+            Err(e) => panic!("bad request {line}: {e}"),
+        };
+        match req {
+            Req::Town(file) => {
+                let def = piney_world::town::TOWNS.iter().find(|d| d.file == &file[..6]).and_then(|d| d.minimap);
+                let t = town::TownMap::open(&archive, volume, def.unwrap(), &file).unwrap();
                 println!("{{\"icons\": {}}}", icons(&t, &signs));
                 tmap = Some(t);
             }
-            "tframe" => {
+            Req::Tframe { mode, alpha, pos: [x, y, z], dirc, race } => {
                 let t = tmap.as_mut().unwrap();
-                // Then, while the flag race runs, "race" and each racer as
-                // its x, y and fade ("-" for none).
-                let race = (w.get(7) == Some(&"race")).then(|| {
-                    std::array::from_fn(|i| match w[8 + 3 * i] {
-                        "-" => None,
-                        _ => Some(town::Racer { pos: [n(8 + 3 * i), n(9 + 3 * i), 0, ONE], fade: n(10 + 3 * i) }),
-                    })
-                });
-                let inp = town::Input {
-                    mode: n(1) as i32,
-                    alpha: n(2),
-                    pos: [n(3), n(4), n(5), ONE],
-                    dirc: [0, 0, n(6), 0],
-                    race,
-                };
+                let inp =
+                    town::Input { mode, alpha, pos: [x, y, z, ONE], dirc: [0, 0, dirc, 0], race: race.map(|r| r.0) };
                 let o = t.draw(&inp, &mut statics.pulses.towns[t.def.pulse], &mut signs);
                 let t = tmap.as_ref().unwrap();
                 println!("{{\"outs\": {}, \"icons\": {}}}", outs(&o, &|s| t.place(s).cloned()), icons(t, &signs));
             }
-            "field" => {
+            Req::Field { seed, field_type, weather, ground, object, event } => {
                 let params = piney_data::field::Params {
-                    seed: n(1),
-                    field_type: n(2),
-                    weather: n(3),
-                    ground: n(4),
-                    object: n(5),
-                    event: n(6) as i32,
+                    seed,
+                    field_type,
+                    weather,
+                    ground,
+                    object,
+                    event,
                     protect: false,
                     skip_init: false,
                 };
@@ -167,25 +278,21 @@ fn main() {
                 );
                 fmap = Some(m);
             }
-            "fframe" => {
+            Req::Fframe { mode, alpha, pos: [x, y, z], dirc, event_area, fountain, map_flag, circles } => {
                 let m = fmap.as_mut().unwrap();
-                m.map_flag = n(9) != 0;
-                let count = n(10) as usize;
-                let mut circles: Vec<field::Circle> = (0..count)
-                    .map(|k| field::Circle {
-                        mx: n(11 + 4 * k) as i32,
-                        my: n(12 + 4 * k) as i32,
-                        fading: n(13 + 4 * k) != 0,
-                        alpha: n(14 + 4 * k) as i32,
-                    })
+                m.map_flag = map_flag;
+                let mut circles: Vec<field::Circle> = circles
+                    .0
+                    .iter()
+                    .map(|c| field::Circle { mx: c.mx, my: c.my, fading: c.fading, alpha: c.alpha })
                     .collect();
                 let mut inp = field::Input {
-                    mode: n(1) as i32,
-                    alpha: n(2),
-                    pos: [n(3), n(4), n(5), ONE],
-                    dirc: [0, 0, n(6), 0],
-                    event_area: n(7) as i32,
-                    fountain: n(8) != 0,
+                    mode,
+                    alpha,
+                    pos: [x, y, z, ONE],
+                    dirc: [0, 0, dirc, 0],
+                    event_area,
+                    fountain,
                     circles: &mut circles,
                 };
                 let o = m.draw(&mut inp, &mut statics.pulses.world);
@@ -196,32 +303,8 @@ fn main() {
                     list(circles.iter().map(|c| c.alpha))
                 );
             }
-            "dungeon" => {
-                let d = |i: usize| -> i64 { w[i].parse().unwrap() };
-                let wm = WorldMan {
-                    field_seed: 0,
-                    dungeon_seed: [d(1) as u32, d(2) as u32, d(3) as u32],
-                    field_type: d(4) as u32,
-                    weather: d(5) as u32,
-                    ground: 0,
-                    object: 0,
-                    event: d(9) as i32,
-                    protect: false,
-                    level_max: d(6) as u32,
-                    room_max: d(7) as u32,
-                    hack: d(8) as u32,
-                    field_model: 0,
-                    dungeon_type: [0; 3],
-                    words: [0; 3],
-                    ..WorldMan::default()
-                };
-                let mut scene = Scene::init(volume);
-                scene.area = 2;
-                scene.field = d(9) as i32;
-                scene.dungeon = d(10) as i32;
-                scene.floor = 0;
-                scene.block = 0;
-                scene.server = d(11) as i32;
+            Req::Dungeon(d) => {
+                let (wm, scene) = (d.world_man(), d.scene(volume));
                 let mut a =
                     DungeonArea::new_banned(&archive, volume, &wm, &scene, piney_world::dungeon::NO_BANS, &mut drng)
                         .unwrap();
@@ -247,55 +330,45 @@ fn main() {
                 a.map = Some(Box::new(m));
                 darea = Some(a);
             }
-            "droom" => {
+            Req::Droom(f, i) => {
                 let a = darea.as_mut().unwrap();
-                let (f, i) = (n(1) as usize, n(2) as usize);
                 a.set_room(f, i, &mut drng);
                 let mut m = a.map.take().unwrap();
                 let new = m.make_mini_map(&mut a.core.hits, f, i);
                 if new {
                     m.paint(f, false);
                 }
-                let mut sq = Vec::new();
-                for x in 0..dungeon::SIDE {
-                    for y in 0..dungeon::SIDE {
-                        let v = m.square(f, x, y);
-                        if v != 0 {
-                            sq.push(format!("[{x}, {y}, {v}]"));
-                        }
-                    }
-                }
-                println!("{{\"new\": {}, \"squares\": [{}]}}", u8::from(new), sq.join(", "));
+                println!("{{\"new\": {}, \"squares\": {}}}", u8::from(new), squares(&m, f));
                 a.map = Some(m);
             }
-            "dframe" => {
+            Req::Dframe {
+                floor,
+                mode,
+                special_room,
+                alpha,
+                pos: [x, y, z],
+                dirc,
+                map_hide,
+                event_hold,
+                circles,
+                gims,
+            } => {
                 let a = darea.as_mut().unwrap();
-                let f = n(1) as usize;
-                let nc = n(11) as usize;
-                let ent = |at: usize| dungeon::Ent {
-                    id: n(at) as i32,
-                    floor: n(at + 1) as i32,
-                    block: n(at + 2) as i32,
-                    pos: [n(at + 3), n(at + 4)],
-                    param2: n(at + 5) as i32,
-                };
-                let circles: Vec<dungeon::Ent> = (0..nc).map(|k| ent(12 + 6 * k)).collect();
-                let ng_at = 12 + 6 * nc;
-                let ng = n(ng_at) as usize;
-                let gims: Vec<dungeon::Ent> = (0..ng).map(|k| ent(ng_at + 1 + 6 * k)).collect();
+                let circles: Vec<dungeon::Ent> = circles.0.iter().map(Into::into).collect();
+                let gims: Vec<dungeon::Ent> = gims.0.iter().map(Into::into).collect();
                 let m = a.map.as_mut().unwrap();
-                m.map_hide = n(9) as i32;
+                m.map_hide = map_hide;
                 let inp = dungeon::Input {
-                    mode: n(2) as i32,
-                    special_room: n(3) as i32,
-                    alpha: n(4),
-                    pos: [n(5), n(6), n(7), ONE],
-                    dirc: [0, 0, n(8), 0],
-                    event_hold: n(10) != 0,
+                    mode,
+                    special_room,
+                    alpha,
+                    pos: [x, y, z, ONE],
+                    dirc: [0, 0, dirc, 0],
+                    event_hold,
                     circles: &circles,
                     gims: &gims,
                 };
-                let d = m.draw(f, &inp, &mut statics.pulses.dungeon);
+                let d = m.draw(floor, &inp, &mut statics.pulses.dungeon);
                 let m = a.map.as_ref().unwrap();
                 let sum: u64 = m.pixels.iter().enumerate().map(|(i, &p)| (i as u64 + 1) * u64::from(p)).sum();
                 println!(
@@ -304,45 +377,33 @@ fn main() {
                     u8::from(d.map_status)
                 );
             }
-            "modes" => {
-                let mut m = map::MapModes { town: n(2) as i32, field: n(3) as i32, dungeon: n(4) as i32 };
-                m.change(n(1) as i32);
+            Req::Modes(change, town, field, dungeon) => {
+                let mut m = map::MapModes { town, field, dungeon };
+                m.change(change);
                 println!("{}", list([m.town, m.field, m.dungeon]));
             }
-            "showmap" => {
-                let event = n(1) as i32;
+            Req::Showmap(event) => {
                 let model = if event == 0 { 0 } else { tables.event_area_info(event, false).map_or(0, |i| i.model) };
                 let m = fmap.as_mut().unwrap();
                 m.map_flag = false;
                 let done = map::show_field_map(m, model);
                 println!("[{}, {}]", u8::from(done), u8::from(m.map_flag));
             }
-            "dshow" => {
+            Req::Dshow { level, x, y } => {
                 let a = darea.as_mut().unwrap();
-                a.level = n(1) as usize;
+                a.level = level;
                 // No foes here: every room clear.
-                let done = dungeon::show_map_step(a, [n(2), n(3), 0, ONE], &|_, _| true, &mut drng);
+                let done = dungeon::show_map_step(a, [x, y, 0, ONE], &|_, _| true, &mut drng);
                 println!("[{}, {}]", u8::from(done), list(a.room_at.map_or([-1, -1], |(f, i)| [f as i32, i as i32])));
             }
-            "dset" => {
-                darea.as_mut().unwrap().set_room(n(1) as usize, n(2) as usize, &mut drng);
+            Req::Dset(f, i) => {
+                darea.as_mut().unwrap().set_room(f, i, &mut drng);
                 println!("null");
             }
-            "dsquares" => {
+            Req::Dsquares(f) => {
                 let m = darea.as_ref().unwrap().map.as_ref().unwrap();
-                let f = n(1) as usize;
-                let mut sq = Vec::new();
-                for x in 0..dungeon::SIDE {
-                    for y in 0..dungeon::SIDE {
-                        let v = m.square(f, x, y);
-                        if v != 0 {
-                            sq.push(format!("[{x}, {y}, {v}]"));
-                        }
-                    }
-                }
-                println!("[{}]", sq.join(", "));
+                println!("{}", squares(m, f));
             }
-            _ => println!("null"),
         }
     }
 }

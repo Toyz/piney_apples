@@ -22,9 +22,11 @@ use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 
+use crate::Toks;
+use crate::boss::CamSet;
 use crate::boss::{eff_num, out_json, with_blur};
-use crate::probe::{BossProbe, Clips, Menu, load_clips, v4};
-use crate::{Toks, read_char};
+use crate::probe::{self, BossProbe, Clips, Fighters, Menu, Start, load_clips};
+use piney_probe::{Counted, Error};
 
 type V4 = [u32; 4];
 
@@ -39,6 +41,7 @@ impl BossProbe for Cases {
     /// place in its file (w 1, as `Decode_DummyPos` leaves it): the third
     /// form's eye dummy.
     type Data = (Clips, V4);
+    type Case = Run;
 
     fn load(iso: &str, _: &str) -> (Clips, V4) {
         let mut dummy = [0, 0, 0, 0x3f80_0000];
@@ -56,12 +59,21 @@ impl BossProbe for Cases {
         &data.0
     }
 
-    fn run(suffix: &str, tables: &Tables, (clips, dummy): &(Clips, V4), t: &mut Toks) -> String {
-        match suffix {
-            "b" => crate::corbenik_b::run(tables, clips, t),
-            "c" => crate::corbenik_c::run(tables, clips, *dummy, t),
-            "dummy" => format!("[{},{},{}]", dummy[0], dummy[1], dummy[2]),
-            _ => run(tables, clips, t),
+    fn case(suffix: &str, _: &str, t: &mut Toks) -> Result<Run, Error> {
+        Ok(match suffix {
+            "b" => Run::B(t.arg()?),
+            "c" => Run::C(t.arg()?),
+            "dummy" => Run::Dummy,
+            _ => Run::A(t.arg()?),
+        })
+    }
+
+    fn run(_: &str, tables: &Tables, (clips, dummy): &(Clips, V4), run: Run) -> String {
+        match run {
+            Run::A(case) => self::run(tables, clips, case),
+            Run::B(case) => crate::corbenik_b::run(tables, clips, case),
+            Run::C(case) => crate::corbenik_c::run(tables, clips, *dummy, case),
+            Run::Dummy => format!("[{},{},{}]", dummy[0], dummy[1], dummy[2]),
         }
     }
 }
@@ -88,34 +100,32 @@ impl piney_battle::boss::Field for Plane {
     }
 }
 
-fn run(tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
-    let n = t.int() as usize;
-    let mut scene = Scene::default();
-    for _ in 0..n {
-        let c = read_char(t);
-        scene.chars.push(c);
-    }
-    let npc = t.int() as usize;
-    scene.pc_list = (0..npc).map(|_| t.int() as usize).collect();
-    let members: [Option<usize>; 3] = std::array::from_fn(|_| usize::try_from(t.int()).ok());
-    let ids: [i32; 3] = std::array::from_fn(|_| t.i32());
-    let me = t.int() as usize;
-    let center = [t.u32(), t.u32(), t.u32(), 0x3f80_0000];
-    let kpos = v4(t);
-    let kdirc = v4(t);
-    let mut rand = Rand(t.int() as u64);
-    let mut cc = Genrand::seeded(t.u32());
-    cc.mti = t.i32();
-    let count0 = t.u32();
-    let frames = t.int() as usize;
-    let hole = f32::from_bits(t.u32());
-    let ns = t.int() as usize;
-    let script: Vec<(usize, i32, usize, i16)> =
-        (0..ns).map(|_| (t.int() as usize, t.i32(), t.int() as usize, t.i16())).collect();
-    let nm = t.int() as usize;
-    let menus: Vec<(usize, i32)> = (0..nm).map(|_| (t.int() as usize, t.i32())).collect();
-    let mut blur = crate::boss::ProbeBlur::read(t);
-    let (cams, post) = crate::boss::read_cams(t);
+/// A run's case: the fight with its own words and scripted affects.
+/// A run: the first fight's, the second's, the third's, or the dummy's
+/// place.
+pub(crate) enum Run {
+    A(Case),
+    B(crate::corbenik_b::Case),
+    C(crate::corbenik_c::Case),
+    Dummy,
+}
+
+pub(crate) type Case = probe::Fight<u32, (usize, i32, usize, i16)>;
+
+fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
+    let probe::Fight {
+        fighters: Fighters(mut scene),
+        party,
+        start: Start { me, center, kpos, kdirc, mut rand, mut cc, count0, frames },
+        own: hole,
+        script: Counted(script),
+        menus: Counted(menus),
+        after: (),
+        mut blur,
+        cams: CamSet(cams, post),
+    } = case;
+    let (members, ids) = (party.members(), party.ids);
+    let hole = f32::from_bits(hole);
     for m in members.iter().flatten() {
         scene.chars[*m].affect.func = AffectFunc::None;
     }

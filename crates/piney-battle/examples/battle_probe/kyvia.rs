@@ -27,8 +27,11 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 
 use crate::boss::{eff_num, out_json};
-use crate::probe::{BossProbe, Clips, Menu, load_clips};
-use crate::{Toks, read_char};
+use piney_probe::{Counted, Error};
+
+use crate::Toks;
+use crate::boss::{CamSet, ProbeBlur};
+use crate::probe::{BossProbe, Clips, Fighters, Members, Menu, Point, load_clips};
 
 type V4 = [u32; 4];
 
@@ -41,12 +44,18 @@ impl BossProbe for Cases {
     /// The fight and the clips of its file, the effects' and the particles'.
     type Data = (Fight, Clips);
 
-    fn key(t: &mut Toks) -> String {
-        t.i32().to_string()
+    type Case = Request;
+
+    fn key(t: &mut Toks) -> Result<String, Error> {
+        Ok(t.arg::<i32>()?.to_string())
+    }
+
+    fn case(_: &str, key: &str, t: &mut Toks) -> Result<Request, Error> {
+        Request::read(fight(key)?, t)
     }
 
     fn load(iso: &str, key: &str) -> (Fight, Clips) {
-        let fight = key.parse::<i32>().ok().and_then(|k| Fight::of_code(k + 11)).expect("fight 1 or 2");
+        let fight = fight(key).expect("a fight's code");
         (fight, load_clips(iso, &[fight.file(), "xeffect", "particle"], |_, _, _| {}))
     }
 
@@ -54,8 +63,81 @@ impl BossProbe for Cases {
         &data.1
     }
 
-    fn run(_: &str, tables: &Tables, (fight, clips): &(Fight, Clips), t: &mut Toks) -> String {
-        run(*fight, tables, clips, t)
+    fn run(_: &str, tables: &Tables, (fight, clips): &(Fight, Clips), req: Request) -> String {
+        run(*fight, tables, clips, req)
+    }
+}
+
+/// The fight a request's key names.
+fn fight(key: &str) -> Result<Fight, Error> {
+    key.parse::<i32>()
+        .ok()
+        .and_then(|k| Fight::of_code(k + 11))
+        .ok_or_else(|| Error::Bad { what: "a fight", word: key.into() })
+}
+
+/// A run: the fighters, the party, the boss's index, the marker, the
+/// generators, the frame count and frames, the second ride, whether Kite
+/// moves and his place before each frame, the scripted affects (`FRAME
+/// KIND WHO P0 P1`), the menu types, the fourth fight's walks (Kite set
+/// down at a place on a frame), the blur and the cameras.
+pub(crate) struct Request {
+    scene: Scene,
+    party: Members,
+    me: usize,
+    marker: V4,
+    rand: Rand,
+    cc: Genrand,
+    count0: u32,
+    frames: usize,
+    ride2: i32,
+    moving: Vec<bool>,
+    prev: Vec<V4>,
+    script: Vec<(usize, i32, usize, i16, i16)>,
+    menus: Vec<(usize, i32)>,
+    walks: Vec<(usize, V4)>,
+    blur: ProbeBlur,
+    cams: CamSet,
+}
+
+impl Request {
+    fn read(fight: Fight, t: &mut Toks) -> Result<Request, Error> {
+        let Fighters(scene) = t.arg()?;
+        let party = t.arg()?;
+        let me = t.arg()?;
+        let Point(marker) = t.arg()?;
+        let rand = Rand(t.arg()?);
+        let mut cc = Genrand::seeded(t.arg()?);
+        cc.mti = t.arg()?;
+        let (count0, frames, ride2) = t.arg()?;
+        let moving = (0..frames).map(|_| t.arg()).collect::<Result<_, _>>()?;
+        let prev = (0..frames).map(|_| t.arg::<Point>().map(|p| p.0)).collect::<Result<_, _>>()?;
+        let Counted(script) = t.arg()?;
+        let Counted(menus) = t.arg()?;
+        let walks = if fight == Fight::Fourth {
+            t.arg::<Counted<(usize, Point)>>()?.0.into_iter().map(|(f, p)| (f, p.0)).collect()
+        } else {
+            Vec::new()
+        };
+        let (blur, cams) = t.arg()?;
+        Ok(Request {
+            scene,
+            party,
+            me,
+            marker,
+            rand,
+            cc,
+            count0,
+            frames,
+            ride2,
+            moving,
+            prev,
+            script,
+            menus,
+            walks,
+            blur,
+            cams,
+        })
     }
 }
 
@@ -169,41 +251,26 @@ struct Case {
     marker: V4,
 }
 
-fn run(fight: Fight, tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
-    let n = t.int() as usize;
-    let mut scene = Scene::default();
-    for _ in 0..n {
-        let c = read_char(t);
-        scene.chars.push(c);
-    }
-    let npc = t.int() as usize;
-    scene.pc_list = (0..npc).map(|_| t.int() as usize).collect();
-    let members: [Option<usize>; 3] = std::array::from_fn(|_| usize::try_from(t.int()).ok());
-    let ids: [i32; 3] = std::array::from_fn(|_| t.i32());
-    let me = t.int() as usize;
-    let marker = [t.u32(), t.u32(), t.u32(), 0x3f80_0000];
-    let mut rand = Rand(t.int() as u64);
-    let mut cc = Genrand::seeded(t.u32());
-    cc.mti = t.i32();
-    let count0 = t.u32();
-    let frames = t.int() as usize;
-    let ride2 = t.i32();
-    let moving: Vec<bool> = (0..frames).map(|_| t.int() != 0).collect();
-    let prev: Vec<V4> = (0..frames).map(|_| [t.u32(), t.u32(), t.u32(), 0x3f80_0000]).collect();
-    let ns = t.int() as usize;
-    let script: Vec<(usize, i32, usize, i16, i16)> =
-        (0..ns).map(|_| (t.int() as usize, t.i32(), t.int() as usize, t.i16(), t.i16())).collect();
-    let nm = t.int() as usize;
-    let menus: Vec<(usize, i32)> = (0..nm).map(|_| (t.int() as usize, t.i32())).collect();
-    // The fourth fight's: Kite set down at a place on a frame.
-    let walks: Vec<(usize, V4)> = if fight == Fight::Fourth {
-        let n = t.int() as usize;
-        (0..n).map(|_| (t.int() as usize, [t.u32(), t.u32(), t.u32(), 0x3f80_0000])).collect()
-    } else {
-        Vec::new()
-    };
-    let mut blur = crate::boss::ProbeBlur::read(t);
-    let (cams, post) = crate::boss::read_cams(t);
+fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
+    let Request {
+        mut scene,
+        party,
+        me,
+        marker,
+        mut rand,
+        mut cc,
+        count0,
+        frames,
+        ride2,
+        moving,
+        prev,
+        script,
+        menus,
+        walks,
+        mut blur,
+        cams: CamSet(cams, post),
+    } = req;
+    let (members, ids) = (party.members(), party.ids);
     let mut fade = FakeFade::default();
     let case = Case { moving, prev, marker };
     for m in members.iter().flatten() {

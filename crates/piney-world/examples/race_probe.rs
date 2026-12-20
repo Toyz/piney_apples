@@ -11,24 +11,67 @@ use std::io::{BufRead, Write};
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_data::save::SaveData;
+use piney_probe::{Arg, Command};
+use piney_world::ee::V4;
 use piney_world::grunty::race::{self, Flag, FlagState, Race, RaceEvent, RaceFiles};
 
-struct Toks<'a>(std::str::SplitWhitespace<'a>);
+#[derive(Command)]
+enum Req {
+    Split(i16),
+    /// `enter SERVER TIME ROW` and the town's three records, each a time
+    /// and a row.
+    Enter {
+        server: i32,
+        time: i16,
+        row: i16,
+        recs: [i16; 6],
+    },
+    Hud(Hud),
+    Count {
+        tick: i16,
+        count: i16,
+        running: bool,
+        phase: i32,
+    },
+    Cam {
+        rot: V4,
+        eye: V4,
+        dist: u32,
+        height: u32,
+    },
+    Flag(Box<FlagReq>),
+}
 
-impl Toks<'_> {
-    fn int(&mut self) -> i64 {
-        let s = self.0.next().expect("more tokens");
-        s.parse().unwrap_or_else(|_| panic!("not a number: {s}"))
-    }
-    fn i32(&mut self) -> i32 {
-        self.int() as i32
-    }
-    fn u32(&mut self) -> u32 {
-        self.int() as u32
-    }
-    fn v4(&mut self) -> [u32; 4] {
-        std::array::from_fn(|_| self.u32())
-    }
+/// The race as `hud` is sent it.
+#[derive(Arg)]
+struct Hud {
+    time: i16,
+    splits: [i16; 3],
+    digits: [i8; 4],
+    taken: i8,
+    order: [i8; 3],
+    state: i8,
+    running: bool,
+}
+
+/// A flag (its state 0 out, 1 taken, else hidden), the camera's fade, and
+/// the race's taken count and order.
+#[derive(Arg)]
+struct FlagReq {
+    n: usize,
+    pos: V4,
+    height: u32,
+    state: i32,
+    cnt: i32,
+    alpha: u32,
+    taken: bool,
+    pl_dist: u32,
+    set_transparency: u32,
+    fade_flag: i16,
+    fade_cnt: i16,
+    fade: u32,
+    race_taken: i8,
+    order: [i8; 3],
 }
 
 fn list<T: std::fmt::Display>(v: impl IntoIterator<Item = T>) -> String {
@@ -55,16 +98,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut out = std::io::stdout().lock();
     for line in stdin.lock().lines() {
         let line = line?;
-        let mut t = Toks(line.split_whitespace());
-        let Some(cmd) = t.0.next() else { continue };
-        let answer = match cmd {
-            "split" => list(race::split(t.int() as i16)),
-            "enter" => {
-                let (server, time, row) = (t.i32(), t.int() as i16, t.int() as i16);
+        let req = match Req::parse(&line) {
+            Ok(req) => req,
+            Err(piney_probe::Error::Empty) => continue,
+            Err(e) => panic!("bad request {line}: {e}"),
+        };
+        let answer = match req {
+            Req::Split(t) => list(race::split(t)),
+            Req::Enter { server, time, row, recs } => {
                 let mut save = SaveData::new();
                 let at = race::RACE_RECORDS + 12 * (server - 1) as usize;
-                for k in 0..6 {
-                    save.set_i16(at + 2 * k, t.int() as i16);
+                for (k, rec) in recs.into_iter().enumerate() {
+                    save.set_i16(at + 2 * k, rec);
                 }
                 let ranks: [(i16, i16); 3] = piney_data::tables::fieldui::of(volume)
                     .race_ranks
@@ -73,15 +118,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let rank = race::enter_time(&mut save, &ranks, server, time, row);
                 format!("{{\"rank\":{rank},\"recs\":{}}}", list((0..6).map(|k| save.i16(at + 2 * k))))
             }
-            "hud" => {
+            Req::Hud(h) => {
                 let mut r = Race::new(files.clone(), 0, 1);
-                r.time = t.int() as i16;
-                r.splits = std::array::from_fn(|_| t.int() as i16);
-                r.digits = std::array::from_fn(|_| t.int() as i8);
-                r.taken = t.int() as i8;
-                r.order = std::array::from_fn(|_| t.int() as i8);
-                r.state = t.int() as i8;
-                r.running = t.int() != 0;
+                r.time = h.time;
+                r.splits = h.splits;
+                r.digits = h.digits;
+                r.taken = h.taken;
+                r.order = h.order;
+                r.state = h.state;
+                r.running = h.running;
                 r.hud(cells);
                 let v = [vec![i32::from(r.time)], r.splits.iter().map(|&x| i32::from(x)).collect()].concat();
                 let more: Vec<i32> = r
@@ -99,12 +144,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .collect();
                 format!("{{\"race\":{},\"cells\":[{}]}}", list(v.into_iter().chain(more)), cells.join(","))
             }
-            "count" => {
+            Req::Count { tick, count, running, phase } => {
                 let mut r = Race::new(files.clone(), 0, 1);
-                r.tick = t.int() as i16;
-                r.count = t.int() as i16;
-                r.running = t.int() != 0;
-                r.phase = t.i32();
+                r.tick = tick;
+                r.count = count;
+                r.running = running;
+                r.phase = phase;
                 let start = r.countdown();
                 let ev: Vec<String> = r
                     .events
@@ -123,33 +168,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ev.join(",")
                 )
             }
-            "cam" => {
-                let (rot, eye) = (t.v4(), t.v4());
-                let (dist, height) = (t.u32(), t.u32());
+            Req::Cam { rot, eye, dist, height } => {
                 let (p, r) = race::before_camera_at(rot, eye, dist, height);
                 format!("{{\"pos\":{},\"rot\":{}}}", list(p), list(r))
             }
-            "flag" => {
-                let n = t.int() as usize;
-                let pos = t.v4();
-                let mut f = Flag::bare(n, pos, t.u32());
-                f.state = match t.int() {
+            Req::Flag(q) => {
+                let n = q.n;
+                let mut f = Flag::bare(n, q.pos, q.height);
+                f.state = match q.state {
                     0 => FlagState::Out,
                     1 => FlagState::Taken,
                     _ => FlagState::Hidden,
                 };
-                f.cnt = t.i32();
-                f.alpha = t.u32();
-                f.taken = t.int() != 0;
-                f.entry.pl_dist = t.u32();
-                f.set_transparency = t.u32();
-                f.entry.fade_flag = t.int() as i16;
-                f.entry.fade_cnt = t.int() as i16;
-                let fade = t.u32();
+                f.cnt = q.cnt;
+                f.alpha = q.alpha;
+                f.taken = q.taken;
+                f.entry.pl_dist = q.pl_dist;
+                f.set_transparency = q.set_transparency;
+                f.entry.fade_flag = q.fade_flag;
+                f.entry.fade_cnt = q.fade_cnt;
                 let mut r = Race::new(files.clone(), 0, 1);
-                r.taken = t.int() as i8;
-                r.order = std::array::from_fn(|_| t.int() as i8);
-                let fr = f.main(|| fade);
+                r.taken = q.race_taken;
+                r.order = q.order;
+                let fr = f.main(|| q.fade);
                 if fr.taken {
                     r.flag_taken(n);
                 }
@@ -173,7 +214,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     u8::from(fr.taken)
                 )
             }
-            _ => "{}".to_string(),
         };
         writeln!(out, "{answer}")?;
         out.flush()?;

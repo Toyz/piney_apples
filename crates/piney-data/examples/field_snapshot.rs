@@ -15,6 +15,72 @@ use piney_data::archive::Archive;
 use piney_data::ccs::Ccs;
 use piney_data::field::{self, Light, Params, Tables, ee};
 use piney_data::volume::Volume;
+use piney_probe::{Arg, Command};
+
+#[derive(Command)]
+enum Req {
+    Field(Field),
+    Render(Field, LightArg),
+    /// `light FILE ANIME OBJECT`.
+    Light(String, String, String),
+    /// `objcol LIGHT (NORMAL COLOUR)...`, each a word of four bytes.
+    Objcol(LightArg, Vec<(u32, u32)>),
+    Fpu(Op, u32, Option<u32>),
+}
+
+#[derive(Arg)]
+struct Field {
+    seed: u32,
+    field_type: u32,
+    weather: u32,
+    ground: u32,
+    object: u32,
+    event: i32,
+    protect: bool,
+    skip_init: bool,
+}
+
+impl Field {
+    fn params(&self) -> Params {
+        Params {
+            seed: self.seed,
+            field_type: self.field_type,
+            weather: self.weather,
+            ground: self.ground,
+            object: self.object,
+            event: self.event,
+            protect: self.protect,
+            skip_init: self.skip_init,
+        }
+    }
+}
+
+#[derive(Arg)]
+struct LightArg {
+    ambient: u32,
+    rotation: [u32; 3],
+    colour: u32,
+}
+
+impl LightArg {
+    fn light(&self) -> Light {
+        Light { ambient: self.ambient, rotation: self.rotation, colour: self.colour }
+    }
+}
+
+/// The FPU operations `fpu` runs.
+#[derive(Command, Clone, Copy)]
+enum Op {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Cmp,
+    FromInt,
+    ToInt,
+    Sqrt,
+    Sqrtf,
+}
 
 /// The points `render` asks WORLD::GetHeight for; tools/test_field_rs.py
 /// makes the same.
@@ -37,43 +103,14 @@ fn main() {
     let mut out = std::io::BufWriter::new(stdout.lock());
     for line in std::io::stdin().lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let n = |i: usize| -> i64 { w[i].parse().unwrap() };
-        let json = match w.first().copied() {
-            Some("field") => snapshot(
-                tables,
-                &Params {
-                    seed: n(1) as u32,
-                    field_type: n(2) as u32,
-                    weather: n(3) as u32,
-                    ground: n(4) as u32,
-                    object: n(5) as u32,
-                    event: n(6) as i32,
-                    protect: n(7) != 0,
-                    skip_init: n(8) != 0,
-                },
-            ),
-            Some("render") => {
-                let p = Params {
-                    seed: n(1) as u32,
-                    field_type: n(2) as u32,
-                    weather: n(3) as u32,
-                    ground: n(4) as u32,
-                    object: n(5) as u32,
-                    event: n(6) as i32,
-                    protect: n(7) != 0,
-                    skip_init: n(8) != 0,
-                };
-                let light = Light {
-                    ambient: n(9) as u32,
-                    rotation: [n(10) as u32, n(11) as u32, n(12) as u32],
-                    colour: n(13) as u32,
-                };
-                render(tables, &p, &light)
-            }
-            Some("light") => {
+        let req = Req::parse(&line).unwrap_or_else(|e| panic!("bad request {line}: {e}"));
+        let json = match req {
+            Req::Field(f) => snapshot(tables, &f.params()),
+            Req::Render(f, l) => render(tables, &f.params(), &l.light()),
+            Req::Light(file, anime, object) => {
                 let arc = archive.as_ref().expect("light needs DATA.BIN");
-                match arc.inflate_named(w[1]).and_then(Ccs::parse).and_then(|c| Light::from_anime(&c, w[2], w[3])) {
+                match arc.inflate_named(&file).and_then(Ccs::parse).and_then(|c| Light::from_anime(&c, &anime, &object))
+                {
                     Ok(l) => format!(
                         "{{\"ambient\": {}, \"rotation\": {}, \"colour\": {}}}",
                         l.ambient,
@@ -83,37 +120,29 @@ fn main() {
                     Err(e) => format!("{{\"error\": \"{e}\"}}"),
                 }
             }
-            Some("objcol") => {
-                let light = Light {
-                    ambient: n(1) as u32,
-                    rotation: [n(2) as u32, n(3) as u32, n(4) as u32],
-                    colour: n(5) as u32,
-                };
-                let words: Vec<u32> = w[6..].iter().map(|v| v.parse().unwrap()).collect();
-                let normals: Vec<[u8; 4]> = words.iter().step_by(2).map(|v| v.to_le_bytes()).collect();
-                let colours: Vec<[u8; 4]> = words.iter().skip(1).step_by(2).map(|v| v.to_le_bytes()).collect();
-                let lit = field::object_colours(&normals, &colours, &light);
+            Req::Objcol(light, verts) => {
+                let normals: Vec<[u8; 4]> = verts.iter().map(|(n, _)| n.to_le_bytes()).collect();
+                let colours: Vec<[u8; 4]> = verts.iter().map(|(_, c)| c.to_le_bytes()).collect();
+                let lit = field::object_colours(&normals, &colours, &light.light());
                 list(lit, |c| u32::from_le_bytes(c).to_string())
             }
-            Some("fpu") => fpu(w[1], n(2) as u32, w.get(3).map_or(0, |_| n(3) as u32)),
-            _ => panic!("bad request: {line}"),
+            Req::Fpu(op, a, b) => fpu(op, a, b.unwrap_or(0)),
         };
         writeln!(out, "{json}").unwrap();
     }
 }
 
-fn fpu(op: &str, a: u32, b: u32) -> String {
+fn fpu(op: Op, a: u32, b: u32) -> String {
     let v: i64 = match op {
-        "add" => ee::add(a, b).into(),
-        "sub" => ee::sub(a, b).into(),
-        "mul" => ee::mul(a, b).into(),
-        "div" => ee::div(a, b).into(),
-        "cmp" => ee::cmp(a, b) as i64,
-        "from_int" => ee::from_int(a as i32).into(),
-        "to_int" => (ee::to_int(a) as u32).into(),
-        "sqrt" => ee::sqrt(a).into(),
-        "sqrtf" => ee::sqrtf(a).into(),
-        _ => panic!("bad op {op}"),
+        Op::Add => ee::add(a, b).into(),
+        Op::Sub => ee::sub(a, b).into(),
+        Op::Mul => ee::mul(a, b).into(),
+        Op::Div => ee::div(a, b).into(),
+        Op::Cmp => ee::cmp(a, b) as i64,
+        Op::FromInt => ee::from_int(a as i32).into(),
+        Op::ToInt => (ee::to_int(a) as u32).into(),
+        Op::Sqrt => ee::sqrt(a).into(),
+        Op::Sqrtf => ee::sqrtf(a).into(),
     };
     v.to_string()
 }

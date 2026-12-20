@@ -12,6 +12,7 @@ use piney_data::archive::Archive;
 use piney_data::dungeon::Rng;
 use piney_data::iso::Iso;
 use piney_data::statics::DrawPass;
+use piney_probe::Command;
 use piney_world::camera::{Cam, CamList};
 use piney_world::ee;
 use piney_world::systems::scrolls::Scrolls;
@@ -23,8 +24,15 @@ use piney_world::systems::{Drawn, Kind, Piece};
 use piney_world::town::Town;
 use piney_world::town::carmina_gadelica::Airship;
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    New {
+        crisis: bool,
+        seed: u32,
+    },
+    /// The eye's x y z.
+    Draw([u32; 3]),
 }
 
 fn list<T: std::fmt::Display>(v: impl IntoIterator<Item = T>) -> String {
@@ -96,19 +104,17 @@ fn main() {
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let n = |i: usize| hex(w[i]);
-        match w.first().copied() {
-            Some("new") => {
-                let t = Town::open_with(&archive, volume, 2, n(1) != 0, &mut rng).unwrap();
-                rng = Rng::new(n(2));
+        match Req::parse(&line).unwrap_or_else(|e| panic!("bad request {line}: {e}")) {
+            Req::New { crisis, seed } => {
+                let t = Town::open_with(&archive, volume, 2, crisis, &mut rng).unwrap();
+                rng = Rng::new(seed);
                 kept = piney_desktop::SaveState::fresh();
                 println!("{}", state(&t));
                 town = Some(t);
             }
-            Some("draw") => {
+            Req::Draw([x, y, z]) => {
                 let t = town.as_mut().unwrap();
-                let cams = CamList::new(volume, Cam { pos: [n(1), n(2), n(3), ee::ONE], ..Cam::default() });
+                let cams = CamList::new(volume, Cam { pos: [x, y, z, ee::ONE], ..Cam::default() });
                 t.step(&MapView::new(&cams, &NO_SCREEN), &mut Carried::with_rng(&mut rng, &mut kept));
                 let events = t.take_events();
                 let s = t.systems();
@@ -156,7 +162,6 @@ fn main() {
                     kept.main.statics.town03_water
                 );
             }
-            _ => println!("{{}}"),
         }
     }
 }

@@ -23,10 +23,11 @@ use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 
+use crate::boss::CamSet;
 use crate::boss::{eff_num, with_blur};
 use crate::corbenik::{mout, some, v3};
-use crate::probe::{Clips, Menu, v4};
-use crate::{Toks, read_char};
+use crate::probe::{self, Clips, Fighters, Menu, Start};
+use piney_probe::Counted;
 
 type V4 = [u32; 4];
 
@@ -50,34 +51,22 @@ impl piney_battle::boss::Field for Land {
     }
 }
 
-pub(crate) fn run(tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
-    let n = t.int() as usize;
-    let mut scene = Scene::default();
-    for _ in 0..n {
-        let c = read_char(t);
-        scene.chars.push(c);
-    }
-    let npc = t.int() as usize;
-    scene.pc_list = (0..npc).map(|_| t.int() as usize).collect();
-    let members: [Option<usize>; 3] = std::array::from_fn(|_| usize::try_from(t.int()).ok());
-    let ids: [i32; 3] = std::array::from_fn(|_| t.i32());
-    let me = t.int() as usize;
-    let center = [t.u32(), t.u32(), t.u32(), 0x3f80_0000];
-    let kpos = v4(t);
-    let kdirc = v4(t);
-    let mut rand = Rand(t.int() as u64);
-    let mut cc = Genrand::seeded(t.u32());
-    cc.mti = t.i32();
-    let count0 = t.u32();
-    let frames = t.int() as usize;
-    let gen_life = t.int() as usize;
-    let ns = t.int() as usize;
-    let script: Vec<(usize, i32, usize, i16)> =
-        (0..ns).map(|_| (t.int() as usize, t.i32(), t.int() as usize, t.i16())).collect();
-    let nm = t.int() as usize;
-    let menus: Vec<(usize, i32)> = (0..nm).map(|_| (t.int() as usize, t.i32())).collect();
-    let mut blur = crate::boss::ProbeBlur::read(t);
-    let (cams, post) = crate::boss::read_cams(t);
+/// A run's case: the fight with its own words and scripted affects.
+pub(crate) type Case = probe::Fight<usize, (usize, i32, usize, i16)>;
+
+pub(crate) fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
+    let probe::Fight {
+        fighters: Fighters(mut scene),
+        party,
+        start: Start { me, center, kpos, kdirc, mut rand, mut cc, count0, frames },
+        own: gen_life,
+        script: Counted(script),
+        menus: Counted(menus),
+        after: (),
+        mut blur,
+        cams: CamSet(cams, post),
+    } = case;
+    let (members, ids) = (party.members(), party.ids);
     for m in members.iter().flatten() {
         scene.chars[*m].affect.func = AffectFunc::None;
     }

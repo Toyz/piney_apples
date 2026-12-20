@@ -1,0 +1,13 @@
+[package]
+name = "piney-probe"
+version = "0.1.0"
+description = "The probes' line protocol: a request line parsed once into a typed command (#[derive(Command)]), so a misspelt request or argument fails at parse."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+piney-derive = { path = "../piney-derive" }
+
+[lints]
+workspace = true

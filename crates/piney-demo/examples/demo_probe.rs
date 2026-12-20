@@ -28,6 +28,7 @@ use piney_desktop::card::savesys::{OPERATE_TITLE, SaveSys};
 use piney_desktop::draw::anm::{Ctx, trace};
 use piney_desktop::draw::view::View;
 use piney_input::{Buttons, Pad};
+use piney_probe::{Arg, Command, Error, HexBytes, Radix, Words, until_end};
 
 /// A system menu stuck at one `CheckMenuType`, recording the requests.
 #[derive(Default)]
@@ -59,11 +60,239 @@ static DISC: std::sync::OnceLock<piney_data::volume::Volume> = std::sync::OnceLo
 const OK: u32 = 0x40;
 const CANCEL: u32 = 0x20;
 
-fn nums(it: &mut std::str::SplitWhitespace) -> Vec<i64> {
-    it.map(
-        |s| if let Some(h) = s.strip_prefix("0x") { i64::from_str_radix(h, 16).unwrap() } else { s.parse().unwrap() },
-    )
-    .collect()
+/// The test's requests. Numbers are decimal (or hex after `0x`), floats
+/// their bit patterns.
+#[derive(Command)]
+enum Req {
+    Vol(i16),
+    /// The state, then `pad` lines to `end`.
+    Movecur {
+        cur: i32,
+        push_flg: i16,
+        push_cnt: i16,
+        repeat: i16,
+        demo: i32,
+        paro: bool,
+    },
+    Switch {
+        cur: i32,
+        paro: bool,
+    },
+    Neutral {
+        nut: i32,
+        cur: i32,
+        push: u32,
+        paro: bool,
+    },
+    Change {
+        mode: i32,
+    },
+    Movecount {
+        act: i32,
+        demo: i32,
+    },
+    Fade(Vec<FadeOp>),
+    Transp {
+        main: i32,
+        dat: i32,
+        opt: i32,
+        wait: i32,
+        transp: u32,
+        ico: u32,
+        win: u32,
+        menu: i32,
+        paro: bool,
+    },
+    /// The acts, the icon's turn and the labels whose animations run forward.
+    Animate {
+        main: i32,
+        dat: i32,
+        opt: i32,
+        paro: bool,
+        rot: u32,
+        fwd: Vec<String>,
+    },
+    Setn {
+        lock: bool,
+        cur: i32,
+        paro: bool,
+        transp: u32,
+        ico: u32,
+    },
+    Setnew,
+    Setparo,
+    Setload {
+        act: i32,
+        paro: bool,
+    },
+    Setopt {
+        mode: i32,
+        paro: bool,
+    },
+    Setnext {
+        mode: i32,
+        paro: bool,
+    },
+    /// `result` is what Main_Control is made to return: -1 a cancel, 1 a
+    /// load, 0 nothing.
+    Playload {
+        act: i32,
+        sw: i32,
+        flash: i32,
+        load: bool,
+        result: i64,
+        paro: bool,
+    },
+    Playnext {
+        act: i32,
+        sw: i32,
+        flash: i32,
+        load: bool,
+        result: i64,
+        paro: bool,
+    },
+    Playopt {
+        act: i32,
+        sw: i32,
+        request: i32,
+        push: u32,
+        paro: bool,
+    },
+    Playnew {
+        nesw: i32,
+    },
+    Playparo {
+        nesw: i32,
+    },
+    Main {
+        main: i32,
+        mask: i32,
+        push: u32,
+        nut: i32,
+        dat: i32,
+        opt: i32,
+        fwd: Vec<String>,
+    },
+    /// ccSaveData::NewGame on that save, at its address.
+    Newgame {
+        sw: i32,
+        #[command(hex)]
+        va: u32,
+        save: HexBytes,
+    },
+    Consts,
+    Draw {
+        act: i32,
+        paro: bool,
+    },
+    Logo {
+        act: i32,
+        skip: bool,
+    },
+    /// `frame` lines to `end`.
+    Boot,
+    /// `RESET SKIPS BOOT MAIN FRAMES`, the lists comma-separated.
+    Thread {
+        reset: i64,
+        skips: List,
+        boot: List,
+        main: List,
+        frames: usize,
+    },
+    /// The card's directory, the port and file, then `frame` lines to `end`.
+    Load {
+        card: String,
+        port: i32,
+        file: i32,
+    },
+    Loadnext {
+        card: String,
+        port: i32,
+        file: i32,
+    },
+    Loadgame {
+        #[command(hex)]
+        va: u32,
+        save: HexBytes,
+    },
+    Lit(Vec<i64>),
+}
+
+/// One of `fade`'s steps: `flash:T:C`, `flash3:A:B:C:D`, `fadein:T:C:D`,
+/// `send:N` (N frames drawn).
+enum FadeOp {
+    Flash(i16, u32),
+    Flash3(i16, i16, i16, u32),
+    FadeIn(i16, u32, u32),
+    Send(i64),
+}
+
+impl Arg for FadeOp {
+    fn take(w: &mut Words<'_>, _: Radix) -> Result<FadeOp, Error> {
+        let word = w.word("a fade step")?;
+        let bad = || Error::Bad { what: "a fade step", word: word.into() };
+        let mut parts = word.split(':');
+        let op = parts.next().ok_or_else(bad)?;
+        let a: Vec<i64> = parts.map(|x| x.parse().map_err(|_| bad())).collect::<Result<_, _>>()?;
+        Ok(match (op, &a[..]) {
+            ("flash", &[t, c]) => FadeOp::Flash(t as i16, c as u32),
+            ("flash3", &[x, y, z, c]) => FadeOp::Flash3(x as i16, y as i16, z as i16, c as u32),
+            ("fadein", &[t, c, d]) => FadeOp::FadeIn(t as i16, c as u32, d as u32),
+            ("send", &[n]) => FadeOp::Send(n),
+            _ => return Err(bad()),
+        })
+    }
+}
+
+/// `-` for none, or numbers joined by commas.
+struct List(Vec<i32>);
+
+impl Arg for List {
+    fn take(w: &mut Words<'_>, _: Radix) -> Result<List, Error> {
+        let word = w.word("a list")?;
+        if word == "-" {
+            return Ok(List(Vec::new()));
+        }
+        word.split(',')
+            .map(|x| x.parse().map_err(|_| Error::Bad { what: "a list", word: word.into() }))
+            .collect::<Result<_, _>>()
+            .map(List)
+    }
+}
+
+/// movecur's pads.
+#[derive(Command)]
+enum CurStep {
+    Pad { push: u32, unpush: u32, repeat: u32 },
+}
+
+/// boot's frames: the card's result (-99 to leave it), then the pad.
+#[derive(Command)]
+enum BootStep {
+    Frame { result: i64, push: u32, unpush: u32, repeat: u32 },
+}
+
+/// load's frames: the pad, then the frame count.
+#[derive(Command)]
+enum LoadStep {
+    Frame { push: u32, unpush: u32, repeat: u32, count: u32 },
+}
+
+/// A `set*` request on a fresh title: the call, then its state.
+fn set_screen(files: &[Keyed<SceneFile>], vol: i16, paro: bool, call: impl FnOnce(&mut Opening)) {
+    let mut o = fresh(files, vol, paro, HashMap::new());
+    o.main_act = 0;
+    o.trans_wait = 9;
+    o.opt_sw = 9;
+    call(&mut o);
+    let c = trace::stop();
+    println!("[{},{},{},{}]", o.main_act, o.trans_wait, o.opt_sw, calls(&c));
+}
+
+/// Labels kept for the run (the title's forward map keys them by
+/// `&'static str`).
+fn leak(labels: Vec<String>) -> HashMap<&'static str, bool> {
+    labels.into_iter().map(|l| (&*Box::leak(l.into_boxed_str()), true)).collect()
 }
 
 fn calls(c: &[(&'static str, &'static str, String)]) -> String {
@@ -232,28 +461,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut lines = stdin.lock().lines();
     while let Some(line) = lines.next() {
         let line = line?;
-        let mut it = line.split_whitespace();
-        let Some(cmd) = it.next() else { continue };
-        match cmd {
-            "vol" => {
-                vol = nums(&mut it)[0] as i16;
-            }
-            "movecur" => {
-                let v = nums(&mut it);
-                let mut o = fresh(&files, vol, v[5] != 0, HashMap::new());
+        if line.trim().is_empty() {
+            continue;
+        }
+        match Req::parse(&line)? {
+            Req::Vol(v) => vol = v,
+            Req::Movecur { cur, push_flg, push_cnt, repeat, demo, paro } => {
+                let mut o = fresh(&files, vol, paro, HashMap::new());
                 (o.nut_cur_no, o.push_flg, o.push_cnt, o.repeat_count, o.demo_count) =
-                    (v[0] as i32, v[1] as i16, v[2] as i16, v[3] as i16, v[4] as i32);
+                    (cur, push_flg, push_cnt, repeat, demo);
                 trace::stop();
                 let mut out = Vec::new();
-                for l in lines.by_ref() {
-                    let l = l?;
-                    if l.trim() == "end" {
-                        break;
-                    }
-                    let p = nums(&mut l.split_whitespace().skip(1).collect::<Vec<_>>().join(" ").split_whitespace());
+                for CurStep::Pad { push, unpush, repeat } in until_end(&mut lines)? {
                     trace::start(HashMap::new());
                     let mut req = Vec::new();
-                    o.move_cur_nut(&pad(p[0] as u32, p[1] as u32, p[2] as u32), &mut req);
+                    o.move_cur_nut(&pad(push, unpush, repeat), &mut req);
                     let c = trace::stop();
                     out.push(format!(
                         "[{},{},{},{},{},{},{}]",
@@ -268,18 +490,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 println!("[{}]", out.join(","));
             }
-            "switch" => {
-                let v = nums(&mut it);
-                let mut o = fresh(&files, vol, v[1] != 0, HashMap::new());
-                o.switch_cur(v[0] as i32);
+            Req::Switch { cur, paro } => {
+                let mut o = fresh(&files, vol, paro, HashMap::new());
+                o.switch_cur(cur);
                 println!("{}", calls(&trace::stop()));
             }
-            "neutral" => {
-                let v = nums(&mut it);
-                let mut o = fresh(&files, vol, v[3] != 0, HashMap::new());
-                o.nut_act = v[0] as i32;
-                o.nut_cur_no = v[1] as i32;
-                let p = pad(v[2] as u32, 0, 0);
+            Req::Neutral { nut, cur, push, paro } => {
+                let mut o = fresh(&files, vol, paro, HashMap::new());
+                o.nut_act = nut;
+                o.nut_cur_no = cur;
+                let p = pad(push, 0, 0);
                 let mut w = World::new(-1);
                 o.play_neutral(&mut w.env(&p));
                 let c = trace::stop();
@@ -293,40 +513,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     calls(&c)
                 );
             }
-            "change" => {
-                let v = nums(&mut it);
+            Req::Change { mode } => {
                 let mut o = fresh(&files, vol, false, HashMap::new());
                 trace::stop();
                 o.main_act = 0;
-                o.change_main_act(v[0] as i32);
+                o.change_main_act(mode);
                 println!("[{},{}]", o.main_act, o.flash_flg as i32);
             }
-            "movecount" => {
-                let v = nums(&mut it);
+            Req::Movecount { act, demo } => {
                 let mut o = fresh(&files, vol, false, HashMap::new());
                 trace::stop();
-                (o.main_act, o.demo_count) = (v[0] as i32, v[1] as i32);
+                (o.main_act, o.demo_count) = (act, demo);
                 let mut f = ScFade::default();
                 o.move_count(&mut f);
                 println!("[{},{},{},{}]", o.main_act, o.demo_count, o.start_mode, fade_state(&f));
             }
-            "fade" => {
+            Req::Fade(ops) => {
                 let mut f = ScFade::default();
                 let mut out = Vec::new();
-                for op in it {
-                    let a: Vec<i64> = op.split(':').skip(1).map(|x| x.parse().unwrap()).collect();
-                    match op.split(':').next().unwrap() {
-                        "flash" => {
-                            f.entry_flash(a[0] as i16, a[1] as u32);
+                for op in ops {
+                    match op {
+                        FadeOp::Flash(t, c) => {
+                            f.entry_flash(t, c);
                         }
-                        "flash3" => {
-                            f.entry_flash3(a[0] as i16, a[1] as i16, a[2] as i16, a[3] as u32);
+                        FadeOp::Flash3(x, y, z, c) => {
+                            f.entry_flash3(x, y, z, c);
                         }
-                        "fadein" => {
-                            f.entry_fade(a[0] as i16, a[1] as u32, a[2] as u32);
+                        FadeOp::FadeIn(t, c, d) => {
+                            f.entry_fade(t, c, d);
                         }
-                        "send" => {
-                            for _ in 0..a[0] {
+                        FadeOp::Send(n) => {
+                            for _ in 0..n {
                                 let drawn: Vec<String> = f
                                     .advance()
                                     .iter()
@@ -338,24 +555,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 out.push(format!("[[{}],{}]", drawn.join(","), fade_state(&f)));
                             }
                         }
-                        _ => panic!("fade op {op}"),
                     }
                 }
                 println!("[{}]", out.join(","));
             }
-            "transp" => {
-                let v = nums(&mut it);
-                let mut o = fresh(&files, vol, v[8] != 0, HashMap::new());
+            Req::Transp { main, dat, opt, wait, transp, ico, win, menu, paro } => {
+                let mut o = fresh(&files, vol, paro, HashMap::new());
                 trace::stop();
-                (o.main_act, o.dat_act, o.opt_act, o.trans_wait) = (v[0] as i32, v[1] as i32, v[2] as i32, v[3] as i32);
-                o.transp = f32::from_bits(v[4] as u32);
-                o.transp_ico = f32::from_bits(v[5] as u32);
-                o.transp_win = f32::from_bits(v[6] as u32);
+                (o.main_act, o.dat_act, o.opt_act, o.trans_wait) = (main, dat, opt, wait);
+                o.transp = f32::from_bits(transp);
+                o.transp_ico = f32::from_bits(ico);
+                o.transp_win = f32::from_bits(win);
                 for a in o.a_ico.iter_mut().chain(o.a_app.iter_mut()) {
                     a.localtp = 1.0;
                 }
                 o.a_win.localtp = 1.0;
-                let menu = Menu { ty: v[7] as i32, ..Menu::default() };
+                let menu = Menu { ty: menu, ..Menu::default() };
                 o.all_transparency(&menu);
                 println!(
                     "[{},{},{},{},{}]",
@@ -366,80 +581,52 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     tps(&o)
                 );
             }
-            "animate" => {
-                let v: Vec<String> = it.map(String::from).collect();
-                let n = |i: usize| -> i64 {
-                    let s = &v[i];
-                    if let Some(h) = s.strip_prefix("0x") {
-                        i64::from_str_radix(h, 16).unwrap()
-                    } else {
-                        s.parse().unwrap()
-                    }
-                };
-                let labels: Vec<&'static str> =
-                    v[5..].iter().map(|s| &*Box::leak(s.clone().into_boxed_str())).collect();
-                let fwd = labels.iter().map(|&l| (l, true)).collect();
-                let mut o = fresh(&files, vol, n(3) != 0, fwd);
-                (o.main_act, o.dat_act, o.opt_act) = (n(0) as i32, n(1) as i32, n(2) as i32);
-                o.rot_ico = [0.0, f32::from_bits(n(4) as u32), 0.0];
+            Req::Animate { main, dat, opt, paro, rot, fwd } => {
+                let mut o = fresh(&files, vol, paro, leak(fwd));
+                (o.main_act, o.dat_act, o.opt_act) = (main, dat, opt);
+                o.rot_ico = [0.0, f32::from_bits(rot), 0.0];
                 (o.ne_sw, o.dat_sw, o.opt_sw) = (7, 7, 7);
                 o.all_animate();
                 let c = trace::stop();
                 println!("[{},{},{},{},{}]", o.ne_sw, o.dat_sw, o.opt_sw, o.rot_ico[1].to_bits(), calls(&c));
             }
-            "setn" => {
-                let v = nums(&mut it);
-                let mut o = fresh(&files, vol, v[2] != 0, HashMap::new());
-                o.nut_lock = v[0] != 0;
-                o.nut_cur_no = v[1] as i32;
-                o.transp = f32::from_bits(v[3] as u32);
-                o.transp_ico = f32::from_bits(v[4] as u32);
+            Req::Setn { lock, cur, paro, transp, ico } => {
+                let mut o = fresh(&files, vol, paro, HashMap::new());
+                o.nut_lock = lock;
+                o.nut_cur_no = cur;
+                o.transp = f32::from_bits(transp);
+                o.transp_ico = f32::from_bits(ico);
                 o.main_act = 0;
                 o.demo_count = 99;
                 o.set_neutral();
                 let c = trace::stop();
                 println!("[{},{},{},{},{}]", o.main_act, o.demo_count, o.nut_lock as i32, tps(&o), calls(&c));
             }
-            "setnew" | "setparo" => {
+            r @ (Req::Setnew | Req::Setparo) => {
                 let mut o = fresh(&files, vol, false, HashMap::new());
                 o.main_act = 0;
-                if cmd == "setnew" {
+                if matches!(r, Req::Setnew) {
                     o.set_new_game();
                 } else {
                     o.set_parody_game();
                 }
                 println!("[{},{}]", o.main_act, calls(&trace::stop()));
             }
-            "setload" | "setopt" | "setnext" => {
-                let v = nums(&mut it);
-                let mut o = fresh(&files, vol, v[1] != 0, HashMap::new());
-                o.main_act = 0;
-                o.trans_wait = 9;
-                o.opt_sw = 9;
-                if cmd == "setload" {
-                    o.dat_act = v[0] as i32;
-                    o.set_data_load();
-                } else if cmd == "setnext" {
-                    o.set_next_data(v[0] as i32);
-                } else {
-                    o.set_option(v[0] as i32);
-                }
-                let c = trace::stop();
-                println!("[{},{},{},{}]", o.main_act, o.trans_wait, o.opt_sw, calls(&c));
-            }
-            "playload" => {
-                let v = nums(&mut it);
-                let mut o = fresh(&files, vol, v[5] != 0, HashMap::new());
-                (o.dat_act, o.dat_sw, o.flash_count, o.load_sw) = (v[0] as i32, v[1] as i32, v[2] as i32, v[3] != 0);
+            Req::Setload { act, paro } => set_screen(&files, vol, paro, |o| {
+                o.dat_act = act;
+                o.set_data_load();
+            }),
+            Req::Setnext { mode, paro } => set_screen(&files, vol, paro, |o| o.set_next_data(mode)),
+            Req::Setopt { mode, paro } => set_screen(&files, vol, paro, |o| o.set_option(mode)),
+            Req::Playload { act, sw, flash, load, result, paro } => {
+                let mut o = fresh(&files, vol, paro, HashMap::new());
+                (o.dat_act, o.dat_sw, o.flash_count, o.load_sw) = (act, sw, flash, load);
                 (o.main_act, o.start_mode, o.mask, o.transp, o.transp_ico) = (7, 0, 0, 0.5, 0.25);
                 // DataLoad_Control::Main_Control made to return RESULT: a
                 // cancel push on the slot choice (-1), a load flagged in
                 // LoadData (1), nothing (0).
-                let p = match v[4] {
-                    -1 => pad(CANCEL, 0, CANCEL),
-                    _ => Pad::default(),
-                };
-                if v[4] == 1 {
+                let p = if result == -1 { pad(CANCEL, 0, CANCEL) } else { Pad::default() };
+                if result == 1 {
                     o.data_load.data.slot_proc = 3;
                     o.data_load.data.load_flg = true;
                 }
@@ -461,18 +648,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     calls(&c)
                 );
             }
-            "playnext" => {
-                let v = nums(&mut it);
-                let mut o = fresh(&files, vol, v[5] != 0, HashMap::new());
-                (o.next_act, o.next_sw, o.flash_count, o.load_sw) = (v[0] as i32, v[1] as i32, v[2] as i32, v[3] != 0);
+            Req::Playnext { act, sw, flash, load, result, paro } => {
+                let mut o = fresh(&files, vol, paro, HashMap::new());
+                (o.next_act, o.next_sw, o.flash_count, o.load_sw) = (act, sw, flash, load);
                 (o.main_act, o.start_mode, o.mask, o.transp, o.transp_ico) = (11, 0, 0, 0.5, 0.25);
                 // NextDataLoad_Control::Main_Control made to return RESULT,
                 // as for playload.
-                let p = match v[4] {
-                    -1 => pad(CANCEL, 0, CANCEL),
-                    _ => Pad::default(),
-                };
-                if v[4] == 1 {
+                let p = if result == -1 { pad(CANCEL, 0, CANCEL) } else { Pad::default() };
+                if result == 1 {
                     o.next_load.data.slot_proc = 3;
                     o.next_load.data.load_flg = true;
                 }
@@ -494,13 +677,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     calls(&c)
                 );
             }
-            "playopt" => {
-                let v = nums(&mut it);
-                let mut o = fresh(&files, vol, v[4] != 0, HashMap::new());
-                (o.opt_act, o.opt_sw) = (v[0] as i32, v[1] as i32);
+            Req::Playopt { act, sw, request, push, paro } => {
+                let mut o = fresh(&files, vol, paro, HashMap::new());
+                (o.opt_act, o.opt_sw) = (act, sw);
                 (o.main_act, o.mask, o.transp, o.transp_ico, o.trans_wait) = (9, 0, 0.5, 0.25, 5);
-                let p = pad(v[3] as u32, 0, 0);
-                let mut w = World::new(v[2] as i32);
+                let p = pad(push, 0, 0);
+                let mut w = World::new(request);
                 o.play_option(&mut w.env(&p));
                 let c = trace::stop();
                 println!(
@@ -516,30 +698,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     calls(&c)
                 );
             }
-            "playnew" | "playparo" => {
-                let v = nums(&mut it);
+            r @ (Req::Playnew { nesw } | Req::Playparo { nesw }) => {
                 let mut o = fresh(&files, vol, false, HashMap::new());
                 trace::stop();
-                (o.ne_sw, o.main_act, o.new_game_sw, o.start_mode) = (v[0] as i32, 99, 9, 9);
+                (o.ne_sw, o.main_act, o.new_game_sw, o.start_mode) = (nesw, 99, 9, 9);
                 let p = Pad::default();
                 let mut w = World::new(-1);
-                if cmd == "playnew" {
+                if matches!(r, Req::Playnew { .. }) {
                     o.play_new_game();
                 } else {
                     o.play_parody_game(&mut w.env(&p));
                 }
                 println!("[{},{},{},{}]", o.main_act, o.new_game_sw, o.start_mode, w.parody as i32);
             }
-            "main" => {
-                let v: Vec<String> = it.map(String::from).collect();
-                let n = |i: usize| -> i64 { v[i].parse().unwrap() };
-                let labels: Vec<&'static str> =
-                    v[6..].iter().map(|s| &*Box::leak(s.clone().into_boxed_str())).collect();
-                let mut o = fresh(&files, vol, false, labels.iter().map(|&l| (l, true)).collect());
-                (o.main_act, o.mask, o.nut_act, o.dat_act, o.opt_act) =
-                    (n(0) as i32, n(1) as i32, n(3) as i32, n(4) as i32, n(5) as i32);
+            Req::Main { main, mask, push, nut, dat, opt, fwd } => {
+                let mut o = fresh(&files, vol, false, leak(fwd));
+                (o.main_act, o.mask, o.nut_act, o.dat_act, o.opt_act) = (main, mask, nut, dat, opt);
                 o.start_mode = 9;
-                let p = pad(n(2) as u32, 0, 0);
+                let p = pad(push, 0, 0);
                 let mut w = World::new(1);
                 let r = o.main(&mut w.env(&p));
                 let c = trace::stop();
@@ -556,20 +732,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     calls(&c)
                 );
             }
-            "newgame" => {
-                // newgame SW SAVE_VA HEX: ccSaveData::NewGame on that save.
-                let v: Vec<&str> = it.collect();
-                let sw: i32 = v[0].parse()?;
-                let va = u32::from_str_radix(v[1].trim_start_matches("0x"), 16)?;
-                let bytes: Vec<u8> =
-                    (0..v[2].len() / 2).map(|i| u8::from_str_radix(&v[2][2 * i..2 * i + 2], 16).unwrap()).collect();
-                let mut save = piney_data::save::SaveData::from_bytes(&bytes)?;
+            Req::Newgame { sw, va, save } => {
+                let mut save = piney_data::save::SaveData::from_bytes(&save.0)?;
                 let names = new_game(&mut save, sw, &tables, va);
                 let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
                 let list = |l: &[Vec<u8>]| l.iter().map(|n| format!("\"{}\"", hex(n))).collect::<Vec<_>>().join(",");
                 println!("[\"{}\",[{}],[{}]]", hex(save.bytes()), list(&names.spc), list(&names.ccs));
             }
-            "consts" => {
+            Req::Consts => {
                 // The boot questions' texts, the disc's (the harness's).
                 use piney_data::tables::{sjis::encode, title};
                 let hex = |s: &str| encode(s).iter().map(|x| format!("{x:02x}")).collect::<String>();
@@ -586,21 +756,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     hex(title::shared().highlight)
                 );
             }
-            "draw" => {
-                let v = nums(&mut it);
-                let mut o = fresh(&files, vol, v[1] != 0, HashMap::new());
-                o.main_act = v[0] as i32;
+            Req::Draw { act, paro } => {
+                let mut o = fresh(&files, vol, paro, HashMap::new());
+                o.main_act = act;
                 let mut ctx = Ctx::new(View::default());
                 o.all_draw(&mut ctx);
                 println!("{}", calls(&trace::stop()));
             }
-            "logo" => {
-                let v = nums(&mut it);
-                let mut s =
-                    Script { boot: Vec::new(), main: Vec::new(), logo_act: v[0] as i32, events: Vec::new(), vol };
+            Req::Logo { act, skip } => {
+                let mut s = Script { boot: Vec::new(), main: Vec::new(), logo_act: act, events: Vec::new(), vol };
                 let p = Pad::default();
                 let mut w = World::new(-1);
-                let mut skipped = v[1] != 0;
+                let mut skipped = skip;
                 let mut phase = task(&mut s, Phase::Logo, &mut w.env(&p), &mut skipped, true);
                 let mut breaths = 0;
                 let mut ret = 0;
@@ -616,24 +783,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let ev: Vec<String> = w.req.iter().filter_map(request_event).collect();
                 println!("[{},{},{},[{}]]", s.logo_act, ret, breaths, ev.join(","));
             }
-            "boot" => {
+            Req::Boot => {
                 let mut o = fresh(&files, vol, false, HashMap::new());
                 trace::stop();
                 let mut w = World::new(-1);
                 // The test starts saveSys->result at 0.
                 w.sys.result = 0;
                 let mut out = Vec::new();
-                for l in lines.by_ref() {
-                    let l = l?;
-                    if l.trim() == "end" {
-                        break;
-                    }
-                    let p = nums(&mut l.split_whitespace().skip(1).collect::<Vec<_>>().join(" ").split_whitespace());
-                    if p[0] != -99 {
-                        w.sys.result = p[0] as u32;
+                for BootStep::Frame { result, push, unpush, repeat } in until_end(&mut lines)? {
+                    if result != -99 {
+                        w.sys.result = result as u32;
                     }
                     trace::start(HashMap::new());
-                    let pd = pad(p[1] as u32, p[2] as u32, p[3] as u32);
+                    let pd = pad(push, unpush, repeat);
                     w.req.clear();
                     let r = o.play_boot_mem_card(&mut w.env(&pd));
                     let c = trace::stop();
@@ -652,16 +814,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 println!("[{}]", out.join(","));
             }
-            "thread" => {
-                // thread RESET SKIPS BOOT / MAIN, lists as comma-separated.
-                let v: Vec<&str> = it.collect();
-                let list = |s: &str| -> Vec<i32> {
-                    if s == "-" { Vec::new() } else { s.split(',').map(|x| x.parse().unwrap()).collect() }
-                };
-                let first_boot = v[0] == "0";
-                let mut skips = list(v[1]);
-                let mut s = Script { boot: list(v[2]), main: list(v[3]), logo_act: 0, events: Vec::new(), vol };
-                let frames: usize = v[4].parse().unwrap();
+            Req::Thread { reset, skips, boot, main, frames } => {
+                let first_boot = reset == 0;
+                let mut skips = skips.0;
+                let mut s = Script { boot: boot.0, main: main.0, logo_act: 0, events: Vec::new(), vol };
                 let p = Pad::default();
                 let mut w = World::new(-1);
                 let mut phase = Phase::Start;
@@ -685,77 +841,64 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 println!("[{}]", out.join(","));
             }
-            cmd @ ("load" | "loadnext") => {
+            r @ (Req::Load { .. } | Req::Loadnext { .. }) => {
                 // The disc's own LOAD, or its CONVERT (NextDataLoad_Control
                 // over the card's saves of the volume before); the save
                 // after it as the disc's slot file.
-                let v: Vec<&str> = it.collect();
-                let mut card = FilesCard::slot1(disc, v[0]);
+                let next = matches!(r, Req::Loadnext { .. });
+                let (Req::Load { card, port, file } | Req::Loadnext { card, port, file }) = r else { unreachable!() };
+                let mut card = FilesCard::slot1(disc, &card);
                 let mut sys = SaveSys::new(disc);
-                (sys.port, sys.file_num) = (v[1].parse()?, v[2].parse()?);
-                let mut dl = if cmd == "load" { DataLoad::new() } else { DataLoad::new_next() };
-                if cmd == "load" {
-                    dl.init(&mut sys);
-                } else {
+                (sys.port, sys.file_num) = (port, file);
+                let mut dl = if next { DataLoad::new_next() } else { DataLoad::new() };
+                if next {
                     dl.init_next(&mut sys);
+                } else {
+                    dl.init(&mut sys);
                 }
                 // The title's save before the load: the port's fresh one.
                 let mut state = piney_desktop::SaveState::fresh_with(&piney_desktop::InitText::of(disc));
-                let out = load_frames(&mut lines, &mut dl, &mut card, &mut sys, &mut state, &assets)?;
+                let out = load_frames(&until_end(&mut lines)?, &mut dl, &mut card, &mut sys, &mut state, &assets);
                 let hex: String = state.save.slot_bytes(disc).iter().map(|b| format!("{b:02x}")).collect();
                 println!("{{\"frames\":[{}],\"save\":\"{hex}\"}}", out.join(","));
             }
-            "loadgame" => {
-                let v: Vec<&str> = it.collect();
-                let va = u32::from_str_radix(v[0].trim_start_matches("0x"), 16)?;
-                let bytes: Vec<u8> =
-                    (0..v[1].len() / 2).map(|i| u8::from_str_radix(&v[1][2 * i..2 * i + 2], 16).unwrap()).collect();
-                let mut save = piney_data::save::SaveData::from_bytes(&bytes)?;
+            Req::Loadgame { va, save } => {
+                let mut save = piney_data::save::SaveData::from_bytes(&save.0)?;
                 let names = load_game(&mut save, &tables, va);
                 let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
                 let ccs: Vec<String> = names.ccs.iter().map(|n| format!("\"{}\"", hex(n))).collect();
                 println!("[\"{}\",[{}]]", hex(save.bytes()), ccs.join(","));
             }
-            "lit" => {
-                let frames = nums(&mut it);
-                println!("{}", lit(&iso_path, &archive, &frames)?);
-            }
-            other => panic!("unknown request {other}"),
+            Req::Lit(frames) => println!("{}", lit(&iso_path, &archive, &frames)?),
         }
     }
     Ok(())
 }
 
-/// The load screen's frames up to an `end` line, one `frame PUSH UNPUSH
-/// REPEAT COUNT` line each: `ccSaveSys`'s task (started by the title,
+/// The load screen's frames, one a `frame` line (`LoadStep`): `ccSaveSys`'s task (started by the title,
 /// as the boot check leaves it), then `Main_Control`; each frame's state,
 /// texts, packets and sounds as JSON.
 fn load_frames(
-    lines: &mut impl Iterator<Item = std::io::Result<String>>,
+    steps: &[LoadStep],
     dl: &mut DataLoad,
     card: &mut FilesCard,
     sys: &mut SaveSys,
     state: &mut piney_desktop::SaveState,
     assets: &DialogAssets,
-) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+) -> Vec<String> {
     sys.start_req(OPERATE_TITLE);
     (sys.result, sys.proccess) = (1, 1);
     let mut task = SaveSysTask::default();
     let mut out = Vec::new();
-    for l in lines.by_ref() {
-        let l = l?;
-        if l.trim() == "end" {
-            break;
-        }
-        let p = nums(&mut l.split_whitespace().skip(1).collect::<Vec<_>>().join(" ").split_whitespace());
+    for &LoadStep::Frame { push, unpush, repeat, count } in steps {
         task.frame(sys, card, state);
         let save = &state.save;
         let (ok, cancel) = (u32::from(save.assign_pad_ok()), u32::from(save.assign_pad_cancel()));
-        let pd = pad(p[0] as u32, p[1] as u32, p[2] as u32);
+        let pd = pad(push, unpush, repeat);
         let mut ctx = Ctx::new(View::default());
         let mut req = Vec::new();
         dataload::trace::start();
-        let mut d = Draw { ctx: &mut ctx, assets: Some(assets), count: p[3] as u32, frame_rate: 1 };
+        let mut d = Draw { ctx: &mut ctx, assets: Some(assets), count, frame_rate: 1 };
         let r = dl.main_control(&mut d, Keys { pad: &pd, ok, cancel }, sys, &mut req);
         let ev = dataload::trace::stop();
         let c = &dl.data;
@@ -775,7 +918,7 @@ fn load_frames(
             ev.join(",")
         ));
     }
-    Ok(out)
+    out
 }
 
 /// The `lit` request: see the module docs.

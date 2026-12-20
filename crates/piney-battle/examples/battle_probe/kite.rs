@@ -29,7 +29,9 @@ use piney_data::iso::Iso;
 use piney_data::save::SaveData;
 
 use crate::party_ai::{ai_json, msg_json, opt, read_ai, read_msg, show};
-use crate::{Names, Toks, list, read_char, read_env, state};
+use piney_probe::{Arg, Command, Counted, Error};
+
+use crate::{Names, Rec, Record, Toks, list, read_char, read_env, state, v4};
 
 /// The disc's player tables, read once.
 fn kite_tables() -> &'static KiteTables {
@@ -53,10 +55,6 @@ fn motion_tables() -> &'static MotionTables {
 
 fn floats(v: &[u32]) -> String {
     list(v.iter().copied())
-}
-
-fn vec4(t: &mut Toks) -> V4 {
-    std::array::from_fn(|_| t.u32())
 }
 
 /// What the world's calls answer, in order, and what they recorded.
@@ -439,7 +437,7 @@ fn spc_json(s: &Spc) -> String {
 }
 
 /// Everything a check sets up.
-struct Case {
+pub(crate) struct Case {
     scene: Scene,
     ents: Vec<usize>,
     party: Party,
@@ -457,113 +455,109 @@ struct Case {
     open: u32,
 }
 
-fn read_world(t: &mut Toks) -> Case {
-    let n = t.int() as usize;
+fn read_world(t: &mut Toks) -> Result<Case, Error> {
+    let n = t.arg::<usize>()?;
     let mut scene = Scene::default();
     let mut crew = Crew::default();
     for i in 0..n {
-        let mut c = read_char(t);
-        c.pos = std::array::from_fn(|_| t.u32());
-        c.base_mut().height = t.u32();
+        let mut c = read_char(t)?;
+        c.pos = t.arg()?;
+        c.base_mut().height = t.arg::<u32>()?;
         let s = Spc {
-            act_num: t.i16(),
-            target_char: opt(t),
-            move_flag: t.int() != 0,
-            now_speed: t.u32(),
-            cycle: t.i32(),
-            dist_tg: t.u32(),
-            spc_list_num: t.i32(),
-            run_flag: t.int() != 0,
-            ghost: t.int() != 0,
-            stop_flag: t.int() != 0,
-            stop_cnt: t.i16(),
-            walk_run_cnt: t.i32(),
+            act_num: t.arg::<i16>()?,
+            target_char: opt(t)?,
+            move_flag: t.arg::<bool>()?,
+            now_speed: t.arg::<u32>()?,
+            cycle: t.arg::<i32>()?,
+            dist_tg: t.arg::<u32>()?,
+            spc_list_num: t.arg::<i32>()?,
+            run_flag: t.arg::<bool>()?,
+            ghost: t.arg::<bool>()?,
+            stop_flag: t.arg::<bool>()?,
+            stop_cnt: t.arg::<i16>()?,
+            walk_run_cnt: t.arg::<i32>()?,
             ..Spc::default()
         };
         crew.spc.insert(i, s);
         scene.chars.push(c);
     }
-    let lists: Vec<Vec<usize>> = (0..3)
-        .map(|_| {
-            let k = t.int();
-            (0..k).map(|_| t.int() as usize).collect()
-        })
-        .collect();
+    let lists: [Counted<usize>; 3] = t.arg()?;
+    let lists = lists.map(|l| l.0);
     scene.pc_list = lists[0].clone();
     scene.ene_list = lists[1].clone();
     let ents = lists[2].clone();
     let mut party = Party::default();
     for m in party.members.iter_mut() {
-        *m = opt(t);
+        *m = opt(t)?;
     }
     for i in party.ids.iter_mut() {
-        *i = t.i32();
+        *i = t.arg::<i32>()?;
     }
-    party.num = t.i32();
+    party.num = t.arg::<i32>()?;
     let game = Game {
-        in_battle: t.i32(),
-        area: t.i32(),
-        field: t.i32(),
-        field_type: t.i32(),
-        field_attr: t.i32(),
-        menu_type: t.i32(),
-        event_lock: t.i32(),
-        spc_battle_condition: t.i16(),
-        party_strategy: t.i32(),
-        player: opt(t),
-        field_24: t.i32(),
-        pg_ride_flag: t.i32(),
+        in_battle: t.arg::<i32>()?,
+        area: t.arg::<i32>()?,
+        field: t.arg::<i32>()?,
+        field_type: t.arg::<i32>()?,
+        field_attr: t.arg::<i32>()?,
+        menu_type: t.arg::<i32>()?,
+        event_lock: t.arg::<i32>()?,
+        spc_battle_condition: t.arg::<i16>()?,
+        party_strategy: t.arg::<i32>()?,
+        player: opt(t)?,
+        field_24: t.arg::<i32>()?,
+        pg_ride_flag: t.arg::<i32>()?,
         area_prev: 0,
         server: 0,
     };
     let mut save = SaveData::new();
-    let k = t.int();
+    let k = t.arg::<i64>()?;
     let mut ids = Vec::new();
     for _ in 0..k {
-        let id = t.i16();
+        let id = t.arg::<i16>()?;
         ids.push(id);
         let at = SAVE_SKILL_LIST + 2 * SKILLS_PER_MEMBER * id as usize;
         for j in 0..SKILLS_PER_MEMBER {
-            save.set_i16(at + 2 * j, t.i16());
+            save.set_i16(at + 2 * j, t.arg::<i16>()?);
         }
         let at = SAVE_ITEM_LIST + 4 * ITEMS_PER_MEMBER * id as usize;
         for j in 0..ITEMS_PER_MEMBER {
-            save.set_i16(at + 4 * j, t.i16());
-            save.set_u8(at + 4 * j + 2, t.int() as u8);
-            save.set_u8(at + 4 * j + 3, t.int() as u8);
+            save.set_i16(at + 4 * j, t.arg::<i16>()?);
+            save.set_u8(at + 4 * j + 2, t.arg::<u8>()?);
+            save.set_u8(at + 4 * j + 3, t.arg::<u8>()?);
         }
     }
-    let k = t.int();
+    let k = t.arg::<i64>()?;
     for _ in 0..k {
-        let key = t.int() as usize;
-        let a = read_ai(t, key);
+        let key = t.arg::<usize>()?;
+        let a = read_ai(t, key)?;
         crew.ais.insert(key, a);
     }
     let s = &mut crew.sys;
-    s.time = t.u32();
-    s.entry_num = t.i16();
-    s.history_top = t.i16();
-    s.next_id = t.i16();
+    s.time = t.arg::<u32>()?;
+    s.entry_num = t.arg::<i16>()?;
+    s.history_top = t.arg::<i16>()?;
+    s.next_id = t.arg::<i16>()?;
     for m in s.msg_buff.iter_mut() {
-        *m = read_msg(t);
+        *m = read_msg(t)?;
     }
     for m in s.msg_history.iter_mut() {
-        *m = read_msg(t);
+        *m = read_msg(t)?;
     }
     for e in s.entry.iter_mut() {
-        *e = opt(t);
+        *e = opt(t)?;
     }
-    crew.select_attack_skill_result = t.i32();
-    crew.check_skill_other_flag = t.i32();
-    crew.check_heal_skill_other_flag = t.i32();
-    crew.ocarina_use_flag = t.i32();
-    let rng = Rand(t.int() as u64);
-    let k = t.int();
-    let hit_lm = (0..k).map(|_| t.u32()).collect();
-    let k = t.int();
-    let goal = (0..k).map(|_| t.i32()).collect();
+    crew.select_attack_skill_result = t.arg::<i32>()?;
+    crew.check_skill_other_flag = t.arg::<i32>()?;
+    crew.check_heal_skill_other_flag = t.arg::<i32>()?;
+    crew.ocarina_use_flag = t.arg::<i32>()?;
+    let rng = Rand(t.arg::<u64>()?);
+    let k = t.arg::<i64>()?;
+    let hit_lm = (0..k).map(|_| t.arg::<u32>()).collect::<Result<_, Error>>()?;
+    let k = t.arg::<i64>()?;
+    let goal = (0..k).map(|_| t.arg::<i32>()).collect::<Result<_, Error>>()?;
     let names = (0..n).map(|i| format!("c{i}")).collect();
-    Case {
+    Ok(Case {
         scene,
         ents,
         party,
@@ -578,109 +572,110 @@ fn read_world(t: &mut Toks) -> Case {
         input: Input::default(),
         env: Env::default(),
         open: 0,
-    }
+    })
 }
 
 /// The `KITE` block: Kite's `ccPlayer` beyond the world, the globals, the
 /// camera, the environment.
-fn read_kite(t: &mut Toks, w: &mut Case) {
+fn read_kite(t: &mut Toks, w: &mut Case) -> Result<(), Error> {
     let me = w.me;
     let c = &mut w.scene.chars[me];
-    c.spc_char.flags = t.u32();
-    c.spc_char.act_num = t.i16();
-    c.spc_char.act_num_old = t.i16();
+    c.spc_char.flags = t.arg::<u32>()?;
+    c.spc_char.act_num = t.arg::<i16>()?;
+    c.spc_char.act_num_old = t.arg::<i16>()?;
     let p = &mut w.p;
     let s = w.crew.spc.entry(me).or_default();
-    s.atk_anm_cnt = t.i16();
-    c.anm_flag = t.i16();
-    s.act_cnt = t.i16();
-    s.react_cnt = t.i16();
-    c.spc_char.attack = t.i16();
-    s.transfer_lag = t.i16();
-    c.spc_char.cloak = t.u32();
-    c.spc_char.cnt = t.i32();
-    c.spc_char.arms_effect_sw = t.i32();
-    c.target_char = opt(t);
-    s.dirc = vec4(t);
-    s.speed = t.u32();
-    s.speed_rate = t.u32();
-    s.move_pos = vec4(t);
-    s.body_hit.sw = t.int() != 0;
+    s.atk_anm_cnt = t.arg::<i16>()?;
+    c.anm_flag = t.arg::<i16>()?;
+    s.act_cnt = t.arg::<i16>()?;
+    s.react_cnt = t.arg::<i16>()?;
+    c.spc_char.attack = t.arg::<i16>()?;
+    s.transfer_lag = t.arg::<i16>()?;
+    c.spc_char.cloak = t.arg::<u32>()?;
+    c.spc_char.cnt = t.arg::<i32>()?;
+    c.spc_char.arms_effect_sw = t.arg::<i32>()?;
+    c.target_char = opt(t)?;
+    s.dirc = v4(t)?;
+    s.speed = t.arg::<u32>()?;
+    s.speed_rate = t.arg::<u32>()?;
+    s.move_pos = v4(t)?;
+    s.body_hit.sw = t.arg::<bool>()?;
     c.spc_char.hit_enabled = s.body_hit.sw;
-    s.hit_attribute = t.u32();
-    s.transparency = t.u32();
-    s.set_transparency = t.u32();
-    let pf = t.int();
+    s.hit_attribute = t.arg::<u32>()?;
+    s.transparency = t.arg::<u32>()?;
+    s.set_transparency = t.arg::<u32>()?;
+    let pf = t.arg::<i64>()?;
     p.camera_flag = pf & 1 != 0;
     p.inactive = pf & 2 != 0;
     p.install = pf & 4 != 0;
-    p.ctrl_type = t.i32();
-    p.prog_ctrl_flag = t.i32();
-    p.dist_tg = t.i32();
-    p.dirc_tg = t.u32();
-    p.pos_view = vec4(t);
-    p.pos_eye = vec4(t);
-    p.angle = vec4(t);
-    p.disk_offset = vec4(t);
-    p.target_count = t.i16();
-    p.act_one_two_cnt = t.i16();
-    p.stress = t.i16();
-    p.frame_spd = t.int() as u16;
-    let pad = Pad { pow_l: t.int() as u8, dirc_l: t.u32() };
-    let cmnd_target = t.int() != 0;
-    let warp = t.int() != 0;
-    let dne = t.int() != 0;
-    let b: [u32; 4] = std::array::from_fn(|_| t.u32());
+    p.ctrl_type = t.arg::<i32>()?;
+    p.prog_ctrl_flag = t.arg::<i32>()?;
+    p.dist_tg = t.arg::<i32>()?;
+    p.dirc_tg = t.arg::<u32>()?;
+    p.pos_view = v4(t)?;
+    p.pos_eye = v4(t)?;
+    p.angle = v4(t)?;
+    p.disk_offset = v4(t)?;
+    p.target_count = t.arg::<i16>()?;
+    p.act_one_two_cnt = t.arg::<i16>()?;
+    p.stress = t.arg::<i16>()?;
+    p.frame_spd = t.arg::<u16>()?;
+    let pad = Pad { pow_l: t.arg::<u8>()?, dirc_l: t.arg::<u32>()? };
+    let cmnd_target = t.arg::<bool>()?;
+    let warp = t.arg::<bool>()?;
+    let dne = t.arg::<bool>()?;
+    let b: [u32; 4] = t.arg()?;
     let bounds = MapBounds { min: [b[0], b[1]], max: [b[2], b[3]] };
     let sc = &mut w.script;
-    sc.cam_type = t.i32();
-    sc.cam_id = piney_battle::camera::CamId::from_raw(t.i32()).expect("camID 0-3");
-    sc.cam_rot = vec4(t);
-    sc.cam_reset = t.i32();
-    sc.cam_reset_dirc = t.u32();
-    sc.skc = t.int();
-    let menu = t.int() != 0;
+    sc.cam_type = t.arg::<i32>()?;
+    sc.cam_id = piney_battle::camera::CamId::from_raw(t.arg::<i32>()?).expect("camID 0-3");
+    sc.cam_rot = v4(t)?;
+    sc.cam_reset = t.arg::<i32>()?;
+    sc.cam_reset_dirc = t.arg::<u32>()?;
+    sc.skc = t.arg::<i64>()?;
+    let menu = t.arg::<bool>()?;
     let s = w.crew.spc.entry(me).or_default();
-    s.body_hit.radius = t.u32();
-    s.body_hit.height = t.u32();
+    s.body_hit.radius = t.arg::<u32>()?;
+    s.body_hit.height = t.arg::<u32>()?;
     w.input = Input { pad, cmnd_target, warp, dne, bounds, menu };
-    w.env = read_env(t);
+    w.env = read_env(t)?;
     // The id the character's own copy keeps (affect's CheckSysMsgID).
     let id = w.crew.sys_msg_id(me);
     w.scene.chars[me].spc_char.sys_msg_id = id;
+    Ok(())
 }
 
-fn read_script(t: &mut Toks, sc: &mut Script) {
-    let n = t.int();
-    sc.req = (0..n).map(|_| t.int()).collect();
-    let n = t.int();
-    sc.fwd = (0..n).map(|_| t.int()).collect();
-    let n = t.int();
+fn read_script(t: &mut Toks, sc: &mut Script) -> Result<(), Error> {
+    let n = t.arg::<i64>()?;
+    sc.req = (0..n).map(|_| t.arg::<i64>()).collect::<Result<_, Error>>()?;
+    let n = t.arg::<i64>()?;
+    sc.fwd = (0..n).map(|_| t.arg::<i64>()).collect::<Result<_, Error>>()?;
+    let n = t.arg::<i64>()?;
     sc.notes = (0..n)
         .map(|_| {
-            let k = t.int();
-            (0..k).map(|_| Note { event: t.u32(), param: t.u32() }).collect()
+            Ok(t.arg::<Counted<(u32, u32)>>()?.0.into_iter().map(|(event, param)| Note { event, param }).collect())
         })
-        .collect();
-    let n = t.int();
-    sc.land = (0..n).map(|_| t.u32()).collect();
-    let n = t.int();
-    sc.result = (0..n).map(|_| t.int()).collect();
-    let n = t.int();
-    sc.attr = (0..n).map(|_| t.u32()).collect();
-    let n = t.int();
-    sc.hit = (0..n).map(|_| (t.i32(), t.u32(), t.u32())).collect();
-    let n = t.int();
-    sc.trans = (0..n).map(|_| t.int()).collect();
-    let n = t.int();
-    sc.center = (0..n).map(|_| vec4(t)).collect();
-    let n = t.int();
-    sc.draw = (0..n).map(|_| (t.int(), t.u32())).collect();
-    let n = t.int();
-    sc.eye = (0..n).map(|_| t.u32()).collect();
-    let n = t.int();
-    sc.line = (0..n).map(|_| t.u32()).collect();
-    sc.open = t.u32();
+        .collect::<Result<_, Error>>()?;
+    let n = t.arg::<i64>()?;
+    sc.land = (0..n).map(|_| t.arg::<u32>()).collect::<Result<_, Error>>()?;
+    let n = t.arg::<i64>()?;
+    sc.result = (0..n).map(|_| t.arg::<i64>()).collect::<Result<_, Error>>()?;
+    let n = t.arg::<i64>()?;
+    sc.attr = (0..n).map(|_| t.arg::<u32>()).collect::<Result<_, Error>>()?;
+    let n = t.arg::<i64>()?;
+    sc.hit = (0..n).map(|_| Ok((t.arg::<i32>()?, t.arg::<u32>()?, t.arg::<u32>()?))).collect::<Result<_, Error>>()?;
+    let n = t.arg::<i64>()?;
+    sc.trans = (0..n).map(|_| t.arg::<i64>()).collect::<Result<_, Error>>()?;
+    let n = t.arg::<i64>()?;
+    sc.center = (0..n).map(|_| v4(t)).collect::<Result<_, Error>>()?;
+    let n = t.arg::<i64>()?;
+    sc.draw = (0..n).map(|_| Ok((t.arg::<i64>()?, t.arg::<u32>()?))).collect::<Result<_, Error>>()?;
+    let n = t.arg::<i64>()?;
+    sc.eye = (0..n).map(|_| t.arg::<u32>()).collect::<Result<_, Error>>()?;
+    let n = t.arg::<i64>()?;
+    sc.line = (0..n).map(|_| t.arg::<u32>()).collect::<Result<_, Error>>()?;
+    sc.open = t.arg::<u32>()?;
+    Ok(())
 }
 
 impl Case {
@@ -917,11 +912,16 @@ fn main_run_ai(w: &mut Case, pokes: &[[i64; 4]], n: i64, t: &Tables, kt: &KiteTa
 }
 
 /// `kite frames BOUNDS PLAYER POINT`: the frame conversions.
-fn frames(t: &mut Toks) -> String {
-    let b: [u32; 4] = std::array::from_fn(|_| t.u32());
+#[derive(Arg, Clone, Copy)]
+pub(crate) struct Frames {
+    bounds: [u32; 4],
+    me: V4,
+    p: V4,
+}
+
+fn frames(f: Frames) -> String {
+    let Frames { bounds: b, me, p } = f;
     let b = MapBounds { min: [b[0], b[1]], max: [b[2], b[3]] };
-    let me = vec4(t);
-    let p = vec4(t);
     let with = |(v, r): (V4, bool)| {
         let mut l: Vec<i64> = v.iter().map(|&x| i64::from(x)).collect();
         l.push(i64::from(r));
@@ -941,27 +941,75 @@ fn frames(t: &mut Toks) -> String {
     )
 }
 
-/// Answers a command this module knows; None for any other.
-pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<String> {
-    if cmd != "kite" {
-        return None;
+/// A Kite function, by the game's (some mangled) name; `MainRunAi` is the
+/// probe's own frame loop.
+#[derive(Command, Clone, Copy, PartialEq, Eq)]
+#[command(verbatim)]
+pub(crate) enum Func {
+    #[command(name = "AnimCtrl__8ccPlayerFv")]
+    AnimCtrl,
+    #[command(name = "Main__8ccPlayerFv")]
+    Main,
+    #[command(name = "ControlMove__8ccPlayerFv")]
+    ControlMove,
+    #[command(name = "Attack__8ccPlayerFP6ccChari")]
+    Attack,
+    CheckNote,
+    AttackCancel,
+    BreakSomething,
+    DamageActuate,
+    ResultOfConditions,
+    #[command(name = "ccPlayerMenuCheck")]
+    MenuCheck,
+    CheckControlMode,
+    SetTargetDist,
+    SetTargetDirc,
+    ReadSysMsg2,
+    MainRunAi,
+}
+
+#[derive(Command)]
+pub(crate) enum Req {
+    /// `kite frames BOUNDS[4] ME[4] P[4]`, or `kite FUNC N NARGS ARGS...
+    /// WORLD KITE SCRIPT NPOKE (FRAME KIND I V)...`.
+    Kite(Rec<KiteReq>),
+}
+
+pub(crate) enum KiteReq {
+    /// The map's frame conversions.
+    Frames(Frames),
+    /// `FUNC` run `N` frames, the pokes applied at their frames.
+    Run { f: Func, n: i64, args: Vec<i64>, case: Box<Case>, pokes: Vec<[i64; 4]> },
+}
+
+impl Record for KiteReq {
+    fn read(t: &mut Toks) -> Result<KiteReq, Error> {
+        if t.0.peek() == Some("frames") {
+            t.word()?;
+            return Ok(KiteReq::Frames(t.arg()?));
+        }
+        let (f, n) = (t.arg()?, t.arg()?);
+        let args = t.arg::<Counted<i64>>()?.0;
+        let mut case = Box::new(read_world(t)?);
+        read_kite(t, &mut case)?;
+        read_script(t, &mut case.script)?;
+        let pokes = t.arg::<Counted<[i64; 4]>>()?.0;
+        Ok(KiteReq::Run { f, n, args, case, pokes })
     }
-    let f = t.word().to_string();
-    if f == "frames" {
-        return Some(frames(t));
-    }
-    let n = t.int();
-    let args: Vec<i64> = (0..t.int()).map(|_| t.int()).collect();
-    let mut w = read_world(t);
-    read_kite(t, &mut w);
-    read_script(t, &mut w.script);
-    let pokes: Vec<[i64; 4]> = (0..t.int()).map(|_| std::array::from_fn(|_| t.int())).collect();
+}
+
+pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
+    let Req::Kite(Rec(req)) = req;
+    let (f, n, args, mut w, pokes) = match req {
+        KiteReq::Frames(f) => return frames(f),
+        KiteReq::Run { f, n, args, case, pokes } => (f, n, args, *case, pokes),
+    };
     let tb: &Tables = tables;
     let kt = kite_tables();
     let me = w.me;
     w.open = w.script.open;
-    if f == "MainRunAi" {
-        return Some(main_run_ai(&mut w, &pokes, n, tb, kt));
+    if f == Func::MainRunAi {
+        return main_run_ai(&mut w, &pokes, n, tb, kt);
     }
     let o = |v: i64| if v < 0 { None } else { Some(v as usize) };
     let mut ret: i64 = 0;
@@ -969,63 +1017,63 @@ pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<Str
         for p in pokes.iter().filter(|p| p[0] == frame) {
             w.poke(p[1], p[2], p[3]);
         }
-        ret = match f.as_str() {
-            "AnimCtrl__8ccPlayerFv" => {
+        ret = match f {
+            Func::AnimCtrl => {
                 kite::anim_ctrl(&mut w.cx(tb, kt), me);
                 0
             }
-            "Main__8ccPlayerFv" => {
+            Func::Main => {
                 kite::main(&mut w.cx(tb, kt), me);
                 0
             }
-            "ControlMove__8ccPlayerFv" => kite::control_move(&mut w.cx(tb, kt), me).into(),
-            "Attack__8ccPlayerFP6ccChari" => {
+            Func::ControlMove => kite::control_move(&mut w.cx(tb, kt), me).into(),
+            Func::Attack => {
                 let r = kite::attack(&mut w.ai_ctx(tb), me, args[0] as usize, args[1] as i32);
                 r.into()
             }
-            "CheckNote" => {
+            Func::CheckNote => {
                 let note = Note { event: args[0] as u32, param: args[1] as u32 };
                 kite::check_note(&mut w.cx(tb, kt), me, note);
                 kite::to_spc(&w.scene, &mut w.crew, me);
                 0
             }
-            "AttackCancel" => {
+            Func::AttackCancel => {
                 kite::attack_cancel(&mut w.scene, &mut w.crew, me);
                 0
             }
-            "BreakSomething" => {
+            Func::BreakSomething => {
                 kite::break_something(&mut w.cx(tb, kt), me, o(args[0]));
                 0
             }
-            "DamageActuate" => {
+            Func::DamageActuate => {
                 if let Some(out) = kite::damage_actuate(kt, w.scene.chars[me].spc_char.act_num, args[0] as i32) {
                     w.script.out(out);
                 }
                 0
             }
-            "ResultOfConditions" => {
+            Func::ResultOfConditions => {
                 kite::result_of_conditions(&w.scene.chars[me], &mut w.p);
                 0
             }
-            "ccPlayerMenuCheck" => i64::from(kite::menu_check(&w.party, &w.scene, me, args[0] as i32)),
-            "CheckControlMode" => i64::from(kite::check_control_mode(&w.crew, me)),
-            "SetTargetDist" => {
+            Func::MenuCheck => i64::from(kite::menu_check(&w.party, &w.scene, me, args[0] as i32)),
+            Func::CheckControlMode => i64::from(kite::check_control_mode(&w.crew, me)),
+            Func::SetTargetDist => {
                 kite::set_target_dist(tb.volume, &mut w.scene, me, &mut w.p);
                 kite::to_spc(&w.scene, &mut w.crew, me);
                 0
             }
-            "SetTargetDirc" => {
+            Func::SetTargetDirc => {
                 kite::set_target_dirc(&mut w.cx(tb, kt), me);
                 kite::to_spc(&w.scene, &mut w.crew, me);
                 0
             }
-            "ReadSysMsg2" => {
+            Func::ReadSysMsg2 => {
                 let won = crate::probe_volume() != piney_data::volume::Volume::Inf && w.game.spc_battle_condition == 5;
                 kite::read_sys_msg2(&mut w.crew, me, won);
                 0
             }
-            _ => return Some(format!("{{\"error\":\"unknown kite function {f}\"}}")),
+            Func::MainRunAi => unreachable!("answered above"),
         };
     }
-    Some(w.answer(ret))
+    w.answer(ret)
 }

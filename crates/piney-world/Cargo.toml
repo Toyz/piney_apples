@@ -20,6 +20,7 @@ glam.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+piney-probe = { path = "../piney-probe" }
 piney-gs.workspace = true
 piney-demo = { path = "../piney-demo" }
 

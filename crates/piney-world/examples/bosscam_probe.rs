@@ -14,18 +14,18 @@ use piney_battle::boss::cam::{BossCam, off_boss_camera};
 use piney_battle::party::kite;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
-use piney_world::camera::{Cam, CamPad, Camera};
+use piney_world::camera::{Cam, Camera};
 use piney_world::combat::Show;
-use piney_world::ee;
 use piney_world::hit::{HitModel, Hits};
 
 #[path = "common/kite_run.rs"]
 mod kite_run;
-use kite_run::{KiteRun, Start};
-
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
-}
+#[path = "common/pad.rs"]
+mod pad;
+use kite_run::{Begin, KiteRun};
+use pad::{Pad, pad};
+use piney_probe::Command;
+use piney_world::ee::V4;
 
 fn list(v: &[u32]) -> String {
     format!("[{}]", v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", "))
@@ -90,20 +90,23 @@ fn boss_cam(b: &BossCam) -> String {
     )
 }
 
-fn pad_at(w: &[&str], at: usize) -> CamPad {
-    let n = |i: usize| hex(w[i]);
-    if w.len() < at + 18 {
-        return CamPad::default();
-    }
-    CamPad {
-        direct: n(at),
-        push: n(at + 1),
-        pow_l: n(at + 2) as u8,
-        dirc_l: n(at + 3),
-        pow_r: n(at + 4) as u8,
-        dirc_r: n(at + 5),
-        pow: std::array::from_fn(|k| n(at + 6 + k) as u8),
-    }
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    /// `start AREA X Y Z DIRCZ SCHEME MODE SEED`: Kite and the camera (in a
+    /// town whatever AREA says).
+    Start {
+        _area: u32,
+        begin: Begin,
+    },
+    Frame(Option<Pad>),
+    Boss(V4),
+    Sway,
+    Mode(i32, u32),
+    Quake([u32; 3]),
+    Main(V4, Option<Pad>),
+    Note(u32),
+    Off,
 }
 
 struct Run {
@@ -122,79 +125,66 @@ fn main() {
     let mut run: Option<Run> = None;
     for line in std::io::stdin().lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let n = |i: usize| hex(w[i]);
-        let v4 = |i: usize| [n(i), n(i + 1), n(i + 2), n(i + 3)];
-        match w.first().copied() {
-            Some("start") => {
+        match Req::parse(&line).unwrap_or_else(|e| panic!("bad request {line}: {e}")) {
+            Req::Start { begin, .. } => {
                 let mut hits = Hits::new(volume, models.clone());
-                let start = Start {
-                    pos: [n(2), n(3), n(4), ee::ONE],
-                    dirc_z: n(5),
-                    scheme: n(6) as i32,
-                    mode: n(7) as i8,
-                    seed: n(8),
-                    area: 0,
-                    arriving: true,
-                };
+                let start = begin.start(0);
                 let kite = KiteRun::new(&data, &body, &mut hits, &start);
                 run = Some(Run { hits, kite, boss: None });
                 println!("{{}}");
             }
-            Some("frame") => {
+            Req::Frame(p) => {
                 let r = run.as_mut().unwrap();
-                let pad = pad_at(&w, 1);
-                r.kite.frame(pad, &mut r.hits);
+                r.kite.frame(pad(p), &mut r.hits);
                 println!("{}", cameras(&r.kite.camera));
             }
-            Some("boss") => {
+            Req::Boss(transfer) => {
                 let r = run.as_mut().unwrap();
                 let at = r.kite.pos();
                 let c = &mut r.kite.camera;
-                let b = BossCam::new(&mut c.list, c.scheme, v4(1), at);
+                let b = BossCam::new(&mut c.list, c.scheme, transfer, at);
                 println!("{{\"boss\": {}, \"cameras\": {}}}", boss_cam(&b), cameras(&r.kite.camera));
                 r.boss = Some(b);
             }
-            Some("sway") => {
+            Req::Sway => {
                 run.as_mut().unwrap().boss.as_mut().unwrap().zrot_control = true;
                 println!("{{}}");
             }
-            Some("mode") => {
+            Req::Mode(mode, range) => {
                 let r = run.as_mut().unwrap();
                 let b = r.boss.as_mut().unwrap();
-                b.set_mode_range(n(1) as i32, n(2), &mut r.kite.camera.list);
+                b.set_mode_range(mode, range, &mut r.kite.camera.list);
                 println!("{{\"boss\": {}}}", boss_cam(b));
             }
-            Some("quake") => {
+            Req::Quake(v) => {
                 let r = run.as_mut().unwrap();
-                r.boss.as_mut().unwrap().quake([n(1), n(2), n(3)]);
+                r.boss.as_mut().unwrap().quake(v);
                 println!("{{}}");
             }
-            Some("main") => {
+            Req::Main(boss, p) => {
                 let r = run.as_mut().unwrap();
-                let pad = pad_at(&w, 5);
+                let pad = pad(p);
                 let at = r.kite.pos();
                 let b = r.boss.as_mut().unwrap();
                 let c = &mut r.kite.camera;
-                b.cam_main(&mut c.list, c.scheme, &pad, at, v4(1));
+                b.cam_main(&mut c.list, c.scheme, &pad, at, boss);
                 let (b, s) = (boss_cam(b), sounds(&r.kite));
                 println!("{{\"boss\": {b}, \"cameras\": {}, \"sounds\": {s}}}", cameras(&r.kite.camera));
             }
             // A note's sound at Kite's Draw (ccPlayer::Main's, after its
             // CameraPosSet): `ccSeSetParamSPC(param, Kite)` in the frame's
             // show stream.
-            Some("note") => {
+            Req::Note(param) => {
                 let r = run.as_mut().unwrap();
                 let k = r.kite.kite();
-                r.kite.combat.shows.push(Show::Kite(k, kite::Out::Sound { param: hex(w[1]) }));
+                r.kite.combat.shows.push(Show::Kite(k, kite::Out::Sound { param }));
                 println!("{{}}");
             }
-            Some("off") => {
+            Req::Off => {
                 let r = run.as_mut().unwrap();
                 off_boss_camera(&mut r.kite.camera.list);
                 println!("{}", cameras(&r.kite.camera));
             }
-            _ => panic!("bad request: {line}"),
         }
     }
 }

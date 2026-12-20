@@ -6,6 +6,7 @@
 use std::io::{BufRead, Write};
 
 use piney_data::model::{Kind, Mmat, Model};
+use piney_probe::{Arg, Error, Radix, Words};
 
 fn model(scale: f32, positions: Vec<[i16; 3]>) -> Model {
     let mmat = Mmat {
@@ -24,17 +25,27 @@ fn model(scale: f32, positions: Vec<[i16; 3]>) -> Model {
     Model { offset: 0, end: 0, object: 0, scale, mtype: 0, flag: 0, zoffs: 0, mmats: vec![mmat] }
 }
 
-struct Cursor<'a>(std::str::SplitWhitespace<'a>);
+/// A request: the base model, then each target and its weight.
+struct Morph {
+    base: Model,
+    targets: Vec<(Model, f32)>,
+}
 
-impl Cursor<'_> {
-    fn bits(&mut self) -> f32 {
-        f32::from_bits(u32::from_str_radix(self.0.next().unwrap(), 16).unwrap())
-    }
-    fn int(&mut self) -> i64 {
-        self.0.next().unwrap().parse().unwrap()
-    }
-    fn positions(&mut self, n: usize) -> Vec<[i16; 3]> {
-        (0..n).map(|_| [0; 3].map(|_| self.int() as i16)).collect()
+impl Arg for Morph {
+    fn take(w: &mut Words<'_>, _: Radix) -> Result<Morph, Error> {
+        let bits = |w: &mut Words<'_>| u32::take(w, Radix::Hex).map(f32::from_bits);
+        let base_scale = bits(w)?;
+        let (n, k) = <(usize, usize)>::take(w, Radix::Dec)?;
+        let positions =
+            |w: &mut Words<'_>| (0..n).map(|_| <[i16; 3]>::take(w, Radix::Dec)).collect::<Result<Vec<_>, _>>();
+        let base = model(base_scale, positions(w)?);
+        let targets = (0..k)
+            .map(|_| {
+                let (scale, weight) = (bits(w)?, bits(w)?);
+                Ok((model(scale, positions(w)?), weight))
+            })
+            .collect::<Result<_, Error>>()?;
+        Ok(Morph { base, targets })
     }
 }
 
@@ -42,16 +53,8 @@ fn main() {
     let mut out = std::io::stdout().lock();
     for line in std::io::stdin().lock().lines() {
         let line = line.unwrap();
-        let mut c = Cursor(line.split_whitespace());
-        let base_scale = c.bits();
-        let (n, k) = (c.int() as usize, c.int() as usize);
-        let base = model(base_scale, c.positions(n));
-        let targets: Vec<(Model, f32)> = (0..k)
-            .map(|_| {
-                let (scale, weight) = (c.bits(), c.bits());
-                (model(scale, c.positions(n)), weight)
-            })
-            .collect();
+        let Morph { base, targets } =
+            piney_probe::record(&line, Radix::Dec).unwrap_or_else(|e| panic!("bad request {line}: {e}"));
         let targets: Vec<(&Model, f32)> = targets.iter().map(|(m, w)| (m, *w)).collect();
         let m = base.morph(0, &targets).unwrap();
         let s: Vec<String> = m.iter().flatten().map(|v| v.to_string()).collect();

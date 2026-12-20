@@ -12,6 +12,7 @@ use piney_data::archive::Archive;
 use piney_data::dungeon::Rng;
 use piney_data::iso::Iso;
 use piney_data::statics::DrawPass;
+use piney_probe::Command;
 use piney_world::camera::{Cam, CamList};
 use piney_world::ee::{self, V4};
 use piney_world::systems::clouds::Clouds;
@@ -25,8 +26,45 @@ use piney_world::systems::{Drawn, Kind, Piece};
 use piney_world::town::dun_loireag::{CLOUD_SKY, SUN};
 use piney_world::town::{Town, water_st};
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    New {
+        crisis: bool,
+        seed: u32,
+    },
+    Draw {
+        eye: [u32; 3],
+        player: [u32; 3],
+        puppet: bool,
+        view: V4,
+        rot: V4,
+        rot2: V4,
+        kind: i32,
+    },
+    Watermodel(usize),
+    /// `wateruv TOWN EYE[3] LW[16] AT[4] WS[16]`.
+    Wateruv {
+        town: usize,
+        eye: [u32; 3],
+        lw: [V4; 4],
+        at: V4,
+        ws: [V4; 4],
+    },
+}
+
+/// The town's water (its first frame), read once.
+fn water_of<'w>(
+    waters: &'w mut [Option<piney_world::town::WaterZero>; 2],
+    archive: &Arc<Archive>,
+    volume: piney_data::volume::Volume,
+    k: usize,
+) -> &'w piney_world::town::WaterZero {
+    waters[k].get_or_insert_with(|| {
+        let t = Town::open(archive, volume, k as i32, false).unwrap();
+        let water = t.systems().get::<Water>();
+        water.unwrap_or_else(|| panic!("town {k} has no water")).zero.clone()
+    })
 }
 
 fn list<T: std::fmt::Display>(v: impl IntoIterator<Item = T>) -> String {
@@ -113,23 +151,18 @@ fn main() {
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let n = |i: usize| hex(w[i]);
-        let v4 = |i: usize| -> V4 { [n(i), n(i + 1), n(i + 2), n(i + 3)] };
-        match w.first().copied() {
-            Some("new") => {
-                let t = Town::open_with(&archive, volume, 1, n(1) != 0, &mut rng).unwrap();
-                rng = Rng::new(n(2));
+        match Req::parse(&line).unwrap_or_else(|e| panic!("bad request {line}: {e}")) {
+            Req::New { crisis, seed } => {
+                let t = Town::open_with(&archive, volume, 1, crisis, &mut rng).unwrap();
+                rng = Rng::new(seed);
                 kept = piney_desktop::SaveState::fresh();
                 println!("{}", state(&t));
                 town = Some(t);
             }
-            Some("draw") => {
+            Req::Draw { eye: [ex, ey, ez], player: [px, py, pz], puppet, view, rot, rot2, kind } => {
                 let t = town.as_mut().unwrap();
-                let eye = [n(1), n(2), n(3), ee::ONE];
-                let player = [n(4), n(5), n(6), ee::ONE];
-                let puppet = n(7) != 0;
-                let (view, rot, rot2, kind) = (v4(8), v4(12), v4(16), n(20) as i32);
+                let eye = [ex, ey, ez, ee::ONE];
+                let player = [px, py, pz, ee::ONE];
                 let cam = Cam { pos: eye, view, rot, rot3: rot2, kind, ..Cam::default() };
                 let cams = CamList::new(volume, cam);
                 let v = MapView { player, puppet_show: puppet, ..MapView::new(&cams, &NO_SCREEN) };
@@ -192,27 +225,19 @@ fn main() {
                     list(&scrolls.v)
                 );
             }
-            Some("watermodel") | Some("wateruv") => {
-                let (cmd, k) = (w[0], n(1) as usize);
-                let w = waters[k].get_or_insert_with(|| {
-                    let t = Town::open(&archive, volume, k as i32, false).unwrap();
-                    let water = t.systems().get::<Water>();
-                    water.unwrap_or_else(|| panic!("town {k} has no water")).zero.clone()
-                });
-                if cmd == "watermodel" {
-                    let p = list(w.model.mmats[0].positions.iter().flatten().map(|&c| i32::from(c)));
-                    println!("{{\"scale\": {}, \"positions\": {p}}}", w.model.scale.to_bits());
-                    continue;
-                }
-                let eye = [n(2), n(3), n(4), ee::ONE];
-                let m16 = |i: usize| -> [V4; 4] { [v4(i), v4(i + 4), v4(i + 8), v4(i + 12)] };
-                let (lw, at, ws) = (m16(5), v4(21), m16(25));
+            Req::Watermodel(k) => {
+                let w = water_of(&mut waters, &archive, volume, k);
+                let p = list(w.model.mmats[0].positions.iter().flatten().map(|&c| i32::from(c)));
+                println!("{{\"scale\": {}, \"positions\": {p}}}", w.model.scale.to_bits());
+            }
+            Req::Wateruv { town: k, eye: [ex, ey, ez], lw, at, ws } => {
+                let w = water_of(&mut waters, &archive, volume, k);
+                let eye = [ex, ey, ez, ee::ONE];
                 match water_st(volume, &w.model, &lw, at, eye, w.reach, &ws) {
                     Some(st) => println!("{}", list(st.iter().map(|s| list(*s)))),
                     None => println!("null"),
                 }
             }
-            _ => println!("{{}}"),
         }
     }
 }

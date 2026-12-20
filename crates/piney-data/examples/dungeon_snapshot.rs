@@ -13,6 +13,39 @@ use std::io::{BufRead, Write as _};
 use piney_data::archive::Archive;
 use piney_data::dungeon::{self, Dummies, Params, SaveFlag, Tables, TexClut, TypeRule};
 use piney_data::volume::Volume;
+use piney_probe::{Arg, Command};
+
+#[derive(Command)]
+enum Req {
+    Random(Random),
+    Story(i32, i32),
+    /// `type RULE FIELDTYPE EVENT FLAG SAVE`.
+    Type(Rule, u32, i32, i32, bool),
+    Dummies(String),
+    /// `fog DTYPE CLUT TEX EVENT`.
+    Fog(u8, u8, u8, u32),
+    Texclut(u32, u32),
+}
+
+/// `own` the volume's rule, `plain` Mutation's on this volume's tables.
+#[derive(Command, Clone, Copy)]
+enum Rule {
+    Own,
+    Plain,
+}
+
+#[derive(Arg)]
+struct Random {
+    seed: u32,
+    dtype: u8,
+    level_max: u32,
+    room_max: u32,
+    server: u32,
+    volume: u32,
+    word_a: u32,
+    field_type: u32,
+    code: u32,
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -43,36 +76,38 @@ fn main() {
     let mut out = std::io::BufWriter::new(stdout.lock());
     for line in std::io::stdin().lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let n = |i: usize| -> i64 { w[i].parse().unwrap() };
-        let json = match w.first().copied() {
-            Some("random") => {
+        let req = Req::parse(&line).unwrap_or_else(|e| panic!("bad request {line}: {e}"));
+        let json = match req {
+            Req::Random(r) => {
                 let p = Params {
-                    seed: n(1) as u32,
-                    dtype: n(2) as u8,
-                    level_max: n(3) as u32,
-                    room_max: n(4) as u32,
-                    server: n(5) as u32,
-                    volume: n(6) as u32,
-                    word_a: n(7) as u32,
-                    field_type: n(8) as u32,
-                    code: n(9) as u32,
+                    seed: r.seed,
+                    dtype: r.dtype,
+                    level_max: r.level_max,
+                    room_max: r.room_max,
+                    server: r.server,
+                    volume: r.volume,
+                    word_a: r.word_a,
+                    field_type: r.field_type,
+                    code: r.code,
                 };
                 let d = dummies
                     .entry(p.dtype)
                     .or_insert_with(|| Dummies::load(&archive, tables, p.dtype, 0).expect("dungeon CCS"));
                 random(tables, &p, d)
             }
-            Some("story") => story(tables, n(1) as i32, n(2) as i32),
-            Some("type") => {
-                let rule = if w[1] == "plain" { &plain } else { &tables.types };
-                let t = rule.types(n(2) as u32, n(3) as i32, n(4) as i32, n(5) != 0);
+            Req::Story(event, index) => story(tables, event, index),
+            Req::Type(rule, field_type, event, flag, save) => {
+                let rule = match rule {
+                    Rule::Plain => &plain,
+                    Rule::Own => &tables.types,
+                };
+                let t = rule.types(field_type, event, flag, save);
                 format!("[{}, {}]", t[0], t[1])
             }
-            Some("dummies") => counts(tables, &archive, w[1]),
-            Some("fog") => {
-                let tc = TexClut { clut_type: n(2) as u8, tex_type: n(3) as u8 };
-                let (table, index) = tables.fog_table(n(1) as u8, tc, n(4) as u32);
+            Req::Dummies(file) => counts(tables, &archive, &file),
+            Req::Fog(dtype, clut_type, tex_type, event) => {
+                let tc = TexClut { clut_type, tex_type };
+                let (table, index) = tables.fog_table(dtype, tc, event);
                 let row = &table.rows[index];
                 format!(
                     "{{\"table\": {}, \"index\": {index}, \"fog\": {}, \"ambient\": {}}}",
@@ -81,11 +116,10 @@ fn main() {
                     list(row.ambient(), |v| v.to_bits().to_string()),
                 )
             }
-            Some("texclut") => {
-                let tc = tables.tex_clut(n(1) as u32, n(2) as u32);
+            Req::Texclut(a, b) => {
+                let tc = tables.tex_clut(a, b);
                 format!("[{}, {}]", tc.clut_type, tc.tex_type)
             }
-            _ => panic!("bad request: {line}"),
         };
         writeln!(out, "{json}").unwrap();
     }

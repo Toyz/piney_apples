@@ -13,6 +13,7 @@ use std::io::{BufRead, Write};
 use piney_battle::enemy::breath::{BrInfo, BrParam, BrPart, Breath, BreathOut, BreathWorld};
 use piney_battle::geom::{self, F, M4, V4};
 use piney_battle::rand::Genrand;
+use piney_probe::{Arg, Command, Error, HexBytes, Radix, Words};
 
 struct World {
     land: VecDeque<F>,
@@ -37,12 +38,37 @@ impl BreathWorld for World {
     }
 }
 
-fn hexw(s: &str) -> u32 {
-    u32::from_str_radix(s, 16).unwrap()
+#[derive(Command)]
+enum Req {
+    New {
+        kind: i32,
+        smoke: i32,
+        seed: u32,
+        mti: i32,
+    },
+    Set {
+        param: HexBytes,
+        disp: bool,
+        #[command(hex)]
+        trans: u32,
+        cnt: i16,
+        #[command(hex)]
+        node: M4,
+    },
+    Ctrl {
+        land: HexWords,
+        walls: HexWords,
+    },
 }
 
-fn unhex(s: &str) -> Vec<u8> {
-    (0..s.len() / 2).map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap()).collect()
+/// A count, then that many hex words: the answers in the order asked.
+struct HexWords(VecDeque<F>);
+
+impl Arg for HexWords {
+    fn take(w: &mut Words<'_>, _: Radix) -> Result<HexWords, Error> {
+        let n = w.arg::<usize>(Radix::Dec)?;
+        (0..n).map(|_| w.arg(Radix::Hex)).collect::<Result<_, _>>().map(HexWords)
+    }
 }
 
 fn list<T: ToString>(v: impl IntoIterator<Item = T>) -> String {
@@ -104,37 +130,25 @@ fn main() {
     let mut cc = Genrand::default();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let t: Vec<&str> = line.split_whitespace().collect();
-        let reply = match t[0] {
-            "new" => {
-                let info = BrInfo { kind: t[1].parse().unwrap(), smoke: t[2].parse().unwrap(), ..BrInfo::default() };
-                breath = Breath::new(info);
-                cc = Genrand::seeded(t[3].parse().unwrap());
-                cc.mti = t[4].parse().unwrap();
+        let req = Req::parse(&line).unwrap_or_else(|e| panic!("{e}: {line}"));
+        let reply = match req {
+            Req::New { kind, smoke, seed, mti } => {
+                breath = Breath::new(BrInfo { kind, smoke, ..BrInfo::default() });
+                cc = Genrand::seeded(seed);
+                cc.mti = mti;
                 format!("{{\"b\":{}}}", breath_json(&breath))
             }
-            "set" => {
-                let param = BrParam::read(&unhex(t[1]));
-                let disp = t[2] != "0";
-                let trans = hexw(t[3]);
-                let cnt: i16 = t[4].parse().unwrap();
-                let w: Vec<u32> = t[5..21].iter().map(|s| hexw(s)).collect();
-                let mut node: M4 = std::array::from_fn(|r| std::array::from_fn(|c| w[4 * r + c]));
-                breath.set(&param, disp, trans, cnt, &mut node);
+            Req::Set { param, disp, trans, cnt, mut node } => {
+                breath.set(&BrParam::read(&param.0), disp, trans, cnt, &mut node);
                 format!("{{\"b\":{},\"node\":{}}}", breath_json(&breath), list(node.iter().flatten()))
             }
-            "ctrl" => {
-                let nl: usize = t[1].parse().unwrap();
-                let land = t[2..2 + nl].iter().map(|s| hexw(s)).collect();
-                let nw: usize = t[2 + nl].parse().unwrap();
-                let walls = t[3 + nl..3 + nl + nw].iter().map(|s| hexw(s)).collect();
-                let mut w = World { land, line: walls };
+            Req::Ctrl { land: HexWords(land), walls: HexWords(line) } => {
+                let mut w = World { land, line };
                 let mut outs = Vec::new();
                 breath.ctrl(&mut w, &mut cc, &mut outs);
                 let o: Vec<String> = outs.iter().map(out_json).collect();
                 format!("{{\"b\":{},\"out\":[{}],\"cc\":{}}}", breath_json(&breath), o.join(","), cc_state(&cc))
             }
-            _ => "{}".to_string(),
         };
         writeln!(out, "{reply}").unwrap();
         out.flush().unwrap();

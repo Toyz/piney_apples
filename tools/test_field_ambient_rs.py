@@ -617,7 +617,7 @@ def run_case(g, pr, c, n, rnd):
     fr = frames(rnd, n, [fb(24000.0), fb(24000.0)])
     for i, f in enumerate(fr):
         if sun:
-            f["sun"] = sun + [0x3F800000]
+            f["sun"] = sun[:3] + [0x3F800000]
         b = pr.ask(frame_line(f))
         for k, p in enumerate(b.pop("runners")):
             f["runners"][k] = p

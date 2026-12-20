@@ -18,18 +18,65 @@ use piney_effect::eff::Eff;
 use piney_effect::files::ObjRef;
 use piney_effect::nodes;
 use piney_effect::sprite::{self, Packet};
+use piney_probe::Command;
 use piney_world::chara::pose::Play;
-
-fn hex(s: &str) -> u64 {
-    u64::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
-}
 
 fn list<T: ToString>(v: &[T]) -> String {
     format!("[{}]", v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", "))
 }
 
-fn mat(w: &[&str]) -> [[u32; 4]; 4] {
-    std::array::from_fn(|c| std::array::from_fn(|r| hex(w[4 * c + r]) as u32))
+/// A matrix, sixteen words column by column.
+type Mat = [[u32; 4]; 4];
+
+/// The harness's requests, numbers in hex.
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    View {
+        world_view: Mat,
+        world_screen: Mat,
+    },
+    Env {
+        near: u32,
+        far: u32,
+        fog: [u32; 5],
+        tex1: u64,
+        zbuf: u64,
+    },
+    /// An effect chunk's sprite: its file, chunk and pattern, then the
+    /// sprite's members.
+    Eff {
+        file: usize,
+        chunk: usize,
+        pat: u16,
+        rect: [u32; 4],
+        pos: [u32; 4],
+        scale: [u32; 2],
+        rotate: u32,
+        color: u32,
+        transparency: u32,
+        wh: u32,
+        alpha: u64,
+        test: u64,
+        flag: u16,
+        prim: u16,
+    },
+    /// An object of a file drawn as a clump.
+    Clump {
+        file: usize,
+        object: String,
+        matrix: Mat,
+        alpha: u32,
+    },
+    /// An object animated by its own clip, FRAMES frames at SPEED.
+    Anm {
+        file: usize,
+        object: String,
+        frames: u32,
+        speed: u32,
+        matrix: Mat,
+        alpha: u32,
+    },
 }
 
 fn packet(p: &Option<Packet>) -> String {
@@ -120,49 +167,61 @@ fn main() {
     let mut camera = Camera::default();
     for line in std::io::stdin().lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        if w.is_empty() {
+        if line.trim().is_empty() {
             continue;
         }
-        let n = |i: usize| hex(w[i]) as u32;
-        match w[0] {
-            "view" => {
-                camera.world_view = mat(&w[1..17]);
-                camera.world_screen = mat(&w[17..33]);
+        match Req::parse(&line).expect("a request") {
+            Req::View { world_view, world_screen } => {
+                camera.world_view = world_view;
+                camera.world_screen = world_screen;
                 println!("{{\"fview\": {}}}", list(&sprite::fview(&camera.world_view).concat()));
             }
-            "env" => {
+            Req::Env { near, far, fog: [a, b, c, d, colour], tex1, zbuf } => {
                 let e = &mut camera.env;
-                e.near = n(1);
-                e.far = n(2);
-                e.set_fog(n(3), n(4), n(5), n(6), n(7));
-                e.tex1 = hex(w[8]);
-                e.zbuf = hex(w[9]);
+                e.near = near;
+                e.far = far;
+                e.set_fog(a, b, c, d, colour);
+                e.tex1 = tex1;
+                e.zbuf = zbuf;
                 println!("{{\"fog\": {}}}", list(&[e.fog_min, e.fog_max, e.fog_a, e.fog_b, e.fog_color]));
             }
-            "eff" => {
-                let (file, chunk, pat) = (n(1) as usize, n(2) as usize, n(3) as u16);
+            Req::Eff {
+                file,
+                chunk,
+                pat,
+                rect: [x0, y0, x1, y1],
+                pos,
+                scale: [scale_x, scale_y],
+                rotate,
+                color,
+                transparency,
+                wh,
+                alpha,
+                test,
+                flag,
+                prim,
+            } => {
                 let c = &fx.assets.effs[file][chunk];
                 let e = Eff {
                     file,
                     chunk,
-                    x0: n(4),
-                    y0: n(5),
-                    x1: n(6),
-                    y1: n(7),
-                    pos: [n(8), n(9), n(10), n(11)],
-                    scale_x: n(12),
-                    scale_y: n(13),
-                    rotate: n(14),
-                    color: n(15),
+                    x0,
+                    y0,
+                    x1,
+                    y1,
+                    pos,
+                    scale_x,
+                    scale_y,
+                    rotate,
+                    color,
                     pat_num: c.pat_num(),
                     zoffs: c.zoffs,
-                    transparency: n(16),
-                    wh: n(17),
-                    alpha: hex(w[18]),
-                    test: hex(w[19]),
-                    flag: n(20) as u16,
-                    prim: n(21) as u16,
+                    transparency,
+                    wh,
+                    alpha,
+                    test,
+                    flag,
+                    prim,
                     clut: None,
                 };
                 let p = e.packet(&fx.assets, pat, &camera);
@@ -170,19 +229,23 @@ fn main() {
                 e.render(&fx.assets, &mut layers, 20, pat, &camera);
                 println!("{{\"packet\": {}, \"prims\": {}}}", packet(&p), prims(layers));
             }
-            "clump" | "anm" => {
-                let file = n(1) as usize;
+            r @ (Req::Clump { .. } | Req::Anm { .. }) => {
+                let (Req::Clump { file, ref object, .. } | Req::Anm { file, ref object, .. }) = r else {
+                    unreachable!()
+                };
                 let f = &fx.assets.files[file];
-                let obj = ObjRef { file, object: f.ccs.find_object(w[2]).unwrap() };
-                let draws = if w[0] == "clump" {
-                    nodes::clump(&fx.assets, obj, &mat(&w[3..19]), n(19))
-                } else {
-                    let mut play = Play::new(f, w[2]).unwrap();
-                    play.frame_spd = n(4);
-                    for _ in 0..n(3) {
-                        play.forward(f);
+                let obj = ObjRef { file, object: f.ccs.find_object(object).unwrap() };
+                let draws = match r {
+                    Req::Anm { ref object, frames, speed, matrix, alpha, .. } => {
+                        let mut play = Play::new(f, object).unwrap();
+                        play.frame_spd = speed;
+                        for _ in 0..frames {
+                            play.forward(f);
+                        }
+                        nodes::anm(&fx.assets, obj, &play, &matrix, alpha)
                     }
-                    nodes::anm(&fx.assets, obj, &play, &mat(&w[5..21]), n(21))
+                    Req::Clump { matrix, alpha, .. } => nodes::clump(&fx.assets, obj, &matrix, alpha),
+                    _ => unreachable!("clump or anm"),
                 };
                 let name = |o: u32| f.ccs.object_name(o).unwrap_or("");
                 let out: Vec<String> = draws
@@ -199,7 +262,6 @@ fn main() {
                     .collect();
                 println!("[{}]", out.join(", "));
             }
-            other => panic!("unknown request {other}"),
         }
     }
 }

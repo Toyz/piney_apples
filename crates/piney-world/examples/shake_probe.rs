@@ -8,7 +8,22 @@
 use std::io::BufRead;
 
 use piney_battle::rand::Rand;
+use piney_probe::Command;
 use piney_world::camera::Shake;
+
+#[derive(Command)]
+enum Req {
+    Seed(u64),
+    Shake {
+        power: i32,
+        cycle: i32,
+        time: i32,
+        dirc: i32,
+    },
+    Absorb,
+    /// Camera 1's eye and target (x y z each).
+    Set([u32; 3], [u32; 3]),
+}
 
 fn main() {
     let volume = std::env::args()
@@ -19,20 +34,17 @@ fn main() {
     let mut rand = Rand::default();
     for line in std::io::stdin().lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let n = |i: usize| -> i64 { w[i].parse().unwrap() };
-        match w.first().copied() {
-            Some("seed") => rand = Rand::new(n(1) as u64),
-            Some("shake") => shake.shake(n(1) as i32, n(2) as i32, n(3) as i32, n(4) as i32, &mut || rand.rand()),
-            Some("absorb") => shake.absorb(),
-            Some("set") => {
-                let v = |i: usize| -> [u32; 4] { [n(i) as u32, n(i + 1) as u32, n(i + 2) as u32, 0x3f80_0000] };
-                let (e, t) = shake.apply(volume, v(1), v(4));
+        match Req::parse(&line).unwrap_or_else(|e| panic!("bad request {line}: {e}")) {
+            Req::Seed(s) => rand = Rand::new(s),
+            Req::Shake { power, cycle, time, dirc } => shake.shake(power, cycle, time, dirc, &mut || rand.rand()),
+            Req::Absorb => shake.absorb(),
+            Req::Set(p, v) => {
+                let w = |[x, y, z]: [u32; 3]| [x, y, z, 0x3f80_0000];
+                let (e, t) = shake.apply(volume, w(p), w(v));
                 let l = |a: [u32; 4]| a.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",");
                 println!("[[{}],[{}]]", l(e), l(t));
                 continue;
             }
-            _ => {}
         }
         let sf: Vec<String> =
             shake.sf.iter().map(|s| format!("[{},{},{},{},{}]", s.power, s.cycle, s.rot, s.time, s.dirc)).collect();

@@ -14,7 +14,14 @@ use piney_desktop::assets::SceneFile;
 use piney_effect::draw::Camera;
 use piney_effect::stfroll::{Ask, Draw, StfRoll};
 use piney_effect::{CharRef, Effects, Host, ONE, V4, VecRef};
+use piney_probe::Command;
 use piney_world::Rand;
+
+/// The one request: the roll from its start, FRAMES frames.
+#[derive(Command)]
+enum Req {
+    Roll(usize),
+}
 
 struct Probe {
     rand: Rand,
@@ -71,11 +78,10 @@ fn main() {
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        if w.first() != Some(&"roll") {
+        if line.trim().is_empty() {
             continue;
         }
-        let frames: usize = w[1].parse().unwrap();
+        let Req::Roll(frames) = Req::parse(&line).expect("a request");
         let mut fx = Effects::new(&archive, volume).unwrap();
         let mut host = Probe { rand: Rand(1), word: 0x1234_5678 };
         let mut asks = Vec::new();

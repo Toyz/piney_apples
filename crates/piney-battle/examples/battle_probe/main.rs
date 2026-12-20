@@ -1,16 +1,17 @@
 //! Answers `tools/test_battle_rs.py`: runs the port's rules on the states it is
 //! sent and prints one JSON line per request, in the shapes the harness reads
 //! the game's own results in (`battle_probe ISO < requests`). A request is a
-//! command and whitespace-separated integers (hex with `0x`); characters are
-//! read by [`read_char`], skills by [`read_skill`]. The commands (`damage`,
-//! `skilldmg`, `value`, `recovery`, `cure`, `calcreal`, the levels, the
-//! conditions, `erosion`, `exp`, `scene`, `patch`/`restore`, `boss`) are the
-//! harness's; the other modules answer the other harnesses.
+//! command and whitespace-separated integers (hex with `0x`), parsed once
+//! into a [`Req`]; characters, skills and scenes are [`Record`]s. The
+//! commands (`damage`, `skilldmg`, `value`, `recovery`, `cure`, `calcreal`,
+//! the levels, the conditions, `erosion`, `exp`, `scene`, `patch`/`restore`)
+//! are the harness's; the other modules answer the other harnesses.
 
+use std::collections::HashMap;
 use std::io::{BufRead, Write};
 
-// Requests of the other rule sets, each in its own module: `handle`
-// answers the commands it knows and returns None for the rest.
+// Requests of the other rule sets, each in its own module: its `Req` the
+// requests it knows, `handle` (or the boss's `BossProbe`) their answers.
 mod boss;
 mod corbenik;
 mod corbenik_b;
@@ -35,6 +36,7 @@ mod spawn;
 mod tarvos;
 
 use piney_battle::chara::{self, AffectFunc, Body, Char, Env, Foe};
+use piney_battle::enemy::ai::Genrand;
 use piney_battle::event::{Event, Who};
 use piney_battle::param::*;
 use piney_battle::rand;
@@ -43,42 +45,99 @@ use piney_battle::rules::affect;
 use piney_battle::rules::damage::{self, Roll};
 use piney_battle::rules::drain;
 use piney_battle::rules::exp;
-use piney_battle::rules::flow;
+use piney_battle::rules::flow::{self, SkillRun};
 use piney_battle::rules::skill;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_data::iso::Iso;
 use piney_data::save::SaveData;
+use piney_probe::{Arg, Command, Counted, Error, Radix, Words};
 
-pub(crate) struct Toks<'a>(pub(crate) std::str::SplitWhitespace<'a>);
+use crate::probe::BossReq;
 
-impl Toks<'_> {
-    pub(crate) fn word(&mut self) -> &str {
-        self.0.next().expect("more tokens")
+/// A request's words as the harness writes them: decimal, or hex after
+/// `0x`. Every reader below takes its record from these.
+pub(crate) struct Toks<'w, 'a>(pub(crate) &'w mut Words<'a>);
+
+impl Toks<'_, '_> {
+    pub(crate) fn arg<T: Arg>(&mut self) -> Result<T, Error> {
+        self.0.arg(Radix::Dec)
     }
-    pub(crate) fn int(&mut self) -> i64 {
-        // Wide enough for a u64 RNG state; callers truncate.
-        let s = self.word();
-        let v: i128 = if let Some(h) = s.strip_prefix("0x") {
-            i128::from_str_radix(h, 16).unwrap()
-        } else if let Some(h) = s.strip_prefix("-0x") {
-            -i128::from_str_radix(h, 16).unwrap()
-        } else {
-            s.parse().unwrap_or_else(|_| panic!("not a number: {s}"))
-        };
-        v as i64
+    pub(crate) fn word(&mut self) -> Result<&str, Error> {
+        self.0.word("word")
     }
-    pub(crate) fn i16(&mut self) -> i16 {
-        self.int() as i16
+}
+
+/// A record its own reader takes from the request; [`Rec`] makes it one
+/// of a request's arguments.
+pub(crate) trait Record: Sized {
+    fn read(t: &mut Toks) -> Result<Self, Error>;
+}
+
+pub(crate) struct Rec<T>(pub(crate) T);
+
+impl<T: Record> Arg for Rec<T> {
+    fn take(w: &mut Words<'_>, _: Radix) -> Result<Rec<T>, Error> {
+        T::read(&mut Toks(w)).map(Rec)
     }
-    pub(crate) fn i32(&mut self) -> i32 {
-        self.int() as i32
+}
+
+/// A flag word, then `T` when it is nonzero.
+pub(crate) struct When<T>(pub(crate) Option<T>);
+
+impl<T: Arg> Arg for When<T> {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<When<T>, Error> {
+        Ok(When(if w.arg::<bool>(radix)? { Some(w.arg(radix)?) } else { None }))
     }
-    pub(crate) fn u32(&mut self) -> u32 {
-        self.int() as u32
+}
+
+/// `ccGenrand`'s state: its seed, then `mti`.
+pub(crate) struct Gen(pub(crate) Genrand);
+
+impl Arg for Gen {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<Gen, Error> {
+        let mut g = Genrand::seeded(w.arg(radix)?);
+        g.mti = w.arg(radix)?;
+        Ok(Gen(g))
     }
-    pub(crate) fn elm(&mut self) -> Elm {
-        std::array::from_fn(|_| self.i16())
+}
+
+/// An operation by an acting character: `OP ME ARGS..`.
+pub(crate) struct Acting<O> {
+    pub(crate) me: usize,
+    pub(crate) op: O,
+}
+
+impl<O: Command> Arg for Acting<O> {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<Acting<O>, Error> {
+        let name = w.word("operation")?;
+        let me = w.arg(radix)?;
+        let op = O::parse_named(name, w).unwrap_or_else(|| Err(Error::Unknown(name.into())))?;
+        Ok(Acting { me, op })
+    }
+}
+
+/// Four words.
+pub(crate) fn v4(t: &mut Toks) -> Result<[u32; 4], Error> {
+    t.arg()
+}
+
+pub(crate) fn read_char(t: &mut Toks) -> Result<Char, Error> {
+    Char::read(t)
+}
+
+pub(crate) fn read_env(t: &mut Toks) -> Result<Env, Error> {
+    Env::read(t)
+}
+
+/// A character's index, -1 (any negative) for none.
+#[derive(Clone, Copy)]
+pub(crate) struct Ix(pub(crate) Option<usize>);
+
+impl Arg for Ix {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<Ix, Error> {
+        let v: i64 = w.arg(radix)?;
+        Ok(Ix(usize::try_from(v).ok()))
     }
 }
 
@@ -89,125 +148,145 @@ impl Toks<'_> {
 /// conditionNum noDeath entRoot partyFlag ai anmFlag skillID skillStatus
 /// posP[4] width affectFunc affectType affectMask actNum flags fellowFlags
 /// enemyFlags sysMsgID armsEffectSW attack cnt cloak targetChar pos[4]`.
-pub(crate) fn read_char(t: &mut Toks) -> Char {
-    let kind = t.word().to_string();
-    let mut base = Base { ty: t.i32(), ..Base::default() };
-    let body = match kind.as_str() {
-        "P" => {
-            base.id = t.i16();
-            base.level = t.i16();
-            base.exp = t.i16();
-            let mut p = SpcParam { base, max_hp: t.i16(), max_sp: t.i16(), ..SpcParam::default() };
-            p.elm = t.elm();
-            p.real = t.elm();
-            p.tune = t.elm();
-            p.temp = t.elm();
-            p.time = t.elm();
-            p.equipment = std::array::from_fn(|_| t.i16());
-            p.job = t.i16();
-            Body::Spc(Box::new(p))
-        }
-        "E" | "B" => {
-            base.id = t.i16();
-            base.level = t.i16();
-            base.exp = t.i16();
-            let mut row = FoeRow { base, max_hp: t.i16(), max_sp: t.i16(), elm: t.elm(), ..FoeRow::default() };
-            row.beff = std::array::from_fn(|_| t.i16());
-            row.max_pp = t.i16();
-            row.p_def_pp = t.i16();
-            row.m_def_pp = t.i16();
-            row.exdefense = t.i16();
-            row.item = std::array::from_fn(|_| t.i32());
-            let mut f = Foe::new(row);
-            let param = piney_battle::chara::Param {
-                real: t.elm(),
-                temp: t.elm(),
-                time: t.elm(),
-                pp: t.i16(),
-                pp_count: t.i16(),
-                pp_restore: t.i16(),
-            };
-            f.param = piney_battle::chara::ParamAt::Own(param);
-            Body::Foe(Box::new(f))
-        }
-        _ => Body::Other { base, real: t.elm() },
-    };
-    let mut c = match body {
-        Body::Spc(p) => Char::pc(*p),
-        Body::Foe(f) => {
-            let mut c = Char::foe(f.row.clone());
-            c.body = Body::Foe(f);
-            c
-        }
-        Body::Other { base, real } => Char::other(base, real),
-    };
-    c.hp = t.i16();
-    c.sp = t.i16();
-    c.max_hp = t.i16();
-    c.max_sp = t.i16();
-    c.cond.v = std::array::from_fn(|_| t.i16());
-    c.cond.speed_value = t.u32();
-    c.condition_num = t.i32();
-    c.no_death = t.int() != 0;
-    c.ent_root = t.u32();
-    c.party_flag = t.i32();
-    c.has_ai = t.int() != 0;
-    c.anm_flag = t.i16();
-    c.skill_id = t.i16();
-    c.skill_status = t.i16();
-    c.pos_p = std::array::from_fn(|_| t.u32());
-    c.base_mut().width = t.u32();
-    c.affect.func = match t.int() {
-        1 => AffectFunc::Enemy,
-        2 => AffectFunc::Fellow,
-        3 => AffectFunc::Player,
-        _ => AffectFunc::None,
-    };
-    c.affect.ty = t.i16();
-    c.affect.mask = t.i32();
-    let s = &mut c.spc_char;
-    s.act_num = t.i16();
-    s.flags = t.u32();
-    s.fellow_flags = t.int() as u8;
-    s.enemy_flags = t.int() as u16;
-    s.sys_msg_id = t.i16();
-    s.arms_effect_sw = t.i32();
-    s.attack = t.i16();
-    s.cnt = t.i32();
-    s.cloak = t.u32();
-    c.target_char = usize::try_from(t.int()).ok();
-    c.pos = std::array::from_fn(|_| t.u32());
-    c
+impl Record for Char {
+    fn read(t: &mut Toks) -> Result<Char, Error> {
+        let kind = t.word()?.to_string();
+        let mut base = Base { ty: t.arg()?, ..Base::default() };
+        let body = match kind.as_str() {
+            "P" => {
+                base.id = t.arg()?;
+                base.level = t.arg()?;
+                base.exp = t.arg()?;
+                let mut p = SpcParam { base, max_hp: t.arg()?, max_sp: t.arg()?, ..SpcParam::default() };
+                p.elm = t.arg()?;
+                p.real = t.arg()?;
+                p.tune = t.arg()?;
+                p.temp = t.arg()?;
+                p.time = t.arg()?;
+                p.equipment = t.arg()?;
+                p.job = t.arg()?;
+                Body::Spc(Box::new(p))
+            }
+            "E" | "B" => {
+                base.id = t.arg()?;
+                base.level = t.arg()?;
+                base.exp = t.arg()?;
+                let mut row = FoeRow { base, max_hp: t.arg()?, max_sp: t.arg()?, elm: t.arg()?, ..FoeRow::default() };
+                row.beff = t.arg()?;
+                row.max_pp = t.arg()?;
+                row.p_def_pp = t.arg()?;
+                row.m_def_pp = t.arg()?;
+                row.exdefense = t.arg()?;
+                row.item = t.arg()?;
+                let mut f = Foe::new(row);
+                let param = piney_battle::chara::Param {
+                    real: t.arg()?,
+                    temp: t.arg()?,
+                    time: t.arg()?,
+                    pp: t.arg()?,
+                    pp_count: t.arg()?,
+                    pp_restore: t.arg()?,
+                };
+                f.param = piney_battle::chara::ParamAt::Own(param);
+                Body::Foe(Box::new(f))
+            }
+            _ => Body::Other { base, real: t.arg()? },
+        };
+        let mut c = match body {
+            Body::Spc(p) => Char::pc(*p),
+            Body::Foe(f) => {
+                let mut c = Char::foe(f.row.clone());
+                c.body = Body::Foe(f);
+                c
+            }
+            Body::Other { base, real } => Char::other(base, real),
+        };
+        c.hp = t.arg()?;
+        c.sp = t.arg()?;
+        c.max_hp = t.arg()?;
+        c.max_sp = t.arg()?;
+        c.cond.v = t.arg()?;
+        c.cond.speed_value = t.arg()?;
+        c.condition_num = t.arg()?;
+        c.no_death = t.arg()?;
+        c.ent_root = t.arg()?;
+        c.party_flag = t.arg()?;
+        c.has_ai = t.arg()?;
+        c.anm_flag = t.arg()?;
+        c.skill_id = t.arg()?;
+        c.skill_status = t.arg()?;
+        c.pos_p = t.arg()?;
+        c.base_mut().width = t.arg()?;
+        c.affect.func = match t.arg::<i64>()? {
+            1 => AffectFunc::Enemy,
+            2 => AffectFunc::Fellow,
+            3 => AffectFunc::Player,
+            _ => AffectFunc::None,
+        };
+        c.affect.ty = t.arg()?;
+        c.affect.mask = t.arg()?;
+        let s = &mut c.spc_char;
+        s.act_num = t.arg()?;
+        s.flags = t.arg()?;
+        s.fellow_flags = t.arg()?;
+        s.enemy_flags = t.arg()?;
+        s.sys_msg_id = t.arg()?;
+        s.arms_effect_sw = t.arg()?;
+        s.attack = t.arg()?;
+        s.cnt = t.arg()?;
+        s.cloak = t.arg()?;
+        c.target_char = t.arg::<Ix>()?.0;
+        c.pos = t.arg()?;
+        Ok(c)
+    }
 }
 
 /// A skill: `atk hit attr[6] condition cost type dmgRate triggerRange
 /// targetRange targetType`.
-pub(crate) fn read_skill(t: &mut Toks) -> SkillParam {
-    SkillParam {
-        atk: t.i16(),
-        hit: t.i16(),
-        attr: std::array::from_fn(|_| t.i16()),
-        condition: t.i32(),
-        cost: t.i32(),
-        ty: t.i32(),
-        dmg_rate: t.i16(),
-        trigger_range: t.u32(),
-        target_range: t.u32(),
-        target_type: t.i32(),
-        ..SkillParam::default()
+impl Record for SkillParam {
+    fn read(t: &mut Toks) -> Result<SkillParam, Error> {
+        Ok(SkillParam {
+            atk: t.arg()?,
+            hit: t.arg()?,
+            attr: t.arg()?,
+            condition: t.arg()?,
+            cost: t.arg()?,
+            ty: t.arg()?,
+            dmg_rate: t.arg()?,
+            trigger_range: t.arg()?,
+            target_range: t.arg()?,
+            target_type: t.arg()?,
+            ..SkillParam::default()
+        })
     }
 }
 
-pub(crate) fn read_env(t: &mut Toks) -> Env {
-    Env {
-        plcol: t.int() as u8,
-        menu_forbid: t.i16(),
-        in_battle: t.i32(),
-        count: t.u32(),
-        menu_type: t.i32(),
-        sp_regene_speed: t.int() != 0,
-        area: t.i32(),
-        ..Env::default()
+/// `plcol menuForbid inBattle count menuType spRegeneSpeed area`.
+impl Record for Env {
+    fn read(t: &mut Toks) -> Result<Env, Error> {
+        Ok(Env {
+            plcol: t.arg()?,
+            menu_forbid: t.arg()?,
+            in_battle: t.arg()?,
+            count: t.arg()?,
+            menu_type: t.arg()?,
+            sp_regene_speed: t.arg()?,
+            area: t.arg()?,
+            ..Env::default()
+        })
+    }
+}
+
+/// A scene: `N CHAR... PCLIST ENELIST`, each list `K i...`.
+impl Record for Scene {
+    fn read(t: &mut Toks) -> Result<Scene, Error> {
+        let chars: Counted<Rec<Char>> = t.arg()?;
+        Ok(Scene {
+            chars: chars.0.into_iter().map(|c| c.0).collect(),
+            pc_list: t.arg::<Counted<usize>>()?.0,
+            ene_list: t.arg::<Counted<usize>>()?.0,
+            ..Scene::default()
+        })
     }
 }
 
@@ -354,319 +433,320 @@ pub(crate) fn probe_volume() -> piney_data::volume::Volume {
     VOLUME.get().copied().unwrap_or_default()
 }
 
+/// The requests `tools/test_battle_rs.py` sends, then every other module's.
+/// One is parsed per line and consumed at once, so its size never matters.
+#[derive(Command)]
+#[allow(clippy::large_enum_variant)]
+enum Req {
+    Damage {
+        att: Rec<Char>,
+        tgt: Rec<Char>,
+        sk: Rec<SkillParam>,
+        mag: u32,
+        h: i32,
+        env: Rec<Env>,
+        seed: u64,
+        listed: bool,
+    },
+    Skilldmg {
+        att: Rec<Char>,
+        tgt: Rec<Char>,
+        sk: Rec<SkillParam>,
+        sid: i32,
+        ac: i16,
+        env: Rec<Env>,
+        seed: u64,
+    },
+    /// The skill's type for the call (-1 to keep the table's).
+    Value {
+        cp: Rec<Char>,
+        tp: Rec<Char>,
+        sid: i32,
+        ty: i32,
+    },
+    Recovery {
+        cr: Rec<Char>,
+        tg: Rec<Char>,
+        sid: i32,
+        param: i32,
+    },
+    Cure {
+        cr: Rec<Char>,
+        tg: Rec<Char>,
+        sid: i32,
+        count: i16,
+        stype: i32,
+        ann: bool,
+        anm_flag: i16,
+    },
+    Calcreal {
+        ch: Rec<Char>,
+        flag: i32,
+        env: Rec<Env>,
+    },
+    /// The effect before (-2 for none), whether it is shown and the eye's.
+    Dispcond {
+        ch: Rec<Char>,
+        ep: i32,
+        shown: bool,
+        eye: bool,
+    },
+    Levelup(Rec<Char>),
+    Leveldown(Rec<Char>),
+    Setlevel {
+        ch: Rec<Char>,
+        lvs: i32,
+    },
+    Modcond {
+        _creator: Rec<Char>,
+        tg: Rec<Char>,
+        sid: i32,
+    },
+    Condsucc {
+        tg: Rec<Char>,
+        sid: i32,
+        seed: u64,
+    },
+    Targetcond {
+        ch: Rec<Char>,
+        sid: i32,
+    },
+    Erosion {
+        e: i16,
+        n: i32,
+        f: u32,
+    },
+    /// A skill row overwritten until `restore`.
+    Patch {
+        sid: usize,
+        sk: Rec<SkillParam>,
+    },
+    Restore(usize),
+    /// `ccExpDistributor` over up to three party characters and the saved
+    /// records of others, each `ID CHAR`.
+    Exp {
+        level: i16,
+        erosion: i16,
+        count: u32,
+        flags: u32,
+        exp_flags: u32,
+        party: Counted<(i32, Rec<Char>)>,
+        saved: Counted<(i32, Rec<Char>)>,
+    },
+    Levelabsent {
+        area: i32,
+        flags: u32,
+        exp_flags: u32,
+        ids: [i32; 3],
+        saved: Counted<(i32, Rec<Char>)>,
+    },
+    Evolution {
+        count: i16,
+        evo: i16,
+        parody: u8,
+        volume: i32,
+    },
+    Areaitem {
+        item: i32,
+        kind: i32,
+        server: i32,
+        field_attr: i32,
+        floor: i32,
+        base: i32,
+        seed: u64,
+    },
+    /// A scene's characters, then a rule run on it: see [`SceneOp`].
+    Scene {
+        scene: Rec<Scene>,
+        op: SceneOp,
+    },
+    #[command(flatten)]
+    EnemyAi(enemy_ai::Req),
+    #[command(flatten)]
+    PartyAi(party_ai::Req),
+    #[command(flatten)]
+    Items(items::Req),
+    #[command(flatten)]
+    Frame(frame::Req),
+    #[command(flatten)]
+    Kite(kite::Req),
+    #[command(flatten)]
+    Spawn(spawn::Req),
+    #[command(flatten)]
+    Navi(navi::Req),
+    #[command(flatten)]
+    Fellow(fellow::Req),
+    #[command(flatten)]
+    EnemyMotion(enemy_motion::Req),
+    #[command(flatten)]
+    Evparty(evparty::Req),
+    #[command(flatten)]
+    Boss(BossReq<boss::Cases>),
+    #[command(flatten)]
+    Innis(BossReq<innis::Cases>),
+    #[command(flatten)]
+    Kyvia(BossReq<kyvia::Cases>),
+    #[command(flatten)]
+    Magus(BossReq<magus::Cases>),
+    #[command(flatten)]
+    Fidchell(BossReq<fidchell::Cases>),
+    #[command(flatten)]
+    Macha(BossReq<macha::Cases>),
+    #[command(flatten)]
+    Gorre(BossReq<gorre::Cases>),
+    #[command(flatten)]
+    Tarvos(BossReq<tarvos::Cases>),
+    #[command(flatten)]
+    Corbenik(BossReq<corbenik::Cases>),
+}
+
+/// A rule run on a scene by its acting character, with the arguments
+/// `tools/test_battle_rs.py` sends. Characters are named `c0`, `c1`, ... in
+/// the events.
+type SceneOp = Acting<Op>;
+
+#[derive(Command)]
+enum Op {
+    Skilldmg {
+        target: usize,
+        sk: Rec<SkillParam>,
+        sid: i32,
+        ac: i16,
+        env: Rec<Env>,
+        seed: u64,
+    },
+    Skilldmgat {
+        pos: [u32; 4],
+        ttype: i32,
+        sk: Rec<SkillParam>,
+        sid: i32,
+        env: Rec<Env>,
+        seed: u64,
+    },
+    Skilldmg2 {
+        target: usize,
+        pos: [u32; 4],
+        ttype: i32,
+        sk: Rec<SkillParam>,
+        sid: i32,
+        ac: i16,
+        env: Rec<Env>,
+        seed: u64,
+    },
+    Recovery {
+        target: usize,
+        sid: i32,
+        param: i32,
+    },
+    Recoveryat {
+        pos: [u32; 4],
+        sid: i32,
+        param: i32,
+    },
+    Hold {
+        target: usize,
+        sk: Rec<SkillParam>,
+    },
+    Holdat {
+        pos: [u32; 4],
+        ttype: i32,
+        sk: Rec<SkillParam>,
+    },
+    Modify {
+        target: usize,
+        sid: i32,
+        stype: i32,
+        force: bool,
+        seed: u64,
+    },
+    Modifyat {
+        pos: [u32; 4],
+        ttype: i32,
+        sid: i32,
+        stype: i32,
+        force: bool,
+        seed: u64,
+    },
+    Request {
+        target: usize,
+        sid: i32,
+        stype: i32,
+        running: bool,
+        seed: u64,
+    },
+    Skillmain {
+        run: Rec<SkillRun>,
+        env: Rec<Env>,
+        anim_done: bool,
+        annihilated: bool,
+        seed: u64,
+    },
+    Noteaffect {
+        run: Rec<SkillRun>,
+        env: Rec<Env>,
+        kind: u32,
+        seed: u64,
+    },
+    Skillcheck {
+        runs: Counted<Rec<SkillRun>>,
+        act: i16,
+    },
+    Drain {
+        target: usize,
+        sid: i32,
+        erosion: i16,
+        seed: u64,
+    },
+    /// The party, the erosion and the 40 item slots (`id category num`).
+    Drainfx {
+        party: [Ix; 3],
+        erosion: i16,
+        items: [(i16, u8, u8); 40],
+        seed: u64,
+    },
+    Condadj {
+        act_num_old: i16,
+    },
+    Playernote {
+        last: i32,
+        target: Ix,
+        env: Rec<Env>,
+        seed: u64,
+    },
+    Fellownote {
+        arms: u32,
+        dist_tg: u32,
+        target: Ix,
+        env: Rec<Env>,
+        seed: u64,
+    },
+    Affect {
+        by: Ix,
+        kind: i16,
+        p: [i16; 3],
+        running: i32,
+        menu: bool,
+        ids: [i32; 3],
+        seed: u64,
+    },
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let iso_path = std::env::args().nth(1).unwrap_or_else(|| "work/infection/infection.iso".into());
     let mut iso = Iso::open(&iso_path)?;
     let _ = VOLUME.set(iso.volume()?);
     let mut tables = Tables::read(&mut iso)?;
-    let mut saved: std::collections::HashMap<usize, SkillParam> = std::collections::HashMap::new();
+    let mut saved: HashMap<usize, SkillParam> = HashMap::new();
     let mut probe = probe::Probe::new(iso_path);
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
     let mut out = std::io::BufWriter::new(stdout.lock());
     for line in stdin.lock().lines() {
         let line = line?;
-        let mut t = Toks(line.split_whitespace());
-        let Some(cmd) = t.0.next() else { continue };
-        let reply = match cmd {
-            "damage" => {
-                let att = read_char(&mut t);
-                let mut tgt = read_char(&mut t);
-                let sk = read_skill(&mut t);
-                let mag = t.u32();
-                let h = t.i32();
-                let env = read_env(&mut t);
-                let mut rng = Rand(t.int() as u64);
-                let listed = t.int() != 0;
-                let mut ev = Vec::new();
-                let r = damage::calc_battle_damage(
-                    &tables,
-                    &att,
-                    &mut tgt,
-                    &sk,
-                    mag,
-                    Roll::from_h(h),
-                    listed,
-                    &mut rng,
-                    &env,
-                    &mut ev,
-                );
-                let n = Names { me: "att", target: "t", chars: vec![], ai: att.has_ai };
-                format!("{{\"ret\":{},\"rand\":{},\"calls\":{},\"tgt\":{}}}", r.dmg, rng.0, calls(&ev, &n), state(&tgt))
-            }
-            "skilldmg" => {
-                let att = read_char(&mut t);
-                let tgt = read_char(&mut t);
-                let sk = read_skill(&mut t);
-                let sid = t.i32();
-                let mut ac = t.i16();
-                let env = read_env(&mut t);
-                let mut rng = Rand(t.int() as u64);
-                let ai = att.has_ai;
-                let mut s = pair_scene(att, tgt);
-                let mut ev = Vec::new();
-                let n = damage::skill_damage(&tables, &mut s, 0, 1, &sk, &mut ac, sid, &mut rng, &env, &mut ev);
-                let names = Names { me: "att", target: "t", chars: vec!["att".into(), "t".into()], ai };
-                format!(
-                    "{{\"ret\":{},\"ac\":{},\"rand\":{},\"calls\":{},\"tgt\":{}}}",
-                    n,
-                    ac,
-                    rng.0,
-                    calls(&ev, &names),
-                    state(&s.chars[1])
-                )
-            }
-            "value" => {
-                let cp = read_char(&mut t);
-                let tp = read_char(&mut t);
-                let sid = t.i32();
-                let ty = t.i32();
-                let keep = tables.skills[sid as usize].ty;
-                if ty != -1 {
-                    tables.skills[sid as usize].ty = ty;
-                }
-                let v = damage::skill_damage_value(&tables, &cp, &tp, sid, true, true, &Env::default());
-                tables.skills[sid as usize].ty = keep;
-                format!("[{},{},{}]", v.dmg, u8::from(v.critical), u8::from(v.guard))
-            }
-            "recovery" => {
-                let cr = read_char(&mut t);
-                let tg = read_char(&mut t);
-                let sid = t.i32();
-                let param = t.i32();
-                // As the harness lays it out: only the creator is listed.
-                let mut s = pair_scene(cr, tg);
-                s.pc_list = vec![0];
-                let mut ev = Vec::new();
-                let n = skill::recovery(&tables, &s, 0, 1, sid, param, &mut ev);
-                let names = Names { me: "creator", target: "t", chars: vec!["creator".into(), "t".into()], ai: false };
-                format!("{{\"ret\":{},\"calls\":{}}}", n, calls(&ev, &names))
-            }
-            "cure" => {
-                let mut cr = read_char(&mut t);
-                let mut tg = read_char(&mut t);
-                let sid = t.i32();
-                let count = t.i16();
-                let stype = t.i32();
-                let ann = t.int() != 0;
-                cr.anm_flag = t.i16();
-                cr.skill_id = 55;
-                cr.skill_status = 3;
-                let mut ev = Vec::new();
-                let r = skill::recovery_system(&tables, Some(&mut cr), &mut tg, sid, count, stype, ann, true, &mut ev);
-                let names = Names { me: "creator", target: "t", chars: vec![], ai: false };
-                let st = state(&tg);
-                format!(
-                    "{},\"calls\":{},\"end\":{},\"caster\":{}}}",
-                    &st[..st.len() - 1],
-                    calls(&ev, &names),
-                    u8::from(r.end),
-                    list([cr.hp, cr.sp, cr.skill_id, cr.skill_status])
-                )
-            }
-            "calcreal" => {
-                let mut ch = read_char(&mut t);
-                let flag = t.i32();
-                let env = read_env(&mut t);
-                let mut ev = Vec::new();
-                chara::calc_real(&tables, &mut ch, flag, &env, &mut ev);
-                let names = Names { me: "self", target: "t", chars: vec![], ai: false };
-                let st = state(&ch);
-                format!("{},\"calls\":{}}}", &st[..st.len() - 1], calls(&ev, &names))
-            }
-            "dispcond" => {
-                let mut ch = read_char(&mut t);
-                let ep = t.i32();
-                let (shown, eye) = (t.i32() != 0, t.i32() != 0);
-                let ep = (ep != -2).then_some(ep);
-                let act = chara::disp_condition_effect(&mut ch, ep, shown, eye, crate::probe_volume());
-                let num = ch.condition_num;
-                let mut calls = Vec::new();
-                let left = match act {
-                    chara::CondFx::Keep => {
-                        if ep.is_some() {
-                            "\"old\"".to_string()
-                        } else {
-                            "0".to_string()
-                        }
-                    }
-                    chara::CondFx::Kill => {
-                        calls.push("[\"kill\",\"old\"]".to_string());
-                        "0".to_string()
-                    }
-                    chara::CondFx::Delete => {
-                        calls.push("[\"delete\",\"old\"]".to_string());
-                        "0".to_string()
-                    }
-                    chara::CondFx::Set => {
-                        calls.push(format!("[\"set\",{num}]"));
-                        "\"new\"".to_string()
-                    }
-                    chara::CondFx::Replace => {
-                        calls.push("[\"kill\",\"old\"]".to_string());
-                        calls.push(format!("[\"set\",{num}]"));
-                        "\"new\"".to_string()
-                    }
-                };
-                format!("{{\"num\":{num},\"ep\":{left},\"calls\":[{}]}}", calls.join(","))
-            }
-            "levelup" | "leveldown" => {
-                let mut ch = read_char(&mut t);
-                let ret = if cmd == "levelup" {
-                    chara::check_level_up(&tables, &mut ch)
-                } else {
-                    chara::level_down(&tables, &mut ch);
-                    0
-                };
-                let st = state(&ch);
-                format!("{},\"ret\":{}}}", &st[..st.len() - 1], ret)
-            }
-            "setlevel" => {
-                let ch = read_char(&mut t);
-                let lvs = t.i32();
-                let mut p = *ch.spc().unwrap();
-                chara::set_level_param(&tables, &mut p, lvs);
-                format!(
-                    "{{\"level\":{},\"pmax\":{},\"elm\":{}}}",
-                    p.base.level,
-                    list([p.max_hp, p.max_sp]),
-                    list(p.elm)
-                )
-            }
-            "modcond" => {
-                let _creator = read_char(&mut t);
-                let mut tg = read_char(&mut t);
-                let sid = t.i32();
-                let mut ev = Vec::new();
-                skill::modify_condition(&tables, &mut tg, sid, &mut ev);
-                let names = Names { me: "creator", target: "t", chars: vec![], ai: false };
-                let st = state(&tg);
-                format!("{},\"calls\":{}}}", &st[..st.len() - 1], calls(&ev, &names))
-            }
-            "condsucc" => {
-                let tg = read_char(&mut t);
-                let sid = t.i32();
-                let mut rng = Rand(t.int() as u64);
-                let ok = skill::condition_success(&tg, sid, true, &mut rng);
-                format!("{{\"ret\":{},\"rand\":{}}}", u8::from(ok), rng.0)
-            }
-            "targetcond" => {
-                let ch = read_char(&mut t);
-                let sid = t.i32();
-                skill::target_condition_by_skill(&ch, sid).to_string()
-            }
-            "erosion" => {
-                let e = t.i16();
-                let n = t.i32();
-                let f = t.u32();
-                exp::add_lv_erosion(&tables, e, n, f).to_string()
-            }
-            "patch" => {
-                let sid = t.int() as usize;
-                let sk = read_skill(&mut t);
-                let row = &mut tables.skills[sid];
-                saved.entry(sid).or_insert_with(|| row.clone());
-                row.atk = sk.atk;
-                row.hit = sk.hit;
-                row.attr = sk.attr;
-                row.condition = sk.condition;
-                row.cost = sk.cost;
-                row.ty = sk.ty;
-                row.dmg_rate = sk.dmg_rate;
-                row.trigger_range = sk.trigger_range;
-                row.target_range = sk.target_range;
-                row.target_type = sk.target_type;
-                "0".into()
-            }
-            "restore" => {
-                let sid = t.int() as usize;
-                if let Some(row) = saved.remove(&sid) {
-                    tables.skills[sid] = row;
-                }
-                "0".into()
-            }
-            "exp" => exp_request(&tables, &mut t),
-            "levelabsent" => {
-                let area = t.i32();
-                let flags = t.u32();
-                let exp_flags = t.u32();
-                let mut party = exp::Party::default();
-                for id in &mut party.ids {
-                    *id = t.i32();
-                }
-                let mut save = SaveData::new();
-                save.set_i32(exp::SAVE_PARTY_MEMBER_FLAG, flags as i32);
-                save.set_i32(exp::SAVE_PARTY_MEMBER_EXP, exp_flags as i32);
-                let n = t.int();
-                let mut ids = Vec::new();
-                for _ in 0..n {
-                    let id = t.i32();
-                    let c = read_char(&mut t);
-                    c.spc().unwrap().store(&mut save, id as usize);
-                    ids.push(id);
-                }
-                exp::level_up_absent(&tables, &mut save, &party, area);
-                let v: Vec<String> = ids
-                    .iter()
-                    .map(|&id| {
-                        let p = SpcParam::from_save(&save, id as usize);
-                        format!(
-                            "\"{id}\":{}",
-                            list([p.base.level, p.base.exp, p.max_hp, p.max_sp].into_iter().chain(p.elm))
-                        )
-                    })
-                    .collect();
-                format!("{{{}}}", v.join(","))
-            }
-            "evolution" => {
-                let mut save = SaveData::new();
-                save.set_i16(drain::SAVE_DRAIN_COUNT, t.i16());
-                save.set_i16(drain::SAVE_DRAIN_EVOLUTION, t.i16());
-                save.set_u8(drain::SAVE_PARODY, t.int() as u8);
-                let volume = t.i32();
-                let (stage, item) = drain::evolution(&mut save, volume);
-                format!(
-                    "{{\"count\":{},\"evo\":{},\"stage\":{},\"item\":{}}}",
-                    save.i16(drain::SAVE_DRAIN_COUNT),
-                    save.i16(drain::SAVE_DRAIN_EVOLUTION),
-                    stage.unwrap_or(0),
-                    item.unwrap_or(-1)
-                )
-            }
-            "areaitem" => {
-                let item = t.i32();
-                let kind = t.i32();
-                let area = exp::AreaInfo { server: t.i32(), field_attr: t.i32(), floor: t.i32(), base: t.i32() };
-                let mut rng = Rand(t.int() as u64);
-                let v = exp::area_item(&tables, item, kind, &area, &mut rng);
-                format!("{{\"ret\":{},\"rand\":{}}}", v, rng.0)
-            }
-            "scene" => scene_request(&tables, &mut t),
-            _ => {
-                match enemy_ai::handle(cmd, &mut t, &mut tables)
-                    .or_else(|| party_ai::handle(cmd, &mut t, &mut tables))
-                    .or_else(|| items::handle(cmd, &mut t, &mut tables))
-                    .or_else(|| frame::handle(cmd, &mut t, &mut tables))
-                    .or_else(|| kite::handle(cmd, &mut t, &mut tables))
-                    .or_else(|| spawn::handle(cmd, &mut t, &mut tables))
-                    .or_else(|| navi::handle(cmd, &mut t, &mut tables))
-                    .or_else(|| fellow::handle(cmd, &mut t, &mut tables))
-                    .or_else(|| enemy_motion::handle(cmd, &mut t, &mut tables))
-                    .or_else(|| evparty::handle(cmd, &mut t, &mut tables))
-                    .or_else(|| probe::answer::<boss::Cases>(&mut probe, cmd, &mut t, &tables))
-                    .or_else(|| probe::answer::<innis::Cases>(&mut probe, cmd, &mut t, &tables))
-                    .or_else(|| probe::answer::<kyvia::Cases>(&mut probe, cmd, &mut t, &tables))
-                    .or_else(|| probe::answer::<magus::Cases>(&mut probe, cmd, &mut t, &tables))
-                    .or_else(|| probe::answer::<fidchell::Cases>(&mut probe, cmd, &mut t, &tables))
-                    .or_else(|| probe::answer::<macha::Cases>(&mut probe, cmd, &mut t, &tables))
-                    .or_else(|| probe::answer::<gorre::Cases>(&mut probe, cmd, &mut t, &tables))
-                    .or_else(|| probe::answer::<tarvos::Cases>(&mut probe, cmd, &mut t, &tables))
-                    .or_else(|| probe::answer::<corbenik::Cases>(&mut probe, cmd, &mut t, &tables))
-                {
-                    Some(r) => r,
-                    None => format!("{{\"error\":\"unknown command {cmd}\"}}"),
-                }
-            }
+        let reply = match Req::parse(&line) {
+            Ok(req) => answer(req, &mut tables, &mut saved, &mut probe),
+            Err(piney_probe::Error::Empty) => continue,
+            Err(e) => format!("{{\"error\":\"{e}\"}}"),
         };
         writeln!(out, "{reply}")?;
         out.flush()?;
@@ -674,36 +754,264 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// `exp LEVEL ERO COUNT FLAGS EXPFLAGS NPARTY (ID CHAR)... NSAVED (ID
-/// CHAR)...`: `ccExpDistributor` over up to three party characters and
-/// the saved records of others. Prints every exp and the infection.
-fn exp_request(tables: &Tables, t: &mut Toks) -> String {
-    let level = t.i16();
-    let erosion = t.i16();
-    let count = t.u32();
-    let flags = t.u32();
-    let exp_flags = t.u32();
+fn answer(req: Req, tables: &mut Tables, saved: &mut HashMap<usize, SkillParam>, probe: &mut probe::Probe) -> String {
+    match req {
+        Req::Damage { att: Rec(att), tgt: Rec(mut tgt), sk: Rec(sk), mag, h, env: Rec(env), seed, listed } => {
+            let mut rng = Rand(seed);
+            let mut ev = Vec::new();
+            let r = damage::calc_battle_damage(
+                tables,
+                &att,
+                &mut tgt,
+                &sk,
+                mag,
+                Roll::from_h(h),
+                listed,
+                &mut rng,
+                &env,
+                &mut ev,
+            );
+            let n = Names { me: "att", target: "t", chars: vec![], ai: att.has_ai };
+            format!("{{\"ret\":{},\"rand\":{},\"calls\":{},\"tgt\":{}}}", r.dmg, rng.0, calls(&ev, &n), state(&tgt))
+        }
+        Req::Skilldmg { att: Rec(att), tgt: Rec(tgt), sk: Rec(sk), sid, mut ac, env: Rec(env), seed } => {
+            let mut rng = Rand(seed);
+            let ai = att.has_ai;
+            let mut s = pair_scene(att, tgt);
+            let mut ev = Vec::new();
+            let n = damage::skill_damage(tables, &mut s, 0, 1, &sk, &mut ac, sid, &mut rng, &env, &mut ev);
+            let names = Names { me: "att", target: "t", chars: vec!["att".into(), "t".into()], ai };
+            format!(
+                "{{\"ret\":{},\"ac\":{},\"rand\":{},\"calls\":{},\"tgt\":{}}}",
+                n,
+                ac,
+                rng.0,
+                calls(&ev, &names),
+                state(&s.chars[1])
+            )
+        }
+        Req::Value { cp: Rec(cp), tp: Rec(tp), sid, ty } => {
+            let keep = tables.skills[sid as usize].ty;
+            if ty != -1 {
+                tables.skills[sid as usize].ty = ty;
+            }
+            let v = damage::skill_damage_value(tables, &cp, &tp, sid, true, true, &Env::default());
+            tables.skills[sid as usize].ty = keep;
+            format!("[{},{},{}]", v.dmg, u8::from(v.critical), u8::from(v.guard))
+        }
+        Req::Recovery { cr: Rec(cr), tg: Rec(tg), sid, param } => {
+            // As the harness lays it out: only the creator is listed.
+            let mut s = pair_scene(cr, tg);
+            s.pc_list = vec![0];
+            let mut ev = Vec::new();
+            let n = skill::recovery(tables, &s, 0, 1, sid, param, &mut ev);
+            let names = Names { me: "creator", target: "t", chars: vec!["creator".into(), "t".into()], ai: false };
+            format!("{{\"ret\":{},\"calls\":{}}}", n, calls(&ev, &names))
+        }
+        Req::Cure { cr: Rec(mut cr), tg: Rec(mut tg), sid, count, stype, ann, anm_flag } => {
+            cr.anm_flag = anm_flag;
+            cr.skill_id = 55;
+            cr.skill_status = 3;
+            let mut ev = Vec::new();
+            let r = skill::recovery_system(tables, Some(&mut cr), &mut tg, sid, count, stype, ann, true, &mut ev);
+            let names = Names { me: "creator", target: "t", chars: vec![], ai: false };
+            let st = state(&tg);
+            format!(
+                "{},\"calls\":{},\"end\":{},\"caster\":{}}}",
+                &st[..st.len() - 1],
+                calls(&ev, &names),
+                u8::from(r.end),
+                list([cr.hp, cr.sp, cr.skill_id, cr.skill_status])
+            )
+        }
+        Req::Calcreal { ch: Rec(mut ch), flag, env: Rec(env) } => {
+            let mut ev = Vec::new();
+            chara::calc_real(tables, &mut ch, flag, &env, &mut ev);
+            let names = Names { me: "self", target: "t", chars: vec![], ai: false };
+            let st = state(&ch);
+            format!("{},\"calls\":{}}}", &st[..st.len() - 1], calls(&ev, &names))
+        }
+        Req::Dispcond { ch: Rec(mut ch), ep, shown, eye } => {
+            let ep = (ep != -2).then_some(ep);
+            let act = chara::disp_condition_effect(&mut ch, ep, shown, eye, crate::probe_volume());
+            let num = ch.condition_num;
+            let mut calls = Vec::new();
+            let left = match act {
+                chara::CondFx::Keep => {
+                    if ep.is_some() {
+                        "\"old\"".to_string()
+                    } else {
+                        "0".to_string()
+                    }
+                }
+                chara::CondFx::Kill => {
+                    calls.push("[\"kill\",\"old\"]".to_string());
+                    "0".to_string()
+                }
+                chara::CondFx::Delete => {
+                    calls.push("[\"delete\",\"old\"]".to_string());
+                    "0".to_string()
+                }
+                chara::CondFx::Set => {
+                    calls.push(format!("[\"set\",{num}]"));
+                    "\"new\"".to_string()
+                }
+                chara::CondFx::Replace => {
+                    calls.push("[\"kill\",\"old\"]".to_string());
+                    calls.push(format!("[\"set\",{num}]"));
+                    "\"new\"".to_string()
+                }
+            };
+            format!("{{\"num\":{num},\"ep\":{left},\"calls\":[{}]}}", calls.join(","))
+        }
+        Req::Levelup(Rec(mut ch)) => {
+            let ret = chara::check_level_up(tables, &mut ch);
+            let st = state(&ch);
+            format!("{},\"ret\":{}}}", &st[..st.len() - 1], ret)
+        }
+        Req::Leveldown(Rec(mut ch)) => {
+            chara::level_down(tables, &mut ch);
+            let st = state(&ch);
+            format!("{},\"ret\":0}}", &st[..st.len() - 1])
+        }
+        Req::Setlevel { ch: Rec(ch), lvs } => {
+            let mut p = *ch.spc().unwrap();
+            chara::set_level_param(tables, &mut p, lvs);
+            format!("{{\"level\":{},\"pmax\":{},\"elm\":{}}}", p.base.level, list([p.max_hp, p.max_sp]), list(p.elm))
+        }
+        Req::Modcond { tg: Rec(mut tg), sid, .. } => {
+            let mut ev = Vec::new();
+            skill::modify_condition(tables, &mut tg, sid, &mut ev);
+            let names = Names { me: "creator", target: "t", chars: vec![], ai: false };
+            let st = state(&tg);
+            format!("{},\"calls\":{}}}", &st[..st.len() - 1], calls(&ev, &names))
+        }
+        Req::Condsucc { tg: Rec(tg), sid, seed } => {
+            let mut rng = Rand(seed);
+            let ok = skill::condition_success(&tg, sid, true, &mut rng);
+            format!("{{\"ret\":{},\"rand\":{}}}", u8::from(ok), rng.0)
+        }
+        Req::Targetcond { ch: Rec(ch), sid } => skill::target_condition_by_skill(&ch, sid).to_string(),
+        Req::Erosion { e, n, f } => exp::add_lv_erosion(tables, e, n, f).to_string(),
+        Req::Patch { sid, sk: Rec(sk) } => {
+            let row = &mut tables.skills[sid];
+            saved.entry(sid).or_insert_with(|| row.clone());
+            row.atk = sk.atk;
+            row.hit = sk.hit;
+            row.attr = sk.attr;
+            row.condition = sk.condition;
+            row.cost = sk.cost;
+            row.ty = sk.ty;
+            row.dmg_rate = sk.dmg_rate;
+            row.trigger_range = sk.trigger_range;
+            row.target_range = sk.target_range;
+            row.target_type = sk.target_type;
+            "0".into()
+        }
+        Req::Restore(sid) => {
+            if let Some(row) = saved.remove(&sid) {
+                tables.skills[sid] = row;
+            }
+            "0".into()
+        }
+        Req::Exp { level, erosion, count, flags, exp_flags, party, saved } => {
+            exp_request(tables, level, erosion, count, (flags, exp_flags), party.0, saved.0)
+        }
+        Req::Levelabsent { area, flags, exp_flags, ids, saved } => {
+            let party = exp::Party { ids, ..exp::Party::default() };
+            let mut save = SaveData::new();
+            save.set_i32(exp::SAVE_PARTY_MEMBER_FLAG, flags as i32);
+            save.set_i32(exp::SAVE_PARTY_MEMBER_EXP, exp_flags as i32);
+            let ids: Vec<i32> = saved
+                .0
+                .into_iter()
+                .map(|(id, Rec(c))| {
+                    c.spc().unwrap().store(&mut save, id as usize);
+                    id
+                })
+                .collect();
+            exp::level_up_absent(tables, &mut save, &party, area);
+            let v: Vec<String> = ids
+                .iter()
+                .map(|&id| {
+                    let p = SpcParam::from_save(&save, id as usize);
+                    format!(
+                        "\"{id}\":{}",
+                        list([p.base.level, p.base.exp, p.max_hp, p.max_sp].into_iter().chain(p.elm))
+                    )
+                })
+                .collect();
+            format!("{{{}}}", v.join(","))
+        }
+        Req::Evolution { count, evo, parody, volume } => {
+            let mut save = SaveData::new();
+            save.set_i16(drain::SAVE_DRAIN_COUNT, count);
+            save.set_i16(drain::SAVE_DRAIN_EVOLUTION, evo);
+            save.set_u8(drain::SAVE_PARODY, parody);
+            let (stage, item) = drain::evolution(&mut save, volume);
+            format!(
+                "{{\"count\":{},\"evo\":{},\"stage\":{},\"item\":{}}}",
+                save.i16(drain::SAVE_DRAIN_COUNT),
+                save.i16(drain::SAVE_DRAIN_EVOLUTION),
+                stage.unwrap_or(0),
+                item.unwrap_or(-1)
+            )
+        }
+        Req::Areaitem { item, kind, server, field_attr, floor, base, seed } => {
+            let area = exp::AreaInfo { server, field_attr, floor, base };
+            let mut rng = Rand(seed);
+            let v = exp::area_item(tables, item, kind, &area, &mut rng);
+            format!("{{\"ret\":{},\"rand\":{}}}", v, rng.0)
+        }
+        Req::Scene { scene: Rec(s), op } => scene_request(tables, s, op),
+        Req::EnemyAi(r) => enemy_ai::handle(r, tables),
+        Req::PartyAi(r) => party_ai::handle(r, tables),
+        Req::Items(r) => items::handle(r, tables),
+        Req::Frame(r) => frame::handle(r, tables),
+        Req::Kite(r) => kite::handle(r, tables),
+        Req::Spawn(r) => spawn::handle(r, tables),
+        Req::Navi(r) => navi::handle(r, tables),
+        Req::Fellow(r) => fellow::handle(r, tables),
+        Req::EnemyMotion(r) => enemy_motion::handle(r, tables),
+        Req::Evparty(r) => evparty::handle(r, tables),
+        Req::Boss(r) => probe::answer(probe, r, tables),
+        Req::Innis(r) => probe::answer(probe, r, tables),
+        Req::Kyvia(r) => probe::answer(probe, r, tables),
+        Req::Magus(r) => probe::answer(probe, r, tables),
+        Req::Fidchell(r) => probe::answer(probe, r, tables),
+        Req::Macha(r) => probe::answer(probe, r, tables),
+        Req::Gorre(r) => probe::answer(probe, r, tables),
+        Req::Tarvos(r) => probe::answer(probe, r, tables),
+        Req::Corbenik(r) => probe::answer(probe, r, tables),
+    }
+}
+
+/// `ccExpDistributor` over up to three party characters and the saved
+/// records of others. Prints every exp and the infection.
+fn exp_request(
+    tables: &Tables,
+    level: i16,
+    erosion: i16,
+    count: u32,
+    (flags, exp_flags): (u32, u32),
+    members: Vec<(i32, Rec<Char>)>,
+    saved: Vec<(i32, Rec<Char>)>,
+) -> String {
     let mut save = SaveData::new();
     save.set_i16(exp::SAVE_EROSION, erosion);
     save.set_i32(exp::SAVE_PARTY_MEMBER_FLAG, flags as i32);
     save.set_i32(exp::SAVE_PARTY_MEMBER_EXP, exp_flags as i32);
     let mut scene = Scene::default();
     let mut party = exp::Party::default();
-    let np = t.int();
     let mut ids = Vec::new();
-    for n in 0..np as usize {
-        let id = t.i32();
-        let c = read_char(t);
+    for (n, (id, Rec(c))) in members.into_iter().enumerate() {
         let i = scene.add(c, 0);
         party.members[n] = Some(i);
         party.ids[n] = id;
         party.num += 1;
         ids.push((id, Some(i)));
     }
-    let ns = t.int();
-    for _ in 0..ns {
-        let id = t.i32();
-        let c = read_char(t);
+    for (id, Rec(c)) in saved {
         c.spc().unwrap().store(&mut save, id as usize);
         ids.push((id, None));
     }
@@ -721,119 +1029,57 @@ fn exp_request(tables: &Tables, t: &mut Toks) -> String {
     format!("{{\"exp\":{{{}}},\"erosion\":{}}}", v.join(","), save.i16(exp::SAVE_EROSION))
 }
 
-/// `scene N CHAR... PCLIST ENELIST` (each list `K i...`) then an area command:
-/// `skilldmg`, `skilldmgat`, `skilldmg2`, `recovery`, `recoveryat`, `hold`,
-/// `holdat`, `modify`, `modifyat` or `request`, with the arguments
-/// `tools/test_battle_rs.py` sends. Characters are named `c0`, `c1`, ... in the
-/// events. Prints the return, the RNG, the events and every character's state.
-fn scene_request(tables: &Tables, t: &mut Toks) -> String {
-    let n = t.int() as usize;
-    let mut s = Scene::default();
-    for _ in 0..n {
-        let c = read_char(t);
-        s.chars.push(c);
-    }
-    let k = t.int();
-    s.pc_list = (0..k).map(|_| t.int() as usize).collect();
-    let k = t.int();
-    s.ene_list = (0..k).map(|_| t.int() as usize).collect();
-    let op = t.word().to_string();
-    let me = t.int() as usize;
+/// A rule run on a scene. Prints the return, the RNG, the events and every
+/// character's state.
+fn scene_request(tables: &Tables, mut s: Scene, Acting { me, op }: SceneOp) -> String {
+    let n = s.chars.len();
     let names =
         Names { me: "c?", target: "c?", chars: (0..n).map(|i| format!("c{i}")).collect(), ai: s.chars[me].has_ai };
-    let pos4 = |t: &mut Toks| -> [u32; 4] { std::array::from_fn(|_| t.u32()) };
     let mut ev = Vec::new();
     let mut rng = Rand(0);
     let mut extra = String::new();
-    let ret = match op.as_str() {
-        "skilldmg" => {
-            let target = t.int() as usize;
-            let sk = read_skill(t);
-            let sid = t.i32();
-            let mut ac = t.i16();
-            let env = read_env(t);
-            rng = Rand(t.int() as u64);
+    let ret = match op {
+        Op::Skilldmg { target, sk: Rec(sk), sid, mut ac, env: Rec(env), seed } => {
+            rng = Rand(seed);
             let r = damage::skill_damage(tables, &mut s, me, target, &sk, &mut ac, sid, &mut rng, &env, &mut ev);
             extra = format!(",\"ac\":{ac}");
             r
         }
-        "skilldmgat" => {
-            let pos = pos4(t);
-            let ttype = t.i32();
-            let sk = read_skill(t);
-            let sid = t.i32();
-            let env = read_env(t);
-            rng = Rand(t.int() as u64);
+        Op::Skilldmgat { pos, ttype, sk: Rec(sk), sid, env: Rec(env), seed } => {
+            rng = Rand(seed);
             damage::skill_damage_at(tables, &mut s, me, pos, ttype, &sk, sid, &mut rng, &env, &mut ev)
         }
-        "skilldmg2" => {
-            let target = t.int() as usize;
-            let pos = pos4(t);
-            let ttype = t.i32();
-            let sk = read_skill(t);
-            let sid = t.i32();
-            let mut ac = t.i16();
-            let env = read_env(t);
-            rng = Rand(t.int() as u64);
+        Op::Skilldmg2 { target, pos, ttype, sk: Rec(sk), sid, mut ac, env: Rec(env), seed } => {
+            rng = Rand(seed);
             let r = damage::skill_damage2(
                 tables, &mut s, me, target, pos, ttype, &sk, &mut ac, sid, &mut rng, &env, &mut ev,
             );
             extra = format!(",\"ac\":{ac}");
             r
         }
-        "recovery" => {
-            let target = t.int() as usize;
-            let sid = t.i32();
-            let param = t.i32();
-            skill::recovery(tables, &s, me, target, sid, param, &mut ev)
-        }
-        "recoveryat" => {
-            let pos = pos4(t);
-            let sid = t.i32();
-            let param = t.i32();
-            skill::recovery_at(tables, &s, me, pos, sid, param, &mut ev)
-        }
-        "hold" => {
-            let target = t.int() as usize;
-            let sk = read_skill(t);
-            skill::hold(tables.volume, &s, me, target, &sk, &mut ev)
-        }
-        "holdat" => {
-            let pos = pos4(t);
-            let ttype = t.i32();
-            let sk = read_skill(t);
-            skill::hold_at(tables.volume, &s, me, pos, ttype, &sk, &mut ev)
-        }
-        "modify" | "modifyat" => {
-            let (target, pos, ttype) = if op == "modify" {
-                (Some(t.int() as usize), [0; 4], 0)
-            } else {
-                let p = pos4(t);
-                (None, p, t.i32())
-            };
-            let sid = t.i32();
-            let stype = t.i32();
-            let force = t.int() != 0;
-            rng = Rand(t.int() as u64);
+        Op::Recovery { target, sid, param } => skill::recovery(tables, &s, me, target, sid, param, &mut ev),
+        Op::Recoveryat { pos, sid, param } => skill::recovery_at(tables, &s, me, pos, sid, param, &mut ev),
+        Op::Hold { target, sk: Rec(sk) } => skill::hold(tables.volume, &s, me, target, &sk, &mut ev),
+        Op::Holdat { pos, ttype, sk: Rec(sk) } => skill::hold_at(tables.volume, &s, me, pos, ttype, &sk, &mut ev),
+        Op::Modify { target, sid, stype, force, seed } => {
+            rng = Rand(seed);
             let mut m = skill::ModifyEvents::default();
-            let r = match target {
-                Some(target) => {
-                    skill::skill_modify_condition(tables, &mut s, me, target, sid, stype, force, &mut rng, &mut m)
-                }
-                None => skill::skill_modify_condition_at(
-                    tables, &mut s, me, pos, ttype, sid, stype, force, &mut rng, &mut m,
-                ),
-            };
+            let r = skill::skill_modify_condition(tables, &mut s, me, target, sid, stype, force, &mut rng, &mut m);
             ev = m.events;
             extra = format!(",\"started\":{},\"resisted\":{}", list(m.started), list(m.resisted));
             r
         }
-        "request" => {
-            let target = t.int() as usize;
-            let sid = t.i32();
-            let stype = t.i32();
-            let running = t.int() != 0;
-            rng = Rand(t.int() as u64);
+        Op::Modifyat { pos, ttype, sid, stype, force, seed } => {
+            rng = Rand(seed);
+            let mut m = skill::ModifyEvents::default();
+            let r =
+                skill::skill_modify_condition_at(tables, &mut s, me, pos, ttype, sid, stype, force, &mut rng, &mut m);
+            ev = m.events;
+            extra = format!(",\"started\":{},\"resisted\":{}", list(m.started), list(m.resisted));
+            r
+        }
+        Op::Request { target, sid, stype, running, seed } => {
+            rng = Rand(seed);
             let mut skills = flow::Skills::default();
             if running {
                 let mut r = flow::SkillRun::new(1);
@@ -872,48 +1118,35 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
                 _ => 0,
             }
         }
-        "skillmain" | "noteaffect" => {
-            let mut run = read_run(t);
-            let env = read_env(t);
-            let (anim_done, annihilated, kind) =
-                if op == "skillmain" { (t.int() != 0, t.int() != 0, 0) } else { (false, false, t.u32()) };
-            rng = Rand(t.int() as u64);
-            let id = |p: [u32; 4]| p;
-            let f = flow::Frame { env: &env, w2p: &id, anim_done, notes: &[], annihilated };
-            let mut out = flow::MainOut::default();
-            let r = if op == "skillmain" {
-                i32::from(run.main(tables, &mut s, &f, &mut rng, &mut ev, &mut out))
-            } else {
-                run.note_event_affect(tables, &mut s, &f, kind, &mut rng, &mut ev);
-                0
-            };
-            extra = format!(
-                ",\"run\":{},\"started\":{},\"resisted\":{},\"spell\":{},\"heal\":{}",
-                run_state(&run),
-                list(out.modify.started.iter()),
-                list(out.modify.resisted.iter()),
-                out.spell.map_or(-1, |s| s as i32),
-                u8::from(out.heal_sound)
-            );
-            r
+        Op::Skillmain { run: Rec(mut run), env: Rec(env), anim_done, annihilated, seed } => {
+            rng = Rand(seed);
+            skill_main(
+                tables,
+                &mut s,
+                &mut run,
+                &env,
+                Main::Run { anim_done, annihilated },
+                &mut rng,
+                &mut ev,
+                &mut extra,
+            )
         }
-        "skillcheck" => {
-            let n = t.int() as usize;
+        Op::Noteaffect { run: Rec(mut run), env: Rec(env), kind, seed } => {
+            rng = Rand(seed);
+            skill_main(tables, &mut s, &mut run, &env, Main::NoteAffect(kind), &mut rng, &mut ev, &mut extra)
+        }
+        Op::Skillcheck { runs, act } => {
             let mut sk = flow::Skills::default();
-            for _ in 0..n {
-                let mut r = read_run(t);
+            for Rec(mut r) in runs.0 {
                 r.creator = Some(me);
                 sk.runs.push(r);
             }
-            let act = t.i16();
             sk.check(tables, &s, me, act)
         }
-        "drain" => {
-            let target = t.int() as usize;
-            let sid = t.i32();
+        Op::Drain { target, sid, erosion, seed } => {
             let mut save = SaveData::new();
-            save.set_i16(exp::SAVE_EROSION, t.i16());
-            rng = Rand(t.int() as u64);
+            save.set_i16(exp::SAVE_EROSION, erosion);
+            rng = Rand(seed);
             // The fade's noise draws once before the drain.
             let _ = rand::Rng::rand(&mut rng);
             drain::drain_start(&s, me, target, &mut ev);
@@ -929,20 +1162,17 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
             );
             0
         }
-        "drainfx" => {
-            let mut party = exp::Party::default();
-            for m in &mut party.members {
-                *m = usize::try_from(t.int()).ok();
-            }
+        Op::Drainfx { party, erosion, items, seed } => {
+            let party = exp::Party { members: party.map(|m| m.0), ..exp::Party::default() };
             let mut save = SaveData::new();
-            save.set_i16(exp::SAVE_EROSION, t.i16());
-            for i in 0..40 {
+            save.set_i16(exp::SAVE_EROSION, erosion);
+            for (i, (id, cat, num)) in items.into_iter().enumerate() {
                 let a = drain::SAVE_ITEM_LIST + 4 * i;
-                save.set_i16(a, t.i16());
-                save.set_u8(a + 2, t.int() as u8);
-                save.set_u8(a + 3, t.int() as u8);
+                save.set_i16(a, id);
+                save.set_u8(a + 2, cat);
+                save.set_u8(a + 3, num);
             }
-            rng = Rand(t.int() as u64);
+            rng = Rand(seed);
             let fx = drain::side_effect(tables, &mut s, &party, me, &mut save, &mut rng);
             // Each start as [kind, who, value]: 0 effHeal, 1 the MISS, 2
             // effSkillStartEffect, 3 the exp's number, 4 effAfterDrain.
@@ -967,8 +1197,8 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
             );
             0
         }
-        "condadj" => {
-            s.chars[me].spc_char.act_num_old = t.i16();
+        Op::Condadj { act_num_old } => {
+            s.chars[me].spc_char.act_num_old = act_num_old;
             let mut e = Vec::new();
             affect::condition_adjustment(&mut s.chars[me], Who::Char(me), &mut e);
             ev = e;
@@ -985,30 +1215,22 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
             );
             0
         }
-        "playernote" | "fellownote" => {
-            let (mut last, arms, dist_tg) = if op == "playernote" { (t.i32(), 0, 0) } else { (0, t.u32(), t.u32()) };
-            s.chars[me].target_char = usize::try_from(t.int()).ok();
-            let env = read_env(t);
-            rng = Rand(t.int() as u64);
-            if op == "playernote" {
-                flow::player_attack_note(tables, &mut s, me, &mut last, &mut rng, &env, &mut ev);
-                extra = format!(",\"dist\":{last}");
-            } else {
-                flow::fellow_attack_note(tables, &mut s, me, arms, dist_tg, &mut rng, &env, &mut ev);
-            }
+        Op::Playernote { mut last, target, env: Rec(env), seed } => {
+            s.chars[me].target_char = target.0;
+            rng = Rand(seed);
+            flow::player_attack_note(tables, &mut s, me, &mut last, &mut rng, &env, &mut ev);
+            extra = format!(",\"dist\":{last}");
             0
         }
-        "affect" => {
-            let by = usize::try_from(t.int()).ok();
-            let kind = t.i16();
-            let p = [t.i16(), t.i16(), t.i16()];
-            let running = t.i32();
-            let menu = t.int() != 0;
-            let mut party = exp::Party::default();
-            for id in &mut party.ids {
-                *id = t.i32();
-            }
-            rng = Rand(t.int() as u64);
+        Op::Fellownote { arms, dist_tg, target, env: Rec(env), seed } => {
+            s.chars[me].target_char = target.0;
+            rng = Rand(seed);
+            flow::fellow_attack_note(tables, &mut s, me, arms, dist_tg, &mut rng, &env, &mut ev);
+            0
+        }
+        Op::Affect { by, kind, p, running, menu, ids, seed } => {
+            let party = exp::Party { ids, ..exp::Party::default() };
+            rng = Rand(seed);
             let check = move |_: usize| running;
             let ctx = affect::AffectCtx {
                 party: &party,
@@ -1017,7 +1239,7 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
                 boss: None,
                 volume: crate::probe_volume(),
             };
-            affect::entry_affect(tables, &mut s, &ctx, me, by, kind, p, &mut rng, &mut ev);
+            affect::entry_affect(tables, &mut s, &ctx, me, by.0, kind, p, &mut rng, &mut ev);
             let c = &s.chars[me];
             let a = &c.affect;
             let sc = &c.spc_char;
@@ -1050,7 +1272,6 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
             );
             0
         }
-        _ => return format!("{{\"error\":\"unknown scene op {op}\"}}"),
     };
     format!(
         "{{\"ret\":{},\"rand\":{},\"calls\":{},\"chars\":{}{}}}",
@@ -1062,29 +1283,76 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
     )
 }
 
+/// Which of a `ccSkill`'s passes a scene's `skillmain` or `noteaffect` runs.
+#[derive(Clone, Copy)]
+enum Main {
+    Run { anim_done: bool, annihilated: bool },
+    NoteAffect(u32),
+}
+
+/// `ccSkill::Main` or its note's affect on `run`, its state and what it
+/// started written to `extra`.
+#[allow(clippy::too_many_arguments)]
+fn skill_main(
+    tables: &Tables,
+    s: &mut Scene,
+    run: &mut SkillRun,
+    env: &Env,
+    pass: Main,
+    rng: &mut Rand,
+    ev: &mut Vec<Event>,
+    extra: &mut String,
+) -> i32 {
+    let id = |p: [u32; 4]| p;
+    let (anim_done, annihilated) = match pass {
+        Main::Run { anim_done, annihilated } => (anim_done, annihilated),
+        Main::NoteAffect(_) => (false, false),
+    };
+    let f = flow::Frame { env, w2p: &id, anim_done, notes: &[], annihilated };
+    let mut out = flow::MainOut::default();
+    let r = match pass {
+        Main::Run { .. } => i32::from(run.main(tables, s, &f, rng, ev, &mut out)),
+        Main::NoteAffect(kind) => {
+            run.note_event_affect(tables, s, &f, kind, rng, ev);
+            0
+        }
+    };
+    *extra = format!(
+        ",\"run\":{},\"started\":{},\"resisted\":{},\"spell\":{},\"heal\":{}",
+        run_state(run),
+        list(out.modify.started.iter()),
+        list(out.modify.resisted.iter()),
+        out.spell.map_or(-1, |s| s as i32),
+        u8::from(out.heal_sound)
+    );
+    r
+}
+
 /// A `ccSkill`: `id stype status modify report hold force level count type
 /// targetType param pos[4] targetPos[4] acFlag creator target hasAnm`
 /// (creator and target -1 for none).
-fn read_run(t: &mut Toks) -> flow::SkillRun {
-    let mut r = flow::SkillRun::new(t.i32());
-    r.stype = t.int() as i8;
-    r.status = t.int() as i8;
-    r.modify = t.int() != 0;
-    r.report = t.int() != 0;
-    r.hold = t.int() != 0;
-    r.force = t.int() != 0;
-    r.level = t.i32();
-    r.count = t.i16();
-    r.ty = t.i32();
-    r.target_type = t.i32();
-    r.param = t.i32();
-    r.pos = std::array::from_fn(|_| t.u32());
-    r.target_pos = std::array::from_fn(|_| t.u32());
-    r.ac_flag = t.i16();
-    r.creator = usize::try_from(t.int()).ok();
-    r.target = usize::try_from(t.int()).ok();
-    r.has_anm = t.int() != 0;
-    r
+impl Record for SkillRun {
+    fn read(t: &mut Toks) -> Result<SkillRun, Error> {
+        let mut r = SkillRun::new(t.arg()?);
+        r.stype = t.arg()?;
+        r.status = t.arg()?;
+        r.modify = t.arg()?;
+        r.report = t.arg()?;
+        r.hold = t.arg()?;
+        r.force = t.arg()?;
+        r.level = t.arg()?;
+        r.count = t.arg()?;
+        r.ty = t.arg()?;
+        r.target_type = t.arg()?;
+        r.param = t.arg()?;
+        r.pos = t.arg()?;
+        r.target_pos = t.arg()?;
+        r.ac_flag = t.arg()?;
+        r.creator = t.arg::<Ix>()?.0;
+        r.target = t.arg::<Ix>()?.0;
+        r.has_anm = t.arg()?;
+        Ok(r)
+    }
 }
 
 /// The `ccSkill` fields the harness reads back.

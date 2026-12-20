@@ -22,10 +22,32 @@ use piney_world::hit::{HitModel, Hits};
 
 #[path = "common/kite_run.rs"]
 mod kite_run;
-use kite_run::{KiteRun, Start};
+#[path = "common/pad.rs"]
+mod pad;
+use kite_run::{Begin, KiteRun};
+use pad::Pad;
+use piney_probe::Command;
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    Start(Begin),
+    /// `char TYPE CODE POS[4]`: a character the instructions look at.
+    Char {
+        ty: i32,
+        code: i32,
+        pos: V4,
+    },
+    Kite(i32, i32),
+    Unchar(i32, i32),
+    Mark(i16, V4),
+    Markerpos(usize),
+    /// `cmd OP ARGS...`: one camera instruction.
+    Cmd(u32, Vec<i16>),
+    Teach(u8),
+    Ban(bool),
+    /// `pad PAD ZOOM[2]`.
+    Pad(Pad, [u16; 2]),
 }
 
 fn list(v: &[u32]) -> String {
@@ -180,70 +202,56 @@ fn main() {
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let n = |i: usize| hex(w[i]);
-        let s = |i: usize| hex(w[i]) as i32;
-        match w.first().copied() {
-            Some("start") => {
+        match Req::parse(&line).unwrap_or_else(|e| panic!("bad request {line}: {e}")) {
+            Req::Start(begin) => {
                 let mut hits = Hits::new(volume, models.clone());
-                let start = Start {
-                    pos: [n(1), n(2), n(3), ee::ONE],
-                    dirc_z: n(4),
-                    scheme: n(5) as i32,
-                    mode: n(6) as i8,
-                    seed: n(7),
-                    area: 0,
-                    arriving: true,
-                };
+                let start = begin.start(0);
                 let kite = KiteRun::new(&data, &body, &mut hits, &start);
                 run = Some(Run { hits, kite, ev: EventCam::new(), chars: HashMap::new(), marks: HashMap::new() });
                 println!("{}", state(run.as_ref().unwrap()));
             }
-            Some("char") => {
+            Req::Char { ty, code, pos } => {
                 let r = run.as_mut().unwrap();
-                r.chars.insert((s(1), s(2)), Who::At([n(3), n(4), n(5), n(6)]));
+                r.chars.insert((ty, code), Who::At(pos));
             }
-            Some("kite") => {
+            Req::Kite(ty, code) => {
                 let r = run.as_mut().unwrap();
-                r.chars.insert((s(1), s(2)), Who::Kite);
+                r.chars.insert((ty, code), Who::Kite);
             }
-            Some("unchar") => {
+            Req::Unchar(ty, code) => {
                 let r = run.as_mut().unwrap();
-                r.chars.remove(&(s(1), s(2)));
+                r.chars.remove(&(ty, code));
             }
-            Some("mark") => {
+            Req::Mark(k, pos) => {
                 let r = run.as_mut().unwrap();
-                r.marks.insert(s(1) as i16, [n(2), n(3), n(4), n(5)]);
+                r.marks.insert(k, pos);
             }
-            Some("markerpos") => {
-                let m = n(1);
-                let name = piney_data::tables::world::of(volume).markers[m as usize];
+            Req::Markerpos(m) => {
+                let name = piney_data::tables::world::of(volume).markers[m];
                 let obj = town.ccs.find_object(name).unwrap();
                 let d = &town.scene.dummies[&obj];
                 println!("{}", list(&[d.pos.x.to_bits(), d.pos.y.to_bits(), d.pos.z.to_bits(), ee::ONE]));
             }
-            Some("cmd") => {
+            Req::Cmd(op, args) => {
                 let r = run.as_mut().unwrap();
-                let args: Vec<i16> = (2..w.len()).map(|i| s(i) as i16).collect();
-                let c = command(n(1), &args);
+                let c = command(op, &args);
                 let look = Look { kite: (r.kite.pos(), r.kite.dirc()), chars: &r.chars, marks: &r.marks };
                 r.ev.command(c, &mut r.kite.camera, &look);
                 println!("{}", state(r));
             }
-            Some("teach") => {
+            Req::Teach(k) => {
                 let r = run.as_mut().unwrap();
-                r.ev.teach(n(1) as u8);
+                r.ev.teach(k);
                 println!("{}", state(r));
             }
-            Some("ban") => {
+            Req::Ban(on) => {
                 let r = run.as_mut().unwrap();
-                r.ev.menu_ban(n(1) != 0, &mut r.kite.camera);
+                r.ev.menu_ban(on, &mut r.kite.camera);
                 println!("{}", state(r));
             }
-            Some("pad") => {
+            Req::Pad(Pad(pad), zoom) => {
                 let r = run.as_mut().unwrap();
-                let pad = kite_run::pad_at(&w, 1);
-                let input = Input { pad, zoom: [n(19) as u16, n(20) as u16] };
+                let input = Input { pad, zoom };
                 // ccThCameraExecute (33), then ccThCamera (40) and
                 // ccThPlayer (49).
                 let look = Look { kite: (r.kite.pos(), r.kite.dirc()), chars: &r.chars, marks: &r.marks };
@@ -251,7 +259,6 @@ fn main() {
                 r.kite.frame(pad, &mut r.hits);
                 println!("{}", state(r));
             }
-            _ => {}
         }
     }
 }

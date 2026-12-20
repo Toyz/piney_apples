@@ -28,7 +28,9 @@ use piney_data::iso::Iso;
 use piney_data::save::SaveData;
 
 use crate::party_ai::{ai_json, msg_json, opt, read_ai, read_msg, show};
-use crate::{Names, Toks, calls, list, read_char, read_env, state};
+use piney_probe::{Command, Counted, Error, HexBytes};
+
+use crate::{Names, Rec, Record, Toks, calls, list, read_char, read_env, state, v4};
 
 fn motion_tables() -> &'static MotionTables {
     static T: OnceLock<MotionTables> = OnceLock::new();
@@ -37,10 +39,6 @@ fn motion_tables() -> &'static MotionTables {
         let mut iso = Iso::open(&path).expect("the disc image");
         MotionTables::of(iso.volume().expect("the volume"))
     })
-}
-
-fn v4(t: &mut Toks) -> V4 {
-    std::array::from_fn(|_| t.u32())
 }
 
 fn who(names: &[String], c: Option<usize>) -> String {
@@ -406,111 +404,107 @@ struct Nav {
     registry: i32,
 }
 
-fn read_case(t: &mut Toks) -> Case {
-    let n = t.int() as usize;
+fn read_case(t: &mut Toks) -> Result<Case, Error> {
+    let n = t.arg::<usize>()?;
     let mut scene = Scene::default();
     let mut crew = Crew::default();
     for i in 0..n {
-        let mut c = read_char(t);
-        c.pos = v4(t);
-        c.base_mut().height = t.u32();
+        let mut c = read_char(t)?;
+        c.pos = v4(t)?;
+        c.base_mut().height = t.arg::<u32>()?;
         let s = Spc {
-            act_num: t.i16(),
-            target_char: opt(t),
-            move_flag: t.int() != 0,
-            now_speed: t.u32(),
-            cycle: t.i32(),
-            dist_tg: t.u32(),
-            spc_list_num: t.i32(),
-            run_flag: t.int() != 0,
-            ghost: t.int() != 0,
-            stop_flag: t.int() != 0,
-            stop_cnt: t.i16(),
-            walk_run_cnt: t.i32(),
+            act_num: t.arg::<i16>()?,
+            target_char: opt(t)?,
+            move_flag: t.arg::<bool>()?,
+            now_speed: t.arg::<u32>()?,
+            cycle: t.arg::<i32>()?,
+            dist_tg: t.arg::<u32>()?,
+            spc_list_num: t.arg::<i32>()?,
+            run_flag: t.arg::<bool>()?,
+            ghost: t.arg::<bool>()?,
+            stop_flag: t.arg::<bool>()?,
+            stop_cnt: t.arg::<i16>()?,
+            walk_run_cnt: t.arg::<i32>()?,
             ..Spc::default()
         };
         crew.spc.insert(i, s);
         scene.chars.push(c);
     }
-    let lists: Vec<Vec<usize>> = (0..3)
-        .map(|_| {
-            let k = t.int();
-            (0..k).map(|_| t.int() as usize).collect()
-        })
-        .collect();
+    let lists: [Counted<usize>; 3] = t.arg()?;
+    let lists = lists.map(|l| l.0);
     scene.pc_list = lists[0].clone();
     scene.ene_list = lists[1].clone();
     let ents = lists[2].clone();
     let mut party = Party::default();
     for m in party.members.iter_mut() {
-        *m = opt(t);
+        *m = opt(t)?;
     }
     for i in party.ids.iter_mut() {
-        *i = t.i32();
+        *i = t.arg::<i32>()?;
     }
-    party.num = t.i32();
+    party.num = t.arg::<i32>()?;
     let game = Game {
-        in_battle: t.i32(),
-        area: t.i32(),
-        field: t.i32(),
-        field_type: t.i32(),
-        field_attr: t.i32(),
-        menu_type: t.i32(),
-        event_lock: t.i32(),
-        spc_battle_condition: t.i16(),
-        party_strategy: t.i32(),
-        player: opt(t),
-        field_24: t.i32(),
-        pg_ride_flag: t.i32(),
+        in_battle: t.arg::<i32>()?,
+        area: t.arg::<i32>()?,
+        field: t.arg::<i32>()?,
+        field_type: t.arg::<i32>()?,
+        field_attr: t.arg::<i32>()?,
+        menu_type: t.arg::<i32>()?,
+        event_lock: t.arg::<i32>()?,
+        spc_battle_condition: t.arg::<i16>()?,
+        party_strategy: t.arg::<i32>()?,
+        player: opt(t)?,
+        field_24: t.arg::<i32>()?,
+        pg_ride_flag: t.arg::<i32>()?,
         area_prev: 0,
         server: 0,
     };
     let mut save = SaveData::new();
-    let k = t.int();
+    let k = t.arg::<i64>()?;
     let mut ids = Vec::new();
     for _ in 0..k {
-        let id = t.i16();
+        let id = t.arg::<i16>()?;
         ids.push(id);
         let at = SAVE_SKILL_LIST + 2 * SKILLS_PER_MEMBER * id as usize;
         for j in 0..SKILLS_PER_MEMBER {
-            save.set_i16(at + 2 * j, t.i16());
+            save.set_i16(at + 2 * j, t.arg::<i16>()?);
         }
         let at = SAVE_ITEM_LIST + 4 * ITEMS_PER_MEMBER * id as usize;
         for j in 0..ITEMS_PER_MEMBER {
-            save.set_i16(at + 4 * j, t.i16());
-            save.set_u8(at + 4 * j + 2, t.int() as u8);
-            save.set_u8(at + 4 * j + 3, t.int() as u8);
+            save.set_i16(at + 4 * j, t.arg::<i16>()?);
+            save.set_u8(at + 4 * j + 2, t.arg::<u8>()?);
+            save.set_u8(at + 4 * j + 3, t.arg::<u8>()?);
         }
     }
-    let k = t.int();
+    let k = t.arg::<i64>()?;
     for _ in 0..k {
-        let key = t.int() as usize;
-        let a = read_ai(t, key);
+        let key = t.arg::<usize>()?;
+        let a = read_ai(t, key)?;
         crew.ais.insert(key, a);
     }
     let s = &mut crew.sys;
-    s.time = t.u32();
-    s.entry_num = t.i16();
-    s.history_top = t.i16();
-    s.next_id = t.i16();
+    s.time = t.arg::<u32>()?;
+    s.entry_num = t.arg::<i16>()?;
+    s.history_top = t.arg::<i16>()?;
+    s.next_id = t.arg::<i16>()?;
     for m in s.msg_buff.iter_mut() {
-        *m = read_msg(t);
+        *m = read_msg(t)?;
     }
     for m in s.msg_history.iter_mut() {
-        *m = read_msg(t);
+        *m = read_msg(t)?;
     }
     for e in s.entry.iter_mut() {
-        *e = opt(t);
+        *e = opt(t)?;
     }
-    crew.select_attack_skill_result = t.i32();
-    crew.check_skill_other_flag = t.i32();
-    crew.check_heal_skill_other_flag = t.i32();
-    crew.ocarina_use_flag = t.i32();
-    let rng = Rand(t.int() as u64);
-    let k = t.int();
-    let hit = (0..k).map(|_| t.u32()).collect();
-    let k = t.int();
-    let goal = (0..k).map(|_| t.i32()).collect();
+    crew.select_attack_skill_result = t.arg::<i32>()?;
+    crew.check_skill_other_flag = t.arg::<i32>()?;
+    crew.check_heal_skill_other_flag = t.arg::<i32>()?;
+    crew.ocarina_use_flag = t.arg::<i32>()?;
+    let rng = Rand(t.arg::<u64>()?);
+    let k = t.arg::<i64>()?;
+    let hit = (0..k).map(|_| t.arg::<u32>()).collect::<Result<_, Error>>()?;
+    let k = t.arg::<i64>()?;
+    let goal = (0..k).map(|_| t.arg::<i32>()).collect::<Result<_, Error>>()?;
     let names: Vec<String> = (0..n).map(|i| format!("c{i}")).collect();
     // A foe's ccEntryObj lies under these offsets: the harness writes a
     // party member's block only, and echoes a foe's.
@@ -518,23 +512,23 @@ fn read_case(t: &mut Toks) -> Case {
     for (i, ch) in scene.chars.iter_mut().enumerate().take(n) {
         let s = crew.spc.get_mut(&i).expect("every character's Spc");
         if ch.ty() & 7 != 0 {
-            read_fellow(t, ch, s);
+            read_fellow(t, ch, s)?;
             echo.push(None);
         } else {
             let (mut c, mut s) = (ch.clone(), *s);
-            read_fellow(t, &mut c, &mut s);
+            read_fellow(t, &mut c, &mut s)?;
             echo.push(Some(fellow_json(&c, &s)));
         }
     }
     let mut world = ScriptWorld { names: names.clone(), ..ScriptWorld::default() };
-    read_script(t, &mut world);
-    let field = Field { gho_flag: t.int() != 0, warp_flag: t.int() != 0 };
-    let state = FollowState { ai_open_dirc: t.u32() };
-    let env = read_env(t);
-    let model = t.int() != 0;
-    let running = t.i32();
-    let menu = t.int() != 0;
-    Case {
+    read_script(t, &mut world)?;
+    let field = Field { gho_flag: t.arg::<bool>()?, warp_flag: t.arg::<bool>()? };
+    let state = FollowState { ai_open_dirc: t.arg::<u32>()? };
+    let env = read_env(t)?;
+    let model = t.arg::<bool>()?;
+    let running = t.arg::<i32>()?;
+    let menu = t.arg::<bool>()?;
+    Ok(Case {
         scene,
         ents,
         party,
@@ -553,15 +547,15 @@ fn read_case(t: &mut Toks) -> Case {
         running,
         menu,
         nav: None,
-    }
+    })
 }
 
-fn hex_bytes(t: &mut Toks) -> Vec<u8> {
-    let s = t.word();
-    if s == "-" {
-        return Vec::new();
+fn hex_bytes(t: &mut Toks) -> Result<Vec<u8>, Error> {
+    if t.0.peek() == Some("-") {
+        t.word()?;
+        return Ok(Vec::new());
     }
-    (0..s.len() / 2).map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).expect("hex")).collect()
+    Ok(t.arg::<HexBytes>()?.0)
 }
 
 fn hex(b: impl IntoIterator<Item = u8>) -> String {
@@ -591,26 +585,27 @@ fn crc32(data: impl IntoIterator<Item = u8>) -> u32 {
 /// A `ccNavi` as `tools/test_battle_navi_rs.py` serialises it: goalPos[4]
 /// startX startY goalX goalY name step landmark dist dirc mapX mapY mapS
 /// route(hex) pad[2] beacon.num beacons(hex, x y each).
-fn read_navi(t: &mut Toks, n: &mut Navi) {
-    n.goal_pos = v4(t);
-    n.start_x = t.i16();
-    n.start_y = t.i16();
-    n.goal_x = t.i16();
-    n.goal_y = t.i16();
-    n.name = t.i16();
-    n.step = t.i16();
-    n.landmark = t.i16();
-    n.dist = t.u32();
-    n.dirc = t.u32();
-    n.map_x = t.i16();
-    n.map_y = t.i16();
-    n.map_s = t.i16();
-    let r = hex_bytes(t);
+fn read_navi(t: &mut Toks, n: &mut Navi) -> Result<(), Error> {
+    n.goal_pos = v4(t)?;
+    n.start_x = t.arg::<i16>()?;
+    n.start_y = t.arg::<i16>()?;
+    n.goal_x = t.arg::<i16>()?;
+    n.goal_y = t.arg::<i16>()?;
+    n.name = t.arg::<i16>()?;
+    n.step = t.arg::<i16>()?;
+    n.landmark = t.arg::<i16>()?;
+    n.dist = t.arg::<u32>()?;
+    n.dirc = t.arg::<u32>()?;
+    n.map_x = t.arg::<i16>()?;
+    n.map_y = t.arg::<i16>()?;
+    n.map_s = t.arg::<i16>()?;
+    let r = hex_bytes(t)?;
     n.route.copy_from_slice(&r[..48]);
-    n.pad = [t.int() as u8, t.int() as u8];
-    n.beacon_num = t.i32();
-    let b = hex_bytes(t);
+    n.pad = [t.arg::<u8>()?, t.arg::<u8>()?];
+    n.beacon_num = t.arg::<i32>()?;
+    let b = hex_bytes(t)?;
     n.beacon = b.chunks(2).map(|c| [c[0], c[1]]).collect();
+    Ok(())
 }
 
 fn navi_json(n: &Navi) -> String {
@@ -628,17 +623,17 @@ fn navi_json(n: &Navi) -> String {
 /// room's map before the first frame, each AI's `ccNavi` (by key), the 2D
 /// map's region (x y w h, then its cells in hex, `[x][y]`) and the room
 /// window (x y size).
-fn read_nav(t: &mut Toks, c: &mut Case) -> bool {
-    let registry = t.i32();
-    let made = t.int() != 0;
-    let k = t.int();
+fn read_nav(t: &mut Toks, c: &mut Case) -> Result<bool, Error> {
+    let registry = t.arg::<i32>()?;
+    let made = t.arg::<bool>()?;
+    let k = t.arg::<i64>()?;
     for _ in 0..k {
-        let key = t.int() as usize;
+        let key = t.arg::<usize>()?;
         let a = c.crew.ais.get_mut(&key).expect("the AI of the navigation");
-        read_navi(t, &mut a.navi);
+        read_navi(t, &mut a.navi)?;
     }
-    let [mx, my, mw, mh] = [t.i32(), t.i32(), t.i32(), t.i32()];
-    let m = hex_bytes(t);
+    let [mx, my, mw, mh] = [t.arg::<i32>()?, t.arg::<i32>()?, t.arg::<i32>()?, t.arg::<i32>()?];
+    let m = hex_bytes(t)?;
     let w = &mut c.world;
     w.map2d = vec![0; 0x1_0000];
     for x in 0..mw {
@@ -646,10 +641,10 @@ fn read_nav(t: &mut Toks, c: &mut Case) -> bool {
             w.map2d[((mx + x) * 256 + my + y) as usize] = m[(x * mh + y) as usize];
         }
     }
-    w.info = [t.i32(), t.i32(), t.i32()];
+    w.info = [t.arg::<i32>()?, t.arg::<i32>()?, t.arg::<i32>()?];
     let keep = Keep { follow: c.state, ..Keep::default() };
     c.nav = Some(Nav { keep, registry });
-    made
+    Ok(made)
 }
 
 /// A character's `ccSpcChar` / `ccFellow` state, both copies set: `flags`
@@ -659,8 +654,8 @@ fn read_nav(t: &mut Toks, c: &mut Case) -> bool {
 /// `bodyHit` (`hitSW mask mask2 type radius height pos[4] offset[4]
 /// attribute`), `fellowFlags` (+0x200) `dispWait atkDellay distTg diskOffset[4]
 /// movePos[4] motion targetChar skillID skillStatus pos[4] posP[4]`.
-fn read_fellow(t: &mut Toks, c: &mut Char, s: &mut Spc) {
-    let w = t.u32();
+fn read_fellow(t: &mut Toks, c: &mut Char, s: &mut Spc) -> Result<(), Error> {
+    let w = t.arg::<u32>()?;
     c.spc_char.flags = w & !(0x80 | 7 << 14);
     c.no_death = w & 0x80 != 0;
     c.party_flag = ((w >> 14) & 7) as i32;
@@ -668,83 +663,86 @@ fn read_fellow(t: &mut Toks, c: &mut Char, s: &mut Spc) {
     s.stop_flag = w & 0x10 != 0;
     s.run_flag = w & 0x20 != 0;
     s.ghost = w & 0x40 != 0;
-    c.spc_char.arms_effect_sw = t.i32();
-    s.act_num = t.i16();
+    c.spc_char.arms_effect_sw = t.arg::<i32>()?;
+    s.act_num = t.arg::<i16>()?;
     c.spc_char.act_num = s.act_num;
-    c.spc_char.act_num_old = t.i16();
-    s.atk_anm_cnt = t.i16();
-    c.anm_flag = t.i16();
-    s.act_cnt = t.i16();
-    s.react_cnt = t.i16();
-    s.stop_cnt = t.i16();
-    c.spc_char.attack = t.i16();
-    s.transfer_lag = t.i16();
-    s.speed = t.u32();
-    s.speed_rate = t.u32();
-    s.now_speed = t.u32();
-    c.spc_char.cloak = t.u32();
-    c.spc_char.cnt = t.i32();
-    s.cycle = t.i32();
-    s.consecutive_cnt = t.i32();
-    s.walk_run_cnt = t.i32();
-    s.dirc = v4(t);
-    s.hit_attribute = t.u32();
-    s.transparency = t.u32();
-    s.set_transparency = t.u32();
+    c.spc_char.act_num_old = t.arg::<i16>()?;
+    s.atk_anm_cnt = t.arg::<i16>()?;
+    c.anm_flag = t.arg::<i16>()?;
+    s.act_cnt = t.arg::<i16>()?;
+    s.react_cnt = t.arg::<i16>()?;
+    s.stop_cnt = t.arg::<i16>()?;
+    c.spc_char.attack = t.arg::<i16>()?;
+    s.transfer_lag = t.arg::<i16>()?;
+    s.speed = t.arg::<u32>()?;
+    s.speed_rate = t.arg::<u32>()?;
+    s.now_speed = t.arg::<u32>()?;
+    c.spc_char.cloak = t.arg::<u32>()?;
+    c.spc_char.cnt = t.arg::<i32>()?;
+    s.cycle = t.arg::<i32>()?;
+    s.consecutive_cnt = t.arg::<i32>()?;
+    s.walk_run_cnt = t.arg::<i32>()?;
+    s.dirc = v4(t)?;
+    s.hit_attribute = t.arg::<u32>()?;
+    s.transparency = t.arg::<u32>()?;
+    s.set_transparency = t.arg::<u32>()?;
     let h = &mut s.body_hit;
-    h.sw = t.int() != 0;
-    h.mask = t.u32();
-    h.mask2 = t.u32();
-    h.kind = t.u32();
-    h.radius = t.u32();
-    h.height = t.u32();
-    h.pos = v4(t);
-    h.offset = v4(t);
-    h.attribute = t.u32();
+    h.sw = t.arg::<bool>()?;
+    h.mask = t.arg::<u32>()?;
+    h.mask2 = t.arg::<u32>()?;
+    h.kind = t.arg::<u32>()?;
+    h.radius = t.arg::<u32>()?;
+    h.height = t.arg::<u32>()?;
+    h.pos = v4(t)?;
+    h.offset = v4(t)?;
+    h.attribute = t.arg::<u32>()?;
     c.spc_char.hit_enabled = h.sw;
-    c.spc_char.fellow_flags = t.int() as u8;
-    s.disp_wait = t.i32();
-    s.atk_dellay = t.i32();
-    s.dist_tg = t.u32();
-    s.disk_offset = v4(t);
-    s.move_pos = v4(t);
-    s.motion = t.i16();
-    s.target_char = opt(t);
+    c.spc_char.fellow_flags = t.arg::<u8>()?;
+    s.disp_wait = t.arg::<i32>()?;
+    s.atk_dellay = t.arg::<i32>()?;
+    s.dist_tg = t.arg::<u32>()?;
+    s.disk_offset = v4(t)?;
+    s.move_pos = v4(t)?;
+    s.motion = t.arg::<i16>()?;
+    s.target_char = opt(t)?;
     c.target_char = s.target_char;
-    c.skill_id = t.i16();
-    c.skill_status = t.i16();
-    c.pos = v4(t);
-    c.pos_p = v4(t);
+    c.skill_id = t.arg::<i16>()?;
+    c.skill_status = t.arg::<i16>()?;
+    c.pos = v4(t)?;
+    c.pos_p = v4(t)?;
+    Ok(())
 }
 
 /// The world's queues, in the order [`ScriptWorld`] lists them.
-fn read_script(t: &mut Toks, w: &mut ScriptWorld) {
-    w.off = v4(t);
-    let k = t.int();
-    w.land = (0..k).map(|_| t.u32()).collect();
-    let k = t.int();
-    w.attr = (0..k).map(|_| t.u32()).collect();
-    let k = t.int();
-    w.line = (0..k).map(|_| t.u32()).collect();
-    let k = t.int();
-    w.push = (0..k).map(|_| Push { ret: t.i32(), offset: v4(t), attr: t.u32(), kind: t.u32() }).collect();
-    let k = t.int();
-    w.fwd = (0..k).map(|_| t.i16()).collect();
-    let k = t.int();
+fn read_script(t: &mut Toks, w: &mut ScriptWorld) -> Result<(), Error> {
+    w.off = v4(t)?;
+    let k = t.arg::<i64>()?;
+    w.land = (0..k).map(|_| t.arg::<u32>()).collect::<Result<_, Error>>()?;
+    let k = t.arg::<i64>()?;
+    w.attr = (0..k).map(|_| t.arg::<u32>()).collect::<Result<_, Error>>()?;
+    let k = t.arg::<i64>()?;
+    w.line = (0..k).map(|_| t.arg::<u32>()).collect::<Result<_, Error>>()?;
+    let k = t.arg::<i64>()?;
+    w.push = (0..k)
+        .map(|_| Ok(Push { ret: t.arg::<i32>()?, offset: v4(t)?, attr: t.arg::<u32>()?, kind: t.arg::<u32>()? }))
+        .collect::<Result<_, Error>>()?;
+    let k = t.arg::<i64>()?;
+    w.fwd = (0..k).map(|_| t.arg::<i16>()).collect::<Result<_, Error>>()?;
+    let k = t.arg::<i64>()?;
     w.notes = (0..k)
         .map(|_| {
-            let m = t.int();
-            (0..m).map(|_| Note { event: t.u32(), param: t.u32() }).collect()
+            Ok(t.arg::<Counted<(u32, u32)>>()?.0.into_iter().map(|(event, param)| Note { event, param }).collect())
         })
-        .collect();
-    let k = t.int();
-    w.trans = (0..k).map(|_| t.int() != 0).collect();
-    let k = t.int();
-    w.center = (0..k).map(|_| v4(t)).collect();
-    let k = t.int();
-    w.event = (0..k).map(|_| t.int() != 0).collect();
-    let k = t.int();
-    w.draw = (0..k).map(|_| t.int() != 0).collect();
+        .collect::<Result<_, Error>>()?;
+    let k = t.arg::<i64>()?;
+    w.trans = (0..k).map(|_| t.arg::<bool>()).collect::<Result<_, Error>>()?;
+    let k = t.arg::<i64>()?;
+    w.center = (0..k).map(|_| v4(t)).collect::<Result<_, Error>>()?;
+    let k = t.arg::<i64>()?;
+    w.event = (0..k).map(|_| t.arg::<bool>()).collect::<Result<_, Error>>()?;
+    let k = t.arg::<i64>()?;
+    w.draw = (0..k).map(|_| t.arg::<bool>()).collect::<Result<_, Error>>()?;
+    Ok(())
 }
 
 fn fellow_json(c: &Char, s: &Spc) -> String {
@@ -1010,41 +1008,93 @@ impl Case {
 }
 
 /// One frame of a run's Kite: `pos posP dirc moveFlag runFlag`.
-fn read_kite(t: &mut Toks) -> (V4, V4, V4, bool, bool) {
-    (v4(t), v4(t), v4(t), t.int() != 0, t.int() != 0)
+fn read_kite(t: &mut Toks) -> Result<(V4, V4, V4, bool, bool), Error> {
+    Ok((v4(t)?, v4(t)?, v4(t)?, t.arg::<bool>()?, t.arg::<bool>()?))
 }
 
-/// Answers a command this module knows; None for any other.
-pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<String> {
-    if cmd != "fel" {
-        return None;
+/// A fellow's function, by the game's name; `Run` and `RunNavi` are the
+/// probe's own frame loops (`RunNavi` with the navigation's maps).
+#[derive(Command, Clone, Copy, PartialEq, Eq)]
+#[command(verbatim)]
+enum Func {
+    Run,
+    RunNavi,
+    Main,
+    Move,
+    HitCheck,
+    Action,
+    CheckNote,
+    FollowPlayer,
+    LeavePlayer,
+    FollowTarget,
+    FollowTargetDirc,
+    CheckFrontObstacle,
+    CheckFrontObstacleF,
+    SetDircZ,
+}
+
+#[derive(Command)]
+pub(crate) enum Req {
+    /// `fel FUNC NARGS ARGS... CASE`, then for the runs their frames.
+    Fel(Rec<Fel>),
+}
+
+/// One run frame: Kite ([`read_kite`]), then the drifting foes' `pos posP`.
+struct KiteFrame {
+    kite: (V4, V4, V4, bool, bool),
+    drift: Vec<(V4, V4)>,
+}
+
+pub(crate) struct Fel {
+    f: Func,
+    args: Vec<i64>,
+    case: Case,
+    /// `RunNavi` read a navigation: its maps are set before the frames.
+    navi: bool,
+    frames: Vec<KiteFrame>,
+}
+
+impl Record for Fel {
+    fn read(t: &mut Toks) -> Result<Fel, Error> {
+        let f = t.arg::<Func>()?;
+        let args = t.arg::<Counted<i64>>()?.0;
+        let mut case = read_case(t)?;
+        let navi = f == Func::RunNavi && read_nav(t, &mut case)?;
+        let mut frames = Vec::new();
+        if matches!(f, Func::Run | Func::RunNavi) {
+            // RunFieldEdge's foes, placed each frame after Kite (scene 2 on).
+            let drifting = args.get(2).map_or(0, |&n| n as usize);
+            for _ in 0..args.get(1).copied().unwrap_or(0) {
+                let kite = read_kite(t)?;
+                let drift = (0..drifting).map(|_| Ok((v4(t)?, v4(t)?))).collect::<Result<_, Error>>()?;
+                frames.push(KiteFrame { kite, drift });
+            }
+        }
+        Ok(Fel { f, args, case, navi, frames })
     }
-    let f = t.word().to_string();
-    let args: Vec<i64> = (0..t.int()).map(|_| t.int()).collect();
-    let mut c = read_case(t);
+}
+
+pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
+    let Req::Fel(Rec(Fel { f, args, case: mut c, navi, frames })) = req;
     let tb: &Tables = tables;
     let mt = motion_tables();
     let me = args[0] as usize;
     let a = |i: usize| args[i];
     let o = |v: i64| if v < 0 { None } else { Some(v as usize) };
-    if f == "RunNavi" && read_nav(t, &mut c) {
+    if navi {
         let mut nav = c.nav.take().expect("the navigation");
         let area = c.game.area;
         nav.keep.path.set_path_finding_map(area, &mut c.world);
         c.nav = Some(nav);
     }
-    if f == "Run" || f == "RunNavi" {
-        let frames = a(1) as usize;
+    if matches!(f, Func::Run | Func::RunNavi) {
         let kite = c.party.members[0];
-        let mut snaps = Vec::with_capacity(frames);
-        // RunFieldEdge's foes, placed each frame after Kite (scene 2 on).
-        let drifting = args.get(2).map_or(0, |&n| n as usize);
-        for _ in 0..frames {
-            let (pos, pos_p, dirc, mv, run) = read_kite(t);
-            for j in 0..drifting {
+        let mut snaps = Vec::with_capacity(frames.len());
+        for KiteFrame { kite: (pos, pos_p, dirc, mv, run), drift } in frames {
+            for (j, (pos, pos_p)) in drift.into_iter().enumerate() {
                 let ch = &mut c.scene.chars[2 + j];
-                ch.pos = v4(t);
-                ch.pos_p = v4(t);
+                ch.pos = pos;
+                ch.pos_p = pos_p;
             }
             if let Some(k) = kite {
                 let ch = &mut c.scene.chars[k];
@@ -1073,26 +1123,26 @@ pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<Str
             }
             snaps.push(c.answer(0, me));
         }
-        return Some(format!("{{\"frames\":[{}]}}", snaps.join(",")));
+        return format!("{{\"frames\":[{}]}}", snaps.join(","));
     }
     fellow::sync_in(&c.scene, &mut c.crew, me);
-    let ret: i64 = match f.as_str() {
-        "Main" | "Move" | "HitCheck" | "Action" | "CheckNote" => {
+    let ret: i64 = match f {
+        Func::Main | Func::Move | Func::HitCheck | Func::Action | Func::CheckNote => {
             let note = Note {
                 event: args.get(1).copied().unwrap_or(0) as u32,
                 param: args.get(2).copied().unwrap_or(0) as u32,
             };
-            with_frame(&mut c, tb, mt, |fr| match f.as_str() {
-                "Main" => {
+            with_frame(&mut c, tb, mt, |fr| match f {
+                Func::Main => {
                     fr.main(me);
                     0
                 }
-                "Move" => {
+                Func::Move => {
                     fr.step(me);
                     0
                 }
-                "HitCheck" => fr.hit_check(me).into(),
-                "Action" => {
+                Func::HitCheck => fr.hit_check(me).into(),
+                Func::Action => {
                     fr.action(me);
                     0
                 }
@@ -1102,31 +1152,31 @@ pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<Str
                 }
             })
         }
-        "FollowPlayer" | "LeavePlayer" | "FollowTarget" | "FollowTargetDirc" => {
+        Func::FollowPlayer | Func::LeavePlayer | Func::FollowTarget | Func::FollowTargetDirc => {
             let (mut fw, scene, crew, rng) = c.follow(tb, mt);
-            let call = match f.as_str() {
-                "FollowPlayer" => Call::FollowPlayer { me },
-                "LeavePlayer" => Call::LeavePlayer { me },
-                "FollowTarget" => Call::FollowTarget { me, target: o(a(1)) },
+            let call = match f {
+                Func::FollowPlayer => Call::FollowPlayer { me },
+                Func::LeavePlayer => Call::LeavePlayer { me },
+                Func::FollowTarget => Call::FollowTarget { me, target: o(a(1)) },
                 _ => Call::FollowTargetDirc { me, target: o(a(1)) },
             };
             fw.call(call, scene, crew, rng).into()
         }
-        "CheckFrontObstacle" => {
+        Func::CheckFrontObstacle => {
             let (mut fw, scene, crew, _) = c.follow(tb, mt);
             i64::from(fw.check_front_obstacle(me, a(1) as u32, scene, crew))
         }
-        "CheckFrontObstacleF" => {
+        Func::CheckFrontObstacleF => {
             let goal: V4 = [a(1) as u32, a(2) as u32, a(3) as u32, a(4) as u32];
             let (mut fw, scene, crew, _) = c.follow(tb, mt);
             fw.check_front_obstacle_f(me, goal, scene, crew).into()
         }
-        "SetDircZ" => {
+        Func::SetDircZ => {
             follow::set_dirc_z(&mut c.crew, me, a(1) as u16);
             0
         }
-        _ => return Some(format!("{{\"error\":\"unknown fel function {f}\"}}")),
+        Func::Run | Func::RunNavi => unreachable!("answered above"),
     };
     fellow::sync_out(&mut c.scene, &c.crew, me);
-    Some(c.answer(ret, me))
+    c.answer(ret, me)
 }

@@ -11,30 +11,34 @@
 use std::io::BufRead;
 
 use piney_data::iso::Iso;
+use piney_probe::{Command, HexBytes};
+
+/// The harness's requests: PARODY 1 or 0, a record in hex.
+#[derive(Command)]
+enum Req {
+    Save { parody: bool },
+    Newgame { parody: bool },
+    Convgame(HexBytes),
+}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let iso_path = std::env::args().nth(1).unwrap_or_else(|| "work/infection/infection.iso".into());
     let mut iso = Iso::open(&iso_path)?;
     for line in std::io::stdin().lock().lines() {
-        let line = line?;
-        let w: Vec<&str> = line.split_whitespace().collect();
-        match w.as_slice() {
-            ["save", parody] => {
-                let mut state = piney_fieldui::newgame::new_game_save(&mut iso, *parody == "1")?;
+        match Req::parse(&line?)? {
+            Req::Save { parody } => {
+                let mut state = piney_fieldui::newgame::new_game_save(&mut iso, parody)?;
                 piney_fieldui::newgame::setup_new_game(&mut state, &mut iso)?;
                 let hex: String = state.save.bytes().iter().map(|b| format!("{b:02x}")).collect();
                 println!("{hex}");
             }
-            ["newgame", parody] => {
-                let state = piney_fieldui::newgame::new_game_save(&mut iso, *parody == "1")?;
+            Req::Newgame { parody } => {
+                let state = piney_fieldui::newgame::new_game_save(&mut iso, parody)?;
                 let hex: String = state.save.slot_bytes(iso.volume()?).iter().map(|b| format!("{b:02x}")).collect();
                 println!("{hex}");
             }
-            ["convgame", hex] => {
-                let bytes: Vec<u8> = (0..hex.len() / 2)
-                    .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16))
-                    .collect::<Result<_, _>>()?;
-                let mut save = piney_data::save::SaveData::from_bytes(&bytes)?;
+            Req::Convgame(record) => {
+                let mut save = piney_data::save::SaveData::from_bytes(&record.0)?;
                 let volume = iso.volume()?;
                 let tables = piney_demo::newgame::NewGameTables::of(volume);
                 piney_demo::newgame::start_event_convert(&mut save, volume);
@@ -42,7 +46,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let hex: String = save.slot_bytes(volume).iter().map(|b| format!("{b:02x}")).collect();
                 println!("{hex}");
             }
-            _ => panic!("bad request: {line}"),
         }
     }
     Ok(())

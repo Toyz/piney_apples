@@ -19,6 +19,7 @@ use piney_data::iso::Iso;
 use piney_data::volume::Volume;
 use piney_desktop::draw::layers::Layers;
 use piney_draw::Frame;
+use piney_probe::{Arg, Command};
 use piney_world::camera::VIEW_SCREEN;
 use piney_world::chara::foe::{self, Camera, CharDraw, Circle, EnemyLook, Files, Model};
 use piney_world::chara::pose::Play;
@@ -26,8 +27,50 @@ use piney_world::draw;
 use piney_world::ee::{self, F, ONE, V4};
 use piney_world::field::area::{self, FieldArea};
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    Look(i32),
+    /// `pose ROW ANIM TIME COLS[16]`: the clump posed at the root's columns.
+    Pose {
+        row: i32,
+        anim: String,
+        time: u32,
+        cols: [[u32; 4]; 4],
+    },
+    Circle {
+        anim: String,
+        time: u32,
+        pos: [u32; 3],
+        dirc: [u32; 3],
+    },
+    Index(String),
+    Draw(Box<Draw>),
+}
+
+/// `ccChar::Draw`'s inputs, in the harness's order.
+#[derive(Arg)]
+struct Draw {
+    dead: i16,
+    condition_num: i32,
+    effect_sw: bool,
+    color_cnt: i16,
+    color_rate: i16,
+    color: u32,
+    cond_color_cnt: i16,
+    cond_color_rate: i16,
+    cond_color: u32,
+    pos: [u32; 3],
+    width: u32,
+    height: u32,
+    set_transparency: u32,
+    trans_dist: bool,
+    hit_attribute: u32,
+    player: [u32; 3],
+    cam: [u32; 3],
+    deg1: i16,
+    eye: bool,
+    town: bool,
 }
 
 fn list<T: std::fmt::Display>(v: impl IntoIterator<Item = T>) -> String {
@@ -71,92 +114,88 @@ fn open(path: &str) -> Disc {
     Disc { archive, volume, t }
 }
 
-fn answer(d: &Disc, files: &mut Files, looks: &mut HashMap<i32, EnemyLook>, circle: &mut Option<Circle>, w: &[&str]) {
-    let n = |i: usize| hex(w[i]);
-    match w.first().copied() {
-        Some("look") => {
-            let row = n(1) as i32;
-            match EnemyLook::load(files, &d.t, row) {
-                Ok(l) => {
-                    let swaps = list(l.model.swaps.iter().map(|s| format!("[{:?}, {:?}]", s.material, s.clut)));
-                    let second = l.second.as_ref().map_or("null".to_string(), |m| format!("{:?}", m.file().stem));
-                    let wait = l.clip(6).to_string();
-                    let wait2 = l.second.as_ref().map_or("null".to_string(), |_| {
-                        format!("{:?}", piney_battle::enemy::races::boss_anm_name(&wait))
-                    });
-                    println!(
-                        "{{\"row\": {row}, \"src\": {}, \"file\": {:?}, \"clump\": {:?}, \"swaps\": {swaps}, \
+fn answer(d: &Disc, files: &mut Files, looks: &mut HashMap<i32, EnemyLook>, circle: &mut Option<Circle>, req: Req) {
+    match req {
+        Req::Look(row) => match EnemyLook::load(files, &d.t, row) {
+            Ok(l) => {
+                let swaps = list(l.model.swaps.iter().map(|s| format!("[{:?}, {:?}]", s.material, s.clut)));
+                let second = l.second.as_ref().map_or("null".to_string(), |m| format!("{:?}", m.file().stem));
+                let wait = l.clip(6).to_string();
+                let wait2 = l
+                    .second
+                    .as_ref()
+                    .map_or("null".to_string(), |_| format!("{:?}", piney_battle::enemy::races::boss_anm_name(&wait)));
+                println!(
+                    "{{\"row\": {row}, \"src\": {}, \"file\": {:?}, \"clump\": {:?}, \"swaps\": {swaps}, \
                          \"anim\": {wait:?}, \"second\": {second}, \"anim2\": {wait2}}}",
-                        l.src,
-                        l.stem(),
-                        foe::CLUMP
-                    );
-                    looks.insert(row, l);
-                }
-                Err(e) => println!("{{\"row\": {row}, \"error\": {:?}}}", e.to_string()),
+                    l.src,
+                    l.stem(),
+                    foe::CLUMP
+                );
+                looks.insert(row, l);
             }
-        }
-        Some("pose") => {
-            let row = n(1) as i32;
+            Err(e) => println!("{{\"row\": {row}, \"error\": {:?}}}", e.to_string()),
+        },
+        Req::Pose { row, anim, time, cols } => {
             if let std::collections::hash_map::Entry::Vacant(v) = looks.entry(row) {
                 v.insert(EnemyLook::load(files, &d.t, row).unwrap());
             }
             let l = &looks[&row];
-            let cols: [[u32; 4]; 4] = std::array::from_fn(|c| std::array::from_fn(|r| n(4 + 4 * c + r)));
-            match play_at(&l.model, w[2], n(3)) {
+            match play_at(&l.model, &anim, time) {
                 Some(p) => println!("{{\"nodes\": {}}}", nodes(&l.model, &p, piney_data::vu0::to_mat4(&cols))),
-                None => println!("{{\"error\": \"no animation {}\"}}", w[2]),
+                None => println!("{{\"error\": \"no animation {anim}\"}}"),
             }
         }
-        Some("circle") => {
+        Req::Circle { anim, time, pos: [x, y, z], dirc: [dx, dy, dz] } => {
             let c = circle.get_or_insert_with(|| Circle::load(files, d.volume).unwrap());
-            let (pos, dirc) = ([n(3), n(4), n(5), ONE], [n(6), n(7), n(8), 0]);
+            let (pos, dirc) = ([x, y, z, ONE], [dx, dy, dz, 0]);
             let root = Circle::root(pos, dirc);
-            match play_at(&c.model, w[1], n(2)) {
+            match play_at(&c.model, &anim, time) {
                 Some(p) => println!(
                     "{{\"root\": {}, \"nodes\": {}}}",
                     list(root.iter().flatten()),
                     nodes(&c.model, &p, piney_data::vu0::to_mat4(&root))
                 ),
-                None => println!("{{\"error\": \"no animation {}\"}}", w[1]),
+                None => println!("{{\"error\": \"no animation {anim}\"}}"),
             }
         }
-        Some("index") => {
+        Req::Index(file) => {
             // Each animation of a file: the objects its index names, in order.
-            let f = files.get(w[1]).unwrap();
+            let f = files.get(&file).unwrap();
             let anims = f.anims.iter().map(|a| format!("[{}, {}]", a.object, list(a.objects.iter().map(|o| o.0))));
             println!("{{\"anims\": {}}}", list(anims));
         }
-        Some("draw") => {
+        Req::Draw(r) => {
             let mut a = AffectState {
-                color_cnt: n(4) as i16,
-                color_rate: n(5) as i16,
-                color: n(6),
-                cond_color_cnt: n(7) as i16,
-                cond_color_rate: n(8) as i16,
-                cond_color: n(9),
+                color_cnt: r.color_cnt,
+                color_rate: r.color_rate,
+                color: r.color,
+                cond_color_cnt: r.cond_color_cnt,
+                cond_color_rate: r.cond_color_rate,
+                cond_color: r.cond_color,
                 ..AffectState::default()
             };
+            let ([px, py, pz], [cx, cy, cz], [x, y, z]) = (r.player, r.cam, r.pos);
             let cam = Camera {
-                player: [n(18), n(19), n(20), ONE],
-                cam: [n(21), n(22), n(23), ONE],
-                deg1: n(24) as i16,
-                eye: n(25) != 0,
+                player: [px, py, pz, ONE],
+                cam: [cx, cy, cz, ONE],
+                deg1: r.deg1,
+                eye: r.eye,
                 bounds: area::BOUNDS,
-                town: n(26) != 0,
+                town: r.town,
                 volume: d.volume,
             };
             let c: CharDraw = foe::char_draw_parts(
-                n(1) as i16,
-                n(2) as i32,
-                n(3) != 0,
+                r.dead,
+                r.condition_num,
+                r.effect_sw,
                 &mut a,
-                [n(10), n(11), n(12), ONE],
-                n(13),
-                n(14),
-                n(15),
-                n(16) != 0,
-                n(17),
+                [x, y, z, ONE],
+                r.width,
+                r.height,
+                r.set_transparency,
+                r.trans_dist,
+                r.hit_attribute,
                 &cam,
             );
             let fog = c.blend.fog().map_or("null".into(), |f| {
@@ -181,7 +220,6 @@ fn answer(d: &Disc, files: &mut Files, looks: &mut HashMap<i32, EnemyLook>, circ
                 a.cond_color
             );
         }
-        _ => println!("{{\"error\": \"unknown request\"}}"),
     }
 }
 
@@ -366,8 +404,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line?;
-        let w: Vec<&str> = line.split_whitespace().collect();
-        answer(&d, &mut files, &mut looks, &mut circle, &w);
+        match Req::parse(&line) {
+            Ok(req) => answer(&d, &mut files, &mut looks, &mut circle, req),
+            Err(e) => println!("{{\"error\": \"{e}\"}}"),
+        }
     }
     Ok(())
 }

@@ -11,20 +11,22 @@ use piney_battle::rules::exp::Party;
 use piney_battle::tables::Tables;
 use piney_data::save::SaveData;
 
-use crate::Toks;
+use piney_probe::{Command, Counted};
 
-pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<String> {
-    match cmd {
-        "spcthread" => Some(spc_thread(t, tables)),
-        _ => None,
-    }
+#[derive(Command)]
+pub(crate) enum Req {
+    Spcthread {
+        opn_cnt: i16,
+        in_battle_old: i16,
+        battle_condition: i16,
+        party_strategy: i32,
+        frames: Counted<[i32; 5]>,
+    },
 }
 
-fn spc_thread(t: &mut Toks, tables: &Tables) -> String {
-    let mut s =
-        SpcThread { opn_cnt: t.i16(), in_battle_old: t.i16(), battle_condition: t.i16(), party_strategy: t.i32() };
-    let n = t.int() as usize;
-    let frames: Vec<[i32; 5]> = (0..n).map(|_| std::array::from_fn(|_| t.i32())).collect();
+pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
+    let Req::Spcthread { opn_cnt, in_battle_old, battle_condition, party_strategy, frames: Counted(frames) } = req;
+    let mut s = SpcThread { opn_cnt, in_battle_old, battle_condition, party_strategy };
     let mut save = SaveData::new();
     let mut party = Party { members: [Some(0), Some(1), Some(2)], ids: [0, 1, 2], num: 0 };
     let put = |save: &mut SaveData, party: &mut Party, f: &[i32; 5]| {

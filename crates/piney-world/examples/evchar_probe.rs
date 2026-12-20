@@ -10,20 +10,67 @@ use piney_world::camera::CamId;
 use std::io::BufRead;
 use std::sync::Arc;
 
+#[path = "common/pad.rs"]
+mod pad;
+use pad::Pad;
+use piney_probe::{Arg, Command};
+
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_data::rand::Gens;
 use piney_data::save::{SaveData, offset};
 use piney_world::Rand;
-use piney_world::camera::{CamPad, Camera, Scheme};
+use piney_world::camera::{Camera, Scheme};
 use piney_world::chara::party::{self, SpcChars, Spcs};
 use piney_world::combat::spc::SpcRec;
 use piney_world::combat::{Combat, NoFx, Tasks};
 use piney_world::ee::{self, V4};
 use piney_world::hit::{HitModel, Hits};
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    /// `start X Y Z DIRCZ SCHEME MODE SEED BOOT`: Kite with a registry
+    /// `bootParam`.
+    Start {
+        pos: [u32; 3],
+        dirc_z: u32,
+        scheme: i32,
+        mode: i8,
+        seed: u32,
+        boot: i32,
+    },
+    Marker(usize),
+    Fellow(Box<Fellow>),
+    Pad(Pad),
+    Turn(i16, i16, i16),
+    Face(i16, i16, i16, i16),
+    Act(i16, i16),
+    Mode(i16, i16),
+    Ban(bool),
+    Add(i16),
+    Talk {
+        code: i16,
+        on: bool,
+        deg: u16,
+    },
+    Remove(i16),
+}
+
+/// `fellow CODE BOOT LAG PARAM POS[4] DIRC VEL HEIGHT WIDTH FLAGS`: a party
+/// member an event places.
+#[derive(Arg)]
+struct Fellow {
+    code: i32,
+    boot: i32,
+    lag: i16,
+    param: i16,
+    pos: V4,
+    dirc: u16,
+    vel: u32,
+    height: u32,
+    width: u32,
+    flags: u32,
 }
 
 fn list(v: &[u32]) -> String {
@@ -213,15 +260,13 @@ fn main() {
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let n = |i: usize| hex(w[i]);
-        let s16 = |i: usize| hex(w[i]) as i16;
-        match w.first().copied() {
-            Some("start") => {
-                let pos = [n(1), n(2), n(3), ee::ONE];
-                let dirc = [0, 0, n(4), 0];
-                let mode = n(6) as i8;
-                let boot = n(8) as i32;
+        if line.trim().is_empty() {
+            continue;
+        }
+        match Req::parse(&line).unwrap_or_else(|e| panic!("bad request {line}: {e}")) {
+            Req::Start { pos: [x, y, z], dirc_z, scheme, mode, seed, boot } => {
+                let pos = [x, y, z, ee::ONE];
+                let dirc = [0, 0, dirc_z, 0];
                 let mut hits = Hits::new(volume, town.clone());
                 // Kite's spcParam as the test's machine has it: flags 7,
                 // height 160, width 45, velocity 27.5.
@@ -253,7 +298,7 @@ fn main() {
                     &mut hits,
                     0,
                 );
-                gens.rand = Rand(u64::from(n(7)));
+                gens.rand = Rand(u64::from(seed));
                 combat.set_party(spcs.party());
                 run = Some(Run {
                     hits,
@@ -262,7 +307,7 @@ fn main() {
                     blur: Default::default(),
                     spc: Default::default(),
                     save,
-                    camera: Camera::new(volume, pos, dirc, mode, Scheme::new(n(5) as i32)),
+                    camera: Camera::new(volume, pos, dirc, mode, Scheme::new(scheme)),
                     gens,
                     mode,
                     banned: false,
@@ -270,22 +315,18 @@ fn main() {
                 });
                 println!("{{}}");
             }
-            Some("marker") => {
+            Req::Marker(m) => {
                 // markerEvTbl[N] in town01, as World::marker_bits.
-                let name = piney_data::tables::world::of(volume).markers[n(1) as usize].to_string();
+                let name = piney_data::tables::world::of(volume).markers[m].to_string();
                 let o = dummies.ccs.find_object(&name).unwrap();
                 let d = &dummies.scene.dummies[&o];
                 let pos: V4 = [d.pos.x.to_bits(), d.pos.y.to_bits(), d.pos.z.to_bits(), ee::ONE];
                 let rot = d.rot.map_or(0, |r| piney_data::anim::const_radians([0, 0, r.z.to_bits()])[2]);
                 println!("{}", obj(&[("pos", list(&pos)), ("rot", rot.to_string())]));
             }
-            Some("fellow") => {
+            Req::Fellow(f) => {
                 let r = run.as_mut().unwrap();
-                let code = n(1) as i32;
-                let (boot, lag, param) = (n(2) as i32, n(3) as i16, n(4) as i16);
-                let pos = [n(5), n(6), n(7), n(8)];
-                let dd = n(9) as u16;
-                let (vel, height, width, flags) = (n(10), n(11), n(12), n(13));
+                let Fellow { code, boot, lag, param, pos, dirc: dd, vel, height, width, flags } = *f;
                 spc_row(&mut r.save, code as usize, flags, Some(code as i16), height, width, vel);
                 let i = r.spcs.entry_spc(code);
                 r.spcs.registry[i as usize].boot_param = boot;
@@ -334,21 +375,8 @@ fn main() {
                 });
                 println!("{}", obj(&[("list", i.to_string())]));
             }
-            Some("pad") => {
+            Req::Pad(Pad(pad)) => {
                 let r = run.as_mut().unwrap();
-                let mut pow = [0u8; 12];
-                for (k, p) in pow.iter_mut().enumerate() {
-                    *p = n(7 + k) as u8;
-                }
-                let pad = CamPad {
-                    direct: n(1),
-                    push: n(2),
-                    pow_l: n(3) as u8,
-                    dirc_l: n(4),
-                    pow_r: n(5) as u8,
-                    dirc_r: n(6),
-                    pow,
-                };
                 // cameraMain, with its menu_idle clear while menu_ban holds
                 // (eventMng +0x78c), then the battle's tasks as the world
                 // runs them in every area.
@@ -423,48 +451,47 @@ fn main() {
             }
             // pc_turn and pc_face: the event's party instructions as every
             // area runs them (EvParty over the battle's characters).
-            Some(op @ ("turn" | "face")) => {
-                let r = run.as_mut().unwrap();
-                let (pc, x, y) = (s16(1), s16(2), s16(3));
-                let ok = ev_party(r, |p| match op {
-                    "turn" => p.pc_turn(pc, x, y),
-                    _ => p.pc_face(pc, x, y, s16(4)),
-                });
+            Req::Turn(pc, x, y) => {
+                let ok = ev_party(run.as_mut().unwrap(), |p| p.pc_turn(pc, x, y));
                 println!("{}", obj(&[("ok", b(ok))]));
             }
-            Some(op) => {
+            Req::Face(pc, x, y, z) => {
+                let ok = ev_party(run.as_mut().unwrap(), |p| p.pc_face(pc, x, y, z));
+                println!("{}", obj(&[("ok", b(ok))]));
+            }
+            op => {
                 let r = run.as_mut().unwrap();
                 let mut ban = None;
                 let mut spc_mode = r.spc_mode;
                 let ok = with_chars(r, |spcs, chars, hits| match op {
-                    "act" => party::pc_act(spcs, chars, hits, i32::from(s16(1)), i32::from(s16(2))),
-                    "mode" => {
-                        spcs.pc_mode(i32::from(s16(1)), i32::from(s16(2)));
+                    Req::Act(a, b) => party::pc_act(spcs, chars, hits, i32::from(a), i32::from(b)),
+                    Req::Mode(a, b) => {
+                        spcs.pc_mode(i32::from(a), i32::from(b));
                         true
                     }
-                    "ban" => {
-                        ban = Some(n(1) != 0);
-                        if n(1) != 0 {
+                    Req::Ban(on) => {
+                        ban = Some(on);
+                        if on {
                             party::menu_ban(spcs, &mut spc_mode, chars, hits);
                         } else {
                             party::menu_clr(spcs, &spc_mode, chars, hits, 0);
                         }
                         true
                     }
-                    "add" => spcs.party_add(s16(1).into(), chars) >= 0,
-                    "talk" => match chars.spc(i32::from(s16(1))).and_then(|c| c.ai) {
+                    Req::Add(code) => spcs.party_add(code.into(), chars) >= 0,
+                    Req::Talk { code, on, deg } => match chars.spc(i32::from(code)).and_then(|c| c.ai) {
                         Some(ai) => {
-                            ai.talk_flag = n(2) != 0;
-                            ai.g_deg = n(3) as u16;
+                            ai.talk_flag = on;
+                            ai.g_deg = deg;
                             true
                         }
                         None => false,
                     },
-                    "remove" => {
-                        spcs.party_remove(s16(1).into(), chars);
+                    Req::Remove(code) => {
+                        spcs.party_remove(code.into(), chars);
                         true
                     }
-                    _ => panic!("unknown request {line}"),
+                    _ => unreachable!("answered above"),
                 });
                 r.spc_mode = spc_mode;
                 if let Some(on) = ban {
@@ -472,7 +499,6 @@ fn main() {
                 }
                 println!("{}", obj(&[("ok", b(ok))]));
             }
-            None => {}
         }
     }
 }

@@ -14,6 +14,7 @@ use piney_battle::enemy::weapon::{Pair, Weapon, WeaponAt, WeaponCtrl, WeaponOut,
 use piney_battle::geom::{self, M4, V4};
 use piney_battle::gimmick::prim::{RadOut, RadWorld, Radiate};
 use piney_battle::world::Note;
+use piney_probe::{Arg, Command, Error, HexBytes, Radix, Words};
 
 struct World {
     mats: BTreeMap<String, Option<M4>>,
@@ -45,16 +46,78 @@ impl WeaponWorld for World {
     }
 }
 
-fn unhex(s: &str) -> Vec<u8> {
-    (0..s.len() / 2).map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap()).collect()
+#[derive(Command)]
+enum Req {
+    /// `new ROW...`, each row `INFO:NAME:NAME2` in hex.
+    New(Vec<Row>),
+    /// `chunk NAME ROT[8]`: a chunk's place and turn.
+    #[command(hex)]
+    Chunk(Name, [u32; 4], [u32; 4]),
+    /// `mat NAME M[16]`, or `none` for a node the model lacks.
+    #[command(hex)]
+    Mat(Name, Mat),
+    Note(i64, i64, At),
+    Ctrl(At, #[command(hex)] V4),
+    /// `cont CONT X0 Y0 Z0 X1 Y1 Z1` (hex words): makePacket's test.
+    Cont(bool, #[command(hex)] [u32; 6]),
 }
 
-fn num(s: &str) -> i64 {
-    s.parse().unwrap_or_else(|_| i64::from_str_radix(s, 16).unwrap())
+/// A node's or chunk's name, its bytes in hex.
+struct Name(String);
+
+impl Arg for Name {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<Name, Error> {
+        let HexBytes(b) = HexBytes::take(w, radix)?;
+        String::from_utf8(b).map(Name).map_err(|e| Error::Bad { what: "name", word: e.to_string() })
+    }
 }
 
-fn hexw(s: &str) -> u32 {
-    u32::from_str_radix(s, 16).unwrap()
+/// One `ccEnemyWpInfo` row: its bytes and its two names, `:` between.
+struct Row(WpInfo);
+
+impl Arg for Row {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<Row, Error> {
+        let word = w.word("a row")?;
+        // A part may be empty: a row without a name.
+        let bytes = |p: &str| match p {
+            "" => Ok(Vec::new()),
+            p => HexBytes::take(&mut Words::new(p), radix).map(|b| b.0),
+        };
+        let mut parts = word.split(':').map(bytes);
+        let mut next = || parts.next().unwrap_or(Err(Error::Missing { what: "a row's part" }));
+        let (info, name, name2) = (next()?, next()?, next()?);
+        let text = |b: Vec<u8>| String::from_utf8(b).map_err(|e| Error::Bad { what: "row name", word: e.to_string() });
+        Ok(Row(WpInfo::from_bytes(&info, text(name)?, text(name2)?)))
+    }
+}
+
+/// A node's matrix, or none.
+struct Mat(Option<M4>);
+
+impl Arg for Mat {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<Mat, Error> {
+        if w.peek() == Some("none") {
+            w.word("none")?;
+            return Ok(Mat(None));
+        }
+        M4::take(w, radix).map(|m| Mat(Some(m)))
+    }
+}
+
+/// `DISP ACT CNT ATK ATTR`.
+#[derive(Arg)]
+struct At {
+    disp_sw: bool,
+    act_num: i16,
+    act_cnt: i16,
+    atk_num: i16,
+    attr: i32,
+}
+
+impl From<&At> for WeaponAt {
+    fn from(a: &At) -> WeaponAt {
+        WeaponAt { disp_sw: a.disp_sw, act_num: a.act_num, act_cnt: a.act_cnt, atk_num: a.atk_num, attr: a.attr }
+    }
 }
 
 fn list<T: ToString>(v: impl IntoIterator<Item = T>) -> String {
@@ -144,16 +207,6 @@ fn out_vec(o: &WeaponOut) -> String {
     }
 }
 
-fn at(t: &[&str]) -> WeaponAt {
-    WeaponAt {
-        disp_sw: num(t[0]) != 0,
-        act_num: num(t[1]) as i16,
-        act_cnt: num(t[2]) as i16,
-        atk_num: num(t[3]) as i16,
-        attr: num(t[4]) as i32,
-    }
-}
-
 fn main() {
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout().lock();
@@ -161,49 +214,30 @@ fn main() {
     let mut ctrl = WeaponCtrl::default();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let t: Vec<&str> = line.split_whitespace().collect();
         let mut out = Vec::new();
-        match t.first().copied() {
-            Some("new") => {
-                let rows = t[1..]
-                    .iter()
-                    .map(|r| {
-                        let v: Vec<&str> = r.split(':').collect();
-                        let text = |h: &str| String::from_utf8(unhex(h)).unwrap();
-                        WpInfo::from_bytes(&unhex(v[0]), text(v[1]), text(v[2]))
-                    })
-                    .collect();
-                ctrl = WeaponCtrl::new(rows);
-            }
-            Some("mat") => {
-                let name = String::from_utf8(unhex(t[1])).unwrap();
-                let m =
-                    (t[2] != "none").then(|| std::array::from_fn(|r| std::array::from_fn(|c| hexw(t[2 + 4 * r + c]))));
+        match Req::parse(&line).unwrap_or_else(|e| panic!("{e}: {line}")) {
+            Req::New(rows) => ctrl = WeaponCtrl::new(rows.into_iter().map(|r| r.0).collect()),
+            Req::Mat(Name(name), Mat(m)) => {
                 world.mats.insert(name, m);
             }
-            Some("chunk") => {
-                let name = String::from_utf8(unhex(t[1])).unwrap();
-                let v = |k: usize| std::array::from_fn(|i| hexw(t[k + i]));
-                world.chunks.insert(name, (v(2), v(6)));
+            Req::Chunk(Name(name), a, b) => {
+                world.chunks.insert(name, (a, b));
             }
-            Some("note") => {
-                let note = Note { event: num(t[1]) as u32, param: num(t[2]) as u32 };
-                ctrl.note(&at(&t[3..8]), note);
+            Req::Note(event, param, at) => {
+                ctrl.note(&WeaponAt::from(&at), Note { event: event as u32, param: param as u32 });
             }
-            Some("ctrl") => {
-                world.cam = std::array::from_fn(|i| hexw(t[6 + i]));
-                ctrl.ctrl(&at(&t[1..6]), &mut world, &mut out);
+            Req::Ctrl(at, cam) => {
+                world.cam = cam;
+                ctrl.ctrl(&WeaponAt::from(&at), &mut world, &mut out);
             }
-            // `cont CONT X0 Y0 Z0 X1 Y1 Z1` (hex words): makePacket's test.
-            Some("cont") => {
-                let w = |k: usize| hexw(t[k]) as i32;
-                let pair = [[w(2), w(3), w(4), 0], [w(5), w(6), w(7), 0]];
-                let on = piney_battle::gimmick::prim::pair_continues(pair, t[1] == "1");
+            Req::Cont(cont, w) => {
+                let w = w.map(|x| x as i32);
+                let pair = [[w[0], w[1], w[2], 0], [w[3], w[4], w[5], 0]];
+                let on = piney_battle::gimmick::prim::pair_continues(pair, cont);
                 writeln!(stdout, "{{\"cont\":{on}}}").unwrap();
                 stdout.flush().unwrap();
                 continue;
             }
-            _ => continue,
         }
         let ws: Vec<String> = ctrl.weapons.iter().map(weapon_vec).collect();
         let os: Vec<String> = out.iter().map(out_vec).collect();

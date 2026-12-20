@@ -16,6 +16,7 @@ piney-rules.workspace = true
 glam.workspace = true
 
 [dev-dependencies]
+piney-probe = { path = "../piney-probe" }
 piney-gs.workspace = true
 
 [features]

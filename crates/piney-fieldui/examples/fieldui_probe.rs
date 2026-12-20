@@ -19,15 +19,356 @@ use piney_fieldui::ctrl::{Draw, MenuRand};
 use piney_fieldui::spr::Packet;
 use piney_fieldui::{CharInfo, FieldUi, Request, World};
 use piney_input::{Buttons, Pad};
+use piney_probe::{Arg, Command, Error, HexBytes, Radix, Words};
 
-fn hex(s: &str) -> Option<Vec<u8>> {
-    if s == "-" {
-        return None;
+/// A text: `-` none, `=` empty, else its bytes in hex.
+struct Text(Option<Vec<u8>>);
+
+impl Arg for Text {
+    fn take(w: &mut Words<'_>, _: Radix) -> Result<Text, Error> {
+        Ok(Text(match w.word("a text")? {
+            "-" => None,
+            "=" => Some(Vec::new()),
+            word => Some(HexBytes::take(&mut Words::new(word), Radix::Hex)?.0),
+        }))
     }
-    if s == "=" {
-        return Some(Vec::new());
+}
+
+/// What every character line starts with: `HANDLE TYPES ID HP SP MHP MSP
+/// NAME`.
+struct Who(CharInfo);
+
+impl Arg for Who {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<Who, Error> {
+        let (handle, types, id): (u32, u32, i16) = w.arg(radix)?;
+        let [hp, sp, max_hp, max_sp]: [i16; 4] = w.arg(radix)?;
+        let name = Text::take(w, radix)?.0.unwrap_or_default();
+        Ok(Who(CharInfo {
+            handle,
+            types,
+            id,
+            hp,
+            sp,
+            max_hp,
+            max_sp,
+            name,
+            height: 160.0,
+            attribute: -1,
+            ..CharInfo::default()
+        }))
     }
-    Some((0..s.len() / 2).map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap_or(0)).collect())
+}
+
+/// A target's tag on screen, `X Y`; X -9999 for none.
+struct Tag(Option<(i32, i32)>);
+
+impl Arg for Tag {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<Tag, Error> {
+        let (x, y): (i32, i32) = w.arg(radix)?;
+        Ok(Tag((x != -9999).then_some((x, y))))
+    }
+}
+
+/// A character with its conditions (up to 16) after it.
+fn with_conditions(who: Who, conditions: &[i16]) -> CharInfo {
+    let mut c = who.0;
+    for (k, &v) in conditions.iter().enumerate().take(16) {
+        c.condition[k] = v;
+    }
+    c
+}
+
+/// The script, numbers in decimal; `F` a frame number the input waits for.
+#[derive(Command)]
+enum Req {
+    Party {
+        slot: usize,
+        who: Who,
+        conditions: Vec<i16>,
+    },
+    Target {
+        who: Who,
+        tag: Tag,
+    },
+    Sort {
+        who: Who,
+        dist: f32,
+        res: i32,
+        bar: (i32, i32),
+        arrow: (i32, i32),
+        pp: i16,
+        dead: i16,
+    },
+    Gamef {
+        frame: usize,
+        area: i32,
+        in_battle: i32,
+        count: i32,
+    },
+    Game {
+        area: i32,
+        in_battle: i32,
+        count: i32,
+        dungeon_type: i32,
+    },
+    /// plw.pw->condition.dead: the player is party slot 0.
+    Dead(i16),
+    /// A value of 1, 2 or 4 bytes written into the save.
+    Save {
+        at: usize,
+        size: i64,
+        value: i64,
+    },
+    Operate(u64),
+    Pad {
+        frame: usize,
+        push: u32,
+        repeat: u32,
+    },
+    Open {
+        frame: usize,
+        menu: i16,
+    },
+    Ban {
+        frame: usize,
+        on: bool,
+    },
+    Noise {
+        frame: usize,
+        noise: i32,
+    },
+    Msg {
+        frame: usize,
+        kind: i32,
+        text: Text,
+        lines: [Text; 3],
+    },
+    Info {
+        frame: usize,
+        lines: [Text; 3],
+    },
+    Check(usize),
+    Pos {
+        handle: u32,
+        width: f32,
+        view: bool,
+        at: [f32; 3],
+    },
+    /// The PC, enemy or object chain (0, 1, 2) by handles.
+    Chain {
+        k: usize,
+        handles: Vec<u32>,
+    },
+    Skill {
+        frame: usize,
+        skill: i32,
+    },
+    Item {
+        handle: u32,
+        code: i32,
+    },
+    /// A gimmick's actNum (+0x1d4) from frame F (the spring's state, which
+    /// FountainMenu3 waits on).
+    Gimact {
+        frame: usize,
+        handle: u32,
+        state: i32,
+    },
+    /// From frame F the character is no more (ccCheckTarget 0:
+    /// cmndTargetPrev lost).
+    Gone {
+        frame: usize,
+        handle: u32,
+    },
+    /// WORLD_MAN::GetBG.
+    Bgnum(i32),
+    /// A box's +0x150 and +0x7c.
+    Trap {
+        handle: u32,
+        param: i32,
+        skill: i16,
+    },
+    /// A foe's row Exdefense and the bits of the defences now below the
+    /// row's.
+    Exdef {
+        handle: u32,
+        exdefense: i16,
+        lowered: i16,
+    },
+    /// A member's timed boosts (personality.temp's abilities and elements).
+    Boost {
+        handle: u32,
+        ability: [i16; 8],
+        elements: [i16; 6],
+    },
+    /// An npcTbl row on g_entCtrl's NPC list.
+    Online(i32),
+    Areaitem {
+        field_attr: i32,
+        event_area: i32,
+        level: i32,
+        item_ofs: i32,
+        floor: i32,
+        field: i32,
+    },
+    First(usize),
+    /// One only on a chain.
+    Char {
+        who: Who,
+        conditions: Vec<i16>,
+    },
+    Server {
+        server: i32,
+        town: i32,
+        area_level: i32,
+    },
+    Areacode {
+        k: usize,
+        area: i16,
+        code: i16,
+    },
+    Npc {
+        handle: u32,
+        row: i32,
+        tag: Tag,
+    },
+    /// The game's rand() and ccRand() both give these in turn (the harness
+    /// hooks ccRand to rand), then 0.
+    Rand(Vec<i32>),
+    Tk,
+    /// No controller in port 1.
+    Unplugged,
+    Card {
+        port: i32,
+        present: bool,
+        ps2: bool,
+        formatted: bool,
+        full: bool,
+        fail_write: bool,
+        fail_sys: bool,
+        fail_fmt: bool,
+    },
+    Dir(i32),
+    File {
+        port: i32,
+        name: String,
+        bytes: Text,
+    },
+    Cardpos(i32, i32),
+    Savebytes(Text),
+    Mode {
+        frame: usize,
+        mode: i16,
+    },
+    /// ccMenuCtrl.plAttack set before frame F.
+    Attack {
+        frame: usize,
+        attack: i16,
+    },
+    /// The pad's held bits at frame F.
+    Direct {
+        frame: usize,
+        buttons: u32,
+    },
+    /// Ryu Book P read from frame F (ccUseItemRequest's book branch).
+    Book {
+        book: i32,
+        frame: usize,
+    },
+    /// ccGame.gameCnt[3].
+    Gamecnt([i32; 3]),
+    Watch(usize, usize),
+    /// ccPgAdultCheck(server, K) = V (-1 none).
+    Grunty {
+        k: usize,
+        adult: i32,
+    },
+    /// The menu's own rand() (ccMenuCtrl's, the Grunty Flute's) always V.
+    Rng(i32),
+    /// Each menu rand() a ["rand"] event in its frame.
+    Randlog,
+    /// The set-up's new ccThMenu at frame F.
+    Restart(usize),
+    /// Every member the constructor sets, each frame.
+    Ctorfields,
+    Wiped(bool),
+    /// Data Drain's stream ends K frames after it starts.
+    Movie(usize),
+    /// ccCheckObjectSize of that character.
+    Size {
+        handle: u32,
+        size: i32,
+    },
+    /// The runtime's answer to DataDrain: EROSION COUNT D0 ... (the
+    /// infection after it, the drops).
+    Drainanswer(Vec<i32>),
+    /// The answer to DrainSideEffect, the members (HANDLE HP SP) as it left
+    /// them. Both queue in the order the drains come.
+    Drainside {
+        id: i32,
+        level_down: bool,
+        lost: i32,
+        party: Vec<(u32, i16, i16)>,
+    },
+    /// A ccSpcManager registry entry: ID BOOT.
+    Spc(i32, i32),
+    Areawords([i32; 3]),
+    Field(i32),
+    Town(i32),
+    Trade,
+    Talkspc {
+        handle: u32,
+        id: i32,
+    },
+    Drop(usize),
+    Pguso {
+        handle: u32,
+        row: i32,
+        exist: u8,
+    },
+    /// The talk target is a Grunty (ccPGuso): its handle, row, exist, and
+    /// its record's level, size and food line.
+    Pgtarget {
+        handle: u32,
+        row: i32,
+        exist: u8,
+        level: i16,
+        size: i16,
+        food: i32,
+    },
+    Growth {
+        frame: usize,
+        growth: i8,
+    },
+    Pgmsg {
+        frame: usize,
+        msg: i8,
+    },
+    Breed,
+    /// The Flag Race's object as menu 88 reads it from frame F; with any,
+    /// its state, timer and done flag go in each frame's state.
+    Race {
+        frame: usize,
+        state: i8,
+        rank: i8,
+        running: bool,
+        time: i16,
+    },
+    Norace(usize),
+    Spcmsg,
+    /// A member's +0x7c and +0xee (CheckChangeEquip reads them).
+    Busy {
+        handle: u32,
+        skill: i16,
+        act: i16,
+    },
+    /// A member's personality +200 on.
+    Chat {
+        handle: u32,
+        chat: [i16; 6],
+    },
+    /// Frames 1..N.
+    Run(usize),
 }
 
 fn jstr(b: &[u8]) -> String {
@@ -73,32 +414,6 @@ fn packet(p: &Packet) -> String {
         // ctrl 0x20, 0x10 and 0x40 as bits 0, 1, 2.
         u8::from(p.flip) | (u8::from(p.shadow) << 1) | (u8::from(p.flip_v) << 2)
     )
-}
-
-fn char_from(w: &[&str], with_tag: bool) -> CharInfo {
-    let n = |i: usize| w[i].parse::<i64>().unwrap_or(0);
-    let mut c = CharInfo {
-        handle: n(0) as u32,
-        types: n(1) as u32,
-        id: n(2) as i16,
-        hp: n(3) as i16,
-        sp: n(4) as i16,
-        max_hp: n(5) as i16,
-        max_sp: n(6) as i16,
-        name: hex(w[7]).unwrap_or_default(),
-        height: 160.0,
-        attribute: -1,
-        ..CharInfo::default()
-    };
-    if with_tag {
-        let (tx, ty) = (n(8) as i32, n(9) as i32);
-        c.tag = if tx == -9999 { None } else { Some((tx, ty)) };
-    } else {
-        for (k, v) in w[8..].iter().enumerate().take(16) {
-            c.condition[k] = v.parse().unwrap_or(0);
-        }
-    }
-    c
 }
 
 /// The members `ccMenuCtrl`'s constructor sets that the frame's state
@@ -217,252 +532,181 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let stdin = io::stdin();
     for line in stdin.lock().lines() {
         let line = line?;
-        let w: Vec<&str> = line.split_whitespace().collect();
-        if w.is_empty() {
+        if line.trim().is_empty() {
             continue;
         }
-        let n = |i: usize| w[i].parse::<i64>().unwrap_or(0);
-        match w[0] {
-            "party" => {
-                let slot = n(1) as usize;
-                let c = char_from(&w[2..], false);
+        match Req::parse(&line)? {
+            Req::Party { slot, who, conditions } => {
+                let c = with_conditions(who, &conditions);
                 world.party_id[slot] = i32::from(c.id);
                 world.party[slot] = Some(c);
             }
-            "target" => world.target = Some(char_from(&w[1..], true)),
-            "sort" => {
-                // sort HANDLE TYPES ID HP SP MHP MSP NAMEHEX DIST RES BARX BARY ARROWX ARROWY PP DEAD
-                let mut c = char_from(&w[1..], true);
+            Req::Target { who, tag } => world.target = Some(CharInfo { tag: tag.0, ..who.0 }),
+            Req::Sort { who, dist, res, bar, arrow, pp, dead } => {
+                let mut c = who.0;
                 c.tag = None;
-                c.cmnd_dist = w[9].parse().unwrap_or(0.0);
-                c.bar_res = n(10) as i32;
-                c.bar = (n(11) as i32, n(12) as i32);
-                c.arrow = (n(13) as i32, n(14) as i32);
-                c.pp = n(15) as i16;
-                c.condition[0] = n(16) as i16;
+                c.cmnd_dist = dist;
+                c.bar_res = res;
+                c.bar = bar;
+                c.arrow = arrow;
+                c.pp = pp;
+                c.condition[0] = dead;
                 world.sorted.push(c);
             }
-            "gamef" => {
-                gamefs.insert(n(1) as usize, (n(2) as i32, n(3) as i32, n(4) as i32));
+            Req::Gamef { frame, area, in_battle, count } => {
+                gamefs.insert(frame, (area, in_battle, count));
             }
-            "game" => {
+            Req::Game { area, in_battle, count, dungeon_type } => {
                 world.game.status = 5;
-                world.game.area = n(1) as i32;
-                world.game.in_battle = n(2) as i32;
-                world.game.in_battle_cnt = n(3) as i32;
-                world.game.dungeon_type = n(4) as i32;
+                world.game.area = area;
+                world.game.in_battle = in_battle;
+                world.game.in_battle_cnt = count;
+                world.game.dungeon_type = dungeon_type;
             }
-            "dead" => {
-                // plw.pw->condition.dead: the player is party slot 0.
-                world.player_dead = n(1) != 0;
+            Req::Dead(dead) => {
+                world.player_dead = dead != 0;
                 if let Some(p) = world.party[0].as_mut() {
-                    p.condition[0] = n(1) as i16;
+                    p.condition[0] = dead;
                 }
             }
-            "save" => {
-                let (off, size, v) = (n(1) as usize, n(2), n(3));
-                match size {
-                    1 => save.save.set_u8(off, v as u8),
-                    2 => save.save.set_i16(off, v as i16),
-                    _ => save.save.set_i32(off, v as i32),
-                }
+            Req::Save { at, size, value } => match size {
+                1 => save.save.set_u8(at, value as u8),
+                2 => save.save.set_i16(at, value as i16),
+                _ => save.save.set_i32(at, value as i32),
+            },
+            Req::Operate(mask) => save.operate = mask,
+            Req::Pad { frame, push, repeat } => {
+                pads.insert(frame, (push, repeat));
             }
-            "operate" => save.operate = n(1) as u64,
-            "pad" => {
-                pads.insert(n(1) as usize, (n(2) as u32, n(3) as u32));
+            Req::Open { frame, menu } => {
+                opens.insert(frame, menu);
             }
-            "open" => {
-                opens.insert(n(1) as usize, n(2) as i16);
+            Req::Ban { frame, on } => {
+                bans.insert(frame, on);
             }
-            "ban" => {
-                bans.insert(n(1) as usize, n(2) != 0);
+            Req::Noise { frame, noise } => {
+                noises.insert(frame, noise);
             }
-            "noise" => {
-                noises.insert(n(1) as usize, n(2) as i32);
+            Req::Msg { frame, kind, text, lines } => {
+                msgs.insert(frame, (kind, text.0, lines.map(|t| t.0)));
             }
-            "msg" => {
-                msgs.insert(n(1) as usize, (n(2) as i32, hex(w[3]), [hex(w[4]), hex(w[5]), hex(w[6])]));
+            Req::Info { frame, lines } => {
+                infos.insert(frame, lines.map(|t| t.0));
             }
-            "info" => {
-                infos.insert(n(1) as usize, [hex(w[2]), hex(w[3]), hex(w[4])]);
-            }
-            "check" => checks.push(n(1) as usize),
-            "pos" => {
-                let fl = |i: usize| w[i].parse::<f32>().unwrap_or(0.0);
-                places.push((n(1) as u32, fl(2), n(3) != 0, [fl(4), fl(5), fl(6)]));
-            }
-            "chain" => {
-                let k = (n(1) as usize).min(2);
-                chains[k] = w[2..].iter().map(|v| v.parse().unwrap_or(0)).collect();
-            }
-            "skill" => skills.push((n(1) as usize, n(2) as i32)),
-            "item" => items_of.push((n(1) as u32, n(2) as i32)),
-            // gimact F HANDLE STATE: a gimmick's actNum (+0x1d4) from frame
-            // F (the spring's state, which FountainMenu3 waits on).
-            "gimact" => gim_acts.push((n(1) as usize, n(2) as u32, n(3) as i32)),
-            // gone F HANDLE: from frame F the character is no more
-            // (ccCheckTarget 0: cmndTargetPrev lost).
-            "gone" => gones.push((n(1) as usize, n(2) as u32)),
-            // bgnum B: WORLD_MAN::GetBG.
-            "bgnum" => world.game.bgnum = n(1) as i32,
-            // trap HANDLE PARAM2 SKILL: a box's +0x150 and +0x7c.
-            "trap" => traps_of.push((n(1) as u32, n(2) as i32, n(3) as i16)),
-            // exdef HANDLE EXDEFENSE LOWERED: a foe's row Exdefense and the
-            // bits of the defences now below the row's.
-            "exdef" => exdefs_of.push((n(1) as u32, n(2) as i16, n(3) as i16)),
-            // boost HANDLE A0..A7 E0..E5: a member's timed boosts
-            // (personality.temp's abilities and elements).
-            "boost" => {
-                let h = n(1) as u32;
-                let ability: [i16; 8] = std::array::from_fn(|k| n(2 + k) as i16);
-                let elements: [i16; 6] = std::array::from_fn(|k| n(10 + k) as i16);
-                for c in world.party.iter_mut().flatten().filter(|c| c.handle == h) {
+            Req::Check(frame) => checks.push(frame),
+            Req::Pos { handle, width, view, at } => places.push((handle, width, view, at)),
+            Req::Chain { k, handles } => chains[k.min(2)] = handles,
+            Req::Skill { frame, skill } => skills.push((frame, skill)),
+            Req::Item { handle, code } => items_of.push((handle, code)),
+            Req::Gimact { frame, handle, state } => gim_acts.push((frame, handle, state)),
+            Req::Gone { frame, handle } => gones.push((frame, handle)),
+            Req::Bgnum(bg) => world.game.bgnum = bg,
+            Req::Trap { handle, param, skill } => traps_of.push((handle, param, skill)),
+            Req::Exdef { handle, exdefense, lowered } => exdefs_of.push((handle, exdefense, lowered)),
+            Req::Boost { handle, ability, elements } => {
+                for c in world.party.iter_mut().flatten().filter(|c| c.handle == handle) {
                     c.ability = ability;
                     c.elements = elements;
                 }
             }
-            // online ID: an npcTbl row on g_entCtrl's NPC list.
-            "online" => world.npcs.push(n(1) as i32),
-            "areaitem" => {
-                // areaitem FIELD_ATTR EVENT_AREA AREA_LEVEL ITEM_OFS FLOOR FIELD
-                world.field_attr = n(1) as i32;
-                world.event_area = n(2) as i32;
-                world.area_word = (n(3) as i32, n(4) as i32);
-                world.game.word_level = n(3) as i32;
-                world.game.floor = n(5) as i32;
-                world.game.field = n(6) as i32;
+            Req::Online(row) => world.npcs.push(row),
+            Req::Areaitem { field_attr, event_area, level, item_ofs, floor, field } => {
+                world.field_attr = field_attr;
+                world.event_area = event_area;
+                world.area_word = (level, item_ofs);
+                world.game.word_level = level;
+                world.game.floor = floor;
+                world.game.field = field;
             }
-            "first" => firsts.push(n(1) as usize),
-            "char" => {
-                // char HANDLE TYPES ID HP SP MHP MSP NAMEHEX: one only on a chain.
-                extra.push(char_from(&w[1..], false));
+            Req::First(frame) => firsts.push(frame),
+            Req::Char { who, conditions } => extra.push(with_conditions(who, &conditions)),
+            Req::Server { server, town, area_level } => {
+                world.game.server = server;
+                world.game.town = town;
+                world.game.area_level = area_level;
             }
-            "server" => {
-                world.game.server = n(1) as i32;
-                world.game.town = n(2) as i32;
-                world.game.area_level = n(3) as i32;
-            }
-            "areacode" => {
-                let k = (n(1) as usize).min(15);
-                world.area_codes[k] = (n(2) as i16, n(3) as i16);
-            }
-            "npc" => {
-                let (h, row) = (n(1) as u32, n(2) as i32);
+            Req::Areacode { k, area, code } => world.area_codes[k.min(15)] = (area, code),
+            Req::Npc { handle, row, tag } => {
                 let b = piney_fieldui::talk::Base::npc(ui.texts().volume, row).unwrap_or_default();
-                let (tx, ty) = (n(3) as i32, n(4) as i32);
                 world.target = Some(CharInfo {
-                    handle: h,
+                    handle,
                     types: b.types,
                     id: b.id,
                     name: b.name,
                     height: 160.0,
                     attribute: -1,
-                    tag: if tx == -9999 { None } else { Some((tx, ty)) },
+                    tag: tag.0,
                     ..CharInfo::default()
                 });
                 use piney_fieldui::talk::{Speaker, TalkTarget};
-                ui.talk_to(Some(TalkTarget { handle: h, who: Speaker::Npc(row) }));
+                ui.talk_to(Some(TalkTarget { handle, who: Speaker::Npc(row) }));
             }
-            // rand V..: the game's rand() and ccRand() both give these in
-            // turn (the harness hooks ccRand to rand), then 0.
-            "rand" => {
-                let mut v: Vec<i32> = w[1..].iter().map(|x| x.parse().unwrap_or(0)).collect();
+            Req::Rand(mut v) => {
                 v.reverse();
                 let v = Arc::new(std::sync::Mutex::new(v));
                 let pop = |v: Arc<std::sync::Mutex<Vec<i32>>>| move || v.lock().map_or(0, |mut v| v.pop().unwrap_or(0));
                 ui.ctrl.rng = MenuRand::Fixed(counted(Box::new(pop(v.clone()))));
                 ui.set_cc_rand(pop(v));
             }
-            "tk" => tk = true,
-            "unplugged" => unplugged = true,
-            "card" => {
+            Req::Tk => tk = true,
+            Req::Unplugged => unplugged = true,
+            Req::Card { port, present, ps2, formatted, full, fail_write, fail_sys, fail_fmt } => {
                 cards_used = true;
-                let mut p = sim.port(n(1) as i32);
-                let b = |i: usize| n(i) != 0;
-                (p.present, p.ps2, p.formatted, p.full) = (b(2), b(3), b(4), b(5));
-                (p.fail_write, p.fail_sys, p.fail_fmt) = (b(6), b(7), b(8));
+                let mut p = sim.port(port);
+                (p.present, p.ps2, p.formatted, p.full) = (present, ps2, formatted, full);
+                (p.fail_write, p.fail_sys, p.fail_fmt) = (fail_write, fail_sys, fail_fmt);
             }
-            "dir" => sim.port(n(1) as i32).dir = true,
-            "file" => {
-                let bytes = hex(w[3]).unwrap_or_default();
-                sim.port(n(1) as i32)
-                    .files
-                    .insert(format!("/{}/{}", piney_desktop::card::own_dir_name(volume), w[2]), bytes);
+            Req::Dir(port) => sim.port(port).dir = true,
+            Req::File { port, name, bytes } => {
+                sim.port(port).files.insert(
+                    format!("/{}/{name}", piney_desktop::card::own_dir_name(volume)),
+                    bytes.0.unwrap_or_default(),
+                );
             }
-            "cardpos" => ui.set_card_position(n(1) as i32, n(2) as i32),
-            "savebytes" => {
-                let b = hex(w[1]).unwrap_or_default();
-                for (k, &v) in b.iter().enumerate().take(piney_data::save::SIZE) {
+            Req::Cardpos(a, b) => ui.set_card_position(a, b),
+            Req::Savebytes(bytes) => {
+                for (k, &v) in bytes.0.unwrap_or_default().iter().enumerate().take(piney_data::save::SIZE) {
                     save.save.set_u8(k, v);
                 }
             }
-            "mode" => {
-                modes.insert(n(1) as usize, n(2) as i16);
+            Req::Mode { frame, mode } => {
+                modes.insert(frame, mode);
             }
-            // attack F V: ccMenuCtrl.plAttack set before frame F.
-            "attack" => {
-                attacks.insert(n(1) as usize, n(2) as i16);
+            Req::Attack { frame, attack } => {
+                attacks.insert(frame, attack);
             }
-            // direct F V: the pad's held bits at frame F.
-            "direct" => {
-                directs.insert(n(1) as usize, n(2) as u32);
+            Req::Direct { frame, buttons } => {
+                directs.insert(frame, buttons);
             }
-            // book P F: Ryu Book P read from frame F (ccUseItemRequest's
-            // book branch).
-            "book" => book = Some((n(1) as i32, n(2) as usize)),
-            // gamecnt A B C: ccGame.gameCnt[3].
-            "gamecnt" => world.game.game_cnt = [n(1) as i32, n(2) as i32, n(3) as i32],
-            "watch" => watches.push((n(1) as usize, n(2) as usize)),
-            // grunty K V: ccPgAdultCheck(server, K) = V (-1 none).
-            "grunty" => world.pg_adult[(n(1) as usize).min(2)] = Some(n(2) as i32).filter(|&v| v >= 0),
-            // rng V: the menu's own rand() (ccMenuCtrl's, the Grunty Flute's) always V.
-            "rng" => {
-                let v = n(1) as i32;
-                ui.ctrl.rng = MenuRand::Fixed(counted(Box::new(move || v)));
+            Req::Book { book: b, frame } => book = Some((b, frame)),
+            Req::Gamecnt(cnt) => world.game.game_cnt = cnt,
+            Req::Watch(a, b) => watches.push((a, b)),
+            Req::Grunty { k, adult } => world.pg_adult[k.min(2)] = Some(adult).filter(|&v| v >= 0),
+            Req::Rng(v) => ui.ctrl.rng = MenuRand::Fixed(counted(Box::new(move || v))),
+            Req::Randlog => randlog = true,
+            Req::Restart(frame) => restarts.push(frame),
+            Req::Ctorfields => ctor_fields = true,
+            Req::Wiped(on) => world.party_annihilated = on,
+            Req::Movie(len) => movie_len = len,
+            Req::Size { handle, size } => {
+                sizes.insert(handle, size);
             }
-            // randlog: each menu rand() a ["rand"] event in its frame.
-            "randlog" => randlog = true,
-            // restart F: the set-up's new ccThMenu at frame F.
-            "restart" => restarts.push(n(1) as usize),
-            // ctorfields: every member the constructor sets, each frame.
-            "ctorfields" => ctor_fields = true,
-            "wiped" => world.party_annihilated = n(1) != 0,
-            // movie K: Data Drain's stream ends K frames after it starts.
-            "movie" => movie_len = n(1) as usize,
-            // size HANDLE N: ccCheckObjectSize of that character.
-            "size" => {
-                sizes.insert(n(1) as u32, n(2) as i32);
-            }
-            // drainanswer EROSION COUNT D0 ...: the runtime's answer to
-            // DataDrain (the infection after it, the drops).
-            "drainanswer" => {
-                let v: Vec<i32> = w[1..].iter().map(|t| t.parse().unwrap()).collect();
-                drain_answers.push_back(v);
-            }
-            // drainside ID LEVELDOWN LOST [HANDLE HP SP]...: the answer to
-            // DrainSideEffect, the members as it left them. Both queue in
-            // the order the drains come.
-            "drainside" => {
-                let party =
-                    w[4..].chunks(3).map(|c| (c[0].parse().unwrap(), c[1].parse().unwrap(), c[2].parse().unwrap()));
-                drain_sides.push_back(((n(1) as i32, n(2) != 0, n(3) as i32), party.collect()));
-            }
-            // spc ID BOOT: a ccSpcManager registry entry.
-            "spc" => world.spc.push((n(1) as i32, n(2) as i32)),
-            "areawords" => ui.set_area_words([n(1) as i32, n(2) as i32, n(3) as i32], world.game.server, &save),
-            "field" => world.game.field = n(1) as i32,
-            "town" => world.game.town = n(1) as i32,
-            "trade" => trade = true,
-            "talkspc" => {
+            Req::Drainanswer(v) => drain_answers.push_back(v),
+            Req::Drainside { id, level_down, lost, party } => drain_sides.push_back(((id, level_down, lost), party)),
+            Req::Spc(id, boot) => world.spc.push((id, boot)),
+            Req::Areawords(words) => ui.set_area_words(words, world.game.server, &save),
+            Req::Field(field) => world.game.field = field,
+            Req::Town(town) => world.game.town = town,
+            Req::Trade => trade = true,
+            Req::Talkspc { handle, id } => {
                 use piney_fieldui::talk::{Speaker, TalkTarget};
-                ui.talk_to(Some(TalkTarget { handle: n(1) as u32, who: Speaker::Spc(n(2) as i32) }));
+                ui.talk_to(Some(TalkTarget { handle, who: Speaker::Spc(id) }));
             }
-            "drop" => drops.push(n(1) as usize),
-            "pguso" => {
-                let (h, row) = (n(1) as u32, n(2) as i32);
+            Req::Drop(frame) => drops.push(frame),
+            Req::Pguso { handle, row, exist } => {
                 let b = piney_fieldui::talk::Base::npc(ui.texts().volume, row).unwrap_or_default();
                 world.target_prev = Some(CharInfo {
-                    handle: h,
+                    handle,
                     types: b.types,
                     id: b.id,
                     name: b.name,
@@ -470,65 +714,46 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     attribute: -1,
                     ..CharInfo::default()
                 });
-                let exist = n(3) as u8;
-                world.grunty =
-                    Some(piney_fieldui::menus::breeder::Grunty { handle: h, row, exist, ..Default::default() });
+                world.grunty = Some(piney_fieldui::menus::breeder::Grunty { handle, row, exist, ..Default::default() });
             }
-            "pgtarget" => {
-                // The talk target is a Grunty (ccPGuso): its handle, row,
-                // exist, and its record's level, size and food line.
+            Req::Pgtarget { handle, row, exist, level, size, food } => {
                 world.grunty = Some(piney_fieldui::menus::breeder::Grunty {
-                    handle: n(1) as u32,
-                    row: n(2) as i32,
-                    exist: n(3) as u8,
-                    level: n(4) as i16,
-                    size: n(5) as i16,
-                    food_num: n(6) as i32,
+                    handle,
+                    row,
+                    exist,
+                    level,
+                    size,
+                    food_num: food,
                     ..Default::default()
                 });
             }
-            "growth" => {
-                growths.insert(n(1) as usize, n(2) as i8);
+            Req::Growth { frame, growth } => {
+                growths.insert(frame, growth);
             }
-            "pgmsg" => {
-                pg_msgs.insert(n(1) as usize, n(2) as i8);
+            Req::Pgmsg { frame, msg } => {
+                pg_msgs.insert(frame, msg);
             }
-            "breed" => breed = true,
-            "race" => {
-                let v = piney_fieldui::menus::flag_race::RaceView {
-                    state: n(2) as i8,
-                    rank: n(3) as i8,
-                    running: n(4) != 0,
-                    time: n(5) as i16,
-                };
-                races.insert(n(1) as usize, Some(v));
+            Req::Breed => breed = true,
+            Req::Race { frame, state, rank, running, time } => {
+                let v = piney_fieldui::menus::flag_race::RaceView { state, rank, running, time };
+                races.insert(frame, Some(v));
             }
-            "norace" => {
-                races.insert(n(1) as usize, None);
+            Req::Norace(frame) => {
+                races.insert(frame, None);
             }
-            "spcmsg" => {
-                piney_fieldui::menus::talk::set_spc_base_msg(&mut save, volume);
-            }
-            "busy" => {
-                // busy HANDLE SKILLID ACT: a member's +0x7c and +0xee
-                // (CheckChangeEquip reads them).
-                let h = n(1) as u32;
-                for c in world.party.iter_mut().flatten().filter(|c| c.handle == h) {
-                    c.skill = n(2) as i16;
-                    c.act = n(3) as i16;
+            Req::Spcmsg => piney_fieldui::menus::talk::set_spc_base_msg(&mut save, volume),
+            Req::Busy { handle, skill, act } => {
+                for c in world.party.iter_mut().flatten().filter(|c| c.handle == handle) {
+                    c.skill = skill;
+                    c.act = act;
                 }
             }
-            "chat" => {
-                // chat HANDLE V0..V5: a member's personality +200 on.
-                let h = n(1) as u32;
-                for c in world.party.iter_mut().flatten().filter(|c| c.handle == h) {
-                    for (k, v) in c.chat.iter_mut().enumerate().take(6) {
-                        *v = n(2 + k) as i16;
-                    }
+            Req::Chat { handle, chat } => {
+                for c in world.party.iter_mut().flatten().filter(|c| c.handle == handle) {
+                    c.chat[..6].copy_from_slice(&chat);
                 }
             }
-            "run" => {
-                let frames = n(1) as usize;
+            Req::Run(frames) => {
                 // The constructor's areaLevel 0 in a town (game+0x14 0),
                 // which the area's mode starts each scene with.
                 if world.game.area == 0 {
@@ -1171,7 +1396,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     println!("{{\"files\":{{{}}}}}", sim.files().join(","));
                 }
             }
-            _ => {}
         }
     }
     Ok(())

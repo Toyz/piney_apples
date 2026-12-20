@@ -15,10 +15,77 @@ use piney_data::iso::Iso;
 use piney_effect::draw::{Camera, DrawRec};
 use piney_effect::effect::{Effect, Obj};
 use piney_effect::{CharRef, Effects, Event, Host, ONE, V4, VecRef};
+use piney_probe::Command;
 use piney_world::Rand;
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
+mod args;
+use args::{Quad, V3};
+
+/// The harness's requests, numbers in hex.
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    Reset {
+        town: bool,
+        seed: u32,
+    },
+    Player(V3),
+    Camera {
+        eye: V3,
+        pos: V3,
+        view: V3,
+    },
+    /// A character: its handle, place, height and width, and its direction
+    /// where given.
+    Char {
+        handle: u32,
+        pos: V3,
+        height: u32,
+        width: u32,
+        dirc: Option<[u32; 3]>,
+    },
+    Transfer(u32),
+    Warp(u32),
+    Spawn(i16),
+    /// A slot's field, as the game's code would set it.
+    Set {
+        slot: usize,
+        field: Field,
+    },
+    /// An `effectTbl` row naming another object.
+    Patch {
+        row: usize,
+        ccs: String,
+        name: String,
+        kind: u32,
+    },
+    Frame,
+}
+
+/// A slot's field and its value. A pointer is a kind (0 a character's
+/// place, 1 its direction, 2 an effect's place, 3 its turn) and an index;
+/// all ones for none.
+#[derive(Command)]
+#[command(hex)]
+enum Field {
+    Pos(Quad),
+    Offset(Quad),
+    Rot(Quad),
+    Speed(Quad),
+    Scale(Quad),
+    Temp(Quad),
+    /// dist, disp, pause, end, zyx, then the 4-bit level.
+    Bits(u32),
+    Life(i16),
+    Age(i16),
+    Cnt(i16),
+    Pat(u16),
+    Transparency(u32),
+    Target(u32),
+    Posptr(u32, Option<u32>),
+    Rotptr(u32, Option<u32>),
+    Link(u32),
+    Layer(u32),
 }
 
 fn list(v: &[u32]) -> String {
@@ -183,71 +250,65 @@ fn main() {
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        if w.is_empty() {
+        if line.trim().is_empty() {
             continue;
         }
-        let n = |i: usize| hex(w[i]);
-        let v3 = |i: usize| [hex(w[i]), hex(w[i + 1]), hex(w[i + 2]), ONE];
-        match w[0] {
-            "reset" => {
+        match Req::parse(&line).expect("a request") {
+            Req::Reset { town, seed } => {
                 fx.ctrl = piney_effect::effect::EffectCtrl::new();
-                fx.ctrl.town = n(1) != 0;
+                fx.ctrl.town = town;
                 fx.particles = Default::default();
                 fx.take_events();
-                host = Probe::new(u64::from(n(2)));
+                host = Probe::new(u64::from(seed));
                 println!("{{}}");
             }
-            "player" => {
-                host.player = v3(1);
+            Req::Player(V3(p)) => {
+                host.player = p;
                 println!("{{}}");
             }
-            "camera" => {
-                host.camera.eye = v3(1);
-                host.camera.cam_pos = v3(4);
-                host.camera.cam_view = v3(7);
+            Req::Camera { eye, pos, view } => {
+                host.camera.eye = eye.0;
+                host.camera.cam_pos = pos.0;
+                host.camera.cam_view = view.0;
                 println!("{{}}");
             }
-            "char" => {
-                let dirc = if w.len() > 9 { [n(7), n(8), n(9), 0] } else { [0; 4] };
-                host.chars.insert(n(1), (v3(2), dirc, n(5), n(6)));
+            Req::Char { handle, pos, height, width, dirc } => {
+                let dirc = dirc.map_or([0; 4], |[x, y, z]| [x, y, z, 0]);
+                host.chars.insert(handle, (pos.0, dirc, height, width));
                 println!("{{}}");
             }
-            "transfer" | "warp" => {
-                let i = if w[0] == "warp" { fx.warp_transfer(&mut host, n(1)) } else { fx.transfer(&mut host, n(1)) };
+            r @ (Req::Transfer(_) | Req::Warp(_)) => {
+                let i = match r {
+                    Req::Warp(key) => fx.warp_transfer(&mut host, key),
+                    Req::Transfer(key) => fx.transfer(&mut host, key),
+                    _ => unreachable!("transfer or warp"),
+                };
                 let events: Vec<String> = fx.take_events().iter().map(event).collect();
                 println!("{{\"slot\": {}, \"events\": [{}]}}", i.map_or(-1, |i| i as i64), events.join(", "));
             }
-            "spawn" => {
+            Req::Spawn(key) => {
                 let (ctrl, cx) = fx.split(&mut host);
-                let i = ctrl.new_effect(&cx, n(1) as i16);
+                let i = ctrl.new_effect(&cx, key);
                 println!("{{\"slot\": {}}}", i.map_or(-1, |i| i as i64));
             }
-            "set" => {
-                let e = &mut fx.ctrl.effects[n(1) as usize];
-                let v4 = [
-                    n(3),
-                    w.get(4).map_or(0, |s| hex(s)),
-                    w.get(5).map_or(0, |s| hex(s)),
-                    w.get(6).map_or(0, |s| hex(s)),
-                ];
+            Req::Set { slot, field } => {
+                let e = &mut fx.ctrl.effects[slot];
                 let opt = |x: u32| (x != 0xffff_ffff).then_some(x);
-                let vref = |k: u32, x: u32| match k {
-                    0 => Some(VecRef::CharPos(x)),
-                    1 => Some(VecRef::CharDirc(x)),
-                    2 => Some(VecRef::EffectPos(x as usize)),
-                    3 => Some(VecRef::EffectRot(x as usize)),
+                let vref = |k: u32, x: Option<u32>| match (k, x) {
+                    (0, Some(x)) => Some(VecRef::CharPos(x)),
+                    (1, Some(x)) => Some(VecRef::CharDirc(x)),
+                    (2, Some(x)) => Some(VecRef::EffectPos(x as usize)),
+                    (3, Some(x)) => Some(VecRef::EffectRot(x as usize)),
                     _ => None,
                 };
-                match w[2] {
-                    "pos" => e.pos = v4,
-                    "offset" => e.offset = v4,
-                    "rot" => e.rot = v4,
-                    "speed" => e.speed = v4,
-                    "scale" => e.scale = v4,
-                    "temp" => e.temp = v4,
-                    "bits" => {
-                        let b = n(3);
+                match field {
+                    Field::Pos(v) => e.pos = v.0,
+                    Field::Offset(v) => e.offset = v.0,
+                    Field::Rot(v) => e.rot = v.0,
+                    Field::Speed(v) => e.speed = v.0,
+                    Field::Scale(v) => e.scale = v.0,
+                    Field::Temp(v) => e.temp = v.0,
+                    Field::Bits(b) => {
                         e.dist_sw = b & 1 != 0;
                         e.disp_sw = b & 2 != 0;
                         e.pause_sw = b & 4 != 0;
@@ -255,31 +316,30 @@ fn main() {
                         e.zyx_flag = b & 16 != 0;
                         e.level = (((b >> 5) & 15) as i8) << 4 >> 4;
                     }
-                    "life" => e.life_time = n(3) as i16,
-                    "age" => e.age = n(3) as i16,
-                    "cnt" => e.cnt = n(3) as i16,
-                    "pat" => e.tex_anm_pat = n(3) as u16,
-                    "transparency" => e.transparency = n(3),
-                    "target" => e.target = opt(n(3)),
-                    "posptr" => e.pos_ptr = opt(n(3)).and_then(|k| vref(k, n(4))),
-                    "rotptr" => e.rot_ptr = opt(n(3)).and_then(|k| vref(k, n(4))),
-                    "link" => e.link = opt(n(3)).map(|l| l as usize),
-                    "layer" => e.layer = opt(n(3)).map(|l| l as i16),
-                    other => panic!("unknown field {other}"),
+                    Field::Life(v) => e.life_time = v,
+                    Field::Age(v) => e.age = v,
+                    Field::Cnt(v) => e.cnt = v,
+                    Field::Pat(v) => e.tex_anm_pat = v,
+                    Field::Transparency(v) => e.transparency = v,
+                    Field::Target(v) => e.target = opt(v),
+                    Field::Posptr(k, x) => e.pos_ptr = opt(k).and_then(|k| vref(k, x)),
+                    Field::Rotptr(k, x) => e.rot_ptr = opt(k).and_then(|k| vref(k, x)),
+                    Field::Link(v) => e.link = opt(v).map(|l| l as usize),
+                    Field::Layer(v) => e.layer = opt(v).map(|l| l as i16),
                 }
                 println!("{{}}");
             }
-            "patch" => {
+            Req::Patch { row, ccs, name, kind } => {
                 // A probe's patch: the assets no longer what their key says.
                 let mut a = piney_effect::files::Assets::clone(&fx.assets);
-                let row = &mut a.tbl[n(1) as usize];
-                row.ccs = w[2].to_string();
-                row.name = w[3].to_string();
-                row.kind = piney_effect::files::Kind::of(n(4));
+                let r = &mut a.tbl[row];
+                r.ccs = ccs;
+                r.name = name;
+                r.kind = piney_effect::files::Kind::of(kind);
                 fx.assets = piney_data::keyed::Keyed::with(fx.assets.key().clone(), a);
                 println!("{{}}");
             }
-            "frame" => {
+            Req::Frame => {
                 fx.step(&mut host);
                 let slots: Vec<String> = fx
                     .ctrl
@@ -306,7 +366,6 @@ fn main() {
                     host.rand.0
                 );
             }
-            other => panic!("unknown request {other}"),
         }
     }
 }

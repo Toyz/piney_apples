@@ -10,6 +10,7 @@
 
 use std::collections::VecDeque;
 use std::io::{BufRead, Write};
+use std::sync::OnceLock;
 
 use piney_battle::geom::V4;
 use piney_battle::party::kite::{MapBounds, Pad};
@@ -19,33 +20,34 @@ use piney_battle::party::ride::{
 use piney_battle::rand::Rand;
 use piney_battle::world::{CharHit, Note};
 use piney_data::iso::Iso;
+use piney_probe::{Arg, Command, Error, Radix, Words};
 
-struct Toks<'a>(std::str::SplitWhitespace<'a>);
+struct Toks<'w, 'a>(&'w mut Words<'a>);
 
-impl Toks<'_> {
-    fn word(&mut self) -> &str {
-        self.0.next().expect("more tokens")
+impl Toks<'_, '_> {
+    fn word(&mut self) -> Result<&str, Error> {
+        self.0.word("a word")
     }
-    fn int(&mut self) -> i64 {
-        let s = self.word();
-        let v: i128 = if let Some(h) = s.strip_prefix("0x") {
-            i128::from_str_radix(h, 16).unwrap()
-        } else if let Some(h) = s.strip_prefix("-0x") {
-            -i128::from_str_radix(h, 16).unwrap()
-        } else {
-            s.parse().unwrap_or_else(|_| panic!("not a number: {s}"))
-        };
-        v as i64
+    fn int(&mut self) -> Result<i64, Error> {
+        self.0.arg(Radix::Dec)
     }
-    fn u32(&mut self) -> u32 {
-        self.int() as u32
+    fn u32(&mut self) -> Result<u32, Error> {
+        self.0.arg(Radix::Dec)
     }
-    fn i32(&mut self) -> i32 {
-        self.int() as i32
+    fn i32(&mut self) -> Result<i32, Error> {
+        self.0.arg(Radix::Dec)
     }
-    fn v4(&mut self) -> V4 {
-        std::array::from_fn(|_| self.u32())
+    fn v4(&mut self) -> Result<V4, Error> {
+        self.0.arg(Radix::Dec)
     }
+}
+
+/// Whether the disc is Mutation or later: the requests carry more fields
+/// from there on. Set once, from the ISO, before the first line.
+static LATER: OnceLock<bool> = OnceLock::new();
+
+fn later() -> bool {
+    *LATER.get().expect("the volume read")
 }
 
 fn list<T: std::fmt::Display>(v: impl IntoIterator<Item = T>) -> String {
@@ -58,12 +60,14 @@ fn hex(b: &[u8]) -> String {
 }
 
 /// A name the harness sends as hex (`-` for none), kept for the run.
-fn name(t: &mut Toks) -> Option<&'static str> {
-    let w = t.word();
-    (w != "-").then(|| {
-        let b: Vec<u8> = (0..w.len() / 2).map(|i| u8::from_str_radix(&w[2 * i..2 * i + 2], 16).unwrap()).collect();
-        &*Box::leak(String::from_utf8(b).expect("ASCII").into_boxed_str())
-    })
+fn name(t: &mut Toks) -> Result<Option<&'static str>, Error> {
+    if t.0.peek() == Some("-") {
+        t.word()?;
+        return Ok(None);
+    }
+    let piney_probe::HexBytes(b) = t.0.arg(Radix::Hex)?;
+    let s = String::from_utf8(b).map_err(|e| Error::Bad { what: "name", word: e.to_string() })?;
+    Ok(Some(Box::leak(s.into_boxed_str())))
 }
 
 fn anm(a: RideAnm) -> u32 {
@@ -226,49 +230,49 @@ impl RideWorld for Script {
 /// flags act actOld anmEnd idle speed speedRate nowSpeed ownSet kind cycle
 /// posView[4] posEye[4] angle[4] movePos[4] moveEase[4] hitSW hitRadius
 /// hitHeight hitPos[4] hitOffset[4] frameSpd[2].
-fn read_ride(t: &mut Toks, later: bool) -> Ride {
-    let pos = t.v4();
-    let pos_p = t.v4();
-    let rot = t.v4();
-    let hit_attribute = t.u32();
-    let transparency = t.u32();
-    let char_set_transparency = t.u32();
-    let flags = t.u32() as u8;
-    let act = t.i32() as i16;
-    let act_old = t.i32() as i16;
-    let anm_end = t.i32() as i16;
-    let idle = t.i32() as i16;
-    let speed = t.u32();
-    let speed_rate = t.u32();
-    let now_speed = t.u32();
-    let set_transparency = t.u32();
-    let kind = t.i32();
-    let cycle = t.i32();
-    let pos_view = t.v4();
-    let pos_eye = t.v4();
-    let angle = t.v4();
-    let move_pos = t.v4();
-    let move_ease = t.v4();
-    let sw = t.int() != 0;
-    let radius = t.u32();
-    let height = t.u32();
-    let hpos = t.v4();
-    let offset = t.v4();
-    let frame_spd = [t.int() as u16, t.int() as u16];
+fn read_ride(t: &mut Toks, later: bool) -> Result<Ride, Error> {
+    let pos = t.v4()?;
+    let pos_p = t.v4()?;
+    let rot = t.v4()?;
+    let hit_attribute = t.u32()?;
+    let transparency = t.u32()?;
+    let char_set_transparency = t.u32()?;
+    let flags = t.u32()? as u8;
+    let act = t.i32()? as i16;
+    let act_old = t.i32()? as i16;
+    let anm_end = t.i32()? as i16;
+    let idle = t.i32()? as i16;
+    let speed = t.u32()?;
+    let speed_rate = t.u32()?;
+    let now_speed = t.u32()?;
+    let set_transparency = t.u32()?;
+    let kind = t.i32()?;
+    let cycle = t.i32()?;
+    let pos_view = t.v4()?;
+    let pos_eye = t.v4()?;
+    let angle = t.v4()?;
+    let move_pos = t.v4()?;
+    let move_ease = t.v4()?;
+    let sw = t.int()? != 0;
+    let radius = t.u32()?;
+    let height = t.u32()?;
+    let hpos = t.v4()?;
+    let offset = t.v4()?;
+    let frame_spd = [t.int()? as u16, t.int()? as u16];
     // From Mutation on: lead idle hold target[4] range name chat.
     let (seek, chat) = if later {
-        let (lead, idle, hold) = (t.i32(), t.i32(), t.i32());
-        let (target, range) = (t.v4(), t.u32());
-        let seek = Seek { lead, idle, hold, target, range, name: name(t) };
+        let (lead, idle, hold) = (t.i32()?, t.i32()?, t.i32()?);
+        let (target, range) = (t.v4()?, t.u32()?);
+        let seek = Seek { lead, idle, hold, target, range, name: name(t)? };
         let mut chat = [0u8; ride::CHAT_LEN];
-        if let Some(n) = name(t) {
+        if let Some(n) = name(t)? {
             chat[..n.len()].copy_from_slice(n.as_bytes());
         }
         (seek, chat)
     } else {
         (Seek::default(), [0; ride::CHAT_LEN])
     };
-    Ride {
+    Ok(Ride {
         pos,
         pos_p,
         rot,
@@ -305,7 +309,7 @@ fn read_ride(t: &mut Toks, later: bool) -> Ride {
         later,
         seek,
         chat,
-    }
+    })
 }
 
 fn ride_json(r: &Ride) -> String {
@@ -344,85 +348,187 @@ fn seek_json(r: &Ride) -> String {
     format!("{{\"chat\":\"{}\",\"name\":{name}}}", hex(&r.chat[..end]))
 }
 
-fn read_input(t: &mut Toks, later: bool) -> Input {
-    Input {
-        pad: Pad { pow_l: t.int() as u8, dirc_l: t.u32() },
-        pause: t.int() != 0,
-        dne: t.int() != 0,
+fn read_input(t: &mut Toks, later: bool) -> Result<Input, Error> {
+    Ok(Input {
+        pad: Pad { pow_l: t.int()? as u8, dirc_l: t.u32()? },
+        pause: t.int()? != 0,
+        dne: t.int()? != 0,
         bounds: {
-            let b = t.v4();
+            let b = t.v4()?;
             MapBounds { min: [b[0], b[1]], max: [b[2], b[3]] }
         },
-        area: t.i32(),
+        area: t.i32()?,
         // From Mutation on: 1 and the race's top speed, acceleration and
         // easings, or 0.
-        race: (t.int() != 0).then(|| ride::RaceRide {
-            max: t.u32(),
-            accel: t.u32(),
-            ease_on: t.u32(),
-            ease_off: t.u32(),
-        }),
-        push: if later { t.u32() } else { 0 },
-        pow_r: if later { t.int() as u8 } else { 0 },
-    }
+        race: if t.int()? != 0 {
+            Some(ride::RaceRide { max: t.u32()?, accel: t.u32()?, ease_on: t.u32()?, ease_off: t.u32()? })
+        } else {
+            None
+        },
+        push: if later { t.u32()? } else { 0 },
+        pow_r: if later { t.int()? as u8 } else { 0 },
+    })
 }
 
 /// `SEEK`: event area, dungeon[4], player[4], then each list as a count
 /// and its entries (pos[4] type active going name).
-fn read_seek(t: &mut Toks, s: &mut Script) {
-    s.event_area = t.i32();
-    s.dungeon = t.v4();
-    s.player = t.v4();
+fn read_seek(t: &mut Toks, s: &mut Script) -> Result<(), Error> {
+    s.event_area = t.i32()?;
+    s.dungeon = t.v4()?;
+    s.player = t.v4()?;
     let entries = |t: &mut Toks| {
-        let n = t.int();
-        (0..n)
-            .map(|_| SeekEntry { pos: t.v4(), ty: t.i32(), active: t.int() != 0, going: t.int() != 0, name: name(t) })
-            .collect::<Vec<_>>()
+        (0..t.int()?)
+            .map(|_| {
+                Ok(SeekEntry {
+                    pos: t.v4()?,
+                    ty: t.i32()?,
+                    active: t.int()? != 0,
+                    going: t.int()? != 0,
+                    name: name(t)?,
+                })
+            })
+            .collect::<Result<Vec<_>, Error>>()
     };
-    s.gims = entries(t);
-    s.circles = entries(t);
+    s.gims = entries(t)?;
+    s.circles = entries(t)?;
+    Ok(())
 }
 
-fn read_camera(t: &mut Toks, s: &mut Script) {
-    s.cam_type = t.i32();
-    s.cam_id = piney_battle::camera::CamId::from_raw(t.i32()).expect("camID 0-3");
-    s.cam_rot = t.v4();
-    s.cam_reset = t.int() != 0;
-    s.cam_reset_dirc = t.u32();
+fn read_camera(t: &mut Toks, s: &mut Script) -> Result<(), Error> {
+    s.cam_type = t.i32()?;
+    let id = t.i32()?;
+    s.cam_id =
+        piney_battle::camera::CamId::from_raw(id).ok_or(Error::Bad { what: "camID 0-3", word: id.to_string() })?;
+    s.cam_rot = t.v4()?;
+    s.cam_reset = t.int()? != 0;
+    s.cam_reset_dirc = t.u32()?;
+    Ok(())
+}
+
+/// A count, then that many items.
+fn each<T>(t: &mut Toks, mut item: impl FnMut(&mut Toks) -> Result<T, Error>) -> Result<Vec<T>, Error> {
+    (0..t.int()?).map(|_| item(t)).collect()
 }
 
 /// `SCRIPT`: each queue as a count and its items: land (z), result (-1
 /// none, else the nearest's attribute), attr, collide (r offset[4]), line,
 /// eye (angle.z), trans (fade hide), fwd, notes (per frame: n, then n
 /// event param pairs), leg (pos[4]), draw (transparency).
-fn read_script(t: &mut Toks, s: &mut Script) {
-    let n = t.int();
-    s.land = (0..n).map(|_| t.u32()).collect();
-    let n = t.int();
-    s.result = (0..n).map(|_| t.int()).collect();
-    let n = t.int();
-    s.attr = (0..n).map(|_| t.u32()).collect();
-    let n = t.int();
-    s.collide = (0..n).map(|_| (t.i32(), t.v4())).collect();
-    let n = t.int();
-    s.line = (0..n).map(|_| t.u32()).collect();
-    let n = t.int();
-    s.eye = (0..n).map(|_| t.u32()).collect();
-    let n = t.int();
-    s.trans = (0..n).map(|_| (t.u32(), t.int() != 0)).collect();
-    let n = t.int();
-    s.fwd = (0..n).map(|_| t.int() as i16).collect();
-    let n = t.int();
-    s.notes = (0..n)
-        .map(|_| {
-            let k = t.int();
-            (0..k).map(|_| Note { event: t.u32(), param: t.u32() }).collect()
-        })
-        .collect();
-    let n = t.int();
-    s.leg = (0..n).map(|_| t.v4()).collect();
-    let n = t.int();
-    s.draw = (0..n).map(|_| t.u32()).collect();
+fn read_script(t: &mut Toks, s: &mut Script) -> Result<(), Error> {
+    s.land = each(t, |t| t.u32())?.into();
+    s.result = each(t, |t| t.int())?.into();
+    s.attr = each(t, |t| t.u32())?.into();
+    s.collide = each(t, |t| Ok((t.i32()?, t.v4()?)))?.into();
+    s.line = each(t, |t| t.u32())?.into();
+    s.eye = each(t, |t| t.u32())?.into();
+    s.trans = each(t, |t| Ok((t.u32()?, t.int()? != 0)))?.into();
+    s.fwd = each(t, |t| Ok(t.int()? as i16))?.into();
+    s.notes = each(t, |t| each(t, |t| Ok(Note { event: t.u32()?, param: t.u32()? })))?.into();
+    s.leg = each(t, |t| t.v4())?.into();
+    s.draw = each(t, |t| t.u32())?.into();
+    Ok(())
+}
+
+#[derive(Command)]
+enum Req {
+    Tables,
+    /// `new KIND RAND POS ROT CAMERA SCRIPT`: the constructor.
+    New(New),
+    /// `main FRAMES RUN`: `ccPucciguso::Main` FRAMES times.
+    Main(i64, Run),
+    /// `fn NAME RUN`, `note` and `smoke` with their arguments after.
+    Fn(Call),
+    Lever(u32),
+    Place(V4, V4, usize),
+    Adult(i32, i32, [i16; 60]),
+}
+
+struct New {
+    kind: i32,
+    rand: u64,
+    pos: V4,
+    rot: V4,
+    s: Script,
+}
+
+impl Arg for New {
+    fn take(w: &mut Words<'_>, _: Radix) -> Result<New, Error> {
+        let t = &mut Toks(w);
+        let (kind, rand, pos, rot) = (t.i32()?, t.int()? as u64, t.v4()?, t.v4()?);
+        let mut s = Script::default();
+        read_camera(t, &mut s)?;
+        read_script(t, &mut s)?;
+        Ok(New { kind, rand, pos, rot, s })
+    }
+}
+
+/// `RIDE INPUT PG_R PG_DIN RAND CAMERA SCRIPT` and from Mutation on `SEEK`.
+struct Run {
+    r: Ride,
+    input: Input,
+    g: Globals,
+    rand: u64,
+    s: Script,
+}
+
+impl Arg for Run {
+    fn take(w: &mut Words<'_>, _: Radix) -> Result<Run, Error> {
+        let t = &mut Toks(w);
+        let later = later();
+        let r = read_ride(t, later)?;
+        let input = read_input(t, later)?;
+        let g = Globals { pg_r: t.i32()?, pg_din: t.i32()? };
+        let rand = t.int()? as u64;
+        let mut s = Script { bounds: input.bounds, ..Script::default() };
+        read_camera(t, &mut s)?;
+        read_script(t, &mut s)?;
+        if later {
+            read_seek(t, &mut s)?;
+        }
+        Ok(Run { r, input, g, rand, s })
+    }
+}
+
+/// The functions `fn` runs once.
+#[derive(Command, Clone, Copy)]
+enum Func {
+    ControlMove,
+    SeekMove,
+    Seek,
+    AnimCtrl,
+    DrawPg,
+    Note,
+    Smoke,
+}
+
+/// What a frame runs: `Main`, or one function with its arguments.
+enum Step {
+    Main,
+    Fn(Func),
+    Note(Note),
+    Smoke(u32, i32),
+}
+
+struct Call(Step, Run);
+
+impl Arg for Call {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<Call, Error> {
+        let f = Func::take(w, radix)?;
+        let run = Run::take(w, radix)?;
+        let t = &mut Toks(w);
+        let step = match f {
+            Func::Note => Step::Note(Note { event: t.u32()?, param: t.u32()? }),
+            Func::Smoke => Step::Smoke(t.u32()?, t.i32()?),
+            Func::Seek => {
+                // The search's type, which the game's call is given and
+                // the port finds from the ride's kind itself.
+                let _ty: Option<i32> = w.arg(radix)?;
+                Step::Fn(Func::Seek)
+            }
+            f => Step::Fn(f),
+        };
+        Ok(Call(step, run))
+    }
 }
 
 fn frame_json(r: &Ride, g: &Globals, rand: &Rand, s: &mut Script, ret: Option<i32>) -> String {
@@ -442,18 +548,56 @@ fn frame_json(r: &Ride, g: &Globals, rand: &Rand, s: &mut Script, ret: Option<i3
     )
 }
 
+/// `step` run `frames` times on `run`, each frame's state answered.
+fn frames_json(tables: &RideTables, frames: i64, step: &Step, run: Run) -> String {
+    let Run { mut r, input, mut g, rand, mut s } = run;
+    let mut rand = Rand(rand);
+    let later = tables.volume.later();
+    let mut each = Vec::new();
+    for _ in 0..frames {
+        let mut ret = None;
+        match *step {
+            Step::Main => ride::main(&mut r, &mut s, &input, &mut g, tables, &mut rand),
+            Step::Fn(Func::ControlMove) => {
+                // Its answer is compared from Mutation on (the search's 0).
+                let v = ride::control_move(tables, &mut r, &mut s, &input, &mut rand);
+                ret = later.then_some(v);
+            }
+            Step::Fn(Func::SeekMove) => ret = Some(ride::seek_move(tables, &mut r, &mut s, &input, &mut rand)),
+            Step::Fn(Func::Seek) => ret = Some(ride::seek(tables, &mut r, &mut s, &input)),
+            Step::Fn(Func::AnimCtrl) => ride::anim_ctrl(&mut r, &mut s, tables, &input, &mut rand),
+            Step::Fn(Func::DrawPg) => ride::draw_pg(&mut r, &mut s, &input),
+            Step::Note(n) => ride::check_note(&mut r, &mut s, n, &mut rand),
+            Step::Smoke(d, legs) => ride::paw_smoke(&r, &mut s, d, legs, &mut rand),
+            Step::Fn(Func::Note | Func::Smoke) => unreachable!("read with their arguments"),
+        }
+        each.push(frame_json(&r, &g, &rand, &mut s, ret));
+    }
+    format!("{{\"frames\":[{}]}}", each.join(","))
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let path = std::env::args().nth(1).unwrap_or_else(|| "work/infection/infection.iso".into());
     let mut iso = Iso::open(&path)?;
     let tables = RideTables::of(iso.volume()?);
+    LATER.set(tables.volume.later()).expect("set once");
     let stdin = std::io::stdin();
     let mut out = std::io::stdout().lock();
     for line in stdin.lock().lines() {
         let line = line?;
-        let mut t = Toks(line.split_whitespace());
-        let Some(cmd) = t.0.next() else { continue };
-        let answer = match cmd {
-            "tables" => format!(
+        if line.trim().is_empty() {
+            continue;
+        }
+        let req = match Req::parse(&line) {
+            Ok(r) => r,
+            Err(e) => {
+                writeln!(out, "{{\"error\":\"{e}\"}}")?;
+                out.flush()?;
+                continue;
+            }
+        };
+        let answer = match req {
+            Req::Tables => format!(
                 "{{\"anims\":{:?},\"anims_pg\":{:?},\"files\":{:?},\"angles\":{},\"seek_types\":{}}}",
                 tables.anims,
                 (0..ride::ACTS as i16).map(|a| tables.anim_pg(a, 0)).collect::<Vec<_>>(),
@@ -461,13 +605,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 list(tables.angles),
                 tables.seek.as_ref().map_or("null".into(), |s| list(s.types.iter()))
             ),
-            "new" => {
-                let kind = t.i32();
-                let mut rand = Rand(t.int() as u64);
-                let (pos, rot) = (t.v4(), t.v4());
-                let mut s = Script::default();
-                read_camera(&mut t, &mut s);
-                read_script(&mut t, &mut s);
+            Req::New(New { kind, rand, pos, rot, mut s }) => {
+                let mut rand = Rand(rand);
                 let r = Ride::new(kind, pos, rot, &tables, &mut s, &mut rand);
                 let names: Vec<String> = (0..ride::ACTS as i16).map(|a| tables.anim_pg(a, kind)).collect();
                 format!(
@@ -476,62 +615,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     &frame_json(&r, &Globals::default(), &rand, &mut s, None)[1..]
                 )
             }
-            "main" | "fn" => {
-                let (frames, name) = if cmd == "main" { (t.int(), String::new()) } else { (1, t.word().to_string()) };
-                let later = tables.volume.later();
-                let mut r = read_ride(&mut t, later);
-                let input = read_input(&mut t, later);
-                let mut g = Globals { pg_r: t.i32(), pg_din: t.i32() };
-                let mut rand = Rand(t.int() as u64);
-                let mut s = Script { bounds: input.bounds, ..Script::default() };
-                read_camera(&mut t, &mut s);
-                read_script(&mut t, &mut s);
-                if later {
-                    read_seek(&mut t, &mut s);
-                }
-                let mut each = Vec::new();
-                for _ in 0..frames {
-                    let mut ret = None;
-                    match name.as_str() {
-                        "" => ride::main(&mut r, &mut s, &input, &mut g, &tables, &mut rand),
-                        "control_move" => {
-                            // Its answer is compared from Mutation on (the search's 0).
-                            let v = ride::control_move(&tables, &mut r, &mut s, &input, &mut rand);
-                            ret = later.then_some(v);
-                        }
-                        "seek_move" => ret = Some(ride::seek_move(&tables, &mut r, &mut s, &input, &mut rand)),
-                        "seek" => ret = Some(ride::seek(&tables, &mut r, &mut s, &input)),
-                        "anim_ctrl" => ride::anim_ctrl(&mut r, &mut s, &tables, &input, &mut rand),
-                        "draw_pg" => ride::draw_pg(&mut r, &mut s, &input),
-                        "note" => {
-                            let n = Note { event: t.u32(), param: t.u32() };
-                            ride::check_note(&mut r, &mut s, n, &mut rand);
-                        }
-                        "smoke" => {
-                            let (d, legs) = (t.u32(), t.i32());
-                            ride::paw_smoke(&r, &mut s, d, legs, &mut rand);
-                        }
-                        other => panic!("unknown function {other}"),
-                    }
-                    each.push(frame_json(&r, &g, &rand, &mut s, ret));
-                }
-                format!("{{\"frames\":[{}]}}", each.join(","))
-            }
-            "lever" => format!("{}", ride::pad_lever_power(t.u32())),
-            "place" => {
-                let (pos, rot) = (t.v4(), t.v4());
-                let slot = t.int() as usize;
-                list(ride::exit_place(&tables, pos, rot, slot))
-            }
-            "adult" => {
-                let (server, slot) = (t.i32(), t.i32());
+            Req::Main(frames, run) => frames_json(&tables, frames, &Step::Main, run),
+            Req::Fn(Call(step, run)) => frames_json(&tables, 1, &step, run),
+            Req::Lever(v) => format!("{}", ride::pad_lever_power(v)),
+            Req::Place(pos, rot, slot) => list(ride::exit_place(&tables, pos, rot, slot)),
+            Req::Adult(server, slot, growth) => {
                 let mut save = piney_data::save::SaveData::new();
-                for i in 0..60 {
-                    save.set_i16(ride::SAVE_GROWTH + 2 * i, t.int() as i16);
+                for (i, g) in growth.into_iter().enumerate() {
+                    save.set_i16(ride::SAVE_GROWTH + 2 * i, g);
                 }
                 format!("{}", ride::adult_check(&save, server, slot))
             }
-            other => format!("{{\"error\":\"unknown request {other}\"}}"),
         };
         writeln!(out, "{answer}")?;
         out.flush()?;

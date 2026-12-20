@@ -14,17 +14,17 @@ use std::io::{BufRead, Write};
 
 use piney_data::model::{Kind, Mmat};
 use piney_data::shadow::{ShadowMesh, direction};
+use piney_probe::{Arg, Error, Radix, Words};
 
-fn main() {
-    let mut out = std::io::stdout().lock();
-    for line in std::io::stdin().lock().lines() {
-        let line = line.unwrap();
-        let mut it = line.split_whitespace().map(|t| t.parse::<i64>().unwrap());
-        let mut next = || it.next().unwrap();
-        let (n, t) = (next() as usize, next() as usize);
-        let positions: Vec<[i16; 3]> = (0..n).map(|_| [0; 3].map(|_| next() as i16)).collect();
-        let triangles: Vec<[u32; 3]> = (0..t).map(|_| [0; 3].map(|_| next() as u32)).collect();
-        let mm = Mmat {
+/// `N T`, then the N points `x y z` and the T triangles `a b c`.
+struct Shape(Mmat);
+
+impl Arg for Shape {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<Shape, Error> {
+        let (n, t) = <(usize, usize)>::take(w, radix)?;
+        let positions = (0..n).map(|_| <[i16; 3]>::take(w, radix)).collect::<Result<_, _>>()?;
+        let triangles = (0..t).map(|_| <[u32; 3]>::take(w, radix)).collect::<Result<_, _>>()?;
+        Ok(Shape(Mmat {
             kind: Kind::Shadow,
             name: None,
             material: None,
@@ -36,7 +36,15 @@ fn main() {
             uvs: Vec::new(),
             skin: Vec::new(),
             triangles,
-        };
+        }))
+    }
+}
+
+fn main() {
+    let mut out = std::io::stdout().lock();
+    for line in std::io::stdin().lock().lines() {
+        let line = line.unwrap();
+        let Shape(mm) = piney_probe::record(&line, Radix::Dec).unwrap_or_else(|e| panic!("bad request {line}: {e}"));
         let Some(s) = ShadowMesh::build(&mm) else {
             writeln!(out, "R").unwrap();
             continue;

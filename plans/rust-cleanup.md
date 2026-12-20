@@ -651,12 +651,14 @@ Where the code does by hand, per kind, what a system should do once:
       `probe::answer::<X::Cases>`, one `load_clips`, one `Menu`; Kyvia's
       and Magus's per-run sets owned as `Kept`; the twelve boss harness
       runs pass.)
-- [ ] Probe commands as types: the 44 `*_probe` examples match the line
+- [x] Probe commands as types: the 44 `*_probe` examples match the line
       protocol's command strings in `fn handle(cmd: &str, ..)`, some twice
       (`evparty.rs` matches the same op names for their argument counts and
       again to run them). Parse a line once into a typed `enum` with its
       arguments (`FromStr`), match on that; one name-to-parser table shared
       by the probes. A typo then fails at parse, not by falling through.
+      (worklog 680: crate `piney-probe`, `#[derive(Command, Arg)]` in
+      `piney-derive`; every line-reading probe and the two snapshots.)
 - [ ] Asset names as handles: the CCS names (`"CMP_trall"`, `"DMY_marker01"`,
       `"ANM_..."`: 666 in piney-world, 180 in piney-effect, 168 in
       piney-demo, 127 in piney-battle) are the game's own keys but are

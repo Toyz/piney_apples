@@ -16,7 +16,7 @@ use piney_battle::enemy::blocks::InfoRef;
 use piney_battle::enemy::motion::{self, At, Call, Kind, Motion, MotionData, MotionWorld};
 use piney_battle::event::Event;
 use piney_battle::geom::{self, F, M4, V4};
-use piney_battle::rand::{Genrand, Rand};
+use piney_battle::rand::Genrand;
 use piney_battle::rules::affect::AffectCtx;
 use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
@@ -24,20 +24,101 @@ use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit, Note, World};
 use piney_data::save::SaveData;
 
-use crate::{Names, Toks, calls, list, read_char, read_env, state};
+use piney_probe::{Arg, Command, Counted, Error};
+
+use crate::enemy_ai::EScene;
+use crate::{Acting, Gen, Names, Rec, Record, Toks, When, calls, list, state, v4};
 
 thread_local! {
     static DATA: RefCell<Option<MotionData>> = const { RefCell::new(None) };
 }
 
-/// Answers a command this module knows; None for any other.
-pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<String> {
-    Some(match cmd {
-        "mhelp" => helper(t),
-        "mscene" => {
-            // the acting row's attacks' targetRange, changed for the case
-            let saved = if t.int() != 0 {
-                let id = t.int() as usize;
+/// One request a line, parsed and consumed at once: sizes never matter.
+#[derive(Command)]
+#[allow(clippy::large_enum_variant)]
+pub(crate) enum Req {
+    Mhelp(Help),
+    /// The acting row's attacks' targetRanges changed for the case where
+    /// flagged (`ID RANGE[4]`), the scene, then one operation by its
+    /// acting enemy.
+    Mscene {
+        ranges: When<(usize, [u32; 4])>,
+        case: Rec<MScene>,
+        op: Acting<Op>,
+    },
+}
+
+/// One of the helpers.
+#[derive(Command)]
+#[allow(clippy::large_enum_variant)]
+pub(crate) enum Help {
+    Setrad { r: u32, to: u32, rate: u32 },
+    Setdist { v: u32, to: u32, rate: u32 },
+    Dircchgf { a: u32, b: u32, m: i32 },
+    Setdirc { r: u32, to: u32, m: i32 },
+    Getdirc(V4, V4),
+    Getdist(V4, V4),
+    Disperse { v: u32, x: u32, cc: Gen },
+    Pilimit(u32),
+    Pilimitp(u32),
+    Rotz(M4, u32),
+    Rotx(M4, u32),
+    Roty(M4, u32),
+    Rot(M4, V4),
+    Apply(M4, V4),
+    Trans(M4, V4),
+    Unit,
+}
+
+/// An enemy's motion operation.
+#[derive(Command)]
+pub(crate) enum Op {
+    Move,
+    Anim,
+    Note(Counted<NoteArg>),
+    Disp,
+    /// 0 `act_move`, 1 `act_follow`, else `act_slide`, on seven words.
+    Act {
+        which: i64,
+        a: [u32; 7],
+    },
+    Escape,
+    Escapeby {
+        ty: i32,
+        red: u32,
+    },
+    Escapex,
+    Action,
+    Moveeg,
+    Moveegg,
+    Moveeb,
+    Excl,
+    Rnote(NoteArg),
+    Freeze,
+    /// Frames of every live enemy's main, each after its moves and events.
+    Main(Counted<MainFrame>),
+}
+
+/// A frame's input: the party's moves (`I POS[4] POSP[4] COND0`), then
+/// events on the enemies (`I KIND A B`, see [`apply_event`]).
+#[derive(Arg)]
+pub(crate) struct MainFrame {
+    moves: Counted<(usize, V4, V4, i16)>,
+    events: Counted<(usize, i64, i32, i32)>,
+}
+
+/// A note: its event and parameter.
+#[derive(Arg)]
+pub(crate) struct NoteArg {
+    event: u32,
+    param: u32,
+}
+
+pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
+    match req {
+        Req::Mhelp(h) => helper(h),
+        Req::Mscene { ranges: When(ranges), case: Rec(case), op } => {
+            let saved = ranges.map(|(id, r)| {
                 let row = &mut tables.enemies[id];
                 let old = [
                     row.atc[0].target_range,
@@ -45,15 +126,11 @@ pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<Str
                     row.ski[0].target_range,
                     row.ski[1].target_range,
                 ];
-                row.atc[0].target_range = t.u32();
-                row.atc[1].target_range = t.u32();
-                row.ski[0].target_range = t.u32();
-                row.ski[1].target_range = t.u32();
-                Some((id, old))
-            } else {
-                None
-            };
-            let r = scene_request(tables, t);
+                [row.atc[0].target_range, row.atc[1].target_range, row.ski[0].target_range, row.ski[1].target_range] =
+                    r;
+                (id, old)
+            });
+            let r = scene_request(tables, case, op);
             if let Some((id, old)) = saved {
                 let row = &mut tables.enemies[id];
                 row.atc[0].target_range = old[0];
@@ -63,8 +140,7 @@ pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<Str
             }
             r
         }
-        _ => return None,
-    })
+    }
 }
 
 fn data(tables: &Tables) -> MotionData {
@@ -79,14 +155,6 @@ fn data(tables: &Tables) -> MotionData {
     })
 }
 
-fn v4(t: &mut Toks) -> V4 {
-    std::array::from_fn(|_| t.u32())
-}
-
-fn m4(t: &mut Toks) -> M4 {
-    std::array::from_fn(|_| v4(t))
-}
-
 /// Values separated by commas, for a flat JSON list.
 fn flat<T: std::fmt::Display>(v: impl IntoIterator<Item = T>) -> String {
     v.into_iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")
@@ -96,72 +164,32 @@ fn m4_json(m: &M4) -> String {
     list(m.iter().flatten())
 }
 
-fn helper(t: &mut Toks) -> String {
-    let f = t.word().to_string();
-    match f.as_str() {
-        "setrad" => {
-            let mut r = t.u32();
-            let (to, rate) = (t.u32(), t.u32());
+fn helper(h: Help) -> String {
+    match h {
+        Help::Setrad { mut r, to, rate } => {
             geom::set_rad(&mut r, to, rate);
             r.to_string()
         }
-        "setdist" => {
-            let mut v = t.u32();
-            let (to, rate) = (t.u32(), t.u32());
+        Help::Setdist { mut v, to, rate } => {
             geom::set_dist(&mut v, to, rate);
             v.to_string()
         }
-        "dircchgf" => {
-            let (a, b, m) = (t.u32(), t.u32(), t.i32());
-            geom::get_dirc_chg_f(a, b, m).to_string()
-        }
-        "setdirc" => {
-            let (r, to, m) = (t.u32(), t.u32(), t.i32());
-            geom::set_dirc(r, to, m).to_string()
-        }
-        "getdirc" => {
-            let (a, b) = (v4(t), v4(t));
-            geom::get_dirc(a, b).to_string()
-        }
-        "getdist" => {
-            let (a, b) = (v4(t), v4(t));
-            geom::get_dist(crate::probe_volume(), a, b).to_string()
-        }
-        "disperse" => {
-            let (v, x) = (t.u32(), t.u32());
-            let mut cc = Genrand::seeded(t.u32());
-            cc.mti = t.i32();
+        Help::Dircchgf { a, b, m } => geom::get_dirc_chg_f(a, b, m).to_string(),
+        Help::Setdirc { r, to, m } => geom::set_dirc(r, to, m).to_string(),
+        Help::Getdirc(a, b) => geom::get_dirc(a, b).to_string(),
+        Help::Getdist(a, b) => geom::get_dist(crate::probe_volume(), a, b).to_string(),
+        Help::Disperse { v, x, cc: Gen(mut cc) } => {
             let r = geom::rad_disperse(v, x, &mut cc);
             format!("[{},{}]", r, cc_json(&cc))
         }
-        "pilimit" | "pilimitp" => geom::pi_limit(t.u32()).to_string(),
-        "rotz" | "rotx" | "roty" => {
-            let m = m4(t);
-            let r = t.u32();
-            let out = match f.as_str() {
-                "rotz" => geom::rot_matrix_z(&m, r),
-                "rotx" => geom::rot_matrix_x(&m, r),
-                _ => geom::rot_matrix_y(&m, r),
-            };
-            m4_json(&out)
-        }
-        "rot" => {
-            let m = m4(t);
-            let r = v4(t);
-            m4_json(&geom::rot_matrix(&m, r))
-        }
-        "apply" => {
-            let m = m4(t);
-            let v = v4(t);
-            list(geom::apply(&m, v))
-        }
-        "trans" => {
-            let m = m4(t);
-            let v = v4(t);
-            m4_json(&geom::trans_matrix(&m, v))
-        }
-        "unit" => m4_json(&geom::UNIT),
-        _ => format!("{{\"error\":\"unknown helper {f}\"}}"),
+        Help::Pilimit(v) | Help::Pilimitp(v) => geom::pi_limit(v).to_string(),
+        Help::Rotz(m, r) => m4_json(&geom::rot_matrix_z(&m, r)),
+        Help::Rotx(m, r) => m4_json(&geom::rot_matrix_x(&m, r)),
+        Help::Roty(m, r) => m4_json(&geom::rot_matrix_y(&m, r)),
+        Help::Rot(m, r) => m4_json(&geom::rot_matrix(&m, r)),
+        Help::Apply(m, v) => list(geom::apply(&m, v)),
+        Help::Trans(m, v) => m4_json(&geom::trans_matrix(&m, v)),
+        Help::Unit => m4_json(&geom::UNIT),
     }
 }
 
@@ -439,97 +467,111 @@ fn hit_json(h: &CharHit) -> String {
     list(v)
 }
 
-fn read_hit(t: &mut Toks) -> CharHit {
-    CharHit {
-        sw: t.int() != 0,
-        mask: t.u32(),
-        mask2: t.u32(),
-        kind: t.u32(),
-        radius: t.u32(),
-        height: t.u32(),
-        pos: v4(t),
-        offset: v4(t),
-        attribute: t.u32(),
+fn read_hit(t: &mut Toks) -> Result<CharHit, Error> {
+    Ok(CharHit {
+        sw: t.arg::<bool>()?,
+        mask: t.arg::<u32>()?,
+        mask2: t.arg::<u32>()?,
+        kind: t.arg::<u32>()?,
+        radius: t.arg::<u32>()?,
+        height: t.arg::<u32>()?,
+        pos: v4(t)?,
+        offset: v4(t)?,
+        attribute: t.arg::<u32>()?,
+    })
+}
+
+impl From<NoteArg> for Note {
+    fn from(n: NoteArg) -> Note {
+        Note { event: n.event, param: n.param }
     }
 }
 
-fn read_note(t: &mut Toks) -> Note {
-    Note { event: t.u32(), param: t.u32() }
+/// `mscene`'s scene: `enemy_ai`'s `escene` scene, every character's
+/// height, each foe's motion members (body hit, animation table,
+/// transparency, weapon, dust, gold, breath, its two animation slots'
+/// frames), the world's script (the answers of the collision, camera and
+/// animation calls in order), then what the affects read: ccSkillCheck's
+/// answer, ccMenu, the party's ids.
+pub(crate) struct MScene {
+    base: EScene,
+    script: Script,
+    running: i32,
+    menu: bool,
+    ids: [i32; 3],
 }
 
-fn scene_request(tables: &Tables, t: &mut Toks) -> String {
+impl Record for MScene {
+    fn read(t: &mut Toks) -> Result<MScene, Error> {
+        let mut base = EScene::read(t)?;
+        let n = base.s.chars.len();
+        for (c, f) in base.s.chars.iter_mut().zip(&base.foes) {
+            if let Some(f) = f {
+                c.ent_root = f.ent.ent_root as u32;
+            }
+        }
+        for c in base.s.chars.iter_mut() {
+            c.base_mut().height = t.arg()?;
+        }
+        let mut script = Script { names: (0..n).map(|i| format!("c{i}")).collect(), ..Script::default() };
+        for (i, f) in base.foes.iter_mut().enumerate() {
+            if let Some(e) = f {
+                e.hit = read_hit(t)?;
+                e.anm_tbl = t.arg()?;
+                e.set_transparency = t.arg()?;
+                // Only whether the race made its controllers matters here.
+                let made = InfoRef::new("", 0);
+                e.weapon = t.arg::<bool>()?.then_some((made, 0));
+                e.dust = t.arg::<bool>()?.then_some((made, 0));
+                e.gold.flag = t.arg()?;
+                e.breath = t.arg()?;
+                script.frame_now.insert((i, 0), t.arg()?);
+                script.frame_now.insert((i, 1), t.arg()?);
+            }
+        }
+        script.ox = t.arg()?;
+        script.oy = t.arg()?;
+        script.land = t.arg::<Counted<F>>()?.0.into();
+        script.collide = t.arg::<Counted<(i32, V4, u32)>>()?.0.into();
+        script.line = t.arg::<Counted<F>>()?.0.into();
+        script.shake = t.arg::<Counted<bool>>()?.0.into();
+        script.trans = t.arg::<Counted<F>>()?.0.into();
+        let anim: Counted<(i16, u32, Counted<NoteArg>)> = t.arg()?;
+        script.anim = anim
+            .0
+            .into_iter()
+            .map(|(r, next, notes)| (r, next, notes.0.into_iter().map(Note::from).collect()))
+            .collect();
+        let (running, menu, ids) = t.arg()?;
+        Ok(MScene { base, script, running, menu, ids })
+    }
+}
+
+fn scene_request(tables: &Tables, case: MScene, Acting { me, op }: Acting<Op>) -> String {
     let data = data(tables);
-    let n = t.int() as usize;
-    let mut s = Scene::default();
-    for _ in 0..n {
-        s.chars.push(read_char(t));
-    }
-    let k = t.int();
-    s.pc_list = (0..k).map(|_| t.int() as usize).collect();
-    let k = t.int();
-    s.ene_list = (0..k).map(|_| t.int() as usize).collect();
-    for c in s.chars.iter_mut() {
-        c.pos = v4(t);
-    }
-    let mut foes = crate::enemy_ai::read_foes(t, &mut s.chars);
-    let puppet_show = t.int() != 0;
-    let ride = t.int() != 0;
-    let active_enemies = t.i32();
-    let player = usize::try_from(t.int()).ok();
-    let mut rand = Rand(t.int() as u64);
-    let mut cc = Genrand::seeded(t.u32());
-    cc.mti = t.i32();
-    let env = read_env(t);
-    let kill_count = t.int() as u8;
-    let server = t.i32();
-    let area: [i32; 3] = std::array::from_fn(|_| t.i32());
-    for (c, f) in s.chars.iter_mut().zip(&foes) {
-        if let Some(f) = f {
-            c.ent_root = f.ent.ent_root as u32;
-        }
-    }
-    // extras
-    for c in s.chars.iter_mut() {
-        c.base_mut().height = t.u32();
-    }
-    let mut script = Script { names: (0..n).map(|i| format!("c{i}")).collect(), ..Script::default() };
-    for (i, f) in foes.iter_mut().enumerate() {
-        if let Some(e) = f {
-            e.hit = read_hit(t);
-            e.anm_tbl = t.u32();
-            e.set_transparency = t.u32();
-            // Only whether the race made its controllers matters here.
-            let made = InfoRef::new("", 0);
-            e.weapon = (t.int() != 0).then_some((made, 0));
-            e.dust = (t.int() != 0).then_some((made, 0));
-            e.gold.flag = t.int() != 0;
-            e.breath = t.int() != 0;
-            script.frame_now.insert((i, 0), t.u32());
-            script.frame_now.insert((i, 1), t.u32());
-        }
-    }
-    script.ox = t.u32();
-    script.oy = t.u32();
-    script.land = (0..t.int()).map(|_| t.u32()).collect();
-    script.collide = (0..t.int()).map(|_| (t.i32(), v4(t), t.u32())).collect();
-    script.line = (0..t.int()).map(|_| t.u32()).collect();
-    script.shake = (0..t.int()).map(|_| t.int() != 0).collect();
-    script.trans = (0..t.int()).map(|_| t.u32()).collect();
-    script.anim = (0..t.int())
-        .map(|_| {
-            let r = t.i16();
-            let next = t.u32();
-            let notes = (0..t.int()).map(|_| read_note(t)).collect();
-            (r, next, notes)
-        })
-        .collect();
-    // what the affects read: ccSkillCheck's answer, ccMenu, the party
-    let running = t.i32();
-    let menu = t.int() != 0;
-    let mut party = Party::default();
-    for id in &mut party.ids {
-        *id = t.i32();
-    }
+    let MScene {
+        base:
+            EScene {
+                mut s,
+                mut foes,
+                puppet_show,
+                ride,
+                active_enemies,
+                player,
+                mut rand,
+                mut cc,
+                env,
+                kill_count,
+                server,
+                area,
+            },
+        script,
+        running,
+        menu,
+        ids,
+    } = case;
+    let n = s.chars.len();
+    let party = Party { ids, ..Party::default() };
     let check = move |_: usize| running;
     let actx = AffectCtx { party: &party, menu, skill_check: &check, boss: None, volume: crate::probe_volume() };
     // an enemy's copies of its ccChar and ccEnemy words
@@ -542,8 +584,6 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
             }
         }
     }
-    let op = t.word().to_string();
-    let me = t.int() as usize;
     let ene_id = foes[me].as_ref().map_or(0, |e| e.ene_id);
     let mut save = SaveData::new();
     save.set_u8(ai::SAVE_ENEMY_KILL_COUNT + ene_id as usize, kill_count);
@@ -552,26 +592,20 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
     let world = ai::World { puppet_show, ride, active_enemies, player, frame: &sw };
     let mut ret: i64 = 0;
     let mut frames: Vec<String> = Vec::new();
-    if op == "main" {
-        let nframes = t.int();
+    let main = matches!(op, Op::Main(_));
+    if let Op::Main(Counted(steps)) = op {
         let mut live: Vec<usize> = (0..n)
             .filter(|&i| foes[i].as_ref().is_some_and(|e| !matches!(Kind::of_row(tables, e.ene_id), Kind::Other(_))))
             .collect();
-        for _ in 0..nframes {
+        for MainFrame { moves, events } in steps {
             // the party's moves, then events on the enemies
-            for _ in 0..t.int() {
-                let i = t.int() as usize;
-                let pos = v4(t);
-                let pos_p = v4(t);
+            for (i, pos, pos_p, cond0) in moves.0 {
                 let c = &mut s.chars[i];
                 c.pos = pos;
                 c.pos_p = pos_p;
-                c.cond[0] = t.i16();
+                c.cond[0] = cond0;
             }
-            for _ in 0..t.int() {
-                let i = t.int() as usize;
-                let kind = t.int();
-                let (a, b) = (t.i32(), t.i32());
+            for (i, kind, a, b) in events.0 {
                 apply_event(&mut s, &mut foes, i, kind, a, b);
             }
             let mut rets = Vec::new();
@@ -612,19 +646,16 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
             Ai { t: tables, scene: &mut s, foes: &mut foes, world, rand: &mut rand, cc: &mut cc, out: Vec::new() };
         let mut w = &sw;
         let mut m = Motion { ai: &mut ai, w: &mut w, data: &data, affect: &actx, env: &env };
-        match op.as_str() {
-            "move" => m.move_enemy(me),
-            "anim" => m.anim_enemy(me),
-            "note" => {
-                for _ in 0..t.int() {
-                    let note = read_note(t);
-                    m.check_note(me, note);
+        match op {
+            Op::Move => m.move_enemy(me),
+            Op::Anim => m.anim_enemy(me),
+            Op::Note(notes) => {
+                for note in notes.0 {
+                    m.check_note(me, note.into());
                 }
             }
-            "disp" => m.disp_enemy(me),
-            "act" => {
-                let which = t.int();
-                let a: [u32; 7] = std::array::from_fn(|_| t.u32());
+            Op::Disp => m.disp_enemy(me),
+            Op::Act { which, a } => {
                 let e = m.ai.foes[me].as_mut().unwrap();
                 match which {
                     0 => motion::act_move(e, a[0], a[1], a[2], a[3], a[4], a[5], a[6]),
@@ -632,28 +663,21 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
                     _ => motion::act_slide(e, a[0], a[1], a[2], a[3], a[4]),
                 }
             }
-            "escape" => m.act_escape(me),
-            "escapeby" => {
-                let ty = t.i32();
-                let red = t.u32();
-                m.act_escape_by(me, ty, red);
-            }
-            "escapex" => m.act_escape_x(me),
-            "action" => m.action(me),
-            "moveeg" => m.move_eg(me),
-            "moveegg" => m.move_egg(me),
-            "moveeb" => m.move_eb(me),
-            "excl" => m.exclusive(me),
-            "rnote" => {
-                let note = read_note(t);
-                m.race_note(me, note);
-            }
-            "freeze" => {
+            Op::Escape => m.act_escape(me),
+            Op::Escapeby { ty, red } => m.act_escape_by(me, ty, red),
+            Op::Escapex => m.act_escape_x(me),
+            Op::Action => m.action(me),
+            Op::Moveeg => m.move_eg(me),
+            Op::Moveegg => m.move_egg(me),
+            Op::Moveeb => m.move_eb(me),
+            Op::Excl => m.exclusive(me),
+            Op::Rnote(note) => m.race_note(me, note.into()),
+            Op::Freeze => {
                 let mut e = m.ai.foes[me].take().unwrap();
                 ret = i64::from(motion::freeze_g(m.ai.scene, me, &mut e));
                 m.ai.foes[me] = Some(e);
             }
-            _ => return format!("{{\"error\":\"unknown motion op {op}\"}}"),
+            Op::Main(_) => unreachable!("run above"),
         }
         // what the rules pushed outside a flush (the act helpers' own calls)
         m.flush(me);
@@ -671,7 +695,7 @@ fn scene_request(tables: &Tables, t: &mut Toks) -> String {
         i32::from(save.i16(at + 4)),
         i32::from(save.i16(at + 6)),
     ]);
-    if op == "main" {
+    if main {
         return format!("{{\"frames\":[{}],\"kill\":{}}}", frames.join(","), kill);
     }
     format!(

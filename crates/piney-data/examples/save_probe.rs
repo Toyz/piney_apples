@@ -9,13 +9,18 @@ use std::io::{BufRead, Write};
 
 use piney_data::iso::Iso;
 use piney_data::save::{InitText, SaveData, SoundLevels};
+use piney_probe::{Command, HexBytes};
 
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-fn unhex(s: &str) -> Vec<u8> {
-    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
+/// The test's requests, numbers in decimal, saves in hex.
+#[derive(Command)]
+enum Req {
+    Init { flag: i32, levels: [i32; 4], save: HexBytes },
+    Boot,
+    Repair(HexBytes),
 }
 
 fn main() {
@@ -23,22 +28,18 @@ fn main() {
     let text = InitText::from_disc(&mut Iso::open(&iso).expect("the disc")).expect("Init's text");
     let mut out = std::io::stdout().lock();
     for line in std::io::stdin().lock().lines() {
-        let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let answer = match w.as_slice() {
-            ["init", flag, main, bgm, se, output, data] => {
-                let n = |s: &str| s.parse::<i32>().unwrap();
-                let mut s = SaveData::from_bytes(&unhex(data)).unwrap();
-                s.init(n(flag), &SoundLevels { main: n(main), bgm: n(bgm), se: n(se), output: n(output) }, &text);
+        let answer = match Req::parse(&line.unwrap()).expect("a request") {
+            Req::Init { flag, levels: [main, bgm, se, output], save } => {
+                let mut s = SaveData::from_bytes(&save.0).unwrap();
+                s.init(flag, &SoundLevels { main, bgm, se, output }, &text);
                 hex(s.slot_bytes(text.volume))
             }
-            ["boot"] => hex(SaveData::boot(&text).slot_bytes(text.volume)),
-            ["repair", data] => {
-                let mut s = SaveData::from_bytes(&unhex(data)).unwrap();
+            Req::Boot => hex(SaveData::boot(&text).slot_bytes(text.volume)),
+            Req::Repair(save) => {
+                let mut s = SaveData::from_bytes(&save.0).unwrap();
                 let changed = s.repair_port_save();
                 format!("{} {}", u8::from(changed), hex(s.bytes()))
             }
-            _ => panic!("bad request: {line}"),
         };
         writeln!(out, "{answer}").unwrap();
     }

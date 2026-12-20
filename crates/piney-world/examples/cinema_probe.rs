@@ -10,7 +10,15 @@ use std::io::BufRead;
 
 use piney_data::volume::Volume;
 use piney_draw::TexRef;
+use piney_probe::Command;
 use piney_world::combat::cinema::{self, Cinema, Name};
+
+#[derive(Command)]
+enum Req {
+    On(i32),
+    Off,
+    Draw,
+}
 
 fn main() {
     let n: i32 = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(1);
@@ -19,10 +27,8 @@ fn main() {
     let mut c = Cinema::new(volume);
     for line in std::io::stdin().lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        match w[0] {
-            "on" => {
-                let n: i32 = w[1].parse().unwrap();
+        match Req::parse(&line).unwrap_or_else(|e| panic!("bad request {line}: {e}")) {
+            Req::On(n) => {
                 let row = usize::try_from(n)
                     .ok()
                     .filter(|_| cinema::takes(volume, n))
@@ -37,17 +43,16 @@ fn main() {
                 };
                 println!("{{\"settex\": {named}, \"tex\": {tex}}}");
             }
-            "off" => {
+            Req::Off => {
                 c.off();
                 println!("{{}}");
             }
-            "draw" => {
+            Req::Draw => {
                 let s = c.step();
                 let name = s.name.map_or("null".to_string(), |(tp, wv)| format!("[{tp}, {wv}]"));
                 let bars = s.bars.map_or("null".to_string(), |[a, b]| format!("[{a}, {b}]"));
                 println!("{{\"name\": {name}, \"bars\": {bars}}}");
             }
-            _ => panic!("bad request: {line}"),
         }
     }
 }

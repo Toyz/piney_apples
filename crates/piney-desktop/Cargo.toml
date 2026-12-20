@@ -16,6 +16,7 @@ piney-input.workspace = true
 glam.workspace = true
 
 [dev-dependencies]
+piney-probe = { path = "../piney-probe" }
 serde_json = "1.0.151"
 
 [features]

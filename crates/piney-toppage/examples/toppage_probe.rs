@@ -17,12 +17,42 @@ use piney_desktop::SaveState;
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::view::View;
 use piney_input::{Buttons, Pad, Raw};
+use piney_probe::{Command, HexBytes};
 use piney_toppage::Request;
 use piney_toppage::assets::Assets;
 use piney_toppage::bbs::{BBS_SIZE, Bbs};
 use piney_toppage::control::{AnmId, Env, TopPageCtrl};
 use piney_toppage::trace;
 use piney_toppage::util::{KeyRepeat, ScrollBar};
+
+/// The harness's requests: offsets, masks and pads in hex, the key
+/// counters and the menu type decimal.
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    Reset,
+    /// Bytes written into the save at an offset.
+    Save {
+        at: usize,
+        bytes: HexBytes,
+    },
+    Operate {
+        mask: u64,
+    },
+    Keys {
+        #[command(dec)]
+        cntr: i32,
+        #[command(dec)]
+        flag: i32,
+    },
+    Start,
+    Frame {
+        raw: u32,
+        #[command(dec)]
+        menu_type: i32,
+    },
+    Dump,
+}
 
 fn esc(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
@@ -155,10 +185,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut out = std::io::BufWriter::new(out.lock());
     for line in stdin.lock().lines() {
         let line = line?;
-        let mut it = line.split_whitespace();
-        let Some(cmd) = it.next() else { continue };
-        match cmd {
-            "reset" => {
+        if line.trim().is_empty() {
+            continue;
+        }
+        match Req::parse(&line)? {
+            Req::Reset => {
                 save = SaveState::fresh_with(&init_text);
                 keys = KeyRepeat::default();
                 fade = ScFade::default();
@@ -167,28 +198,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 reset = true;
                 ctl = None;
             }
-            "save" => {
-                let at = usize::from_str_radix(it.next().ok_or("offset")?.trim_start_matches("0x"), 16)?;
-                let hex = it.next().ok_or("hex")?;
-                for i in 0..hex.len() / 2 {
-                    save.save.set_u8(at + i, u8::from_str_radix(&hex[2 * i..2 * i + 2], 16)?);
+            Req::Save { at, bytes } => {
+                for (i, b) in bytes.0.into_iter().enumerate() {
+                    save.save.set_u8(at + i, b);
                 }
             }
-            "operate" => save.operate = u64::from_str_radix(it.next().ok_or("mask")?.trim_start_matches("0x"), 16)?,
-            "keys" => {
-                keys.push_cntr = it.next().ok_or("cntr")?.parse()?;
-                keys.push_flag = it.next().ok_or("flag")?.parse()?;
-            }
-            "start" => {
+            Req::Operate { mask } => save.operate = mask,
+            Req::Keys { cntr, flag } => (keys.push_cntr, keys.push_flag) = (cntr, flag),
+            Req::Start => {
                 trace::start();
                 let c = TopPageCtrl::new(assets.bbs.file.clone(), assets.neutral.clone(), &assets.bbs, &mut save);
                 let cl = trace::take();
                 writeln!(out, "{{\"calls\":{},\"state\":{}}}", calls(&cl), state(&c, &save, &keys, reset))?;
                 ctl = Some(c);
             }
-            "frame" => {
-                let raw = u32::from_str_radix(it.next().ok_or("raw")?.trim_start_matches("0x"), 16)?;
-                let menu_type: i32 = it.next().ok_or("menu type")?.parse()?;
+            Req::Frame { raw, menu_type } => {
                 pad.read(&Raw { buttons: Buttons(raw), analog: false, ..Raw::default() });
                 let c = ctl.as_mut().ok_or("no start")?;
                 let mut ctx = Ctx::new(view.clone());
@@ -226,7 +250,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     state(c, &save, &keys, reset)
                 )?;
             }
-            "dump" => {
+            Req::Dump => {
                 let tbl: Vec<String> = assets
                     .bbs
                     .tables
@@ -244,7 +268,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .collect();
                 writeln!(out, "{{\"tables\":[{}]}}", tbl.join(","))?;
             }
-            other => return Err(format!("unknown request {other}").into()),
         }
     }
     out.flush()?;

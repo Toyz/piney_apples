@@ -10,6 +10,14 @@ use std::io::{BufRead, Write};
 use piney_data::volume::Volume;
 use piney_demo::fade::ScFade;
 use piney_demo::pause::{self, Call, Pause};
+use piney_probe::Command;
+
+/// One frame: whether the game plays, the pause flag, whether a pad is
+/// plugged in, and the buttons pushed.
+#[derive(Command)]
+enum Req {
+    F { playing: bool, flag: bool, plugged: bool, push: u32 },
+}
 
 fn call(c: Call) -> &'static str {
     match c {
@@ -34,9 +42,7 @@ fn main() {
     let stdout = std::io::stdout();
     let mut out = std::io::BufWriter::new(stdout.lock());
     for line in std::io::stdin().lock().lines() {
-        let line = line.unwrap();
-        let w: Vec<u32> = line.split_whitespace().skip(1).map(|s| s.parse().unwrap()).collect();
-        let (playing, flag, plugged, push) = (w[0] != 0, w[1] != 0, w[2] != 0, w[3]);
+        let Req::F { playing, flag, plugged, push } = Req::parse(&line.unwrap()).expect("a frame");
         let f = match p.as_mut() {
             Some(q) => q.frame(plugged, push),
             None if pause::starts(playing, flag, plugged) => {

@@ -18,6 +18,7 @@ use piney_data::dungeon::Rng;
 use piney_data::field;
 use piney_data::iso::Iso;
 use piney_data::volume::Volume;
+use piney_probe::Command;
 use piney_world::camera::{self, Cam, CamId, CamList};
 use piney_world::ee::{ONE, V4};
 use piney_world::field::area::{FieldArea, active_layer};
@@ -37,12 +38,27 @@ use piney_world::systems::{
     BuildCx, Carried, Drawn, FieldCx, Kind, MapEvent, MapView, NO_SCREEN, Piece, Request, Systems,
 };
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
-}
-
-fn v4(w: &[&str]) -> V4 {
-    [hex(w[0]), hex(w[1]), hex(w[2]), hex(w[3])]
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    /// `field SEED TYPE WEATHER GROUND OBJECT EVENT PROTECT HACK SERVER
+    /// CENTRE[2]`.
+    Field {
+        seed: u32,
+        field_type: u32,
+        weather: u32,
+        ground: u32,
+        object: u32,
+        event: i32,
+        protect: bool,
+        hack: u32,
+        server: i32,
+        centre: [u32; 2],
+    },
+    /// `frame PLAYER EYE EYE1 ROT ROT2 VIEW (4 words each) EYEVIEW ODD
+    /// OFS[2] CENTRE[2] SUN[4] RUNNER0[4] RUNNER1[4]`. The offset, sun and
+    /// runners are the game side's; the port has its own from the field.
+    Frame { views: [V4; 6], eye_view: bool, odd: bool, _ofs: [u32; 2], centre: [u32; 2], _sun: V4, _runners: [V4; 2] },
 }
 
 fn list(v: &[u32]) -> String {
@@ -283,23 +299,25 @@ fn main() {
     let mut kept = piney_desktop::SaveState::fresh();
     for line in std::io::stdin().lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let Some(&cmd) = w.first() else { continue };
-        let out = match cmd {
-            "field" => {
-                let n = |i: usize| hex(w[i]);
-                let params = field::Params {
-                    seed: n(1),
-                    field_type: n(2),
-                    weather: n(3),
-                    ground: n(4),
-                    object: n(5),
-                    event: n(6) as i32,
-                    protect: n(7) != 0,
-                    skip_init: false,
-                };
-                let (hack, server) = (n(8), n(9) as i32);
-                let centre = [n(10), n(11), 0, ONE];
+        if line.trim().is_empty() {
+            continue;
+        }
+        let out = match Req::parse(&line) {
+            Ok(Req::Field {
+                seed,
+                field_type,
+                weather,
+                ground,
+                object,
+                event,
+                protect,
+                hack,
+                server,
+                centre: [cx, cy],
+            }) => {
+                let params =
+                    field::Params { seed, field_type, weather, ground, object, event, protect, skip_init: false };
+                let centre = [cx, cy, 0, ONE];
                 let mut f =
                     FieldArea::with_world(&archive, volume, params, hack, server, Some(centre), &mut rng).unwrap();
                 kept = piney_desktop::SaveState::fresh();
@@ -310,14 +328,9 @@ fn main() {
                 st = Some((f, Genrand::default(), 0));
                 answer
             }
-            "frame" => {
+            Ok(Req::Frame { views: [player, eye, eye1, rot, rot2, view], eye_view, odd, centre, .. }) => {
                 let (f, cc, cc_count) = st.as_mut().unwrap();
-                let p = |i: usize| v4(&w[1 + 4 * i..5 + 4 * i]);
-                let (player, eye, eye1, rot, rot2, view) = (p(0), p(1), p(2), p(3), p(4), p(5));
-                let r = |i: usize| hex(w[i]);
-                let eye_view = r(25) != 0;
-                let odd = r(26) != 0;
-                f.core.hits.center = [r(27), r(28)];
+                f.core.hits.center = centre;
                 // The harness's cameras: tcam (camera 1) and, active, ecam.
                 let kind = if eye_view { camera::kind::EYE } else { 0 };
                 let mut cams = CamList::new(volume, Cam { pos: eye1, rot, rot3: rot2, ..Cam::default() });
@@ -349,7 +362,7 @@ fn main() {
                     rng.count
                 )
             }
-            _ => format!("{{\"error\":\"{cmd}\"}}"),
+            Err(e) => format!("{{\"error\":\"{e}\"}}"),
         };
         println!("{out}");
     }

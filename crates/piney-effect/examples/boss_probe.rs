@@ -3,7 +3,7 @@
 //! frame by frame and prints each answer as one JSON line (numbers hex,
 //! floats as bits), for the test to run the same through the game's own
 //! `ccBossEff*Create` and `Draw` in eemu (`boss_probe ISO < requests`). The
-//! requests are the `match` below: the Creates (Skeith's, Fidchell's,
+//! requests are [`Req`]: the Creates (Skeith's, Fidchell's,
 //! Innis's `missile` and `sring`), `frame`, the lattice's. `genrand` is the
 //! test's stand-in sequence ([`next_genrand`]).
 
@@ -16,12 +16,9 @@ use piney_effect::boss::{BossEff, Make};
 use piney_effect::draw::{Camera, DrawRec};
 use piney_effect::particle::Generator;
 use piney_effect::{CharRef, Effects, Event, Host, ONE, V4, VecRef, ee};
+use piney_probe::Command;
 use piney_world::Rand;
 use piney_world::sky::lattice::Lattice;
-
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
-}
 
 fn list(v: &[u32]) -> String {
     format!("[{}]", v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", "))
@@ -261,6 +258,225 @@ impl piney_battle::rand::Rng for CcRand<'_> {
     }
 }
 
+type V3 = [u32; 3];
+
+/// One request line (numbers hex). The Creates carry their `Make`'s fields
+/// in its order; [`Req::make`] turns them into it.
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    Lattice {
+        n: usize,
+        ty: i32,
+    },
+    /// ClearArmsEffect's +0x72c = 1, then ClearCnt.
+    Lclear,
+    Lcnt,
+    /// _SetArmsEffectColor's +4.
+    Ltype(i32),
+    Lnext,
+    Lpos {
+        pos: V4,
+        k: usize,
+    },
+    Ldisp,
+    Reset(u32),
+    Player(V3),
+    Field(i32),
+    Camera {
+        eye: V3,
+        view: V3,
+    },
+    Frame,
+    /// Magus's: a leaf's burst made at its place and turn, then its Draws
+    /// until it ends; a laser shock on stand-in objects (its own's place,
+    /// its leaf's local matrix, Magus's turn, its index, whether its beam
+    /// meets the ground and where), 90 Draws.
+    Leafexp {
+        pos: V4,
+        dirc: V4,
+    },
+    Lshock {
+        a: V4,
+        local: [V4; 4],
+        dirc: V4,
+        index: i32,
+        hit: bool,
+        at: V3,
+    },
+    Wave {
+        pos: V4,
+        dirc: V4,
+        scale: u32,
+    },
+    Square {
+        pos: V4,
+        n: i32,
+    },
+    Force {
+        p: V4,
+        rot: V4,
+        speed: u32,
+        r0: u32,
+        r1: u32,
+        num: i32,
+        life: i32,
+        clt: i32,
+    },
+    Ring {
+        pos: V4,
+        rot: V4,
+        param: V4,
+        n: i32,
+    },
+    Ice {
+        pos: V4,
+        scale: u32,
+    },
+    Dead(V4),
+    Photon(V4),
+    Meteo {
+        sp: V4,
+        ep: V4,
+        n: i32,
+        radius: u32,
+        v: u32,
+    },
+    Storm {
+        pos: V4,
+        radius: u32,
+        n: i32,
+    },
+    Tower {
+        pos: V4,
+        n: i32,
+    },
+    /// Innis's: a missile alone (its element 0-2, NO, the four control
+    /// points) and a ring (pos, rot, scale, model, its burst's scale step
+    /// and fade).
+    Missile {
+        element: usize,
+        no: i32,
+        ctrl: [V4; 4],
+    },
+    Needles {
+        pos: V4,
+        scale: u32,
+        speed: u32,
+        alpha: u32,
+        n: i32,
+        t0: i32,
+        t1: i32,
+    },
+    Sring {
+        pos: V4,
+        rot: V4,
+        scale: V4,
+        model: i32,
+        spoint: V4,
+        tpoint: u32,
+    },
+    /// Kyvia's: the meteors alone (pos, range, n) and a bolt alone (pos,
+    /// time, range, num, its ThunderData's angles, scales, mode, effect
+    /// switch and point spread, then the offset).
+    Meteorite {
+        pos: V4,
+        range: u32,
+        n: i32,
+    },
+    Bolt {
+        pos: V4,
+        time: i32,
+        range: i32,
+        num: i16,
+        default_angle: u32,
+        rand_angle: u32,
+        default_scale: i32,
+        rand_scale: i32,
+        mode: i32,
+        eff_sw: u8,
+        rnd_point: V4,
+        offset: V4,
+    },
+    /// Kyvia's third fight's ball alone (pos, ran): no blur, no callback.
+    Ball {
+        pos: V4,
+        ran: u32,
+    },
+    /// Kyvia's fourth fight's hell's express alone (pos, the camera's
+    /// turn, KyviaLV): no callback, its own blur.
+    Hell {
+        pos: V4,
+        rot: V4,
+        kyvia_lv: i32,
+    },
+}
+
+impl Req {
+    /// The Create a request asks for, or the request back when it is not one.
+    fn make(self) -> Result<Make, Self> {
+        Ok(match self {
+            Req::Wave { pos, dirc, scale } => Make::WaveShock { pos, dirc, scale },
+            Req::Square { pos, n } => Make::MagicSquare { pos, n },
+            Req::Force { p, rot, speed, r0, r1, num, life, clt } => {
+                Make::ForceGenerator { p, rot, speed, r0, r1, num, life, clt }
+            }
+            Req::Ring { pos, rot, param, n } => Make::AutoSamonRing { pos, rot, param, n },
+            Req::Ice { pos, scale } => Make::IceBreak { pos, scale },
+            Req::Dead(pos) => Make::Dead { pos },
+            Req::Photon(pos) => Make::FinalPhotonFlash { pos },
+            Req::Meteo { sp, ep, n, radius, v } => Make::MeteoSworm { sp, ep, n, radius, v },
+            Req::Storm { pos, radius, n } => Make::ThunderStorm { pos, radius, n },
+            Req::Tower { pos, n } => Make::RockTower { pos, n },
+            Req::Missile { element, no, ctrl } => {
+                use piney_battle::boss::innis::Element;
+                let element = [Element::Ice, Element::Lightning, Element::Blaze][element];
+                Make::MissileAlone { element, no, ctrl }
+            }
+            Req::Needles { pos, scale, speed, alpha, n, t0, t1 } => {
+                Make::NeedlesAlone { pos, scale, speed, alpha, n, t0, t1 }
+            }
+            Req::Sring { pos, rot, scale, model, spoint, tpoint } => {
+                Make::SamonRing { pos, rot, scale, model, spoint, tpoint }
+            }
+            Req::Meteorite { pos, range, n } => Make::MeteoriteAlone { pos, range, n },
+            Req::Bolt {
+                pos,
+                time,
+                range,
+                num,
+                default_angle,
+                rand_angle,
+                default_scale,
+                rand_scale,
+                mode,
+                eff_sw,
+                rnd_point,
+                offset,
+            } => Make::BoltAlone {
+                pos,
+                time,
+                range,
+                num,
+                dat: piney_battle::boss::kyvia::thunder::BoltData {
+                    default_angle,
+                    rand_angle,
+                    default_scale,
+                    rand_scale,
+                    mode,
+                    eff_sw,
+                    rnd_point,
+                    off_set: [0; 4],
+                },
+                offset,
+            },
+            Req::Ball { pos, ran } => Make::BallAlone { pos, ran },
+            Req::Hell { pos, rot, kyvia_lv } => Make::HellAlone { pos, rot, kyvia_lv },
+            other => return Err(other),
+        })
+    }
+}
+
 fn main() {
     let iso_path = std::env::args().nth(1).unwrap_or_else(|| "work/infection/infection.iso".into());
     let mut iso = Iso::open(&iso_path).unwrap();
@@ -283,214 +499,16 @@ fn main() {
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        if w.is_empty() {
+        if line.trim().is_empty() {
             continue;
         }
-        let n = |i: usize| hex(w[i]);
-        let v4 = |i: usize| [hex(w[i]), hex(w[i + 1]), hex(w[i + 2]), hex(w[i + 3])];
-        let make = match w[0] {
-            "lattice" => {
-                lattice = Lattice::new(n(1) as usize, n(2) as i32);
-                println!("{{\"state\": {}}}", lattice_state(&lattice));
+        let req = Req::parse(&line).unwrap_or_else(|e| panic!("{e}"));
+        let make = match req.make() {
+            Ok(make) => make,
+            Err(req) => {
+                answer(&req, &mut fx, &mut host, &fresh, &mut lattice, &mut started);
                 continue;
             }
-            // ClearArmsEffect's +0x72c = 1, then ClearCnt.
-            "lclear" => {
-                lattice.clear = true;
-                println!("{{\"state\": {}}}", lattice_state(&lattice));
-                continue;
-            }
-            "lcnt" => {
-                lattice.clear_cnt();
-                println!("{{\"state\": {}}}", lattice_state(&lattice));
-                continue;
-            }
-            // _SetArmsEffectColor's +4.
-            "ltype" => {
-                lattice.ty = n(1) as i32;
-                println!("{{\"state\": {}}}", lattice_state(&lattice));
-                continue;
-            }
-            "lnext" => {
-                lattice.next_vertex();
-                println!("{{\"state\": {}}}", lattice_state(&lattice));
-                continue;
-            }
-            "lpos" => {
-                lattice.set_pos(v4(1), n(5) as usize);
-                println!("{{\"state\": {}}}", lattice_state(&lattice));
-                continue;
-            }
-            "ldisp" => {
-                let (strip, key) = lattice.disp();
-                let verts: Vec<String> = strip
-                    .iter()
-                    .map(|v| {
-                        format!("[{}, {}, {}, {}, {}]", v.rgba[0], v.rgba[1], v.rgba[2], v.rgba[3], u8::from(v.restart))
-                    })
-                    .collect();
-                println!(
-                    "{{\"strip\": [{}], \"key\": {key}, \"state\": {}}}",
-                    verts.join(", "),
-                    lattice_state(&lattice)
-                );
-                continue;
-            }
-            "reset" => {
-                fx.boss = Default::default();
-                fx.ctrl = piney_effect::effect::EffectCtrl::new();
-                fx.ctrl.town = false;
-                fx.particles = Default::default();
-                fx.particles.install_statics(&fx.assets);
-                // The test builds no ccParticleCtrl: a particle is never
-                // free (effSmoke's puff is made on neither side).
-                fx.particles.slots.clear();
-                let _ = fx.take_events();
-                host = fresh(u64::from(n(1)));
-                started.clear();
-                println!("{{}}");
-                continue;
-            }
-            "player" => {
-                host.player = [n(1), n(2), n(3), ONE];
-                println!("{{}}");
-                continue;
-            }
-            "field" => {
-                host.field = n(1) as i32;
-                println!("{{}}");
-                continue;
-            }
-            "camera" => {
-                host.eye = [n(1), n(2), n(3), ONE];
-                host.view = [n(4), n(5), n(6), ONE];
-                println!("{{}}");
-                continue;
-            }
-            "frame" => {
-                fx.boss_step(&mut host);
-                println!("{}", frame_json(&mut fx, &host, &mut started, ""));
-                continue;
-            }
-            // Magus's: a leaf's burst made at its place and turn, then its
-            // Draws until it ends; a laser shock on stand-in objects (its
-            // own's place, its leaf's local matrix, Magus's turn, its
-            // index, whether its beam meets the ground and where), 90 Draws.
-            "leafexp" => {
-                let mut ex = piney_battle::boss::magus::leaf::Explode { pos: v4(1), dirc: v4(5), ..Default::default() };
-                ex.init();
-                println!("{{\"made\": 1}}");
-                for _ in 0..400 {
-                    let done = ex.draw();
-                    fx.boss_step(&mut host);
-                    fx.boss_sync(&mut host, &piney_effect::boss::Source { explodes: &[ex], ..Default::default() });
-                    let draws: Vec<String> = fx.boss_draws().iter().map(|d| draw(&fx, d)).collect();
-                    println!("{{\"draws\": [{}], \"done\": {}}}", draws.join(", "), u8::from(done));
-                    if done {
-                        break;
-                    }
-                }
-                continue;
-            }
-            "lshock" => {
-                use piney_battle::boss::magus::{Pic, Shock, shock_beam};
-                let a = v4(1);
-                let local: [[u32; 4]; 4] = [v4(5), v4(9), v4(13), v4(17)];
-                let dirc = v4(21);
-                let mut sh = Shock { index: n(25) as i32, transparency: ONE, ..Shock::default() };
-                let hit = n(26) != 0;
-                let at = [n(27), n(28), n(29), ONE];
-                println!("{{\"made\": 1}}");
-                for _ in 0..90 {
-                    fx.boss_step(&mut host);
-                    let end = shock_beam(a, &local, dirc);
-                    let burst = sh.draw(hit, &mut CcRand(&mut host));
-                    let call = |p| piney_battle::boss::FxCall::Magus(p);
-                    if hit {
-                        let shocks = vec![(at, sh.transparency)];
-                        fx.boss_call(&mut host, 0, &|c| c as CharRef, &call(Pic::Shocks { shocks }));
-                    }
-                    if let Some(turn) = burst {
-                        fx.boss_call(&mut host, 0, &|c| c as CharRef, &call(Pic::ShockBurst { at, turn }));
-                    }
-                    let extra = format!(", \"hits\": [{}], \"done\": {}", list(&end[..3]), ee::from_int(sh.draw));
-                    println!("{}", frame_json(&mut fx, &host, &mut started, &extra));
-                }
-                continue;
-            }
-            "wave" => Make::WaveShock { pos: v4(1), dirc: v4(5), scale: n(9) },
-            "square" => Make::MagicSquare { pos: v4(1), n: n(5) as i32 },
-            "force" => Make::ForceGenerator {
-                p: v4(1),
-                rot: v4(5),
-                speed: n(9),
-                r0: n(10),
-                r1: n(11),
-                num: n(12) as i32,
-                life: n(13) as i32,
-                clt: n(14) as i32,
-            },
-            "ring" => Make::AutoSamonRing { pos: v4(1), rot: v4(5), param: v4(9), n: n(13) as i32 },
-            "ice" => Make::IceBreak { pos: v4(1), scale: n(5) },
-            "dead" => Make::Dead { pos: v4(1) },
-            "photon" => Make::FinalPhotonFlash { pos: v4(1) },
-            "meteo" => Make::MeteoSworm { sp: v4(1), ep: v4(5), n: n(9) as i32, radius: n(10), v: n(11) },
-            "storm" => Make::ThunderStorm { pos: v4(1), radius: n(5), n: n(6) as i32 },
-            "tower" => Make::RockTower { pos: v4(1), n: n(5) as i32 },
-            // Innis's: a missile alone (its element 0-2, NO, the four
-            // control points) and a ring (pos, rot, scale, model, its
-            // burst's scale step and fade).
-            "missile" => {
-                use piney_battle::boss::innis::Element;
-                let element = [Element::Ice, Element::Lightning, Element::Blaze][n(1) as usize];
-                Make::MissileAlone { element, no: n(2) as i32, ctrl: [v4(3), v4(7), v4(11), v4(15)] }
-            }
-            "needles" => Make::NeedlesAlone {
-                pos: v4(1),
-                scale: n(5),
-                speed: n(6),
-                alpha: n(7),
-                n: n(8) as i32,
-                t0: n(9) as i32,
-                t1: n(10) as i32,
-            },
-            "sring" => Make::SamonRing {
-                pos: v4(1),
-                rot: v4(5),
-                scale: v4(9),
-                model: n(13) as i32,
-                spoint: v4(14),
-                tpoint: n(18),
-            },
-            // Kyvia's: the meteors alone (pos, range, n) and a bolt alone
-            // (pos, time, range, num, its ThunderData's angles, scales,
-            // mode, effect switch and point spread, then the offset).
-            "meteorite" => Make::MeteoriteAlone { pos: v4(1), range: n(5), n: n(6) as i32 },
-            "bolt" => Make::BoltAlone {
-                pos: v4(1),
-                time: n(5) as i32,
-                range: n(6) as i32,
-                num: n(7) as i16,
-                dat: piney_battle::boss::kyvia::thunder::BoltData {
-                    default_angle: n(8),
-                    rand_angle: n(9),
-                    default_scale: n(10) as i32,
-                    rand_scale: n(11) as i32,
-                    mode: n(12) as i32,
-                    eff_sw: n(13) as u8,
-                    rnd_point: v4(14),
-                    off_set: [0; 4],
-                },
-                offset: v4(18),
-            },
-            // Kyvia's third fight's ball alone (pos, ran): no blur, no
-            // callback.
-            "ball" => Make::BallAlone { pos: v4(1), ran: n(5) },
-            // Kyvia's fourth fight's hell's express alone (pos, the
-            // camera's turn, KyviaLV): no callback, its own blur.
-            "hell" => Make::HellAlone { pos: v4(1), rot: v4(5), kyvia_lv: n(9) as i32 },
-            other => panic!("unknown request {other}"),
         };
         let id = fx.boss_create(&mut host, make);
         started.extend(fx.particles.started.iter().map(|g| g.sn));
@@ -508,5 +526,122 @@ fn main() {
             "{{\"id\": {id}, \"events\": [{events}], \"gens\": [{gens}], \"ccrand\": {}{clut}}}",
             host.genrand.get()
         );
+    }
+}
+
+/// Answers a request that is not a Create: the lattice's, the host's,
+/// `frame`, and Magus's two runs.
+fn answer(
+    req: &Req,
+    fx: &mut Effects,
+    host: &mut Probe,
+    fresh: &impl Fn(u64) -> Probe,
+    lattice: &mut Lattice,
+    started: &mut Vec<u32>,
+) {
+    let state = |lattice: &Lattice| println!("{{\"state\": {}}}", lattice_state(lattice));
+    match *req {
+        Req::Lattice { n, ty } => {
+            *lattice = Lattice::new(n, ty);
+            state(lattice);
+        }
+        Req::Lclear => {
+            lattice.clear = true;
+            state(lattice);
+        }
+        Req::Lcnt => {
+            lattice.clear_cnt();
+            state(lattice);
+        }
+        Req::Ltype(ty) => {
+            lattice.ty = ty;
+            state(lattice);
+        }
+        Req::Lnext => {
+            lattice.next_vertex();
+            state(lattice);
+        }
+        Req::Lpos { pos, k } => {
+            lattice.set_pos(pos, k);
+            state(lattice);
+        }
+        Req::Ldisp => {
+            let (strip, key) = lattice.disp();
+            let verts: Vec<String> = strip
+                .iter()
+                .map(|v| {
+                    format!("[{}, {}, {}, {}, {}]", v.rgba[0], v.rgba[1], v.rgba[2], v.rgba[3], u8::from(v.restart))
+                })
+                .collect();
+            println!("{{\"strip\": [{}], \"key\": {key}, \"state\": {}}}", verts.join(", "), lattice_state(lattice));
+        }
+        Req::Reset(seed) => {
+            fx.boss = Default::default();
+            fx.ctrl = piney_effect::effect::EffectCtrl::new();
+            fx.ctrl.town = false;
+            fx.particles = Default::default();
+            fx.particles.install_statics(&fx.assets);
+            // The test builds no ccParticleCtrl: a particle is never
+            // free (effSmoke's puff is made on neither side).
+            fx.particles.slots.clear();
+            let _ = fx.take_events();
+            *host = fresh(u64::from(seed));
+            started.clear();
+            println!("{{}}");
+        }
+        Req::Player([x, y, z]) => {
+            host.player = [x, y, z, ONE];
+            println!("{{}}");
+        }
+        Req::Field(field) => {
+            host.field = field;
+            println!("{{}}");
+        }
+        Req::Camera { eye: [ex, ey, ez], view: [vx, vy, vz] } => {
+            host.eye = [ex, ey, ez, ONE];
+            host.view = [vx, vy, vz, ONE];
+            println!("{{}}");
+        }
+        Req::Frame => {
+            fx.boss_step(host);
+            println!("{}", frame_json(fx, host, started, ""));
+        }
+        Req::Leafexp { pos, dirc } => {
+            let mut ex = piney_battle::boss::magus::leaf::Explode { pos, dirc, ..Default::default() };
+            ex.init();
+            println!("{{\"made\": 1}}");
+            for _ in 0..400 {
+                let done = ex.draw();
+                fx.boss_step(host);
+                fx.boss_sync(host, &piney_effect::boss::Source { explodes: &[ex], ..Default::default() });
+                let draws: Vec<String> = fx.boss_draws().iter().map(|d| draw(fx, d)).collect();
+                println!("{{\"draws\": [{}], \"done\": {}}}", draws.join(", "), u8::from(done));
+                if done {
+                    break;
+                }
+            }
+        }
+        Req::Lshock { a, local, dirc, index, hit, at: [x, y, z] } => {
+            use piney_battle::boss::magus::{Pic, Shock, shock_beam};
+            let mut sh = Shock { index, transparency: ONE, ..Shock::default() };
+            let at = [x, y, z, ONE];
+            println!("{{\"made\": 1}}");
+            for _ in 0..90 {
+                fx.boss_step(host);
+                let end = shock_beam(a, &local, dirc);
+                let burst = sh.draw(hit, &mut CcRand(host));
+                let call = |p| piney_battle::boss::FxCall::Magus(p);
+                if hit {
+                    let shocks = vec![(at, sh.transparency)];
+                    fx.boss_call(host, 0, &|c| c as CharRef, &call(Pic::Shocks { shocks }));
+                }
+                if let Some(turn) = burst {
+                    fx.boss_call(host, 0, &|c| c as CharRef, &call(Pic::ShockBurst { at, turn }));
+                }
+                let extra = format!(", \"hits\": [{}], \"done\": {}", list(&end[..3]), ee::from_int(sh.draw));
+                println!("{}", frame_json(fx, host, started, &extra));
+            }
+        }
+        _ => unreachable!("a Create is answered by its make"),
     }
 }

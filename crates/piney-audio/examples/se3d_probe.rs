@@ -14,21 +14,110 @@ use piney_audio::driver::Driver;
 use piney_audio::se3d::{self, Listener, NoteSe, V4};
 use piney_data::sound::{self, Tables};
 use piney_data::volume::Volume;
+use piney_probe::{Arg, Command, Error, Radix, Words};
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s, 16).unwrap()
+fn hex(s: &str) -> Option<u32> {
+    u32::from_str_radix(s, 16).ok()
 }
 
-fn cam(s: &str) -> Option<Listener> {
-    if s == "-" {
-        return None;
+/// A camera: `-` none, or `CX,CY,CZ,VX,VY,VZ,KIND` (floats in hex).
+struct Cam(Option<Listener>);
+
+impl Arg for Cam {
+    fn take(w: &mut Words<'_>, _: Radix) -> Result<Cam, Error> {
+        let word = w.word("a camera")?;
+        if word == "-" {
+            return Ok(Cam(None));
+        }
+        let bad = || Error::Bad { what: "a camera", word: word.into() };
+        let v: Vec<&str> = word.split(',').collect();
+        let [cx, cy, cz, vx, vy, vz, kind] = v[..] else { return Err(bad()) };
+        let f = |s| hex(s).ok_or_else(bad);
+        Ok(Cam(Some(Listener {
+            pos: [f(cx)?, f(cy)?, f(cz)?, 0],
+            view: [f(vx)?, f(vy)?, f(vz)?, 0],
+            kind: kind.parse().map_err(|_| bad())?,
+        })))
     }
-    let w: Vec<&str> = s.split(',').collect();
-    Some(Listener {
-        pos: [hex(w[0]), hex(w[1]), hex(w[2]), 0],
-        view: [hex(w[3]), hex(w[4]), hex(w[5]), 0],
-        kind: w[6].parse().unwrap(),
-    })
+}
+
+/// A place: three floats in hex, w 0.
+struct Pos(V4);
+
+impl Arg for Pos {
+    fn take(w: &mut Words<'_>, _: Radix) -> Result<Pos, Error> {
+        let [x, y, z] = w.arg(Radix::Hex)?;
+        Ok(Pos([x, y, z, 0]))
+    }
+}
+
+/// The harness's requests: a sound by its row, numbers in decimal.
+#[derive(Command)]
+enum Req {
+    Vel {
+        se: usize,
+        cam: Cam,
+        pos: Pos,
+    },
+    Pan {
+        cam: Cam,
+        pos: Pos,
+    },
+    On {
+        se: usize,
+        cam: Cam,
+        pos: Pos,
+    },
+    Note {
+        se: usize,
+        note: i8,
+        cam: Cam,
+        pos: Pos,
+    },
+    Reset,
+    Loop {
+        se: usize,
+        cam: Cam,
+        pos: Pos,
+    },
+    Off {
+        se: usize,
+        id: i32,
+    },
+    Treset,
+    Tstart,
+    Tloop {
+        cam: Cam,
+        pos: Pos,
+        #[command(hex)]
+        rate: u32,
+    },
+    Spc {
+        param: u32,
+        id: i16,
+        hit: u32,
+        cam: Cam,
+        pos: Pos,
+    },
+    Pc {
+        param: u32,
+        ccstype: i32,
+        hit: u32,
+        cam: Cam,
+        pos: Pos,
+    },
+    Enemy {
+        param: u32,
+        category: i32,
+        cam: Cam,
+        pos: Pos,
+    },
+    Inu {
+        param: u32,
+        hit: u32,
+        cam: Cam,
+        pos: Pos,
+    },
 }
 
 fn bytes(m: &[u8]) -> String {
@@ -55,62 +144,52 @@ fn main() {
     let stdout = std::io::stdout();
     let mut out = std::io::BufWriter::new(stdout.lock());
     for line in std::io::stdin().lock().lines() {
-        let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        let int = |i: usize| w[i].parse::<i64>().unwrap();
-        let pos = |i: usize| -> V4 { [hex(w[i]), hex(w[i + 1]), hex(w[i + 2]), 0] };
-        let se = |i: usize| &tables.se[int(i) as usize];
-        let answer = match w[0] {
-            "vel" => se3d::calc_vel(d.volume, se(1), cam(w[2]).as_ref(), &pos(3)).to_string(),
-            "pan" => {
-                let (p, c) = se3d::calc_pan(cam(w[1]).as_ref(), &pos(2));
+        let answer = match Req::parse(&line.unwrap()).expect("a request") {
+            Req::Vel { se, cam, pos } => se3d::calc_vel(d.volume, &tables.se[se], cam.0.as_ref(), &pos.0).to_string(),
+            Req::Pan { cam, pos } => {
+                let (p, c) = se3d::calc_pan(cam.0.as_ref(), &pos.0);
                 format!("{p} {c}")
             }
-            "on" => bytes(&d.se_3d(se(1), cam(w[2]).as_ref(), &pos(3), None)),
-            "note" => bytes(&d.se_3d(se(1), cam(w[3]).as_ref(), &pos(4), Some(int(2) as i8))),
-            "reset" => {
+            Req::On { se, cam, pos } => bytes(&d.se_3d(&tables.se[se], cam.0.as_ref(), &pos.0, None)),
+            Req::Note { se, note, cam, pos } => bytes(&d.se_3d(&tables.se[se], cam.0.as_ref(), &pos.0, Some(note))),
+            Req::Reset => {
                 d.loop_id = [-1; 8];
                 ids(&d)
             }
-            "loop" => {
-                let (id, m) = d.se_3d_loop(se(1), cam(w[2]).as_ref(), &pos(3));
+            Req::Loop { se, cam, pos } => {
+                let (id, m) = d.se_3d_loop(&tables.se[se], cam.0.as_ref(), &pos.0);
                 format!("{id} {} {}", bytes(&m), ids(&d))
             }
-            "off" => {
-                let m = d.se_off_loop(se(1), int(2) as i32);
+            Req::Off { se, id } => {
+                let m = d.se_off_loop(&tables.se[se], id);
                 format!("{} {}", bytes(&m), ids(&d))
             }
-            "treset" => {
+            Req::Treset => {
                 d.loop_id = [-1; 8];
                 d.tobj_loop = false;
                 d.looptest = 0;
                 ids(&d)
             }
-            "tstart" => {
+            Req::Tstart => {
                 let m = d.tobj_se_loop_start(&tables.se[se3d::TOBJ_SE]);
                 format!("{} {} {} {}", bytes(&m), ids(&d), u8::from(d.tobj_loop), d.looptest)
             }
-            "tloop" => {
-                let c = cam(w[1]).unwrap();
-                bytes(&d.tobj_se_loop(&tables.se[se3d::TOBJ_SE], &c, &pos(2), hex(w[5])))
+            Req::Tloop { cam, pos, rate } => {
+                let c = cam.0.expect("tloop's camera");
+                bytes(&d.tobj_se_loop(&tables.se[se3d::TOBJ_SE], &c, &pos.0, rate))
             }
-            "spc" => {
-                let s = se3d::spc_note(volume, int(1) as u32, int(2) as i16, int(3) as u32);
-                play(&d, tables, s, cam(w[4]).as_ref(), &pos(5))
+            Req::Spc { param, id, hit, cam, pos } => {
+                play(&d, tables, se3d::spc_note(volume, param, id, hit), cam.0.as_ref(), &pos.0)
             }
-            "pc" => {
-                let s = se3d::pc_note(volume, int(1) as u32, int(2) as i32, int(3) as u32);
-                play(&d, tables, s, cam(w[4]).as_ref(), &pos(5))
+            Req::Pc { param, ccstype, hit, cam, pos } => {
+                play(&d, tables, se3d::pc_note(volume, param, ccstype, hit), cam.0.as_ref(), &pos.0)
             }
-            "enemy" => {
-                let s = se3d::enemy_note(volume, int(1) as u32, int(2) as i32);
-                play(&d, tables, s, cam(w[3]).as_ref(), &pos(4))
+            Req::Enemy { param, category, cam, pos } => {
+                play(&d, tables, se3d::enemy_note(volume, param, category), cam.0.as_ref(), &pos.0)
             }
-            "inu" => {
-                let s = se3d::inu_note(volume, int(1) as u32, int(2) as u32);
-                play(&d, tables, s, cam(w[3]).as_ref(), &pos(4))
+            Req::Inu { param, hit, cam, pos } => {
+                play(&d, tables, se3d::inu_note(volume, param, hit), cam.0.as_ref(), &pos.0)
             }
-            other => panic!("unknown request {other}"),
         };
         writeln!(out, "{answer}").unwrap();
     }

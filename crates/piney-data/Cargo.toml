@@ -14,5 +14,8 @@ zstd = "0.14"
 serde.workspace = true
 postcard.workspace = true
 
+[dev-dependencies]
+piney-probe = { path = "../piney-probe" }
+
 [lints]
 workspace = true

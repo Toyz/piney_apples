@@ -23,7 +23,9 @@ use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit, Note, World};
 
-use crate::{Toks, list};
+use piney_probe::{Arg, Command, Counted, Error, Radix, Words};
+
+use crate::{Ix, Rec, Record, Toks, list, v4};
 
 thread_local! {
     static CALLS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
@@ -37,18 +39,52 @@ fn take_calls() -> Vec<String> {
     CALLS.with(|c| std::mem::take(&mut *c.borrow_mut()))
 }
 
-pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<String> {
-    Some(match cmd {
-        "evp" => one(t),
-        "evhold" => hold_run(t, tables),
-        "evskill" => skill_run(t),
-        "battleready" => {
+#[derive(Command)]
+pub(crate) enum Req {
+    Evp { op: Op, world: Rec<W> },
+    Evhold(Rec<HoldRun>),
+    Evskill(Rec<SkillRun>),
+    Battleready,
+}
+
+/// One instruction and its arguments.
+#[derive(Command, Clone, Copy)]
+pub(crate) enum Op {
+    Command(i16, i16),
+    Walkpos(i16, i16, i16, i16, bool),
+    Walkdir(i16, i16, i16),
+    Walkmarker(i16, i16),
+    Walkchar(i16, i16, i16, i16, i16),
+    Put(i16, i16, i16, i16),
+    Partyput(i16, i16, i16, i16),
+    Putmarker(i16, i16),
+    Partyputmarker(i16, i16),
+    Enemyput(i16, i16),
+    Turn(i16, i16, i16),
+    Face(i16, i16, i16, i16),
+    Remove(i16, i16),
+    /// The last argument: a task runs already (type 99, code 99).
+    Holdop {
+        ty: i16,
+        code: i16,
+        running: bool,
+    },
+    Holdend {
+        running: bool,
+    },
+}
+
+pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
+    match req {
+        Req::Evp { op, world: Rec(w) } => one(op, w),
+        Req::Evhold(Rec(r)) => hold_run(r, tables),
+        Req::Evskill(Rec(r)) => skill_run(r),
+        Req::Battleready => {
             let mut d = 0x4509_8000;
             evparty::battle_ready(&mut d);
             format!("{{\"dist\":{d}}}")
         }
-        _ => return None,
-    })
+    }
 }
 
 /// The world of a check: the player's frame is the world moved by `d`
@@ -103,7 +139,7 @@ impl World for Probe {
 }
 
 /// A check's state.
-struct W {
+pub(crate) struct W {
     area: i32,
     kite: Option<usize>,
     target: Option<usize>,
@@ -119,17 +155,8 @@ struct W {
     markers: Vec<(V4, u32)>,
 }
 
-fn opt(v: i64) -> Option<usize> {
-    usize::try_from(v).ok()
-}
-
-fn v4(t: &mut Toks) -> V4 {
-    std::array::from_fn(|_| t.u32())
-}
-
-fn idx_list(t: &mut Toks) -> Vec<usize> {
-    let n = t.int() as usize;
-    (0..n).map(|_| t.int() as usize).collect()
+fn idx_list(t: &mut Toks) -> Result<Vec<usize>, Error> {
+    Ok(t.arg::<Counted<usize>>()?.0)
 }
 
 /// `AREA KITE TARGET D[4]`, the roster (`ids[5] chars[5] members[3]
@@ -139,46 +166,52 @@ fn idx_list(t: &mut Toks) -> Vec<usize> {
 /// foes, objects: `n idx...` each), the entry control's enemy and NPC lists,
 /// the event positions (`n (floor block num dirc pos[4])...`) and the town
 /// markers (`n (pos[4] rotz)...`, by marker number).
-fn read_world(t: &mut Toks) -> W {
-    let area = t.i32();
-    let kite = opt(t.int());
-    let target = opt(t.int());
-    let d = v4(t);
+impl Record for W {
+    fn read(t: &mut Toks) -> Result<W, Error> {
+        read_world(t)
+    }
+}
+
+fn read_world(t: &mut Toks) -> Result<W, Error> {
+    let area = t.arg::<i32>()?;
+    let kite = t.arg::<Ix>()?.0;
+    let target = t.arg::<Ix>()?.0;
+    let d = v4(t)?;
     let mut roster = Roster::default();
     for id in roster.ids.iter_mut().take(5) {
-        *id = t.i32();
+        *id = t.arg::<i32>()?;
     }
     for c in roster.chars.iter_mut().take(5) {
-        *c = opt(t.int());
+        *c = t.arg::<Ix>()?.0;
     }
-    let members: [Option<usize>; 3] = std::array::from_fn(|_| opt(t.int()));
-    let ids: [i32; 3] = std::array::from_fn(|_| t.i32());
-    roster.party = Party { members, ids, num: t.i32() };
-    let n = t.int() as usize;
+    let members = t.arg::<[Ix; 3]>()?.map(|m| m.0);
+    let ids: [i32; 3] = t.arg()?;
+    roster.party = Party { members, ids, num: t.arg::<i32>()? };
+    let n = t.arg::<usize>()?;
     let mut scene = Scene::default();
     let mut crew = Crew::default();
     let mut foes = Vec::new();
     for i in 0..n {
-        let base = Base { ty: t.i32(), id: t.i16(), ..Base::default() };
+        let base = Base { ty: t.arg::<i32>()?, id: t.arg::<i16>()?, ..Base::default() };
         let mut c = Char::other(base, [0; 16]);
-        c.cond[cond::DEAD] = t.i16();
-        c.cond[cond::HOLD] = t.i16();
-        c.affect.ty = t.i16();
-        c.pos = v4(t);
-        c.pos_p = v4(t);
-        let dirc = v4(t);
-        c.spc_char.act_num = t.i16();
-        c.spc_char.act_num_old = t.i16();
-        let w = t.u32();
+        c.cond[cond::DEAD] = t.arg::<i16>()?;
+        c.cond[cond::HOLD] = t.arg::<i16>()?;
+        c.affect.ty = t.arg::<i16>()?;
+        c.pos = v4(t)?;
+        c.pos_p = v4(t)?;
+        let dirc = v4(t)?;
+        c.spc_char.act_num = t.arg::<i16>()?;
+        c.spc_char.act_num_old = t.arg::<i16>()?;
+        let w = t.arg::<u32>()?;
         c.spc_char.flags = w & !(1 << 7 | 7 << 14);
         c.no_death = w >> 7 & 1 != 0;
         c.party_flag = (w >> 14 & 7) as i32;
-        c.spc_char.cloak = t.u32();
-        let sw = t.int() != 0;
+        c.spc_char.cloak = t.arg::<u32>()?;
+        let sw = t.arg::<bool>()?;
         c.spc_char.hit_enabled = sw;
-        let param2 = t.i32();
-        let enemy = t.int() != 0;
-        let has_ai = t.int() != 0;
+        let param2 = t.arg::<i32>()?;
+        let enemy = t.arg::<bool>()?;
+        let has_ai = t.arg::<bool>()?;
         c.has_ai = has_ai;
         let f = c.spc_char.flags;
         let s = crew.spc.entry(i).or_default();
@@ -197,28 +230,35 @@ fn read_world(t: &mut Toks) -> W {
         foes.push(e);
         if has_ai {
             let mut a = Ai::new(i, 0, 0, 150, &mut Rand(1));
-            a.set_flags(t.u32());
-            a.remote_cmd = t.i16();
-            a.g_deg = t.int() as u16;
-            a.g_rot_sp = t.i16();
-            a.g_point = t.i16();
-            a.g_pos = v4(t);
+            a.set_flags(t.arg::<u32>()?);
+            a.remote_cmd = t.arg::<i16>()?;
+            a.g_deg = t.arg::<u16>()?;
+            a.g_rot_sp = t.arg::<i16>()?;
+            a.g_point = t.arg::<i16>()?;
+            a.g_pos = v4(t)?;
             crew.ais.insert(i, a);
         }
         scene.chars.push(c);
     }
-    scene.pc_list = idx_list(t);
-    scene.ene_list = idx_list(t);
-    scene.obj_list = idx_list(t);
+    scene.pc_list = idx_list(t)?;
+    scene.ene_list = idx_list(t)?;
+    scene.obj_list = idx_list(t)?;
     let mut ctrl = EntryCtrl { links: vec![Link::default(); n], ..EntryCtrl::default() };
-    set_list(&mut ctrl, Kind::Enemy, &idx_list(t));
-    let npcs = idx_list(t);
-    let np = t.int() as usize;
-    let positions =
-        (0..np).map(|_| EvPos { floor: t.i16(), block: t.i16(), num: t.i32(), dirc: t.u32(), pos: v4(t) }).collect();
-    let nm = t.int() as usize;
-    let markers = (0..nm).map(|_| (v4(t), t.u32())).collect();
-    W { area, kite, target, d, roster, scene, crew, foes, ctrl, npcs, positions, markers }
+    set_list(&mut ctrl, Kind::Enemy, &idx_list(t)?);
+    let npcs = idx_list(t)?;
+    let positions = t.arg::<Counted<EvPosArg>>()?.0.into_iter().map(|p| p.0).collect();
+    let Counted(markers) = t.arg()?;
+    Ok(W { area, kite, target, d, roster, scene, crew, foes, ctrl, npcs, positions, markers })
+}
+
+/// An event position: `floor block num dirc pos[4]`.
+pub(crate) struct EvPosArg(pub(crate) EvPos);
+
+impl Arg for EvPosArg {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<EvPosArg, Error> {
+        let (floor, block, num, dirc, pos) = w.arg(radix)?;
+        Ok(EvPosArg(EvPos { floor, block, num, dirc, pos }))
+    }
 }
 
 /// A list of the entry control, head to foot, linked through `pre`/`next`.
@@ -300,19 +340,7 @@ fn apply_outs(w: &mut W, outs: &[Out]) {
     }
 }
 
-fn one(t: &mut Toks) -> String {
-    let op = t.word().to_string();
-    let args: Vec<i16> = match op.as_str() {
-        "command" | "walkmarker" | "putmarker" | "partyputmarker" | "enemyput" | "remove" => {
-            (0..2).map(|_| t.i16()).collect()
-        }
-        "walkdir" | "holdop" | "turn" => (0..3).map(|_| t.i16()).collect(),
-        "walkpos" | "walkchar" => (0..5).map(|_| t.i16()).collect(),
-        "put" | "partyput" | "face" => (0..4).map(|_| t.i16()).collect(),
-        "holdend" => vec![t.i16()],
-        _ => panic!("unknown evp op {op}"),
-    };
-    let mut w = read_world(t);
+fn one(op: Op, mut w: W) -> String {
     let mut outs = Vec::new();
     let mut extra = String::new();
     take_calls();
@@ -340,76 +368,75 @@ fn one(t: &mut Toks) -> String {
             npc_pos: &npc_pos,
             out: &mut outs,
         };
-        let a = &args;
-        match op.as_str() {
-            "command" => {
-                ev.pc_command(a[0], a[1]);
+        // The task's start (ccStartThread(ccThEvHold, 33, 2048)) and stop
+        // (ccDeleteThread) are the runtime's; recorded as the harness
+        // records them.
+        let task = |running: bool| running.then_some(Hold { ty: 99, code: 99, armed: true });
+        let task_json = |task: Option<Hold>| match task {
+            Some(h) => format!(",\"task\":[{},{}]", h.ty, h.code),
+            None => ",\"task\":null".into(),
+        };
+        match op {
+            Op::Command(a, b) => {
+                ev.pc_command(a, b);
             }
-            "walkpos" => {
-                ev.pc_walk_pos(a[0], a[1], a[2], a[3], a[4] != 0);
+            Op::Walkpos(a, b, c, d, e) => {
+                ev.pc_walk_pos(a, b, c, d, e);
             }
-            "walkdir" => {
-                ev.pc_walk_dir(a[0], a[1], a[2]);
+            Op::Walkdir(a, b, c) => {
+                ev.pc_walk_dir(a, b, c);
             }
-            "walkmarker" => {
-                ev.pc_walk_marker(a[0], a[1]);
+            Op::Walkmarker(a, b) => {
+                ev.pc_walk_marker(a, b);
             }
-            "walkchar" => {
-                ev.pc_walk_char(a[0], a[1], a[2], a[3], a[4]);
+            Op::Walkchar(a, b, c, d, e) => {
+                ev.pc_walk_char(a, b, c, d, e);
             }
-            "put" => {
-                ev.pc_put(a[0], a[1], a[2], a[3]);
+            Op::Put(a, b, c, d) => {
+                ev.pc_put(a, b, c, d);
             }
-            "partyput" => {
-                ev.party_put(a[0], a[1], a[2], a[3]);
+            Op::Partyput(a, b, c, d) => {
+                ev.party_put(a, b, c, d);
             }
-            "putmarker" => {
-                ev.pc_put_marker(a[0], a[1]);
+            Op::Putmarker(a, b) => {
+                ev.pc_put_marker(a, b);
             }
-            "partyputmarker" => {
-                ev.party_put_marker(a[0], a[1]);
+            Op::Partyputmarker(a, b) => {
+                ev.party_put_marker(a, b);
             }
-            "enemyput" => {
-                ev.enemy_put(a[0], a[1]);
+            Op::Enemyput(a, b) => {
+                ev.enemy_put(a, b);
             }
-            "turn" => {
-                ev.pc_turn(a[0], a[1], a[2]);
+            Op::Turn(a, b, c) => {
+                ev.pc_turn(a, b, c);
             }
-            "face" => {
-                ev.pc_face(a[0], a[1], a[2], a[3]);
+            Op::Face(a, b, c, d) => {
+                ev.pc_face(a, b, c, d);
             }
-            "remove" => {
+            Op::Remove(kind, code) => {
                 // deleteEnemy's choice (the deletion is EntryCtrl::delete_enemy's).
-                if a[0] == 5 || a[0] == 6 {
-                    let e = evparty::get_enemy(ev.ctrl, ev.scene, i32::from(a[1]));
-                    if let Some(e) = e {
-                        record(format!("[\"deleteEnemy\",{e}]"));
-                    }
+                if (kind == 5 || kind == 6)
+                    && let Some(e) = evparty::get_enemy(ev.ctrl, ev.scene, i32::from(code))
+                {
+                    record(format!("[\"deleteEnemy\",{e}]"));
                 }
             }
-            "holdop" | "holdend" => {
-                // The last argument: a task runs already (type 99, code 99).
-                let running = a[a.len() - 1] != 0;
-                let mut task = running.then_some(Hold { ty: 99, code: 99, armed: true });
-                // The task's start (ccStartThread(ccThEvHold, 33, 2048)) and stop
-                // (ccDeleteThread) are the runtime's; recorded as the harness records them.
-                if op == "holdop" {
-                    evparty::hold(&mut task, a[0], a[1]);
-                    if !running {
-                        record("[\"start\",33,2048]".into());
-                    }
-                } else {
-                    evparty::hold_end(&mut task);
-                    if running {
-                        record("[\"delete\"]".into());
-                    }
+            Op::Holdop { ty, code, running } => {
+                let mut task = task(running);
+                evparty::hold(&mut task, ty, code);
+                if !running {
+                    record("[\"start\",33,2048]".into());
                 }
-                extra = match task {
-                    Some(h) => format!(",\"task\":[{},{}]", h.ty, h.code),
-                    None => ",\"task\":null".into(),
-                };
+                extra = task_json(task);
             }
-            _ => unreachable!(),
+            Op::Holdend { running } => {
+                let mut task = task(running);
+                evparty::hold_end(&mut task);
+                if running {
+                    record("[\"delete\"]".into());
+                }
+                extra = task_json(task);
+            }
         }
     }
     apply_outs(&mut w, &outs);
@@ -418,40 +445,86 @@ fn one(t: &mut Toks) -> String {
     format!("{{\"state\":{s},\"calls\":[{}]{extra}}}", calls.join(","))
 }
 
-/// `WHO KIND VALUE...`: 0 `hold` v, 1 `pos` v[4], 2 `affectType` v, 3 off
-/// the foes' command list, 4 onto it (at its end).
-fn apply_delta(w: &mut W, t: &mut Toks) {
-    let n = t.int() as usize;
-    for _ in 0..n {
-        let who = t.int() as usize;
-        match t.int() {
-            0 => w.scene.chars[who].cond[cond::HOLD] = t.i16(),
-            1 => w.scene.chars[who].pos = v4(t),
-            2 => w.scene.chars[who].affect.ty = t.i16(),
-            3 => w.scene.ene_list.retain(|&c| c != who),
-            4 => {
+/// A frame's changes: each `WHO KIND VALUE...` ([`Change`]), then the
+/// entry control's enemy list.
+pub(crate) struct Delta {
+    changes: Vec<(usize, Change)>,
+    enemies: Vec<usize>,
+}
+
+impl Arg for Delta {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<Delta, Error> {
+        let Counted(changes) = w.arg(radix)?;
+        let Counted(enemies) = w.arg(radix)?;
+        Ok(Delta { changes, enemies })
+    }
+}
+
+/// 0 `hold` v, 1 `pos` v[4], 2 `affectType` v, 3 off the foes' command
+/// list, 4 onto it (at its end).
+pub(crate) enum Change {
+    Hold(i16),
+    Pos(V4),
+    Affect(i16),
+    Off,
+    On,
+}
+
+impl Arg for Change {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<Change, Error> {
+        Ok(match w.arg::<i64>(radix)? {
+            0 => Change::Hold(w.arg(radix)?),
+            1 => Change::Pos(w.arg(radix)?),
+            2 => Change::Affect(w.arg(radix)?),
+            3 => Change::Off,
+            4 => Change::On,
+            k => return Err(Error::Bad { what: "a change 0-4", word: k.to_string() }),
+        })
+    }
+}
+
+fn apply_delta(w: &mut W, d: Delta) {
+    for (who, c) in d.changes {
+        match c {
+            Change::Hold(v) => w.scene.chars[who].cond[cond::HOLD] = v,
+            Change::Pos(v) => w.scene.chars[who].pos = v,
+            Change::Affect(v) => w.scene.chars[who].affect.ty = v,
+            Change::Off => w.scene.ene_list.retain(|&c| c != who),
+            Change::On => {
                 if !w.scene.listed(who) {
                     w.scene.ene_list.push(who);
                 }
             }
-            k => panic!("unknown delta {k}"),
         }
     }
-    let v = idx_list(t);
-    set_list(&mut w.ctrl, Kind::Enemy, &v);
+    set_list(&mut w.ctrl, Kind::Enemy, &d.enemies);
 }
 
-fn hold_run(t: &mut Toks, tables: &Tables) -> String {
-    let (ty, code) = (t.i16(), t.i16());
-    let boss = Boss {
-        entry: t.i32(),
-        task_param: {
-            let p = t.int();
-            if p == -1 { None } else { Some(p as i32) }
-        },
-    };
-    let n = t.int() as usize;
-    let mut w = read_world(t);
+/// `evhold TYPE CODE ENTRY TASKPARAM N WORLD` (task param -1 for none),
+/// then N frames' [`Delta`]s.
+pub(crate) struct HoldRun {
+    ty: i16,
+    code: i16,
+    boss: Boss,
+    w: W,
+    deltas: Vec<Delta>,
+}
+
+impl Record for HoldRun {
+    fn read(t: &mut Toks) -> Result<HoldRun, Error> {
+        let (ty, code, entry) = t.arg()?;
+        let p: i64 = t.arg()?;
+        let boss = Boss { entry, task_param: if p == -1 { None } else { Some(p as i32) } };
+        let n: usize = t.arg()?;
+        let w = read_world(t)?;
+        let deltas = (0..n).map(|_| t.arg()).collect::<Result<_, _>>()?;
+        Ok(HoldRun { ty, code, boss, w, deltas })
+    }
+}
+
+fn hold_run(r: HoldRun, tables: &Tables) -> String {
+    let HoldRun { ty, code, boss, mut w, deltas } = r;
+    let mut deltas = deltas.into_iter();
     let mut task = None;
     evparty::hold(&mut task, ty, code);
     let mut task = task.expect("started");
@@ -461,9 +534,11 @@ fn hold_run(t: &mut Toks, tables: &Tables) -> String {
         AffectCtx { party: &party, menu: true, skill_check: &skill_check, boss: None, volume: crate::probe_volume() };
     let mut rng = Rand(1);
     let mut frames = Vec::new();
-    for f in 0..=n {
-        if f > 0 {
-            apply_delta(&mut w, t);
+    for f in 0..=deltas.len() {
+        if f > 0
+            && let Some(d) = deltas.next()
+        {
+            apply_delta(&mut w, d);
         }
         let mut ev = Vec::new();
         evparty::hold_frame(
@@ -483,17 +558,34 @@ fn hold_run(t: &mut Toks, tables: &Tables) -> String {
     format!("{{\"frames\":[{}]}}", frames.join(","))
 }
 
-fn skill_run(t: &mut Toks) -> String {
-    let n = t.int() as usize;
-    let assign_ok = t.i16();
-    let mut menu = SkillMenu {
-        panel_status: t.i16(),
-        map_status: t.i16(),
-        pl_attack: t.i16(),
-        target_forbid: t.i16(),
-        cmnd_target_fix: t.i32(),
-    };
-    let mut w = read_world(t);
+/// `evskill N ASSIGNOK MENU[5] WORLD`, then N frames' `PUSH CHECK DEAD
+/// NEWTARGET` (-1 for none).
+pub(crate) struct SkillRun {
+    assign_ok: i16,
+    menu: SkillMenu,
+    w: W,
+    steps: Vec<(u32, i32, i16, i64)>,
+}
+
+impl Record for SkillRun {
+    fn read(t: &mut Toks) -> Result<SkillRun, Error> {
+        let n: usize = t.arg()?;
+        let assign_ok = t.arg()?;
+        let menu = SkillMenu {
+            panel_status: t.arg()?,
+            map_status: t.arg()?,
+            pl_attack: t.arg()?,
+            target_forbid: t.arg()?,
+            cmnd_target_fix: t.arg()?,
+        };
+        let w = read_world(t)?;
+        let steps = (0..n).map(|_| t.arg()).collect::<Result<_, _>>()?;
+        Ok(SkillRun { assign_ok, menu, w, steps })
+    }
+}
+
+fn skill_run(r: SkillRun) -> String {
+    let SkillRun { assign_ok, mut menu, mut w, steps } = r;
     let mut frames = Vec::new();
     let snap = |w: &W, menu: &SkillMenu, calls: &[String]| {
         let p2 = w.target.and_then(|c| w.foes[c].as_ref()).map_or(0, |e| e.ent.param[2]);
@@ -516,8 +608,7 @@ fn skill_run(t: &mut Toks) -> String {
         evparty::player_skill_end(&mut menu);
     }
     frames.push(snap(&w, &menu, &calls));
-    for f in 1..=n {
-        let (push, check, dead, new_target) = (t.u32(), t.i32(), t.i16(), t.int());
+    for (f, (push, check, dead, new_target)) in (1..).zip(steps) {
         if done {
             continue;
         }

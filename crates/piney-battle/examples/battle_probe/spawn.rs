@@ -34,8 +34,11 @@ use piney_battle::world::{AnmSlot, CharHit, Note, World};
 use piney_data::iso::Iso;
 use piney_data::save::SaveData;
 
-use crate::enemy_ai::{enemy_json, read_enemy};
-use crate::{Names, Toks, calls, list, read_env, state};
+use piney_battle::chara::Env;
+use piney_probe::{Arg, Command, Counted, Error, Radix, Rest, Words};
+
+use crate::enemy_ai::{Ent, enemy_json, read_enemy, read_ent};
+use crate::{Names, Rec, Record, Toks, calls, list, read_env, state, v4};
 
 thread_local! {
     static ST: RefCell<Option<SpawnTables>> = const { RefCell::new(None) };
@@ -70,37 +73,53 @@ pub(crate) fn with_st<R>(f: impl FnOnce(&SpawnTables) -> R) -> R {
     })
 }
 
-/// Answers a command this module knows; None for any other.
-pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<String> {
-    Some(match cmd {
-        "spawn" => with_st(|st| spawn_request(tables, st, t)),
-        "sreg" => with_st(|st| register_request(tables, st, t)),
-        "rands" => {
-            let mut s = t.int() as u16;
-            let n = t.int();
-            let v: Vec<i16> = (0..n).map(|_| entry::rand_s(&mut s)).collect();
-            format!("{{\"v\":{},\"s\":{}}}", list(v), s)
+#[derive(Command)]
+pub(crate) enum Req {
+    /// `spawn SCENE OP ARGS`: the scene's characters are made from the
+    /// tables, so the rest of the line is read once they are at hand
+    /// ([`read_scene`], then an [`Op`]).
+    Spawn(Rest),
+    Sreg(Counted<RegOp>),
+    /// `rands S N`: newlib's `rand_s` N times from S.
+    Rands {
+        seed: u16,
+        n: i64,
+    },
+    Initrand {
+        seed: u16,
+        cc: u32,
+    },
+    /// `dust ATTR POS`: `checkDustColor` over one ground word.
+    Dust {
+        attr: u32,
+        pos: V4,
+    },
+    Evsave(Rec<EvSave>),
+}
+
+pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
+    match req {
+        Req::Spawn(Rest(line)) => {
+            with_st(|st| spawn_request(tables, st, &line)).unwrap_or_else(|e| format!("{{\"error\":\"{e}\"}}"))
         }
-        "initrand" => {
-            let mut s = t.int() as u16;
-            let g = piney_battle::rand::init_rand(t.u32(), &mut s);
-            format!("{{\"cc\":{},\"s\":{}}}", cc_json(&g), s)
+        Req::Sreg(Counted(ops)) => with_st(|st| register_request(tables, st, ops)),
+        Req::Rands { mut seed, n } => {
+            let v: Vec<i16> = (0..n).map(|_| entry::rand_s(&mut seed)).collect();
+            format!("{{\"v\":{},\"s\":{}}}", list(v), seed)
         }
-        "dust" => {
+        Req::Initrand { mut seed, cc } => {
+            let g = piney_battle::rand::init_rand(cc, &mut seed);
+            format!("{{\"cc\":{},\"s\":{}}}", cc_json(&g), seed)
+        }
+        Req::Dust { attr, pos } => {
             let mut w = ScriptWorld::default();
-            w.attr.push(t.u32());
+            w.attr.push(attr);
             w.land.push(0);
-            let pos = v4(t);
             let d = races::check_dust_color(&mut w, pos);
             format!("{{\"ret\":{},\"calls\":{}}}", d, w.calls_json())
         }
-        "evsave" => evsave_request(t),
-        _ => return None,
-    })
-}
-
-fn v4(t: &mut Toks) -> V4 {
-    std::array::from_fn(|_| t.u32())
+        Req::Evsave(Rec(e)) => evsave_request(e),
+    }
 }
 
 fn ix(v: Option<usize>) -> i64 {
@@ -111,24 +130,6 @@ fn idx(v: i64) -> Option<usize> {
     if v < 0 { None } else { Some(v as usize) }
 }
 
-fn read_ent(t: &mut Toks) -> EntryParam {
-    EntryParam {
-        pos: v4(t),
-        dirc: v4(t),
-        ty: t.i32(),
-        id: t.i32(),
-        area: t.i32(),
-        area_num: t.i32(),
-        floor: t.i32(),
-        block: t.i32(),
-        x: t.i32(),
-        y: t.i32(),
-        ent_root: t.i32(),
-        land: t.i32(),
-        param: std::array::from_fn(|_| t.i32()),
-    }
-}
-
 fn ent_vec(e: &EntryParam) -> Vec<i64> {
     let mut v: Vec<i64> = e.pos.iter().chain(e.dirc.iter()).map(|&x| i64::from(x)).collect();
     v.extend([e.ty, e.id, e.area, e.area_num, e.floor, e.block, e.x, e.y, e.ent_root, e.land].map(i64::from));
@@ -136,17 +137,17 @@ fn ent_vec(e: &EntryParam) -> Vec<i64> {
     v
 }
 
-fn read_hit(t: &mut Toks) -> CharHit {
-    CharHit {
-        sw: t.int() != 0,
-        mask: t.u32(),
-        mask2: t.u32(),
-        kind: t.u32(),
-        radius: t.u32(),
-        height: t.u32(),
-        pos: v4(t),
+fn read_hit(t: &mut Toks) -> Result<CharHit, Error> {
+    Ok(CharHit {
+        sw: t.arg::<bool>()?,
+        mask: t.arg::<u32>()?,
+        mask2: t.arg::<u32>()?,
+        kind: t.arg::<u32>()?,
+        radius: t.arg::<u32>()?,
+        height: t.arg::<u32>()?,
+        pos: v4(t)?,
         ..CharHit::default()
-    }
+    })
 }
 
 fn hit_vec(h: &CharHit) -> Vec<i64> {
@@ -297,8 +298,20 @@ impl World for ScriptWorld {
 }
 
 /// Kite's hand as the harness sends it: `MANUAL m[16]`.
-fn read_hand(t: &mut Toks) -> (bool, M4) {
-    (t.int() != 0, std::array::from_fn(|_| v4(t)))
+/// Kite's hand: [`read_hand`].
+struct Hand {
+    manual: bool,
+    m: M4,
+}
+
+impl Record for Hand {
+    fn read(t: &mut Toks) -> Result<Hand, Error> {
+        read_hand(t).map(|(manual, m)| Hand { manual, m })
+    }
+}
+
+fn read_hand(t: &mut Toks) -> Result<(bool, M4), Error> {
+    Ok((t.arg::<bool>()?, t.arg()?))
 }
 
 fn skill_code(r: Option<SkillRef>) -> i32 {
@@ -442,20 +455,26 @@ struct Setup {
     motion: bool,
 }
 
-fn read_list(t: &mut Toks) -> List {
-    List { num: t.i32(), head: idx(t.int()), foot: idx(t.int()) }
+impl Record for List {
+    fn read(t: &mut Toks) -> Result<List, Error> {
+        read_list(t)
+    }
+}
+
+fn read_list(t: &mut Toks) -> Result<List, Error> {
+    Ok(List { num: t.arg::<i32>()?, head: idx(t.arg::<i64>()?), foot: idx(t.arg::<i64>()?) })
 }
 
 fn list_vec(l: &List) -> [i64; 3] {
     [i64::from(l.num), ix(l.head), ix(l.foot)]
 }
 
-fn read_obj_common(t: &mut Toks) -> EntryObj {
-    let dirc = v4(t);
-    let transparency = t.u32();
-    let set_transparency = t.u32();
-    let f = t.int();
-    EntryObj {
+fn read_obj_common(t: &mut Toks) -> Result<EntryObj, Error> {
+    let dirc = v4(t)?;
+    let transparency = t.arg::<u32>()?;
+    let set_transparency = t.arg::<u32>()?;
+    let f = t.arg::<i64>()?;
+    Ok(EntryObj {
         dirc,
         transparency,
         set_transparency,
@@ -467,36 +486,36 @@ fn read_obj_common(t: &mut Toks) -> EntryObj {
         dest_flag: f & 0x20 != 0,
         cmnd_flag: f & 0x40 != 0,
         ccs2_flag: f & 0x80 != 0,
-        pl_dist: t.u32(),
-        pl_dirc: t.u32(),
-        alpha: t.i32(),
-        fade_flag: t.i16(),
-        fade_cnt: t.i16(),
-        grot_deg: t.i16(),
-        grot_spd: t.i16(),
-        ent: read_ent(t),
-        hit: read_hit(t),
-        anm_tbl: t.u32(),
-        dest_func: t.u32(),
-        gim_id: t.i32(),
-        act_num: t.i32(),
-        act_cnt: t.i32(),
-        anm_flag: t.i32(),
+        pl_dist: t.arg::<u32>()?,
+        pl_dirc: t.arg::<u32>()?,
+        alpha: t.arg::<i32>()?,
+        fade_flag: t.arg::<i16>()?,
+        fade_cnt: t.arg::<i16>()?,
+        grot_deg: t.arg::<i16>()?,
+        grot_spd: t.arg::<i16>()?,
+        ent: read_ent(t)?,
+        hit: read_hit(t)?,
+        anm_tbl: t.arg::<u32>()?,
+        dest_func: t.arg::<u32>()?,
+        gim_id: t.arg::<i32>()?,
+        act_num: t.arg::<i32>()?,
+        act_cnt: t.arg::<i32>()?,
+        anm_flag: t.arg::<i32>()?,
         class: Class::None,
-    }
+    })
 }
 
 /// A radiate: `FLAGS TYPE PNUM center scale lscale angle bank alpha length
 /// width fzoom dpLength dpBank USER PACKET pos[4] rot[4] attr life actNum
 /// actCnt param[4] light(matrix[16] matCalc rgb intensity far[3]) then
 /// each part's `col0 col1` and four points' `color pos[4]`.
-fn read_rad(t: &mut Toks, user: usize) -> Radiate {
+fn read_rad(t: &mut Toks, user: usize) -> Result<Radiate, Error> {
     let mut r = Radiate::new(piney_battle::gimmick::prim::BOX_RAD_INFO, Some(user));
-    let f = t.int();
+    let f = t.arg::<i64>()?;
     r.rad_flag = f & 1 != 0;
     r.lgt_flag = f & 2 != 0;
-    r.ty = t.i16();
-    r.pnum = t.i16();
+    r.ty = t.arg::<i16>()?;
+    r.pnum = t.arg::<i16>()?;
     for w in [
         &mut r.center,
         &mut r.scale,
@@ -510,26 +529,26 @@ fn read_rad(t: &mut Toks, user: usize) -> Radiate {
         &mut r.dp_length,
         &mut r.dp_bank,
     ] {
-        *w = t.u32();
+        *w = t.arg::<u32>()?;
     }
-    r.user = idx(t.int());
-    r.packet = t.i32();
-    r.pos = v4(t);
-    r.rot = v4(t);
-    r.attr = t.i16();
-    r.life = t.i16();
-    r.act_num = t.i16();
-    r.act_cnt = t.i16();
-    r.param = std::array::from_fn(|_| t.u32());
-    let matrix = std::array::from_fn(|_| v4(t));
+    r.user = idx(t.arg::<i64>()?);
+    r.packet = t.arg::<i32>()?;
+    r.pos = v4(t)?;
+    r.rot = v4(t)?;
+    r.attr = t.arg::<i16>()?;
+    r.life = t.arg::<i16>()?;
+    r.act_num = t.arg::<i16>()?;
+    r.act_cnt = t.arg::<i16>()?;
+    r.param = t.arg()?;
+    let matrix = t.arg()?;
     r.light = OmniLight {
         matrix,
-        mat_calc: t.int() != 0,
-        rgb: t.u32(),
-        intensity: t.u32(),
-        far_start: t.u32(),
-        far_end: t.u32(),
-        far_end2: t.u32(),
+        mat_calc: t.arg::<bool>()?,
+        rgb: t.arg::<u32>()?,
+        intensity: t.arg::<u32>()?,
+        far_start: t.arg::<u32>()?,
+        far_end: t.arg::<u32>()?,
+        far_end2: t.arg::<u32>()?,
     };
     // The info the game's constructor gave: a radiator's 32 rays, else a
     // box's or idol's 16.
@@ -538,13 +557,13 @@ fn read_rad(t: &mut Toks, user: usize) -> Radiate {
     }
     r.parts = (0..r.pnum)
         .map(|_| {
-            let col0 = t.u32();
-            let col1 = t.u32();
-            let vert = std::array::from_fn(|_| PrimVert { color: t.u32(), pos: v4(t) });
-            PrimPart { col0, col1, vert }
+            let col0 = t.arg::<u32>()?;
+            let col1 = t.arg::<u32>()?;
+            let vert = t.arg::<[(u32, V4); 4]>()?.map(|(color, pos)| PrimVert { color, pos });
+            Ok(PrimPart { col0, col1, vert })
         })
-        .collect();
-    r
+        .collect::<Result<_, Error>>()?;
+    Ok(r)
 }
 
 fn rad_vec(r: &Radiate) -> Vec<i64> {
@@ -575,24 +594,24 @@ fn rad_vec(r: &Radiate) -> Vec<i64> {
 /// A gimmick's class: `0`, `1 RAD` (a box), `2 EFFSW IDOLID RAD` (an
 /// idol), `4` and a food's members (as [`class_vec`] lists them) or `5 ETC`
 /// (a `ccGimEtc`: [`etc_vec`]).
-fn read_class(t: &mut Toks, who: usize) -> Class {
-    match t.int() {
-        1 => Class::Box(Box::new(read_rad(t, who))),
+fn read_class(t: &mut Toks, who: usize) -> Result<Class, Error> {
+    Ok(match t.arg::<i64>()? {
+        1 => Class::Box(Box::new(read_rad(t, who)?)),
         2 => {
-            let effsw = t.i32();
-            let idol_id = t.i32();
-            Class::Idol(Box::new(Idol { effsw, idol_id, rad: read_rad(t, who) }))
+            let effsw = t.arg::<i32>()?;
+            let idol_id = t.arg::<i32>()?;
+            Class::Idol(Box::new(Idol { effsw, idol_id, rad: read_rad(t, who)? }))
         }
         4 => {
-            let near = t.i32() != 0;
-            let kind = t.i32();
-            let scale = [t.u32(), t.u32(), t.u32(), t.u32()];
-            let roll_spd = [t.u32(), t.u32()];
-            let (amp, step, gain) = (t.u32(), t.u32(), t.u32());
-            let rolling = t.i32();
-            let roll_rate = [t.i32(), t.i32()];
-            let (rand_s, bounce) = (t.i32() as i16, t.i32() as i16);
-            let base_dirc = t.u32();
+            let near = t.arg::<bool>()?;
+            let kind = t.arg::<i32>()?;
+            let scale = [t.arg::<u32>()?, t.arg::<u32>()?, t.arg::<u32>()?, t.arg::<u32>()?];
+            let roll_spd = [t.arg::<u32>()?, t.arg::<u32>()?];
+            let (amp, step, gain) = (t.arg::<u32>()?, t.arg::<u32>()?, t.arg::<u32>()?);
+            let rolling = t.arg::<i32>()?;
+            let roll_rate = [t.arg::<i32>()?, t.arg::<i32>()?];
+            let (rand_s, bounce) = (t.arg::<i32>()? as i16, t.arg::<i32>()? as i16);
+            let base_dirc = t.arg::<u32>()?;
             Class::Food(Box::new(Food {
                 near,
                 kind,
@@ -608,51 +627,50 @@ fn read_class(t: &mut Toks, who: usize) -> Class {
                 base_dirc,
             }))
         }
-        5 => Class::Etc(Box::new(read_etc(t))),
+        5 => Class::Etc(Box::new(read_etc(t)?)),
         _ => Class::None,
-    }
+    })
 }
 
 /// `EFFSW FLAGS SCALE4 VPOS4 RADCNT WINDOWOFS SCALE0_4 BOUNCECNT BOUNCEDEG4
 /// BOUNCEOFS SCALE1_4 SPRINGCNT SPRINGDEC SPRINGZOOM LGTFLAG` and each
 /// light's `RGB INTENSITY FARSTART FAREND FAREND2 X Y Z` (FLAGS: bit 0
 /// spiritFlag, bit 1 spiritType).
-fn read_etc(t: &mut Toks) -> Etc {
-    let v4 = |t: &mut Toks| [t.u32(), t.u32(), t.u32(), t.u32()];
-    let effsw = t.i32();
-    let flags = t.int();
+fn read_etc(t: &mut Toks) -> Result<Etc, Error> {
+    let effsw = t.arg::<i32>()?;
+    let flags = t.arg::<i64>()?;
     let mut e = Etc {
         effsw,
         spirit_flag: flags & 1 != 0,
         spirit_type: flags & 2 != 0,
-        scale: v4(t),
-        vpos: v4(t),
-        rad_cnt: t.u32(),
-        window_ofs: t.u32(),
-        scale0: v4(t),
-        bounce_cnt: t.i32(),
-        bounce_deg: [t.i32() as i16, t.i32() as i16, t.i32() as i16, t.i32() as i16],
-        bounce_ofs: t.u32(),
-        scale1: v4(t),
-        spring_cnt: t.u32(),
-        spring_dec: t.u32(),
-        spring_zoom: t.u32(),
-        lgt_flag: t.int() != 0,
+        scale: v4(t)?,
+        vpos: v4(t)?,
+        rad_cnt: t.arg::<u32>()?,
+        window_ofs: t.arg::<u32>()?,
+        scale0: v4(t)?,
+        bounce_cnt: t.arg::<i32>()?,
+        bounce_deg: [t.arg::<i32>()? as i16, t.arg::<i32>()? as i16, t.arg::<i32>()? as i16, t.arg::<i32>()? as i16],
+        bounce_ofs: t.arg::<u32>()?,
+        scale1: v4(t)?,
+        spring_cnt: t.arg::<u32>()?,
+        spring_dec: t.arg::<u32>()?,
+        spring_zoom: t.arg::<u32>()?,
+        lgt_flag: t.arg::<bool>()?,
         ..Etc::default()
     };
     for l in &mut e.lights {
-        l.rgb = t.u32();
-        l.intensity = t.u32();
-        l.far_start = t.u32();
-        l.far_end = t.u32();
-        l.far_end2 = t.u32();
+        l.rgb = t.arg::<u32>()?;
+        l.intensity = t.arg::<u32>()?;
+        l.far_start = t.arg::<u32>()?;
+        l.far_end = t.arg::<u32>()?;
+        l.far_end2 = t.arg::<u32>()?;
         l.matrix = geom::UNIT;
-        l.matrix[3] = [t.u32(), t.u32(), t.u32(), geom::ONE];
+        l.matrix[3] = [t.arg::<u32>()?, t.arg::<u32>()?, t.arg::<u32>()?, geom::ONE];
     }
-    if t.int() != 0 {
-        e.gim_rad = Some(Box::new(read_rad(t, 0)));
+    if t.arg::<bool>()? {
+        e.gim_rad = Some(Box::new(read_rad(t, 0)?));
     }
-    e
+    Ok(e)
 }
 
 fn etc_vec(e: &Etc) -> Vec<i64> {
@@ -734,29 +752,29 @@ fn obj_vec(o: &EntryObj) -> Vec<i64> {
     v
 }
 
-fn read_part(t: &mut Toks) -> McPart {
-    McPart {
-        status: t.i32(),
-        anm_flag: t.int() != 0,
-        mat: std::array::from_fn(|_| v4(t)),
-        speed: t.u32(),
-        rad_cnt: t.u32(),
-        mc_act_cnt: t.i16(),
-        eff_anm_pat: t.int() as u16,
-        cnt: t.i16(),
-        life: t.i16(),
-        transparency: t.u32(),
-        rnd: t.u32(),
+fn read_part(t: &mut Toks) -> Result<McPart, Error> {
+    Ok(McPart {
+        status: t.arg::<i32>()?,
+        anm_flag: t.arg::<bool>()?,
+        mat: t.arg()?,
+        speed: t.arg::<u32>()?,
+        rad_cnt: t.arg::<u32>()?,
+        mc_act_cnt: t.arg::<i16>()?,
+        eff_anm_pat: t.arg::<u16>()?,
+        cnt: t.arg::<i16>()?,
+        life: t.arg::<i16>()?,
+        transparency: t.arg::<u32>()?,
+        rnd: t.arg::<u32>()?,
         eff: entry::Eff {
-            pos: v4(t),
-            scale_x: t.u32(),
-            scale_y: t.u32(),
-            rotate: t.u32(),
-            color: t.u32(),
-            pat_num: t.int() as u16,
-            transparency: t.u32(),
+            pos: v4(t)?,
+            scale_x: t.arg::<u32>()?,
+            scale_y: t.arg::<u32>()?,
+            rotate: t.arg::<u32>()?,
+            color: t.arg::<u32>()?,
+            pat_num: t.arg::<u16>()?,
+            transparency: t.arg::<u32>()?,
         },
-    }
+    })
 }
 
 fn part_vec(p: &McPart) -> Vec<i64> {
@@ -790,8 +808,8 @@ fn parts_hash(mc: &MagicCircle) -> u64 {
 /// A character: `KIND BASE pos[4] posP[4] HP SP maxHP maxSP cond[16]
 /// speedValue conditionNum skillID skillStatus entRoot`, `BASE` the type
 /// (kind 0), the `enemyTbl` row (1), the gimmick (2, 3) id.
-fn read_char(t: &mut Toks, t_: &Tables, st: &SpawnTables, kind: i64) -> Char {
-    let b = t.i32();
+fn read_char(t: &mut Toks, t_: &Tables, st: &SpawnTables, kind: i64) -> Result<Char, Error> {
+    let b = t.arg::<i32>()?;
     let mut c = match kind {
         1 => {
             let mut c = Char::foe(t_.enemies[b as usize].param.clone());
@@ -801,21 +819,21 @@ fn read_char(t: &mut Toks, t_: &Tables, st: &SpawnTables, kind: i64) -> Char {
         2 | 3 => entry::gimmick_char(st, b),
         _ => Char::other(Base { ty: b, ..Base::default() }, Elm::default()),
     };
-    c.pos = v4(t);
-    c.pos_p = v4(t);
-    c.hp = t.i16();
-    c.sp = t.i16();
-    c.max_hp = t.i16();
-    c.max_sp = t.i16();
+    c.pos = v4(t)?;
+    c.pos_p = v4(t)?;
+    c.hp = t.arg::<i16>()?;
+    c.sp = t.arg::<i16>()?;
+    c.max_hp = t.arg::<i16>()?;
+    c.max_sp = t.arg::<i16>()?;
     for k in 0..16 {
-        c.cond[k] = t.i16();
+        c.cond[k] = t.arg::<i16>()?;
     }
-    c.cond.speed_value = t.u32();
-    c.condition_num = t.i32();
-    c.skill_id = t.i16();
-    c.skill_status = t.i16();
-    c.ent_root = t.u32();
-    c
+    c.cond.speed_value = t.arg::<u32>()?;
+    c.condition_num = t.arg::<i32>()?;
+    c.skill_id = t.arg::<i16>()?;
+    c.skill_status = t.arg::<i16>()?;
+    c.ent_root = t.arg::<u32>()?;
+    Ok(c)
 }
 
 fn char_vec(c: &Char) -> Vec<i64> {
@@ -835,20 +853,20 @@ fn char_vec(c: &Char) -> Vec<i64> {
 
 /// An enemy: the enemy AI's `read_enemy` fields, then `plDist plDirc alpha
 /// grotDeg grotSpd transparency setTransparency destFunc hit[10] anmTbl`.
-fn read_enemy_full(t: &mut Toks, ch: &mut Char) -> Enemy {
-    let (mut e, on) = read_enemy(t);
+fn read_enemy_full(t: &mut Toks, ch: &mut Char) -> Result<Enemy, Error> {
+    let (mut e, on) = read_enemy(t)?;
     on.put(ch);
-    e.pl_dist = t.u32();
-    e.pl_dirc = t.u32();
-    e.alpha = t.i32();
-    e.grot_deg = t.i16();
-    e.grot_spd = t.i16();
-    e.transparency = t.u32();
-    e.set_transparency = t.u32();
-    e.dest_func = t.u32();
-    e.hit = read_hit(t);
-    e.anm_tbl = t.u32();
-    e
+    e.pl_dist = t.arg::<u32>()?;
+    e.pl_dirc = t.arg::<u32>()?;
+    e.alpha = t.arg::<i32>()?;
+    e.grot_deg = t.arg::<i16>()?;
+    e.grot_spd = t.arg::<i16>()?;
+    e.transparency = t.arg::<u32>()?;
+    e.set_transparency = t.arg::<u32>()?;
+    e.dest_func = t.arg::<u32>()?;
+    e.hit = read_hit(t)?;
+    e.anm_tbl = t.arg::<u32>()?;
+    Ok(e)
 }
 
 fn gold_vec(g: &Gold) -> Vec<i64> {
@@ -882,109 +900,114 @@ fn enemy_extra_vec(e: &Enemy) -> Vec<i64> {
 
 /// `GAME K CTRL REG RNG SAVE SCRIPTS NOBJ OBJ... LISTS PATNUM`; see the
 /// harness's `ser_scene`.
-fn read_scene(t_: &Tables, st: &SpawnTables, t: &mut Toks) -> Setup {
+fn read_scene(t_: &Tables, st: &SpawnTables, t: &mut Toks) -> Result<Setup, Error> {
     let game = Game {
-        area: t.i32(),
-        town: t.i32(),
-        field: t.i32(),
-        dungeon: t.i32(),
-        floor: t.i32(),
-        block: t.i32(),
-        server: t.i32(),
-        field_type: t.i32(),
-        area_code: t.i32(),
-        player: idx(t.int()),
-        area_level: t.i32(),
+        area: t.arg::<i32>()?,
+        town: t.arg::<i32>()?,
+        field: t.arg::<i32>()?,
+        dungeon: t.arg::<i32>()?,
+        floor: t.arg::<i32>()?,
+        block: t.arg::<i32>()?,
+        server: t.arg::<i32>()?,
+        field_type: t.arg::<i32>()?,
+        area_code: t.arg::<i32>()?,
+        player: idx(t.arg::<i64>()?),
+        area_level: t.arg::<i32>()?,
     };
-    let mut world = ScriptWorld { k: [t.u32(), t.u32()], ..ScriptWorld::default() };
-    let mut ctrl =
-        EntryCtrl { area: t.i32(), area_num: t.i32(), floor: t.i32(), block: t.i32(), ..EntryCtrl::default() };
+    let mut world = ScriptWorld { k: [t.arg::<u32>()?, t.arg::<u32>()?], ..ScriptWorld::default() };
+    let mut ctrl = EntryCtrl {
+        area: t.arg::<i32>()?,
+        area_num: t.arg::<i32>()?,
+        floor: t.arg::<i32>()?,
+        block: t.arg::<i32>()?,
+        ..EntryCtrl::default()
+    };
     for l in ctrl.lists.iter_mut() {
-        *l = read_list(t);
+        *l = read_list(t)?;
     }
     let mut reg = Register::default();
     for c in reg.cells.iter_mut() {
-        *c = t.i32();
+        *c = t.arg::<i32>()?;
     }
-    reg.enemy_num = t.i32();
-    reg.drain_num = t.i32();
-    reg.range = t.i32();
-    for _ in 0..t.int() {
-        let i = t.int() as usize;
+    reg.enemy_num = t.arg::<i32>()?;
+    reg.drain_num = t.arg::<i32>()?;
+    reg.range = t.arg::<i32>()?;
+    for _ in 0..t.arg::<i64>()? {
+        let i = t.arg::<usize>()?;
         reg.exist[i] = 1;
     }
-    let mut cc = Genrand::seeded(t.u32());
-    cc.mti = t.i32();
-    let rnds = t.int() as u16;
+    let mut cc = Genrand::seeded(t.arg::<u32>()?);
+    cc.mti = t.arg::<i32>()?;
+    let rnds = t.arg::<u16>()?;
     let mut save = SaveData::new();
     let field = game.field;
     for k in 0..6 {
         let at = entry::SAVE_EVENT_ENTRY + 24 * field.clamp(0, 160) as usize + 4 * k;
-        save.set_i32(at, t.i32());
+        save.set_i32(at, t.arg::<i32>()?);
     }
     for k in 0..100 {
-        save.set_i32(entry::SAVE_FOUNTAIN + 4 * k, t.i32());
+        save.set_i32(entry::SAVE_FOUNTAIN + 4 * k, t.arg::<i32>()?);
     }
     for at in [entry::SAVE_CIRCLES, entry::SAVE_FIELDS_CLEARED, entry::SAVE_DUNGEONS_CLEARED] {
-        save.set_i16(at, t.i16());
+        save.set_i16(at, t.arg::<i16>()?);
     }
-    world.land = (0..t.int()).map(|_| t.u32()).collect();
-    world.attr = (0..t.int()).map(|_| t.u32()).collect();
-    world.camdeg = (0..t.int()).map(|_| t.int() != 0).collect();
-    world.camtr = (0..t.int()).map(|_| t.u32()).collect();
-    world.fwd = (0..t.int()).map(|_| t.i16()).collect();
+    world.land = (0..t.arg::<i64>()?).map(|_| t.arg::<u32>()).collect::<Result<_, Error>>()?;
+    world.attr = (0..t.arg::<i64>()?).map(|_| t.arg::<u32>()).collect::<Result<_, Error>>()?;
+    world.camdeg = (0..t.arg::<i64>()?).map(|_| t.arg::<bool>()).collect::<Result<_, Error>>()?;
+    world.camtr = (0..t.arg::<i64>()?).map(|_| t.arg::<u32>()).collect::<Result<_, Error>>()?;
+    world.fwd = (0..t.arg::<i64>()?).map(|_| t.arg::<i16>()).collect::<Result<_, Error>>()?;
     let seam = ScriptSeam {
-        enemy_main: (0..t.int()).map(|_| t.int() != 0).collect(),
-        gimmick_main: (0..t.int()).map(|_| t.int() != 0).collect(),
+        enemy_main: (0..t.arg::<i64>()?).map(|_| t.arg::<bool>()).collect::<Result<_, Error>>()?,
+        gimmick_main: (0..t.arg::<i64>()?).map(|_| t.arg::<bool>()).collect::<Result<_, Error>>()?,
         ..ScriptSeam::default()
     };
-    let n = t.int() as usize;
+    let n = t.arg::<usize>()?;
     let mut scene = Scene::default();
     let mut foes = vec![None; n];
     ctrl.links = vec![Link::default(); n];
     ctrl.objs = vec![Obj::None; n];
     for (i, foe) in foes.iter_mut().enumerate() {
-        let kind = t.int();
-        ctrl.links[i] = Link { pre: idx(t.int()), next: idx(t.int()) };
-        let ch = if kind == 5 { crate::read_char(t) } else { read_char(t, t_, st, kind) };
+        let kind = t.arg::<i64>()?;
+        ctrl.links[i] = Link { pre: idx(t.arg::<i64>()?), next: idx(t.arg::<i64>()?) };
+        let ch = if kind == 5 { crate::read_char(t)? } else { read_char(t, t_, st, kind)? };
         scene.chars.push(ch);
         match kind {
             1 => {
-                *foe = Some(read_enemy_full(t, &mut scene.chars[i]));
+                *foe = Some(read_enemy_full(t, &mut scene.chars[i])?);
                 ctrl.objs[i] = Obj::Enemy;
             }
             2 => {
-                let obj = read_obj_common(t);
-                let part_flag = t.int() != 0;
-                let part_top = t.i32();
-                let parts = (0..entry::PARTS).map(|_| read_part(t)).collect();
+                let obj = read_obj_common(t)?;
+                let part_flag = t.arg::<bool>()?;
+                let part_top = t.arg::<i32>()?;
+                let parts = (0..entry::PARTS).map(|_| read_part(t)).collect::<Result<_, Error>>()?;
                 ctrl.objs[i] = Obj::Circle(Box::new(MagicCircle { obj, part_flag, part_top, parts }));
                 world.clips.insert((i, 0));
             }
             3 => {
-                let mut o = read_obj_common(t);
-                o.class = read_class(t, i);
+                let mut o = read_obj_common(t)?;
+                o.class = read_class(t, i)?;
                 if !matches!(o.class, Class::None) {
                     world.clips.insert((i, 0));
                 }
                 // affectType, affectPerson, the +0xe0 affect bit's copy
                 let c = scene.chars.last_mut().expect("the character");
-                c.affect.ty = t.i16();
-                c.affect.person = idx(t.int());
+                c.affect.ty = t.arg::<i16>()?;
+                c.affect.person = idx(t.arg::<i64>()?);
                 ctrl.objs[i] = Obj::Gimmick(Box::new(o));
             }
             _ => {}
         }
     }
     for l in [&mut scene.pc_list, &mut scene.ene_list, &mut scene.obj_list] {
-        *l = (0..t.int()).map(|_| t.int() as usize).collect();
+        *l = (0..t.arg::<i64>()?).map(|_| t.arg::<usize>()).collect::<Result<_, Error>>()?;
     }
-    let pat_num = t.int() as u16;
-    if t.int() != 0 {
-        let (manual, m) = read_hand(t);
+    let pat_num = t.arg::<u16>()?;
+    if t.arg::<bool>()? {
+        let Hand { manual, m } = Hand::read(t)?;
         (world.manual, world.hand) = (manual, Some(m));
     }
-    Setup { game, world, seam, ctrl, reg, cc, rnds, save, scene, foes, pat_num, motion: false }
+    Ok(Setup { game, world, seam, ctrl, reg, cc, rnds, save, scene, foes, pat_num, motion: false })
 }
 
 /// A character as the enemy motion harness reads it: its state, positions,
@@ -1320,54 +1343,220 @@ impl EntryGimmickSeam for GimSeam<'_> {
     }
 }
 
-fn spawn_request(t_: &Tables, st: &SpawnTables, t: &mut Toks) -> String {
-    let mut s = read_scene(t_, st, t);
-    let op = t.word().to_string();
+/// A `spawn` operation, after the scene.
+#[derive(Command)]
+enum Op {
+    Routine(usize),
+    Check(Ent),
+    Entry(Ent),
+    Entryn(Ent, i32),
+    Mc(Ent),
+    Circleobj(usize),
+    Enemyobj(usize),
+    Init(usize),
+    /// What (0 an enemy, 1 a magic circle, else a gimmick), which.
+    Delete(i64, usize),
+    Active(i32, i32),
+    Cmain(usize),
+    Race(i32, Ent),
+    /// Kite's path, one frame a point.
+    Frame(Counted<[u32; 2]>),
+    Fenemies(Rec<Enemies>),
+    Worldmc(Rec<WorldMc>),
+    Fieldgims(Rec<FieldGims>),
+    Dungeonmc(Rec<DungeonMc>),
+    Eventmc(Rec<Marks>, [[i16; 4]; 16]),
+    Evenemy(Rec<Marks>, [i16; 4]),
+    Entrygim {
+        flag: i32,
+        entry_flag: [i32; 4],
+        event_area_flag: i32,
+    },
+    Itembox(Rec<DungeonGims>, u32),
+    Idol(Rec<DungeonGims>, u32),
+    Gframe {
+        env: Rec<Env>,
+        rand: u64,
+        path: Counted<[u32; 2]>,
+    },
+    Gframeh {
+        env: Rec<Env>,
+        rand: u64,
+        path: Counted<([u32; 2], Rec<Hand>)>,
+    },
+    Leave(bool),
+    Restore(Rec<Lists>),
+}
+
+/// `worldmc CHECK[1600] MAP[6400] CHECK3[1600] SEED OFS EVENTAREA START`.
+struct WorldMc {
+    field: TestField,
+    seed: u32,
+    ofs: i32,
+    event_area: i32,
+    start: V4,
+}
+
+impl Record for WorldMc {
+    fn read(t: &mut Toks) -> Result<WorldMc, Error> {
+        let check = (0..1600).map(|_| t.arg::<i8>()).collect::<Result<_, Error>>()?;
+        let map = (0..6400).map(|_| t.arg::<u32>()).collect::<Result<_, Error>>()?;
+        let check3 = (0..1600).map(|_| t.arg::<u8>()).collect::<Result<_, Error>>()?;
+        let field = TestField::new(check, map, check3);
+        Ok(WorldMc { field, seed: t.arg()?, ofs: t.arg()?, event_area: t.arg()?, start: v4(t)? })
+    }
+}
+
+/// `fieldgims SEED WATER EVENTAREA FIELDTYPE IN[2] FOBJ2 FOBJ`, each object
+/// list `N (WP ANM NFOOD FOOD... NSYMB SYMB...)...`.
+struct FieldGims {
+    seed: u32,
+    g: entry::FieldGims,
+}
+
+impl Record for FieldGims {
+    fn read(t: &mut Toks) -> Result<FieldGims, Error> {
+        let seed = t.arg()?;
+        let mut g =
+            entry::FieldGims { water: t.arg()?, event_area: t.arg()?, field_type: t.arg()?, ..Default::default() };
+        g.in_point = [v4(t)?, v4(t)?];
+        let objs = |t: &mut Toks| -> Result<Vec<entry::FieldObj>, Error> {
+            (0..t.arg::<i64>()?)
+                .map(|_| {
+                    let wp = v4(t)?;
+                    let anm = t.arg::<bool>()?;
+                    let food = (0..t.arg::<i64>()?).map(|_| v4(t)).collect::<Result<_, Error>>()?;
+                    let symb = (0..t.arg::<i64>()?).map(|_| v4(t)).collect::<Result<_, Error>>()?;
+                    Ok(entry::FieldObj { wp, anm, food, symb })
+                })
+                .collect()
+        };
+        g.fobj2 = objs(t)?;
+        g.fobj = objs(t)?;
+        Ok(FieldGims { seed, g })
+    }
+}
+
+/// `dungeonmc DTYPE STORY COUNTER NSLOT (pos[4] floor room kind)... NEDIT
+/// (floor room x y type)...` (-1: no edit data).
+struct DungeonMc(DungeonGims);
+
+impl Record for DungeonMc {
+    fn read(t: &mut Toks) -> Result<DungeonMc, Error> {
+        let mut d = DungeonGims { dtype: t.arg()?, story: t.arg()?, counter: t.arg()?, ..DungeonGims::default() };
+        d.slots = (0..t.arg::<i64>()?)
+            .map(|_| {
+                Ok(GimSlot { pos: v4(t)?, floor: t.arg()?, block: t.arg()?, kind: t.arg()?, ..GimSlot::default() })
+            })
+            .collect::<Result<_, Error>>()?;
+        let ne = t.arg::<i64>()?;
+        if ne >= 0 {
+            d.edit = Some(
+                (0..ne)
+                    .map(|_| {
+                        Ok(EditGim {
+                            floor: t.arg()?,
+                            block: t.arg()?,
+                            x: t.arg()?,
+                            y: t.arg()?,
+                            ty: t.arg()?,
+                            ..EditGim::default()
+                        })
+                    })
+                    .collect::<Result<_, Error>>()?,
+            );
+        }
+        Ok(DungeonMc(d))
+    }
+}
+
+/// An event's markers: Kite's position, then the 16 `EvPos`.
+struct Marks {
+    kite: V4,
+    positions: Vec<EvPos>,
+}
+
+impl Record for Marks {
+    fn read(t: &mut Toks) -> Result<Marks, Error> {
+        let kite = v4(t)?;
+        let positions = (0..16)
+            .map(|_| Ok(EvPos { floor: t.arg()?, block: t.arg()?, num: t.arg()?, dirc: t.arg()?, pos: v4(t)? }))
+            .collect::<Result<_, Error>>()?;
+        Ok(Marks { kite, positions })
+    }
+}
+
+impl Marks {
+    fn markers<'a>(&'a self, game: &Game) -> piney_battle::marker::Markers<'a> {
+        piney_battle::marker::Markers {
+            area: game.area,
+            positions: &self.positions,
+            kite: self.kite,
+            town: &|_| None,
+            stand_from_99: false,
+        }
+    }
+}
+
+/// The entry lists `restore` puts back.
+struct Lists(Vec<List>);
+
+impl Record for Lists {
+    fn read(t: &mut Toks) -> Result<Lists, Error> {
+        (0..entry::LISTS).map(|_| read_list(t)).collect::<Result<_, Error>>().map(Lists)
+    }
+}
+
+fn spawn_request(t_: &Tables, st: &SpawnTables, line: &str) -> Result<String, Error> {
+    let mut w = Words::new(line);
+    let mut s = read_scene(t_, st, &mut Toks(&mut w))?;
+    let op = Toks(&mut w).arg::<Op>()?;
+    w.finish()?;
     let mut out = Vec::new();
     let mut extra = String::new();
-    match op.as_str() {
-        "routine" => {
-            let w = t.int() as usize;
+    let entered = |r: i64, ep: &EntryParam| format!(",\"ret\":{},\"ep\":{}", r, list(ent_vec(ep)));
+    let item_box = matches!(op, Op::Itembox(..));
+    match op {
+        Op::Routine(w) => {
             run(t_, st, &mut s, &mut out, |c, cx, _| c.run_routine(cx, w));
         }
-        "check" | "entry" | "entryn" | "mc" => {
-            let mut ep = read_ent(t);
-            let n = if op == "entryn" { t.i32() } else { 0 };
-            let r: i64 = run(t_, st, &mut s, &mut out, |c, cx, seam| match op.as_str() {
-                "check" => i64::from(c.entry_object_check(cx, &mut ep)),
-                "entry" => ix(c.entry_object(cx, seam, &mut ep)),
-                "entryn" => ix(c.entry_object_n(cx, seam, &mut ep, n)),
-                _ => c.entry_magic_circle(cx, &mut ep) as i64,
-            });
-            extra = format!(",\"ret\":{},\"ep\":{}", r, list(ent_vec(&ep)));
+        Op::Check(Ent(mut ep)) => {
+            let r = run(t_, st, &mut s, &mut out, |c, cx, _| i64::from(c.entry_object_check(cx, &mut ep)));
+            extra = entered(r, &ep);
         }
-        "circleobj" => {
-            let w = t.int() as usize;
+        Op::Entry(Ent(mut ep)) => {
+            let r = run(t_, st, &mut s, &mut out, |c, cx, seam| ix(c.entry_object(cx, seam, &mut ep)));
+            extra = entered(r, &ep);
+        }
+        Op::Entryn(Ent(mut ep), n) => {
+            let r = run(t_, st, &mut s, &mut out, |c, cx, seam| ix(c.entry_object_n(cx, seam, &mut ep, n)));
+            extra = entered(r, &ep);
+        }
+        Op::Mc(Ent(mut ep)) => {
+            let r = run(t_, st, &mut s, &mut out, |c, cx, _| c.entry_magic_circle(cx, &mut ep) as i64);
+            extra = entered(r, &ep);
+        }
+        Op::Circleobj(w) => {
             let (ent, d) = {
                 let o = s.ctrl.entry_obj(w).expect("a circle");
                 (o.ent, o.pl_dirc)
             };
             run(t_, st, &mut s, &mut out, |c, cx, seam| c.entry_circle_object(cx, seam, &ent, d));
         }
-        "enemyobj" => {
-            let w = t.int() as usize;
+        Op::Enemyobj(w) => {
             run(t_, st, &mut s, &mut out, |c, cx, seam| c.entry_enemy_object(cx, seam, w));
         }
-        "init" => {
-            let w = t.int() as usize;
+        Op::Init(w) => {
             run(t_, st, &mut s, &mut out, |c, cx, _| c.init_object(cx, w));
         }
-        "delete" => {
-            let k = t.int();
-            let w = t.int() as usize;
+        Op::Delete(k, w) => {
             run(t_, st, &mut s, &mut out, |c, cx, _| match k {
                 0 => c.delete_enemy(cx, w),
                 1 => c.delete_magic_circle(cx, w),
                 _ => c.delete_gimmick(cx, w),
             });
         }
-        "active" => {
-            let (f, b) = (t.i32(), t.i32());
+        Op::Active(f, b) => {
             let r = run(t_, st, &mut s, &mut out, |c, cx, _| {
                 [
                     c.check_active_enemy(cx),
@@ -1377,14 +1566,11 @@ fn spawn_request(t_: &Tables, st: &SpawnTables, t: &mut Toks) -> String {
             });
             extra = format!(",\"ret\":{}", list(r));
         }
-        "cmain" => {
-            let w = t.int() as usize;
+        Op::Cmain(w) => {
             let r = run(t_, st, &mut s, &mut out, |c, cx, seam| c.circle_main(cx, seam, w));
             extra = format!(",\"ret\":{}", u8::from(r));
         }
-        "race" => {
-            let race = t.i32();
-            let ep = read_ent(t);
+        Op::Race(race, Ent(ep)) => {
             let who = s.scene.chars.len();
             let made = run(t_, st, &mut s, &mut out, |_, cx, _| races::construct(cx, race, &ep, who));
             let (ch, e) = made.expect("a ported race");
@@ -1397,9 +1583,7 @@ fn spawn_request(t_: &Tables, st: &SpawnTables, t: &mut Toks) -> String {
             s.ctrl.objs.push(Obj::Enemy);
             s.ctrl.links.push(Link::default());
         }
-        "frame" => {
-            let n = t.int();
-            let path: Vec<[u32; 2]> = (0..n).map(|_| [t.u32(), t.u32()]).collect();
+        Op::Frame(Counted(path)) => {
             let mut frames = Vec::new();
             for p in path {
                 s.world.k = p;
@@ -1411,125 +1595,50 @@ fn spawn_request(t_: &Tables, st: &SpawnTables, t: &mut Toks) -> String {
                 s.seam.calls.borrow_mut().clear();
                 out.clear();
             }
-            return format!("{{\"frames\":[{}],\"last\":{}}}", frames.join(","), scene_json(&s, &out, true));
+            return Ok(format!("{{\"frames\":[{}],\"last\":{}}}", frames.join(","), scene_json(&s, &out, true)));
         }
-        "fenemies" => return enemies_request(t_, st, &mut s, t),
-        "worldmc" => {
-            let check: Vec<i8> = (0..1600).map(|_| t.int() as i8).collect();
-            let map: Vec<u32> = (0..6400).map(|_| t.u32()).collect();
-            let check3: Vec<u8> = (0..1600).map(|_| t.int() as u8).collect();
-            let field = TestField::new(check, map, check3);
-            let mut rng = piney_data::dungeon::Rng { seed: t.u32(), count: 0 };
-            let ofs = t.i32();
-            let event_area = t.i32();
-            let start = v4(t);
+        Op::Fenemies(Rec(e)) => return Ok(enemies_request(t_, st, &mut s, e)),
+        Op::Worldmc(Rec(WorldMc { field, seed, ofs, event_area, start })) => {
+            let mut rng = piney_data::dungeon::Rng { seed, count: 0 };
             run(t_, st, &mut s, &mut out, |c, cx, seam| {
                 entry::world_set_magic_circle(c, cx, seam, &field, &mut rng, ofs, event_area, start)
             });
             extra = format!(",\"seed\":{}", rng.seed);
         }
-        "fieldgims" => {
-            let mut rng = piney_data::dungeon::Rng { seed: t.u32(), count: 0 };
-            let mut g =
-                entry::FieldGims { water: t.i32(), event_area: t.i32(), field_type: t.i32(), ..Default::default() };
-            g.in_point = [v4(t), v4(t)];
-            let objs = |t: &mut Toks| -> Vec<entry::FieldObj> {
-                (0..t.int())
-                    .map(|_| {
-                        let wp = v4(t);
-                        let anm = t.int() != 0;
-                        let food = (0..t.int()).map(|_| v4(t)).collect();
-                        let symb = (0..t.int()).map(|_| v4(t)).collect();
-                        entry::FieldObj { wp, anm, food, symb }
-                    })
-                    .collect()
-            };
-            g.fobj2 = objs(t);
-            g.fobj = objs(t);
+        Op::Fieldgims(Rec(FieldGims { seed, g })) => {
+            let mut rng = piney_data::dungeon::Rng { seed, count: 0 };
             run(t_, st, &mut s, &mut out, |c, cx, seam| {
                 entry::world_set_food(c, cx, seam, &g, &mut rng);
                 entry::world_set_special_obj(c, cx, seam, &g, &mut rng);
             });
             extra = format!(",\"seed\":{}", rng.seed);
         }
-        "dungeonmc" => {
-            let mut d = DungeonGims { dtype: t.i32(), story: t.int() != 0, counter: t.i32(), ..DungeonGims::default() };
-            d.slots = (0..t.int())
-                .map(|_| GimSlot {
-                    pos: v4(t),
-                    floor: t.int() as i8,
-                    block: t.int() as i8,
-                    kind: t.int() as i8,
-                    ..GimSlot::default()
-                })
-                .collect();
-            let ne = t.int();
-            if ne >= 0 {
-                d.edit = Some(
-                    (0..ne)
-                        .map(|_| EditGim {
-                            floor: t.i32(),
-                            block: t.i32(),
-                            x: t.i32(),
-                            y: t.i32(),
-                            ty: t.i32(),
-                            ..EditGim::default()
-                        })
-                        .collect(),
-                );
-            }
+        Op::Dungeonmc(Rec(DungeonMc(mut d))) => {
             // SetItemBox's entry as it left it, before the slots are used.
             let w = piney_battle::gimmick::item_box_w(&d);
             run(t_, st, &mut s, &mut out, |c, cx, seam| entry::dungeon_set_magic_circle(c, cx, seam, &mut d, w));
             extra = format!(",\"counter\":{},\"kinds\":{}", d.counter, list(d.slots.iter().map(|x| i64::from(x.kind))));
         }
-        "eventmc" => {
-            let kite = v4(t);
-            let positions: Vec<EvPos> = (0..16)
-                .map(|_| EvPos { floor: t.i16(), block: t.i16(), num: t.i32(), dirc: t.u32(), pos: v4(t) })
-                .collect();
-            let mcs: Vec<[i16; 4]> = (0..16).map(|_| std::array::from_fn(|_| t.i16())).collect();
+        Op::Eventmc(Rec(marks), mcs) => {
             let game = s.game;
-            let markers = piney_battle::marker::Markers {
-                area: game.area,
-                positions: &positions,
-                kite,
-                town: &|_| None,
-                stand_from_99: false,
-            };
-            let mut eps = Vec::new();
+            let markers = marks.markers(&game);
             run(t_, st, &mut s, &mut out, |c, cx, seam| {
                 for e in mcs.iter().filter(|e| e[0] != -1) {
                     if let Some(mut ep) = entry::event_magic_circle(*e, &markers, &game) {
-                        eps.push(list(ent_vec(&ep)));
                         c.entry_object(cx, seam, &mut ep);
                     }
                 }
             });
-            let _ = eps;
         }
-        "evenemy" => {
-            let kite = v4(t);
-            let positions: Vec<EvPos> = (0..16)
-                .map(|_| EvPos { floor: t.i16(), block: t.i16(), num: t.i32(), dirc: t.u32(), pos: v4(t) })
-                .collect();
-            let e: [i16; 4] = std::array::from_fn(|_| t.i16());
+        Op::Evenemy(Rec(marks), e) => {
             let game = s.game;
-            let markers = piney_battle::marker::Markers {
-                area: game.area,
-                positions: &positions,
-                kite,
-                town: &|_| None,
-                stand_from_99: false,
-            };
-            let (mut ep, n) = entry::event_enemy(e, &markers, &game);
+            let (mut ep, n) = entry::event_enemy(e, &marks.markers(&game), &game);
             run(t_, st, &mut s, &mut out, |c, cx, seam| {
                 c.entry_object_n(cx, seam, &mut ep, n);
             });
         }
-        "entrygim" => {
-            let mut wm =
-                WorldMan { flag: t.i32(), entry_flag: std::array::from_fn(|_| t.i32()), event_area_flag: t.i32() };
+        Op::Entrygim { flag, entry_flag, event_area_flag } => {
+            let mut wm = WorldMan { flag, entry_flag, event_area_flag };
             let calls = RefCell::new(Vec::new());
             run(t_, st, &mut s, &mut out, |c, cx, _| {
                 let mut g = GimSeam { calls: &calls };
@@ -1538,12 +1647,10 @@ fn spawn_request(t_: &Tables, st: &SpawnTables, t: &mut Toks) -> String {
             s.seam.calls.borrow_mut().extend(calls.into_inner());
             extra = format!(",\"wm\":{}", list(wm.entry_flag));
         }
-        "itembox" | "idol" => {
-            let mut d = read_gims(t);
-            let seed = t.u32();
+        Op::Itembox(Rec(mut d), seed) | Op::Idol(Rec(mut d), seed) => {
             let mut rng = piney_data::dungeon::Rng { seed, count: 0 };
             run(t_, st, &mut s, &mut out, |c, cx, seam| {
-                if op == "itembox" {
+                if item_box {
                     gimmick::set_item_box(c, cx, seam, &mut d, &mut |n| rng.below(n));
                 } else {
                     gimmick::set_idol(c, cx, seam, &mut d);
@@ -1556,21 +1663,25 @@ fn spawn_request(t_: &Tables, st: &SpawnTables, t: &mut Toks) -> String {
                 rng.seed
             );
         }
-        "gframe" => return gframe_request(t_, st, &mut s, t, false),
-        "gframeh" => return gframe_request(t_, st, &mut s, t, true),
-        "leave" => {
-            let keep = t.int() != 0;
+        Op::Gframe { env: Rec(env), rand, path: Counted(path) } => {
+            let path = path.into_iter().map(|p| (p, None)).collect();
+            return Ok(gframe_request(t_, st, &mut s, &env, Rand(rand), path));
+        }
+        Op::Gframeh { env: Rec(env), rand, path: Counted(path) } => {
+            let path = path.into_iter().map(|(p, Rec(h))| (p, Some(h))).collect();
+            return Ok(gframe_request(t_, st, &mut s, &env, Rand(rand), path));
+        }
+        Op::Leave(keep) => {
             let saved = run(t_, st, &mut s, &mut out, |c, cx, _| c.leave(cx, keep));
             extra = format!(",\"saved\":{}", list(saved.iter().flat_map(list_vec)));
         }
-        "restore" => {
-            let saved: [List; entry::LISTS] = std::array::from_fn(|_| read_list(t));
+        Op::Restore(Rec(Lists(saved))) => {
+            let saved: [List; entry::LISTS] = saved.try_into().unwrap_or_else(|_| unreachable!("every list read"));
             run(t_, st, &mut s, &mut out, |c, cx, _| c.restore_entry(cx, saved));
         }
-        _ => panic!("unknown spawn op {op}"),
     }
     let j = scene_json(&s, &out, true);
-    format!("{}{}}}", &j[..j.len() - 1], extra)
+    Ok(format!("{}{}}}", &j[..j.len() - 1], extra))
 }
 
 /// The player's frame the enemies' rules read: an offset on the ground.
@@ -1638,42 +1749,78 @@ fn kill_json(save: &SaveData) -> String {
 /// `ccThEntryCtrl`'s frames with the enemies' `main` run by
 /// [`EnemySeam`]; the scene after each (the entries' as frame 0), with
 /// newlib's `rand()` and the enemy book.
-fn enemies_request(t_: &Tables, st: &SpawnTables, s: &mut Setup, t: &mut Toks) -> String {
+struct Enemies {
+    env: Env,
+    running: i32,
+    menu: bool,
+    party: Party,
+    puppet_show: bool,
+    ride: bool,
+    player: Option<usize>,
+    book_area: [i32; 3],
+    rand: u64,
+    entries: Vec<EntryParam>,
+    steps: Vec<Step>,
+    collide: Vec<(i32, V4, u32)>,
+    line: Vec<u32>,
+    shake: Vec<bool>,
+    anim: Vec<(i16, u32, Vec<Note>)>,
+}
+
+impl Record for Enemies {
+    fn read(t: &mut Toks) -> Result<Enemies, Error> {
+        let env = read_env(t)?;
+        let running = t.arg()?;
+        let menu = t.arg()?;
+        let party = Party { ids: t.arg()?, ..Party::default() };
+        let (puppet_show, ride, player) = (t.arg()?, t.arg()?, idx(t.arg()?));
+        let (book_area, rand) = (t.arg()?, t.arg()?);
+        let entries = (0..t.arg::<i64>()?).map(|_| read_ent(t)).collect::<Result<_, Error>>()?;
+        let steps = (0..t.arg::<i64>()?)
+            .map(|_| {
+                let k = t.arg()?;
+                let moves = t.arg::<Counted<(usize, V4, V4, i16)>>()?.0;
+                let events = t.arg::<Counted<(usize, i64, i32, i32)>>()?.0;
+                Ok(Step { k, moves, events })
+            })
+            .collect::<Result<_, Error>>()?;
+        let collide = t.arg::<Counted<(i32, V4, u32)>>()?.0;
+        let line = t.arg::<Counted<u32>>()?.0;
+        let shake = t.arg::<Counted<bool>>()?.0;
+        let anim = (0..t.arg::<i64>()?)
+            .map(|_| {
+                let (r, next) = (t.arg()?, t.arg()?);
+                let notes = t.arg::<Counted<(u32, u32)>>()?.0;
+                Ok((r, next, notes.into_iter().map(|(event, param)| Note { event, param }).collect()))
+            })
+            .collect::<Result<_, Error>>()?;
+        Ok(Enemies {
+            env,
+            running,
+            menu,
+            party,
+            puppet_show,
+            ride,
+            player,
+            book_area,
+            rand,
+            entries,
+            steps,
+            collide,
+            line,
+            shake,
+            anim,
+        })
+    }
+}
+
+fn enemies_request(t_: &Tables, st: &SpawnTables, s: &mut Setup, e: Enemies) -> String {
     s.motion = true;
     s.world.motion = true;
     let data = motion_data(t_);
-    let env = read_env(t);
-    let running = t.i32();
-    let menu = t.int() != 0;
-    let mut party = Party::default();
-    for id in &mut party.ids {
-        *id = t.i32();
-    }
-    let puppet_show = t.int() != 0;
-    let ride = t.int() != 0;
-    let player = idx(t.int());
-    let book_area: [i32; 3] = std::array::from_fn(|_| t.i32());
-    let mut rand = Rand(t.int() as u64);
-    let entries: Vec<EntryParam> = (0..t.int()).map(|_| read_ent(t)).collect();
-    let steps: Vec<Step> = (0..t.int())
-        .map(|_| {
-            let k = [t.u32(), t.u32()];
-            let moves = (0..t.int()).map(|_| (t.int() as usize, v4(t), v4(t), t.i16())).collect();
-            let events = (0..t.int()).map(|_| (t.int() as usize, t.int(), t.i32(), t.i32())).collect();
-            Step { k, moves, events }
-        })
-        .collect();
-    s.world.collide = (0..t.int()).map(|_| (t.i32(), v4(t), t.u32())).collect();
-    s.world.line = (0..t.int()).map(|_| t.u32()).collect();
-    s.world.shake = (0..t.int()).map(|_| t.int() != 0).collect();
-    s.world.anim = (0..t.int())
-        .map(|_| {
-            let r = t.i16();
-            let next = t.u32();
-            let notes = (0..t.int()).map(|_| Note { event: t.u32(), param: t.u32() }).collect();
-            (r, next, notes)
-        })
-        .collect();
+    let Enemies { env, running, menu, party, puppet_show, ride, player, book_area, rand, entries, steps, .. } = e;
+    let mut rand = Rand(rand);
+    (s.world.collide, s.world.line, s.world.shake, s.world.anim) = (e.collide, e.line, e.shake, e.anim);
     let check = move |_: usize| running;
     let actx = AffectCtx { party: &party, menu, skill_check: &check, boss: None, volume: crate::probe_volume() };
     let reg = s.reg.clone();
@@ -1748,44 +1895,69 @@ fn enemies_request(t_: &Tables, st: &SpawnTables, s: &mut Setup, t: &mut Toks) -
 /// ccAnalyzeEnemyList (its result collected), `4 AREA SERVER FIELD FLOOR
 /// DTYPE LEVEL OFS EVENEMY ATTR (TYPE CODE)x16 (TYPE CODE)x16`
 /// ccRegisterEventMng(0) with the event's entry[] and entryMc[].
-fn register_request(t_: &Tables, st: &SpawnTables, t: &mut Toks) -> String {
-    let mut r = Register::default();
-    let mut an = Vec::new();
-    for _ in 0..t.int() {
-        match t.int() {
-            0 => r.init(),
-            1 => {
-                let (a, b, c) = (t.i32(), t.i32(), t.i32());
-                r.register_list(t_, st, a, b, c);
-            }
-            2 => r.register_one(t_, t.i32()),
+/// `ccRegisterEventMng(0)`'s difficulty inputs and the event's entry[]
+/// and entryMc[] (type, code).
+pub(crate) struct RegEvent {
+    d: entry::DifficultyIn,
+    entries: [[i16; 4]; 16],
+    entries_mc: [[i16; 4]; 16],
+}
+
+pub(crate) enum RegOp {
+    Init,
+    List(i32, i32, i32),
+    One(i32),
+    Event(Box<RegEvent>),
+    Analyze(i32, i32, i32),
+}
+
+impl Arg for RegOp {
+    fn take(w: &mut Words<'_>, _: Radix) -> Result<RegOp, Error> {
+        let t = &mut Toks(w);
+        Ok(match t.arg::<i64>()? {
+            0 => RegOp::Init,
+            1 => RegOp::List(t.arg()?, t.arg()?, t.arg()?),
+            2 => RegOp::One(t.arg()?),
             4 => {
                 let d = entry::DifficultyIn {
-                    area: t.i32(),
-                    server: t.i32(),
-                    field: t.i32(),
-                    floor: t.i32(),
-                    dungeon_type: t.i32(),
-                    area_level: t.i32(),
-                    enemy_ofs: t.i32(),
-                    ev_enemy: t.i32(),
-                    field_attr: t.i32(),
+                    area: t.arg()?,
+                    server: t.arg()?,
+                    field: t.arg()?,
+                    floor: t.arg()?,
+                    dungeon_type: t.arg()?,
+                    area_level: t.arg()?,
+                    enemy_ofs: t.arg()?,
+                    ev_enemy: t.arg()?,
+                    field_attr: t.arg()?,
                 };
-                let mut slots =
-                    || -> Vec<[i16; 4]> { (0..16).map(|_| [t.i32() as i16, t.i32() as i16, 0, 0]).collect() };
-                let (entries, entries_mc) = (slots(), slots());
+                let slots = t.arg::<[[i16; 2]; 16]>()?.map(|[ty, code]| [ty, code, 0, 0]);
+                let slots_mc = t.arg::<[[i16; 2]; 16]>()?.map(|[ty, code]| [ty, code, 0, 0]);
+                RegOp::Event(Box::new(RegEvent { d, entries: slots, entries_mc: slots_mc }))
+            }
+            _ => RegOp::Analyze(t.arg()?, t.arg()?, t.arg()?),
+        })
+    }
+}
+
+fn register_request(t_: &Tables, st: &SpawnTables, ops: Vec<RegOp>) -> String {
+    let mut r = Register::default();
+    let mut an = Vec::new();
+    for op in ops {
+        match op {
+            RegOp::Init => r.init(),
+            RegOp::List(a, b, c) => r.register_list(t_, st, a, b, c),
+            RegOp::One(id) => r.register_one(t_, id),
+            RegOp::Event(e) => {
+                let RegEvent { d, entries, entries_mc } = *e;
                 let ev = entry::EventRegistry {
                     field: d.field,
                     difficulty: entry::difficulty(t_.volume, &d),
-                    entries,
-                    entries_mc,
+                    entries: entries.to_vec(),
+                    entries_mc: entries_mc.to_vec(),
                 };
                 r.register_event_mng(t_, st, &ev);
             }
-            _ => {
-                let (a, b, c) = (t.i32(), t.i32(), t.i32());
-                an.push(entry::analyze_enemy_list(t_, st, a, b, c, r.range));
-            }
+            RegOp::Analyze(a, b, c) => an.push(entry::analyze_enemy_list(t_, st, a, b, c, r.range)),
         }
     }
     let exist: Vec<i64> = r.exist.iter().enumerate().filter(|&(_, &e)| e != 0).map(|(i, _)| i as i64).collect();
@@ -1801,29 +1973,59 @@ fn register_request(t_: &Tables, st: &SpawnTables, t: &mut Toks) -> String {
 /// `evsave FIELD SERVER WORDS[6] FOUNTAINS[100] N (OP ARG)...`: op 0
 /// CheckEventEntry, 1 CheckFountain (ARG the code), 2 ClearEventEntry, 3
 /// deleteEventEntry (ARG `param[0]`, then `entRoot`).
-fn evsave_request(t: &mut Toks) -> String {
-    let field = t.i32();
-    let server = t.i32();
-    let mut save = SaveData::new();
-    for k in 0..6 {
-        save.set_i32(entry::SAVE_EVENT_ENTRY + 24 * field.clamp(0, 160) as usize + 4 * k, t.i32());
+pub(crate) struct EvSave {
+    field: i32,
+    server: i32,
+    save: SaveData,
+    ops: Vec<EvOp>,
+}
+
+enum EvOp {
+    Check(i32),
+    Fountain(i32),
+    Clear(i32),
+    Delete { param: i32, ent_root: i32 },
+}
+
+impl Record for EvSave {
+    fn read(t: &mut Toks) -> Result<EvSave, Error> {
+        let field = t.arg::<i32>()?;
+        let server = t.arg()?;
+        let mut save = SaveData::new();
+        for k in 0..6 {
+            save.set_i32(entry::SAVE_EVENT_ENTRY + 24 * field.clamp(0, 160) as usize + 4 * k, t.arg()?);
+        }
+        for k in 0..100 {
+            save.set_i32(entry::SAVE_FOUNTAIN + 4 * k, t.arg()?);
+        }
+        let ops = (0..t.arg::<i64>()?)
+            .map(|_| {
+                let (op, a) = (t.arg::<i64>()?, t.arg()?);
+                Ok(match op {
+                    0 => EvOp::Check(a),
+                    1 => EvOp::Fountain(a),
+                    2 => EvOp::Clear(a),
+                    _ => EvOp::Delete { param: a, ent_root: t.arg()? },
+                })
+            })
+            .collect::<Result<_, Error>>()?;
+        Ok(EvSave { field, server, save, ops })
     }
-    for k in 0..100 {
-        save.set_i32(entry::SAVE_FOUNTAIN + 4 * k, t.i32());
-    }
+}
+
+fn evsave_request(e: EvSave) -> String {
+    let EvSave { field, server, mut save, ops } = e;
     let mut r = Vec::new();
-    for _ in 0..t.int() {
-        let op = t.int();
-        let a = t.i32();
+    for op in ops {
         r.push(match op {
-            0 => i32::from(entry::check_event_entry(&save, field, a)),
-            1 => i32::from(entry::check_fountain(&save, server, a)),
-            2 => {
+            EvOp::Check(a) => i32::from(entry::check_event_entry(&save, field, a)),
+            EvOp::Fountain(a) => i32::from(entry::check_fountain(&save, server, a)),
+            EvOp::Clear(a) => {
                 entry::clear_event_entry(&mut save, field, a);
                 0
             }
-            _ => {
-                let ep = EntryParam { ent_root: t.i32(), param: [a, -1, -1, -1], ..EntryParam::default() };
+            EvOp::Delete { param, ent_root } => {
+                let ep = EntryParam { ent_root, param: [param, -1, -1, -1], ..EntryParam::default() };
                 entry::delete_event_entry(&mut save, field, &ep);
                 0
             }
@@ -1838,42 +2040,50 @@ fn evsave_request(t: &mut Toks) -> String {
 /// TIMESYM ATTR FOOD NSLOT (pos[4] dirc[4] floor room kind)... NEDIT
 /// (floor room x y type kind flag direc)... (-1: no edit data) NROOM
 /// (floor room type event item)... rotate[10][15]`.
-fn read_gims(t: &mut Toks) -> DungeonGims {
+impl Record for DungeonGims {
+    fn read(t: &mut Toks) -> Result<DungeonGims, Error> {
+        read_gims(t)
+    }
+}
+
+fn read_gims(t: &mut Toks) -> Result<DungeonGims, Error> {
     let mut d = DungeonGims {
-        dtype: t.i32(),
-        story: t.int() != 0,
-        counter: t.i32(),
-        lake: t.int() != 0,
-        time_sym: t.i32(),
-        field_attr: t.i32(),
-        food: t.i32(),
+        dtype: t.arg::<i32>()?,
+        story: t.arg::<bool>()?,
+        counter: t.arg::<i32>()?,
+        lake: t.arg::<bool>()?,
+        time_sym: t.arg::<i32>()?,
+        field_attr: t.arg::<i32>()?,
+        food: t.arg::<i32>()?,
         ..DungeonGims::default()
     };
-    d.slots = (0..t.int())
-        .map(|_| GimSlot { pos: v4(t), dirc: v4(t), floor: t.int() as i8, block: t.int() as i8, kind: t.int() as i8 })
-        .collect();
-    let ne = t.int();
+    d.slots = (0..t.arg::<i64>()?)
+        .map(|_| Ok(GimSlot { pos: v4(t)?, dirc: v4(t)?, floor: t.arg()?, block: t.arg()?, kind: t.arg()? }))
+        .collect::<Result<_, Error>>()?;
+    let ne = t.arg::<i64>()?;
     if ne >= 0 {
         d.edit = Some(
             (0..ne)
-                .map(|_| EditGim {
-                    floor: t.i32(),
-                    block: t.i32(),
-                    x: t.i32(),
-                    y: t.i32(),
-                    ty: t.i32(),
-                    kind: t.i32(),
-                    flag: t.i32(),
-                    direc: t.i32(),
+                .map(|_| {
+                    Ok(EditGim {
+                        floor: t.arg()?,
+                        block: t.arg()?,
+                        x: t.arg()?,
+                        y: t.arg()?,
+                        ty: t.arg()?,
+                        kind: t.arg()?,
+                        flag: t.arg()?,
+                        direc: t.arg()?,
+                    })
                 })
-                .collect(),
+                .collect::<Result<_, Error>>()?,
         );
     }
-    d.rooms = (0..t.int())
-        .map(|_| EditRoom { floor: t.i32(), block: t.i32(), ty: t.i32(), event: t.i32(), item: t.i32() })
-        .collect();
-    d.rotate = (0..10).map(|_| std::array::from_fn(|_| t.u32())).collect();
-    d
+    d.rooms = (0..t.arg::<i64>()?)
+        .map(|_| Ok(EditRoom { floor: t.arg()?, block: t.arg()?, ty: t.arg()?, event: t.arg()?, item: t.arg()? }))
+        .collect::<Result<_, Error>>()?;
+    d.rotate = (0..10).map(|_| t.arg()).collect::<Result<_, Error>>()?;
+    Ok(d)
 }
 
 /// `gframe ENV RAND N (kx ky)...`: `ccThEntryCtrl`'s frames with the
@@ -1881,13 +2091,11 @@ fn read_gims(t: &mut Toks) -> DungeonGims {
 /// natively, the others the scripts'), Kite following the path; the scene
 /// after each frame. `gframeh` (`hands`): each step also Kite's hand
 /// ([`read_hand`]).
-fn gframe_request(t_: &Tables, st: &SpawnTables, s: &mut Setup, t: &mut Toks, hands: bool) -> String {
+/// One `gframe` step: Kite's point, and for `gframeh` the hand.
+type GStep = ([u32; 2], Option<Hand>);
+
+fn gframe_request(t_: &Tables, st: &SpawnTables, s: &mut Setup, env: &Env, mut rand: Rand, path: Vec<GStep>) -> String {
     let data = motion_data(t_);
-    let env = read_env(t);
-    let mut rand = Rand(t.int() as u64);
-    let n = t.int();
-    type Step = ([u32; 2], Option<(bool, M4)>);
-    let path: Vec<Step> = (0..n).map(|_| ([t.u32(), t.u32()], hands.then(|| read_hand(t)))).collect();
     let party = Party::default();
     let check = |_: usize| 0;
     let actx = AffectCtx { party: &party, menu: true, skill_check: &check, boss: None, volume: crate::probe_volume() };
@@ -1895,7 +2103,7 @@ fn gframe_request(t_: &Tables, st: &SpawnTables, s: &mut Setup, t: &mut Toks, ha
     let mut out = Vec::new();
     let mut frames = Vec::new();
     for (p, hand) in path {
-        if let Some((manual, m)) = hand {
+        if let Some(Hand { manual, m }) = hand {
             (s.world.manual, s.world.hand) = (manual, Some(m));
         }
         s.world.k = p;
@@ -1920,7 +2128,7 @@ fn gframe_request(t_: &Tables, st: &SpawnTables, s: &mut Setup, t: &mut Toks, ha
             let mut seam = EnemySeam {
                 data: &data,
                 affect: &actx,
-                env: &env,
+                env,
                 rand: &mut rand,
                 frame: &frame,
                 puppet_show: false,

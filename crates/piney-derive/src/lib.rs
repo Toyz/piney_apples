@@ -1,13 +1,16 @@
 //! `#[derive(Load, Store)]` for the port's table types
 //! (`piney_data::store`): the build's files are read by `Load` and written
 //! by `Store` in the order the type declares its fields, so the generator and
-//! the game cannot disagree on it.
+//! the game cannot disagree on it. `#[derive(Command)]` (the `command`
+//! module) reads a probe's requests.
 //!
 //! A struct is its fields in order. An enum is a tag, then the variant's
 //! fields: its name (`#[store(name)]`, unit variants only) or a number
 //! (`#[store(u8)]`, `#[store(u32)]`), the variant's `= n`, its
 //! `#[store(tag = n)]`, or one past the variant before. A field with
 //! `#[store(as = T)]` is stored as `T` and cast back.
+
+mod command;
 
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
@@ -222,4 +225,18 @@ pub fn derive_load(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
 pub fn derive_store(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     store_impl(&input).unwrap_or_else(Error::into_compile_error).into()
+}
+
+/// `piney_probe::Command`: a probe's requests, read from a line.
+#[proc_macro_derive(Command, attributes(command))]
+pub fn derive_command(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    command::command_impl(&input).unwrap_or_else(Error::into_compile_error).into()
+}
+
+/// A probe request's record: its fields read in order. See [`command`].
+#[proc_macro_derive(Arg, attributes(command))]
+pub fn derive_arg(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    command::arg_impl(&input).unwrap_or_else(Error::into_compile_error).into()
 }

@@ -22,5 +22,8 @@ trace = []
 name = "toppage_probe"
 required-features = ["trace"]
 
+[dev-dependencies]
+piney-probe = { path = "../piney-probe" }
+
 [lints]
 workspace = true

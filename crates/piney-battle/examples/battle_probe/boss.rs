@@ -23,8 +23,10 @@ use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 
-use crate::probe::{BossProbe, Clips, Menu, load_clips, v4};
-use crate::{Toks, read_char};
+use piney_probe::{Arg, Counted, Error, Radix, Words};
+
+use crate::Toks;
+use crate::probe::{self, BossProbe, Clips, Fighters, Menu, Start, load_clips};
 
 /// Its requests: `bossclips`, `boss` (`run`) and `bossblur`.
 pub(crate) struct Cases;
@@ -33,6 +35,11 @@ impl BossProbe for Cases {
     const NAME: &'static str = "boss";
     const RUNS: &'static [&'static str] = &["", "blur"];
     type Data = Clips;
+    type Case = Case;
+
+    fn case(suffix: &str, _: &str, t: &mut Toks) -> Result<Case, Error> {
+        Ok(if suffix == "blur" { Case::Blur(t.arg()?) } else { Case::Fight(t.arg()?) })
+    }
 
     fn load(iso: &str, _: &str) -> Clips {
         load_clips(iso, &["x11", "xeffect"], |_, _, _| {})
@@ -42,37 +49,35 @@ impl BossProbe for Cases {
         data
     }
 
-    fn run(suffix: &str, tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
-        if suffix == "blur" { blur_main(t) } else { run(tables, clips, t) }
+    fn run(_: &str, tables: &Tables, clips: &Clips, case: Case) -> String {
+        match case {
+            Case::Fight(f) => run(tables, clips, *f),
+            Case::Blur(b) => blur_main(b),
+        }
     }
 }
 
-fn run(tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
-    let n = t.int() as usize;
-    let mut scene = Scene::default();
-    for _ in 0..n {
-        let c = read_char(t);
-        scene.chars.push(c);
-    }
-    let npc = t.int() as usize;
-    scene.pc_list = (0..npc).map(|_| t.int() as usize).collect();
-    let members: [Option<usize>; 3] = std::array::from_fn(|_| usize::try_from(t.int()).ok());
-    let ids: [i32; 3] = std::array::from_fn(|_| t.i32());
-    let me = t.int() as usize;
-    let center = [t.u32(), t.u32(), t.u32(), 0x3f80_0000];
-    let kpos = v4(t);
-    let kdirc = v4(t);
-    let mut rand = Rand(t.int() as u64);
-    let mut cc = Genrand::seeded(t.u32());
-    cc.mti = t.i32();
-    let count0 = t.u32();
-    let frames = t.int() as usize;
-    let ns = t.int() as usize;
-    let script: Vec<(usize, i32, i16)> = (0..ns).map(|_| (t.int() as usize, t.i32(), t.i16())).collect();
-    let nm = t.int() as usize;
-    let menus: Vec<(usize, i32)> = (0..nm).map(|_| (t.int() as usize, t.i32())).collect();
-    let mut blur = ProbeBlur::read(t);
-    let (cams, post) = read_cams(t);
+pub(crate) enum Case {
+    Fight(Box<Fight>),
+    Blur(BlurCase),
+}
+
+/// `boss`: scripted affects `FRAME KIND P0`.
+pub(crate) type Fight = probe::Fight<(), (usize, i32, i16)>;
+
+fn run(tables: &Tables, clips: &Clips, case: Fight) -> String {
+    let probe::Fight {
+        fighters: Fighters(mut scene),
+        party,
+        start: Start { me, center, kpos, kdirc, mut rand, mut cc, count0, frames },
+        own: (),
+        script: Counted(script),
+        menus: Counted(menus),
+        after: (),
+        mut blur,
+        cams: CamSet(cams, post),
+    } = case;
+    let (members, ids) = (party.members(), party.ids);
     for m in members.iter().flatten() {
         scene.chars[*m].affect.func = AffectFunc::None;
     }
@@ -221,25 +226,39 @@ pub(crate) fn row_size(scene: &mut Scene, me: usize, tables: &Tables) {
 /// camID, and tcam, bcam and ecam each: pos and view (x, y, z), rot and
 /// rot3 (x, y, z, w), deg (2), type; the shake's slots free; then what the
 /// case writes after the constructor ([`Post`]).
-pub(crate) fn read_cams(t: &mut Toks) -> (RefCell<Cams>, Post) {
-    let scheme = Scheme::new(t.i32());
-    let id = CamId::from_raw(t.i32()).expect("camID 0-3");
-    let mut cam = || Cam {
-        pos: [t.u32(), t.u32(), t.u32(), ONE],
-        view: [t.u32(), t.u32(), t.u32(), ONE],
-        rot: std::array::from_fn(|_| t.u32()),
-        rot3: std::array::from_fn(|_| t.u32()),
-        deg: [t.i16(), t.i16()],
-        kind: t.i32(),
-        ..Cam::default()
-    };
-    let mut list = CamList::new(crate::probe_volume(), cam());
-    *list.cam_mut(CamId::Battle) = cam();
-    *list.cam_mut(CamId::Event) = cam();
-    list.change(id);
-    let draw = (t.int() != 0).then(|| ([t.u32(), t.u32(), t.u32(), ONE], t.i16(), t.i32()));
-    let cam_sw = t.int() != 0;
-    (RefCell::new(Cams { list, shake: Shake::default(), scheme }), Post { draw, cam_sw })
+pub(crate) struct CamSet(pub(crate) RefCell<Cams>, pub(crate) Post);
+
+/// A camera: pos and view (x, y, z), rot and rot3 (x, y, z, w), deg (2),
+/// type.
+struct CamArg(Cam);
+
+impl Arg for CamArg {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<CamArg, Error> {
+        let ([px, py, pz], [vx, vy, vz]): ([u32; 3], [u32; 3]) = w.arg(radix)?;
+        let (rot, rot3, deg, kind) = (w.arg(radix)?, w.arg(radix)?, w.arg(radix)?, w.arg(radix)?);
+        Ok(CamArg(Cam { pos: [px, py, pz, ONE], view: [vx, vy, vz, ONE], rot, rot3, deg, kind, ..Cam::default() }))
+    }
+}
+
+impl Arg for CamSet {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<CamSet, Error> {
+        let scheme = Scheme::new(w.arg(radix)?);
+        let raw: i32 = w.arg(radix)?;
+        let id = CamId::from_raw(raw).ok_or_else(|| Error::Bad { what: "camID 0-3", word: raw.to_string() })?;
+        let [CamArg(tcam), CamArg(bcam), CamArg(ecam)] = w.arg(radix)?;
+        let mut list = CamList::new(crate::probe_volume(), tcam);
+        *list.cam_mut(CamId::Battle) = bcam;
+        *list.cam_mut(CamId::Event) = ecam;
+        list.change(id);
+        let draw = if w.arg::<bool>(radix)? {
+            let ([x, y, z], deg1, kind): ([u32; 3], i16, i32) = w.arg(radix)?;
+            Some(([x, y, z, ONE], deg1, kind))
+        } else {
+            None
+        };
+        let cam_sw = w.arg(radix)?;
+        Ok(CamSet(RefCell::new(Cams { list, shake: Shake::default(), scheme }), Post { draw, cam_sw }))
+    }
 }
 
 /// What the case writes after the constructor (`post_cams`): the draw
@@ -334,6 +353,21 @@ pub(crate) fn with_cams(line: &str, cams: &RefCell<Cams>, b: &BossBase) -> Strin
     format!("{}\"cams\":{},\"bcam\":{},{}", &line[..at], cams_json(&cams.borrow()), bcam_json(b), &line[at..])
 }
 
+/// The case's three words: `m_exit`'s, then the statics.
+impl Arg for ProbeBlur {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<ProbeBlur, Error> {
+        let exit = w.arg(radix)?;
+        Ok(ProbeBlur::new(Blur::new(exit), w.arg(radix)?))
+    }
+}
+
+/// Whether `ccBoss03BlurParamCB` has run (its `init`) and its `blurRad`.
+#[derive(Arg, Clone, Copy)]
+pub(crate) struct BlurStatics {
+    init: bool,
+    rad: u32,
+}
+
 pub(crate) struct ProbeBlur {
     pub(crate) blur: Blur,
     pub(crate) statics: Statics,
@@ -341,18 +375,9 @@ pub(crate) struct ProbeBlur {
 }
 
 impl ProbeBlur {
-    /// The case's three words: `m_exit`'s, then whether
-    /// `ccBoss03BlurParamCB` has run (its `init`) and its `blurRad`.
-    pub(crate) fn read(t: &mut Toks) -> ProbeBlur {
-        let exit = t.u32();
-        ProbeBlur::read_statics(Blur::new(exit), t)
-    }
-
-    /// `blur` with the statics' two words.
-    pub(crate) fn read_statics(blur: Blur, t: &mut Toks) -> ProbeBlur {
-        let init = t.int() != 0;
-        let rad = t.u32();
-        let statics = Statics { boss03_rad: init.then_some(rad), ..Statics::default() };
+    /// `blur` with the statics the case gives.
+    pub(crate) fn new(blur: Blur, s: BlurStatics) -> ProbeBlur {
+        let statics = Statics { boss03_rad: s.init.then_some(s.rad), ..Statics::default() };
         ProbeBlur { blur, statics, reflex: None }
     }
 
@@ -403,15 +428,24 @@ impl ProbeBlur {
 /// `bossblur`: a blur in any state (scale, its start, turn, its start,
 /// colour, its copy, enabled, `m_exit`, callback 0 or 1, then the statics
 /// and the frames), `Main` run frame by frame; each frame's state.
-fn blur_main(t: &mut Toks) -> String {
+#[derive(Arg, Clone, Copy)]
+pub(crate) struct BlurCase {
+    words: [u32; 6],
+    enabled: bool,
+    exit: u32,
+    boss03: bool,
+    statics: BlurStatics,
+    frames: usize,
+}
+
+fn blur_main(c: BlurCase) -> String {
     let mut b = Blur::new(0);
-    (b.scale, b.scale0, b.turn, b.turn0, b.abgr, b.abgr0) = (t.u32(), t.u32(), t.u32(), t.u32(), t.u32(), t.u32());
-    b.enabled = t.int() != 0;
-    b.exit = t.u32();
-    b.func = (t.int() != 0).then_some(BlurFunc::Boss03);
-    let mut p = ProbeBlur::read_statics(b, t);
-    let frames = t.int();
-    let lines: Vec<String> = (0..frames)
+    [b.scale, b.scale0, b.turn, b.turn0, b.abgr, b.abgr0] = c.words;
+    b.enabled = c.enabled;
+    b.exit = c.exit;
+    b.func = c.boss03.then_some(BlurFunc::Boss03);
+    let mut p = ProbeBlur::new(b, c.statics);
+    let lines: Vec<String> = (0..c.frames)
         .map(|_| {
             p.frame();
             p.json()

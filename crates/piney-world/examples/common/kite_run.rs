@@ -18,6 +18,25 @@ use piney_world::combat::{BattleData, Combat, NoFx, Show, Tasks};
 use piney_world::ee::V4;
 use piney_world::hit::Hits;
 
+/// `X Y Z DIRCZ SCHEME MODE SEED`: where Kite starts, arriving.
+#[derive(piney_probe::Arg)]
+pub struct Begin {
+    pub pos: [u32; 3],
+    pub dirc_z: u32,
+    pub scheme: i32,
+    pub mode: i8,
+    pub seed: u32,
+}
+
+impl Begin {
+    /// The start in `area` (`game.area`).
+    pub fn start(&self, area: i32) -> Start {
+        let [x, y, z] = self.pos;
+        let (dirc_z, scheme, mode, seed) = (self.dirc_z, self.scheme, self.mode, self.seed);
+        Start { pos: [x, y, z, piney_world::ee::ONE], dirc_z, scheme, mode, seed, area, arriving: true }
+    }
+}
+
 /// Where and how Kite starts: `area` is `game.area` (0 a town, 1 a field,
 /// 2 a dungeon); `arriving` his arrival (act 13) rather than standing.
 pub struct Start {
@@ -242,21 +261,6 @@ pub fn list(v: &[u32]) -> String {
 
 pub fn b(v: bool) -> String {
     u8::from(v).to_string()
-}
-
-/// A pad as the requests give it: `direct push powL dircL powR dircR
-/// pow[12]` from word `at`.
-pub fn pad_at(w: &[&str], at: usize) -> CamPad {
-    let n = |i: usize| u32::from_str_radix(w[at + i].trim_start_matches("0x"), 16).unwrap();
-    CamPad {
-        direct: n(0),
-        push: n(1),
-        pow_l: n(2) as u8,
-        dirc_l: n(3),
-        pow_r: n(4) as u8,
-        dirc_r: n(5),
-        pow: std::array::from_fn(|k| n(6 + k) as u8),
-    }
 }
 
 /// Kite's body (`ctu1body`, the trail clump).

@@ -18,10 +18,128 @@ use piney_effect::eff::Eff;
 use piney_effect::effect::{Effect, Obj};
 use piney_effect::portal::{CircleEvent, CircleInput, MagicCircle};
 use piney_effect::{CharRef, Effects, Event, Host, ONE, V4, VecRef, dmath, effect::drain, space};
+use piney_probe::{Arg, Command, Error, Radix, Words};
+
+mod args;
+use args::V3;
 use piney_world::Rand;
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
+/// Whose listing: `player`, or a character's handle.
+enum Who {
+    Player,
+    Char(u32),
+}
+
+impl Arg for Who {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<Who, Error> {
+        if w.peek() == Some("player") {
+            w.word("player")?;
+            Ok(Who::Player)
+        } else {
+            w.arg(radix).map(Who::Char)
+        }
+    }
+}
+
+/// The harness's requests, numbers in hex.
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    Reset {
+        town: bool,
+        seed: u32,
+    },
+    Player(V3),
+    Bounds([u32; 4]),
+    Camera {
+        eye: V3,
+        pos: V3,
+        view: V3,
+    },
+    /// A character: its handle, place, height and width, and its direction
+    /// where given.
+    Char {
+        handle: u32,
+        pos: V3,
+        height: u32,
+        width: u32,
+        dirc: Option<[u32; 3]>,
+    },
+    Listed {
+        who: Who,
+        on: bool,
+    },
+    Dead {
+        handle: u32,
+        dead: i16,
+    },
+    Size {
+        handle: u32,
+        size: i32,
+    },
+    Levelup(u32),
+    Dying(u32),
+    Evolvepg(u32),
+    Growpg(u32),
+    Drainctrl {
+        a: u32,
+        b: u32,
+        kind: i32,
+        time: i32,
+        num: i32,
+    },
+    Drain {
+        a: u32,
+        b: u32,
+        kind: i32,
+        num: i32,
+    },
+    Protect {
+        ch: u32,
+        broken: i32,
+        kind: i32,
+    },
+    Afterdrain {
+        ch: u32,
+        size: i32,
+    },
+    Frame,
+    /// A slot's field, as the game's code would set it.
+    Set {
+        slot: usize,
+        field: Field,
+    },
+    /// ccRand draws thrown away.
+    Mt(u32),
+    /// The portal: its place and direction.
+    Circle {
+        pos: V3,
+        dirc: [u32; 3],
+    },
+    Cframe {
+        freeze: bool,
+        disp: bool,
+        pl_dist: u32,
+        transparency: u32,
+        player_listed: bool,
+        ent_root: i32,
+    },
+    Acosf(u32),
+    /// A double as two words, high first.
+    Sin(u32, u32),
+    Cos(u32, u32),
+}
+
+/// A slot's field and its value.
+#[derive(Command)]
+#[command(hex)]
+enum Field {
+    Pos([u32; 4]),
+    Rot([u32; 4]),
+    Speed([u32; 4]),
+    Temp([u32; 4]),
+    Cnt(i16),
+    Age(i16),
 }
 
 fn list(v: &[u32]) -> String {
@@ -301,94 +419,91 @@ fn main() {
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        if w.is_empty() {
+        if line.trim().is_empty() {
             continue;
         }
-        let n = |i: usize| hex(w[i]);
-        let v3 = |i: usize| [hex(w[i]), hex(w[i + 1]), hex(w[i + 2]), ONE];
-        match w[0] {
-            "reset" => {
+        match Req::parse(&line).expect("a request") {
+            Req::Reset { town, seed } => {
                 fx.ctrl = piney_effect::effect::EffectCtrl::new();
-                fx.ctrl.town = n(1) != 0;
+                fx.ctrl.town = town;
                 fx.particles = Default::default();
                 fx.take_events();
-                host = Probe::new(u64::from(n(2)));
+                host = Probe::new(u64::from(seed));
                 player_listed = true;
                 circle = None;
                 println!("{{}}");
             }
-            "player" => {
-                host.player = v3(1);
+            Req::Player(V3(p)) => {
+                host.player = p;
                 println!("{{}}");
             }
-            "bounds" => {
-                host.bounds = [n(1), n(2), n(3), n(4)];
+            Req::Bounds(b) => {
+                host.bounds = b;
                 println!("{{}}");
             }
-            "camera" => {
-                host.camera.eye = v3(1);
-                host.camera.cam_pos = v3(4);
-                host.camera.cam_view = v3(7);
+            Req::Camera { eye, pos, view } => {
+                host.camera.eye = eye.0;
+                host.camera.cam_pos = pos.0;
+                host.camera.cam_view = view.0;
                 println!("{{}}");
             }
-            "char" => {
-                let dirc = if w.len() > 9 { [n(7), n(8), n(9), 0] } else { [0; 4] };
-                host.chars.insert(n(1), (v3(2), dirc, n(5), n(6)));
+            Req::Char { handle, pos, height, width, dirc } => {
+                let dirc = dirc.map_or([0; 4], |[x, y, z]| [x, y, z, 0]);
+                host.chars.insert(handle, (pos.0, dirc, height, width));
                 println!("{{}}");
             }
-            "listed" => {
-                if w[1] == "player" {
-                    player_listed = n(2) != 0;
-                } else {
-                    host.listed.insert(n(1), n(2) != 0);
+            Req::Listed { who, on } => {
+                match who {
+                    Who::Player => player_listed = on,
+                    Who::Char(h) => {
+                        host.listed.insert(h, on);
+                    }
                 }
                 println!("{{}}");
             }
-            "dead" => {
-                host.dead.insert(n(1), n(2) as i16);
+            Req::Dead { handle, dead } => {
+                host.dead.insert(handle, dead);
                 println!("{{}}");
             }
-            "size" => {
-                host.size.insert(n(1), n(2) as i32);
+            Req::Size { handle, size } => {
+                host.size.insert(handle, size);
                 println!("{{}}");
             }
-            "levelup" => {
-                let i = fx.level_up(&mut host, n(1));
+            Req::Levelup(c) => {
+                let i = fx.level_up(&mut host, c);
                 started(&mut fx, i);
             }
-            "dying" => {
-                let i = fx.dying(&mut host, n(1));
+            Req::Dying(c) => {
+                let i = fx.dying(&mut host, c);
                 started(&mut fx, i);
             }
-            "evolvepg" => {
-                let i = fx.evolve_pg(&mut host, n(1));
+            Req::Evolvepg(c) => {
+                let i = fx.evolve_pg(&mut host, c);
                 started(&mut fx, i);
             }
-            "growpg" => {
-                let c = n(1);
+            Req::Growpg(c) => {
                 let (pos, height) = (host.char_pos(c), host.char_height(c));
                 fx.grow_pg(&mut host, pos, height);
                 started(&mut fx, None);
             }
-            "drainctrl" => {
-                let i = fx.drain_ctrl(&mut host, n(1), n(2), n(3) as i32, n(4) as i32, n(5) as i32);
+            Req::Drainctrl { a, b, kind, time, num } => {
+                let i = fx.drain_ctrl(&mut host, a, b, kind, time, num);
                 started(&mut fx, i);
             }
-            "drain" => {
+            Req::Drain { a, b, kind, num } => {
                 let (ctrl, mut cx) = fx.split(&mut host);
-                let i = drain::eff_drain(ctrl, &mut cx, n(1), n(2), n(3) as i32, n(4) as i32);
+                let i = drain::eff_drain(ctrl, &mut cx, a, b, kind, num);
                 started(&mut fx, i);
             }
-            "protect" => {
-                let i = fx.protect(&mut host, n(1), n(2) as i32, n(3) as i32);
+            Req::Protect { ch, broken, kind } => {
+                let i = fx.protect(&mut host, ch, broken, kind);
                 started(&mut fx, i);
             }
-            "afterdrain" => {
-                let i = fx.after_drain(&mut host, n(1), n(2) as i32);
+            Req::Afterdrain { ch, size } => {
+                let i = fx.after_drain(&mut host, ch, size);
                 started(&mut fx, i);
             }
-            "frame" => {
+            Req::Frame => {
                 fx.step(&mut host);
                 let slots: Vec<String> = fx
                     .ctrl
@@ -410,40 +525,36 @@ fn main() {
                     host.rand.0
                 );
             }
-            "set" => {
-                let e = &mut fx.ctrl.effects[n(1) as usize];
-                let v4 = || [n(3), n(4), n(5), n(6)];
-                match w[2] {
-                    "pos" => e.pos = v4(),
-                    "rot" => e.rot = v4(),
-                    "speed" => e.speed = v4(),
-                    "temp" => e.temp = v4(),
-                    "cnt" => e.cnt = n(3) as i16,
-                    "age" => e.age = n(3) as i16,
-                    other => panic!("unknown field {other}"),
+            Req::Set { slot, field } => {
+                let e = &mut fx.ctrl.effects[slot];
+                match field {
+                    Field::Pos(v) => e.pos = v,
+                    Field::Rot(v) => e.rot = v,
+                    Field::Speed(v) => e.speed = v,
+                    Field::Temp(v) => e.temp = v,
+                    Field::Cnt(v) => e.cnt = v,
+                    Field::Age(v) => e.age = v,
                 }
                 println!("{{}}");
             }
-            "mt" => {
-                for _ in 0..n(1) {
+            Req::Mt(n) => {
+                for _ in 0..n {
                     host.mt.next_u32();
                 }
                 println!("{{}}");
             }
-            "circle" => {
-                let pos = v3(1);
-                let dirc = [n(4), n(5), n(6), 0];
-                circle = MagicCircle::new(&fx.assets, pos, dirc, host.player, host.bounds);
+            Req::Circle { pos, dirc: [x, y, z] } => {
+                circle = MagicCircle::new(&fx.assets, pos.0, [x, y, z, 0], host.player, host.bounds);
                 println!("{{\"state\": {}}}", circle_state(circle.as_ref().unwrap()));
             }
-            "cframe" => {
+            Req::Cframe { freeze, disp, pl_dist, transparency, player_listed: listed, ent_root } => {
                 let input = CircleInput {
-                    freeze: n(1) != 0,
-                    disp_sw: n(2) != 0,
-                    pl_dist: n(3),
-                    set_transparency: n(4),
-                    player_listed: player_listed && n(5) != 0,
-                    ent_root: n(6) as i32,
+                    freeze,
+                    disp_sw: disp,
+                    pl_dist,
+                    set_transparency: transparency,
+                    player_listed: player_listed && listed,
+                    ent_root,
                 };
                 let c = circle.as_mut().unwrap();
                 let out = c.main(&fx.assets, &mut host, &input);
@@ -466,14 +577,14 @@ fn main() {
                     host.mt.mti
                 );
             }
-            "acosf" => println!("{{\"v\": {}}}", dmath::acosf(n(1))),
-            "sin" | "cos" => {
-                let x = f64::from_bits(u64::from(n(1)) << 32 | u64::from(n(2)));
-                let y = if w[0] == "sin" { dmath::sin(x) } else { dmath::cos(x) };
+            Req::Acosf(x) => println!("{{\"v\": {}}}", dmath::acosf(x)),
+            r @ (Req::Sin(..) | Req::Cos(..)) => {
+                let (Req::Sin(hi, lo) | Req::Cos(hi, lo)) = r else { unreachable!() };
+                let x = f64::from_bits(u64::from(hi) << 32 | u64::from(lo));
+                let y = if matches!(r, Req::Sin(..)) { dmath::sin(x) } else { dmath::cos(x) };
                 let b = y.to_bits();
                 println!("{{\"v\": [{}, {}]}}", b >> 32, b & 0xffff_ffff);
             }
-            other => panic!("unknown request {other}"),
         }
     }
 }

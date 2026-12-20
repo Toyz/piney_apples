@@ -25,12 +25,203 @@ use piney_desktop::draw::view::{LayerView, View};
 use piney_desktop::event::message::{MsgDraw, MsgWindow};
 use piney_desktop::{Request, SaveState};
 use piney_draw::Scissor;
+use piney_probe::{Arg, Command, Error, HexBytes, Radix, Words, until_end};
 
-fn nums(it: &mut std::str::SplitWhitespace) -> Vec<i64> {
-    it.map(
-        |s| if let Some(h) = s.strip_prefix("0x") { i64::from_str_radix(h, 16).unwrap() } else { s.parse().unwrap() },
-    )
-    .collect()
+/// The requests: numbers decimal (or hex after `0x`), floats their bits
+/// where they are words.
+#[derive(Command)]
+enum Req {
+    Select {
+        dsel: i32,
+        lr: bool,
+        app: i32,
+        check: i32,
+        flg: i32,
+        start: bool,
+        draw: i32,
+        lock: bool,
+        operate: u64,
+        push: u32,
+    },
+    /// The animations run forward: logo, page in, page out, title.
+    Logo {
+        dsel: i32,
+        lr: bool,
+        lock: bool,
+        draw: i32,
+        start: bool,
+        fwd: [bool; 4],
+    },
+    Newicon {
+        frames: i64,
+        new_mail: bool,
+        new_news: bool,
+    },
+    /// The mail list, then `pad` lines (four words) to `end`.
+    List {
+        list: usize,
+    },
+    /// A mail's body from its line, then `pad` lines to `end`.
+    Body {
+        line: i32,
+    },
+    Newscur {
+        list: usize,
+    },
+    Webmove {
+        height: i32,
+    },
+    Newslen {
+        list: usize,
+        list_no: i32,
+        min_max: i32,
+    },
+    Weblen {
+        height: i32,
+        hi: i32,
+    },
+    /// The menu task over FRAMES; with OPEN, the title screen's menu
+    /// (ccGame.status 1, no reset), openReqNum 1 at frame OPEN. Then
+    /// `pad F PUSH REPEAT` lines to `end`.
+    Menu {
+        frames: usize,
+        open: Option<usize>,
+    },
+    Msgchange {
+        mode: i32,
+        name: Text,
+        lines: [Text; 3],
+    },
+    Msginfo([Text; 4]),
+    Msghide,
+    Msgclose,
+    Msgframe {
+        push: u32,
+        repeat: u32,
+        check: bool,
+    },
+    Audlen {
+        n: i32,
+        list_no: i32,
+        min_max: i32,
+    },
+    /// The BGM list's three words, then the stream list's.
+    Audadd {
+        bgm: [i32; 3],
+        streams: Vec<i32>,
+    },
+    Dec {
+        n: i32,
+        width: i32,
+        mode: i32,
+    },
+    Audlist {
+        n: i32,
+        loading: bool,
+    },
+    Acclen {
+        list: usize,
+        min_max: i32,
+    },
+    Walls(Vec<i32>),
+    Acclist {
+        list: usize,
+    },
+    Length {
+        list: usize,
+        cur: i32,
+        top: i32,
+    },
+    /// `PARODY ORDER... ; STATE...`.
+    Inbox(Inbox),
+    Alpha {
+        count: u32,
+        rate: u32,
+    },
+    /// The font (0-3), the layer's sx, sy, ox, oy as decimal floats, the
+    /// text in hex.
+    Kanji {
+        font: u8,
+        view: [f32; 4],
+        text: Option<HexBytes>,
+    },
+    Datascen,
+    Savemenu,
+    Datapar {
+        rec: HexBytes,
+        slot: usize,
+        no: i32,
+    },
+    Datacur {
+        list_no: i32,
+        result: u32,
+        count: u32,
+        rate: u32,
+    },
+    Datacursor {
+        px: i32,
+        py: i32,
+        small: bool,
+        alpha: i32,
+        result: u32,
+        count: u32,
+        rate: u32,
+    },
+    Databtn {
+        bx: i32,
+        by: i32,
+        count: u32,
+        rate: u32,
+    },
+    /// The name entry: SPC's max HP and SP and the new-game flag, then
+    /// `pad PUSH UNPUSH REPEAT DRAW` lines to `end`.
+    Nerun {
+        hp: i16,
+        sp: i16,
+        new_game: u8,
+    },
+}
+
+/// A text: `-` none, `=` empty, else its bytes in hex.
+struct Text(Option<Vec<u8>>);
+
+impl Arg for Text {
+    fn take(w: &mut Words<'_>, _: Radix) -> Result<Text, Error> {
+        Ok(Text(match w.word("a text")? {
+            "-" => None,
+            "=" => Some(Vec::new()),
+            word => Some(HexBytes::take(&mut Words::new(word), Radix::Hex)?.0),
+        }))
+    }
+}
+
+/// inbox's lists: the parody flag and the mails in order, then after a
+/// `;` their states.
+struct Inbox {
+    parody: u8,
+    order: Vec<i64>,
+    states: Vec<i64>,
+}
+
+impl Arg for Inbox {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<Inbox, Error> {
+        let rest = w.rest();
+        let (a, b) = rest.split_once(';').ok_or(Error::Missing { what: "the states after ;" })?;
+        let (mut a, mut b) = (Words::new(a), Words::new(b));
+        Ok(Inbox { parody: a.arg(radix)?, order: a.arg(radix)?, states: b.arg(radix)? })
+    }
+}
+
+/// A list's or a mail's pads: direct, push, unpush, repeat.
+#[derive(Command)]
+enum PadStep {
+    Pad([u32; 4]),
+}
+
+/// The menu's pads by frame.
+#[derive(Command)]
+enum MenuStep {
+    Pad { frame: usize, push: u32, repeat: u32 },
 }
 
 fn ses(req: &[Request]) -> String {
@@ -68,37 +259,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut audio = Audio::new(&assets, &save)?;
     let mut msg = MsgWindow::default();
     let msg_names = Names { name: b"Kite".to_vec(), real: Vec::new() };
-    let hex = |w: &str| -> Option<Vec<u8>> {
-        if w == "-" {
-            return None;
-        }
-        if w == "=" {
-            return Some(Vec::new());
-        }
-        Some((0..w.len() / 2).map(|i| u8::from_str_radix(&w[2 * i..2 * i + 2], 16).unwrap()).collect())
-    };
     let stdin = std::io::stdin();
     let mut lines = stdin.lock().lines();
     while let Some(line) = lines.next() {
         let line = line?;
-        let mut it = line.split_whitespace();
-        let Some(cmd) = it.next() else { continue };
-        match cmd {
-            "select" => {
-                let v = nums(&mut it);
-                ctl.dsel = v[0] as i32;
-                ctl.lr_flg = v[1] != 0;
-                ctl.app = v[2] as i32;
-                ctl.check = v[3] as i32;
-                ctl.flg = v[4] as i32;
-                ctl.start_flg = v[5] != 0;
-                ctl.draw_flg = v[6] as i32;
-                ctl.lock = v[7] != 0;
-                save.operate = v[8] as u64;
+        if line.trim().is_empty() {
+            continue;
+        }
+        match Req::parse(&line)? {
+            Req::Select { dsel, lr, app, check, flg, start, draw, lock, operate, push } => {
+                ctl.dsel = dsel;
+                ctl.lr_flg = lr;
+                ctl.app = app;
+                ctl.check = check;
+                ctl.flg = flg;
+                ctl.start_flg = start;
+                ctl.draw_flg = draw;
+                ctl.lock = lock;
+                save.operate = operate;
                 save.operate_set = -1;
                 ctl.new_mail = 5;
                 let mut req = Vec::new();
-                ctl.select_mode(&mut save, v[9] as u32, &mut req);
+                ctl.select_mode(&mut save, push, &mut req);
                 println!(
                     "{{\"dsel\":{},\"lr\":{},\"app\":{},\"check\":{},\"flg\":{},\"drawflg\":{},\"lock\":{},\"newmail\":{},\"operate_set\":{},\"se\":{},\"reset\":{}}}",
                     ctl.dsel,
@@ -114,18 +296,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     req.contains(&Request::EnableReset(false)) as i32
                 );
             }
-            "logo" => {
-                let v = nums(&mut it);
-                ctl.dsel = v[0] as i32;
-                ctl.lr_flg = v[1] != 0;
-                ctl.lock = v[2] != 0;
-                ctl.draw_flg = v[3] as i32;
-                ctl.start_flg = v[4] != 0;
+            Req::Logo { dsel, lr, lock, draw, start, fwd: [logo, page_in, page_out, title] } => {
+                ctl.dsel = dsel;
+                ctl.lr_flg = lr;
+                ctl.lock = lock;
+                ctl.draw_flg = draw;
+                ctl.start_flg = start;
                 for a in [&mut ctl.logo, &mut ctl.page_in, &mut ctl.page_out, &mut ctl.title] {
                     a.frame_spd = 256;
                 }
-                let fwd =
-                    HashMap::from([("logo", v[5] != 0), ("in", v[6] != 0), ("out", v[7] != 0), ("title", v[8] != 0)]);
+                let fwd = HashMap::from([("logo", logo), ("in", page_in), ("out", page_out), ("title", title)]);
                 trace::start(fwd);
                 let mut ctx = Ctx::new(View::default());
                 let r = ctl.draw_logo(&mut ctx);
@@ -141,17 +321,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     calls(&c)
                 );
             }
-            "newicon" => {
-                let v = nums(&mut it);
+            Req::Newicon { frames, new_mail, new_news } => {
                 ctl.tmp_cou = 126;
                 ctl.fl = 0;
                 ctl.icon_y = 0.0;
                 ctl.tmp_irot = 0.0;
                 let mut out = Vec::new();
-                for _ in 0..v[0] {
+                for _ in 0..frames {
                     trace::start(HashMap::new());
                     let mut ctx = Ctx::new(View::default());
-                    ctl.new_icon_draw(&mut ctx, v[1] != 0, v[2] != 0);
+                    ctl.new_icon_draw(&mut ctx, new_mail, new_news);
                     let c = trace::stop();
                     out.push(format!(
                         "[{},{},{},{},{}]",
@@ -164,8 +343,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 println!("[{}]", out.join(","));
             }
-            "list" | "body" => {
-                let v = nums(&mut it);
+            r @ (Req::List { .. } | Req::Body { .. }) => {
                 let mut req = Vec::new();
                 let mut views = Views::default();
                 let mut ctx = Ctx::new(View::default());
@@ -179,26 +357,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     count: 0,
                     frame_rate: 1,
                 };
-                if cmd == "list" {
-                    mailer.probe_list(v[0] as usize);
+                if let Req::List { list } = r {
+                    mailer.probe_list(list);
                 }
                 mailer.probe_set((0, 0, 0, 0, 0, 30));
                 mailer.probe_set_pre_pos(0);
                 let mut out = Vec::new();
-                for l in lines.by_ref() {
-                    let l = l?;
-                    if l.trim() == "end" {
-                        break;
-                    }
-                    let mut words = l.split_whitespace();
-                    words.next();
-                    let p = nums(&mut words);
-                    let pad = [p[0] as u32, p[1] as u32, p[2] as u32, p[3] as u32];
+                for PadStep::Pad(pad) in until_end(&mut lines)? {
                     x.req.clear();
-                    if cmd == "list" {
-                        mailer.probe_move_list(&mut x, pad);
-                    } else {
-                        mailer.probe_move_body(&mut x, pad, v[0] as i32);
+                    match r {
+                        Req::Body { line } => mailer.probe_move_body(&mut x, pad, line),
+                        _ => mailer.probe_move_list(&mut x, pad),
                     }
                     let s = mailer.probe_state();
                     out.push(format!(
@@ -215,8 +384,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 println!("[{}]", out.join(","));
             }
-            "newscur" | "webmove" | "newslen" | "weblen" => {
-                let v = nums(&mut it);
+            r @ (Req::Newscur { .. } | Req::Webmove { .. } | Req::Newslen { .. } | Req::Weblen { .. }) => {
                 let mut req = Vec::new();
                 let mut views = Views::default();
                 let mut ctx = Ctx::new(View::default());
@@ -230,34 +398,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     count: 0,
                     frame_rate: 1,
                 };
-                match cmd {
-                    "newslen" => {
-                        news.probe_list(v[0] as usize);
-                        let (dy, sy) = news.probe_length(&mut x, v[1] as i32, v[2] as i32);
+                match r {
+                    Req::Newslen { list, list_no, min_max } => {
+                        news.probe_list(list);
+                        let (dy, sy) = news.probe_length(&mut x, list_no, min_max);
                         println!("[{},{}]", dy.to_bits(), sy.to_bits());
                         continue;
                     }
-                    "weblen" => {
-                        news.probe_page(v[0] as i32, v[1] as i32);
+                    Req::Weblen { height, hi } => {
+                        news.probe_page(height, hi);
                         let (dy, sy) = news.probe_web_length(&mut x);
                         println!("[{},{}]", dy.to_bits(), sy.to_bits());
                         continue;
                     }
-                    "newscur" => news.probe_list(v[0] as usize),
-                    _ => news.probe_page(v[0] as i32, 0),
+                    Req::Newscur { list } => news.probe_list(list),
+                    Req::Webmove { height } => news.probe_page(height, 0),
+                    _ => unreachable!("one of the four"),
                 }
                 let mut out = Vec::new();
-                for l in lines.by_ref() {
-                    let l = l?;
-                    if l.trim() == "end" {
-                        break;
-                    }
-                    let mut words = l.split_whitespace();
-                    words.next();
-                    let p = nums(&mut words);
-                    let pad = [p[0] as u32, p[1] as u32, p[2] as u32, p[3] as u32];
+                for PadStep::Pad(pad) in until_end(&mut lines)? {
                     x.req.clear();
-                    if cmd == "newscur" {
+                    if matches!(r, Req::Newscur { .. }) {
                         news.probe_move_cur(&mut x, pad);
                         let s = news.probe_state();
                         out.push(format!("[{},{},{},{},{},{}]", s.0, s.1, s.2, s.3, s.4, ses(x.req)));
@@ -268,23 +429,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 println!("[{}]", out.join(","));
             }
-            "menu" => {
-                // menu FRAMES [OPEN]: with OPEN, the title screen's menu
-                // (ccGame.status 1, no reset), openReqNum 1 at frame OPEN.
-                let v = nums(&mut it);
-                let n = v[0] as usize;
-                let title_open = v.get(1).map(|&f| f as usize);
-                let mut script = HashMap::new();
-                for l in lines.by_ref() {
-                    let l = l?;
-                    if l.trim() == "end" {
-                        break;
-                    }
-                    let mut words = l.split_whitespace();
-                    words.next();
-                    let v = nums(&mut words);
-                    script.insert(v[0] as usize, (v[1] as u32, v[2] as u32));
-                }
+            Req::Menu { frames: n, open: title_open } => {
+                let script: HashMap<usize, (u32, u32)> = until_end(&mut lines)?
+                    .into_iter()
+                    .map(|MenuStep::Pad { frame, push, repeat }| (frame, (push, repeat)))
+                    .collect();
                 let mut menu = piney_desktop::event::dtmenu::DtMenu::new(assets.volume, None, None);
                 menu.title = title_open.is_some();
                 let mut state = fresh(&assets);
@@ -339,28 +488,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     );
                 }
             }
-            "msgchange" => {
-                let w: Vec<&str> = it.collect();
-                let emode = w[0].parse::<i32>()?;
-                let name = hex(w[1]);
-                let l: Vec<Option<Vec<u8>>> = w[2..5].iter().map(|x| hex(x)).collect();
-                msg.change(emode, name.as_deref(), [l[0].as_deref(), l[1].as_deref(), l[2].as_deref()], &msg_names);
+            Req::Msgchange { mode, name, lines: [l0, l1, l2] } => {
+                msg.change(mode, name.0.as_deref(), [l0.0.as_deref(), l1.0.as_deref(), l2.0.as_deref()], &msg_names);
             }
-            "msginfo" => {
-                let w: Vec<&str> = it.collect();
-                let l: Vec<Option<Vec<u8>>> = w[..4].iter().map(|x| hex(x)).collect();
-                msg.change_info([l[0].as_deref(), l[1].as_deref(), l[2].as_deref(), l[3].as_deref()], &msg_names);
+            Req::Msginfo([l0, l1, l2, l3]) => {
+                msg.change_info([l0.0.as_deref(), l1.0.as_deref(), l2.0.as_deref(), l3.0.as_deref()], &msg_names);
             }
-            "msghide" => msg.hide_frame(),
-            "msgclose" => msg.close(),
-            "msgframe" => {
-                let v = nums(&mut it);
+            Req::Msghide => msg.hide_frame(),
+            Req::Msgclose => msg.close(),
+            Req::Msgframe { push, repeat, check } => {
                 let mut req = Vec::new();
-                let r = if v[2] != 0 {
-                    msg.check(v[0] as u32, v[1] as u32, 0x40, &mut req).to_string()
-                } else {
-                    "null".to_string()
-                };
+                let r = if check { msg.check(push, repeat, 0x40, &mut req).to_string() } else { "null".to_string() };
                 let draws: Vec<String> = msg
                     .disp(1)
                     .iter()
@@ -416,33 +554,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ses(&req)
                 );
             }
-            "audlen" => {
-                let v = nums(&mut it);
-                let q = audio.probe_length(v[1] as i32, v[2] as i32, v[0] as i32);
+            Req::Audlen { n, list_no, min_max } => {
+                let q = audio.probe_length(list_no, min_max, n);
                 println!("[{},{},{},{}]", q[0].to_bits(), q[1].to_bits(), q[2].to_bits(), q[3].to_bits());
             }
-            "audadd" => {
-                let v = nums(&mut it);
+            Req::Audadd { bgm, streams } => {
                 let mut s = fresh(&assets);
-                for (w, &bits) in v[..3].iter().enumerate() {
-                    s.save.set_i32(piney_desktop::save::offset::DT_BGM_LIST + 4 * w, bits as i32);
+                for (w, &bits) in bgm.iter().enumerate() {
+                    s.save.set_i32(piney_desktop::save::offset::DT_BGM_LIST + 4 * w, bits);
                 }
-                for (w, &bits) in v[3..].iter().enumerate() {
-                    s.save.set_i32(piney_desktop::save::offset::DT_STR_LIST + 4 * w, bits as i32);
+                for (w, &bits) in streams.iter().enumerate() {
+                    s.save.set_i32(piney_desktop::save::offset::DT_STR_LIST + 4 * w, bits);
                 }
                 let (waves, strs) = audio.probe_add(&s);
                 let w: Vec<String> = waves.iter().map(|i| i.to_string()).collect();
                 let st: Vec<String> = strs.iter().map(|(i, v)| format!("[{i},{v}]")).collect();
                 println!("[[{}],[{}]]", w.join(","), st.join(","));
             }
-            "dec" => {
-                let v = nums(&mut it);
-                let s = piney_desktop::draw::kanji::dec2sjis(v[0] as i32, v[1] as i32, v[2] as i32);
+            Req::Dec { n, width, mode } => {
+                let s = piney_desktop::draw::kanji::dec2sjis(n, width, mode);
                 let h: String = s.iter().map(|b| format!("{b:02x}")).collect();
                 println!("\"{h}\"");
             }
-            "audlist" => {
-                let v = nums(&mut it);
+            Req::Audlist { n, loading } => {
                 let mut req = Vec::new();
                 let mut views = Views::default();
                 let mut ctx = Ctx::new(View::default());
@@ -456,43 +590,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     count: 0,
                     frame_rate: 1,
                 };
-                audio.probe_reset(v[1] != 0);
+                audio.probe_reset(loading);
                 let mut out = Vec::new();
-                for l in lines.by_ref() {
-                    let l = l?;
-                    if l.trim() == "end" {
-                        break;
-                    }
-                    let mut words = l.split_whitespace();
-                    words.next();
-                    let p = nums(&mut words);
+                for PadStep::Pad(pad) in until_end(&mut lines)? {
                     x.req.clear();
-                    let s = audio.probe_move(&mut x, [p[0] as u32, p[1] as u32, p[2] as u32, p[3] as u32], v[0] as i32);
+                    let s = audio.probe_move(&mut x, pad, n);
                     out.push(format!("[{},{},{},{},{},{}]", s.0, s.1, s.2, s.3, s.4, ses(x.req)));
                 }
                 println!("[{}]", out.join(","));
             }
-            "acclen" => {
-                let v = nums(&mut it);
-                acces.probe_list(v[0] as usize);
-                let p = acces.probe_length(v[1] as i32);
+            Req::Acclen { list, min_max } => {
+                acces.probe_list(list);
+                let p = acces.probe_length(min_max);
                 let b: Vec<String> = p
                     .iter()
                     .map(|q| format!("[{},{},{},{}]", q[0].to_bits(), q[1].to_bits(), q[2].to_bits(), q[3].to_bits()))
                     .collect();
                 println!("[{}]", b.join(","));
             }
-            "walls" => {
-                let v = nums(&mut it);
+            Req::Walls(words) => {
                 let mut s = fresh(&assets);
-                for (w, &bits) in v.iter().enumerate() {
-                    s.save.set_i32(piney_desktop::save::offset::DT_WALLPAPER_LIST + 4 * w, bits as i32);
+                for (w, &bits) in words.iter().enumerate() {
+                    s.save.set_i32(piney_desktop::save::offset::DT_WALLPAPER_LIST + 4 * w, bits);
                 }
                 let l: Vec<String> = acces.probe_add(&s).iter().map(|i| i.to_string()).collect();
                 println!("[{}]", l.join(","));
             }
-            "acclist" => {
-                let v = nums(&mut it);
+            Req::Acclist { list } => {
                 let mut req = Vec::new();
                 let mut views = Views::default();
                 let mut ctx = Ctx::new(View::default());
@@ -506,27 +630,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     count: 0,
                     frame_rate: 1,
                 };
-                acces.probe_list(v[0] as usize);
+                acces.probe_list(list);
                 let mut out = Vec::new();
-                for l in lines.by_ref() {
-                    let l = l?;
-                    if l.trim() == "end" {
-                        break;
-                    }
-                    let mut words = l.split_whitespace();
-                    words.next();
-                    let p = nums(&mut words);
+                for PadStep::Pad(pad) in until_end(&mut lines)? {
                     x.req.clear();
-                    let s = acces.probe_move(&mut x, [p[0] as u32, p[1] as u32, p[2] as u32, p[3] as u32]);
+                    let s = acces.probe_move(&mut x, pad);
                     out.push(format!("[{},{},{},{},{},{}]", s.0, s.1, s.2, s.3, s.4, ses(x.req)));
                 }
                 println!("[{}]", out.join(","));
             }
-            "length" => {
-                let v = nums(&mut it);
-                mailer.probe_list(v[0] as usize);
+            Req::Length { list, cur, top } => {
+                mailer.probe_list(list);
                 let mut st = mailer.probe_state();
-                st.0 = v[1] as i32;
+                st.0 = cur;
                 mailer.probe_set(st);
                 let mut req = Vec::new();
                 let mut views = Views::default();
@@ -541,27 +657,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     count: 0,
                     frame_rate: 1,
                 };
-                let (dy, sy) = mailer.probe_length(&mut x, v[2] as i32);
+                let (dy, sy) = mailer.probe_length(&mut x, top);
                 println!("[{},{}]", dy.to_bits(), sy.to_bits());
             }
-            "inbox" => {
-                // inbox PARODY ORDER... ; STATE...  (order then states, split by ';')
-                let rest: Vec<&str> = it.collect();
-                let text = rest.join(" ");
-                let (a, b) = text.split_once(';').unwrap();
-                let order: Vec<i64> = nums(&mut a.split_whitespace());
-                let states: Vec<i64> = nums(&mut b.split_whitespace());
+            Req::Inbox(Inbox { parody, order, states }) => {
                 let mut st = fresh(&assets);
-                st.save.set_u8(piney_data::save::offset::PARODY_FLAG, order[0] as u8);
-                for (i, (&m, &s)) in order[1..].iter().zip(&states).enumerate() {
+                st.save.set_u8(piney_data::save::offset::PARODY_FLAG, parody);
+                for (i, (&m, &s)) in order.iter().zip(&states).enumerate() {
                     st.save.set_mail_order(i, m as i16);
                     st.save.set_mail(m as usize, s as u8);
                 }
                 let mut m = Mailer::new(&assets, &st).unwrap();
                 m.probe_reset_inbox();
                 let ret = m.add_mail_list(&mut st);
-                let after: Vec<String> = order[1..].iter().map(|&n| st.save.mail(n as usize).to_string()).collect();
-                let flags: Vec<String> = order[1..]
+                let after: Vec<String> = order.iter().map(|&n| st.save.mail(n as usize).to_string()).collect();
+                let flags: Vec<String> = order
                     .iter()
                     .map(|&n| {
                         let (r, f) = m.probe_flags(n as usize);
@@ -577,22 +687,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     flags.join(",")
                 );
             }
-            "alpha" => {
-                let v = nums(&mut it);
-                println!("{}", cursor_alpha(v[0] as u32, v[1] as u32));
-            }
-            "kanji" => {
-                let kt = match it.next().unwrap() {
-                    "0" => Kt::SmallProportional,
-                    "1" => Kt::SmallFixed,
-                    "2" => Kt::LargeProportional,
+            Req::Alpha { count, rate } => println!("{}", cursor_alpha(count, rate)),
+            Req::Kanji { font, view: [sx, sy, ox, oy], text } => {
+                let kt = match font {
+                    0 => Kt::SmallProportional,
+                    1 => Kt::SmallFixed,
+                    2 => Kt::LargeProportional,
                     _ => Kt::LargeFixed,
                 };
-                let f: Vec<f32> = (0..4).map(|_| it.next().unwrap().parse().unwrap()).collect();
-                let hex = it.next().unwrap_or("");
-                let bytes: Vec<u8> =
-                    (0..hex.len() / 2).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap()).collect();
-                let view = LayerView { sx: f[0], sy: f[1], ox: f[2], oy: f[3], scissor: Scissor::FULL };
+                let bytes = text.map(|t| t.0).unwrap_or_default();
+                let view = LayerView { sx, sy, ox, oy, scissor: Scissor::FULL };
                 let mut k = Kanji::new(kt, 128, 16);
                 let quads = k.disp(&assets.fonts, &bytes, -1, &view, &Names::default());
                 let q: Vec<String> = quads
@@ -619,13 +723,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let hexs: String = k.tex.iter().map(|b| format!("{b:02x}")).collect();
                 println!("{{\"clm\":{},\"tex\":\"{hexs}\",\"quads\":[{}]}}", k.clm, q.join(","));
             }
-            "datascen" => println!("{}", data_probe::scenario(&assets, &mut lines)?),
-            "savemenu" => data_probe::save_menu(&assets, &mut lines)?,
-            "datapar" | "datacur" | "datacursor" | "databtn" => {
-                println!("{}", data_probe::piece(&assets, cmd, &mut it)?)
+            Req::Datascen => println!("{}", data_probe::scenario(&assets, &mut lines)?),
+            Req::Savemenu => data_probe::save_menu(&assets, &mut lines)?,
+            Req::Datapar { rec, slot, no } => {
+                println!("{}", data_probe::piece(&assets, data_probe::Piece::Par(rec, slot, no))?)
             }
-            "nerun" => println!("{}", name_probe::run(&assets, &mut it, &mut lines)?),
-            _ => println!("null"),
+            Req::Datacur { list_no, result, count, rate } => {
+                println!("{}", data_probe::piece(&assets, data_probe::Piece::Cur { list_no, result, count, rate })?)
+            }
+            Req::Datacursor { px, py, small, alpha, result, count, rate } => println!(
+                "{}",
+                data_probe::piece(&assets, data_probe::Piece::Cursor { px, py, small, alpha, result, count, rate })?
+            ),
+            Req::Databtn { bx, by, count, rate } => {
+                println!("{}", data_probe::piece(&assets, data_probe::Piece::Button { bx, by, count, rate })?)
+            }
+            Req::Nerun { hp, sp, new_game } => println!("{}", name_probe::run(&assets, hp, sp, new_game, &mut lines)?),
         }
     }
     Ok(())
@@ -646,6 +759,7 @@ mod data_probe {
     use piney_desktop::draw::anm::Ctx;
     use piney_desktop::draw::view::View;
     use piney_input::{Buttons, Pad};
+    use piney_probe::{Command, HexBytes, until_end};
 
     type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -767,21 +881,93 @@ mod data_probe {
         true
     }
 
-    fn nums(w: &mut std::str::SplitWhitespace) -> Vec<i64> {
-        w.map(
-            |s| {
-                if let Some(h) = s.strip_prefix("0x") {
-                    i64::from_str_radix(h, 16).unwrap()
-                } else {
-                    s.parse().unwrap()
-                }
-            },
-        )
-        .collect()
+    /// A card port's flags: present, PS2, formatted, full, then the
+    /// failures of writes, the index and formatting.
+    fn set_port(p: &mut SimPort, flags: [bool; 7]) {
+        let [present, ps2, formatted, full, fail_write, fail_sys, fail_fmt] = flags;
+        (p.present, p.ps2, p.formatted, p.full) = (present, ps2, formatted, full);
+        (p.fail_write, p.fail_sys, p.fail_fmt) = (fail_write, fail_sys, fail_fmt);
     }
 
-    fn unhex(h: &str) -> Vec<u8> {
-        (0..h.len() / 2).map(|i| u8::from_str_radix(&h[2 * i..2 * i + 2], 16).unwrap()).collect()
+    /// The card and save lines both scripts share.
+    #[derive(Command)]
+    pub enum CardLine {
+        Card {
+            port: i32,
+            flags: [bool; 7],
+        },
+        Dir(i32),
+        /// A file in the volume's directory (the directory made too).
+        File {
+            port: i32,
+            name: String,
+            bytes: Option<HexBytes>,
+        },
+        /// Bytes into the save at a decimal offset.
+        Save {
+            at: usize,
+            bytes: Option<HexBytes>,
+        },
+        /// The card position: port and file.
+        Sys(i32, i32),
+    }
+
+    /// One of `datascen`'s lines.
+    #[derive(Command)]
+    pub enum ScenLine {
+        #[command(flatten)]
+        Card(CardLine),
+        Rate(u32),
+        Frame {
+            direct: u32,
+            push: u32,
+            unpush: u32,
+            repeat: u32,
+            count: u32,
+        },
+    }
+
+    /// One of `savemenu`'s lines.
+    #[derive(Command)]
+    pub enum MenuLine {
+        #[command(flatten)]
+        Card(CardLine),
+        Frames(usize),
+        /// openReqNum 8 at frame F.
+        Open(usize),
+        Rate(u32),
+        /// No controller in port 1 (`ccPad.status` 0).
+        Unplugged,
+        Pad {
+            frame: usize,
+            push: u32,
+            repeat: u32,
+        },
+    }
+
+    impl SimCard {
+        /// A card or save line: the card's state, or the save's bytes; the
+        /// position it names.
+        fn apply(&self, line: CardLine, volume: Volume, save: &mut piney_desktop::SaveState) -> Option<(i32, i32)> {
+            match line {
+                CardLine::Card { port, flags } => set_port(&mut self.port(port), flags),
+                CardLine::Dir(port) => self.port(port).dir = true,
+                CardLine::File { port, name, bytes } => {
+                    let mut p = self.port(port);
+                    p.dir = true;
+                    p.files.insert(
+                        format!("/{}/{name}", card::own_dir_name(volume)),
+                        bytes.map(|b| b.0).unwrap_or_default(),
+                    );
+                }
+                CardLine::Save { at, bytes } => {
+                    let b = bytes.map(|b| b.0).unwrap_or_default();
+                    save.save.bytes_mut()[at..at + b.len()].copy_from_slice(&b);
+                }
+                CardLine::Sys(port, file) => return Some((port, file)),
+            }
+            None
+        }
     }
 
     fn hex(b: &[u8]) -> String {
@@ -798,40 +984,23 @@ mod data_probe {
         let mut rate = 1;
         let mut entered = false;
         let mut frames = Vec::new();
-        for l in lines.by_ref() {
-            let l = l?;
-            let mut w = l.split_whitespace();
-            match w.next() {
-                Some("end") => break,
-                Some("card") => {
-                    let v = nums(&mut w);
-                    let mut p = card.port(v[0] as i32);
-                    (p.present, p.ps2, p.formatted, p.full) = (v[1] != 0, v[2] != 0, v[3] != 0, v[4] != 0);
-                    (p.fail_write, p.fail_sys, p.fail_fmt) = (v[5] != 0, v[6] != 0, v[7] != 0);
+        for line in until_end(lines)? {
+            match line {
+                ScenLine::Card(c) => {
+                    if let Some((port, file)) = card.apply(c, assets.volume, &mut save) {
+                        data.set_card_position(port, file);
+                    }
                 }
-                Some("dir") => card.port(nums(&mut w)[0] as i32).dir = true,
-                Some("file") => {
-                    let port: i32 = w.next().unwrap().parse()?;
-                    let name = w.next().unwrap().to_string();
-                    let bytes = unhex(w.next().unwrap_or(""));
-                    let mut p = card.port(port);
-                    p.dir = true;
-                    p.files.insert(format!("/{}/{name}", card::own_dir_name(assets.volume)), bytes);
-                }
-                Some("save") => {
-                    let at: usize = w.next().unwrap().parse()?;
-                    let b = unhex(w.next().unwrap_or(""));
-                    save.save.bytes_mut()[at..at + b.len()].copy_from_slice(&b);
-                }
-                Some("sys") => {
-                    let v = nums(&mut w);
-                    data.set_card_position(v[0] as i32, v[1] as i32);
-                }
-                Some("rate") => rate = nums(&mut w)[0] as u32,
-                Some("frame") => {
-                    let v = nums(&mut w);
-                    let b = |i: usize| Buttons(v[i] as u32);
-                    let pad = Pad { direct: b(0), push: b(1), unpush: b(2), repeat: b(3), ..Pad::default() };
+                ScenLine::Rate(r) => rate = r,
+                ScenLine::Frame { direct, push, unpush, repeat, count } => {
+                    let b = Buttons;
+                    let pad = Pad {
+                        direct: b(direct),
+                        push: b(push),
+                        unpush: b(unpush),
+                        repeat: b(repeat),
+                        ..Pad::default()
+                    };
                     let mut req = Vec::new();
                     let mut ctx = Ctx::new(View::default());
                     let names = save.names();
@@ -842,7 +1011,7 @@ mod data_probe {
                         save: &mut save,
                         req: &mut req,
                         views: &mut views,
-                        count: v[4] as u32,
+                        count,
                         frame_rate: rate,
                     };
                     trace::start();
@@ -876,7 +1045,6 @@ mod data_probe {
                         ev.join(",")
                     ));
                 }
-                _ => {}
             }
         }
         let mut files = Vec::new();
@@ -909,44 +1077,20 @@ mod data_probe {
         // No controller in port 1 (`ccPad.status` 0).
         let mut unplugged = false;
         let mut script: HashMap<usize, (u32, u32)> = HashMap::new();
-        for l in lines.by_ref() {
-            let l = l?;
-            let mut w = l.split_whitespace();
-            match w.next() {
-                Some("end") => break,
-                Some("frames") => n = nums(&mut w)[0] as usize,
-                Some("open") => open = nums(&mut w)[0] as usize,
-                Some("rate") => rate = nums(&mut w)[0] as u32,
-                Some("unplugged") => unplugged = true,
-                Some("pad") => {
-                    let v = nums(&mut w);
-                    script.insert(v[0] as usize, (v[1] as u32, v[2] as u32));
+        for line in until_end(lines)? {
+            match line {
+                MenuLine::Card(c) => {
+                    if let Some(at) = card.apply(c, assets.volume, &mut save) {
+                        (sys.port, sys.file_num) = at;
+                    }
                 }
-                Some("card") => {
-                    let v = nums(&mut w);
-                    let mut p = card.port(v[0] as i32);
-                    (p.present, p.ps2, p.formatted, p.full) = (v[1] != 0, v[2] != 0, v[3] != 0, v[4] != 0);
-                    (p.fail_write, p.fail_sys, p.fail_fmt) = (v[5] != 0, v[6] != 0, v[7] != 0);
+                MenuLine::Frames(f) => n = f,
+                MenuLine::Open(f) => open = f,
+                MenuLine::Rate(r) => rate = r,
+                MenuLine::Unplugged => unplugged = true,
+                MenuLine::Pad { frame, push, repeat } => {
+                    script.insert(frame, (push, repeat));
                 }
-                Some("dir") => card.port(nums(&mut w)[0] as i32).dir = true,
-                Some("file") => {
-                    let port: i32 = w.next().unwrap().parse()?;
-                    let name = w.next().unwrap().to_string();
-                    let bytes = unhex(w.next().unwrap_or(""));
-                    let mut p = card.port(port);
-                    p.dir = true;
-                    p.files.insert(format!("/{}/{name}", card::own_dir_name(assets.volume)), bytes);
-                }
-                Some("save") => {
-                    let at: usize = w.next().unwrap().parse()?;
-                    let b = unhex(w.next().unwrap_or(""));
-                    save.save.bytes_mut()[at..at + b.len()].copy_from_slice(&b);
-                }
-                Some("sys") => {
-                    let v = nums(&mut w);
-                    (sys.port, sys.file_num) = (v[0] as i32, v[1] as i32);
-                }
-                _ => {}
             }
         }
         let mut menu = DtMenu::new(assets.volume, None, None);
@@ -1015,20 +1159,26 @@ mod data_probe {
         Ok(())
     }
 
-    /// `datapar`, `datacur`, `datacursor`, `databtn`: one call's events.
-    pub fn piece(assets: &Assets, cmd: &str, w: &mut std::str::SplitWhitespace) -> Res<String> {
+    /// `datapar`, `datacur`, `datacursor`, `databtn`: one call.
+    pub enum Piece {
+        Par(HexBytes, usize, i32),
+        Cur { list_no: i32, result: u32, count: u32, rate: u32 },
+        Cursor { px: i32, py: i32, small: bool, alpha: i32, result: u32, count: u32, rate: u32 },
+        Button { bx: i32, by: i32, count: u32, rate: u32 },
+    }
+
+    /// One call's events.
+    pub fn piece(assets: &Assets, piece: Piece) -> Res<String> {
         let mut data = Data::new(assets)?;
         let mut save = super::fresh(assets);
         let mut views = Views::default();
         let mut req = Vec::new();
         let mut ctx = Ctx::new(View::default());
-        let words: Vec<&str> = w.collect();
-        let v: Vec<i64> = words.iter().skip(if cmd == "datapar" { 1 } else { 0 }).map(|s| s.parse().unwrap()).collect();
-        let (count, rate) = match cmd {
-            "datacur" => (v[2], v[3]),
-            "datacursor" => (v[5], v[6]),
-            "databtn" => (v[2], v[3]),
-            _ => (0, 1),
+        let (count, rate) = match piece {
+            Piece::Cur { count, rate, .. } | Piece::Cursor { count, rate, .. } | Piece::Button { count, rate, .. } => {
+                (count, rate)
+            }
+            Piece::Par(..) => (0, 1),
         };
         let names = save.names();
         let mut x = MailCtx {
@@ -1038,20 +1188,21 @@ mod data_probe {
             save: &mut save,
             req: &mut req,
             views: &mut views,
-            count: count as u32,
-            frame_rate: rate as u32,
+            count,
+            frame_rate: rate,
         };
         data.probe_set_data(&mut x);
         trace::start();
-        match cmd {
-            "datapar" => {
-                let mut rec = [0u8; INFO_SIZE];
-                rec.copy_from_slice(&unhex(words[0]));
-                data.probe_set_save_par(&mut x, &rec, v[0] as usize, v[1] as i32);
+        match piece {
+            Piece::Par(rec, slot, no) => {
+                let rec: [u8; INFO_SIZE] = rec.0.try_into().map_err(|_| "a record of INFO_SIZE bytes")?;
+                data.probe_set_save_par(&mut x, &rec, slot, no);
             }
-            "datacur" => data.probe_draw_cur(&mut x, v[0] as i32, v[1] as u32),
-            "datacursor" => data.probe_cursor(&mut x, v[0] as i32, v[1] as i32, v[2] != 0, v[3] as i32, v[4] as u32),
-            _ => data.probe_button(&mut x, v[0] as i32, v[1] as i32),
+            Piece::Cur { list_no, result, .. } => data.probe_draw_cur(&mut x, list_no, result),
+            Piece::Cursor { px, py, small, alpha, result, .. } => {
+                data.probe_cursor(&mut x, px, py, small, alpha, result)
+            }
+            Piece::Button { bx, by, .. } => data.probe_button(&mut x, bx, by),
         }
         Ok(format!("[{}]", trace::stop().join(",")))
     }
@@ -1064,8 +1215,15 @@ mod name_probe {
     use piney_desktop::save::offset;
     use piney_desktop::{Request, Se};
     use piney_input::{Buttons, Pad};
+    use piney_probe::{Command, until_end};
 
     type Res<T> = Result<T, Box<dyn std::error::Error>>;
+
+    /// A frame: the pad, and whether to trace its draws.
+    #[derive(Command)]
+    enum Step {
+        Pad { push: u32, unpush: u32, repeat: u32, draw: bool },
+    }
 
     fn cstr(b: &[u8]) -> String {
         b.iter().take_while(|&&c| c != 0).map(|c| format!("{c:02x}")).collect()
@@ -1075,28 +1233,20 @@ mod name_probe {
     /// calls, then the names in the save.
     pub fn run<I: Iterator<Item = std::io::Result<String>>>(
         assets: &Assets,
-        it: &mut std::str::SplitWhitespace,
+        hp: i16,
+        sp: i16,
+        new_game: u8,
         lines: &mut I,
     ) -> Res<String> {
-        let v: Vec<i64> = it.map(|s| s.parse().unwrap()).collect();
         let mut state = super::fresh(assets);
-        state.save.set_i16(offset::SPC_PARAM + SPC_MAX_HP, v[0] as i16);
-        state.save.set_i16(offset::SPC_PARAM + SPC_MAX_SP, v[1] as i16);
-        state.save.set_u8(offset::NEW_GAME_FLAG, v[2] as u8);
+        state.save.set_i16(offset::SPC_PARAM + SPC_MAX_HP, hp);
+        state.save.set_i16(offset::SPC_PARAM + SPC_MAX_SP, sp);
+        state.save.set_u8(offset::NEW_GAME_FLAG, new_game);
         let mut ne = NameEntry::of(assets.volume, &assets.archive, &state)?;
         let mut frames = Vec::new();
-        for l in lines.by_ref() {
-            let l = l?;
-            let mut w = l.split_whitespace();
-            match w.next() {
-                Some("end") => break,
-                Some("pad") => {}
-                _ => continue,
-            }
-            let p: Vec<u32> = w.map(|s| s.parse().unwrap()).collect();
-            let pad = Pad { push: Buttons(p[0]), unpush: Buttons(p[1]), repeat: Buttons(p[2]), ..Pad::default() };
+        for Step::Pad { push, unpush, repeat, draw } in until_end(lines)? {
+            let pad = Pad { push: Buttons(push), unpush: Buttons(unpush), repeat: Buttons(repeat), ..Pad::default() };
             let was = ne.done();
-            let draw = p[3] != 0;
             if draw {
                 trace::start();
             }

@@ -28,7 +28,9 @@ use piney_battle::world::{AnmSlot, CharHit, Note, World};
 use piney_data::save::SaveData;
 
 use crate::party_ai::{msg_json, opt, read_msg, show};
-use crate::{Toks, list, read_char};
+use piney_probe::{Command, Counted, Error, HexBytes};
+
+use crate::{Rec, Record, Toks, list, read_char, v4};
 
 /// A `RouteSearchByMap` answer: what it returns and leaves in the
 /// navigation. `Scripted` sets the fields the search sets (`goal_pos` the
@@ -261,17 +263,13 @@ fn town_text(at: u32, i: i32) -> String {
     format!("\"{}\"", hex(t.line(at, i).unwrap_or_default().iter().copied()))
 }
 
-fn v4(t: &mut Toks) -> V4 {
-    std::array::from_fn(|_| t.u32())
-}
-
 /// A hex token ("-" for none) as bytes.
-fn hex_bytes(t: &mut Toks) -> Vec<u8> {
-    let s = t.word();
-    if s == "-" {
-        return Vec::new();
+fn hex_bytes(t: &mut Toks) -> Result<Vec<u8>, Error> {
+    if t.0.peek() == Some("-") {
+        t.word()?;
+        return Ok(Vec::new());
     }
-    (0..s.len() / 2).map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).expect("hex")).collect()
+    Ok(t.arg::<HexBytes>()?.0)
 }
 
 fn hex(b: impl IntoIterator<Item = u8>) -> String {
@@ -280,29 +278,29 @@ fn hex(b: impl IntoIterator<Item = u8>) -> String {
 }
 
 /// [`crate::party_ai::read_ai`] and then the member's navigation.
-fn read_ai(t: &mut Toks, key: usize) -> Ai {
-    let mut a = crate::party_ai::read_ai(t, key);
+fn read_ai(t: &mut Toks, key: usize) -> Result<Ai, Error> {
+    let mut a = crate::party_ai::read_ai(t, key)?;
     let n = &mut a.navi;
-    n.goal_pos = v4(t);
-    n.start_x = t.i16();
-    n.start_y = t.i16();
-    n.goal_x = t.i16();
-    n.goal_y = t.i16();
-    n.name = t.i16();
-    n.step = t.i16();
-    n.landmark = t.i16();
-    n.dist = t.u32();
-    n.dirc = t.u32();
-    n.map_x = t.i16();
-    n.map_y = t.i16();
-    n.map_s = t.i16();
-    let r = hex_bytes(t);
+    n.goal_pos = v4(t)?;
+    n.start_x = t.arg::<i16>()?;
+    n.start_y = t.arg::<i16>()?;
+    n.goal_x = t.arg::<i16>()?;
+    n.goal_y = t.arg::<i16>()?;
+    n.name = t.arg::<i16>()?;
+    n.step = t.arg::<i16>()?;
+    n.landmark = t.arg::<i16>()?;
+    n.dist = t.arg::<u32>()?;
+    n.dirc = t.arg::<u32>()?;
+    n.map_x = t.arg::<i16>()?;
+    n.map_y = t.arg::<i16>()?;
+    n.map_s = t.arg::<i16>()?;
+    let r = hex_bytes(t)?;
     n.route.copy_from_slice(&r[..48]);
-    n.pad = [t.int() as u8, t.int() as u8];
-    n.beacon_num = t.i32();
-    let b = hex_bytes(t);
+    n.pad = [t.arg::<u8>()?, t.arg::<u8>()?];
+    n.beacon_num = t.arg::<i32>()?;
+    let b = hex_bytes(t)?;
     n.beacon = b.chunks(2).map(|c| [c[0], c[1]]).collect();
-    a
+    Ok(a)
 }
 
 /// [`crate::party_ai::ai_fields`] and then the member's navigation.
@@ -353,7 +351,7 @@ fn crc32(data: impl IntoIterator<Item = u8>) -> u32 {
 }
 
 /// Everything a check sets up.
-struct Setup {
+pub(crate) struct Setup {
     scene: Scene,
     crew: Crew,
     party: Party,
@@ -367,20 +365,26 @@ struct Setup {
     script: Script,
 }
 
-fn read_world(t: &mut Toks) -> Setup {
-    let n = t.int() as usize;
+impl Record for Setup {
+    fn read(t: &mut Toks) -> Result<Setup, Error> {
+        read_world(t)
+    }
+}
+
+fn read_world(t: &mut Toks) -> Result<Setup, Error> {
+    let n = t.arg::<usize>()?;
     let mut scene = Scene::default();
     let mut crew = Crew::default();
     for i in 0..n {
-        let mut c = read_char(t);
-        let dirc = v4(t);
-        c.spc_char.act_num_old = t.i16();
-        let transparency = t.u32();
-        let set_transparency = t.u32();
-        let radius = t.u32();
-        let velocity = t.u32();
-        let hit_sw = t.int() != 0;
-        c.base_mut().height = t.u32();
+        let mut c = read_char(t)?;
+        let dirc = v4(t)?;
+        c.spc_char.act_num_old = t.arg::<i16>()?;
+        let transparency = t.arg::<u32>()?;
+        let set_transparency = t.arg::<u32>()?;
+        let radius = t.arg::<u32>()?;
+        let velocity = t.arg::<u32>()?;
+        let hit_sw = t.arg::<bool>()?;
+        c.base_mut().height = t.arg::<u32>()?;
         if let Body::Spc(p) = &mut c.body {
             p.velocity = velocity;
         }
@@ -401,66 +405,66 @@ fn read_world(t: &mut Toks) -> Setup {
         crew.spc.insert(i, s);
         scene.chars.push(c);
     }
-    let k = t.int();
-    scene.pc_list = (0..k).map(|_| t.int() as usize).collect();
-    let k = t.int();
-    scene.ene_list = (0..k).map(|_| t.int() as usize).collect();
+    let k = t.arg::<i64>()?;
+    scene.pc_list = (0..k).map(|_| t.arg::<usize>()).collect::<Result<_, Error>>()?;
+    let k = t.arg::<i64>()?;
+    scene.ene_list = (0..k).map(|_| t.arg::<usize>()).collect::<Result<_, Error>>()?;
     let mut party = Party::default();
     for m in party.members.iter_mut() {
-        *m = opt(t);
+        *m = opt(t)?;
     }
     for i in party.ids.iter_mut() {
-        *i = t.i32();
+        *i = t.arg::<i32>()?;
     }
-    party.num = t.i32();
+    party.num = t.arg::<i32>()?;
     let game = Game {
-        in_battle: t.i32(),
-        area: t.i32(),
-        field: t.i32(),
-        field_type: t.i32(),
-        field_attr: t.i32(),
-        menu_type: t.i32(),
-        event_lock: t.i32(),
-        spc_battle_condition: t.i16(),
-        party_strategy: t.i32(),
-        player: opt(t),
-        field_24: t.i32(),
-        pg_ride_flag: t.i32(),
+        in_battle: t.arg::<i32>()?,
+        area: t.arg::<i32>()?,
+        field: t.arg::<i32>()?,
+        field_type: t.arg::<i32>()?,
+        field_attr: t.arg::<i32>()?,
+        menu_type: t.arg::<i32>()?,
+        event_lock: t.arg::<i32>()?,
+        spc_battle_condition: t.arg::<i16>()?,
+        party_strategy: t.arg::<i32>()?,
+        player: opt(t)?,
+        field_24: t.arg::<i32>()?,
+        pg_ride_flag: t.arg::<i32>()?,
         area_prev: 0,
         server: 0,
     };
     let mut save = SaveData::new();
-    save.set_u8(0x220d, t.int() as u8);
-    let spc_registry_num = t.i32();
-    let k = t.int();
+    save.set_u8(0x220d, t.arg::<u8>()?);
+    let spc_registry_num = t.arg::<i32>()?;
+    let k = t.arg::<i64>()?;
     for _ in 0..k {
-        let key = t.int() as usize;
-        let a = read_ai(t, key);
+        let key = t.arg::<usize>()?;
+        let a = read_ai(t, key)?;
         crew.ais.insert(key, a);
     }
     let s = &mut crew.sys;
-    s.time = t.u32();
-    s.entry_num = t.i16();
-    s.history_top = t.i16();
-    s.next_id = t.i16();
+    s.time = t.arg::<u32>()?;
+    s.entry_num = t.arg::<i16>()?;
+    s.history_top = t.arg::<i16>()?;
+    s.next_id = t.arg::<i16>()?;
     for m in s.msg_buff.iter_mut() {
-        *m = read_msg(t);
+        *m = read_msg(t)?;
     }
     for m in s.msg_history.iter_mut() {
-        *m = read_msg(t);
+        *m = read_msg(t)?;
     }
     for e in s.entry.iter_mut() {
-        *e = opt(t);
+        *e = opt(t)?;
     }
-    let rng = Rand(t.int() as u64);
-    let ai_open_dirc = t.u32();
-    let k = t.int();
-    let lines: VecDeque<u32> = (0..k).map(|_| t.u32()).collect();
+    let rng = Rand(t.arg::<u64>()?);
+    let ai_open_dirc = t.arg::<u32>()?;
+    let k = t.arg::<i64>()?;
+    let lines: VecDeque<u32> = (0..k).map(|_| t.arg::<u32>()).collect::<Result<_, Error>>()?;
     LINES.with(|l| *l.borrow_mut() = lines);
-    let mut path = PathMap { ready: t.i32(), ..PathMap::default() };
-    let region = [t.i32(), t.i32(), t.i32(), t.i32()];
-    let link = hex_bytes(t);
-    let cost = hex_bytes(t);
+    let mut path = PathMap { ready: t.arg::<i32>()?, ..PathMap::default() };
+    let region = [t.arg::<i32>()?, t.arg::<i32>()?, t.arg::<i32>()?, t.arg::<i32>()?];
+    let link = hex_bytes(t)?;
+    let cost = hex_bytes(t)?;
     let [x0, y0, w, h] = region;
     for x in 0..w {
         for y in 0..h {
@@ -470,69 +474,71 @@ fn read_world(t: &mut Toks) -> Setup {
         }
     }
     let mut script = Script { map2d: vec![0; 0x1_0000], ..Script::default() };
-    let [mx, my, mw, mh] = [t.i32(), t.i32(), t.i32(), t.i32()];
-    let m = hex_bytes(t);
+    let [mx, my, mw, mh] = [t.arg::<i32>()?, t.arg::<i32>()?, t.arg::<i32>()?, t.arg::<i32>()?];
+    let m = hex_bytes(t)?;
     for x in 0..mw {
         for y in 0..mh {
             script.map2d[((mx + x) * 256 + my + y) as usize] = m[(x * mh + y) as usize];
         }
     }
-    script.info = [t.i32(), t.i32(), t.i32()];
-    let k = t.int();
-    script.infos = (0..k).map(|_| [t.i32(), t.i32(), t.i32()]).collect();
-    let num = t.i32();
-    let marks = (0..=num.max(0)).map(|_| Landmark { pos: v4(t), name: t.i32() }).collect();
+    script.info = [t.arg::<i32>()?, t.arg::<i32>()?, t.arg::<i32>()?];
+    let k = t.arg::<i64>()?;
+    script.infos =
+        (0..k).map(|_| Ok([t.arg::<i32>()?, t.arg::<i32>()?, t.arg::<i32>()?])).collect::<Result<_, Error>>()?;
+    let num = t.arg::<i32>()?;
+    let marks =
+        (0..=num.max(0)).map(|_| Ok(Landmark { pos: v4(t)?, name: t.arg::<i32>()? })).collect::<Result<_, Error>>()?;
     let town = TownMap { num, marks };
-    let k = t.int();
+    let k = t.arg::<i64>()?;
     for _ in 0..k {
-        let kind = t.int();
-        let ret = t.i32();
+        let kind = t.arg::<i64>()?;
+        let ret = t.arg::<i32>()?;
         if kind == 0 {
-            let name = t.i16();
-            let step = t.i16();
-            let dist = t.u32();
-            let dirc = t.u32();
-            let r = hex_bytes(t);
+            let name = t.arg::<i16>()?;
+            let step = t.arg::<i16>()?;
+            let dist = t.arg::<u32>()?;
+            let dirc = t.arg::<u32>()?;
+            let r = hex_bytes(t)?;
             let mut route = [0u8; 48];
             route.copy_from_slice(&r[..48]);
             script.routes.push_back(Route::Scripted { ret, name, step, dist, dirc, route });
         } else {
             let mut n = Navi::new();
-            n.goal_pos = v4(t);
-            n.start_x = t.i16();
-            n.start_y = t.i16();
-            n.goal_x = t.i16();
-            n.goal_y = t.i16();
-            n.name = t.i16();
-            let finish = t.i16();
-            n.step = t.i16();
-            n.landmark = t.i16();
-            n.dist = t.u32();
-            n.dirc = t.u32();
-            n.map_x = t.i16();
-            n.map_y = t.i16();
-            n.map_s = t.i16();
-            let r = hex_bytes(t);
+            n.goal_pos = v4(t)?;
+            n.start_x = t.arg::<i16>()?;
+            n.start_y = t.arg::<i16>()?;
+            n.goal_x = t.arg::<i16>()?;
+            n.goal_y = t.arg::<i16>()?;
+            n.name = t.arg::<i16>()?;
+            let finish = t.arg::<i16>()?;
+            n.step = t.arg::<i16>()?;
+            n.landmark = t.arg::<i16>()?;
+            n.dist = t.arg::<u32>()?;
+            n.dirc = t.arg::<u32>()?;
+            n.map_x = t.arg::<i16>()?;
+            n.map_y = t.arg::<i16>()?;
+            n.map_s = t.arg::<i16>()?;
+            let r = hex_bytes(t)?;
             n.route.copy_from_slice(&r[..48]);
-            n.pad = [t.int() as u8, t.int() as u8];
-            n.beacon_num = t.i32();
+            n.pad = [t.arg::<u8>()?, t.arg::<u8>()?];
+            n.beacon_num = t.arg::<i32>()?;
             script.routes.push_back(Route::Found { ret, navi: Box::new(n), finish });
         }
     }
-    let k = t.int();
+    let k = t.arg::<i64>()?;
     for _ in 0..k {
-        let name = t.i16();
-        let p = v4(t);
+        let name = t.arg::<i16>()?;
+        let p = v4(t)?;
         script.points.insert(name, p);
     }
-    let k = t.int();
+    let k = t.arg::<i64>()?;
     for _ in 0..k {
-        let i = t.i32();
-        let p = v4(t);
+        let i = t.arg::<i32>()?;
+        let p = v4(t)?;
         script.markers.insert(i, p);
     }
     let keep = Keep { follow: FollowState { ai_open_dirc }, path, town };
-    Setup { scene, crew, party, game, save, spc_registry_num, rng, keep, region, script }
+    Ok(Setup { scene, crew, party, game, save, spc_registry_num, rng, keep, region, script })
 }
 
 impl Setup {
@@ -617,7 +623,7 @@ impl Setup {
 }
 
 /// Runs one operation; returns its result fields (JSON members).
-fn run_op(w: &mut Setup, tables: &Tables, op: &str, a: &[i64]) -> String {
+fn run_op(w: &mut Setup, tables: &Tables, op: Op, a: &[i64]) -> String {
     let vec_at = |i: usize| -> V4 { std::array::from_fn(|k| a[i + k] as u32) };
     let key = a.first().map_or(0, |&k| k as usize);
     let area = w.game.area;
@@ -633,14 +639,14 @@ fn run_op(w: &mut Setup, tables: &Tables, op: &str, a: &[i64]) -> String {
         };
     }
     match op {
-        "SetPathFindingMap" => {
+        Op::SetPathFindingMap => {
             w.keep.path.set_path_finding_map(area, &mut w.script);
             "\"ret\":0".into()
         }
-        "PathFindingF" | "PathFinding" => {
+        Op::PathFindingF | Op::PathFinding => {
             let ai = w.crew.ais.get_mut(&key).expect("an AI");
             let mut finish = ai.navi_finish;
-            let r = if op == "PathFindingF" {
+            let r = if op == Op::PathFindingF {
                 ai.navi.path_finding(&mut finish, area, &mut w.keep.path, &mut w.script, vec_at(1), vec_at(5))
             } else {
                 let c = |i: usize| a[i] as i32;
@@ -649,41 +655,41 @@ fn run_op(w: &mut Setup, tables: &Tables, op: &str, a: &[i64]) -> String {
             ai.navi_finish = finish;
             format!("\"ret\":{r}")
         }
-        "Heuristic" => {
+        Op::Heuristic => {
             let n = w.crew.ais[&key].navi.clone();
             format!("\"ret\":{}", n.heuristic_type1(&mut w.keep.path))
         }
-        "ShortPath" => {
+        Op::ShortPath => {
             let n = w.crew.ais[&key].navi.clone();
             format!("\"ret\":{}", i32::from(n.short_path(&mut w.keep.path, a[1] as i32, a[2] as i32)))
         }
-        "MakeBeaconTbl" => {
+        Op::MakeBeaconTbl => {
             let n = w.crew.ais[&key].navi.clone();
             match n.make_beacon_tbl(&mut w.keep.path, a[1] as i32, a[2] as i32) {
                 Some(tbl) => format!("\"ret\":{},\"tbl\":\"{}\"", tbl.len(), hex(tbl.iter().flatten().copied())),
                 None => "\"ret\":0,\"tbl\":\"-\"".into(),
             }
         }
-        "SetBeacon" => {
+        Op::SetBeacon => {
             let tbl: Vec<[u8; 4]> = a[1..].chunks(4).map(|c| std::array::from_fn(|k| c[k] as u8)).collect();
             format!("\"ret\":{}", navi_mut!().set_beacon(&tbl))
         }
-        "LinkInfo" => format!("\"ret\":{}", navi!().link_info(&w.keep.path, a[1] as i32, a[2] as i32)),
-        "MinimumLinkDirc" => format!("\"ret\":{}", navi!().minimum_link_dirc(&w.keep.path, a[1] as i32, a[2] as i32)),
-        "LinkNum" => format!("\"ret\":{}", navi!().link_num(&w.keep.path, a[1] as i32, a[2] as i32)),
-        "CheckBeaconPos" => format!("\"ret\":0,\"vec\":{}", list(navi!().check_beacon_pos(a[1] as i32))),
-        "CheckBeaconPos2D" => format!("\"ret\":0,\"vec\":{}", list(navi!().check_beacon_pos_2d(a[1] as i32))),
-        "GetDestination" => {
+        Op::LinkInfo => format!("\"ret\":{}", navi!().link_info(&w.keep.path, a[1] as i32, a[2] as i32)),
+        Op::MinimumLinkDirc => format!("\"ret\":{}", navi!().minimum_link_dirc(&w.keep.path, a[1] as i32, a[2] as i32)),
+        Op::LinkNum => format!("\"ret\":{}", navi!().link_num(&w.keep.path, a[1] as i32, a[2] as i32)),
+        Op::CheckBeaconPos => format!("\"ret\":0,\"vec\":{}", list(navi!().check_beacon_pos(a[1] as i32))),
+        Op::CheckBeaconPos2D => format!("\"ret\":0,\"vec\":{}", list(navi!().check_beacon_pos_2d(a[1] as i32))),
+        Op::GetDestination => {
             let mut p = vec_at(1);
             let r = navi!().get_destination(area, &w.keep.town, &mut p);
             format!("\"ret\":{r},\"vec\":{}", list(p))
         }
-        "SetDungeonMapInfo" => {
+        Op::SetDungeonMapInfo => {
             let n = &mut w.crew.ais.get_mut(&key).expect("an AI").navi;
             n.set_dungeon_map_info(&mut w.script);
             "\"ret\":0".into()
         }
-        "Ctor" => {
+        Op::Ctor => {
             let ai = w.crew.ais.get_mut(&key).expect("an AI");
             let mut n = Navi::new();
             // The fields the constructor leaves alone.
@@ -702,8 +708,8 @@ fn run_op(w: &mut Setup, tables: &Tables, op: &str, a: &[i64]) -> String {
             ai.navi = n;
             "\"ret\":0".into()
         }
-        "SearchLandmark" => format!("\"ret\":{}", w.keep.town.search_landmark(a[0] as i32)),
-        "GetLandmarkPos" => {
+        Op::SearchLandmark => format!("\"ret\":{}", w.keep.town.search_landmark(a[0] as i32)),
+        Op::GetLandmarkPos => {
             let mut p = vec_at(1);
             let r = match w.keep.town.landmark_pos(a[0] as i32) {
                 Some(v) => {
@@ -714,15 +720,15 @@ fn run_op(w: &mut Setup, tables: &Tables, op: &str, a: &[i64]) -> String {
             };
             format!("\"ret\":{r},\"vec\":{}", list(p))
         }
-        "SearchNearLandmark" => format!("\"ret\":{}", w.keep.town.search_near_landmark(tables.volume, vec_at(0))),
-        "SearchNearLandmarkN" => {
+        Op::SearchNearLandmark => format!("\"ret\":{}", w.keep.town.search_near_landmark(tables.volume, vec_at(0))),
+        Op::SearchNearLandmarkN => {
             format!("\"ret\":{}", w.keep.town.search_near_landmark_n(tables.volume, vec_at(0), a[4] as i32))
         }
-        "SetNaviMap" => {
+        Op::SetNaviMap => {
             w.keep.town.set_navi_map(&mut w.script);
             "\"ret\":0".into()
         }
-        "poke" => {
+        Op::Poke => {
             let ai = w.crew.ais.get_mut(&key).expect("an AI");
             let v = a[2] as i16;
             match a[1] {
@@ -733,11 +739,11 @@ fn run_op(w: &mut Setup, tables: &Tables, op: &str, a: &[i64]) -> String {
             }
             "\"ret\":0".into()
         }
-        "setpos" => {
+        Op::Setpos => {
             w.scene.chars[key].pos = vec_at(1);
             "\"ret\":0".into()
         }
-        "townfull" | "manualfull" | "brainsfull" => composed(w, tables, op, key, a),
+        Op::Townfull | Op::Manualfull | Op::Brainsfull => composed(w, tables, op, key, a),
         _ => {
             let mut rt = Rt;
             let mut ctx = Ctx {
@@ -759,16 +765,16 @@ fn run_op(w: &mut Setup, tables: &Tables, op: &str, a: &[i64]) -> String {
             };
             let mut vec = None;
             let r: i64 = match op {
-                "distpl" => {
+                Op::Distpl => {
                     let body = ctx.crew.ais[&key].body;
                     let d = distance_to_target(tables.volume, ctx.scene, body, ctx.party.members[0]);
                     ctx.crew.ais.get_mut(&key).expect("an AI").dist_pl = d;
                     0
                 }
-                "townframe" | "beaconframe" => {
+                Op::Townframe | Op::Beaconframe => {
                     let body = ctx.crew.ais[&key].body;
                     ctx.scene.chars[body].pos = vec_at(1);
-                    if op == "townframe" {
+                    if op == Op::Townframe {
                         let kite = ctx.party.members[0];
                         if let Some(k) = kite {
                             ctx.scene.chars[k].pos = vec_at(5);
@@ -781,36 +787,36 @@ fn run_op(w: &mut Setup, tables: &Tables, op: &str, a: &[i64]) -> String {
                         0
                     }
                 }
-                "MoveP2P" => i64::from(ctx.move_p2p(key, vec_at(1), vec_at(5), a[9] as i32)),
-                "SetTargetPosDirc" => {
+                Op::MoveP2P => i64::from(ctx.move_p2p(key, vec_at(1), vec_at(5), a[9] as i32)),
+                Op::SetTargetPosDirc => {
                     ctx.set_target_pos_dirc(key, vec_at(1));
                     0
                 }
-                "FollowBeacon" => {
+                Op::FollowBeacon => {
                     ctx.follow_beacon(&mut nav, key);
                     0
                 }
-                "CheckGoalBeaconPos" => ctx.check_goal_beacon_pos(key, vec_at(1)).into(),
-                "ManualControl" => ctx.manual_control(&mut nav, key).into(),
-                "ManualMode" => {
+                Op::CheckGoalBeaconPos => ctx.check_goal_beacon_pos(key, vec_at(1)).into(),
+                Op::ManualControl => ctx.manual_control(&mut nav, key).into(),
+                Op::ManualMode => {
                     ctx.manual_mode(key);
                     0
                 }
-                "SetRemoteCmd" => {
+                Op::SetRemoteCmd => {
                     ctx.set_remote_cmd(key, a[1] as i32);
                     0
                 }
-                "SetGoalPos" => {
+                Op::SetGoalPos => {
                     ctx.set_goal_pos(&mut nav, key, vec_at(1), a[5] as i32);
                     0
                 }
-                "FollowTargetTown" => {
+                Op::FollowTargetTown => {
                     ctx.follow_target_town(key, usize::try_from(a[1]).ok());
                     0
                 }
-                "TownNavigator" | "TownNavigatorPoint" => {
+                Op::TownNavigator | Op::TownNavigatorPoint => {
                     let mut goal = vec_at(1);
-                    let r = if op == "TownNavigator" {
+                    let r = if op == Op::TownNavigator {
                         ctx.town_navigator(&mut nav, key, &mut goal, vec_at(5), a[9] as i32)
                     } else {
                         ctx.town_navigator_point(&mut nav, key, &mut goal, vec_at(5), a[9] as i32)
@@ -818,10 +824,10 @@ fn run_op(w: &mut Setup, tables: &Tables, op: &str, a: &[i64]) -> String {
                     vec = Some(goal);
                     r.into()
                 }
-                "TownNavigatorPos" => ctx.town_navigator_pos(&mut nav, key, vec_at(1), vec_at(5)).into(),
-                "MessageIndex" => ctx.message_index(key).into(),
-                "ActInTown" => ctx.act_in_town(&mut nav, key).into(),
-                "perform" => {
+                Op::TownNavigatorPos => ctx.town_navigator_pos(&mut nav, key, vec_at(1), vec_at(5)).into(),
+                Op::MessageIndex => ctx.message_index(key).into(),
+                Op::ActInTown => ctx.act_in_town(&mut nav, key).into(),
+                Op::Perform => {
                     let body = ctx.crew.ais[&key].body;
                     let call = match a[1] {
                         0 => Call::PathFinding { me: body, from: vec_at(2), to: vec_at(6) },
@@ -832,7 +838,7 @@ fn run_op(w: &mut Setup, tables: &Tables, op: &str, a: &[i64]) -> String {
                     };
                     ai_move::perform(call, &mut ctx, &mut nav).map_or(-999, i64::from)
                 }
-                _ => return format!("\"error\":\"unknown navi op {op}\""),
+                _ => unreachable!("answered above"),
             };
             match vec {
                 Some(v) => format!("\"ret\":{r},\"vec\":{}", list(v)),
@@ -849,10 +855,10 @@ fn run_op(w: &mut Setup, tables: &Tables, op: &str, a: &[i64]) -> String {
 /// world; the rest goes to [`Rt`]. `townfull` and `brainsfull` first put
 /// the member at `a[1..5]` and Kite at `a[5..9]` (`townfull` measures
 /// `distPl` as `ccAI::Brains` would have).
-fn composed(w: &mut Setup, tables: &Tables, op: &str, key: usize, a: &[i64]) -> String {
+fn composed(w: &mut Setup, tables: &Tables, op: Op, key: usize, a: &[i64]) -> String {
     let vec_at = |i: usize| -> V4 { std::array::from_fn(|k| a[i + k] as u32) };
     let body = w.crew.ais[&key].body;
-    if op != "manualfull" {
+    if op != Op::Manualfull {
         w.scene.chars[body].pos = vec_at(1);
         if let Some(k) = w.party.members[0] {
             w.scene.chars[k].pos = vec_at(5);
@@ -862,7 +868,7 @@ fn composed(w: &mut Setup, tables: &Tables, op: &str, key: usize, a: &[i64]) -> 
             s.run_flag = a[10] & 0x20 != 0;
         }
     }
-    if op == "townfull" {
+    if op == Op::Townfull {
         let d = distance_to_target(tables.volume, &w.scene, body, w.party.members[0]);
         w.crew.ais.get_mut(&key).expect("an AI").dist_pl = d;
     }
@@ -889,36 +895,90 @@ fn composed(w: &mut Setup, tables: &Tables, op: &str, key: usize, a: &[i64]) -> 
         rng: &mut w.rng,
     };
     let r = match op {
-        "townfull" => mov.call_ctx(Call::ActInTown { me: body }, p),
-        "manualfull" => mov.call_ctx(Call::ManualControl { me: body }, p),
+        Op::Townfull => mov.call_ctx(Call::ActInTown { me: body }, p),
+        Op::Manualfull => mov.call_ctx(Call::ManualControl { me: body }, p),
         _ => p.ctx(&mut mov).brains(key),
     };
     format!("\"ret\":{r}")
 }
 
-/// Answers a command this module knows; None for any other.
-pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables) -> Option<String> {
-    if cmd != "navi" {
-        return None;
-    }
-    let flags = t.int();
+/// A navigation operation, by the game's name (the probe's own in lower
+/// case).
+#[derive(Command, Clone, Copy, PartialEq, Eq)]
+#[command(verbatim)]
+pub(crate) enum Op {
+    SetPathFindingMap,
+    PathFindingF,
+    PathFinding,
+    Heuristic,
+    ShortPath,
+    MakeBeaconTbl,
+    SetBeacon,
+    LinkInfo,
+    MinimumLinkDirc,
+    LinkNum,
+    CheckBeaconPos,
+    CheckBeaconPos2D,
+    GetDestination,
+    SetDungeonMapInfo,
+    Ctor,
+    SearchLandmark,
+    GetLandmarkPos,
+    SearchNearLandmark,
+    SearchNearLandmarkN,
+    SetNaviMap,
+    #[command(name = "poke")]
+    Poke,
+    #[command(name = "setpos")]
+    Setpos,
+    #[command(name = "townfull")]
+    Townfull,
+    #[command(name = "manualfull")]
+    Manualfull,
+    #[command(name = "brainsfull")]
+    Brainsfull,
+    #[command(name = "distpl")]
+    Distpl,
+    #[command(name = "townframe")]
+    Townframe,
+    #[command(name = "beaconframe")]
+    Beaconframe,
+    MoveP2P,
+    SetTargetPosDirc,
+    FollowBeacon,
+    CheckGoalBeaconPos,
+    ManualControl,
+    ManualMode,
+    SetRemoteCmd,
+    SetGoalPos,
+    FollowTargetTown,
+    TownNavigator,
+    TownNavigatorPoint,
+    TownNavigatorPos,
+    MessageIndex,
+    ActInTown,
+    #[command(name = "perform")]
+    Perform,
+}
+
+#[derive(Command)]
+pub(crate) enum Req {
+    /// Flags (1 the path maps in each snapshot, 2 the bus in the last
+    /// only), the operations (`OP NARGS ARGS..`) and the world.
+    Navi { flags: i64, ops: Counted<(Op, Counted<i64>)>, world: Rec<Setup> },
+}
+
+pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
+    let Req::Navi { flags, ops: Counted(ops), world: Rec(mut w) } = req;
     let (path, sys_last) = (flags & 1 != 0, flags & 2 != 0);
-    let nops = t.int();
-    let ops: Vec<(String, Vec<i64>)> = (0..nops)
-        .map(|_| {
-            let name = t.word().to_string();
-            let k = t.int();
-            (name, (0..k).map(|_| t.int()).collect())
-        })
-        .collect();
-    let mut w = read_world(t);
     let mut out = Vec::new();
-    for (k, (op, args)) in ops.iter().enumerate() {
+    let n = ops.len();
+    for (k, (op, Counted(args))) in ops.into_iter().enumerate() {
         CALLS.with(|c| c.borrow_mut().clear());
-        let r = run_op(&mut w, tables, op, args);
+        let r = run_op(&mut w, tables, op, &args);
         let calls = CALLS.with(|c| std::mem::take(&mut *c.borrow_mut()));
-        let sys = !sys_last || k + 1 == ops.len();
-        out.push(format!("{{{r},{}}}", w.snapshot(&calls, path, op == "SetNaviMap", sys)));
+        let sys = !sys_last || k + 1 == n;
+        out.push(format!("{{{r},{}}}", w.snapshot(&calls, path, op == Op::SetNaviMap, sys)));
     }
-    Some(format!("[{}]", out.join(",")))
+    format!("[{}]", out.join(","))
 }

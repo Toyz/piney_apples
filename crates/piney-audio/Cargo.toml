@@ -13,6 +13,7 @@ cpal = "0.18.2"
 tracing.workspace = true
 
 [dev-dependencies]
+piney-probe = { path = "../piney-probe" }
 piney-stream.workspace = true
 
 [lints]

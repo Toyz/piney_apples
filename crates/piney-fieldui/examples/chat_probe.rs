@@ -12,9 +12,26 @@ use piney_data::volume::Volume;
 use piney_desktop::draw::kanji::{Fonts, Names};
 use piney_fieldui::chat_msg::{ChatAt, ChatMsg};
 use piney_fieldui::ctrl::Draw;
+use piney_probe::{Arg, Command, Error, HexBytes, Radix, Words};
 
-fn hex(s: &str) -> u32 {
-    u32::from_str_radix(s, 16).unwrap()
+/// A speaker where it is: `WHO LISTED ON X Y` (no place when ON is 0).
+struct Speaker(ChatAt);
+
+impl Arg for Speaker {
+    fn take(w: &mut Words<'_>, radix: Radix) -> Result<Speaker, Error> {
+        let (who, listed, on): (u32, bool, bool) = w.arg(radix)?;
+        let (x, y): (i32, i32) = w.arg(radix)?;
+        Ok(Speaker(ChatAt { who, listed, at: on.then_some((x, y)) }))
+    }
+}
+
+/// The harness's requests, numbers in hex.
+#[derive(Command)]
+#[command(hex)]
+enum Req {
+    Open { who: u32, text: HexBytes },
+    Close,
+    Disp { still: bool, player: u32, at: Vec<Speaker> },
 }
 
 fn main() {
@@ -24,32 +41,19 @@ fn main() {
         std::env::args().nth(1).and_then(|n| Volume::from_number(n.parse().ok()?)).expect("the disc's volumeNum, 1-4");
     let fonts = Fonts::bare(volume);
     for line in std::io::stdin().lock().lines() {
-        let line = line.unwrap();
-        let w: Vec<&str> = line.split_whitespace().collect();
-        match w[0] {
-            "open" => {
-                let text: Vec<u8> =
-                    (0..w[2].len() / 2).map(|i| u8::from_str_radix(&w[2][2 * i..2 * i + 2], 16).unwrap()).collect();
-                chat.open(hex(w[1]), &text, &fonts, &names);
+        match Req::parse(&line.unwrap()).expect("a request") {
+            Req::Open { who, text } => {
+                chat.open(who, &text.0, &fonts, &names);
                 println!("{{}}");
             }
-            "close" => {
+            Req::Close => {
                 chat.close();
                 println!("{{}}");
             }
-            "disp" => {
-                let still = hex(w[1]) != 0;
-                let player = Some(hex(w[2]));
-                let at: Vec<ChatAt> = w[3..]
-                    .chunks(5)
-                    .map(|c| ChatAt {
-                        who: hex(c[0]),
-                        listed: hex(c[1]) != 0,
-                        at: (hex(c[2]) != 0).then(|| (hex(c[3]) as i32, hex(c[4]) as i32)),
-                    })
-                    .collect();
+            Req::Disp { still, player, at } => {
+                let at: Vec<ChatAt> = at.into_iter().map(|s| s.0).collect();
                 let mut draws = Vec::new();
-                chat.disp(still, &at, player, &mut draws);
+                chat.disp(still, &at, Some(player), &mut draws);
                 let mut cells = Vec::new();
                 let mut texts = Vec::new();
                 for d in &draws {
@@ -103,7 +107,6 @@ fn main() {
                     texts.join(", ")
                 );
             }
-            _ => panic!("bad request: {line}"),
         }
     }
 }
