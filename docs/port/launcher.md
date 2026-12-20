@@ -237,14 +237,14 @@ paths in `motif.rs`), the pad's focus rim, the main button.
   its traffic lights). Fullscreen has none.
 - **Size.** The window opens at 1180x760 logical pixels, made smaller to
   fit 94% of the screen's width and 90% of its height, never under
-  760x480 (its least size too). Wayland under GPUI 0.2.2 names no screen
+  760x480 (its least size too). Wayland under GPUI (0.3.0) names no screen
   before the window opens, so on the first frame it is shrunk to fit the
   screen it opened on, unless maximised or fullscreen. Under 900 pixels
   tall (the Steam Deck's 800 among them) the column of pages and the
   Settings section links are drawn tighter, so every page's name shows.
 - **Dialogs** are the system's: `prompt_for_paths`, which is the XDG file
   chooser portal on Linux (Wayland and X11 alike) and the native dialog on
-  Windows and macOS. GPUI 0.2.2 offers no file-type filter. When the
+  Windows and macOS. GPUI (0.3.0) offers no file-type filter. When the
   dialog fails, the notice says why and points at drag and drop.
 - **The Steam Deck's Game Mode** (`GAMESCOPE_WAYLAND_DISPLAY` set, or
   `SteamGamepadUI=1`; `piney_game::settings::game_mode`): the window is
@@ -253,7 +253,12 @@ paths in `motif.rs`), the pad's focus rim, the main button.
   (`found.rs`): the .hack discs beside the program (that folder), in
   `~/Downloads`, `~/Games` and `~` (one folder down) and on drives under
   `/run/media` (two folders down) are listed, each added with A. The save
-  folder can only be reset there.
+  folder can only be reset there. GPUI's X11 backend, with no `Xft.dpi`
+  to go by, takes its scale from the panel's physical size: on the Deck's
+  1280x800 panel (about 151x94 mm) 2.25, a 569x356 logical window (#102).
+  So under Game Mode the launcher runs itself again with
+  `GPUI_X11_SCALE_FACTOR=1` unless the player set it (`main.rs`,
+  `one_to_one_under_gamescope`).
 - **Pad and keys** (`nav.rs`): the gamepads are read through
   `piney-controls` ([its page](controls.md)), the game's own reading, every 20 ms
   while the window is in front and no game runs; a button pressed and let

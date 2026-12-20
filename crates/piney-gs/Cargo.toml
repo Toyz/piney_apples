@@ -10,7 +10,7 @@ publish.workspace = true
 piney-data.workspace = true
 piney-draw.workspace = true
 glam.workspace = true
-wgpu = "30.0.1"
+wgpu = "31.0.1"
 pollster = "1.0.1"
 bytemuck = { version = "1.25.2", features = ["derive"] }
 tracing.workspace = true

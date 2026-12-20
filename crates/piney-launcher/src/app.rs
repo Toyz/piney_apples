@@ -389,7 +389,7 @@ impl Launcher {
             }
         });
         let keys = cx.focus_handle();
-        window.focus(&keys);
+        window.focus(&keys, cx);
         // The system's close (the frame's, Alt+F4) asks first while a build runs.
         let me = cx.weak_entity();
         window.on_window_should_close(cx, move |_, cx| me.update(cx, |this, cx| this.want_close(cx)).unwrap_or(true));
@@ -2559,7 +2559,7 @@ impl Render for Launcher {
             .drag_over::<ExternalPaths>(|s, _, _, _| s.border_2().border_color(theme::focus()))
             .children(bar)
             .child(
-                div().flex().flex_grow().min_h_0().child(self.sidebar(compact, cx)).child(
+                div().flex().flex_grow(1.0).min_h_0().child(self.sidebar(compact, cx)).child(
                     div()
                         .id("page")
                         .flex()

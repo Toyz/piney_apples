@@ -351,7 +351,7 @@ impl Launcher {
                 self.db.rows().len(),
                 cx.processor(|this, range: Range<usize>, _window, cx| this.db_rows(range, cx)),
             )
-            .track_scroll(self.db.list.clone())
+            .track_scroll(&self.db.list)
             .flex_1()
             .into_any_element()
         };

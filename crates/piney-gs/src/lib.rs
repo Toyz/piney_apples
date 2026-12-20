@@ -1024,6 +1024,7 @@ impl Gs {
             format: TARGET_FORMAT,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         gpu_tex(&self.device, &self.tex_layout, &self.samplers, texture, width, height)
     }
@@ -1299,7 +1300,7 @@ impl Presenter {
             multisample: Default::default(),
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
-                entry_point: Some(if format.is_srgb() { "fs_srgb" } else { "fs_plain" }),
+                entry_point: Some(if format.has_srgb_suffix() { "fs_srgb" } else { "fs_plain" }),
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL })],
             }),
@@ -1326,7 +1327,7 @@ impl Presenter {
             multisample: Default::default(),
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
-                entry_point: Some(if format.is_srgb() { "fs_overlay_srgb" } else { "fs_overlay_plain" }),
+                entry_point: Some(if format.has_srgb_suffix() { "fs_overlay_srgb" } else { "fs_overlay_plain" }),
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
                     format,
@@ -1408,6 +1409,7 @@ impl Presenter {
                         format: wgpu::TextureFormat::Rgba8Unorm,
                         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
                         view_formats: &[],
+                        texture_binding_view_dimension: None,
                     },
                     wgpu::util::TextureDataOrder::LayerMajor,
                     &o.rgba,
@@ -1522,6 +1524,7 @@ fn make_target(device: &wgpu::Device, width: u32, height: u32) -> Target {
             | wgpu::TextureUsages::TEXTURE_BINDING
             | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let depth_texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("z buffer"),
@@ -1533,6 +1536,7 @@ fn make_target(device: &wgpu::Device, width: u32, height: u32) -> Target {
         // The shadow packets read it.
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let depth = depth_texture.create_view(&Default::default());
     let view = color.create_view(&Default::default());
@@ -1560,6 +1564,7 @@ fn upload(
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         },
         wgpu::util::TextureDataOrder::LayerMajor,
         rgba,
@@ -2287,6 +2292,7 @@ mod tests {
             format,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let view = target.create_view(&Default::default());
         let presenter = Presenter::new(gs.device(), format);

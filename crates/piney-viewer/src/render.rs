@@ -324,6 +324,7 @@ impl Renderer {
             format: SHOT_FORMAT,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let depth = depth_view(&self.device, width, height);
         let view = target.create_view(&Default::default());
@@ -393,7 +394,7 @@ impl Gpu {
             .ok_or("the surface is not supported by this adapter")?;
         let caps = surface.get_capabilities(&adapter);
         let caps_alpha = caps.alpha_modes.clone();
-        if let Some(f) = caps.formats.iter().find(|f| f.is_srgb()) {
+        if let Some(f) = caps.formats.iter().find(|f| f.has_srgb_suffix()) {
             config.format = *f;
         }
         config.present_mode = wgpu::PresentMode::AutoVsync;
@@ -463,6 +464,7 @@ fn depth_view(device: &wgpu::Device, width: u32, height: u32) -> wgpu::TextureVi
             format: DEPTH,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         })
         .create_view(&Default::default())
 }
@@ -485,6 +487,7 @@ fn texture_group(
         format: wgpu::TextureFormat::Rgba8UnormSrgb,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     for (level, rgba) in levels.iter().enumerate() {
         let (w, h) = ((width >> level).max(1), (height >> level).max(1));

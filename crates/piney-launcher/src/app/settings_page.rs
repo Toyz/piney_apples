@@ -144,8 +144,7 @@ impl Launcher {
         // The page's first child is its title.
         let laid = self.scroll.bounds_for_item(i + 1).map(|head| {
             let view = self.scroll.bounds();
-            let y =
-                jump_offset(f32::from(head.top()), f32::from(view.top()), f32::from(self.scroll.max_offset().height));
+            let y = jump_offset(f32::from(head.top()), f32::from(view.top()), f32::from(self.scroll.max_offset().y));
             self.scroll.set_offset(point(self.scroll.offset().x, px(y)));
             y
         });

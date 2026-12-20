@@ -31,7 +31,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use gpui::{
-    App, AppContext, Application, Bounds, TitlebarOptions, WindowBackgroundAppearance, WindowBounds, WindowDecorations,
+    App, AppContext, Bounds, TitlebarOptions, WindowBackgroundAppearance, WindowBounds, WindowDecorations,
     WindowOptions, point, px, size,
 };
 use piney_data::home::{self, Places};
@@ -134,6 +134,9 @@ fn parse(args: Vec<OsString>) -> Result<Run, String> {
 }
 
 fn main() -> ExitCode {
+    if let Some(code) = one_to_one_under_gamescope() {
+        return code;
+    }
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let run = match parse(args) {
         Ok(r) => r,
@@ -182,11 +185,11 @@ pub(crate) fn first_size(screen: Option<(f32, f32)>) -> (f32, f32) {
 
 fn window(program: PathBuf, places: Places, add: Vec<PathBuf>, page: app::Page) -> ExitCode {
     let unwritable = config::writable(&places.root).err();
-    Application::new().run(move |cx: &mut App| {
+    gpui_platform::application().run(move |cx: &mut App| {
         let font = theme::load_fonts(cx);
         // 1180 by 760, or less on a smaller screen (a Steam Deck desktop
         // scaled to 1.25 or 1.5 is 1024 by 640 or 853 by 533).
-        // Wayland names no primary display (gpui 0.2.2): the smallest output.
+        // Wayland names no primary display (gpui 0.3.0): the smallest output.
         let screen = cx.primary_display().map(|d| d.bounds().size).or_else(|| {
             cx.displays().iter().map(|d| d.bounds().size).min_by(|a, b| {
                 (f32::from(a.width) * f32::from(a.height)).total_cmp(&(f32::from(b.width) * f32::from(b.height)))
@@ -216,7 +219,7 @@ fn window(program: PathBuf, places: Places, add: Vec<PathBuf>, page: app::Page) 
             window_background: WindowBackgroundAppearance::Opaque,
             ..Default::default()
         };
-        let opened = cx.open_window(options, |window, cx| {
+        let opened = cx.open_window(options, move |window, cx| {
             cx.new(|cx| {
                 let mut l = app::Launcher::new(program, places, unwritable, window, cx);
                 l.show(page);
@@ -229,11 +232,14 @@ fn window(program: PathBuf, places: Places, add: Vec<PathBuf>, page: app::Page) 
                 l
             })
         });
-        if opened.is_err() {
-            cx.quit();
-            return;
-        }
-        cx.on_window_closed(|cx| {
+        // The window opens on the next turn of the loop (GPUI 0.3).
+        cx.spawn(async move |cx| {
+            if opened.await.is_err() {
+                cx.update(|cx| cx.quit());
+            }
+        })
+        .detach();
+        cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
                 cx.quit();
             }
@@ -242,6 +248,24 @@ fn window(program: PathBuf, places: Places, add: Vec<PathBuf>, page: app::Page) 
         cx.activate(true);
     });
     ExitCode::SUCCESS
+}
+
+/// GPUI's scale on X11 when nothing else gives one.
+const X11_SCALE: &str = "GPUI_X11_SCALE_FACTOR";
+
+/// Under gamescope (the Deck's Game Mode) GPUI's X11 backend takes its
+/// scale from the panel's physical size: 2.25 on the Deck's 1280x800,
+/// which leaves a 569x356 window (#102). Game Mode draws its own UI 1:1,
+/// so the launcher runs itself again with the scale at 1 unless the player
+/// set one (an environment variable cannot be set in-process without
+/// `unsafe`). None: carry on in this process.
+fn one_to_one_under_gamescope() -> Option<ExitCode> {
+    if !found::game_mode() || std::env::var_os(X11_SCALE).is_some() {
+        return None;
+    }
+    let exe = std::env::current_exe().ok()?;
+    let status = std::process::Command::new(exe).args(std::env::args_os().skip(1)).env(X11_SCALE, "1").status().ok()?;
+    Some(status.code().and_then(|c| u8::try_from(c).ok()).map_or(ExitCode::FAILURE, ExitCode::from))
 }
 
 fn headless(program: &Path, places: &Places, h: Headless) -> ExitCode {

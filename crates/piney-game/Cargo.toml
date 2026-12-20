@@ -36,7 +36,7 @@ piney-stream.workspace = true
 piney-toppage.workspace = true
 piney-world.workspace = true
 glam.workspace = true
-wgpu = "30.0.1"
+wgpu = "31.0.1"
 winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen", "wayland-csd-adwaita-notitle"] }
 pollster = "1.0.1"
 piney-controls.workspace = true
