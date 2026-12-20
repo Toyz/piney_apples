@@ -30,6 +30,7 @@ mod macha;
 mod magus;
 mod navi;
 mod party_ai;
+mod probe;
 mod spawn;
 mod tarvos;
 
@@ -359,6 +360,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _ = VOLUME.set(iso.volume()?);
     let mut tables = Tables::read(&mut iso)?;
     let mut saved: std::collections::HashMap<usize, SkillParam> = std::collections::HashMap::new();
+    let mut probe = probe::Probe::new(iso_path);
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
     let mut out = std::io::BufWriter::new(stdout.lock());
@@ -651,17 +653,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .or_else(|| fellow::handle(cmd, &mut t, &mut tables))
                     .or_else(|| enemy_motion::handle(cmd, &mut t, &mut tables))
                     .or_else(|| evparty::handle(cmd, &mut t, &mut tables))
-                    .or_else(|| {
-                        if cmd.starts_with("boss") { boss::handle(cmd, &mut t, &mut tables, &iso_path) } else { None }
-                    })
-                    .or_else(|| innis::handle(cmd, &mut t, &mut tables, &iso_path))
-                    .or_else(|| kyvia::handle(cmd, &mut t, &mut tables, &iso_path))
-                    .or_else(|| magus::handle(cmd, &mut t, &mut tables, &iso_path))
-                    .or_else(|| fidchell::handle(cmd, &mut t, &mut tables, &iso_path))
-                    .or_else(|| macha::handle(cmd, &mut t, &mut tables, &iso_path))
-                    .or_else(|| gorre::handle(cmd, &mut t, &mut tables, &iso_path))
-                    .or_else(|| tarvos::handle(cmd, &mut t, &mut tables, &iso_path))
-                    .or_else(|| corbenik::handle(cmd, &mut t, &mut tables, &iso_path))
+                    .or_else(|| probe::answer::<boss::Cases>(&mut probe, cmd, &mut t, &tables))
+                    .or_else(|| probe::answer::<innis::Cases>(&mut probe, cmd, &mut t, &tables))
+                    .or_else(|| probe::answer::<kyvia::Cases>(&mut probe, cmd, &mut t, &tables))
+                    .or_else(|| probe::answer::<magus::Cases>(&mut probe, cmd, &mut t, &tables))
+                    .or_else(|| probe::answer::<fidchell::Cases>(&mut probe, cmd, &mut t, &tables))
+                    .or_else(|| probe::answer::<macha::Cases>(&mut probe, cmd, &mut t, &tables))
+                    .or_else(|| probe::answer::<gorre::Cases>(&mut probe, cmd, &mut t, &tables))
+                    .or_else(|| probe::answer::<tarvos::Cases>(&mut probe, cmd, &mut t, &tables))
+                    .or_else(|| probe::answer::<corbenik::Cases>(&mut probe, cmd, &mut t, &tables))
                 {
                     Some(r) => r,
                     None => format!("{{\"error\":\"unknown command {cmd}\"}}"),

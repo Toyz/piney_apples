@@ -24,14 +24,10 @@ use piney_battle::tables::Tables;
 
 use crate::boss::{eff_num, with_blur};
 use crate::corbenik::{mout, some, v3};
+use crate::probe::{Clips, Menu, v4};
 use crate::{Toks, read_char};
 
-type Clips = HashMap<String, (u32, bool)>;
 type V4 = [u32; 4];
-
-fn v4(t: &mut Toks) -> V4 {
-    std::array::from_fn(|_| t.u32())
-}
 
 /// The land everywhere; nothing pushes.
 struct Land;
@@ -88,8 +84,7 @@ pub(crate) fn run(tables: &Tables, clips: &Clips, dummy: V4, t: &mut Toks) -> St
     crate::boss::row_size(&mut scene, me, tables);
     let party = Party { members, ids, num: members.iter().flatten().count() as i32 };
     let clip = |name: &str| clips.get(name).copied();
-    let mut forbid = 0i16;
-    let mut menu = [0i32; 7];
+    let mut menu: Menu<7> = Menu::default();
     let mut lines = Vec::new();
     let menu_at = |f: usize| menus.iter().rfind(|(k, _)| *k <= f).map_or(-1, |(_, v)| *v);
     let gens: RefCell<HashMap<u32, usize>> = RefCell::new(HashMap::new());
@@ -134,13 +129,14 @@ pub(crate) fn run(tables: &Tables, clips: &Clips, dummy: V4, t: &mut Toks) -> St
     let outs: Vec<String> = out.iter().filter_map(mout).collect();
     blur.apply(&out);
     lines.push(crate::boss::with_cams(
-        &with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu), &blur),
+        &with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu.words), &blur),
         &cams,
         &boss.base,
     ));
     for f in 0..frames {
         frame_no.set(f);
-        let env = Env { count: count0 + 1 + f as u32, menu_type: menu_at(f), menu_forbid: forbid, ..Env::default() };
+        let env =
+            Env { count: count0 + 1 + f as u32, menu_type: menu_at(f), menu_forbid: menu.forbid, ..Env::default() };
         let benv = BossEnv { t: tables, clips: &clip, env: &env, game_over: false, cc: None, cams: &cams };
         let actx = AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume };
         let killers = boss.systems.get::<Third>().map_or([0; 3], |x| x.killer_me);
@@ -227,31 +223,15 @@ pub(crate) fn run(tables: &Tables, clips: &Clips, dummy: V4, t: &mut Toks) -> St
         blur.apply(&all[pre..]);
         note_gens(&all, &gens, f);
         for o in &all {
-            match o {
-                Out::MenuForbid { on, chat_except } => {
-                    forbid = i16::from(*on);
-                    menu[0] = i32::from(*on);
-                    if *on {
-                        if *chat_except {
-                            menu[1] = 1;
-                        }
-                    } else {
-                        menu[1] = 0;
-                    }
-                }
-                Out::CursorOff(on) => menu[2] = i32::from(*on),
-                Out::StreamMenu { stream, mask } => {
-                    menu[3] = 0x104a;
-                    menu[4] = *mask;
-                    menu[5] = *stream;
-                }
-                Out::PanelStatus(p) => menu[6] = i32::from(*p),
-                _ => {}
+            if !menu.take(o)
+                && let Out::PanelStatus(p) = o
+            {
+                menu.words[6] = i32::from(*p);
             }
         }
         let outs: Vec<String> = all.iter().filter_map(mout).collect();
         lines.push(crate::boss::with_cams(
-            &with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu), &blur),
+            &with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu.words), &blur),
             &cams,
             &boss.base,
         ));

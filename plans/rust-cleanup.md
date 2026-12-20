@@ -646,8 +646,11 @@ Where the code does by hand, per kind, what a system should do once:
       `#[derive(Load, Store)]` crate, `piney-derive`, in place of the macro;
       the placement writers build piney-data's types and store them; every
       build file round-trips byte for byte.)
-- [ ] battle_probe: a `BossProbe` trait and an owned `Probe` (nine
-      near-identical files with their own thread-locals).
+- [x] battle_probe: a `BossProbe` trait and an owned `Probe` (nine
+      near-identical files with their own thread-locals). (worklog 679:
+      `probe::answer::<X::Cases>`, one `load_clips`, one `Menu`; Kyvia's
+      and Magus's per-run sets owned as `Kept`; the twelve boss harness
+      runs pass.)
 - [ ] Probe commands as types: the 44 `*_probe` examples match the line
       protocol's command strings in `fn handle(cmd: &str, ..)`, some twice
       (`evparty.rs` matches the same op names for their argument counts and

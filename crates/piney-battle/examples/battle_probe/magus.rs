@@ -7,6 +7,8 @@
 //! case's places; a shock's beam misses on the case's frames. One JSON line:
 //! the state after the constructor, then each frame.
 
+use std::collections::HashMap;
+
 use piney_battle::boss::magus::leaf::Leaf;
 use piney_battle::boss::magus::{self, Gen, Held, Laser, Leaves, Magus, Pic, Place};
 use piney_battle::boss::systems::wave::Wave;
@@ -20,63 +22,32 @@ use piney_battle::rules::affect::{self, AffectCtx};
 use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
-use piney_data::archive::Archive;
-use piney_data::ccs::Ccs;
-use piney_data::iso::Iso;
 
 use crate::boss::{eff_num, out_json, with_blur};
+use crate::probe::{BossProbe, Clips, Menu, load_clips, v4};
 use crate::{Toks, read_char};
 
-type Clips = std::collections::HashMap<String, (u32, bool)>;
 type V4 = [u32; 4];
 
-thread_local! {
-    static DATA: std::cell::RefCell<Option<Clips>> = const { std::cell::RefCell::new(None) };
-}
+/// Its requests: `magusclips`, and `magus` (`run`).
+pub(crate) struct Cases;
 
-fn load(iso_path: &str) -> Clips {
-    let mut iso = Iso::open(iso_path).expect("the ISO");
-    let arc = Archive::new(iso.read_path("DATA/DATA.BIN").expect("DATA.BIN")).expect("DATA.BIN");
-    let mut clips = std::collections::HashMap::new();
-    for stem in ["x31", "xeffect"] {
-        let Ok(raw) = arc.inflate_named(stem) else { continue };
-        let ccs = Ccs::parse(raw).expect("a CCSF");
-        let scene = piney_data::scene::Scene::read(&ccs).expect("its scene");
-        for a in piney_data::anim::Animation::all(&ccs, &scene).expect("its animations") {
-            if let Some(name) = ccs.object_name(a.object) {
-                clips.insert(name.to_string(), (a.frames, a.looping));
-            }
-        }
+impl BossProbe for Cases {
+    const NAME: &'static str = "magus";
+    const RUNS: &'static [&'static str] = &[""];
+    type Data = Clips;
+
+    fn load(iso: &str, _: &str) -> Clips {
+        load_clips(iso, &["x31", "xeffect"], |_, _, _| {})
     }
-    clips
-}
 
-/// Answers `magusclips` and `magus`; None for any other command.
-pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables, iso: &str) -> Option<String> {
-    if !matches!(cmd, "magusclips" | "magus") {
-        return None;
+    fn clips(data: &Clips) -> &Clips {
+        data
     }
-    DATA.with(|d| {
-        if d.borrow().is_none() {
-            *d.borrow_mut() = Some(load(iso));
-        }
-    });
-    Some(DATA.with(|d| {
-        let d = d.borrow();
-        let clips = d.as_ref().unwrap();
-        if cmd == "magusclips" {
-            let mut v: Vec<_> = clips.iter().collect();
-            v.sort();
-            let body: Vec<String> = v.iter().map(|(k, (f, l))| format!("\"{k}\":[{f},{}]", u8::from(*l))).collect();
-            format!("{{{}}}", body.join(","))
-        } else {
-            run(tables, clips, t)
-        }
-    }))
-}
 
-fn v4(t: &mut Toks) -> V4 {
-    std::array::from_fn(|_| t.u32())
+    fn run(_: &str, tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
+        run(tables, clips, t)
+    }
 }
 
 /// Whether shock `k`'s beam meets the ground on frame `f`: all but every
@@ -176,8 +147,7 @@ fn run(tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
     crate::boss::row_size(&mut scene, me, tables);
     let party = Party { members, ids, num: members.iter().flatten().count() as i32 };
     let clip = |name: &str| clips.get(name).copied();
-    let mut forbid = 0i16;
-    let mut menu = [0i32; 6];
+    let mut menu: Menu = Menu::default();
     let mut lines = Vec::new();
     let menu_at = |f: usize| menus.iter().rfind(|(k, _)| *k <= f).map_or(-1, |(_, v)| *v);
     let env0 = Env { count: count0, menu_type: -1, ..Env::default() };
@@ -211,15 +181,15 @@ fn run(tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
     let out = std::mem::take(&mut cx.out);
     drop(cx);
     post.apply(&cams, &mut boss.base);
-    HELD.with(|h| h.borrow_mut().clear());
     let leaves = boss.systems.get::<Leaves>().expect("Magus's leaves").me.clone();
-    LEAVES.with(|l| *l.borrow_mut() = leaves);
-    let outs: Vec<String> = out.iter().filter_map(mout).collect();
+    let mut kept = Kept { leaves, held: HashMap::new() };
+    let outs: Vec<String> = out.iter().filter_map(|o| kept.out(o)).collect();
     blur.apply(&out);
-    let line = with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu), &blur);
+    let line = with_blur(&frame_json(&boss, &scene, me, &kept, &outs, &rand, &cc, &menu.words), &blur);
     lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     for f in 0..frames {
-        let env = Env { count: count0 + 1 + f as u32, menu_type: menu_at(f), menu_forbid: forbid, ..Env::default() };
+        let env =
+            Env { count: count0 + 1 + f as u32, menu_type: menu_at(f), menu_forbid: menu.forbid, ..Env::default() };
         let benv = BossEnv { t: tables, clips: &clip, env: &env, game_over: false, cc: None, cams: &cams };
         let actx = AffectCtx {
             party: &party,
@@ -229,8 +199,7 @@ fn run(tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
             volume: crate::probe_volume(),
         };
         (body.hit, body.asked) = (hits(miss, f), 0);
-        let leaves = boss.systems.get::<Leaves>().expect("Magus's leaves").me.clone();
-        LEAVES.with(|l| *l.borrow_mut() = leaves.clone());
+        kept.leaves.clone_from(&boss.systems.get::<Leaves>().expect("Magus's leaves").me);
         scene.chars[me].foe_state_mut().unwrap().boss = Some(Box::new(boss));
         let mut out = Vec::new();
         for &(_, kind, who, p0) in script.iter().filter(|s| s.0 == f) {
@@ -246,7 +215,7 @@ fn run(tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
                 3 => affect::entry_affect(tables, &mut scene, &actx, me, kite, 21, [0; 3], &mut rand, &mut ev),
                 4 => scene.param_mut(me).unwrap().pp_count = p0,
                 5 => {
-                    let Some(&l) = leaves.get(who) else { continue };
+                    let Some(&l) = kept.leaves.get(who) else { continue };
                     let up = scene.listed(l)
                         && scene.chars[l].cond[cond::DEAD] == 0
                         && scene.chars[l].foe_state().and_then(|x| x.boss.as_ref()).is_some_and(|b| b.base.exit == 0);
@@ -312,29 +281,10 @@ fn run(tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
         drop(cx);
         blur.apply(&all[pre..]);
         for o in &all {
-            match o {
-                Out::MenuForbid { on, chat_except } => {
-                    forbid = i16::from(*on);
-                    menu[0] = i32::from(*on);
-                    if *on {
-                        if *chat_except {
-                            menu[1] = 1;
-                        }
-                    } else {
-                        menu[1] = 0;
-                    }
-                }
-                Out::CursorOff(on) => menu[2] = i32::from(*on),
-                Out::StreamMenu { stream, mask } => {
-                    menu[3] = 0x104a;
-                    menu[4] = *mask;
-                    menu[5] = *stream;
-                }
-                _ => {}
-            }
+            menu.take(o);
         }
-        let outs: Vec<String> = all.iter().filter_map(mout).collect();
-        let line = with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu), &blur);
+        let outs: Vec<String> = all.iter().filter_map(|o| kept.out(o)).collect();
+        let line = with_blur(&frame_json(&boss, &scene, me, &kept, &outs, &rand, &cc, &menu.words), &blur);
         lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     }
     format!("[{}]", lines.join(","))
@@ -342,32 +292,6 @@ fn run(tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
 
 fn v3(v: &V4) -> String {
     format!("{},{},{}", v[0], v[1], v[2])
-}
-
-/// A call as the harness records it.
-fn mout(o: &Out) -> Option<String> {
-    Some(match o {
-        Out::Fx(FxCall::Magus(p)) => match p {
-            Pic::Particles { which, at, held } => gen_json(*which, at, *held),
-            Pic::Gen { held, op } => return gen_op_json(*held, *op),
-            Pic::Dust { .. } => "[\"dust\"]".into(),
-            Pic::ShockBurst { turn, .. } => format!("[\"shock_burst\",{turn}]"),
-            Pic::Shocks { .. } => return None,
-        },
-        Out::Count { n, .. } => format!("[\"count\",{n}]"),
-        Out::AfterImagePart { frame, .. } => format!("[\"afterimage_leaf\",{frame}]"),
-        Out::Skill(_, s) => format!("[\"skill\",{},{}]", s.sid, u8::from(s.stype == 2)),
-        Out::FlashFade { t_in, t_out, hold: None, colour } => format!("[\"flash2\",{t_in},{t_out},{colour}]"),
-        Out::FlashFade { t_in, t_out, hold: Some(h), colour } => {
-            format!("[\"flash3\",{t_in},{t_out},{h},{colour}]")
-        }
-        Out::SeNote { se, note } => format!("[\"senote\",{se},{note}]"),
-        Out::SeLoop { se, op: LoopOp::On(_) } => format!("[\"seloop\",{se}]"),
-        Out::SeLoop { se, op: LoopOp::Off { .. } } => format!("[\"seoff\",{se}]"),
-        // The needles run natively in the harness: seen in the slots.
-        Out::Effect { kind: EffKind::Needle { .. }, .. } => return None,
-        _ => return out_json(o),
-    })
 }
 
 fn magus_json(b: &Boss, x: &Magus, l: &Laser) -> String {
@@ -412,7 +336,7 @@ fn magus_json(b: &Boss, x: &Magus, l: &Laser) -> String {
     v.join(",")
 }
 
-fn leaf_json(b: &Boss, x: &Leaf, scene: &Scene, who: usize) -> String {
+fn leaf_json(b: &Boss, x: &Leaf, scene: &Scene, who: usize, kept: &Kept) -> String {
     let ch = &scene.chars[who];
     let d = |s: &piney_battle::boss::magus::leaf::DrawStatus| {
         format!("{},{},{},{},{},{}", s.alpha, s.base_alpha, s.alpha_spd, s.scale_max, s.scale_spd, s.scale)
@@ -463,82 +387,110 @@ fn leaf_json(b: &Boss, x: &Leaf, scene: &Scene, who: usize) -> String {
         d(&x.exp.exp),
         u8::from(x.charge),
         v3(&x.marker_pos),
-        paused(Held::Marker(who, 0)),
-        paused(Held::Marker(who, 1)),
+        kept.paused(Held::Marker(who, 0)),
+        kept.paused(Held::Marker(who, 1)),
     )
 }
 
-thread_local! {
-    /// The leaves' characters by slave, and the generators the leaves
-    /// keep with their `pauseFlag` (kills print only for those kept).
-    static LEAVES: std::cell::RefCell<Vec<usize>> = const { std::cell::RefCell::new(Vec::new()) };
-    static HELD: std::cell::RefCell<std::collections::HashMap<Held, bool>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+/// The leaves' characters by slave, and the generators the leaves keep
+/// with their `pauseFlag` (kills print only for those kept): what one
+/// run's lines read back.
+struct Kept {
+    leaves: Vec<usize>,
+    held: HashMap<Held, bool>,
 }
 
-fn leaf_no(c: usize) -> i64 {
-    LEAVES.with(|l| l.borrow().iter().position(|&x| x == c).map_or(-1, |k| k as i64))
-}
-
-fn held_json(h: Held) -> String {
-    match h {
-        Held::Marker(c, j) => format!("[\"marker\",{},{j}]", leaf_no(c)),
-        Held::Charge(c) => format!("[\"charge\",{}]", leaf_no(c)),
+impl Kept {
+    fn leaf_no(&self, c: usize) -> i64 {
+        self.leaves.iter().position(|&x| x == c).map_or(-1, |k| k as i64)
     }
-}
 
-/// A kept generator's `pauseFlag` as the fight's calls left it.
-fn paused(h: Held) -> u8 {
-    HELD.with(|s| u8::from(s.borrow().get(&h).copied().unwrap_or(false)))
-}
+    fn held_json(&self, h: Held) -> String {
+        match h {
+            Held::Marker(c, j) => format!("[\"marker\",{},{j}]", self.leaf_no(c)),
+            Held::Charge(c) => format!("[\"charge\",{}]", self.leaf_no(c)),
+        }
+    }
 
-/// A start as the harness reads it: the table and row, the force fields'
-/// rows, distSW, gSync (1 where the maker sets it), pTexMod, where it stands
-/// and who keeps it.
-fn gen_json(which: Gen, at: &Place, held: Option<Held>) -> String {
-    let r = which.rows();
-    let ff: Vec<String> = r.ff.iter().map(|f| f.to_string()).collect();
-    let place = match *at {
-        Place::At(p) => format!("[\"at\",{}]", v3(&p)),
-        Place::Marker(c) => format!("[\"marker\",{}]", leaf_no(c)),
-    };
-    let held = held.map_or("null".into(), |h| {
-        HELD.with(|s| s.borrow_mut().insert(h, false));
-        held_json(h)
-    });
-    let g_sync = r.g_sync.map_or(0, i32::from);
-    format!(
-        "[\"particles\",\"{}\",{},[{}],{},{g_sync},{},{place},{held}]",
-        r.table,
-        r.row,
-        ff.join(","),
-        u8::from(r.dist_sw),
-        r.tex.unwrap_or(-1)
-    )
-}
+    /// A kept generator's `pauseFlag` as the fight's calls left it.
+    fn paused(&self, h: Held) -> u8 {
+        u8::from(self.held.get(&h).copied().unwrap_or(false))
+    }
 
-fn gen_op_json(held: Held, op: GenOp) -> Option<String> {
-    match op {
-        GenOp::Kill => HELD.with(|s| s.borrow().contains_key(&held)).then(|| format!("[\"kill\",{}]", held_json(held))),
-        GenOp::Pause(on) => {
-            HELD.with(|s| {
-                if let Some(p) = s.borrow_mut().get_mut(&held) {
+    /// A start as the harness reads it: the table and row, the force fields'
+    /// rows, distSW, gSync (1 where the maker sets it), pTexMod, where it stands
+    /// and who keeps it.
+    fn gen_json(&mut self, which: Gen, at: &Place, held: Option<Held>) -> String {
+        let r = which.rows();
+        let ff: Vec<String> = r.ff.iter().map(|f| f.to_string()).collect();
+        let place = match *at {
+            Place::At(p) => format!("[\"at\",{}]", v3(&p)),
+            Place::Marker(c) => format!("[\"marker\",{}]", self.leaf_no(c)),
+        };
+        let held = held.map_or("null".into(), |h| {
+            self.held.insert(h, false);
+            self.held_json(h)
+        });
+        let g_sync = r.g_sync.map_or(0, i32::from);
+        format!(
+            "[\"particles\",\"{}\",{},[{}],{},{g_sync},{},{place},{held}]",
+            r.table,
+            r.row,
+            ff.join(","),
+            u8::from(r.dist_sw),
+            r.tex.unwrap_or(-1)
+        )
+    }
+
+    fn gen_op_json(&mut self, held: Held, op: GenOp) -> Option<String> {
+        match op {
+            GenOp::Kill => self.held.contains_key(&held).then(|| format!("[\"kill\",{}]", self.held_json(held))),
+            GenOp::Pause(on) => {
+                if let Some(p) = self.held.get_mut(&held) {
                     *p = on;
                 }
-            });
-            None
+                None
+            }
+            GenOp::Forget => {
+                self.held.remove(&held);
+                None
+            }
         }
-        GenOp::Forget => {
-            HELD.with(|s| s.borrow_mut().remove(&held));
-            None
-        }
+    }
+
+    /// A call as the harness records it.
+    fn out(&mut self, o: &Out) -> Option<String> {
+        Some(match o {
+            Out::Fx(FxCall::Magus(p)) => match p {
+                Pic::Particles { which, at, held } => self.gen_json(*which, at, *held),
+                Pic::Gen { held, op } => return self.gen_op_json(*held, *op),
+                Pic::Dust { .. } => "[\"dust\"]".into(),
+                Pic::ShockBurst { turn, .. } => format!("[\"shock_burst\",{turn}]"),
+                Pic::Shocks { .. } => return None,
+            },
+            Out::Count { n, .. } => format!("[\"count\",{n}]"),
+            Out::AfterImagePart { frame, .. } => format!("[\"afterimage_leaf\",{frame}]"),
+            Out::Skill(_, s) => format!("[\"skill\",{},{}]", s.sid, u8::from(s.stype == 2)),
+            Out::FlashFade { t_in, t_out, hold: None, colour } => format!("[\"flash2\",{t_in},{t_out},{colour}]"),
+            Out::FlashFade { t_in, t_out, hold: Some(h), colour } => {
+                format!("[\"flash3\",{t_in},{t_out},{h},{colour}]")
+            }
+            Out::SeNote { se, note } => format!("[\"senote\",{se},{note}]"),
+            Out::SeLoop { se, op: LoopOp::On(_) } => format!("[\"seloop\",{se}]"),
+            Out::SeLoop { se, op: LoopOp::Off { .. } } => format!("[\"seoff\",{se}]"),
+            // The needles run natively in the harness: seen in the slots.
+            Out::Effect { kind: EffKind::Needle { .. }, .. } => return None,
+            _ => return out_json(o),
+        })
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn frame_json(
     b: &Boss,
     scene: &Scene,
     me: usize,
+    kept: &Kept,
     outs: &[String],
     rand: &Rand,
     cc: &Genrand,
@@ -573,7 +525,7 @@ fn frame_json(
         .map(|&l| {
             let lb = scene.chars[l].foe_state().and_then(|f| f.boss.as_ref()).unwrap();
             let Some(lx) = lb.systems.get::<Leaf>() else { return "[]".into() };
-            leaf_json(lb, lx, scene, l)
+            leaf_json(lb, lx, scene, l, kept)
         })
         .collect();
     format!(

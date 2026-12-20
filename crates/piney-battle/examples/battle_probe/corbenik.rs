@@ -21,78 +21,49 @@ use piney_battle::rules::affect::{self, AffectCtx};
 use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
-use piney_data::archive::Archive;
-use piney_data::ccs::Ccs;
-use piney_data::iso::Iso;
 
 use crate::boss::{eff_num, out_json, with_blur};
+use crate::probe::{BossProbe, Clips, Menu, load_clips, v4};
 use crate::{Toks, read_char};
 
-type Clips = std::collections::HashMap<String, (u32, bool)>;
 type V4 = [u32; 4];
 
-thread_local! {
-    static DATA: std::cell::RefCell<Option<(Clips, V4)>> = const { std::cell::RefCell::new(None) };
-}
+/// Its requests: `corbenikclips`, `corbenik` (`run`), `corbenikb` and
+/// `corbenikc` (the second and third forms) and `corbenikdummy`.
+pub(crate) struct Cases;
 
-/// The clips of Corbenik's file and the effects', and `DMY_dummy1`'s
-/// place in its file (w 1, as `Decode_DummyPos` leaves it): the third
-/// form's eye dummy.
-fn load(iso_path: &str) -> (Clips, V4) {
-    let mut iso = Iso::open(iso_path).expect("the ISO");
-    let arc = Archive::new(iso.read_path("DATA/DATA.BIN").expect("DATA.BIN")).expect("DATA.BIN");
-    let mut clips = std::collections::HashMap::new();
-    let mut dummy = [0, 0, 0, 0x3f80_0000];
-    for stem in [corbenik::FILE, "xeffect"] {
-        let Ok(raw) = arc.inflate_named(stem) else { continue };
-        let ccs = Ccs::parse(raw).expect("a CCSF");
-        let scene = piney_data::scene::Scene::read(&ccs).expect("its scene");
-        for (obj, d) in &scene.dummies {
-            if ccs.object_name(*obj) == Some("DMY_dummy1") && stem == corbenik::FILE {
-                dummy = [d.pos.x.to_bits(), d.pos.y.to_bits(), d.pos.z.to_bits(), 0x3f80_0000];
+impl BossProbe for Cases {
+    const NAME: &'static str = "corbenik";
+    const RUNS: &'static [&'static str] = &["", "b", "c", "dummy"];
+    /// The clips of Corbenik's file and the effects', and `DMY_dummy1`'s
+    /// place in its file (w 1, as `Decode_DummyPos` leaves it): the third
+    /// form's eye dummy.
+    type Data = (Clips, V4);
+
+    fn load(iso: &str, _: &str) -> (Clips, V4) {
+        let mut dummy = [0, 0, 0, 0x3f80_0000];
+        let clips = load_clips(iso, &[corbenik::FILE, "xeffect"], |stem, ccs, scene| {
+            for (obj, d) in &scene.dummies {
+                if ccs.object_name(*obj) == Some("DMY_dummy1") && stem == corbenik::FILE {
+                    dummy = [d.pos.x.to_bits(), d.pos.y.to_bits(), d.pos.z.to_bits(), 0x3f80_0000];
+                }
             }
-        }
-        for a in piney_data::anim::Animation::all(&ccs, &scene).expect("its animations") {
-            if let Some(name) = ccs.object_name(a.object) {
-                clips.insert(name.to_string(), (a.frames, a.looping));
-            }
+        });
+        (clips, dummy)
+    }
+
+    fn clips(data: &(Clips, V4)) -> &Clips {
+        &data.0
+    }
+
+    fn run(suffix: &str, tables: &Tables, (clips, dummy): &(Clips, V4), t: &mut Toks) -> String {
+        match suffix {
+            "b" => crate::corbenik_b::run(tables, clips, t),
+            "c" => crate::corbenik_c::run(tables, clips, *dummy, t),
+            "dummy" => format!("[{},{},{}]", dummy[0], dummy[1], dummy[2]),
+            _ => run(tables, clips, t),
         }
     }
-    (clips, dummy)
-}
-
-/// Answers `corbenikclips` and `corbenik`; None for any other command.
-pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables, iso: &str) -> Option<String> {
-    if !matches!(cmd, "corbenikclips" | "corbenik" | "corbenikb" | "corbenikc" | "corbenikdummy") {
-        return None;
-    }
-    DATA.with(|d| {
-        if d.borrow().is_none() {
-            *d.borrow_mut() = Some(load(iso));
-        }
-    });
-    Some(DATA.with(|d| {
-        let d = d.borrow();
-        let (clips, dummy) = d.as_ref().unwrap();
-        if cmd == "corbenikclips" {
-            let mut v: Vec<_> = clips.iter().collect();
-            v.sort();
-            let body: Vec<String> = v.iter().map(|(k, (f, l))| format!("\"{k}\":[{f},{}]", u8::from(*l))).collect();
-            format!("{{{}}}", body.join(","))
-        } else if cmd == "corbenikb" {
-            crate::corbenik_b::run(tables, clips, t)
-        } else if cmd == "corbenikc" {
-            crate::corbenik_c::run(tables, clips, *dummy, t)
-        } else if cmd == "corbenikdummy" {
-            format!("[{},{},{}]", dummy[0], dummy[1], dummy[2])
-        } else {
-            run(tables, clips, t)
-        }
-    }))
-}
-
-fn v4(t: &mut Toks) -> V4 {
-    std::array::from_fn(|_| t.u32())
 }
 
 /// The land as the case has it: the plane z 0, none past x `hole`.
@@ -152,8 +123,7 @@ fn run(tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
     crate::boss::row_size(&mut scene, me, tables);
     let party = Party { members, ids, num: members.iter().flatten().count() as i32 };
     let clip = |name: &str| clips.get(name).copied();
-    let mut forbid = 0i16;
-    let mut menu = [0i32; 7];
+    let mut menu: Menu<7> = Menu::default();
     let mut lines = Vec::new();
     let menu_at = |f: usize| menus.iter().rfind(|(k, _)| *k <= f).map_or(-1, |(_, v)| *v);
     let env0 = Env { count: count0, menu_type: -1, ..Env::default() };
@@ -190,10 +160,11 @@ fn run(tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
     post.apply(&cams, &mut boss.base);
     let outs: Vec<String> = out.iter().filter_map(mout).collect();
     blur.apply(&out);
-    let line = with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu), &blur);
+    let line = with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu.words), &blur);
     lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     for f in 0..frames {
-        let env = Env { count: count0 + 1 + f as u32, menu_type: menu_at(f), menu_forbid: forbid, ..Env::default() };
+        let env =
+            Env { count: count0 + 1 + f as u32, menu_type: menu_at(f), menu_forbid: menu.forbid, ..Env::default() };
         let benv = BossEnv { t: tables, clips: &clip, env: &env, game_over: false, cc: None, cams: &cams };
         let actx = AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume };
         scene.chars[me].foe_state_mut().unwrap().boss = Some(Box::new(boss));
@@ -277,30 +248,14 @@ fn run(tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
         drop(cx);
         blur.apply(&all[pre..]);
         for o in &all {
-            match o {
-                Out::MenuForbid { on, chat_except } => {
-                    forbid = i16::from(*on);
-                    menu[0] = i32::from(*on);
-                    if *on {
-                        if *chat_except {
-                            menu[1] = 1;
-                        }
-                    } else {
-                        menu[1] = 0;
-                    }
-                }
-                Out::CursorOff(on) => menu[2] = i32::from(*on),
-                Out::StreamMenu { stream, mask } => {
-                    menu[3] = 0x104a;
-                    menu[4] = *mask;
-                    menu[5] = *stream;
-                }
-                Out::PanelStatus(p) => menu[6] = i32::from(*p),
-                _ => {}
+            if !menu.take(o)
+                && let Out::PanelStatus(p) = o
+            {
+                menu.words[6] = i32::from(*p);
             }
         }
         let outs: Vec<String> = all.iter().filter_map(mout).collect();
-        let line = with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu), &blur);
+        let line = with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu.words), &blur);
         lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     }
     format!("[{}]", lines.join(","))

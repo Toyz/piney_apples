@@ -22,62 +22,41 @@ use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_battle::world::{CharHit, char_push};
-use piney_data::archive::Archive;
-use piney_data::ccs::Ccs;
 use piney_data::field::ee;
-use piney_data::iso::Iso;
 use std::cell::RefCell;
+use std::collections::HashSet;
 
 use crate::boss::{eff_num, out_json};
+use crate::probe::{BossProbe, Clips, Menu, load_clips};
 use crate::{Toks, read_char};
 
-type Clips = std::collections::HashMap<String, (u32, bool)>;
 type V4 = [u32; 4];
 
-thread_local! {
-    static DATA: std::cell::RefCell<Option<(Fight, Clips)>> = const { std::cell::RefCell::new(None) };
-}
+/// Its requests: `kyviaclips` and `kyvia`, each after the fight (1 or 2).
+pub(crate) struct Cases;
 
-fn load(iso_path: &str, fight: Fight) -> (Fight, Clips) {
-    let mut iso = Iso::open(iso_path).expect("the ISO");
-    let arc = Archive::new(iso.read_path("DATA/DATA.BIN").expect("DATA.BIN")).expect("DATA.BIN");
-    let mut clips = std::collections::HashMap::new();
-    for stem in [fight.file(), "xeffect", "particle"] {
-        let Ok(raw) = arc.inflate_named(stem) else { continue };
-        let ccs = Ccs::parse(raw).expect("a CCSF");
-        let scene = piney_data::scene::Scene::read(&ccs).expect("its scene");
-        for a in piney_data::anim::Animation::all(&ccs, &scene).expect("its animations") {
-            if let Some(name) = ccs.object_name(a.object) {
-                clips.insert(name.to_string(), (a.frames, a.looping));
-            }
-        }
-    }
-    (fight, clips)
-}
+impl BossProbe for Cases {
+    const NAME: &'static str = "kyvia";
+    const RUNS: &'static [&'static str] = &[""];
+    /// The fight and the clips of its file, the effects' and the particles'.
+    type Data = (Fight, Clips);
 
-/// Answers `kyviaclips` and `kyvia`; None for any other command.
-pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables, iso: &str) -> Option<String> {
-    if !matches!(cmd, "kyviaclips" | "kyvia") {
-        return None;
+    fn key(t: &mut Toks) -> String {
+        t.i32().to_string()
     }
-    let fight = Fight::of_code(t.i32() + 11).expect("fight 1 or 2");
-    DATA.with(|d| {
-        if d.borrow().as_ref().is_none_or(|(f, ..)| *f != fight) {
-            *d.borrow_mut() = Some(load(iso, fight));
-        }
-    });
-    Some(DATA.with(|d| {
-        let d = d.borrow();
-        let (fight, clips) = d.as_ref().unwrap();
-        if cmd == "kyviaclips" {
-            let mut v: Vec<_> = clips.iter().collect();
-            v.sort();
-            let body: Vec<String> = v.iter().map(|(k, (f, l))| format!("\"{k}\":[{f},{}]", u8::from(*l))).collect();
-            format!("{{{}}}", body.join(","))
-        } else {
-            run(*fight, tables, clips, t)
-        }
-    }))
+
+    fn load(iso: &str, key: &str) -> (Fight, Clips) {
+        let fight = key.parse::<i32>().ok().and_then(|k| Fight::of_code(k + 11)).expect("fight 1 or 2");
+        (fight, load_clips(iso, &[fight.file(), "xeffect", "particle"], |_, _, _| {}))
+    }
+
+    fn clips(data: &(Fight, Clips)) -> &Clips {
+        &data.1
+    }
+
+    fn run(_: &str, tables: &Tables, (fight, clips): &(Fight, Clips), t: &mut Toks) -> String {
+        run(*fight, tables, clips, t)
+    }
 }
 
 /// `scFadeDef`'s four elements as the harness steps them (main fade.cpp:
@@ -234,8 +213,7 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
     crate::boss::row_size(&mut scene, me, tables);
     let party = Party { members, ids, num: members.iter().flatten().count() as i32 };
     let clip = |name: &str| clips.get(name).copied();
-    let mut forbid = 0i16;
-    let mut menu = [0i32; 7];
+    let mut menu: Menu<7> = Menu::default();
     let mut lines = Vec::new();
     let menu_at = |f: usize| menus.iter().rfind(|(k, _)| *k <= f).map_or(-1, |(_, v)| *v);
     // The frames the disc rides on after the body's `Move`.
@@ -304,19 +282,18 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
         l.sync(me, &h);
         Some(off)
     };
-    HELD.with(|s| s.borrow_mut().clear());
-    PAUSED.with(|s| s.borrow_mut().clear());
-    ROLES.with(|r| *r.borrow_mut() = roles(&boss, &scene));
+    let mut kept = Kept { roles: roles(&boss, &scene), ..Kept::default() };
     post.apply(&cams, &mut boss.base);
     for o in &out {
         fade.take(o);
     }
     blur.apply(&out);
-    let outs: Vec<String> = out.iter().filter_map(kout).collect();
-    let line = with_ball(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu, &blur.json()), &boss);
+    let outs: Vec<String> = out.iter().filter_map(|o| kept.out(o)).collect();
+    let line = with_ball(&frame_json(&boss, &scene, me, &kept, &outs, &rand, &cc, &menu.words, &blur.json()), &boss);
     lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     for f in 0..frames {
-        let env = Env { count: count0 + 1 + f as u32, menu_type: menu_at(f), menu_forbid: forbid, ..Env::default() };
+        let env =
+            Env { count: count0 + 1 + f as u32, menu_type: menu_at(f), menu_forbid: menu.forbid, ..Env::default() };
         let benv = BossEnv { t: tables, clips: &clip, env: &env, game_over: false, cc: None, cams: &cams };
         let actx = AffectCtx {
             party: &party,
@@ -360,7 +337,7 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
             affect::entry_affect(tables, &mut scene, &actx, on, kite, ty, [p0, p1, 0], &mut rand, &mut ev);
             if let Some(b) = scene.chars[on].foe_state_mut().and_then(|x| x.boss.as_mut()) {
                 let p = b.base.take_pending();
-                outs.extend(p.iter().filter_map(kout));
+                outs.extend(p.iter().filter_map(|o| kept.out(o)));
                 out.extend(p);
             }
             for e in ev {
@@ -371,7 +348,7 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
         }
         boss = *scene.chars[me].foe_state_mut().unwrap().boss.take().unwrap();
         let pending = boss.base.take_pending();
-        outs.extend(pending.iter().filter_map(kout));
+        outs.extend(pending.iter().filter_map(|o| kept.out(o)));
         out.extend(pending);
         // The affects' writes, then the manager's pass (the effects, then
         // the blur's Main), then the boss's.
@@ -409,7 +386,7 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
         boss.main(&mut cx);
         let main_out = std::mem::take(&mut cx.out);
         drop(cx);
-        outs.extend(fx_out.iter().chain(&main_out).filter_map(kout));
+        outs.extend(fx_out.iter().chain(&main_out).filter_map(|o| kept.out(o)));
         out.extend(fx_out);
         let pre = out.len();
         out.extend(main_out);
@@ -417,32 +394,18 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
             fade.take(o);
         }
         for o in &out {
-            match o {
-                Out::DummyTarget(t) => menu[6] = t.map_or(0, |_| 1),
-                Out::DiscNextStage => ride = ride2,
-                Out::MenuForbid { on, chat_except } => {
-                    forbid = i16::from(*on);
-                    menu[0] = i32::from(*on);
-                    if *on {
-                        if *chat_except {
-                            menu[1] = 1;
-                        }
-                    } else {
-                        menu[1] = 0;
-                    }
+            if !menu.take(o) {
+                match o {
+                    Out::DummyTarget(t) => menu.words[6] = t.map_or(0, |_| 1),
+                    Out::DiscNextStage => ride = ride2,
+                    _ => {}
                 }
-                Out::CursorOff(on) => menu[2] = i32::from(*on),
-                Out::StreamMenu { stream, mask } => {
-                    menu[3] = 0x104a;
-                    menu[4] = *mask;
-                    menu[5] = *stream;
-                }
-                _ => {}
             }
         }
         blur.apply(&out[pre..]);
         fade.step();
-        let line = with_ball(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu, &blur.json()), &boss);
+        let line =
+            with_ball(&frame_json(&boss, &scene, me, &kept, &outs, &rand, &cc, &menu.words, &blur.json()), &boss);
         lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     }
     format!("[{}]", lines.join(","))
@@ -468,165 +431,167 @@ fn v3(v: &V4) -> String {
     format!("{},{},{}", v[0], v[1], v[2])
 }
 
-thread_local! {
-    /// The core's and the gomoras' characters, and the generators the
-    /// fight holds (as the game's pointers: kills print only for these).
-    static ROLES: std::cell::RefCell<(Option<usize>, Vec<usize>)> = const { std::cell::RefCell::new((None, Vec::new())) };
-    static HELD: std::cell::RefCell<std::collections::HashSet<Held>> =
-        std::cell::RefCell::new(std::collections::HashSet::new());
-    static PAUSED: std::cell::RefCell<std::collections::HashSet<Held>> =
-        std::cell::RefCell::new(std::collections::HashSet::new());
+/// The core's and the gomoras' characters, and the generators the fight
+/// holds (as the game's pointers: kills print only for these) and those
+/// of them paused: what one run's lines read back.
+#[derive(Default)]
+struct Kept {
+    roles: (Option<usize>, Vec<usize>),
+    held: HashSet<Held>,
+    paused: HashSet<Held>,
 }
 
-/// Who a character is in the fight: the core or gomora `k`.
-fn role(c: usize) -> String {
-    ROLES.with(|r| {
-        let r = r.borrow();
-        match r.1.iter().position(|&g| g == c) {
+impl Kept {
+    /// Who a character is in the fight: the core or gomora `k`.
+    fn role(&self, c: usize) -> String {
+        match self.roles.1.iter().position(|&g| g == c) {
             Some(k) => format!("[\"gomora\",{k}]"),
-            None if r.0 == Some(c) => "\"core\"".into(),
+            None if self.roles.0 == Some(c) => "\"core\"".into(),
             None => "\"body\"".into(),
         }
-    })
-}
-
-fn held_json(h: Held) -> String {
-    match h {
-        Held::Light => "\"light\"".into(),
-        Held::BeamHead(k) => format!("[\"head\",{k}]"),
-        Held::BeamTail(k) => format!("[\"tail\",{k}]"),
-        Held::Smoke(k) => format!("[\"smoke\",{k}]"),
-        Held::CoreAura(c, k) => format!("[{},\"aura\",{k}]", role(c)),
-        Held::GomoraAura(c) => format!("[{},\"aura\"]", role(c)),
-        Held::Wall(k) => format!("[\"wall\",{k}]"),
-        Held::Wall2(k) => format!("[\"wall2\",{k}]"),
-        Held::CoreApp(k) => format!("[\"coreapp\",{k}]"),
-        Held::CoreApp2(k) => format!("[\"coreapp2\",{k}]"),
-        Held::Soul(k, j) => format!("[\"soul\",{k},{j}]"),
-        Held::LastSoul => "\"lastsoul\"".into(),
     }
-}
 
-/// A start as the harness reads it: the table and row (a gomora aura's
-/// level), then, but for the missiles' own, the force fields' rows,
-/// `distSW`, where it stands and who holds it.
-fn gen_json(which: Gen, at: &Place, held: Option<Held>) -> String {
-    let r = which.rows();
-    let head = match which {
-        Gen::GomoraAura(attr, lv) => format!("\"particles\",\"GomoraAura\",{attr},{lv}"),
-        Gen::GomoraAttack(attr) => format!("\"particles\",\"GomoraAura\",{},0", 4 + attr),
-        _ => format!("\"particles\",\"{}\",{}", r.table.name(), r.row),
-    };
-    if matches!(which, Gen::Trail(_) | Gen::Burst(_) | Gen::Ball(_) | Gen::Hell(_))
-        || matches!(which, Gen::Fourth(piney_battle::boss::kyvia::fourth::Make::Skill))
-    {
-        return format!("[{head}]");
-    }
-    let ff: Vec<String> = r.ff.iter().map(|f| f.to_string()).collect();
-    let place = match *at {
-        Place::At(p) => format!("[\"at\",{}]", v3(&p)),
-        Place::Follows(f, off) => {
-            let f = match f {
-                Follow::Char(c) => format!("[{},\"pos\"]", role(c)),
-                Follow::DeadSmoke => "\"dead\"".into(),
-                Follow::BeamHead(k) => format!("[\"head\",{k}]"),
-                Follow::BeamTail(k) => format!("[\"tail\",{k}]"),
-                Follow::Aura(c) => format!("[{},\"aura\"]", role(c)),
-                Follow::Plasma(k) => format!("[\"plasma\",{k}]"),
-                Follow::Plasma2(k) => format!("[\"plasma2\",{k}]"),
-                Follow::Soul(k) => format!("[\"soul\",{k}]"),
-                Follow::Marker(c) => format!("[{},\"marker\"]", role(c)),
-            };
-            format!("[\"follow\",{f},{}]", v3(&off))
-        }
-        Place::Line(p, p2) => format!("[\"line\",{},{}]", v3(&p), v3(&p2)),
-    };
-    let held = held.map_or("null".into(), |h| {
-        HELD.with(|s| s.borrow_mut().insert(h));
-        held_json(h)
-    });
-    format!("[{head},[{}],{},{place},{held}]", ff.join(","), u8::from(r.dist_sw))
-}
-
-/// A kept generator killed (printed when the fight holds one there), or
-/// let go.
-fn gen_op_json(held: Held, op: GenOp) -> Option<String> {
-    match op {
-        GenOp::Kill => HELD.with(|s| s.borrow().contains(&held)).then(|| format!("[\"kill\",{}]", held_json(held))),
-        GenOp::Forget => {
-            HELD.with(|s| s.borrow_mut().remove(&held));
-            None
-        }
-        GenOp::Pause(on) => {
-            PAUSED.with(|s| {
-                let mut s = s.borrow_mut();
-                if on {
-                    s.insert(held);
-                } else {
-                    s.remove(&held);
-                }
-            });
-            None
+    fn held_json(&self, h: Held) -> String {
+        match h {
+            Held::Light => "\"light\"".into(),
+            Held::BeamHead(k) => format!("[\"head\",{k}]"),
+            Held::BeamTail(k) => format!("[\"tail\",{k}]"),
+            Held::Smoke(k) => format!("[\"smoke\",{k}]"),
+            Held::CoreAura(c, k) => format!("[{},\"aura\",{k}]", self.role(c)),
+            Held::GomoraAura(c) => format!("[{},\"aura\"]", self.role(c)),
+            Held::Wall(k) => format!("[\"wall\",{k}]"),
+            Held::Wall2(k) => format!("[\"wall2\",{k}]"),
+            Held::CoreApp(k) => format!("[\"coreapp\",{k}]"),
+            Held::CoreApp2(k) => format!("[\"coreapp2\",{k}]"),
+            Held::Soul(k, j) => format!("[\"soul\",{k},{j}]"),
+            Held::LastSoul => "\"lastsoul\"".into(),
         }
     }
-}
 
-/// Whether a held generator is paused (`pauseFlag`, +5 bit 0).
-fn paused(h: Held) -> String {
-    let on = HELD.with(|s| s.borrow().contains(&h)) && PAUSED.with(|s| s.borrow().contains(&h));
-    u8::from(on).to_string()
-}
+    /// A start as the harness reads it: the table and row (a gomora aura's
+    /// level), then, but for the missiles' own, the force fields' rows,
+    /// `distSW`, where it stands and who holds it.
+    fn gen_json(&mut self, which: Gen, at: &Place, held: Option<Held>) -> String {
+        let r = which.rows();
+        let head = match which {
+            Gen::GomoraAura(attr, lv) => format!("\"particles\",\"GomoraAura\",{attr},{lv}"),
+            Gen::GomoraAttack(attr) => format!("\"particles\",\"GomoraAura\",{},0", 4 + attr),
+            _ => format!("\"particles\",\"{}\",{}", r.table.name(), r.row),
+        };
+        if matches!(which, Gen::Trail(_) | Gen::Burst(_) | Gen::Ball(_) | Gen::Hell(_))
+            || matches!(which, Gen::Fourth(piney_battle::boss::kyvia::fourth::Make::Skill))
+        {
+            return format!("[{head}]");
+        }
+        let ff: Vec<String> = r.ff.iter().map(|f| f.to_string()).collect();
+        let place = match *at {
+            Place::At(p) => format!("[\"at\",{}]", v3(&p)),
+            Place::Follows(f, off) => {
+                let f = match f {
+                    Follow::Char(c) => format!("[{},\"pos\"]", self.role(c)),
+                    Follow::DeadSmoke => "\"dead\"".into(),
+                    Follow::BeamHead(k) => format!("[\"head\",{k}]"),
+                    Follow::BeamTail(k) => format!("[\"tail\",{k}]"),
+                    Follow::Aura(c) => format!("[{},\"aura\"]", self.role(c)),
+                    Follow::Plasma(k) => format!("[\"plasma\",{k}]"),
+                    Follow::Plasma2(k) => format!("[\"plasma2\",{k}]"),
+                    Follow::Soul(k) => format!("[\"soul\",{k}]"),
+                    Follow::Marker(c) => format!("[{},\"marker\"]", self.role(c)),
+                };
+                format!("[\"follow\",{f},{}]", v3(&off))
+            }
+            Place::Line(p, p2) => format!("[\"line\",{},{}]", v3(&p), v3(&p2)),
+        };
+        let held = held.map_or("null".into(), |h| {
+            self.held.insert(h);
+            self.held_json(h)
+        });
+        format!("[{head},[{}],{},{place},{held}]", ff.join(","), u8::from(r.dist_sw))
+    }
 
-fn kout(o: &Out) -> Option<String> {
-    Some(match o {
-        Out::Fx(FxCall::KyviaParticles { which, at, held }) => gen_json(*which, at, *held),
-        Out::Fx(FxCall::KyviaGen { held, op }) => return gen_op_json(*held, *op),
-        Out::SkillFrom { skill, .. } => format!("[\"skill\",{}]", skill.sid),
-        Out::SkillStart { sid, .. } => format!("[\"skill_start\",{sid}]"),
-        Out::DiscNextStage => "[\"disc_next\"]".into(),
-        Out::SeNote { se, note } => format!("[\"senote\",{se},{note}]"),
-        Out::SmokeRock { .. } => "[\"smoke_rock\"]".into(),
-        Out::MusicFade { t } => format!("[\"music_fade\",{t}]"),
-        // The meteors run natively in the harness: their making is seen in
-        // the effects' slots.
-        Out::Effect {
-            kind: EffKind::Meteorite { .. } | EffKind::Thunderbolt { .. } | EffKind::MagicalBall | EffKind::HellExpress,
-            ..
-        } => {
-            return None;
+    /// A kept generator killed (printed when the fight holds one there), or
+    /// let go.
+    fn gen_op_json(&mut self, held: Held, op: GenOp) -> Option<String> {
+        match op {
+            GenOp::Kill => self.held.contains(&held).then(|| format!("[\"kill\",{}]", self.held_json(held))),
+            GenOp::Forget => {
+                self.held.remove(&held);
+                None
+            }
+            GenOp::Pause(true) => {
+                self.paused.insert(held);
+                None
+            }
+            GenOp::Pause(false) => {
+                self.paused.remove(&held);
+                None
+            }
         }
-        Out::FieldBodyHit { n, on } => format!("[\"gate\",{n},{}]", u8::from(*on)),
-        // DrawParts(anmw, 0) at the arm's frame (its place is tesPOS).
-        Out::Picture(Picture::Anm { time, .. }) | Out::Wave { time, .. } => {
-            format!("[\"draw_parts\",{},0]", time >> 8)
-        }
-        // A core's or a gomora's own EntryAfterImage(&m_eai).
-        Out::AfterImagePart { frame, params: e, .. } => format!(
-            "[\"afterimage\",{frame},{},{},{},{},{},{}]",
-            e.color, e.color_alpha, e.color_spd, e.max_frame, e.transparency, e.trans_spd
-        ),
-        Out::AfterImageAnm { frame, pos, dirc, params: e, .. } => format!(
-            "[\"afterimage_anm\",{frame},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}]",
-            v3(pos),
-            v3(dirc),
-            e.color,
-            e.color_alpha,
-            e.color_spd,
-            e.max_frame,
-            e.transparency,
-            e.trans_spd,
-            e.ss[0],
-            e.ss[1],
-            e.ss[2],
-            e.ss[3],
-            e.es[0],
-            e.es[1],
-            e.es[2],
-            e.es[3],
-            e.scale_time
-        ),
-        _ => return out_json(o),
-    })
+    }
+
+    /// Whether the fight holds a generator there (the game's pointer set).
+    fn holds(&self, h: Held) -> String {
+        u8::from(self.held.contains(&h)).to_string()
+    }
+
+    /// Whether a held generator is paused (`pauseFlag`, +5 bit 0).
+    fn paused(&self, h: Held) -> String {
+        u8::from(self.held.contains(&h) && self.paused.contains(&h)).to_string()
+    }
+
+    /// An output's line, or None for one the harness does not see.
+    fn out(&mut self, o: &Out) -> Option<String> {
+        Some(match o {
+            Out::Fx(FxCall::KyviaParticles { which, at, held }) => self.gen_json(*which, at, *held),
+            Out::Fx(FxCall::KyviaGen { held, op }) => return self.gen_op_json(*held, *op),
+            Out::SkillFrom { skill, .. } => format!("[\"skill\",{}]", skill.sid),
+            Out::SkillStart { sid, .. } => format!("[\"skill_start\",{sid}]"),
+            Out::DiscNextStage => "[\"disc_next\"]".into(),
+            Out::SeNote { se, note } => format!("[\"senote\",{se},{note}]"),
+            Out::SmokeRock { .. } => "[\"smoke_rock\"]".into(),
+            Out::MusicFade { t } => format!("[\"music_fade\",{t}]"),
+            // The meteors run natively in the harness: their making is seen in
+            // the effects' slots.
+            Out::Effect {
+                kind:
+                    EffKind::Meteorite { .. } | EffKind::Thunderbolt { .. } | EffKind::MagicalBall | EffKind::HellExpress,
+                ..
+            } => {
+                return None;
+            }
+            Out::FieldBodyHit { n, on } => format!("[\"gate\",{n},{}]", u8::from(*on)),
+            // DrawParts(anmw, 0) at the arm's frame (its place is tesPOS).
+            Out::Picture(Picture::Anm { time, .. }) | Out::Wave { time, .. } => {
+                format!("[\"draw_parts\",{},0]", time >> 8)
+            }
+            // A core's or a gomora's own EntryAfterImage(&m_eai).
+            Out::AfterImagePart { frame, params: e, .. } => format!(
+                "[\"afterimage\",{frame},{},{},{},{},{},{}]",
+                e.color, e.color_alpha, e.color_spd, e.max_frame, e.transparency, e.trans_spd
+            ),
+            Out::AfterImageAnm { frame, pos, dirc, params: e, .. } => format!(
+                "[\"afterimage_anm\",{frame},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}]",
+                v3(pos),
+                v3(dirc),
+                e.color,
+                e.color_alpha,
+                e.color_spd,
+                e.max_frame,
+                e.transparency,
+                e.trans_spd,
+                e.ss[0],
+                e.ss[1],
+                e.ss[2],
+                e.ss[3],
+                e.es[0],
+                e.es[1],
+                e.es[2],
+                e.es[3],
+                e.scale_time
+            ),
+            _ => return out_json(o),
+        })
+    }
 }
 
 fn boss_json(b: &Boss, scene: &Scene, who: usize) -> String {
@@ -707,12 +672,7 @@ fn core_json(c: &Core) -> String {
     v.join(",")
 }
 
-/// Whether the fight holds a generator there (the game's pointer set).
-fn holds(h: Held) -> String {
-    u8::from(HELD.with(|s| s.borrow().contains(&h))).to_string()
-}
-
-fn gomora_json(g: &Gomora, me: usize) -> String {
+fn gomora_json(g: &Gomora, me: usize, kept: &Kept) -> String {
     let mut v: Vec<String> = vec![
         g.life_flg.to_string(),
         g.eny_int.to_string(),
@@ -750,7 +710,7 @@ fn gomora_json(g: &Gomora, me: usize) -> String {
         g.state.to_string(),
         g.tmp_state.to_string(),
     ]);
-    v.push(holds(Held::GomoraAura(me)));
+    v.push(kept.holds(Held::GomoraAura(me)));
     let h = &g.hit;
     v.extend([
         u8::from(h.sw).to_string(),
@@ -767,7 +727,7 @@ fn gomora_json(g: &Gomora, me: usize) -> String {
     v.join(",")
 }
 
-fn kyvia_json(b: &Boss) -> String {
+fn kyvia_json(b: &Boss, kept: &Kept) -> String {
     let (Some(x), Some(d)) = (b.systems.get::<Kyvia>(), b.systems.get::<Disc>()) else { return String::new() };
     let mut v: Vec<String> = vec![
         d.st_flg.to_string(),
@@ -806,9 +766,9 @@ fn kyvia_json(b: &Boss) -> String {
     ]);
     v.extend(x.dmg_gp.iter().map(|&g| u8::from(g).to_string()));
     v.push(u8::from(x.dead_gp).to_string());
-    v.push(holds(Held::Light));
-    v.extend((0..3).map(|k| holds(Held::BeamHead(k))));
-    v.extend((0..3).map(|k| holds(Held::BeamTail(k))));
+    v.push(kept.holds(Held::Light));
+    v.extend((0..3).map(|k| kept.holds(Held::BeamHead(k))));
+    v.extend((0..3).map(|k| kept.holds(Held::BeamTail(k))));
     if let Some(t) = &x.thunder {
         v.extend([t.kind as i32, t.time, i32::from(t.num), t.range, t.stage_id].map(|n| n.to_string()));
     }
@@ -823,8 +783,8 @@ fn kyvia_json(b: &Boss) -> String {
         v.extend([f.rebirth_flg, f.rebirth_cnt, p.wall_gp_flg].map(|n| n.to_string()));
         for k in 0..4u8 {
             for h in [Held::Wall(k), Held::Wall2(k), Held::CoreApp(k), Held::CoreApp2(k)] {
-                v.push(holds(h));
-                v.push(paused(h));
+                v.push(kept.holds(h));
+                v.push(kept.paused(h));
             }
         }
         v.push(f.fade_num.to_string());
@@ -907,6 +867,7 @@ fn frame_json(
     b: &Boss,
     scene: &Scene,
     me: usize,
+    kept: &Kept,
     outs: &[String],
     rand: &Rand,
     cc: &Genrand,
@@ -939,7 +900,7 @@ fn frame_json(
                 .map(|&g| {
                     let gb = scene.chars[g].foe_state().and_then(|f| f.boss.as_ref()).unwrap();
                     let Some(gx) = gb.systems.get::<Gomora>() else { return "[]".into() };
-                    format!("[{},{}]", boss_json(gb, scene, g), gomora_json(gx, g))
+                    format!("[{},{}]", boss_json(gb, scene, g), gomora_json(gx, g, kept))
                 })
                 .collect();
             (format!("[{},{}]", boss_json(cb, scene, core), core_json(c)), gs)
@@ -968,7 +929,7 @@ fn frame_json(
         b.base.anm.frame(),
         x.anm_w.clip.as_deref().unwrap_or(""),
         x.anm_w.frame(),
-        kyvia_json(b),
+        kyvia_json(b, kept),
         core_s,
         gs.join(","),
         blur,

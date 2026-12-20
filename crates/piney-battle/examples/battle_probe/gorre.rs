@@ -19,63 +19,32 @@ use piney_battle::rules::affect::{self, AffectCtx};
 use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
-use piney_data::archive::Archive;
-use piney_data::ccs::Ccs;
-use piney_data::iso::Iso;
 
 use crate::boss::{eff_num, out_json, with_blur};
+use crate::probe::{BossProbe, Clips, Menu, load_clips, v4};
 use crate::{Toks, list, read_char};
 
-type Clips = std::collections::HashMap<String, (u32, bool)>;
 type V4 = [u32; 4];
 
-thread_local! {
-    static DATA: std::cell::RefCell<Option<Clips>> = const { std::cell::RefCell::new(None) };
-}
+/// Its requests: `gorreclips`, and `gorre` (`run`).
+pub(crate) struct Cases;
 
-fn load(iso_path: &str) -> Clips {
-    let mut iso = Iso::open(iso_path).expect("the ISO");
-    let arc = Archive::new(iso.read_path("DATA/DATA.BIN").expect("DATA.BIN")).expect("DATA.BIN");
-    let mut clips = std::collections::HashMap::new();
-    for stem in [gorre::FILE, "xeffect"] {
-        let Ok(raw) = arc.inflate_named(stem) else { continue };
-        let ccs = Ccs::parse(raw).expect("a CCSF");
-        let scene = piney_data::scene::Scene::read(&ccs).expect("its scene");
-        for a in piney_data::anim::Animation::all(&ccs, &scene).expect("its animations") {
-            if let Some(name) = ccs.object_name(a.object) {
-                clips.insert(name.to_string(), (a.frames, a.looping));
-            }
-        }
+impl BossProbe for Cases {
+    const NAME: &'static str = "gorre";
+    const RUNS: &'static [&'static str] = &[""];
+    type Data = Clips;
+
+    fn load(iso: &str, _: &str) -> Clips {
+        load_clips(iso, &[gorre::FILE, "xeffect"], |_, _, _| {})
     }
-    clips
-}
 
-/// Answers `gorreclips` and `gorre`; None for any other command.
-pub(crate) fn handle(cmd: &str, t: &mut Toks, tables: &mut Tables, iso: &str) -> Option<String> {
-    if !matches!(cmd, "gorreclips" | "gorre") {
-        return None;
+    fn clips(data: &Clips) -> &Clips {
+        data
     }
-    DATA.with(|d| {
-        if d.borrow().is_none() {
-            *d.borrow_mut() = Some(load(iso));
-        }
-    });
-    Some(DATA.with(|d| {
-        let d = d.borrow();
-        let clips = d.as_ref().unwrap();
-        if cmd == "gorreclips" {
-            let mut v: Vec<_> = clips.iter().collect();
-            v.sort();
-            let body: Vec<String> = v.iter().map(|(k, (f, l))| format!("\"{k}\":[{f},{}]", u8::from(*l))).collect();
-            format!("{{{}}}", body.join(","))
-        } else {
-            run(tables, clips, t)
-        }
-    }))
-}
 
-fn v4(t: &mut Toks) -> V4 {
-    std::array::from_fn(|_| t.u32())
+    fn run(_: &str, tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
+        run(tables, clips, t)
+    }
 }
 
 fn run(tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
@@ -113,8 +82,7 @@ fn run(tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
     crate::boss::row_size(&mut scene, me, tables);
     let party = Party { members, ids, num: members.iter().flatten().count() as i32 };
     let clip = |name: &str| clips.get(name).copied();
-    let mut forbid = 0i16;
-    let mut menu = [0i32; 6];
+    let mut menu: Menu = Menu::default();
     let mut lines = Vec::new();
     let menu_at = |f: usize| menus.iter().rfind(|(k, _)| *k <= f).map_or(-1, |(_, v)| *v);
     let env0 = Env { count: count0, menu_type: -1, ..Env::default() };
@@ -150,10 +118,11 @@ fn run(tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
     post.apply(&cams, &mut boss.base);
     let outs: Vec<String> = out.iter().filter_map(mout).collect();
     blur.apply(&out);
-    let line = with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu), &blur);
+    let line = with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu.words), &blur);
     lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     for f in 0..frames {
-        let env = Env { count: count0 + 1 + f as u32, menu_type: menu_at(f), menu_forbid: forbid, ..Env::default() };
+        let env =
+            Env { count: count0 + 1 + f as u32, menu_type: menu_at(f), menu_forbid: menu.forbid, ..Env::default() };
         let benv = BossEnv { t: tables, clips: &clip, env: &env, game_over: false, cc: None, cams: &cams };
         let actx = AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume };
         let mut out = Vec::new();
@@ -237,29 +206,10 @@ fn run(tables: &Tables, clips: &Clips, t: &mut Toks) -> String {
         drop(cx);
         blur.apply(&all[pre..]);
         for o in &all {
-            match o {
-                Out::MenuForbid { on, chat_except } => {
-                    forbid = i16::from(*on);
-                    menu[0] = i32::from(*on);
-                    if *on {
-                        if *chat_except {
-                            menu[1] = 1;
-                        }
-                    } else {
-                        menu[1] = 0;
-                    }
-                }
-                Out::CursorOff(on) => menu[2] = i32::from(*on),
-                Out::StreamMenu { stream, mask } => {
-                    menu[3] = 0x104a;
-                    menu[4] = *mask;
-                    menu[5] = *stream;
-                }
-                _ => {}
-            }
+            menu.take(o);
         }
         let outs: Vec<String> = all.iter().filter_map(|o| out_of(o, &brothers)).collect();
-        let line = with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu), &blur);
+        let line = with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu.words), &blur);
         lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     }
     format!("[{}]", lines.join(","))
