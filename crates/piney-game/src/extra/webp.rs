@@ -76,8 +76,9 @@ mod tests {
     /// +12 of each) add up to the six frames' 100 ms at 59.94 a second.
     #[test]
     fn frames_timed_on_the_game_clock() {
-        let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/shots".into());
-        let path = format!("{dir}/recorder_test.webp");
+        // The system's temporary folder (TMPDIR), so it runs anywhere, CI included.
+        let dir = std::env::var_os("PINEY_SHOTS").map_or_else(std::env::temp_dir, std::path::PathBuf::from);
+        let path = dir.join(format!("recorder_test_{}.webp", std::process::id())).display().to_string();
         let mut r = Recorder::new(8, 8, 80.0).unwrap();
         for k in 0..3u8 {
             let rgba: Vec<u8> = (0..64).flat_map(|i| [k * 80, i as u8 * 4, 255 - k * 80, 255]).collect();
