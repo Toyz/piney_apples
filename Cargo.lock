@@ -4886,7 +4886,6 @@ name = "piney-gs"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
- "flate2",
  "glam",
  "piney-data",
  "piney-draw",
@@ -4930,7 +4929,6 @@ dependencies = [
 name = "piney-mpeg"
 version = "0.1.0"
 dependencies = [
- "flate2",
  "piney-data",
  "piney-draw",
 ]
@@ -4980,7 +4978,6 @@ name = "piney-viewer"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
- "flate2",
  "gilrs",
  "glam",
  "piney-data",
