@@ -6,7 +6,7 @@
 use crate::volume::Volume;
 
 /// The `title` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct Title {
     /// `timeIdolRankDefStr`: a name then a time for each of the five ranks. Alike on every volume.
     pub time_idol_rank: &'static [&'static str],
@@ -42,30 +42,6 @@ pub struct Title {
     pub save_sys_msg: &'static [Option<&'static [&'static str]>],
     /// `mcDirName`: each volume's save directory on the memory card, by `volumeNum - 1`, with its leading `/` (Infection names the later ones by placeholders).
     pub mc_dir_names: &'static [&'static str],
-}
-
-impl crate::store::Load for Title {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Title {
-            time_idol_rank: crate::store::Load::load(r),
-            yes: crate::store::Load::load(r),
-            no: crate::store::Load::load(r),
-            lv: crate::store::Load::load(r),
-            alltime: crate::store::Load::load(r),
-            nodeta: crate::store::Load::load(r),
-            memorycard: crate::store::Load::load(r),
-            slot1: crate::store::Load::load(r),
-            slot2: crate::store::Load::load(r),
-            data: crate::store::Load::load(r),
-            clear: crate::store::Load::load(r),
-            parody: crate::store::Load::load(r),
-            noflg_deta: crate::store::Load::load(r),
-            highlight: crate::store::Load::load(r),
-            vol: crate::store::Load::load(r),
-            save_sys_msg: crate::store::Load::load(r),
-            mc_dir_names: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for Title {

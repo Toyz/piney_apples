@@ -10,6 +10,9 @@
 #![deny(clippy::print_stdout)]
 #![forbid(unsafe_code)]
 
+// `#[derive(Load, Store)]` names `::piney_data::store`, here too.
+extern crate self as piney_data;
+
 pub mod anim;
 pub mod archive;
 pub mod area;

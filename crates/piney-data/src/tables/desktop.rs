@@ -7,7 +7,7 @@ pub use super::types::{HtmlData, StrData, WallData, WaveData};
 use crate::volume::Volume;
 
 /// The `desktop` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct Desktop {
     /// `WallTbl`: the wallpapers, up to its row titled "NULL".
     pub walls: &'static [WallData],
@@ -41,29 +41,6 @@ pub struct Desktop {
     pub audio_snd_mode: &'static str,
     /// `STR_STR_LOCK`: eleven lines. Alike on every volume.
     pub audio_lock: &'static [&'static str],
-}
-
-impl crate::store::Load for Desktop {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Desktop {
-            walls: crate::store::Load::load(r),
-            waves: crate::store::Load::load(r),
-            streams: crate::store::Load::load(r),
-            stream_volumes: crate::store::Load::load(r),
-            news: crate::store::Load::load(r),
-            mail_yes: crate::store::Load::load(r),
-            mail_no: crate::store::Load::load(r),
-            mail_nores: crate::store::Load::load(r),
-            mail_send_comp: crate::store::Load::load(r),
-            mail_sel_remail: crate::store::Load::load(r),
-            mail_send_mail: crate::store::Load::load(r),
-            mail_newmail: crate::store::Load::load(r),
-            mail_count: crate::store::Load::load(r),
-            audio_str_mode: crate::store::Load::load(r),
-            audio_snd_mode: crate::store::Load::load(r),
-            audio_lock: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for Desktop {

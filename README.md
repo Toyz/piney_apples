@@ -581,6 +581,7 @@ The port is a Cargo workspace under [`crates/`](crates/):
 | `piney-launcher` | `piney-apples`, the player's program: a GPUI window over the builder and the game, one portable executable that keeps everything beside itself |
 | `piney-build` | one game from your discs: the disc images' files cut into chunks, each kept once and zstd-compressed, into a build `piney-game` finds by itself; the port's data generated from the discs into it |
 | `piney-gen` | the table generator: each volume's engine tables read out of its executable through Infection's DWARF types, into the build; the carry that finds Infection's globals in the later volumes; and the symbol transfer that names the stripped executables |
+| `piney-derive` | `#[derive(Load, Store)]` for the tables' types: the build's files read by the game and written by the generator in one field order |
 | `piney-eemu` | the EE interpreter the checks run the game's own code in |
 
 ```

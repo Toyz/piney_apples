@@ -11,7 +11,7 @@ use glam::Vec3;
 
 use crate::ccs::Ccs;
 use crate::scene::{Dummy, Scene};
-use crate::store::{Load, Reader, Table};
+use crate::store::{Load, Store, Table};
 use crate::volume::Volume;
 use crate::vu0::{self, M4, ONE, V4};
 
@@ -25,7 +25,8 @@ pub const FAR: f32 = 100_000.0;
 /// `DrawObj` and `DrawObj2` (`INF gcmn.prg:0x00422ba0`, 0x004224c0,
 /// 0x00422900) test the row's `type` for 1, 2 and 3; `DrawObj2` tests the
 /// static objects for 3 too.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, Load, Store)]
+#[store(u8)]
 pub enum DrawPass {
     /// Type 0: drawn by none of the three passes - by class-specific code
     /// not traced yet.
@@ -36,7 +37,8 @@ pub enum DrawPass {
 }
 
 /// Where a row goes: its `postype` with its `posname`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Load, Store)]
+#[store(u8)]
 pub enum Position {
     /// Postype 0: in its own space (a static object: where its animation
     /// puts it).
@@ -122,7 +124,7 @@ impl StaticObj {
 
 /// A `STATIC_MODEL_INFO` row (0x14 bytes: int type, char *modelname, int
 /// postype, char *posname, float clip).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Load, Store)]
 pub struct StaticModel {
     pub pass: DrawPass,
     /// The MDL_ object in the scene file.
@@ -132,7 +134,7 @@ pub struct StaticModel {
     pub clip: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Load, Store)]
 pub struct ModelTable {
     /// The table's symbol, e.g. `RT_MODELTABLE00` (Mac Anu).
     pub name: &'static str,
@@ -145,7 +147,7 @@ pub struct ModelTable {
 
 /// A `STATIC_OBJ_INFO` row (0x18 bytes: int type, char *clumpname, char
 /// *anmname, int postype, char *posname, float clip).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Load, Store)]
 pub struct StaticObj {
     pub pass: DrawPass,
     /// A CMP_ clump, if the row names one.
@@ -156,7 +158,7 @@ pub struct StaticObj {
     pub clip: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Load, Store)]
 pub struct ObjTable {
     /// E.g. `RT_OBJTABLE00` (Mac Anu).
     pub name: &'static str,
@@ -170,7 +172,7 @@ pub struct ObjTable {
 /// `ccStream::GetCCSAdrs`). `ROOTTOWN01` takes `town01d` when the save's
 /// crisis byte (`saveData+0x6772`) is set and `town01` otherwise, and
 /// `wat1` either way; `EVENTAREAB0` picks one of nine areas.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Load, Store)]
 pub struct SceneSet {
     /// E.g. `ROOTTOWN01`.
     pub class: &'static str,
@@ -204,11 +206,11 @@ pub fn obj_tables() -> &'static [ObjTable] {
 }
 
 /// A volume's statics as the build keeps them (`PINEY/TABLES/statics.bin`).
-#[derive(Clone)]
-pub(crate) struct Statics {
-    models: &'static [ModelTable],
-    objs: &'static [ObjTable],
-    sets: &'static [SceneSet],
+#[derive(Clone, Load, Store)]
+pub struct Statics {
+    pub models: &'static [ModelTable],
+    pub objs: &'static [ObjTable],
+    pub sets: &'static [SceneSet],
 }
 
 impl Table for Statics {
@@ -220,72 +222,6 @@ impl Table for Statics {
 pub fn of(v: Volume) -> (&'static [ModelTable], &'static [ObjTable], &'static [SceneSet]) {
     let s = Statics::of(v);
     (s.models, s.objs, s.sets)
-}
-
-// Read from the build's file, field by field (`piney_gen::placement::statics`
-// writes them).
-
-impl Load for DrawPass {
-    fn load(r: &mut Reader) -> Self {
-        match u8::load(r) {
-            1 => DrawPass::Floor,
-            2 => DrawPass::Obj,
-            3 => DrawPass::Obj2,
-            _ => DrawPass::Other,
-        }
-    }
-}
-
-impl Load for Position {
-    fn load(r: &mut Reader) -> Self {
-        match u8::load(r) {
-            1 => Position::Dummy(Load::load(r)),
-            2 => Position::DummyRot(Load::load(r)),
-            _ => Position::None,
-        }
-    }
-}
-
-impl Load for StaticModel {
-    fn load(r: &mut Reader) -> Self {
-        StaticModel { pass: Load::load(r), model: Load::load(r), position: Load::load(r), clip: Load::load(r) }
-    }
-}
-
-impl Load for ModelTable {
-    fn load(r: &mut Reader) -> Self {
-        ModelTable { name: Load::load(r), va: Load::load(r), scenes: Load::load(r), rows: Load::load(r) }
-    }
-}
-
-impl Load for StaticObj {
-    fn load(r: &mut Reader) -> Self {
-        StaticObj {
-            pass: Load::load(r),
-            clump: Load::load(r),
-            anime: Load::load(r),
-            position: Load::load(r),
-            clip: Load::load(r),
-        }
-    }
-}
-
-impl Load for ObjTable {
-    fn load(r: &mut Reader) -> Self {
-        ObjTable { name: Load::load(r), va: Load::load(r), scenes: Load::load(r), rows: Load::load(r) }
-    }
-}
-
-impl Load for SceneSet {
-    fn load(r: &mut Reader) -> Self {
-        SceneSet { class: Load::load(r), files: Load::load(r) }
-    }
-}
-
-impl Load for Statics {
-    fn load(r: &mut Reader) -> Self {
-        Statics { models: Load::load(r), objs: Load::load(r), sets: Load::load(r) }
-    }
 }
 
 /// The object table for a scene file, as [`for_scene`].

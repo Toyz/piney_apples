@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-677 entries: audio 53, battle 179, build 53, content 6, decomp 46, disc 6, engine 71, format 18, iop 3, render 140, save 30, script 69, test 300, tooling 79, ui 141, video 20, volumes 126, world 208. 207 entries still have open questions - [listed below](#still-open).
+678 entries: audio 53, battle 179, build 54, content 6, decomp 46, disc 6, engine 71, format 18, iop 3, render 140, save 30, script 69, test 301, tooling 80, ui 141, video 20, volumes 126, world 208. 207 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -689,6 +689,7 @@ The [reference](docs/README.md) says what is true now.
 | 675 | [One little-endian reader, PerVolume and VolumeInfo, one PNG writer](worklog/0675-one-little-endian-reader-pervolume-and-volumeinfo-one-png.md) | 2026-12-20 | engine, build, tooling, test, volumes |
 | 676 | [GPUI 0.3, wgpu 31, and the Steam Deck Game Mode scale](worklog/0676-gpui-0-3-wgpu-31-and-the-steam-deck-game-mode-scale.md) | 2026-12-20 | build, ui |
 | 677 | [piney-gen: one Gen context in place of its thread-locals and DISCS; Vol is Volume](worklog/0677-piney-gen-one-gen-context-in-place-of-its-thread-locals-and.md) | 2026-12-20 | tooling, build |
+| 678 | [Every table in the build, one field order: #[derive(Load, Store)]](worklog/0678-every-table-in-the-build-one-field-order-derive-load-store.md) | 2026-12-20 | tooling, build, test |
 
 ## Still open
 

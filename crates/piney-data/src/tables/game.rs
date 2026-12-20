@@ -6,18 +6,12 @@
 use crate::volume::Volume;
 
 /// The `game` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct Game {
     /// `ccGame::ChangeScene`'s server of each town: Infection's `@1489`; the later volumes' ChangeScene sets the server to the town itself.
     pub town_server: &'static [i32],
     /// `ccThMother`'s pause with no controller: "P A U S E" and the START line.
     pub pause_texts: &'static [&'static str],
-}
-
-impl crate::store::Load for Game {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Game { town_server: crate::store::Load::load(r), pause_texts: crate::store::Load::load(r) }
-    }
 }
 
 impl crate::store::Table for Game {

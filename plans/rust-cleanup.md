@@ -640,9 +640,12 @@ Where the code does by hand, per kind, what a system should do once:
       `DISCS`; `Vol` becomes `Volume`. Byte-compare output. (worklog 677:
       20 thread-local statics and the `DISCS` mutex into
       `piney_gen::context::Gen`; gen, carry and syms checks current.)
-- [ ] piney-gen: a `record!` macro emitting `Load` and `Store` in one field
+- [x] piney-gen: a `record!` macro emitting `Load` and `Store` in one field
       order; drop the second (Rust literal) serialiser once `registry` and
-      `stfroll` are in the build. Byte-compare output.
+      `stfroll` are in the build. Byte-compare output. (worklog 678: a
+      `#[derive(Load, Store)]` crate, `piney-derive`, in place of the macro;
+      the placement writers build piney-data's types and store them; every
+      build file round-trips byte for byte.)
 - [ ] battle_probe: a `BossProbe` trait and an owned `Probe` (nine
       near-identical files with their own thread-locals).
 - [ ] Probe commands as types: the 44 `*_probe` examples match the line

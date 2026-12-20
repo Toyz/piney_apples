@@ -110,3 +110,46 @@ pub const NAMES: [&str; GROUPS] = [
     "sound",
     "statics",
 ];
+
+/// A group's file read by its type and written again: the same bytes
+/// when `Load` and `Store` agree (`store`'s tests).
+#[cfg(test)]
+pub(crate) fn reload(id: usize, r: &mut crate::store::Reader) -> Vec<u8> {
+    fn again<T: crate::store::Load + crate::store::Store>(r: &mut crate::store::Reader) -> Vec<u8> {
+        crate::store::to_bytes(&T::load(r))
+    }
+    match id {
+        id::TITLE => again::<title::Title>(r),
+        id::FONTS => again::<fonts::Fonts>(r),
+        id::LOADDISP => again::<loaddisp::LoadDisp>(r),
+        id::NEWGAME => again::<newgame::NewGame>(r),
+        id::DTMENU => again::<dtmenu::DtMenu>(r),
+        id::DESKTOP => again::<desktop::Desktop>(r),
+        id::MAIL => again::<mail::Mail>(r),
+        id::KANJI => again::<kanji::Kanji>(r),
+        id::STAFFROLL => again::<staffroll::StaffRoll>(r),
+        id::STFROLL => again::<stfroll::StfRoll>(r),
+        id::NAMEENTRY => again::<nameentry::NameEntry>(r),
+        id::TOPPAGE => again::<toppage::TopPage>(r),
+        id::GAME => again::<game::Game>(r),
+        id::FIELDUI => again::<fieldui::FieldUi>(r),
+        id::BATTLE => again::<battle::Battle>(r),
+        id::COMBAT => again::<combat::Combat>(r),
+        id::STREAM => again::<stream::Stream>(r),
+        id::EFFECT => again::<effect::Effect>(r),
+        id::WORLD => again::<world::World>(r),
+        id::PARTY_CHAT => again::<party_chat::PartyChat>(r),
+        id::TALK => again::<talk::Talk>(r),
+        id::VOICE => again::<voice::Voice>(r),
+        id::BOOK => again::<book::Book>(r),
+        id::RACE => again::<race::Race>(r),
+        id::REGISTRY => again::<registry::Registry>(r),
+        id::AREA => again::<crate::area::AreaTables>(r),
+        id::DUNGEON => again::<crate::dungeon::TablesFile>(r),
+        id::FIELD => again::<crate::field::TablesFile>(r),
+        id::SETBL => again::<crate::sound::Setbl>(r),
+        id::SOUND => again::<crate::sound::Tables>(r),
+        id::STATICS => again::<crate::statics::Statics>(r),
+        _ => unreachable!("no group {id}"),
+    }
+}

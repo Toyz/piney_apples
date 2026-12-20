@@ -6,43 +6,23 @@
 use crate::volume::Volume;
 
 /// A menu list's data: where it shows, its width and its items (at most 16).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct MenuData {
     pub disp: i16,
     pub width: i16,
     pub items: &'static [i16],
 }
 
-impl crate::store::Load for MenuData {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        MenuData {
-            disp: crate::store::Load::load(r),
-            width: crate::store::Load::load(r),
-            items: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// A `dtMenuElementData` row: the list's name, title and data.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct MenuElement {
     pub name: Option<&'static str>,
     pub title: Option<&'static str>,
     pub data: Option<MenuData>,
 }
 
-impl crate::store::Load for MenuElement {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        MenuElement {
-            name: crate::store::Load::load(r),
-            title: crate::store::Load::load(r),
-            data: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// The `dtmenu` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct DtMenu {
     /// `dtMenuElementData`: the 13 lists. Alike on every volume.
     pub elements: &'static [MenuElement],
@@ -88,35 +68,6 @@ pub struct DtMenu {
     pub lv: &'static str,
     /// `@3202` "999:59:59" Alike on every volume.
     pub time_max: &'static str,
-}
-
-impl crate::store::Load for DtMenu {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        DtMenu {
-            elements: crate::store::Load::load(r),
-            dialog: crate::store::Load::load(r),
-            reset_info: crate::store::Load::load(r),
-            reset_info2: crate::store::Load::load(r),
-            on_off: crate::store::Load::load(r),
-            voice: crate::store::Load::load(r),
-            sound: crate::store::Load::load(r),
-            ctrl: crate::store::Load::load(r),
-            ctrl_btn: crate::store::Load::load(r),
-            ctrl_cam: crate::store::Load::load(r),
-            ctrl_mov: crate::store::Load::load(r),
-            vibration_info: crate::store::Load::load(r),
-            voice_info: crate::store::Load::load(r),
-            strwin_info: crate::store::Load::load(r),
-            help: crate::store::Load::load(r),
-            screen_x: crate::store::Load::load(r),
-            screen_y: crate::store::Load::load(r),
-            clear_flag: crate::store::Load::load(r),
-            record: crate::store::Load::load(r),
-            colon: crate::store::Load::load(r),
-            lv: crate::store::Load::load(r),
-            time_max: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for DtMenu {

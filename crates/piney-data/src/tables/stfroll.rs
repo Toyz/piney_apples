@@ -7,25 +7,15 @@ pub use super::types::{ParticleForceFieldParam, ParticleGeneratorParam};
 use crate::volume::Volume;
 
 /// A line of Quarantine's field staff roll: where it starts (`x`, and `y`, which the roll rewrites as it adds the line) and its text (none: the table's end).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct StfRollLine {
     pub x: f32,
     pub y: f32,
     pub text: Option<&'static str>,
 }
 
-impl crate::store::Load for StfRollLine {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        StfRollLine {
-            x: crate::store::Load::load(r),
-            y: crate::store::Load::load(r),
-            text: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// The `stfroll` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct StfRoll {
     /// The nine generators (QUA gcmn 0x005cee00): 0 and 1 the two glows; 5 a comet's main generator, 4 its other, 2 and 3 started with it and left running; 6 and 7 phase 3's two at the ring's place; 8 the last comet's main.
     pub gens: &'static [ParticleGeneratorParam],
@@ -45,22 +35,6 @@ pub struct StfRoll {
     pub lines: &'static [StfRollLine],
     /// The last page's lines (0x005cfc20), through the row that ends them.
     pub end_lines: &'static [StfRollLine],
-}
-
-impl crate::store::Load for StfRoll {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        StfRoll {
-            gens: crate::store::Load::load(r),
-            gens_va: crate::store::Load::load(r),
-            ffs: crate::store::Load::load(r),
-            ffs_va: crate::store::Load::load(r),
-            rand_x: crate::store::Load::load(r),
-            rand_y: crate::store::Load::load(r),
-            rand_y2: crate::store::Load::load(r),
-            lines: crate::store::Load::load(r),
-            end_lines: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for StfRoll {

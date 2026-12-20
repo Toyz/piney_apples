@@ -9,7 +9,7 @@ pub use super::types::{
 use crate::volume::Volume;
 
 /// The `newgame` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct NewGame {
     /// `charTbl` (demo.prg; main from Outbreak on): 18 characters, 21 from Mutation on.
     pub chars: &'static [SpcParamData],
@@ -23,19 +23,6 @@ pub struct NewGame {
     pub spc_name_list: u32,
     /// Where `ccsNameList` (`char[n][32]`) is.
     pub ccs_name_list: u32,
-}
-
-impl crate::store::Load for NewGame {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        NewGame {
-            chars: crate::store::Load::load(r),
-            spc_trade: crate::store::Load::load(r),
-            npc_trade: crate::store::Load::load(r),
-            tpc_trade: crate::store::Load::load(r),
-            spc_name_list: crate::store::Load::load(r),
-            ccs_name_list: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for NewGame {

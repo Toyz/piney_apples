@@ -6,20 +6,16 @@
 use crate::volume::Volume;
 
 /// A prize: the item's category and id.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct RacePrize {
     pub id: i16,
     pub cat: i8,
 }
 
-impl crate::store::Load for RacePrize {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        RacePrize { id: crate::store::Load::load(r), cat: crate::store::Load::load(r) }
-    }
-}
-
 /// The `race` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct Race {
     /// Kite's start by server (MUT 0x006d80e0).
     pub kite_pos: &'static [[f32; 4]],
@@ -77,41 +73,6 @@ pub struct Race {
     pub results_va: u32,
     /// The breeder's Talk once the race is offered (0x00660b40).
     pub talk_va: u32,
-}
-
-impl crate::store::Load for Race {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Race {
-            kite_pos: crate::store::Load::load(r),
-            kite_rot: crate::store::Load::load(r),
-            ride_kind: crate::store::Load::load(r),
-            ride_server: crate::store::Load::load(r),
-            intro_pos_kind: crate::store::Load::load(r),
-            intro_view_kind: crate::store::Load::load(r),
-            intro_pos_server: crate::store::Load::load(r),
-            intro_view_server: crate::store::Load::load(r),
-            count_height: crate::store::Load::load(r),
-            end_pos: crate::store::Load::load(r),
-            ride_end_pos: crate::store::Load::load(r),
-            ride_end_rot: crate::store::Load::load(r),
-            finish_cam_pos: crate::store::Load::load(r),
-            finish_cam_view: crate::store::Load::load(r),
-            cup_height: crate::store::Load::load(r),
-            cup_anms: crate::store::Load::load(r),
-            place_anms: crate::store::Load::load(r),
-            timer_cells: crate::store::Load::load(r),
-            flag_markers: crate::store::Load::load(r),
-            flag_cluts: crate::store::Load::load(r),
-            walk_kind: crate::store::Load::load(r),
-            walk_server: crate::store::Load::load(r),
-            prizes: crate::store::Load::load(r),
-            prizes_gone: crate::store::Load::load(r),
-            wallpapers: crate::store::Load::load(r),
-            greet_va: crate::store::Load::load(r),
-            results_va: crate::store::Load::load(r),
-            talk_va: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for Race {

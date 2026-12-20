@@ -4,9 +4,11 @@
 //! [`crate::home::image_data`]), or for the tools and the checks in
 //! `work/data/<volume>/TABLES/`. Each group's type is a [`Table`], whose
 //! `of(volume)` reads it once a run and hands out `&'static` references into
-//! it. The format is the types' own ([`Load`]),
+//! it. The format is the types' own ([`Load`], and [`Store`] on the
+//! generator's side, both derived so they keep one field order),
 //! little-endian: numbers as they are, `f32` as bits, text and slices a u32
-//! count first, `Option` a u8 tag, a struct field by field, an enum by name.
+//! count first, `Option` a u8 tag, a struct field by field, an enum by its
+//! tag or name.
 
 use std::any::Any;
 use std::path::PathBuf;
@@ -19,9 +21,26 @@ use crate::volume::{PerVolume, Volume};
 /// Where a group's file lives on a disc, under `PINEY/`.
 pub const TABLES_DIR: &str = "PINEY/TABLES";
 
-/// A generated type read out of a group's file.
+/// A type read out of a group's file; `#[derive(Load)]` reads a struct's
+/// fields in declaration order.
 pub trait Load: Sized {
     fn load(r: &mut Reader) -> Self;
+}
+
+/// What [`Load`] reads, written: the generator's side of a group's file.
+/// `#[derive(Store)]` writes the fields in the order `#[derive(Load)]`
+/// reads them.
+pub trait Store {
+    fn store(&self, out: &mut Vec<u8>);
+}
+
+pub use piney_derive::{Load, Store};
+
+/// A value's bytes as [`Store`] writes them.
+pub fn to_bytes<T: Store + ?Sized>(value: &T) -> Vec<u8> {
+    let mut out = Vec::new();
+    value.store(&mut out);
+    out
 }
 
 /// A group's bytes, kept for the run (the `&'static` text and slices the
@@ -54,6 +73,11 @@ impl Reader {
     pub fn done(&self) -> bool {
         self.at == self.buf.len()
     }
+
+    /// A tag no variant of `ty` has: the file is not the one its type reads.
+    pub fn bad(&self, ty: &str, tag: impl std::fmt::Display) -> ! {
+        panic!("{}: no {ty} tagged {tag} (at {})", self.what, self.at)
+    }
 }
 
 macro_rules! load_num {
@@ -66,6 +90,101 @@ macro_rules! load_num {
     )*};
 }
 load_num!(u8, i8, u16, i16, u32, i32, u64, i64);
+
+macro_rules! store_num {
+    ($($t:ty),*) => {$(
+        impl Store for $t {
+            fn store(&self, out: &mut Vec<u8>) {
+                out.extend_from_slice(&self.to_le_bytes());
+            }
+        }
+    )*};
+}
+store_num!(u8, i8, u16, i16, u32, i32, u64, i64);
+
+impl Store for f32 {
+    fn store(&self, out: &mut Vec<u8>) {
+        self.to_bits().store(out);
+    }
+}
+
+impl Store for bool {
+    fn store(&self, out: &mut Vec<u8>) {
+        u8::from(*self).store(out);
+    }
+}
+
+/// A count before a text's bytes or a slice's items.
+fn store_count(n: usize, out: &mut Vec<u8>) {
+    u32::try_from(n).expect("a count past u32").store(out);
+}
+
+impl Store for str {
+    fn store(&self, out: &mut Vec<u8>) {
+        store_count(self.len(), out);
+        out.extend_from_slice(self.as_bytes());
+    }
+}
+
+impl Store for String {
+    fn store(&self, out: &mut Vec<u8>) {
+        self.as_str().store(out);
+    }
+}
+
+impl<T: Store> Store for [T] {
+    fn store(&self, out: &mut Vec<u8>) {
+        store_count(self.len(), out);
+        self.iter().for_each(|x| x.store(out));
+    }
+}
+
+impl<T: Store> Store for Vec<T> {
+    fn store(&self, out: &mut Vec<u8>) {
+        self.as_slice().store(out);
+    }
+}
+
+impl<T: Store, const N: usize> Store for [T; N] {
+    fn store(&self, out: &mut Vec<u8>) {
+        self.iter().for_each(|x| x.store(out));
+    }
+}
+
+impl<T: Store> Store for Option<T> {
+    fn store(&self, out: &mut Vec<u8>) {
+        match self {
+            None => 0u8.store(out),
+            Some(x) => {
+                1u8.store(out);
+                x.store(out);
+            }
+        }
+    }
+}
+
+impl<T: Store + ?Sized> Store for &T {
+    fn store(&self, out: &mut Vec<u8>) {
+        (**self).store(out);
+    }
+}
+
+macro_rules! tuple {
+    ($($t:ident $i:tt),*) => {
+        impl<$($t: Load),*> Load for ($($t,)*) {
+            fn load(r: &mut Reader) -> Self {
+                ($($t::load(r),)*)
+            }
+        }
+        impl<$($t: Store),*> Store for ($($t,)*) {
+            fn store(&self, out: &mut Vec<u8>) {
+                $(self.$i.store(out);)*
+            }
+        }
+    };
+}
+tuple!(A 0, B 1);
+tuple!(A 0, B 1, C 2);
 
 impl Load for f32 {
     fn load(r: &mut Reader) -> Self {
@@ -253,7 +372,7 @@ mod tests {
     }
 
     /// Every group has its own place, and every place a group: the
-    /// generated ones, the hand-written ones here, and piney-audio's setbl.
+    /// generated ones and the hand-written ones (setbl, read by piney-audio).
     #[test]
     fn each_group_has_its_own_id() {
         use crate::tables::*;
@@ -281,15 +400,38 @@ mod tests {
             voice::Voice::ID,
             book::Book::ID,
             race::Race::ID,
+            registry::Registry::ID,
+            stfroll::StfRoll::ID,
             crate::area::AreaTables::ID,
             crate::dungeon::Tables::ID,
             crate::field::Tables::ID,
             crate::sound::Tables::ID,
             crate::statics::Statics::ID,
-            id::SETBL,
+            crate::sound::Setbl::ID,
         ];
         ids.sort_unstable();
         assert_eq!(ids, (0..GROUPS).collect::<Vec<_>>());
+    }
+
+    /// Every group's file in `work/data`, read by its type and written
+    /// again, is the same bytes: `Load` and `Store` keep one field order.
+    #[test]
+    fn every_group_round_trips() {
+        let mut checked = 0;
+        for v in Volume::ALL {
+            for (id, name) in NAMES.iter().enumerate() {
+                let Ok(bytes) = std::fs::read(work_tables(v).join(format!("{name}.bin"))) else { continue };
+                let buf: &'static [u8] = Box::leak(bytes.into_boxed_slice());
+                let mut r = Reader::new(buf, format!("{v}'s {name}"));
+                let again = crate::tables::reload(id, &mut r);
+                assert!(r.done(), "{v}'s {name}: {} bytes left over", buf.len() - r.at);
+                assert!(again == buf, "{v}'s {name}: {} bytes written again, {} read", again.len(), buf.len());
+                checked += 1;
+            }
+        }
+        if checked == 0 {
+            eprintln!("skipped: no tables");
+        }
     }
 
     /// The shared values are a volume's own, read once.

@@ -8,7 +8,7 @@
 //! reference, and `tools/test_area_rs.py` holds the port to the game's code.
 
 use crate::dungeon;
-use crate::store::{Load, Reader, Table};
+use crate::store::{Load, Store, Table};
 use crate::volume::Volume;
 
 /// `sizeof(WORDPARAM)`.
@@ -29,12 +29,13 @@ pub const TIME_SYM_WORD: i32 = 131;
 pub type Slot = usize;
 
 /// A `WORDPARAM` row: a keyword and what it pins.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Load, Store)]
 pub struct WordParam {
     /// `+0x00 char *word`, one char per byte (the executable's bytes as
     /// Latin-1, so comparing texts compares bytes as `strcmp` does).
     pub text: &'static str,
     /// 0, 1, 2: `a`, `b`, `c`.
+    #[store(as = u32)]
     pub slot: Slot,
     /// 1-4: the table `word_<slot><group>` it is in.
     pub group: u8,
@@ -48,7 +49,7 @@ pub struct WordParam {
 /// `WORDPARAM +0x0c .. +0x2c`: what a word pins ([`UNSET`] where it pins
 /// nothing; `dungeon_size` 0), and what the generator leaves in
 /// `*WORLD_MAN.wordparam`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Load, Store)]
 pub struct WordAttrs {
     pub field_type: i32,
     pub dungeon_size: i32,
@@ -87,7 +88,7 @@ impl WordAttrs {
 }
 
 /// An `EVENTAREA_INFO` row (0x54 bytes): a story area.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Load, Store)]
 pub struct EventAreaInfo {
     /// `+0x00`: the event area number.
     pub code: i32,
@@ -128,14 +129,14 @@ impl EventAreaInfo {
 }
 
 /// `DUNGEON_INFO`: `dungeonData[dungeonSize]`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Load, Store)]
 pub struct DungeonInfo {
     pub level_max: i32,
     pub room_max: i32,
 }
 
 /// The area generator's tables, one volume's.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Load, Store)]
 pub struct AreaTables {
     /// Every keyword in the order `GetWordParamPtr(int)` and
     /// `GetWordParamID` search: `word_a1`, `word_b1`, `word_c1`, `word_a2`,
@@ -256,78 +257,9 @@ impl AreaTables {
     }
 }
 
-// Read from the build's file, field by field in declaration order
-// (`piney_gen::placement::area` writes them).
-
-impl Load for WordAttrs {
-    fn load(r: &mut Reader) -> Self {
-        WordAttrs {
-            field_type: Load::load(r),
-            dungeon_size: Load::load(r),
-            weather: Load::load(r),
-            ground: Load::load(r),
-            object: Load::load(r),
-            area_level: Load::load(r),
-            enemy_ofs: Load::load(r),
-            item_ofs: Load::load(r),
-            circle_ofs: Load::load(r),
-        }
-    }
-}
-
-impl Load for WordParam {
-    fn load(r: &mut Reader) -> Self {
-        WordParam {
-            text: Load::load(r),
-            slot: u32::load(r) as Slot,
-            group: Load::load(r),
-            id: Load::load(r),
-            pri: Load::load(r),
-            attrs: Load::load(r),
-        }
-    }
-}
-
-impl Load for EventAreaInfo {
-    fn load(r: &mut Reader) -> Self {
-        EventAreaInfo {
-            code: Load::load(r),
-            words: Load::load(r),
-            server: Load::load(r),
-            circle: Load::load(r),
-            enemy: Load::load(r),
-            item: Load::load(r),
-            model: Load::load(r),
-            flag: Load::load(r),
-            field_type: Load::load(r),
-            bgnum: Load::load(r),
-            dungeon_num: Load::load(r),
-            protect: Load::load(r),
-        }
-    }
-}
-
-impl Load for DungeonInfo {
-    fn load(r: &mut Reader) -> Self {
-        DungeonInfo { level_max: Load::load(r), room_max: Load::load(r) }
-    }
-}
-
 /// The volume's tables: the build's `PINEY/TABLES/area.bin`.
 impl Table for AreaTables {
     const ID: usize = crate::tables::id::AREA;
-}
-
-impl Load for AreaTables {
-    fn load(r: &mut Reader) -> Self {
-        AreaTables {
-            words: Load::load(r),
-            dungeon_data: Load::load(r),
-            events: Load::load(r),
-            substitutes: Load::load(r),
-            volume: Load::load(r),
-        }
-    }
 }
 
 /// What `WORLD_MAN::SimGenerateCode` leaves behind: the `WORLD_MAN` fields,

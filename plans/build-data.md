@@ -41,13 +41,16 @@ and read through `Iso::read_path` as any disc file is.
 - `PINEY/TABLES/<group>.bin`: each generator group's values in the
   generated types' own shape (`piney_data::store::Load`: numbers
   little-endian, text and slices counted, `Option` tagged, structs field
-  by field), read once a run through `tables::<group>::of(volume)`; the
-  entries alike on every volume keep their statics, read on first use.
+  by field), read once a run through `tables::<group>::of(volume)`. Every
+  group is here, `registry` and `stfroll` included; the repository holds
+  no table values.
 - `PINEY/TABLES/{area,dungeon,field,sound,statics,setbl}.bin`: the
-  placement groups, in `piney-data`'s hand-written types, each with its
-  own `Load`; where the game's tables share an array (object rows, room
-  tables, fog tables, story dungeons' rows) it is written once and named
-  by index. `setbl` is each volume's own (Outbreak's and Quarantine's
+  placement groups, in `piney-data`'s hand-written types. Both sides use
+  `#[derive(Load, Store)]` (`piney-derive`), so the generator writes a
+  type's fields in the order the game reads them; where the game's tables
+  share an array (object rows, room tables, fog tables, story dungeons'
+  rows) it is written once and named by index, in `dungeon::TablesFile`
+  and `field::TablesFile`, which `Load` resolves. `setbl` is each volume's own (Outbreak's and Quarantine's
   start at `spcSeTbl[0]`, as no `spc0SeData` was carried there).
 
 A single disc image (no build) gets the same files once, in the port's

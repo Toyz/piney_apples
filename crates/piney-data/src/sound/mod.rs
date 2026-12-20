@@ -17,7 +17,7 @@ pub use sq::Sq;
 
 use crate::iso::Iso;
 use crate::le::Le;
-use crate::store::{Load, Reader, Table};
+use crate::store::{Load, Store, Table};
 use crate::volume::Volume;
 use crate::{Result, format_err};
 
@@ -31,76 +31,35 @@ impl Table for Tables {
     const ID: usize = crate::tables::id::SOUND;
 }
 
-// Read from the build's file, field by field (`piney_gen::placement::sound`
-// writes them).
-
-impl Load for SqLoad {
-    fn load(r: &mut Reader) -> Self {
-        SqLoad { ofs: Load::load(r), hd_size: Load::load(r), sq_size: Load::load(r), bd_size: Load::load(r) }
-    }
+/// An `SE_NT` row of setbl.cpp (gcmn.prg): `code` the `seData` row, -1 for
+/// none; `note` the note to play it at, 0 for the row's own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Load, Store)]
+pub struct SeNt {
+    pub code: i32,
+    pub note: i8,
+    /// Read by nothing.
+    pub velocity: i8,
 }
 
-impl Load for SqTbl {
-    fn load(r: &mut Reader) -> Self {
-        SqTbl { midi_port: Load::load(r), hd_port: Load::load(r), vol: Load::load(r) }
-    }
+/// setbl.cpp's tables (gcmn.prg) as the build keeps them
+/// (`PINEY/TABLES/setbl.bin`; `piney_audio::setbl` reads them): its .data
+/// from `spc0SeData` to the end of `inuSeData` as `SE_NT` rows, padding and
+/// the two pointer tables included.
+#[derive(Clone, Debug, Load, Store)]
+pub struct Setbl {
+    /// gcmn's address of the first row, `spc0SeData`.
+    pub base: u32,
+    pub rows: &'static [SeNt],
+    /// `spcSeTbl`: by `ccCharBaseParam.id`, the row its table starts at.
+    pub spc: &'static [Option<u16>],
+    /// `enemySeTbl`: by the race's `seCategory`.
+    pub enemy: &'static [Option<u16>],
+    /// `inuSeData`'s row.
+    pub inu: u16,
 }
 
-impl Load for Context {
-    fn load(r: &mut Reader) -> Self {
-        Context { load: Load::load(r), vol: Load::load(r), play: Load::load(r) }
-    }
-}
-
-impl Load for SeTbl {
-    fn load(r: &mut Reader) -> Self {
-        SeTbl {
-            prog: Load::load(r),
-            port: Load::load(r),
-            ch: Load::load(r),
-            note: Load::load(r),
-            velocity: Load::load(r),
-            dummy: Load::load(r),
-            decay: Load::load(r),
-        }
-    }
-}
-
-impl Load for WaveData {
-    fn load(r: &mut Reader) -> Self {
-        WaveData { category: Load::load(r), field_type: Load::load(r), bg_num: Load::load(r), no: Load::load(r) }
-    }
-}
-
-impl Load for BgmTrack {
-    fn load(r: &mut Reader) -> Self {
-        BgmTrack {
-            ofs: Load::load(r),
-            size: Load::load(r),
-            mode: Load::load(r),
-            vol_r: Load::load(r),
-            vol_l: Load::load(r),
-        }
-    }
-}
-
-impl Load for Tables {
-    fn load(r: &mut Reader) -> Self {
-        Tables {
-            commse: Load::load(r),
-            field: Load::load(r),
-            dungeon: Load::load(r),
-            town: Load::load(r),
-            title: Load::load(r),
-            desktop: Load::load(r),
-            toppage: Load::load(r),
-            event: Load::load(r),
-            stream: Load::load(r),
-            se: Load::load(r),
-            wave: Load::load(r),
-            bgm: Load::load(r),
-        }
-    }
+impl Table for Setbl {
+    const ID: usize = crate::tables::id::SETBL;
 }
 
 pub const SECTOR: usize = 2048;
@@ -109,7 +68,7 @@ pub const PCM_RATE: u32 = 48_000;
 
 /// An `SQ_LOAD` row (24 bytes): where a bank is in `SNDDATA.BIN`. A row of
 /// -1 is unused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, Load, Store)]
 pub struct SqLoad {
     pub ofs: i32,
     pub hd_size: i32,
@@ -126,7 +85,7 @@ impl SqLoad {
 
 /// An `SQTBL` (12 bytes): which sequencer plays sequence `i` of a bank, the
 /// synthesizer port it drives, and its volume (0x100 is full).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, Load, Store)]
 pub struct SqTbl {
     pub midi_port: i32,
     pub hd_port: i32,
@@ -134,7 +93,7 @@ pub struct SqTbl {
 }
 
 /// A loading table with its volume rows and play types, row for row.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Load, Store)]
 pub struct Context {
     pub load: &'static [SqLoad],
     pub vol: &'static [[SqTbl; 3]],
@@ -143,7 +102,7 @@ pub struct Context {
 }
 
 /// A `SETBL` (8 bytes): what `ccSeOn(n)` sends for sound effect `n`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, Load, Store)]
 pub struct SeTbl {
     pub prog: i8,
     pub port: i8,
@@ -156,7 +115,7 @@ pub struct SeTbl {
 
 /// A `WaveData` row of the desktop jukebox (`Wave`, `INF desktop.prg`),
 /// without its title and comment.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, Load, Store)]
 pub struct WaveData {
     /// Which loading table: see [`Tables::wave`].
     pub category: i32,
@@ -169,7 +128,7 @@ pub struct WaveData {
 }
 
 /// A `VOICE/BGM.BIN` track: `bgmWavTbl` (`INF gcmn.prg`) with `bgmParam`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, Load, Store)]
 pub struct BgmTrack {
     /// Bytes into `BGM.BIN`.
     pub ofs: i32,
@@ -187,7 +146,7 @@ impl BgmTrack {
 }
 
 /// The sound tables of one executable.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Load, Store)]
 pub struct Tables {
     /// `commseTbl`: offset, `.hd` size and `.bd` size of the common
     /// sound-effect bank.

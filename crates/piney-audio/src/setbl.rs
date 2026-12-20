@@ -2,50 +2,17 @@
 //! (`ccSeSetParamSPC`, `ccSeSetParamEnemy`, `ccSeSetParamInu`): its .data
 //! from `spc0SeData` to the end of `inuSeData` as `SE_NT` rows, padding and
 //! the two pointer tables included, since a note's param past its array's
-//! end reads on into them. Read from the build (`PINEY/TABLES/setbl.bin`,
-//! `piney-gen`'s `placement::sound::setbl`, `plans/build-data.md`), one
-//! file per volume.
+//! end reads on into them. Read from the build (`PINEY/TABLES/setbl.bin` as
+//! `piney_data::sound::Setbl`, written by `piney-gen`'s
+//! `placement::sound::setbl`, `plans/build-data.md`), one file per volume.
 
-use piney_data::store::{Load, Reader, Table};
+use piney_data::sound::{SeNt, Setbl};
+use piney_data::store::Table;
 use piney_data::volume::Volume;
-
-use crate::se3d::SeNt;
-
-/// The file as the build keeps it.
-#[derive(Clone)]
-struct Setbl {
-    base: u32,
-    rows: &'static [SeNt],
-    spc: &'static [Option<u16>],
-    enemy: &'static [Option<u16>],
-    inu: u16,
-}
-
-impl Load for SeNt {
-    fn load(r: &mut Reader) -> Self {
-        SeNt { code: Load::load(r), note: Load::load(r), velocity: Load::load(r) }
-    }
-}
-
-impl Load for Setbl {
-    fn load(r: &mut Reader) -> Self {
-        Setbl {
-            base: Load::load(r),
-            rows: Load::load(r),
-            spc: Load::load(r),
-            enemy: Load::load(r),
-            inu: Load::load(r),
-        }
-    }
-}
 
 /// Volume `v`'s tables, read once a run.
 fn of(v: Volume) -> &'static Setbl {
     Setbl::of(v)
-}
-
-impl Table for Setbl {
-    const ID: usize = piney_data::tables::id::SETBL;
 }
 
 /// gcmn's address of the first row, `spc0SeData`.

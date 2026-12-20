@@ -7,7 +7,7 @@ pub use super::types::{BBSMsgList, BBSThreadList};
 use crate::volume::Volume;
 
 /// The `toppage` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct TopPage {
     /// `bbsThreadTbl`: the 63 threads, each its posts (`message` is the post's lines).
     pub threads: &'static [BBSThreadList],
@@ -25,21 +25,6 @@ pub struct TopPage {
     pub time: &'static str,
     /// The player's label. Alike on every volume.
     pub player: &'static str,
-}
-
-impl crate::store::Load for TopPage {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        TopPage {
-            threads: crate::store::Load::load(r),
-            threads_parody: crate::store::Load::load(r),
-            neutral: crate::store::Load::load(r),
-            new_msg: crate::store::Load::load(r),
-            no_msg: crate::store::Load::load(r),
-            author: crate::store::Load::load(r),
-            time: crate::store::Load::load(r),
-            player: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for TopPage {

@@ -7,25 +7,15 @@ pub use super::types::{EnemyBrInfo, EnemyBrParam, EnemyDustInfo, EnemyWpInfo};
 use crate::volume::Volume;
 
 /// A boss cinema's skill name: the file and texture it is in, and its row.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct CinemaSkillName {
     pub file: Option<&'static str>,
     pub tex: Option<&'static str>,
     pub row: i32,
 }
 
-impl crate::store::Load for CinemaSkillName {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        CinemaSkillName {
-            file: crate::store::Load::load(r),
-            tex: crate::store::Load::load(r),
-            row: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// A boss cinema's name for a skill in a field: the file and texture it is in, and its row.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct CinemaSkillRow {
     pub field: i32,
     pub sid: i32,
@@ -34,56 +24,24 @@ pub struct CinemaSkillRow {
     pub row: i32,
 }
 
-impl crate::store::Load for CinemaSkillRow {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        CinemaSkillRow {
-            field: crate::store::Load::load(r),
-            sid: crate::store::Load::load(r),
-            file: crate::store::Load::load(r),
-            tex: crate::store::Load::load(r),
-            row: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// An enemy weapon block (`*WpInfo`, `ccEnemyWpInfo[]`) by name, where the volume keeps it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct WpInfos {
     pub name: &'static str,
     pub va: u32,
     pub rows: &'static [EnemyWpInfo],
 }
 
-impl crate::store::Load for WpInfos {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        WpInfos {
-            name: crate::store::Load::load(r),
-            va: crate::store::Load::load(r),
-            rows: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// An enemy dust block (`*DustInfo`, `ccEnemyDustInfo[]`) by name, where the volume keeps it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct DustInfos {
     pub name: &'static str,
     pub va: u32,
     pub rows: &'static [EnemyDustInfo],
 }
 
-impl crate::store::Load for DustInfos {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        DustInfos {
-            name: crate::store::Load::load(r),
-            va: crate::store::Load::load(r),
-            rows: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// The `combat` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct Combat {
     /// `playerAnimTbl` (`char[26][21]`): Kite's clip for each act. Alike on every volume.
     pub player_anims: &'static [&'static str],
@@ -315,128 +273,6 @@ pub struct Combat {
     pub el_br_param_va: u32,
     /// `footObjTbl` (`char[4][30]`): a turtle's feet, by foot. Alike on every volume.
     pub foot_objs: &'static [&'static str],
-}
-
-impl crate::store::Load for Combat {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Combat {
-            player_anims: crate::store::Load::load(r),
-            dam_actu: crate::store::Load::load(r),
-            tsp: crate::store::Load::load(r),
-            fellow_anims: crate::store::Load::load(r),
-            fp_angle_offset: crate::store::Load::load(r),
-            fp_angle_before: crate::store::Load::load(r),
-            fp_ok_range: crate::store::Load::load(r),
-            cfofp: crate::store::Load::load(r),
-            ride_anims: crate::store::Load::load(r),
-            ride_anims_pg: crate::store::Load::load(r),
-            ride_files: crate::store::Load::load(r),
-            ride_angles: crate::store::Load::load(r),
-            ride_seek_types: crate::store::Load::load(r),
-            ride_seek_ranges: crate::store::Load::load(r),
-            ride_seek_found: crate::store::Load::load(r),
-            ride_seek_none: crate::store::Load::load(r),
-            ride_seek_cancel: crate::store::Load::load(r),
-            ride_seek_near: crate::store::Load::load(r),
-            skeith_acts: crate::store::Load::load(r),
-            skeith_anims: crate::store::Load::load(r),
-            skeith_rand_skills: crate::store::Load::load(r),
-            innis_pattern: crate::store::Load::load(r),
-            innis_epitaph: crate::store::Load::load(r),
-            innis_anims: crate::store::Load::load(r),
-            innis_various_skills: crate::store::Load::load(r),
-            innis_downer_skills: crate::store::Load::load(r),
-            innis_monster_anims: crate::store::Load::load(r),
-            innis_ring_models: crate::store::Load::load(r),
-            kyvia01_anims: crate::store::Load::load(r),
-            kyvia02_anims: crate::store::Load::load(r),
-            kyvia03_anims: crate::store::Load::load(r),
-            kyvia04_anims: crate::store::Load::load(r),
-            kyvia04_anims_ex: crate::store::Load::load(r),
-            kyvia_skills_various: crate::store::Load::load(r),
-            kyvia_core_anims: crate::store::Load::load(r),
-            kyvia_gomora_anims: crate::store::Load::load(r),
-            kyvia_various_skills: crate::store::Load::load(r),
-            kyvia_downer_skills: crate::store::Load::load(r),
-            kyvia_gomora_lists: crate::store::Load::load(r),
-            kyvia_gomora_lists_2: crate::store::Load::load(r),
-            kyvia_gomora_lists_3: crate::store::Load::load(r),
-            kyvia_gomora_lists_4: crate::store::Load::load(r),
-            magus_epitaph: crate::store::Load::load(r),
-            magus_anims: crate::store::Load::load(r),
-            magus_leaf_anims: crate::store::Load::load(r),
-            magus_skills: crate::store::Load::load(r),
-            magus_drop_skills: crate::store::Load::load(r),
-            fidchell_normal: crate::store::Load::load(r),
-            fidchell_super: crate::store::Load::load(r),
-            fidchell_epitaph: crate::store::Load::load(r),
-            fidchell_anims: crate::store::Load::load(r),
-            fidchell_pred_texts: crate::store::Load::load(r),
-            fidchell_pred_voices: crate::store::Load::load(r),
-            fidchell_rand_skills: crate::store::Load::load(r),
-            fidchell_pred_skills: crate::store::Load::load(r),
-            fidchell_skills: crate::store::Load::load(r),
-            fidchell_magic_skills: crate::store::Load::load(r),
-            gorre_anims: crate::store::Load::load(r),
-            gorre_brother_anims: crate::store::Load::load(r),
-            gorre_brother2_anims: crate::store::Load::load(r),
-            gorre_normal: crate::store::Load::load(r),
-            gorre_super: crate::store::Load::load(r),
-            gorre_epitaph: crate::store::Load::load(r),
-            gorre_magic_skills: crate::store::Load::load(r),
-            gorre_skills: crate::store::Load::load(r),
-            gorre_tornade_skills: crate::store::Load::load(r),
-            macha_anims: crate::store::Load::load(r),
-            macha_normal: crate::store::Load::load(r),
-            macha_expert: crate::store::Load::load(r),
-            macha_epitaph: crate::store::Load::load(r),
-            macha_rand_skills: crate::store::Load::load(r),
-            macha_magic_skills: crate::store::Load::load(r),
-            tarvos_anims: crate::store::Load::load(r),
-            tarvos_normal: crate::store::Load::load(r),
-            tarvos_super: crate::store::Load::load(r),
-            tarvos_epitaph: crate::store::Load::load(r),
-            tarvos_rand_skills: crate::store::Load::load(r),
-            tarvos_skills: crate::store::Load::load(r),
-            tarvos_magic_skills: crate::store::Load::load(r),
-            corbenik_anims: crate::store::Load::load(r),
-            corbenik_seed_anims: crate::store::Load::load(r),
-            corbenik_normal: crate::store::Load::load(r),
-            corbenik_b_anims: crate::store::Load::load(r),
-            corbenik_b_normal: crate::store::Load::load(r),
-            corbenik_b_super: crate::store::Load::load(r),
-            corbenik_root_anims_a: crate::store::Load::load(r),
-            corbenik_root_anims_b: crate::store::Load::load(r),
-            corbenik_dmg_barrier: crate::store::Load::load(r),
-            corbenik_c_anims: crate::store::Load::load(r),
-            corbenik_c_first: crate::store::Load::load(r),
-            corbenik_c_normal: crate::store::Load::load(r),
-            corbenik_killer_anims: crate::store::Load::load(r),
-            corbenik_eye_anims: crate::store::Load::load(r),
-            corbenik_killer_acts: crate::store::Load::load(r),
-            corbenik_downner_acts: crate::store::Load::load(r),
-            corbenik_rips_acts: crate::store::Load::load(r),
-            corbenik_killer_skills: crate::store::Load::load(r),
-            corbenik_killer_compels: crate::store::Load::load(r),
-            corbenik_slave_ids: crate::store::Load::load(r),
-            corbenik_killer_turns: crate::store::Load::load(r),
-            corbenik_refrect_radii: crate::store::Load::load(r),
-            corbenik_refrect_heights: crate::store::Load::load(r),
-            cinema_skill_names: crate::store::Load::load(r),
-            cinema_skill_rows: crate::store::Load::load(r),
-            weapon_infos: crate::store::Load::load(r),
-            dust_infos: crate::store::Load::load(r),
-            ehk_breath_info: crate::store::Load::load(r),
-            ehk_breath_info_va: crate::store::Load::load(r),
-            el_br_info: crate::store::Load::load(r),
-            el_br_info_va: crate::store::Load::load(r),
-            ehk_br_param: crate::store::Load::load(r),
-            ehk_br_param_va: crate::store::Load::load(r),
-            el_br_param: crate::store::Load::load(r),
-            el_br_param_va: crate::store::Load::load(r),
-            foot_objs: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for Combat {

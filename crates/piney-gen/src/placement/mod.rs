@@ -1,9 +1,9 @@
 //! The placement groups: tables `piney-data` keeps in hand-written types
 //! (the area generator's words, the dungeons, the fields, the sound tables,
-//! the towns' statics), read out of a volume's executable and written as
-//! data for the build, in the form `piney_data::store::Load` reads
-//! (`plans/build-data.md`, step 3). Each group is a function of the volume
-//! giving its file's bytes.
+//! the towns' statics), read out of a volume's executable into those types
+//! and written for the build by their `Store`, which writes what their
+//! `Load` reads (`plans/build-data.md`, step 3). Each group is a function
+//! of the volume giving its file's bytes.
 
 pub mod area;
 pub mod dungeon;
@@ -18,14 +18,44 @@ use crate::volume::Volume;
 /// volume has no such table.
 pub type Maker = fn(&Gen, Volume) -> Result<Option<Vec<u8>>, String>;
 
+/// A placement group.
+pub struct Placement {
+    /// Its file's name, `<name>.bin`.
+    pub name: &'static str,
+    /// The piney-data type that reads and writes the file, as a path from
+    /// piney-data's root.
+    pub ty: &'static str,
+    pub make: Maker,
+}
+
 /// The placement groups, by their file's name.
-pub const GROUPS: &[(&str, Maker)] = &[
-    ("area", |cx, v| read(cx, v, |cx, v| area::bytes(cx, v).map(Some))),
-    ("dungeon", |cx, v| read(cx, v, |cx, v| dungeon::bytes(cx, v).map(Some))),
-    ("field", |cx, v| read(cx, v, |cx, v| field::bytes(cx, v).map(Some))),
-    ("setbl", |cx, v| read(cx, v, sound::setbl)),
-    ("sound", |cx, v| read(cx, v, |cx, v| sound::bytes(cx, v).map(Some))),
-    ("statics", |cx, v| read(cx, v, |cx, v| statics::bytes(cx, v).map(Some))),
+pub const GROUPS: &[Placement] = &[
+    Placement {
+        name: "area",
+        ty: "crate::area::AreaTables",
+        make: |cx, v| read(cx, v, |cx, v| area::bytes(cx, v).map(Some)),
+    },
+    Placement {
+        name: "dungeon",
+        ty: "crate::dungeon::TablesFile",
+        make: |cx, v| read(cx, v, |cx, v| dungeon::bytes(cx, v).map(Some)),
+    },
+    Placement {
+        name: "field",
+        ty: "crate::field::TablesFile",
+        make: |cx, v| read(cx, v, |cx, v| field::bytes(cx, v).map(Some)),
+    },
+    Placement { name: "setbl", ty: "crate::sound::Setbl", make: |cx, v| read(cx, v, sound::setbl) },
+    Placement {
+        name: "sound",
+        ty: "crate::sound::Tables",
+        make: |cx, v| read(cx, v, |cx, v| sound::bytes(cx, v).map(Some)),
+    },
+    Placement {
+        name: "statics",
+        ty: "crate::statics::Statics",
+        make: |cx, v| read(cx, v, |cx, v| statics::bytes(cx, v).map(Some)),
+    },
 ];
 
 /// `make` for the volume once its programs and Infection's are read
@@ -36,35 +66,16 @@ fn read(cx: &Gen, v: Volume, make: Maker) -> Result<Option<Vec<u8>>, String> {
     make(cx, v)
 }
 
-/// Bytes in `piney_data::store`'s form.
-#[derive(Default)]
-pub struct Out(pub Vec<u8>);
+/// A text a piney-data value holds, kept for the run: the types hold
+/// `&'static` (the store keeps what it reads the same way), and a build
+/// makes each volume's tables once.
+pub fn keep(s: String) -> &'static str {
+    s.leak()
+}
 
-impl Out {
-    pub fn u8(&mut self, v: u8) {
-        self.0.push(v);
-    }
-    pub fn u16(&mut self, v: u16) {
-        self.0.extend_from_slice(&v.to_le_bytes());
-    }
-    pub fn i32(&mut self, v: i32) {
-        self.0.extend_from_slice(&v.to_le_bytes());
-    }
-    pub fn u32(&mut self, v: u32) {
-        self.0.extend_from_slice(&v.to_le_bytes());
-    }
-    /// A count before a slice's items.
-    pub fn count(&mut self, n: usize) {
-        self.u32(n as u32);
-    }
-    pub fn str(&mut self, s: &str) {
-        self.count(s.len());
-        self.0.extend_from_slice(s.as_bytes());
-    }
-    /// `Option`'s tag.
-    pub fn some(&mut self, yes: bool) {
-        self.u8(u8::from(yes));
-    }
+/// Rows a piney-data value holds, kept as [`keep`] keeps a text.
+pub fn keep_rows<T>(rows: Vec<T>) -> &'static [T] {
+    rows.leak()
 }
 
 /// Bytes as text one char per byte (Latin-1), as the port compares the

@@ -7,43 +7,23 @@ pub use super::types::{EvMsgData, FoodParam, ItemList};
 use crate::volume::Volume;
 
 /// A field menu list's data: how it shows, its width in cells and its items.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct FieldMenuData {
     pub disp: i16,
     pub width: i16,
     pub items: &'static [i16],
 }
 
-impl crate::store::Load for FieldMenuData {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        FieldMenuData {
-            disp: crate::store::Load::load(r),
-            width: crate::store::Load::load(r),
-            items: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// A `menuElementData` row: the list's name, title and data.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct FieldMenuElement {
     pub name: Option<&'static str>,
     pub title: Option<&'static str>,
     pub data: Option<FieldMenuData>,
 }
 
-impl crate::store::Load for FieldMenuElement {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        FieldMenuElement {
-            name: crate::store::Load::load(r),
-            title: crate::store::Load::load(r),
-            data: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// The Flag Race's texts: each its pieces (`ccKanjiStrSeparate`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct RaceStr {
     pub cost: &'static [&'static str],
     pub retry: &'static [&'static str],
@@ -59,27 +39,8 @@ pub struct RaceStr {
     pub stars: &'static [&'static str],
 }
 
-impl crate::store::Load for RaceStr {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        RaceStr {
-            cost: crate::store::Load::load(r),
-            retry: crate::store::Load::load(r),
-            no_money: crate::store::Load::load(r),
-            select: crate::store::Load::load(r),
-            start: crate::store::Load::load(r),
-            paused: crate::store::Load::load(r),
-            quit: crate::store::Load::load(r),
-            record: crate::store::Load::load(r),
-            rankings: crate::store::Load::load(r),
-            colon: crate::store::Load::load(r),
-            specs: crate::store::Load::load(r),
-            stars: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// Item List's messages: each its pieces (`ccKanjiStrSeparate`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct ItemListStr {
     pub none: &'static [&'static str],
     pub bag: &'static [&'static str],
@@ -87,68 +48,33 @@ pub struct ItemListStr {
     pub count: &'static [&'static str],
 }
 
-impl crate::store::Load for ItemListStr {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        ItemListStr {
-            none: crate::store::Load::load(r),
-            bag: crate::store::Load::load(r),
-            haven: crate::store::Load::load(r),
-            count: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// A face: its scene file and texture.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct MenuFace {
     pub file: Option<&'static str>,
     pub texture: Option<&'static str>,
 }
 
-impl crate::store::Load for MenuFace {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        MenuFace { file: crate::store::Load::load(r), texture: crate::store::Load::load(r) }
-    }
-}
-
 /// The gate's refusal: while `saveData.eventStatus[status]` is set, a warp to one of these story areas (`GetEventAreaNumber`) shows `msg` and closes the gate instead.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct GateRefusal {
     pub status: i32,
     pub areas: &'static [i32],
     pub msg: EvMsgData,
 }
 
-impl crate::store::Load for GateRefusal {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        GateRefusal {
-            status: crate::store::Load::load(r),
-            areas: crate::store::Load::load(r),
-            msg: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// A ranking: the racer, the time in frames, the Grunty's `npcTbl` row.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct RaceRank {
     pub name: &'static str,
     pub time: i16,
     pub row: i16,
 }
 
-impl crate::store::Load for RaceRank {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        RaceRank {
-            name: crate::store::Load::load(r),
-            time: crate::store::Load::load(r),
-            row: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// A Grunty to race: its `npcTbl` row and its stars.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct RaceGrunty {
     pub row: i16,
     pub speed: i16,
@@ -156,19 +82,8 @@ pub struct RaceGrunty {
     pub turn: i16,
 }
 
-impl crate::store::Load for RaceGrunty {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        RaceGrunty {
-            row: crate::store::Load::load(r),
-            speed: crate::store::Load::load(r),
-            accel: crate::store::Load::load(r),
-            turn: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// The `fieldui` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct FieldUi {
     /// `menuElementData`: the lists `InitMenuList` fills `menuList` from (89; 93 from Mutation on, its loop's bound).
     pub elements: &'static [FieldMenuElement],
@@ -482,169 +397,6 @@ pub struct FieldUi {
     pub drain_warn: &'static [&'static str],
     /// `dataDrainEvolutionStr` Alike on every volume.
     pub drain_evolution: &'static [&'static [&'static str]],
-}
-
-impl crate::store::Load for FieldUi {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        FieldUi {
-            elements: crate::store::Load::load(r),
-            personal_help: crate::store::Load::load(r),
-            option_help: crate::store::Load::load(r),
-            help: crate::store::Load::load(r),
-            race_str: crate::store::Load::load(r),
-            item_list_str: crate::store::Load::load(r),
-            item_list_tags: crate::store::Load::load(r),
-            dead_info: crate::store::Load::load(r),
-            new_mail: crate::store::Load::load(r),
-            kyvia_status: crate::store::Load::load(r),
-            race_pause: crate::store::Load::load(r),
-            item_list_rows: crate::store::Load::load(r),
-            cheat_hp: crate::store::Load::load(r),
-            panel_flash: crate::store::Load::load(r),
-            faces: crate::store::Load::load(r),
-            skill_tags: crate::store::Load::load(r),
-            item_tags: crate::store::Load::load(r),
-            skill_help: crate::store::Load::load(r),
-            item_help: crate::store::Load::load(r),
-            target_info: crate::store::Load::load(r),
-            target_warn: crate::store::Load::load(r),
-            target_drain_warn: crate::store::Load::load(r),
-            virus_col: crate::store::Load::load(r),
-            chat_tags: crate::store::Load::load(r),
-            chat_str: crate::store::Load::load(r),
-            chat_action: crate::store::Load::load(r),
-            chat_help: crate::store::Load::load(r),
-            chat_warn: crate::store::Load::load(r),
-            party_warn: crate::store::Load::load(r),
-            bt_chat_act: crate::store::Load::load(r),
-            town_chat_act: crate::store::Load::load(r),
-            gate_help: crate::store::Load::load(r),
-            gt_new_info: crate::store::Load::load(r),
-            gt_new_str1: crate::store::Load::load(r),
-            gt_town_help: crate::store::Load::load(r),
-            gate_word_list_msg: crate::store::Load::load(r),
-            gt_menu_info: crate::store::Load::load(r),
-            gt_new_str0: crate::store::Load::load(r),
-            gt_town_str: crate::store::Load::load(r),
-            server_str: crate::store::Load::load(r),
-            gt_town_warn: crate::store::Load::load(r),
-            gt_list_warn: crate::store::Load::load(r),
-            gt_area_info: crate::store::Load::load(r),
-            gt_new_colours: crate::store::Load::load(r),
-            gate_refusal: crate::store::Load::load(r),
-            status_menu: crate::store::Load::load(r),
-            status_class: crate::store::Load::load(r),
-            party_in_info: crate::store::Load::load(r),
-            get_item_str: crate::store::Load::load(r),
-            trap_menu: crate::store::Load::load(r),
-            trap_discharge: crate::store::Load::load(r),
-            show_map: crate::store::Load::load(r),
-            status_up: crate::store::Load::load(r),
-            install_warn: crate::store::Load::load(r),
-            epitaph_unknown: crate::store::Load::load(r),
-            epitaph_00: crate::store::Load::load(r),
-            epitaph_00p: crate::store::Load::load(r),
-            epitaph_01: crate::store::Load::load(r),
-            epitaph_01p: crate::store::Load::load(r),
-            epitaph_02: crate::store::Load::load(r),
-            epitaph_02p: crate::store::Load::load(r),
-            epitaph_03: crate::store::Load::load(r),
-            epitaph_03p: crate::store::Load::load(r),
-            epitaph_04: crate::store::Load::load(r),
-            epitaph_04p: crate::store::Load::load(r),
-            epitaph_10: crate::store::Load::load(r),
-            epitaph_10p: crate::store::Load::load(r),
-            epitaph_11: crate::store::Load::load(r),
-            epitaph_11p: crate::store::Load::load(r),
-            epitaph_m0: crate::store::Load::load(r),
-            epitaph_m1: crate::store::Load::load(r),
-            epitaph_m2: crate::store::Load::load(r),
-            epitaph_m3: crate::store::Load::load(r),
-            item_box_list: crate::store::Load::load(r),
-            danger_item_box_list: crate::store::Load::load(r),
-            area_item_list: crate::store::Load::load(r),
-            idol_item_list: crate::store::Load::load(r),
-            suka_item_box_list: crate::store::Load::load(r),
-            idol_sub_item_list: crate::store::Load::load(r),
-            record_str: crate::store::Load::load(r),
-            imp_tags: crate::store::Load::load(r),
-            grunty_warn: crate::store::Load::load(r),
-            grunty_select: crate::store::Load::load(r),
-            shop_str: crate::store::Load::load(r),
-            in_battle_warn: crate::store::Load::load(r),
-            gateout_info: crate::store::Load::load(r),
-            logout_info: crate::store::Load::load(r),
-            status_help: crate::store::Load::load(r),
-            status_beff: crate::store::Load::load(r),
-            equip_change: crate::store::Load::load(r),
-            equip_warn: crate::store::Load::load(r),
-            category_order: crate::store::Load::load(r),
-            spc_msg_tbl: crate::store::Load::load(r),
-            party_help: crate::store::Load::load(r),
-            party_out_info: crate::store::Load::load(r),
-            spc_msg0: crate::store::Load::load(r),
-            spc_msg1: crate::store::Load::load(r),
-            spc_msg2: crate::store::Load::load(r),
-            spc_msg3: crate::store::Load::load(r),
-            spc_msg4: crate::store::Load::load(r),
-            spc_msg5: crate::store::Load::load(r),
-            drain_demo_info: crate::store::Load::load(r),
-            control_file: crate::store::Load::load(r),
-            control_tex: crate::store::Load::load(r),
-            time_idol_item: crate::store::Load::load(r),
-            get_skill: crate::store::Load::load(r),
-            time_idol_str: crate::store::Load::load(r),
-            time_idol_help: crate::store::Load::load(r),
-            fountain_help: crate::store::Load::load(r),
-            fountain_answers: crate::store::Load::load(r),
-            fountain_names: crate::store::Load::load(r),
-            fe_tbl: crate::store::Load::load(r),
-            f_limit: crate::store::Load::load(r),
-            tpc_talk: crate::store::Load::load(r),
-            trade_help: crate::store::Load::load(r),
-            present_help: crate::store::Load::load(r),
-            trade_menu_str: crate::store::Load::load(r),
-            buy_help: crate::store::Load::load(r),
-            sell_help: crate::store::Load::load(r),
-            deposit_help: crate::store::Load::load(r),
-            draw_help: crate::store::Load::load(r),
-            item_shop: crate::store::Load::load(r),
-            equip_shop: crate::store::Load::load(r),
-            magic_shop: crate::store::Load::load(r),
-            pl_item_pages: crate::store::Load::load(r),
-            breeder_str: crate::store::Load::load(r),
-            race_ranks: crate::store::Load::load(r),
-            race_grunties: crate::store::Load::load(r),
-            breeding_str: crate::store::Load::load(r),
-            breeding_help: crate::store::Load::load(r),
-            food: crate::store::Load::load(r),
-            spc_trade_rate: crate::store::Load::load(r),
-            npc_trade_rate: crate::store::Load::load(r),
-            gift_wants: crate::store::Load::load(r),
-            gift_bands: crate::store::Load::load(r),
-            gift_rates: crate::store::Load::load(r),
-            friendship_cap: crate::store::Load::load(r),
-            spc_msg_present10: crate::store::Load::load(r),
-            spc_msg_present10_va: crate::store::Load::load(r),
-            spc_msg_present11: crate::store::Load::load(r),
-            spc_msg_present11_va: crate::store::Load::load(r),
-            breed_teach: crate::store::Load::load(r),
-            breed_teach_va: crate::store::Load::load(r),
-            breed_teach2: crate::store::Load::load(r),
-            breed_teach2_va: crate::store::Load::load(r),
-            pg_evo_msg: crate::store::Load::load(r),
-            pg_evo_msg_va: crate::store::Load::load(r),
-            error_data: crate::store::Load::load(r),
-            error_data_va: crate::store::Load::load(r),
-            kite_self_talk: crate::store::Load::load(r),
-            kite_self_talk_va: crate::store::Load::load(r),
-            voice_groups: crate::store::Load::load(r),
-            hack_info: crate::store::Load::load(r),
-            hack_bar: crate::store::Load::load(r),
-            drain_warn: crate::store::Load::load(r),
-            drain_evolution: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for FieldUi {

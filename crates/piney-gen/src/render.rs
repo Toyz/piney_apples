@@ -118,6 +118,10 @@ fn long_array(l: &Layout) -> bool {
     }
 }
 
+/// The derives that read a generated type from its group's file and write
+/// it there, in the order the type declares its fields.
+const STORE: &str = "crate::store::Load, crate::store::Store";
+
 pub fn definition(s: &StructDef) -> String {
     let mut all = Vec::new();
     s.fields.iter().for_each(|f| walk_layouts(&f.2, &mut all));
@@ -128,7 +132,7 @@ pub fn definition(s: &StructDef) -> String {
     let serde = if plain { ", serde::Serialize, serde::Deserialize" } else { "" };
     let mut lines = vec![
         format!("/// {doc}"),
-        format!("#[derive(Clone, Copy, Debug, {eq}{serde})]"),
+        format!("#[derive(Clone, Copy, Debug, {eq}{serde}, {STORE})]"),
         format!("pub struct {} {{", s.name),
     ];
     for (n, _, l) in &s.fields {
@@ -140,17 +144,6 @@ pub fn definition(s: &StructDef) -> String {
         }
     }
     lines.push("}".into());
-    // Read back from a built group's file (`piney_data::store`).
-    lines.push(String::new());
-    lines.push(format!("impl crate::store::Load for {} {{", s.name));
-    lines.push("    fn load(r: &mut crate::store::Reader) -> Self {".into());
-    lines.push(format!("        {} {{", s.name));
-    for (n, _, l) in &s.fields {
-        if !matches!(l, Layout::Omit) {
-            lines.push(format!("            {n}: crate::store::Load::load(r),"));
-        }
-    }
-    lines.extend(["        }".into(), "    }".into(), "}".into()]);
     let writes: Vec<String> = s
         .fields
         .iter()
@@ -257,7 +250,7 @@ pub fn render(cx: &Gen, g: &Group) -> Result<String, String> {
         l => l.rust(),
     };
     lines.push(format!("/// The `{}` group's values for a volume, from the build.", g.name));
-    lines.push("#[derive(Clone, Debug)]".into());
+    lines.push(format!("#[derive(Clone, Debug, {STORE})]"));
     lines.push(format!("pub struct {} {{", g.rust));
     for (e, &same) in g.entries.iter().zip(&alike) {
         let doc = match (e.doc.is_empty(), same && !matches!(e.layout, Layout::Keyed { .. })) {
@@ -271,13 +264,6 @@ pub fn render(cx: &Gen, g: &Group) -> Result<String, String> {
         lines.push(format!("    pub {}: {},", e.name, ty(e)));
     }
     lines.extend(["}".into(), String::new()]);
-    lines.push(format!("impl crate::store::Load for {} {{", g.rust));
-    lines.push("    fn load(r: &mut crate::store::Reader) -> Self {".into());
-    lines.push(format!("        {} {{", g.rust));
-    for e in &g.entries {
-        lines.push(format!("            {}: crate::store::Load::load(r),", e.name));
-    }
-    lines.extend(["        }".into(), "    }".into(), "}".into(), String::new()]);
     lines.push(format!("impl crate::store::Table for {} {{", g.rust));
     lines.push(format!("    const ID: usize = super::id::{};", g.name.to_uppercase()));
     lines.extend(["}".into(), String::new()]);
@@ -341,24 +327,17 @@ pub fn types_rs(cx: &Gen, groups: &[Group]) -> Result<String, String> {
         let funcs = cx.funcs.borrow();
         for (e, variants) in funcs.iter() {
             lines.push(format!("/// Which function a `{e}` pointer names, by the function's name."));
-            lines.push(
-                "#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]".into(),
-            );
+            lines.push(format!(
+                "#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, {STORE})]"
+            ));
+            // A group's file names the variant.
+            lines.push("#[store(name)]".into());
             lines.push(format!("pub enum {e} {{"));
             for (v, symbol) in variants {
                 lines.push(format!("    /// `{symbol}`"));
                 lines.push(format!("    {v},"));
             }
             lines.extend(["}".into(), String::new()]);
-            // A built group's file names the variant.
-            lines.push(format!("impl crate::store::Load for {e} {{"));
-            lines.push("    fn load(r: &mut crate::store::Reader) -> Self {".into());
-            lines.push("        match <&str as crate::store::Load>::load(r) {".into());
-            for v in variants.keys() {
-                lines.push(format!("            \"{v}\" => {e}::{v},"));
-            }
-            lines.push(format!("            other => panic!(\"no {e} named {{other}}\"),"));
-            lines.extend(["        }".into(), "    }".into(), "}".into(), String::new()]);
         }
     }
     Ok(lines.join("\n").trim_end_matches('\n').to_string() + "\n")
@@ -385,7 +364,7 @@ pub fn mod_rs(groups: &[Group]) -> String {
     lines.push("pub mod types;".into());
     // The store's groups: the generated ones, then the placement groups.
     let names: Vec<&str> =
-        groups.iter().map(|g| g.name).chain(crate::placement::GROUPS.iter().map(|(name, _)| *name)).collect();
+        groups.iter().map(|g| g.name).chain(crate::placement::GROUPS.iter().map(|g| g.name)).collect();
     lines.push(String::new());
     lines.push("/// Each group's place in the store (`store::Table::ID`): the generated".into());
     lines.push("/// groups, then the hand-written ones, one list so no two share a place.".into());
@@ -404,6 +383,27 @@ pub fn mod_rs(groups: &[Group]) -> String {
         lines.push(format!("    \"{name}\","));
     }
     lines.push("];".into());
+    // Every group's type, for the check that its Load and Store agree.
+    let types: Vec<String> = groups
+        .iter()
+        .map(|g| format!("{}::{}", g.name, g.rust))
+        .chain(crate::placement::GROUPS.iter().map(|g| g.ty.to_string()))
+        .collect();
+    lines.extend([
+        String::new(),
+        "/// A group's file read by its type and written again: the same bytes".into(),
+        "/// when `Load` and `Store` agree (`store`'s tests).".into(),
+        "#[cfg(test)]".into(),
+        "pub(crate) fn reload(id: usize, r: &mut crate::store::Reader) -> Vec<u8> {".into(),
+        "    fn again<T: crate::store::Load + crate::store::Store>(r: &mut crate::store::Reader) -> Vec<u8> {".into(),
+        "        crate::store::to_bytes(&T::load(r))".into(),
+        "    }".into(),
+        "    match id {".into(),
+    ]);
+    for (name, ty) in names.iter().zip(&types) {
+        lines.push(format!("        id::{} => again::<{ty}>(r),", name.to_uppercase()));
+    }
+    lines.extend(["        _ => unreachable!(\"no group {id}\"),".into(), "    }".into(), "}".into()]);
     lines.join("\n") + "\n"
 }
 

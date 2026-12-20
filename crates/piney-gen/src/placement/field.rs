@@ -9,20 +9,23 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use piney_data::field::{
+    Backgrounds, BgRow, Counts, Division, Flat, Fog, HillSize, Hills, Kind, MeshTables, ObjectClass, ObjectInfo,
+    ObjectTableAt, Sqrt, TablesFile,
+};
 use piney_data::le::Le;
+use piney_data::store::to_bytes;
 
 use piney_eemu::cpu::Features;
 use piney_eemu::machine::Machine;
 
-use super::{Out, latin1};
+use super::{keep, keep_rows, latin1};
 use crate::context::Gen;
 use crate::program::Program;
 use crate::volume::Volume;
 use crate::xfer;
 
 const FIELD_TYPES: u32 = 11;
-/// `clamp_weather` keeps an area's weather in 0-9.
-const WEATHERS: u32 = 10;
 const TABLE_KINDS: [&str; 6] =
     ["EnterObjTABLE", "LakeObjTABLE", "KeyObjTABLE", "SubObjTABLE", "BaseObjTABLE", "TreeObjTABLE"];
 /// `FOBJECT_INFO_TABLE`.
@@ -431,7 +434,7 @@ const MESH_SENTINEL: u16 = 0x7777;
 const COL_SENTINEL: u32 = 0x7777_7777;
 
 /// A vertex rewritten from a height cell: (vertex, cell offset x, y).
-type MeshCell = (u8, i8, i8);
+use piney_data::field::MeshCell;
 
 fn put(m: &mut Machine, a: u32, b: &[u8]) {
     m.ram[a as usize..a as usize + b.len()].copy_from_slice(b);
@@ -552,62 +555,89 @@ fn per_type(p: &Program, name: &str) -> Result<Vec<(u32, u32)>, String> {
         .collect()
 }
 
-fn opt(out: &mut Out, s: &Option<String>) {
-    out.some(s.is_some());
-    if let Some(s) = s {
-        out.str(s);
-    }
+/// A table of names per field type, each type's list its own.
+fn names_by_type(p: &Program, name: &str) -> Result<[&'static [&'static str]; FIELD_TYPES as usize], String> {
+    let lists = per_type(p, name)?
+        .into_iter()
+        .map(|(ptr, num)| {
+            let names =
+                (0..num).map(|k| named(p, p.u32(ptr + 4 * k)?, name).map(keep)).collect::<Result<Vec<_>, _>>()?;
+            Ok(keep_rows(names))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let n = lists.len();
+    lists.try_into().map_err(|_| format!("{name} has {n} field types"))
 }
 
-/// A per-type table of name lists (`BaseMeshName`).
-fn names_by_type(p: &Program, name: &str, out: &mut Out) -> Result<(), String> {
-    for (ptr, num) in per_type(p, name)? {
-        out.count(num as usize);
-        for k in 0..num {
-            out.str(&named(p, p.u32(ptr + 4 * k)?, name)?);
-        }
-    }
-    Ok(())
-}
-
-/// One `FOBJECT_INFO_TABLE` row as `ObjectInfo`.
-fn object_row(p: &Program, va: u32, out: &mut Out) -> Result<(), String> {
+fn object_row(p: &Program, va: u32) -> Result<ObjectInfo, String> {
     let w: Vec<u32> = p.read(va, OBJECT_ROW as usize)?.le_iter::<u32>().collect();
     let where_ = format!("the object row at 0x{va:08x}");
-    opt(out, &text(p, w[0])?);
-    out.str(&named(p, w[1], &where_)?);
-    if w[2] > 3 {
-        return Err(format!("{where_}: type {} is not 0-3", w[2] as i32));
-    }
-    out.u8(w[2] as u8);
+    let class = match w[2] {
+        0 => ObjectClass::Key,
+        1 => ObjectClass::Sub,
+        2 => ObjectClass::Base,
+        3 => ObjectClass::Enter,
+        t => return Err(format!("{where_}: type {} is not 0-3", t as i32)),
+    };
     for v in [w[3], w[4]] {
         if (v as i32) < 0 {
             return Err(format!("{where_}: size {}", v as i32));
         }
-        out.u32(v);
     }
-    let rot = u8::try_from(w[5]).map_err(|_| format!("{where_}: rotflag {} does not fit a u8", w[5] as i32))?;
-    out.u8(rot);
-    out.u32(w[6]);
-    Ok(())
+    Ok(ObjectInfo {
+        anm: text(p, w[0])?.map(keep),
+        clump: keep(named(p, w[1], &where_)?),
+        class,
+        w: w[3],
+        h: w[4],
+        rotflag: u8::try_from(w[5]).map_err(|_| format!("{where_}: rotflag {} does not fit a u8", w[5] as i32))?,
+        flat: Flat::from_bits(w[6]),
+    })
 }
 
-/// One `BG_INFO_TABLE` row as `BgRow`.
-fn bg_row(p: &Program, va: u32, out: &mut Out) -> Result<(), String> {
+fn bg_row(p: &Program, va: u32) -> Result<BgRow, String> {
     let w: Vec<u32> = p.read(va, BG_ROW as usize)?.le_iter::<u32>().collect();
     let where_ = format!("the background row at 0x{va:08x}");
-    opt(out, &text(p, w[0])?);
-    for &c in &w[1..7] {
-        out.str(&named(p, c, &where_)?);
-    }
-    for &f in &w[7..13] {
-        out.u32(f);
-    }
-    Ok(())
+    let name = |c: u32| named(p, c, &where_).map(keep);
+    let f = |k: usize| f32::from_bits(w[k]);
+    Ok(BgRow {
+        p: text(p, w[0])?.map(keep),
+        clumps: [name(w[1])?, name(w[2])?, name(w[3])?, name(w[4])?],
+        light: name(w[5])?,
+        anime: name(w[6])?,
+        fog: Fog { colour: [f(7), f(8), f(9)], near: f(10), far: f(11), percent: f(12) },
+    })
 }
 
-/// Field type 6's aurora clumps: `WORLD::Init` copies a 24-byte table of
-/// clump names to its stack and loads the one for the weather.
+/// A field type's background rows of `BGTBL` or `BGTBL2`.
+fn bg_rows(p: &Program, name: &str) -> Result<[&'static [BgRow]; FIELD_TYPES as usize], String> {
+    let lists = per_type(p, name)?
+        .into_iter()
+        .map(|(ptr, num)| Ok(keep_rows((0..num).map(|k| bg_row(p, ptr + BG_ROW * k)).collect::<Result<Vec<_>, _>>()?)))
+        .collect::<Result<Vec<_>, String>>()?;
+    let n = lists.len();
+    lists.try_into().map_err(|_| format!("{name} has {n} field types"))
+}
+
+/// A list of `FIELD_TYPES` names, each optional.
+fn optional_names(p: &Program, name: &str) -> Result<[Option<&'static str>; FIELD_TYPES as usize], String> {
+    let names: Vec<Option<&'static str>> = strings(p, name)?.into_iter().map(|s| s.map(keep)).collect();
+    let n = names.len();
+    names.try_into().map_err(|_| format!("{name} has {n} entries"))
+}
+
+fn kind(k: u32) -> Result<Kind, String> {
+    match k {
+        0 => Ok(Kind::Entrance),
+        1 => Ok(Kind::Key),
+        2 => Ok(Kind::Sub),
+        3 => Ok(Kind::Base),
+        4 => Ok(Kind::Tree),
+        7 => Ok(Kind::Lake),
+        k => Err(format!("WORLD::Generate divides kind {k}, which the port does not name")),
+    }
+}
+
 fn aurora(p: &Program) -> Result<Vec<String>, String> {
     let c = Code::new(p, "Init__5WORLDFv")?;
     let mut at: Vec<(usize, u32)> = c.addrs.iter().map(|(&i, &a)| (i, a)).collect();
@@ -629,26 +659,17 @@ fn aurora(p: &Program) -> Result<Vec<String>, String> {
 pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
     let c = cx.ctx(v, Some("gcmn"));
     let p = &c.p;
-    let mut out = Out::default();
-    out.u32(p.u32(sym(p, "volumeNum")?.0)?);
-    for name in ["fieldccs", "fieldccs2"] {
-        let names = strings(p, name)?;
-        if names.len() != FIELD_TYPES as usize {
-            return Err(format!("{name} has {} entries", names.len()));
-        }
-        for s in &names {
-            opt(&mut out, s);
-        }
-    }
-    names_by_type(p, "BaseMeshName", &mut out)?;
-    names_by_type(p, "SmallMeshName", &mut out)?;
 
     // The row arrays, each once, then each table's by index.
     let mut arrays: Vec<(u32, u32)> = Vec::new();
     let mut tables = Vec::new();
     for name in TABLE_KINDS {
-        let mut refs = Vec::new();
-        for (ft, (ptr, num)) in per_type(p, name)?.into_iter().enumerate() {
+        let mut by_type = [0u32; FIELD_TYPES as usize];
+        let found = per_type(p, name)?;
+        if found.len() != FIELD_TYPES as usize {
+            return Err(format!("{name} has {} field types", found.len()));
+        }
+        for (ft, (ptr, num)) in found.into_iter().enumerate() {
             let k = match arrays.iter().position(|&(a, _)| a == ptr) {
                 Some(k) if arrays[k].1 != num => {
                     return Err(format!("{name}[{ft}]: 0x{ptr:08x} read with {} and {num} rows", arrays[k].1));
@@ -659,98 +680,77 @@ pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
                     arrays.len() - 1
                 }
             };
-            refs.push(k as u32);
+            by_type[ft] = k as u32;
         }
-        tables.push((name, refs));
+        tables.push(ObjectTableAt { name, by_type });
     }
-    out.count(arrays.len());
-    for &(ptr, num) in &arrays {
-        out.count(num as usize);
-        for k in 0..num {
-            object_row(p, ptr + OBJECT_ROW * k, &mut out)?;
-        }
-    }
-    for (name, refs) in tables {
-        out.str(name);
-        for k in refs {
-            out.u32(k);
-        }
-    }
+    let arrays = arrays
+        .iter()
+        .map(|&(ptr, num)| {
+            Ok(keep_rows((0..num).map(|k| object_row(p, ptr + OBJECT_ROW * k)).collect::<Result<Vec<_>, _>>()?))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
 
-    for ft in 0..FIELD_TYPES {
-        for w in 0..WEATHERS {
-            out.u16(init_draws(ft, w));
-        }
-    }
     let k = generate_constants(p)?;
     check_constants(&k)?;
-    for list in [&k.no_entrance, &k.lake_fields, &k.tree_rows] {
-        out.count(list.len());
-        for &e in list {
-            out.i32(e);
-        }
-    }
-    for kind in [KEY, SUB, BASE, TREE] {
-        out.i32(k.counts[&kind]);
-    }
-    out.count(k.divide.len());
-    for &(ft, kind, by) in &k.divide {
-        out.i32(ft);
-        out.u32(kind);
-        out.u32(by);
-    }
-    for b in k.percent {
-        out.u32(b);
-    }
-    for (s, l) in k.hills {
-        out.i32(s);
-        out.i32(l);
-    }
-    for (range, base) in [k.large_hill, k.small_hill] {
-        out.i32(range);
-        out.i32(base);
-    }
+    let unsigned = |v: &[i32]| keep_rows(v.iter().map(|&x| x as u32).collect());
+    let divide = k
+        .divide
+        .iter()
+        .map(|&(ft, kd, by)| Ok(Division { field_type: ft as u32, kind: kind(kd)?, by }))
+        .collect::<Result<Vec<_>, String>>()?;
     let (effect, water) = water(p)?;
-    out.str(&effect);
-    out.str(&water);
     // ccGetDist's square root: a call of newlib's sqrtf, which rounds to
     // nearest (INF, MUT), or the FPU's sqrt.s inline (OUT, QUA).
     let dist = Code::new(p, "ccGetDist__FPfPf")?;
-    out.u8(u8::from(dist.words.iter().any(|&w| w & 0xFFE0_003F == 0x4600_0004)));
-    for cells in mesh_tables(p)? {
-        out.count(cells.len());
-        for (k, dx, dy) in cells {
-            out.u8(k);
-            out.u8(dx as u8);
-            out.u8(dy as u8);
-        }
-    }
+    let sqrt = if dist.words.iter().any(|&w| w & 0xFFE0_003F == 0x4600_0004) { Sqrt::Fpu } else { Sqrt::Newlib };
+    let [tile, tile_colour, cover, cover_colour] = mesh_tables(p)?.map(keep_rows);
 
     // The backgrounds.
-    let (back, back2) = (strings(p, "backccs")?, strings(p, "backccs2")?);
-    if back.len() != FIELD_TYPES as usize || back2.len() != FIELD_TYPES as usize {
-        return Err(format!("backccs has {} entries, backccs2 {}", back.len(), back2.len()));
-    }
-    for s in back {
-        out.str(&s.ok_or("backccs: a NULL name")?);
-    }
-    for s in &back2 {
-        opt(&mut out, s);
-    }
-    for name in ["BGTBL", "BGTBL2"] {
-        for (ptr, num) in per_type(p, name)? {
-            out.count(num as usize);
-            for k in 0..num {
-                bg_row(p, ptr + BG_ROW * k, &mut out)?;
-            }
-        }
-    }
-    names_by_type(p, "BgMatName", &mut out)?;
-    names_by_type(p, "BgMatName2", &mut out)?;
-    let aurora = aurora(p)?;
-    out.count(aurora.len());
-    for a in &aurora {
-        out.str(a);
-    }
-    Ok(out.0)
+    let back = strings(p, "backccs")?
+        .into_iter()
+        .map(|s| s.map(keep).ok_or("backccs: a NULL name"))
+        .collect::<Result<Vec<_>, _>>()?;
+    let n = back.len();
+    let backgrounds = Backgrounds {
+        ccs: back.try_into().map_err(|_| format!("backccs has {n} entries"))?,
+        ccs2: optional_names(p, "backccs2")?,
+        rows: bg_rows(p, "BGTBL")?,
+        rows2: bg_rows(p, "BGTBL2")?,
+        material: names_by_type(p, "BgMatName")?,
+        material2: names_by_type(p, "BgMatName2")?,
+        aurora: keep_rows(aurora(p)?.into_iter().map(keep).collect()),
+    };
+
+    let n = tables.len();
+    let file = TablesFile {
+        volume: p.u32(sym(p, "volumeNum")?.0)?,
+        ccs: optional_names(p, "fieldccs")?,
+        ccs2: optional_names(p, "fieldccs2")?,
+        base_mesh: names_by_type(p, "BaseMeshName")?,
+        small_mesh: names_by_type(p, "SmallMeshName")?,
+        arrays: keep_rows(arrays),
+        tables: tables.try_into().map_err(|_| format!("{n} object tables"))?,
+        init_draws: std::array::from_fn(|ft| std::array::from_fn(|w| init_draws(ft as u32, w as u32))),
+        no_entrance: keep_rows(k.no_entrance.clone()),
+        lake_fields: unsigned(&k.lake_fields),
+        tree_rows: unsigned(&k.tree_rows),
+        counts: Counts {
+            key: k.counts[&KEY] as u32,
+            sub: k.counts[&SUB] as u32,
+            base: k.counts[&BASE] as u32,
+            tree: k.counts[&TREE] as u32,
+        },
+        divide: keep_rows(divide),
+        percent: k.percent,
+        hills: k.hills.map(|(small, large)| Hills { small: small as u32, large: large as u32 }),
+        large_hill: HillSize { range: k.large_hill.0 as u32, base: k.large_hill.1 as u32 },
+        small_hill: HillSize { range: k.small_hill.0 as u32, base: k.small_hill.1 as u32 },
+        effect_ccs: keep(effect),
+        water: keep(water),
+        sqrt,
+        mesh: MeshTables { tile, tile_colour, cover, cover_colour },
+        backgrounds,
+    };
+    Ok(to_bytes(&file))
 }

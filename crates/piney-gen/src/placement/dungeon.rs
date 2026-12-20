@@ -9,11 +9,16 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use piney_data::dungeon::{
+    self, Doors, DungeonSize, EditAt, Exits, FogBlockAt, FogRow, FogTable, Gim, GimPattern, GimmickData, RoomData,
+    RoomInfo, RoomSize, Rotation, SaveFlag, TablesFile, TexClut, TypeRule,
+};
 use piney_data::le::Le;
+use piney_data::store::to_bytes;
 
 use piney_eemu::cpu::Features;
 
-use super::{Out, latin1};
+use super::{keep, keep_rows, latin1};
 use crate::context::Gen;
 use crate::program::Program;
 use crate::volume::Volume;
@@ -21,21 +26,24 @@ use crate::xfer;
 
 /// Dungeon type -> room table suffix (MakeFloor's jump tables).
 const TABLE_SUFFIX: [&str; 10] = ["A", "B", "C", "4", "E0", "E1", "E2", "E4", "X", "X"];
-/// SetAllGim's searches, in order: (name, prefix search, `Gim` number in
-/// `piney_data::dungeon::Gim`'s order).
-const GIM_PATTERNS: [(&str, bool, u8); 8] = [
-    ("OBJ_0ppi", true, 0),
-    ("OBJ_0ppm", true, 1),
-    ("OBJ_0ppg", false, 2),
-    ("OBJ_o_fountain_l0_", false, 3),
-    ("OBJ_0ps0", true, 4),
-    ("OBJ_0ps1", true, 5),
-    ("OBJ_0ps2", true, 6),
-    ("OBJ_0ps3", true, 7),
+/// SetAllGim's searches, in order: (name, prefix search, what it finds).
+const GIM_PATTERNS: [(&str, bool, Gim); 8] = [
+    ("OBJ_0ppi", true, Gim::ItemBox),
+    ("OBJ_0ppm", true, Gim::MagicCircle),
+    ("OBJ_0ppg", false, Gim::Ppg),
+    ("OBJ_o_fountain_l0_", false, Gim::Fountain),
+    ("OBJ_0ps0", true, Gim::Ps0),
+    ("OBJ_0ps1", true, Gim::Ps1),
+    ("OBJ_0ps2", true, Gim::Ps2),
+    ("OBJ_0ps3", true, Gim::Ps3),
 ];
-/// `ROOM_INFO.r`: the four angles every table uses, by float bits, as
-/// `Rotation` numbers them.
-const ROTATIONS: [(u32, u8); 4] = [(0x0000_0000, 0), (0x3FC9_0FDB, 1), (0x4049_0FDB, 2), (0xBFC9_0FDB, 3)];
+/// `ROOM_INFO.r`: the four angles every table uses, by float bits.
+const ROTATIONS: [(u32, Rotation); 4] = [
+    (0x0000_0000, Rotation::Zero),
+    (0x3FC9_0FDB, Rotation::HalfPi),
+    (0x4049_0FDB, Rotation::Pi),
+    (0xBFC9_0FDB, Rotation::MinusHalfPi),
+];
 /// Field types SetDungeonTypeFromField has cases for; one row more for "any
 /// other".
 const FIELD_TYPES: u32 = 11;
@@ -606,66 +614,66 @@ fn tex_clut(cx: &Gen, v: Volume) -> Result<Vec<Vec<(u32, u32)>>, String> {
     Ok(out)
 }
 
-fn exits(bits: u32, what: &str) -> Result<u8, String> {
+fn exits(bits: u32, what: &str) -> Result<Exits, String> {
     if bits & !0x3F != 0 || bits & 0x3F == 0 {
         return Err(format!("{what}: exit mask 0x{bits:x} has bits the port does not name"));
     }
-    Ok(bits as u8)
+    Ok(Exits(bits as u8))
 }
 
-/// The volume's `piney_data::dungeon::Tables`.
+fn texts(v: &[String]) -> &'static [&'static str] {
+    keep_rows(v.iter().map(|s| keep(s.clone())).collect())
+}
+
+/// `n` texts as an array, or what `what` holds instead.
+fn text_array<const N: usize>(v: &[String], what: &str) -> Result<[&'static str; N], String> {
+    let v: Vec<&'static str> = v.iter().map(|s| keep(s.clone())).collect();
+    let n = v.len();
+    v.try_into().map_err(|_| format!("{what} has {n}, the port's type {N}"))
+}
+
+/// The volume's `piney_data::dungeon::Tables`, as `TablesFile` lays them out.
 pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
     let c = cx.ctx(v, Some("gcmn"));
     let p = &c.p;
-    let mut out = Out::default();
-    out.u32(p.u32(sym(p, "volumeNum")?)?);
 
     // The room tables, each once, then MakeFloor's jump tables by index.
     let (tables, jumps) = room_tables(p)?;
-    out.count(tables.len());
-    for (name, va, rows) in &tables {
-        out.str(name);
-        out.u32(*va);
-        out.count(rows.len());
-        for (k, (exit, r, models)) in rows.iter().enumerate() {
-            let what = format!("{name}[{k}]");
-            out.u8(exits(u32::from(*exit), &what)?);
-            let rot = ROTATIONS.iter().find(|&&(b, _)| b == *r).ok_or_else(|| format!("{what}: rotation 0x{r:08x}"))?;
-            out.u8(rot.1);
-            out.count(models.len());
-            for m in models {
-                out.str(m);
-            }
-        }
-    }
-    for row in jumps {
-        for k in row {
-            out.u32(k);
-        }
-    }
+    let room_tables = tables
+        .iter()
+        .map(|(name, va, rows)| {
+            let rows = rows
+                .iter()
+                .enumerate()
+                .map(|(k, (exit, r, models))| {
+                    let what = format!("{name}[{k}]");
+                    let rotate = ROTATIONS
+                        .iter()
+                        .find(|&&(b, _)| b == *r)
+                        .ok_or_else(|| format!("{what}: rotation 0x{r:08x}"))?
+                        .1;
+                    Ok(RoomInfo { exits: exits(u32::from(*exit), &what)?, rotate, models: texts(models) })
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            Ok(dungeon::RoomTable { name: keep(name.clone()), va: *va, rows: keep_rows(rows) })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let n = jumps.len();
+    let rooms = jumps.try_into().map_err(|_| format!("{n} jump tables, the port's type 4"))?;
 
-    let symroom = symroom(p)?;
-    for i in 0..10 {
-        out.str(&text(p, p.u32(symroom + 4 * i)?)?);
-    }
-    for list in ["DungeonName", "DungeonName2"] {
-        for s in name_list(p, list)? {
-            out.str(&s);
-        }
-    }
+    let symroom_at = symroom(p)?;
+    let symroom = (0..10).map(|i| text(p, p.u32(symroom_at + 4 * i)?)).collect::<Result<Vec<_>, _>>()?;
     gim_patterns(p)?;
-    for (name, prefix, gim) in GIM_PATTERNS {
-        out.str(name);
-        out.u8(u8::from(prefix));
-        out.u8(gim);
-    }
+    let gim_patterns = GIM_PATTERNS.map(|(name, prefix, gim)| GimPattern { name, prefix, gim });
     // dungeonData: eleven (levelMax, roomMax).
     let data = p.symbol_named("dungeonData").ok_or("no symbol dungeonData")?;
     if data.size != 88 {
         return Err(format!("dungeonData is {} bytes, the port's type 88", data.size));
     }
-    for k in 0..22 {
-        out.u32(p.u32(data.value + 4 * k)?);
+    let mut dungeon_data = [DungeonSize { levels: 0, rooms: 0 }; 11];
+    for (k, d) in dungeon_data.iter_mut().enumerate() {
+        let at = data.value + 8 * k as u32;
+        *d = DungeonSize { levels: p.u32(at)?, rooms: p.u32(at + 4)? };
     }
 
     // The dungeon-type rule.
@@ -673,32 +681,26 @@ pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
     let plain = bit.is_some();
     // a story area without a type of its own
     let story = (1..).find(|e| !FIXED_TYPES.iter().any(|&(f, _)| f == *e)).unwrap();
-    for (event, flag) in [(0, 0), (story, 0), (story, 3)] {
-        for ft in 0..=FIELD_TYPES {
-            for t in dungeon_type(ft, event, flag, false, plain) {
-                out.u8(t);
-            }
-        }
-    }
-    for list in [&FIXED_TYPES[..], if plain { &PLAIN_FIXED_TYPES[..] } else { &[] }] {
-        out.count(list.len());
-        for &(e, t) in list {
-            out.i32(e);
-            out.u8(t);
-        }
-    }
-    out.u8(u8::from(plain));
-    out.u32(offset);
-    if let Some(bit) = bit {
-        out.u32(bit);
-    }
+    let [random, story, story_e] = [(0, 0), (story, 0), (story, 3)]
+        .map(|(event, flag)| std::array::from_fn(|ft| dungeon_type(ft as u32, event, flag, false, plain)));
+    let types = TypeRule {
+        random,
+        story,
+        story_e,
+        fixed: &FIXED_TYPES,
+        plain_fixed: if plain { &PLAIN_FIXED_TYPES } else { &[] },
+        save_flag: match bit {
+            Some(bit) => SaveFlag::RandomPath { offset, bit },
+            None => SaveFlag::ETypes { offset },
+        },
+    };
 
     // EditDungeon: the row arrays, each once, then the entries by index.
     let base = sym(p, "EditDungeon")?;
     // (address, rows) of each array, first seen first
-    let mut rooms: Vec<(u32, u32)> = Vec::new();
-    let mut gims: Vec<(u32, u32)> = Vec::new();
-    let mut edits = Vec::new();
+    let mut room_arrays: Vec<(u32, u32)> = Vec::new();
+    let mut gim_arrays: Vec<(u32, u32)> = Vec::new();
+    let mut edit = Vec::new();
     let place = |list: &mut Vec<(u32, u32)>, va: u32, n: u32| match list.iter().position(|&(a, _)| a == va) {
         Some(i) => i as u32,
         None => {
@@ -708,112 +710,153 @@ pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
     };
     for i in 0..edit_count(p)? {
         let b = p.read(base + 24 * i, 24)?;
-        let (ev, idx, r, nr, g, ng) = (
-            b.read_le::<u32>(0) as i32,
-            b.read_le::<u32>(4) as i32,
-            b.read_le::<u32>(8),
-            b.read_le::<u32>(12),
-            b.read_le::<u32>(16),
-            b.read_le::<u32>(20),
-        );
-        edits.push((ev, idx, name_of(p, r, "rooms"), place(&mut rooms, r, nr), place(&mut gims, g, ng)));
+        let word = |k: usize| b.read_le::<u32>(4 * k);
+        edit.push(EditAt {
+            event: word(0) as i32,
+            index: word(1) as i32,
+            name: keep(name_of(p, word(2), "rooms")),
+            rooms: place(&mut room_arrays, word(2), word(3)),
+            gimmicks: place(&mut gim_arrays, word(4), word(5)),
+        });
     }
-    out.count(rooms.len());
-    for &(va, n) in &rooms {
-        out.count(n as usize);
-        for k in 0..n {
-            let b = p.read(va + 76 * k, 76)?;
-            let r: Vec<i32> = b.le_iter::<i32>().collect();
-            let what = format!("the room at 0x{:08x}", va + 76 * k);
-            for &x in &r[0..5] {
-                out.i32(x);
-            }
-            if !(0..=2).contains(&r[5]) {
-                return Err(format!("{what}: room size {}", r[5]));
-            }
-            out.u8(r[5] as u8);
-            for &x in &r[6..9] {
-                out.i32(x);
-            }
-            out.u8(exits(r[9] as u32, &what)?);
-            for &x in &r[10..19] {
-                out.i32(x);
-            }
-        }
-    }
-    out.count(gims.len());
-    for &(va, n) in &gims {
-        out.count(n as usize);
-        for k in 0..n {
-            for j in 0..8 {
-                out.u32(p.u32(va + 32 * k + 4 * j)?);
-            }
-        }
-    }
-    out.count(edits.len());
-    for (ev, idx, name, r, g) in edits {
-        out.i32(ev);
-        out.i32(idx);
-        out.str(&name);
-        out.u32(r);
-        out.u32(g);
-    }
-    let (floors, by_event) = edit_floors(p)?;
-    out.u32(floors);
-    out.count(by_event.len());
-    for (e, n) in by_event {
-        out.i32(e);
-        out.u32(n);
-    }
+    let room_rows = room_arrays
+        .iter()
+        .map(|&(va, n)| {
+            let rows = (0..n)
+                .map(|k| {
+                    let b = p.read(va + 76 * k, 76)?;
+                    let r: Vec<i32> = b.le_iter::<i32>().collect();
+                    let what = format!("the room at 0x{:08x}", va + 76 * k);
+                    let size = match r[5] {
+                        0 => RoomSize::Small,
+                        1 => RoomSize::Medium,
+                        2 => RoomSize::Large,
+                        n => return Err(format!("{what}: room size {n}")),
+                    };
+                    Ok(RoomData {
+                        floor: r[0],
+                        index: r[1],
+                        x: r[2],
+                        y: r[3],
+                        room_type: r[4],
+                        size,
+                        model_index: r[6],
+                        tp_flag: r[7],
+                        event_flag: r[8],
+                        exits: exits(r[9] as u32, &what)?,
+                        side_flags: [r[10], r[11], r[12], r[13]],
+                        next: [r[14], r[15], r[16], r[17]],
+                        item: r[18],
+                    })
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            Ok(keep_rows(rows))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let gim_rows = gim_arrays
+        .iter()
+        .map(|&(va, n)| {
+            let rows = (0..n)
+                .map(|k| {
+                    let b = p.read(va + 32 * k, 32)?;
+                    let int = |j: usize| b.read_le::<i32>(4 * j);
+                    Ok(GimmickData {
+                        floor: int(0),
+                        index: int(1),
+                        x: int(2),
+                        y: int(3),
+                        gim_type: int(4),
+                        kind: int(5),
+                        flag: int(6),
+                        direc: int(7),
+                    })
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            Ok(keep_rows(rows))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let (edit_floors, by_event) = edit_floors(p)?;
 
     let (dummy, gate, anime) = doors(p)?;
-    out.str(&dummy);
-    out.str(&gate);
-    for a in &anime {
-        out.str(a);
-    }
-    for names in clut_lists(p)? {
-        out.count(names.len());
-        for n in &names {
-            out.str(n);
-        }
-    }
+    let doors = Doors { dummy: keep(dummy), gate: keep(gate), anime: text_array(&anime, "SetDoor's animations")? };
+    let lists = clut_lists(p)?.iter().map(|names| texts(names)).collect::<Vec<_>>();
+    let n = lists.len();
+    let clut_lists = lists.try_into().map_err(|_| format!("{n} CLUT lists, the port's type 5"))?;
 
     // The fog tables, each once by address, then the rule by index.
     let (default, blocks) = fog(p)?;
     let mut fog_vas: Vec<u32> = std::iter::once(default).chain(blocks.iter().flat_map(|b| [b.2, b.3, b.4])).collect();
     fog_vas.sort();
     fog_vas.dedup();
-    out.count(fog_vas.len());
-    for &va in &fog_vas {
-        if let Some((s, 0)) = p.symbol_at(va, 0)
-            && s.value == va
-            && s.size != 0
-            && s.size != FOG_ROW * FOG_ROWS
-        {
-            return Err(format!("{}: {} bytes, expected {}", s.name, s.size, FOG_ROW * FOG_ROWS));
-        }
-        out.str(&name_of(p, va, "fog"));
-        out.u32(va);
-        for k in 0..FOG_ROWS * FOG_ROW / 4 {
-            out.u32(p.u32(va + 4 * k)?);
-        }
-    }
+    let fog_tables = fog_vas
+        .iter()
+        .map(|&va| {
+            if let Some((s, 0)) = p.symbol_at(va, 0)
+                && s.value == va
+                && s.size != 0
+                && s.size != FOG_ROW * FOG_ROWS
+            {
+                return Err(format!("{}: {} bytes, expected {}", s.name, s.size, FOG_ROW * FOG_ROWS));
+            }
+            let b = p.read(va, (FOG_ROW * FOG_ROWS) as usize)?;
+            let f = |k: usize| b.read_le::<f32>(4 * k);
+            let rows = std::array::from_fn(|r| {
+                let at = 9 * r;
+                FogRow {
+                    colour: [f(at), f(at + 1), f(at + 2)],
+                    near: f(at + 3),
+                    far: f(at + 4),
+                    max: f(at + 5),
+                    ambient: [f(at + 6), f(at + 7), f(at + 8)],
+                }
+            });
+            Ok(FogTable { name: keep(name_of(p, va, "fog")), va, rows })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
     let at = |va: u32| fog_vas.iter().position(|&x| x == va).unwrap() as u32;
-    out.u32(at(default));
-    out.count(blocks.len());
-    for (clut, tex, plain, hacked, forest) in blocks {
-        out.u8(clut as u8);
-        out.u8(tex as u8);
-        out.u32(at(plain));
-        out.u32(at(hacked));
-        out.u32(at(forest));
-    }
-    for row in tex_clut(cx, v)? {
-        for (clut, tex) in row {
-            out.u8(clut as u8);
-            out.u8(tex as u8);
-        }
-    }
-    Ok(out.0)
+    let fog_blocks = blocks
+        .iter()
+        .map(|&(clut, tex, plain, hacked, forest)| FogBlockAt {
+            clut_type: clut as u8,
+            tex_type: tex as u8,
+            plain: at(plain),
+            hacked: at(hacked),
+            forest: at(forest),
+        })
+        .collect();
+    let rows = tex_clut(cx, v)?
+        .iter()
+        .map(|row| {
+            let row: Vec<TexClut> =
+                row.iter().map(|&(clut, tex)| TexClut { clut_type: clut as u8, tex_type: tex as u8 }).collect();
+            let n = row.len();
+            row.try_into().map_err(|_| format!("a tex/clut row of {n}, the port's type 12"))
+        })
+        .collect::<Result<Vec<[TexClut; 12]>, String>>()?;
+    let n = rows.len();
+    let tex_clut = rows.try_into().map_err(|_| format!("{n} tex/clut servers, the port's type 5"))?;
+
+    let file = TablesFile {
+        volume: p.u32(sym(p, "volumeNum")?)?,
+        room_tables: keep_rows(room_tables),
+        rooms,
+        symroom: text_array(&symroom, "symroom")?,
+        ccs: text_array(&name_list(p, "DungeonName")?, "DungeonName")?,
+        ccs_tex1: text_array(&name_list(p, "DungeonName2")?, "DungeonName2")?,
+        gim_patterns,
+        dungeon_data,
+        types,
+        room_rows: keep_rows(room_rows),
+        gim_rows: keep_rows(gim_rows),
+        edit: keep_rows(edit),
+        edit_floors,
+        edit_floors_by_event: keep_rows(by_event.into_iter().collect()),
+        doors,
+        clut_lists,
+        fog_tables: keep_rows(fog_tables),
+        fog_default: at(default),
+        fog_blocks: keep_rows(fog_blocks),
+        tex_clut,
+    };
+    Ok(to_bytes(&file))
 }

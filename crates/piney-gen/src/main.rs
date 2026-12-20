@@ -94,14 +94,14 @@ fn run(cx: &Gen) -> Result<ExitCode, String> {
                 }
             }
             // The placement groups' values (piney-data's own types).
-            for (name, bytes_of) in piney_gen::placement::GROUPS {
-                if only.as_deref().is_some_and(|o| o != *name) {
+            for g in piney_gen::placement::GROUPS {
+                if only.as_deref().is_some_and(|o| o != g.name) {
                     continue;
                 }
                 for v in Volume::ALL {
-                    let made = bytes_of(cx, v).map_err(|e| format!("{name} ({}): {e}", v.tag()))?;
+                    let made = (g.make)(cx, v).map_err(|e| format!("{} ({}): {e}", g.name, v.tag()))?;
                     let Some(bytes) = made else { continue };
-                    let file = volume::work_tables(v).join(format!("{name}.bin"));
+                    let file = volume::work_tables(v).join(format!("{}.bin", g.name));
                     data_current &= write_bytes_or_check(&bytes, &file, check)?;
                 }
             }

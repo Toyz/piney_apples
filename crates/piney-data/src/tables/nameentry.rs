@@ -6,7 +6,7 @@
 use crate::volume::Volume;
 
 /// The `nameentry` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct NameEntry {
     /// `STR_YES_J` Alike on every volume.
     pub yes: &'static str,
@@ -50,34 +50,6 @@ pub struct NameEntry {
     pub face_dashes: &'static str,
     /// `@2095`: the face panel's picture in `xwin_f00` (`ccFacePanel`): Kite before the bracelet on Infection, with it after.
     pub face_tex: &'static str,
-}
-
-impl crate::store::Load for NameEntry {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        NameEntry {
-            yes: crate::store::Load::load(r),
-            no: crate::store::Load::load(r),
-            str_msg: crate::store::Load::load(r),
-            reset: crate::store::Load::load(r),
-            enter: crate::store::Load::load(r),
-            all_reset: crate::store::Load::load(r),
-            err_name: crate::store::Load::load(r),
-            affirmation: crate::store::Load::load(r),
-            entry_name: crate::store::Load::load(r),
-            entry_game_name: crate::store::Load::load(r),
-            info: crate::store::Load::load(r),
-            name_info: crate::store::Load::load(r),
-            menu: crate::store::Load::load(r),
-            forbidden: crate::store::Load::load(r),
-            hira_block: crate::store::Load::load(r),
-            eigo_block: crate::store::Load::load(r),
-            eigo_before: crate::store::Load::load(r),
-            eigo_past: crate::store::Load::load(r),
-            default_game_name: crate::store::Load::load(r),
-            face_dashes: crate::store::Load::load(r),
-            face_tex: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for NameEntry {

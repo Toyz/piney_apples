@@ -7,7 +7,7 @@ pub use super::types::{SRData, SRDataGrp};
 use crate::volume::Volume;
 
 /// The `staffroll` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct StaffRoll {
     /// `g_srDataGrp`: the pages, each its credits (none for a picture alone) and picture; none on Quarantine, whose desktop has no staff roll.
     pub pages: &'static [SRDataGrp],
@@ -29,23 +29,6 @@ pub struct StaffRoll {
     pub onlybg_fadeout: i32,
     /// `SR_ONLYBG_FIX_TIME`
     pub onlybg_fix: i32,
-}
-
-impl crate::store::Load for StaffRoll {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        StaffRoll {
-            pages: crate::store::Load::load(r),
-            ccs: crate::store::Load::load(r),
-            rnd_fadein: crate::store::Load::load(r),
-            rnd_fadeout: crate::store::Load::load(r),
-            bg_fix: crate::store::Load::load(r),
-            bg_fadein: crate::store::Load::load(r),
-            bg_fadeout: crate::store::Load::load(r),
-            onlybg_fadein: crate::store::Load::load(r),
-            onlybg_fadeout: crate::store::Load::load(r),
-            onlybg_fix: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for StaffRoll {

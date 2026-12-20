@@ -7,7 +7,7 @@ pub use super::types::{MailData, ReMailData};
 use crate::volume::Volume;
 
 /// The `mail` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct Mail {
     /// `MailTbl`: 326 mails, 375 from Mutation on.
     pub mails: &'static [MailData],
@@ -21,19 +21,6 @@ pub struct Mail {
     pub replies_parody: &'static [[Option<u16>; 2]],
     /// `ReMailp`.
     pub remails_parody: &'static [ReMailData],
-}
-
-impl crate::store::Load for Mail {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Mail {
-            mails: crate::store::Load::load(r),
-            replies: crate::store::Load::load(r),
-            remails: crate::store::Load::load(r),
-            mails_parody: crate::store::Load::load(r),
-            replies_parody: crate::store::Load::load(r),
-            remails_parody: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for Mail {

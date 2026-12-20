@@ -5,11 +5,13 @@
 //! Infection's sizes, so their tables are sized by their own layout
 //! ([`extent`]).
 
-use super::Out;
+use super::keep_rows;
 use crate::context::Gen;
 use crate::program::Program;
 use crate::volume::Volume;
 use piney_data::le::Le;
+use piney_data::sound::{BgmTrack, Context, SeNt, SeTbl, Setbl, SqLoad, SqTbl, Tables, WaveData};
+use piney_data::store::to_bytes;
 
 const FIELD_LOAD: [&str; 9] = ["typeA", "typeC", "typeE", "typeG", "typeI", "typeK", "typeM", "typeO", "piroshi"];
 const FIELD_VOL: [&str; 8] = [
@@ -81,27 +83,19 @@ fn rows(p: &Program, re: Option<&Program>, name: &str, row: u32) -> Result<Vec<V
     (0..count).map(|i| p.read(s.value + row * i, row as usize)).collect()
 }
 
-/// An `SQ_LOAD` table: {ofs, hdSize, sqSize1..3, bdSize}.
-fn load(out: &mut Out, rows: &[Vec<u8>]) {
-    out.count(rows.len());
-    for r in rows {
-        for k in 0..6 {
-            out.i32(r.read_le::<i32>(4 * k));
-        }
-    }
+/// An `SQ_LOAD` row: {ofs, hdSize, sqSize1..3, bdSize}.
+fn sq_load(r: &[u8]) -> SqLoad {
+    let int = |k: usize| r.read_le::<i32>(4 * k);
+    SqLoad { ofs: int(0), hd_size: int(1), sq_size: [int(2), int(3), int(4)], bd_size: int(5) }
 }
 
-/// An `SQTBL` table: per row three {int midiPort, int hdPort, u16 vol} of
-/// 12 bytes.
-fn vol(out: &mut Out, rows: &[Vec<u8>]) {
-    out.count(rows.len());
-    for r in rows {
-        for k in 0..3 {
-            out.i32(r.read_le::<i32>(12 * k));
-            out.i32(r.read_le::<i32>(12 * k + 4));
-            out.0.extend_from_slice(&r.read_le::<u16>(12 * k + 8).to_le_bytes());
-        }
-    }
+/// An `SQTBL` row: three {int midiPort, int hdPort, u16 vol} of 12 bytes.
+fn sq_vol(r: &[u8]) -> [SqTbl; 3] {
+    std::array::from_fn(|k| SqTbl {
+        midi_port: r.read_le(12 * k),
+        hd_port: r.read_le(12 * k + 4),
+        vol: r.read_le(12 * k + 8),
+    })
 }
 
 /// A play type table's rows: one per row of its `SQ_LOAD` table (`loads`),
@@ -118,12 +112,19 @@ fn play_rows(p: &Program, re: Option<&Program>, name: &str, loads: usize) -> Res
     (0..count).map(|i| p.read(s.value + i, 1)).collect()
 }
 
-/// A play type table: an s8 per row.
-fn play(out: &mut Out, rows: &[Vec<u8>]) {
-    out.count(rows.len());
-    for r in rows {
-        out.u8(r[0]);
-    }
+/// A context's three tables: its `SQ_LOAD` and `SQTBL` rows, and its play
+/// types (an s8 per row) where it has them.
+fn context(m: &Program, rm: Option<&Program>, load: &str, vol: &str, play: Option<&str>) -> Result<Context, String> {
+    let loads = rows(m, rm, load, 24)?;
+    let play = match play {
+        Some(pl) => play_rows(m, rm, pl, loads.len())?.iter().map(|r| r[0] as i8).collect(),
+        None => Vec::new(),
+    };
+    Ok(Context {
+        load: keep_rows(loads.iter().map(|r| sq_load(r)).collect()),
+        vol: keep_rows(rows(m, rm, vol, 36)?.iter().map(|r| sq_vol(r)).collect()),
+        play: keep_rows(play),
+    })
 }
 
 /// The volume's `Tables`.
@@ -134,10 +135,9 @@ pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
     let (rmain, rdesk) = (cx.ctx(Volume::Inf, Some("gcmn")), cx.ctx(Volume::Inf, Some("desktop")));
     let (m, d) = (&*main.p, &*desk.p);
     let (rm, rd) = (later.then_some(&*rmain.p), later.then_some(&*rdesk.p));
-    let mut out = Out::default();
-    // commse.
-    for r in rows(m, rm, "commseTbl", 4)?.iter().take(3) {
-        out.u32(r.read_le::<u32>(0));
+    let commse = rows(m, rm, "commseTbl", 4)?;
+    if commse.len() < 3 {
+        return Err(format!("commseTbl has {} rows, the port's type 3", commse.len()));
     }
     // The field's contexts, by the tables sqDataField, sqVolTblField and
     // playTypeTbl point at.
@@ -159,54 +159,72 @@ pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
             fp.len()
         ));
     }
+    let mut field = Vec::new();
     for k in 0..12 {
         for (known, name) in [(&FIELD_LOAD[..], &fl[k]), (&FIELD_VOL[..], &fv[k]), (&FIELD_PLAY[..], &fp[k])] {
             if !known.contains(&name.as_str()) {
                 return Err(format!("the field's tables point at {name}"));
             }
         }
-        let loads = rows(m, rm, &fl[k], 24)?;
-        load(&mut out, &loads);
-        vol(&mut out, &rows(m, rm, &fv[k], 36)?);
-        play(&mut out, &play_rows(m, rm, &fp[k], loads.len())?);
+        field.push(context(m, rm, &fl[k], &fv[k], Some(&fp[k]))?);
     }
-    for (lo, vo, pl) in CONTEXTS {
-        let loads = rows(m, rm, lo, 24)?;
-        load(&mut out, &loads);
-        vol(&mut out, &rows(m, rm, vo, 36)?);
-        match pl {
-            Some(pl) => play(&mut out, &play_rows(m, rm, pl, loads.len())?),
-            None => out.count(0),
-        }
-    }
+    let [dungeon, town, title, desktop, toppage, event, stream] =
+        CONTEXTS.map(|(lo, vo, pl)| context(m, rm, lo, vo, pl));
     // se: seData, {s8 progNo, port, ch, note, velocity, dummy; s16 decay}.
-    let se = rows(m, rm, "seData", 8)?;
-    out.count(se.len());
-    for r in &se {
-        out.0.extend_from_slice(&r[..8]);
-    }
+    let se = rows(m, rm, "seData", 8)?
+        .iter()
+        .map(|r| SeTbl {
+            prog: r[0] as i8,
+            port: r[1] as i8,
+            ch: r[2] as i8,
+            note: r[3] as i8,
+            velocity: r[4] as i8,
+            dummy: r[5] as i8,
+            decay: r.read_le(6),
+        })
+        .collect();
     // wave: the desktop's jukebox, {category, fieldType, bgNum, NO}, to the
     // NULL row.
-    let wave: Vec<Vec<u8>> = rows(d, rd, "Wave", 24)?.into_iter().take_while(|r| r.read_le::<i32>(4) >= 0).collect();
-    out.count(wave.len());
-    for r in &wave {
-        for at in [4, 8, 12, 20] {
-            out.i32(r.read_le::<i32>(at));
-        }
-    }
+    let wave = rows(d, rd, "Wave", 24)?
+        .into_iter()
+        .take_while(|r| r.read_le::<i32>(4) >= 0)
+        .map(|r| WaveData {
+            category: r.read_le(4),
+            field_type: r.read_le(8),
+            bg_num: r.read_le(12),
+            no: r.read_le(20),
+        })
+        .collect();
     // bgm: bgmWavTbl {ofs, siz} with bgmParam {mode; volR, volL}, the
     // tracks that have a size.
     let (wav, param) = (rows(m, rm, "bgmWavTbl", 8)?, rows(m, rm, "bgmParam", 8)?);
-    let tracks: Vec<_> = wav.iter().zip(&param).filter(|(w, _)| w.read_le::<i32>(4) > 0).collect();
-    out.count(tracks.len());
-    for (w, pa) in tracks {
-        out.i32(w.read_le::<i32>(0));
-        out.i32(w.read_le::<i32>(4));
-        out.i32(pa.read_le::<i32>(0));
-        out.0.extend_from_slice(&pa.read_le::<u16>(4).to_le_bytes());
-        out.0.extend_from_slice(&pa.read_le::<u16>(6).to_le_bytes());
-    }
-    Ok(out.0)
+    let bgm = wav
+        .iter()
+        .zip(&param)
+        .filter(|(w, _)| w.read_le::<i32>(4) > 0)
+        .map(|(w, pa)| BgmTrack {
+            ofs: w.read_le(0),
+            size: w.read_le(4),
+            mode: pa.read_le(0),
+            vol_r: pa.read_le(4),
+            vol_l: pa.read_le(6),
+        })
+        .collect();
+    let tables = Tables {
+        commse: std::array::from_fn(|k| commse[k].read_le(0)),
+        field: field.try_into().map_err(|_| "twelve field contexts")?,
+        dungeon: dungeon?,
+        town: town?,
+        title: title?,
+        desktop: desktop?,
+        toppage: toppage?,
+        event: event?,
+        stream: stream?,
+        se: keep_rows(se),
+        wave: keep_rows(wave),
+        bgm: keep_rows(bgm),
+    };
+    Ok(to_bytes(&tables))
 }
 
 /// setbl.cpp's .data from `spc0SeData` to the end of `inuSeData` as 8-byte
@@ -227,15 +245,13 @@ pub fn setbl(cx: &Gen, v: Volume) -> Result<Option<Vec<u8>>, String> {
     if (end - start) % 8 != 0 || start % 8 != 0 {
         return Err("setbl.cpp's data is not in 8-byte rows".into());
     }
-    let mut out = Out::default();
-    out.u32(start);
-    out.count(((end - start) / 8) as usize);
-    for a in (start..end).step_by(8) {
-        let b = p.read(a, 8)?;
-        out.i32(b.read_le::<i32>(0));
-        out.u8(b[4]);
-        out.u8(b[5]);
-    }
+    let rows = (start..end)
+        .step_by(8)
+        .map(|a| {
+            let b = p.read(a, 8)?;
+            Ok(SeNt { code: b.read_le(0), note: b[4] as i8, velocity: b[5] as i8 })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
     // Each pointer table runs to the next object in the data (padding read
     // as NULL): Outbreak's and Quarantine's `spcSeTbl` holds 21 tables, but
     // the carried size is Infection's 19.
@@ -247,23 +263,23 @@ pub fn setbl(cx: &Gen, v: Volume) -> Result<Option<Vec<u8>>, String> {
             starts.push(p.u32(s.value + 4 * i)?);
         }
     }
-    for (name, s) in ["spcSeTbl", "enemySeTbl"].into_iter().zip(&tables) {
-        let next = starts.iter().copied().filter(|&a| a > s.value).min().unwrap_or(end);
-        let n = (next - s.value) / 4;
-        out.count(n as usize);
-        for i in 0..n {
-            let w = p.u32(s.value + 4 * i)?;
-            if w == 0 {
-                out.some(false);
-                continue;
-            }
-            if !(start..end).contains(&w) || (w - start) % 8 != 0 {
-                return Err(format!("{name}[{i}] = 0x{w:08x} is not a row of setbl.cpp"));
-            }
-            out.some(true);
-            out.0.extend_from_slice(&(((w - start) / 8) as u16).to_le_bytes());
+    let row_of = |name: &str, i: u32, w: u32| -> Result<Option<u16>, String> {
+        match w {
+            0 => Ok(None),
+            w if (start..end).contains(&w) && (w - start) % 8 == 0 => Ok(Some(((w - start) / 8) as u16)),
+            w => Err(format!("{name}[{i}] = 0x{w:08x} is not a row of setbl.cpp")),
         }
-    }
-    out.0.extend_from_slice(&(((last.value - start) / 8) as u16).to_le_bytes());
-    Ok(Some(out.0))
+    };
+    let [spc, enemy] = [("spcSeTbl", tables[0]), ("enemySeTbl", tables[1])].map(|(name, s)| {
+        let next = starts.iter().copied().filter(|&a| a > s.value).min().unwrap_or(end);
+        (0..(next - s.value) / 4).map(|i| row_of(name, i, p.u32(s.value + 4 * i)?)).collect::<Result<Vec<_>, _>>()
+    });
+    let setbl = Setbl {
+        base: start,
+        rows: keep_rows(rows),
+        spc: keep_rows(spc?),
+        enemy: keep_rows(enemy?),
+        inu: ((last.value - start) / 8) as u16,
+    };
+    Ok(Some(to_bytes(&setbl)))
 }

@@ -46,9 +46,9 @@ pub fn port_files(cx: &Gen, disc: &mut Iso) -> Result<Vec<(String, Vec<u8>)>, St
         let bytes = piney_gen::data::group_bytes(cx, g, v)?;
         files.push((format!("{}/{}.bin", piney_data::store::TABLES_DIR, g.name), bytes));
     }
-    for (name, bytes_of) in piney_gen::placement::GROUPS {
-        if let Some(bytes) = bytes_of(cx, v).map_err(|e| format!("{name}: {e}"))? {
-            files.push((format!("{}/{name}.bin", piney_data::store::TABLES_DIR), bytes));
+    for g in piney_gen::placement::GROUPS {
+        if let Some(bytes) = (g.make)(cx, v).map_err(|e| format!("{}: {e}", g.name))? {
+            files.push((format!("{}/{}.bin", piney_data::store::TABLES_DIR, g.name), bytes));
         }
     }
     Ok(files)

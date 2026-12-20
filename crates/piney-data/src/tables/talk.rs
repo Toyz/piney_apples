@@ -7,62 +7,36 @@ pub use super::types::EvMsgData;
 use crate::volume::Volume;
 
 /// Where a record's name and text are: the addresses it holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct RecordVa {
     pub name: u32,
     pub str: u32,
 }
 
-impl crate::store::Load for RecordVa {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        RecordVa { name: crate::store::Load::load(r), str: crate::store::Load::load(r) }
-    }
-}
-
 /// A record array (`ccEvMsgData[]`), where the volume keeps it, and the addresses its records hold (a table read as text shows them).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct MsgRecords {
     pub va: u32,
     pub records: &'static [EvMsgData],
     pub addresses: &'static [RecordVa],
 }
 
-impl crate::store::Load for MsgRecords {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        MsgRecords {
-            va: crate::store::Load::load(r),
-            records: crate::store::Load::load(r),
-            addresses: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// A pointer table (`ccEvMsgData *[]` or `**[]`), its words the addresses it holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct MsgPointers {
     pub va: u32,
     pub words: &'static [u32],
 }
 
-impl crate::store::Load for MsgPointers {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        MsgPointers { va: crate::store::Load::load(r), words: crate::store::Load::load(r) }
-    }
-}
-
 /// The `talk` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct Talk {
     /// The record arrays, by address.
     pub records: &'static [MsgRecords],
     /// The pointer tables, by address.
     pub pointers: &'static [MsgPointers],
-}
-
-impl crate::store::Load for Talk {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Talk { records: crate::store::Load::load(r), pointers: crate::store::Load::load(r) }
-    }
 }
 
 impl crate::store::Table for Talk {

@@ -6,19 +6,15 @@
 use crate::volume::Volume;
 
 /// A group's page count (`lh` of a word).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct ItemListPages {
     pub n: i16,
 }
 
-impl crate::store::Load for ItemListPages {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        ItemListPages { n: crate::store::Load::load(r) }
-    }
-}
-
 /// The `registry` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct Registry {
     /// The Event NPC's record once every item is in (MUT 0x00669d90).
     pub done_va: u32,
@@ -26,16 +22,6 @@ pub struct Registry {
     pub pages: &'static [ItemListPages],
     /// Each group's pages' categories, -1 past them (0x006822f0).
     pub cats: &'static [[i32; 6]],
-}
-
-impl crate::store::Load for Registry {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Registry {
-            done_va: crate::store::Load::load(r),
-            pages: crate::store::Load::load(r),
-            cats: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for Registry {

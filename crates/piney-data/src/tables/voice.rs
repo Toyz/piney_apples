@@ -7,61 +7,31 @@ pub use super::types::VoiceData;
 use crate::volume::Volume;
 
 /// A table `ccEvVoiceRequest` picks: its `voiceFile`, then per event (from its first) the rows by message; `en` where the code takes another table when `saveData.voice` is set.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct VoiceBranch {
     pub file: i32,
     pub jp: &'static [Option<&'static [VoiceData]>],
     pub en: Option<&'static [Option<&'static [VoiceData]>]>,
 }
 
-impl crate::store::Load for VoiceBranch {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        VoiceBranch {
-            file: crate::store::Load::load(r),
-            jp: crate::store::Load::load(r),
-            en: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// A hundred of events in `ccEvVoiceRequest`: the main events' table, the side events', Parody Mode's for the main events.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct VoiceSection {
     pub main: Option<VoiceBranch>,
     pub side: Option<VoiceBranch>,
     pub parody: Option<VoiceBranch>,
 }
 
-impl crate::store::Load for VoiceSection {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        VoiceSection {
-            main: crate::store::Load::load(r),
-            side: crate::store::Load::load(r),
-            parody: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// A field voice table: the file it sets (`voiceFile`), its rows by message, and the English rows (`saveData.voice`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct VoiceTable {
     pub file: i32,
     pub jp: &'static [VoiceData],
     pub en: &'static [VoiceData],
 }
 
-impl crate::store::Load for VoiceTable {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        VoiceTable {
-            file: crate::store::Load::load(r),
-            jp: crate::store::Load::load(r),
-            en: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// English messages `first..end` another file plays while `talkNum[talk]` is set: row `msg + add` of `rows` from file `file` (Mutation's `MIAE.BIN`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct VoiceAlt {
     pub first: i32,
     pub end: i32,
@@ -71,65 +41,30 @@ pub struct VoiceAlt {
     pub rows: &'static [VoiceData],
 }
 
-impl crate::store::Load for VoiceAlt {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        VoiceAlt {
-            first: crate::store::Load::load(r),
-            end: crate::store::Load::load(r),
-            talk: crate::store::Load::load(r),
-            add: crate::store::Load::load(r),
-            file: crate::store::Load::load(r),
-            rows: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// One of `ccVoiceRequest`'s cases: its group (the event number below -1), its table, and an alternative for some English rows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct FieldVoice {
     pub group: i32,
     pub table: VoiceTable,
     pub alt: Option<VoiceAlt>,
 }
 
-impl crate::store::Load for FieldVoice {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        FieldVoice {
-            group: crate::store::Load::load(r),
-            table: crate::store::Load::load(r),
-            alt: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// One language's skill words for a character: the file (None for a NULL, where `skillVoicePlay` returns and the queue holds), and where its table's row 0 is in `skill_memory`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct SkillWords {
     pub file: Option<&'static str>,
     pub row0: i32,
 }
 
-impl crate::store::Load for SkillWords {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        SkillWords { file: crate::store::Load::load(r), row0: crate::store::Load::load(r) }
-    }
-}
-
 /// A character's skill words, Japanese (`spcVoiceData`, `voiceData`) and English (`spcVoiceDataE`, `voiceDataE`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct SkillVoice {
     pub jp: SkillWords,
     pub en: SkillWords,
 }
 
-impl crate::store::Load for SkillVoice {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        SkillVoice { jp: crate::store::Load::load(r), en: crate::store::Load::load(r) }
-    }
-}
-
 /// The `voice` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct Voice {
     /// `evVoiceFile`: the voice files by `voiceFile`, as paths on the disc (`VOICE/EVVOL1.BIN`; the IOP opens `cdrom0:\VOICE\EVVOL1.BIN`). Alike on every volume.
     pub files: &'static [&'static str],
@@ -145,20 +80,6 @@ pub struct Voice {
     pub skill: &'static [SkillVoice],
     /// The memory `skillVoicePlay` reads its rows from: every table and the rows within reach of them (ids 0-303), as `VOICE_DATA`.
     pub skill_memory: &'static [VoiceData],
-}
-
-impl crate::store::Load for Voice {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Voice {
-            files: crate::store::Load::load(r),
-            files_e: crate::store::Load::load(r),
-            events: crate::store::Load::load(r),
-            field: crate::store::Load::load(r),
-            food: crate::store::Load::load(r),
-            skill: crate::store::Load::load(r),
-            skill_memory: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for Voice {

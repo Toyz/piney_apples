@@ -5,11 +5,13 @@
 //! hold all it names, and the scene files each `ROOTTOWN` / `EVENTAREA`
 //! constructor asks `ccStream::GetCCSAdrs` for.
 
-use super::{Out, latin1};
+use super::{keep, keep_rows, latin1};
 use crate::context::Gen;
 use crate::program::Program;
 use crate::volume::Volume;
 use piney_data::le::Le;
+use piney_data::statics::{DrawPass, ModelTable, ObjTable, Position, SceneSet, StaticModel, StaticObj, Statics};
+use piney_data::store::to_bytes;
 
 const MODEL_ROW: u32 = 0x14;
 const OBJ_ROW: u32 = 0x18;
@@ -234,31 +236,28 @@ fn scenes_for(cx: &Gen, named: &[(String, Vec<String>)], v: Volume) -> Result<Ve
 }
 
 /// `DrawPass` from a row's type.
-fn pass(kind: i32, where_: &str) -> Result<u8, String> {
-    if (0..=3).contains(&kind) { Ok(kind as u8) } else { Err(format!("{where_}: unknown draw pass {kind}")) }
+fn pass(kind: i32, where_: &str) -> Result<DrawPass, String> {
+    match kind {
+        0 => Ok(DrawPass::Other),
+        1 => Ok(DrawPass::Floor),
+        2 => Ok(DrawPass::Obj),
+        3 => Ok(DrawPass::Obj2),
+        _ => Err(format!("{where_}: unknown draw pass {kind}")),
+    }
 }
 
 /// `Position` from a row's postype and posname.
-fn position(out: &mut Out, postype: i32, posname: &Option<String>, where_: &str) -> Result<(), String> {
+fn position(postype: i32, posname: &Option<String>, where_: &str) -> Result<Position, String> {
     match (postype, posname) {
-        (0, _) => out.u8(0),
-        (1 | 2, Some(n)) if !n.is_empty() => {
-            out.u8(postype as u8);
-            out.str(n);
-        }
-        _ => return Err(format!("{where_}: postype {postype} with posname {posname:?}")),
+        (0, _) => Ok(Position::None),
+        (1, Some(n)) if !n.is_empty() => Ok(Position::Dummy(keep(n.clone()))),
+        (2, Some(n)) if !n.is_empty() => Ok(Position::DummyRot(keep(n.clone()))),
+        _ => Err(format!("{where_}: postype {postype} with posname {posname:?}")),
     }
-    Ok(())
 }
 
-fn opt(out: &mut Out, s: &Option<String>) {
-    match s {
-        Some(s) => {
-            out.some(true);
-            out.str(s);
-        }
-        None => out.some(false),
-    }
+fn texts(v: &[String]) -> &'static [&'static str] {
+    keep_rows(v.iter().map(|s| keep(s.clone())).collect())
 }
 
 /// The volume's statics: model tables, object tables, scene sets.
@@ -274,45 +273,50 @@ pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
             .map(|(n, _, rows)| (n.clone(), rows.iter().flat_map(|r| [r.1.clone(), r.2.clone()]).flatten().collect())),
     );
     let scenes = scenes_for(cx, &named, v)?;
-    let mut out = Out::default();
-    out.count(models.len());
-    for (k, (name, va, rows)) in models.iter().enumerate() {
-        out.str(name);
-        out.u32(*va);
-        out.count(scenes[k].len());
-        scenes[k].iter().for_each(|s| out.str(s));
-        out.count(rows.len());
-        for (kind, model, postype, posname, clip) in rows {
-            let where_ = format!("{name} {model}");
-            out.u8(pass(*kind, &where_)?);
-            out.str(model);
-            position(&mut out, *postype, posname, &where_)?;
-            out.u32(*clip);
-        }
-    }
-    out.count(objs.len());
-    for (k, (name, va, rows)) in objs.iter().enumerate() {
-        let k = models.len() + k;
-        out.str(name);
-        out.u32(*va);
-        out.count(scenes[k].len());
-        scenes[k].iter().for_each(|s| out.str(s));
-        out.count(rows.len());
-        for (kind, clump, anime, postype, posname, clip) in rows {
-            let where_ = format!("{name} {}", clump.as_deref().or(anime.as_deref()).unwrap_or(""));
-            out.u8(pass(*kind, &where_)?);
-            opt(&mut out, clump);
-            opt(&mut out, anime);
-            position(&mut out, *postype, posname, &where_)?;
-            out.u32(*clip);
-        }
-    }
-    let sets = scene_sets(p)?;
-    out.count(sets.len());
-    for (class, files) in &sets {
-        out.str(class);
-        out.count(files.len());
-        files.iter().for_each(|f| out.str(f));
-    }
-    Ok(out.0)
+    let (model_scenes, obj_scenes) = scenes.split_at(models.len());
+    let models = models
+        .iter()
+        .zip(model_scenes)
+        .map(|((name, va, rows), scenes)| {
+            let rows = rows
+                .iter()
+                .map(|(kind, model, postype, posname, clip)| {
+                    let where_ = format!("{name} {model}");
+                    Ok(StaticModel {
+                        pass: pass(*kind, &where_)?,
+                        model: keep(model.clone()),
+                        position: position(*postype, posname, &where_)?,
+                        clip: f32::from_bits(*clip),
+                    })
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            Ok(ModelTable { name: keep(name.clone()), va: *va, scenes: texts(scenes), rows: keep_rows(rows) })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let objs = objs
+        .iter()
+        .zip(obj_scenes)
+        .map(|((name, va, rows), scenes)| {
+            let rows = rows
+                .iter()
+                .map(|(kind, clump, anime, postype, posname, clip)| {
+                    let where_ = format!("{name} {}", clump.as_deref().or(anime.as_deref()).unwrap_or(""));
+                    Ok(StaticObj {
+                        pass: pass(*kind, &where_)?,
+                        clump: clump.clone().map(keep),
+                        anime: anime.clone().map(keep),
+                        position: position(*postype, posname, &where_)?,
+                        clip: f32::from_bits(*clip),
+                    })
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            Ok(ObjTable { name: keep(name.clone()), va: *va, scenes: texts(scenes), rows: keep_rows(rows) })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let sets = scene_sets(p)?
+        .iter()
+        .map(|(class, files)| SceneSet { class: keep(class.clone()), files: texts(files) })
+        .collect();
+    let statics = Statics { models: keep_rows(models), objs: keep_rows(objs), sets: keep_rows(sets) };
+    Ok(to_bytes(&statics))
 }

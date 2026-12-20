@@ -4526,6 +4526,7 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "glam",
+ "piney-derive",
  "postcard",
  "serde",
  "zstd",
@@ -4543,6 +4544,15 @@ dependencies = [
  "piney-input",
  "piney-rules",
  "serde",
+]
+
+[[package]]
+name = "piney-derive"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]

@@ -42,15 +42,7 @@ pub struct Listener {
     pub kind: i32,
 }
 
-/// An `SE_NT` row of setbl.cpp (gcmn.prg): `code` the `seData` row, -1 for
-/// none; `note` the note to play it at, 0 for the row's own.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct SeNt {
-    pub code: i32,
-    pub note: i8,
-    /// Read by nothing.
-    pub velocity: i8,
-}
+pub use piney_data::sound::SeNt;
 
 /// The call a note's sound ends in: `ccSeOn3D(code, pos)` when `note` is
 /// `None`, `ccSeOn3DNote(code, pos, note)` otherwise; `pos` the

@@ -9,7 +9,7 @@
 
 use std::fmt;
 
-use crate::store::{Load, Reader, Table};
+use crate::store::{Load, Reader, Store, Table};
 use crate::volume::Volume;
 
 pub mod ee;
@@ -51,7 +51,7 @@ pub const WEATHERS: usize = 10;
 
 /// `FOBJECT_INFO_TABLE.flat`: bits the setters test. Every row of
 /// Infection's tables sets exactly one of them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Load, Store)]
 pub struct Flat(u32);
 
 impl Flat {
@@ -100,7 +100,8 @@ impl std::ops::BitOr for Flat {
 /// `LakeObjTABLE` entries point at `Key` rows; tree rows are `Base`. Nothing
 /// in Infection reads it: `WORLD::Init` and `Generate`'s setters read only
 /// the rows' names, size and `flat`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Load, Store)]
+#[store(u8)]
 #[repr(u8)]
 pub enum ObjectClass {
     Key = 0,
@@ -110,7 +111,7 @@ pub enum ObjectClass {
 }
 
 /// A `FOBJECT_INFO_TABLE` row (0x1c bytes): one object a table can pick.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Load, Store)]
 pub struct ObjectInfo {
     /// `anmname`: an Anime chunk in the field's CCS file. When set, the
     /// object is an animated one (`ccAnm::SetAnm`) ...
@@ -140,7 +141,8 @@ pub struct ObjectTable {
 
 /// What `Generate` places, with the numbers the setters give
 /// `FOBJECT(2).type` (and `field.py` uses; 7 is the lake's).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, Load, Store)]
+#[store(u32)]
 #[repr(u32)]
 pub enum Kind {
     Entrance = 0,
@@ -158,7 +160,7 @@ impl Kind {
 }
 
 /// `WORLD.maxKeyObj` ... `maxTreeObj` before the per-type divisions.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Load, Store)]
 pub struct Counts {
     pub key: u32,
     pub sub: u32,
@@ -168,7 +170,7 @@ pub struct Counts {
 
 /// One of `Generate`'s per-type reductions: field type `field_type` divides
 /// the count of `kind` by `by` (C division).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Load, Store)]
 pub struct Division {
     pub field_type: u32,
     pub kind: Kind,
@@ -176,21 +178,22 @@ pub struct Division {
 }
 
 /// Hills per `ground`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Load, Store)]
 pub struct Hills {
     pub small: u32,
     pub large: u32,
 }
 
 /// A hill is `fieldrand(range) + base` cells square.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Load, Store)]
 pub struct HillSize {
     pub range: u32,
     pub base: u32,
 }
 
 /// The square root `ccGetDist` takes (`field.py`'s `Data.sqrt`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Load, Store)]
+#[store(u8)]
 pub enum Sqrt {
     /// A call of newlib's `sqrtf`, rounding to nearest (Infection, Mutation).
     Newlib,
@@ -269,7 +272,7 @@ pub type MeshCell = (u8, i8, i8);
 /// both in the EE interpreter (`piney-gen`'s `placement::field`); for every
 /// field type the template's own vertex x and y lie on the cell they list
 /// (`tests/field.rs`).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Load, Store)]
 pub struct MeshTables {
     /// The ground tile of chip (x, y): cells (2x + dx, 2y + dy).
     pub tile: &'static [MeshCell],
@@ -281,7 +284,7 @@ pub struct MeshTables {
 
 /// A `BG_INFO_TABLE` row's fog, as `WORLD::Init` passes it to
 /// `ccDrawEnv::SetFog`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Load, Store)]
 pub struct Fog {
     /// 0-255 each.
     pub colour: [f32; 3],
@@ -293,7 +296,7 @@ pub struct Fog {
 
 /// A `BG_INFO_TABLE` row (0x34 bytes): one field type's background for one
 /// weather.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Load, Store)]
 pub struct BgRow {
     /// `p`: read only when `WORLD.isHacked` is not 2.
     pub p: Option<&'static str>,
@@ -310,7 +313,7 @@ pub struct BgRow {
 
 /// What `WORLD::Init` loads and `WORLD::DrawBG` draws behind a field, by
 /// field type then weather (`WORLD.bgNum`, the area's weather).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Load, Store)]
 pub struct Backgrounds {
     /// `backccs`: the CCS file, its `?` standing for `1` + weather.
     pub ccs: [&'static str; FIELD_TYPES],
@@ -405,176 +408,81 @@ impl Tables {
     }
 }
 
-// Read from the build's file, field by field (`piney_gen::placement::field`
-// writes them).
-
-impl Load for Flat {
-    fn load(r: &mut Reader) -> Self {
-        Flat(Load::load(r))
-    }
-}
-
-impl Load for ObjectClass {
-    fn load(r: &mut Reader) -> Self {
-        match u8::load(r) {
-            0 => ObjectClass::Key,
-            1 => ObjectClass::Sub,
-            2 => ObjectClass::Base,
-            3 => ObjectClass::Enter,
-            n => panic!("field: object type {n}"),
-        }
-    }
-}
-
-impl Load for ObjectInfo {
-    fn load(r: &mut Reader) -> Self {
-        ObjectInfo {
-            anm: Load::load(r),
-            clump: Load::load(r),
-            class: Load::load(r),
-            w: Load::load(r),
-            h: Load::load(r),
-            rotflag: Load::load(r),
-            flat: Load::load(r),
-        }
-    }
-}
-
-impl Load for Kind {
-    fn load(r: &mut Reader) -> Self {
-        match u32::load(r) {
-            0 => Kind::Entrance,
-            1 => Kind::Key,
-            2 => Kind::Sub,
-            3 => Kind::Base,
-            4 => Kind::Tree,
-            7 => Kind::Lake,
-            n => panic!("field: kind {n}"),
-        }
-    }
-}
-
-impl Load for Counts {
-    fn load(r: &mut Reader) -> Self {
-        Counts { key: Load::load(r), sub: Load::load(r), base: Load::load(r), tree: Load::load(r) }
-    }
-}
-
-impl Load for Division {
-    fn load(r: &mut Reader) -> Self {
-        Division { field_type: Load::load(r), kind: Load::load(r), by: Load::load(r) }
-    }
-}
-
-impl Load for Hills {
-    fn load(r: &mut Reader) -> Self {
-        Hills { small: Load::load(r), large: Load::load(r) }
-    }
-}
-
-impl Load for HillSize {
-    fn load(r: &mut Reader) -> Self {
-        HillSize { range: Load::load(r), base: Load::load(r) }
-    }
-}
-
-impl Load for Sqrt {
-    fn load(r: &mut Reader) -> Self {
-        if bool::load(r) { Sqrt::Fpu } else { Sqrt::Newlib }
-    }
-}
-
-/// A list of [`MeshCell`]s: a count, then (vertex, dx, dy) bytes.
-fn mesh_cells(r: &mut Reader) -> &'static [MeshCell] {
-    let n = u32::load(r) as usize;
-    let v: Vec<MeshCell> = (0..n).map(|_| (Load::load(r), Load::load(r), Load::load(r))).collect();
-    Box::leak(v.into_boxed_slice())
-}
-
-impl Load for MeshTables {
-    fn load(r: &mut Reader) -> Self {
-        MeshTables {
-            tile: mesh_cells(r),
-            tile_colour: mesh_cells(r),
-            cover: mesh_cells(r),
-            cover_colour: mesh_cells(r),
-        }
-    }
-}
-
-impl Load for Fog {
-    fn load(r: &mut Reader) -> Self {
-        Fog { colour: Load::load(r), near: Load::load(r), far: Load::load(r), percent: Load::load(r) }
-    }
-}
-
-impl Load for BgRow {
-    fn load(r: &mut Reader) -> Self {
-        BgRow {
-            p: Load::load(r),
-            clumps: Load::load(r),
-            light: Load::load(r),
-            anime: Load::load(r),
-            fog: Load::load(r),
-        }
-    }
-}
-
-impl Load for Backgrounds {
-    fn load(r: &mut Reader) -> Self {
-        Backgrounds {
-            ccs: Load::load(r),
-            ccs2: Load::load(r),
-            rows: Load::load(r),
-            rows2: Load::load(r),
-            material: Load::load(r),
-            material2: Load::load(r),
-            aurora: Load::load(r),
-        }
-    }
-}
-
 impl Load for Tables {
-    /// The object tables' row arrays come once, before the tables, which
-    /// name them by index per field type (the game's tables share them).
     fn load(r: &mut Reader) -> Self {
-        let volume = Load::load(r);
-        let ccs = Load::load(r);
-        let ccs2 = Load::load(r);
-        let base_mesh = Load::load(r);
-        let small_mesh = Load::load(r);
-        let arrays: &'static [&'static [ObjectInfo]] = Load::load(r);
-        let table = |r: &mut Reader| ObjectTable {
-            name: Load::load(r),
-            by_type: <[u32; FIELD_TYPES]>::load(r).map(|k| arrays[k as usize]),
-        };
+        TablesFile::load(r).resolve()
+    }
+}
+
+/// `field.bin` as it is laid out: the object tables' row arrays once each
+/// (the game's tables share them), before the tables, which name them by
+/// index per field type; [`Tables`] is it resolved.
+#[derive(Load, Store)]
+pub struct TablesFile {
+    pub volume: u32,
+    pub ccs: [Option<&'static str>; FIELD_TYPES],
+    pub ccs2: [Option<&'static str>; FIELD_TYPES],
+    pub base_mesh: [&'static [&'static str]; FIELD_TYPES],
+    pub small_mesh: [&'static [&'static str]; FIELD_TYPES],
+    pub arrays: &'static [&'static [ObjectInfo]],
+    /// enter, lake, key, sub, base, tree.
+    pub tables: [ObjectTableAt; 6],
+    pub init_draws: [[u16; WEATHERS]; FIELD_TYPES],
+    pub no_entrance: &'static [i32],
+    pub lake_fields: &'static [u32],
+    pub tree_rows: &'static [u32],
+    pub counts: Counts,
+    pub divide: &'static [Division],
+    pub percent: [u32; 3],
+    pub hills: [Hills; 3],
+    pub large_hill: HillSize,
+    pub small_hill: HillSize,
+    pub effect_ccs: &'static str,
+    pub water: &'static str,
+    pub sqrt: Sqrt,
+    pub mesh: MeshTables,
+    pub backgrounds: Backgrounds,
+}
+
+/// An [`ObjectTable`] with its rows as indexes into `TablesFile::arrays`.
+#[derive(Clone, Copy, Debug, Load, Store)]
+pub struct ObjectTableAt {
+    pub name: &'static str,
+    pub by_type: [u32; FIELD_TYPES],
+}
+
+impl TablesFile {
+    /// The indexes resolved into the rows they name.
+    pub fn resolve(self) -> Tables {
+        let [enter, lake, key, sub, base, tree] =
+            self.tables.map(|t| ObjectTable { name: t.name, by_type: t.by_type.map(|k| self.arrays[k as usize]) });
         Tables {
-            volume,
-            ccs,
-            ccs2,
-            base_mesh,
-            small_mesh,
-            enter: table(r),
-            lake: table(r),
-            key: table(r),
-            sub: table(r),
-            base: table(r),
-            tree: table(r),
-            init_draws: Load::load(r),
-            no_entrance: Load::load(r),
-            lake_fields: Load::load(r),
-            tree_rows: Load::load(r),
-            counts: Load::load(r),
-            divide: Load::load(r),
-            percent: Load::load(r),
-            hills: Load::load(r),
-            large_hill: Load::load(r),
-            small_hill: Load::load(r),
-            effect_ccs: Load::load(r),
-            water: Load::load(r),
-            sqrt: Load::load(r),
-            mesh: Load::load(r),
-            backgrounds: Load::load(r),
+            volume: self.volume,
+            ccs: self.ccs,
+            ccs2: self.ccs2,
+            base_mesh: self.base_mesh,
+            small_mesh: self.small_mesh,
+            enter,
+            lake,
+            key,
+            sub,
+            base,
+            tree,
+            init_draws: self.init_draws,
+            no_entrance: self.no_entrance,
+            lake_fields: self.lake_fields,
+            tree_rows: self.tree_rows,
+            counts: self.counts,
+            divide: self.divide,
+            percent: self.percent,
+            hills: self.hills,
+            large_hill: self.large_hill,
+            small_hill: self.small_hill,
+            effect_ccs: self.effect_ccs,
+            water: self.water,
+            sqrt: self.sqrt,
+            mesh: self.mesh,
+            backgrounds: self.backgrounds,
         }
     }
 }

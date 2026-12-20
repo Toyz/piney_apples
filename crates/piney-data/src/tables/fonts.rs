@@ -6,7 +6,7 @@
 use crate::volume::Volume;
 
 /// The `fonts` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct Fonts {
     /// `ef8x16`: 8x16 glyphs, 16 a row, 64 bytes a row line. Alike on every volume.
     pub ef8x16: &'static [u8],
@@ -14,16 +14,6 @@ pub struct Fonts {
     pub ef8x16_past: &'static [u8],
     /// `ef12x20`: 12x20 glyphs, 96 bytes a row line. Alike on every volume.
     pub ef12x20: &'static [u8],
-}
-
-impl crate::store::Load for Fonts {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Fonts {
-            ef8x16: crate::store::Load::load(r),
-            ef8x16_past: crate::store::Load::load(r),
-            ef12x20: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for Fonts {

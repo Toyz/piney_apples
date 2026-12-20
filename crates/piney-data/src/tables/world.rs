@@ -7,25 +7,15 @@ pub use super::types::{Fieldmapicon, Iconpos, Landmark};
 use crate::volume::Volume;
 
 /// A town map's signs (`RT0nICONPOS`) by name.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct TownIcons {
     pub name: &'static str,
     pub va: u32,
     pub rows: &'static [Iconpos],
 }
 
-impl crate::store::Load for TownIcons {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        TownIcons {
-            name: crate::store::Load::load(r),
-            va: crate::store::Load::load(r),
-            rows: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// The `world` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct World {
     /// `markerEvTbl`: the town's event markers, by the scripts' number (dummy objects of its file). Alike on every volume.
     pub markers: &'static [&'static str],
@@ -97,48 +87,6 @@ pub struct World {
     pub field_minimap: &'static [Option<&'static str>],
     /// `levelstr`: the dungeon map's floors, "B 1" to "B 10" ("B 15" from Mutation on, for area 125's fifteen).
     pub level_str: &'static [Option<&'static str>],
-}
-
-impl crate::store::Load for World {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        World {
-            markers: crate::store::Load::load(r),
-            map_labels: crate::store::Load::load(r),
-            book: crate::store::Load::load(r),
-            navi_marks: crate::store::Load::load(r),
-            navi_landmarks: crate::store::Load::load(r),
-            navi_lines: crate::store::Load::load(r),
-            navi_points: crate::store::Load::load(r),
-            rtpc_ccs_names: crate::store::Load::load(r),
-            rtpc_weapon_names: crate::store::Load::load(r),
-            tvpc_weapon_names: crate::store::Load::load(r),
-            sign_weapon_names: crate::store::Load::load(r),
-            search_marks: crate::store::Load::load(r),
-            search_dummies: crate::store::Load::load(r),
-            walk_extra_rows: crate::store::Load::load(r),
-            rtpc_anms: crate::store::Load::load(r),
-            rtpc_chat: crate::store::Load::load(r),
-            rtpc_chat_shop: crate::store::Load::load(r),
-            rtpc_chat_mes: crate::store::Load::load(r),
-            mark_pos: crate::store::Load::load(r),
-            merchan_num: crate::store::Load::load(r),
-            pg_cam_pos: crate::store::Load::load(r),
-            pg_cam_view: crate::store::Load::load(r),
-            pg_inu_pos: crate::store::Load::load(r),
-            pg_player_pos: crate::store::Load::load(r),
-            pg_chat: crate::store::Load::load(r),
-            breeder_cam_pos: crate::store::Load::load(r),
-            breeder_cam_view: crate::store::Load::load(r),
-            town_icons: crate::store::Load::load(r),
-            key_icons: crate::store::Load::load(r),
-            sub_icons: crate::store::Load::load(r),
-            base_icons: crate::store::Load::load(r),
-            tree_icons: crate::store::Load::load(r),
-            fp_dungeon: crate::store::Load::load(r),
-            field_minimap: crate::store::Load::load(r),
-            level_str: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for World {

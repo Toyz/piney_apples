@@ -6,7 +6,9 @@
 use crate::le::Le;
 
 /// `ccAIParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct AIParam {
     pub job: i32,
     pub caution_range: f32,
@@ -19,24 +21,6 @@ pub struct AIParam {
     pub mercy: i16,
     pub saving_sp: i16,
     pub dymmy_param3: i16,
-}
-
-impl crate::store::Load for AIParam {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        AIParam {
-            job: crate::store::Load::load(r),
-            caution_range: crate::store::Load::load(r),
-            territory: crate::store::Load::load(r),
-            arms_range: crate::store::Load::load(r),
-            attack_range: crate::store::Load::load(r),
-            stop_range: crate::store::Load::load(r),
-            no_turn_range: crate::store::Load::load(r),
-            heal_rate: crate::store::Load::load(r),
-            mercy: crate::store::Load::load(r),
-            saving_sp: crate::store::Load::load(r),
-            dymmy_param3: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl AIParam {
@@ -61,7 +45,9 @@ impl AIParam {
 }
 
 /// `ccAttribute` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct Attribute {
     pub soil: i16,
     pub water: i16,
@@ -69,19 +55,6 @@ pub struct Attribute {
     pub wind: i16,
     pub thunder: i16,
     pub dark: i16,
-}
-
-impl crate::store::Load for Attribute {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Attribute {
-            soil: crate::store::Load::load(r),
-            water: crate::store::Load::load(r),
-            fire: crate::store::Load::load(r),
-            wind: crate::store::Load::load(r),
-            thunder: crate::store::Load::load(r),
-            dark: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl Attribute {
@@ -101,23 +74,12 @@ impl Attribute {
 }
 
 /// `ccBBSMsgList` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct BBSMsgList {
     pub dateindex: i32,
     pub title: Option<&'static str>,
     pub transname: Option<&'static str>,
     pub message: &'static [&'static str],
-}
-
-impl crate::store::Load for BBSMsgList {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        BBSMsgList {
-            dateindex: crate::store::Load::load(r),
-            title: crate::store::Load::load(r),
-            transname: crate::store::Load::load(r),
-            message: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl BBSMsgList {
@@ -132,20 +94,16 @@ impl BBSMsgList {
 }
 
 /// `ccBBSThreadList` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct BBSThreadList {
     pub title: Option<&'static str>,
     pub msg_list: Option<&'static [BBSMsgList]>,
 }
 
-impl crate::store::Load for BBSThreadList {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        BBSThreadList { title: crate::store::Load::load(r), msg_list: crate::store::Load::load(r) }
-    }
-}
-
 /// `ccBattleAbility` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct BattleAbility {
     pub p_atk: i16,
     pub p_def: i16,
@@ -155,21 +113,6 @@ pub struct BattleAbility {
     pub m_def: i16,
     pub m_hit: i16,
     pub m_eva: i16,
-}
-
-impl crate::store::Load for BattleAbility {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        BattleAbility {
-            p_atk: crate::store::Load::load(r),
-            p_def: crate::store::Load::load(r),
-            p_hit: crate::store::Load::load(r),
-            p_eva: crate::store::Load::load(r),
-            m_atk: crate::store::Load::load(r),
-            m_def: crate::store::Load::load(r),
-            m_hit: crate::store::Load::load(r),
-            m_eva: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl BattleAbility {
@@ -191,25 +134,15 @@ impl BattleAbility {
 }
 
 /// `ccBattleEffect` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct BattleEffect {
     pub drain_hp: i16,
     pub drain_sp: i16,
     pub critical: i16,
     pub dying: i16,
     pub invincible: i16,
-}
-
-impl crate::store::Load for BattleEffect {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        BattleEffect {
-            drain_hp: crate::store::Load::load(r),
-            drain_sp: crate::store::Load::load(r),
-            critical: crate::store::Load::load(r),
-            dying: crate::store::Load::load(r),
-            invincible: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl BattleEffect {
@@ -228,21 +161,13 @@ impl BattleEffect {
 }
 
 /// `BOOKITEM` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct Bookitem {
     pub cnt: i32,
     pub category: i32,
     pub item: i32,
-}
-
-impl crate::store::Load for Bookitem {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Bookitem {
-            cnt: crate::store::Load::load(r),
-            category: crate::store::Load::load(r),
-            item: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl Bookitem {
@@ -259,16 +184,12 @@ impl Bookitem {
 }
 
 /// `BOOKITEMDATA` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct Bookitemdata {
     pub category: i32,
     pub item: i32,
-}
-
-impl crate::store::Load for Bookitemdata {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Bookitemdata { category: crate::store::Load::load(r), item: crate::store::Load::load(r) }
-    }
 }
 
 impl Bookitemdata {
@@ -284,7 +205,7 @@ impl Bookitemdata {
 }
 
 /// `ccBossParamData` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct BossParamData {
     pub base: CharBaseParam,
     pub max_hp: i16,
@@ -296,23 +217,6 @@ pub struct BossParamData {
     pub m_def_pp: i16,
     pub item: [i32; 3],
     pub exdefense: i16,
-}
-
-impl crate::store::Load for BossParamData {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        BossParamData {
-            base: crate::store::Load::load(r),
-            max_hp: crate::store::Load::load(r),
-            max_sp: crate::store::Load::load(r),
-            elm: crate::store::Load::load(r),
-            beff: crate::store::Load::load(r),
-            max_pp: crate::store::Load::load(r),
-            p_def_pp: crate::store::Load::load(r),
-            m_def_pp: crate::store::Load::load(r),
-            item: crate::store::Load::load(r),
-            exdefense: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl BossParamData {
@@ -339,7 +243,9 @@ impl BossParamData {
 }
 
 /// `CCSND_STR_BGM` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct CcsndStrBgm {
     pub bgm1: i16,
     pub bgm2: i16,
@@ -347,19 +253,6 @@ pub struct CcsndStrBgm {
     pub vol1: i16,
     pub vol2: i16,
     pub param: i16,
-}
-
-impl crate::store::Load for CcsndStrBgm {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        CcsndStrBgm {
-            bgm1: crate::store::Load::load(r),
-            bgm2: crate::store::Load::load(r),
-            fade_time: crate::store::Load::load(r),
-            vol1: crate::store::Load::load(r),
-            vol2: crate::store::Load::load(r),
-            param: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl CcsndStrBgm {
@@ -379,7 +272,7 @@ impl CcsndStrBgm {
 }
 
 /// `ccCharBaseParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct CharBaseParam {
     pub name: Option<&'static str>,
     pub ccsname: Option<&'static str>,
@@ -391,23 +284,6 @@ pub struct CharBaseParam {
     pub height: f32,
     pub width: f32,
     pub msg: u32,
-}
-
-impl crate::store::Load for CharBaseParam {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        CharBaseParam {
-            name: crate::store::Load::load(r),
-            ccsname: crate::store::Load::load(r),
-            kind: crate::store::Load::load(r),
-            id: crate::store::Load::load(r),
-            level: crate::store::Load::load(r),
-            exp: crate::store::Load::load(r),
-            gold: crate::store::Load::load(r),
-            height: crate::store::Load::load(r),
-            width: crate::store::Load::load(r),
-            msg: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl CharBaseParam {
@@ -429,21 +305,13 @@ impl CharBaseParam {
 }
 
 /// `ccCharParamElement` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct CharParamElement {
     pub battle_ability: BattleAbility,
     pub attribute: Attribute,
     pub tolerance: Tolerance,
-}
-
-impl crate::store::Load for CharParamElement {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        CharParamElement {
-            battle_ability: crate::store::Load::load(r),
-            attribute: crate::store::Load::load(r),
-            tolerance: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl CharParamElement {
@@ -460,7 +328,9 @@ impl CharParamElement {
 }
 
 /// `ccEffPartParam0580` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct EffPartParam0580 {
     pub spd: [f32; 4],
     pub acl: [f32; 4],
@@ -477,28 +347,6 @@ pub struct EffPartParam0580 {
     pub birth_num: i32,
     pub birth_num2: i32,
     pub color: u32,
-}
-
-impl crate::store::Load for EffPartParam0580 {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EffPartParam0580 {
-            spd: crate::store::Load::load(r),
-            acl: crate::store::Load::load(r),
-            xscale: crate::store::Load::load(r),
-            yscale: crate::store::Load::load(r),
-            xscale_spd: crate::store::Load::load(r),
-            yscale_spd: crate::store::Load::load(r),
-            tr: crate::store::Load::load(r),
-            tr_spd: crate::store::Load::load(r),
-            offset_pos_a: crate::store::Load::load(r),
-            offset_pos_r: crate::store::Load::load(r),
-            offset_pos_z: crate::store::Load::load(r),
-            offset_pos_z2: crate::store::Load::load(r),
-            birth_num: crate::store::Load::load(r),
-            birth_num2: crate::store::Load::load(r),
-            color: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl EffPartParam0580 {
@@ -533,7 +381,9 @@ impl EffPartParam0580 {
 }
 
 /// `ccEffThunderData` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct EffThunderData {
     pub default_angle: f32,
     pub rand_angle: f32,
@@ -543,21 +393,6 @@ pub struct EffThunderData {
     pub eff_sw: u8,
     pub rnd_point: [f32; 4],
     pub off_set: [f32; 4],
-}
-
-impl crate::store::Load for EffThunderData {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EffThunderData {
-            default_angle: crate::store::Load::load(r),
-            rand_angle: crate::store::Load::load(r),
-            default_scale: crate::store::Load::load(r),
-            rand_scale: crate::store::Load::load(r),
-            mode: crate::store::Load::load(r),
-            eff_sw: crate::store::Load::load(r),
-            rnd_point: crate::store::Load::load(r),
-            off_set: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl EffThunderData {
@@ -585,16 +420,12 @@ impl EffThunderData {
 }
 
 /// `ccEffTimeTbl` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct EffTimeTbl {
     pub time: i8,
     pub param: i8,
-}
-
-impl crate::store::Load for EffTimeTbl {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EffTimeTbl { time: crate::store::Load::load(r), param: crate::store::Load::load(r) }
-    }
 }
 
 impl EffTimeTbl {
@@ -610,25 +441,13 @@ impl EffTimeTbl {
 }
 
 /// `ccEnemyBrInfo` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct EnemyBrInfo {
     pub axis: i32,
     pub eff_type: i32,
     pub obj_name: Option<&'static str>,
     pub eff_name: Option<&'static str>,
     pub clt_name: Option<&'static str>,
-}
-
-impl crate::store::Load for EnemyBrInfo {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EnemyBrInfo {
-            axis: crate::store::Load::load(r),
-            eff_type: crate::store::Load::load(r),
-            obj_name: crate::store::Load::load(r),
-            eff_name: crate::store::Load::load(r),
-            clt_name: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl EnemyBrInfo {
@@ -644,7 +463,9 @@ impl EnemyBrInfo {
 }
 
 /// `ccEnemyBrParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct EnemyBrParam {
     pub life: u16,
     pub start: u16,
@@ -653,20 +474,6 @@ pub struct EnemyBrParam {
     pub param0: [f32; 4],
     pub param1: [f32; 4],
     pub param2: [f32; 4],
-}
-
-impl crate::store::Load for EnemyBrParam {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EnemyBrParam {
-            life: crate::store::Load::load(r),
-            start: crate::store::Load::load(r),
-            end: crate::store::Load::load(r),
-            inter: crate::store::Load::load(r),
-            param0: crate::store::Load::load(r),
-            param1: crate::store::Load::load(r),
-            param2: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl EnemyBrParam {
@@ -696,7 +503,9 @@ impl EnemyBrParam {
 }
 
 /// `ccEnemyDustInfo` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct EnemyDustInfo {
     pub anm_num: u8,
     pub div: u8,
@@ -707,22 +516,6 @@ pub struct EnemyDustInfo {
     pub scale: f32,
     pub radius: f32,
     pub opos: [f32; 4],
-}
-
-impl crate::store::Load for EnemyDustInfo {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EnemyDustInfo {
-            anm_num: crate::store::Load::load(r),
-            div: crate::store::Load::load(r),
-            life: crate::store::Load::load(r),
-            blank: crate::store::Load::load(r),
-            frame0: crate::store::Load::load(r),
-            frame1: crate::store::Load::load(r),
-            scale: crate::store::Load::load(r),
-            radius: crate::store::Load::load(r),
-            opos: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl EnemyDustInfo {
@@ -748,19 +541,13 @@ impl EnemyDustInfo {
 }
 
 /// `ccEnemyList` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct EnemyList {
     pub list: Option<&'static [i32]>,
 }
 
-impl crate::store::Load for EnemyList {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EnemyList { list: crate::store::Load::load(r) }
-    }
-}
-
 /// `ccEnemyParamData` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct EnemyParamData {
     pub base: CharBaseParam,
     pub max_hp: i16,
@@ -772,23 +559,6 @@ pub struct EnemyParamData {
     pub m_def_pp: i16,
     pub item: [i32; 3],
     pub exdefense: i16,
-}
-
-impl crate::store::Load for EnemyParamData {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EnemyParamData {
-            base: crate::store::Load::load(r),
-            max_hp: crate::store::Load::load(r),
-            max_sp: crate::store::Load::load(r),
-            elm: crate::store::Load::load(r),
-            beff: crate::store::Load::load(r),
-            max_pp: crate::store::Load::load(r),
-            p_def_pp: crate::store::Load::load(r),
-            m_def_pp: crate::store::Load::load(r),
-            item: crate::store::Load::load(r),
-            exdefense: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl EnemyParamData {
@@ -815,16 +585,12 @@ impl EnemyParamData {
 }
 
 /// `ccEnemyRace` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct EnemyRace {
     pub race_num: i32,
     pub se_category: i32,
-}
-
-impl crate::store::Load for EnemyRace {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EnemyRace { race_num: crate::store::Load::load(r), se_category: crate::store::Load::load(r) }
-    }
 }
 
 impl EnemyRace {
@@ -840,7 +606,7 @@ impl EnemyRace {
 }
 
 /// `ccEnemySkillParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct EnemySkillParam {
     pub atc0: SkillParam,
     pub atc1: SkillParam,
@@ -848,19 +614,6 @@ pub struct EnemySkillParam {
     pub mag1: i32,
     pub ski0: SkillParam,
     pub ski1: SkillParam,
-}
-
-impl crate::store::Load for EnemySkillParam {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EnemySkillParam {
-            atc0: crate::store::Load::load(r),
-            atc1: crate::store::Load::load(r),
-            mag0: crate::store::Load::load(r),
-            mag1: crate::store::Load::load(r),
-            ski0: crate::store::Load::load(r),
-            ski1: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl EnemySkillParam {
@@ -880,23 +633,12 @@ impl EnemySkillParam {
 }
 
 /// `ccEnemyTable` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct EnemyTable {
     pub param: EnemyParamData,
     pub entry: Entry,
     pub think: EnemyThinkParam,
     pub skill: EnemySkillParam,
-}
-
-impl crate::store::Load for EnemyTable {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EnemyTable {
-            param: crate::store::Load::load(r),
-            entry: crate::store::Load::load(r),
-            think: crate::store::Load::load(r),
-            skill: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl EnemyTable {
@@ -914,7 +656,9 @@ impl EnemyTable {
 }
 
 /// `ccEnemyThinkParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct EnemyThinkParam {
     pub area: f32,
     pub territory: f32,
@@ -926,23 +670,6 @@ pub struct EnemyThinkParam {
     pub max_spd: f32,
     pub anm_spd: f32,
     pub target_type: i32,
-}
-
-impl crate::store::Load for EnemyThinkParam {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EnemyThinkParam {
-            area: crate::store::Load::load(r),
-            territory: crate::store::Load::load(r),
-            view_range: crate::store::Load::load(r),
-            atk_range_a: crate::store::Load::load(r),
-            atk_range_b: crate::store::Load::load(r),
-            atk_range_c: crate::store::Load::load(r),
-            attack_delay: crate::store::Load::load(r),
-            max_spd: crate::store::Load::load(r),
-            anm_spd: crate::store::Load::load(r),
-            target_type: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl EnemyThinkParam {
@@ -966,7 +693,7 @@ impl EnemyThinkParam {
 }
 
 /// `ccEnemyWpInfo` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct EnemyWpInfo {
     pub dmy_name: Option<&'static str>,
     pub obj_name: Option<&'static str>,
@@ -977,22 +704,6 @@ pub struct EnemyWpInfo {
     pub life: u16,
     pub edge_num: u16,
     pub pos: [[f32; 4]; 4],
-}
-
-impl crate::store::Load for EnemyWpInfo {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EnemyWpInfo {
-            dmy_name: crate::store::Load::load(r),
-            obj_name: crate::store::Load::load(r),
-            kind: crate::store::Load::load(r),
-            scale: crate::store::Load::load(r),
-            inp_alpha: crate::store::Load::load(r),
-            inp_num: crate::store::Load::load(r),
-            life: crate::store::Load::load(r),
-            edge_num: crate::store::Load::load(r),
-            pos: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl EnemyWpInfo {
@@ -1019,7 +730,7 @@ impl EnemyWpInfo {
 }
 
 /// `ccEntry` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct Entry {
     pub exist: i32,
     pub func: Option<crate::tables::types::EntryFunc>,
@@ -1027,19 +738,6 @@ pub struct Entry {
     pub anm: Option<&'static [&'static str]>,
     pub clut: &'static str,
     pub file_list: FileList,
-}
-
-impl crate::store::Load for Entry {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Entry {
-            exist: crate::store::Load::load(r),
-            func: crate::store::Load::load(r),
-            esize: crate::store::Load::load(r),
-            anm: crate::store::Load::load(r),
-            clut: crate::store::Load::load(r),
-            file_list: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl Entry {
@@ -1062,7 +760,9 @@ impl Entry {
 }
 
 /// `ccEquipment` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct Equipment {
     pub head: i16,
     pub body: i16,
@@ -1070,19 +770,6 @@ pub struct Equipment {
     pub leg: i16,
     pub weapon: i16,
     pub shield: i16,
-}
-
-impl crate::store::Load for Equipment {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Equipment {
-            head: crate::store::Load::load(r),
-            body: crate::store::Load::load(r),
-            arm: crate::store::Load::load(r),
-            leg: crate::store::Load::load(r),
-            weapon: crate::store::Load::load(r),
-            shield: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl Equipment {
@@ -1102,7 +789,7 @@ impl Equipment {
 }
 
 /// `ccEquipmentParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct EquipmentParam {
     pub name: Option<&'static str>,
     pub ccsname: Option<&'static str>,
@@ -1114,23 +801,6 @@ pub struct EquipmentParam {
     pub skill_id: [i16; 3],
     pub price: i32,
     pub str: Option<&'static [&'static str]>,
-}
-
-impl crate::store::Load for EquipmentParam {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EquipmentParam {
-            name: crate::store::Load::load(r),
-            ccsname: crate::store::Load::load(r),
-            aura_sw: crate::store::Load::load(r),
-            elm: crate::store::Load::load(r),
-            beff: crate::store::Load::load(r),
-            code: crate::store::Load::load(r),
-            level: crate::store::Load::load(r),
-            skill_id: crate::store::Load::load(r),
-            price: crate::store::Load::load(r),
-            str: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl EquipmentParam {
@@ -1154,21 +824,11 @@ impl EquipmentParam {
 }
 
 /// `ccEvMsgData` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct EvMsgData {
     pub emode: i32,
     pub name: Option<&'static str>,
     pub str: Option<&'static [&'static str]>,
-}
-
-impl crate::store::Load for EvMsgData {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EvMsgData {
-            emode: crate::store::Load::load(r),
-            name: crate::store::Load::load(r),
-            str: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl EvMsgData {
@@ -1183,7 +843,9 @@ impl EvMsgData {
 }
 
 /// `FIELDMAPICON` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct Fieldmapicon {
     pub x: i32,
     pub y: i32,
@@ -1191,19 +853,6 @@ pub struct Fieldmapicon {
     pub h: i32,
     pub ofsx: i32,
     pub ofsy: i32,
-}
-
-impl crate::store::Load for Fieldmapicon {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Fieldmapicon {
-            x: crate::store::Load::load(r),
-            y: crate::store::Load::load(r),
-            w: crate::store::Load::load(r),
-            h: crate::store::Load::load(r),
-            ofsx: crate::store::Load::load(r),
-            ofsy: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl Fieldmapicon {
@@ -1223,16 +872,10 @@ impl Fieldmapicon {
 }
 
 /// `ccFileList` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct FileList {
     pub category: i32,
     pub name: Option<&'static str>,
-}
-
-impl crate::store::Load for FileList {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        FileList { category: crate::store::Load::load(r), name: crate::store::Load::load(r) }
-    }
 }
 
 impl FileList {
@@ -1247,23 +890,12 @@ impl FileList {
 }
 
 /// `FILEDATA` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct Filedata {
     pub func: &'static str,
     pub ofs: i32,
     pub size: i32,
     pub flag: i32,
-}
-
-impl crate::store::Load for Filedata {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Filedata {
-            func: crate::store::Load::load(r),
-            ofs: crate::store::Load::load(r),
-            size: crate::store::Load::load(r),
-            flag: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl Filedata {
@@ -1286,7 +918,9 @@ impl Filedata {
 }
 
 /// `FOOD_PARAM` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct FoodParam {
     pub size: i16,
     pub smell: i16,
@@ -1294,19 +928,6 @@ pub struct FoodParam {
     pub cruel: i16,
     pub iq: i16,
     pub pure: i16,
-}
-
-impl crate::store::Load for FoodParam {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        FoodParam {
-            size: crate::store::Load::load(r),
-            smell: crate::store::Load::load(r),
-            crooked: crate::store::Load::load(r),
-            cruel: crate::store::Load::load(r),
-            iq: crate::store::Load::load(r),
-            pure: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl FoodParam {
@@ -1326,16 +947,12 @@ impl FoodParam {
 }
 
 /// `ccGateHackOut` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct GateHackOut {
     pub area_num: i16,
     pub tbl_num: i16,
-}
-
-impl crate::store::Load for GateHackOut {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        GateHackOut { area_num: crate::store::Load::load(r), tbl_num: crate::store::Load::load(r) }
-    }
 }
 
 impl GateHackOut {
@@ -1351,15 +968,9 @@ impl GateHackOut {
 }
 
 /// `ccGimmickParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct GimmickParam {
     pub base: CharBaseParam,
-}
-
-impl crate::store::Load for GimmickParam {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        GimmickParam { base: crate::store::Load::load(r) }
-    }
 }
 
 impl GimmickParam {
@@ -1374,16 +985,10 @@ impl GimmickParam {
 }
 
 /// `ccGimmickTable` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct GimmickTable {
     pub param: GimmickParam,
     pub entry: Entry,
-}
-
-impl crate::store::Load for GimmickTable {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        GimmickTable { param: crate::store::Load::load(r), entry: crate::store::Load::load(r) }
-    }
 }
 
 impl GimmickTable {
@@ -1399,7 +1004,7 @@ impl GimmickTable {
 }
 
 /// `HtmlData` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct HtmlData {
     pub no: i32,
     pub flg: i32,
@@ -1407,19 +1012,6 @@ pub struct HtmlData {
     pub ccs_name: Option<&'static str>,
     pub chunk: Option<&'static str>,
     pub hight: i32,
-}
-
-impl crate::store::Load for HtmlData {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        HtmlData {
-            no: crate::store::Load::load(r),
-            flg: crate::store::Load::load(r),
-            title: crate::store::Load::load(r),
-            ccs_name: crate::store::Load::load(r),
-            chunk: crate::store::Load::load(r),
-            hight: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl HtmlData {
@@ -1436,7 +1028,9 @@ impl HtmlData {
 }
 
 /// `ICONPOS` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct Iconpos {
     pub x: i32,
     pub y: i32,
@@ -1447,22 +1041,6 @@ pub struct Iconpos {
     pub tmpx2: i32,
     pub tmpy2: i32,
     pub alpha: i32,
-}
-
-impl crate::store::Load for Iconpos {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Iconpos {
-            x: crate::store::Load::load(r),
-            y: crate::store::Load::load(r),
-            u: crate::store::Load::load(r),
-            v: crate::store::Load::load(r),
-            tmpx: crate::store::Load::load(r),
-            tmpy: crate::store::Load::load(r),
-            tmpx2: crate::store::Load::load(r),
-            tmpy2: crate::store::Load::load(r),
-            alpha: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl Iconpos {
@@ -1485,21 +1063,13 @@ impl Iconpos {
 }
 
 /// `ccItemList` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct ItemList {
     pub id: i16,
     pub category: i8,
     pub num: i8,
-}
-
-impl crate::store::Load for ItemList {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        ItemList {
-            id: crate::store::Load::load(r),
-            category: crate::store::Load::load(r),
-            num: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl ItemList {
@@ -1516,25 +1086,13 @@ impl ItemList {
 }
 
 /// `ccItemParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct ItemParam {
     pub name: Option<&'static str>,
     pub code: i32,
     pub skill_id: i32,
     pub price: i32,
     pub str: Option<&'static [&'static str]>,
-}
-
-impl crate::store::Load for ItemParam {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        ItemParam {
-            name: crate::store::Load::load(r),
-            code: crate::store::Load::load(r),
-            skill_id: crate::store::Load::load(r),
-            price: crate::store::Load::load(r),
-            str: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl ItemParam {
@@ -1551,25 +1109,15 @@ impl ItemParam {
 }
 
 /// `ccLandmark` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct Landmark {
     pub pos: [f32; 4],
     pub name: i32,
     pub link: [i8; 8],
     pub near: [i8; 4],
     pub line: [i8; 4],
-}
-
-impl crate::store::Load for Landmark {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Landmark {
-            pos: crate::store::Load::load(r),
-            name: crate::store::Load::load(r),
-            link: crate::store::Load::load(r),
-            near: crate::store::Load::load(r),
-            line: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl Landmark {
@@ -1600,25 +1148,15 @@ impl Landmark {
 }
 
 /// `ccLevelUpTbl` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct LevelUpTbl {
     pub max_hp: i16,
     pub max_sp: i16,
     pub battle_ability: BattleAbility,
     pub attribute: Attribute,
     pub tolerance: Tolerance,
-}
-
-impl crate::store::Load for LevelUpTbl {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        LevelUpTbl {
-            max_hp: crate::store::Load::load(r),
-            max_sp: crate::store::Load::load(r),
-            battle_ability: crate::store::Load::load(r),
-            attribute: crate::store::Load::load(r),
-            tolerance: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl LevelUpTbl {
@@ -1637,7 +1175,7 @@ impl LevelUpTbl {
 }
 
 /// `ccMailData` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct MailData {
     pub no: i32,
     pub re_flg: i32,
@@ -1646,20 +1184,6 @@ pub struct MailData {
     pub from: Option<&'static str>,
     pub from_no: i32,
     pub sentence: &'static [&'static str],
-}
-
-impl crate::store::Load for MailData {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        MailData {
-            no: crate::store::Load::load(r),
-            re_flg: crate::store::Load::load(r),
-            mail_flg: crate::store::Load::load(r),
-            title: crate::store::Load::load(r),
-            from: crate::store::Load::load(r),
-            from_no: crate::store::Load::load(r),
-            sentence: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl MailData {
@@ -1677,15 +1201,9 @@ impl MailData {
 }
 
 /// `ccNpcParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct NpcParam {
     pub base: CharBaseParam,
-}
-
-impl crate::store::Load for NpcParam {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        NpcParam { base: crate::store::Load::load(r) }
-    }
 }
 
 impl NpcParam {
@@ -1700,16 +1218,10 @@ impl NpcParam {
 }
 
 /// `ccNpcTable` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct NpcTable {
     pub param: NpcParam,
     pub entry: Entry,
-}
-
-impl crate::store::Load for NpcTable {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        NpcTable { param: crate::store::Load::load(r), entry: crate::store::Load::load(r) }
-    }
 }
 
 impl NpcTable {
@@ -1725,7 +1237,9 @@ impl NpcTable {
 }
 
 /// `ccObjPartParam0580` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct ObjPartParam0580 {
     pub xyspd: f32,
     pub xyacl: f32,
@@ -1738,24 +1252,6 @@ pub struct ObjPartParam0580 {
     pub zrot: f32,
     pub zrot2: f32,
     pub create: PartCreateParam,
-}
-
-impl crate::store::Load for ObjPartParam0580 {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        ObjPartParam0580 {
-            xyspd: crate::store::Load::load(r),
-            xyacl: crate::store::Load::load(r),
-            zspd: crate::store::Load::load(r),
-            zspd2: crate::store::Load::load(r),
-            zacl: crate::store::Load::load(r),
-            offset_pos_r: crate::store::Load::load(r),
-            yrot: crate::store::Load::load(r),
-            yrot2: crate::store::Load::load(r),
-            zrot: crate::store::Load::load(r),
-            zrot2: crate::store::Load::load(r),
-            create: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl ObjPartParam0580 {
@@ -1780,34 +1276,20 @@ impl ObjPartParam0580 {
 }
 
 /// `P_CCS` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct PCcs {
     pub ccs: Option<&'static str>,
     pub anm: Option<&'static str>,
 }
 
-impl crate::store::Load for PCcs {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        PCcs { ccs: crate::store::Load::load(r), anm: crate::store::Load::load(r) }
-    }
-}
-
 /// `ccPartCreateParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct PartCreateParam {
     pub birth_num1: i32,
     pub birth_num2: i32,
     pub time_end: i32,
-}
-
-impl crate::store::Load for PartCreateParam {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        PartCreateParam {
-            birth_num1: crate::store::Load::load(r),
-            birth_num2: crate::store::Load::load(r),
-            time_end: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl PartCreateParam {
@@ -1824,21 +1306,13 @@ impl PartCreateParam {
 }
 
 /// `ccParticleEffectParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct ParticleEffectParam {
     pub sync: [i16; 4],
     pub gene_num: [i16; 4],
     pub offset: [f32; 4],
-}
-
-impl crate::store::Load for ParticleEffectParam {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        ParticleEffectParam {
-            sync: crate::store::Load::load(r),
-            gene_num: crate::store::Load::load(r),
-            offset: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl ParticleEffectParam {
@@ -1864,7 +1338,9 @@ impl ParticleEffectParam {
 }
 
 /// `ccParticleForceFieldParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct ParticleForceFieldParam {
     pub calc_type: u8,
     pub field_type: u8,
@@ -1872,19 +1348,6 @@ pub struct ParticleForceFieldParam {
     pub rotate: u16,
     pub radius: f32,
     pub force: [f32; 4],
-}
-
-impl crate::store::Load for ParticleForceFieldParam {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        ParticleForceFieldParam {
-            calc_type: crate::store::Load::load(r),
-            field_type: crate::store::Load::load(r),
-            force_type: crate::store::Load::load(r),
-            rotate: crate::store::Load::load(r),
-            radius: crate::store::Load::load(r),
-            force: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl ParticleForceFieldParam {
@@ -1912,7 +1375,9 @@ impl ParticleForceFieldParam {
 }
 
 /// `ccParticleGeneratorParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct ParticleGeneratorParam {
     pub g_type: u16,
     pub r_type: u16,
@@ -1937,36 +1402,6 @@ pub struct ParticleGeneratorParam {
     pub p_fade_in: i16,
     pub p_fade_out: i16,
     pub ff_num: [i16; 4],
-}
-
-impl crate::store::Load for ParticleGeneratorParam {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        ParticleGeneratorParam {
-            g_type: crate::store::Load::load(r),
-            r_type: crate::store::Load::load(r),
-            d_type: crate::store::Load::load(r),
-            g_sync: crate::store::Load::load(r),
-            p_sync: crate::store::Load::load(r),
-            p_rot_rnd: crate::store::Load::load(r),
-            p_pat_rnd: crate::store::Load::load(r),
-            g_life: crate::store::Load::load(r),
-            g_radius: crate::store::Load::load(r),
-            p_life: crate::store::Load::load(r),
-            p_tex: crate::store::Load::load(r),
-            p_dirc: crate::store::Load::load(r),
-            p_range: crate::store::Load::load(r),
-            p_iv: crate::store::Load::load(r),
-            p_gen_rate: crate::store::Load::load(r),
-            g_radius_rr: crate::store::Load::load(r),
-            p_life_rr: crate::store::Load::load(r),
-            p_ivrr: crate::store::Load::load(r),
-            p_dirc_rr: crate::store::Load::load(r),
-            p_range_rr: crate::store::Load::load(r),
-            p_fade_in: crate::store::Load::load(r),
-            p_fade_out: crate::store::Load::load(r),
-            ff_num: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl ParticleGeneratorParam {
@@ -2041,21 +1476,13 @@ impl ParticleGeneratorParam {
 }
 
 /// `ccParticleParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct ParticleParam {
     pub style: u16,
     pub anm: u16,
     pub pat: u16,
-}
-
-impl crate::store::Load for ParticleParam {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        ParticleParam {
-            style: crate::store::Load::load(r),
-            anm: crate::store::Load::load(r),
-            pat: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl ParticleParam {
@@ -2087,23 +1514,12 @@ impl ParticleParam {
 }
 
 /// `ccReMailData` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct ReMailData {
     pub mail_flg: i32,
     pub title: Option<&'static str>,
     pub from: Option<&'static str>,
     pub sentence: &'static [&'static str],
-}
-
-impl crate::store::Load for ReMailData {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        ReMailData {
-            mail_flg: crate::store::Load::load(r),
-            title: crate::store::Load::load(r),
-            from: crate::store::Load::load(r),
-            sentence: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl ReMailData {
@@ -2118,17 +1534,11 @@ impl ReMailData {
 }
 
 /// `ccSRData` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct SRData {
     pub x: i32,
     pub y: i32,
     pub str: Option<&'static str>,
-}
-
-impl crate::store::Load for SRData {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        SRData { x: crate::store::Load::load(r), y: crate::store::Load::load(r), str: crate::store::Load::load(r) }
-    }
 }
 
 impl SRData {
@@ -2144,20 +1554,14 @@ impl SRData {
 }
 
 /// `ccSRDataGrp` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct SRDataGrp {
     pub data: Option<&'static [SRData]>,
     pub bg_name: Option<&'static str>,
 }
 
-impl crate::store::Load for SRDataGrp {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        SRDataGrp { data: crate::store::Load::load(r), bg_name: crate::store::Load::load(r) }
-    }
-}
-
 /// `ccSkillParam` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct SkillParam {
     pub name: Option<&'static str>,
     pub filename: Option<&'static str>,
@@ -2173,27 +1577,6 @@ pub struct SkillParam {
     pub level: i16,
     pub dmg_rate: i16,
     pub str: Option<&'static [&'static str]>,
-}
-
-impl crate::store::Load for SkillParam {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        SkillParam {
-            name: crate::store::Load::load(r),
-            filename: crate::store::Load::load(r),
-            atk: crate::store::Load::load(r),
-            hit: crate::store::Load::load(r),
-            attribute: crate::store::Load::load(r),
-            condition: crate::store::Load::load(r),
-            trigger_range: crate::store::Load::load(r),
-            target_range: crate::store::Load::load(r),
-            target_type: crate::store::Load::load(r),
-            cost: crate::store::Load::load(r),
-            kind: crate::store::Load::load(r),
-            level: crate::store::Load::load(r),
-            dmg_rate: crate::store::Load::load(r),
-            str: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl SkillParam {
@@ -2218,19 +1601,13 @@ impl SkillParam {
 }
 
 /// `ccSndStrTbl` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct SndStrTbl {
     pub strbgm: Option<&'static [CcsndStrBgm]>,
 }
 
-impl crate::store::Load for SndStrTbl {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        SndStrTbl { strbgm: crate::store::Load::load(r) }
-    }
-}
-
 /// `ccSpcParamData` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct SpcParamData {
     pub base: CharBaseParam,
     pub max_hp: i16,
@@ -2240,21 +1617,6 @@ pub struct SpcParamData {
     pub velocity: f32,
     pub job: i16,
     pub friendship: i16,
-}
-
-impl crate::store::Load for SpcParamData {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        SpcParamData {
-            base: crate::store::Load::load(r),
-            max_hp: crate::store::Load::load(r),
-            max_sp: crate::store::Load::load(r),
-            elm: crate::store::Load::load(r),
-            equipment: crate::store::Load::load(r),
-            velocity: crate::store::Load::load(r),
-            job: crate::store::Load::load(r),
-            friendship: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl SpcParamData {
@@ -2276,21 +1638,11 @@ impl SpcParamData {
 }
 
 /// `StrData` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct StrData {
     pub name: Option<&'static str>,
     pub comment: Option<&'static [&'static str]>,
     pub str_num: i32,
-}
-
-impl crate::store::Load for StrData {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        StrData {
-            name: crate::store::Load::load(r),
-            comment: crate::store::Load::load(r),
-            str_num: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl StrData {
@@ -2305,7 +1657,7 @@ impl StrData {
 }
 
 /// `STREAMDATA` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct Streamdata {
     pub name: Option<&'static str>,
     pub ofs: i32,
@@ -2313,19 +1665,6 @@ pub struct Streamdata {
     pub kind: i16,
     pub flag: i16,
     pub gzip: u32,
-}
-
-impl crate::store::Load for Streamdata {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Streamdata {
-            name: crate::store::Load::load(r),
-            ofs: crate::store::Load::load(r),
-            size: crate::store::Load::load(r),
-            kind: crate::store::Load::load(r),
-            flag: crate::store::Load::load(r),
-            gzip: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl Streamdata {
@@ -2344,16 +1683,12 @@ impl Streamdata {
 }
 
 /// `ccTolerance` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct Tolerance {
     pub spirit: i16,
     pub body: i16,
-}
-
-impl crate::store::Load for Tolerance {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Tolerance { spirit: crate::store::Load::load(r), body: crate::store::Load::load(r) }
-    }
 }
 
 impl Tolerance {
@@ -2369,16 +1704,12 @@ impl Tolerance {
 }
 
 /// `ccTradeList` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct TradeList {
     pub lst: ItemList,
     pub sw: i32,
-}
-
-impl crate::store::Load for TradeList {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        TradeList { lst: crate::store::Load::load(r), sw: crate::store::Load::load(r) }
-    }
 }
 
 impl TradeList {
@@ -2394,16 +1725,12 @@ impl TradeList {
 }
 
 /// `VOICE_DATA` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct VoiceData {
     pub ofs: i32,
     pub siz: i32,
-}
-
-impl crate::store::Load for VoiceData {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        VoiceData { ofs: crate::store::Load::load(r), siz: crate::store::Load::load(r) }
-    }
 }
 
 impl VoiceData {
@@ -2419,25 +1746,13 @@ impl VoiceData {
 }
 
 /// `WallData` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct WallData {
     pub title: Option<&'static str>,
     pub no: i32,
     pub name: Option<&'static str>,
     pub anm_name: Option<&'static str>,
     pub comment: Option<&'static [&'static str]>,
-}
-
-impl crate::store::Load for WallData {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        WallData {
-            title: crate::store::Load::load(r),
-            no: crate::store::Load::load(r),
-            name: crate::store::Load::load(r),
-            anm_name: crate::store::Load::load(r),
-            comment: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl WallData {
@@ -2452,7 +1767,7 @@ impl WallData {
 }
 
 /// `WaveData` (Infection's DWARF).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct WaveData {
     pub title: Option<&'static str>,
     pub category: i32,
@@ -2460,19 +1775,6 @@ pub struct WaveData {
     pub bg_num: i32,
     pub comment: Option<&'static [&'static str]>,
     pub no: i32,
-}
-
-impl crate::store::Load for WaveData {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        WaveData {
-            title: crate::store::Load::load(r),
-            category: crate::store::Load::load(r),
-            field_type: crate::store::Load::load(r),
-            bg_num: crate::store::Load::load(r),
-            comment: crate::store::Load::load(r),
-            no: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl WaveData {
@@ -2490,7 +1792,19 @@ impl WaveData {
 }
 
 /// Which function a `EntryFunc` pointer names, by the function's name.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    crate::store::Load,
+    crate::store::Store,
+)]
+#[store(name)]
 pub enum EntryFunc {
     /// `ccEntryChibiGuso__FP7ccEntry`
     ChibiGuso,
@@ -2516,24 +1830,4 @@ pub enum EntryFunc {
     RtownMerchant,
     /// `ccEntryRtownPC__FP7ccEntry`
     RtownPC,
-}
-
-impl crate::store::Load for EntryFunc {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        match <&str as crate::store::Load>::load(r) {
-            "ChibiGuso" => EntryFunc::ChibiGuso,
-            "Dog" => EntryFunc::Dog,
-            "GimBox" => EntryFunc::GimBox,
-            "GimCircle" => EntryFunc::GimCircle,
-            "GimEtc" => EntryFunc::GimEtc,
-            "GimFood" => EntryFunc::GimFood,
-            "GimGate" => EntryFunc::GimGate,
-            "GimIdol" => EntryFunc::GimIdol,
-            "GimPgFlag" => EntryFunc::GimPgFlag,
-            "GimSymbol" => EntryFunc::GimSymbol,
-            "RtownMerchant" => EntryFunc::RtownMerchant,
-            "RtownPC" => EntryFunc::RtownPC,
-            other => panic!("no EntryFunc named {other}"),
-        }
-    }
 }

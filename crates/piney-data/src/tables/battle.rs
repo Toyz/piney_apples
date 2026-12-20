@@ -11,20 +11,16 @@ pub use super::types::{
 use crate::volume::Volume;
 
 /// A list's address, and the words from its end to the next list's start (the linker's 16-byte alignment).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct EnemyListEnd {
     pub va: u32,
     pub fill: &'static [i32],
 }
 
-impl crate::store::Load for EnemyListEnd {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EnemyListEnd { va: crate::store::Load::load(r), fill: crate::store::Load::load(r) }
-    }
-}
-
 /// What an equipment row's numbers read as where there is no row (id -1, the bytes before a table).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, crate::store::Load, crate::store::Store,
+)]
 pub struct EquipBefore {
     pub elm: CharParamElement,
     pub beff: BattleEffect,
@@ -33,20 +29,8 @@ pub struct EquipBefore {
     pub price: i32,
 }
 
-impl crate::store::Load for EquipBefore {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        EquipBefore {
-            elm: crate::store::Load::load(r),
-            beff: crate::store::Load::load(r),
-            level: crate::store::Load::load(r),
-            skill_id: crate::store::Load::load(r),
-            price: crate::store::Load::load(r),
-        }
-    }
-}
-
 /// The `battle` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct Battle {
     /// `skillTbl`: `ccGetSkillParam(i)`.
     pub skills: &'static [SkillParam],
@@ -154,66 +138,6 @@ pub struct Battle {
     pub item_icons: &'static [i32],
     /// `SetItemList`'s page to category: -1 the usable items, -2 the equipment, else the category. Alike on every volume.
     pub item_pages: &'static [i32],
-}
-
-impl crate::store::Load for Battle {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Battle {
-            skills: crate::store::Load::load(r),
-            boss_skills: crate::store::Load::load(r),
-            enemies: crate::store::Load::load(r),
-            gimmicks: crate::store::Load::load(r),
-            npcs: crate::store::Load::load(r),
-            enemy_lists: crate::store::Load::load(r),
-            enemy_list_ends: crate::store::Load::load(r),
-            bosses: crate::store::Load::load(r),
-            item_r: crate::store::Load::load(r),
-            item_d: crate::store::Load::load(r),
-            item_u: crate::store::Load::load(r),
-            item_x: crate::store::Load::load(r),
-            item_t: crate::store::Load::load(r),
-            item_e: crate::store::Load::load(r),
-            head: crate::store::Load::load(r),
-            body: crate::store::Load::load(r),
-            arm: crate::store::Load::load(r),
-            leg: crate::store::Load::load(r),
-            weapon1: crate::store::Load::load(r),
-            weapon2: crate::store::Load::load(r),
-            weapon3: crate::store::Load::load(r),
-            weapon4: crate::store::Load::load(r),
-            weapon5: crate::store::Load::load(r),
-            weapon6: crate::store::Load::load(r),
-            head_before: crate::store::Load::load(r),
-            body_before: crate::store::Load::load(r),
-            arm_before: crate::store::Load::load(r),
-            leg_before: crate::store::Load::load(r),
-            weapon1_before: crate::store::Load::load(r),
-            weapon2_before: crate::store::Load::load(r),
-            weapon3_before: crate::store::Load::load(r),
-            weapon4_before: crate::store::Load::load(r),
-            weapon5_before: crate::store::Load::load(r),
-            weapon6_before: crate::store::Load::load(r),
-            level_up: crate::store::Load::load(r),
-            exp_calc: crate::store::Load::load(r),
-            races: crate::store::Load::load(r),
-            drain_erosion: crate::store::Load::load(r),
-            erosion: crate::store::Load::load(r),
-            spc_default_items: crate::store::Load::load(r),
-            player_default_items: crate::store::Load::load(r),
-            player_default_important: crate::store::Load::load(r),
-            ai_params: crate::store::Load::load(r),
-            debuff_priority: crate::store::Load::load(r),
-            buff_priority: crate::store::Load::load(r),
-            debuff_table_index: crate::store::Load::load(r),
-            buff_table_index: crate::store::Load::load(r),
-            debuff_skill_ability: crate::store::Load::load(r),
-            debuff_skill_attribute: crate::store::Load::load(r),
-            buff_skill_ability: crate::store::Load::load(r),
-            buff_skill_attribute: crate::store::Load::load(r),
-            item_icons: crate::store::Load::load(r),
-            item_pages: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for Battle {

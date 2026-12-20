@@ -13,7 +13,7 @@ use std::fmt;
 use crate::archive::Archive;
 use crate::ccs::{self, Ccs};
 use crate::le::Le;
-use crate::store::{Load, Reader, Table};
+use crate::store::{Load, Reader, Store, Table};
 use crate::volume::Volume;
 use crate::{Result, format_err};
 
@@ -59,7 +59,7 @@ pub const DOWN: u8 = 0x20;
 pub const SIDES: [u8; 4] = [NORTH, SOUTH, WEST, EAST];
 
 /// A set of [`NORTH`], [`SOUTH`], [`WEST`], [`EAST`], [`UP`] and [`DOWN`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Load, Store)]
 pub struct Exits(pub u8);
 
 impl Exits {
@@ -77,7 +77,8 @@ impl Exits {
 }
 
 /// `FOOT.size`: 4, 8 or 16 cells square.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Load, Store)]
+#[store(u8)]
 pub enum RoomSize {
     Small,
     Medium,
@@ -105,7 +106,8 @@ impl RoomSize {
 
 /// `ROOM_INFO.r`: the model's turn about z. Every row of every table uses
 /// one of these four.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Load, Store)]
+#[store(u8)]
 pub enum Rotation {
     Zero,
     HalfPi,
@@ -138,7 +140,7 @@ impl Rotation {
 /// A `ROOM_INFO` row (`{char **roomobj; u32 num; u8 exit; float r}`): the
 /// models a room with exactly these exits and stairs picks from, and how
 /// they are turned.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Load, Store)]
 pub struct RoomInfo {
     pub exits: Exits,
     pub rotate: Rotation,
@@ -146,7 +148,7 @@ pub struct RoomInfo {
     pub models: &'static [&'static str],
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Load, Store)]
 pub struct RoomTable {
     /// The table's symbol, e.g. `sroom_infoA`.
     pub name: &'static str,
@@ -157,7 +159,8 @@ pub struct RoomTable {
 
 /// What a dummy object in a room model becomes: `gimPos` entries of
 /// `SetAllGim` (`INF gcmn.prg:0x005bb340`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Load, Store)]
+#[store(u8)]
 pub enum Gim {
     /// `OBJ_0ppi*`: an item box, kept on `fieldrand(100) >= 20`
     /// (`CheckEntryItemBox`, 0x005cf800, with no edit data).
@@ -200,7 +203,7 @@ impl Gim {
 }
 
 /// One of SetAllGim's searches (`ccAnm::GetSubstAdrs`), in its order.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Load, Store)]
 pub struct GimPattern {
     pub name: &'static str,
     /// The C string ends in `*`: any object whose name starts with `name`.
@@ -215,14 +218,15 @@ impl GimPattern {
 }
 
 /// `dungeonData[dungeonSize]`: `levelMax` floors of `roomMax` + 0-4 rooms.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Load, Store)]
 pub struct DungeonSize {
     pub levels: u32,
     pub rooms: u32,
 }
 
 /// What the save flag `WORLD_MAN::SetDungeonTypeFromField` reads does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Load, Store)]
+#[store(u8)]
 pub enum SaveFlag {
     /// Infection: the byte at `saveData+offset` (the crisis byte) gives a
     /// story area its E type, as `EVENTAREA_INFO.flag` 3 does.
@@ -235,7 +239,7 @@ pub enum SaveFlag {
 /// `WORLD_MAN::SetDungeonTypeFromField` (`INF SLUS_202.67:0x0019cf50`):
 /// `dungeonType[0..1]` from the field type, per row; row 11 is any other
 /// field type.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Load, Store)]
 pub struct TypeRule {
     /// A random area.
     pub random: [[u8; 2]; 12],
@@ -289,7 +293,7 @@ impl TypeRule {
 }
 
 /// A `ROOMDATA` row (0x4c bytes): one room of a story dungeon.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Load, Store)]
 pub struct RoomData {
     pub floor: i32,
     pub index: i32,
@@ -311,7 +315,7 @@ pub struct RoomData {
 }
 
 /// A `GIMMICKDATA` row (0x20 bytes): a story dungeon's placed gimmick.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Load, Store)]
 pub struct GimmickData {
     pub floor: i32,
     pub index: i32,
@@ -381,7 +385,7 @@ pub struct Tables {
 /// its edge, on the side's middle, whose +y points out of the room: either a
 /// door dummy, where `SetDoor` puts the type's door animation, or a gate
 /// wall, part of the room's own geometry.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Load, Store)]
 pub struct Doors {
     /// The door dummies: objects whose name starts with this (`doorname[0]`,
     /// `"OBJ_0pae0_*"`).
@@ -397,7 +401,7 @@ pub struct Doors {
 /// `DUNGEON::SetRoom` (0x005c1ca0) hands `ccDrawEnv::SetFog(near, far, 0,
 /// max, colour)` and `SetAmbient(ambient / 255)`; the constructor also
 /// makes the colour the frame's clear colour (`DUNGEON.fog`, `ccSys+0x18`).
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize, Load, Store)]
 pub struct FogRow {
     /// Fog colour, 0-255 (the constructor packs `(int)` of each).
     pub colour: [f32; 3],
@@ -450,7 +454,7 @@ impl FogRow {
 
 /// A `dungeonFog*` table: one row per dungeon type 0-3 (plain), type - 4
 /// (hacked) or background number (forest).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Load, Store)]
 pub struct FogTable {
     pub name: &'static str,
     /// Its address in Infection's `gcmn.prg`.
@@ -483,237 +487,111 @@ pub struct FogRule {
 /// `WORLD_MAN.clutType` (+0x140) and `texType` (+0x144): the palette set
 /// (2 plain, 3 and 4 the `CLT_` swaps `SetRoom` applies) and the texture
 /// set (1 loads `DungeonName2`, the "a" files).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, Load, Store)]
 pub struct TexClut {
     pub clut_type: u8,
     pub tex_type: u8,
 }
 
-// Read from the build's file, field by field (`piney_gen::placement::dungeon`
-// writes them).
-
-impl Load for Exits {
-    fn load(r: &mut Reader) -> Self {
-        Exits(Load::load(r))
-    }
-}
-
-impl Load for RoomSize {
-    fn load(r: &mut Reader) -> Self {
-        match u8::load(r) {
-            0 => RoomSize::Small,
-            1 => RoomSize::Medium,
-            2 => RoomSize::Large,
-            n => panic!("dungeon: room size {n}"),
-        }
-    }
-}
-
-impl Load for Rotation {
-    fn load(r: &mut Reader) -> Self {
-        match u8::load(r) {
-            0 => Rotation::Zero,
-            1 => Rotation::HalfPi,
-            2 => Rotation::Pi,
-            3 => Rotation::MinusHalfPi,
-            n => panic!("dungeon: rotation {n}"),
-        }
-    }
-}
-
-impl Load for RoomInfo {
-    fn load(r: &mut Reader) -> Self {
-        RoomInfo { exits: Load::load(r), rotate: Load::load(r), models: Load::load(r) }
-    }
-}
-
-impl Load for RoomTable {
-    fn load(r: &mut Reader) -> Self {
-        RoomTable { name: Load::load(r), va: Load::load(r), rows: Load::load(r) }
-    }
-}
-
-impl Load for Gim {
-    fn load(r: &mut Reader) -> Self {
-        match u8::load(r) {
-            0 => Gim::ItemBox,
-            1 => Gim::MagicCircle,
-            2 => Gim::Ppg,
-            3 => Gim::Fountain,
-            4 => Gim::Ps0,
-            5 => Gim::Ps1,
-            6 => Gim::Ps2,
-            7 => Gim::Ps3,
-            n => panic!("dungeon: gim {n}"),
-        }
-    }
-}
-
-impl Load for GimPattern {
-    fn load(r: &mut Reader) -> Self {
-        GimPattern { name: Load::load(r), prefix: Load::load(r), gim: Load::load(r) }
-    }
-}
-
-impl Load for DungeonSize {
-    fn load(r: &mut Reader) -> Self {
-        DungeonSize { levels: Load::load(r), rooms: Load::load(r) }
-    }
-}
-
-/// (event area, type) pairs: a count, then each.
-fn event_types(r: &mut Reader) -> &'static [(i32, u8)] {
-    let n = u32::load(r) as usize;
-    let v: Vec<(i32, u8)> = (0..n).map(|_| (Load::load(r), Load::load(r))).collect();
-    Box::leak(v.into_boxed_slice())
-}
-
-impl Load for SaveFlag {
-    fn load(r: &mut Reader) -> Self {
-        match u8::load(r) {
-            0 => SaveFlag::ETypes { offset: Load::load(r) },
-            _ => SaveFlag::RandomPath { offset: Load::load(r), bit: Load::load(r) },
-        }
-    }
-}
-
-impl Load for TypeRule {
-    fn load(r: &mut Reader) -> Self {
-        TypeRule {
-            random: Load::load(r),
-            story: Load::load(r),
-            story_e: Load::load(r),
-            fixed: event_types(r),
-            plain_fixed: event_types(r),
-            save_flag: Load::load(r),
-        }
-    }
-}
-
-impl Load for RoomData {
-    fn load(r: &mut Reader) -> Self {
-        RoomData {
-            floor: Load::load(r),
-            index: Load::load(r),
-            x: Load::load(r),
-            y: Load::load(r),
-            room_type: Load::load(r),
-            size: Load::load(r),
-            model_index: Load::load(r),
-            tp_flag: Load::load(r),
-            event_flag: Load::load(r),
-            exits: Load::load(r),
-            side_flags: Load::load(r),
-            next: Load::load(r),
-            item: Load::load(r),
-        }
-    }
-}
-
-impl Load for GimmickData {
-    fn load(r: &mut Reader) -> Self {
-        GimmickData {
-            floor: Load::load(r),
-            index: Load::load(r),
-            x: Load::load(r),
-            y: Load::load(r),
-            gim_type: Load::load(r),
-            kind: Load::load(r),
-            flag: Load::load(r),
-            direc: Load::load(r),
-        }
-    }
-}
-
-impl Load for Doors {
-    fn load(r: &mut Reader) -> Self {
-        Doors { dummy: Load::load(r), gate: Load::load(r), anime: Load::load(r) }
-    }
-}
-
-impl Load for FogRow {
-    fn load(r: &mut Reader) -> Self {
-        FogRow {
-            colour: Load::load(r),
-            near: Load::load(r),
-            far: Load::load(r),
-            max: Load::load(r),
-            ambient: Load::load(r),
-        }
-    }
-}
-
-impl Load for FogTable {
-    fn load(r: &mut Reader) -> Self {
-        FogTable { name: Load::load(r), va: Load::load(r), rows: Load::load(r) }
-    }
-}
-
-impl Load for TexClut {
-    fn load(r: &mut Reader) -> Self {
-        TexClut { clut_type: Load::load(r), tex_type: Load::load(r) }
-    }
-}
-
 impl Load for Tables {
-    /// The room tables, the story dungeons' row arrays and the fog tables
-    /// come once each, and what uses them names them by index (the game's
-    /// tables share them).
     fn load(r: &mut Reader) -> Self {
-        let volume = Load::load(r);
-        let room_tables: &'static [RoomTable] = Load::load(r);
-        let rooms = <[[u32; 10]; 4]>::load(r).map(|row| row.map(|k| &room_tables[k as usize]));
-        let symroom = Load::load(r);
-        let ccs = Load::load(r);
-        let ccs_tex1 = Load::load(r);
-        let gim_patterns = Load::load(r);
-        let dungeon_data = Load::load(r);
-        let types = Load::load(r);
-        let room_rows: &'static [&'static [RoomData]] = Load::load(r);
-        let gim_rows: &'static [&'static [GimmickData]] = Load::load(r);
-        let n = u32::load(r) as usize;
-        let edit: Vec<EditDungeon> = (0..n)
-            .map(|_| EditDungeon {
-                event: Load::load(r),
-                index: Load::load(r),
-                name: Load::load(r),
-                rooms: room_rows[u32::load(r) as usize],
-                gimmicks: gim_rows[u32::load(r) as usize],
+        TablesFile::load(r).resolve()
+    }
+}
+
+/// `dungeon.bin` as it is laid out: what the game's tables share (the room
+/// tables, the story dungeons' row arrays, the fog tables) once each, and
+/// named by index where it is used; [`Tables`] is it resolved.
+#[derive(Load, Store)]
+pub struct TablesFile {
+    pub volume: u32,
+    pub room_tables: &'static [RoomTable],
+    /// `Tables::rooms` as indexes into `room_tables`.
+    pub rooms: [[u32; 10]; 4],
+    pub symroom: [&'static str; 10],
+    pub ccs: [&'static str; 10],
+    pub ccs_tex1: [&'static str; 10],
+    pub gim_patterns: [GimPattern; 8],
+    pub dungeon_data: [DungeonSize; 11],
+    pub types: TypeRule,
+    pub room_rows: &'static [&'static [RoomData]],
+    pub gim_rows: &'static [&'static [GimmickData]],
+    pub edit: &'static [EditAt],
+    pub edit_floors: u32,
+    pub edit_floors_by_event: &'static [(i32, u32)],
+    pub doors: Doors,
+    pub clut_lists: [&'static [&'static str]; 5],
+    pub fog_tables: &'static [FogTable],
+    /// `FogRule::default` as an index into `fog_tables`.
+    pub fog_default: u32,
+    pub fog_blocks: &'static [FogBlockAt],
+    pub tex_clut: [[TexClut; 12]; 5],
+}
+
+/// An [`EditDungeon`] with its rows as indexes into `TablesFile::room_rows`
+/// and `gim_rows`.
+#[derive(Clone, Copy, Debug, Load, Store)]
+pub struct EditAt {
+    pub event: i32,
+    pub index: i32,
+    pub name: &'static str,
+    pub rooms: u32,
+    pub gimmicks: u32,
+}
+
+/// A [`FogBlock`] with its tables as indexes into `TablesFile::fog_tables`.
+#[derive(Clone, Copy, Debug, Load, Store)]
+pub struct FogBlockAt {
+    pub clut_type: u8,
+    pub tex_type: u8,
+    pub plain: u32,
+    pub hacked: u32,
+    pub forest: u32,
+}
+
+impl TablesFile {
+    /// The indexes resolved into the tables they name.
+    pub fn resolve(self) -> Tables {
+        let rooms = self.rooms.map(|row| row.map(|k| &self.room_tables[k as usize]));
+        let edit = self
+            .edit
+            .iter()
+            .map(|e| EditDungeon {
+                event: e.event,
+                index: e.index,
+                name: e.name,
+                rooms: self.room_rows[e.rooms as usize],
+                gimmicks: self.gim_rows[e.gimmicks as usize],
             })
-            .collect();
-        let edit_floors = Load::load(r);
-        let n = u32::load(r) as usize;
-        let by_event: Vec<(i32, u32)> = (0..n).map(|_| (Load::load(r), Load::load(r))).collect();
-        let doors = Load::load(r);
-        let clut_lists = Load::load(r);
-        let fog_tables: &'static [FogTable] = Load::load(r);
-        let default = &fog_tables[u32::load(r) as usize];
-        let n = u32::load(r) as usize;
-        let blocks: Vec<FogBlock> = (0..n)
-            .map(|_| FogBlock {
-                clut_type: Load::load(r),
-                tex_type: Load::load(r),
-                plain: &fog_tables[u32::load(r) as usize],
-                hacked: &fog_tables[u32::load(r) as usize],
-                forest: &fog_tables[u32::load(r) as usize],
+            .collect::<Vec<_>>();
+        let fog = |k: u32| &self.fog_tables[k as usize];
+        let blocks = self
+            .fog_blocks
+            .iter()
+            .map(|b| FogBlock {
+                clut_type: b.clut_type,
+                tex_type: b.tex_type,
+                plain: fog(b.plain),
+                hacked: fog(b.hacked),
+                forest: fog(b.forest),
             })
-            .collect();
+            .collect::<Vec<_>>();
         Tables {
-            volume,
+            volume: self.volume,
             rooms,
-            symroom,
-            ccs,
-            ccs_tex1,
-            gim_patterns,
-            dungeon_data,
-            types,
-            edit: Box::leak(edit.into_boxed_slice()),
-            edit_floors,
-            edit_floors_by_event: Box::leak(by_event.into_boxed_slice()),
-            doors,
-            clut_lists,
-            fog: FogRule { default, blocks: Box::leak(blocks.into_boxed_slice()) },
-            tex_clut: Load::load(r),
+            symroom: self.symroom,
+            ccs: self.ccs,
+            ccs_tex1: self.ccs_tex1,
+            gim_patterns: self.gim_patterns,
+            dungeon_data: self.dungeon_data,
+            types: self.types,
+            edit: edit.leak(),
+            edit_floors: self.edit_floors,
+            edit_floors_by_event: self.edit_floors_by_event,
+            doors: self.doors,
+            clut_lists: self.clut_lists,
+            fog: FogRule { default: fog(self.fog_default), blocks: blocks.leak() },
+            tex_clut: self.tex_clut,
         }
     }
 }

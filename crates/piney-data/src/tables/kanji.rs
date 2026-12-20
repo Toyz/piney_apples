@@ -6,7 +6,7 @@
 use crate::volume::Volume;
 
 /// The `kanji` group's values for a volume, from the build.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct Kanji {
     /// `englishFontOfsS`: each glyph's trim for kt 0 and 1. Alike on every volume.
     pub english_font_ofs_s: &'static [i16],
@@ -20,19 +20,6 @@ pub struct Kanji {
     pub sprite_color_table: &'static [[u8; 4]],
     /// `alphaBlendTbl`: the nine ALPHA register values. Alike on every volume.
     pub alpha_blend_tbl: &'static [u64],
-}
-
-impl crate::store::Load for Kanji {
-    fn load(r: &mut crate::store::Reader) -> Self {
-        Kanji {
-            english_font_ofs_s: crate::store::Load::load(r),
-            english_font_ofs_s_past: crate::store::Load::load(r),
-            english_font_ofs_l: crate::store::Load::load(r),
-            english_font_ofs_l_past: crate::store::Load::load(r),
-            sprite_color_table: crate::store::Load::load(r),
-            alpha_blend_tbl: crate::store::Load::load(r),
-        }
-    }
 }
 
 impl crate::store::Table for Kanji {
