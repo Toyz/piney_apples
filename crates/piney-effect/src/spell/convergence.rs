@@ -466,7 +466,7 @@ impl ConvergenceElement {
         for _ in 0..n.max(0) {
             let elm = match atr {
                 attr::WATER => {
-                    let r = (cx.host.genrand() as i32 & 3).wrapping_abs() + 4;
+                    let r = (cx.cc_rand() & 3).wrapping_abs() + 4;
                     DrawElm::ice(cx, r)
                 }
                 attr::FIRE => DrawElm::fire_ball(cx),
@@ -496,14 +496,14 @@ impl ConvergenceElement {
             let tp = s.t_pos;
             let tpp = space::w2p(tp, player, bounds);
             for i in 0..e.elements.len() {
-                let x = thunder::add_abs(50.0, thunder::rand_f(cx, 0x43fa_0000));
+                let x = thunder::add_abs(50.0, cx.rand_f(0x43fa_0000));
                 let v = [x, 0, 0, ONE];
                 let mut w = v;
                 w[0] = ee::add(w[0], 0x4396_0000);
                 w[2] = ee::add(w[2], 0x4396_0000);
-                let tilt = ee::neg(ee::fabsf(thunder::rand_f(cx, drawelm::PI)));
+                let tilt = ee::neg(ee::fabsf(cx.rand_f(ee::PI)));
                 let m = vu0::rot_matrix_y(&vu0::UNIT, tilt);
-                let m = vu0::rot_matrix_z(&m, thunder::rand_f(cx, drawelm::PI));
+                let m = vu0::rot_matrix_z(&m, cx.rand_f(ee::PI));
                 let p1 = ee::vadd(tpp, ee::apply(&m, v));
                 let sp = space::p2w(p1, player, bounds);
                 let p2 = ee::vadd(tpp, ee::apply(&m, w));
@@ -518,7 +518,7 @@ impl ConvergenceElement {
                 slot.interval = (i as i32 / 3) * 5;
                 slot.time = 0;
                 slot.status = 0;
-                let up = ee::atan2f(ee::sub(p1[2], tpp[2]), drawelm::get_dist(cx.assets.volume, p1, tpp));
+                let up = ee::atan2f(ee::sub(p1[2], tpp[2]), ee::get_dist(cx.assets.volume, p1, tpp));
                 let dirc = piney_battle::geom::get_dirc(p1, tpp);
                 let a = &mut slot.elm.base.anim;
                 a.dirc = [0, up, dirc, ONE];
@@ -720,7 +720,7 @@ impl ConvergenceElement {
                             _ => -1,
                         };
                         if ty != -1 {
-                            let r = [0, thunder::rand_f(cx, drawelm::PI), thunder::rand_f(cx, drawelm::PI), ONE];
+                            let r = [0, cx.rand_f(ee::PI), cx.rand_f(ee::PI), ONE];
                             ring::eff_summon_ring_element(cx, pos, r, ty);
                         }
                         self.shock_se(cx);
@@ -801,7 +801,7 @@ impl ConvergenceElement {
     /// `Shock3(pos)` (gcmn 0x004ec9c0): fire's rock and debris, water's
     /// ice.
     fn shock3(&mut self, ctrl: &mut EffectCtrl, cx: &mut Cx, pos: V4) {
-        let r = [ee::deg2rad(-16384), 0, thunder::rand_f(cx, drawelm::PI), ONE];
+        let r = [ee::deg2rad(-16384), 0, cx.rand_f(ee::PI), ONE];
         const V: F = 0x4234_0000;
         match self.base.attr & 0xfc {
             attr::FIRE => {
@@ -818,7 +818,7 @@ impl ConvergenceElement {
     /// `Shock4(pos)` (gcmn 0x004ecad0): a big explosion growing from 1 to
     /// 5 over 15 frames and the element's debris.
     fn shock4(&mut self, ctrl: &mut EffectCtrl, cx: &mut Cx, pos: V4) {
-        let r = [ee::deg2rad(-16384), 0, thunder::rand_f(cx, drawelm::PI), ONE];
+        let r = [ee::deg2rad(-16384), 0, cx.rand_f(ee::PI), ONE];
         const V: F = 0x4234_0000;
         let grow = |cx: &mut Cx, k: Option<usize>| {
             if let Some(k) = k

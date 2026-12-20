@@ -8,10 +8,10 @@
 
 use crate::field::ee::{add, div, from_int, lt, mul, sub, to_int};
 use crate::volume::Volume;
+use crate::vu0::ONE;
 
 const SIGN: u32 = 0x8000_0000;
 const ABS: u32 = 0x7fff_ffff;
-const ONE: u32 = 0x3f80_0000;
 const HALF: u32 = 0x3f00_0000;
 
 /// `fabsf` (0x001279b8): the sign bit cleared.

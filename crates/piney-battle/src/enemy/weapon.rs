@@ -7,7 +7,7 @@
 //! docs/engine/battle.md ("The weapon trails and flashes").
 
 use crate::geom::{
-    self, F, M4, ONE, PI, TWO_PI, UNIT, V4, add, apply, div, fptoui, from_int, le, lt, mul, mul_matrix, rot_matrix,
+    F, M4, ONE, PI, TWO_PI, UNIT, V4, add, apply, div, fptoui, from_int, lt, mul, mul_matrix, pi_limit, rot_matrix,
     sinf, sub, trans_matrix, vadd, vscale, vsub,
 };
 use crate::gimmick::prim::{RadInfo, RadOut, RadWorld, Radiate, fractional_hsv};
@@ -708,14 +708,7 @@ pub fn rad_ctrl(r: &mut Radiate, w: &mut dyn RadWorld, out: &mut Vec<RadOut>) {
     }
 
     fn shine(r: &mut Radiate, w: &mut dyn RadWorld, out: &mut Vec<RadOut>) {
-        let x = add(r.rot[0], ROT_STEP);
-        r.rot[0] = x;
-        if !le(x, PI) {
-            r.rot[0] = sub(x, TWO_PI);
-        }
-        if lt(r.rot[0], geom::NEG_PI) {
-            r.rot[0] = add(r.rot[0], TWO_PI);
-        }
+        r.rot[0] = pi_limit(add(r.rot[0], ROT_STEP));
         let s = sinf(r.param[0]);
         r.alpha = s;
         r.light.intensity = mul(K_1_5, s);
@@ -793,6 +786,7 @@ const DP_NAN: F = 0x3f80_4000;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::geom;
 
     fn row(flags: u32, edges: u16, life: u16, between: u16) -> WpInfo {
         let pts = [[0, 0, 0, ONE], [0, geom::k(20.0), 0, ONE], [0, geom::k(50.0), 0, ONE], [0, geom::k(100.0), 0, ONE]];

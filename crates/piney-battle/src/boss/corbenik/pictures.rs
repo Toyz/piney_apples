@@ -8,7 +8,7 @@ use piney_data::libm;
 
 use super::{Cx, F, V4};
 use crate::boss::{AnmLayer, Blend, ONE, Out, PicFile, Picture, Root};
-use crate::geom::{self, M4};
+use crate::geom::{self, HALF_PI, M4, NEG_HALF_PI};
 
 /// The second form's barrier object, and the node it rides.
 const BARRIER: &str = "OBJ_ex8bria";
@@ -25,8 +25,6 @@ const LES0: &str = "OBJ_ex31les0";
 const LES1: &str = "OBJ_ex31les1";
 const LES3: &str = "ANM_ex31les3";
 const LASER_FOG: Blend = Blend { rate: 0x4248_0000, colour: 0x00ff_0000 };
-const HALF_PI: F = 0x3fc9_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 
 /// A laser segment's matrix (`ccBossEffLaserRain::_Init`'s +0x240 moved
 /// to the segment, `ccBossEffRefrectionLaser::Draw`'s per segment): its

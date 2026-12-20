@@ -6,6 +6,7 @@
 //! The rules themselves are checked against the game's own code by
 //! tools/test_battle_rs.py.
 
+use piney_data::vu0::ONE;
 use std::path::PathBuf;
 
 use piney_battle::chara::{self, Char, Env};
@@ -93,7 +94,7 @@ fn kite_hits_a_goblin() {
             &k,
             &mut g,
             &sk,
-            damage::F_ONE,
+            ONE,
             Roll::Quiet(r),
             true,
             &mut none,
@@ -122,7 +123,7 @@ fn a_trap_never_misses() {
         &trap,
         &mut g,
         &sk,
-        damage::F_ONE,
+        ONE,
         Roll::Draw,
         true,
         &mut rng,

@@ -6,32 +6,24 @@
 //! body press have no pattern of their own (no table holds their words).
 
 use crate::camera::CamId;
+use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, V4, get_dirc, rand_f2, wrap_hi, wrap_lo};
 use piney_data::field::ee;
 use piney_data::volume::Volume;
 
 use super::eff::{self, Fx};
 use super::seed::{self, Seed};
-use super::{Gen, Pic, SEEDS, manager_pass, word, wrap_hi};
+use super::{Gen, Pic, SEEDS, manager_pass, word};
 use crate::boss::Parts;
 use crate::boss::systems::{BossSystem, Hook, Others, Systems};
 use crate::boss::{
     BaseActs, BodyDraw, Boss, BossBase, Cx, EffKind, Out, Output, Patterns, Tbl, VF0, base_change_next_pattern,
     base_exec_pattern_index,
 };
-use crate::enemy::ai::rand_f2;
-use crate::geom::get_dirc;
-use crate::geom::{self, V4};
 use crate::param::cond;
 use crate::rules::item;
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const NEG_PI: F = 0xc049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const HALF_PI: F = 0x3fc9_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 /// The stage fader's colour (`BeginStageEffect(0x64000000, ...)`).
 const DARK: u32 = 0x6400_0000;
 /// The leap's turn each jump: 2.0944 (2 pi / 3).
@@ -470,9 +462,7 @@ fn on_escape(b: &mut BossBase, x: &mut First, cx: &mut Cx) {
         let off = (f64::from(f32::from_bits(ee::sub(b.target_dirc, b.center_dirc))).abs() as f32).to_bits();
         let mut r =
             if ee::lt(off, HALF_PI) { ee::sub(b.target_dirc, HALF_PI) } else { ee::add(HALF_PI, b.target_dirc) };
-        if ee::le(r, PI) && ee::lt(r, NEG_PI) {
-            r = ee::add(r, TWO_PI);
-        }
+        r = wrap_lo(r);
         b.act_dirc[2] = r;
     }
     b.move_dirc = geom::set_dirc(b.move_dirc, b.act_dirc[2], 256);

@@ -21,7 +21,7 @@ use crate::tables::Tables;
 pub const F_TWO: u32 = 0x4000_0000;
 /// 0.5f: an area skill's splash (type bit 0x8000) on the others.
 pub const F_HALF: u32 = 0x3f00_0000;
-pub use crate::param::F_ONE;
+use piney_data::vu0::ONE;
 
 /// libgcc's `__fixsfsi` (main 0x00129c18) on a float's bits: truncate,
 /// saturate at the int range; exponent 0 is 0.
@@ -589,7 +589,7 @@ pub fn skill_damage(
             } else if splash && c != target {
                 F_HALF
             } else {
-                F_ONE
+                ONE
             };
             let r = calc_damage_in(t, scene, me, c, sk, mag, h, rng, env, ev);
             let dmg = r.dmg as i16;
@@ -602,7 +602,7 @@ pub fn skill_damage(
         0
     } else {
         crit(scene, ac_flag, &mut h, ev);
-        let mag = if *ac_flag != 0 { F_TWO } else { F_ONE };
+        let mag = if *ac_flag != 0 { F_TWO } else { ONE };
         let r = calc_damage_in(t, scene, me, target, sk, mag, h, rng, env, ev);
         let dmg = r.dmg as i16;
         ev.push(Event::affect(Who::Char(target), Who::Char(me), 1, dmg, sid as i16, 0));
@@ -640,7 +640,7 @@ pub fn skill_damage_at(
     let centre = if sk.ty & bits::CENTRED_ON_USER != 0 { scene.chars[me].pos_p } else { pos };
     let Some(list) = scene.side(ttype) else { return 0 };
     let ttype = side_types(t.volume, ttype);
-    let mag = if sk.ty & bits::SPLASH_HALF != 0 { F_HALF } else { F_ONE };
+    let mag = if sk.ty & bits::SPLASH_HALF != 0 { F_HALF } else { ONE };
     let mut n = 0;
     for c in list {
         let ch = &scene.chars[c];
@@ -711,7 +711,7 @@ pub fn skill_damage2(
             return 0;
         }
         crit(scene, ac_flag, &mut h, ev);
-        let mag = if *ac_flag != 0 { F_TWO } else { F_ONE };
+        let mag = if *ac_flag != 0 { F_TWO } else { ONE };
         let r = calc_damage_in(t, scene, me, target, sk, mag, h, rng, env, ev);
         let dmg = r.dmg as i16;
         ev.push(Event::affect(Who::Char(target), Who::Char(me), 1, dmg, sid as i16, 0));
@@ -738,7 +738,7 @@ pub fn skill_damage2(
         } else if splash && c != target {
             F_HALF
         } else {
-            F_ONE
+            ONE
         };
         let r = calc_damage_in(t, scene, me, c, sk, mag, h, rng, env, ev);
         let dmg = r.dmg as i16;
@@ -832,7 +832,7 @@ pub fn skill_damage_value(
         return out;
     }
     let Some(sk) = t.skill(sid) else { return out };
-    let mut mag = F_ONE;
+    let mut mag = ONE;
     if cp.ty() & 5 != 0 && tp.ty() & ty::FOE != 0 {
         let a = skill_attribute(sk.ty);
         if a != -1 {
@@ -923,7 +923,7 @@ mod tests {
         foe.real_mut()[def] -= by;
         let (sk, mut none) = (t.skill(sid).unwrap().clone(), || 0);
         let env = Env::default();
-        calc_battle_damage(&t, &kite, &mut foe, &sk, F_ONE, Roll::Quiet(100), true, &mut none, &env, &mut Events::new())
+        calc_battle_damage(&t, &kite, &mut foe, &sk, ONE, Roll::Quiet(100), true, &mut none, &env, &mut Events::new())
             .dmg
     }
 

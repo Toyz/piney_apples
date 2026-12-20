@@ -6,6 +6,7 @@
 //! Python holds it: 128-bit GPRs, HI / LO whole, raw `u32` FPU and VU0
 //! registers, `pc` / `npc` as 64-bit values; nothing checks alignment.
 
+use piney_data::vu0::ONE;
 use std::collections::HashMap;
 use std::fmt;
 
@@ -21,7 +22,6 @@ pub const RETURN_SENTINEL: u64 = 0xffff_fff0;
 /// VU0's data memory, as the Vu0Machine models it (256 quadwords).
 pub const VU_MEM: usize = 4096;
 const M64: u128 = u64::MAX as u128;
-const ONE: u32 = 0x3f80_0000;
 
 /// Which of the Python machines this one is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

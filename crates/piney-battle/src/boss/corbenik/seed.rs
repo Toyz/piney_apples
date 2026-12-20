@@ -13,16 +13,11 @@ use crate::boss::Part;
 use crate::boss::kyvia::{as_me, plain_boss, set_base_param};
 use crate::boss::systems::{BossSystem, Hook, Others, Systems};
 use crate::boss::{BossBase, Cx, EffKind, Out, VF0};
-use crate::enemy::ai::rand_f;
-use crate::geom::{self, V4};
+use crate::geom::{self, HALF_PI, ONE, PI, V4, rand_f};
 use crate::param::cond;
 use crate::world::CharHit;
 
 type F = u32;
-
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const HALF_PI: F = 0x3fc9_0fdb;
 
 /// A seed's acts (`Think` 0x003b0ac0; any other does nothing).
 pub mod act {
@@ -128,8 +123,7 @@ fn move_(p: &mut Part<Seed>, cx: &mut Cx) {
     let b = &mut p.b;
     let mut pp = crate::boss::w2p(cx, cx.scene.chars[me].pos);
     if !geom::eq(0, b.base.move_spd) {
-        pp[0] = ee::add(pp[0], ee::mul(b.base.move_spd, piney_data::libm::sinf(b.base.move_dirc)));
-        pp[1] = ee::sub(pp[1], ee::mul(b.base.move_spd, piney_data::libm::cosf(b.base.move_dirc)));
+        pp = geom::ahead(pp, b.base.move_spd, b.base.move_dirc);
     }
     pp = geom::vadd(pp, b.base.move_vector);
     let mut pos = crate::boss::p2w(cx, pp);

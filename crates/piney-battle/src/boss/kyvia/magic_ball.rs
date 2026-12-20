@@ -5,6 +5,7 @@
 //! 0x0036b880, `DrawPlasma` 0x0036c170, `SetSpPoint` 0x0036c630, made by
 //! `ccBossEffMagicalBallCreate` 0x0037ca70). docs/engine/boss-kyvia-third.md.
 
+use crate::geom::{self, NEG_PI, ONE, PI, V4, pi_limit, rand_f};
 use piney_data::field::ee;
 
 use super::{
@@ -13,16 +14,9 @@ use super::{
 };
 use crate::boss::blur::Set;
 use crate::boss::{BossBase, Cx, EffKind, Out, VF0};
-use crate::enemy::ai::rand_f;
-use crate::geom::{self, V4};
 use crate::rand::Rng;
 
 type F = u32;
-
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const NEG_PI: F = 0xc049_0fdb;
 
 /// The ball's particle generators (`MissileSmokeGenerator` rows, their
 /// pictures piney-effect's), all with `distSW` off.
@@ -337,12 +331,7 @@ impl MagicalBall {
         }
         for r in self.rot.iter_mut().take(3) {
             *r = ee::add(*r, 0x3cf5_c28f);
-            if !ee::le(*r, PI) {
-                *r = ee::sub(*r, TWO_PI);
-            }
-            if ee::lt(*r, NEG_PI) {
-                *r = ee::add(*r, TWO_PI);
-            }
+            *r = pi_limit(*r);
         }
     }
 }

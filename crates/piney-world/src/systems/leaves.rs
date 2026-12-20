@@ -228,7 +228,7 @@ impl MapSystem for Leaves {
                 // The room's centre; its w is whatever SetRoom's stack held,
                 // which nothing reads (0 here).
                 let centre = [slot.pos[0], slot.pos[1], 0, 0];
-                let mut root = [[ONE, 0, 0, 0], [0, ONE, 0, 0], [0, 0, ONE, 0], [0, 0, 0, ONE]];
+                let mut root = UNIT;
                 for (t, c) in root[3].iter_mut().zip(centre).take(3) {
                     *t = ee::add(*t, c);
                 }

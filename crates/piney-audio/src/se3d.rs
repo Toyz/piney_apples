@@ -7,6 +7,7 @@
 //! ([`piney_data::field::ee`]), so the results are the game's to the bit;
 //! `tools/test_sound3d_rs.py` checks them against the game run in eemu.
 
+use piney_data::cc::PI;
 use std::cmp::Ordering;
 
 use piney_data::field::ee::{add, cmp, div, from_int, lt, mul, sub, to_int};
@@ -26,7 +27,6 @@ const F_256: F = 0x4380_0000;
 const F_10: F = 0x4120_0000;
 const F_100: F = 0x42c8_0000;
 const F_63: F = 0x427c_0000;
-const PI: F = 0x4049_0fdb;
 const HALF_TURN: F = 0x4700_0000;
 
 /// What `calcVel` and `calcPan` read of the active camera

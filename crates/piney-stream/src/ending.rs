@@ -7,6 +7,7 @@
 //! 1456 every cue misses: 200 puffs and 138 rocks in all. A rock has no Bbox
 //! and is never deleted. The parts' draws come out as [`PartDraw`]s.
 
+use piney_data::cc::PI;
 use piney_world::ee::{self, F, ONE, V4};
 
 use crate::effect::{Ctrl, Cue, Draws, EFFECT_LAYER, FADE_WHITE, MAX_CUES, Rand, Transfer};
@@ -32,8 +33,6 @@ pub const FOG_0581: (f32, f32, u32) = (30000.0, 50000.0, 0);
 pub const DIV_Z_0580: u32 = 0x44fa_0000;
 pub const DIV_Z_0581: u32 = 0x453b_8000;
 
-const PI: F = 0x4049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
 const HALF_TURN: F = 0x4334_0000;
 const FULL_TURN: F = 0x43b4_0000;
 const MINUS_HALF_TURN: F = 0xc334_0000;
@@ -275,19 +274,6 @@ pub(crate) fn rand_in(range: F, rand: &mut Rand) -> F {
     ee::div(ee::mul(range, randf(rand)), RAND_RANGE)
 }
 
-/// `ccRotate(a, d)` (0x00102190): `a + d`, brought back by a turn once past
-/// pi the way it went.
-pub(crate) fn rotate(a: F, d: F) -> F {
-    let a = ee::add(a, d);
-    if ee::le(d, 0) {
-        if ee::lt(a, ee::neg(PI)) { ee::add(a, TWO_PI) } else { a }
-    } else if !ee::le(a, PI) {
-        ee::sub(a, TWO_PI)
-    } else {
-        a
-    }
-}
-
 /// `ccEffPart0580` (0xd0): one puff.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Puff {
@@ -480,8 +466,8 @@ fn puff_step(p: &mut Puff, out: &mut Vec<PartDraw>) -> bool {
 fn rock_step(r: &mut Rock, out: &mut Vec<PartDraw>) {
     r.pos = ee::vadd(r.pos, r.vel);
     r.vel = ee::vadd(r.vel, r.acc);
-    r.rot[1] = rotate(r.rot[1], r.drot[1]);
-    r.rot[2] = rotate(r.rot[2], r.drot[2]);
+    r.rot[1] = ee::rotate(r.rot[1], r.drot[1]);
+    r.rot[2] = ee::rotate(r.rot[2], r.drot[2]);
     let [sx, sy, sz] = r.scale;
     let matrix = piney_data::vu0::pos_rot_xyz_scale(r.pos, r.rot, [sx, sy, sz, 0]);
     out.push(PartDraw::Rock { model: r.model, matrix });

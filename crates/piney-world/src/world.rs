@@ -2999,7 +2999,7 @@ impl World {
         let kite = c.kite.and_then(|k| c.scene.chars.get(k));
         let p = kite.map_or(self.kite().pos(), |k| k.pos);
         let at = piney_battle::party::kite::w2p_pos(&b, p, pos).0;
-        piney_battle::enemy::ai::get_dist_on(self.volume, at, kite.map_or([0, 0, p[2], ONE], |k| k.pos_p))
+        piney_data::cc::get_dist(self.volume, at, kite.map_or([0, 0, p[2], ONE], |k| k.pos_p))
     }
 
     /// `ccStoreSpcCondition()` as the next scene's `ccSetupGameCtrl` runs

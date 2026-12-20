@@ -531,11 +531,8 @@ mod tests {
     use super::*;
 
     fn newlib() -> impl FnMut() -> i32 {
-        let mut next: u64 = 1;
-        move || {
-            next = next.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
-            (next >> 32 & 0x7fff_ffff) as i32
-        }
+        let mut g = piney_data::rand::Rand::default();
+        move || g.rand()
     }
 
     #[test]

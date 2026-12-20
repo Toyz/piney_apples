@@ -6,6 +6,7 @@
 //! +z forward; the projection is in docs/engine/desktop.md ("The 3D draw").
 
 use piney_data::anim::const_radians;
+use piney_data::cc::PI;
 use piney_data::field::ee;
 use piney_data::libm::{neg, tanf};
 use piney_data::vu0::{M4, ONE, UNIT, invers, mul_matrix, rot_matrix_x, rot_matrix_y, rot_matrix_z, trans_matrix};
@@ -13,7 +14,6 @@ use piney_data::vu0::{M4, ONE, UNIT, invers, mul_matrix, rot_matrix_x, rot_matri
 use crate::draw::view::{Frame, SCREEN_H, SCREEN_W};
 
 const TWO: u32 = 0x4000_0000;
-const PI: u32 = 0x4049_0fdb;
 /// `SetView`'s degrees-to-radians factor (0x3c8efa35).
 const DEG: u32 = 0x3c8e_fa35;
 

@@ -11,7 +11,7 @@ use crate::chara::spc_flag;
 use crate::enemy::ai::Enemy;
 use crate::enemy::entry::{self, Cx, EntryCtrl, EvPos, Kind, Out};
 use crate::event::Events;
-use crate::geom::{self, F, ONE, V4};
+use crate::geom::{self, F, ONE, V4, pi_limit};
 use crate::marker::{At, Markers, Slot};
 use crate::param::cond;
 use crate::party::ai::Crew;
@@ -180,14 +180,7 @@ pub fn get_dirc_pl(world: &mut dyn World, pos: V4) -> F {
     let p = world.w2p(pos);
     let x = geom::mul(p[0], geom::MINUS_ONE);
     let y = geom::mul(p[1], geom::MINUS_ONE);
-    let mut a = geom::add(geom::HALF_PI, geom::atan2f(y, x));
-    if !geom::le(a, geom::PI) {
-        a = geom::sub(a, geom::TWO_PI);
-    }
-    if geom::lt(a, geom::NEG_PI) {
-        a = geom::add(a, geom::TWO_PI);
-    }
-    a
+    pi_limit(geom::add(geom::HALF_PI, geom::atan2f(y, x)))
 }
 
 /// `(10 x, 10 y, 10 z, 1)`: an instruction's position (`10.0f * (float)v`).
@@ -201,8 +194,7 @@ pub fn scaled(x: i16, y: i16, z: i16) -> V4 {
 pub fn offset(mut v: V4, rot: i16, dist: i16) -> V4 {
     let a = geom::deg2rad(rot);
     let d = geom::mul(K10, geom::from_int(i32::from(dist)));
-    v[0] = geom::add(v[0], geom::mul(d, geom::sinf(a)));
-    v[1] = geom::sub(v[1], geom::mul(d, geom::cosf(a)));
+    v = geom::ahead(v, d, a);
     v
 }
 

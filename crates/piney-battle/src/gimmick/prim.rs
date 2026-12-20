@@ -10,8 +10,8 @@
 
 use crate::enemy::entry::Cx;
 use crate::geom::{
-    self, F, HALF_PI, M4, ONE, PI, TWO_PI, UNIT, V4, add, apply, cosf, div, from_int, le, lt, mul, neg, pi_limit,
-    rand_f, rot_matrix_x, rot_matrix_y, rot_matrix_z, sinf, sub, trans_matrix,
+    self, F, HALF_PI, M4, ONE, TWO_PI, UNIT, V4, add, apply, cosf, div, from_int, mul, neg, pi_limit, rand_f,
+    rot_matrix_x, rot_matrix_y, rot_matrix_z, sinf, sub, trans_matrix,
 };
 use crate::rand::Rng;
 
@@ -406,7 +406,7 @@ pub fn box_ctrl(r: &mut Radiate, cx: &mut Cx, out: &mut Vec<RadOut>) {
             if let Some(u) = r.user {
                 r.pos = cx.scene.chars[u].pos;
             }
-            r.rot[1] = 0xbfc9_0fdb;
+            r.rot[1] = geom::NEG_HALF_PI;
             let c0 = fractional_hsv(0x802a_ffff, ONE, K_0_4);
             let c1 = fractional_hsv(0x802a_ffff, 0, 0);
             r.set_color(c0, c1);
@@ -433,14 +433,7 @@ pub fn box_ctrl(r: &mut Radiate, cx: &mut Cx, out: &mut Vec<RadOut>) {
     }
 
     fn shine(r: &mut Radiate, cx: &mut Cx, out: &mut Vec<RadOut>) {
-        let mut x = add(r.rot[0], ROT_STEP);
-        if !le(x, PI) {
-            x = sub(x, TWO_PI);
-        }
-        r.rot[0] = x;
-        if lt(r.rot[0], geom::NEG_PI) {
-            r.rot[0] = add(r.rot[0], TWO_PI);
-        }
+        r.rot[0] = pi_limit(add(r.rot[0], ROT_STEP));
         r.alpha = mul(K_0_5, sinf(r.param[0]));
         r.light.intensity = mul(K_3, sinf(r.param[0]));
         r.set_light(cx, out);

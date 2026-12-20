@@ -72,7 +72,7 @@ def race_tables():
     """Every (weapon table, rows) the race constructors name
     (crates/piney-battle/src/enemy/races.rs: a row's type, then its weapon)."""
     import re
-    src = open(os.path.join(ROOT, "crates", "piney-battle", "src", "races.rs")).read()
+    src = open(os.path.join(ROOT, "crates", "piney-battle", "src", "enemy", "races.rs")).read()
     out = []
     for a, n in re.findall(r"\(\s*-?\d+,\s*Some\(\(0x([0-9a-f_]+),\s*(\d+)\)\)", src):
         t = (int(a.replace("_", ""), 16), int(n))

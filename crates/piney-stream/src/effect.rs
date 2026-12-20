@@ -9,6 +9,7 @@
 
 use crate::file;
 use crate::scene::{Loaded, Scene, SceneFog};
+use piney_data::cc::PI;
 use piney_data::field::ee;
 use piney_desktop::draw::fade;
 use piney_desktop::draw::layers::FONT_LAYER;
@@ -134,7 +135,6 @@ fn set_fog(loaded: &Loaded, scene: &mut Scene, fog: SceneFog, off: &[&str]) {
 /// A hit mark at `obj` turned by the `n`th row of `table` (degrees; a row
 /// past it is 0): `pi * deg / 180` in the EE's float.
 pub(crate) fn hit_mark(table: &[[u32; 3]], obj: u32, n: usize) -> HitMark {
-    const PI: u32 = 0x4049_0fdb;
     const HALF_TURN: u32 = 0x4334_0000;
     let deg = table.get(n).copied().unwrap_or_default();
     HitMark { obj, rot: deg.map(|d| ee::div(ee::mul(PI, d), HALF_TURN)) }

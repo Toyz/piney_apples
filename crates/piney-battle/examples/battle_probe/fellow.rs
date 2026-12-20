@@ -7,6 +7,7 @@
 //! `RunNavi` runs the party's movement as the game runtime will ([`Movement`]
 //! over [`Share`]), with `NAVI` the members' `ccNavi`s and the dungeon's map.
 
+use piney_data::cc::MINUS_ONE;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::OnceLock;
@@ -149,7 +150,7 @@ impl Runtime for Script {
                 (format!("[\"PlayerAttack\",{},{},{}]", who(n, Some(me)), who(n, Some(target)), k), 0)
             }
             Call::HitCheckLm { from, to, mask } => {
-                let r = self.hit.pop_front().unwrap_or(F_MINUS_ONE);
+                let r = self.hit.pop_front().unwrap_or(MINUS_ONE);
                 (format!("[\"ccHitCheckLM\",{},{},{}]", list(from), list(to), mask), r as i32)
             }
             Call::FaceTalk { me, g_deg } => (format!("[\"FaceTalk\",{},{}]", who(n, Some(me)), g_deg as i16), 0),

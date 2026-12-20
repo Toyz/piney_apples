@@ -325,7 +325,7 @@ font: `ccCalcTagPos` of the leaf's place 100 up, `SetType(1)`,
 
 In the port the rules emit `Out::Magus(Pic)`: `Particles`, `Gen` (kill,
 pause), `Shocks`, `ShockBurst`, `LeafAfterImage`, `Count`.
-`piney_effect::boss::magus` makes the generators (`start`, `gen_op`), the
+`piney_effect::boss::magus` makes the generators (`start`; `KeptGens::op`), the
 needles (`Needles`, drawn from the rules' `Needle` each frame), a leaf's
 burst (`leaf_explode`), a shock (`laser_shock`) and its burst
 (`shock_burst`); piney-game's `host/fx.rs` starts them from the shows and syncs

@@ -8,10 +8,11 @@
 
 use piney_data::field::ee;
 use piney_data::volume::Volume;
+use piney_data::vu0::ONE;
 
 use crate::chara::{Char, Env};
 use crate::event::{Event, Events, Who};
-use crate::param::{F_ONE, SkillParam, cond, elm, ty};
+use crate::param::{SkillParam, cond, elm, ty};
 use crate::rand::Rng;
 use crate::rules::damage::{ground_distance, side_types};
 use crate::scene::Scene;
@@ -593,9 +594,9 @@ pub(crate) fn cure_target(
                         n += 1;
                     }
                 }
-                if ee::lt(tp.cond.speed_value, F_ONE) {
+                if ee::lt(tp.cond.speed_value, ONE) {
                     tp.cond[cond::SPEED] = 0;
-                    tp.cond.speed_value = F_ONE;
+                    tp.cond.speed_value = ONE;
                     n += 1;
                 }
                 &[0, 1, 2, 8, 9, 10, 11, 12, 13]
@@ -703,7 +704,7 @@ pub fn target_condition_by_skill(ch: &Char, sid: i32) -> i32 {
         175 => i32::from(c[cond::REGENE_HP]),
         176 => i32::from(c[cond::REGENE_SP]),
         177 => {
-            if ee::le(c.speed_value, F_ONE) {
+            if ee::le(c.speed_value, ONE) {
                 0
             } else {
                 i32::from(c[cond::SPEED])

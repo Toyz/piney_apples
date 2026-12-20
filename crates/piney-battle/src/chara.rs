@@ -10,6 +10,7 @@ use crate::event::{Event, Events, Who};
 use crate::param::*;
 use crate::tables::Tables;
 use piney_data::volume::Volume;
+use piney_data::vu0::ONE;
 
 /// `ccEnemyParam` / `ccBossParam`: the stats block a foe's `ccChar.param`
 /// (+4) points at.
@@ -260,8 +261,8 @@ impl Char {
             has_ai: false,
             anm_flag: 0,
             ent_root: 1,
-            pos: [0, 0, 0, F_ONE],
-            pos_p: [0, 0, 0, F_ONE],
+            pos: [0, 0, 0, ONE],
+            pos_p: [0, 0, 0, ONE],
             target_char: None,
             affect: AffectState::default(),
             spc_char: SpcChar { sys_msg_id: -1, hit_enabled: true, ..SpcChar::default() },
@@ -796,11 +797,11 @@ pub fn condition_time_count(ch: &mut Char, env: &Env, ev: &mut Events) {
     if c[cond::SPEED] > 0 {
         c[cond::SPEED] -= 1;
         if c[cond::SPEED] == 0 {
-            c.speed_value = F_ONE;
+            c.speed_value = ONE;
         }
     } else if c[cond::SPEED] < 0 {
         c[cond::SPEED] = 0;
-        c.speed_value = F_ONE;
+        c.speed_value = ONE;
     }
     let at_least_1 = |v: i32| if v == 0 { 1 } else { v } as i16;
     if c[cond::REGENE_HP] != 0 {

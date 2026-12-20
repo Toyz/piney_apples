@@ -11,7 +11,7 @@ use piney_data::vu0;
 
 use crate::boss::{Tables, WaveShock, ff_row, gen_row, va};
 use crate::draw::DrawRec;
-use crate::ee::{self, F, ONE, V4, VF0};
+use crate::ee::{self, F, NEG_HALF_PI, ONE, V4, VF0};
 use crate::effect::{EFFECT_LAYER, EffectCtrl};
 use crate::element::drawelm::AnmObj;
 use crate::files::ObjRef;
@@ -21,7 +21,6 @@ use crate::{Cx, VecRef, effect::debris, effect::dust};
 const THREE: [F; 4] = [0x4040_0000, 0x4040_0000, 0x4040_0000, ONE];
 /// The lightning's and the fire's transparency in flight.
 const HALF: F = 0x3f00_0000;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 /// The ice's burst: its CLUTs' suffix (@1798) on the explosion's objects.
 const ICE_CLUT: &str = "c1";
 /// The anchors a missile's trails follow: its place and its turn, by its

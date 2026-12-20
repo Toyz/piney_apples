@@ -6,14 +6,14 @@
 //! `ccBoss` +0x148: [`Set`]s, which the field applies in order
 //! ([`super::Out::Blur`]). docs/engine/boss.md "The blur".
 
+use crate::geom::wrap_hi;
+use piney_data::cc::PI;
 use piney_data::field::ee;
 use piney_data::libm;
+use piney_data::vu0::ONE;
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
 /// `Main`'s easing: a thirtieth of the gap a frame.
 const THIRTY: F = 0x41f0_0000;
 
@@ -178,10 +178,7 @@ impl BlurFunc {
             BlurFunc::Boss03 => {
                 // blurRad += pi/30, back by 2 pi past pi; the scale 1.01
                 // about 1 and the turn pi/1800 about 0 with its sine.
-                let mut r = ee::add(statics.boss03_rad.unwrap_or(0), 0x3dd6_7750);
-                if !ee::le(r, PI) {
-                    r = ee::sub(r, TWO_PI);
-                }
+                let r = wrap_hi(ee::add(statics.boss03_rad.unwrap_or(0), 0x3dd6_7750));
                 statics.boss03_rad = Some(r);
                 *scale = ee::add(ONE, ee::mul(0x3c23_d70a, libm::sinf(r)));
                 *turn = ee::mul(PI, ee::div(libm::sinf(r), 0x44e1_0000));
@@ -189,10 +186,7 @@ impl BlurFunc {
             }
             BlurFunc::Boss08B => {
                 // Boss03's, on its own static from 0.
-                let mut r = ee::add(statics.boss08b_rad, 0x3dd6_7750);
-                if !ee::le(r, PI) {
-                    r = ee::sub(r, TWO_PI);
-                }
+                let r = wrap_hi(ee::add(statics.boss08b_rad, 0x3dd6_7750));
                 statics.boss08b_rad = r;
                 *scale = ee::add(ONE, ee::mul(0x3c23_d70a, libm::sinf(r)));
                 *turn = ee::mul(PI, ee::div(libm::sinf(r), 0x44e1_0000));
@@ -201,10 +195,7 @@ impl BlurFunc {
             BlurFunc::Boss06 => {
                 // g_sinRot += 0.0349 (2 pi / 180), back by 2 pi past pi; the
                 // scale 1 + 0.2 sin, the turn kept.
-                let mut r = ee::add(statics.sin_rot, 0x3d0e_fa35);
-                if !ee::le(r, PI) {
-                    r = ee::sub(r, TWO_PI);
-                }
+                let r = wrap_hi(ee::add(statics.sin_rot, 0x3d0e_fa35));
                 statics.sin_rot = r;
                 *scale = ee::add(ONE, ee::mul(0x3e4c_cccd, libm::sinf(r)));
                 let _ = turn;

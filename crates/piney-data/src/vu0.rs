@@ -6,6 +6,7 @@
 //! With them `ccCoord`'s matrix setters. The one home of these routines:
 //! every crate calls them from here.
 
+use crate::cc::HALF_PI;
 use crate::field::ee::{add, div, mul, negative, sqrt, sub};
 
 /// A float as bits.
@@ -131,7 +132,6 @@ pub fn scale_matrix(s: [F; 3]) -> M4 {
 /// `S5432` (main 0x002f7520): `_sceVu0ecossin`'s sine polynomial, the
 /// coefficients of t^9, t^7, t^5 and t^3.
 const S5432: V4 = [0x362e_9c14, 0xb94f_b21f, 0x3c08_873e, 0xbe2a_aaa4];
-const HALF_PI: F = 0x3fc9_0fdb;
 
 /// `_sceVu0ecossin` (main 0x001109b8) as the `sceVu0RotMatrix*` routines
 /// call it on `pi/2 -+ |angle|`: the cosine an odd polynomial in that (its

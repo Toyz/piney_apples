@@ -1,22 +1,21 @@
 //! Kyvia's pictures. The fight's particle generators as its rules start,
-//! kill and pause them ([`start`], [`gen_op`]); the meteors
+//! kill and pause them ([`start`], [`KeptGens::op`]); the meteors
 //! (`ccBossEffMeteoriteMissile`, MUT 0x0047aa90) and the second fight's
 //! bolts (`ccBossEffThunderbolt`, OUT 0x00477410) drawn from the flights
 //! their rules left, with trails, smoke and rocks; the third's magical ball
 //! (`ccBossEffMagicalBall`, QUA 0x0036b4e0) and the fourth's hell's express
 //! (`HellSpecialExpress`, QUA 0x0036cdc0). docs/engine/boss-kyvia*.md.
 
+use crate::ee::{self, F, ONE, PI, V4, VF0, pi_limit};
 use piney_battle::boss::Follow;
 use piney_battle::boss::kyvia::hell::{Hell as HellRules, HellHost, HellOut};
 use piney_battle::boss::kyvia::magic_ball::{BallHost, BallOut, MagicalBall};
 use piney_battle::boss::kyvia::thunder::{Bolt as Strokes, BoltData};
 use piney_battle::boss::kyvia::{Gen, GenOp, Held, Meteorite as Flights, Place, Table};
-use piney_battle::rand::Rng;
 use piney_data::vu0;
 
-use crate::boss::{Tables, ff_row, gen_row, va};
+use crate::boss::{GenSpec, KeptGens, Tables, ff_row, gen_row, va};
 use crate::draw::DrawRec;
-use crate::ee::{self, F, ONE, V4, VF0};
 use crate::effect::{EFFECT_LAYER, EffectCtrl};
 use crate::element::drawelm::AnmObj;
 use crate::files::ObjRef;
@@ -25,9 +24,6 @@ use crate::{CharRef, Cx, VecRef, effect::debris};
 
 const THREE: [F; 4] = [0x4040_0000, 0x4040_0000, 0x4040_0000, ONE];
 const HALF: F = 0x3f00_0000;
-const PI: F = ee::PI;
-const TWO_PI: F = 0x40c9_0fdb;
-const NEG_PI: F = 0xc049_0fdb;
 
 /// The anchors the fight's moving members publish ([`anchor`]) and the
 /// meteors' places (`0x2000_0000 | slot << 4 | meteor`).
@@ -62,21 +58,8 @@ fn tables_of(t: Table) -> (u32, u32) {
     }
 }
 
-/// `new ccParticleGenerator(row, ff...)` of `which`, its row changed by
-/// `edit` first (the game writes some rows before it makes them), with its
-/// `distSW`.
-fn make(cx: &mut Cx, t: &Tables, which: Gen, edit: impl FnOnce(&mut GenParam)) -> Option<crate::particle::Generator> {
-    let r = which.rows();
-    let (gens, _) = tables_of(r.table);
-    let (_, ffs) = tables_of(r.ff_table);
-    let ff = std::array::from_fn(|k| r.ff.get(k).map_or(0, |&f| ff_row(ffs, u32::from(f))));
-    let mut g = t.generator_edited(cx, gen_row(gens, u32::from(r.row)), ff, edit)?;
-    g.dist_sw = r.dist_sw;
-    Some(g)
-}
-
 /// The generators the fight keeps, by the member that holds each.
-pub type Kept = std::collections::HashMap<Held, GenRef>;
+pub type Kept = KeptGens<Held>;
 
 /// One of the fight's starts (`Out::KyviaParticles`): made where it
 /// stands, started, and kept where the fight keeps it.
@@ -89,7 +72,7 @@ pub fn start(cx: &mut Cx, t: &Tables, kept: &mut Kept, which: Gen, at: Place, he
         Gen::Ball(b) => b.life(),
         _ => None,
     };
-    let Some(mut g) = make(cx, t, which, |p| {
+    let Some(mut g) = GenSpec::of(which.rows(), tables_of).make(cx, t, |p| {
         // ThunderboltAtk's row 17: its life the thunder's time, radius 50,
         // rate 20 (OUT gcmn 0x004dcf18).
         if let Some(time) = life {
@@ -123,39 +106,7 @@ pub fn start(cx: &mut Cx, t: &Tables, kept: &mut Kept, which: Gen, at: Place, he
         }
     }
     let r = cx.particles.start(g);
-    if let Some(h) = held {
-        kept.insert(h, r);
-    }
-}
-
-/// What the fight does to a generator it keeps: `ParticleKill` (kept on),
-/// its `pauseFlag`, or let go.
-pub fn gen_op(cx: &mut Cx, kept: &mut Kept, held: Held, op: GenOp) {
-    match op {
-        GenOp::Kill => {
-            if let Some(&r) = kept.get(&held) {
-                cx.particles.particle_kill(r);
-            }
-        }
-        GenOp::Pause(on) => {
-            if let Some(g) = kept.get(&held).and_then(|&r| cx.particles.get_mut(r)) {
-                g.pause = on;
-            }
-        }
-        GenOp::Forget => {
-            kept.remove(&held);
-        }
-    }
-}
-
-/// `ccRandF`'s source for a flight the manager makes alone: the host's
-/// `genrand`.
-struct Gen32<'a>(&'a mut dyn crate::Host);
-
-impl Rng for Gen32<'_> {
-    fn rand(&mut self) -> i32 {
-        self.0.genrand() as i32
-    }
+    kept.keep(held, r);
 }
 
 /// `ccBossEffMeteoriteMissile` in a manager slot: each meteor's fireball
@@ -201,7 +152,7 @@ impl Meteorite {
 
     /// `Create(pos, range, n, 0, 0, 0)`: a shower the manager runs itself.
     pub fn alone(cx: &mut Cx, t: &Tables, slot: usize, pos: V4, range: F, n: usize) -> Meteorite {
-        let f = Flights::make(&mut Gen32(&mut *cx.host), pos, range, n);
+        let f = Flights::make(&mut cx.cc(), pos, range, n);
         let mut m = Meteorite::new(cx, t, slot, -1, n);
         m.own = Some(Box::new(f));
         m
@@ -289,12 +240,7 @@ impl Meteorite {
         rot[2] = ee::sub(rot[2], PI);
         rot[0] = 0;
         rot[1] = 0;
-        if !ee::le(rot[2], PI) {
-            rot[2] = ee::sub(rot[2], TWO_PI);
-        }
-        if ee::lt(rot[2], NEG_PI) {
-            rot[2] = ee::add(rot[2], TWO_PI);
-        }
+        rot[2] = pi_limit(rot[2]);
         debris::eff_smoke_rock(ctrl, cx, now, rot, 0x4296_0000, 20, -1);
     }
 }
@@ -324,7 +270,7 @@ impl Bolt {
     /// it: a bolt the manager runs itself.
     pub fn alone(cx: &mut Cx, pos: V4, th: (i32, i32, i16), dat: &BoltData, offset: V4) -> Bolt {
         let (time, range, num) = th;
-        let mut b = Strokes::new(&mut Gen32(&mut *cx.host), pos, time, range, num, dat);
+        let mut b = Strokes::new(&mut cx.cc(), pos, time, range, num, dat);
         b.off_set = offset;
         let mut me = Bolt::new(cx, -1);
         me.own = Some(Box::new(b));
@@ -338,7 +284,7 @@ impl Bolt {
     /// The manager's `Draw` of a bolt it runs itself; false at its end.
     pub fn run(&mut self, cx: &mut Cx, t: &Tables) -> bool {
         let Some(mut b) = self.own.take() else { return false };
-        let alive = b.stroke(&mut Gen32(&mut *cx.host));
+        let alive = b.stroke(&mut cx.cc());
         self.draw(cx, t, &b);
         self.own = Some(b);
         alive
@@ -413,7 +359,7 @@ impl Ball {
 
     /// `Create(ran, pos, 0, 0)`: a ball the manager runs itself.
     pub fn alone(cx: &mut Cx, ran: F, pos: V4) -> Ball {
-        let b = MagicalBall::new(&mut Gen32(&mut *cx.host), ran, pos);
+        let b = MagicalBall::new(&mut cx.cc(), ran, pos);
         let mut me = Ball::new(cx, -1);
         me.own = Some(Box::new(b));
         me
@@ -426,7 +372,7 @@ impl Ball {
     /// The manager's `Draw` of a ball it runs itself.
     pub fn run(&mut self, ctrl: &mut EffectCtrl, cx: &mut Cx, t: &Tables) -> bool {
         let Some(mut b) = self.own.take() else { return false };
-        let mut kept = Kept::new();
+        let mut kept = Kept::default();
         let alive = b.draw(&mut AloneBall { cx: &mut *cx, t, kept: &mut kept });
         publish(ctrl, &b);
         self.draw(cx, &b);
@@ -512,7 +458,7 @@ impl Hell {
                 a.clut.push((f, t));
             }
         }
-        Hell { rules_slot, anm, own: None, blur: (0x6580_8080, 0x3f81_47ae), kept: Kept::new() }
+        Hell { rules_slot, anm, own: None, blur: (0x6580_8080, 0x3f81_47ae), kept: Kept::default() }
     }
 
     /// `HellSpecialExpressCreate(pos, data)` with no callback and a blur of
@@ -524,7 +470,7 @@ impl Hell {
             (an.frames, an.looping)
         });
         let clips = |name: &str| (name == "ANM_ex31lhit").then_some(clip).flatten();
-        let h = HellRules::new(&mut Gen32(&mut *cx.host), pos, rot, None, kyvia_lv, &clips);
+        let h = HellRules::new(&mut cx.cc(), pos, rot, None, kyvia_lv, &clips);
         HellRules::start_gens(&mut AloneHell { cx: &mut *cx, t, kept: &mut me.kept, blur: &mut me.blur });
         me.own = Some(Box::new(h));
         me
@@ -592,7 +538,7 @@ impl HellHost for AloneHell<'_, '_> {
     }
 
     fn rand(&mut self) -> i32 {
-        self.cx.host.genrand() as i32
+        self.cx.cc_rand()
     }
 
     fn callback(&mut self, _target: Option<usize>) {}
@@ -604,15 +550,15 @@ impl HellHost for AloneHell<'_, '_> {
             HellOut::Blur(Set::Abgr(v)) => self.blur.0 = v,
             HellOut::Blur(Set::Scale(v)) => self.blur.1 = v,
             HellOut::Quake(q) => {
-                let mut g = Gen32(&mut *self.cx.host);
+                let mut g = self.cx.cc();
                 for v in q {
-                    piney_battle::enemy::ai::rand_f(&mut g, v);
+                    ee::rand_f(&mut g, v);
                 }
             }
             HellOut::Gen(which, at, held) => start(self.cx, self.t, self.kept, Gen::Hell(which), at, held),
             HellOut::Kill(h) => {
-                gen_op(self.cx, self.kept, h, GenOp::Kill);
-                gen_op(self.cx, self.kept, h, GenOp::Forget);
+                self.kept.op(self.cx, h, GenOp::Kill);
+                self.kept.op(self.cx, h, GenOp::Forget);
             }
             _ => {}
         }

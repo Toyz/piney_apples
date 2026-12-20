@@ -8,6 +8,10 @@
 //! `main`s go through [`Seam`], an enemy's through [`EnemySeam`]. The rules
 //! are in docs/engine/battle.md ("Enemies appearing").
 
+use crate::geom::{
+    self, F, HALF_PI, M4, ONE, TWO_PI, UNIT, V4, add, apply, atan2f, deg2rad, div, from_int, le, lt, mul, pi_limit,
+    rad2deg, rot_matrix_x, rot_matrix_y, rot_matrix_z, set_dirc, sinf, sub,
+};
 use piney_data::save::SaveData;
 use piney_data::tables::types::EntryFunc;
 use piney_data::volume::Volume;
@@ -16,10 +20,6 @@ use crate::chara::{AffectFunc, Char, Env};
 use crate::enemy::ai::{self, Ai, Enemy, EntryParam, Frame};
 use crate::enemy::blocks::InfoRef;
 use crate::enemy::motion::{At, Call, Motion, MotionData, MotionWorld};
-use crate::geom::{
-    self, F, M4, UNIT, V4, add, apply, atan2f, deg2rad, div, from_int, le, lt, mul, rad2deg, rot_matrix_x,
-    rot_matrix_y, rot_matrix_z, set_dirc, sinf, sub,
-};
 use crate::param::{Base, Elm};
 use crate::rand::Rng;
 use crate::rules::affect::AffectCtx;
@@ -27,11 +27,6 @@ use crate::scene::Scene;
 use crate::tables::{self, Tables};
 use crate::world::{AnmSlot, CharHit, Note, World};
 
-const ONE: F = geom::ONE;
-const PI: F = geom::PI;
-const TWO_PI: F = geom::TWO_PI;
-const HALF_PI: F = geom::HALF_PI;
-const NEG_PI: F = 0xc049_0fdb;
 /// `FZeroPosition` (main 0x002f7390) and `vf0`: (0, 0, 0, 1).
 pub const ZERO_POS: V4 = geom::VF0;
 
@@ -1020,13 +1015,7 @@ pub fn routine(
     let q = world.w2p(pos);
     let p = [mul(q[0], geom::MINUS_ONE), mul(q[1], geom::MINUS_ONE), 0, ONE];
     *o.pl_dist = geom::length_on(volume, p);
-    let mut d = add(HALF_PI, atan2f(p[1], p[0]));
-    if !le(d, PI) {
-        d = sub(d, TWO_PI);
-    }
-    if lt(d, NEG_PI) {
-        d = add(d, TWO_PI);
-    }
+    let d = pi_limit(add(HALF_PI, atan2f(p[1], p[0])));
     *o.pl_dirc = d;
     *o.disp_sw = le(*o.pl_dist, geom::k(7000.0));
     if !le(*o.pl_dist, geom::k(10000.0)) {
@@ -1136,7 +1125,7 @@ impl McPart {
                 self.eff.pos = [t[0], t[1], t[2], ONE];
                 self.mat = random_turn(cc);
                 if self.status == 1 {
-                    let mut r = crate::enemy::ai::rand_f(cc, 0x3e4c_cccd);
+                    let mut r = crate::geom::rand_f(cc, 0x3e4c_cccd);
                     self.rnd = r;
                     if lt(r, 0) {
                         r = mul(r, geom::MINUS_ONE);
@@ -1151,7 +1140,7 @@ impl McPart {
                 let t = self.mat[3];
                 let mut at = [t[0], t[1], t[2], ONE];
                 let m = random_turn(cc);
-                let r = crate::enemy::ai::rand_f(cc, geom::k(20.0));
+                let r = crate::geom::rand_f(cc, geom::k(20.0));
                 let base = sub(geom::k(400.0), mul(geom::k(6.0), from_int(i32::from(self.mc_act_cnt))));
                 let v = apply(&m, [add(base, r), 0, 0, ONE]);
                 at = geom::vadd(at, v);
@@ -1172,15 +1161,7 @@ impl McPart {
                 self.rad_cnt = turn(self.rad_cnt, 1638);
                 self.speed = mul(geom::k(20.0), mul(0x3f66_6666, sinf(self.rad_cnt)));
                 let v = [geom::neg(self.speed), 0, 0, ONE];
-                let mut s = mul(0x3d93_74bc, geom::cosf(self.rad_cnt));
-                self.speed = s;
-                if !le(s, PI) {
-                    s = sub(s, TWO_PI);
-                    self.speed = s;
-                }
-                if lt(self.speed, NEG_PI) {
-                    self.speed = add(self.speed, TWO_PI);
-                }
+                self.speed = pi_limit(mul(0x3d93_74bc, geom::cosf(self.rad_cnt)));
                 let m = rot_matrix_x(&self.mat, self.speed);
                 let m = rot_matrix_y(&m, self.speed);
                 let m = rot_matrix_z(&m, self.speed);
@@ -1202,7 +1183,7 @@ impl McPart {
             4 => {
                 self.rad_cnt = turn(self.rad_cnt, 758);
                 self.speed = mul(geom::k(8.0), sinf(self.rad_cnt));
-                let z = crate::enemy::ai::rand_f(cc, 0x3f99_999a);
+                let z = crate::geom::rand_f(cc, 0x3f99_999a);
                 let v = apply(&self.mat, [self.speed, 0, z, ONE]);
                 self.eff.pos = geom::vadd(self.eff.pos, v);
                 shrink(&mut self.eff.scale_x, ONE, 0x3cf5_c28f);
@@ -1715,13 +1696,7 @@ impl EntryCtrl {
         let step = deg2rad(rad2deg(div(TWO_PI, from_int(n))));
         let start = deg2rad((i32::from(rad2deg(heading)) - 16384) as i16);
         for i in 0..n {
-            let mut a = add(div(step, geom::k(2.0)), add(start, mul(step, from_int(i))));
-            if !le(a, PI) {
-                a = sub(a, TWO_PI);
-            }
-            if lt(a, NEG_PI) {
-                a = add(a, TWO_PI);
-            }
+            let a = pi_limit(add(div(step, geom::k(2.0)), add(start, mul(step, from_int(i)))));
             let m = rot_matrix_z(&UNIT, a);
             let mut v = apply(&m, [geom::k(300.0), 0, 0, ONE]);
             v = geom::vadd(v, centre);
@@ -2184,11 +2159,6 @@ pub fn chip_centre(cx: i32, cy: i32) -> V4 {
     [c(cx), c(cy), 0, ONE]
 }
 
-/// `ccGetDist(a, b)` (main 0x001d9dd0).
-fn get_dist(a: V4, b: V4) -> F {
-    crate::enemy::ai::get_dist(a, b)
-}
-
 /// `WORLD::SetMagicCircle()` (gcmn 0x005ab610): the field's 16 entries, 4, 8
 /// or 12 of them magic circles by `circleOfs` (3: none; a story area: all),
 /// one in each of the 4 x 4 blocks of 10 x 10 chips at a site `fieldrand`
@@ -2241,9 +2211,9 @@ pub fn world_set_magic_circle(
                 let mut ep = entry_param_clear();
                 ep.pos = chip_centre(chx, chy);
                 ep.pos[2] = field.height(ep.pos[0], ep.pos[1]);
-                let mut d = get_dist(start, ep.pos);
+                let mut d = geom::get_dist(cx.st.volume, start, ep.pos);
                 for &p in &placed {
-                    if lt(get_dist(p, ep.pos), geom::k(6000.0)) {
+                    if lt(geom::get_dist(cx.st.volume, p, ep.pos), geom::k(6000.0)) {
                         d = geom::k(4000.0);
                     }
                 }

@@ -513,7 +513,7 @@ fn gen_json(which: Gen, at: &Place, held: Option<Held>) -> String {
         r.row,
         ff.join(","),
         u8::from(r.dist_sw),
-        r.tex
+        r.tex.unwrap_or(-1)
     )
 }
 

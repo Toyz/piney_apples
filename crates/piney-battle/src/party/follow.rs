@@ -184,8 +184,7 @@ impl Follow<'_> {
             let off = self.mt.angle_offset(k);
             let a = deg2rad((i32::from(s0) + i32::from(off)) as i16);
             let mut g = geom::VF0;
-            g[0] = add(g[0], mul(F_200, sinf(a)));
-            g[1] = sub(g[1], mul(F_200, cosf(a)));
+            g = crate::geom::ahead(g, F_200, a);
             let h = atan2f(sub(g[1], p[1]), sub(g[0], p[0]));
             let h = turn(h, 16384);
             let mut d = vsub(g, p);

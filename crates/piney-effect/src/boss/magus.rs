@@ -1,23 +1,21 @@
 //! Magus's pictures (MUT gcmn boss03.cpp, bosseff.cpp): the leaves'
 //! generators as the fight starts, kills and pauses them ([`start`],
-//! [`gen_op`]); the needles (`ccBossEffNeedle` 0x00481180, `Draw`
+//! [`KeptGens::op`](crate::boss::KeptGens::op)); the needles (`ccBossEffNeedle` 0x00481180, `Draw`
 //! 0x004814d0), drawn from the rules' state; a leaf's burst
 //! (`ccBoss03LeafExplode::Draw` 0x004a7100); a laser shock where its beam
 //! meets the ground (`ccBoss03LaserShock::Draw` 0x004a7630) and its burst.
 //! docs/engine/boss-magus.md, "The pictures".
 
-use piney_battle::boss::GenOp;
 use piney_battle::boss::magus::leaf::Explode;
 use piney_battle::boss::magus::{Gen, Held, Needle as Life, Place};
 use piney_battle::geom;
-use piney_battle::rand::Rng;
 
 use crate::draw::DrawRec;
-use crate::ee::{self, F, V4, VF0};
+use crate::ee::{self, F, NEG_HALF_PI, V4, VF0};
 use crate::eff::Eff;
 use crate::effect::{EFFECT_LAYER, EffectCtrl};
 use crate::files::ObjRef;
-use crate::particle::{GenRef, Generator};
+use crate::particle::Generator;
 use crate::{CharRef, Cx, VecRef, effect::debris};
 
 const HALF: F = 0x3f00_0000;
@@ -25,7 +23,6 @@ const HALF: F = 0x3f00_0000;
 /// `ccBoss::Draw`, on the layer the effect manager's pass left active,
 /// `charLayer` (5, priority 10).
 const CHAR_LAYER: i16 = 10;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 
 /// The anchors a leaf's marker publishes (`ccLeafMark` +0xb0), by the
 /// leaf's character.
@@ -37,27 +34,19 @@ pub fn marker_anchor(c: usize) -> u32 {
 }
 
 /// The generators the leaves keep.
-pub type Kept = std::collections::HashMap<Held, GenRef>;
+pub type Kept = crate::boss::KeptGens<Held>;
 
 /// `new ccParticleGenerator(row, ff...)` of `which` as its maker leaves
 /// it: distSW, a forced `gSync`, `pTexMod`.
 fn make(cx: &mut Cx, t: &crate::boss::Tables, which: Gen) -> Option<Generator> {
     use crate::boss::va;
-    let r = which.rows();
-    let (gens, ffs) = match which {
+    let tables = match which {
         Gen::Marker(_) => (va::LEAF_MARKER, va::LEAF_MARKER_FF),
         Gen::Charge => (va::CHARGE, va::CHARGE_FF),
         Gen::LeafDead => (va::LEAF_DEAD, va::LEAF_DEAD_FF),
         Gen::Thunder => (va::THUNDER, va::THUNDER_FF),
     };
-    let ff = std::array::from_fn(|k| r.ff.get(k).map_or(0, |&f| crate::boss::ff_row(ffs, u32::from(f))));
-    let mut g = t.generator(cx, crate::boss::gen_row(gens, u32::from(r.row)), ff)?;
-    g.dist_sw = r.dist_sw;
-    if let Some(s) = r.g_sync {
-        g.g_sync = s;
-    }
-    g.p_tex_mod = r.tex;
-    Some(g)
+    crate::boss::GenSpec::of(which.rows(), |_| tables).make(cx, t, |_| {})
 }
 
 /// One of Magus's starts (`Out::Magus(Pic::Particles)`).
@@ -71,37 +60,7 @@ pub fn start(cx: &mut Cx, t: &crate::boss::Tables, kept: &mut Kept, which: Gen, 
         }
     }
     let r = cx.particles.start(g);
-    if let Some(h) = held {
-        kept.insert(h, r);
-    }
-}
-
-/// What a leaf does to a generator it keeps.
-pub fn gen_op(cx: &mut Cx, kept: &mut Kept, held: Held, op: GenOp) {
-    match op {
-        GenOp::Kill => {
-            if let Some(&r) = kept.get(&held) {
-                cx.particles.particle_kill(r);
-            }
-        }
-        GenOp::Pause(on) => {
-            if let Some(g) = kept.get(&held).and_then(|&r| cx.particles.get_mut(r)) {
-                g.pause = on;
-            }
-        }
-        GenOp::Forget => {
-            kept.remove(&held);
-        }
-    }
-}
-
-/// `ccRandF`'s source for needles a manager makes alone.
-struct Gen32<'a>(&'a mut dyn crate::Host);
-
-impl Rng for Gen32<'_> {
-    fn rand(&mut self) -> i32 {
-        self.0.genrand() as i32
-    }
+    kept.keep(held, r);
 }
 
 /// `ccBossEffNeedle` in a manager slot: each needle xeffect's
@@ -124,7 +83,7 @@ impl Needles {
     /// manager (the probe's).
     #[allow(clippy::too_many_arguments)]
     pub fn alone(cx: &mut Cx, pos: V4, scale: F, speed: F, alpha: F, n: i32, t0: i32, t1: i32) -> Needles {
-        let life = Life::new(&mut Gen32(&mut *cx.host), pos, scale, speed, alpha, n, t0, t1);
+        let life = Life::new(&mut cx.cc(), pos, scale, speed, alpha, n, t0, t1);
         Needles { own: Some(Box::new(life)), ..Needles::new(cx, -1) }
     }
 

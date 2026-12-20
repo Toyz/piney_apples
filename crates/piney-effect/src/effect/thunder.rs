@@ -126,13 +126,6 @@ pub fn fptosi(v: F) -> i32 {
     ee::to_int(v)
 }
 
-/// `ccRandF(x)` (main 0x001d9a90): `x * (int)genrand() / 2^31` in double
-/// precision.
-pub fn rand_f(cx: &mut Cx, x: F) -> F {
-    let r = f64::from(cx.host.genrand() as i32);
-    ((f64::from(f32::from_bits(x)) * (r / 2_147_483_648.0)) as f32).to_bits()
-}
-
 /// `(float)((double)a + fabs((double)b))`.
 pub(crate) fn add_abs(a: f64, b: F) -> F {
     ((a + f64::from(f32::from_bits(b)).abs()) as f32).to_bits()
@@ -214,7 +207,7 @@ impl ThunderBolt {
     /// `SetBreakPoint()` (gcmn 0x005013f0).
     fn set_break_point(&mut self, cx: &mut Cx) {
         for i in 0..self.num.max(0) as usize {
-            self.thunder_tbl[i].break_point = (cx.host.genrand() as i32 & 7).abs() + 5;
+            self.thunder_tbl[i].break_point = (cx.cc_rand() & 7).abs() + 5;
         }
     }
 
@@ -223,8 +216,8 @@ impl ThunderBolt {
         let r = ee::div(self.bottom_range, 0x4120_0000);
         for i in 0..self.num.max(0) as usize {
             let mut spot = VF0;
-            let m = vu0::rot_matrix_z(&vu0::UNIT, rand_f(cx, ee::PI));
-            spot[1] = ee::sub(self.bottom_range, rand_f(cx, r));
+            let m = vu0::rot_matrix_z(&vu0::UNIT, cx.rand_f(ee::PI));
+            spot[1] = ee::sub(self.bottom_range, cx.rand_f(r));
             let spot = ee::apply(&m, spot);
             self.thunder_tbl[i].spot = ee::vadd(spot, self.center_pos);
         }
@@ -241,7 +234,7 @@ impl ThunderBolt {
         const MODEL_RANGE: F = 0x4348_0000;
         let range = ee::mul(0x3a91_a2b4, MODEL_RANGE);
         for i in 0..self.num.max(0) as usize {
-            let scale = add_abs(f64::from(self.default_scale), rand_f(cx, ee::from_int(self.rand_scale)));
+            let scale = add_abs(f64::from(self.default_scale), cx.rand_f(ee::from_int(self.rand_scale)));
             let mut spot_new = self.thunder_tbl[i].spot;
             for _ in 0..self.thunder_tbl[i].break_point {
                 let mut mat = vu0::UNIT;
@@ -250,8 +243,8 @@ impl ThunderBolt {
                 mat[0][0] = scale;
                 mat[1][1] = range;
                 mat[2][2] = scale;
-                let rot = rand_f(cx, ee::PI);
-                let x_rot = add_abs(f64::from(f32::from_bits(self.default_angle)), rand_f(cx, self.rand_angle));
+                let rot = cx.rand_f(ee::PI);
+                let x_rot = add_abs(f64::from(f32::from_bits(self.default_angle)), cx.rand_f(self.rand_angle));
                 let mat = vu0::rot_matrix_z(&vu0::rot_matrix_x(&mat, x_rot), rot);
                 let test = vu0::rot_matrix_z(&vu0::rot_matrix_x(&test, x_rot), rot);
                 let spot = spot_new;
@@ -379,7 +372,7 @@ pub fn thunder_pos_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
     let dat = cx.spells.data.thunder.skill_thunder_eff2;
     while n != 0 {
         let k = new_effect2(&mut cx.spells.effect2, 1);
-        let num = (cx.host.genrand() as i32 & 7).abs() + 1;
+        let num = (cx.cc_rand() & 7).abs() + 1;
         let bolt = ThunderBolt::new(cx, p, 1, 0x437a_0000, num, Some(dat));
         if let Some(k) = k {
             cx.spells.effect2[k].bolt = Some(Box::new(bolt));

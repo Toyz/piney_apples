@@ -17,13 +17,10 @@ use super::{
 use crate::boss::blur::Set;
 use crate::boss::systems::{BossSystem, Hook, Others};
 use crate::boss::{BossBase, Cx, Out, VF0};
-use crate::enemy::ai::rand_f;
-use crate::geom::{self, V4};
+use crate::geom::{self, ONE, PI, V4, rand_f};
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
 /// The fourth fight's own particle rows, `distSW` off but for the smoke,
 /// the beams' bursts and the ball's gathering.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -61,7 +58,7 @@ pub enum Make {
 
 impl Make {
     pub fn rows(self) -> GenRow {
-        let g = |table, row, ff: &'static [u8]| GenRow { table, row, ff, ff_table: table, dist_sw: false };
+        let g = |table, row, ff: &'static [u8]| GenRow::new(table, row, ff, false);
         let k = Table::Kyvia;
         match self {
             Make::Wall(3) => GenRow { ff_table: Table::MissileSmoke, ..g(k, 25, &[17]) },

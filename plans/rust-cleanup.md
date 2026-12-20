@@ -619,12 +619,15 @@ Where the code does by hand, per kind, what a system should do once:
       info, back_to_list}`, `Ctx::pushed_key`, a `MenuTail` trait.
       (worklog 672: `menus::MENUS`; `info` is `open_info` / `change_info`;
       `talk::PageTail` holds the pages' tails once for `Tail` and `Then`.)
-- [ ] A shared `cc` math module: `get_dist`, `get_dist3d`, `get_dirc`,
+- [x] A shared `cc` math module: `get_dist`, `get_dist3d`, `get_dirc`,
       `get_dirc_chg`, `rand_f`, named angle wraps (`wrap_hi_lo`,
       `wrap_lo_hi`, `wrap_hi`, `wrap_lo`: the order matters), `cam_matrix`,
       `orbit`, the PI constants (redefined in 39 files), one host-to-`Rng`
       adapter, one newlib `rand` (five copies), `GenSpec` / `KeptGens<H>`
       for particle generators, `UNIT` matrix (nine copies).
+      (worklog 674: `piney_data::cc`; the order does not matter, checked on
+      all 2^32 floats, so `pi_limit`, `wrap_hi`, `wrap_lo`; `orbit` is
+      `ahead`; piney-effect's `CcRand`; geom a prelude over cc.)
 - [ ] One little-endian reader trait (about ten copies, each with
       `try_into().unwrap()`); `PerVolume<T>`, `VolumeInfo`, `VolumeRules`
       (no more `[OnceLock; 4]` and `v as usize`, `party_ai`'s 39 `later`

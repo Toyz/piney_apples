@@ -6,10 +6,9 @@
 //! `ccGetDist` (main 0x001d9dd0): on the ground, the third lane zeroed, in the
 //! EE's arithmetic. See docs/engine/sound.md ("The scenes' own sounds").
 
-use piney_data::field::ee::{add, div, from_int, lt, mul, sub};
-use piney_data::libm::sqrtf_on;
+use piney_data::cc::get_dist;
+use piney_data::field::ee::{div, from_int, lt, mul, sub};
 use piney_data::sound::Tables;
-use piney_data::volume::Volume;
 
 use crate::driver::{Command, Driver, WATER_TOWN};
 use crate::se3d::{self, V4};
@@ -50,14 +49,6 @@ const F_3500: u32 = 0x455a_c000;
 const F_M3000: u32 = 0xc53b_8000;
 const F_M6300: u32 = 0xc5c4_e000;
 const F_2_56: u32 = 0x4023_d70a;
-
-/// `ccGetDist(a, b)`: the volume's `sqrtf` of the ground part of `b - a`
-/// (`sqrt.s` from Outbreak on, OUT main 0x001e6e70).
-fn get_dist(volume: Volume, a: V4, b: V4) -> u32 {
-    let x = sub(b[0], a[0]);
-    let y = sub(b[1], a[1]);
-    sqrtf_on(volume, add(add(mul(x, x), mul(y, y)), mul(0, 0)))
-}
 
 /// A float's value truncated toward zero (`fptosi`).
 fn to_int(v: u32) -> i32 {
@@ -209,6 +200,7 @@ fn bgm_breed(d: &mut Driver, s: &SceneInput, out: &mut Vec<Command>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use piney_data::volume::Volume;
 
     fn f(v: f32) -> u32 {
         v.to_bits()

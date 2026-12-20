@@ -5,6 +5,7 @@
 
 use piney_data::tables::sjis::encode;
 use piney_data::tables::types as gt;
+use piney_data::vu0::ONE;
 
 /// `ccCharParamElement`: `ccBattleAbility` (pAtk pDef pHit pEva mAtk mDef
 /// mHit mEva), `ccAttribute` (soil water fire wind thunder dark) and
@@ -53,9 +54,6 @@ pub mod cond {
     pub const SPEED: usize = 15;
 }
 
-/// 1.0f, the bits `speedValue` holds at rest.
-pub const F_ONE: u32 = 0x3f80_0000;
-
 /// `ccCondition` (0x24 bytes): the sixteen shorts, then `speedValue` as
 /// its float bits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -66,7 +64,7 @@ pub struct Condition {
 
 impl Default for Condition {
     fn default() -> Self {
-        Condition { v: [0; 16], speed_value: F_ONE }
+        Condition { v: [0; 16], speed_value: ONE }
     }
 }
 

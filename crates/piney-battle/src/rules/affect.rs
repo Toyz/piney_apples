@@ -8,12 +8,13 @@
 
 use crate::chara::{AffectFunc, Char, spc_flag};
 use crate::event::{Event, Events, Who};
-use crate::param::{F_ONE, cond, elm, ty};
+use crate::param::{cond, elm, ty};
 use crate::rand::Rng;
 use crate::rules::exp::Party;
 use crate::rules::skill::check_type_of;
 use crate::scene::Scene;
 use crate::tables::Tables;
+use piney_data::vu0::ONE;
 
 /// What an affect needs from outside the characters.
 #[derive(Clone)]
@@ -258,7 +259,7 @@ pub fn clear_conditions(ch: &mut Char) {
     for i in 1..16 {
         ch.cond[i] = 0;
     }
-    ch.cond.speed_value = F_ONE;
+    ch.cond.speed_value = ONE;
 }
 
 /// Stores the new HP and SP; a character with `noDeathFlag` only gains.
@@ -509,7 +510,7 @@ pub fn condition_adjustment(ch: &mut Char, me: Who, ev: &mut Events) {
             ev.push(Event::HitEnable(me));
             ch.cond[cond::DEAD] = 0;
             *f &= !(spc_flag::GHOST | spc_flag::RESTRAINT);
-            ch.spc_char.cloak = F_ONE;
+            ch.spc_char.cloak = ONE;
             ch.spc_char.cnt = 0;
             if ch.spc_char.act_num != 2 {
                 ch.spc_char.act_num = 2;

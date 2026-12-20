@@ -11,16 +11,11 @@ use piney_data::field::ee;
 use super::{Follow, Gen, GenOp, Held, Place, beam};
 use crate::boss::blur::Set;
 use crate::boss::{Anm, BossBase, Cx, EffKind, Out, VF0};
-use crate::enemy::ai::rand_f;
-use crate::geom::{self, V4};
+use crate::geom::{self, ONE, PI, V4, rand_f};
 use crate::rand::Rng;
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const NEG_PI: F = 0xc049_0fdb;
 /// `SoulNum`: the souls `Init` makes.
 const SOULS: usize = 3;
 
@@ -90,17 +85,6 @@ pub struct Hell {
     pub bung_drawn: bool,
 }
 
-/// An angle into -pi..pi, once each way.
-fn wrap(mut v: F) -> F {
-    if !ee::le(v, PI) {
-        v = ee::sub(v, TWO_PI);
-    }
-    if ee::lt(v, NEG_PI) {
-        v = ee::add(v, TWO_PI);
-    }
-    v
-}
-
 impl Hell {
     /// `Clear` and `Init(pos, dataSet)` (QUA gcmn 0x0036cdc0): the spline
     /// from `pos` up and back by the camera's turn (`rot`, the active
@@ -120,7 +104,7 @@ impl Hell {
         let k = if kyvia_lv == 3 { 0xc000_0000 } else { 0x3f99_999a };
         let leg = |cc: &mut dyn Rng| {
             let r = rand_f(cc, 0x3f00_0000);
-            let turn = wrap(ee::add(rot[2], ee::add(PI, r)));
+            let turn = geom::pi_limit(ee::add(rot[2], ee::add(PI, r)));
             let m = geom::rot_matrix_z(&geom::UNIT, turn);
             let m = geom::rot_matrix_x(&m, rand_f(cc, 0x3e4c_cccd));
             geom::apply(&m, [0, ee::mul(0x4448_0000, k), 0, ONE])

@@ -6,9 +6,9 @@
 //! warning"). Affect 11 is `FountainMenu3`'s `EntryAffect(fountain, plw, 11)`.
 
 use crate::chara::Char;
-use crate::enemy::ai::{EntryParam, rand_f};
+use crate::enemy::ai::EntryParam;
 use crate::enemy::entry::{Cx, EntryObj, Out, SAVE_FOUNTAIN, delete_cmnd, gimmick_char, rand_s};
-use crate::geom::{self, F, HALF_PI, ONE, PI, TWO_PI, V4, add, deg2rad, div, le, lt, mul, sub};
+use crate::geom::{self, F, HALF_PI, ONE, PI, TWO_PI, V4, add, deg2rad, div, lt, mul, rand_f, sub, wrap_hi};
 use crate::gimmick::Class;
 use crate::gimmick::prim::{self, GIM_RAD_INFO, OmniLight, Radiate};
 use crate::world::{AnmSlot, World};
@@ -248,11 +248,6 @@ fn spring(etc: &mut Etc, cnt: F, zoom: F, frames: F) {
     etc.spring_dec = div(etc.spring_cnt, frames);
 }
 
-/// An angle past pi taken back by 2 pi.
-fn wrap(v: F) -> F {
-    if le(v, PI) { v } else { sub(v, TWO_PI) }
-}
-
 /// `ccGimEtc::ctrlFountain()` (gcmn 0x00456fb0), see the module's header.
 fn ctrl_fountain(cx: &mut Cx, who: usize, o: &mut EntryObj, etc: &mut Etc) -> bool {
     match o.act_num {
@@ -309,7 +304,7 @@ fn ctrl_fountain(cx: &mut Cx, who: usize, o: &mut EntryObj, etc: &mut Etc) -> bo
             let to = add(geom::k(150.0), mul(geom::k(230.0), s));
             geom::set_dist(&mut cx.scene.chars[who].pos[2], to, 0x3dcc_cccd);
             let s = libm::sinf(etc.rad_cnt);
-            o.dirc[2] = wrap(add(o.dirc[2], mul(0x3f19_999a, s)));
+            o.dirc[2] = wrap_hi(add(o.dirc[2], mul(0x3f19_999a, s)));
         }
         3 => {
             let c = o.act_cnt;
@@ -350,7 +345,7 @@ fn ctrl_fountain(cx: &mut Cx, who: usize, o: &mut EntryObj, etc: &mut Etc) -> bo
                 cx.out.push(Out::TrapRemoved { pos: p });
             }
             if n < 31 {
-                o.dirc[2] = wrap(add(o.dirc[2], 0x3ed6_7750));
+                o.dirc[2] = wrap_hi(add(o.dirc[2], 0x3ed6_7750));
             }
             if n == 80 {
                 next(o);

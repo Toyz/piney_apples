@@ -4,13 +4,13 @@
 //! matrix to the buffer, the near point, the scissor and guard band, and the
 //! two blends by the packet's mode: the [`Setup`] VU1 gets at 0x184-0x194.
 
+use piney_data::cc::MINUS_ONE;
 use piney_data::field::ee;
 use piney_data::model::VertexBox;
 use piney_data::shadow::ShadowMesh;
 use piney_data::vu0::{self, F, M4, ONE, V4};
 use piney_data::vu1::sign;
 
-const MINUS_ONE: F = 0xbf80_0000;
 const HALF: F = 0x3f00_0000;
 const TWO: F = 0x4000_0000;
 const F8: F = 0x4100_0000;

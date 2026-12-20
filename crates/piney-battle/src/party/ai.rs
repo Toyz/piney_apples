@@ -7,6 +7,8 @@
 //! [`Call`] through [`Runtime::call`] where the game makes it. The rules and
 //! the message kinds are in docs/engine/battle.md ("Party AI").
 
+use piney_data::cc::MINUS_ONE;
+use piney_data::vu0::ONE;
 use std::collections::BTreeMap;
 
 use piney_data::field::ee;
@@ -15,7 +17,7 @@ use piney_data::volume::Volume;
 
 use crate::chara::{Char, cdiv, cmod};
 use crate::geom;
-use crate::param::{F_ONE, cond};
+use crate::param::cond;
 use crate::party::chat::Remark;
 use crate::rand::Rng;
 use crate::rules::damage::{fptosi, skill_damage_value};
@@ -24,9 +26,6 @@ use crate::rules::skill::target_condition_by_skill;
 use crate::scene::Scene;
 use crate::tables::Tables;
 
-/// -1.0f: `ccHitCheckLM`'s "nothing in the way", and the searches' "no
-/// best distance yet".
-pub const F_MINUS_ONE: u32 = 0xbf80_0000;
 /// 0.8f: the eye height, as a fraction of the character's height, a line
 /// of sight is checked from and to.
 const F_EYE: u32 = 0x3f4c_cccd;
@@ -1833,7 +1832,7 @@ impl Ctx<'_> {
         };
         let c = &ch.cond;
         let low = |i: usize| temp[i] < 0;
-        let slow = ee::lt(c.speed_value, F_ONE);
+        let slow = ee::lt(c.speed_value, ONE);
         let mut v = 0;
         let mut test = |on: bool, sid: i32| {
             if on {
@@ -2083,7 +2082,7 @@ impl Ctx<'_> {
         let mut to = self.scene.chars[c].pos;
         to[2] = ee::add(to[2], rise);
         let v = self.call(Call::HitCheckLm { from, to, mask: 8 }) as u32;
-        ee::cmp(F_MINUS_ONE, v) == std::cmp::Ordering::Equal
+        ee::cmp(MINUS_ONE, v) == std::cmp::Ordering::Equal
     }
 
     /// The target types a charmed member (sides swapped) or a confused one
@@ -2156,7 +2155,7 @@ impl Ctx<'_> {
         // From Mutation on a charmed or confused member looks as far as it
         // likes on the party's side.
         let far = later && (bc[cond::CHARM] != 0 || bc[cond::CONFUSION] != 0);
-        let mut best = F_MINUS_ONE;
+        let mut best = MINUS_ONE;
         let mut found = None;
         if tt & 6 != 0 {
             for c in self.scene.pc_list.clone() {
@@ -2290,7 +2289,7 @@ impl Ctx<'_> {
             self.crew.set_unused(0, None);
             self.crew.set_unused(if ene { 32 } else { 5 }, None);
         }
-        let mut best = F_MINUS_ONE;
+        let mut best = MINUS_ONE;
         let mut found = None;
         let list = if ene { self.scene.ene_list.clone() } else { self.scene.pc_list.clone() };
         for c in list {
@@ -3692,7 +3691,7 @@ impl Ctx<'_> {
                 ee::lt(ee::sub(dist, spc.now_speed), 0x41f0_0000)
             } else {
                 let arms = param_of(self.t, self.ai(me)).arms_range;
-                if ee::cmp(F_MINUS_ONE, dist) == std::cmp::Ordering::Equal {
+                if ee::cmp(MINUS_ONE, dist) == std::cmp::Ordering::Equal {
                     ee::le(self.ai(me).dist_tg, arms)
                 } else {
                     ee::le(dist, arms)
@@ -6009,7 +6008,7 @@ mod tests {
 
     #[test]
     fn distance_on_the_ground() {
-        let one = F_ONE;
+        let one = ONE;
         let three = ee::from_int(3);
         let four = ee::from_int(4);
         let (a, b) = ([three, four, ee::from_int(9), one], [0, 0, 0, one]);

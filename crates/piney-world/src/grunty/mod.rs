@@ -27,10 +27,9 @@ use crate::chara::body::{Body, TRALL};
 use crate::chara::char::{Char, p2w, w2p};
 use crate::chara::npc::{Core, NpcRow, Stuck};
 use crate::chara::pose::Play;
-use crate::ee::{self, F, ONE, V4, add, cosf, from_int, le, lt, mul, sinf, sub};
+use crate::ee::{self, F, ONE, V4, add, from_int, get_dist3d, le, lt, mul, sinf, sub};
 use crate::hit;
 use crate::systems::npcs::NpcCtx;
-use crate::town::pc::get_dist3d;
 
 /// `npcTbl`'s grown Grunties (145-153) and young ones (154-157).
 pub const ROW_ADULT: i32 = 145;
@@ -954,8 +953,7 @@ impl Grunty {
             if !le(dist, ARRIVE) && self.stuck.going() {
                 dir = self.core.touch.avoid(dir);
                 let v = if self.core.acts.num == 3 { WALK } else { RUN };
-                self.core.ch.pos[0] = add(self.core.ch.pos[0], mul(v, sinf(dir)));
-                self.core.ch.pos[1] = sub(self.core.ch.pos[1], mul(v, cosf(dir)));
+                self.core.ch.pos = ee::ahead(self.core.ch.pos, v, dir);
             } else {
                 let r = ctx.rand.rand() & 3;
                 if r == 0 || r == 3 {
@@ -1853,8 +1851,7 @@ impl Grunty {
     fn run_away(&mut self, ctx: &mut NpcCtx) {
         let dir = get_dirc(self.core.ch.pos, self.next_pos);
         let _ = self.turn_to(dir);
-        self.core.ch.pos[0] = add(self.core.ch.pos[0], mul(RUN, sinf(dir)));
-        self.core.ch.pos[1] = sub(self.core.ch.pos[1], mul(RUN, cosf(dir)));
+        self.core.ch.pos = ee::ahead(self.core.ch.pos, RUN, dir);
         let b = sinf(ee::deg2rad(self.spdeg as i16));
         self.core.ch.pos[2] = add(self.core.ch.pos[2], mul(0x41a0_0000, b));
         self.spdeg = self.spdeg.wrapping_add(64);
@@ -1974,8 +1971,7 @@ impl Grunty {
                 let to = ee::rad2deg(dirc);
                 let chg = get_dirc_chg(from, to, 256);
                 self.core.ch.dirc[2] = ee::deg2rad((i32::from(from) + chg) as i16);
-                self.core.ch.pos[0] = ee::add(self.core.ch.pos[0], ee::mul(0x4140_0000, ee::sinf(dirc)));
-                self.core.ch.pos[1] = ee::sub(self.core.ch.pos[1], ee::mul(0x4140_0000, ee::cosf(dirc)));
+                self.core.ch.pos = ee::ahead(self.core.ch.pos, 0x4140_0000, dirc);
                 self.cam_view_at(above(self.core.ch.pos), cams);
             }
             6 => return false,

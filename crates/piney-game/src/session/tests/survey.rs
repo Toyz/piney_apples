@@ -1785,7 +1785,7 @@ impl StoryPilot {
             let mut tgt = c.scene.view(e).into_owned();
             let (mut none, env) = (|| 0, piney_battle::chara::Env::default());
             let roll = piney_battle::rules::damage::Roll::Quiet(100);
-            let one = piney_battle::rules::damage::F_ONE;
+            let one = piney_data::vu0::ONE;
             piney_battle::rules::damage::calc_battle_damage(
                 t,
                 k,
@@ -3496,7 +3496,7 @@ fn kite_hit(c: &piney_world::combat::Combat, e: usize, sid: i32, roll: i32) -> i
     let mut tgt = c.scene.view(e).into_owned();
     let (mut none, env) = (|| 0, piney_battle::chara::Env::default());
     let roll = piney_battle::rules::damage::Roll::Quiet(roll);
-    let (t, one) = (&c.data.t, piney_battle::rules::damage::F_ONE);
+    let (t, one) = (&c.data.t, piney_data::vu0::ONE);
     piney_battle::rules::damage::calc_battle_damage(
         t,
         &c.scene.chars[k],

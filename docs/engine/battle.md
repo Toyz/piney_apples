@@ -861,7 +861,7 @@ Outbreak's and Quarantine's `ccGetDist` (OUT main 0x001e6e70) takes the
 FPU's `sqrt.s` (truncating) inline where Infection's and Mutation's call
 newlib's `sqrtf`, so `checkEnemy`'s distances, `ccSearchNearPerson`,
 `checkSkillRange` and `selectTarget` there can come out one unit in the last
-place short (`get_dist_on`). With it the enemy harnesses on Outbreak match
+place short (`piney_data::cc::get_dist` takes the volume). With it the enemy harnesses on Outbreak match
 in 300 cases of every check but `main` (2: a hit's number, and the order a
 weapon's hits land: the damage paths' own roots are not yet by volume).
 

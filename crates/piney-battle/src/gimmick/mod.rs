@@ -17,7 +17,7 @@ use crate::enemy::entry::{
     gimmick_char, set_hit_sw,
 };
 use crate::enemy::motion::{At, Call};
-use crate::geom::{self, F, HALF_PI, ONE, PI, TWO_PI, V4, add, div, from_int, le, lt, mul, sub};
+use crate::geom::{self, F, HALF_PI, ONE, PI, TWO_PI, V4, add, div, from_int, le, lt, mul, pi_limit, sub};
 use crate::tables::Tables;
 use crate::world::AnmSlot;
 use prim::{BOX_RAD_INFO, Radiate};
@@ -379,13 +379,7 @@ fn food_rolling(f: &mut Food, dirc: &mut V4) {
         f.roll_spd[1] = geom::get_dirc_chg_f(dirc[1], 0, f.roll_rate[0]);
         done = under_hundredth(f.roll_spd[1]);
     } else {
-        let mut y = add(dirc[1], f.roll_spd[1]);
-        if !le(y, PI) {
-            y = sub(y, TWO_PI);
-        }
-        if lt(y, geom::NEG_PI) {
-            y = add(y, TWO_PI);
-        }
+        let y = pi_limit(add(dirc[1], f.roll_spd[1]));
         dirc[1] = y;
         f.roll_spd[1] = geom::set_dirc(f.roll_spd[1], 0, f.roll_rate[1]);
     }
@@ -450,17 +444,17 @@ fn food_main(cx: &mut Cx, who: usize, o: &mut EntryObj) -> bool {
         if cx.cc.rand() & 3 == 0 {
             f.roll_rate = [128, 256];
             f.rolling = 1;
-            let a = crate::enemy::ai::rand_f(cx.cc, QUARTER_PI);
+            let a = geom::rand_f(cx.cc, QUARTER_PI);
             f.roll_spd[0] = geom::get_dirc_chg_f(o.dirc[0], a, f.roll_rate[1]);
-            let b = crate::enemy::ai::rand_f(cx.cc, QUARTER_PI);
+            let b = geom::rand_f(cx.cc, QUARTER_PI);
             f.roll_spd[1] = geom::get_dirc_chg_f(o.dirc[1], b, f.roll_rate[1]);
         }
     } else {
         f.roll_rate = [48, 76];
         f.rolling = 1;
-        let a = crate::enemy::ai::rand_f(cx.cc, QUARTER_PI);
+        let a = geom::rand_f(cx.cc, QUARTER_PI);
         f.roll_spd[0] = geom::get_dirc_chg_f(o.dirc[0], a, f.roll_rate[1]);
-        let b = crate::enemy::ai::rand_f(cx.cc, QUARTER_PI);
+        let b = geom::rand_f(cx.cc, QUARTER_PI);
         f.roll_spd[1] = geom::get_dirc_chg_f(o.dirc[1], b, f.roll_rate[1]);
     }
     match o.act_num {
@@ -537,10 +531,10 @@ fn set_fire(cx: &mut Cx, sym: &mut Symbol, state: i32, n: i32) {
         let r = geom::deg2rad(cx.cc.rand() as u16 as i16);
         let m = geom::rot_matrix_z(&geom::UNIT, r);
         let mut v = geom::VF0;
-        v[0] = add(v[0], crate::enemy::ai::rand_f(cx.cc, geom::k(10.0)));
+        v[0] = add(v[0], geom::rand_f(cx.cc, geom::k(10.0)));
         let v = geom::apply(&m, v);
         let mut p = geom::vadd(sym.light_pos, v);
-        p[2] = add(p[2], crate::enemy::ai::rand_f(cx.cc, geom::k(10.0)));
+        p[2] = add(p[2], geom::rand_f(cx.cc, geom::k(10.0)));
         f.pos = p;
     }
 }
@@ -1104,7 +1098,7 @@ fn symbol_main(cx: &mut Cx, who: usize, o: &mut EntryObj) -> bool {
         o.init_flag = false;
     }
     if sym.act != 2 {
-        let intensity = add(ONE, crate::enemy::ai::rand_f(cx.cc, 0x3e4c_cccd));
+        let intensity = add(ONE, geom::rand_f(cx.cc, 0x3e4c_cccd));
         let q = cx.world.w2p(sym.light_pos);
         sym.light_pos = cx.world.p2w(q);
         cx.out.push(Out::SymbolLight { who, pos: Some(sym.light_pos), intensity });
@@ -1172,7 +1166,7 @@ fn symbol_main(cx: &mut Cx, who: usize, o: &mut EntryObj) -> bool {
 /// removes it with its light. On an even count it puffs `effSmoke` from 10 out
 /// along a heading of three `ccRand()` turns, flying out along it and 2.5 up.
 fn obj_main(cx: &mut Cx, who: usize, o: &mut EntryObj, sym: &mut Symbol) -> bool {
-    let intensity = add(ONE, crate::enemy::ai::rand_f(cx.cc, 0x3e4c_cccd));
+    let intensity = add(ONE, geom::rand_f(cx.cc, 0x3e4c_cccd));
     let q = cx.world.w2p(sym.light_pos);
     sym.light_pos = cx.world.p2w(q);
     cx.out.push(Out::SymbolLight { who, pos: Some(sym.light_pos), intensity });
@@ -1248,19 +1242,6 @@ fn invoke_eff(cx: &mut Cx, sym: &Symbol) {
 }
 
 // the setters -------------------------------------------------------------------------
-
-/// `ccRotate(r, a)` (main 0x00102190): `r + a` back into -pi..pi (by 2 pi
-/// the way `a` turned).
-pub fn cc_rotate(r: F, a: F) -> F {
-    let x = add(r, a);
-    if !le(a, 0) {
-        if !le(x, PI) { sub(x, TWO_PI) } else { x }
-    } else if lt(x, geom::NEG_PI) {
-        add(x, TWO_PI)
-    } else {
-        x
-    }
-}
 
 /// `ccGetItemEditCode(code)` (main 0x00179100): an item named the edit
 /// data's way (a letter for the category, `'1'`-`'6'` the weapons, `'A'`
@@ -1537,7 +1518,7 @@ pub fn set_idol(ctrl: &mut EntryCtrl, cx: &mut Cx, seam: &mut dyn Seam, d: &mut 
             .and_then(|f| f.get(usize::try_from(ep.block).unwrap_or(usize::MAX)))
             .copied()
             .unwrap_or(0);
-        ep.dirc[2] = cc_rotate(turn, 0x4048_f5c3);
+        ep.dirc[2] = geom::rotate(turn, 0x4048_f5c3);
         ep.ent_root = -1;
         ep.area_num = cx.game.dungeon;
         if d.story {
@@ -1586,8 +1567,8 @@ mod tests {
 
     #[test]
     fn rotate_wraps_the_way_it_turns() {
-        let r = cc_rotate(PI, 0x4048_f5c3);
+        let r = geom::rotate(PI, 0x4048_f5c3);
         assert!(lt(r, 0));
-        assert_eq!(cc_rotate(0, 0x4048_f5c3), 0x4048_f5c3);
+        assert_eq!(geom::rotate(0, 0x4048_f5c3), 0x4048_f5c3);
     }
 }

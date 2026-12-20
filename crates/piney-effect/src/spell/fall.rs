@@ -8,11 +8,11 @@
 use piney_data::volume::Volume;
 use piney_data::vu0;
 
-use crate::ee::{self, F, ONE, V4, VF0};
+use crate::ee::{self, F, ONE, PI, V4, VF0};
 use crate::effect::debris;
 use crate::effect::thunder::{self, ThunderBolt, ThunderData};
 use crate::effect::{EffectCtrl, KindDef, Next, ONE_VECTOR};
-use crate::element::drawelm::{self, DrawElm, PI};
+use crate::element::drawelm::{self, DrawElm};
 use crate::element::{Base, Element};
 use crate::particle::{FfParam, GenParam};
 use crate::spell::{Spell, attr, bits, camera_shake, check_camera_shake_range, first, noise};
@@ -555,7 +555,7 @@ impl FallElement {
                 attr::SOIL => (DrawElm::rock(cx), 0x3fc0_0000),
                 attr::DARK => (DrawElm::dark(cx), t.dark_scale.get((level - 1) as usize).copied().unwrap_or(0)),
                 attr::WATER => {
-                    let r = (cx.host.genrand() as i32 & 3).wrapping_abs() + 4;
+                    let r = (cx.cc_rand() & 3).wrapping_abs() + 4;
                     (DrawElm::ice(cx, r), 0x4080_0000)
                 }
                 // The game stores to address 0 here.
@@ -581,22 +581,23 @@ impl FallElement {
             let mut ang: F = 0;
             for i in 0..e.elements.len() {
                 let mut tp = space::w2p(s.t_pos, player, bounds);
-                let x = thunder::add_abs(100.0, thunder::rand_f(cx, 0x43c8_0000));
+                let x = thunder::add_abs(100.0, cx.rand_f(0x43c8_0000));
                 let v = ee::apply(&vu0::rot_matrix_z(&vu0::UNIT, ang), [x, 0, 0x442a_0000, ONE]);
                 tp = ee::vadd(tp, v);
                 let sp = space::p2w(tp, player, bounds);
                 let mut ep = tp;
                 ep[2] = ee::add(ep[2], 0x447a_0000);
                 if ee::eq(cx.host.hit_check_lm2(tp, &mut ep, 0x2000_0000), NO_LM_HIT) {
-                    thunder::rand_f(cx, PI);
+                    cx.rand_f(PI);
                     ep = tp;
-                    ep[2] = ee::add(top[2], thunder::rand_f(cx, 0x4348_0000));
+                    ep[2] = ee::add(top[2], cx.rand_f(0x4348_0000));
                 }
                 let epw = space::p2w(ep, player, bounds);
-                let d = drawelm::get_dist(cx.assets.volume, tp, ep);
+                let d = ee::get_dist(cx.assets.volume, tp, ep);
                 let tilt = ee::atan2f(ee::sub(tp[2], ep[2]), d);
                 let dirc = piney_battle::geom::get_dirc(tp, ep);
-                let m = vu0::rot_matrix_z(&vu0::rot_matrix_z(&vu0::rot_matrix_y(&vu0::UNIT, tilt), dirc), 0xbfc9_0fdb);
+                let m =
+                    vu0::rot_matrix_z(&vu0::rot_matrix_z(&vu0::rot_matrix_y(&vu0::UNIT, tilt), dirc), ee::NEG_HALF_PI);
                 let slot = &mut e.elements[i];
                 let a = &mut slot.elm.base.anim;
                 a.sp = sp;
@@ -608,7 +609,7 @@ impl FallElement {
                 a.dirc[1] = tilt;
                 a.dirc[2] = dirc;
                 slot.interval = (i as i32 >> 1) * 5;
-                ang = thunder::rand_f(cx, PI);
+                ang = cx.rand_f(PI);
                 slot.se_on = 0;
             }
         }
@@ -659,7 +660,7 @@ impl FallElement {
             let pos = a.pos;
             a.speed = ee::vadd(a.speed, slot.elm.base.accel);
             let a = &mut slot.elm.base.anim;
-            if !ee::le(drawelm::get_dist3d(cx.assets.volume, VF0, a.speed), 0x4348_0000) {
+            if !ee::le(ee::get_dist3d(cx.assets.volume, VF0, a.speed), 0x4348_0000) {
                 a.speed = ee::vscale(ee::normalize(a.speed), 0x4348_0000);
             }
             slot.elm.main(cx);
@@ -685,7 +686,7 @@ impl FallElement {
     /// `ccFallElement::Shock(pos)` (gcmn 0x004ea6c0): an explosion, the
     /// debris (`effRadiateSomething2`), a shake, the sound.
     fn shock(&mut self, ctrl: &mut EffectCtrl, cx: &mut Cx, pos: V4) {
-        let r = [ee::deg2rad(-16384), 0, thunder::rand_f(cx, PI), ONE];
+        let r = [ee::deg2rad(-16384), 0, cx.rand_f(PI), ONE];
         let kind = match self.base.attr & 0xfc {
             attr::SOIL => 5,
             attr::DARK => 4,
@@ -764,8 +765,8 @@ impl ThunderFallElement {
             let tpp = space::w2p(tp, player, bounds);
             for i in 0..n.max(0) {
                 let mut elm = DrawElm::thunder(cx);
-                let x = thunder::rand_f(cx, 0x4396_0000);
-                let r = thunder::rand_f(cx, PI);
+                let x = cx.rand_f(0x4396_0000);
+                let r = cx.rand_f(PI);
                 let v = ee::apply(&vu0::rot_matrix_z(&vu0::UNIT, r), [x, 0, 0x44fa_0000, ONE]);
                 let p = ee::vadd(tpp, v);
                 let sp = space::p2w(p, player, bounds);

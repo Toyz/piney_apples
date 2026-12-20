@@ -6,21 +6,19 @@
 //! `effEnergyGrow`'s rising sparks (`ccEnergyGrowElement`). The classes are
 //! in docs/engine/effects.md ("SummonsSystem").
 
+use crate::ee::{self, F, NEG_HALF_PI, ONE, PI, V4, VF0, wrap_hi};
 use piney_data::volume::Volume;
 use piney_data::vu0;
 
-use crate::ee::{self, F, ONE, V4, VF0};
 use crate::eff::Eff;
 use crate::effect::EffectCtrl;
-use crate::element::drawelm::{self, AnmObj, DrawElm, DrawKind, PI, TWO_PI};
+use crate::element::drawelm::{self, AnmObj, DrawElm, DrawKind};
 use crate::element::{Animate, Base, Element, ElmPtr};
 use crate::files::ObjRef;
 use crate::particle::{FfParam, GenParam, GenRef};
 use crate::spell::fall::{self, damage2_of, eff_skill_break_se};
 use crate::spell::{Spell, attr, bits, camera_shake, check_camera_shake_range, first, noise, strings};
 use crate::{Cx, Event, effect::debris, effect::thunder, element::ring, space, spell::pfx};
-
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 
 /// The summoned elements' tables (gcmn), names read from the executable.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -103,8 +101,8 @@ fn by_level(t: &[i32; 4], level: i32) -> i32 {
 /// A ring's heading: (0, ccRandF(pi), ccRandF(pi), 1).
 fn random_turn(cx: &mut Cx) -> V4 {
     let mut r = VF0;
-    r[1] = thunder::rand_f(cx, PI);
-    r[2] = thunder::rand_f(cx, PI);
+    r[1] = cx.rand_f(PI);
+    r[2] = cx.rand_f(PI);
     r
 }
 
@@ -193,9 +191,9 @@ pub fn element_shock(cx: &mut Cx, pos: V4, atr: i32) {
         _ => return,
     };
     let dirc = random_turn(cx);
-    let x = ee::add(0x42c8_0000, thunder::rand_f(cx, 0x4396_0000));
-    let ty_ = ee::fabsf(thunder::rand_f(cx, PI));
-    let tz = thunder::rand_f(cx, PI);
+    let x = ee::add(0x42c8_0000, cx.rand_f(0x4396_0000));
+    let ty_ = ee::fabsf(cx.rand_f(PI));
+    let tz = cx.rand_f(PI);
     let v = out_by(x, ty_, tz);
     let (player, bounds) = (cx.host.player_pos(), cx.host.bounds());
     let p = space::p2w(ee::vadd(pos, v), player, bounds);
@@ -379,9 +377,9 @@ impl EnergyGrow {
         if ee::eq(rnd, 0) {
             ONE
         } else if ee::eq(ONE, rnd) {
-            ee::fabsf(thunder::rand_f(cx, ONE))
+            ee::fabsf(cx.rand_f(ONE))
         } else {
-            thunder::add_abs(f64::from(f32::from_bits(rnd)), thunder::rand_f(cx, ee::sub(ONE, rnd)))
+            thunder::add_abs(f64::from(f32::from_bits(rnd)), cx.rand_f(ee::sub(ONE, rnd)))
         }
     }
 
@@ -405,9 +403,9 @@ impl EnergyGrow {
             if i >= self.tbl.len() {
                 continue;
             }
-            let r = thunder::add_abs(f64::from(f32::from_bits(rad_rnd)), thunder::rand_f(cx, ee::sub(ONE, rad_rnd)));
+            let r = thunder::add_abs(f64::from(f32::from_bits(rad_rnd)), cx.rand_f(ee::sub(ONE, rad_rnd)));
             let x = ee::mul(radius, r);
-            let a = thunder::rand_f(cx, PI);
+            let a = cx.rand_f(PI);
             let v = ee::apply(&vu0::rot_matrix_z(&vu0::UNIT, a), [x, 0, 0, ONE]);
             let sp = Self::spread(cx, mov_rnd);
             let tm = Self::spread(cx, fade_rnd);
@@ -736,9 +734,9 @@ impl Summoned {
             let p = if level == 1 {
                 s.t_pos
             } else {
-                let x = thunder::add_abs(100.0, thunder::rand_f(cx, 0x43fa_0000));
-                let ty = thunder::rand_f(cx, PI);
-                let tz = thunder::rand_f(cx, PI);
+                let x = thunder::add_abs(100.0, cx.rand_f(0x43fa_0000));
+                let ty = cx.rand_f(PI);
+                let tz = cx.rand_f(PI);
                 space::p2w(ee::vadd(top, out_by(x, ty, tz)), player, bounds)
             };
             elm.base.anim.pos = p;
@@ -804,9 +802,9 @@ impl Summoned {
                 .map(|_| HeldSlot { elm: DrawElm::bubble(cx), status: 0, interval: 0, cp: [[0; 4]; 2], t: 0 })
                 .collect();
             for (i, slot) in els.iter_mut().enumerate() {
-                let x = ee::add(0x42c8_0000, thunder::rand_f(cx, 0x43fa_0000));
-                let ty = thunder::rand_f(cx, PI);
-                let tz = thunder::rand_f(cx, PI);
+                let x = ee::add(0x42c8_0000, cx.rand_f(0x43fa_0000));
+                let ty = cx.rand_f(PI);
+                let tz = cx.rand_f(PI);
                 let q = space::p2w(ee::vadd(out_by(x, ty, tz), top), player, bounds);
                 let a = &mut slot.elm.base.anim;
                 a.pos = q;
@@ -854,7 +852,7 @@ impl Summoned {
                 if slot.interval == 0 {
                     let mut r = VF0;
                     r[0] = ee::deg2rad(-16384);
-                    r[2] = thunder::rand_f(cx, PI);
+                    r[2] = cx.rand_f(PI);
                     let pos = slot.elm.base.anim.pos;
                     debris::eff_radiate_something2(ctrl, cx, pos, r, 0x4234_0000, attr::WATER, 10);
                     ring::eff_summon_ring_element(cx, pos, r, 161);
@@ -903,8 +901,8 @@ impl Summoned {
 
     /// `(|(int)ccRandF(100)|, 0, 0, 1)` turned about z at random.
     fn jitter(cx: &mut Cx, x: F) -> V4 {
-        let r = ee::from_int(thunder::fptosi(thunder::rand_f(cx, x)).wrapping_abs());
-        let a = thunder::rand_f(cx, PI);
+        let r = ee::from_int(thunder::fptosi(cx.rand_f(x)).wrapping_abs());
+        let a = cx.rand_f(PI);
         ee::apply(&vu0::rot_matrix_z(&vu0::UNIT, a), [r, 0, 0, ONE])
     }
 
@@ -1109,7 +1107,7 @@ impl Summoned {
                 }
                 v[i].status = 0;
                 v[i].t = 0;
-                v[i].add_time = ee::add(0x3d23_d70a, thunder::rand_f(cx, 0x3c23_d70a));
+                v[i].add_time = ee::add(0x3d23_d70a, cx.rand_f(0x3c23_d70a));
                 v[i].time_mode = 0;
                 // The game writes the first ball's spP and epP each time.
                 v[0].sp = top;
@@ -1139,7 +1137,7 @@ impl Summoned {
         let (player, bounds) = (cx.host.player_pos(), cx.host.bounds());
         b.cp[0] = space::p2w(b.cp[0], player, bounds);
         b.sp = space::w2p(b.cp[0], player, bounds);
-        let k = ((cx.host.genrand() as i32).wrapping_abs() % 3) as usize;
+        let k = ((cx.cc_rand()).wrapping_abs() % 3) as usize;
         if b.time_mode == 0 {
             b.cp[0] = space::w2p(tp, player, bounds);
             let a = cx.spells.data.summoned.spline_deg.get(k).copied().unwrap_or(0);
@@ -1148,11 +1146,11 @@ impl Summoned {
         } else {
             b.cp[0] = space::w2p(pos, player, bounds);
             for c in b.cp[0].iter_mut().take(2) {
-                let r = thunder::rand_f(cx, 0x4348_0000);
+                let r = cx.rand_f(0x4348_0000);
                 let d = if ee::lt(r, 0) { ee::mul(0x4396_0000, 0xbf80_0000) } else { 0x4396_0000 };
                 *c = ee::add(*c, ee::add(r, d));
             }
-            let r = thunder::rand_f(cx, 0x4348_0000);
+            let r = cx.rand_f(0x4348_0000);
             b.cp[0][2] = ee::add(b.cp[0][2], r);
             b.cp[0][3] = ONE;
         }
@@ -1166,14 +1164,14 @@ impl Summoned {
         let SummonKind::Dark { balls: Some(balls), smoke_generate_se_one, .. } = &mut self.kind else { return };
         for _ in 0..n {
             let Some(i) = balls.iter().position(|b| b.status == 0) else { break };
-            let z = thunder::rand_f(cx, PI);
-            let _ = thunder::fptosi(thunder::rand_f(cx, 0x43fa_0000));
+            let z = cx.rand_f(PI);
+            let _ = thunder::fptosi(cx.rand_f(0x43fa_0000));
             let b = &mut balls[i];
             b.elm.base.anim.pos = pos;
             b.elm.base.anim.sp = pos;
             b.sp = space::w2p(pos, player, bounds);
             b.cp[0] = b.sp;
-            let d = ee::fabsf(thunder::rand_f(cx, 0x4396_0000));
+            let d = ee::fabsf(cx.rand_f(0x4396_0000));
             let mut q = space::w2p(ep, player, bounds);
             q[0] = ee::add(q[0], ee::mul(d, ee::cosf(z)));
             q[1] = ee::add(q[1], ee::mul(d, ee::sinf(z)));
@@ -1211,9 +1209,9 @@ impl Summoned {
         };
         let pp = space::w2p(pos, player, bounds);
         let mut r = VF0;
-        r[1] = ee::from_int(thunder::fptosi(thunder::rand_f(cx, PI)).wrapping_abs());
-        r[2] = thunder::rand_f(cx, PI);
-        let d = ee::add(0x43fa_0000, ee::from_int(thunder::fptosi(thunder::rand_f(cx, 0x43fa_0000)).wrapping_abs()));
+        r[1] = ee::from_int(thunder::fptosi(cx.rand_f(PI)).wrapping_abs());
+        r[2] = cx.rand_f(PI);
+        let d = ee::add(0x43fa_0000, ee::from_int(thunder::fptosi(cx.rand_f(0x43fa_0000)).wrapping_abs()));
         let c0 = ee::vadd(pp, ee::apply(&vu0::rot_matrix(&vu0::UNIT, r), [d, 0, 0, ONE]));
         let c1 = ee::vadd(pp, ee::apply(&vu0::rot_matrix_z(&vu0::UNIT, r[2]), [d, 0, 0, ONE]));
         let epp = space::w2p(ep, player, bounds);
@@ -1272,7 +1270,7 @@ impl Summoned {
                         }
                     }
                     b.t = ee::add(t, 0x3cf5_c28f);
-                    let up = ee::atan2f(ee::sub(cur[2], p[2]), drawelm::get_dist(cx.assets.volume, cur, p));
+                    let up = ee::atan2f(ee::sub(cur[2], p[2]), ee::get_dist(cx.assets.volume, cur, p));
                     let dirc = piney_battle::geom::get_dirc(cur, p);
                     b.elm.base.anim.dirc = [0, up, dirc, ONE];
                     b.elm.base.anim.pos = w;
@@ -1377,9 +1375,9 @@ impl Summoned {
             .map(|_| HeldSlot { elm: DrawElm::rock(cx), status: 0, interval: 0, cp: [[0; 4]; 2], t: 0 })
             .collect();
         for (i, slot) in els.iter_mut().enumerate() {
-            let x = thunder::add_abs(1000.0, thunder::rand_f(cx, 0x43fa_0000));
-            let ty = ee::neg(ee::fabsf(thunder::rand_f(cx, PI)));
-            let tz = thunder::rand_f(cx, PI);
+            let x = thunder::add_abs(1000.0, cx.rand_f(0x43fa_0000));
+            let ty = ee::neg(ee::fabsf(cx.rand_f(PI)));
+            let tz = cx.rand_f(PI);
             let q = space::p2w(ee::vadd(top, out_by(x, ty, tz)), player, bounds);
             let a = &mut slot.elm.base.anim;
             a.pos = q;
@@ -1424,7 +1422,7 @@ impl Summoned {
                     let a = &slot.elm.base.anim;
                     let mut p = space::w2p(a.pos, player, bounds);
                     let q = space::w2p(a.ep, player, bounds);
-                    let up = ee::atan2f(ee::sub(p[2], q[2]), drawelm::get_dist(cx.assets.volume, p, q));
+                    let up = ee::atan2f(ee::sub(p[2], q[2]), ee::get_dist(cx.assets.volume, p, q));
                     let dirc = piney_battle::geom::get_dirc(p, q);
                     let mut spd = a.speed[0];
                     let m =
@@ -1434,13 +1432,13 @@ impl Summoned {
                     a.pos = space::p2w(p, player, bounds);
                     a.dirc[1] = up;
                     a.dirc[2] = dirc;
-                    if ee::le(drawelm::get_dist3d(cx.assets.volume, p, q), ee::add(0x4120_0000, spd)) {
+                    if ee::le(ee::get_dist3d(cx.assets.volume, p, q), ee::add(0x4120_0000, spd)) {
                         let (pos, d) = (a.pos, a.dirc);
                         ring::eff_summon_ring_element(cx, pos, d, 196);
                         if level == 4 {
                             let mut e = pos;
                             for v in e.iter_mut().take(3) {
-                                *v = ee::add(*v, thunder::rand_f(cx, 0x42c8_0000));
+                                *v = ee::add(*v, cx.rand_f(0x42c8_0000));
                             }
                             drawelm::eff_explode3(cx, e, VF0, ONE, 5);
                         }
@@ -1512,20 +1510,19 @@ impl Summoned {
                 .collect();
             for n in v.iter_mut() {
                 let mut d = VF0;
-                d[2] = thunder::add_abs(500.0, thunder::rand_f(cx, 0x43fa_0000));
+                d[2] = thunder::add_abs(500.0, cx.rand_f(0x43fa_0000));
                 let q = ee::vadd(top, d);
                 n.cp[0] = space::p2w(q, player, bounds);
-                n.elm.base.anim.dirc[1] =
-                    ee::atan2f(ee::sub(top[2], q[2]), drawelm::get_dist(cx.assets.volume, top, q));
+                n.elm.base.anim.dirc[1] = ee::atan2f(ee::sub(top[2], q[2]), ee::get_dist(cx.assets.volume, top, q));
                 n.elm.base.anim.dirc[2] = piney_battle::geom::get_dirc(top, q);
-                let r = thunder::rand_f(cx, 0x3f00_0000);
+                let r = cx.rand_f(0x3f00_0000);
                 let x = ((1.0 - f64::from(f32::from_bits(r)).abs()) * 1000.0) as f32;
-                let a = thunder::rand_f(cx, PI);
+                let a = cx.rand_f(PI);
                 let v1 = ee::apply(&vu0::rot_matrix_z(&vu0::UNIT, a), [x.to_bits(), 0, 0, ONE]);
                 n.cp[1] = space::p2w(ee::vadd(top, v1), player, bounds);
                 n.status = 0;
                 n.t = 0;
-                n.interval = (cx.host.genrand() as i32) % 15 + 15;
+                n.interval = (cx.cc_rand()) % 15 + 15;
                 let an = &mut n.elm.base.anim;
                 an.pos = start;
                 an.sp = start;
@@ -1548,9 +1545,7 @@ impl Summoned {
             r[1] = ee::add(r[1], ee::mul(0x42c8_0000, ee::sinf(a)));
             roots[j] = if inf { r } else { space::p2w(r, player, bounds) };
             a = ee::add(a, 0x3f49_0fdb);
-            if !ee::le(a, PI) {
-                a = ee::sub(a, TWO_PI);
-            }
+            a = wrap_hi(a);
         }
         let kind = SummonKind::Tree { needles, roots, gp_leaf: Some(leaf), cmp_tree, anm_roots, tree_alpha: 0 };
         Summoned { base, elm_num: 0, t_pos: s.t_pos, kind }
@@ -1680,7 +1675,7 @@ impl Summoned {
                             p[3] = ONE;
                             let cur = space::w2p(an.pos, player, bounds);
                             let q = space::w2p(p, player, bounds);
-                            let up = ee::atan2f(ee::sub(cur[2], q[2]), drawelm::get_dist(cx.assets.volume, cur, q));
+                            let up = ee::atan2f(ee::sub(cur[2], q[2]), ee::get_dist(cx.assets.volume, cur, q));
                             let d = piney_battle::geom::get_dirc(cur, q);
                             let an = &mut n.elm.base.anim;
                             an.dirc[1] = up;
@@ -1737,8 +1732,8 @@ impl Summoned {
         base.anim.ep = s.t_pos;
         for _ in 0..by_level(&cx.spells.data.summoned.goblin_rings, level).max(0) {
             let mut dirc = [0; 4];
-            dirc[1] = thunder::rand_f(cx, PI);
-            dirc[2] = thunder::rand_f(cx, PI);
+            dirc[1] = cx.rand_f(PI);
+            dirc[2] = cx.rand_f(PI);
             ring::eff_summon_ring_element(cx, p, dirc, 166);
         }
         let mut elements = None;
@@ -1750,17 +1745,17 @@ impl Summoned {
             for (i, st) in v.iter_mut().enumerate() {
                 let mut q = space::w2p(s.t_pos, player, bounds);
                 let mut d = VF0;
-                d[0] = thunder::add_abs(100.0, thunder::rand_f(cx, 0x43c8_0000));
+                d[0] = thunder::add_abs(100.0, cx.rand_f(0x43c8_0000));
                 d[2] = 0x442a_0000;
-                let a = thunder::rand_f(cx, PI);
+                let a = cx.rand_f(PI);
                 q = ee::vadd(q, ee::apply(&vu0::rot_matrix_z(&vu0::UNIT, a), d));
                 let sp = space::p2w(q, player, bounds);
                 let mut to = q;
                 to[2] = ee::add(to[2], 0x447a_0000);
                 if ee::eq(0xbf80_0000, cx.host.hit_check_lm2(q, &mut to, 0x2000_0000)) {
-                    let _ = thunder::rand_f(cx, PI);
+                    let _ = cx.rand_f(PI);
                     to = q;
-                    to[2] = ee::add(tpp[2], thunder::rand_f(cx, 0x4348_0000));
+                    to[2] = ee::add(tpp[2], cx.rand_f(0x4348_0000));
                 }
                 let ep = space::p2w(to, player, bounds);
                 let an = &mut st.elm.base.anim;
@@ -1826,15 +1821,15 @@ impl Summoned {
         let mut from = 0;
         for _ in 0..n {
             let Some(r) = (0..8).find(|&a| els.get(from + a).is_some_and(|e| e.status == 0)) else { return };
-            let x = thunder::add_abs(100.0, thunder::rand_f(cx, 0x447a_0000));
-            let a = thunder::rand_f(cx, PI);
+            let x = thunder::add_abs(100.0, cx.rand_f(0x447a_0000));
+            let a = cx.rand_f(PI);
             let c = ee::vadd(gpp, ee::apply(&vu0::rot_matrix_z(&vu0::UNIT, a), [x, 0, 0, ONE]));
             let w = space::p2w(c, player, bounds);
             let e = &mut els[from];
             e.cp_p = [c, c];
             e.cp = [w, w];
-            let d = ee::fabsf(thunder::rand_f(cx, 0x43fa_0000));
-            let a = thunder::rand_f(cx, PI);
+            let d = ee::fabsf(cx.rand_f(0x43fa_0000));
+            let a = cx.rand_f(PI);
             let q = ee::vadd(epp, ee::apply(&vu0::rot_matrix_z(&vu0::UNIT, a), [d, 0, 0, ONE]));
             let e = &mut els[r];
             e.ep = space::p2w(q, player, bounds);
@@ -1844,7 +1839,7 @@ impl Summoned {
             pause(cx, g, false);
             let e = &mut els[r];
             e.t = 0;
-            e.spd = thunder::add_abs(f64::from(f32::from_bits(0x3ca3_d70a)), thunder::rand_f(cx, 0x3ca3_d70a));
+            e.spd = thunder::add_abs(f64::from(f32::from_bits(0x3ca3_d70a)), cx.rand_f(0x3ca3_d70a));
             e.pos = gpos;
             let ep = e.ep;
             let an = &mut e.star.base.anim;
@@ -1903,7 +1898,7 @@ impl Summoned {
                                 eff_skill_break_se(cx, pos, attr::FIRE);
                                 let mut r = VF0;
                                 r[0] = ee::deg2rad(-16384);
-                                r[2] = thunder::rand_f(cx, PI);
+                                r[2] = cx.rand_f(PI);
                                 debris::eff_radiate_something2(ctrl, cx, ep, r, 0x4234_0000, -1, 16);
                                 st.status += 1;
                             }

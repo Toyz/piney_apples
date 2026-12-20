@@ -451,10 +451,7 @@ impl TornadeElement {
         for o in offsets.iter_mut().take(3) {
             o[0] = ee::mul(radius, ee::cosf(r));
             o[1] = ee::mul(radius, ee::sinf(r));
-            r = ee::add(r, 0x4006_0a92);
-            if !ee::le(r, ee::PI) {
-                r = ee::sub(r, 0x40c9_0fdb);
-            }
+            r = ee::wrap_hi(ee::add(r, 0x4006_0a92));
         }
         let _ = cx;
         TornadeElement {

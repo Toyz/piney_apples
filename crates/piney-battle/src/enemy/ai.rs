@@ -13,21 +13,19 @@ use piney_data::volume::Volume;
 
 use crate::chara::{self, Char, Env};
 use crate::event::Event;
-use crate::geom::get_dirc;
-use crate::param::{EnemyTable, F_ONE, SkillParam, ThinkParam, cond, ty};
+use crate::geom::{HALF_PI, MINUS_ONE, ONE, get_dirc, get_dist, rad_disperse, rand_f};
+use crate::param::{EnemyTable, SkillParam, ThinkParam, cond, ty};
 use crate::rand::Rng;
 use crate::rules::skill::{self, bits};
 use crate::scene::Scene;
 use crate::tables::Tables;
 use crate::world::CharHit;
 
-const HALF_PI: u32 = 0x3fc9_0fdb;
 const F_HALF: u32 = 0x3f00_0000;
 const F_TENTH: u32 = 0x3dcc_cccd;
 const F_099: u32 = 0x3f7d_70a4;
 const F_1_3: u32 = 0x3fa6_6666;
 const F_1_5: u32 = 0x3fc0_0000;
-const F_MINUS_ONE: u32 = 0xbf80_0000;
 const F_2000: u32 = 0x44fa_0000;
 
 /// The acts (`ccEnemy.actNum`), as `defaultThink` and the races'
@@ -56,48 +54,6 @@ pub mod act {
 }
 
 pub use crate::rand::Genrand;
-
-/// `ccRandF(x)` (main 0x001d9a90): `x * r / 2^31` in double precision
-/// (`fptodp`, `litodp`, `dpdiv`, `dpmul`, `dptofp`), `r` the next
-/// `ccRand()`: between `-x` and `x`. The product of a float and a 31-bit
-/// integer is exact in a double, and `dptofp` rounds to nearest with a
-/// sticky bit, so IEEE double arithmetic gives the game's bits.
-pub fn rand_f(cc: &mut dyn Rng, x: u32) -> u32 {
-    let r = f64::from(cc.rand());
-    ((f64::from(f32::from_bits(x)) * (r / 2_147_483_648.0)) as f32).to_bits()
-}
-
-/// `ccRandF(x, y)` (main 0x001d9b20): [`rand_f`] of `x` held to `-y..y`.
-pub fn rand_f2(cc: &mut dyn Rng, x: u32, y: u32) -> u32 {
-    let v = rand_f(cc, x);
-    if ee::lt(v, 0) {
-        let ny = y ^ 0x8000_0000;
-        if ee::lt(v, ny) { ny } else { v }
-    } else if ee::le(v, y) {
-        v
-    } else {
-        y
-    }
-}
-
-/// `ccSetRadDisperse(&v, x)` (main 0x001da4a0): `v + ccRandF(x)`, wrapped.
-pub fn rad_disperse(v: u32, x: u32, cc: &mut dyn Rng) -> u32 {
-    crate::geom::pi_limit(ee::add(v, rand_f(cc, x)))
-}
-
-/// `ccGetDist(a, b)` (main 0x001d9dd0): the distance on the ground,
-/// `sqrtf` of `|b - a|^2` with the third lane zeroed (`sceVu0SubVector`,
-/// `sceVu0InnerProduct`), as Infection and Mutation have it.
-pub fn get_dist(a: [u32; 4], b: [u32; 4]) -> u32 {
-    get_dist_on(Volume::Inf, a, b)
-}
-
-/// [`get_dist`] as the volume's main has it: Outbreak's and Quarantine's
-/// take the FPU's `sqrt.s` (truncating) inline for newlib's `sqrtf` (OUT
-/// main 0x001e6ec0, QUA 0x001ee540).
-pub fn get_dist_on(volume: Volume, a: [u32; 4], b: [u32; 4]) -> u32 {
-    crate::geom::plane_dist(volume, b, a)
-}
 
 /// Where a position is in the player's frame and back: `ccTransPosW2P`
 /// (gcmn 0x0059b940, `ccPlayer::W2PPos`) and `ccTransPosP2W` (0x0059b980,
@@ -383,7 +339,7 @@ impl Default for Enemy {
             max_spd: 0,
             rad_cnt: 0,
             hit_cnt: 0,
-            hit_spd: F_ONE,
+            hit_spd: ONE,
             speed: 0,
             yoffs: 0,
             zoffs: 0,
@@ -391,7 +347,7 @@ impl Default for Enemy {
             anm_num_old: 0,
             frame_num: 0,
             anm_flag: 0,
-            life_rate: F_ONE,
+            life_rate: ONE,
             skill_id: 0,
             skill_param: None,
             skill_target: None,
@@ -802,7 +758,7 @@ pub fn set_skill_rate(e: &mut Enemy) {
     let mut r = [0u32; 6];
     let mut total = 0;
     for (s, ri) in e.skill_list[..n].iter().zip(r.iter_mut()) {
-        let mut v = ee::div(F_ONE, ee::from_int(e.skill_num));
+        let mut v = ee::div(ONE, ee::from_int(e.skill_num));
         match s.ski_id {
             150..=155 | 180 => v = ee::mul(v, 0),
             175..=177 => v = ee::mul(v, F_1_5),
@@ -845,7 +801,7 @@ fn clear_condition(ch: &mut Char) {
     for i in 1..16 {
         ch.cond[i] = 0;
     }
-    ch.cond.speed_value = F_ONE;
+    ch.cond.speed_value = ONE;
 }
 
 /// `ccCheckTargetTypeId(type, id)` (gcmn 0x005199e0): some character on
@@ -880,7 +836,7 @@ pub fn search_near_person(
 ) -> Option<usize> {
     let mp = scene.chars[me].pos_p;
     let mut best = None;
-    let mut bd = F_MINUS_ONE;
+    let mut bd = MINUS_ONE;
     let flag_ok = |c: usize| {
         let d = scene.chars[c].cond[cond::DEAD];
         flag == 6 || (flag == 0 && d == 0) || (flag == 2 && d == 2)
@@ -889,7 +845,7 @@ pub fn search_near_person(
         if !flag_ok(c) {
             return;
         }
-        let d = get_dist_on(volume, mp, scene.chars[c].pos_p);
+        let d = get_dist(volume, mp, scene.chars[c].pos_p);
         if ee::lt(d, range) && (!ee::lt(*bd, d) || ee::lt(*bd, 0)) {
             *best = Some(c);
             *bd = d;
@@ -934,7 +890,7 @@ pub fn check_skill_range(scene: &Scene, volume: Volume, me: usize, c: usize, ran
     if c == me {
         return true;
     }
-    ee::lt(get_dist_on(volume, scene.chars[me].pos_p, ch.pos_p), range)
+    ee::lt(get_dist(volume, scene.chars[me].pos_p, ch.pos_p), range)
 }
 
 impl Cx<'_, '_> {
@@ -969,17 +925,17 @@ fn check_crisis_rate(cx: &Cx, e: &mut Enemy) {
         return;
     }
     let mut v = ee::div(e.target_dist, a);
-    if !ee::le(v, F_ONE) {
-        v = F_ONE;
+    if !ee::le(v, ONE) {
+        v = ONE;
     }
     if ee::lt(v, 0) {
         v = 0;
     }
-    v = ee::sub(F_ONE, v);
+    v = ee::sub(ONE, v);
     if ee::lt(v, F_TENTH) {
         v = F_TENTH;
     }
-    if !ee::le(v, F_ONE) {
+    if !ee::le(v, ONE) {
         v = F_099;
     }
     e.crisis_rate = v;
@@ -999,7 +955,7 @@ fn check_enemy(cx: &mut Cx, e: &mut Enemy) {
     let pp = ch.pos_p;
     let bp = f.w2p(e.bpos);
     e.base_dirc = get_dirc(pp, bp);
-    e.base_dist = ee::sub(get_dist_on(cx.t.volume, pp, bp), width(ch));
+    e.base_dist = ee::sub(get_dist(cx.t.volume, pp, bp), width(ch));
     if !e.target_flag {
         return;
     }
@@ -1030,7 +986,7 @@ fn check_enemy(cx: &mut Cx, e: &mut Enemy) {
     }
     let tc = &cx.scene.chars[t];
     e.target_dirc = get_dirc(pp, tc.pos_p);
-    e.target_dist = get_dist_on(cx.t.volume, pp, tc.pos_p);
+    e.target_dist = get_dist(cx.t.volume, pp, tc.pos_p);
     e.target_dist = ee::sub(e.target_dist, ee::add(width(&cx.scene.chars[me]), width(tc)));
     check_crisis_rate(cx, e);
 }
@@ -1111,8 +1067,8 @@ fn select_skill_target(cx: &mut Cx, e: &Enemy, sid: i32, sk: &SkillParam) -> Opt
     let range = sk.trigger_range;
     let me = cx.me;
     let mut best = None;
-    let mut rate = F_MINUS_ONE;
-    let first = |rate: u32| ee::cmp(F_MINUS_ONE, rate) == std::cmp::Ordering::Equal;
+    let mut rate = MINUS_ONE;
+    let first = |rate: u32| ee::cmp(MINUS_ONE, rate) == std::cmp::Ordering::Equal;
     if sk.ty & bits::HEAL != 0 {
         for c in cx.scene.ene_list.clone() {
             if check_skill_range(cx.scene, cx.t.volume, me, c, range) {
@@ -1323,7 +1279,7 @@ fn select_target_by(cx: &mut Cx, e: &mut Enemy, lttype: i32) -> bool {
         .iter()
         .map(|&p| {
             let pc = &cx.scene.chars[p];
-            let d = get_dist_on(cx.t.volume, mp, pc.pos);
+            let d = get_dist(cx.t.volume, mp, pc.pos);
             if pc.cond[cond::DEAD] == 0 && ee::lt(d, view) {
                 let d = if pc.no_death && n != 1 { 0 } else { d };
                 (d, pc.hp, pc.level())
@@ -1638,7 +1594,7 @@ fn think_gold(cx: &mut Cx, e: &mut Enemy) {
                         e.gold.esc_cnt += 1;
                     }
                     e.gold.esc_pos = cx.world.frame.p2w(cx.world.frame.w2p(e.gold.esc_pos));
-                    let d = get_dist_on(cx.t.volume, cx.ch().pos, e.gold.esc_pos);
+                    let d = get_dist(cx.t.volume, cx.ch().pos, e.gold.esc_pos);
                     if !ee::le(d, 0x43fa_0000) && e.gold.dis_hold == 0 {
                         e.gold.dis_hold = 1;
                     }
@@ -1716,7 +1672,7 @@ fn think_gold(cx: &mut Cx, e: &mut Enemy) {
         }
         5 => {
             e.act_cnt = e.act_cnt.wrapping_add(1);
-            if ee::lt(e.speed, F_ONE) {
+            if ee::lt(e.speed, ONE) {
                 e.speed = 0;
                 set_act_gold(cx, e, act::WAIT);
             }
@@ -1894,7 +1850,7 @@ fn default_think(cx: &mut Cx, e: &mut Enemy) {
         }
         act::STOP => {
             e.act_cnt = e.act_cnt.wrapping_add(1);
-            if ee::lt(e.speed, F_ONE) {
+            if ee::lt(e.speed, ONE) {
                 e.speed = 0;
                 set_act(cx, e, act::WAIT);
             }
@@ -2167,25 +2123,25 @@ mod tests {
         let mut r = || -0x4000_0000;
         assert_eq!(rand_f(&mut r, F_HALF), 0xbe80_0000);
         let mut r = || 0x4000_0000;
-        assert_eq!(rand_f(&mut r, F_ONE), F_HALF);
+        assert_eq!(rand_f(&mut r, ONE), F_HALF);
     }
 
     #[test]
     fn directions() {
-        let o = [0, 0, 0, F_ONE];
-        let north = [0, F_ONE, 0, F_ONE];
+        let o = [0, 0, 0, ONE];
+        let north = [0, ONE, 0, ONE];
         // atan2(1, 0) + pi/2 = pi.
         assert_eq!(get_dirc(o, north), 0x4049_0fdb);
-        assert_eq!(get_dist(o, [0x4040_0000, 0x4080_0000, 0x4120_0000, F_ONE]), 0x40a0_0000);
+        assert_eq!(get_dist(Volume::Inf, o, [0x4040_0000, 0x4080_0000, 0x4120_0000, ONE]), 0x40a0_0000);
     }
 
     #[test]
     fn outbreak_distance_truncates() {
         // |(1, 2)| = sqrt(5): newlib rounds to 0x400f1bbd, sqrt.s cuts to ...bc.
-        let (o, p) = ([0, 0, 0, F_ONE], [F_ONE, 0x4000_0000, 0, F_ONE]);
-        assert_eq!(get_dist_on(Volume::Mut, o, p), 0x400f_1bbd);
-        assert_eq!(get_dist_on(Volume::Out, o, p), 0x400f_1bbc);
-        assert_eq!(get_dist_on(Volume::Qua, o, p), 0x400f_1bbc);
+        let (o, p) = ([0, 0, 0, ONE], [ONE, 0x4000_0000, 0, ONE]);
+        assert_eq!(get_dist(Volume::Mut, o, p), 0x400f_1bbd);
+        assert_eq!(get_dist(Volume::Out, o, p), 0x400f_1bbc);
+        assert_eq!(get_dist(Volume::Qua, o, p), 0x400f_1bbc);
     }
 
     fn scene_with(chars: Vec<(i32, [u32; 4], i16)>) -> Scene {
@@ -2205,10 +2161,10 @@ mod tests {
     fn near_person_takes_later_ties_and_skips_the_dead() {
         let f = |x: f32| x.to_bits();
         let s = scene_with(vec![
-            (0x20, [0, 0, 0, F_ONE], 0),
-            (0x20, [f(3.0), 0, 0, F_ONE], 0),
-            (0x20, [0, f(3.0), 0, F_ONE], 0),
-            (0x20, [f(1.0), 0, 0, F_ONE], 2),
+            (0x20, [0, 0, 0, ONE], 0),
+            (0x20, [f(3.0), 0, 0, ONE], 0),
+            (0x20, [0, f(3.0), 0, ONE], 0),
+            (0x20, [f(1.0), 0, 0, ONE], 2),
         ]);
         let w = World::default();
         assert_eq!(search_near_person(&s, &w, Volume::Inf, 0, 0x60, 0, f(10.0)), Some(2));

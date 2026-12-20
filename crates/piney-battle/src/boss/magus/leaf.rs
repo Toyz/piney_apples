@@ -14,12 +14,10 @@ use crate::boss::blur::Set;
 use crate::boss::kyvia::{as_me, new_char, plain_boss, set_base_param};
 use crate::boss::systems::{BossSystem, Hook, Others, Systems};
 use crate::boss::{Anm, BossBase, Cx, EffKind, Out, Output};
-use crate::geom::{self, V4};
+use crate::geom::{self, ONE, V4};
 use crate::param::cond;
 
 type F = u32;
-
-const ONE: F = 0x3f80_0000;
 
 /// A leaf's acts.
 pub mod act {

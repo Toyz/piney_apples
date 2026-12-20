@@ -6,10 +6,10 @@
 //! `ccpgPawSmoke`. The rules are in docs/engine/effects.md ("Smoke and
 //! dust").
 
+use crate::ee::{self, F, ONE, PI, TWO_PI, V4, wrap_hi};
 use piney_data::vu0;
 
-use crate::ee::{self, F, ONE, V4};
-use crate::{Cx, particle, portal, space};
+use crate::{Cx, particle, space};
 
 /// `ccParticleSetup`'s fades for dust: `fadeInD` 512, `fadeOutD` 32.
 pub const DUST_FADE_IN: i16 = 512;
@@ -17,9 +17,6 @@ pub const DUST_FADE_OUT: i16 = 32;
 /// The three-argument `ccEnemyEffDust`'s life and texture.
 pub const DUST_LIFE: i32 = 30;
 pub const DUST_TEX: i32 = 109;
-
-const PI: F = 0x4049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
 
 /// `effSmoke(pos, v, s, life, t, in, out)` (main 0x001ce300): whether a
 /// particle was free.
@@ -78,7 +75,7 @@ fn puff(cx: &mut Cx, p: V4, m: &vu0::M4, out: F, fly: F, s: F, life: i32, t: i32
 /// `ccEnemyEffDust(p, n, s, life, t)` (gcmn 0x0043a3e0).
 pub fn enemy_eff_dust(cx: &mut Cx, p: V4, n: i32, s: F, life: i32, t: i32) {
     for _ in 0..n {
-        let a = portal::rand_f(cx.host, PI);
+        let a = cx.rand_f(PI);
         let m = vu0::rot_matrix_z(&vu0::UNIT, a);
         puff(cx, p, &m, ee::mul(0x4120_0000, s), ee::div(s, 0x4000_0000), s, life, t);
     }
@@ -90,15 +87,13 @@ pub fn enemy_eff_dust_ring(cx: &mut Cx, p: V4, s: F, r: F, n: i32, life: i32, t:
         enemy_eff_dust(cx, p, n, s, life, t);
         return;
     }
-    let mut a = portal::rand_f(cx.host, PI);
+    let mut a = cx.rand_f(PI);
     let step = ee::div(TWO_PI, ee::from_int(n));
     for _ in 0..n {
         let m = vu0::rot_matrix_z(&vu0::UNIT, a);
         puff(cx, p, &m, r, s, s, life, t);
         a = ee::add(a, step);
-        if !ee::le(a, PI) {
-            a = ee::sub(a, TWO_PI);
-        }
+        a = wrap_hi(a);
     }
 }
 

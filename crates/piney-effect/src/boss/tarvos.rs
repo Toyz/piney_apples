@@ -10,14 +10,13 @@ use piney_data::vu0;
 
 use crate::boss::{Tables, ff_row, gen_row, va};
 use crate::draw::DrawRec;
-use crate::ee::{self, F, ONE, V4, VF0};
+use crate::ee::{self, F, NEG_HALF_PI, ONE, V4, VF0};
 use crate::eff::Eff;
 use crate::effect::{EFFECT_LAYER, EffectCtrl};
 use crate::particle::GenRef;
 use crate::{CharRef, Cx, VecRef, effect::debris, element::drawelm, element::shield};
 
 const QUARTER: F = 0x3e80_0000;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 /// The phantom's sprite's colour (`ccEff` +0x2c, 0x80 = 1).
 const SPRITE_COLOUR: u32 = 0x80e0_ffff;
 /// The lights' generators' `pTexMod`: 109 and the light's number's low

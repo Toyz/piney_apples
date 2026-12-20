@@ -9,7 +9,7 @@
 use piney_data::Result;
 use piney_desktop::assets::SceneFile;
 
-use crate::ee::{self, F, ONE, V4, add, dot, vsub};
+use crate::ee::{self, F, MINUS_ONE, ONE, V4, add, dot, vsub};
 use crate::hit::Hits;
 
 /// A route's end marks: 254 before the first landmark, 255 after the last.
@@ -19,7 +19,6 @@ pub const END: u8 = 255;
 const NEAR_MAX: F = 0x461c_4000;
 /// `SearchRouteMainLineLink`'s and `CheckMainLineLink`'s "no route" 50000.
 const FAR: F = 0x4743_5000;
-const MINUS_ONE: F = 0xbf80_0000;
 
 /// One `ccLandmark`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]

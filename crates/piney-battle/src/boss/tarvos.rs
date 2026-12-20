@@ -11,6 +11,7 @@ pub mod eff;
 mod tests;
 
 use crate::camera::CamId;
+use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, PI, V4, get_dirc, rand_f, wrap_lo};
 use piney_data::field::ee;
 use piney_data::libm;
 use piney_data::tables::combat;
@@ -23,20 +24,11 @@ use super::{
     BaseActs, Boss, BossBase, Cx, EffKind, Fx as BossFx, Out, PassMode, Patterns, Tbl, VF0, base_exec_pattern_index,
     word,
 };
-use crate::enemy::ai::rand_f;
-use crate::geom::get_dirc;
-use crate::geom::{self, V4};
 use crate::param::cond;
 use crate::rules::item;
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const NEG_PI: F = 0xc049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const HALF_PI: F = 0x3fc9_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 /// `SelectTarget`'s radius here: 999999.
 const FAR: F = 0x4974_23f0;
 /// The stage fader's colour (`BeginStageEffect(0x64000000, ...)`).
@@ -1181,9 +1173,7 @@ fn on_escape(b: &mut BossBase, x: &mut Tarvos, cx: &mut Cx) {
         let off = libm::fabsf(ee::sub(b.target_dirc, b.center_dirc));
         let mut r =
             if ee::lt(off, HALF_PI) { ee::sub(b.target_dirc, HALF_PI) } else { ee::add(HALF_PI, b.target_dirc) };
-        if ee::le(r, PI) && ee::lt(r, NEG_PI) {
-            r = ee::add(r, TWO_PI);
-        }
+        r = wrap_lo(r);
         b.act_dirc[2] = r;
     }
     b.move_dirc = geom::set_dirc(b.move_dirc, b.act_dirc[2], 256);

@@ -31,10 +31,9 @@ use std::cell::{Ref, RefCell, RefMut};
 
 use crate::camera::{CamId, CamList, Scheme, Shake};
 use crate::chara::{self, Env};
-use crate::enemy::ai::{World, rand_f, search_near_person};
+use crate::enemy::ai::{World, search_near_person};
 use crate::event::{Event, Events, Who};
-use crate::geom::get_dirc;
-use crate::geom::{self, V4};
+use crate::geom::{self, NEG_HALF_PI, ONE, PI, TWO_PI, V4, get_dirc, rand_f};
 use crate::param::{SkillParam, cond};
 use crate::rand::Rng;
 use crate::rules::damage::{self, Roll};
@@ -51,10 +50,6 @@ pub use systems::{Hook, Kind, Step, System, SystemKind, Systems};
 
 type F = u32;
 
-const PI: F = 0x4049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
-const ONE: F = 0x3f80_0000;
 const HALF: F = 0x3f00_0000;
 const VF0: V4 = [0, 0, 0, ONE];
 /// `SelectTarget`'s radius everywhere Skeith looks: 1e6.
@@ -534,6 +529,31 @@ pub enum GenOp {
     Pause(bool),
     /// The pointer cleared: the generator runs out on its own.
     Forget,
+}
+
+/// One `new ccParticleGenerator(row, ff...)` of a fight's: the table
+/// (`T` names a fight's tables; the effects know their addresses), its
+/// row, the rows of its force field table (`ff_table`'s, the table's own
+/// but for one of Kyvia's fourth fight's) in order, and what the maker
+/// sets after: `distSW` (+4 bit 0), a forced `gSync`, `pTexMod` (none: as
+/// the row has it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GenRow<T> {
+    pub table: T,
+    pub row: u8,
+    pub ff: &'static [u8],
+    pub ff_table: T,
+    pub dist_sw: bool,
+    pub g_sync: Option<bool>,
+    pub tex: Option<i16>,
+}
+
+impl<T: Copy> GenRow<T> {
+    /// Row `row` of `table` with force fields `ff` of the same table,
+    /// `distSW` as given.
+    pub const fn new(table: T, row: u8, ff: &'static [u8], dist_sw: bool) -> Self {
+        GenRow { table, row, ff, ff_table: table, dist_sw, g_sync: None, tex: None }
+    }
 }
 
 /// The `ccCoord` setter a wave's `ccAnm` is placed by before its draw.
@@ -1267,7 +1287,7 @@ fn sqrt_of(cx: &Cx, v: F) -> F {
 /// `ccGetDist(a, b)` as the volume's main has it: its square root is
 /// [`sqrt_of`]'s.
 fn dist(cx: &Cx, a: V4, b: V4) -> F {
-    crate::enemy::ai::get_dist_on(cx.actx.volume, a, b)
+    geom::get_dist(cx.actx.volume, a, b)
 }
 
 /// An `Affect`'s heal (7, 9): `hp + p0`, no more than `mhp`. Every class

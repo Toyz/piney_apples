@@ -7,9 +7,9 @@
 //! the player's frame are [`BreathWorld`]'s; the draws and the smoke are
 //! [`BreathOut`]s. The flames' rules are in docs/engine/battle.md.
 
+use crate::geom::{pi_limit, rand_f};
 use piney_data::libm;
 
-use crate::enemy::ai::rand_f;
 use crate::geom::*;
 use crate::param::le32;
 use crate::rand::Rng;
@@ -151,20 +151,9 @@ pub enum BreathOut {
     Smoke { pos: V4, vel: V4, size: F, n: i32, kind: i32, fade_in: i32, fade_out: i32 },
 }
 
-/// An angle wrapped into -pi..pi once each way.
-fn wrap(mut v: F) -> F {
-    if !le(v, PI) {
-        v = sub(v, TWO_PI);
-    }
-    if lt(v, NEG_PI) {
-        v = add(v, TWO_PI);
-    }
-    v
-}
-
 /// `cos(pi/2 phase - pi/4)`: a flame's share of the spread.
 fn spread(phase: F) -> F {
-    libm::cosf(wrap(sub(mul(HALF_PI, phase), K_PI_4)))
+    libm::cosf(pi_limit(sub(mul(HALF_PI, phase), K_PI_4)))
 }
 
 /// `ccSetMat2Rot(m, out)` (gcmn 0x0043ae90): the turn (x, y, z; w 0) that
@@ -190,11 +179,11 @@ pub fn mat2rot(m: &M4) -> V4 {
 pub fn mov2rot(mov: V4) -> V4 {
     let m = rot_matrix(&UNIT, [0, 0, HALF_PI, ONE]);
     let d = apply(&m, [mov[0], mov[1], mov[2], 0]);
-    let a = wrap(sub(libm::atan2f(d[0], d[2]), HALF_PI));
+    let a = pi_limit(sub(libm::atan2f(d[0], d[2]), HALF_PI));
     let m = rot_matrix(&UNIT, [0, neg(a), 0, 0]);
     let d = apply(&m, [d[0], d[1], d[2], 0]);
     let b = libm::atan2f(d[1], d[0]);
-    [a, neg(0), wrap(sub(b, HALF_PI)), 0]
+    [a, neg(0), pi_limit(sub(b, HALF_PI)), 0]
 }
 
 fn neg(v: F) -> F {

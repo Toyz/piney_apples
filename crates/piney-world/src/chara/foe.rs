@@ -473,7 +473,7 @@ pub struct DrainEnemy {
 pub const DRAIN_ENEMY_ON: u32 = 30;
 /// Its `SetMatrix_PosRotZYX` vectors: (0, -900, 130) turned pi about z.
 const DRAIN_ENEMY_POS: V4 = [0, 0xc461_0000, 0x4302_0000, ONE];
-const DRAIN_ENEMY_ROT: V4 = [0, 0, 0x4049_0fdb, 0];
+const DRAIN_ENEMY_ROT: V4 = [0, 0, ee::PI, 0];
 pub const DRAIN_ENEMY_OFF: u32 = 229;
 
 impl DrainEnemy {

@@ -12,14 +12,10 @@ use piney_event::host::CameraCommand;
 
 use crate::camera::{CamId, CamPad, Camera, DIST_DEFAULT, DIST_MAX, DIST_MIN, PITCH_DEFAULT};
 use crate::ee::{
-    self, F, ONE, PI, V4, add, apply, cosf, deg2rad, div, eq, from_int, le, lt, mul, neg, rad2deg, sinf, sub, to_int,
-    vadd, vsub,
+    self, F, HALF_PI, NEG_PI, ONE, PI, TWO_PI, V4, add, apply, cosf, deg2rad, div, eq, from_int, le, lt, mul, neg,
+    rad2deg, sinf, sub, to_int, vadd, vsub,
 };
 
-/// `TWO_PI` (0x40c90fdb) and `HALF_PI` (0x3fc90fdb) as the code loads them.
-const TWO_PI: F = 0x40c9_0fdb;
-const HALF_PI: F = 0x3fc9_0fdb;
-const MINUS_PI: F = 0xc049_0fdb;
 /// 10.0: the scripts' positions and distances are in tenths.
 const TEN: F = 0x4120_0000;
 const TWO: F = 0x4000_0000;
@@ -645,7 +641,7 @@ fn halfway(target: V4, t: V4) -> V4 {
 fn wrap_pi(a: F) -> F {
     if !le(a, PI) {
         neg(sub(TWO_PI, a))
-    } else if lt(a, MINUS_PI) {
+    } else if lt(a, NEG_PI) {
         add(TWO_PI, a)
     } else {
         a

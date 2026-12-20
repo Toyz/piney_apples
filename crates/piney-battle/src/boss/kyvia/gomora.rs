@@ -7,21 +7,18 @@
 //! docs/engine/boss-kyvia.md, boss-kyvia-fourth.md.
 
 use crate::boss::cam::BossCam;
+use crate::geom::{self, ONE, V4, pi_limit, rand_f};
 use piney_data::field::ee;
 use piney_data::tables::combat::{self, Combat};
 
-use super::{Follow, Gen, GenOp, Held, Place, as_me, catmull, dp, fp, plain_boss, rand_abs, set_base_param, wrap};
+use super::{Follow, Gen, GenOp, Held, Place, as_me, catmull, dp, fp, plain_boss, rand_abs, set_base_param};
 use crate::boss::Part;
 use crate::boss::systems::{BossSystem, Hook, Others, Systems};
 use crate::boss::{Anm, BodyDraw, BossBase, Cx, Out, Output, VF0};
-use crate::enemy::ai::rand_f;
-use crate::geom::{self, V4};
 use crate::param::cond;
 use crate::world::CharHit;
 
 type F = u32;
-
-const ONE: F = 0x3f80_0000;
 
 /// The gomora's acts (`actNum`).
 pub mod act {
@@ -156,7 +153,7 @@ pub(crate) fn new(cx: &mut Cx, me: usize, master: usize, k: i32, lv: i16) -> Par
     b.anm_tbl = combat::of(cx.volume()).kyvia_gomora_anims;
     cx.scene.chars[me].pos = VF0;
     b.dirc = VF0;
-    b.dirc[0] = 0x3fc9_0fdb;
+    b.dirc[0] = geom::HALF_PI;
     b.anm.set("ANM_ex0gnut0", cx.clips);
     b.change_action(cx, act::NEUTRAL, 0, true);
     let mut x = x;
@@ -295,8 +292,7 @@ fn move_(g: &mut Part<Gomora>, cx: &mut Cx) {
     let mut pp = cx.world.frame.w2p(cx.scene.chars[me].pos);
     let s = g.b.base.move_spd;
     if !geom::eq(0, s) {
-        pp[0] = ee::add(pp[0], ee::mul(s, piney_data::libm::sinf(g.b.base.move_dirc)));
-        pp[1] = ee::sub(pp[1], ee::mul(s, piney_data::libm::cosf(g.b.base.move_dirc)));
+        pp = geom::ahead(pp, s, g.b.base.move_dirc);
     }
     pp = geom::vadd(pp, g.b.base.move_vector);
     let mut pos = cx.world.frame.p2w(pp);
@@ -367,7 +363,7 @@ fn think(g: &mut Part<Gomora>, acts: &[i16], cx: &mut Cx) {
         g.x.af_cou = 0;
     }
     if g.x.st_flg == 1 {
-        g.b.base.dirc[1] = wrap(ee::sub(g.b.base.dirc[1], 0x3e99_999a));
+        g.b.base.dirc[1] = pi_limit(ee::sub(g.b.base.dirc[1], 0x3e99_999a));
         match g.x.dp_cou {
             0 => {
                 let ok = start_init(g, cx);
@@ -410,7 +406,7 @@ fn think(g: &mut Part<Gomora>, acts: &[i16], cx: &mut Cx) {
         return;
     }
     check_count_atk_time(g, acts, cx);
-    g.b.base.dirc[1] = wrap(ee::sub(g.b.base.dirc[1], 0x3da3_d70a));
+    g.b.base.dirc[1] = pi_limit(ee::sub(g.b.base.dirc[1], 0x3da3_d70a));
     match g.b.base.act_num {
         act::NEUTRAL => {
             let t = cx.scene.chars[me].target_char;
@@ -853,7 +849,7 @@ fn action(g: &mut Part<Gomora>, cam: &mut Option<BossCam>, cx: &mut Cx) {
         act::DASH => dash(g, cam, cx),
         act::SKILL => {
             g.b.base.spd_down(0, 0x40a0_0000);
-            g.b.base.dirc[1] = wrap(ee::sub(g.b.base.dirc[1], 0x3e23_d70a));
+            g.b.base.dirc[1] = pi_limit(ee::sub(g.b.base.dirc[1], 0x3e23_d70a));
             if g.b.base.anm_status != 0 {
                 g.b.base.change_action(cx, act::NEUTRAL, 0, true);
             }
@@ -877,7 +873,7 @@ fn dash(g: &mut Part<Gomora>, cam: &mut Option<BossCam>, cx: &mut Cx) {
     if g.b.base.act_proccess != 0 {
         d = ee::sub(d, 0x3e99_999a);
     }
-    g.b.base.dirc[1] = wrap(d);
+    g.b.base.dirc[1] = pi_limit(d);
     let t = cx.scene.chars[me].target_char;
     if g.b.base.act_proccess >= 2
         && let Some(tp) = t.filter(|_| cx.valid(t))

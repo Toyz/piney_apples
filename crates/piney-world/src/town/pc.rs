@@ -20,7 +20,7 @@ use crate::chara::body::{Body, TRALL};
 use crate::chara::char::{Char, check_camera_deg, w2p};
 use crate::chara::navi::{Navi, NaviMap};
 use crate::chara::npc::{Core, NpcRow};
-use crate::ee::{self, F, ONE, V4, add, cosf, deg2rad, dot, lt, mul, rad2deg, sinf, sqrtf_on, sub, vsub};
+use crate::ee::{self, F, ONE, V4, add, deg2rad, dot, get_dist3d, lt, mul, rad2deg, sinf, sqrtf_on, sub};
 use crate::hit::{self, Hits, WALL_MASK};
 use crate::systems::npcs::NpcCtx;
 use piney_battle::geom::{get_dirc, get_dirc_chg, get_dirc0, set_dirc};
@@ -216,13 +216,6 @@ pub fn register_random_npc(mt: &mut Genrand, reserved: i32, pool: &Pool) -> [i16
             if r < FIFTY { (piney_data::world::WALKING_PCS.start + r as i32) as i16 } else { pool.extra[r - FIFTY].0 };
     }
     rows
-}
-
-/// `ccGetDist3D(a, b)` (0x001d9e40), by the volume's `sqrtf` (`sqrt.s`
-/// from Outbreak on).
-pub fn get_dist3d(volume: Volume, a: V4, b: V4) -> F {
-    let d = vsub(b, a);
-    sqrtf_on(volume, dot(d, d))
 }
 
 /// What a PC's frame asks of the rest of the game.
@@ -631,8 +624,7 @@ impl RtownPc {
                 pc.core.acts.num = 5;
                 let a = deg2rad(((marker << 14) & 0xffff) as u16 as i16);
                 let p = &mut pc.core.ch.pos;
-                p[0] = add(p[0], mul(0x4348_0000, sinf(a)));
-                p[1] = sub(p[1], mul(0x4348_0000, cosf(a)));
+                *p = ee::ahead(*p, 0x4348_0000, a);
                 t.landmark(mark_pos[0], &mut pc.next_pos);
                 pc.think_type = 1;
                 pc.chat_gp = (i16::from(mark_pos[2]), i16::from(mark_pos[3]));
@@ -1189,8 +1181,7 @@ impl RtownPc {
         self.core.ch.dirc[2] = deg2rad(s1 as u16 as i16);
         let step = |pc: &mut RtownPc, a: F| {
             let p = &mut pc.core.ch.pos;
-            p[0] = add(p[0], mul(pc.walk_spd, sinf(a)));
-            p[1] = sub(p[1], mul(pc.walk_spd, cosf(a)));
+            *p = ee::ahead(*p, pc.walk_spd, a);
         };
         if (s2 - s1 + 4096) & 0xffff < 8192 {
             if !ee::le(d, ARRIVED) && self.pos_cnt < 61 {
@@ -1331,8 +1322,7 @@ impl RtownPc {
                     let s = (s0 + (chg & 0xffff)) & 0xffff;
                     self.core.ch.dirc[2] = deg2rad(s as u16 as i16);
                     let p = &mut self.core.ch.pos;
-                    p[0] = add(p[0], mul(self.walk_spd, sinf(a)));
-                    p[1] = sub(p[1], mul(self.walk_spd, cosf(a)));
+                    *p = ee::ahead(*p, self.walk_spd, a);
                     if ee::le(d, EV_ARRIVED) {
                         self.set_anm(0);
                         self.ev_act_process = 2;
@@ -1510,8 +1500,7 @@ impl RtownPc {
             let a = deg2rad(rot);
             let d = mul(TEN, ee::from_int(i32::from(dist)));
             let mut p = from;
-            p[0] = add(p[0], mul(d, sinf(a)));
-            p[1] = sub(p[1], mul(d, cosf(a)));
+            p = ee::ahead(p, d, a);
             p
         };
         match *c {

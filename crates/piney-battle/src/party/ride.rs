@@ -1359,8 +1359,7 @@ pub fn exit_place(t: &RideTables, plw_pos: V4, plw_rot: V4, slot: usize) -> V4 {
     let off = t.angles.get(slot).copied().unwrap_or(0) as u16;
     let r = geom::deg2rad((i32::from(off) + i32::from(a)) as i16);
     let mut p = [0; 4];
-    p[0] = add(p[0], mul(K150, sinf(r)));
-    p[1] = sub(p[1], mul(K150, cosf(r)));
+    p = geom::ahead(p, K150, r);
     geom::vadd(p, plw_pos)
 }
 

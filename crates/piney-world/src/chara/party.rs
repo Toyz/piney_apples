@@ -738,7 +738,7 @@ impl crate::town::cast::TownCast {
     /// angle goes through `fptosi` as radians before `sinf` and `cosf`, so
     /// only whole radians are used; x gains 150 sin, y loses 150 cos.
     pub(crate) fn invite_new(&mut self, world: &mut crate::world::World, code: i32) -> bool {
-        use crate::ee::{add, cosf, deg2rad, from_int, mul, rad2deg, sinf, sub, to_int};
+        use crate::ee::{deg2rad, from_int, rad2deg, to_int};
         let i = world.carry.gcmn.spcs.entry_spc(code);
         let Ok(i) = usize::try_from(i) else { return false };
         world.carry.gcmn.spcs.registry[i].party_flag = 1;
@@ -746,8 +746,7 @@ impl crate::town::cast::TownCast {
         let heading = rad2deg(self.gate.dirc[2]);
         let a = from_int(to_int(deg2rad(heading.wrapping_add(INVITE_OFFSET[i % INVITE_OFFSET.len()] as i16))));
         let mut pos = self.gate.pos;
-        pos[0] = add(pos[0], mul(INVITE_DIST, sinf(a)));
-        pos[1] = sub(pos[1], mul(INVITE_DIST, cosf(a)));
+        pos = crate::ee::ahead(pos, INVITE_DIST, a);
         pos[3] = crate::ee::ONE;
         let facing = heading.wrapping_add(i16::MIN);
         let id = world.carry.gcmn.spcs.registry[i].id;

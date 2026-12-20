@@ -8,6 +8,7 @@
 //! ([`Animation::passed_notes`]). The model is `docs/engine/animation.md`;
 //! `tests/anim.rs` holds the port to `tools/anim.py`, checked against the game.
 
+use crate::cc::PI;
 use std::collections::HashMap;
 
 use glam::{Mat3, Mat4, Vec3};
@@ -37,7 +38,6 @@ const F_OBJ: u16 = 0x0101;
 const MORPHER: u16 = 0x1900;
 const END_LOOP: u32 = 0xffff_fffe;
 
-const PI: u32 = 0x4049_0fdb;
 const DEG180: u32 = 0x4334_0000;
 /// 182.04444 = 32768 / 180
 const TO_S16: u32 = 0x4336_0b61;

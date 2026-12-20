@@ -7,6 +7,7 @@
 //! boss's task in the fight ([`crate::boss::BossEffects::sync`]),
 //! or in the manager's own run of the rules for the probe ([`Spell::run`]).
 
+use crate::ee::{self, F, HALF_PI, NEG_HALF_PI, ONE, V4, pi_limit};
 use piney_battle::boss::Out;
 use piney_battle::boss::fidchell::Pic;
 use piney_battle::boss::fidchell::eff::{self as rules, Fx};
@@ -16,17 +17,12 @@ use piney_data::vu0;
 
 use crate::boss::{Make, Tables};
 use crate::draw::DrawRec;
-use crate::ee::{self, F, ONE, V4};
 use crate::eff::Eff;
 use crate::effect::{EFFECT_LAYER, EffectCtrl};
 use crate::element::drawelm::AnmObj;
 use crate::files::ObjRef;
 use crate::{Cx, Event, effect::debris, effect::dust, particle, space, spell::fall};
 
-const PI: F = 0x4049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const HALF_PI: F = 0x3fc9_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 const THREE: F = 0x4040_0000;
 /// `m_rotLight`'s step, pi/30.
 const GLOW_TURN: F = 0x3dd6_7750;
@@ -200,25 +196,8 @@ fn draw_meteor(cx: &mut Cx, m: &rules::Meteor, fire: &mut Option<AnmObj>, glow: 
     if let Some(obj) = glow {
         cx.draws.push(DrawRec::Clump { obj, matrix: mat, alpha: ONE, layer: EFFECT_LAYER, clut: None, fog: true });
     }
-    let mut r = ee::add(*turn, GLOW_TURN);
-    if ee::lt(r, ee::neg(PI)) {
-        r = ee::add(r, TWO_PI);
-    }
-    if !ee::le(r, PI) {
-        r = ee::sub(r, TWO_PI);
-    }
+    let r = pi_limit(ee::add(*turn, GLOW_TURN));
     *turn = r;
-}
-
-/// An angle wrapped: under -pi plus 2 pi, then over pi less 2 pi.
-fn wrap(mut a: F) -> F {
-    if ee::lt(a, ee::neg(PI)) {
-        a = ee::add(a, TWO_PI);
-    }
-    if !ee::le(a, PI) {
-        a = ee::sub(a, TWO_PI);
-    }
-    a
 }
 
 /// `ccBossEffThunder2::Draw`'s segments: each from one point to the next
@@ -234,7 +213,7 @@ fn draw_bolt(cx: &mut Cx, volume: Volume, t: &rules::Thunder, clump: Option<ObjR
         let yaw = piney_battle::geom::get_dirc(a, b);
         let d2 = dist(volume, a, b, false);
         let d3 = dist(volume, a, b, true);
-        let pitch = wrap(ee::atan2f(ee::sub(p[2], q[2]), d2));
+        let pitch = ee::pi_limit(ee::atan2f(ee::sub(p[2], q[2]), d2));
         let mut m = vu0::UNIT;
         m[0][0] = THREE;
         m[1][1] = ee::mul(0x3a91_a2b4, d3);
@@ -257,7 +236,7 @@ fn draw_bolt(cx: &mut Cx, volume: Volume, t: &rules::Thunder, clump: Option<ObjR
         if let Some(e) = eff.as_mut() {
             e.scale_y = ee::mul(0x3ccc_cccd, d3);
             e.scale_x = THREE;
-            e.rotate = wrap(ee::sub(pitch, HALF_PI));
+            e.rotate = ee::pi_limit(ee::sub(pitch, HALF_PI));
             e.transparency = t.alpha;
             let n = i32::from(e.pat_num.max(1));
             let pat = t.pats[s].wrapping_rem(n) as u16;
@@ -344,25 +323,17 @@ fn out_here(ctrl: Option<&mut EffectCtrl>, cx: &mut Cx, o: &Out) {
 /// `genrand`, the field's frame about the player, the volume's square
 /// root; their calls kept to make after.
 struct Run<'a> {
-    rng: Gen<'a>,
+    rng: crate::CcRand<'a>,
     player: V4,
     bounds: [F; 4],
     volume: Volume,
     outs: Vec<Out>,
 }
 
-struct Gen<'a>(&'a mut dyn crate::Host);
-
-impl Rng for Gen<'_> {
-    fn rand(&mut self) -> i32 {
-        self.0.genrand() as i32
-    }
-}
-
 impl<'a> Run<'a> {
     fn new(cx: &'a mut Cx, volume: Volume) -> Run<'a> {
         let (player, bounds) = (cx.host.player_pos(), cx.host.bounds());
-        Run { rng: Gen(&mut *cx.host), player, bounds, volume, outs: Vec::new() }
+        Run { rng: cx.cc(), player, bounds, volume, outs: Vec::new() }
     }
 }
 

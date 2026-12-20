@@ -9,13 +9,12 @@ use piney_data::Result;
 use piney_data::dungeon::Rng;
 
 use super::{BuildCx, DrawCx, Hook, Kind, MapEvent, MapSystem, Others, Piece, Request, StepCx};
-use crate::ee::{self, F, V4};
+use crate::ee::{self, F, MINUS_ONE, V4};
 use crate::field::ambient::{Eff, Env, Weather, uint_float};
 use crate::sprite::EffSprite;
 
 const K10: F = 0x4120_0000;
 const K100: F = 0x42c8_0000;
-const MINUS_ONE: F = 0xbf80_0000;
 
 /// One of the fifty rain drops (`WORLD` +0x5400, 64 bytes each).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

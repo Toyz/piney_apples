@@ -99,14 +99,6 @@ pub struct McPart {
     pub eff: Option<Box<Eff>>,
 }
 
-/// `ccRandF(x)` (main 0x001d9a90): `x * r / 2^31` in double precision
-/// (`fptodp`, `litodp`, `dpdiv`, `dpmul`, `dptofp`), `r` the next
-/// `ccRand()` (`genrand` as a signed int).
-pub fn rand_f(host: &mut dyn Host, x: F) -> F {
-    let r = f64::from(host.genrand() as i32);
-    ((f64::from(f32::from_bits(x)) * (r / 2_147_483_648.0)) as f32).to_bits()
-}
-
 /// `DEG2RAD((short)ccRand())`.
 fn rand_angle(host: &mut dyn Host) -> F {
     ee::deg2rad(host.genrand() as i16)
@@ -503,7 +495,7 @@ fn part_main(p: &mut McPart, host: &mut dyn Host, player: V4, bounds: [F; 4]) {
                 eff.scale_x = FIVE;
                 eff.pos = origin(&p.mat);
                 p.mat = random_turn(host);
-                p.rnd = rand_f(host, 0x3e4c_cccd);
+                p.rnd = ee::rand_f(&mut crate::CcRand(host), 0x3e4c_cccd);
                 if ee::lt(p.rnd, 0) {
                     p.rnd = ee::mul(p.rnd, 0xbf80_0000);
                 }
@@ -525,7 +517,7 @@ fn part_main(p: &mut McPart, host: &mut dyn Host, player: V4, bounds: [F; 4]) {
                 eff.scale_x = FIVE;
                 let o = origin(&p.mat);
                 let m = random_turn(host);
-                let r = rand_f(host, 0x41a0_0000);
+                let r = ee::rand_f(&mut crate::CcRand(host), 0x41a0_0000);
                 let x = ee::add(ee::sub(0x43c8_0000, ee::mul(0x40c0_0000, ee::from_int(i32::from(p.mc_act_cnt)))), r);
                 let v = ee::apply(&m, [x, 0, 0, ONE]);
                 eff.pos = ee::vadd(o, v);
@@ -534,13 +526,7 @@ fn part_main(p: &mut McPart, host: &mut dyn Host, player: V4, bounds: [F; 4]) {
                 p.rad_cnt = turn(p.rad_cnt, 1638);
                 p.speed = ee::mul(0x41a0_0000, ee::mul(0x3f66_6666, ee::sinf(p.rad_cnt)));
                 let v = [ee::neg(p.speed), 0, 0, ONE];
-                p.speed = ee::mul(0x3d93_74bc, ee::cosf(p.rad_cnt));
-                if !ee::le(p.speed, 0x4049_0fdb) {
-                    p.speed = ee::sub(p.speed, 0x40c9_0fdb);
-                }
-                if ee::lt(p.speed, 0xc049_0fdb) {
-                    p.speed = ee::add(p.speed, 0x40c9_0fdb);
-                }
+                p.speed = ee::pi_limit(ee::mul(0x3d93_74bc, ee::cosf(p.rad_cnt)));
                 let m = vu0::rot_matrix_x(&p.mat, p.speed);
                 let m = vu0::rot_matrix_y(&m, p.speed);
                 let m = vu0::rot_matrix_z(&m, p.speed);
@@ -577,7 +563,7 @@ fn part_main(p: &mut McPart, host: &mut dyn Host, player: V4, bounds: [F; 4]) {
             } else {
                 p.rad_cnt = turn(p.rad_cnt, 758);
                 p.speed = ee::mul(0x4100_0000, ee::sinf(p.rad_cnt));
-                let z = rand_f(host, 0x3f99_999a);
+                let z = ee::rand_f(&mut crate::CcRand(host), 0x3f99_999a);
                 let v = ee::apply(&p.mat, [p.speed, 0, z, ONE]);
                 eff.pos = ee::vadd(eff.pos, v);
                 shrink(eff, ONE, 0x3cf5_c28f);

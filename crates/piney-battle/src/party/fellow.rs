@@ -12,7 +12,7 @@ use piney_data::save::SaveData;
 use crate::chara::{self, Char, Env, cmod, spc_flag};
 use crate::event::{Event, Events, Who};
 use crate::geom::{F, ONE, V4, add, atan2f, cosf, div, fptoui, from_int, le, lt, mul, neg, sinf, sub};
-use crate::param::{AiParam, F_ONE, cond};
+use crate::param::{AiParam, cond};
 use crate::party::ai::{Call, Crew, Ctx, Game, Runtime, Spc, skill_check_type};
 use crate::party::follow;
 use crate::rand::Rng;
@@ -483,11 +483,11 @@ impl Frame<'_> {
         if c[cond::SPEED] > 0 {
             c[cond::SPEED] -= 1;
             if c[cond::SPEED] == 0 {
-                c.speed_value = F_ONE;
+                c.speed_value = ONE;
             }
         } else if c[cond::SPEED] < 0 {
             c[cond::SPEED] = 0;
-            c.speed_value = F_ONE;
+            c.speed_value = ONE;
         }
         if c[cond::REGENE_HP] != 0 {
             c[cond::REGENE_HP] = c[cond::REGENE_HP].wrapping_sub(1);

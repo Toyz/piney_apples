@@ -6,6 +6,7 @@
 //! acts; the three killer eyes are thrown out of it by the eye entry and
 //! fight on their own tables until the body's pauses hold them.
 
+use crate::geom::{self, HALF_PI, M4, NEG_HALF_PI, ONE, PI, V4, get_dirc, pi_limit, rand_f, wrap_hi};
 use piney_data::field::ee;
 use piney_data::volume::Volume;
 
@@ -17,21 +18,12 @@ use crate::boss::systems::{BossSystem, Hook, Others, Systems};
 use crate::boss::{
     AfterImageParams, BaseActs, BossBase, Cx, EffKind, Out, Patterns, Tbl, VF0, base_exec_pattern_index,
 };
-use crate::enemy::ai::rand_f;
-use crate::geom::get_dirc;
-use crate::geom::{self, M4, V4};
 use crate::param::cond;
 use crate::rules::item;
 use crate::world::CharHit;
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const NEG_PI: F = 0xc049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const HALF_PI: F = 0x3fc9_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 /// `SelectTarget`'s radius: 999999.
 const FAR: F = 0x4974_23f0;
 
@@ -257,8 +249,7 @@ fn eye_laser(b: &mut BossBase, x: &mut Eye, m: &MasterView, cx: &mut Cx) {
 fn calc_master_coord(x: &mut Eye, m: &MasterView, cx: &mut Cx) {
     let s = x.move_spd_b;
     if !geom::eq(0, s) {
-        x.pos_b[0] = ee::add(x.pos_b[0], ee::mul(s, piney_data::libm::sinf(x.move_dirc_b)));
-        x.pos_b[1] = ee::sub(x.pos_b[1], ee::mul(s, piney_data::libm::cosf(x.move_dirc_b)));
+        x.pos_b = geom::ahead(x.pos_b, s, x.move_dirc_b);
     }
     x.pos_b = geom::vadd(x.pos_b, x.move_vector_b);
     let d = w2p(cx, m.dummy);
@@ -278,8 +269,7 @@ fn eye_move(b: &mut BossBase, x: &mut Eye, m: &MasterView, cx: &mut Cx) {
     let mut pp = w2p(cx, cx.scene.chars[me].pos);
     let s = b.move_spd;
     if !geom::eq(0, s) {
-        pp[0] = ee::add(pp[0], ee::mul(s, piney_data::libm::sinf(b.move_dirc)));
-        pp[1] = ee::sub(pp[1], ee::mul(s, piney_data::libm::cosf(b.move_dirc)));
+        pp = geom::ahead(pp, s, b.move_dirc);
     }
     pp = geom::vadd(pp, b.move_vector);
     let mut pos = p2w(cx, pp);
@@ -413,8 +403,7 @@ fn killer_move(b: &mut BossBase, x: &mut Killer, cx: &mut Cx) {
     let me = cx.me;
     let mut pp = w2p(cx, cx.scene.chars[me].pos);
     if !geom::eq(0, b.move_spd) {
-        pp[0] = ee::add(pp[0], ee::mul(b.move_spd, piney_data::libm::sinf(b.move_dirc)));
-        pp[1] = ee::sub(pp[1], ee::mul(b.move_spd, piney_data::libm::cosf(b.move_dirc)));
+        pp = geom::ahead(pp, b.move_spd, b.move_dirc);
     }
     pp = geom::vadd(pp, b.move_vector);
     let mut pos = p2w(cx, pp);
@@ -658,10 +647,7 @@ fn on_wander(b: &mut BossBase, x: &mut Killer, v: &KillerView, cx: &mut Cx) {
         b.dirc[2] = geom::set_dirc(b.dirc[2], b.target_dirc, 256);
         b.move_dirc = b.dirc[2];
     } else {
-        let mut d = ee::add(HALF_PI, b.target_dirc);
-        if !ee::le(d, PI) {
-            d = ee::sub(d, TWO_PI);
-        }
+        let d = wrap_hi(ee::add(HALF_PI, b.target_dirc));
         b.move_spd = 0x4120_0000;
         b.dirc[2] = geom::set_dirc(b.dirc[2], b.target_dirc, 256);
         b.move_dirc = d;
@@ -695,12 +681,7 @@ fn on_generate(b: &mut BossBase, x: &mut Killer, v: &KillerView, cx: &mut Cx) {
                 b.set_transparency = t;
             } else if c == 120 {
                 let turn = word_f(super::tables(cx).corbenik_killer_turns, x.slave_id.rem_euclid(3));
-                let mut a = ee::add(ee::sub(b.dirc[2], HALF_PI), ee::mul(0x3f06_0a92, turn));
-                if !ee::le(a, PI) {
-                    a = ee::sub(a, TWO_PI);
-                } else if ee::lt(a, NEG_PI) {
-                    a = ee::add(a, TWO_PI);
-                }
+                let a = pi_limit(ee::add(ee::sub(b.dirc[2], HALF_PI), ee::mul(0x3f06_0a92, turn)));
                 let _ = cx.rand.rand() >> 3;
                 let m = geom::rot_matrix_x(&geom::UNIT, 0);
                 let m = geom::rot_matrix_y(&m, 0x8000_0000);
@@ -744,11 +725,7 @@ fn on_generate(b: &mut BossBase, x: &mut Killer, v: &KillerView, cx: &mut Cx) {
             x.act_pos[2] = ee::sub(x.act_pos[2], 0x4080_0000);
             b.dirc = geom::vadd(b.dirc, x.spin);
             for d in b.dirc.iter_mut().take(3) {
-                if ee::lt(*d, NEG_PI) {
-                    *d = ee::add(*d, TWO_PI);
-                } else if !ee::le(*d, PI) {
-                    *d = ee::sub(*d, TWO_PI);
-                }
+                *d = pi_limit(*d);
             }
         }
         2 => {

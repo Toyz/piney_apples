@@ -29,8 +29,7 @@ pub fn cmp(a: u32, b: u32) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const ONE: u32 = 0x3f80_0000;
+    use piney_data::vu0::ONE;
 
     #[test]
     fn rsqrt_of_squares() {

@@ -274,11 +274,8 @@ mod tests {
     fn five_orbs_fly_home() {
         let Some(mut fx) = crate::testing::effects() else { return };
         fx.ctrl.town = false;
-        let mut seed = 1u64;
-        let mut r = move || {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
-            ((seed >> 32) & 0x7fff_ffff) as i32
-        };
+        let mut g = piney_data::rand::Rand::default();
+        let mut r = move || g.rand();
         let eye = [0, k(-900.0), k(400.0), ONE];
         let cam = Camera { eye, cam_pos: eye, cam_view: [0, 0, k(100.0), ONE], ..Camera::default() };
         let mut host = Simple::new(&mut r, [0, 0, 0, ONE], cam);

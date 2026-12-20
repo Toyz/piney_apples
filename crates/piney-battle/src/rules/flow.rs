@@ -9,11 +9,12 @@
 
 use piney_data::field::ee;
 use piney_data::volume::Volume;
+use piney_data::vu0::ONE;
 
 use crate::chara::{Char, Env};
 use crate::event::{Event, Events, Who};
 use crate::geom;
-use crate::param::{F_ONE, cond, ty};
+use crate::param::{cond, ty};
 use crate::rand::Rng;
 use crate::rules::damage::{self, Roll};
 use crate::rules::skill::{self, ModifyEvents, bits};
@@ -95,10 +96,10 @@ impl SkillRun {
             ty: 0,
             target_type: 0,
             param: 0,
-            pos: [0, 0, 0, F_ONE],
+            pos: [0, 0, 0, ONE],
             dirc: [0; 4],
             height: 0x4348_0000,
-            target_pos: [0, 0, 0, F_ONE],
+            target_pos: [0, 0, 0, ONE],
             ac_flag: 0,
             creator: None,
             target: None,
@@ -829,7 +830,7 @@ fn hit_with(
     ev: &mut Events,
 ) -> i32 {
     let sk = t.skill(sid).cloned().unwrap_or_default();
-    damage::calc_damage_in(t, scene, me, tg, &sk, F_ONE, Roll::Draw, rng, env, ev).dmg
+    damage::calc_damage_in(t, scene, me, tg, &sk, ONE, Roll::Draw, rng, env, ev).dmg
 }
 
 /// `ccFellow::CheckNote` (gcmn 0x0041e1e0), note 0x8005 of a party

@@ -9,14 +9,10 @@ use piney_data::field::ee;
 
 use super::{Fight, Kyvia, Tree, as_me, core_fade_check, core_state, core_state_is, dp, fabs, fp};
 use crate::boss::{BossBase, Cx, EffKind, Out, VF0};
-use crate::enemy::ai::rand_f;
-use crate::geom::{self, M4, V4};
+use crate::geom::{self, M4, ONE, PI, V4, rand_f};
 use crate::rand::Rng;
 
 type F = u32;
-
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
 
 /// `ThunderType`: which thunder the attack pattern chose.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

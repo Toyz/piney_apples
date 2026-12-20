@@ -9,7 +9,7 @@
 
 use piney_data::dungeon::Rng;
 
-use crate::ee::{self, F, ONE, V4};
+use crate::ee::{self, F, MINUS_ONE, ONE, V4};
 use crate::field::ambient::Ground;
 use crate::field::area::{ground_dist, p2w, w2p};
 
@@ -23,7 +23,6 @@ const HUNDRED: F = 0x42c8_0000;
 const HALF: F = 0x3f00_0000;
 const TEN: F = 0x4120_0000;
 const TWO: F = 0x4000_0000;
-const MINUS_ONE: F = 0xbf80_0000;
 /// The ccEff's scale: a firefly 1.5, a drifting spark 0.75, a quick one 1.2.
 const SCALE: F = 0x3fc0_0000;
 const DRIFT_SCALE: F = 0x3f40_0000;
@@ -272,7 +271,7 @@ impl Firefly {
                 return;
             }
         } else if let Some(r) = fly.roam
-            && !ee::le(piney_battle::enemy::ai::get_dist_on(fly.volume, r.eye, self.pos), ROAM)
+            && !ee::le(piney_data::cc::get_dist(fly.volume, r.eye, self.pos), ROAM)
         {
             self.transparency = 0;
             back = Some(fly.player);

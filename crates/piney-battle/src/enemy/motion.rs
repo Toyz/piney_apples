@@ -7,12 +7,13 @@
 //! `EntryAffect`, and the rest goes to the world through [`MotionWorld::call`].
 //! The motion is in docs/engine/battle.md ("Enemy movement and animation").
 
+use crate::geom::{pi_limit, rad_disperse, rand_f};
 use piney_data::Result;
 use piney_data::iso::Iso;
 use piney_data::tables::sjis::encode;
 
 use crate::chara::{self, Body, Env};
-use crate::enemy::ai::{self, Ai, Begin, DrainSpawn, Enemy, Out, SkillUse, act, object_size, rad_disperse, rand_f};
+use crate::enemy::ai::{self, Ai, Begin, DrainSpawn, Enemy, Out, SkillUse, act, object_size};
 use crate::enemy::blocks::InfoRef;
 use crate::enemy::weapon::WeaponAt;
 use crate::event::{Event, Events, Who};
@@ -1442,7 +1443,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             0 => add(away, rand_f(self.ai.cc, mul(K_0_3PI, sub(ONE, c)))),
             1 => {
                 let k = sub(ONE, c);
-                add(away, ai::rand_f2(self.ai.cc, mul(PI, k), mul(K_PI_10, k)))
+                add(away, crate::geom::rand_f2(self.ai.cc, mul(PI, k), mul(K_PI_10, k)))
             }
             _ => {
                 if lt(c, K_0_3) {
@@ -2055,13 +2056,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                     let e = self.e(me);
                     e.opt_flag0 = c;
                     let from = if e.target_flag { e.target_dirc } else { e.dirc[2] };
-                    let mut v = if c { add(from, q) } else { sub(from, q) };
-                    if !le(v, PI) {
-                        v = sub(v, TWO_PI);
-                    }
-                    if lt(v, NEG_PI) {
-                        v = add(v, TWO_PI);
-                    }
+                    let v = pi_limit(if c { add(from, q) } else { sub(from, q) });
                     e.spin = v;
                 }
                 let e = self.e(me);
@@ -2273,7 +2268,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                                 e.dirc[2] = d;
                                 e.speed = v;
                             }
-                            let mut t = ai::rand_f2(self.ai.cc, K_3PI_4, K_3PI_4);
+                            let mut t = crate::geom::rand_f2(self.ai.cc, K_3PI_4, K_3PI_4);
                             if lt(t, 0) {
                                 t = mul(t, MINUS_ONE);
                             }

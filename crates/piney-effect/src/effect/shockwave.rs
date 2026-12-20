@@ -9,7 +9,7 @@
 
 use piney_data::volume::Volume;
 
-use crate::ee::{self, F, V4};
+use crate::ee::{self, F, ONE, V4};
 use crate::effect::{EffectCtrl, KindDef, Next};
 use crate::spell::{attr, camera_shake, check_camera_shake_range};
 use crate::{Cx, Event, effect::debris};
@@ -26,7 +26,6 @@ pub const SE_SHOCK: i32 = 35;
 /// 30.0, 0.5, 1.0, 2.0.
 const THIRTY: F = 0x41f0_0000;
 const HALF: F = 0x3f00_0000;
-const ONE: F = 0x3f80_0000;
 const TWO: F = 0x4000_0000;
 /// 80's rise with param 1: 12.6.
 const RISE: F = 0x4149_999a;

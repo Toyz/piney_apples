@@ -16,10 +16,9 @@ use piney_desktop::assets::SceneFile;
 use crate::chara::body::{Body, TRALL};
 use crate::chara::char::{Char, w2p};
 use crate::chara::npc::{Core, NpcRow, Stuck};
-use crate::ee::{self, F, ONE, V4, add, cosf, from_int, lt, mul, sinf, sub};
+use crate::ee::{self, F, ONE, V4, from_int, get_dist3d, lt, mul};
 use crate::hit::{self, WALL_MASK};
 use crate::systems::npcs::NpcCtx;
-use crate::town::pc::get_dist3d;
 
 /// `npcTbl`'s first dog row; the four are 141-144.
 pub const ROW: usize = 141;
@@ -245,8 +244,7 @@ impl Dog {
             if !ee::le(dist, ARRIVE) && self.stuck.going() {
                 dir = self.core.touch.avoid(dir);
                 let v = if self.core.acts.num == 4 { WALK } else { RUN };
-                self.core.ch.pos[0] = add(self.core.ch.pos[0], mul(v, sinf(dir)));
-                self.core.ch.pos[1] = sub(self.core.ch.pos[1], mul(v, cosf(dir)));
+                self.core.ch.pos = ee::ahead(self.core.ch.pos, v, dir);
             } else {
                 if lt(dist, ARRIVE) {
                     let next = if ctx.rand.rand() & 1 != 0 { 4 } else { 3 };
@@ -280,10 +278,7 @@ impl Dog {
         if ee::le(self.core.ch.transparency, 0x3d4c_cccd) || self.core.acts.num != 3 {
             return;
         }
-        let m = piney_data::vu0::rot_matrix_z(
-            &[[ONE, 0, 0, 0], [0, ONE, 0, 0], [0, 0, ONE, 0], [0, 0, 0, ONE]],
-            self.core.ch.dirc[2],
-        );
+        let m = piney_data::vu0::rot_matrix_z(&piney_data::vu0::UNIT, self.core.ch.dirc[2]);
         let p = [self.core.ch.pos[0], self.core.ch.pos[1], self.core.ch.pos[2], ONE];
         let r = rand.rand() % 5;
         let s = mul(0xbf80_0000, 0x4120_0000);

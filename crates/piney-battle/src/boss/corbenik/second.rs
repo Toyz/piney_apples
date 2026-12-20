@@ -10,7 +10,7 @@ use piney_data::field::ee;
 use piney_data::volume::Volume;
 
 use super::eff::{self, Fx};
-use super::{Pic, manager_pass, word, wrap_hi, wrap_lo};
+use super::{Pic, manager_pass, word};
 use crate::boss::kyvia::{as_me, plain_boss, set_base_param};
 use crate::boss::systems::{BossSystem, Hook, Others, Systems};
 use crate::boss::{
@@ -18,17 +18,12 @@ use crate::boss::{
     base_change_next_pattern, base_exec_pattern_index, blur,
 };
 use crate::boss::{Part, Parts};
-use crate::enemy::ai::rand_f;
-use crate::geom::get_dirc;
-use crate::geom::{self, V4};
+use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, PI, V4, get_dirc, rand_f, wrap_hi, wrap_lo};
 use crate::param::cond;
 use crate::rules::item;
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 /// The stage fader's colour.
 const DARK: u32 = 0x6400_0000;
 /// `bossTbl` row 8: the body's and the roots'; row 48 the barrier's.
@@ -533,12 +528,8 @@ fn on_escape(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
     b.move_spd = 0x41f0_0000;
     if c & 31 == 0 {
         let off = (f64::from(f32::from_bits(ee::sub(b.target_dirc, b.center_dirc))).abs() as f32).to_bits();
-        let half = 0x3fc9_0fdb;
-        let mut r = if ee::lt(off, half) { ee::sub(b.target_dirc, half) } else { ee::add(half, b.target_dirc) };
-        if ee::le(r, PI) && ee::lt(r, 0xc049_0fdb) {
-            r = ee::add(r, 0x40c9_0fdb);
-        }
-        b.act_dirc[2] = r;
+        let r = if ee::lt(off, HALF_PI) { ee::sub(b.target_dirc, HALF_PI) } else { ee::add(HALF_PI, b.target_dirc) };
+        b.act_dirc[2] = geom::wrap_lo(r);
     }
     b.move_dirc = geom::set_dirc(b.move_dirc, b.act_dirc[2], 256);
     if !valid_area(b, cx.scene.chars[me].pos_p) {

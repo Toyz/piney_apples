@@ -9,7 +9,7 @@
 
 use piney_data::volume::Volume;
 
-use crate::ee::{self, F, V4};
+use crate::ee::{self, F, ONE, V4};
 use crate::effect::{EffectCtrl, KindDef, Next};
 use crate::{CharRef, Cx, Event, VecRef, particle, spell::pfx};
 
@@ -79,7 +79,6 @@ pub fn eff_heal_skill(ctrl: &mut EffectCtrl, cx: &mut Cx, ch: CharRef, sid: i32)
 
 /// 130's case of the first switch (main 0x001c5b6c).
 pub fn ring_pre(ctrl: &mut EffectCtrl, _cx: &mut Cx, i: usize) -> Next {
-    const ONE: F = 0x3f80_0000;
     const TOP: F = 0x4013_3333;
     const THIN: F = 0x3e4c_cccd;
     const WIDE: F = 0x3f99_999a;

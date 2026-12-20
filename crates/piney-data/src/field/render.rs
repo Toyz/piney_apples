@@ -9,6 +9,7 @@
 
 use super::ee::{self, bits};
 use super::{CHIPS, Cover, Field, MAP, MeshCell, Tables};
+use crate::cc::PI;
 use crate::ccs::{self, Ccs};
 use crate::vu0::{
     M4, UNIT, V4, apply, cross, dot, normalize, rot_matrix, rot_matrix_x, rot_matrix_y, rot_matrix_z, vadd, vdiv,
@@ -45,7 +46,6 @@ const COLOUR_MAX: u32 = bits(255.0);
 const NORMAL_UNIT: u32 = bits(64.0);
 const SIX: u32 = bits(6.0);
 const DEG180: u32 = bits(180.0);
-const PI: u32 = 0x4049_0fdb;
 /// `FCOVER::SetPosition`: a cover's offset by quadrant, and its z.
 const COVER_OFFSET: u32 = bits(300.0);
 const COVER_Z: u32 = bits(2.5);

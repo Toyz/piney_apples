@@ -373,11 +373,8 @@ mod tests {
     #[test]
     fn a_generator_runs_and_ends() {
         let Some(mut fx) = testing::effects() else { return };
-        let mut seed = 1u64;
-        let mut rand = move || {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
-            ((seed >> 32) & 0x7fff_ffff) as i32
-        };
+        let mut g = piney_data::rand::Rand::default();
+        let mut rand = move || g.rand();
         let pos = [0, k(5600.0), k(600.0), ONE];
         let cam = Camera {
             eye: [0, k(6100.0), k(780.0), ONE],

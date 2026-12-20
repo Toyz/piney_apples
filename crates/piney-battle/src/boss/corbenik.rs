@@ -19,7 +19,6 @@ pub mod stardust;
 mod tests;
 pub mod third;
 
-use piney_data::field::ee;
 use piney_data::tables::combat::{self, Combat};
 use piney_data::volume::Volume;
 
@@ -27,9 +26,6 @@ use super::{BaseActs, BossBase, Cx, Fx as BossFx, PassMode, Tbl, word};
 use crate::geom::V4;
 
 type F = u32;
-
-const PI: F = 0x4049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
 
 /// `bossFunc`'s code for Corbenik, its first form's `bossTbl` row, a
 /// seed's, and the file.
@@ -302,16 +298,6 @@ fn restart(anm: &mut crate::boss::Anm, cx: &Cx) {
     if let Some(c) = anm.clip.clone() {
         anm.set(&c, cx.clips);
     }
-}
-
-/// An angle past pi taken a turn back (once).
-fn wrap_hi(v: F) -> F {
-    if ee::le(v, PI) { v } else { ee::sub(v, TWO_PI) }
-}
-
-/// An angle below -pi taken a turn on (once).
-fn wrap_lo(v: F) -> F {
-    if ee::lt(v, 0xc049_0fdb) { ee::add(v, TWO_PI) } else { v }
 }
 
 /// `ccBossEffManager::Draw`'s pass: each enabled effect's `Draw` in slot

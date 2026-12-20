@@ -5,16 +5,15 @@
 //! the three share one HP.
 //! Outbreak's gcmn.prg 0x004ae990-0x004b0b50.
 
+use crate::geom::{self, V4, get_dirc, pi_limit};
 use piney_data::field::ee;
 use piney_data::libm;
 
 use super::super::kyvia::{self};
 use super::super::systems::{BossSystem, Hook, Others};
-use super::super::{ANM_WAVE, Anm, Boss, BossBase, Cx, EffKind, F, ONE, Out, PI, TWO_PI, VF0};
+use super::super::{ANM_WAVE, Anm, Boss, BossBase, Cx, EffKind, F, ONE, Out, PI, VF0};
 use super::{Brothers, G, Gorre, Kerse};
 use crate::boss::{Part, Parts};
-use crate::geom::get_dirc;
-use crate::geom::{self, V4};
 use crate::param::cond;
 
 /// `OnThinkNeutral`'s fixed turn a frame of `m_posB` round the master.
@@ -26,7 +25,6 @@ const WAVE_OUT: F = 0x43fa_0000;
 const WAVE_HOME: F = 0x4396_0000;
 const WAVE_STEP: F = 0x3db2_b8c3;
 const WAVE_RADIUS: F = 0x41a0_0000;
-const NEG_PI: F = 0xc049_0fdb;
 /// The Tornade's fade (1/30 a frame) and spin: `m_fRadSpd` from half a
 /// degree up by `m_fRadAccel` a frame to at most a quarter turn.
 const FADE_STEP: F = 0x3d08_8889;
@@ -343,13 +341,7 @@ fn spin(b: &mut BossBase, x: &mut Brother, kind: Wave, cx: &mut Cx) {
     }
     b.move_spd = 0;
     x.rad = ee::add(x.rad, WAVE_STEP);
-    let mut r = x.rad;
-    if ee::lt(r, NEG_PI) {
-        r = ee::add(r, TWO_PI);
-    }
-    if !ee::le(r, PI) {
-        r = ee::sub(r, TWO_PI);
-    }
+    let r = pi_limit(x.rad);
     if !ee::le(x.rad, PI) {
         b.act_proccess += 1;
         b.act_count = 0;
@@ -457,7 +449,7 @@ fn on_tornade(gb: &mut BossBase, gx: &mut G<'_>, k: usize, cx: &mut Cx) {
         2 => {
             let m = geom::rot_matrix_z(&geom::UNIT, x.rad);
             x.offset = geom::apply(&m, x.offset);
-            x.rad = wrap_pi(x.rad_spd);
+            x.rad = geom::pi_limit(x.rad_spd);
             let mut spd = ee::add(x.rad_spd, x.rad_accel);
             if !ee::lt(spd, TORNADE_MAX) {
                 spd = TORNADE_MAX;
@@ -473,17 +465,6 @@ fn on_tornade(gb: &mut BossBase, gx: &mut G<'_>, k: usize, cx: &mut Cx) {
             }
         }
         _ => {}
-    }
-}
-
-/// Into -pi..pi by one turn either way.
-pub(super) fn wrap_pi(v: F) -> F {
-    if ee::lt(v, NEG_PI) {
-        ee::add(v, TWO_PI)
-    } else if !ee::le(v, PI) {
-        ee::sub(v, TWO_PI)
-    } else {
-        v
     }
 }
 

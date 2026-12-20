@@ -2,6 +2,7 @@
 //! Quarantine's tables, every clip 60 frames long, the land everywhere.
 
 use piney_data::volume::Volume;
+use piney_data::vu0::ONE;
 
 use super::first::{self, First, act};
 use super::seed::{self, Seed};
@@ -17,8 +18,6 @@ use crate::rules::exp::Party;
 use crate::scene::Scene;
 use crate::tables::Tables;
 use crate::world::CharHit;
-
-const ONE: u32 = 0x3f80_0000;
 
 /// Land under every place.
 #[derive(Clone)]

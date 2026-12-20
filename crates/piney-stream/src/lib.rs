@@ -22,6 +22,7 @@ pub mod scene;
 pub mod subtitle;
 pub mod table;
 
+use piney_data::vu0::ONE;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
@@ -153,9 +154,6 @@ pub enum Request {
     DivZ(u32),
 }
 
-/// 1.0 as f32 bits: a position's w.
-const ONE_BITS: u32 = 0x3f80_0000;
-
 /// What the stream demo's effects ask of the game: the stream's `rand`
 /// (the C library's, the effect task's too) and the scene's camera; no
 /// characters, no field.
@@ -169,13 +167,13 @@ impl piney_effect::Host for FxHost<'_> {
         self.rand.rand()
     }
     fn player_pos(&self) -> [u32; 4] {
-        [0, 0, 0, ONE_BITS]
+        [0, 0, 0, ONE]
     }
     fn camera(&self) -> piney_effect::draw::Camera {
         self.camera
     }
     fn char_pos(&self, _c: piney_effect::CharRef) -> [u32; 4] {
-        [0, 0, 0, ONE_BITS]
+        [0, 0, 0, ONE]
     }
     fn char_dirc(&self, _c: piney_effect::CharRef) -> [u32; 4] {
         [0; 4]
@@ -194,7 +192,7 @@ impl piney_effect::Host for FxHost<'_> {
 fn fx_camera(scene: &Scene) -> piney_effect::draw::Camera {
     let view = draw::scene_view(scene);
     let [x, y, z] = view.camera().pos;
-    let eye = [x, y, z, ONE_BITS];
+    let eye = [x, y, z, ONE];
     piney_effect::draw::Camera {
         eye,
         cam_pos: eye,
@@ -716,7 +714,7 @@ impl Stream {
             let pos = at(t.obj);
             if let Some(fx) = self.fx.as_mut() {
                 let mut host = FxHost { rand: &mut *rand, camera };
-                fx.transfer(&mut host, [pos[0], pos[1], pos[2], ONE_BITS], t.height, Some(effect::STR_EFF_LAYER));
+                fx.transfer(&mut host, [pos[0], pos[1], pos[2], ONE], t.height, Some(effect::STR_EFF_LAYER));
             }
             self.requests.push(Request::Transfer { obj: t.obj, pos, height: t.height });
         }
@@ -725,7 +723,7 @@ impl Stream {
             if let Some(fx) = self.fx.as_mut() {
                 let mut host = FxHost { rand: &mut *rand, camera };
                 let rot = [m.rot[0], m.rot[1], m.rot[2], 0];
-                fx.hit_mark(&mut host, [pos[0], pos[1], pos[2], ONE_BITS], rot, Some(effect::STR_EFF_LAYER));
+                fx.hit_mark(&mut host, [pos[0], pos[1], pos[2], ONE], rot, Some(effect::STR_EFF_LAYER));
             }
             self.requests.push(Request::HitMark { obj: m.obj, pos: at(m.obj), rot: m.rot });
         }
@@ -773,7 +771,7 @@ impl Stream {
             let Some(t) = template else { continue };
             let mut eff = t.clone();
             let w = scene.eff_world(k);
-            eff.pos = [w[3][0], w[3][1], w[3][2], ONE_BITS];
+            eff.pos = [w[3][0], w[3][1], w[3][2], ONE];
             eff.scale_x = e.scale[0];
             eff.scale_y = e.scale[1];
             eff.rotate = e.rotate;

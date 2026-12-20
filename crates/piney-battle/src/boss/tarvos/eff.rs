@@ -6,21 +6,14 @@
 //! [`Pic`]s; what they do to the boss that made them (the spikes' hits,
 //! the phantom's ring) is done on it as they draw, in their order.
 
+use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, PI, V4, get_dirc, rand_f, wrap_hi};
 use piney_data::field::ee;
 
 use super::{Out, Pic};
 use crate::boss::{BossBase, Cx, EffKind};
-use crate::enemy::ai::rand_f;
-use crate::geom::get_dirc;
-use crate::geom::{self, V4};
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const HALF_PI: F = 0x3fc9_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 const QUARTER_PI: F = 0x3f49_0fdb;
 
 /// A Tarvos effect with a life of its own.
@@ -234,10 +227,7 @@ impl Phantom {
         let radius = 0x43c8_0000;
         let mut lights = [Light::default(); 14];
         for (k, l) in lights.iter_mut().enumerate().take(8) {
-            let mut a = ee::mul(QUARTER_PI, ee::from_int(k as i32));
-            if !ee::le(a, PI) {
-                a = ee::sub(a, TWO_PI);
-            }
+            let a = wrap_hi(ee::mul(QUARTER_PI, ee::from_int(k as i32)));
             l.angle = a;
             let c = ee::mul(radius, piney_data::libm::cosf(a));
             let s = ee::mul(radius, piney_data::libm::sinf(a));
@@ -284,7 +274,7 @@ impl Phantom {
         for l in &mut self.lights[..4] {
             let m = geom::rot_matrix_z(&geom::UNIT, f);
             l.vel = geom::apply(&m, [0x41a0_0000, 0, 0, ONE]);
-            f = wrap(ee::add(f, HALF_PI));
+            f = wrap_hi(ee::add(f, HALF_PI));
         }
         self.lights[4].vel = [0, 0, 0x41a0_0000, ONE];
         self.lights[5].vel = [0, 0, 0xc1a0_0000, ONE];
@@ -298,7 +288,7 @@ impl Phantom {
             v[2] = ee::mul(v[2], 0xbf80_0000);
             self.lights[k + 2].vel = v;
             self.lights[k + 3].vel = geom::vscale(self.lights[k + 2].vel, 0xbf80_0000);
-            f = wrap(ee::add(f, HALF_PI));
+            f = wrap_hi(ee::add(f, HALF_PI));
         }
         self.moves = 25;
     }
@@ -336,9 +326,7 @@ impl Phantom {
                     let v = geom::apply(&m, [self.radius, 0, 0, ONE]);
                     l.pos = crate::boss::p2w(cx, geom::vadd(centre, v));
                     l.angle = ee::add(l.angle, 0x3d56_7750);
-                    if !ee::le(l.angle, PI) {
-                        l.angle = ee::sub(l.angle, TWO_PI);
-                    }
+                    l.angle = wrap_hi(l.angle);
                 }
                 self.pos_p[2] = ee::add(self.pos_p[2], 0x4285_5555);
                 if self.state == 1 && !ee::le(self.pos_p[2], 0x44fa_0000) {
@@ -472,9 +460,4 @@ impl Phantom {
         }
         true
     }
-}
-
-/// An angle past pi taken a turn back.
-fn wrap(v: F) -> F {
-    if ee::le(v, PI) { v } else { ee::sub(v, TWO_PI) }
 }

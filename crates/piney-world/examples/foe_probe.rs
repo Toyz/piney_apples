@@ -13,12 +13,13 @@ use glam::Mat4;
 use piney_battle::chara::AffectState;
 use piney_battle::tables::Tables;
 use piney_data::archive::Archive;
+use piney_data::cc::cam_matrix;
 use piney_data::field;
 use piney_data::iso::Iso;
 use piney_data::volume::Volume;
 use piney_desktop::draw::layers::Layers;
 use piney_draw::Frame;
-use piney_world::camera::{VIEW_SCREEN, pos_target};
+use piney_world::camera::VIEW_SCREEN;
 use piney_world::chara::foe::{self, Camera, CharDraw, Circle, EnemyLook, Files, Model};
 use piney_world::chara::pose::Play;
 use piney_world::draw;
@@ -259,7 +260,7 @@ fn shot(d: &Disc, s: &Shot) -> Result<(), Box<dyn std::error::Error>> {
         cy + s.dist * pitch.cos() * yaw.cos(),
         cz + 150.0 + s.dist * pitch.sin(),
     );
-    let world_screen = piney_data::vu0::mul_matrix(&VIEW_SCREEN, &pos_target(eye, target));
+    let world_screen = piney_data::vu0::mul_matrix(&VIEW_SCREEN, &cam_matrix(eye, target));
     let to_screen = draw::screen(&world_screen);
     let mut layers = Layers::default();
     let player = at(cx, cy + 600.0, ground(cx, cy + 600.0));

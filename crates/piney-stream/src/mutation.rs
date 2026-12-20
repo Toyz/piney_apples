@@ -4,6 +4,7 @@
 //! they set, the buffer shades and the cues (`docs/engine/stream.md`,
 //! "Mutation's other effect tasks").
 
+use piney_data::cc::PI;
 use piney_desktop::draw::noiz::Sampling;
 use piney_world::ee::{self, F, ONE};
 
@@ -642,7 +643,6 @@ struct Part1070 {
     radius: F,
 }
 
-const PI: F = 0x4049_0fdb;
 const HALF_TURN: F = 0x4334_0000;
 const FULL_TURN: F = 0x43b4_0000;
 const MINUS_HALF_TURN: F = 0xc334_0000;
@@ -712,11 +712,11 @@ fn new_part_1070(p: &Param1070, t: &Tables1070, rand: &mut Rand) -> Part1070 {
 /// drawn. Gone once above 200 and out of view; the port takes the parts'
 /// models to have no Bbox (as the ending's rocks), so always in view.
 fn part_1070(p: &mut Part1070, out: &mut Vec<PartDraw>) {
-    p.angle = crate::ending::rotate(p.angle, p.dangle);
+    p.angle = ee::rotate(p.angle, p.dangle);
     let off = [ee::mul(p.radius, ee::sinf(p.angle)), ee::mul(p.radius, ee::cosf(p.angle)), 0, 0];
     p.pos = ee::vadd(p.pos, p.vel);
-    p.rot[1] = crate::ending::rotate(p.rot[1], p.drot[1]);
-    p.rot[2] = crate::ending::rotate(p.rot[2], p.drot[2]);
+    p.rot[1] = ee::rotate(p.rot[1], p.drot[1]);
+    p.rot[2] = ee::rotate(p.rot[2], p.drot[2]);
     let at = ee::vadd(off, p.pos);
     let matrix = piney_data::vu0::pos_rot_xyz_scale(at, p.rot, [p.scale[0], p.scale[1], p.scale[2], 0]);
     out.push(PartDraw::Xpart { chunk: p.chunk, matrix });

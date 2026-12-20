@@ -4,6 +4,7 @@
 //! no room (the centre only), 25-35 but 27 and 34 a room from its own scene
 //! file ([`EventRoom`], in `DUNGEON.spccs` +0xd3888), and 15, 27 and 36 on an
 //! empty anm. The names are the code's own constants, not a table.
+use crate::cc::PI;
 
 /// A room of type 25-35 built from its own scene file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,7 +33,6 @@ pub const EVENT_ROOM_FOG: [u32; 4] = [0x46ff_fe00, 0x4780_0000, 0, 0x42c8_0000];
 /// shrine of area 23 (`se1_3`) or of area 25 (`se1_4`), nothing elsewhere.
 pub fn event_room(ty: i32, area: i32) -> Option<EventRoom> {
     const ZERO: u32 = 0;
-    const PI: u32 = 0x4049_0fdb;
     let r = |ccs, anm, light, rotate| Some(EventRoom { ccs, anm, light, rotate });
     match ty {
         25 if area == 23 => r("se1_3", "ANM_se1_3_1a", Some("LGT_se1_3lig1"), ZERO),

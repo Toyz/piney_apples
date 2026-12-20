@@ -7,6 +7,7 @@
 //! their motion fields), the party, the AIs with their `ccNavi`, the bus, the
 //! RNG, the maps, the landmarks and the scripts of the world's answers.
 
+use piney_data::cc::MINUS_ONE;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
 
@@ -52,7 +53,7 @@ thread_local! {
 fn line_answer(from: V4, to: V4, mask: u32, kind: i32) -> u32 {
     let name = if kind == 1 { "ccHitCheckLM2" } else { "ccHitCheckLM" };
     record(format!("[\"{name}\",{},{},{}]", vec4(from), vec4(to), mask));
-    LINES.with(|l| l.borrow_mut().pop_front()).unwrap_or(F_MINUS_ONE)
+    LINES.with(|l| l.borrow_mut().pop_front()).unwrap_or(MINUS_ONE)
 }
 
 fn record(line: String) {

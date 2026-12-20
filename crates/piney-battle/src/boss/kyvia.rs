@@ -13,6 +13,7 @@ pub mod hell;
 pub mod magic_ball;
 pub mod thunder;
 
+use crate::geom::{self, M4, ONE, PI, V4, get_dirc, pi_limit, rand_f};
 use piney_data::field::ee;
 use piney_data::tables::combat;
 
@@ -22,17 +23,9 @@ use super::blur::Set;
 use super::systems::{BossSystem, Hook, Others, Systems};
 use super::{AfterImageParams, Anm, BodyDraw, Boss, BossBase, Cx, EffKind, Fx, Out, Output, PassMode, VF0};
 use crate::boss::{Follow, Part};
-use crate::enemy::ai::rand_f;
-use crate::geom::get_dirc;
-use crate::geom::{self, M4, V4};
 use crate::param::cond;
 
 type F = u32;
-
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const NEG_PI: F = 0xc049_0fdb;
 
 /// `bossFunc`'s codes: Kyvia's first fight, its second, third and fourth.
 pub const CODE: i32 = 12;
@@ -206,19 +199,8 @@ impl Table {
     }
 }
 
-/// One `new ccParticleGenerator(row, ff...)`: the table, its row, the
-/// rows of its force field table (`ff_table`'s, the table's own but for
-/// one of the fourth fight's) in order, and `distSW` (+4 bit 0) as the
-/// maker leaves it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct GenRow {
-    pub table: Table,
-    pub row: u8,
-    #[serde(with = "piney_data::keyed::wired")]
-    pub ff: &'static [u8],
-    pub ff_table: Table,
-    pub dist_sw: bool,
-}
+/// One of the fight's generators' rows, by its tables.
+pub type GenRow = super::GenRow<Table>;
 
 /// The fight's particle generators, by where the game makes them (MUT
 /// gcmn; Outbreak's code is the same).
@@ -269,7 +251,7 @@ pub enum Gen {
 impl Gen {
     /// Its table, row and force fields.
     pub fn rows(self) -> GenRow {
-        let g = |table, row, ff| GenRow { table, row, ff, ff_table: table, dist_sw: true };
+        let g = |table, row, ff| GenRow::new(table, row, ff, true);
         match self {
             Gen::Light => g(Table::Kyvia, 0, &[0]),
             Gen::BeamsOut => g(Table::Kyvia, 7, &[10, 11]),
@@ -522,17 +504,6 @@ pub(crate) fn fabs(x: F) -> F {
 /// `ccRandF(x)` without its sign.
 pub(crate) fn rand_abs(cx: &mut Cx, x: F) -> F {
     fabs(rand_f(cx.cc, x))
-}
-
-/// An angle into -pi..pi as the game does it, once each way.
-pub(crate) fn wrap(mut v: F) -> F {
-    if !ee::le(v, PI) {
-        v = ee::sub(v, TWO_PI);
-    }
-    if ee::lt(v, NEG_PI) {
-        v = ee::add(v, TWO_PI);
-    }
-    v
 }
 
 /// `ccChar::SetBaseParam(ccGetBossParam(row), &param)` (MUT gcmn
@@ -1665,7 +1636,7 @@ fn hand_atk(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut Cx) {
             let rm = geom::rot_matrix_z(&m, x.tes_dirc[2]);
             x.tes_dirc[0] = 0;
             x.tes_dirc[1] = 0;
-            x.tes_dirc[2] = wrap(ee::sub(x.tes_dirc[2], PI));
+            x.tes_dirc[2] = pi_limit(ee::sub(x.tes_dirc[2], PI));
             x.tes_pos = geom::vadd(x.tes_pos, v);
             b.act_proccess += 1;
             x.snd_pos_l = [0xc3fa_0000, 0, 0, ONE];
@@ -2359,7 +2330,7 @@ impl Meteorite {
                         up[2] = 0x42f0_0000;
                         particles(cx, Gen::Burst(11), Place::At(geom::vadd(up, self.pos)), None);
                         let mut rot = cx.cams_ref().rot();
-                        rot[2] = wrap(ee::sub(rot[2], PI));
+                        rot[2] = pi_limit(ee::sub(rot[2], PI));
                         rot[0] = 0;
                         rot[1] = 0;
                         cx.out(Out::SmokeRock { pos: self.now[k], rot });

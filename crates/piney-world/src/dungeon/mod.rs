@@ -31,7 +31,7 @@ pub mod def;
 use crate::area::{AreaCore, Exit, Scene, WorldMan};
 use crate::chara::pose::Play;
 use crate::draw::{self, Draw, OBJ_LAYER};
-use crate::ee::{self, F, ONE, PI, V4};
+use crate::ee::{self, F, HALF_PI, NEG_HALF_PI, ONE, PI, V4};
 use crate::field::ambient::Weather;
 use crate::hit::{HitModel, Hits};
 use crate::sprite::EffSprite;
@@ -48,9 +48,6 @@ pub const BOUNDS: [F; 4] = [0, 0, SIZE, SIZE];
 const CELL: F = 0x443b_8000;
 /// `GotoNextRoom`'s step through a door, 1,125 units.
 const THROUGH: F = 0x448c_a000;
-/// pi / 2 as the code writes it (0x3fc90fdb), and -pi / 2.
-const HALF_PI: F = 0x3fc9_0fdb;
-const MINUS_HALF_PI: F = 0xbfc9_0fdb;
 /// `realmap[x][y]` is 80 x 80.
 const MAP: i32 = dungeon::MAP as i32;
 /// The name `MakeRoom` finds the player's arrival spot by
@@ -854,8 +851,8 @@ fn facing(rotate: F, w: F) -> F {
     match rotate {
         0 => PI,
         PI => 0,
-        HALF_PI => MINUS_HALF_PI,
-        MINUS_HALF_PI => HALF_PI,
+        HALF_PI => NEG_HALF_PI,
+        NEG_HALF_PI => HALF_PI,
         _ => w,
     }
 }
@@ -903,7 +900,7 @@ pub fn set_event_data(tables: &Tables, event_area: i32, area: i32, f20: F) -> Ev
                     0 => 0,
                     1 => PI,
                     2 => HALF_PI,
-                    3 => MINUS_HALF_PI,
+                    3 => NEG_HALF_PI,
                     _ => dirc,
                 };
                 out.positions.push(([g.floor, g.index, g.kind], dirc, pos));
@@ -1652,7 +1649,7 @@ impl DungeonArea {
         let mut best = ee::from_int(12000);
         let mut pick = None;
         for p in found {
-            let dist = piney_battle::enemy::ai::get_dist_on(self.core.hits.volume, at, p);
+            let dist = piney_data::cc::get_dist(self.core.hits.volume, at, p);
             if !ee::le(best, dist) {
                 best = dist;
                 pick = Some(p);
@@ -1703,9 +1700,8 @@ impl DungeonArea {
             return;
         }
         let volume = self.core.hits.volume;
-        let dist: [F; 4] = std::array::from_fn(|k| {
-            places.get(k).map_or(FAR, |m| piney_battle::enemy::ai::get_dist_on(volume, target, m[3]))
-        });
+        let dist: [F; 4] =
+            std::array::from_fn(|k| places.get(k).map_or(FAR, |m| piney_data::cc::get_dist(volume, target, m[3])));
         let lt = |a: usize, b: usize| ee::f(dist[a]) < ee::f(dist[b]);
         let a = if lt(0, 1) { 0 } else { 1 };
         let b = if lt(2, 3) { 2 } else { 3 };
@@ -2049,7 +2045,7 @@ impl DungeonArea {
             }
             dungeon::WEST => {
                 nxt[0] = ee::sub(nxt[0], THROUGH);
-                nxt[3] = MINUS_HALF_PI;
+                nxt[3] = NEG_HALF_PI;
             }
             _ => {}
         }

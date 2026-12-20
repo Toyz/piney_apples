@@ -11,6 +11,7 @@ pub mod eff;
 mod tests;
 
 use crate::camera::CamId;
+use crate::geom::{self, NEG_HALF_PI, ONE, PI, TWO_PI, V4, get_dirc, pi_limit, wrap_hi};
 use piney_data::field::ee;
 use piney_data::libm;
 use piney_data::tables::combat;
@@ -24,18 +25,11 @@ use super::{
     Anm, BaseActs, Boss, BossBase, Cx, EffKind, Fx as BossFx, Out, PassMode, Patterns, Tbl, VF0,
     base_exec_pattern_index, word,
 };
-use crate::geom::get_dirc;
-use crate::geom::{self, V4};
 use crate::param::cond;
 use crate::rules::item;
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const NEG_PI: F = 0xc049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 /// `SelectTarget`'s radius here: 999999.
 const FAR: F = 0x4974_23f0;
 
@@ -231,17 +225,6 @@ pub(super) fn valid_area(b: &BossBase, cx: &Cx, p: V4) -> bool {
     let lx = ee::sub(ee::add(0x453b_8000, b.center_pos[0]), 0x43fa_0000);
     let ly = ee::sub(ee::add(0x453b_8000, b.center_pos[1]), 0x43fa_0000);
     ee::lt(super::kyvia::fabs(w[0]), lx) && ee::lt(super::kyvia::fabs(w[1]), ly)
-}
-
-/// An angle into -pi..pi: below -pi a turn on, else above pi a turn off.
-fn wrap_lo(v: F) -> F {
-    if ee::lt(v, NEG_PI) {
-        ee::add(v, TWO_PI)
-    } else if !ee::le(v, PI) {
-        ee::sub(v, TWO_PI)
-    } else {
-        v
-    }
 }
 
 // --- the constructor ------------------------------------------------------------------------
@@ -959,7 +942,7 @@ fn on_ice_break(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) -> bool {
             if s != 30 {
                 return false;
             }
-            let rot = [0x3fc9_0fdb, 0, 0, ONE];
+            let rot = [geom::HALF_PI, 0, 0, ONE];
             let k = EffKind::ForceGenerator {
                 num: 8,
                 life: 100,
@@ -1128,7 +1111,7 @@ fn on_back_dash(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
         if valid_area(b, cx, pp) {
             return;
         }
-        b.move_dirc = wrap_lo(ee::add(PI, cx.cams_ref().rot()[2]));
+        b.move_dirc = geom::pi_limit(ee::add(PI, cx.cams_ref().rot()[2]));
         return;
     }
     let pp = cx.scene.chars[me].pos_p;
@@ -1139,7 +1122,7 @@ fn on_back_dash(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
         let r = cx.cams_ref().rot()[2];
         b.move_dirc = if b.act_proccess != 0 { ee::add(0x3f86_0a92, r) } else { ee::sub(r, 0x3f86_0a92) };
         b.act_proccess ^= 1;
-        b.move_dirc = wrap_lo(b.move_dirc);
+        b.move_dirc = geom::pi_limit(b.move_dirc);
         let vel =
             [ee::mul(0x4040_0000, libm::cosf(b.move_dirc)), ee::mul(0x4040_0000, libm::sinf(b.move_dirc)), 0, ONE];
         let pos = cx.pos();
@@ -1471,13 +1454,7 @@ fn on_transfer(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
                 b.act_proccess += 1;
             }
             x.transparency = f;
-            let mut r = ee::add(x.rot_z, STEP);
-            if ee::lt(r, NEG_PI) {
-                r = ee::add(r, TWO_PI);
-            }
-            if !ee::le(r, PI) {
-                r = ee::sub(r, TWO_PI);
-            }
+            let r = pi_limit(ee::add(x.rot_z, STEP));
             x.rot_z = r;
             b.move_vector[1] = 0x4185_5555;
             let c = b.act_count;
@@ -1494,7 +1471,7 @@ fn on_transfer(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
             b.act_proccess += 1;
         }
         3 => {
-            let rot = [0x3fc9_0fdb, 0, 0, 0xbf80_0000];
+            let rot = [geom::HALF_PI, 0, 0, geom::MINUS_ONE];
             let k = EffKind::ForceGenerator {
                 num: 16,
                 life: 120,
@@ -1514,10 +1491,7 @@ fn on_transfer(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
                 f = ONE;
             }
             x.transparency = f;
-            let mut r = ee::add(x.rot_z, STEP);
-            if !ee::le(r, PI) {
-                r = ee::sub(r, TWO_PI);
-            }
+            let mut r = wrap_hi(ee::add(x.rot_z, STEP));
             // The second test is against pi, not -pi: nearly every turn
             // gains a whole turn.
             if ee::lt(r, PI) {

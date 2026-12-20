@@ -20,20 +20,14 @@ use piney_data::volume::Volume;
 use self::brother::Brother;
 use super::systems::{BossSystem, Hook, Others, Systems};
 use super::{
-    BaseActs, BodyDraw, Boss, BossBase, Cx, EffKind, Out, Output, PI, Patterns, TWO_PI, Tbl, VF0,
-    base_exec_pattern_index, word,
+    BaseActs, BodyDraw, Boss, BossBase, Cx, EffKind, Out, Output, PI, Patterns, Tbl, VF0, base_exec_pattern_index, word,
 };
 use crate::boss::{Part, Parts};
 use crate::event::{Event, Who};
-use crate::geom::get_dirc;
-use crate::geom::{self, V4};
+use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, V4, get_dirc};
 use crate::rules::item;
 
 type F = u32;
-
-const ONE: F = 0x3f80_0000;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
-const NEG_PI: F = 0xc049_0fdb;
 
 /// `bossFunc`'s code for Gorre, its `bossTbl` row and its file.
 pub const CODE: i32 = 4;
@@ -758,13 +752,12 @@ fn on_chase(b: &mut BossBase, x: &mut G<'_>, cx: &mut Cx) {
 /// arena); at 100 on a target, 30 after 60 frames, the next pattern at 300.
 fn on_escape(b: &mut BossBase, x: &mut G<'_>, cx: &mut Cx) {
     let me = cx.me;
-    let quarter = 0x3fc9_0fdb;
     let c = b.act_count;
     b.act_count += 1;
     if c & 31 == 0 {
         let off = ee::sub(b.target_dirc, b.center_dirc) & 0x7fff_ffff;
-        let r = if ee::lt(off, quarter) { ee::sub(b.target_dirc, quarter) } else { ee::add(quarter, b.target_dirc) };
-        b.act_dirc[2] = if ee::le(r, PI) && ee::lt(r, NEG_PI) { ee::add(r, TWO_PI) } else { r };
+        let r = if ee::lt(off, HALF_PI) { ee::sub(b.target_dirc, HALF_PI) } else { ee::add(HALF_PI, b.target_dirc) };
+        b.act_dirc[2] = geom::wrap_lo(r);
     }
     if !valid_area(b, cx, cx.scene.chars[me].pos_p) {
         b.act_dirc[2] = b.center_dirc;
@@ -804,7 +797,7 @@ fn on_wander(b: &mut BossBase, x: &mut G<'_>, cx: &mut Cx) {
     let me = cx.me;
     match b.act_proccess {
         0 => {
-            b.act_dirc[2] = crate::enemy::ai::rand_f(cx.cc, PI);
+            b.act_dirc[2] = geom::rand_f(cx.cc, PI);
             b.act_proccess += 1;
         }
         1 => {
@@ -1145,10 +1138,9 @@ fn on_dead(b: &mut BossBase, x: &mut G<'_>, cx: &mut Cx) {
     }
     b.body_hit_sw = 0;
     order_both(x, cx, brother::act::DEAD);
-    let quarter = 0x3fc9_0fdb;
-    let sides = [ee::add(quarter, b.center_dirc), ee::sub(b.center_dirc, quarter)];
-    for (k, d) in sides.into_iter().map(brother::wrap_pi).enumerate() {
-        let m = geom::rot_matrix_z(&geom::rot_matrix_z(&geom::UNIT, quarter), d);
+    let sides = [ee::add(HALF_PI, b.center_dirc), ee::sub(b.center_dirc, HALF_PI)];
+    for (k, d) in sides.into_iter().map(geom::pi_limit).enumerate() {
+        let m = geom::rot_matrix_z(&geom::rot_matrix_z(&geom::UNIT, HALF_PI), d);
         let off = geom::apply(&m, [BROTHER_OFFSET, 0, 0, ONE]);
         let p = &mut x.brothers[k];
         let master = cx.scene.chars[p.x.master_me].pos;

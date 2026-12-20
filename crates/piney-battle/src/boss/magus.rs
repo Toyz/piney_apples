@@ -13,6 +13,7 @@ pub mod leaf;
 mod tests;
 
 use crate::camera::CamId;
+use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, PI, V4, get_dirc, pi_limit, rand_f};
 use piney_data::field::ee;
 use piney_data::libm;
 use piney_data::tables::combat;
@@ -28,20 +29,11 @@ use super::{
     base_exec_pattern_index, word,
 };
 use crate::boss::Part;
-use crate::enemy::ai::rand_f;
-use crate::geom::get_dirc;
-use crate::geom::{self, V4};
 use crate::param::{SkillParam, cond};
 use crate::rules::item;
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const NEG_PI: F = 0xc049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const HALF_PI: F = 0x3fc9_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 /// `SelectTarget`'s radius here: 999999.
 const FAR: F = 0x4974_23f0;
 
@@ -184,29 +176,17 @@ pub enum Gen {
     Thunder,
 }
 
-/// A generator's rows as its maker makes it: the table, its row, the
-/// force field table's rows, `distSW`, `gSync` and `pTexMod` (-1 the
-/// row's own).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct GenRow {
-    #[serde(with = "piney_data::keyed::name")]
-    pub table: piney_data::keyed::Name,
-    pub row: u8,
-    #[serde(with = "piney_data::keyed::wired")]
-    pub ff: &'static [u8],
-    pub dist_sw: bool,
-    pub g_sync: Option<bool>,
-    pub tex: i16,
-}
+/// A leaf's generators' rows, by the tables' names.
+pub type GenRow = super::GenRow<piney_data::keyed::Name>;
 
 impl Gen {
     pub fn rows(self) -> GenRow {
-        let g = |table, row, ff| GenRow { table, row, ff, dist_sw: true, g_sync: None, tex: -1 };
+        let g = |table, row, ff| GenRow { tex: Some(-1), ..GenRow::new(table, row, ff, true) };
         match self {
-            Gen::Marker(0) => GenRow { tex: 102, ..g("g_leafMarker", 0, &[0, 1]) },
-            Gen::Marker(_) => GenRow { g_sync: Some(true), tex: 102, ..g("g_leafMarker", 0, &[1, 2]) },
+            Gen::Marker(0) => GenRow { tex: Some(102), ..g("g_leafMarker", 0, &[0, 1]) },
+            Gen::Marker(_) => GenRow { g_sync: Some(true), tex: Some(102), ..g("g_leafMarker", 0, &[1, 2]) },
             Gen::Charge => GenRow { dist_sw: false, ..g("g_energyCharge", 1, &[0, 3]) },
-            Gen::LeafDead => GenRow { tex: 108, ..g("g_leafDead", 0, &[0]) },
+            Gen::LeafDead => GenRow { tex: Some(108), ..g("g_leafDead", 0, &[0]) },
             Gen::Thunder => g("g_thunder", 0, &[0, 1]),
         }
     }
@@ -482,17 +462,6 @@ impl BossSystem for Needles {
 /// `ccRandF()` (main 0x001ef330): `ccRand()` over 2^32.
 fn rand_unit(cx: &mut Cx) -> F {
     ee::div(ee::from_int(cx.cc.rand()), 0x4f80_0000)
-}
-
-/// An angle into -pi..pi: above pi a turn off, else below -pi a turn on.
-fn wrap_hi(v: F) -> F {
-    if !ee::le(v, PI) {
-        ee::sub(v, TWO_PI)
-    } else if ee::lt(v, NEG_PI) {
-        ee::add(v, TWO_PI)
-    } else {
-        v
-    }
 }
 
 /// `CheckEpitaph()` (Mutation's 0x0049e9c0): `m_bEpitaph`.
@@ -1359,14 +1328,7 @@ fn on_wander(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
     b.act_count += 1;
     if c == 0 {
         let r = rand_unit(cx);
-        let d = ee::add(b.center_dirc, r);
-        b.move_dirc = d;
-        if ee::lt(d, NEG_PI) {
-            b.move_dirc = ee::add(d, TWO_PI);
-        }
-        if !ee::le(b.move_dirc, PI) {
-            b.move_dirc = ee::sub(b.move_dirc, TWO_PI);
-        }
+        b.move_dirc = pi_limit(ee::add(b.center_dirc, r));
         b.act_proccess = ((cx.cc.rand() & 31) + 90) as i16;
     }
     if b.act_count < b.act_proccess {
@@ -1446,14 +1408,14 @@ fn on_escape(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
         b.move_dirc = d;
         b.act_dirc[0] = d;
         b.act_dirc[2] = d;
-        b.move_dirc = wrap_hi(d);
+        b.move_dirc = geom::pi_limit(d);
         x.act_pos = cx.pos();
     }
     if c & 31 == 31 {
         b.act_proccess ^= 1;
         let f =
             if b.act_proccess != 0 { ee::add(0x3f06_0a92, b.act_dirc[2]) } else { ee::sub(b.act_dirc[2], 0x3f06_0a92) };
-        b.act_dirc[0] = wrap_hi(f);
+        b.act_dirc[0] = geom::pi_limit(f);
     }
     b.move_dirc = geom::set_dirc(b.move_dirc, b.dirc[0], 512);
     let pp = cx.scene.chars[cx.me].pos_p;
@@ -1976,7 +1938,7 @@ fn calc_camera(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
     let pos = cx.scene.chars[me].pos;
     match b.act_num {
         act::RISE => {
-            let f = wrap_hi(ee::add(0x40b8_4e89, b.dirc[2]));
+            let f = geom::pi_limit(ee::add(0x40b8_4e89, b.dirc[2]));
             let neg = [pos[0] ^ 0x8000_0000, pos[1] ^ 0x8000_0000, pos[2] ^ 0x8000_0000, ONE];
             let m = geom::trans_matrix(&geom::UNIT, neg);
             let m = geom::rot_matrix_y(&m, 0x3e86_0a92);
@@ -2033,13 +1995,7 @@ fn calc_camera(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
             let _ = cx.cc.rand();
             if frame >= 150 {
                 x.cam_count += 1;
-                let mut f = rand_unit(cx);
-                if ee::lt(f, NEG_PI) {
-                    f = ee::add(f, TWO_PI);
-                }
-                if !ee::le(f, PI) {
-                    f = ee::sub(f, TWO_PI);
-                }
+                let f = pi_limit(rand_unit(cx));
                 let pos = cx.scene.chars[me].pos;
                 let z = ee::add(0x4120_0000, ee::mul(0x42c8_0000, libm::sinf(f)));
                 cx.cams().cam_mut(CamId::Event).view = [pos[0], pos[1], z, pos[3]];

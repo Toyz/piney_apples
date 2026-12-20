@@ -5,6 +5,7 @@
 //! change at half its HP; its lasers bounce off the eyes or fall from
 //! above (the tera laser), and its eye entry throws out the killer eyes.
 
+use crate::geom::{self, HALF_PI, M4, NEG_HALF_PI, NEG_PI, ONE, PI, TWO_PI, V4, get_dirc, pi_limit, wrap_hi, wrap_lo};
 use piney_data::field::ee;
 use piney_data::volume::Volume;
 
@@ -18,18 +19,10 @@ use crate::boss::{
     Anm, BaseActs, BodyDraw, Boss, BossBase, Cx, EffKind, Out, Patterns, Tbl, VF0, base_exec_pattern_index, blur,
 };
 use crate::boss::{Part, Parts};
-use crate::geom::get_dirc;
-use crate::geom::{self, M4, V4};
 use crate::param::cond;
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const NEG_PI: F = 0xc049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const HALF_PI: F = 0x3fc9_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 /// The stage fader's colours: in, and back out.
 const DARK_IN: u32 = 0x8000_0000;
 const DARK_OUT: u32 = 0x6400_0000;
@@ -634,12 +627,7 @@ fn on_entry_eye(b: &mut BossBase, x: &mut Third, cx: &mut Cx) {
             b.erase_cmnd_target(cx);
             cx.cursor(true);
             b.dirc[2] = b.center_dirc;
-            let mut d = ee::sub(b.center_dirc, 0x3f49_0fdb);
-            if ee::lt(d, NEG_PI) {
-                d = ee::add(d, TWO_PI);
-            } else if !ee::le(d, PI) {
-                d = ee::sub(d, TWO_PI);
-            }
+            let d = pi_limit(ee::sub(b.center_dirc, 0x3f49_0fdb));
             let at = eye::dummy_at(&x.body_world, x.dummy);
             let eye_pos = super::out_from(cx, at, d, [0x44bb_8000, 0, 0xc2c8_0000, ONE]);
             b.free_cam(cx, eye_pos, at);
@@ -658,10 +646,7 @@ fn on_entry_eye(b: &mut BossBase, x: &mut Third, cx: &mut Cx) {
             }
             let mut eye_at = b.cam_eye();
             if c == 90 {
-                let mut d = ee::sub(b.dirc[2], 0x3f06_0a92);
-                if ee::lt(d, NEG_PI) {
-                    d = ee::add(d, TWO_PI);
-                }
+                let d = wrap_lo(ee::sub(b.dirc[2], 0x3f06_0a92));
                 let pos = cx.pos();
                 let view = super::out_from(cx, pos, b.center_dirc, [0x44a2_8000, 0, 0x4348_0000, ONE]);
                 let e = super::out_from(cx, pos, d, [0x453b_8000, 0, 0x4396_0000, ONE]);
@@ -1244,14 +1229,8 @@ fn setup_refrect_laser_pos(b: &BossBase, x: &mut Third, cx: &mut Cx, v0: F, n: i
         p.x.act_pos = cx.scene.chars[p.me].pos;
     }
     let tp = w2p(cx, b.target_pos);
-    let mut back = ee::sub(b.target_dirc, PI);
-    if ee::lt(back, NEG_PI) {
-        back = ee::add(back, TWO_PI);
-    }
-    let start = |back: F| {
-        let a = ee::sub(back, HALF_PI);
-        if ee::lt(a, NEG_PI) { ee::add(a, TWO_PI) } else { a }
-    };
+    let back = wrap_lo(ee::sub(b.target_dirc, PI));
+    let start = |back: F| wrap_lo(ee::sub(back, HALF_PI));
     let rings: [(std::ops::Range<usize>, F, F, F); 3] =
         [(0..3, r(0), h(1), HALF_PI), (3..8, r(1), h(2), 0x3f49_0fdb), (8..16, r(2), h(3), 0x3ee5_c8fa)];
     for (ks, rad, z, step) in rings {
@@ -1261,9 +1240,7 @@ fn setup_refrect_laser_pos(b: &BossBase, x: &mut Third, cx: &mut Cx, v0: F, n: i
             let o = geom::apply(&m, [rad, 0, z, ONE]);
             x.eyes[k].x.to = p2w(cx, geom::vadd(tp, o));
             a = ee::add(a, step);
-            if !ee::le(a, PI) {
-                a = ee::sub(a, TWO_PI);
-            }
+            a = wrap_hi(a);
         }
     }
     let from = super::out_from(cx, b.target_pos, b.target_dirc, [0xc4bb_8000, 0, 0x4348_0000, ONE]);

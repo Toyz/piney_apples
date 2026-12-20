@@ -9,13 +9,12 @@ use piney_battle::boss::macha::Pic;
 use piney_data::vu0;
 
 use crate::draw::DrawRec;
-use crate::ee::{self, ONE, VF0};
+use crate::ee::{self, NEG_HALF_PI, ONE, VF0};
 use crate::effect::{EFFECT_LAYER, EffectCtrl};
 use crate::{Cx, effect::debris, effect::dust, particle};
 
 const FIVE: u32 = 0x40a0_0000;
 const TENTH: u32 = 0x3dcc_cccd;
-const NEG_HALF_PI: u32 = 0xbfc9_0fdb;
 
 /// What a picture of Macha's asks of the effects.
 pub fn calls(ctrl: &mut EffectCtrl, cx: &mut Cx, p: &Pic) {

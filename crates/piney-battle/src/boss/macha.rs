@@ -10,6 +10,7 @@ pub mod eff;
 #[cfg(test)]
 mod tests;
 
+use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, PI, V4, get_dirc, pi_limit, rand_f, wrap_hi, wrap_lo};
 use piney_data::field::ee;
 use piney_data::libm;
 use piney_data::tables::combat;
@@ -23,20 +24,11 @@ use super::{
     AfterImageParams, Anm, BaseActs, Boss, BossBase, Cx, EffKind, Fx as BossFx, Out, PassMode, Patterns, Tbl, VF0,
     base_exec_pattern_index, word,
 };
-use crate::enemy::ai::rand_f;
-use crate::geom::get_dirc;
-use crate::geom::{self, V4};
 use crate::param::cond;
 use crate::rules::item;
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const NEG_PI: F = 0xc049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const HALF_PI: F = 0x3fc9_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 /// The stage fader's colour (`BeginStageEffect(0x64000000, ...)`), and the
 /// charm's pink.
 const DARK: u32 = 0x6400_0000;
@@ -202,17 +194,6 @@ fn wave<'a>(o: &'a mut Others) -> &'a mut Wave {
 }
 
 // --- small rules ------------------------------------------------------------------------
-
-/// An angle wrapped once: below -pi a turn on, else above pi a turn off.
-fn wrap(v: F) -> F {
-    if ee::lt(v, NEG_PI) {
-        ee::add(v, TWO_PI)
-    } else if !ee::le(v, PI) {
-        ee::sub(v, TWO_PI)
-    } else {
-        v
-    }
-}
 
 /// The white after-image the light ball and the charm leave
 /// (`ENTRYAFTERIMAGE_T`): colour 0xffffffff at 0, transparency 1 by -1/30.
@@ -672,9 +653,7 @@ fn on_escape(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
         let off = libm::fabsf(ee::sub(b.target_dirc, b.center_dirc));
         let mut r =
             if ee::lt(off, HALF_PI) { ee::sub(b.target_dirc, HALF_PI) } else { ee::add(HALF_PI, b.target_dirc) };
-        if ee::le(r, PI) && ee::lt(r, NEG_PI) {
-            r = ee::add(r, TWO_PI);
-        }
+        r = wrap_lo(r);
         b.act_dirc[2] = r;
     }
     b.move_dirc = geom::set_dirc(b.move_dirc, b.act_dirc[2], 256);
@@ -774,7 +753,7 @@ fn on_back_dash(b: &mut BossBase, cx: &mut Cx) {
         b.spd_up(0x4316_0000, 0x4316_0000);
         let pp = cx.scene.chars[me].pos_p;
         if !super::fidchell::valid_area(b, cx, pp) {
-            b.move_dirc = wrap(ee::add(PI, cx.cams_ref().rot()[2]));
+            b.move_dirc = pi_limit(ee::add(PI, cx.cams_ref().rot()[2]));
         }
         b.dirc[2] = b.move_dirc;
         return;
@@ -792,7 +771,7 @@ fn on_back_dash(b: &mut BossBase, cx: &mut Cx) {
         let r = cx.cams_ref().rot()[2];
         b.move_dirc = if b.act_proccess != 0 { ee::add(0x3f86_0a92, r) } else { ee::sub(r, 0x3f86_0a92) };
         b.act_proccess ^= 1;
-        b.move_dirc = wrap(b.move_dirc);
+        b.move_dirc = pi_limit(b.move_dirc);
         let vel =
             [ee::mul(0x4040_0000, libm::cosf(b.move_dirc)), ee::mul(0x4040_0000, libm::sinf(b.move_dirc)), 0, ONE];
         let pos = cx.pos();
@@ -855,9 +834,7 @@ fn on_light_ball(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
             let mut p = cx.pos();
             p[2] = 0x4396_0000;
             x.light_rot = ee::add(x.light_rot, 0x3e56_7750);
-            if !ee::le(x.light_rot, PI) {
-                x.light_rot = ee::sub(x.light_rot, TWO_PI);
-            }
+            x.light_rot = wrap_hi(x.light_rot);
             let m = geom::rot_matrix_z(&geom::rot_matrix_z(&geom::UNIT, NEG_HALF_PI), x.light_rot);
             let v = geom::apply(&m, [0x4348_0000, 0, 0, ONE]);
             let p = super::p2w(cx, geom::vadd(super::w2p(cx, p), v));
@@ -873,7 +850,7 @@ fn on_light_ball(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
             }
         }
         2 => {
-            let a = wrap(libm::atan2f(0x4409_8000, b.target_dist));
+            let a = pi_limit(libm::atan2f(0x4409_8000, b.target_dist));
             let m = geom::rot_matrix_y(&geom::UNIT, a);
             let m = geom::rot_matrix_z(&m, b.target_dirc);
             let m = geom::rot_matrix_z(&m, NEG_HALF_PI);

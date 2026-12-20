@@ -7,9 +7,9 @@
 //! The menus are not this crate's: the port raises a [`TalkRequest`] and
 //! waits for [`crate::World::close_menu`] (docs/engine/field-game.md).
 
+use crate::ee::{self, F, HALF_PI, V4, pi_limit};
 use piney_data::volume::Volume;
 
-use crate::ee::{self, F, V4};
 use crate::world::CharId;
 
 /// Base type flags of a character (`ccCharBaseParam::type`).
@@ -38,9 +38,6 @@ const BATTLE_REACH_EYE: F = 0x43c8_0000; // 400
 const CONE: F = 0x3f99_999a; // 1.2
 const BATTLE_CONE: F = 0x4000_0000; // 2.0
 const CONE_EYE: F = 0x3efa_e148; // 0.49
-const HALF_PI: F = 0x3fc9_0fdb;
-const PI: F = 0x4049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
 /// `inBattleDist`'s -2.0: a fight whatever the distance.
 const ALWAYS: F = 0xc000_0000;
 
@@ -275,15 +272,7 @@ pub fn check_range(leader: &Leader, c: &Cmnd, eye: bool, in_battle: bool) -> u8 
     let widths = |r: F| ee::add(ee::add(r, leader.width), c.width);
     // The angle off his heading, from +y (pi/2 ahead), wrapped into
     // (-pi, pi].
-    let off = || {
-        let mut a = ee::add(HALF_PI, ee::sub(c.dirc, leader.dirc[2]));
-        if !ee::le(a, PI) {
-            a = ee::sub(a, TWO_PI);
-        } else if ee::lt(a, ee::neg(PI)) {
-            a = ee::add(a, TWO_PI);
-        }
-        a
-    };
+    let off = || pi_limit(ee::add(HALF_PI, ee::sub(c.dirc, leader.dirc[2])));
     let within = |a: F, cone: F| ee::le(a, cone) && !ee::lt(a, ee::neg(cone));
     if !eye {
         let mut reach = REACH;

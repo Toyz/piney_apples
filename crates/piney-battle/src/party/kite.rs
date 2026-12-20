@@ -1081,7 +1081,7 @@ fn skill_state(cx: &mut Cx, me: usize) {
             let d = ai::distance_to_target(cx.t.volume, cx.scene, me, tc);
             let a = &cx.crew.ais[&me];
             let arms = cx.t.ai_params.get(a.param).map_or(0, |r| r.arms_range);
-            let near = if geom::eq(ai::F_MINUS_ONE, d) { le(a.dist_tg, arms) } else { le(d, arms) };
+            let near = if geom::eq(geom::MINUS_ONE, d) { le(a.dist_tg, arms) } else { le(d, arms) };
             if !near {
                 cx.skill_request(me, None, 0);
                 cx.ch(me).spc_char.attack = 0;
@@ -2004,7 +2004,7 @@ fn attack_body(ctx: &mut ai::Ctx, me: usize, tp: usize) -> i32 {
         } else {
             let a = &ctx.crew.ais[&me];
             let arms = ctx.t.ai_params.get(a.param).map_or(0, |r| r.arms_range);
-            if geom::eq(ai::F_MINUS_ONE, dist) { le(a.dist_tg, arms) } else { le(dist, arms) }
+            if geom::eq(geom::MINUS_ONE, dist) { le(a.dist_tg, arms) } else { le(dist, arms) }
         };
         if !near {
             return -1;

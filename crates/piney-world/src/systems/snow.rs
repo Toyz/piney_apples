@@ -8,7 +8,7 @@ use piney_data::Result;
 use piney_data::dungeon::Rng;
 
 use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx};
-use crate::ee::{self, F, ONE, V4};
+use crate::ee::{self, F, MINUS_ONE, ONE, V4};
 use crate::field::ambient::{Eff, Env, Ground, Layer, Spot, Weather, fr};
 use crate::sprite::EffSprite;
 
@@ -26,7 +26,6 @@ const K800: F = 0x4448_0000;
 const K10: F = 0x4120_0000;
 const K100: F = 0x42c8_0000;
 const TWO: F = 0x4000_0000;
-const MINUS_ONE: F = 0xbf80_0000;
 const MINUS_500: F = 0xc3fa_0000;
 
 /// One `SNOW`: a snowflake (kinds 0 and 1) or type 0's ember (kind 2).

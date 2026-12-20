@@ -366,7 +366,8 @@ The pictures (worklog 420):
   maker (its rows), where it stands (`Place`, `Follow`) and the member that
   keeps it (`Held`). `Out::KyviaGen` kills, pauses or lets go of a kept
   one.
-- piney-effect's `kyvia::start` and `gen_op` make them. The followed
+- piney-effect's `kyvia::start` makes them (`boss::GenSpec`) and
+  `boss::KeptGens::op` kills, pauses or lets go of them. The followed
   places are anchors that piney-game publishes each frame from the
   fight's state (`kyvia_shows`).
 - The meteors' flights are `Meteorite::make` and `fly`, a pure step with

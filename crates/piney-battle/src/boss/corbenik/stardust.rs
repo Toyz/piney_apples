@@ -8,22 +8,15 @@
 //! run them whole; what they draw is handed out as [`Pic`]s.
 
 use crate::camera::CamId;
+use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, PI, V4, get_dirc, rand_f, wrap_hi};
 use piney_data::field::ee;
 use piney_data::libm;
 
 use super::Pic;
 use crate::boss::{Anm, BossBase, Cx, EffKind, Fx as BossFx, Out, VF0};
-use crate::enemy::ai::rand_f;
-use crate::geom::get_dirc;
-use crate::geom::{self, V4};
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
-const HALF_PI: F = 0x3fc9_0fdb;
 const STARS: usize = 64;
 
 fn w2p(cx: &Cx, v: V4) -> V4 {
@@ -47,17 +40,6 @@ fn dist3d(cx: &Cx, a: V4, b: V4) -> F {
 fn pitch(cx: &Cx, a: V4, b: V4) -> F {
     let d = dist(cx, a, b);
     libm::atan2f(ee::sub(a[2], b[2]), d)
-}
-
-/// An angle into -pi..pi: below -pi a turn on, past pi a turn back.
-fn wrap(mut v: F) -> F {
-    if ee::lt(v, 0xc049_0fdb) {
-        v = ee::add(v, TWO_PI);
-    }
-    if !ee::le(v, PI) {
-        v = ee::sub(v, TWO_PI);
-    }
-    v
 }
 
 /// `Unit, RotY(p), RotZ(y), RotZ(-pi/2)` applied to `v`.
@@ -296,7 +278,7 @@ impl StarDust {
         let cp = w2p(cx, self.core);
         let yaw = get_dirc(sp, cp);
         let d3 = dist3d(cx, sp, cp);
-        let pt = wrap(pitch(cx, sp, cp));
+        let pt = geom::pi_limit(pitch(cx, sp, cp));
         if ee::le(d3, 0x41c8_0000) {
             self.stars[k].state += 1;
             let rx = rand_f(cx.cc, PI);
@@ -355,10 +337,7 @@ impl StarDust {
         b.cam_pos_view(self.top, self.target);
         let r = self.roll;
         cx.cams().cam_mut(CamId::Event).rot = [r, 0, 0, ONE];
-        let mut r = ee::add(r, HALF_PI);
-        if !ee::le(r, PI) {
-            r = ee::sub(r, TWO_PI);
-        }
+        let r = wrap_hi(ee::add(r, HALF_PI));
         self.roll = r;
     }
 

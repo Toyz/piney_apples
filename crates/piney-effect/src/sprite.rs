@@ -17,12 +17,10 @@ use piney_draw::{
 };
 
 use crate::draw::Camera;
-use crate::ee::{self, F, ONE};
+use crate::ee::{self, F, NEG_PI, ONE};
 use crate::eff::{Eff, EffChunk};
 use crate::files::Assets;
 
-/// `-pi`, `ccView::SetView`'s turn about x.
-const MINUS_PI: F = 0xc049_0fdb;
 const K16: F = 0x4180_0000;
 const K4095: F = 0x457f_f000;
 const K4096: F = 0x4580_0000;
@@ -197,7 +195,7 @@ pub fn fview(wv: &M4) -> M4 {
         ee::add(acc, ee::mul(c[2][k], t[2]))
     });
     c[3] = [ee::sub(zero[0], p[0]), ee::sub(zero[1], p[1]), ee::sub(zero[2], p[2]), t[3]];
-    let mut f = vu0::mul_matrix(&c, &vu0::rot_matrix_x(&vu0::UNIT, MINUS_PI));
+    let mut f = vu0::mul_matrix(&c, &vu0::rot_matrix_x(&vu0::UNIT, NEG_PI));
     f[3] = [0, 0, 0, ONE];
     f
 }
@@ -453,7 +451,7 @@ mod tests {
         let a = &fx.assets;
         let p = a.file_index("particle").unwrap();
         // The field's view from (0, -1000, 0) looking at the origin.
-        let wv = piney_world::camera::pos_target([0, ee::k(-1000.0), 0, ONE], [0, 0, 0, ONE]);
+        let wv = piney_data::cc::cam_matrix([0, ee::k(-1000.0), 0, ONE], [0, 0, 0, ONE]);
         let camera = Camera {
             world_view: wv,
             world_screen: vu0::mul_matrix(&piney_world::camera::VIEW_SCREEN, &wv),
@@ -493,7 +491,7 @@ mod tests {
         let Some(fx) = crate::testing::effects() else { return };
         let a = &fx.assets;
         let p = a.file_index("particle").unwrap();
-        let wv = piney_world::camera::pos_target([0, ee::k(-4000.0), 0, ONE], [0, 0, 0, ONE]);
+        let wv = piney_data::cc::cam_matrix([0, ee::k(-4000.0), 0, ONE], [0, 0, 0, ONE]);
         let mac_anu = piney_world::town::FogParams {
             near: 1000.0,
             far: 7500.0,
@@ -526,7 +524,7 @@ mod tests {
     fn fview_faces_the_camera() {
         // Looking down -y from (0, 500, 0): the sprite's x stays the
         // view's x, its y turns to the world's z (up the screen).
-        let wv = piney_world::camera::pos_target([0, ee::k(500.0), 0, ONE], [0, 0, 0, ONE]);
+        let wv = piney_data::cc::cam_matrix([0, ee::k(500.0), 0, ONE], [0, 0, 0, ONE]);
         let f = fview(&wv);
         let r = vu0::apply(&vu0::mul_matrix(&wv, &f), [ONE, 0, 0, 0]);
         assert!((ee::f(r[0]) - 1.0).abs() < 1e-6, "{r:x?}");

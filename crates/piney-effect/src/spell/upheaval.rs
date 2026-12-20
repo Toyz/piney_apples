@@ -6,12 +6,12 @@
 //! pieces ([`UpheavalPart`]). The rules are in docs/engine/effects.md
 //! ("UpheavalSystem").
 
+use crate::ee::{self, F, ONE, PI, V4, VF0, wrap_hi};
 use piney_data::volume::Volume;
 use piney_data::vu0;
 
-use crate::ee::{self, F, ONE, V4, VF0};
 use crate::effect::{Effect, EffectCtrl, KindDef, Next, ONE_VECTOR, Obj};
-use crate::element::drawelm::{self, AnmObj, DrawElm, PI, TWO_PI};
+use crate::element::drawelm::{self, AnmObj, DrawElm};
 use crate::element::{Animate, Base, Element};
 use crate::files::ObjRef;
 use crate::particle::{FfParam, GenParam, GenRef};
@@ -720,7 +720,7 @@ impl UpheavalMngr {
         e.base.anim.pos = p;
         e.base.anim.sp = p;
         e.base.anim.dirc = heading(a);
-        let s = thunder::add_abs(1.0, thunder::rand_f(cx, 0x3fc0_0000));
+        let s = thunder::add_abs(1.0, cx.rand_f(0x3fc0_0000));
         e.base.anim.scale[0] = s;
         e.base.anim.scale[1] = s;
         e.base.anim.scale[2] = s;
@@ -742,8 +742,8 @@ impl UpheavalMngr {
         let (ss, es) = (VF0, [ONE, ONE, 0x40a0_0000, ONE]);
         for i in 0..32 {
             let mut e = DrawElm::ice(cx, 6);
-            let y = ee::fabsf(thunder::rand_f(cx, PI));
-            let z = thunder::rand_f(cx, PI);
+            let y = ee::fabsf(cx.rand_f(PI));
+            let z = cx.rand_f(PI);
             let a = &mut e.base.anim;
             a.pos = pos;
             a.dirc[1] = y;
@@ -785,13 +785,10 @@ impl UpheavalMngr {
         let half_pi = f64::from_bits(0x3ff9_21fb_6000_0000);
         for i in 0..128 {
             let mut e = DrawElm::ice(cx, 8);
-            let r = thunder::rand_f(cx, 0x3f71_463b);
+            let r = cx.rand_f(0x3f71_463b);
             let y = ((f64::from(f32::from_bits(r))).abs() - half_pi) as f32;
-            let z = thunder::rand_f(cx, PI);
-            let mut ang = ee::add(z, 0x3fc9_0fdb);
-            if !ee::le(ang, PI) {
-                ang = ee::sub(ang, TWO_PI);
-            }
+            let z = cx.rand_f(PI);
+            let ang = wrap_hi(ee::add(z, ee::HALF_PI));
             let mut p = center;
             p[0] = ee::add(p[0], ee::mul(0x4396_0000, ee::cosf(ang)));
             p[1] = ee::add(p[1], ee::mul(0x4396_0000, ee::sinf(ang)));
@@ -958,8 +955,8 @@ impl UpheavalMngr {
         for second in [false, true] {
             for _ in 0..if second { 24 } else { 8 } {
                 r[1] = if second { ee::deg2rad(-16384) } else { 0x3f49_0fdb };
-                r[2] = thunder::rand_f(cx, PI);
-                let s = thunder::add_abs(1.0, thunder::rand_f(cx, 0x4000_0000));
+                r[2] = cx.rand_f(PI);
+                let s = thunder::add_abs(1.0, cx.rand_f(0x4000_0000));
                 let e = if second {
                     debris::eff_radiate_something2(ctrl, cx, pos, r, v, attr::WATER, 4)
                 } else {
@@ -972,7 +969,7 @@ impl UpheavalMngr {
         }
         for _ in 0..5 {
             r[1] = 0x3f49_0fdb;
-            r[2] = thunder::rand_f(cx, PI);
+            r[2] = cx.rand_f(PI);
             ring::eff_summon_ring_element(cx, pos, r, 161);
         }
         self.base.del_flag = 1;
@@ -1177,7 +1174,7 @@ impl UpheavalPart {
     /// `new ccSoilUpheavalElement(-1)` (gcmn 0x004fc5a0): a random rock of
     /// four (abs(ccRand() & 3)).
     fn rock(cx: &mut Cx) -> UpheavalPart {
-        let i = (cx.host.genrand() as i32 & 3).wrapping_abs();
+        let i = (cx.cc_rand() & 3).wrapping_abs();
         let name = cx.spells.data.upheaval.rocks[i as usize].clone();
         let mut base = Self::fading_in(0x3e00_0000);
         base.attr = attr::SOIL;
@@ -1187,7 +1184,7 @@ impl UpheavalPart {
     /// `new ccTreeUpheavalElement(-1)` (gcmn 0x004fcc00): a random tree of
     /// four, twice the size.
     fn tree(cx: &mut Cx) -> UpheavalPart {
-        let i = (cx.host.genrand() as i32 & 3).wrapping_abs();
+        let i = (cx.cc_rand() & 3).wrapping_abs();
         let name = cx.spells.data.upheaval.trees[i as usize].clone();
         let mut base = Self::fading_in(0x3e00_0000);
         base.attr = attr::WIND;
@@ -1266,7 +1263,7 @@ impl UpheavalPart {
                 if !tree {
                     r = VF0;
                     r[0] = ee::deg2rad(-16384);
-                    r[2] = thunder::rand_f(cx, PI);
+                    r[2] = cx.rand_f(PI);
                 }
                 eff_upheaval_fragment(ctrl, cx, pos, r, 0x4220_0000, 2, kind);
                 debris::eff_radiate_something2(ctrl, cx, pos, r, 0x4234_0000, self.base.attr, 4);

@@ -6,6 +6,9 @@
 //! missiles' flights ([`Missile`]) are part of its rules: their `Draw` calls
 //! its `MagicDamage`. docs/engine/boss-innis.md.
 
+use crate::geom::{
+    self, HALF_PI, M4, NEG_HALF_PI, NEG_PI, ONE, PI, TWO_PI, V4, get_dirc, pi_limit, rand_f, wrap_hi, wrap_lo,
+};
 use piney_data::field::ee;
 use piney_data::libm;
 use piney_data::tables::combat;
@@ -16,9 +19,6 @@ use super::systems::{BossSystem, Hook, Others, Systems};
 use super::{Anm, BodyDraw, Boss, BossBase, Cx, EffKind, Figure, Fx, FxCall, Out, Output, PassMode, VF0, word};
 use crate::camera::CamId;
 use crate::chara::AffectFunc;
-use crate::enemy::ai::rand_f;
-use crate::geom::get_dirc;
-use crate::geom::{self, M4, V4};
 use crate::param::cond;
 use crate::rules::item;
 
@@ -28,12 +28,6 @@ type F = u32;
 pub const ROW: usize = 1;
 pub const SLAVE_ROW: usize = 10;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const NEG_PI: F = 0xc049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const HALF_PI: F = 0x3fc9_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 /// 1.0471976: the side steps' turn off the camera's heading (pi / 3).
 const THIRD_PI: F = 0x3f86_0a92;
 /// `SelectTarget`'s radius: 1e6.
@@ -253,17 +247,6 @@ pub enum Shown {
 }
 
 // --- small rules ------------------------------------------------------------------------
-
-/// An angle into -pi..pi as the game does it, once each way.
-fn wrap(mut v: F) -> F {
-    if !ee::le(v, PI) {
-        v = ee::sub(v, TWO_PI);
-    }
-    if ee::lt(v, NEG_PI) {
-        v = ee::add(v, TWO_PI);
-    }
-    v
-}
 
 fn dp(x: F) -> f64 {
     f64::from(f32::from_bits(x))
@@ -879,7 +862,7 @@ fn reset_data(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
 /// turned round), 256 at a time.
 fn set_camera_eyes(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
     x.cam_rot = cx.cams_ref().rot();
-    let to = wrap(ee::add(x.cam_rot[2], PI));
+    let to = pi_limit(ee::add(x.cam_rot[2], PI));
     b.dirc[2] = geom::set_dirc(b.dirc[2], to, 256);
 }
 
@@ -1186,7 +1169,7 @@ fn pattern05(b: &mut BossBase, x: &mut Innis, dist: i32, cx: &mut Cx) {
         x.p_dist = b.target_dist;
         x.p_flg = 0;
         let r = cx.cams_ref().rot()[2];
-        b.move_dirc = wrap(if x.action_flg == 0 { r } else { ee::add(PI, r) });
+        b.move_dirc = pi_limit(if x.action_flg == 0 { r } else { ee::add(PI, r) });
     }
     b.spd_up(0x4348_0000, 0x41f0_0000);
     if check_range(x, cx.pos()) {
@@ -1231,7 +1214,7 @@ fn pattern07(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
     }
     x.rot = if x.eny_int == 1 { ee::add(x.rot, step) } else { ee::sub(x.rot, step) };
     x.sub_rot = ee::add(x.sub_rot, step);
-    x.rot = wrap(x.rot);
+    x.rot = pi_limit(x.rot);
     if ee::lt(ee::sub(TWO_PI, step), x.sub_rot) {
         reset_data(b, x, cx);
     }
@@ -1266,7 +1249,7 @@ fn pattern08(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
         if x.action_flg == 1 {
             b.move_dirc = ee::add(b.move_dirc, PI);
         }
-        b.move_dirc = wrap(b.move_dirc);
+        b.move_dirc = pi_limit(b.move_dirc);
     }
     x.cou += 1;
     if x.action_flg == 0 && check_range(x, cx.pos()) {
@@ -1375,9 +1358,7 @@ fn turn(r: F, step: F, note: u8, cx: &mut Cx) -> F {
         let pos = cx.pos();
         cx.out(Out::Se3dNote { se: 169, pos, note });
     }
-    if ee::lt(r, NEG_PI) {
-        r = ee::add(r, TWO_PI);
-    }
+    r = wrap_lo(r);
     r
 }
 
@@ -1400,7 +1381,7 @@ fn pattern11(b: &mut BossBase, x: &mut Innis, dist: i32, cx: &mut Cx) {
         x.p_dist = b.target_dist;
         x.p_flg = 0;
         let r = cx.cams_ref().rot()[2];
-        b.move_dirc = wrap(if x.action_flg == 0 { r } else { ee::add(PI, r) });
+        b.move_dirc = pi_limit(if x.action_flg == 0 { r } else { ee::add(PI, r) });
     }
     char_all_hold(cx);
     if ee::lt(d, b.target_dist) {
@@ -1744,7 +1725,7 @@ fn ice_attack(b: &mut BossBase, cx: &mut Cx) {
 /// `ccBoss02::ThunderAttack` (0x0049b560).
 fn thunder_attack(b: &mut BossBase, cx: &mut Cx) {
     let me = cx.me;
-    let mut turn = wrap(ee::add(b.dirc[2], rand_f(cx.cc, 0x3e4c_cccd)));
+    let mut turn = pi_limit(ee::add(b.dirc[2], rand_f(cx.cc, 0x3e4c_cccd)));
     let pos = cx.pos();
     // The two spline points keep their y (and w) from the last missile.
     let (mut v2, mut v3) = (VF0, VF0);
@@ -1783,7 +1764,7 @@ fn thunder_attack(b: &mut BossBase, cx: &mut Cx) {
 /// `ccBoss02::BlazeAttack` (0x0049bb30).
 fn blaze_attack(b: &mut BossBase, cx: &mut Cx) {
     let me = cx.me;
-    let mut turn = wrap(ee::add(b.dirc[2], rand_f(cx.cc, 0x3e4c_cccd)));
+    let mut turn = pi_limit(ee::add(b.dirc[2], rand_f(cx.cc, 0x3e4c_cccd)));
     let pos = cx.pos();
     // The two spline points keep their y (and w) from the last missile.
     let (mut v2, mut v3) = (VF0, VF0);
@@ -2179,7 +2160,7 @@ impl Slave {
                     let mp = cx.scene.chars[master_me].pos;
                     cx.scene.chars[me].pos = mp;
                     sb.dirc = master.dirc;
-                    sb.dirc[2] = wrap(ee::sub(sb.dirc[2], PI));
+                    sb.dirc[2] = pi_limit(ee::sub(sb.dirc[2], PI));
                     cx.scene.chars[me].pos_p = super::w2p(cx, mp);
                     sb.draw_sw = 1;
                     sb.change_action(cx, act::SHAKE, 0, true);
@@ -2246,7 +2227,7 @@ impl Slave {
     /// `slaveID` starts from, round the camera's back, and its spins.
     fn set_start_position(&mut self, sb: &mut BossBase, cx: &mut Cx) {
         let me = self.me;
-        let f20 = wrap(ee::add(PI, cx.cams_ref().rot()[2]));
+        let f20 = pi_limit(ee::add(PI, cx.cams_ref().rot()[2]));
         sb.dirc[2] = f20;
         let mut v = VF0;
         let unit = geom::UNIT;
@@ -2287,14 +2268,10 @@ impl Slave {
         sb.dirc[0] = ee::add(sb.dirc[0], self.spin[0]);
         sb.dirc[2] = ee::add(sb.dirc[2], self.spin[2]);
         for d in sb.dirc.iter_mut().take(3) {
-            if !ee::le(*d, PI) {
-                *d = ee::sub(*d, TWO_PI);
-            }
+            *d = wrap_hi(*d);
         }
         for d in sb.dirc.iter_mut().take(3) {
-            if ee::lt(*d, NEG_PI) {
-                *d = ee::add(*d, TWO_PI);
-            }
+            *d = wrap_lo(*d);
         }
         self.pos = cx.scene.chars[self.me].pos;
         self.pos[2] = ee::add(self.pos[2], 0x4316_0000);
@@ -2304,7 +2281,7 @@ impl Slave {
     /// climbing by `atan2(posP.z, Dist)`: 150, or 100 within 100.
     fn set_tan(&mut self, sb: &mut BossBase, cx: &mut Cx) {
         let pz = cx.scene.chars[self.me].pos_p[2];
-        let up = wrap(libm::atan2f(pz, self.dist));
+        let up = pi_limit(libm::atan2f(pz, self.dist));
         let m = geom::rot_matrix_y(&geom::UNIT, up);
         let m = geom::rot_matrix_z(&m, self.dirc);
         let m = geom::rot_matrix_z(&m, NEG_HALF_PI);
@@ -2324,7 +2301,7 @@ impl Slave {
         let r = cx.cams_ref().rot();
         let mut rot = VF0;
         rot[1] = fp(dp(rand_f(cx.cc, 0x3e4c_cccd)) + 0.785_398_185_253_143_3);
-        rot[2] = wrap(fp(dp(r[2]) + 0.628_318_548_202_514_6));
+        rot[2] = pi_limit(fp(dp(r[2]) + 0.628_318_548_202_514_6));
         let model = usize::try_from(self.samon_id)
             .ok()
             .and_then(|k| combat::of(cx.volume()).innis_ring_models.get(k))
@@ -2335,7 +2312,7 @@ impl Slave {
         for n in 0..2 {
             if n == 1 {
                 rot[0] = libm::neg(rot[0]);
-                rot[2] = wrap(ee::add(rot[2], HALF_PI));
+                rot[2] = pi_limit(ee::add(rot[2], HALF_PI));
             }
             let id = master.effects.create(kind);
             cx.out(Out::Effect { id, kind, pos, dirc: rot });
@@ -2433,14 +2410,10 @@ impl Mirror {
             r[0] = ee::add(r[0], self.spin[k][0]);
             r[2] = ee::add(r[2], self.spin[k][2]);
             for a in r.iter_mut().take(3) {
-                if !ee::le(*a, PI) {
-                    *a = ee::sub(*a, TWO_PI);
-                }
+                *a = wrap_hi(*a);
             }
             for a in r.iter_mut().take(3) {
-                if ee::lt(*a, NEG_PI) {
-                    *a = ee::add(*a, TWO_PI);
-                }
+                *a = wrap_lo(*a);
             }
             m = geom::rot_matrix_z(&m, NEG_HALF_PI);
             m = geom::rot_matrix_z(&m, self.zrot[k]);

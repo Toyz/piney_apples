@@ -7,6 +7,7 @@
 //! and the scripts of `ccHitCheckLM` and `CheckGoalBeaconPos`. The answer is
 //! everything the call can change (a chat also each AI's text and the balloon).
 
+use piney_data::cc::MINUS_ONE;
 use std::collections::VecDeque;
 
 use piney_battle::party::ai::*;
@@ -75,7 +76,7 @@ impl Runtime for Script {
                 (format!("[\"PlayerAttack\",{},{},{}]", self.who(Some(me)), self.who(Some(target)), n), 0)
             }
             Call::HitCheckLm { from, to, mask } => {
-                let r = self.hit.pop_front().unwrap_or(F_MINUS_ONE);
+                let r = self.hit.pop_front().unwrap_or(MINUS_ONE);
                 (format!("[\"ccHitCheckLM\",{},{},{}]", floats(&from), floats(&to), mask), r as i32)
             }
             Call::FaceTalk { me, g_deg } => (format!("[\"FaceTalk\",{},{}]", self.who(Some(me)), g_deg as i16), 0),

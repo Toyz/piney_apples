@@ -7,24 +7,19 @@
 //! docs/engine/boss-kyvia.md, boss-kyvia-fourth.md.
 
 use crate::boss::cam::BossCam;
+use crate::geom::{self, ONE, PI, V4, pi_limit, rand_f};
 use piney_data::field::ee;
 use piney_data::tables::combat;
 
 use super::gomora::{self, Gomora};
-use super::{
-    Follow, Gen, GenOp, Held, Place, as_me, dp, fabs, fp, new_char, plain_boss, rand_abs, set_base_param, wrap,
-};
+use super::{Follow, Gen, GenOp, Held, Place, as_me, dp, fabs, fp, new_char, plain_boss, rand_abs, set_base_param};
 use crate::boss::Part;
 use crate::boss::systems::{BossSystem, Hook, Others};
 use crate::boss::{Anm, BossBase, Cx, Out, VF0};
-use crate::enemy::ai::rand_f;
-use crate::geom::{self, V4};
 use crate::param::cond;
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
 /// `slaveNum[0]`: the gomoras.
 pub const GOMORAS: usize = 5;
 
@@ -363,7 +358,7 @@ fn think(c: &mut Part<Core>, gs: &mut [Part<Gomora>], cx: &mut Cx) {
             }
         }
         let d = &mut c.b.base.dirc[2];
-        *d = wrap(ee::add(*d, 0x3cf5_c28f));
+        *d = pi_limit(ee::add(*d, 0x3cf5_c28f));
         judgment_dmg_anm(c, cx);
         check_count_gomora(c, gs, cx);
         check_count_atk_time(c, gs, cx);

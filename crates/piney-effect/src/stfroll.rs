@@ -12,7 +12,7 @@
 use piney_data::tables::stfroll::{StfRoll as Table, StfRollLine};
 use piney_data::vu0;
 
-use crate::ee::{self, F, ONE, V4};
+use crate::ee::{self, F, HALF_PI, ONE, V4};
 use crate::effect::EffectCtrl;
 use crate::particle::{FfParam, GenParam, GenRef, Generator};
 use crate::{Cx, VecRef};
@@ -25,11 +25,6 @@ pub const LINES: usize = 17;
 pub const TEXT_LAYER: i16 = 129;
 /// The anchors the comets' positions are published under.
 const ANCHOR: u32 = 0x5354_0000;
-
-const PI: F = 0x4049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const HALF_PI: F = 0x3fc9_0fdb;
-const NEG_PI: F = 0xc049_0fdb;
 
 /// The two animations (+0x48, `new ccAnm[2]`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -237,21 +232,11 @@ pub struct StfRoll {
     pub serial: u32,
 }
 
-/// `ccRand()`: the Mersenne Twister's next word, as a signed int.
-fn cc_rand(cx: &mut Cx) -> i32 {
-    cx.host.genrand() as i32
-}
-
-/// `ccRandF(x)`.
-fn rand_f(cx: &mut Cx, x: F) -> F {
-    crate::portal::rand_f(cx.host, x)
-}
-
 /// `range[abs(ccRand() % 6)]`, then `ccRandF` of it.
 fn pick(cx: &mut Cx, range: &[f32]) -> F {
-    let i = (cc_rand(cx) % 6).unsigned_abs() as usize;
+    let i = (cx.cc_rand() % 6).unsigned_abs() as usize;
     let x = range.get(i).copied().unwrap_or(0.0).to_bits();
-    rand_f(cx, x)
+    cx.rand_f(x)
 }
 
 /// Generator `row` of the table with force fields `ffs` (rows; none for
@@ -620,12 +605,6 @@ impl StfRoll {
         }
     }
 
-    /// `x` back into -pi..pi.
-    fn wrap(x: F) -> F {
-        let x = if ee::lt(x, NEG_PI) { ee::add(x, TWO_PI) } else { x };
-        if ee::le(x, PI) { x } else { ee::sub(x, TWO_PI) }
-    }
-
     fn anm_draw(&self, k: usize, matrix: vu0::M4, draws: &mut Vec<Draw>) {
         let anim = if k == 0 { Anim::Ring } else { Anim::Book };
         let a = &self.anms[k];
@@ -642,7 +621,7 @@ impl StfRoll {
                         self.pos[1] = ee::sub(self.pos[1], 0x3d4c_cccd);
                     }
                     self.pos[2] = ee::sub(self.pos[2], 0x3c54_fdf4);
-                    self.rot[0] = Self::wrap(ee::add(self.rot[0], 0x3b03_126f));
+                    self.rot[0] = ee::pi_limit(ee::add(self.rot[0], 0x3b03_126f));
                     if self.anms[0].time >> 8 == 720 {
                         self.anms[0].spd = 144;
                     }
@@ -684,7 +663,7 @@ impl StfRoll {
                 self.anm_draw(1, m, draws);
             }
             5 => {
-                self.rot[1] = Self::wrap(ee::sub(self.rot[1], 0x3c9b_a5e3));
+                self.rot[1] = ee::pi_limit(ee::sub(self.rot[1], 0x3c9b_a5e3));
                 self.rot[0] = ee::add(self.rot[0], 0x3c13_74bc);
                 if !ee::le(self.rot[0], HALF_PI) {
                     self.rot[0] = HALF_PI;
@@ -705,7 +684,7 @@ impl StfRoll {
         self.serial += 1;
         let mut c = Comet::new(ANCHOR | self.serial);
         // 0x004f38f0: |ccRandF(0.0045)|, at least 0.003.
-        let r = ee::fabsf(rand_f(cx, 0x3b93_74bc));
+        let r = ee::fabsf(cx.rand_f(0x3b93_74bc));
         c.speed = if ee::le(r, 0x3b44_9ba6) { 0x3b44_9ba6 } else { r };
         self.path(cx, t, &mut c, kind);
         c

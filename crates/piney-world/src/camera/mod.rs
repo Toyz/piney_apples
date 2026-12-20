@@ -9,17 +9,16 @@
 
 pub mod evcam;
 
+use crate::ee::{
+    self, F, MINUS_ONE, ONE, V4, add, atan2f, cam_matrix, cosf, deg2rad, div, dot, fmodf, from_int, le, lt, mul,
+    normalize, pi_limit, rad2deg, sinf, sqrtf_on, sub, tanf, to_int, vadd, vscale, vsub, wrap_lo,
+};
 use piney_input::pressure;
 
 use piney_battle::camera::button::{L1, L2, R1, R2};
 pub use piney_battle::camera::{Cam, CamId, CamList, CamPad, Scheme, Shake, ShockForce, kind, shake_range};
 use piney_data::volume::Volume;
 use piney_data::vu0::{UNIT, rot_matrix_x, rot_matrix_y, rot_matrix_z};
-
-use crate::ee::{
-    self, F, ONE, V4, add, atan2f, cosf, deg2rad, div, dot, fmodf, from_int, le, lt, mul, normalize, rad2deg, sinf,
-    sqrtf_on, sub, tanf, to_int, vadd, vscale, vsub,
-};
 
 /// The field drawers' turn of the camera (the lens flare, rain, haze,
 /// fireflies): `cameraGetRot2(1)` with the eye view (`checkCameraType()`
@@ -28,11 +27,6 @@ pub fn field_turn(cams: &CamList) -> V4 {
     if cams.kind() == kind::EYE { cams.get_rot2(CamId::Field, [0; 4]) } else { cams.get_rot(CamId::Field, [0; 4]) }
 }
 
-/// `-1.0`.
-const MINUS_ONE: F = 0xbf80_0000;
-/// `-pi` and `2 pi` as `SetMerchantCamera` loads them.
-const MINUS_PI: F = 0xc049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
 /// The look-at height above the start position `cameraInit` uses.
 const INIT_VIEW_Z: F = 0x42f0_0000; // 120.0
 /// The distance a reset (and a new camera) sits at.
@@ -304,11 +298,7 @@ impl Camera {
                 let mut r = dirc;
                 r[1] = sub(r[1], 0x3e06_0a92);
                 r[2] = sub(r[2], 0x3faf_7641);
-                if lt(r[2], MINUS_PI) {
-                    r[2] = add(r[2], TWO_PI);
-                } else if !le(r[2], ee::PI) {
-                    r[2] = sub(r[2], TWO_PI);
-                }
+                r[2] = pi_limit(r[2]);
                 let m = rot_matrix_z(&rot_matrix_y(&rot_matrix_x(&UNIT, r[0]), r[1]), r[2]);
                 let c = l.cam_mut(n);
                 c.view = view;
@@ -337,10 +327,7 @@ impl Camera {
         }
         let mut pos = player;
         pos[2] = add(pos[2], 0x42c8_0000);
-        let mut a = sub(atan2f(sub(pos[1], view[1]), sub(pos[0], view[0])), 0x3e56_7750);
-        if lt(a, MINUS_PI) {
-            a = add(a, TWO_PI);
-        }
+        let a = wrap_lo(sub(atan2f(sub(pos[1], view[1]), sub(pos[0], view[0])), 0x3e56_7750));
         let v = ee::apply(&rot_matrix_z(&UNIT, a), [0x4370_0000, 0, 0, ONE]);
         let c = l.cam_mut(n);
         c.view = view;
@@ -609,8 +596,7 @@ impl Camera {
         let mut v = pos;
         v[2] = add(v[2], mul(DIST_MIN, sinf(f20)));
         let h = mul(DIST_MIN, cosf(f20));
-        v[0] = add(v[0], mul(h, sinf(f21)));
-        v[1] = sub(v[1], mul(h, cosf(f21)));
+        v = crate::ee::ahead(v, h, f21);
         c.pos = pos;
         c.view = v;
     }
@@ -673,7 +659,7 @@ impl Camera {
         };
         let p = fw2lw(pos);
         let v = fw2lw(view);
-        self.world_view = pos_target(p, v);
+        self.world_view = cam_matrix(p, v);
         self.world_screen = piney_data::vu0::mul_matrix(&VIEW_SCREEN, &self.world_view);
     }
 }
@@ -693,24 +679,6 @@ pub const VIEW_SCREEN: [V4; 4] = [
     [0x4500_0000, 0x44ff_ffff, 0xc4ff_e07f, ONE],
     [0, 0, 0x4f00_003f, 0],
 ];
-
-/// `ccCam::SetMatrix_PosTarget(P, V)` (0x001387a0) through
-/// `sceVu0CameraMatrix` (0x00110ca0): world to view, looking from `p` at
-/// `v` with +y down the screen.
-pub fn pos_target(p: V4, v: V4) -> [V4; 4] {
-    let zd = vsub(v, p);
-    let yd = if ee::eq(0, zd[0]) && ee::eq(0, zd[1]) { [ONE, 0, 0, 0] } else { [0, 0, MINUS_ONE, 0] };
-    let x = ee::normalize(ee::cross(yd, zd));
-    let z = ee::normalize(zd);
-    let y = ee::cross(z, x);
-    let cols = [[x[0], y[0], z[0], 0], [x[1], y[1], z[1], 0], [x[2], y[2], z[2], 0]];
-    let t: [F; 3] = std::array::from_fn(|i| {
-        let acc = mul(cols[0][i], p[0]);
-        let acc = add(acc, mul(cols[1][i], p[1]));
-        sub(0, add(acc, mul(cols[2][i], p[2])))
-    });
-    [cols[0], cols[1], cols[2], [t[0], t[1], t[2], ONE]]
-}
 
 #[cfg(test)]
 mod tests {

@@ -234,8 +234,7 @@ pub const fn bits(x: f32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const ONE: u32 = 0x3f80_0000;
+    use crate::vu0::ONE;
 
     #[test]
     fn truncates_toward_zero() {

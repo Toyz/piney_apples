@@ -437,7 +437,7 @@ impl Rocks {
         if r.life < 40 {
             tr = Some(ee::mul(ee::from_int(r.life), 0x3ccc_cccd));
         }
-        r.rot = piney_battle::gimmick::cc_rotate(r.rot, r.dirc);
+        r.rot = piney_data::cc::rotate(r.rot, r.dirc);
         r.pos[2] = ee::add(r.pos[2], r.speed);
         r.life -= 1;
         let v = cx.view;

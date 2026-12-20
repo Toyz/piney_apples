@@ -17,6 +17,7 @@ pub mod macha;
 pub mod magus;
 pub mod tarvos;
 
+use crate::ee::{self, F, NEG_HALF_PI, NEG_PI, ONE, PI, V4, VF0, pi_limit};
 use std::collections::HashMap;
 
 use piney_data::light::set_color;
@@ -24,12 +25,12 @@ use piney_data::volume::Volume;
 use piney_data::vu0;
 
 use crate::draw::DrawRec;
-use crate::ee::{self, F, ONE, V4, VF0};
 use crate::eff::Eff;
 use crate::effect::{EFFECT_LAYER, EffectCtrl};
 use crate::files::ObjRef;
 use crate::particle::{FfParam, GenParam, GenRef, Generator};
 use crate::{Cx, Event, VecRef, effect::debris, element::drawelm};
+use piney_battle::boss::{GenOp, GenRow};
 
 /// The manager's slots.
 pub const SLOTS: usize = 1024;
@@ -43,11 +44,6 @@ pub fn files(volume: Volume) -> &'static [&'static str] {
         _ => &["xeffect"],
     }
 }
-
-const PI: F = ee::PI;
-const TWO_PI: F = 0x40c9_0fdb;
-const NEG_PI: F = 0xc049_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 
 /// The parameter rows the effects make their generators from (gcmn data),
 /// named by Infection's addresses (the rows are the volume's own,
@@ -135,6 +131,125 @@ pub fn gen_row(table: u32, row: u32) -> u32 {
 /// A force field row of one of [`va`]'s tables: its address.
 pub fn ff_row(table: u32, row: u32) -> u32 {
     table + 0x20 * row
+}
+
+/// How the code makes one generator of a boss's: its table's generator
+/// and force field rows (by Infection's addresses), the row and the
+/// force fields' rows, and what its maker sets after `new` (`distSW`,
+/// a forced `gSync`, `pTexMod`; none: as the row has it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GenSpec {
+    pub gens: u32,
+    pub row: u32,
+    pub ffs: u32,
+    pub ff: &'static [u8],
+    pub dist_sw: Option<bool>,
+    pub g_sync: Option<bool>,
+    pub tex: Option<i16>,
+}
+
+impl GenSpec {
+    pub const fn new(gens: u32, row: u32, ffs: u32, ff: &'static [u8]) -> Self {
+        GenSpec { gens, row, ffs, ff, dist_sw: None, g_sync: None, tex: None }
+    }
+
+    pub const fn dist_sw(self, on: bool) -> Self {
+        GenSpec { dist_sw: Some(on), ..self }
+    }
+
+    pub const fn g_sync(self, on: Option<bool>) -> Self {
+        GenSpec { g_sync: on, ..self }
+    }
+
+    pub const fn tex(self, tex: i16) -> Self {
+        GenSpec { tex: Some(tex), ..self }
+    }
+
+    /// A fight's rows ([`GenRow`]), its tables' addresses by `tables`
+    /// (generator rows, force field rows).
+    pub fn of<T: Copy>(r: GenRow<T>, tables: impl Fn(T) -> (u32, u32)) -> Self {
+        GenSpec {
+            gens: tables(r.table).0,
+            row: u32::from(r.row),
+            ffs: tables(r.ff_table).1,
+            ff: r.ff,
+            dist_sw: Some(r.dist_sw),
+            g_sync: r.g_sync,
+            tex: r.tex,
+        }
+    }
+
+    /// `new ccParticleGenerator(row, ff...)`, the row changed by `edit`
+    /// first (the game writes some rows before it makes them), then the
+    /// maker's settings.
+    pub(crate) fn make(&self, cx: &mut Cx, t: &Tables, edit: impl FnOnce(&mut GenParam)) -> Option<Generator> {
+        let ff = std::array::from_fn(|k| self.ff.get(k).map_or(0, |&f| ff_row(self.ffs, u32::from(f))));
+        let mut g = t.generator_edited(cx, gen_row(self.gens, self.row), ff, edit)?;
+        if let Some(on) = self.dist_sw {
+            g.dist_sw = on;
+        }
+        if let Some(on) = self.g_sync {
+            g.g_sync = on;
+        }
+        if let Some(tex) = self.tex {
+            g.p_tex_mod = tex;
+        }
+        Some(g)
+    }
+}
+
+/// The generators a fight keeps, by the key its rules give each (the
+/// member that holds the pointer).
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(bound(serialize = "H: serde::Serialize + Eq + std::hash::Hash"))]
+#[serde(bound(deserialize = "H: serde::Deserialize<'de> + Eq + std::hash::Hash"))]
+pub struct KeptGens<H>(HashMap<H, GenRef>);
+
+impl<H> Default for KeptGens<H> {
+    fn default() -> Self {
+        KeptGens(HashMap::new())
+    }
+}
+
+impl<H: Copy + Eq + std::hash::Hash> KeptGens<H> {
+    /// The generator started for `held`, kept (none: let run on its own).
+    pub fn keep(&mut self, held: Option<H>, r: GenRef) {
+        if let Some(h) = held {
+            self.0.insert(h, r);
+        }
+    }
+
+    /// The kept generator, while the particle system runs it.
+    pub fn get_mut<'a>(&self, particles: &'a mut crate::particle::Particles, held: H) -> Option<&'a mut Generator> {
+        self.0.get(&held).and_then(|&r| particles.get_mut(r))
+    }
+
+    /// What the fight does to one it keeps: `ParticleKill` (kept on), its
+    /// `pauseFlag`, or let go.
+    pub fn op(&mut self, cx: &mut Cx, held: H, op: GenOp) {
+        match op {
+            GenOp::Kill => {
+                if let Some(&r) = self.0.get(&held) {
+                    cx.particles.particle_kill(r);
+                }
+            }
+            GenOp::Pause(on) => {
+                if let Some(g) = self.get_mut(cx.particles, held) {
+                    g.pause = on;
+                }
+            }
+            GenOp::Forget => {
+                self.0.remove(&held);
+            }
+        }
+    }
+
+    /// The keys whose generator the particle system still runs
+    /// (`ccCheckParticleGenerator`); those it ended are let go.
+    pub fn alive(&mut self, particles: &crate::particle::Particles) -> std::collections::HashSet<H> {
+        self.0.retain(|_, r| particles.check(*r));
+        self.0.keys().copied().collect()
+    }
 }
 
 /// The rows of [`va`], and the volume (its square root and its float to
@@ -1209,13 +1324,6 @@ fn fptoui(v: F) -> u32 {
     if f.is_nan() || f < 1.0 { 0 } else { f as u32 }
 }
 
-/// An angle kept in (-pi, pi] as the effects wrap it: above pi less 2 pi,
-/// below -pi plus 2 pi.
-fn wrap(a: F) -> F {
-    let a = if ee::le(a, PI) { a } else { ee::sub(a, TWO_PI) };
-    if ee::lt(a, NEG_PI) { ee::add(a, TWO_PI) } else { a }
-}
-
 impl WaveShock {
     /// `ccBossEffWaveShock::Draw` (0x0046b3f0): a step of the animation,
     /// drawn at `PosRotZYXScale(pos, rot, 5 scale)`; false at its end.
@@ -1253,8 +1361,8 @@ impl Light {
                 self.cam_rot = cx.host.camera_rot(VF0);
                 self.heading = self.cam_rot[2];
                 self.count += 1;
-                self.cam_rot[2] = wrap(self.cam_rot[2]);
-                self.heading = wrap(self.heading);
+                self.cam_rot[2] = pi_limit(self.cam_rot[2]);
+                self.heading = pi_limit(self.heading);
                 let m = vu0::rot_matrix_z(&vu0::rot_matrix_x(&vu0::UNIT, NEG_HALF_PI), self.heading);
                 self.pos = ee::vadd(ee::apply(&m, self.offset), self.base);
                 self.pulse();
@@ -1265,10 +1373,10 @@ impl Light {
             }
             1 => {
                 self.cam_rot = cx.host.camera_rot(VF0);
-                self.cam_rot[2] = wrap(self.cam_rot[2]);
+                self.cam_rot[2] = pi_limit(self.cam_rot[2]);
                 // RotMatrixX of the unit matrix, then RotMatrixZ of the unit
                 // matrix again: the tilt is lost.
-                let _ = crate::effect::thunder::rand_f(cx, 0x3f00_0000);
+                let _ = cx.rand_f(0x3f00_0000);
                 let m = vu0::rot_matrix_z(&vu0::UNIT, self.cam_rot[2]);
                 self.intensity += 1;
                 self.pos = ee::vadd(ee::apply(&m, self.offset), self.base);
@@ -1288,8 +1396,8 @@ impl Light {
                     self.heading = ee::sub(self.heading, 0x3f19_999a);
                     self.count = 15;
                 }
-                self.cam_rot[2] = wrap(self.cam_rot[2]);
-                self.heading = wrap(self.heading);
+                self.cam_rot[2] = pi_limit(self.cam_rot[2]);
+                self.heading = pi_limit(self.heading);
                 let m = vu0::rot_matrix_z(&vu0::rot_matrix_x(&vu0::UNIT, NEG_TILT), self.heading);
                 self.pos = ee::vadd(ee::apply(&m, self.offset), self.base);
                 self.pulse();
@@ -1342,13 +1450,7 @@ impl Bright {
                     off[0] = ee::mul(p.radius, ee::cosf(p.angle));
                     off[1] = ee::mul(p.radius, ee::sinf(p.angle));
                     p.pos = ee::vadd(p.centre, off);
-                    let mut a = ee::add(p.angle, 0x3e49_0fdb);
-                    if ee::lt(a, NEG_PI) {
-                        a = ee::add(a, TWO_PI);
-                    }
-                    if !ee::le(a, PI) {
-                        a = ee::sub(a, TWO_PI);
-                    }
+                    let a = pi_limit(ee::add(p.angle, 0x3e49_0fdb));
                     p.angle = a;
                     let mut r = ee::add(p.radius, ee::div(span, ee::from_int(self.life)));
                     if ee::lt(span, 0) {
@@ -1458,7 +1560,7 @@ impl IceBreak {
                     self.state += 1;
                     cx.raise(Event::Flash { time: 30, color: 0x80e0_ffff, rect: FULL });
                     p[2] = ee::add(p[2], 0x42c8_0000);
-                    for dir in [0, 0x3fc9_0fdb, NEG_PI, NEG_HALF_PI] {
+                    for dir in [0, ee::HALF_PI, NEG_PI, NEG_HALF_PI] {
                         let r = [0, 0, dir, 0];
                         debris::eff_ice_rock(ctrl, cx, p, r, 0x4248_0000, 0x3e4c_cccd, 10);
                         debris::eff_ice_rock(ctrl, cx, p, r, 0x41c8_0000, ONE, 5);

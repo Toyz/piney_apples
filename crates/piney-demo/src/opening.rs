@@ -7,6 +7,7 @@
 //! items (four with Parody), volumes 2-4 four (five) with the previous
 //! volume's save. See docs/engine/title.md ("ccOpening_Control").
 
+use piney_data::cc::{NEG_PI, PI, TWO_PI};
 use piney_data::keyed::Keyed;
 
 use glam::Vec3;
@@ -93,14 +94,11 @@ pub fn spin_icons(y: f32) -> f32 {
     if !eef::le(y, f32::from_bits(PI)) {
         y = eef::sub(y, f32::from_bits(TWO_PI));
     }
-    if eef::lt(y, f32::from_bits(MINUS_PI)) {
+    if eef::lt(y, f32::from_bits(NEG_PI)) {
         y = eef::add(y, f32::from_bits(TWO_PI));
     }
     y
 }
-const PI: u32 = 0x4049_0fdb;
-const MINUS_PI: u32 = 0xc049_0fdb;
-const TWO_PI: u32 = 0x40c9_0fdb;
 /// `AllTransparency`: frames after a panel closes before the icons and
 /// items fade back in (`m_Trans_Wait`).
 pub const TRANS_WAIT: i32 = 30;

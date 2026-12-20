@@ -8,6 +8,7 @@
 //! and Mutation, `sqrt.s` from Outbreak on (docs/engine/field-game.md).
 
 use crate::anim::{Ctrl, RotKeyed, Ticks, const_radians, read_ctrl, read_keys};
+use crate::cc::{MINUS_ONE, PI};
 use crate::field::ee::{add, div, eq, from_int, from_u32, le, lt, mul, rsqrt, sub};
 use crate::libm::{neg, sqrtf_on, tanf};
 use crate::volume::Volume;
@@ -24,9 +25,7 @@ pub const DIM: F = 0x3c00_0000;
 pub const VU_LIGHT_SCALE: F = 0x4000_0000;
 /// `WORLD_MAN::SleepDistantLight`'s intensity (0.3), on shaded ground.
 pub const SHADE: F = 0x3e99_999a;
-const MINUS_ONE: F = 0xbf80_0000;
 const TWO: F = 0x4000_0000;
-const PI: F = 0x4049_0fdb;
 const DEG180: F = 0x4334_0000;
 /// `ccSetColor`'s 1/255 and 255.
 const INV255: F = 0x3b80_8081;

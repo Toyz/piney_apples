@@ -421,7 +421,17 @@ In the port each of these has one home, which every crate calls:
 routines, `piney_data::vu0` libvu0's vector and matrix routines (the
 rotations with `_sceVu0ecossin`, `sceVu0MulMatrix`, `ApplyMatrix`,
 `InversMatrix` ...) and `ccCoord`'s `SetMatrix_PosRot*` setters built on
-them, `piney_data::vu1` the VU1 microcode's own conversions.
+them, `piney_data::vu1` the VU1 microcode's own conversions,
+`piney_data::cc` the engine's own maths over them: the code's pi and its
+turns, `RAD2DEG` / `DEG2RAD`, `ccGetDirc*`, `ccSetDirc`, `ccSetRad`,
+`ccPiLimit`, `ccRotate`, `ccGetDist` / `ccGetDist3D` by the volume's
+`sqrtf`, `ccRandF`, `ccCam::SetMatrix_PosTarget` (`cam_matrix`), and a
+walker's step along its heading (`ahead`). Every two-way angle wrap in the
+code is `ccPiLimit`: a turn off never lands below -pi and a turn on never
+past pi (the rounding is monotonic and 2 pi is exactly twice pi), so the
+order the two tests come in makes no difference on any float. One spelling
+does: `CamCtrl`'s `-(2 pi - a)` gives -0 where `a - 2 pi` gives +0, at
+exactly 2 pi, so the event camera keeps its own.
 
 ## Other volumes
 

@@ -10,15 +10,10 @@ use piney_data::libm;
 
 use super::Pic;
 use crate::boss::Cx;
-use crate::enemy::ai::rand_f;
-use crate::geom::get_dirc;
-use crate::geom::{self, V4};
+use crate::geom::{self, NEG_HALF_PI, ONE, PI, V4, get_dirc, rand_f};
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 /// The land (`ccHitCheckLM`'s mask).
 const LAND: u32 = 0x2000_0000;
 

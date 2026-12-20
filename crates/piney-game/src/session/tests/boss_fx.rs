@@ -958,7 +958,7 @@ fn gorre_brothers_model_shots() {
                 let at = [0, 0, f(400.0), f(1.0)];
                 let ws = piney_data::vu0::mul_matrix(
                     &piney_world::camera::VIEW_SCREEN,
-                    &piney_world::camera::pos_target(eye, at),
+                    &piney_data::cc::cam_matrix(eye, at),
                 );
                 let mut layers = piney_desktop::draw::layers::Layers::default();
                 body.draw(&mut layers, draw::CHAR_LAYER, draw::screen(&ws), &play, root, 1.0, lights, false, &[]);

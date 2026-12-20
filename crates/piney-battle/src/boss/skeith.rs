@@ -485,7 +485,7 @@ fn on_magic(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
                     if cx.valid(Some(m)) && !cx.dead(m) {
                         let mut p = cx.scene.chars[m].pos;
                         p[2] = 0x447a_0000;
-                        let rot = [0x3fc9_0fdb, 0, 0, ONE];
+                        let rot = [crate::geom::HALF_PI, 0, 0, ONE];
                         let k = EffKind::ForceGenerator {
                             num: 8,
                             life: 100,

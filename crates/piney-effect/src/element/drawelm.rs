@@ -11,19 +11,14 @@ use piney_data::vu0;
 use piney_world::chara::pose::Play;
 
 use crate::draw::DrawRec;
-use crate::ee::{self, F, ONE, V4, VF0};
+use crate::ee::{self, F, HALF_PI, NEG_HALF_PI, ONE, PI, V4, VF0};
 use crate::eff::Eff;
 use crate::effect::EFFECT_LAYER;
 use crate::element::{Base, Element};
 use crate::files::ObjRef;
 use crate::particle::GenRef;
 use crate::spell::attr;
-use crate::{Cx, effect::thunder, space, spell::pfx};
-
-const HALF_PI: F = 0x3fc9_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
-pub(crate) const PI: F = 0x4049_0fdb;
-pub(crate) const TWO_PI: F = 0x40c9_0fdb;
+use crate::{Cx, space, spell::pfx};
 
 /// The drawn elements' tables (gcmn), names read from the executable.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -183,8 +178,7 @@ fn scale_matrix(s: V4) -> vu0::M4 {
 
 /// An angle on by `d`, wrapped to (-pi, pi] once past pi.
 fn turn(a: F, d: F) -> F {
-    let a = ee::add(a, d);
-    if ee::le(a, PI) { a } else { ee::sub(a, TWO_PI) }
+    ee::wrap_hi(ee::add(a, d))
 }
 
 /// What a drawn element draws.
@@ -305,7 +299,7 @@ impl DrawElm {
 
     /// `new ccRockElement` (0x004fa2c0): one ccRand() for the clump.
     pub fn rock(cx: &mut Cx) -> DrawElm {
-        let r = cx.host.genrand() as i32 & 3;
+        let r = cx.cc_rand() & 3;
         let name = cx.spells.data.draw.rock[r as usize].clone();
         DrawElm { base: Base::default(), kind: DrawKind::Rock { cmp: particle_clump(cx, &name) } }
     }
@@ -314,14 +308,14 @@ impl DrawElm {
     pub fn dark(cx: &mut Cx) -> DrawElm {
         let mut base = Base::default();
         for d in base.anim.dirc.iter_mut().take(3) {
-            *d = thunder::rand_f(cx, PI);
+            *d = cx.rand_f(PI);
         }
         DrawElm { base, kind: DrawKind::Dark { cmp: particle_clump(cx, "CMP_x604") } }
     }
 
     /// `new ccIceElement(n)` (0x004faf90).
     pub fn ice(cx: &mut Cx, n: i32) -> DrawElm {
-        let n = if (0..9).contains(&n) { n } else { (cx.host.genrand() as i32).wrapping_abs() & 7 };
+        let n = if (0..9).contains(&n) { n } else { (cx.cc_rand()).wrapping_abs() & 7 };
         let name = cx.spells.data.draw.ice[n as usize].clone();
         DrawElm { base: Base::default(), kind: DrawKind::Ice { cmp: particle_clump(cx, &name) } }
     }
@@ -385,7 +379,7 @@ impl DrawElm {
     /// `new ccBlantchElement` (gcmn 0x004fd2e0): one of four branches
     /// (abs(ccRand() & 3)).
     pub fn blantch(cx: &mut Cx) -> DrawElm {
-        let r = (cx.host.genrand() as i32 & 3).wrapping_abs();
+        let r = (cx.cc_rand() & 3).wrapping_abs();
         let name = cx.spells.data.draw.blantch[r as usize].clone();
         DrawElm { base: Base::default(), kind: DrawKind::Blantch { cmp: particle_clump(cx, &name) } }
     }
@@ -447,7 +441,7 @@ impl DrawElm {
     /// `new ccNeedleElement` (gcmn 0x004f9be0): one of four (abs(ccRand() &
     /// 3)).
     pub fn needle(cx: &mut Cx) -> DrawElm {
-        let r = (cx.host.genrand() as i32 & 3).wrapping_abs();
+        let r = (cx.cc_rand() & 3).wrapping_abs();
         let name = cx.spells.data.summoned.needles[r as usize].clone();
         DrawElm { base: Base::default(), kind: DrawKind::Needle { cmp: particle_clump(cx, &name) } }
     }
@@ -763,9 +757,9 @@ fn thunder_draw(cx: &mut Cx, a: &crate::element::Animate, bow: Option<ObjRef>, c
     c[19][1] = space::w2p(c[19][0], player, bounds);
     let sp = space::w2p(a.sp, player, bounds);
     for i in 0..18 {
-        let x = thunder::rand_f(cx, 0x42c8_0000);
+        let x = cx.rand_f(0x42c8_0000);
         let z = ee::sub(ee::mul(0x42c8_0000, ee::from_int(-i)), 0x42c8_0000);
-        let r = thunder::rand_f(cx, PI);
+        let r = cx.rand_f(PI);
         let v = ee::apply(&vu0::rot_matrix_z(&vu0::UNIT, r), [x, 0, z, ONE]);
         let k = (i + 1) as usize;
         c[k][1] = ee::vadd(v, sp);
@@ -774,8 +768,8 @@ fn thunder_draw(cx: &mut Cx, a: &crate::element::Animate, bow: Option<ObjRef>, c
     for i in 0..idx.max(0) as usize {
         let (p, q) = (c[i][1], c[i + 1][1]);
         let dirc = get_dirc(p, q);
-        let d = get_dist(cx.assets.volume, p, q);
-        let d3 = get_dist3d(cx.assets.volume, p, q);
+        let d = ee::get_dist(cx.assets.volume, p, q);
+        let d3 = ee::get_dist3d(cx.assets.volume, p, q);
         let tilt = ee::atan2f(ee::sub(c[i][0][2], c[i + 1][0][2]), d);
         let mut m = vu0::UNIT;
         m[0][0] = 0x4040_0000;
@@ -790,28 +784,13 @@ fn thunder_draw(cx: &mut Cx, a: &crate::element::Animate, bow: Option<ObjRef>, c
     }
 }
 
-/// `ccGetDist(a, b)` (main 0x001d9dd0): the distance on the ground, by
-/// the volume's `sqrtf` (OUT main 0x001e6e70 has `sqrt.s`).
-pub fn get_dist(volume: Volume, a: V4, b: V4) -> F {
-    let mut d = ee::vsub(b, a);
-    d[2] = 0;
-    d[3] = ONE;
-    ee::sqrtf_on(volume, ee::dot(d, d))
-}
-
-/// `ccGetDist3D(a, b)` (main 0x001d9e40), by the volume's `sqrtf`.
-pub fn get_dist3d(volume: Volume, a: V4, b: V4) -> F {
-    let d = ee::vsub(b, a);
-    ee::sqrtf_on(volume, ee::dot(d, d))
-}
-
 use piney_battle::geom::get_dirc;
 
 /// `effExplode3(pos, spd, scale, n)` (gcmn 0x005000b0): an explosion of
 /// kind n (0-5, else a random one: abs(ccRand() % 6)) at `pos` moving by
 /// `spd`, in the first empty slot of the manager (none: deleted, None).
 pub fn eff_explode3(cx: &mut Cx, pos: V4, spd: V4, scale: F, n: i32) -> Option<usize> {
-    let n = if (0..6).contains(&n) { n } else { (cx.host.genrand() as i32 % 6).wrapping_abs() };
+    let n = if (0..6).contains(&n) { n } else { (cx.cc_rand() % 6).wrapping_abs() };
     let atr = cx.spells.data.draw.kinds[n as usize] & 0xfc;
     let mut e = DrawElm::explode(cx, atr);
     e.base.anim.pos = pos;

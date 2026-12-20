@@ -104,7 +104,7 @@ impl EntryObj {
         p[2] = 0;
         p[3] = ONE;
         self.pl_dist = ee::sqrtf_on(volume, ee::dot(p, p));
-        self.pl_dirc = pi_limit(ee::add(0x3fc9_0fdb, ee::atan2f(p[1], p[0])));
+        self.pl_dirc = pi_limit(ee::add(ee::HALF_PI, ee::atan2f(p[1], p[0])));
         self.disp_sw = ee::le(self.pl_dist, DISP_DIST);
         if ee::le(self.pl_dist, FREEZE_DIST) {
             self.freeze = false;

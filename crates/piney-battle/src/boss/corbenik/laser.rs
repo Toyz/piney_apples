@@ -5,22 +5,16 @@
 //! the eyes (`ccBossEffRefrectionLaser`, `Draw` 0x003773d0). The sparks
 //! and the reflections' bursts draw `ccRand`; the rest is their pictures.
 
+use crate::geom::{self, NEG_HALF_PI, ONE, PI, V4, get_dirc, rand_f, wrap_hi};
 use piney_data::field::ee;
 
 use super::third::Third;
 use super::{Gen, Pic};
 use crate::boss::kyvia::{dp, fabs, fp};
 use crate::boss::{Anm, BossBase, Cx, EffKind, Out, VF0};
-use crate::enemy::ai::rand_f;
-use crate::geom::get_dirc;
-use crate::geom::{self, V4};
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 /// The sparks a charge keeps.
 pub const SPARKS: usize = 128;
 /// A reflected laser's trail.
@@ -283,9 +277,7 @@ impl Tera {
                     let mut a: F = 0;
                     for _ in 0..3 {
                         a = ee::add(a, 0x4006_0a92);
-                        if !ee::le(a, PI) {
-                            a = ee::sub(a, TWO_PI);
-                        }
+                        a = wrap_hi(a);
                         let mut p = w2p(cx, t);
                         p[0] = ee::add(p[0], ee::mul(0x43fa_0000, piney_data::libm::sinf(a)));
                         p[1] = ee::add(p[1], ee::mul(0x43fa_0000, piney_data::libm::cosf(a)));

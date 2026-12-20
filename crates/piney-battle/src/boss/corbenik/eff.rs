@@ -146,8 +146,8 @@ impl Transform {
         let mut lays = [Lay::default(); 8];
         for l in &mut lays {
             l.rot = [0, 0, 0, 0x3f80_0000];
-            l.rot[1] = crate::enemy::ai::rand_f(cx.cc, 0x4049_0fdb);
-            l.rot[2] = crate::enemy::ai::rand_f(cx.cc, 0x4049_0fdb);
+            l.rot[1] = crate::geom::rand_f(cx.cc, crate::geom::PI);
+            l.rot[2] = crate::geom::rand_f(cx.cc, crate::geom::PI);
         }
         Transform { pos, count: 0, state: 0, lays }
     }

@@ -6,22 +6,15 @@
 //! (`ccBossEffRockTower`), Outbreak's gcmn. They run on a [`Host`]; each
 //! `Draw` leaves here what piney-effect's pictures of them are drawn from.
 
+use crate::geom::{self, NEG_HALF_PI, ONE, PI, V4, get_dirc, pi_limit, rand_f};
 use piney_data::field::ee;
 
 use super::Pic;
 use crate::boss::{Cx, Out, VF0};
-use crate::enemy::ai::rand_f;
-use crate::geom::get_dirc;
-use crate::geom::{self, V4};
 use crate::rand::Rng;
 
 type F = u32;
 
-const ONE: F = 0x3f80_0000;
-const PI: F = 0x4049_0fdb;
-const NEG_PI: F = 0xc049_0fdb;
-const TWO_PI: F = 0x40c9_0fdb;
-const NEG_HALF_PI: F = 0xbfc9_0fdb;
 /// 1/15.
 const FIFTEENTH: F = 0x3d88_8889;
 /// 100.0 and 10.0.
@@ -101,13 +94,7 @@ impl Meteor {
         let b = h.w2p(ep);
         let yaw = get_dirc(a, b);
         let d = h.dist(a, b);
-        let mut pitch = piney_data::libm::atan2f(ee::sub(a[2], b[2]), d);
-        if ee::lt(pitch, NEG_PI) {
-            pitch = ee::add(pitch, TWO_PI);
-        }
-        if !ee::le(pitch, PI) {
-            pitch = ee::sub(pitch, TWO_PI);
-        }
+        let pitch = pi_limit(piney_data::libm::atan2f(ee::sub(a[2], b[2]), d));
         let m = geom::rot_matrix_y(&geom::UNIT, pitch);
         let m = geom::rot_matrix_z(&m, yaw);
         let m = geom::rot_matrix_z(&m, NEG_HALF_PI);

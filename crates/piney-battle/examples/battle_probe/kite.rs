@@ -7,6 +7,7 @@
 //! the port ([`kite::Host`]) and answers every frame's state. The answer is
 //! everything the call can change, as the harness reads the game's memory.
 
+use piney_data::cc::MINUS_ONE;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::OnceLock;
@@ -148,7 +149,7 @@ impl Runtime for Script {
                 (format!("[\"PlayerAttack\",{},{},{}]", self.who(Some(me)), self.who(Some(target)), n), 0)
             }
             Call::HitCheckLm { from, to, mask } => {
-                let r = self.hit_lm.pop_front().unwrap_or(F_MINUS_ONE);
+                let r = self.hit_lm.pop_front().unwrap_or(MINUS_ONE);
                 (format!("[\"ccHitCheckLM\",{},{},{}]", floats(&from), floats(&to), mask), r as i32)
             }
             Call::FaceTalk { me, g_deg } => (format!("[\"FaceTalk\",{},{}]", self.who(Some(me)), g_deg as i16), 0),
@@ -207,7 +208,7 @@ impl World for Script {
 
     fn line(&mut self, from: V4, to: V4, mask: u32, kind: i32) -> u32 {
         self.rec(format!("[\"line\",{},{},{mask},{kind}]", floats(&from), floats(&to)));
-        self.line.pop_front().unwrap_or(F_MINUS_ONE)
+        self.line.pop_front().unwrap_or(MINUS_ONE)
     }
 
     fn collide(&mut self, _who: usize, _hit: &mut CharHit) -> i32 {

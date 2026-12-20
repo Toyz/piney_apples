@@ -12,6 +12,7 @@ use crate::host::{
 };
 use crate::ir::Op;
 use crate::state::{CHARACTERS, CLOSED, DONE, ScriptSave, bit32};
+use piney_data::cc::PI;
 use piney_data::save::by_id;
 use piney_data::save::offset as off;
 
@@ -1189,7 +1190,6 @@ fn place_of(v: i32) -> Place {
 /// `tools/eemu.py`).
 pub fn deg2rad(v: i16) -> f32 {
     use piney_data::field::ee::{div, from_int, mul};
-    const PI: u32 = 0x4049_0fdb;
     const HALF_TURN: u32 = 0x4700_0000;
     f32::from_bits(div(mul(PI, from_int(i32::from(v))), HALF_TURN))
 }

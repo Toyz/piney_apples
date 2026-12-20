@@ -12,13 +12,13 @@ pub mod field;
 pub mod sprite;
 pub mod town;
 
+use crate::ee::{self, F, wrap_hi};
 use piney_desktop::SaveState;
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names};
 use piney_desktop::draw::view::LayerView;
 
 use crate::area::kind;
-use crate::ee::{self, F};
 use sprite::Out;
 
 /// `mapLayer`'s priority (`ccLayer::Init(50, 0)`).
@@ -97,12 +97,8 @@ pub fn button(save: &mut SaveState, modes: &mut MapModes, flag: i32, area: i32, 
 /// maps pulse it with: `fptosi(64 cosf r) + 80`, at most 128.
 pub fn pulse(r: &mut F) -> i32 {
     const STEP: F = 0x3ea0_d97c;
-    const PI: F = 0x4049_0fdb;
-    const TWO_PI: F = 0x40c9_0fdb;
     *r = ee::add(*r, STEP);
-    if !ee::le(*r, PI) {
-        *r = ee::sub(*r, TWO_PI);
-    }
+    *r = wrap_hi(*r);
     (ee::to_int(ee::mul(ee::k(64.0), ee::cosf(*r))) + 80).min(128)
 }
 

@@ -427,7 +427,33 @@ pub struct Cx<'a> {
     pub draws: &'a mut Vec<DrawRec>,
 }
 
+/// `ccRand()` as a [`piney_data::rand::Rng`]: the host's `genrand`, as a
+/// signed int.
+pub struct CcRand<'a>(pub &'a mut dyn Host);
+
+impl piney_data::rand::Rng for CcRand<'_> {
+    fn rand(&mut self) -> i32 {
+        self.0.genrand() as i32
+    }
+}
+
 impl Cx<'_> {
+    /// `ccRandF(x)` ([`ee::rand_f`]) on the host's `ccRand`: between `-x`
+    /// and `x`.
+    pub fn rand_f(&mut self, x: F) -> F {
+        ee::rand_f(&mut self.cc(), x)
+    }
+
+    /// `ccRand()`: the host's `genrand` as a signed int.
+    pub fn cc_rand(&mut self) -> i32 {
+        self.host.genrand() as i32
+    }
+
+    /// The host's `ccRand` as a [`piney_data::rand::Rng`].
+    pub fn cc(&mut self) -> CcRand<'_> {
+        CcRand(&mut *self.host)
+    }
+
     /// An event, in the order the game makes the call: to the host at once
     /// ([`Host::raise`]) and onto the queue.
     pub fn raise(&mut self, e: Event) {
@@ -589,7 +615,7 @@ impl Effects {
         kyvia::start(&mut cx, &self.assets.boss, &mut self.boss.kyvia_kept, which, at, held);
     }
 
-    /// What Kyvia's fight does to a generator it keeps ([`kyvia::gen_op`]).
+    /// What Kyvia's fight does to a generator it keeps ([`boss::KeptGens::op`]).
     fn kyvia_gen_op(
         &mut self,
         host: &mut dyn Host,
@@ -605,7 +631,7 @@ impl Effects {
             events: &mut self.events,
             draws: &mut self.draws,
         };
-        kyvia::gen_op(&mut cx, &mut self.boss.kyvia_kept, held, op);
+        self.boss.kyvia_kept.op(&mut cx, held, op);
     }
 
     /// `ccMenu->noiz->SetNoizBs(bs)` from the boss's rules (Tarvos's spell).
@@ -653,7 +679,7 @@ impl Effects {
     /// The keys of the generators Corbenik's fight keeps that still run
     /// (`ccCheckParticleGenerator`), for its rules' next frame.
     pub fn corbenik_alive(&mut self) -> std::collections::HashSet<u32> {
-        self.boss.corbenik.alive(&self.particles)
+        self.boss.corbenik.gens.alive(&self.particles)
     }
 
     /// A picture of Macha's this frame ([`macha::calls`]): its lasers and
@@ -708,7 +734,7 @@ impl Effects {
         magus::start(&mut cx, &self.assets.boss, &mut self.boss.magus_kept, which, at, held);
     }
 
-    /// What a leaf does to a generator it keeps ([`magus::gen_op`]).
+    /// What a leaf does to a generator it keeps ([`boss::KeptGens::op`]).
     fn magus_gen_op(
         &mut self,
         host: &mut dyn Host,
@@ -724,7 +750,7 @@ impl Effects {
             events: &mut self.events,
             draws: &mut self.draws,
         };
-        magus::gen_op(&mut cx, &mut self.boss.magus_kept, held, op);
+        self.boss.magus_kept.op(&mut cx, held, op);
     }
 
     /// A shock's burst ([`magus::shock_burst`]).

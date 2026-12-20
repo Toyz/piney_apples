@@ -13,7 +13,8 @@ use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 
 use crate::ee::{
-    self, F, ONE, V4, add, atan2f, cross, div, dot, le, lt, mul, normalize, sqrtf_on, sub, vadd, vscale, vsub,
+    self, F, MINUS_ONE, ONE, V4, add, atan2f, cross, div, dot, le, lt, mul, normalize, sqrtf_on, sub, vadd, vscale,
+    vsub,
 };
 
 /// The Hit chunk kind.
@@ -31,8 +32,6 @@ pub const WALL_MASK: u32 = 0x4000_0001;
 /// The camera's line-of-sight mask (`cameraPosCalc`).
 pub const CAMERA_MASK: u32 = 0x4;
 
-/// `-1.0`, a query's "nothing hit".
-const MINUS_ONE: F = 0xbf80_0000;
 /// The edge tolerance, -0.001.
 const NEG_EPS: F = 0xba83_126f;
 /// Results kept: `hitResult[32]`; later ones overwrite the last slot.
