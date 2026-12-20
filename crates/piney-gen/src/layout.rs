@@ -2,12 +2,10 @@
 //! and how it is written as Rust: the pieces `plans/volumes.md` ("The
 //! generator") lists.
 
-use std::collections::HashMap;
 use std::rc::Rc;
 
 use piney_data::le::Le;
 
-use crate::context::Gen;
 use crate::text;
 use crate::volume::{Ctx, Volume};
 
@@ -460,186 +458,11 @@ impl Layout {
             Layout::MessageLines | Layout::ReplyLinks => panic!("read through a Custom"),
         })
     }
-
-    /// The value as a Rust expression: (raw, text), the text with repeated
-    /// parts named by `em`.
-    pub fn emit(&self, value: &Value, em: &mut Emitter, hint: &str) -> Result<(String, String), String> {
-        let cx = em.cx;
-        Ok(match self {
-            Layout::Num(n) => {
-                let v = value.int();
-                let t = if matches!(n, Num::U32 | Num::U64) && v > 9 {
-                    format!("0x{:0w$x}", v, w = n.size() as usize * 2)
-                } else {
-                    v.to_string()
-                };
-                (t.clone(), t)
-            }
-            Layout::Bits { .. } => {
-                let t = value.int().to_string();
-                (t.clone(), t)
-            }
-            Layout::Func(e) => match value {
-                Value::None => ("None".into(), "None".into()),
-                v => {
-                    let name = String::from_utf8_lossy(v.bytes()).into_owned();
-                    let variant = func_variant(&name);
-                    em.cx.funcs.borrow_mut().entry(e).or_default().insert(variant.clone(), name);
-                    let t = format!("Some(crate::tables::types::{e}::{variant})");
-                    (t.clone(), t)
-                }
-            },
-            Layout::Float => {
-                let t = float_literal(value.int() as u32);
-                (t.clone(), t)
-            }
-            Layout::Fixed { inner, empty, .. } => {
-                let mut parts = Vec::new();
-                for v in value.list() {
-                    parts.push(inner.emit(v, em, &format!("{hint}_item"))?);
-                }
-                let open = if empty.is_some() { "&[" } else { "[" };
-                em.node(&self.rust(), join(open, &parts, 0), join(open, &parts, 1), hint, false)?
-            }
-            Layout::CStr => {
-                let t = text::literal(cx, value.bytes())?;
-                em.node(&self.rust(), t.clone(), t, hint, false)?
-            }
-            Layout::FixedText(_) => {
-                let t = text::literal(cx, value.bytes())?;
-                (t.clone(), t)
-            }
-            Layout::TextRows { .. } => {
-                let mut parts = Vec::new();
-                for v in value.list() {
-                    parts.push(text::literal(cx, v.bytes())?);
-                }
-                let t = format!("&[{}]", parts.join(", "));
-                (t.clone(), t)
-            }
-            Layout::Bytes { .. } => {
-                let t = text::bytes_literal(value.bytes());
-                em.node(&self.rust(), t.clone(), t, hint, false)?
-            }
-            Layout::CountedI16s(_) => {
-                let t =
-                    format!("&[{}]", value.list().iter().map(|v| v.int().to_string()).collect::<Vec<_>>().join(", "));
-                em.node(&self.rust(), t.clone(), t, hint, false)?
-            }
-            Layout::Omit => panic!("an omitted member is not written"),
-            Layout::LinesCounted(_) => Layout::Lines(value.list().len()).emit(value, em, hint)?,
-            Layout::CountedPtr { inner, .. } => match value {
-                Value::None => ("None".into(), "None".into()),
-                v => {
-                    let a = Layout::Array {
-                        inner: inner.clone(),
-                        n: Count::N(v.list().len()),
-                        until: None,
-                        through: false,
-                        limit: 4096,
-                        stride: None,
-                    };
-                    let (r, t) = a.emit(v, em, hint)?;
-                    (format!("Some({r})"), format!("Some({t})"))
-                }
-            },
-            Layout::Slots(_) => {
-                let mut parts = Vec::new();
-                for v in value.list() {
-                    let l = text::literal(cx, v.bytes())?;
-                    parts.push(em.node("&'static str", l.clone(), l, &format!("{hint}_slot"), false)?);
-                }
-                em.node(&self.rust(), join("&[", &parts, 0), join("&[", &parts, 1), hint, false)?
-            }
-            Layout::Addr => {
-                let t = format!("0x{:08x}", value.int());
-                (t.clone(), t)
-            }
-            Layout::Lines(_) => lines_emit(cx, value, em, hint)?,
-            Layout::Ptr(inner) => inner.emit(value, em, hint)?,
-            Layout::Opt(inner) => match value {
-                Value::None => ("None".into(), "None".into()),
-                v => {
-                    let (r, t) = inner.emit(v, em, hint)?;
-                    (format!("Some({r})"), format!("Some({t})"))
-                }
-            },
-            Layout::Array { inner, .. } => {
-                let mut parts = Vec::new();
-                let ty = inner.rust();
-                for (i, v) in value.list().iter().enumerate() {
-                    let h = format!("{hint}_{i}");
-                    let (r, t) = inner.emit(v, em, &h)?;
-                    parts.push(em.node(&ty, r, t, &h, true)?);
-                }
-                em.node(&self.rust(), join("&[", &parts, 0), join("&[", &parts, 1), hint, false)?
-            }
-            Layout::Struct(s) => {
-                let kept: Vec<&(String, u32, Layout)> =
-                    s.fields.iter().filter(|f| !matches!(f.2, Layout::Omit)).collect();
-                let mut raw = Vec::new();
-                let mut txt = Vec::new();
-                for ((n, _, l), v) in kept.iter().map(|f| (&f.0, &f.1, &f.2)).zip(value.list()) {
-                    let (r, t) = l.emit(v, em, &format!("{hint}_{n}"))?;
-                    raw.push(format!("{n}: {r}"));
-                    txt.push(format!("{n}: {t}"));
-                }
-                let r = format!("{} {{ {} }}", s.name, raw.join(", "));
-                let t = format!("{} {{ {} }}", s.name, txt.join(", "));
-                em.node(&s.name, r, t, hint, false)?
-            }
-            Layout::Keyed { .. } => panic!("a Keyed entry is written as a method"),
-            Layout::Custom { layout, .. } => layout.emit(value, em, hint)?,
-            Layout::MessageLines => {
-                let mut some = Vec::new();
-                for (i, v) in value.list().iter().enumerate() {
-                    match v {
-                        Value::None => some.push(("None".to_string(), "None".to_string())),
-                        v => {
-                            let h = format!("{hint}_{i}");
-                            let (r, t) = lines_emit(cx, v, em, &h)?;
-                            let (r, t) = em.node("&'static [&'static str]", r, t, &h, true)?;
-                            some.push((format!("Some({r})"), format!("Some({t})")));
-                        }
-                    }
-                }
-                em.node(&self.rust(), join("&[", &some, 0), join("&[", &some, 1), hint, false)?
-            }
-            Layout::ReplyLinks => {
-                let o = |k: i128| if k < 0 { "None".to_string() } else { format!("Some({k})") };
-                let rows: Vec<String> = value
-                    .list()
-                    .iter()
-                    .map(|r| format!("[{}, {}]", o(r.list()[0].int()), o(r.list()[1].int())))
-                    .collect();
-                let t = format!("&[{}]", rows.join(", "));
-                (t.clone(), t)
-            }
-        })
-    }
-}
-
-fn join(open: &str, parts: &[(String, String)], k: usize) -> String {
-    let close = if open.ends_with('[') { "]" } else { "" };
-    let items: Vec<&str> = parts.iter().map(|p| if k == 0 { p.0.as_str() } else { p.1.as_str() }).collect();
-    format!("{open}{}{close}", items.join(", "))
-}
-
-fn lines_emit(cx: &Gen, value: &Value, em: &mut Emitter, hint: &str) -> Result<(String, String), String> {
-    let mut parts = Vec::new();
-    for v in value.list() {
-        let l = text::literal(cx, v.bytes())?;
-        parts.push(em.node("&'static str", l.clone(), l, &format!("{hint}_line"), false)?);
-    }
-    em.node("&'static [&'static str]", join("&[", &parts, 0), join("&[", &parts, 1), hint, false)
 }
 
 /// {enum: {variant: symbol}}.
 pub(crate) type Funcs = std::collections::BTreeMap<&'static str, std::collections::BTreeMap<String, String>>;
 
-/// A function's variant: its name without the arguments' mangling and the
-/// `ccEntry` of the entry constructors, capitalised
-/// (`ccEntryGimBox__FP13ccEntryParam` is `GimBox`).
 /// Functions Infection lacks that a later volume's tables point at, which
 /// no carried symbol names: our name for each, and where it is on
 /// Mutation, Outbreak and Quarantine.
@@ -659,102 +482,12 @@ fn later_func(v: Volume, va: u32) -> Option<&'static str> {
     LATER_FUNCS.iter().find(|f| f.1[k] == va).map(|f| f.0)
 }
 
+/// A function's variant: its name without the arguments' mangling and the
+/// `ccEntry` of the entry constructors, capitalised
+/// (`ccEntryGimBox__FP13ccEntryParam` is `GimBox`).
 pub fn func_variant(symbol: &str) -> String {
     let base = symbol.split("__").next().unwrap_or(symbol);
     let base = base.strip_prefix("ccEntry").unwrap_or(base);
     let mut c = base.chars();
     c.next().map_or_else(|| "Unnamed".to_string(), |f| f.to_uppercase().collect::<String>() + c.as_str())
-}
-
-/// Python's `%.{p}e`: a mantissa and a signed exponent of two or more digits.
-fn exp_format(x: f64, p: usize) -> String {
-    let s = format!("{x:.p$e}");
-    let (m, e) = s.split_once('e').unwrap();
-    let e: i32 = e.parse().unwrap();
-    format!("{m}e{}{:02}", if e < 0 { '-' } else { '+' }, e.abs())
-}
-
-/// A float as the shortest decimal that reads back to the same bits
-/// (plain decimals first, an exponent only where a plain one is long);
-/// NaN and the infinities by their bits.
-pub fn float_literal(bits: u32) -> String {
-    let x = f64::from(f32::from_bits(bits));
-    if x.is_nan() || x.is_infinite() {
-        return format!("f32::from_bits(0x{bits:08x})");
-    }
-    let back = |r: &str| r.parse::<f64>().map(|v| (v as f32).to_bits() == bits).unwrap_or(false);
-    if let Some(plain) = (0..10).map(|p| format!("{x:.p$}")).find(|r| back(r))
-        && plain.len() <= 14
-    {
-        return if plain.contains('.') { plain } else { plain + ".0" };
-    }
-    (0..10).map(|p| exp_format(x, p)).find(|r| back(r)).unwrap_or_else(|| format!("f32::from_bits(0x{bits:08x})"))
-}
-
-/// Two passes over every volume's values: the first counts each part,
-/// the second writes every part seen more than once as one const and
-/// refers to it.
-pub struct Emitter<'g> {
-    /// The run, which keeps every function a `Func` names.
-    pub cx: &'g Gen,
-    pub counting: bool,
-    counts: HashMap<(String, String), usize>,
-    names: HashMap<(String, String), String>,
-    taken: std::collections::HashSet<String>,
-    pub consts: Vec<String>,
-}
-
-impl<'g> Emitter<'g> {
-    pub fn new(cx: &'g Gen) -> Self {
-        Emitter {
-            cx,
-            counting: false,
-            counts: HashMap::new(),
-            names: HashMap::new(),
-            taken: std::collections::HashSet::new(),
-            consts: Vec::new(),
-        }
-    }
-
-    /// Only a whole row of an entry's array, or a whole entry (`hoist`), is
-    /// written once and named when two or more volumes hold it.
-    pub fn node(
-        &mut self,
-        ty: &str,
-        raw: String,
-        text: String,
-        hint: &str,
-        hoist: bool,
-    ) -> Result<(String, String), String> {
-        if !hoist {
-            return Ok((raw, text));
-        }
-        let key = (ty.to_string(), raw.clone());
-        if self.counting {
-            *self.counts.entry(key).or_insert(0) += 1;
-            return Ok((raw, text));
-        }
-        if self.counts.get(&key).copied().unwrap_or(0) < 2 || raw.len() < 24 {
-            return Ok((raw, text));
-        }
-        if let Some(n) = self.names.get(&key) {
-            return Ok((raw, n.clone()));
-        }
-        let base: String = hint
-            .to_uppercase()
-            .chars()
-            .map(|c| if c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_' { c } else { '_' })
-            .collect();
-        let base = if base.is_empty() { "V".to_string() } else { base };
-        let (mut name, mut n) = (base.clone(), 0);
-        while self.taken.contains(&name) {
-            n += 1;
-            name = format!("{base}_{n}");
-        }
-        self.taken.insert(name.clone());
-        self.names.insert(key, name.clone());
-        // A const's references are 'static already.
-        self.consts.push(format!("const {name}: {} = {text};", ty.replace("&'static ", "&")));
-        Ok((raw, name))
-    }
 }

@@ -86,13 +86,11 @@ fn run(cx: &Gen) -> Result<ExitCode, String> {
                     continue;
                 }
                 put(formatted(render::render(cx, g))?, &format!("{}.rs", g.name))?;
-                // A built group's values: the tools' and checks' copy.
-                if piney_gen::data::in_build(g) {
-                    for v in Volume::ALL {
-                        let bytes = piney_gen::data::group_bytes(cx, g, v)?;
-                        let file = volume::work_tables(v).join(format!("{}.bin", g.name));
-                        data_current &= write_bytes_or_check(&bytes, &file, check)?;
-                    }
+                // The group's values: the tools' and checks' copy.
+                for v in Volume::ALL {
+                    let bytes = piney_gen::data::group_bytes(cx, g, v)?;
+                    let file = volume::work_tables(v).join(format!("{}.bin", g.name));
+                    data_current &= write_bytes_or_check(&bytes, &file, check)?;
                 }
             }
             // The placement groups' values (piney-data's own types).

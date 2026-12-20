@@ -5,7 +5,6 @@
 //! past the fifty walking PCs (main). Each function's tables are its
 //! `lui`/`addiu` pairs, as `crate::race` reads them.
 
-
 use crate::race::{body, code, named, pair, start_of, tables};
 use crate::volume::Ctx;
 

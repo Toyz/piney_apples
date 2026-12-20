@@ -1,9 +1,8 @@
-//! A group's values as data for the build (`plans/build-data.md`): what
-//! `Layout::emit` writes as a Rust literal, written instead in the form
-//! `piney_data::store::Load` reads back into the same types. The groups
-//! in [`IN_BUILD`] are generated as types and accessors only; their values
-//! live in the build (`PINEY/TABLES/<group>.bin`) and, for the tools and
-//! the checks, in `work/data/<volume>/TABLES/`.
+//! A group's values as data for the build (`plans/build-data.md`), in the
+//! form `piney_data::store::Load` reads back into the generated types. The
+//! repository holds the types only; the values live in the build
+//! (`PINEY/TABLES/<group>.bin`) and, for the tools and the checks, in
+//! `work/data/<volume>/TABLES/`.
 
 use crate::context::Gen;
 use crate::layout::{Layout, Value, func_variant};
@@ -11,44 +10,12 @@ use crate::manifest::Group;
 use crate::text;
 use crate::volume::Volume;
 
-/// The groups whose values are data in the build, not Rust in the repository.
-pub const IN_BUILD: &[&str] = &[
-    "battle",
-    "book",
-    "combat",
-    "desktop",
-    "dtmenu",
-    "effect",
-    "fieldui",
-    "fonts",
-    "game",
-    "kanji",
-    "loaddisp",
-    "mail",
-    "nameentry",
-    "newgame",
-    "party_chat",
-    "race",
-    "staffroll",
-    "stream",
-    "talk",
-    "title",
-    "toppage",
-    "voice",
-    "world",
-];
-
-/// Whether a group's values are in the build.
-pub fn in_build(g: &Group) -> bool {
-    IN_BUILD.contains(&g.name)
-}
-
 fn count(out: &mut Vec<u8>, n: usize) {
     out.extend_from_slice(&(n as u32).to_le_bytes());
 }
 
 fn string(cx: &Gen, out: &mut Vec<u8>, raw: &[u8]) -> Result<(), String> {
-    // As `emit` would: checked to round-trip, its characters counted.
+    // Checked to round-trip, its characters counted (`sjis.rs`).
     text::literal(cx, raw)?;
     let s = text::decode(raw)?;
     count(out, s.len());

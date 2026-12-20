@@ -28,8 +28,8 @@ use piney_data::volume::Volume;
 pub use piney_gen::context::Gen;
 
 /// Every port file of a disc, by its path under `PINEY/`: the data
-/// version, the event scripts and messages, and the generator's groups
-/// whose values are in the build (`piney_gen::data::IN_BUILD`).
+/// version, the event scripts and messages, and every generator group's
+/// values (`piney_gen::data`).
 pub fn port_files(cx: &Gen, disc: &mut Iso) -> Result<Vec<(String, Vec<u8>)>, String> {
     let v = disc.volume().map_err(|e| e.to_string())?;
     let off = piney_event::official::load_iso(disc).map_err(|e| format!("{v}'s scripts: {e}"))?;
@@ -42,7 +42,7 @@ pub fn port_files(cx: &Gen, disc: &mut Iso) -> Result<Vec<(String, Vec<u8>)>, St
     ];
     // The generator reads the volume's files from the disc named for it
     // ([`Gen::use_disc`]).
-    for g in cx.groups()?.iter().filter(|g| piney_gen::data::in_build(g)) {
+    for g in cx.groups()?.iter() {
         let bytes = piney_gen::data::group_bytes(cx, g, v)?;
         files.push((format!("{}/{}.bin", piney_data::store::TABLES_DIR, g.name), bytes));
     }

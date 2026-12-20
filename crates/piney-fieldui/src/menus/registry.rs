@@ -318,7 +318,7 @@ fn registered_info(m: &mut MenuCtrl, x: &Ctx, lines: &[&str], n: i32) {
 
 /// The category of the page `l` shows.
 fn page_cat(x: &Ctx, index: i16, page: i16) -> i32 {
-    let cats = registry::of(x.texts.volume).cats();
+    let cats = registry::of(x.texts.volume).cats;
     usize::try_from(index)
         .ok()
         .and_then(|g| cats.get(g))
@@ -430,7 +430,7 @@ pub fn item_list_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         11 => {
             if waited(m) {
-                let rec = registry::of(x.texts.volume).done_va();
+                let rec = registry::of(x.texts.volume).done_va;
                 let name = talk::target_base(m, x).map(|b| b.name).unwrap_or_default();
                 talk::open_record(m, x, rec, &name, -1, -1);
                 m.proccess += 1;
@@ -563,7 +563,7 @@ pub fn item_list_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         50 => {
             m.exception_disp = 1;
             m.menu_status = 1;
-            let pages = registry::of(x.texts.volume).pages();
+            let pages = registry::of(x.texts.volume).pages;
             let l = &m.lists[i];
             let n = usize::try_from(l.index).ok().and_then(|g| pages.get(g)).map_or(0, |p| p.n);
             let cat = page_cat(x, l.index, 0);

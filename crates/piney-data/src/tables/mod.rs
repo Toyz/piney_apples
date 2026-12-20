@@ -49,30 +49,32 @@ pub mod id {
     pub const MAIL: usize = 6;
     pub const KANJI: usize = 7;
     pub const STAFFROLL: usize = 8;
-    pub const NAMEENTRY: usize = 9;
-    pub const TOPPAGE: usize = 10;
-    pub const GAME: usize = 11;
-    pub const FIELDUI: usize = 12;
-    pub const BATTLE: usize = 13;
-    pub const COMBAT: usize = 14;
-    pub const STREAM: usize = 15;
-    pub const EFFECT: usize = 16;
-    pub const WORLD: usize = 17;
-    pub const PARTY_CHAT: usize = 18;
-    pub const TALK: usize = 19;
-    pub const VOICE: usize = 20;
-    pub const BOOK: usize = 21;
-    pub const RACE: usize = 22;
-    pub const AREA: usize = 23;
-    pub const DUNGEON: usize = 24;
-    pub const FIELD: usize = 25;
-    pub const SETBL: usize = 26;
-    pub const SOUND: usize = 27;
-    pub const STATICS: usize = 28;
+    pub const STFROLL: usize = 9;
+    pub const NAMEENTRY: usize = 10;
+    pub const TOPPAGE: usize = 11;
+    pub const GAME: usize = 12;
+    pub const FIELDUI: usize = 13;
+    pub const BATTLE: usize = 14;
+    pub const COMBAT: usize = 15;
+    pub const STREAM: usize = 16;
+    pub const EFFECT: usize = 17;
+    pub const WORLD: usize = 18;
+    pub const PARTY_CHAT: usize = 19;
+    pub const TALK: usize = 20;
+    pub const VOICE: usize = 21;
+    pub const BOOK: usize = 22;
+    pub const RACE: usize = 23;
+    pub const REGISTRY: usize = 24;
+    pub const AREA: usize = 25;
+    pub const DUNGEON: usize = 26;
+    pub const FIELD: usize = 27;
+    pub const SETBL: usize = 28;
+    pub const SOUND: usize = 29;
+    pub const STATICS: usize = 30;
 }
 
 /// How many groups the store keeps.
-pub const GROUPS: usize = 29;
+pub const GROUPS: usize = 31;
 
 /// Each group's file, `<name>.bin`, by its place.
 pub const NAMES: [&str; GROUPS] = [
@@ -85,6 +87,7 @@ pub const NAMES: [&str; GROUPS] = [
     "mail",
     "kanji",
     "staffroll",
+    "stfroll",
     "nameentry",
     "toppage",
     "game",
@@ -99,6 +102,7 @@ pub const NAMES: [&str; GROUPS] = [
     "voice",
     "book",
     "race",
+    "registry",
     "area",
     "dungeon",
     "field",
