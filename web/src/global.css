@@ -1,0 +1,10 @@
+/* The typeface and document frame; palette tokens live in tokens.ts. */
+@font-face { font-family: "Fira Sans"; src: url("/fonts/fira-sans-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Fira Sans"; src: url("/fonts/fira-sans-semibold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Fira Sans Condensed"; src: url("/fonts/fira-sans-condensed-black.woff2") format("woff2"); font-weight: 900; font-display: swap; }
+
+html { background: #040b16; color: #eaf2fa; font: 400 16px/1.5 "Fira Sans", system-ui, sans-serif; color-scheme: dark; }
+body { margin: 0; overflow: hidden; }
+::selection { background: #246fd6; color: #fff; }
+noscript p { max-width: 42rem; margin: 4rem auto; padding: 0 1.5rem; }
+noscript a { color: #7fd4ff; }
