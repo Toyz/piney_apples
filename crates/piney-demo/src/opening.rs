@@ -9,6 +9,7 @@
 
 use piney_data::cc::{NEG_PI, PI, TWO_PI};
 use piney_data::keyed::Keyed;
+use piney_input::repeat::CurRepeat;
 
 use glam::Vec3;
 use piney_data::vu0;
@@ -69,12 +70,6 @@ pub mod item {
 
 /// `Init`: `m_Alpha`, the transparency step (0x3d4ccccd).
 pub const ALPHA_STEP: u32 = 0x3d4c_cccd;
-/// `Init`: `m_RepeatCount`, frames a held direction waits before it
-/// repeats; `MoveCurNut` sets it to 9 after the first repeat and restarts
-/// the count at 2.
-pub const REPEAT_FIRST: i16 = 30;
-pub const REPEAT_NEXT: i16 = 9;
-pub const REPEAT_RESTART: i16 = 2;
 /// `Init`: `m_Max_CurNO` (three items; Parody is past the end).
 pub const MAX_CUR_NO: i32 = 3;
 /// `SetNeutral`: the frame the selected item's animation starts at
@@ -156,9 +151,7 @@ pub struct Opening {
     /// +0x008 `m_NowVol`.
     pub now_vol: i16,
     /// +0x00a .. +0x00e: `MoveCurNut`'s repeat.
-    pub push_flg: i16,
-    pub push_cnt: i16,
-    pub repeat_count: i16,
+    pub rep: CurRepeat<i16>,
     /// +0x010 `m_NewGameSW`: 0 New Game, 4 Parody; nothing reads it.
     pub new_game_sw: i32,
     /// +0x014 `m_DemoCount`: idle frames on the menu.
@@ -321,9 +314,7 @@ impl Opening {
         let mut o = Opening {
             mask: 0,
             now_vol: 1,
-            push_flg: 0,
-            push_cnt: 0,
-            repeat_count: REPEAT_FIRST,
+            rep: CurRepeat::default(),
             new_game_sw: 0,
             demo_count: 0,
             flash_count: 0,
@@ -636,40 +627,15 @@ impl Opening {
         }
     }
 
-    /// One direction of `MoveCurNut`: push moves at once; release resets
-    /// the wait; held (`ccPad.repeat`), `m_Pushcnt` counts to
-    /// `m_RepeatCount`, then moves and repeats every 7.
-    fn cur_repeat(&mut self, pad: &Pad, bit: Buttons) -> bool {
-        if pad.push.intersects(bit) {
-            self.push_flg = 1;
-            true
-        } else if pad.unpush.intersects(bit) {
-            self.repeat_count = REPEAT_FIRST;
-            self.push_flg = 0;
-            false
-        } else if pad.repeat.intersects(bit) {
-            self.push_cnt += 1;
-            if self.push_cnt == self.repeat_count {
-                self.repeat_count = REPEAT_NEXT;
-                self.push_cnt = REPEAT_RESTART;
-                true
-            } else {
-                false
-            }
-        } else {
-            false
-        }
-    }
-
     /// `MoveCurNut` (0x004070c0): up and down, clamped to the items.
     pub fn move_cur_nut(&mut self, pad: &Pad, req: &mut Vec<Request>) {
         let mut moved = false;
-        if self.cur_repeat(pad, Buttons::UP) {
+        if self.rep.step(pad, Buttons::UP.bits()) {
             self.nut_cur_no -= 1;
             moved = true;
             self.demo_count = 0;
         }
-        if self.cur_repeat(pad, Buttons::DOWN) {
+        if self.rep.step(pad, Buttons::DOWN.bits()) {
             self.nut_cur_no += 1;
             moved = true;
             self.demo_count = 0;

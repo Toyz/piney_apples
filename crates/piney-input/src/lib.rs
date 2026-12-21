@@ -12,6 +12,7 @@
 use std::ops::{BitAnd, BitOr, BitOrAssign, Not};
 
 pub mod actuator;
+pub mod repeat;
 
 /// Button bits as `ccPad.direct` holds them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]

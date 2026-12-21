@@ -7,6 +7,8 @@
 //! (`plName`, `plRealName`), all on layer 131. Texts, the grid and the
 //! forbidden names are read from the program image (docs/engine/desktop.md).
 
+use crate::keys::Keys;
+use piney_input::repeat::CurRepeat;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
@@ -60,9 +62,6 @@ pub const DEFAULT_GAME_LEN: i16 = 4;
 pub const GRID_MAX: (i32, i32) = (14, 5);
 /// `m_SubTrans`: the fades' step.
 pub const TRANS_STEP: i32 = 10;
-/// `CurRepeat`: frames of a held key before it repeats, then between.
-pub const REPEAT_FIRST: i16 = 30;
-pub const REPEAT_NEXT: i16 = 9;
 /// `NameSelSet`: the `_` blinks every this many frames plus one.
 pub const BLINK: i32 = 30;
 /// `ccSpcParam` +0x24, +0x26: the face panel's HP and SP bars read them.
@@ -230,17 +229,6 @@ impl Texts {
     }
 }
 
-/// The pad as the entry reads it: `ccSys.pad[0]`'s push, unpush and repeat
-/// bits, and the save's decide and cancel buttons.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
-struct Keys {
-    push: u32,
-    unpush: u32,
-    repeat: u32,
-    ok: u32,
-    cancel: u32,
-}
-
 /// The alphas `AllTlans` writes into the entry's sprites (`color[0].a`),
 /// 128 as `ccSprite`'s constructor leaves them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -325,9 +313,8 @@ pub struct Logic {
     pub win_trans: i32,
     /// +0x21a `m_NameFlg`: the dialog's answer, 1 YES, -1 NO.
     pub name_flg: i16,
-    pub push_flg: i16,
-    pub push_cnt: i16,
-    pub repeat_count: i16,
+    /// `m_PushFlg`, `m_Pushcnt`, `m_RepeatCount`.
+    pub rep: CurRepeat<i16>,
     /// +0x148 `m_SW`: 1 decide, -1 cancel this frame.
     pub sw: i16,
     /// +0x004 `m_NO`: the grid row under the cursor.
@@ -391,9 +378,7 @@ impl Logic {
             sub_trans: TRANS_STEP,
             win_trans: 128,
             name_flg: 0,
-            push_flg: 0,
-            push_cnt: 0,
-            repeat_count: REPEAT_FIRST,
+            rep: CurRepeat::default(),
             sw: 0,
             no: 0,
             cbuf: Vec::new(),
@@ -631,29 +616,6 @@ impl Logic {
         }
     }
 
-    /// `CurRepeat(key)` (0x0041a4e0): a push, or a held key once its count
-    /// (shared by every key) reaches 30, then every 9 frames.
-    fn rep(&mut self, k: &Keys, key: u32) -> bool {
-        if k.push & key != 0 {
-            self.push_flg = 1;
-            return true;
-        }
-        if k.unpush & key != 0 {
-            self.repeat_count = REPEAT_FIRST;
-            self.push_flg = 0;
-            return false;
-        }
-        if k.repeat & key != 0 {
-            self.push_cnt = self.push_cnt.wrapping_add(1);
-            if self.push_cnt == self.repeat_count {
-                self.repeat_count = REPEAT_NEXT;
-                self.push_cnt = 2;
-                return true;
-            }
-        }
-        false
-    }
-
     /// `MoveCur` (0x004145d0).
     fn move_cur(&mut self, k: &Keys, req: &mut Vec<Request>) {
         self.sw = 0;
@@ -665,10 +627,10 @@ impl Logic {
             1..=3 => self.menu_move(k, req),
             // DiaMoveCur (0x00415040).
             4 => {
-                if self.rep(k, Buttons::UP.bits()) {
+                if self.rep.step(k, Buttons::UP.bits()) {
                     self.dialog = 1;
                     req.push(Request::Se(SE_DIALOG_MOVE));
-                } else if self.rep(k, Buttons::DOWN.bits()) {
+                } else if self.rep.step(k, Buttons::DOWN.bits()) {
                     self.dialog = 0;
                     req.push(Request::Se(SE_DIALOG_MOVE));
                 } else if k.push & k.ok != 0 {
@@ -706,28 +668,28 @@ impl Logic {
     /// `NormalMoveCur` (0x004146b0): the grid.
     fn normal_move(&mut self, k: &Keys, req: &mut Vec<Request>) {
         let mut moved = true;
-        if self.rep(k, Buttons::UP.bits()) {
+        if self.rep.step(k, Buttons::UP.bits()) {
             self.y -= 1;
             req.push(Request::Se(SE_MOVE));
-        } else if self.rep(k, Buttons::DOWN.bits()) {
+        } else if self.rep.step(k, Buttons::DOWN.bits()) {
             self.y += 1;
             req.push(Request::Se(SE_MOVE));
-        } else if self.rep(k, Buttons::LEFT.bits()) {
+        } else if self.rep.step(k, Buttons::LEFT.bits()) {
             self.x -= 1;
             req.push(Request::Se(SE_MOVE));
-        } else if self.rep(k, Buttons::RIGHT.bits()) {
+        } else if self.rep.step(k, Buttons::RIGHT.bits()) {
             self.x += 1;
             req.push(Request::Se(SE_MOVE));
-        } else if self.rep(k, k.ok) {
+        } else if self.rep.step(k, k.ok) {
             self.sw = 1;
             req.push(Request::Se(SE_OK));
-        } else if self.rep(k, k.cancel) {
+        } else if self.rep.step(k, k.cancel) {
             self.sw = -1;
             req.push(Request::Se(SE_BACK));
         } else {
             moved = false;
         }
-        if !moved && self.rep(k, Buttons::START.bits()) {
+        if !moved && self.rep.step(k, Buttons::START.bits()) {
             self.y = self.max.1;
             self.cur_act = 3;
             req.push(Request::Se(SE_MOVE));
@@ -762,40 +724,40 @@ impl Logic {
 
     /// `MenuMoveCUr` (0x00414a70): the menu row.
     fn menu_move(&mut self, k: &Keys, req: &mut Vec<Request>) {
-        if self.rep(k, Buttons::UP.bits()) {
+        if self.rep.step(k, Buttons::UP.bits()) {
             self.back_x();
             self.cur_act = 0;
             self.y = self.max.1;
             self.err = 0;
             req.push(Request::Se(SE_MOVE));
-        } else if self.rep(k, Buttons::DOWN.bits()) {
+        } else if self.rep.step(k, Buttons::DOWN.bits()) {
             self.back_x();
             self.cur_act = 0;
             self.y = self.min.1;
             self.err = 0;
             req.push(Request::Se(SE_MOVE));
-        } else if self.rep(k, Buttons::LEFT.bits()) {
+        } else if self.rep.step(k, Buttons::LEFT.bits()) {
             self.cur_act -= 1;
             self.err = 0;
             if self.cur_act <= 0 {
                 self.cur_act = 3;
             }
             req.push(Request::Se(SE_MOVE));
-        } else if self.rep(k, Buttons::RIGHT.bits()) {
+        } else if self.rep.step(k, Buttons::RIGHT.bits()) {
             self.cur_act += 1;
             self.err = 0;
             if self.cur_act >= 4 {
                 self.cur_act = 1;
             }
             req.push(Request::Se(SE_MOVE));
-        } else if self.rep(k, Buttons::START.bits()) {
+        } else if self.rep.step(k, Buttons::START.bits()) {
             self.err = 0;
             self.cur_act = 3;
             req.push(Request::Se(SE_MOVE));
-        } else if self.rep(k, k.ok) {
+        } else if self.rep.step(k, k.ok) {
             self.sw = 1;
             req.push(Request::Se(SE_OK));
-        } else if self.rep(k, k.cancel) {
+        } else if self.rep.step(k, k.cancel) {
             self.sw = -1;
             req.push(Request::Se(SE_BACK));
         }
@@ -1134,7 +1096,7 @@ struct PageCursor {
 /// A trace event, built only when the `trace` feature records it.
 fn event(f: impl FnOnce() -> String) {
     #[cfg(feature = "trace")]
-    trace::push(f());
+    trace::push(f);
     #[cfg(not(feature = "trace"))]
     let _ = f;
 }
@@ -1359,13 +1321,7 @@ impl NameEntry {
             self.done = true;
             return ctx.finish();
         }
-        let keys = Keys {
-            push: pad.push.bits(),
-            unpush: pad.unpush.bits(),
-            repeat: pad.repeat.bits(),
-            ok: state.ok(),
-            cancel: state.cancel(),
-        };
+        let keys = Keys::of(pad, state);
         let finished = self.logic.main(&keys, &self.texts, &mut self.requests);
         if std::mem::take(&mut self.logic.cursor_reset) {
             self.cursor.init();
@@ -1933,26 +1889,22 @@ impl NameEntry {
 /// arrays, for `tools/test_desktop_name_rs.py`.
 #[cfg(feature = "trace")]
 pub mod trace {
-    use std::cell::RefCell;
+    use crate::trace::Recorder;
 
     thread_local! {
-        static LOG: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
+        static LOG: Recorder<String> = const { Recorder::new() };
     }
 
     pub fn start() {
-        LOG.with(|l| *l.borrow_mut() = Some(Vec::new()));
+        LOG.with(Recorder::start);
     }
 
     pub fn stop() -> Vec<String> {
-        LOG.with(|l| l.borrow_mut().take().unwrap_or_default())
+        LOG.with(Recorder::stop)
     }
 
-    pub(super) fn push(e: String) {
-        LOG.with(|l| {
-            if let Some(v) = l.borrow_mut().as_mut() {
-                v.push(e);
-            }
-        });
+    pub(super) fn push(e: impl FnOnce() -> String) {
+        LOG.with(|l| l.record(e));
     }
 }
 
@@ -1975,13 +1927,5 @@ mod tests {
         assert_eq!(check_name(b"bal Mung\0", 1, &f), 0);
         assert_eq!(check_name(b"Mia\0", 2, &f), 1);
         assert_eq!(check_name(b"Kite\0", 2, &f), 0);
-    }
-
-    #[test]
-    fn repeat_waits_then_steps() {
-        let mut l = Logic::new(Volume::Inf, b"Kite");
-        let held = Keys { push: 0, unpush: 0, repeat: 0x1000, ok: 0x40, cancel: 0x20 };
-        let fired: Vec<usize> = (1..60).filter(|_| l.rep(&held, 0x1000)).collect();
-        assert_eq!(fired, vec![30, 37, 44, 51, 58]);
     }
 }

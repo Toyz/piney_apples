@@ -15,7 +15,8 @@ use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_desktop::app::acces::Accessory;
 use piney_desktop::app::audio::Audio;
-use piney_desktop::app::mail::{MailCtx, Mailer, Views, cursor_alpha};
+use piney_desktop::app::cursor_alpha;
+use piney_desktop::app::mail::{MailCtx, Mailer, Views};
 use piney_desktop::app::news::News;
 use piney_desktop::assets::Assets;
 use piney_desktop::desktop::DesktopControl;
@@ -1285,8 +1286,8 @@ mod name_probe {
                 g.no,
                 g.disp_cur.0,
                 g.disp_cur.1,
-                i32::from(g.push_cnt),
-                i32::from(g.repeat_count),
+                i32::from(g.rep.push_cnt),
+                i32::from(g.rep.repeat_count),
                 g.time_count,
                 g.switch,
                 i32::from(g.name_flg),

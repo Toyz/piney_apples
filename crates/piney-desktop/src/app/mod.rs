@@ -12,7 +12,83 @@ use piney_input::Pad;
 
 use crate::app::mail::MailCtx;
 use crate::app::{acces::Accessory, audio::Audio, data::Data, mail::Mailer, news::News};
+use crate::draw::layers::Layers;
+use crate::draw::sprite::Sprite;
+use crate::draw::view::LayerView;
 use crate::{Request, Se};
+
+/// The cells of `TEX_xddcurs1`, the atlas every application draws its
+/// cursors, bar, marks and windows from (wu, wv in 1/16 texels; w, h).
+pub mod cell {
+    pub const CURSOR: (i32, i32, i32, i32) = (208, 0, 14, 11);
+    pub const CURSOR_SMALL: (i32, i32, i32, i32) = (0, 0, 13, 10);
+    pub const SCROLL: (i32, i32, i32, i32) = (0, 368, 7, 7);
+    pub const UNREAD: (i32, i32, i32, i32) = (0, 208, 13, 10);
+    pub const READ: (i32, i32, i32, i32) = (192, 208, 13, 10);
+    pub const NEW: (i32, i32, i32, i32) = (0, 880, 25, 9);
+    pub const BUTTON: (i32, i32, i32, i32) = (448, 0, 16, 16);
+    /// Window tiles: wv of the top, middle and bottom rows; wu of the
+    /// left, middle and right columns.
+    pub const WIN_ROWS: [i32; 3] = [496, 624, 752];
+    pub const WIN_COLS: [i32; 3] = [0, 128, 256];
+}
+
+/// `TimeAlphaCurDraw`'s blink: 48 up to 112 and back, over 128 frames at
+/// 30 fps or 160 / 5 at 60.
+pub fn cursor_alpha(count: u32, frame_rate: u32) -> u8 {
+    let (t, half) =
+        if frame_rate == 2 { ((count & 0x7f) as i32, 64) } else { ((count.wrapping_mul(5) % 160) as i32, 80) };
+    let t = if t < half { t } else { 2 * half - t };
+    (48.0 + t as f32) as u8
+}
+
+/// `TimeAlphaCurDraw`'s draw: cell `c` of `m` at `alpha` and (`px`, `py`),
+/// sent with whatever the sprite has queued, then back to 128.
+pub fn blink_cursor(
+    m: &mut Sprite,
+    alpha: u8,
+    c: (i32, i32, i32, i32),
+    (px, py): (i32, i32),
+    view: &LayerView,
+    layers: &mut Layers,
+) {
+    m.colour[3] = alpha;
+    m.cell(c.0, c.1, c.2, c.3);
+    m.dx = px as f32;
+    m.dy = py as f32;
+    m.make_packet(0, view);
+    m.send(layers);
+    m.colour[3] = 0x80;
+}
+
+/// `SetLength`'s bar packet: the scroll cell stretched to (`sx`, `sy`) at
+/// (`dx`, `dy`).
+pub fn scroll_bar(m: &mut Sprite, [dx, dy, sx, sy]: [f32; 4], view: &LayerView) {
+    let (wu, wv, su, sv) = cell::SCROLL;
+    m.wu = wu;
+    m.wv = wv;
+    m.wi = 1;
+    m.su = su;
+    m.sv = sv;
+    m.sx = sx;
+    m.sy = sy;
+    m.dx = dx;
+    m.dy = dy;
+    m.make_packet(0, view);
+}
+
+/// `SetLength`'s bar over `travel` for `rows` of `count` shown from `pos`
+/// (`at_end` on the last): its length and top, below `top`.
+pub fn bar_extent(travel: f32, rows: i32, count: i32, top: f32, pos: i32, at_end: bool) -> (f32, f32) {
+    use crate::eef::{add, div, from_int, le, mul, sub};
+    let mut len = mul(travel, div(from_int(rows << 4), from_int(count << 4)));
+    if !le(len, travel) {
+        len = travel;
+    }
+    let rest = sub(travel, len);
+    let step = div(rest, from_int(count - rows));
+    (len, if at_end { add(top, rest) } else { add(top, mul(step, from_int(pos))) })
+}
 
 /// What a pass of an application's loop left: keep it open, or close it
 /// (its main's -1).

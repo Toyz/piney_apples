@@ -675,8 +675,11 @@ Where the code does by hand, per kind, what a system should do once:
       production into transition, title, console, loading, settings; a
       `ChangeRequest` enum; `Stage::leave`; a `ModeEnv`. (worklog 683; the
       enum is `Change`, from worklog 667.)
-- [ ] Desktop apps: one `CursorRepeat` (five copies) and the shared draws;
-      one trace `Recorder<T>` (five copies).
+- [x] Desktop apps: one `CursorRepeat` (five copies) and the shared draws;
+      one trace `Recorder<T>` (five copies). (worklog 685: `piney_input::
+      repeat::CurRepeat` for eight copies, the name entry's and the demo's
+      two too; one desktop `Keys`; one `app::cell` and the cursor and bar
+      draws; `piney_desktop::trace::Recorder` for five traces.)
 
 ## 3. Ownership and state
 

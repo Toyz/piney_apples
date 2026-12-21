@@ -6,8 +6,11 @@
 //! `ccKanji` `Init(3, 16)` in `ccSpriteColorTable[7]`; icons, cursors and
 //! window tiles are cells of `TEX_xddcurs1` (64 x 64).
 
+use crate::app::{bar_extent, blink_cursor, cell, cursor_alpha, scroll_bar};
+use crate::keys::Keys;
 use piney_data::keyed::Keyed;
 use piney_data::names;
+use piney_input::repeat::CurRepeat;
 
 use glam::Vec3;
 use piney_data::tables::desktop;
@@ -49,9 +52,6 @@ pub const AY_SQUARE: f32 = 6.0 / 7.0;
 /// Where `InfoWindow` and `InfoWindowEnd` put their window.
 pub const INFO_POS: [f32; 2] = [160.0, 50.0];
 pub const INFO_END_POS: [f32; 2] = [200.0, 150.0];
-/// `CurRepeat`: frames of repeat input before the first repeat, then between.
-pub const REPEAT_FIRST: i16 = 30;
-pub const REPEAT_NEXT: i16 = 9;
 /// The unread icon's pulse (`IconScale` in `WriteTitle`): step and top.
 pub const ICON_SCALE_STEP: u32 = 0x3c44_9ba6;
 pub const ICON_SCALE_TOP: u32 = 0x3fa6_6666;
@@ -59,19 +59,6 @@ pub const ICON_SCALE_TOP: u32 = 0x3fa6_6666;
 /// transparency the sender's photo takes.
 pub const PHOT_ANM: &str = names::ANM_XDDPHOT0;
 pub const PHOT_OBJ: &str = names::OBJ_XDDPHOTO;
-
-/// The cells of `TEX_xddcurs1` (wu, wv in 1/16 texels; w, h).
-pub mod cell {
-    pub const CURSOR_BIG: (i32, i32, i32, i32) = (208, 0, 14, 11);
-    pub const CURSOR_SMALL: (i32, i32, i32, i32) = (0, 0, 13, 10);
-    pub const UNREAD: (i32, i32, i32, i32) = (0, 208, 13, 10);
-    pub const READ: (i32, i32, i32, i32) = (192, 208, 13, 10);
-    pub const SCROLL: (i32, i32, i32, i32) = (0, 368, 7, 7);
-    /// Window tiles: wv of the top, middle and bottom rows; wu of the
-    /// left, middle and right columns.
-    pub const WIN_ROWS: [i32; 3] = [496, 624, 752];
-    pub const WIN_COLS: [i32; 3] = [0, 128, 256];
-}
 
 /// The mailer's strings, read once.
 #[derive(Clone)]
@@ -120,17 +107,6 @@ struct Flags {
     mail_flg: i32,
 }
 
-/// The pad as the mailer tests it.
-#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
-struct Keys {
-    direct: u32,
-    push: u32,
-    unpush: u32,
-    repeat: u32,
-    ok: u32,
-    cancel: u32,
-}
-
 /// Mail `m` of the table, or the rule's mail over its slot; a slot of
 /// neither shows nothing ([`content::NO_MAIL`]).
 fn row<'a>(table: &'a [Mail], port: &'a std::collections::BTreeMap<usize, Mail>, m: usize) -> &'a Mail {
@@ -162,9 +138,8 @@ pub struct Mailer {
     pub mail_no: i32,
     pub min_max: i32,
     reflg: i32,
-    pushflg: i32,
-    pushcnt: i32,
-    repeat_count: i16,
+    /// `pushflg`, `pushcnt`, `RepeatCount`.
+    rep: CurRepeat,
     change_phot: bool,
     icon_scale: f32,
     icon_sflg: bool,
@@ -232,9 +207,7 @@ impl Mailer {
             mail_no: 0,
             min_max: 0,
             reflg: 0,
-            pushflg: 0,
-            pushcnt: 0,
-            repeat_count: REPEAT_FIRST,
+            rep: CurRepeat::default(),
             change_phot: false,
             icon_scale: 1.0,
             icon_sflg: true,
@@ -348,8 +321,8 @@ impl Mailer {
         self.resub_mode = 8;
         self.reflg = 0;
         self.mail_no = 0;
-        self.pushflg = 0;
-        self.pushcnt = 0;
+        self.rep.push_flg = 0;
+        self.rep.push_cnt = 0;
         self.pre_res_pos = 0;
         self.lock = 0;
         self.res_no = 0;
@@ -363,20 +336,9 @@ impl Mailer {
         self.now_phot = None;
     }
 
-    fn keys(pad: &Pad, save: &SaveState) -> Keys {
-        Keys {
-            direct: pad.direct.bits(),
-            push: pad.push.bits(),
-            unpush: pad.unpush.bits(),
-            repeat: pad.repeat.bits(),
-            ok: save.ok(),
-            cancel: save.cancel(),
-        }
-    }
-
     /// `MainMailer` (0x00408350). Returns -1 to leave.
     pub fn main(&mut self, x: &mut MailCtx, pad: &Pad) -> i32 {
-        let k = Self::keys(pad, x.save);
+        let k = Keys::of(pad, x.save);
         match self.mail_mode {
             0 => {
                 if self.list.is_empty() {
@@ -413,8 +375,8 @@ impl Mailer {
         if self.reflg == 1 && k.push & k.ok != 0 {
             x.req.push(Request::Se(Se::OPEN));
             let m = self.list[self.mail_no as usize];
-            self.pushflg = 0;
-            self.pushcnt = 0;
+            self.rep.push_flg = 0;
+            self.rep.push_cnt = 0;
             self.mail = Some(m);
             // FlgCheck (0x0040d180).
             match self.flags[m].re_flg {
@@ -427,36 +389,14 @@ impl Mailer {
         }
     }
 
-    /// `CurRepeat(key)` (0x00409230).
-    fn cur_repeat(&mut self, k: Keys, key: u32) -> bool {
-        if k.push & key != 0 {
-            self.pushflg = 1;
-            return true;
-        }
-        if k.unpush & key != 0 {
-            self.repeat_count = REPEAT_FIRST;
-            self.pushflg = 0;
-            return false;
-        }
-        if k.repeat & key != 0 {
-            self.pushcnt += 1;
-            if self.pushcnt == i32::from(self.repeat_count) {
-                self.repeat_count = REPEAT_NEXT;
-                self.pushcnt = 2;
-                return true;
-            }
-        }
-        false
-    }
-
     /// The gate both MoveLines start with: OK selects only after it has
     /// been let go once.
     fn gate(&mut self, k: Keys) {
         if self.reflg == 0 && k.direct & k.ok == 0 {
             self.reflg = 1;
         } else if k.push & k.cancel != 0 {
-            self.pushflg = 0;
-            self.pushcnt = 0;
+            self.rep.push_flg = 0;
+            self.rep.push_cnt = 0;
         }
     }
 
@@ -466,7 +406,7 @@ impl Mailer {
         self.change_phot = false;
         let mut d = 0;
         self.gate(k);
-        if self.cur_repeat(k, Buttons::UP.bits()) {
+        if self.rep.step(&k, Buttons::UP.bits()) {
             d = 2;
             x.req.push(Request::Se(Se(6)));
             self.mail_no -= 1;
@@ -475,7 +415,7 @@ impl Mailer {
                 self.mail_no = n - 1;
                 self.min_max = (self.mail_no - ROWS + 1).max(0);
             }
-        } else if self.cur_repeat(k, Buttons::DOWN.bits()) {
+        } else if self.rep.step(&k, Buttons::DOWN.bits()) {
             x.req.push(Request::Se(Se(6)));
             self.mail_no += 1;
             d = 1;
@@ -498,14 +438,14 @@ impl Mailer {
     fn move_body(&mut self, x: &mut MailCtx, k: Keys, which: Scroll, line: i32) {
         self.gate(k);
         let mut pos = self.scroll(which);
-        if self.cur_repeat(k, Buttons::UP.bits()) {
+        if self.rep.step(&k, Buttons::UP.bits()) {
             pos -= 1;
             if pos < 0 {
                 pos = 0;
             } else {
                 x.req.push(Request::Se(Se(6)));
             }
-        } else if self.cur_repeat(k, Buttons::DOWN.bits()) {
+        } else if self.rep.step(&k, Buttons::DOWN.bits()) {
             pos += 1;
             if line < pos + ROWS {
                 pos -= 1;
@@ -571,26 +511,9 @@ impl Mailer {
     }
 
     fn scroll_bar(&mut self, x: &mut MailCtx, count: i32, pos: i32, at_end: bool) {
-        use crate::eef::{add, div, from_int, le, mul, sub};
-        let travel = SCRSIZE[2];
-        let mut len = mul(travel, div(from_int(ROWS << 4), from_int(count << 4)));
-        if !le(len, travel) {
-            len = travel;
-        }
-        let (wu, wv, su, sv) = cell::SCROLL;
-        let m = &mut self.mask;
-        m.wu = wu;
-        m.wv = wv;
-        m.wi = 1;
-        m.su = su;
-        m.sv = sv;
-        m.sx = SCRSIZE[3];
-        m.sy = len;
-        m.dx = sub(sub(LAYSIZE[3], SCRSIZE[3]), 3.0);
-        let rest = sub(travel, len);
-        let step = div(rest, from_int(count - ROWS));
-        m.dy = if at_end { add(52.0, rest) } else { add(52.0, mul(step, from_int(pos))) };
-        m.make_packet(0, &x.views.kanji);
+        use crate::eef::sub;
+        let (len, dy) = bar_extent(SCRSIZE[2], ROWS, count, 52.0, pos, at_end);
+        scroll_bar(&mut self.mask, [sub(sub(LAYSIZE[3], SCRSIZE[3]), 3.0), dy, SCRSIZE[3], len], &x.views.kanji);
     }
 
     /// `WriteTitle(top)` (0x0040a3f0): the list's rows, icons, count line
@@ -669,16 +592,9 @@ impl Mailer {
     /// cursor, sent with whatever the sprite has queued.
     fn time_alpha_cur_draw(&mut self, x: &mut MailCtx, px: i32, py: i32, small: bool, res: bool) {
         let a = cursor_alpha(x.count, x.frame_rate);
-        let view = if res { x.views.res } else { x.views.kanji };
-        let m = if res { &mut self.resmask } else { &mut self.mask };
-        m.colour[3] = a;
-        let (wu, wv, w, h) = if small { cell::CURSOR_SMALL } else { cell::CURSOR_BIG };
-        m.cell(wu, wv, w, h);
-        m.dx = px as f32;
-        m.dy = py as f32;
-        m.make_packet(0, &view);
-        m.send(&mut x.ctx.layers);
-        m.colour[3] = 0x80;
+        let (m, view) = if res { (&mut self.resmask, &x.views.res) } else { (&mut self.mask, &x.views.kanji) };
+        let c = if small { cell::CURSOR_SMALL } else { cell::CURSOR };
+        blink_cursor(m, a, c, (px, py), view, &mut x.ctx.layers);
     }
 
     /// `SetMailData(mail)` (0x00409b60).
@@ -770,8 +686,8 @@ impl Mailer {
                     self.reply_mail_del(m);
                 } else if k.push & k.ok != 0 {
                     self.set_phot();
-                    self.pushflg = 0;
-                    self.pushcnt = 0;
+                    self.rep.push_flg = 0;
+                    self.rep.push_cnt = 0;
                     self.reply_mail_del(m);
                 } else {
                     if self.alpha == 0 {
@@ -902,11 +818,11 @@ impl Mailer {
                 self.reply_list(x, m);
             }
             9 => {
-                if self.cur_repeat(k, Buttons::UP.bits()) {
+                if self.rep.step(&k, Buttons::UP.bits()) {
                     self.res_no -= 1;
                     x.req.push(Request::Se(Se(6)));
                 }
-                if self.cur_repeat(k, Buttons::DOWN.bits()) {
+                if self.rep.step(&k, Buttons::DOWN.bits()) {
                     self.res_no += 1;
                     x.req.push(Request::Se(Se(6)));
                 }
@@ -917,8 +833,8 @@ impl Mailer {
                     self.res_no = 2;
                 }
                 if self.lock > 0 && k.push & k.ok != 0 {
-                    self.pushflg = 0;
-                    self.pushcnt = 0;
+                    self.rep.push_flg = 0;
+                    self.rep.push_cnt = 0;
                     x.req.push(Request::Se(Se::OPEN));
                     if self.res_no == 0 || self.res_no == 1 {
                         self.set_res_phot();
@@ -975,10 +891,10 @@ impl Mailer {
                 }
             }
             14 => {
-                if self.cur_repeat(k, Buttons::UP.bits()) {
+                if self.rep.step(&k, Buttons::UP.bits()) {
                     self.check_no += 1;
                     x.req.push(Request::Se(Se(6)));
-                } else if self.cur_repeat(k, Buttons::DOWN.bits()) {
+                } else if self.rep.step(&k, Buttons::DOWN.bits()) {
                     self.check_no -= 1;
                     x.req.push(Request::Se(Se(6)));
                 }
@@ -1286,14 +1202,6 @@ enum Scroll {
     PreRes,
 }
 
-/// `TimeAlphaCurDraw`'s blink: `ccSys.count` in, alpha out.
-pub fn cursor_alpha(count: u32, frame_rate: u32) -> u8 {
-    let (t, half) =
-        if frame_rate == 2 { ((count & 0x7f) as i32, 64) } else { ((count.wrapping_mul(5) % 160) as i32, 80) };
-    let t = if t < half { t } else { 2 * half - t };
-    (48.0 + t as f32) as u8
-}
-
 /// `laysize`-style (x, y, hi, wid) to a `SetFrame(x, y, wid, hi, wid / 2,
 /// hi / 2, 1, 6/7)` view.
 pub fn frame(r: [f32; 4]) -> LayerView {
@@ -1406,11 +1314,11 @@ pub mod probe {
 
         /// (mailNO, MinMax, reflg, pushflg, pushcnt, RepeatCount).
         pub fn probe_state(&self) -> ListState {
-            (self.mail_no, self.min_max, self.reflg, self.pushflg, self.pushcnt, self.repeat_count)
+            (self.mail_no, self.min_max, self.reflg, self.rep.push_flg, self.rep.push_cnt, self.rep.repeat_count)
         }
 
         pub fn probe_set(&mut self, s: ListState) {
-            (self.mail_no, self.min_max, self.reflg, self.pushflg, self.pushcnt, self.repeat_count) = s;
+            (self.mail_no, self.min_max, self.reflg, self.rep.push_flg, self.rep.push_cnt, self.rep.repeat_count) = s;
         }
 
         /// A fresh inbox (the table's flags as loaded).
@@ -1438,27 +1346,13 @@ pub mod probe {
 
         /// One MoveLine() with the pad (direct, push, unpush, repeat).
         pub fn probe_move_list(&mut self, x: &mut MailCtx, pad: [u32; 4]) {
-            let k = Keys {
-                direct: pad[0],
-                push: pad[1],
-                unpush: pad[2],
-                repeat: pad[3],
-                ok: x.save.ok(),
-                cancel: x.save.cancel(),
-            };
+            let k = Keys::probe(pad, x.save);
             self.move_line(x, k);
         }
 
         /// One MoveLine(PrePos, line).
         pub fn probe_move_body(&mut self, x: &mut MailCtx, pad: [u32; 4], line: i32) {
-            let k = Keys {
-                direct: pad[0],
-                push: pad[1],
-                unpush: pad[2],
-                repeat: pad[3],
-                ok: x.save.ok(),
-                cancel: x.save.cancel(),
-            };
+            let k = Keys::probe(pad, x.save);
             self.move_body(x, k, Scroll::Pre, line);
         }
 

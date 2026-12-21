@@ -189,32 +189,29 @@ pub mod trace {
     use std::cell::RefCell;
     use std::collections::HashMap;
 
-    #[derive(Clone, Default)]
-    pub struct Trace {
-        pub calls: Vec<(&'static str, &'static str, String)>,
-        pub forward: HashMap<&'static str, bool>,
-    }
+    use crate::trace::Recorder;
+
+    /// One call: the operation, the ccAnm's label, its argument.
+    pub type Call = (&'static str, &'static str, String);
 
     thread_local! {
-        pub static TRACE: RefCell<Option<Trace>> = const { RefCell::new(None) };
+        static CALLS: Recorder<Call> = const { Recorder::new() };
+        static FORWARD: RefCell<HashMap<&'static str, bool>> = RefCell::new(HashMap::new());
     }
 
     /// Record a call; returns the scripted forward result when tracing.
     pub fn record(op: &'static str, label: &'static str, arg: String) -> Option<bool> {
-        TRACE.with(|t| {
-            let mut t = t.borrow_mut();
-            let t = t.as_mut()?;
-            t.calls.push((op, label, arg));
-            Some(t.forward.get(label).copied().unwrap_or(false))
-        })
+        CALLS.with(|c| c.is_on().then(|| c.record(|| (op, label, arg))))?;
+        Some(FORWARD.with(|f| f.borrow().get(label).copied().unwrap_or(false)))
     }
 
     pub fn start(forward: HashMap<&'static str, bool>) {
-        TRACE.with(|t| *t.borrow_mut() = Some(Trace { calls: Vec::new(), forward }));
+        FORWARD.with(|f| *f.borrow_mut() = forward);
+        CALLS.with(Recorder::start);
     }
 
-    pub fn stop() -> Vec<(&'static str, &'static str, String)> {
-        TRACE.with(|t| t.borrow_mut().take().map(|t| t.calls).unwrap_or_default())
+    pub fn stop() -> Vec<Call> {
+        CALLS.with(Recorder::stop)
     }
 }
 

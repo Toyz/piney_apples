@@ -18,7 +18,9 @@ pub mod desktop;
 pub mod draw;
 pub mod eef;
 pub mod event;
+pub mod keys;
 pub mod save;
+pub mod trace;
 
 use std::sync::Arc;
 

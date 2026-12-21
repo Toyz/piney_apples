@@ -7,35 +7,31 @@
 //! `anm::trace`, the animations still play: a forward records its result,
 //! which the check hands the game's `_AnimateForward`.
 
-use std::cell::RefCell;
+use piney_desktop::trace::Recorder;
 
 /// One call: the operation, the object's label, its arguments.
 pub type Call = (&'static str, &'static str, String);
 
 thread_local! {
-    static TRACE: RefCell<Option<Vec<Call>>> = const { RefCell::new(None) };
+    static TRACE: Recorder<Call> = const { Recorder::new() };
 }
 
 /// Start recording (dropping anything recorded before).
 pub fn start() {
-    TRACE.with(|t| *t.borrow_mut() = Some(Vec::new()));
+    TRACE.with(Recorder::start);
 }
 
 /// Stop recording and return the calls.
 pub fn stop() -> Vec<Call> {
-    TRACE.with(|t| t.borrow_mut().take().unwrap_or_default())
+    TRACE.with(Recorder::stop)
 }
 
 /// The calls so far, keeping the trace on.
 pub fn take() -> Vec<Call> {
-    TRACE.with(|t| t.borrow_mut().as_mut().map(std::mem::take).unwrap_or_default())
+    TRACE.with(Recorder::take)
 }
 
 /// Record a call when tracing.
 pub fn record(op: &'static str, label: &'static str, arg: impl FnOnce() -> String) {
-    TRACE.with(|t| {
-        if let Some(v) = t.borrow_mut().as_mut() {
-            v.push((op, label, arg()));
-        }
-    });
+    TRACE.with(|t| t.record(|| (op, label, arg())));
 }

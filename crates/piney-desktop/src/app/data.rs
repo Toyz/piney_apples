@@ -7,8 +7,11 @@
 //! (`infoLayer`, square pixels) with the slot panel, the message and the
 //! button. Texts are `ccKanji` `Init(3, 16)` with the drop shadow.
 
+use crate::app::cell;
+use crate::keys::Keys;
 use piney_data::keyed::Keyed;
 use piney_data::names;
+use piney_input::repeat::CurRepeat;
 
 use piney_data::tables::sjis::encode;
 use piney_data::tables::title;
@@ -47,9 +50,6 @@ pub const HI: i32 = 7;
 pub const WID: i32 = 20;
 /// `Slot1Max`, `Slot2Max`: save slots on a card.
 pub const SLOT_MAX: i32 = 12;
-/// `CurRepeat`: frames of repeat input before the first repeat, then between.
-pub const REPEAT_FIRST: i16 = 30;
-pub const REPEAT_NEXT: i16 = 9;
 /// `CurLayer` and `infoLayer`'s priorities.
 pub const CUR_LAYER: i16 = RES_LAYER;
 pub const INFO_LAYER: i16 = RESK_LAYER;
@@ -60,17 +60,6 @@ pub const BACK_ANM: [&str; 3] = [names::ANM_XDDSEL60, names::ANM_XDDSEL61, names
 /// created." and "Data saved.".
 pub const SE_MOVE: Se = Se(6);
 pub const SE_DONE: Se = Se(74);
-
-/// The cells of `TEX_xddcurs1` (wu, wv in 1/16 texels; w, h).
-pub mod cell {
-    pub const CURSOR_BIG: (i32, i32, i32, i32) = (208, 0, 14, 11);
-    pub const CURSOR_SMALL: (i32, i32, i32, i32) = (0, 0, 13, 10);
-    pub const BUTTON: (i32, i32, i32, i32) = (448, 0, 16, 16);
-    /// Window tiles: wv of the top, middle and bottom rows; wu of the
-    /// left, middle and right columns.
-    pub const WIN_ROWS: [i32; 3] = [496, 624, 752];
-    pub const WIN_COLS: [i32; 3] = [0, 128, 256];
-}
 
 /// The screen's strings and `saveSysMsg`'s messages, the volume's
 /// (`piney_data::tables::title`). savedata.cpp's own `STR_` pointers (main
@@ -121,15 +110,6 @@ impl Strings {
     }
 }
 
-#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
-struct Keys {
-    push: u32,
-    unpush: u32,
-    repeat: u32,
-    ok: u32,
-    cancel: u32,
-}
-
 /// Which record SetSavePar shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Rec {
@@ -169,8 +149,8 @@ pub struct Data {
     /// card, 3 nothing, 4 and 5 card slot 1's and 2's list, 6 saving, 7
     /// leave, 8 reading the index again after a save.
     pub save_mode: i32,
-    pushflg: i32,
-    pushcnt: i32,
+    /// `pushflg`, `pushcnt`, `RepeatCount`.
+    rep: CurRepeat,
     /// +0x24 `Slot`: the card slot under the cursor, 0 or 1.
     pub slot: i32,
     /// +0x38 `fn`: `listNO - 1`, -1 after ResetData.
@@ -187,7 +167,6 @@ pub struct Data {
     /// +0x54 `ParFlg`: the slot panel is drawn (clear for the frame after
     /// every cursor move).
     par_flg: bool,
-    repeat_count: i16,
     /// +0x84 `Back`, +0x88 `tempback` (an index into it).
     back: [Anm; 3],
     tempback: Option<usize>,
@@ -205,7 +184,7 @@ pub struct Data {
 /// A trace event, built only when the `trace` feature records it.
 fn event(f: impl FnOnce() -> String) {
     #[cfg(feature = "trace")]
-    trace::push(f());
+    trace::push(f);
     #[cfg(not(feature = "trace"))]
     let _ = f;
 }
@@ -288,8 +267,7 @@ impl Data {
             list_no: 1,
             temp_list_no: 0,
             save_mode: 0,
-            pushflg: 0,
-            pushcnt: 0,
+            rep: CurRepeat::default(),
             slot: 0,
             file: -1,
             delcount: 0,
@@ -297,7 +275,6 @@ impl Data {
             dialog: 0,
             temp_pn: 1,
             par_flg: true,
-            repeat_count: REPEAT_FIRST,
             back: [Anm::new(), Anm::new(), Anm::new()],
             tempback: None,
             info_state: 0,
@@ -353,7 +330,7 @@ impl Data {
     /// the three `Back` pages (stepped once).
     fn set_data(&mut self, x: &mut MailCtx) {
         let (tex, h) = self.curs.clone();
-        let (wu, wv, w, ht) = cell::CURSOR_BIG;
+        let (wu, wv, w, ht) = cell::CURSOR;
         let mk = |layer: i16, n: usize| {
             let mut m = Sprite::mask(layer, tex.clone(), h, n);
             m.cell(wu, wv, w, ht);
@@ -387,22 +364,12 @@ impl Data {
         self.now_save_no = 0;
         self.list_no = 1;
         self.save_mode = 0;
-        self.pushflg = 0;
-        self.pushcnt = 0;
+        self.rep.push_flg = 0;
+        self.rep.push_cnt = 0;
         self.slot = self.save_sys.port;
         self.sub_mode = 0;
         self.slot_max = [SLOT_MAX; 2];
         self.delcount = 0;
-    }
-
-    fn keys(pad: &Pad, x: &MailCtx) -> Keys {
-        Keys {
-            push: pad.push.bits(),
-            unpush: pad.unpush.bits(),
-            repeat: pad.repeat.bits(),
-            ok: x.save.ok(),
-            cancel: x.save.cancel(),
-        }
     }
 
     /// One frame: the card task's `MainProccess`, taken to run before the
@@ -413,7 +380,7 @@ impl Data {
         if self.save_sys.running {
             self.save_sys.main_proccess(self.card.as_mut(), x.save);
         }
-        let k = Self::keys(pad, x);
+        let k = Keys::of(pad, x.save);
         match self.save_mode {
             0 => {
                 self.save_mode = 1;
@@ -438,29 +405,6 @@ impl Data {
         0
     }
 
-    /// `CurRepeat(key)`, inlined everywhere: a push at once, then held
-    /// (the repeat bits) every 30th frame, then every 9th.
-    fn cur_repeat(&mut self, k: Keys, key: u32) -> bool {
-        if k.push & key != 0 {
-            self.pushflg = 1;
-            return true;
-        }
-        if k.unpush & key != 0 {
-            self.repeat_count = REPEAT_FIRST;
-            self.pushflg = 0;
-            return false;
-        }
-        if k.repeat & key != 0 {
-            self.pushcnt += 1;
-            if self.pushcnt == i32::from(self.repeat_count) {
-                self.repeat_count = REPEAT_NEXT;
-                self.pushcnt = 2;
-                return true;
-            }
-        }
-        false
-    }
-
     fn message(&self, pn: u32) -> Option<usize> {
         let n = SaveSys::message_number(pn);
         self.strings.messages[n].is_some().then_some(n)
@@ -473,10 +417,10 @@ impl Data {
             let py = to_int(add(14.0, add(LAYSIZE[1], from_int(36 * self.slot))));
             self.time_alpha_cur_draw(x, px, py, false);
         }
-        if self.cur_repeat(k, Buttons::UP.bits()) {
+        if self.rep.step(&k, Buttons::UP.bits()) {
             self.slot -= 1;
             se(x, SE_MOVE);
-        } else if self.cur_repeat(k, Buttons::DOWN.bits()) {
+        } else if self.rep.step(&k, Buttons::DOWN.bits()) {
             self.slot += 1;
             se(x, SE_MOVE);
         } else if k.push & k.ok != 0 {
@@ -629,8 +573,8 @@ impl Data {
             self.save_sys.slot_select_req();
         }
         if pn == code::DONE {
-            self.pushflg = 0;
-            self.pushcnt = 0;
+            self.rep.push_flg = 0;
+            self.rep.push_cnt = 0;
             self.recheck_flg = true;
             self.save_mode = 8;
             self.dialog = 0;
@@ -694,18 +638,18 @@ impl Data {
 
     /// `ListMove` (0x00411ae0): the save slot cursor, wrapping over 1-12.
     fn list_move(&mut self, x: &mut MailCtx, k: Keys) {
-        if self.cur_repeat(k, k.cancel) {
-            self.pushflg = 0;
-            self.pushcnt = 0;
+        if self.rep.step(&k, k.cancel) {
+            self.rep.push_flg = 0;
+            self.rep.push_cnt = 0;
         }
-        if self.cur_repeat(k, Buttons::UP.bits()) {
+        if self.rep.step(&k, Buttons::UP.bits()) {
             self.list_no -= 1;
             if self.list_no <= 0 {
                 self.list_no = SLOT_MAX;
             }
             se(x, SE_MOVE);
             self.par_flg = false;
-        } else if self.cur_repeat(k, Buttons::DOWN.bits()) {
+        } else if self.rep.step(&k, Buttons::DOWN.bits()) {
             self.list_no += 1;
             se(x, SE_MOVE);
             if self.list_no > SLOT_MAX {
@@ -719,10 +663,10 @@ impl Data {
     /// to YES, down to NO, each wrapping.
     fn dia_window(&mut self, x: &mut MailCtx, k: Keys) {
         let a = self.alpha as u8;
-        if self.cur_repeat(k, Buttons::UP.bits()) {
+        if self.rep.step(&k, Buttons::UP.bits()) {
             se(x, SE_MOVE);
             self.dialog += 1;
-        } else if self.cur_repeat(k, Buttons::DOWN.bits()) {
+        } else if self.rep.step(&k, Buttons::DOWN.bits()) {
             se(x, SE_MOVE);
             self.dialog -= 1;
         }
@@ -831,7 +775,7 @@ impl Data {
             if r & code::QUESTION != 0 || r & (code::ACK | code::ERROR) != 0 || r & code::BUSY != 0 {
                 t = 80;
             }
-            (to_int(add(48.0, from_int(t))), cell::CURSOR_BIG)
+            (to_int(add(48.0, from_int(t))), cell::CURSOR)
         };
         let view = x.views.kanji;
         let Some(m) = self.mask.as_mut() else { return };
@@ -1003,26 +947,22 @@ fn full_frame(ay: f32) -> LayerView {
 /// call order, as JSON arrays, for `tools/test_desktop_data_rs.py`.
 #[cfg(feature = "trace")]
 pub mod trace {
-    use std::cell::RefCell;
+    use crate::trace::Recorder;
 
     thread_local! {
-        static LOG: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
+        static LOG: Recorder<String> = const { Recorder::new() };
     }
 
     pub fn start() {
-        LOG.with(|l| *l.borrow_mut() = Some(Vec::new()));
+        LOG.with(Recorder::start);
     }
 
     pub fn stop() -> Vec<String> {
-        LOG.with(|l| l.borrow_mut().take().unwrap_or_default())
+        LOG.with(Recorder::stop)
     }
 
-    pub(super) fn push(e: String) {
-        LOG.with(|l| {
-            if let Some(v) = l.borrow_mut().as_mut() {
-                v.push(e);
-            }
-        });
+    pub(super) fn push(e: impl FnOnce() -> String) {
+        LOG.with(|l| l.record(e));
     }
 }
 

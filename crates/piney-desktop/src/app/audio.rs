@@ -5,13 +5,16 @@
 //! `scrsize` on `ScrLayer` (129) framed by `Tmpsize`; text is `ccKanji` with
 //! the drop shadow in `ccSpriteColorTable[7]`.
 
+use crate::keys::Keys;
 use piney_data::tables::desktop;
 use piney_data::tables::sjis::encode;
 use piney_data::volume::Volume;
 use piney_draw::TexRef;
+use piney_input::repeat::CurRepeat;
 use piney_input::{Buttons, Pad};
 
-use crate::app::mail::{MailCtx, cursor_alpha, cursor_texture, frame};
+use crate::app::mail::{MailCtx, cursor_texture, frame};
+use crate::app::{bar_extent, blink_cursor, cell, cursor_alpha, scroll_bar};
 use crate::assets::Assets;
 use crate::content::{self, Rows, StrData, WaveData};
 use crate::draw::anm::Ctx;
@@ -52,8 +55,6 @@ pub const SCRSIZE: [f32; 4] = [246.0, 8.0, 138.0, 5.0];
 pub const TMPSIZE: [f32; 4] = [130.0, 131.0, 153.0, 155.0];
 /// `ScrLayer`'s priority (`Init(129, 0)` in `SetData` 0x00405ee0).
 pub const SCR_LAYER: i16 = RESK_LAYER;
-pub const REPEAT_FIRST: i16 = 30;
-pub const REPEAT_NEXT: i16 = 9;
 /// `MAX_WAVE_NUM`: `Wave[50]`, "Original 01", is always listed.
 pub const MAX_WAVE_NUM: usize = 50;
 /// The movie's fades: `EntryFlash3(30, 1, 1, 0x80000000, ...)` before and
@@ -61,20 +62,6 @@ pub const MAX_WAVE_NUM: usize = 50;
 pub const MOVIE_FADE: u32 = 30;
 /// The sound for Movie Mode refused in parody mode.
 pub const SE_REFUSED: Se = Se(20);
-
-pub mod cell {
-    pub const CURSOR: (i32, i32, i32, i32) = (208, 0, 14, 11);
-    pub const SCROLL: (i32, i32, i32, i32) = (0, 368, 7, 7);
-}
-
-#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
-struct Keys {
-    push: u32,
-    unpush: u32,
-    repeat: u32,
-    ok: u32,
-    cancel: u32,
-}
 
 /// The screen's strings, alike on the four volumes
 /// (`piney_data::tables::desktop`'s `AUDIO_`). `lock`'s lines: 0 "#YClear
@@ -127,8 +114,8 @@ pub struct Audio {
     pub wave_list: Vec<usize>,
     /// `StrList` and `StrNumList`: `Stream` indices and their volumes.
     pub str_list: Vec<(usize, i32)>,
-    pushflg: i32,
-    pushcnt: i32,
+    /// `pushflg`, `pushcnt`, `RepeatCount`.
+    rep: CurRepeat,
     /// +0x2c `ClearFlg`: `saveData.clearFlag` as the screen opened.
     clear_flg: i32,
     /// +0x30, +0x44: the cursor and the top row of the list up.
@@ -141,7 +128,6 @@ pub struct Audio {
     pub now_num: usize,
     /// +0x50 `PreviewCount`: frames since a movie was chosen, -1 none.
     pub preview_count: i32,
-    repeat_count: i16,
     /// +0x90 `AccsMode`: the menu's cursor, 1 Sound, 2 Movie; kept.
     pub accs_mode: i32,
     /// +0xb4 `TempStr`: the movie under the cursor as last drawn.
@@ -168,8 +154,7 @@ impl Audio {
             streams,
             wave_list: Vec::new(),
             str_list: Vec::new(),
-            pushflg: 0,
-            pushcnt: 0,
+            rep: CurRepeat::default(),
             clear_flg: 0,
             list_no: 0,
             min_max: 0,
@@ -177,7 +162,6 @@ impl Audio {
             kill_flg: 0,
             now_num: save.dt_bgm(),
             preview_count: -1,
-            repeat_count: REPEAT_FIRST,
             accs_mode: 1,
             temp_str: None,
             load_flag: false,
@@ -222,13 +206,7 @@ impl Audio {
 
     /// `MainAudio_control` (0x00405700). Returns -1 to leave.
     pub fn main(&mut self, x: &mut MailCtx, pad: &Pad) -> i32 {
-        let k = Keys {
-            push: pad.push.bits(),
-            unpush: pad.unpush.bits(),
-            repeat: pad.repeat.bits(),
-            ok: x.save.ok(),
-            cancel: x.save.cancel(),
-        };
+        let k = Keys::of(pad, x.save);
         match self.mode {
             0 => {
                 self.set_data();
@@ -268,8 +246,8 @@ impl Audio {
                 self.preview_count -= 1;
                 if self.preview_count == -1 {
                     self.mode = 4;
-                    self.pushflg = 0;
-                    self.pushcnt = 0;
+                    self.rep.push_flg = 0;
+                    self.rep.push_cnt = 0;
                     x.req.push(Request::EnableReset(true));
                 }
             }
@@ -280,9 +258,9 @@ impl Audio {
                     // DelData (0x00406370), ResetData (0x00405ea0).
                     self.mask = None;
                     self.scrmask = None;
-                    self.pushflg = 0;
+                    self.rep.push_flg = 0;
                     self.min_max = 0;
-                    self.pushcnt = 0;
+                    self.rep.push_cnt = 0;
                     self.list_no = 0;
                     self.mode = 0;
                     self.kill_flg = 0;
@@ -311,34 +289,13 @@ impl Audio {
         self.scr_view = scr_frame();
     }
 
-    fn cur_repeat(&mut self, k: Keys, key: u32) -> bool {
-        if k.push & key != 0 {
-            self.pushflg = 1;
-            return true;
-        }
-        if k.unpush & key != 0 {
-            self.repeat_count = REPEAT_FIRST;
-            self.pushflg = 0;
-            return false;
-        }
-        if k.repeat & key != 0 {
-            self.pushcnt += 1;
-            if self.pushcnt == i32::from(self.repeat_count) {
-                self.repeat_count = REPEAT_NEXT;
-                self.pushcnt = 2;
-                return true;
-            }
-        }
-        false
-    }
-
     /// `SelectMode` (0x00406770): the menu. Returns the mode chosen.
     fn select_mode(&mut self, x: &mut MailCtx, k: Keys) -> i32 {
         let mut r = 0;
-        if self.cur_repeat(k, Buttons::UP.bits()) {
+        if self.rep.step(&k, Buttons::UP.bits()) {
             self.accs_mode -= 1;
             x.req.push(Request::Se(Se(6)));
-        } else if self.cur_repeat(k, Buttons::DOWN.bits()) {
+        } else if self.rep.step(&k, Buttons::DOWN.bits()) {
             self.accs_mode += 1;
             x.req.push(Request::Se(Se(6)));
         }
@@ -396,14 +353,14 @@ impl Audio {
     /// `ListMove(listNO, MinMax, Number)` (0x00408050).
     fn list_move(&mut self, x: &mut MailCtx, k: Keys, n: i32) {
         if k.push & k.cancel != 0 {
-            self.pushflg = 0;
-            self.pushcnt = 0;
+            self.rep.push_flg = 0;
+            self.rep.push_cnt = 0;
         }
         if self.load_flag {
             return;
         }
         let mut d = 0;
-        if self.cur_repeat(k, Buttons::UP.bits()) {
+        if self.rep.step(&k, Buttons::UP.bits()) {
             x.req.push(Request::Se(Se(6)));
             self.list_no -= 1;
             d = 2;
@@ -411,7 +368,7 @@ impl Audio {
                 self.list_no = n - 1;
                 self.min_max = (n - ROWS).max(0);
             }
-        } else if self.cur_repeat(k, Buttons::DOWN.bits()) {
+        } else if self.rep.step(&k, Buttons::DOWN.bits()) {
             x.req.push(Request::Se(Se(6)));
             self.list_no += 1;
             d = 1;
@@ -430,34 +387,16 @@ impl Audio {
 
     /// `SetLength(MinMax, Number)` (0x00407730): the bar's (dx, dy, sx, sy).
     fn length_packet(&self, min_max: i32, n: i32) -> [f32; 4] {
-        use crate::eef::{add, div, from_int, le, mul, sub};
-        let travel = SCRSIZE[2];
-        let mut len = mul(travel, div(from_int(ROWS << 4), from_int(n << 4)));
-        if !le(len, travel) {
-            len = travel;
-        }
-        let rest = sub(travel, len);
-        let step = div(rest, from_int(n - ROWS));
-        let dy =
-            if self.list_no == n - 1 { add(SCRSIZE[1], rest) } else { add(SCRSIZE[1], mul(step, from_int(min_max))) };
+        use crate::eef::sub;
+        let (len, dy) = bar_extent(SCRSIZE[2], ROWS, n, SCRSIZE[1], min_max, self.list_no == n - 1);
         [sub(sub(TMPSIZE[3], SCRSIZE[3]), 3.0), dy, SCRSIZE[3], len]
     }
 
     fn set_length(&mut self, min_max: i32, n: i32) {
-        let [dx, dy, sx, sy] = self.length_packet(min_max, n);
+        let p = self.length_packet(min_max, n);
         let view = self.scr_view;
         let Some(m) = self.scrmask.as_mut() else { return };
-        let (wu, wv, su, sv) = cell::SCROLL;
-        m.wu = wu;
-        m.wv = wv;
-        m.wi = 1;
-        m.su = su;
-        m.sv = sv;
-        m.sx = sx;
-        m.sy = sy;
-        m.dx = dx;
-        m.dy = dy;
-        m.make_packet(0, &view);
+        scroll_bar(m, p, &view);
     }
 
     /// `Wavelist` (0x00407250): the music list's frame.
@@ -590,17 +529,9 @@ impl Audio {
 
     /// `TimeAlphaCurDraw(x, y, 0)` (0x00407470).
     fn time_alpha_cur_draw(&mut self, x: &mut MailCtx, px: i32, py: i32) {
-        let a = cursor_alpha(x.count, x.frame_rate);
-        let view = x.views.kanji;
         let Some(m) = self.mask.as_mut() else { return };
-        m.colour[3] = a;
-        let (wu, wv, w, h) = cell::CURSOR;
-        m.cell(wu, wv, w, h);
-        m.dx = px as f32;
-        m.dy = py as f32;
-        m.make_packet(0, &view);
-        m.send(&mut x.ctx.layers);
-        m.colour[3] = 0x80;
+        let a = cursor_alpha(x.count, x.frame_rate);
+        blink_cursor(m, a, cell::CURSOR, (px, py), &x.views.kanji, &mut x.ctx.layers);
     }
 
     /// `DrawBack` (0x004076e0): both masks.
@@ -644,16 +575,16 @@ pub mod probe {
     impl Audio {
         /// A fresh cursor, `BgmRead` running or not.
         pub fn probe_reset(&mut self, loading: bool) {
-            (self.list_no, self.min_max, self.pushflg, self.pushcnt, self.repeat_count) = (0, 0, 0, 0, REPEAT_FIRST);
+            (self.list_no, self.min_max, self.rep) = (0, 0, CurRepeat::default());
             self.load_flag = loading;
         }
 
         /// ListMove over `n` entries with the pad (direct, push, unpush,
         /// repeat): (listNO, MinMax, pushflg, pushcnt, RepeatCount) after.
         pub fn probe_move(&mut self, x: &mut MailCtx, pad: [u32; 4], n: i32) -> (i32, i32, i32, i32, i16) {
-            let k = Keys { push: pad[1], unpush: pad[2], repeat: pad[3], ok: x.save.ok(), cancel: x.save.cancel() };
+            let k = Keys::probe(pad, x.save);
             self.list_move(x, k, n);
-            (self.list_no, self.min_max, self.pushflg, self.pushcnt, self.repeat_count)
+            (self.list_no, self.min_max, self.rep.push_flg, self.rep.push_cnt, self.rep.repeat_count)
         }
 
         /// SetLength(MinMax, Number) with the cursor at `list_no`: (dx, dy,

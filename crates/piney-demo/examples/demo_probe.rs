@@ -468,7 +468,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Req::Vol(v) => vol = v,
             Req::Movecur { cur, push_flg, push_cnt, repeat, demo, paro } => {
                 let mut o = fresh(&files, vol, paro, HashMap::new());
-                (o.nut_cur_no, o.push_flg, o.push_cnt, o.repeat_count, o.demo_count) =
+                (o.nut_cur_no, o.rep.push_flg, o.rep.push_cnt, o.rep.repeat_count, o.demo_count) =
                     (cur, push_flg, push_cnt, repeat, demo);
                 trace::stop();
                 let mut out = Vec::new();
@@ -480,9 +480,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     out.push(format!(
                         "[{},{},{},{},{},{},{}]",
                         o.nut_cur_no,
-                        o.push_flg,
-                        o.push_cnt,
-                        o.repeat_count,
+                        o.rep.push_flg,
+                        o.rep.push_cnt,
+                        o.rep.repeat_count,
                         o.demo_count,
                         ses(&req),
                         calls(&c)

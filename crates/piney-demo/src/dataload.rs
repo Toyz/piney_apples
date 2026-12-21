@@ -20,7 +20,8 @@ use piney_input::{Buttons, Pad};
 
 use crate::Request;
 use crate::dialog::{DialogAssets, KANJI_L, KANJI_PACKETS, LAYER_AY};
-use crate::opening::{REPEAT_FIRST, REPEAT_NEXT, REPEAT_RESTART, se};
+use crate::opening::se;
+use piney_input::repeat::CurRepeat;
 
 /// `Data_Control.m_Mask` bits: what `Main` does next frame.
 pub mod mask {
@@ -91,7 +92,7 @@ impl CancelSound {
 /// A trace event, built only when the `trace` feature records it.
 fn event(f: impl FnOnce() -> String) {
     #[cfg(feature = "trace")]
-    trace::push(f());
+    trace::push(f);
     #[cfg(not(feature = "trace"))]
     let _ = f;
 }
@@ -150,9 +151,7 @@ pub struct DataControl {
     pub cur_no: i16,
     pub dialog: i16,
     /// +0x2c .. +0x30: `CurRepeat`'s count.
-    pub push_flg: i16,
-    pub push_cnt: i16,
-    pub repeat_count: i16,
+    pub rep: CurRepeat<i16>,
     /// +0x34 `m_hi`, the line pitch, and the places (+0x58 ..).
     pub hi: i32,
     pub slot_x: i32,
@@ -196,9 +195,7 @@ impl DataControl {
             data_no: 0,
             cur_no: 0,
             dialog: 0,
-            push_flg: 0,
-            push_cnt: 0,
-            repeat_count: REPEAT_FIRST,
+            rep: CurRepeat::default(),
             hi: 17,
             slot_x: 0,
             slot_y: 0,
@@ -218,32 +215,6 @@ impl DataControl {
         }
     }
 
-    /// `CurRepeat(bits)` (0x00403710): a push, or a held button's repeat
-    /// (not for ok and cancel) after 30 frames and then every 7.
-    pub fn cur_repeat(&mut self, pad: &Pad, bits: u32, ok: u32, cancel: u32) -> bool {
-        if pad.push.bits() & bits != 0 {
-            self.push_flg = 1;
-            return true;
-        }
-        if pad.unpush.bits() & bits != 0 {
-            self.repeat_count = REPEAT_FIRST;
-            self.push_flg = 0;
-            return false;
-        }
-        if pad.repeat.bits() & bits != 0 {
-            if (ok | cancel) & bits != 0 {
-                return false;
-            }
-            self.push_cnt += 1;
-            if self.push_cnt == self.repeat_count {
-                self.repeat_count = REPEAT_NEXT;
-                self.push_cnt = REPEAT_RESTART;
-                return true;
-            }
-        }
-        false
-    }
-
     /// `Data_Control::Main` (0x00400bc0): up / down move the cursor or the
     /// yes / no, ok and cancel into `m_SW`, with se 6 for a move, 4 for
     /// ok and 7 for cancel unless the mask quiets them; the mask is used
@@ -259,18 +230,18 @@ impl DataControl {
             }
         };
         if self.mask & mask::DIALOG != 0 {
-            if self.cur_repeat(pad, up, ok, cancel) {
+            if self.rep.step_except(pad, up, ok | cancel) {
                 self.dialog += 1;
                 moved(req);
-            } else if self.cur_repeat(pad, down, ok, cancel) {
+            } else if self.rep.step_except(pad, down, ok | cancel) {
                 self.dialog -= 1;
                 moved(req);
             }
         } else if self.mask & mask::FREEZE == 0 {
-            if self.cur_repeat(pad, up, ok, cancel) {
+            if self.rep.step_except(pad, up, ok | cancel) {
                 self.cur_no -= 1;
                 moved(req);
-            } else if self.cur_repeat(pad, down, ok, cancel) {
+            } else if self.rep.step_except(pad, down, ok | cancel) {
                 self.cur_no += 1;
                 moved(req);
             }
@@ -283,10 +254,10 @@ impl DataControl {
                     req.push(Request::Se(n));
                 }
             };
-            if self.cur_repeat(pad, ok, ok, cancel) {
+            if self.rep.step_except(pad, ok, ok | cancel) {
                 self.sw = 1;
                 sound(se::DECIDE, req);
-            } else if self.cur_repeat(pad, cancel, ok, cancel) {
+            } else if self.rep.step_except(pad, cancel, ok | cancel) {
                 self.sw = -1;
                 if self.cancel_sound == CancelSound::Main {
                     sound(se::DATA_CANCEL, req);
@@ -620,9 +591,7 @@ impl DataLoad {
         d.max = 1;
         d.min = 0;
         d.dialog = 0;
-        d.push_flg = 0;
-        d.push_cnt = 0;
-        d.repeat_count = REPEAT_FIRST;
+        d.rep = CurRepeat::default();
         d.slot_proc = 0;
         d.sel_init = true;
         sys.slot_select_req();
@@ -932,25 +901,21 @@ impl DataLoad {
 /// order, as JSON arrays, for `tools/test_demo_rs.py`.
 #[cfg(feature = "trace")]
 pub mod trace {
-    use std::cell::RefCell;
+    use piney_desktop::trace::Recorder;
 
     thread_local! {
-        static LOG: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
+        static LOG: Recorder<String> = const { Recorder::new() };
     }
 
     pub fn start() {
-        LOG.with(|l| *l.borrow_mut() = Some(Vec::new()));
+        LOG.with(Recorder::start);
     }
 
     pub fn stop() -> Vec<String> {
-        LOG.with(|l| l.borrow_mut().take().unwrap_or_default())
+        LOG.with(Recorder::stop)
     }
 
-    pub(super) fn push(e: String) {
-        LOG.with(|l| {
-            if let Some(v) = l.borrow_mut().as_mut() {
-                v.push(e);
-            }
-        });
+    pub(super) fn push(e: impl FnOnce() -> String) {
+        LOG.with(|l| l.record(e));
     }
 }

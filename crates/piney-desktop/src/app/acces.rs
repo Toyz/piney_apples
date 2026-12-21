@@ -6,10 +6,13 @@
 //! the drop shadow in `ccSpriteColorTable[7]`, the cursor and bars cells of
 //! `TEX_xddcurs1`.
 
+use crate::keys::Keys;
 use piney_draw::TexRef;
+use piney_input::repeat::CurRepeat;
 use piney_input::{Buttons, Pad};
 
-use crate::app::mail::{MailCtx, cursor_alpha, cursor_texture, frame};
+use crate::app::mail::{MailCtx, cursor_texture, frame};
+use crate::app::{bar_extent, blink_cursor, cell, cursor_alpha, scroll_bar};
 use crate::assets::Assets;
 use crate::content::{self, Rows, WallData};
 use crate::draw::layers::{KANJI_LAYER, RESK_LAYER};
@@ -43,27 +46,9 @@ pub const SCR_LAYER: i16 = RESK_LAYER;
 /// The rule between the list and the caption: `laysize.wid - 21` wide, 2
 /// high, at (12, 135) on the scroll layer.
 pub const RULE: (f32, f32, f32, f32) = (21.0, 2.0, 12.0, 135.0);
-/// `CurRepeat`: frames of repeat input before the first repeat, then between.
-pub const REPEAT_FIRST: i16 = 30;
-pub const REPEAT_NEXT: i16 = 9;
 /// `ORIGINAL_WALL_1/2/3`: ALTIMIT's own wallpapers, always listed last.
 pub const ORIGINAL_WALLS: [usize; 3] =
     [ORIGINAL_WALL_1 as usize, ORIGINAL_WALL_1 as usize + 1, ORIGINAL_WALL_1 as usize + 2];
-
-/// The cells of `TEX_xddcurs1` (wu, wv in 1/16 texels; w, h).
-pub mod cell {
-    pub const CURSOR: (i32, i32, i32, i32) = (208, 0, 14, 11);
-    pub const SCROLL: (i32, i32, i32, i32) = (0, 368, 7, 7);
-}
-
-#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
-struct Keys {
-    push: u32,
-    unpush: u32,
-    repeat: u32,
-    ok: u32,
-    cancel: u32,
-}
 
 /// `Acces_control`.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -75,9 +60,8 @@ pub struct Accessory {
     /// +0x14 `listNO`: the cursor; +0x2c `MinMax`: the top row.
     pub list_no: i32,
     pub min_max: i32,
-    pushflg: i32,
-    pushcnt: i32,
-    repeat_count: i16,
+    /// `pushflg`, `pushcnt`, `RepeatCount`.
+    rep: CurRepeat,
     /// +0x20: 0 enter, 1 the list, 3 leave.
     pub acces_mode: i32,
     wall_proccess: i32,
@@ -103,9 +87,7 @@ impl Accessory {
             list: Vec::new(),
             list_no: 0,
             min_max: 0,
-            pushflg: 0,
-            pushcnt: 0,
-            repeat_count: REPEAT_FIRST,
+            rep: CurRepeat::default(),
             acces_mode: 0,
             wall_proccess: 0,
             change_flg: 0,
@@ -146,13 +128,7 @@ impl Accessory {
 
     /// `MainAcces_control` (0x00403c40). Returns -1 to leave.
     pub fn main(&mut self, x: &mut MailCtx, pad: &Pad) -> i32 {
-        let k = Keys {
-            push: pad.push.bits(),
-            unpush: pad.unpush.bits(),
-            repeat: pad.repeat.bits(),
-            ok: x.save.ok(),
-            cancel: x.save.cancel(),
-        };
+        let k = Keys::of(pad, x.save);
         match self.acces_mode {
             0 => {
                 if self.list.is_empty() {
@@ -177,8 +153,8 @@ impl Accessory {
                     // DelData (0x00404450), ResetData (0x004040d0).
                     self.mask = None;
                     self.scrmask = None;
-                    self.pushflg = 0;
-                    self.pushcnt = 0;
+                    self.rep.push_flg = 0;
+                    self.rep.push_cnt = 0;
                     self.list_no = 0;
                     self.min_max = 0;
                     self.acces_mode = 0;
@@ -219,8 +195,8 @@ impl Accessory {
         if self.change_flg == 1 {
             self.change_flg = self.change_wall(x);
             if self.change_flg == 0 {
-                self.pushflg = 0;
-                self.pushcnt = 0;
+                self.rep.push_flg = 0;
+                self.rep.push_cnt = 0;
                 x.req.push(Request::EnableReset(true));
             }
         }
@@ -236,8 +212,8 @@ impl Accessory {
                 if self.table[w].no == self.table[self.old_wall].no {
                     return 0;
                 }
-                self.pushflg = 0;
-                self.pushcnt = 0;
+                self.rep.push_flg = 0;
+                self.rep.push_cnt = 0;
                 self.wall_proccess = 1;
                 1
             }
@@ -261,36 +237,15 @@ impl Accessory {
         self.swap.take().map(|w| &self.table[w])
     }
 
-    fn cur_repeat(&mut self, k: Keys, key: u32) -> bool {
-        if k.push & key != 0 {
-            self.pushflg = 1;
-            return true;
-        }
-        if k.unpush & key != 0 {
-            self.repeat_count = REPEAT_FIRST;
-            self.pushflg = 0;
-            return false;
-        }
-        if k.repeat & key != 0 {
-            self.pushcnt += 1;
-            if self.pushcnt == i32::from(self.repeat_count) {
-                self.repeat_count = REPEAT_NEXT;
-                self.pushcnt = 2;
-                return true;
-            }
-        }
-        false
-    }
-
     /// `ListMove` (0x004053d0).
     fn list_move(&mut self, x: &mut MailCtx, k: Keys) {
         let n = self.list.len() as i32;
         if k.push & k.cancel != 0 {
-            self.pushflg = 0;
-            self.pushcnt = 0;
+            self.rep.push_flg = 0;
+            self.rep.push_cnt = 0;
         }
         let mut d = 0;
-        if self.cur_repeat(k, Buttons::UP.bits()) {
+        if self.rep.step(&k, Buttons::UP.bits()) {
             x.req.push(Request::Se(Se(6)));
             self.list_no -= 1;
             d = 2;
@@ -298,7 +253,7 @@ impl Accessory {
                 self.list_no = n - 1;
                 self.min_max = (n - ROWS).max(0);
             }
-        } else if self.cur_repeat(k, Buttons::DOWN.bits()) {
+        } else if self.rep.step(&k, Buttons::DOWN.bits()) {
             x.req.push(Request::Se(Se(6)));
             self.list_no += 1;
             d = 1;
@@ -320,38 +275,17 @@ impl Accessory {
         let view = self.scr_view;
         let packets = self.length_packets();
         let Some(m) = self.scrmask.as_mut() else { return };
-        for [dx, dy, sx, sy] in packets {
-            let (wu, wv, su, sv) = cell::SCROLL;
-            m.wu = wu;
-            m.wv = wv;
-            m.wi = 1;
-            m.su = su;
-            m.sv = sv;
-            m.sx = sx;
-            m.sy = sy;
-            m.dx = dx;
-            m.dy = dy;
-            m.make_packet(0, &view);
+        for p in packets {
+            scroll_bar(m, p, &view);
         }
     }
 
     /// SetLength's two packets, (dx, dy, sx, sy): the bar, `min(156, 156 *
     /// 9 / n)` long, then the rule.
     fn length_packets(&self) -> [[f32; 4]; 2] {
-        use crate::eef::{add, div, from_int, le, mul, sub};
+        use crate::eef::sub;
         let n = self.list.len() as i32;
-        let travel = SCRSIZE[2];
-        let mut len = mul(travel, div(from_int(ROWS << 4), from_int(n << 4)));
-        if !le(len, travel) {
-            len = travel;
-        }
-        let rest = sub(travel, len);
-        let step = div(rest, from_int(n - ROWS));
-        let dy = if self.min_max == n - ROWS {
-            add(SCRSIZE[1], rest)
-        } else {
-            add(SCRSIZE[1], mul(step, from_int(self.min_max)))
-        };
+        let (len, dy) = bar_extent(SCRSIZE[2], ROWS, n, SCRSIZE[1], self.min_max, self.min_max == n - ROWS);
         [[sub(LAYSIZE[3], SCRSIZE[3]), dy, SCRSIZE[3], len], [RULE.2, RULE.3, sub(LAYSIZE[3], RULE.0), RULE.1]]
     }
 
@@ -381,17 +315,9 @@ impl Accessory {
 
     /// `TimeAlphaCurDraw(x, y, 0)` (0x00404860).
     fn time_alpha_cur_draw(&mut self, x: &mut MailCtx, px: i32, py: i32) {
-        let a = cursor_alpha(x.count, x.frame_rate);
-        let view = x.views.kanji;
         let Some(m) = self.mask.as_mut() else { return };
-        m.colour[3] = a;
-        let (wu, wv, w, h) = cell::CURSOR;
-        m.cell(wu, wv, w, h);
-        m.dx = px as f32;
-        m.dy = py as f32;
-        m.make_packet(0, &view);
-        m.send(&mut x.ctx.layers);
-        m.colour[3] = 0x80;
+        let a = cursor_alpha(x.count, x.frame_rate);
+        blink_cursor(m, a, cell::CURSOR, (px, py), &x.views.kanji, &mut x.ctx.layers);
     }
 
     /// `DrawBack` (0x00404e40): both masks.
@@ -425,15 +351,15 @@ pub mod probe {
         /// A list of `n` wallpapers and a fresh cursor.
         pub fn probe_list(&mut self, n: usize) {
             self.list = (0..n).map(|i| i % self.table.len()).collect();
-            (self.list_no, self.min_max, self.pushflg, self.pushcnt, self.repeat_count) = (0, 0, 0, 0, REPEAT_FIRST);
+            (self.list_no, self.min_max, self.rep) = (0, 0, CurRepeat::default());
         }
 
         /// ListMove with the pad (direct, push, unpush, repeat): (listNO,
         /// MinMax, pushflg, pushcnt, RepeatCount) after.
         pub fn probe_move(&mut self, x: &mut MailCtx, pad: [u32; 4]) -> (i32, i32, i32, i32, i16) {
-            let k = Keys { push: pad[1], unpush: pad[2], repeat: pad[3], ok: x.save.ok(), cancel: x.save.cancel() };
+            let k = Keys::probe(pad, x.save);
             self.list_move(x, k);
-            (self.list_no, self.min_max, self.pushflg, self.pushcnt, self.repeat_count)
+            (self.list_no, self.min_max, self.rep.push_flg, self.rep.push_cnt, self.rep.repeat_count)
         }
 
         /// SetLength at top row `min_max`: each packet's (dx, dy, sx, sy).

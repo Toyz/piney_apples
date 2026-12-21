@@ -6,6 +6,8 @@
 //! shadow; the NEW tag, cursor and bars are cells of `TEX_xddcurs1`; a page is
 //! one sprite cut from its 512 x 512 texture (`xddn_NNN`).
 
+use crate::keys::Keys;
+use piney_input::repeat::CurRepeat;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
@@ -13,7 +15,8 @@ use piney_data::ccs::Ccs;
 use piney_draw::TexRef;
 use piney_input::{Buttons, Pad};
 
-use crate::app::mail::{MailCtx, cursor_alpha, cursor_texture, frame};
+use crate::app::mail::{MailCtx, cursor_texture, frame};
+use crate::app::{bar_extent, blink_cursor, cell, cursor_alpha, scroll_bar};
 use crate::assets::Assets;
 use crate::content::{self, HtmlData, Rows};
 use crate::draw::layers::KANJI_LAYER;
@@ -45,45 +48,11 @@ pub const WEBSIZE: [f32; 4] = [118.0, 140.0, 206.0, 376.0];
 pub const PAGE_W: i32 = 353;
 /// `MovePoint`: pixels a page scrolls a step.
 pub const MOVE_POINT: i32 = 6;
-/// `CurRepeat`: frames of repeat input before the first repeat, then between.
-pub const REPEAT_FIRST: i16 = 30;
-pub const REPEAT_NEXT: i16 = 9;
 /// `mask = ccMask(20, 0)`: the list's sprite.
 pub const MASK_PACKETS: usize = 20;
 /// `webnewsList[n]`: posted and read (`DeleteWeb`). 0 is not posted; any
 /// other value (1 from event opcode 111) is posted and unread.
 pub const NEWS_READ: u8 = 3;
-
-/// The cells of `TEX_xddcurs1` (wu, wv in 1/16 texels; w, h).
-pub mod cell {
-    pub const NEW: (i32, i32, i32, i32) = (0, 880, 25, 9);
-    pub const CURSOR: (i32, i32, i32, i32) = (208, 0, 14, 11);
-    pub const SCROLL: (i32, i32, i32, i32) = (0, 368, 7, 7);
-}
-
-/// The pad as News tests it.
-#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
-struct Keys {
-    direct: u32,
-    push: u32,
-    unpush: u32,
-    repeat: u32,
-    ok: u32,
-    cancel: u32,
-}
-
-impl Keys {
-    fn of(pad: &Pad, save: &SaveState) -> Keys {
-        Keys {
-            direct: pad.direct.bits(),
-            push: pad.push.bits(),
-            unpush: pad.unpush.bits(),
-            repeat: pad.repeat.bits(),
-            ok: save.ok(),
-            cancel: save.cancel(),
-        }
-    }
-}
 
 /// A page's texture, found when its file loads.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -113,9 +82,8 @@ pub struct News {
     pub hi: i32,
     /// +0x28 `PreMode`: 0 opening, 1 shown, 3 closing.
     pub pre_mode: i32,
-    pushflg: i32,
-    pushcnt: i32,
-    repeat_count: i16,
+    /// `pushflg`, `pushcnt`, `RepeatCount`.
+    rep: CurRepeat,
     /// +0x48 `NewWebNum`: headlines not yet read (the second NEW mark).
     pub new_web_num: i32,
     kill_flg: i8,
@@ -151,9 +119,7 @@ impl News {
             min_max: 0,
             hi: 0,
             pre_mode: 0,
-            pushflg: 0,
-            pushcnt: 0,
-            repeat_count: REPEAT_FIRST,
+            rep: CurRepeat::default(),
             new_web_num: 0,
             kill_flg: 0,
             subkill: 0,
@@ -271,8 +237,8 @@ impl News {
         self.write_list(x);
         if self.set_page() {
             self.web_mode = 3;
-            self.pushflg = 0;
-            self.pushcnt = 0;
+            self.rep.push_flg = 0;
+            self.rep.push_cnt = 0;
             x.req.push(Request::EnableReset(true));
         }
     }
@@ -341,38 +307,14 @@ impl News {
         x.views.kanji = frame(LAYSIZE);
     }
 
-    /// `CurRepeat(key)`, inlined in MoveCur.
-    fn cur_repeat(&mut self, k: Keys, key: u32) -> bool {
-        if k.push & key != 0 {
-            self.pushflg = 1;
-            return true;
-        }
-        if k.unpush & key != 0 {
-            self.repeat_count = REPEAT_FIRST;
-            self.pushflg = 0;
-            return false;
-        }
-        if k.repeat & key != 0 {
-            self.pushcnt += 1;
-            if self.pushcnt == i32::from(self.repeat_count) {
-                self.repeat_count = REPEAT_NEXT;
-                self.pushcnt = 2;
-                return true;
-            }
-        }
-        false
-    }
-
     /// `MoveCur` (0x0040dc10): the list cursor and scroll.
     fn move_cur(&mut self, x: &mut MailCtx, k: Keys) {
         let n = self.list.len() as i32;
         if k.push & k.cancel != 0 {
-            self.pushflg = 0;
-            self.pushcnt = 0;
-            self.repeat_count = REPEAT_FIRST;
+            self.rep = CurRepeat::default();
         }
         let mut d = 0;
-        if self.cur_repeat(k, Buttons::UP.bits()) {
+        if self.rep.step(&k, Buttons::UP.bits()) {
             x.req.push(Request::Se(Se(6)));
             self.list_no -= 1;
             d = 2;
@@ -380,7 +322,7 @@ impl News {
                 self.list_no = n - 1;
                 self.min_max = (n - ROWS).max(0);
             }
-        } else if self.cur_repeat(k, Buttons::DOWN.bits()) {
+        } else if self.rep.step(&k, Buttons::DOWN.bits()) {
             self.list_no += 1;
             x.req.push(Request::Se(Se(6)));
             d = 1;
@@ -399,32 +341,11 @@ impl News {
 
     /// `SetLength` (0x0040e5d0): the list's scroll bar.
     fn set_length(&mut self, x: &mut MailCtx) {
-        use crate::eef::{add, div, from_int, le, mul, sub};
+        use crate::eef::sub;
         let n = self.list.len() as i32;
-        let travel = SCRSIZE[2];
-        let mut len = mul(travel, div(from_int(ROWS << 4), from_int(n << 4)));
-        if !le(len, travel) {
-            len = travel;
-        }
-        let rest = sub(travel, len);
-        let step = div(rest, from_int(n - ROWS));
-        let dy = if self.list_no == n - 1 {
-            add(SCRSIZE[1], rest)
-        } else {
-            add(SCRSIZE[1], mul(step, from_int(self.min_max)))
-        };
+        let (len, dy) = bar_extent(SCRSIZE[2], ROWS, n, SCRSIZE[1], self.min_max, self.list_no == n - 1);
         let Some(m) = self.mask.as_mut() else { return };
-        let (wu, wv, su, sv) = cell::SCROLL;
-        m.wu = wu;
-        m.wv = wv;
-        m.wi = 1;
-        m.su = su;
-        m.sv = sv;
-        m.sx = SCRSIZE[3];
-        m.sy = len;
-        m.dx = sub(sub(LAYSIZE[3], SCRSIZE[3]), 1.0);
-        m.dy = dy;
-        m.make_packet(0, &x.views.kanji);
+        scroll_bar(m, [sub(sub(LAYSIZE[3], SCRSIZE[3]), 1.0), dy, SCRSIZE[3], len], &x.views.kanji);
     }
 
     /// `WriteList` (0x0040e0f0): the rows, the NEW tags and the cursor.
@@ -459,17 +380,9 @@ impl News {
     /// `TimeAlphaCurDraw(x, y, 0, NULL)` (0x0040e3c0): the blinking cursor,
     /// sent with whatever the mask has queued.
     fn time_alpha_cur_draw(&mut self, x: &mut MailCtx, px: i32, py: i32) {
-        let a = cursor_alpha(x.count, x.frame_rate);
-        let view = x.views.kanji;
         let Some(m) = self.mask.as_mut() else { return };
-        m.colour[3] = a;
-        let (wu, wv, w, h) = cell::CURSOR;
-        m.cell(wu, wv, w, h);
-        m.dx = px as f32;
-        m.dy = py as f32;
-        m.make_packet(0, &view);
-        m.send(&mut x.ctx.layers);
-        m.colour[3] = 0x80;
+        let a = cursor_alpha(x.count, x.frame_rate);
+        blink_cursor(m, a, cell::CURSOR, (px, py), &x.views.kanji, &mut x.ctx.layers);
     }
 
     /// The page's height (`hight`).
@@ -484,38 +397,38 @@ impl News {
         let height = from_int(self.page_height());
         let win = WEBSIZE[2];
         if k.push & k.cancel != 0 {
-            self.pushflg = 0;
-            self.pushcnt = 0;
+            self.rep.push_flg = 0;
+            self.rep.push_cnt = 0;
         }
         if k.direct & Buttons::UP.bits() != 0 {
-            self.pushflg = -1;
+            self.rep.push_flg = -1;
         } else if k.direct & Buttons::DOWN.bits() != 0 {
-            self.pushflg = 1;
+            self.rep.push_flg = 1;
         }
-        if (self.pushflg == -1 && k.direct & Buttons::UP.bits() == 0)
-            || (self.pushflg == 1 && k.direct & Buttons::DOWN.bits() == 0)
+        if (self.rep.push_flg == -1 && k.direct & Buttons::UP.bits() == 0)
+            || (self.rep.push_flg == 1 && k.direct & Buttons::DOWN.bits() == 0)
         {
-            self.pushflg = 0;
-            self.pushcnt = 0;
+            self.rep.push_flg = 0;
+            self.rep.push_cnt = 0;
         }
-        if self.pushflg == -1 {
-            self.pushcnt += 1;
-            if self.pushcnt >= 4 {
-                self.pushcnt = 2;
+        if self.rep.push_flg == -1 {
+            self.rep.push_cnt += 1;
+            if self.rep.push_cnt >= 4 {
+                self.rep.push_cnt = 2;
                 self.hi -= MOVE_POINT;
-            } else if self.pushcnt == 1 {
+            } else if self.rep.push_cnt == 1 {
                 self.hi -= MOVE_POINT;
             }
             if self.hi < 0 {
                 self.hi = 0;
             }
         }
-        if self.pushflg == 1 {
-            self.pushcnt += 1;
-            if self.pushcnt >= 4 {
-                self.pushcnt = 2;
+        if self.rep.push_flg == 1 {
+            self.rep.push_cnt += 1;
+            if self.rep.push_cnt >= 4 {
+                self.rep.push_cnt = 2;
                 self.hi += MOVE_POINT;
-            } else if self.pushcnt == 1 {
+            } else if self.rep.push_cnt == 1 {
                 self.hi += MOVE_POINT;
             }
             let max = sub(height, win);
@@ -567,19 +480,8 @@ impl News {
         } else {
             add(SCRWEB[1], mul(step, k))
         };
-        let view = x.views.kanji;
         let Some(m) = self.web_scrmask.as_mut() else { return };
-        let (wu, wv, su, sv) = cell::SCROLL;
-        m.wu = wu;
-        m.wv = wv;
-        m.wi = 1;
-        m.su = su;
-        m.sv = sv;
-        m.sx = SCRWEB[3];
-        m.sy = len;
-        m.dx = dx;
-        m.dy = dy;
-        m.make_packet(0, &view);
+        scroll_bar(m, [dx, dy, SCRWEB[3], len], &x.views.kanji);
     }
 
     /// `DrawBack` (0x0040dba0): the page and its bar while a page shows,
@@ -636,17 +538,17 @@ pub mod probe {
         /// the count at 30.
         pub fn probe_list(&mut self, n: usize) {
             self.list = (0..n).map(|i| i % self.table.len()).collect();
-            (self.list_no, self.min_max, self.pushflg, self.pushcnt, self.repeat_count) = (0, 0, 0, 0, REPEAT_FIRST);
+            (self.list_no, self.min_max, self.rep) = (0, 0, CurRepeat::default());
         }
 
         /// (listNO, MinMax, pushflg, pushcnt, RepeatCount).
         pub fn probe_state(&self) -> (i32, i32, i32, i32, i16) {
-            (self.list_no, self.min_max, self.pushflg, self.pushcnt, self.repeat_count)
+            (self.list_no, self.min_max, self.rep.push_flg, self.rep.push_cnt, self.rep.repeat_count)
         }
 
         /// One MoveCur with the pad (direct, push, unpush, repeat).
         pub fn probe_move_cur(&mut self, x: &mut MailCtx, pad: [u32; 4]) {
-            let k = probe_keys(x, pad);
+            let k = Keys::probe(pad, x.save);
             self.move_cur(x, k);
         }
 
@@ -670,7 +572,7 @@ pub mod probe {
             self.table = Keyed::with(*self.table.key(), rows);
             self.html = Some(0);
             self.hi = hi;
-            (self.pushflg, self.pushcnt) = (0, 0);
+            (self.rep.push_flg, self.rep.push_cnt) = (0, 0);
         }
 
         /// SetWebLength: the bar's (dy, sy).
@@ -684,13 +586,9 @@ pub mod probe {
 
         /// One WebMove: (Hi, pushflg, pushcnt) after.
         pub fn probe_web_move(&mut self, x: &mut MailCtx, pad: [u32; 4]) -> (i32, i32, i32) {
-            let k = probe_keys(x, pad);
+            let k = Keys::probe(pad, x.save);
             self.web_move(k);
-            (self.hi, self.pushflg, self.pushcnt)
+            (self.hi, self.rep.push_flg, self.rep.push_cnt)
         }
-    }
-
-    fn probe_keys(x: &MailCtx, pad: [u32; 4]) -> Keys {
-        Keys { direct: pad[0], push: pad[1], unpush: pad[2], repeat: pad[3], ok: x.save.ok(), cancel: x.save.cancel() }
     }
 }
