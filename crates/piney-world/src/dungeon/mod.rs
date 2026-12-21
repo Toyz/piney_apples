@@ -2289,10 +2289,10 @@ impl DungeonArea {
                         clut_swaps: if anm.special { Vec::new() } else { self.rooms.clut_swaps.clone() },
                     };
                     draw::model(
-                    &mut draw::Target { layers, layer: OBJ_LAYER, to_screen },
-                    &d,
-                    &draw::ModelOpts { edits: None, fog: draw::Fogging::Depth(depth), ..Default::default() },
-                );
+                        &mut draw::Target { layers, layer: OBJ_LAYER, to_screen },
+                        &d,
+                        &draw::ModelOpts { edits: None, fog: draw::Fogging::Depth(depth), ..Default::default() },
+                    );
                 }
             }
         }

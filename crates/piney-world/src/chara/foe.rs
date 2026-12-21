@@ -307,10 +307,10 @@ impl Model {
                 clut_swaps: swaps.clone(),
             };
             draw::model(
-                    &mut draw::Target { layers, layer, to_screen },
-                    &d,
-                    &draw::ModelOpts { edits: None, fog, ..Default::default() },
-                );
+                &mut draw::Target { layers, layer, to_screen },
+                &d,
+                &draw::ModelOpts { edits: None, fog, ..Default::default() },
+            );
         }
         if self.shadow {
             let tp = |a: f32| ee::f(ee::mul(alpha.to_bits(), a.to_bits()));

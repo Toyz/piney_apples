@@ -449,7 +449,11 @@ impl MagicCircle {
                     morph,
                     clut_swaps: self.swaps.clone(),
                 };
-                wdraw::model(&mut wdraw::Target { layers, layer: *layer, to_screen }, &draw, &wdraw::ModelOpts::default());
+                wdraw::model(
+                    &mut wdraw::Target { layers, layer: *layer, to_screen },
+                    &draw,
+                    &wdraw::ModelOpts::default(),
+                );
             }
         }
     }

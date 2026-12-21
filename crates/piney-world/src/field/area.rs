@@ -705,10 +705,10 @@ impl FieldArea {
                             clut_swaps: Vec::new(),
                         };
                         draw::model(
-                    &mut draw::Target { layers, layer, to_screen },
-                    &d,
-                    &draw::ModelOpts { edits: self.lit.get(&model), fog: f, ..Default::default() },
-                );
+                            &mut draw::Target { layers, layer, to_screen },
+                            &d,
+                            &draw::ModelOpts { edits: self.lit.get(&model), fog: f, ..Default::default() },
+                        );
                     }
                 }
                 None => {
@@ -731,10 +731,10 @@ impl FieldArea {
                             clut_swaps: Vec::new(),
                         };
                         draw::model(
-                    &mut draw::Target { layers, layer, to_screen },
-                    &d,
-                    &draw::ModelOpts { edits: self.lit.get(&model), fog: f, ..Default::default() },
-                );
+                            &mut draw::Target { layers, layer, to_screen },
+                            &d,
+                            &draw::ModelOpts { edits: self.lit.get(&model), fog: f, ..Default::default() },
+                        );
                     }
                 }
             }
@@ -803,10 +803,10 @@ impl FieldArea {
             };
             let f = fog_at(world.w_axis.truncate());
             draw::model(
-                    &mut draw::Target { layers, layer: FLOOR_LAYER, to_screen },
-                    &dr,
-                    &draw::ModelOpts { edits: Some(&self.cover_edits[i]), fog: f, ..Default::default() },
-                );
+                &mut draw::Target { layers, layer: FLOOR_LAYER, to_screen },
+                &dr,
+                &draw::ModelOpts { edits: Some(&self.cover_edits[i]), fog: f, ..Default::default() },
+            );
         }
     }
 

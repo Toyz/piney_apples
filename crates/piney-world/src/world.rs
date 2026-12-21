@@ -25,7 +25,6 @@ use crate::area::{AreaMap, Disp, EnterCx, Exit, Scene, WorldMan, kind};
 use crate::camera::{CamPad, Camera, Scheme};
 use crate::carry::Carry;
 use crate::chara::body::{Body, BodyLook, TRALL};
-use crate::town::AnimDraw;
 use crate::chara::kite::Kite as KiteModel;
 use crate::combat::cast::load_looks;
 use crate::combat::{self, BattleData, Combat, Look, Show};
@@ -37,6 +36,7 @@ use crate::field::def::FieldDef;
 use crate::hit::Hits;
 use crate::sprite::{EffSprite, EffState};
 use crate::systems::{Carried, MapEvent, Signal};
+use crate::town::AnimDraw;
 use crate::{FADE_FRAMES, FRAME_RATE, HOLD_FRAMES, Phase, draw};
 
 pub mod cast;
@@ -3279,7 +3279,8 @@ impl World {
                 // The spring (ccGimEtc row 20): its water on refLayer at
                 // the matrix it set, SetBlendType(4).
                 (Look::Gimmick(20), Some(m)) => {
-                    let mut t = draw::Target { layers: &mut ctx.layers, layer: crate::field::area::REF_LAYER, to_screen };
+                    let mut t =
+                        draw::Target { layers: &mut ctx.layers, layer: crate::field::area::REF_LAYER, to_screen };
                     let look = BodyLook::new(1.0, lights);
                     a.ch.body.draw(&mut t, &a.ch.play, piney_data::vu0::to_mat4(m), &look);
                 }
@@ -3315,7 +3316,8 @@ impl World {
                     let alpha = ee::f(a.alpha);
                     let (p, d) = (a.ch.pos, a.ch.dirc);
                     draw::char_shadow(&mut ctx.layers, a.shadow, a.ch.height, |l| {
-                        let look = BodyLook { shaded, clut_swaps: &a.swaps, arms: Some(arms), ..BodyLook::new(alpha, lights) };
+                        let look =
+                            BodyLook { shaded, clut_swaps: &a.swaps, arms: Some(arms), ..BodyLook::new(alpha, lights) };
                         a.ch.body.draw_char(l, to_screen, &a.ch.play, p, d, &look)
                     });
                 }
@@ -3323,8 +3325,11 @@ impl World {
                 // (Corbenik's seeds, roots and eyes), in its blend.
                 (Look::Boss, Some(m)) => {
                     let mut t = draw::Target { layers: &mut ctx.layers, layer: draw::CHAR_LAYER, to_screen };
-                    let look =
-                        BodyLook { clut_swaps: &a.swaps, fog: a.ch.blend.into(), ..BodyLook::new(ee::f(a.alpha), lights) };
+                    let look = BodyLook {
+                        clut_swaps: &a.swaps,
+                        fog: a.ch.blend.into(),
+                        ..BodyLook::new(ee::f(a.alpha), lights)
+                    };
                     a.ch.body.draw(&mut t, &a.ch.play, piney_data::vu0::to_mat4(m), &look);
                 }
                 // ccChar::Draw with the character's blend (an affect's

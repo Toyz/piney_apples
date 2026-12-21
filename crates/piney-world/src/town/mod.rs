@@ -656,7 +656,17 @@ pub struct AnimDraw<'a> {
 impl<'a> AnimDraw<'a> {
     /// `play` of `file` under `root`, opaque, as its own data has it.
     pub fn new(file: &'a SceneFile, play: &'a Play, root: Mat4) -> Self {
-        AnimDraw { file, play, root, extra: &[], alpha: 1.0, rows: None, lights: None, fog: draw::Fogging::None, blend: None }
+        AnimDraw {
+            file,
+            play,
+            root,
+            extra: &[],
+            alpha: 1.0,
+            rows: None,
+            lights: None,
+            fog: draw::Fogging::None,
+            blend: None,
+        }
     }
 }
 
