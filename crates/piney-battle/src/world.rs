@@ -159,6 +159,79 @@ pub trait World {
     }
 }
 
+/// Every [`World`] method answered by the world a field holds as `&mut`:
+/// `impl World for Handle<'_, W> { world_via!(world); }` for a handle that
+/// moves through a world it borrows (the party's movement, Kite's host).
+#[macro_export]
+macro_rules! world_via {
+    ($($f:ident).+) => {
+        fn w2p(&mut self, pos: $crate::geom::V4) -> $crate::geom::V4 {
+            $crate::world::World::w2p(&mut *self.$($f).+, pos)
+        }
+        fn p2w(&mut self, pos: $crate::geom::V4) -> $crate::geom::V4 {
+            $crate::world::World::p2w(&mut *self.$($f).+, pos)
+        }
+        fn land(&mut self, pos: $crate::geom::V4, mask: u32) -> $crate::geom::F {
+            $crate::world::World::land(&mut *self.$($f).+, pos, mask)
+        }
+        fn hit_attribute(&mut self) -> u32 {
+            $crate::world::World::hit_attribute(&mut *self.$($f).+)
+        }
+        fn line(&mut self, from: $crate::geom::V4, to: $crate::geom::V4, mask: u32, kind: i32) -> $crate::geom::F {
+            $crate::world::World::line(&mut *self.$($f).+, from, to, mask, kind)
+        }
+        fn collide(&mut self, who: usize, hit: &mut $crate::world::CharHit) -> i32 {
+            $crate::world::World::collide(&mut *self.$($f).+, who, hit)
+        }
+        fn hit_char_type(&mut self) -> u32 {
+            $crate::world::World::hit_char_type(&mut *self.$($f).+)
+        }
+        fn hit_switch(&mut self, who: usize, hit: &mut $crate::world::CharHit, on: bool) {
+            $crate::world::World::hit_switch(&mut *self.$($f).+, who, hit, on)
+        }
+        fn hit_sync(&mut self, who: usize, hit: &$crate::world::CharHit) {
+            $crate::world::World::hit_sync(&mut *self.$($f).+, who, hit)
+        }
+        fn camera_deg(&mut self, pos: $crate::geom::V4, deg: i16) -> bool {
+            $crate::world::World::camera_deg(&mut *self.$($f).+, pos, deg)
+        }
+        fn camera_transparency(
+            &mut self,
+            pos: $crate::geom::V4,
+            width: $crate::geom::F,
+            height: $crate::geom::F,
+            far: $crate::geom::F,
+            len: $crate::geom::F,
+        ) -> $crate::geom::F {
+            $crate::world::World::camera_transparency(&mut *self.$($f).+, pos, width, height, far, len)
+        }
+        fn enemy_ccs(&mut self, who: usize, row: i32) {
+            $crate::world::World::enemy_ccs(&mut *self.$($f).+, who, row)
+        }
+        fn anim_set(&mut self, who: usize, slot: $crate::world::AnmSlot, name: &str) {
+            $crate::world::World::anim_set(&mut *self.$($f).+, who, slot, name)
+        }
+        fn anim_frame(&mut self, who: usize, slot: $crate::world::AnmSlot) -> u16 {
+            $crate::world::World::anim_frame(&mut *self.$($f).+, who, slot)
+        }
+        fn anim_forward(&mut self, who: usize, slot: $crate::world::AnmSlot, step: u16) -> i16 {
+            $crate::world::World::anim_forward(&mut *self.$($f).+, who, slot, step)
+        }
+        fn anim_notes(&mut self, who: usize, slot: $crate::world::AnmSlot) -> Vec<$crate::world::Note> {
+            $crate::world::World::anim_notes(&mut *self.$($f).+, who, slot)
+        }
+        fn eff_pat_num(&mut self, who: usize, name: &str) -> Option<u16> {
+            $crate::world::World::eff_pat_num(&mut *self.$($f).+, who, name)
+        }
+        fn hand_r(&mut self, who: usize) -> Option<$crate::geom::M4> {
+            $crate::world::World::hand_r(&mut *self.$($f).+, who)
+        }
+        fn control_mode(&mut self, who: usize) -> bool {
+            $crate::world::World::control_mode(&mut *self.$($f).+, who)
+        }
+    };
+}
+
 /// The bodies' half of `ccCharHit::CollisionDetection` (main 0x00153470):
 /// the push out of each of `others` (their place, radius and kind, in the
 /// list's order, the body itself left out) whose kind `mask` names, `r1 +

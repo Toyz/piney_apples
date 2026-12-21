@@ -8,7 +8,6 @@
 //! everything the call can change, as the harness reads the game's memory.
 
 use piney_data::cc::MINUS_ONE;
-use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::OnceLock;
 
@@ -886,8 +885,7 @@ impl Case {
     /// movement passes on, its runtime).
     fn main_with_movement(&mut self, t: &Tables, kt: &KiteTables, keep: &mut Keep) {
         let Case { scene, ents, party, game, save, crew, rng, script, me, p, input, env, .. } = self;
-        let cell = RefCell::new(script);
-        let mut host = Host { t, mt: motion_tables(), party, game, keep, spc_registry_num: 0, world: &cell };
+        let mut host = Host { t, mt: motion_tables(), party, game, keep, spc_registry_num: 0, world: script };
         let mut cx = Cx { t, kt, scene, party, save, crew, game, ents, env, input, p, rng, w: &mut host };
         kite::main(&mut cx, *me);
     }

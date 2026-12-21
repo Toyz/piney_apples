@@ -693,10 +693,17 @@ Where the code does by hand, per kind, what a system should do once:
 - [x] `VOICE_ENGLISH` / `DVD` OnceLocks into `SessionOptions`. (worklog
       687: the session holds them; `--voice` goes into every save state
       beside the rules, `SaveState::voice`.)
-- [ ] Audio's `kept_loop` belongs to Magus; `BossEnv.cc` required (no
+- [x] Audio's `kept_loop` belongs to Magus; `BossEnv.cc` required (no
       throwaway generator); `RefCell<&mut W>` in party motion and kite into
       a context struct. (worklog 688: the kept loop keyed by its keeper,
-      `BossEnv.cc` one cell for the boss's frame; the RefCell is left.)
+      `BossEnv.cc` one cell for the boss's frame; worklog 689: `Movement`
+      borrows the world once and is the context, `Follow` and
+      `fellow::Frame` take one `WorldRuntime` / `FellowRuntime`, the movers
+      reach the world through `Runtime::navi`.)
+- [ ] The two other `RefCell<&mut ..>`: `enemy::races::WorldFrame` (a
+      `&mut dyn World` behind the enemy AI's `&self` `Frame` trait) and
+      `combat::boss::FieldView`'s `Hits` shared by the collide and land
+      closures.
 - [ ] Pattern tables copied with `.to_vec()` per change: slices.
 - [ ] Draw parameter structs (`Target`, `AnimDraw`, `BodyPose`,
       `ModelOpts`, `Draw::plain`), battle (`BattleCx`, `SkillCall`, `ItemCx`,

@@ -40,10 +40,10 @@ use piney_battle::param::{SpcParam, cond};
 use piney_battle::party::fellow::{self, MotionTables};
 use piney_battle::party::frame::{SpcOut, SpcThread};
 use piney_battle::party::kite::{self, KiteTables, MapBounds};
-use piney_battle::party::motion::{Keep, Movement, Share};
+use piney_battle::party::motion::{Keep, Movement};
 use piney_battle::party::{
     self,
-    ai::{Ai as BAi, Crew, Parts, Runtime},
+    ai::{Ai as BAi, Crew, Parts},
 };
 use piney_battle::rand::{Genrand, Rand, Rng};
 use piney_battle::rules::affect::{self, AffectCtx};
@@ -629,22 +629,6 @@ pub(crate) fn item_env(
         sys_msg_id: crew.sys_msg_id(cp) as u16,
         running_attack: skills.attack_running(cp),
         ..Default::default()
-    }
-}
-
-/// A [`Runtime`] handing each call to the world in the cell.
-#[derive(Clone)]
-struct Own<'c, 'w, W: ?Sized>(&'c RefCell<&'w mut W>);
-
-impl<W: Runtime + ?Sized> Runtime for Own<'_, '_, W> {
-    fn call(&mut self, call: party::ai::Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
-        self.0.borrow_mut().call(call, scene, crew, rng)
-    }
-    fn call_ctx(&mut self, call: party::ai::Call, p: Parts<'_>) -> i32 {
-        self.0.borrow_mut().call_ctx(call, p)
-    }
-    fn w2p(&mut self, pos: V4) -> V4 {
-        Runtime::w2p(&mut **self.0.borrow_mut(), pos)
     }
 }
 
@@ -1718,7 +1702,6 @@ impl Combat {
                 bounds,
                 menu: true,
             };
-            let cell = RefCell::new(&mut stage);
             let mut host = kite::Host {
                 t,
                 mt: &d.mt,
@@ -1726,7 +1709,7 @@ impl Combat {
                 game: &game,
                 keep: &mut self.keep,
                 spc_registry_num: registry_num,
-                world: &cell,
+                world: &mut stage,
             };
             let mut cx = kite::Cx {
                 t,
@@ -1820,19 +1803,15 @@ impl Combat {
             let chk = |c: usize| checks.get(c).copied().unwrap_or(0);
             let field = fellow::Field { gho_flag: stage.cast.gate.flag(), warp_flag: false };
             let out = {
-                let cell = RefCell::new(&mut stage);
-                let mut own = Own(&cell);
-                let mut rt = Movement {
+                let mut movement = Movement {
                     t,
                     mt: &d.mt,
                     party: &party,
                     game: &game,
                     keep: &mut self.keep,
                     spc_registry_num: registry_num,
-                    world: &cell,
-                    inner: &mut own,
+                    world: &mut stage,
                 };
-                let mut share = Share::new(&cell);
                 let mut fr = fellow::Frame {
                     t,
                     mt: &d.mt,
@@ -1845,8 +1824,7 @@ impl Combat {
                     ents: &ents,
                     env: &env,
                     rng: &mut x.gens.rand,
-                    world: &mut share,
-                    rt: &mut rt,
+                    world: &mut movement,
                     menu: true,
                     skill_check: &chk,
                     out: Vec::new(),

@@ -25,6 +25,7 @@ use crate::rules::exp::Party;
 use crate::rules::skill::target_condition_by_skill;
 use crate::scene::Scene;
 use crate::tables::Tables;
+use crate::world::World;
 
 /// 0.8f: the eye height, as a fraction of the character's height, a line
 /// of sight is checked from and to.
@@ -1221,7 +1222,20 @@ pub trait Runtime {
     fn foe_condition_skills(&mut self, _ch: usize) -> i32 {
         0
     }
+    /// The world the navigation reads (`navi_point`, the route and path
+    /// searches), for a runtime that moves through one (the movers'
+    /// [`crate::party::motion::Movement`]); None for one that does not.
+    fn navi(&mut self) -> Option<&mut dyn crate::party::navi::NaviWorld> {
+        None
+    }
 }
+
+/// A [`Runtime`] that is also the [`World`] its calls move through: what
+/// the following ([`crate::party::follow::Follow`]) is handed, one borrow
+/// for both, as the game's `ccAI` reaches both from one place.
+pub trait WorldRuntime: World + Runtime {}
+
+impl<T: World + Runtime + ?Sized> WorldRuntime for T {}
 
 /// A [`Ctx`] without its runtime: what [`Runtime::call_ctx`] is handed.
 pub struct Parts<'b> {

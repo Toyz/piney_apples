@@ -7,8 +7,6 @@
 //! [`KiteWorld`], and [`Host`] has the party AI's movement performed by the
 //! ported code. The acts and the frame are in docs/engine/battle.md ("Kite").
 
-use std::cell::RefCell;
-
 use piney_data::save::SaveData;
 use piney_data::volume::Volume;
 
@@ -605,13 +603,11 @@ impl Cx<'_> {
 // The host: the party's movement performed by the ported code
 
 /// A [`KiteWorld`] over a world `W` whose party-AI calls are performed by the
-/// ported code: its [`Runtime`] is [`crate::party::motion::Movement`], and what
-/// that does not perform goes on to `W`'s own. `W` is shared through a
-/// [`RefCell`] with the movement, which calls the world while Kite's frame
-/// holds it; each call borrows it for the call alone. A host keeps
-/// [`crate::party::motion::Keep`] across frames and makes one of these for each
-/// call into this module.
-pub struct Host<'a, 'c, 'w, W: ?Sized> {
+/// ported code: its [`Runtime`] is [`crate::party::motion::Movement`] over
+/// the same world, and what that does not perform goes on to `W`'s own. A
+/// host keeps [`crate::party::motion::Keep`] across frames and makes one of
+/// these for each call into this module.
+pub struct Host<'a, W> {
     pub t: &'a Tables,
     pub mt: &'a MotionTables,
     /// `ccPartyManager`: Kite is member 0.
@@ -622,131 +618,67 @@ pub struct Host<'a, 'c, 'w, W: ?Sized> {
     pub keep: &'a mut Keep,
     /// `ccSpcRegistryNum()` (gcmn 0x005a1620).
     pub spc_registry_num: i32,
-    pub world: &'c RefCell<&'w mut W>,
+    pub world: &'a mut W,
 }
 
-/// `W`'s own [`Runtime`], borrowed from the cell for each call: the
-/// movement's `inner`.
-#[derive(Clone)]
-struct Own<'c, 'w, W: ?Sized>(&'c RefCell<&'w mut W>);
-
-impl<W: Runtime + ?Sized> Runtime for Own<'_, '_, W> {
-    fn call(&mut self, call: Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
-        self.0.borrow_mut().call(call, scene, crew, rng)
-    }
-    fn call_ctx(&mut self, call: Call, p: ai::Parts<'_>) -> i32 {
-        self.0.borrow_mut().call_ctx(call, p)
-    }
-    fn w2p(&mut self, pos: V4) -> V4 {
-        Runtime::w2p(&mut **self.0.borrow_mut(), pos)
-    }
-}
-
-impl<W: KiteWorld + NaviWorld + ?Sized> Host<'_, '_, '_, W> {
-    /// `f` on the movement of this call.
-    fn movement<R>(&mut self, f: impl FnOnce(&mut dyn Runtime) -> R) -> R {
-        let mut own = Own(self.world);
-        let mut m = Movement {
+impl<W: KiteWorld + NaviWorld> Host<'_, W> {
+    /// The movement of this call, over the host's world.
+    fn movement(&mut self) -> Movement<'_, W> {
+        Movement {
             t: self.t,
             mt: self.mt,
             party: self.party,
             game: self.game,
             keep: &mut *self.keep,
             spc_registry_num: self.spc_registry_num,
-            world: self.world,
-            inner: &mut own,
-        };
-        f(&mut m)
+            world: &mut *self.world,
+        }
     }
 }
 
-impl<W: KiteWorld + NaviWorld + ?Sized> Runtime for Host<'_, '_, '_, W> {
+impl<W: KiteWorld + NaviWorld> Runtime for Host<'_, W> {
     fn call(&mut self, call: Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
-        self.movement(|m| m.call(call, scene, crew, rng))
+        self.movement().call(call, scene, crew, rng)
     }
     fn call_ctx(&mut self, call: Call, p: ai::Parts<'_>) -> i32 {
-        self.movement(|m| m.call_ctx(call, p))
+        self.movement().call_ctx(call, p)
     }
     fn w2p(&mut self, pos: V4) -> V4 {
-        World::w2p(&mut **self.world.borrow_mut(), pos)
+        World::w2p(&mut *self.world, pos)
     }
 }
 
-impl<W: World + ?Sized> World for Host<'_, '_, '_, W> {
-    fn w2p(&mut self, pos: V4) -> V4 {
-        World::w2p(&mut **self.world.borrow_mut(), pos)
-    }
-    fn p2w(&mut self, pos: V4) -> V4 {
-        self.world.borrow_mut().p2w(pos)
-    }
-    fn land(&mut self, pos: V4, mask: u32) -> F {
-        self.world.borrow_mut().land(pos, mask)
-    }
-    fn hit_attribute(&mut self) -> u32 {
-        self.world.borrow_mut().hit_attribute()
-    }
-    fn line(&mut self, from: V4, to: V4, mask: u32, kind: i32) -> F {
-        self.world.borrow_mut().line(from, to, mask, kind)
-    }
-    fn collide(&mut self, who: usize, hit: &mut CharHit) -> i32 {
-        self.world.borrow_mut().collide(who, hit)
-    }
-    fn hit_char_type(&mut self) -> u32 {
-        self.world.borrow_mut().hit_char_type()
-    }
-    fn hit_switch(&mut self, who: usize, hit: &mut CharHit, on: bool) {
-        self.world.borrow_mut().hit_switch(who, hit, on)
-    }
-    fn camera_deg(&mut self, pos: V4, deg: i16) -> bool {
-        self.world.borrow_mut().camera_deg(pos, deg)
-    }
-    fn camera_transparency(&mut self, pos: V4, width: F, height: F, far: F, len: F) -> F {
-        self.world.borrow_mut().camera_transparency(pos, width, height, far, len)
-    }
-    fn enemy_ccs(&mut self, who: usize, row: i32) {
-        self.world.borrow_mut().enemy_ccs(who, row)
-    }
-    fn anim_set(&mut self, who: usize, slot: AnmSlot, name: &str) {
-        self.world.borrow_mut().anim_set(who, slot, name)
-    }
-    fn anim_frame(&mut self, who: usize, slot: AnmSlot) -> u16 {
-        self.world.borrow_mut().anim_frame(who, slot)
-    }
-    fn anim_forward(&mut self, who: usize, slot: AnmSlot, step: u16) -> i16 {
-        self.world.borrow_mut().anim_forward(who, slot, step)
-    }
-    fn anim_notes(&mut self, who: usize, slot: AnmSlot) -> Vec<Note> {
-        self.world.borrow_mut().anim_notes(who, slot)
-    }
+impl<W: World> World for Host<'_, W> {
+    crate::world_via!(world);
 }
 
-impl<W: KiteWorld + NaviWorld + ?Sized> KiteWorld for Host<'_, '_, '_, W> {
+impl<W: KiteWorld + NaviWorld> KiteWorld for Host<'_, W> {
     fn out(&mut self, o: Out) {
-        self.world.borrow_mut().out(o)
+        self.world.out(o)
     }
     fn camera_type(&mut self) -> i32 {
-        self.world.borrow_mut().camera_type()
+        self.world.camera_type()
     }
     fn camera_id(&mut self) -> crate::camera::CamId {
-        self.world.borrow_mut().camera_id()
+        self.world.camera_id()
     }
     fn camera_rot(&mut self) -> V4 {
-        self.world.borrow_mut().camera_rot()
+        self.world.camera_rot()
     }
     fn camera_reset(&mut self) -> Option<F> {
-        self.world.borrow_mut().camera_reset()
+        self.world.camera_reset()
     }
     fn clear_camera_reset(&mut self) {
-        self.world.borrow_mut().clear_camera_reset()
+        self.world.clear_camera_reset()
     }
     fn camera_set_eye_level(&mut self, pos_eye: V4, angle: &mut V4) {
-        self.world.borrow_mut().camera_set_eye_level(pos_eye, angle)
+        self.world.camera_set_eye_level(pos_eye, angle)
     }
     fn camera_set_manual(&mut self, pos_view: V4) {
-        self.world.borrow_mut().camera_set_manual(pos_view)
+        self.world.camera_set_manual(pos_view)
     }
     fn camera_set(&mut self) {
-        self.world.borrow_mut().camera_set()
+        self.world.camera_set()
     }
     fn hit_check(
         &mut self,
@@ -757,25 +689,25 @@ impl<W: KiteWorld + NaviWorld + ?Sized> KiteWorld for Host<'_, '_, '_, W> {
         manual: bool,
         move_pos: &mut V4,
     ) -> i32 {
-        self.world.borrow_mut().hit_check(me, ch, hit, now_speed, manual, move_pos)
+        self.world.hit_check(me, ch, hit, now_speed, manual, move_pos)
     }
     fn hit_result(&mut self) -> Option<u32> {
-        self.world.borrow_mut().hit_result()
+        self.world.hit_result()
     }
     fn trans_mode(&mut self) -> bool {
-        self.world.borrow_mut().trans_mode()
+        self.world.trans_mode()
     }
     fn trans_center(&mut self) -> V4 {
-        self.world.borrow_mut().trans_center()
+        self.world.trans_center()
     }
     fn draw(&mut self, me: usize, pos: V4, set_transparency: F, transparency: &mut F) -> bool {
-        self.world.borrow_mut().draw(me, pos, set_transparency, transparency)
+        self.world.draw(me, pos, set_transparency, transparency)
     }
     fn skill_check(&mut self, scene: &Scene, ch: usize) -> i32 {
-        self.world.borrow_mut().skill_check(scene, ch)
+        self.world.skill_check(scene, ch)
     }
     fn gate_hacking_out(&mut self, me: usize, ch: &mut Char, p: &mut Player, spc: &mut Spc) {
-        self.world.borrow_mut().gate_hacking_out(me, ch, p, spc)
+        self.world.gate_hacking_out(me, ch, p, spc)
     }
 }
 

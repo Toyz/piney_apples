@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-688 entries: audio 55, battle 183, build 61, content 6, decomp 47, disc 6, engine 73, format 18, iop 3, render 142, save 30, script 69, test 305, tooling 84, ui 143, video 20, volumes 126, world 209. 208 entries still have open questions - [listed below](#still-open).
+689 entries: audio 55, battle 184, build 61, content 6, decomp 47, disc 6, engine 73, format 18, iop 3, render 142, save 30, script 69, test 305, tooling 84, ui 143, video 20, volumes 126, world 209. 208 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -700,6 +700,7 @@ The [reference](docs/README.md) says what is true now.
 | 686 | [Breath names held as the tables hold them; one interner](worklog/0686-breath-names-held-as-the-tables-hold-them-one-interner.md) | 2026-12-20 | battle, build |
 | 687 | [Voice and disc timing: session options, not process-wide OnceLocks](worklog/0687-voice-and-disc-timing-session-options-not-process-wide.md) | 2026-12-20 | engine, audio, build |
 | 688 | [The kept loop keyed by its keeper; BossEnv.cc required](worklog/0688-the-kept-loop-keyed-by-its-keeper-bossenv-cc-required.md) | 2026-12-20 | audio, battle |
+| 689 | [Party movement borrows its world once](worklog/0689-party-movement-borrows-its-world-once.md) | 2026-12-20 | battle |
 
 ## Still open
 

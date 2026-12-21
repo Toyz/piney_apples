@@ -107,6 +107,12 @@ pub trait FellowWorld: World {
     fn draw(&mut self, who: usize) -> bool;
 }
 
+/// A [`Runtime`] that is also the [`FellowWorld`] its calls move through:
+/// what a member's frame ([`Frame::world`]) is handed.
+pub trait FellowRuntime: FellowWorld + Runtime {}
+
+impl<T: FellowWorld + Runtime + ?Sized> FellowRuntime for T {}
+
 /// The field's globals a frame reads.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Field {
@@ -289,19 +295,11 @@ pub struct Frame<'a> {
     /// hit); `sp_regene_speed` is worked out here for the member.
     pub env: &'a Env,
     pub rng: &'a mut dyn Rng,
-    /// The world; with [`crate::party::motion::Movement`] for [`Frame::rt`],
-    /// a [`crate::party::motion::Share`] of the cell the movement holds:
-    ///
-    /// ```text
-    /// let cell = RefCell::new(&mut world);
-    /// let mut rt = Movement { world: &cell, keep: &mut keep, inner: &mut own, .. };
-    /// Frame { world: &mut Share::new(&cell), rt: &mut rt, .. }.main(me);
-    /// ```
-    pub world: &'a mut dyn FellowWorld,
-    /// The rest of the game: skill requests and everything the decisions
-    /// call, the following and the navigation included
-    /// ([`crate::party::motion::Movement`]).
-    pub rt: &'a mut dyn Runtime,
+    /// The world, and the rest of the game: skill requests and everything
+    /// the decisions call, the following and the navigation included. The
+    /// party's movement ([`crate::party::motion::Movement`]) is both, over
+    /// the world it borrows: `Frame { world: &mut movement, .. }.main(me)`.
+    pub world: &'a mut dyn FellowRuntime,
     /// What the affects need beyond the characters ([`AffectCtx`]): `ccMenu`
     /// exists (the party panel can shake), and `ccSkillCheck(ch)` (gcmn
     /// 0x005723e0, [`crate::rules::flow::Skills::check`]): the id of a character's
@@ -551,7 +549,7 @@ impl Frame<'_> {
     /// off.
     fn cancel(&mut self, me: usize) {
         let c = Call::SkillRequest { me, target: None, sid: 0 };
-        self.rt.call(c, self.scene, self.crew, self.rng);
+        self.world.call(c, self.scene, self.crew, self.rng);
     }
 
     /// `ccSkillDamageValue(this, tp, sid)` (0x00594e90), 0 with no target.
@@ -649,7 +647,7 @@ impl Frame<'_> {
         self.spc(me).move_pos = crate::geom::VF0;
         if !manual && self.world.trans_mode() {
             let dc = self.world.trans_center();
-            let dc = self.world.w2p(dc);
+            let dc = World::w2p(&mut *self.world, dc);
             let disk = self.sp(me).disk_offset;
             let c = &mut self.scene.chars[me];
             c.pos_p = crate::geom::vadd(dc, disk);
@@ -764,7 +762,7 @@ impl Frame<'_> {
 
     /// `posP = W2P(pos); pos = P2W(posP)`.
     fn frame_pos(&mut self, me: usize) {
-        let p = self.world.w2p(self.scene.chars[me].pos);
+        let p = World::w2p(&mut *self.world, self.scene.chars[me].pos);
         self.scene.chars[me].pos_p = p;
         self.scene.chars[me].pos = self.world.p2w(p);
     }
@@ -781,7 +779,7 @@ impl Frame<'_> {
             game: self.game,
             ents: self.ents,
             rng: &mut *self.rng,
-            rt: &mut *self.rt,
+            rt: &mut *self.world,
         };
         ctx.brains(me)
     }
@@ -793,7 +791,7 @@ impl Frame<'_> {
     /// attack running (`skillStatus` bit 1) calls the attack off. Nothing
     /// at `dead` 2 or 3 (after `posP` is refreshed).
     pub fn step(&mut self, me: usize) {
-        let p = self.world.w2p(self.scene.chars[me].pos);
+        let p = World::w2p(&mut *self.world, self.scene.chars[me].pos);
         self.scene.chars[me].pos_p = p;
         let dead = self.scene.chars[me].cond[cond::DEAD];
         if dead == 2 || dead == 3 {

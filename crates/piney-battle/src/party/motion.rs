@@ -1,15 +1,13 @@
-//! The party's movement assembled: one [`Runtime`] that performs every
+//! The party's movement assembled: one [`Movement`] that performs every
 //! movement call the party AI makes with the ported code: the following
 //! ([`crate::party::follow::Follow`]), `PathFinding`
 //! ([`crate::party::navi::Navi::path_finding`]), the movers
 //! ([`crate::party::ai_move::perform`]), `PlayerAttack` ([`crate::party::kite::attack`]) and
-//! `HitEnable` ([`World::hit_switch`]); the rest goes on to the runtime's own,
-//! `inner`. The frame and these calls borrow one world through a [`RefCell`],
-//! never at once: [`Share`] is a handle that borrows it for each call.
+//! `HitEnable` ([`World::hit_switch`]); the rest goes on to the world's own
+//! runtime. It borrows the world once and is both the runtime and the world
+//! a member's frame is handed: the queries go straight through to it.
 
-use std::cell::RefCell;
-
-use crate::geom::{F, V4};
+use crate::geom::V4;
 use crate::party::ai::{Call, Crew, Game, Parts, Runtime};
 use crate::party::fellow::{FellowWorld, MotionTables};
 use crate::party::follow::{Follow, FollowState};
@@ -18,104 +16,7 @@ use crate::rand::Rng;
 use crate::rules::exp::Party;
 use crate::scene::Scene;
 use crate::tables::Tables;
-use crate::world::{AnmSlot, CharHit, Note, World};
-
-/// A handle on a world shared through a [`RefCell`]: each call borrows it
-/// for the call alone. [`NaviWorld::map_2d`] hands out a copy of the map,
-/// kept in the handle.
-#[derive(Clone)]
-pub struct Share<'c, 'w, W: ?Sized> {
-    pub cell: &'c RefCell<&'w mut W>,
-    map: Vec<u8>,
-}
-
-impl<'c, 'w, W: ?Sized> Share<'c, 'w, W> {
-    pub fn new(cell: &'c RefCell<&'w mut W>) -> Self {
-        Share { cell, map: Vec::new() }
-    }
-}
-
-impl<W: World + ?Sized> World for Share<'_, '_, W> {
-    fn w2p(&mut self, pos: V4) -> V4 {
-        self.cell.borrow_mut().w2p(pos)
-    }
-    fn p2w(&mut self, pos: V4) -> V4 {
-        self.cell.borrow_mut().p2w(pos)
-    }
-    fn land(&mut self, pos: V4, mask: u32) -> F {
-        self.cell.borrow_mut().land(pos, mask)
-    }
-    fn hit_attribute(&mut self) -> u32 {
-        self.cell.borrow_mut().hit_attribute()
-    }
-    fn line(&mut self, from: V4, to: V4, mask: u32, kind: i32) -> F {
-        self.cell.borrow_mut().line(from, to, mask, kind)
-    }
-    fn collide(&mut self, who: usize, hit: &mut CharHit) -> i32 {
-        self.cell.borrow_mut().collide(who, hit)
-    }
-    fn hit_char_type(&mut self) -> u32 {
-        self.cell.borrow_mut().hit_char_type()
-    }
-    fn hit_switch(&mut self, who: usize, hit: &mut CharHit, on: bool) {
-        self.cell.borrow_mut().hit_switch(who, hit, on)
-    }
-    fn camera_deg(&mut self, pos: V4, deg: i16) -> bool {
-        self.cell.borrow_mut().camera_deg(pos, deg)
-    }
-    fn camera_transparency(&mut self, pos: V4, width: F, height: F, far: F, len: F) -> F {
-        self.cell.borrow_mut().camera_transparency(pos, width, height, far, len)
-    }
-    fn enemy_ccs(&mut self, who: usize, row: i32) {
-        self.cell.borrow_mut().enemy_ccs(who, row)
-    }
-    fn anim_set(&mut self, who: usize, slot: AnmSlot, name: &str) {
-        self.cell.borrow_mut().anim_set(who, slot, name)
-    }
-    fn anim_frame(&mut self, who: usize, slot: AnmSlot) -> u16 {
-        self.cell.borrow_mut().anim_frame(who, slot)
-    }
-    fn anim_forward(&mut self, who: usize, slot: AnmSlot, step: u16) -> i16 {
-        self.cell.borrow_mut().anim_forward(who, slot, step)
-    }
-    fn anim_notes(&mut self, who: usize, slot: AnmSlot) -> Vec<Note> {
-        self.cell.borrow_mut().anim_notes(who, slot)
-    }
-}
-
-impl<W: NaviWorld + ?Sized> NaviWorld for Share<'_, '_, W> {
-    fn map_2d_info(&mut self) -> [i32; 3] {
-        self.cell.borrow_mut().map_2d_info()
-    }
-    fn map_2d(&mut self) -> &[u8] {
-        self.map = self.cell.borrow_mut().map_2d().to_vec();
-        &self.map
-    }
-    fn route_search_by_map(&mut self, navi: &mut Navi, finish: &mut i16, start: V4, goal: V4) -> i32 {
-        self.cell.borrow_mut().route_search_by_map(navi, finish, start, goal)
-    }
-    fn navi_point(&mut self, name: i16) -> V4 {
-        self.cell.borrow_mut().navi_point(name)
-    }
-    fn marker(&mut self, k: i32) -> V4 {
-        self.cell.borrow_mut().marker(k)
-    }
-}
-
-impl<W: FellowWorld + ?Sized> FellowWorld for Share<'_, '_, W> {
-    fn trans_mode(&mut self) -> bool {
-        self.cell.borrow_mut().trans_mode()
-    }
-    fn trans_center(&mut self) -> V4 {
-        self.cell.borrow_mut().trans_center()
-    }
-    fn event_area(&mut self) -> bool {
-        self.cell.borrow_mut().event_area()
-    }
-    fn draw(&mut self, who: usize) -> bool {
-        self.cell.borrow_mut().draw(who)
-    }
-}
+use crate::world::World;
 
 /// What the party's movement keeps between frames: the following's
 /// `aiOpenDirc`, the dungeon's path-finding map (`buf`, `buf2`,
@@ -127,8 +28,9 @@ pub struct Keep {
     pub town: TownMap,
 }
 
-/// The party's movement as a [`Runtime`], borrowed for a frame.
-pub struct Movement<'a, 'c, 'w, W: NaviWorld + ?Sized> {
+/// The party's movement for a frame, over the world `W` it borrows: the
+/// movement calls performed here, every other call and query `W`'s own.
+pub struct Movement<'a, W> {
     pub t: &'a Tables,
     pub mt: &'a MotionTables,
     /// `ccPartyManager`: Kite is member 0.
@@ -138,18 +40,15 @@ pub struct Movement<'a, 'c, 'w, W: NaviWorld + ?Sized> {
     pub keep: &'a mut Keep,
     /// `ccSpcRegistryNum()` (gcmn 0x005a1620): the members registered.
     pub spc_registry_num: i32,
-    pub world: &'c RefCell<&'w mut W>,
-    /// The runtime's own calls.
-    pub inner: &'a mut dyn Runtime,
+    pub world: &'a mut W,
 }
 
-/// The follow calls' [`Follow::inner`]: `PathFinding` performed on the
-/// member's navigation, everything else passed on.
-struct PathRuntime<'a, 'c, 'w, W: NaviWorld + ?Sized> {
+/// The follow calls' world ([`Follow::world`]): `PathFinding` performed on
+/// the member's navigation, every other call and query `W`'s.
+struct PathRuntime<'a, W> {
     area: i32,
     path: &'a mut PathMap,
-    world: Share<'c, 'w, W>,
-    inner: &'a mut dyn Runtime,
+    world: &'a mut W,
 }
 
 /// `ccNavi::PathFindingInDungeon(from, to)` (gcmn 0x005148e0) of `me`'s
@@ -170,65 +69,67 @@ fn path_finding(
     r
 }
 
-impl<W: NaviWorld + ?Sized> Runtime for PathRuntime<'_, '_, '_, W> {
+impl<W: NaviWorld + Runtime> Runtime for PathRuntime<'_, W> {
     fn call(&mut self, call: Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
         match call {
             Call::PathFinding { me, from, to } => {
-                path_finding(crew, me, self.area, self.path, &mut self.world, from, to)
+                path_finding(crew, me, self.area, self.path, &mut *self.world, from, to)
             }
-            other => self.inner.call(other, scene, crew, rng),
+            other => self.world.call(other, scene, crew, rng),
         }
     }
     fn call_ctx(&mut self, call: Call, p: Parts<'_>) -> i32 {
         match call {
             Call::PathFinding { .. } => self.call(call, p.scene, p.crew, p.rng),
-            other => self.inner.call_ctx(other, p),
+            other => self.world.call_ctx(other, p),
         }
     }
     fn w2p(&mut self, pos: V4) -> V4 {
-        self.world.w2p(pos)
+        World::w2p(&mut *self.world, pos)
     }
+}
+
+impl<W: World> World for PathRuntime<'_, W> {
+    crate::world_via!(world);
 }
 
 /// The runtime of the calls [`crate::party::ai_move`]'s movers make while they
 /// hold the navigation map: the following (`ActInTown`'s `FollowPlayer`
 /// and `LeavePlayer`), `HitEnable`, and the rest passed on. A path search
 /// asked from here (a follow in a dungeon, which no mover makes) has no
-/// map to search and is passed on as well.
-struct Nested<'a, 'c, 'w, W: NaviWorld + ?Sized> {
+/// map to search and is passed on as well. The movers' queries go to the
+/// world ([`Runtime::navi`]).
+struct Nested<'a, W> {
     t: &'a Tables,
     mt: &'a MotionTables,
     party: &'a Party,
     game: &'a Game,
     follow: &'a mut FollowState,
-    world: &'c RefCell<&'w mut W>,
-    inner: &'a mut dyn Runtime,
+    world: &'a mut W,
 }
 
-impl<W: NaviWorld + ?Sized> Runtime for Nested<'_, '_, '_, W> {
+impl<W: NaviWorld + Runtime> Runtime for Nested<'_, W> {
     fn call(&mut self, call: Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
         match call {
             Call::FollowPlayer { .. }
             | Call::LeavePlayer { .. }
             | Call::FollowTarget { .. }
             | Call::FollowTargetDirc { .. } => {
-                let mut w = Share::new(self.world);
                 let mut f = Follow {
                     t: self.t,
                     mt: self.mt,
                     party: self.party,
                     game: self.game,
                     state: &mut *self.follow,
-                    world: &mut w,
-                    inner: &mut *self.inner,
+                    world: &mut *self.world,
                 };
                 f.call(call, scene, crew, rng)
             }
             Call::HitEnable { ch } => {
-                hit_enable(self.world, crew, ch);
+                hit_enable(&mut *self.world, crew, ch);
                 0
             }
-            other => self.inner.call(other, scene, crew, rng),
+            other => self.world.call(other, scene, crew, rng),
         }
     }
     fn call_ctx(&mut self, call: Call, p: Parts<'_>) -> i32 {
@@ -238,43 +139,39 @@ impl<W: NaviWorld + ?Sized> Runtime for Nested<'_, '_, '_, W> {
             | Call::FollowTarget { .. }
             | Call::FollowTargetDirc { .. }
             | Call::HitEnable { .. } => self.call(call, p.scene, p.crew, p.rng),
-            other => self.inner.call_ctx(other, p),
+            other => self.world.call_ctx(other, p),
         }
     }
     fn w2p(&mut self, pos: V4) -> V4 {
-        self.world.borrow_mut().w2p(pos)
+        World::w2p(&mut *self.world, pos)
+    }
+    fn navi(&mut self) -> Option<&mut dyn NaviWorld> {
+        Some(&mut *self.world)
     }
 }
 
 /// `ccCharHit::HitEnable()` (main 0x00153310) on `ch`'s `bodyHit`.
-fn hit_enable<W: World + ?Sized>(world: &RefCell<&mut W>, crew: &mut Crew, ch: usize) {
+fn hit_enable(world: &mut impl World, crew: &mut Crew, ch: usize) {
     let s = crew.spc.entry(ch).or_default();
-    world.borrow_mut().hit_switch(ch, &mut s.body_hit, true);
+    world.hit_switch(ch, &mut s.body_hit, true);
 }
 
-impl<W: NaviWorld + ?Sized> Movement<'_, '_, '_, W> {
+impl<W: NaviWorld + Runtime> Movement<'_, W> {
     fn follow_call(&mut self, call: Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
-        let mut pr = PathRuntime {
-            area: self.game.area,
-            path: &mut self.keep.path,
-            world: Share::new(self.world),
-            inner: &mut *self.inner,
-        };
-        let mut w = Share::new(self.world);
+        let mut pr = PathRuntime { area: self.game.area, path: &mut self.keep.path, world: &mut *self.world };
         let mut f = Follow {
             t: self.t,
             mt: self.mt,
             party: self.party,
             game: self.game,
             state: &mut self.keep.follow,
-            world: &mut w,
-            inner: &mut pr,
+            world: &mut pr,
         };
         f.call(call, scene, crew, rng)
     }
 }
 
-impl<W: NaviWorld + ?Sized> Runtime for Movement<'_, '_, '_, W> {
+impl<W: NaviWorld + Runtime> Runtime for Movement<'_, W> {
     fn call(&mut self, call: Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
         match call {
             Call::FollowPlayer { .. }
@@ -282,14 +179,13 @@ impl<W: NaviWorld + ?Sized> Runtime for Movement<'_, '_, '_, W> {
             | Call::FollowTarget { .. }
             | Call::FollowTargetDirc { .. } => self.follow_call(call, scene, crew, rng),
             Call::PathFinding { me, from, to } => {
-                let mut w = Share::new(self.world);
-                path_finding(crew, me, self.game.area, &mut self.keep.path, &mut w, from, to)
+                path_finding(crew, me, self.game.area, &mut self.keep.path, &mut *self.world, from, to)
             }
             Call::HitEnable { ch } => {
-                hit_enable(self.world, crew, ch);
+                hit_enable(&mut *self.world, crew, ch);
                 0
             }
-            other => self.inner.call(other, scene, crew, rng),
+            other => self.world.call(other, scene, crew, rng),
         }
     }
 
@@ -305,12 +201,9 @@ impl<W: NaviWorld + ?Sized> Runtime for Movement<'_, '_, '_, W> {
                     party: self.party,
                     game: self.game,
                     follow: &mut self.keep.follow,
-                    world: self.world,
-                    inner: &mut *self.inner,
+                    world: &mut *self.world,
                 };
-                let mut w = Share::new(self.world);
                 let mut nav = crate::party::ai_move::Nav {
-                    world: &mut w,
                     path: &mut self.keep.path,
                     town: &self.keep.town,
                     spc_registry_num: self.spc_registry_num,
@@ -328,11 +221,52 @@ impl<W: NaviWorld + ?Sized> Runtime for Movement<'_, '_, '_, W> {
             | Call::FollowTargetDirc { .. }
             | Call::PathFinding { .. }
             | Call::HitEnable { .. } => self.call(call, p.scene, p.crew, p.rng),
-            other => self.inner.call_ctx(other, p),
+            other => self.world.call_ctx(other, p),
         }
     }
 
     fn w2p(&mut self, pos: V4) -> V4 {
-        self.world.borrow_mut().w2p(pos)
+        World::w2p(&mut *self.world, pos)
+    }
+
+    fn navi(&mut self) -> Option<&mut dyn NaviWorld> {
+        Some(&mut *self.world)
+    }
+}
+
+impl<W: World> World for Movement<'_, W> {
+    crate::world_via!(world);
+}
+
+impl<W: NaviWorld> NaviWorld for Movement<'_, W> {
+    fn map_2d_info(&mut self) -> [i32; 3] {
+        self.world.map_2d_info()
+    }
+    fn map_2d(&mut self) -> &[u8] {
+        self.world.map_2d()
+    }
+    fn route_search_by_map(&mut self, navi: &mut Navi, finish: &mut i16, start: V4, goal: V4) -> i32 {
+        self.world.route_search_by_map(navi, finish, start, goal)
+    }
+    fn navi_point(&mut self, name: i16) -> V4 {
+        self.world.navi_point(name)
+    }
+    fn marker(&mut self, k: i32) -> V4 {
+        self.world.marker(k)
+    }
+}
+
+impl<W: FellowWorld> FellowWorld for Movement<'_, W> {
+    fn trans_mode(&mut self) -> bool {
+        self.world.trans_mode()
+    }
+    fn trans_center(&mut self) -> V4 {
+        self.world.trans_center()
+    }
+    fn event_area(&mut self) -> bool {
+        self.world.event_area()
+    }
+    fn draw(&mut self, who: usize) -> bool {
+        self.world.draw(who)
     }
 }

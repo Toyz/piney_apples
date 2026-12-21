@@ -5,10 +5,9 @@
 //! `FELLOW` each character's state ([`read_fellow`]), `SCRIPT` the world's
 //! answers. `Run` performs the following ([`Follow`]) and records the rest;
 //! `RunNavi` runs the party's movement as the game runtime will ([`Movement`]
-//! over [`Share`]), with `NAVI` the members' `ccNavi`s and the dungeon's map.
+//! over the world), with `NAVI` the members' `ccNavi`s and the dungeon's map.
 
 use piney_data::cc::MINUS_ONE;
-use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::OnceLock;
 
@@ -17,7 +16,7 @@ use piney_battle::geom::V4;
 use piney_battle::party::ai::*;
 use piney_battle::party::fellow::{self, FellowWorld, Field, Frame, MotionTables, Out};
 use piney_battle::party::follow::{self, Follow, FollowState};
-use piney_battle::party::motion::{Keep, Movement, Share};
+use piney_battle::party::motion::{Keep, Movement};
 use piney_battle::party::navi::{Navi, NaviWorld};
 use piney_battle::rand::{Rand, Rng};
 use piney_battle::rules::exp::Party;
@@ -96,6 +95,7 @@ fn spc_json(s: &Spc, c: &Char) -> String {
 /// scripts, and `ccSkillRequest` as the harness's model: sid 0 ends a
 /// running normal attack (`skillStatus` 0), another sets the skill, its
 /// status 1 and the target.
+#[derive(Default)]
 struct Script {
     names: Vec<String>,
     hit: VecDeque<u32>,
@@ -184,43 +184,59 @@ impl Runtime for Script {
 }
 
 /// The runtime of the frame checks and `Run`: the following performed
-/// here ([`Follow`] over the world the frame shares), the rest recorded
-/// ([`Script`]).
-struct Following<'a, 'c, 'w> {
+/// here ([`Follow`] over the world the frame moves through), the rest
+/// recorded (the world's [`Script`]).
+struct Following<'a> {
     t: &'a Tables,
     mt: &'a MotionTables,
     party: &'a Party,
     game: &'a Game,
     state: &'a mut FollowState,
-    world: &'c RefCell<&'w mut ScriptWorld>,
-    inner: &'a mut Script,
+    world: &'a mut ScriptWorld,
 }
 
-impl Runtime for Following<'_, '_, '_> {
+impl Runtime for Following<'_> {
     fn call(&mut self, call: Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
         match call {
             Call::FollowPlayer { .. }
             | Call::LeavePlayer { .. }
             | Call::FollowTarget { .. }
             | Call::FollowTargetDirc { .. } => {
-                let mut w = Share::new(self.world);
                 let mut f = Follow {
                     t: self.t,
                     mt: self.mt,
                     party: self.party,
                     game: self.game,
                     state: &mut *self.state,
-                    world: &mut w,
-                    inner: &mut *self.inner,
+                    world: &mut *self.world,
                 };
                 f.call(call, scene, crew, rng)
             }
-            other => self.inner.call(other, scene, crew, rng),
+            other => self.world.call(other, scene, crew, rng),
         }
     }
 
     fn w2p(&mut self, pos: V4) -> V4 {
-        self.world.borrow_mut().w2p(pos)
+        World::w2p(&mut *self.world, pos)
+    }
+}
+
+impl World for Following<'_> {
+    piney_battle::world_via!(world);
+}
+
+impl FellowWorld for Following<'_> {
+    fn trans_mode(&mut self) -> bool {
+        self.world.trans_mode()
+    }
+    fn trans_center(&mut self) -> V4 {
+        self.world.trans_center()
+    }
+    fn event_area(&mut self) -> bool {
+        self.world.event_area()
+    }
+    fn draw(&mut self, who: usize) -> bool {
+        self.world.draw(who)
     }
 }
 
@@ -238,6 +254,9 @@ struct Push {
 /// logged as the harness logs the game's.
 #[derive(Default)]
 struct ScriptWorld {
+    /// The runtime's answers and log: the world is the runtime too, as the
+    /// game's movement reaches both from one place.
+    rt: Script,
     names: Vec<String>,
     /// `ccTransPosW2P` adds it, `ccTransPosP2W` takes it off.
     off: V4,
@@ -373,6 +392,15 @@ impl FellowWorld for ScriptWorld {
     }
 }
 
+impl Runtime for ScriptWorld {
+    fn call(&mut self, c: Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
+        self.rt.call(c, scene, crew, rng)
+    }
+    fn w2p(&mut self, pos: V4) -> V4 {
+        Runtime::w2p(&mut self.rt, pos)
+    }
+}
+
 /// Everything a check sets up.
 struct Case {
     scene: Scene,
@@ -383,7 +411,6 @@ struct Case {
     ids: Vec<i16>,
     crew: Crew,
     rng: Rand,
-    script: Script,
     world: ScriptWorld,
     field: Field,
     state: FollowState,
@@ -537,8 +564,7 @@ fn read_case(t: &mut Toks) -> Result<Case, Error> {
         ids,
         crew,
         rng,
-        script: Script { names, hit, goal, calls: vec![], model },
-        world,
+        world: ScriptWorld { rt: Script { names, hit, goal, calls: vec![], model }, ..world },
         field,
         state,
         env,
@@ -839,10 +865,7 @@ fn out_json(o: &Out, names: &Names) -> String {
 fn with_frame(c: &mut Case, t: &Tables, mt: &MotionTables, f: impl FnOnce(&mut Frame) -> i64) -> i64 {
     let running = c.running;
     let check = move |_: usize| running;
-    let cell = RefCell::new(&mut c.world);
-    let mut share = Share::new(&cell);
-    let mut rt =
-        Following { t, mt, party: &c.party, game: &c.game, state: &mut c.state, world: &cell, inner: &mut c.script };
+    let mut following = Following { t, mt, party: &c.party, game: &c.game, state: &mut c.state, world: &mut c.world };
     let mut fr = Frame {
         t,
         mt,
@@ -855,8 +878,7 @@ fn with_frame(c: &mut Case, t: &Tables, mt: &MotionTables, f: impl FnOnce(&mut F
         ents: &c.ents,
         env: &c.env,
         rng: &mut c.rng,
-        world: &mut share,
-        rt: &mut rt,
+        world: &mut following,
         menu: c.menu,
         skill_check: &check,
         out: vec![],
@@ -871,17 +893,14 @@ fn with_frame(c: &mut Case, t: &Tables, mt: &MotionTables, f: impl FnOnce(&mut F
 fn navi_main(c: &mut Case, nav: &mut Nav, t: &Tables, mt: &MotionTables, me: usize) {
     let running = c.running;
     let check = move |_: usize| running;
-    let cell = RefCell::new(&mut c.world);
-    let mut share = Share::new(&cell);
-    let mut rt = Movement {
+    let mut movement = Movement {
         t,
         mt,
         party: &c.party,
         game: &c.game,
         keep: &mut nav.keep,
         spc_registry_num: nav.registry,
-        world: &cell,
-        inner: &mut c.script,
+        world: &mut c.world,
     };
     let mut fr = Frame {
         t,
@@ -895,8 +914,7 @@ fn navi_main(c: &mut Case, nav: &mut Nav, t: &Tables, mt: &MotionTables, me: usi
         ents: &c.ents,
         env: &c.env,
         rng: &mut c.rng,
-        world: &mut share,
-        rt: &mut rt,
+        world: &mut movement,
         menu: c.menu,
         skill_check: &check,
         out: vec![],
@@ -913,15 +931,7 @@ impl Case {
         mt: &'a MotionTables,
     ) -> (Follow<'a>, &'a mut Scene, &'a mut Crew, &'a mut Rand) {
         (
-            Follow {
-                t,
-                mt,
-                party: &self.party,
-                game: &self.game,
-                state: &mut self.state,
-                world: &mut self.world,
-                inner: &mut self.script,
-            },
+            Follow { t, mt, party: &self.party, game: &self.game, state: &mut self.state, world: &mut self.world },
             &mut self.scene,
             &mut self.crew,
             &mut self.rng,
@@ -978,7 +988,7 @@ impl Case {
              \"items\":{{{}}},\"fel\":[{}],\"affect\":[{}],\"chars\":[{}],\"lists\":[{},{},{}],\"globals\":{}}}",
             ret,
             self.rng.0,
-            self.script.calls.join(","),
+            self.world.rt.calls.join(","),
             self.world.log.join(","),
             out.join(","),
             ais.join(","),
@@ -1000,7 +1010,7 @@ impl Case {
             ])
         );
         let s = format!("{}{navi}}}", &s[..s.len() - 1]);
-        self.script.calls.clear();
+        self.world.rt.calls.clear();
         self.world.log.clear();
         self.out.clear();
         s

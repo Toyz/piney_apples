@@ -11,7 +11,7 @@ use piney_data::volume::Volume;
 
 use crate::chara::Body;
 use crate::geom::{self, F, V4};
-use crate::party::ai::{Call, Chat, Ctx, check_action, distance_to_target};
+use crate::party::ai::{Call, Chat, Ctx, Runtime, check_action, distance_to_target};
 use crate::party::navi::{self, NaviWorld, PathMap, TownMap};
 use crate::rules::damage::fptosi;
 
@@ -30,9 +30,10 @@ const F_TWO: F = 0x4000_0000;
 pub const RECALL: u32 = 1 << 12;
 pub const DISP: u32 = 1 << 1;
 
-/// The world and the maps the movers use.
+/// The maps the movers use. Their world is the runtime's
+/// ([`Runtime::navi`]): the calls they make and the queries they ask go
+/// to the one place.
 pub struct Nav<'a> {
-    pub world: &'a mut dyn NaviWorld,
     /// The dungeon's path finding globals.
     pub path: &'a mut PathMap,
     /// The Root Town's landmarks.
@@ -40,6 +41,12 @@ pub struct Nav<'a> {
     /// `ccSpcRegistryNum()` (gcmn 0x005a1620): `ccSpcManager` +0xdc, the
     /// members registered.
     pub spc_registry_num: i32,
+}
+
+/// The world the movers' runtime moves through: they run only under one
+/// that has it (the party's movement).
+fn world(rt: &mut dyn Runtime) -> &mut dyn NaviWorld {
+    rt.navi().expect("the movers' runtime moves through a world")
 }
 
 /// The tables of lines `ActInTown` says (`char *[19]` each, by
@@ -218,7 +225,7 @@ impl Ctx<'_> {
         let area = self.game.area;
         let a = self.crew.ais.get_mut(&me).expect("an AI for the member");
         let mut finish = a.navi_finish;
-        let r = a.navi.path_finding(&mut finish, area, nav.path, nav.world, from, to);
+        let r = a.navi.path_finding(&mut finish, area, nav.path, world(&mut *self.rt), from, to);
         a.navi_finish = finish;
         r
     }
@@ -260,7 +267,7 @@ impl Ctx<'_> {
         a.last_marker = a.navi.name;
         let name = a.navi.name;
         if name != 0 {
-            let p = nav.world.navi_point(name);
+            let p = world(&mut *self.rt).navi_point(name);
             self.set_target_pos_dirc(me, p);
         }
         self.stand(body);
@@ -318,13 +325,13 @@ impl Ctx<'_> {
     /// `ccAI::SetGoalPos(v, t)` (gcmn 0x005833a0): where the remote control
     /// walks to (`gPos`): straight (`t` 0, `gPoint` -1) or along the town's
     /// route from the body (`t` 1, `RouteSearchByMap`, `gPoint` -2).
-    pub fn set_goal_pos(&mut self, nav: &mut Nav, me: usize, v: V4, t: i32) {
+    pub fn set_goal_pos(&mut self, me: usize, v: V4, t: i32) {
         match t {
             0 => self.ai_at(me).g_point = -1,
             1 => {
                 let body = self.body_of(me);
                 let start = self.scene.chars[body].pos;
-                self.town_navigator_pos(nav, me, start, v);
+                self.town_navigator_pos(me, start, v);
                 self.ai_at(me).g_point = -2;
             }
             _ => {}
@@ -493,15 +500,15 @@ impl Ctx<'_> {
         if let Some(p) = nav.town.landmark_pos(n) {
             *goal = p;
         }
-        self.town_navigator_pos(nav, me, start, *goal)
+        self.town_navigator_pos(me, start, *goal)
     }
 
     /// `ccAI::TownNavigatorPos(start, goal)` (gcmn 0x00582d20): the
     /// member's `RouteSearchByMap(start, goal)`.
-    pub fn town_navigator_pos(&mut self, nav: &mut Nav, me: usize, start: V4, goal: V4) -> i32 {
+    pub fn town_navigator_pos(&mut self, me: usize, start: V4, goal: V4) -> i32 {
         let a = self.crew.ais.get_mut(&me).expect("an AI for the member");
         let mut finish = a.navi_finish;
-        let r = nav.world.route_search_by_map(&mut a.navi, &mut finish, start, goal);
+        let r = world(&mut *self.rt).route_search_by_map(&mut a.navi, &mut finish, start, goal);
         a.navi_finish = finish;
         r
     }
@@ -770,7 +777,7 @@ impl Ctx<'_> {
                     if let Some(p) = nav.town.landmark_pos(k) {
                         tp = p;
                     }
-                    self.town_navigator_pos(nav, me, mp, tp);
+                    self.town_navigator_pos(me, mp, tp);
                     self.line(me, TownLine::GotoEtc);
                     self.ai_at(me).no_move_cnt = 0;
                 }
@@ -899,7 +906,7 @@ impl Ctx<'_> {
         }
         if self.ai_ref(me).navi_finish != 0 {
             *tp = self.scene.chars[l].pos;
-            self.town_navigator_pos(nav, me, mp, *tp);
+            self.town_navigator_pos(me, mp, *tp);
         } else {
             self.destination(nav, me, tp);
             let r = self.move_p2p(me, mp, *tp, 1);
@@ -924,7 +931,7 @@ impl Ctx<'_> {
                         }
                     } else {
                         *tp = self.scene.chars[l].pos;
-                        self.town_navigator_pos(nav, me, mp, *tp);
+                        self.town_navigator_pos(me, mp, *tp);
                     }
                 }
             }
@@ -954,7 +961,7 @@ impl Ctx<'_> {
                 a.last_marker = a.navi.name;
                 let name = a.navi.name;
                 if name != 0 {
-                    let p = nav.world.navi_point(name);
+                    let p = world(&mut *self.rt).navi_point(name);
                     self.set_target_pos_dirc(me, p);
                 }
                 self.stand(body);

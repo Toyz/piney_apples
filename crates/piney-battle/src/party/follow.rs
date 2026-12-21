@@ -14,7 +14,7 @@ use crate::geom::{
     vadd, vscale, vsub,
 };
 use crate::param::AiParam;
-use crate::party::ai::{Ai, Call, Crew, Game, Parts, Runtime, Spc, check_action, distance_to_target};
+use crate::party::ai::{Ai, Call, Crew, Game, Parts, Runtime, Spc, WorldRuntime, check_action, distance_to_target};
 use crate::party::fellow::MotionTables;
 use crate::rand::Rng;
 use crate::rules::exp::Party;
@@ -100,7 +100,8 @@ fn can_act(scene: &Scene, crew: &Crew, ch: usize, n: i32, volume: Volume) -> boo
 /// A [`Runtime`] that performs the following calls ([`Call::FollowPlayer`],
 /// [`Call::LeavePlayer`], [`Call::FollowTarget`],
 /// [`Call::FollowTargetDirc`]) with this module's functions and passes
-/// every other call to `inner`; its [`Runtime::w2p`] is the world's.
+/// every other call on to `world`'s runtime; its [`Runtime::w2p`] is the
+/// world's.
 pub struct Follow<'a> {
     pub t: &'a Tables,
     pub mt: &'a MotionTables,
@@ -109,8 +110,9 @@ pub struct Follow<'a> {
     /// `ccGame.area`: 1 a field, 2 a dungeon.
     pub game: &'a Game,
     pub state: &'a mut FollowState,
-    pub world: &'a mut dyn World,
-    pub inner: &'a mut dyn Runtime,
+    /// The world the following moves through, and the runtime of the
+    /// calls it does not perform.
+    pub world: &'a mut dyn WorldRuntime,
 }
 
 impl Runtime for Follow<'_> {
@@ -120,7 +122,7 @@ impl Runtime for Follow<'_> {
             Call::LeavePlayer { me } => self.leave_player(me, scene, crew, rng),
             Call::FollowTarget { me, target } => self.follow_target(me, target, scene, crew, rng),
             Call::FollowTargetDirc { me, target } => self.follow_target_dirc(me, target, scene, crew),
-            other => return self.inner.call(other, scene, crew, rng),
+            other => return self.world.call(other, scene, crew, rng),
         }
         0
     }
@@ -134,20 +136,20 @@ impl Runtime for Follow<'_> {
             | Call::LeavePlayer { .. }
             | Call::FollowTarget { .. }
             | Call::FollowTargetDirc { .. } => self.call(call, p.scene, p.crew, p.rng),
-            other => self.inner.call_ctx(other, p),
+            other => self.world.call_ctx(other, p),
         }
     }
 
     fn w2p(&mut self, pos: V4) -> V4 {
-        self.world.w2p(pos)
+        World::w2p(&mut *self.world, pos)
     }
 }
 
 impl Follow<'_> {
     /// `ccNavi::PathFindingInDungeon(from, to)` (gcmn 0x005148e0) of the
-    /// member's navigation, through the inner runtime.
+    /// member's navigation, through the world's runtime.
     fn path(&mut self, me: usize, from: V4, to: V4, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
-        self.inner.call(Call::PathFinding { me, from, to }, scene, crew, rng)
+        self.world.call(Call::PathFinding { me, from, to }, scene, crew, rng)
     }
 
     /// Kite gone (`getPartyMenberChar(0)` off the lists): stop, and forget
@@ -348,7 +350,7 @@ impl Follow<'_> {
         let key = ai_key(crew, body);
         let p = scene.chars[body].pos_p;
         let mut dir = spc(crew, body).dirc;
-        let t = self.world.w2p(scene.chars[tg].pos);
+        let t = World::w2p(&mut *self.world, scene.chars[tg].pos);
         let mut d = vsub(t, p);
         let h = heading(d);
         d[2] = 0;

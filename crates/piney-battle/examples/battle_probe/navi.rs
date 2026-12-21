@@ -244,6 +244,20 @@ impl Runtime for Rt {
     }
 }
 
+/// The script is its own runtime for the movers, the calls recorded as
+/// [`Rt`] records them, and the world they query ([`Runtime::navi`]).
+impl Runtime for Script {
+    fn call(&mut self, c: Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
+        Rt.call(c, scene, crew, rng)
+    }
+    fn w2p(&mut self, pos: [u32; 4]) -> [u32; 4] {
+        Runtime::w2p(&mut Rt, pos)
+    }
+    fn navi(&mut self) -> Option<&mut dyn NaviWorld> {
+        Some(self)
+    }
+}
+
 /// The following's tables (`fpAngleOffset`, `fpOkRange`, `fellowAnimTbl`),
 /// read from the disc once.
 fn motion_tables() -> &'static MotionTables {
@@ -745,7 +759,6 @@ fn run_op(w: &mut Setup, tables: &Tables, op: Op, a: &[i64]) -> String {
         }
         Op::Townfull | Op::Manualfull | Op::Brainsfull => composed(w, tables, op, key, a),
         _ => {
-            let mut rt = Rt;
             let mut ctx = Ctx {
                 t: tables,
                 scene: &mut w.scene,
@@ -755,14 +768,9 @@ fn run_op(w: &mut Setup, tables: &Tables, op: Op, a: &[i64]) -> String {
                 game: &w.game,
                 ents: &[],
                 rng: &mut w.rng,
-                rt: &mut rt,
+                rt: &mut w.script,
             };
-            let mut nav = Nav {
-                world: &mut w.script,
-                path: &mut w.keep.path,
-                town: &w.keep.town,
-                spc_registry_num: w.spc_registry_num,
-            };
+            let mut nav = Nav { path: &mut w.keep.path, town: &w.keep.town, spc_registry_num: w.spc_registry_num };
             let mut vec = None;
             let r: i64 = match op {
                 Op::Distpl => {
@@ -807,7 +815,7 @@ fn run_op(w: &mut Setup, tables: &Tables, op: Op, a: &[i64]) -> String {
                     0
                 }
                 Op::SetGoalPos => {
-                    ctx.set_goal_pos(&mut nav, key, vec_at(1), a[5] as i32);
+                    ctx.set_goal_pos(key, vec_at(1), a[5] as i32);
                     0
                 }
                 Op::FollowTargetTown => {
@@ -824,7 +832,7 @@ fn run_op(w: &mut Setup, tables: &Tables, op: Op, a: &[i64]) -> String {
                     vec = Some(goal);
                     r.into()
                 }
-                Op::TownNavigatorPos => ctx.town_navigator_pos(&mut nav, key, vec_at(1), vec_at(5)).into(),
+                Op::TownNavigatorPos => ctx.town_navigator_pos(key, vec_at(1), vec_at(5)).into(),
                 Op::MessageIndex => ctx.message_index(key).into(),
                 Op::ActInTown => ctx.act_in_town(&mut nav, key).into(),
                 Op::Perform => {
@@ -852,7 +860,7 @@ fn run_op(w: &mut Setup, tables: &Tables, op: Op, a: &[i64]) -> String {
 /// ([`Movement`]) performs `ActInTown` (`townfull`), `ManualControl`
 /// (`manualfull`) or a whole `ccAI::Brains` (`brainsfull`) and what they
 /// call (following, path finding, beacons, `HitEnable`), over the scripted
-/// world; the rest goes to [`Rt`]. `townfull` and `brainsfull` first put
+/// world; the rest goes to the script's runtime ([`Rt`]). `townfull` and `brainsfull` first put
 /// the member at `a[1..5]` and Kite at `a[5..9]` (`townfull` measures
 /// `distPl` as `ccAI::Brains` would have).
 fn composed(w: &mut Setup, tables: &Tables, op: Op, key: usize, a: &[i64]) -> String {
@@ -872,8 +880,6 @@ fn composed(w: &mut Setup, tables: &Tables, op: Op, key: usize, a: &[i64]) -> St
         let d = distance_to_target(tables.volume, &w.scene, body, w.party.members[0]);
         w.crew.ais.get_mut(&key).expect("an AI").dist_pl = d;
     }
-    let mut rt = Rt;
-    let cell = RefCell::new(&mut w.script);
     let mut mov = Movement {
         t: tables,
         mt: motion_tables(),
@@ -881,8 +887,7 @@ fn composed(w: &mut Setup, tables: &Tables, op: Op, key: usize, a: &[i64]) -> St
         game: &w.game,
         keep: &mut w.keep,
         spc_registry_num: w.spc_registry_num,
-        world: &cell,
-        inner: &mut rt,
+        world: &mut w.script,
     };
     let p = Parts {
         t: tables,
