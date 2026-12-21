@@ -3,6 +3,7 @@
 //! second fight's thunderbolts (`CMP_x012`), the arm, the gomoras' pushes
 //! on each other and their shapes, and the stick's turn of the camera.
 
+use piney_world::area::SceneTarget;
 use std::collections::BTreeMap;
 
 use piney_battle::boss::kyvia::SlaveCore;
@@ -48,7 +49,7 @@ pub(super) fn on_the_disc_in(
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::mode::area::story_world_man(&mut d, area, false).unwrap();
     let wm = crate::mode::area::ev_area_number(&iso, field, &wm, &state.save).unwrap();
-    scene.change_scene(1, town, field, -1, -1, -1, &mut state.save);
+    scene.change_scene(SceneTarget::field(town, field), &mut state.save);
     Some(Session::in_world(iso, archive, None, state, Some(start.vm), scene, Some(wm)).unwrap())
 }
 

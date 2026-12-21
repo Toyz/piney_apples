@@ -7,6 +7,8 @@
 //! it at. `ccSetFogBlendColor` (main 0x0013df20) turns the draw environment's
 //! blend into each model's fog (docs/engine/battle.md).
 
+use crate::draw::Target;
+use piney_data::cc::FadeBox;
 use piney_data::keyed::Keyed;
 use piney_data::le::Le;
 use std::collections::HashMap;
@@ -243,12 +245,9 @@ impl Model {
     /// position (the main light asleep when shaded); skinned and boned
     /// models over every node's matrix; the animation's texture offsets and
     /// morph weights, the palette swaps, and `fog`.
-    #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &self,
-        layers: &mut Layers,
-        layer: i16,
-        to_screen: Mat4,
+        t: &mut Target,
         play: &Play,
         root: Mat4,
         alpha: f32,
@@ -263,24 +262,22 @@ impl Model {
         };
         let lit = lights.map(|(l, shaded)| move |world: Mat4| light_matrix(l, world, shaded));
         let lit = lit.as_ref().map(|f| f as &dyn Fn(Mat4) -> piney_draw::Lights);
-        self.draw_with(layers, layer, to_screen, play, root, alpha, lit, fog);
+        self.draw_with(t, play, root, alpha, lit, fog);
     }
 
     /// [`Model::draw`] with another draw environment's lights: `lights`
     /// gives a lit model's light matrix at its world matrix (a stream's,
     /// for `ccThDrainEnemy`).
-    #[allow(clippy::too_many_arguments)]
     pub fn draw_with(
         &self,
-        layers: &mut Layers,
-        layer: i16,
-        to_screen: Mat4,
+        t: &mut Target,
         play: &Play,
         root: Mat4,
         alpha: f32,
         lights: Option<&dyn Fn(Mat4) -> piney_draw::Lights>,
         fog: draw::Fogging,
     ) {
+        let (layers, layer, to_screen) = (&mut *t.layers, t.layer, t.to_screen);
         let file = &self.body.file;
         let nodes = &self.body.nodes;
         let worlds = self.worlds(play, root);
@@ -420,9 +417,7 @@ impl EnemyLook {
         let root = piney_data::vu0::to_mat4(matrix);
         let fog = how.blend.fog();
         self.model.draw(
-            layers,
-            CHAR_LAYER,
-            to_screen,
+            &mut Target { layers: &mut *layers, layer: CHAR_LAYER, to_screen },
             play,
             root,
             ee::f(how.transparency),
@@ -445,9 +440,7 @@ impl EnemyLook {
     ) {
         if let Some(m) = &self.second {
             m.draw(
-                layers,
-                CHAR_LAYER,
-                to_screen,
+                &mut Target { layers: &mut *layers, layer: CHAR_LAYER, to_screen },
                 play,
                 piney_data::vu0::to_mat4(matrix),
                 ee::f(alpha),
@@ -517,11 +510,25 @@ impl DrainEnemy {
         let root = piney_data::vu0::to_mat4(&piney_data::vu0::pos_rot_zyx(DRAIN_ENEMY_POS, DRAIN_ENEMY_ROT));
         if let (Some(m), Some(p)) = (&self.look.second, &mut self.second) {
             p.forward(&m.body.file);
-            m.draw_with(layers, layer, to_screen, p, root, 1.0, Some(lights), draw::Fogging::None);
+            m.draw_with(
+                &mut Target { layers: &mut *layers, layer, to_screen },
+                p,
+                root,
+                1.0,
+                Some(lights),
+                draw::Fogging::None,
+            );
         }
         if let Some(p) = &mut self.play {
             p.forward(&self.look.model.body.file);
-            self.look.model.draw_with(layers, layer, to_screen, p, root, 1.0, Some(lights), draw::Fogging::None);
+            self.look.model.draw_with(
+                &mut Target { layers: &mut *layers, layer, to_screen },
+                p,
+                root,
+                1.0,
+                Some(lights),
+                draw::Fogging::None,
+            );
         }
     }
 }
@@ -553,9 +560,15 @@ impl Camera {
     }
 
     /// `ccGetCameraTransparency(pos, width, height, far, fade, &hide)`.
-    #[allow(clippy::too_many_arguments)]
     pub fn transparency(&self, pos: V4, width: F, height: F, far: F, fade: F, hide: &mut bool) -> F {
-        camera_transparency(self.volume, self.w2p(pos), self.w2p(self.cam), self.deg1, width, height, far, fade, hide)
+        camera_transparency(
+            self.volume,
+            self.w2p(pos),
+            self.w2p(self.cam),
+            self.deg1,
+            FadeBox { width, height, far, fade },
+            hide,
+        )
     }
 
     /// The five-argument `ccGetCameraTransparency(pos, width, height, far,
@@ -763,21 +776,20 @@ impl Circle {
     }
 
     /// `Out::CircleDraw`: `ccAnm::Draw` on layer 3 (priority 20) at the
-    /// circle's position and heading, at `transparency` (the camera's
+    /// circle's position and heading (`at`), at `transparency` (the camera's
     /// times its own, as `ccMagicCircle::main` gives it); its fog is off.
-    #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &self,
         layers: &mut Layers,
         to_screen: Mat4,
         play: &Play,
-        pos: V4,
-        dirc: V4,
+        at: [V4; 2],
         transparency: F,
         lights: &TownLights,
     ) {
-        let root = piney_data::vu0::to_mat4(&Self::root(pos, dirc));
-        self.model.draw(layers, EFF_LAYER, to_screen, play, root, ee::f(transparency), Some((lights, false)), None);
+        let root = piney_data::vu0::to_mat4(&Self::root(at[0], at[1]));
+        let mut t = Target { layers, layer: EFF_LAYER, to_screen };
+        self.model.draw(&mut t, play, root, ee::f(transparency), Some((lights, false)), None);
     }
 }
 
@@ -918,7 +930,14 @@ impl StrParty {
         for (k, (model, play)) in self.members.iter_mut().enumerate() {
             let Some(root) = SPC_DMY.get(k).and_then(|n| dummy(n)) else { continue };
             play.forward(&model.body.file);
-            model.draw_with(layers, layer, to_screen, play, root, 1.0, Some(lights), draw::Fogging::None);
+            model.draw_with(
+                &mut Target { layers: &mut *layers, layer, to_screen },
+                play,
+                root,
+                1.0,
+                Some(lights),
+                draw::Fogging::None,
+            );
         }
     }
 }

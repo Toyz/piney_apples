@@ -9,6 +9,7 @@
 //! `mutation_side_event_survey`, `outbreak_side_event_survey`; the story
 //! survey's other variables too.
 
+use piney_world::area::SceneTarget;
 use std::path::Path;
 
 use piney_event::ir::{Block, Cond, Op, Tag};
@@ -180,7 +181,7 @@ fn place(iso: &Path, start: &mut crate::mode::start::Start, n: i32, done: &[i32]
                 _ => (1, -1, -1),
             };
             let (town, field) = (i32::from(town), i32::from(field));
-            scene.change_scene(area, town, field, dungeon, floor, floor, save);
+            scene.change_scene(SceneTarget { area, town, field, dungeon, floor, block: floor }, save);
             let wm = crate::mode::area::story_world_man(&mut Iso::open(iso).ok()?, field, false).ok();
             (scene, wm)
         }
@@ -790,7 +791,10 @@ fn natsume_dungeon(point: i32) -> Option<Session> {
     let mut start = crate::mode::start::build(&iso, 18).unwrap();
     start.state.save.update_flags(61, |f| f | 0b11);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut start.state.save);
-    scene.change_scene(2, 0, 35, 0, 0, 0, &mut start.state.save);
+    scene.change_scene(
+        SceneTarget { area: 2, town: 0, field: 35, dungeon: 0, floor: 0, block: 0 },
+        &mut start.state.save,
+    );
     let wm = crate::mode::area::story_world_man(&mut Iso::open(&iso).unwrap(), 35, false).ok();
     let at = Resume::World(Box::new(InWorld { scene, world_man: wm, spcs: None }));
     let mut s = Session::resume(iso, archive, None, start.state, start.vm, at).unwrap();

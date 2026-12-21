@@ -7,6 +7,7 @@
 
 use piney_event::ScriptSave as _;
 use piney_event::ir::Op;
+use piney_world::area::SceneTarget;
 use piney_world::systems::npcs::Npc;
 
 use super::*;
@@ -73,7 +74,10 @@ fn in_area_33(point: i32) -> Option<Session> {
             start.state.save.update_flags(59, |f| f | ((1u64 << 17) - 1));
             let save = &mut start.state.save;
             let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), save);
-            scene.change_scene(2, 1, 33, 1, room.0, room.1, save);
+            scene.change_scene(
+                SceneTarget { area: 2, town: 1, field: 33, dungeon: 1, floor: room.0, block: room.1 },
+                save,
+            );
             let wm = crate::mode::area::story_world_man(&mut Iso::open(&iso).unwrap(), 33, false).ok();
             start.at = Resume::World(Box::new(InWorld { scene, world_man: wm, spcs: None }));
         })?;

@@ -3,6 +3,7 @@
 //! `ChangeArea(1, 9)` with area 47's `WORLD_MAN` still in place.
 
 use piney_input::Raw;
+use piney_world::area::SceneTarget;
 
 use super::*;
 
@@ -66,7 +67,7 @@ fn in_area_47_dungeon_of(disc: &str, n: i32, block: u32) -> Option<Ear> {
     state.save.set_u8(offset::EVENT_STATUS, 1);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::mode::area::story_world_man(&mut d, 47, false).unwrap();
-    scene.change_scene(2, 2, 47, 0, 0, 0, &mut state.save);
+    scene.change_scene(SceneTarget { area: 2, town: 2, field: 47, dungeon: 0, floor: 0, block: 0 }, &mut state.save);
     let s = Session::in_world(iso.clone(), archive, None, state, Some(start.vm), scene, Some(wm)).unwrap();
     Some(Ear { s, pad: Pad::default(), audio: piney_audio::Audio::headless(&iso).unwrap() })
 }

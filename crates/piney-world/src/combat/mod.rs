@@ -686,6 +686,45 @@ const PLAYER_BODY_HEIGHT: F = 0x42be_0000;
 const MEMBER_BODY_KIND: u32 = 6;
 const WALL_MASK: u32 = 0x4000_0001;
 
+/// What a call from outside the frame (a menu, a script, the set-up)
+/// works on besides the combat: the random numbers, the collision and the
+/// camera.
+pub struct FieldCx<'a> {
+    pub g: &'a mut piney_data::rand::Gens,
+    pub hits: &'a mut Hits,
+    pub camera: &'a mut Camera,
+}
+
+/// A party character's entry: its `charTbl` row (0 Kite) and registry
+/// slot, where it stands and faces, `SetBootStatus`'s bits, its row's
+/// party flag, the party strategy, and the area it enters.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MemberSpawn {
+    pub id: i32,
+    pub list_num: i32,
+    pub pos: V4,
+    pub rot: F,
+    pub boot: i32,
+    pub party_flag: i8,
+    pub party_strategy: i32,
+    pub area: i32,
+}
+
+/// Where an event's party instructions find places: the event's
+/// positions, the town's markers, and an NPC's position by code.
+#[derive(Clone, Copy)]
+pub struct EvPlaces<'a> {
+    pub positions: &'a [entry::EvPos],
+    pub town_marker: &'a dyn Fn(i16) -> Option<(V4, F)>,
+    pub npc_pos: &'a dyn Fn(i32) -> Option<V4>,
+}
+
+/// Kite's model and the palette swaps on it (the bracelet's).
+pub struct KiteBody {
+    pub body: piney_data::keyed::Shared<Body>,
+    pub swaps: Vec<(u32, u32)>,
+}
+
 impl Combat {
     /// An area's fights, before the party is built.
     pub fn new(data: piney_data::keyed::Keyed<BattleData>) -> Combat {
@@ -862,22 +901,17 @@ impl Combat {
     /// in the collision) in or back from a dungeon; `SetBootStatus(boot)`
     /// before the AI exists, `restraintSW` unless standing, then the AI in
     /// mode 1, manual when `boot` has bit 2. `body` is his model.
-    #[allow(clippy::too_many_arguments)]
     pub fn add_kite(
         &mut self,
         g: &mut piney_data::rand::Gens,
-        party_strategy: i32,
         save: &SaveData,
-        pos: V4,
-        rot: F,
+        spawn: &MemberSpawn,
         arriving: bool,
-        boot: i32,
-        party_flag: i8,
-        body: piney_data::keyed::Shared<Body>,
-        swaps: Vec<(u32, u32)>,
+        kite_body: KiteBody,
         hits: &mut Hits,
-        area: i32,
     ) -> usize {
+        let MemberSpawn { pos, rot, boot, party_flag, party_strategy, area, .. } = *spawn;
+        let KiteBody { body, swaps } = kite_body;
         let p = SpcParam::from_save(save, 0);
         let (width, height, velocity) = (p.base.width, p.base.height, p.velocity);
         // ccSpcChar::ccSpcChar (gcmn 0x0059d230): cycle = rand() >> 3.
@@ -970,22 +1004,15 @@ impl Combat {
     /// frames, on the command list unless `boot` has bit 2, then
     /// `SetBootStatus(boot)`, `restraintSW` unless standing, the AI (mode
     /// 1, manual with bit 2).
-    #[allow(clippy::too_many_arguments)]
     pub fn add_member(
         &mut self,
         g: &mut piney_data::rand::Gens,
-        party_strategy: i32,
         save: &SaveData,
-        id: i32,
-        pos: V4,
-        rot: F,
-        boot: i32,
-        party_flag: i8,
+        spawn: &MemberSpawn,
         body: piney_data::keyed::Shared<Body>,
         hits: &mut Hits,
-        area: i32,
-        list_num: i32,
     ) -> usize {
+        let MemberSpawn { id, list_num, pos, rot, boot, party_flag, party_strategy, area } = *spawn;
         let p = SpcParam::from_save(save, id as usize);
         let (width, height, velocity) = (p.base.width, p.base.height, p.velocity);
         // ccSpcChar::ccSpcChar (gcmn 0x0059d230): cycle = rand() >> 3; then
@@ -2196,7 +2223,8 @@ impl Combat {
             };
             // The events of the boss's hits (ccBossSkillDamage's EntryAffect
             // on a member): consequence shows them, once.
-            for e in self.boss_frame(x.gens, &env, world, &chk, x.hits, x.camera, x.blur) {
+            let mut bfx = FieldCx { g: &mut *x.gens, hits: &mut *x.hits, camera: &mut *x.camera };
+            for e in self.boss_frame(&mut bfx, &env, world, &chk, x.blur) {
                 self.consequence(x.gens, e, x.hits, bounds, x.puppet_show);
             }
             // The camera as the boss's task (its CamMain) left it, for the
@@ -2697,9 +2725,7 @@ impl Combat {
         camera: &mut Camera,
         area: i32,
         roster: &Roster,
-        positions: &[entry::EvPos],
-        town_marker: &dyn Fn(i16) -> Option<(V4, F)>,
-        npc_pos: &dyn Fn(i32) -> Option<V4>,
+        places: EvPlaces,
         f: impl FnOnce(&mut EvParty) -> R,
     ) -> (R, Vec<entry::Out>) {
         let d = self.data.clone();
@@ -2737,6 +2763,7 @@ impl Combat {
             parody: self.parody,
             effect_sw: self.cond_fx_shown,
         };
+        let EvPlaces { positions, town_marker, npc_pos } = places;
         let mut out = Vec::new();
         let mut p = EvParty {
             scene: &mut self.scene,
@@ -2758,18 +2785,16 @@ impl Combat {
     /// A decision of the party AI made outside the frames (the CHAT
     /// menu's orders): `f` on a [`party::ai::Ctx`] whose runtime is the
     /// field.
-    #[allow(clippy::too_many_arguments)]
     pub fn with_ai<R>(
         &mut self,
-        g: &mut piney_data::rand::Gens,
-        hits: &mut Hits,
-        camera: &mut Camera,
+        fx: &mut FieldCx,
         scene: &crate::area::Scene,
         save: &mut SaveData,
         in_battle: i32,
         spc: &SpcThread,
         f: impl FnOnce(&mut party::ai::Ctx) -> R,
     ) -> R {
+        let (g, hits, camera) = (&mut *fx.g, &mut *fx.hits, &mut *fx.camera);
         let d = self.data.clone();
         let t = &d.t;
         let area = scene.area;
@@ -2891,62 +2916,31 @@ impl Combat {
         stage::skill_shows(&mut self.shows, me, target, sid, req.as_ref());
     }
 
-    /// `EntryAffect(on, by, kind, 0, 0, 0)` as the menus and the events
-    /// call it, with what it leads to.
-    #[allow(clippy::too_many_arguments)]
-    pub fn entry_affect(
-        &mut self,
-        g: &mut piney_data::rand::Gens,
-        on: usize,
-        by: Option<usize>,
-        kind: i16,
-        hits: &mut Hits,
-        bounds: MapBounds,
-        camera: &mut Camera,
-    ) {
-        self.entry_affect_with(g, on, by, kind, [0; 3], hits, bounds, camera);
-    }
-
     /// `EntryAffect` from outside the frame (the menus, the scripts), with
     /// the lines it raised run on the members at once: the game's runs
     /// `Influence`, and so `ccAI::Greeting`, inside the call. Left queued
     /// while a menu slept the tasks, a member's greeting (14) landed after
     /// the menu's talk-off (0), and its `talkFlag` stayed set: the member
     /// stood, silent, deaf to orders, for good.
-    #[allow(clippy::too_many_arguments)]
     pub fn affect_now(
         &mut self,
-        g: &mut piney_data::rand::Gens,
+        fx: &mut FieldCx,
         on: usize,
-        by: Option<usize>,
-        kind: i16,
-        p: [i16; 3],
-        hits: &mut Hits,
+        a: affect::Affect,
         bounds: MapBounds,
         save: &mut piney_data::save::SaveData,
         ents: &[usize],
-        camera: &mut Camera,
     ) {
-        self.entry_affect_with(g, on, by, kind, p, hits, bounds, camera);
+        self.entry_affect_with(fx, on, a, bounds);
         let d = self.data.clone();
         let party = self.party;
-        self.drain_chats(g, &d.t, save, &party, ents);
+        self.drain_chats(fx.g, &d.t, save, &party, ents);
     }
 
     /// `EntryAffect(on, by, kind, p0, p1, p2)`, with what it leads to; a
     /// boss's `Affect` reaches camera.cpp (`camera`).
-    #[allow(clippy::too_many_arguments)]
-    pub fn entry_affect_with(
-        &mut self,
-        g: &mut piney_data::rand::Gens,
-        on: usize,
-        by: Option<usize>,
-        kind: i16,
-        p: [i16; 3],
-        hits: &mut Hits,
-        bounds: MapBounds,
-        camera: &mut Camera,
-    ) {
+    pub fn entry_affect_with(&mut self, fx: &mut FieldCx, on: usize, a: affect::Affect, bounds: MapBounds) {
+        let (g, hits, camera) = (&mut *fx.g, &mut *fx.hits, &mut *fx.camera);
         let d = self.data.clone();
         let party = self.party;
         let checks = self.skill_checks();
@@ -2967,7 +2961,7 @@ impl Combat {
         });
         let aff = AffectCtx { party: &party, menu: true, skill_check: &chk, boss: benv.as_ref(), volume: d.volume };
         let mut ev = Events::new();
-        affect::entry_affect(&d.t, &mut self.scene, &aff, on, affect::Affect { by, kind, p }, &mut g.rand, &mut ev);
+        affect::entry_affect(&d.t, &mut self.scene, &aff, on, a, &mut g.rand, &mut ev);
         boss::put_cams(camera, cams);
         g.cc = cc.into_inner();
         for e in ev {

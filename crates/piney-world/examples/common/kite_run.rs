@@ -14,7 +14,7 @@ use piney_world::camera::{CamPad, Camera, Scheme};
 use piney_world::chara::body::Body;
 use piney_world::chara::party::Spcs;
 use piney_world::combat::spc::SpcRec;
-use piney_world::combat::{BattleData, Combat, NoFx, Show, Tasks};
+use piney_world::combat::{BattleData, Combat, KiteBody, MemberSpawn, NoFx, Show, Tasks};
 use piney_world::ee::V4;
 use piney_world::hit::Hits;
 
@@ -91,7 +91,17 @@ impl KiteRun {
         let dirc = [0, 0, s.dirc_z, 0];
         // Kite built on rand() from 1, then the case's seed.
         let mut gens = Gens::default();
-        combat.add_kite(&mut gens, 0, &save, s.pos, s.dirc_z, s.arriving, 0, 1, body.clone(), Vec::new(), hits, s.area);
+        let spawn = MemberSpawn {
+            id: 0,
+            list_num: 0,
+            pos: s.pos,
+            rot: s.dirc_z,
+            boot: 0,
+            party_flag: 1,
+            party_strategy: 0,
+            area: s.area,
+        };
+        combat.add_kite(&mut gens, &save, &spawn, s.arriving, KiteBody { body: body.clone(), swaps: Vec::new() }, hits);
         gens.rand = Rand(u64::from(s.seed));
         let mut spcs = Spcs::new_game();
         spcs.set_party();

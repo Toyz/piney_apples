@@ -424,23 +424,30 @@ impl BossLook {
     }
 }
 
+/// Where a boss fight starts: the arena's centre, Kyvia's disc, and
+/// whether Corbenik takes his third form.
+#[derive(Clone, Copy, Debug)]
+pub struct BossArena {
+    pub center: V4,
+    pub disc: boss::DiscView,
+    pub third: bool,
+}
+
 impl Combat {
     /// `ccBossEntryStart(code)`: the boss its def makes at the arena's
     /// centre `center` (`DMY_center01`) or Kyvia's disc (`disc`), and its
     /// actor. Nothing for a code the port lacks, without the tables or
     /// without Kite. `third` is Corbenik's: `saveData` +0x652f
     /// (`eventStatus[55]`) 1, which `ccThBoss08` reads for its third form.
-    #[allow(clippy::too_many_arguments)]
     pub fn start_boss(
         &mut self,
         g: &mut piney_data::rand::Gens,
         look: &piney_data::keyed::Shared<BossLook>,
-        center: V4,
-        disc: boss::DiscView,
+        arena: BossArena,
         env: &Env,
         camera: &mut Camera,
-        third: bool,
     ) {
+        let BossArena { center, disc, third } = arena;
         let code = look.code;
         let Some(def) = BossDef::of(code).filter(|_| self.boss.is_none()) else { return };
         let d = self.data.clone();
@@ -579,17 +586,15 @@ impl Combat {
     /// the boss's `Main`, its actors set from what it shows; what it asks
     /// goes to the shows ([`Show::Boss`]). The events its affects cause
     /// come back.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn boss_frame(
         &mut self,
-        g: &mut piney_data::rand::Gens,
+        fx: &mut super::FieldCx,
         env: &Env,
         world: World,
         check: &dyn Fn(usize) -> i32,
-        hits: &mut crate::hit::Hits,
-        camera: &mut Camera,
         blur: &mut piney_battle::boss::blur::Statics,
     ) -> Events {
+        let (g, hits, camera) = (&mut *fx.g, &mut *fx.hits, &mut *fx.camera);
         let mut ev = Events::new();
         let Some(run) = self.boss.as_mut() else { return ev };
         if run.exit {

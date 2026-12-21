@@ -6,6 +6,7 @@
 //! placed about Kite, the menu shut).
 
 use piney_input::{Buttons, Raw};
+use piney_world::area::SceneTarget;
 use piney_world::area::{Scene, WorldMan, kind};
 
 use super::*;
@@ -67,7 +68,7 @@ fn new_game_in_field(disc_name: &str) -> Option<(Session, i32)> {
     give_flute(save, scene.server);
     let words = field_words(disc_name, scene.server).expect("a field's words");
     let (wm, _) = WorldMan::set_generate_code(tables, words, scene.server, save).expect("the words");
-    scene.change_scene(1, 1, 0, -1, -1, -1, save);
+    scene.change_scene(SceneTarget::field(1, 0), save);
     scene.change_area(kind::FIELD, 0, save);
     let server = scene.server;
     let mut s = Session::bare(iso, archive, false, None, false);
@@ -99,7 +100,7 @@ pub(super) fn in_field_on(disc_name: &str, event: i32) -> Option<(Session, i32)>
         give_flute(save, scene.server);
         let words = field_words(disc_name, scene.server).expect("a field's words");
         let (wm, _) = WorldMan::set_generate_code(tables, words, scene.server, save).expect("the words");
-        scene.change_scene(1, 1, 0, -1, -1, -1, save);
+        scene.change_scene(SceneTarget::field(1, 0), save);
         scene.change_area(kind::FIELD, 0, save);
         start.at = crate::session::Resume::World(Box::new(crate::session::InWorld {
             scene,

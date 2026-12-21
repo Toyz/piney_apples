@@ -3,6 +3,7 @@
 //! `work/infection/infection.iso`. `tools/test_world_rs.py` checks the same
 //! code against the game's own functions frame by frame.
 
+use piney_world::area::SceneTarget;
 use piney_world::camera::CamId;
 use piney_world::world::Request as WReq;
 use std::path::Path;
@@ -831,7 +832,7 @@ fn a_cloned_carry_plays_on_the_same() {
         let (wm, _) = WorldMan::set_generate_code(t, words, carry.scene.server, &carry.state.save).expect("the words");
         carry.world_man = wm;
         let mut scene: Scene = carry.scene;
-        scene.change_scene(1, scene.town, 0, -1, -1, -1, &mut carry.state.save);
+        scene.change_scene(SceneTarget::field(scene.town, 0), &mut carry.state.save);
         scene.change_area(area, 0, &mut carry.state.save);
         carry.scene = scene;
         let (_, left) = play(carry, 60);

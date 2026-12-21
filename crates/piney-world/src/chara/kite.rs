@@ -17,10 +17,9 @@ use piney_data::names;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::model_lights;
-use piney_desktop::draw::layers::Layers;
 use piney_draw::Lights;
 
-use crate::chara::body::{Body, BodyLook};
+use crate::chara::body::Body;
 use crate::chara::motion::PLAYER_ANIM_TBL;
 use crate::chara::pose::Play;
 use crate::ee::V4;
@@ -147,38 +146,6 @@ impl Kite {
     /// poses), in [`HANDS`] order.
     pub fn weapons(&self, worlds: &HashMap<u32, Mat4>, root: Mat4) -> Vec<(u32, Mat4)> {
         self.hands.iter().map(|&(hand, model)| (model, worlds.get(&hand).copied().unwrap_or(root))).collect()
-    }
-
-    /// `ccChar::Draw` then `ccAnm::Draw`: every clump node with a model,
-    /// in the clump's order, the hands drawing the weapons `EquipWeapon`
-    /// put in place of their own models, at transparency `alpha`.
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw(
-        &self,
-        layers: &mut Layers,
-        to_screen: Mat4,
-        act: i16,
-        posed: u32,
-        pos: V4,
-        dirc: V4,
-        alpha: f32,
-        lights: &TownLights,
-        shaded: bool,
-        bracelet: bool,
-    ) {
-        let play = Play {
-            anim: self.act_anims[act.clamp(0, 25) as usize],
-            time: posed,
-            posed,
-            frame_spd: 256,
-            hidden: Vec::new(),
-        };
-        let swaps = match (bracelet, self.clut) {
-            (false, Some(s)) => vec![s],
-            _ => Vec::new(),
-        };
-        let look = BodyLook { shaded, clut_swaps: &swaps, ..BodyLook::new(alpha, lights) };
-        self.body.draw_char(layers, to_screen, &play, pos, dirc, &look);
     }
 }
 

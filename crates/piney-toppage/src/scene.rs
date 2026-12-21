@@ -6,6 +6,8 @@
 //! `@1489`), clears the battle members and asks `ChangeRequest(6, 7)`. The
 //! cases are in docs/engine/toppage.md ("The hand-off").
 
+use piney_data::world::SceneTarget;
+
 /// `ccGame`'s scene members (DWARF +0x14 .. +0x48).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Scene {
@@ -48,8 +50,8 @@ impl Scene {
 
     /// `ChangeScene(a, t, fd, d, f, b)` on these members; `servers` is
     /// `@1489`. Returns the `saveData.lastTown` it writes, if any.
-    #[allow(clippy::too_many_arguments)]
-    pub fn change_scene(&mut self, a: i32, t: i32, fd: i32, d: i32, f: i32, b: i32, servers: &[i32; 8]) -> Option<i8> {
+    pub fn change_scene(&mut self, to: SceneTarget, servers: &[i32; 8]) -> Option<i8> {
+        let SceneTarget { area: a, town: t, field: fd, dungeon: d, floor: f, block: b } = to;
         let mut last_town = None;
         self.town_prev = self.town;
         if t >= -1 {
@@ -90,10 +92,12 @@ impl Scene {
     /// `ChangeArea(a, n)`.
     pub fn change_area(&mut self, a: i32, n: i32, servers: &[i32; 8]) -> Option<i8> {
         match a {
-            0 => self.change_scene(0, n, -1, -1, -1, -1, servers),
-            1 => self.change_scene(1, -2, n, -1, -1, -1, servers),
-            2 => self.change_scene(2, -2, -2, n, 0, 0, servers),
-            _ => self.change_scene(0, 0, -1, -1, -1, -1, servers),
+            0 => self.change_scene(SceneTarget::town(n), servers),
+            1 => self.change_scene(SceneTarget::field(-2, n), servers),
+            2 => {
+                self.change_scene(SceneTarget { area: 2, town: -2, field: -2, dungeon: n, floor: 0, block: 0 }, servers)
+            }
+            _ => self.change_scene(SceneTarget::town(0), servers),
         }
     }
 

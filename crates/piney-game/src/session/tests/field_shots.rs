@@ -7,6 +7,7 @@
 //! `PINEY_SHOTS=DIR cargo test --release -p piney-game field_shots --
 //! --ignored --nocapture`.
 
+use piney_world::area::SceneTarget;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -122,7 +123,7 @@ fn in_area(iso: &Path, archive: &Arc<Archive>, server: i32, crisis: bool, words:
     save.set_u8(offset::CRISIS, u8::from(crisis));
     let mut scene = Scene::first_log_in(volume_of(iso), save);
     let (wm, _) = WorldMan::set_generate_code(t, words, scene.server, save).expect("the words");
-    scene.change_scene(1, scene.town, 0, -1, -1, -1, save);
+    scene.change_scene(SceneTarget::field(scene.town, 0), save);
     scene.change_area(area, 0, save);
     Session::in_world(iso.to_path_buf(), archive.clone(), None, state, None, scene, Some(wm)).unwrap()
 }
@@ -343,7 +344,10 @@ fn in_story_dungeon(iso: &Path, archive: &Arc<Archive>, n: i32, code: i32, crisi
     let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::CRISIS, u8::from(crisis));
     let mut scene = Scene::first_log_in(volume_of(iso), &mut state.save);
-    scene.change_scene(2, scene.town, n, code, 0, 0, &mut state.save);
+    scene.change_scene(
+        SceneTarget { area: 2, town: scene.town, field: n, dungeon: code, floor: 0, block: 0 },
+        &mut state.save,
+    );
     let mut s = Session::bare(iso.to_path_buf(), archive.clone(), false, None, false);
     s.resume_in(state, None, Resume::World(Box::new(InWorld { scene, world_man: Some(wm), spcs: None }))).unwrap();
     s

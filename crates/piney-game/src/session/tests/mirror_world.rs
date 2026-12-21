@@ -4,6 +4,7 @@
 //! `entry_mc` makes the ghost town's boss.
 
 use super::*;
+use piney_world::area::SceneTarget;
 
 /// The player's log replayed through the launcher: each change of scene
 /// (area, field, dungeon, floor, the place's kind) printed, and a shot of
@@ -90,7 +91,7 @@ fn in_area_66_dungeon(disc: &str) -> Option<Session> {
     state.save.set_event_flag(163, 0b11);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::mode::area::story_world_man(&mut d, 66, false).unwrap();
-    scene.change_scene(2, 1, 66, 0, 2, 0, &mut state.save);
+    scene.change_scene(SceneTarget { area: 2, town: 1, field: 66, dungeon: 0, floor: 2, block: 0 }, &mut state.save);
     Some(Session::in_world(iso, archive, None, state, Some(vm), scene, Some(wm)).unwrap())
 }
 
@@ -212,7 +213,7 @@ fn fields_66_and_91_are_their_maps() {
         let (mut state, vm) = crate::mode::start::state_at(&iso, 116).unwrap();
         let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
         let wm = crate::mode::area::story_world_man(&mut d, field, false).unwrap();
-        scene.change_scene(1, 1, field, -1, -1, -1, &mut state.save);
+        scene.change_scene(SceneTarget::field(1, field), &mut state.save);
         let mut s = Session::in_world(iso, archive, None, state, Some(vm), scene, Some(wm)).unwrap();
         let mut pad = Pad::default();
         let mut door = None;

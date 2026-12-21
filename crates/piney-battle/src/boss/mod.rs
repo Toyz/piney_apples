@@ -24,6 +24,7 @@ pub mod skeith;
 pub mod systems;
 pub mod tarvos;
 
+use piney_data::cc::FadeBox;
 use piney_data::field::ee;
 use piney_data::names;
 
@@ -1652,7 +1653,14 @@ impl BossBase {
                 } else {
                     (geom::AREA_FAR, geom::AREA_FADE)
                 };
-                let k = geom::camera_transparency(cx.actx.volume, w2p(cx, pos), at, deg1, w, h, far, fade, &mut hide);
+                let k = geom::camera_transparency(
+                    cx.actx.volume,
+                    w2p(cx, pos),
+                    at,
+                    deg1,
+                    FadeBox { width: w, height: h, far, fade },
+                    &mut hide,
+                );
                 (ee::mul(self.set_transparency, k), hide)
             }
         };

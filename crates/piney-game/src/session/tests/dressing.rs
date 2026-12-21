@@ -6,6 +6,7 @@
 //! flickering and their omni lights in the room's light group. A lake by
 //! night has its sky and its fireflies.
 
+use piney_world::area::SceneTarget;
 use std::collections::{BTreeMap, BTreeSet};
 
 use piney_data::le::Le;
@@ -82,7 +83,7 @@ pub(super) fn in_random_dungeon(town: i32, words: [i32; 3]) -> Option<Session> {
         save.set_u8(offset::LAST_TOWN, town as u8);
         let mut scene = Scene::first_log_in(volume_of(&iso), save);
         let (wm, _) = WorldMan::set_generate_code(tables, words, scene.server, save).expect("the words");
-        scene.change_scene(1, town, 0, -1, -1, -1, save);
+        scene.change_scene(SceneTarget::field(town, 0), save);
         scene.change_area(kind::DUNGEON, 0, save);
         start.at = crate::session::Resume::World(Box::new(crate::session::InWorld {
             scene,

@@ -124,6 +124,8 @@ pub struct Scene {
 /// `ccAddPlayTime`'s limit: 0x0cdfe5c4 sixtieths, 999:59:59.
 pub const PLAY_TIME_MAX: i32 = 0x0cdf_e5c4;
 
+pub use piney_data::world::SceneTarget;
+
 impl Scene {
     /// `ccGame::Init` (INF main 0x00167180)'s scene on `exe`'s code: the
     /// clocks zeroed, then `InitScene` ([`Scene::init_scene`]); at power-on
@@ -209,8 +211,8 @@ impl Scene {
     /// moved to its previous and set when the argument is -1 or more (the
     /// server by the town, [`server_of_town`]), then `ChangeRequest(6, 7)`
     /// ([`Scene::change_request`]).
-    #[allow(clippy::too_many_arguments)]
-    pub fn change_scene(&mut self, a: i32, t: i32, fd: i32, d: i32, f: i32, b: i32, save: &mut SaveData) {
+    pub fn change_scene(&mut self, to: SceneTarget, save: &mut SaveData) {
+        let SceneTarget { area: a, town: t, field: fd, dungeon: d, floor: f, block: b } = to;
         self.town_prev = self.town;
         if t >= -1 {
             self.town = t;
@@ -246,7 +248,7 @@ impl Scene {
     /// `ccGame::ChangeArea(a, n)`.
     pub fn change_area(&mut self, a: i32, n: i32, save: &mut SaveData) {
         let [a, t, fd, d, f, b] = Self::area_scene(a, n);
-        self.change_scene(a, t, fd, d, f, b, save);
+        self.change_scene(SceneTarget { area: a, town: t, field: fd, dungeon: d, floor: f, block: b }, save);
     }
 
     /// The `ChangeScene` arguments `ChangeArea(a, n)` passes.
@@ -277,7 +279,9 @@ impl Scene {
     pub fn go(&mut self, go: piney_data::area::Go, save: &mut SaveData) {
         match go {
             piney_data::area::Go::ChangeArea(a, n) => self.change_area(a, n, save),
-            piney_data::area::Go::ChangeScene([a, t, fd, d, f, b]) => self.change_scene(a, t, fd, d, f, b, save),
+            piney_data::area::Go::ChangeScene([a, t, fd, d, f, b]) => {
+                self.change_scene(SceneTarget { area: a, town: t, field: fd, dungeon: d, floor: f, block: b }, save)
+            }
         }
     }
 
@@ -382,7 +386,7 @@ mod tests {
         assert_eq!(s.restock(), Restock::Trades);
         s.change_area(kind::DUNGEON, 14, &mut save);
         assert_eq!(s.restock(), Restock::Nothing);
-        s.change_scene(2, -2, -2, -2, 1, 0, &mut save);
+        s.change_scene(SceneTarget { area: 2, town: -2, field: -2, dungeon: -2, floor: 1, block: 0 }, &mut save);
         assert_eq!(s.restock(), Restock::Nothing);
         s.change_area(kind::TOWN, 0, &mut save);
         assert_eq!(s.restock(), Restock::KitAndTrades);
@@ -409,14 +413,14 @@ mod tests {
             s.add_play_time(1);
         }
         assert_eq!(s.game_cnt, [10, 10, 10, 10]);
-        s.change_scene(1, -2, 14, -1, -1, -1, &mut save);
+        s.change_scene(SceneTarget::field(-2, 14), &mut save);
         assert_eq!(s.game_cnt, [0, 0, 0, 10]);
         s.add_play_time(2);
         s.change_area(kind::DUNGEON, 14, &mut save);
         assert_eq!(s.game_cnt, [0, 0, 2, 12]);
         s.add_play_time(3);
         // The next floor of the same dungeon: not a new scene.
-        s.change_scene(2, -2, -2, -2, 1, 0, &mut save);
+        s.change_scene(SceneTarget { area: 2, town: -2, field: -2, dungeon: -2, floor: 1, block: 0 }, &mut save);
         assert_eq!(s.game_cnt, [0, 3, 5, 15]);
         s.game_cnt = [PLAY_TIME_MAX; 4];
         s.add_play_time(2);
@@ -429,14 +433,14 @@ mod tests {
         let mut s = Scene::first_log_in(Volume::Inf, &mut save);
         assert_eq!((s.area, s.town, s.server, s.field), (0, 0, 0, -1));
         // Event 2's `scene area=1 town=0 field=14`.
-        s.change_scene(1, 0, 14, -1, -1, -1, &mut save);
+        s.change_scene(SceneTarget::field(0, 14), &mut save);
         assert_eq!((s.area, s.area_prev, s.town, s.field, s.dungeon), (1, 0, 0, 14, -1));
         assert!(s.changed());
         // WORLD_MAN::Enter at the entrance: ChangeArea(2, 0).
         s.change_area(2, 0, &mut save);
         assert_eq!((s.area, s.area_prev, s.town, s.field, s.dungeon, s.floor, s.block), (2, 1, 0, 14, 0, 0, 0));
         // A door: ChangeScene(-2, ..., room 3) - the same scene.
-        s.change_scene(-2, -2, -2, -2, -2, 3, &mut save);
+        s.change_scene(SceneTarget { area: -2, town: -2, field: -2, dungeon: -2, floor: -2, block: 3 }, &mut save);
         assert_eq!((s.area, s.area_prev, s.block, s.block_prev), (2, 2, 3, 0));
         assert!(!s.changed());
         // Gate Out: ChangeArea(0, town).

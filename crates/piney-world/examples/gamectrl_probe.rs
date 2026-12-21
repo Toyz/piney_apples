@@ -9,6 +9,7 @@
 //! argument is the disc's `volumeNum` (1-4): the distances are its code's
 //! root (`sqrtf` on Infection and Mutation, `sqrt.s` from Outbreak on).
 
+use piney_world::area::SceneTarget;
 use std::collections::HashMap;
 use std::io::BufRead;
 
@@ -252,7 +253,10 @@ fn main() {
                         SceneCall::Init => sc = Scene::init(volume),
                         SceneCall::Request(mode) => sc.change_request(mode),
                         SceneCall::Area(a, n) => sc.change_area(a, n, &mut save),
-                        SceneCall::Scene([a, t, fd, d, f, b]) => sc.change_scene(a, t, fd, d, f, b, &mut save),
+                        SceneCall::Scene([a, t, fd, d, f, b]) => sc.change_scene(
+                            SceneTarget { area: a, town: t, field: fd, dungeon: d, floor: f, block: b },
+                            &mut save,
+                        ),
                     }
                 }
                 let out = [

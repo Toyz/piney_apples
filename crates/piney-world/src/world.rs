@@ -7,6 +7,7 @@
 //! collision, then the draw. The town is [`crate::World`]; each change of
 //! scene ends one and makes the other (docs/engine/field-walk.md).
 
+use crate::area::SceneTarget;
 use piney_battle::party::ai::SysMsg;
 use std::sync::Arc;
 
@@ -28,7 +29,7 @@ use crate::carry::Carry;
 use crate::chara::body::{Body, BodyLook, TRALL};
 use crate::chara::kite::Kite as KiteModel;
 use crate::combat::cast::load_looks;
-use crate::combat::{self, BattleData, Combat, Look, Show};
+use crate::combat::{self, BattleData, Combat, FieldCx, KiteBody, Look, MemberSpawn, Show};
 use crate::dungeon::DungeonArea;
 use crate::ee::{self, F, ONE, V4};
 use crate::event::talk;
@@ -39,6 +40,7 @@ use crate::sprite::{EffSprite, EffState};
 use crate::systems::{Carried, MapEvent, Signal};
 use crate::town::AnimDraw;
 use crate::{FADE_FRAMES, FRAME_RATE, HOLD_FRAMES, Phase, draw};
+use piney_battle::rules::affect::Affect;
 
 pub mod cast;
 mod char_id;
@@ -802,20 +804,17 @@ impl World {
         let swaps = self.kite.swaps(bracelet);
         let hits = &mut self.area.core_mut().hits;
         let save = &self.carry.state.save;
-        self.combat.add_kite(
-            &mut self.carry.state.main.gens,
-            self.carry.spc.party_strategy,
-            save,
+        let spawn = MemberSpawn {
+            id: 0,
+            list_num: 0,
             pos,
             rot,
-            arriving,
-            r0.boot_param,
-            party_flag(r0.party_flag),
-            body,
-            swaps,
-            hits,
+            boot: r0.boot_param,
+            party_flag: party_flag(r0.party_flag),
+            party_strategy: self.carry.spc.party_strategy,
             area,
-        );
+        };
+        self.combat.add_kite(&mut self.carry.state.main.gens, save, &spawn, arriving, KiteBody { body, swaps }, hits);
         for (slot, &id) in self.carry.gcmn.spcs.member_id.clone().iter().enumerate().skip(1) {
             if id <= 0 {
                 continue;
@@ -833,20 +832,18 @@ impl World {
                     }
                     let hits = &mut self.area.core_mut().hits;
                     let save = &self.carry.state.save;
-                    self.combat.add_member(
-                        &mut self.carry.state.main.gens,
-                        self.carry.spc.party_strategy,
-                        save,
+                    let spawn = MemberSpawn {
                         id,
-                        at,
+                        list_num: list_num as i32,
+                        pos: at,
                         rot,
-                        r.boot_param,
-                        party_flag(r.party_flag),
-                        piney_data::keyed::Shared::new(b),
-                        hits,
+                        boot: r.boot_param,
+                        party_flag: party_flag(r.party_flag),
+                        party_strategy: self.carry.spc.party_strategy,
                         area,
-                        list_num as i32,
-                    );
+                    };
+                    let body = piney_data::keyed::Shared::new(b);
+                    self.combat.add_member(&mut self.carry.state.main.gens, save, &spawn, body, hits);
                 }
                 Err(e) => tracing::warn!("party member {id}: {e}"),
             }
@@ -868,20 +865,18 @@ impl World {
                     }
                     let hits = &mut self.area.core_mut().hits;
                     let save = &self.carry.state.save;
-                    self.combat.add_member(
-                        &mut self.carry.state.main.gens,
-                        self.carry.spc.party_strategy,
-                        save,
-                        r.id,
-                        [0, 0, 0, crate::ee::ONE],
-                        0,
-                        r.boot_param,
-                        party_flag(r.party_flag),
-                        piney_data::keyed::Shared::new(b),
-                        hits,
+                    let spawn = MemberSpawn {
+                        id: r.id,
+                        list_num: list_num as i32,
+                        pos: [0, 0, 0, crate::ee::ONE],
+                        rot: 0,
+                        boot: r.boot_param,
+                        party_flag: party_flag(r.party_flag),
+                        party_strategy: self.carry.spc.party_strategy,
                         area,
-                        list_num as i32,
-                    );
+                    };
+                    let body = piney_data::keyed::Shared::new(b);
+                    self.combat.add_member(&mut self.carry.state.main.gens, save, &spawn, body, hits);
                 }
                 Err(e) => tracing::warn!("registered character {}: {e}", r.id),
             }
@@ -1294,7 +1289,10 @@ impl World {
         if !self.area.room_select(f, b, &mut cx) {
             return false;
         }
-        self.carry.scene.change_scene(-2, -2, -2, -2, floor, block, &mut self.carry.state.save);
+        self.carry.scene.change_scene(
+            SceneTarget { area: -2, town: -2, field: -2, dungeon: -2, floor, block },
+            &mut self.carry.state.save,
+        );
         self.requests.push(Request::ChangeScene);
         true
     }
@@ -1357,7 +1355,9 @@ impl World {
         match e {
             Exit::Area { area, n } => self.change_area(area, n),
             Exit::Scene { area, town, field, dungeon, floor, block } => {
-                self.carry.scene.change_scene(area, town, field, dungeon, floor, block, &mut self.carry.state.save);
+                self.carry
+                    .scene
+                    .change_scene(SceneTarget { area, town, field, dungeon, floor, block }, &mut self.carry.state.save);
                 self.requests.push(Request::ChangeScene);
             }
         }
@@ -1919,18 +1919,8 @@ impl World {
             pad: self.combat.env.pad,
             party_va: self.combat.env.party_va,
         };
-        self.combat.affect_now(
-            &mut self.carry.state.main.gens,
-            on,
-            by,
-            kind,
-            p,
-            hits,
-            b,
-            &mut self.carry.state.save,
-            &ents,
-            &mut self.camera,
-        );
+        let mut fx = FieldCx { g: &mut self.carry.state.main.gens, hits, camera: &mut self.camera };
+        self.combat.affect_now(&mut fx, on, Affect { by, kind, p }, b, &mut self.carry.state.save, &ents);
     }
 
     /// Data Drain's rules on the scene ([`Combat::data_drain`]): Kite drains
@@ -2017,16 +2007,8 @@ impl World {
                 let area = self.carry.scene.area;
                 let hits = &mut self.area.core_mut().hits;
                 let b = Combat::bounds(area, hits);
-                self.combat.entry_affect_with(
-                    &mut self.carry.state.main.gens,
-                    on,
-                    who(by),
-                    kind,
-                    p,
-                    hits,
-                    b,
-                    &mut self.camera,
-                );
+                let mut fx = FieldCx { g: &mut self.carry.state.main.gens, hits, camera: &mut self.camera };
+                self.combat.entry_affect_with(&mut fx, on, Affect { by: who(by), kind, p }, b);
             }
             Step::Affect(_) => {}
             Step::Skill(ref k) => self.combat.item_skill(user, target, k),
@@ -2087,16 +2069,8 @@ impl World {
         let scene = self.carry.scene;
         let in_battle = self.combat.battle.in_battle;
         let hits = &mut self.area.core_mut().hits;
-        self.combat.with_ai(
-            &mut self.carry.state.main.gens,
-            hits,
-            &mut self.camera,
-            &scene,
-            &mut self.carry.state.save,
-            in_battle,
-            &self.carry.spc,
-            f,
-        )
+        let mut fx = FieldCx { g: &mut self.carry.state.main.gens, hits, camera: &mut self.camera };
+        self.combat.with_ai(&mut fx, &scene, &mut self.carry.state.save, in_battle, &self.carry.spc, f)
     }
 
     /// `ccSpcChar::RequestChatCmd(member, cmd, target, skill)` (the CHAT
@@ -2573,8 +2547,7 @@ impl World {
     /// at (10 x, 10 y, 10 z) turned (0, `DEG2RAD(roty)`, `DEG2RAD(rotz)`),
     /// `entRoot` 0, `param[2]` `rtype`, `param[3]` the character: with
     /// `rtype` 0 the rays at its right hand ([`piney_battle::gimmick::gimetc`]).
-    #[allow(clippy::too_many_arguments)]
-    pub fn radiator(&mut self, rtype: i16, ty: i16, code: i16, x: i16, y: i16, z: i16, roty: i16, rotz: i16) {
+    pub fn radiator(&mut self, rtype: i16, ty: i16, code: i16, [x, y, z]: [i16; 3], [roty, rotz]: [i16; 2]) {
         use piney_battle::geom::deg2rad;
         let user = self.ev_party(|p| p.radiator_user(ty, code));
         let s = self.carry.scene;
@@ -2637,8 +2610,14 @@ impl World {
         let cast = &self.cast;
         let npc_pos = |code: i32| cast.npcs()?.get_npc(code).map(|n| n.core().ch.pos);
         let hits = &mut self.area.core_mut().hits;
-        let (r, out) =
-            self.combat.with_ev_party(hits, &mut self.camera, area, &roster, &positions, &town_marker, &npc_pos, f);
+        let (r, out) = self.combat.with_ev_party(
+            hits,
+            &mut self.camera,
+            area,
+            &roster,
+            combat::EvPlaces { positions: &positions, town_marker: &town_marker, npc_pos: &npc_pos },
+            f,
+        );
         for o in out {
             if let piney_battle::enemy::entry::Out::DeleteCmnd(c) = o
                 && self.command_target() == Some(c)
@@ -3203,7 +3182,8 @@ impl World {
         };
         // ccThBoss08: Corbenik's third form once saveData +0x652f is 1.
         let third = self.carry.state.save.event_status(55) == 1;
-        self.combat.start_boss(&mut self.carry.state.main.gens, &look, center, disc, &env, &mut self.camera, third);
+        let arena = crate::combat::boss::BossArena { center, disc, third };
+        self.combat.start_boss(&mut self.carry.state.main.gens, &look, arena, &env, &mut self.camera);
     }
 
     /// `worldman->eventArea->SwitchLayer()`.
@@ -3307,7 +3287,7 @@ impl World {
                     if !self.fx.draws_circles()
                         && let Some(c) = &looks.circle
                     {
-                        c.draw(&mut ctx.layers, to_screen, &a.ch.play, a.ch.pos, a.ch.dirc, a.alpha, lights);
+                        c.draw(&mut ctx.layers, to_screen, &a.ch.play, [a.ch.pos, a.ch.dirc], a.alpha, lights);
                     }
                 }
                 // Kite's blades fading in after a gate hack.
@@ -4260,16 +4240,8 @@ impl talk::Host for CtrlHost<'_> {
         self.combat.recovery = reqs;
         let bounds = Combat::bounds(self.area, self.hits);
         for (ch, n) in heals {
-            self.combat.entry_affect_with(
-                &mut self.save.main.gens,
-                ch,
-                Some(ch),
-                7,
-                [n, 0, 0],
-                self.hits,
-                bounds,
-                self.camera,
-            );
+            let mut fx = FieldCx { g: &mut self.save.main.gens, hits: &mut *self.hits, camera: &mut *self.camera };
+            self.combat.entry_affect_with(&mut fx, ch, Affect { by: Some(ch), kind: 7, p: [n, 0, 0] }, bounds);
         }
     }
 }

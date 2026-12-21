@@ -3,6 +3,7 @@
 //! it, the story autopilot's play there, and the god run's shots and
 //! music. docs/engine/boss-macha.md, docs/engine/boss-tarvos.md.
 
+use piney_world::area::SceneTarget;
 use std::collections::{BTreeMap, BTreeSet};
 
 use piney_battle::boss::Boss;
@@ -67,7 +68,7 @@ pub(super) fn arena_session(a: &Arena, members: &[i32]) -> Option<Session> {
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::mode::area::story_world_man(&mut d, a.dungeon, false).unwrap();
     let wm = crate::mode::area::ev_area_number(&iso, a.field, &wm, &state.save).unwrap();
-    scene.change_scene(1, a.town, a.field, -1, -1, -1, &mut state.save);
+    scene.change_scene(SceneTarget::field(a.town, a.field), &mut state.save);
     let spcs = Some(crate::mode::start::party_of(members));
     let at = Resume::World(Box::new(InWorld { scene, world_man: Some(wm), spcs }));
     Some(Session::resume(iso, archive, None, state, start.vm, at).unwrap())

@@ -7,6 +7,7 @@
 use piney_battle::enemy::entry::Kind;
 use piney_event::host::PcCommand;
 use piney_world::area::Scene;
+use piney_world::area::SceneTarget;
 use piney_world::{HOLD_FRAMES, Phase};
 
 use super::area15::{disc, playing, wait};
@@ -23,7 +24,10 @@ fn in_giants_dungeon(before: u32) -> Option<Session> {
     let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     let mut scene = Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::mode::area::story_world_man(&mut d, 16, false).unwrap();
-    scene.change_scene(2, scene.town, 16, 0, 0, 0, &mut state.save);
+    scene.change_scene(
+        SceneTarget { area: 2, town: scene.town, field: 16, dungeon: 0, floor: 0, block: 0 },
+        &mut state.save,
+    );
     let mut s = Session::bare(iso, archive, false, None, false);
     s.sys_frames = before;
     s.resume_in(state, None, Resume::World(Box::new(InWorld { scene, world_man: Some(wm), spcs: None }))).unwrap();

@@ -718,7 +718,10 @@ Where the code does by hand, per kind, what a system should do once:
       `BattleCx`, `damage::Swing`, `ProtectIn`, `Attack`; to 125. Worklog
       694: the rest of battle, `SkillCall`, `ItemCx`, `Modify`, `Cure`,
       `Affect`, `SysMsg::new`, `Steer`, `HoldReach`, `Circles`; piney-battle's
-      library has none left, its probes 10 (`frame_json`); to 101.)
+      library has none left, its probes 10 (`frame_json`); to 101. Worklog
+      695: piney-world's first half, `FieldCx`, `MemberSpawn`, `EvPlaces`,
+      `BossArena`, `cc::FadeBox`, `world::SceneTarget`; to 82, 17 of them
+      in piney-world.)
 
 ## 4. Errors and panics
 

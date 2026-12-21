@@ -16,6 +16,7 @@ pub mod settings;
 
 use crate::extra::{catch_up, console, dvd, fast, fullscreen, logging, padlog, quit, rewind, states, webp};
 use crate::mode::{area, desktop, launcher, loose, start, world};
+use piney_world::area::SceneTarget;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -1598,7 +1599,7 @@ fn make_mode(name: &str, assets: &mut Assets, o: &Options) -> Result<Box<dyn Mod
                     w.hack = v.get(2).copied().unwrap_or(w.hack);
                     w.field_seed = v.get(3).copied().unwrap_or(w.field_seed);
                 }
-                scene.change_scene(1, town, n, -1, -1, -1, &mut state.save);
+                scene.change_scene(SceneTarget::field(town, n), &mut state.save);
                 // The dungeon as its entrance leaves it: ChangeArea(2, 0).
                 if kind == "dungeon" {
                     scene.change_area(2, 0, &mut state.save);

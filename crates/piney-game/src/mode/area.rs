@@ -2537,7 +2537,7 @@ impl HostWorld for World {
             GimmickCommand::OpenDoor => self.open_door(),
             GimmickCommand::CloseDoor => self.close_door(),
             GimmickCommand::Radiator { rtype, ty, code, x, y, z, roty, rotz } => {
-                self.radiator(rtype, ty, code, x, y, z, roty, rotz)
+                self.radiator(rtype, ty, code, [x, y, z], [roty, rotz])
             }
             _ => {}
         }

@@ -4,6 +4,7 @@
 //! each two, the strip packet) swung at them.
 
 use super::*;
+use piney_world::area::SceneTarget;
 
 /// Event 3 played through (its goblin, the skill and chat lessons), then
 /// Kite walked to the east portal and left standing while Orca fights its
@@ -246,7 +247,7 @@ fn rare_walk(
     let mut wm = None;
     if let Some(n) = field {
         wm = Some(crate::mode::area::story_world_man(&mut d, n, false).unwrap());
-        scene.change_scene(1, scene.town, n, -1, -1, -1, &mut state.save);
+        scene.change_scene(SceneTarget::field(scene.town, n), &mut state.save);
     }
     let mut s = Session::in_world(iso, archive, None, state, None, scene, wm).unwrap();
     let in_place = |s: &Session| match &s.stage {

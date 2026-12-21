@@ -1,6 +1,7 @@
 //! Members who leave by an event's `pc_act 5` outside a town: event 18's
 //! end in area 19's dungeon (issue #16), Mutation's event 162's in area
 //! 65's with its swirls (issue #67).
+use piney_world::area::SceneTarget;
 use std::path::Path;
 
 use piney_data::names;
@@ -28,7 +29,7 @@ fn event_18_at_point_1(iso: &Path) -> Option<Session> {
             save.set_i32(at, save.i32(at) | 1 << MIA | 1 << ELK);
         }
         let mut scene = piney_world::area::Scene::first_log_in(volume_of(iso), save);
-        scene.change_scene(2, 0, 19, 0, 0, 0, save);
+        scene.change_scene(SceneTarget { area: 2, town: 0, field: 19, dungeon: 0, floor: 0, block: 0 }, save);
         let wm = crate::mode::area::story_world_man(&mut Iso::open(iso).unwrap(), 19, false).ok();
         let spcs = Some(crate::mode::start::party_of(&[ELK, MIA]));
         start.at = Resume::World(Box::new(InWorld { scene, world_man: wm, spcs }));
@@ -155,7 +156,7 @@ fn piros_along_plays_his_field_music() {
             save.set_i32(at, save.i32(at) | 1 << PIROS);
         }
         let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), save);
-        scene.change_scene(1, 0, 19, -1, -1, -1, save);
+        scene.change_scene(SceneTarget::field(0, 19), save);
         let wm = crate::mode::area::story_world_man(&mut Iso::open(&iso).unwrap(), 19, false).ok();
         let spcs = Some(crate::mode::start::party_of(&[PIROS]));
         start.at = Resume::World(Box::new(InWorld { scene, world_man: wm, spcs }));
@@ -196,7 +197,7 @@ fn event_162_at_its_end() -> Option<Session> {
         let save = &mut start.state.save;
         save.update_flags(162, |f| f | 0b0110_0011);
         let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), save);
-        scene.change_scene(2, 2, 65, 0, 0, 0, save);
+        scene.change_scene(SceneTarget { area: 2, town: 2, field: 65, dungeon: 0, floor: 0, block: 0 }, save);
         let wm = crate::mode::area::story_world_man(&mut Iso::open(&iso).unwrap(), 65, false).ok();
         let spcs = Some(crate::mode::start::party_of(&[MOONSTONE]));
         start.at = Resume::World(Box::new(InWorld { scene, world_man: wm, spcs }));

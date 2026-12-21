@@ -3,6 +3,7 @@
 //! boss's own `CalcReal`), Innis's magic: its missiles, its rings and its
 //! particles, and Gorre's brothers' shields.
 
+use piney_world::area::SceneTarget;
 use std::collections::BTreeMap;
 
 use piney_battle::event::Event as Rule;
@@ -176,7 +177,7 @@ pub(super) fn event_218_arena() -> Option<Session> {
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::mode::area::story_world_man(&mut d, 71, false).unwrap();
     let wm = crate::mode::area::ev_area_number(&iso, 5, &wm, &state.save).unwrap();
-    scene.change_scene(1, 3, 5, -1, -1, -1, &mut state.save);
+    scene.change_scene(SceneTarget::field(3, 5), &mut state.save);
     Some(Session::in_world(iso, archive, None, state, Some(start.vm), scene, Some(wm)).unwrap())
 }
 

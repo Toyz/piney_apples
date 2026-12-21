@@ -5,6 +5,7 @@
 
 use piney_battle::boss::tarvos::act;
 use piney_battle::boss::{Boss, defs};
+use piney_world::area::SceneTarget;
 use piney_world::world::CharId;
 
 use super::arena::{EVENT_310, arena_session, god_shots, play};
@@ -203,7 +204,7 @@ fn lia_fail_after_tarvos() -> Option<Session> {
     state.save.set_event_flag(310, f | 0x1fff);
     state.save.set_u8(offset::EVENT_STATUS, 1);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
-    scene.change_scene(0, 4, -1, -1, -1, -1, &mut state.save);
+    scene.change_scene(SceneTarget::town(4), &mut state.save);
     let spcs = Some(crate::mode::start::party_of(&[15, 6]));
     let at = Resume::World(Box::new(InWorld { scene, world_man: None, spcs }));
     Some(Session::resume(iso, archive, None, state, start.vm, at).unwrap())

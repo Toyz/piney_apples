@@ -7,6 +7,7 @@
 use piney_battle::enemy::entry::Kind;
 use piney_data::volume::Volume;
 use piney_world::area::Scene;
+use piney_world::area::SceneTarget;
 
 use super::area15::{hold_frame, playing, wait};
 use super::*;
@@ -25,7 +26,10 @@ fn in_field_27_dungeon(volume: Volume) -> Option<Session> {
     let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     let mut scene = Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::mode::area::story_world_man(&mut d, 27, false).unwrap();
-    scene.change_scene(2, scene.town, 27, 0, 0, 0, &mut state.save);
+    scene.change_scene(
+        SceneTarget { area: 2, town: scene.town, field: 27, dungeon: 0, floor: 0, block: 0 },
+        &mut state.save,
+    );
     let mut s = Session::bare(iso, archive, false, None, false);
     s.resume_in(state, None, Resume::World(Box::new(InWorld { scene, world_man: Some(wm), spcs: None }))).unwrap();
     for _ in 0..600 {

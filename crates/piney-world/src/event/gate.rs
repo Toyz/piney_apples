@@ -7,6 +7,7 @@
 //! 11 opens, 0 closes). `ccChgate::main` (0x00459280) draws within 4500 of
 //! Kite (docs/engine/field-game.md).
 
+use piney_data::cc::FadeBox;
 use piney_data::keyed::Keyed;
 use std::sync::Arc;
 
@@ -243,8 +244,15 @@ impl Gate {
             // ccChar::Draw: +0x90 is 1, so `hide` starts set only in the
             // eye view (which skips the near-camera fade).
             let mut hide = eye;
-            let fade =
-                camera_transparency(volume, self.pos, player, cam, deg1, WIDTH, HEIGHT, FADE_FAR, FADE_LEN, &mut hide);
+            let fade = camera_transparency(
+                volume,
+                self.pos,
+                player,
+                cam,
+                deg1,
+                FadeBox { width: WIDTH, height: HEIGHT, far: FADE_FAR, fade: FADE_LEN },
+                &mut hide,
+            );
             let c = crate::chara::char::CharFade::new(self.cloak, fade, hide);
             self.transparency = c.transparency;
             f.drawn = c.drawn;
@@ -326,10 +334,7 @@ mod tests {
                 player,
                 far,
                 1512,
-                WIDTH,
-                HEIGHT,
-                FADE_FAR,
-                FADE_LEN,
+                FadeBox { width: WIDTH, height: HEIGHT, far: FADE_FAR, fade: FADE_LEN },
                 &mut hide
             ),
             ONE
@@ -343,10 +348,7 @@ mod tests {
                 player,
                 close,
                 1512,
-                WIDTH,
-                HEIGHT,
-                FADE_FAR,
-                FADE_LEN,
+                FadeBox { width: WIDTH, height: HEIGHT, far: FADE_FAR, fade: FADE_LEN },
                 &mut hide
             ),
             0

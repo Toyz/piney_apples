@@ -5,6 +5,7 @@
 //! story_map_shots -- --ignored --nocapture` (and `field_type_shots`).
 
 use piney_input::Raw;
+use piney_world::area::SceneTarget;
 use piney_world::area::{Scene, WorldMan, kind};
 
 use super::*;
@@ -27,7 +28,7 @@ fn in_story_map(disc: &str, n: i32) -> Option<Session> {
             crate::mode::area::ev_area_number(&iso, n, &base, &state.save).ok()?
         }
     };
-    scene.change_scene(1, scene.town, n, -1, -1, -1, &mut state.save);
+    scene.change_scene(SceneTarget::field(scene.town, n), &mut state.save);
     Session::in_world(iso, archive, None, state, None, scene, Some(wm)).ok()
 }
 
@@ -110,7 +111,7 @@ fn field_type_shots() {
                 save.set_u8(offset::LAST_TOWN, 0);
                 let mut scene = Scene::first_log_in(volume_of(&iso), save);
                 let (wm, _) = WorldMan::set_generate_code(t, words, scene.server, save).expect("the words");
-                scene.change_scene(1, 0, 0, -1, -1, -1, save);
+                scene.change_scene(SceneTarget::field(0, 0), save);
                 scene.change_area(kind::FIELD, 0, save);
                 start.at = crate::session::Resume::World(Box::new(crate::session::InWorld {
                     scene,

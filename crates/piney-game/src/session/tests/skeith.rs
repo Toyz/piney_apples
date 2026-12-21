@@ -2,6 +2,7 @@
 //! door leaves the game - area 27's `WORLD_MAN`, town 1 - with event 30's
 //! `entry 7 0` for the entry control's set-up.
 
+use piney_world::area::SceneTarget;
 use piney_world::world::CharId;
 use std::collections::BTreeSet;
 
@@ -22,7 +23,7 @@ fn arena() -> Option<Session> {
     let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::mode::area::story_world_man(&mut d, 27, false).unwrap();
-    scene.change_scene(1, 1, 1, -1, -1, -1, &mut state.save);
+    scene.change_scene(SceneTarget::field(1, 1), &mut state.save);
     let mut s = Session::in_world(iso, archive, None, state, None, scene, Some(wm)).unwrap();
     let Stage::Area(a) = &mut s.stage else { panic!("not in the area") };
     if a.in_town() {
@@ -159,8 +160,8 @@ fn skeith_plays_its_own_music() {
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::mode::area::story_world_man(&mut d, 27, false).unwrap();
     // Area 27's dungeon, then its last door's ChangeArea(1, 1).
-    scene.change_scene(2, 1, 27, 0, 4, 3, &mut state.save);
-    scene.change_scene(1, 1, 1, -1, -1, -1, &mut state.save);
+    scene.change_scene(SceneTarget { area: 2, town: 1, field: 27, dungeon: 0, floor: 4, block: 3 }, &mut state.save);
+    scene.change_scene(SceneTarget::field(1, 1), &mut state.save);
     assert_eq!(wm.field_model, 0, "area 27's own model");
     let field = piney_audio::SqContext::Field { field_type: wm.field_type as u8, bg: wm.weather as u8, piros: false };
     let mut s = Session::in_world(iso, archive, None, state, None, scene, Some(wm)).unwrap();
@@ -326,7 +327,7 @@ fn event_30_arena_from(prev: i32) -> Option<Session> {
     state.save.set_u8(offset::EVENT_STATUS, 4);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::mode::area::story_world_man(&mut d, 27, false).unwrap();
-    scene.change_scene(1, 1, 1, -1, -1, -1, &mut state.save);
+    scene.change_scene(SceneTarget::field(1, 1), &mut state.save);
     scene.area_prev = prev;
     Some(Session::in_world(iso, archive, None, state, Some(start.vm), scene, Some(wm)).unwrap())
 }
@@ -1089,7 +1090,7 @@ pub(super) fn event_107_arena() -> Option<Session> {
     state.save.set_u8(offset::EVENT_STATUS, 1);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::mode::area::story_world_man(&mut d, 46, false).unwrap();
-    scene.change_scene(1, 2, 2, -1, -1, -1, &mut state.save);
+    scene.change_scene(SceneTarget::field(2, 2), &mut state.save);
     Some(Session::in_world(iso, archive, None, state, Some(start.vm), scene, Some(wm)).unwrap())
 }
 
@@ -1289,7 +1290,7 @@ fn event_108_disc() -> Option<Session> {
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::mode::area::story_world_man(&mut d, 47, false).unwrap();
     let wm = crate::mode::area::ev_area_number(&iso, 9, &wm, &state.save).unwrap();
-    scene.change_scene(1, 2, 9, -1, -1, -1, &mut state.save);
+    scene.change_scene(SceneTarget::field(2, 9), &mut state.save);
     Some(Session::in_world(iso, archive, None, state, Some(start.vm), scene, Some(wm)).unwrap())
 }
 
@@ -1397,7 +1398,7 @@ pub(super) fn event_115_session() -> Option<Session> {
     // 11's `area 13`, which names no words but sets the event's area number.
     let wm = crate::mode::area::story_world_man(&mut d, 52, false).unwrap();
     let wm = crate::mode::area::ev_area_number(&iso, 13, &wm, &state.save).unwrap();
-    scene.change_scene(1, 2, 13, -1, -1, -1, &mut state.save);
+    scene.change_scene(SceneTarget::field(2, 13), &mut state.save);
     Some(Session::in_world(iso, archive, None, state, Some(start.vm), scene, Some(wm)).unwrap())
 }
 

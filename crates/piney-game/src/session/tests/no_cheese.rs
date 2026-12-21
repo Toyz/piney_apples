@@ -5,6 +5,7 @@
 //! opened and its enemies felled, out by floor 0's stairs and back in
 //! from the field (`ChangeArea(2, 0)`, as the entrance asks it).
 
+use piney_world::area::SceneTarget;
 use std::path::{Path, PathBuf};
 
 use piney_battle::enemy::entry::{Kind, Obj};
@@ -96,7 +97,7 @@ pub(super) fn in_dungeon_ruled(iso: &Path, words: [i32; 3], rules: &piney_rules:
     let mut scene = Scene::first_log_in(volume_of(iso), &mut state.save);
     let tables = crate::mode::area::area_tables(&mut d).unwrap();
     let (wm, _) = WorldMan::set_generate_code(tables, words, scene.server, &state.save).expect("the words");
-    scene.change_scene(1, 0, 0, -1, -1, -1, &mut state.save);
+    scene.change_scene(SceneTarget::field(0, 0), &mut state.save);
     scene.change_area(kind::DUNGEON, 0, &mut state.save);
     Session::in_world(iso.to_path_buf(), archive, None, state, None, scene, Some(wm)).unwrap()
 }

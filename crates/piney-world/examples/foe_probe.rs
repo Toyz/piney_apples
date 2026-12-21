@@ -311,7 +311,7 @@ fn shot(d: &Disc, s: &Shot) -> Result<(), Box<dyn std::error::Error>> {
     let circle = Circle::load(&mut files, d.volume)?;
     if let Some(p) = play_at(&circle.model, &s.circle.0, s.circle.1 << 8) {
         let t = cam.transparency5(centre, 0, 0, foe::AREA_FAR, foe::AREA_FADE);
-        circle.draw(&mut layers, to_screen, &p, centre, [0; 4], t, &lights);
+        circle.draw(&mut layers, to_screen, &p, [centre, [0; 4]], t, &lights);
     }
     // The enemies in a row across the view in front of the portal, facing
     // the camera (first on the left).

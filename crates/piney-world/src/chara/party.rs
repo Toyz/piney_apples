@@ -698,18 +698,22 @@ impl crate::town::cast::TownCast {
         }
         let Some(file) = world.char_files.get(r.id as usize).cloned() else { return };
         let (pos, dirc) = self.start_of(world, r.id);
+        let spawn = crate::combat::MemberSpawn {
+            id: r.id,
+            list_num: i as i32,
+            pos,
+            rot: dirc[2],
+            boot: r.boot_param,
+            party_flag: party_flag_bits(r.party_flag),
+            party_strategy: world.carry.spc.party_strategy,
+            area: 0,
+        };
         world.combat.build_member(
             &mut world.carry.state.main.gens,
-            world.carry.spc.party_strategy,
             &world.archive,
             &world.carry.state.save,
-            r.id,
+            &spawn,
             &file,
-            pos,
-            dirc[2],
-            r.boot_param,
-            party_flag_bits(r.party_flag),
-            i as i32,
             &mut world.area.core_mut().hits,
         );
     }

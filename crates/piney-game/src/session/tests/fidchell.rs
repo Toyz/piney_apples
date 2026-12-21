@@ -6,6 +6,7 @@ use piney_battle::boss::fidchell::Fidchell;
 use piney_battle::boss::fidchell::act;
 use piney_data::names;
 use piney_input::Raw;
+use piney_world::area::SceneTarget;
 
 use super::*;
 
@@ -27,7 +28,7 @@ pub(super) fn event_207_arena() -> Option<Session> {
     state.save.set_u8(offset::EVENT_STATUS, 1);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::mode::area::story_world_man(&mut d, 73, false).unwrap();
-    scene.change_scene(1, 3, 4, -1, -1, -1, &mut state.save);
+    scene.change_scene(SceneTarget::field(3, 4), &mut state.save);
     Some(Session::in_world(iso, archive, None, state, Some(start.vm), scene, Some(wm)).unwrap())
 }
 

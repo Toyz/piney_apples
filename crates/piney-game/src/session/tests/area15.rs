@@ -2,6 +2,7 @@
 //! arriving from the Chaos Gate's words and from a start in the field, the
 //! church's door in and out, each a change of scene the session makes.
 
+use piney_world::area::SceneTarget;
 use std::path::{Path, PathBuf};
 
 use piney_data::iso::Iso;
@@ -30,7 +31,7 @@ pub(super) fn start(iso: &Path, archive: &Arc<Archive>, field: Option<i32>) -> S
     let mut wm = None;
     if let Some(n) = field {
         wm = Some(crate::mode::area::story_world_man(&mut d, n, false).unwrap());
-        scene.change_scene(1, scene.town, n, -1, -1, -1, &mut state.save);
+        scene.change_scene(SceneTarget::field(scene.town, n), &mut state.save);
     }
     Session::in_world(iso.to_path_buf(), archive.clone(), None, state, None, scene, wm).unwrap()
 }

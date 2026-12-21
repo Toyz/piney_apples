@@ -7,6 +7,8 @@
 //! breeder. Menu 88 starts it (piney-fieldui); the ride is the town's
 //! [`crate::town::ride`]. The steps are in docs/engine/flag-race.md.
 
+use crate::draw::Target;
+use piney_data::cc::FadeBox;
 use piney_data::keyed::Keyed;
 use piney_data::names;
 
@@ -265,10 +267,7 @@ impl Flag {
                 player,
                 cam.pos,
                 cam.deg[1],
-                0,
-                0,
-                0x45da_c000,
-                0x4416_0000,
+                FadeBox { width: 0, height: 0, far: 0x45da_c000, fade: 0x4416_0000 },
                 &mut hide,
             )
         })
@@ -350,7 +349,14 @@ impl Flag {
         let (Some(t), Some(p), Some(m)) = (self.drawn, self.play.as_ref(), self.model.as_ref()) else { return };
         let root = crate::chara::body::root(self.pos, self.dirc);
         crate::draw::char_shadow(layers, t, self.height, |layers| {
-            m.draw(layers, crate::draw::CHAR_LAYER, to_screen, p, root, ee::f(t), Some((lights, false)), None)
+            m.draw(
+                &mut Target { layers: &mut *layers, layer: crate::draw::CHAR_LAYER, to_screen },
+                p,
+                root,
+                ee::f(t),
+                Some((lights, false)),
+                None,
+            )
         });
     }
 }

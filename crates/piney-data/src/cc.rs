@@ -235,22 +235,22 @@ pub const TOWN_FADE: F = 0x43c8_0000;
 pub const AREA_FAR: F = 0x45da_c000;
 pub const AREA_FADE: F = 0x4416_0000;
 
+/// What `ccGetCameraTransparency` asks of a point besides where it is: its
+/// width and height, the far end of its fade and the fade's length.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FadeBox {
+    pub width: F,
+    pub height: F,
+    pub far: F,
+    pub fade: F,
+}
+
 /// `ccGetCameraTransparency(pos, width, height, far, fade, &hide)` (QUA
 /// main 0x001eefa0) with both points already in the player's frame: toward 0 as the camera comes within 1.25 r of the point (r the
 /// pitch's blend of `width` and `height`, at least 180; `hide` set, unless
 /// it was), 1 out to `far`, then down to 0 over `fade`.
-#[allow(clippy::too_many_arguments)]
-pub fn camera_transparency(
-    volume: Volume,
-    pos_p: V4,
-    cam_p: V4,
-    deg1: i16,
-    width: F,
-    height: F,
-    far: F,
-    fade: F,
-    hide: &mut bool,
-) -> F {
+pub fn camera_transparency(volume: Volume, pos_p: V4, cam_p: V4, deg1: i16, b: FadeBox, hide: &mut bool) -> F {
+    let FadeBox { width, height, far, fade } = b;
     let d = vsub(cam_p, pos_p);
     let dist = sqrt_on(volume, dot(d, d));
     let t = div(from_int(8192 - i32::from(deg1)), 0x4600_0000);

@@ -7,6 +7,7 @@
 //! (`ccTransPosW2P`, `ccLandHitCheck`, `_ccHitCheckLM`, `ccCheckCameraDeg`,
 //! ...). What only shows or sounds goes into [`Show`]s, in order.
 
+use piney_data::cc::FadeBox;
 use std::cell::RefCell;
 
 use piney_battle::enemy::entry;
@@ -359,7 +360,14 @@ impl Stage<'_> {
     pub fn transparency(&self, pos: V4, width: F, height: F, far: F, len: F, hide: &mut bool) -> F {
         let cam = self.camera.list.active();
         let (p, c) = (self.w2p_of(pos), self.w2p_of(cam.pos));
-        geom::camera_transparency(self.camera.list.volume(), p, c, cam.deg[1], width, height, far, len, hide)
+        geom::camera_transparency(
+            self.camera.list.volume(),
+            p,
+            c,
+            cam.deg[1],
+            FadeBox { width, height, far, fade: len },
+            hide,
+        )
     }
 
     /// What `ccChar::Draw`'s fade reads of the camera now: the active one's

@@ -64,3 +64,27 @@ pub fn grown_grunty(kind: usize, town: i32) -> Option<i32> {
         _ => None,
     }
 }
+
+/// Where `ccGame::ChangeScene(a, t, fd, d, f, b)` goes: each of the scene's
+/// fields, set when -1 or more and kept below that.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SceneTarget {
+    pub area: i32,
+    pub town: i32,
+    pub field: i32,
+    pub dungeon: i32,
+    pub floor: i32,
+    pub block: i32,
+}
+
+impl SceneTarget {
+    /// A Root Town: area 0, no field, dungeon, floor or block.
+    pub fn town(town: i32) -> Self {
+        SceneTarget { area: 0, town, field: -1, dungeon: -1, floor: -1, block: -1 }
+    }
+
+    /// A field of town `town`'s server: area 1, no dungeon, floor or block.
+    pub fn field(town: i32, field: i32) -> Self {
+        SceneTarget { area: 1, town, field, dungeon: -1, floor: -1, block: -1 }
+    }
+}

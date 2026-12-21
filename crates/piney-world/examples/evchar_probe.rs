@@ -23,7 +23,7 @@ use piney_world::Rand;
 use piney_world::camera::{Camera, Scheme};
 use piney_world::chara::party::{self, SpcChars, Spcs};
 use piney_world::combat::spc::SpcRec;
-use piney_world::combat::{Combat, NoFx, Tasks};
+use piney_world::combat::{Combat, EvPlaces, KiteBody, MemberSpawn, NoFx, Tasks};
 use piney_world::ee::{self, V4};
 use piney_world::hit::{HitModel, Hits};
 
@@ -168,7 +168,14 @@ fn with_chars<R>(r: &mut Run, f: impl FnOnce(&mut Spcs, &mut dyn SpcChars, &mut 
 fn ev_party<R>(r: &mut Run, f: impl FnOnce(&mut piney_battle::evparty::EvParty) -> R) -> R {
     let ids = std::array::from_fn(|i| r.spcs.registry[i].id);
     let roster = r.combat.roster(ids);
-    let (out, _) = r.combat.with_ev_party(&mut r.hits, &mut r.camera, 0, &roster, &[], &|_| None, &|_| None, f);
+    let (out, _) = r.combat.with_ev_party(
+        &mut r.hits,
+        &mut r.camera,
+        0,
+        &roster,
+        EvPlaces { positions: &[], town_marker: &|_| None, npc_pos: &|_| None },
+        f,
+    );
     out
 }
 
@@ -284,19 +291,23 @@ fn main() {
                 // ccSPC::Reboot's Kite, arriving in the town (area 0).
                 // Kite built on rand() from 1, then the case's seed.
                 let mut gens = Gens::default();
+                let spawn = MemberSpawn {
+                    id: 0,
+                    list_num: 0,
+                    pos,
+                    rot: dirc[2],
+                    boot,
+                    party_flag: 1,
+                    party_strategy: 0,
+                    area: 0,
+                };
                 combat.add_kite(
                     &mut gens,
-                    0,
                     &save,
-                    pos,
-                    dirc[2],
+                    &spawn,
                     true,
-                    boot,
-                    1,
-                    kite.clone(),
-                    Vec::new(),
+                    KiteBody { body: kite.clone(), swaps: Vec::new() },
                     &mut hits,
-                    0,
                 );
                 gens.rand = Rand(u64::from(seed));
                 combat.set_party(spcs.party());
@@ -339,16 +350,19 @@ fn main() {
                     .combat
                     .build_member(
                         &mut r.gens,
-                        r.spc.party_strategy,
                         &archive,
                         &r.save,
-                        code,
+                        &MemberSpawn {
+                            id: code,
+                            list_num: i,
+                            pos: ee::VF0,
+                            rot: 0,
+                            boot,
+                            party_flag: pf,
+                            party_strategy: r.spc.party_strategy,
+                            area: 0,
+                        },
                         file,
-                        ee::VF0,
-                        0,
-                        boot,
-                        pf,
-                        i,
                         &mut r.hits,
                     )
                     .unwrap();

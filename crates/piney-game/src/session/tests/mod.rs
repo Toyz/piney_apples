@@ -1,6 +1,7 @@
 //! The session's tests: the game run from power-on through the modes,
 //! one file a scene or a bug, with the shared harness here.
 
+use piney_world::area::SceneTarget;
 use std::path::PathBuf;
 
 use piney_data::iso::Iso;
@@ -5316,7 +5317,10 @@ fn a_lake_entered_from_town_is_its_field() {
     let wm = crate::mode::area::story_world_man(&mut disc, 33, false).unwrap();
     assert_eq!(wm.field_type, 4, "area 33 is a lake");
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
-    scene.change_scene(2, scene.town, 33, 0, 0, 0, &mut state.save);
+    scene.change_scene(
+        SceneTarget { area: 2, town: scene.town, field: 33, dungeon: 0, floor: 0, block: 0 },
+        &mut state.save,
+    );
     assert_eq!(scene.area_prev, 0, "from the town");
     // The town before stored the party as built (`ccStoreSpcCondition`
     // as it is left); the dungeon's set-up restores it.
@@ -5381,7 +5385,7 @@ fn a_lake_is_made_anew_on_the_way_back() {
     let wm = crate::mode::area::story_world_man(&mut disc, 33, false).unwrap();
     assert_eq!(wm.field_type, 4, "area 33 is a lake");
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
-    scene.change_scene(1, scene.town, 33, -1, -1, -1, &mut state.save);
+    scene.change_scene(SceneTarget::field(scene.town, 33), &mut state.save);
     scene.change_area(2, 0, &mut state.save);
     // Each visit plays a few frames, past the entry control's set-up:
     // the portals and gimmicks then in the lake (dungeon 0).
@@ -5419,12 +5423,18 @@ fn a_lake_is_made_anew_on_the_way_back() {
     assert_eq!(carry.world_man.entry_flag, [true, false, false], "EntryGimmick's flag for the lake");
     // The lake's stairs down clear its entryFlag (WORLD_MAN::Enter).
     carry.world_man.entry_flag[0] = false;
-    carry.scene.change_scene(2, -2, -2, 1, 0, 0, &mut carry.state.save);
+    carry.scene.change_scene(
+        SceneTarget { area: 2, town: -2, field: -2, dungeon: 1, floor: 0, block: 0 },
+        &mut carry.state.save,
+    );
     let (mut carry, lakes, _, _) = visit(carry);
     assert_eq!(lakes, [None, Some(false), None], "the lake freed, the second dungeon made");
     // Back up to the lake's room left (lastRoom 0 here): the lake made
     // again, the second freed, its portals and gimmicks placed again.
-    carry.scene.change_scene(2, -2, -2, 0, 0, 0, &mut carry.state.save);
+    carry.scene.change_scene(
+        SceneTarget { area: 2, town: -2, field: -2, dungeon: 0, floor: 0, block: 0 },
+        &mut carry.state.save,
+    );
     let (_, lakes, back, again) = visit(carry);
     assert_eq!(lakes, [Some(true), None, None]);
     let (pos, stairs) = back.unwrap();

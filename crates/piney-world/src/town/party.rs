@@ -9,8 +9,8 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 
 use crate::chara::body::{Body, TRALL};
-use crate::combat::Combat;
-use crate::ee::{F, V4};
+use crate::combat::{Combat, MemberSpawn};
+use crate::ee::V4;
 use crate::hit::Hits;
 
 /// The town's party as the battle's characters, by `charTbl` row.
@@ -20,22 +20,16 @@ impl Combat {
     /// `list_num`: its body from `file`,
     /// at `pos` facing `rot`, arriving (act 13) after `(rand() % 4) * 5`
     /// frames. None when its body cannot be read.
-    #[allow(clippy::too_many_arguments)]
     pub fn build_member(
         &mut self,
         g: &mut piney_data::rand::Gens,
-        party_strategy: i32,
         archive: &Arc<Archive>,
         save: &piney_data::save::SaveData,
-        id: i32,
+        spawn: &MemberSpawn,
         file: &str,
-        pos: V4,
-        rot: F,
-        boot: i32,
-        party_flag: i8,
-        list_num: i32,
         hits: &mut Hits,
     ) -> Option<usize> {
+        let id = spawn.id;
         if let Some(w) = self.who(id) {
             return Some(w);
         }
@@ -52,7 +46,7 @@ impl Combat {
                 return None;
             }
         };
-        let w = self.add_member(g, party_strategy, save, id, pos, rot, boot, party_flag, body, hits, 0, list_num);
+        let w = self.add_member(g, save, &MemberSpawn { area: 0, ..*spawn }, body, hits);
         Some(w)
     }
 

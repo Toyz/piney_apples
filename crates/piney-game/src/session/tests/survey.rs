@@ -8,6 +8,7 @@
 
 use piney_battle::boss::defs;
 use piney_battle::enemy::ai::act as enemy_act;
+use piney_world::area::SceneTarget;
 use piney_world::area::kind;
 use piney_world::world::CharId;
 
@@ -4337,7 +4338,7 @@ fn event_115_field_13_talks_to_six() {
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::mode::area::story_world_man(&mut d, 52, false).unwrap();
     let wm = crate::mode::area::ev_area_number(&iso, 13, &wm, &state.save).unwrap();
-    scene.change_scene(1, 2, 13, -1, -1, -1, &mut state.save);
+    scene.change_scene(SceneTarget::field(2, 13), &mut state.save);
     let mut s = Session::in_world(iso, archive, None, state, Some(start.vm), scene, Some(wm)).unwrap();
     let mut pad = Pad::default();
     let mut pilot = StoryPilot::default();

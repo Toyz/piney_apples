@@ -4,6 +4,7 @@
 //! "The bracelet... it's shining...".
 
 use piney_input::Raw;
+use piney_world::area::SceneTarget;
 
 use super::*;
 
@@ -28,7 +29,7 @@ fn area_27() -> Option<Session> {
     state.save.set_u8(offset::EVENT_STATUS, 4);
     let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let wm = crate::mode::area::story_world_man(&mut d, 27, false).unwrap();
-    scene.change_scene(1, 1, 27, -1, -1, -1, &mut state.save);
+    scene.change_scene(SceneTarget::field(1, 27), &mut state.save);
     let mut s = Session::in_world(iso, archive, None, state, Some(start.vm), scene, Some(wm)).unwrap();
     let Stage::Area(a) = &mut s.stage else { panic!("not in area 27") };
     if a.in_town() {

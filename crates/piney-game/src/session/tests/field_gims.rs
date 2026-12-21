@@ -7,6 +7,7 @@
 //! nodes drew.
 
 use piney_battle::enemy::entry::Kind;
+use piney_world::area::SceneTarget;
 use piney_world::area::{Scene, WorldMan, kind};
 
 use super::*;
@@ -54,7 +55,7 @@ fn in_random_field(words: [i32; 3]) -> Option<Session> {
         save.set_u8(offset::LAST_TOWN, 0);
         let mut scene = Scene::first_log_in(volume_of(&iso), save);
         let (wm, _) = WorldMan::set_generate_code(tables, words, scene.server, save).expect("the words");
-        scene.change_scene(1, 0, 0, -1, -1, -1, save);
+        scene.change_scene(SceneTarget::field(0, 0), save);
         scene.change_area(kind::FIELD, 0, save);
         start.at = crate::session::Resume::World(Box::new(crate::session::InWorld {
             scene,

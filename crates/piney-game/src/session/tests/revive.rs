@@ -3,6 +3,7 @@
 //! revival with the Resurrect.
 
 use piney_battle::param::cond;
+use piney_world::area::SceneTarget;
 
 use super::*;
 
@@ -27,7 +28,7 @@ pub(super) fn field_with_mia_and_elk() -> Option<Session> {
             save.set_i32(at, save.i32(at) | 1 << MIA | 1 << ELK);
         }
         let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), save);
-        scene.change_scene(1, scene.town, 14, -1, -1, -1, save);
+        scene.change_scene(SceneTarget::field(scene.town, 14), save);
         let wm = crate::mode::area::story_world_man(&mut Iso::open(&iso).unwrap(), 14, false).ok();
         let spcs = Some(crate::mode::start::party_of(&[MIA, ELK]));
         start.at = Resume::World(Box::new(InWorld { scene, world_man: wm, spcs }));

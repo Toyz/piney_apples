@@ -7,6 +7,7 @@
 //! takes the party back to Dun Loireag.
 
 use piney_data::dungeon::{NO_ROOM, RealMap};
+use piney_world::area::SceneTarget;
 use piney_world::area::{Scene, kind};
 use piney_world::dungeon::DungeonArea;
 
@@ -815,7 +816,8 @@ fn in_story_dungeon(n: i32, town: i32, area: i32, played: u64, room: (i32, i32))
         scene.go(piney_data::area::Go::ChangeScene([1, town, area, -1, -1, -1]), save);
         let wm =
             crate::mode::area::ev_area_world_man(&iso, area, scene.server, save).unwrap().expect("the area's words");
-        scene.change_scene(2, -2, -2, 0, room.0, room.1, save);
+        scene
+            .change_scene(SceneTarget { area: 2, town: -2, field: -2, dungeon: 0, floor: room.0, block: room.1 }, save);
         start.at = crate::session::Resume::World(Box::new(crate::session::InWorld {
             scene,
             world_man: Some(wm),

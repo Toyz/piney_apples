@@ -7,6 +7,7 @@
 //! 0x001da8b0). The layouts are in docs/engine/field-game.md.
 
 use glam::Mat4;
+use piney_data::cc::FadeBox;
 use piney_data::names;
 use piney_desktop::draw::layers::Layers;
 
@@ -94,30 +95,16 @@ pub fn p2w(pp: V4, player: V4) -> V4 {
 /// (`INF SLUS_202.67:0x001da8b0`) for anyone at `pos`, the player at
 /// `player` and the camera at `cam` with pitch `deg1`: both points through
 /// `ccTransPosW2P`, then the one port ([`piney_battle::geom::camera_transparency`]).
-#[allow(clippy::too_many_arguments)]
 pub fn camera_transparency(
     volume: piney_data::volume::Volume,
     pos: V4,
     player: V4,
     cam: V4,
     deg1: i16,
-    width: F,
-    height: F,
-    far: F,
-    fade: F,
+    b: FadeBox,
     hide: &mut bool,
 ) -> F {
-    piney_battle::geom::camera_transparency(
-        volume,
-        w2p(pos, player),
-        w2p(cam, player),
-        deg1,
-        width,
-        height,
-        far,
-        fade,
-        hide,
-    )
+    piney_battle::geom::camera_transparency(volume, w2p(pos, player), w2p(cam, player), deg1, b, hide)
 }
 
 /// `ccChar::Draw`'s fade (gcmn 0x0056b1c0), one rule for every character:
@@ -307,10 +294,7 @@ impl Char {
             player,
             cam.pos,
             cam.deg[1],
-            self.width,
-            self.height,
-            FADE_FAR,
-            FADE_LEN,
+            FadeBox { width: self.width, height: self.height, far: FADE_FAR, fade: FADE_LEN },
             &mut hide,
         );
         let f = CharFade::new(self.set_transparency, t, hide);
