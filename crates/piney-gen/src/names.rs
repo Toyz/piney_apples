@@ -17,17 +17,20 @@ const KINDS: [&str; 14] =
     ["ANM", "CAM", "CLP", "CLT", "CMP", "DMY", "EXT", "HIT", "LGT", "MAT", "MDL", "OBJ", "SCN", "TEX"];
 
 /// Whether `s` is a CCS name: a kind, `_`, then letters, digits, `_` and
-/// spaces (`OBJ_t0 l foot`).
+/// spaces (`OBJ_t0 l foot`), or such a prefix and `*`, the pattern
+/// `ccAnm::GetSubstAdrs` matches (`OBJ_xdhon*`).
 fn is_name(s: &[u8]) -> bool {
-    s.len() >= 4
-        && s[3] == b'_'
-        && KINDS.iter().any(|k| s.starts_with(k.as_bytes()))
-        && s[4..].iter().all(|&c| c.is_ascii_alphanumeric() || c == b'_' || c == b' ')
+    let body = s.strip_suffix(b"*").unwrap_or(s);
+    body.len() >= 4
+        && body[3] == b'_'
+        && KINDS.iter().any(|k| body.starts_with(k.as_bytes()))
+        && body[4..].iter().all(|&c| c.is_ascii_alphanumeric() || c == b'_' || c == b' ')
 }
 
-/// A name's constant: upper case, a space as `_`.
+/// A name's constant: upper case, a space as `_`, a pattern's `*` as
+/// `_ANY`.
 pub fn constant(name: &str) -> String {
-    name.to_uppercase().replace(' ', "_")
+    name.to_uppercase().replace(' ', "_").replace('*', "_ANY")
 }
 
 /// Each name and where it was first found (`INF SLUS_202.67:0x00123456`),
@@ -48,11 +51,16 @@ pub fn found(cx: &Gen) -> Result<BTreeMap<String, String>, String> {
             let mut start = 0;
             for (k, &b) in data.iter().enumerate() {
                 if b == 0 {
-                    let s = &data[start..k];
-                    // A string's start: the byte before it ends another.
-                    if is_name(s) {
-                        let at = format!("{} {file}:0x{:08x}", v.tag(), lo + start as u32);
-                        out.entry(String::from_utf8_lossy(s).into_owned()).or_insert(at);
+                    // A string's start: the byte before it ends another, or
+                    // a word boundary inside the run, where a string follows
+                    // a float or a pointer with no NUL between them (INF
+                    // SLUS_202.67's `OBJ_se1_6flo1` after 20000.0f).
+                    let first = (start..k)
+                        .filter(|&i| i == start || (lo as usize + i).is_multiple_of(4))
+                        .find(|&i| is_name(&data[i..k]));
+                    if let Some(i) = first {
+                        let at = format!("{} {file}:0x{:08x}", v.tag(), lo + i as u32);
+                        out.entry(String::from_utf8_lossy(&data[i..k]).into_owned()).or_insert(at);
                     }
                     start = k + 1;
                 }

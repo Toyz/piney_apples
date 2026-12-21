@@ -198,7 +198,7 @@ pub const STR_EFF_LAYER: i16 = 20;
 pub const FEEDBACK_LAYER_NAME: &str = "LYR_jm";
 
 /// `ccObj::SetRenderState(CCRS_ZWRITEENABLE, 0)` at start.
-pub const NO_Z_WRITE: &str = "OBJ_se1_6flo1";
+pub const NO_Z_WRITE: &str = names::OBJ_SE1_6FLO1;
 
 /// `SetFog(fogt[0], fogt[1], 0)` (0x0034e370): F = 255 (clear) at view
 /// depth 7,500 falling to 0 (black) at 20,000, per vertex through VU1

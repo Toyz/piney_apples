@@ -134,10 +134,6 @@ impl Body {
             .collect()
     }
 
-    /// `ccClump::GetObjAdrsF(name)` (0x0013d300): the first of the clump's
-    /// own nodes with that name. A character file also has an object of each
-    /// node's name in every animation (ExtObj copies) that nothing poses;
-    /// only the clump's count.
     /// Its feet's places in `worlds` (the objects' world matrices).
     pub fn feet_in(&self, worlds: &HashMap<u32, Mat4>) -> Option<[V4; 2]> {
         let foot = |o: ObjId| {
@@ -148,6 +144,10 @@ impl Body {
         Some([foot(l)?, foot(r)?])
     }
 
+    /// `ccClump::GetObjAdrsF(name)` (0x0013d300): the first of the clump's
+    /// own nodes with that name. A character file also has an object of each
+    /// node's name in every animation (ExtObj copies) that nothing poses;
+    /// only the clump's count.
     pub fn node(&self, name: &str) -> Option<u32> {
         self.nodes.iter().copied().find(|&o| self.file.ccs.object_name(o) == Some(name))
     }

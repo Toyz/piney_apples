@@ -155,12 +155,16 @@ static LIGHTS_7: RoomLightsDef = RoomLightsDef { ..LIGHTS_3 };
 /// `SetObject`'s and `SetAnmObject`'s pieces: types 0-3's animated
 /// objects (@5566 0x00696ad0, @5571 0x00696ae0), types 3 and 7's walls
 /// (@7087-7090), the lakes' statues and flowers.
-const WALLS: [(&str, &str); 2] = [("OBJ_0paw0*", names::ANM_SD5AW0_A), ("OBJ_0paw1*", names::ANM_SD5AW1_A)];
-static PIECES_0: PiecesDef = PiecesDef { anm: Some(("OBJ_0pag0_*", names::ANM_SD1AG0_A)), walls: None, statues: false };
-static PIECES_1: PiecesDef = PiecesDef { anm: Some(("OBJ_0pac0_*", names::ANM_SD2AG0_A)), walls: None, statues: false };
-static PIECES_2: PiecesDef = PiecesDef { anm: Some(("OBJ_0par0_*", names::ANM_SD3AG0_A)), walls: None, statues: false };
+const WALLS: [(&str, &str); 2] =
+    [(names::OBJ_0PAW0_ANY, names::ANM_SD5AW0_A), (names::OBJ_0PAW1_ANY, names::ANM_SD5AW1_A)];
+static PIECES_0: PiecesDef =
+    PiecesDef { anm: Some((names::OBJ_0PAG0__ANY, names::ANM_SD1AG0_A)), walls: None, statues: false };
+static PIECES_1: PiecesDef =
+    PiecesDef { anm: Some((names::OBJ_0PAC0__ANY, names::ANM_SD2AG0_A)), walls: None, statues: false };
+static PIECES_2: PiecesDef =
+    PiecesDef { anm: Some((names::OBJ_0PAR0__ANY, names::ANM_SD3AG0_A)), walls: None, statues: false };
 static PIECES_3: PiecesDef =
-    PiecesDef { anm: Some(("OBJ_0pab0_*", names::ANM_SD5AG0_A)), walls: Some(WALLS), statues: false };
+    PiecesDef { anm: Some((names::OBJ_0PAB0__ANY, names::ANM_SD5AG0_A)), walls: Some(WALLS), statues: false };
 static PIECES: PiecesDef = PiecesDef { anm: None, walls: None, statues: false };
 static PIECES_7: PiecesDef = PiecesDef { anm: None, walls: Some(WALLS), statues: false };
 static PIECES_LAKE: PiecesDef = PiecesDef { anm: None, walls: None, statues: true };

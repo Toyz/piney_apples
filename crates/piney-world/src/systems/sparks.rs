@@ -6,6 +6,7 @@
 
 use piney_data::Result;
 use piney_data::dungeon::Rng;
+use piney_data::names;
 
 use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, RoomCx, RoomPart, StepCx};
 use crate::dungeon::Rooms;
@@ -13,7 +14,7 @@ use crate::ee::{self, F, ONE, V4};
 use crate::sprite::{Clut, EffSprite, EffState};
 
 /// The dummies, the Eff (@1150) and the height a spark starts from (-100).
-const MAGMA: &str = "OBJ_o_magma*";
+const MAGMA: &str = names::OBJ_O_MAGMA_ANY;
 const SPARK: &str = "EFF_o_spark_s0_";
 const SPARK_Z: F = 0xc2c8_0000;
 /// `SNOW(ccs, pos)` (gcmn 0x00503cf0): type 3, range 15, speed 1, the

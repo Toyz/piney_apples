@@ -843,7 +843,7 @@ mod tests {
         if t.params.len() != 7 {
             return;
         }
-        assert_eq!(t.chunks[0], "OBJ_xpart00");
+        assert_eq!(t.chunks[0], piney_data::names::OBJ_XPART00);
         let mut r = Rand::default();
         let mut s = Str1070::new(&t, &mut r);
         s.step(&[], 260, 5000, false, &mut r);

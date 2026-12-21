@@ -6,6 +6,7 @@
 use piney_data::Result;
 use piney_data::ccs::ObjId;
 use piney_data::light::{Falloff, Light};
+use piney_data::names;
 
 use super::sparks::fieldrand;
 use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, RoomCx, RoomPart, StepCx};
@@ -17,9 +18,9 @@ use crate::sprite::{EffSprite, EffState};
 /// `DrawEff` walks the 32.
 const ROOM_LIGHTS: usize = 32;
 /// The searches' dummies, in order.
-const LIGHT_M0: &str = "OBJ_o_light_m0*";
-const LIGHT_S0: &str = "OBJ_o_light_s0*";
-const ALTAR: &str = "OBJ_o_altar_l0*";
+const LIGHT_M0: &str = names::OBJ_O_LIGHT_M0_ANY;
+const LIGHT_S0: &str = names::OBJ_O_LIGHT_S0_ANY;
+const ALTAR: &str = names::OBJ_O_ALTAR_L0_ANY;
 /// Every omni light's fall-off (`farDownStart` 100, `farDownEnd` 250 and
 /// its square 62500, stored as constants), and a pattern's 4096.
 const FAR: Falloff = Falloff { start: 0x42c8_0000, end: 0x437a_0000, end2: 0x4774_2400 };

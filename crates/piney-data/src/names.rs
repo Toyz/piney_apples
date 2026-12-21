@@ -1080,6 +1080,8 @@ pub const ANM_E2V1NUT0: &str = "ANM_e2v1nut0";
 pub const ANM_E2V1SKI0: &str = "ANM_e2v1ski0";
 /// INF GCMN.PRG:0x005db7e6
 pub const ANM_E2V1SKI1: &str = "ANM_e2v1ski1";
+/// INF GCMN.PRG:0x005db360
+pub const ANM_E2X1ATC0: &str = "ANM_e2x1atc0";
 /// INF GCMN.PRG:0x005db37e
 pub const ANM_E2X1ATC1: &str = "ANM_e2x1atc1";
 /// INF GCMN.PRG:0x005db450
@@ -1124,6 +1126,8 @@ pub const ANM_E3S1MAG0: &str = "ANM_e3s1mag0";
 pub const ANM_E3S1MOV0: &str = "ANM_e3s1mov0";
 /// INF GCMN.PRG:0x005dbd44
 pub const ANM_E3S1NUT0: &str = "ANM_e3s1nut0";
+/// INF GCMN.PRG:0x005dbb40
+pub const ANM_E3X1ATC0: &str = "ANM_e3x1atc0";
 /// INF GCMN.PRG:0x005dbc30
 pub const ANM_E3X1DMG0: &str = "ANM_e3x1dmg0";
 /// INF GCMN.PRG:0x005dbc6c
@@ -1326,6 +1330,8 @@ pub const ANM_EBQ1MOV0: &str = "ANM_ebq1mov0";
 pub const ANM_EBQ1NUT0: &str = "ANM_ebq1nut0";
 /// INF GCMN.PRG:0x005ddb08
 pub const ANM_EBQ1SKI0: &str = "ANM_ebq1ski0";
+/// INF GCMN.PRG:0x005dd7f0
+pub const ANM_EBX1ATC0: &str = "ANM_ebx1atc0";
 /// INF GCMN.PRG:0x005dd8e0
 pub const ANM_EBX1DMG0: &str = "ANM_ebx1dmg0";
 /// INF GCMN.PRG:0x005dd8fe
@@ -1380,6 +1386,8 @@ pub const ANM_ECS1MOV0: &str = "ANM_ecs1mov0";
 pub const ANM_ECS1NUT0: &str = "ANM_ecs1nut0";
 /// INF GCMN.PRG:0x005de7f8
 pub const ANM_ECS1SKI0: &str = "ANM_ecs1ski0";
+/// INF GCMN.PRG:0x005de390
+pub const ANM_ECX1ATC0: &str = "ANM_ecx1atc0";
 /// INF GCMN.PRG:0x005de480
 pub const ANM_ECX1DMG0: &str = "ANM_ecx1dmg0";
 /// INF GCMN.PRG:0x005de4bc
@@ -1452,6 +1460,8 @@ pub const ANM_EDV1MOV0: &str = "ANM_edv1mov0";
 pub const ANM_EDV1NUT0: &str = "ANM_edv1nut0";
 /// INF GCMN.PRG:0x005df0b8
 pub const ANM_EDV1SKI0: &str = "ANM_edv1ski0";
+/// INF GCMN.PRG:0x005dec50
+pub const ANM_EDX1ATC0: &str = "ANM_edx1atc0";
 /// INF GCMN.PRG:0x005ded40
 pub const ANM_EDX1DMG0: &str = "ANM_edx1dmg0";
 /// INF GCMN.PRG:0x005ded7c
@@ -1504,6 +1514,8 @@ pub const ANM_EET1MAG0: &str = "ANM_eet1mag0";
 pub const ANM_EET1MOV0: &str = "ANM_eet1mov0";
 /// INF GCMN.PRG:0x005dff04
 pub const ANM_EET1NUT0: &str = "ANM_eet1nut0";
+/// INF GCMN.PRG:0x005dfa60
+pub const ANM_EEX1ATC0: &str = "ANM_eex1atc0";
 /// INF GCMN.PRG:0x005dfb50
 pub const ANM_EEX1DMG0: &str = "ANM_eex1dmg0";
 /// INF GCMN.PRG:0x005dfb6e
@@ -1674,6 +1686,8 @@ pub const ANM_EGO1DWN0: &str = "ANM_ego1dwn0";
 pub const ANM_EGO1MOV0: &str = "ANM_ego1mov0";
 /// INF GCMN.PRG:0x005e19cc
 pub const ANM_EGO1NUT0: &str = "ANM_ego1nut0";
+/// INF GCMN.PRG:0x005e1210
+pub const ANM_EGX1ATC0: &str = "ANM_egx1atc0";
 /// INF GCMN.PRG:0x005e122e
 pub const ANM_EGX1ATC1: &str = "ANM_egx1atc1";
 /// INF GCMN.PRG:0x005e1300
@@ -1752,6 +1766,8 @@ pub const ANM_EHS1MAG0: &str = "ANM_ehs1mag0";
 pub const ANM_EHS1MOV0: &str = "ANM_ehs1mov0";
 /// INF GCMN.PRG:0x005e22d4
 pub const ANM_EHS1NUT0: &str = "ANM_ehs1nut0";
+/// INF GCMN.PRG:0x005e20d0
+pub const ANM_EHX1ATC0: &str = "ANM_ehx1atc0";
 /// INF GCMN.PRG:0x005e21c0
 pub const ANM_EHX1DMG0: &str = "ANM_ehx1dmg0";
 /// INF GCMN.PRG:0x005e21de
@@ -1776,6 +1792,8 @@ pub const ANM_EII1MAG0: &str = "ANM_eii1mag0";
 pub const ANM_EII1MOV0: &str = "ANM_eii1mov0";
 /// INF GCMN.PRG:0x005e2e44
 pub const ANM_EII1NUT0: &str = "ANM_eii1nut0";
+/// INF GCMN.PRG:0x005e2c40
+pub const ANM_EIX1ATC0: &str = "ANM_eix1atc0";
 /// INF GCMN.PRG:0x005e2d30
 pub const ANM_EIX1DMG0: &str = "ANM_eix1dmg0";
 /// INF GCMN.PRG:0x005e2d6c
@@ -1828,6 +1846,8 @@ pub const ANM_EKS1DWN0: &str = "ANM_eks1dwn0";
 pub const ANM_EKS1NUT0: &str = "ANM_eks1nut0";
 /// INF GCMN.PRG:0x005e3318
 pub const ANM_EKS1SKI0: &str = "ANM_eks1ski0";
+/// INF GCMN.PRG:0x005e3000
+pub const ANM_EKX1ATC0: &str = "ANM_ekx1atc0";
 /// INF GCMN.PRG:0x005e30f0
 pub const ANM_EKX1DMG0: &str = "ANM_ekx1dmg0";
 /// INF GCMN.PRG:0x005e312c
@@ -2044,6 +2064,8 @@ pub const ANM_ELWAMOV0: &str = "ANM_elwamov0";
 pub const ANM_ELWANUT0: &str = "ANM_elwanut0";
 /// INF GCMN.PRG:0x005e3ca8
 pub const ANM_ELWASKI0: &str = "ANM_elwaski0";
+/// INF GCMN.PRG:0x005e3840
+pub const ANM_ELX1ATC0: &str = "ANM_elx1atc0";
 /// INF GCMN.PRG:0x005e3930
 pub const ANM_ELX1DMG0: &str = "ANM_elx1dmg0";
 /// INF GCMN.PRG:0x005e394e
@@ -2156,6 +2178,8 @@ pub const ANM_EST1MAG0: &str = "ANM_est1mag0";
 pub const ANM_EST1MOV0: &str = "ANM_est1mov0";
 /// INF GCMN.PRG:0x005e6924
 pub const ANM_EST1NUT0: &str = "ANM_est1nut0";
+/// INF GCMN.PRG:0x005e6480
+pub const ANM_ESX1ATC0: &str = "ANM_esx1atc0";
 /// INF GCMN.PRG:0x005e6570
 pub const ANM_ESX1DMG0: &str = "ANM_esx1dmg0";
 /// INF GCMN.PRG:0x005e65ac
@@ -2180,6 +2204,8 @@ pub const ANM_ETN1NUT0: &str = "ANM_etn1nut0";
 pub const ANM_ETN1NUT1: &str = "ANM_etn1nut1";
 /// INF GCMN.PRG:0x005e71d0
 pub const ANM_ETN1NUT2: &str = "ANM_etn1nut2";
+/// INF GCMN.PRG:0x005e6ee0
+pub const ANM_ETX1ATC0: &str = "ANM_etx1atc0";
 /// INF GCMN.PRG:0x005e6fd0
 pub const ANM_ETX1DMG0: &str = "ANM_etx1dmg0";
 /// INF GCMN.PRG:0x005e700c
@@ -2290,6 +2316,8 @@ pub const ANM_EUS1MOV0: &str = "ANM_eus1mov0";
 pub const ANM_EUS1NUT0: &str = "ANM_eus1nut0";
 /// INF GCMN.PRG:0x005e74f8
 pub const ANM_EUS1SKI0: &str = "ANM_eus1ski0";
+/// INF GCMN.PRG:0x005e7330
+pub const ANM_EUX1ATC0: &str = "ANM_eux1atc0";
 /// INF GCMN.PRG:0x005e7420
 pub const ANM_EUX1DMG0: &str = "ANM_eux1dmg0";
 /// INF GCMN.PRG:0x005e745c
@@ -2388,6 +2416,8 @@ pub const ANM_EVR1MAG0: &str = "ANM_evr1mag0";
 pub const ANM_EVR1MOV0: &str = "ANM_evr1mov0";
 /// INF GCMN.PRG:0x005e8fd4
 pub const ANM_EVR1NUT0: &str = "ANM_evr1nut0";
+/// INF GCMN.PRG:0x005e8890
+pub const ANM_EVX1ATC0: &str = "ANM_evx1atc0";
 /// INF GCMN.PRG:0x005e8980
 pub const ANM_EVX1DMG0: &str = "ANM_evx1dmg0";
 /// INF GCMN.PRG:0x005e89bc
@@ -2440,6 +2470,8 @@ pub const ANM_EWW1DWN0: &str = "ANM_eww1dwn0";
 pub const ANM_EWW1MAG0: &str = "ANM_eww1mag0";
 /// INF GCMN.PRG:0x005e9e44
 pub const ANM_EWW1NUT0: &str = "ANM_eww1nut0";
+/// INF GCMN.PRG:0x005e9c40
+pub const ANM_EWX1ATC0: &str = "ANM_ewx1atc0";
 /// INF GCMN.PRG:0x005e9d30
 pub const ANM_EWX1DMG0: &str = "ANM_ewx1dmg0";
 /// INF GCMN.PRG:0x005e9d6c
@@ -2716,6 +2748,8 @@ pub const ANM_EZC1MAG0: &str = "ANM_ezc1mag0";
 pub const ANM_EZC1MOV0: &str = "ANM_ezc1mov0";
 /// INF GCMN.PRG:0x005ea8c4
 pub const ANM_EZC1NUT0: &str = "ANM_ezc1nut0";
+/// INF GCMN.PRG:0x005ea420
+pub const ANM_EZX1ATC0: &str = "ANM_ezx1atc0";
 /// INF GCMN.PRG:0x005ea510
 pub const ANM_EZX1DMG0: &str = "ANM_ezx1dmg0";
 /// INF GCMN.PRG:0x005ea52e
@@ -8586,12 +8620,16 @@ pub const EXT_EX0B_L03: &str = "EXT_ex0b_l03";
 pub const EXT_EX0B_L04: &str = "EXT_ex0b_l04";
 /// INF SLUS_202.67:0x0034eac8
 pub const EXT_EX0B_L06B: &str = "EXT_ex0b_l06b";
+/// INF GCMN.PRG:0x006ab050
+pub const EXT_EX31LEAF_ANY: &str = "EXT_ex31leaf*";
 /// INF SLUS_202.67:0x0034f2a8
 pub const EXT_SE1_6BAC1: &str = "EXT_se1_6bac1";
 /// INF SLUS_202.67:0x0034f2c0
 pub const EXT_SE1_6CLO1_1: &str = "EXT_se1_6clo1_1";
 /// INF SLUS_202.67:0x0034f2d0
 pub const EXT_SE1_6CLO1_2: &str = "EXT_se1_6clo1_2";
+/// INF SLUS_202.67:0x0034e4a0
+pub const EXT_T0: &str = "EXT_t0";
 /// INF GCMN.PRG:0x006a7938
 pub const LGT_FDIRECT01: &str = "LGT_fdirect01";
 /// INF GCMN.PRG:0x006a33f8
@@ -9790,12 +9828,50 @@ pub const MDL_SR6FLO1: &str = "MDL_sr6flo1";
 pub const MDL_SR6OBJ1: &str = "MDL_sr6obj1";
 /// MUT GCMN.PRG:0x0073e688
 pub const MDL_SR6OBJ2: &str = "MDL_sr6obj2";
+/// INF GCMN.PRG:0x006f98f0
+pub const OBJ_0PAB0__ANY: &str = "OBJ_0pab0_*";
+/// INF GCMN.PRG:0x006f98d0
+pub const OBJ_0PAC0__ANY: &str = "OBJ_0pac0_*";
+/// INF GCMN.PRG:0x006f9bd8
+pub const OBJ_0PAE0__ANY: &str = "OBJ_0pae0_*";
 /// INF GCMN.PRG:0x006f99a0
 pub const OBJ_0PAF0_: &str = "OBJ_0paf0_";
+/// INF GCMN.PRG:0x006f98c0
+pub const OBJ_0PAG0__ANY: &str = "OBJ_0pag0_*";
+/// INF GCMN.PRG:0x006f98e0
+pub const OBJ_0PAR0__ANY: &str = "OBJ_0par0_*";
+/// INF GCMN.PRG:0x006f9b98
+pub const OBJ_0PAW0_ANY: &str = "OBJ_0paw0*";
+/// INF GCMN.PRG:0x006f9bb8
+pub const OBJ_0PAW1_ANY: &str = "OBJ_0paw1*";
 /// INF GCMN.PRG:0x006f8618
 pub const OBJ_0PPG: &str = "OBJ_0ppg";
+/// INF GCMN.PRG:0x006f85f8
+pub const OBJ_0PPI_ANY: &str = "OBJ_0ppi*";
+/// INF GCMN.PRG:0x006f8608
+pub const OBJ_0PPM_ANY: &str = "OBJ_0ppm*";
 /// INF GCMN.PRG:0x006f85e8
 pub const OBJ_0PPP: &str = "OBJ_0ppp";
+/// INF GCMN.PRG:0x006f8800
+pub const OBJ_0PR2_ANY: &str = "OBJ_0pr2*";
+/// INF GCMN.PRG:0x006f8810
+pub const OBJ_0PR4_ANY: &str = "OBJ_0pr4*";
+/// INF GCMN.PRG:0x006f8820
+pub const OBJ_0PR5_ANY: &str = "OBJ_0pr5*";
+/// INF GCMN.PRG:0x006f8830
+pub const OBJ_0PR6_ANY: &str = "OBJ_0pr6*";
+/// INF GCMN.PRG:0x006f8840
+pub const OBJ_0PR7_ANY: &str = "OBJ_0pr7*";
+/// INF GCMN.PRG:0x006f8648
+pub const OBJ_0PS0_ANY: &str = "OBJ_0ps0*";
+/// INF GCMN.PRG:0x006f8658
+pub const OBJ_0PS1_ANY: &str = "OBJ_0ps1*";
+/// INF GCMN.PRG:0x006f8668
+pub const OBJ_0PS2_ANY: &str = "OBJ_0ps2*";
+/// INF GCMN.PRG:0x006f8678
+pub const OBJ_0PS3_ANY: &str = "OBJ_0ps3*";
+/// INF GCMN.PRG:0x006f9b08
+pub const OBJ_0PS4_ANY: &str = "OBJ_0ps4*";
 /// INF GCMN.PRG:0x006a7cf0
 pub const OBJ_AXE01: &str = "OBJ_axe01";
 /// INF GCMN.PRG:0x006a7cb0
@@ -10000,6 +10076,8 @@ pub const OBJ_EWX1BOD1: &str = "OBJ_ewx1bod1";
 pub const OBJ_EX11SWD: &str = "OBJ_ex11swd";
 /// INF GCMN.PRG:0x006ab128
 pub const OBJ_EX31EXP1: &str = "OBJ_ex31exp1";
+/// INF GCMN.PRG:0x006aafb8
+pub const OBJ_EX31LES_ANY: &str = "OBJ_ex31les*";
 /// INF GCMN.PRG:0x006aa980
 pub const OBJ_EX31LES0: &str = "OBJ_ex31les0";
 /// INF GCMN.PRG:0x006aab40
@@ -10038,8 +10116,16 @@ pub const OBJ_NECKL3: &str = "OBJ_neckl3";
 pub const OBJ_NECKR04: &str = "OBJ_neckr04";
 /// INF GCMN.PRG:0x006a8c88
 pub const OBJ_NECKR3: &str = "OBJ_neckr3";
+/// INF GCMN.PRG:0x006f9a40
+pub const OBJ_O_ALTAR_L0_ANY: &str = "OBJ_o_altar_l0*";
 /// INF GCMN.PRG:0x006f8630
 pub const OBJ_O_FOUNTAIN_L0_: &str = "OBJ_o_fountain_l0_";
+/// INF GCMN.PRG:0x006f99c0
+pub const OBJ_O_LIGHT_M0_ANY: &str = "OBJ_o_light_m0*";
+/// INF GCMN.PRG:0x006f9a10
+pub const OBJ_O_LIGHT_S0_ANY: &str = "OBJ_o_light_s0*";
+/// INF GCMN.PRG:0x006f99b0
+pub const OBJ_O_MAGMA_ANY: &str = "OBJ_o_magma*";
 /// INF SLUS_202.67:0x0034e4b0
 pub const OBJ_PAS_CENTER01: &str = "OBJ_pas_center01";
 /// INF SLUS_202.67:0x0034e4d0
@@ -10154,8 +10240,12 @@ pub const OBJ_SE1_6BAC1: &str = "OBJ_se1_6bac1";
 pub const OBJ_SE1_6CLO1_1: &str = "OBJ_se1_6clo1_1";
 /// INF SLUS_202.67:0x0034e350
 pub const OBJ_SE1_6CLO1_2: &str = "OBJ_se1_6clo1_2";
+/// INF SLUS_202.67:0x0034e378
+pub const OBJ_SE1_6FLO1: &str = "OBJ_se1_6flo1";
 /// INF SLUS_202.67:0x0034e360
 pub const OBJ_SE1_6MOO1: &str = "OBJ_se1_6moo1";
+/// INF SLUS_202.67:0x0034f270
+pub const OBJ_SE1_6RO_ANY: &str = "OBJ_se1_6ro*";
 /// INF SLUS_202.67:0x0034e390
 pub const OBJ_SFP7BAC2: &str = "OBJ_sfp7bac2";
 /// INF GCMN.PRG:0x006f5e80
@@ -10204,7 +10294,7 @@ pub const OBJ_T0_FL_LEG2: &str = "OBJ_t0 fl leg2";
 pub const OBJ_T0_FR_LEG2: &str = "OBJ_t0 fr leg2";
 /// INF GCMN.PRG:0x006a82d0
 pub const OBJ_T0_HEAD: &str = "OBJ_t0 head";
-/// INF GCMN.PRG:0x006a7d20
+/// INF GCMN.PRG:0x005e0640
 pub const OBJ_T0_L_FINGER0: &str = "OBJ_t0 l finger0";
 /// INF SLUS_202.67:0x00375088
 pub const OBJ_T0_L_FOOT: &str = "OBJ_t0 l foot";
@@ -10252,6 +10342,8 @@ pub const OBJ_TAIL12: &str = "OBJ_tail12";
 pub const OBJ_TRALL: &str = "OBJ_trall";
 /// INF GCMN.PRG:0x006f9ce8
 pub const OBJ_USER_POINT: &str = "OBJ_user_point";
+/// INF GCMN.PRG:0x006f9c50
+pub const OBJ_W_0G10__ANY: &str = "OBJ_w_0g10_*";
 /// INF GCMN.PRG:0x006f9d08
 pub const OBJ_W_9E20_: &str = "OBJ_w_9e20_";
 /// INF GCMN.PRG:0x006a6798
@@ -10312,6 +10404,8 @@ pub const OBJ_XDHOFF14: &str = "OBJ_xdhoff14";
 pub const OBJ_XDHOFF15: &str = "OBJ_xdhoff15";
 /// INF GCMN.PRG:0x006e0c50
 pub const OBJ_XDHOFF16: &str = "OBJ_xdhoff16";
+/// INF GCMN.PRG:0x006e0cd0
+pub const OBJ_XDHON_ANY: &str = "OBJ_xdhon*";
 /// INF GCMN.PRG:0x006e0a60
 pub const OBJ_XDHON01: &str = "OBJ_xdhon01";
 /// INF GCMN.PRG:0x006e0b60
@@ -10378,6 +10472,12 @@ pub const OBJ_XDHON16: &str = "OBJ_xdhon16";
 pub const OBJ_XDHON16F: &str = "OBJ_xdhon16f";
 /// INF GCMN.PRG:0x006e0ce0
 pub const OBJ_XDHROLL: &str = "OBJ_xdhroll";
+/// INF GCMN.PRG:0x006f66a0
+pub const OBJ_XGFOOD0A_ANY: &str = "OBJ_xgfood0a*";
+/// INF GCMN.PRG:0x006f66b0
+pub const OBJ_XGSYMB_ANY: &str = "OBJ_xgsymb*";
+/// MUT SLUS_205.62:0x00366fc0
+pub const OBJ_XPART00: &str = "OBJ_xpart00";
 /// MUT SLUS_205.62:0x00366fd0
 pub const OBJ_XPART01: &str = "OBJ_xpart01";
 /// MUT SLUS_205.62:0x00366fe0

@@ -7,6 +7,7 @@
 //! row is four (virus core, count) pairs, the cores key items of category
 //! 15. The steps are in docs/engine/field-ui.md (the gate hack).
 
+use piney_data::ccs::ObjId;
 use piney_data::keyed::Keyed;
 use piney_data::names;
 
@@ -116,10 +117,31 @@ pub struct HackMenu {
     pub comp: Anm,
     /// The area's `protect` row.
     pub protect: [i32; 8],
+    /// The crystal animation's objects the draw turns and shows.
+    objs: CrystalObjs,
     /// +0x90 `hackMask` on TEX_xdhroma1 (layer 128).
     pub mask: Spr,
     /// The global `font` (ccFont), as the screen sets it.
     pub font: Spr,
+}
+
+/// `OBJ_xdhroll` and each slot's crystals (`4 i + j`: off, on, on-f),
+/// found once by name in the crystal animation (`GetSubstAdrsF`), which
+/// the menu never changes.
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
+struct CrystalObjs {
+    roll: Option<ObjId>,
+    each: [[Option<ObjId>; 3]; 16],
+}
+
+impl CrystalObjs {
+    fn of(crystals: &Anm) -> CrystalObjs {
+        let id = |name: &str| crystals.object_named(name).and_then(ObjId::new);
+        CrystalObjs {
+            roll: id(names::OBJ_XDHROLL),
+            each: std::array::from_fn(|k| [id(&crystal_off(k)), id(&crystal_on(k)), id(&crystal_on_f(k))]),
+        }
+    }
 }
 
 fn anm(label: &'static str, scene: Option<&Keyed<SceneFile>>, name: &str, m: &mut MenuCtrl) -> Anm {
@@ -153,21 +175,22 @@ impl HackMenu {
         let cam = anm("cam", scene, names::ANM_XDHCAMER, m);
         let back = anm("back", scene, names::ANM_XDHBACK0, m);
         let mut crystals = anm("crystal", scene, names::ANM_XDHCRYS0, m);
+        let objs = CrystalObjs::of(&crystals);
         // GetSubstAdrs("OBJ_xdhon*"): the lit crystals hidden; then each
         // slot's unlit ones past its count.
-        for o in crystals.objects_prefixed("OBJ_xdhon") {
+        for o in crystals.objects_prefixed(names::OBJ_XDHON_ANY.trim_end_matches('*')) {
             crystals.set_disp(o, false);
         }
         for i in 0..4 {
             for j in 0..4 {
                 if j >= protect[2 * i + 1]
-                    && let Some(o) = crystals.object_named(&crystal_off(4 * i + j as usize))
+                    && let Some(o) = objs.each[4 * i + j as usize][0]
                 {
-                    crystals.set_disp(o, false);
+                    crystals.set_disp(o.index(), false);
                 }
             }
         }
-        let mat = crystals.object_named(names::OBJ_XDHROLL).map_or(vu0::UNIT, |o| crystals.local_of(o));
+        let mat = objs.roll.map_or(vu0::UNIT, |o| crystals.local_of(o.index()));
         let frame_anm = anm("frame", scene, names::ANM_XDHFRAM0, m);
         let comp = anm("comp", scene, names::ANM_XDHCOMP0, m);
         // hackMask: SetPrim(4, 0), SetTex(xdhhack, TEX_xdhroma1) on the mask
@@ -191,6 +214,7 @@ impl HackMenu {
             frame_anm,
             comp,
             protect,
+            objs,
             mask,
             font: Spr::new(Obj::SysFont, 256),
         }
@@ -282,10 +306,10 @@ impl HackMenu {
             } else if angle < -PI {
                 angle = add(PI, add(PI, angle));
             }
-            if let Some(o) = self.crystals.object_named(names::OBJ_XDHROLL) {
+            if let Some(o) = self.objs.roll {
                 // sceVu0RotMatrixZ(unit, angle), then MulMatrix(mat, it).
                 let turn = vu0::rot_matrix_z(&vu0::UNIT, angle.to_bits());
-                self.crystals.set_local(o, vu0::mul_matrix(&self.mat, &turn));
+                self.crystals.set_local(o.index(), vu0::mul_matrix(&self.mat, &turn));
             }
             let mut disp = Vec::with_capacity(48);
             for i in 0..4 {
@@ -299,9 +323,9 @@ impl HackMenu {
                     } else {
                         (true, false)
                     };
-                    for (name, show) in [(crystal_off(k), off), (crystal_on(k), on), (crystal_on_f(k), on)] {
-                        if let Some(o) = self.crystals.object_named(&name) {
-                            self.crystals.set_disp(o, show);
+                    for (o, show) in self.objs.each[k].into_iter().zip([off, on, on]) {
+                        if let Some(o) = o {
+                            self.crystals.set_disp(o.index(), show);
                         }
                         disp.push(if show { b'3' } else { b'0' });
                     }
