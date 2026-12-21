@@ -8,7 +8,6 @@
 //! to end, then their bytes at SPEED times DVD 1x. The inflate is not counted.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::OnceLock;
 
 /// DVD 1x, in bytes a second.
 const DVD_1X: f64 = 1_385_000.0;
@@ -21,7 +20,7 @@ const SEEK: f64 = 0.12;
 const VBLANK_HZ: f64 = 59.94;
 
 /// The disc's timing, when `--dvd` asked for it.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Dvd {
     /// Bytes a second.
     pub rate: f64,
@@ -29,19 +28,12 @@ pub struct Dvd {
     pub seek: f64,
 }
 
-static DVD: OnceLock<Dvd> = OnceLock::new();
-
-/// `--dvd SPEED` (or `disc_speed`) for this run: the first set holds.
-pub fn set(speed: f64) {
-    let _ = DVD.set(Dvd { rate: speed.max(0.1) * DVD_1X, seek: SEEK });
-}
-
-/// The timing, when on.
-pub fn get() -> Option<Dvd> {
-    DVD.get().copied()
-}
-
 impl Dvd {
+    /// `--dvd SPEED` (or `disc_speed`): a drive SPEED times DVD 1x.
+    pub fn at(speed: f64) -> Dvd {
+        Dvd { rate: speed.max(0.1) * DVD_1X, seek: SEEK }
+    }
+
     /// Vertical blanks to read `files` (name: offset and length in the
     /// archive), leaving out those already `resident` from the last scene.
     pub fn vblanks(&self, files: &BTreeMap<String, (usize, usize)>, resident: &BTreeSet<String>) -> u32 {

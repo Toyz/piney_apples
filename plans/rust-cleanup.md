@@ -690,7 +690,9 @@ Where the code does by hand, per kind, what a system should do once:
       `BrInfo` holds the tables' `&'static str` names; the file stem goes
       through the one `keyed::intern`; the one `EffSprite` and piney-game's
       `fx::sprites` cache were already in place. `Rc<str>` not taken.)
-- [ ] `VOICE_ENGLISH` / `DVD` OnceLocks into `SessionOptions`.
+- [x] `VOICE_ENGLISH` / `DVD` OnceLocks into `SessionOptions`. (worklog
+      687: the session holds them; `--voice` goes into every save state
+      beside the rules, `SaveState::voice`.)
 - [ ] Audio's `kept_loop` belongs to Magus; `BossEnv.cc` required (no
       throwaway generator); `RefCell<&mut W>` in party motion and kite into
       a context struct.

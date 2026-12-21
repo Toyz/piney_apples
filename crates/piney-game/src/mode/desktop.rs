@@ -244,8 +244,7 @@ impl Host for Bridge<'_> {
         // `ccEvVoiceRequest` as the window opens, reading the save's
         // Voiceover option and parody flag then; the camera tutorial's
         // prompts ask with event 3.
-        let save = self.save();
-        let options = crate::mode::voice_options(save);
+        let options = crate::mode::voice_options(self.state_ref());
         let event = if matches!(call.kind, MessageKind::Teach(_)) { 3 } else { i32::from(call.event) };
         self.st.events.extend([options, Event::Voice { event, msg: i32::from(call.msg) }]);
         self.st.teach_open = matches!(call.kind, MessageKind::Teach(_));
@@ -781,11 +780,6 @@ impl DesktopMode {
             Stage::Setup { save, .. } => Some(save),
             Stage::Gone => None,
         }
-    }
-
-    /// Not the game's: the rules' book beside the save.
-    pub fn rules_mut(&mut self) -> Option<&mut piney_rules::Book> {
-        self.save_state_mut().map(|s| &mut s.rules)
     }
 
     /// Not the game's: a hook the desktop's set-up tells the rules.
@@ -1513,7 +1507,7 @@ mod tests {
         mail_log();
         let mut config = piney_rules::Config::default();
         config.apply_line(&piney_rules::Config::line(MAIL_LOG.id, true)).unwrap();
-        mode.rules_mut().expect("the desktop's rules").configure(&config);
+        mode.save_state_mut().expect("the desktop's save").rules.configure(&config);
         let (c, o, d) = (Buttons::CROSS, Buttons::CIRCLE, Buttons::DOWN);
         let reads = [
             (510, Buttons::UP),

@@ -488,6 +488,29 @@ fn options_kept_across_the_parts() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// `--voice` is the run's, not the save's: a session told English puts it
+/// into the title's save state each frame, and the voices play in English
+/// while the save itself still says Japanese.
+#[test]
+fn the_voice_flag_reaches_the_save_states() {
+    let iso = crate::check_image("infection");
+    if !iso.exists() {
+        return;
+    }
+    let archive = Arc::new(Archive::new(Iso::open(&iso).unwrap().read_path("DATA/DATA.BIN").unwrap()).unwrap());
+    let options = SessionOptions { voice: Some(true), ..SessionOptions::default() };
+    let mut s = Session::after_logos(iso, archive, false, None, false, 0, None).unwrap().with_options(options);
+    let mut pad = Pad::default();
+    pad.read(&Raw::default());
+    s.step(&pad);
+    let Stage::Title(t) = &mut s.stage else { panic!("not the title") };
+    t.state.save.set_u8(offset::VOICE, 0);
+    assert_eq!(t.state.voice, Some(true));
+    let Event::VoiceOptions { english, .. } = crate::mode::voice_options(&t.state) else { unreachable!() };
+    assert!(english);
+    assert_eq!(s.carry.state.voice, Some(true));
+}
+
 /// The logo movies play one picture every two frames, silent; OPENING
 /// plays with its sound; START stops it once twelve pictures are
 /// decoded and the title goes on to its music.

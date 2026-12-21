@@ -1452,6 +1452,8 @@ struct Options {
     /// The options kept across the parts (`settings.toml`), in a window;
     /// None headless, which leaves the file alone.
     settings: Option<PathBuf>,
+    /// The disc's timing and the voices' language for the run.
+    session: session::SessionOptions,
 }
 
 /// The disc a mode's events ask the game to start on (the launcher's).
@@ -1505,21 +1507,25 @@ fn make_mode(name: &str, assets: &mut Assets, o: &Options) -> Result<Box<dyn Mod
             let path = if path.is_empty() { "STREAM/STRT.BIN" } else { path };
             Ok(Box::new(loose::LooseMode::new(&o.iso, path, n.parse().unwrap_or(0))?))
         }
-        "game" => Ok(Box::new(session::Session::after_logos(
-            o.iso.clone(),
-            assets.archive().clone(),
-            o.scripts,
-            o.card.clone(),
-            o.name_entry,
-            o.logos_played,
-            o.settings.clone(),
-        )?)),
+        "game" => Ok(Box::new(
+            session::Session::after_logos(
+                o.iso.clone(),
+                assets.archive().clone(),
+                o.scripts,
+                o.card.clone(),
+                o.name_entry,
+                o.logos_played,
+                o.settings.clone(),
+            )?
+            .with_options(o.session),
+        )),
         "desktop" => {
             // The boot's save (ccSaveData::Init, its text from the disc),
             // the player named Kite.
             let mut disc = crate::open_disc(&o.iso).map_err(|e| format!("{}: {e}", o.iso.display()))?;
             let text = piney_desktop::InitText::from_disc(&mut disc).map_err(|e| format!("ccSaveData::Init: {e}"))?;
             let mut state = piney_desktop::SaveState::fresh_with(&text);
+            state.voice = o.session.voice;
             // Until the event scripts run: mail delivered as `NewMail` does.
             for &m in &o.mail {
                 state.save.new_mail(m);
@@ -1600,14 +1606,16 @@ fn make_mode(name: &str, assets: &mut Assets, o: &Options) -> Result<Box<dyn Mod
                 vm,
                 scene,
                 world_man,
-            )?;
+            )?
+            .with_options(o.session);
             Ok(Box::new(s))
         }
         // Where event N opens, the story before it brought forward; the
         // scripts always run.
         "story" => {
             let n: i32 = arg.parse().map_err(|_| format!("story:{arg}: want an event, one of {:?}", start::POINTS))?;
-            Ok(Box::new(start::session(o.iso.clone(), assets.archive().clone(), o.card.clone(), n)?))
+            let s = start::session(o.iso.clone(), assets.archive().clone(), o.card.clone(), n)?;
+            Ok(Box::new(s.with_options(o.session)))
         }
         "test-card" => {
             let file = if arg.is_empty() { "xddesk01" } else { arg };
@@ -1962,12 +1970,10 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         .unwrap_or_default();
     let display = run.display();
     // The disc's time between areas (issue #81), and the voices' language.
-    if let Some(speed) = run.disc_speed() {
-        dvd::set(speed);
-    }
-    if over.is_given(Key::Voice) {
-        mode::set_voice_override(over.get(Key::Voice).as_bool());
-    }
+    let session = session::SessionOptions {
+        dvd: run.disc_speed().map(dvd::Dvd::at),
+        voice: over.is_given(Key::Voice).then(|| over.get(Key::Voice).as_bool()),
+    };
     let options = Options {
         iso: iso.clone(),
         mail,
@@ -1977,6 +1983,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         name_entry,
         logos_played: 0,
         settings: settings_path.clone(),
+        session,
     };
     let launching = launch.is_some();
     let made = match &launch {

@@ -21,19 +21,12 @@ use piney_draw::{Blend, Cmd, DrawState, Frame, Prim, PrimKind, Rgba, TexRef, Tex
 use piney_gs::Assets;
 use piney_input::{Buttons, Pad};
 
-static VOICE_ENGLISH: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-
-/// `--voice en|jp`: the voice language for the whole run, over the save's
-/// `voice` (what the game's Options screen sets). The first call wins.
-pub fn set_voice_override(english: bool) {
-    let _ = VOICE_ENGLISH.set(english);
-}
-
-/// Whether voices play in English: `--voice` when given, else the save's
-/// `voice` (+0x842c, 1 for English, `VOICE_E/`), which the game's sound
-/// driver and stream player read.
-pub fn voice_english(save: &piney_data::save::SaveData) -> bool {
-    VOICE_ENGLISH.get().copied().unwrap_or(save.u8(piney_data::save::offset::VOICE) != 0)
+/// Whether voices play in English: `--voice` when given (`voice`, the
+/// run's [`crate::session::SessionOptions`]), else the save's `voice`
+/// (+0x842c, 1 for English, `VOICE_E/`), which the game's sound driver and
+/// stream player read.
+pub fn voice_english(save: &piney_data::save::SaveData, voice: Option<bool>) -> bool {
+    voice.unwrap_or(save.u8(piney_data::save::offset::VOICE) != 0)
 }
 
 /// `SetDisplayOffset(screenX, screenY)` with a save's own (+0x841a,
@@ -46,10 +39,11 @@ pub fn display_offset(save: &piney_data::save::SaveData) -> Event {
 /// What the sound driver reads of the save for a voice request: the
 /// Voiceover option ([`voice_english`]), Parody Mode, and `talkNum` by
 /// `charTbl` row (0-17 in `ccSaveData`, 18-20 in the extension).
-pub fn voice_options(save: &piney_data::save::SaveData) -> Event {
+pub fn voice_options(state: &piney_desktop::SaveState) -> Event {
+    let save = &state.save;
     let talk_num = std::array::from_fn(|id| save.u8(piney_data::save::by_id::talk_num(id)) as i8);
     Event::VoiceOptions {
-        english: voice_english(save),
+        english: voice_english(save, state.voice),
         parody: save.u8(piney_data::save::offset::PARODY_FLAG) != 0,
         talk_num,
     }

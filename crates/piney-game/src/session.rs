@@ -98,8 +98,8 @@ pub struct Session {
     load_disp: Option<crate::host::loaddisp::LoadDisp>,
     at_load: bool,
     load_started: bool,
-    /// `--dvd`'s disc timing, when on ...
-    dvd: Option<crate::extra::dvd::Dvd>,
+    /// The run's options (`--dvd`'s disc timing, when on, and `--voice`) ...
+    options: SessionOptions,
     /// ... the vertical blanks the new scene waits for the files it reads
     /// anew (the carry's resident files hold the last set-up's), under the
     /// loading display (each frame takes its `frameRate`).
@@ -141,6 +141,17 @@ pub struct Session {
     /// Not the game's: whoever listens to what happens in play
     /// (piney-events), told at each frame's end.
     listeners: piney_events::Events,
+}
+
+/// Not the game's: what the player chose for the run, over the save
+/// (`settings.toml` under the flags).
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct SessionOptions {
+    /// `--dvd SPEED` or `disc_speed`: the disc's time between areas.
+    pub dvd: Option<crate::extra::dvd::Dvd>,
+    /// `--voice en|jp`: the voice language over the save's Voiceover
+    /// option, put into every save state the session holds.
+    pub voice: Option<bool>,
 }
 
 /// What every mode is set up with, the running session's through its
@@ -287,7 +298,7 @@ impl Session {
             load_disp: None,
             at_load: false,
             load_started: false,
-            dvd: crate::extra::dvd::get(),
+            options: SessionOptions::default(),
             hold: 0,
             god: false,
             codex: None,
@@ -450,10 +461,16 @@ impl Session {
 }
 
 impl Session {
+    /// The run's options ([`SessionOptions`]) for this session.
+    pub fn with_options(mut self, options: SessionOptions) -> Self {
+        self.options = options;
+        self
+    }
+
     /// One frame of `ccThMother` and the mode, as [`Mode::step`] runs it
     /// with its events collected.
     fn frame(&mut self, pad: &Pad) -> Frame {
-        self.configure_rules();
+        self.configure_states();
         self.sys_frames = self.sys_frames.wrapping_add(1);
         match &mut self.stage {
             Stage::Area(a) => {
@@ -569,8 +586,17 @@ impl Session {
                         Request::Stream { num, .. } => {
                             // The title's own copy of the save, the game's `rand()`.
                             let (save, rand) = (t.demo.save(), &mut t.state.main.gens.rand);
+                            let voice = self.options.voice;
                             let started = usize::try_from(num).map_err(|_| format!("stream {num}")).and_then(|n| {
-                                StreamPlayer::start(&self.env.iso, n, save, rand, self.desktop_run, &mut self.events)
+                                StreamPlayer::start(
+                                    &self.env.iso,
+                                    n,
+                                    save,
+                                    voice,
+                                    rand,
+                                    self.desktop_run,
+                                    &mut self.events,
+                                )
                             });
                             match started {
                                 Ok(p) => t.stream = Some(p),

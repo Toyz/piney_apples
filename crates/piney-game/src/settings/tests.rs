@@ -228,7 +228,7 @@ fn flags_override_the_file_for_the_run() {
     assert!(cli::take(["--dvd", "-2"].map(String::from)).is_err());
     assert!(cli::take(["--fps-cap"].map(String::from)).is_err());
     // Of the save's options only the voices have a flag, which the game
-    // takes as its override (`mode::set_voice_override`), never the save's.
+    // takes as its override (`SessionOptions::voice`), never the save's.
     let flagged: Vec<Key> = TABLE.iter().filter(|s| s.save.is_some() && !s.flags.is_empty()).map(|s| s.key).collect();
     assert_eq!(flagged, [Key::Voice]);
     assert!(cli::usage().contains("[--fullscreen | --windowed]"));

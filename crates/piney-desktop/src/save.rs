@@ -78,6 +78,10 @@ pub struct SaveState {
     /// with the save they belong to (a sidecar beside the card's slot).
     #[serde(default)]
     pub rules: piney_rules::Book,
+    /// Not the game's: `--voice en|jp`, the run's voice language over the
+    /// save's own Voiceover option (None: the save's).
+    #[serde(default)]
+    pub voice: Option<bool>,
 }
 
 /// What the game keeps in main's own image and bss (its generators and
@@ -179,6 +183,7 @@ impl SaveState {
             main: MainMemory::power_on(),
             gcmn: GcmnData::FILE,
             rules: Default::default(),
+            voice: None,
         }
     }
 

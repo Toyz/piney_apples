@@ -280,7 +280,7 @@ fn a_warp_waits_for_the_disc_under_the_loading_display() {
     let tables = crate::mode::area::area_tables(&mut d).unwrap();
     let code = piney_data::area::story_area_code(tables, 15, false).unwrap();
     let mut s = start(&iso, &archive, None);
-    s.dvd = Some(crate::extra::dvd::Dvd { rate: 3.0 * 1_385_000.0, seek: 0.12 });
+    s.options.dvd = Some(crate::extra::dvd::Dvd { rate: 3.0 * 1_385_000.0, seek: 0.12 });
     hold(&mut s, 128, 128, 200, |s| matches!(&s.stage, Stage::Area(t) if t.in_town()));
     wait(&mut s, 100);
     s.change_request(SceneTo::Words([code.a, code.b, code.c]));

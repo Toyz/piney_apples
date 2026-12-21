@@ -35,6 +35,7 @@ pub(crate) fn mode(iso: &std::path::Path, archive: &Arc<Archive>, name: &str, sc
         name_entry: false,
         logos_played: 0,
         settings: None,
+        session: Default::default(),
     };
     crate::make_mode(name, &mut piney_gs::Assets::new(archive.clone()), &o).unwrap()
 }
@@ -413,6 +414,7 @@ pub(crate) fn at_opening(iso: &Path, archive: &Arc<Archive>) -> Box<dyn Mode> {
         name_entry: false,
         logos_played: 3,
         settings: None,
+        session: Default::default(),
     };
     crate::make_mode("game", &mut piney_gs::Assets::new(archive.clone()), &o).unwrap()
 }

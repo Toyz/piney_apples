@@ -89,22 +89,18 @@ impl TopPageMode {
         }
     }
 
-    /// Not the game's: the rules' book beside the save.
-    pub fn rules_mut(&mut self) -> Option<&mut piney_rules::Book> {
+    /// The save state the page or the board holds.
+    pub fn state_mut(&mut self) -> Option<&mut SaveState> {
         match (&mut self.page, &mut self.save) {
-            (Some(p), _) => Some(&mut p.state_mut().rules),
-            (None, Some(s)) => Some(&mut s.rules),
+            (Some(p), _) => Some(p.state_mut()),
+            (None, Some(s)) => Some(s),
             (None, None) => None,
         }
     }
 
     /// The save the board holds, for the main loop's play time.
     pub fn save_mut(&mut self) -> Option<&mut piney_data::save::SaveData> {
-        match (&mut self.page, &mut self.save) {
-            (Some(p), _) => Some(&mut p.state_mut().save),
-            (None, Some(s)) => Some(&mut s.save),
-            (None, None) => None,
-        }
+        self.state_mut().map(|s| &mut s.save)
     }
 
     /// Leave the board: the save and the event task, for the next mode.

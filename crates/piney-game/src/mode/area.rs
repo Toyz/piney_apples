@@ -325,7 +325,7 @@ impl AreaMode {
         // The sound driver reads `saveData.voice` and `parodyFlag` each time
         // it plays a voice; the port's keeps a copy, so hand it the save's
         // (a story start enters here without the desktop).
-        let events = vec![crate::mode::voice_options(&world.state().save), Event::GameArea(scene.area)];
+        let events = vec![crate::mode::voice_options(world.state()), Event::GameArea(scene.area)];
         Ok(AreaMode {
             world: Box::new(world),
             ui: Box::new(ui),
@@ -1436,8 +1436,7 @@ impl AreaMode {
                     } else {
                         grp
                     };
-                    let save = &self.world.state().save;
-                    self.events.push(crate::mode::voice_options(save));
+                    self.events.push(crate::mode::voice_options(self.world.state()));
                     self.events.push(Event::Voice { event: grp, msg: n });
                 }
                 E::VoiceStop => self.events.push(Event::VoiceStop),
@@ -1531,7 +1530,7 @@ impl AreaMode {
             R::VoiceStop => self.events.push(Event::VoiceStop),
             R::VoiceRequest { grp, msg } => {
                 // The save as it stands (talkNum changes as members talk).
-                self.events.push(crate::mode::voice_options(&self.world.state().save));
+                self.events.push(crate::mode::voice_options(self.world.state()));
                 self.events.push(Event::Voice { event: grp, msg });
             }
             // WORLD_MAN::SetMapAlpha: the minimap's fade.
@@ -2837,7 +2836,7 @@ pub(crate) fn show_sounds(
                     let base = ch.base();
                     // skillVoicePlay reads saveData.voice as it plays: the
                     // options as the save stands go with the words.
-                    out.push(crate::mode::voice_options(&w.state().save));
+                    out.push(crate::mode::voice_options(w.state()));
                     out.push(Event::SkillWords {
                         event_running: w.camera().puppet_show,
                         char_type: base.ty as u32,

@@ -111,7 +111,7 @@ impl Session {
         if files.keys().all(|f| before.contains(f)) {
             self.load_disp = None;
         }
-        if let Some(dvd) = self.dvd {
+        if let Some(dvd) = self.options.dvd {
             self.hold = dvd.vblanks(&files, &before);
         }
         let resident = match &mut stage {

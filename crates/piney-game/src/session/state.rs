@@ -272,7 +272,7 @@ impl Session {
             load_disp,
             at_load,
             load_started,
-            dvd: _,
+            options: _,
             hold,
             god,
             codex: _,

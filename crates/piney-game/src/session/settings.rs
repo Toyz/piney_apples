@@ -2,6 +2,7 @@
 //! switches handed to the stage's saves.
 
 use super::*;
+use piney_desktop::SaveState;
 
 impl Session {
     /// The options kept across the parts ([`crate::settings`]): in a new
@@ -40,20 +41,25 @@ impl Session {
         }
     }
 
-    /// Not the game's: the rules' switches and settings into the book of
-    /// every save state the stage holds (the title's two).
-    pub(super) fn configure_rules(&mut self) {
-        let c = &self.rules;
+    /// Not the game's: the rules' switches and settings, and `--voice`,
+    /// into every save state the stage holds (the title's demo keeps only
+    /// a book; its stream is told the voice as it starts).
+    pub(super) fn configure_states(&mut self) {
+        let (c, voice) = (&self.rules, self.options.voice);
+        let set = |s: &mut SaveState| {
+            s.rules.configure(c);
+            s.voice = voice;
+        };
         match &mut self.stage {
             Stage::Title(t) => {
-                t.state.rules.configure(c);
+                set(&mut t.state);
                 t.demo.rules_mut().configure(c);
             }
-            Stage::Desktop(d) => d.rules_mut().into_iter().for_each(|b| b.configure(c)),
-            Stage::TopPage(t) => t.rules_mut().into_iter().for_each(|b| b.configure(c)),
-            Stage::Area(a) => a.world_mut().state_mut().rules.configure(c),
+            Stage::Desktop(d) => d.save_state_mut().into_iter().for_each(set),
+            Stage::TopPage(t) => t.state_mut().into_iter().for_each(set),
+            Stage::Area(a) => set(a.world_mut().state_mut()),
             Stage::Gone => {}
         }
-        self.carry.state.rules.configure(c);
+        set(&mut self.carry.state);
     }
 }

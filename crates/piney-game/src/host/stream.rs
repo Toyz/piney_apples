@@ -33,9 +33,9 @@ pub struct StreamPlayer {
     music: Option<StreamGame>,
 }
 
-fn options(save: &SaveData, title_after_desktop: bool) -> Options {
+fn options(save: &SaveData, voice: Option<bool>, title_after_desktop: bool) -> Options {
     Options {
-        english: crate::mode::voice_english(save),
+        english: crate::mode::voice_english(save, voice),
         cancel: Buttons(u32::from(save.assign_pad_cancel())),
         title_after_desktop,
         skill_names: None,
@@ -108,12 +108,13 @@ impl StreamPlayer {
         iso: &Path,
         num: usize,
         save: &SaveData,
+        voice: Option<bool>,
         rand: &mut piney_data::rand::Rand,
         title_after_desktop: bool,
         events: &mut Vec<Event>,
     ) -> Result<StreamPlayer, String> {
         let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
-        let opts = options(save, title_after_desktop);
+        let opts = options(save, voice, title_after_desktop);
         let stream = Stream::with_options(&mut disc, num, opts, rand).map_err(|e| format!("stream {num}: {e}"))?;
         // `ccPcmSound::Open`: the channel is the stream's.
         events.extend([Event::VoiceStop, Event::MovieAudioStop]);
@@ -156,7 +157,7 @@ impl StreamPlayer {
         list: FileList,
         events: &mut Vec<Event>,
     ) -> Result<StreamPlayer, String> {
-        let opts = Options { skill_names: skill_names(data), ..options(&state.save, false) };
+        let opts = Options { skill_names: skill_names(data), ..options(&state.save, state.voice, false) };
         let resident = list.files(data).map_err(|e| format!("stream {num}: {e}"))?;
         StreamPlayer::over(iso, data, num, state, resident, opts, events)
     }
@@ -180,7 +181,7 @@ impl StreamPlayer {
                 tracing::warn!("the cover's palette: no {}::{} or {}", p.file, p.material, p.clut);
             }
         }
-        let opts = Options { skill_names: skill_names(data), ..options(&state.save, false) };
+        let opts = Options { skill_names: skill_names(data), ..options(&state.save, state.voice, false) };
         StreamPlayer::over(iso, data, num, state, resident, opts, events)
     }
 
@@ -196,7 +197,7 @@ impl StreamPlayer {
         events: &mut Vec<Event>,
     ) -> Result<StreamPlayer, String> {
         let resident = FileList::Desktop.files(data).map_err(|e| format!("stream {num}: {e}"))?;
-        let opts = options(&state.save, false);
+        let opts = options(&state.save, state.voice, false);
         StreamPlayer::over(iso, data, num, state, resident, opts, events)
     }
 
@@ -216,12 +217,12 @@ impl StreamPlayer {
         list: FileList,
         events: &mut Vec<Event>,
     ) -> Result<StreamPlayer, String> {
-        let SaveState { save, main, .. } = state;
+        let SaveState { save, main, voice, .. } = state;
         let (save, rand) = (&*save, &mut main.gens.rand);
         let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
         let err = |e: piney_data::Error| format!("stream {num}: {e}");
 
-        let opts = Options { skill_names: data.and_then(skill_names), ..options(save, false) };
+        let opts = Options { skill_names: data.and_then(skill_names), ..options(save, *voice, false) };
         let mut stream = match data {
             Some(data) => list.files(data).and_then(|resident| {
                 let s = Stream::with_resident(&mut disc, num, opts, rand, resident)?;
@@ -258,7 +259,7 @@ impl StreamPlayer {
         let volume = disc.volume().map_err(|e| format!("{}: {e}", iso.display()))?;
         let num = piney_stream::table::gate_stream(volume);
         let err = |e: piney_data::Error| format!("stream {num} (the gate hack): {e}");
-        let opts = options(save, false);
+        let opts = options(save, state.voice, false);
         let rand = &mut state.main.gens.rand;
         let stream = Stream::gate_hack(&mut disc, town, field, crisis, opts, rand).map_err(err)?;
         events.extend([Event::VoiceStop, Event::MovieAudioStop]);
