@@ -720,8 +720,10 @@ Where the code does by hand, per kind, what a system should do once:
       `Affect`, `SysMsg::new`, `Steer`, `HoldReach`, `Circles`; piney-battle's
       library has none left, its probes 10 (`frame_json`); to 101. Worklog
       695: piney-world's first half, `FieldCx`, `MemberSpawn`, `EvPlaces`,
-      `BossArena`, `cc::FadeBox`, `world::SceneTarget`; to 82, 17 of them
-      in piney-world.)
+      `BossArena`, `cc::FadeBox`, `world::SceneTarget`; to 82. Worklog
+      696: piney-world's second half, `NpcCast`, `Pen`, `EventEntries`,
+      `TownParts`, one `Systems::run`; piney-world has none left; to 65,
+      29 of them piney-effect's.)
 
 ## 4. Errors and panics
 

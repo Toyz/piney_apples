@@ -23,7 +23,7 @@ use crate::chara::navi::{Navi, NaviMap};
 use crate::chara::npc::{Core, NpcRow};
 use crate::ee::{self, F, ONE, V4, add, deg2rad, dot, get_dist3d, lt, mul, rad2deg, sinf, sqrtf_on, sub};
 use crate::hit::{self, Hits, WALL_MASK};
-use crate::systems::npcs::NpcCtx;
+use crate::systems::npcs::{NpcCast, NpcCtx};
 use piney_battle::geom::{get_dirc, get_dirc_chg, get_dirc0, set_dirc};
 use piney_battle::rand::{Genrand, Rng as _};
 use piney_event::host::NpcCommand;
@@ -1546,18 +1546,15 @@ impl RtownPc {
 /// make them: `ccRand` seeded with `count` (`ccSys+0x358`), `reserved`
 /// rows kept back (`eventMng+0x1c`), drawn from `pool`, each chosen row's
 /// model loaded and the PC placed, Kite at `player`.
-#[allow(clippy::too_many_arguments)]
 pub fn enter(
-    archive: &Arc<Archive>,
+    cx: &mut NpcCast,
     volume: Volume,
     town_file: &SceneFile,
-    town_no: i32,
     cc: &mut Genrand,
     reserved: i32,
     pool: &Pool,
-    player: V4,
-    hits: &mut Hits,
 ) -> Result<(TownPcs, Vec<RtownPc>)> {
+    let NpcCast { archive, ref mut hits, town: town_no, player } = *cx;
     let rows = register_random_npc(cc, reserved, pool);
     let mut town = TownPcs::new(volume, town_no, town_file)?;
     let mut pcs = Vec::new();
@@ -1688,9 +1685,11 @@ mod tests {
         let Some(mut m) = mac_anu() else { return };
         // ccSys+0x358 0, Kite alone: the rows the game picks (eemu).
         let mut cc = piney_battle::rand::init_rand(0, &mut 0);
-        let (mut town, mut pcs) =
-            enter(&m.archive, Volume::Inf, &m.town, 0, &mut cc, 1, &Pool::default(), crate::START_POS, &mut m.hits)
-                .unwrap();
+        let (mut town, mut pcs) = {
+            let mut cx = NpcCast { archive: &m.archive, hits: &mut m.hits, town: 0, player: crate::START_POS };
+            enter(&mut cx, Volume::Inf, &m.town, &mut cc, 1, &Pool::default())
+        }
+        .unwrap();
         let rows: Vec<i16> = pcs.iter().map(|p| p.core.row.id).collect();
         assert_eq!(rows, [37, 39, 49, 57, 44, 45, 47, 38, 79, 56, 62, 58, 61, 50, 63]);
         // Markers 0-2: Mac Anu's chat group round landmark 38; the rest walk.

@@ -3,7 +3,6 @@
 //! it.
 
 use crate::camera::CamId;
-use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 
 use super::brother::Msg;
@@ -11,6 +10,7 @@ use super::{CAM_Y, G, ROW, act, change_action, entry_brothers, on_brother, pick,
 use crate::boss::{BossBase, Cx, Out, Patterns, Tbl};
 use crate::event::{Event, Who};
 use crate::rules::item;
+use crate::rules::skill::SkillCall;
 
 /// `@2074`: the spells a brother casts on Gorre's target 120 frames into
 /// the Tornade, one by `ccRand() & 3`.

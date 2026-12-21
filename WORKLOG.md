@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-695 entries: audio 55, battle 186, build 66, content 6, decomp 47, disc 6, engine 73, format 18, iop 3, render 145, save 30, script 69, test 305, tooling 84, ui 144, video 20, volumes 127, world 211. 208 entries still have open questions - [listed below](#still-open).
+696 entries: audio 55, battle 186, build 67, content 6, decomp 47, disc 6, engine 73, format 18, iop 3, render 145, save 30, script 69, test 305, tooling 84, ui 144, video 20, volumes 127, world 212. 208 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -707,6 +707,7 @@ The [reference](docs/README.md) says what is true now.
 | 693 | [Glows fade in fog: a rule on a generic Draw hook (GH 107)](worklog/0693-glows-fade-in-fog-a-rule-on-a-generic-draw-hook-gh-107.md) | 2026-12-21 | render, build, ui |
 | 694 | [Battle parameter structs, stage 2: no too_many_arguments left in piney-battle](worklog/0694-battle-parameter-structs-stage-2-no-too-many-arguments-left.md) | 2026-12-21 | battle, build |
 | 695 | [World parameter structs, first half: combat, draws, camera fade, ChangeScene](worklog/0695-world-parameter-structs-first-half-combat-draws-camera-fade.md) | 2026-12-21 | world, build |
+| 696 | [World parameter structs, second half: town set-up, ride, entries, map steps](worklog/0696-world-parameter-structs-second-half-town-set-up-ride.md) | 2026-12-21 | world, build |
 
 ## Still open
 

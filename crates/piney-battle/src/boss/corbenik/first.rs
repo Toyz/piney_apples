@@ -7,7 +7,6 @@
 
 use crate::camera::CamId;
 use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, V4, get_dirc, rand_f2, wrap_hi, wrap_lo};
-use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::volume::Volume;
 
@@ -22,6 +21,7 @@ use crate::boss::{
 };
 use crate::param::cond;
 use crate::rules::item;
+use crate::rules::skill::SkillCall;
 
 type F = u32;
 

@@ -1,12 +1,12 @@
 //! Members who leave by an event's `pc_act 5` outside a town: event 18's
 //! end in area 19's dungeon (issue #16), Mutation's event 162's in area
 //! 65's with its swirls (issue #67).
-use piney_world::area::SceneTarget;
 use std::path::Path;
 
 use piney_data::names;
 use piney_event::host::PcCommand;
 use piney_event::state::ScriptSave as _;
+use piney_world::area::SceneTarget;
 
 use super::survey::{StoryPilot, event_flag};
 use super::town_return::{back_to_town, in_town, to_the_field};

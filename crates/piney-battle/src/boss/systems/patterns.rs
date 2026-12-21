@@ -3,12 +3,12 @@
 //! ([`Patterns`]), with what differs between the classes' copies of it
 //! ([`BaseActs`]).
 
-use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::volume::Volume;
 
 use super::super::{BossBase, Cx, NEG_HALF_PI, Out, act};
 use crate::geom;
+use crate::rules::skill::SkillCall;
 
 type F = u32;
 

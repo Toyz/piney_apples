@@ -6,7 +6,6 @@
 //! barrier's own count runs out, or 3630 frames after the barrier first
 //! falls under 4000 (the message's wait).
 
-use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::names;
 use piney_data::volume::Volume;
@@ -23,6 +22,7 @@ use crate::boss::{Part, Parts};
 use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, PI, V4, get_dirc, rand_f, wrap_hi, wrap_lo};
 use crate::param::cond;
 use crate::rules::item;
+use crate::rules::skill::SkillCall;
 
 type F = u32;
 

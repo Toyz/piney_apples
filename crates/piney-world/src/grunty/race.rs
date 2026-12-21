@@ -7,14 +7,13 @@
 //! breeder. Menu 88 starts it (piney-fieldui); the ride is the town's
 //! [`crate::town::ride`]. The steps are in docs/engine/flag-race.md.
 
-use crate::draw::Target;
-use piney_data::cc::FadeBox;
 use piney_data::keyed::Keyed;
 use piney_data::names;
 
 use glam::Mat4;
 use piney_battle::party::ride::RaceRide;
 use piney_data::archive::Archive;
+use piney_data::cc::FadeBox;
 use piney_data::save::SaveData;
 use piney_data::volume::Volume;
 use piney_desktop::assets::SceneFile;
@@ -26,6 +25,7 @@ use piney_desktop::event::message::WindowTexture;
 use crate::chara::entry_obj::EntryObj;
 use crate::chara::foe::Model;
 use crate::chara::pose::Play;
+use crate::draw::Target;
 use crate::ee::{self, F, ONE, V4};
 
 /// The flags' gimmick (`gimmickTbl[45]`, `PG_FLAG`, `XP_FLAG.CCS`).

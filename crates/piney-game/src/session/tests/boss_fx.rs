@@ -3,12 +3,12 @@
 //! boss's own `CalcReal`), Innis's magic: its missiles, its rings and its
 //! particles, and Gorre's brothers' shields.
 
-use piney_world::area::SceneTarget;
 use std::collections::BTreeMap;
 
 use piney_battle::event::Event as Rule;
 use piney_data::names;
 use piney_input::{Buttons, Raw};
+use piney_world::area::SceneTarget;
 use piney_world::combat::{Combat, Show};
 
 use super::skeith::{event_30_arena, event_107_arena};

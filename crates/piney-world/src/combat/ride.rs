@@ -21,6 +21,7 @@ use piney_battle::scene::Scene;
 use piney_battle::world::{CharHit, Note, World};
 use piney_desktop::draw::layers::Layers;
 
+use super::KiteBody;
 use super::spc;
 use super::stage::{Show, Stage};
 use crate::chara::char::{Char, SHADED};
@@ -130,20 +131,17 @@ impl SeekView {
 
 impl RideObj {
     /// `ccPucciguso::ccPucciguso(kind)` at `plw`'s place and heading: Kite's
-    /// clump over `kite_body` (his own file, his clut swaps) and the
-    /// Grunty's over `pg_body`, both on act 2.
-    #[allow(clippy::too_many_arguments)]
+    /// clump over `own` (his own file, his clut swaps) and the Grunty's
+    /// over the pending task's body, both on act 2.
     pub fn new(
-        kind: i32,
-        plw_pos: V4,
-        plw_rot: V4,
-        tables: piney_data::keyed::Keyed<RideTables>,
-        kite_body: piney_data::keyed::Shared<crate::chara::body::Body>,
-        swaps: Vec<(u32, u32)>,
-        pg_body: piney_data::keyed::Shared<crate::chara::body::Body>,
+        p: Pending,
+        [plw_pos, plw_rot]: [V4; 2],
+        own: KiteBody,
         stage: &mut Stage,
         rand: &mut Rand,
     ) -> Option<RideObj> {
+        let Pending { kind, tables, body: pg_body } = p;
+        let KiteBody { body: kite_body, swaps } = own;
         let mut kite = Char::new(kite_body, tables.anim(ride::act::IDLE), plw_pos, plw_rot, ride::SIZE, ride::SIZE)?;
         kite.clut_swaps = swaps;
         let mut pg =
@@ -341,13 +339,19 @@ pub struct RidePad {
     pub pow_r: u8,
 }
 
+/// What the ride's frame reads: the pad, and what its search sees.
+#[derive(Clone, Copy)]
+pub struct RideReads<'a> {
+    pub pad: RidePad,
+    pub seek: &'a SeekView,
+}
+
 /// `ccThPucciguso`'s slot (after `ccThPlayer`; MUT gcmn 0x0052d540):
 /// `ccPucciguso::Main` while [`Riding::main_on`], with Kite's pause in and
 /// his place, heading and pause out (`plw`). In a town (tcb +0x18) the
 /// object starts paused, and from the 32nd frame on the race's end ends
 /// the ride before `Main`: true, `ccPuccigusoExit` is the caller's
 /// ([`exit_town`]). Nothing is drawn of the ride on a frame it does not run.
-#[allow(clippy::too_many_arguments)]
 pub fn frame(
     r: &mut Riding,
     stage: &mut Stage,
@@ -355,10 +359,10 @@ pub fn frame(
     crew: &mut Crew,
     kite: usize,
     rand: &mut Rand,
-    pad: RidePad,
-    area: i32,
-    seek: &SeekView,
+    reads: RideReads,
 ) -> bool {
+    let RideReads { pad, seek } = reads;
+    let area = stage.area;
     let Riding { obj, g, main_on, pending, flag, race, mains, .. } = r;
     let town = area == 0;
     if town && *mains >= FIRST_MAINS && *flag && race.is_some_and(|(_, end)| end) {
@@ -369,9 +373,9 @@ pub fn frame(
     if let Some(p) = pending.take() {
         let pos = scene.chars[kite].pos;
         let rot = crew.spc.get(&kite).map_or([0; 4], |s| s.dirc);
-        let own = stage.cast.get(kite).map(|a| (a.ch.body.clone(), a.swaps.clone()));
-        if let Some((kb, swaps)) = own {
-            *obj = RideObj::new(p.kind, pos, rot, p.tables, kb, swaps, p.body, stage, rand).map(Box::new);
+        let own = stage.cast.get(kite).map(|a| KiteBody { body: a.ch.body.clone(), swaps: a.swaps.clone() });
+        if let Some(own) = own {
+            *obj = RideObj::new(p, [pos, rot], own, stage, rand).map(Box::new);
             if let Some(o) = obj.as_deref_mut().filter(|_| town) {
                 o.ride.flags |= ride::flag::PAUSE;
             }

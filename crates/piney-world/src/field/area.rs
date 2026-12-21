@@ -32,7 +32,9 @@ use crate::field::ambient::Weather;
 use crate::field::def::FieldDef;
 use crate::hit::{HitModel, Hits};
 use crate::sprite::EffSprite;
-use crate::systems::{BuildCx, Carried, DrawCx, Drawn, FieldCx, MapEvent, MapView, Request, Systems, paint};
+use crate::systems::{
+    BuildCx, Carried, DrawCx, Drawn, FieldCx, MapEvent, MapView, Request, StepCx, Systems, paint, shorten,
+};
 use crate::town::TownLights;
 
 /// The field's size, 48,000 units a side (`WORLD_MAN` bounds in `GO(1)`).
@@ -228,7 +230,6 @@ impl FieldArea {
     /// finds it (the last area's), the start when None: the flakes are
     /// wrapped about the player on the first frame either way. `fieldrand`
     /// is left as `Generate` leaves it.
-    #[allow(clippy::too_many_arguments)]
     pub fn with_world(
         archive: &Arc<Archive>,
         volume: Volume,
@@ -824,10 +825,26 @@ impl FieldArea {
         let mut events = Vec::new();
         if awake {
             self.frame.clear();
-            self.systems.run_rand(self.def.order, &mut self.core, carried, v, &mut self.frame, &mut events, cc);
+            let mut cx = StepCx {
+                core: &mut self.core,
+                carried: carried.reborrow(),
+                view: v,
+                frame: &mut self.frame,
+                events: &mut events,
+                cc: shorten(cc),
+            };
+            self.systems.run(self.def.order, &mut cx);
         } else {
             let mut kept = Vec::new();
-            self.systems.run(self.def.asleep, &mut self.core, carried, v, &mut kept, &mut events);
+            let mut cx = StepCx {
+                core: &mut self.core,
+                carried: carried.reborrow(),
+                view: v,
+                frame: &mut kept,
+                events: &mut events,
+                cc: None,
+            };
+            self.systems.run(self.def.asleep, &mut cx);
         }
         events
     }

@@ -6,11 +6,11 @@
 //! flickering and their omni lights in the room's light group. A lake by
 //! night has its sky and its fireflies.
 
-use piney_world::area::SceneTarget;
 use std::collections::{BTreeMap, BTreeSet};
 
 use piney_data::le::Le;
 use piney_data::names;
+use piney_world::area::SceneTarget;
 
 use piney_world::area::{Scene, WorldMan, kind};
 use piney_world::dungeon::DungeonArea;

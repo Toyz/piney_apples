@@ -7,13 +7,13 @@
 //! animation calls in order), then one operation (`move`, `anim`, `note`,
 //! `disp`, `act`, the escapes, `action`, the races' movers, `main FRAMES`...).
 
-use piney_battle::enemy::motion::Steer;
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 
 use piney_battle::chara::{AffectFunc, Char, enemy_flag, spc_flag};
 use piney_battle::enemy::ai::{self, Ai, Enemy, Frame, Out, SkillRef};
 use piney_battle::enemy::blocks::InfoRef;
+use piney_battle::enemy::motion::Steer;
 use piney_battle::enemy::motion::{self, At, Call, Kind, Motion, MotionData, MotionWorld};
 use piney_battle::event::Event;
 use piney_battle::geom::{self, F, M4, V4};

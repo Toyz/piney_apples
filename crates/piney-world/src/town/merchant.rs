@@ -23,7 +23,7 @@ use crate::chara::char::{Char, check_camera_deg, w2p};
 use crate::chara::npc::{Core, NpcRow};
 use crate::ee::{self, F, ONE, V4};
 use crate::hit::{self, Hits};
-use crate::systems::npcs::NpcCtx;
+use crate::systems::npcs::{NpcCast, NpcCtx};
 use crate::town::TownLights;
 
 /// `ccMerchan::main` steps and draws only nearer than this (4600).
@@ -620,17 +620,14 @@ impl Merchant {
 /// `hits`, Kite at `player`; from Mutation on, with `event_npc`
 /// (`eventStatus[52]`), the Event NPC after them. `written` gathers the
 /// dummies whose rotation `setMerchant` wrote.
-#[allow(clippy::too_many_arguments)]
 pub fn set_merchants(
-    archive: &Arc<Archive>,
+    cx: &mut NpcCast,
     volume: Volume,
     town_file: &SceneFile,
     written: &mut Vec<(String, V4)>,
-    hits: &mut Hits,
-    town: i32,
-    player: V4,
     event_npc: bool,
 ) -> Result<Vec<Merchant>> {
+    let NpcCast { archive, ref mut hits, town, player } = *cx;
     let rows = TOWN_ROWS.get(town as usize).ok_or_else(|| Error::NotFound(format!("town {town}")))?.clone();
     let event_row = (volume.later() && event_npc).then(|| *EVENT_NPC.start() as usize + town as usize);
     let mut bodies: Vec<(String, piney_data::keyed::Shared<Body>)> = Vec::new();
@@ -717,17 +714,8 @@ mod tests {
         let archive = crate::town::tests::archive()?;
         let town = crate::town::Town::open(&archive, piney_data::volume::Volume::Inf, 0, false).unwrap();
         let mut hits = town.core.hits.clone();
-        let m = set_merchants(
-            &archive,
-            Volume::Inf,
-            &town.core.file,
-            &mut Vec::new(),
-            &mut hits,
-            0,
-            crate::START_POS,
-            false,
-        )
-        .unwrap();
+        let mut cx = NpcCast { archive: &archive, hits: &mut hits, town: 0, player: crate::START_POS };
+        let m = set_merchants(&mut cx, Volume::Inf, &town.core.file, &mut Vec::new(), false).unwrap();
         Some((m, hits))
     }
 

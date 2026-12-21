@@ -186,16 +186,18 @@ fn answer(d: &Disc, files: &mut Files, looks: &mut HashMap<i32, EnemyLook>, circ
                 volume: d.volume,
             };
             let c: CharDraw = foe::char_draw_parts(
-                r.dead,
-                r.condition_num,
-                r.effect_sw,
+                &foe::DrawState {
+                    dead: r.dead,
+                    condition_num: r.condition_num,
+                    effect_sw: r.effect_sw,
+                    pos: [x, y, z, ONE],
+                    width: r.width,
+                    height: r.height,
+                    set_transparency: r.set_transparency,
+                    trans_dist: r.trans_dist,
+                    hit_attribute: r.hit_attribute,
+                },
                 &mut a,
-                [x, y, z, ONE],
-                r.width,
-                r.height,
-                r.set_transparency,
-                r.trans_dist,
-                r.hit_attribute,
                 &cam,
             );
             let fog = c.blend.fog().map_or("null".into(), |f| {

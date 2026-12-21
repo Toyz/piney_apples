@@ -7,7 +7,7 @@
 use crate::EventEntry;
 use crate::event::gate::Gate;
 use crate::grunty::{self, race};
-use crate::systems::npcs::{Npc, NpcCtx, Npcs};
+use crate::systems::npcs::{Npc, NpcCast, NpcCtx, Npcs};
 use crate::town::{dog, merchant};
 use crate::world::cast::{self as cast_mod, Out};
 
@@ -226,16 +226,8 @@ impl TownCast {
         let player = world.kite().pos();
         let event_npc = world.carry.state.save.u8(offset::EVENT_STATUS + merchant::EVENT_NPC_STATUS) != 0;
         let core = world.area.core_mut();
-        let merchants = merchant::set_merchants(
-            &world.archive,
-            world.volume,
-            &core.file,
-            &mut core.written,
-            &mut core.hits,
-            no,
-            player,
-            event_npc,
-        )?;
+        let mut cx = NpcCast { archive: &world.archive, hits: &mut core.hits, town: no, player };
+        let merchants = merchant::set_merchants(&mut cx, world.volume, &core.file, &mut core.written, event_npc)?;
         for m in merchants {
             self.npcs.push(Npc::Merchant(Box::new(m)));
         }
@@ -321,7 +313,8 @@ impl TownCast {
                 };
                 let hits = &mut world.area.core_mut().hits;
                 let cc = &mut world.carry.state.main.gens.cc;
-                self.npcs.enter_event(&world.archive, files, &row, class, hits, cc, no, player, at)?;
+                let mut cx = NpcCast { archive: &world.archive, hits, town: no, player };
+                self.npcs.enter_event(&mut cx, files, &row, class, cc, at)?;
             }
         }
         Ok(())
@@ -375,17 +368,15 @@ impl TownCast {
         let mut bodies = grunty::Bodies::load(&world.archive)?;
         let core = world.area.core_mut();
         for (num, id) in rows.into_iter().enumerate() {
-            let g = grunty::set_dog(
-                &world.archive,
-                &tables,
-                &mut bodies,
-                &core.file,
-                &mut core.hits,
-                if id < grunty::ROW_YOUNG { &before } else { &world.carry.state.save },
-                no,
-                id,
-                num as u32,
-            )?;
+            let mut pen = grunty::Pen {
+                archive: &world.archive,
+                tables: &tables,
+                bodies: &mut bodies,
+                town_file: &core.file,
+                save: if id < grunty::ROW_YOUNG { &before } else { &world.carry.state.save },
+                town: no,
+            };
+            let g = grunty::set_dog(&mut pen, &mut core.hits, id, num as u32)?;
             if let Some(g) = g {
                 self.npcs.push(Npc::Grunty(Box::new(g)));
             }

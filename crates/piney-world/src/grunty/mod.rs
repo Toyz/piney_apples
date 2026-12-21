@@ -564,21 +564,22 @@ impl Bodies {
     }
 }
 
+/// What a town's Grunties are made from: the disc's files, their tables
+/// and models, the town's dummies, and the save whose growth they read.
+pub struct Pen<'a> {
+    pub archive: &'a Arc<Archive>,
+    pub tables: &'a piney_data::keyed::Keyed<Tables>,
+    pub bodies: &'a mut Bodies,
+    pub town_file: &'a SceneFile,
+    pub save: &'a SaveData,
+    pub town: i32,
+}
+
 /// `ccSetChibiGuso`'s `setDog(n)` (gcmn 0x0050ef10) and
 /// `ccPGuso::ccPGuso`: row `id` in `town`, its place from the town's
 /// dummies; `num` its number on the character list.
-#[allow(clippy::too_many_arguments)]
-pub fn set_dog(
-    archive: &Arc<Archive>,
-    tables: &piney_data::keyed::Keyed<Tables>,
-    bodies: &mut Bodies,
-    town_file: &SceneFile,
-    hits: &mut hit::Hits,
-    save: &SaveData,
-    town: i32,
-    id: i32,
-    num: u32,
-) -> Result<Option<Grunty>> {
+pub fn set_dog(pen: &mut Pen, hits: &mut hit::Hits, id: i32, num: u32) -> Result<Option<Grunty>> {
+    let Pen { archive, tables, town_file, town, .. } = *pen;
     // setDog: the young one at its route's first dummy, no turn; a grown
     // one at DMY_cdog0 (145), cdog1 (even rows) or cdog2, with the dummy's
     // rotation.
@@ -601,8 +602,8 @@ pub fn set_dog(
         }
     };
     let Some(row) = tables.row(id).cloned() else { return Ok(None) };
-    let body = bodies.stem(archive, &row.stem())?;
-    let mut g = Grunty::new(archive, tables, bodies, town_file, hits, save, town, &row, &body, pos, rot, num);
+    let body = pen.bodies.stem(archive, &row.stem())?;
+    let mut g = Grunty::new(pen, hits, &row, &body, [pos, rot], num);
     if let Some(g) = g.as_mut() {
         g.home_dummy = spot;
         // entryObject's initObject: in its area.
@@ -613,21 +614,15 @@ pub fn set_dog(
 
 impl Grunty {
     /// `ccPGuso::ccPGuso` (gcmn 0x0050ac00) on the entry `setDog` made.
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
-        archive: &Arc<Archive>,
-        tables: &piney_data::keyed::Keyed<Tables>,
-        bodies: &Bodies,
-        town_file: &SceneFile,
+        pen: &Pen,
         hits: &mut hit::Hits,
-        save: &SaveData,
-        town: i32,
         row: &NpcRow,
         body: &piney_data::keyed::Shared<Body>,
-        pos: V4,
-        rot: V4,
+        [pos, rot]: [V4; 2],
         num: u32,
     ) -> Option<Grunty> {
+        let Pen { archive, tables, ref bodies, town_file, save, town } = *pen;
         let id = i32::from(row.id);
         let grow = Growth::read(save, town);
         let anm_tbl =

@@ -14,6 +14,8 @@ use piney_data::iso::Iso;
 use piney_world::camera::{self, Cam, Camera, MerchantView};
 use piney_world::ee;
 use piney_world::hit::{HitModel, Hits};
+use piney_world::systems::npcs::NpcCast;
+use piney_world::town::merchant::set_merchants;
 
 #[path = "common/kite_run.rs"]
 mod kite_run;
@@ -85,17 +87,8 @@ fn main() {
                 let mut town = piney_world::town::Town::open(&archive, volume, 0, false).unwrap();
                 let player = [0, 0x45af_0000, 0x4416_0000, ee::ONE];
                 let t = &mut town;
-                let list_ = piney_world::town::merchant::set_merchants(
-                    &archive,
-                    volume,
-                    &t.core.file,
-                    &mut Vec::new(),
-                    &mut t.core.hits,
-                    0,
-                    player,
-                    false,
-                )
-                .unwrap();
+                let mut cx = NpcCast { archive: &archive, hits: &mut t.core.hits, town: 0, player };
+                let list_ = set_merchants(&mut cx, volume, &t.core.file, &mut Vec::new(), false).unwrap();
                 let out: Vec<String> = list_
                     .iter()
                     .map(|m| {

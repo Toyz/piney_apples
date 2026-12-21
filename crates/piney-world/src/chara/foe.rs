@@ -7,8 +7,6 @@
 //! it at. `ccSetFogBlendColor` (main 0x0013df20) turns the draw environment's
 //! blend into each model's fog (docs/engine/battle.md).
 
-use crate::draw::Target;
-use piney_data::cc::FadeBox;
 use piney_data::keyed::Keyed;
 use piney_data::le::Le;
 use std::collections::HashMap;
@@ -23,6 +21,7 @@ use piney_battle::geom::M4;
 use piney_battle::param::cond;
 use piney_battle::tables::Tables;
 use piney_data::archive::Archive;
+use piney_data::cc::FadeBox;
 use piney_data::names;
 use piney_data::tables::types::GimmickTable;
 use piney_data::volume::Volume;
@@ -36,7 +35,7 @@ use piney_draw::Fog;
 use crate::chara::body::Body;
 use crate::chara::kite::light_matrix;
 use crate::chara::pose::Play;
-use crate::draw::{self, CHAR_LAYER, Draw, EFF_LAYER};
+use crate::draw::{self, CHAR_LAYER, Draw, EFF_LAYER, Target};
 use crate::ee::{self, F, ONE, V4};
 use crate::town::TownLights;
 
@@ -146,6 +145,34 @@ pub struct Model {
     pub shadow: bool,
 }
 
+/// A posed clump's node tree: the scene's parents, the animation's local
+/// matrices and re-parentings, and the nodes that count.
+struct NodeTree<'a> {
+    sc: &'a piney_data::scene::Scene,
+    locals: &'a HashMap<u32, M4>,
+    parents: &'a HashMap<u32, u32>,
+    set: &'a [u32],
+    root: M4,
+}
+
+impl NodeTree<'_> {
+    /// `obj`'s world matrix, its ancestors' first, each kept in `cache`.
+    fn world(&self, cache: &mut HashMap<u32, M4>, obj: u32, depth: u32) -> M4 {
+        if let Some(m) = cache.get(&obj) {
+            return *m;
+        }
+        let local = self.locals.get(&obj).unwrap_or(&vu0::UNIT);
+        let parent = self.parents.get(&obj).or_else(|| self.sc.parent.get(&obj)).copied().unwrap_or(0);
+        let m = if parent != 0 && parent != obj && depth < 64 && self.set.contains(&parent) {
+            mul_matrix(&self.world(cache, parent, depth + 1), local)
+        } else {
+            mul_matrix(&self.root, local)
+        };
+        cache.insert(obj, m);
+        m
+    }
+}
+
 impl Model {
     /// `ccClump::Init` of `clump` in `file`.
     pub fn new(file: Keyed<SceneFile>, clump: &str) -> Result<Model> {
@@ -202,33 +229,9 @@ impl Model {
         set.extend(self.body.nodes.iter().copied());
         let mut out: HashMap<u32, M4> =
             play.instances(file, root).into_iter().map(|i| (i.object, vu0::of_mat4(i.world))).collect();
-        #[allow(clippy::too_many_arguments)]
-        fn w(
-            sc: &piney_data::scene::Scene,
-            locals: &HashMap<u32, M4>,
-            parents: &HashMap<u32, u32>,
-            set: &[u32],
-            root: &M4,
-            cache: &mut HashMap<u32, M4>,
-            obj: u32,
-            depth: u32,
-        ) -> M4 {
-            if let Some(m) = cache.get(&obj) {
-                return *m;
-            }
-            let local = locals.get(&obj).unwrap_or(&vu0::UNIT);
-            let parent = parents.get(&obj).or_else(|| sc.parent.get(&obj)).copied().unwrap_or(0);
-            let m = if parent != 0 && parent != obj && depth < 64 && set.contains(&parent) {
-                mul_matrix(&w(sc, locals, parents, set, root, cache, parent, depth + 1), local)
-            } else {
-                mul_matrix(root, local)
-            };
-            cache.insert(obj, m);
-            m
-        }
-        let root = vu0::of_mat4(root);
+        let tree = NodeTree { sc, locals: &locals, parents: &parents, set: &set, root: vu0::of_mat4(root) };
         for &o in &set {
-            w(sc, &locals, &parents, &set, &root, &mut out, o, 0);
+            tree.world(&mut out, o, 0);
         }
         out.into_iter().map(|(o, m)| (o, vu0::to_mat4(&m))).collect()
     }
@@ -676,25 +679,31 @@ pub fn char_blend(dead: i16, condition_num: i32, effect_sw: bool, a: &mut Affect
     }
 }
 
+/// What `ccChar::Draw` reads of a character besides its affect.
+#[derive(Clone, Copy, Debug)]
+pub struct DrawState {
+    pub dead: i16,
+    pub condition_num: i32,
+    /// `effectSW`: the condition effects are shown.
+    pub effect_sw: bool,
+    pub pos: V4,
+    pub width: F,
+    pub height: F,
+    /// +0x8c `setTransparency`, +0x90 `transDist`.
+    pub set_transparency: F,
+    pub trans_dist: bool,
+    /// The ground's attribute under it.
+    pub hit_attribute: u32,
+}
+
 /// `ccChar::Draw` (gcmn 0x0056b1c0) up to `ccAnm::Draw`, for a character
 /// at `pos` of the base's `width` and `height`: the blend
 /// ([`char_blend`]), then the camera's transparency (`hide` starting set
 /// when `trans_dist` (+0x90) is off or in the eye view) times
 /// `set_transparency`, the shadow's alpha, and whether it draws.
-#[allow(clippy::too_many_arguments)]
-pub fn char_draw_parts(
-    dead: i16,
-    condition_num: i32,
-    effect_sw: bool,
-    a: &mut AffectState,
-    pos: V4,
-    width: F,
-    height: F,
-    set_transparency: F,
-    trans_dist: bool,
-    hit_attribute: u32,
-    camera: &Camera,
-) -> CharDraw {
+pub fn char_draw_parts(p: &DrawState, a: &mut AffectState, camera: &Camera) -> CharDraw {
+    let DrawState { dead, condition_num, effect_sw, pos, width, height, set_transparency, trans_dist, hit_attribute } =
+        *p;
     let blend = char_blend(dead, condition_num, effect_sw, a);
     let mut hide = !trans_dist || camera.eye;
     let (far, fade) = camera.fade();
@@ -723,21 +732,18 @@ pub fn char_draw(
     hit_attribute: u32,
     camera: &Camera,
 ) -> CharDraw {
-    let (dead, num, pos) = (ch.cond[cond::DEAD], ch.condition_num, ch.pos);
-    let (width, height) = (ch.base().width, ch.base().height);
-    char_draw_parts(
-        dead,
-        num,
+    let p = DrawState {
+        dead: ch.cond[cond::DEAD],
+        condition_num: ch.condition_num,
         effect_sw,
-        &mut ch.affect,
-        pos,
-        width,
-        height,
+        pos: ch.pos,
+        width: ch.base().width,
+        height: ch.base().height,
         set_transparency,
         trans_dist,
         hit_attribute,
-        camera,
-    )
+    };
+    char_draw_parts(&p, &mut ch.affect, camera)
 }
 
 // the magic portal ----------------------------------------------------------------------

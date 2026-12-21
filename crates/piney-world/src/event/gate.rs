@@ -7,12 +7,12 @@
 //! 11 opens, 0 closes). `ccChgate::main` (0x00459280) draws within 4500 of
 //! Kite (docs/engine/field-game.md).
 
-use piney_data::cc::FadeBox;
 use piney_data::keyed::Keyed;
 use std::sync::Arc;
 
 use glam::Mat4;
 use piney_data::archive::Archive;
+use piney_data::cc::FadeBox;
 use piney_data::light::Light;
 use piney_data::names;
 use piney_data::{Error, Result};

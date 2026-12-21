@@ -9,7 +9,6 @@
 use crate::geom::{
     self, HALF_PI, M4, NEG_HALF_PI, NEG_PI, ONE, PI, TWO_PI, V4, get_dirc, pi_limit, rand_f, wrap_hi, wrap_lo,
 };
-use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::libm;
 use piney_data::names;
@@ -23,6 +22,7 @@ use crate::camera::CamId;
 use crate::chara::AffectFunc;
 use crate::param::cond;
 use crate::rules::item;
+use crate::rules::skill::SkillCall;
 
 type F = u32;
 

@@ -8,7 +8,6 @@
 
 use crate::boss::cam::BossCam;
 use crate::geom::{self, ONE, V4, pi_limit, rand_f};
-use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::names;
 use piney_data::tables::combat::{self, Combat};
@@ -18,6 +17,7 @@ use crate::boss::Part;
 use crate::boss::systems::{BossSystem, Hook, Others, Systems};
 use crate::boss::{Anm, BodyDraw, BossBase, Cx, Out, Output, VF0};
 use crate::param::cond;
+use crate::rules::skill::SkillCall;
 use crate::world::CharHit;
 
 type F = u32;

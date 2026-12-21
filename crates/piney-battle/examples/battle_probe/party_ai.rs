@@ -7,10 +7,10 @@
 //! and the scripts of `ccHitCheckLM` and `CheckGoalBeaconPos`. The answer is
 //! everything the call can change (a chat also each AI's text and the balloon).
 
-use piney_battle::party::ai::SysMsg;
 use piney_data::cc::MINUS_ONE;
 use std::collections::VecDeque;
 
+use piney_battle::party::ai::SysMsg;
 use piney_battle::party::ai::*;
 use piney_battle::rand::{Rand, Rng};
 use piney_battle::rules::exp::Party;

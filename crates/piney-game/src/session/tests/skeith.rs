@@ -2,11 +2,11 @@
 //! door leaves the game - area 27's `WORLD_MAN`, town 1 - with event 30's
 //! `entry 7 0` for the entry control's set-up.
 
-use piney_world::area::SceneTarget;
 use piney_world::world::CharId;
 use std::collections::BTreeSet;
 
 use piney_input::{Buttons, Raw};
+use piney_world::area::SceneTarget;
 use piney_world::world::FxCensus;
 
 use super::*;

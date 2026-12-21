@@ -13,7 +13,6 @@ mod message;
 mod tests;
 
 use crate::camera::CamId;
-use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::tables::combat;
 use piney_data::volume::Volume;
@@ -27,6 +26,7 @@ use crate::boss::{Part, Parts};
 use crate::event::{Event, Who};
 use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, V4, get_dirc};
 use crate::rules::item;
+use crate::rules::skill::SkillCall;
 
 type F = u32;
 

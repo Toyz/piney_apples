@@ -6,13 +6,13 @@
 //! the same frame overwrites it. Each line's chance and what else it does are
 //! [`Ctx::chat_line`]'s; docs/engine/battle.md ("The chat lines") lists them.
 
-use crate::party::ai::SysMsg;
 use std::collections::BTreeMap;
 
 use piney_data::field::ee;
 use piney_data::tables::sjis::encode;
 
 use crate::chara::{Body, check_char_attribute};
+use crate::party::ai::SysMsg;
 use crate::party::ai::{Chat, Ctx};
 use crate::scene::Scene;
 use crate::tables::Tables;

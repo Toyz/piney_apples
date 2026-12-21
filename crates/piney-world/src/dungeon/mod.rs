@@ -37,6 +37,7 @@ use crate::ee::{self, F, HALF_PI, NEG_HALF_PI, ONE, PI, V4};
 use crate::field::ambient::Weather;
 use crate::hit::{HitModel, Hits};
 use crate::sprite::EffSprite;
+use crate::systems::StepCx;
 use crate::systems::{
     BuildCx, Carried, DrawCx, Drawn, FieldCx, Joined, MapEvent, MapView, RoomAt, RoomPart, Systems, paint,
 };
@@ -2333,7 +2334,15 @@ impl DungeonArea {
         let v = MapView { room, ..*view };
         self.frame.clear();
         let mut events = Vec::new();
-        self.systems.run(steps, &mut self.core, carried, &v, &mut self.frame, &mut events);
+        let mut cx = StepCx {
+            core: &mut self.core,
+            carried: carried.reborrow(),
+            view: &v,
+            frame: &mut self.frame,
+            events: &mut events,
+            cc: None,
+        };
+        self.systems.run(steps, &mut cx);
     }
 
     /// The last frame's pieces as generic draws, fogged by the room's depth

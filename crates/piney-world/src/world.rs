@@ -7,11 +7,11 @@
 //! collision, then the draw. The town is [`crate::World`]; each change of
 //! scene ends one and makes the other (docs/engine/field-walk.md).
 
-use crate::area::SceneTarget;
-use piney_battle::party::ai::SysMsg;
 use std::sync::Arc;
 
 use piney_battle::enemy::entry::EventRegistry;
+use piney_battle::party::ai::SysMsg;
+use piney_battle::rules::affect::Affect;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_data::save::offset;
@@ -23,13 +23,14 @@ use piney_desktop::draw::view::View;
 use piney_draw::Frame;
 use piney_input::Pad;
 
+use crate::area::SceneTarget;
 use crate::area::{AreaMap, Disp, EnterCx, Exit, Scene, WorldMan, kind};
 use crate::camera::{CamPad, Camera, Scheme};
 use crate::carry::Carry;
 use crate::chara::body::{Body, BodyLook, TRALL};
 use crate::chara::kite::Kite as KiteModel;
 use crate::combat::cast::load_looks;
-use crate::combat::{self, BattleData, Combat, FieldCx, KiteBody, Look, MemberSpawn, Show};
+use crate::combat::{self, BattleData, Combat, KiteBody, Look, MemberSpawn, OutsideCx, Show};
 use crate::dungeon::DungeonArea;
 use crate::ee::{self, F, ONE, V4};
 use crate::event::talk;
@@ -37,10 +38,10 @@ use crate::field::area::FieldArea;
 use crate::field::def::FieldDef;
 use crate::hit::Hits;
 use crate::sprite::{EffSprite, EffState};
+use crate::systems::npcs::NpcCast;
 use crate::systems::{Carried, MapEvent, Signal};
 use crate::town::AnimDraw;
 use crate::{FADE_FRAMES, FRAME_RATE, HOLD_FRAMES, Phase, draw};
-use piney_battle::rules::affect::Affect;
 
 pub mod cast;
 mod char_id;
@@ -315,22 +316,25 @@ pub struct GateHackStream {
     pub crisis: bool,
 }
 
+/// What a Root Town's set-up has made of its World.
+pub(crate) struct TownParts {
+    pub area: crate::area::map::Area,
+    pub kite: KiteModel,
+    pub camera: Camera,
+    pub combat: Combat,
+    pub archive: Arc<Archive>,
+    pub char_names: Vec<Vec<u8>>,
+    pub char_files: Vec<String>,
+    pub requests: Vec<Request>,
+}
+
 impl World {
     /// The core a Root Town's set-up makes (`ccSetupGameCtrl` for area 0,
     /// `WORLD_MAN::GO(0)`): the town's world holds it while it joins this
     /// one (the one-world relay); a town has no `WORLD_MAN` words, no kept
     /// dungeons and no field effects.
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn town_core(
-        volume: piney_data::volume::Volume,
-        mut carry: Carry,
-        area: crate::area::map::Area,
-        (kite, camera): (KiteModel, Camera),
-        combat: Combat,
-        archive: Arc<Archive>,
-        (char_names, char_files): (Vec<Vec<u8>>, Vec<String>),
-        requests: Vec<Request>,
-    ) -> World {
+    pub(crate) fn town_core(volume: piney_data::volume::Volume, mut carry: Carry, parts: TownParts) -> World {
+        let TownParts { area, kite, camera, combat, archive, char_names, char_files, requests } = parts;
         // ccInitRand with no frames counted yet ([`World::init_rand`]).
         carry.state.main.gens.init_rand(0);
         let built = carry.scene.area;
@@ -1919,7 +1923,7 @@ impl World {
             pad: self.combat.env.pad,
             party_va: self.combat.env.party_va,
         };
-        let mut fx = FieldCx { g: &mut self.carry.state.main.gens, hits, camera: &mut self.camera };
+        let mut fx = OutsideCx { g: &mut self.carry.state.main.gens, hits, camera: &mut self.camera };
         self.combat.affect_now(&mut fx, on, Affect { by, kind, p }, b, &mut self.carry.state.save, &ents);
     }
 
@@ -2007,7 +2011,7 @@ impl World {
                 let area = self.carry.scene.area;
                 let hits = &mut self.area.core_mut().hits;
                 let b = Combat::bounds(area, hits);
-                let mut fx = FieldCx { g: &mut self.carry.state.main.gens, hits, camera: &mut self.camera };
+                let mut fx = OutsideCx { g: &mut self.carry.state.main.gens, hits, camera: &mut self.camera };
                 self.combat.entry_affect_with(&mut fx, on, Affect { by: who(by), kind, p }, b);
             }
             Step::Affect(_) => {}
@@ -2069,7 +2073,7 @@ impl World {
         let scene = self.carry.scene;
         let in_battle = self.combat.battle.in_battle;
         let hits = &mut self.area.core_mut().hits;
-        let mut fx = FieldCx { g: &mut self.carry.state.main.gens, hits, camera: &mut self.camera };
+        let mut fx = OutsideCx { g: &mut self.carry.state.main.gens, hits, camera: &mut self.camera };
         self.combat.with_ai(&mut fx, &scene, &mut self.carry.state.save, in_battle, &self.carry.spc, f)
     }
 
@@ -2915,7 +2919,8 @@ impl World {
                     crate::chara::npc::EventClass::Merchant => Ok(()),
                 }
                 .and_then(|()| {
-                    npcs.enter_event(&archive, &mut files, &row, class, hits, cc, scene.town, player, Some(at))
+                    let mut cx = NpcCast { archive: &archive, hits, town: scene.town, player };
+                    npcs.enter_event(&mut cx, &mut files, &row, class, cc, Some(at))
                 });
                 if let Err(err) = made {
                     tracing::warn!("the event's NPC entry {} {}: {err}", e[0], e[1]);
@@ -2938,13 +2943,14 @@ impl World {
             };
             let entered = self.combat.start_entries(
                 &mut x,
-                &registry,
-                &mc,
-                &en,
-                &markers,
-                &roster,
-                entries.dungeon,
-                entries.field,
+                &combat::EventEntries {
+                    registry: &registry,
+                    entries_mc: &mc,
+                    entries: &en,
+                    markers: &markers,
+                    roster: &roster,
+                },
+                entries,
                 &mut self.carry.state.main.field_rand,
                 &mut npc,
                 &mut self.carry.state.rules,
@@ -4240,7 +4246,7 @@ impl talk::Host for CtrlHost<'_> {
         self.combat.recovery = reqs;
         let bounds = Combat::bounds(self.area, self.hits);
         for (ch, n) in heals {
-            let mut fx = FieldCx { g: &mut self.save.main.gens, hits: &mut *self.hits, camera: &mut *self.camera };
+            let mut fx = OutsideCx { g: &mut self.save.main.gens, hits: &mut *self.hits, camera: &mut *self.camera };
             self.combat.entry_affect_with(&mut fx, ch, Affect { by: Some(ch), kind: 7, p: [n, 0, 0] }, bounds);
         }
     }

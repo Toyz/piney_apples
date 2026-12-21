@@ -1,13 +1,13 @@
 //! The session's tests: the game run from power-on through the modes,
 //! one file a scene or a bug, with the shared harness here.
 
-use piney_world::area::SceneTarget;
 use std::path::PathBuf;
 
 use piney_data::iso::Iso;
 use piney_demo::Phase;
 use piney_demo::opening::act;
 use piney_input::{Buttons, Raw};
+use piney_world::area::SceneTarget;
 
 use super::*;
 

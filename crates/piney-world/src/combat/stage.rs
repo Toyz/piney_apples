@@ -7,7 +7,6 @@
 //! (`ccTransPosW2P`, `ccLandHitCheck`, `_ccHitCheckLM`, `ccCheckCameraDeg`,
 //! ...). What only shows or sounds goes into [`Show`]s, in order.
 
-use piney_data::cc::FadeBox;
 use std::cell::RefCell;
 
 use piney_battle::enemy::entry;
@@ -27,6 +26,7 @@ use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit, Note, World};
 use piney_battle::{Char as BChar, enemy};
+use piney_data::cc::FadeBox;
 
 use crate::camera::{CamPad, Camera};
 use crate::chara::char::CharFade;
@@ -286,6 +286,15 @@ impl TownNavData {
     }
 }
 
+/// `ccUseItemRequest`'s arguments: who uses which item on whom.
+#[derive(Clone, Copy)]
+struct ItemUse {
+    me: usize,
+    target: usize,
+    item: i32,
+    flag: i32,
+}
+
 impl Stage<'_> {
     /// A member's `ccUseItemRequest(me, target, item, flag)` (gcmn
     /// 0x0057aa80) from its AI (`ccAI::UseItem`, gcmn 0x005895a0), made at
@@ -294,17 +303,8 @@ impl Stage<'_> {
     /// this frame's effect task (80) takes their effects and sounds. The
     /// steps from the first other one (an affect, a wait, the menu's) go to
     /// the runtime after the frame, in order.
-    #[allow(clippy::too_many_arguments)]
-    fn use_item(
-        &mut self,
-        scene: &mut Scene,
-        crew: &mut Crew,
-        rng: &mut dyn Rng,
-        me: usize,
-        target: usize,
-        item: i32,
-        flag: i32,
-    ) {
+    fn use_item(&mut self, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng, used: ItemUse) {
+        let ItemUse { me, target, item, flag } = used;
         use piney_battle::event::Who;
         use piney_battle::rules::item::Step;
         let mut env = super::item_env(self.kite, self.party, self.parody, crew, &self.skills.borrow(), me);
@@ -404,7 +404,6 @@ impl Stage<'_> {
 
     /// `ccSpcChar::HitCheck(movePos)` (gcmn 0x0059ee20) on Kite, as
     /// `fellow::Frame::hit_check` does it for a member.
-    #[allow(clippy::too_many_arguments)]
     fn kite_hit_check(
         &mut self,
         me: usize,
@@ -765,7 +764,7 @@ impl Runtime for Stage<'_> {
                 0
             }
             Call::UseItemRequest { me, target, item, flag } => {
-                self.use_item(scene, crew, rng, me, target, item, flag);
+                self.use_item(scene, crew, rng, ItemUse { me, target, item, flag });
                 0
             }
             // The chat window's queue and the party's changes are the

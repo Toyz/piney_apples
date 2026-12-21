@@ -7,13 +7,13 @@
 //! the first into the second as a frame starts, [`sync_out`] back as it ends.
 //! The world is [`FellowWorld`], the rest of the game [`Runtime`].
 
-use crate::party::ai::SysMsg;
 use piney_data::save::SaveData;
 
 use crate::chara::{self, Char, Env, cmod, spc_flag};
 use crate::event::{Event, Events, Who};
 use crate::geom::{F, ONE, V4, add, atan2f, cosf, div, fptoui, from_int, le, lt, mul, neg, sinf, sub};
 use crate::param::{AiParam, cond};
+use crate::party::ai::SysMsg;
 use crate::party::ai::{Call, Crew, Ctx, Game, Runtime, Spc, skill_check_type};
 use crate::party::follow;
 use crate::rand::Rng;

@@ -7,7 +7,6 @@
 //! fight on their own tables until the body's pauses hold them.
 
 use crate::geom::{self, HALF_PI, M4, NEG_HALF_PI, ONE, PI, V4, get_dirc, pi_limit, rand_f, wrap_hi};
-use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::volume::Volume;
 
@@ -21,6 +20,7 @@ use crate::boss::{
 };
 use crate::param::cond;
 use crate::rules::item;
+use crate::rules::skill::SkillCall;
 use crate::world::CharHit;
 
 type F = u32;

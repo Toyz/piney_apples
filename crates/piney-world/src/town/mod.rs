@@ -47,7 +47,7 @@ use crate::draw::{self, Draw};
 use crate::ee::{self, F, ONE, V4};
 use crate::map::town::MinimapDef;
 use crate::systems::{BuildCx, Carried, DrawCx, Drawn, Request, Step, SystemDef, Systems};
-use crate::systems::{MapEvent, MapView};
+use crate::systems::{MapEvent, MapView, StepCx};
 
 /// `vftoi12`'s 4096.
 const K4096: F = 0x4580_0000;
@@ -519,7 +519,15 @@ impl Town {
         // The group as this frame's characters see it: they draw (49, 50,
         // 64) before the town (96) steps its objects' anms.
         self.systems.object_lights(&mut self.core.lights.objects);
-        self.systems.run(self.def.order, &mut self.core, carried, v, &mut self.frame, &mut self.events);
+        let mut cx = StepCx {
+            core: &mut self.core,
+            carried: carried.reborrow(),
+            view: v,
+            frame: &mut self.frame,
+            events: &mut self.events,
+            cc: None,
+        };
+        self.systems.run(self.def.order, &mut cx);
         self.rows = self.systems.rows(&self.core.file);
     }
 

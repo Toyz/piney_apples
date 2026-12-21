@@ -4,7 +4,6 @@
 //! later boss derives from `ccBoss01` (the DWARF of every boss class names
 //! `ccBoss` as its base), so nothing here is shared.
 
-use crate::rules::skill::SkillCall;
 use piney_data::names;
 use piney_data::tables::combat;
 use piney_data::volume::Volume;
@@ -12,6 +11,7 @@ use piney_data::volume::Volume;
 use super::systems::wave::Wave;
 use super::systems::{BossSystem, Hook, Others, Systems};
 use super::*;
+use crate::rules::skill::SkillCall;
 
 /// Skeith's act tables (`tables::combat`, alike on every volume):
 /// `boss01NormalActTbl`, `boss01SuperActTbl`, `boss01EpitaphActTbl` (INF

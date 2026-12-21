@@ -9,13 +9,13 @@
 //! argument is the disc's `volumeNum` (1-4): the distances are its code's
 //! root (`sqrtf` on Infection and Mutation, `sqrt.s` from Outbreak on).
 
-use piney_world::area::SceneTarget;
 use std::collections::HashMap;
 use std::io::BufRead;
 
 use piney_data::volume::Volume;
 use piney_probe::{Arg, Command, Error, Radix, Words};
 use piney_world::area::Scene;
+use piney_world::area::SceneTarget;
 use piney_world::ee::{self, V4};
 use piney_world::event::talk::{
     self, Battle, Cmnd, Cond, Ctrl, Host, InBattle, Input, Leader, LeaderState, Member, Party, RecoveryReqs, Scope,

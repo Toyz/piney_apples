@@ -247,7 +247,9 @@ impl NaviMap {
                 }
                 s.flag |= 1u32 << (sl as u32 & 31);
                 let mut temp = [0u8; 16];
-                let d = s.check(self, &mut temp, i32::from(sl), i32::from(gl), sj, gj, true);
+                let from = OnLine { line: i32::from(sl), junction: sj };
+                let to = OnLine { line: i32::from(gl), junction: gj };
+                let d = s.check(self, &mut temp, from, to, true);
                 if temp[0] != 0 && !ee::le(best, d) {
                     best = d;
                     nearest = temp;
@@ -309,13 +311,20 @@ fn push(path: &mut [u8; 16], v: i32) {
     }
 }
 
+/// A junction and the main line it is taken on.
+#[derive(Clone, Copy)]
+struct OnLine {
+    line: i32,
+    junction: i32,
+}
+
 impl Search {
     /// `ccNavi::CheckMainLineLink(path, sml, gml, sjct, gjct, sw)`
     /// (0x005140d0): from junction `sjct` on line `sml` to `gjct` on `gml`,
     /// through at most four lines: the junctions (goal first) into `path`
     /// and the length; -1 past the depth.
-    #[allow(clippy::too_many_arguments)]
-    fn check(&mut self, map: &NaviMap, path: &mut [u8; 16], sml: i32, gml: i32, sj: i32, gj: i32, sw: bool) -> F {
+    fn check(&mut self, map: &NaviMap, path: &mut [u8; 16], from: OnLine, to: OnLine, sw: bool) -> F {
+        let (OnLine { line: sml, junction: sj }, OnLine { line: gml, junction: gj }) = (from, to);
         let mut best = FAR;
         self.depth += 1;
         if self.depth >= 5 {
@@ -349,7 +358,7 @@ impl Search {
                 }
                 let saved = self.flag;
                 let mut s2 = [0u8; 16];
-                let d = self.check(map, &mut s2, l, gml, jct, gj, true);
+                let d = self.check(map, &mut s2, OnLine { line: l, junction: jct }, to, true);
                 self.flag = saved;
                 if s2[0] != 0 && !ee::le(best, d) {
                     best = d;

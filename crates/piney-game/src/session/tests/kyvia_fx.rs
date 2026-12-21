@@ -3,7 +3,6 @@
 //! second fight's thunderbolts (`CMP_x012`), the arm, the gomoras' pushes
 //! on each other and their shapes, and the stick's turn of the camera.
 
-use piney_world::area::SceneTarget;
 use std::collections::BTreeMap;
 
 use piney_battle::boss::kyvia::SlaveCore;
@@ -11,6 +10,7 @@ use piney_battle::boss::kyvia::core::Core;
 use piney_battle::boss::kyvia::gomora::Gomora;
 use piney_data::names;
 use piney_input::{Buttons, Raw};
+use piney_world::area::SceneTarget;
 use piney_world::camera::CamId;
 use piney_world::combat::Combat;
 

@@ -6,7 +6,6 @@
 //! core at level 5: its first death the rebirth (act 24), its second the
 //! body's. docs/engine/boss-kyvia-fourth.md.
 
-use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::libm;
 use piney_data::names;
@@ -20,6 +19,7 @@ use crate::boss::blur::Set;
 use crate::boss::systems::{BossSystem, Hook, Others};
 use crate::boss::{BossBase, Cx, Out, VF0};
 use crate::geom::{self, ONE, PI, V4, rand_f};
+use crate::rules::skill::SkillCall;
 
 type F = u32;
 

@@ -23,7 +23,6 @@ pub mod stage;
 pub mod town;
 pub mod weapon;
 
-use piney_battle::party::ai::SysMsg;
 use std::cell::RefCell;
 
 use piney_battle::Char as BChar;
@@ -38,6 +37,7 @@ use piney_battle::enemy::{
 use piney_battle::event::{Event, Events, Who};
 use piney_battle::evparty::{self, EvParty, Roster};
 use piney_battle::param::{SpcParam, cond};
+use piney_battle::party::ai::SysMsg;
 use piney_battle::party::fellow::{self, MotionTables};
 use piney_battle::party::frame::{SpcOut, SpcThread};
 use piney_battle::party::kite::{self, KiteTables, MapBounds};
@@ -370,6 +370,18 @@ pub struct FieldEntries {
     pub start: V4,
 }
 
+/// What the event manager puts on the entry control as it sets up: the
+/// enemy rows it registers, its `entry_mc`s and `entry`s, and the markers
+/// and characters they name.
+#[derive(Clone, Copy)]
+pub struct EventEntries<'a> {
+    pub registry: &'a entry::EventRegistry,
+    pub entries_mc: &'a [[i16; 4]],
+    pub entries: &'a [[i16; 4]],
+    pub markers: &'a piney_battle::marker::Markers<'a>,
+    pub roster: &'a piney_battle::evparty::Roster,
+}
+
 /// What the area puts on the entry control as it sets up
 /// ([`crate::area::AreaMap::entries`]).
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
@@ -689,7 +701,7 @@ const WALL_MASK: u32 = 0x4000_0001;
 /// What a call from outside the frame (a menu, a script, the set-up)
 /// works on besides the combat: the random numbers, the collision and the
 /// camera.
-pub struct FieldCx<'a> {
+pub struct OutsideCx<'a> {
     pub g: &'a mut piney_data::rand::Gens,
     pub hits: &'a mut Hits,
     pub camera: &'a mut Camera,
@@ -1160,21 +1172,17 @@ impl Combat {
     /// (made on the character list with `ccRand` at hand, at its place),
     /// of 7 its boss's task started ([`Entered::boss`]), then each
     /// `entry_mc` a magic portal at its marker.
-    #[allow(clippy::too_many_arguments)]
     pub fn start_entries(
         &mut self,
         x: &mut Tasks,
-        registry: &entry::EventRegistry,
-        entries_mc: &[[i16; 4]],
-        entries: &[[i16; 4]],
-        markers: &piney_battle::marker::Markers,
-        roster: &piney_battle::evparty::Roster,
-        dungeon: Option<DungeonEntries>,
-        field: Option<FieldEntries>,
+        event: &EventEntries,
+        area: AreaEntries,
         field_rand: &mut piney_data::dungeon::Rng,
         npc: &mut EnterNpc,
         rules: &mut piney_rules::Book,
     ) -> Entered {
+        let EventEntries { registry, entries_mc, entries, markers, roster } = *event;
+        let AreaEntries { dungeon, field } = area;
         if self.started {
             return Entered::default();
         }
@@ -1781,9 +1789,7 @@ impl Combat {
             &mut self.crew,
             kite_i,
             &mut x.gens.rand,
-            pad,
-            area,
-            &seek,
+            ride::RideReads { pad, seek: &seek },
         );
         if dismount {
             ride::exit_town(&mut self.ride, &mut stage, &mut self.scene, &mut self.crew, &self.members, kite_i);
@@ -2223,7 +2229,7 @@ impl Combat {
             };
             // The events of the boss's hits (ccBossSkillDamage's EntryAffect
             // on a member): consequence shows them, once.
-            let mut bfx = FieldCx { g: &mut *x.gens, hits: &mut *x.hits, camera: &mut *x.camera };
+            let mut bfx = OutsideCx { g: &mut *x.gens, hits: &mut *x.hits, camera: &mut *x.camera };
             for e in self.boss_frame(&mut bfx, &env, world, &chk, x.blur) {
                 self.consequence(x.gens, e, x.hits, bounds, x.puppet_show);
             }
@@ -2718,7 +2724,6 @@ impl Combat {
     /// An event's party instruction ([`EvParty`]) over the battle's
     /// characters, the area's collision and the player's frame; with the
     /// characters it took off the command lists (`ccDeleteCmnd`).
-    #[allow(clippy::too_many_arguments)]
     pub fn with_ev_party<R>(
         &mut self,
         hits: &mut Hits,
@@ -2787,7 +2792,7 @@ impl Combat {
     /// field.
     pub fn with_ai<R>(
         &mut self,
-        fx: &mut FieldCx,
+        fx: &mut OutsideCx,
         scene: &crate::area::Scene,
         save: &mut SaveData,
         in_battle: i32,
@@ -2924,7 +2929,7 @@ impl Combat {
     /// stood, silent, deaf to orders, for good.
     pub fn affect_now(
         &mut self,
-        fx: &mut FieldCx,
+        fx: &mut OutsideCx,
         on: usize,
         a: affect::Affect,
         bounds: MapBounds,
@@ -2939,7 +2944,7 @@ impl Combat {
 
     /// `EntryAffect(on, by, kind, p0, p1, p2)`, with what it leads to; a
     /// boss's `Affect` reaches camera.cpp (`camera`).
-    pub fn entry_affect_with(&mut self, fx: &mut FieldCx, on: usize, a: affect::Affect, bounds: MapBounds) {
+    pub fn entry_affect_with(&mut self, fx: &mut OutsideCx, on: usize, a: affect::Affect, bounds: MapBounds) {
         let (g, hits, camera) = (&mut *fx.g, &mut *fx.hits, &mut *fx.camera);
         let d = self.data.clone();
         let party = self.party;

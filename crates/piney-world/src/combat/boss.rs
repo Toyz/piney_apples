@@ -588,7 +588,7 @@ impl Combat {
     /// come back.
     pub(super) fn boss_frame(
         &mut self,
-        fx: &mut super::FieldCx,
+        fx: &mut super::OutsideCx,
         env: &Env,
         world: World,
         check: &dyn Fn(usize) -> i32,

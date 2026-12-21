@@ -220,12 +220,16 @@ impl World {
         let mut w = world::World::town_core(
             volume,
             std::mem::replace(carry, carry::Carry::power_on(volume)),
-            crate::area::map::Area::Town(Box::new(town)),
-            (kite, camera),
-            combat,
-            archive,
-            (char_names, char_files),
-            requests,
+            world::TownParts {
+                area: crate::area::map::Area::Town(Box::new(town)),
+                kite,
+                camera,
+                combat,
+                archive,
+                char_names,
+                char_files,
+                requests,
+            },
         );
         w.cast = world::cast::Lineup::Town(Box::new(town::cast::TownCast {
             gate,

@@ -47,7 +47,7 @@ use crate::sprite::EffSprite;
 use crate::systems::{
     BuildCx, DrawCx, Drawn, MapCx, PlaceCx, Report, Request, Signal, Step, SystemDef, Systems, paint, shorten,
 };
-use crate::systems::{Carried, MapView};
+use crate::systems::{Carried, MapView, StepCx};
 use crate::town::{FogParams, TownLights};
 
 /// `WORLD_MAN::GO(1)`'s bounds for a story map: -48000..48000 both ways.
@@ -650,7 +650,15 @@ impl StoryArea {
         // the area steps its objects' anms.
         self.systems.object_lights(&mut self.core.lights.objects);
         let mut events = Vec::new();
-        self.systems.run_rand(steps, &mut self.core, carried, v, &mut self.frame, &mut events, cc);
+        let mut cx = StepCx {
+            core: &mut self.core,
+            carried: carried.reborrow(),
+            view: v,
+            frame: &mut self.frame,
+            events: &mut events,
+            cc: shorten(cc),
+        };
+        self.systems.run(steps, &mut cx);
     }
 
     /// What the last [`StoryArea::step`] put in the frame, in its order.

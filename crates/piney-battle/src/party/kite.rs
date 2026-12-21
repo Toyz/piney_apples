@@ -7,7 +7,6 @@
 //! [`KiteWorld`], and [`Host`] has the party AI's movement performed by the
 //! ported code. The acts and the frame are in docs/engine/battle.md ("Kite").
 
-use crate::party::ai::SysMsg;
 use piney_data::save::SaveData;
 use piney_data::volume::Volume;
 
@@ -15,6 +14,7 @@ use crate::chara::{Char, Env, spc_flag};
 use crate::event::{Event, Events, Who};
 use crate::geom::{self, F, ONE, PI, V4, VF0, add, div, from_int, le, lt, mul, neg, sub};
 use crate::param::cond;
+use crate::party::ai::SysMsg;
 use crate::party::ai::{self, Call, Crew, Game, Runtime, Spc};
 use crate::party::fellow::MotionTables;
 use crate::party::motion::{Keep, Movement};

@@ -1122,41 +1122,15 @@ impl Systems {
         (me, Others(all))
     }
 
-    /// `steps` in order, into `frame` and `events`.
-    pub fn run(
-        &mut self,
-        steps: &'static [Step],
-        core: &mut AreaCore,
-        carried: &mut Carried,
-        view: &MapView,
-        frame: &mut Vec<Drawn>,
-        events: &mut Vec<MapEvent>,
-    ) {
-        self.run_rand(steps, core, carried, view, frame, events, None);
-    }
-
-    /// [`Systems::run`] with the game's `ccRand` for a `Draw` that draws
-    /// from it.
-    #[allow(clippy::too_many_arguments)]
-    pub fn run_rand(
-        &mut self,
-        steps: &'static [Step],
-        core: &mut AreaCore,
-        carried: &mut Carried,
-        view: &MapView,
-        frame: &mut Vec<Drawn>,
-        events: &mut Vec<MapEvent>,
-        mut cc: Option<&mut (dyn piney_battle::rand::Rng + '_)>,
-    ) {
+    /// `steps` in order, into the context's frame and events.
+    pub fn run(&mut self, steps: &'static [Step], cx: &mut StepCx) {
         for &s in steps {
             match s {
-                Step::Map => frame.push(Drawn::Map),
-                Step::Seq(inner) => self.run_rand(inner, core, carried, view, frame, events, cc.as_deref_mut()),
+                Step::Map => cx.frame.push(Drawn::Map),
+                Step::Seq(inner) => self.run(inner, cx),
                 Step::Run(kind, hook) => {
                     let Some((me, mut others)) = self.split(kind) else { continue };
-                    let carried = carried.reborrow();
-                    let mut cx = StepCx { core, carried, view, frame, events, cc: shorten(cc.as_deref_mut()) };
-                    me.step(hook, &mut cx, &mut others);
+                    me.step(hook, cx, &mut others);
                 }
             }
         }

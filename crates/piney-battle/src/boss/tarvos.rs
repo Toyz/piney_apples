@@ -12,7 +12,6 @@ mod tests;
 
 use crate::camera::CamId;
 use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, PI, V4, get_dirc, rand_f, wrap_lo};
-use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::libm;
 use piney_data::names;
@@ -28,6 +27,7 @@ use super::{
 };
 use crate::param::cond;
 use crate::rules::item;
+use crate::rules::skill::SkillCall;
 
 type F = u32;
 

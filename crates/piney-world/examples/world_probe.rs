@@ -17,6 +17,7 @@ use piney_probe::{Arg, Command, Counted, Error};
 use piney_world::camera::{Cam, Camera, CameraHits, CameraStatics, Scheme, avoid_obstacle};
 use piney_world::ee::V4;
 use piney_world::hit::{self, HitModel, Hits};
+use piney_world::systems::npcs::NpcCast;
 use piney_world::{Rand, ee};
 
 #[path = "common/kite_run.rs"]
@@ -747,8 +748,8 @@ fn merchant_command(req: MerchReq, archive: &Arc<Archive>, iso_path: &str, ms: &
                 }
             }
             let (file, written, hits) = (&t.core.file, &mut t.core.written, &mut t.core.hits);
-            let made =
-                merchant::set_merchants(archive, volume, file, written, hits, no, v3(player), ms.status).unwrap();
+            let mut cx = NpcCast { archive, hits, town: no, player: v3(player) };
+            let made = merchant::set_merchants(&mut cx, volume, file, written, ms.status).unwrap();
             ms.list.extend(made);
             ms.town = Some(town);
             let out: Vec<String> = ms
@@ -1210,8 +1211,8 @@ fn pcs_command(req: PcReq, archive: &Arc<Archive>, iso: &mut Iso, pcs: &mut Pcs)
             kite.set_manual(manual.unwrap_or(false));
             let pool = pool_of(pool);
             let mut cc = piney_battle::rand::init_rand(count, &mut 0);
-            let (town, list_) =
-                pc::enter(archive, volume, town01, 0, &mut cc, reserved, &pool, pos, &mut hits).unwrap();
+            let mut cx = NpcCast { archive, hits: &mut hits, town: 0, player: pos };
+            let (town, list_) = pc::enter(&mut cx, volume, town01, &mut cc, reserved, &pool).unwrap();
             let r = PcRun { hits, kite, cc, town, pcs: list_, kite_char: 0, save: Default::default() };
             println!("{{{}}}", pcs_json(&r.town, &r.cc, &r.pcs));
             pcs.run = Some(r);

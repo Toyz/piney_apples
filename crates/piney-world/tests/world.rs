@@ -3,7 +3,6 @@
 //! `work/infection/infection.iso`. `tools/test_world_rs.py` checks the same
 //! code against the game's own functions frame by frame.
 
-use piney_world::area::SceneTarget;
 use piney_world::camera::CamId;
 use piney_world::world::Request as WReq;
 use std::path::Path;
@@ -13,6 +12,7 @@ use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_draw::Cmd;
 use piney_input::{Pad, Raw};
+use piney_world::area::SceneTarget;
 use piney_world::chara::motion::act;
 use piney_world::hit::{FLOOR, HitModel, Hits, LAND_MASK, WALL};
 use piney_world::{FADE_FRAMES, HOLD_FRAMES, Phase, Request, SaveState, World, ee};

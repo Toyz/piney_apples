@@ -16,7 +16,6 @@ pub mod settings;
 
 use crate::extra::{catch_up, console, dvd, fast, fullscreen, logging, padlog, quit, rewind, states, webp};
 use crate::mode::{area, desktop, launcher, loose, start, world};
-use piney_world::area::SceneTarget;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -27,6 +26,7 @@ use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_gs::{Assets, Gs, Pcrtc, Presenter};
 use piney_input::{Buttons, Pad, Raw};
+use piney_world::area::SceneTarget;
 use winit::application::ApplicationHandler;
 use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, OwnedDisplayHandle};

@@ -242,8 +242,15 @@ fn main() {
                 let tw = town.as_mut().unwrap();
                 rand = piney_world::Rand(u64::from(seed));
                 mt = piney_battle::rand::init_rand(0, &mut 0);
-                g = grunty::set_dog(&archive, &tables, &mut bodies, &tw.core.file, &mut tw.core.hits, &save, t, id, 0)
-                    .unwrap();
+                let mut pen = grunty::Pen {
+                    archive: &archive,
+                    tables: &tables,
+                    bodies: &mut bodies,
+                    town_file: &tw.core.file,
+                    save: &save,
+                    town: t,
+                };
+                g = grunty::set_dog(&mut pen, &mut tw.core.hits, id, 0).unwrap();
                 match &g {
                     Some(x) => println!("{}", state(x, &save)),
                     None => println!("null"),

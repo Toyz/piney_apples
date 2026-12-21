@@ -177,6 +177,15 @@ pub struct Npcs {
     events: Vec<(i32, NpcEvent)>,
 }
 
+/// What making a town's NPCs takes: the disc's files, the character list
+/// they join, the town and where Kite stands.
+pub struct NpcCast<'a> {
+    pub archive: &'a Arc<Archive>,
+    pub hits: &'a mut Hits,
+    pub town: i32,
+    pub player: V4,
+}
+
 impl Npcs {
     /// `entryNpc`: onto the list's end.
     pub fn push(&mut self, npc: Npc) {
@@ -276,19 +285,16 @@ impl Npcs {
     /// the list's end, then put at `at` (the marker's `pos` and `dirc`
     /// alone, +0x40 and +0x60, INF main 0x001b6960). A PC needs the walking
     /// PCs' state made.
-    #[allow(clippy::too_many_arguments)]
     pub fn enter_event(
         &mut self,
-        archive: &Arc<Archive>,
+        cx: &mut NpcCast,
         files: &mut pc::Files,
         row: &NpcRow,
         class: EventClass,
-        hits: &mut Hits,
         cc: &mut Genrand,
-        town: i32,
-        player: V4,
         at: Option<(V4, V4)>,
     ) -> Result<()> {
+        let NpcCast { archive, ref mut hits, town, player } = *cx;
         let mut npc = match class {
             EventClass::Pc => {
                 let t = self.pcs.as_mut().ok_or_else(|| Error::NotFound("the walking PCs' state".into()))?;

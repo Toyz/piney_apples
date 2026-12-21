@@ -7,13 +7,13 @@
 //! `PINEY_SHOTS=DIR cargo test --release -p piney-game field_shots --
 //! --ignored --nocapture`.
 
-use piney_world::area::SceneTarget;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use piney_data::area::AreaTables;
 use piney_data::volume::Volume;
 use piney_input::Raw;
+use piney_world::area::SceneTarget;
 use piney_world::area::{Scene, WorldMan, kind};
 
 use super::*;

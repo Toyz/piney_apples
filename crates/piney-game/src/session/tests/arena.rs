@@ -3,10 +3,10 @@
 //! it, the story autopilot's play there, and the god run's shots and
 //! music. docs/engine/boss-macha.md, docs/engine/boss-tarvos.md.
 
-use piney_world::area::SceneTarget;
 use std::collections::{BTreeMap, BTreeSet};
 
 use piney_battle::boss::Boss;
+use piney_world::area::SceneTarget;
 
 use super::survey::{StoryPilot, event_flag, fighters};
 use super::*;

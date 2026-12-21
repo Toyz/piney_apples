@@ -5,12 +5,12 @@
 //! opened and its enemies felled, out by floor 0's stairs and back in
 //! from the field (`ChangeArea(2, 0)`, as the entrance asks it).
 
-use piney_world::area::SceneTarget;
 use std::path::{Path, PathBuf};
 
 use piney_battle::enemy::entry::{Kind, Obj};
 use piney_rules::bundled::dungeons_remember::{ID, Memory};
 use piney_rules::hook::DungeonKey;
+use piney_world::area::SceneTarget;
 use piney_world::area::{Scene, WorldMan, kind};
 use piney_world::dungeon::DungeonArea;
 
