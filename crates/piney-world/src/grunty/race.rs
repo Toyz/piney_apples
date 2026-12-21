@@ -443,7 +443,7 @@ impl RaceFiles {
         let text = SceneFile::read(archive, TEXT_FILE)?;
         let cup = SceneFile::read(archive, CUP_FILE)?;
         let tex = [names::TEX_XP_TIM_1, names::TEX_XPFLAG02, names::TEX_XPFLAG03, names::TEX_XPFLAG04]
-            .map(|t| WindowTexture::read_named(archive, TEXT_FILE, t, None));
+            .map(|t| WindowTexture::read_named(archive, TEXT_FILE, t));
         Ok(RaceFiles { text, cup, tex })
     }
 

@@ -104,9 +104,11 @@ impl DialogAssets {
             .collect();
         let find = |name: &str| title.ccs.find_object(name).ok_or_else(|| Error::NotFound(name.to_string()));
         let texture = find(crate::names::CURSOR_TEXTURE)?;
-        let clut = find("CLT_xgtcur00")?;
         let (textures, _) = piney_data::texture::read(&title.ccs)?;
-        let cursor_h = textures.iter().find(|t| t.object == texture).map_or(0, |t| t.height(0) as i32);
+        let cursor = textures.iter().find(|t| t.object == texture);
+        // The palette the texture's chunk names.
+        let clut = cursor.map(|t| t.clut).ok_or_else(|| Error::NotFound(crate::names::CURSOR_TEXTURE.into()))?;
+        let cursor_h = cursor.map_or(0, |t| t.height(0) as i32);
         let key = DialogKey { volume, fonts: *fonts.own_key(), title: title.stem.clone() };
         Ok(DialogAssets {
             key,

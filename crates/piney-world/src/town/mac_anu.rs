@@ -23,9 +23,9 @@ use crate::systems::water::{WaterDef, WaterFile, WaterSpec};
 use crate::systems::{BuildCx, DRAW_BG, Hook, Kind, MapSystem, Others, Piece, Step, StepCx, SystemDef};
 use crate::town::{BASE_TOWN, FogParams, TownDef};
 
-/// `wateranmname[0]`, `watername[0]`, and the model water 0 draws.
+/// `wateranmname[0]`, and `watername[0]`, the object whose model water 0 draws.
 pub const WATER_ANIM: &str = names::ANM_SR1WAT1_A;
-pub const WATER_MODEL: &str = "MDL_wat00";
+pub const WATER_OBJ: &str = names::OBJ_WAT00;
 /// `waterUVModifi2`'s reach in Mac Anu: 9000 (0x00423f04).
 const WATER_REACH: F = 0x460c_a000;
 /// The sky clump, drawn at the origin.
@@ -92,7 +92,7 @@ static SKY_CLUMPS: SkyDef = SkyDef {
 static WATER_DEF: WaterDef = WaterDef {
     file: WaterFile::Own("wat1"),
     anim: WATER_ANIM,
-    model: WATER_MODEL,
+    obj: WATER_OBJ,
     reach: WATER_REACH,
     root: [0, 0, 0, ONE],
     spec: WATER,

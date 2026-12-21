@@ -96,16 +96,37 @@ impl Body {
     /// Grunties' - poses and draws the model's objects through it).
     pub fn of(file: Keyed<SceneFile>, clump: &str) -> Result<Body> {
         let c = file.ccs.find_object(clump).ok_or_else(|| Error::NotFound(clump.into()))?;
+        Ok(Body::of_clump(file, c))
+    }
+
+    /// The clump an animation the game sets up poses, where the code names
+    /// the animation and no clump (INF `ccBoss02Slave::ccBoss02Slave`,
+    /// SLUS_202.67:0x00486f84, sets `ANM_ex21mon1` on x21): the first clump
+    /// whose nodes hold the object the animation's first track drives.
+    pub fn posed_by(file: Keyed<SceneFile>, anim: &str) -> Result<Body> {
+        let not_found = || Error::NotFound(anim.into());
+        let target = file.anim(anim).and_then(|k| file.anims[k].tracks.first()).ok_or_else(not_found)?.target;
         let ext = &file.scene.ext;
-        let resolve = |mut o: u32| {
-            for _ in 0..16 {
-                match ext.get(&o) {
-                    Some(&t) if t != o => o = t,
-                    _ => break,
-                }
-            }
-            o
-        };
+        let poses = |n: &Vec<u32>| n.iter().any(|&o| piney_data::anim::resolve(ext, o) == target);
+        let c = file.scene.clumps.iter().find(|(_, n)| poses(n)).ok_or_else(not_found)?.0;
+        Ok(Body::of_clump(file, c))
+    }
+
+    /// Every clump an animation of the file poses (one whose nodes hold
+    /// the object some animation's first track drives), in the file's
+    /// order. A clip's [`Body::posed_by`] clump is the first of them that
+    /// holds its first track's object.
+    pub fn every_posed(file: &Keyed<SceneFile>) -> Vec<Body> {
+        let ext = &file.scene.ext;
+        let targets: std::collections::HashSet<u32> =
+            file.anims.iter().filter_map(|a| a.tracks.first()).map(|t| t.target).collect();
+        let posed = |n: &Vec<u32>| n.iter().any(|&o| targets.contains(&piney_data::anim::resolve(ext, o)));
+        let clumps: Vec<u32> = file.scene.clumps.iter().filter(|(_, n)| posed(n)).map(|(c, _)| *c).collect();
+        clumps.into_iter().map(|c| Body::of_clump(file.clone(), c)).collect()
+    }
+
+    fn of_clump(file: Keyed<SceneFile>, c: u32) -> Body {
+        let resolve = |o: u32| piney_data::anim::resolve(&file.scene.ext, o);
         let nodes: Vec<u32> = file
             .scene
             .clumps
@@ -121,7 +142,7 @@ impl Body {
             .filter_map(|o| clumps.iter().find(|n| n.contains(&o)).map(|n| (o, n.clone())))
             .collect();
         let feet = file.ccs.obj(names::OBJ_T0_L_FOOT).zip(file.ccs.obj(names::OBJ_T0_R_FOOT)).map(|(l, r)| [l, r]);
-        Ok(Body { file, feet, nodes, attached: Vec::new(), tex_swaps: Vec::new(), blend: None, morphers, model_clumps })
+        Body { file, feet, nodes, attached: Vec::new(), tex_swaps: Vec::new(), blend: None, morphers, model_clumps }
     }
 
     /// The targets and weights `model` is bent by in `morph` (its

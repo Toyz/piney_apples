@@ -52,7 +52,7 @@ pub const LIGHTS: [(i32, &str); 12] = [
 ];
 /// The water, rooted at the origin (`@1139`, `@1140`).
 pub const WATER_ANIM: &str = names::ANM_SR3WAT1A;
-pub const WATER_MODEL: &str = "MDL_sr3wat00";
+pub const WATER_OBJ: &str = names::OBJ_SR3WAT00;
 /// `waterUVModifi2`'s reach: 32000.
 const WATER_REACH: F = 0x46fa_0000;
 
@@ -94,7 +94,7 @@ static SKY_CLUMPS: SkyDef = SkyDef {
 static WATER_DEF: WaterDef = WaterDef {
     file: WaterFile::Area,
     anim: WATER_ANIM,
-    model: WATER_MODEL,
+    obj: WATER_OBJ,
     reach: WATER_REACH,
     root: [0, 0, 0, ONE],
     spec: WATER,

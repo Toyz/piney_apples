@@ -96,6 +96,13 @@ pub fn flip_rows(rgba: &mut [u8], width: u32) {
     }
 }
 
+/// The palette texture `texture`'s chunk names (`Decode_Texture`'s second
+/// word, INF SLUS_202.67:0x0014d9a0): how the game finds a texture's
+/// CLUT, which it never asks for by name.
+pub fn clut_of(c: &Ccs, texture: u32) -> Option<u32> {
+    read(c).ok()?.0.into_iter().find(|t| t.object == texture).map(|t| t.clut)
+}
+
 /// Every texture and palette in the file, as far as its walk goes.
 pub fn read(c: &Ccs) -> Result<(Vec<Texture>, HashMap<u32, Clut>)> {
     let d = &c.data;

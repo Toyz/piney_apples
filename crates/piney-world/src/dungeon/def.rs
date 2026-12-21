@@ -103,10 +103,10 @@ static WATER_5: RoomWaterDef = RoomWaterDef { anim: names::ANM_SD5AF0_A };
 static WATER_4: RoomWaterDef = RoomWaterDef { anim: names::ANM_SD4AF0_A };
 
 /// `DUNGEON::ChangeClut(eff, add)`'s palettes (gp 0x003783a0): type 0's
-/// and type 1's, each with its "c1" and "c2" twins; the others change
+/// and type 1's, whose "c1" and "c2" twins it builds; the others change
 /// nothing.
-static SPARKS_0: SparksDef = SparksDef { clut: Some([names::CLT_SD100O11, "CLT_sd100o11c1", "CLT_sd100o11c2"]) };
-static SPARKS_1: SparksDef = SparksDef { clut: Some([names::CLT_SD200O19, "CLT_sd200o19c1", "CLT_sd200o19c2"]) };
+static SPARKS_0: SparksDef = SparksDef { clut: Some(names::CLT_SD100O11) };
+static SPARKS_1: SparksDef = SparksDef { clut: Some(names::CLT_SD200O19) };
 static SPARKS: SparksDef = SparksDef { clut: None };
 
 /// `SetLight`'s glows for each dummy of its three searches, by `type & 3`

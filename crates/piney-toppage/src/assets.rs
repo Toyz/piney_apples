@@ -52,7 +52,7 @@ impl Assets {
         // `volumeNum - 1`.
         let entry = volume.clamp(1, 4) - 1;
         let neutral = toppage::shared().neutral[entry as usize].to_string();
-        let mask_tex = WindowTexture::read_named(&archive, TOP_FILE, MASK_TEX, None).map(|w| (w.tex, w.tex_h));
+        let mask_tex = WindowTexture::read_named(&archive, TOP_FILE, MASK_TEX).map(|w| (w.tex, w.tex_h));
         let labels = Labels {
             author: encode(toppage::shared().author),
             time: encode(toppage::shared().time),

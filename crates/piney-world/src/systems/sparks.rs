@@ -26,12 +26,18 @@ const TWO: F = 0x4000_0000;
 const K10: F = 0x4120_0000;
 const K100: F = 0x42c8_0000;
 
-/// The type's palettes `ChangeClut` swaps (old, clutType 3's, clutType
-/// 4's), none for most.
+/// The type's palette `DUNGEON::ChangeClut` swaps out (gp 0x003783a0),
+/// none for most.
 #[derive(Clone, Copy, Debug)]
 pub struct SparksDef {
-    pub clut: Option<[&'static str; 3]>,
+    pub clut: Option<&'static str>,
 }
+
+/// What `DUNGEON::SetWater` hands `ChangeClut` for clutType 3 and 4 (INF
+/// GCMN.PRG 0x005c4428 and 0x005c4458: the strings at 0x006f8370 and
+/// 0x006f8378), which it `strcat`s to the palette's name for the new one
+/// (0x005c17b0).
+const TWINS: [&str; 2] = ["c1", "c2"];
 
 /// `fieldrand(n)` (main 0x0019c460); the game divides by `n` with no
 /// guard, so for 0 the port takes the step alone.
@@ -133,10 +139,14 @@ pub struct Sparks {
 impl Sparks {
     pub fn new(def: &'static SparksDef, cx: &mut BuildCx) -> Result<Sparks> {
         let rooms = cx.rooms.expect("a dungeon's sparks").clone();
-        let clut = def.clut.and_then(|[old, c1, c2]| match rooms.tex_clut.clut_type {
-            3 => Some(Clut::Change { new: c1, old }),
-            4 => Some(Clut::Change { new: c2, old }),
+        let twin = match rooms.tex_clut.clut_type {
+            3 => Some(TWINS[0]),
+            4 => Some(TWINS[1]),
             _ => None,
+        };
+        let clut = def.clut.zip(twin).and_then(|(old, twin)| {
+            let new = piney_data::keyed::intern(format!("{old}{twin}")).ok()?;
+            Some(Clut::Change { new, old })
         });
         Ok(Sparks { rooms, sparks: Vec::new(), clut })
     }

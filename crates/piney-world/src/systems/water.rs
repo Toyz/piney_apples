@@ -42,9 +42,10 @@ pub enum WaterFile {
 #[derive(Clone, Copy, Debug)]
 pub struct WaterDef {
     pub file: WaterFile,
-    /// `wateranmname[0]` and the model water 0 draws.
+    /// `wateranmname[0]`, and `watername[0]`: the object whose model water
+    /// 0 draws.
     pub anim: piney_data::keyed::Name,
-    pub model: piney_data::keyed::Name,
+    pub obj: piney_data::keyed::Name,
     /// `waterUVModifi2`'s reach.
     pub reach: F,
     /// Its root's place (`SetMatrix_PosRotZYX`, no turn).
@@ -89,7 +90,7 @@ impl Water {
             // SetMatrix_PosRotZYX, then one _AnimateForward.
             p.forward(&file);
         }
-        let zero = WaterZero::new(&file, def.model, def.reach)?;
+        let zero = WaterZero::new(&file, def.obj, def.reach)?;
         Ok(Water { def, file, plays, uv: 0, zero })
     }
 

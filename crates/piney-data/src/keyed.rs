@@ -805,8 +805,9 @@ static NAMES: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::n
 const NAME_MAX: usize = 255;
 
 /// `name` as a `&'static str`: the one kept before, or kept now. A run
-/// keeps each distinct name once, however many states it loads.
-fn intern(name: String) -> std::result::Result<&'static str, String> {
+/// keeps each distinct name once, however many states it loads (or names
+/// the game builds, as `DUNGEON::ChangeClut` builds a palette's).
+pub fn intern(name: String) -> std::result::Result<&'static str, String> {
     if name.len() > NAME_MAX {
         return Err(format!("a name of {} bytes", name.len()));
     }

@@ -186,7 +186,7 @@ impl DungeonMap {
         pixels.resize(256 * 256, 0);
         let clut = Colours::keyed(file.file_key(), t2.clut, &cluts);
         let back = TexRef::Ccs { file: file.stem.clone(), texture: t1.object, clut: t1.clut };
-        let arrow = WindowTexture::read_named(archive, "xallow0", names::TEX_XALLOW0, None)
+        let arrow = WindowTexture::read_named(archive, "xallow0", names::TEX_XALLOW0)
             .ok_or_else(|| piney_data::Error::NotFound("xallow0::TEX_xallow0".into()))?;
         let view = LayerView::frame(340.0, 28.0, 160.0, 160.0, 1.0, 1.0);
         let places = vec![

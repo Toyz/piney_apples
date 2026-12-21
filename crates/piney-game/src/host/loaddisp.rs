@@ -102,8 +102,7 @@ impl LoadDisp {
             a.set(&f, LOAD_ANM);
             a
         });
-        let title =
-            if kind == Kind::Plain { None } else { WindowTexture::read_named(archive, TITLE_FILE, TITLE_TEX, None) };
+        let title = if kind == Kind::Plain { None } else { WindowTexture::read_named(archive, TITLE_FILE, TITLE_TEX) };
         let names = Names::default();
         // The widths need only the glyphs, not `CLT_xasc00`.
         let bare;

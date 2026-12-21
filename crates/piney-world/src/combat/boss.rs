@@ -11,7 +11,7 @@ use piney_data::keyed::Keyed;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use piney_battle::boss::defs::{self, BodyPick, BossDef, PartBody, Spawn};
+use piney_battle::boss::defs::{self, BodyPick, BossDef, Clump, PartBody, Spawn};
 use piney_battle::boss::{self, Boss, BossEnv, Cams, Out, WavePlace};
 use piney_battle::chara::{AffectFunc, Env};
 use piney_battle::enemy::ai::World;
@@ -344,8 +344,11 @@ impl BossLook {
         field: i32,
     ) -> piney_data::Result<BossLook> {
         let def = BossDef::of(code).unwrap_or(&piney_battle::boss::defs::SKEITH);
-        let (file, clump) = (def.file, def.clump);
-        let body = piney_data::keyed::Shared::new(Body::read(archive, file, clump)?);
+        let file = def.file;
+        let body = piney_data::keyed::Shared::new(clump_body(
+            piney_desktop::assets::SceneFile::read(archive, file)?,
+            def.clump,
+        )?);
         let dummy = body
             .file
             .scene
@@ -381,7 +384,7 @@ impl BossLook {
             }
             let w = textures
                 .entry(tex)
-                .or_insert_with(|| piney_desktop::event::message::WindowTexture::read_named(archive, file, tex, None));
+                .or_insert_with(|| piney_desktop::event::message::WindowTexture::read_named(archive, file, tex));
             if let Some(w) = w {
                 names.insert(n as i32, CinemaName { tex: w.tex.clone(), tex_h: w.tex_h, row: row.row });
             }
@@ -393,13 +396,12 @@ impl BossLook {
             let (Some(f), Some(tex)) = (row_file(row.file), row.tex) else { continue };
             let w = skill_tex
                 .entry((f.clone(), tex))
-                .or_insert_with(|| piney_desktop::event::message::WindowTexture::read_named(archive, &f, tex, None));
+                .or_insert_with(|| piney_desktop::event::message::WindowTexture::read_named(archive, &f, tex));
             if let Some(w) = w {
                 skill_names.insert(row.sid, CinemaName { tex: w.tex.clone(), tex_h: w.tex_h, row: row.row });
             }
         }
-        let of_file = |c: &&str| Body::of(body.file.clone(), c).ok().map(piney_data::keyed::Shared::new);
-        let images = def.images.iter().filter_map(of_file).collect();
+        let images = def.images.iter().flat_map(|&c| clump_bodies(&body.file, c)).collect();
         let shards = def.shards.then(|| {
             let clumps = (0..3)
                 .flat_map(|id| (1..=5).map(move |k| format!("CMP_ex21ef{id}{k}")))
@@ -1197,6 +1199,27 @@ impl boss::Field for FieldView<'_, '_, '_> {
     }
 }
 
+/// The body of `clump` in `file` (the first, for [`Clump::EveryPosed`]).
+fn clump_body(file: Keyed<piney_desktop::assets::SceneFile>, clump: Clump) -> piney_data::Result<Body> {
+    match clump {
+        Clump::Named(name) => Body::of(file, name),
+        Clump::PosedBy(anim) => Body::posed_by(file, anim),
+        Clump::EveryPosed => Body::every_posed(&file)
+            .into_iter()
+            .next()
+            .ok_or_else(|| piney_data::Error::NotFound("a posed clump".into())),
+    }
+}
+
+/// The bodies `clump` stands for in `file`, none where it is not found.
+fn clump_bodies(file: &Keyed<piney_desktop::assets::SceneFile>, clump: Clump) -> Vec<piney_data::keyed::Shared<Body>> {
+    let bodies = match clump {
+        Clump::EveryPosed => Body::every_posed(file),
+        c => clump_body(file.clone(), c).into_iter().collect(),
+    };
+    bodies.into_iter().map(piney_data::keyed::Shared::new).collect()
+}
+
 /// Of `bodies`, the clump whose nodes `clip` poses: `ccAnm::SetAnm` takes
 /// the clip's own objects, and its first track's is one of that clump's.
 fn clip_image(bodies: &[piney_data::keyed::Shared<Body>], clip: &str) -> Option<usize> {
@@ -1315,6 +1338,101 @@ mod tests {
         }
         let mut iso = piney_data::iso::Iso::open(p).ok()?;
         Some(std::sync::Arc::new(piney_data::archive::Archive::new(iso.read_path("DATA/DATA.BIN").ok()?).ok()?))
+    }
+
+    /// The bodies the game reaches through an animation it sets up are the
+    /// clumps the files name for them (worklog 684), on every disc that
+    /// has the file.
+    #[test]
+    fn animated_bodies_are_the_files_clumps() {
+        let want = [
+            ("x21", names::ANM_EX21MON1, "CMP_ex21mon1"),
+            ("x21", names::ANM_EX21MON2, "CMP_ex21mon2"),
+            ("x21", names::ANM_EX21MON3, "CMP_ex21mon3"),
+            ("x41", names::ANM_EX4XNUT, "CMP_trallx"),
+            ("x51", names::ANM_EX5XNUT, "CMP_trallx"),
+            ("x01", names::ANM_EX01NUT0, "CMP_trallex01"),
+            ("x02", names::ANM_EX02NUT0, "CMP_trallex02"),
+            ("x03", names::ANM_EX03NUT0, "CMP_trallex03"),
+            ("x04", names::ANM_EX04NUT0, "CMP_trallex04"),
+            ("x01", names::ANM_EX0GNUT0, "CMP_trall3"),
+            ("x02", names::ANM_EX0GNUT0, "CMP_trall3"),
+            ("x03", names::ANM_EX0GNUT0, "CMP_trall3"),
+            ("x04", names::ANM_EX0GNUT0, "CMP_trall3"),
+        ];
+        let mut seen = 0;
+        for a in ["infection", "mutation", "outbreak", "quarantine"].into_iter().filter_map(disc) {
+            for (stem, anim, clump) in want {
+                let Ok(file) = piney_desktop::assets::SceneFile::read(&a, stem) else { continue };
+                let nodes = Body::of(file.clone(), clump).unwrap().nodes;
+                // Innis's are the animations its code names; the others'
+                // whole family (`ANM_ex4x*`) poses the same clump, so which
+                // one a constructor sets first does not matter.
+                let family = if anim.starts_with("ANM_ex21") { anim } else { &anim[..8] };
+                let names = file.anims.iter().filter_map(|a| file.ccs.object_name(a.object));
+                for anim in names.filter(|n| n.starts_with(family)) {
+                    assert_eq!(Body::posed_by(file.clone(), anim).unwrap().nodes, nodes, "{stem} {anim}");
+                    seen += 1;
+                }
+            }
+        }
+        eprintln!("{seen} checked");
+    }
+
+    /// Every boss's images are found, on every disc that has its file (a
+    /// clump not found used to drop its image unseen).
+    #[test]
+    fn every_boss_image_is_found() {
+        for name in ["infection", "mutation", "outbreak", "quarantine"] {
+            let Some(a) = disc(name) else { continue };
+            for def in defs::BOSSES.iter().filter(|d| a.inflate_named(d.file).is_ok()) {
+                let file = piney_desktop::assets::SceneFile::read(&a, def.file).unwrap();
+                for &c in def.images {
+                    assert!(!clump_bodies(&file, c).is_empty(), "{name}: {} {c:?}", def.file);
+                }
+            }
+        }
+    }
+
+    /// Every clip of x81 draws with the body it drew with when the look
+    /// listed Corbenik's 14 clumps by name (worklog 684).
+    #[test]
+    fn corbeniks_clips_choose_the_same_bodies() {
+        const LISTED: [&str; 14] = [
+            "CMP_trall1",
+            "CMP_trall2",
+            "CMP_trall0",
+            "CMP_trall3",
+            "CMP_ex8body30",
+            "CMP_ex8lbod06",
+            "CMP_ex8aseed1",
+            "CMP_trall5",
+            "CMP_trall8",
+            "CMP_trall2b",
+            "CMP_trall2c",
+            "CMP_trall2d",
+            "CMP_trall4",
+            "CMP_trallb",
+        ];
+        let mut clips = 0;
+        for name in ["infection", "mutation", "outbreak", "quarantine"] {
+            let Some(a) = disc(name) else { continue };
+            let Ok(file) = piney_desktop::assets::SceneFile::read(&a, piney_battle::boss::corbenik::FILE) else {
+                continue;
+            };
+            // The old look dropped a listed clump the file lacks.
+            let listed = LISTED.iter().filter_map(|c| Body::of(file.clone(), c).ok());
+            let old: Vec<_> = listed.map(piney_data::keyed::Shared::new).collect();
+            let new = clump_bodies(&file, Clump::EveryPosed);
+            for anim in &file.anims {
+                let Some(clip) = file.ccs.object_name(anim.object) else { continue };
+                let pick = |b: &[piney_data::keyed::Shared<Body>]| clip_image(b, clip).map(|k| b[k].nodes.clone());
+                assert_eq!(pick(&old), pick(&new), "{name}: {clip}");
+                clips += 1;
+            }
+            eprintln!("{name}: {} listed, {} posed", old.len(), new.len());
+        }
+        eprintln!("{clips} clips");
     }
 
     /// Fidchell in field 4: its seven skills' cinema names (OUT gcmn

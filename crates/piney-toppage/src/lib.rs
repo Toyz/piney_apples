@@ -127,7 +127,7 @@ impl TopPage {
         let mut state = state;
         let assets = Assets::read(iso, archive)?;
         let ctl = TopPageCtrl::new(assets.bbs.file.clone(), assets.neutral.clone(), &assets.bbs, &mut state);
-        let control = WindowTexture::read_named(&assets.archive, dtmenu::CONTROL_FILE, dtmenu::CONTROL_TEX, None);
+        let control = WindowTexture::read_named(&assets.archive, dtmenu::CONTROL_FILE, dtmenu::CONTROL_TEX);
         let menu = DtMenu::new(assets.disc, WindowTexture::read(&assets.archive), control);
         let requests =
             vec![Request::AllSoundOff, Request::SqLoad(BANK), Request::EnableReset(true), Request::SqPlay(0)];

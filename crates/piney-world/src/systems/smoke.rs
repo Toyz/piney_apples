@@ -45,7 +45,7 @@ impl Smoke2d {
         let rng = &mut *cx.rng;
         let sleep = rng.below(300) as i32 + 150;
         let puffs = std::array::from_fn(|_| Smoke2d::puff(rng));
-        let tex = WindowTexture::read_named(cx.archive, EFF_FILE, TEX, None);
+        let tex = WindowTexture::read_named(cx.archive, EFF_FILE, TEX);
         Ok(Smoke2d { puffs, count: 0, active: 0, sleep, alpha: 0, tex, masks: Vec::new() })
     }
 

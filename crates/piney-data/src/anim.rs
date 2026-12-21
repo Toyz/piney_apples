@@ -625,7 +625,7 @@ fn read_rot(d: &[u8], q: &mut usize, kind: u32, frames: u32) -> Result<RotCtrl> 
 }
 
 /// Follow ExtObj targets to the object they stand for.
-fn resolve(ext: &HashMap<u32, u32>, mut obj: u32) -> u32 {
+pub fn resolve(ext: &HashMap<u32, u32>, mut obj: u32) -> u32 {
     for _ in 0..64 {
         match ext.get(&obj) {
             Some(&t) if t != obj => obj = t,

@@ -296,9 +296,15 @@ pub struct WaterZero {
 }
 
 impl WaterZero {
-    pub(crate) fn new(file: &SceneFile, model: &str, reach: F) -> Result<WaterZero> {
-        let o = file.ccs.find_object(model).ok_or_else(|| Error::NotFound(model.into()))?;
-        Ok(WaterZero { model: FileModel::of(file, o)?, st: None, reach })
+    /// `obj`'s model (its Obj chunk's model word), as the game reaches it
+    /// from `watername`'s object. The name's first object is an ExtObj
+    /// copy, followed to the Obj it stands for.
+    pub(crate) fn new(file: &SceneFile, obj: &str, reach: F) -> Result<WaterZero> {
+        let not_found = || Error::NotFound(obj.into());
+        let o = file.ccs.find_object(obj).ok_or_else(not_found)?;
+        let o = piney_data::anim::resolve(&file.scene.ext, o);
+        let m = file.scene.model_of.get(&o).copied().ok_or_else(not_found)?;
+        Ok(WaterZero { model: FileModel::of(file, m)?, st: None, reach })
     }
 
     /// `model` written as `waterUVModifi` writes it: with no reach.

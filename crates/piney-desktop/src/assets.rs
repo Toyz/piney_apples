@@ -13,6 +13,7 @@ use piney_data::exe::Overlay;
 use piney_data::iso::Iso;
 use piney_data::keyed::{Disc, Keyed, KeyedSync, Source};
 use piney_data::model::VertexBox;
+use piney_data::names;
 use piney_data::scene::Scene;
 use piney_data::shadow::{ShadowKey, ShadowMesh};
 use piney_data::volume::Volume;
@@ -221,9 +222,11 @@ pub struct Assets {
 /// The volume's two bitmap fonts, with `xasc00`'s palette.
 pub fn read_fonts(volume: Volume, archive: &Archive) -> Result<Fonts> {
     let font = Ccs::parse(archive.inflate_named(FONT_FILE)?)?;
-    let (_, cluts) = piney_data::texture::read(&font)?;
-    let clut = font.find_object("CLT_xasc00").filter(|o| cluts.contains_key(o));
-    let clut = clut.ok_or_else(|| Error::NotFound("CLT_xasc00".into()))?;
+    let (textures, cluts) = piney_data::texture::read(&font)?;
+    // TEX_xasc00's palette, as its chunk names it.
+    let tex = font.find_object(names::TEX_XASC00);
+    let clut = textures.iter().find(|t| Some(t.object) == tex).map(|t| t.clut).filter(|o| cluts.contains_key(o));
+    let clut = clut.ok_or_else(|| Error::NotFound(names::TEX_XASC00.into()))?;
     let palette = piney_draw::Colours::keyed(FileKey::of(archive, FONT_FILE), clut, &cluts);
     Ok(Fonts::with_palette(volume, palette))
 }

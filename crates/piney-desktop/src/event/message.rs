@@ -23,7 +23,6 @@ pub const MENU_LAYER: i16 = 242;
 /// The window texture's file and chunks (`ccInitMenuWindow`).
 pub const WINDOW_FILE: &str = "xwindow";
 pub const WINDOW_TEX: &str = names::TEX_XWINDO00;
-pub const WINDOW_CLUT: &str = "CLT_xwindo00";
 /// `type`: the speech window and the information window.
 pub const TYPE_SPEECH: i16 = 5;
 pub const TYPE_INFO: i16 = 6;
@@ -816,18 +815,17 @@ pub struct WindowTexture {
 
 impl WindowTexture {
     pub fn read(archive: &Archive) -> Option<Self> {
-        Self::read_named(archive, WINDOW_FILE, WINDOW_TEX, Some(WINDOW_CLUT))
+        Self::read_named(archive, WINDOW_FILE, WINDOW_TEX)
     }
 
-    /// A texture chunk of a resident file (the palette the named CLUT or
-    /// the texture's own).
-    pub fn read_named(archive: &Archive, file: &str, tex: &str, clut: Option<&str>) -> Option<Self> {
+    /// A texture chunk of a resident file, with the palette its chunk
+    /// names (`Decode_Texture`'s second word, INF SLUS_202.67:0x0014d9a0).
+    pub fn read_named(archive: &Archive, file: &str, tex: &str) -> Option<Self> {
         let ccs = Ccs::parse(archive.inflate_named(file).ok()?).ok()?;
         let texture = ccs.find_object(tex)?;
         let (textures, _) = piney_data::texture::read(&ccs).ok()?;
         let t = textures.iter().find(|t| t.object == texture)?;
-        let clut = clut.and_then(|c| ccs.find_object(c)).unwrap_or(t.clut);
-        Some(WindowTexture { tex: TexRef::Ccs { file: file.to_string(), texture, clut }, tex_h: 1 << t.th })
+        Some(WindowTexture { tex: TexRef::Ccs { file: file.to_string(), texture, clut: t.clut }, tex_h: 1 << t.th })
     }
 }
 

@@ -23,6 +23,18 @@ pub enum BodyPick {
     ByClip,
 }
 
+/// A clump of the boss's file: one the code names, or the one an
+/// animation the code sets up poses (`ccAnm::SetAnm` names no clump;
+/// worklog 684).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Clump {
+    Named(&'static str),
+    PosedBy(&'static str),
+    /// Every clump an animation of the file poses, in the file's order:
+    /// Corbenik's forms and parts, whose clips choose them.
+    EveryPosed,
+}
+
 /// Which image draws a part's clip.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PartBody {
@@ -67,8 +79,8 @@ pub struct BossDef {
     /// clips and which image a part's. Its camera is its constructor's
     /// (`InitBossCamera`, [`super::BossBase::init_boss_camera`]).
     pub file: &'static str,
-    pub clump: &'static str,
-    pub images: &'static [&'static str],
+    pub clump: Clump,
+    pub images: &'static [Clump],
     pub shards: bool,
     pub body: BodyPick,
     pub part: PartBody,
@@ -120,7 +132,7 @@ pub static BASE_BOSS: BossDef = BossDef {
     rows: &[],
     class: BossGameClass::CcBoss,
     file: "",
-    clump: names::CMP_TRALL,
+    clump: Clump::Named(names::CMP_TRALL),
     images: &[],
     shards: false,
     body: BodyPick::Body,
@@ -188,7 +200,11 @@ pub static INNIS: BossDef = BossDef {
     rows: &[innis::ROW, innis::SLAVE_ROW],
     class: BossGameClass::CcBoss02,
     file: "x21",
-    images: &["CMP_ex21mon1", "CMP_ex21mon2", "CMP_ex21mon3"],
+    images: &[
+        Clump::PosedBy(names::ANM_EX21MON1),
+        Clump::PosedBy(names::ANM_EX21MON2),
+        Clump::PosedBy(names::ANM_EX21MON3),
+    ],
     shards: true,
     make: |cx, s| innis::new(cx, s.kite_pos, s.kite_dirc, s.center),
     systems: &[Kind::Wave, Kind::Missiles, Kind::Images, Kind::Innis],
@@ -224,7 +240,7 @@ pub static MAGUS: BossDef = BossDef {
     rows: &[magus::ROW, magus::LEAF_ROW],
     class: BossGameClass::CcBoss03,
     file: "x31",
-    images: &[names::CMP_EX31LEAF],
+    images: &[Clump::Named(names::CMP_EX31LEAF)],
     part: PartBody::First,
     make: |cx, s| magus::new(cx, s.kite_pos, s.kite_dirc, s.center),
     systems: &[Kind::Wave, Kind::Leaves, Kind::Laser, Kind::Needles, Kind::Magus],
@@ -264,8 +280,8 @@ pub static FIDCHELL: BossDef = BossDef {
     rows: &[fidchell::ROW],
     class: BossGameClass::CcBoss04,
     file: fidchell::FILE,
-    clump: names::CMP_TRALL1,
-    images: &["CMP_trallx"],
+    clump: Clump::Named(names::CMP_TRALL1),
+    images: &[Clump::PosedBy(names::ANM_EX4XNUT)],
     body: BodyPick::Epitaph("ANM_ex4x"),
     make: |cx, s| fidchell::new(cx, s.kite_pos, s.kite_dirc, s.center),
     systems: &[Kind::Wave, Kind::Fidchell],
@@ -302,7 +318,7 @@ pub static GORRE: BossDef = BossDef {
     rows: &[gorre::ROW, gorre::BROTHER_ROW[0], gorre::BROTHER_ROW[1]],
     class: BossGameClass::CcBoss05,
     file: gorre::FILE,
-    images: &[names::CMP_TRALL, names::CMP_TRALL2, "CMP_trallx"],
+    images: &[Clump::Named(names::CMP_TRALL), Clump::Named(names::CMP_TRALL2), Clump::PosedBy(names::ANM_EX5XNUT)],
     part: PartBody::ByClip,
     make: |cx, s| gorre::new(cx, s.kite_pos, s.kite_dirc, s.center),
     systems: &[Kind::Brothers, Kind::Gorre, Kind::Kerse],
@@ -328,8 +344,8 @@ pub static MACHA: BossDef = BossDef {
     rows: &[macha::ROW],
     class: BossGameClass::CcBoss06,
     file: macha::FILE,
-    clump: names::CMP_TRALL1,
-    images: &[names::CMP_TRALL2],
+    clump: Clump::Named(names::CMP_TRALL1),
+    images: &[Clump::Named(names::CMP_TRALL2)],
     body: BodyPick::Epitaph("ANM_ex6x"),
     make: |cx, s| macha::new(cx, s.kite_pos, s.kite_dirc, s.center),
     systems: &[Kind::Wave, Kind::Macha],
@@ -360,7 +376,7 @@ pub static TARVOS: BossDef = BossDef {
     rows: &[tarvos::ROW, tarvos::GUARD_ROWS[0], tarvos::GUARD_ROWS[1]],
     class: BossGameClass::CcBoss07,
     file: tarvos::FILE,
-    images: &[names::CMP_TRALL2],
+    images: &[Clump::Named(names::CMP_TRALL2)],
     body: BodyPick::Epitaph("ANM_ex7x"),
     make: |cx, s| tarvos::new(cx, s.kite_pos, s.kite_dirc, s.center),
     systems: &[Kind::Wave, Kind::Tarvos],
@@ -387,8 +403,8 @@ pub static TARVOS: BossDef = BossDef {
     ..BASE_BOSS
 };
 
-/// Corbenik (`ccBoss08`, `x81`): its forms' and parts' clumps, the first
-/// form's the body ([`corbenik::BODIES`]). Code 7 makes the first form,
+/// Corbenik (`ccBoss08`, `x81`): the first form's body, and every clump
+/// its forms' and parts' clips pose ([`Clump::EveryPosed`]). Code 7 makes the first form,
 /// or the third when the save says (`ccThBoss08`); the first makes no
 /// camera. The first form is its own (its seeds lent for the frame and
 /// for its `Affect`); `ccThBoss08`'s frame: the effects' pass, then
@@ -410,8 +426,8 @@ pub static CORBENIK: BossDef = BossDef {
     ],
     class: BossGameClass::CcBoss08,
     file: corbenik::FILE,
-    clump: corbenik::BODIES[0],
-    images: &corbenik::BODIES,
+    clump: Clump::Named(names::CMP_TRALL1),
+    images: &[Clump::EveryPosed],
     body: BodyPick::ByClip,
     part: PartBody::ByClip,
     make: |cx, s| match s.third {
@@ -530,8 +546,8 @@ pub static KYVIA: BossDef = BossDef {
     rows: &kyvia::Fight::First.rows(),
     class: BossGameClass::CcBossKyvia01,
     file: kyvia::Fight::First.file(),
-    clump: "CMP_trallex01",
-    images: &[names::CMP_TRALL2, "CMP_trall3"],
+    clump: Clump::PosedBy(names::ANM_EX01NUT0),
+    images: &[Clump::Named(names::CMP_TRALL2), Clump::PosedBy(names::ANM_EX0GNUT0)],
     radius: Some(kyvia::BODY_RADIUS),
     make: |cx, _| kyvia::new(cx, kyvia::Fight::First),
     systems: &[Kind::SlaveCore, Kind::Gomoras, Kind::Disc, Kind::Kyvia],
@@ -569,7 +585,7 @@ pub static KYVIA_SECOND: BossDef = BossDef {
     rows: &kyvia::Fight::Second.rows(),
     class: BossGameClass::CcBossKyvia02,
     file: kyvia::Fight::Second.file(),
-    clump: "CMP_trallex02",
+    clump: Clump::PosedBy(names::ANM_EX02NUT0),
     make: |cx, _| kyvia::new(cx, kyvia::Fight::Second),
     ..KYVIA
 };
@@ -580,7 +596,7 @@ pub static KYVIA_THIRD: BossDef = BossDef {
     rows: &kyvia::Fight::Third.rows(),
     class: BossGameClass::CcBossKyvia03,
     file: kyvia::Fight::Third.file(),
-    clump: "CMP_trallex03",
+    clump: Clump::PosedBy(names::ANM_EX03NUT0),
     make: |cx, _| kyvia::new(cx, kyvia::Fight::Third),
     ..KYVIA
 };
@@ -594,7 +610,7 @@ pub static KYVIA_FOURTH: BossDef = BossDef {
     rows: &kyvia::Fight::Fourth.rows(),
     class: BossGameClass::CcBossKyvia04,
     file: kyvia::Fight::Fourth.file(),
-    clump: "CMP_trallex04",
+    clump: Clump::PosedBy(names::ANM_EX04NUT0),
     make: |cx, _| kyvia::new(cx, kyvia::Fight::Fourth),
     systems: &[Kind::SlaveCore, Kind::Gomoras, Kind::Disc, Kind::Places, Kind::Kyvia],
     order: &[

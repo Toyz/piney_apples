@@ -1300,10 +1300,11 @@ pub fn frame(r: [f32; 4]) -> LayerView {
     LayerView::frame(r[0], r[1], r[3], r[2], 1.0, AY_SQUARE)
 }
 
-/// `xddesk01::TEX_xddcurs1` and its height.
+/// `xddesk01::TEX_xddcurs1`, with the palette its chunk names, and its
+/// height.
 pub(crate) fn cursor_texture(desk: &SceneFile) -> (TexRef, i32) {
     let tex = desk.ccs.find_object(names::TEX_XDDCURS1).unwrap_or(0);
-    let clut = desk.ccs.find_object("CLT_xddcurs1").unwrap_or(0);
+    let clut = piney_data::texture::clut_of(&desk.ccs, tex).unwrap_or(0);
     (TexRef::Ccs { file: desk.stem.clone(), texture: tex, clut }, 64)
 }
 

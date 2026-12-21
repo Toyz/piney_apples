@@ -19,7 +19,6 @@ pub mod stardust;
 mod tests;
 pub mod third;
 
-use piney_data::names;
 use piney_data::tables::combat::{self, Combat};
 use piney_data::volume::Volume;
 
@@ -34,26 +33,6 @@ pub const CODE: i32 = 7;
 pub const ROW: usize = 7;
 pub const SEED_ROW: usize = 44;
 pub const FILE: &str = "x81";
-/// The clumps of x81 its forms' and parts' clips pose (the first is the
-/// look's body, the first form's): the first form, the second, the
-/// third's pieces, the seeds, the eyes, the killer eyes, the roots, the
-/// dome and the barrier.
-pub const BODIES: [&str; 14] = [
-    names::CMP_TRALL1,
-    names::CMP_TRALL2,
-    "CMP_trall0",
-    "CMP_trall3",
-    "CMP_ex8body30",
-    "CMP_ex8lbod06",
-    "CMP_ex8aseed1",
-    "CMP_trall5",
-    "CMP_trall8",
-    "CMP_trall2b",
-    "CMP_trall2c",
-    "CMP_trall2d",
-    "CMP_trall4",
-    "CMP_trallb",
-];
 /// An eye's flash (`ccBoss08Eye::PreDrawAnm` 0x003bed70):
 /// `SetFogBlend(blend, 0xffffff)`.
 pub const EYE_FLASH: u32 = 0x00ff_ffff;

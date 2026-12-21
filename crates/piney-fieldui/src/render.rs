@@ -48,7 +48,7 @@ pub struct Textures {
 
 impl Textures {
     pub fn read(archive: &Archive, texts: &Texts) -> Textures {
-        let t = |f: &str, n: &str| WindowTexture::read_named(archive, f, n, None);
+        let t = |f: &str, n: &str| WindowTexture::read_named(archive, f, n);
         Textures {
             window: WindowTexture::read(archive),
             icon: t("xwindow", names::TEX_XICON00),

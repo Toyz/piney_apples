@@ -105,7 +105,6 @@ impl TitleMenu {
             archive,
             piney_desktop::event::dtmenu::CONTROL_FILE,
             piney_desktop::event::dtmenu::CONTROL_TEX,
-            None,
         );
         let mut menu = DtMenu::new(volume, window, control);
         menu.title = true;

@@ -208,7 +208,7 @@ impl TownMap {
             .and_then(|b| Signs::try_from(b.rows).ok())
             .ok_or_else(|| piney_data::Error::NotFound(signs.into()))?;
         let tex = |file: &str, name: &str| {
-            WindowTexture::read_named(archive, file, name, None)
+            WindowTexture::read_named(archive, file, name)
                 .ok_or_else(|| piney_data::Error::NotFound(format!("{file}::{name}")))
         };
         let map = tex(stem, tex_name)?;

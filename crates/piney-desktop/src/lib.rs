@@ -246,7 +246,7 @@ impl Desktop {
         let acces = Accessory::new(&assets)?;
         let audio = Audio::new(&assets, &state)?;
         let data = Data::new(&assets)?;
-        let control = WindowTexture::read_named(&assets.archive, dtmenu::CONTROL_FILE, dtmenu::CONTROL_TEX, None);
+        let control = WindowTexture::read_named(&assets.archive, dtmenu::CONTROL_FILE, dtmenu::CONTROL_TEX);
         let menu = DtMenu::new(assets.volume, WindowTexture::read(&assets.archive), control);
         let requests = vec![Request::Bgm(state.dt_bgm()), Request::EnableReset(true)];
         Ok(Desktop {
