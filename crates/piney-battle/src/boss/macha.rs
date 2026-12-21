@@ -13,6 +13,7 @@ mod tests;
 use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, PI, V4, get_dirc, pi_limit, rand_f, wrap_hi, wrap_lo};
 use piney_data::field::ee;
 use piney_data::libm;
+use piney_data::names;
 use piney_data::tables::combat;
 use piney_data::volume::Volume;
 
@@ -47,10 +48,10 @@ pub const EPITAPH_HP: i16 = 6000;
 /// three are copied and never read).
 pub const SKILL: i32 = 161;
 /// The light ball's clips (`anmBallCharge`, `anmBall`), in [`FILE`].
-pub const BALL_CHARGE: &str = "ANM_ex61efc0";
-pub const BALL: &str = "ANM_ex61efc1";
+pub const BALL_CHARGE: &str = names::ANM_EX61EFC0;
+pub const BALL: &str = names::ANM_EX61EFC1;
 /// The eyes the lasers leave from (`GetSubstAdrsF`).
-pub const EYES: [&str; 2] = ["OBJ_dummy_r_eye", "OBJ_dummy_l_eye"];
+pub const EYES: [&str; 2] = [names::OBJ_DUMMY_R_EYE, names::OBJ_DUMMY_L_EYE];
 
 /// Macha's acts (`actNum`, `Think`'s switch at 0x003a4310, table `@1261`;
 /// any other is `ChangeAction(0, 0, 1)`).

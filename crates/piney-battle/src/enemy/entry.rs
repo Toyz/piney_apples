@@ -12,6 +12,7 @@ use crate::geom::{
     self, F, HALF_PI, M4, ONE, TWO_PI, UNIT, V4, add, apply, atan2f, deg2rad, div, from_int, le, lt, mul, pi_limit,
     rad2deg, rot_matrix_x, rot_matrix_y, rot_matrix_z, set_dirc, sinf, sub,
 };
+use piney_data::names;
 use piney_data::save::SaveData;
 use piney_data::tables::types::EntryFunc;
 use piney_data::volume::Volume;
@@ -1279,7 +1280,7 @@ pub fn magic_circle_new(cx: &mut Cx, ent: &EntryParam, who: usize) -> (Char, Mag
     o.act_num = 0;
     o.act_cnt = 0;
     o.gim_id = ent.id;
-    cx.world.anim_set(who, AnmSlot::Main, "ANM_xmagcir1");
+    cx.world.anim_set(who, AnmSlot::Main, names::ANM_XMAGCIR1);
     o.dest_func = 0x0045_5870;
     // deleteCmnd(1): not listed yet, so only cmndFlag.
     o.cmnd_flag = true;
@@ -2029,7 +2030,7 @@ impl EntryCtrl {
                 let c = mc.obj.act_cnt;
                 mc.obj.act_cnt = c.wrapping_add(1);
                 if c >= 31 {
-                    cx.world.anim_set(who, AnmSlot::Main, "ANM_xmagcir2");
+                    cx.world.anim_set(who, AnmSlot::Main, names::ANM_XMAGCIR2);
                     mc.obj.act_num = 2;
                     mc.obj.act_cnt = 0;
                     mc.obj.dest_flag = true;

@@ -168,9 +168,13 @@ impl Pause {
 pub fn font(archive: &piney_data::archive::Archive) -> piney_data::Result<Sprite> {
     use piney_data::Error;
     let ccs = piney_data::ccs::Ccs::parse(archive.inflate_named("xasc00")?)?;
-    let object = ccs.find_object("TEX_xasc00").ok_or_else(|| Error::NotFound("xasc00::TEX_xasc00".into()))?;
+    let object =
+        ccs.find_object(piney_data::names::TEX_XASC00).ok_or_else(|| Error::NotFound("xasc00::TEX_xasc00".into()))?;
     let (textures, _) = piney_data::texture::read(&ccs)?;
-    let t = textures.iter().find(|t| t.object == object).ok_or_else(|| Error::NotFound("TEX_xasc00".into()))?;
+    let t = textures
+        .iter()
+        .find(|t| t.object == object)
+        .ok_or_else(|| Error::NotFound(piney_data::names::TEX_XASC00.into()))?;
     let tex = piney_draw::TexRef::Ccs { file: "xasc00".into(), texture: object, clut: t.clut };
     Ok(Sprite::mask(piney_desktop::draw::layers::FONT_LAYER, tex, 1 << t.th, 512))
 }

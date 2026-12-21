@@ -25,6 +25,7 @@ pub mod systems;
 pub mod tarvos;
 
 use piney_data::field::ee;
+use piney_data::names;
 
 use crate::rules::affect::{self, AffectCtx};
 use std::cell::{Ref, RefCell, RefMut};
@@ -61,8 +62,8 @@ pub const SKILL_CROSS: usize = 0;
 pub const SKILL_WAVE: usize = 1;
 pub const SKILL_MAGIC: usize = 2;
 /// The magic's animation and the wave's (in `xeffect`).
-pub const ANM_MAGIC: &str = "ANM_ex11mag0";
-pub const ANM_WAVE: &str = "ANM_xx11wave";
+pub const ANM_MAGIC: &str = names::ANM_EX11MAG0;
+pub const ANM_WAVE: &str = names::ANM_XX11WAVE;
 
 /// The acts (`actNum`) Skeith's `Think` and `Action` switch on.
 pub mod act {

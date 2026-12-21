@@ -9,6 +9,7 @@
 use crate::boss::cam::BossCam;
 use crate::geom::{self, ONE, PI, V4, pi_limit, rand_f};
 use piney_data::field::ee;
+use piney_data::names;
 use piney_data::tables::combat;
 
 use super::gomora::{self, Gomora};
@@ -161,7 +162,7 @@ pub(crate) fn new(cx: &mut Cx, me: usize, master: usize, lv: i16) -> Part<Core> 
     set_core_base_param(cx, &mut x, me, lv, attr);
     b.anm_tbl = combat::of(cx.volume()).kyvia_core_anims;
     x.dmg_count = i32::from(cx.scene.chars[me].max_hp);
-    b.anm.set("ANM_ex0cnut0", cx.clips);
+    b.anm.set(names::ANM_EX0CNUT0, cx.clips);
     b.change_action(cx, act::NEUTRAL, 0, true);
     for k in 0..GOMORAS {
         let g = new_char(cx, 16);
@@ -172,7 +173,7 @@ pub(crate) fn new(cx: &mut Cx, me: usize, master: usize, lv: i16) -> Part<Core> 
         gp.put(cx);
         x.gomoras.push(g);
     }
-    x.anm_w.set("ANM_xx11wave", cx.clips);
+    x.anm_w.set(names::ANM_XX11WAVE, cx.clips);
     Part::of(&crate::boss::defs::CORE, b, x, me)
 }
 
@@ -811,7 +812,7 @@ fn action(c: &mut Part<Core>, gs: &mut [Part<Gomora>], cx: &mut Cx) {
         act::WAVE => {
             match c.b.base.act_proccess {
                 0 => {
-                    c.x.anm_w.set("ANM_xx11wave", cx.clips);
+                    c.x.anm_w.set(names::ANM_XX11WAVE, cx.clips);
                     c.b.base.act_proccess += 1;
                 }
                 1 => {

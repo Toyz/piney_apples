@@ -6,6 +6,7 @@
 //! and `ccRand` (`piney_battle::boss::macha::eff`).
 
 use piney_battle::boss::macha::Pic;
+use piney_data::names;
 use piney_data::vu0;
 
 use crate::draw::DrawRec;
@@ -29,7 +30,7 @@ pub fn calls(ctrl: &mut EffectCtrl, cx: &mut Cx, p: &Pic) {
             let m = vu0::rot_matrix_x(&m, pitch);
             let m = vu0::rot_matrix_z(&m, heading);
             let m = vu0::trans_matrix(&m, pos);
-            if let Some(obj) = cx.assets.find("xeffect", "CMP_ex31les0") {
+            if let Some(obj) = cx.assets.find("xeffect", names::CMP_EX31LES0) {
                 cx.draws.push(DrawRec::Clump {
                     obj,
                     matrix: m,
@@ -51,7 +52,7 @@ pub fn calls(ctrl: &mut EffectCtrl, cx: &mut Cx, p: &Pic) {
         // The blast at its scale and transparency, unturned.
         Pic::Blast { pos, scale, transparency } => {
             let m = vu0::pos_rot_zyx_scale(pos, VF0, [scale, scale, scale, ONE]);
-            if let Some(obj) = cx.assets.find("xeffect", "CMP_ex31exp1") {
+            if let Some(obj) = cx.assets.find("xeffect", names::CMP_EX31EXP1) {
                 cx.draws.push(DrawRec::Clump {
                     obj,
                     matrix: m,

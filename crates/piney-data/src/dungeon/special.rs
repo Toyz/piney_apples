@@ -35,16 +35,16 @@ pub fn event_room(ty: i32, area: i32) -> Option<EventRoom> {
     const ZERO: u32 = 0;
     let r = |ccs, anm, light, rotate| Some(EventRoom { ccs, anm, light, rotate });
     match ty {
-        25 if area == 23 => r("se1_3", "ANM_se1_3_1a", Some("LGT_se1_3lig1"), ZERO),
-        25 if area == 25 => r("se1_4", "ANM_se1_4_1a", Some("LGT_se1_3lig1"), ZERO),
-        26 => r("se1_7_2", "ANM_se1_7sh2a", None, PI),
-        28 => r("se1_4", "ANM_se1_4_1a", Some("LGT_se1_3lig1"), ZERO),
-        29 => r("se2_2", "ANM_se2_2_1a", Some("LGT_se2_2lig1"), ZERO),
-        30 => r("se3_1", "ANM_se3_1_1a", Some("LGT_se3_1lig1"), ZERO),
-        31 => r("se3_3", "ANM_se3_3_1a", Some("LGT_se3_3lig1"), ZERO),
-        32 => r("se4_2", "ANM_se4_2_1a", Some("LGT_se4_2lig1"), ZERO),
-        33 => r("se4_6", "ANM_se4_6_1a", Some("LGT_se4_6lig1"), ZERO),
-        35 => r("se3_5_2", "ANM_se3_5_2a", None, ZERO),
+        25 if area == 23 => r("se1_3", crate::names::ANM_SE1_3_1A, Some(crate::names::LGT_SE1_3LIG1), ZERO),
+        25 if area == 25 => r("se1_4", crate::names::ANM_SE1_4_1A, Some(crate::names::LGT_SE1_3LIG1), ZERO),
+        26 => r("se1_7_2", crate::names::ANM_SE1_7SH2A, None, PI),
+        28 => r("se1_4", crate::names::ANM_SE1_4_1A, Some(crate::names::LGT_SE1_3LIG1), ZERO),
+        29 => r("se2_2", crate::names::ANM_SE2_2_1A, Some(crate::names::LGT_SE2_2LIG1), ZERO),
+        30 => r("se3_1", crate::names::ANM_SE3_1_1A, Some(crate::names::LGT_SE3_1LIG1), ZERO),
+        31 => r("se3_3", crate::names::ANM_SE3_3_1A, Some(crate::names::LGT_SE3_3LIG1), ZERO),
+        32 => r("se4_2", crate::names::ANM_SE4_2_1A, Some(crate::names::LGT_SE4_2LIG1), ZERO),
+        33 => r("se4_6", crate::names::ANM_SE4_6_1A, Some(crate::names::LGT_SE4_6LIG1), ZERO),
+        35 => r("se3_5_2", crate::names::ANM_SE3_5_2A, None, ZERO),
         _ => None,
     }
 }
@@ -76,14 +76,14 @@ pub fn event_branch(area: i32) -> Option<(&'static [i32], i32, Arrival)> {
     use Arrival::*;
     Some(match area {
         108 | 73 | 47 | 66 | 46 | 27 => (&[], area, Leave),
-        91 => (&[35], 108, Marker("ANM_se3_5_2a", "DMY_marker01")),
-        16 => (&[26], 108, Door("ANM_se1_7sh2a")),
-        101 => (&[32], 101, UserPoint("ANM_se4_2_1a")),
-        77 => (&[31], 77, UserPoint("ANM_se3_3_1a")),
-        71 => (&[30], 71, UserPoint("ANM_se3_1_1a")),
-        48 => (&[29], 48, UserPoint("ANM_se2_2_1a")),
-        25 => (&[28, 25], 25, UserPoint("ANM_se1_4_1a")),
-        23 => (&[25], 23, UserPoint("ANM_se1_3_1a")),
+        91 => (&[35], 108, Marker(crate::names::ANM_SE3_5_2A, crate::names::DMY_MARKER01)),
+        16 => (&[26], 108, Door(crate::names::ANM_SE1_7SH2A)),
+        101 => (&[32], 101, UserPoint(crate::names::ANM_SE4_2_1A)),
+        77 => (&[31], 77, UserPoint(crate::names::ANM_SE3_3_1A)),
+        71 => (&[30], 71, UserPoint(crate::names::ANM_SE3_1_1A)),
+        48 => (&[29], 48, UserPoint(crate::names::ANM_SE2_2_1A)),
+        25 => (&[28, 25], 25, UserPoint(crate::names::ANM_SE1_4_1A)),
+        23 => (&[25], 23, UserPoint(crate::names::ANM_SE1_3_1A)),
         _ => return None,
     })
 }

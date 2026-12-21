@@ -9,6 +9,7 @@
 
 use piney_data::Result;
 use piney_data::classes::TownGameClass;
+use piney_data::names;
 use piney_data::statics::DrawPass;
 use piney_desktop::ExeScroll;
 
@@ -23,22 +24,22 @@ use crate::systems::{BuildCx, DRAW_BG, Hook, Kind, MapSystem, Others, Piece, Ste
 use crate::town::{BASE_TOWN, FogParams, TownDef};
 
 /// `wateranmname[0]`, `watername[0]`, and the model water 0 draws.
-pub const WATER_ANIM: &str = "ANM_sr1wat1_a";
+pub const WATER_ANIM: &str = names::ANM_SR1WAT1_A;
 pub const WATER_MODEL: &str = "MDL_wat00";
 /// `waterUVModifi2`'s reach in Mac Anu: 9000 (0x00423f04).
 const WATER_REACH: F = 0x460c_a000;
 /// The sky clump, drawn at the origin.
-pub const SKY: &str = "CMP_sr1bac1";
+pub const SKY: &str = names::CMP_SR1BAC1;
 /// The light animation.
-pub const LIGHT_ANIM: &str = "ANM_sr1town1a";
+pub const LIGHT_ANIM: &str = names::ANM_SR1TOWN1A;
 /// `town00Light` (gcmn 0x005d4a60): the distant light, then the omnis.
 pub const LIGHTS: [(i32, &str); 6] = [
-    (0, "LGT_sr1lig1"),
-    (1, "LGT_sr1omn01"),
-    (1, "LGT_sr1omn02"),
-    (1, "LGT_sr1omn03"),
-    (1, "LGT_sr1omn04"),
-    (1, "LGT_sr1omn05"),
+    (0, names::LGT_SR1LIG1),
+    (1, names::LGT_SR1OMN01),
+    (1, names::LGT_SR1OMN02),
+    (1, names::LGT_SR1OMN03),
+    (1, names::LGT_SR1OMN04),
+    (1, names::LGT_SR1OMN05),
 ];
 
 /// `cc3d->SetFog(1000, 7500, 0, 85, 0x00144870)` (0x00421630): no fog at
@@ -74,7 +75,7 @@ const BG_STEP: [F; 2] = [0x3c23_d70a, 0x3b03_126f];
 /// In crisis (`town01d`) `DrawBG` draws three more clumps over the sky, on
 /// `WORLD_MAN`'s layers at +0x49c, +0x4a0 and +0x4a4 (priorities -80, -70,
 /// -60): `MAT_sr1dat1_2` scrolls by the second scroll in U, `_3` in U and V.
-const CRISIS_MATS: [MatScroll; 2] = [MatScroll::u("MAT_sr1dat1_2", 1), MatScroll::uv("MAT_sr1dat1_3", 1)];
+const CRISIS_MATS: [MatScroll; 2] = [MatScroll::u(names::MAT_SR1DAT1_2, 1), MatScroll::uv(names::MAT_SR1DAT1_3, 1)];
 
 static MODELS: ModelsDef = ModelsDef::on("RT_MODELTABLE00", OBJ_LAYER);
 static OBJECTS: ObjectsDef = ObjectsDef::on("RT_OBJTABLE00", OBJ_LAYER);
@@ -82,9 +83,9 @@ static SCROLLS: ScrollsDef = ScrollsDef::statics(&BG_STEP, ExeScroll::Town01Bg, 
 static SKY_CLUMPS: SkyDef = SkyDef {
     clumps: &[
         SkyClump::on(SKY, OBJ_LAYER),
-        SkyClump::crisis("CMP_sr1dat1_1", -80),
-        SkyClump::crisis("CMP_sr1dat1_2", -70),
-        SkyClump::crisis("CMP_sr1dat1_3", -60),
+        SkyClump::crisis(names::CMP_SR1DAT1_1, -80),
+        SkyClump::crisis(names::CMP_SR1DAT1_2, -70),
+        SkyClump::crisis(names::CMP_SR1DAT1_3, -60),
     ],
 };
 /// `wat1`'s water at the origin: 2, 1 and 0 drawn on objLayer, no copy.
@@ -105,7 +106,7 @@ static WATER_DEF: WaterDef = WaterDef {
 /// the arrow on it at (68, 84), no racers, no dimming.
 static MINIMAP: MinimapDef = MinimapDef {
     signs: SignTable::Rt01,
-    tex: "TEX_sr1map1",
+    tex: names::TEX_SR1MAP1,
     step: (0x3fc6_6666, 0x3fcc_cccd),
     race: false,
     later_only: false,

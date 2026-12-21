@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use piney_battle::boss::kyvia::SlaveCore;
 use piney_battle::boss::kyvia::core::Core;
 use piney_battle::boss::kyvia::gomora::Gomora;
+use piney_data::names;
 use piney_input::{Buttons, Raw};
 use piney_world::camera::CamId;
 use piney_world::combat::Combat;
@@ -190,7 +191,7 @@ fn kyvia_shows_its_meteors_beams_and_auras() {
     let (drawn, anchored, on_core) = tally(&seen);
     let acts: std::collections::BTreeSet<i16> = seen.iter().map(|n| n.act).collect();
     println!("acts {acts:?}, drawn {drawn:?}, anchored {anchored} frames, on the core {on_core} frames");
-    assert!(drawn.get("ANM_x300").is_some_and(|&n| n > 10), "the meteors not drawn: {drawn:?}");
+    assert!(drawn.get(names::ANM_X300).is_some_and(|&n| n > 10), "the meteors not drawn: {drawn:?}");
     assert!(anchored > 100, "no generator followed the fight's places ({anchored} frames)");
     assert!(on_core > 100, "no aura followed the core ({on_core} frames)");
     assert!(seen.iter().all(|n| n.cam_id == CamId::Battle), "camID left the boss camera");
@@ -206,7 +207,7 @@ fn kyvia_s_second_fight_shows_its_thunderbolts() {
     let acts: std::collections::BTreeSet<i16> = seen.iter().map(|n| n.act).collect();
     println!("acts {acts:?}, drawn {drawn:?}, anchored {anchored} frames, on the core {on_core} frames");
     assert!(acts.contains(&6), "no thunder: {acts:?}");
-    assert!(drawn.get("CMP_x012").is_some_and(|&n| n > 30), "the bolts not drawn: {drawn:?}");
+    assert!(drawn.get(names::CMP_X012).is_some_and(|&n| n > 30), "the bolts not drawn: {drawn:?}");
     assert!(on_core > 100, "no aura followed the core ({on_core} frames)");
     assert!(seen.iter().all(|n| n.cam_id == CamId::Battle), "camID left the boss camera");
 }
@@ -449,7 +450,7 @@ fn kyvia_shots() {
         let Some(mut s) = s else { continue };
         let mut shots = Shots::new(&dir);
         fight(&mut s, 4000, |s, frame, i, now| {
-            let shown = now.draws.iter().any(|d| d == "ANM_x300" || d == "CMP_x012") || now.anchored > 0;
+            let shown = now.draws.iter().any(|d| d == names::ANM_X300 || d == names::CMP_X012) || now.anchored > 0;
             let path = (shown && i.is_multiple_of(6)).then(|| format!("{dir}/kyvia-{name}-{i:05}-act{}.png", now.act));
             shots.frame(s, frame, path);
         });

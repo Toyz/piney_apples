@@ -176,15 +176,7 @@ impl SceneFile {
     }
 
     fn empty_file() -> SceneFile {
-        let ccs = Ccs {
-            data: Vec::new(),
-            name: String::new(),
-            version: 0,
-            frames: 0,
-            header_words: Vec::new(),
-            files: Vec::new(),
-            objects: Vec::new(),
-        };
+        let ccs = Ccs::empty();
         let (anims, anim_by_name) = (Vec::new(), HashMap::new());
         let (obj_model, models, shadows) = (HashMap::new(), HashMap::new(), HashMap::new());
         let origin = Origin::Data;

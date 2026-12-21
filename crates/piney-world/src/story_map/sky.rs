@@ -7,6 +7,7 @@
 //! `CLOUD`s made at the first `Draw`, and for 04 and 05 a `LENSFLARE`.
 
 use piney_data::classes::StoryMapGameClass;
+use piney_data::names;
 use piney_data::statics::DrawPass;
 use piney_desktop::MoveTexTable;
 
@@ -31,15 +32,17 @@ const SEA_FOG: FogParams = FogParams { near: 15000.0, far: 35000.0, near_rate: 0
 
 /// `eventarea04Light`; `eventarea05Light`'s first row, the one row its
 /// loop reads (`s0 == 0` once); `eventarea06Light`.
-const SE2_6_LIGHTS: LightsDef = LightsDef { anim: "ANM_se2_6a", table: &["LGT_se2_6lig1"], skip_missing: false };
-const SE3_5_LIGHTS: LightsDef = LightsDef { anim: "ANM_se3_5_1a", table: &["LGT_se3_5lig1"], skip_missing: false };
+const SE2_6_LIGHTS: LightsDef =
+    LightsDef { anim: names::ANM_SE2_6A, table: &[names::LGT_SE2_6LIG1], skip_missing: false };
+const SE3_5_LIGHTS: LightsDef =
+    LightsDef { anim: names::ANM_SE3_5_1A, table: &[names::LGT_SE3_5LIG1], skip_missing: false };
 
 /// `CLOUD`s (+0x1f0, 06's +0x204), made by the first `Draw` about the
 /// player: type 0, the whale's type 3.
 static CLOUDS: CloudsDef = CloudsDef { count: 25, kind: 0, made: Made::FirstDraw };
 static WHALE_CLOUDS: CloudsDef = CloudsDef { count: 25, kind: 3, made: Made::FirstDraw };
 /// `LENSFLARE::Draw(ccs, "DMY_dummy5", 0)` (04 and 05).
-static FLARE: FlareDef = FlareDef::at("DMY_dummy5", FlareDraw::LensFlare);
+static FLARE: FlareDef = FlareDef::at(names::DMY_DUMMY5, FlareDraw::LensFlare);
 
 /// `bg[k]` on `bgLayer[k]` (`EA_BGNAME`), its fog switched on or not.
 const fn bg(name: &'static str, k: i16, fog: bool) -> SkyClump {
@@ -69,27 +72,27 @@ static MIRROR_OBJECTS: ObjectsDef = ObjectsDef::on("EA_OBJTABLE04", layer::OBJ);
 /// bg[2..4] have their fog switched back on.
 static MIRROR_SKY: SkyDef = SkyDef {
     clumps: &[
-        bg("CMP_se2_6bg2", 0, false),
-        bg("CMP_se2_6bg1", 1, false),
-        bg("CMP_se2_6cl3", 2, true),
-        bg("CMP_se2_6cl2", 3, true),
-        bg("CMP_se2_6cl1", 4, true),
-        bg("CMP_se2_6su1", 5, false),
+        bg(names::CMP_SE2_6BG2, 0, false),
+        bg(names::CMP_SE2_6BG1, 1, false),
+        bg(names::CMP_SE2_6CL3, 2, true),
+        bg(names::CMP_SE2_6CL2, 3, true),
+        bg(names::CMP_SE2_6CL1, 4, true),
+        bg(names::CMP_SE2_6SU1, 5, false),
     ],
 };
 static MIRROR_SCROLLS: ScrollsDef =
-    scrolls(&[0, 0x3ba3_d70a], MoveTexTable::Ea04, &[MatScroll::move_tex("MAT_se1_7clo1", 0)]);
+    scrolls(&[0, 0x3ba3_d70a], MoveTexTable::Ea04, &[MatScroll::move_tex(names::MAT_SE1_7CLO1, 0)]);
 
 /// The constructor's `SetStartPos`, writing the whole of the dummy's
 /// +0x10: from a dungeon `DMY_dummy2` at (-8000, 5800, 920) facing 0,
 /// else `DMY_dummy1` at (4600, -4700, 910) facing pi.
 static MIRROR_DOOR: Start = Start::Marker {
-    name: "DMY_dummy2",
+    name: names::DMY_DUMMY2,
     lanes: [Some(0xc5fa_0000), Some(0x45b5_4000), Some(0x4466_0000), Some(0)],
     or_keep: false,
 };
 static MIRROR_GATE: Start = Start::Marker {
-    name: "DMY_dummy1",
+    name: names::DMY_DUMMY1,
     lanes: [Some(0x458f_c000), Some(0xc592_e000), Some(0x4463_8000), Some(0x4049_0fdb)],
     or_keep: false,
 };
@@ -128,15 +131,15 @@ static ARENA_OBJECTS: ObjectsDef = ObjectsDef::on("EA_OBJTABLE05", layer::OBJ);
 /// drawn).
 static ARENA_SKY: SkyDef = SkyDef {
     clumps: &[
-        bg("CMP_se2_6bg1", 0, false),
-        bg("CMP_se2_6bg2", 1, false),
-        bg("CMP_se2_6bg05", 2, false),
-        bg("CMP_se2_6cl1", 3, false),
-        bg("CMP_se2_6cl2", 4, false),
+        bg(names::CMP_SE2_6BG1, 0, false),
+        bg(names::CMP_SE2_6BG2, 1, false),
+        bg(names::CMP_SE2_6BG05, 2, false),
+        bg(names::CMP_SE2_6CL1, 3, false),
+        bg(names::CMP_SE2_6CL2, 4, false),
     ],
 };
 static ARENA_SCROLLS: ScrollsDef =
-    scrolls(&[0, 0x3c23_d70a], MoveTexTable::Ea05, &[MatScroll::move_tex("MAT_se1_7clo1", 0)]);
+    scrolls(&[0, 0x3c23_d70a], MoveTexTable::Ea05, &[MatScroll::move_tex(names::MAT_SE1_7CLO1, 0)]);
 
 /// `EVENTAREA05`, field 67: the arena the mirror's dungeon's last door
 /// leads to. `DMY_dummy3`'s x and turn, at y 9000 and z 800.
@@ -149,7 +152,7 @@ pub static MIRROR_ARENA: StoryMapDef = StoryMapDef {
         lights: Some(SE2_6_LIGHTS),
         fog: Some(SAND_FOG),
         start: Start::Marker {
-            name: "DMY_dummy3",
+            name: names::DMY_DUMMY3,
             lanes: [None, Some(0x460c_a000), Some(0x4448_0000), None],
             or_keep: false,
         },
@@ -171,17 +174,17 @@ static WHALE_MODELS: ModelsDef = ModelsDef::on("EA_MODELTABLE06", layer::FLOOR);
 static WHALE_OBJECTS: ObjectsDef = ObjectsDef::on("EA_OBJTABLE06", layer::OBJ);
 static WHALE_SKY: SkyDef = SkyDef {
     clumps: &[
-        bg("CMP_se3_5bac1", 0, false),
-        bg("CMP_se3_5clo1_1", 1, false),
-        bg("CMP_se3_5clo1_2", 2, false),
-        bg("CMP_se3_5clo2", 3, false),
-        bg("CMP_se3_5su1", 4, false),
+        bg(names::CMP_SE3_5BAC1, 0, false),
+        bg(names::CMP_SE3_5CLO1_1, 1, false),
+        bg(names::CMP_SE3_5CLO1_2, 2, false),
+        bg(names::CMP_SE3_5CLO2, 3, false),
+        bg(names::CMP_SE3_5SU1, 4, false),
     ],
 };
 static WHALE_SCROLLS: ScrollsDef =
-    scrolls(&[0xbcf5_c28f, 0x3b23_d70a], MoveTexTable::Ea06, &[MatScroll::move_tex("MAT_se3_5clo2", 0)]);
-static WHALE_DOOR: Start = Start::marker("DMY_marker02");
-static WHALE_GATE: Start = Start::marker("DMY_marker01");
+    scrolls(&[0xbcf5_c28f, 0x3b23_d70a], MoveTexTable::Ea06, &[MatScroll::move_tex(names::MAT_SE3_5CLO2, 0)]);
+static WHALE_DOOR: Start = Start::marker(names::DMY_MARKER02);
+static WHALE_GATE: Start = Start::marker(names::DMY_MARKER01);
 
 /// `EVENTAREA06`, field 91. `Enter` takes block 0 or -1 to its dungeon;
 /// its other branch calls `EVENTAREA07::ChangeBlock(0)` on this map, but

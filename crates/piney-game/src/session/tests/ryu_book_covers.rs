@@ -5,6 +5,7 @@
 //! streams before the covers. From the second book on `ccThBook` also
 //! puts the book's palette on the backdrop (`str8800e`'s `MAT_clut`).
 
+use piney_data::names;
 use piney_data::volume::Volume;
 use piney_input::Buttons;
 use piney_stream::file::StreamFile;
@@ -87,7 +88,7 @@ fn a_ryu_books_cover_takes_the_books_palette() {
         let Some(mut s) = town(v) else { continue };
         let backdrop = StreamFile::read(&s.archive, "str8800e").unwrap();
         let id = |name: &str| backdrop.sf.ccs.find_object(name).unwrap();
-        let book3 = vec![(id("MAT_clut"), id("CLT_x800bac1c2"))];
+        let book3 = vec![(id(names::MAT_CLUT), id(names::CLT_X800BAC1C2))];
         assert_eq!(read_and_close(&mut s, v, 0).1, [Vec::new()], "{v:?} Book I first");
         assert_eq!(read_and_close(&mut s, v, 2).1, std::slice::from_ref(&book3), "{v:?} Book III");
         assert_eq!(read_and_close(&mut s, v, 0).1, [book3], "{v:?} Book I after Book III");

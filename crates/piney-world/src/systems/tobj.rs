@@ -9,6 +9,8 @@ use piney_data::keyed::Keyed;
 use std::borrow::Cow;
 
 use piney_data::Result;
+use piney_data::ccs::ObjId;
+use piney_data::names;
 use piney_desktop::ClothStatics;
 use piney_desktop::assets::SceneFile;
 
@@ -20,16 +22,16 @@ use crate::field::ambient::{Env, uint_float};
 /// `tobjCCS[server]` and `tobjAnm[server]` (gcmn 0x006576a0, 0x006576c0),
 /// and Ω's runners' animation and dummies.
 const TOBJ: [(&str, &str); 5] = [
-    ("t1", "ANM_sft1s1a"),
-    ("t2", "ANM_sft2bas1a"),
-    ("se3_5wh1", "ANM_se3_5wh1a"),
-    ("t4", "ANM_sft4s1a"),
-    ("t5", "ANM_sft5sle0"),
+    ("t1", names::ANM_SFT1S1A),
+    ("t2", names::ANM_SFT2BAS1A),
+    ("se3_5wh1", names::ANM_SE3_5WH1A),
+    ("t4", names::ANM_SFT4S1A),
+    ("t5", names::ANM_SFT5SLE0),
 ];
-const RUNNER: &str = "ANM_sft5run0";
-const RUNNER_DUMMIES: [&str; 2] = ["OBJ_dummy_rei0", "OBJ_dummy_rei1"];
+const RUNNER: &str = names::ANM_SFT5RUN0;
+const RUNNER_DUMMIES: [&str; 2] = [names::OBJ_DUMMY_REI0, names::OBJ_DUMMY_REI1];
 /// The balloon's cloth materials, whose V the scrolls set.
-const CLOTHS: [&str; 2] = ["MAT_sft2clo1", "MAT_sft2clo2"];
+const CLOTHS: [&str; 2] = [names::MAT_SFT2CLO1, names::MAT_SFT2CLO2];
 
 /// 57.29578: radians from degrees.
 const DEG: F = 0x4265_2ee0;
@@ -184,9 +186,19 @@ pub struct TobjDraw {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Tobj {
     pub tobj: Option<Traveller>,
-    made: Option<(Keyed<SceneFile>, Vec<Play>)>,
+    made: Option<Made>,
     pub shown: [i32; 2],
     pub drawn: Vec<TobjDraw>,
+}
+
+/// The traveller's file, its animations, and the objects its steps and
+/// draws name: Ω's runners' dummies and the balloon's cloths.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+struct Made {
+    file: Keyed<SceneFile>,
+    plays: Vec<Play>,
+    runners: [Option<ObjId>; 2],
+    cloths: [Option<ObjId>; 2],
 }
 
 impl Tobj {
@@ -210,7 +222,8 @@ impl Tobj {
                     plays.extend(Play::new(&f, RUNNER));
                 }
             }
-            Some((f, plays))
+            let (runners, cloths) = (RUNNER_DUMMIES.map(|n| f.ccs.obj(n)), CLOTHS.map(|n| f.ccs.obj(n)));
+            Some(Made { file: f, plays, runners, cloths })
         });
         Ok(Tobj { tobj, made, shown: [0; 2], drawn: Vec::new() })
     }
@@ -218,12 +231,12 @@ impl Tobj {
     /// Where its animation puts Ω's runners under the matrix `m`.
     pub fn runner_places(&self, m: &[V4; 4]) -> [V4; 2] {
         let mut out = [[0, 0, 0, ONE]; 2];
-        let Some((file, plays)) = &self.made else { return out };
-        let Some(play) = plays.first() else { return out };
-        let worlds = play.worlds(file, piney_data::vu0::to_mat4(m), &[]);
-        for (k, name) in RUNNER_DUMMIES.into_iter().enumerate() {
-            let Some(o) = file.ccs.find_object(name) else { continue };
-            if let Some(w) = worlds.get(&o) {
+        let Some(made) = &self.made else { return out };
+        let Some(play) = made.plays.first() else { return out };
+        let worlds = play.worlds(&made.file, piney_data::vu0::to_mat4(m), &[]);
+        for (k, o) in made.runners.into_iter().enumerate() {
+            let Some(o) = o else { continue };
+            if let Some(w) = worlds.get(&o.index()) {
                 let t = w.w_axis;
                 out[k] = [t.x.to_bits(), t.y.to_bits(), t.z.to_bits(), ONE];
             }
@@ -296,7 +309,7 @@ impl MapSystem for Tobj {
         self.draw_tobj(&mut out);
         cx.events.extend(out);
         let awake = self.tobj.as_ref().is_some_and(|t| t.sleep == 0);
-        if let Some((file, plays)) = &mut self.made
+        if let Some(Made { file, plays, .. }) = &mut self.made
             && awake
         {
             plays.iter_mut().for_each(|p| {
@@ -311,12 +324,12 @@ impl MapSystem for Tobj {
     fn draw<'a>(&'a self, piece: Piece, _: &DrawCx<'a>) -> Option<Request<'a>> {
         let Piece::Anim(k) = piece else { return None };
         let d = self.drawn.get(k)?;
-        let (file, plays) = self.made.as_ref()?;
-        let play = plays.get(d.play)?;
+        let made = self.made.as_ref()?;
+        let (file, play) = (&made.file, made.plays.get(d.play)?);
         let mut rows = play.uv_rows(file);
         if self.tobj.as_ref().is_some_and(|t| t.server == 1) {
-            for (name, set) in CLOTHS.into_iter().zip(self.shown) {
-                let Some(mat) = file.ccs.find_object(name) else { continue };
+            for (o, set) in made.cloths.into_iter().zip(self.shown) {
+                let Some(mat) = o.map(ObjId::index) else { continue };
                 let Some(m) = file.scene.materials.get(&mat) else { continue };
                 let v = ((set as u16).wrapping_sub(m.crop_v) >> 4) as u8;
                 rows.entry(mat).or_insert([0, 0])[1] = v;

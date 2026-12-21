@@ -11,6 +11,7 @@ use piney_data::keyed::Keyed;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
+use piney_data::names;
 use piney_data::tables::world;
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
@@ -127,8 +128,8 @@ impl Tables {
     /// From Mutation on rows 180 on read the sign PCs' table, and type 35
     /// holds its weapon in the left hand (MUT gcmn 0x005227e0, 0x0052285c).
     pub fn weapons(&self, ccs_type: i32, id: i32) -> Vec<(&'static str, String, String)> {
-        const L: &str = "OBJ_t0 l hand";
-        const R: &str = "OBJ_t0 r hand";
+        const L: &str = names::OBJ_T0_L_HAND;
+        const R: &str = names::OBJ_T0_R_HAND;
         let later = self.later;
         let at = |t: &[String], k: i32| usize::try_from(k).ok().and_then(|k| t.get(k)).cloned().unwrap_or_default();
         let rt = at(&self.weapon_names, id - 30);
@@ -484,7 +485,7 @@ pub fn load_model(archive: &Arc<Archive>, files: &mut Files, tables: &Tables, ro
     // given the row's texture (`ccClump::ChangeTex`).
     if let Some(name) = &tex_swap {
         let ccs = &body.file.ccs;
-        if let (Some(mat), Some(tex)) = (ccs.find_object("MAT_tex"), ccs.find_object(name)) {
+        if let (Some(mat), Some(tex)) = (ccs.find_object(names::MAT_TEX), ccs.find_object(name)) {
             body.tex_swaps.push((mat, tex));
         }
     }
@@ -727,12 +728,7 @@ impl RtownPc {
     /// `rtpcCheckNote` on a step note: its sound and dust.
     fn step_note(&mut self, param: u32) {
         let c = &self.core.ch;
-        let worlds = c.body.worlds(&c.play, c.root());
-        let foot = |name: &str| {
-            let t = worlds.get(&c.body.file.ccs.find_object(name)?)?.w_axis;
-            Some([t.x.to_bits(), t.y.to_bits(), t.z.to_bits(), ONE])
-        };
-        let feet = foot("OBJ_t0 l foot").zip(foot("OBJ_t0 r foot")).map(|(l, r)| [l, r]);
+        let feet = c.body.feet_in(&c.body.worlds(&c.play, c.root()));
         self.events.push(PcEvent::Step {
             param,
             ccs_type: self.ccs_type,
@@ -1644,7 +1640,7 @@ mod tests {
         assert_eq!(t.search_marks.len(), 12);
         assert_eq!(t.search_marks[165 - 159].as_ref().map(|m| m[0]), Some([9, 8, 9, 8]));
         assert_eq!(t.search_marks[162 - 159].as_ref().map(|m| m[5]), Some([4, -1, -1, -1]));
-        assert_eq!(t.search_dummies[4], "DMY_marker29");
+        assert_eq!(t.search_dummies[4], names::DMY_MARKER29);
         assert!(Tables::of(Volume::Inf).search_marks.is_empty());
     }
 
@@ -1707,8 +1703,8 @@ mod tests {
         assert_eq!(m.hits.chars.len(), 15);
         // Weapons on their hands: row 57 (Koji, ctwm3, a staff) in the right.
         let koji = &pcs[3];
-        assert_eq!(koji.weapons, [("OBJ_t0 r hand".to_string(), "MDL_cw1hst04".to_string())]);
-        assert_eq!(koji.tex_swap.as_deref(), Some("TEX_cwm3bod1v3"));
+        assert_eq!(koji.weapons, [(names::OBJ_T0_R_HAND.to_string(), "MDL_cw1hst04".to_string())]);
+        assert_eq!(koji.tex_swap.as_deref(), Some(names::TEX_CWM3BOD1V3));
         let file = &koji.core.ch.body.file;
         let swaps: Vec<_> = koji
             .core
@@ -1718,7 +1714,7 @@ mod tests {
             .iter()
             .map(|&(m, t)| (file.ccs.object_name(m), file.ccs.object_name(t)))
             .collect();
-        assert_eq!(swaps, [(Some("MAT_tex"), Some("TEX_cwm3bod1v3"))], "changeTEX");
+        assert_eq!(swaps, [(Some(names::MAT_TEX), Some(names::TEX_CWM3BOD1V3))], "changeTEX");
         // Kite standing at the gate: the two walkers from the plaza head
         // south down the stairs, shown and on the command list.
         let cam = crate::camera::Camera::new(

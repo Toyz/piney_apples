@@ -5,6 +5,7 @@
 //! play their animation and now and then flicker (docs/engine/evarea.md).
 
 use piney_data::classes::StoryMapGameClass;
+use piney_data::names;
 use piney_data::statics::{DrawPass, Position};
 use piney_data::{Error, Result};
 
@@ -22,30 +23,30 @@ const FILE: &str = "se1_1";
 const EFF: &str = "EFF_se1_1ef1";
 /// Where the glows stand (MUT 0x005ffeb0).
 const GLOWS: [&str; 7] = [
-    "DMY_effpoint01",
-    "DMY_effpoint02",
-    "DMY_effpoint03",
-    "DMY_effpoint04",
-    "DMY_effpoint05",
-    "DMY_effpoint06",
-    "DMY_effpoint07",
+    names::DMY_EFFPOINT01,
+    names::DMY_EFFPOINT02,
+    names::DMY_EFFPOINT03,
+    names::DMY_EFFPOINT04,
+    names::DMY_EFFPOINT05,
+    names::DMY_EFFPOINT06,
+    names::DMY_EFFPOINT07,
 ];
 
 /// `eventarea01Light`: the distant light, then ten omni lights.
 const LIGHTS: LightsDef = LightsDef {
-    anim: "ANM_se1_1bac1a",
+    anim: names::ANM_SE1_1BAC1A,
     table: &[
-        "LGT_se1_1lig1",
-        "LGT_se1_1omn01",
-        "LGT_se1_1omn02",
-        "LGT_se1_1omn03",
-        "LGT_se1_1omn04",
-        "LGT_se1_1omn05",
-        "LGT_se1_1omn06",
-        "LGT_se1_1omn07",
-        "LGT_se1_1omn08",
-        "LGT_se1_1omn09",
-        "LGT_se1_1omn10",
+        names::LGT_SE1_1LIG1,
+        names::LGT_SE1_1OMN01,
+        names::LGT_SE1_1OMN02,
+        names::LGT_SE1_1OMN03,
+        names::LGT_SE1_1OMN04,
+        names::LGT_SE1_1OMN05,
+        names::LGT_SE1_1OMN06,
+        names::LGT_SE1_1OMN07,
+        names::LGT_SE1_1OMN08,
+        names::LGT_SE1_1OMN09,
+        names::LGT_SE1_1OMN10,
     ],
     skip_missing: false,
 };
@@ -57,7 +58,7 @@ pub const BG_COLOR: [u8; 3] = [0x1e; 3];
 static MODELS: ModelsDef = ModelsDef::on("EA_MODELTABLE01", layer::OBJ);
 static OBJECTS: ObjectsDef = ObjectsDef::on("EA_OBJTABLE01", layer::OBJ);
 /// `DrawBG`: the background at the identity, fog off.
-static SKY: SkyDef = SkyDef { clumps: &[SkyClump::on("CMP_se1_1bg1", layer::BG0)] };
+static SKY: SkyDef = SkyDef { clumps: &[SkyClump::on(names::CMP_SE1_1BG1, layer::BG0)] };
 
 /// One glow (`eff[k]` +0x1c4, `pos` +0x1e0, `frame` +0x250, `wait`
 /// +0x26c, `count` +0x288).
@@ -153,7 +154,7 @@ pub static AREA_13: StoryMapDef = StoryMapDef {
     blocks: &[BlockDef {
         lights: Some(LIGHTS),
         fog: Some(FOG),
-        start: Start::marker("DMY_marker_ev01"),
+        start: Start::marker(names::DMY_MARKER_EV01),
         systems: &[
             SystemDef::Models(&MODELS),
             SystemDef::Objects(&OBJECTS),

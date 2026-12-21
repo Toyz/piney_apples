@@ -8,6 +8,7 @@
 //! and is never deleted. The parts' draws come out as [`PartDraw`]s.
 
 use piney_data::cc::PI;
+use piney_data::names;
 use piney_world::ee::{self, F, ONE, V4};
 
 use crate::effect::{Ctrl, Cue, Draws, EFFECT_LAYER, FADE_WHITE, MAX_CUES, Rand, Transfer};
@@ -26,7 +27,7 @@ pub const ROCKS: [&str; 4] = ["OBJ_se1_6roa", "OBJ_se1_6rob", "OBJ_se1_6roc", "O
 /// `charHeightTbl[17]` (0x0034e194, 210.0): cue 699's transfer.
 pub const TRANSFER_HEIGHT_0581: u32 = 0x4352_0000;
 /// `fogOffObj` (0x0030bf60): `Func_str0581`'s objects out of its fog.
-pub const FOG_OFF_0581: [&str; 3] = ["EXT_se1_6bac1", "EXT_se1_6clo1_1", "EXT_se1_6clo1_2"];
+pub const FOG_OFF_0581: [&str; 3] = [names::EXT_SE1_6BAC1, names::EXT_SE1_6CLO1_1, names::EXT_SE1_6CLO1_2];
 /// `SetFog(30000, 50000, 0)` (`str0581Fog`), black.
 pub const FOG_0581: (f32, f32, u32) = (30000.0, 50000.0, 0);
 /// The scene view's `divZ` (+0x25c) the tasks set: 2000 and 3000.

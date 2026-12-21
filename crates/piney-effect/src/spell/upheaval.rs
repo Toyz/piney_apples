@@ -7,6 +7,7 @@
 //! ("UpheavalSystem").
 
 use crate::ee::{self, F, ONE, PI, V4, VF0, wrap_hi};
+use piney_data::names;
 use piney_data::volume::Volume;
 use piney_data::vu0;
 
@@ -987,8 +988,8 @@ impl UpheavalMngr {
     /// the leaves' generator 400 above, paused.
     fn tree_setup4(&mut self, cx: &mut Cx) {
         let pos = self.base.anim.pos;
-        let big_tree = drawelm::particle_clump(cx, "CMP_x407_1");
-        let anm_roots = AnmObj::new(cx, "particle", "ANM_x403");
+        let big_tree = drawelm::particle_clump(cx, names::CMP_X407_1);
+        let anm_roots = AnmObj::new(cx, "particle", names::ANM_X403);
         let (param, ff) = (cx.spells.data.upheaval.leaf_gen, cx.spells.data.upheaval.leaf_ff);
         let mut at = pos;
         at[2] = ee::add(at[2], 0x43c8_0000);
@@ -1195,7 +1196,7 @@ impl UpheavalPart {
     /// `new ccDarkHandElement` (gcmn 0x004f8b60).
     fn hand(cx: &Cx) -> UpheavalPart {
         let base = Self::fading_in(0x3e2a_aaab);
-        UpheavalPart { base, kind: PartKind::Hand { hand: AnmObj::new(cx, "particle", "ANM_x605"), offset: VF0 } }
+        UpheavalPart { base, kind: PartKind::Hand { hand: AnmObj::new(cx, "particle", names::ANM_X605), offset: VF0 } }
     }
 
     /// The class `ccEffectElementManager` knows it by.

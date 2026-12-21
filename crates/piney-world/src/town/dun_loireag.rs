@@ -8,6 +8,7 @@
 //! ([`crate::town::Town::open_with`]).
 
 use piney_data::classes::TownGameClass;
+use piney_data::names;
 use piney_data::statics::DrawPass;
 use piney_desktop::ExeScroll;
 
@@ -24,24 +25,24 @@ use crate::systems::{DRAW_BG, Hook, Kind, PASSES, Step, SystemDef};
 use crate::town::{BASE_TOWN, FogParams, TownDef};
 
 /// `DrawBG`'s clumps: the sky, the sun, the two cloud layers.
-pub const SKY: &str = "CMP_sr2bac1";
-pub const SUN: &str = "CMP_sr2sun1";
-pub const CLOUD_SKY: [&str; 2] = ["CMP_sr2clo_1_1", "CMP_sr2clo_1_2"];
+pub const SKY: &str = names::CMP_SR2BAC1;
+pub const SUN: &str = names::CMP_SR2SUN1;
+pub const CLOUD_SKY: [&str; 2] = [names::CMP_SR2CLO_1_1, names::CMP_SR2CLO_1_2];
 /// The sun's place, and `LENSFLARE::Draw`'s sun.
-pub const SUN_POINT: &str = "DMY_sr2lig_1point";
+pub const SUN_POINT: &str = names::DMY_SR2LIG_1POINT;
 /// The light animation and `town02Light` (gcmn 0x005d4e20).
-pub const LIGHT_ANIM: &str = "ANM_sr2bac1a";
+pub const LIGHT_ANIM: &str = names::ANM_SR2BAC1A;
 pub const LIGHTS: [(i32, &str); 6] = [
-    (0, "LGT_sr2lig1"),
-    (1, "LGT_sr2omn01"),
-    (1, "LGT_sr2omn02"),
-    (1, "LGT_sr2omn03"),
-    (1, "LGT_sr2omn04"),
-    (1, "LGT_sr2omn05"),
+    (0, names::LGT_SR2LIG1),
+    (1, names::LGT_SR2OMN01),
+    (1, names::LGT_SR2OMN02),
+    (1, names::LGT_SR2OMN03),
+    (1, names::LGT_SR2OMN04),
+    (1, names::LGT_SR2OMN05),
 ];
 /// The water: `@1318`, `@1319`, and its root `@988` (0, 4200, 0) turned
 /// by `@989` (none).
-pub const WATER_ANIM: &str = "ANM_sr2wat1a";
+pub const WATER_ANIM: &str = names::ANM_SR2WAT1A;
 pub const WATER_MODEL: &str = "MDL_sr2wat00";
 pub const WATER_POS: V4 = [0, 0x4583_4000, 0, ONE];
 /// `waterUVModifi2`'s reach: 32000 (0x0042682c).
@@ -70,10 +71,10 @@ const BG1: i16 = -90;
 /// scrolls, one each; in crisis (`town02d`) the clumps over the sky, on
 /// `bgLayer[2]`-`[4]`, `MAT_sr2dat1_2` by the third in U, `_3` in U and V.
 const MATS: [MatScroll; 4] = [
-    MatScroll::v("MAT_sr2clo_1", 0),
-    MatScroll::v("MAT_sr2clo_2", 1),
-    MatScroll::u("MAT_sr2dat1_2", 2),
-    MatScroll::uv("MAT_sr2dat1_3", 2),
+    MatScroll::v(names::MAT_SR2CLO_1, 0),
+    MatScroll::v(names::MAT_SR2CLO_2, 1),
+    MatScroll::u(names::MAT_SR2DAT1_2, 2),
+    MatScroll::uv(names::MAT_SR2DAT1_3, 2),
 ];
 
 static MODELS: ModelsDef = ModelsDef::on("RT_MODELTABLE02", OBJ_LAYER);
@@ -103,9 +104,9 @@ static SKY_CLUMPS: SkyDef = SkyDef {
             crisis: false,
             fog: false,
         },
-        SkyClump::crisis("CMP_sr2dat1_1", -80),
-        SkyClump::crisis("CMP_sr2dat1_2", -70),
-        SkyClump::crisis("CMP_sr2dat1_3", -60),
+        SkyClump::crisis(names::CMP_SR2DAT1_1, -80),
+        SkyClump::crisis(names::CMP_SR2DAT1_2, -70),
+        SkyClump::crisis(names::CMP_SR2DAT1_3, -60),
     ],
 };
 /// The town's own water at (0, 4200, 0): 2 and 1 on effLayer, 0 on
@@ -131,7 +132,7 @@ static FLARE: FlareDef = FlareDef::at(SUN_POINT, FlareDraw::LensFlare);
 /// (10, 49) of it.
 static MINIMAP: MinimapDef = MinimapDef {
     signs: SignTable::Rt02,
-    tex: "TEX_sr2map1",
+    tex: names::TEX_SR2MAP1,
     step: (0x3fa3_d70a, 0x3fa5_e354),
     race: true,
     later_only: false,

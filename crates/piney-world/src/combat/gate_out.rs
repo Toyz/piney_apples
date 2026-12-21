@@ -8,6 +8,7 @@
 //! party's AI and `gate_hack_anim` wait on `ghoFlag` (docs/engine/field-walk.md).
 
 use piney_data::keyed::Keyed;
+use piney_data::names;
 
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::Anm;
@@ -142,9 +143,9 @@ pub enum Marker {
 impl Marker {
     pub fn name(self) -> &'static str {
         match self {
-            Marker::Cam => "OBJ_marker_cam1",
-            Marker::Target => "OBJ_marker_target0",
-            Marker::Man => "OBJ_marker_man0",
+            Marker::Cam => names::OBJ_MARKER_CAM1,
+            Marker::Target => names::OBJ_MARKER_TARGET0,
+            Marker::Man => names::OBJ_MARKER_MAN0,
         }
     }
 }

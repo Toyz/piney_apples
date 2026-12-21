@@ -7,6 +7,7 @@
 
 use crate::geom::{self, HALF_PI, M4, NEG_HALF_PI, NEG_PI, ONE, PI, TWO_PI, V4, get_dirc, pi_limit, wrap_hi, wrap_lo};
 use piney_data::field::ee;
+use piney_data::names;
 use piney_data::volume::Volume;
 
 use super::eff::Fx;
@@ -37,7 +38,7 @@ pub const CAM_Y: F = 0x44bb_8000;
 /// The blur: on, `0x48808080`, scale 1.01.
 pub const BLUR_ABGR: u32 = 0x4880_8080;
 pub const BLUR_SCALE: F = 0x3f81_47ae;
-const ANM_WAVE: &str = "ANM_xx11wave";
+const ANM_WAVE: &str = names::ANM_XX11WAVE;
 
 /// The third form's acts (`Think` 0x003b9a50; any other does nothing).
 pub mod act {

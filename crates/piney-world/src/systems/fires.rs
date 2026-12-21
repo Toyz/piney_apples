@@ -5,6 +5,7 @@
 //! direction turned by three `ccRand()` angles about x, then y, then z.
 
 use piney_data::Result;
+use piney_data::names;
 use piney_data::vu0;
 
 use super::{BuildCx, Hook, MapEvent, MapSystem, Others, Smoke, StepCx};
@@ -13,7 +14,7 @@ use crate::field::ambient::Env;
 
 /// The fire nodes `SetSpecialObj` looks for in each chip's animated
 /// `FOBJECT`, in its order.
-const FIRES: [&str; 2] = ["OBJ_roc1fire", "OBJ_roc3fire"];
+const FIRES: [&str; 2] = [names::OBJ_ROC1FIRE, names::OBJ_ROC3FIRE];
 
 /// The fires' places.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]

@@ -1298,6 +1298,7 @@ pub(crate) mod testing {
 mod tests {
     use super::*;
     use crate::files::Kind;
+    use piney_data::names;
 
     /// `AnmObj::change_clut` swaps each substitute object's palette by name:
     /// in particle's `ANM_x305`, `OBJ_x048`-`OBJ_x051` (the explosion's
@@ -1345,7 +1346,7 @@ mod tests {
         assert_eq!(a.tbl.len(), 173);
         assert_eq!(
             (a.tbl[3].ccs.as_str(), a.tbl[3].name.as_str(), a.tbl[3].kind),
-            ("particle", "CMP_x032", Kind::Clump)
+            ("particle", names::CMP_X032, Kind::Clump)
         );
         assert_eq!(a.tbl[4].kind, Kind::None);
         let resolved: Vec<i16> = (0..173).filter(|&i| a.adrs(i, true).is_some()).collect();

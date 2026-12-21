@@ -12,6 +12,7 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 use piney_data::ccs::Ccs;
 use piney_data::iso::Iso;
+use piney_data::names;
 use piney_data::tables::nameentry as ne;
 use piney_data::tables::sjis::encode;
 use piney_data::volume::Volume;
@@ -42,7 +43,7 @@ pub const FONT_LAYER: i16 = 240;
 pub const FACE_FILE: &str = "xwin_f00";
 
 /// The system font's texture (`fontSetup`).
-pub const FONT_TEX: &str = "TEX_xasc00";
+pub const FONT_TEX: &str = names::TEX_XASC00;
 
 /// Bytes of a block row: seven two-byte cells (the copy loop's count).
 pub const ROW_BYTES: usize = 14;

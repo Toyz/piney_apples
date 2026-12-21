@@ -6,6 +6,7 @@
 //! at 33). Opening a menu sleeps every other task and freezes every other
 //! layer's picture (`ccSleepAllThread`, `OffFlipExcept`) until it wakes them.
 
+use piney_data::names;
 use piney_data::tables::sjis::encode;
 use piney_data::volume::Volume;
 use piney_draw::TexRef;
@@ -69,7 +70,7 @@ pub const MENU_VOICE: i16 = 10;
 pub const MENU_STRWIN: i16 = 11;
 /// The Controller's picture (`flContMenu`: `XCONTROL.CCS`).
 pub const CONTROL_FILE: &str = "xcontrol";
-pub const CONTROL_TEX: &str = "TEX_xcontrol";
+pub const CONTROL_TEX: &str = names::TEX_XCONTROL;
 /// Colours of `ccSpriteColorTable` the options use.
 pub const C_WHITE: usize = 7;
 pub const C_SET: usize = 6;

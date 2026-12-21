@@ -3,6 +3,8 @@
 //! (`Create` 0x0048a6e0, `Draw` 0x00480b70, `Explode` 0x00480d00).
 //! docs/engine/boss-gorre.md, "The flash".
 
+use piney_data::names;
+
 use crate::boss::Tables;
 use crate::draw::DrawRec;
 use crate::ee::{self, F, V4};
@@ -49,7 +51,7 @@ impl PhotonFlash {
     pub fn new(cx: &Cx, pos: V4) -> PhotonFlash {
         let mut eff = crate::boss::particle_eff(cx, "EFF_x000");
         if let Some(e) = eff.as_mut() {
-            e.clut = cx.assets.find("particle", "CLT_x000c5");
+            e.clut = cx.assets.find("particle", names::CLT_X000C5);
         }
         PhotonFlash { eff, pos, scale: SCALE, burst: false, count: 0, hum: false, boom: false }
     }

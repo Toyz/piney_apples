@@ -7,6 +7,7 @@
 //! random each frame. The rules are in docs/engine/effects.md
 //! ("TornadoSystem").
 
+use piney_data::names;
 use piney_data::volume::Volume;
 use piney_data::vu0;
 
@@ -191,11 +192,11 @@ impl ThunderBolt {
                 };
             }
         }
-        t.eff_cmp = cx.assets.find("particle", "CMP_x012");
-        let new = if t.thunder_mode == 1 { "CLT_x012c1" } else { "CLT_x012" };
+        t.eff_cmp = cx.assets.find("particle", names::CMP_X012);
+        let new = if t.thunder_mode == 1 { names::CLT_X012C1 } else { names::CLT_X012 };
         t.clut = cx
             .assets
-            .find("particle", "CLT_x012")
+            .find("particle", names::CLT_X012)
             .zip(cx.assets.find("particle", new))
             .map(|(f, t)| (f.object, t.object));
         t.set_break_point(cx);

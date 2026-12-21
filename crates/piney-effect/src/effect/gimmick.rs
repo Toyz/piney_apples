@@ -7,6 +7,7 @@
 //! never uses it. The rules are in docs/engine/effects.md ("The dungeon's
 //! objects").
 
+use piney_data::names;
 use piney_data::vu0;
 
 use crate::ee::{self, F, ONE, V4};
@@ -143,7 +144,7 @@ pub fn eff_fragment(
 fn wood_clut(cx: &Cx) -> Option<(u32, u32)> {
     let o = cx.assets.adrs(Fragment::Wood as i16, false)?;
     let ccs = &cx.assets.files[o.file].ccs;
-    Some((ccs.find_object("CLT_x036")?, ccs.find_object("CLT_x036c1")?))
+    Some((ccs.find_object(names::CLT_X036)?, ccs.find_object(names::CLT_X036C1)?))
 }
 
 /// `effCrushBarrel(pos, x)`, `effCrushEgg`, `effCrushPot`,

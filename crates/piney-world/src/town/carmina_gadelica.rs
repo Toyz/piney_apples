@@ -9,6 +9,7 @@
 
 use piney_data::classes::TownGameClass;
 use piney_data::dungeon::Rng;
+use piney_data::names;
 use piney_data::statics::DrawPass;
 use piney_data::vu0;
 use piney_data::{Error, Result};
@@ -32,25 +33,25 @@ use crate::town::{BASE_TOWN, FogParams, TownDef};
 /// `DrawBG`'s clumps and their layers: the sky's two and the mountains'
 /// two, on `bgLayer[0]`-`[3]`.
 pub const BACK: [(&str, i16); 4] =
-    [("CMP_sr3bac1", -100), ("CMP_sr3bac2", -90), ("CMP_sr3mou1", -80), ("CMP_sr3mou2", -70)];
+    [(names::CMP_SR3BAC1, -100), (names::CMP_SR3BAC2, -90), (names::CMP_SR3MOU1, -80), (names::CMP_SR3MOU2, -70)];
 /// The light animation and `town03Light` (MUT gcmn 0x00603500).
-pub const LIGHT_ANIM: &str = "ANM_sr3bac1a";
+pub const LIGHT_ANIM: &str = names::ANM_SR3BAC1A;
 pub const LIGHTS: [(i32, &str); 12] = [
-    (0, "LGT_sr3lig1"),
-    (1, "LGT_omni01"),
-    (1, "LGT_omni02"),
-    (1, "LGT_omni03"),
-    (1, "LGT_omni04"),
-    (1, "LGT_omni05"),
-    (1, "LGT_omni06"),
-    (1, "LGT_omni07"),
-    (1, "LGT_omni08"),
-    (1, "LGT_omni09"),
-    (1, "LGT_omni10"),
-    (1, "LGT_omni11"),
+    (0, names::LGT_SR3LIG1),
+    (1, names::LGT_OMNI01),
+    (1, names::LGT_OMNI02),
+    (1, names::LGT_OMNI03),
+    (1, names::LGT_OMNI04),
+    (1, names::LGT_OMNI05),
+    (1, names::LGT_OMNI06),
+    (1, names::LGT_OMNI07),
+    (1, names::LGT_OMNI08),
+    (1, names::LGT_OMNI09),
+    (1, names::LGT_OMNI10),
+    (1, names::LGT_OMNI11),
 ];
 /// The water, rooted at the origin (`@1139`, `@1140`).
-pub const WATER_ANIM: &str = "ANM_sr3wat1a";
+pub const WATER_ANIM: &str = names::ANM_SR3WAT1A;
 pub const WATER_MODEL: &str = "MDL_sr3wat00";
 /// `waterUVModifi2`'s reach: 32000.
 const WATER_REACH: F = 0x46fa_0000;
@@ -73,7 +74,7 @@ const FLOOR_ROWS: (usize, usize) = (0, 8);
 
 /// In crisis (`town03d`) the clumps over them, on `bgLayer[4]`-`[6]`:
 /// `MAT_sr3dat1_2` by the second scroll in U, `_3` in U and V.
-const CRISIS_MATS: [MatScroll; 2] = [MatScroll::u("MAT_sr3dat1_2", 1), MatScroll::uv("MAT_sr3dat1_3", 1)];
+const CRISIS_MATS: [MatScroll; 2] = [MatScroll::u(names::MAT_SR3DAT1_2, 1), MatScroll::uv(names::MAT_SR3DAT1_3, 1)];
 
 static MODELS: ModelsDef = ModelsDef::on("RT_MODELTABLE03", OBJ2_LAYER);
 static SCROLLS: ScrollsDef = ScrollsDef::statics(&BG_STEP, ExeScroll::Town03Bg, &CRISIS_MATS);
@@ -83,9 +84,9 @@ static SKY_CLUMPS: SkyDef = SkyDef {
         SkyClump::on(BACK[1].0, BACK[1].1),
         SkyClump::on(BACK[2].0, BACK[2].1),
         SkyClump::on(BACK[3].0, BACK[3].1),
-        SkyClump::crisis("CMP_sr3dat1_1", -60),
-        SkyClump::crisis("CMP_sr3dat1_2", -50),
-        SkyClump::crisis("CMP_sr3dat1_3", -45),
+        SkyClump::crisis(names::CMP_SR3DAT1_1, -60),
+        SkyClump::crisis(names::CMP_SR3DAT1_2, -50),
+        SkyClump::crisis(names::CMP_SR3DAT1_3, -45),
     ],
 };
 /// The town's own water at the origin: only 0 drawn (+0x1bc..+0x1c4 made),
@@ -107,7 +108,7 @@ static WATER_DEF: WaterDef = WaterDef {
 /// texture, the arrow at (70, 80), sign 3 turned, the balloons centred.
 static MINIMAP: MinimapDef = MinimapDef {
     signs: SignTable::Rt03,
-    tex: "TEX_sr3map1",
+    tex: names::TEX_SR3MAP1,
     step: (0x3f82_8f5c, 0x3f81_a9fc),
     race: true,
     later_only: true,
@@ -167,9 +168,10 @@ pub static CARMINA_GADE: TownDef = TownDef {
 /// The airship's dummies, its clip and its numbers.
 pub mod ship {
     use crate::ee::F;
+    use piney_data::names;
 
-    pub const MARKERS: [&str; 4] = ["DMY_marker69", "DMY_marker70", "DMY_marker71", "DMY_marker72"];
-    pub const ANIM: &str = "ANM_sr3shi01_a";
+    pub const MARKERS: [&str; 4] = [names::DMY_MARKER69, names::DMY_MARKER70, names::DMY_MARKER71, names::DMY_MARKER72];
+    pub const ANIM: &str = names::ANM_SR3SHI01_A;
     /// Each leg's (from, to) markers, by `+0x04`.
     pub const LEGS: [(usize, usize); 6] = [(0, 1), (1, 2), (2, 3), (3, 2), (2, 1), (1, 0)];
     /// The model's height below the ship's place: z -500 while it is set.

@@ -15,6 +15,7 @@ pub mod thunder;
 
 use crate::geom::{self, M4, ONE, PI, V4, get_dirc, pi_limit, rand_f};
 use piney_data::field::ee;
+use piney_data::names;
 use piney_data::tables::combat;
 
 use self::core::Core;
@@ -651,10 +652,10 @@ pub fn new(cx: &mut Cx, fight: Fight) -> Boss {
     set_base_param(cx, me, fight.row());
     let t = combat::of(cx.volume());
     let (anims, clip) = match fight {
-        Fight::First => (t.kyvia01_anims, "ANM_ex01nut0"),
-        Fight::Second => (t.kyvia02_anims, "ANM_ex02nut0"),
-        Fight::Third => (t.kyvia03_anims, "ANM_ex03nut0"),
-        Fight::Fourth => (t.kyvia04_anims, "ANM_ex04nut0"),
+        Fight::First => (t.kyvia01_anims, names::ANM_EX01NUT0),
+        Fight::Second => (t.kyvia02_anims, names::ANM_EX02NUT0),
+        Fight::Third => (t.kyvia03_anims, names::ANM_EX03NUT0),
+        Fight::Fourth => (t.kyvia04_anims, names::ANM_EX04NUT0),
     };
     b.anm_tbl = anims;
     // OffExit, OnDraw, OnBodyHit (not the fourth's), OnCheatHP.
@@ -687,7 +688,7 @@ pub fn new(cx: &mut Cx, fight: Fight) -> Boss {
         b.with_cam(|c| c.set_rot_x_limit(0x3f19_999a));
     }
     b.with_cam(|c| c.zrot_control = true);
-    x.anm_w.set("ANM_ex0batc0", cx.clips);
+    x.anm_w.set(names::ANM_EX0BATC0, cx.clips);
     // InitStageEffect: the stage fader.
     b.use_stage_eff = true;
     x.default_argb = 0x3080_8080;
@@ -1684,7 +1685,7 @@ fn hand_atk(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut Cx) {
             if ended {
                 b.cam_mode(cx, 4);
                 core_state(t, cx, 7);
-                x.anm_w.set("ANM_ex0batc0", cx.clips);
+                x.anm_w.set(names::ANM_EX0BATC0, cx.clips);
                 b.act_proccess += 1;
             }
         }

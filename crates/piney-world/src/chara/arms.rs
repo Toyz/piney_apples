@@ -10,16 +10,18 @@
 use std::collections::HashMap;
 
 use glam::{Mat4, Vec4};
+use piney_data::names;
 
 use crate::chara::body::Body;
 use crate::ee::{F, ONE, V4};
 use crate::sky::lattice::{Lattice, StripVertex};
 
 /// The weapon's dummies, `DMY_xdummy_w01` to `_w04`.
-pub const DUMMIES: [&str; 4] = ["DMY_xdummy_w01", "DMY_xdummy_w02", "DMY_xdummy_w03", "DMY_xdummy_w04"];
+pub const DUMMIES: [&str; 4] =
+    [names::DMY_XDUMMY_W01, names::DMY_XDUMMY_W02, names::DMY_XDUMMY_W03, names::DMY_XDUMMY_W04];
 /// `ccPlayer::ccPlayer`'s hands: +0x130 and +0x12c.
-pub const R_HAND: &str = "OBJ_t0 r hand";
-pub const L_HAND: &str = "OBJ_t0 l hand";
+pub const R_HAND: &str = names::OBJ_T0_R_HAND;
+pub const L_HAND: &str = names::OBJ_T0_L_HAND;
 
 /// What a party character's frame asks of its weapon after `ccChar::Draw`
 /// (`ccPlayer::Main`'s call at 0x00598a00, `ccFellow::Main`'s at

@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use piney_battle::boss::kyvia::core::Core;
 use piney_battle::boss::kyvia::fourth::Places;
 use piney_battle::boss::kyvia::{Disc, Kyvia, SlaveCore};
+use piney_data::names;
 use piney_input::{Buttons, Raw};
 
 use super::kyvia_fx::event_312_disc;
@@ -163,7 +164,7 @@ fn kyvia_s_fourth_fight_to_its_end() {
     }
     assert_eq!(p.places, BTreeSet::from([0, 1, 2, 3]));
     assert!(p.ex, "the EX turn never came");
-    assert!(p.drawn.get("ANM_ex31lhit").is_some_and(|&n| n > 30), "Hell's express not drawn: {:?}", p.drawn);
+    assert!(p.drawn.get(names::ANM_EX31LHIT).is_some_and(|&n| n > 30), "Hell's express not drawn: {:?}", p.drawn);
     assert!(p.music > 5000, "no music in the fight ({} frames)", p.music);
     assert!(p.boss_gone_at.is_some(), "the body never died");
     assert_eq!(p.off_cam, 0, "camID left the boss camera");
@@ -185,7 +186,9 @@ fn kyvia_fourth_shots() {
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let hell = match &s.stage {
-            Stage::Area(a) if !a.in_town() => a.world().fx().census().boss_draws.iter().any(|d| d == "ANM_ex31lhit"),
+            Stage::Area(a) if !a.in_town() => {
+                a.world().fx().census().boss_draws.iter().any(|d| d == names::ANM_EX31LHIT)
+            }
             _ => false,
         };
         if (hell && n.is_multiple_of(30)) || n.is_multiple_of(600) {

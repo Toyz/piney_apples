@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 
 use piney_battle::event::Event as Rule;
+use piney_data::names;
 use piney_input::{Buttons, Raw};
 use piney_world::combat::{Combat, Show};
 
@@ -377,9 +378,9 @@ fn innis_magic_shows_its_missiles() {
     println!("drawn {drawn:?}, trails {trails:?}");
     let shows = |el: i32, name: &str| drawn.get(&(el, name.to_string())).copied().unwrap_or(0);
     for (el, names) in [
-        (0, ["CMP_x202a", "ANM_ex31lhit", "ANM_x305"]),
-        (1, ["CMP_x500", "ANM_ex31lhit", "CMP_x500"]),
-        (2, ["ANM_x300", "ANM_x305", "ANM_x300"]),
+        (0, [names::CMP_X202A, names::ANM_EX31LHIT, names::ANM_X305]),
+        (1, [names::CMP_X500, names::ANM_EX31LHIT, names::CMP_X500]),
+        (2, [names::ANM_X300, names::ANM_X305, names::ANM_X300]),
     ] {
         for n in names {
             assert!(shows(el, n) > 10, "magic {el}: {n} drawn {} frames ({drawn:?})", shows(el, n));
@@ -505,8 +506,8 @@ fn innis_unforced_shots() {
 fn innis_images_burst_into_rings_and_shards() {
     let Some(mut s) = event_107_arena() else { return };
     let seen = innis_magic(&mut s, 3000);
-    let rings = seen.iter().filter(|(_, n)| n.draws.iter().any(|d| d == "CMP_x037")).count();
-    let images = seen.iter().filter(|(_, n)| n.act == 5 && n.draws.iter().any(|d| d == "CMP_x037")).count();
+    let rings = seen.iter().filter(|(_, n)| n.draws.iter().any(|d| d == names::CMP_X037)).count();
+    let images = seen.iter().filter(|(_, n)| n.act == 5 && n.draws.iter().any(|d| d == names::CMP_X037)).count();
     let shards = seen.iter().filter(|(_, n)| n.act == 5 && n.shards > 0).count();
     println!("rings {rings} frames, {images} of the images', shards {shards} frames");
     assert!(images > 10, "the images' rings drawn {images} frames");
@@ -596,7 +597,7 @@ fn gorres_kerse_shows_its_flash() {
     let kerse = |n: &&Seen| n.act == piney_battle::boss::gorre::act::KERSE;
     let acts: std::collections::BTreeSet<i16> = seen.iter().map(|n| n.act).collect();
     let flash = seen.iter().filter(kerse).filter(|n| n.draws.iter().any(|d| d == "eff 0")).count();
-    let ring = seen.iter().filter(kerse).filter(|n| n.draws.iter().any(|d| d == "CMP_x033")).count();
+    let ring = seen.iter().filter(kerse).filter(|n| n.draws.iter().any(|d| d == names::CMP_X033)).count();
     println!("acts {acts:?}: the flash {flash} frames, its ring {ring}");
     assert!(acts.contains(&piney_battle::boss::gorre::act::KERSE), "no Kerse: {acts:?}");
     assert!(flash >= 11, "the flash not drawn ({flash} frames)");
@@ -739,7 +740,7 @@ fn gorre_kerse_shots() {
             c.scene.chars[k].max_hp = 9999;
             c.scene.chars[k].hp = 9999;
         }
-        let shown = draws.iter().any(|d| d == "eff 0" || d == "CMP_x033");
+        let shown = draws.iter().any(|d| d == "eff 0" || d == names::CMP_X033);
         if !(shown && n.is_multiple_of(2)) {
             continue;
         }
@@ -948,7 +949,11 @@ fn gorre_brothers_model_shots() {
     let file = piney_desktop::assets::SceneFile::read(&s.archive, "x51").unwrap();
     let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
     let f = |x: f32| x.to_bits();
-    for (clump, clip) in [("CMP_trall", "ANM_ex51nut"), ("CMP_trall2", "ANM_ex52nut"), ("CMP_trallx", "ANM_ex5xnut")] {
+    for (clump, clip) in [
+        (names::CMP_TRALL, names::ANM_EX51NUT),
+        (names::CMP_TRALL2, names::ANM_EX52NUT),
+        ("CMP_trallx", names::ANM_EX5XNUT),
+    ] {
         let body = piney_world::chara::body::Body::of(file.clone(), clump).unwrap();
         let play = body.play(clip).unwrap();
         for (name, lights) in [("white", &white), ("arena", &arena)] {

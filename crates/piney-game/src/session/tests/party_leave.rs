@@ -3,6 +3,7 @@
 //! 65's with its swirls (issue #67).
 use std::path::Path;
 
+use piney_data::names;
 use piney_event::host::PcCommand;
 use piney_event::state::ScriptSave as _;
 
@@ -233,7 +234,7 @@ fn moonstone_leaves(mut each: impl FnMut(&Session, &Frame, u64)) -> Option<(Vec<
         let c = a.world().combat();
         let Some(m) = c.who(MOONSTONE) else { continue };
         let census = a.world().fx().census();
-        let rings = census.effect_draws.iter().filter(|d| *d == "CMP_x032").count();
+        let rings = census.effect_draws.iter().filter(|d| *d == names::CMP_X032).count();
         let effects = census.effect_targets.iter().filter(|(_, t)| *t == Some(m as u32)).map(|(id, _)| *id).collect();
         seen.push(Leave { act: c.scene.chars[m].spc_char.act_num, effects, rings });
         each(&s, &frame, f);

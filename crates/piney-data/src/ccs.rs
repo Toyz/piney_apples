@@ -128,6 +128,24 @@ impl Walk {
     }
 }
 
+/// An object of a CCS file: its index in the file's object table, never
+/// 0 (the null object). Resolved once from a name at load
+/// ([`Ccs::obj`]), held by the code that draws and steps it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, serde::Serialize, serde::Deserialize)]
+pub struct ObjId(std::num::NonZeroU32);
+
+impl ObjId {
+    /// The object at `index`; None for the null object.
+    pub fn new(index: u32) -> Option<ObjId> {
+        std::num::NonZeroU32::new(index).map(ObjId)
+    }
+
+    /// Its index in the object table.
+    pub fn index(self) -> u32 {
+        self.0.get()
+    }
+}
+
 #[derive(Clone)]
 pub struct Ccs {
     pub data: Vec<u8>,
@@ -137,6 +155,8 @@ pub struct Ccs {
     pub header_words: Vec<u32>,
     pub files: Vec<String>,
     pub objects: Vec<Object>,
+    /// Each object's index by its name (the first, where two share one).
+    by_name: std::collections::HashMap<String, u32>,
 }
 
 impl Ccs {
@@ -159,13 +179,31 @@ impl Ccs {
         let oc = data.try_le::<u32>(index + 12)? as usize;
         let base = index + 16;
         let files = (0..fc).map(|k| Ok(cstr(data.try_slice(base + 32 * k, 32)?))).collect::<Result<_>>()?;
-        let objects = (0..oc)
+        let objects: Vec<Object> = (0..oc)
             .map(|k| {
                 let raw = data.try_slice(base + 32 * (fc + k), 32)?;
                 Ok(Object { name: cstr(&raw[..30]), file: raw.try_le::<u16>(30)? })
             })
             .collect::<Result<_>>()?;
-        Ok(Ccs { data, name, version, frames, header_words, files, objects })
+        let mut by_name = std::collections::HashMap::new();
+        for (k, o) in objects.iter().enumerate() {
+            by_name.entry(o.name.clone()).or_insert(k as u32);
+        }
+        Ok(Ccs { data, name, version, frames, header_words, files, objects, by_name })
+    }
+
+    /// A file with nothing in it, where no name is found.
+    pub fn empty() -> Ccs {
+        Ccs {
+            data: Vec::new(),
+            name: String::new(),
+            version: 0,
+            frames: 0,
+            header_words: Vec::new(),
+            files: Vec::new(),
+            objects: Vec::new(),
+            by_name: std::collections::HashMap::new(),
+        }
     }
 
     pub fn object_name(&self, index: u32) -> Option<&str> {
@@ -176,7 +214,12 @@ impl Ccs {
     }
 
     pub fn find_object(&self, name: &str) -> Option<u32> {
-        self.objects.iter().position(|o| o.name == name).map(|i| i as u32)
+        self.by_name.get(name).copied()
+    }
+
+    /// The object named `name` (`ccStream::GetChunkAdrsF`), as an id.
+    pub fn obj(&self, name: &str) -> Option<ObjId> {
+        self.find_object(name).and_then(ObjId::new)
     }
 
     /// The object's defining file path, without the leading ' ' or '#'.

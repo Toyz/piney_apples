@@ -7,6 +7,7 @@
 //! `ccEffect`: the runtime runs `EntryObj::routine` and then
 //! [`MagicCircle::main`] each frame. The acts are in docs/engine/effects.md.
 
+use piney_data::names;
 use piney_data::volume::Volume;
 use piney_data::vu0;
 use piney_desktop::draw::layers::Layers;
@@ -23,12 +24,12 @@ use crate::{Host, space};
 /// `gimmickTbl[15]`: the file, the circle, its animations, the sparks and
 /// the entry's palette.
 pub const FILE: &str = "xmagcir";
-pub const CLUMP: &str = "CMP_xmagcir0";
-pub const IDLE: &str = "ANM_xmagcir1";
-pub const OPENING: &str = "ANM_xmagcir2";
+pub const CLUMP: &str = names::CMP_XMAGCIR0;
+pub const IDLE: &str = names::ANM_XMAGCIR1;
+pub const OPENING: &str = names::ANM_XMAGCIR2;
 pub const SPARK: &str = "EFF_xmagpat1";
-pub const CLUT: &str = "CLT_x031c2";
-pub const CLUT_MATERIAL: &str = "MAT_clut";
+pub const CLUT: &str = names::CLT_X031C2;
+pub const CLUT_MATERIAL: &str = names::MAT_CLUT;
 /// `ccMagicCircle::mcpart[128]`.
 pub const PARTS: usize = 128;
 /// `ccSeOn3D`: 216 and 217 as the portal wakes, 215 as it opens.

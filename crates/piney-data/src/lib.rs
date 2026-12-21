@@ -29,6 +29,7 @@ pub mod le;
 pub mod libm;
 pub mod light;
 pub mod model;
+pub mod names;
 pub mod pack;
 pub mod pcm;
 pub mod png;

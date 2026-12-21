@@ -6,6 +6,7 @@
 //! `bossFunc`, a def a code.
 
 use piney_data::classes::BossGameClass;
+use piney_data::names;
 
 use super::systems::{Hook, Kind, Step};
 use super::{Boss, BossBase, Cx, F, V4};
@@ -119,7 +120,7 @@ pub static BASE_BOSS: BossDef = BossDef {
     rows: &[],
     class: BossGameClass::CcBoss,
     file: "",
-    clump: "CMP_trall",
+    clump: names::CMP_TRALL,
     images: &[],
     shards: false,
     body: BodyPick::Body,
@@ -223,7 +224,7 @@ pub static MAGUS: BossDef = BossDef {
     rows: &[magus::ROW, magus::LEAF_ROW],
     class: BossGameClass::CcBoss03,
     file: "x31",
-    images: &["CMP_ex31leaf"],
+    images: &[names::CMP_EX31LEAF],
     part: PartBody::First,
     make: |cx, s| magus::new(cx, s.kite_pos, s.kite_dirc, s.center),
     systems: &[Kind::Wave, Kind::Leaves, Kind::Laser, Kind::Needles, Kind::Magus],
@@ -263,7 +264,7 @@ pub static FIDCHELL: BossDef = BossDef {
     rows: &[fidchell::ROW],
     class: BossGameClass::CcBoss04,
     file: fidchell::FILE,
-    clump: "CMP_trall1",
+    clump: names::CMP_TRALL1,
     images: &["CMP_trallx"],
     body: BodyPick::Epitaph("ANM_ex4x"),
     make: |cx, s| fidchell::new(cx, s.kite_pos, s.kite_dirc, s.center),
@@ -301,7 +302,7 @@ pub static GORRE: BossDef = BossDef {
     rows: &[gorre::ROW, gorre::BROTHER_ROW[0], gorre::BROTHER_ROW[1]],
     class: BossGameClass::CcBoss05,
     file: gorre::FILE,
-    images: &["CMP_trall", "CMP_trall2", "CMP_trallx"],
+    images: &[names::CMP_TRALL, names::CMP_TRALL2, "CMP_trallx"],
     part: PartBody::ByClip,
     make: |cx, s| gorre::new(cx, s.kite_pos, s.kite_dirc, s.center),
     systems: &[Kind::Brothers, Kind::Gorre, Kind::Kerse],
@@ -327,8 +328,8 @@ pub static MACHA: BossDef = BossDef {
     rows: &[macha::ROW],
     class: BossGameClass::CcBoss06,
     file: macha::FILE,
-    clump: "CMP_trall1",
-    images: &["CMP_trall2"],
+    clump: names::CMP_TRALL1,
+    images: &[names::CMP_TRALL2],
     body: BodyPick::Epitaph("ANM_ex6x"),
     make: |cx, s| macha::new(cx, s.kite_pos, s.kite_dirc, s.center),
     systems: &[Kind::Wave, Kind::Macha],
@@ -359,7 +360,7 @@ pub static TARVOS: BossDef = BossDef {
     rows: &[tarvos::ROW, tarvos::GUARD_ROWS[0], tarvos::GUARD_ROWS[1]],
     class: BossGameClass::CcBoss07,
     file: tarvos::FILE,
-    images: &["CMP_trall2"],
+    images: &[names::CMP_TRALL2],
     body: BodyPick::Epitaph("ANM_ex7x"),
     make: |cx, s| tarvos::new(cx, s.kite_pos, s.kite_dirc, s.center),
     systems: &[Kind::Wave, Kind::Tarvos],
@@ -530,7 +531,7 @@ pub static KYVIA: BossDef = BossDef {
     class: BossGameClass::CcBossKyvia01,
     file: kyvia::Fight::First.file(),
     clump: "CMP_trallex01",
-    images: &["CMP_trall2", "CMP_trall3"],
+    images: &[names::CMP_TRALL2, "CMP_trall3"],
     radius: Some(kyvia::BODY_RADIUS),
     make: |cx, _| kyvia::new(cx, kyvia::Fight::First),
     systems: &[Kind::SlaveCore, Kind::Gomoras, Kind::Disc, Kind::Kyvia],

@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
+use piney_data::names;
 use piney_data::volume::{PerVolume, Volume};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::{Anm, Ctx};
@@ -92,7 +93,7 @@ impl Copyright {
         let file = SceneFile::read(archive, piney_demo::names::title_file(volume)).ok()?;
         let cop = file.ccs.find_object("OBJ_xdt_cop_00_")?;
         let mut anm = Anm::new();
-        anm.set(&file, "ANM_xdt_ne09");
+        anm.set(&file, names::ANM_XDT_NE09);
         anm.forward();
         for (obj, _, _) in anm.instances_all() {
             anm.set_disp(obj, obj == cop);

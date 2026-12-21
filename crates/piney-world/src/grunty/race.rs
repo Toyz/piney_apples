@@ -8,6 +8,7 @@
 //! [`crate::town::ride`]. The steps are in docs/engine/flag-race.md.
 
 use piney_data::keyed::Keyed;
+use piney_data::names;
 
 use glam::Mat4;
 use piney_battle::party::ride::RaceRide;
@@ -216,11 +217,11 @@ impl Flag {
         };
         let Some((pos, _)) = crate::grunty::dummy(town_file, markers[n]) else { return Ok(None) };
         let file = SceneFile::read(archive, FLAG_FILE)?;
-        let mut model = Model::new(file, "CMP_trall")?;
+        let mut model = Model::new(file, names::CMP_TRALL)?;
         if let Some(Some(clut)) = t.flag_cluts.get(n) {
-            model.change_clut("MAT_clut", clut)?;
+            model.change_clut(names::MAT_CLUT, clut)?;
         }
-        let play = model.play("ANM_xpflnut0");
+        let play = model.play(names::ANM_XPFLNUT0);
         let base = &piney_data::tables::battle::of(volume).gimmicks[FLAG_GIMMICK].param.base;
         let mut entry = EntryObj::default();
         entry.delete_cmnd(true);
@@ -441,7 +442,7 @@ impl RaceFiles {
     pub fn read(archive: &Archive) -> piney_data::Result<RaceFiles> {
         let text = SceneFile::read(archive, TEXT_FILE)?;
         let cup = SceneFile::read(archive, CUP_FILE)?;
-        let tex = ["TEX_xp_tim_1", "TEX_xpflag02", "TEX_xpflag03", "TEX_xpflag04"]
+        let tex = [names::TEX_XP_TIM_1, names::TEX_XPFLAG02, names::TEX_XPFLAG03, names::TEX_XPFLAG04]
             .map(|t| WindowTexture::read_named(archive, TEXT_FILE, t, None));
         Ok(RaceFiles { text, cup, tex })
     }
@@ -539,8 +540,8 @@ impl Race {
             done: false,
             end: false,
             pc: Pc::Start,
-            count_play: files.anm(Clip::Count, "ANM_xp_count_a"),
-            chnut_play: files.anm(Clip::Chnut, "ANM_xpchnut0"),
+            count_play: files.anm(Clip::Count, names::ANM_XP_COUNT_A),
+            chnut_play: files.anm(Clip::Chnut, names::ANM_XPCHNUT0),
             cup_play: None,
             place_play: None,
             out_play: None,
@@ -1015,7 +1016,7 @@ impl crate::town::cast::TownCast {
                         r.sub = 3;
                         r.state = 2;
                     } else {
-                        r.over_play = r.files.anm(Clip::Over, "ANM_xp_over_a");
+                        r.over_play = r.files.anm(Clip::Over, names::ANM_XP_OVER_A);
                         r.sub += 1;
                     }
                     self.race_after(world, r, host);
@@ -1042,7 +1043,7 @@ impl crate::town::cast::TownCast {
                     }
                     // Kite by the breeder, facing him.
                     let at = t.end_pos[s].map(f32::to_bits);
-                    let breeder = crate::grunty::dummy(&world.area.core().file, "DMY_merchant6").map(|d| d.0);
+                    let breeder = crate::grunty::dummy(&world.area.core().file, names::DMY_MERCHANT6).map(|d| d.0);
                     let mut rot = world.kite().dirc();
                     rot[2] = breeder.map_or(rot[2], |b| piney_battle::geom::get_dirc(at, b));
                     world.put_kite(at, rot);
@@ -1133,7 +1134,7 @@ impl crate::town::cast::TownCast {
                 r.cup_play = r.files.anm(Clip::Cup, t.cup_anms[k]);
                 r.place_play = r.files.anm(Clip::Place, t.place_anms[k]);
             }
-            _ => r.out_play = r.files.anm(Clip::Out, "ANM_xp_out_a"),
+            _ => r.out_play = r.files.anm(Clip::Out, names::ANM_XP_OUT_A),
         }
     }
 

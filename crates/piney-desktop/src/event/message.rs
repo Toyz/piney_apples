@@ -8,6 +8,7 @@
 
 use piney_data::archive::Archive;
 use piney_data::ccs::Ccs;
+use piney_data::names;
 use piney_draw::TexRef;
 
 use crate::draw::anm::Ctx;
@@ -21,7 +22,7 @@ use piney_data::tables::kanji;
 pub const MENU_LAYER: i16 = 242;
 /// The window texture's file and chunks (`ccInitMenuWindow`).
 pub const WINDOW_FILE: &str = "xwindow";
-pub const WINDOW_TEX: &str = "TEX_xwindo00";
+pub const WINDOW_TEX: &str = names::TEX_XWINDO00;
 pub const WINDOW_CLUT: &str = "CLT_xwindo00";
 /// `type`: the speech window and the information window.
 pub const TYPE_SPEECH: i16 = 5;

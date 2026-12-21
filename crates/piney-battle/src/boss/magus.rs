@@ -16,6 +16,7 @@ use crate::camera::CamId;
 use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, PI, V4, get_dirc, pi_limit, rand_f};
 use piney_data::field::ee;
 use piney_data::libm;
+use piney_data::names;
 use piney_data::tables::combat;
 use piney_data::volume::Volume;
 
@@ -61,7 +62,7 @@ pub const LEAF_OBJS: [&str; LEAVES] = [
     "OBJ_ex31leaf11",
 ];
 pub const LIGHT_OBJS: [&str; LEAVES] = [
-    "OBJ_ex31ligh",
+    names::OBJ_EX31LIGH,
     "OBJ_ex31ligh01",
     "OBJ_ex31ligh02",
     "OBJ_ex31ligh03",
@@ -76,7 +77,7 @@ pub const LIGHT_OBJS: [&str; LEAVES] = [
 ];
 /// The laser's clip, and its objects that are the shocks
 /// (`OBJ_ex31les00`-`55`, every fifth).
-const LASER_CLIP: &str = "ANM_ex31atc2";
+const LASER_CLIP: &str = names::ANM_EX31ATC2;
 pub const SHOCK_OBJS: [&str; LEAVES] = [
     "OBJ_ex31les00",
     "OBJ_ex31les05",

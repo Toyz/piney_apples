@@ -6,6 +6,7 @@
 
 use piney_data::field::ee;
 use piney_data::libm;
+use piney_data::names;
 
 use super::{Gen, Held, LEAF_ROW, LEAVES, Leaves, Magus, Pic, Place};
 use crate::boss::GenOp;
@@ -245,7 +246,7 @@ fn think(ls: &mut Leaves, k: usize, mb: &mut BossBase, mx: &mut Magus, cx: &mut 
 fn change_action(p: &mut Part<Leaf>, cx: &mut Cx, n: i16, forbid: i16, af: bool) {
     p.b.base.change_action(cx, n, forbid, af);
     if af && p.b.base.act_num == act::FIRE {
-        p.b.base.anm.set("ANM_ex31exp1", cx.clips);
+        p.b.base.anm.set(names::ANM_EX31EXP1, cx.clips);
     }
     p.b.base.anm_status = 0;
 }
@@ -292,7 +293,7 @@ fn init(p: &mut Part<Leaf>, mb: &BossBase, hang: &[V4; LEAVES], cx: &mut Cx) {
     cx.scene.chars[me].pos = pos;
     p.b.base.dirc = mb.dirc;
     p.x.vec_rot = p.b.base.dirc;
-    let clip = if p.x.slave_id & 1 != 0 { "ANM_ex31atc1" } else { "ANM_ex31atc0" };
+    let clip = if p.x.slave_id & 1 != 0 { names::ANM_EX31ATC1 } else { names::ANM_EX31ATC0 };
     p.b.base.anm.set(clip, cx.clips);
     p.x.anm_end = 0;
     let ch = &mut cx.scene.chars[me];
@@ -440,7 +441,7 @@ fn on_drop(p: &mut Part<Leaf>, cx: &mut Cx) {
     let ch = &mut cx.scene.chars[me];
     ch.pos = pos;
     ch.pos_p = pp;
-    let clip = if p.x.slave_id & 1 != 0 { "ANM_ex31lea1" } else { "ANM_ex31lea0" };
+    let clip = if p.x.slave_id & 1 != 0 { names::ANM_EX31LEA1 } else { names::ANM_EX31LEA0 };
     p.b.base.anm.set(clip, cx.clips);
     cx.out(Pic::Dust { pos });
     cx.out(Out::Se3dNote { se: 56, pos, note: 72 });
@@ -647,7 +648,7 @@ pub(crate) fn affect(b: &mut BossBase, cx: &mut Cx) {
 fn leaf_change_action(b: &mut BossBase, cx: &mut Cx, n: i16, forbid: i16) {
     b.change_action(cx, n, forbid, true);
     if b.act_num == act::FIRE {
-        b.anm.set("ANM_ex31exp1", cx.clips);
+        b.anm.set(names::ANM_EX31EXP1, cx.clips);
     }
     b.anm_status = 0;
 }

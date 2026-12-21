@@ -12,6 +12,7 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 use piney_data::field::{Field, Kind};
 use piney_data::keyed::Keyed;
+use piney_data::names;
 use piney_data::tables::world::Fieldmapicon;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::Ctx;
@@ -192,7 +193,7 @@ impl FieldMap {
         pixels.resize(256 * 256, 0);
         paint_heights(&mut pixels, field);
         let clut = Colours::keyed(file.file_key(), t.clut, &cluts);
-        let arrow = WindowTexture::read_named(archive, "xallow0", "TEX_xallow0", None)
+        let arrow = WindowTexture::read_named(archive, "xallow0", names::TEX_XALLOW0, None)
             .ok_or_else(|| piney_data::Error::NotFound("xallow0::TEX_xallow0".into()))?;
         let view = LayerView::frame(340.0, 28.0, 160.0, 160.0, 1.0, 1.0);
         let places = vec![

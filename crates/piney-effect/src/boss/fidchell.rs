@@ -12,6 +12,7 @@ use piney_battle::boss::Out;
 use piney_battle::boss::fidchell::Pic;
 use piney_battle::boss::fidchell::eff::{self as rules, Fx};
 use piney_battle::rand::Rng;
+use piney_data::names;
 use piney_data::volume::Volume;
 use piney_data::vu0;
 
@@ -59,7 +60,9 @@ impl Spell {
             Fx::Meteo(m) => Pics::Meteo(
                 m.meteors
                     .iter()
-                    .map(|_| (AnmObj::new(cx, "particle", "ANM_x300"), cx.assets.find("particle", "CMP_x100"), 0))
+                    .map(|_| {
+                        (AnmObj::new(cx, "particle", names::ANM_X300), cx.assets.find("particle", names::CMP_X100), 0)
+                    })
                     .collect(),
             ),
             Fx::Storm(s) => Pics::Storm(
@@ -68,13 +71,13 @@ impl Spell {
                     .map(|_| {
                         let mut e = particle_eff(cx, "EFF_x011");
                         if let Some(e) = e.as_mut() {
-                            e.clut = cx.assets.find("particle", "CLT_x011c2");
+                            e.clut = cx.assets.find("particle", names::CLT_X011C2);
                         }
-                        (cx.assets.find("particle", "CMP_x012"), e)
+                        (cx.assets.find("particle", names::CMP_X012), e)
                     })
                     .collect(),
             ),
-            Fx::Tower(_) => Pics::Tower(cx.assets.find("particle", "CMP_x101b")),
+            Fx::Tower(_) => Pics::Tower(cx.assets.find("particle", names::CMP_X101B)),
         };
         Spell { fx, rules_slot, pics }
     }

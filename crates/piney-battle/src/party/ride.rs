@@ -7,6 +7,7 @@
 //! runtime's. World calls go through [`RideWorld`]; what shows or sounds is an
 //! [`Out`]. docs/engine/grunty-ride.md has the whole.
 
+use piney_data::names;
 use piney_data::volume::Volume;
 
 use crate::geom::{self, F, MINUS_ONE, ONE, PI, V4, VF0, add, cosf, div, from_int, le, lt, mul, neg, sinf, sub};
@@ -72,8 +73,12 @@ const FOOD_TYPE: i32 = 0x0080_0000;
 
 /// The Grunty's legs whose places the dust starts from, by the bits of
 /// [`paw_smoke`]'s mask, and the puff's life.
-pub const LEGS: [(i32, &str, i32); 4] =
-    [(1, "OBJ_t0 fl leg2", 35), (2, "OBJ_t0 fr leg2", 35), (4, "OBJ_t0 rl leg2", 37), (8, "OBJ_t0 rr leg2", 37)];
+pub const LEGS: [(i32, &str, i32); 4] = [
+    (1, names::OBJ_T0_FL_LEG2, 35),
+    (2, names::OBJ_T0_FR_LEG2, 35),
+    (4, names::OBJ_T0_RL_LEG2, 37),
+    (8, names::OBJ_T0_RR_LEG2, 37),
+];
 
 /// `ccLandHitCheck`'s mask, the walls' (`ccHitCheckLM2`, the body's
 /// `mask2`) and the body's kind.
@@ -1366,6 +1371,7 @@ pub fn exit_place(t: &RideTables, plw_pos: V4, plw_rot: V4, slot: usize) -> V4 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use piney_data::names;
 
     #[test]
     fn the_stick_eases_in() {
@@ -1379,10 +1385,10 @@ mod tests {
 
     #[test]
     fn the_grunty_clip_names_its_kind() {
-        let t = RideTables { anims_pg: vec!["ANM_cdg0nut0".into()], ..RideTables::default() };
-        assert_eq!(t.anim_pg(0, 0), "ANM_cdg0nut0");
-        assert_eq!(t.anim_pg(0, 1), "ANM_cdg2nut0");
-        assert_eq!(t.anim_pg(0, 8), "ANM_cdg9nut0");
+        let t = RideTables { anims_pg: vec![names::ANM_CDG0NUT0.into()], ..RideTables::default() };
+        assert_eq!(t.anim_pg(0, 0), names::ANM_CDG0NUT0);
+        assert_eq!(t.anim_pg(0, 1), names::ANM_CDG2NUT0);
+        assert_eq!(t.anim_pg(0, 8), names::ANM_CDG9NUT0);
     }
 
     #[test]

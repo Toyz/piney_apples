@@ -5,6 +5,7 @@
 //! and cloud layers on `bgLayer[5]` scrolled in U (docs/engine/root-towns.md).
 
 use piney_data::classes::TownGameClass;
+use piney_data::names;
 use piney_desktop::ExeScroll;
 
 use crate::draw::OBJ_LAYER;
@@ -19,20 +20,20 @@ use crate::systems::{DRAW_BG, Hook, Kind, PASSES, Step, SystemDef};
 use crate::town::{BASE_TOWN, FogParams, TownDef};
 
 /// `DrawBG`'s clumps: the sky, the sun, the three cloud layers.
-pub const SKY: &str = "CMP_sr4bac1";
-pub const SUN: &str = "CMP_sr4sun1";
-pub const CLOUD_SKY: [&str; 3] = ["CMP_sr4clo1_1", "CMP_sr4clo1_2", "CMP_sr4clo2"];
+pub const SKY: &str = names::CMP_SR4BAC1;
+pub const SUN: &str = names::CMP_SR4SUN1;
+pub const CLOUD_SKY: [&str; 3] = [names::CMP_SR4CLO1_1, names::CMP_SR4CLO1_2, names::CMP_SR4CLO2];
 /// The sun's place, and `LENSFLARE::Draw`'s sun.
-pub const SUN_POINT: &str = "DMY_sr4lig1point";
+pub const SUN_POINT: &str = names::DMY_SR4LIG1POINT;
 /// The light animation and `town04Light` (OUT gcmn 0x00601210).
-pub const LIGHT_ANIM: &str = "ANM_sr4bac1a";
+pub const LIGHT_ANIM: &str = names::ANM_SR4BAC1A;
 pub const LIGHTS: [(i32, &str); 6] = [
-    (0, "LGT_sr4lig1"),
-    (1, "LGT_sr4omn1"),
-    (1, "LGT_sr4omn2"),
-    (1, "LGT_sr4omn3"),
-    (1, "LGT_sr4omn4"),
-    (1, "LGT_sr4omn5"),
+    (0, names::LGT_SR4LIG1),
+    (1, names::LGT_SR4OMN1),
+    (1, names::LGT_SR4OMN2),
+    (1, names::LGT_SR4OMN3),
+    (1, names::LGT_SR4OMN4),
+    (1, names::LGT_SR4OMN5),
 ];
 
 /// `SetFog(1500, 10000, 0, 30, 0x00c8f0fb)` (0x00439ed8) and the same
@@ -57,10 +58,10 @@ const BG5: i16 = -50;
 /// scroll; in crisis (`town04d`) the clumps over the sky, on
 /// `bgLayer[2]`-`[4]`, `MAT_sr4dat1_2` by the second in U, `_3` in U and V.
 const MATS: [MatScroll; 4] = [
-    MatScroll::u("MAT_sr4clo1", 0),
-    MatScroll::u("MAT_sr4clo2", 0),
-    MatScroll::u("MAT_sr4dat1_2", 1),
-    MatScroll::uv("MAT_sr4dat1_3", 1),
+    MatScroll::u(names::MAT_SR4CLO1, 0),
+    MatScroll::u(names::MAT_SR4CLO2, 0),
+    MatScroll::u(names::MAT_SR4DAT1_2, 1),
+    MatScroll::uv(names::MAT_SR4DAT1_3, 1),
 ];
 
 const fn cloud_sky(name: &'static str) -> SkyClump {
@@ -80,9 +81,9 @@ static SKY_CLUMPS: SkyDef = SkyDef {
             crisis: false,
             fog: false,
         },
-        SkyClump::crisis("CMP_sr4dat1_1", -80),
-        SkyClump::crisis("CMP_sr4dat1_2", -70),
-        SkyClump::crisis("CMP_sr4dat1_3", -60),
+        SkyClump::crisis(names::CMP_SR4DAT1_1, -80),
+        SkyClump::crisis(names::CMP_SR4DAT1_2, -70),
+        SkyClump::crisis(names::CMP_SR4DAT1_3, -60),
         cloud_sky(CLOUD_SKY[0]),
         cloud_sky(CLOUD_SKY[1]),
         cloud_sky(CLOUD_SKY[2]),
@@ -97,7 +98,7 @@ static FLARE: FlareDef = FlareDef::at(SUN_POINT, FlareDraw::LensFlare);
 /// while the race runs.
 static MINIMAP: MinimapDef = MinimapDef {
     signs: SignTable::Rt04,
-    tex: "TEX_sr4map1",
+    tex: names::TEX_SR4MAP1,
     step: (0x3f4c_cccd, 0x3f4c_cccd),
     race: true,
     later_only: true,

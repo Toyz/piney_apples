@@ -130,6 +130,7 @@ fn has_mesh(file: &piney_desktop::assets::SceneFile, model: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use piney_data::names;
 
     const M: M4 = [[ONE, 0, 0, 0], [0, 0x4000_0000, 0, 0], [0, 0, ONE, 0], [0x4120_0000, 0, 0xc2c8_0000, ONE]];
 
@@ -139,7 +140,7 @@ mod tests {
         let a = &fx.assets;
         // CMP_x032: one node, at the clump's matrix and transparency; none
         // at 1/128.
-        let ring = a.find("particle", "CMP_x032").unwrap();
+        let ring = a.find("particle", names::CMP_X032).unwrap();
         let d = clump(a, ring, &M, 0x3f00_0000);
         assert_eq!(d.len(), 1);
         assert_eq!(
@@ -149,12 +150,12 @@ mod tests {
         assert!(clump(a, ring, &M, MIN_TRANSPARENCY).is_empty());
         // A dummy node's empty model is not drawn: CMP_x100 draws its two
         // children only.
-        assert_eq!(clump(a, a.find("particle", "CMP_x100").unwrap(), &M, ONE).len(), 2);
+        assert_eq!(clump(a, a.find("particle", names::CMP_X100).unwrap(), &M, ONE).len(), 2);
         // ANM_xdhdref0: ExtObj copies drawn one each (35 tracks), faded
         // one by one.
-        let drain = a.find("drain", "ANM_xdhdref0").unwrap();
+        let drain = a.find("drain", names::ANM_XDHDREF0).unwrap();
         let f = &a.files[drain.file];
-        let mut play = Play::new(f, "ANM_xdhdref0").unwrap();
+        let mut play = Play::new(f, names::ANM_XDHDREF0).unwrap();
         for _ in 0..20 {
             play.forward(f);
         }

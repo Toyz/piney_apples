@@ -4,6 +4,7 @@
 //! but maybe he needs some help?"). The monster's weapon flashes and the
 //! fight's hit marks belong on the fight, never on Kite.
 
+use piney_data::names;
 use piney_draw::{Cmd, PrimKind};
 use piney_input::{Buttons, Raw};
 
@@ -66,7 +67,7 @@ fn the_show(hold: u64, mut each: impl FnMut(&Session, &Frame, u64)) -> Option<Ve
                 flash: !c.rays.is_empty(),
                 strips,
                 draws: census.effect_draws.len(),
-                rings: census.effect_draws.iter().any(|d| d == "CMP_x037"),
+                rings: census.effect_draws.iter().any(|d| d == names::CMP_X037),
             });
             each(s, &frame, f);
         }

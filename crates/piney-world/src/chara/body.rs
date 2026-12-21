@@ -12,6 +12,8 @@ use std::sync::Arc;
 
 use glam::Mat4;
 use piney_data::archive::Archive;
+use piney_data::ccs::ObjId;
+use piney_data::names;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::layers::Layers;
@@ -19,11 +21,11 @@ use piney_desktop::draw::layers::Layers;
 use crate::chara::kite::light_matrix;
 use crate::chara::pose::Play;
 use crate::draw::{self, CHAR_LAYER, Draw};
-use crate::ee::{self, V4};
+use crate::ee::{self, ONE, V4};
 use crate::town::TownLights;
 
 /// The skeleton every playable and non-playable character file carries.
-pub const TRALL: &str = "CMP_trall";
+pub const TRALL: &str = names::CMP_TRALL;
 
 /// Member `id`'s weapon file and job as `ccAddRequestFileListEquip`
 /// (gcmn 0x005a14b0) finds them for [`Body::equip_weapon`]:
@@ -54,6 +56,9 @@ pub struct Attached {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Body {
     pub file: Keyed<SceneFile>,
+    /// Its feet (`OBJ_t0 l foot`, `OBJ_t0 r foot`), where a step's dust
+    /// goes; none on a body without them.
+    pub feet: Option<[ObjId; 2]>,
     /// The clump's node objects, by slot (`ccClump`'s node table: skin and
     /// bone meshes index it).
     pub nodes: Vec<u32>,
@@ -115,7 +120,8 @@ impl Body {
             .filter(|o| !nodes.contains(o))
             .filter_map(|o| clumps.iter().find(|n| n.contains(&o)).map(|n| (o, n.clone())))
             .collect();
-        Ok(Body { file, nodes, attached: Vec::new(), tex_swaps: Vec::new(), blend: None, morphers, model_clumps })
+        let feet = file.ccs.obj(names::OBJ_T0_L_FOOT).zip(file.ccs.obj(names::OBJ_T0_R_FOOT)).map(|(l, r)| [l, r]);
+        Ok(Body { file, feet, nodes, attached: Vec::new(), tex_swaps: Vec::new(), blend: None, morphers, model_clumps })
     }
 
     /// The targets and weights `model` is bent by in `morph` (its
@@ -132,6 +138,16 @@ impl Body {
     /// own nodes with that name. A character file also has an object of each
     /// node's name in every animation (ExtObj copies) that nothing poses;
     /// only the clump's count.
+    /// Its feet's places in `worlds` (the objects' world matrices).
+    pub fn feet_in(&self, worlds: &HashMap<u32, Mat4>) -> Option<[V4; 2]> {
+        let foot = |o: ObjId| {
+            let t = worlds.get(&o.index())?.w_axis;
+            Some([t.x.to_bits(), t.y.to_bits(), t.z.to_bits(), ONE])
+        };
+        let [l, r] = self.feet?;
+        Some([foot(l)?, foot(r)?])
+    }
+
     pub fn node(&self, name: &str) -> Option<u32> {
         self.nodes.iter().copied().find(|&o| self.file.ccs.object_name(o) == Some(name))
     }
@@ -153,8 +169,8 @@ impl Body {
     /// 3's one model on the left, every other job's on the right. False
     /// when the file cannot be read.
     pub fn equip_weapon(&mut self, archive: &Arc<Archive>, weapon: &str, job: i16) -> bool {
-        const L: &str = "OBJ_t0 l hand";
-        const R: &str = "OBJ_t0 r hand";
+        const L: &str = names::OBJ_T0_L_HAND;
+        const R: &str = names::OBJ_T0_R_HAND;
         let Ok(file) = SceneFile::read(archive, weapon) else { return false };
         match job {
             0 => {
@@ -462,7 +478,7 @@ mod tests {
     fn a_fallen_gott_statue_stays_drawn() {
         let Some(archive) = crate::town::tests::archive() else { return };
         for e in ["a", "d", "e", "f", "l", "t", "w"] {
-            let b = Body::read(&archive, &format!("xgs{e}bod1"), "CMP_trall").unwrap();
+            let b = Body::read(&archive, &format!("xgs{e}bod1"), names::CMP_TRALL).unwrap();
             for (anim, frame) in [(format!("ANM_xgs{e}dwn0"), 140u32), (format!("ANM_xgs{e}nut1"), 1)] {
                 let mut p = crate::chara::pose::Play::new(&b.file, &anim).unwrap();
                 (p.time, p.posed) = (frame * 256, frame * 256);

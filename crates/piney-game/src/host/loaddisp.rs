@@ -8,6 +8,7 @@
 //! card's layout is in docs/engine/field-walk.md.
 
 use piney_data::archive::Archive;
+use piney_data::names;
 use piney_data::tables::kanji;
 use piney_data::tables::loaddisp;
 use piney_data::tables::sjis::encode;
@@ -24,9 +25,9 @@ use piney_world::area::Scene;
 
 /// The loading screen's files and animation.
 const LOAD_FILE: &str = "xdl_load";
-const LOAD_ANM: &str = "ANM_xdl_lod1";
+const LOAD_ANM: &str = names::ANM_XDL_LOD1;
 const TITLE_FILE: &str = "xdl_tit";
-const TITLE_TEX: &str = "TEX_xdl_tit";
+const TITLE_TEX: &str = names::TEX_XDL_TIT;
 
 /// Frames the card holds at full, then fades over, once the area has
 /// started.

@@ -8,6 +8,7 @@
 //! button. Texts are `ccKanji` `Init(3, 16)` with the drop shadow.
 
 use piney_data::keyed::Keyed;
+use piney_data::names;
 
 use piney_data::tables::sjis::encode;
 use piney_data::tables::title;
@@ -54,7 +55,7 @@ pub const CUR_LAYER: i16 = RES_LAYER;
 pub const INFO_LAYER: i16 = RESK_LAYER;
 /// `Back[3]`: the Data page for choosing a card slot, and for card slot 1's
 /// and slot 2's lists; each is stepped once in `SetData` and drawn still.
-pub const BACK_ANM: [&str; 3] = ["ANM_xddsel60", "ANM_xddsel61", "ANM_xddsel62"];
+pub const BACK_ANM: [&str; 3] = [names::ANM_XDDSEL60, names::ANM_XDDSEL61, names::ANM_XDDSEL62];
 /// Sounds: the cursor moved, and the jingle for "Formatted", "Save data
 /// created." and "Data saved.".
 pub const SE_MOVE: Se = Se(6);

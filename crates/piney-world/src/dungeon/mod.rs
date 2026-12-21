@@ -20,6 +20,7 @@ use piney_data::archive::Archive;
 use piney_data::ccs::Ccs;
 use piney_data::dungeon::{self, DOWN, Dummies, FogRow, NO_ROOM, RealMap, RoomSize, Rotation, Tables, UP, special};
 use piney_data::light::{self, Light};
+use piney_data::names;
 use piney_data::save::SaveData;
 use piney_data::volume::Volume;
 use piney_data::vu0::{UNIT, invers, mul_matrix, rot_matrix, trans_matrix};
@@ -53,9 +54,9 @@ const THROUGH: F = 0x448c_a000;
 const MAP: i32 = dungeon::MAP as i32;
 /// The name `MakeRoom` finds the player's arrival spot by
 /// (`ccAnm::GetSubstAdrsF`, @3158).
-const START_DUMMY: &str = "OBJ_0ppp";
+const START_DUMMY: &str = names::OBJ_0PPP;
 /// Where an event room stands the party (@7704).
-const USER_POINT: &str = "OBJ_user_point";
+const USER_POINT: &str = names::OBJ_USER_POINT;
 
 /// `ccSaveData`'s `areaBan` (+0x6548): 32 rooms (area, dungeon, floor,
 /// block) as four signed bytes each, a free entry all -1.
@@ -270,7 +271,7 @@ impl Rooms {
 
 /// The water's own object, whose model water 0 draws with the picture
 /// behind it (@5659).
-const WATER_OBJ: &str = "OBJ_f_8s40_";
+const WATER_OBJ: &str = names::OBJ_F_8S40_;
 
 impl Rooms {
     /// The scene file an anm plays from (the event room's `spccs`, else
@@ -496,7 +497,7 @@ pub struct Block {
 }
 
 /// The clump `SetDoor` makes the ban block of (`@7310`).
-const BLOCK_CLUMP: &str = "CMP_o_block_m0_";
+const BLOCK_CLUMP: &str = names::CMP_O_BLOCK_M0_;
 /// `SetDoor`'s starting distance for the four candidates (400,000).
 const FAR: F = 0x47c3_5000;
 
@@ -511,7 +512,7 @@ enum Steps {
 
 /// The door leaf `MoveDoor` lowers and takes off the list
 /// (`GetSubstAdrsF("OBJ_w_9e20_")`, @8658).
-const LEAF: &str = "OBJ_w_9e20_";
+const LEAF: &str = names::OBJ_W_9E20_;
 /// How far the leaf sinks a frame while a door closes (6.4, 0x40cccccd).
 const LEAF_DROP: F = 0x40cc_cccd;
 

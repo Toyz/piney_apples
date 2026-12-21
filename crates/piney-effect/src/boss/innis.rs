@@ -7,6 +7,7 @@
 //! generators Innis and its images start (`innis::Gen`).
 
 use piney_battle::boss::innis::{Call, Element, Gen, Missile as Flight, Shown};
+use piney_data::names;
 use piney_data::vu0;
 
 use crate::boss::{Tables, WaveShock, ff_row, gen_row, va};
@@ -76,20 +77,20 @@ impl Missile {
         let first = no == 1;
         let (pics, rows): (Pics, &[(u32, u32)]) = match element {
             Element::Ice => {
-                let burst = first.then(|| AnmObj::new(cx, "particle", "ANM_x305")).flatten().map(|mut a| {
+                let burst = first.then(|| AnmObj::new(cx, "particle", names::ANM_X305)).flatten().map(|mut a| {
                     let d = &cx.spells.data.draw;
                     let subst: Vec<(String, String)> =
                         (0..4).map(|k| (d.subst[k].clone(), format!("{}{ICE_CLUT}", d.clut[k]))).collect();
                     a.change_clut(cx, &subst);
                     a
                 });
-                let hit = first.then(|| AnmObj::new(cx, "xeffect", "ANM_ex31lhit")).flatten();
-                (Pics::Ice { crystal: cx.assets.find("particle", "CMP_x202a"), hit, burst }, &[(0, 0)])
+                let hit = first.then(|| AnmObj::new(cx, "xeffect", names::ANM_EX31LHIT)).flatten();
+                (Pics::Ice { crystal: cx.assets.find("particle", names::CMP_X202A), hit, burst }, &[(0, 0)])
             }
             Element::Lightning => {
-                (Pics::Lightning { bolt: cx.assets.find("particle", "CMP_x500") }, &[(1, 12), (2, 1)])
+                (Pics::Lightning { bolt: cx.assets.find("particle", names::CMP_X500) }, &[(1, 12), (2, 1)])
             }
-            Element::Blaze => (Pics::Blaze { ball: AnmObj::new(cx, "particle", "ANM_x300") }, &[(3, 2), (4, 3)]),
+            Element::Blaze => (Pics::Blaze { ball: AnmObj::new(cx, "particle", names::ANM_X300) }, &[(3, 2), (4, 3)]),
         };
         // Made in order, then started in order.
         let gens: Vec<_> = rows.iter().filter_map(|&(row, ff)| trail(cx, t, row, ff, anchor)).collect();
@@ -297,7 +298,7 @@ impl Missile {
             }
             Element::Blaze => {
                 dust::enemy_eff_dust(cx, pos, 10, 0x40a0_0000, dust::DUST_LIFE, dust::DUST_TEX);
-                self.pics = Pics::Blaze { ball: AnmObj::new(cx, "particle", "ANM_x305") };
+                self.pics = Pics::Blaze { ball: AnmObj::new(cx, "particle", names::ANM_X305) };
             }
             Element::Lightning => {}
         }

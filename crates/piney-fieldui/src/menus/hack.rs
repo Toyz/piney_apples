@@ -8,6 +8,7 @@
 //! 15. The steps are in docs/engine/field-ui.md (the gate hack).
 
 use piney_data::keyed::Keyed;
+use piney_data::names;
 
 use piney_data::vu0;
 use piney_desktop::assets::SceneFile;
@@ -149,9 +150,9 @@ fn forward(a: &mut Anm, m: &mut MenuCtrl) -> bool {
 impl HackMenu {
     /// `new ccHackMenu(ccs)`.
     pub fn new(scene: Option<&Keyed<SceneFile>>, protect: [i32; 8], m: &mut MenuCtrl) -> HackMenu {
-        let cam = anm("cam", scene, "ANM_xdhcamer", m);
-        let back = anm("back", scene, "ANM_xdhback0", m);
-        let mut crystals = anm("crystal", scene, "ANM_xdhcrys0", m);
+        let cam = anm("cam", scene, names::ANM_XDHCAMER, m);
+        let back = anm("back", scene, names::ANM_XDHBACK0, m);
+        let mut crystals = anm("crystal", scene, names::ANM_XDHCRYS0, m);
         // GetSubstAdrs("OBJ_xdhon*"): the lit crystals hidden; then each
         // slot's unlit ones past its count.
         for o in crystals.objects_prefixed("OBJ_xdhon") {
@@ -166,9 +167,9 @@ impl HackMenu {
                 }
             }
         }
-        let mat = crystals.object_named("OBJ_xdhroll").map_or(vu0::UNIT, |o| crystals.local_of(o));
-        let frame_anm = anm("frame", scene, "ANM_xdhfram0", m);
-        let comp = anm("comp", scene, "ANM_xdhcomp0", m);
+        let mat = crystals.object_named(names::OBJ_XDHROLL).map_or(vu0::UNIT, |o| crystals.local_of(o));
+        let frame_anm = anm("frame", scene, names::ANM_XDHFRAM0, m);
+        let comp = anm("comp", scene, names::ANM_XDHCOMP0, m);
         // hackMask: SetPrim(4, 0), SetTex(xdhhack, TEX_xdhroma1) on the mask
         // layer, cells 56 x 48 (drawn 56 x 50), four a row.
         let mut mask = Spr::new(Obj::HackMask, 64);
@@ -265,7 +266,7 @@ impl HackMenu {
         let back = self.back.clone();
         if ended {
             let scene = x.texts.hack.scene.clone();
-            set_anm(&mut self.back, scene.as_ref(), "ANM_xdhback1", m);
+            set_anm(&mut self.back, scene.as_ref(), names::ANM_XDHBACK1, m);
         }
         let mut roll = None;
         if self.crystal {
@@ -281,7 +282,7 @@ impl HackMenu {
             } else if angle < -PI {
                 angle = add(PI, add(PI, angle));
             }
-            if let Some(o) = self.crystals.object_named("OBJ_xdhroll") {
+            if let Some(o) = self.crystals.object_named(names::OBJ_XDHROLL) {
                 // sceVu0RotMatrixZ(unit, angle), then MulMatrix(mat, it).
                 let turn = vu0::rot_matrix_z(&vu0::UNIT, angle.to_bits());
                 self.crystals.set_local(o, vu0::mul_matrix(&self.mat, &turn));
@@ -710,7 +711,7 @@ fn out(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let scene = x.texts.hack.scene.clone();
     if let Some(mut h) = m.hack.take() {
         h.frame = true;
-        set_anm(&mut h.frame_anm, scene.as_ref(), "ANM_xdhfram1", m);
+        set_anm(&mut h.frame_anm, scene.as_ref(), names::ANM_XDHFRAM1, m);
         h.font_status = 3;
         m.hack = Some(h);
     }

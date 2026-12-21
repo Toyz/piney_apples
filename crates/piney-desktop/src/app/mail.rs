@@ -7,6 +7,7 @@
 //! window tiles are cells of `TEX_xddcurs1` (64 x 64).
 
 use piney_data::keyed::Keyed;
+use piney_data::names;
 
 use glam::Vec3;
 use piney_data::tables::desktop;
@@ -56,8 +57,8 @@ pub const ICON_SCALE_STEP: u32 = 0x3c44_9ba6;
 pub const ICON_SCALE_TOP: u32 = 0x3fa6_6666;
 /// `ANM_xddphot0`, the photo frame, and the object whose position and
 /// transparency the sender's photo takes.
-pub const PHOT_ANM: &str = "ANM_xddphot0";
-pub const PHOT_OBJ: &str = "OBJ_xddphoto";
+pub const PHOT_ANM: &str = names::ANM_XDDPHOT0;
+pub const PHOT_OBJ: &str = names::OBJ_XDDPHOTO;
 
 /// The cells of `TEX_xddcurs1` (wu, wv in 1/16 texels; w, h).
 pub mod cell {
@@ -1301,7 +1302,7 @@ pub fn frame(r: [f32; 4]) -> LayerView {
 
 /// `xddesk01::TEX_xddcurs1` and its height.
 pub(crate) fn cursor_texture(desk: &SceneFile) -> (TexRef, i32) {
-    let tex = desk.ccs.find_object("TEX_xddcurs1").unwrap_or(0);
+    let tex = desk.ccs.find_object(names::TEX_XDDCURS1).unwrap_or(0);
     let clut = desk.ccs.find_object("CLT_xddcurs1").unwrap_or(0);
     (TexRef::Ccs { file: desk.stem.clone(), texture: tex, clut }, 64)
 }

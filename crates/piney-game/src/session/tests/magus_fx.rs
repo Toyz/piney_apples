@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use piney_battle::boss::magus::leaf::Leaf;
 use piney_battle::boss::magus::{Laser, Leaves, Magus, act};
+use piney_data::names;
 use piney_input::{Buttons, Raw};
 
 use super::skeith::event_115_session;
@@ -151,8 +152,8 @@ fn magus_shows_its_leaves_needles_and_laser() {
     );
     assert!(anchored > 100, "no marker followed a leaf ({anchored} frames)");
     assert!(hidden > 100 && unhidden == 0, "dropped leaves not hidden: {hidden} hidden, {unhidden} not");
-    assert!(drawn.get("OBJ_ex71body2").is_some_and(|&n| n > 10), "no needles: {drawn:?}");
-    assert!(drawn.get("OBJ_ex31exp1").is_some_and(|&n| n > 10), "no leaf burst: {drawn:?}");
+    assert!(drawn.get(names::OBJ_EX71BODY2).is_some_and(|&n| n > 10), "no needles: {drawn:?}");
+    assert!(drawn.get(names::OBJ_EX31EXP1).is_some_and(|&n| n > 10), "no leaf burst: {drawn:?}");
     assert!(acts.contains(&act::LASER), "no laser: {acts:?}");
     assert!(shocks > 10 && laser_eff > 10, "the shocks not on the ground: {shocks} frames, {laser_eff} drawn");
     assert!(thunder > 30, "no thunder in the laser ({thunder} frames)");

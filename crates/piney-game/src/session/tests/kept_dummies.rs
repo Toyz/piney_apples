@@ -5,6 +5,7 @@
 //! same town keeps the turned marker; going to another town and back reads
 //! the file again, and the marker is the disc's.
 
+use piney_data::names;
 use piney_data::volume::Volume;
 
 use super::*;
@@ -12,7 +13,8 @@ use super::*;
 const ITEM_COMPLETE: usize = offset::EVENT_STATUS + 52;
 /// Each town whose Event NPC turns a marker: the town, the row, the marker
 /// and the heading written (Carmina Gadelica's 177, the fifth town's 179).
-const TURNED: [(u8, i32, &str, i16); 2] = [(2, 177, "DMY_marker_ev01", 24576), (4, 179, "DMY_marker_ev02", -24576)];
+const TURNED: [(u8, i32, &str, i16); 2] =
+    [(2, 177, names::DMY_MARKER_EV01, 24576), (4, 179, names::DMY_MARKER_EV02, -24576)];
 
 /// A new game at town `town`'s gate on Mutation with ITEM COMPLETE's status
 /// set.

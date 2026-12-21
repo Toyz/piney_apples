@@ -6,6 +6,7 @@
 //! through the camera of `ANM_xddcamer`; see `anm.rs`.
 
 use piney_data::keyed::Keyed;
+use piney_data::names;
 
 use piney_data::volume::PerVolume;
 use piney_data::vu0;
@@ -16,45 +17,94 @@ use crate::{Request, SaveState, Se};
 
 /// `Back[5]` (`BackAnm`): the camera, the static back, the tunnel, the
 /// wave and the rainbow.
-pub const BACK_ANM: [&str; 5] = ["ANM_xddcamer", "ANM_xddback0", "ANM_xddtunne", "ANM_xddwave0", "ANM_xddrainb"];
+pub const BACK_ANM: [&str; 5] =
+    [names::ANM_XDDCAMER, names::ANM_XDDBACK0, names::ANM_XDDTUNNE, names::ANM_XDDWAVE0, names::ANM_XDDRAINB];
 pub const BACK_CAMERA: usize = 0;
 pub const BACK_STATIC: usize = 1;
 /// `Back[2..5]` are played and restarted when they end.
 pub const BACK_PLAYED: std::ops::Range<usize> = 2..5;
 /// `IconAnm`: each icon turning slowly (`Icon[0..6]`).
-pub const ICON_ANM: [&str; 6] =
-    ["ANM_xddroll1", "ANM_xddroll2", "ANM_xddroll3", "ANM_xddroll4", "ANM_xddroll5", "ANM_xddroll6"];
+pub const ICON_ANM: [&str; 6] = [
+    names::ANM_XDDROLL1,
+    names::ANM_XDDROLL2,
+    names::ANM_XDDROLL3,
+    names::ANM_XDDROLL4,
+    names::ANM_XDDROLL5,
+    names::ANM_XDDROLL6,
+];
 /// `IconAnm_ON`: the selected icon (`Icon[6..12]`).
-pub const ICON_ANM_ON: [&str; 6] =
-    ["ANM_xddsele1", "ANM_xddsele2", "ANM_xddsele3", "ANM_xddsele4", "ANM_xddsele5", "ANM_xddsele6"];
+pub const ICON_ANM_ON: [&str; 6] = [
+    names::ANM_XDDSELE1,
+    names::ANM_XDDSELE2,
+    names::ANM_XDDSELE3,
+    names::ANM_XDDSELE4,
+    names::ANM_XDDSELE5,
+    names::ANM_XDDSELE6,
+];
 /// `PageTitleAnm_R_O`, `_L_O`, `_R_I`, `_L_I`: a page title leaving or
 /// entering, to the right or the left.
-pub const PAGE_R_OUT: [&str; 6] =
-    ["ANM_xddr_ou1", "ANM_xddr_ou2", "ANM_xddr_ou3", "ANM_xddr_ou4", "ANM_xddr_ou5", "ANM_xddr_ou6"];
-pub const PAGE_L_OUT: [&str; 6] =
-    ["ANM_xddl_ou1", "ANM_xddl_ou2", "ANM_xddl_ou3", "ANM_xddl_ou4", "ANM_xddl_ou5", "ANM_xddl_ou6"];
-pub const PAGE_R_IN: [&str; 6] =
-    ["ANM_xddr_in1", "ANM_xddr_in2", "ANM_xddr_in3", "ANM_xddr_in4", "ANM_xddr_in5", "ANM_xddr_in6"];
-pub const PAGE_L_IN: [&str; 6] =
-    ["ANM_xddl_in1", "ANM_xddl_in2", "ANM_xddl_in3", "ANM_xddl_in4", "ANM_xddl_in5", "ANM_xddl_in6"];
+pub const PAGE_R_OUT: [&str; 6] = [
+    names::ANM_XDDR_OU1,
+    names::ANM_XDDR_OU2,
+    names::ANM_XDDR_OU3,
+    names::ANM_XDDR_OU4,
+    names::ANM_XDDR_OU5,
+    names::ANM_XDDR_OU6,
+];
+pub const PAGE_L_OUT: [&str; 6] = [
+    names::ANM_XDDL_OU1,
+    names::ANM_XDDL_OU2,
+    names::ANM_XDDL_OU3,
+    names::ANM_XDDL_OU4,
+    names::ANM_XDDL_OU5,
+    names::ANM_XDDL_OU6,
+];
+pub const PAGE_R_IN: [&str; 6] = [
+    names::ANM_XDDR_IN1,
+    names::ANM_XDDR_IN2,
+    names::ANM_XDDR_IN3,
+    names::ANM_XDDR_IN4,
+    names::ANM_XDDR_IN5,
+    names::ANM_XDDR_IN6,
+];
+pub const PAGE_L_IN: [&str; 6] = [
+    names::ANM_XDDL_IN1,
+    names::ANM_XDDL_IN2,
+    names::ANM_XDDL_IN3,
+    names::ANM_XDDL_IN4,
+    names::ANM_XDDL_IN5,
+    names::ANM_XDDL_IN6,
+];
 /// `TitleLogo`: the fade under each page title (`Title`).
-pub const TITLE_ANM: [&str; 6] =
-    ["ANM_xddfade1", "ANM_xddfade2", "ANM_xddfade3", "ANM_xddfade4", "ANM_xddfade5", "ANM_xddfade6"];
+pub const TITLE_ANM: [&str; 6] = [
+    names::ANM_XDDFADE1,
+    names::ANM_XDDFADE2,
+    names::ANM_XDDFADE3,
+    names::ANM_XDDFADE4,
+    names::ANM_XDDFADE5,
+    names::ANM_XDDFADE6,
+];
 /// `LogoAnm`: the logo of each icon (`Logo`).
-pub const LOGO_ANM: [&str; 6] =
-    ["ANM_xddlogo1", "ANM_xddlogo2", "ANM_xddlogo3", "ANM_xddlogo4", "ANM_xddlogo5", "ANM_xddlogo6"];
+pub const LOGO_ANM: [&str; 6] = [
+    names::ANM_XDDLOGO1,
+    names::ANM_XDDLOGO2,
+    names::ANM_XDDLOGO3,
+    names::ANM_XDDLOGO4,
+    names::ANM_XDDLOGO5,
+    names::ANM_XDDLOGO6,
+];
 /// `OpenAnm[0]`: the opening (`Opening`).
-pub const OPEN_ANM: &str = "ANM_xddesk01";
+pub const OPEN_ANM: &str = names::ANM_XDDESK01;
 /// `MailviewAnm`: the mail page and the sender's photo frame.
-pub const MAILVIEW_ANM: [&str; 2] = ["ANM_xddpage2", "ANM_xddphot0"];
+pub const MAILVIEW_ANM: [&str; 2] = [names::ANM_XDDPAGE2, names::ANM_XDDPHOT0];
 /// `WebnewsAnm` by `volumeNum` (Infection's is 1: `ANM_xddpage3_1`).
 pub const WEBNEWS_ANM: PerVolume<&str> =
-    PerVolume::new(["ANM_xddpage3_1", "ANM_xddpage3_2", "ANM_xddpage3_3", "ANM_xddpage3_4"]);
-pub const ACCES_ANM: &str = "ANM_xddpage4";
-pub const AUDIO_ANM: &str = "ANM_xddpage5";
-pub const DATA_ANM: [&str; 4] = ["ANM_xddpage6", "ANM_xddsel60", "ANM_xddsel61", "ANM_xddsel62"];
-pub const NEW_ICON_ANM: &str = "ANM_xddnew0";
-pub const BACK_BAR_ANM: &str = "ANM_xddback1";
+    PerVolume::new([names::ANM_XDDPAGE3_1, names::ANM_XDDPAGE3_2, names::ANM_XDDPAGE3_3, names::ANM_XDDPAGE3_4]);
+pub const ACCES_ANM: &str = names::ANM_XDDPAGE4;
+pub const AUDIO_ANM: &str = names::ANM_XDDPAGE5;
+pub const DATA_ANM: [&str; 4] = [names::ANM_XDDPAGE6, names::ANM_XDDSEL60, names::ANM_XDDSEL61, names::ANM_XDDSEL62];
+pub const NEW_ICON_ANM: &str = names::ANM_XDDNEW0;
+pub const BACK_BAR_ANM: &str = names::ANM_XDDBACK1;
 
 /// `IconPos` (set in `SetStream`): where the NEW mark sits over the mail
 /// icon and the news icon.

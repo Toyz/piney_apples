@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use piney_battle::boss::kyvia::core::Core;
 use piney_battle::boss::kyvia::{Disc, SlaveCore};
+use piney_data::names;
 use piney_input::{Buttons, Raw};
 
 use super::kyvia_fx::event_308_disc;
@@ -163,7 +164,7 @@ fn kyvia_s_third_fight_to_its_end() {
         assert!(p.acts.contains(&act), "act {act} not seen: {:?}", p.acts);
     }
     assert_eq!(p.stages, BTreeSet::from([1, 2, 3]));
-    assert!(p.drawn.get("ANM_ex31exp3").is_some_and(|&n| n > 100), "the ball not drawn: {:?}", p.drawn);
+    assert!(p.drawn.get(names::ANM_EX31EXP3).is_some_and(|&n| n > 100), "the ball not drawn: {:?}", p.drawn);
     assert!(p.plasma > 50, "the plasmas not followed ({} frames)", p.plasma);
     assert!(p.music > 5000, "no music in the fight ({} frames)", p.music);
     assert!(p.boss_gone_at.is_some(), "the body never died");

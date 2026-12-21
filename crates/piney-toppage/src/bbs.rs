@@ -8,6 +8,7 @@
 //! posted, 1 new, 3 read, 7 the player's own post waiting to be written out.
 
 use piney_data::keyed::Keyed;
+use piney_data::names;
 
 use piney_data::save::offset;
 use piney_data::tables::kanji;
@@ -38,12 +39,12 @@ pub const POST_WRITE: i8 = 7;
 
 /// The board's animations in `xdttopen0`: the thread list's and the posts'
 /// backgrounds (`Init` 0x00401e6c, 0x00401ea4).
-pub const ANM_THREAD_PAGE: &str = "ANM_xdtbbsa1";
-pub const ANM_MSG_PAGE: &str = "ANM_xdtbbsa0";
+pub const ANM_THREAD_PAGE: &str = names::ANM_XDTBBSA1;
+pub const ANM_MSG_PAGE: &str = names::ANM_XDTBBSA0;
 /// The mask's texture (`Init` 0x00401cc8): the NEW mark, the tree's
 /// branches, the post icon, the scroll bars and arrows, and a column of
 /// dates.
-pub const MASK_TEX: &str = "TEX_xdtbbsp1";
+pub const MASK_TEX: &str = names::TEX_XDTBBSP1;
 /// `new ccMask(96, 0)`.
 pub const MASK_PACKETS: usize = 96;
 

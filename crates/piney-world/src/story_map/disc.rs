@@ -12,6 +12,7 @@ use glam::{Mat4, Vec3};
 use piney_battle::rand::Rng as CcRand;
 use piney_data::classes::StoryMapGameClass;
 use piney_data::dungeon::Rng;
+use piney_data::names;
 use piney_data::statics::DrawPass;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
@@ -47,10 +48,10 @@ static OBJECTS: ObjectsDef = ObjectsDef { layers: LAYERS, ..ObjectsDef::on("EA_O
 /// `bg[0..3]`, each on `bgLayer[k]` (+0x494..+0x4a0), fog off.
 static SKY: SkyDef = SkyDef {
     clumps: &[
-        SkyClump::on("CMP_se1_6bac1", layer::BG0),
-        SkyClump::on("CMP_se1_6clo1_1", layer::BG1),
-        SkyClump::on("CMP_se1_6clo1_2", layer::BG2),
-        SkyClump::on("CMP_se1_6moo1", layer::BG3),
+        SkyClump::on(names::CMP_SE1_6BAC1, layer::BG0),
+        SkyClump::on(names::CMP_SE1_6CLO1_1, layer::BG1),
+        SkyClump::on(names::CMP_SE1_6CLO1_2, layer::BG2),
+        SkyClump::on(names::CMP_SE1_6MOO1, layer::BG3),
     ],
 };
 
@@ -62,13 +63,19 @@ static SCROLLS: ScrollsDef = ScrollsDef {
     wrap: Wrap::Under,
     home: Some(Home::Exe(ExeScroll::DiscBg)),
     first: Some(First { value: ONE }),
-    mats: &[MatScroll::v("MAT_se1_6clo1", 0)],
+    mats: &[MatScroll::v(names::MAT_SE1_6CLO1, 0)],
     turns: None,
 };
 
 /// `rockname` (MUT 0x00600af0): a rock's clump, one by `fieldrand(6)`.
-pub const ROCKS: [&str; 6] =
-    ["CMP_se1_6ro1", "CMP_se1_6ro2", "CMP_se1_6ro3", "CMP_se1_6ro4", "CMP_se1_6ro5", "CMP_se1_6ro6"];
+pub const ROCKS: [&str; 6] = [
+    names::CMP_SE1_6RO1,
+    names::CMP_SE1_6RO2,
+    names::CMP_SE1_6RO3,
+    names::CMP_SE1_6RO4,
+    names::CMP_SE1_6RO5,
+    names::CMP_SE1_6RO6,
+];
 /// The rocks the constructor makes (`rock[40]`, +0x200).
 pub const FLOAT_ROCKS: usize = 40;
 
@@ -77,25 +84,25 @@ pub const FLOAT_ROCKS: usize = 40;
 static CLOUDS: CloudsDef = CloudsDef { count: 25, kind: 1, made: Made::Build };
 
 /// `eventareaB8Light` (MUT 0x0038afc0): one distant light.
-const LIGHTS: LightsDef = LightsDef { anim: "ANM_se1_6bg1a", table: &["LGT_se1_6lig1"], skip_missing: false };
+const LIGHTS: LightsDef = LightsDef { anim: names::ANM_SE1_6BG1A, table: &[names::LGT_SE1_6LIG1], skip_missing: false };
 
 /// `SetFog(6000, 20000, 0, 90, 0)`, and `ccSys.bgColor` 0.
 pub const FOG: FogParams = FogParams { near: 6000.0, far: 20000.0, near_rate: 0.0, far_rate: 90.0, colour: [0; 3] };
 pub const BG_COLOR: [u8; 3] = [0; 3];
 
 /// The disc's marker, where its path is rooted (`discPos`, +0xc90).
-const MARKER: &str = "DMY_marker01";
+const MARKER: &str = names::DMY_MARKER01;
 
 /// Field 12's start (the constructor's own, facing pi), where its two
 /// others stand at height 900, and its three pieces (`body[0..2]`,
 /// +0x1d8) at their places.
 const START_12: V4 = [0x42a4_0000, 0xc62d_c800, 0x4463_8000, ee::PI];
 const BODIES: [(&str, [F; 3]); 3] = [
-    ("CMP_hit01", [0xc4c6_6000, 0xc60e_5c00, 0]),
-    ("CMP_hit02", [0xc536_7ccd, 0xc5c2_84cd, 0]),
-    ("CMP_hit03", [0xc3c3_599a, 0xc56e_4666, 0]),
+    (names::CMP_HIT01, [0xc4c6_6000, 0xc60e_5c00, 0]),
+    (names::CMP_HIT02, [0xc536_7ccd, 0xc5c2_84cd, 0]),
+    (names::CMP_HIT03, [0xc3c3_599a, 0xc56e_4666, 0]),
 ];
-const BODY_ANIM: &str = "ANM_se4_7_1a";
+const BODY_ANIM: &str = names::ANM_SE4_7_1A;
 
 /// The disc's path in a field: its animation (`discAnm`, +0xcb0), the
 /// dummy it moves (`OBJ_dummy2_4` ...; the camera `cam` +0x1cc follows the
@@ -121,15 +128,27 @@ pub struct DiscDef {
 }
 
 static PATH_9: DiscDef = DiscDef {
-    path: Some(Path { anim: "ANM_se2_4_1_c", dummy: "OBJ_dummy2_4", cnt: 2, stops: &[], back_at: Some(0x1_a300) }),
+    path: Some(Path {
+        anim: names::ANM_SE2_4_1_C,
+        dummy: names::OBJ_DUMMY2_4,
+        cnt: 2,
+        stops: &[],
+        back_at: Some(0x1_a300),
+    }),
 };
 static PATH_10: DiscDef = DiscDef {
-    path: Some(Path { anim: "ANM_se3_3_1_c", dummy: "OBJ_dummy3_3", cnt: 0, stops: &[420, 800], back_at: None }),
+    path: Some(Path {
+        anim: names::ANM_SE3_3_1_C,
+        dummy: names::OBJ_DUMMY3_3,
+        cnt: 0,
+        stops: &[420, 800],
+        back_at: None,
+    }),
 };
 static PATH_11: DiscDef = DiscDef {
     path: Some(Path {
-        anim: "ANM_se4_4_1_c",
-        dummy: "OBJ_dummy4_4",
+        anim: names::ANM_SE4_4_1_C,
+        dummy: names::OBJ_DUMMY4_4,
         cnt: 0,
         stops: &[400, 1270, 2340],
         back_at: Some(0x9_2300),
@@ -719,7 +738,7 @@ mod tests {
         let name = |o: u32| a.core.file.ccs.object_name(o).unwrap().to_string();
         let models = a.systems().get::<StaticModels>().unwrap();
         assert_eq!(models.len(), 1);
-        assert_eq!(name(models[0].model), "MDL_se1_6flo1");
+        assert_eq!(name(models[0].model), names::MDL_SE1_6FLO1);
         assert_eq!(models[0].pass, DrawPass::Floor);
         let objects = a.systems().get::<StaticObjects>().unwrap();
         assert_eq!((objects.len(), objects[0].pass), (1, DrawPass::Obj));

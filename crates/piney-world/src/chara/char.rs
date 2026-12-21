@@ -7,6 +7,7 @@
 //! 0x001da8b0). The layouts are in docs/engine/field-game.md.
 
 use glam::Mat4;
+use piney_data::names;
 use piney_desktop::draw::layers::Layers;
 
 use crate::chara::body::{Body, root};
@@ -289,7 +290,7 @@ impl Char {
             let t = worlds.get(&self.body.node(name)?)?.w_axis;
             Some([t.x.to_bits(), t.y.to_bits(), t.z.to_bits(), ONE])
         };
-        Some([foot("OBJ_t0 l foot")?, foot("OBJ_t0 r foot")?])
+        Some([foot(names::OBJ_T0_L_FOOT)?, foot(names::OBJ_T0_R_FOOT)?])
     }
 
     /// `ccChar::Draw` up to the draw in a town, with Kite at `player`: the

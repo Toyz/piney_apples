@@ -5,6 +5,7 @@
 
 use piney_data::Result;
 use piney_data::dungeon::Rng;
+use piney_data::names;
 use piney_desktop::event::message::WindowTexture;
 
 use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx};
@@ -12,7 +13,7 @@ use crate::ee::{self, F};
 use crate::field::ambient::EFF_FILE;
 
 /// The 2D smoke's texture in `field_eff`.
-const TEX: &str = "TEX_sfsmo1";
+const TEX: &str = names::TEX_SFSMO1;
 
 /// The smoke as the last `DrawEffect` left it.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]

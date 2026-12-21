@@ -14,6 +14,7 @@ use crate::camera::CamId;
 use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, PI, V4, get_dirc, rand_f, wrap_lo};
 use piney_data::field::ee;
 use piney_data::libm;
+use piney_data::names;
 use piney_data::tables::combat;
 use piney_data::volume::Volume;
 
@@ -47,7 +48,7 @@ pub const CAM_Y: F = 0x447a_0000;
 /// The drain's HP (`OnThinkDrain`).
 pub const EPITAPH_HP: i16 = 7000;
 /// The transfer's way back in (`ANM_ex71out0`, in [`FILE`]).
-pub const OUT_CLIP: &str = "ANM_ex71out0";
+pub const OUT_CLIP: &str = names::ANM_EX71OUT0;
 /// The fog the transfer blends in (`m_blendColor`).
 pub const BLEND_COLOR: u32 = 0x0040_4080;
 

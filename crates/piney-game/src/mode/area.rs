@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
+use piney_data::names;
 use piney_data::save::offset;
 use piney_data::store::Table;
 use piney_desktop::SaveState;
@@ -2019,7 +2020,7 @@ impl Mode for AreaMode {
         // other file has one).
         let scene = self.world.scene();
         let file = &self.world.area().core().file;
-        let breeder = file.ccs.find_object("DMY_merchant6").and_then(|o| file.scene.dummies.get(&o));
+        let breeder = file.ccs.find_object(names::DMY_MERCHANT6).and_then(|o| file.scene.dummies.get(&o));
         let scene_sound = piney_audio::scene::SceneInput {
             camera: Some(self.world.camera().list.active().pos),
             kite: self.world.kite().pos(),

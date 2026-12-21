@@ -10,6 +10,8 @@ use std::collections::HashMap;
 
 use glam::Mat4;
 use piney_data::Result;
+use piney_data::ccs::ObjId;
+use piney_data::names;
 use piney_data::vu0::{UNIT, rot_matrix_x, rot_matrix_z};
 
 use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, RoomCx, RoomPart, StepCx};
@@ -18,8 +20,8 @@ use crate::dungeon::{Anm, Rooms};
 use crate::ee::{self, F, ONE, V4};
 
 /// The tree's animation and the leaves' model, in the room's file (`spccs`).
-pub const TREE_ANM: &str = "ANM_se4_2lea";
-pub const LEAF_MODEL: &str = "MDL_se4_2lea";
+pub const TREE_ANM: &str = names::ANM_SE4_2LEA;
+pub const LEAF_MODEL: &str = names::MDL_SE4_2LEA;
 pub const LEAVES: usize = 20;
 /// The `EditDungeon` row type that has them.
 pub const LEAF_ROOM: i32 = 32;
@@ -126,12 +128,15 @@ pub struct Leaves {
     pub leaves: Vec<Leaf>,
     owed: u32,
     pub matrices: Vec<[V4; 4]>,
+    /// The leaf's model in the special file, if it has one.
+    model: Option<ObjId>,
 }
 
 impl Leaves {
     pub fn new(_: &'static (), cx: &mut BuildCx) -> Result<Leaves> {
         let rooms = cx.rooms.expect("a dungeon's leaves").clone();
-        Ok(Leaves { rooms, tree: None, leaves: Vec::new(), owed: 0, matrices: Vec::new() })
+        let model = rooms.src(true).0.ccs.obj(LEAF_MODEL);
+        Ok(Leaves { rooms, tree: None, leaves: Vec::new(), owed: 0, matrices: Vec::new(), model })
     }
 }
 
@@ -198,7 +203,7 @@ impl MapSystem for Leaves {
                 })
             }
             _ => {
-                let model = file.ccs.find_object(LEAF_MODEL)?;
+                let model = self.model?.index();
                 let pieces: Vec<(u32, Mat4)> =
                     self.matrices.iter().map(|m| (model, piney_data::vu0::to_mat4(m))).collect();
                 Some(Request::Pieces {

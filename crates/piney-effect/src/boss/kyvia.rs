@@ -12,6 +12,7 @@ use piney_battle::boss::kyvia::hell::{Hell as HellRules, HellHost, HellOut};
 use piney_battle::boss::kyvia::magic_ball::{BallHost, BallOut, MagicalBall};
 use piney_battle::boss::kyvia::thunder::{Bolt as Strokes, BoltData};
 use piney_battle::boss::kyvia::{Gen, GenOp, Held, Meteorite as Flights, Place, Table};
+use piney_data::names;
 use piney_data::vu0;
 
 use crate::boss::{GenSpec, KeptGens, Tables, ff_row, gen_row, va};
@@ -132,7 +133,7 @@ impl Meteorite {
     /// follows its meteor's place, distSW off).
     pub fn new(cx: &mut Cx, t: &Tables, slot: usize, rules_slot: i32, n: usize) -> Meteorite {
         let anchor = METEOR | (slot as u32) << 4;
-        let fire = (0..n).map(|_| AnmObj::new(cx, "particle", "ANM_x300")).collect();
+        let fire = (0..n).map(|_| AnmObj::new(cx, "particle", names::ANM_X300)).collect();
         let mut trails = Vec::with_capacity(n);
         for k in 0..n {
             let mut pair = [None; 2];
@@ -262,8 +263,8 @@ pub struct Bolt {
 impl Bolt {
     pub fn new(cx: &Cx, rules_slot: i32) -> Bolt {
         let find = |n: &str| cx.assets.find("particle", n);
-        let cluts = find("CLT_x012").zip(find("CLT_x012c1")).map(|(a, b)| (a.object, b.object));
-        Bolt { rules_slot, clump: find("CMP_x012"), cluts, drawn: None, own: None }
+        let cluts = find(names::CLT_X012).zip(find(names::CLT_X012C1)).map(|(a, b)| (a.object, b.object));
+        Bolt { rules_slot, clump: find(names::CMP_X012), cluts, drawn: None, own: None }
     }
 
     /// `Create(pos, time, range, num, dat)` with the caller's offset after
@@ -350,7 +351,7 @@ pub struct Ball {
 
 impl Ball {
     pub fn new(cx: &Cx, rules_slot: i32) -> Ball {
-        let mut anm = AnmObj::new(cx, "xeffect", "ANM_ex31exp3");
+        let mut anm = AnmObj::new(cx, "xeffect", names::ANM_EX31EXP3);
         if let Some(a) = anm.as_mut() {
             a.forward(cx);
         }
@@ -451,10 +452,10 @@ pub struct Hell {
 
 impl Hell {
     pub fn new(cx: &Cx, rules_slot: i32) -> Hell {
-        let mut anm = AnmObj::new(cx, "xeffect", "ANM_ex31lhit");
+        let mut anm = AnmObj::new(cx, "xeffect", names::ANM_EX31LHIT);
         if let Some(a) = anm.as_mut() {
             let ccs = &cx.assets.files[a.obj.file].ccs;
-            if let (Some(f), Some(t)) = (ccs.find_object("CLT_exx004"), ccs.find_object("CLT_exx004c1")) {
+            if let (Some(f), Some(t)) = (ccs.find_object(names::CLT_EXX004), ccs.find_object(names::CLT_EXX004C1)) {
                 a.clut.push((f, t));
             }
         }
@@ -469,7 +470,7 @@ impl Hell {
             let an = &cx.assets.files[a.obj.file].anims[a.play.anim];
             (an.frames, an.looping)
         });
-        let clips = |name: &str| (name == "ANM_ex31lhit").then_some(clip).flatten();
+        let clips = |name: &str| (name == names::ANM_EX31LHIT).then_some(clip).flatten();
         let h = HellRules::new(&mut cx.cc(), pos, rot, None, kyvia_lv, &clips);
         HellRules::start_gens(&mut AloneHell { cx: &mut *cx, t, kept: &mut me.kept, blur: &mut me.blur });
         me.own = Some(Box::new(h));

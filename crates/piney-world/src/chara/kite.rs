@@ -13,6 +13,7 @@ use std::sync::Arc;
 use glam::Mat4;
 use piney_data::archive::Archive;
 use piney_data::light::{Kind, Light, SHADE};
+use piney_data::names;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::model_lights;
@@ -22,20 +23,20 @@ use piney_draw::Lights;
 use crate::chara::body::Body;
 use crate::chara::motion::PLAYER_ANIM_TBL;
 use crate::chara::pose::Play;
-use crate::ee::{ONE, V4};
+use crate::ee::V4;
 use crate::town::TownLights;
 
 /// Kite's file (`charTbl[0].ccsname`) and his clump.
 pub const BODY: &str = "ctu1body";
-pub const CLUMP: &str = "CMP_trall";
+pub const CLUMP: &str = names::CMP_TRALL;
 /// His weapon's file (`equipmentWeapon1Tbl[0]`, the Amateur Blades) and
 /// what `EquipWeapon` hangs where: the clump node, by name, and the model
 /// it gets, in the clump's (and so the draw's) order.
 pub const WEAPON: &str = "cwdhsw02";
-pub const HANDS: [(&str, &str); 2] = [("OBJ_t0 r hand", "MDL_cwdhsw02r"), ("OBJ_t0 l hand", "MDL_cwdhsw02l")];
+pub const HANDS: [(&str, &str); 2] = [(names::OBJ_T0_R_HAND, "MDL_cwdhsw02r"), (names::OBJ_T0_L_HAND, "MDL_cwdhsw02l")];
 /// The palette `ccPlayer::ccPlayer` swaps in before the bracelet.
-pub const CLUT: &str = "CLT_ctu1body";
-pub const CLUT_EARLY: &str = "CLT_ctu1bodyc1";
+pub const CLUT: &str = names::CLT_CTU1BODY;
+pub const CLUT_EARLY: &str = names::CLT_CTU1BODYC1;
 
 /// Kite's model files, read once.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -83,7 +84,8 @@ impl Kite {
     /// `ccSPC::ChangeWeapon` hangs a new weapon). Nothing changes when the
     /// file cannot be read.
     pub fn arm(&mut self, archive: &Arc<Archive>, weapon: &str) {
-        let hands_of = [("OBJ_t0 r hand", format!("MDL_{weapon}r")), ("OBJ_t0 l hand", format!("MDL_{weapon}l"))];
+        let hands_of =
+            [(names::OBJ_T0_R_HAND, format!("MDL_{weapon}r")), (names::OBJ_T0_L_HAND, format!("MDL_{weapon}l"))];
         let Ok(w) = SceneFile::read(archive, weapon) else { return };
         // GetObjAdrsF searches the clump's nodes. The file also has an
         // object of each node's name in every animation (ExtObj copies,
@@ -137,12 +139,7 @@ impl Kite {
     /// `act` at time `posed`: where `ccEffPawSmoke` puts a running step's
     /// dust.
     pub fn feet(&self, act: i16, posed: u32, pos: V4, dirc: V4) -> Option<[V4; 2]> {
-        let worlds = self.worlds(act, posed, pos, dirc);
-        let foot = |name: &str| {
-            let t = worlds.get(&self.file.ccs.find_object(name)?)?.w_axis;
-            Some([t.x.to_bits(), t.y.to_bits(), t.z.to_bits(), ONE])
-        };
-        Some([foot("OBJ_t0 l foot")?, foot("OBJ_t0 r foot")?])
+        self.body.feet_in(&self.worlds(act, posed, pos, dirc))
     }
 
     /// Each weapon model and the matrix [`Kite::draw`] draws it at: its

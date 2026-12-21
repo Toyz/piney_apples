@@ -9,6 +9,7 @@
 use crate::boss::cam::BossCam;
 use crate::geom::{self, ONE, V4, pi_limit, rand_f};
 use piney_data::field::ee;
+use piney_data::names;
 use piney_data::tables::combat::{self, Combat};
 
 use super::{Follow, Gen, GenOp, Held, Place, as_me, catmull, dp, fp, plain_boss, rand_abs, set_base_param};
@@ -154,10 +155,10 @@ pub(crate) fn new(cx: &mut Cx, me: usize, master: usize, k: i32, lv: i16) -> Par
     cx.scene.chars[me].pos = VF0;
     b.dirc = VF0;
     b.dirc[0] = geom::HALF_PI;
-    b.anm.set("ANM_ex0gnut0", cx.clips);
+    b.anm.set(names::ANM_EX0GNUT0, cx.clips);
     b.change_action(cx, act::NEUTRAL, 0, true);
     let mut x = x;
-    x.anm_w.set("ANM_xx11wave", cx.clips);
+    x.anm_w.set(names::ANM_XX11WAVE, cx.clips);
     Part::of(&crate::boss::defs::GOMORA, b, x, me)
 }
 

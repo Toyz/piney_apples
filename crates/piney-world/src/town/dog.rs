@@ -10,6 +10,7 @@ use std::sync::Arc;
 use piney_battle::geom::{get_dirc, get_dirc_chg, set_dirc};
 use piney_data::Result;
 use piney_data::archive::Archive;
+use piney_data::names;
 use piney_data::volume::Volume;
 use piney_desktop::assets::SceneFile;
 
@@ -27,34 +28,41 @@ pub const COUNT: usize = 4;
 pub const TOWN: i32 = 1;
 
 /// `inuAnmTbl` (gcmn 0x005ee180).
-pub const ANM: [&str; 4] = ["ANM_cdg1nut0", "ANM_cdg1nut1", "ANM_cdg1run0", "ANM_cdg1wal0"];
+pub const ANM: [&str; 4] = [names::ANM_CDG1NUT0, names::ANM_CDG1NUT1, names::ANM_CDG1RUN0, names::ANM_CDG1WAL0];
 
 /// `markPosTbl` (gcmn 0x005ee220): each dog's route, `markerTbl1`-`4`,
 /// the town's dummies walked in turn (back to the first after the last).
 pub const ROUTES: [&[&str]; COUNT] = [
     &[
-        "DMY_marker46",
-        "DMY_marker45",
-        "DMY_marker44",
-        "DMY_marker09",
-        "DMY_marker46",
-        "DMY_marker67",
-        "DMY_marker10",
-        "DMY_marker49",
-        "DMY_marker67",
+        names::DMY_MARKER46,
+        names::DMY_MARKER45,
+        names::DMY_MARKER44,
+        names::DMY_MARKER09,
+        names::DMY_MARKER46,
+        names::DMY_MARKER67,
+        names::DMY_MARKER10,
+        names::DMY_MARKER49,
+        names::DMY_MARKER67,
     ],
     &[
-        "DMY_marker03",
-        "DMY_marker06",
-        "DMY_marker48",
-        "DMY_marker47",
-        "DMY_marker08",
-        "DMY_marker07",
-        "DMY_marker05",
-        "DMY_marker04",
+        names::DMY_MARKER03,
+        names::DMY_MARKER06,
+        names::DMY_MARKER48,
+        names::DMY_MARKER47,
+        names::DMY_MARKER08,
+        names::DMY_MARKER07,
+        names::DMY_MARKER05,
+        names::DMY_MARKER04,
     ],
-    &["DMY_marker18", "DMY_marker19", "DMY_marker20"],
-    &["DMY_marker26", "DMY_marker27", "DMY_marker28", "DMY_marker29", "DMY_marker28", "DMY_marker27"],
+    &[names::DMY_MARKER18, names::DMY_MARKER19, names::DMY_MARKER20],
+    &[
+        names::DMY_MARKER26,
+        names::DMY_MARKER27,
+        names::DMY_MARKER28,
+        names::DMY_MARKER29,
+        names::DMY_MARKER28,
+        names::DMY_MARKER27,
+    ],
 ];
 
 /// The dogs' bodies in the character list: [`BODY_ID`] plus the dog's

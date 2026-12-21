@@ -7,6 +7,7 @@
 //! in docs/engine/effects.md ("SummonsSystem").
 
 use crate::ee::{self, F, NEG_HALF_PI, ONE, PI, V4, VF0, wrap_hi};
+use piney_data::names;
 use piney_data::volume::Volume;
 use piney_data::vu0;
 
@@ -1485,8 +1486,8 @@ impl Summoned {
         let p = if ee::eq(0xbf80_0000, hit) { s.t_pos } else { space::p2w(to, player, bounds) };
         base.anim.pos = p;
         base.anim.sp = p;
-        let anm_roots = AnmObj::new(cx, "particle", "ANM_x403").map(Box::new);
-        let cmp_tree = drawelm::particle_clump(cx, "CMP_x401b_1");
+        let anm_roots = AnmObj::new(cx, "particle", names::ANM_X403).map(Box::new);
+        let cmp_tree = drawelm::particle_clump(cx, names::CMP_X401B_1);
         fade(&mut base.anim, 0, ONE, 0x3d88_8889);
         scale_anim(&mut base.anim, VF0, [0x4040_0000, 0x4040_0000, 0x4040_0000, ONE], 0x4170_0000);
         for _ in 0..by_level(&cx.spells.data.summoned.tree_rings, level).max(0) {

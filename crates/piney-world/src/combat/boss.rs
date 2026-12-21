@@ -19,6 +19,7 @@ use piney_battle::event::{Event, Events, Who};
 use piney_battle::param::cond;
 use piney_battle::rules::affect::AffectCtx;
 use piney_battle::world::CharHit;
+use piney_data::names;
 
 use super::Combat;
 use super::cast::{Actor, Look};
@@ -58,7 +59,7 @@ pub const PARTY_VA: [u32; 3] = [0x00dd_1070, 0x0130_42f0, 0x0130_ae40];
 /// The effects' file.
 pub const EFF_FILE: &str = "xeffect";
 /// The wave's animation in [`EFF_FILE`].
-pub const ANM_WAVE: &str = "ANM_xx11wave";
+pub const ANM_WAVE: &str = names::ANM_XX11WAVE;
 /// A clip's frames and whether it loops, by name, in the boss's files.
 pub type Clips = HashMap<String, (u32, bool)>;
 
@@ -350,7 +351,7 @@ impl BossLook {
             .scene
             .dummies
             .iter()
-            .find(|(o, _)| body.file.ccs.object_name(**o) == Some("DMY_dummy1"))
+            .find(|(o, _)| body.file.ccs.object_name(**o) == Some(names::DMY_DUMMY1))
             .map_or([0; 4], |(_, d)| [d.pos.x.to_bits(), d.pos.y.to_bits(), d.pos.z.to_bits(), ONE]);
         let mut clips = Clips::new();
         for stem in [file, EFF_FILE] {

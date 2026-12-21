@@ -11,6 +11,7 @@ use crate::camera::CamId;
 use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, PI, V4, get_dirc, rand_f, wrap_hi};
 use piney_data::field::ee;
 use piney_data::libm;
+use piney_data::names;
 
 use super::Pic;
 use crate::boss::{Anm, BossBase, Cx, EffKind, Fx as BossFx, Out, VF0};
@@ -475,7 +476,7 @@ impl LaserRain {
     /// four entered.
     pub fn new(cx: &mut Cx, center: V4) -> LaserRain {
         let mut head = Anm::new();
-        head.set("ANM_ex31les3", cx.clips);
+        head.set(names::ANM_EX31LES3, cx.clips);
         let mut r = LaserRain { center, count: 0, lasers: vec![Laser::default(); 32], head, enabled: true };
         for k in 0..32 {
             r.init(cx, k);

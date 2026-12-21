@@ -14,6 +14,7 @@ use crate::camera::CamId;
 use crate::geom::{self, NEG_HALF_PI, ONE, PI, TWO_PI, V4, get_dirc, pi_limit, wrap_hi};
 use piney_data::field::ee;
 use piney_data::libm;
+use piney_data::names;
 use piney_data::tables::combat;
 use piney_data::volume::Volume;
 
@@ -728,7 +729,7 @@ fn on_exec_prediction(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
             b.dirc[2] = b.center_dirc;
         }
         0 if c == 30 => {
-            b.anm.set("ANM_ex41act1", cx.clips);
+            b.anm.set(names::ANM_EX41ACT1, cx.clips);
             x.act_sub_count = 0;
             b.act_count = 0;
             b.act_proccess += 1;

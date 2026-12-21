@@ -5,25 +5,26 @@
 
 use piney_data::field::ee;
 use piney_data::libm;
+use piney_data::names;
 
 use super::{Cx, F, V4};
 use crate::boss::{AnmLayer, Blend, ONE, Out, PicFile, Picture, Root};
 use crate::geom::{self, HALF_PI, M4, NEG_HALF_PI};
 
 /// The second form's barrier object, and the node it rides.
-const BARRIER: &str = "OBJ_ex8bria";
-const BODY2: &str = "OBJ_ex8body2";
+const BARRIER: &str = names::OBJ_EX8BRIA;
+const BODY2: &str = names::OBJ_EX8BODY2;
 /// The clips its elements and its drain's root play (`ccBoss08_b`'s
 /// constructor; `_InitElement` 0x003b74b0 copies the body's neutral clip
 /// one step on; the drain's `ANM_ex8natc4`).
-const ELEMENT_CLIP: &str = "ANM_ex8nut2";
+const ELEMENT_CLIP: &str = names::ANM_EX8NUT2;
 const ELEMENT_TIME: u32 = 256;
-const ROOT_L: &str = "ANM_ex8natc4";
+const ROOT_L: &str = names::ANM_EX8NATC4;
 /// The lasers' objects and head clip in xeffect, and their fog
 /// (`SetFogBlend(50, 0xff0000)` over the second object).
-const LES0: &str = "OBJ_ex31les0";
-const LES1: &str = "OBJ_ex31les1";
-const LES3: &str = "ANM_ex31les3";
+const LES0: &str = names::OBJ_EX31LES0;
+const LES1: &str = names::OBJ_EX31LES1;
+const LES3: &str = names::ANM_EX31LES3;
 const LASER_FOG: Blend = Blend { rate: 0x4248_0000, colour: 0x00ff_0000 };
 
 /// A laser segment's matrix (`ccBossEffLaserRain::_Init`'s +0x240 moved

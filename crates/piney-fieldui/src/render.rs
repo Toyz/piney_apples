@@ -6,6 +6,7 @@
 //! prepends), so the last sent is drawn first.
 
 use piney_data::archive::Archive;
+use piney_data::names;
 use piney_desktop::draw::anm::Ctx as DrawCtx;
 use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names, expand, extract};
 use piney_desktop::draw::sprite::Sprite;
@@ -50,15 +51,15 @@ impl Textures {
         let t = |f: &str, n: &str| WindowTexture::read_named(archive, f, n, None);
         Textures {
             window: WindowTexture::read(archive),
-            icon: t("xwindow", "TEX_xicon00"),
-            bg: t("xwin_bg", "TEX_xwin_bg0"),
-            vir: t("xwin_vir", "TEX_xwin_vir"),
-            font: t("xasc00", "TEX_xasc00"),
+            icon: t("xwindow", names::TEX_XICON00),
+            bg: t("xwin_bg", names::TEX_XWIN_BG0),
+            vir: t("xwin_vir", names::TEX_XWIN_VIR),
+            font: t("xasc00", names::TEX_XASC00),
             faces: texts.faces.iter().map(|(f, n)| t(f, n)).collect(),
             control: t(&texts.option.control_file, &texts.option.control_tex),
-            hack_mask: t(crate::menus::hack::HACK_FILE, "TEX_xdhroma1"),
-            df_comp: t("xwindow", "TEX_xwindo01"),
-            book_bg: t("str8800e", "TEX_x800bac1"),
+            hack_mask: t(crate::menus::hack::HACK_FILE, names::TEX_XDHROMA1),
+            df_comp: t("xwindow", names::TEX_XWINDO01),
+            book_bg: t("str8800e", names::TEX_X800BAC1),
         }
     }
 }

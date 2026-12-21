@@ -582,6 +582,7 @@ pub fn reset_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use piney_data::names;
 
     #[test]
     fn volume_steps_round_toward_zero() {
@@ -629,7 +630,7 @@ pub(crate) mod tests {
         assert!(o.ctrl.starts_with(b"A-1 "));
         assert!(o.sound.starts_with(b"Main Volume"));
         assert_eq!(o.screen_labels, [b"X :".to_vec(), b"Y :".to_vec()]);
-        assert_eq!((o.control_file.as_str(), o.control_tex.as_str()), ("xcontrol", "TEX_xcontrol"));
+        assert_eq!((o.control_file.as_str(), o.control_tex.as_str()), ("xcontrol", names::TEX_XCONTROL));
         assert!(o.drain_demo_info[1][1].starts_with(b"drain"));
     }
 

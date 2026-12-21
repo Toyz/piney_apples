@@ -9,6 +9,7 @@
 use piney_battle::boss::magus::leaf::Explode;
 use piney_battle::boss::magus::{Gen, Held, Needle as Life, Place};
 use piney_battle::geom;
+use piney_data::names;
 
 use crate::draw::DrawRec;
 use crate::ee::{self, F, NEG_HALF_PI, V4, VF0};
@@ -76,7 +77,7 @@ pub struct Needles {
 
 impl Needles {
     pub fn new(cx: &Cx, rules_slot: i32) -> Needles {
-        Needles { rules_slot, obj: cx.assets.find("xeffect", "OBJ_ex71body2"), drawn: 0, own: None }
+        Needles { rules_slot, obj: cx.assets.find("xeffect", names::OBJ_EX71BODY2), drawn: 0, own: None }
     }
 
     /// `Create(pos, scale, speed, alpha, n, t0, t1, t2)` run by this
@@ -152,7 +153,7 @@ pub fn leaf_explode(cx: &mut Cx, ex: &Explode) {
         e.transparency = ex.eff.alpha;
         draw_eff(cx, &mut e, at);
     }
-    if let Some(obj) = cx.assets.find("xeffect", "OBJ_ex31exp1") {
+    if let Some(obj) = cx.assets.find("xeffect", names::OBJ_EX31EXP1) {
         let mut s = geom::UNIT;
         let k = ex.exp.scale;
         s[0][0] = k;

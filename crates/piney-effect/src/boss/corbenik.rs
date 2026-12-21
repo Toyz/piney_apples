@@ -10,6 +10,7 @@ use std::collections::HashMap;
 
 use piney_battle::boss::GenOp;
 use piney_battle::boss::corbenik::{Gen, Pic};
+use piney_data::names;
 use piney_data::vu0;
 
 use crate::boss::{GenSpec, KeptGens, Tables, ff_row, gen_row, va};
@@ -56,9 +57,9 @@ enum Sprite {
 /// fog off (`ccBossEffEnergyGrow2` 0x00377d40).
 fn sprite(cx: &Cx, kind: Sprite) -> Option<Box<Eff>> {
     let (eff, clut) = match kind {
-        Sprite::Flush => ("EFF_x000", "CLT_x000c5"),
-        Sprite::Star | Sprite::Core => ("EFF_x000", "CLT_x000c7"),
-        Sprite::Spark => ("EFF_x011", "CLT_x011c2"),
+        Sprite::Flush => ("EFF_x000", names::CLT_X000C5),
+        Sprite::Star | Sprite::Core => ("EFF_x000", names::CLT_X000C7),
+        Sprite::Spark => ("EFF_x011", names::CLT_X011C2),
     };
     let mut e = crate::boss::particle_eff(cx, eff)?;
     e.clut = cx.assets.find("particle", clut);
@@ -170,7 +171,7 @@ fn thunder(cx: &mut Cx, pts: &[V4], alpha: F, width: F) {
         let m = vu0::rot_matrix_z(&m, piney_battle::geom::get_dirc(a, b));
         let mut m = vu0::rot_matrix_z(&m, NEG_HALF_PI);
         m[3] = [a[0], a[1], a[2], ONE];
-        clump(cx, "particle", "CMP_x012", m, alpha, None);
+        clump(cx, "particle", names::CMP_X012, m, alpha, None);
     }
 }
 
@@ -278,23 +279,23 @@ pub fn calls(
             let m = vu0::rot_matrix_z(&m, rot[2]);
             let mut m = m;
             m[3] = [pos[0], pos[1], pos[2], pos[3]];
-            clump(cx, "x81", "CMP_ex8efc3", m, ONE, None);
+            clump(cx, "x81", names::CMP_EX8EFC3, m, ONE, None);
         }
         // `ccBossEffTransform::Draw` (0x00373060): a lay at (0.5, 2, 0.5),
         // turned, on `CLT_ex8efc2c1` for `CLT_ex8efc2`.
         Pic::TransformLay { pos, rot, alpha } => {
             let m = vu0::pos_rot_zyx_scale(pos, rot, [0x3f00_0000, 0x4000_0000, 0x3f00_0000, ONE]);
-            let clut = cx.assets.find("x81", "CLT_ex8efc2").zip(cx.assets.find("x81", "CLT_ex8efc2c1"));
-            clump(cx, "x81", "CMP_ex8efc2", m, alpha, clut.map(|(f, t)| (f.object, t.object)));
+            let clut = cx.assets.find("x81", names::CLT_EX8EFC2).zip(cx.assets.find("x81", names::CLT_EX8EFC2C1));
+            clump(cx, "x81", names::CMP_EX8EFC2, m, alpha, clut.map(|(f, t)| (f.object, t.object)));
         }
         // A laser's head's clump: (2, 2, 3) turned -pi/2 about x, then
         // the head's turn, at its place.
         Pic::LaserHead { pos, pitch, yaw, .. } => {
-            clump(cx, "xeffect", "CMP_ex31les3", head_clump(pos, pitch, yaw), ONE, None)
+            clump(cx, "xeffect", names::CMP_EX31LES3, head_clump(pos, pitch, yaw), ONE, None)
         }
         Pic::RefrectHead { from, to, .. } => {
             let (pitch, yaw) = way(from, to);
-            clump(cx, "xeffect", "CMP_ex31les3", head_clump(from, pitch, yaw), ONE, None);
+            clump(cx, "xeffect", names::CMP_EX31LES3, head_clump(from, pitch, yaw), ONE, None);
         }
         // `ccBossEffFlush::Draw` (0x00376ea0): its size each way, no
         // depth test, the colour set again.

@@ -1222,6 +1222,7 @@ def_places! {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use piney_data::names;
 
     /// Issue #37: Cursed Despaired Paradise's dungeon mouth (field type 8,
     /// `ANM_sfk1sto1a`) has two hands, bone and skin models over the
@@ -1236,7 +1237,7 @@ mod tests {
             crate::field::ambient::Weather { field_type: 8, b: 0, hack: 2 }.file(Volume::Inf),
         )
         .unwrap();
-        let mut play = Play::new(&file, "ANM_sfk1sto1a").unwrap();
+        let mut play = Play::new(&file, names::ANM_SFK1STO1A).unwrap();
         play.forward(&file);
         let obj = |n: &str| file.ccs.find_object(n).unwrap();
         // The objects by their models (an animation's ExtObj copies share

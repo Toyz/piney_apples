@@ -273,6 +273,7 @@ fn with_base_forms(mut enemies: Vec<EnemyTable>) -> Vec<EnemyTable> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use piney_data::names;
 
     /// A Data Bug's row (Infection's 115, base form 113) as the area loads
     /// it: the base's clips, CLUT and file; the base itself as it was.
@@ -286,7 +287,7 @@ mod tests {
         let (bug, base) = (&t.enemies[115], &t.enemies[113]);
         assert_eq!(bug.param.base.ty, ty::MIDDLE_BOSS);
         assert_eq!(bug.param.base.gold, 113);
-        assert!(bug.anm.is_some_and(|n| n.get(6) == Some(&"ANM_eet1nut0")));
+        assert!(bug.anm.is_some_and(|n| n.get(6) == Some(&names::ANM_EET1NUT0)));
         assert_eq!((bug.anm, bug.clut, bug.file), (base.anm, base.clut, base.file));
         assert_eq!(base.file, "EET1");
         let raw = battle::of(Volume::Inf);

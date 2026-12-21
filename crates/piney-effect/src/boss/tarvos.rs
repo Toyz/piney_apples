@@ -6,6 +6,7 @@
 //! `ccRand` (`piney_battle::boss::tarvos`); this draws what they say.
 
 use piney_battle::boss::tarvos::Pic;
+use piney_data::names;
 use piney_data::vu0;
 
 use crate::boss::{Tables, ff_row, gen_row, va};
@@ -48,7 +49,7 @@ pub fn calls(ctrl: &mut EffectCtrl, cx: &mut Cx, t: &Tables, kept: &mut Kept, me
             let m = vu0::rot_matrix_x(&m, pitch);
             let m = vu0::rot_matrix_z(&m, heading);
             let m = vu0::trans_matrix(&m, pos);
-            if let Some(obj) = cx.assets.find("xeffect", "CMP_ex71body2") {
+            if let Some(obj) = cx.assets.find("xeffect", names::CMP_EX71BODY2) {
                 cx.draws.push(DrawRec::Clump {
                     obj,
                     matrix: m,
@@ -66,7 +67,7 @@ pub fn calls(ctrl: &mut EffectCtrl, cx: &mut Cx, t: &Tables, kept: &mut Kept, me
         &Pic::PhantomSprite { pos, size } => {
             if kept.sprite.is_none() {
                 kept.sprite = crate::boss::particle_eff(cx, "EFF_x000").map(|mut e| {
-                    e.clut = cx.assets.find("particle", "CLT_x000c7");
+                    e.clut = cx.assets.find("particle", names::CLT_X000C7);
                     e
                 });
             }

@@ -9,6 +9,7 @@ use crate::rules::affect::{self, AffectCtx};
 use crate::rules::exp::Party;
 use crate::scene::Scene;
 use crate::tables::Tables;
+use piney_data::names;
 use piney_data::tables::combat;
 use piney_data::volume::Volume;
 
@@ -286,7 +287,7 @@ fn the_second_fight_has_two_stages_and_a_level_2_core() {
     assert_eq!(f.core().kyvia_lv, 2);
     assert_eq!(x.switch_hp, x.max_hp / 5, "a fifth of the core's HP");
     assert!(x.thunder.is_some());
-    assert_eq!(f.part(f.me).base.anm.clip.as_deref(), Some("ANM_ex02nut0"));
+    assert_eq!(f.part(f.me).base.anm.clip.as_deref(), Some(names::ANM_EX02NUT0));
     // AllGomoraList_2: two steps of three lists, none after.
     let d = combat::of(f.volume);
     assert_eq!(gomora::lists_of(d, 2, 0).map(<[_]>::len), Some(3));

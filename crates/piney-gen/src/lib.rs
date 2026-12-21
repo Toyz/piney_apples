@@ -14,6 +14,7 @@ pub mod elf;
 pub mod layout;
 pub mod locate;
 pub mod manifest;
+pub mod names;
 pub mod placement;
 pub mod program;
 pub mod race;

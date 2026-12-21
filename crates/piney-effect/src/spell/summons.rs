@@ -7,6 +7,7 @@
 //! range rings 172 and flare 171). Levels 3 and up are `crate::spell::summoned`'s. The
 //! cases are in docs/engine/effects.md ("SummonsSystem").
 
+use piney_data::names;
 use piney_data::volume::Volume;
 use piney_data::vu0;
 
@@ -754,7 +755,7 @@ pub fn eff_tc_drill_missile(ctrl: &mut EffectCtrl, cx: &mut Cx, cp: &mut V4, tp:
         e.zyx_flag = false;
         let own = std::mem::replace(&mut e.obj, Obj::None);
         e.obj = own.clone();
-        let anm = [x703_anm(cx, "ANM_x703nut0"), x703_anm(cx, "ANM_x703atc0")];
+        let anm = [x703_anm(cx, names::ANM_X703NUT0), x703_anm(cx, names::ANM_X703ATC0)];
         cx.spells.drills.insert(s, Drill { anm, own: Some(own) });
         ctrl.effects[s].temp[2] = i as u32;
     }

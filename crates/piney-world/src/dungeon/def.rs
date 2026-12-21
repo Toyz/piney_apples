@@ -4,6 +4,7 @@
 //! tasks sleep (docs/engine/dungeon.md, "Dungeon types").
 
 use piney_data::classes::GameClass;
+use piney_data::names;
 
 use crate::story_map::layer;
 use crate::systems::fireflies::{FirefliesDef, Made};
@@ -95,17 +96,17 @@ pub const ASLEEP: &[Step] = &[
 ];
 
 /// `waterAnmName[type]` (@5657, 0x00696af0).
-static WATER_1: RoomWaterDef = RoomWaterDef { anim: "ANM_sd1af0_a" };
-static WATER_2: RoomWaterDef = RoomWaterDef { anim: "ANM_sd2af0_a" };
-static WATER_3: RoomWaterDef = RoomWaterDef { anim: "ANM_sd3af0_a" };
-static WATER_5: RoomWaterDef = RoomWaterDef { anim: "ANM_sd5af0_a" };
-static WATER_4: RoomWaterDef = RoomWaterDef { anim: "ANM_sd4af0_a" };
+static WATER_1: RoomWaterDef = RoomWaterDef { anim: names::ANM_SD1AF0_A };
+static WATER_2: RoomWaterDef = RoomWaterDef { anim: names::ANM_SD2AF0_A };
+static WATER_3: RoomWaterDef = RoomWaterDef { anim: names::ANM_SD3AF0_A };
+static WATER_5: RoomWaterDef = RoomWaterDef { anim: names::ANM_SD5AF0_A };
+static WATER_4: RoomWaterDef = RoomWaterDef { anim: names::ANM_SD4AF0_A };
 
 /// `DUNGEON::ChangeClut(eff, add)`'s palettes (gp 0x003783a0): type 0's
 /// and type 1's, each with its "c1" and "c2" twins; the others change
 /// nothing.
-static SPARKS_0: SparksDef = SparksDef { clut: Some(["CLT_sd100o11", "CLT_sd100o11c1", "CLT_sd100o11c2"]) };
-static SPARKS_1: SparksDef = SparksDef { clut: Some(["CLT_sd200o19", "CLT_sd200o19c1", "CLT_sd200o19c2"]) };
+static SPARKS_0: SparksDef = SparksDef { clut: Some([names::CLT_SD100O11, "CLT_sd100o11c1", "CLT_sd100o11c2"]) };
+static SPARKS_1: SparksDef = SparksDef { clut: Some([names::CLT_SD200O19, "CLT_sd200o19c1", "CLT_sd200o19c2"]) };
 static SPARKS: SparksDef = SparksDef { clut: None };
 
 /// `SetLight`'s glows for each dummy of its three searches, by `type & 3`
@@ -154,12 +155,12 @@ static LIGHTS_7: RoomLightsDef = RoomLightsDef { ..LIGHTS_3 };
 /// `SetObject`'s and `SetAnmObject`'s pieces: types 0-3's animated
 /// objects (@5566 0x00696ad0, @5571 0x00696ae0), types 3 and 7's walls
 /// (@7087-7090), the lakes' statues and flowers.
-const WALLS: [(&str, &str); 2] = [("OBJ_0paw0*", "ANM_sd5aw0_a"), ("OBJ_0paw1*", "ANM_sd5aw1_a")];
-static PIECES_0: PiecesDef = PiecesDef { anm: Some(("OBJ_0pag0_*", "ANM_sd1ag0_a")), walls: None, statues: false };
-static PIECES_1: PiecesDef = PiecesDef { anm: Some(("OBJ_0pac0_*", "ANM_sd2ag0_a")), walls: None, statues: false };
-static PIECES_2: PiecesDef = PiecesDef { anm: Some(("OBJ_0par0_*", "ANM_sd3ag0_a")), walls: None, statues: false };
+const WALLS: [(&str, &str); 2] = [("OBJ_0paw0*", names::ANM_SD5AW0_A), ("OBJ_0paw1*", names::ANM_SD5AW1_A)];
+static PIECES_0: PiecesDef = PiecesDef { anm: Some(("OBJ_0pag0_*", names::ANM_SD1AG0_A)), walls: None, statues: false };
+static PIECES_1: PiecesDef = PiecesDef { anm: Some(("OBJ_0pac0_*", names::ANM_SD2AG0_A)), walls: None, statues: false };
+static PIECES_2: PiecesDef = PiecesDef { anm: Some(("OBJ_0par0_*", names::ANM_SD3AG0_A)), walls: None, statues: false };
 static PIECES_3: PiecesDef =
-    PiecesDef { anm: Some(("OBJ_0pab0_*", "ANM_sd5ag0_a")), walls: Some(WALLS), statues: false };
+    PiecesDef { anm: Some(("OBJ_0pab0_*", names::ANM_SD5AG0_A)), walls: Some(WALLS), statues: false };
 static PIECES: PiecesDef = PiecesDef { anm: None, walls: None, statues: false };
 static PIECES_7: PiecesDef = PiecesDef { anm: None, walls: Some(WALLS), statues: false };
 static PIECES_LAKE: PiecesDef = PiecesDef { anm: None, walls: None, statues: true };

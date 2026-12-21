@@ -11,6 +11,7 @@ use crate::geom::{
 };
 use piney_data::field::ee;
 use piney_data::libm;
+use piney_data::names;
 use piney_data::tables::combat;
 
 use super::blur::Set;
@@ -325,7 +326,7 @@ pub fn new(cx: &mut Cx, kite_pos: V4, kite_dirc: V4, center: V4) -> Boss {
     b.dirc = kite_dirc;
     b.init_boss_camera(cx, 0x4348_0000, 0x4461_0000);
     x.hipos = pos[2];
-    b.anm.set("ANM_ex21nut0", cx.clips);
+    b.anm.set(names::ANM_EX21NUT0, cx.clips);
     b.change_action(cx, act::NEUTRAL, 0, true);
     // The blur (the manager's +4): on, DefaultARGB, scale 1.01, turned
     // 0.02 (MUT gcmn 0x004949a4).
@@ -356,7 +357,7 @@ impl Slave {
         ch.affect.func = AffectFunc::None;
         let me = cx.scene.add(ch, 3);
         let mut anm = Anm::new();
-        anm.set("ANM_ex21mon1", cx.clips);
+        anm.set(names::ANM_EX21MON1, cx.clips);
         let b = BossBase {
             wait_pat_num: -2,
             pat_num: 13,
@@ -1921,7 +1922,7 @@ fn action(b: &mut BossBase, x: &mut Innis, wave: &mut Anm, ims: &mut Images, cx:
         }
         act::EPITAPH => {
             b.cheat_hp = 0;
-            b.anm.set("ANM_ex2xnut0", cx.clips);
+            b.anm.set(names::ANM_EX2XNUT0, cx.clips);
             b.change_action(cx, act::EPITAPH_NEUTRAL, 3, true);
             reset_data(b, x, cx);
             x.no = -1;

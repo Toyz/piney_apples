@@ -7,6 +7,7 @@
 //! in docs/engine/evarea.md.
 
 use piney_data::classes::StoryMapGameClass;
+use piney_data::names;
 use piney_data::statics::DrawPass;
 use piney_data::volume::Volume;
 use piney_desktop::MoveTexTable;
@@ -42,10 +43,10 @@ pub const FOG: [FogParams; 2] = [
 /// at (0, 0, bob), fog off.
 static SKY: SkyDef = SkyDef {
     clumps: &[
-        SkyClump { at: At::Bob, ..SkyClump::on("CMP_se1_7bg1", layer::BG0) },
-        SkyClump { at: At::Bob, ..SkyClump::on("CMP_se1_7cl3", layer::BG1) },
-        SkyClump { at: At::Bob, ..SkyClump::on("CMP_se1_7cl1", layer::BG2) },
-        SkyClump { at: At::Bob, ..SkyClump::on("CMP_se1_7cl2", layer::BG3) },
+        SkyClump { at: At::Bob, ..SkyClump::on(names::CMP_SE1_7BG1, layer::BG0) },
+        SkyClump { at: At::Bob, ..SkyClump::on(names::CMP_SE1_7CL3, layer::BG1) },
+        SkyClump { at: At::Bob, ..SkyClump::on(names::CMP_SE1_7CL1, layer::BG2) },
+        SkyClump { at: At::Bob, ..SkyClump::on(names::CMP_SE1_7CL2, layer::BG3) },
     ],
 };
 
@@ -72,13 +73,13 @@ static OBJECTS: ObjectsDef = ObjectsDef { ride: &[1], ..ObjectsDef::on("EA_OBJTA
 static SCROLLS: ScrollsDef = ScrollsDef::move_tex(
     &[0, 0x3dcc_cccd, 0, 0x3dcc_cccd],
     MoveTexTable::Ea07,
-    &[MatScroll::move_tex("MAT_se1_7clo1", 0), MatScroll::move_tex("MAT_se1_7cl3", 1)],
+    &[MatScroll::move_tex(names::MAT_SE1_7CLO1, 0), MatScroll::move_tex(names::MAT_SE1_7CL3, 1)],
 );
 
 /// `CLOUD`s of type 1, made by `ChangeBlock(0)` about the origin.
 static CLOUDS: CloudsDef = CloudsDef { count: 25, kind: 1, made: Made::Build };
 /// `LENSFLARE::Draw(se1_7_1, DMY_se1_7lig1point, 0)`.
-static FLARE: FlareDef = FlareDef::at("DMY_se1_7lig1point", FlareDraw::LensFlare);
+static FLARE: FlareDef = FlareDef::at(names::DMY_SE1_7LIG1POINT, FlareDraw::LensFlare);
 
 /// Block 0's `Draw` (gcmn 0x00406b80): `DrawBG` (the bob, the scrolls, the
 /// clumps), on objLayer `DrawObj2`, `DrawObj`, `DrawFloor` (each its rows,
@@ -101,8 +102,8 @@ const BLOCK_0: &[Step] = &[
 const BLOCK_1: &[Step] =
     &[Step::Run(Kind::Models, Hook::Pass(DrawPass::Obj)), Step::Run(Kind::Models, Hook::Pass(DrawPass::Floor))];
 
-static TO_DOOR: Start = Start::marker("DMY_marker02");
-static FROM_GATE: Start = Start::marker("DMY_marker01");
+static TO_DOOR: Start = Start::marker(names::DMY_MARKER02);
+static FROM_GATE: Start = Start::marker(names::DMY_MARKER01);
 
 /// `EVENTAREA07`: Infection's tables on every volume, `fieldrand` (the
 /// clouds and the bob) the game's one stream. `ChangeBlock` (gcmn
@@ -121,7 +122,7 @@ pub static GIANT: StoryMapDef = StoryMapDef {
     doors: [Door::Dungeon, Door::Block(0)],
     blocks: &[
         BlockDef {
-            lights: Some(LightsDef { anim: "ANM_se1_7bg1a", table: &["LGT_se1_7lig1"], skip_missing: false }),
+            lights: Some(LightsDef { anim: names::ANM_SE1_7BG1A, table: &[names::LGT_SE1_7LIG1], skip_missing: false }),
             fog: Some(FOG[0]),
             start: Start::FromDungeon(&TO_DOOR, &FROM_GATE),
             systems: &[
@@ -137,12 +138,12 @@ pub static GIANT: StoryMapDef = StoryMapDef {
         BlockDef {
             file: Some(FILE_2),
             lights: Some(LightsDef {
-                anim: "ANM_se1_7bg2a",
-                table: &["LGT_se1_7lig2", "LGT_omn01", "LGT_omn02"],
+                anim: names::ANM_SE1_7BG2A,
+                table: &[names::LGT_SE1_7LIG2, names::LGT_OMN01, names::LGT_OMN02],
                 skip_missing: false,
             }),
             fog: Some(FOG[1]),
-            start: Start::Marker { name: "DMY_marker03", lanes: [None; 4], or_keep: true },
+            start: Start::Marker { name: names::DMY_MARKER03, lanes: [None; 4], or_keep: true },
             systems: &[SystemDef::Models(&MODELS[1])],
             order: BLOCK_1,
             ..BASE_BLOCK
@@ -186,7 +187,7 @@ mod tests {
         assert_eq!(counts(&g), (8, 2, 25));
         assert_eq!(g.core.hits.models.len(), 1);
         assert_eq!(name(&g, g.core.hits.models[0].object), "HIT_se1_7ob1hit");
-        assert_eq!(name(&g, g.core.hits.models[0].parent), "MDL_se1_7ob1_1");
+        assert_eq!(name(&g, g.core.hits.models[0].parent), names::MDL_SE1_7OB1_1);
         assert_eq!(g.core.lights.lights.len(), 1);
         let arrive = g.core.start;
         let back = made(&archive, Volume::Inf, &GIANT, 2, 0).core.start;

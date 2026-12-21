@@ -19,6 +19,7 @@ pub mod stardust;
 mod tests;
 pub mod third;
 
+use piney_data::names;
 use piney_data::tables::combat::{self, Combat};
 use piney_data::volume::Volume;
 
@@ -38,8 +39,8 @@ pub const FILE: &str = "x81";
 /// third's pieces, the seeds, the eyes, the killer eyes, the roots, the
 /// dome and the barrier.
 pub const BODIES: [&str; 14] = [
-    "CMP_trall1",
-    "CMP_trall2",
+    names::CMP_TRALL1,
+    names::CMP_TRALL2,
     "CMP_trall0",
     "CMP_trall3",
     "CMP_ex8body30",

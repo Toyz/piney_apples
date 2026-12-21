@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use piney_battle::geom::{get_dirc, set_dirc};
 use piney_data::archive::Archive;
+use piney_data::names;
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
@@ -56,10 +57,10 @@ pub const ENTRY_LAND_MASK: u32 = 0x2000_0002;
 /// `merchan1AnmTbl`..`merchan4AnmTbl` (0x005ed810..), `merchanAnmPtr`
 /// (0x005ed870) by town: idle, act0 (unused), act2 (the breeders' talk).
 pub const ANM_TBL: [[&str; 3]; 4] = [
-    ["ANM_ctr1nut0", "ANM_ctr1act0", "ANM_ctr1act2"],
-    ["ANM_ctr2nut0", "ANM_ctr2act0", "ANM_ctr2act2"],
-    ["ANM_ctr3nut0", "ANM_ctr3act0", "ANM_ctr3act2"],
-    ["ANM_ctr4nut0", "ANM_ctr4act0", "ANM_ctr4act2"],
+    [names::ANM_CTR1NUT0, names::ANM_CTR1ACT0, names::ANM_CTR1ACT2],
+    [names::ANM_CTR2NUT0, names::ANM_CTR2ACT0, names::ANM_CTR2ACT2],
+    [names::ANM_CTR3NUT0, names::ANM_CTR3ACT0, names::ANM_CTR3ACT2],
+    [names::ANM_CTR4NUT0, names::ANM_CTR4ACT0, names::ANM_CTR4ACT2],
 ];
 /// `ccMerchan::breederAct`'s talk ends when the anm's `frameNow` reaches
 /// this.
@@ -81,9 +82,9 @@ pub fn dummy_of(id: i32) -> Option<String> {
     let k = match id {
         0..=4 => id as usize,
         5..=28 => ((id - 5) % 6) as usize,
-        175 | 176 | 178 => return Some("DMY_marker_ev04".into()),
-        177 => return Some("DMY_marker_ev01".into()),
-        179 => return Some("DMY_marker_ev02".into()),
+        175 | 176 | 178 => return Some(names::DMY_MARKER_EV04.into()),
+        177 => return Some(names::DMY_MARKER_EV01.into()),
+        179 => return Some(names::DMY_MARKER_EV02.into()),
         _ => return None,
     };
     Some(format!("DMY_merchant{}", N[k]))
@@ -679,16 +680,25 @@ mod tests {
     #[test]
     fn dummies_and_tables() {
         let names: Vec<String> = (0..5).map(|i| dummy_of(i).unwrap()).collect();
-        assert_eq!(names, ["DMY_merchant1", "DMY_merchant4", "DMY_merchant3", "DMY_merchant2", "DMY_merchant5"]);
-        assert_eq!(dummy_of(10).unwrap(), "DMY_merchant6");
-        assert_eq!(dummy_of(28).unwrap(), "DMY_merchant6");
-        assert_eq!(dummy_of(23).unwrap(), "DMY_merchant1");
+        assert_eq!(
+            names,
+            [
+                names::DMY_MERCHANT1,
+                names::DMY_MERCHANT4,
+                names::DMY_MERCHANT3,
+                names::DMY_MERCHANT2,
+                names::DMY_MERCHANT5
+            ]
+        );
+        assert_eq!(dummy_of(10).unwrap(), names::DMY_MERCHANT6);
+        assert_eq!(dummy_of(28).unwrap(), names::DMY_MERCHANT6);
+        assert_eq!(dummy_of(23).unwrap(), names::DMY_MERCHANT1);
         assert_eq!(dummy_of(29), None);
-        assert_eq!(anm_tbl(4, 0).unwrap()[0], "ANM_ctr1nut0");
-        assert_eq!(anm_tbl(24, 4).unwrap()[2], "ANM_ctr2act2");
-        assert_eq!(anm_tbl(28, 4).unwrap()[0], "ANM_ctr4nut0");
-        assert_eq!(anm_tbl(29, 2).unwrap()[2], "ANM_ctr1act2");
-        assert_eq!(anm_tbl(158, 0).unwrap()[0], "ANM_ctr2nut0");
+        assert_eq!(anm_tbl(4, 0).unwrap()[0], names::ANM_CTR1NUT0);
+        assert_eq!(anm_tbl(24, 4).unwrap()[2], names::ANM_CTR2ACT2);
+        assert_eq!(anm_tbl(28, 4).unwrap()[0], names::ANM_CTR4NUT0);
+        assert_eq!(anm_tbl(29, 2).unwrap()[2], names::ANM_CTR1ACT2);
+        assert_eq!(anm_tbl(158, 0).unwrap()[0], names::ANM_CTR2NUT0);
     }
 
     #[test]
@@ -743,7 +753,7 @@ mod tests {
             ]
         );
         for x in &m {
-            assert_eq!(x.core.ch.anim_name(), Some("ANM_ctr1nut0"));
+            assert_eq!(x.core.ch.anim_name(), Some(names::ANM_CTR1NUT0));
             assert_eq!((ee::f(x.core.ch.height), ee::f(x.core.ch.width)), (180.0, 100.0));
             assert!(x.core.ch.clut_swaps.is_empty() && x.core.ch.hit.sw && !x.is_breeder());
             assert_eq!(x.talk_line().unwrap().1, 0);
@@ -890,21 +900,21 @@ mod tests {
             r.step(&mut ctx);
             turned.push(ee::rad2deg(r.core.ch.dirc[2]));
             if i == 60 {
-                assert_eq!(r.core.ch.anim_name(), Some("ANM_ctr1act2"));
+                assert_eq!(r.core.ch.anim_name(), Some(names::ANM_CTR1ACT2));
             }
         }
         // Kite is due south: heading 0. From 16383 a quarter of the way
         // (sixteenths / 64) each frame.
         assert_eq!(&turned[..3], &[12287, 9215, 6911]);
         // The talk ended at frame 120 and the idle came back.
-        assert_eq!(r.core.ch.anim_name(), Some("ANM_ctr1nut0"));
+        assert_eq!(r.core.ch.anim_name(), Some(names::ANM_CTR1NUT0));
         assert_eq!((r.core.acts.num, r.core.acts.process), (0, 1));
         assert!(turned[125].abs() < 4);
         r.breeder_influence(0);
         for _ in 0..100 {
             r.step(&mut ctx);
         }
-        assert_eq!(r.core.ch.anim_name(), Some("ANM_ctr1nut0"));
+        assert_eq!(r.core.ch.anim_name(), Some(names::ANM_CTR1NUT0));
         // Back toward the booth's 16383 an eighth at a time, until the steps
         // are one unit, which RAD2DEG's truncation takes back: 15 short.
         assert_eq!(ee::rad2deg(r.core.ch.dirc[2]), 16368);

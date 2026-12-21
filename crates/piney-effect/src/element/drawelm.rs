@@ -6,6 +6,7 @@
 //! element manager. Their constructors and draws are in
 //! docs/engine/effects.md ("The element manager and the elements").
 
+use piney_data::names;
 use piney_data::volume::Volume;
 use piney_data::vu0;
 use piney_world::chara::pose::Play;
@@ -288,8 +289,8 @@ impl DrawElm {
     /// `new ccFireElement` (gcmn 0x004f96f0).
     pub fn fire(cx: &Cx) -> DrawElm {
         let kind = DrawKind::Fire {
-            anm: AnmObj::new(cx, "particle", "ANM_x300").map(AnmObj::fog_off),
-            kasa: particle_clump(cx, "CMP_x100"),
+            anm: AnmObj::new(cx, "particle", names::ANM_X300).map(AnmObj::fog_off),
+            kasa: particle_clump(cx, names::CMP_X100),
             kasa_rot: 0,
             sync_sw: 1,
             count: 0,
@@ -310,7 +311,7 @@ impl DrawElm {
         for d in base.anim.dirc.iter_mut().take(3) {
             *d = cx.rand_f(PI);
         }
-        DrawElm { base, kind: DrawKind::Dark { cmp: particle_clump(cx, "CMP_x604") } }
+        DrawElm { base, kind: DrawKind::Dark { cmp: particle_clump(cx, names::CMP_X604) } }
     }
 
     /// `new ccIceElement(n)` (0x004faf90).
@@ -323,7 +324,7 @@ impl DrawElm {
     /// `new ccThunderElement` (0x004fa940).
     pub fn thunder(cx: &Cx) -> DrawElm {
         let kind = DrawKind::Thunder {
-            bow: particle_clump(cx, "CMP_x012"),
+            bow: particle_clump(cx, names::CMP_X012),
             connection: Box::new([[[0; 4]; 2]; 20]),
             anm_index: 0,
             b_shock: 0,
@@ -349,7 +350,7 @@ impl DrawElm {
             (0..4).map(|k| (t.subst[k].clone(), format!("{}{}", t.clut[k], suffix.map_or("", |s| s)))).collect();
         let mut base = Base { attr: atr, ..Base::default() };
         base.anim.scale = [0x4000_0000, 0x4000_0000, 0x4000_0000, ONE];
-        let anm = AnmObj::new(cx, "particle", "ANM_x305").map(|mut a| {
+        let anm = AnmObj::new(cx, "particle", names::ANM_X305).map(|mut a| {
             a.change_clut(cx, &subst);
             a
         });
@@ -360,20 +361,22 @@ impl DrawElm {
     pub fn fire_ball(cx: &Cx) -> DrawElm {
         DrawElm {
             base: Base::default(),
-            kind: DrawKind::FireBall { anm: AnmObj::new(cx, "particle", "ANM_x300").map(AnmObj::fog_off) },
+            kind: DrawKind::FireBall { anm: AnmObj::new(cx, "particle", names::ANM_X300).map(AnmObj::fog_off) },
         }
     }
 
     /// `new ccPlasmaBallElement` (gcmn 0x004fc2d0).
     pub fn plasma_ball(cx: &Cx) -> DrawElm {
-        let kind =
-            DrawKind::PlasmaBall { anm: AnmObj::new(cx, "particle", "ANM_x502").map(AnmObj::fog_off), org_scale: 0 };
+        let kind = DrawKind::PlasmaBall {
+            anm: AnmObj::new(cx, "particle", names::ANM_X502).map(AnmObj::fog_off),
+            org_scale: 0,
+        };
         DrawElm { base: Base::default(), kind }
     }
 
     /// `new ccDarkBatElement` (gcmn 0x004fd5e0).
     pub fn dark_bat(cx: &Cx) -> DrawElm {
-        DrawElm { base: Base::default(), kind: DrawKind::DarkBat { anm: AnmObj::new(cx, "particle", "ANM_x603") } }
+        DrawElm { base: Base::default(), kind: DrawKind::DarkBat { anm: AnmObj::new(cx, "particle", names::ANM_X603) } }
     }
 
     /// `new ccBlantchElement` (gcmn 0x004fd2e0): one of four branches
@@ -406,7 +409,7 @@ impl DrawElm {
         });
         let base = Base { attr: atr, ..Base::default() };
         let kind = DrawKind::MagicCircle {
-            cmp: particle_clump(cx, "CMP_x031"),
+            cmp: particle_clump(cx, names::CMP_X031),
             clut,
             scale_spd: 0,
             scale_limit: ONE,
@@ -472,7 +475,7 @@ impl DrawElm {
         let mut eff = particle_eff(cx, "EFF_x000");
         if let Some(e) = eff.as_mut() {
             e.set_blend_type(2, &cx.assets.alpha_blend);
-            e.clut = cx.assets.find("particle", "CLT_x000c7");
+            e.clut = cx.assets.find("particle", names::CLT_X000C7);
         }
         let t = cx.spells.data.summoned.clone();
         let follow = |g: &mut crate::particle::Generator| {

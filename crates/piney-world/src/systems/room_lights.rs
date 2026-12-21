@@ -4,6 +4,7 @@
 //! at its pattern and flickers the light by the pattern's transparency.
 
 use piney_data::Result;
+use piney_data::ccs::ObjId;
 use piney_data::light::{Falloff, Light};
 
 use super::sparks::fieldrand;
@@ -64,6 +65,8 @@ pub struct RoomLight {
     pub pat2: u16,
     pub light: usize,
     pub shown: (u16, u16),
+    /// The glows' objects, whose patterns the steps count.
+    objs: (Option<ObjId>, Option<ObjId>),
 }
 
 /// The room's lights.
@@ -101,7 +104,8 @@ impl RoomLights {
             Some(e) => (Some((e, pos)), fieldrand(cx.rng, self.rooms.pat_num(e)) as u16),
             None => (None, 0),
         };
-        self.lights.push(RoomLight { eff: g.eff, pos, pat, eff2, pat2, light, shown: (pat, pat2) });
+        let objs = (self.rooms.file.ccs.obj(g.eff), g.eff2.and_then(|e| self.rooms.file.ccs.obj(e)));
+        self.lights.push(RoomLight { eff: g.eff, pos, pat, eff2, pat2, light, shown: (pat, pat2), objs });
     }
 }
 
@@ -116,7 +120,7 @@ impl MapSystem for RoomLights {
             Hook::Again => false,
             _ => return,
         };
-        let pats = |name: &str| self.rooms.file.ccs.find_object(name).and_then(|o| self.rooms.eff_pats.get(&o));
+        let pats = |o: Option<ObjId>| o.and_then(|o| self.rooms.eff_pats.get(&o.index()));
         for (k, rl) in self.lights.iter_mut().take(ROOM_LIGHTS).enumerate() {
             cx.put(Kind::RoomLights, Piece::Item(2 * k));
             if rl.eff2.is_some() {
@@ -126,14 +130,14 @@ impl MapSystem for RoomLights {
                 continue;
             }
             rl.shown = (rl.pat, rl.pat2);
-            if let Some((e2, _)) = rl.eff2 {
-                let n = pats(e2).map_or(0, Vec::len);
+            if rl.eff2.is_some() {
+                let n = pats(rl.objs.1).map_or(0, Vec::len);
                 rl.pat2 += 1;
                 if usize::from(rl.pat2) >= n {
                     rl.pat2 = 0;
                 }
             }
-            let p = pats(rl.eff);
+            let p = pats(rl.objs.0);
             let t = p.and_then(|p| p.get(usize::from(rl.pat))).copied().unwrap_or(4096);
             let tr = ee::mul(ONE, ee::div(ee::from_int(i32::from(t)), K4096));
             if let Some(l) = cx.core.lights.lights.get_mut(rl.light) {

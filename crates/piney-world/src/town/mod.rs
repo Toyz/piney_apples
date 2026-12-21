@@ -722,6 +722,7 @@ impl piney_data::keyed::Static for TownDef {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use piney_data::names;
 
     #[test]
     fn root_is_translated_rotation() {
@@ -784,8 +785,8 @@ pub(crate) mod tests {
     fn the_shrine_has_a_direct_light() {
         let Some(archive) = archive() else { return };
         let file = SceneFile::read(&archive, "se1_3").unwrap();
-        let ai = file.anim("ANM_se1_3_1a").unwrap();
-        let obj = file.ccs.find_object("LGT_se1_3lig1").unwrap();
+        let ai = file.anim(names::ANM_SE1_3_1A).unwrap();
+        let obj = file.ccs.find_object(names::LGT_SE1_3LIG1).unwrap();
         let (_, lights) = anim_lights(&file, ai).unwrap();
         let l = lights.iter().find(|l| l.object == obj).unwrap().at(256, &piney_data::vu0::UNIT);
         let piney_data::light::Kind::Direct { matrix, radius, .. } = l.kind else { panic!("{l:?}") };
@@ -813,7 +814,7 @@ pub(crate) mod tests {
     fn book_pages_morph_by_their_own_morphers() {
         let Some(archive) = archive_of("quarantine") else { return };
         let file = SceneFile::read(&archive, "ending").unwrap();
-        let mut play = Play::new(&file, "ANM_book_anm2").unwrap();
+        let mut play = Play::new(&file, names::ANM_BOOK_ANM2).unwrap();
         while play.frame() < 200 {
             play.forward(&file);
         }

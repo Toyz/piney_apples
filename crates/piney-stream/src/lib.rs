@@ -27,6 +27,7 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
+use piney_data::names;
 use piney_data::pcm::Pcm;
 use piney_data::{Error, Result};
 use piney_desktop::draw::anm::Ctx;
@@ -100,7 +101,7 @@ impl SkillNames {
     /// The member of `DATA.BIN` it is in.
     pub const FILE: &'static str = "xeffect";
     /// Its texture object's name.
-    pub const TEXTURE: &'static str = "TEX_detadrain";
+    pub const TEXTURE: &'static str = names::TEX_DETADRAIN;
 }
 
 /// What a frame asks of the rest of the game.

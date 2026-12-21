@@ -11,6 +11,7 @@ use std::collections::HashMap;
 
 use glam::Mat4;
 use piney_data::Result;
+use piney_data::names;
 use piney_data::vu0::UNIT;
 
 use super::sparks::fieldrand;
@@ -25,13 +26,14 @@ const PIECES: usize = 10;
 /// `SetObject`'s lake pieces: each dummy's clump, then `OBJ_0ps4*`'s
 /// picked by `fieldrand(4)`.
 pub const LAKE_PIECES: [(&str, &str); 4] = [
-    ("OBJ_0ps0*", "CMP_o_statue_l2_"),
-    ("OBJ_0ps1*", "CMP_o_statue_l3_"),
-    ("OBJ_0ps2*", "CMP_o_flower_l2_"),
-    ("OBJ_0ps3*", "CMP_o_flower_l3_"),
+    ("OBJ_0ps0*", names::CMP_O_STATUE_L2_),
+    ("OBJ_0ps1*", names::CMP_O_STATUE_L3_),
+    ("OBJ_0ps2*", names::CMP_O_FLOWER_L2_),
+    ("OBJ_0ps3*", names::CMP_O_FLOWER_L3_),
 ];
 const LAKE_PICKED: &str = "OBJ_0ps4*";
-pub const LAKE_PICKS: [&str; 4] = ["CMP_o_statue_l0_", "CMP_o_statue_l1_", "CMP_o_flower_l0_", "CMP_o_flower_l1_"];
+pub const LAKE_PICKS: [&str; 4] =
+    [names::CMP_O_STATUE_L0_, names::CMP_O_STATUE_L1_, names::CMP_O_FLOWER_L0_, names::CMP_O_FLOWER_L1_];
 
 /// The type's pieces: its animated objects' dummy and anm, its walls' (two
 /// searches), the lakes' statues.

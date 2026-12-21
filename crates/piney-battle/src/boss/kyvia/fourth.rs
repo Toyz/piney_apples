@@ -8,6 +8,7 @@
 
 use piney_data::field::ee;
 use piney_data::libm;
+use piney_data::names;
 use piney_data::tables::combat;
 
 use super::{
@@ -437,7 +438,7 @@ fn kyvia_scene(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut Cx) -> bo
         particles(cx, Gen::Fourth(Make::Scene), Place::At([0, 0xc42f_0000, 0x4489_8000, ONE]), None);
         cx.out(Out::SeNote { se: 63, note: 48 });
         cx.out(Out::SeNote { se: 63, note: 48 });
-        b.anm.set("ANM_ex04act0", cx.clips);
+        b.anm.set(names::ANM_EX04ACT0, cx.clips);
     }
     if c == 280 {
         cx.out(Out::Blur(Set::Abgr(x.default_argb)));

@@ -7,6 +7,7 @@
 //! bursts there. docs/engine/boss-kyvia-fourth.md.
 
 use piney_data::field::ee;
+use piney_data::names;
 
 use super::{Follow, Gen, GenOp, Held, Place, beam};
 use crate::boss::blur::Set;
@@ -133,7 +134,7 @@ impl Hell {
         h.soul_num = SOULS as i32;
         h.bung_anm = Anm::default();
         h.bung_anm.speed = 256;
-        h.bung_anm.set("ANM_ex31lhit", clips);
+        h.bung_anm.set(names::ANM_EX31LHIT, clips);
         h.bung_pos = h.spoint[3];
         h.bung_rot = VF0;
         h.bung_scale = [0x4100_0000, 0x4100_0000, 0x4100_0000, ONE];

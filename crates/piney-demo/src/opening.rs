@@ -803,10 +803,10 @@ impl Opening {
     fn panel_for(&self, open: bool, window: u8) -> Panel {
         if self.later() {
             let w = match (open, window) {
-                (true, 2) => "ANM_xdt_op02",
-                (true, _) => "ANM_xdt_op01",
-                (false, 2) => "ANM_xdt_cl02",
-                (false, _) => "ANM_xdt_cl01",
+                (true, 2) => piney_data::names::ANM_XDT_OP02,
+                (true, _) => piney_data::names::ANM_XDT_OP01,
+                (false, 2) => piney_data::names::ANM_XDT_CL02,
+                (false, _) => piney_data::names::ANM_XDT_CL01,
             };
             return names::later::panel(self.now_vol, open, w);
         }

@@ -7,6 +7,7 @@
 //! and has no height map (docs/engine/evarea.md).
 
 use piney_data::classes::StoryMapGameClass;
+use piney_data::names;
 use piney_data::statics::DrawPass;
 use piney_data::volume::Volume;
 use piney_desktop::MoveTexTable;
@@ -61,13 +62,13 @@ static OBJECTS: [ObjectsDef; 2] = [
 static SKY: [SkyDef; 2] = [
     SkyDef {
         clumps: &[
-            SkyClump::on("CMP_se1_2bg1_1", layer::BG3),
-            SkyClump::on("CMP_se1_2wa1_1", layer::BG2),
-            SkyClump::on("CMP_se1_2cl1_1", layer::EFF),
-            SkyClump::on("CMP_se1_2cl2_1", layer::EFF),
+            SkyClump::on(names::CMP_SE1_2BG1_1, layer::BG3),
+            SkyClump::on(names::CMP_SE1_2WA1_1, layer::BG2),
+            SkyClump::on(names::CMP_SE1_2CL1_1, layer::EFF),
+            SkyClump::on(names::CMP_SE1_2CL2_1, layer::EFF),
         ],
     },
-    SkyDef { clumps: &[SkyClump::on("CMP_se1_2bg1_2", layer::BG0)] },
+    SkyDef { clumps: &[SkyClump::on(names::CMP_SE1_2BG1_2, layer::BG0)] },
 ];
 
 /// `EA_moveTex02` (gcmn 0x005d1d50): block 0's two scrolling materials,
@@ -76,7 +77,7 @@ static SKY: [SkyDef; 2] = [
 static SCROLLS: ScrollsDef = ScrollsDef::move_tex(
     &[0, 0x3c23_d70a, 0, 0x3c23_d70a],
     MoveTexTable::Ea02,
-    &[MatScroll::move_tex("MAT_se1_2cl1", 0), MatScroll::move_tex("MAT_se1_2wa1", 1)],
+    &[MatScroll::move_tex(names::MAT_SE1_2CL1, 0), MatScroll::move_tex(names::MAT_SE1_2WA1, 1)],
 );
 
 /// `revAnm`: `SetMatrix_PosRotZYX(@1365, @1364)` each frame, (0, 5400, 0)
@@ -84,11 +85,12 @@ static SCROLLS: ScrollsDef = ScrollsDef::move_tex(
 /// under its floor.
 pub const REV_POS: V4 = [0, 0x45a8_c000, 0, 0];
 pub const REV_ROT: V4 = [0, 0x4048_f5c3, 0xc048_f5c3, 0];
-static REV: AnimDef = AnimDef { anim: "ANM_se1_2la1a", file: None, pos: REV_POS, rot: REV_ROT, layer: layer::OBJ2 };
+static REV: AnimDef =
+    AnimDef { anim: names::ANM_SE1_2LA1A, file: None, pos: REV_POS, rot: REV_ROT, layer: layer::OBJ2 };
 
 /// `DrawLensFlare` (gcmn 0x00402dc0) at `DMY_se1_2lig1point`: in the
 /// church, while no puppet show runs.
-static FLARE: FlareDef = FlareDef::at("DMY_se1_2lig1point", FlareDraw::Own);
+static FLARE: FlareDef = FlareDef::at(names::DMY_SE1_2LIG1POINT, FlareDraw::Own);
 
 /// `Draw`: `DrawBG`, `DrawObj2` (its rows), `DrawObj` (its rows, then its
 /// objects within their clip of the eye), `revAnm`, `DrawFloor`, the
@@ -128,21 +130,31 @@ pub static HOLY_GROUND: StoryMapDef = StoryMapDef {
     doors: [Door::Block(1), Door::Block(0)],
     blocks: &[
         BlockDef {
-            lights: Some(LightsDef { anim: "ANM_se1_2bac1a", table: &["LGT_se1_2lig1"], skip_missing: false }),
+            lights: Some(LightsDef {
+                anim: names::ANM_SE1_2BAC1A,
+                table: &[names::LGT_SE1_2LIG1],
+                skip_missing: false,
+            }),
             fog: Some(FOG[0]),
-            start: Start::marker("DMY_marker02"),
+            start: Start::marker(names::DMY_MARKER02),
             systems: &[SystemDef::Models(&MODELS[0]), SystemDef::Objects(&OBJECTS[0]), SystemDef::Sky(&SKY[0])],
             order: BLOCK_0,
             ..BASE_BLOCK
         },
         BlockDef {
             lights: Some(LightsDef {
-                anim: "ANM_se1_2bac2a",
-                table: &["LGT_se1_2lig2", "LGT_omni01", "LGT_omni02", "LGT_omni03", "LGT_omni13"],
+                anim: names::ANM_SE1_2BAC2A,
+                table: &[
+                    names::LGT_SE1_2LIG2,
+                    names::LGT_OMNI01,
+                    names::LGT_OMNI02,
+                    names::LGT_OMNI03,
+                    names::LGT_OMNI13,
+                ],
                 skip_missing: false,
             }),
             fog: Some(FOG[1]),
-            start: Start::marker("DMY_marker01_2"),
+            start: Start::marker(names::DMY_MARKER01_2),
             systems: &[
                 SystemDef::Models(&MODELS[1]),
                 SystemDef::Objects(&OBJECTS[1]),
@@ -154,7 +166,7 @@ pub static HOLY_GROUND: StoryMapDef = StoryMapDef {
             ..BASE_BLOCK
         },
     ],
-    start: Some(Start::marker("DMY_marker01")),
+    start: Some(Start::marker(names::DMY_MARKER01)),
     systems: &[SystemDef::Scrolls(&SCROLLS)],
     asleep: Asleep::Standing,
     ..BASE_STORY_MAP

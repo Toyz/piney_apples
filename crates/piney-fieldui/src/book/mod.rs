@@ -12,6 +12,7 @@ mod pages;
 
 use std::collections::VecDeque;
 
+use piney_data::names;
 use piney_data::save::SaveData;
 use piney_data::tables::book::Book as Tables;
 use piney_data::tables::sjis::encode;
@@ -762,7 +763,7 @@ impl Cover {
         let clut = usize::try_from(page).ok().filter(|&p| p > 0).and_then(|p| t.stream_cluts.get(p).copied());
         Cover {
             stream: t.cover_stream + page,
-            palette: clut.map(|clut| CoverPalette { file: "str8800e", material: "MAT_clut", clut }),
+            palette: clut.map(|clut| CoverPalette { file: "str8800e", material: names::MAT_CLUT, clut }),
         }
     }
 }

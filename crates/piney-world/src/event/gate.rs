@@ -13,6 +13,7 @@ use std::sync::Arc;
 use glam::Mat4;
 use piney_data::archive::Archive;
 use piney_data::light::Light;
+use piney_data::names;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::layers::Layers;
@@ -31,12 +32,12 @@ pub const WIDTH: F = 0x4270_0000; // 60.0
 /// Its row of `gimmickTbl` (and so its code).
 pub const GIMMICK: i16 = 16;
 /// `ccSetChaosGate`'s dummy in the town's file.
-pub const DUMMY: &str = "DMY_gate";
+pub const DUMMY: &str = names::DMY_GATE;
 /// The gate and its idle loop; the circle and its three animations.
-pub const BODY_CLUMP: &str = "CMP_xmgtwav0";
-pub const BODY_ANIM: &str = "ANM_xmgtcir1";
-pub const RING_CLUMP: &str = "CMP_xmgtcir0";
-pub const RING_ANIMS: [&str; 3] = ["ANM_xmgtcir2", "ANM_xmgtcir3", "ANM_xmgtcir4"];
+pub const BODY_CLUMP: &str = names::CMP_XMGTWAV0;
+pub const BODY_ANIM: &str = names::ANM_XMGTCIR1;
+pub const RING_CLUMP: &str = names::CMP_XMGTCIR0;
+pub const RING_ANIMS: [&str; 3] = [names::ANM_XMGTCIR2, names::ANM_XMGTCIR3, names::ANM_XMGTCIR4];
 /// `ccChgate::main` draws only within this of the player (4500).
 const NEAR: F = 0x458c_a000;
 /// `ccChar::Draw` in a town: `ccGetCameraTransparency(pos, width, height,

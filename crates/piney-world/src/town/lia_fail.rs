@@ -6,6 +6,7 @@
 //! (docs/engine/root-towns.md).
 
 use piney_data::classes::TownGameClass;
+use piney_data::names;
 use piney_data::statics::DrawPass;
 use piney_data::{Error, Result};
 use piney_desktop::ExeScroll;
@@ -25,30 +26,30 @@ use crate::town::{BASE_TOWN, FogParams, TownDef};
 
 pub const FILE: &str = "town05";
 /// `DrawBG`'s clump, on `bgLayer[0]` (+0x494).
-pub const SKY: &str = "CMP_sr5bac1";
+pub const SKY: &str = names::CMP_SR5BAC1;
 /// The light animation and `town05Light` (OUT gcmn 0x006013d0).
-pub const LIGHT_ANIM: &str = "ANM_sr5bac1a";
+pub const LIGHT_ANIM: &str = names::ANM_SR5BAC1A;
 pub const LIGHTS: [(i32, &str); 20] = [
-    (0, "LGT_fdirect01"),
-    (1, "LGT_omni01"),
-    (1, "LGT_omni02"),
-    (1, "LGT_omni03"),
-    (1, "LGT_omni04"),
-    (1, "LGT_omni05"),
-    (1, "LGT_omni06"),
-    (1, "LGT_omni07"),
-    (1, "LGT_omni08"),
-    (1, "LGT_omni09"),
-    (1, "LGT_omni10"),
-    (1, "LGT_omni11"),
-    (1, "LGT_omni12"),
-    (1, "LGT_omni13"),
-    (1, "LGT_omni14"),
-    (1, "LGT_omni15"),
-    (1, "LGT_omni16"),
-    (1, "LGT_omni17"),
-    (1, "LGT_omni18"),
-    (1, "LGT_omni19"),
+    (0, names::LGT_FDIRECT01),
+    (1, names::LGT_OMNI01),
+    (1, names::LGT_OMNI02),
+    (1, names::LGT_OMNI03),
+    (1, names::LGT_OMNI04),
+    (1, names::LGT_OMNI05),
+    (1, names::LGT_OMNI06),
+    (1, names::LGT_OMNI07),
+    (1, names::LGT_OMNI08),
+    (1, names::LGT_OMNI09),
+    (1, names::LGT_OMNI10),
+    (1, names::LGT_OMNI11),
+    (1, names::LGT_OMNI12),
+    (1, names::LGT_OMNI13),
+    (1, names::LGT_OMNI14),
+    (1, names::LGT_OMNI15),
+    (1, names::LGT_OMNI16),
+    (1, names::LGT_OMNI17),
+    (1, names::LGT_OMNI18),
+    (1, names::LGT_OMNI19),
 ];
 /// The omni points' glow and how many there are (`DMY_omnpoint%.2d`, 1
 /// on).
@@ -75,7 +76,7 @@ static SKY_CLUMPS: SkyDef = SkyDef { clumps: &[SkyClump::on(SKY, -100)] };
 /// within (8, 46) and (10, 45).
 static MINIMAP: MinimapDef = MinimapDef {
     signs: SignTable::Rt05,
-    tex: "TEX_sr5map1",
+    tex: names::TEX_SR5MAP1,
     step: (0x4000_0000, 0x4000_0000),
     race: true,
     later_only: true,

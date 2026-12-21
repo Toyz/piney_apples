@@ -20,6 +20,7 @@ use crate::enemy::motion::{At, Call};
 use crate::geom::{self, F, HALF_PI, ONE, PI, TWO_PI, V4, add, div, from_int, le, lt, mul, pi_limit, sub};
 use crate::tables::Tables;
 use crate::world::AnmSlot;
+use piney_data::names;
 use prim::{BOX_RAD_INFO, Radiate};
 
 // `ccEntryGimBox` (INF gcmn 0x00453420): `gimmickTbl[0..15].entry.func`;
@@ -37,8 +38,8 @@ pub const DEST_SYMBOL: u32 = 0x0045_a060;
 /// `ccRand() & 15`.
 pub const SYMBOL_SKILLS: [i16; 16] = [296, 296, 297, 298, 299, 300, 301, 302, 303, 187, 188, 189, 190, 191, 192, 296];
 /// Row 17's model and clip, and its fires' Eff chunk (`initFire`).
-pub const SYMBOL_MODEL: &str = "CMP_xgsymbo0";
-pub const SYMBOL_ANIM: &str = "ANM_xgsymbol";
+pub const SYMBOL_MODEL: &str = names::CMP_XGSYMBO0;
+pub const SYMBOL_ANIM: &str = names::ANM_XGSYMBOL;
 pub const SYMBOL_FIRE: &str = "EFF_x008";
 /// `ccGimSymbol` +0x1e4: its 40 `ccSymFire`s (0x20 bytes each).
 pub const SYMBOL_FIRES: usize = 40;
@@ -116,25 +117,25 @@ pub const DEST_FOOD: u32 = 0x0045_8270;
 /// The food rows (22 the Golden Egg).
 pub const FOOD_ROWS: std::ops::RangeInclusive<i32> = 22..=37;
 /// `ccGimFood`'s model (`GetChunkAdrsF(stream, "CMP_trall")`).
-pub const FOOD_MODEL: &str = "CMP_trall";
+pub const FOOD_MODEL: &str = names::CMP_TRALL;
 /// `foodAnimTbl` (gcmn 0x006a9d70, 30 bytes a name): each food's clip.
 pub const FOOD_ANIMS: [&str; 16] = [
-    "ANM_xgfood00a",
-    "ANM_xgfood01a",
-    "ANM_xgfood02a",
-    "ANM_xgfood03a",
-    "ANM_xgfood04a",
-    "ANM_xgfood05a",
-    "ANM_xgfood06a",
-    "ANM_xgfood07a",
-    "ANM_xgfood08a",
-    "ANM_xgfood09a",
-    "ANM_xgfood0aa",
-    "ANM_xgfood0ba",
-    "ANM_xgfood0ca",
-    "ANM_xgfood0da",
-    "ANM_xgfood0ea",
-    "ANM_xgfood0fa",
+    names::ANM_XGFOOD00A,
+    names::ANM_XGFOOD01A,
+    names::ANM_XGFOOD02A,
+    names::ANM_XGFOOD03A,
+    names::ANM_XGFOOD04A,
+    names::ANM_XGFOOD05A,
+    names::ANM_XGFOOD06A,
+    names::ANM_XGFOOD07A,
+    names::ANM_XGFOOD08A,
+    names::ANM_XGFOOD09A,
+    names::ANM_XGFOOD0AA,
+    names::ANM_XGFOOD0BA,
+    names::ANM_XGFOOD0CA,
+    names::ANM_XGFOOD0DA,
+    names::ANM_XGFOOD0EA,
+    names::ANM_XGFOOD0FA,
 ];
 
 /// `ccGimFood`'s members (0x240 bytes over `ccGimmick`, whose `actNum`
@@ -183,36 +184,36 @@ pub struct Symbol {
 /// switch): the scene file's `CMP_`/`ANM_` names.
 pub fn box_model(id: i32) -> Option<(&'static str, &'static str)> {
     Some(match id {
-        0 | 1 => ("CMP_xgbbox00", "ANM_xgbbox00"),
-        2 | 3 | 7 => ("CMP_xgbcont0", "ANM_xgbcont0"),
-        4 | 5 | 8 => ("CMP_xgbbutt0", "ANM_xgbbutt0"),
-        6 => ("CMP_xgvirus0", "ANM_xgvirus0"),
-        9 => ("CMP_xgbpot1", "ANM_xgbpot1"),
-        10 => ("CMP_xgbpot0", "ANM_xgbpot0"),
-        11 => ("CMP_xgbske1", "ANM_xgbske1"),
-        12 => ("CMP_xgbske0", "ANM_xgbske0"),
-        13 => ("CMP_xgbegg0", "ANM_xgbegg0"),
-        14 => ("CMP_xgbegg1", "ANM_xgbegg1"),
+        0 | 1 => (names::CMP_XGBBOX00, names::ANM_XGBBOX00),
+        2 | 3 | 7 => (names::CMP_XGBCONT0, names::ANM_XGBCONT0),
+        4 | 5 | 8 => (names::CMP_XGBBUTT0, names::ANM_XGBBUTT0),
+        6 => (names::CMP_XGVIRUS0, names::ANM_XGVIRUS0),
+        9 => (names::CMP_XGBPOT1, names::ANM_XGBPOT1),
+        10 => (names::CMP_XGBPOT0, names::ANM_XGBPOT0),
+        11 => (names::CMP_XGBSKE1, names::ANM_XGBSKE1),
+        12 => (names::CMP_XGBSKE0, names::ANM_XGBSKE0),
+        13 => (names::CMP_XGBEGG0, names::ANM_XGBEGG0),
+        14 => (names::CMP_XGBEGG1, names::ANM_XGBEGG1),
         _ => return None,
     })
 }
 
 /// `tboxAnimTbl[2]`: the treasure box's lid opening.
-pub const BOX_OPEN: &str = "ANM_xgbbox02";
+pub const BOX_OPEN: &str = names::ANM_XGBBOX02;
 
 /// The idol's model.
-pub const IDOL_MODEL: &str = "CMP_trall";
+pub const IDOL_MODEL: &str = names::CMP_TRALL;
 
 /// `idolAnimTbl[7][3]` (gcmn 0x006a9ff0): each idol's standing, opening
 /// and open clips.
 pub const IDOL_ANIMS: [[&str; 3]; 7] = [
-    ["ANM_xgsanut0", "ANM_xgsadwn0", "ANM_xgsanut1"],
-    ["ANM_xgsfnut0", "ANM_xgsfdwn0", "ANM_xgsfnut1"],
-    ["ANM_xgswnut0", "ANM_xgswdwn0", "ANM_xgswnut1"],
-    ["ANM_xgslnut0", "ANM_xgsldwn0", "ANM_xgslnut1"],
-    ["ANM_xgsenut0", "ANM_xgsedwn0", "ANM_xgsenut1"],
-    ["ANM_xgsdnut0", "ANM_xgsddwn0", "ANM_xgsdnut1"],
-    ["ANM_xgstnut0", "ANM_xgstdwn0", "ANM_xgstnut1"],
+    [names::ANM_XGSANUT0, names::ANM_XGSADWN0, names::ANM_XGSANUT1],
+    [names::ANM_XGSFNUT0, names::ANM_XGSFDWN0, names::ANM_XGSFNUT1],
+    [names::ANM_XGSWNUT0, names::ANM_XGSWDWN0, names::ANM_XGSWNUT1],
+    [names::ANM_XGSLNUT0, names::ANM_XGSLDWN0, names::ANM_XGSLNUT1],
+    [names::ANM_XGSENUT0, names::ANM_XGSEDWN0, names::ANM_XGSENUT1],
+    [names::ANM_XGSDNUT0, names::ANM_XGSDDWN0, names::ANM_XGSDNUT1],
+    [names::ANM_XGSTNUT0, names::ANM_XGSTDWN0, names::ANM_XGSTNUT1],
 ];
 
 /// The clip of idol `idol` in act `act` (0-2).

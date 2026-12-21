@@ -13,6 +13,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 
 use piney_data::Result;
+use piney_data::names;
 use piney_desktop::assets::SceneFile;
 
 use super::haze::{sample, sampled};
@@ -24,8 +25,8 @@ use crate::town::WaterZero;
 
 /// The lake's model whose texture is the picture under it, and the
 /// material whose U the scroll writes.
-const MODEL: &str = "OBJ_water00";
-const MATERIAL: &str = "MAT_sfzwat1_1";
+const MODEL: &str = names::OBJ_WATER00;
+const MATERIAL: &str = names::MAT_SFZWAT1_1;
 /// The scroll's step, 0.005.
 const STEP: F = 0x3ba3_d70a;
 

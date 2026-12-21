@@ -7,6 +7,7 @@
 
 use crate::geom::{self, NEG_HALF_PI, ONE, PI, V4, get_dirc, rand_f, wrap_hi};
 use piney_data::field::ee;
+use piney_data::names;
 
 use super::third::Third;
 use super::{Gen, Pic};
@@ -368,7 +369,7 @@ impl Refrect {
             s.done = false;
         }
         let mut head = Anm::new();
-        head.set("ANM_ex31les3", cx.clips);
+        head.set(names::ANM_EX31LES3, cx.clips);
         Refrect { pts, eyes, idx: 1, segs, speed: 0x4348_0000, shake: 0, head, enabled: true }
     }
 

@@ -4,6 +4,7 @@
 //! later boss derives from `ccBoss01` (the DWARF of every boss class names
 //! `ccBoss` as its base), so nothing here is shared.
 
+use piney_data::names;
 use piney_data::tables::combat;
 use piney_data::volume::Volume;
 
@@ -90,7 +91,7 @@ impl BossSystem for Skeith {
     /// frame in the cross at the sword's two dummies, while he stands.
     fn draw(&self, b: &BossBase, _all: &Systems, _cx: &mut Cx, out: &mut Output) {
         out.trail = if b.act_num == act::CROSS && b.exit == 0 {
-            Trail::Row { node: "OBJ_ex11swd", points: ["DMY_xdummy_w01", "DMY_xdummy_w02"] }
+            Trail::Row { node: names::OBJ_EX11SWD, points: [names::DMY_XDUMMY_W01, names::DMY_XDUMMY_W02] }
         } else {
             Trail::Keep
         };

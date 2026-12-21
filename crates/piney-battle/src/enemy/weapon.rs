@@ -786,6 +786,7 @@ const DP_NAN: F = 0x3f80_4000;
 mod tests {
     use super::*;
     use crate::geom;
+    use piney_data::names;
 
     fn row(flags: u32, edges: u16, life: u16, between: u16) -> WpInfo {
         let pts = [[0, 0, 0, ONE], [0, geom::k(20.0), 0, ONE], [0, geom::k(50.0), 0, ONE], [0, geom::k(100.0), 0, ONE]];
@@ -794,8 +795,8 @@ mod tests {
 
     #[test]
     fn ext_names_are_the_animations() {
-        assert!(is_ext_name("EXT_evb1body01"));
-        assert!(!is_ext_name("OBJ_t0 l hand"));
+        assert!(is_ext_name(names::EXT_EVB1BODY01));
+        assert!(!is_ext_name(names::OBJ_T0_L_HAND));
         assert!(!is_ext_name("EXTRA_x"));
     }
 

@@ -12,6 +12,7 @@ use std::borrow::Cow;
 
 use glam::Mat4;
 use piney_data::classes::StoryMapGameClass;
+use piney_data::names;
 use piney_data::statics::DrawPass;
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
@@ -52,24 +53,24 @@ pub const FIREFLY_EFF: [&str; 9] = [
 /// The dummies the fireflies start at (`@1153`), the k-th firefly at
 /// `k % 18`.
 const MARKERS: [&str; 18] = [
-    "DMY_marker01",
-    "DMY_marker02",
-    "DMY_marker03",
-    "DMY_marker04",
-    "DMY_marker05",
-    "DMY_marker06",
-    "DMY_marker07",
-    "DMY_marker08",
-    "DMY_marker09",
-    "DMY_marker10",
-    "DMY_marker11",
-    "DMY_marker12",
-    "DMY_marker13",
-    "DMY_marker14",
-    "DMY_marker15",
-    "DMY_marker16",
-    "DMY_marker17",
-    "DMY_marker18",
+    names::DMY_MARKER01,
+    names::DMY_MARKER02,
+    names::DMY_MARKER03,
+    names::DMY_MARKER04,
+    names::DMY_MARKER05,
+    names::DMY_MARKER06,
+    names::DMY_MARKER07,
+    names::DMY_MARKER08,
+    names::DMY_MARKER09,
+    names::DMY_MARKER10,
+    names::DMY_MARKER11,
+    names::DMY_MARKER12,
+    names::DMY_MARKER13,
+    names::DMY_MARKER14,
+    names::DMY_MARKER15,
+    names::DMY_MARKER16,
+    names::DMY_MARKER17,
+    names::DMY_MARKER18,
 ];
 
 /// How many fireflies the constructor makes.
@@ -96,9 +97,9 @@ static MODELS: ModelsDef = ModelsDef {
 /// `bg[0..2]` (+0x1a8) on `bgLayer[0..2]`.
 static SKY: SkyDef = SkyDef {
     clumps: &[
-        SkyClump::on("CMP_se1_5bac1", layer::BG0),
-        SkyClump::on("CMP_se1_5clo1", layer::BG1),
-        SkyClump::on("CMP_se1_5clo2", layer::BG2),
+        SkyClump::on(names::CMP_SE1_5BAC1, layer::BG0),
+        SkyClump::on(names::CMP_SE1_5CLO1, layer::BG1),
+        SkyClump::on(names::CMP_SE1_5CLO2, layer::BG2),
     ],
 };
 
@@ -109,35 +110,35 @@ static SCROLLS: ScrollsDef = ScrollsDef {
     wrap: Wrap::Less,
     home: Some(crate::systems::scrolls::Home::Exe(piney_desktop::ExeScroll::ArenaBg)),
     first: None,
-    mats: &[MatScroll::v("MAT_se1_5clo1", 0).before()],
+    mats: &[MatScroll::v(names::MAT_SE1_5CLO1, 0).before()],
     turns: None,
 };
 
 /// `eventareaB0Light`: the distant light, then the 19 omni lights, those
 /// the stage has.
 const LIGHTS: LightsDef = LightsDef {
-    anim: "ANM_se1_5bac1a",
+    anim: names::ANM_SE1_5BAC1A,
     table: &[
-        "LGT_se1_5lig1",
-        "LGT_se1_5omn01",
-        "LGT_se1_5omn02",
-        "LGT_se1_5omn03",
-        "LGT_se1_5omn04",
-        "LGT_se1_5omn05",
-        "LGT_se1_5omn06",
-        "LGT_se1_5omn07",
-        "LGT_se1_5omn08",
-        "LGT_se1_5omn09",
-        "LGT_se1_5omn10",
-        "LGT_se1_5omn11",
-        "LGT_se1_5omn12",
-        "LGT_se1_5omn13",
-        "LGT_se1_5omn14",
-        "LGT_se1_5omn15",
-        "LGT_se1_5omn16",
-        "LGT_se1_5omn17",
-        "LGT_se1_5omn18",
-        "LGT_se1_5omn19",
+        names::LGT_SE1_5LIG1,
+        names::LGT_SE1_5OMN01,
+        names::LGT_SE1_5OMN02,
+        names::LGT_SE1_5OMN03,
+        names::LGT_SE1_5OMN04,
+        names::LGT_SE1_5OMN05,
+        names::LGT_SE1_5OMN06,
+        names::LGT_SE1_5OMN07,
+        names::LGT_SE1_5OMN08,
+        names::LGT_SE1_5OMN09,
+        names::LGT_SE1_5OMN10,
+        names::LGT_SE1_5OMN11,
+        names::LGT_SE1_5OMN12,
+        names::LGT_SE1_5OMN13,
+        names::LGT_SE1_5OMN14,
+        names::LGT_SE1_5OMN15,
+        names::LGT_SE1_5OMN16,
+        names::LGT_SE1_5OMN17,
+        names::LGT_SE1_5OMN18,
+        names::LGT_SE1_5OMN19,
     ],
     skip_missing: true,
 };
@@ -161,7 +162,7 @@ const ORDER: &[Step] = &[
 const STAGE: BlockDef = BlockDef {
     lights: Some(LIGHTS),
     fog: Some(FOG),
-    start: Start::marker("DMY_center01"),
+    start: Start::marker(names::DMY_CENTER01),
     systems: &[SystemDef::Models(&MODELS), SystemDef::Sky(&SKY), SystemDef::Reflection(&()), SystemDef::Bobbing(&())],
     order: ORDER,
     ..BASE_BLOCK
@@ -212,7 +213,7 @@ pub static ARENA_8: StoryMapDef = StoryMapDef {
     blocks: &[
         STAGE,
         BlockDef {
-            lights: Some(LightsDef { table: &["LGT_se1_5lig1"], ..LIGHTS }),
+            lights: Some(LightsDef { table: &[names::LGT_SE1_5LIG1], ..LIGHTS }),
             fog: Some(FOG),
             systems: &[SystemDef::LastStage(&())],
             order: &[Step::Run(Kind::LastStage, Hook::Draw)],
@@ -318,11 +319,11 @@ impl LastStage {
     pub fn new(_: &'static (), cx: &mut BuildCx) -> Result<LastStage> {
         let file = SceneFile::read(cx.archive, LAST_STAGE)?;
         let mut anm = piney_desktop::draw::anm::Anm::new();
-        anm.set(&file, "ANM_se4_8bac1a");
-        if file.ccs.find_object("CMP_se4_8f01").is_none() {
+        anm.set(&file, names::ANM_SE4_8BAC1A);
+        if file.ccs.find_object(names::CMP_SE4_8F01).is_none() {
             return Err(Error::NotFound(format!("{LAST_STAGE}: CMP_se4_8f01")));
         }
-        let clump = clump_models(&file, "CMP_se4_8f01");
+        let clump = clump_models(&file, names::CMP_SE4_8F01);
         let hit_models = HitModel::read(cx.volume, &file)?;
         Ok(LastStage { file, anm, clump, clump_on: true, hit_models, posed: Vec::new() })
     }
@@ -393,7 +394,7 @@ mod tests {
         let name = |o: u32| a.core.file.ccs.object_name(o).unwrap().to_string();
         assert_eq!(a.core.file.stem, "se1_5");
         assert_eq!(models.len(), 9);
-        assert_eq!(name(models[5].model), "MDL_se1_5ob0");
+        assert_eq!(name(models[5].model), names::MDL_SE1_5OB0);
         assert_eq!(a.core.hits.models.len(), 1);
         assert_eq!(name(a.core.hits.models[0].object), "HIT_se1_5fl0hit");
         assert_eq!(a.core.lights.lights.len(), 20);

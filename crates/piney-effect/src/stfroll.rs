@@ -9,6 +9,7 @@
 //! The object's own fields are named by their offsets; the vectors
 //! (`{?, size, data}` at +0x00, +0x0c, +0x18) are `Vec`s.
 
+use piney_data::names;
 use piney_data::tables::stfroll::{StfRoll as Table, StfRollLine};
 use piney_data::vu0;
 
@@ -36,8 +37,8 @@ pub enum Anim {
 impl Anim {
     pub fn clip(self) -> &'static str {
         match self {
-            Anim::Ring => "ANM_ring_anm_2",
-            Anim::Book => "ANM_book_anm2",
+            Anim::Ring => names::ANM_RING_ANM_2,
+            Anim::Book => names::ANM_BOOK_ANM2,
         }
     }
 }
@@ -381,7 +382,7 @@ impl StfRoll {
         }
         self.eye[1] = 0xc3af_0000;
         asks.push(Ask::Camera { pos: self.eye, view: self.view });
-        self.logo = "TEX_hackrogo";
+        self.logo = names::TEX_HACKROGO;
     }
 
     /// `Init(n)` for n 1-3.
@@ -392,7 +393,7 @@ impl StfRoll {
                 (self.state, self.phase, self.count) = (1, 1, 0);
                 (self.fade, self.alpha, self.hold) = (0x3ccc_cccd, 0, 240);
                 (self.tail, self.spawn_max, self.spawned) = (480, 1, 1);
-                self.logo = "TEX_hackrogo_2";
+                self.logo = names::TEX_HACKROGO_2;
             }
             2 => {
                 (self.state, self.row, self.at_end) = (2, 0, false);
@@ -575,7 +576,7 @@ impl StfRoll {
                     self.logo_wait = 180;
                     self.drop_first();
                     self.push_line(LineRef { end: true, row: self.row });
-                    self.logo = "TEX_hack_url";
+                    self.logo = names::TEX_HACK_URL;
                     if self.at_end {
                         self.init(3, asks);
                     }

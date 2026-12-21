@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::keyed::Keyed;
+use piney_data::names;
 use piney_data::volume::Volume;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::Ctx;
@@ -179,13 +180,13 @@ impl DungeonMap {
             let obj = file.ccs.find_object(name).ok_or_else(|| piney_data::Error::NotFound(name.into()))?;
             textures.iter().find(|t| t.object == obj).ok_or_else(|| piney_data::Error::NotFound(name.into()))
         };
-        let t1 = find("TEX_xdsmap01")?;
-        let t2 = find("TEX_xdsmap02")?;
+        let t1 = find(names::TEX_XDSMAP01)?;
+        let t2 = find(names::TEX_XDSMAP02)?;
         let mut pixels = t2.levels.first().map(|l| l.pixels.clone()).unwrap_or_default();
         pixels.resize(256 * 256, 0);
         let clut = Colours::keyed(file.file_key(), t2.clut, &cluts);
         let back = TexRef::Ccs { file: file.stem.clone(), texture: t1.object, clut: t1.clut };
-        let arrow = WindowTexture::read_named(archive, "xallow0", "TEX_xallow0", None)
+        let arrow = WindowTexture::read_named(archive, "xallow0", names::TEX_XALLOW0, None)
             .ok_or_else(|| piney_data::Error::NotFound("xallow0::TEX_xallow0".into()))?;
         let view = LayerView::frame(340.0, 28.0, 160.0, 160.0, 1.0, 1.0);
         let places = vec![

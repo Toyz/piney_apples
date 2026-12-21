@@ -7,6 +7,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 
 use piney_data::Result;
+use piney_data::names;
 use piney_desktop::assets::SceneFile;
 
 use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx};
@@ -15,7 +16,7 @@ use crate::ee::{self, F, ONE, V4};
 use crate::field::ambient::Env;
 
 /// BIRD's clump in `field_eff`.
-const CLUMP: &str = "CMP_sfp8how1";
+const CLUMP: &str = names::CMP_SFP8HOW1;
 /// The turn a frame (0.0314).
 const TURN: F = 0x3d00_adfd;
 

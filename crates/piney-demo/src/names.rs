@@ -25,18 +25,23 @@ pub const PRG_PATH: &str = "DATA/DEMO.PRG";
 pub const PRG_NAME: &str = "demo.prg";
 
 /// `SetStream` (0x00407670): the camera (`m_Camera`).
-pub const CAMERA: &str = "ANM_xdtcam00";
+pub const CAMERA: &str = piney_data::names::ANM_XDTCAM00;
 /// `Init` (0x00405f50): `m_Cur`'s texture, a `ccMask(10, 0)` on the title's
 /// layer that nothing draws.
-pub const CURSOR_TEXTURE: &str = "TEX_xgtcur00";
+pub const CURSOR_TEXTURE: &str = piney_data::names::TEX_XGTCUR00;
 
 /// `m_back[0..4]` as `SetBootMemCard` (0x004076f0) and `SetNeutral`
 /// (0x00407950) set them for volume 1: the title logo, the backdrop, the
 /// digits and copyright behind, and the screen-out (`A_BACK[0..4]`).
-pub const BACK: [&str; 4] = ["ANM_xdt_ne01", "ANM_xdt_ne00", "ANM_xdt_ne09", "ANM_xdt_ou00"];
+pub const BACK: [&str; 4] = [
+    piney_data::names::ANM_XDT_NE01,
+    piney_data::names::ANM_XDT_NE00,
+    piney_data::names::ANM_XDT_NE09,
+    piney_data::names::ANM_XDT_OU00,
+];
 /// `SetBootMemCard`'s `m_A_BOOT`: the screen-out again, squashed to half
 /// height.
-pub const BOOT: &str = "ANM_xdt_ou00";
+pub const BOOT: &str = piney_data::names::ANM_XDT_OU00;
 /// `SetBootMemCard`'s scale for `m_A_BOOT` (`SetMatrix_PosRotXYZScale(0,
 /// 0, scale)` on its ccAnm), float bits.
 pub const BOOT_SCALE: [u32; 4] = [0x3f80_0000, 0x3f00_0000, 0x3f80_0000, 0x3f80_0000];
@@ -44,28 +49,58 @@ pub const BOOT_SCALE: [u32; 4] = [0x3f80_0000, 0x3f00_0000, 0x3f80_0000, 0x3f80_
 pub const BOOT_PRESTEP: u32 = 30;
 
 /// `SetNeutral`: `m_menu`, each item at rest.
-pub const MENU: [Option<&str>; 5] =
-    [Some("ANM_xdt_ne02"), Some("ANM_xdt_ne03"), Some("ANM_xdt_ne04"), Some("ANM_xdt_ne05"), None];
+pub const MENU: [Option<&str>; 5] = [
+    Some(piney_data::names::ANM_XDT_NE02),
+    Some(piney_data::names::ANM_XDT_NE03),
+    Some(piney_data::names::ANM_XDT_NE04),
+    Some(piney_data::names::ANM_XDT_NE05),
+    None,
+];
 /// `SetNeutral`: `m_menu_Sel`, the item under the cursor.
-pub const MENU_SEL: [Option<&str>; 5] =
-    [Some("ANM_xdt_ch00"), Some("ANM_xdt_ch01"), Some("ANM_xdt_ch02"), Some("ANM_xdt_ch03"), None];
+pub const MENU_SEL: [Option<&str>; 5] = [
+    Some(piney_data::names::ANM_XDT_CH00),
+    Some(piney_data::names::ANM_XDT_CH01),
+    Some(piney_data::names::ANM_XDT_CH02),
+    Some(piney_data::names::ANM_XDT_CH03),
+    None,
+];
 /// `SetNeutral`: `m_ico`, the item's turning icon.
-pub const ICO: [Option<&str>; 5] =
-    [Some("ANM_xdt_ic00"), Some("ANM_xdt_ic01"), Some("ANM_xdt_ic02"), Some("ANM_xdt_ic03"), None];
+pub const ICO: [Option<&str>; 5] = [
+    Some(piney_data::names::ANM_XDT_IC00),
+    Some(piney_data::names::ANM_XDT_IC01),
+    Some(piney_data::names::ANM_XDT_IC02),
+    Some(piney_data::names::ANM_XDT_IC03),
+    None,
+];
 /// `SetNeutral`: `m_ico_D`, the dummies that place the icons at rest.
-pub const ICO_D_NEUTRAL: [Option<&str>; 5] =
-    [Some("ANM_xdt_dn00"), Some("ANM_xdt_dn01"), Some("ANM_xdt_dn02"), Some("ANM_xdt_dn03"), None];
+pub const ICO_D_NEUTRAL: [Option<&str>; 5] = [
+    Some(piney_data::names::ANM_XDT_DN00),
+    Some(piney_data::names::ANM_XDT_DN01),
+    Some(piney_data::names::ANM_XDT_DN02),
+    Some(piney_data::names::ANM_XDT_DN03),
+    None,
+];
 /// The dummy objects `GetSubstAdrsF` finds in the `m_ico_D` animations.
-pub const DAM_ICO: [&str; 5] =
-    ["OBJ_dam_ico_00_", "OBJ_dam_ico_10_", "OBJ_dam_ico_20_", "OBJ_dam_ico_30_", "OBJ_dam_ico_40_"];
+pub const DAM_ICO: [&str; 5] = [
+    piney_data::names::OBJ_DAM_ICO_00_,
+    piney_data::names::OBJ_DAM_ICO_10_,
+    piney_data::names::OBJ_DAM_ICO_20_,
+    piney_data::names::OBJ_DAM_ICO_30_,
+    piney_data::names::OBJ_DAM_ICO_40_,
+];
 /// The dummy objects in the `m_menu_D` animations.
-pub const DAM_MEN: [&str; 5] =
-    ["OBJ_dam_men_00_", "OBJ_dam_men_10_", "OBJ_dam_men_20_", "OBJ_dam_men_30_", "OBJ_dam_men_40_"];
+pub const DAM_MEN: [&str; 5] = [
+    piney_data::names::OBJ_DAM_MEN_00_,
+    piney_data::names::OBJ_DAM_MEN_10_,
+    piney_data::names::OBJ_DAM_MEN_20_,
+    piney_data::names::OBJ_DAM_MEN_30_,
+    piney_data::names::OBJ_DAM_MEN_40_,
+];
 
 /// `SetNewGame` (0x00408240): `A_APP[0]`'s decide animation.
-pub const NEW_GAME_DECIDE: &str = "ANM_xdt_de00";
+pub const NEW_GAME_DECIDE: &str = piney_data::names::ANM_XDT_DE00;
 /// `SetParodyGame` (0x00409d40): `A_APP[3]`'s.
-pub const PARODY_DECIDE: &str = "ANM_xdt_de03";
+pub const PARODY_DECIDE: &str = piney_data::names::ANM_XDT_DE03;
 
 /// The dummies and window of a panel (Load or Option) opening or closing:
 /// `m_ico_D`, `m_menu_D`, `m_window`, `m_back[0]` and `m_back[3]`.
@@ -84,54 +119,84 @@ pub struct Panel {
 }
 
 /// The dummies that move the icons and items aside for a panel.
-const ICO_D_OPEN: [Option<&str>; 5] =
-    [Some("ANM_xdt_do08"), Some("ANM_xdt_do00"), Some("ANM_xdt_do01"), Some("ANM_xdt_do02"), None];
-const MENU_D_OPEN: [Option<&str>; 5] =
-    [Some("ANM_xdt_do09"), Some("ANM_xdt_do04"), Some("ANM_xdt_do05"), Some("ANM_xdt_do06"), None];
-const ICO_D_CLOSE: [Option<&str>; 5] =
-    [Some("ANM_xdt_dc08"), Some("ANM_xdt_dc00"), Some("ANM_xdt_dc01"), Some("ANM_xdt_dc02"), None];
-const MENU_D_CLOSE: [Option<&str>; 5] =
-    [Some("ANM_xdt_dc09"), Some("ANM_xdt_dc04"), Some("ANM_xdt_dc05"), Some("ANM_xdt_dc06"), None];
+const ICO_D_OPEN: [Option<&str>; 5] = [
+    Some(piney_data::names::ANM_XDT_DO08),
+    Some(piney_data::names::ANM_XDT_DO00),
+    Some(piney_data::names::ANM_XDT_DO01),
+    Some(piney_data::names::ANM_XDT_DO02),
+    None,
+];
+const MENU_D_OPEN: [Option<&str>; 5] = [
+    Some(piney_data::names::ANM_XDT_DO09),
+    Some(piney_data::names::ANM_XDT_DO04),
+    Some(piney_data::names::ANM_XDT_DO05),
+    Some(piney_data::names::ANM_XDT_DO06),
+    None,
+];
+const ICO_D_CLOSE: [Option<&str>; 5] = [
+    Some(piney_data::names::ANM_XDT_DC08),
+    Some(piney_data::names::ANM_XDT_DC00),
+    Some(piney_data::names::ANM_XDT_DC01),
+    Some(piney_data::names::ANM_XDT_DC02),
+    None,
+];
+const MENU_D_CLOSE: [Option<&str>; 5] = [
+    Some(piney_data::names::ANM_XDT_DC09),
+    Some(piney_data::names::ANM_XDT_DC04),
+    Some(piney_data::names::ANM_XDT_DC05),
+    Some(piney_data::names::ANM_XDT_DC06),
+    None,
+];
 
 /// `SetDataLoad` (0x004082c0) with `m_DatAct` 0: the load window opens.
 pub const LOAD_OPEN: Panel = Panel {
     ico_d: ICO_D_OPEN,
     menu_d: MENU_D_OPEN,
-    window: "ANM_xdt_op01",
-    back0: "ANM_xdt_op00",
-    back3: "ANM_xdt_op03",
+    window: piney_data::names::ANM_XDT_OP01,
+    back0: piney_data::names::ANM_XDT_OP00,
+    back3: piney_data::names::ANM_XDT_OP03,
 };
 /// `SetDataLoad` with `m_DatAct` 1: it closes.
 pub const LOAD_CLOSE: Panel = Panel {
     ico_d: ICO_D_CLOSE,
     menu_d: MENU_D_CLOSE,
-    window: "ANM_xdt_cl01",
-    back0: "ANM_xdt_cl00",
-    back3: "ANM_xdt_cl03",
+    window: piney_data::names::ANM_XDT_CL01,
+    back0: piney_data::names::ANM_XDT_CL00,
+    back3: piney_data::names::ANM_XDT_CL03,
 };
 /// `SetOption(0)` (0x00408ba0): the option window opens.
 pub const OPTION_OPEN: Panel = Panel {
     ico_d: ICO_D_OPEN,
     menu_d: MENU_D_OPEN,
-    window: "ANM_xdt_op02",
-    back0: "ANM_xdt_op00",
-    back3: "ANM_xdt_op03",
+    window: piney_data::names::ANM_XDT_OP02,
+    back0: piney_data::names::ANM_XDT_OP00,
+    back3: piney_data::names::ANM_XDT_OP03,
 };
 /// `SetOption(1)`: it closes.
 pub const OPTION_CLOSE: Panel = Panel {
     ico_d: ICO_D_CLOSE,
     menu_d: MENU_D_CLOSE,
-    window: "ANM_xdt_cl02",
-    back0: "ANM_xdt_cl00",
-    back3: "ANM_xdt_cl03",
+    window: piney_data::names::ANM_XDT_CL02,
+    back0: piney_data::names::ANM_XDT_CL00,
+    back3: piney_data::names::ANM_XDT_CL03,
 };
 /// `SetDataLoad`'s `m_menu`: the items while the load window is up (Load
 /// decided).
-pub const MENU_LOAD: [Option<&str>; 5] =
-    [Some("ANM_xdt_de05"), Some("ANM_xdt_de01"), Some("ANM_xdt_de12"), Some("ANM_xdt_de06"), None];
+pub const MENU_LOAD: [Option<&str>; 5] = [
+    Some(piney_data::names::ANM_XDT_DE05),
+    Some(piney_data::names::ANM_XDT_DE01),
+    Some(piney_data::names::ANM_XDT_DE12),
+    Some(piney_data::names::ANM_XDT_DE06),
+    None,
+];
 /// `SetOption`'s `m_menu` (Option decided).
-pub const MENU_OPTION: [Option<&str>; 5] =
-    [Some("ANM_xdt_de05"), Some("ANM_xdt_de11"), Some("ANM_xdt_de02"), Some("ANM_xdt_de06"), None];
+pub const MENU_OPTION: [Option<&str>; 5] = [
+    Some(piney_data::names::ANM_XDT_DE05),
+    Some(piney_data::names::ANM_XDT_DE11),
+    Some(piney_data::names::ANM_XDT_DE02),
+    Some(piney_data::names::ANM_XDT_DE06),
+    None,
+];
 
 /// The volumes 2-4 menu (`m_NowVol` 2-4 in the `Set*` functions; the
 /// names are in Infection's overlay too): five items, New Game, Load,
@@ -139,36 +204,101 @@ pub const MENU_OPTION: [Option<&str>; 5] =
 pub mod later {
     use super::Panel;
 
-    pub const MENU: [Option<&str>; 5] =
-        [Some("ANM_xdt_ne02"), Some("ANM_xdt_ne03"), Some("ANM_xdt_ne04"), Some("ANM_xdt_ne06"), Some("ANM_xdt_ne15")];
-    pub const MENU_SEL: [Option<&str>; 5] =
-        [Some("ANM_xdt_ch00"), Some("ANM_xdt_ch01"), Some("ANM_xdt_ch02"), Some("ANM_xdt_ch04"), Some("ANM_xdt_ch13")];
-    pub const ICO: [Option<&str>; 5] =
-        [Some("ANM_xdt_ic00"), Some("ANM_xdt_ic01"), Some("ANM_xdt_ic02"), Some("ANM_xdt_ic04"), Some("ANM_xdt_ic03")];
-    pub const ICO_D_NEUTRAL: [Option<&str>; 5] =
-        [Some("ANM_xdt_dn00"), Some("ANM_xdt_dn01"), Some("ANM_xdt_dn02"), Some("ANM_xdt_dn04"), Some("ANM_xdt_dn13")];
-    const ICO_D_OPEN: [Option<&str>; 5] =
-        [Some("ANM_xdt_do08"), Some("ANM_xdt_do00"), Some("ANM_xdt_do01"), Some("ANM_xdt_do03"), Some("ANM_xdt_do12")];
-    const MENU_D_OPEN: [Option<&str>; 5] =
-        [Some("ANM_xdt_do09"), Some("ANM_xdt_do04"), Some("ANM_xdt_do05"), Some("ANM_xdt_do07"), Some("ANM_xdt_do16")];
-    const ICO_D_CLOSE: [Option<&str>; 5] =
-        [Some("ANM_xdt_dc08"), Some("ANM_xdt_dc00"), Some("ANM_xdt_dc01"), Some("ANM_xdt_dc03"), Some("ANM_xdt_dc12")];
-    const MENU_D_CLOSE: [Option<&str>; 5] =
-        [Some("ANM_xdt_dc09"), Some("ANM_xdt_dc04"), Some("ANM_xdt_dc05"), Some("ANM_xdt_dc07"), Some("ANM_xdt_dc16")];
-    pub const MENU_LOAD: [Option<&str>; 5] =
-        [Some("ANM_xdt_de05"), Some("ANM_xdt_de01"), Some("ANM_xdt_de12"), Some("ANM_xdt_de14"), Some("ANM_xdt_de06")];
-    pub const MENU_OPTION: [Option<&str>; 5] =
-        [Some("ANM_xdt_de05"), Some("ANM_xdt_de11"), Some("ANM_xdt_de02"), Some("ANM_xdt_de14"), Some("ANM_xdt_de06")];
-    pub const MENU_NEXT: [Option<&str>; 5] =
-        [Some("ANM_xdt_de05"), Some("ANM_xdt_de11"), Some("ANM_xdt_de12"), Some("ANM_xdt_de04"), Some("ANM_xdt_de06")];
+    pub const MENU: [Option<&str>; 5] = [
+        Some(piney_data::names::ANM_XDT_NE02),
+        Some(piney_data::names::ANM_XDT_NE03),
+        Some(piney_data::names::ANM_XDT_NE04),
+        Some(piney_data::names::ANM_XDT_NE06),
+        Some(piney_data::names::ANM_XDT_NE15),
+    ];
+    pub const MENU_SEL: [Option<&str>; 5] = [
+        Some(piney_data::names::ANM_XDT_CH00),
+        Some(piney_data::names::ANM_XDT_CH01),
+        Some(piney_data::names::ANM_XDT_CH02),
+        Some(piney_data::names::ANM_XDT_CH04),
+        Some(piney_data::names::ANM_XDT_CH13),
+    ];
+    pub const ICO: [Option<&str>; 5] = [
+        Some(piney_data::names::ANM_XDT_IC00),
+        Some(piney_data::names::ANM_XDT_IC01),
+        Some(piney_data::names::ANM_XDT_IC02),
+        Some(piney_data::names::ANM_XDT_IC04),
+        Some(piney_data::names::ANM_XDT_IC03),
+    ];
+    pub const ICO_D_NEUTRAL: [Option<&str>; 5] = [
+        Some(piney_data::names::ANM_XDT_DN00),
+        Some(piney_data::names::ANM_XDT_DN01),
+        Some(piney_data::names::ANM_XDT_DN02),
+        Some(piney_data::names::ANM_XDT_DN04),
+        Some(piney_data::names::ANM_XDT_DN13),
+    ];
+    const ICO_D_OPEN: [Option<&str>; 5] = [
+        Some(piney_data::names::ANM_XDT_DO08),
+        Some(piney_data::names::ANM_XDT_DO00),
+        Some(piney_data::names::ANM_XDT_DO01),
+        Some(piney_data::names::ANM_XDT_DO03),
+        Some(piney_data::names::ANM_XDT_DO12),
+    ];
+    const MENU_D_OPEN: [Option<&str>; 5] = [
+        Some(piney_data::names::ANM_XDT_DO09),
+        Some(piney_data::names::ANM_XDT_DO04),
+        Some(piney_data::names::ANM_XDT_DO05),
+        Some(piney_data::names::ANM_XDT_DO07),
+        Some(piney_data::names::ANM_XDT_DO16),
+    ];
+    const ICO_D_CLOSE: [Option<&str>; 5] = [
+        Some(piney_data::names::ANM_XDT_DC08),
+        Some(piney_data::names::ANM_XDT_DC00),
+        Some(piney_data::names::ANM_XDT_DC01),
+        Some(piney_data::names::ANM_XDT_DC03),
+        Some(piney_data::names::ANM_XDT_DC12),
+    ];
+    const MENU_D_CLOSE: [Option<&str>; 5] = [
+        Some(piney_data::names::ANM_XDT_DC09),
+        Some(piney_data::names::ANM_XDT_DC04),
+        Some(piney_data::names::ANM_XDT_DC05),
+        Some(piney_data::names::ANM_XDT_DC07),
+        Some(piney_data::names::ANM_XDT_DC16),
+    ];
+    pub const MENU_LOAD: [Option<&str>; 5] = [
+        Some(piney_data::names::ANM_XDT_DE05),
+        Some(piney_data::names::ANM_XDT_DE01),
+        Some(piney_data::names::ANM_XDT_DE12),
+        Some(piney_data::names::ANM_XDT_DE14),
+        Some(piney_data::names::ANM_XDT_DE06),
+    ];
+    pub const MENU_OPTION: [Option<&str>; 5] = [
+        Some(piney_data::names::ANM_XDT_DE05),
+        Some(piney_data::names::ANM_XDT_DE11),
+        Some(piney_data::names::ANM_XDT_DE02),
+        Some(piney_data::names::ANM_XDT_DE14),
+        Some(piney_data::names::ANM_XDT_DE06),
+    ];
+    pub const MENU_NEXT: [Option<&str>; 5] = [
+        Some(piney_data::names::ANM_XDT_DE05),
+        Some(piney_data::names::ANM_XDT_DE11),
+        Some(piney_data::names::ANM_XDT_DE12),
+        Some(piney_data::names::ANM_XDT_DE04),
+        Some(piney_data::names::ANM_XDT_DE06),
+    ];
     /// `SetParodyGame`: `A_APP[4]`'s decide animation.
-    pub const PARODY_DECIDE: &str = "ANM_xdt_de13";
+    pub const PARODY_DECIDE: &str = piney_data::names::ANM_XDT_DE13;
     /// The dummies' objects: items 3 and 4 swap volume 1's 30 and 40 (the
     /// previous volume's save takes the Parody item's old place).
-    pub const DAM_ICO: [&str; 5] =
-        ["OBJ_dam_ico_00_", "OBJ_dam_ico_10_", "OBJ_dam_ico_20_", "OBJ_dam_ico_40_", "OBJ_dam_ico_30_"];
-    pub const DAM_MEN: [&str; 5] =
-        ["OBJ_dam_men_00_", "OBJ_dam_men_10_", "OBJ_dam_men_20_", "OBJ_dam_men_40_", "OBJ_dam_men_30_"];
+    pub const DAM_ICO: [&str; 5] = [
+        piney_data::names::OBJ_DAM_ICO_00_,
+        piney_data::names::OBJ_DAM_ICO_10_,
+        piney_data::names::OBJ_DAM_ICO_20_,
+        piney_data::names::OBJ_DAM_ICO_40_,
+        piney_data::names::OBJ_DAM_ICO_30_,
+    ];
+    pub const DAM_MEN: [&str; 5] = [
+        piney_data::names::OBJ_DAM_MEN_00_,
+        piney_data::names::OBJ_DAM_MEN_10_,
+        piney_data::names::OBJ_DAM_MEN_20_,
+        piney_data::names::OBJ_DAM_MEN_40_,
+        piney_data::names::OBJ_DAM_MEN_30_,
+    ];
 
     /// A panel of volume `v`: the dummies above, the window, and the
     /// volume's backdrop (`op10`, `op20`, `op30` opening; `cl10` ...
@@ -176,14 +306,14 @@ pub mod later {
     pub fn panel(v: i16, open: bool, window: &'static str) -> Panel {
         let (ico_d, menu_d) = if open { (ICO_D_OPEN, MENU_D_OPEN) } else { (ICO_D_CLOSE, MENU_D_CLOSE) };
         let back0 = match (open, v) {
-            (true, 2) => "ANM_xdt_op10",
-            (true, 3) => "ANM_xdt_op20",
-            (true, _) => "ANM_xdt_op30",
-            (false, 2) => "ANM_xdt_cl10",
-            (false, 3) => "ANM_xdt_cl20",
-            (false, _) => "ANM_xdt_cl30",
+            (true, 2) => piney_data::names::ANM_XDT_OP10,
+            (true, 3) => piney_data::names::ANM_XDT_OP20,
+            (true, _) => piney_data::names::ANM_XDT_OP30,
+            (false, 2) => piney_data::names::ANM_XDT_CL10,
+            (false, 3) => piney_data::names::ANM_XDT_CL20,
+            (false, _) => piney_data::names::ANM_XDT_CL30,
         };
-        let back3 = if open { "ANM_xdt_op03" } else { "ANM_xdt_cl03" };
+        let back3 = if open { piney_data::names::ANM_XDT_OP03 } else { piney_data::names::ANM_XDT_CL03 };
         Panel { ico_d, menu_d, window, back0, back3 }
     }
 }
@@ -193,16 +323,36 @@ pub mod later {
 /// screen-out.
 pub fn back(v: i16) -> [&'static str; 4] {
     match v {
-        2 => ["ANM_xdt_ne11", "ANM_xdt_ne10", "ANM_xdt_ne09", "ANM_xdt_ou00"],
-        3 => ["ANM_xdt_ne21", "ANM_xdt_ne20", "ANM_xdt_ne09", "ANM_xdt_ou00"],
-        4 => ["ANM_xdt_ne31", "ANM_xdt_ne30", "ANM_xdt_ne09", "ANM_xdt_ou00"],
+        2 => [
+            piney_data::names::ANM_XDT_NE11,
+            piney_data::names::ANM_XDT_NE10,
+            piney_data::names::ANM_XDT_NE09,
+            piney_data::names::ANM_XDT_OU00,
+        ],
+        3 => [
+            piney_data::names::ANM_XDT_NE21,
+            piney_data::names::ANM_XDT_NE20,
+            piney_data::names::ANM_XDT_NE09,
+            piney_data::names::ANM_XDT_OU00,
+        ],
+        4 => [
+            piney_data::names::ANM_XDT_NE31,
+            piney_data::names::ANM_XDT_NE30,
+            piney_data::names::ANM_XDT_NE09,
+            piney_data::names::ANM_XDT_OU00,
+        ],
         _ => BACK,
     }
 }
 
 /// `SetNextData` on volume 1 (never reached: its menu has no such item).
-pub const MENU_NEXT: [Option<&str>; 5] =
-    [Some("ANM_xdt_de05"), Some("ANM_xdt_de11"), Some("ANM_xdt_de12"), Some("ANM_xdt_de06"), None];
+pub const MENU_NEXT: [Option<&str>; 5] = [
+    Some(piney_data::names::ANM_XDT_DE05),
+    Some(piney_data::names::ANM_XDT_DE11),
+    Some(piney_data::names::ANM_XDT_DE12),
+    Some(piney_data::names::ANM_XDT_DE06),
+    None,
+];
 
 /// `PlayOpeningStream`'s stream and its last frame by volume, plain and
 /// with `m_ParoFLG`.

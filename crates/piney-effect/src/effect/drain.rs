@@ -6,6 +6,7 @@
 //! of their own). `effProtect` (0x001cf250) is [`crate::effect::hit`]'s. The rules
 //! are in docs/engine/effects.md ("Around a Data Drain").
 
+use piney_data::names;
 use piney_data::vu0;
 
 use crate::ee::{self, F, ONE, V4};
@@ -22,7 +23,7 @@ pub const ORB_HP: i16 = 132;
 pub const ORB_SP: i16 = 133;
 /// `particleCcsAnmTbl` rows (main 0x003739e0) whose palettes the orbs
 /// take: 104 `CLT_x000c3` (HP), 118 `CLT_x002` (SP).
-pub const ORB_CLUT: [&str; 2] = ["CLT_x000c3", "CLT_x002"];
+pub const ORB_CLUT: [&str; 2] = [names::CLT_X000C3, names::CLT_X002];
 /// `particleGeneratorTbl[227 + type]`: the orb's trail.
 pub const ORB_GENERATOR: usize = 227;
 /// `effAfterDrain`'s first id (12-14 by size).

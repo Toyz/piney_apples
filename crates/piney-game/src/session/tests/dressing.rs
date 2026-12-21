@@ -9,6 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use piney_data::le::Le;
+use piney_data::names;
 
 use piney_world::area::{Scene, WorldMan, kind};
 use piney_world::dungeon::DungeonArea;
@@ -190,8 +191,16 @@ fn first_rooms(d: &DungeonArea) -> Vec<(usize, usize)> {
 /// dummy (sparks), the water's, a wall's, an animated object's or a lake
 /// statue's.
 pub(super) fn rooms_with_pieces(d: &DungeonArea) -> Vec<(usize, usize)> {
-    const DUMMIES: [&str; 8] =
-        ["OBJ_o_magma", "OBJ_0paf0_", "OBJ_0paw", "OBJ_0pag0_", "OBJ_0pac0_", "OBJ_0par0_", "OBJ_0pab0_", "OBJ_0ps"];
+    const DUMMIES: [&str; 8] = [
+        "OBJ_o_magma",
+        names::OBJ_0PAF0_,
+        "OBJ_0paw",
+        "OBJ_0pag0_",
+        "OBJ_0pac0_",
+        "OBJ_0par0_",
+        "OBJ_0pab0_",
+        "OBJ_0ps",
+    ];
     let f = &d.rooms.file;
     let holds = |model: &str| {
         f.anim(model).is_some_and(|k| {

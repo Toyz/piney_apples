@@ -7,6 +7,7 @@
 //! `_BBS` (docs/engine/toppage.md, "ccThToppageCtrl").
 
 use piney_data::keyed::Keyed;
+use piney_data::names;
 
 use piney_demo::fade::ScFade;
 use piney_desktop::SaveState;
@@ -21,14 +22,14 @@ use crate::draw::Anim;
 use crate::util::KeyRepeat;
 
 /// The scene's animations in `xdttopen0` (`Init` 0x00400c60).
-pub const ANM_ENTER: &str = "ANM_xdttopst";
-pub const ANM_NEUTRAL_INIT: &str = "ANM_xdttop1a";
-pub const ANM_LOGIN: &str = "ANM_xdtlog1a";
-pub const ANM_BBS: &str = "ANM_xdtbbs1a";
-pub const ANM_BBS_NEW: &str = "ANM_xdtbbs2a";
-pub const ANM_NEW: &str = "ANM_xdtnew1a";
-pub const ANM_QUIT: &str = "ANM_xdtqui1a";
-pub const ANM_CAMERA: &str = "ANM_xdtcame0";
+pub const ANM_ENTER: &str = names::ANM_XDTTOPST;
+pub const ANM_NEUTRAL_INIT: &str = names::ANM_XDTTOP1A;
+pub const ANM_LOGIN: &str = names::ANM_XDTLOG1A;
+pub const ANM_BBS: &str = names::ANM_XDTBBS1A;
+pub const ANM_BBS_NEW: &str = names::ANM_XDTBBS2A;
+pub const ANM_NEW: &str = names::ANM_XDTNEW1A;
+pub const ANM_QUIT: &str = names::ANM_XDTQUI1A;
+pub const ANM_CAMERA: &str = names::ANM_XDTCAME0;
 
 /// `m_mode`.
 pub const MODE_ENTER: i32 = 0;

@@ -9,6 +9,7 @@ use std::borrow::Cow;
 
 use glam::Mat4;
 use piney_data::Result;
+use piney_data::names;
 use piney_desktop::assets::SceneFile;
 
 use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, StepCx};
@@ -20,8 +21,8 @@ use crate::town::WaterZero;
 /// The haze's file, animation and the model whose texture is the picture
 /// under it.
 const FILE: &str = "sfzair1";
-const ANIM: &str = "ANM_sfzair1a";
-const MODEL: &str = "OBJ_sfzair00";
+const ANIM: &str = names::ANM_SFZAIR1A;
+const MODEL: &str = names::OBJ_SFZAIR00;
 
 /// How far ahead of the player it stands (negative: along the heading).
 #[derive(Clone, Copy, Debug)]

@@ -6,6 +6,7 @@
 //! skill 31 there, and every other seed in its area set off too.
 
 use piney_data::field::ee;
+use piney_data::names;
 
 use super::first::{self, First};
 use super::{Pic, SEED_ROW};
@@ -54,7 +55,7 @@ pub struct Seed {
 }
 
 /// A seed's clip (`boss08SeedAnmTbl[0]`), which its after-images pose.
-pub const CLIP: &str = "ANM_ex8aseed";
+pub const CLIP: &str = names::ANM_EX8ASEED;
 
 /// A seed's `ENTRYAFTERIMAGE_T` (+0x29360, its constructor 0x003b0288):
 /// colour 0x005050ff at 100, transparency 1 by -1/30, its scale 3 to 9

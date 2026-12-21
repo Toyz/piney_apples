@@ -16,6 +16,7 @@ use piney_battle::geom::{get_dirc, get_dirc_chg, get_dirc0, set_dirc};
 use piney_battle::rand::{Genrand, Rng as _};
 use piney_data::Result;
 use piney_data::archive::Archive;
+use piney_data::names;
 use piney_data::save::SaveData;
 use piney_data::tables::world;
 use piney_data::volume::Volume;
@@ -46,32 +47,32 @@ const FLUTE: usize = 49;
 /// (0x005ee230) on the main anm, 2 and 3 the `cdgb` one (0x005ee250,
 /// also `pgAnmTblB`) on anmB; entries 8-11 are the next body's.
 pub const ANM_A: [Option<&str>; 12] = [
-    Some("ANM_cdganut0"),
-    Some("ANM_cdganut1"),
-    Some("ANM_cdgaeat0"),
-    Some("ANM_cdgawal0"),
-    Some("ANM_cdgaevo0"),
+    Some(names::ANM_CDGANUT0),
+    Some(names::ANM_CDGANUT1),
+    Some(names::ANM_CDGAEAT0),
+    Some(names::ANM_CDGAWAL0),
+    Some(names::ANM_CDGAEVO0),
     None,
     None,
     None,
-    Some("ANM_cdgbnut0"),
-    Some("ANM_cdgbnut1"),
-    Some("ANM_cdgbeat0"),
-    Some("ANM_cdgbwal0"),
+    Some(names::ANM_CDGBNUT0),
+    Some(names::ANM_CDGBNUT1),
+    Some(names::ANM_CDGBEAT0),
+    Some(names::ANM_CDGBWAL0),
 ];
 pub const ANM_B: [Option<&str>; 12] = [
-    Some("ANM_cdgbnut0"),
-    Some("ANM_cdgbnut1"),
-    Some("ANM_cdgbeat0"),
-    Some("ANM_cdgbwal0"),
-    Some("ANM_cdgbevo0"),
+    Some(names::ANM_CDGBNUT0),
+    Some(names::ANM_CDGBNUT1),
+    Some(names::ANM_CDGBEAT0),
+    Some(names::ANM_CDGBWAL0),
+    Some(names::ANM_CDGBEVO0),
     None,
     None,
     None,
-    Some("ANM_cdg0nut0"),
-    Some("ANM_cdg0nut1"),
-    Some("ANM_cdg0run0"),
-    Some("ANM_cdg0wal0"),
+    Some(names::ANM_CDG0NUT0),
+    Some(names::ANM_CDG0NUT1),
+    Some(names::ANM_CDG0RUN0),
+    Some(names::ANM_CDG0WAL0),
 ];
 
 /// `pgAnmPtrAdult[9]` (gcmn 0x005ee310): each grown kind's first four
@@ -98,13 +99,13 @@ pub const CCS_B: &str = "cdogbodb";
 /// one's route (NULL-ended) and the grown ones' three places.
 pub fn route(town: i32) -> &'static [&'static str] {
     match town {
-        1 => &["DMY_marker34", "DMY_marker35", "DMY_marker36"],
-        2 => &["DMY_marker27", "DMY_marker26", "DMY_marker30"],
-        3 => &["DMY_marker118", "DMY_marker119", "DMY_marker120"],
-        _ => &["DMY_marker01", "DMY_marker02", "DMY_marker03"],
+        1 => &[names::DMY_MARKER34, names::DMY_MARKER35, names::DMY_MARKER36],
+        2 => &[names::DMY_MARKER27, names::DMY_MARKER26, names::DMY_MARKER30],
+        3 => &[names::DMY_MARKER118, names::DMY_MARKER119, names::DMY_MARKER120],
+        _ => &[names::DMY_MARKER01, names::DMY_MARKER02, names::DMY_MARKER03],
     }
 }
-pub const ADULT_SPOTS: [&str; 3] = ["DMY_cdog0", "DMY_cdog1", "DMY_cdog2"];
+pub const ADULT_SPOTS: [&str; 3] = [names::DMY_CDOG0, names::DMY_CDOG1, names::DMY_CDOG2];
 
 /// `adultGusoParam[4]` (gcmn 0x005ee3e0, `GROWTH_PARAM` rows by town 1-4):
 /// the smell .. pure a grown one of the town's first kind should have.

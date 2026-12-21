@@ -21,6 +21,7 @@ use piney_battle::geom::M4;
 use piney_battle::param::cond;
 use piney_battle::tables::Tables;
 use piney_data::archive::Archive;
+use piney_data::names;
 use piney_data::tables::types::GimmickTable;
 use piney_data::volume::Volume;
 use piney_data::vu0;
@@ -38,12 +39,12 @@ use crate::ee::{self, F, ONE, V4};
 use crate::town::TownLights;
 
 /// The skeleton every enemy file carries (`initEnemyCCS`).
-pub const CLUMP: &str = "CMP_trall";
+pub const CLUMP: &str = names::CMP_TRALL;
 /// The material `ccEntryChangeCLUT` recolours with the entry's `clut`.
-pub const MAT_CLUT: &str = "MAT_clut";
+pub const MAT_CLUT: &str = names::MAT_CLUT;
 /// `ccEnemyG::ccEnemyG`'s second swap, rows 154-157 (Martina's rod).
-pub const G_MAT: &str = "MAT_clut2";
-pub const G_CLUT: &str = "CLT_egmfrod1c1";
+pub const G_MAT: &str = names::MAT_CLUT2;
+pub const G_CLUT: &str = names::CLT_EGMFROD1C1;
 /// `enemyTbl` rows whose `ccEnemyG` constructor makes [`G_MAT`]'s swap.
 pub const G_CLUT_ROWS: std::ops::RangeInclusive<i32> = 154..=157;
 
@@ -51,8 +52,8 @@ pub const G_CLUT_ROWS: std::ops::RangeInclusive<i32> = 154..=157;
 pub const CIRCLE_GIMMICK: i32 = 15;
 /// The portal's clump, its two animations and its particles' effect
 /// (`ccMagicCircle::ccMagicCircle`, `main`).
-pub const CIRCLE_CLUMP: &str = "CMP_xmagcir0";
-pub const CIRCLE_ANIMS: [&str; 2] = ["ANM_xmagcir1", "ANM_xmagcir2"];
+pub const CIRCLE_CLUMP: &str = names::CMP_XMAGCIR0;
+pub const CIRCLE_ANIMS: [&str; 2] = [names::ANM_XMAGCIR1, names::ANM_XMAGCIR2];
 pub const CIRCLE_EFF: &str = "EFF_xmagpat1";
 
 /// `ccChar::Draw`'s camera distances (`ccGetCameraTransparency`'s far end
@@ -850,28 +851,28 @@ pub fn eff_pat_num(file: &SceneFile, name: &str) -> Result<u16> {
 
 /// `spcAnmTbl` (gcmn 0x00651890): each `charTbl` row's stream pose.
 pub const SPC_ANM: [&str; 18] = [
-    "ANM_ctu1nut2",
-    "ANM_cbu3nut2",
-    "ANM_cbu4nut2",
-    "ANM_cbu2nut2",
-    "ANM_chb2nut2",
-    "ANM_cla1nut2",
-    "ANM_cbu1nut2",
-    "ANM_ctu3nut2",
-    "ANM_cha1nut2",
-    "ANM_cwm3nut2",
-    "ANM_cwm1nut2",
-    "ANM_ctu2nut2",
-    "ANM_cbu5nut2",
-    "ANM_cla2nut2",
-    "ANM_cha2nut2",
-    "ANM_chb1nut2",
-    "ANM_cwm4nut2",
-    "ANM_cwm2nut2",
+    names::ANM_CTU1NUT2,
+    names::ANM_CBU3NUT2,
+    names::ANM_CBU4NUT2,
+    names::ANM_CBU2NUT2,
+    names::ANM_CHB2NUT2,
+    names::ANM_CLA1NUT2,
+    names::ANM_CBU1NUT2,
+    names::ANM_CTU3NUT2,
+    names::ANM_CHA1NUT2,
+    names::ANM_CWM3NUT2,
+    names::ANM_CWM1NUT2,
+    names::ANM_CTU2NUT2,
+    names::ANM_CBU5NUT2,
+    names::ANM_CLA2NUT2,
+    names::ANM_CHA2NUT2,
+    names::ANM_CHB1NUT2,
+    names::ANM_CWM4NUT2,
+    names::ANM_CWM2NUT2,
 ];
 
 /// `spcDmyTbl` (0x006518d8): where the members stand in the stream.
-pub const SPC_DMY: [&str; 3] = ["OBJ_dmy_spc0", "OBJ_dmy_spc1", "OBJ_dmy_spc2"];
+pub const SPC_DMY: [&str; 3] = [names::OBJ_DMY_SPC0, names::OBJ_DMY_SPC1, names::OBJ_DMY_SPC2];
 
 /// `ccThStrParty` (gcmn 0x0056ab00), `StreamMenu`'s task: the party
 /// members `streamFlag`'s low bits name (slots 0-2), each its own
@@ -890,7 +891,7 @@ impl StrParty {
     pub fn new(members: &[(Keyed<SceneFile>, i32)]) -> StrParty {
         let mut out = Vec::new();
         for (file, id) in members {
-            let Ok(model) = Model::new(file.clone(), "CMP_trall") else { continue };
+            let Ok(model) = Model::new(file.clone(), names::CMP_TRALL) else { continue };
             let Some(clip) = usize::try_from(*id).ok().and_then(|i| SPC_ANM.get(i)) else { continue };
             let Some(mut play) = model.body.play(clip) else { continue };
             play.forward(&model.body.file);
@@ -959,13 +960,13 @@ mod tests {
         let Some(mut d) = disc() else { return };
         type Case = (i32, &'static str, &'static str, &'static [(&'static str, &'static str)]);
         let cases: [Case; 7] = [
-            (67, "ebl1", "ANM_ebl1nut0", &[]),
-            (130, "egn1", "ANM_egn1nut0", &[]),
-            (151, "egmf", "ANM_egmfnut0", &[]),
-            (185, "ekd1", "ANM_ekd1nut0", &[]),
-            (189, "eks1", "ANM_eks1nut0", &[(MAT_CLUT, "CLT_eks1bodyc2")]),
-            (219, "epg1", "ANM_epg1nut0", &[]),
-            (268, "evm1", "ANM_evm1nut0", &[]),
+            (67, "ebl1", names::ANM_EBL1NUT0, &[]),
+            (130, "egn1", names::ANM_EGN1NUT0, &[]),
+            (151, "egmf", names::ANM_EGMFNUT0, &[]),
+            (185, "ekd1", names::ANM_EKD1NUT0, &[]),
+            (189, "eks1", names::ANM_EKS1NUT0, &[(MAT_CLUT, names::CLT_EKS1BODYC2)]),
+            (219, "epg1", names::ANM_EPG1NUT0, &[]),
+            (268, "evm1", names::ANM_EVM1NUT0, &[]),
         ];
         for (id, stem, wait, swaps) in cases {
             let l = EnemyLook::load(&mut d.files, &d.t, id).unwrap();
@@ -978,7 +979,7 @@ mod tests {
         }
         let m = EnemyLook::load(&mut d.files, &d.t, 155).unwrap();
         let got: Vec<(&str, &str)> = m.model.swaps.iter().map(|s| (s.material.as_str(), s.clut.as_str())).collect();
-        assert_eq!(got, [(MAT_CLUT, "CLT_egmfbodyc3"), (G_MAT, G_CLUT)]);
+        assert_eq!(got, [(MAT_CLUT, names::CLT_EGMFBODYC3), (G_MAT, G_CLUT)]);
     }
 
     /// `ccClump::ChangeClut(clut, material)` changes that material's
@@ -1025,7 +1026,7 @@ mod tests {
     fn dummies_follow_the_animation() {
         let Some(mut d) = disc() else { return };
         let l = EnemyLook::load(&mut d.files, &d.t, 67).unwrap();
-        let mut p = l.play("ANM_ebl1dmg1").unwrap();
+        let mut p = l.play(names::ANM_EBL1DMG1).unwrap();
         (p.time, p.posed) = (1536, 1536);
         let m: M4 = [
             [0x3f60_a940, 0x3ef5_7744, 0, 0],
@@ -1036,7 +1037,7 @@ mod tests {
         let worlds = l.model.worlds(&p, piney_data::vu0::to_mat4(&m));
         #[rustfmt::skip]
         let cases: [(&str, [f32; 16]); 2] = [
-            ("OBJ_t0 head", [-0.5254571, -0.1185403, 0.842519, 0.0, 0.7796808, -0.463468, 0.4210581, 0.0,
+            (names::OBJ_T0_HEAD, [-0.5254571, -0.1185403, 0.842519, 0.0, 0.7796808, -0.463468, 0.4210581, 0.0,
                 0.3405692, 0.8781464, 0.3359567, 0.0, 956.4118, 2079.04, 303.0281, 1.0]),
             ("OBJ_dummy05", [-0.5254571, -0.1185403, 0.842519, 0.0, 0.7796808, -0.463468, 0.4210581, 0.0,
                 0.3405692, 0.8781464, 0.3359567, 0.0, 942.27466, 2075.8506, 325.6956, 1.0]),
@@ -1069,13 +1070,13 @@ mod tests {
                 .collect()
         };
         let names = |v: &[(String, Mat4)]| v.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>();
-        assert_eq!(names(&drawn(&mut d, 281, "ANM_eww1nut0")), ["OBJ_eww1bod01"]);
-        assert_eq!(names(&drawn(&mut d, 240, "ANM_etn1nut0")), ["OBJ_etn1bod1", "OBJ_etn1bod2"]);
-        let bees = drawn(&mut d, 271, "ANM_evb1nut0");
+        assert_eq!(names(&drawn(&mut d, 281, names::ANM_EWW1NUT0)), [names::OBJ_EWW1BOD01]);
+        assert_eq!(names(&drawn(&mut d, 240, names::ANM_ETN1NUT0)), [names::OBJ_ETN1BOD1, "OBJ_etn1bod2"]);
+        let bees = drawn(&mut d, 271, names::ANM_EVB1NUT0);
         let bodies: Vec<Mat4> = bees.iter().filter(|(n, _)| n == "OBJ_evb1body").map(|(_, w)| *w).collect();
         assert_eq!((bees.len(), bodies.len()), (16, 4));
         assert!(bodies.windows(2).all(|w| w[0].w_axis != w[1].w_axis));
-        let swords = drawn(&mut d, 246, "ANM_eus1ski0").into_iter().filter(|(n, _)| n == "OBJ_eus1swo1").count();
+        let swords = drawn(&mut d, 246, names::ANM_EUS1SKI0).into_iter().filter(|(n, _)| n == "OBJ_eus1swo1").count();
         assert_eq!(swords, 2);
     }
 
@@ -1085,7 +1086,7 @@ mod tests {
         let c = Circle::load(&mut d.files, Volume::Inf).unwrap();
         assert_eq!(c.model.file().stem, "xmagcir");
         assert_eq!(c.pat_num, 111);
-        assert_eq!(c.model.swaps[0].clut, "CLT_x031c2");
+        assert_eq!(c.model.swaps[0].clut, names::CLT_X031C2);
         assert!(CIRCLE_ANIMS.iter().all(|a| c.play(a).is_some()));
     }
 

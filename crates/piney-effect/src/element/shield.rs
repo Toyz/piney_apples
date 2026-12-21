@@ -7,6 +7,7 @@
 //! b)` (main 0x001d9ce0) is `atan2f(b.y - a.y, b.x - a.x) + pi / 2` brought
 //! into -pi..pi. See docs/engine/effects.md ("The resistant shield").
 
+use piney_data::names;
 use piney_data::vu0;
 use piney_world::chara::pose::Play;
 
@@ -20,8 +21,8 @@ use crate::{CharRef, Cx, Event, space};
 /// `ccSeOn3D(99, ch's pos)`.
 pub const SE_SHIELD: i32 = 99;
 /// The animations: magic, and the rest.
-pub const ANM_MAGIC: &str = "ANM_x069";
-pub const ANM_PHYSICAL: &str = "ANM_x070";
+pub const ANM_MAGIC: &str = names::ANM_X069;
+pub const ANM_PHYSICAL: &str = names::ANM_X070;
 
 const HALF: F = 0x3f00_0000;
 /// 0.01.

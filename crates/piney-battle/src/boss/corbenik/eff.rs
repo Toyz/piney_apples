@@ -6,6 +6,7 @@
 //! is the flash's alone, which nothing reaches.
 
 use piney_data::field::ee;
+use piney_data::names;
 
 use super::Pic;
 use crate::boss::{Anm, BossBase, Cx, Out};
@@ -64,7 +65,7 @@ pub struct Wave {
 impl Wave {
     pub fn new(cx: &Cx, pos: V4) -> Wave {
         let mut anm = Anm::new();
-        anm.set("ANM_xx11wave", cx.clips);
+        anm.set(names::ANM_XX11WAVE, cx.clips);
         anm.speed = 512;
         Wave { anm, pos }
     }

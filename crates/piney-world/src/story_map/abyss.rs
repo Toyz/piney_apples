@@ -7,6 +7,7 @@
 
 use piney_data::Result;
 use piney_data::classes::StoryMapGameClass;
+use piney_data::names;
 use piney_data::statics::DrawPass;
 
 use crate::camera::{CamId, Camera};
@@ -23,7 +24,7 @@ const FILE: &str = "se2_1";
 /// `modelArray`: `EA_MODELTABLE03`'s two rows, on objLayer, no fog.
 static MODELS: ModelsDef = ModelsDef { fog: Fog::None, ..ModelsDef::on("EA_MODELTABLE03", layer::OBJ) };
 /// `ANM_se2_1_1a`, and `eventarea03Light`'s one row: a distant light.
-const LIGHTS: LightsDef = LightsDef { anim: "ANM_se2_1_1a", table: &["LGT_se2_1lig1"], skip_missing: false };
+const LIGHTS: LightsDef = LightsDef { anim: names::ANM_SE2_1_1A, table: &[names::LGT_SE2_1LIG1], skip_missing: false };
 
 /// `SetFog(150, 4000, 0, 80, 0x1e1e1e)`, and `ccSys.bgColor` 0x1e1e1e.
 pub const FOG: FogParams = FogParams { near: 150.0, far: 4000.0, near_rate: 0.0, far_rate: 80.0, colour: [0x1e; 3] };
@@ -159,7 +160,10 @@ mod tests {
         let mut a = made(&archive, Volume::Mut, &AREA_43, 1, 0);
         let models = a.systems().get::<StaticModels>().unwrap();
         let name = |o: u32| models.file().ccs.object_name(o).unwrap().to_string();
-        assert_eq!(models.iter().map(|m| name(m.model)).collect::<Vec<_>>(), ["MDL_se2_1fl1", "MDL_se2_1ba1"]);
+        assert_eq!(
+            models.iter().map(|m| name(m.model)).collect::<Vec<_>>(),
+            [names::MDL_SE2_1FL1, names::MDL_SE2_1BA1]
+        );
         assert!(!a.core.hits.models.is_empty());
         assert_eq!(a.core.lights.lights.len(), 1);
         assert!(!a.systems().get::<FlyOver>().unwrap().flag);

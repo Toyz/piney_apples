@@ -6,6 +6,8 @@
 //! draw with no `ccTransPosFW2LW`, camera cone or distance fade. See
 //! docs/engine/effects.md ("The streams' effects").
 
+use piney_data::names;
+
 use crate::ee::{self, F, ONE, V4};
 use crate::effect::{EffectCtrl, Next};
 use crate::{Cx, VecRef, effect::arrival, effect::hit};
@@ -18,9 +20,9 @@ pub const TRANSFER: i16 = -2;
 
 /// `particle`'s palettes the stream's hit marks draw through.
 const FILE: &str = "particle";
-const MARK_CLUT: &str = "CLT_x007c1";
-const RING_CLUT: &str = "CLT_x037";
-const RING_CLUT_HIT: &str = "CLT_x037c1";
+const MARK_CLUT: &str = names::CLT_X007C1;
+const RING_CLUT: &str = names::CLT_X037;
+const RING_CLUT_HIT: &str = names::CLT_X037C1;
 
 /// `effHitMarkStr(pos, rot, layer)` (main 0x001cc620): the spark, the ring
 /// and the photons; the ring's slot.

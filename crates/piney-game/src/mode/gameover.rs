@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use glam::{Mat4, Vec4};
 use piney_data::archive::Archive;
+use piney_data::names;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::{Anm, Ctx};
 use piney_desktop::draw::view::View;
@@ -29,7 +30,7 @@ const HOLD: u32 = 40;
 const TEAR_DOWN: u32 = 2;
 /// The GAME OVER picture's file and clip, and its layer.
 pub const OVER_FILE: &str = "over";
-pub const OVER_ANM: &str = "ANM_xdggame0";
+pub const OVER_ANM: &str = names::ANM_XDGGAME0;
 /// `ccLayer::Init(129, 0)`.
 const OVER_LAYER: i16 = 129;
 /// sysLayer: the noise's fader draws there.

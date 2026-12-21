@@ -255,6 +255,7 @@ pub enum EventClass {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use piney_data::names;
 
     #[test]
     fn mac_anu_npcs() {
@@ -282,6 +283,6 @@ mod tests {
             (wing.name.as_str(), wing.stem().as_str(), wing.flags, wing.func),
             ("Wing", "ctbu2", TYPE_PC, Some(EntryFunc::RtownPC))
         );
-        assert_eq!(rows[78].clut, "TEX_cbu5bodyv3");
+        assert_eq!(rows[78].clut, names::TEX_CBU5BODYV3);
     }
 }

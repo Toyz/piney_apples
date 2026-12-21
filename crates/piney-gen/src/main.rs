@@ -113,6 +113,8 @@ fn run(cx: &Gen) -> Result<ExitCode, String> {
                 // The game's classes, beside the tables.
                 let file = volume::root().join("crates/piney-data/src/classes.rs");
                 current &= render::write_or_check(&formatted(piney_gen::classes::render(cx))?, &file, check)?;
+                let file = volume::root().join("crates/piney-data/src/names.rs");
+                current &= render::write_or_check(&formatted(piney_gen::names::render(cx))?, &file, check)?;
             }
             Ok(if current && data_current { ExitCode::SUCCESS } else { ExitCode::FAILURE })
         }

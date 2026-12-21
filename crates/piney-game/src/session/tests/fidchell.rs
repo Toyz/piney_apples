@@ -4,6 +4,7 @@
 
 use piney_battle::boss::fidchell::Fidchell;
 use piney_battle::boss::fidchell::act;
+use piney_data::names;
 use piney_input::Raw;
 
 use super::*;
@@ -140,7 +141,7 @@ fn fidchell_spells_show() {
     assert_eq!(frames, FRAMES, "Fidchell came too late");
     assert!(text > 100, "the prediction's text showed {text} frames");
     assert!(voices.iter().any(|v| v.0 == -40), "no prediction voice: {voices:?}");
-    for d in ["ANM_x300", "CMP_x100", "CMP_x012", "CMP_x101b", "CMP_x201d"] {
+    for d in [names::ANM_X300, names::CMP_X100, names::CMP_X012, names::CMP_X101B, names::CMP_X201D] {
         assert!(drawn.get(d).is_some_and(|&n| n > 0), "{d} never drawn: {drawn:?}");
     }
     assert!(skill_start > 0, "no effSkillStart");

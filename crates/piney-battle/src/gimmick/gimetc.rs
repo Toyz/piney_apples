@@ -13,6 +13,7 @@ use crate::gimmick::Class;
 use crate::gimmick::prim::{self, GIM_RAD_INFO, OmniLight, Radiate};
 use crate::world::{AnmSlot, World};
 use piney_data::libm;
+use piney_data::names;
 use piney_data::save::SaveData;
 
 // `ccEntryGimEtc` (INF gcmn 0x00456450): rows 19-21.
@@ -20,7 +21,8 @@ use piney_data::save::SaveData;
 pub const DEST_ETC: u32 = 0x0045_64a0;
 
 /// The spring's clumps and clips (`XGWATER0.CCS`), by `spiritType`.
-pub const SPRING_MODEL: [(&str, &str); 2] = [("CMP_trall1", "ANM_xgwater1a"), ("CMP_trall2", "ANM_xgwater2a")];
+pub const SPRING_MODEL: [(&str, &str); 2] =
+    [(names::CMP_TRALL1, names::ANM_XGWATER1A), (names::CMP_TRALL2, names::ANM_XGWATER2A)];
 
 /// `saveData.fountainCount` (+0x676c): the next of the 100 fountains used.
 pub const SAVE_FOUNTAIN_COUNT: usize = 0x676c;

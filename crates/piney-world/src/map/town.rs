@@ -11,6 +11,7 @@
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
+use piney_data::names;
 use piney_data::volume::Volume;
 use piney_desktop::draw::view::LayerView;
 use piney_desktop::event::message::WindowTexture;
@@ -211,7 +212,7 @@ impl TownMap {
                 .ok_or_else(|| piney_data::Error::NotFound(format!("{file}::{name}")))
         };
         let map = tex(stem, tex_name)?;
-        let arrow = tex("xallow0", "TEX_xallow0")?;
+        let arrow = tex("xallow0", names::TEX_XALLOW0)?;
         let view = LayerView::frame(340.0, 36.0, 160.0, 160.0, 1.0, 1.0);
         let arrow_view = if arrow_layer == MAP_LAYER { view } else { LayerView::default_layer() };
         let mut places = vec![

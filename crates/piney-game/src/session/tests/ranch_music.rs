@@ -4,6 +4,7 @@
 //! once a session, so every ranch after the first listened at the first
 //! town's breeder.
 
+use piney_data::names;
 use piney_input::{Buttons, Raw};
 
 use super::*;
@@ -66,7 +67,7 @@ impl Ear {
     /// for its fades ([`super::town_walk::TownWalker`]).
     fn walk_to_ranch(&mut self) {
         let file = &self.world().area().core().file;
-        let d = file.ccs.find_object("DMY_merchant6").and_then(|o| file.scene.dummies.get(&o));
+        let d = file.ccs.find_object(names::DMY_MERCHANT6).and_then(|o| file.scene.dummies.get(&o));
         let to = d.map(|d| [d.pos.x, d.pos.y]).expect("no DMY_merchant6");
         let mut walk = super::town_walk::TownWalker::new(to, 990.0);
         for f in 0..4000u32 {

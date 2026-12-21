@@ -5,6 +5,7 @@
 //! these. See docs/engine/effects.md ("The element manager and the
 //! elements").
 
+use piney_data::names;
 use piney_data::vu0;
 
 use crate::Cx;
@@ -47,28 +48,63 @@ pub struct RingElement {
 /// `SetModel(Mode)` (gcmn 0x004fb3f0): the clump, the CLUT it becomes, the
 /// CLUT it replaces.
 pub fn set_model(mode: i32) -> (Option<&'static str>, Option<&'static str>, Option<&'static str>) {
-    const C30: [&str; 7] =
-        ["CLT_x030", "CLT_x030c1", "CLT_x030c2", "CLT_x030c3", "CLT_x030c4", "CLT_x030c5", "CLT_x030c6"];
-    const C31: [&str; 7] =
-        ["CLT_x031", "CLT_x031c1", "CLT_x031c2", "CLT_x031c3", "CLT_x031c4", "CLT_x031c5", "CLT_x031c6"];
-    const C33: [&str; 7] =
-        ["CLT_x033", "CLT_x033c1", "CLT_x033c2", "CLT_x033c3", "CLT_x033c4", "CLT_x033c5", "CLT_x033c6"];
-    const C37: [&str; 7] =
-        ["CLT_x037", "CLT_x037c1", "CLT_x037c2", "CLT_x037c3", "CLT_x037c4", "CLT_x037c5", "CLT_x037c6"];
-    const C03: [&str; 7] =
-        ["CLT_x003", "CLT_x003c1", "CLT_x003c2", "CLT_x003c3", "CLT_x003c4", "CLT_x003c5", "CLT_x003c6"];
+    const C30: [&str; 7] = [
+        names::CLT_X030,
+        names::CLT_X030C1,
+        names::CLT_X030C2,
+        names::CLT_X030C3,
+        names::CLT_X030C4,
+        names::CLT_X030C5,
+        names::CLT_X030C6,
+    ];
+    const C31: [&str; 7] = [
+        names::CLT_X031,
+        names::CLT_X031C1,
+        names::CLT_X031C2,
+        names::CLT_X031C3,
+        names::CLT_X031C4,
+        names::CLT_X031C5,
+        names::CLT_X031C6,
+    ];
+    const C33: [&str; 7] = [
+        names::CLT_X033,
+        names::CLT_X033C1,
+        names::CLT_X033C2,
+        names::CLT_X033C3,
+        names::CLT_X033C4,
+        names::CLT_X033C5,
+        names::CLT_X033C6,
+    ];
+    const C37: [&str; 7] = [
+        names::CLT_X037,
+        names::CLT_X037C1,
+        names::CLT_X037C2,
+        names::CLT_X037C3,
+        names::CLT_X037C4,
+        names::CLT_X037C5,
+        names::CLT_X037C6,
+    ];
+    const C03: [&str; 7] = [
+        names::CLT_X003,
+        names::CLT_X003C1,
+        names::CLT_X003C2,
+        names::CLT_X003C3,
+        names::CLT_X003C4,
+        names::CLT_X003C5,
+        names::CLT_X003C6,
+    ];
     let (cmp, tbl, k): (&'static str, &[&'static str; 7], i32) = match mode {
-        32 => ("CMP_x030", &C30, 0),
-        33 => ("CMP_x031", &C31, 0),
-        34 => return (Some("CMP_x032"), None, None),
-        35 => ("CMP_x033", &C33, 0),
-        42 => ("CMP_x037", &C37, 0),
-        43 => ("CMP_x038", &C03, 0),
-        161..=167 => ("CMP_x030", &C30, mode - 161),
-        168..=174 => ("CMP_x031", &C31, mode - 168),
-        175..=181 => ("CMP_x033", &C33, mode - 175),
-        190..=196 => ("CMP_x037", &C37, mode - 190),
-        197..=203 => ("CMP_x038", &C03, mode - 197),
+        32 => (names::CMP_X030, &C30, 0),
+        33 => (names::CMP_X031, &C31, 0),
+        34 => return (Some(names::CMP_X032), None, None),
+        35 => (names::CMP_X033, &C33, 0),
+        42 => (names::CMP_X037, &C37, 0),
+        43 => (names::CMP_X038, &C03, 0),
+        161..=167 => (names::CMP_X030, &C30, mode - 161),
+        168..=174 => (names::CMP_X031, &C31, mode - 168),
+        175..=181 => (names::CMP_X033, &C33, mode - 175),
+        190..=196 => (names::CMP_X037, &C37, mode - 190),
+        197..=203 => (names::CMP_X038, &C03, mode - 197),
         _ => return (None, None, None),
     };
     (Some(cmp), Some(tbl[k as usize]), Some(tbl[0]))

@@ -21,6 +21,7 @@ use crate::ee::{self, F, NEG_HALF_PI, NEG_PI, ONE, PI, V4, VF0, pi_limit};
 use std::collections::HashMap;
 
 use piney_data::light::set_color;
+use piney_data::names;
 use piney_data::volume::Volume;
 use piney_data::vu0;
 
@@ -551,7 +552,7 @@ const RING_SETS: [(i32, i32, &str, &str); 5] = [
 
 pub fn ring_model(n: i32) -> Option<RingModel> {
     if n == 34 {
-        return Some(RingModel { file: "particle", clump: "CMP_x032".into(), clut: None });
+        return Some(RingModel { file: "particle", clump: names::CMP_X032.into(), clut: None });
     }
     let &(_, first, cmp, clt) = RING_SETS.iter().find(|s| s.0 == n || (s.1..s.1 + 7).contains(&n))?;
     let k = if n < first { 0 } else { n - first };
@@ -1093,7 +1094,7 @@ impl BossEffects {
         life: i32,
         clt: i32,
     ) -> i32 {
-        let clt_name = if clt == 3 { "CLT_x000".to_string() } else { format!("CLT_x000c{}", clt - 3) };
+        let clt_name = if clt == 3 { names::CLT_X000.to_string() } else { format!("CLT_x000c{}", clt - 3) };
         let clut = cx.assets.find("particle", &clt_name);
         let key = self.free().unwrap_or(SLOTS) as u32;
         let mut photons = Vec::new();
@@ -1165,7 +1166,7 @@ impl BossEffects {
     /// (0x0046c950) draws `ccRand()` once and starts the smoke.
     pub fn ice_break(&mut self, cx: &mut Cx, t: &Tables, pos: V4, scale: F) -> i32 {
         let _ = cx.host.genrand();
-        let clump = cx.assets.find("particle", "CMP_x201d");
+        let clump = cx.assets.find("particle", names::CMP_X201D);
         let mut smoke = None;
         if let Some(mut g) =
             t.generator(cx, va::ICE_SMOKE, [va::ICE_SMOKE_FF, va::ICE_SMOKE_FF + 0x20, va::ICE_SMOKE_FF + 0x40, 0])
@@ -1493,7 +1494,7 @@ impl WaveShock {
         for se in [36, 68, 56] {
             cx.raise(Event::Sound3dNote { se, pos, note: 60 });
         }
-        let w = WaveShock { pos, rot: VF0, scale, anm: drawelm::AnmObj::new(cx, "xeffect", "ANM_ex31lhit") };
+        let w = WaveShock { pos, rot: VF0, scale, anm: drawelm::AnmObj::new(cx, "xeffect", names::ANM_EX31LHIT) };
         if let Some(mut g) = t.generator(cx, va::ERUPTION, [va::ERUPTION_FF, va::ERUPTION_FF + 0x20, 0, 0]) {
             g.pos = pos;
             g.offset = VF0;
@@ -1656,15 +1657,15 @@ mod tests {
     fn the_rings_models() {
         let m = |n: i32| ring_model(n).map(|m| (m.file, m.clump, m.clut));
         let c = |a: &str, b: &str| Some((a.to_string(), b.to_string()));
-        assert_eq!(m(35), Some(("particle", "CMP_x033".into(), c("CLT_x033", "CLT_x033"))));
-        assert_eq!(m(191), Some(("xeffect", "CMP_x037".into(), c("CLT_x037", "CLT_x037c1"))));
-        assert_eq!(m(192), Some(("xeffect", "CMP_x037".into(), c("CLT_x037", "CLT_x037c2"))));
-        assert_eq!(m(195), Some(("xeffect", "CMP_x037".into(), c("CLT_x037", "CLT_x037c5"))));
-        assert_eq!(m(190), Some(("xeffect", "CMP_x037".into(), c("CLT_x037", "CLT_x037"))));
-        assert_eq!(m(34), Some(("particle", "CMP_x032".into(), None)));
-        assert_eq!(m(170), Some(("particle", "CMP_x031".into(), c("CLT_x031", "CLT_x031c2"))));
-        assert_eq!(m(200), Some(("xeffect", "CMP_x038".into(), c("CLT_x003", "CLT_x003c3"))));
-        assert_eq!(m(162), Some(("xeffect", "CMP_x030".into(), c("CLT_x030", "CLT_x030c1"))));
+        assert_eq!(m(35), Some(("particle", names::CMP_X033.into(), c(names::CLT_X033, names::CLT_X033))));
+        assert_eq!(m(191), Some(("xeffect", names::CMP_X037.into(), c(names::CLT_X037, names::CLT_X037C1))));
+        assert_eq!(m(192), Some(("xeffect", names::CMP_X037.into(), c(names::CLT_X037, names::CLT_X037C2))));
+        assert_eq!(m(195), Some(("xeffect", names::CMP_X037.into(), c(names::CLT_X037, names::CLT_X037C5))));
+        assert_eq!(m(190), Some(("xeffect", names::CMP_X037.into(), c(names::CLT_X037, names::CLT_X037))));
+        assert_eq!(m(34), Some(("particle", names::CMP_X032.into(), None)));
+        assert_eq!(m(170), Some(("particle", names::CMP_X031.into(), c(names::CLT_X031, names::CLT_X031C2))));
+        assert_eq!(m(200), Some(("xeffect", names::CMP_X038.into(), c(names::CLT_X003, names::CLT_X003C3))));
+        assert_eq!(m(162), Some(("xeffect", names::CMP_X030.into(), c(names::CLT_X030, names::CLT_X030C1))));
         assert!(ring_model(36).is_none() && ring_model(182).is_none() && ring_model(204).is_none());
     }
 }

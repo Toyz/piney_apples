@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-680 entries: audio 53, battle 180, build 55, content 6, decomp 46, disc 6, engine 71, format 18, iop 3, render 140, save 30, script 69, test 303, tooling 82, ui 141, video 20, volumes 126, world 208. 207 entries still have open questions - [listed below](#still-open).
+681 entries: audio 53, battle 180, build 56, content 6, decomp 46, disc 6, engine 71, format 18, iop 3, render 141, save 30, script 69, test 303, tooling 83, ui 141, video 20, volumes 126, world 208. 208 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -692,9 +692,11 @@ The [reference](docs/README.md) says what is true now.
 | 678 | [Every table in the build, one field order: #[derive(Load, Store)]](worklog/0678-every-table-in-the-build-one-field-order-derive-load-store.md) | 2026-12-20 | tooling, build, test |
 | 679 | [battle_probe: one BossProbe trait and an owned Probe for the nine boss probes](worklog/0679-battle-probe-one-bossprobe-trait-and-an-owned-probe-for-the.md) | 2026-12-20 | test, battle, tooling |
 | 680 | [Probe commands as types: one parsed request enum per probe](worklog/0680-probe-commands-as-types-one-parsed-request-enum-per-probe.md) | 2026-12-20 | tooling, test, build |
+| 681 | [Asset names as handles, slice 1: the executables' CCS names as constants, the per-frame lookups resolved once](worklog/0681-asset-names-as-handles-slice-1-the-executables-ccs-names-as.md) | 2026-12-20 | build, tooling, render |
 
 ## Still open
 
+- [681. Asset names as handles, slice 1: the executables' CCS names as constants, the per-frame lookups resolved once](worklog/0681-asset-names-as-handles-slice-1-the-executables-ccs-names-as.md) (2 questions) - where each of the 137 port-only names comes from: built at run time, a pattern, a substring, or disc data
 - [667. Every change of scene and mode through one ChangeRequest path; the gate's warp puts the town to sleep](worklog/0667-every-change-of-scene-and-mode-through-one-changerequest.md) - whether a mode request arriving during a scene's fade out (game.request[4] holds both) should wait for the fade; the...
 - [666. One marker reader for ccEntryEventMng's branches and the event camera; the party's entries placed in the one walk of entry](worklog/0666-one-marker-reader-for-ccentryeventmng-s-branches-and-the.md) - what ccEntryEventMng's stack holds at sp+80 before its first entry (the stack's history), read only by a field party...
 - [665. ccEntryEventMng frees the entries it walks: a stream's reload counts only what was entered since](worklog/0665-ccentryeventmng-frees-the-entries-it-walks-a-stream-s.md) - which event, if any, plays a stream in play in the same area after set-up entries, where the port's old reload...

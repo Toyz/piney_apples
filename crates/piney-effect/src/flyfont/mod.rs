@@ -10,6 +10,7 @@
 pub mod damupr;
 
 use piney_data::Result;
+use piney_data::names;
 use piney_data::tables::kanji;
 use piney_data::volume::Volume;
 use piney_desktop::draw::layers::Layers;
@@ -334,10 +335,13 @@ pub fn quad_prim(q: &Quad, tex: TexRef, view: &LayerView) -> Prim {
 /// own palette, as [`send`] takes it.
 pub fn font_tex(archive: &piney_data::archive::Archive) -> Result<TexRef> {
     let ccs = piney_data::ccs::Ccs::parse(archive.inflate_named("xasc00")?)?;
-    let object = ccs.find_object("TEX_xasc00").ok_or_else(|| piney_data::Error::NotFound("TEX_xasc00".into()))?;
+    let object =
+        ccs.find_object(names::TEX_XASC00).ok_or_else(|| piney_data::Error::NotFound(names::TEX_XASC00.into()))?;
     let (textures, _) = piney_data::texture::read(&ccs)?;
-    let t =
-        textures.iter().find(|t| t.object == object).ok_or_else(|| piney_data::Error::NotFound("TEX_xasc00".into()))?;
+    let t = textures
+        .iter()
+        .find(|t| t.object == object)
+        .ok_or_else(|| piney_data::Error::NotFound(names::TEX_XASC00.into()))?;
     Ok(TexRef::Ccs { file: "xasc00".into(), texture: object, clut: t.clut })
 }
 

@@ -8,6 +8,7 @@
 use crate::geom::{self, V4, get_dirc, pi_limit};
 use piney_data::field::ee;
 use piney_data::libm;
+use piney_data::names;
 
 use super::super::kyvia::{self};
 use super::super::systems::{BossSystem, Hook, Others};
@@ -346,9 +347,9 @@ fn spin(b: &mut BossBase, x: &mut Brother, kind: Wave, cx: &mut Cx) {
         b.act_proccess += 1;
         b.act_count = 0;
         let clip = match (kind, x.id) {
-            (Wave::Epitaph, _) => "ANM_ex5xact",
-            (Wave::Plain, 0) => "ANM_ex51act2",
-            (Wave::Plain, _) => "ANM_ex52act2",
+            (Wave::Epitaph, _) => names::ANM_EX5XACT,
+            (Wave::Plain, 0) => names::ANM_EX51ACT2,
+            (Wave::Plain, _) => names::ANM_EX52ACT2,
         };
         b.anm.set(clip, cx.clips);
     }

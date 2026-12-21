@@ -8,6 +8,7 @@
 //! Lia Fail's words again, "Relic City".
 
 use piney_data::classes::TownGameClass;
+use piney_data::names;
 use piney_data::statics::DrawPass;
 use piney_data::volume::Volume;
 use piney_desktop::ExeScroll;
@@ -22,14 +23,14 @@ use crate::town::{BASE_TOWN, FogParams, TownDef};
 
 /// The light animation and its one light (gp 0x00279038: type 0, a
 /// distant light `WORLD_MAN::SetLightDirection` takes).
-pub const LIGHT_ANIM: &str = "ANM_sr6town1a";
-pub const LIGHTS: [(i32, &str); 1] = [(0, "LGT_sr6lig1")];
+pub const LIGHT_ANIM: &str = names::ANM_SR6TOWN1A;
+pub const LIGHTS: [(i32, &str); 1] = [(0, names::LGT_SR6LIG1)];
 /// `DrawBG`'s clumps: the first on `bgLayer[0]` (-100), the three crosses
 /// on `refLayer` (`SetActiveLayer(6)`, 30); the last (+0x1ac) on
 /// `bgLayer[1]` (-90).
-pub const BACK: &str = "CMP_sr6bac1";
-pub const CROSSES: [&str; 3] = ["CMP_sr6cro1", "CMP_sr6cro2", "CMP_sr6cro3"];
-pub const METEOR: &str = "CMP_sr6met1";
+pub const BACK: &str = names::CMP_SR6BAC1;
+pub const CROSSES: [&str; 3] = [names::CMP_SR6CRO1, names::CMP_SR6CRO2, names::CMP_SR6CRO3];
+pub const METEOR: &str = names::CMP_SR6MET1;
 const REF_LAYER: i16 = 30;
 
 /// `SetFog(1500, 10000, 0, 75, 0x00f0c080)` (0x004ec3cc) and the same

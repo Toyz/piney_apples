@@ -7,6 +7,7 @@
 //! falls under 4000 (the message's wait).
 
 use piney_data::field::ee;
+use piney_data::names;
 use piney_data::volume::Volume;
 
 use super::eff::{self, Fx};
@@ -32,12 +33,12 @@ pub const BARRIER_ROW: usize = 48;
 pub const ROOTS: usize = 5;
 pub const ELEMENTS: usize = 16;
 /// The clips `OnThinkRootDrain` copies (`@2104`) and the root's.
-const ANM_ROOT_ATC: &str = "ANM_ex8natc0";
-const ANM_ROOT_NUT: &str = "ANM_ex8nnut0";
-const ANM_ROOT_END: &str = "ANM_ex8nend0";
-const ANM_ROOT_L: &str = "ANM_ex8natc4";
-const ANM_WAVE_ACT: &str = "ANM_ex8act3";
-const ANM_WAVE: &str = "ANM_xx11wave";
+const ANM_ROOT_ATC: &str = names::ANM_EX8NATC0;
+const ANM_ROOT_NUT: &str = names::ANM_EX8NNUT0;
+const ANM_ROOT_END: &str = names::ANM_EX8NEND0;
+const ANM_ROOT_L: &str = names::ANM_EX8NATC4;
+const ANM_WAVE_ACT: &str = names::ANM_EX8ACT3;
+const ANM_WAVE: &str = names::ANM_XX11WAVE;
 
 /// The second form's acts (`Think` 0x003b3020; any other is
 /// `ChangeAction(0, 1, 4)`).

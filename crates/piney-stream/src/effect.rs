@@ -11,6 +11,7 @@ use crate::file;
 use crate::scene::{Loaded, Scene, SceneFog};
 use piney_data::cc::PI;
 use piney_data::field::ee;
+use piney_data::names;
 use piney_desktop::draw::fade;
 use piney_desktop::draw::layers::FONT_LAYER;
 use piney_desktop::draw::noiz::{Band, EffView, Sampling, reverse_prim_in};
@@ -207,7 +208,8 @@ pub const NO_Z_WRITE: &str = "OBJ_se1_6flo1";
 pub const FOG_NEAR: f32 = 7500.0;
 pub const FOG_FAR: f32 = 20000.0;
 pub const FOG_COLOUR: [u8; 3] = [0, 0, 0];
-pub const FOG_OFF: [&str; 4] = ["OBJ_se1_6bac1", "OBJ_se1_6clo1_1", "OBJ_se1_6clo1_2", "OBJ_se1_6moo1"];
+pub const FOG_OFF: [&str; 4] =
+    [names::OBJ_SE1_6BAC1, names::OBJ_SE1_6CLO1_1, names::OBJ_SE1_6CLO1_2, names::OBJ_SE1_6MOO1];
 
 /// `SetNoize(20)` each frame.
 const NOISE_AMP: i32 = 20;
@@ -1013,7 +1015,7 @@ pub struct Str0150 {
 /// draw environment, and the object it takes out of it (`fogObj0150`,
 /// `fogSW` bit 3 cleared): [`Scene::fog`].
 pub const FOG_0150: (f32, f32, f32, f32, u32) = (1000.0, 7500.0, 0.0, 85.0, 0x0014_4870);
-pub const FOG_OFF_0150: [&str; 1] = ["OBJ_sfp7bac2"];
+pub const FOG_OFF_0150: [&str; 1] = [names::OBJ_SFP7BAC2];
 
 /// [`FOG_0150`] as the scene's fog (streams 7, 13 and 16).
 fn fog_0150() -> SceneFog {

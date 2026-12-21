@@ -11,6 +11,7 @@
 use std::borrow::Cow;
 
 use piney_data::Result;
+use piney_data::names;
 
 use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, RoomCx, RoomPart, StepCx};
 use crate::chara::pose::Play;
@@ -21,7 +22,7 @@ use crate::field::area::REF_LAYER;
 use crate::town::{WaterZero, water_rows};
 
 /// `SetWater`'s dummy (an exact name).
-const DUMMY: &str = "OBJ_0paf0_";
+const DUMMY: &str = names::OBJ_0PAF0_;
 /// The scroll's step, 0.005, and `vftoi12`'s 4096.
 const STEP: F = 0x3ba3_d70a;
 const K4096: F = 0x4580_0000;
