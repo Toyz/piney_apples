@@ -258,7 +258,7 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
         me,
         marker,
         mut rand,
-        mut cc,
+        cc,
         count0,
         frames,
         ride2,
@@ -270,6 +270,7 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
         mut blur,
         cams: CamSet(cams, post),
     } = req;
+    let cc = RefCell::new(cc);
     let (members, ids) = (party.members(), party.ids);
     let mut fade = FakeFade::default();
     let case = Case { moving, prev, marker };
@@ -296,12 +297,13 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
     };
     let env0 = Env { count: count0, menu_type: -1, ..Env::default() };
     let check = |_: usize| 0;
-    let benv = BossEnv { t: tables, clips: &clip, env: &env0, game_over: false, cc: None, cams: &cams };
+    let benv = BossEnv { t: tables, clips: &clip, env: &env0, game_over: false, cc: &cc, cams: &cams };
     let actx =
         AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume: crate::probe_volume() };
     let list = RefCell::new(HitList { volume: crate::probe_volume(), chars: Vec::new() });
     let mut none = |_| None;
     let mut land = |p: V4| p[2];
+    let mut held = cc.borrow_mut();
     let mut cx = Cx {
         t: tables,
         scene: &mut scene,
@@ -310,7 +312,7 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
         env: &env0,
         actx: &actx,
         rand: &mut rand,
-        cc: &mut cc,
+        cc: &mut *held,
         clips: &clip,
         collide: &mut none,
         field: &mut Shared(&list),
@@ -325,6 +327,7 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
     let mut boss = piney_battle::boss::kyvia::new(&mut cx, fight);
     let out = std::mem::take(&mut cx.out);
     drop(cx);
+    drop(held);
     // The constructor's SetHitSW: the body first in the list.
     let body = CharHit {
         sw: true,
@@ -356,12 +359,13 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
     }
     blur.apply(&out);
     let outs: Vec<String> = out.iter().filter_map(|o| kept.out(o)).collect();
-    let line = with_ball(&frame_json(&boss, &scene, me, &kept, &outs, &rand, &cc, &menu.words, &blur.json()), &boss);
+    let line =
+        with_ball(&frame_json(&boss, &scene, me, &kept, &outs, &rand, &cc.borrow(), &menu.words, &blur.json()), &boss);
     lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     for f in 0..frames {
         let env =
             Env { count: count0 + 1 + f as u32, menu_type: menu_at(f), menu_forbid: menu.forbid, ..Env::default() };
-        let benv = BossEnv { t: tables, clips: &clip, env: &env, game_over: false, cc: None, cams: &cams };
+        let benv = BossEnv { t: tables, clips: &clip, env: &env, game_over: false, cc: &cc, cams: &cams };
         let actx = AffectCtx {
             party: &party,
             menu: true,
@@ -420,6 +424,7 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
         // The affects' writes, then the manager's pass (the effects, then
         // the blur's Main), then the boss's.
         blur.apply(&out);
+        let mut held = cc.borrow_mut();
         let mut cx = Cx {
             t: tables,
             scene: &mut scene,
@@ -428,7 +433,7 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
             env: &env,
             actx: &actx,
             rand: &mut rand,
-            cc: &mut cc,
+            cc: &mut *held,
             clips: &clip,
             collide: &mut body_push,
             field: &mut Shared(&list),
@@ -453,6 +458,7 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
         boss.main(&mut cx);
         let main_out = std::mem::take(&mut cx.out);
         drop(cx);
+        drop(held);
         outs.extend(fx_out.iter().chain(&main_out).filter_map(|o| kept.out(o)));
         out.extend(fx_out);
         let pre = out.len();
@@ -471,8 +477,10 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
         }
         blur.apply(&out[pre..]);
         fade.step();
-        let line =
-            with_ball(&frame_json(&boss, &scene, me, &kept, &outs, &rand, &cc, &menu.words, &blur.json()), &boss);
+        let line = with_ball(
+            &frame_json(&boss, &scene, me, &kept, &outs, &rand, &cc.borrow(), &menu.words, &blur.json()),
+            &boss,
+        );
         lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     }
     format!("[{}]", lines.join(","))

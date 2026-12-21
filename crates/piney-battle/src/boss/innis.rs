@@ -2461,6 +2461,7 @@ mod tests {
     use crate::scene::Scene;
     use crate::tables::Tables;
     use piney_data::volume::Volume;
+    use std::cell::RefCell;
 
     /// Innis over Kite and a member, 500 apart, on Mutation's tables.
     #[derive(Clone)]
@@ -2471,7 +2472,7 @@ mod tests {
         party: Party,
         me: usize,
         rand: Rand,
-        cc: Genrand,
+        cc: RefCell<Genrand>,
         count: u32,
     }
 
@@ -2509,7 +2510,7 @@ mod tests {
             party,
             me,
             rand: Rand(7),
-            cc: Genrand::seeded(4357),
+            cc: RefCell::new(Genrand::seeded(4357)),
             count: 0,
         };
         let b = f.with_cx(|cx| new(cx, [0, 0, 0, ONE], VF0, VF0));
@@ -2522,7 +2523,8 @@ mod tests {
             let clip = |_: &str| Some((60, false));
             let env = Env { count: self.count, menu_type: -1, ..Env::default() };
             let check = |_: usize| 0;
-            let benv = BossEnv { t: &self.t, clips: &clip, env: &env, game_over: false, cc: None, cams: &self.cams };
+            let benv =
+                BossEnv { t: &self.t, clips: &clip, env: &env, game_over: false, cc: &self.cc, cams: &self.cams };
             let actx = AffectCtx {
                 party: &self.party,
                 menu: true,
@@ -2532,6 +2534,7 @@ mod tests {
             };
             let mut none = |_| None;
             let mut land = |_| 0;
+            let mut held = self.cc.borrow_mut();
             let mut cx = Cx {
                 t: &self.t,
                 scene: &mut self.scene,
@@ -2540,7 +2543,7 @@ mod tests {
                 env: &env,
                 actx: &actx,
                 rand: &mut self.rand,
-                cc: &mut self.cc,
+                cc: &mut *held,
                 clips: &clip,
                 collide: &mut none,
                 field: &mut crate::boss::NoField,
@@ -2575,7 +2578,8 @@ mod tests {
             let clip = |_: &str| Some((60, false));
             let env = Env { count: self.count, menu_type: -1, ..Env::default() };
             let check = |_: usize| 0;
-            let benv = BossEnv { t: &self.t, clips: &clip, env: &env, game_over: false, cc: None, cams: &self.cams };
+            let benv =
+                BossEnv { t: &self.t, clips: &clip, env: &env, game_over: false, cc: &self.cc, cams: &self.cams };
             let actx = AffectCtx {
                 party: &self.party,
                 menu: true,

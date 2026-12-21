@@ -69,7 +69,7 @@ fn run(tables: &Tables, clips: &Clips, case: Fight) -> String {
     let probe::Fight {
         fighters: Fighters(mut scene),
         party,
-        start: Start { me, center, kpos, kdirc, mut rand, mut cc, count0, frames },
+        start: Start { me, center, kpos, kdirc, mut rand, cc, count0, frames },
         own: (),
         script: Counted(script),
         menus: Counted(menus),
@@ -77,6 +77,7 @@ fn run(tables: &Tables, clips: &Clips, case: Fight) -> String {
         mut blur,
         cams: CamSet(cams, post),
     } = case;
+    let cc = RefCell::new(cc);
     let (members, ids) = (party.members(), party.ids);
     for m in members.iter().flatten() {
         scene.chars[*m].affect.func = AffectFunc::None;
@@ -92,11 +93,12 @@ fn run(tables: &Tables, clips: &Clips, case: Fight) -> String {
     let menu_at = |f: usize| menus.iter().rfind(|(k, _)| *k <= f).map_or(-1, |(_, v)| *v);
     let env0 = Env { count: count0, menu_type: -1, ..Env::default() };
     let check = |_: usize| 0;
-    let benv = BossEnv { t: tables, clips: &clip, env: &env0, game_over: false, cc: None, cams: &cams };
+    let benv = BossEnv { t: tables, clips: &clip, env: &env0, game_over: false, cc: &cc, cams: &cams };
     let actx =
         AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume: crate::probe_volume() };
     let mut none = |_| None;
     let mut land = |p: [u32; 4]| p[2];
+    let mut held = cc.borrow_mut();
     let mut cx = Cx {
         t: tables,
         scene: &mut scene,
@@ -105,7 +107,7 @@ fn run(tables: &Tables, clips: &Clips, case: Fight) -> String {
         env: &env0,
         actx: &actx,
         rand: &mut rand,
-        cc: &mut cc,
+        cc: &mut *held,
         clips: &clip,
         collide: &mut none,
         field: &mut piney_battle::boss::NoField,
@@ -120,10 +122,11 @@ fn run(tables: &Tables, clips: &Clips, case: Fight) -> String {
     let mut boss = skeith::new(&mut cx, kpos, kdirc, center);
     let out = std::mem::take(&mut cx.out);
     drop(cx);
+    drop(held);
     post.apply(&cams, &mut boss.base);
     blur.apply(&out);
     lines.push(with_cams(
-        &frame_json(&boss, &scene, me, &out, &rand, &cc)
+        &frame_json(&boss, &scene, me, &out, &rand, &cc.borrow())
             .replace("\"rand\":", &format!("\"menu\":[0,0,0,0,0,0],\"blur\":{},\"rand\":", blur.json())),
         &cams,
         &boss.base,
@@ -131,7 +134,7 @@ fn run(tables: &Tables, clips: &Clips, case: Fight) -> String {
     for f in 0..frames {
         let env =
             Env { count: count0 + 1 + f as u32, menu_type: menu_at(f), menu_forbid: menu.forbid, ..Env::default() };
-        let benv = BossEnv { t: tables, clips: &clip, env: &env, game_over: false, cc: None, cams: &cams };
+        let benv = BossEnv { t: tables, clips: &clip, env: &env, game_over: false, cc: &cc, cams: &cams };
         let actx = AffectCtx {
             party: &party,
             menu: true,
@@ -160,6 +163,7 @@ fn run(tables: &Tables, clips: &Clips, case: Fight) -> String {
         blur.apply(&out);
         blur.frame();
         let pre = out.len();
+        let mut held = cc.borrow_mut();
         let mut cx = Cx {
             t: tables,
             scene: &mut scene,
@@ -168,7 +172,7 @@ fn run(tables: &Tables, clips: &Clips, case: Fight) -> String {
             env: &env,
             actx: &actx,
             rand: &mut rand,
-            cc: &mut cc,
+            cc: &mut *held,
             clips: &clip,
             collide: &mut none,
             field: &mut piney_battle::boss::NoField,
@@ -183,11 +187,12 @@ fn run(tables: &Tables, clips: &Clips, case: Fight) -> String {
         boss.main(&mut cx);
         out.extend(std::mem::take(&mut cx.out));
         drop(cx);
+        drop(held);
         blur.apply(&out[pre..]);
         for o in &out {
             menu.take(o);
         }
-        let line = frame_json(&boss, &scene, me, &out, &rand, &cc).replace(
+        let line = frame_json(&boss, &scene, me, &out, &rand, &cc.borrow()).replace(
             "\"rand\":",
             &format!(
                 "\"menu\":[{},{},{},{},{},{}],\"blur\":{},\"rand\":",

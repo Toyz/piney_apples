@@ -764,9 +764,10 @@ pub enum Out {
         note: u8,
     },
     /// `ccSeOn3DLoop(se, pos)` or `ccSeOffLoop(se, id)` on the id the
-    /// boss keeps ([`LoopOp`]).
+    /// boss keeps ([`LoopOp`]), kept by its character `keeper`.
     SeLoop {
         se: i32,
+        keeper: usize,
         op: LoopOp,
     },
     /// `ccFont` type 1, `MakeSignedNum(2, n)` over a place 100 up
@@ -1162,6 +1163,12 @@ impl<'a> Cx<'a> {
             self.out.push(Out::Ear(ear));
         }
         self.out.push(o);
+    }
+
+    /// The boss's looping sound effect `se`, its id kept by its character.
+    fn se_loop(&mut self, se: i32, op: LoopOp) {
+        let keeper = self.me;
+        self.out(Out::SeLoop { se, keeper, op });
     }
 
     /// camera.cpp ([`BossEnv::cams`]), held for the call.
@@ -2056,8 +2063,9 @@ pub struct BossEnv<'a> {
     /// `compulsionGameOver`.
     pub game_over: bool,
     /// The fight's `ccRand`, for an Affect that draws it (Tarvos's blows'
-    /// notes, a table its gauge brings); None draws from a throwaway.
-    pub cc: Option<&'a std::cell::RefCell<crate::rand::Genrand>>,
+    /// notes, a table its gauge brings). The boss's task borrows the same
+    /// cell for its frame.
+    pub cc: &'a RefCell<crate::rand::Genrand>,
     /// camera.cpp ([`Cams`]): the boss's task and every `Affect`
     /// (`bossAffectFunc`, at the hit) call it (Gorre's brothers' reports
     /// end in `OffBossCamera`).
@@ -2082,12 +2090,7 @@ pub fn entry(scene: &mut Scene, ctx: &AffectCtx, on: usize, rng: &mut dyn Rng, e
         return;
     };
     let Some(mut boss) = scene.chars[on].foe_state_mut().and_then(|f| f.boss.take()) else { return };
-    let mut spare = crate::rand::Rand::default();
-    let mut held = benv.cc.map(|c| c.borrow_mut());
-    let cc: &mut dyn Rng = match held.as_deref_mut() {
-        Some(g) => g,
-        None => &mut spare,
-    };
+    let mut cc = benv.cc.borrow_mut();
     let mut collide = |_| None;
     let mut land = |_| 0;
     let mut cx = Cx {
@@ -2098,7 +2101,7 @@ pub fn entry(scene: &mut Scene, ctx: &AffectCtx, on: usize, rng: &mut dyn Rng, e
         env: benv.env,
         actx: ctx,
         rand: rng,
-        cc,
+        cc: &mut *cc,
         clips: benv.clips,
         collide: &mut collide,
         field: &mut NoField,

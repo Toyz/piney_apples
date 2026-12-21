@@ -88,15 +88,18 @@ pub enum Event {
         note: Option<i8>,
         ear: Option<piney_audio::se3d::Listener>,
     },
-    /// A boss's `ccSeOn3DLoop(n, pos)`, its id kept (Magus's grow).
+    /// A boss's `ccSeOn3DLoop(n, pos)`, its id kept by character `keeper`
+    /// (Magus's grow).
     SeLoopOn {
+        keeper: usize,
         n: usize,
         pos: [u32; 4],
         ear: Option<piney_audio::se3d::Listener>,
     },
-    /// `ccSeOffLoop(n, id)` on the kept id unless it is -1; `forget` sets
-    /// it -1 after.
+    /// `ccSeOffLoop(n, id)` on `keeper`'s kept id unless it is -1;
+    /// `forget` sets it -1 after.
     SeLoopOff {
+        keeper: usize,
         n: usize,
         forget: bool,
     },

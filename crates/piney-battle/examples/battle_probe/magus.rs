@@ -7,6 +7,8 @@
 //! case's places; a shock's beam misses on the case's frames. One JSON line:
 //! the state after the constructor, then each frame.
 
+use std::cell::RefCell;
+
 use std::collections::HashMap;
 
 use piney_battle::boss::magus::leaf::Leaf;
@@ -132,7 +134,7 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
     let probe::Fight {
         fighters: Fighters(mut scene),
         party,
-        start: Start { me, center, kpos, kdirc, mut rand, mut cc, count0, frames },
+        start: Start { me, center, kpos, kdirc, mut rand, cc, count0, frames },
         own: Own { miss, push, leaf_pos, shock_pos },
         script: Counted(script),
         menus: Counted(menus),
@@ -140,6 +142,7 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
         mut blur,
         cams: CamSet(cams, post),
     } = case;
+    let cc = RefCell::new(cc);
     let (members, ids) = (party.members(), party.ids);
     let (leaf_pos, shock_pos) = (leaf_pos.map(|p| p.0), shock_pos.map(|p| p.0));
     let mut body = Body { leaf_pos, shock_pos, hit: [true; 12], asked: 0 };
@@ -155,11 +158,12 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
     let menu_at = |f: usize| menus.iter().rfind(|(k, _)| *k <= f).map_or(-1, |(_, v)| *v);
     let env0 = Env { count: count0, menu_type: -1, ..Env::default() };
     let check = |_: usize| 0;
-    let benv = BossEnv { t: tables, clips: &clip, env: &env0, game_over: false, cc: None, cams: &cams };
+    let benv = BossEnv { t: tables, clips: &clip, env: &env0, game_over: false, cc: &cc, cams: &cams };
     let actx =
         AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume: crate::probe_volume() };
     let mut none = |_| None;
     let mut land = |p: V4| p[2];
+    let mut held = cc.borrow_mut();
     let mut cx = Cx {
         t: tables,
         scene: &mut scene,
@@ -168,7 +172,7 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
         env: &env0,
         actx: &actx,
         rand: &mut rand,
-        cc: &mut cc,
+        cc: &mut *held,
         clips: &clip,
         collide: &mut none,
         field: &mut body,
@@ -183,17 +187,18 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
     let mut boss = magus::new(&mut cx, kpos, kdirc, center);
     let out = std::mem::take(&mut cx.out);
     drop(cx);
+    drop(held);
     post.apply(&cams, &mut boss.base);
     let leaves = boss.systems.get::<Leaves>().expect("Magus's leaves").me.clone();
     let mut kept = Kept { leaves, held: HashMap::new() };
     let outs: Vec<String> = out.iter().filter_map(|o| kept.out(o)).collect();
     blur.apply(&out);
-    let line = with_blur(&frame_json(&boss, &scene, me, &kept, &outs, &rand, &cc, &menu.words), &blur);
+    let line = with_blur(&frame_json(&boss, &scene, me, &kept, &outs, &rand, &cc.borrow(), &menu.words), &blur);
     lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     for f in 0..frames {
         let env =
             Env { count: count0 + 1 + f as u32, menu_type: menu_at(f), menu_forbid: menu.forbid, ..Env::default() };
-        let benv = BossEnv { t: tables, clips: &clip, env: &env, game_over: false, cc: None, cams: &cams };
+        let benv = BossEnv { t: tables, clips: &clip, env: &env, game_over: false, cc: &cc, cams: &cams };
         let actx = AffectCtx {
             party: &party,
             menu: true,
@@ -259,6 +264,7 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
         let pre = all.len();
         let pushing = (push.0..push.1).contains(&f);
         let mut pushed = move |_: V4| pushing.then_some([0u32; 4]);
+        let mut held = cc.borrow_mut();
         let mut cx = Cx {
             t: tables,
             scene: &mut scene,
@@ -267,7 +273,7 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
             env: &env,
             actx: &actx,
             rand: &mut rand,
-            cc: &mut cc,
+            cc: &mut *held,
             clips: &clip,
             collide: &mut pushed,
             field: &mut body,
@@ -282,12 +288,13 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
         boss.main(&mut cx);
         all.extend(std::mem::take(&mut cx.out));
         drop(cx);
+        drop(held);
         blur.apply(&all[pre..]);
         for o in &all {
             menu.take(o);
         }
         let outs: Vec<String> = all.iter().filter_map(|o| kept.out(o)).collect();
-        let line = with_blur(&frame_json(&boss, &scene, me, &kept, &outs, &rand, &cc, &menu.words), &blur);
+        let line = with_blur(&frame_json(&boss, &scene, me, &kept, &outs, &rand, &cc.borrow(), &menu.words), &blur);
         lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     }
     format!("[{}]", lines.join(","))
@@ -479,8 +486,8 @@ impl Kept {
                 format!("[\"flash3\",{t_in},{t_out},{h},{colour}]")
             }
             Out::SeNote { se, note } => format!("[\"senote\",{se},{note}]"),
-            Out::SeLoop { se, op: LoopOp::On(_) } => format!("[\"seloop\",{se}]"),
-            Out::SeLoop { se, op: LoopOp::Off { .. } } => format!("[\"seoff\",{se}]"),
+            Out::SeLoop { se, op: LoopOp::On(_), .. } => format!("[\"seloop\",{se}]"),
+            Out::SeLoop { se, op: LoopOp::Off { .. }, .. } => format!("[\"seoff\",{se}]"),
             // The needles run natively in the harness: seen in the slots.
             Out::Effect { kind: EffKind::Needle { .. }, .. } => return None,
             _ => return out_json(o),

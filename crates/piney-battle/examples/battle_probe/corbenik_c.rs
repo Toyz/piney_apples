@@ -57,7 +57,7 @@ pub(crate) fn run(tables: &Tables, clips: &Clips, dummy: V4, case: Case) -> Stri
     let probe::Fight {
         fighters: Fighters(mut scene),
         party,
-        start: Start { me, center, kpos, kdirc, mut rand, mut cc, count0, frames },
+        start: Start { me, center, kpos, kdirc, mut rand, cc, count0, frames },
         own: gen_life,
         script: Counted(script),
         menus: Counted(menus),
@@ -65,6 +65,7 @@ pub(crate) fn run(tables: &Tables, clips: &Clips, dummy: V4, case: Case) -> Stri
         mut blur,
         cams: CamSet(cams, post),
     } = case;
+    let cc = RefCell::new(cc);
     let (members, ids) = (party.members(), party.ids);
     for m in members.iter().flatten() {
         scene.chars[*m].affect.func = AffectFunc::None;
@@ -82,11 +83,12 @@ pub(crate) fn run(tables: &Tables, clips: &Clips, dummy: V4, case: Case) -> Stri
     let env0 = Env { count: count0, menu_type: -1, ..Env::default() };
     let check = |_: usize| 0;
     let volume = crate::probe_volume();
-    let benv = BossEnv { t: tables, clips: &clip, env: &env0, game_over: false, cc: None, cams: &cams };
+    let benv = BossEnv { t: tables, clips: &clip, env: &env0, game_over: false, cc: &cc, cams: &cams };
     let actx = AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume };
     let mut none = |_| None;
     let mut land = |p: V4| p[2];
     let mut hits = Land;
+    let mut held = cc.borrow_mut();
     let mut cx = Cx {
         t: tables,
         scene: &mut scene,
@@ -95,7 +97,7 @@ pub(crate) fn run(tables: &Tables, clips: &Clips, dummy: V4, case: Case) -> Stri
         env: &env0,
         actx: &actx,
         rand: &mut rand,
-        cc: &mut cc,
+        cc: &mut *held,
         clips: &clip,
         collide: &mut none,
         field: &mut hits,
@@ -110,6 +112,7 @@ pub(crate) fn run(tables: &Tables, clips: &Clips, dummy: V4, case: Case) -> Stri
     let mut boss = third::new(&mut cx, kpos, kdirc, center, dummy);
     let out = std::mem::take(&mut cx.out);
     drop(cx);
+    drop(held);
     for c in me + 1..scene.chars.len() {
         scene.chars[c].affect.func = AffectFunc::Boss;
     }
@@ -118,7 +121,7 @@ pub(crate) fn run(tables: &Tables, clips: &Clips, dummy: V4, case: Case) -> Stri
     let outs: Vec<String> = out.iter().filter_map(mout).collect();
     blur.apply(&out);
     lines.push(crate::boss::with_cams(
-        &with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu.words), &blur),
+        &with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc.borrow(), &menu.words), &blur),
         &cams,
         &boss.base,
     ));
@@ -126,16 +129,13 @@ pub(crate) fn run(tables: &Tables, clips: &Clips, dummy: V4, case: Case) -> Stri
         frame_no.set(f);
         let env =
             Env { count: count0 + 1 + f as u32, menu_type: menu_at(f), menu_forbid: menu.forbid, ..Env::default() };
-        let benv = BossEnv { t: tables, clips: &clip, env: &env, game_over: false, cc: None, cams: &cams };
+        let benv = BossEnv { t: tables, clips: &clip, env: &env, game_over: false, cc: &cc, cams: &cams };
         let actx = AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume };
         let killers = boss.systems.get::<Third>().map_or([0; 3], |x| x.killer_me);
         scene.chars[me].foe_state_mut().unwrap().boss = Some(Box::new(boss));
         let mut out = Vec::new();
-        let cell = RefCell::new(std::mem::take(&mut cc));
-        let benv_hits = BossEnv { cc: Some(&cell), ..benv };
-        let actx_hits = AffectCtx { boss: Some(&benv_hits), ..actx };
         for &(_, kind, who, p0, p1) in script.iter().filter(|s| s.0 == f) {
-            let actx = &actx_hits;
+            let actx = &actx;
             let mut ev = Events::new();
             let kite = members[0];
             match kind {
@@ -172,7 +172,6 @@ pub(crate) fn run(tables: &Tables, clips: &Clips, dummy: V4, case: Case) -> Stri
                 _ => {}
             }
         }
-        cc = cell.into_inner();
         if let Some(b) = scene.chars[me].foe_state_mut().and_then(|x| x.boss.as_mut()) {
             out.extend(b.base.take_pending());
         }
@@ -186,6 +185,7 @@ pub(crate) fn run(tables: &Tables, clips: &Clips, dummy: V4, case: Case) -> Stri
         blur.apply(&all);
         blur.frame();
         let pre = all.len();
+        let mut held = cc.borrow_mut();
         let mut cx = Cx {
             t: tables,
             scene: &mut scene,
@@ -194,7 +194,7 @@ pub(crate) fn run(tables: &Tables, clips: &Clips, dummy: V4, case: Case) -> Stri
             env: &env,
             actx: &actx,
             rand: &mut rand,
-            cc: &mut cc,
+            cc: &mut *held,
             clips: &clip,
             collide: &mut none,
             field: &mut hits,
@@ -209,6 +209,7 @@ pub(crate) fn run(tables: &Tables, clips: &Clips, dummy: V4, case: Case) -> Stri
         boss.main(&mut cx);
         all.extend(std::mem::take(&mut cx.out));
         drop(cx);
+        drop(held);
         blur.apply(&all[pre..]);
         note_gens(&all, &gens, f);
         for o in &all {
@@ -220,7 +221,7 @@ pub(crate) fn run(tables: &Tables, clips: &Clips, dummy: V4, case: Case) -> Stri
         }
         let outs: Vec<String> = all.iter().filter_map(mout).collect();
         lines.push(crate::boss::with_cams(
-            &with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc, &menu.words), &blur),
+            &with_blur(&frame_json(&boss, &scene, me, &outs, &rand, &cc.borrow(), &menu.words), &blur),
             &cams,
             &boss.base,
         ));

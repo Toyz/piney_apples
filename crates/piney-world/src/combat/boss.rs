@@ -458,9 +458,11 @@ impl Combat {
         let party = self.party;
         let check = |_: usize| 0;
         let cams = take_cams(camera);
-        let benv = BossEnv { t: &d.t, clips: &clip, env, game_over: false, cc: None, cams: &cams };
+        let cc = RefCell::new(std::mem::take(&mut g.cc));
+        let benv = BossEnv { t: &d.t, clips: &clip, env, game_over: false, cc: &cc, cams: &cams };
         let actx =
             AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume: self.data.volume };
+        let mut held = cc.borrow_mut();
         let mut none = |_| None;
         let mut land = |p: V4| p[2];
         let mut cx = boss::Cx {
@@ -471,7 +473,7 @@ impl Combat {
             env,
             actx: &actx,
             rand: &mut g.rand,
-            cc: &mut g.cc,
+            cc: &mut *held,
             clips: &clip,
             collide: &mut none,
             field: &mut boss::NoField,
@@ -488,6 +490,8 @@ impl Combat {
         b.show(&mut cx);
         let out = std::mem::take(&mut cx.out);
         drop(cx);
+        drop(held);
+        g.cc = cc.take();
         put_cams(camera, cams);
         if let Some(foe) = b.foe() {
             piney_events::raise(piney_events::Event::Fought { foe });
@@ -603,17 +607,14 @@ impl Combat {
         let party = self.party;
         // camera.cpp for the task: the affects queued and the rules call it.
         let cams = take_cams(camera);
-        let benv = BossEnv { t: &d.t, clips: &clip, env, game_over: false, cc: None, cams: &cams };
+        // The fight's ccRand, for the frame: the affects draw it, then the
+        // boss's task.
+        let cc = RefCell::new(std::mem::take(&mut g.cc));
+        let benv = BossEnv { t: &d.t, clips: &clip, env, game_over: false, cc: &cc, cams: &cams };
         let actx =
             AffectCtx { party: &party, menu: true, skill_check: check, boss: Some(&benv), volume: self.data.volume };
-        // The frame's hits on the boss, with the fight's ccRand.
-        let cc = std::cell::RefCell::new(std::mem::take(&mut g.cc));
-        {
-            let benv = BossEnv { cc: Some(&cc), ..benv };
-            let actx = AffectCtx { boss: Some(&benv), ..actx };
-            boss::apply_queued(&mut self.scene, &actx, me, &mut g.rand, &mut ev);
-        }
-        g.cc = cc.into_inner();
+        // The frame's hits on the boss.
+        boss::apply_queued(&mut self.scene, &actx, me, &mut g.rand, &mut ev);
         // The parts: their affects of the frame so far, and what they
         // asked (their hits' marks and numbers).
         let parts = run.parts.clone();
@@ -632,6 +633,7 @@ impl Combat {
         }
         let Some(mut b) = self.scene.chars[me].foe_state_mut().and_then(|f| f.boss.take()) else {
             put_cams(camera, cams);
+            g.cc = cc.take();
             return ev;
         };
         let mut out = b.base.take_pending();
@@ -658,6 +660,7 @@ impl Combat {
         // ccCheckParticleGenerator on a generator the rules keep.
         let alive = self.gens_alive.clone();
         let gen_alive = |k: u32| alive.as_ref().is_none_or(|s| s.contains(&k));
+        let mut held = cc.borrow_mut();
         let mut cx = boss::Cx {
             t: &d.t,
             scene: &mut self.scene,
@@ -666,7 +669,7 @@ impl Combat {
             env,
             actx: &actx,
             rand: &mut g.rand,
-            cc: &mut g.cc,
+            cc: &mut *held,
             clips: &clip,
             collide: &mut collide,
             field: &mut field,
@@ -707,6 +710,8 @@ impl Combat {
         out.extend(std::mem::take(&mut cx.out));
         ev.extend(std::mem::take(&mut cx.ev));
         drop(cx);
+        drop(held);
+        g.cc = cc.take();
         put_cams(camera, cams);
         let hits = hits.into_inner();
         // A boss made anew on its character (Corbenik's next form, the same

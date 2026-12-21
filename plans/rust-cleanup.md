@@ -695,7 +695,8 @@ Where the code does by hand, per kind, what a system should do once:
       beside the rules, `SaveState::voice`.)
 - [ ] Audio's `kept_loop` belongs to Magus; `BossEnv.cc` required (no
       throwaway generator); `RefCell<&mut W>` in party motion and kite into
-      a context struct.
+      a context struct. (worklog 688: the kept loop keyed by its keeper,
+      `BossEnv.cc` one cell for the boss's frame; the RefCell is left.)
 - [ ] Pattern tables copied with `.to_vec()` per change: slices.
 - [ ] Draw parameter structs (`Target`, `AnimDraw`, `BodyPose`,
       `ModelOpts`, `Draw::plain`), battle (`BattleCx`, `SkillCall`, `ItemCx`,

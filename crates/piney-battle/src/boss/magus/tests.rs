@@ -1,6 +1,8 @@
 //! Magus's rules on a small scene: Kite and a member on Mutation's tables,
 //! every clip 60 frames long.
 
+use std::cell::RefCell;
+
 use super::leaf::{Leaf, act as leaf_act};
 use super::*;
 use crate::boss::{BossEnv, FxCall, VF0};
@@ -24,7 +26,7 @@ struct Fight {
     party: Party,
     me: usize,
     rand: Rand,
-    cc: Genrand,
+    cc: RefCell<Genrand>,
     count: u32,
 }
 
@@ -58,7 +60,7 @@ fn fight() -> Option<Fight> {
         party,
         me,
         rand: Rand(11),
-        cc: Genrand::seeded(4357),
+        cc: RefCell::new(Genrand::seeded(4357)),
         count: 0,
     };
     let b = f.with_cx(|cx| new(cx, [0, 0, 0, ONE], VF0, VF0));
@@ -94,11 +96,12 @@ impl Fight {
         let clip = |n: &str| Some((60, n.contains("nut")));
         let env = Env { count: self.count, menu_type: -1, ..Env::default() };
         let check = |_: usize| 0;
-        let benv = BossEnv { t: &self.t, clips: &clip, env: &env, game_over: false, cc: None, cams: &self.cams };
+        let benv = BossEnv { t: &self.t, clips: &clip, env: &env, game_over: false, cc: &self.cc, cams: &self.cams };
         let actx =
             AffectCtx { party: &self.party, menu: true, skill_check: &check, boss: Some(&benv), volume: Volume::Mut };
         let mut none = |_| None;
         let mut land = |_| 0;
+        let mut held = self.cc.borrow_mut();
         let mut cx = Cx {
             t: &self.t,
             scene: &mut self.scene,
@@ -107,7 +110,7 @@ impl Fight {
             env: &env,
             actx: &actx,
             rand: &mut self.rand,
-            cc: &mut self.cc,
+            cc: &mut *held,
             clips: &clip,
             collide: &mut none,
             field: &mut Hangs,
@@ -142,7 +145,7 @@ impl Fight {
         let clip = |n: &str| Some((60, n.contains("nut")));
         let env = Env { count: self.count, menu_type: -1, ..Env::default() };
         let check = |_: usize| 0;
-        let benv = BossEnv { t: &self.t, clips: &clip, env: &env, game_over: false, cc: None, cams: &self.cams };
+        let benv = BossEnv { t: &self.t, clips: &clip, env: &env, game_over: false, cc: &self.cc, cams: &self.cams };
         let actx =
             AffectCtx { party: &self.party, menu: true, skill_check: &check, boss: Some(&benv), volume: Volume::Mut };
         let mut ev = Events::new();

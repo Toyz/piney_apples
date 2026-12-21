@@ -2985,7 +2985,7 @@ impl Combat {
             clips: &clip,
             env: &self.env,
             game_over: false,
-            cc: Some(&cc),
+            cc: &cc,
             cams: &cams,
         });
         let aff = AffectCtx { party: &party, menu: true, skill_check: &chk, boss: benv.as_ref(), volume: d.volume };

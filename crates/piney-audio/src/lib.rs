@@ -24,6 +24,7 @@ pub mod spu;
 pub mod stream;
 pub mod wav;
 
+use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -494,10 +495,10 @@ impl Aside {
     }
 }
 
-/// The mixer locked, a poisoned lock taken as it is: a callback that
-/// panicked left the engine whole between samples.
-fn lock(mixer: &Mutex<Mixer>) -> MutexGuard<'_, Mixer> {
-    mixer.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+/// A lock taken, a poisoned one as it is: a callback that panicked left
+/// the engine whole between samples.
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// The locked mixer seen as the game's engine.
@@ -574,9 +575,10 @@ pub struct Audio {
     output: Option<output::Output>,
     /// Why there is no output, when there is none.
     pub silent_reason: Option<String>,
-    /// The loop id a boss keeps from `ccSeOn3DLoop` (Magus's grow,
-    /// `ccBoss03` +0x5271c), -1 for none ([`Audio::kept_loop_on`]).
-    kept_loop: std::sync::atomic::AtomicI32,
+    /// The loop ids characters keep from `ccSeOn3DLoop`, by the keeper's
+    /// character (Magus's grow, `ccBoss03` +0x5271c); absent is -1
+    /// ([`Audio::kept_loop_on`]). The id is the driver's free slot.
+    kept_loops: Mutex<BTreeMap<usize, i32>>,
 }
 
 impl Audio {
@@ -594,7 +596,7 @@ impl Audio {
             iso: None,
             output: None,
             silent_reason: None,
-            kept_loop: std::sync::atomic::AtomicI32::new(-1),
+            kept_loops: Mutex::default(),
         })
     }
 
@@ -740,22 +742,22 @@ impl Audio {
         }
     }
 
-    /// A boss's `id = ccSeOn3DLoop(n, pos)` (Magus's grow, SE 230), the id
-    /// kept as `ccBoss03` keeps it.
-    pub fn kept_loop_on(&self, n: usize, cam: Option<&Listener>, pos: &se3d::V4) {
+    /// `id = ccSeOn3DLoop(n, pos)` for character `keeper`, the id kept as
+    /// its work keeps it (Magus's grow, SE 230, `ccBoss03` +0x5271c).
+    pub fn kept_loop_on(&self, keeper: usize, n: usize, cam: Option<&Listener>, pos: &se3d::V4) {
         let id = self.se_on_3d_loop(n, cam, pos);
-        self.kept_loop.store(id, std::sync::atomic::Ordering::Relaxed);
+        lock(&self.kept_loops).insert(keeper, id);
     }
 
-    /// `if (id != -1) ccSeOffLoop(n, id)` on the kept id, and with `forget`
-    /// the id -1 after (the grow's end; the drain's 13 keeps it).
-    pub fn kept_loop_off(&self, n: usize, forget: bool) {
-        let id = self.kept_loop.load(std::sync::atomic::Ordering::Relaxed);
+    /// `if (id != -1) ccSeOffLoop(n, id)` on `keeper`'s kept id, and with
+    /// `forget` the id -1 after (the grow's end; the drain's 13 keeps it).
+    pub fn kept_loop_off(&self, keeper: usize, n: usize, forget: bool) {
+        let id = lock(&self.kept_loops).get(&keeper).copied().unwrap_or(-1);
         if id != -1 {
             self.se_off_loop(n, id);
         }
         if forget {
-            self.kept_loop.store(-1, std::sync::atomic::Ordering::Relaxed);
+            lock(&self.kept_loops).remove(&keeper);
         }
     }
 
@@ -1079,13 +1081,10 @@ impl Audio {
     }
 
     /// The game's sound as a save state holds it: the engine at the sample
-    /// it has reached, and the boss's kept loop. The port's own (a hold,
+    /// it has reached, and the characters' kept loops. The port's own (a hold,
     /// its screens' sounds, the pace) stay the output's.
     pub fn snapshot(&self) -> AudioState {
-        AudioState {
-            engine: lock(&self.mixer).engine.clone(),
-            kept_loop: self.kept_loop.load(std::sync::atomic::Ordering::Relaxed),
-        }
+        AudioState { engine: lock(&self.mixer).engine.clone(), kept_loops: lock(&self.kept_loops).clone() }
     }
 
     /// Whether `state` is the sound of this disc's volume.
@@ -1104,7 +1103,7 @@ impl Audio {
                 self.snd.volume().title()
             ));
         }
-        self.kept_loop.store(state.kept_loop, std::sync::atomic::Ordering::Relaxed);
+        *lock(&self.kept_loops) = state.kept_loops;
         lock(&self.mixer).engine = state.engine;
         Ok(())
     }
@@ -1114,7 +1113,7 @@ impl Audio {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct AudioState {
     engine: Engine,
-    kept_loop: i32,
+    kept_loops: BTreeMap<usize, i32>,
 }
 
 impl AudioState {

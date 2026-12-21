@@ -2801,11 +2801,12 @@ pub(crate) fn show_sounds(
                 out.push(Event::SeNote { n: (*se).max(0) as usize, note: *note as i8 });
                 (None, [0; 4])
             }
-            Show::Boss(_, piney_battle::boss::Out::SeLoop { se, op }) => {
+            Show::Boss(_, piney_battle::boss::Out::SeLoop { se, keeper, op }) => {
                 if let Ok(n) = usize::try_from(*se) {
+                    let keeper = *keeper;
                     out.push(match *op {
-                        piney_battle::boss::LoopOp::On(pos) => Event::SeLoopOn { n, pos, ear },
-                        piney_battle::boss::LoopOp::Off { forget } => Event::SeLoopOff { n, forget },
+                        piney_battle::boss::LoopOp::On(pos) => Event::SeLoopOn { keeper, n, pos, ear },
+                        piney_battle::boss::LoopOp::Off { forget } => Event::SeLoopOff { keeper, n, forget },
                     });
                 }
                 (None, [0; 4])

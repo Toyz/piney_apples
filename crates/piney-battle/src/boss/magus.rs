@@ -1631,7 +1631,7 @@ fn on_leaf_grow(b: &mut BossBase, x: &mut Magus, ls: &mut Leaves, cx: &mut Cx) {
         }
         x.grow_se = true;
         let pos = cx.pos();
-        cx.out(Out::SeLoop { se: 230, op: LoopOp::On(pos) });
+        cx.se_loop(230, LoopOp::On(pos));
     }
     let c = b.act_count;
     b.act_count += 1;
@@ -1648,7 +1648,7 @@ fn on_leaf_grow(b: &mut BossBase, x: &mut Magus, ls: &mut Leaves, cx: &mut Cx) {
     }
     x.dropping = 0;
     if x.grow_se {
-        cx.out(Out::SeLoop { se: 230, op: LoopOp::Off { forget: true } });
+        cx.se_loop(230, LoopOp::Off { forget: true });
     }
     x.grow_se = false;
     b.anm.speed = 256;
@@ -2037,7 +2037,7 @@ fn affect(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
             cx.scene.chars[me].affect.ty = 0;
             // The id is kept: a later grow's end ends it again.
             if x.grow_se {
-                cx.out(Out::SeLoop { se: 230, op: LoopOp::Off { forget: false } });
+                cx.se_loop(230, LoopOp::Off { forget: false });
             }
         }
         21 => {
