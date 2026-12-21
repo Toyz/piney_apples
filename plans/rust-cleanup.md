@@ -704,7 +704,10 @@ Where the code does by hand, per kind, what a system should do once:
       `&mut dyn World` behind the enemy AI's `&self` `Frame` trait) and
       `combat::boss::FieldView`'s `Hits` shared by the collide and land
       closures.
-- [ ] Pattern tables copied with `.to_vec()` per change: slices.
+- [x] Pattern tables copied with `.to_vec()` per change: slices. (Done
+      by worklog 518, the boss tables' copies gone with the Table trait,
+      and 525, the one `ExecPatternIndex` over `&'static [i32]` words;
+      found closed 2026-12-20.)
 - [ ] Draw parameter structs (`Target`, `AnimDraw`, `BodyPose`,
       `ModelOpts`, `Draw::plain`), battle (`BattleCx`, `SkillCall`, `ItemCx`,
       `ProtectIn`), world (`SceneTarget`, `FieldCtx`, `MemberSpawn`), effect
