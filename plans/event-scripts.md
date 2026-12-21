@@ -75,8 +75,8 @@ block
   state (`ccSaveData`).
 - **No disc content in the repository.** Imported scripts, their text and
   name tables derived from the disc stay under `work/`, as the IR export
-  does today. The committed parts are the compiler, the grammar, a
-  clean-room example set and hand-written name tables.
+  does today. The committed parts are the compiler, the grammar, an
+  example set written from scratch and hand-written name tables.
 
 ## Invariants the format must keep
 

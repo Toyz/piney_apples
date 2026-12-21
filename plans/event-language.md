@@ -51,7 +51,7 @@ and every piece of sugar must keep it.
 
 ## The language
 
-The syntax is our own design (clean-room, like the rest of the port):
+The syntax is our own design (like the rest of the port):
 braces, a rich language, implicit block numbers (the maintainer's
 decisions, 2026-10-30; see Decisions):
 

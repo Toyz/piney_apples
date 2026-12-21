@@ -473,7 +473,7 @@ page](event-vm.md) has the details. In short:
   Mutation's `noise` with a level, `grunty_mail` and Quarantine's
   `ending_kanji`; 40 conditions; the 10 settings 2-11). No opcode numbers or
   offsets; message tables separate. `text` prints and parses it, exactly;
-  a clean-room script set is written in that form.
+  a script set written from scratch (no disc text) is written in that form.
 - **The official adapter** (`official`) reads the scripts and both message
   tables from a disc's boot executable, finding the tables through the code
   on all four volumes, and converts to and from the IR. Every script of

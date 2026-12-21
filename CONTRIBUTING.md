@@ -43,10 +43,12 @@ looks or sounds) or play.
   pull request where in the game's code it comes from (a virtual address
   in the executable, such as `INF SLUS_202.67:0x00123456`) and how you
   checked it.
-- **Clean room.** Work only from the games and this repository. Do not
-  take code, data, tables, names or file formats from other projects:
-  decompilations, emulators, fan servers, other ports or texture-pack
-  tools. A change that does gets closed.
+- **Our own work.** Work only from the games themselves (their discs and
+  executables, including the debug symbols Infection's executable
+  carries) and this repository. Do not take code, data, tables, names or
+  file formats from other projects: decompilations, emulators, fan
+  servers, other ports or texture-pack tools. A change that does gets
+  closed.
 - **No game data.** Disc images, executables and extracted files never
   go in the repository; CI fails if they do. Tables the port needs are
   generated from the player's own discs by `piney-gen` at build time.

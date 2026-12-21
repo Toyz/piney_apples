@@ -175,7 +175,8 @@ a publisher plugs their platform in without touching the game:
   and the systems (achievements, presence) turn events into calls.
 - The MIT / Apache-2.0 licence is part of this: permissive code is code a
   company can ship; a copyleft base would have shut that door. Hence the
-  clean-room rule and the dependency allowlist (deny.toml).
+  rule against taking other projects' work (CONTRIBUTING.md) and the
+  dependency allowlist (deny.toml).
 
 ## Order
 
