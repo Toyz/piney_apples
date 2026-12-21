@@ -599,6 +599,19 @@ and extract them under `work/` (both are ignored by git).
 [docs/](docs/README.md) is the reference: what the formats are and how the
 engine works, with an honesty status on every page.
 [WORKLOG.md](WORKLOG.md) is how each piece was worked out.
+
+The worklog is kept with [cairns](https://github.com/Toyz/cairns), which
+numbers the entries under `worklog/` and writes `WORKLOG.md`. You need it
+only to write or check entries, not to build or play:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Toyz/cairns/main/install.sh | sh
+# or: brew install cairns
+# or: cargo install --git https://github.com/Toyz/cairns cairns
+cairns new "A short title" --area world --body - < entry.md
+cairns check
+```
+
 [CONTRIBUTING.md](CONTRIBUTING.md) says what a pull request must keep and
 how to report a bug.
 

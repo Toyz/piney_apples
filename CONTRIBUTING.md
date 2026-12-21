@@ -91,9 +91,13 @@ four volumes before merging.
 - However the code was written, you are responsible for it and should be
   able to explain any line of it.
 
-The maintainer writes the project's worklog (`worklog/`, how each piece
-was found out); if your change finds something new about the game, put
-the evidence in the pull request and it goes into the log from there.
+The project's worklog (`worklog/`, how each piece was found out) is kept
+with [cairns](https://github.com/Toyz/cairns); the README's
+[For developers](README.md#for-developers) section says how to install it.
+If your change finds something new about the game, put the evidence in
+the pull request, or add an entry with `cairns new` after rebasing on
+`main`. Never number an entry by hand or edit `WORKLOG.md`: cairns writes
+both, and `cairns check` must pass.
 
 ## License
 
