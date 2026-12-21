@@ -72,10 +72,26 @@ fn prev(i: usize) -> usize {
     if i == 0 { LINES - 1 } else { i - 1 }
 }
 
+/// How a rising line is written: its colour, font type and size.
+#[derive(Clone, Copy, Debug)]
+pub struct Look {
+    pub color: i32,
+    pub ftype: i32,
+    pub sx: F,
+    pub sy: F,
+}
+
+impl Look {
+    /// In the battle's big digits (font type 3), at size `k`.
+    fn big(color: i32, k: F) -> Look {
+        Look { color, ftype: 3, sx: k, sy: k }
+    }
+}
+
 impl Uproll {
     /// `ccUprollStr::AddStr(str, col, ftype, sx, sy)` (gcmn 0x0051b140);
     /// `font` is the global `font` (its type changes).
-    pub fn add_str(&mut self, s: &[u8], color: i32, ftype: i32, sx: F, sy: F, font: &mut Font) {
+    pub fn add_str(&mut self, s: &[u8], Look { color, ftype, sx, sy }: Look, font: &mut Font) {
         let old = self.line_top as usize % LINES;
         self.line_top = if self.line_top < 15 { self.line_top + 1 } else { 0 };
         self.line_num = if self.line_num < 16 { self.line_num + 1 } else { 16 };
@@ -196,17 +212,7 @@ impl DamUprStr {
 
     /// `ccDamUprStr::AddStr(str, col, ftype, ch, sx, sy)` (gcmn 0x0051bb80):
     /// the node's index.
-    #[allow(clippy::too_many_arguments)]
-    pub fn add_str(
-        &mut self,
-        s: &[u8],
-        color: i32,
-        ftype: i32,
-        ch: Option<CharRef>,
-        sx: F,
-        sy: F,
-        font: &mut Font,
-    ) -> usize {
+    pub fn add_str(&mut self, s: &[u8], look: Look, ch: Option<CharRef>, font: &mut Font) -> usize {
         let i = match self.nodes.iter().position(|n| n.ch == ch) {
             Some(i) => i,
             None => {
@@ -215,7 +221,7 @@ impl DamUprStr {
             }
         };
         let n = &mut self.nodes[i];
-        n.uproll.add_str(s, color, ftype, sx, sy, font);
+        n.uproll.add_str(s, look, font);
         n.uproll.disp_sw = false;
         i
     }
@@ -290,7 +296,7 @@ impl DamUprStr {
     /// the number (in the big digits, scaled by its size) or MISS for -1.
     pub fn entry_new(&mut self, s: &Strings, kind: i32, value: i32, ch: Option<CharRef>, font: &mut Font) -> usize {
         if value == -1 {
-            return self.add_str(&s.ff_miss, 0, 3, ch, ONE, ONE, font);
+            return self.add_str(&s.ff_miss, Look::big(0, ONE), ch, font);
         }
         let text = flyfont::int2str_ff(&s.pow10, value, 5);
         let k = if value >= 1000 {
@@ -300,7 +306,7 @@ impl DamUprStr {
         } else {
             ONE
         };
-        self.add_str(&text, kind, 3, ch, k, k, font)
+        self.add_str(&text, Look::big(kind, k), ch, font)
     }
 
     /// `ccEntryFlyFontNewExp(kind, value, pos, ch)` (gcmn 0x0051aea0):
@@ -308,17 +314,17 @@ impl DamUprStr {
     pub fn entry_exp(&mut self, s: &Strings, kind: i32, value: i32, ch: Option<CharRef>, font: &mut Font) -> usize {
         let mut text = flyfont::int2str_ff(&s.pow10, value, 5);
         text.extend_from_slice(&s.ff_exp);
-        self.add_str(&text, kind, 3, ch, ONE, ONE, font)
+        self.add_str(&text, Look::big(kind, ONE), ch, font)
     }
 
     /// `ccEntryFlyFontNewLevelDown(kind, pos, ch)` (gcmn 0x0051af20).
     pub fn entry_level_down(&mut self, s: &Strings, kind: i32, ch: Option<CharRef>, font: &mut Font) -> usize {
-        self.add_str(&s.ff_level_down, kind, 3, ch, ONE, ONE, font)
+        self.add_str(&s.ff_level_down, Look::big(kind, ONE), ch, font)
     }
 
     /// `ccEntryFlyFontNewMiss(pos, ch)` (gcmn 0x0051af70).
     pub fn entry_miss(&mut self, s: &Strings, ch: Option<CharRef>, font: &mut Font) -> usize {
-        self.add_str(&s.ff_miss, 0, 3, ch, ONE, ONE, font)
+        self.add_str(&s.ff_miss, Look::big(0, ONE), ch, font)
     }
 }
 

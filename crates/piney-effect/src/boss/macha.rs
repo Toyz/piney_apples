@@ -11,7 +11,8 @@ use piney_data::vu0;
 
 use crate::draw::DrawRec;
 use crate::ee::{self, NEG_HALF_PI, ONE, VF0};
-use crate::effect::{EFFECT_LAYER, EffectCtrl};
+use crate::effect::dust::Puff;
+use crate::effect::{Burst, EFFECT_LAYER, EffectCtrl};
 use crate::{Cx, effect::debris, effect::dust, particle};
 
 const FIVE: u32 = 0x40a0_0000;
@@ -47,7 +48,7 @@ pub fn calls(ctrl: &mut EffectCtrl, cx: &mut Cx, p: &Pic) {
             for z in [FIVE, 0x4000_0000] {
                 particle::cc_particle_explode(cx, pos, [0, 0, z, ONE], FIVE, 1);
             }
-            debris::eff_smoke_rock(ctrl, cx, pos, [down, 0, turn, ONE], 0x4234_0000, 2, -1);
+            debris::eff_smoke_rock(ctrl, cx, Burst { p: pos, r: [down, 0, turn, ONE], v: 0x4234_0000, n: 2 }, -1);
         }
         // The blast at its scale and transparency, unturned.
         Pic::Blast { pos, scale, transparency } => {
@@ -67,12 +68,12 @@ pub fn calls(ctrl: &mut EffectCtrl, cx: &mut Cx, p: &Pic) {
         // 31, 512, 32), effSmokeRock(pos, (-pi/2, 0, 0), rock, 0, 1, -1).
         Pic::Burst { pos, rock, size, kind } => {
             particle::cc_particle_explode(cx, pos, VF0, size, kind);
-            dust::eff_smoke(cx, pos, VF0, size, 30, 31, 512, 32);
-            debris::eff_smoke_rock(ctrl, cx, pos, [down, 0, 0, ONE], rock, 1, -1);
+            dust::eff_smoke(cx, Puff::dust(pos, VF0, size, 30, 31));
+            debris::eff_smoke_rock(ctrl, cx, Burst { p: pos, r: [down, 0, 0, ONE], v: rock, n: 1 }, -1);
         }
         // The back dash: effSmoke(pos, vel, 8, 60, 114, 512, 32).
         Pic::Smoke { pos, vel } => {
-            dust::eff_smoke(cx, pos, vel, 0x4100_0000, 60, 114, 512, 32);
+            dust::eff_smoke(cx, Puff::dust(pos, vel, 0x4100_0000, 60, 114));
         }
     }
 }

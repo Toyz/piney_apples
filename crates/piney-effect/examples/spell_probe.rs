@@ -18,7 +18,7 @@ use piney_data::volume::Volume;
 use piney_effect::draw::{Camera, DrawRec};
 use piney_effect::eff::Eff;
 use piney_effect::effect::thunder::{Effect2, ThunderBolt, ThunderData};
-use piney_effect::effect::{Effect, Obj};
+use piney_effect::effect::{Burst, Effect, Obj};
 use piney_effect::element::ElmPtr;
 use piney_effect::element::drawelm::{AnmObj, DrawElm, DrawKind};
 use piney_effect::element::{Animate, Base, Element};
@@ -1233,7 +1233,7 @@ impl Start {
             Start::BrotherShield { ch, magic } => fx.brother_shield(host, ch, magic),
             Start::IceRock { pos, r, v, s, n } => {
                 let (ctrl, mut cx) = fx.split(host);
-                piney_effect::effect::debris::eff_ice_rock(ctrl, &mut cx, pos.0, r.0, v, s, n)
+                piney_effect::effect::debris::eff_ice_rock(ctrl, &mut cx, Burst { p: pos.0, r: r.0, v, n }, s)
             }
             Start::Spawn(object) => {
                 let (ctrl, cx) = fx.split(host);

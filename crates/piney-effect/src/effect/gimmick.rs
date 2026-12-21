@@ -11,7 +11,7 @@ use piney_data::names;
 use piney_data::vu0;
 
 use crate::ee::{self, F, ONE, V4};
-use crate::effect::{EffectCtrl, KindDef};
+use crate::effect::{Burst, EffectCtrl, KindDef};
 use crate::{CharRef, Cx, Event, IntRef, effect::debris, particle, spell::pfx};
 
 /// The controllers.
@@ -100,16 +100,12 @@ fn tilt(rn: i32) -> vu0::M4 {
 
 /// `effWoodFragment(p, r, v, s, n, x)` and the three like it (main
 /// 0x001cf540-0x001d02f4): the last piece.
-#[allow(clippy::too_many_arguments)]
 pub fn eff_fragment(
     ctrl: &mut EffectCtrl,
     cx: &mut Cx,
     kind: Fragment,
-    p: V4,
-    r: V4,
-    v: F,
+    Burst { p, r, v, n }: Burst,
     s: F,
-    n: i32,
     x: i32,
 ) -> Option<usize> {
     let swap = if x != 0 { wood_clut(cx) } else { None };
@@ -147,10 +143,15 @@ fn wood_clut(cx: &Cx) -> Option<(u32, u32)> {
     Some((ccs.find_object(names::CLT_X036)?, ccs.find_object(names::CLT_X036C1)?))
 }
 
+/// The burst the crushes throw from `pos`.
+fn crushed(pos: V4) -> Burst {
+    Burst { p: pos, r: debris::down(), v: CRUSH_V, n: CRUSH_N }
+}
+
 /// `effCrushBarrel(pos, x)`, `effCrushEgg`, `effCrushPot`,
 /// `effCrushCorpse` (main 0x001d0300-0x001d0770).
 pub fn eff_crush(ctrl: &mut EffectCtrl, cx: &mut Cx, kind: Fragment, pos: V4, x: i32) {
-    eff_fragment(ctrl, cx, kind, pos, debris::down(), CRUSH_V, CRUSH_S, CRUSH_N, x);
+    eff_fragment(ctrl, cx, kind, crushed(pos), CRUSH_S, x);
     pfx::start(cx, CRUSH_ROW, |g| g.pos = pos);
 }
 
@@ -163,7 +164,7 @@ pub fn eff_open_trap_box(ctrl: &mut EffectCtrl, cx: &mut Cx, pos: V4, kind: i32,
     e.pos = pos;
     e.param = i32::from(trap == 0);
     if kind != 0 {
-        eff_fragment(ctrl, cx, Fragment::Wood, pos, debris::down(), CRUSH_V, CRUSH_S, CRUSH_N, kind);
+        eff_fragment(ctrl, cx, Fragment::Wood, crushed(pos), CRUSH_S, kind);
     }
     if let Ok(row) = usize::try_from(CRUSH_ROW as i32 + trap) {
         pfx::start(cx, row, |g| g.pos = pos);

@@ -18,6 +18,7 @@ mod args;
 use args::V3;
 use piney_effect::draw::{Camera, DrawRec};
 use piney_effect::effect::Obj as EObj;
+use piney_effect::effect::dust::{Dust, Puff};
 use piney_effect::particle::{self, ConditionEffect, Generator, Obj, Particle};
 use piney_effect::{CharRef, Effects, Event, Host, IntRef, ONE, V4, VecRef};
 use piney_world::Rand;
@@ -608,7 +609,7 @@ fn main() {
                 }
             }
             Req::Smoke { pos, v, s, life, t, fade_in, fade_out } => {
-                let ok = fx.smoke(&mut host, pos.0, v.0, s, life, t, fade_in, fade_out);
+                let ok = fx.smoke(&mut host, Puff { pos: pos.0, v: v.0, s, life, t, fade: (fade_in, fade_out) });
                 extra = format!("\"ret\": {}, ", u8::from(ok));
             }
             Req::Pawsmoke { feet: [a, b], dirc_z, speed, attr } => {
@@ -616,11 +617,11 @@ fn main() {
                 let ok = fx.paw_smoke(&mut host, [a.0, b.0], dirc_z, speed);
                 extra = format!("\"ret\": {}, ", u8::from(ok));
             }
-            Req::Enemydust { p, n, s, life, t } => fx.enemy_dust(&mut host, p.0, n, s, life, t),
-            Req::Dustring { p, s, r, n, life, t } => fx.dust_ring(&mut host, p.0, s, r, n, life, t),
+            Req::Enemydust { p, n, s, life, t } => fx.enemy_dust(&mut host, p.0, Dust { n, s, life, t }),
+            Req::Dustring { p, s, r, n, life, t } => fx.dust_ring(&mut host, p.0, r, Dust { n, s, life, t }),
             Req::Dustringch { handle, ofs, s, r, n, life, t } => {
                 let (pos, dirc) = host.chars.get(&handle).map_or(([0, 0, 0, ONE], [0; 4]), |c| (c.0, c.1));
-                fx.enemy_dust_ring(&mut host, pos, dirc, ofs.0, s, r, n, life, t);
+                fx.enemy_dust_ring(&mut host, pos, dirc, ofs.0, r, Dust { n, s, life, t });
             }
             Req::Charint { handle, at, v } => {
                 host.ints.insert((handle, at), v);

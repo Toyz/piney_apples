@@ -6,6 +6,7 @@
 //! The rules own every step and `ccRand` (`piney_battle::boss::corbenik`).
 
 use crate::ee::{self, F, NEG_HALF_PI, ONE, V4, pi_limit};
+use crate::effect::dust::Puff;
 use std::collections::HashMap;
 
 use piney_battle::boss::GenOp;
@@ -16,7 +17,7 @@ use piney_data::vu0;
 use crate::boss::{GenSpec, KeptGens, Tables, ff_row, gen_row, va};
 use crate::draw::DrawRec;
 use crate::eff::Eff;
-use crate::effect::{EFFECT_LAYER, EffectCtrl};
+use crate::effect::{Burst, EFFECT_LAYER, EffectCtrl};
 use crate::particle::{GenRef, Generator};
 use crate::{CharRef, Cx, effect::debris, effect::dust, element::drawelm, element::shield};
 
@@ -249,20 +250,20 @@ pub fn calls(
         // `effSmoke(pos, vec * 0.1, 8, 60, 114, 512, 32)`.
         Pic::ElementSmoke { pos, vec } => {
             let v = vec.map(|x| ee::mul(x, TENTH));
-            dust::eff_smoke(cx, pos, v, EIGHT, 60, 114, 512, 32);
+            dust::eff_smoke(cx, Puff::dust(pos, v, EIGHT, 60, 114));
         }
         Pic::Smoke { pos, rot } => {
-            dust::eff_smoke(cx, pos, rot, EIGHT, 60, 114, 512, 32);
+            dust::eff_smoke(cx, Puff::dust(pos, rot, EIGHT, 60, 114));
         }
         // `effRadiateSomething(pos, (0, -pi/2, 0), 45, 4, 4)`.
         Pic::Radiate { pos } => {
             let r = [0, ee::deg2rad(-16384), 0, ONE];
-            debris::eff_radiate_something(ctrl, cx, pos, r, FORTY_FIVE, 4, 4);
+            debris::eff_radiate_something(ctrl, cx, Burst { p: pos, r, v: FORTY_FIVE, n: 4 }, 4);
         }
         // `effRadiateSomething2(pos, (0, -pi/2, turn), 45, 4, 4)`.
         Pic::LaserRadiate { pos, turn } => {
             let r = [0, ee::deg2rad(-16384), turn, ONE];
-            debris::eff_radiate_something2(ctrl, cx, pos, r, FORTY_FIVE, 4, 4);
+            debris::eff_radiate_something2(ctrl, cx, Burst { p: pos, r, v: FORTY_FIVE, n: 4 }, 4);
         }
         Pic::Explode2 { pos } => crate::boss::explode2(cx, t, pos),
         // `ccBossEffThunder3::Draw` (0x00375f10): `CMP_x012` from each

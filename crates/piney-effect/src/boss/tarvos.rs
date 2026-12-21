@@ -13,7 +13,7 @@ use crate::boss::{Tables, ff_row, gen_row, va};
 use crate::draw::DrawRec;
 use crate::ee::{self, F, NEG_HALF_PI, ONE, V4, VF0};
 use crate::eff::Eff;
-use crate::effect::{EFFECT_LAYER, EffectCtrl};
+use crate::effect::{Burst, EFFECT_LAYER, EffectCtrl};
 use crate::particle::GenRef;
 use crate::{CharRef, Cx, VecRef, effect::debris, element::drawelm, element::shield};
 
@@ -92,7 +92,7 @@ pub fn calls(ctrl: &mut EffectCtrl, cx: &mut Cx, t: &Tables, kept: &mut Kept, me
         // `effRadiateSomething2(pos, (0, -pi/2, 0, 1), 45, 4, 16)`.
         &Pic::Radiate { pos } => {
             let r = [0, ee::deg2rad(-16384), 0, ONE];
-            debris::eff_radiate_something2(ctrl, cx, pos, r, 0x4234_0000, 4, 16);
+            debris::eff_radiate_something2(ctrl, cx, Burst { p: pos, r, v: 0x4234_0000, n: 16 }, 4);
         }
         &Pic::Explode { pos } => crate::boss::explode2(cx, t, pos),
         &Pic::TransEffect { pos } => trans_effect(cx, t, pos),

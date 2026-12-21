@@ -10,7 +10,7 @@
 use piney_data::volume::Volume;
 
 use crate::ee::{self, F, ONE, V4};
-use crate::effect::{EffectCtrl, KindDef, Next};
+use crate::effect::{Burst, EffectCtrl, KindDef, Next};
 use crate::spell::{attr, camera_shake, check_camera_shake_range};
 use crate::{Cx, Event, effect::debris};
 
@@ -74,35 +74,36 @@ fn clump_clut(cx: &Cx, new: usize, old: usize) -> Option<(u32, u32)> {
 /// wave.
 pub fn eff_physical_skill_hit_shock_wave(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, atr: i32) -> Option<usize> {
     let down = debris::down();
+    let burst = |n| Burst { p, r: down, v: THIRTY, n };
     let (cluts, radiate) = match atr {
         attr::SOIL => {
-            debris::eff_smoke_rock(ctrl, cx, p, down, THIRTY, 8, -1);
+            debris::eff_smoke_rock(ctrl, cx, burst(8), -1);
             ([167, 219, 212], true)
         }
         attr::WATER => {
-            debris::eff_smoke_ice(ctrl, cx, p, down, THIRTY, HALF, 8);
+            debris::eff_smoke_ice(ctrl, cx, burst(8), HALF);
             ([0, 0, 0], true)
         }
         attr::FIRE => {
-            debris::eff_smoke_sparks(ctrl, cx, p, down, THIRTY, TWO, 8);
+            debris::eff_smoke_sparks(ctrl, cx, burst(8), TWO);
             ([162, 218, 211], true)
         }
         attr::WIND => {
-            debris::eff_smoke_leaf(ctrl, cx, p, down, THIRTY, ONE, 16);
+            debris::eff_smoke_leaf(ctrl, cx, burst(16), ONE);
             ([164, 220, 213], true)
         }
         attr::THUNDER => {
-            debris::eff_smoke_electric(ctrl, cx, p, down, THIRTY, ONE, 16);
+            debris::eff_smoke_electric(ctrl, cx, burst(16), ONE);
             ([163, 219, 212], true)
         }
         attr::DARK => {
-            debris::eff_smoke_smoke(ctrl, cx, p, down, THIRTY, TWO, 8);
+            debris::eff_smoke_smoke(ctrl, cx, burst(8), TWO);
             ([165, 221, 214], true)
         }
         _ => ([166, 222, 215], false),
     };
     if radiate {
-        debris::eff_radiate_something(ctrl, cx, p, down, THIRTY, atr, 8);
+        debris::eff_radiate_something(ctrl, cx, burst(8), atr);
     }
     if check_camera_shake_range(cx, p) {
         camera_shake(cx, 0, 2, 10, 0);

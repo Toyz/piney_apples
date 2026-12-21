@@ -370,6 +370,18 @@ pub struct Entry {
     pub sy: F,
 }
 
+/// A rising number as `ccEntryFlyFontNum` takes it: `num` (-1: "MISS") in
+/// `color` over `pos`, its size and its offset across.
+#[derive(Clone, Copy, Debug)]
+pub struct FlyNum {
+    pub color: i32,
+    pub num: i32,
+    pub pos: V4,
+    pub sx: F,
+    pub sy: F,
+    pub ofs_x: i32,
+}
+
 /// `flyFontCtrl`: the rising numbers.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FlyFonts {
@@ -388,8 +400,8 @@ impl FlyFonts {
     /// `ccEntryFlyFontNum(color, num, pos, sx, sy, ofsX)` (gcmn 0x0051a900):
     /// the first free entry (none: nothing); `num` -1 draws "MISS"
     /// (`ffMissStr`, `num` left as it was).
-    #[allow(clippy::too_many_arguments)]
-    pub fn entry_num(&mut self, s: &Strings, color: i32, num: i32, pos: V4, sx: F, sy: F, ofs_x: i32) -> Option<usize> {
+    pub fn entry_num(&mut self, s: &Strings, fly: FlyNum) -> Option<usize> {
+        let FlyNum { color, num, pos, sx, sy, ofs_x } = fly;
         let (i, e) = self.entries.iter_mut().enumerate().find(|(_, e)| e.timer == 0)?;
         e.timer = LIFE;
         e.color = color;
@@ -525,7 +537,7 @@ mod tests {
         let mut ff = FlyFonts::default();
         let s =
             Strings { miss: b"MISS".to_vec(), ff_miss: vec![], ff_exp: vec![], ff_level_down: vec![], pow10: [0; 9] };
-        ff.entry_num(&s, 2, 57, [0, ONE, 0, ONE], ONE, ONE, 0).unwrap();
+        ff.entry_num(&s, FlyNum { color: 2, num: 57, pos: [0, ONE, 0, ONE], sx: ONE, sy: ONE, ofs_x: 0 }).unwrap();
         let mut font = Font::fly();
         ff.ctrl(false, &mut font, &m, &view);
         let q = font.take();

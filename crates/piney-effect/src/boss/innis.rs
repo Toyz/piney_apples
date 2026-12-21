@@ -13,7 +13,8 @@ use piney_data::vu0;
 use crate::boss::{Tables, WaveShock, ff_row, gen_row, va};
 use crate::draw::DrawRec;
 use crate::ee::{self, F, NEG_HALF_PI, ONE, V4, VF0};
-use crate::effect::{EFFECT_LAYER, EffectCtrl};
+use crate::effect::dust::Dust;
+use crate::effect::{Burst, EFFECT_LAYER, EffectCtrl};
 use crate::element::drawelm::AnmObj;
 use crate::files::ObjRef;
 use crate::particle::GenRef;
@@ -292,12 +293,12 @@ impl Missile {
         match self.element {
             Element::Ice => {
                 let r = [NEG_HALF_PI, 0, 0, ONE];
-                debris::eff_ice_rock(ctrl, cx, pos, r, 0x4248_0000, ONE, 20);
-                debris::eff_ice_rock(ctrl, cx, pos, r, 0x42c8_0000, HALF, 20);
-                dust::enemy_eff_dust(cx, pos, 10, 0x40a0_0000, dust::DUST_LIFE, dust::DUST_TEX);
+                debris::eff_ice_rock(ctrl, cx, Burst { p: pos, r, v: 0x4248_0000, n: 20 }, ONE);
+                debris::eff_ice_rock(ctrl, cx, Burst { p: pos, r, v: 0x42c8_0000, n: 20 }, HALF);
+                dust::enemy_eff_dust(cx, pos, Dust { n: 10, s: 0x40a0_0000, life: dust::DUST_LIFE, t: dust::DUST_TEX });
             }
             Element::Blaze => {
-                dust::enemy_eff_dust(cx, pos, 10, 0x40a0_0000, dust::DUST_LIFE, dust::DUST_TEX);
+                dust::enemy_eff_dust(cx, pos, Dust { n: 10, s: 0x40a0_0000, life: dust::DUST_LIFE, t: dust::DUST_TEX });
                 self.pics = Pics::Blaze { ball: AnmObj::new(cx, "particle", names::ANM_X305) };
             }
             Element::Lightning => {}

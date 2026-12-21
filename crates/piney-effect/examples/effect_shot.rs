@@ -17,6 +17,7 @@ use piney_draw::Frame;
 use piney_effect::draw::Camera;
 use piney_effect::host::{CharState, Simple};
 use piney_effect::portal::{CircleInput, MagicCircle};
+use piney_effect::spell::SkillNow;
 use piney_effect::{CharRef, Effects, Host, ONE, V4, ee, flyfont, particle};
 use piney_input::{Pad, Raw};
 use piney_world::{Rand, Request, SaveState, World};
@@ -288,7 +289,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(count) = spell {
             let (c, t) = (host.char_pos(KITE), host.char_pos(FOE));
             if let Some(s) = fx.spells.get_mut(1) {
-                s.sync(count, s.hold, c, host.char_dirc(KITE), t, 0, Some(KITE), Some(FOE));
+                s.sync(SkillNow {
+                    count,
+                    hold: s.hold,
+                    c_pos: c,
+                    c_dirc: host.char_dirc(KITE),
+                    t_pos: t,
+                    t_type: 0,
+                    creator: Some(KITE),
+                    target: Some(FOE),
+                });
             }
             fx.spell_system(&mut host, 1);
             spell = match fx.spells.get(1) {

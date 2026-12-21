@@ -45,10 +45,11 @@ pub use piney_world::ee::{self, F, ONE, V4};
 use crate::boss::{corbenik, fidchell, innis, kyvia, macha, magus, tarvos};
 use crate::draw::{Camera, DrawRec};
 use crate::effect::EffectCtrl;
-use crate::effect::{ability, arrival, drain, dust, gimmick, heal, hit, levelup, pg, shockwave, skillstart};
+use crate::effect::dust::{self, Dust, Puff};
+use crate::effect::{ability, arrival, drain, gimmick, heal, hit, levelup, pg, shockwave, skillstart};
 use crate::element::shield;
 use crate::files::Assets;
-use crate::flyfont::damupr;
+use crate::flyfont::{FlyNum, damupr};
 use crate::particle::Particles;
 
 /// What `ccLandHitCheck2` answers for no hit: 9900.0.
@@ -577,7 +578,7 @@ impl Effects {
                 magus::Pic::ShockBurst { at, turn } => self.magus_shock_burst(host, at, turn),
                 // A leaf lands: ccEnemyEffDust(pos, 30, 4.0).
                 magus::Pic::Dust { pos } => {
-                    self.enemy_dust(host, pos, 30, 0x4080_0000, dust::DUST_LIFE, dust::DUST_TEX)
+                    self.enemy_dust(host, pos, Dust { n: 30, s: 0x4080_0000, life: dust::DUST_LIFE, t: dust::DUST_TEX })
                 }
             },
             FxCall::Fidchell(p) => self.fidchell_calls(host, p),
@@ -1018,38 +1019,16 @@ impl Effects {
 
     /// `effSmoke(pos, v, s, life, t, in, out)` (main 0x001ce300): one puff
     /// of smoke; whether a particle was free.
-    #[allow(clippy::too_many_arguments)]
-    pub fn smoke(
-        &mut self,
-        host: &mut dyn Host,
-        pos: V4,
-        v: V4,
-        s: F,
-        life: i32,
-        t: i32,
-        fade_in: i16,
-        fade_out: i16,
-    ) -> bool {
+    pub fn smoke(&mut self, host: &mut dyn Host, puff: Puff) -> bool {
         let (_, mut cx) = self.split(host);
-        dust::eff_smoke(&mut cx, pos, v, s, life, t, fade_in, fade_out)
+        dust::eff_smoke(&mut cx, puff)
     }
 
     /// `effSmokeN(pos, v, s, life, t, in, out)` (main 0x001ce490): a puff
     /// not faded by distance; whether a particle was free.
-    #[allow(clippy::too_many_arguments)]
-    pub fn smoke_n(
-        &mut self,
-        host: &mut dyn Host,
-        pos: V4,
-        v: V4,
-        s: F,
-        life: i32,
-        t: i32,
-        fade_in: i16,
-        fade_out: i16,
-    ) -> bool {
+    pub fn smoke_n(&mut self, host: &mut dyn Host, puff: Puff) -> bool {
         let (_, mut cx) = self.split(host);
-        dust::eff_smoke_n(&mut cx, pos, v, s, life, t, fade_in, fade_out)
+        dust::eff_smoke_n(&mut cx, puff)
     }
 
     /// `ccEffPawSmoke(ch, speed)` (main 0x001ce640): a puff at the lower of
@@ -1063,37 +1042,24 @@ impl Effects {
 
     /// `ccEnemyEffDust(p, n, s, life, t)` (gcmn 0x0043a3e0): n puffs of
     /// dust about `p`.
-    pub fn enemy_dust(&mut self, host: &mut dyn Host, p: V4, n: i32, s: F, life: i32, t: i32) {
+    pub fn enemy_dust(&mut self, host: &mut dyn Host, p: V4, dust: Dust) {
         let (_, mut cx) = self.split(host);
-        dust::enemy_eff_dust(&mut cx, p, n, s, life, t);
+        dust::enemy_eff_dust(&mut cx, p, dust);
     }
 
     /// `ccEnemyEffDustRing(p, s, r, n, life, t)` (gcmn 0x0043a590): a ring
     /// of n puffs about `p` (under 4, `ccEnemyEffDust`).
-    #[allow(clippy::too_many_arguments)]
-    pub fn dust_ring(&mut self, host: &mut dyn Host, p: V4, s: F, r: F, n: i32, life: i32, t: i32) {
+    pub fn dust_ring(&mut self, host: &mut dyn Host, p: V4, r: F, dust: Dust) {
         let (_, mut cx) = self.split(host);
-        dust::enemy_eff_dust_ring(&mut cx, p, s, r, n, life, t);
+        dust::enemy_eff_dust_ring(&mut cx, p, r, dust);
     }
 
     /// `ccEnemyEffDustRing(ch, ofs, s, r, n, life, t)` (gcmn 0x0043a7a0)
     /// for a character at `pos` facing `dirc`: a ring of dust `ofs` from
     /// it (an enemy's feet, an idol opening).
-    #[allow(clippy::too_many_arguments)]
-    pub fn enemy_dust_ring(
-        &mut self,
-        host: &mut dyn Host,
-        pos: V4,
-        dirc: V4,
-        ofs: V4,
-        s: F,
-        r: F,
-        n: i32,
-        life: i32,
-        t: i32,
-    ) {
+    pub fn enemy_dust_ring(&mut self, host: &mut dyn Host, pos: V4, dirc: V4, ofs: V4, r: F, dust: Dust) {
         let (_, mut cx) = self.split(host);
-        dust::enemy_eff_dust_ring_at(&mut cx, pos, dirc, ofs, s, r, n, life, t);
+        dust::enemy_eff_dust_ring_at(&mut cx, pos, dirc, ofs, r, dust);
     }
 
     /// `effVirusCrystal(pos)` (main 0x001cf420): a virus core's crystal
@@ -1252,9 +1218,8 @@ impl Effects {
 
     /// `ccEntryFlyFontNum(color, num, pos, sx, sy, ofsX)` (gcmn 0x0051a900):
     /// a rising number (the bosses' own).
-    #[allow(clippy::too_many_arguments)]
-    pub fn fly_font_num(&mut self, color: i32, num: i32, pos: V4, sx: F, sy: F, ofs_x: i32) -> Option<usize> {
-        self.fly.entry_num(&self.strings, color, num, pos, sx, sy, ofs_x)
+    pub fn fly_font_num(&mut self, fly: FlyNum) -> Option<usize> {
+        self.fly.entry_num(&self.strings, fly)
     }
 
     /// `ccMenuCtrl::Disp`'s numbers (gcmn 0x0052170c-0x00521754):

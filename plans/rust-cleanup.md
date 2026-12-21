@@ -723,7 +723,10 @@ Where the code does by hand, per kind, what a system should do once:
       `BossArena`, `cc::FadeBox`, `world::SceneTarget`; to 82. Worklog
       696: piney-world's second half, `NpcCast`, `Pen`, `EventEntries`,
       `TownParts`, one `Systems::run`; piney-world has none left; to 65,
-      29 of them piney-effect's.)
+      29 of them piney-effect's. Worklog 697: those 29, `Burst`,
+      `Puff`, `Dust`, `RingDef`, `FlyNum`, `SkillNow`, `ForceGen`; to 36,
+      25 in gs, fieldui, desktop, stream, audio, game, event and mpeg, 11
+      in the battle probes.)
 
 ## 4. Errors and panics
 

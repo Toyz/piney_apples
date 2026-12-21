@@ -8,6 +8,7 @@
 //! or in the manager's own run of the rules for the probe ([`Spell::run`]).
 
 use crate::ee::{self, F, HALF_PI, NEG_HALF_PI, ONE, V4, pi_limit};
+use crate::effect::dust::Puff;
 use piney_battle::boss::Out;
 use piney_battle::boss::fidchell::Pic;
 use piney_battle::boss::fidchell::eff::{self as rules, Fx};
@@ -19,7 +20,7 @@ use piney_data::vu0;
 use crate::boss::{Make, Tables};
 use crate::draw::DrawRec;
 use crate::eff::Eff;
-use crate::effect::{EFFECT_LAYER, EffectCtrl};
+use crate::effect::{Burst, EFFECT_LAYER, EffectCtrl};
 use crate::element::drawelm::AnmObj;
 use crate::files::ObjRef;
 use crate::{Cx, Event, effect::debris, effect::dust, particle, space, spell::fall};
@@ -277,19 +278,19 @@ pub fn calls(ctrl: &mut EffectCtrl, cx: &mut Cx, p: &Pic) {
     match *p {
         // effSmoke(pos, vel, size, 60, 114, 512, 32).
         Pic::Smoke { pos, vel, size } => {
-            dust::eff_smoke(cx, pos, vel, size, 60, 114, 512, 32);
+            dust::eff_smoke(cx, Puff::dust(pos, vel, size, 60, 114));
         }
         // Meteo2::Move: effSmokeRock(pos, (-pi/2, 0, 0), 45, 2, 1, -1),
         // ccParticleExplode(pos, (0, 0, 10), 1, 5.0) and again at 15 up.
         Pic::MeteorLand { pos } => {
-            debris::eff_smoke_rock(ctrl, cx, pos, [down, 0, 0, ONE], FORTY_FIVE, 1, -1);
+            debris::eff_smoke_rock(ctrl, cx, Burst { p: pos, r: [down, 0, 0, ONE], v: FORTY_FIVE, n: 1 }, -1);
             for z in [0x4120_0000, 0x4170_0000] {
                 particle::cc_particle_explode(cx, pos, [0, 0, z, ONE], FIVE, 1);
             }
         }
         // effRadiateSomething2(pos, rot, 45, 4, 4).
         Pic::Radiate { pos, rot } => {
-            debris::eff_radiate_something2(ctrl, cx, pos, rot, FORTY_FIVE, 4, 4);
+            debris::eff_radiate_something2(ctrl, cx, Burst { p: pos, r: rot, v: FORTY_FIVE, n: 4 }, 4);
         }
         // Thunder2::Shock: effFlareRing(pos, 2), four
         // effRadiateSomething2(pos, (-pi/2, 0, turn), 45, 4, 4), five
@@ -297,7 +298,12 @@ pub fn calls(ctrl: &mut EffectCtrl, cx: &mut Cx, p: &Pic) {
         Pic::Shock { pos, turn, vels } => {
             fall::eff_flare_ring(ctrl, cx, pos, 2);
             for _ in 0..4 {
-                debris::eff_radiate_something2(ctrl, cx, pos, [down, 0, turn, ONE], FORTY_FIVE, 4, 4);
+                debris::eff_radiate_something2(
+                    ctrl,
+                    cx,
+                    Burst { p: pos, r: [down, 0, turn, ONE], v: FORTY_FIVE, n: 4 },
+                    4,
+                );
             }
             for v in vels {
                 particle::cc_particle_explode(cx, pos, v, FIVE, 1);

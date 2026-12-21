@@ -113,6 +113,20 @@ pub struct Spell {
     pub elm: Option<usize>,
 }
 
+/// The running skill's state a [`Spell`] takes each frame ([`Spell::sync`]):
+/// the caster is `c_*` and `creator`, the target `t_*` and `target`.
+#[derive(Clone, Copy, Debug)]
+pub struct SkillNow {
+    pub count: i16,
+    pub hold: bool,
+    pub c_pos: V4,
+    pub c_dirc: V4,
+    pub t_pos: V4,
+    pub t_type: i32,
+    pub creator: Option<CharRef>,
+    pub target: Option<CharRef>,
+}
+
 impl Spell {
     /// `new ccSkill(sid)` (gcmn 0x00572f80): everything clear, `cHeight`
     /// 200, `cPos` and `tPos` (0, 0, 0, 1).
@@ -150,18 +164,8 @@ impl Spell {
     /// increment, the caster's position, heading and height, the target's
     /// position and type, both characters (None once dropped), and
     /// `holdFlag`, which `_ccSkillRequest` set and `Main`'s own ends clear.
-    #[allow(clippy::too_many_arguments)]
-    pub fn sync(
-        &mut self,
-        count: i16,
-        hold: bool,
-        c_pos: V4,
-        c_dirc: V4,
-        t_pos: V4,
-        t_type: i32,
-        creator: Option<CharRef>,
-        target: Option<CharRef>,
-    ) {
+    pub fn sync(&mut self, now: SkillNow) {
+        let SkillNow { count, hold, c_pos, c_dirc, t_pos, t_type, creator, target } = now;
         self.count = count;
         self.hold = hold;
         self.c_pos = c_pos;

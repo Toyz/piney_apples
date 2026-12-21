@@ -235,16 +235,8 @@ impl Particles {
         // A generator without a row (the static stand-ins) is never run.
         let param = g.param.unwrap_or_default();
         let tex = if g.p_tex_mod == -1 { i32::from(param.p_tex) } else { i32::from(g.p_tex_mod) };
-        one::setup(
-            &mut self.slots[s],
-            Some(g),
-            tex,
-            i32::from(param.p_pat_rnd),
-            g.dist_sw,
-            host,
-            step.assets,
-            &mut self.particle_serial,
-        );
+        let sprite = one::Sprite { tex, pat_num: i32::from(param.p_pat_rnd), dist_check: g.dist_sw };
+        one::setup(&mut self.slots[s], Some(g), sprite, host, step.assets, &mut self.particle_serial);
         self.count_up();
         self.p2_num = self.p2_num.wrapping_add(1);
         let g = &mut self.gens[i];

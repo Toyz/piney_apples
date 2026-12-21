@@ -12,7 +12,7 @@ use std::io::BufRead;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
-use piney_effect::boss::{BossEff, Make};
+use piney_effect::boss::{BossEff, ForceGen, Make};
 use piney_effect::draw::{Camera, DrawRec};
 use piney_effect::particle::Generator;
 use piney_effect::{CharRef, Effects, Event, Host, ONE, V4, VecRef, ee};
@@ -419,7 +419,7 @@ impl Req {
             Req::Wave { pos, dirc, scale } => Make::WaveShock { pos, dirc, scale },
             Req::Square { pos, n } => Make::MagicSquare { pos, n },
             Req::Force { p, rot, speed, r0, r1, num, life, clt } => {
-                Make::ForceGenerator { p, rot, speed, r0, r1, num, life, clt }
+                Make::ForceGenerator(ForceGen { p, rot, speed, r0, r1, num, life, clt })
             }
             Req::Ring { pos, rot, param, n } => Make::AutoSamonRing { pos, rot, param, n },
             Req::Ice { pos, scale } => Make::IceBreak { pos, scale },

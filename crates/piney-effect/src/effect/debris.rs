@@ -10,7 +10,7 @@
 use piney_data::vu0;
 
 use crate::ee::{self, F, ONE, V4, VF0};
-use crate::effect::{EffectCtrl, KindDef, Next, ONE_VECTOR, Obj};
+use crate::effect::{Burst, EffectCtrl, KindDef, Next, ONE_VECTOR, Obj};
 use crate::{Cx, NO_HIT, VecRef, spell::pfx};
 
 /// The dark smoke's controller (no object).
@@ -145,7 +145,7 @@ pub(crate) fn speed_of(v: F, rn: i32) -> F {
 }
 
 /// `effSmokeRock(p, r, v, _, n, x)` (main 0x001cda30): the last rock.
-pub fn eff_smoke_rock(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, r: V4, v: F, n: i32, x: i32) -> Option<usize> {
+pub fn eff_smoke_rock(ctrl: &mut EffectCtrl, cx: &mut Cx, Burst { p, r, v, n }: Burst, x: i32) -> Option<usize> {
     let mut last = None;
     for _ in 0..n {
         let (rn, a) = direction(cx, r);
@@ -179,7 +179,7 @@ pub fn eff_smoke_rock(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, r: V4, v: F, n:
 /// 90, scale `s`, the rise of their speed cut to 0.6, spinning by `rn`'s
 /// bits 8-11 and 12-15 (x and z); the last one. The bosses' ice throws
 /// them: `ccBossEffIceBreak::Draw` (gcmn 0x0046cc10) and Innis's missile.
-pub fn eff_ice_rock(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, r: V4, v: F, s: F, n: i32) -> Option<usize> {
+pub fn eff_ice_rock(ctrl: &mut EffectCtrl, cx: &mut Cx, Burst { p, r, v, n }: Burst, s: F) -> Option<usize> {
     let mut last = None;
     for _ in 0..n {
         let (rn, a) = direction(cx, r);
@@ -201,7 +201,7 @@ pub fn eff_ice_rock(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, r: V4, v: F, s: F
 }
 
 /// `effDarkSmoke(p, r, v, n)` (main 0x001d4a20): the last controller.
-pub fn eff_dark_smoke(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, r: V4, v: F, n: i32) -> Option<usize> {
+pub fn eff_dark_smoke(ctrl: &mut EffectCtrl, cx: &mut Cx, Burst { p, r, v, n }: Burst) -> Option<usize> {
     let mut last = None;
     for _ in 0..n {
         let (rn, a) = direction(cx, r);
@@ -243,37 +243,18 @@ fn share(rn: i32) -> F {
 /// size), fire 118, wind 119, thunder 120, dark 121 (full size, one random
 /// pattern for all, fire, wind and thunder re-coloured with CLUT 151, 153,
 /// 145 of `particleCcsAdrs`); the last piece.
-#[allow(clippy::too_many_arguments)]
-pub fn eff_radiate_something(
-    ctrl: &mut EffectCtrl,
-    cx: &mut Cx,
-    p: V4,
-    r: V4,
-    v: F,
-    atr: i32,
-    n: i32,
-) -> Option<usize> {
-    radiate(ctrl, cx, p, r, v, atr, n, false)
+pub fn eff_radiate_something(ctrl: &mut EffectCtrl, cx: &mut Cx, burst: Burst, atr: i32) -> Option<usize> {
+    radiate(ctrl, cx, burst, atr, false)
 }
 
 /// `effRadiateSomething2(p, r, v, atr, n)` (main 0x001d5110): the same
 /// with water 155-158, fire 159, wind 160, thunder 161, dark 162 and, for
 /// no element, 163.
-#[allow(clippy::too_many_arguments)]
-pub fn eff_radiate_something2(
-    ctrl: &mut EffectCtrl,
-    cx: &mut Cx,
-    p: V4,
-    r: V4,
-    v: F,
-    atr: i32,
-    n: i32,
-) -> Option<usize> {
-    radiate(ctrl, cx, p, r, v, atr, n, true)
+pub fn eff_radiate_something2(ctrl: &mut EffectCtrl, cx: &mut Cx, burst: Burst, atr: i32) -> Option<usize> {
+    radiate(ctrl, cx, burst, atr, true)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn radiate(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, r: V4, v: F, atr: i32, n: i32, second: bool) -> Option<usize> {
+fn radiate(ctrl: &mut EffectCtrl, cx: &mut Cx, Burst { p, r, v, n }: Burst, atr: i32, second: bool) -> Option<usize> {
     const HALF: F = 0x3f00_0000;
     let mut pat = 0;
     let mut clut = 0;
@@ -349,8 +330,7 @@ struct Smoke {
 /// The `effSmoke*` family: n pieces thrown out from `p` (as
 /// `effSmokeRock`), life 60, speed and size shares of `v` and `s`, each
 /// with generator 85 following it.
-#[allow(clippy::too_many_arguments)]
-fn smoke(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, r: V4, v: F, s: F, n: i32, kind: Smoke) -> Option<usize> {
+fn smoke(ctrl: &mut EffectCtrl, cx: &mut Cx, Burst { p, r, v, n }: Burst, s: F, kind: Smoke) -> Option<usize> {
     const SMOKE_ROW: usize = 85;
     let mut last = None;
     for _ in 0..n {
@@ -389,41 +369,32 @@ fn smoke(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, r: V4, v: F, s: F, n: i32, k
 
 /// `effSmokeIce(p, r, v, s, n)` (main 0x001d6410): ice 122-124 (one of
 /// three at random), smoke `pTexMod` 110.
-pub fn eff_smoke_ice(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, r: V4, v: F, s: F, n: i32) -> Option<usize> {
-    smoke(
-        ctrl,
-        cx,
-        p,
-        r,
-        v,
-        s,
-        n,
-        Smoke { id: |rn| 122 + ((rn & 0xf) % 3) as i16, tex: Some(110), leaf: false, fog: true },
-    )
+pub fn eff_smoke_ice(ctrl: &mut EffectCtrl, cx: &mut Cx, burst: Burst, s: F) -> Option<usize> {
+    smoke(ctrl, cx, burst, s, Smoke { id: |rn| 122 + ((rn & 0xf) % 3) as i16, tex: Some(110), leaf: false, fog: true })
 }
 
 /// `effSmokeSparks(p, r, v, s, n)` (main 0x001d6750): sparks 126, smoke
 /// `pTexMod` 151.
-pub fn eff_smoke_sparks(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, r: V4, v: F, s: F, n: i32) -> Option<usize> {
-    smoke(ctrl, cx, p, r, v, s, n, Smoke { id: |_| 126, tex: Some(151), leaf: false, fog: false })
+pub fn eff_smoke_sparks(ctrl: &mut EffectCtrl, cx: &mut Cx, burst: Burst, s: F) -> Option<usize> {
+    smoke(ctrl, cx, burst, s, Smoke { id: |_| 126, tex: Some(151), leaf: false, fog: false })
 }
 
 /// `effSmokeLeaf(p, r, v, s, n)` (main 0x001d6a70): leaves 127, each
 /// sprite turned at random and fogged, smoke `pTexMod` 1.
-pub fn eff_smoke_leaf(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, r: V4, v: F, s: F, n: i32) -> Option<usize> {
-    smoke(ctrl, cx, p, r, v, s, n, Smoke { id: |_| 127, tex: Some(1), leaf: true, fog: false })
+pub fn eff_smoke_leaf(ctrl: &mut EffectCtrl, cx: &mut Cx, burst: Burst, s: F) -> Option<usize> {
+    smoke(ctrl, cx, burst, s, Smoke { id: |_| 127, tex: Some(1), leaf: true, fog: false })
 }
 
 /// `effSmokeElectric(p, r, v, s, n)` (main 0x001d6db0): sparks 128, no
 /// smoke.
-pub fn eff_smoke_electric(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, r: V4, v: F, s: F, n: i32) -> Option<usize> {
-    smoke(ctrl, cx, p, r, v, s, n, Smoke { id: |_| 128, tex: None, leaf: false, fog: false })
+pub fn eff_smoke_electric(ctrl: &mut EffectCtrl, cx: &mut Cx, burst: Burst, s: F) -> Option<usize> {
+    smoke(ctrl, cx, burst, s, Smoke { id: |_| 128, tex: None, leaf: false, fog: false })
 }
 
 /// `effSmokeSmoke(p, r, v, s, n)` (main 0x001d7060): smoke 129, smoke
 /// `pTexMod` 31.
-pub fn eff_smoke_smoke(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, r: V4, v: F, s: F, n: i32) -> Option<usize> {
-    smoke(ctrl, cx, p, r, v, s, n, Smoke { id: |_| 129, tex: Some(31), leaf: false, fog: false })
+pub fn eff_smoke_smoke(ctrl: &mut EffectCtrl, cx: &mut Cx, burst: Burst, s: F) -> Option<usize> {
+    smoke(ctrl, cx, burst, s, Smoke { id: |_| 129, tex: Some(31), leaf: false, fog: false })
 }
 
 /// The ids `ccEffect::Main` sends here and what it runs for them
@@ -485,7 +456,10 @@ mod tests {
         let mut host = Land(7);
         {
             let (ctrl, mut cx) = fx.split(&mut host);
-            assert!(eff_ice_rock(ctrl, &mut cx, [0, 0, k(100.0), ONE], [0; 4], k(25.0), ONE, 5).is_some());
+            assert!(
+                eff_ice_rock(ctrl, &mut cx, Burst { p: [0, 0, k(100.0), ONE], r: [0; 4], v: k(25.0), n: 5 }, ONE)
+                    .is_some()
+            );
         }
         let rocks: Vec<usize> = (0..fx.ctrl.effects.len()).filter(|&i| fx.ctrl.effects[i].status != 0).collect();
         assert_eq!(rocks.len(), 5);

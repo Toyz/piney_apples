@@ -11,7 +11,7 @@ use piney_data::names;
 use piney_data::volume::Volume;
 use piney_data::vu0;
 
-use crate::effect::{Effect, EffectCtrl, KindDef, Next, ONE_VECTOR, Obj};
+use crate::effect::{Burst, Effect, EffectCtrl, KindDef, Next, ONE_VECTOR, Obj};
 use crate::element::drawelm::{self, AnmObj, DrawElm};
 use crate::element::{Animate, Base, Element};
 use crate::files::ObjRef;
@@ -241,8 +241,9 @@ pub fn pillar_pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
         let pos = e.pos;
         let mut r = VF0;
         r[0] = ee::deg2rad(-16384);
-        eff_upheaval_fragment(ctrl, cx, pos, r, 0x4220_0000, 6, kind);
-        eff_upheaval_flash(ctrl, cx, pos, r, 0x4220_0000, 6, kind);
+        let burst = Burst { p: pos, r, v: 0x4220_0000, n: 6 };
+        eff_upheaval_fragment(ctrl, cx, burst, kind);
+        eff_upheaval_flash(ctrl, cx, burst, kind);
     }
     Next::Draw
 }
@@ -290,14 +291,10 @@ pub fn eff_change_clut(cx: &Cx, e: &mut Effect, new: usize, old: usize) {
 /// three tenths the size; a leaf 50 (wind, life 25, its sprite's pattern
 /// count cut to 0-3, turned at random and fogged); dark 51 (life 25,
 /// CLUT 150 made 151). The last piece.
-#[allow(clippy::too_many_arguments)]
 pub fn eff_upheaval_fragment(
     ctrl: &mut EffectCtrl,
     cx: &mut Cx,
-    p: V4,
-    r: V4,
-    v: F,
-    n: i32,
+    Burst { p, r, v, n }: Burst,
     kind: i32,
 ) -> Option<usize> {
     let mut last = None;
@@ -349,8 +346,7 @@ pub fn eff_upheaval_fragment(
 /// thrown up from `p`, life 25, each sprite's pattern count cut to 0-3:
 /// 52 (soil, CLUT 118 made 121), 53 (water), 54 (wind, 118 made 119), 55
 /// (dark, 118 made 120). The last.
-#[allow(clippy::too_many_arguments)]
-pub fn eff_upheaval_flash(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, r: V4, v: F, n: i32, kind: i32) -> Option<usize> {
+pub fn eff_upheaval_flash(ctrl: &mut EffectCtrl, cx: &mut Cx, Burst { p, r, v, n }: Burst, kind: i32) -> Option<usize> {
     let (id, clut) = match kind {
         0 => (52, Some(121)),
         1 => (53, None),
@@ -959,9 +955,9 @@ impl UpheavalMngr {
                 r[2] = cx.rand_f(PI);
                 let s = thunder::add_abs(1.0, cx.rand_f(0x4000_0000));
                 let e = if second {
-                    debris::eff_radiate_something2(ctrl, cx, pos, r, v, attr::WATER, 4)
+                    debris::eff_radiate_something2(ctrl, cx, Burst { p: pos, r, v, n: 4 }, attr::WATER)
                 } else {
-                    debris::eff_radiate_something(ctrl, cx, pos, r, v, attr::WATER, 4)
+                    debris::eff_radiate_something(ctrl, cx, Burst { p: pos, r, v, n: 4 }, attr::WATER)
                 };
                 if let Some(k) = e {
                     ctrl.effects[k].scale = [s, s, s, ONE];
@@ -1266,11 +1262,11 @@ impl UpheavalPart {
                     r[0] = ee::deg2rad(-16384);
                     r[2] = cx.rand_f(PI);
                 }
-                eff_upheaval_fragment(ctrl, cx, pos, r, 0x4220_0000, 2, kind);
-                debris::eff_radiate_something2(ctrl, cx, pos, r, 0x4234_0000, self.base.attr, 4);
+                eff_upheaval_fragment(ctrl, cx, Burst { p: pos, r, v: 0x4220_0000, n: 2 }, kind);
+                debris::eff_radiate_something2(ctrl, cx, Burst { p: pos, r, v: 0x4234_0000, n: 4 }, self.base.attr);
                 let mut r = VF0;
                 r[0] = ee::deg2rad(-16384);
-                eff_upheaval_flash(ctrl, cx, pos, r, 0x4220_0000, 6, kind);
+                eff_upheaval_flash(ctrl, cx, Burst { p: pos, r, v: 0x4220_0000, n: 6 }, kind);
                 if !tree {
                     ring::eff_summon_ring_element(cx, self.base.anim.sp, self.base.anim.dirc, 202);
                 }

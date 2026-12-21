@@ -142,14 +142,20 @@ const FADE_LEN: F = 0x44fa_0000;
 /// `ccCheckCameraDeg`'s cone.
 const VIEW_CONE: i16 = 12288;
 
+/// What a particle shows: its texture, how many follow it to pick from (0:
+/// none), and whether distance fades it.
+#[derive(Clone, Copy, Debug)]
+pub struct Sprite {
+    pub tex: i32,
+    pub pat_num: i32,
+    pub dist_check: bool,
+}
+
 /// `ccParticle::Setup(gene, pTex, patNum, distCheck)` (main 0x001bf0f0).
-#[allow(clippy::too_many_arguments)]
 pub fn setup(
     p: &mut Particle,
     gene: Option<&Generator>,
-    mut tex: i32,
-    pat_num: i32,
-    dist_check: bool,
+    Sprite { mut tex, pat_num, dist_check }: Sprite,
     host: &mut dyn Host,
     assets: &Assets,
     serial: &mut u32,

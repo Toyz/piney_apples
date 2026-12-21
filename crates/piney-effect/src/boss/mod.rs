@@ -18,6 +18,7 @@ pub mod magus;
 pub mod tarvos;
 
 use crate::ee::{self, F, NEG_HALF_PI, NEG_PI, ONE, PI, V4, VF0, pi_limit};
+use crate::effect::dust::Dust;
 use std::collections::HashMap;
 
 use piney_data::light::set_color;
@@ -27,7 +28,7 @@ use piney_data::vu0;
 
 use crate::draw::DrawRec;
 use crate::eff::Eff;
-use crate::effect::{EFFECT_LAYER, EffectCtrl};
+use crate::effect::{Burst, EFFECT_LAYER, EffectCtrl};
 use crate::files::ObjRef;
 use crate::particle::{FfParam, GenParam, GenRef, Generator};
 use crate::{Cx, Event, VecRef, effect::debris, element::drawelm};
@@ -573,6 +574,21 @@ fn ring_objects(cx: &Cx, n: i32) -> (Option<ObjRef>, Option<(u32, u32)>) {
     (find(&m.clump), clut)
 }
 
+/// `ccBossEffForceGeneratorCreate`'s arguments: `num` photons about `p`,
+/// their radius from `r0` to `r1` at `speed`, for `life` frames; `rot.w`
+/// picks the generator, `clt` the colour.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ForceGen {
+    pub p: V4,
+    pub rot: V4,
+    pub speed: F,
+    pub r0: F,
+    pub r1: F,
+    pub num: i32,
+    pub life: i32,
+    pub clt: i32,
+}
+
 /// A `ccBossEff*Create` call, with its arguments.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Make {
@@ -585,16 +601,7 @@ pub enum Make {
         pos: V4,
         n: i32,
     },
-    ForceGenerator {
-        p: V4,
-        rot: V4,
-        speed: F,
-        r0: F,
-        r1: F,
-        num: i32,
-        life: i32,
-        clt: i32,
-    },
+    ForceGenerator(ForceGen),
     AutoSamonRing {
         pos: V4,
         rot: V4,
@@ -729,9 +736,7 @@ impl BossEffects {
         match make {
             Make::WaveShock { pos, dirc, scale } => self.wave_shock(cx, t, pos, dirc, scale),
             Make::MagicSquare { pos, n } => self.magic_square(cx, t, pos, n),
-            Make::ForceGenerator { p, rot, speed, r0, r1, num, life, clt } => {
-                self.force_generator(cx, t, p, rot, speed, r0, r1, num, life, clt)
-            }
+            Make::ForceGenerator(g) => self.force_generator(cx, t, g),
             Make::AutoSamonRing { pos, rot, param, n } => self.auto_samon_ring(cx, pos, rot, param, n),
             Make::IceBreak { pos, scale } => self.ice_break(cx, t, pos, scale),
             Make::SamonRing { pos, rot, scale, model, spoint, tpoint } => {
@@ -1080,20 +1085,8 @@ impl BossEffects {
 
     /// `ccBossEffForceGeneratorCreate(p, rot, speed, r0, r1, num, life,
     /// clt)` (0x004797e0): a `ccBossEffBrightMagicSquare` (0x0046dd90).
-    #[allow(clippy::too_many_arguments)]
-    pub fn force_generator(
-        &mut self,
-        cx: &mut Cx,
-        t: &Tables,
-        p: V4,
-        rot: V4,
-        speed: F,
-        r0: F,
-        r1: F,
-        num: i32,
-        life: i32,
-        clt: i32,
-    ) -> i32 {
+    pub fn force_generator(&mut self, cx: &mut Cx, t: &Tables, g: ForceGen) -> i32 {
+        let ForceGen { p, rot, speed, r0, r1, num, life, clt } = g;
         let clt_name = if clt == 3 { names::CLT_X000.to_string() } else { format!("CLT_x000c{}", clt - 3) };
         let clut = cx.assets.find("particle", &clt_name);
         let key = self.free().unwrap_or(SLOTS) as u32;
@@ -1299,7 +1292,7 @@ pub(crate) fn explode2(cx: &mut Cx, t: &Tables, pos: V4) {
         }
     }
     let (life, tex) = (crate::effect::dust::DUST_LIFE, crate::effect::dust::DUST_TEX);
-    crate::effect::dust::enemy_eff_dust(cx, pos, 10, 0x40a0_0000, life, tex);
+    crate::effect::dust::enemy_eff_dust(cx, pos, Dust { n: 10, s: 0x40a0_0000, life, t: tex });
 }
 
 /// A float to the unsigned colour `ccBossEffLight::Draw` hands on:
@@ -1563,9 +1556,9 @@ impl IceBreak {
                     p[2] = ee::add(p[2], 0x42c8_0000);
                     for dir in [0, ee::HALF_PI, NEG_PI, NEG_HALF_PI] {
                         let r = [0, 0, dir, 0];
-                        debris::eff_ice_rock(ctrl, cx, p, r, 0x4248_0000, 0x3e4c_cccd, 10);
-                        debris::eff_ice_rock(ctrl, cx, p, r, 0x41c8_0000, ONE, 5);
-                        debris::eff_ice_rock(ctrl, cx, p, r, 0x4120_0000, 0x40a0_0000, 1);
+                        debris::eff_ice_rock(ctrl, cx, Burst { p, r, v: 0x4248_0000, n: 10 }, 0x3e4c_cccd);
+                        debris::eff_ice_rock(ctrl, cx, Burst { p, r, v: 0x41c8_0000, n: 5 }, ONE);
+                        debris::eff_ice_rock(ctrl, cx, Burst { p, r, v: 0x4120_0000, n: 1 }, 0x40a0_0000);
                     }
                     on = false;
                 }

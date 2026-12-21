@@ -1061,3 +1061,15 @@ fn a_state_holds_no_disc_bytes() {
         assert!(hits.is_empty(), "{name}: {} windows of disc bytes in the state", hits.len());
     }
 }
+
+/// A boss effect's `ForceGenerator` held its eight fields itself before
+/// worklog 697 put them in a struct; the states saved then must still read.
+#[test]
+fn a_force_generator_reads_from_an_older_state() {
+    use piney_effect::boss::{ForceGen, Make};
+    let g = ForceGen { p: [1, 2, 3, 4], rot: [5, 6, 7, 8], speed: 9, r0: 10, r1: 11, num: -12, life: 300, clt: 13 };
+    let fields = (g.p, g.rot, g.speed, g.r0, g.r1, g.num, g.life, g.clt);
+    let old = postcard::to_allocvec(&(2u32, fields)).unwrap();
+    assert_eq!(postcard::to_allocvec(&Make::ForceGenerator(g)).unwrap(), old);
+    assert_eq!(postcard::from_bytes::<Make>(&old).unwrap(), Make::ForceGenerator(g));
+}

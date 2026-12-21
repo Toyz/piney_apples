@@ -11,7 +11,7 @@ use piney_data::vu0;
 use crate::ee::{self, F, ONE, PI, V4, VF0};
 use crate::effect::debris;
 use crate::effect::thunder::{self, ThunderBolt, ThunderData};
-use crate::effect::{EffectCtrl, KindDef, Next, ONE_VECTOR};
+use crate::effect::{Burst, EffectCtrl, KindDef, Next, ONE_VECTOR};
 use crate::element::drawelm::{self, DrawElm};
 use crate::element::{Base, Element};
 use crate::particle::{FfParam, GenParam};
@@ -387,9 +387,9 @@ pub fn meteor_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
         camera_shake(cx, 0, 1, 10, 0);
     }
     if param & 0x14 != 0 {
-        debris::eff_smoke_rock(ctrl, cx, p, debris::down(), 0x4234_0000, 9, -1);
+        debris::eff_smoke_rock(ctrl, cx, Burst { p, r: debris::down(), v: 0x4234_0000, n: 9 }, -1);
     } else if param & 0x80 != 0 {
-        debris::eff_dark_smoke(ctrl, cx, p, debris::down(), 0x4234_0000, 9);
+        debris::eff_dark_smoke(ctrl, cx, Burst { p, r: debris::down(), v: 0x4234_0000, n: 9 });
     }
     let n = match param {
         attr::SOIL => 6,
@@ -696,7 +696,7 @@ impl FallElement {
             _ => 0,
         };
         drawelm::eff_explode3(cx, pos, VF0, 0x4000_0000, kind);
-        debris::eff_radiate_something2(ctrl, cx, pos, r, 0x41a0_0000, self.base.attr & 0xfc, 4);
+        debris::eff_radiate_something2(ctrl, cx, Burst { p: pos, r, v: 0x41a0_0000, n: 4 }, self.base.attr & 0xfc);
         if check_camera_shake_range(cx, pos) {
             camera_shake(cx, 2, 2, 3, 2);
         }

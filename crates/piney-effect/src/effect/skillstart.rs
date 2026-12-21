@@ -33,15 +33,29 @@ pub const SE_START_ENEMY: i32 = 159;
 const ROW_SPELL: [usize; 2] = [164, 178];
 const ROW_PHYSICAL: [usize; 2] = [157, 171];
 
-/// The rings' CLUTs by the element's place (0 soil ... 5 dark, 6 none):
-/// the `particleCcsAdrs` row each is re-coloured with (0: none), and the
-/// one it replaces.
-const EXEC_RING_CLUT: ([usize; 7], usize) = ([200, 198, 199, 0, 200, 201, 203], 197);
-const FORCE_RING_CLUT: ([usize; 7], usize) = ([181, 0, 176, 178, 177, 179, 180], 175);
-const FORCE_RING2_CLUT: ([usize; 7], usize) = ([167, 0, 162, 164, 163, 165, 166], 161);
-/// The circles' sprites' CLUT (into their `ccTex` +0x3c).
-const SUMMONS_CIRCLE_CLUT: [usize; 7] = [230, 0, 225, 227, 226, 228, 229];
-const CIRCLE_CLUT: [usize; 7] = [130, 126, 127, 0, 128, 129, 131];
+/// A ring's effect: its id, life, the `particleCcsAdrs` row it is
+/// re-coloured with by the element's place (0 soil ... 5 dark, 6 none; row
+/// 0: not at all), and the one that replaces.
+struct RingDef {
+    id: i16,
+    life: i16,
+    clut: [usize; 7],
+    old: usize,
+}
+
+const EXEC: RingDef = RingDef { id: EXEC_RING, life: 20, clut: [200, 198, 199, 0, 200, 201, 203], old: 197 };
+const FORCE: RingDef = RingDef { id: FORCE_RING, life: 30, clut: [181, 0, 176, 178, 177, 179, 180], old: 175 };
+const FORCE2: RingDef = RingDef { id: FORCE_RING2, life: 30, clut: [167, 0, 162, 164, 163, 165, 166], old: 161 };
+
+/// A circle's effect: its id and its sprite's CLUT by the element's place
+/// (into its `ccTex` +0x3c).
+struct CircleDef {
+    id: i16,
+    clut: [usize; 7],
+}
+
+const SUMMONS: CircleDef = CircleDef { id: SUMMONS_CIRCLE, clut: [230, 0, 225, 227, 226, 228, 229] };
+const PLAIN: CircleDef = CircleDef { id: CIRCLE, clut: [130, 126, 127, 0, 128, 129, 131] };
 
 /// The rings' scales (gp tables, loaded onto `Main`'s stack): from and to
 /// by `param` (0 or 1: `(from[p], to[p]) = (t[p], t[p + 2])`).
@@ -130,17 +144,22 @@ fn clump_clut(cx: &Cx, new: usize, old: usize) -> Option<(u32, u32)> {
     d.particle_adrs(cx.assets, old).zip(d.particle_adrs(cx.assets, new)).map(|(f, t)| (f.object, t.object))
 }
 
+/// How a start differs by its caller: the sparks' first generator row, the
+/// controller's flags, and whether the force rings start with it.
+struct StartDef {
+    row: usize,
+    flags: i32,
+    rings: bool,
+}
+
 /// The start's shared part: the sparks on `ch`, the exec ring, the
 /// controller, the force rings when `rings`, the sound.
-#[allow(clippy::too_many_arguments)]
 fn start(
     ctrl: &mut EffectCtrl,
     cx: &mut Cx,
     ch: CharRef,
-    row: usize,
+    StartDef { row, flags, rings }: StartDef,
     ty: i32,
-    flags: i32,
-    rings: bool,
     b: i32,
 ) -> Option<usize> {
     let h = cx.host.char_height(ch);
@@ -191,7 +210,7 @@ pub fn eff_skill_start_param(
     let check = skill_check_type(ty, normal_attack);
     let base = if check != 0 { ROW_SPELL } else { ROW_PHYSICAL };
     let row = base[usize::from(b != 0)];
-    start(ctrl, cx, ch, row, ty, check, a == 0, b)
+    start(ctrl, cx, ch, StartDef { row, flags: check, rings: a == 0 }, ty, b)
 }
 
 /// `effSkillStart(ch, sid, a, b)` (main 0x001d35f0):
@@ -203,27 +222,24 @@ pub fn eff_skill_start(ctrl: &mut EffectCtrl, cx: &mut Cx, ch: CharRef, sid: i32
 
 /// `effSkillStartEffect(ch, attr, b)` (main 0x001d39d0).
 pub fn eff_skill_start_effect(ctrl: &mut EffectCtrl, cx: &mut Cx, ch: CharRef, attr: i32, b: i32) -> Option<usize> {
-    start(ctrl, cx, ch, ROW_SPELL[usize::from(b != 0)], attr, 1, true, b)
+    start(ctrl, cx, ch, StartDef { row: ROW_SPELL[usize::from(b != 0)], flags: 1, rings: true }, attr, b)
 }
 
-/// A ring on `ch`'s pos: `id`, life, param `b`, re-coloured by `clut`.
-#[allow(clippy::too_many_arguments)]
+/// A ring `def` on `ch`'s pos, param `b`, re-coloured for `ty`'s element.
 fn ring(
     ctrl: &mut EffectCtrl,
     cx: &mut Cx,
-    id: i16,
-    life: i16,
+    def: &RingDef,
     ch: CharRef,
     off: Option<V4>,
     ty: i32,
     b: i32,
-    clut: ([usize; 7], usize),
 ) -> Option<usize> {
-    let i = ctrl.new_effect(cx, id)?;
-    let row = clut.0[element_index(ty)];
-    let swap = if row != 0 { clump_clut(cx, row, clut.1) } else { None };
+    let i = ctrl.new_effect(cx, def.id)?;
+    let row = def.clut[element_index(ty)];
+    let swap = if row != 0 { clump_clut(cx, row, def.old) } else { None };
     let e = &mut ctrl.effects[i];
-    e.life_time = life;
+    e.life_time = def.life;
     e.param = b;
     if let Some(off) = off {
         e.offset = off;
@@ -237,34 +253,24 @@ fn ring(
 
 /// `effSkillExecRing(ch, off, type, b)` (main 0x001d2d80): 82.
 pub fn eff_skill_exec_ring(ctrl: &mut EffectCtrl, cx: &mut Cx, ch: CharRef, off: V4, ty: i32, b: i32) -> Option<usize> {
-    ring(ctrl, cx, EXEC_RING, 20, ch, Some(off), ty, b, EXEC_RING_CLUT)
+    ring(ctrl, cx, &EXEC, ch, Some(off), ty, b)
 }
 
 /// `effSkillExecForceRing(ch, type, b)` (main 0x001d2f50): 83.
 pub fn eff_skill_exec_force_ring(ctrl: &mut EffectCtrl, cx: &mut Cx, ch: CharRef, ty: i32, b: i32) -> Option<usize> {
-    ring(ctrl, cx, FORCE_RING, 30, ch, None, ty, b, FORCE_RING_CLUT)
+    ring(ctrl, cx, &FORCE, ch, None, ty, b)
 }
 
 /// `effSkillExecForceRing2(ch, type, b)` (main 0x001d3100): 84.
 pub fn eff_skill_exec_force_ring2(ctrl: &mut EffectCtrl, cx: &mut Cx, ch: CharRef, ty: i32, b: i32) -> Option<usize> {
-    ring(ctrl, cx, FORCE_RING2, 30, ch, None, ty, b, FORCE_RING2_CLUT)
+    ring(ctrl, cx, &FORCE2, ch, None, ty, b)
 }
 
-/// A circle sprite on `ch`'s pos: `id`, life 25, param `b`, offset `off`,
+/// A circle sprite `def` on `ch`'s pos: life 25, param `b`, offset `off`,
 /// its `ccTex`'s CLUT `particleCcsAdrs[clut[e]]`.
-#[allow(clippy::too_many_arguments)]
-fn circle(
-    ctrl: &mut EffectCtrl,
-    cx: &mut Cx,
-    id: i16,
-    ch: CharRef,
-    off: V4,
-    ty: i32,
-    b: i32,
-    clut: [usize; 7],
-) -> Option<usize> {
-    let i = ctrl.new_effect(cx, id)?;
-    let row = clut[element_index(ty)];
+fn circle(ctrl: &mut EffectCtrl, cx: &mut Cx, def: &CircleDef, ch: CharRef, off: V4, ty: i32, b: i32) -> Option<usize> {
+    let i = ctrl.new_effect(cx, def.id)?;
+    let row = def.clut[element_index(ty)];
     let c = if row != 0 { cx.spells.data.particle_adrs(cx.assets, row) } else { None };
     let e = &mut ctrl.effects[i];
     e.life_time = 25;
@@ -288,7 +294,7 @@ pub fn eff_skill_exec_summons_circle(
     ty: i32,
     b: i32,
 ) -> Option<usize> {
-    circle(ctrl, cx, SUMMONS_CIRCLE, ch, off, ty, b, SUMMONS_CIRCLE_CLUT)
+    circle(ctrl, cx, &SUMMONS, ch, off, ty, b)
 }
 
 /// `effSkillExecCircle(ch, off, type, b)` (main 0x001d3450): 86.
@@ -300,7 +306,7 @@ pub fn eff_skill_exec_circle(
     ty: i32,
     b: i32,
 ) -> Option<usize> {
-    circle(ctrl, cx, CIRCLE, ch, off, ty, b, CIRCLE_CLUT)
+    circle(ctrl, cx, &PLAIN, ch, off, ty, b)
 }
 
 /// -12 and -13's case of the second chain (main 0x001cac4c).

@@ -43,7 +43,8 @@ pub fn cc_particle_setup(cx: &mut Cx, t: i32, pos: V4, life: i16, pat: i32, gp: 
     let gene = gp.and_then(|r| p.gene_at(r));
     let mut slot = std::mem::take(&mut p.slots[s]);
     let mut serial = p.particle_serial;
-    one::setup(&mut slot, gene.map(|at| p.gene(at)), t, pat, true, &mut *cx.host, cx.assets, &mut serial);
+    let sprite = one::Sprite { tex: t, pat_num: pat, dist_check: true };
+    one::setup(&mut slot, gene.map(|at| p.gene(at)), sprite, &mut *cx.host, cx.assets, &mut serial);
     p.particle_serial = serial;
     p.slots[s] = slot;
     if gene.is_none() {

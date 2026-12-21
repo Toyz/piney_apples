@@ -115,18 +115,24 @@ pub fn eff_skill_tornade_smoke(cx: &mut Cx, tpos: V4, offset: V4, atr: i32, _lev
     });
 }
 
+/// One of the tornado's rings: its id, its place among those of the id
+/// (the effect's flags) and its CLUT, `(new, old)` of `particleCcsAdrs`
+/// (new 0: its own).
+struct Ring {
+    id: i16,
+    flags: i32,
+    clut: (u16, u16),
+}
+
 /// The first free slot, `InitEffect(id, 0)`, as the ring spawners find
 /// it.
-#[allow(clippy::too_many_arguments)]
 fn ring(
     ctrl: &mut EffectCtrl,
     cx: &Cx,
-    id: i16,
+    Ring { id, flags, clut }: Ring,
     tpos: V4,
     offset: Option<V4>,
     level: i32,
-    flags: i32,
-    clut: (u16, u16),
 ) -> Option<usize> {
     let i = ctrl.new_effect(cx, id)?;
     let e = &mut ctrl.effects[i];
@@ -195,12 +201,12 @@ fn rings_pos(ctrl: &mut EffectCtrl, cx: &mut Cx, tpos: V4, offset: Option<V4>, a
         // Registers the callers never leave unset.
         _ => (0, 0, 0, 0),
     };
-    let mut last = ring(ctrl, cx, RING_A, tpos, offset, level, 0, (c89, 175));
+    let mut last = ring(ctrl, cx, Ring { id: RING_A, flags: 0, clut: (c89, 175) }, tpos, offset, level);
     for i in 0..2 {
-        last = ring(ctrl, cx, RING_B, tpos, offset, level, i, (c90, 217));
+        last = ring(ctrl, cx, Ring { id: RING_B, flags: i, clut: (c90, 217) }, tpos, offset, level);
     }
     for i in 0..4 {
-        last = ring(ctrl, cx, RING_C, tpos, offset, level, i, (c91, 210));
+        last = ring(ctrl, cx, Ring { id: RING_C, flags: i, clut: (c91, 210) }, tpos, offset, level);
     }
     if level >= 2 {
         if offset.is_none() {

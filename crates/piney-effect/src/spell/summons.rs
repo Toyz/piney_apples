@@ -13,7 +13,7 @@ use piney_data::vu0;
 
 use crate::ee::{self, F, ONE, V4, VF0};
 use crate::effect::hit::EFF_SBL_LAYER;
-use crate::effect::{EffectCtrl, KindDef, Next, ONE_VECTOR, Obj};
+use crate::effect::{Burst, EffectCtrl, KindDef, Next, ONE_VECTOR, Obj};
 use crate::spell::fall;
 use crate::spell::fall::eff_skill_break_se;
 use crate::spell::{Spell, attr, camera_shake, check_camera_shake_range, noise};
@@ -270,7 +270,7 @@ pub fn ring_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
     if flags == 0 && cnt == 22 {
         let mut r = VF0;
         r[0] = ee::deg2rad(-16384);
-        eff_smmons_fragment(ctrl, cx, pos, r, 0x4220_0000, level * 2 + 6, param);
+        eff_smmons_fragment(ctrl, cx, Burst { p: pos, r, v: 0x4220_0000, n: level * 2 + 6 }, param);
     }
 }
 
@@ -438,8 +438,7 @@ fn share(rn: i32) -> F {
 /// up, life 45: rocks 66-69 (soil) and ice 70-73 (water) three tenths the
 /// size, fire 74 (CLUT 154 made 155), a leaf 75 (its pattern count cut to
 /// 0-3, turned at random), thunder 76, dark 77, none 78. The last.
-#[allow(clippy::too_many_arguments)]
-pub fn eff_smmons_fragment(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, r: V4, v: F, n: i32, atr: i32) -> Option<usize> {
+pub fn eff_smmons_fragment(ctrl: &mut EffectCtrl, cx: &mut Cx, Burst { p, r, v, n }: Burst, atr: i32) -> Option<usize> {
     let mut last = None;
     for _ in 0..n {
         let (rn, d) = upward(cx, r);
@@ -600,7 +599,7 @@ pub fn lockon_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
         }
         let mut r = VF0;
         r[0] = ee::deg2rad(-16384);
-        debris::eff_smoke_rock(ctrl, cx, pos, r, 0x425c_0000, 12, 0);
+        debris::eff_smoke_rock(ctrl, cx, Burst { p: pos, r, v: 0x425c_0000, n: 12 }, 0);
         eff_huge_flare_ring(ctrl, cx, pos, 1);
         let mut q = pos;
         q[2] = ee::add(q[2], 0x41a0_0000);
@@ -788,7 +787,7 @@ pub fn drill_pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
                 r[0] = ee::deg2rad(-16384);
                 let mut p = pos;
                 p[2] = ee::sub(ee::sub(e.offset[3], 0x4256_0000), 0x41f0_0000);
-                eff_smmons_fragment(ctrl, cx, p, r, 0x4220_0000, 3, attr::SOIL);
+                eff_smmons_fragment(ctrl, cx, Burst { p, r, v: 0x4220_0000, n: 3 }, attr::SOIL);
                 let mut p = pos;
                 p[2] = ee::add(p[2], 0x4316_0000);
                 cx.raise(Event::Sound3d { se: 39, pos: p });
@@ -913,7 +912,7 @@ pub fn drill_pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
                 }
                 let mut r = VF0;
                 r[0] = ee::deg2rad(-16384);
-                debris::eff_smoke_rock(ctrl, cx, p, r, 0x4248_0000, 3, 0);
+                debris::eff_smoke_rock(ctrl, cx, Burst { p, r, v: 0x4248_0000, n: 3 }, 0);
                 let mut q = p;
                 q[2] = ee::add(q[2], 0x41a0_0000);
                 fall::eff_flare_ring(ctrl, cx, q, 1);

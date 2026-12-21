@@ -7,6 +7,7 @@
 //! in docs/engine/effects.md ("SummonsSystem").
 
 use crate::ee::{self, F, NEG_HALF_PI, ONE, PI, V4, VF0, wrap_hi};
+use crate::effect::Burst;
 use piney_data::names;
 use piney_data::volume::Volume;
 use piney_data::vu0;
@@ -264,9 +265,20 @@ pub struct EnergyGrow {
     pub fades: [F; 4],
 }
 
+/// `effEnergyGrow`'s four vectors: how many it makes (`m_genV`, `m_genA`,
+/// the table's length, `m_genRnd`), how they rise, how far out they start
+/// and their fades (`m_mov*`, `m_rad*`, `m_fade*`, in the fields' order).
+#[derive(Clone, Copy, Debug)]
+pub struct Growth {
+    pub gen_: V4,
+    pub mov: V4,
+    pub rad: V4,
+    pub fades: V4,
+}
+
 impl EnergyGrow {
     /// `new ccEnergyGrowElement(gen, mov, rad, fade, n)` (gcmn 0x004fde60).
-    fn new(cx: &Cx, gen_: V4, mov: V4, rad: V4, fades: V4, n: i32) -> EnergyGrow {
+    fn new(cx: &Cx, Growth { gen_, mov, rad, fades }: Growth, n: i32) -> EnergyGrow {
         let num = ee::to_int(gen_[2]).max(0) as usize;
         let mut energy = drawelm::particle_eff(cx, "EFF_x005");
         if let Some(e) = energy.as_mut() {
@@ -424,18 +436,8 @@ impl EnergyGrow {
 }
 
 /// `effEnergyGrow(pos, gen, mov, rad, fade, life, n)` (gcmn 0x004fff50).
-#[allow(clippy::too_many_arguments)]
-pub fn eff_energy_grow(
-    cx: &mut Cx,
-    pos: V4,
-    gen_: V4,
-    mov: V4,
-    rad: V4,
-    fades: V4,
-    life: i32,
-    n: i32,
-) -> Option<usize> {
-    let mut e = EnergyGrow::new(cx, gen_, mov, rad, fades, n);
+pub fn eff_energy_grow(cx: &mut Cx, pos: V4, growth: Growth, life: i32, n: i32) -> Option<usize> {
+    let mut e = EnergyGrow::new(cx, growth, n);
     e.base.anim.pos = pos;
     e.base.life = life;
     cx.spells.elements.add(Element::EnergyGrow(Box::new(e)))
@@ -483,16 +485,13 @@ impl SummonsSystem {
         let circle = cx.spells.elements.add_ptr(Element::Draw(Box::new(c)));
         let lv = ee::from_int(level * 80);
         let pos = base.anim.pos;
-        eff_energy_grow(
-            cx,
-            pos,
-            [0x4040_0000, ONE, lv, 0],
-            [0x4120_0000, 0x3f00_0000, 0x42c8_0000, ONE],
-            [0x42c8_0000, 0x41a0_0000, 0x43fa_0000, 0x3f00_0000],
-            [0x4170_0000, 0x41f0_0000, 0x4170_0000, ONE],
-            60,
-            n,
-        );
+        let growth = Growth {
+            gen_: [0x4040_0000, ONE, lv, 0],
+            mov: [0x4120_0000, 0x3f00_0000, 0x42c8_0000, ONE],
+            rad: [0x42c8_0000, 0x41a0_0000, 0x43fa_0000, 0x3f00_0000],
+            fades: [0x4170_0000, 0x41f0_0000, 0x4170_0000, ONE],
+        };
+        eff_energy_grow(cx, pos, growth, 60, n);
         cx.raise(Event::Sound3dNote { se: 56, pos, note: 72 });
         SummonsSystem { base, circle, summon: Box::new(summon), skill: s.key }
     }
@@ -855,7 +854,7 @@ impl Summoned {
                     r[0] = ee::deg2rad(-16384);
                     r[2] = cx.rand_f(PI);
                     let pos = slot.elm.base.anim.pos;
-                    debris::eff_radiate_something2(ctrl, cx, pos, r, 0x4234_0000, attr::WATER, 10);
+                    debris::eff_radiate_something2(ctrl, cx, Burst { p: pos, r, v: 0x4234_0000, n: 10 }, attr::WATER);
                     ring::eff_summon_ring_element(cx, pos, r, 161);
                     if i & 3 == 0 {
                         cx.raise(Event::Sound3d { se: 35, pos: tp });
@@ -1444,7 +1443,12 @@ impl Summoned {
                             drawelm::eff_explode3(cx, e, VF0, ONE, 5);
                         }
                         shake_noise(cx, tp);
-                        debris::eff_radiate_something(ctrl, cx, pos, d, 0x4234_0000, attr::SOIL, 4);
+                        debris::eff_radiate_something(
+                            ctrl,
+                            cx,
+                            Burst { p: pos, r: d, v: 0x4234_0000, n: 4 },
+                            attr::SOIL,
+                        );
                         if i == 0
                             && let Some(k) = key
                         {
@@ -1900,7 +1904,7 @@ impl Summoned {
                                 let mut r = VF0;
                                 r[0] = ee::deg2rad(-16384);
                                 r[2] = cx.rand_f(PI);
-                                debris::eff_radiate_something2(ctrl, cx, ep, r, 0x4234_0000, -1, 16);
+                                debris::eff_radiate_something2(ctrl, cx, Burst { p: ep, r, v: 0x4234_0000, n: 16 }, -1);
                                 st.status += 1;
                             }
                             follow(cx, gp, st.elm.base.anim.pos);

@@ -14,7 +14,7 @@ use piney_data::names;
 use crate::draw::DrawRec;
 use crate::ee::{self, F, NEG_HALF_PI, V4, VF0};
 use crate::eff::Eff;
-use crate::effect::{EFFECT_LAYER, EffectCtrl};
+use crate::effect::{Burst, EFFECT_LAYER, EffectCtrl};
 use crate::files::ObjRef;
 use crate::particle::Generator;
 use crate::{CharRef, Cx, VecRef, effect::debris};
@@ -194,7 +194,7 @@ pub fn shock_burst(ctrl: &mut EffectCtrl, cx: &mut Cx, at: V4, turn: F) {
     let mut rot = VF0;
     rot[0] = ee::deg2rad(-16384);
     rot[2] = turn;
-    debris::eff_smoke_rock(ctrl, cx, at, rot, 0x4234_0000, 2, -1);
+    debris::eff_smoke_rock(ctrl, cx, Burst { p: at, r: rot, v: 0x4234_0000, n: 2 }, -1);
 }
 
 /// A leaf's character as the effects name it.

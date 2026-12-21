@@ -15,7 +15,7 @@ use piney_data::iso::Iso;
 use piney_effect::draw::{Camera, DrawRec};
 use piney_effect::effect::{Effect, Obj};
 use piney_effect::flyfont::damupr::DamUprStr;
-use piney_effect::flyfont::{FlyFonts, Font};
+use piney_effect::flyfont::{FlyFonts, FlyNum, Font};
 use piney_effect::particle::{Generator, Obj as PObj, Particle};
 use piney_effect::{CharRef, Effects, Event, F, Host, IntRef, ONE, V4, VecRef};
 use piney_probe::Command;
@@ -712,7 +712,7 @@ fn main() {
                 println!("{{\"slot\": {}, {}}}", i.map_or(-1, |i| i as i64), extras(&mut fx));
             }
             Req::Flynum { color, num, pos, sx, sy, ofs_x } => {
-                let i = fx.fly_font_num(color, num, pos.0, sx, sy, ofs_x);
+                let i = fx.fly_font_num(FlyNum { color, num, pos: pos.0, sx, sy, ofs_x });
                 println!(
                     "{{\"slot\": {}, \"fly\": {}, {}}}",
                     i.map_or(-1, |i| i as i64),

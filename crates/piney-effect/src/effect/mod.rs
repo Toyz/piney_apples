@@ -40,6 +40,17 @@ pub const EFFECT_LAYER: i16 = 20;
 /// `oneVector` (main 0x0033f230): (1, 1, 1, 0).
 pub const ONE_VECTOR: V4 = [ONE, ONE, ONE, 0];
 
+/// What the spawners of thrown pieces take (`effSmokeRock(p, r, v, n)` and
+/// its kin): `n` pieces from `p`, each a random way turned by `r`, at up to
+/// speed `v`.
+#[derive(Clone, Copy, Debug)]
+pub struct Burst {
+    pub p: V4,
+    pub r: V4,
+    pub v: F,
+    pub n: i32,
+}
+
 /// Distances of the `distSW` fade: `Main`'s f20 (7000), f21 (2000), and
 /// f22 = f20 - f21.
 const FADE_FAR: F = 0x45da_c000;

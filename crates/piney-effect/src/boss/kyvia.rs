@@ -17,7 +17,7 @@ use piney_data::vu0;
 
 use crate::boss::{GenSpec, KeptGens, Tables, ff_row, gen_row, va};
 use crate::draw::DrawRec;
-use crate::effect::{EFFECT_LAYER, EffectCtrl};
+use crate::effect::{Burst, EFFECT_LAYER, EffectCtrl};
 use crate::element::drawelm::AnmObj;
 use crate::files::ObjRef;
 use crate::particle::{GenParam, GenRef};
@@ -242,7 +242,7 @@ impl Meteorite {
         rot[0] = 0;
         rot[1] = 0;
         rot[2] = pi_limit(rot[2]);
-        debris::eff_smoke_rock(ctrl, cx, now, rot, 0x4296_0000, 20, -1);
+        debris::eff_smoke_rock(ctrl, cx, Burst { p: now, r: rot, v: 0x4296_0000, n: 20 }, -1);
     }
 }
 

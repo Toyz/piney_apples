@@ -22,6 +22,7 @@ use piney_data::vu0;
 use piney_desktop::draw::anm::Ctx;
 use piney_effect::draw::{Camera as FxCamera, DrawRec};
 use piney_effect::eff::Eff;
+use piney_effect::effect::dust::{Dust, Puff};
 use piney_effect::portal::{CircleFrame, MagicCircle};
 use piney_effect::{CharRef, Effects, Host, ONE, V4, flyfont};
 use piney_world::combat::{FxTasks, FxWorld, Look, Show, SpellDamage, SpellOut, SpellRun};
@@ -284,7 +285,16 @@ impl FxTasks for AreaFx {
             self.fx.spell_request(&host, run.key, run.sid, run.stype, creator, target);
         }
         if let Some(s) = self.fx.spells.get_mut(run.key) {
-            s.sync(run.count, run.hold, run.c_pos, run.c_dirc, run.t_pos, run.t_type, creator, target);
+            s.sync(piney_effect::spell::SkillNow {
+                count: run.count,
+                hold: run.hold,
+                c_pos: run.c_pos,
+                c_dirc: run.c_dirc,
+                t_pos: run.t_pos,
+                t_type: run.t_type,
+                creator,
+                target,
+            });
         }
         let ran = self.fx.spell_system(&mut host, run.key);
         let mut out = SpellOut { ran, ..SpellOut::default() };
@@ -721,7 +731,7 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
         Show::Entry(entry::Out::EtcEffect { who, row: 21, pos }) => fx.dungeon_entrance(h, *pos, cref(*who), 2),
         // ctrlFountain's ccEnemyEffDustRing(pos, 3.0, 30.0, 4, 35, 110).
         Show::Entry(entry::Out::DustRingAt { pos, s, r, n, life, tex }) => {
-            fx.dust_ring(h, *pos, *s, *r, *n, *life, *tex);
+            fx.dust_ring(h, *pos, *r, Dust { n: *n, s: *s, life: *life, t: *tex });
         }
         // ccGimSymbol::symMain: effUseSymbol at its light as it casts, and
         // invokeEff's spark each frame of the cast.
@@ -729,32 +739,32 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
         Show::Entry(entry::Out::SymbolSpark { pos, v }) => fx.particle_explode(h, *pos, *v, 0x3fc0_0000, 1),
         // ccPucciguso::PawSmoke: the riding Grunty's dust at a leg.
         Show::Ride(piney_battle::party::ride::Out::Smoke { pos, v, s, life, t }) => {
-            fx.smoke(h, *pos, *v, *s, *life, *t, 512, 32);
+            fx.smoke(h, Puff::dust(*pos, *v, *s, *life, *t));
         }
         // ccGimSymbol::objMain: a lake symbol's puff every other frame.
         Show::Entry(entry::Out::SymbolSmoke { pos, v }) => {
-            fx.smoke(h, *pos, *v, 0x3f80_0000, 8, 204, 512, 32);
+            fx.smoke(h, Puff::dust(*pos, *v, 0x3f80_0000, 8, 204));
         }
         // ccGimIdol::main from frame 100: ccEnemyEffDustRing(idol, ofs, 4.0,
         // 100.0, 8, 30, 132).
         Show::Entry(entry::Out::DustRing { who, ofs }) => {
             let pos = char_pos(h.w.scene, cref(*who));
             let dirc = h.w.ctrl.entry_obj(*who).map_or([0; 4], |o| o.dirc);
-            fx.enemy_dust_ring(h, pos, dirc, *ofs, 0x4080_0000, 0x42c8_0000, 8, 30, 132);
+            fx.enemy_dust_ring(h, pos, dirc, *ofs, 0x42c8_0000, Dust { n: 8, s: 0x4080_0000, life: 30, t: 132 });
         }
         // An enemy's ccEnemyDustCtrl: a ring of dust at its feet.
         Show::DustRing { pos, dirc, ofs, s, r, n, life, tex } => {
-            fx.enemy_dust_ring(h, *pos, *dirc, *ofs, *s, *r, *n, *life, *tex);
+            fx.enemy_dust_ring(h, *pos, *dirc, *ofs, *r, Dust { n: *n, s: *s, life: *life, t: *tex });
         }
         // A gold goblin running: ccTransPosFW2LW, then ccEnemyEffDust(p, 1,
         // size, 6, eneSmoke).
         Show::Enemy(_, enemy::motion::Call::Dust { pos, size, smoke }) => {
             let p = piney_effect::space::fw2lw(*pos, h.player_pos(), h.bounds());
-            fx.enemy_dust(h, p, 1, *size, 6, i32::from(*smoke));
+            fx.enemy_dust(h, p, Dust { n: 1, s: *size, life: 6, t: i32::from(*smoke) });
         }
         // A scorpion spinning: ccEnemyEffDust(wheel, 2, 3, 20, eneSmoke).
         Show::Enemy(_, enemy::motion::Call::EffDust { pos, n, size, life, smoke }) => {
-            fx.enemy_dust(h, *pos, *n, *size, *life, i32::from(*smoke));
+            fx.enemy_dust(h, *pos, Dust { n: *n, s: *size, life: *life, t: i32::from(*smoke) });
         }
         Show::Exp(g) if g.in_party => {
             if let Some(&(_, m)) = members.iter().find(|m| m.0 == g.id) {
@@ -850,10 +860,10 @@ fn cast_start(fx: &mut Effects, h: &mut BattleHost, o: &piney_world::world::cast
                     piney_effect::effect::tornado::eff_skill_tornade_rings_pos(ctrl, &mut cx, pos, 4, 3);
                 }
                 NpcEvent::Dog(DogEvent::Smoke { pos, v }) => {
-                    fx.smoke(h, pos, v, 0x4040_0000, 10, 1, 512, 32);
+                    fx.smoke(h, Puff::dust(pos, v, 0x4040_0000, 10, 1));
                 }
                 NpcEvent::Grunty(G::Smoke { pos, v, scale, life, kind }) => {
-                    fx.smoke(h, pos, v, scale, life, kind, 512, 32);
+                    fx.smoke(h, Puff::dust(pos, v, scale, life, kind));
                 }
                 NpcEvent::Grunty(G::Evolve { .. }) => {
                     fx.evolve_pg(h, me);
@@ -890,14 +900,14 @@ fn cast_start(fx: &mut Effects, h: &mut BattleHost, o: &piney_world::world::cast
 /// the rest, Gorre's flash among them, run their own.
 fn boss_make(id: i32, kind: piney_battle::boss::EffKind, pos: V4, dirc: V4) -> Option<piney_effect::boss::Make> {
     use piney_battle::boss::EffKind;
-    use piney_effect::boss::Make;
+    use piney_effect::boss::{ForceGen, Make};
     const TEN: u32 = 0x4120_0000;
     Some(match kind {
         EffKind::WaveShock => Make::WaveShock { pos, dirc, scale: ONE },
         EffKind::WaveShockScaled { scale } => Make::WaveShock { pos, dirc, scale },
         EffKind::MagicSquare { n } => Make::MagicSquare { pos, n },
         EffKind::ForceGenerator { num, life, speed, r0, r1, clt } => {
-            Make::ForceGenerator { p: pos, rot: dirc, speed, r0, r1, num, life, clt }
+            Make::ForceGenerator(ForceGen { p: pos, rot: dirc, speed, r0, r1, num, life, clt })
         }
         EffKind::AutoSamonRing { n } => Make::AutoSamonRing { pos, rot: dirc, param: [0, 0x3eaa_aaab, TEN, 0], n },
         EffKind::AutoSamonRingOf { n, param } => Make::AutoSamonRing { pos, rot: dirc, param, n },

@@ -11,7 +11,7 @@ use piney_data::volume::Volume;
 use piney_data::vu0;
 
 use crate::ee::{self, F, ONE, V4};
-use crate::effect::{EffectCtrl, KindDef, Next, ONE_VECTOR};
+use crate::effect::{Burst, EffectCtrl, KindDef, Next, ONE_VECTOR};
 use crate::element::drawelm::{self, DrawElm};
 use crate::element::{Base, Element};
 use crate::spell::fall::eff_skill_break_se;
@@ -183,13 +183,14 @@ pub fn convergence_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
             let d = &cx.spells.data.convergence;
             let (nr, ns) = (by_level(&d.radiate, s.level), by_level(&d.smoke, s.level));
             const V: F = 0x41f0_0000;
-            debris::eff_radiate_something(ctrl, cx, c, r, V, attr, nr);
+            let burst = |n| Burst { p: c, r, v: V, n };
+            debris::eff_radiate_something(ctrl, cx, burst(nr), attr);
             match attr {
-                attr::WATER => debris::eff_smoke_ice(ctrl, cx, c, r, V, 0x3f00_0000, ns),
-                attr::FIRE => debris::eff_smoke_sparks(ctrl, cx, c, r, V, 0x4000_0000, ns),
-                attr::WIND => debris::eff_smoke_leaf(ctrl, cx, c, r, V, ONE, ns),
-                attr::THUNDER => debris::eff_smoke_electric(ctrl, cx, c, r, V, ONE, ns),
-                attr::DARK => debris::eff_smoke_smoke(ctrl, cx, c, r, V, 0x4000_0000, ns),
+                attr::WATER => debris::eff_smoke_ice(ctrl, cx, burst(ns), 0x3f00_0000),
+                attr::FIRE => debris::eff_smoke_sparks(ctrl, cx, burst(ns), 0x4000_0000),
+                attr::WIND => debris::eff_smoke_leaf(ctrl, cx, burst(ns), ONE),
+                attr::THUNDER => debris::eff_smoke_electric(ctrl, cx, burst(ns), ONE),
+                attr::DARK => debris::eff_smoke_smoke(ctrl, cx, burst(ns), 0x4000_0000),
                 _ => None,
             };
             crate::spell::damage(cx, &s);
@@ -254,7 +255,7 @@ pub fn charge_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
                 && cx.host.check_target(t)
             {
                 let at = ctrl.effects[i].pos_t;
-                eff_skill_charge_obj(ctrl, cx, t, at, f, param, i, i32::from(cnt) >> 1);
+                eff_skill_charge_obj(ctrl, cx, Charge { tp: t, at, f, ty: param }, i, i32::from(cnt) >> 1);
             }
             m -= 1;
             let e = &mut ctrl.effects[i];
@@ -272,6 +273,16 @@ pub fn charge_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
     }
 }
 
+/// A piece `effSkillChargeObj` makes: about `f` from the middle of `tp`
+/// (from Mutation on, of `at`), of `ty`'s element.
+#[derive(Clone, Copy, Debug)]
+pub struct Charge {
+    pub tp: CharRef,
+    pub at: V4,
+    pub f: F,
+    pub ty: i32,
+}
+
 /// `effSkillChargeObj(tp, f, type, cnt, n)` (main 0x001d5eb0): a piece
 /// at about `f` from `tp`'s middle, 50 up, at a random bearing and tilt,
 /// counting into the controller in slot `counter` (the game keeps a
@@ -279,14 +290,10 @@ pub fn charge_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
 /// Water 102-105 (one of four), fire 106, wind 107-110, thunder 111, dark
 /// 112 (turned to face the target). From Mutation on (MUT 0x001eb7a0) a
 /// second argument, the controller's `posT` (`at`), is the centre instead.
-#[allow(clippy::too_many_arguments)]
 pub fn eff_skill_charge_obj(
     ctrl: &mut EffectCtrl,
     cx: &mut Cx,
-    tp: CharRef,
-    at: V4,
-    f: F,
-    ty: i32,
+    Charge { tp, at, f, ty }: Charge,
     counter: usize,
     n: i32,
 ) -> Option<usize> {
@@ -805,11 +812,16 @@ impl ConvergenceElement {
         const V: F = 0x4234_0000;
         match self.base.attr & 0xfc {
             attr::FIRE => {
-                debris::eff_smoke_rock(ctrl, cx, pos, r, V, 1, 0);
-                debris::eff_radiate_something2(ctrl, cx, pos, r, V, self.base.attr, 1);
+                debris::eff_smoke_rock(ctrl, cx, Burst { p: pos, r, v: V, n: 1 }, 0);
+                debris::eff_radiate_something2(ctrl, cx, Burst { p: pos, r, v: V, n: 1 }, self.base.attr);
             }
             attr::WATER => {
-                debris::eff_radiate_something2(ctrl, cx, pos, r, V, attr::WATER, self.base.level * 5 / 2);
+                debris::eff_radiate_something2(
+                    ctrl,
+                    cx,
+                    Burst { p: pos, r, v: V, n: self.base.level * 5 / 2 },
+                    attr::WATER,
+                );
             }
             _ => {}
         }
@@ -846,7 +858,7 @@ impl ConvergenceElement {
             attr::WATER => {
                 let k = drawelm::eff_explode3(cx, pos, [0, 0, 0, ONE], 0x40a0_0000, 1);
                 grow(cx, k);
-                debris::eff_radiate_something(ctrl, cx, pos, r, V, a & 0xfc, n);
+                debris::eff_radiate_something(ctrl, cx, Burst { p: pos, r, v: V, n }, a & 0xfc);
             }
             attr::WIND => {
                 let k = drawelm::eff_explode3(cx, pos, [0, 0, 0, ONE], 0x40a0_0000, 3);
@@ -856,12 +868,12 @@ impl ConvergenceElement {
                 let k = drawelm::eff_explode3(cx, pos, [0, 0, 0, ONE], 0x40a0_0000, 2);
                 grow(cx, k);
                 self.thunder_generator(cx);
-                debris::eff_radiate_something(ctrl, cx, pos, r, V, a & 0xfc, n);
+                debris::eff_radiate_something(ctrl, cx, Burst { p: pos, r, v: V, n }, a & 0xfc);
             }
             attr::DARK => {
                 let k = drawelm::eff_explode3(cx, pos, [0, 0, 0, ONE], 0x40a0_0000, 4);
                 grow(cx, k);
-                debris::eff_radiate_something(ctrl, cx, pos, r, V, a & 0xfc, n);
+                debris::eff_radiate_something(ctrl, cx, Burst { p: pos, r, v: V, n }, a & 0xfc);
             }
             _ => {}
         }
