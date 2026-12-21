@@ -104,7 +104,7 @@ fn area_47s_door_leads_to_kyvias_disc() {
         for _ in 0..200 {
             e.step(&still());
         }
-        let volume = Iso::open(&e.s.iso).unwrap().volume().unwrap().number() as u32;
+        let volume = Iso::open(&e.s.env.iso).unwrap().volume().unwrap().number() as u32;
         let field = piney_data::dungeon::special::exit_field(47, volume).unwrap();
         e.s.change_area_now(1, field);
         let mut made = false;
@@ -188,7 +188,7 @@ fn kyvia_stage_shots() {
         e.step(&raw);
         f += 1;
     }
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(e.s.archive.clone())).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(e.s.env.archive.clone())).unwrap();
     let (mut stepping, mut drawing) = (std::time::Duration::ZERO, std::time::Duration::ZERO);
     for i in 0..1200u32 {
         if let Stage::Area(a) = &mut e.s.stage
@@ -243,7 +243,7 @@ fn kyvia_attack_shots() {
         if since > 120 || !i.is_multiple_of(8) {
             return;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (w, h) = g.target_size();
@@ -292,7 +292,8 @@ fn kyvia_core_wave_shots() {
             if i < 400 || !i.is_multiple_of(2) {
                 return;
             }
-            let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+            let g =
+                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
             g.set_overlay(Mode::archive(s));
             g.render(frame);
             let (w, h) = g.target_size();
@@ -313,7 +314,7 @@ fn no_data_bugs_over_kyvias_disc() {
         e.step(&still());
     }
     e.s.change_area_now(1, 9);
-    let glyphs = piney_data::ccs::Ccs::parse(e.s.archive.inflate_named("field_eff").unwrap())
+    let glyphs = piney_data::ccs::Ccs::parse(e.s.env.archive.inflate_named("field_eff").unwrap())
         .unwrap()
         .find_object("TEX_sfzdigi1")
         .unwrap();

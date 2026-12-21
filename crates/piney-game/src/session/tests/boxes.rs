@@ -249,7 +249,7 @@ fn chest_cursor_shots() {
         s.step(&pad);
         s.take_events();
     }
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     for f in 0..40 {
         pad.read(&Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() });
         let frame = s.step(&pad);

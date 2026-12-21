@@ -252,7 +252,7 @@ fn infection_without_old_worlds_has_the_game_s_mail_alone() {
 #[test]
 fn helba_s_mail_goes_through_a_state_and_the_rewind() {
     let Some(mut s) = session(true) else { return };
-    let iso = s.iso.clone();
+    let iso = s.env.iso.clone();
     let mut pad = Pad::default();
     new_game(&mut s, &mut pad);
     settle(&mut s, &mut pad);

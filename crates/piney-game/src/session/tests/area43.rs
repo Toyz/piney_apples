@@ -5,7 +5,7 @@
 use piney_input::{Buttons, Raw};
 
 use super::*;
-use crate::session::area15::{hold, playing, start};
+use crate::session::tests::area15::{hold, playing, start};
 
 /// The area's words go to the story map, not a generated field; camera 3
 /// flies over it until Kite speaks (frame 140); OK closes his line, and

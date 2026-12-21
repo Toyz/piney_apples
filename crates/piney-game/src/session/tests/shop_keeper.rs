@@ -90,7 +90,7 @@ fn shop_keeper_shot() {
     std::fs::create_dir_all(&dir).unwrap();
     let Some(mut s) = arrived() else { return };
     let frame = hold_frame(&mut s, 128, 128, 150);
-    let mut g = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut g = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     g.set_overlay(Mode::archive(&s));
     g.render(&frame);
     let (w, h) = g.target_size();

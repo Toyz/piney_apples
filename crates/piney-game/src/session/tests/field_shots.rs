@@ -34,7 +34,7 @@ struct Record {
 
 impl Record {
     fn new(s: &Session, dir: &str, name: &str) -> Record {
-        let gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+        let gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
         Record { gs, dir: dir.into(), name: name.into(), lines: String::new(), n: 0 }
     }
 

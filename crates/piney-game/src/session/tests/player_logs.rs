@@ -30,7 +30,7 @@ fn player_log_replay() {
         }
         let overlay = mode.archive();
         if let Some(s) = mode.session() {
-            let archive = s.archive.clone();
+            let archive = s.env.archive.clone();
             if let Stage::Area(a) = &s.stage
                 && !a.in_town()
             {

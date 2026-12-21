@@ -670,10 +670,11 @@ Where the code does by hand, per kind, what a system should do once:
       5452 constants with patterns; one `ObjId`, clumps and animations being
       objects of the one table; ported code that asks by name as the game
       does keeps asking, now O(1).)
-- [ ] `session.rs` (8,286 lines, 1,365 production): tests out to
+- [x] `session.rs` (8,286 lines, 1,365 production): tests out to
       `session/tests/` with one harness (`stick_toward` has six copies);
       production into transition, title, console, loading, settings; a
-      `ChangeRequest` enum; `Stage::leave`; a `ModeEnv`.
+      `ChangeRequest` enum; `Stage::leave`; a `ModeEnv`. (worklog 683; the
+      enum is `Change`, from worklog 667.)
 - [ ] Desktop apps: one `CursorRepeat` (five copies) and the shared draws;
       one trace `Recorder<T>` (five copies).
 

@@ -3,7 +3,6 @@
 //! two of virus core M), the cores put in, OK, and the area.
 
 use piney_world::world::CharId;
-use std::f32::consts::PI;
 
 use piney_fieldui::ctrl::After;
 use piney_fieldui::menus::hack::Resume;
@@ -42,26 +41,6 @@ fn story_19() -> Option<Session> {
 
 fn still(buttons: Buttons) -> Raw {
     Raw { buttons, analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() }
-}
-
-/// The left stick pushed so that the player turns to heading `h` under a
-/// camera at rotation `cam_z` (as event 11's player does).
-fn stick_toward(cam_z: f32, h: f32) -> Raw {
-    let want = (cam_z - PI - h).rem_euclid(2.0 * PI);
-    let mut best = (f32::MAX, still(Buttons::NONE));
-    for k in 0..64 {
-        let a = k as f32 * PI / 32.0;
-        let (lx, ly) = ((128.0 + 127.0 * a.cos()) as u8, (128.0 + 127.0 * a.sin()) as u8);
-        let raw = Raw { lx, ly, ..still(Buttons::NONE) };
-        let mut p = Pad::default();
-        p.read(&raw);
-        let d = (p.dirc_l.rem_euclid(2.0 * PI) - want).abs();
-        let d = d.min(2.0 * PI - d);
-        if d < best.0 {
-            best = (d, raw);
-        }
-    }
-    best.1
 }
 
 /// Where the gate hack's own frames are, if it is running them.
@@ -191,7 +170,7 @@ fn gate_hack_shots() {
     let Some(mut s) = story_19() else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/gatehack".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     let mut pad = Pad::default();
     let mut taken: Vec<String> = Vec::new();
     let mut one_in = None;
@@ -365,7 +344,7 @@ fn gate_hack_arrival_shots() {
     let Some(mut s) = story_19() else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/gatehack".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     let mut pad = Pad::default();
     let mut taken: Vec<String> = Vec::new();
     let mut seen: std::collections::HashMap<String, u64> = std::collections::HashMap::new();

@@ -66,7 +66,7 @@ fn mac_anu_chat_shots() {
         if w.ui().chat_speakers().is_empty() || f % 20 != 0 {
             return false;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (wd, ht) = g.target_size();
@@ -137,7 +137,8 @@ fn member_chat_shot() {
             open = Some(n);
         }
         if open.is_some_and(|o| n == o + 20) {
-            let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+            let g =
+                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
             g.set_overlay(Mode::archive(s));
             g.render(frame);
             let (wd, ht) = g.target_size();
@@ -319,7 +320,7 @@ fn chat_member_shots() {
             return;
         }
         taken.push(t);
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (wd, ht) = g.target_size();

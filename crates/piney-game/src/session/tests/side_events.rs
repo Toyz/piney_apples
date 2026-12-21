@@ -641,7 +641,7 @@ fn search_bt_shot() {
     }) else {
         return;
     };
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     let mut pad = Pad::default();
     // The story pilot, following the event, walks Kite up to BT.
     let _follow = Follow::side(268);
@@ -1128,7 +1128,7 @@ fn the_tutorial_statue_s_glow_ends() {
                 // room drawn: its yellow band across the screen's upper half.
                 // The session's own archive: a second read of DATA.BIN ran
                 // the suite past its memory cap.
-                let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+                let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
                 let frame = s.step(&Pad::default());
                 gs.set_overlay(Mode::archive(&s));
                 gs.render(&frame);

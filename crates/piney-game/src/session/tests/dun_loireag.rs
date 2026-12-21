@@ -4,7 +4,6 @@
 //! Mac Anu, the gate, and event 22's block for Dun Loireag.
 
 use piney_world::world::CharId;
-use std::f32::consts::PI;
 use std::path::PathBuf;
 
 use piney_input::{Buttons, Raw};
@@ -29,26 +28,6 @@ fn disc() -> Option<(PathBuf, Arc<Archive>)> {
 
 fn still(buttons: Buttons) -> Raw {
     Raw { buttons, analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() }
-}
-
-/// The left stick pushed so that the player turns to heading `h` (radians,
-/// `atan2(dx, -dy)` in the world) under a camera at rotation `cam_z`.
-fn stick_toward(cam_z: f32, h: f32) -> Raw {
-    let want = (cam_z - PI - h).rem_euclid(2.0 * PI);
-    let mut best = (f32::MAX, still(Buttons::NONE));
-    for k in 0..64 {
-        let a = k as f32 * PI / 32.0;
-        let (lx, ly) = ((128.0 + 127.0 * a.cos()) as u8, (128.0 + 127.0 * a.sin()) as u8);
-        let raw = Raw { lx, ly, ..still(Buttons::NONE) };
-        let mut p = Pad::default();
-        p.read(&raw);
-        let d = (p.dirc_l.rem_euclid(2.0 * PI) - want).abs();
-        let d = d.min(2.0 * PI - d);
-        if d < best.0 {
-            best = (d, raw);
-        }
-    }
-    best.1
 }
 
 /// The town the session's World stands in, once its tasks run.

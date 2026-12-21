@@ -279,7 +279,7 @@ fn dressed_room_shots() {
         let mut gs: Option<piney_gs::Gs> = None;
         walk_dressed(town, &areas, rooms_with_pieces, 3000, |s, frame, words| {
             let gs =
-                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
             gs.set_overlay(Mode::archive(s));
             gs.render(frame);
             let Stage::Area(a) = &s.stage else { return };

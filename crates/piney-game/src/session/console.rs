@@ -1,0 +1,287 @@
+//! Not the game's: the console's game commands (`help` lists them): items,
+//! gold, healing and `god`, the Chaos Gate's warp, the party, flags, `where`.
+
+use super::*;
+
+impl Session {
+    /// A debug console line ([`crate::extra::console`]).
+    pub(super) fn console_line(&mut self, line: &str) -> String {
+        use piney_event::ScriptSave;
+        let w: Vec<&str> = line.split_whitespace().collect();
+        let num = |i: usize| w.get(i).and_then(|s| s.parse::<i32>().ok());
+        let Some(&cmd) = w.first() else { return String::new() };
+        if cmd == "help" {
+            return [
+                "item CAT ID [N]   an item to Kite (15 key items)",
+                "items [TEXT]      the ids item takes: by name, by CAT ID, or a category 0-15 (no TEXT: the categories)",
+                "core LETTER [N]   virus cores (A-Z)",
+                "gold N            Kite's gold, plus N",
+                "heal              the party at full HP/SP (field)",
+                "god               the party kept at full HP/SP, the fallen got up (on / off)",
+                "kill              every enemy here felled by Kite",
+                "protect           every enemy's protect broken (Data Drain)",
+                "gate A B C        the Chaos Gate's warp to the area of three keywords (or their ids) on this server",
+                "town N            to a Root Town (0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Lia Fail)",
+                "infection N       the bracelet's infection (0-100)",
+                "address ID        a member's address (call them: PERSONAL > Party)",
+                "invite_party ID   a character into the party whatever the story says (a town: now, at the gate; a field: with the next area)",
+                "exp N             N experience to each member in a field or dungeon (1000 a level)",
+                "flag N [VALUE]    event N's flag (hex VALUE sets it)",
+                "time              the play time",
+                "where             where the game is",
+            ]
+            .join("\n");
+        }
+        if cmd == "where" {
+            return Mode::title(self);
+        }
+        // A pad log's rules (the window writes them at power-on and as they
+        // change), or the console's in a run with no window.
+        if cmd == "rules" {
+            return self.rules.describe();
+        }
+        if cmd == "rule" {
+            return self.rules.apply_line(line).unwrap_or_else(|e| e);
+        }
+        if cmd == "gate" {
+            return self.gate(w.get(1..).unwrap_or_default().join(" ").as_str());
+        }
+        if cmd == "items" {
+            return self.items(w.get(1..).unwrap_or_default().join(" ").as_str());
+        }
+        if cmd == "heal" {
+            return match &mut self.stage {
+                Stage::Area(a) => format!("healed {}", a.heal_party()),
+                _ => "heal works in a field or dungeon".into(),
+            };
+        }
+        if cmd == "god" {
+            self.god = !self.god;
+            return format!("god mode {}", if self.god { "on" } else { "off" });
+        }
+        if cmd == "kill" {
+            return match &mut self.stage {
+                Stage::Area(a) => format!("{} felled", a.kill_enemies()),
+                _ => "kill works in a field or dungeon".into(),
+            };
+        }
+        if cmd == "town" {
+            use piney_data::world::Town;
+            let Some((n, town)) = num(1).and_then(|n| Some((n, Town::from_index(n)?))) else {
+                return "town N (0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Lia Fail)".into();
+            };
+            // As Gate Out's ChangeArea(0, town) goes: the scene's own
+            // change, its event task disabled and its tasks asleep.
+            let to = piney_world::area::kind::TOWN;
+            match &mut self.stage {
+                Stage::Area(a) => a.change_area(to, n),
+                _ => return "town works in The World (a town, field or dungeon)".into(),
+            }
+            return format!("to {town:?}");
+        }
+        if cmd == "invite_party" {
+            return self.invite_party(num(1));
+        }
+        if cmd == "exp" {
+            return match (&mut self.stage, num(1).filter(|n| (1..=30000).contains(n))) {
+                (Stage::Area(a), Some(n)) => format!("{n} exp to {} members", a.give_exp(n as i16)),
+                (_, None) => "exp N (1-30000; 1000 a level)".into(),
+                _ => "exp works in a field or dungeon".into(),
+            };
+        }
+        if cmd == "protect" {
+            return match &mut self.stage {
+                Stage::Area(a) => format!("{} protects broken for 60 s", a.break_protects()),
+                _ => "protect works in a field or dungeon".into(),
+            };
+        }
+        let Some(save) = self.save_mut() else { return "no save here yet".into() };
+        match cmd {
+            "item" => match (num(1), num(2)) {
+                (Some(cat), Some(id)) => {
+                    let n = num(3).unwrap_or(1);
+                    save.add_item(0, cat as i16, id as i16, n as i16);
+                    format!("item {cat} {id} x{n} to Kite")
+                }
+                _ => "item CAT ID [N]".into(),
+            },
+            "core" => {
+                let letter = w.get(1).and_then(|s| s.chars().next()).map(|c| c.to_ascii_uppercase());
+                match letter.filter(char::is_ascii_uppercase) {
+                    Some(c) => {
+                        let n = num(2).unwrap_or(1);
+                        save.add_item(0, 15, (c as u8 - b'A') as i16, n as i16);
+                        format!("Virus Core {c} x{n}")
+                    }
+                    None => "core LETTER [N]".into(),
+                }
+            }
+            "infection" => match num(1) {
+                Some(n) => {
+                    let v = n.clamp(0, 100) as i16;
+                    save.set_i16(piney_battle::rules::exp::SAVE_EROSION, v);
+                    format!("infection {v}%")
+                }
+                None => {
+                    format!("infection {}% (infection N sets it)", save.i16(piney_battle::rules::exp::SAVE_EROSION))
+                }
+            },
+            "gold" => match num(1) {
+                Some(n) => {
+                    let g = save.gold(0).saturating_add(n).clamp(0, 9_999_999);
+                    save.set_gold(0, g);
+                    format!("gold {g}")
+                }
+                None => "gold N".into(),
+            },
+            "flag" => match num(1).and_then(|n| usize::try_from(n).ok()).filter(|&n| n < 512) {
+                Some(n) => {
+                    if let Some(v) = w.get(2).and_then(|s| u64::from_str_radix(s.trim_start_matches("0x"), 16).ok()) {
+                        save.set_event_flag(n, v);
+                    }
+                    format!("event {n}: {:#x}", save.event_flag(n))
+                }
+                None => "flag N [VALUE]".into(),
+            },
+            "address" => match num(1).filter(|id| (1..18).contains(id)) {
+                Some(id) => {
+                    let w = save.member_word(offset::PARTY_MEMBER_FLAG) | (1 << id);
+                    save.set_member_word(offset::PARTY_MEMBER_FLAG, w);
+                    format!("member address {id}")
+                }
+                None => "address ID (1-17: 2 Orca, 15 BlackRose, 1 Mia, 10 Elk...)".into(),
+            },
+            "time" => {
+                let t = save.play_time() / 60;
+                format!("play time {}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60)
+            }
+            _ => format!("unknown: {cmd} (help)"),
+        }
+    }
+
+    /// The console's `gate A B C`: the Chaos Gate's own warp
+    /// (`WORLD_MAN::SetGenerateCode`, [`SceneTo::Words`]) to the area the
+    /// three keywords make on the server the party is on, from anywhere in
+    /// The World. A keyword may be two words; ids are taken too.
+    pub(super) fn gate(&mut self, text: &str) -> String {
+        if !matches!(self.stage, Stage::Area(_)) {
+            return "gate works in The World (a town, field or dungeon)".into();
+        }
+        let server = piney_data::world::Server::from_index(self.scene().server);
+        let Some(codex) = self.codex() else { return "gate: no tables".into() };
+        let Some(words) = codex.keywords.parse_address(text) else {
+            return "gate A B C: three keywords, A B C in order (the launcher's Database lists them)".into();
+        };
+        let on = server.map_or_else(String::new, |s| format!(" on the {}", codex.server_name(s)));
+        let said = format!("to {}{on}", codex.address(words));
+        self.change_request(SceneTo::Words(words));
+        said
+    }
+
+    /// The volume's reference, built the first time it is asked for.
+    pub(super) fn codex(&mut self) -> Option<&piney_codex::Codex> {
+        if self.codex.is_none() {
+            let v = crate::open_disc(&self.env.iso).and_then(|mut d| d.volume()).ok()?;
+            self.codex = Some(piney_codex::Codex::of(v));
+        }
+        self.codex.as_ref()
+    }
+
+    /// The console's `items [TEXT]`: the volume's items `item CAT ID`
+    /// takes ([`piney_codex`]), found by name or by `CAT ID`, or a whole
+    /// category; with no text the sixteen categories.
+    pub(super) fn items(&mut self, query: &str) -> String {
+        match self.codex() {
+            Some(codex) => items_answer(codex, query),
+            None => "items: no tables".into(),
+        }
+    }
+
+    /// The console's `invite_party ID`: `charTbl` row `id` into the party
+    /// whatever the story says, its address known too. In a Root Town it
+    /// joins at once (`ccParty::AddMember`, a character the registry does
+    /// not hold built at the Chaos Gate by `inviteSpc`); in a field or
+    /// dungeon it is registered with a slot and comes with the next area.
+    pub(super) fn invite_party(&mut self, id: Option<i32>) -> String {
+        use piney_event::ScriptSave;
+        let Some(id) = id.filter(|id| (1..=20).contains(id)) else {
+            return "invite_party ID (1-20: 2 Orca, 15 BlackRose, 1 Mia, 10 Elk...)".into();
+        };
+        if let Some(save) = self.save_mut() {
+            let w = save.member_word(offset::PARTY_MEMBER_FLAG) | (1 << id);
+            save.set_member_word(offset::PARTY_MEMBER_FLAG, w);
+        }
+        // ccParty::AddMember where the cast builds a newcomer (a town's
+        // Chaos Gate); elsewhere registered for the next area's Reboot.
+        let (party, slot, later) = match &mut self.stage {
+            Stage::Area(a) => {
+                let world = a.world_mut();
+                let party = world.party();
+                let (slot, later) = match party.contains(&id) {
+                    true => (-2, false),
+                    false => match world.party_add(id) {
+                        s if s >= 0 => (s, false),
+                        _ => (world.invite_next_area(id), true),
+                    },
+                };
+                if let Ok(s) = usize::try_from(slot) {
+                    a.set_menu_face(s, id);
+                }
+                (party, slot, later)
+            }
+            _ => return "invite_party works in The World (a town, field or dungeon)".into(),
+        };
+        match slot {
+            -2 => format!("{id} is in the party already ({party:?})"),
+            s if s < 0 => format!("no room for {id}: the party is {party:?} (PERSONAL > Party to remove one)"),
+            s if later => format!("{id} in slot {s}: with the next area"),
+            s => format!("{id} in slot {s}"),
+        }
+    }
+}
+
+/// The most rows `items` lists at once.
+pub(super) const ITEMS_SHOWN: usize = 40;
+
+/// `items`' answer: two columns, the console line and the item's name
+/// and price, as `help`'s are drawn; a lone `CAT ID` with its comment.
+pub(super) fn items_answer(codex: &piney_codex::Codex, query: &str) -> String {
+    use piney_codex::items::{Category, ItemId};
+    let row = |i: &piney_codex::items::Item| {
+        let line = i.id.console();
+        format!("{line:<17} {} ({} GP)", i.name.ascii(), i.price)
+    };
+    if query.is_empty() {
+        let mut out: Vec<String> = Category::ALL
+            .iter()
+            .map(|&c| format!("items {:<11} {} ({} rows)", c.number(), c.name(), codex.search("", Some(c)).count()))
+            .collect();
+        out.push("items TEXT  the items whose name has TEXT; item CAT ID [N] gives one".into());
+        return out.join("\n");
+    }
+    let mut words = query.split_whitespace().map(|s| s.parse::<i32>().ok());
+    let exact = match (words.next(), words.next(), words.next()) {
+        (Some(Some(c)), Some(Some(id)), None) => Some((Category::from_number(c), u16::try_from(id).ok())),
+        _ => None,
+    };
+    if let Some((cat, id)) = exact {
+        let item = cat.zip(id).and_then(|(category, id)| codex.item(ItemId { category, id }));
+        let Some(item) = item else { return format!("no item {query} in {}", codex.volume.title()) };
+        let mut out = vec![row(item)];
+        out.extend(item.comment.iter().map(|l| format!("  {}", l.ascii())));
+        return out.join("\n");
+    }
+    let category = query.parse::<i32>().ok().and_then(Category::from_number);
+    let found: Vec<&piney_codex::items::Item> = match category {
+        Some(c) => codex.search("", Some(c)).collect(),
+        None => codex.search(query, None).filter(|i| !i.name.is_empty()).collect(),
+    };
+    if found.is_empty() {
+        return format!("no item named like {query} in {}", codex.volume.title());
+    }
+    let mut out: Vec<String> = found.iter().take(ITEMS_SHOWN).map(|i| row(i)).collect();
+    if found.len() > ITEMS_SHOWN {
+        out.push(format!("... {} more: a longer TEXT narrows it", found.len() - ITEMS_SHOWN));
+    }
+    out.join("\n")
+}

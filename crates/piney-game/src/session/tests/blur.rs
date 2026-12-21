@@ -194,7 +194,8 @@ fn blur_shots() {
         // Every frame rendered: the feedback reads the frame before.
         fight(&mut s, 900, |s, frame| {
             i += 1;
-            let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+            let g =
+                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
             g.set_overlay(Mode::archive(s));
             g.render(frame);
             if !i.is_multiple_of(150) {

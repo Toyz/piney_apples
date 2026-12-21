@@ -212,7 +212,7 @@ impl Drive {
     pub fn new(s: &Session) -> Drive {
         Drive {
             pad: Pad::default(),
-            audio: Some(piney_audio::Audio::headless(&s.iso).expect("the sound")),
+            audio: Some(piney_audio::Audio::headless(&s.env.iso).expect("the sound")),
             buf: vec![0i16; 2 * 800],
             frames: 0,
             hundred: blake3::Hasher::new(),
@@ -734,7 +734,7 @@ pub(super) fn through_a_state_file(iso: &Path, s: Session, name: &str) -> Sessio
 /// them, then landed on frame 32's: the session that comes out of it.
 pub(super) fn through_the_rewind(iso: &Path, s: Session) -> Session {
     use crate::extra::states::tests as st;
-    let archive = s.archive.clone();
+    let archive = s.env.archive.clone();
     let mut r = st::Run::new(Box::new(s), None);
     let (mut ring, config) = (crate::extra::rewind::Ring::default(), crate::extra::rewind::tests::defaults());
     let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };

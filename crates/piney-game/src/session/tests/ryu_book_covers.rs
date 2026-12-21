@@ -21,7 +21,7 @@ fn in_town(s: &Session) -> bool {
 
 /// A new game's town on `v`, playing.
 fn town(v: Volume) -> Option<Session> {
-    use crate::session::area15::{hold, start};
+    use crate::session::tests::area15::{hold, start};
     let iso = work_iso(v)?;
     let mut d = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
@@ -86,7 +86,7 @@ fn each_ryu_book_plays_its_own_cover() {
 fn a_ryu_books_cover_takes_the_books_palette() {
     for v in [Volume::Inf, Volume::Mut] {
         let Some(mut s) = town(v) else { continue };
-        let backdrop = StreamFile::read(&s.archive, "str8800e").unwrap();
+        let backdrop = StreamFile::read(&s.env.archive, "str8800e").unwrap();
         let id = |name: &str| backdrop.sf.ccs.find_object(name).unwrap();
         let book3 = vec![(id(names::MAT_CLUT), id(names::CLT_X800BAC1C2))];
         assert_eq!(read_and_close(&mut s, v, 0).1, [Vec::new()], "{v:?} Book I first");
@@ -112,7 +112,7 @@ fn ryu_book_cover_shots() {
                 && shot.is_none()
                 && w.stream_frame() == Some(90)
             {
-                let mut g = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+                let mut g = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
                 g.set_overlay(Mode::archive(s));
                 g.render(frame);
                 shot = Some((g.target_size(), g.read_back(), w.stream_num()));

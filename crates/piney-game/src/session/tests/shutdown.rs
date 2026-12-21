@@ -110,7 +110,7 @@ fn shutdown_shots() {
         if f % 100 != 0 {
             continue;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
         g.set_overlay(Mode::archive(&s));
         g.render(&frame);
         let (wd, ht) = g.target_size();

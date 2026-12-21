@@ -74,7 +74,7 @@ impl Player {
 
     /// With a headless engine hearing everything from the session's start.
     fn hearing(s: Session) -> Self {
-        let audio = piney_audio::Audio::headless(&s.iso).unwrap();
+        let audio = piney_audio::Audio::headless(&s.env.iso).unwrap();
         Player { audio: Some(audio), ..Player::new(s) }
     }
 
@@ -176,8 +176,8 @@ impl Player {
     /// The last frame to `<dir>/<name>.png`, when shots are asked for.
     fn shot(&mut self, name: &str) {
         let (Some((dir, gs)), Some(frame)) = (self.shots.as_mut(), self.last.as_ref()) else { return };
-        let g =
-            gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(self.s.archive.clone())).unwrap());
+        let g = gs
+            .get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(self.s.env.archive.clone())).unwrap());
         g.set_overlay(Mode::archive(&self.s));
         g.render(frame);
         let (w, h) = g.target_size();

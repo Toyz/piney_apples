@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-682 entries: audio 53, battle 180, build 57, content 6, decomp 46, disc 6, engine 71, format 18, iop 3, render 141, save 30, script 69, test 303, tooling 84, ui 142, video 20, volumes 126, world 208. 209 entries still have open questions - [listed below](#still-open).
+683 entries: audio 53, battle 180, build 58, content 6, decomp 46, disc 6, engine 72, format 18, iop 3, render 141, save 30, script 69, test 304, tooling 84, ui 142, video 20, volumes 126, world 208. 209 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -694,6 +694,7 @@ The [reference](docs/README.md) says what is true now.
 | 680 | [Probe commands as types: one parsed request enum per probe](worklog/0680-probe-commands-as-types-one-parsed-request-enum-per-probe.md) | 2026-12-20 | tooling, test, build |
 | 681 | [Asset names as handles, slice 1: the executables' CCS names as constants, the per-frame lookups resolved once](worklog/0681-asset-names-as-handles-slice-1-the-executables-ccs-names-as.md) | 2026-12-20 | build, tooling, render |
 | 682 | [Asset names as handles, slice 2: names after floats, the executables' patterns, the hack menu's crystals by id](worklog/0682-asset-names-as-handles-slice-2-names-after-floats-the.md) | 2026-12-20 | build, tooling, ui |
+| 683 | [session.rs split: the tests out with one stick_toward, the production by concern, ModeEnv and Stage::leave](worklog/0683-session-rs-split-the-tests-out-with-one-stick-toward-the.md) | 2026-12-20 | build, engine, test |
 
 ## Still open
 

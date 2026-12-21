@@ -34,7 +34,7 @@ fn in_story_map(disc: &str, n: i32) -> Option<Session> {
 /// `frames` frames of `s`, every one rendered, the left stick turning
 /// after `walk`; the frames of play in `at` written as `{dir}/{name}-N.png`.
 fn shoot(s: &mut Session, dir: &str, name: &str, frames: u32, walk: u32, at: &[u32]) {
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     let mut pad = Pad::default();
     for n in 0..frames {
         let (lx, ly) = match n {

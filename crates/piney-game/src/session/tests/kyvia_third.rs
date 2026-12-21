@@ -40,7 +40,7 @@ struct Played {
 fn play(s: &mut Session, frames: u32, mut each: impl FnMut(&Session, &Frame, u32)) -> Played {
     let mut pad = Pad::default();
     let mut p = Played::default();
-    let audio = piney_audio::Audio::headless(&s.iso).ok();
+    let audio = piney_audio::Audio::headless(&s.env.iso).ok();
     let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
     s.console("god");
     for n in 0..frames {
@@ -183,7 +183,7 @@ fn kyvia_third_shots() {
     let Some(mut s) = event_308_disc() else { return };
     let mut gs: Option<piney_gs::Gs> = None;
     play(&mut s, 60_000, |s, frame, n| {
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let ball = match &s.stage {

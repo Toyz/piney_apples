@@ -220,7 +220,7 @@ fn kyvia_s_second_fight_shows_its_thunderbolts() {
 fn kyvias_arm_sweeps_with_its_after_images() {
     for (disc, s) in [("x01", event_108_disc()), ("x02", event_211_disc())] {
         let Some(mut s) = s else { continue };
-        let ccs = piney_data::ccs::Ccs::parse(s.archive.inflate_named(disc).unwrap()).unwrap();
+        let ccs = piney_data::ccs::Ccs::parse(s.env.archive.inflate_named(disc).unwrap()).unwrap();
         let arm = ccs.find_object("MDL_ex0bbod1").unwrap();
         let (mut shown, mut doubled) = (0u32, 0u32);
         fight(&mut s, 6000, |_, frame, _, now| {
@@ -261,7 +261,7 @@ fn gomora_morphs(frame: &Frame, disc: &str, ccs: &piney_data::ccs::Ccs, base: u3
 fn kyvias_gomoras_bend_through_their_shapes() {
     for (disc, s) in [("x01", event_108_disc()), ("x02", event_211_disc())] {
         let Some(mut s) = s else { continue };
-        let ccs = piney_data::ccs::Ccs::parse(s.archive.inflate_named(disc).unwrap()).unwrap();
+        let ccs = piney_data::ccs::Ccs::parse(s.env.archive.inflate_named(disc).unwrap()).unwrap();
         let base = ccs.find_object("MDL_ex01gom1").unwrap();
         let (mut targets, mut drawn, mut apart) = (BTreeMap::<String, u32>::new(), 0u32, 0u32);
         fight_leaning(
@@ -415,7 +415,7 @@ fn kyvia_gomora_shape_shots() {
     std::fs::create_dir_all(&dir).unwrap();
     for (disc, s) in [("x01", event_108_disc()), ("x02", event_211_disc())] {
         let Some(mut s) = s else { continue };
-        let ccs = piney_data::ccs::Ccs::parse(s.archive.inflate_named(disc).unwrap()).unwrap();
+        let ccs = piney_data::ccs::Ccs::parse(s.env.archive.inflate_named(disc).unwrap()).unwrap();
         let base = ccs.find_object("MDL_ex01gom1").unwrap();
         let mut shots = Shots::new(&dir);
         fight_leaning(

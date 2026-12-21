@@ -490,7 +490,7 @@ fn innis_unforced_shots() {
     let mut gs: Option<piney_gs::Gs> = None;
     innis_unforced(&mut s, 30000, |s, frame, i, casts| {
         let Some(c) = casts.last().filter(|c| [c.frame + 30, c.frame + 60].contains(&i)) else { return };
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (w, h) = g.target_size();
@@ -573,7 +573,8 @@ fn innis_shots() {
         let prot = census.effects.iter().any(|e| BREAK.contains(e) || RETURN.contains(e));
         let word = innis(c, me).map_or(0, |x| x.move_flg);
         if (matches!(act, 4 | 5) && i.is_multiple_of(10)) || (prot && i.is_multiple_of(4)) {
-            let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+            let g =
+                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
             g.set_overlay(Mode::archive(&s));
             g.render(&frame);
             let (w, h) = g.target_size();
@@ -703,7 +704,7 @@ fn gorre_shield_shots() {
         if on.is_empty() || !i.is_multiple_of(4) {
             return;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (w, h) = g.target_size();
@@ -744,7 +745,7 @@ fn gorre_kerse_shots() {
         if !(shown && n.is_multiple_of(2)) {
             continue;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
         g.set_overlay(Mode::archive(&s));
         g.render(&frame);
         let (w, h) = g.target_size();
@@ -793,7 +794,7 @@ struct BrotherSeen {
 /// Gorre's arena for `frames` frames from the boss's making, the party
 /// kept up and the event's lines moved on; `each` sees every frame.
 fn brothers_fight(s: &mut Session, frames: u32, mut each: impl FnMut(&Session, &Frame, u32)) -> Vec<BrotherSeen> {
-    let x51 = piney_desktop::assets::SceneFile::read(&s.archive, "x51").unwrap();
+    let x51 = piney_desktop::assets::SceneFile::read(&s.env.archive, "x51").unwrap();
     let mut pad = Pad::default();
     let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
     let (mut came, mut seen) = (None, Vec::new());
@@ -904,7 +905,7 @@ fn gorre_brothers_shots() {
     let Some(mut s) = event_218_arena() else { return };
     let mut gs: Option<piney_gs::Gs> = None;
     brothers_fight(&mut s, 4000, |s, frame, i| {
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         if i.is_multiple_of(100) {
@@ -946,8 +947,8 @@ fn gorre_brothers_model_shots() {
     }
     let arena = arena.expect("the fight");
     let white = piney_world::town::TownLights { ambient: [f32::to_bits(1.0); 4], ..Default::default() };
-    let file = piney_desktop::assets::SceneFile::read(&s.archive, "x51").unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let file = piney_desktop::assets::SceneFile::read(&s.env.archive, "x51").unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     let f = |x: f32| x.to_bits();
     for (clump, clip) in [
         (names::CMP_TRALL, names::ANM_EX51NUT),

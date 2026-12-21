@@ -43,13 +43,13 @@ fn to_opening(s: &mut Session, pad: &mut Pad, audio: &piney_audio::Audio, into: 
 #[test]
 fn the_quit_prompt_holds_the_game_and_its_sound() {
     let (Some(mut plain), Some(mut held)) = (session(false), session(false)) else { return };
-    let a = piney_audio::Audio::headless(&plain.iso).unwrap();
-    let b = piney_audio::Audio::headless(&held.iso).unwrap();
+    let a = piney_audio::Audio::headless(&plain.env.iso).unwrap();
+    let b = piney_audio::Audio::headless(&held.env.iso).unwrap();
     let (mut pa, mut pb) = (Pad::default(), Pad::default());
     let at = to_opening(&mut plain, &mut pa, &a, 240);
     assert_eq!(to_opening(&mut held, &mut pb, &b, 240), at);
     // Escape: the prompt's first frame steps the game once, then holds.
-    let iso = held.iso.clone();
+    let iso = held.env.iso.clone();
     let archive = Arc::new(Archive::new(Iso::open(&iso).unwrap().read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let fonts = crate::console_fonts(&iso, &archive).expect("the console's fonts");
     let mut q = QuitPrompt::open(piney_data::volume::Volume::Inf, &archive, fonts.clone(), held.save_copy());

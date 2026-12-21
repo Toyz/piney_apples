@@ -630,7 +630,7 @@ impl StoryPilot {
         };
         let server = w.server().clamp(0, 4);
         let words = &w.ui().texts().words;
-        let iso = s.iso.clone();
+        let iso = s.env.iso.clone();
         let level =
             |id: i32| save.i16(piney_data::save::by_id::spc_param(id as usize) + piney_data::save::offset::SPC_LEVEL);
         let next_lv = self.need(&iso, words, server, i32::from(next));
@@ -4153,7 +4153,7 @@ fn frame_cost_over_a_long_run() {
     // `PINEY_SURVEY_GS`: each frame drawn by a headless GS too, its texture
     // and pipeline counts and the draw's time printed.
     let mut gs = std::env::var_os("PINEY_SURVEY_GS")
-        .map(|_| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+        .map(|_| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
     let mut draw_ms = 0f64;
     let mut pad = Pad::default();
     let mut pilot = StoryPilot::default();
@@ -4208,8 +4208,8 @@ fn memory_over_a_long_run() {
     let frames: u64 = std::env::var("PINEY_SURVEY_FRAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(20000);
     let Some(mut s) = story_session_on(&disc, n, |st| st.vm.trace = None) else { return };
     s.console("god");
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
-    let audio = piney_audio::Audio::headless(&s.iso).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+    let audio = piney_audio::Audio::headless(&s.env.iso).unwrap();
     let mut chunk = vec![0i16; 1600];
     let mut pad = Pad::default();
     let mut pilot = StoryPilot::default();

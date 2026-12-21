@@ -242,7 +242,7 @@ fn breeder_race_shot() {
     std::fs::create_dir_all(&dir).unwrap();
     let Some(mut s) = dun_loireag(3, 4) else { return };
     let frame = speak_to_breeder(&mut s).expect("the breeder's list did not open");
-    let mut g = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut g = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     g.set_overlay(Mode::archive(&s));
     let mut shot = |frame: &piney_draw::Frame, name: &str| {
         g.render(frame);
@@ -553,7 +553,7 @@ fn flag_race_shots() {
         w.world_mut().state_mut().save.set_i32(GOLD, 1000);
     }
     speak_to_breeder(&mut s).expect("the breeder's list did not open");
-    let mut g = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut g = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     g.set_overlay(Mode::archive(&s));
     let mut shot = |frame: &piney_draw::Frame, name: &str| {
         g.render(frame);

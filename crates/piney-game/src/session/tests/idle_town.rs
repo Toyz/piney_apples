@@ -54,7 +54,7 @@ fn most(s: &mut Session, gs: &mut piney_gs::Gs, frames: u32) -> (usize, usize) {
 fn an_idle_town_draws_no_more_as_time_goes_on() {
     for disc in ["mutation", "outbreak", "quarantine"] {
         let Some(mut s) = in_carmina_gadelica(disc) else { continue };
-        let mut gs = match piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())) {
+        let mut gs = match piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())) {
             Ok(gs) => gs,
             Err(e) => return eprintln!("no GPU ({e}); skipped"),
         };

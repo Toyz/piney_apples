@@ -126,7 +126,7 @@ fn event_22_shot() {
     let Some(mut s) = story_22_in_mac_anu() else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/event22".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     let mut pad = Pad::default();
     let mut tinted = None;
     let mut flashed = None;
@@ -347,7 +347,7 @@ fn event_22_dungeon_shot() {
     let Some(mut s) = story_22_in_area_31(true) else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/event22".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     let mut pad = Pad::default();
     let mut tinted = None;
     for f in 0..3000u64 {
@@ -601,7 +601,7 @@ fn piros_follow_shots() {
     let Some((mut s, f0)) = mac_anu_with_piros() else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/event22".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     let mut pad = Pad::default();
     for f in f0..f0 + 700 {
         if f == f0 + 100

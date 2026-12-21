@@ -718,7 +718,7 @@ fn shrine_map_shots() {
     let Some(mut s) = in_area_23() else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/floors".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     walk_to_shrine(&mut s, 20_000, |s, _, frame| {
         gs.set_overlay(Mode::archive(s));
         gs.render(frame);
@@ -769,7 +769,7 @@ fn shrine_door_shots() {
     let Some(mut s) = in_area_23() else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/doors".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     let mut room = None;
     let mut since = 0u32;
     walk_to_shrine(&mut s, 20_000, |s, _, frame| {
@@ -940,7 +940,7 @@ fn event_29_shots() {
         .ok()
         .and_then(|v| v.split_once(',').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))))
         .unwrap_or((goal.0 as i32, goal.1 as i32));
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     let mut from: Option<u64> = None;
     let mut door_seen = None;
     let mut f = 0u64;
@@ -1270,7 +1270,7 @@ fn target_cursor_shot() {
     let Some(mut s) = in_story_dungeon(17, 0, 18, 0x7f, (0, 0)) else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/cursor".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     let mut pad = Pad::default();
     let mut seen = 0u32;
     let mut taken = 0;
@@ -1688,7 +1688,7 @@ fn grunty_food_shots() {
         w.entry_gimmick(37, at(120.0), [0; 4]);
         first
     };
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     let mut shot = |s: &Session, frame: &Frame, name: &str| {
         gs.set_overlay(Mode::archive(s));
         gs.render(frame);
@@ -1762,7 +1762,8 @@ fn object_menu_shots() {
                 return;
             }
             taken.push(shot.clone());
-            let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+            let g =
+                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
             g.set_overlay(Mode::archive(s));
             g.render(frame);
             let (wd, ht) = g.target_size();
@@ -1899,7 +1900,7 @@ fn symbol_shot() {
     let Some(mut s) = in_story_dungeon(17, 0, 18, 0x7f, (0, 2)) else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/symbol".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     let mut pad = Pad::default();
     let mut put_at = None;
     for f in 0..3000u64 {
@@ -1948,7 +1949,7 @@ fn symbol_shot() {
 /// goes on (a puff of smoke every other frame), still waiting (act 0).
 #[test]
 fn a_lake_symbol_glows_and_puffs() {
-    use crate::session::area15::{disc, hold, playing, start, wait};
+    use crate::session::tests::area15::{disc, hold, playing, start, wait};
     let Some((iso, archive)) = disc() else { return };
     let mut s = start(&iso, &archive, None);
     hold(&mut s, 128, 128, 200, |s| matches!(&s.stage, Stage::Area(t) if t.in_town()));

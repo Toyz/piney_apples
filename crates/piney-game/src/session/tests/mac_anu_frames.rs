@@ -36,11 +36,11 @@ struct Cell {
 #[ignore]
 fn mac_anu_frame_times() {
     let Some(mut s) = in_mac_anu() else { return };
-    let mut gs = match piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())) {
+    let mut gs = match piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())) {
         Ok(gs) => gs,
         Err(e) => return eprintln!("no GPU ({e}); skipped"),
     };
-    let audio = piney_audio::Audio::headless(&s.iso).ok();
+    let audio = piney_audio::Audio::headless(&s.env.iso).ok();
     let mut buf = vec![0i16; 2 * 800];
     let mut sounds = Vec::new();
     let slow = std::env::var("PINEY_FRAMES_MS").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(8.0);

@@ -1,0 +1,59 @@
+//! Not the game's: the options kept across the parts, and the rules'
+//! switches handed to the stage's saves.
+
+use super::*;
+
+impl Session {
+    /// The options kept across the parts ([`crate::settings`]): in a new
+    /// mode the kept ones put into its save (a mode's set-up may have made
+    /// its own); else, when the save's differ from those last seen, a menu
+    /// changed them, and the file takes them.
+    pub(super) fn keep_settings(&mut self) {
+        use crate::settings::Settings;
+        let Some(path) = self.settings_path.clone() else { return };
+        let stage = match &self.stage {
+            Stage::Title(_) => 0,
+            Stage::Desktop(_) => 1,
+            Stage::TopPage(_) => 2,
+            Stage::Area(_) => 3,
+            Stage::Gone => return,
+        };
+        let kept = self.settings;
+        let fresh = stage != self.settings_stage;
+        self.settings_stage = stage;
+        let save = match &mut self.stage {
+            Stage::Title(t) => Some(t.demo.save_mut()),
+            _ => self.save_mut(),
+        };
+        let Some(save) = save else { return };
+        let now = Settings::of(save);
+        match kept {
+            Some(k) if fresh && k != now => k.apply(save),
+            Some(k) if k != now => {
+                if let Err(e) = now.store(&path, Settings::save_keys()) {
+                    tracing::warn!("{}: {e}", path.display());
+                }
+                self.settings = Some(now);
+            }
+            Some(_) => {}
+            None => self.settings = Some(now),
+        }
+    }
+
+    /// Not the game's: the rules' switches and settings into the book of
+    /// every save state the stage holds (the title's two).
+    pub(super) fn configure_rules(&mut self) {
+        let c = &self.rules;
+        match &mut self.stage {
+            Stage::Title(t) => {
+                t.state.rules.configure(c);
+                t.demo.rules_mut().configure(c);
+            }
+            Stage::Desktop(d) => d.rules_mut().into_iter().for_each(|b| b.configure(c)),
+            Stage::TopPage(t) => t.rules_mut().into_iter().for_each(|b| b.configure(c)),
+            Stage::Area(a) => a.world_mut().state_mut().rules.configure(c),
+            Stage::Gone => {}
+        }
+        self.carry.state.rules.configure(c);
+    }
+}

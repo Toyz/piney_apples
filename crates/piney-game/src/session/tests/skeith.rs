@@ -257,7 +257,7 @@ fn skeith_shots() {
         if i % 30 != 29 && !(busy && i % 4 == 0) {
             return;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (w, h) = g.target_size();
@@ -288,7 +288,8 @@ fn skeith_act_shots() {
     let mut gs: Option<piney_gs::Gs> = None;
     run_forcing(&mut s, at + frames, Some((at - 1, act)), walk, |s, i, frame| {
         if i >= at && (i - at) % every == 0 {
-            let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+            let g =
+                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
             g.set_overlay(Mode::archive(s));
             g.render(frame);
             let (w, h) = g.target_size();
@@ -365,7 +366,7 @@ fn event_30_stream_shots() {
         if step < 700 {
             continue;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
         g.set_overlay(Mode::archive(&s));
         g.render(&frame);
         if step < 760 || !step.is_multiple_of(10) {
@@ -537,27 +538,6 @@ fn event_30_ends_with_skeith() {
     }
     assert!(titles.iter().any(|(_, k)| k.contains("stream 15")), "no ending movie: {titles:?}");
     assert!(titles.iter().any(|(_, k)| k.contains("staff roll")), "no staff roll: {titles:?}");
-}
-
-/// The stick pushed toward heading `h` (radians, the field's) with the
-/// camera turned `cam_z`: the nearest of 64 directions.
-fn stick_toward(cam_z: f32, h: f32) -> Raw {
-    use std::f32::consts::PI;
-    let want = (cam_z - PI - h).rem_euclid(2.0 * PI);
-    let mut best = (f32::MAX, Raw::default());
-    for k in 0..64 {
-        let a = k as f32 * PI / 32.0;
-        let (lx, ly) = ((128.0 + 127.0 * a.cos()) as u8, (128.0 + 127.0 * a.sin()) as u8);
-        let raw = Raw { analog: true, lx, ly, rx: 128, ry: 128, ..Raw::default() };
-        let mut p = Pad::default();
-        p.read(&raw);
-        let d = (p.dirc_l.rem_euclid(2.0 * PI) - want).abs();
-        let d = d.min(2.0 * PI - d);
-        if d < best.0 {
-            best = (d, raw);
-        }
-    }
-    best.1
 }
 
 /// Skeith drained through the menus, as a player does it: in event 30's
@@ -779,8 +759,9 @@ fn member_drain_shots() {
         if a.ui().ctrl.menu == 74 {
             n += 1;
             if n % 20 == 1 {
-                let g =
-                    gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+                let g = gs.get_or_insert_with(|| {
+                    piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap()
+                });
                 g.set_overlay(Mode::archive(&s));
                 g.render(&frame);
                 let (w, h) = g.target_size();
@@ -1069,7 +1050,8 @@ fn drain_side_effect_shots() {
         let mut gs: Option<piney_gs::Gs> = None;
         let (mut shots, mut n) = (Vec::new(), 0);
         let id = drain_with_side(side, |s, step, count, _, frame| {
-            let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+            let g =
+                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
             g.set_overlay(Mode::archive(s));
             g.render(frame);
             if step != 11 {

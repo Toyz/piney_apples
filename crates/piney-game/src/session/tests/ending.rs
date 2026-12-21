@@ -132,7 +132,7 @@ fn staff_roll_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/stfroll/shots".into());
     std::fs::create_dir_all(&dir).unwrap();
     let Some((mut s, mut pad)) = play_to_roll(|s, _| drop(s.take_events())) else { return };
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap();
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
     let beats = [160u32, 600, 3000, 8100, 8300, 9700, 9900, 10500, 11150, 11300, 11650, 11741];
     pad.read(&piney_input::Raw::default());
     for f in 1..=11_742u32 {
@@ -157,7 +157,7 @@ fn staff_roll_shots() {
 fn the_field_staff_roll_plays_alone() {
     let mut audio: Option<piney_audio::Audio> = None;
     let mut hear = |s: &mut Session, rate: u32| {
-        let a = audio.get_or_insert_with(|| piney_audio::Audio::headless(&s.iso).unwrap());
+        let a = audio.get_or_insert_with(|| piney_audio::Audio::headless(&s.env.iso).unwrap());
         crate::handle(s.take_events(), Some(a));
         a.frame();
         a.render(&mut vec![0i16; 1600 * rate as usize]);
@@ -249,7 +249,7 @@ fn issue_75_replay() {
         if shoot_at.contains(&f) || every.is_some_and(|n| f.is_multiple_of(n)) {
             let overlay = mode.archive();
             let Some(s) = mode.session() else { return };
-            let archive = s.archive.clone();
+            let archive = s.env.archive.clone();
             let gs = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap());
             gs.set_overlay(overlay);
             gs.render(frame);

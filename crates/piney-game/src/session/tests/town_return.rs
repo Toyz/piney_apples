@@ -6,7 +6,7 @@ use std::path::Path;
 
 use piney_data::volume::Volume;
 
-use crate::session::area15::{disc, hold, playing, start};
+use crate::session::tests::area15::{disc, hold, playing, start};
 
 use super::*;
 

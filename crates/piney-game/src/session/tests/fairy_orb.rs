@@ -391,7 +391,7 @@ fn read_the_book_of_law(s: &mut Session, ready: impl Fn(&Session) -> bool) -> (b
 /// carried out for an item used in a town, so no window and no sound.
 #[test]
 fn the_book_of_law_warns_in_town() {
-    use crate::session::area15::{disc, hold, start};
+    use crate::session::tests::area15::{disc, hold, start};
     let Some((iso, archive)) = disc() else { return };
     let mut s = start(&iso, &archive, None);
     let in_town = |s: &Session| matches!(&s.stage, Stage::Area(w) if w.in_town() && matches!(w.world().phase(), piney_world::Phase::Play(n) if n > 30));
@@ -416,7 +416,7 @@ fn the_book_of_law_warns_in_a_field() {
 /// Kite's record in the save carries the rise once the menu is shut.
 #[test]
 fn a_book_read_in_town_raises_the_stat() {
-    use crate::session::area15::{disc, hold, start};
+    use crate::session::tests::area15::{disc, hold, start};
     use piney_battle::param::{SpcParam, elm};
     let Some((iso, archive)) = disc() else { return };
     let mut s = start(&iso, &archive, None);
@@ -573,7 +573,7 @@ pub(super) fn read_ryu_book(
 /// waited for it for good.
 #[test]
 fn a_ryu_book_opens_in_town() {
-    use crate::session::area15::{disc, hold, start};
+    use crate::session::tests::area15::{disc, hold, start};
     let Some((iso, archive)) = disc() else { return };
     let mut s = start(&iso, &archive, None);
     let in_town = |s: &Session| matches!(&s.stage, Stage::Area(w) if w.in_town() && matches!(w.world().phase(), piney_world::Phase::Play(n) if n > 30));
@@ -587,7 +587,7 @@ fn a_ryu_book_opens_in_town() {
 /// closed the book.
 #[test]
 fn the_later_ryu_books_open_and_close() {
-    use crate::session::area15::{disc, hold, start};
+    use crate::session::tests::area15::{disc, hold, start};
     let Some((iso, archive)) = disc() else { return };
     for book in 3..8 {
         let mut s = start(&iso, &archive, None);

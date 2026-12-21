@@ -237,7 +237,7 @@ fn rare_walk(
     mut each: impl FnMut(&Session, &Frame),
 ) -> Option<()> {
     use piney_input::Raw;
-    let (iso, archive) = crate::session::area15::disc()?;
+    let (iso, archive) = crate::session::tests::area15::disc()?;
     let mut d = Iso::open(&iso).unwrap();
     let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     let data = piney_world::combat::BattleData::read(&mut d).unwrap();
@@ -386,7 +386,7 @@ fn a_members_rare_weapon_trails_in_town() {
 fn rare_weapon_aura_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/aura/shots".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let Some((_, data)) = crate::session::area15::disc() else { return };
+    let Some((_, data)) = crate::session::tests::area15::disc() else { return };
     let mut gs: Option<piney_gs::Gs> = None;
     for (name, field) in [("field", Some(14)), ("town", None)] {
         let mut k = 0;

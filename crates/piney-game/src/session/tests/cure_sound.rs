@@ -14,7 +14,7 @@ use super::*;
 /// heard over 120 frames with every event routed but SE `drop`.
 fn sounds_of_use(cat: u8, id: i16, drop: Option<usize>) -> Option<(Vec<usize>, i64)> {
     let (mut s, _) = in_field()?;
-    let audio = piney_audio::Audio::headless(&s.iso).ok()?;
+    let audio = piney_audio::Audio::headless(&s.env.iso).ok()?;
     let mut buf = vec![0i16; 2 * 800];
     let mut energy = 0i64;
     let mut pad = Pad::default();
@@ -193,7 +193,7 @@ struct MemberCure {
 /// engine from the first frame, SE `drop` held back.
 fn member_cure(disc: &str, event: i32, id: i16, sid: i32, cond: usize, drop: Option<usize>) -> Option<MemberCure> {
     let (mut s, _) = ride::in_field_on(disc, event)?;
-    let audio = piney_audio::Audio::headless(&s.iso).ok()?;
+    let audio = piney_audio::Audio::headless(&s.env.iso).ok()?;
     let mut buf = vec![0i16; 2 * 800];
     let mut pad = Pad::default();
     let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
@@ -292,7 +292,7 @@ fn a_members_cure_sounds_the_skill_start() {
 #[test]
 fn a_members_soul_sounds_its_heal() {
     let Some((mut s, _)) = ride::in_field_on("infection", 25) else { return };
-    let Ok(audio) = piney_audio::Audio::headless(&s.iso) else { return };
+    let Ok(audio) = piney_audio::Audio::headless(&s.env.iso) else { return };
     let mut buf = vec![0i16; 2 * 800];
     let mut pad = Pad::default();
     let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };

@@ -238,27 +238,6 @@ fn the_fallen_keep_no_condition_marker() {
     no_marker(&mut s, kite, worn, "a Mimic's blow");
 }
 
-/// The left stick that walks Kite toward heading `h` (radians,
-/// `atan2(dx, -dy)`) under a camera at rotation `cam_z`.
-fn stick_toward(cam_z: f32, h: f32) -> Raw {
-    use std::f32::consts::PI;
-    let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
-    let want = (cam_z - PI - h).rem_euclid(2.0 * PI);
-    let mut best = (f32::MAX, still);
-    for k in 0..64 {
-        let a = k as f32 * PI / 32.0;
-        let raw = Raw { lx: (128.0 + 127.0 * a.cos()) as u8, ly: (128.0 + 127.0 * a.sin()) as u8, ..still };
-        let mut p = Pad::default();
-        p.read(&raw);
-        let d = (p.dirc_l.rem_euclid(2.0 * PI) - want).abs();
-        let d = d.min(2.0 * PI - d);
-        if d < best.0 {
-            best = (d, raw);
-        }
-    }
-    best.1
-}
-
 /// Issue #36 (and #26's Elk, the report's Gardenia): a member spoken to and
 /// left at once froze for good: standing, saying nothing, taking no
 /// orders. Opening its menu sends `EntryAffect` 14 (`ccAI::Greeting`:

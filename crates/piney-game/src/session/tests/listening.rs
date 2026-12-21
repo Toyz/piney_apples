@@ -27,7 +27,7 @@ fn replay(log: &str, mut attach: impl FnMut(&mut piney_events::Events, Volume)) 
     let mut prints = Vec::new();
     let mut buf = vec![0i16; 2 * 800];
     let booted = |m: &mut dyn Mode| {
-        let volume = m.session().map(|s| s.volume).unwrap_or_default();
+        let volume = m.session().map(|s| s.env.volume).unwrap_or_default();
         attach(m.listeners().expect("the game's session has listeners"), volume);
     };
     crate::mode::launcher::replay_pad_log_booting(

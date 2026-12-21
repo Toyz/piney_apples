@@ -278,7 +278,7 @@ fn event_310_goodbyes_shots() {
         s.take_events();
         if n.is_multiple_of(30) {
             let gs =
-                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.archive.clone())).unwrap());
+                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
             gs.set_overlay(Mode::archive(&s));
             gs.render(&frame);
             let (w, h) = gs.target_size();
