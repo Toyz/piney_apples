@@ -3,7 +3,8 @@
 //! (`game.town` 4, the server Omega), new in Outbreak (Quarantine's is the
 //! same). A sky, 7 static models, and its own 19 glows (`EFF_se1_1ef1`) at
 //! the omni points that wait, then flicker through patterns from `fieldrand`
-//! (docs/engine/root-towns.md).
+//! (docs/engine/root-towns.md). Event 301 calls it Net Slum. Far off, a
+//! glow shows as a square: its border is opaque black, fogged, then added.
 
 use piney_data::classes::TownGameClass;
 use piney_data::names;

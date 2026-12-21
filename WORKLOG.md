@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-690 entries: audio 55, battle 184, build 62, content 6, decomp 47, disc 6, engine 73, format 18, iop 3, render 143, save 30, script 69, test 305, tooling 84, ui 143, video 20, volumes 126, world 209. 208 entries still have open questions - [listed below](#still-open).
+691 entries: audio 55, battle 184, build 62, content 6, decomp 47, disc 6, engine 73, format 18, iop 3, render 144, save 30, script 69, test 305, tooling 84, ui 143, video 20, volumes 127, world 210. 208 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -702,6 +702,7 @@ The [reference](docs/README.md) says what is true now.
 | 688 | [The kept loop keyed by its keeper; BossEnv.cc required](worklog/0688-the-kept-loop-keyed-by-its-keeper-bossenv-cc-required.md) | 2026-12-20 | audio, battle |
 | 689 | [Party movement borrows its world once](worklog/0689-party-movement-borrows-its-world-once.md) | 2026-12-20 | battle |
 | 690 | [Draw parameter structs: piney-world's model, anim and body draws](worklog/0690-draw-parameter-structs-piney-world-s-model-anim-and-body.md) | 2026-12-21 | render, build |
+| 691 | [GH 107: Net Slum's lamp squares are the game's own fog](worklog/0691-gh-107-net-slum-s-lamp-squares-are-the-game-s-own-fog.md) | 2026-12-21 | render, world, volumes |
 
 ## Still open
 
