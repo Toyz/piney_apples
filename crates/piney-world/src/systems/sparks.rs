@@ -145,7 +145,7 @@ impl Sparks {
             _ => None,
         };
         let clut = def.clut.zip(twin).and_then(|(old, twin)| {
-            let new = piney_data::keyed::intern(format!("{old}{twin}")).ok()?;
+            let new = piney_data::keyed::intern(&format!("{old}{twin}")).ok()?;
             Some(Clut::Change { new, old })
         });
         Ok(Sparks { rooms, sparks: Vec::new(), clut })

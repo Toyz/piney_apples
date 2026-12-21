@@ -35,15 +35,6 @@ pub struct Breaths {
     pub bursts: u64,
 }
 
-/// A name kept for the frames to come (the ambient sprites name their
-/// file and chunk by `&'static str`).
-fn keep(s: &str) -> &'static str {
-    thread_local! {
-        static KEPT: std::cell::RefCell<HashMap<String, &'static str>> = Default::default();
-    }
-    KEPT.with(|k| *k.borrow_mut().entry(s.to_string()).or_insert_with(|| Box::leak(s.to_string().into_boxed_str())))
-}
-
 struct World<'a> {
     hits: &'a mut Hits,
     frame: PlayerFrame,
@@ -88,22 +79,21 @@ impl Combat {
                 }
                 Show::Enemy(who, Call::BreathSet { slot, param, disp, transparency, act_cnt }) => {
                     let param = blocks::br_param(self.data.volume, param);
-                    let Some(node) = self.breaths.map.get(&(who, slot)).map(|b| b.info.node.clone()) else {
+                    let Some(node) = self.breaths.map.get(&(who, slot)).map(|b| b.info.node) else {
                         continue;
                     };
-                    let mut m = self.node_world(who, &node).unwrap_or(piney_battle::geom::UNIT);
+                    let mut m = self.node_world(who, node).unwrap_or(piney_battle::geom::UNIT);
                     if let Some(b) = self.breaths.map.get_mut(&(who, slot)) {
                         b.set(&param, disp, transparency, act_cnt, &mut m);
                     }
                 }
                 Show::Enemy(who, Call::BreathCtrl { slot }) => {
-                    let file = self.cast.get(who).map(|a| keep(&a.ch.body.file.stem));
+                    let file = self.cast.get(who).and_then(|a| piney_data::keyed::intern(&a.ch.body.file.stem).ok());
                     let Some(b) = self.breaths.map.get_mut(&(who, slot)) else { continue };
                     let mut w = World { hits, frame: PlayerFrame { bounds: frame.bounds, player: frame.player } };
                     let mut out = Vec::new();
                     b.ctrl(&mut w, &mut g.cc, &mut out);
-                    let eff = keep(&b.info.eff);
-                    let clut = (!b.info.clut.is_empty()).then(|| keep(&b.info.clut));
+                    let (eff, clut) = (b.info.eff, b.info.clut);
                     for o in out {
                         match o {
                             BreathOut::Draw { pos, scale, rotate, alpha, pattern, .. } => {

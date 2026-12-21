@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-685 entries: audio 53, battle 181, build 59, content 6, decomp 47, disc 6, engine 72, format 18, iop 3, render 142, save 30, script 69, test 305, tooling 84, ui 143, video 20, volumes 126, world 209. 208 entries still have open questions - [listed below](#still-open).
+686 entries: audio 53, battle 182, build 60, content 6, decomp 47, disc 6, engine 72, format 18, iop 3, render 142, save 30, script 69, test 305, tooling 84, ui 143, video 20, volumes 126, world 209. 208 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -697,6 +697,7 @@ The [reference](docs/README.md) says what is true now.
 | 683 | [session.rs split: the tests out with one stick_toward, the production by concern, ModeEnv and Stage::leave](worklog/0683-session-rs-split-the-tests-out-with-one-stick-toward-the.md) | 2026-12-20 | build, engine, test |
 | 684 | [The 20 unexplained names: palettes, twins, water and boss bodies reached as the game reaches them](worklog/0684-the-20-unexplained-names-palettes-twins-water-and-boss.md) | 2026-12-20 | decomp, render, battle, world |
 | 685 | [Desktop apps: one key repeat, one pad view, shared draws, one trace recorder](worklog/0685-desktop-apps-one-key-repeat-one-pad-view-shared-draws-one.md) | 2026-12-20 | ui, build, test |
+| 686 | [Breath names held as the tables hold them; one interner](worklog/0686-breath-names-held-as-the-tables-hold-them-one-interner.md) | 2026-12-20 | battle, build |
 
 ## Still open
 

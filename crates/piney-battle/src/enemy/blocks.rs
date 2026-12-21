@@ -99,13 +99,12 @@ pub fn dusts(volume: Volume, info: InfoRef, n: i32) -> Vec<[u8; EnemyDustInfo::S
 /// A breath's info with its names.
 pub fn br_info(volume: Volume, info: InfoRef) -> crate::enemy::breath::BrInfo {
     let Some(r) = breath_info(volume, info) else { return crate::enemy::breath::BrInfo::default() };
-    let text = |s: Option<&str>| s.unwrap_or_default().to_owned();
     crate::enemy::breath::BrInfo {
         kind: r.axis,
         smoke: r.eff_type,
-        node: text(r.obj_name),
-        eff: text(r.eff_name),
-        clut: text(r.clt_name),
+        node: r.obj_name.unwrap_or_default(),
+        eff: r.eff_name.unwrap_or_default(),
+        clut: r.clt_name.filter(|c| !c.is_empty()),
     }
 }
 

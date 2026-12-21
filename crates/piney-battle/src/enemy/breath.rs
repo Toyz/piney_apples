@@ -73,7 +73,7 @@ impl BrParam {
 }
 
 /// `ccEnemyBrInfo` (0x1c bytes): a breath's node and look.
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BrInfo {
     /// +0 0: the node's turn is taken turned by (pi/2, pi/2, 0) (the
     /// wyrms' and dragons' heads); 1 as it is (the dogs' necks).
@@ -81,10 +81,13 @@ pub struct BrInfo {
     /// +4 `effSmoke`'s kind for a burst.
     pub smoke: i32,
     /// +0x10 the clump's node the flames come from, +0x14 the flames'
-    /// effect chunk, +0x18 their palette chunk ("" for none).
-    pub node: String,
-    pub eff: String,
-    pub clut: String,
+    /// effect chunk, +0x18 their palette chunk.
+    #[serde(with = "piney_data::keyed::name")]
+    pub node: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::name")]
+    pub eff: piney_data::keyed::Name,
+    #[serde(with = "piney_data::keyed::name_opt")]
+    pub clut: Option<piney_data::keyed::Name>,
 }
 
 /// `ccEnemyBrPart` (0x48 bytes) with its `ccEff`'s fields that move.

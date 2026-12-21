@@ -807,7 +807,7 @@ const NAME_MAX: usize = 255;
 /// `name` as a `&'static str`: the one kept before, or kept now. A run
 /// keeps each distinct name once, however many states it loads (or names
 /// the game builds, as `DUNGEON::ChangeClut` builds a palette's).
-pub fn intern(name: String) -> std::result::Result<&'static str, String> {
+pub fn intern(name: &str) -> std::result::Result<&'static str, String> {
     if name.len() > NAME_MAX {
         return Err(format!("a name of {} bytes", name.len()));
     }
@@ -815,7 +815,7 @@ pub fn intern(name: String) -> std::result::Result<&'static str, String> {
     if let Some(&kept) = names.iter().find(|&&n| n == name) {
         return Ok(kept);
     }
-    let kept: &'static str = Box::leak(name.into_boxed_str());
+    let kept: &'static str = Box::leak(name.into());
     names.push(kept);
     Ok(kept)
 }
@@ -834,7 +834,7 @@ pub mod name {
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<&'static str, D::Error> {
-        intern(String::deserialize(d)?).map_err(|e| D::Error::custom(wrong(e)))
+        intern(&String::deserialize(d)?).map_err(|e| D::Error::custom(wrong(e)))
     }
 }
 
@@ -847,7 +847,7 @@ pub mod name_opt {
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<&'static str>, D::Error> {
-        Option::<String>::deserialize(d)?.map(intern).transpose().map_err(|e| D::Error::custom(wrong(e)))
+        Option::<String>::deserialize(d)?.as_deref().map(intern).transpose().map_err(|e| D::Error::custom(wrong(e)))
     }
 }
 
@@ -861,7 +861,7 @@ pub mod names {
 
     pub fn deserialize<'de, D: Deserializer<'de>, const N: usize>(d: D) -> std::result::Result<[Name; N], D::Error> {
         let read: Vec<String> = Vec::deserialize(d)?;
-        let kept: std::result::Result<Vec<Name>, String> = read.into_iter().map(intern).collect();
+        let kept: std::result::Result<Vec<Name>, String> = read.iter().map(|n| intern(n)).collect();
         let kept = kept.map_err(|e| D::Error::custom(wrong(e)))?;
         kept.try_into().map_err(|v: Vec<Name>| D::Error::invalid_length(v.len(), &"the array's names"))
     }
@@ -883,7 +883,7 @@ pub mod names_opt {
     ) -> std::result::Result<[Option<Name>; N], D::Error> {
         let read: Vec<Option<String>> = Vec::deserialize(d)?;
         let kept: std::result::Result<Vec<Option<Name>>, String> =
-            read.into_iter().map(|n| n.map(intern).transpose()).collect();
+            read.iter().map(|n| n.as_deref().map(intern).transpose()).collect();
         let kept = kept.map_err(|e| D::Error::custom(wrong(e)))?;
         kept.try_into().map_err(|v: Vec<Option<Name>>| D::Error::invalid_length(v.len(), &"the array's names"))
     }
@@ -907,7 +907,7 @@ impl Wired for Name {
     }
 
     fn unwire(wire: String) -> std::result::Result<Name, String> {
-        intern(wire)
+        intern(&wire)
     }
 }
 

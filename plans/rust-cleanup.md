@@ -685,8 +685,11 @@ Where the code does by hand, per kind, what a system should do once:
 
 - [x] `Rc<RefCell<TownPcs>>` owned by `World`, passed `&mut`. (worklog 594:
       owned by the one NPC list, `Npcs`, and lent `&mut` to each PC.)
-- [ ] `combat/breath.rs` leaking interner: sprite names `Rc<str>` (one
-      `EffSprite` and `EffCache` for the four sprite types).
+- [x] `combat/breath.rs` leaking interner: sprite names `Rc<str>` (one
+      `EffSprite` and `EffCache` for the four sprite types). (worklog 686:
+      `BrInfo` holds the tables' `&'static str` names; the file stem goes
+      through the one `keyed::intern`; the one `EffSprite` and piney-game's
+      `fx::sprites` cache were already in place. `Rc<str>` not taken.)
 - [ ] `VOICE_ENGLISH` / `DVD` OnceLocks into `SessionOptions`.
 - [ ] Audio's `kept_loop` belongs to Magus; `BossEnv.cc` required (no
       throwaway generator); `RefCell<&mut W>` in party motion and kite into
