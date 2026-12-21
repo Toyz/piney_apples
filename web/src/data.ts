@@ -185,7 +185,7 @@ export const FEATURES: Feature[] = [
 ];
 
 export const ENGINE_SPECS: [string, string][] = [
-  ["Type", "Cleanroom engine rebuild. Not an emulator, not a static recompilation — the engine is rewritten in Rust, subsystem by subsystem."],
+  ["Type", "Engine rebuild. Not an emulator, not a static recompilation — the engine is rewritten in Rust, subsystem by subsystem."],
   ["Language", "Rust, organised across 25 workspace crates"],
   ["Verification", "Over 1,200 tests and 85 parity harnesses running the game's own functions in an EE interpreter beside the native port"],
   ["Graphics", "The game's draw lists through a faithful GS model on wgpu (Vulkan, DirectX 12, or Metal)"],

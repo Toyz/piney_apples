@@ -2,7 +2,7 @@ import { LoomElement, component, styles, css, query, observer, animationFrame, m
 import { VOLUMES, chosen, wallpaper, scanlines, reducedMotion, isReducedMotion, type Wallpaper } from "../data";
 
 /**
- * Four rich, procedural 3D cleanroom `.hack//IMOQ` geometric worlds in `<pa-gate>`:
+ * Four rich, procedural 3D `.hack//IMOQ` geometric worlds in `<pa-gate>`:
  * 1. twilight (ALTIMIT Amber):
  *    - 3D perspective golden cyber-wave terrain stretching to a glowing twilight horizon
  *    - Monumental tilted 3D Chaos-Gate astrolabe (counter-rotating 3D rings, rune ticks,

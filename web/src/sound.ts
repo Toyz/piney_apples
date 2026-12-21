@@ -1,5 +1,5 @@
 /**
- * Cleanroom Web Audio synthesizer for subtle ALTIMIT-inspired UI tones.
+ * Web Audio synthesizer for subtle ALTIMIT-inspired UI tones.
  * Zero external audio files; silent unless explicitly enabled in Audio or top bar.
  */
 import { sfxEnabled } from "./data";

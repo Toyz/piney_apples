@@ -109,7 +109,7 @@ export const APP_LIST: AppSpec[] = [
     label: "The World",
     title: "The World",
     subtitle: "download, launcher & quick start",
-    summary: "Cleanroom Rust engine rebuild of .hack//IMOQ for Windows, Linux and Steam Deck, built locally from your own discs.",
+    summary: "Rust engine rebuild of .hack//IMOQ for Windows, Linux and Steam Deck, built locally from your own discs.",
     path: "/",
     color: "#e8a848",
     icon: worldIcon,

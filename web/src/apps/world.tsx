@@ -632,7 +632,7 @@ export class WorldApp extends LoomElement {
             </div>
             <div class="foot-row">
               <span>Engine</span>
-              <strong>Cleanroom Rust</strong>
+              <strong>Rust</strong>
             </div>
             <div class="foot-links">
               <a href={REPO} target="_blank" rel="noopener">GitHub ↗</a>

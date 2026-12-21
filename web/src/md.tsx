@@ -1,5 +1,5 @@
 /**
- * Cleanroom DOM-only Markdown renderer (never innerHTML) for both GitHub release notes
+ * DOM-only Markdown renderer (never innerHTML) for both GitHub release notes
  * in Mailer and full cairns worklog entries in Web News.
  *
  * Supports:

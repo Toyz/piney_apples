@@ -86,7 +86,7 @@ const STANDING: Mail[] = [
     body: () => (
       <div class="welcome-body">
         <p class="brief-lead">
-          <strong>piney apples</strong> is a cleanroom Rust engine rebuild of <strong>.hack//IMOQ</strong> —
+          <strong>piney apples</strong> is a Rust engine rebuild of <strong>.hack//IMOQ</strong> —
           Infection, Mutation, Outbreak and Quarantine — built locally from your own PlayStation 2 discs.
         </p>
         <div class="pillars" aria-label="Core architecture principles">
@@ -101,7 +101,7 @@ const STANDING: Mail[] = [
             <span>85 parity harnesses run the original PS2 code in an EE interpreter beside the port until outputs match.</span>
           </div>
           <div class="pillar">
-            <span class="pillar-k">03 // CLEANROOM</span>
+            <span class="pillar-k">03 // YOUR DISCS</span>
             <strong>Zero disc data</strong>
             <span>Nothing from the PlayStation 2 games ships in the download — your build is generated locally from your ISOs.</span>
           </div>
