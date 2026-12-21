@@ -41,8 +41,9 @@ use piney_battle::event::{Event, Who};
 use piney_battle::param::*;
 use piney_battle::rand;
 use piney_battle::rand::Rand;
+use piney_battle::rules::BattleCx;
 use piney_battle::rules::affect;
-use piney_battle::rules::damage::{self, Roll};
+use piney_battle::rules::damage::{self, Attack, Roll};
 use piney_battle::rules::drain;
 use piney_battle::rules::exp;
 use piney_battle::rules::flow::{self, SkillRun};
@@ -759,18 +760,8 @@ fn answer(req: Req, tables: &mut Tables, saved: &mut HashMap<usize, SkillParam>,
         Req::Damage { att: Rec(att), tgt: Rec(mut tgt), sk: Rec(sk), mag, h, env: Rec(env), seed, listed } => {
             let mut rng = Rand(seed);
             let mut ev = Vec::new();
-            let r = damage::calc_battle_damage(
-                tables,
-                &att,
-                &mut tgt,
-                &sk,
-                mag,
-                Roll::from_h(h),
-                listed,
-                &mut rng,
-                &env,
-                &mut ev,
-            );
+            let sw = damage::Swing::new(&sk, mag, Roll::from_h(h), listed);
+            let r = damage::calc_battle_damage(tables, &att, &mut tgt, sw, &mut rng, &env, &mut ev);
             let n = Names { me: "att", target: "t", chars: vec![], ai: att.has_ai };
             format!("{{\"ret\":{},\"rand\":{},\"calls\":{},\"tgt\":{}}}", r.dmg, rng.0, calls(&ev, &n), state(&tgt))
         }
@@ -779,7 +770,8 @@ fn answer(req: Req, tables: &mut Tables, saved: &mut HashMap<usize, SkillParam>,
             let ai = att.has_ai;
             let mut s = pair_scene(att, tgt);
             let mut ev = Vec::new();
-            let n = damage::skill_damage(tables, &mut s, 0, 1, &sk, &mut ac, sid, &mut rng, &env, &mut ev);
+            let mut cx = BattleCx { t: tables, scene: &mut s, rng: &mut rng, env: &env, ev: &mut ev };
+            let n = damage::skill_damage(&mut cx, Attack { me: 0, sk: &sk, sid }, 1, &mut ac);
             let names = Names { me: "att", target: "t", chars: vec!["att".into(), "t".into()], ai };
             format!(
                 "{{\"ret\":{},\"ac\":{},\"rand\":{},\"calls\":{},\"tgt\":{}}}",
@@ -1041,19 +1033,20 @@ fn scene_request(tables: &Tables, mut s: Scene, Acting { me, op }: SceneOp) -> S
     let ret = match op {
         Op::Skilldmg { target, sk: Rec(sk), sid, mut ac, env: Rec(env), seed } => {
             rng = Rand(seed);
-            let r = damage::skill_damage(tables, &mut s, me, target, &sk, &mut ac, sid, &mut rng, &env, &mut ev);
+            let mut cx = BattleCx { t: tables, scene: &mut s, rng: &mut rng, env: &env, ev: &mut ev };
+            let r = damage::skill_damage(&mut cx, Attack { me, sk: &sk, sid }, target, &mut ac);
             extra = format!(",\"ac\":{ac}");
             r
         }
         Op::Skilldmgat { pos, ttype, sk: Rec(sk), sid, env: Rec(env), seed } => {
             rng = Rand(seed);
-            damage::skill_damage_at(tables, &mut s, me, pos, ttype, &sk, sid, &mut rng, &env, &mut ev)
+            let mut cx = BattleCx { t: tables, scene: &mut s, rng: &mut rng, env: &env, ev: &mut ev };
+            damage::skill_damage_at(&mut cx, Attack { me, sk: &sk, sid }, pos, ttype)
         }
         Op::Skilldmg2 { target, pos, ttype, sk: Rec(sk), sid, mut ac, env: Rec(env), seed } => {
             rng = Rand(seed);
-            let r = damage::skill_damage2(
-                tables, &mut s, me, target, pos, ttype, &sk, &mut ac, sid, &mut rng, &env, &mut ev,
-            );
+            let mut cx = BattleCx { t: tables, scene: &mut s, rng: &mut rng, env: &env, ev: &mut ev };
+            let r = damage::skill_damage2(&mut cx, Attack { me, sk: &sk, sid }, target, pos, ttype, &mut ac);
             extra = format!(",\"ac\":{ac}");
             r
         }
@@ -1218,14 +1211,16 @@ fn scene_request(tables: &Tables, mut s: Scene, Acting { me, op }: SceneOp) -> S
         Op::Playernote { mut last, target, env: Rec(env), seed } => {
             s.chars[me].target_char = target.0;
             rng = Rand(seed);
-            flow::player_attack_note(tables, &mut s, me, &mut last, &mut rng, &env, &mut ev);
+            let mut cx = BattleCx { t: tables, scene: &mut s, rng: &mut rng, env: &env, ev: &mut ev };
+            flow::player_attack_note(&mut cx, me, &mut last);
             extra = format!(",\"dist\":{last}");
             0
         }
         Op::Fellownote { arms, dist_tg, target, env: Rec(env), seed } => {
             s.chars[me].target_char = target.0;
             rng = Rand(seed);
-            flow::fellow_attack_note(tables, &mut s, me, arms, dist_tg, &mut rng, &env, &mut ev);
+            let mut cx = BattleCx { t: tables, scene: &mut s, rng: &mut rng, env: &env, ev: &mut ev };
+            flow::fellow_attack_note(&mut cx, me, arms, dist_tg);
             0
         }
         Op::Affect { by, kind, p, running, menu, ids, seed } => {
@@ -1308,12 +1303,13 @@ fn skill_main(
         Main::Run { anim_done, annihilated } => (anim_done, annihilated),
         Main::NoteAffect(_) => (false, false),
     };
-    let f = flow::Frame { env, w2p: &id, anim_done, notes: &[], annihilated };
+    let f = flow::Frame { w2p: &id, anim_done, notes: &[], annihilated };
     let mut out = flow::MainOut::default();
+    let mut cx = BattleCx { t: tables, scene: s, rng, env, ev };
     let r = match pass {
-        Main::Run { .. } => i32::from(run.main(tables, s, &f, rng, ev, &mut out)),
+        Main::Run { .. } => i32::from(run.main(&mut cx, &f, &mut out)),
         Main::NoteAffect(kind) => {
-            run.note_event_affect(tables, s, &f, kind, rng, ev);
+            run.note_event_affect(&mut cx, &f, kind);
             0
         }
     };

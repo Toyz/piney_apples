@@ -13,6 +13,7 @@ use crate::chara::{AffectFunc, Char, Env, cdiv, check_char_attribute};
 use crate::event::{Event, Events, Who};
 use crate::param::{SkillParam, cond, elm, ty};
 use crate::rand::Rng;
+use crate::rules::BattleCx;
 use crate::rules::skill::{bits, skill_attribute};
 use crate::scene::Scene;
 use crate::tables::Tables;
@@ -130,45 +131,43 @@ const EXDEF: [(i32, usize); 8] = [
     (0x80, elm::DARK),
 ];
 
+/// One swing of `CalcBattleDamage(t, sk, mag, h)`: the skill, `mag` (a
+/// float's bits), how the hit is decided, and `listed`
+/// (`ccCheckTarget(this) && ccCheckTarget(t)`: both on the command lists).
+/// `self_hit`: the attacker is the target itself (a confused or charmed
+/// character's swing on itself), whose drains then read its HP after the
+/// HP drain.
+#[derive(Clone, Copy)]
+pub struct Swing<'s> {
+    pub sk: &'s SkillParam,
+    pub mag: u32,
+    pub roll: Roll,
+    pub listed: bool,
+    pub self_hit: bool,
+}
+
+impl<'s> Swing<'s> {
+    /// A swing on another character.
+    pub fn new(sk: &'s SkillParam, mag: u32, roll: Roll, listed: bool) -> Swing<'s> {
+        Swing { sk, mag, roll, listed, self_hit: false }
+    }
+}
+
 /// `ccChar::CalcBattleDamage(t, sk, mag, h)` (gcmn 0x0056d910): `att` hits
-/// `tgt` with `sk`. `listed` is `ccCheckTarget(this) && ccCheckTarget(t)`:
-/// both must be on the command lists. Emits the calls the game makes with
-/// `att` as [`Who::Me`] and `tgt` as [`Who::Target`], and updates `tgt`'s
-/// protect gauge. The roll and the formula are in docs/engine/battle.md
-/// ("Hit and damage").
-#[allow(clippy::too_many_arguments)]
+/// `tgt` with the swing. Emits the calls the game makes with `att` as
+/// [`Who::Me`] and `tgt` as [`Who::Target`], and updates `tgt`'s protect
+/// gauge. The roll and the formula are in docs/engine/battle.md ("Hit and
+/// damage").
 pub fn calc_battle_damage(
     t: &Tables,
     att: &Char,
     tgt: &mut Char,
-    sk: &SkillParam,
-    mag: u32,
-    roll: Roll,
-    listed: bool,
+    sw: Swing,
     rng: &mut dyn Rng,
     env: &Env,
     ev: &mut Events,
 ) -> Damage {
-    calc_battle_damage_on(t, att, tgt, sk, mag, roll, listed, false, rng, env, ev)
-}
-
-/// [`calc_battle_damage`] knowing whether the attacker is the target
-/// itself (`self_hit`: a confused or charmed character's swing on itself),
-/// whose drains then read its HP after the HP drain.
-#[allow(clippy::too_many_arguments)]
-fn calc_battle_damage_on(
-    t: &Tables,
-    att: &Char,
-    tgt: &mut Char,
-    sk: &SkillParam,
-    mag: u32,
-    roll: Roll,
-    listed: bool,
-    self_hit: bool,
-    rng: &mut dyn Rng,
-    env: &Env,
-    ev: &mut Events,
-) -> Damage {
+    let Swing { sk, mag, roll, listed, self_hit } = sw;
     let mut r = Damage { dmg: -1, ..Damage::default() };
     let ad = att.cond[cond::DEAD];
     if !listed || !(ad == 0 || ad == 1) || tgt.cond[cond::DEAD] != 0 {
@@ -293,8 +292,9 @@ fn calc_battle_damage_on(
                 dmg = 0;
             }
             if live && env.plcol != 0 && pf == 0 {
-                let ppdef = physical;
-                r.pp = protect(t, tgt, sk, mag, hit, adef, npd, &el, dmg, i32::from(bbt[atk_i]), ppdef, att.id(), ev);
+                let atk = i32::from(bbt[atk_i]);
+                let gauge = ProtectIn { hit, adef, npd, el, dmg, atk, physical, att_id: att.id() };
+                r.pp = protect(t, tgt, sw, &gauge, ev);
             }
             if stype & bits::PHYSICAL != 0 && live && sk.cost == 0 && pf == 0 {
                 dmg = battle_effects(att, tgt, dmg, self_hit, rng, ev);
@@ -309,27 +309,28 @@ fn calc_battle_damage_on(
     r
 }
 
+/// What the hit worked out that the protect gauge reads: the adjusted
+/// roll, the Exdefense kinds held, no protect damage (`npd`), the element
+/// damages, the damage, the attacker's attack stat and the kind.
+struct ProtectIn {
+    hit: i32,
+    adef: i32,
+    npd: bool,
+    el: [i32; 6],
+    dmg: i32,
+    atk: i32,
+    physical: bool,
+    att_id: i16,
+}
+
 /// The protect gauge (PP): a live hit on a foe fills `ccEnemyParam.PP`
 /// by the attack against the row's `pDefPP`/`mDefPP`; full, it breaks for
 /// 300 frames (the Data Drain window). A boss takes `hit / 80` instead of
 /// `hit / 100`, and a physical hit on a boss is capped at 9999 before
 /// `mag` rather than after. The drained form of an enemy never fills.
-#[allow(clippy::too_many_arguments)]
-fn protect(
-    t: &Tables,
-    tgt: &mut Char,
-    sk: &SkillParam,
-    mag: u32,
-    hit: i32,
-    adef: i32,
-    npd: bool,
-    el: &[i32; 6],
-    dmg: i32,
-    atk: i32,
-    physical: bool,
-    att_id: i16,
-    ev: &mut Events,
-) -> Option<i32> {
+fn protect(t: &Tables, tgt: &mut Char, sw: Swing, gauge: &ProtectIn, ev: &mut Events) -> Option<i32> {
+    let Swing { sk, mag, .. } = sw;
+    let &ProtectIn { hit, adef, npd, ref el, dmg, atk, physical, att_id } = gauge;
     let tt = tgt.ty();
     let boss = if tt & ty::ENEMY != 0 {
         if t.check_drain_enemy(i32::from(tgt.id())) {
@@ -475,25 +476,13 @@ pub fn place(ev: &mut [Event], me: usize, target: usize) {
 
 /// `CalcBattleDamage` between two characters of a scene, with the events
 /// on their scene indices.
-#[allow(clippy::too_many_arguments)]
-pub fn calc_damage_in(
-    t: &Tables,
-    scene: &mut Scene,
-    me: usize,
-    target: usize,
-    sk: &SkillParam,
-    mag: u32,
-    roll: Roll,
-    rng: &mut dyn Rng,
-    env: &Env,
-    ev: &mut Events,
-) -> Damage {
-    let listed = scene.listed(me) && scene.listed(target);
+pub fn calc_damage_in(cx: &mut BattleCx, me: usize, target: usize, sk: &SkillParam, mag: u32, roll: Roll) -> Damage {
+    let BattleCx { t, scene, rng, env, ev } = cx;
+    let sw = Swing { sk, mag, roll, listed: scene.listed(me) && scene.listed(target), self_hit: me == target };
     // Both through their `param`s: a sharer's lent its owner's.
     let att = scene.lend(me, |c| c.clone());
     let mut e = Events::new();
-    let r = scene
-        .lend(target, |tgt| calc_battle_damage_on(t, &att, tgt, sk, mag, roll, listed, me == target, rng, env, &mut e));
+    let r = scene.lend(target, |tgt| calc_battle_damage(t, &att, tgt, sw, &mut **rng, env, &mut e));
     place(&mut e, me, target);
     ev.extend(e);
     r
@@ -512,6 +501,74 @@ pub(crate) fn skill_damage_starts(volume: Volume, scene: &Scene, me: usize, targ
         && !(volume == Volume::Inf && scene.chars[target].dead())
 }
 
+/// A skill's damage calls: the attacker, the skill's row and its id.
+#[derive(Clone, Copy)]
+pub struct Attack<'s> {
+    pub me: usize,
+    pub sk: &'s SkillParam,
+    pub sid: i32,
+}
+
+impl Attack<'_> {
+    /// Whether the attacker can still strike: on the lists, `dead` 0 or 1.
+    fn standing(&self, scene: &Scene) -> bool {
+        let ad = scene.chars[self.me].cond[cond::DEAD];
+        scene.listed(self.me) && (ad == 0 || ad == 1)
+    }
+
+    /// The attribute critical on the aimed `target` (`ac_flag` 1): a sure
+    /// hit from here on, `ac_flag` left at -1 so later hits are doubled.
+    fn crit(&self, scene: &Scene, target: usize, ac_flag: &mut i16, h: &mut Roll, ev: &mut Events) {
+        if *ac_flag == 1 {
+            ev.push(Event::AttributeCriticalParticle(Who::Char(target)));
+            if scene.chars[self.me].id() != 0 {
+                ev.push(Event::ChatAttributeCritical(Who::Char(self.me)));
+            }
+            *h = Roll::Given(100);
+            *ac_flag = -1;
+        }
+    }
+
+    /// `CalcBattleDamage` on `c` and its `EntryAffect(1, dmg, sid)`; the
+    /// damage.
+    fn land(&self, cx: &mut BattleCx, c: usize, mag: u32, h: Roll) -> i16 {
+        let dmg = calc_damage_in(cx, self.me, c, self.sk, mag, h).dmg as i16;
+        cx.ev.push(Event::affect(Who::Char(c), Who::Char(self.me), 1, dmg, self.sid as i16, 0));
+        dmg
+    }
+
+    /// A party AI's hit on the aimed foe, reported to its AI.
+    fn chat(&self, scene: &Scene, c: usize, target: usize, dmg: i16, ev: &mut Events) {
+        let a = &scene.chars[self.me];
+        if c == target
+            && a.ty() & 6 != 0
+            && a.id() != 0
+            && a.party_flag != 0
+            && a.has_ai
+            && scene.chars[target].ty() & ty::FOE != 0
+        {
+            ev.push(Event::ChatAttack {
+                ai: Who::Char(self.me),
+                on: Who::Char(target),
+                dmg: i32::from(dmg),
+                sid: self.sid,
+            });
+        }
+    }
+
+    /// The x2 of an attribute critical on the aimed target, the x0.5 of a
+    /// splash skill's others, else 1.0.
+    fn mag(&self, c: usize, target: usize, ac_flag: i16) -> u32 {
+        if ac_flag != 0 && c == target {
+            F_TWO
+        } else if self.sk.ty & bits::SPLASH_HALF != 0 && c != target {
+            F_HALF
+        } else {
+            ONE
+        }
+    }
+}
+
 /// `ccSkillDamage(attacker, target, sk, acFlag, sid)` (gcmn 0x00573e60): a
 /// single-target skill (`targetRange <= 0`) hits the target; an area skill
 /// every living character of the target's side within `targetRange` (less its
@@ -520,95 +577,49 @@ pub(crate) fn skill_damage_starts(volume: Volume, scene: &Scene, me: usize, targ
 /// makes the aimed target a sure hit at x2 and stays -1 so later hits are
 /// doubled too; a splash skill's others (bit 0x8000) take x0.5. Returns the
 /// number of characters hit.
-#[allow(clippy::too_many_arguments)]
-pub fn skill_damage(
-    t: &Tables,
-    scene: &mut Scene,
-    me: usize,
-    target: usize,
-    sk: &SkillParam,
-    ac_flag: &mut i16,
-    sid: i32,
-    rng: &mut dyn Rng,
-    env: &Env,
-    ev: &mut Events,
-) -> i32 {
-    if !skill_damage_starts(t.volume, scene, me, target) {
+pub fn skill_damage(cx: &mut BattleCx, at: Attack, target: usize, ac_flag: &mut i16) -> i32 {
+    let (me, sk) = (at.me, at.sk);
+    if !skill_damage_starts(cx.t.volume, cx.scene, me, target) {
         return 0;
     }
-    let down = scene.chars[target].dead();
-    let splash = sk.ty & bits::SPLASH_HALF != 0;
-    let centred = sk.ty & bits::CENTRED_ON_USER != 0;
-    let tty = side_types(t.volume, scene.chars[target].ty());
+    let down = cx.scene.chars[target].dead();
+    let tty = side_types(cx.t.volume, cx.scene.chars[target].ty());
     let mut h = Roll::Draw;
-    let crit = |scene: &Scene, ac_flag: &mut i16, h: &mut Roll, ev: &mut Events| {
-        if *ac_flag == 1 {
-            ev.push(Event::AttributeCriticalParticle(Who::Char(target)));
-            if scene.chars[me].id() != 0 {
-                ev.push(Event::ChatAttributeCritical(Who::Char(me)));
-            }
-            *h = Roll::Given(100);
-            *ac_flag = -1;
-        }
-    };
-    let chat = |scene: &Scene, c: usize, dmg: i16, ev: &mut Events| {
-        let a = &scene.chars[me];
-        if c == target
-            && a.ty() & 6 != 0
-            && a.id() != 0
-            && a.party_flag != 0
-            && a.has_ai
-            && scene.chars[target].ty() & ty::FOE != 0
-        {
-            ev.push(Event::ChatAttack { ai: Who::Char(me), on: Who::Char(target), dmg: i32::from(dmg), sid });
-        }
-    };
-    if !ee::le(sk.target_range, 0) {
-        let centre = if centred { scene.chars[me].pos_p } else { scene.chars[target].pos_p };
-        let list: Vec<usize> = if tty & 6 != 0 {
-            scene.pc_list.clone()
-        } else if tty & ty::FOE != 0 {
-            scene.ene_list.clone()
-        } else {
+    if ee::le(sk.target_range, 0) {
+        if down {
             return 0;
-        };
-        let mut n = 0;
-        for c in list {
-            let ch = &scene.chars[c];
-            if tty & ch.ty() == 0 || ch.cond[cond::DEAD] != 0 {
-                continue;
-            }
-            if !ee::le(ground_distance(t.volume, ch, centre), sk.target_range) {
-                continue;
-            }
-            if c == target {
-                crit(scene, ac_flag, &mut h, ev);
-            }
-            let mag = if *ac_flag != 0 && c == target {
-                F_TWO
-            } else if splash && c != target {
-                F_HALF
-            } else {
-                ONE
-            };
-            let r = calc_damage_in(t, scene, me, c, sk, mag, h, rng, env, ev);
-            let dmg = r.dmg as i16;
-            ev.push(Event::affect(Who::Char(c), Who::Char(me), 1, dmg, sid as i16, 0));
-            chat(scene, c, dmg, ev);
-            n += 1;
         }
-        n
-    } else if down {
-        0
-    } else {
-        crit(scene, ac_flag, &mut h, ev);
-        let mag = if *ac_flag != 0 { F_TWO } else { ONE };
-        let r = calc_damage_in(t, scene, me, target, sk, mag, h, rng, env, ev);
-        let dmg = r.dmg as i16;
-        ev.push(Event::affect(Who::Char(target), Who::Char(me), 1, dmg, sid as i16, 0));
-        chat(scene, target, dmg, ev);
-        1
+        at.crit(cx.scene, target, ac_flag, &mut h, cx.ev);
+        let dmg = at.land(cx, target, at.mag(target, target, *ac_flag), h);
+        at.chat(cx.scene, target, target, dmg, cx.ev);
+        return 1;
     }
+    let centred = sk.ty & bits::CENTRED_ON_USER != 0;
+    let centre = if centred { cx.scene.chars[me].pos_p } else { cx.scene.chars[target].pos_p };
+    let list: Vec<usize> = if tty & 6 != 0 {
+        cx.scene.pc_list.clone()
+    } else if tty & ty::FOE != 0 {
+        cx.scene.ene_list.clone()
+    } else {
+        return 0;
+    };
+    let mut n = 0;
+    for c in list {
+        let ch = &cx.scene.chars[c];
+        if tty & ch.ty() == 0 || ch.cond[cond::DEAD] != 0 {
+            continue;
+        }
+        if !ee::le(ground_distance(cx.t.volume, ch, centre), sk.target_range) {
+            continue;
+        }
+        if c == target {
+            at.crit(cx.scene, target, ac_flag, &mut h, cx.ev);
+        }
+        let dmg = at.land(cx, c, at.mag(c, target, *ac_flag), h);
+        at.chat(cx.scene, c, target, dmg, cx.ev);
+        n += 1;
+    }
+    n
 }
 
 /// `ccSkillDamage(attacker, pos, ttype, sk, sid)` (gcmn 0x005743c0): an
@@ -617,41 +628,25 @@ pub fn skill_damage(
 /// `ttype`; the others of a splash skill take x0.5 (there is no aimed
 /// target here, so every one of them does), no attribute critical.
 /// Nothing for a single-target skill. Returns the number hit.
-#[allow(clippy::too_many_arguments)]
-pub fn skill_damage_at(
-    t: &Tables,
-    scene: &mut Scene,
-    me: usize,
-    pos: [u32; 4],
-    ttype: i32,
-    sk: &SkillParam,
-    sid: i32,
-    rng: &mut dyn Rng,
-    env: &Env,
-    ev: &mut Events,
-) -> i32 {
-    let ad = scene.chars[me].cond[cond::DEAD];
-    if !scene.listed(me) || !(ad == 0 || ad == 1) {
+pub fn skill_damage_at(cx: &mut BattleCx, at: Attack, pos: [u32; 4], ttype: i32) -> i32 {
+    let sk = at.sk;
+    if !at.standing(cx.scene) || ee::le(sk.target_range, 0) {
         return 0;
     }
-    if ee::le(sk.target_range, 0) {
-        return 0;
-    }
-    let centre = if sk.ty & bits::CENTRED_ON_USER != 0 { scene.chars[me].pos_p } else { pos };
-    let Some(list) = scene.side(ttype) else { return 0 };
-    let ttype = side_types(t.volume, ttype);
+    let centre = if sk.ty & bits::CENTRED_ON_USER != 0 { cx.scene.chars[at.me].pos_p } else { pos };
+    let Some(list) = cx.scene.side(ttype) else { return 0 };
+    let ttype = side_types(cx.t.volume, ttype);
     let mag = if sk.ty & bits::SPLASH_HALF != 0 { F_HALF } else { ONE };
     let mut n = 0;
     for c in list {
-        let ch = &scene.chars[c];
+        let ch = &cx.scene.chars[c];
         if ttype & ch.ty() == 0
             || ch.cond[cond::DEAD] != 0
-            || !ee::le(ground_distance(t.volume, ch, centre), sk.target_range)
+            || !ee::le(ground_distance(cx.t.volume, ch, centre), sk.target_range)
         {
             continue;
         }
-        let r = calc_damage_in(t, scene, me, c, sk, mag, Roll::Draw, rng, env, ev);
-        ev.push(Event::affect(Who::Char(c), Who::Char(me), 1, r.dmg as i16, sid as i16, 0));
+        at.land(cx, c, mag, Roll::Draw);
         n += 1;
     }
     n
@@ -663,87 +658,45 @@ pub fn skill_damage_at(
 /// attacker) over characters of type `ttype`; the aimed `target` gets the
 /// attribute critical if it is listed. A single-target call hits `target`
 /// if it is listed. Returns the number hit.
-#[allow(clippy::too_many_arguments)]
 pub fn skill_damage2(
-    t: &Tables,
-    scene: &mut Scene,
-    me: usize,
+    cx: &mut BattleCx,
+    at: Attack,
     target: usize,
     pos: [u32; 4],
     ttype: i32,
-    sk: &SkillParam,
     ac_flag: &mut i16,
-    sid: i32,
-    rng: &mut dyn Rng,
-    env: &Env,
-    ev: &mut Events,
 ) -> i32 {
-    let ad = scene.chars[me].cond[cond::DEAD];
-    if !scene.listed(me) || !(ad == 0 || ad == 1) {
+    let sk = at.sk;
+    if !at.standing(cx.scene) {
         return 0;
     }
-    let splash = sk.ty & bits::SPLASH_HALF != 0;
     let mut h = Roll::Draw;
-    let crit = |scene: &Scene, ac_flag: &mut i16, h: &mut Roll, ev: &mut Events| {
-        if *ac_flag == 1 {
-            ev.push(Event::AttributeCriticalParticle(Who::Char(target)));
-            if scene.chars[me].id() != 0 {
-                ev.push(Event::ChatAttributeCritical(Who::Char(me)));
-            }
-            *h = Roll::Given(100);
-            *ac_flag = -1;
-        }
-    };
-    let chat = |scene: &Scene, c: usize, dmg: i16, ev: &mut Events| {
-        let a = &scene.chars[me];
-        if c == target
-            && a.ty() & 6 != 0
-            && a.id() != 0
-            && a.party_flag != 0
-            && a.has_ai
-            && scene.chars[target].ty() & ty::FOE != 0
-        {
-            ev.push(Event::ChatAttack { ai: Who::Char(me), on: Who::Char(target), dmg: i32::from(dmg), sid });
-        }
-    };
     if ee::le(sk.target_range, 0) {
-        if !scene.listed(target) {
+        if !cx.scene.listed(target) {
             return 0;
         }
-        crit(scene, ac_flag, &mut h, ev);
-        let mag = if *ac_flag != 0 { F_TWO } else { ONE };
-        let r = calc_damage_in(t, scene, me, target, sk, mag, h, rng, env, ev);
-        let dmg = r.dmg as i16;
-        ev.push(Event::affect(Who::Char(target), Who::Char(me), 1, dmg, sid as i16, 0));
-        chat(scene, target, dmg, ev);
+        at.crit(cx.scene, target, ac_flag, &mut h, cx.ev);
+        let dmg = at.land(cx, target, at.mag(target, target, *ac_flag), h);
+        at.chat(cx.scene, target, target, dmg, cx.ev);
         return 1;
     }
-    let centre = if sk.ty & bits::CENTRED_ON_USER != 0 { scene.chars[me].pos_p } else { pos };
-    let Some(list) = scene.side(ttype) else { return 0 };
-    let ttype = side_types(t.volume, ttype);
+    let centre = if sk.ty & bits::CENTRED_ON_USER != 0 { cx.scene.chars[at.me].pos_p } else { pos };
+    let Some(list) = cx.scene.side(ttype) else { return 0 };
+    let ttype = side_types(cx.t.volume, ttype);
     let mut n = 0;
     for c in list {
-        let ch = &scene.chars[c];
+        let ch = &cx.scene.chars[c];
         if ttype & ch.ty() == 0
             || ch.cond[cond::DEAD] != 0
-            || !ee::le(ground_distance(t.volume, ch, centre), sk.target_range)
+            || !ee::le(ground_distance(cx.t.volume, ch, centre), sk.target_range)
         {
             continue;
         }
-        if c == target && scene.listed(target) {
-            crit(scene, ac_flag, &mut h, ev);
+        if c == target && cx.scene.listed(target) {
+            at.crit(cx.scene, target, ac_flag, &mut h, cx.ev);
         }
-        let mag = if *ac_flag != 0 && c == target {
-            F_TWO
-        } else if splash && c != target {
-            F_HALF
-        } else {
-            ONE
-        };
-        let r = calc_damage_in(t, scene, me, c, sk, mag, h, rng, env, ev);
-        let dmg = r.dmg as i16;
-        ev.push(Event::affect(Who::Char(c), Who::Char(me), 1, dmg, sid as i16, 0));
-        chat(scene, c, dmg, ev);
+        let dmg = at.land(cx, c, at.mag(c, target, *ac_flag), h);
+        at.chat(cx.scene, c, target, dmg, cx.ev);
         n += 1;
     }
     n
@@ -847,7 +800,8 @@ pub fn skill_damage_value(
     let mut tp2 = tp.clone();
     let mut none = || 0;
     let mut ev = Events::new();
-    let mut dmg = calc_battle_damage(t, cp, &mut tp2, sk, mag, Roll::Sure, cp_listed, &mut none, env, &mut ev).dmg;
+    let sw = Swing::new(sk, mag, Roll::Sure, cp_listed);
+    let mut dmg = calc_battle_damage(t, cp, &mut tp2, sw, &mut none, env, &mut ev).dmg;
     let s = sk.ty;
     if s & bits::PHYSICAL != 0 {
         let job = cp.spc().map(|p| i32::from(p.job)).unwrap_or(0);
@@ -883,9 +837,9 @@ mod tests {
         scene.add(Char::foe(t.enemies[bug].param.clone()), 1);
         let mut sk = t.skill(1).unwrap().clone();
         sk.target_range = 100f32.to_bits();
-        let mut none = || 0;
-        let env = Env::default();
-        skill_damage_at(&t, &mut scene, me, [0; 4], 0x20, &sk, 1, &mut none, &env, &mut Events::new())
+        let (mut none, env, mut ev) = (|| 0, Env::default(), Events::new());
+        let mut cx = BattleCx { t: &t, scene: &mut scene, rng: &mut none, env: &env, ev: &mut ev };
+        skill_damage_at(&mut cx, Attack { me, sk: &sk, sid: 1 }, [0; 4], 0x20)
     }
 
     /// An area skill aimed at a downed enemy with another beside it:
@@ -899,9 +853,9 @@ mod tests {
         scene.chars[down].cond[cond::DEAD] = 2;
         let mut sk = t.skill(1).unwrap().clone();
         sk.target_range = 100f32.to_bits();
-        let (mut none, mut ac) = (|| 0, 0);
-        let env = Env::default();
-        skill_damage(&t, &mut scene, me, down, &sk, &mut ac, 1, &mut none, &env, &mut Events::new())
+        let (mut none, mut ac, env, mut ev) = (|| 0, 0, Env::default(), Events::new());
+        let mut cx = BattleCx { t: &t, scene: &mut scene, rng: &mut none, env: &env, ev: &mut ev };
+        skill_damage(&mut cx, Attack { me, sk: &sk, sid: 1 }, down, &mut ac)
     }
 
     #[test]
@@ -923,8 +877,8 @@ mod tests {
         foe.real_mut()[def] -= by;
         let (sk, mut none) = (t.skill(sid).unwrap().clone(), || 0);
         let env = Env::default();
-        calc_battle_damage(&t, &kite, &mut foe, &sk, ONE, Roll::Quiet(100), true, &mut none, &env, &mut Events::new())
-            .dmg
+        let sw = Swing::new(&sk, ONE, Roll::Quiet(100), true);
+        calc_battle_damage(&t, &kite, &mut foe, sw, &mut none, &env, &mut Events::new()).dmg
     }
 
     /// Exdefense (docs/engine/battle.md): Black Death (row 176, 2) takes

@@ -1770,9 +1770,8 @@ impl BossBase {
         let listed = true;
         let (t, env) = (cx.t, cx.env);
         let (rand, ev) = (&mut *cx.rand, &mut cx.ev);
-        let d = cx
-            .scene
-            .lend(m, |tgt| damage::calc_battle_damage(t, &att, tgt, sk, ONE, Roll::Draw, listed, rand, env, ev));
+        let sw = damage::Swing::new(sk, ONE, Roll::Draw, listed);
+        let d = cx.scene.lend(m, |tgt| damage::calc_battle_damage(t, &att, tgt, sw, rand, env, ev));
         let mut dmg = d.dmg as i16;
         if half {
             dmg = ee::to_int(ee::mul(ee::from_int(i32::from(dmg)), HALF)) as i16;

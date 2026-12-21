@@ -20,6 +20,7 @@ use crate::event::{Event, Events, Who};
 use crate::geom::*;
 use crate::param::{SkillParam, cond, ty};
 use crate::rand::Rng;
+use crate::rules::BattleCx;
 use crate::rules::affect::{self, AffectCtx};
 use crate::rules::damage::{self, Roll};
 use crate::rules::skill::{self, bits};
@@ -665,18 +666,8 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// events handed on) and `EntryAffect(1, dmg, 0)`.
     fn hit(&mut self, me: usize, c: usize, sk: &SkillParam, mag: F) {
         let mut ev = Events::new();
-        let r = damage::calc_damage_in(
-            self.ai.t,
-            self.ai.scene,
-            me,
-            c,
-            sk,
-            mag,
-            Roll::Draw,
-            self.ai.rand,
-            self.env,
-            &mut ev,
-        );
+        let mut cx = BattleCx { t: self.ai.t, scene: self.ai.scene, rng: self.ai.rand, env: self.env, ev: &mut ev };
+        let r = damage::calc_damage_in(&mut cx, me, c, sk, mag, Roll::Draw);
         for x in ev {
             self.event(me, x);
         }

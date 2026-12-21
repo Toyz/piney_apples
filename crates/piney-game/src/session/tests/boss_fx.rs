@@ -91,18 +91,8 @@ fn break_protect(c: &mut Combat, me: usize, sid: i32) -> bool {
     let mut rng = piney_battle::rand::Rand::new(1);
     let mut ev = Vec::new();
     let roll = piney_battle::rules::damage::Roll::Given(100);
-    piney_battle::rules::damage::calc_damage_in(
-        &d.t,
-        &mut c.scene,
-        k,
-        me,
-        &sk,
-        piney_effect::ONE,
-        roll,
-        &mut rng,
-        &env,
-        &mut ev,
-    );
+    let mut cx = piney_battle::rules::BattleCx { t: &d.t, scene: &mut c.scene, rng: &mut rng, env: &env, ev: &mut ev };
+    piney_battle::rules::damage::calc_damage_in(&mut cx, k, me, &sk, piney_effect::ONE, roll);
     let broke = ev.iter().any(|e| matches!(e, Rule::Protect { broken: 0, .. }));
     c.shows.extend(ev.into_iter().map(Show::Rule));
     broke

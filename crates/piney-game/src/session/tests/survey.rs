@@ -1786,19 +1786,8 @@ impl StoryPilot {
             let (mut none, env) = (|| 0, piney_battle::chara::Env::default());
             let roll = piney_battle::rules::damage::Roll::Quiet(100);
             let one = piney_data::vu0::ONE;
-            piney_battle::rules::damage::calc_battle_damage(
-                t,
-                k,
-                &mut tgt,
-                sk,
-                one,
-                roll,
-                true,
-                &mut none,
-                &env,
-                &mut Vec::new(),
-            )
-            .dmg
+            let sw = piney_battle::rules::damage::Swing::new(sk, one, roll, true);
+            piney_battle::rules::damage::calc_battle_damage(t, k, &mut tgt, sw, &mut none, &env, &mut Vec::new()).dmg
         };
         let hurts = |sid: i32| t.skill(sid).is_none_or(|sk| foe.is_none_or(|e| sure(e, sk) != 0));
         // Foe `e` barred by its Exdefense from blows (kind 1) or spells (2).
@@ -3497,14 +3486,12 @@ fn kite_hit(c: &piney_world::combat::Combat, e: usize, sid: i32, roll: i32) -> i
     let (mut none, env) = (|| 0, piney_battle::chara::Env::default());
     let roll = piney_battle::rules::damage::Roll::Quiet(roll);
     let (t, one) = (&c.data.t, piney_data::vu0::ONE);
+    let sw = piney_battle::rules::damage::Swing::new(sk, one, roll, true);
     piney_battle::rules::damage::calc_battle_damage(
         t,
         &c.scene.chars[k],
         &mut tgt,
-        sk,
-        one,
-        roll,
-        true,
+        sw,
         &mut none,
         &env,
         &mut Vec::new(),

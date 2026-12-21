@@ -16,6 +16,7 @@ use crate::param::{AiParam, cond};
 use crate::party::ai::{Call, Crew, Ctx, Game, Runtime, Spc, skill_check_type};
 use crate::party::follow;
 use crate::rand::Rng;
+use crate::rules::BattleCx;
 use crate::rules::affect::{self, AffectCtx};
 use crate::rules::exp::Party;
 use crate::scene::Scene;
@@ -941,9 +942,8 @@ impl Frame<'_> {
                 let arms = self.ai_param(me).arms_range;
                 let dist_tg = self.crew.ais.get(&me).map_or(0, |a| a.dist_tg);
                 let mut ev = Events::new();
-                crate::rules::flow::fellow_attack_note(
-                    self.t, self.scene, me, arms, dist_tg, self.rng, self.env, &mut ev,
-                );
+                let mut cx = BattleCx { t: self.t, scene: self.scene, rng: self.rng, env: self.env, ev: &mut ev };
+                crate::rules::flow::fellow_attack_note(&mut cx, me, arms, dist_tg);
                 self.rules(me, ev);
             }
             _ => {}

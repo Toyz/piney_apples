@@ -11,12 +11,13 @@ use piney_data::field::ee;
 use piney_data::volume::Volume;
 use piney_data::vu0::ONE;
 
-use crate::chara::{Char, Env};
+use crate::chara::Char;
 use crate::event::{Event, Events, Who};
 use crate::geom;
 use crate::param::{cond, ty};
 use crate::rand::Rng;
-use crate::rules::damage::{self, Roll};
+use crate::rules::BattleCx;
+use crate::rules::damage::{self, Attack, Roll};
 use crate::rules::skill::{self, ModifyEvents, bits};
 use crate::scene::Scene;
 use crate::tables::Tables;
@@ -112,7 +113,6 @@ impl SkillRun {
 /// What the runtime supplies a frame of [`SkillRun::main`].
 #[derive(Clone)]
 pub struct Frame<'a> {
-    pub env: &'a Env,
     /// Converts a world position to the player's frame (`ccTransPosW2P`,
     /// `ccPlayer::W2PPos`, gcmn 0x0059b940), for the area around the
     /// target's last position.
@@ -202,36 +202,28 @@ impl SkillRun {
 
     /// `ccSkill::Main` (gcmn 0x005731d0), one frame. Returns the status:
     /// non-zero means the skill is over and is deleted.
-    #[allow(clippy::too_many_arguments)]
-    pub fn main(
-        &mut self,
-        t: &Tables,
-        scene: &mut Scene,
-        f: &Frame,
-        rng: &mut dyn Rng,
-        ev: &mut Events,
-        out: &mut MainOut,
-    ) -> i8 {
+    pub fn main(&mut self, cx: &mut BattleCx, f: &Frame, out: &mut MainOut) -> i8 {
+        let t = cx.t;
         if self.status != 0 {
             return self.status;
         }
         if let Some(c) = self.creator {
-            let d = scene.chars[c].cond[cond::DEAD];
-            if !scene.listed(c) || !(d == 0 || d == 1) {
+            let d = cx.scene.chars[c].cond[cond::DEAD];
+            if !cx.scene.listed(c) || !(d == 0 || d == 1) {
                 if self.id == 1 {
-                    clear_skill(&mut scene.chars[c]);
+                    clear_skill(&mut cx.scene.chars[c]);
                 }
                 self.creator = None;
             }
         }
         if let Some(c) = self.creator
-            && scene.listed(c)
+            && cx.scene.listed(c)
         {
-            self.pos = scene.chars[c].pos;
+            self.pos = cx.scene.chars[c].pos;
         }
         if self.casting() {
             let gone = match self.creator {
-                Some(c) => !scene.listed(c) || scene.chars[c].dead(),
+                Some(c) => !cx.scene.listed(c) || cx.scene.chars[c].dead(),
                 None => true,
             };
             if gone && t.skill(self.id).is_some_and(|s| s.ty & bits::PHYSICAL != 0) {
@@ -241,13 +233,14 @@ impl SkillRun {
         }
         if let Some(tg) = self.target {
             let goes_on = t.skill(self.id).is_some_and(|s| s.ty & bits::UNTARGETED != 0);
-            if scene.listed(tg) {
-                if !scene.chars[tg].dead() || goes_on || self.id == skill::RESURRECT || self.has_anm || self.id == 1 {
-                    self.target_pos = scene.chars[tg].pos;
+            if cx.scene.listed(tg) {
+                if !cx.scene.chars[tg].dead() || goes_on || self.id == skill::RESURRECT || self.has_anm || self.id == 1
+                {
+                    self.target_pos = cx.scene.chars[tg].pos;
                 } else {
                     self.end();
                     if self.creator.is_some() {
-                        self.release(scene);
+                        self.release(cx.scene);
                     }
                     return self.status;
                 }
@@ -256,45 +249,45 @@ impl SkillRun {
             } else {
                 self.end();
                 if self.creator.is_some() {
-                    self.release(scene);
+                    self.release(cx.scene);
                 }
                 return self.status;
             }
         }
         if self.has_anm {
             for &(kind, value) in f.notes {
-                self.check_note(t, scene, f, kind, value, rng, ev, out);
+                self.check_note(cx, f, kind, value, out);
             }
             if f.anim_done {
                 if self.creator.is_some() {
-                    self.release(scene);
+                    self.release(cx.scene);
                 }
                 self.end();
                 self.hold = false;
             }
         }
         if self.modify {
-            self.condition_modify_system(t, scene, rng, ev, out);
+            self.condition_modify_system(cx, out);
         } else if skill::check_type_of(t, self.id) == 0 {
             if self.id == 1 {
                 if let Some(c) = self.creator
-                    && scene.listed(c)
+                    && cx.scene.listed(c)
                     && self.status == 1
                 {
-                    clear_skill(&mut scene.chars[c]);
+                    clear_skill(&mut cx.scene.chars[c]);
                 }
             } else {
                 if let Some(c) = self.creator
-                    && scene.listed(c)
-                    && scene.chars[c].ty() & 0x20 != 0
+                    && cx.scene.listed(c)
+                    && cx.scene.chars[c].ty() & 0x20 != 0
                 {
                     self.end();
                 }
                 if self.count >= 450 {
                     if let Some(c) = self.creator
-                        && scene.listed(c)
+                        && cx.scene.listed(c)
                     {
-                        clear_skill(&mut scene.chars[c]);
+                        clear_skill(&mut cx.scene.chars[c]);
                     }
                     self.end();
                     self.hold = false;
@@ -302,17 +295,17 @@ impl SkillRun {
             }
         } else if self.ty & bits::MAGIC != 0 {
             match self.id {
-                150..=155 | 295 => self.healing_system(t, scene, ev, out),
-                178..=180 => self.recovery_system(t, scene, f, ev),
+                150..=155 | 295 => self.healing_system(t, cx.scene, cx.ev, out),
+                178..=180 => self.recovery_system(t, cx.scene, f, cx.ev),
                 id => match spell_system(id) {
                     Some(s) => out.spell = Some(s),
                     None => {
                         if let Some(c) = self.creator
-                            && scene.listed(c)
+                            && cx.scene.listed(c)
                             && self.casting()
-                            && scene.chars[c].ty() & 5 != 0
+                            && cx.scene.chars[c].ty() & 5 != 0
                         {
-                            clear_skill(&mut scene.chars[c]);
+                            clear_skill(&mut cx.scene.chars[c]);
                         }
                         self.end();
                     }
@@ -322,7 +315,7 @@ impl SkillRun {
             self.end();
         }
         if self.hold {
-            self.hold_targets(t, scene, f, ev);
+            self.hold_targets(t, cx.scene, f, cx.ev);
         }
         self.count = self.count.wrapping_add(1);
         self.status
@@ -348,27 +341,16 @@ impl SkillRun {
     /// animation. 0x8005 is [`SkillRun::note_event_affect`] with the
     /// note's value; 0x8002 a shock wave at the target; 1 and 2 a sound of
     /// a party caster.
-    #[allow(clippy::too_many_arguments)]
-    fn check_note(
-        &mut self,
-        t: &Tables,
-        scene: &mut Scene,
-        f: &Frame,
-        kind: u32,
-        value: u32,
-        rng: &mut dyn Rng,
-        ev: &mut Events,
-        out: &mut MainOut,
-    ) {
+    fn check_note(&mut self, cx: &mut BattleCx, f: &Frame, kind: u32, value: u32, out: &mut MainOut) {
         match kind {
             1 | 2 => {
                 if let Some(c) = self.creator
-                    && scene.chars[c].ty() & ty::PC != 0
+                    && cx.scene.chars[c].ty() & ty::PC != 0
                 {
                     out.sounds.push(value);
                 }
             }
-            0x8005 => self.note_event_affect(t, scene, f, value, rng, ev),
+            0x8005 => self.note_event_affect(cx, f, value),
             0x8002 => out.shock_waves += 1,
             _ => {}
         }
@@ -379,35 +361,27 @@ impl SkillRun {
     /// target ([`damage::skill_damage`]), or around where the target was
     /// if it is gone or down; 2 and 4: `EntryAffect(kind, 1)` on the
     /// target; 5 and 6 start and stop holding.
-    pub fn note_event_affect(
-        &mut self,
-        t: &Tables,
-        scene: &mut Scene,
-        f: &Frame,
-        kind: u32,
-        rng: &mut dyn Rng,
-        ev: &mut Events,
-    ) {
-        let Some(sk) = t.skill(self.id).cloned() else { return };
+    pub fn note_event_affect(&mut self, cx: &mut BattleCx, f: &Frame, kind: u32) {
+        let Some(sk) = cx.t.skill(self.id).cloned() else { return };
         match kind {
             1 | 3 => {
                 let Some(creator) = self.creator else { return };
+                let at = Attack { me: creator, sk: &sk, sid: self.id };
                 match self.target {
-                    Some(tg) if scene.listed(tg) && !scene.chars[tg].dead() => {
-                        damage::skill_damage(t, scene, creator, tg, &sk, &mut self.ac_flag, self.id, rng, f.env, ev);
+                    Some(tg) if cx.scene.listed(tg) && !cx.scene.chars[tg].dead() => {
+                        damage::skill_damage(cx, at, tg, &mut self.ac_flag);
                     }
                     _ => {
-                        let pos = (f.w2p)(self.target_pos);
-                        damage::skill_damage_at(t, scene, creator, pos, self.target_type, &sk, self.id, rng, f.env, ev);
+                        damage::skill_damage_at(cx, at, (f.w2p)(self.target_pos), self.target_type);
                     }
                 }
             }
             2 | 4 => {
                 if let Some(tg) = self.target
-                    && scene.listed(tg)
+                    && cx.scene.listed(tg)
                 {
                     let by = self.creator.map_or(Who::Nobody, Who::Char);
-                    ev.push(Event::affect(Who::Char(tg), by, kind as i16, 1, 0, 0));
+                    cx.ev.push(Event::affect(Who::Char(tg), by, kind as i16, 1, 0, 0));
                 }
             }
             5 => self.hold = true,
@@ -420,14 +394,9 @@ impl SkillRun {
     /// frame, the condition or buff on the target (or around where it
     /// was), a party caster of a buff or heal paying its SP; then the
     /// skill ends, unless a party caster's animation still runs.
-    fn condition_modify_system(
-        &mut self,
-        t: &Tables,
-        scene: &mut Scene,
-        rng: &mut dyn Rng,
-        ev: &mut Events,
-        out: &mut MainOut,
-    ) {
+    fn condition_modify_system(&mut self, cx: &mut BattleCx, out: &mut MainOut) {
+        let (t, rng) = (cx.t, &mut *cx.rng);
+        let (scene, ev) = (&mut *cx.scene, &mut *cx.ev);
         let target_ok =
             self.target.is_some_and(|tg| scene.listed(tg) && (!scene.chars[tg].dead() || self.id == skill::RESURRECT));
         let creator_ok =
@@ -461,7 +430,6 @@ impl SkillRun {
                 scene.chars[c].sp = if v < 0 { 0 } else { v as i16 };
             }
         }
-        let _ = ev;
         match self.creator {
             Some(c) if self.casting() && scene.chars[c].ty() & 0x85 != 0 => {
                 let ch = &mut scene.chars[c];
@@ -742,22 +710,14 @@ impl Skills {
     /// order, the ones that are over deleted. `anim` gives a run's
     /// animation this frame ([`Frame::anim_done`], [`Frame::notes`]); the
     /// rest of `base` is shared. Returns a [`Step`] per run.
-    pub fn frame(
-        &mut self,
-        t: &Tables,
-        scene: &mut Scene,
-        anim: &dyn Fn(&SkillRun) -> AnimFrame,
-        base: &Frame,
-        rng: &mut dyn Rng,
-        ev: &mut Events,
-    ) -> Vec<Step> {
+    pub fn frame(&mut self, cx: &mut BattleCx, anim: &dyn Fn(&SkillRun) -> AnimFrame, base: &Frame) -> Vec<Step> {
         let mut steps = Vec::new();
         let mut i = 0;
         while i < self.runs.len() {
             let (anim_done, notes) = anim(&self.runs[i]);
-            let fr = Frame { env: base.env, w2p: base.w2p, anim_done, notes: &notes, annihilated: base.annihilated };
+            let fr = Frame { w2p: base.w2p, anim_done, notes: &notes, annihilated: base.annihilated };
             let mut out = MainOut::default();
-            let st = self.runs[i].main(t, scene, &fr, rng, ev, &mut out);
+            let st = self.runs[i].main(cx, &fr, &mut out);
             let key = self.runs[i].key;
             if st != 0 {
                 self.runs.remove(i);
@@ -789,48 +749,29 @@ pub fn spc_distance_to_target(volume: Volume, scene: &Scene, me: usize, tt: usiz
 /// `pos`, less the target's width, truncated, is kept in `ccPlayer` +0x238
 /// (`last_dist`); within 450 it is `CalcBattleDamage(target, skillID, 1.0,
 /// -1)` and `EntryAffect(1, dmg, skillID)`, farther a miss (-1).
-#[allow(clippy::too_many_arguments)]
-pub fn player_attack_note(
-    t: &Tables,
-    scene: &mut Scene,
-    me: usize,
-    last_dist: &mut i32,
-    rng: &mut dyn Rng,
-    env: &Env,
-    ev: &mut Events,
-) {
-    let Some(tg) = scene.chars[me].target_char else { return };
-    if !scene.listed(tg) || scene.chars[tg].dead() || scene.chars[tg].hp == 0 {
+pub fn player_attack_note(cx: &mut BattleCx, me: usize, last_dist: &mut i32) {
+    let Some(tg) = cx.scene.chars[me].target_char else { return };
+    if !cx.scene.listed(tg) || cx.scene.chars[tg].dead() || cx.scene.chars[tg].hp == 0 {
         return;
     }
-    let a = scene.chars[me].pos;
-    let b = &scene.chars[tg];
-    let d = geom::plane_dist(t.volume, a, b.pos);
+    let a = cx.scene.chars[me].pos;
+    let b = &cx.scene.chars[tg];
+    let d = geom::plane_dist(cx.t.volume, a, b.pos);
     *last_dist = damage::fptosi(ee::sub(d, b.base().width));
-    let sid = scene.chars[me].skill_id;
+    let sid = cx.scene.chars[me].skill_id;
     if ee::le(ee::from_int(*last_dist), 0x43e1_0000) {
-        let dmg = hit_with(t, scene, me, tg, i32::from(sid), rng, env, ev);
-        ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, dmg as i16, sid, 0));
+        let dmg = hit_with(cx, me, tg, i32::from(sid));
+        cx.ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, dmg as i16, sid, 0));
     } else {
-        ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, -1, sid, 0));
+        cx.ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, -1, sid, 0));
     }
 }
 
 /// `ccChar::CalcBattleDamage(t, sid, mag, h)` (gcmn 0x0056d8a0): the
 /// skill row's damage at 1.0 with a drawn roll.
-#[allow(clippy::too_many_arguments)]
-fn hit_with(
-    t: &Tables,
-    scene: &mut Scene,
-    me: usize,
-    tg: usize,
-    sid: i32,
-    rng: &mut dyn Rng,
-    env: &Env,
-    ev: &mut Events,
-) -> i32 {
-    let sk = t.skill(sid).cloned().unwrap_or_default();
-    damage::calc_damage_in(t, scene, me, tg, &sk, ONE, Roll::Draw, rng, env, ev).dmg
+fn hit_with(cx: &mut BattleCx, me: usize, tg: usize, sid: i32) -> i32 {
+    let sk = cx.t.skill(sid).cloned().unwrap_or_default();
+    damage::calc_damage_in(cx, me, tg, &sk, ONE, Roll::Draw).dmg
 }
 
 /// `ccFellow::CheckNote` (gcmn 0x0041e1e0), note 0x8005 of a party
@@ -838,31 +779,21 @@ fn hit_with(
 /// [`spc_distance_to_target`] is within the AI's `armsRange` (the AI's
 /// `distTg` when the distance is exactly -1.0); a hit on a foe is
 /// reported to its AI (`ChatMessageAttack`).
-#[allow(clippy::too_many_arguments)]
-pub fn fellow_attack_note(
-    t: &Tables,
-    scene: &mut Scene,
-    me: usize,
-    arms_range: u32,
-    dist_tg: u32,
-    rng: &mut dyn Rng,
-    env: &Env,
-    ev: &mut Events,
-) {
-    let Some(tg) = scene.chars[me].target_char else { return };
-    if !scene.listed(tg) || scene.chars[tg].dead() || scene.chars[tg].hp == 0 {
+pub fn fellow_attack_note(cx: &mut BattleCx, me: usize, arms_range: u32, dist_tg: u32) {
+    let Some(tg) = cx.scene.chars[me].target_char else { return };
+    if !cx.scene.listed(tg) || cx.scene.chars[tg].dead() || cx.scene.chars[tg].hp == 0 {
         return;
     }
-    let d = spc_distance_to_target(t.volume, scene, me, tg);
+    let d = spc_distance_to_target(cx.t.volume, cx.scene, me, tg);
     let d = if ee::cmp(d, 0xbf80_0000) == std::cmp::Ordering::Equal { dist_tg } else { d };
-    let sid = scene.chars[me].skill_id;
+    let sid = cx.scene.chars[me].skill_id;
     if ee::le(d, arms_range) {
-        let dmg = hit_with(t, scene, me, tg, i32::from(sid), rng, env, ev);
-        ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, dmg as i16, sid, 0));
-        if scene.chars[me].has_ai && scene.chars[tg].ty() & ty::FOE != 0 {
-            ev.push(Event::ChatAttack { ai: Who::Char(me), on: Who::Char(tg), dmg, sid: i32::from(sid) });
+        let dmg = hit_with(cx, me, tg, i32::from(sid));
+        cx.ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, dmg as i16, sid, 0));
+        if cx.scene.chars[me].has_ai && cx.scene.chars[tg].ty() & ty::FOE != 0 {
+            cx.ev.push(Event::ChatAttack { ai: Who::Char(me), on: Who::Char(tg), dmg, sid: i32::from(sid) });
         }
     } else {
-        ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, -1, sid, 0));
+        cx.ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, -1, sid, 0));
     }
 }

@@ -19,6 +19,7 @@ use crate::party::fellow::MotionTables;
 use crate::party::motion::{Keep, Movement};
 use crate::party::navi::NaviWorld;
 use crate::rand::Rng;
+use crate::rules::BattleCx;
 use crate::rules::damage::fptosi;
 use crate::rules::exp::Party;
 use crate::rules::flow;
@@ -1272,7 +1273,8 @@ pub fn check_note(cx: &mut Cx, me: usize, note: Note) {
         }
         0x8005 => {
             let mut ev = Events::new();
-            flow::player_attack_note(cx.t, cx.scene, me, &mut cx.p.dist_tg, cx.rng, cx.env, &mut ev);
+            let mut bcx = BattleCx { t: cx.t, scene: cx.scene, rng: cx.rng, env: cx.env, ev: &mut ev };
+            flow::player_attack_note(&mut bcx, me, &mut cx.p.dist_tg);
             cx.rules(me, ev);
         }
         _ => {}

@@ -46,6 +46,7 @@ use piney_battle::party::{
     ai::{Ai as BAi, Crew, Parts},
 };
 use piney_battle::rand::{Genrand, Rand, Rng};
+use piney_battle::rules::BattleCx;
 use piney_battle::rules::affect::{self, AffectCtx};
 use piney_battle::rules::exp::{self, Party};
 use piney_battle::rules::flow::{self, Skills};
@@ -226,20 +227,18 @@ impl FxWorld<'_> {
             Some(Some(ac)) => ac,
             None => 0,
         };
-        let (scene, rand) = (&mut *self.scene, &mut *self.rand);
+        use piney_battle::rules::damage::{self, Attack};
+        let mut cx = BattleCx { t, scene: &mut *self.scene, rng: &mut *self.rand, env: d.env, ev: &mut *d.ev };
         match call {
             SpellDamage::Target { attacker: Some(a), target: Some(tg), .. } => {
-                piney_battle::rules::damage::skill_damage(t, scene, a, tg, sk, &mut ac, sid, rand, d.env, d.ev);
+                damage::skill_damage(&mut cx, Attack { me: a, sk, sid }, tg, &mut ac);
             }
             SpellDamage::At { attacker: Some(a), pos, ttype, .. } => {
-                piney_battle::rules::damage::skill_damage_at(t, scene, a, w2p(pos), ttype, sk, sid, rand, d.env, d.ev);
+                damage::skill_damage_at(&mut cx, Attack { me: a, sk, sid }, w2p(pos), ttype);
             }
             SpellDamage::Area { attacker: Some(a), target, pos, ttype, .. } => {
                 let tg = target.unwrap_or(a);
-                let pos = w2p(pos);
-                piney_battle::rules::damage::skill_damage2(
-                    t, scene, a, tg, pos, ttype, sk, &mut ac, sid, rand, d.env, d.ev,
-                );
+                damage::skill_damage2(&mut cx, Attack { me: a, sk, sid }, tg, w2p(pos), ttype, &mut ac);
             }
             _ => {}
         }
@@ -2106,14 +2105,13 @@ impl Combat {
                 let Some(sk) = t.skill(sid).cloned() else { continue };
                 let mut ev = Events::new();
                 let att = self.scene.chars[who].clone();
+                let sw =
+                    piney_battle::rules::damage::Swing::new(&sk, ONE, piney_battle::rules::damage::Roll::Draw, listed);
                 let d = piney_battle::rules::damage::calc_battle_damage(
                     t,
                     &att,
                     &mut self.scene.chars[tg],
-                    &sk,
-                    ONE,
-                    piney_battle::rules::damage::Roll::Draw,
-                    listed,
+                    sw,
                     &mut x.gens.rand,
                     &env,
                     &mut ev,
@@ -2241,7 +2239,7 @@ impl Combat {
         // ccThSkill (82).
         let player = self.scene.chars[kite_i].pos;
         let w2p = move |p: V4| kite::w2p_pos(&bounds, player, p).0;
-        let base = flow::Frame { env: &env, w2p: &w2p, anim_done: false, notes: &[], annihilated };
+        let base = flow::Frame { w2p: &w2p, anim_done: false, notes: &[], annihilated };
         // Skills::frame's walk, with an attack spell's element system run
         // where ccSkill::Main runs it (the effects').
         let mut i = 0;
@@ -2265,12 +2263,13 @@ impl Combat {
                 let mut sk = self.skills.borrow_mut();
                 let Some(run) = sk.runs.get_mut(i) else { break };
                 let mut out = flow::MainOut::default();
+                let mut cx = BattleCx { t, scene: &mut self.scene, rng: &mut x.gens.rand, env: &env, ev: &mut ev };
                 let st = match &anim {
                     Some((done, notes)) => {
                         let f = flow::Frame { anim_done: *done, notes, ..base };
-                        run.main(t, &mut self.scene, &f, &mut x.gens.rand, &mut ev, &mut out)
+                        run.main(&mut cx, &f, &mut out)
                     }
-                    None => run.main(t, &mut self.scene, &base, &mut x.gens.rand, &mut ev, &mut out),
+                    None => run.main(&mut cx, &base, &mut out),
                 };
                 (run.key, st, out, run.creator, run.target_pos, (run.id, run.stype, run.ty))
             };
