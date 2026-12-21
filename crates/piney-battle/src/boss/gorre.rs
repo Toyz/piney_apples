@@ -13,6 +13,7 @@ mod message;
 mod tests;
 
 use crate::camera::CamId;
+use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::tables::combat;
 use piney_data::volume::Volume;
@@ -478,7 +479,9 @@ impl Patterns for G<'_> {
                 let (br0, br1) = (x.brothers[0].me, x.brothers[1].me);
                 let on = if pat == 11 { vec![br0, br1] } else { cx.scene.chars[me].target_char.into_iter().collect() };
                 for t in on {
-                    if let Some(k) = item::item_skill_request(cx.t, cx.scene, br1, t, sid, 0, false, cx.rand) {
+                    if let Some(k) =
+                        item::item_skill_request(cx.t, cx.scene, SkillCall::item(br1, t, sid, 0), false, cx.rand)
+                    {
                         cx.out(Out::SkillFrom { user: br1, target: t, skill: k });
                     }
                 }
@@ -1029,7 +1032,8 @@ fn on_skill(b: &mut BossBase, x: &mut G<'_>, cx: &mut Cx) {
                 bb.base.entry_cmnd_target(cx);
                 let user = cx.me;
                 if let Some(t) = target
-                    && let Some(s) = item::item_skill_compel(cx.t, cx.scene, user, t, sid, 0, false, cx.rand)
+                    && let Some(s) =
+                        item::item_skill_compel(cx.t, cx.scene, SkillCall::item(user, t, sid, 0), false, cx.rand)
                 {
                     cx.out(Out::SkillFrom { user, target: t, skill: s });
                 }
@@ -1095,7 +1099,13 @@ fn on_magic(b: &mut BossBase, x: &mut G<'_>, cx: &mut Cx) {
             if c == 15 {
                 let br1 = x.brothers[1].me;
                 if let Some(t) = cx.scene.chars[me].target_char
-                    && let Some(s) = item::item_skill_request(cx.t, cx.scene, br1, t, x.own.skill_id, 0, false, cx.rand)
+                    && let Some(s) = item::item_skill_request(
+                        cx.t,
+                        cx.scene,
+                        SkillCall::item(br1, t, x.own.skill_id, 0),
+                        false,
+                        cx.rand,
+                    )
                 {
                     cx.out(Out::SkillFrom { user: br1, target: t, skill: s });
                 }

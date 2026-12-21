@@ -3,6 +3,7 @@
 //! it.
 
 use crate::camera::CamId;
+use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 
 use super::brother::Msg;
@@ -59,7 +60,9 @@ pub(super) fn send(b: &mut BossBase, x: &mut G<'_>, from: usize, msg: Msg, cx: &
             {
                 let sid = tornade_skill(cx);
                 let br1 = x.brothers[1].me;
-                if let Some(k) = item::item_skill_request(cx.t, cx.scene, br1, t, sid, 0, false, cx.rand) {
+                if let Some(k) =
+                    item::item_skill_request(cx.t, cx.scene, SkillCall::item(br1, t, sid, 0), false, cx.rand)
+                {
                     cx.out(Out::SkillFrom { user: br1, target: t, skill: k });
                 }
             }

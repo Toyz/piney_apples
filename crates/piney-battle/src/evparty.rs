@@ -622,25 +622,31 @@ pub struct Boss {
     pub task_param: Option<i32>,
 }
 
+/// What a hold reaches besides the characters: the entry control's enemy
+/// list, the enemies' states, the player (`plw.pw`) and the event's boss.
+pub struct HoldReach<'a> {
+    pub ctrl: &'a EntryCtrl,
+    pub foes: &'a mut [Option<Enemy>],
+    pub kite: Option<usize>,
+    pub boss: Boss,
+}
+
 /// One frame of `ccThEvHold` (priority 33, after `ccThEvent` and before the
 /// menus, the camera, the party and the entry control); in the frame the task
 /// started it only sets itself up. Types 5 and 6 hold each listed enemy of
 /// base type bit `1 << type` and id `code` (`EntryAffect(0, 5, 0, 0, 0)`), and
 /// for `code` 130 turn it to Kite at once; type 7 holds the boss `code` names.
 /// `kite` is `plw.pw` (the game reads through it without a check).
-#[allow(clippy::too_many_arguments)]
 pub fn hold_frame(
     task: &mut Hold,
     t: &Tables,
     scene: &mut Scene,
-    ctrl: &EntryCtrl,
-    foes: &mut [Option<Enemy>],
-    kite: Option<usize>,
-    boss: Boss,
+    reach: HoldReach,
     ctx: &AffectCtx,
     rng: &mut dyn Rng,
     ev: &mut Events,
 ) {
+    let HoldReach { ctrl, foes, kite, boss } = reach;
     if !task.armed {
         task.armed = true;
         return;
@@ -653,7 +659,7 @@ pub fn hold_frame(
             for _ in 0..l.num {
                 let Some(c) = cur else { break };
                 if scene.chars[c].ty() & bit != 0 && i32::from(scene.chars[c].id()) == task.code {
-                    affect::entry_affect(t, scene, ctx, c, None, 5, [0; 3], rng, ev);
+                    affect::entry_affect(t, scene, ctx, c, affect::Affect { by: None, kind: 5, p: [0; 3] }, rng, ev);
                     if task.code == 130
                         && let Some(k) = kite
                     {
@@ -668,7 +674,7 @@ pub fn hold_frame(
         }
         7 if boss.entry == task.code && boss.task_param.is_some_and(|p| p != 0) => {
             if let Some(b) = check_target_type_id(scene, 1 << 7, task.code) {
-                affect::entry_affect(t, scene, ctx, b, None, 5, [0; 3], rng, ev);
+                affect::entry_affect(t, scene, ctx, b, affect::Affect { by: None, kind: 5, p: [0; 3] }, rng, ev);
             }
         }
         _ => {}

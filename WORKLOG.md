@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-693 entries: audio 55, battle 185, build 64, content 6, decomp 47, disc 6, engine 73, format 18, iop 3, render 145, save 30, script 69, test 305, tooling 84, ui 144, video 20, volumes 127, world 210. 208 entries still have open questions - [listed below](#still-open).
+694 entries: audio 55, battle 186, build 65, content 6, decomp 47, disc 6, engine 73, format 18, iop 3, render 145, save 30, script 69, test 305, tooling 84, ui 144, video 20, volumes 127, world 210. 208 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -705,6 +705,7 @@ The [reference](docs/README.md) says what is true now.
 | 691 | [GH 107: Net Slum's lamp squares are the game's own fog](worklog/0691-gh-107-net-slum-s-lamp-squares-are-the-game-s-own-fog.md) | 2026-12-21 | render, world, volumes |
 | 692 | [Battle damage and skill-flow calls take one BattleCx](worklog/0692-battle-damage-and-skill-flow-calls-take-one-battlecx.md) | 2026-12-21 | battle, build |
 | 693 | [Glows fade in fog: a rule on a generic Draw hook (GH 107)](worklog/0693-glows-fade-in-fog-a-rule-on-a-generic-draw-hook-gh-107.md) | 2026-12-21 | render, build, ui |
+| 694 | [Battle parameter structs, stage 2: no too_many_arguments left in piney-battle](worklog/0694-battle-parameter-structs-stage-2-no-too-many-arguments-left.md) | 2026-12-21 | battle, build |
 
 ## Still open
 

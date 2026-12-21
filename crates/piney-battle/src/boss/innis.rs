@@ -9,6 +9,7 @@
 use crate::geom::{
     self, HALF_PI, M4, NEG_HALF_PI, NEG_PI, ONE, PI, TWO_PI, V4, get_dirc, pi_limit, rand_f, wrap_hi, wrap_lo,
 };
+use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::libm;
 use piney_data::names;
@@ -1445,7 +1446,8 @@ fn skill_attack(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
     match x.cou {
         60 => {
             if let Some(tp) = target
-                && let Some(s) = item::item_skill_request(cx.t, cx.scene, me, tp, x.skill_id, 0, false, cx.rand)
+                && let Some(s) =
+                    item::item_skill_request(cx.t, cx.scene, SkillCall::item(me, tp, x.skill_id, 0), false, cx.rand)
             {
                 cx.out(Out::Skill(tp, s));
             }
@@ -2588,7 +2590,15 @@ mod tests {
                 volume: Volume::Mut,
             };
             let mut ev = Events::new();
-            affect::entry_affect(&self.t, &mut self.scene, &actx, me, kite, ty, [p0, 0, 0], &mut self.rand, &mut ev);
+            affect::entry_affect(
+                &self.t,
+                &mut self.scene,
+                &actx,
+                me,
+                affect::Affect { by: kite, kind: ty, p: [p0, 0, 0] },
+                &mut self.rand,
+                &mut ev,
+            );
         }
 
         fn boss(&self) -> &Boss {

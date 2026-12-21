@@ -115,9 +115,7 @@ impl Fight {
             &mut self.scene,
             &actx,
             on,
-            kite,
-            kind,
-            [p0, 0, 0],
+            crate::rules::affect::Affect { by: kite, kind, p: [p0, 0, 0] },
             &mut self.rand,
             &mut ev,
         );

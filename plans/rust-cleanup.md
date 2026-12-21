@@ -714,7 +714,11 @@ Where the code does by hand, per kind, what a system should do once:
       (`Spawn`, `SmokeParams`, `RingSpec`), gs (`MmatInput`, `Gpu`,
       `Target`), fieldui (`Grid`, `SpcItem`, `SelectBox`).
       (worklog 690: piney-world's draws, `draw::Target`, `ModelOpts`,
-      `town::AnimDraw`, `body::BodyLook`; 148 allows to 137.)
+      `town::AnimDraw`, `body::BodyLook`; 148 allows to 137. Worklog 692:
+      `BattleCx`, `damage::Swing`, `ProtectIn`, `Attack`; to 125. Worklog
+      694: the rest of battle, `SkillCall`, `ItemCx`, `Modify`, `Cure`,
+      `Affect`, `SysMsg::new`, `Steer`, `HoldReach`, `Circles`; piney-battle's
+      library has none left, its probes 10 (`frame_json`); to 101.)
 
 ## 4. Errors and panics
 

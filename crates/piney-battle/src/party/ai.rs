@@ -60,6 +60,19 @@ pub struct SysMsg {
     pub delivery_time: u32,
 }
 
+impl SysMsg {
+    /// A message `name` from `sender` to `receiver`, no param, pointer or
+    /// priority.
+    pub fn new(name: i32, sender: u16, receiver: u16) -> Self {
+        SysMsg { name, sender, receiver, ..SysMsg::default() }
+    }
+
+    /// The message with `param` and `pointer` (`ccAISysMsgSendP`).
+    pub fn carrying(self, param: i32, pointer: Option<usize>) -> Self {
+        SysMsg { param, pointer, ..self }
+    }
+}
+
 impl Default for SysMsg {
     fn default() -> Self {
         SysMsg { name: -1, param: 0, pointer: None, state: 0, sender: 0, receiver: 0, priority: 0, delivery_time: 0 }
@@ -481,26 +494,17 @@ impl Crew {
     /// (gcmn 0x0058cb10) and `ccAISysMsgSendP` (0x0058cbe0, with `param`
     /// and `pointer`): queue a message for `time + delay` and try it now.
     /// Returns what `SendMessage` returns, -1 with no free slot.
-    #[allow(clippy::too_many_arguments)]
-    pub fn send(
-        &mut self,
-        name: i32,
-        sender: u16,
-        receiver: u16,
-        priority: u16,
-        delay: u16,
-        param: i32,
-        pointer: Option<usize>,
-    ) -> i32 {
+    /// `msg`'s state and delivery time are the bus's own.
+    pub fn send(&mut self, msg: SysMsg, delay: u16) -> i32 {
         let Some(i) = self.sys.alloc() else { return -1 };
         let time = self.sys.time;
         let m = &mut self.sys.msg_buff[i];
-        m.name = name;
-        m.param = param;
-        m.pointer = pointer;
-        m.sender = sender;
-        m.receiver = receiver;
-        m.priority = priority;
+        m.name = msg.name;
+        m.param = msg.param;
+        m.pointer = msg.pointer;
+        m.sender = msg.sender;
+        m.receiver = msg.receiver;
+        m.priority = msg.priority;
         m.delivery_time = u32::from(delay).wrapping_add(time);
         self.send_message(i)
     }
@@ -1991,7 +1995,7 @@ impl Ctx<'_> {
     ) -> i32 {
         let name = kind | i32::from(self.crew.sys_msg_id(tp));
         let id = self.crew.sys_msg_id(me) as u16;
-        self.crew.send(name, id, id, 0, delay, param, pp)
+        self.crew.send(SysMsg::new(name, id, id).carrying(param, pp), delay)
     }
 
     /// `ccAI::CheckSkillOtherSPC(sid)` (gcmn 0x00595400): with a full party,
@@ -2278,10 +2282,10 @@ impl Ctx<'_> {
             let old = self.ai(me).level_old;
             let id = self.crew.sys_msg_id(body) as u16;
             if level < old {
-                self.crew.send(0x10009, id, 0xffff, 0, 30, -1, Some(body));
+                self.crew.send(SysMsg::new(0x10009, id, 0xffff).carrying(-1, Some(body)), 30);
                 v = -1;
             } else if old < level {
-                self.crew.send(0x1000a, id, 0xffff, 0, 30, -1, Some(body));
+                self.crew.send(SysMsg::new(0x1000a, id, 0xffff).carrying(-1, Some(body)), 30);
                 v = 1;
             }
         }
@@ -2472,7 +2476,7 @@ impl Ctx<'_> {
             if id == -1 {
                 return;
             }
-            self.crew.send(n | 0xc0000, id as u16, id as u16, 0, 0, 0, None);
+            self.crew.send(SysMsg::new(n | 0xc0000, id as u16, id as u16), 0);
         }
         let a = self.ai_mut(me);
         a.mode_old = a.mode;
@@ -2854,7 +2858,7 @@ impl Ctx<'_> {
         let s = self.crew.sys_msg_id(body) as u16;
         let r = self.crew.sys_msg_id(other) as u16;
         let delay = self.plan_delay(me);
-        self.crew.send(name, s, r, 0, delay, flag, None);
+        self.crew.send(SysMsg::new(name, s, r).carrying(flag, None), delay);
     }
 
     /// Whether to hand the job over: out of battle, not keeping to itself
@@ -3606,7 +3610,7 @@ impl Ctx<'_> {
                 self.ai_mut(me).go_back_flag = true;
                 let id = self.ai(me).sys_msg.id as u16;
                 self.crew.sys.delete_delay(0x10013, id, id);
-                self.crew.send(0x10013, id, id, 0, 40, -1, Some(body));
+                self.crew.send(SysMsg::new(0x10013, id, id).carrying(-1, Some(body)), 40);
                 let a = self.ai_mut(me);
                 a.follow_sw = true;
                 a.target_flag = 0;
@@ -3754,10 +3758,10 @@ impl Ctx<'_> {
         if item {
             let sk = self.item_skill(s0);
             let v = target.map_or(0, |t| self.value(body, t, sk));
-            self.crew.send(0x10008, id, id, 0, 0, v, target);
+            self.crew.send(SysMsg::new(0x10008, id, id).carrying(v, target), 0);
         } else if s0 != 1 {
             let v = target.map_or(0, |t| self.value(body, t, s0));
-            self.crew.send(0x10008, id, id, 0, 0, v, target);
+            self.crew.send(SysMsg::new(0x10008, id, id).carrying(v, target), 0);
         }
         1
     }
@@ -4439,8 +4443,8 @@ impl Ctx<'_> {
                     self.call(Call::ManualModeAi { ch: p, ev: 0 });
                 }
                 let id = self.crew.sys_msg_id(body) as u16;
-                self.crew.send(6, id, 0xffff, 0, 1, 0, None);
-                self.crew.send(7, id, 0xffff, 0, 50, 0, None);
+                self.crew.send(SysMsg::new(6, id, 0xffff), 1);
+                self.crew.send(SysMsg::new(7, id, 0xffff), 50);
                 self.crew.ocarina_use_flag = i32::from(self.scene.chars[body].id());
                 self.ai_mut(me).drop_chat_cmd();
                 0
@@ -4811,13 +4815,13 @@ impl Ctx<'_> {
                             if self.can_act(body, 5) {
                                 self.crew.spc.entry(body).or_default().act_num = 1;
                                 if !of {
-                                    self.crew.send(0x10002, me_id, m.sender, 0, 0, 0, None);
+                                    self.crew.send(SysMsg::new(0x10002, me_id, m.sender), 0);
                                 }
                             }
                         } else if low == 7 {
                             self.call(Call::TransferOut { ch: body });
                             if !of {
-                                self.crew.send(0x10002, me_id, m.sender, 0, 0, 0, None);
+                                self.crew.send(SysMsg::new(0x10002, me_id, m.sender), 0);
                             }
                         }
                     }
@@ -4834,7 +4838,7 @@ impl Ctx<'_> {
                     };
                     result = self.use_skill(me, sid, tp);
                     if result == -1 {
-                        self.crew.send(m.name, m.sender, m.receiver, m.priority, 45, 0, None);
+                        self.crew.send(SysMsg { param: 0, pointer: None, ..m }, 45);
                     } else if result == 1 && i32::from(self.ai(me).sys_msg.id) != low {
                         let c = match kind {
                             2 => Chat::HealStart,
@@ -4848,7 +4852,7 @@ impl Ctx<'_> {
                 6 if !oca => {
                     result = self.use_skill(me, m.param, m.pointer);
                     if result == -1 {
-                        self.crew.send(m.name, m.sender, m.receiver, m.priority, 45, m.param, m.pointer);
+                        self.crew.send(m, 45);
                     }
                     self.done_command(me, &[18, 17]);
                 }
@@ -4932,7 +4936,7 @@ impl Ctx<'_> {
                 };
                 let r = self.use_skill(me, sid, tp);
                 if r == -1 {
-                    self.crew.send(m.name, m.sender, m.receiver, m.priority, 45, 0, None);
+                    self.crew.send(SysMsg { param: 0, pointer: None, ..*m }, 45);
                 } else if r == 1 && !own {
                     let c = match kind {
                         2 => Chat::HealStart,
@@ -4946,7 +4950,7 @@ impl Ctx<'_> {
             6 => {
                 let r = self.use_skill(me, m.param, m.pointer);
                 if r == -1 {
-                    self.crew.send(m.name, m.sender, m.receiver, m.priority, 45, m.param, m.pointer);
+                    self.crew.send(*m, 45);
                 }
                 self.debuff_command_done(me);
                 r
@@ -4984,7 +4988,7 @@ impl Ctx<'_> {
         let idle = |ctx: &mut Self, base: i32| (cmod(ctx.rng.rand() >> 3, 3) * 11 + base) as u16;
         match low {
             1 => {
-                self.crew.send(0x10003, me_id, m.sender, 0, 0, 0, None);
+                self.crew.send(SysMsg::new(0x10003, me_id, m.sender), 0);
             }
             4 => {
                 let mode = self.ai(me).mode;
@@ -4994,10 +4998,10 @@ impl Ctx<'_> {
                         if self.ai(me).navi_finish == 0 {
                             self.ai_mut(me).navi_finish = 1;
                         }
-                        self.crew.send(0x10002, me_id, m.sender, 0, 0, 0, None);
+                        self.crew.send(SysMsg::new(0x10002, me_id, m.sender), 0);
                     }
                 } else {
-                    self.crew.send(0x10003, me_id, m.sender, 0, 0, 0, None);
+                    self.crew.send(SysMsg::new(0x10003, me_id, m.sender), 0);
                 }
             }
             9 => {
@@ -5009,14 +5013,14 @@ impl Ctx<'_> {
                 if of {
                     self.chat(me, Chat::LevelUp);
                 } else {
-                    self.crew.send(0x1000b, me_id, me_id, 0, 15, -1, m.pointer);
+                    self.crew.send(SysMsg::new(0x1000b, me_id, me_id).carrying(-1, m.pointer), 15);
                 }
             }
             11 => self.chat(me, Chat::GratsLevelUp(m.pointer)),
             12 => {
                 if of {
                     self.crew.sys.delete_delay(0x1000d, me_id, me_id);
-                    self.crew.send(0x1000d, me_id, me_id, 0, 60, -1, Some(body));
+                    self.crew.send(SysMsg::new(0x1000d, me_id, me_id).carrying(-1, Some(body)), 60);
                 } else {
                     self.chat(me, Chat::DeadOtherFellow(m.pointer));
                 }
@@ -5027,7 +5031,7 @@ impl Ctx<'_> {
                     if (self.rng.rand() >> 3) & 1 != 0 {
                         self.chat(me, Chat::GhostCondition);
                     }
-                    self.crew.send(0x1000d, me_id, me_id, 0, 90, -1, Some(body));
+                    self.crew.send(SysMsg::new(0x1000d, me_id, me_id).carrying(-1, Some(body)), 90);
                 }
             }
             14 => self.chat(me, Chat::QuitPucciguso),
@@ -5051,13 +5055,13 @@ impl Ctx<'_> {
                     if (self.rng.rand() >> 3) & 1 != 0 {
                         self.chat(me, Chat::TreatmentPlz);
                     }
-                    self.crew.send(0x10012, m.sender, m.receiver, 0, 150, -1, m.pointer);
+                    self.crew.send(SysMsg::new(0x10012, m.sender, m.receiver).carrying(-1, m.pointer), 150);
                 }
             }
             19 => {
                 if self.ai(me).go_back_flag {
                     self.chat(me, Chat::WaitPlz);
-                    self.crew.send(0x10013, m.sender, m.receiver, 0, 300, -1, m.pointer);
+                    self.crew.send(SysMsg::new(0x10013, m.sender, m.receiver).carrying(-1, m.pointer), 300);
                 }
             }
             20 => {
@@ -5066,7 +5070,7 @@ impl Ctx<'_> {
                     // field never is.
                     self.chat(me, Chat::WalkingTalk);
                     let d = idle(self, 300);
-                    self.crew.send(0x10014, m.sender, m.receiver, 0, d, -1, m.pointer);
+                    self.crew.send(SysMsg::new(0x10014, m.sender, m.receiver).carrying(-1, m.pointer), d);
                 }
             }
             21 => {
@@ -5075,7 +5079,7 @@ impl Ctx<'_> {
                         self.chat(me, Chat::Neutral);
                     }
                     let d = idle(self, 500);
-                    self.crew.send(0x10015, m.sender, m.receiver, 0, d, -1, m.pointer);
+                    self.crew.send(SysMsg::new(0x10015, m.sender, m.receiver).carrying(-1, m.pointer), d);
                 }
             }
             22 => {
@@ -5085,7 +5089,7 @@ impl Ctx<'_> {
                         self.chat(me, Chat::HealPlz);
                     }
                     let d = idle(self, 500);
-                    self.crew.send(0x10016, m.sender, m.receiver, 0, d, -1, m.pointer);
+                    self.crew.send(SysMsg::new(0x10016, m.sender, m.receiver).carrying(-1, m.pointer), d);
                 }
             }
             _ => {}
@@ -5497,7 +5501,7 @@ impl Ctx<'_> {
         let id = a.sys_msg.id as u16;
         let body = a.body;
         self.crew.sys.delete_delay(0x10013, id, id);
-        self.crew.send(0x10013, id, id, 0, 40, -1, Some(body));
+        self.crew.send(SysMsg::new(0x10013, id, id).carrying(-1, Some(body)), 40);
     }
 
     /// The walking talk out of battle: with no foe within 3000, while Kite
@@ -5521,7 +5525,7 @@ impl Ctx<'_> {
         let id = self.ai(me).sys_msg.id as u16;
         self.crew.sys.delete_delay(0x10014, id, id);
         let q = cmod(self.rng.rand() >> 3, 4);
-        self.crew.send(0x10014, id, id, 0, (q * 11) as u16, -1, Some(body));
+        self.crew.send(SysMsg::new(0x10014, id, id).carrying(-1, Some(body)), (q * 11) as u16);
     }
 
     /// `ccAI::ActInField` (gcmn 0x0057cd00).
@@ -5803,7 +5807,7 @@ impl Ctx<'_> {
                             let t = self.ai(me).target;
                             let sid = i32::from(self.ai(me).chat_cmd_skill);
                             let dmg = t.map_or(0, |t| self.value(body, t, sid));
-                            self.crew.send(0x10008, id, id, 0, 0, dmg, t);
+                            self.crew.send(SysMsg::new(0x10008, id, id).carrying(dmg, t), 0);
                         }
                         return 0;
                     }
@@ -5941,7 +5945,7 @@ mod tests {
     fn delayed_messages_wait_for_their_frame() {
         let mut c = crew_of(&[1, 2]);
         let (a, b) = (c.ais[&1].sys_msg.id as u16, c.ais[&2].sys_msg.id as u16);
-        assert_eq!(c.send(0x20000, a, b, 0, 2, 7, Some(4)), -1);
+        assert_eq!(c.send(SysMsg::new(0x20000, a, b).carrying(7, Some(4)), 2), -1);
         assert!(c.sys.msg_buff.iter().any(|m| m.state != 0));
         c.tick();
         assert_eq!(c.ais[&2].sys_msg.msg_num, 0);
@@ -5951,9 +5955,9 @@ mod tests {
         assert!(c.sys.msg_buff.iter().all(|m| m.state == 0));
         assert_eq!(c.sys.search_history(0x20000, -1), Some(0));
         // Everyone hears a broadcast; an unknown sender is dropped.
-        assert_eq!(c.send(0x10009, a, 0xffff, 0, 0, 0, None), 1);
+        assert_eq!(c.send(SysMsg::new(0x10009, a, 0xffff), 0), 1);
         assert_eq!(c.ais[&1].sys_msg.msg_num, 1);
-        assert_eq!(c.send(0x10009, 0x77, 0xffff, 0, 0, 0, None), -1);
+        assert_eq!(c.send(SysMsg::new(0x10009, 0x77, 0xffff), 0), -1);
     }
 
     #[test]

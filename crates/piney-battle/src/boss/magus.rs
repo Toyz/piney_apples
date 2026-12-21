@@ -14,6 +14,7 @@ mod tests;
 
 use crate::camera::CamId;
 use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, PI, V4, get_dirc, pi_limit, rand_f};
+use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::libm;
 use piney_data::names;
@@ -681,16 +682,12 @@ pub struct Needle {
 impl Needle {
     /// `ccBossEffNeedleCreate(pos, scale, speed, alpha, n, t0, t1, t2)`:
     /// `n` needles turned at random.
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
         cc: &mut dyn crate::rand::Rng,
         pos: V4,
-        scale: F,
-        speed: F,
-        alpha: F,
+        [scale, speed, alpha]: [F; 3],
         n: i32,
-        t0: i32,
-        t1: i32,
+        [t0, t1]: [i32; 2],
     ) -> Needle {
         let rots = (0..n).map(|_| [rand_f(cc, PI), rand_f(cc, PI), rand_f(cc, PI), ONE]).collect();
         Needle {
@@ -855,7 +852,8 @@ impl Patterns for Magus {
                     s
                 };
                 if let Some(tp) = cx.scene.chars[me].target_char
-                    && let Some(s) = item::item_skill_compel(cx.t, cx.scene, me, tp, sid, 1, false, cx.rand)
+                    && let Some(s) =
+                        item::item_skill_compel(cx.t, cx.scene, SkillCall::item(me, tp, sid, 1), false, cx.rand)
                 {
                     cx.out(Out::Skill(tp, s));
                 }
@@ -1171,7 +1169,8 @@ fn on_cast(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
             // The flag is a3 as the frame left it (not set here): 1, cast
             // through Magus (the harness measures it).
             if let Some(tp) = cx.scene.chars[me].target_char
-                && let Some(s) = item::item_skill_request(cx.t, cx.scene, me, tp, 250, 1, false, cx.rand)
+                && let Some(s) =
+                    item::item_skill_request(cx.t, cx.scene, SkillCall::item(me, tp, 250, 1), false, cx.rand)
             {
                 cx.out(Out::Skill(tp, s));
             }
@@ -1220,7 +1219,7 @@ fn on_needle(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
             let c = b.act_count;
             b.act_count += 1;
             if c >= 21 {
-                let n = Needle::new(cx.cc, at, 0, 0x4248_0000, 0x3e99_999a, 128, 3, 15);
+                let n = Needle::new(cx.cc, at, [0, 0x4248_0000, 0x3e99_999a], 128, [3, 15]);
                 let dirc = b.dirc;
                 b.make_fx(cx, EffKind::Needle { n: 128 }, n, at, dirc);
                 b.act_proccess += 1;
@@ -1587,7 +1586,7 @@ fn on_leaf_drop(b: &mut BossBase, x: &mut Magus, ls: &mut Leaves, cx: &mut Cx) {
         let k = (cx.cc.rand() % 3).unsigned_abs() as usize;
         let sid = pick(combat::of(cx.volume()).magus_drop_skills, k);
         if let Some(tp) = t
-            && let Some(s) = item::item_skill_compel(cx.t, cx.scene, me, tp, sid, 0, false, cx.rand)
+            && let Some(s) = item::item_skill_compel(cx.t, cx.scene, SkillCall::item(me, tp, sid, 0), false, cx.rand)
         {
             cx.out(Out::Skill(tp, s));
         }

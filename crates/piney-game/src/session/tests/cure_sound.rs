@@ -4,6 +4,7 @@
 //! `effSkillStart(plw, sid, 1, 0)` (gcmn 0x00572b58) and so `ccSeOn3D(104,
 //! pos)` (main 0x001d3970).
 
+use piney_battle::party::ai::SysMsg;
 use piney_input::{Buttons, Raw};
 
 use super::ride::{area, in_field, raw};
@@ -311,7 +312,7 @@ fn a_members_soul_sounds_its_heal() {
             let (Some(k), Some(o)) = (c.kite, c.party.members[1]) else { panic!("no Orca in the party") };
             c.scene.chars[k].sp = 0;
             let id = c.crew.sys_msg_id(o) as u16;
-            c.crew.send(7 << 16, id, id, 0, 0, 10 << 16 | 18, Some(k));
+            c.crew.send(SysMsg::new(7 << 16, id, id).carrying(10 << 16 | 18, Some(k)), 0);
             sent = Some(f);
         }
         pad.read(&still);

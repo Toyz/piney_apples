@@ -405,7 +405,15 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
             let mut ev = Events::new();
             let kite = members[0];
             let ty = if kind == 2 { 7 } else { 1 };
-            affect::entry_affect(tables, &mut scene, &actx, on, kite, ty, [p0, p1, 0], &mut rand, &mut ev);
+            affect::entry_affect(
+                tables,
+                &mut scene,
+                &actx,
+                on,
+                affect::Affect { by: kite, kind: ty, p: [p0, p1, 0] },
+                &mut rand,
+                &mut ev,
+            );
             if let Some(b) = scene.chars[on].foe_state_mut().and_then(|x| x.boss.as_mut()) {
                 let p = b.base.take_pending();
                 outs.extend(p.iter().filter_map(|o| kept.out(o)));

@@ -12,6 +12,7 @@ mod tests;
 
 use crate::camera::CamId;
 use crate::geom::{self, NEG_HALF_PI, ONE, PI, TWO_PI, V4, get_dirc, pi_limit, wrap_hi};
+use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::libm;
 use piney_data::names;
@@ -405,7 +406,8 @@ impl Patterns for Fidchell {
                 s += 1;
                 let on = if pat == 9 { cx.scene.chars[me].target_char } else { Some(me) };
                 if let Some(tp) = on
-                    && let Some(k) = item::item_skill_request(cx.t, cx.scene, me, tp, sid, 1, false, cx.rand)
+                    && let Some(k) =
+                        item::item_skill_request(cx.t, cx.scene, SkillCall::item(me, tp, sid, 1), false, cx.rand)
                 {
                     cx.out(Out::Skill(tp, k));
                 }
@@ -620,7 +622,8 @@ fn on_prediction(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
             let sid = pick(combat::of(cx.volume()).fidchell_pred_skills, x.pred_id as usize & 3);
             for m in cx.party.members.into_iter().flatten() {
                 if cx.target_ok(Some(m))
-                    && let Some(k) = item::item_skill_compel(cx.t, cx.scene, me, m, sid, 0, false, cx.rand)
+                    && let Some(k) =
+                        item::item_skill_compel(cx.t, cx.scene, SkillCall::item(me, m, sid, 0), false, cx.rand)
                 {
                     cx.out(Out::Skill(m, k));
                 }
@@ -817,9 +820,7 @@ fn spell_camera(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx, eye: V4, view: 
 /// `OnMagicCamera(vp, d, offset, camID)` (0x004a7160): the eye `offset`
 /// from `vp` turned by `d`; camera `camID` there, or for camera 2 the boss
 /// camera's free mode.
-#[allow(clippy::too_many_arguments)]
 fn on_magic_camera_at(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx, vp: V4, d: V4, off: V4, cam: CamId) {
-    let _ = b;
     let m = geom::rot_matrix_z(&geom::UNIT, NEG_HALF_PI);
     let m = geom::rot_matrix_x(&m, d[0]);
     let m = geom::rot_matrix_y(&m, d[1]);
@@ -1332,7 +1333,8 @@ fn on_skill(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             if let Some(tp) = cx.scene.chars[me].target_char
-                && let Some(k) = item::item_skill_compel(cx.t, cx.scene, me, tp, x.skill_id, 0, false, cx.rand)
+                && let Some(k) =
+                    item::item_skill_compel(cx.t, cx.scene, SkillCall::item(me, tp, x.skill_id, 0), false, cx.rand)
             {
                 cx.out(Out::Skill(tp, k));
             }
@@ -1397,7 +1399,8 @@ fn on_magic(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
         1 if c == 60 => {
             // The flag is a3 as the frame left it (the harness measures it).
             if let Some(tp) = cx.scene.chars[me].target_char
-                && let Some(k) = item::item_skill_request(cx.t, cx.scene, me, tp, x.skill_id, 1, false, cx.rand)
+                && let Some(k) =
+                    item::item_skill_request(cx.t, cx.scene, SkillCall::item(me, tp, x.skill_id, 1), false, cx.rand)
             {
                 cx.out(Out::Skill(tp, k));
             }

@@ -7,6 +7,7 @@
 //! and the scripts of `ccHitCheckLM` and `CheckGoalBeaconPos`. The answer is
 //! everything the call can change (a chat also each AI's text and the balloon).
 
+use piney_battle::party::ai::SysMsg;
 use piney_data::cc::MINUS_ONE;
 use std::collections::VecDeque;
 
@@ -816,7 +817,14 @@ fn pai(tb: &Tables, f: Func, args: &[i64], mut w: World) -> String {
             Func::DeleteDelayMessage => Some(c.sys.delete_delay(a(1) as i32, a(2) as u16, a(3) as u16).into()),
             Func::SendMessage => Some(c.send_message(a(1) as usize).into()),
             Func::CcAISysMsgSendP => Some(
-                c.send(a(1) as i32, a(2) as u16, a(3) as u16, a(4) as u16, a(5) as u16, a(6) as i32, o(a(7))).into(),
+                c.send(
+                    SysMsg {
+                        priority: a(4) as u16,
+                        ..SysMsg::new(a(1) as i32, a(2) as u16, a(3) as u16).carrying(a(6) as i32, o(a(7)))
+                    },
+                    a(5) as u16,
+                )
+                .into(),
             ),
             Func::AddEntry => Some(c.add_entry(a(1) as usize).into()),
             Func::CcAISysMsgWithdrawal => {

@@ -810,7 +810,7 @@ impl BossEffects {
                 self.put(true, BossEff::Needles(Box::new(n)))
             }
             Make::NeedlesAlone { pos, scale, speed, alpha, n, t0, t1 } => {
-                let n = crate::boss::magus::Needles::alone(cx, pos, scale, speed, alpha, n, t0, t1);
+                let n = crate::boss::magus::Needles::alone(cx, pos, [scale, speed, alpha], n, [t0, t1]);
                 self.put(true, BossEff::Needles(Box::new(n)))
             }
             Make::Dead { pos } => self.dead(pos),

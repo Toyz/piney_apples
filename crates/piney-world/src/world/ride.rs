@@ -7,6 +7,7 @@
 
 use piney_battle::chara::spc_flag;
 use piney_battle::event::{Event, Who};
+use piney_battle::party::ai::SysMsg;
 use piney_battle::party::ride::{self, RideTables};
 
 use super::{World, tasks};
@@ -243,7 +244,7 @@ impl World {
         );
         self.combat.menu_clear_conditions(&mut x, false, &store);
         let id = self.combat.crew.sys_msg_id(k);
-        self.combat.crew.send(0x1000e, id as u16, 0xffff, 0, 15, -1, None);
+        self.combat.crew.send(SysMsg::new(0x1000e, id as u16, 0xffff).carrying(-1, None), 15);
         let r = &mut self.combat.ride;
         r.asleep = false;
         r.main_on = false;

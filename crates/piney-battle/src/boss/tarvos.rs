@@ -12,6 +12,7 @@ mod tests;
 
 use crate::camera::CamId;
 use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, PI, V4, get_dirc, rand_f, wrap_lo};
+use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::libm;
 use piney_data::names;
@@ -448,7 +449,8 @@ impl Patterns for Tarvos {
                 s += 1;
                 let on = if pat == 9 { cx.scene.chars[me].target_char } else { Some(me) };
                 if let Some(tp) = on
-                    && let Some(k) = item::item_skill_request(cx.t, cx.scene, me, tp, sid, 1, false, cx.rand)
+                    && let Some(k) =
+                        item::item_skill_request(cx.t, cx.scene, SkillCall::item(me, tp, sid, 1), false, cx.rand)
                 {
                     cx.out(Out::Skill(tp, k));
                 }
@@ -701,7 +703,8 @@ fn on_skill(b: &mut BossBase, x: &mut Tarvos, cx: &mut Cx) {
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             if let Some(tp) = cx.scene.chars[me].target_char
-                && let Some(k) = item::item_skill_compel(cx.t, cx.scene, me, tp, x.skill_id, 0, false, cx.rand)
+                && let Some(k) =
+                    item::item_skill_compel(cx.t, cx.scene, SkillCall::item(me, tp, x.skill_id, 0), false, cx.rand)
             {
                 cx.out(Out::Skill(tp, k));
             }
@@ -804,7 +807,8 @@ fn on_magic(b: &mut BossBase, x: &mut Tarvos, cx: &mut Cx) {
             }
             if c == 75 {
                 if let Some(tp) = cx.scene.chars[me].target_char
-                    && let Some(k) = item::item_skill_request(cx.t, cx.scene, me, tp, x.skill_id, 1, false, cx.rand)
+                    && let Some(k) =
+                        item::item_skill_request(cx.t, cx.scene, SkillCall::item(me, tp, x.skill_id, 1), false, cx.rand)
                 {
                     cx.out(Out::Skill(tp, k));
                 }

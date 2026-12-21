@@ -805,7 +805,13 @@ fn answer(req: Req, tables: &mut Tables, saved: &mut HashMap<usize, SkillParam>,
             cr.skill_id = 55;
             cr.skill_status = 3;
             let mut ev = Vec::new();
-            let r = skill::recovery_system(tables, Some(&mut cr), &mut tg, sid, count, stype, ann, true, &mut ev);
+            let r = skill::recovery_system(
+                tables,
+                Some(&mut cr),
+                &mut tg,
+                &skill::Cure { sid, count, stype, annihilated: ann, listed: true },
+                &mut ev,
+            );
             let names = Names { me: "creator", target: "t", chars: vec![], ai: false };
             let st = state(&tg);
             format!(
@@ -1057,7 +1063,14 @@ fn scene_request(tables: &Tables, mut s: Scene, Acting { me, op }: SceneOp) -> S
         Op::Modify { target, sid, stype, force, seed } => {
             rng = Rand(seed);
             let mut m = skill::ModifyEvents::default();
-            let r = skill::skill_modify_condition(tables, &mut s, me, target, sid, stype, force, &mut rng, &mut m);
+            let r = skill::skill_modify_condition(
+                tables,
+                &mut s,
+                &skill::Modify { creator: me, sid, stype, force },
+                target,
+                &mut rng,
+                &mut m,
+            );
             ev = m.events;
             extra = format!(",\"started\":{},\"resisted\":{}", list(m.started), list(m.resisted));
             r
@@ -1065,8 +1078,15 @@ fn scene_request(tables: &Tables, mut s: Scene, Acting { me, op }: SceneOp) -> S
         Op::Modifyat { pos, ttype, sid, stype, force, seed } => {
             rng = Rand(seed);
             let mut m = skill::ModifyEvents::default();
-            let r =
-                skill::skill_modify_condition_at(tables, &mut s, me, pos, ttype, sid, stype, force, &mut rng, &mut m);
+            let r = skill::skill_modify_condition_at(
+                tables,
+                &mut s,
+                &skill::Modify { creator: me, sid, stype, force },
+                pos,
+                ttype,
+                &mut rng,
+                &mut m,
+            );
             ev = m.events;
             extra = format!(",\"started\":{},\"resisted\":{}", list(m.started), list(m.resisted));
             r
@@ -1079,7 +1099,12 @@ fn scene_request(tables: &Tables, mut s: Scene, Acting { me, op }: SceneOp) -> S
                 r.creator = Some(me);
                 skills.runs.push(r);
             }
-            match skills.request(tables, &mut s, me, Some(target), sid, stype as i8, &mut rng) {
+            match skills.request(
+                tables,
+                &mut s,
+                skill::SkillCall { cp: me, tp: Some(target), sid, stype: stype as i8 },
+                &mut rng,
+            ) {
                 (Some(i), Some(r)) => {
                     let run = &skills.runs[i];
                     extra =
@@ -1234,7 +1259,7 @@ fn scene_request(tables: &Tables, mut s: Scene, Acting { me, op }: SceneOp) -> S
                 boss: None,
                 volume: crate::probe_volume(),
             };
-            affect::entry_affect(tables, &mut s, &ctx, me, by.0, kind, p, &mut rng, &mut ev);
+            affect::entry_affect(tables, &mut s, &ctx, me, affect::Affect { by: by.0, kind, p }, &mut rng, &mut ev);
             let c = &s.chars[me];
             let a = &c.affect;
             let sc = &c.spc_char;

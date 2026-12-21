@@ -424,6 +424,16 @@ pub fn boss_clip(name: &[u8]) -> Vec<u8> {
 
 // The act helpers ----------------------------------------------------------------
 
+/// `actMove`'s arguments: each a target and the rate to move to it, for the
+/// walk's heading (`md`), the facing (`dd`) and the speed, then `paramReduce`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Steer {
+    pub md: (F, F),
+    pub dd: (F, F),
+    pub spd: (F, F),
+    pub reduce: F,
+}
+
 /// `ccEnemy::actMove(targetMd, paramMd, targetDd, paramDd, targetSpd,
 /// paramSpd, paramReduce)` (0x004371e0): with a reduction, the target
 /// speed falls with how far the walk still has to turn (`mdirc.z` turned
@@ -432,9 +442,8 @@ pub fn boss_clip(name: &[u8]) -> Vec<u8> {
 /// heading `mdirc.z` `paramMd` of the way to `targetMd` and the facing
 /// `dirc.z` `paramDd` of the way to `targetDd` (each only when its rate is
 /// not 0; a negative rate turns away).
-#[allow(clippy::too_many_arguments)]
-pub fn act_move(e: &mut Enemy, t_md: F, p_md: F, t_dd: F, p_dd: F, t_spd: F, p_spd: F, p_red: F) {
-    let mut t_spd = t_spd;
+pub fn act_move(e: &mut Enemy, s: Steer) {
+    let Steer { md: (t_md, p_md), dd: (t_dd, p_dd), spd: (mut t_spd, p_spd), reduce: p_red } = s;
     if !eq(p_red, 0) {
         let old = e.mdirc[2];
         let mut r = old;
@@ -462,7 +471,7 @@ pub fn act_move(e: &mut Enemy, t_md: F, p_md: F, t_dd: F, p_dd: F, t_spd: F, p_s
 /// `ccEnemy::actFollow(tMd, pMd, tSpd, pSpd, pRed)` (0x00437420): walk and
 /// face the same way, `actMove(tMd, pMd, tMd, pMd, tSpd, pSpd, pRed)`.
 pub fn act_follow(e: &mut Enemy, t_md: F, p_md: F, t_spd: F, p_spd: F, p_red: F) {
-    act_move(e, t_md, p_md, t_md, p_md, t_spd, p_spd, p_red);
+    act_move(e, Steer { md: (t_md, p_md), dd: (t_md, p_md), spd: (t_spd, p_spd), reduce: p_red });
 }
 
 /// `ccEnemy::actSlide(tMd, pMd, tSpd, pSpd, pRed)` (0x00437460): walk the
@@ -470,7 +479,7 @@ pub fn act_follow(e: &mut Enemy, t_md: F, p_md: F, t_spd: F, p_spd: F, p_red: F)
 /// pSpd, pRed)`.
 pub fn act_slide(e: &mut Enemy, t_md: F, p_md: F, t_spd: F, p_spd: F, p_red: F) {
     let face = e.dirc[2];
-    act_move(e, face, p_md, t_md, p_md, t_spd, p_spd, p_red);
+    act_move(e, Steer { md: (face, p_md), dd: (t_md, p_md), spd: (t_spd, p_spd), reduce: p_red });
 }
 
 /// The heading an act follows.
@@ -610,7 +619,15 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// events it makes follow in order.
     pub fn entry_affect(&mut self, me: usize, on: usize, by: Option<usize>, kind: i16, p: [i16; 3]) {
         let mut ev = Events::new();
-        affect::entry_affect(self.ai.t, self.ai.scene, self.affect, on, by, kind, p, self.ai.rand, &mut ev);
+        affect::entry_affect(
+            self.ai.t,
+            self.ai.scene,
+            self.affect,
+            on,
+            affect::Affect { by, kind, p },
+            self.ai.rand,
+            &mut ev,
+        );
         for x in ev {
             self.event(me, x);
         }
@@ -778,13 +795,27 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         match ty {
             2 => {
                 let face = e.dirc[2];
-                act_move(e, face, mul(K_0_05, red), h, mul(K_0_05, red), spd, slow, red)
+                act_move(
+                    e,
+                    Steer { md: (face, mul(K_0_05, red)), dd: (h, mul(K_0_05, red)), spd: (spd, slow), reduce: red },
+                )
             }
             1 => {
                 let td = e.target_dirc;
-                act_move(e, h, mul(div(crisis, K_5), red), td, mul(K_0_05, red), spd, slow, red)
+                act_move(
+                    e,
+                    Steer {
+                        md: (h, mul(div(crisis, K_5), red)),
+                        dd: (td, mul(K_0_05, red)),
+                        spd: (spd, slow),
+                        reduce: red,
+                    },
+                )
             }
-            _ => act_move(e, h, mul(div(crisis, K_5), red), h, mul(K_0_1, red), spd, slow, red),
+            _ => act_move(
+                e,
+                Steer { md: (h, mul(div(crisis, K_5), red)), dd: (h, mul(K_0_1, red)), spd: (spd, slow), reduce: red },
+            ),
         }
     }
 
@@ -801,7 +832,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 self.flush(me);
                 let e = self.e(me);
                 let td = e.target_dirc;
-                act_move(e, td, K_0_3, td, K_0_3, 0, K_0_3, 0);
+                act_move(e, Steer { md: (td, K_0_3), dd: (td, K_0_3), spd: (0, K_0_3), reduce: 0 });
             } else {
                 self.ai.set_act(me, act::STOP);
                 self.flush(me);
@@ -817,7 +848,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         let h = self.escape_heading(me);
         let e = self.e(me);
         let crisis = e.crisis_rate;
-        act_move(e, h, K_0_2, h, K_0_5, spd, crisis, K_2);
+        act_move(e, Steer { md: (h, K_0_2), dd: (h, K_0_5), spd: (spd, crisis), reduce: K_2 });
     }
 
     /// `ccSetRadDisperse(&targetDirc, pi/2)` every 16th frame of the act:
@@ -1381,7 +1412,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             4 => {
                 let e = self.e(me);
                 let (b, m, s, a) = (e.base_dirc, e.mdirc[2], e.gold.speed, e.gold.accel);
-                act_move(e, b, K_0_05, m, K_0_2, s, a, ONE);
+                act_move(e, Steer { md: (b, K_0_05), dd: (m, K_0_2), spd: (s, a), reduce: ONE });
             }
             6 => {
                 let mut z = hundredths(self.en(me).gold.param[2]);
@@ -1474,7 +1505,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             e.gold.accel = q();
         }
         let (d, r, md, s, a) = (e.gold.dirc, e.gold.rotate, e.mdirc[2], e.gold.speed, e.gold.accel);
-        act_move(e, d, r, md, K_0_2, s, a, ONE);
+        act_move(e, Steer { md: (d, r), dd: (md, K_0_2), spd: (s, a), reduce: ONE });
     }
 
     /// `ccEnemyG::moveEGG()` (0x00446d50), `eneType` 5 and 6: as
@@ -2052,7 +2083,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 }
                 let e = self.e(me);
                 let (face, spin) = (e.dirc[2], e.spin);
-                act_move(e, face, 0, spin, K_0_1, 0, K_0_1, 0);
+                act_move(e, Steer { md: (face, 0), dd: (spin, K_0_1), spd: (0, K_0_1), reduce: 0 });
                 let pos = self.ai.scene.chars[me].pos;
                 if self.en(me).act_cnt == 0 {
                     self.call(me, Call::Sound3d { id: 179, pos });

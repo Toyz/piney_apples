@@ -6,6 +6,7 @@
 //! barrier's own count runs out, or 3630 frames after the barrier first
 //! falls under 4000 (the message's wait).
 
+use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::names;
 use piney_data::volume::Volume;
@@ -593,7 +594,8 @@ fn on_sybly(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
             for m in cx.party.members.into_iter().flatten() {
                 if cx.valid(Some(m))
                     && !cx.dead(m)
-                    && let Some(k) = item::item_skill_compel(cx.t, cx.scene, me, m, 157, 0, false, cx.rand)
+                    && let Some(k) =
+                        item::item_skill_compel(cx.t, cx.scene, SkillCall::item(me, m, 157, 0), false, cx.rand)
                 {
                     cx.out(Out::Skill(m, k));
                 }
@@ -1046,7 +1048,8 @@ fn on_magic(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
                 return;
             }
             if let Some(tp) = cx.scene.chars[me].target_char
-                && let Some(k) = item::item_skill_request(cx.t, cx.scene, me, tp, 244, 0, false, cx.rand)
+                && let Some(k) =
+                    item::item_skill_request(cx.t, cx.scene, SkillCall::item(me, tp, 244, 0), false, cx.rand)
             {
                 cx.out(Out::Skill(tp, k));
             }

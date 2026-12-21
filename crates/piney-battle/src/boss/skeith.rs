@@ -4,6 +4,7 @@
 //! later boss derives from `ccBoss01` (the DWARF of every boss class names
 //! `ccBoss` as its base), so nothing here is shared.
 
+use crate::rules::skill::SkillCall;
 use piney_data::names;
 use piney_data::tables::combat;
 use piney_data::volume::Volume;
@@ -225,7 +226,8 @@ impl Patterns for Skeith {
                     (if pat == 9 { target } else { Some(me) }, sid)
                 };
                 if let Some(tp) = on
-                    && let Some(s) = item::item_skill_request(cx.t, cx.scene, me, tp, sid, 0, false, cx.rand)
+                    && let Some(s) =
+                        item::item_skill_request(cx.t, cx.scene, SkillCall::item(me, tp, sid, 0), false, cx.rand)
                 {
                     cx.out(Out::Skill(tp, s));
                 }

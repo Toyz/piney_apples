@@ -6,6 +6,7 @@
 //! core at level 5: its first death the rebirth (act 24), its second the
 //! body's. docs/engine/boss-kyvia-fourth.md.
 
+use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::libm;
 use piney_data::names;
@@ -907,10 +908,7 @@ pub(super) fn skill_atk(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut 
                     if let Some(skill) = crate::rules::item::item_skill_request(
                         cx.t,
                         cx.scene,
-                        user,
-                        tg,
-                        i32::from(sid),
-                        0,
+                        SkillCall::item(user, tg, i32::from(sid), 0),
                         false,
                         cx.rand,
                     ) {

@@ -7,6 +7,7 @@
 //! collision, then the draw. The town is [`crate::World`]; each change of
 //! scene ends one and makes the other (docs/engine/field-walk.md).
 
+use piney_battle::party::ai::SysMsg;
 use std::sync::Arc;
 
 use piney_battle::enemy::entry::EventRegistry;
@@ -2056,7 +2057,7 @@ impl World {
             // ccAISysMsgSend(kind, -1, id, 0xffff, 0, param): the last is
             // the delay.
             Step::SysMsg { kind, id, param } => {
-                self.combat.crew.send(kind, id, 0xffff, 0, param as u16, -1, None);
+                self.combat.crew.send(SysMsg::new(kind, id, 0xffff).carrying(-1, None), param as u16);
             }
             Step::ManualModeAI(ev) => {
                 if let Some(k) = self.combat.kite {
@@ -2078,7 +2079,7 @@ impl World {
     pub fn spc_message(&mut self, name: i32) {
         let Some(k) = self.combat.kite else { return };
         let id = self.combat.crew.sys_msg_id(k);
-        self.combat.crew.send(name, id as u16, 0xffff, 0, 30, -1, None);
+        self.combat.crew.send(SysMsg::new(name, id as u16, 0xffff).carrying(-1, None), 30);
     }
 
     /// The world in hand for a party-AI call from the menus.
@@ -4725,7 +4726,7 @@ impl World {
             let Some(m) = self.combat.who(id) else { continue };
             let c = &mut self.combat;
             let sid = c.crew.sys_msg_id(m) as u16;
-            c.crew.send(0x10011, sid, sid, 0, 30, -1, Some(ch));
+            c.crew.send(SysMsg::new(0x10011, sid, sid).carrying(-1, Some(ch)), 30);
         }
     }
 

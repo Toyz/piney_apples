@@ -7,6 +7,7 @@
 
 use crate::camera::CamId;
 use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, V4, get_dirc, rand_f2, wrap_hi, wrap_lo};
+use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::volume::Volume;
 
@@ -650,7 +651,8 @@ fn on_magic(b: &mut BossBase, x: &mut First, cx: &mut Cx) {
                 return;
             }
             if let Some(tp) = cx.scene.chars[me].target_char
-                && let Some(k) = item::item_skill_request(cx.t, cx.scene, me, tp, 252, 0, false, cx.rand)
+                && let Some(k) =
+                    item::item_skill_request(cx.t, cx.scene, SkillCall::item(me, tp, 252, 0), false, cx.rand)
             {
                 cx.out(Out::Skill(tp, k));
             }

@@ -82,9 +82,8 @@ impl Needles {
 
     /// `Create(pos, scale, speed, alpha, n, t0, t1, t2)` run by this
     /// manager (the probe's).
-    #[allow(clippy::too_many_arguments)]
-    pub fn alone(cx: &mut Cx, pos: V4, scale: F, speed: F, alpha: F, n: i32, t0: i32, t1: i32) -> Needles {
-        let life = Life::new(&mut cx.cc(), pos, scale, speed, alpha, n, t0, t1);
+    pub fn alone(cx: &mut Cx, pos: V4, looks: [F; 3], n: i32, times: [i32; 2]) -> Needles {
+        let life = Life::new(&mut cx.cc(), pos, looks, n, times);
         Needles { own: Some(Box::new(life)), ..Needles::new(cx, -1) }
     }
 

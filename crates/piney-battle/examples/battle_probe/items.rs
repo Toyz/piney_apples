@@ -11,7 +11,8 @@ use std::sync::OnceLock;
 
 use piney_battle::event::{Event, Who};
 use piney_battle::rand::Rand;
-use piney_battle::rules::item::{self, Info, ItemEnv, ItemSkill, SortEntry, Step};
+use piney_battle::rules::item::{self, Info, ItemCx, ItemEnv, ItemSkill, SortEntry, Step};
+use piney_battle::rules::skill::SkillCall;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_data::iso::Iso;
@@ -118,7 +119,13 @@ pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
         Req::Useitem { scene: Rec(mut scene), env: Rec(mut env), cp, tp, code, pn, pos, seed } => {
             scene.chars[tp].pos = pos;
             let mut rng = Rand(seed);
-            let steps = item::use_item_request(tables, &mut scene, &mut env, cp, tp, code, pn, &mut rng);
+            let steps = item::use_item_request(
+                &mut ItemCx { t: tables, scene: &mut scene, env: &mut env, rng: &mut rng },
+                cp,
+                tp,
+                code,
+                pn,
+            );
             walk(&scene, &env, cp, tp, &steps, &rng, "")
         }
         Req::Aiuse { scene: Rec(mut scene), env: Rec(mut env), ch, tp, code, list, seed } => {
@@ -126,13 +133,24 @@ pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
             let mut save = SaveData::new();
             hex_in(&mut save, at, &list.0);
             let mut rng = Rand(seed);
-            let (steps, _left) = item::ai_use_item(tables, &mut scene, &mut save, &mut env, ch, tp, code, &mut rng);
+            let (steps, _left) = item::ai_use_item(
+                &mut ItemCx { t: tables, scene: &mut scene, env: &mut env, rng: &mut rng },
+                &mut save,
+                ch,
+                tp,
+                code,
+            );
             let extra = format!(",\"list\":\"{}\"", hex_out(&save, at, 160));
             walk(&scene, &env, ch, tp, &steps, &rng, &extra)
         }
         Req::Give { scene: Rec(mut scene), env: Rec(mut env), ch, id, num, seed } => {
             let mut rng = Rand(seed);
-            let steps = item::give_stat_items(tables, &mut scene, &mut env, ch, id, num, &mut rng);
+            let steps = item::give_stat_items(
+                &mut ItemCx { t: tables, scene: &mut scene, env: &mut env, rng: &mut rng },
+                ch,
+                id,
+                num,
+            );
             // AddSpcItem answers 2 for books.
             walk(&scene, &env, ch, ch, &steps, &rng, ",\"ret\":2")
         }
@@ -223,9 +241,16 @@ fn item_skill(
     mut rng: Rand,
 ) -> String {
     let k = match kind {
-        0 => item::item_skill_request(tables, &mut scene, cp, tp, sid, flag, running, &mut rng),
-        1 => item::item_skill_request_param(tables, &mut scene, cp, tp, sid, param, flag, running, &mut rng),
-        _ => item::item_skill_compel(tables, &mut scene, cp, tp, sid, flag, running, &mut rng),
+        0 => item::item_skill_request(tables, &mut scene, SkillCall::item(cp, tp, sid, flag), running, &mut rng),
+        1 => item::item_skill_request_param(
+            tables,
+            &mut scene,
+            SkillCall::item(cp, tp, sid, flag),
+            param,
+            running,
+            &mut rng,
+        ),
+        _ => item::item_skill_compel(tables, &mut scene, SkillCall::item(cp, tp, sid, flag), running, &mut rng),
     };
     let mut calls = Vec::new();
     if let Some(k) = &k {

@@ -6,6 +6,7 @@
 //! the same frame overwrites it. Each line's chance and what else it does are
 //! [`Ctx::chat_line`]'s; docs/engine/battle.md ("The chat lines") lists them.
 
+use crate::party::ai::SysMsg;
 use std::collections::BTreeMap;
 
 use piney_data::field::ee;
@@ -510,7 +511,7 @@ impl Ctx<'_> {
         }
         let body = self.chat_body(me);
         let k = (self.chat_draw() & 3) as u16;
-        self.crew.send(0x10016, id, id, 0, 11 * k, -1, Some(body));
+        self.crew.send(SysMsg::new(0x10016, id, id).carrying(-1, Some(body)), 11 * k);
     }
 
     fn chat_drop_heal_me(&mut self, me: usize) {
@@ -750,7 +751,7 @@ impl Ctx<'_> {
         let id = self.crew.ais.get(&me).map_or(0, |a| a.sys_msg.id) as u16;
         self.crew.sys.delete_delay(0x10012, id, id);
         let body = self.chat_body(me);
-        self.crew.send(0x10012, id, id, 0, 150, -1, Some(body));
+        self.crew.send(SysMsg::new(0x10012, id, id).carrying(-1, Some(body)), 150);
     }
 
     /// `ChatMessageChatCmdAccept(cmd)` (0x0058fb40): the answer to a

@@ -7,6 +7,7 @@
 //! animation calls in order), then one operation (`move`, `anim`, `note`,
 //! `disp`, `act`, the escapes, `action`, the races' movers, `main FRAMES`...).
 
+use piney_battle::enemy::motion::Steer;
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 
@@ -658,7 +659,10 @@ fn scene_request(tables: &Tables, case: MScene, Acting { me, op }: Acting<Op>) -
             Op::Act { which, a } => {
                 let e = m.ai.foes[me].as_mut().unwrap();
                 match which {
-                    0 => motion::act_move(e, a[0], a[1], a[2], a[3], a[4], a[5], a[6]),
+                    0 => motion::act_move(
+                        e,
+                        Steer { md: (a[0], a[1]), dd: (a[2], a[3]), spd: (a[4], a[5]), reduce: a[6] },
+                    ),
                     1 => motion::act_follow(e, a[0], a[1], a[2], a[3], a[4]),
                     _ => motion::act_slide(e, a[0], a[1], a[2], a[3], a[4]),
                 }

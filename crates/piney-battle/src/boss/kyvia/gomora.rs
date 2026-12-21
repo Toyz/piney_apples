@@ -8,6 +8,7 @@
 
 use crate::boss::cam::BossCam;
 use crate::geom::{self, ONE, V4, pi_limit, rand_f};
+use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::names;
 use piney_data::tables::combat::{self, Combat};
@@ -792,7 +793,8 @@ fn check_count_atk_time(g: &mut Part<Gomora>, acts: &[i16], cx: &mut Cx) {
         0 => {
             cx.out(Out::SkillStart { who: me, sid: 295 });
             let master = g.x.master;
-            let request = crate::rules::skill::request(cx.t, cx.scene, me, master, 295, 0, false, cx.rand);
+            let request =
+                crate::rules::skill::request(cx.t, cx.scene, SkillCall::own(me, Some(master), 295), false, cx.rand);
             let skill = crate::rules::item::ItemSkill { sid: 295, stype: 0, param: None, compel: false, request };
             let skill =
                 crate::rules::item::ItemSkill { param: skill.request.is_some().then_some(g.x.ripus_num), ..skill };
@@ -809,8 +811,13 @@ fn check_count_atk_time(g: &mut Part<Gomora>, acts: &[i16], cx: &mut Cx) {
                 d.kyvia_downer_skills.get(k).copied().unwrap_or(1)
             };
             if let Some(t) = cx.scene.chars[me].target_char
-                && let Some(skill) =
-                    crate::rules::item::item_skill_request(cx.t, cx.scene, me, t, i32::from(sid), 0, false, cx.rand)
+                && let Some(skill) = crate::rules::item::item_skill_request(
+                    cx.t,
+                    cx.scene,
+                    SkillCall::item(me, t, i32::from(sid), 0),
+                    false,
+                    cx.rand,
+                )
             {
                 cx.out(Out::SkillFrom { user: me, target: t, skill });
             }

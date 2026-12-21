@@ -1601,7 +1601,7 @@ fn spawn_request(t_: &Tables, st: &SpawnTables, line: &str) -> Result<String, Er
         Op::Worldmc(Rec(WorldMc { field, seed, ofs, event_area, start })) => {
             let mut rng = piney_data::dungeon::Rng { seed, count: 0 };
             run(t_, st, &mut s, &mut out, |c, cx, seam| {
-                entry::world_set_magic_circle(c, cx, seam, &field, &mut rng, ofs, event_area, start)
+                entry::world_set_magic_circle(c, cx, seam, &field, &mut rng, entry::Circles { ofs, event_area, start })
             });
             extra = format!(",\"seed\":{}", rng.seed);
         }

@@ -23,6 +23,7 @@ pub mod stage;
 pub mod town;
 pub mod weapon;
 
+use piney_battle::party::ai::SysMsg;
 use std::cell::RefCell;
 
 use piney_battle::Char as BChar;
@@ -50,6 +51,8 @@ use piney_battle::rules::BattleCx;
 use piney_battle::rules::affect::{self, AffectCtx};
 use piney_battle::rules::exp::{self, Party};
 use piney_battle::rules::flow::{self, Skills};
+use piney_battle::rules::item::ItemCx;
+use piney_battle::rules::skill::SkillCall;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit};
@@ -1307,9 +1310,7 @@ impl Combat {
                 &mut seam,
                 &*f.map,
                 field_rand,
-                f.circle_ofs,
-                f.event_area,
-                f.start,
+                entry::Circles { ofs: f.circle_ofs, event_area: f.event_area, start: f.start },
             );
             entry::world_set_special_obj(&mut self.ctrl, &mut cx, &mut seam, &f.gims, field_rand);
         }
@@ -2089,7 +2090,7 @@ impl Combat {
                 // AI, 0xffff, 0, 30).
                 entry::Out::SpcMessage(name) => {
                     let id = self.crew.sys_msg_id(kite_i);
-                    self.crew.send(name, id as u16, 0xffff, 0, 30, -1, None);
+                    self.crew.send(SysMsg::new(name, id as u16, 0xffff).carrying(-1, None), 30);
                 }
                 o => stage.shows.push(Show::Entry(o)),
             }
@@ -2121,16 +2122,18 @@ impl Combat {
                     &mut self.scene,
                     &aff,
                     tg,
-                    Some(who),
-                    1,
-                    [d.dmg as i16, 0, 0],
+                    affect::Affect { by: Some(who), kind: 1, p: [d.dmg as i16, 0, 0] },
                     &mut x.gens.rand,
                     &mut ev,
                 );
                 trap_events.extend(ev);
             } else {
-                let (_, req) =
-                    self.skills.borrow_mut().request(t, &mut self.scene, who, Some(tg), sid, 1, &mut x.gens.rand);
+                let (_, req) = self.skills.borrow_mut().request(
+                    t,
+                    &mut self.scene,
+                    SkillCall::item(who, tg, sid, 0),
+                    &mut x.gens.rand,
+                );
                 stage::skill_shows(stage.shows, who, Some(tg), sid, req.as_ref());
             }
         }
@@ -2659,18 +2662,13 @@ impl Combat {
         let aff = AffectCtx { party: &party, menu: true, skill_check: &chk, boss: None, volume: self.data.volume };
         let mut ev = Events::new();
         let task = self.ev_hold.as_mut().expect("checked above");
-        evparty::hold_frame(
-            task,
-            &d.t,
-            &mut self.scene,
-            &self.ctrl,
-            &mut self.foes,
-            self.kite,
-            evparty::Boss::default(),
-            &aff,
-            &mut g.rand,
-            &mut ev,
-        );
+        let reach = evparty::HoldReach {
+            ctrl: &self.ctrl,
+            foes: &mut self.foes,
+            kite: self.kite,
+            boss: evparty::Boss::default(),
+        };
+        evparty::hold_frame(task, &d.t, &mut self.scene, reach, &aff, &mut g.rand, &mut ev);
         for e in ev {
             self.consequence(g, e, hits, bounds, false);
         }
@@ -2870,7 +2868,8 @@ impl Combat {
     ) -> Vec<piney_battle::rules::item::Step> {
         let t = &self.data.t;
         let mut env = item_env(self.kite, self.party, parody, &self.crew, &self.skills.borrow(), cp);
-        piney_battle::rules::item::use_item_request(t, &mut self.scene, &mut env, cp, tp, code, arg, &mut g.rand)
+        let mut cx = ItemCx { t, scene: &mut self.scene, env: &mut env, rng: &mut g.rand };
+        piney_battle::rules::item::use_item_request(&mut cx, cp, tp, code, arg)
     }
 
     /// An item's skill (`ccItemSkillRequest` and its variants, as
@@ -2887,7 +2886,8 @@ impl Combat {
     /// button (stype 0).
     pub fn skill_request(&mut self, g: &mut piney_data::rand::Gens, me: usize, target: Option<usize>, sid: i32) {
         let t = &self.data.t;
-        let (_, req) = self.skills.borrow_mut().request(t, &mut self.scene, me, target, sid, 0, &mut g.rand);
+        let (_, req) =
+            self.skills.borrow_mut().request(t, &mut self.scene, SkillCall::own(me, target, sid), &mut g.rand);
         stage::skill_shows(&mut self.shows, me, target, sid, req.as_ref());
     }
 
@@ -2967,7 +2967,7 @@ impl Combat {
         });
         let aff = AffectCtx { party: &party, menu: true, skill_check: &chk, boss: benv.as_ref(), volume: d.volume };
         let mut ev = Events::new();
-        affect::entry_affect(&d.t, &mut self.scene, &aff, on, by, kind, p, &mut g.rand, &mut ev);
+        affect::entry_affect(&d.t, &mut self.scene, &aff, on, affect::Affect { by, kind, p }, &mut g.rand, &mut ev);
         boss::put_cams(camera, cams);
         g.cc = cc.into_inner();
         for e in ev {
@@ -3096,7 +3096,7 @@ impl RuleParts<'_> {
     fn apply(&mut self, e: &Event) -> bool {
         match *e {
             Event::CancelAttack(Who::Char(c)) => {
-                self.skills.borrow_mut().request(self.t, self.scene, c, None, 0, 0, self.rand);
+                self.skills.borrow_mut().request(self.t, self.scene, SkillCall::own(c, None, 0), self.rand);
             }
             Event::HitEnable(Who::Char(c)) | Event::HitDisable(Who::Char(c)) => {
                 let on = matches!(e, Event::HitEnable(_));
@@ -3106,7 +3106,7 @@ impl RuleParts<'_> {
                 s.body_hit.sw = b.sw;
             }
             Event::SysMsgDown { on: Who::Char(c), id } => {
-                self.crew.send(0x1000c, id as u16, 0xffff, 0, 30, -1, Some(c));
+                self.crew.send(SysMsg::new(0x1000c, id as u16, 0xffff).carrying(-1, Some(c)), 30);
             }
             Event::SysMsgUp { id, .. } => {
                 self.crew.sys.delete_delay(0x1000d, id as u16, id as u16);

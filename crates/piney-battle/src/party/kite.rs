@@ -7,6 +7,7 @@
 //! [`KiteWorld`], and [`Host`] has the party AI's movement performed by the
 //! ported code. The acts and the frame are in docs/engine/battle.md ("Kite").
 
+use crate::party::ai::SysMsg;
 use piney_data::save::SaveData;
 use piney_data::volume::Volume;
 
@@ -503,7 +504,7 @@ impl Cx<'_> {
         let a = self.msg_id(me);
         let b = self.msg_id(me);
         let v = self.value(me, tp, sid);
-        self.crew.send(0x10008, a, b, 0, 0, v, tp);
+        self.crew.send(SysMsg::new(0x10008, a, b).carrying(v, tp), 0);
     }
 
     /// The party AI on Kite, with this call's borrows.
@@ -557,7 +558,15 @@ impl Cx<'_> {
             volume: self.t.volume,
         };
         let mut ev = Events::new();
-        crate::rules::affect::entry_affect(self.t, self.scene, &ctx, on, by, kind, p, self.rng, &mut ev);
+        crate::rules::affect::entry_affect(
+            self.t,
+            self.scene,
+            &ctx,
+            on,
+            crate::rules::affect::Affect { by, kind, p },
+            self.rng,
+            &mut ev,
+        );
         if self.crew.spc.contains_key(&on) {
             to_spc(self.scene, self.crew, on);
         }
@@ -583,7 +592,7 @@ impl Cx<'_> {
             Event::SysMsgDown { on: Who::Char(c), .. } => {
                 // ccAISysMsgSendP(0x1000c, -1, id, 0xffff, 0, 30, -1, ch)
                 let id = self.crew.sys_msg_id(c) as u16;
-                self.crew.send(0x1000c, id, 0xffff, 0, 30, -1, Some(c));
+                self.crew.send(SysMsg::new(0x1000c, id, 0xffff).carrying(-1, Some(c)), 30);
             }
             Event::SysMsgUp { on: Who::Char(c), .. } => {
                 // ccAISysMsgDeleteDelay(0x1000d, id, id)
@@ -1854,7 +1863,7 @@ fn motion(cx: &mut Cx, me: usize) {
             if cx.p.stress >= 101 {
                 cx.p.stress = 50;
                 let id = cx.msg_id(me);
-                cx.crew.send(0x10004, id, 0xffff, 0, 0, 0, None);
+                cx.crew.send(SysMsg::new(0x10004, id, 0xffff), 0);
             }
         } else {
             cx.p.stress = cx.p.stress.wrapping_sub(8);
@@ -1984,7 +1993,7 @@ fn attack_body(ctx: &mut ai::Ctx, me: usize, tp: usize) -> i32 {
             let (cp, tc) = (ctx.scene.view(me), ctx.scene.view(t));
             crate::rules::damage::skill_damage_value(ctx.t, &cp, &tc, sid, a, b, &Env::default()).dmg
         });
-        ctx.crew.send(0x10008, id, id, 0, 0, v, target);
+        ctx.crew.send(SysMsg::new(0x10008, id, id).carrying(v, target), 0);
     }
     1
 }

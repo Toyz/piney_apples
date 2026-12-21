@@ -541,18 +541,8 @@ fn hold_run(r: HoldRun, tables: &Tables) -> String {
             apply_delta(&mut w, d);
         }
         let mut ev = Vec::new();
-        evparty::hold_frame(
-            &mut task,
-            tables,
-            &mut w.scene,
-            &w.ctrl,
-            &mut w.foes,
-            w.kite,
-            boss,
-            &ctx,
-            &mut rng,
-            &mut ev,
-        );
+        let reach = evparty::HoldReach { ctrl: &w.ctrl, foes: &mut w.foes, kite: w.kite, boss };
+        evparty::hold_frame(&mut task, tables, &mut w.scene, reach, &ctx, &mut rng, &mut ev);
         frames.push(state(&w));
     }
     format!("{{\"frames\":[{}]}}", frames.join(","))

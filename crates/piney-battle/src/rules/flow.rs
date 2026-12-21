@@ -18,7 +18,7 @@ use crate::param::{cond, ty};
 use crate::rand::Rng;
 use crate::rules::BattleCx;
 use crate::rules::damage::{self, Attack, Roll};
-use crate::rules::skill::{self, ModifyEvents, bits};
+use crate::rules::skill::{self, ModifyEvents, SkillCall, bits};
 use crate::scene::Scene;
 use crate::tables::Tables;
 
@@ -405,17 +405,8 @@ impl SkillRun {
             let creator = self.creator.unwrap_or(NOBODY);
             let tg = self.target.unwrap_or(NOBODY);
             if scene.listed(tg) {
-                skill::skill_modify_condition(
-                    t,
-                    scene,
-                    creator,
-                    tg,
-                    self.id,
-                    i32::from(self.stype),
-                    self.force,
-                    rng,
-                    &mut out.modify,
-                );
+                let m = skill::Modify { creator, sid: self.id, stype: i32::from(self.stype), force: self.force };
+                skill::skill_modify_condition(t, scene, &m, tg, rng, &mut out.modify);
                 nobody(&mut out.modify.events);
                 ev.append(&mut out.modify.events);
             }
@@ -481,22 +472,28 @@ impl SkillRun {
         let listed = scene.listed(tg);
         let mut e = Events::new();
         // The target through its `param` (the caster's pays SP only).
-        let (id, count, stype, ann) = (self.id, self.count, i32::from(self.stype), f.annihilated);
+        let cure = skill::Cure {
+            sid: self.id,
+            count: self.count,
+            stype: i32::from(self.stype),
+            annihilated: f.annihilated,
+            listed,
+        };
         let r = scene.lend_in(tg, |chars| match self.creator {
             Some(c) if c != tg => {
                 let (a, b) = pair_mut(chars, c, tg);
-                skill::recovery_system(t, Some(a), b, id, count, stype, ann, listed, &mut e)
+                skill::recovery_system(t, Some(a), b, &cure, &mut e)
             }
             // A cure on the caster itself: the target's part, then the
             // caster's on the same character.
             Some(c) => {
                 let ch = &mut chars[c];
-                match skill::cure_target(ch, id, count, ann, listed, &mut e) {
+                match skill::cure_target(ch, &cure, &mut e) {
                     None => skill::CureResult { end: false },
-                    Some(pay) => skill::cure_creator(t, Some(ch), id, stype, pay),
+                    Some(pay) => skill::cure_creator(t, Some(ch), cure.sid, cure.stype, pay),
                 }
             }
-            None => skill::recovery_system(t, None, &mut chars[tg], id, count, stype, ann, listed, &mut e),
+            None => skill::recovery_system(t, None, &mut chars[tg], &cure, &mut e),
         });
         damage::place(&mut e, self.creator.unwrap_or(NOBODY), tg);
         nobody(&mut e);
@@ -595,29 +592,24 @@ impl Skills {
     /// `_ccSkillRequest(cp, tp, sid, stype)` (gcmn 0x00572860) with the
     /// `ccSkill` it creates: see [`skill::request`] for the rules. Returns
     /// the new run's index, and the request's other effects.
-    #[allow(clippy::too_many_arguments)]
     pub fn request(
         &mut self,
         t: &Tables,
         scene: &mut Scene,
-        cp: usize,
-        tp: Option<usize>,
-        sid: i32,
-        st: i8,
+        call: SkillCall,
         rng: &mut dyn Rng,
     ) -> (Option<usize>, Option<skill::Request>) {
-        let running = self.attack_running(cp);
-        self.end_attack(cp, st);
-        let tpi = tp.unwrap_or(cp);
-        let Some(req) = skill::request(t, scene, cp, tpi, sid, i32::from(st), running, rng) else {
+        let running = self.attack_running(call.cp);
+        self.end_attack(call.cp, call.stype);
+        let Some(req) = skill::request(t, scene, call, running, rng) else {
             return (None, None);
         };
         // With skillID and skillStatus, `_ccSkillRequest` sets the caster's
         // `targetChar` (+0x78) to `tp` (gcmn 0x00572b80), null included.
-        if st != stype::ITEM {
-            scene.chars[cp].target_char = tp;
+        if call.stype != stype::ITEM {
+            scene.chars[call.cp].target_char = call.tp;
         }
-        let i = self.add(t, scene, cp, tp, sid, st, &req);
+        let i = self.add(t, scene, call, &req);
         (Some(i), Some(req))
     }
 
@@ -641,17 +633,8 @@ impl Skills {
 
     /// The `ccSkill` a request that went through creates, appended to the
     /// list; returns its index.
-    #[allow(clippy::too_many_arguments)]
-    fn add(
-        &mut self,
-        t: &Tables,
-        scene: &Scene,
-        cp: usize,
-        tp: Option<usize>,
-        sid: i32,
-        st: i8,
-        req: &skill::Request,
-    ) -> usize {
+    fn add(&mut self, t: &Tables, scene: &Scene, call: SkillCall, req: &skill::Request) -> usize {
+        let SkillCall { cp, tp, sid, stype: st } = call;
         let mut run = SkillRun::new(sid);
         run.stype = st;
         run.creator = Some(cp);
@@ -698,7 +681,7 @@ impl Skills {
         let req = item.request.as_ref()?;
         let st = item.stype as i8;
         self.end_attack(cp, st);
-        let i = self.add(t, scene, cp, Some(tp), item.sid, st, req);
+        let i = self.add(t, scene, SkillCall { cp, tp: Some(tp), sid: item.sid, stype: st }, req);
         if let Some(p) = item.param {
             self.runs[i].param = p;
         }

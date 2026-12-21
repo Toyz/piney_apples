@@ -163,10 +163,34 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
                 out.extend(b.base.take_pending());
             }
             match kind {
-                0 => affect::entry_affect(tables, &mut scene, &actx, me, kite, 1, [p0, 0, 0], &mut rand, &mut ev),
+                0 => affect::entry_affect(
+                    tables,
+                    &mut scene,
+                    &actx,
+                    me,
+                    affect::Affect { by: kite, kind: 1, p: [p0, 0, 0] },
+                    &mut rand,
+                    &mut ev,
+                ),
                 1 => scene.param_mut(me).unwrap().pp = p0,
-                2 => affect::entry_affect(tables, &mut scene, &actx, me, kite, 13, [0; 3], &mut rand, &mut ev),
-                3 => affect::entry_affect(tables, &mut scene, &actx, me, kite, 21, [0; 3], &mut rand, &mut ev),
+                2 => affect::entry_affect(
+                    tables,
+                    &mut scene,
+                    &actx,
+                    me,
+                    affect::Affect { by: kite, kind: 13, p: [0; 3] },
+                    &mut rand,
+                    &mut ev,
+                ),
+                3 => affect::entry_affect(
+                    tables,
+                    &mut scene,
+                    &actx,
+                    me,
+                    affect::Affect { by: kite, kind: 21, p: [0; 3] },
+                    &mut rand,
+                    &mut ev,
+                ),
                 4 => scene.param_mut(me).unwrap().pp_count = p0,
                 6 => {
                     scene.chars[me].skill_id = 0;
@@ -182,7 +206,15 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
                         (b.base.act_num, b.base.act_proccess, b.base.act_count) = (p0, 0, 0);
                     }
                 }
-                9 => affect::entry_affect(tables, &mut scene, &actx, me, kite, 3, [p0, 0, 0], &mut rand, &mut ev),
+                9 => affect::entry_affect(
+                    tables,
+                    &mut scene,
+                    &actx,
+                    me,
+                    affect::Affect { by: kite, kind: 3, p: [p0, 0, 0] },
+                    &mut rand,
+                    &mut ev,
+                ),
                 _ => {}
             }
         }

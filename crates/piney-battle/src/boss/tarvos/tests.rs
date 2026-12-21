@@ -116,7 +116,15 @@ impl Fight {
         let actx =
             AffectCtx { party: &self.party, menu: true, skill_check: &check, boss: Some(&benv), volume: Volume::Qua };
         let mut ev = Events::new();
-        affect::entry_affect(&self.t, &mut self.scene, &actx, me, kite, ty, [p0, sid, 0], &mut self.rand, &mut ev);
+        affect::entry_affect(
+            &self.t,
+            &mut self.scene,
+            &actx,
+            me,
+            affect::Affect { by: kite, kind: ty, p: [p0, sid, 0] },
+            &mut self.rand,
+            &mut ev,
+        );
         self.cc = cc.into_inner();
         self.boss().base.take_pending()
     }

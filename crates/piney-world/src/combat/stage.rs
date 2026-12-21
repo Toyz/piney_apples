@@ -21,6 +21,7 @@ use piney_battle::party::{
 };
 use piney_battle::rand::Rng;
 use piney_battle::rules::flow::Skills;
+use piney_battle::rules::skill::SkillCall;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit, Note, World};
@@ -306,7 +307,8 @@ impl Stage<'_> {
         use piney_battle::event::Who;
         use piney_battle::rules::item::Step;
         let mut env = super::item_env(self.kite, self.party, self.parody, crew, &self.skills.borrow(), me);
-        let mut now = piney_battle::rules::item::use_item_request(self.t, scene, &mut env, me, target, item, flag, rng);
+        let mut cx = piney_battle::rules::item::ItemCx { t: self.t, scene, env: &mut env, rng };
+        let mut now = piney_battle::rules::item::use_item_request(&mut cx, me, target, item, flag);
         let who = |w: Who| match w {
             Who::Char(c) => Some(c),
             Who::Me => Some(me),
@@ -638,7 +640,8 @@ impl enemy::motion::MotionWorld for Stage<'_> {
         use enemy::motion::Call as C;
         match c {
             C::SkillRequest { target, sid } => {
-                let (_, req) = self.skills.borrow_mut().request(at.t, at.scene, who, target, sid, 0, at.rand);
+                let (_, req) =
+                    self.skills.borrow_mut().request(at.t, at.scene, SkillCall::own(who, target, sid), at.rand);
                 skill_shows(self.shows, who, target, sid, req.as_ref());
             }
             // dispEnemy's ccChar::Draw (gcmn 0x0056b1c0) at ccThEntryCtrl's
@@ -696,7 +699,7 @@ impl Runtime for Stage<'_> {
     fn call(&mut self, call: Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
         match call {
             Call::SkillRequest { me, target, sid } => {
-                let (_, req) = self.skills.borrow_mut().request(self.t, scene, me, target, sid, 0, rng);
+                let (_, req) = self.skills.borrow_mut().request(self.t, scene, SkillCall::own(me, target, sid), rng);
                 skill_shows(self.shows, me, target, sid, req.as_ref());
                 0
             }

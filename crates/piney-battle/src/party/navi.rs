@@ -231,7 +231,7 @@ impl Navi {
         let b = pos_2d(g);
         let (sx, sy) = (fptosi(a[0]), fptosi(a[1]));
         let (gx, gy) = (fptosi(b[0]), fptosi(b[1]));
-        self.path_finding_cells(finish, area, map, w, sx, sy, gx, gy)
+        self.path_finding_cells(finish, area, map, w, [sx, sy], [gx, gy])
     }
 
     /// `ccNavi::PathFindingInDungeon(sx, sy, gx, gy)` (gcmn 0x005149a0):
@@ -240,17 +240,14 @@ impl Navi {
     /// outside the window, or when no way is found; 1 with a way: the
     /// beacons set (`SetBeacon`), `name` and `landmark` 0, the ends kept,
     /// `finishFlag` 0.
-    #[allow(clippy::too_many_arguments)]
     pub fn path_finding_cells(
         &mut self,
         finish: &mut i16,
         area: i32,
         map: &mut PathMap,
         w: &mut dyn NaviWorld,
-        sx: i32,
-        sy: i32,
-        gx: i32,
-        gy: i32,
+        [sx, sy]: [i32; 2],
+        [gx, gy]: [i32; 2],
     ) -> i32 {
         if map.ready == 0 {
             return -1;
@@ -812,7 +809,7 @@ mod tests {
         assert_eq!(map.link_at(10, 10), 2 | 4);
         assert_eq!(map.link_at(12, 15), 0);
         let mut finish = 1;
-        let r = navi.path_finding_cells(&mut finish, 2, &mut map, &mut w, 10, 10, 10, 19);
+        let r = navi.path_finding_cells(&mut finish, 2, &mut map, &mut w, [10, 10], [10, 19]);
         assert_eq!(r, 1);
         assert_eq!(finish, 0);
         // Round the wall through its gap: 27 cells after the start, the
@@ -825,7 +822,7 @@ mod tests {
         assert_eq!(map.link_at(10, 19) & 0x20, 0x20);
         // Too far for a 10-cell window's 14 steps.
         let mut small = Navi { map_x: 10, map_y: 10, map_s: 10, ..Navi::new() };
-        assert_eq!(small.path_finding_cells(&mut finish, 2, &mut map, &mut w, 10, 10, 10, 19), 0);
+        assert_eq!(small.path_finding_cells(&mut finish, 2, &mut map, &mut w, [10, 10], [10, 19]), 0);
     }
 
     #[test]

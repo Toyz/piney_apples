@@ -35,24 +35,31 @@ fn who(i: Option<usize>) -> Who {
     i.map_or(Who::Target, Who::Char)
 }
 
+/// One `EntryAffect`: who causes it (None for nobody), its kind and its
+/// three parameters (`p0` the amount for damage and heals).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Affect {
+    pub by: Option<usize>,
+    pub kind: i16,
+    pub p: [i16; 3],
+}
+
 /// `ccChar::EntryAffect(ch, kind, p0, p1, p2)` on `scene.chars[on]` from
 /// `by`: nothing for a character off the command lists or a drained foe
 /// (its last affect was 13); kind 5 sets `hold`; kind 6 and a character
 /// without an `affectFunc` stop here. Otherwise the affect is stored (with
 /// the flash kinds 1-4 and 7-10 start) and, unless the character masks
 /// the kind, applied.
-#[allow(clippy::too_many_arguments)]
 pub fn entry_affect(
     t: &Tables,
     scene: &mut Scene,
     ctx: &AffectCtx,
     on: usize,
-    by: Option<usize>,
-    kind: i16,
-    p: [i16; 3],
+    a: Affect,
     rng: &mut dyn Rng,
     ev: &mut Events,
 ) {
+    let Affect { by, kind, p } = a;
     if !scene.listed(on) {
         return;
     }
@@ -118,7 +125,7 @@ pub fn apply(t: &Tables, scene: &mut Scene, ctx: &AffectCtx, events: Events, rng
                 Who::Char(i) => Some(i),
                 _ => None,
             };
-            entry_affect(t, scene, ctx, on, by, kind, p, rng, &mut out);
+            entry_affect(t, scene, ctx, on, Affect { by, kind, p }, rng, &mut out);
         }
     }
     out

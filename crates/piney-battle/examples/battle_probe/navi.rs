@@ -664,7 +664,14 @@ fn run_op(w: &mut Setup, tables: &Tables, op: Op, a: &[i64]) -> String {
                 ai.navi.path_finding(&mut finish, area, &mut w.keep.path, &mut w.script, vec_at(1), vec_at(5))
             } else {
                 let c = |i: usize| a[i] as i32;
-                ai.navi.path_finding_cells(&mut finish, area, &mut w.keep.path, &mut w.script, c(1), c(2), c(3), c(4))
+                ai.navi.path_finding_cells(
+                    &mut finish,
+                    area,
+                    &mut w.keep.path,
+                    &mut w.script,
+                    [c(1), c(2)],
+                    [c(3), c(4)],
+                )
             };
             ai.navi_finish = finish;
             format!("\"ret\":{r}")

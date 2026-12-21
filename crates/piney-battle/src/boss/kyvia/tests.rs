@@ -241,7 +241,15 @@ fn a_hit_on_the_core_shows_its_resistance() {
     let actx = AffectCtx { party: &f.party, menu: true, skill_check: &check, boss: Some(&benv), volume: Volume::Mut };
     let mut ev = Events::new();
     // A normal attack (skill 1): physical, which attribute 0 resists.
-    affect::entry_affect(&f.t, &mut f.scene, &actx, core, kite, 1, [100, 1, 0], &mut f.rand, &mut ev);
+    affect::entry_affect(
+        &f.t,
+        &mut f.scene,
+        &actx,
+        core,
+        affect::Affect { by: kite, kind: 1, p: [100, 1, 0] },
+        &mut f.rand,
+        &mut ev,
+    );
     assert_eq!(f.scene.chars[core].hp, hp - 100);
     let b = f.part(core);
     assert_eq!(b.base.act_num, core::act::DAMAGE);

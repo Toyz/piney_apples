@@ -7,6 +7,7 @@
 //! fight on their own tables until the body's pauses hold them.
 
 use crate::geom::{self, HALF_PI, M4, NEG_HALF_PI, ONE, PI, V4, get_dirc, pi_limit, rand_f, wrap_hi};
+use crate::rules::skill::SkillCall;
 use piney_data::field::ee;
 use piney_data::volume::Volume;
 
@@ -557,14 +558,17 @@ impl Patterns for KillerRules<'_> {
                 let n = cx.cc.rand() % 13;
                 let sid = word(super::tables(cx).corbenik_killer_skills, n.abs());
                 if let Some(tp) = target
-                    && let Some(k) = item::item_skill_request(cx.t, cx.scene, me, tp, sid, 0, false, cx.rand)
+                    && let Some(k) =
+                        item::item_skill_request(cx.t, cx.scene, SkillCall::item(me, tp, sid, 0), false, cx.rand)
                 {
                     cx.out(Out::Skill(tp, k));
                 }
             }
             16 => {
                 let m = v.master;
-                if let Some(k) = item::item_skill_request(cx.t, cx.scene, me, m, 154, 0, false, cx.rand) {
+                if let Some(k) =
+                    item::item_skill_request(cx.t, cx.scene, SkillCall::item(me, m, 154, 0), false, cx.rand)
+                {
                     cx.out(Out::Skill(m, k));
                 }
             }
@@ -572,7 +576,8 @@ impl Patterns for KillerRules<'_> {
                 let n = cx.cc.rand() % 3;
                 let sid = word(super::tables(cx).corbenik_killer_compels, n.abs());
                 if let Some(tp) = target
-                    && let Some(k) = item::item_skill_compel(cx.t, cx.scene, me, tp, sid, 0, false, cx.rand)
+                    && let Some(k) =
+                        item::item_skill_compel(cx.t, cx.scene, SkillCall::item(me, tp, sid, 0), false, cx.rand)
                 {
                     cx.out(Out::Skill(tp, k));
                 }

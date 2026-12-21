@@ -7,6 +7,7 @@
 //! the first into the second as a frame starts, [`sync_out`] back as it ends.
 //! The world is [`FellowWorld`], the rest of the game [`Runtime`].
 
+use crate::party::ai::SysMsg;
 use piney_data::save::SaveData;
 
 use crate::chara::{self, Char, Env, cmod, spc_flag};
@@ -384,7 +385,7 @@ impl Frame<'_> {
             volume: self.t.volume,
         };
         let mut ev = Events::new();
-        affect::entry_affect(self.t, self.scene, &ctx, on, by, kind, p, self.rng, &mut ev);
+        affect::entry_affect(self.t, self.scene, &ctx, on, affect::Affect { by, kind, p }, self.rng, &mut ev);
         sync_in(self.scene, self.crew, me);
         if on != me && self.scene.chars[on].ty() & 7 != 0 && self.crew.spc.contains_key(&on) {
             // Another party member's decisions' copies follow the affect.
@@ -412,7 +413,7 @@ impl Frame<'_> {
                 self.spc(i).body_hit = hit;
             }
             Event::SysMsgDown { on: Who::Char(i), id } => {
-                self.crew.send(0x1000c, id as u16, 0xffff, 0, 30, -1, Some(i));
+                self.crew.send(SysMsg::new(0x1000c, id as u16, 0xffff).carrying(-1, Some(i)), 30);
             }
             Event::SysMsgUp { id, .. } => {
                 self.crew.sys.delete_delay(0x1000d, id as u16, id as u16);
@@ -575,7 +576,7 @@ impl Frame<'_> {
         let tp = self.sp(me).target_char;
         let id = self.crew.sys_msg_id(me) as u16;
         let v = self.value(me, tp, sid);
-        self.crew.send(0x10008, id, id, 0, 0, v, tp);
+        self.crew.send(SysMsg::new(0x10008, id, id).carrying(v, tp), 0);
     }
 
     /// `targetChar` on the lists and not down (`dead` 0).
@@ -1196,7 +1197,7 @@ impl Frame<'_> {
             let id = self.crew.sys_msg_id(me) as u16;
             self.crew.sys.delete_delay(0x10015, id, id);
             let q = chara::cmod(self.rng.rand() >> 3, 3) * 11;
-            self.crew.send(0x10015, id, id, 0, q as u16, -1, Some(me));
+            self.crew.send(SysMsg::new(0x10015, id, id).carrying(-1, Some(me)), q as u16);
         }
     }
 

@@ -432,18 +432,8 @@ pub fn modify_condition(t: &Tables, tp: &mut Char, sid: i32, ev: &mut Events) {
 /// One target of `ccSkillModifyCondition`: the success roll unless forced
 /// (or an item's poison or curse, stype 1), then the condition and
 /// `effSkillStart`; a resisted skill shows the "miss" font instead.
-#[allow(clippy::too_many_arguments)]
-fn modify_one(
-    t: &Tables,
-    scene: &mut Scene,
-    creator: usize,
-    c: usize,
-    sid: i32,
-    stype: i32,
-    force: bool,
-    rng: &mut dyn Rng,
-    out: &mut ModifyEvents,
-) -> bool {
+fn modify_one(t: &Tables, scene: &mut Scene, m: &Modify, c: usize, rng: &mut dyn Rng, out: &mut ModifyEvents) -> bool {
+    let Modify { creator, sid, stype, force } = *m;
     let sure = force || (stype == 1 && (sid == 156 || sid == 162));
     if sure || condition_success(&scene.view(c), sid, scene.listed(c), rng) {
         let mut e = Events::new();
@@ -468,32 +458,39 @@ pub struct ModifyEvents {
     pub resisted: Vec<usize>,
 }
 
+/// `ccSkillModifyCondition`'s arguments but the target: who casts, the
+/// skill, its stype ([`crate::rules::flow::stype`]) and whether the success
+/// roll is skipped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Modify {
+    pub creator: usize,
+    pub sid: i32,
+    pub stype: i32,
+    pub force: bool,
+}
+
 /// `ccSkillModifyCondition(creator, target, sid, stype, force)` (gcmn
 /// 0x005756f0): a condition or buff skill on its target, or (area) every
 /// living character of the target's side near the target (every foe type
 /// from Outbreak on, [`side_types`]). Returns the number affected.
-#[allow(clippy::too_many_arguments)]
 pub fn skill_modify_condition(
     t: &Tables,
     scene: &mut Scene,
-    creator: usize,
+    m: &Modify,
     target: usize,
-    sid: i32,
-    stype: i32,
-    force: bool,
     rng: &mut dyn Rng,
     out: &mut ModifyEvents,
 ) -> i32 {
-    let Some(range) = t.skill(sid).map(|s| s.target_range) else { return 0 };
+    let Some(range) = t.skill(m.sid).map(|s| s.target_range) else { return 0 };
     if ee::le(range, 0) {
-        return i32::from(modify_one(t, scene, creator, target, sid, stype, force, rng, out));
+        return i32::from(modify_one(t, scene, m, target, rng, out));
     }
     let tyb = scene.chars[target].ty();
     let centre = scene.chars[target].pos_p;
     let Some(list) = scene.side(tyb) else { return 0 };
     let mut n = 0;
     for c in in_area(t.volume, scene, &list, side_types(t.volume, tyb), centre, range) {
-        if modify_one(t, scene, creator, c, sid, stype, force, rng, out) {
+        if modify_one(t, scene, m, c, rng, out) {
             n += 1;
         }
     }
@@ -502,27 +499,23 @@ pub fn skill_modify_condition(
 
 /// `ccSkillModifyCondition(creator, pos, ttype, sid, stype, force)` (gcmn
 /// 0x00575a50): the area around a point.
-#[allow(clippy::too_many_arguments)]
 pub fn skill_modify_condition_at(
     t: &Tables,
     scene: &mut Scene,
-    creator: usize,
+    m: &Modify,
     pos: [u32; 4],
     ttype: i32,
-    sid: i32,
-    stype: i32,
-    force: bool,
     rng: &mut dyn Rng,
     out: &mut ModifyEvents,
 ) -> i32 {
-    let Some(range) = t.skill(sid).map(|s| s.target_range) else { return 0 };
+    let Some(range) = t.skill(m.sid).map(|s| s.target_range) else { return 0 };
     if ee::le(range, 0) {
         return 0;
     }
     let Some(list) = scene.side(ttype) else { return 0 };
     let mut n = 0;
     for c in in_area(t.volume, scene, &list, side_types(t.volume, ttype), pos, range) {
-        if modify_one(t, scene, creator, c, sid, stype, force, rng, out) {
+        if modify_one(t, scene, m, c, rng, out) {
             n += 1;
         }
     }
@@ -542,6 +535,17 @@ pub struct CureResult {
     pub end: bool,
 }
 
+/// One frame of a cure: the skill, its frame count and stype, whether the
+/// whole party is down, and whether the target is on a command list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cure {
+    pub sid: i32,
+    pub count: i16,
+    pub stype: i32,
+    pub annihilated: bool,
+    pub listed: bool,
+}
+
 /// `ccSkill::RecoverySystem` (gcmn 0x00577070): nothing while the target
 /// is off the lists or down (but for Resurrect). On the skill's first
 /// frame (`count == 0`): 178 clears poison, paralysis,
@@ -550,35 +554,24 @@ pub struct CureResult {
 /// HP and no SP unless the whole party is down (`annihilated`). A party
 /// caster of a skill (stype 0) then pays its SP. The skill ends, unless a
 /// party caster's attack animation is still running (`anmFlag` 0).
-#[allow(clippy::too_many_arguments)]
 pub fn recovery_system(
     t: &Tables,
     creator: Option<&mut Char>,
     tp: &mut Char,
-    sid: i32,
-    count: i16,
-    stype: i32,
-    annihilated: bool,
-    listed: bool,
+    cure: &Cure,
     ev: &mut Events,
 ) -> CureResult {
-    match cure_target(tp, sid, count, annihilated, listed, ev) {
+    match cure_target(tp, cure, ev) {
         None => CureResult { end: false },
-        Some(first) => cure_creator(t, creator, sid, stype, first),
+        Some(first) => cure_creator(t, creator, cure.sid, cure.stype, first),
     }
 }
 
 /// [`recovery_system`]'s work on the target: `None` when it does nothing
 /// this frame, else whether the first frame's cure ran (and the caster then
 /// pays).
-pub(crate) fn cure_target(
-    tp: &mut Char,
-    sid: i32,
-    count: i16,
-    annihilated: bool,
-    listed: bool,
-    ev: &mut Events,
-) -> Option<bool> {
+pub(crate) fn cure_target(tp: &mut Char, cure: &Cure, ev: &mut Events) -> Option<bool> {
+    let Cure { sid, count, annihilated, listed, .. } = *cure;
     if !listed || (tp.dead() && sid != RESURRECT) {
         return None;
     }
@@ -747,6 +740,36 @@ pub struct Request {
     pub hold: bool,
 }
 
+/// `_ccSkillRequest(cp, tp, sid, stype)`'s arguments: the caster, its
+/// target (None for a null `tp`, which the rules take as the caster), the
+/// skill and its stype ([`crate::rules::flow::stype`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SkillCall {
+    pub cp: usize,
+    pub tp: Option<usize>,
+    pub sid: i32,
+    pub stype: i8,
+}
+
+impl SkillCall {
+    /// A character's own skill (stype 0).
+    pub fn own(cp: usize, tp: Option<usize>, sid: i32) -> Self {
+        SkillCall { cp, tp, sid, stype: crate::rules::flow::stype::SKILL }
+    }
+
+    /// An item's skill as `ccItemSkillRequest(cp, tp, sid, flag)` asks for
+    /// it: on the target alone (`flag` 0, stype 1) or cast through `cp`.
+    pub fn item(cp: usize, tp: usize, sid: i32, flag: i32) -> Self {
+        use crate::rules::flow::stype::{ITEM, ITEM_CAST};
+        SkillCall { cp, tp: Some(tp), sid, stype: if flag == 0 { ITEM } else { ITEM_CAST } }
+    }
+
+    /// The target, the caster for a null one.
+    pub fn target(&self) -> usize {
+        self.tp.unwrap_or(self.cp)
+    }
+}
+
 /// `_ccSkillRequest(cp, tp, sid, stype)`: `stype` 0 is a character's own
 /// skill, 1 an item's effect on the target alone, 2 an item used through the
 /// caster. `running_attack` is whether the caster has a normal attack running.
@@ -754,17 +777,15 @@ pub struct Request {
 /// caster's `skillID`, `skillStatus` (1, or 9 for stype 2) and target are set,
 /// and an attack against the opposed element is an attribute critical half
 /// the time (`(rand() >> 3) % 100 < 50`).
-#[allow(clippy::too_many_arguments)]
 pub fn request(
     t: &Tables,
     scene: &mut Scene,
-    cp: usize,
-    tp: usize,
-    sid: i32,
-    stype: i32,
+    call: SkillCall,
     running_attack: bool,
     rng: &mut dyn Rng,
 ) -> Option<Request> {
+    let SkillCall { cp, sid, .. } = call;
+    let (tp, stype) = (call.target(), i32::from(call.stype));
     let mut out = Request::default();
     let sk = t.skill(sid).cloned();
     if stype == 0 || stype == 2 {

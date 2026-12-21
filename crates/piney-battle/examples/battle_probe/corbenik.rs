@@ -192,10 +192,24 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
             let on_seed = seeds[who % 8];
             let sid = (who / 8) as i16;
             match kind {
-                0 => affect::entry_affect(tables, &mut scene, actx, me, kite, 1, [p0, 0, 0], &mut rand, &mut ev),
-                5 | 6 => {
-                    affect::entry_affect(tables, &mut scene, actx, me, kite, kind as i16, [0; 3], &mut rand, &mut ev)
-                }
+                0 => affect::entry_affect(
+                    tables,
+                    &mut scene,
+                    actx,
+                    me,
+                    affect::Affect { by: kite, kind: 1, p: [p0, 0, 0] },
+                    &mut rand,
+                    &mut ev,
+                ),
+                5 | 6 => affect::entry_affect(
+                    tables,
+                    &mut scene,
+                    actx,
+                    me,
+                    affect::Affect { by: kite, kind: kind as i16, p: [0; 3] },
+                    &mut rand,
+                    &mut ev,
+                ),
                 7 => {
                     if let Some(m) = members.get(who).copied().flatten() {
                         scene.chars[m].cond[0] = p0;
@@ -206,17 +220,45 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
                         (b.base.act_num, b.base.act_proccess, b.base.act_count) = (p0, 0, 0);
                     }
                 }
-                9 => affect::entry_affect(tables, &mut scene, actx, me, kite, 3, [p0, 0, 0], &mut rand, &mut ev),
+                9 => affect::entry_affect(
+                    tables,
+                    &mut scene,
+                    actx,
+                    me,
+                    affect::Affect { by: kite, kind: 3, p: [p0, 0, 0] },
+                    &mut rand,
+                    &mut ev,
+                ),
                 10 => {
                     let p = [p0, who as i16, 0];
-                    affect::entry_affect(tables, &mut scene, actx, me, kite, 1, p, &mut rand, &mut ev)
+                    affect::entry_affect(
+                        tables,
+                        &mut scene,
+                        actx,
+                        me,
+                        affect::Affect { by: kite, kind: 1, p },
+                        &mut rand,
+                        &mut ev,
+                    )
                 }
-                11 => {
-                    affect::entry_affect(tables, &mut scene, actx, on_seed, kite, 1, [p0, sid, 0], &mut rand, &mut ev)
-                }
-                12 => {
-                    affect::entry_affect(tables, &mut scene, actx, on_seed, kite, 3, [p0, sid, 0], &mut rand, &mut ev)
-                }
+                11 => affect::entry_affect(
+                    tables,
+                    &mut scene,
+                    actx,
+                    on_seed,
+                    affect::Affect { by: kite, kind: 1, p: [p0, sid, 0] },
+                    &mut rand,
+                    &mut ev,
+                ),
+                12 => affect::entry_affect(
+                    tables,
+                    &mut scene,
+                    actx,
+                    on_seed,
+                    affect::Affect { by: kite, kind: 3, p: [p0, sid, 0] },
+                    &mut rand,
+                    &mut ev,
+                ),
                 13 => {
                     scene.chars[me].skill_id = 0;
                     scene.chars[me].skill_status = 0;

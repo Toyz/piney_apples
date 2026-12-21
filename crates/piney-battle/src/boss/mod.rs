@@ -1257,7 +1257,15 @@ impl<'a> Cx<'a> {
     fn affect(&mut self, on: usize, kind: i16, p0: i16) {
         let me = self.me;
         let mut ev = Events::new();
-        affect::entry_affect(self.t, self.scene, self.actx, on, Some(me), kind, [p0, 0, 0], self.rand, &mut ev);
+        affect::entry_affect(
+            self.t,
+            self.scene,
+            self.actx,
+            on,
+            affect::Affect { by: Some(me), kind, p: [p0, 0, 0] },
+            self.rand,
+            &mut ev,
+        );
         self.ev.extend(ev);
     }
 }

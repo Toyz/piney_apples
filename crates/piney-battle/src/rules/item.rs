@@ -15,7 +15,8 @@ use crate::event::{Event, Who};
 use crate::param::{cond, elm, ty};
 use crate::rand::Rng;
 use crate::rules::exp::Party;
-use crate::rules::skill::{self, Request};
+use crate::rules::flow::stype::ITEM_CAST;
+use crate::rules::skill::{self, Request, SkillCall};
 use crate::scene::Scene;
 use crate::tables::Tables;
 
@@ -242,65 +243,53 @@ pub struct ItemSkill {
     pub request: Option<Request>,
 }
 
-#[allow(clippy::too_many_arguments)]
 fn item_skill(
     t: &Tables,
     scene: &mut Scene,
-    cp: usize,
-    tp: usize,
-    sid: i32,
-    flag: i32,
+    call: SkillCall,
     running_attack: bool,
     rng: &mut dyn Rng,
 ) -> Option<ItemSkill> {
-    if sid == -1 {
+    if call.sid == -1 {
         return None;
     }
-    let stype = if flag == 0 { 1 } else { 2 };
-    let request = skill::request(t, scene, cp, tp, sid, stype, running_attack, rng);
+    let request = skill::request(t, scene, call, running_attack, rng);
     // Cast through the user, `_ccSkillRequest` also sets its `targetChar`
     // (+0x78) to `tp` (gcmn 0x00572b80): the act that casts (Kite's
     // AnimCtrl, 0x005995c0) waits on it, and the skill on the act's end.
-    if stype == 2 && request.is_some() {
-        scene.chars[cp].target_char = Some(tp);
+    if call.stype == ITEM_CAST && request.is_some() {
+        scene.chars[call.cp].target_char = call.tp;
     }
-    Some(ItemSkill { sid, stype, param: None, compel: false, request })
+    Some(ItemSkill { sid: call.sid, stype: i32::from(call.stype), param: None, compel: false, request })
 }
 
 /// `ccItemSkillRequest(cp, tp, sid, flag)` (gcmn 0x00572790): an item's
 /// skill, on the target alone (`flag` 0, stype 1) or cast through `cp`
-/// (stype 2). None for sid -1 (an item with no skill). `running_attack`
-/// is whether `cp` has a normal attack running (see [`skill::request`]).
-#[allow(clippy::too_many_arguments)]
+/// (stype 2), as [`SkillCall::item`] makes the call. None for sid -1 (an
+/// item with no skill). `running_attack` is whether `cp` has a normal
+/// attack running (see [`skill::request`]).
 pub fn item_skill_request(
     t: &Tables,
     scene: &mut Scene,
-    cp: usize,
-    tp: usize,
-    sid: i32,
-    flag: i32,
+    call: SkillCall,
     running_attack: bool,
     rng: &mut dyn Rng,
 ) -> Option<ItemSkill> {
-    item_skill(t, scene, cp, tp, sid, flag, running_attack, rng)
+    item_skill(t, scene, call, running_attack, rng)
 }
 
 /// `ccItemSkillRequestParam(cp, tp, sid, param, flag)` (gcmn
 /// 0x005727d0): the same, the new skill's `param` set (the Recovery
 /// Drink's heal).
-#[allow(clippy::too_many_arguments)]
 pub fn item_skill_request_param(
     t: &Tables,
     scene: &mut Scene,
-    cp: usize,
-    tp: usize,
-    sid: i32,
+    call: SkillCall,
     param: i32,
-    flag: i32,
     running_attack: bool,
     rng: &mut dyn Rng,
 ) -> Option<ItemSkill> {
-    let mut s = item_skill(t, scene, cp, tp, sid, flag, running_attack, rng)?;
+    let mut s = item_skill(t, scene, call, running_attack, rng)?;
     if s.request.is_some() {
         s.param = Some(param);
     }
@@ -309,18 +298,14 @@ pub fn item_skill_request_param(
 
 /// `ccItemSkillCompel(cp, tp, sid, flag)` (gcmn 0x00572730): the same, the
 /// new skill marked compelled (bosses and events use it).
-#[allow(clippy::too_many_arguments)]
 pub fn item_skill_compel(
     t: &Tables,
     scene: &mut Scene,
-    cp: usize,
-    tp: usize,
-    sid: i32,
-    flag: i32,
+    call: SkillCall,
     running_attack: bool,
     rng: &mut dyn Rng,
 ) -> Option<ItemSkill> {
-    let mut s = item_skill(t, scene, cp, tp, sid, flag, running_attack, rng)?;
+    let mut s = item_skill(t, scene, call, running_attack, rng)?;
     s.compel = s.request.is_some();
     Some(s)
 }
@@ -630,6 +615,15 @@ pub fn book_on_record(p: &mut crate::param::SpcParam, id: i32, volume: piney_dat
     r
 }
 
+/// What the item rules work on: the tables, the characters, the globals
+/// ([`ItemEnv`]) and the random numbers.
+pub struct ItemCx<'a> {
+    pub t: &'a Tables,
+    pub scene: &'a mut Scene,
+    pub env: &'a mut ItemEnv,
+    pub rng: &'a mut dyn Rng,
+}
+
 /// `ccUseItemRequest(cp, tp, code, pn)` (gcmn 0x0057aa80): `cp` uses item
 /// `code` on `tp`; `pn` is the kind of Grunty the flute calls (0-8, else
 /// 0). Applies the item's effects (see the module's overview) and returns
@@ -637,17 +631,8 @@ pub fn book_on_record(p: &mut crate::param::SpcParam, id: i32, volume: piney_dat
 /// item needs `tp` on a command list (`ccCheckTarget`). An item code
 /// outside categories 10-15, or a recovery or spell row past its table,
 /// casts no skill here (the game reads a skill id from unrelated memory).
-#[allow(clippy::too_many_arguments)]
-pub fn use_item_request(
-    t: &Tables,
-    scene: &mut Scene,
-    env: &mut ItemEnv,
-    cp: usize,
-    tp: usize,
-    code: i32,
-    pn: i32,
-    rng: &mut dyn Rng,
-) -> Vec<Step> {
+pub fn use_item_request(cx: &mut ItemCx, cp: usize, tp: usize, code: i32, pn: i32) -> Vec<Step> {
+    let (t, scene, env, rng) = (cx.t, &mut *cx.scene, &mut *cx.env, &mut *cx.rng);
     let mut out = Vec::new();
     if code < 0 {
         return out;
@@ -686,14 +671,15 @@ pub fn use_item_request(
                     }
                     23 => {
                         if let Some(sid) = item_sid(t)
-                            && let Some(s) = item_skill_request_param(t, scene, cp, tp, sid, 800, 0, running, rng)
+                            && let Some(s) =
+                                item_skill_request_param(t, scene, SkillCall::item(cp, tp, sid, 0), 800, running, rng)
                         {
                             out.push(Step::Skill(s));
                         }
                     }
                     _ => {
                         if let Some(sid) = item_sid(t)
-                            && let Some(s) = item_skill_request(t, scene, cp, tp, sid, 0, running, rng)
+                            && let Some(s) = item_skill_request(t, scene, SkillCall::item(cp, tp, sid, 0), running, rng)
                         {
                             out.push(Step::Skill(s));
                         }
@@ -703,7 +689,7 @@ pub fn use_item_request(
         }
         category::SPELL => {
             if let Some(sid) = item_sid(t)
-                && let Some(s) = item_skill_request(t, scene, cp, tp, sid, 1, running, rng)
+                && let Some(s) = item_skill_request(t, scene, SkillCall::item(cp, tp, sid, 1), running, rng)
             {
                 out.push(Step::Skill(s));
             }
@@ -855,19 +841,11 @@ pub fn skill_of(steps: &[Step]) -> Option<&ItemSkill> {
 /// `ccMenuCtrl::AddSpcItem(ch, 12, id, num, ...)` (gcmn 0x00527950), a
 /// party member given books: the member uses all `num` at once on itself
 /// (`ccUseItemRequest(ch, ch, 12 << 16 | id, 0)` each), none of them kept.
-pub fn give_stat_items(
-    t: &Tables,
-    scene: &mut Scene,
-    env: &mut ItemEnv,
-    ch: usize,
-    id: i32,
-    num: i32,
-    rng: &mut dyn Rng,
-) -> Vec<Step> {
+pub fn give_stat_items(cx: &mut ItemCx, ch: usize, id: i32, num: i32) -> Vec<Step> {
     let code = (category::BOOK << 16) | (id & 0xffff);
     let mut out = Vec::new();
     for _ in 0..num.max(0) {
-        out.extend(use_item_request(t, scene, env, ch, ch, code, 0, rng));
+        out.extend(use_item_request(cx, ch, ch, code, 0));
     }
     out
 }
@@ -880,23 +858,19 @@ pub fn give_stat_items(
 /// for the items used on a chosen target, taking one whatever its category
 /// (`from_target_menu`). Returns the use's steps; nothing happens without
 /// a player.
-#[allow(clippy::too_many_arguments)]
 pub fn menu_use_item(
-    t: &Tables,
-    scene: &mut Scene,
+    cx: &mut ItemCx,
     save: &mut SaveData,
-    env: &mut ItemEnv,
     target: usize,
     code: i32,
     from_target_menu: bool,
-    rng: &mut dyn Rng,
 ) -> Vec<Step> {
-    let Some(pl) = env.player else { return Vec::new() };
+    let Some(pl) = cx.env.player else { return Vec::new() };
     let (cat, id) = (code >> 16, i32::from(code as i16));
     if from_target_menu || cat != category::IMPORTANT {
         del_item(save, 0, cat, id, 1);
     }
-    use_item_request(t, scene, env, pl, target, code, 0, rng)
+    use_item_request(cx, pl, target, code, 0)
 }
 
 /// A party member the AI drives uses an item: `ccUseItemRequest(ch, target,
@@ -906,25 +880,15 @@ pub fn menu_use_item(
 /// ocarina command of `ChatCommandExecute` (the call at 0x0058d558: code 13:1
 /// on itself). From Mutation on the member then remarks on it
 /// ([`Step::UseItemRemark`]).
-#[allow(clippy::too_many_arguments)]
-pub fn ai_use_item(
-    t: &Tables,
-    scene: &mut Scene,
-    save: &mut SaveData,
-    env: &mut ItemEnv,
-    ch: usize,
-    target: usize,
-    code: i32,
-    rng: &mut dyn Rng,
-) -> (Vec<Step>, i32) {
-    let mut steps = use_item_request(t, scene, env, ch, target, code, 0, rng);
-    let char_id = i32::from(scene.chars[ch].id());
+pub fn ai_use_item(cx: &mut ItemCx, save: &mut SaveData, ch: usize, target: usize, code: i32) -> (Vec<Step>, i32) {
+    let mut steps = use_item_request(cx, ch, target, code, 0);
+    let char_id = i32::from(cx.scene.chars[ch].id());
     let (cat, id) = (code >> 16, code & 0xffff);
     let n = list_at(char_id)
         .and_then(|at| (0..ITEM_SLOTS).map(|k| get(save, at + 4 * k)).find(|&s| matches(s, cat, id)))
         .map_or(0, |s| s.num);
     let left = consume_item_list(save, char_id, code);
-    if t.volume.later() {
+    if cx.t.volume.later() {
         steps.push(Step::UseItemRemark { last: n == 1, code });
     }
     (steps, left)
@@ -997,13 +961,22 @@ fn matches(s: Slot, cat: i32, id: i32) -> bool {
     i32::from(s.id) == id && i32::from(s.cat) == cat
 }
 
+/// An item list in the save: where it starts, its slots, and whether it is
+/// the player's storage.
+#[derive(Clone, Copy)]
+struct List {
+    at: usize,
+    slots: usize,
+    storage: bool,
+}
+
 /// `AddItem`'s and `AddPlItem`'s common part: the stack of `(cat, id)`
 /// (the last one in the list) or else the first empty slot takes `num`
 /// (`cap` counts the sum; the storage caps the stored byte instead), then
 /// the list is rebuilt in `order`: for each category, its items by row
 /// ascending, the first of equal rows first, from the list's front.
-#[allow(clippy::too_many_arguments)]
-fn add_to_list(save: &mut SaveData, at: usize, n: usize, order: &CategoryOrder, cat: i32, id: i32, num: i32, pl: bool) {
+fn add_to_list(save: &mut SaveData, list: List, order: &CategoryOrder, cat: i32, id: i32, num: i32) {
+    let List { at, slots: n, storage: pl } = list;
     let mut tmp: Vec<Slot> = Vec::with_capacity(n);
     let mut pick: Option<usize> = None;
     for k in 0..n {
@@ -1092,7 +1065,7 @@ pub fn add_item(save: &mut SaveData, order: &CategoryOrder, ch: i32, category: i
         return;
     }
     if let Some(at) = list_at(ch) {
-        add_to_list(save, at, ITEM_SLOTS, order, category, id, num, false);
+        add_to_list(save, List { at, slots: ITEM_SLOTS, storage: false }, order, category, id, num);
     }
 }
 
@@ -1131,7 +1104,7 @@ pub fn get_item_slot(save: &SaveData, ch: i32) -> i32 {
 /// as [`add_item`] on the storage (99 slots); the stack's count is kept as
 /// a byte before it is capped at 99.
 pub fn add_pl_item(save: &mut SaveData, order: &CategoryOrder, category: i32, id: i32, num: i32) {
-    add_to_list(save, SAVE_PL_ITEM_LIST, PL_ITEM_SLOTS, order, category, id, num, true);
+    add_to_list(save, List { at: SAVE_PL_ITEM_LIST, slots: PL_ITEM_SLOTS, storage: true }, order, category, id, num);
 }
 
 /// `ccSaveData::DelPlItem(category, id, num)` (main 0x00177dd0).
@@ -1288,10 +1261,17 @@ mod tests {
         scene.add(c, 0);
         let mut env = ItemEnv { player: Some(0), ..ItemEnv::default() };
         let mut rng = Rand::default();
-        let steps = use_item_request(&t, &mut scene, &mut env, 0, 0, 12 << 16, 0, &mut rng);
+        let steps =
+            use_item_request(&mut ItemCx { t: &t, scene: &mut scene, env: &mut env, rng: &mut rng }, 0, 0, 12 << 16, 0);
         assert_eq!(scene.chars[0].spc().unwrap().elm[elm::P_ATK], 999);
         assert!(steps.contains(&Step::OpenInfo(Info::StatusUp { stat: 2, amount: 1 })));
-        use_item_request(&t, &mut scene, &mut env, 0, 0, 12 << 16 | 30, 0, &mut rng);
+        use_item_request(
+            &mut ItemCx { t: &t, scene: &mut scene, env: &mut env, rng: &mut rng },
+            0,
+            0,
+            12 << 16 | 30,
+            0,
+        );
         assert_eq!(scene.chars[0].hp, 9999);
         assert_eq!(scene.chars[0].spc().unwrap().max_hp, 130);
         assert!(!env.player_pause);
@@ -1308,11 +1288,11 @@ mod tests {
         scene.add(pc(0), 0);
         scene.add(pc(1), 0);
         let mut rng = Rand::default();
-        let s = item_skill_request(&t, &mut scene, 0, 0, 177, 1, false, &mut rng).unwrap();
+        let s = item_skill_request(&t, &mut scene, SkillCall::item(0, 0, 177, 1), false, &mut rng).unwrap();
         assert!(s.request.is_some());
         let k = &scene.chars[0];
         assert_eq!((k.skill_id, k.skill_status, k.target_char), (177, 9, Some(0)));
-        item_skill_request(&t, &mut scene, 1, 0, 177, 0, false, &mut rng);
+        item_skill_request(&t, &mut scene, SkillCall::item(1, 0, 177, 0), false, &mut rng);
         assert_eq!(scene.chars[1].target_char, None);
     }
 
@@ -1324,13 +1304,28 @@ mod tests {
         scene.add(pc(1), 0);
         let mut env = ItemEnv::default();
         let mut rng = Rand::default();
-        let steps = use_item_request(&t, &mut scene, &mut env, 0, 1, 10 << 16 | 21, 0, &mut rng);
+        let steps = use_item_request(
+            &mut ItemCx { t: &t, scene: &mut scene, env: &mut env, rng: &mut rng },
+            0,
+            1,
+            10 << 16 | 21,
+            0,
+        );
         let affects: Vec<_> = steps.iter().filter(|s| matches!(s, Step::Affect(_))).collect();
         assert_eq!(affects.len(), 2);
         assert_eq!(steps[0], Step::EffHeal(Who::Char(1)));
         // Off the command lists: nothing.
         scene.pc_list.clear();
-        assert!(use_item_request(&t, &mut scene, &mut env, 0, 1, 10 << 16 | 18, 0, &mut rng).is_empty());
+        assert!(
+            use_item_request(
+                &mut ItemCx { t: &t, scene: &mut scene, env: &mut env, rng: &mut rng },
+                0,
+                1,
+                10 << 16 | 18,
+                0
+            )
+            .is_empty()
+        );
     }
 
     #[test]
@@ -1342,7 +1337,13 @@ mod tests {
         let mut env = ItemEnv { player: Some(0), ..ItemEnv::default() };
         env.party.members = [Some(0), Some(1), None];
         let mut rng = Rand::default();
-        let steps = use_item_request(&t, &mut scene, &mut env, 0, 0, 13 << 16 | 1, 0, &mut rng);
+        let steps = use_item_request(
+            &mut ItemCx { t: &t, scene: &mut scene, env: &mut env, rng: &mut rng },
+            0,
+            0,
+            13 << 16 | 1,
+            0,
+        );
         assert!(scene.chars.iter().all(|c| c.no_death));
         assert_eq!(env.dne_flag, 1);
         assert!(steps.contains(&Step::ChangeMenu(86)));
@@ -1359,11 +1360,23 @@ mod tests {
         add_item(&mut save, &ORDER, 0, 15, 42, 1);
         let mut env = ItemEnv { player: Some(0), ..ItemEnv::default() };
         let mut rng = Rand::default();
-        let steps = menu_use_item(&t, &mut scene, &mut save, &mut env, 0, 10 << 16 | 18, false, &mut rng);
+        let steps = menu_use_item(
+            &mut ItemCx { t: &t, scene: &mut scene, env: &mut env, rng: &mut rng },
+            &mut save,
+            0,
+            10 << 16 | 18,
+            false,
+        );
         assert_eq!(get_item_num(&save, 0, 10, 18), 1);
         assert!(matches!(steps[1], Step::Affect(Event::Affect { kind: 8, p: [100, 0, 0], .. })));
         // Important items are kept.
-        menu_use_item(&t, &mut scene, &mut save, &mut env, 0, 15 << 16 | 42, false, &mut rng);
+        menu_use_item(
+            &mut ItemCx { t: &t, scene: &mut scene, env: &mut env, rng: &mut rng },
+            &mut save,
+            0,
+            15 << 16 | 42,
+            false,
+        );
         assert_eq!(get_item_num(&save, 0, 15, 42), 1);
     }
 
@@ -1376,7 +1389,13 @@ mod tests {
         add_item(&mut save, &ORDER, 3, 13, 1, 1);
         let mut env = ItemEnv::default();
         let mut rng = Rand::default();
-        let (steps, left) = ai_use_item(&t, &mut scene, &mut save, &mut env, 0, 0, 13 << 16 | 1, &mut rng);
+        let (steps, left) = ai_use_item(
+            &mut ItemCx { t: &t, scene: &mut scene, env: &mut env, rng: &mut rng },
+            &mut save,
+            0,
+            0,
+            13 << 16 | 1,
+        );
         assert_eq!(left, 0);
         assert_eq!(get_item_slot(&save, 3), 0);
         assert!(steps.contains(&Step::ChangeMenu(86)));
@@ -1392,9 +1411,15 @@ mod tests {
         let mut env = ItemEnv::default();
         let mut rng = Rand::default();
         // Power Book: elm[0] at +0x28, temp[4] of a ccEnemyParam.
-        use_item_request(&t, &mut scene, &mut env, 0, 0, 12 << 16, 0, &mut rng);
+        use_item_request(&mut ItemCx { t: &t, scene: &mut scene, env: &mut env, rng: &mut rng }, 0, 0, 12 << 16, 0);
         // An energy sutra: maxHP at +0x24, temp[2].
-        use_item_request(&t, &mut scene, &mut env, 0, 0, 12 << 16 | 32, 0, &mut rng);
+        use_item_request(
+            &mut ItemCx { t: &t, scene: &mut scene, env: &mut env, rng: &mut rng },
+            0,
+            0,
+            12 << 16 | 32,
+            0,
+        );
         let p = scene.param(0).unwrap();
         assert_eq!(p.temp[4], 10);
         assert_eq!(p.temp[2], 10);

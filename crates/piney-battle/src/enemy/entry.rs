@@ -2160,23 +2160,30 @@ pub fn chip_centre(cx: i32, cy: i32) -> V4 {
     [c(cx), c(cy), 0, ONE]
 }
 
+/// What `SetMagicCircle` reads of the field besides its map: `circleOfs`,
+/// the event area, and the start position.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Circles {
+    pub ofs: i32,
+    pub event_area: i32,
+    pub start: V4,
+}
+
 /// `WORLD::SetMagicCircle()` (gcmn 0x005ab610): the field's 16 entries, 4, 8
 /// or 12 of them magic circles by `circleOfs` (3: none; a story area: all),
 /// one in each of the 4 x 4 blocks of 10 x 10 chips at a site `fieldrand`
 /// finds; event area 14 draws the sites but makes no entry. Circles are
 /// gimmick 15, the rest enemies of a registered row, all with `entRoot` and
 /// `land` -1 (docs/engine/battle.md, "Where the entries come from").
-#[allow(clippy::too_many_arguments)]
 pub fn world_set_magic_circle(
     ctrl: &mut EntryCtrl,
     cx: &mut Cx,
     seam: &mut dyn Seam,
     field: &dyn FieldMap,
     rng: &mut piney_data::dungeon::Rng,
-    circle_ofs: i32,
-    event_area: i32,
-    start: V4,
+    at: Circles,
 ) {
+    let Circles { ofs: circle_ofs, event_area, start } = at;
     let mut is_circle = [false; 16];
     let n = match circle_ofs {
         0 => 4,
