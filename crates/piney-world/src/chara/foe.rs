@@ -306,7 +306,11 @@ impl Model {
                 morph: m,
                 clut_swaps: swaps.clone(),
             };
-            draw::model_edited(layers, layer, to_screen, &d, None, fog);
+            draw::model(
+                    &mut draw::Target { layers, layer, to_screen },
+                    &d,
+                    &draw::ModelOpts { edits: None, fog, ..Default::default() },
+                );
         }
         if self.shadow {
             let tp = |a: f32| ee::f(ee::mul(alpha.to_bits(), a.to_bits()));

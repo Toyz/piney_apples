@@ -130,20 +130,13 @@ impl Ending {
                 Draw::Anm { anim, time, matrix, transparency } => {
                     let Some(mut play) = piney_world::chara::pose::Play::new(&self.file, anim.clip()) else { continue };
                     (play.time, play.posed) = (*time, *time);
-                    piney_world::town::anim_draw_blended(
-                        &mut ctx.layers,
-                        SYS_LAYER,
-                        to_screen,
-                        &self.file,
-                        &play,
-                        piney_data::vu0::to_mat4(matrix),
-                        &[],
-                        f32::from_bits(*transparency),
-                        None,
-                        None,
-                        piney_world::draw::Fogging::None,
-                        None,
-                    );
+                    use piney_world::town::AnimDraw;
+                    let a = AnimDraw {
+                        alpha: f32::from_bits(*transparency),
+                        ..AnimDraw::new(&self.file, &play, piney_data::vu0::to_mat4(matrix))
+                    };
+                    let mut t = piney_world::draw::Target { layers: &mut ctx.layers, layer: SYS_LAYER, to_screen };
+                    piney_world::town::anim_draw(&mut t, &a);
                 }
             }
         }

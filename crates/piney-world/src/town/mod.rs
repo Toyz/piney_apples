@@ -40,11 +40,10 @@ use piney_data::light::{AnimLight, Light};
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
-use piney_desktop::draw::layers::Layers;
 
 use crate::area::{AreaCore, AreaMap, Disp, MapFrame};
 use crate::chara::pose::Play;
-use crate::draw::{self, Draw, OBJ_LAYER};
+use crate::draw::{self, Draw};
 use crate::ee::{self, F, ONE, V4};
 use crate::map::town::MinimapDef;
 use crate::systems::{BuildCx, Carried, DrawCx, Drawn, Request, Step, SystemDef, Systems};
@@ -635,75 +634,36 @@ pub(crate) fn anm_pieces(file: &SceneFile, play: &Play, root: Mat4, extra: &[u32
     out
 }
 
+/// One `ccAnm::Draw` ([`anim_draw`]): the animation's file and pose, under
+/// `root`, and what the draw changes.
+#[derive(Clone, Copy)]
+pub struct AnimDraw<'a> {
+    pub file: &'a SceneFile,
+    pub play: &'a Play,
+    pub root: Mat4,
+    /// Objects posed beyond the animation's own (a clump's other nodes).
+    pub extra: &'a [u32],
+    pub alpha: f32,
+    /// The texture offsets in place of the animation's own.
+    pub rows: Option<&'a HashMap<u32, [u8; 2]>>,
+    /// Lights for the lit models (mtype bit 0) at their world matrices.
+    pub lights: Option<&'a dyn Fn(Mat4) -> piney_draw::Lights>,
+    pub fog: draw::Fogging,
+    /// The anm's blend (`ccAnm::SetBlendType(t)`).
+    pub blend: Option<u8>,
+}
+
+impl<'a> AnimDraw<'a> {
+    /// `play` of `file` under `root`, opaque, as its own data has it.
+    pub fn new(file: &'a SceneFile, play: &'a Play, root: Mat4) -> Self {
+        AnimDraw { file, play, root, extra: &[], alpha: 1.0, rows: None, lights: None, fog: draw::Fogging::None, blend: None }
+    }
+}
+
 /// `ccAnm::Draw`: every object the animation poses that has a model, under
-/// `root`, each morphed by its own modifier ([`object_morph`]); `rows`
-/// overrides the animation's own texture offsets.
-#[allow(clippy::too_many_arguments)]
-pub fn anim_draw(
-    layers: &mut Layers,
-    to_screen: Mat4,
-    file: &SceneFile,
-    play: &Play,
-    root: Mat4,
-    extra: &[u32],
-    alpha: f32,
-    rows: Option<&HashMap<u32, [u8; 2]>>,
-) {
-    anim_draw_on(layers, OBJ_LAYER, to_screen, file, play, root, extra, alpha, rows, None);
-}
-
-/// [`anim_draw`] on `layer`, with `lights` for the lit models (mtype bit
-/// 0) at their world matrices.
-#[allow(clippy::too_many_arguments)]
-pub fn anim_draw_on(
-    layers: &mut Layers,
-    layer: i16,
-    to_screen: Mat4,
-    file: &SceneFile,
-    play: &Play,
-    root: Mat4,
-    extra: &[u32],
-    alpha: f32,
-    rows: Option<&HashMap<u32, [u8; 2]>>,
-    lights: Option<&dyn Fn(Mat4) -> piney_draw::Lights>,
-) {
-    anim_draw_fog(layers, layer, to_screen, file, play, root, extra, alpha, rows, lights, draw::Fogging::None);
-}
-
-/// [`anim_draw_on`] with the models' fog.
-#[allow(clippy::too_many_arguments)]
-pub fn anim_draw_fog(
-    layers: &mut Layers,
-    layer: i16,
-    to_screen: Mat4,
-    file: &SceneFile,
-    play: &Play,
-    root: Mat4,
-    extra: &[u32],
-    alpha: f32,
-    rows: Option<&HashMap<u32, [u8; 2]>>,
-    lights: Option<&dyn Fn(Mat4) -> piney_draw::Lights>,
-    fog: draw::Fogging,
-) {
-    anim_draw_blended(layers, layer, to_screen, file, play, root, extra, alpha, rows, lights, fog, None);
-}
-
-/// [`anim_draw_fog`] with the anm's blend (`ccAnm::SetBlendType(t)`).
-#[allow(clippy::too_many_arguments)]
-pub fn anim_draw_blended(
-    layers: &mut Layers,
-    layer: i16,
-    to_screen: Mat4,
-    file: &SceneFile,
-    play: &Play,
-    root: Mat4,
-    extra: &[u32],
-    alpha: f32,
-    rows: Option<&HashMap<u32, [u8; 2]>>,
-    lights: Option<&dyn Fn(Mat4) -> piney_draw::Lights>,
-    fog: draw::Fogging,
-    blend: Option<u8>,
-) {
+/// `root`, each morphed by its own modifier ([`object_morph`]).
+pub fn anim_draw(t: &mut draw::Target, a: &AnimDraw) {
+    let AnimDraw { file, play, root, extra, alpha, rows, lights, fog, blend } = *a;
     let own = play.uv_rows(file);
     let rows = rows.unwrap_or(&own);
     let morph = play.morph(file);
@@ -714,7 +674,7 @@ pub fn anim_draw_blended(
         let lit = file.models.get(&model).is_some_and(|i| i.mtype & 1 != 0);
         let lights = lights.filter(|_| lit).map(|l| l(world));
         let d = Draw { file, model, world, alpha, rows, lights, nodes: &[], morph: m, clut_swaps: Vec::new() };
-        draw::model_blended(layers, layer, to_screen, &d, None, fog, &[], blend);
+        draw::model(t, &d, &draw::ModelOpts { fog, blend, ..Default::default() });
     }
 }
 

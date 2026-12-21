@@ -81,53 +81,35 @@ pub struct Draw<'a> {
     pub clut_swaps: Vec<(u32, u32)>,
 }
 
-/// `ccObj::Draw` / `ccModel::Draw` into layer `layer`: the opaque mmats as
-/// one command at the front of the layer, the translucent ones in its
-/// sorted group; each list in reverse mmat order.
-pub fn model(layers: &mut Layers, layer: i16, to_screen: Mat4, d: &Draw) {
-    model_edited(layers, layer, to_screen, d, None, Fogging::None);
+/// Where a draw goes: the frame's layers, the layer in them
+/// (`WORLD_MAN::SetActiveLayer`) and world to screen.
+pub struct Target<'a> {
+    pub layers: &'a mut Layers,
+    pub layer: i16,
+    pub to_screen: Mat4,
 }
 
-/// [`model`] with the vertex data the EE rewrote in the model (a field's
-/// ground tiles, its objects' lit colours) and a fog coefficient.
-pub fn model_edited(
-    layers: &mut Layers,
-    layer: i16,
-    to_screen: Mat4,
-    d: &Draw,
-    edits: Option<&piney_data::keyed::SharedSync<piney_draw::VertexEdits>>,
-    fog: Fogging,
-) {
-    model_swapped(layers, layer, to_screen, d, edits, fog, &[]);
+/// What a model draw changes from the model's own ([`model`]).
+#[derive(Clone, Copy, Default)]
+pub struct ModelOpts<'a> {
+    /// The vertex data the EE rewrote in the model (a field's ground
+    /// tiles, its objects' lit colours).
+    pub edits: Option<&'a piney_data::keyed::SharedSync<piney_draw::VertexEdits>>,
+    pub fog: Fogging,
+    /// Materials drawn with other textures (`ccClump::ChangeTex`: (MAT_,
+    /// TEX_)).
+    pub tex_swaps: &'a [(u32, u32)],
+    /// The model's blend replaced (`ccAnm::SetBlendType`:
+    /// `alphaBlendTbl[t]`, as the model's own `blendType` t would draw).
+    pub blend: Option<u8>,
 }
 
-/// [`model_edited`] with materials drawn with other textures
-/// (`ccClump::ChangeTex`: (MAT_, TEX_)).
-pub fn model_swapped(
-    layers: &mut Layers,
-    layer: i16,
-    to_screen: Mat4,
-    d: &Draw,
-    edits: Option<&piney_data::keyed::SharedSync<piney_draw::VertexEdits>>,
-    fog: Fogging,
-    tex_swaps: &[(u32, u32)],
-) {
-    model_blended(layers, layer, to_screen, d, edits, fog, tex_swaps, None);
-}
-
-/// [`model_swapped`] with the model's blend replaced (`ccAnm::SetBlendType`:
-/// `alphaBlendTbl[t]`, as the model's own `blendType` t would draw).
-#[allow(clippy::too_many_arguments)]
-pub fn model_blended(
-    layers: &mut Layers,
-    layer: i16,
-    to_screen: Mat4,
-    d: &Draw,
-    edits: Option<&piney_data::keyed::SharedSync<piney_draw::VertexEdits>>,
-    fog: Fogging,
-    tex_swaps: &[(u32, u32)],
-    blend: Option<u8>,
-) {
+/// `ccObj::Draw` / `ccModel::Draw` into the target's layer: the opaque
+/// mmats as one command at the front of the layer, the translucent ones in
+/// its sorted group; each list in reverse mmat order.
+pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
+    let ModelOpts { edits, fog, tex_swaps, blend } = *o;
+    let (layers, layer, to_screen) = (&mut *t.layers, t.layer, t.to_screen);
     if d.alpha < MIN_TRANSPARENCY {
         return;
     }

@@ -77,7 +77,11 @@ impl DrawRec {
                         morph: Vec::new(),
                         clut_swaps: clut.iter().copied().collect(),
                     };
-                    wdraw::model_edited(layers, *layer, to_screen, &d, None, fogging(*fog));
+                    wdraw::model(
+                        &mut wdraw::Target { layers, layer: *layer, to_screen },
+                        &d,
+                        &wdraw::ModelOpts { fog: fogging(*fog), ..Default::default() },
+                    );
                 }
             }
             DrawRec::Anm { obj, play, matrix, alpha, layer, clut, fog } => {
@@ -102,7 +106,11 @@ impl DrawRec {
                         morph: m,
                         clut_swaps: clut.clone(),
                     };
-                    wdraw::model_edited(layers, *layer, to_screen, &d, None, fogging(*fog));
+                    wdraw::model(
+                        &mut wdraw::Target { layers, layer: *layer, to_screen },
+                        &d,
+                        &wdraw::ModelOpts { fog: fogging(*fog), ..Default::default() },
+                    );
                 }
             }
             DrawRec::Eff { eff, pat, layer } => eff.render(assets, layers, *layer, *pat, camera),

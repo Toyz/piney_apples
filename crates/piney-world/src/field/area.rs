@@ -704,7 +704,11 @@ impl FieldArea {
                             morph: m,
                             clut_swaps: Vec::new(),
                         };
-                        model_fogged(layers, layer, to_screen, &d, self.lit.get(&model), f);
+                        draw::model(
+                    &mut draw::Target { layers, layer, to_screen },
+                    &d,
+                    &draw::ModelOpts { edits: self.lit.get(&model), fog: f, ..Default::default() },
+                );
                     }
                 }
                 None => {
@@ -726,7 +730,11 @@ impl FieldArea {
                             morph: Vec::new(),
                             clut_swaps: Vec::new(),
                         };
-                        model_fogged(layers, layer, to_screen, &d, self.lit.get(&model), f);
+                        draw::model(
+                    &mut draw::Target { layers, layer, to_screen },
+                    &d,
+                    &draw::ModelOpts { edits: self.lit.get(&model), fog: f, ..Default::default() },
+                );
                     }
                 }
             }
@@ -764,7 +772,11 @@ impl FieldArea {
                     clut_swaps: Vec::new(),
                 };
                 let f = fog_at(world.w_axis.truncate());
-                model_fogged(layers, FLOOR_LAYER, to_screen, &dr, Some(&self.tile_edits[i]), f);
+                draw::model(
+                    &mut draw::Target { layers, layer: FLOOR_LAYER, to_screen },
+                    &dr,
+                    &draw::ModelOpts { edits: Some(&self.tile_edits[i]), fog: f, ..Default::default() },
+                );
             }
         }
         for (i, c) in self.scene.covers.iter().enumerate() {
@@ -790,7 +802,11 @@ impl FieldArea {
                 clut_swaps: Vec::new(),
             };
             let f = fog_at(world.w_axis.truncate());
-            model_fogged(layers, FLOOR_LAYER, to_screen, &dr, Some(&self.cover_edits[i]), f);
+            draw::model(
+                    &mut draw::Target { layers, layer: FLOOR_LAYER, to_screen },
+                    &dr,
+                    &draw::ModelOpts { edits: Some(&self.cover_edits[i]), fog: f, ..Default::default() },
+                );
         }
     }
 
@@ -1083,18 +1099,6 @@ fn depth_shades() -> Vec<piney_draw::Cmd> {
 /// [`set_fog`] as a model's fog.
 pub fn depth_fog(fog: &field::Fog) -> draw::Fogging {
     draw::Fogging::Depth(set_fog(fog))
-}
-
-/// [`draw::model_edited`] with the model's fog.
-fn model_fogged(
-    layers: &mut Layers,
-    layer: i16,
-    to_screen: Mat4,
-    d: &Draw,
-    edits: Option<&SharedSync<VertexEdits>>,
-    fog: draw::Fogging,
-) {
-    draw::model_edited(layers, layer, to_screen, d, edits, fog);
 }
 
 impl crate::camera::Camera {

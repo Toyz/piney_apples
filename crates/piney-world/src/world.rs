@@ -24,7 +24,8 @@ use piney_input::Pad;
 use crate::area::{AreaMap, Disp, EnterCx, Exit, Scene, WorldMan, kind};
 use crate::camera::{CamPad, Camera, Scheme};
 use crate::carry::Carry;
-use crate::chara::body::{Body, TRALL};
+use crate::chara::body::{Body, BodyLook, TRALL};
+use crate::town::AnimDraw;
 use crate::chara::kite::Kite as KiteModel;
 use crate::combat::cast::load_looks;
 use crate::combat::{self, BattleData, Combat, Look, Show};
@@ -3278,36 +3279,24 @@ impl World {
                 // The spring (ccGimEtc row 20): its water on refLayer at
                 // the matrix it set, SetBlendType(4).
                 (Look::Gimmick(20), Some(m)) => {
-                    a.ch.body.draw(
-                        &mut ctx.layers,
-                        crate::field::area::REF_LAYER,
-                        to_screen,
-                        &a.ch.play,
-                        piney_data::vu0::to_mat4(m),
-                        1.0,
-                        lights,
-                        false,
-                        &[],
-                    );
+                    let mut t = draw::Target { layers: &mut ctx.layers, layer: crate::field::area::REF_LAYER, to_screen };
+                    let look = BodyLook::new(1.0, lights);
+                    a.ch.body.draw(&mut t, &a.ch.play, piney_data::vu0::to_mat4(m), &look);
                 }
                 (Look::Gimmick(20), None) => {}
                 // A Grunty food: ccChar::Draw at SetMatrix_PosRotZYXScale's
                 // matrix.
                 (Look::Gimmick(_), Some(m)) => {
                     let shaded = a.ch.hit_attribute & crate::chara::char::SHADED != 0;
+                    let look = BodyLook {
+                        shaded,
+                        clut_swaps: &a.swaps,
+                        fog: a.ch.blend.into(),
+                        ..BodyLook::new(ee::f(a.alpha), lights)
+                    };
                     draw::char_shadow(&mut ctx.layers, a.shadow, a.ch.height, |layers| {
-                        a.ch.body.draw_fog(
-                            layers,
-                            draw::CHAR_LAYER,
-                            to_screen,
-                            &a.ch.play,
-                            piney_data::vu0::to_mat4(m),
-                            ee::f(a.alpha),
-                            lights,
-                            shaded,
-                            &a.swaps,
-                            a.ch.blend.into(),
-                        )
+                        let mut t = draw::Target { layers, layer: draw::CHAR_LAYER, to_screen };
+                        a.ch.body.draw(&mut t, &a.ch.play, piney_data::vu0::to_mat4(m), &look)
                     });
                 }
                 // ccMagicCircle::main's ccAnm::Draw on the effect layer
@@ -3326,42 +3315,30 @@ impl World {
                     let alpha = ee::f(a.alpha);
                     let (p, d) = (a.ch.pos, a.ch.dirc);
                     draw::char_shadow(&mut ctx.layers, a.shadow, a.ch.height, |l| {
-                        a.ch.body.draw_char_arms(l, to_screen, &a.ch.play, p, d, alpha, lights, shaded, &a.swaps, arms)
+                        let look = BodyLook { shaded, clut_swaps: &a.swaps, arms: Some(arms), ..BodyLook::new(alpha, lights) };
+                        a.ch.body.draw_char(l, to_screen, &a.ch.play, p, d, &look)
                     });
                 }
                 // A boss's part at the matrix its PreDrawAnm set
                 // (Corbenik's seeds, roots and eyes), in its blend.
                 (Look::Boss, Some(m)) => {
-                    a.ch.body.draw_fog(
-                        &mut ctx.layers,
-                        draw::CHAR_LAYER,
-                        to_screen,
-                        &a.ch.play,
-                        piney_data::vu0::to_mat4(m),
-                        ee::f(a.alpha),
-                        lights,
-                        false,
-                        &a.swaps,
-                        a.ch.blend.into(),
-                    );
+                    let mut t = draw::Target { layers: &mut ctx.layers, layer: draw::CHAR_LAYER, to_screen };
+                    let look =
+                        BodyLook { clut_swaps: &a.swaps, fog: a.ch.blend.into(), ..BodyLook::new(ee::f(a.alpha), lights) };
+                    a.ch.body.draw(&mut t, &a.ch.play, piney_data::vu0::to_mat4(m), &look);
                 }
                 // ccChar::Draw with the character's blend (an affect's
                 // tint: piros_colour on Piros).
                 _ => {
                     let shaded = a.ch.hit_attribute & crate::chara::char::SHADED != 0;
+                    let look = BodyLook {
+                        shaded,
+                        clut_swaps: &a.swaps,
+                        fog: a.ch.blend.into(),
+                        ..BodyLook::new(ee::f(a.alpha), lights)
+                    };
                     draw::char_shadow(&mut ctx.layers, a.shadow, a.ch.height, |layers| {
-                        a.ch.body.draw_char_fog(
-                            layers,
-                            to_screen,
-                            &a.ch.play,
-                            a.ch.pos,
-                            a.ch.dirc,
-                            ee::f(a.alpha),
-                            lights,
-                            shaded,
-                            &a.swaps,
-                            a.ch.blend.into(),
-                        )
+                        a.ch.body.draw_char(layers, to_screen, &a.ch.play, a.ch.pos, a.ch.dirc, &look)
                     });
                 }
             }
@@ -3403,19 +3380,9 @@ impl World {
                 (None, None) => draw::Fogging::None,
             };
             let fm = &**file;
-            crate::town::anim_draw_fog(
-                &mut ctx.layers,
-                layer,
-                to_screen,
-                fm,
-                &p,
-                root,
-                &[],
-                alpha,
-                None,
-                Some(&lit),
-                fog,
-            );
+            let mut t = draw::Target { layers: &mut ctx.layers, layer, to_screen };
+            let a = AnimDraw { alpha, lights: Some(&lit), fog, ..AnimDraw::new(fm, &p, root) };
+            crate::town::anim_draw(&mut t, &a);
         };
         for a in &run.afterimages {
             // ccBossAfterImageEx::Draw's SetMatrix_PosRotZYXScale.
@@ -3437,7 +3404,8 @@ impl World {
                 p.hidden = combat::boss::objects_named(body, &p, &run.dropped);
             }
             let fog = fog.map_or(draw::Fogging::None, draw::Fogging::Const);
-            body.draw_fog(&mut ctx.layers, draw::EFF_LAYER, to_screen, &p, root, alpha, lights, false, &[], fog);
+            let mut t = draw::Target { layers: &mut ctx.layers, layer: draw::EFF_LAYER, to_screen };
+            body.draw(&mut t, &p, root, &BodyLook { fog, ..BodyLook::new(alpha, lights) });
         }
         // The boss's pictures: the shard clumps it drew, the objects and
         // clips it asked ([`Out::Picture`]), its parts' clips drawn again.
@@ -3462,7 +3430,8 @@ impl World {
                         clut_swaps: Vec::new(),
                     };
                     let fog = fog.map_or(draw::Fogging::None, draw::Fogging::Const);
-                    draw::model_blended(&mut ctx.layers, draw::CHAR_LAYER, to_screen, &d, None, fog, &[], blend);
+                    let mut t = draw::Target { layers: &mut ctx.layers, layer: draw::CHAR_LAYER, to_screen };
+                    draw::model(&mut t, &d, &draw::ModelOpts { fog, blend, ..Default::default() });
                 }
                 Picture::Anm { eff: false, layer, clip, time, root, alpha, .. } => {
                     anm_draw(ctx, *layer, clip, *time, *root, *alpha, None);
@@ -3471,35 +3440,16 @@ impl World {
                     let Some(mut p) = crate::chara::pose::Play::new(&run.look.eff, clip) else { continue };
                     (p.time, p.posed) = (*time, *time);
                     let file = &*run.look.eff;
-                    crate::town::anim_draw_blended(
-                        &mut ctx.layers,
-                        *layer,
-                        to_screen,
-                        file,
-                        &p,
-                        *root,
-                        &[],
-                        *alpha,
-                        None,
-                        None,
-                        draw::Fogging::None,
-                        *blend,
-                    );
+                    let mut t = draw::Target { layers: &mut ctx.layers, layer: *layer, to_screen };
+                    let a = AnimDraw { alpha: *alpha, blend: *blend, ..AnimDraw::new(file, &p, *root) };
+                    crate::town::anim_draw(&mut t, &a);
                 }
                 Picture::Again { who, alpha } => {
                     let Some(a) = self.combat.cast.actors.get(who) else { continue };
                     let Some(m) = &a.matrix else { continue };
-                    a.ch.body.draw(
-                        &mut ctx.layers,
-                        draw::OBJ_LAYER,
-                        to_screen,
-                        &a.ch.play,
-                        piney_data::vu0::to_mat4(m),
-                        *alpha,
-                        lights,
-                        false,
-                        &a.swaps,
-                    );
+                    let mut t = draw::Target { layers: &mut ctx.layers, layer: draw::OBJ_LAYER, to_screen };
+                    let look = BodyLook { clut_swaps: &a.swaps, ..BodyLook::new(*alpha, lights) };
+                    a.ch.body.draw(&mut t, &a.ch.play, piney_data::vu0::to_mat4(m), &look);
                 }
                 // `SetMatrix_PosRotZYX`, the clump's models on objLayer.
                 &Picture::Clump { clump, world } => {
@@ -3516,7 +3466,8 @@ impl World {
                             morph: Vec::new(),
                             clut_swaps: Vec::new(),
                         };
-                        draw::model(&mut ctx.layers, draw::OBJ_LAYER, to_screen, &d);
+                        let mut t = draw::Target { layers: &mut ctx.layers, layer: draw::OBJ_LAYER, to_screen };
+                        draw::model(&mut t, &d, &draw::ModelOpts::default());
                     }
                 }
             }
@@ -3544,18 +3495,8 @@ impl World {
             (p.time, p.posed) = (time, time);
             let root = piney_data::vu0::to_mat4(&place.matrix(pos, dirc));
             let file = &*run.look.eff;
-            crate::town::anim_draw_on(
-                &mut ctx.layers,
-                draw::OBJ_LAYER,
-                to_screen,
-                file,
-                &p,
-                root,
-                &[],
-                1.0,
-                None,
-                None,
-            );
+            let mut t = draw::Target { layers: &mut ctx.layers, layer: draw::OBJ_LAYER, to_screen };
+            crate::town::anim_draw(&mut t, &AnimDraw::new(file, &p, root));
         }
     }
 

@@ -2288,7 +2288,11 @@ impl DungeonArea {
                         morph: Vec::new(),
                         clut_swaps: if anm.special { Vec::new() } else { self.rooms.clut_swaps.clone() },
                     };
-                    draw::model_edited(layers, OBJ_LAYER, to_screen, &d, None, draw::Fogging::Depth(depth));
+                    draw::model(
+                    &mut draw::Target { layers, layer: OBJ_LAYER, to_screen },
+                    &d,
+                    &draw::ModelOpts { edits: None, fog: draw::Fogging::Depth(depth), ..Default::default() },
+                );
                 }
             }
         }
@@ -2306,7 +2310,11 @@ impl DungeonArea {
                     morph: Vec::new(),
                     clut_swaps: self.rooms.clut_swaps.clone(),
                 };
-                draw::model_edited(layers, OBJ_LAYER, to_screen, &d, None, draw::Fogging::Depth(depth));
+                draw::model(
+                    &mut draw::Target { layers, layer: OBJ_LAYER, to_screen },
+                    &d,
+                    &draw::ModelOpts { edits: None, fog: draw::Fogging::Depth(depth), ..Default::default() },
+                );
             }
         }
         sprites

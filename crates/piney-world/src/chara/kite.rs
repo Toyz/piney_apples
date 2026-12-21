@@ -20,7 +20,7 @@ use piney_desktop::draw::anm::model_lights;
 use piney_desktop::draw::layers::Layers;
 use piney_draw::Lights;
 
-use crate::chara::body::Body;
+use crate::chara::body::{Body, BodyLook};
 use crate::chara::motion::PLAYER_ANIM_TBL;
 use crate::chara::pose::Play;
 use crate::ee::V4;
@@ -177,7 +177,8 @@ impl Kite {
             (false, Some(s)) => vec![s],
             _ => Vec::new(),
         };
-        self.body.draw_char(layers, to_screen, &play, pos, dirc, alpha, lights, shaded, &swaps);
+        let look = BodyLook { shaded, clut_swaps: &swaps, ..BodyLook::new(alpha, lights) };
+        self.body.draw_char(layers, to_screen, &play, pos, dirc, &look);
     }
 }
 

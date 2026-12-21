@@ -713,6 +713,8 @@ Where the code does by hand, per kind, what a system should do once:
       `ProtectIn`), world (`SceneTarget`, `FieldCtx`, `MemberSpawn`), effect
       (`Spawn`, `SmokeParams`, `RingSpec`), gs (`MmatInput`, `Gpu`,
       `Target`), fieldui (`Grid`, `SpcItem`, `SelectBox`).
+      (worklog 690: piney-world's draws, `draw::Target`, `ModelOpts`,
+      `town::AnimDraw`, `body::BodyLook`; 148 allows to 137.)
 
 ## 4. Errors and panics
 

@@ -968,7 +968,8 @@ fn gorre_brothers_model_shots() {
                     &piney_data::cc::cam_matrix(eye, at),
                 );
                 let mut layers = piney_desktop::draw::layers::Layers::default();
-                body.draw(&mut layers, draw::CHAR_LAYER, draw::screen(&ws), &play, root, 1.0, lights, false, &[]);
+                let mut t = draw::Target { layers: &mut layers, layer: draw::CHAR_LAYER, to_screen: draw::screen(&ws) };
+                body.draw(&mut t, &play, root, &piney_world::chara::body::BodyLook::new(1.0, lights));
                 let mut frame = Frame::new();
                 frame.cmds = layers.flatten();
                 frame.clear = piney_draw::Rgba([0x40, 0x40, 0x40, 0x80]);

@@ -20,7 +20,7 @@ use piney_desktop::draw::layers::Layers;
 
 use crate::chara::kite::light_matrix;
 use crate::chara::pose::Play;
-use crate::draw::{self, CHAR_LAYER, Draw};
+use crate::draw::{self, CHAR_LAYER, Draw, Fogging, Target};
 use crate::ee::{self, ONE, V4};
 use crate::town::TownLights;
 
@@ -41,6 +41,34 @@ pub fn weapon_of(
     let w = t.job_weapon(i32::from(p.job), i32::from(p.equipment[4]))?;
     let name = String::from_utf8(w.ccsname.clone()).ok().filter(|s| !s.is_empty())?;
     Some((name, p.job))
+}
+
+/// How a body is drawn ([`Body::draw`]): its transparency and lights, and
+/// what the character changes on it.
+#[derive(Clone, Copy)]
+pub struct BodyLook<'a> {
+    /// The character's transparency.
+    pub alpha: f32,
+    /// Lit models lit at their position.
+    pub lights: &'a TownLights,
+    /// The main light dimmed.
+    pub shaded: bool,
+    /// The body's own models' palettes swapped (`ccClump::ChangeClut`).
+    pub clut_swaps: &'a [(u32, u32)],
+    /// The character's blend (`ccDrawEnv::SetFogBlend`, each model's fog
+    /// forced to it); none, the draw environment's fog by depth.
+    pub fog: Fogging,
+    /// The attached models (the blades) at their own transparency
+    /// (`GateHackingOut`'s `ghoCamArmsT`; 0 hides them, their `dispSW`
+    /// 0); none, the character's.
+    pub arms: Option<f32>,
+}
+
+impl<'a> BodyLook<'a> {
+    /// At `alpha` under `lights`, nothing else changed.
+    pub fn new(alpha: f32, lights: &'a TownLights) -> Self {
+        BodyLook { alpha, lights, shaded: false, clut_swaps: &[], fog: Fogging::None, arms: None }
+    }
 }
 
 /// A model hung on a clump node: `ccObj::SetModel(model)` on the node,
@@ -266,76 +294,13 @@ impl Body {
         play.worlds(&self.file, root, &self.nodes)
     }
 
-    /// `ccAnm::Draw` of the body posed by `play` under `root`, at
-    /// transparency `alpha`, on layer `layer`: each of the anm's objects
-    /// with a model ([`Play::instances`]; an attached one in place of its
-    /// node's own), in the index's order; lit models lit by `lights` at
-    /// their position (the main light dimmed when `shaded`); `clut_swaps`
-    /// for the body's own models.
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw(
-        &self,
-        layers: &mut Layers,
-        layer: i16,
-        to_screen: Mat4,
-        play: &Play,
-        root: Mat4,
-        alpha: f32,
-        lights: &TownLights,
-        shaded: bool,
-        clut_swaps: &[(u32, u32)],
-    ) {
-        self.draw_fog(
-            layers,
-            layer,
-            to_screen,
-            play,
-            root,
-            alpha,
-            lights,
-            shaded,
-            clut_swaps,
-            crate::draw::Fogging::None,
-        );
-    }
-
-    /// [`Body::draw`] with the character's blend (`ccDrawEnv::SetFogBlend`,
-    /// each model's fog forced to it).
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw_fog(
-        &self,
-        layers: &mut Layers,
-        layer: i16,
-        to_screen: Mat4,
-        play: &Play,
-        root: Mat4,
-        alpha: f32,
-        lights: &TownLights,
-        shaded: bool,
-        clut_swaps: &[(u32, u32)],
-        fog: crate::draw::Fogging,
-    ) {
-        self.draw_parts(layers, layer, to_screen, play, root, alpha, lights, shaded, clut_swaps, fog, alpha);
-    }
-
-    /// [`Body::draw_fog`] with the attached models (the blades) at their
-    /// own transparency `arms` (`GateHackingOut`'s `ghoCamArmsT`; 0 hides
-    /// them, their `dispSW` 0).
-    #[allow(clippy::too_many_arguments)]
-    fn draw_parts(
-        &self,
-        layers: &mut Layers,
-        layer: i16,
-        to_screen: Mat4,
-        play: &Play,
-        root: Mat4,
-        alpha: f32,
-        lights: &TownLights,
-        shaded: bool,
-        clut_swaps: &[(u32, u32)],
-        fog: crate::draw::Fogging,
-        arms: f32,
-    ) {
+    /// `ccAnm::Draw` of the body posed by `play` under `root` into the
+    /// target: each of the anm's objects with a model ([`Play::instances`];
+    /// an attached one in place of its node's own), in the index's order,
+    /// as `look` has it ([`BodyLook`]).
+    pub fn draw(&self, t: &mut Target, play: &Play, root: Mat4, look: &BodyLook) {
+        let BodyLook { alpha, lights, shaded, clut_swaps, fog, arms } = *look;
+        let arms = arms.unwrap_or(alpha);
         let mut posed = self.nodes.clone();
         posed.extend(self.model_clumps.iter().flat_map(|(_, n)| n.iter().copied()));
         let worlds = play.worlds(&self.file, root, &posed);
@@ -346,7 +311,7 @@ impl Body {
         let rows = Default::default();
         // No blend: the draw environment's fog, by each vertex's depth.
         let fog = match (fog, lights.depth_fog()) {
-            (crate::draw::Fogging::None, Some(d)) => crate::draw::Fogging::Depth(d),
+            (Fogging::None, Some(d)) => Fogging::Depth(d),
             (f, _) => f,
         };
         let instances = play.instances(&self.file, root);
@@ -396,87 +361,25 @@ impl Body {
             };
             // ChangeTex is the body's clump's: attached models keep theirs.
             let swaps: &[(u32, u32)] = if k.is_some() { &[] } else { &self.tex_swaps };
-            draw::model_blended(layers, layer, to_screen, &d, None, fog, swaps, self.blend);
+            draw::model(t, &d, &draw::ModelOpts { fog, tex_swaps: swaps, blend: self.blend, ..Default::default() });
         }
         // The shadow models: the instances', and each attached model's own
         // object's, at the node it rides.
         let shown = instances.iter().filter(|i| !play.hidden.contains(&i.entry));
         let tp = |a: f32| ee::f(ee::mul(alpha.to_bits(), a.to_bits()));
-        draw::cast_shadows(layers, &self.file, shown.map(|i| (i.object, i.world, tp(i.alpha))));
+        draw::cast_shadows(t.layers, &self.file, shown.map(|i| (i.object, i.world, tp(i.alpha))));
         for (inst, k) in instances.iter().zip(hung) {
             let Some(a) = k.map(|k| &self.attached[k]).filter(|_| arms > 0.0) else { continue };
             let Some(&owner) = a.file.scene.model_owner.get(&a.model) else { continue };
-            draw::cast_shadows(layers, &a.file, [(owner, inst.world, arms)]);
+            draw::cast_shadows(t.layers, &a.file, [(owner, inst.world, arms)]);
         }
     }
 
     /// [`Body::draw`] on the character layer (`WORLD_MAN::SetActiveLayer(5)`,
-    /// priority 10), as `ccChar::Draw` sets it.
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw_char(
-        &self,
-        layers: &mut Layers,
-        to_screen: Mat4,
-        play: &Play,
-        pos: V4,
-        dirc: V4,
-        alpha: f32,
-        lights: &TownLights,
-        shaded: bool,
-        clut_swaps: &[(u32, u32)],
-    ) {
-        self.draw(layers, CHAR_LAYER, to_screen, play, root(pos, dirc), alpha, lights, shaded, clut_swaps);
-    }
-
-    /// [`Body::draw_char`] with the character's blend.
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw_char_fog(
-        &self,
-        layers: &mut Layers,
-        to_screen: Mat4,
-        play: &Play,
-        pos: V4,
-        dirc: V4,
-        alpha: f32,
-        lights: &TownLights,
-        shaded: bool,
-        clut_swaps: &[(u32, u32)],
-        fog: crate::draw::Fogging,
-    ) {
-        let r = root(pos, dirc);
-        self.draw_fog(layers, CHAR_LAYER, to_screen, play, r, alpha, lights, shaded, clut_swaps, fog);
-    }
-
-    /// [`Body::draw_char`] with the blades at their own transparency
-    /// (`GateHackingOut`).
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw_char_arms(
-        &self,
-        layers: &mut Layers,
-        to_screen: Mat4,
-        play: &Play,
-        pos: V4,
-        dirc: V4,
-        alpha: f32,
-        lights: &TownLights,
-        shaded: bool,
-        clut_swaps: &[(u32, u32)],
-        arms: f32,
-    ) {
-        let r = root(pos, dirc);
-        self.draw_parts(
-            layers,
-            CHAR_LAYER,
-            to_screen,
-            play,
-            r,
-            alpha,
-            lights,
-            shaded,
-            clut_swaps,
-            crate::draw::Fogging::None,
-            arms,
-        );
+    /// priority 10) at the character's place, as `ccChar::Draw` sets it.
+    pub fn draw_char(&self, layers: &mut Layers, to_screen: Mat4, play: &Play, pos: V4, dirc: V4, look: &BodyLook) {
+        let mut t = Target { layers, layer: CHAR_LAYER, to_screen };
+        self.draw(&mut t, play, root(pos, dirc), look);
     }
 }
 

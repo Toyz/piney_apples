@@ -413,7 +413,11 @@ pub fn paint(layers: &mut Layers, to_screen: Mat4, r: &Request, sprites: &mut Ve
                     morph: Vec::new(),
                     clut_swaps: Vec::new(),
                 };
-                draw::model_edited(layers, *layer, to_screen, &d, None, *fog);
+                draw::model(
+                    &mut draw::Target { layers, layer: *layer, to_screen },
+                    &d,
+                    &draw::ModelOpts { edits: None, fog: *fog, ..Default::default() },
+                );
             }
         }
         Request::Anim { file, play, root, layer, rows, fog, edit } => {
@@ -436,7 +440,11 @@ pub fn paint(layers: &mut Layers, to_screen: Mat4, r: &Request, sprites: &mut Ve
                     morph: m,
                     clut_swaps: Vec::new(),
                 };
-                draw::model_edited(layers, *layer, to_screen, &d, e, *fog);
+                draw::model(
+                    &mut draw::Target { layers, layer: *layer, to_screen },
+                    &d,
+                    &draw::ModelOpts { edits: e, fog: *fog, ..Default::default() },
+                );
             }
         }
         Request::Sprite(s) => sprites.push(*s),
@@ -456,7 +464,11 @@ pub fn paint(layers: &mut Layers, to_screen: Mat4, r: &Request, sprites: &mut Ve
                     morph: Vec::new(),
                     clut_swaps: Vec::new(),
                 };
-                draw::model_edited(layers, *layer, to_screen, &d, e, Fogging::None);
+                draw::model(
+                    &mut draw::Target { layers, layer: *layer, to_screen },
+                    &d,
+                    &draw::ModelOpts { edits: e, fog: Fogging::None, ..Default::default() },
+                );
             }
             if let Some((length, shadow_alpha)) = *shadow {
                 let back = layers.shadows.active;
@@ -504,7 +516,11 @@ pub fn paint(layers: &mut Layers, to_screen: Mat4, r: &Request, sprites: &mut Ve
                     clut_swaps: clut_swaps.to_vec(),
                 };
                 let e = edit.as_ref().filter(|(m, _)| *m == model).map(|(_, e)| e);
-                draw::model_edited(layers, *layer, to_screen, &d, e, *fog);
+                draw::model(
+                    &mut draw::Target { layers, layer: *layer, to_screen },
+                    &d,
+                    &draw::ModelOpts { edits: e, fog: *fog, ..Default::default() },
+                );
             }
         }
     }

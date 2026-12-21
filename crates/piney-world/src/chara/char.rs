@@ -10,7 +10,7 @@ use glam::Mat4;
 use piney_data::names;
 use piney_desktop::draw::layers::Layers;
 
-use crate::chara::body::{Body, root};
+use crate::chara::body::{Body, BodyLook, root};
 use crate::chara::pose::Play;
 use crate::ee::{self, F, ONE, V4};
 use crate::hit;
@@ -328,18 +328,13 @@ impl Char {
             return;
         }
         crate::draw::char_shadow(layers, self.shadow_t, self.height, |layers| {
-            self.body.draw_char_fog(
-                layers,
-                to_screen,
-                &self.play,
-                self.pos,
-                self.dirc,
-                ee::f(self.transparency),
-                lights,
-                self.hit_attribute & SHADED != 0,
-                &self.clut_swaps,
-                self.blend.into(),
-            )
+            let look = BodyLook {
+                shaded: self.hit_attribute & SHADED != 0,
+                clut_swaps: &self.clut_swaps,
+                fog: self.blend.into(),
+                ..BodyLook::new(ee::f(self.transparency), lights)
+            };
+            self.body.draw_char(layers, to_screen, &self.play, self.pos, self.dirc, &look)
         });
     }
 }

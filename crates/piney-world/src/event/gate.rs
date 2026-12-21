@@ -22,7 +22,7 @@ use crate::chara::kite::light_matrix;
 use crate::chara::pose::Play;
 use crate::draw::{self, CHAR_LAYER, OBJ_LAYER};
 use crate::ee::{self, F, ONE, V4};
-use crate::town::{self, TownLights, anim_draw_fog};
+use crate::town::{self, AnimDraw, TownLights, anim_draw};
 
 /// `gimmickTbl[16]` (gcmn 0x0061e7f0): its file, and the size
 /// `ccGetCameraTransparency` fades it by (+0x18 height, +0x1c width).
@@ -289,12 +289,14 @@ impl Gate {
             let lit = |world: Mat4| light_matrix(body_lights, world, false);
             let alpha = ee::f(self.transparency);
             let b = &self.body;
-            anim_draw_fog(layers, CHAR_LAYER, to_screen, fm, &b.play, root, &b.nodes, alpha, None, Some(&lit), fog);
+            let a = AnimDraw { extra: &b.nodes, alpha, lights: Some(&lit), fog, ..AnimDraw::new(fm, &b.play, root) };
+            anim_draw(&mut draw::Target { layers, layer: CHAR_LAYER, to_screen }, &a);
         }
         let lit = |world: Mat4| light_matrix(lights, world, false);
         if self.frame.ring {
             let r = &self.ring;
-            anim_draw_fog(layers, OBJ_LAYER, to_screen, fm, &r.play, root, &r.nodes, 1.0, None, Some(&lit), fog);
+            let a = AnimDraw { extra: &r.nodes, lights: Some(&lit), fog, ..AnimDraw::new(fm, &r.play, root) };
+            anim_draw(&mut draw::Target { layers, layer: OBJ_LAYER, to_screen }, &a);
         }
     }
 }

@@ -24,7 +24,7 @@ use piney_data::vu0::UNIT;
 use piney_desktop::assets::SceneFile;
 
 use crate::camera::{CamId, CamList};
-use crate::chara::body::{Body, TRALL};
+use crate::chara::body::{Body, BodyLook, TRALL};
 use crate::chara::char::{Char, p2w, w2p};
 use crate::chara::npc::{Core, NpcRow, Stuck};
 use crate::chara::pose::Play;
@@ -2028,52 +2028,28 @@ impl Grunty {
                 // draw.
                 0 if self.has_a => {
                     crate::draw::char_shadow(layers, self.core.ch.shadow_t, self.core.ch.height, |layers| {
-                        self.core.ch.body.draw_fog(
-                            layers,
-                            crate::draw::CHAR_LAYER,
-                            to_screen,
-                            &self.core.ch.play,
-                            root,
-                            a,
-                            lights,
+                        let mut t = crate::draw::Target { layers, layer: crate::draw::CHAR_LAYER, to_screen };
+                        let look = BodyLook {
                             shaded,
-                            &self.core.ch.clut_swaps,
-                            self.core.ch.blend.into(),
-                        )
+                            clut_swaps: &self.core.ch.clut_swaps,
+                            fog: self.core.ch.blend.into(),
+                            ..BodyLook::new(a, lights)
+                        };
+                        self.core.ch.body.draw(&mut t, &self.core.ch.play, root, &look)
                     })
                 }
                 // anmB and anmC drawn by ccAnm::Draw: the environment as
                 // the last ccChar::Draw left it.
                 1 => {
                     if let Some(p) = &self.play_b {
-                        self.body_b.draw_fog(
-                            layers,
-                            crate::draw::CHAR_LAYER,
-                            to_screen,
-                            p,
-                            root,
-                            a,
-                            lights,
-                            shaded,
-                            &[],
-                            crate::draw::Fogging::None,
-                        );
+                        let mut t = crate::draw::Target { layers, layer: crate::draw::CHAR_LAYER, to_screen };
+                        self.body_b.draw(&mut t, p, root, &BodyLook { shaded, ..BodyLook::new(a, lights) });
                     }
                 }
                 2 => {
                     if let (Some(b), Some(p)) = (&self.body_c, &self.play_c) {
-                        b.draw_fog(
-                            layers,
-                            crate::draw::CHAR_LAYER,
-                            to_screen,
-                            p,
-                            root,
-                            a,
-                            lights,
-                            shaded,
-                            &[],
-                            crate::draw::Fogging::None,
-                        );
+                        let mut t = crate::draw::Target { layers, layer: crate::draw::CHAR_LAYER, to_screen };
+                        b.draw(&mut t, p, root, &BodyLook { shaded, ..BodyLook::new(a, lights) });
                     }
                 }
                 _ => {}
