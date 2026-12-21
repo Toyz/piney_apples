@@ -96,12 +96,8 @@ game depends only on the cores; which backend runs is a setting.
    animation between ticks. Game state is never interpolated.
 7. **Then the extras**, each optional: real shadow maps for the
    projected ones, better lighting, post effects (bloom, colour grading),
-   all off in Classic.
-   Also an opt-in "glows without fog": additive sprites whose texture
-   has an opaque black border (Net Slum's lamp glows, `EFF_se1_1ef1`,
-   town 4 on OUT and QUA) take the fog colour into that border far off,
-   so the whole square shows. The game does it too (GH 107, worklog of
-   2026-12-21); Classic keeps it.
+   all off in Classic. (Glows in fog are already a rule, `glows_fade`,
+   on the `Draw` hook, GH 107.)
 
 ## Sound
 

@@ -315,6 +315,12 @@ pub trait Mode {
     /// (docs/port/rules.md), handed to the game every frame.
     fn set_rules(&mut self, _config: &piney_rules::Config) {}
 
+    /// Not the game's: how the rules want its frames drawn (the `Draw`
+    /// hook), for the GS ([`piney_gs::Gs::set_looks`]).
+    fn looks(&self) -> piney_draw::Looks {
+        piney_draw::Looks::default()
+    }
+
     /// `ccSys.count` (+0x358) for this frame: the frames since power-on,
     /// which `ccSystem::Ctrl` (main 0x0010a6bc) counts once a frame for
     /// every mode, handed down by the session.

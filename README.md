@@ -530,6 +530,9 @@ them and build on them. You do not have to patch a binary.
   button on a trapped chest with a Fortune Wire in the bag uses the wire
   first, as the Items menu would, so the trap never goes off; the chest
   then opens as a disarmed one. Without a wire it opens as ever.
+- **Glows fade in fog** (the Rules page; off by default). On the PS2 a
+  far-off glow, such as one of Net Slum's lamps, shows as a pale square in
+  the fog; with the rule on it fades into the fog instead.
 - **A viewer** (`piney-viewer`) for every scene on the discs: models,
   animations, towns as they are assembled, and any dungeon or field from
   its seed.
@@ -576,7 +579,7 @@ The port is a Cargo workspace under [`crates/`](crates/):
 | `piney-toppage` | THE WORLD's top page: the board, the news and the log in |
 | `piney-mpeg` | the PSS movies: our own MPEG-2 decoder and the IPU's colour conversion, every picture exact against ffmpeg, and the movies' SPU2-format sound |
 | `piney-event` | the event scripts: our own instruction set and its text form, the scripts and messages read from the disc and converted without loss, and the interpreter checked against the game's own code |
-| `piney-rules` | the port's rules that may change play: hooks with plain views, actions back, each rule's state kept in a sidecar beside the save, in save states and the rewind; the bundled "Dungeons remember", Helba's mail and "Fortune Wire at hand" |
+| `piney-rules` | the port's rules that may change play: hooks with plain views, actions back, each rule's state kept in a sidecar beside the save, in save states and the rewind; the bundled "Dungeons remember", Helba's mail, "Fortune Wire at hand" and "Glows fade in fog" |
 | `piney-stream` | the in-engine cut scenes (`ccRequestLoadStream`): a stream's files read from `STREAM/*.BIN`, its scenes built and played frame by frame as the game's `InitScene` / `DecodeFrameSection` do them, pad in, draw list and PCM out |
 | `piney-launcher` | `piney-apples`, the player's program: a GPUI window over the builder and the game, one portable executable that keeps everything beside itself |
 | `piney-build` | one game from your discs: the disc images' files cut into chunks, each kept once and zstd-compressed, into a build `piney-game` finds by itself; the port's data generated from the discs into it |

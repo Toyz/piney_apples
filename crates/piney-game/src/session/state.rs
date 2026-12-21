@@ -278,6 +278,8 @@ impl Session {
             codex: _,
             hud: _,
             rules: _,
+            looks: _,
+            looks_asked: _,
             sys_frames,
             logos_played,
             settings_path: _,

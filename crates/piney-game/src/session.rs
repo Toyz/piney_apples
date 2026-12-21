@@ -114,6 +114,10 @@ pub struct Session {
     /// Not the game's: the rules' switches and settings ([`Mode::set_rules`]),
     /// handed to the stage's save state every frame.
     rules: piney_rules::Config,
+    /// Not the game's: how the rules want the frames drawn, and the stage
+    /// and rules it was asked for ([`piney_rules::hook::Draw`]).
+    looks: piney_draw::Looks,
+    looks_asked: Option<(piney_rules::hook::Stage, piney_rules::Config)>,
     /// `ccSys+0x358`, which `ccSystem::Ctrl` (main 0x0010a6bc) adds one to
     /// every frame from power-on. A town's `ccInitRand` draws the walking
     /// PCs' generator that many times, so each arrival has its own PCs.
@@ -304,6 +308,8 @@ impl Session {
             codex: None,
             hud: crate::mode::Hud::default(),
             rules: piney_rules::Config::default(),
+            looks: piney_draw::Looks::default(),
+            looks_asked: None,
             sys_frames: 0,
             logos_played: 0,
             settings_path: None,
@@ -471,6 +477,7 @@ impl Session {
     /// with its events collected.
     fn frame(&mut self, pad: &Pad) -> Frame {
         self.configure_states();
+        self.ask_looks();
         self.sys_frames = self.sys_frames.wrapping_add(1);
         match &mut self.stage {
             Stage::Area(a) => {
@@ -714,6 +721,10 @@ impl Mode for Session {
 
     fn set_rules(&mut self, config: &piney_rules::Config) {
         self.rules.clone_from(config);
+    }
+
+    fn looks(&self) -> piney_draw::Looks {
+        self.looks
     }
 
     fn session(&mut self) -> Option<&mut Session> {

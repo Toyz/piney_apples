@@ -20,7 +20,7 @@ pub mod sidecar;
 use std::collections::BTreeMap;
 use std::sync::{PoisonError, RwLock};
 
-pub use action::{Action, Breakable, Order};
+pub use action::{Action, Breakable, Look, Order};
 pub use book::{Book, Json, Legacy, State};
 pub use hook::{Hook, HookKind};
 pub use mail::{MailId, MailText, Reply};

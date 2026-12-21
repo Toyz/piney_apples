@@ -32,6 +32,19 @@ pub enum Action {
     /// the menu opening as ever, when the bag holds none or the item is not
     /// for that target.
     UseItem { cat: i32, id: i32 },
+    /// [`crate::hook::Draw`]: the frames drawn so, until the port asks
+    /// again.
+    Look(Look),
+}
+
+/// A change to how the port draws a frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum Look {
+    /// A fogged additive primitive (a glow) fades into black far off,
+    /// rather than adding the fog's colour (which shows its black border
+    /// as a pale square: GH 107, Net Slum's lamps).
+    GlowsFade,
 }
 
 /// A breakable dummy's object.

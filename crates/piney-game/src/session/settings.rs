@@ -3,6 +3,8 @@
 
 use super::*;
 use piney_desktop::SaveState;
+use piney_rules::hook::{Draw, Stage as DrawStage};
+use piney_rules::{Action, Hook, HookKind, Look};
 
 impl Session {
     /// The options kept across the parts ([`crate::settings`]): in a new
@@ -61,5 +63,33 @@ impl Session {
             Stage::Gone => {}
         }
         set(&mut self.carry.state);
+    }
+
+    /// Not the game's: the [`Draw`] hook asked at each new stage and when
+    /// the rules change, its looks kept for the frames until then.
+    pub(super) fn ask_looks(&mut self) {
+        let (stage, state) = match &mut self.stage {
+            Stage::Title(t) => (DrawStage::Title, Some(&mut t.state)),
+            Stage::Desktop(d) => (DrawStage::Desktop, d.save_state_mut()),
+            Stage::TopPage(t) => (DrawStage::TopPage, t.state_mut()),
+            Stage::Area(a) => (DrawStage::Area, Some(a.world_mut().state_mut())),
+            Stage::Gone => return,
+        };
+        let Some(state) = state else { return };
+        if self.looks_asked.as_ref().is_some_and(|(s, c)| *s == stage && *c == self.rules) {
+            return;
+        }
+        self.looks_asked = Some((stage, self.rules.clone()));
+        let mut looks = piney_draw::Looks::default();
+        if state.rules.listening(HookKind::Draw) {
+            let hook = Hook::Draw(Draw { stage });
+            for a in state.rules.hook(self.env.volume, &hook, &mut state.save) {
+                match a {
+                    Action::Look(Look::GlowsFade) => looks.glows_fade = true,
+                    a => tracing::warn!("{a:?} is not taken at {:?}", hook.kind()),
+                }
+            }
+        }
+        self.looks = looks;
     }
 }

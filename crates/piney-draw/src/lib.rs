@@ -34,6 +34,15 @@ pub struct Frame {
     pub field_mode: bool,
 }
 
+/// Not the game's: the rules' changes to how the GS draws
+/// (docs/port/rules.md, the `Draw` hook). The default is the GS's own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Looks {
+    /// A fogged additive primitive (a glow) fades into black far off
+    /// rather than adding FOGCOL (GH 107, Net Slum's lamps).
+    pub glows_fade: bool,
+}
+
 /// `ccSystem::SetScreenMode(512, 448, 0)` from `ccSystem::Init`.
 pub const SCREEN_WIDTH: u16 = 512;
 pub const SCREEN_HEIGHT: u16 = 448;

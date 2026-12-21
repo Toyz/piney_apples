@@ -3,10 +3,11 @@
 
 pub mod dungeons_remember;
 pub mod fortune_wire;
+pub mod glows_fade;
 pub mod old_worlds;
 
 use crate::Rule;
 
 /// The bundled rules, in the order hooks reach them.
-pub static ALL: [&dyn Rule; 3] =
-    [&dungeons_remember::DungeonsRemember, &old_worlds::OldWorlds, &fortune_wire::FortuneWire];
+pub static ALL: [&dyn Rule; 4] =
+    [&dungeons_remember::DungeonsRemember, &old_worlds::OldWorlds, &fortune_wire::FortuneWire, &glows_fade::GlowsFade];

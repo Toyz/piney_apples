@@ -436,6 +436,8 @@ pub struct Gs {
     /// Not the GS's: the frame buffer this many times the frame's size each
     /// way ([`Gs::set_scale`]); the draws keep the frame's coordinates.
     scale: u32,
+    /// Not the GS's: how the rules want the frames drawn ([`Gs::set_looks`]).
+    looks: piney_draw::Looks,
     /// The last frame's vertices, for timing tools and tests.
     vertices: usize,
     /// The vertex buffers, kept from frame to frame: each holds the next
@@ -506,6 +508,7 @@ impl Gs {
             frame_no: 0,
             field_mode: false,
             scale: 1,
+            looks: piney_draw::Looks::default(),
             vertices: 0,
             vertex_buffers: Vec::new(),
             chunk,
@@ -527,6 +530,7 @@ impl Gs {
     pub fn renewed(self, device: wgpu::Device, queue: wgpu::Queue) -> Gs {
         let mut gs = Gs::new(device, queue, self.assets);
         gs.scale = self.scale;
+        gs.looks = self.looks;
         gs
     }
 
@@ -558,6 +562,12 @@ impl Gs {
 
     pub fn scale(&self) -> u32 {
         self.scale
+    }
+
+    /// Not the GS's: the rules' looks for the frames from here on
+    /// (docs/port/rules.md, the `Draw` hook); the default is the GS's own.
+    pub fn set_looks(&mut self, looks: piney_draw::Looks) {
+        self.looks = looks;
     }
 
     /// The frame buffer's size in pixels (the frame's times the scale).
@@ -720,7 +730,14 @@ impl Gs {
                     };
                     let params = Params::new(texture.filter(|_| tex.is_some()), p.state.alpha_test);
                     let first = verts.len() as u32;
-                    verts.extend(convert::prim(p, size, screen, params));
+                    let fog = p.state.fog.map(|f| match p.state.blend {
+                        // Not the GS's: a glow that fades in the fog.
+                        Some(b) if self.looks.glows_fade && convert::additive(b) => {
+                            piney_draw::Fog { colour: [0; 3], ..f }
+                        }
+                        _ => f,
+                    });
+                    verts.extend(convert::prim(p, size, screen, params, fog));
                     let fix = p.state.blend.map_or(0, |b| b.fix);
                     let pipe = PipeKey { blend: p.state.blend, test: p.state.depth.test, write: p.state.depth.write };
                     push(
@@ -2484,6 +2501,34 @@ mod tests {
         let img = gs.read_back();
         let p = pixel(&img, gs.target_size().0, 100, 100);
         assert!(p[0].abs_diff(50) <= 1 && p[1] == 0 && p[2].abs_diff(149) <= 1, "{p:?}");
+    }
+
+    /// A fogged additive sprite's black (a glow's border, GH 107): the GS
+    /// adds FOGCOL's share; with [`piney_draw::Looks::glows_fade`], nothing.
+    #[test]
+    fn a_fogged_glow_adds_the_fog_unless_glows_fade() {
+        let Some(mut gs) = gs() else { return };
+        let glow = DrawState {
+            fog: Some(piney_draw::Fog { f: 0x40, colour: [0, 0, 200] }),
+            ..DrawState::sprite(Blend::ADD, None)
+        };
+        let v = |x, y| Vertex { x, y, rgba: Rgba::new(0, 0, 0, 0x80), ..Default::default() };
+        let mut frame = Frame::new();
+        frame.cmds.push(Cmd::Prim(Prim {
+            kind: PrimKind::Sprite,
+            gouraud: false,
+            state: glow,
+            verts: vec![v(0.0, 0.0), v(512.0, 448.0)],
+        }));
+        let mut at = |glows_fade| {
+            gs.set_looks(piney_draw::Looks { glows_fade });
+            gs.render(&frame);
+            let img = gs.read_back();
+            pixel(&img, gs.target_size().0, 100, 100)
+        };
+        let fogged = at(false);
+        assert!(fogged[0] == 0 && fogged[2] > 100, "{fogged:?}");
+        assert_eq!(at(true)[..3], [0, 0, 0]);
     }
 
     #[test]

@@ -554,6 +554,9 @@ impl App {
             let title = self.mode.title();
             self.record.pad(&still, || format!("{} quit prompt | {} | {title}", self.frame_no, pad_bytes(&still)));
             let f = self.mode.step(&self.pad);
+            if let Some(gs) = &mut self.gs {
+                gs.set_looks(self.mode.looks());
+            }
             handle(self.mode.take_events(), self.audio.as_ref());
             if let Some(a) = &self.audio {
                 a.frame();
@@ -873,6 +876,9 @@ impl App {
                 });
             }
             let frame = self.mode.step(&self.pad);
+            if let Some(gs) = &mut self.gs {
+                gs.set_looks(self.mode.looks());
+            }
             if let Some(on) = self.mode.vibration() {
                 self.actuator.sw = on;
             }
@@ -2203,6 +2209,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             }
             pad.read(&raw);
             let mut frame = mode.step(&pad);
+            gs.set_looks(mode.looks());
             headless_states.stepped();
             if to_end && mode.finished() {
                 break;

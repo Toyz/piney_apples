@@ -2,7 +2,7 @@
 //! about him in eight steps: `PINEY_TOWN=N PINEY_SHOTS=DIR cargo test
 //! --release -p piney-game town_shots -- --ignored --nocapture` (town 0-4,
 //! default 4, Lia Fail; `PINEY_DISC=quarantine` for town 5; shots under
-//! `/mnt/data/claude/scratch/towns/shots`).
+//! `/mnt/data/claude/scratch/towns/shots`; `PINEY_RULES` the rules' lines).
 
 use piney_input::{Buttons, Raw};
 use piney_world::world::CharId;
@@ -32,6 +32,13 @@ fn town_shots() {
     state.save.set_u8(offset::LAST_TOWN, town);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut s = Session::in_world(iso, archive.clone(), None, state, None, scene, None).unwrap();
+    // `PINEY_RULES="rule glows_fade on; ..."`: the rules' lines, as the
+    // console takes them.
+    let mut rules = piney_rules::Config::default();
+    for line in std::env::var("PINEY_RULES").unwrap_or_default().split(';').filter(|l| !l.trim().is_empty()) {
+        rules.apply_line(line.trim()).unwrap();
+    }
+    s.set_rules(&rules);
     let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap();
     let mut pad = Pad::default();
     let mut step = |s: &mut Session, b: Buttons| {
@@ -65,6 +72,7 @@ fn town_shots() {
             frame = step(&mut s, Buttons::NONE);
         }
         gs.set_overlay(Mode::archive(&s));
+        gs.set_looks(Mode::looks(&s));
         gs.render(&frame);
         let (w, h) = gs.target_size();
         let path = format!("{dir}/town{town}-{k}.png");

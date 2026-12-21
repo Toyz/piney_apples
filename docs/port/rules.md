@@ -2,7 +2,7 @@
 title: Rule hooks, the port's rules that may change play
 status: solid
 volumes: all
-covers: piney_rules (Rule, Manifest, Setting, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap), piney_rules::action (Action, Breakable, Order), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire), Area::rules_operate (the Operate hook), MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
+covers: piney_rules (Rule, Manifest, Setting, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage), piney_rules::action (Action, Breakable, Order, Look), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade), Area::rules_operate (the Operate hook), Session::ask_looks (the Draw hook), piney_draw::Looks, MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
 worklog: 658
 ---
 
@@ -10,10 +10,11 @@ worklog: 658
 
 Not the game's. A **rule** is a piece of the port that may change play:
 hooks at fixed points of the game hand it plain data, it answers with
-actions, and the port keeps its state for it. `crates/piney-rules`. Two
+actions, and the port keeps its state for it. `crates/piney-rules`. Four
 rules are bundled: **Dungeons remember** ([no-cheese.md](no-cheese.md),
-off by default), **Helba's mail** (Old Worlds, on by default) and
-**Fortune Wire at hand** (issue #86, off by default). A rule
+off by default), **Helba's mail** (Old Worlds, on by default),
+**Fortune Wire at hand** (issue #86, off by default) and **Glows fade in
+fog** (issue #107, off by default). A rule
 is written in Rust today; the interface is shaped so that a WASM module
 or a script can stand behind it later: views and state in, state and
 actions out, nothing shared.
@@ -79,6 +80,7 @@ plain data (serde, no references into the game).
 | `MailSent` | the event VM's `mail_add` (`NewMail` / `ReadNewMail`), right after the game's own delivery | the mail number, whether it was sent unread | mail |
 | `MailRead` | the mailer closes a mail it showed and marks it read (`pre_mode` 7; a mail that waits for a reply is never marked read: it is replied) | its number, and whose it is when it is a rule's (`MailId`: rule, key) | mail |
 | `MailReplied` | a reply sent | the same, and the answer (0 the first, 1 the second) | mail |
+| `Draw` | the session's first frame of each stage (title, desktop, top page, The World), and the first frame after the rules change (`Session::ask_looks`) | the stage | `Look` |
 | `Operate` | the action button on a target, `CheckOperate(9)` passed and no event taking it, before the menu it opens (`Area::talk`'s `TalkRequest::Menu`) | the target (`Target`: an object by its kind (`ObjectKind`, the base type's menu: box, trapped box, breakable, symbol, statue, food ...), gimmick row and trap; a party member; an NPC; else its base type flags) and the menu (`openReqNum`) | `UseItem` |
 
 The objects' things (`Thing`) are an object kind (a portal, or a
@@ -99,6 +101,7 @@ lands.
 | `MarkRead { key }` | any hook | the rule's mail marked read when it is new or seen |
 | `Claim { slot, key, mail }` | `migrate` only | an older port's mail in a port slot taken as the rule's |
 | `UseItem { cat, id }` | `Operate` | the item used on the target in place of the menu, as Items then Target use it (`del_item`, `ccUseItemRequest`, the menu closing as an item used at once closes it); only when the bag holds one and the Target menu would list this target for it (`menus::target::candidates`), else the menu opens as ever. The menu opened is the one asked for; its handler gives way on its first frame (`MenuCtrl::use_instead`) |
+| `Look(Look)` | `Draw` | the frames drawn so until the port asks again (`piney_draw::Frame::looks`, which the GS reads). `GlowsFade`: a fogged additive primitive takes black as its fog colour, so a glow fades out far off instead of adding the fog's colour over its black border (the pale square of GH 107). With no `Look`, the GS's own drawing |
 
 The mail actions are carried out by the book itself at every hook; the
 others go back to the hook's point, and a point that takes none says in

@@ -23,6 +23,7 @@ pub enum HookKind {
     MailRead,
     MailReplied,
     Operate,
+    Draw,
 }
 
 /// A hook and its view.
@@ -39,6 +40,7 @@ pub enum Hook {
     MailRead(MailRead),
     MailReplied(MailReplied),
     Operate(Operate),
+    Draw(Draw),
 }
 
 impl Hook {
@@ -54,6 +56,7 @@ impl Hook {
             Hook::MailRead(_) => HookKind::MailRead,
             Hook::MailReplied(_) => HookKind::MailReplied,
             Hook::Operate(_) => HookKind::Operate,
+            Hook::Draw(_) => HookKind::Draw,
         }
     }
 }
@@ -320,4 +323,23 @@ pub enum Target {
 pub struct Operate {
     pub target: Target,
     pub menu: u16,
+}
+
+/// What the session runs, whose frames are drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum Stage {
+    Title,
+    Desktop,
+    TopPage,
+    /// The World: a town, a field or a dungeon.
+    Area,
+}
+
+/// The port asks how the frames are drawn: at each new stage, and when
+/// the rules change. Action: [`crate::Action::Look`]; with none, the GS's
+/// own drawing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Draw {
+    pub stage: Stage,
 }

@@ -139,8 +139,20 @@ fn colour(c: Rgba) -> [f32; 4] {
     c.0.map(f32::from)
 }
 
-/// A primitive's triangles. `tex_size` normalises its texel coordinates.
-pub fn prim(p: &Prim, tex_size: Option<(u32, u32)>, screen: Screen, params: Params) -> Vec<GVertex> {
+/// Whether `b` adds the source onto the frame buffer: `(Cs - 0) * C + Cd`.
+pub fn additive(b: Blend) -> bool {
+    b.a == BlendColour::Source && b.b == BlendColour::Zero && b.d == BlendColour::Dest
+}
+
+/// A primitive's triangles, fogged by `fog` (its PRIM.FGE's, or the
+/// look's). `tex_size` normalises its texel coordinates.
+pub fn prim(
+    p: &Prim,
+    tex_size: Option<(u32, u32)>,
+    screen: Screen,
+    params: Params,
+    fog: Option<piney_draw::Fog>,
+) -> Vec<GVertex> {
     let (tw, th) = tex_size.map_or((1.0, 1.0), |(w, h)| (w as f32, h as f32));
     let (params, region) = match p.state.texture.as_ref().map(|t| (&t.tex, t.wrap)) {
         Some((&TexRef::ScaledFrame { width, height }, _)) if tex_size.is_some() => {
@@ -157,8 +169,8 @@ pub fn prim(p: &Prim, tex_size: Option<(u32, u32)>, screen: Screen, params: Para
         _ => (params, 0),
     };
     // PRIM.FGE: the one F the primitive's vertices carry.
-    let params = if p.state.fog.is_some() { Params(params.0 | Params::FOG) } else { params };
-    let fog = fog_word(p.state.fog);
+    let params = if fog.is_some() { Params(params.0 | Params::FOG) } else { params };
+    let fog = fog_word(fog);
     let vertex = |x: f32, y: f32, z: u32, u: f32, v: f32, c: Rgba| GVertex {
         clip: screen.clip_2d(x, y, z),
         uv: [(u + TEXEL_BIAS) / tw, (v + TEXEL_BIAS) / th],
@@ -503,7 +515,7 @@ mod tests {
                 Vertex { x: 512.0, y: 448.0, u: 16.0, v: 8.0, rgba: Rgba::NEUTRAL, ..Default::default() },
             ],
         };
-        let v = prim(&p, Some((16, 8)), SCREEN, Params::default());
+        let v = prim(&p, Some((16, 8)), SCREEN, Params::default(), p.state.fog);
         assert_eq!(v.len(), 6);
         // The whole screen, moved half a pixel: pixel (0, 0)'s corner is
         // wgpu's first centre.
@@ -522,7 +534,7 @@ mod tests {
             state: DrawState::sprite(Blend::MIX, None),
             verts: (0..4).map(|i| Vertex { x: i as f32, rgba: c(i * 10), ..Default::default() }).collect(),
         };
-        let v = prim(&p, None, SCREEN, Params::default());
+        let v = prim(&p, None, SCREEN, Params::default(), p.state.fog);
         assert_eq!(v.len(), 6);
         assert!(v[..3].iter().all(|x| x.colour[0] == 20.0));
         assert!(v[3..].iter().all(|x| x.colour[0] == 30.0));
