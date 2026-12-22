@@ -7,10 +7,8 @@
 //! controllers and palettes are the runtime's ([`World`] calls and [`Out`]s).
 //! The constructors are in docs/engine/battle.md ("The race constructors").
 
-use std::cell::RefCell;
-
 use crate::chara::{AffectFunc, Char};
-use crate::enemy::ai::{self, Enemy, EntryParam, Frame};
+use crate::enemy::ai::{self, Enemy, EntryParam};
 use crate::enemy::blocks::InfoRef;
 use crate::enemy::entry::{Cx, Out, rand_s, set_hit_sw};
 use crate::geom::{self, F, V4};
@@ -639,18 +637,6 @@ pub fn boss_anm_name(name: &str) -> String {
     String::from_utf8_lossy(&b).into_owned()
 }
 
-/// The player's frame through the world, for `initEnemy`'s `posP`.
-struct WorldFrame<'w>(RefCell<&'w mut dyn World>);
-
-impl Frame for WorldFrame<'_> {
-    fn w2p(&self, v: [u32; 4]) -> [u32; 4] {
-        self.0.borrow_mut().w2p(v)
-    }
-    fn p2w(&self, v: [u32; 4]) -> [u32; 4] {
-        self.0.borrow_mut().p2w(v)
-    }
-}
-
 /// `ccEnemy::ccEnemy` (0x00432a90) then `ccEnemy::initEnemy(entry)`
 /// (0x00433260) for enemy `who` of entry `ent`: the clumps and animations
 /// `initEnemyCCS` (0x00432fc0) makes (a middle boss's second model through
@@ -679,10 +665,8 @@ pub fn init_enemy(cx: &mut Cx, ent: &EntryParam, who: usize) -> (Char, Enemy) {
     set_hit_sw(cx.world, who, &mut hit, true);
     let dust = check_dust_color(cx.world, ent.pos);
     let slots = ai::anim_slots(row).unwrap_or([false; 6]);
-    let (mut ch, mut e) = {
-        let frame = WorldFrame(RefCell::new(&mut *cx.world));
-        ai::init_enemy(cx.t, ent, slots, dust, &frame, &mut *cx.cc)
-    };
+    let pos_p = cx.world.w2p(ent.pos);
+    let (mut ch, mut e) = ai::init_enemy(cx.t, ent, slots, dust, pos_p, &mut *cx.cc);
     ch.affect.func = AffectFunc::Enemy;
     e.anm_tbl = if row.anm.is_some() { ent.id as u32 + 1 } else { 0 };
     e.hit = hit;

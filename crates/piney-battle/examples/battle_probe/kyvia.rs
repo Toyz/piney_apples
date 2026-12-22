@@ -202,42 +202,46 @@ struct HitList {
 }
 
 impl HitList {
-    fn sync(&mut self, who: usize, hit: &CharHit) {
-        if let Some(e) = self.chars.iter_mut().find(|(w, _)| *w == who) {
-            e.1 = *hit;
-        }
-    }
-
     fn push_of(&self, who: usize, hit: &CharHit) -> Option<(V4, u32)> {
         let others = self.chars.iter().filter(|(w, _)| *w != who).map(|(_, h)| (h.pos, h.radius, h.kind));
         char_push(self.volume, hit.pos, hit.radius, hit.mask, others)
     }
 }
 
-struct Shared<'l>(&'l RefCell<HitList>);
-
-impl Field for Shared<'_> {
+impl Field for HitList {
     fn switch(&mut self, who: usize, hit: &mut CharHit, on: bool) {
-        let mut l = self.0.borrow_mut();
         if on && !hit.sw {
             hit.sw = true;
-            l.chars.push((who, *hit));
+            self.chars.push((who, *hit));
         } else if !on && hit.sw {
             hit.sw = false;
-            l.chars.retain(|(w, _)| *w != who);
+            self.chars.retain(|(w, _)| *w != who);
         }
     }
 
     fn collide(&mut self, who: usize, hit: &mut CharHit) -> bool {
         hit.offset = [0; 4];
-        let mut l = self.0.borrow_mut();
-        l.sync(who, hit);
-        let push = if hit.sw { l.push_of(who, hit) } else { None };
+        self.sync(who, hit);
+        let push = if hit.sw { self.push_of(who, hit) } else { None };
         push.map(|(off, _)| hit.offset = off).is_some()
     }
 
     fn sync(&mut self, who: usize, hit: &CharHit) {
-        self.0.borrow_mut().sync(who, hit);
+        if let Some(e) = self.chars.iter_mut().find(|(w, _)| *w == who) {
+            e.1 = *hit;
+        }
+    }
+
+    /// After a push the hit stands where the body was put (the push's
+    /// height dropped).
+    fn push(&mut self, who: usize, pos: V4) -> Option<V4> {
+        let mut h = self.chars.iter().find(|(w, _)| *w == who)?.1;
+        h.pos = pos;
+        self.sync(who, &h);
+        let (off, _) = self.push_of(who, &h)?;
+        h.pos = ee_vadd(pos, [off[0], off[1], 0, off[3]]);
+        self.sync(who, &h);
+        Some(off)
     }
 }
 
@@ -300,9 +304,7 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
     let benv = BossEnv { t: tables, clips: &clip, env: &env0, game_over: false, cc: &cc, cams: &cams };
     let actx =
         AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume: crate::probe_volume() };
-    let list = RefCell::new(HitList { volume: crate::probe_volume(), chars: Vec::new() });
-    let mut none = |_| None;
-    let mut land = |p: V4| p[2];
+    let mut list = HitList { volume: crate::probe_volume(), chars: Vec::new() };
     let mut held = cc.borrow_mut();
     let mut cx = Cx {
         t: tables,
@@ -314,10 +316,8 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
         rand: &mut rand,
         cc: &mut *held,
         clips: &clip,
-        collide: &mut none,
-        field: &mut Shared(&list),
+        field: &mut list,
         game_over: false,
-        land: &mut land,
         disc: disc(0, 0, &blur, &fade),
         gen_alive: &|_| true,
         me,
@@ -338,20 +338,8 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
         ..CharHit::default()
     };
     if boss.base.body_hit_sw != 0 {
-        list.borrow_mut().chars.push((me, body));
+        list.chars.push((me, body));
     }
-    // ccBoss::Move's CollisionDetection of the body; after a push its hit
-    // stands where the body was put (the push's height dropped).
-    let mut body_push = |pos: V4| {
-        let mut l = list.borrow_mut();
-        let mut h = l.chars.iter().find(|(w, _)| *w == me)?.1;
-        h.pos = pos;
-        l.sync(me, &h);
-        let (off, _) = l.push_of(me, &h)?;
-        h.pos = ee_vadd(pos, [off[0], off[1], 0, off[3]]);
-        l.sync(me, &h);
-        Some(off)
-    };
     let mut kept = Kept { roles: roles(&boss, &scene), ..Kept::default() };
     post.apply(&cams, &mut boss.base);
     for o in &out {
@@ -450,10 +438,8 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
             rand: &mut rand,
             cc: &mut *held,
             clips: &clip,
-            collide: &mut body_push,
-            field: &mut Shared(&list),
+            field: &mut list,
             game_over: false,
-            land: &mut land,
             disc: disc(f, ride, &blur, &fade),
             gen_alive: &|_| true,
             me,

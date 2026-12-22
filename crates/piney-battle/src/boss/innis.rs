@@ -471,7 +471,7 @@ fn mov(b: &mut BossBase, x: &Innis, cx: &mut Cx) {
     pp = geom::vadd(pp, b.move_vector);
     let mut pos = super::p2w(cx, pp);
     if b.body_hit_sw != 0
-        && let Some(off) = (cx.collide)(pos)
+        && let Some(off) = cx.field.push(cx.me, pos)
     {
         pos = geom::vadd(pos, off);
         pp = geom::vadd(pp, off);
@@ -2422,7 +2422,7 @@ impl Mirror {
             m = geom::rot_matrix_z(&m, self.zrot[k]);
             let mut p = geom::vadd(geom::apply(&m, [self.x[k], 0, self.z[k], ONE]), self.nut_pos);
             if ee::lt(p[2], 0x40a0_0000) && ee::lt(self.vz[k], 0) {
-                let g = (cx.land)(p);
+                let g = cx.field.land(p);
                 if ee::lt(p[2], g) {
                     self.vx[k] = fp(0.7 * dp(self.vx[k]));
                     self.vz[k] = ee::mul(libm::neg(0x3f4c_cccd), self.vz[k]);
@@ -2534,8 +2534,6 @@ mod tests {
                 boss: Some(&benv),
                 volume: Volume::Mut,
             };
-            let mut none = |_| None;
-            let mut land = |_| 0;
             let mut held = self.cc.borrow_mut();
             let mut cx = Cx {
                 t: &self.t,
@@ -2547,10 +2545,8 @@ mod tests {
                 rand: &mut self.rand,
                 cc: &mut *held,
                 clips: &clip,
-                collide: &mut none,
                 field: &mut crate::boss::NoField,
                 game_over: false,
-                land: &mut land,
                 disc: crate::boss::DiscView::default(),
                 gen_alive: &|_| true,
                 me: self.me,

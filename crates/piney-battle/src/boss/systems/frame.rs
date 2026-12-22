@@ -93,7 +93,7 @@ impl BossBase {
         pp = geom::vadd(pp, self.move_vector);
         let mut pos = p2w(cx, pp);
         if self.body_hit_sw != 0
-            && let Some(mut off) = (cx.collide)(pos)
+            && let Some(mut off) = cx.field.push(cx.me, pos)
         {
             off[2] = 0;
             pos = geom::vadd(pos, off);

@@ -542,7 +542,7 @@ fn mov(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
     let mut pos = super::p2w(cx, pp);
     if b.body_hit_sw == 0 {
         x.pushed = 0;
-    } else if let Some(mut off) = (cx.collide)(pos) {
+    } else if let Some(mut off) = cx.field.push(cx.me, pos) {
         off[2] = 0;
         pos = geom::vadd(pos, off);
         pp = geom::vadd(pp, off);

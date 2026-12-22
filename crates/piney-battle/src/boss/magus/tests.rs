@@ -74,17 +74,6 @@ fn fight() -> Option<Fight> {
 struct Hangs;
 
 impl crate::boss::Field for Hangs {
-    fn switch(&mut self, _: usize, hit: &mut crate::world::CharHit, on: bool) {
-        hit.sw = on;
-    }
-
-    fn collide(&mut self, _: usize, hit: &mut crate::world::CharHit) -> bool {
-        hit.offset = [0; 4];
-        false
-    }
-
-    fn sync(&mut self, _: usize, _: &crate::world::CharHit) {}
-
     fn node(&mut self, _who: usize, name: &str) -> Option<V4> {
         let k = LEAF_OBJS.iter().position(|&n| n == name)?;
         Some([(k as f32 * 40.0 - 200.0).to_bits(), (-500.0f32).to_bits(), 300.0f32.to_bits(), ONE])
@@ -99,8 +88,6 @@ impl Fight {
         let benv = BossEnv { t: &self.t, clips: &clip, env: &env, game_over: false, cc: &self.cc, cams: &self.cams };
         let actx =
             AffectCtx { party: &self.party, menu: true, skill_check: &check, boss: Some(&benv), volume: Volume::Mut };
-        let mut none = |_| None;
-        let mut land = |_| 0;
         let mut held = self.cc.borrow_mut();
         let mut cx = Cx {
             t: &self.t,
@@ -112,10 +99,8 @@ impl Fight {
             rand: &mut self.rand,
             cc: &mut *held,
             clips: &clip,
-            collide: &mut none,
             field: &mut Hangs,
             game_over: false,
-            land: &mut land,
             disc: crate::boss::DiscView::default(),
             gen_alive: &|_| true,
             me: self.me,

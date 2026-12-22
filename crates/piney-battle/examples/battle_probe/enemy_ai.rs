@@ -100,7 +100,7 @@ pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
             format!("{{\"num\":{},\"list\":{}}}", e.skill_num, skill_list_json(&e))
         }
         Req::Einit { ent: Ent(ent), anm, dust, cc: Gen(mut cc) } => {
-            let (ch, e) = ai::init_enemy(tables, &ent, anm, dust, &IDENTITY, &mut cc);
+            let (ch, e) = ai::init_enemy(tables, &ent, anm, dust, ent.pos, &mut cc);
             format!("{{\"char\":{},\"foe\":{},\"cc\":{}}}", char_json(&ch), enemy_json(&e, &ch), cc_json(&cc))
         }
         Req::Genrand { cc: Gen(mut cc), n } => {

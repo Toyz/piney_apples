@@ -1019,15 +1019,10 @@ pub struct Cx<'a> {
     pub cc: &'a mut dyn Rng,
     /// A clip's (frames, looping) in the boss's files (`x11`, `xeffect`).
     pub clips: &'a dyn Fn(&str) -> Option<(u32, bool)>,
-    /// `ccCharHit::CollisionDetection` of the body hit at `pos`: the push
-    /// out of whatever it overlaps.
-    pub collide: &'a mut dyn FnMut(V4) -> Option<V4>,
     /// What the boss reaches of the field ([`Field`]).
     pub field: &'a mut dyn Field,
     /// `compulsionGameOver`.
     pub game_over: bool,
-    /// `ccLandHitCheck(pos, 0x20000000)`: the ground's height under `pos`.
-    pub land: &'a mut dyn FnMut(V4) -> F,
     /// `EVENTAREAB8`'s disc as Kyvia reads it ([`DiscView`]).
     pub disc: DiscView,
     /// `ccCheckParticleGenerator(g)` of a generator the rules made and
@@ -1051,17 +1046,32 @@ pub enum LoopOp {
 /// What a boss reaches of the field in its frame: the collision list
 /// (`ccCharHitTop`, main 0x0037890c) as its parts reach it, each `bodyHit`
 /// by its part's character (Kyvia's gomoras, `kyviaGomora::Move`), the
-/// land, its bodies as last drawn and a character's heading.
+/// land, its bodies as last drawn and a character's heading. Each method's
+/// default is what a field with nothing in it does ([`NoField`]).
 pub trait Field {
     /// `ccCharHit::HitEnable` (`on`) or `HitDisable`: `hit` into the list
     /// at its tail, or out of it; `hit.sw` follows.
-    fn switch(&mut self, who: usize, hit: &mut CharHit, on: bool);
+    fn switch(&mut self, _who: usize, hit: &mut CharHit, on: bool) {
+        hit.sw = on;
+    }
     /// `ccCharHit::CollisionDetection` of the bodies (`mask2` 0): the
     /// list's copy made `hit`, then `hit.offset` the push out of the
     /// others ([`crate::world::char_push`]); true when one was touched.
-    fn collide(&mut self, who: usize, hit: &mut CharHit) -> bool;
+    fn collide(&mut self, _who: usize, hit: &mut CharHit) -> bool {
+        hit.offset = [0; 4];
+        false
+    }
     /// The list's copy of `who`'s body made `hit` (its owner moved it).
-    fn sync(&mut self, who: usize, hit: &CharHit);
+    fn sync(&mut self, _who: usize, _hit: &CharHit) {}
+    /// `ccBoss::Move`'s `CollisionDetection` of the boss `who`'s own body
+    /// at `pos`: the push out of whatever it overlaps.
+    fn push(&mut self, _who: usize, _pos: V4) -> Option<V4> {
+        None
+    }
+    /// `ccLandHitCheck(pos, 0x20000000)`: the ground's height under `pos`.
+    fn land(&mut self, _pos: V4) -> F {
+        0
+    }
     /// `ccHitCheckLM(sp, ep, mask)` on the land: where the segment first
     /// meets it (Macha's lasers). None without land.
     fn line(&mut self, _sp: V4, _ep: V4, _mask: u32) -> Option<V4> {
@@ -1092,23 +1102,12 @@ pub trait Field {
     }
 }
 
-/// No field: a switch only sets `sw`, nothing is ever touched, and no
-/// body is posed.
+/// No field: a switch only sets `sw`, nothing is ever touched, the ground
+/// is at 0 and no body is posed.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct NoField;
 
-impl Field for NoField {
-    fn switch(&mut self, _: usize, hit: &mut CharHit, on: bool) {
-        hit.sw = on;
-    }
-
-    fn collide(&mut self, _: usize, hit: &mut CharHit) -> bool {
-        hit.offset = [0; 4];
-        false
-    }
-
-    fn sync(&mut self, _: usize, _: &CharHit) {}
-}
+impl Field for NoField {}
 
 /// camera.cpp as a boss reaches it: `cameraList` and `camID` (every
 /// `changeCamera`, `cameraGet/Set*` and `activeCamPtr` of the rules, at
@@ -2106,8 +2105,6 @@ pub fn entry(scene: &mut Scene, ctx: &AffectCtx, on: usize, rng: &mut dyn Rng, e
     };
     let Some(mut boss) = scene.chars[on].foe_state_mut().and_then(|f| f.boss.take()) else { return };
     let mut cc = benv.cc.borrow_mut();
-    let mut collide = |_| None;
-    let mut land = |_| 0;
     let mut cx = Cx {
         t: benv.t,
         scene: &mut *scene,
@@ -2118,10 +2115,8 @@ pub fn entry(scene: &mut Scene, ctx: &AffectCtx, on: usize, rng: &mut dyn Rng, e
         rand: rng,
         cc: &mut *cc,
         clips: benv.clips,
-        collide: &mut collide,
         field: &mut NoField,
         game_over: benv.game_over,
-        land: &mut land,
         disc: DiscView::default(),
         gen_alive: &|_| true,
         me: on,

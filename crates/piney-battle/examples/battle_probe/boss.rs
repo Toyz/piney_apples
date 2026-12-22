@@ -96,8 +96,6 @@ fn run(tables: &Tables, clips: &Clips, case: Fight) -> String {
     let benv = BossEnv { t: tables, clips: &clip, env: &env0, game_over: false, cc: &cc, cams: &cams };
     let actx =
         AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume: crate::probe_volume() };
-    let mut none = |_| None;
-    let mut land = |p: [u32; 4]| p[2];
     let mut held = cc.borrow_mut();
     let mut cx = Cx {
         t: tables,
@@ -109,10 +107,8 @@ fn run(tables: &Tables, clips: &Clips, case: Fight) -> String {
         rand: &mut rand,
         cc: &mut *held,
         clips: &clip,
-        collide: &mut none,
         field: &mut piney_battle::boss::NoField,
         game_over: false,
-        land: &mut land,
         disc: piney_battle::boss::DiscView::default(),
         gen_alive: &|_| true,
         me,
@@ -198,10 +194,8 @@ fn run(tables: &Tables, clips: &Clips, case: Fight) -> String {
             rand: &mut rand,
             cc: &mut *held,
             clips: &clip,
-            collide: &mut none,
             field: &mut piney_battle::boss::NoField,
             game_over: false,
-            land: &mut land,
             disc: piney_battle::boss::DiscView::default(),
             gen_alive: &|_| true,
             me,
@@ -572,6 +566,17 @@ pub(crate) fn out_json(o: &Out) -> Option<String> {
         | Out::DeleteCmnd => return None,
         _ => return None,
     })
+}
+
+/// No field, but whether the body is pushed (by nothing) this frame.
+pub(crate) struct Pushed {
+    pub(crate) pushing: bool,
+}
+
+impl piney_battle::boss::Field for Pushed {
+    fn push(&mut self, _: usize, _: [u32; 4]) -> Option<[u32; 4]> {
+        self.pushing.then_some([0; 4])
+    }
 }
 
 fn frame_json(b: &Boss, scene: &Scene, me: usize, out: &[Out], rand: &Rand, cc: &Genrand) -> String {

@@ -721,7 +721,7 @@ pub(super) fn move_body(b: &mut BossBase, cx: &mut Cx) {
     pp = add(pp, b.move_vector);
     let mut pos = super::super::p2w(cx, pp);
     if b.body_hit_sw != 0
-        && let Some(off) = (cx.collide)(pos)
+        && let Some(off) = cx.field.push(cx.me, pos)
     {
         pos = add(pos, off);
         pp = add(pp, off);

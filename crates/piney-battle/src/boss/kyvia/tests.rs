@@ -89,8 +89,6 @@ impl Bout {
         let benv = BossEnv { t: &self.t, clips: &clip, env: &env, game_over: false, cc: &self.cc, cams: &self.cams };
         let actx =
             AffectCtx { party: &self.party, menu: true, skill_check: &check, boss: Some(&benv), volume: self.volume };
-        let mut none = |_| None;
-        let mut land = |_| 0;
         let mut held = self.cc.borrow_mut();
         let mut cx = Cx {
             t: &self.t,
@@ -102,10 +100,8 @@ impl Bout {
             rand: &mut self.rand,
             cc: &mut *held,
             clips: &clip,
-            collide: &mut none,
             field: &mut crate::boss::NoField,
             game_over: false,
-            land: &mut land,
             disc: self.disc,
             gen_alive: &|_| true,
             me: self.me,

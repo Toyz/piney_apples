@@ -701,10 +701,12 @@ Where the code does by hand, per kind, what a system should do once:
       borrows the world once and is the context, `Follow` and
       `fellow::Frame` take one `WorldRuntime` / `FellowRuntime`, the movers
       reach the world through `Runtime::navi`.)
-- [ ] The two other `RefCell<&mut ..>`: `enemy::races::WorldFrame` (a
+- [x] The two other `RefCell<&mut ..>`: `enemy::races::WorldFrame` (a
       `&mut dyn World` behind the enemy AI's `&self` `Frame` trait) and
       `combat::boss::FieldView`'s `Hits` shared by the collide and land
-      closures.
+      closures. (worklog 699: `init_enemy` takes the one position it read
+      through the frame; `boss::Field` has `push` and `land`, and
+      `FieldView` the one `&mut Hits`.)
 - [x] Pattern tables copied with `.to_vec()` per change: slices. (Done
       by worklog 518, the boss tables' copies gone with the Table trait,
       and 525, the one `ExecPatternIndex` over `&'static [i32]` words;

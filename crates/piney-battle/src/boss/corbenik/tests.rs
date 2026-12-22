@@ -19,24 +19,12 @@ use crate::rules::affect::{self, AffectCtx};
 use crate::rules::exp::Party;
 use crate::scene::Scene;
 use crate::tables::Tables;
-use crate::world::CharHit;
 
 /// Land under every place.
 #[derive(Clone)]
 struct Land;
 
 impl crate::boss::Field for Land {
-    fn switch(&mut self, _: usize, hit: &mut CharHit, on: bool) {
-        hit.sw = on;
-    }
-
-    fn collide(&mut self, _: usize, hit: &mut CharHit) -> bool {
-        hit.offset = [0; 4];
-        false
-    }
-
-    fn sync(&mut self, _: usize, _: &CharHit) {}
-
     fn line(&mut self, _: [u32; 4], ep: [u32; 4], _: u32) -> Option<[u32; 4]> {
         Some(ep)
     }
@@ -104,8 +92,6 @@ impl Fight {
         let benv = BossEnv { t: &self.t, clips: &clip, env: &env, game_over: false, cc: &self.cc, cams: &self.cams };
         let actx =
             AffectCtx { party: &self.party, menu: true, skill_check: &check, boss: Some(&benv), volume: Volume::Qua };
-        let mut none = |_| None;
-        let mut land = |_| 0;
         let mut held = self.cc.borrow_mut();
         let mut cx = Cx {
             t: &self.t,
@@ -117,10 +103,8 @@ impl Fight {
             rand: &mut self.rand,
             cc: &mut *held,
             clips: &clip,
-            collide: &mut none,
             field: &mut Land,
             game_over: false,
-            land: &mut land,
             disc: crate::boss::DiscView::default(),
             gen_alive: &|_| true,
             me: self.me,

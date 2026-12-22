@@ -2023,14 +2023,15 @@ fn interrupt_think(cx: &mut Cx, e: &mut Enemy) {
 /// the row's stats (`SetBaseParam`), a first attack delay of 32-95 frames, a
 /// middle boss's gauge (`virusFlag`, on the enemy and on the character's
 /// `ccEnemy` flag word), the skill list ([`init_skill_list`]),
-/// the dust colour (given) and `ene_rand` (`ccRand`). The models, animations
-/// and body hit are the runtime's.
+/// the dust colour (given) and `ene_rand` (`ccRand`). `pos_p` is the spawn
+/// point in the player's frame. The models, animations and body hit are the
+/// runtime's.
 pub fn init_enemy(
     t: &Tables,
     ent: &EntryParam,
     anm: [bool; 6],
     dust: i16,
-    frame: &dyn Frame,
+    pos_p: [u32; 4],
     cc: &mut dyn Rng,
 ) -> (Char, Enemy) {
     let mut e = Enemy { ent: *ent, ene_id: ent.id, ..Enemy::default() };
@@ -2045,7 +2046,7 @@ pub fn init_enemy(
     ch.skill_status = -1;
     ch.ent_root = ent.ent_root as u32;
     ch.pos = ent.pos;
-    ch.pos_p = frame.w2p(ent.pos);
+    ch.pos_p = pos_p;
     e.bpos = ent.pos;
     e.dirc = ent.dirc;
     e.mdirc = ent.dirc;
@@ -2077,7 +2078,7 @@ mod tests {
     fn hits_on(t: &Tables, id: i32, n: usize) -> (Char, Vec<i16>, bool) {
         let ent = EntryParam { id, ..crate::enemy::entry::entry_param_clear() };
         let mut r = || 0;
-        let (ch, _) = init_enemy(t, &ent, [true; 6], 0, &Identity, &mut r);
+        let (ch, _) = init_enemy(t, &ent, [true; 6], 0, ent.pos, &mut r);
         let mut scene = Scene { chars: vec![ch.clone()], ene_list: vec![0], ..Scene::default() };
         let mut shown = true;
         let hp = (0..n)

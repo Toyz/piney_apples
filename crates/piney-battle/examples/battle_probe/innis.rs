@@ -55,6 +55,15 @@ impl BossProbe for Cases {
     }
 }
 
+/// The ground, at one height; nothing pushes.
+struct Ground(u32);
+
+impl piney_battle::boss::Field for Ground {
+    fn land(&mut self, _: [u32; 4]) -> u32 {
+        self.0
+    }
+}
+
 /// A run's case: the fight with its own words and scripted affects.
 pub(crate) type Case = probe::Fight<u32, (usize, i32, i16)>;
 
@@ -87,8 +96,6 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
     let benv = BossEnv { t: tables, clips: &clip, env: &env0, game_over: false, cc: &cc, cams: &cams };
     let actx =
         AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume: crate::probe_volume() };
-    let mut none = |_| None;
-    let mut land = |_: V4| ground;
     let mut held = cc.borrow_mut();
     let mut cx = Cx {
         t: tables,
@@ -100,10 +107,8 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
         rand: &mut rand,
         cc: &mut *held,
         clips: &clip,
-        collide: &mut none,
-        field: &mut piney_battle::boss::NoField,
+        field: &mut Ground(ground),
         game_over: false,
-        land: &mut land,
         disc: piney_battle::boss::DiscView::default(),
         gen_alive: &|_| true,
         me,
@@ -188,10 +193,8 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
             rand: &mut rand,
             cc: &mut *held,
             clips: &clip,
-            collide: &mut none,
-            field: &mut piney_battle::boss::NoField,
+            field: &mut Ground(ground),
             game_over: false,
-            land: &mut land,
             disc: piney_battle::boss::DiscView::default(),
             gen_alive: &|_| true,
             me,

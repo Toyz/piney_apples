@@ -78,8 +78,6 @@ impl Fight {
         let benv = BossEnv { t: &self.t, clips: &clip, env: &env, game_over: false, cc: &self.cc, cams: &self.cams };
         let actx =
             AffectCtx { party: &self.party, menu: true, skill_check: &check, boss: Some(&benv), volume: Volume::Qua };
-        let mut none = |_| None;
-        let mut land = |_| 0;
         let mut held = self.cc.borrow_mut();
         let mut cx = Cx {
             t: &self.t,
@@ -91,10 +89,8 @@ impl Fight {
             rand: &mut self.rand,
             cc: &mut *held,
             clips: &clip,
-            collide: &mut none,
             field: &mut crate::boss::NoField,
             game_over: false,
-            land: &mut land,
             disc: crate::boss::DiscView::default(),
             gen_alive: &|_| true,
             me: self.me,

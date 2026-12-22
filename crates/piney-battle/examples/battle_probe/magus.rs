@@ -68,8 +68,10 @@ fn hits(miss: i64, f: usize) -> [bool; 12] {
 /// The body as the case has it: where each leaf hangs, the laser clip's
 /// shocks at the case's places (each leaf's matrix the identity), and
 /// each shock's beam meeting the ground at its place on the frame's hits
-/// (`ccHitCheckLM`, asked shock by shock in order).
+/// (`ccHitCheckLM`, asked shock by shock in order), and whether the body is
+/// pushed (by nothing) this frame.
 struct Body {
+    pushing: bool,
     leaf_pos: [V4; 12],
     shock_pos: [V4; 12],
     hit: [bool; 12],
@@ -77,16 +79,9 @@ struct Body {
 }
 
 impl piney_battle::boss::Field for Body {
-    fn switch(&mut self, _: usize, hit: &mut piney_battle::world::CharHit, on: bool) {
-        hit.sw = on;
+    fn push(&mut self, _: usize, _: V4) -> Option<V4> {
+        self.pushing.then_some([0; 4])
     }
-
-    fn collide(&mut self, _: usize, hit: &mut piney_battle::world::CharHit) -> bool {
-        hit.offset = [0; 4];
-        false
-    }
-
-    fn sync(&mut self, _: usize, _: &piney_battle::world::CharHit) {}
 
     fn node(&mut self, _who: usize, name: &str) -> Option<V4> {
         magus::LEAF_OBJS.iter().position(|&n| n == name).map(|k| self.leaf_pos[k])
@@ -145,7 +140,7 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
     let cc = RefCell::new(cc);
     let (members, ids) = (party.members(), party.ids);
     let (leaf_pos, shock_pos) = (leaf_pos.map(|p| p.0), shock_pos.map(|p| p.0));
-    let mut body = Body { leaf_pos, shock_pos, hit: [true; 12], asked: 0 };
+    let mut body = Body { pushing: false, leaf_pos, shock_pos, hit: [true; 12], asked: 0 };
     for m in members.iter().flatten() {
         scene.chars[*m].affect.func = AffectFunc::None;
     }
@@ -161,8 +156,6 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
     let benv = BossEnv { t: tables, clips: &clip, env: &env0, game_over: false, cc: &cc, cams: &cams };
     let actx =
         AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume: crate::probe_volume() };
-    let mut none = |_| None;
-    let mut land = |p: V4| p[2];
     let mut held = cc.borrow_mut();
     let mut cx = Cx {
         t: tables,
@@ -174,10 +167,8 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
         rand: &mut rand,
         cc: &mut *held,
         clips: &clip,
-        collide: &mut none,
         field: &mut body,
         game_over: false,
-        land: &mut land,
         disc: piney_battle::boss::DiscView::default(),
         gen_alive: &|_| true,
         me,
@@ -302,8 +293,7 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
         blur.apply(&all);
         blur.frame();
         let pre = all.len();
-        let pushing = (push.0..push.1).contains(&f);
-        let mut pushed = move |_: V4| pushing.then_some([0u32; 4]);
+        body.pushing = (push.0..push.1).contains(&f);
         let mut held = cc.borrow_mut();
         let mut cx = Cx {
             t: tables,
@@ -315,10 +305,8 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
             rand: &mut rand,
             cc: &mut *held,
             clips: &clip,
-            collide: &mut pushed,
             field: &mut body,
             game_over: false,
-            land: &mut land,
             disc: piney_battle::boss::DiscView::default(),
             gen_alive: &|_| true,
             me,

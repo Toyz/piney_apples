@@ -470,8 +470,6 @@ impl Combat {
         let actx =
             AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume: self.data.volume };
         let mut held = cc.borrow_mut();
-        let mut none = |_| None;
-        let mut land = |p: V4| p[2];
         let mut cx = boss::Cx {
             t: &d.t,
             scene: &mut self.scene,
@@ -482,10 +480,8 @@ impl Combat {
             rand: &mut g.rand,
             cc: &mut *held,
             clips: &clip,
-            collide: &mut none,
             field: &mut boss::NoField,
             game_over: false,
-            land: &mut land,
             disc,
             gen_alive: &|_| true,
             me,
@@ -647,21 +643,7 @@ impl Combat {
         let kite = self.kite;
         let mut body = super::spc::to_body(me, kite, &hit, false);
         hits.set_hit_sw(&mut body, b.base.body_hit_sw != 0);
-        let hits = RefCell::new(hits);
-        let mut collide = |pos: V4| {
-            let mut hits = hits.borrow_mut();
-            let mut body = super::spc::to_body(me, kite, &CharHit { pos, sw: true, ..hit }, false);
-            hits.sync(&body);
-            let off = (hits.collision_detection(&mut body) != 0).then_some(body.offset)?;
-            // After a push the hit stands where the boss was put (the
-            // push's height dropped), for the parts that move after it.
-            body.pos = ee::vadd(pos, [off[0], off[1], 0, off[3]]);
-            hits.sync(&body);
-            Some(off)
-        };
-        let mut field = FieldView { hits: &hits, kite, actors: &self.cast.actors, spc: &self.crew.spc };
-        // BreakMirror's ccLandHitCheck(pos, 0x20000000).
-        let mut land = |pos: V4| hits.borrow_mut().land(pos, 0x2000_0000);
+        let mut field = FieldView { hits: &mut *hits, hit, kite, actors: &self.cast.actors, spc: &self.crew.spc };
         // ccCheckParticleGenerator on a generator the rules keep.
         let alive = self.gens_alive.clone();
         let gen_alive = |k: u32| alive.as_ref().is_none_or(|s| s.contains(&k));
@@ -676,10 +658,8 @@ impl Combat {
             rand: &mut g.rand,
             cc: &mut *held,
             clips: &clip,
-            collide: &mut collide,
             field: &mut field,
             game_over: false,
-            land: &mut land,
             disc,
             gen_alive: &gen_alive,
             me,
@@ -718,7 +698,6 @@ impl Combat {
         drop(held);
         g.cc = cc.take();
         put_cams(camera, cams);
-        let hits = hits.into_inner();
         // A boss made anew on its character (Corbenik's next form, the same
         // frame): its hit, parts, after-images and camera as its def makes
         // them, and the parts gone with the old one off the field.
@@ -1135,38 +1114,52 @@ impl Combat {
     }
 }
 
-/// A boss's parts' bodies in the field's list (Kyvia's gomoras).
 /// What a boss reaches of the field in its frame ([`boss::Field`]): the
-/// collision list as its parts reach it, the land, its bodies as last
+/// collision list and the land, the boss's own `hit`, its bodies as last
 /// drawn (the cast's actors) and the characters' headings (the spcs').
-#[derive(Clone)]
-struct FieldView<'h, 'w, 'c> {
-    hits: &'h RefCell<&'w mut crate::hit::Hits>,
+struct FieldView<'h, 'c> {
+    hits: &'h mut crate::hit::Hits,
+    hit: CharHit,
     kite: Option<usize>,
     actors: &'c std::collections::BTreeMap<usize, Actor>,
     spc: &'c std::collections::BTreeMap<usize, piney_battle::party::ai::Spc>,
 }
 
-impl boss::Field for FieldView<'_, '_, '_> {
+impl boss::Field for FieldView<'_, '_> {
     fn switch(&mut self, who: usize, hit: &mut CharHit, on: bool) {
         let mut body = super::spc::to_body(who, self.kite, hit, false);
-        self.hits.borrow_mut().set_hit_sw(&mut body, on);
+        self.hits.set_hit_sw(&mut body, on);
         hit.sw = body.sw;
     }
 
     fn collide(&mut self, who: usize, hit: &mut CharHit) -> bool {
         let mut body = super::spc::to_body(who, self.kite, hit, false);
-        let touched = self.hits.borrow_mut().collision_detection(&mut body) != 0;
+        let touched = self.hits.collision_detection(&mut body) != 0;
         hit.offset = body.offset;
         touched
     }
 
     fn sync(&mut self, who: usize, hit: &CharHit) {
-        self.hits.borrow_mut().sync(&super::spc::to_body(who, self.kite, hit, false));
+        self.hits.sync(&super::spc::to_body(who, self.kite, hit, false));
+    }
+
+    fn push(&mut self, who: usize, pos: V4) -> Option<V4> {
+        let mut body = super::spc::to_body(who, self.kite, &CharHit { pos, sw: true, ..self.hit }, false);
+        self.hits.sync(&body);
+        let off = (self.hits.collision_detection(&mut body) != 0).then_some(body.offset)?;
+        // After a push the hit stands where the boss was put (the push's
+        // height dropped), for the parts that move after it.
+        body.pos = ee::vadd(pos, [off[0], off[1], 0, off[3]]);
+        self.hits.sync(&body);
+        Some(off)
+    }
+
+    fn land(&mut self, pos: V4) -> u32 {
+        self.hits.land(pos, 0x2000_0000)
     }
 
     fn line(&mut self, sp: V4, ep: V4, mask: u32) -> Option<V4> {
-        self.hits.borrow_mut().line(sp, ep, mask, 0).map(|(cp, _)| cp)
+        self.hits.line(sp, ep, mask, 0).map(|(cp, _)| cp)
     }
 
     fn node(&mut self, who: usize, name: &str) -> Option<V4> {

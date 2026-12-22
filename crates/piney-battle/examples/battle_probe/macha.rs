@@ -58,22 +58,17 @@ impl BossProbe for Cases {
 }
 
 /// The field as the case has it: the land the plane z 0, Macha's eyes
-/// where the case puts them (`OBJ_dummy_r_eye`, `_l_eye`).
+/// where the case puts them (`OBJ_dummy_r_eye`, `_l_eye`), and whether the
+/// body is pushed (by nothing) this frame.
 struct Plane {
     eyes: [V4; 2],
+    pushing: bool,
 }
 
 impl piney_battle::boss::Field for Plane {
-    fn switch(&mut self, _: usize, hit: &mut piney_battle::world::CharHit, on: bool) {
-        hit.sw = on;
+    fn push(&mut self, _: usize, _: V4) -> Option<V4> {
+        self.pushing.then_some([0; 4])
     }
-
-    fn collide(&mut self, _: usize, hit: &mut piney_battle::world::CharHit) -> bool {
-        hit.offset = [0; 4];
-        false
-    }
-
-    fn sync(&mut self, _: usize, _: &piney_battle::world::CharHit) {}
 
     fn line(&mut self, _sp: V4, ep: V4, _mask: u32) -> Option<V4> {
         (f32::from_bits(ep[2]) <= 0.0).then_some(ep)
@@ -101,7 +96,7 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
     } = case;
     let cc = RefCell::new(cc);
     let (members, ids) = (party.members(), party.ids);
-    let mut field = Plane { eyes };
+    let mut field = Plane { eyes, pushing: false };
     for m in members.iter().flatten() {
         scene.chars[*m].affect.func = AffectFunc::None;
     }
@@ -117,8 +112,6 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
     let volume = crate::probe_volume();
     let benv = BossEnv { t: tables, clips: &clip, env: &env0, game_over: false, cc: &cc, cams: &cams };
     let actx = AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume };
-    let mut none = |_| None;
-    let mut land = |p: V4| p[2];
     let mut held = cc.borrow_mut();
     let mut cx = Cx {
         t: tables,
@@ -130,10 +123,8 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
         rand: &mut rand,
         cc: &mut *held,
         clips: &clip,
-        collide: &mut none,
         field: &mut field,
         game_over: false,
-        land: &mut land,
         disc: piney_battle::boss::DiscView::default(),
         gen_alive: &|_| true,
         me,
@@ -225,8 +216,7 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
         blur.apply(&all);
         blur.frame();
         let pre = all.len();
-        let pushing = (push.0..push.1).contains(&f);
-        let mut pushed = move |_: V4| pushing.then_some([0u32; 4]);
+        field.pushing = (push.0..push.1).contains(&f);
         let mut held = cc.borrow_mut();
         let mut cx = Cx {
             t: tables,
@@ -238,10 +228,8 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
             rand: &mut rand,
             cc: &mut *held,
             clips: &clip,
-            collide: &mut pushed,
             field: &mut field,
             game_over: false,
-            land: &mut land,
             disc: piney_battle::boss::DiscView { blur_exit: blur.blur.exit, ..Default::default() },
             gen_alive: &|_| true,
             me,

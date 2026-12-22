@@ -89,8 +89,6 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
     let volume = crate::probe_volume();
     let benv = BossEnv { t: tables, clips: &clip, env: &env0, game_over: false, cc: &cc, cams: &cams };
     let actx = AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume };
-    let mut none = |_| None;
-    let mut land = |p: V4| p[2];
     let mut held = cc.borrow_mut();
     let mut cx = Cx {
         t: tables,
@@ -102,10 +100,8 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
         rand: &mut rand,
         cc: &mut *held,
         clips: &clip,
-        collide: &mut none,
         field: &mut piney_battle::boss::NoField,
         game_over: false,
-        land: &mut land,
         disc: piney_battle::boss::DiscView::default(),
         gen_alive: &|_| true,
         me,
@@ -253,7 +249,6 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
         blur.frame();
         let pre = all.len();
         let pushing = (push.0..push.1).contains(&f);
-        let mut pushed = move |_: V4| pushing.then_some([0u32; 4]);
         let mut held = cc.borrow_mut();
         let mut cx = Cx {
             t: tables,
@@ -265,10 +260,8 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
             rand: &mut rand,
             cc: &mut *held,
             clips: &clip,
-            collide: &mut pushed,
-            field: &mut piney_battle::boss::NoField,
+            field: &mut crate::boss::Pushed { pushing },
             game_over: false,
-            land: &mut land,
             disc: piney_battle::boss::DiscView::default(),
             gen_alive: &|_| true,
             me,

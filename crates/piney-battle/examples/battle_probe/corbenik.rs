@@ -86,17 +86,6 @@ struct Plane {
 }
 
 impl piney_battle::boss::Field for Plane {
-    fn switch(&mut self, _: usize, hit: &mut piney_battle::world::CharHit, on: bool) {
-        hit.sw = on;
-    }
-
-    fn collide(&mut self, _: usize, hit: &mut piney_battle::world::CharHit) -> bool {
-        hit.offset = [0; 4];
-        false
-    }
-
-    fn sync(&mut self, _: usize, _: &piney_battle::world::CharHit) {}
-
     fn line(&mut self, _sp: V4, ep: V4, _mask: u32) -> Option<V4> {
         (f32::from_bits(ep[2]) <= 0.0 && f32::from_bits(ep[0]) <= self.hole).then_some(ep)
     }
@@ -144,8 +133,6 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
     let volume = crate::probe_volume();
     let benv = BossEnv { t: tables, clips: &clip, env: &env0, game_over: false, cc: &cc, cams: &cams };
     let actx = AffectCtx { party: &party, menu: true, skill_check: &check, boss: Some(&benv), volume };
-    let mut none = |_| None;
-    let mut land = |p: V4| p[2];
     let mut plane = Plane { hole };
     let mut held = cc.borrow_mut();
     let mut cx = Cx {
@@ -158,10 +145,8 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
         rand: &mut rand,
         cc: &mut *held,
         clips: &clip,
-        collide: &mut none,
         field: &mut plane,
         game_over: false,
-        land: &mut land,
         disc: piney_battle::boss::DiscView::default(),
         gen_alive: &|_| true,
         me,
@@ -287,10 +272,8 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
             rand: &mut rand,
             cc: &mut *held,
             clips: &clip,
-            collide: &mut none,
             field: &mut plane,
             game_over: false,
-            land: &mut land,
             disc: piney_battle::boss::DiscView { blur_exit: blur.blur.exit, ..Default::default() },
             gen_alive: &|_| true,
             me,
