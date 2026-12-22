@@ -89,7 +89,7 @@ pub struct Picking {
 impl Picking {
     /// `source`'s saves that `take` takes beside the card's slots.
     fn new(source: PathBuf, card: &Path, take: Take) -> Result<Picking, String> {
-        let mut offered = card::offered(&source, take)?;
+        let mut offered = card::offered(&source, take).map_err(|e| e.to_string())?;
         offered.sort_by_key(|o| (o.part, o.slot));
         let mut shown: Vec<Volume> = match take {
             Take::Part(v) => vec![v],
@@ -429,9 +429,12 @@ impl Importer {
     fn confirm(&mut self, plan: Plan, card: &Path) {
         let Stage::Slots(mut picking) = std::mem::replace(&mut self.stage, Stage::List) else { return };
         let (take, source) = (self.take, picking.source.clone());
-        let brought = guarded(|| match &plan {
-            Plan::Everything => card::preview(&source, card, take),
-            Plan::Moves(moves) => card::preview_moves(&source, card, take, moves),
+        let brought = guarded(|| {
+            let done = match &plan {
+                Plan::Everything => card::preview(&source, card, take),
+                Plan::Moves(moves) => card::preview_moves(&source, card, take, moves),
+            };
+            done.map_err(|e| e.to_string())
         });
         self.stage = match brought {
             Ok(brought) => {
@@ -452,9 +455,12 @@ impl Importer {
         let (tx, rx) = channel();
         let from = source.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(guarded(|| match &plan {
-                Plan::Everything => card::import(&from, &card, take),
-                Plan::Moves(moves) => card::import_moves(&from, &card, take, moves),
+            let _ = tx.send(guarded(|| {
+                let done = match &plan {
+                    Plan::Everything => card::import(&from, &card, take),
+                    Plan::Moves(moves) => card::import_moves(&from, &card, take, moves),
+                };
+                done.map_err(|e| e.to_string())
             }));
         });
         self.stage = Stage::Running { source, rx };
@@ -1157,7 +1163,7 @@ mod tests {
         std::fs::write(card.join(mutation).join(mutation), &index).unwrap();
         let cards = crate::pcsx2::cards_in(&memcards)
             .into_iter()
-            .map(|path| Found { holds: card::holds(&path), path })
+            .map(|path| Found { holds: card::holds(&path).map_err(|e| e.to_string()), path })
             .collect();
         let search = Search { cards, looked: vec![memcards] };
         let mut imp = Importer::new(Take::Part(Volume::Mut), search.clone(), false);
@@ -1273,7 +1279,10 @@ mod tests {
         port[..28].copy_from_slice(&info("BlackRose", 20).to_bytes());
         std::fs::write(card.join(inf).join(inf), &port).unwrap();
         let path = memcards.join("Mcd001.ps2");
-        let search = Search { cards: vec![Found { holds: card::holds(&path), path }], looked: vec![memcards] };
+        let search = Search {
+            cards: vec![Found { holds: card::holds(&path).map_err(|e| e.to_string()), path }],
+            looked: vec![memcards],
+        };
         let mut imp = Importer::new(Take::Part(Volume::Inf), search.clone(), false);
         imp.act(Action::Choose, &card, true);
         let Stage::Slots(p) = &imp.stage else { panic!("not picking") };

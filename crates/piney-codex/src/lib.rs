@@ -10,6 +10,7 @@
 
 pub mod describe;
 pub mod enemies;
+mod error;
 pub mod items;
 pub mod keywords;
 pub mod members;
@@ -28,6 +29,7 @@ use piney_data::tables::{battle, fieldui, loaddisp, newgame};
 use piney_data::volume::Volume;
 use piney_data::world::{Server, Town};
 
+pub use error::CodexError;
 use items::{Item, ItemId};
 use skills::Skill;
 use sources::{Index, Source, Use};
@@ -184,15 +186,17 @@ impl Codex {
     /// Volume `v`'s from a build's disc: registered as the volume's
     /// tables, its event scripts read, then built. An error, not a panic,
     /// for a disc without them.
-    pub fn open(v: Volume, disc: &Path) -> Result<Codex, String> {
-        let mut iso = piney_data::iso::Iso::open(disc).map_err(|e| format!("{}: {e}", disc.display()))?;
-        let path = format!("{}/battle.bin", piney_data::store::TABLES_DIR);
-        iso.find(&path).map_err(|e| format!("{}: {e}", disc.display()))?;
-        let events = piney_event::official::read_events(&mut iso).map_err(|e| format!("{}: {e}", disc.display()))?;
+    pub fn open(v: Volume, disc: &Path) -> Result<Codex, CodexError> {
+        let path = || disc.to_path_buf();
+        let at = |error| CodexError::Disc { path: path(), error };
+        let mut iso = piney_data::iso::Iso::open(disc).map_err(at)?;
+        iso.find(&format!("{}/battle.bin", piney_data::store::TABLES_DIR)).map_err(at)?;
+        let events =
+            piney_event::official::read_events(&mut iso).map_err(|error| CodexError::Events { path: path(), error })?;
         drop(iso);
         piney_data::store::use_disc(v, disc.to_path_buf())
             .and_then(|()| piney_data::store::preload(v))
-            .map_err(|e| format!("{}'s tables: {e}", v.title()))?;
+            .map_err(|error| CodexError::Tables { volume: v, error })?;
         Ok(Codex::with_events(v, &events))
     }
 

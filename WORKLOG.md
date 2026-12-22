@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-701 entries: audio 55, battle 187, build 71, content 6, decomp 47, disc 6, engine 74, format 19, iop 3, render 148, save 30, script 70, test 305, tooling 85, ui 145, video 20, volumes 127, world 213. 208 entries still have open questions - [listed below](#still-open).
+702 entries: audio 56, battle 187, build 72, content 6, decomp 47, disc 6, engine 74, format 19, iop 3, render 148, save 31, script 70, test 305, tooling 85, ui 146, video 20, volumes 127, world 213. 208 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -713,6 +713,7 @@ The [reference](docs/README.md) says what is true now.
 | 699 | [The last two RefCell of a mutable borrow: the enemy's frame and the boss's field](worklog/0699-the-last-two-refcell-of-a-mutable-borrow-the-enemy-s-frame.md) | 2026-12-21 | battle, world, build |
 | 700 | [A damaged table file is an error at the start, not a panic in play](worklog/0700-a-damaged-table-file-is-an-error-at-the-start-not-a-panic.md) | 2026-12-21 | build, format, engine |
 | 701 | [One error type each for the events, eemu and the GS](worklog/0701-one-error-type-each-for-the-events-eemu-and-the-gs.md) | 2026-12-21 | script, tooling, render |
+| 702 | [Typed errors for the card, the codex, the controls, the rules and the sound](worklog/0702-typed-errors-for-the-card-the-codex-the-controls-the-rules.md) | 2026-12-21 | build, save, audio, ui |
 
 ## Still open
 

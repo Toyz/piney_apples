@@ -102,11 +102,12 @@ impl World {
     /// `ccStartThread(ccThPucciguso, 49, 0x800)`: the kind's file read, the
     /// object made on the task's first frame (over Kite's own `ctu1body`),
     /// `Main` each frame from then on.
-    pub fn ride_create(&mut self, kind: i32) -> Result<(), String> {
+    pub fn ride_create(&mut self, kind: i32) -> piney_data::Result<()> {
         let volume = self.combat.data.volume;
         let tables = piney_data::keyed::Keyed::with(volume, RideTables::of(volume));
         let file = tables.file(kind).to_string();
-        let body = Body::read(&self.archive, &file, TRALL).map_err(|e| format!("{file}: {e}"))?;
+        let body =
+            Body::read(&self.archive, &file, TRALL).map_err(|e| piney_data::Error::Format(format!("{file}: {e}")))?;
         self.combat.ride.pending = Some(Pending { kind, tables, body: piney_data::keyed::Shared::new(body) });
         self.combat.ride.main_on = true;
         self.combat.ride.mains = 0;

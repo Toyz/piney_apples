@@ -27,13 +27,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for line in std::io::stdin().lock().lines() {
         match Req::parse(&line?)? {
             Req::Save { parody } => {
-                let mut state = piney_fieldui::newgame::new_game_save(&mut iso, parody)?;
+                let mut state = piney_fieldui::newgame::new_game_save(&mut iso, parody).map_err(|e| e.to_string())?;
                 piney_fieldui::newgame::setup_new_game(&mut state, &mut iso)?;
                 let hex: String = state.save.bytes().iter().map(|b| format!("{b:02x}")).collect();
                 println!("{hex}");
             }
             Req::Newgame { parody } => {
-                let state = piney_fieldui::newgame::new_game_save(&mut iso, parody)?;
+                let state = piney_fieldui::newgame::new_game_save(&mut iso, parody).map_err(|e| e.to_string())?;
                 let hex: String = state.save.slot_bytes(iso.volume()?).iter().map(|b| format!("{b:02x}")).collect();
                 println!("{hex}");
             }

@@ -11,6 +11,7 @@
 // Denied but for xinput1_4's calls (pads::xinput::win32, Windows only).
 #![deny(unsafe_code)]
 
+mod error;
 pub mod keyboard;
 pub mod mouse;
 pub mod pad_button;
@@ -19,6 +20,7 @@ mod read;
 mod rumble;
 pub mod tuning;
 
+pub use error::ControlError;
 pub use keyboard::{Bindings, Keyboard, Keycap};
 pub use mouse::MouseCamera;
 pub use pad_button::PadButton;

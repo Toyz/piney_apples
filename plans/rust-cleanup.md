@@ -736,10 +736,11 @@ Where the code does by hand, per kind, what a system should do once:
 - [x] `Load::load` returns `Result`; `store::preload(v)` at disc open, so
       `of()` cannot fail after it; a different disc registered for a loaded
       volume is an error. (worklog 700)
-- [ ] One error enum per library crate (`piney-event` has three plus
+- [x] One error enum per library crate (`piney-event` has three plus
       `String`; eemu's `sys` uses `Fault`; `GsError`). (worklog 701: those
-      three. Left, as `String`: desktop's `card`, audio's output, controls,
-      fieldui, rules, world's `ride_create`, codex, data's `keyed`. The
+      three; worklog 702: `CardError`, `CodexError`, `ControlError`,
+      `RuleError`, `OutputError`, fieldui and the ride on piney-data's.
+      `keyed` keeps `String`: serde hands its errors through as text. The
       programs - game, gen, build, launcher, viewer - keep text.)
 - [ ] Runtime `expect`s and guarded `unwrap`s into `let ... else`
       (`crew.ais`, `foes[me].take()`, grunty, ai, combat, session, desktop).

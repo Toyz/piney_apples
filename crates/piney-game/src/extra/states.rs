@@ -204,7 +204,7 @@ impl Live<'_> {
         }
         live.restore(session)?;
         if let (Some(a), Some(state)) = (self.audio, audio) {
-            a.restore(state)?;
+            a.restore(state).map_err(|e| e.to_string())?;
         }
         *self.pad = pad;
         *self.actuator = actuator;

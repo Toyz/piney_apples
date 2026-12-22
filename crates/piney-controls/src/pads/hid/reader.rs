@@ -14,6 +14,7 @@ use piney_input::Buttons;
 
 use super::descriptor::Descriptor;
 use super::layout::Layout;
+use crate::ControlError;
 use crate::pads::mapping::Mapping;
 use crate::pads::reading::{Decoder, Reading};
 use crate::pads::sony;
@@ -75,14 +76,14 @@ impl Drop for Reader {
 
 impl Reader {
     /// The reader's threads started; None (and why) where HID cannot be read.
-    pub fn start() -> Result<Reader, String> {
+    pub fn start() -> Result<Reader, ControlError> {
         let shared = Arc::new(Shared::default());
-        let api = HidApi::new().map_err(|e| format!("HID: {e}"))?;
+        let api = HidApi::new().map_err(ControlError::Hid)?;
         let s = shared.clone();
         std::thread::Builder::new()
             .name("pads-hid".into())
             .spawn(move || look(api, &s))
-            .map_err(|e| format!("HID: {e}"))?;
+            .map_err(|error| ControlError::Thread { reader: "HID", error })?;
         Ok(Reader { shared })
     }
 
@@ -195,14 +196,15 @@ fn bus(b: BusType) -> &'static str {
 }
 
 /// The device opened, its descriptor read and laid out; the log's line.
-fn open_pad(api: &HidApi, info: &DeviceInfo) -> Result<(HidDevice, Decoder, String), String> {
-    let model = sony::model(info.vendor_id(), info.product_id()).ok_or("not a pad we know")?;
-    let mapping = Mapping::parse(model.line).ok_or("its mapping line does not read")?;
-    let dev = info.open_device(api).map_err(|e| format!("it would not open: {e}"))?;
+fn open_pad(api: &HidApi, info: &DeviceInfo) -> Result<(HidDevice, Decoder, String), ControlError> {
+    let model = sony::model(info.vendor_id(), info.product_id()).ok_or(ControlError::Pad("not a pad we know"))?;
+    let mapping = Mapping::parse(model.line).ok_or(ControlError::Pad("its mapping line does not read"))?;
+    let dev = info.open_device(api).map_err(ControlError::Open)?;
     let mut buf = vec![0u8; 4096];
-    let n = dev.get_report_descriptor(&mut buf).map_err(|e| format!("no report descriptor: {e}"))?;
-    let desc = Descriptor::parse(&buf[..n]).map_err(|m| m.to_string())?;
-    let layout = Layout::of(&desc).ok_or("its descriptor has no joystick or game pad report with X and Y")?;
+    let n = dev.get_report_descriptor(&mut buf).map_err(ControlError::NoDescriptor)?;
+    let desc = Descriptor::parse(&buf[..n]).map_err(ControlError::Descriptor)?;
+    let layout =
+        Layout::of(&desc).ok_or(ControlError::Pad("its descriptor has no joystick or game pad report with X and Y"))?;
     let line = format!(
         "{:?} by {:?}, {:04x}:{:04x} over {}, path {}, descriptor {n} bytes, report {} of {} bytes: {} axes ({}), {} hat, {} buttons; mapping {:?} (gamecontrollerdb)",
         info.product_string().unwrap_or("?"),

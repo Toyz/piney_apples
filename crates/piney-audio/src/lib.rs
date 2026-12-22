@@ -620,7 +620,7 @@ impl Audio {
                 a.output = Some(o);
                 a.silent_reason = None;
             }
-            Err(e) => a.silent_reason = Some(e),
+            Err(e) => a.silent_reason = Some(e.to_string()),
         }
         Ok(a)
     }
@@ -1095,19 +1095,30 @@ impl Audio {
     /// The game's sound put back as `state` holds it: from the next sample
     /// on it is heard as it would have been from the snapshot. Refused for
     /// another volume's sound.
-    pub fn restore(&self, state: AudioState) -> std::result::Result<(), String> {
+    pub fn restore(&self, state: AudioState) -> std::result::Result<(), OtherVolume> {
         if !self.same_volume(&state) {
-            return Err(format!(
-                "the sound of {}, not {}",
-                state.engine.driver.volume.title(),
-                self.snd.volume().title()
-            ));
+            return Err(OtherVolume { state: state.engine.driver.volume, disc: self.snd.volume() });
         }
         *lock(&self.kept_loops) = state.kept_loops;
         lock(&self.mixer).engine = state.engine;
         Ok(())
     }
 }
+
+/// A state's sound refused: it is another volume's than the disc's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OtherVolume {
+    pub state: piney_data::volume::Volume,
+    pub disc: piney_data::volume::Volume,
+}
+
+impl std::fmt::Display for OtherVolume {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "the sound of {}, not {}", self.state.title(), self.disc.title())
+    }
+}
+
+impl std::error::Error for OtherVolume {}
 
 /// The game's sound in a save state ([`Audio::snapshot`]).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]

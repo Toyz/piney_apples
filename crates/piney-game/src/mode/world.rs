@@ -61,7 +61,7 @@ pub fn new_game_ruled(disc: &mut Iso, rules: &piney_rules::Config) -> Result<(Sa
     let mut state = SaveState::fresh_with(&text);
     state.rules.configure(rules);
     let vm = crate::mode::desktop::boot(disc, &mut state)?;
-    piney_fieldui::newgame::new_game_on(&mut state, disc, false)?;
+    piney_fieldui::newgame::new_game_on(&mut state, disc, false).map_err(|e| format!("the new game's tables: {e}"))?;
     let volume = disc.volume().map_err(|e| e.to_string())?;
     let started = piney_rules::Hook::GameStarted(piney_rules::hook::GameStarted { carried: false });
     state.rules.tell(volume, &started, &mut state.save);

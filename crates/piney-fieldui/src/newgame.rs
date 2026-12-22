@@ -99,8 +99,8 @@ pub fn init_spc_param(save: &mut SaveData, t: &Tables, raw: &EquipRaw, order: &C
 /// its text from the disc) and the title's [`new_game_on`]. The boot's
 /// `ccStartEvent` is not in it: piney-game's `world::new_game` makes the
 /// save a player's New Game has, the boot's events brought forward.
-pub fn new_game_save(disc: &mut piney_data::iso::Iso, parody: bool) -> Result<SaveState, String> {
-    let text = piney_desktop::InitText::from_disc(disc).map_err(|e| format!("ccSaveData::Init: {e}"))?;
+pub fn new_game_save(disc: &mut piney_data::iso::Iso, parody: bool) -> piney_data::Result<SaveState> {
+    let text = piney_desktop::InitText::from_disc(disc)?;
     let mut state = SaveState::fresh_with(&text);
     new_game_on(&mut state, disc, parody)?;
     Ok(state)
@@ -111,9 +111,9 @@ pub fn new_game_save(disc: &mut piney_data::iso::Iso, parody: bool) -> Result<Sa
 /// `NewGame(0)` as New Game runs it; the player named Kite when the name
 /// is empty. What `--mode world` starts from, before
 /// [`crate::FieldUi::setup_new_game`].
-pub fn new_game_on(state: &mut SaveState, disc: &mut piney_data::iso::Iso, parody: bool) -> Result<(), String> {
+pub fn new_game_on(state: &mut SaveState, disc: &mut piney_data::iso::Iso, parody: bool) -> piney_data::Result<()> {
     use piney_demo::newgame::{NewGameTables, SAVE_VA, new_game};
-    let volume = disc.volume().map_err(|e| format!("the new game's tables: {e}"))?;
+    let volume = disc.volume()?;
     let tables = NewGameTables::of(volume);
     new_game(&mut state.save, 1, &tables, SAVE_VA);
     if parody {

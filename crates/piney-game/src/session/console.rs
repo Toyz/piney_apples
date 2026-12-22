@@ -41,7 +41,7 @@ impl Session {
             return self.rules.describe();
         }
         if cmd == "rule" {
-            return self.rules.apply_line(line).unwrap_or_else(|e| e);
+            return self.rules.apply_line(line).unwrap_or_else(|e| e.to_string());
         }
         if cmd == "gate" {
             return self.gate(w.get(1..).unwrap_or_default().join(" ").as_str());

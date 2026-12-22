@@ -278,13 +278,13 @@ impl App {
         let w: Vec<&str> = line.split_whitespace().collect();
         match w.len() {
             1 => self.rule_lines.describe(),
-            2 => self.rule_lines.clone().apply_line(line).unwrap_or_else(|e| e),
+            2 => self.rule_lines.clone().apply_line(line).unwrap_or_else(|e| e.to_string()),
             _ => match self.rule_lines.apply_line(line) {
                 Ok(said) => {
                     self.apply_rules();
                     said
                 }
-                Err(e) => e,
+                Err(e) => e.to_string(),
             },
         }
     }
@@ -1650,7 +1650,7 @@ fn import_saves(
     volume: Option<piney_data::volume::Volume>,
 ) -> Result<String, String> {
     use piney_desktop::card::{self, Brought, Take};
-    let done = card::import(src, dst, Take::All { hint: volume })?;
+    let done = card::import(src, dst, Take::All { hint: volume }).map_err(|e| e.to_string())?;
     let list: Vec<String> = done.brought.iter().map(Brought::said).collect();
     let kept = done.backup.map(|b| format!("; what it replaced is in {}", b.display())).unwrap_or_default();
     Ok(format!("imported into {}: {}{kept}", dst.display(), list.join(", ")))

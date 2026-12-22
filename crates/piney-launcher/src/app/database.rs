@@ -172,7 +172,7 @@ impl Database {
         if !self.loaded.contains_key(&v) && self.loading.as_ref().is_none_or(|(l, _)| *l != v) {
             let (tx, rx) = channel();
             std::thread::spawn(move || {
-                let _ = tx.send(Codex::open(v, &disc));
+                let _ = tx.send(Codex::open(v, &disc).map_err(|e| e.to_string()));
             });
             self.loading = Some((v, rx));
         }

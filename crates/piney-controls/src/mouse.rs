@@ -68,13 +68,13 @@ impl MouseCamera {
 /// The pointer held in `window` and hidden, or let go. Locked where the
 /// system can (Wayland, macOS), else kept inside the window (X11,
 /// Windows); the motion comes as raw mouse events either way.
-pub fn hold_pointer(window: &Window, hold: bool) -> Result<(), String> {
+pub fn hold_pointer(window: &Window, hold: bool) -> Result<(), crate::ControlError> {
     let grab = if hold {
         window.set_cursor_grab(CursorGrabMode::Locked).or_else(|_| window.set_cursor_grab(CursorGrabMode::Confined))
     } else {
         window.set_cursor_grab(CursorGrabMode::None)
     };
-    grab.map_err(|e| e.to_string())
+    grab.map_err(crate::ControlError::Pointer)
 }
 
 #[cfg(test)]

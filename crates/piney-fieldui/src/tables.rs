@@ -341,7 +341,7 @@ impl Texts {
         let mut texts = Texts::read(volume)?;
         let events = piney_event::official::events(iso)
             .map_err(|e| piney_data::Error::Format(format!("the event scripts: {e}")))?;
-        texts.read_tutorial(&events).map_err(piney_data::Error::Format)?;
+        texts.read_tutorial(&events)?;
         texts.hack.scene = piney_desktop::assets::SceneFile::read(archive, crate::menus::hack::HACK_FILE).ok();
         texts.key = TextsKey::Disc(volume);
         Ok(texts)
@@ -540,9 +540,12 @@ pub const TUTORIAL_EVENTS: [u16; 3] = [2, 3, 4];
 
 impl Texts {
     /// The tutorial events' message tables from the boot executable.
-    pub fn read_tutorial(&mut self, events: &[piney_event::ir::Event]) -> Result<(), String> {
+    pub fn read_tutorial(&mut self, events: &[piney_event::ir::Event]) -> piney_data::Result<()> {
         for e in TUTORIAL_EVENTS {
-            let ev = events.iter().find(|x| x.number == e).ok_or(format!("no event {e}"))?;
+            let ev = events
+                .iter()
+                .find(|x| x.number == e)
+                .ok_or_else(|| piney_data::Error::NotFound(format!("event {e}")))?;
             self.tutorial.insert(e, ev.messages.clone());
             self.tutorial_parody.insert(e, ev.parody.clone());
         }

@@ -524,8 +524,10 @@ impl SavePage {
         }
         let (tx, rx) = channel();
         std::thread::spawn(move || {
-            let got = std::panic::catch_unwind(|| piney_codex::Codex::open(v, &disc).map(|c| Rules::of(&c)))
-                .unwrap_or_else(|_| Err(format!("{}'s tables could not be read", v.name())));
+            let got = std::panic::catch_unwind(|| {
+                piney_codex::Codex::open(v, &disc).map(|c| Rules::of(&c)).map_err(|e| e.to_string())
+            })
+            .unwrap_or_else(|_| Err(format!("{}'s tables could not be read", v.name())));
             let _ = tx.send(got);
         });
         self.loading = Some((v, rx));
@@ -603,7 +605,7 @@ impl SavePage {
                 }
             }
             Err(e) => {
-                self.note = Some(Banner { tone: Tone::Bad, text: e });
+                self.note = Some(Banner { tone: Tone::Bad, text: e.to_string() });
                 None
             }
         }

@@ -13,6 +13,7 @@
 mod action;
 mod book;
 pub mod bundled;
+mod error;
 pub mod hook;
 pub mod mail;
 pub mod sidecar;
@@ -22,6 +23,7 @@ use std::sync::{PoisonError, RwLock};
 
 pub use action::{Action, Breakable, Look, Order};
 pub use book::{Book, Json, Legacy, State};
+pub use error::RuleError;
 pub use hook::{Hook, HookKind};
 pub use mail::{MailId, MailText, Reply};
 pub use piney_data::volume::Volume;
@@ -112,11 +114,10 @@ impl Config {
 
     /// A `rule ID on|off` or `rule ID SETTING VALUE` line applied; what it
     /// set, or why not.
-    pub fn apply_line(&mut self, line: &str) -> Result<String, String> {
+    pub fn apply_line(&mut self, line: &str) -> Result<String, RuleError> {
         let w: Vec<&str> = line.split_whitespace().collect();
-        let usage = || "rule ID on|off, or rule ID SETTING VALUE".to_string();
-        let (Some(&"rule"), Some(&id)) = (w.first(), w.get(1)) else { return Err(usage()) };
-        let rule = find(id).ok_or_else(|| format!("no rule {id} (rules: {})", ids().join(", ")))?;
+        let (Some(&"rule"), Some(&id)) = (w.first(), w.get(1)) else { return Err(RuleError::Usage) };
+        let rule = find(id).ok_or_else(|| RuleError::NoRule(id.to_string()))?;
         let m = rule.manifest();
         match w[2..] {
             [v] => match Value::parse(v) {
@@ -124,18 +125,22 @@ impl Config {
                     self.on.insert(m.id.to_string(), on);
                     Ok(Config::line(m.id, on))
                 }
-                _ => Err(usage()),
+                _ => Err(RuleError::Usage),
             },
             [name, v] => {
-                let def = m.settings.iter().find(|s| s.name == name).ok_or_else(|| format!("{id} has no {name}"))?;
+                let def = m
+                    .settings
+                    .iter()
+                    .find(|s| s.name == name)
+                    .ok_or_else(|| RuleError::NoSetting { rule: m.id, setting: name.to_string() })?;
                 let v = Value::parse(v)
                     .filter(|v| std::mem::discriminant(v) == std::mem::discriminant(&def.default))
-                    .ok_or_else(|| format!("{id} {name} takes a value like {}", def.default))?;
+                    .ok_or(RuleError::BadValue { rule: m.id, setting: def.name, like: def.default })?;
                 self.settings.entry(m.id.to_string()).or_default().insert(name.to_string(), v);
                 Ok(format!("rule {id} {name} {v}"))
             }
             [] => Ok(format!("rule {id} {}", Value::Bool(self.is_on(m)))),
-            _ => Err(usage()),
+            _ => Err(RuleError::Usage),
         }
     }
 
@@ -217,10 +222,10 @@ pub trait Rule: Sync + Send {
 static REGISTERED: RwLock<Vec<&'static dyn Rule>> = RwLock::new(Vec::new());
 
 /// A rule added to the registry; refused when its id is taken.
-pub fn register(rule: &'static dyn Rule) -> Result<(), String> {
+pub fn register(rule: &'static dyn Rule) -> Result<(), RuleError> {
     let id = rule.manifest().id;
     if find(id).is_some() {
-        return Err(format!("a rule {id} is registered already"));
+        return Err(RuleError::Taken(id));
     }
     REGISTERED.write().unwrap_or_else(PoisonError::into_inner).push(rule);
     Ok(())

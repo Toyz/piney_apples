@@ -58,7 +58,35 @@ impl Resampler {
     }
 }
 
-fn build<T>(device: &cpal::Device, config: StreamConfig, mixer: Arc<Mutex<Mixer>>) -> Result<cpal::Stream, String>
+/// Why nothing can be heard.
+#[derive(Debug)]
+pub enum OutputError {
+    NoDevice,
+    /// The device takes samples in a form the port does not make.
+    Format(SampleFormat),
+    Device(cpal::Error),
+}
+
+impl std::fmt::Display for OutputError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            OutputError::NoDevice => write!(f, "no output device"),
+            OutputError::Format(s) => write!(f, "unsupported sample format {s}"),
+            OutputError::Device(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl std::error::Error for OutputError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            OutputError::Device(e) => Some(e),
+            _ => None,
+        }
+    }
+}
+
+fn build<T>(device: &cpal::Device, config: StreamConfig, mixer: Arc<Mutex<Mixer>>) -> Result<cpal::Stream, OutputError>
 where
     T: SizedSample + FromSample<f32>,
 {
@@ -84,18 +112,18 @@ where
             |e| tracing::warn!("{e}"),
             None,
         )
-        .map_err(|e| e.to_string())?;
-    stream.play().map_err(|e| e.to_string())?;
+        .map_err(OutputError::Device)?;
+    stream.play().map_err(OutputError::Device)?;
     Ok(stream)
 }
 
 impl Output {
     /// The default device, preferring 48 kHz when it offers it. `Err` when
     /// there is no device or it will not open; the caller carries on silent.
-    pub fn open(mixer: Arc<Mutex<Mixer>>) -> Result<Output, String> {
+    pub fn open(mixer: Arc<Mutex<Mixer>>) -> Result<Output, OutputError> {
         let host = cpal::default_host();
-        let device = host.default_output_device().ok_or("no output device")?;
-        let default = device.default_output_config().map_err(|e| e.to_string())?;
+        let device = host.default_output_device().ok_or(OutputError::NoDevice)?;
+        let default = device.default_output_config().map_err(OutputError::Device)?;
         let mut chosen = default;
         if default.sample_rate() != RATE
             && let Ok(configs) = device.supported_output_configs()
@@ -120,7 +148,7 @@ impl Output {
             SampleFormat::I32 => build::<i32>(&device, config, mixer),
             SampleFormat::U16 => build::<u16>(&device, config, mixer),
             SampleFormat::F64 => build::<f64>(&device, config, mixer),
-            other => Err(format!("unsupported sample format {other}")),
+            other => Err(OutputError::Format(other)),
         }?;
         Ok(Output { _stream: stream, rate, channels })
     }

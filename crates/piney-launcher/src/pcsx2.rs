@@ -161,7 +161,7 @@ impl Search {
             .iter()
             .flat_map(|d| cards_in(d))
             .map(|path| {
-                let holds = piney_desktop::card::holds(&path);
+                let holds = piney_desktop::card::holds(&path).map_err(|e| e.to_string());
                 Found { path, holds }
             })
             .collect();

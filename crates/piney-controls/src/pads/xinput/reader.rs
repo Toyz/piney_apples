@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use piney_input::Buttons;
 
 use super::{Battery, Capabilities, Decoder, Gamepad, NOT_CONNECTED, SLOTS, State};
+use crate::ControlError;
 use crate::pads::reading::Reading;
 
 /// How often a connected slot is asked.
@@ -171,13 +172,13 @@ impl Drop for Reader {
 impl Reader {
     /// The reader on Windows's xinput1_4.
     #[cfg(windows)]
-    pub fn start() -> Result<Reader, String> {
+    pub fn start() -> Result<Reader, ControlError> {
         Reader::spawn(Arc::new(super::win32::XInput))
     }
 
     /// The reader on `api`: every slot asked once before it returns (so
     /// the first poll knows the pads there), then its thread started.
-    pub fn spawn(api: Arc<dyn Api>) -> Result<Reader, String> {
+    pub fn spawn(api: Arc<dyn Api>) -> Result<Reader, ControlError> {
         let shared = Arc::new(Shared::default());
         let mut poller = Poller::new(api.clone(), Instant::now());
         poller.poll(Instant::now(), &shared);
@@ -190,7 +191,7 @@ impl Reader {
                     poller.poll(Instant::now(), &s);
                 }
             })
-            .map_err(|e| format!("XInput: {e}"))?;
+            .map_err(|error| ControlError::Thread { reader: "XInput", error })?;
         Ok(Reader { shared, api })
     }
 
