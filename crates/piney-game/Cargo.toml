@@ -48,5 +48,9 @@ tracing-subscriber.workspace = true
 [dev-dependencies]
 serde_json = "1.0.151"
 
+# The thread's CPU time, for the frame measurement.
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { version = "1", features = ["time"] }
+
 [lints]
 workspace = true

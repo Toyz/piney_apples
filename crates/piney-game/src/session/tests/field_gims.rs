@@ -20,7 +20,11 @@ fn field_area(server: i32, lake: bool) -> Option<[i32; 3]> {
 }
 
 /// [`field_area`] of the first area whose code `pred` takes.
-fn field_area_by(server: i32, lake: bool, pred: impl Fn(&piney_data::area::AreaCode) -> bool) -> Option<[i32; 3]> {
+pub(super) fn field_area_by(
+    server: i32,
+    lake: bool,
+    pred: impl Fn(&piney_data::area::AreaCode) -> bool,
+) -> Option<[i32; 3]> {
     let iso = crate::check_image("infection");
     let mut disc = Iso::open(&iso).ok()?;
     let t = crate::mode::area::area_tables(&mut disc).unwrap();
@@ -43,7 +47,7 @@ fn field_area_by(server: i32, lake: bool, pred: impl Fn(&piney_data::area::AreaC
 
 /// Event 25's start logged in at Mac Anu, the area of `words` made and the
 /// party put in its field, as the gate leaves it (`ChangeArea(1, 0)`).
-fn in_random_field(words: [i32; 3]) -> Option<Session> {
+pub(super) fn in_random_field(words: [i32; 3]) -> Option<Session> {
     let iso = crate::check_image("infection");
     if !iso.exists() {
         return None;
@@ -136,7 +140,7 @@ fn other_race(c: &piney_world::combat::Combat, i: usize) -> bool {
 /// The pad for frame `n`: Kite walks up to the nearest enemy of another
 /// race ([`other_race`]) and, within 200, attacks every 8th frame; and
 /// that enemy's distance.
-fn toward_other(s: &Session, n: u32) -> (Raw, Option<f32>) {
+pub(super) fn toward_other(s: &Session, n: u32) -> (Raw, Option<f32>) {
     let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
     let Stage::Area(a) = &s.stage else { return (still, None) };
     if a.in_town() {

@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-707 entries: audio 57, battle 188, build 75, content 6, decomp 47, disc 7, engine 75, format 20, iop 3, render 149, save 32, script 71, test 306, tooling 85, ui 146, video 20, volumes 128, world 214. 208 entries still have open questions - [listed below](#still-open).
+708 entries: audio 57, battle 188, build 75, content 6, decomp 47, disc 7, engine 76, format 20, iop 3, render 150, save 32, script 71, test 307, tooling 85, ui 146, video 20, volumes 128, world 214. 209 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -719,9 +719,11 @@ The [reference](docs/README.md) says what is true now.
 | 705 | [Every harness passes on every disc after the clean-up](worklog/0705-every-harness-passes-on-every-disc-after-the-clean-up.md) | 2026-12-22 | test, volumes |
 | 706 | [The picture as a core crate and Classic as a backend, nothing drawn differently](worklog/0706-the-picture-as-a-core-crate-and-classic-as-a-backend.md) | 2026-12-22 | render, build |
 | 707 | [The sound as a core crate and Classic as a backend, nothing heard differently](worklog/0707-the-sound-as-a-core-crate-and-classic-as-a-backend-nothing.md) | 2026-12-22 | audio, build |
+| 708 | [Where a frame's time goes: the PS2's float addition, the shadows and the vertices](worklog/0708-where-a-frame-s-time-goes-the-ps2-s-float-addition-the.md) | 2026-12-22 | render, engine, test |
 
 ## Still open
 
+- [708. Where a frame's time goes: the PS2's float addition, the shadows and the vertices](worklog/0708-where-a-frame-s-time-goes-the-ps2-s-float-addition-the.md) - what the GPU itself takes a frame, and what NVIDIA's or AMD's driver adds to the encode: both need a run on a real one
 - [681. Asset names as handles, slice 1: the executables' CCS names as constants, the per-frame lookups resolved once](worklog/0681-asset-names-as-handles-slice-1-the-executables-ccs-names-as.md) (2 questions) - where each of the 137 port-only names comes from: built at run time, a pattern, a substring, or disc data
 - [667. Every change of scene and mode through one ChangeRequest path; the gate's warp puts the town to sleep](worklog/0667-every-change-of-scene-and-mode-through-one-changerequest.md) - whether a mode request arriving during a scene's fade out (game.request[4] holds both) should wait for the fade; the...
 - [666. One marker reader for ccEntryEventMng's branches and the event camera; the party's entries placed in the one walk of entry](worklog/0666-one-marker-reader-for-ccentryeventmng-s-branches-and-the.md) - what ccEntryEventMng's stack holds at sp+80 before its first entry (the stack's history), read only by a field party...

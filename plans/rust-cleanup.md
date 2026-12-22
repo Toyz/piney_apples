@@ -752,6 +752,10 @@ Where the code does by hand, per kind, what a system should do once:
 
 ## 5. Perf (after the clean-up; trace release builds at the slow scenes first)
 
+Traced 2026-12-22 (worklog 708): of these only posing shows (up to 22% of
+the step) and the copying of vertices in the renderer; the float addition
+and the shadow volumes, not listed here, cost more than all the rest.
+
 - Every scene: the session clones the whole frame's draw list each frame
   (`session.rs:1280`); posing runs two or three times per animated thing,
   with a quadratic parent test (`pose.rs`, `body.rs`, `field_area.rs`);

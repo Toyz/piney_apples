@@ -60,9 +60,17 @@ game depends only on the cores; which backend runs is a setting.
 
 ## Rendering
 
-1. **Measure first.** Frame-time trace on release builds at the slow
-   scenes; the perf list in rust-cleanup.md section 5 is the starting
-   suspects.
+1. **Measure first** (the CPU side done, worklog 708; the GPU's waits for
+   a real one). `session::tests::frame_times` times the step and the draw's
+   encode in 20 scenes. What costs, in every scene alike:
+   - the step: the EE's float addition (`ee::add`, 29 to 41%) and
+     `vu0::apply` around it, most of it under the shadow volumes' VU1
+     program (25 to 48%), then posing (up to 22%, Corbenik) and Mac Anu's
+     water (28% there);
+   - the draw: the vertices worked out on the CPU (39 to 54%) and copied
+     (24 to 40%), every frame, which 2 and 3 below remove.
+   Before those: `ee::add` made cheaper with the same results, as both
+   renderers and the game's own state use it.
 2. **Retained resources.** Today every frame re-sends vertices and
    allocates per draw. Upload each file's meshes, textures and palettes
    once, keyed by stable ids (`FileId`, `ModelId`, `TexId`); the game's

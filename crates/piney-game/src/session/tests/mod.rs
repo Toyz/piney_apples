@@ -6548,6 +6548,9 @@ mod quit_sound;
 /// Issue #77: Mac Anu's frame times, a diagnostic.
 mod mac_anu_frames;
 
+/// What a frame costs the CPU, scene by scene: a measurement.
+mod frame_times;
+
 /// The no-cheese dungeon mode: a dungeon left as it was played.
 mod no_cheese;
 mod rules;
