@@ -10,6 +10,7 @@
 #![deny(clippy::print_stdout)]
 #![forbid(unsafe_code)]
 
+mod error;
 pub mod host;
 pub mod ir;
 pub mod official;
@@ -17,6 +18,7 @@ pub mod state;
 pub mod text;
 pub mod vm;
 
+pub use error::{Error, Result};
 pub use host::{Host, LogHost};
 pub use state::{SaveData, ScriptSave};
 pub use vm::{Library, Vm};

@@ -188,14 +188,14 @@ macro_rules! instruction_set {
             }
 
             /// The instruction from `name=value` text fields, in any order.
-            pub(crate) fn build_text(self, get: &mut dyn FnMut(&'static str) -> Option<String>) -> Result<$Enum, String> {
+            pub(crate) fn build_text(self, get: &mut dyn FnMut(&'static str) -> Option<String>) -> crate::Result<$Enum> {
                 Ok(match self {
                     $( $Kind::$Variant => $Enum::$Variant {
                         $( $field: {
                             let n = field_name!($field $(, $fname)?);
-                            let v = get(n).ok_or_else(|| format!("{}: missing {}=", $name, n))?;
+                            let v = get(n).ok_or_else(|| crate::Error::format(format!("{}: missing {}=", $name, n)))?;
                             <$ty as Operand>::read_text(&v)
-                                .ok_or_else(|| format!("{}: bad value {}={}", $name, n, v))?
+                                .ok_or_else(|| crate::Error::format(format!("{}: bad value {}={}", $name, n, v)))?
                         } ),*
                     } ),*
                 })

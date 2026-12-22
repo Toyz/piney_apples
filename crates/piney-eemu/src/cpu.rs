@@ -97,11 +97,36 @@ pub enum Fault {
     },
     Hle(HleError),
     Trap(Trap),
+    /// The whole system's ([`crate::sys`]): a fault in a thread.
+    Thread {
+        id: u32,
+        fault: Box<Fault>,
+    },
+    /// A thread started that was never created.
+    NoThread(u32),
+    /// A system call that waits, made where no thread runs.
+    OutsideThread(&'static str),
+    /// An interrupt handler (or a set-up call) that would wait.
+    Blocked {
+        pc: u64,
+    },
+    /// A foreign hook with nothing registered at its address.
+    NoHook {
+        pc: u64,
+    },
+    /// The run stopped for something the system does not ask for.
+    Stray(Event),
+    /// No vertical blank for `steps`: thread `id` spins at `pc`.
+    Spin {
+        steps: u64,
+        id: u32,
+        pc: u64,
+    },
 }
 
 impl fmt::Display for Fault {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match *self {
+        match self {
             Fault::Bad { pc, w } | Fault::VuBad { pc, w } => {
                 write!(f, "0x{pc:08x}: word 0x{w:08x} is not interpreted")
             }
@@ -111,6 +136,15 @@ impl fmt::Display for Fault {
             Fault::Hle(HleError::NoTerminator) => write!(f, "subsection not found"),
             Fault::Hle(HleError::Resize) => write!(f, "Existing exports of data: object cannot be re-sized"),
             Fault::Trap(t) => write!(f, "{t:?} trapped"),
+            Fault::Thread { id, fault } => write!(f, "{fault} (thread {id})"),
+            Fault::NoThread(id) => write!(f, "StartThread({id}) of no thread"),
+            Fault::OutsideThread(call) => write!(f, "{call} outside a thread"),
+            Fault::Blocked { pc } => write!(f, "a handler blocked at {pc:#x}"),
+            Fault::NoHook { pc } => write!(f, "no hook at {pc:#x}"),
+            Fault::Stray(e) => write!(f, "stopped for {e:?}"),
+            Fault::Spin { steps, id, pc } => {
+                write!(f, "no vertical blank for {steps} steps: thread {id} at {pc:#x}")
+            }
         }
     }
 }

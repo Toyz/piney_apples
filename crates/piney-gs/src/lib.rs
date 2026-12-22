@@ -520,7 +520,7 @@ impl Gs {
     /// A GS on the first adapter, with no window: for tests and `--shot`.
     /// Every headless GS of the process shares one device (see
     /// [`headless_device`]).
-    pub fn headless(assets: Assets) -> Result<Self, String> {
+    pub fn headless(assets: Assets) -> Result<Self, GsError> {
         let (device, queue, lost) = headless_device()?;
         Ok(Gs::on(device, queue, lost, assets))
     }
@@ -1161,11 +1161,38 @@ fn vertex_chunk(max_buffer_size: u64) -> usize {
     (n.min(u64::from(u32::MAX)) as usize / 3 * 3).max(3)
 }
 
+/// Why there is no GPU to draw with.
+#[derive(Debug)]
+pub enum GsError {
+    /// No graphics adapter at all.
+    NoAdapter(wgpu::RequestAdapterError),
+    /// The adapter gives no device.
+    NoDevice(wgpu::RequestDeviceError),
+}
+
+impl std::fmt::Display for GsError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            GsError::NoAdapter(e) => write!(f, "no graphics adapter: {e}"),
+            GsError::NoDevice(e) => write!(f, "the graphics adapter gives no device: {e}"),
+        }
+    }
+}
+
+impl std::error::Error for GsError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            GsError::NoAdapter(e) => Some(e),
+            GsError::NoDevice(e) => Some(e),
+        }
+    }
+}
+
 /// The process's headless device, made on first use and again once lost.
 /// A device costs about 600 MB of address space on the NVIDIA driver, so
 /// a device per GS made tests run side by side under `ulimit -v` run out:
 /// the devices were lost, and frames read back black (worklog 467).
-fn headless_device() -> Result<(wgpu::Device, wgpu::Queue, Arc<AtomicBool>), String> {
+fn headless_device() -> Result<(wgpu::Device, wgpu::Queue, Arc<AtomicBool>), GsError> {
     type Shared = Option<(wgpu::Device, wgpu::Queue, Arc<AtomicBool>)>;
     static SHARED: std::sync::Mutex<Shared> = std::sync::Mutex::new(None);
     let mut shared = SHARED.lock().unwrap_or_else(|e| e.into_inner());
@@ -1179,10 +1206,10 @@ fn headless_device() -> Result<(wgpu::Device, wgpu::Queue, Arc<AtomicBool>), Str
         compatible_surface: None,
         apply_limit_buckets: false,
     }))
-    .map_err(|e| e.to_string())?;
+    .map_err(GsError::NoAdapter)?;
     let (device, queue) =
         pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor { label: Some("gs"), ..Default::default() }))
-            .map_err(|e| e.to_string())?;
+            .map_err(GsError::NoDevice)?;
     let lost = watch_loss(&device);
     *shared = Some((device.clone(), queue.clone(), lost.clone()));
     Ok((device, queue, lost))

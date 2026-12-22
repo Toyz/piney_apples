@@ -577,7 +577,7 @@ impl Sys {
     }
 
     /// One syscall at `pc`: its number in `$v1`.
-    fn syscall(&mut self, pc: u64) -> Result<(), String> {
+    fn syscall(&mut self, pc: u64) -> Result<(), Fault> {
         let n = self.cpu.r[3] as u32 as i32;
         let a = [self.arg(0), self.arg(1), self.arg(2), self.arg(3)];
         let t0 = self.cpu.r[8] as u32;
@@ -652,7 +652,7 @@ impl Sys {
             }
             0x22 => {
                 // StartThread(id, arg)
-                let Some(k) = self.find(a[0]) else { return Err(format!("StartThread({}) of no thread", a[0])) };
+                let Some(k) = self.find(a[0]) else { return Err(Fault::NoThread(a[0])) };
                 let t = &self.threads[k];
                 let mut c = Cpu::new(self.cpu.features);
                 c.begin(u128::from(t.gp), &[a[1]]);
@@ -771,7 +771,7 @@ impl Sys {
             }
             0x32 => {
                 // SleepThread
-                let k = self.cur.ok_or("SleepThread outside a thread")?;
+                let k = self.cur.ok_or(Fault::OutsideThread("SleepThread"))?;
                 if self.threads[k].wakeups > 0 {
                     self.threads[k].wakeups -= 1;
                 } else {
@@ -867,7 +867,7 @@ impl Sys {
                     v = i64::from(a[0]);
                 } else {
                     s.waiters.push_back(me);
-                    let k = self.cur.ok_or("WaitSema outside a thread")?;
+                    let k = self.cur.ok_or(Fault::OutsideThread("WaitSema"))?;
                     self.threads[k].state = State::Sema(a[0]);
                     self.set_v0(a[0]);
                     self.block();
@@ -944,7 +944,7 @@ impl Sys {
         Ok(())
     }
 
-    fn ret(&mut self, v: i64) -> Result<(), String> {
+    fn ret(&mut self, v: i64) -> Result<(), Fault> {
         self.set_v0(v as u32);
         Ok(())
     }
@@ -992,7 +992,7 @@ impl Sys {
 
     /// Runs `func(args)` to its return on the interrupt stack, the running
     /// thread's context kept.
-    pub fn call_isr(&mut self, func: u32, args: &[u32], gp: u32) -> Result<u32, String> {
+    pub fn call_isr(&mut self, func: u32, args: &[u32], gp: u32) -> Result<u32, Fault> {
         let saved = (self.cpu.clone(), self.run, self.cur);
         let status = self.status;
         let was = self.in_isr;
@@ -1014,24 +1014,24 @@ impl Sys {
     }
 
     /// Runs the current context until it returns (a handler or a call).
-    fn exec_until_done(&mut self) -> Result<(), String> {
+    fn exec_until_done(&mut self) -> Result<(), Fault> {
         loop {
             match self.step()? {
                 Step::Done => return Ok(()),
-                Step::Switch => return Err(format!("a handler blocked at {:#x}", self.run.pc)),
+                Step::Switch => return Err(Fault::Blocked { pc: self.run.pc }),
                 Step::Go => {}
             }
         }
     }
 
     /// Calls `func(args)` from outside any thread (set-up), to its return.
-    pub fn call(&mut self, func: u32, args: &[u32], gp: u32) -> Result<u32, String> {
+    pub fn call(&mut self, func: u32, args: &[u32], gp: u32) -> Result<u32, Fault> {
         self.call_isr(func, args, gp)
     }
 
     /// A vertical blank: the waiting threads woken, the handlers of cause 2
     /// (its start) run, the alarms due fired.
-    pub fn vblank(&mut self) -> Result<(), String> {
+    pub fn vblank(&mut self) -> Result<(), Fault> {
         self.vblanks += 1;
         let target = self.hblank + HBLANKS;
         while let Some(i) =
@@ -1064,7 +1064,7 @@ impl Sys {
 
     /// The running thread spins until the next vertical blank (nothing
     /// below it runs meanwhile), which then comes.
-    pub fn spin_vsync(&mut self) -> Result<(), String> {
+    pub fn spin_vsync(&mut self) -> Result<(), Fault> {
         self.vblank()
     }
 
@@ -1072,7 +1072,7 @@ impl Sys {
 
     /// The end interrupts of the DMA started since the last look: each
     /// enabled channel's handlers.
-    fn dma_ends(&mut self) -> Result<(), String> {
+    fn dma_ends(&mut self) -> Result<(), Fault> {
         if self.in_isr || self.status & 0x1_0000 == 0 {
             return Ok(());
         }
@@ -1100,7 +1100,7 @@ impl Sys {
         Ok(())
     }
 
-    fn step(&mut self) -> Result<Step, String> {
+    fn step(&mut self) -> Result<Step, Fault> {
         let r = self.step_inner();
         if !self.io.borrow().dma_started.is_empty() || self.dma_pending & self.enabled_dmac != 0 {
             self.dma_ends()?;
@@ -1108,14 +1108,14 @@ impl Sys {
         r
     }
 
-    fn step_inner(&mut self) -> Result<Step, String> {
+    fn step_inner(&mut self) -> Result<Step, Fault> {
         let before = self.cpu.steps;
         let r = self.step_cpu();
         self.executed += self.cpu.steps.saturating_sub(before);
         r
     }
 
-    fn step_cpu(&mut self) -> Result<Step, String> {
+    fn step_cpu(&mut self) -> Result<Step, Fault> {
         if self.log && self.cpu.steps.is_multiple_of(1 << 24) {
             eprintln!("step {} thread {} isr {} pc {:#x}", self.cpu.steps, self.current_id(), self.in_isr, self.run.pc);
         }
@@ -1147,7 +1147,7 @@ impl Sys {
                 match r {
                     Ok(_) => Ok(Step::Go),
                     Err(Fault::Bad { pc, w }) if w >> 26 == 0x10 && self.cop0(pc, w) => Ok(Step::Go),
-                    Err(e) => Err(format!("{e} under a watch")),
+                    Err(e) => Err(e),
                 }
             }
             Ok(Event::Hook)
@@ -1162,13 +1162,12 @@ impl Sys {
                 self.hookset.insert(pc, HookKind::Foreign);
                 match r {
                     Ok(_) => Ok(Step::Go),
-                    Err(Fault::Bad { pc, w }) => Err(format!("{pc:#x}: {w:08x} under an overlay hook")),
-                    Err(e) => Err(format!("{e}")),
+                    Err(e) => Err(e),
                 }
             }
             Ok(Event::Hook) => {
                 let pc = self.run.pc as u32;
-                let f = self.hooks.get(&pc).cloned().ok_or_else(|| format!("no hook at {pc:#x}"))?;
+                let f = self.hooks.get(&pc).cloned().ok_or(Fault::NoHook { pc: u64::from(pc) })?;
                 let args = self.cpu.args();
                 let h = (f.borrow_mut())(self, args);
                 match h {
@@ -1189,7 +1188,7 @@ impl Sys {
                     }
                 }
             }
-            Ok(e) => Err(format!("{e:?}")),
+            Ok(e) => Err(Fault::Stray(e)),
             Err(Fault::Bad { pc, w }) if w & 0xfc00_003f == 0x0000_000c => {
                 self.syscall(pc)?;
                 Ok(if self.cur.is_none() && !self.in_isr { Step::Switch } else { Step::Go })
@@ -1198,17 +1197,17 @@ impl Sys {
                 if self.cop0(pc, w) {
                     Ok(Step::Go)
                 } else {
-                    Err(format!("cop0 {w:08x} at {pc:#x}"))
+                    Err(Fault::Bad { pc, w })
                 }
             }
             Err(Fault::Limit { .. }) => Ok(Step::Go),
-            Err(e) => Err(format!("{e} (thread {})", self.current_id())),
+            Err(e) => Err(Fault::Thread { id: self.current_id(), fault: Box::new(e) }),
         }
     }
 
     /// Runs threads until `n` more vertical blanks have passed, delivering
     /// one whenever no thread can run.
-    pub fn run_vblanks(&mut self, n: u64) -> Result<(), String> {
+    pub fn run_vblanks(&mut self, n: u64) -> Result<(), Fault> {
         let end = self.vblanks + n;
         let mut at = (self.vblanks, self.executed);
         while self.vblanks < end {
@@ -1216,12 +1215,7 @@ impl Sys {
                 at = (self.vblanks, self.executed);
             }
             if self.executed - at.1 > self.spin_limit {
-                return Err(format!(
-                    "no vertical blank for {} steps: thread {} at {:#x}",
-                    self.spin_limit,
-                    self.current_id(),
-                    self.run.pc
-                ));
+                return Err(Fault::Spin { steps: self.spin_limit, id: self.current_id(), pc: self.run.pc });
             }
             if self.cur.is_none() {
                 match self.best_ready() {

@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-700 entries: audio 55, battle 187, build 71, content 6, decomp 47, disc 6, engine 74, format 19, iop 3, render 147, save 30, script 69, test 305, tooling 84, ui 145, video 20, volumes 127, world 213. 208 entries still have open questions - [listed below](#still-open).
+701 entries: audio 55, battle 187, build 71, content 6, decomp 47, disc 6, engine 74, format 19, iop 3, render 148, save 30, script 70, test 305, tooling 85, ui 145, video 20, volumes 127, world 213. 208 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -712,6 +712,7 @@ The [reference](docs/README.md) says what is true now.
 | 698 | [The last parameter structs, and too_many_arguments denied](worklog/0698-the-last-parameter-structs-and-too-many-arguments-denied.md) | 2026-12-21 | build, ui, render |
 | 699 | [The last two RefCell of a mutable borrow: the enemy's frame and the boss's field](worklog/0699-the-last-two-refcell-of-a-mutable-borrow-the-enemy-s-frame.md) | 2026-12-21 | battle, world, build |
 | 700 | [A damaged table file is an error at the start, not a panic in play](worklog/0700-a-damaged-table-file-is-an-error-at-the-start-not-a-panic.md) | 2026-12-21 | build, format, engine |
+| 701 | [One error type each for the events, eemu and the GS](worklog/0701-one-error-type-each-for-the-events-eemu-and-the-gs.md) | 2026-12-21 | script, tooling, render |
 
 ## Still open
 

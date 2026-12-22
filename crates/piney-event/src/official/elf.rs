@@ -1,6 +1,6 @@
 //! Just enough of an EE ELF to read the loaded image by virtual address.
 
-use crate::official::Error;
+use crate::error::{Error, Result};
 use piney_data::le::Le;
 
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
@@ -20,7 +20,7 @@ pub struct Executable {
 }
 
 impl Executable {
-    pub fn parse(data: Vec<u8>) -> Result<Executable, Error> {
+    pub fn parse(data: Vec<u8>) -> Result<Executable> {
         if data.get(0..4) != Some(b"\x7fELF") || data.get(4) != Some(&1) || data.get(5) != Some(&1) {
             return Err(Error::Format("not a 32-bit little-endian ELF".into()));
         }

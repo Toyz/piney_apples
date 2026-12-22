@@ -34,11 +34,11 @@ fn render_gpu(
 ) -> Result<(u32, u32, Vec<u8>), String> {
     let mut gs = match data {
         Some(d) => {
-            let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(d))?;
+            let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(d)).map_err(|e| e.to_string())?;
             gs.set_overlay(Some(archive));
             gs
         }
-        None => piney_gs::Gs::headless(piney_gs::Assets::new(archive))?,
+        None => piney_gs::Gs::headless(piney_gs::Assets::new(archive)).map_err(|e| e.to_string())?,
     };
     for f in frames {
         gs.render(f);

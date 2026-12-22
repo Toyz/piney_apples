@@ -7,7 +7,7 @@
 //! divide by 50 (`lui 0x51eb`) in `eventSub` and `ccEventFlagSet`; `evMsgTblp`
 //! and `evMsgTbl` are the first two addresses Execute's message case (6) builds.
 
-use crate::official::Error;
+use crate::error::{Error, Result};
 use crate::official::elf::Executable;
 
 /// Which volume's instruction encoding a script uses.
@@ -136,10 +136,10 @@ fn function_start(exe: &Executable, mut va: u32) -> Option<u32> {
     None
 }
 
-pub fn locate(exe: &Executable) -> Result<Layout, Error> {
+pub fn locate(exe: &Executable) -> Result<Layout> {
     let code: Vec<(u32, u32)> = exe.code().collect();
     let loops = dispatch_loops(&code);
-    let find = |pred: &dyn Fn(u32) -> bool, what: &str| -> Result<(u32, u32), Error> {
+    let find = |pred: &dyn Fn(u32) -> bool, what: &str| -> Result<(u32, u32)> {
         let hits: Vec<_> = loops.iter().copied().filter(|&(_, n)| pred(n)).collect();
         match hits[..] {
             [one] => Ok(one),

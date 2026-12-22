@@ -17,7 +17,7 @@ use piney_input::{Pad, Raw};
 use piney_world::{SaveState, World, ee};
 
 fn render_gpu(archive: Arc<Archive>, frame: &Frame) -> Result<(u32, u32, Vec<u8>), String> {
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive))?;
+    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).map_err(|e| e.to_string())?;
     gs.render(frame);
     let (w, h) = gs.target_size();
     Ok((w, h, gs.read_back()))

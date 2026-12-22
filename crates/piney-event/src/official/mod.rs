@@ -13,35 +13,12 @@ pub mod locate;
 use piney_data::le::Le;
 use piney_data::volume::PerVolume;
 use std::collections::BTreeSet;
-use std::fmt;
 use std::sync::{Arc, OnceLock};
 
+use crate::error::{Error, Result};
 use crate::ir::{Block, Cond, CondKind, Event, GameText, MAX_BLOCKS, Message, OpKind, Script, TagKind};
 pub use elf::Executable;
 pub use locate::{Dialect, Layout, locate};
-
-#[derive(Debug)]
-pub enum Error {
-    Data(piney_data::Error),
-    Format(String),
-}
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Error::Data(e) => write!(f, "{e}"),
-            Error::Format(s) => write!(f, "{s}"),
-        }
-    }
-}
-
-impl std::error::Error for Error {}
-
-impl From<piney_data::Error> for Error {
-    fn from(e: piney_data::Error) -> Self {
-        Error::Data(e)
-    }
-}
 
 // ---------------------------------------------------------------------------
 // The code tables.
@@ -318,21 +295,6 @@ pub fn tag_code(k: TagKind) -> i16 {
 const END: i16 = -1;
 const CURRENT: i16 = -2;
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct DecodeError {
-    /// Index of the short where decoding stopped.
-    pub at: usize,
-    pub msg: String,
-}
-
-impl fmt::Display for DecodeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "at short {} (+0x{:x}): {}", self.at, 2 * self.at, self.msg)
-    }
-}
-
-impl std::error::Error for DecodeError {}
-
 #[derive(Clone)]
 struct Reader<'a> {
     s: &'a [i16],
@@ -340,23 +302,23 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
-    fn take(&mut self, n: usize) -> Result<&[i16], DecodeError> {
+    fn take(&mut self, n: usize) -> Result<&[i16]> {
         let at = self.pos;
-        let got = self.s.get(at..at + n).ok_or(DecodeError { at, msg: "runs past the end".into() })?;
+        let got = self.s.get(at..at + n).ok_or(Error::Short { at, msg: "runs past the end".into() })?;
         self.pos += n;
         Ok(got)
     }
-    fn one(&mut self) -> Result<i16, DecodeError> {
+    fn one(&mut self) -> Result<i16> {
         Ok(self.take(1)?[0])
     }
-    fn peek(&self) -> Result<i16, DecodeError> {
-        self.s.get(self.pos).copied().ok_or(DecodeError { at: self.pos, msg: "runs past the end".into() })
+    fn peek(&self) -> Result<i16> {
+        self.s.get(self.pos).copied().ok_or(Error::Short { at: self.pos, msg: "runs past the end".into() })
     }
-    fn err<T>(&self, at: usize, msg: String) -> Result<T, DecodeError> {
-        Err(DecodeError { at, msg })
+    fn err<T>(&self, at: usize, msg: String) -> Result<T> {
+        Err(Error::Short { at, msg })
     }
 
-    fn conds(&mut self) -> Result<Vec<Cond>, DecodeError> {
+    fn conds(&mut self) -> Result<Vec<Cond>> {
         let mut out = Vec::new();
         loop {
             let at = self.pos;
@@ -373,7 +335,7 @@ impl Reader<'_> {
 
 /// A script from the start of its array. Returns the script and the number
 /// of shorts it takes, up to and including the -1.
-pub fn decode(d: Dialect, shorts: &[i16]) -> Result<(Script, usize), DecodeError> {
+pub fn decode(d: Dialect, shorts: &[i16]) -> Result<(Script, usize)> {
     let mut r = Reader { s: shorts, pos: 0 };
     let mut script = Script { open: r.conds()?, blocks: Vec::new() };
     for _ in 0..MAX_BLOCKS {
@@ -408,9 +370,9 @@ pub fn decode(d: Dialect, shorts: &[i16]) -> Result<(Script, usize), DecodeError
 }
 
 /// The game's shorts for a script.
-pub fn encode(d: Dialect, s: &Script) -> Result<Vec<i16>, String> {
+pub fn encode(d: Dialect, s: &Script) -> Result<Vec<i16>> {
     if s.blocks.len() > MAX_BLOCKS {
-        return Err(format!("{} blocks; the game walks at most {MAX_BLOCKS}", s.blocks.len()));
+        return Err(Error::format(format!("{} blocks; the game walks at most {MAX_BLOCKS}", s.blocks.len())));
     }
     let mut out = Vec::new();
     let conds = |out: &mut Vec<i16>, cs: &[Cond]| {
@@ -429,7 +391,8 @@ pub fn encode(d: Dialect, s: &Script) -> Result<Vec<i16>, String> {
         }
         conds(&mut out, &b.conds);
         for o in &b.ops {
-            let code = op_code(d, o.kind()).ok_or_else(|| format!("{} does not exist in {d:?}", o.name()))?;
+            let code =
+                op_code(d, o.kind()).ok_or_else(|| Error::format(format!("{} does not exist in {d:?}", o.name())))?;
             out.push(code);
             out.extend(o.args());
         }
@@ -582,7 +545,7 @@ pub struct Official {
     pub events: Vec<Event>,
 }
 
-pub fn load(exe: &Executable) -> Result<Official, Error> {
+pub fn load(exe: &Executable) -> Result<Official> {
     let layout = locate(exe)?;
     let msgs = MessageTables::new(exe, &layout);
     let mut events = Vec::new();
@@ -601,7 +564,7 @@ pub fn load(exe: &Executable) -> Result<Official, Error> {
 }
 
 /// The boot executable named by `SYSTEM.CNF` (`BOOT2 = cdrom0:\SLUS_202.67;1`).
-pub fn boot_executable(iso: &mut piney_data::iso::Iso) -> Result<Executable, Error> {
+pub fn boot_executable(iso: &mut piney_data::iso::Iso) -> Result<Executable> {
     let cnf = iso.read_path("SYSTEM.CNF")?;
     let cnf = String::from_utf8_lossy(&cnf);
     let path = cnf
@@ -618,7 +581,7 @@ pub fn boot_executable(iso: &mut piney_data::iso::Iso) -> Result<Executable, Err
 
 /// Every event on a disc image, read from its executable (the generator's
 /// and the checks' path; the port uses [`events`]).
-pub fn load_iso(iso: &mut piney_data::iso::Iso) -> Result<Official, Error> {
+pub fn load_iso(iso: &mut piney_data::iso::Iso) -> Result<Official> {
     load(&boot_executable(iso)?)
 }
 
@@ -646,7 +609,7 @@ static PARSED: PerVolume<OnceLock<Arc<[Event]>>> = PerVolume::new([const { OnceL
 /// Every event of the disc's volume, from its port data ([`EVENTS_FILE`]);
 /// a disc without it (a tool's or a check's image) from its executable.
 /// Read once a run; later calls share it.
-pub fn events(iso: &mut piney_data::iso::Iso) -> Result<Arc<[Event]>, Error> {
+pub fn events(iso: &mut piney_data::iso::Iso) -> Result<Arc<[Event]>> {
     let v = iso.volume()?;
     let slot = &PARSED[v];
     if let Some(read) = slot.get() {
@@ -659,7 +622,7 @@ pub fn events(iso: &mut piney_data::iso::Iso) -> Result<Arc<[Event]>, Error> {
 /// [`events`]' read, not kept: the disc's [`EVENTS_FILE`], else its
 /// executable's scripts (for a reader that wants them once, such as the
 /// player's reference).
-pub fn read_events(iso: &mut piney_data::iso::Iso) -> Result<Vec<Event>, Error> {
+pub fn read_events(iso: &mut piney_data::iso::Iso) -> Result<Vec<Event>> {
     let v = iso.volume()?;
     match iso.read_path(EVENTS_FILE) {
         Ok(bytes) => String::from_utf8(bytes)
@@ -671,7 +634,7 @@ pub fn read_events(iso: &mut piney_data::iso::Iso) -> Result<Vec<Event>, Error> 
 }
 
 /// A volume's events as [`events`] read them earlier this run.
-pub fn events_of(v: piney_data::volume::Volume) -> Result<Arc<[Event]>, Error> {
+pub fn events_of(v: piney_data::volume::Volume) -> Result<Arc<[Event]>> {
     PARSED[v].get().cloned().ok_or_else(|| Error::Format(format!("{v}'s scripts are not read yet")))
 }
 

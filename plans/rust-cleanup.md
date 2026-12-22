@@ -737,7 +737,10 @@ Where the code does by hand, per kind, what a system should do once:
       `of()` cannot fail after it; a different disc registered for a loaded
       volume is an error. (worklog 700)
 - [ ] One error enum per library crate (`piney-event` has three plus
-      `String`; eemu's `sys` uses `Fault`; `GsError`).
+      `String`; eemu's `sys` uses `Fault`; `GsError`). (worklog 701: those
+      three. Left, as `String`: desktop's `card`, audio's output, controls,
+      fieldui, rules, world's `ride_create`, codex, data's `keyed`. The
+      programs - game, gen, build, launcher, viewer - keep text.)
 - [ ] Runtime `expect`s and guarded `unwrap`s into `let ... else`
       (`crew.ais`, `foes[me].take()`, grunty, ai, combat, session, desktop).
 - [ ] Clamp capacities read from `.disc` and ISO data; checked conversions

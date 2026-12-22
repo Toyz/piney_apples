@@ -6,21 +6,8 @@
 
 use std::fmt::Write as _;
 
+use crate::error::{Error, Result};
 use crate::ir::{Block, Cond, CondKind, Event, GameText, Message, Op, OpKind, Script, Tag, TagKind, parse_int};
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct ParseError {
-    pub line: usize,
-    pub msg: String,
-}
-
-impl std::fmt::Display for ParseError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "line {}: {}", self.line, self.msg)
-    }
-}
-
-impl std::error::Error for ParseError {}
 
 // ---------------------------------------------------------------------------
 // Strings.
@@ -79,9 +66,11 @@ fn sjis_char(bytes: &[u8]) -> Option<char> {
 }
 
 /// The bytes of a quoted string (the quotes included in `s`).
-pub fn unquote(s: &str) -> Result<Vec<u8>, String> {
-    let inner =
-        s.strip_prefix('"').and_then(|r| r.strip_suffix('"')).ok_or_else(|| format!("not a quoted string: {s}"))?;
+pub fn unquote(s: &str) -> Result<Vec<u8>> {
+    let inner = s
+        .strip_prefix('"')
+        .and_then(|r| r.strip_suffix('"'))
+        .ok_or_else(|| Error::format(format!("not a quoted string: {s}")))?;
     let mut out = Vec::new();
     let mut chars = inner.chars().peekable();
     while let Some(c) = chars.next() {
@@ -91,10 +80,12 @@ pub fn unquote(s: &str) -> Result<Vec<u8>, String> {
                 Some('\\') => out.push(b'\\'),
                 Some('x') => {
                     let h: String = chars.by_ref().take(2).collect();
-                    let v = u8::from_str_radix(&h, 16).map_err(|_| format!("bad escape \\x{h}"))?;
+                    let v = u8::from_str_radix(&h, 16).map_err(|_| Error::format(format!("bad escape \\x{h}")))?;
                     out.push(v);
                 }
-                other => return Err(format!("bad escape \\{}", other.map(String::from).unwrap_or_default())),
+                other => {
+                    return Err(Error::format(format!("bad escape \\{}", other.map(String::from).unwrap_or_default())));
+                }
             }
         } else if c.is_ascii() && !c.is_ascii_control() {
             out.push(c as u8);
@@ -102,7 +93,7 @@ pub fn unquote(s: &str) -> Result<Vec<u8>, String> {
             let mut buf = [0u8; 4];
             let (enc, _, bad) = encoding_rs::SHIFT_JIS.encode(c.encode_utf8(&mut buf));
             if bad {
-                return Err(format!("{c:?} has no Shift-JIS code"));
+                return Err(Error::format(format!("{c:?} has no Shift-JIS code")));
             }
             out.extend_from_slice(&enc);
         }
@@ -187,7 +178,7 @@ pub fn print_event(e: &Event) -> String {
 
 /// Splits a line into words: bare words, `key=value` (value may be quoted)
 /// and quoted strings. `#` outside quotes starts a comment.
-fn words(line: &str) -> Result<Vec<String>, String> {
+fn words(line: &str) -> Result<Vec<String>> {
     let mut out = Vec::new();
     let mut cur = String::new();
     let mut quoted = false;
@@ -219,7 +210,7 @@ fn words(line: &str) -> Result<Vec<String>, String> {
         }
     }
     if quoted {
-        return Err("unterminated string".into());
+        return Err(Error::format("unterminated string"));
     }
     if !cur.is_empty() {
         out.push(cur);
@@ -227,12 +218,12 @@ fn words(line: &str) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-fn fields_of(ws: &[String]) -> Result<Vec<(String, String)>, String> {
+fn fields_of(ws: &[String]) -> Result<Vec<(String, String)>> {
     ws.iter()
         .map(|w| {
             w.split_once('=')
                 .map(|(k, v)| (k.to_string(), v.to_string()))
-                .ok_or_else(|| format!("expected name=value, got {w}"))
+                .ok_or_else(|| Error::format(format!("expected name=value, got {w}")))
         })
         .collect()
 }
@@ -242,36 +233,36 @@ fn build<T>(
     name: &str,
     fields: &[&'static str],
     ws: &[String],
-    make: impl FnOnce(&mut dyn FnMut(&'static str) -> Option<String>) -> Result<T, String>,
-) -> Result<T, String> {
+    make: impl FnOnce(&mut dyn FnMut(&'static str) -> Option<String>) -> Result<T>,
+) -> Result<T> {
     let kv = fields_of(ws)?;
     for (k, _) in &kv {
         if !fields.contains(&k.as_str()) {
-            return Err(format!("{name} has no field {k}"));
+            return Err(Error::format(format!("{name} has no field {k}")));
         }
         if kv.iter().filter(|(k2, _)| k2 == k).count() > 1 {
-            return Err(format!("{name}: {k} given twice"));
+            return Err(Error::format(format!("{name}: {k} given twice")));
         }
     }
     let mut get = |n: &'static str| kv.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone());
     make(&mut get)
 }
 
-pub fn parse_tag(ws: &[String]) -> Result<Tag, String> {
-    let (name, rest) = ws.split_first().ok_or("empty setting")?;
-    let k = TagKind::from_name(name).ok_or_else(|| format!("no setting named {name}"))?;
+pub fn parse_tag(ws: &[String]) -> Result<Tag> {
+    let (name, rest) = ws.split_first().ok_or_else(|| Error::format("empty setting"))?;
+    let k = TagKind::from_name(name).ok_or_else(|| Error::format(format!("no setting named {name}")))?;
     build(name, k.fields(), rest, |g| k.build_text(g))
 }
 
-pub fn parse_cond(ws: &[String]) -> Result<Cond, String> {
-    let (name, rest) = ws.split_first().ok_or("empty condition")?;
-    let k = CondKind::from_name(name).ok_or_else(|| format!("no condition named {name}"))?;
+pub fn parse_cond(ws: &[String]) -> Result<Cond> {
+    let (name, rest) = ws.split_first().ok_or_else(|| Error::format("empty condition"))?;
+    let k = CondKind::from_name(name).ok_or_else(|| Error::format(format!("no condition named {name}")))?;
     build(name, k.fields(), rest, |g| k.build_text(g))
 }
 
-pub fn parse_op(ws: &[String]) -> Result<Op, String> {
-    let (name, rest) = ws.split_first().ok_or("empty instruction")?;
-    let k = OpKind::from_name(name).ok_or_else(|| format!("no instruction named {name}"))?;
+pub fn parse_op(ws: &[String]) -> Result<Op> {
+    let (name, rest) = ws.split_first().ok_or_else(|| Error::format("empty instruction"))?;
+    let k = OpKind::from_name(name).ok_or_else(|| Error::format(format!("no instruction named {name}")))?;
     build(name, k.fields(), rest, |g| k.build_text(g))
 }
 
@@ -283,10 +274,10 @@ struct Lines {
 }
 
 impl Lines {
-    fn new(text: &str) -> Result<Lines, ParseError> {
+    fn new(text: &str) -> Result<Lines> {
         let mut lines = Vec::new();
         for (i, l) in text.lines().enumerate() {
-            let ws = words(l).map_err(|msg| ParseError { line: i + 1, msg })?;
+            let ws = at(i + 1, words(l))?;
             if !ws.is_empty() {
                 lines.push((i + 1, ws));
             }
@@ -301,17 +292,18 @@ impl Lines {
         self.pos += 1;
         l
     }
-    fn err<T>(&self, msg: impl Into<String>) -> Result<T, ParseError> {
+    fn err<T>(&self, msg: impl Into<String>) -> Result<T> {
         let line = self.lines.get(self.pos.saturating_sub(1)).map(|l| l.0).unwrap_or(0);
-        Err(ParseError { line, msg: msg.into() })
+        Err(Error::Line { line, msg: msg.into() })
     }
 }
 
-fn at<T>(line: usize, r: Result<T, String>) -> Result<T, ParseError> {
-    r.map_err(|msg| ParseError { line, msg })
+/// `r`'s error said at `line`.
+fn at<T, E: std::fmt::Display>(line: usize, r: std::result::Result<T, E>) -> Result<T> {
+    r.map_err(|e| Error::Line { line, msg: e.to_string() })
 }
 
-fn parse_script_lines(ls: &mut Lines) -> Result<Script, ParseError> {
+fn parse_script_lines(ls: &mut Lines) -> Result<Script> {
     let mut s = Script::default();
     match ls.next() {
         Some((_, w)) if w.len() == 1 && w[0] == "open" => {}
@@ -358,7 +350,7 @@ fn parse_script_lines(ls: &mut Lines) -> Result<Script, ParseError> {
     ls.err("no end")
 }
 
-fn parse_messages_lines(ls: &mut Lines) -> Result<Vec<Message>, ParseError> {
+fn parse_messages_lines(ls: &mut Lines) -> Result<Vec<Message>> {
     let mut out = Vec::new();
     while let Some((line, w)) = ls.next() {
         if w.len() == 1 && w[0] == "end" {
@@ -373,10 +365,7 @@ fn parse_messages_lines(ls: &mut Lines) -> Result<Vec<Message>, ParseError> {
         for word in &w[1..] {
             if let Some(v) = word.strip_prefix("mode=") {
                 let v = at(line, parse_int(v).ok_or_else(|| format!("bad mode {v}")))?;
-                m.mode = at(
-                    line,
-                    i32::try_from(v).or_else(|_| u32::try_from(v).map(|u| u as i32)).map_err(|e| e.to_string()),
-                )?;
+                m.mode = at(line, i32::try_from(v).or_else(|_| u32::try_from(v).map(|u| u as i32)))?;
                 have_mode = true;
             } else if let Some(v) = word.strip_prefix("name=") {
                 if !m.lines.is_empty() || m.name.is_some() {
@@ -401,7 +390,7 @@ fn parse_messages_lines(ls: &mut Lines) -> Result<Vec<Message>, ParseError> {
 }
 
 /// A script from `open` to `end`.
-pub fn parse_script(text: &str) -> Result<Script, ParseError> {
+pub fn parse_script(text: &str) -> Result<Script> {
     let mut ls = Lines::new(text)?;
     let s = parse_script_lines(&mut ls)?;
     if ls.peek().is_some() {
@@ -412,7 +401,7 @@ pub fn parse_script(text: &str) -> Result<Script, ParseError> {
 }
 
 /// A message table, from its `messages`/`parody` line to `end`.
-pub fn parse_messages(text: &str) -> Result<Vec<Message>, ParseError> {
+pub fn parse_messages(text: &str) -> Result<Vec<Message>> {
     let mut ls = Lines::new(text)?;
     match ls.next() {
         Some((_, w)) if w.len() == 1 && (w[0] == "messages" || w[0] == "parody") => {}
@@ -421,8 +410,8 @@ pub fn parse_messages(text: &str) -> Result<Vec<Message>, ParseError> {
     parse_messages_lines(&mut ls)
 }
 
-fn parse_event_lines(ls: &mut Lines) -> Result<Event, ParseError> {
-    let (line, w) = ls.next().ok_or(ParseError { line: 0, msg: "empty".into() })?;
+fn parse_event_lines(ls: &mut Lines) -> Result<Event> {
+    let (line, w) = ls.next().ok_or(Error::Line { line: 0, msg: "empty".into() })?;
     if w[0] != "event" || w.len() < 2 || w.len() > 3 {
         return ls.err("expected event NUMBER [label=\"...\"]");
     }
@@ -434,7 +423,7 @@ fn parse_event_lines(ls: &mut Lines) -> Result<Event, ParseError> {
         ..Event::default()
     };
     if let Some(l) = w.get(2) {
-        let v = l.strip_prefix("label=").ok_or(ParseError { line, msg: format!("unexpected {l}") })?;
+        let v = l.strip_prefix("label=").ok_or(Error::Line { line, msg: format!("unexpected {l}") })?;
         e.label = GameText(at(line, unquote(v))?);
     }
     e.script = parse_script_lines(ls)?;
@@ -455,7 +444,7 @@ fn parse_event_lines(ls: &mut Lines) -> Result<Event, ParseError> {
 }
 
 /// One event.
-pub fn parse_event(text: &str) -> Result<Event, ParseError> {
+pub fn parse_event(text: &str) -> Result<Event> {
     let mut ls = Lines::new(text)?;
     let e = parse_event_lines(&mut ls)?;
     if ls.peek().is_some() {
@@ -466,7 +455,7 @@ pub fn parse_event(text: &str) -> Result<Event, ParseError> {
 }
 
 /// Any number of events, one after another.
-pub fn parse_events(text: &str) -> Result<Vec<Event>, ParseError> {
+pub fn parse_events(text: &str) -> Result<Vec<Event>> {
     let mut ls = Lines::new(text)?;
     let mut out = Vec::new();
     while ls.peek().is_some() {
@@ -532,7 +521,8 @@ end
     fn errors_name_the_line() {
         let bad = "open\nblock\n  frame_rate speed=2\nend\n";
         let e = parse_script(bad).unwrap_err();
-        assert_eq!(e.line, 3);
+        assert!(matches!(e, Error::Line { line: 3, .. }), "{e}");
+        assert_eq!(e.to_string(), "line 3: frame_rate has no field speed");
         assert!(parse_script("open\nblock 1\nend\n").is_err());
         assert!(parse_script("open\nblock\n  wait count=1\n  if member pc=0\nend\n").is_err());
     }
