@@ -9,7 +9,7 @@
 
 use piney_data::field::ee;
 use piney_data::shadow::{Edge, ShadowMesh, direction};
-use piney_data::vu0::{self, F, ONE, V4, vsub};
+use piney_data::vu0::{F, ONE, Rows, V4, vsub};
 use piney_data::vu1::{cross_xy, ftoi4, itof12, lerp, plus0, project, sign};
 
 use super::draw::{Blend, Setup};
@@ -79,6 +79,8 @@ fn xyz2(p: V4, w: u32) -> Xyz2 {
 /// memory, the kicks so far.
 struct Run<'a> {
     s: &'a Setup,
+    /// The setup's `M`.
+    m: Rows,
     flags: Vec<u32>,
     carry: &'a mut Vu1Carry,
     fan_sent: bool,
@@ -130,7 +132,7 @@ impl Run<'_> {
     /// A polygon through `M`, divided: its blend by its winding, and
     /// whether it goes to the clip path.
     fn transform<const N: usize>(&self, verts: [V4; N]) -> ([V4; N], [V4; N], Blend, bool) {
-        let clip = verts.map(|v| vu0::apply(&self.s.m, v));
+        let clip = verts.map(|v| self.m.apply(v));
         let p = clip.map(project);
         let blend = self.s.blend(cross_xy(vsub(p[1], p[0]), vsub(p[2], p[0])));
         (clip, p, blend, self.outside(&p))
@@ -306,7 +308,7 @@ pub fn kicks(mesh: &ShadowMesh, s: &Setup, carry: &mut Vu1Carry) -> Vec<Kick> {
     // and 0x210's, the MAC flag and vf18 the last program left, are not
     // followed (no model's open edge reads them).
     let flags = mesh.normals.iter().map(|&n| lit(s.light, direction(n))).collect();
-    let mut run = Run { s, flags, carry, fan_sent: false, kicks: Vec::new() };
+    let mut run = Run { s, m: Rows::of(&s.m), flags, carry, fan_sent: false, kicks: Vec::new() };
     run.store(FAN_TAGS[0], [FAN_TAG[3], FAN_TAG[3]]);
     run.store(FAN_VERTEX_TAG, [0]);
     run.store(DIRECTIONS - 1, [lit(s.light, [FAN_TAG[0], FAN_TAG[1], FAN_TAG[2]])]);

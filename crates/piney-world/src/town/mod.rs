@@ -231,6 +231,7 @@ pub fn water_st(
     }
     let scale = ee::div(model.scale.to_bits(), K4096);
     let mm = model.mmats.first()?;
+    let (world, screen) = (ee::Rows::of(lw), ee::Rows::of(world_screen));
     let held = volume >= Volume::Out;
     // `x < 0` to 0, else anything not `<= top` (a NaN too) to `top`.
     let hold = |x: F, top: F| {
@@ -247,8 +248,7 @@ pub fn water_st(
             .iter()
             .map(|p| {
                 let v = p.map(|c| ee::mul(ee::from_int(i32::from(c)), scale));
-                let q = ee::apply(lw, [v[0], v[1], v[2], ONE]);
-                let r = ee::rot_trans_pers(world_screen, q);
+                let r = ee::on_screen(screen.apply(world.apply([v[0], v[1], v[2], ONE])));
                 let (sx, sy) = (ee::from_int(r[0] / 16), ee::from_int(r[1] / 16));
                 let (mut u, mut v) = (ee::sub(sx, SCREEN_X), ee::sub(sy, SCREEN_Y));
                 if held {

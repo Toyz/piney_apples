@@ -69,8 +69,9 @@ game depends only on the cores; which backend runs is a setting.
      water (28% there);
    - the draw: the vertices worked out on the CPU (39 to 54%) and copied
      (24 to 40%), every frame, which 2 and 3 below remove.
-   Before those: `ee::add` made cheaper with the same results, as both
-   renderers and the game's own state use it.
+   Before those, as both renderers and the game's own state use it: the
+   EE's arithmetic made cheaper with the same results (done, worklog 709;
+   the step 9 to 23% shorter). Next, posing done two or three times over.
 2. **Retained resources.** Today every frame re-sends vertices and
    allocates per draw. Upload each file's meshes, textures and palettes
    once, keyed by stable ids (`FileId`, `ModelId`, `TexId`); the game's

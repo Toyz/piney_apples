@@ -7,7 +7,7 @@
 //! every crate calls them from here.
 
 use crate::cc::HALF_PI;
-use crate::field::ee::{add, div, mul, negative, sqrt, sub};
+use crate::field::ee::{Wide, add, div, mul, negative, sqrt, sub};
 
 /// A float as bits.
 pub type F = u32;
@@ -34,27 +34,28 @@ pub fn to_mat4(m: &M4) -> glam::Mat4 {
 /// `a`'s rows, ((a0 x + a1 y) + a2 z) + a3 w. Also `ccCoord::_SetLWMatrix`'s
 /// parent-times-local product.
 pub fn mul_matrix(a: &M4, b: &M4) -> M4 {
-    b.map(|row| apply(a, row))
+    let a = Rows::of(a);
+    b.map(|row| a.apply(row))
 }
 
 /// `sceVu0AddVector` (0x00110888): every lane.
 pub fn vadd(a: V4, b: V4) -> V4 {
-    std::array::from_fn(|i| add(a[i], b[i]))
+    Wide::of(a).plus(Wide::of(b)).bits()
 }
 
 /// `sceVu0SubVector` (0x001108a0): every lane.
 pub fn vsub(a: V4, b: V4) -> V4 {
-    std::array::from_fn(|i| sub(a[i], b[i]))
+    Wide::of(a).minus(Wide::of(b)).bits()
 }
 
 /// `sceVu0MulVector` (0x001108b8): every lane, `a` times `b`.
 pub fn vmul(a: V4, b: V4) -> V4 {
-    std::array::from_fn(|i| mul(a[i], b[i]))
+    Wide::of(a).times(Wide::of(b)).bits()
 }
 
 /// `sceVu0ScaleVector` (0x001108d0): every lane times `s`.
 pub fn vscale(a: V4, s: F) -> V4 {
-    a.map(|x| mul(x, s))
+    Wide::of(a).times(Wide::all(s)).bits()
 }
 
 /// `sceVu0DivVector`: Q = 1 / `k` (`vdiv`), every lane times Q.
@@ -94,12 +95,24 @@ pub fn cross(a: V4, b: V4) -> V4 {
 /// `sceVu0ApplyMatrix` (0x00110668): the stored rows `m` times `v`,
 /// ((r0 x + r1 y) + r2 z) + r3 w.
 pub fn apply(m: &M4, v: V4) -> V4 {
-    std::array::from_fn(|i| {
-        let acc = mul(m[0][i], v[0]);
-        let acc = add(acc, mul(m[1][i], v[1]));
-        let acc = add(acc, mul(m[2][i], v[2]));
-        add(acc, mul(m[3][i], v[3]))
-    })
+    Rows::of(m).apply(v)
+}
+
+/// A matrix ready for many vectors: its rows held as doubles.
+#[derive(Clone, Copy)]
+pub struct Rows([Wide; 4]);
+
+impl Rows {
+    pub fn of(m: &M4) -> Rows {
+        Rows(m.map(Wide::of))
+    }
+
+    /// [`apply`].
+    pub fn apply(&self, v: V4) -> V4 {
+        let [r0, r1, r2, r3] = self.0;
+        let [x, y, z, w] = v.map(Wide::all);
+        r0.times(x).plus(r1.times(y)).plus(r2.times(z)).plus(r3.times(w)).bits()
+    }
 }
 
 /// `sceVu0TransposeMatrix` (0x00110768): the words moved, nothing computed.
@@ -241,6 +254,28 @@ mod tests {
 
     fn f(x: F) -> f32 {
         f32::from_bits(x)
+    }
+
+    /// The rows' sums as `sceVu0ApplyMatrix` runs them, one operation on
+    /// bits at a time.
+    #[test]
+    fn apply_is_its_operations_one_by_one() {
+        let mut n = 7u64;
+        let mut float = || {
+            n = n.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            // Exponents 100 to 163, and one float in 16 anything at all.
+            let bits = (n >> 32) as u32;
+            if n >> 20 & 15 == 0 { bits } else { bits & 0x807f_ffff | (100 + (bits >> 23 & 63)) << 23 }
+        };
+        for _ in 0..200_000 {
+            let m: M4 = std::array::from_fn(|_| std::array::from_fn(|_| float()));
+            let v: V4 = std::array::from_fn(|_| float());
+            let want: V4 = std::array::from_fn(|i| {
+                let acc = add(mul(m[0][i], v[0]), mul(m[1][i], v[1]));
+                add(add(acc, mul(m[2][i], v[2])), mul(m[3][i], v[3]))
+            });
+            assert_eq!(apply(&m, v), want, "{m:x?} {v:x?}");
+        }
     }
 
     #[test]

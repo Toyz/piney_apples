@@ -8,7 +8,7 @@
 pub use piney_data::cc::*;
 pub use piney_data::field::ee::{add, cmp, div, eq, from_int, le, lt, mul, sqrt, sub, to_int};
 pub use piney_data::libm::{atan2f, cosf, dsqrt_on, fabsf, fmodf, neg, sinf, sqrtf, sqrtf_on, tanf};
-pub use piney_data::vu0::{F, ONE, V4, apply, cross, dot, normalize, vadd, vscale, vscale_xyz, vsub};
+pub use piney_data::vu0::{F, ONE, Rows, V4, apply, cross, dot, normalize, vadd, vscale, vscale_xyz, vsub};
 
 /// `sqrt(dx dx + dy dy)` in double (`mula`, `madd` in singles, then
 /// `fptodp`, `sqrt`, `dptofp`): the ground distance the statics, objects,
@@ -39,8 +39,12 @@ pub fn f(x: F) -> f32 {
 /// `Q = 1 / w`, then `vftoi4` (fixed point with 4 fraction bits) of all
 /// four.
 pub fn rot_trans_pers(m: &[V4; 4], v: V4) -> [i32; 4] {
-    let p = apply(m, v);
-    let q = div(ONE, p[3]);
-    let s = |x: F| to_int(mul(x, 0x4180_0000));
-    [s(mul(p[0], q)), s(mul(p[1], q)), s(mul(p[2], q)), s(p[3])]
+    on_screen(apply(m, v))
+}
+
+/// [`rot_trans_pers`] past its matrix, for many points through one
+/// ([`Rows`]).
+pub fn on_screen(p: V4) -> [i32; 4] {
+    let [x, y, z, _] = vscale(p, div(ONE, p[3]));
+    vscale([x, y, z, p[3]], 0x4180_0000).map(to_int)
 }
