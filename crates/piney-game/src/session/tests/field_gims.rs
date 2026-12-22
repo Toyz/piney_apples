@@ -288,7 +288,7 @@ fn breath_shots() {
                 }
                 let Some(row) = found else { continue };
                 eprintln!("words {:?}: a breather, row {row}", [x, y, z]);
-                let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+                let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
                 gs.set_overlay(Mode::archive(&s));
                 let mut shots = 0;
                 for n in 0..3000u32 {
@@ -456,7 +456,7 @@ fn higher_field_shots() {
     for level in [3, 4, 5] {
         let Some(words) = field_area_by(0, false, |c| c.attrs.area_level == level) else { continue };
         let Some(mut s) = in_random_field(words) else { return };
-        let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+        let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
         gs.set_overlay(Mode::archive(&s));
         let mut pad = Pad::default();
         let mut shots = 0;
@@ -490,7 +490,7 @@ fn field_gims_shots() {
     for lake in [false, true] {
         let Some(words) = field_area(0, lake) else { return };
         let Some(mut s) = in_random_field(words) else { return };
-        let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+        let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
         gs.set_overlay(Mode::archive(&s));
         let mut pad = Pad::default();
         for n in 0..900u32 {

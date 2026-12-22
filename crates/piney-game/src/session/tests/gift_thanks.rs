@@ -77,7 +77,7 @@ impl Run {
         Some(r)
     }
 
-    fn step(&mut self, push: Buttons) -> piney_draw::Frame {
+    fn step(&mut self, push: Buttons) -> piney_render::Frame {
         self.count += 1;
         let pad = Pad { push, repeat: push, ..Pad::default() };
         let frame = self.ui.step(&pad, &self.world, &mut self.save, self.count);
@@ -99,7 +99,7 @@ impl Run {
     }
 
     /// `b` pushed, then `n` frames at rest: the last frame.
-    fn press(&mut self, b: Buttons, n: usize) -> piney_draw::Frame {
+    fn press(&mut self, b: Buttons, n: usize) -> piney_render::Frame {
         let mut f = self.step(b);
         for _ in 0..n {
             f = self.step(Buttons::NONE);
@@ -109,7 +109,7 @@ impl Run {
 
     /// Gift (her list's third row), the Health Drink, one, OK: the frame
     /// her thanks open on.
-    fn give(&mut self) -> piney_draw::Frame {
+    fn give(&mut self) -> piney_render::Frame {
         self.press(Buttons::NONE, 12);
         assert_eq!(self.ui.menu_type(), 21, "her menu");
         self.press(Buttons::DOWN, 6);
@@ -150,7 +150,7 @@ fn blackroses_thanks_shot() {
     std::fs::create_dir_all(&dir).unwrap();
     let Some(mut r) = Run::new(Volume::Mut) else { return };
     let frame = r.give();
-    let mut g = piney_gs::Gs::headless(piney_gs::Assets::new(r.archive.clone())).unwrap();
+    let mut g = crate::render::headless(r.archive.clone()).unwrap();
     g.render(&frame);
     let (w, h) = g.target_size();
     let path = format!("{dir}/mut-blackrose-thanks.png");

@@ -14,9 +14,9 @@ use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_data::save::SaveData;
 use piney_desktop::save::SaveState;
-use piney_draw::Frame;
 use piney_fieldui::book::CoverPalette;
 use piney_input::{Buttons, Pad};
+use piney_render::Frame;
 use piney_stream::event::EventStream;
 use piney_stream::file::StreamFile;
 use piney_stream::subtitle::Subtitles;
@@ -48,7 +48,7 @@ fn options(save: &SaveData, voice: Option<bool>, title_after_desktop: bool) -> O
 /// game runs.
 fn skill_names(data: &Archive) -> Option<SkillNames> {
     let w = piney_desktop::event::message::WindowTexture::read_named(data, SkillNames::FILE, SkillNames::TEXTURE)?;
-    let piney_draw::TexRef::Ccs { texture, clut, .. } = w.tex else { return None };
+    let piney_render::TexRef::Ccs { texture, clut, .. } = w.tex else { return None };
     Some(SkillNames { texture, clut, tex_h: w.tex_h })
 }
 

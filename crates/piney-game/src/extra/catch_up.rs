@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
-use piney_draw::Frame;
+use piney_render::Frame;
 
 /// A frame stepped and not yet drawn, with the overlay it was stepped
 /// under, and the last one drawn (a save state's picture).
@@ -56,7 +56,7 @@ impl CatchUp {
 
 #[cfg(test)]
 mod tests {
-    use piney_draw::{Cmd, DrawState, Prim, PrimKind, Rgba, TexRef, TexState};
+    use piney_render::{Cmd, DrawState, Prim, PrimKind, Rgba, TexRef, TexState};
 
     use super::*;
 
@@ -69,12 +69,12 @@ mod tests {
             let state = DrawState {
                 texture: Some(TexState {
                     tex: TexRef::PreviousFrame,
-                    func: piney_draw::TexFunc::Modulate,
+                    func: piney_render::TexFunc::Modulate,
                     use_alpha: false,
-                    filter: piney_draw::Filter::Nearest,
-                    wrap: piney_draw::Wrap::Clamp,
+                    filter: piney_render::Filter::Nearest,
+                    wrap: piney_render::Wrap::Clamp,
                 }),
-                ..DrawState::sprite(piney_draw::Blend::MIX, None)
+                ..DrawState::sprite(piney_render::Blend::MIX, None)
             };
             f.cmds.push(Cmd::Prim(Prim { kind: PrimKind::Sprite, gouraud: false, state, verts: Vec::new() }));
         }

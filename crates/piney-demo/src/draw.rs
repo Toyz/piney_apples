@@ -13,7 +13,7 @@ use piney_desktop::draw::anm::{
     Anm, Ctx, FOG_BLEND_F, Instance, MIN_TRANSPARENCY, OPAQUE_TRANSPARENCY, model_state, sort_key,
 };
 use piney_desktop::draw::view::View;
-use piney_draw::{Cmd, Filter, Fog, Lights, MmatDraw, ModelDraw, TexFunc, TexParams, Wrap};
+use piney_render::{Cmd, Filter, Fog, Lights, MmatDraw, ModelDraw, TexFunc, TexParams, Wrap};
 
 /// `sysLayer`'s priority (`InitCCSys` stores 0 at `sysLayer+4`).
 pub const SYS_LAYER: i16 = 0;
@@ -113,7 +113,7 @@ fn draw_instance(ctx: &mut Ctx, view: &View, file: &SceneFile, inst: &Instance, 
             lights,
             morph: Vec::new(),
             reject_outside: true,
-            div_z: piney_draw::DIV_Z,
+            div_z: piney_render::DIV_Z,
             edits: None,
         }))
     };

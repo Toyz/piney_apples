@@ -181,9 +181,9 @@ fn kyvia_third_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/a433".into());
     std::fs::create_dir_all(&dir).unwrap();
     let Some(mut s) = event_308_disc() else { return };
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     play(&mut s, 60_000, |s, frame, n| {
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let ball = match &s.stage {

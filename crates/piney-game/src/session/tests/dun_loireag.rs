@@ -266,7 +266,7 @@ fn dun_loireag_shots() {
     state.save.set_u8(offset::LAST_TOWN, 1);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut s = Session::in_world(iso, archive.clone(), None, state, None, scene, None).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap();
+    let mut gs = crate::render::headless(archive).unwrap();
     let mut pad = Pad::default();
     let mut step = |s: &mut Session, b: Buttons| {
         pad.read(&still(b));
@@ -803,7 +803,7 @@ fn grunty_shots() {
     state.save.set_u8(0x0cfc + 26, 3);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut s = Session::in_world(iso, archive.clone(), None, state, None, scene, None).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap();
+    let mut gs = crate::render::headless(archive).unwrap();
     let mut pad = Pad::default();
     let step = |s: &mut Session, pad: &mut Pad, b: Buttons| {
         pad.read(&still(b));

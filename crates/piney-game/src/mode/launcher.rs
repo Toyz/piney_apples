@@ -17,8 +17,8 @@ use piney_data::volume::{PerVolume, Volume};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::{Anm, Ctx};
 use piney_desktop::draw::kanji::{Fonts, Kanji, Names};
-use piney_draw::Frame;
 use piney_input::{Buttons, Pad};
+use piney_render::Frame;
 
 use crate::host::movie::{Played, Playing};
 use crate::host::stream::StreamPlayer;
@@ -389,7 +389,7 @@ impl LauncherMode {
             line(&mut ctx, 170.0 + 28.0 * row as f32, &format!("{mark}{}", v.title()), colour);
         }
         f = ctx.finish();
-        f.clear = piney_draw::Rgba::BLACK;
+        f.clear = piney_render::Rgba::BLACK;
         f
     }
 }
@@ -660,8 +660,7 @@ mod tests {
             if !l.menu || !l.frame.is_multiple_of(5) {
                 continue;
             }
-            let gs =
-                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(l.archive().unwrap())).unwrap());
+            let gs = gs.get_or_insert_with(|| crate::render::headless(l.archive().unwrap()).unwrap());
             gs.set_overlay(l.archive());
             gs.render(&frame);
             let (w, h) = gs.target_size();

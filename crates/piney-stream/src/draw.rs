@@ -15,7 +15,7 @@ use piney_desktop::assets::{TEX_FLAG_CLAMP, TEX_FLAG_SORTED};
 use piney_desktop::draw::anm::{Ctx, OPAQUE_TRANSPARENCY, model_lights, model_state, sort_key};
 use piney_desktop::draw::camera::frame_projection;
 use piney_desktop::draw::view::View;
-use piney_draw::{AlphaFail, AlphaTest, Cmd, Compare, Filter, Lights, MmatDraw, ModelDraw, TexFunc, TexParams, Wrap};
+use piney_render::{AlphaFail, AlphaTest, Cmd, Compare, Filter, Lights, MmatDraw, ModelDraw, TexFunc, TexParams, Wrap};
 
 use crate::scene::{Loaded, Scene};
 
@@ -218,7 +218,7 @@ fn draw_model(ctx: &mut Ctx, view: &View, loaded: &Loaded, scene: &Scene, at: Mo
     let to_screen = view.to_screen(world);
     let lights = (info.mtype & MTYPE_LIT != 0).then(|| lights(scene, world));
     // The draw environment's fog, which VU1 writes per vertex by its depth.
-    let depth_fog = scene.fog.filter(|_| fogged).map(|f| piney_draw::DepthFog {
+    let depth_fog = scene.fog.filter(|_| fogged).map(|f| piney_render::DepthFog {
         a: f.a,
         b: f.b,
         min: f.min.min(f.max),

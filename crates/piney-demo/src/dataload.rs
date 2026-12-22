@@ -15,8 +15,8 @@ use piney_desktop::draw::kanji::{Kanji, Names, dec2sjis};
 use piney_desktop::draw::sprite::Sprite;
 use piney_desktop::draw::view::LayerView;
 use piney_desktop::eef::{add, div, from_int, lt, mul, sub, to_int};
-use piney_draw::TexRef;
 use piney_input::{Buttons, Pad};
+use piney_render::TexRef;
 
 use crate::Request;
 use crate::dialog::{DialogAssets, KANJI_L, KANJI_PACKETS, LAYER_AY};

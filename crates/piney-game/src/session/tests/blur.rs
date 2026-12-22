@@ -5,8 +5,8 @@
 use std::collections::BTreeSet;
 
 use piney_battle::boss::blur::Reflex;
-use piney_draw::{Cmd, TexRef};
 use piney_input::{Buttons, Raw};
+use piney_render::{Cmd, TexRef};
 
 use super::*;
 
@@ -189,13 +189,12 @@ fn blur_shots() {
     ];
     for (name, make) in fights {
         let Some(mut s) = make() else { continue };
-        let mut gs: Option<piney_gs::Gs> = None;
+        let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
         let mut i = 0u32;
         // Every frame rendered: the feedback reads the frame before.
         fight(&mut s, 900, |s, frame| {
             i += 1;
-            let g =
-                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+            let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
             g.set_overlay(Mode::archive(s));
             g.render(frame);
             if !i.is_multiple_of(150) {

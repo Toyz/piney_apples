@@ -170,7 +170,7 @@ fn gate_hack_shots() {
     let Some(mut s) = story_19() else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/gatehack".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+    let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
     let mut pad = Pad::default();
     let mut taken: Vec<String> = Vec::new();
     let mut one_in = None;
@@ -344,7 +344,7 @@ fn gate_hack_arrival_shots() {
     let Some(mut s) = story_19() else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/gatehack".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+    let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
     let mut pad = Pad::default();
     let mut taken: Vec<String> = Vec::new();
     let mut seen: std::collections::HashMap<String, u64> = std::collections::HashMap::new();

@@ -277,10 +277,9 @@ fn dressed_room_shots() {
     for (town, areas) in
         [(0, random_areas(0, &[0, 1])), (1, random_areas(1, &[3])), (0, lake_areas(0, &[8])), (0, night())]
     {
-        let mut gs: Option<piney_gs::Gs> = None;
+        let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
         walk_dressed(town, &areas, rooms_with_pieces, 3000, |s, frame, words| {
-            let gs =
-                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+            let gs = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
             gs.set_overlay(Mode::archive(s));
             gs.render(frame);
             let Stage::Area(a) = &s.stage else { return };
@@ -382,7 +381,7 @@ fn a_lake_by_night_has_its_sky_and_fireflies() {
         .cmds
         .iter()
         .filter_map(|c| match c {
-            piney_draw::Cmd::Model(m) => Some(m.model),
+            piney_render::Cmd::Model(m) => Some(m.model),
             _ => None,
         })
         .take(4)

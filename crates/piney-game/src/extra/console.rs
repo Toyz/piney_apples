@@ -13,8 +13,8 @@ use std::cell::Cell;
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::kanji::{Fonts, Kanji, Names};
 use piney_desktop::draw::view::View;
-use piney_draw::Frame;
-use piney_gs::Overlay;
+use piney_render::Frame;
+use piney_render::Overlay;
 
 /// Answer lines kept.
 const LOG_KEEP: usize = 1000;

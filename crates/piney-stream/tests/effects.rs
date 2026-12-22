@@ -11,8 +11,8 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use piney_data::iso::Iso;
-use piney_draw::{AlphaTest, Cmd, Filter, PrimKind, TexRef, Wrap};
 use piney_input::Pad;
+use piney_render::{AlphaTest, Cmd, Filter, PrimKind, TexRef, Wrap};
 use piney_stream::effect::{Cue, Rand, Str7100};
 use piney_stream::{Options, Request, SkillNames, Stream};
 

@@ -66,8 +66,8 @@ pub struct FogParams {
 
 impl FogParams {
     /// VU1's fog by depth as this `SetFog` leaves `ccDrawEnv`.
-    pub fn depth(&self) -> piney_draw::DepthFog {
-        piney_draw::DepthFog::set_fog(self.near, self.far, self.near_rate, self.far_rate, self.colour)
+    pub fn depth(&self) -> piney_render::DepthFog {
+        piney_render::DepthFog::set_fog(self.near, self.far, self.near_rate, self.far_rate, self.colour)
     }
 }
 
@@ -95,7 +95,7 @@ pub struct TownLights {
 
 impl TownLights {
     /// [`TownLights::fog`] as VU1 fogs a model by depth.
-    pub fn depth_fog(&self) -> Option<piney_draw::DepthFog> {
+    pub fn depth_fog(&self) -> Option<piney_render::DepthFog> {
         self.fog.map(|f| f.depth())
     }
 }
@@ -327,13 +327,13 @@ impl WaterZero {
     }
 
     /// The model's texture coordinates and texture as the draw sends them.
-    pub(crate) fn edits(&self) -> piney_data::keyed::SharedSync<piney_draw::VertexEdits> {
+    pub(crate) fn edits(&self) -> piney_data::keyed::SharedSync<piney_render::VertexEdits> {
         let st = self.st.iter().flatten().enumerate().map(|(i, &st)| (0, i as u32, st)).collect();
         // MakePacketDrawBuffTrans: the picture point-sampled into the
         // 128 x 128 texture the water samples (WORLD +0x53bc, a town's
         // +0x1d4).
-        let tex = piney_draw::TexRef::SampledFrame { width: 128, height: 128 };
-        piney_data::keyed::SharedSync::new(piney_draw::VertexEdits { st, tex: Some(tex), ..Default::default() })
+        let tex = piney_render::TexRef::SampledFrame { width: 128, height: 128 };
+        piney_data::keyed::SharedSync::new(piney_render::VertexEdits { st, tex: Some(tex), ..Default::default() })
     }
 }
 
@@ -655,7 +655,7 @@ pub struct AnimDraw<'a> {
     /// The texture offsets in place of the animation's own.
     pub rows: Option<&'a HashMap<u32, [u8; 2]>>,
     /// Lights for the lit models (mtype bit 0) at their world matrices.
-    pub lights: Option<&'a dyn Fn(Mat4) -> piney_draw::Lights>,
+    pub lights: Option<&'a dyn Fn(Mat4) -> piney_render::Lights>,
     pub fog: draw::Fogging,
     /// The anm's blend (`ccAnm::SetBlendType(t)`).
     pub blend: Option<u8>,

@@ -3,7 +3,7 @@
 //! OUT.png ...]`, `--help` lists them) and piney-apples's game mode with its
 //! build. One mode on the game's own clock (NTSC 59.94, a game frame every
 //! `frameRate` vertical blanks), the pad read as `ccPad::Read` reads it and
-//! each draw list drawn as the GS draws it (`piney-gs`) in a 512 x 448 frame
+//! each draw list drawn by the renderer ([`render`]) in a 512 x 448 frame
 //! at 4:3. Modes: `game` (power-on), `desktop`, `world[:N]`, `field:N[/...]`,
 //! `dungeon:N`, `story:N`, `test-card[:FILE]`, `loose:PATH`.
 #![forbid(unsafe_code)]
@@ -11,6 +11,7 @@
 mod extra;
 mod host;
 mod mode;
+mod render;
 mod session;
 pub mod settings;
 
@@ -24,8 +25,8 @@ use std::time::Instant;
 use piney_audio::Audio;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
-use piney_gs::{Assets, Gs, Pcrtc, Presenter};
 use piney_input::{Buttons, Pad, Raw};
+use piney_render::{Assets, Gpu, Pcrtc, Presenter, Renderer};
 use piney_world::area::SceneTarget;
 use winit::application::ApplicationHandler;
 use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, MouseScrollDelta, WindowEvent};
@@ -113,7 +114,7 @@ struct App {
     presented: Instant,
     /// Held until the window's device exists.
     assets: Option<Assets>,
-    gs: Option<Gs>,
+    renderer: Option<Box<dyn Renderer>>,
     /// The GPU the window's device is on, as `memory` and the log say it.
     adapter: Option<String>,
     win: Option<Display>,
@@ -297,14 +298,14 @@ impl App {
         match key {
             Key::Fullscreen => self.show_fullscreen(),
             Key::Vsync => {
-                if let (Some(gs), Some(w)) = (&self.gs, &mut self.win) {
+                if let (Some(renderer), Some(w)) = (&self.renderer, &mut self.win) {
                     w.config.present_mode = present_mode(self.screen.vsync);
-                    w.surface.configure(gs.device(), &w.config);
+                    w.surface.configure(&renderer.gpu().device, &w.config);
                 }
             }
             Key::RenderScale => {
-                if let Some(gs) = &mut self.gs {
-                    gs.set_scale(self.screen.render_scale);
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_scale(self.screen.render_scale);
                 }
             }
             Key::HudScale | Key::MinimapScale => self.mode.set_hud(self.screen.hud()),
@@ -403,7 +404,7 @@ impl App {
     }
 
     /// The console's `memory`: the process's (where the system says it
-    /// here), the GPU adapter, and what the GS holds ([`Gs::memory`]).
+    /// here), the GPU adapter, and what the renderer holds ([`Renderer::memory`]).
     fn memory(&self) -> String {
         let mut lines = vec![process_memory().unwrap_or_else(|| "process: see the system's monitor".into())];
         lines.push(match self.ring.span() {
@@ -417,8 +418,8 @@ impl App {
             None => "rewind: nothing kept".into(),
         });
         lines.extend(self.adapter.clone());
-        if let Some(gs) = &self.gs {
-            lines.push(gs.memory().to_string());
+        if let Some(renderer) = &self.renderer {
+            lines.push(renderer.memory().to_string());
         }
         lines.join("\n")
     }
@@ -485,9 +486,9 @@ impl App {
                 return;
             }
         };
-        if let Some(gs) = &mut self.gs {
-            gs.set_archive(booted.archive.clone());
-            gs.set_overlay(None);
+        if let Some(renderer) = &mut self.renderer {
+            renderer.set_archive(booted.archive.clone());
+            renderer.set_overlay(None);
         }
         // The launcher's sound goes before the game's opens.
         self.audio = None;
@@ -538,8 +539,8 @@ impl App {
             match q.frame(live) {
                 quit::Answer::Quit => self.exit = true,
                 quit::Answer::Back => {
-                    if let Some(gs) = &mut self.gs {
-                        gs.render(&q.backdrop());
+                    if let Some(renderer) = &mut self.renderer {
+                        renderer.render(&q.backdrop());
                     }
                     self.quit = None;
                     self.keyboard.release_all();
@@ -555,8 +556,8 @@ impl App {
             let title = self.mode.title();
             self.record.pad(&still, || format!("{} quit prompt | {} | {title}", self.frame_no, pad_bytes(&still)));
             let f = self.mode.step(&self.pad);
-            if let Some(gs) = &mut self.gs {
-                gs.set_looks(self.mode.looks());
+            if let Some(renderer) = &mut self.renderer {
+                renderer.set_looks(self.mode.looks());
             }
             handle(self.mode.take_events(), self.audio.as_ref());
             if let Some(a) = &self.audio {
@@ -564,19 +565,19 @@ impl App {
             }
             self.keep_rewind_state(Some(&f));
             let mut picture = None;
-            if let Some(gs) = &mut self.gs {
-                gs.set_overlay(self.mode.archive());
-                gs.render(&f);
-                let (w, h) = gs.target_size();
-                picture = Some((w as u16, h as u16, gs.read_back()));
+            if let Some(renderer) = &mut self.renderer {
+                renderer.set_overlay(self.mode.archive());
+                renderer.render(&f);
+                let (w, h) = renderer.target_size();
+                picture = Some((w as u16, h as u16, renderer.read_back()));
             }
             if let Some(q) = &mut self.quit {
                 q.hold(picture, self.audio.as_ref());
             }
             return;
         };
-        if let Some(gs) = &mut self.gs {
-            gs.render(&frame);
+        if let Some(renderer) = &mut self.renderer {
+            renderer.render(&frame);
         }
     }
 
@@ -633,9 +634,9 @@ impl App {
                     Ok(picture) => {
                         // The picture the state was taken on, drawn, so a
                         // frame that samples the one before reads it.
-                        if let (Some(gs), Some(p)) = (&mut self.gs, &picture) {
-                            gs.set_overlay(self.mode.archive());
-                            gs.render(p);
+                        if let (Some(renderer), Some(p)) = (&mut self.renderer, &picture) {
+                            renderer.set_overlay(self.mode.archive());
+                            renderer.render(p);
                         }
                         self.undrawn.replaced(picture);
                         // Another time line: the rewind begins again.
@@ -662,7 +663,7 @@ impl App {
 
     /// After a frame of the game: a state kept for the rewind on every
     /// [`rewind::EVERY`]th, `picture` the frame's.
-    fn keep_rewind_state(&mut self, picture: Option<&piney_draw::Frame>) {
+    fn keep_rewind_state(&mut self, picture: Option<&piney_render::Frame>) {
         if !self.rewind.on || !self.frame_no.is_multiple_of(rewind::EVERY) {
             return;
         }
@@ -703,9 +704,9 @@ impl App {
         let Some(back) = holding.back.as_ref().filter(|_| moved) else { return };
         match self.ring.picture(back, against) {
             Ok(Some(p)) => {
-                if let Some(gs) = &mut self.gs {
-                    gs.set_overlay(self.mode.archive());
-                    gs.render(&p);
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_overlay(self.mode.archive());
+                    renderer.render(&p);
                 }
             }
             Ok(None) => {}
@@ -752,9 +753,9 @@ impl App {
         };
         match live.restore(s) {
             Ok(picture) => {
-                if let (Some(gs), Some(p)) = (&mut self.gs, &picture) {
-                    gs.set_overlay(self.mode.archive());
-                    gs.render(p);
+                if let (Some(renderer), Some(p)) = (&mut self.renderer, &picture) {
+                    renderer.set_overlay(self.mode.archive());
+                    renderer.render(p);
                 }
                 self.undrawn.replaced(picture);
                 format!("Rewound to frame {frame}")
@@ -877,8 +878,8 @@ impl App {
                 });
             }
             let frame = self.mode.step(&self.pad);
-            if let Some(gs) = &mut self.gs {
-                gs.set_looks(self.mode.looks());
+            if let Some(renderer) = &mut self.renderer {
+                renderer.set_looks(self.mode.looks());
             }
             if let Some(on) = self.mode.vibration() {
                 self.actuator.sw = on;
@@ -902,10 +903,10 @@ impl App {
             }
             // Drawn when presented, or when the next frame samples it (a
             // stream's feedback).
-            if let Some(gs) = &mut self.gs {
+            if let Some(renderer) = &mut self.renderer {
                 self.undrawn.stepped(frame, self.mode.archive(), |f, overlay| {
-                    gs.set_overlay(overlay);
-                    gs.render(f);
+                    renderer.set_overlay(overlay);
+                    renderer.render(f);
                 });
             }
             let picture = self.undrawn.latest().cloned();
@@ -931,16 +932,16 @@ impl App {
 
     /// The frame a redraw held back, drawn.
     fn draw(&mut self) {
-        if let Some(gs) = &mut self.gs {
+        if let Some(renderer) = &mut self.renderer {
             self.undrawn.draw(|f, overlay| {
-                gs.set_overlay(overlay);
-                gs.render(f);
+                renderer.set_overlay(overlay);
+                renderer.render(f);
             });
         }
     }
 
-    /// The window's surface on a new device, the GS put on it: the first
-    /// one, or another after the last was lost ([`Gs::lost`]).
+    /// The window's surface on a new device, the renderer put on it: the first
+    /// one, or another after the last was lost ([`Gpu::lost`]).
     fn open_display(&mut self, window: Arc<Window>) -> Result<Display, String> {
         let instance = self.instance.get_or_insert_with(|| {
             wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle(Box::new(self.display.clone())))
@@ -978,23 +979,21 @@ impl App {
         }
         surface.configure(&device, &config);
         let presenter = Presenter::new(&device, config.format);
-        let gs = match self.gs.take() {
-            Some(gs) => gs.renewed(device, queue),
+        let gpu = Gpu::new(device, queue);
+        match &mut self.renderer {
+            Some(renderer) => renderer.renew(gpu),
             None => {
                 let assets = self.assets.take().ok_or("assets already taken")?;
-                let mut gs = Gs::new(device, queue, assets);
-                gs.set_scale(self.screen.render_scale);
-                gs
+                self.renderer.insert(render::on(gpu, assets)).set_scale(self.screen.render_scale);
             }
-        };
-        self.gs = Some(gs);
+        }
         Ok(Display { window, surface, config, presenter })
     }
 
     /// Issue #65: a device lost (a driver reset, say) is made again, the
     /// game going on; the picture comes back with the next frame.
     fn renew_lost_device(&mut self) {
-        if !self.gs.as_ref().is_some_and(Gs::lost) {
+        if !self.renderer.as_ref().is_some_and(|r| r.gpu().lost()) {
             return;
         }
         let Some(w) = self.win.take() else { return };
@@ -1012,11 +1011,11 @@ impl App {
 
     fn present(&mut self) {
         let speed = self.fast_speed();
-        let (Some(gs), Some(w)) = (&self.gs, &mut self.win) else { return };
+        let (Some(renderer), Some(w)) = (&self.renderer, &mut self.win) else { return };
         let frame = match w.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
-                w.surface.configure(gs.device(), &w.config);
+                w.surface.configure(&renderer.gpu().device, &w.config);
                 return;
             }
             _ => return,
@@ -1043,10 +1042,11 @@ impl App {
             }
             None => overlay,
         };
-        let commands = w.presenter.present(gs, &view, w.config.width, w.config.height, crtc, overlay.as_ref());
-        gs.queue().submit([commands]);
+        let commands =
+            w.presenter.present(renderer.as_ref(), &view, w.config.width, w.config.height, crtc, overlay.as_ref());
+        renderer.gpu().queue.submit([commands]);
         w.window.pre_present_notify();
-        gs.queue().present(frame);
+        renderer.gpu().queue.present(frame);
     }
 }
 
@@ -1094,13 +1094,13 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::Resized(size) => {
-                if let (Some(gs), Some(w)) = (&self.gs, &mut self.win)
+                if let (Some(renderer), Some(w)) = (&self.renderer, &mut self.win)
                     && size.width > 0
                     && size.height > 0
                 {
                     w.config.width = size.width;
                     w.config.height = size.height;
-                    w.surface.configure(gs.device(), &w.config);
+                    w.surface.configure(&renderer.gpu().device, &w.config);
                     // The size to come back to, out of fullscreen.
                     if !self.screen.fullscreen && !w.window.is_maximized() {
                         let logical = size.to_logical::<f64>(w.window.scale_factor());
@@ -2056,14 +2056,14 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 return ExitCode::from(2);
             }
         };
-        let mut gs = match Gs::headless(assets) {
+        let mut renderer = match Gpu::headless().map(|gpu| render::on(gpu, assets)) {
             Ok(g) => g,
             Err(e) => {
                 tracing::error!("no GPU: {e}");
                 return ExitCode::from(1);
             }
         };
-        gs.set_scale(display.render_scale);
+        renderer.set_scale(display.render_scale);
         mode.set_hud(display.hud());
         mode.set_rules(&rule_lines);
         let mut pad = Pad::default();
@@ -2089,31 +2089,32 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         // `--webp`: the frames kept, and the vertical blanks since the last.
         let mut recorder: Option<webp::Recorder> = None;
         let mut since = 0u32;
-        let record = |gs: &Gs, f: u32, rate: u32, recorder: &mut Option<webp::Recorder>, since: &mut u32| {
-            if webp_out.is_none() || f < webp_from {
-                return;
-            }
-            *since += rate;
-            if !(f - webp_from).is_multiple_of(webp_every) {
-                return;
-            }
-            let (w, h) = gs.target_size();
-            if recorder.is_none() {
-                match webp::Recorder::new(w, h, webp_quality) {
-                    Ok(r) => *recorder = Some(r),
-                    Err(e) => {
-                        tracing::error!("{e}");
-                        return;
+        let record =
+            |renderer: &dyn Renderer, f: u32, rate: u32, recorder: &mut Option<webp::Recorder>, since: &mut u32| {
+                if webp_out.is_none() || f < webp_from {
+                    return;
+                }
+                *since += rate;
+                if !(f - webp_from).is_multiple_of(webp_every) {
+                    return;
+                }
+                let (w, h) = renderer.target_size();
+                if recorder.is_none() {
+                    match webp::Recorder::new(w, h, webp_quality) {
+                        Ok(r) => *recorder = Some(r),
+                        Err(e) => {
+                            tracing::error!("{e}");
+                            return;
+                        }
                     }
                 }
-            }
-            if let Some(r) = recorder.as_mut()
-                && let Err(e) = r.add(&gs.read_back(), *since)
-            {
-                tracing::error!("{e}");
-            }
-            *since = 0;
-        };
+                if let Some(r) = recorder.as_mut()
+                    && let Err(e) = r.add(&renderer.read_back(), *since)
+                {
+                    tracing::error!("{e}");
+                }
+                *since = 0;
+            };
         let mut ran = 0u32;
         // Under `--fast`, the frames not shown, drawn only when a later
         // one reads them (as the window's fast-forward).
@@ -2151,8 +2152,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                             (&archive, &iso, card.as_deref()),
                         );
                         if let Ok(Some(p)) = &answer {
-                            gs.set_overlay(mode.archive());
-                            gs.render(p);
+                            renderer.set_overlay(mode.archive());
+                            renderer.render(p);
                         }
                         if let Ok(p) = &answer
                             && l.starts_with("state_load")
@@ -2179,8 +2180,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                             .and_then(|s| headless_states.live(mode.as_mut(), &mut pad).restore(s));
                         if let Ok(p) = &answer {
                             if let Some(p) = p {
-                                gs.set_overlay(mode.archive());
-                                gs.render(p);
+                                renderer.set_overlay(mode.archive());
+                                renderer.render(p);
                             }
                             undrawn.replaced(p.clone());
                         }
@@ -2220,18 +2221,18 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 let answer = q.frame(&raw);
                 println!("frame {f}: quit prompt {answer:?}");
                 let frame = q.picture(mode.frame_rate());
-                gs.render(&frame);
-                record(&gs, f, mode.frame_rate(), &mut recorder, &mut since);
+                renderer.render(&frame);
+                record(renderer.as_ref(), f, mode.frame_rate(), &mut recorder, &mut since);
                 ran = f + 1;
                 if answer != quit::Answer::Open {
-                    gs.render(&q.backdrop());
+                    renderer.render(&q.backdrop());
                     prompt = None;
                 }
                 if let Some(n) = every.filter(|&n| n > 0 && (f + 1) % n == 0) {
                     let _ = n;
-                    let (w, h) = gs.target_size();
+                    let (w, h) = renderer.target_size();
                     let path = format!("{stem}-{:06}.png", f + 1);
-                    if let Err(e) = std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())) {
+                    if let Err(e) = std::fs::write(&path, piney_data::png::encode(w, h, &renderer.read_back())) {
                         tracing::warn!("{path}: {e}");
                     }
                 }
@@ -2239,7 +2240,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             }
             pad.read(&raw);
             let mut frame = mode.step(&pad);
-            gs.set_looks(mode.looks());
+            renderer.set_looks(mode.looks());
             headless_states.stepped();
             if to_end && mode.finished() {
                 break;
@@ -2256,8 +2257,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 || webp_out.is_some() && f >= webp_from && (f - webp_from).is_multiple_of(webp_every);
             let shown = (f + 1).is_multiple_of(fast_every) || f + 1 == frames;
             undrawn.stepped(frame, mode.archive(), |fr, overlay| {
-                gs.set_overlay(overlay);
-                gs.render(fr);
+                renderer.set_overlay(overlay);
+                renderer.render(fr);
             });
             if rewind_config.on && headless_states.frame_no().is_multiple_of(rewind::EVERY) {
                 let rate = mode.frame_rate().max(1);
@@ -2271,22 +2272,22 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             }
             if shown || asked || prompt.is_some() || boot_path.is_some() {
                 undrawn.draw(|fr, overlay| {
-                    gs.set_overlay(overlay);
-                    gs.render(fr);
+                    renderer.set_overlay(overlay);
+                    renderer.render(fr);
                 });
             }
             // The prompt opened this frame: this picture held under it.
             if let Some(q) = prompt.as_mut() {
-                let (w, h) = gs.target_size();
-                q.hold(Some((w as u16, h as u16, gs.read_back())), None);
+                let (w, h) = renderer.target_size();
+                q.hold(Some((w as u16, h as u16, renderer.read_back())), None);
             }
-            record(&gs, f, mode.frame_rate(), &mut recorder, &mut since);
+            record(renderer.as_ref(), f, mode.frame_rate(), &mut recorder, &mut since);
             ran = f + 1;
             if let Some(n) = every.filter(|&n| n > 0 && (f + 1) % n == 0) {
                 let _ = n;
-                let (w, h) = gs.target_size();
+                let (w, h) = renderer.target_size();
                 let path = format!("{stem}-{:06}.png", f + 1);
-                if let Err(e) = std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())) {
+                if let Err(e) = std::fs::write(&path, piney_data::png::encode(w, h, &renderer.read_back())) {
                     tracing::warn!("{path}: {e}");
                 }
                 println!("{path}: {}", mode.title());
@@ -2300,7 +2301,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                     ..options.clone()
                 }) {
                     Ok(b) => {
-                        gs.set_archive(b.archive.clone());
+                        renderer.set_archive(b.archive.clone());
                         mode = b.mode;
                         println!("launcher: {} at frame {}", b.volume.title(), f + 1);
                     }
@@ -2309,13 +2310,13 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             }
         }
         undrawn.draw(|fr, overlay| {
-            gs.set_overlay(overlay);
-            gs.render(fr);
+            renderer.set_overlay(overlay);
+            renderer.render(fr);
         });
         let full = |p: &str| std::fs::canonicalize(p).map_or_else(|_| p.to_string(), |a| a.display().to_string());
         if !out.is_empty() {
-            let (w, h) = gs.target_size();
-            if let Err(e) = std::fs::write(&out, piney_data::png::encode(w, h, &gs.read_back())) {
+            let (w, h) = renderer.target_size();
+            if let Err(e) = std::fs::write(&out, piney_data::png::encode(w, h, &renderer.read_back())) {
                 tracing::error!("{out}: {e}");
                 return ExitCode::from(1);
             }
@@ -2370,7 +2371,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         window_size: display.window,
         presented: Instant::now(),
         assets: Some(assets),
-        gs: None,
+        renderer: None,
         adapter: None,
         win: None,
         display: event_loop.owned_display_handle(),

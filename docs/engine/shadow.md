@@ -355,9 +355,9 @@ piney_desktop::draw::shadow      draw (draw.rs): ccShadowModel::Draw to a Setup
                            Prelude, what the owner's ccObj::Draw leaves
 piney_desktop::draw::layers      Layers::shadows; flatten puts each pass on its
                            layer
-piney_draw                 Cmd::Shadow(ShadowPass), ShadowTri::pixels (the
+piney_render                 Cmd::Shadow(ShadowPass), ShadowTri::pixels (the
                            GS's pixels and Z, exactly)
-piney_gs::shadow           the pass on the GPU: the Z copy, the counts
+piney_render_classic::shadow           the pass on the GPU: the Z copy, the counts
                            (R16Float, additive), the alpha, the composite
 piney_desktop::draw::soft        the same on the CPU, exactly
 piney_world::draw          go_shadows (GO's packets from the area's distant
@@ -414,7 +414,7 @@ unsigned (ZTST GREATER).
   parent's address, 0); every box, check and kicked word the same as the
   port's Prelude gives.
 
-`piney-gs`'s `shadows_darken_where_a_volume_meets_the_floor` renders a
+`piney-render-classic`'s `shadows_darken_where_a_volume_meets_the_floor` renders a
 pass over a floor on the GPU; piney-desktop's `groups_by_alpha_descending`
 and `a_box_casts_a_closed_volume`; the session test
 `kite_casts_his_shadow` walks Kite in story area 14's field and in Mac

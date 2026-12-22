@@ -6,7 +6,7 @@
 //! drawn around (2048, 2048): XYOFFSET_1 is (0x7000, 0x7200) in 12.4.
 
 use glam::{Mat4, Vec4};
-use piney_draw::Scissor;
+use piney_render::Scissor;
 
 use piney_data::vu0::{M4, to_mat4};
 

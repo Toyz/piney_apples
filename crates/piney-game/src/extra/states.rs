@@ -17,9 +17,9 @@ use std::sync::Arc;
 use piney_audio::{Audio, AudioState};
 use piney_controls::{Keycap, PadButton};
 use piney_data::archive::Archive;
-use piney_draw::Frame;
 use piney_input::actuator::Actuator;
 use piney_input::{Buttons, Pad, Raw};
+use piney_render::Frame;
 
 use crate::mode::Mode;
 use crate::session::{SessionState, SessionView};
@@ -38,7 +38,7 @@ pub fn notice(
     width: u32,
     height: u32,
     line: &str,
-) -> Option<piney_gs::Overlay> {
+) -> Option<piney_render::Overlay> {
     crate::extra::fast::band(fonts, width, height, line, false)
 }
 

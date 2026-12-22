@@ -19,8 +19,8 @@ use piney_data::tables::nameentry as ne;
 use piney_data::tables::sjis::encode;
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
-use piney_draw::{Frame, TexRef};
 use piney_input::{Buttons, Pad};
+use piney_render::{Frame, TexRef};
 
 use crate::assets::{FONT_FILE, read_fonts};
 use crate::draw::anm::Ctx;

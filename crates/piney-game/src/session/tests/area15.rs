@@ -360,7 +360,7 @@ fn game_over_shots() {
     let Some((iso, archive)) = disc() else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/gameover".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive.clone())).unwrap();
+    let mut gs = crate::render::headless(archive.clone()).unwrap();
     let mut s = start(&iso, &archive, Some(14));
     hold(&mut s, 128, 128, 400, |s| playing(s).is_some());
     wait(&mut s, 30);
@@ -406,7 +406,7 @@ fn kite_casts_his_shadow() {
             .cmds
             .iter()
             .find_map(|c| match c {
-                piney_draw::Cmd::Shadow(p) => Some(p),
+                piney_render::Cmd::Shadow(p) => Some(p),
                 _ => None,
             })
             .unwrap_or_else(|| panic!("{name}: no shadow pass"));
@@ -420,7 +420,7 @@ fn kite_casts_his_shadow() {
         };
         let with = render(&frame);
         let mut bare = frame.clone();
-        bare.cmds.retain(|c| !matches!(c, piney_draw::Cmd::Shadow(_)));
+        bare.cmds.retain(|c| !matches!(c, piney_render::Cmd::Shadow(_)));
         let without = render(&bare);
         let dark = (0..512 * 448).filter(|&i| with[4 * i] < without[4 * i]).count();
         eprintln!("{name}: {tris} triangles, {dark} pixels darkened");
@@ -438,7 +438,7 @@ fn field_shadow_shots() {
     let Some((iso, archive)) = disc() else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/shadow/shots".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive.clone())).unwrap();
+    let mut gs = crate::render::headless(archive.clone()).unwrap();
     for (name, field) in [("field", Some(14)), ("town", None)] {
         let mut s = start(&iso, &archive, field);
         if field.is_some() {
@@ -459,8 +459,8 @@ fn field_shadow_shots() {
                 let (w, h) = gs.target_size();
                 let with = gs.read_back();
                 std::fs::write(format!("{dir}/{name}-{f:03}.png"), piney_data::png::encode(w, h, &with)).unwrap();
-                let mut bare = frame.clone();
-                bare.cmds.retain(|c| !matches!(c, piney_draw::Cmd::Shadow(_)));
+                let mut bare = frame;
+                bare.cmds.retain(|c| !matches!(c, piney_render::Cmd::Shadow(_)));
                 gs.render(&bare);
                 let without = gs.read_back();
                 let n = (0..(w * h) as usize).filter(|&i| with[4 * i..4 * i + 3] != without[4 * i..4 * i + 3]).count();

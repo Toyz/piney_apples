@@ -56,7 +56,7 @@ fn mac_anu_players_chat() {
 fn mac_anu_chat_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/chat".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let mut taken = 0;
     mac_anu(3600, |s, f, frame| {
         let Stage::Area(w) = &s.stage else { return false };
@@ -66,7 +66,7 @@ fn mac_anu_chat_shots() {
         if w.ui().chat_speakers().is_empty() || f % 20 != 0 {
             return false;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (wd, ht) = g.target_size();
@@ -121,7 +121,7 @@ fn member_chat_shot() {
     let Some((mut s, mut f)) = story_to_field(0) else { return };
     let mut log = Vec::new();
     story_until(&mut s, &mut f, "menu_ban false", 60, &mut log);
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let mut n = 0u64;
     let mut open = None;
     walk_to_east_portal_frames(&mut s, 1500, true, |s, frame| {
@@ -137,8 +137,7 @@ fn member_chat_shot() {
             open = Some(n);
         }
         if open.is_some_and(|o| n == o + 20) {
-            let g =
-                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+            let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
             g.set_overlay(Mode::archive(s));
             g.render(frame);
             let (wd, ht) = g.target_size();
@@ -300,7 +299,7 @@ fn chat_a_member_to_heal_in_a_fight() {
 fn chat_member_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/chat_member".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let (mut open, mut since, mut taken, mut ordered) = (-1, 0u32, Vec::new(), false);
     let run = chat_member_heal(|s, frame| {
         let Stage::Area(a) = &s.stage else { return };
@@ -320,7 +319,7 @@ fn chat_member_shots() {
             return;
         }
         taken.push(t);
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (wd, ht) = g.target_size();

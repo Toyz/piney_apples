@@ -83,7 +83,7 @@ impl ModelInfo {
 /// One CCSF file with what the desktop draws from it: disc data, held as
 /// a [`Keyed`] by its archive and stem ("" for [`SceneFile::empty`]).
 pub struct SceneFile {
-    /// The archive member's stem, as [`piney_draw::TexRef::Ccs`] names it.
+    /// The archive member's stem, as [`piney_render::TexRef::Ccs`] names it.
     pub stem: String,
     /// The archive it is of.
     origin: Origin,
@@ -227,7 +227,7 @@ pub fn read_fonts(volume: Volume, archive: &Archive) -> Result<Fonts> {
     let tex = font.find_object(names::TEX_XASC00);
     let clut = textures.iter().find(|t| Some(t.object) == tex).map(|t| t.clut).filter(|o| cluts.contains_key(o));
     let clut = clut.ok_or_else(|| Error::NotFound(names::TEX_XASC00.into()))?;
-    let palette = piney_draw::Colours::keyed(FileKey::of(archive, FONT_FILE), clut, &cluts);
+    let palette = piney_render::Colours::keyed(FileKey::of(archive, FONT_FILE), clut, &cluts);
     Ok(Fonts::with_palette(volume, palette))
 }
 

@@ -3142,7 +3142,7 @@ port reads a gimmick's file when one is made, so it keeps no list.
   145-150, 205, 231-232, 247-248 and 293-296 have one. The palette form,
   `ccClump`/`ccModel::ChangeClut(clut, old)` at 0x0013d530/0x0013aad0,
   changes every material whose palette is `old`. The port carries both as
-  `ModelDraw::clut_swaps`, folded by `piney_draw::clut_of`);
+  `ModelDraw::clut_swaps`, folded by `piney_render::clut_of`);
 - a `ccAnm` on the clump playing `anmTbl[6]` (the wait), its notes going to
   `ccEnemyCheckNote`;
 - a middle boss: `CMP_trall` of `ccsc2` with a second `ccAnm` playing the

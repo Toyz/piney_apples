@@ -32,8 +32,8 @@ use piney_data::pcm::Pcm;
 use piney_data::{Error, Result};
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::view::View;
-use piney_draw::{Frame, Rgba};
 use piney_input::{Buttons, Pad};
+use piney_render::{Frame, Rgba};
 
 use crate::effect::{Cue, Rand, Task};
 use crate::file::StreamFile;
@@ -409,7 +409,7 @@ impl Stream {
             tables: effect::Tables {
                 skill_names: opts.skill_names.map(|n| {
                     let tex =
-                        piney_draw::TexRef::Ccs { file: SkillNames::FILE.into(), texture: n.texture, clut: n.clut };
+                        piney_render::TexRef::Ccs { file: SkillNames::FILE.into(), texture: n.texture, clut: n.clut };
                     (tex, n.tex_h)
                 }),
                 parody: opts.parody,
@@ -522,7 +522,7 @@ impl Stream {
     /// The effect task's packets on the last step, (layer, commands) in the
     /// order it sent them; after [`Stream::new`], its first pass (the frame
     /// before the scene's first). Already in the step's frame.
-    pub fn effect_draws(&self) -> &[(i16, Vec<piney_draw::Cmd>)] {
+    pub fn effect_draws(&self) -> &[(i16, Vec<piney_render::Cmd>)] {
         &self.effect_draws
     }
 
@@ -923,7 +923,7 @@ impl Stream {
         let skip = self.skip_pushed(pad);
         let cues = self.notes();
         let Some(scene) = self.scene.as_mut() else { return };
-        scene.div_z = self.div_z.map_or(piney_draw::DIV_Z, f32::from_bits);
+        scene.div_z = self.div_z.map_or(piney_render::DIV_Z, f32::from_bits);
         draw::draw(ctx, &self.loaded, scene);
         self.draw_effect_nodes(ctx);
         let Some(scene) = self.scene.as_mut() else { return };

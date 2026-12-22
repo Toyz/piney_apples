@@ -174,7 +174,7 @@ pub struct Char {
     /// +0xa6-+0xac: the affect's tint.
     pub affect: AffectColour,
     /// The blend the last [`Char::fade`] set (`ccDrawEnv::SetFogBlend`).
-    pub blend: Option<piney_draw::Fog>,
+    pub blend: Option<piney_render::Fog>,
 }
 
 /// `affectColorFix` (+0xa6), `affectColorCnt` (+0xa8), `affectColorRate`
@@ -192,7 +192,7 @@ impl AffectColour {
     /// the fix, the rate as it is; else a flash counting its rate down by
     /// its count, cleared at 0; none at rate 0 (the condition's tint, which
     /// a town's characters do not have, comes after).
-    pub fn blend(&mut self) -> Option<piney_draw::Fog> {
+    pub fn blend(&mut self) -> Option<piney_render::Fog> {
         if self.fix == 0 {
             if self.rate == 0 {
                 return None;

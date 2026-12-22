@@ -9,7 +9,7 @@
 use piney_data::archive::Archive;
 use piney_data::ccs::Ccs;
 use piney_data::names;
-use piney_draw::TexRef;
+use piney_render::TexRef;
 
 use crate::draw::anm::Ctx;
 use crate::draw::anm::TextRun;

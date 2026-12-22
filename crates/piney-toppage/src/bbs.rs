@@ -17,8 +17,8 @@ use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::kanji::{Fonts, Names};
 use piney_desktop::draw::sprite::Sprite;
-use piney_draw::TexRef;
 use piney_input::Buttons;
+use piney_render::TexRef;
 
 use crate::Request;
 use crate::content::{MsgList, ThreadList};

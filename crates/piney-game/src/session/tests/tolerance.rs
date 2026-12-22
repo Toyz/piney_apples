@@ -94,7 +94,7 @@ fn tolerance_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/issue49".into());
     std::fs::create_dir_all(&dir).unwrap();
     let Some((mut s, hound)) = hell_hound_targeted() else { return };
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     for name in ["held", "lowered"] {
         if name == "lowered" {
             lower_fire(&mut s, hound);
@@ -110,7 +110,7 @@ fn tolerance_shots() {
             frame = s.step(&pad);
             s.take_events();
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(&s));
         g.render(&frame);
         let (w, h) = g.target_size();

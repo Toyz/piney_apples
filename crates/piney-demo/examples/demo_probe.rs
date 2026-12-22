@@ -926,8 +926,8 @@ fn lit(iso_path: &str, archive: &Arc<Archive>, frames: &[i64]) -> Result<String,
     use glam::Mat4;
     use piney_demo::opening::act;
     use piney_demo::{Config, Demo};
-    use piney_draw::{Cmd, Frame};
-    use piney_gs::convert::{Params, Screen};
+    use piney_render::{Cmd, Frame};
+    use piney_render_classic::convert::{Params, Screen};
 
     let mut iso = Iso::open(iso_path)?;
     let mut d = Demo::new(&mut iso, archive, Config::default())?;
@@ -939,7 +939,7 @@ fn lit(iso_path: &str, archive: &Arc<Archive>, frames: &[i64]) -> Result<String,
         d.step(&pad);
         d.take_requests();
     }
-    let mut assets = piney_gs::assets::Assets::new(archive.clone());
+    let mut assets = piney_render::Assets::new(archive.clone());
     let title = piney_demo::names::title_file(iso.volume()?);
     let gfile = assets.file(title).ok_or(title)?;
     let screen = Screen { width: 512.0, height: 448.0, scale: 1.0 };
@@ -987,17 +987,17 @@ fn lit(iso_path: &str, archive: &Arc<Archive>, frames: &[i64]) -> Result<String,
                     // the normals and the lights: the positions are shrunk
                     // so that every triangle lies inside the GS space and
                     // comes back (the lit program keeps whole triangles).
-                    let v = piney_gs::convert::mmat(
+                    let v = piney_render_classic::convert::mmat(
                         model,
                         md,
-                        piney_gs::convert::MmatInput {
+                        piney_render_classic::convert::MmatInput {
                             morphed: None,
                             colours: None,
                             to_screen: Mat4::from_scale(glam::Vec3::splat(1.0 / 4096.0)),
                             nodes: &[],
                             lights: Some(l),
                             reject_outside: true,
-                            div_z: piney_draw::DIV_Z,
+                            div_z: piney_render::DIV_Z,
                             screen,
                             params: Params(0),
                             fog: 0,

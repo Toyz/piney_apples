@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 
 use piney_controls::{Keycap, PadButton};
 use piney_desktop::draw::kanji::Fonts;
-use piney_gs::Overlay;
 use piney_input::Raw;
+use piney_render::Overlay;
 
 use crate::extra::console::{PX_LINE, PX_MARGIN, put, text, text_width};
 use crate::settings::{Key, Settings};

@@ -39,7 +39,7 @@ fn town_shots() {
         rules.apply_line(line.trim()).unwrap();
     }
     s.set_rules(&rules);
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap();
+    let mut gs = crate::render::headless(archive).unwrap();
     let mut pad = Pad::default();
     let mut step = |s: &mut Session, b: Buttons| {
         pad.read(&still(b));
@@ -105,7 +105,7 @@ fn pc_menu_shot() {
     state.save.set_u8(offset::LAST_TOWN, 0);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut s = Session::in_world(iso, archive.clone(), None, state, None, scene, None).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap();
+    let mut gs = crate::render::headless(archive).unwrap();
     let mut pad = Pad::default();
     let mut opened = false;
     let mut frame = None;

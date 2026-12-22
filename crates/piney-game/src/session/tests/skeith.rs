@@ -242,7 +242,7 @@ fn skeith_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/skeith".into());
     std::fs::create_dir_all(&dir).unwrap();
     let Some(mut s) = arena() else { return };
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     run(&mut s, 1800, |s, i, frame| {
         // Every 30th frame, and every 4th while the boss dashes, chases or
         // swings the wave.
@@ -258,7 +258,7 @@ fn skeith_shots() {
         if i % 30 != 29 && !(busy && i % 4 == 0) {
             return;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (w, h) = g.target_size();
@@ -286,11 +286,10 @@ fn skeith_act_shots() {
         (w.len() == 4).then(|| (w[0] as u8, w[1] as u8, w[2], w[3]))
     });
     let Some(mut s) = arena() else { return };
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     run_forcing(&mut s, at + frames, Some((at - 1, act)), walk, |s, i, frame| {
         if i >= at && (i - at) % every == 0 {
-            let g =
-                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+            let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
             g.set_overlay(Mode::archive(s));
             g.render(frame);
             let (w, h) = g.target_size();
@@ -335,7 +334,7 @@ fn event_30_arena_from(prev: i32) -> Option<Session> {
 /// Whether `frame` draws the loading display's animation (`xdl_load`'s
 /// THE WORLD band).
 fn draws_the_load_band(frame: &Frame) -> bool {
-    frame.cmds.iter().any(|c| matches!(c, piney_draw::Cmd::Model(m) if m.file == "xdl_load"))
+    frame.cmds.iter().any(|c| matches!(c, piney_render::Cmd::Model(m) if m.file == "xdl_load"))
 }
 
 /// Shots of event 30's Skeith entrance (stream 17, `str9101`) as the
@@ -350,7 +349,7 @@ fn event_30_stream_shots() {
     let Some(mut s) = event_30_arena_from(2) else { return };
     let mut pad = Pad::default();
     pad.read(&Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() });
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let mut step = 0u32;
     while step <= 840 {
         let frame = s.step(&pad);
@@ -367,7 +366,7 @@ fn event_30_stream_shots() {
         if step < 700 {
             continue;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(&s));
         g.render(&frame);
         if step < 760 || !step.is_multiple_of(10) {
@@ -747,7 +746,7 @@ fn member_drain_shots() {
     let Some(mut s) = event_30_arena() else { return };
     let mut pad = Pad::default();
     let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let (mut hit, mut n) = (false, 0u32);
     for _ in 0..12000u32 {
         pad.read(&still);
@@ -760,9 +759,7 @@ fn member_drain_shots() {
         if a.ui().ctrl.menu == 74 {
             n += 1;
             if n % 20 == 1 {
-                let g = gs.get_or_insert_with(|| {
-                    piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap()
-                });
+                let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
                 g.set_overlay(Mode::archive(&s));
                 g.render(&frame);
                 let (w, h) = g.target_size();
@@ -1048,11 +1045,10 @@ fn drain_side_effect_shots() {
     for side in sides {
         // A renderer per drain, fed every frame from step 10 on: the drain's
         // noise reads the last frame drawn.
-        let mut gs: Option<piney_gs::Gs> = None;
+        let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
         let (mut shots, mut n) = (Vec::new(), 0);
         let id = drain_with_side(side, |s, step, count, _, frame| {
-            let g =
-                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+            let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
             g.set_overlay(Mode::archive(s));
             g.render(frame);
             if step != 11 {

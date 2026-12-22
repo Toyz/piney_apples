@@ -48,8 +48,8 @@ ccDtMenu::CheckMenuType, DataLoad_Control::Main_Control):
     with VU0 macro mode, tools/test_anim.py), then VU1's mc_SetMatrix,
     mc_SetObjParam and mc02_Start00/01 + mc_DrawTriL (tools/vu.py Vu) over
     the model's vertices: the light registers against the port's
-    piney_draw::Lights, and every vertex colour VU1 outputs against the one
-    piney_gs::convert::mmat computes from the port's ModelDraw.
+    piney_render::Lights, and every vertex colour VU1 outputs against the one
+    piney_render_classic::convert::mmat computes from the port's ModelDraw.
 
 Skipped when the disc is not extracted or cargo is missing.
 """

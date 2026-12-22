@@ -12,7 +12,7 @@ use std::collections::VecDeque;
 use piney_data::iso::Iso;
 use piney_data::pss::{self, SoundHeader};
 use piney_data::{Error, Result};
-use piney_draw::{
+use piney_render::{
     AlphaTest, Cmd, Depth, DrawState, Filter, Frame, Prim, PrimKind, Rgba, Scissor, TexFunc, TexRef, TexState, Upload,
     UploadFormat, Vertex, Wrap,
 };

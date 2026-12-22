@@ -199,9 +199,9 @@ fn hud_shrink(ctx: &mut Ctx, mark: &[(i16, usize)], k: f32) {
 
 /// Not the game's: a drawn primitive shrunk by `k` toward `at` (frame
 /// pixels), its scissor with it.
-fn shrink_toward(c: &mut piney_draw::Cmd, k: f32, at: [f32; 2]) {
-    let piney_draw::Cmd::Prim(p) = c else { return };
-    let sprite = p.kind == piney_draw::PrimKind::Sprite && p.verts.len() == 2;
+fn shrink_toward(c: &mut piney_render::Cmd, k: f32, at: [f32; 2]) {
+    let piney_render::Cmd::Prim(p) = c else { return };
+    let sprite = p.kind == piney_render::PrimKind::Sprite && p.verts.len() == 2;
     if sprite && p.state.texture.is_some() {
         piney_desktop::draw::sprite::inset_uv(p, [0.5; 2]);
     }
@@ -361,7 +361,7 @@ mod tests {
             ctx.layers.flatten()
         };
         let (full, half) = (draw(1.0), draw(0.5));
-        assert!(full.iter().any(|c| matches!(c, piney_draw::Cmd::Prim(_))), "the map draws");
+        assert!(full.iter().any(|c| matches!(c, piney_render::Cmd::Prim(_))), "the map draws");
         let mut want = full.clone();
         for c in &mut want {
             shrink_toward(c, 0.5, [512.0, 0.0]);

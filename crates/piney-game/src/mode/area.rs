@@ -17,10 +17,10 @@ use piney_data::store::Table;
 use piney_desktop::SaveState;
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::view::View;
-use piney_draw::Frame;
 use piney_event::vm::Vm;
 use piney_fieldui::FieldUi;
 use piney_input::Pad;
+use piney_render::Frame;
 use piney_world::area::WorldMan;
 use piney_world::carry::Carry;
 use piney_world::event::talk::{self, TalkRequest};
@@ -2106,7 +2106,7 @@ impl Mode for AreaMode {
         // so `DUNGEON::Draw` (gcmn 0x005cee68) finds them equal and never
         // puts the fog colour back: black to the end.
         if over.is_some_and(|s| s.black) {
-            frame.clear = piney_draw::Rgba::BLACK;
+            frame.clear = piney_render::Rgba::BLACK;
         }
         // The set-up's screen, black with the event's window, while a pass
         // waits on one (the church's "Open the book." in event 11); the

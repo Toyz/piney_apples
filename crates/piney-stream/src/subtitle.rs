@@ -18,7 +18,7 @@ use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::kanji::{Fonts, Names};
 use piney_desktop::draw::view::View;
 use piney_desktop::event::message::{MENU_LAYER, MsgDraw, MsgWindow, WindowTexture, render};
-use piney_draw::Frame;
+use piney_render::Frame;
 
 /// `ccMsgData.emode` the call passes: not 0x100 (typed from nothing).
 pub const EMODE: i32 = 0x200;

@@ -1089,7 +1089,7 @@ drawn at two frames, its `lwMatrix` through the game's light setup,
 `SetLightMatrix` and `ccSetMatrixPacket` (eemu with VU0 macro mode), then
 VU1's `mc_SetMatrix`, `mc_SetObjParam` and `mc02_Start00`/`01` +
 `mc_DrawTriL` (`tools/vu.py`'s `Vu`) over the model's vertices, against the
-port's `Lights` and the colours `piney_gs::convert::mmat` gives. The system
+port's `Lights` and the colours `piney_render_classic::convert::mmat` gives. The system
 menu in the title's mode is checked by `tools/test_desktop_menu_rs.py`.
 `crates/piney-demo/tests/demo.rs` drives the port on the disc from boot to
 each way out.

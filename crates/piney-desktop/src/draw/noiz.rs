@@ -8,7 +8,7 @@
 //! (+0xe8) is the field menu's; `ccGameOverNoise`'s is not ported.
 
 use piney_data::field::ee;
-use piney_draw::{
+use piney_render::{
     AlphaFail, AlphaTest, Blend, Cmd, Compare, Depth, DrawState, Filter, Prim, PrimKind, Rgba, TexFunc, TexRef,
     TexState, Vertex, Wrap, ZTest,
 };
@@ -234,7 +234,7 @@ pub struct Sampling {
 /// Page 0: the draw buffer itself, as it is when the strip starts
 /// drawing.
 pub const CURRENT_FRAME: TexRef =
-    TexRef::FrameBuffer { x: 0, y: 0, width: piney_draw::SCREEN_WIDTH, height: piney_draw::SCREEN_HEIGHT };
+    TexRef::FrameBuffer { x: 0, y: 0, width: piney_render::SCREEN_WIDTH, height: piney_render::SCREEN_HEIGHT };
 
 /// `ccSetViewScreenClipMatrix`'s view-screen Z terms for the views' Z
 /// range (1 to 2^28, near 8, far 2^20): Z = `CZ + AZ / w`.

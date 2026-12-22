@@ -4,9 +4,10 @@
 //! `--skip-movies`); `--reset` starts as after a soft reset; `--no-card`
 //! answers the memory-card check with an empty slot, `--card DIR` puts a card
 //! kept as files in slot 1; `--parody-item` sets `m_ParoFLG`. The frame is
-//! drawn by `piney-gs` on the GPU (the lit icons need it), else or with
+//! drawn by `piney-render-classic` on the GPU (the lit icons need it), else or with
 //! `--soft` by the CPU GS.
 
+use piney_render::Renderer as _;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
@@ -14,8 +15,8 @@ use piney_data::iso::Iso;
 use piney_demo::{Config, Demo, Request};
 use piney_desktop::card::{FilesCard, NoCard};
 use piney_desktop::draw::soft::{self, Canvas};
-use piney_draw::{Cmd, Frame};
 use piney_input::{Buttons, Pad, Raw};
+use piney_render::{Cmd, Frame};
 
 fn button(name: &str) -> Option<Buttons> {
     Some(match name {
@@ -34,7 +35,7 @@ fn button(name: &str) -> Option<Buttons> {
 }
 
 fn render_gpu(archive: Arc<Archive>, frame: &Frame) -> Result<(u32, u32, Vec<u8>), String> {
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).map_err(|e| e.to_string())?;
+    let mut gs = piney_render_classic::Gs::headless(piney_render::Assets::new(archive)).map_err(|e| e.to_string())?;
     gs.render(frame);
     let (w, h) = gs.target_size();
     Ok((w, h, gs.read_back()))

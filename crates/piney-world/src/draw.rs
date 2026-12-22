@@ -13,7 +13,7 @@ use piney_desktop::draw::anm::{MIN_TRANSPARENCY, OPAQUE_TRANSPARENCY, model_stat
 use piney_desktop::draw::layers::Layers;
 use piney_desktop::draw::shadow::Prelude;
 use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
-use piney_draw::{Cmd, Filter, Lights, MmatDraw, ModelDraw, TexFunc, TexParams, Wrap};
+use piney_render::{Cmd, Filter, Lights, MmatDraw, ModelDraw, TexFunc, TexParams, Wrap};
 
 use crate::ee::V4;
 
@@ -46,18 +46,18 @@ pub fn screen(world_screen: &[V4; 4]) -> Mat4 {
 pub enum Fogging {
     #[default]
     None,
-    Const(piney_draw::Fog),
-    Depth(piney_draw::DepthFog),
+    Const(piney_render::Fog),
+    Depth(piney_render::DepthFog),
 }
 
-impl From<Option<piney_draw::Fog>> for Fogging {
-    fn from(f: Option<piney_draw::Fog>) -> Fogging {
+impl From<Option<piney_render::Fog>> for Fogging {
+    fn from(f: Option<piney_render::Fog>) -> Fogging {
         f.map_or(Fogging::None, Fogging::Const)
     }
 }
 
-impl From<piney_draw::DepthFog> for Fogging {
-    fn from(d: piney_draw::DepthFog) -> Fogging {
+impl From<piney_render::DepthFog> for Fogging {
+    fn from(d: piney_render::DepthFog) -> Fogging {
         Fogging::Depth(d)
     }
 }
@@ -94,7 +94,7 @@ pub struct Target<'a> {
 pub struct ModelOpts<'a> {
     /// The vertex data the EE rewrote in the model (a field's ground
     /// tiles, its objects' lit colours).
-    pub edits: Option<&'a piney_data::keyed::SharedSync<piney_draw::VertexEdits>>,
+    pub edits: Option<&'a piney_data::keyed::SharedSync<piney_render::VertexEdits>>,
     pub fog: Fogging,
     /// Materials drawn with other textures (`ccClump::ChangeTex`: (MAT_,
     /// TEX_)).
@@ -152,7 +152,7 @@ pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
                 // SetBlendType's own entry of alphaBlendTbl (4 and on are
                 // not a model's).
                 if let Some(b) = blend {
-                    st.blend = piney_draw::Blend::TABLE.get(usize::from(b)).copied().or(st.blend);
+                    st.blend = piney_render::Blend::TABLE.get(usize::from(b)).copied().or(st.blend);
                 }
                 st
             },
@@ -170,7 +170,7 @@ pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
             lights: d.lights,
             morph: d.morph.clone(),
             reject_outside,
-            div_z: piney_draw::DIV_Z,
+            div_z: piney_render::DIV_Z,
             edits: edits.cloned(),
         }))
     };
@@ -251,7 +251,7 @@ pub fn go_shadows(lights: &crate::town::TownLights, world_screen: &[V4; 4]) -> p
         })
         .unwrap_or([0, 0, 0xbf80_0000, 0]);
     let (ox, oy) = (XYOFFSET_X as f32 / 16.0, XYOFFSET_Y as f32 / 16.0);
-    let (w, h) = (f32::from(piney_draw::SCREEN_WIDTH), f32::from(piney_draw::SCREEN_HEIGHT));
+    let (w, h) = (f32::from(piney_render::SCREEN_WIDTH), f32::from(piney_render::SCREEN_HEIGHT));
     let view = piney_desktop::draw::shadow::ShadowView {
         world_screen: *world_screen,
         view_screen: crate::camera::VIEW_SCREEN,

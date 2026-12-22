@@ -10,8 +10,8 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
-use piney_draw::Cmd;
 use piney_input::{Pad, Raw};
+use piney_render::Cmd;
 use piney_world::area::SceneTarget;
 use piney_world::chara::motion::act;
 use piney_world::hit::{FLOOR, HitModel, Hits, LAND_MASK, WALL};
@@ -47,7 +47,7 @@ fn kite_manual(world: &World) -> bool {
     kite(world).ai.is_some_and(|a| a.manual_sw)
 }
 
-fn step(world: &mut World, pad: &mut Pad, raw: Raw) -> piney_draw::Frame {
+fn step(world: &mut World, pad: &mut Pad, raw: Raw) -> piney_render::Frame {
     pad.read(&raw);
     world.step(pad)
 }

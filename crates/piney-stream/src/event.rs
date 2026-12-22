@@ -18,8 +18,8 @@ use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::kanji::{Fonts, Kanji, Names};
 use piney_desktop::draw::view::View;
 use piney_desktop::event::message::MsgDraw;
-use piney_draw::Frame;
 use piney_input::Pad;
+use piney_render::Frame;
 
 use crate::effect::{Rand, task_name};
 use crate::opening;

@@ -30,7 +30,7 @@ use piney_data::vu0::mul_matrix;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::layers::Layers;
-use piney_draw::Fog;
+use piney_render::Fog;
 
 use crate::chara::body::Body;
 use crate::chara::kite::light_matrix;
@@ -264,7 +264,7 @@ impl Model {
             (None, None) => draw::Fogging::None,
         };
         let lit = lights.map(|(l, shaded)| move |world: Mat4| light_matrix(l, world, shaded));
-        let lit = lit.as_ref().map(|f| f as &dyn Fn(Mat4) -> piney_draw::Lights);
+        let lit = lit.as_ref().map(|f| f as &dyn Fn(Mat4) -> piney_render::Lights);
         self.draw_with(t, play, root, alpha, lit, fog);
     }
 
@@ -277,7 +277,7 @@ impl Model {
         play: &Play,
         root: Mat4,
         alpha: f32,
-        lights: Option<&dyn Fn(Mat4) -> piney_draw::Lights>,
+        lights: Option<&dyn Fn(Mat4) -> piney_render::Lights>,
         fog: draw::Fogging,
     ) {
         let (layers, layer, to_screen) = (&mut *t.layers, t.layer, t.to_screen);
@@ -505,7 +505,7 @@ impl DrainEnemy {
         layers: &mut Layers,
         layer: i16,
         to_screen: Mat4,
-        lights: &dyn Fn(Mat4) -> piney_draw::Lights,
+        lights: &dyn Fn(Mat4) -> piney_render::Lights,
     ) {
         if self.state != 1 {
             return;
@@ -930,7 +930,7 @@ impl StrParty {
         layers: &mut Layers,
         layer: i16,
         to_screen: Mat4,
-        lights: &dyn Fn(Mat4) -> piney_draw::Lights,
+        lights: &dyn Fn(Mat4) -> piney_render::Lights,
         dummy: &dyn Fn(&str) -> Option<Mat4>,
     ) {
         for (k, (model, play)) in self.members.iter_mut().enumerate() {
@@ -1040,7 +1040,7 @@ mod tests {
             for (&o, mt) in &f.scene.materials {
                 let Some(own) = textures.iter().find(|t| t.object == mt.texture).map(|t| t.clut) else { continue };
                 let want = m.swaps.iter().rev().find(|s| s.mat == o).map_or(own, |s| s.to);
-                assert_eq!(piney_draw::clut_of(&swaps, Some(o), own), want, "{} material {o}", f.stem);
+                assert_eq!(piney_render::clut_of(&swaps, Some(o), own), want, "{} material {o}", f.stem);
             }
         }
         assert_eq!(shared, 3, "the rows whose MAT_clut shares its palette");

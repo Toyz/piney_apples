@@ -19,7 +19,7 @@ use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::kanji::Fonts;
 use piney_desktop::draw::view::LayerView;
 use piney_desktop::event::message::WindowTexture;
-use piney_draw::{Colours, TexRef, Upload, UploadFormat};
+use piney_render::{Colours, TexRef, Upload, UploadFormat};
 
 use super::sprite::{FLIP, Out, Place, Spr, Text};
 use super::{LABEL_COLOUR, MAP_LAYER, colour, pulse};

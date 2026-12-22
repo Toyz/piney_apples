@@ -18,7 +18,7 @@ fn player_log_replay() {
     std::fs::create_dir_all(&dir).unwrap();
     let (from, to, every) = (env("PINEY_FROM").unwrap_or(u32::MAX), env("PINEY_TO").unwrap_or(0), env("PINEY_EVERY"));
     let slow_ms = f64::from(env("PINEY_SLOW_MS").unwrap_or(25));
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let mut last = String::new();
     let mut calls_seen = 0usize;
     let mut then = std::time::Instant::now();
@@ -63,7 +63,7 @@ fn player_log_replay() {
             // back, the slower than M ms printed.
             let render_ms = env("PINEY_RENDER_MS").filter(|_| window);
             if shoot || render_ms.is_some() {
-                let gs = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap());
+                let gs = gs.get_or_insert_with(|| crate::render::headless(archive).unwrap());
                 let t = std::time::Instant::now();
                 gs.set_overlay(overlay);
                 gs.render(frame);
@@ -89,16 +89,16 @@ fn player_log_replay() {
                         gs.read_back();
                         back += t.elapsed().as_secs_f64() * 1000.0 / f64::from(n);
                     }
-                    let models = frame.cmds.iter().filter(|c| matches!(c, piney_draw::Cmd::Model(_))).count();
+                    let models = frame.cmds.iter().filter(|c| matches!(c, piney_render::Cmd::Model(_))).count();
                     let edited = frame
                         .cmds
                         .iter()
-                        .filter(|c| matches!(c, piney_draw::Cmd::Model(m) if m.edits.is_some()))
+                        .filter(|c| matches!(c, piney_render::Cmd::Model(m) if m.edits.is_some()))
                         .count();
                     println!("bench {f}: encode {enc:.2} ms, read back {back:.2} ms; {models} models, {edited} edited");
                     let mut by: std::collections::BTreeMap<(String, u32, bool, bool, bool), usize> = Default::default();
                     for c in &frame.cmds {
-                        if let piney_draw::Cmd::Model(m) = c {
+                        if let piney_render::Cmd::Model(m) = c {
                             let k = (m.file.clone(), m.model, m.fog.is_some(), m.lights.is_some(), !m.nodes.is_empty());
                             *by.entry(k).or_default() += 1;
                         }
@@ -106,11 +106,11 @@ fn player_log_replay() {
                     let mut by: Vec<_> = by.into_iter().collect();
                     by.sort_by_key(|e| std::cmp::Reverse(e.1));
                     for ((file, model, fog, lit, skin), n) in by.iter().take(12) {
-                        let same: Vec<&piney_draw::ModelDraw> = frame
+                        let same: Vec<&piney_render::ModelDraw> = frame
                             .cmds
                             .iter()
                             .filter_map(|c| match c {
-                                piney_draw::Cmd::Model(m) if &m.file == file && m.model == *model => Some(&**m),
+                                piney_render::Cmd::Model(m) if &m.file == file && m.model == *model => Some(&**m),
                                 _ => None,
                             })
                             .collect();

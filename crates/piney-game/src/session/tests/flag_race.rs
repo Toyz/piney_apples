@@ -26,7 +26,7 @@ fn still(buttons: Buttons) -> Raw {
 /// ([`Ear`]).
 trait Frames {
     fn session(&self) -> &Session;
-    fn frame(&mut self, pad: &Pad) -> piney_draw::Frame;
+    fn frame(&mut self, pad: &Pad) -> piney_render::Frame;
 }
 
 impl Frames for Session {
@@ -34,7 +34,7 @@ impl Frames for Session {
         self
     }
 
-    fn frame(&mut self, pad: &Pad) -> piney_draw::Frame {
+    fn frame(&mut self, pad: &Pad) -> piney_render::Frame {
         let f = self.step(pad);
         self.take_events();
         f
@@ -69,7 +69,7 @@ fn dun_loireag(pens: usize, mail: u8) -> Option<Session> {
 /// Kite walks round the town's walls to the breeder and speaks to him;
 /// the frames until his list is up and held 40 more. The last frame, or
 /// None if no list.
-fn speak_to_breeder(s: &mut impl Frames) -> Option<piney_draw::Frame> {
+fn speak_to_breeder(s: &mut impl Frames) -> Option<piney_render::Frame> {
     let mut pad = Pad::default();
     let mut walk = None;
     for f in 0..4000u32 {
@@ -213,7 +213,7 @@ fn mutations_rankings_show_the_towns_racers() {
 }
 
 /// `b` for a frame, then `n` frames of nothing; the last frame.
-fn press(s: &mut impl Frames, b: Buttons, n: u32) -> piney_draw::Frame {
+fn press(s: &mut impl Frames, b: Buttons, n: u32) -> piney_render::Frame {
     let mut pad = Pad::default();
     pad.read(&still(b));
     let mut frame = s.frame(&pad);
@@ -226,7 +226,7 @@ fn press(s: &mut impl Frames, b: Buttons, n: u32) -> piney_draw::Frame {
 
 /// Down twice to Rankings and OK, from the breeder's list; the page's
 /// frame 30 frames on.
-fn to_rankings(s: &mut Session) -> piney_draw::Frame {
+fn to_rankings(s: &mut Session) -> piney_render::Frame {
     press(s, Buttons::DOWN, 8);
     press(s, Buttons::DOWN, 8);
     press(s, Buttons::CROSS, 38)
@@ -242,9 +242,9 @@ fn breeder_race_shot() {
     std::fs::create_dir_all(&dir).unwrap();
     let Some(mut s) = dun_loireag(3, 4) else { return };
     let frame = speak_to_breeder(&mut s).expect("the breeder's list did not open");
-    let mut g = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+    let mut g = crate::render::headless(s.env.archive.clone()).unwrap();
     g.set_overlay(Mode::archive(&s));
-    let mut shot = |frame: &piney_draw::Frame, name: &str| {
+    let mut shot = |frame: &piney_render::Frame, name: &str| {
         g.render(frame);
         let (w, h) = g.target_size();
         let path = format!("{dir}/{name}");
@@ -553,9 +553,9 @@ fn flag_race_shots() {
         w.world_mut().state_mut().save.set_i32(GOLD, 1000);
     }
     speak_to_breeder(&mut s).expect("the breeder's list did not open");
-    let mut g = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+    let mut g = crate::render::headless(s.env.archive.clone()).unwrap();
     g.set_overlay(Mode::archive(&s));
-    let mut shot = |frame: &piney_draw::Frame, name: &str| {
+    let mut shot = |frame: &piney_render::Frame, name: &str| {
         g.render(frame);
         let (w, h) = g.target_size();
         let path = format!("{dir}/{name}");
@@ -642,7 +642,7 @@ impl Frames for Ear {
         &self.s
     }
 
-    fn frame(&mut self, pad: &Pad) -> piney_draw::Frame {
+    fn frame(&mut self, pad: &Pad) -> piney_render::Frame {
         use crate::mode::Event;
         let f = self.s.step(pad);
         let events = self.s.take_events();

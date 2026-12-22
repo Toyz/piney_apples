@@ -1,7 +1,7 @@
-//! A small CPU GS for checking frames without a GPU: every [`piney_draw::Cmd`]
+//! A small CPU GS for checking frames without a GPU: every [`piney_render::Cmd`]
 //! rasterised into a 512 x 448 RGBA buffer with the GS's blend, texture
 //! function, fog, alpha test, Z test and scissor, in GS units (0x80 = 1.0). It
-//! is a checker, not the renderer (`piney-gs` is): a pixel is taken, and a
+//! is a checker, not the renderer (`piney-render-classic` is): a pixel is taken, and a
 //! texture sampled, at its top-left corner. [`TexRef::FrameBuffer`] is the
 //! canvas as the command finds it; [`TexRef::PreviousFrame`] is the picture
 //! [`Canvas::next_frame`] kept.
@@ -15,7 +15,7 @@ use piney_data::ccs::Ccs;
 use piney_data::model::{self, Model};
 use piney_data::scene::Scene;
 use piney_data::texture::{self, PSMT4, PSMT8};
-use piney_draw::{
+use piney_render::{
     AlphaFail, AlphaTest, Blend, BlendAlpha, BlendColour, Cmd, Compare, DrawState, Filter, Frame, ModelDraw, Prim,
     PrimKind, Rgba, ShadowPass, TexFunc, TexRef, Upload, UploadFormat, Wrap, ZTest,
 };
@@ -141,7 +141,7 @@ impl Assets {
             mat.and_then(|o| m.tex_swaps.iter().find(|(from, _)| *from == o)).map_or(material.texture, |s| s.1);
         let (textures, _) = texture::read(&f.ccs).ok()?;
         let t = textures.iter().find(|t| t.object == texture)?;
-        Some((t.object, piney_draw::clut_of(&m.clut_swaps, mat, t.clut)))
+        Some((t.object, piney_render::clut_of(&m.clut_swaps, mat, t.clut)))
     }
 }
 
@@ -210,7 +210,7 @@ struct Raster<'a> {
     state: &'a DrawState,
     tex: Option<(&'a Image, TexFunc, bool, Filter, Wrap)>,
     alpha_ref: u8,
-    fog: Option<piney_draw::Fog>,
+    fog: Option<piney_render::Fog>,
     /// F interpolated from the vertices' own (`fog`'s is FOGCOL's only).
     depth_fog: bool,
     gouraud: bool,
@@ -536,7 +536,7 @@ impl Canvas {
             (Some(t), Some(i)) => Some((i.as_ref(), t.func, t.use_alpha, t.filter, t.wrap)),
             _ => None,
         };
-        let v = |q: &piney_draw::Vertex| V {
+        let v = |q: &piney_render::Vertex| V {
             x: q.x,
             y: q.y,
             z: q.z as f32,
@@ -589,7 +589,7 @@ impl Canvas {
         let lit = model.mtype & 7 != 0;
         // A constant fog wins over VU1's by depth (ccChar::Draw's blend).
         let depth = if m.fog.is_none() { m.depth_fog } else { None };
-        let fog = m.fog.or(depth.map(|d| piney_draw::Fog { f: 0xff, colour: d.colour }));
+        let fog = m.fog.or(depth.map(|d| piney_render::Fog { f: 0xff, colour: d.colour }));
         let targets: Vec<(std::rc::Rc<piney_data::model::Model>, f32)> =
             m.morph.iter().filter_map(|&(t, w)| file.models.get(&t).cloned().map(|t| (t, w))).collect();
         let targets: Vec<(&piney_data::model::Model, f32)> = targets.iter().map(|(t, w)| (&**t, *w)).collect();
@@ -628,7 +628,7 @@ impl Canvas {
                         [f32::from(c[0]), f32::from(c[1]), f32::from(c[2]), (f32::from(c[3]) * md.alpha).floor()]
                     };
                     let f = depth.map_or(255.0, |d| d.at(q.w));
-                    let z = q.z * piney_draw::MODEL_Z_SCALE * inv;
+                    let z = q.z * piney_render::MODEL_Z_SCALE * inv;
                     Some(V { x, y, z, q: inv, u: u * inv, v: v * inv, c, f })
                 })
                 .collect();
@@ -671,7 +671,7 @@ mod tests {
     /// its edge; the previous frame is what `next_frame` kept.
     #[test]
     fn frame_buffer_textures() {
-        use piney_draw::{Prim, TexState, Vertex};
+        use piney_render::{Prim, TexState, Vertex};
         let mut c = Canvas::new(8, 8, Rgba::new(10, 10, 10, 0));
         let mut assets = Assets::new(std::sync::Arc::new(Archive::new(Vec::new()).unwrap()));
         let opaque = |tex: Option<TexRef>| DrawState {
@@ -722,7 +722,7 @@ mod tests {
     /// clear) shows the clear column on the GS as here.
     #[test]
     fn a_sprite_samples_its_last_texel_column() {
-        use piney_draw::{Prim, TexState, Vertex};
+        use piney_render::{Prim, TexState, Vertex};
         let mut c = Canvas::new(32, 4, Rgba::new(0, 0, 0, 0));
         let mut assets = Assets::new(std::sync::Arc::new(Archive::new(Vec::new()).unwrap()));
         let state = |tex: Option<TexRef>| DrawState {
@@ -766,7 +766,7 @@ mod tests {
     /// through the fog stage, `(Cs F + FOGCOL (0xff - F)) >> 8`.
     #[test]
     fn a_fogged_primitive_takes_its_f() {
-        use piney_draw::{Fog, Prim, Vertex};
+        use piney_render::{Fog, Prim, Vertex};
         let mut c = Canvas::new(4, 4, Rgba::new(0, 0, 0, 0));
         let mut assets = Assets::new(std::sync::Arc::new(Archive::new(Vec::new()).unwrap()));
         let state = DrawState {

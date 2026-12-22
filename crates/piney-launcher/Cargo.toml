@@ -30,8 +30,8 @@ piney-controls.workspace = true
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["x11", "wayland"] }
 # The adapter the game would take, for the bug report (the game's own).
-wgpu = "31.0.1"
-pollster = "1.0.1"
+wgpu.workspace = true
+pollster.workspace = true
 # The update check: GPUI's own HTTP client (rustls, ring, the system's
 # roots) used blocking, so no second TLS stack comes in.
 reqwest = { package = "zed-reqwest", version = "=0.12.15-zed", default-features = false, features = ["blocking", "rustls-tls-native-roots"] }

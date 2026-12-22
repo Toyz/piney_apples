@@ -1,7 +1,7 @@
 [package]
 name = "piney-stream"
 version = "0.1.0"
-description = "The in-engine streams of .hack//Infection (ccRequestLoadStream): the STREAM archives' scenes played frame by frame, pad in, piney-draw frame out."
+description = "The in-engine streams of .hack//Infection (ccRequestLoadStream): the STREAM archives' scenes played frame by frame, pad in, piney-render frame out."
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
@@ -9,7 +9,7 @@ publish.workspace = true
 [dependencies]
 serde.workspace = true
 piney-data.workspace = true
-piney-draw.workspace = true
+piney-render.workspace = true
 piney-input.workspace = true
 piney-desktop.workspace = true
 piney-effect = { path = "../piney-effect" }
@@ -19,7 +19,7 @@ flate2.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-piney-gs.workspace = true
+piney-render-classic.workspace = true
 
 [lints]
 workspace = true

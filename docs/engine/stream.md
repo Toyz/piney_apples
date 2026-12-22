@@ -330,7 +330,7 @@ which sweeps down and erases it before it turns to particles
 passes).
 
 **The renderer's files.** A stream's models are in its own archive, which
-`piney-gs` looks members up in first (`Gs::set_overlay`). It reads a file
+`piney_render::Assets` looks members up in first (`Renderer::set_overlay`). It reads a file
 the first time a draw names it. Stream 5's `str0120` (31 MB, 83 MB
 inflated) is first drawn at frame 1834, the book's bubble, and reading it
 then held that frame 135 ms. The renderer now reads the overlay's files on
@@ -620,7 +620,7 @@ field menu's noise ([`ccNoiz`](field-ui.md#the-noise-ccnoiz-0xe8)) shares;
 Drain's streams resolve their models against them, [the drain
 movie](field-ui.md#the-drain-movie)) and `Stream::step_with` for another
 task drawing into the scene (`ccThDrainEnemy`);
-`piney_draw::TexRef::FrameBuffer` (a rectangle of the frame as drawn so far,
+`piney_render::TexRef::FrameBuffer` (a rectangle of the frame as drawn so far,
 copied once per command, texels past the frame 0) and `PreviousFrame` carry
 the frame buffer reads; the floor's Z write is off. The fog is
 [the scene's](#the-tasks-fog). Not drawn: the VRAM past the draw buffer a
@@ -694,7 +694,7 @@ object's world position and the rotation (`Request::HitMark`), and the
 `divZ` change as `Request::DivZ`. The marks are `ccEffect`s the stream's
 `ccThEffectStr` would run (drawn by the stream's effects when the player
 gives them); the `divZ` goes to every model the scene draws
-(`Scene::div_z`, `ModelDraw::div_z`), where piney-gs clips by it.
+(`Scene::div_z`, `ModelDraw::div_z`), where piney-render-classic clips by it.
 
 ## Streams 3, 4, 6 to 9 and 11 to 16's effect tasks
 
@@ -989,8 +989,8 @@ sixteenths of the view's size.
   archive. A rock is its model from the loaded `str0580e`
   (`draw::draw_rigid`, with the scene's lights and fog).
 - **The shades** are `Ctrl::shades` (`piney_desktop::draw::noiz::Sampling::shade`).
-  `piney_draw::Wrap::Region` carries REGION_REPEAT. The software
-  rasterizer reads it, and `piney-gs`'s shader fetches the texel `(u &
+  `piney_render::Wrap::Region` carries REGION_REPEAT. The software
+  rasterizer reads it, and `piney-render-classic`'s shader fetches the texel `(u &
   MINU) | MAXU`, `(v & MINV) | MAXV` itself (`Params::REGION`,
   `region_repeat_reads_in_blocks`).
 - **`Func_str0580` after its scene** is `Stream`'s tail. It runs before
@@ -1275,7 +1275,7 @@ and `fMax` at view depth `w`, towards `FOGCOL` (the colour's low three
 bytes, R low).
 
 **The port**: `Scene::fog` (`SceneFog`) and `Scene::fog_off`. Each model
-carries the terms as `piney_draw::DepthFog`, and the renderer gives each
+carries the terms as `piney_render::DepthFog`, and the renderer gives each
 vertex its `F` by its depth as VU1 does (render.md).
 
 ## Skipping

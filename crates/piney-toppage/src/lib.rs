@@ -1,6 +1,6 @@
 //! The World's top page and its bulletin board in .hack//Infection
 //! (`DATA/TOPPAGE.PRG`, mode 4), as a state machine: a pad in, a
-//! [`piney_draw::Frame`] out, once per game frame (`docs/engine/toppage.md`).
+//! [`piney_render::Frame`] out, once per game frame (`docs/engine/toppage.md`).
 //! `ccSetupToppage` (0x00168570) loads the overlay, `xdttopen0` and the
 //! board's music bank, and starts `ccThDtMenu` and `ccThToppage` (toppage.prg
 //! 0x004008e0, a [`control`] `Main` a frame). [`TopPage::step`] is one frame;
@@ -29,8 +29,8 @@ use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::view::View;
 use piney_desktop::event::dtmenu::{self, DtMenu, MenuCtx};
 use piney_desktop::event::message::{MessageKind, WindowTexture};
-use piney_draw::Frame;
 use piney_input::Pad;
+use piney_render::Frame;
 
 pub use piney_desktop::SaveState;
 

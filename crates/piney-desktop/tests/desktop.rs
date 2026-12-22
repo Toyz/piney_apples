@@ -13,8 +13,8 @@ use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_desktop::desktop::Icon;
 use piney_desktop::{Desktop, MailState, Request, SaveState, Se};
-use piney_draw::Cmd;
 use piney_input::{Buttons, Pad, Raw};
+use piney_render::Cmd;
 
 fn iso_path() -> Option<PathBuf> {
     let p = std::env::var_os("PINEY_ISO")
@@ -37,7 +37,7 @@ impl Run {
         Some((Run { d, pad: Pad::default(), requests: Vec::new() }, archive))
     }
 
-    fn step(&mut self, b: Buttons) -> piney_draw::Frame {
+    fn step(&mut self, b: Buttons) -> piney_render::Frame {
         self.pad.read(&Raw { buttons: b, ..Raw::default() });
         let f = self.d.step(&self.pad);
         self.requests.extend(self.d.take_requests());

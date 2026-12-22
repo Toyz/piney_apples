@@ -568,7 +568,7 @@ impl Scene {
             z_write_off: HashSet::new(),
             frame: Frame::DEFAULT,
             fog: None,
-            div_z: piney_draw::DIV_Z,
+            div_z: piney_render::DIV_Z,
             fog_off: HashSet::new(),
             shadows,
             shadow_by_obj,

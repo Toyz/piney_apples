@@ -14,9 +14,9 @@ use piney_data::save::{SaveData, offset};
 use piney_demo::{Config, Demo, Request};
 use piney_desktop::card::{FilesCard, MemoryCard, NoCard};
 use piney_desktop::{InitText, SaveState};
-use piney_draw::Frame;
 use piney_event::vm::Vm;
 use piney_input::Pad;
+use piney_render::Frame;
 use piney_world::carry::Carry;
 use piney_world::{Arrival, World};
 
@@ -116,7 +116,7 @@ pub struct Session {
     rules: piney_rules::Config,
     /// Not the game's: how the rules want the frames drawn, and the stage
     /// and rules it was asked for ([`piney_rules::hook::Draw`]).
-    looks: piney_draw::Looks,
+    looks: piney_render::Looks,
     looks_asked: Option<(piney_rules::hook::Stage, piney_rules::Config)>,
     /// `ccSys+0x358`, which `ccSystem::Ctrl` (main 0x0010a6bc) adds one to
     /// every frame from power-on. A town's `ccInitRand` draws the walking
@@ -308,7 +308,7 @@ impl Session {
             codex: None,
             hud: crate::mode::Hud::default(),
             rules: piney_rules::Config::default(),
-            looks: piney_draw::Looks::default(),
+            looks: piney_render::Looks::default(),
             looks_asked: None,
             sys_frames: 0,
             logos_played: 0,
@@ -723,7 +723,7 @@ impl Mode for Session {
         self.rules.clone_from(config);
     }
 
-    fn looks(&self) -> piney_draw::Looks {
+    fn looks(&self) -> piney_render::Looks {
         self.looks
     }
 

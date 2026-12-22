@@ -1,5 +1,5 @@
 //! The title screen of .hack//Infection (`DATA/DEMO.PRG`, mode 2), as a state
-//! machine: a pad in, a [`piney_draw::Frame`] out, once per game frame
+//! machine: a pad in, a [`piney_render::Frame`] out, once per game frame
 //! (`docs/engine/title.md`). `ccSetupDemo` (0x00168160) starts `ccThDemo`
 //! (demo.prg 0x00400900: the memory-card check, the logos, the opening
 //! stream, the title, the attract loop) and the system menu `ccThDtMenu`.
@@ -31,8 +31,8 @@ use piney_data::save::{SaveData, offset};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::view::View;
-use piney_draw::Frame;
 use piney_input::Pad;
+use piney_render::Frame;
 
 use piney_desktop::SaveState;
 use piney_desktop::card::MemoryCard;

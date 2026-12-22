@@ -78,7 +78,7 @@ impl Run {
         assert_ne!(self.ui.menu_type(), 22, "the list closed");
     }
 
-    fn step(&mut self, push: Buttons) -> piney_draw::Frame {
+    fn step(&mut self, push: Buttons) -> piney_render::Frame {
         self.count += 1;
         let pad = Pad { push, repeat: push, ..Pad::default() };
         let frame = self.ui.step(&pad, &self.world, &mut self.save, self.count);
@@ -87,7 +87,7 @@ impl Run {
     }
 
     /// `b` pushed, then `n` frames at rest: the last frame.
-    fn press(&mut self, b: Buttons, n: usize) -> piney_draw::Frame {
+    fn press(&mut self, b: Buttons, n: usize) -> piney_render::Frame {
         let mut f = self.step(b);
         for _ in 0..n {
             f = self.step(Buttons::NONE);
@@ -211,7 +211,7 @@ fn oborozukiyo_shot() {
         r.press(Buttons::NONE, 0);
     }
     let frame = r.press(Buttons::NONE, 90);
-    let mut g = piney_gs::Gs::headless(piney_gs::Assets::new(r.archive.clone())).unwrap();
+    let mut g = crate::render::headless(r.archive.clone()).unwrap();
     g.render(&frame);
     let (w, h) = g.target_size();
     let path = format!("{dir}/mut-oborozukiyo-second-box.png");

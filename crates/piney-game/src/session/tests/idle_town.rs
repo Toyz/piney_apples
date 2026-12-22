@@ -39,7 +39,7 @@ fn in_carmina_gadelica(disc: &str) -> Option<Session> {
 }
 
 /// The most commands and vertices a stretch of `frames` idle frames drew.
-fn most(s: &mut Session, gs: &mut piney_gs::Gs, frames: u32) -> (usize, usize) {
+fn most(s: &mut Session, gs: &mut dyn piney_render::Renderer, frames: u32) -> (usize, usize) {
     let pad = Pad::default();
     (0..frames).fold((0, 0), |(cmds, verts), _| {
         let f = s.step(&pad);
@@ -54,18 +54,18 @@ fn most(s: &mut Session, gs: &mut piney_gs::Gs, frames: u32) -> (usize, usize) {
 fn an_idle_town_draws_no_more_as_time_goes_on() {
     for disc in ["mutation", "outbreak", "quarantine"] {
         let Some(mut s) = in_carmina_gadelica(disc) else { continue };
-        let mut gs = match piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())) {
+        let mut gs = match crate::render::headless(s.env.archive.clone()) {
             Ok(gs) => gs,
             Err(e) => return eprintln!("no GPU ({e}); skipped"),
         };
         // The log-in's fade and the town's set-up, then the airship's
         // first legs and the walking PCs' first rounds.
-        most(&mut s, &mut gs, 600);
+        most(&mut s, gs.as_mut(), 600);
         assert!(Mode::title(&s).contains("Carmina Gadelica - play"), "{}", Mode::title(&s));
         // The airship's puffs come and go at random: a little slack. One
         // more sprite a frame would be 3000 commands and 18,000 vertices.
-        let first = most(&mut s, &mut gs, 3000);
-        let later = most(&mut s, &mut gs, 3000);
+        let first = most(&mut s, gs.as_mut(), 3000);
+        let later = most(&mut s, gs.as_mut(), 3000);
         eprintln!("{disc}: first {first:?}, later {later:?}");
         let grew = later.0 > first.0 + 10 || later.1 > first.1 + first.1 / 50;
         assert!(!grew, "{disc}: the frame grew: {first:?} then {later:?}");

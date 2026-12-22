@@ -101,7 +101,7 @@ fn shutdown_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/i70".into());
     std::fs::create_dir_all(&dir).unwrap();
     let Some(mut s) = logged_in(107, 22, 3, CARMINA_GADELICA) else { return };
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let mut pad = Pad::default();
     for f in 1..=600u32 {
         pad.read(&Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() });
@@ -110,7 +110,7 @@ fn shutdown_shots() {
         if f % 100 != 0 {
             continue;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(&s));
         g.render(&frame);
         let (wd, ht) = g.target_size();

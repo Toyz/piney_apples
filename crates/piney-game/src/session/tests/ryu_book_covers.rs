@@ -37,7 +37,7 @@ fn read_and_close(s: &mut Session, v: Volume, book: usize) -> (BookRead, Vec<Vec
     let mut palettes: Vec<Vec<(u32, u32)>> = Vec::new();
     let r = read_ryu_book(s, book, in_town, |_, frame| {
         for c in &frame.cmds {
-            if let piney_draw::Cmd::Model(m) = c
+            if let piney_render::Cmd::Model(m) = c
                 && m.file == "str8800e"
                 && !palettes.contains(&m.clut_swaps)
             {
@@ -112,7 +112,7 @@ fn ryu_book_cover_shots() {
                 && shot.is_none()
                 && w.stream_frame() == Some(90)
             {
-                let mut g = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+                let mut g = crate::render::headless(s.env.archive.clone()).unwrap();
                 g.set_overlay(Mode::archive(s));
                 g.render(frame);
                 shot = Some((g.target_size(), g.read_back(), w.stream_num()));

@@ -154,14 +154,14 @@ factor `1 + S * 2^-23`; see [the model chunk](../formats/ccs-model.md#values).
 `ftoi4` converts the whole divided vector, so a vertex's GS Z is 16 z / w,
 on the scale of the Z the EE writes for its own sprites and strips (the
 effects' `rot_trans_pers`, `ccBufferSampling`'s depth strips). The port
-takes a `ModelDraw`'s depth the same way (`piney_draw::MODEL_Z_SCALE`); it
+takes a `ModelDraw`'s depth the same way (`piney_render::MODEL_Z_SCALE`); it
 used to take z / w, a sixteenth of the effects' and the strips' Z, so those
 drew in front of any model.
 
 The vertex alpha reaches the GS as an integer (`trunc(128 t)`, or
 `trunc(A_vertex t)` unlit), and the GS interpolates colours as integers,
 so a triangle whose vertices share an alpha has exactly that alpha at
-every pixel. The alpha test then passes or fails it as a whole. piney-gs
+every pixel. The alpha test then passes or fails it as a whole. piney-render-classic
 interpolates the alpha as a float, which can fall a hair under the
 integer, so its shader snaps it back (`floor(a + 1/32)`) before the
 modulate and the test. A model fading in shows why: its alpha and its
@@ -169,7 +169,7 @@ AREF (`trunc(aref t)`) are both 2 at `t` = 0.02, and every pixel must
 pass and write Z. Stream 5's drain ring does this, and it erases the
 figure drawn after it; unsnapped, the erasure came out dithered.
 
-The port carries the fog as `piney_draw::ModelDraw::depth_fog` (a
+The port carries the fog as `piney_render::ModelDraw::depth_fog` (a
 `DepthFog`: fogA, fogB, fMin, fMax and FOGCOL as `ccDrawEnv::SetFog`
 leaves them). Both renderers compute F at each vertex's w and interpolate
 it across the triangle in screen space, as the GS does; a constant `fog`
@@ -223,7 +223,7 @@ No back-face culling. Three layers:
    draws up to the near plane, while the lit and skinned programs drop
    such triangles.
 
-   `piney-gs` (`convert::mmat`) does the same for a `ModelDraw` with
+   `piney-render-classic` (`convert::mmat`) does the same for a `ModelDraw` with
    `reject_outside` false: wholly inside, drawn; otherwise cut at w = 8 when
    the last strip vertex is nearer than 1000 (the screen edges left to the
    rasteriser), else dropped.

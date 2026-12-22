@@ -3,21 +3,22 @@
 //! N,LX,LY,RX,RY[,BUTTONS];...] [--out world.png] [--soft] [--info] [--entry
 //! TYPE,CODE,MARKER,PARAM;...]`. After the arrival the sticks walk or turn
 //! (or `--steps` holds them, 0-255, and buttons, hex); the frame after
-//! `--frames` is drawn by `piney-gs` on the GPU, or with `--soft` by the CPU
+//! `--frames` is drawn by `piney-render-classic` on the GPU, or with `--soft` by the CPU
 //! GS (no skinned models). `--entry` places characters as an event's `entry`
 //! does; `--info` prints what the action button asked for.
 
+use piney_render::Renderer as _;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_desktop::draw::soft::{self, Canvas};
-use piney_draw::Frame;
 use piney_input::{Pad, Raw};
+use piney_render::Frame;
 use piney_world::{SaveState, World, ee};
 
 fn render_gpu(archive: Arc<Archive>, frame: &Frame) -> Result<(u32, u32, Vec<u8>), String> {
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).map_err(|e| e.to_string())?;
+    let mut gs = piney_render_classic::Gs::headless(piney_render::Assets::new(archive)).map_err(|e| e.to_string())?;
     gs.render(frame);
     let (w, h) = gs.target_size();
     Ok((w, h, gs.read_back()))

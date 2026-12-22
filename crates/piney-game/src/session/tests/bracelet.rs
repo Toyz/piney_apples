@@ -148,7 +148,7 @@ fn the_bracelet_shines_in_chosen_hopeless_nothingness() {
 fn bracelet_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/bracelet".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let mut was = false;
     play(|s, f, look, frame| {
         let on = look.rays > 0;
@@ -166,7 +166,7 @@ fn bracelet_shots() {
         if !f.is_multiple_of(10) || (!on && !look.window) {
             return;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (w, h) = g.target_size();

@@ -10,8 +10,8 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
-use piney_draw::Frame;
 use piney_input::Pad;
+use piney_render::Frame;
 
 use crate::assets::read_fonts;
 use crate::draw::anm::Ctx;

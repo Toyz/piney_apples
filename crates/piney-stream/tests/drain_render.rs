@@ -1,10 +1,11 @@
-//! Stream 5's drain drawn on the GPU (`piney-gs`): at frame 2694 a gold ring
+//! Stream 5's drain drawn on the GPU (`piney-render-classic`): at frame 2694 a gold ring
 //! (`str0120e` object 0x20c) fades in at transparency 0.02. Its vertex alpha,
 //! `trunc(0x80 * t)`, and its AREF, `trunc(aref * t)`, are both 2, so every
 //! pixel passes and writes Z: the all but invisible ring erases the figure
 //! drawn after it (layer 4). The alpha must not be interpolated below 2.
 //! Skipped without the disc image or a GPU.
 
+use piney_render::Renderer as _;
 use std::path::PathBuf;
 
 use piney_data::iso::Iso;
@@ -41,7 +42,7 @@ fn the_drain_ring_erases_the_figure_whole() {
     let mut rand = piney_data::rand::Rand::default();
     let mut s = Stream::with_options(&mut iso, 5, Options::default(), &mut rand).unwrap();
     let data = std::sync::Arc::new(piney_data::archive::Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let Ok(mut gs) = piney_gs::Gs::headless(piney_gs::Assets::new(data)) else { return };
+    let Ok(mut gs) = piney_render_classic::Gs::headless(piney_render::Assets::new(data)) else { return };
     gs.set_overlay(Some(s.archive()));
     let pad = Pad::default();
     while !s.done() && s.frame() < 2694 {

@@ -1,0 +1,22 @@
+[package]
+name = "piney-render"
+version = "0.1.0"
+description = "What the game asks to be drawn: per-frame draw lists as it hands them to the GS, the files they name, and the trait every renderer implements."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# What draws the frames: the renderer trait, the GPU device and the window's
+# presenter. The crates that only build frames leave it off.
+gpu = ["dep:wgpu", "dep:pollster"]
+
+[dependencies]
+piney-data.workspace = true
+serde.workspace = true
+tracing.workspace = true
+wgpu = { workspace = true, optional = true }
+pollster = { workspace = true, optional = true }
+
+[lints]
+workspace = true

@@ -20,11 +20,11 @@ use piney_desktop::draw::kanji::{Fonts, Names};
 use piney_desktop::draw::view::View;
 use piney_desktop::event::dtmenu::{DtMenu, MenuCtx};
 use piney_desktop::event::message::WindowTexture;
-use piney_draw::{
+use piney_input::{Buttons, Pad, Raw};
+use piney_render::{
     AlphaTest, Cmd, Depth, DrawState, Filter, Frame, Prim, PrimKind, Rgba, Scissor, TexFunc, TexRef, TexState, Upload,
     UploadFormat, Vertex, Wrap,
 };
-use piney_input::{Buttons, Pad, Raw};
 
 #[derive(Clone)]
 pub struct QuitPrompt {

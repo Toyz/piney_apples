@@ -716,7 +716,7 @@ gives another size. Fullscreen is borderless (`Fullscreen::Borderless`, on
 the monitor the window is on); F11 or Alt+Enter switches it and writes
 `fullscreen`. Neither key reaches the pad (Alt+Enter would be Cross). The
 pointer is hidden while fullscreen, unless the console, with its scroll
-bar, is open. The picture keeps its 4:3 shape in any window (piney-gs's
+bar, is open. The picture keeps its 4:3 shape in any window (piney-render's
 presenter, black bars on the long sides). Escape still opens the quit
 prompt and does not leave fullscreen; the close button and the console
 work as in a window.
@@ -766,7 +766,7 @@ game uses. The card's own layout inside the folder is the game's.
 - piney-apples's version (the release tag in CI builds) and
   `piney-game build <commit>`;
 - the OS (`/etc/os-release`'s `PRETTY_NAME` where there is one);
-- the adapter a high-performance request gets, as piney-gs makes it;
+- the adapter a high-performance request gets, as `piney_render::Gpu::headless` makes it;
 - each volume's boot file and state;
 - the save folder;
 - every gamepad as the log has it at connect, the one read marked

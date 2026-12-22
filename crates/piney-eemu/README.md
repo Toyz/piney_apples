@@ -109,7 +109,7 @@ lockstep, both ways, in `tools/test_eemu_rs.py`.
 The times include each suite's own work (cargo, the probes, the Python
 models it compares against); test_field_rs and test_dungeon_rs barely use
 the interpreter. test_demo_rs cannot run at 2222dc9 under either: its
-demo_probe does not compile (`piney_gs::convert::mmat` takes an argument
+demo_probe does not compile (`piney_render_classic::convert::mmat` takes an argument
 more than `demo_probe.rs:796` passes); its game side runs in lockstep in
 `tools/test_eemu_rs.py`. `tools/iopemu.py`'s `Iop`, which builds itself
 without a program, is a tool rather than a harness and stays on eemu.

@@ -35,7 +35,7 @@ use piney_world::world::{CharId, FieldFx, FxView};
 pub struct AreaFx {
     fx: Effects,
     /// `flyFont`'s texture (`TEX_xasc00`).
-    font: piney_draw::TexRef,
+    font: piney_render::TexRef,
     /// A portal made only for its drawing (the palette swap of
     /// `ccEntryChangeCLUT`), and the spark's `ccEff::Init` as it starts.
     circle: Option<(MagicCircle, Eff)>,
@@ -74,7 +74,7 @@ struct Ending {
     /// The logo's textures by name, found once each (a cache: a load finds
     /// them again).
     #[serde(skip)]
-    logos: std::collections::HashMap<piney_data::keyed::Name, Option<(piney_draw::TexRef, i32)>>,
+    logos: std::collections::HashMap<piney_data::keyed::Name, Option<(piney_render::TexRef, i32)>>,
     /// The last frame's draws, and what it asked since the world last took
     /// them.
     draws: Vec<piney_effect::stfroll::Draw>,

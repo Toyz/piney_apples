@@ -26,7 +26,7 @@ fn digest(bytes: &[u8]) -> u64 {
 /// A run's record: each frame rendered, its picture's and events' digests
 /// written to `{dir}/{name}.frames`, the frames asked for as PNGs.
 struct Record {
-    gs: piney_gs::Gs,
+    gs: Box<dyn piney_render::Renderer>,
     dir: String,
     name: String,
     lines: String,
@@ -35,7 +35,7 @@ struct Record {
 
 impl Record {
     fn new(s: &Session, dir: &str, name: &str) -> Record {
-        let gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+        let gs = crate::render::headless(s.env.archive.clone()).unwrap();
         Record { gs, dir: dir.into(), name: name.into(), lines: String::new(), n: 0 }
     }
 

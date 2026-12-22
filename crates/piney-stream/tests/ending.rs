@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use piney_data::iso::Iso;
-use piney_draw::{AlphaTest, Cmd, Filter, PrimKind, TexRef, Wrap};
+use piney_render::{AlphaTest, Cmd, Filter, PrimKind, TexRef, Wrap};
 use piney_stream::effect::{Cue, Rand, Tables};
 use piney_stream::ending::{self, PartDraw, StandIns, Str0580, Str0581};
 

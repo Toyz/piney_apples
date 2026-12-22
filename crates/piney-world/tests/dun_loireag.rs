@@ -11,8 +11,8 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_data::save::offset;
-use piney_draw::Cmd;
 use piney_input::{Pad, Raw};
+use piney_render::Cmd;
 use piney_world::chara::motion::act;
 use piney_world::hit::{FLOOR, HitModel, Hits, LAND_MASK, WALL};
 use piney_world::{FADE_FRAMES, HOLD_FRAMES, Phase, SaveState, World, ee};
@@ -39,7 +39,7 @@ fn in_dun_loireag(iso: &mut Iso) -> SaveState {
     state
 }
 
-fn step(world: &mut World, pad: &mut Pad, raw: Raw) -> piney_draw::Frame {
+fn step(world: &mut World, pad: &mut Pad, raw: Raw) -> piney_render::Frame {
     pad.read(&raw);
     world.step(pad)
 }
@@ -78,9 +78,9 @@ fn arrival_in_dun_loireag_then_walking() {
     let mut world = World::log_in(&mut iso, archive, save).unwrap();
     assert_eq!(world.scene().town, 1);
     assert_eq!(world.area().core().file.stem, "town02");
-    let mut f = piney_draw::Frame::new();
+    let mut f = piney_render::Frame::new();
     world.set_clear(&mut f);
-    assert_eq!(f.clear, piney_draw::Rgba([0x80, 0xc0, 0xf0, 0x80]));
+    assert_eq!(f.clear, piney_render::Rgba([0x80, 0xc0, 0xf0, 0x80]));
     let mut pad = Pad::default();
     for _ in 0..FADE_FRAMES + HOLD_FRAMES {
         step(&mut world, &mut pad, Raw::default());

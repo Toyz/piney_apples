@@ -14,8 +14,8 @@ use piney_desktop::draw::soft::{self, Canvas};
 use piney_desktop::event::message::MessageKind;
 use piney_desktop::save::offset;
 use piney_desktop::{Desktop, SaveState};
-use piney_draw::Cmd;
 use piney_input::{Buttons, Pad, Raw};
+use piney_render::Cmd;
 
 fn button(name: &str) -> Option<Buttons> {
     Some(match name {

@@ -2,9 +2,9 @@
 
 After the clean-up (plans/rust-cleanup.md). Today the picture and the sound
 are made the PS2's way: the game builds a GS-shaped frame each frame
-(`piney-draw`: primitives with GS blend and test state, model draws with
+(`piney-render`: primitives with GS blend and test state, model draws with
 VU1-style lighting and fog worked out on the CPU, frame-buffer copies for
-blur, water and feedback, a 512 x 448 target scaled up), and `piney-gs`
+blur, water and feedback, a 512 x 448 target scaled up), and `piney-render-classic`
 draws it as the GS would. The sound is the IOP's: a MIDI sequencer, the
 hardware synthesizer and an SPU2 model mixing 24 voices at 48 kHz with its
 4-point Gaussian interpolation and its reverb, behind one mutex the cpal
@@ -38,7 +38,7 @@ game depends only on the cores; which backend runs is a setting.
 
 | system | core (the contract) | Classic | Modern |
 | --- | --- | --- | --- |
-| picture | `piney-render`: today's `piney-draw` frame types (what the game asks to draw) plus a `Renderer` trait (`begin`, `submit(&Frame)`, `present`, `read_back`, `set_overlay`, resize and options) and the shared asset ids | `piney-render-classic`: today's `piney-gs`, the GS drawn as the GS did | `piney-render-modern`: retained GPU resources, shader skinning and lighting, the render graph |
+| picture | `piney-render` (made): the frame types (what the game asks to draw), the files they name, and with its `gpu` feature the `Renderer` trait, the device and the window's presenter | `piney-render-classic` (made): the GS drawn as the GS did | `piney-render-modern`: retained GPU resources, shader skinning and lighting, the render graph |
 | sound | `piney-sound`: everything checked against the game: the EE sound driver, the MIDI sequencer, the synthesizer's note, envelope and pitch logic, `se3d`, the voice and stream commands; its output is the SPU2 register-write stream plus the stream and voice PCM requests; an `AudioBackend` trait and the device output (cpal) | `piney-sound-classic`: the SPU2 model (24 voices, Gaussian interpolation, the SPU2 reverb) consuming those register writes | `piney-sound-modern`: the same writes read as voice events (key on and off, pitch, ADSR, volume, sample address) into a modern mixer with decoded PCM, buses, resampling and spatial audio |
 
 - The cut lies where the checks against the game already stop: the frame

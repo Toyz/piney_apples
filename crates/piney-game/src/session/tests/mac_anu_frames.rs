@@ -36,7 +36,7 @@ struct Cell {
 #[ignore]
 fn mac_anu_frame_times() {
     let Some(mut s) = in_mac_anu() else { return };
-    let mut gs = match piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())) {
+    let mut gs = match crate::render::headless(s.env.archive.clone()) {
         Ok(gs) => gs,
         Err(e) => return eprintln!("no GPU ({e}); skipped"),
     };

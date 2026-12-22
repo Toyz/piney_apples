@@ -20,10 +20,10 @@ use piney_desktop::event::message::MessageKind as Window;
 use piney_desktop::event::name_entry::NameEntry;
 use piney_desktop::event::setup::SetupScreen;
 use piney_desktop::{Desktop, Request, SaveState};
-use piney_draw::Frame;
 use piney_event::host::{Announce, DesktopMenu, Game, Host, MessageCall, MessageKind, Place, StoryArea, Wait};
 use piney_event::vm::{Library, Vm};
 use piney_input::Pad;
+use piney_render::Frame;
 use piney_toppage::TopPage;
 
 use crate::host::story::Announcements;
@@ -1362,7 +1362,7 @@ mod tests {
                 break;
             }
             for c in &frame.cmds {
-                if let piney_draw::Cmd::Model(m) = c {
+                if let piney_render::Cmd::Model(m) = c {
                     *files.entry(m.file.clone()).or_default() += 1;
                 }
             }
@@ -1384,7 +1384,7 @@ mod tests {
         {
             let Some((mut mode, mut pad, _)) = desktop_at_movie(1 << bit) else { return };
             let data = mode.archive.clone();
-            let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(data)).unwrap();
+            let mut gs = crate::render::headless(data).unwrap();
             for step in 1..=*steps.last().unwrap() {
                 let (frame, _) = movie_step(&mut mode, &mut pad);
                 gs.set_overlay(crate::mode::Mode::archive(&mode));

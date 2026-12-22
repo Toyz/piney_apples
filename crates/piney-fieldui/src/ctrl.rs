@@ -102,7 +102,7 @@ pub enum Draw {
     Hack(Box<crate::menus::hack::HackDraw>),
     /// `ccNoiz::Draw` on the noise's own layer
     /// ([`piney_desktop::draw::noiz::NOIZ_LAYER`]), in the GS's order.
-    Noiz(Vec<piney_draw::Cmd>),
+    Noiz(Vec<piney_render::Cmd>),
 }
 
 /// What a handler leaves for the rest of the frame.

@@ -229,7 +229,7 @@ fn event_11_shots() {
     let Some(mut s) = story_11() else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/event11".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+    let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
     let mut pad = Pad::default();
     let mut taken: Vec<&str> = Vec::new();
     let mut in_area = None;
@@ -348,7 +348,7 @@ fn event_11_church_ends_with_blackrose_out() {
             && !a.in_town()
             && matches!(a.world().phase(), piney_world::Phase::Hold(_))
             && a.calls().last().is_some_and(|(_, c)| c.starts_with("message_open 11 24"))
-            && frame.cmds.iter().any(|c| matches!(c, piney_draw::Cmd::Prim(p) if p.state.texture.is_some()))
+            && frame.cmds.iter().any(|c| matches!(c, piney_render::Cmd::Prim(p) if p.state.texture.is_some()))
         {
             book_shown = true;
         }
@@ -437,7 +437,7 @@ fn event_11_church_shots() {
     let Some(mut s) = s else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/church".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+    let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
     let mut pad = Pad::default();
     let mut arrived = None;
     let mut church = None;
@@ -507,7 +507,7 @@ fn event_11_warp_shots() {
     let Some(mut s) = story_11() else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/warp".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+    let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
     let mut pad = Pad::default();
     let mut leave = None;
     for f in 0..30_000u64 {

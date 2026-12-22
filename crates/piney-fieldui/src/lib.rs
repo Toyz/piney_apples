@@ -2,7 +2,7 @@
 //! its task `ccThMenu` (gcmn 0x005280d0, `menu.cpp`), with the event
 //! windows' `ccMessage` (`ccMsg`) it draws. One [`FieldUi::step`] is one
 //! pass of the task between two `ccTscb::Breath` calls: the pad comes in,
-//! the world ([`World`]) is read-only, a [`piney_draw::Frame`] of the menu
+//! the world ([`World`]) is read-only, a [`piney_render::Frame`] of the menu
 //! layer (242) comes out, and what the menus do to the rest of the game
 //! comes out as [`Request`]s. The save is [`piney_desktop::SaveState`],
 //! shared with the event engine. See docs/engine/field-ui.md.
@@ -35,8 +35,8 @@ use piney_data::iso::Iso;
 use piney_desktop::SaveState;
 use piney_desktop::draw::kanji::Fonts;
 use piney_desktop::event::setup::SetupScreen;
-use piney_draw::Frame;
 use piney_input::Pad;
+use piney_render::Frame;
 
 pub use ctrl::{MenuCtrl, MenuGlobals};
 pub use world::{CharInfo, Game, World};

@@ -92,7 +92,7 @@ impl Run {
         Some(Run { ui, world, save, count: 0, requests: Vec::new() })
     }
 
-    fn step(&mut self, push: Buttons, repeat: Buttons) -> piney_draw::Frame {
+    fn step(&mut self, push: Buttons, repeat: Buttons) -> piney_render::Frame {
         self.count += 1;
         let pad = Pad { push, repeat, ..Pad::default() };
         let f = self.ui.step(&pad, &self.world, &mut self.save, self.count);
@@ -454,11 +454,11 @@ fn a_ryu_book_reward_draws_the_book_once_a_frame() {
 }
 
 /// The sprite primitives of a frame: (min x, min y, max x, max y).
-fn sprite_boxes(f: &piney_draw::Frame) -> Vec<[f32; 4]> {
+fn sprite_boxes(f: &piney_render::Frame) -> Vec<[f32; 4]> {
     f.cmds
         .iter()
         .filter_map(|c| match c {
-            piney_draw::Cmd::Prim(p) if !p.verts.is_empty() => {
+            piney_render::Cmd::Prim(p) if !p.verts.is_empty() => {
                 Some(p.verts.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, v| {
                     [b[0].min(v.x), b[1].min(v.y), b[2].max(v.x), b[3].max(v.y)]
                 }))

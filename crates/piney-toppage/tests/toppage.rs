@@ -12,8 +12,8 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_data::save::offset;
-use piney_draw::Frame;
 use piney_input::{Buttons, Pad, Raw};
+use piney_render::Frame;
 use piney_toppage::assets::Assets;
 use piney_toppage::bbs::{POST_NEW, POST_READ, POST_WRITE, bbs_state, set_bbs_state};
 use piney_toppage::control::{MODE_BBS, MODE_ENTER, MODE_EXIT, MODE_NORMAL};
@@ -256,7 +256,7 @@ fn the_key_of_the_twilight_is_drawn_before_its_glow() {
             .cmds
             .iter()
             .filter_map(|c| match c {
-                piney_draw::Cmd::Model(m) if m.file == "xdttopen0" => Some(m.model),
+                piney_render::Cmd::Model(m) if m.file == "xdttopen0" => Some(m.model),
                 _ => None,
             })
             .collect();

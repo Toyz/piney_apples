@@ -1,7 +1,7 @@
 [package]
 name = "piney-toppage"
 version = "0.1.0"
-description = "The World's top page and bulletin board of .hack//Infection (TOPPAGE.PRG) as a state machine: pad in, piney-draw frame out, content read from the disc."
+description = "The World's top page and bulletin board of .hack//Infection (TOPPAGE.PRG) as a state machine: pad in, piney-render frame out, content read from the disc."
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
@@ -9,7 +9,7 @@ publish.workspace = true
 [dependencies]
 serde.workspace = true
 piney-data.workspace = true
-piney-draw.workspace = true
+piney-render.workspace = true
 piney-input.workspace = true
 piney-desktop.workspace = true
 piney-demo = { path = "../piney-demo" }

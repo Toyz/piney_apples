@@ -7,7 +7,7 @@
 //! `MakePacketStr` does (docs/engine/map.md, "The sprites").
 
 use piney_desktop::draw::view::{CULL_X1, CULL_Y1, LayerView, XYOFFSET_X, XYOFFSET_Y};
-use piney_draw::{Blend, Cmd, DrawState, Prim, PrimKind, Rgba, TexRef, TexState, Vertex};
+use piney_render::{Blend, Cmd, DrawState, Prim, PrimKind, Rgba, TexRef, TexState, Vertex};
 
 use crate::ee::{self, F, ONE};
 

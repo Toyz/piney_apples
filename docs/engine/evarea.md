@@ -963,7 +963,7 @@ from the desktop (`Session::story_scene`).
 
 ## Unknown
 
-- The fog by depth (`piney_draw::DepthFog`, worklog 0145) is not
+- The fog by depth (`piney_render::DepthFog`, worklog 0145) is not
   compared with the game's pictures: which models the game draws with
   PRIM.FGE is taken from `SetFogSw` (off for the background, on for the
   rest).

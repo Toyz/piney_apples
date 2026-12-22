@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use piney_draw::ShadowPass;
+use piney_render::ShadowPass;
 
 /// The main target's Z, as `render` keeps it: z / 2^32 in a float.
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
@@ -387,7 +387,7 @@ impl ShadowGpu {
                 scale: scale as f32,
                 pad: 0.0,
             };
-            crate::filled(device, queue, "shadow", wgpu::BufferUsages::UNIFORM, bytemuck::bytes_of(&u))
+            piney_render::gpu::filled(device, queue, "shadow", wgpu::BufferUsages::UNIFORM, bytemuck::bytes_of(&u))
         };
         let bind = |layout: &wgpu::BindGroupLayout, view: &wgpu::TextureView, buffer: &wgpu::Buffer| {
             device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -446,7 +446,7 @@ impl ShadowGpu {
             if verts.is_empty() {
                 continue;
             }
-            let vb = crate::filled(
+            let vb = piney_render::gpu::filled(
                 device,
                 queue,
                 "shadow polygons",

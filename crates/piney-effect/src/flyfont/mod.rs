@@ -16,7 +16,7 @@ use piney_data::volume::Volume;
 use piney_desktop::draw::layers::Layers;
 use piney_desktop::draw::view::{CULL_X1, CULL_Y1, LayerView, XYOFFSET_X, XYOFFSET_Y};
 use piney_desktop::event::message::MENU_LAYER;
-use piney_draw::{Blend, Cmd, Prim, Rgba, TexRef};
+use piney_render::{Blend, Cmd, Prim, Rgba, TexRef};
 
 use crate::ee::{self, F, ONE, V4};
 

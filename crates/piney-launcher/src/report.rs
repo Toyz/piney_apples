@@ -159,7 +159,7 @@ pub fn os_line() -> String {
 }
 
 /// The graphics adapter the game would take (a high-performance one, as
-/// piney-gs asks), its driver and backend.
+/// piney-render-classic asks), its driver and backend.
 pub fn gpu_line() -> String {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let options = wgpu::RequestAdapterOptions {

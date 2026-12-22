@@ -281,7 +281,7 @@ y + 1.
 Adjust Screen moves x by 3 (-48..48) and y by 1 (-16..16), so the picture
 moves up to 9.6 pixels across and 16 rows down at 512 x 448. The port moves
 the presented picture by x / 5 pixels and y rows and leaves black where it
-left (`piney_gs::Presenter::present`).
+left (`piney_render::Presenter::present`).
 
 In frame mode (field flag 0) the picture is merged with itself a line
 lower, a deflicker for the interlaced TV. `SetScreenModeMain` sets both
@@ -292,11 +292,11 @@ shown buffer's DISPFB to DISPFB1 (0x12000070) and its +0xe10 copy to
 DISPLAY1 (0x12000080) before `sceGsSwapDBuff` puts circuit 2. So a screen
 line is 127/255 of the buffer's line above and the rest of its own. Field
 mode (the movies) skips both. The port merges only when asked
-(`--deflicker`, `piney_gs::Pcrtc::deflicker`), since its picture is
+(`--deflicker`, `piney_render::Pcrtc::deflicker`), since its picture is
 progressive.
 
 Not the game's: the port can draw its 512 x 448 frame buffer at N times
-that size (`--render-scale`, `piney_gs::Gs::set_scale`, 1 to 8). The
+that size (`--render-scale`, `piney_render::Renderer::set_scale`, 1 to 8). The
 draws keep the frame's coordinates. The scissor rectangles, the
 frame-buffer copies (and the texels they are read at) and the shadow
 packets' Z copy and composite scale with it. The half-pixel move that makes

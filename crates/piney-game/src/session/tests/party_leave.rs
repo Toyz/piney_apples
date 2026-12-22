@@ -267,7 +267,7 @@ fn moonstone_leaves_in_the_swirls() {
 fn moonstone_leave_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/i67".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let mut first = None;
     moonstone_leaves(|s, frame, f| {
         let Stage::Area(a) = &s.stage else { return };
@@ -280,7 +280,7 @@ fn moonstone_leave_shots() {
         if n > 60 || !n.is_multiple_of(4) {
             return;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (w, h) = g.target_size();

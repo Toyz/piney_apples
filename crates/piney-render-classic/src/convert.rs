@@ -4,7 +4,9 @@
 
 use glam::{Mat3, Mat4, Vec3, Vec4};
 use piney_data::model::{self, Kind, Model};
-use piney_draw::{AlphaFail, AlphaTest, Blend, BlendAlpha, BlendColour, Prim, PrimKind, Rgba, TexFunc, TexRef, ZTest};
+use piney_render::{
+    AlphaFail, AlphaTest, Blend, BlendAlpha, BlendColour, Prim, PrimKind, Rgba, TexFunc, TexRef, ZTest,
+};
 
 /// One vertex as the shader takes it.
 #[repr(C)]
@@ -151,7 +153,7 @@ pub fn prim(
     tex_size: Option<(u32, u32)>,
     screen: Screen,
     params: Params,
-    fog: Option<piney_draw::Fog>,
+    fog: Option<piney_render::Fog>,
 ) -> Vec<GVertex> {
     let (tw, th) = tex_size.map_or((1.0, 1.0), |(w, h)| (w as f32, h as f32));
     let (params, region) = match p.state.texture.as_ref().map(|t| (&t.tex, t.wrap)) {
@@ -159,11 +161,11 @@ pub fn prim(
             (Params(params.0 | Params::SCALED), u32::from(width) | u32::from(height) << 16)
         }
         Some((&TexRef::SampledFrame { width, height }, _)) if tex_size.is_some() => {
-            let nearest = p.state.texture.as_ref().is_some_and(|t| t.filter == piney_draw::Filter::Nearest);
+            let nearest = p.state.texture.as_ref().is_some_and(|t| t.filter == piney_render::Filter::Nearest);
             let bits = Params::SAMPLED | if nearest { Params::SAMPLED_NEAREST } else { 0 };
             (Params(params.0 | bits), u32::from(width) | u32::from(height) << 16)
         }
-        Some((_, piney_draw::Wrap::Region { mask, fix })) => {
+        Some((_, piney_render::Wrap::Region { mask, fix })) => {
             (Params(params.0 | Params::REGION), u32::from(mask) | u32::from(fix) << 16)
         }
         _ => (params, 0),
@@ -262,7 +264,7 @@ fn clip_near(tri: [ClipVertex; 3]) -> Vec<ClipVertex> {
 }
 
 /// The fog word of [`GVertex::fog`].
-pub fn fog_word(fog: Option<piney_draw::Fog>) -> u32 {
+pub fn fog_word(fog: Option<piney_render::Fog>) -> u32 {
     fog.map_or(0, |f| {
         u32::from(f.f) << 24 | u32::from(f.colour[2]) << 16 | u32::from(f.colour[1]) << 8 | u32::from(f.colour[0])
     })
@@ -277,23 +279,23 @@ pub struct MmatInput<'a> {
     pub colours: Option<&'a [[u8; 4]]>,
     pub to_screen: Mat4,
     pub nodes: &'a [Mat4],
-    pub lights: Option<&'a piney_draw::Lights>,
+    pub lights: Option<&'a piney_render::Lights>,
     pub reject_outside: bool,
     pub div_z: f32,
     pub screen: Screen,
     pub params: Params,
     pub fog: u32,
-    pub depth_fog: Option<&'a piney_draw::DepthFog>,
+    pub depth_fog: Option<&'a piney_render::DepthFog>,
 }
 
 /// One mmat of a model drawn through VU1: its triangles. With
 /// `reject_outside` (the lit and skinned programs) a triangle with a vertex
 /// outside the GS space or behind the camera is dropped whole; without it, as
 /// `mc_DrawTriSFast` (0x0fe), one not wholly inside is cut at [`NEAR_W`] when
-/// its last strip vertex has w below `div_z` ([`piney_draw::ModelDraw::div_z`])
+/// its last strip vertex has w below `div_z` ([`piney_render::ModelDraw::div_z`])
 /// and dropped otherwise. Vertex alpha is VU1's (`trunc(A * t)` unlit,
 /// `trunc(0x80 * t)` lit); texture coordinates `(S + row) / 256`.
-pub fn mmat(m: &Model, draw: &piney_draw::MmatDraw, input: MmatInput) -> Vec<GVertex> {
+pub fn mmat(m: &Model, draw: &piney_render::MmatDraw, input: MmatInput) -> Vec<GVertex> {
     let MmatInput { morphed, colours: colours_edited, to_screen, nodes, lights, .. } = input;
     let MmatInput { reject_outside, div_z, screen, params, fog, depth_fog, .. } = input;
     let Some(mm) = m.mmats.get(draw.index as usize) else { return Vec::new() };
@@ -341,7 +343,7 @@ pub fn mmat(m: &Model, draw: &piney_draw::MmatDraw, input: MmatInput) -> Vec<GVe
         }
     };
     // GS Z is 16 z / w (VU1's ftoi4).
-    let qs: Vec<Vec4> = qs.into_iter().map(|q| Vec4::new(q.x, q.y, q.z * piney_draw::MODEL_Z_SCALE, q.w)).collect();
+    let qs: Vec<Vec4> = qs.into_iter().map(|q| Vec4::new(q.x, q.y, q.z * piney_render::MODEL_Z_SCALE, q.w)).collect();
     let t = draw.alpha;
     let colours: Vec<[f32; 4]> = (0..qs.len())
         .map(|i| match lights {
@@ -489,7 +491,7 @@ pub fn fail_writes_colour(fail: AlphaFail) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use piney_draw::{Compare, DrawState, Vertex};
+    use piney_render::{Compare, DrawState, Vertex};
 
     const SCREEN: Screen = Screen { width: 512.0, height: 448.0, scale: 1.0 };
 

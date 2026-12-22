@@ -1,7 +1,7 @@
 [package]
 name = "piney-desktop"
 version = "0.1.0"
-description = "The ALTIMIT desktop of .hack//Infection as a state machine: pad in, piney-draw frame out, content read from the disc."
+description = "The ALTIMIT desktop of .hack//Infection as a state machine: pad in, piney-render frame out, content read from the disc."
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
@@ -11,7 +11,7 @@ serde.workspace = true
 piney-data.workspace = true
 piney-events.workspace = true
 piney-rules.workspace = true
-piney-draw.workspace = true
+piney-render.workspace = true
 piney-input.workspace = true
 glam.workspace = true
 

@@ -14,7 +14,7 @@ use piney_data::cc::MINUS_ONE;
 use piney_data::keyed::KeyedSync;
 use piney_data::shadow::ShadowMesh;
 use piney_data::vu0::{F, M4, V4};
-use piney_draw::{Cmd, ShadowGroup, ShadowPass};
+use piney_render::{Cmd, ShadowGroup, ShadowPass};
 
 pub use draw::{Blend, Mode, Params, Prelude, Setup, ShadowView, Vf21, draw, model_box};
 pub use gif::{Kick, Polygon, Qword, Xyz2, gs_triangles};

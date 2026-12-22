@@ -360,7 +360,7 @@ pub enum Request<'a> {
         layer: i16,
         rows: Option<HashMap<u32, [u8; 2]>>,
         fog: Fogging,
-        edit: Option<(u32, piney_data::keyed::SharedSync<piney_draw::VertexEdits>)>,
+        edit: Option<(u32, piney_data::keyed::SharedSync<piney_render::VertexEdits>)>,
     },
     /// A `ccEff` for the host's effects.
     Sprite(EffSprite),
@@ -376,7 +376,7 @@ pub enum Request<'a> {
         layer: i16,
         rows: Cow<'a, HashMap<u32, [u8; 2]>>,
         alpha: f32,
-        edit: Option<(u32, piney_data::keyed::SharedSync<piney_draw::VertexEdits>)>,
+        edit: Option<(u32, piney_data::keyed::SharedSync<piney_render::VertexEdits>)>,
         shadow: Option<(F, u8)>,
     },
     /// Models each at its own world matrix (a dungeon's anms' objects, its
@@ -389,7 +389,7 @@ pub enum Request<'a> {
         rows: Cow<'a, HashMap<u32, [u8; 2]>>,
         fog: Fogging,
         clut_swaps: &'a [(u32, u32)],
-        edit: Option<(u32, piney_data::keyed::SharedSync<piney_draw::VertexEdits>)>,
+        edit: Option<(u32, piney_data::keyed::SharedSync<piney_render::VertexEdits>)>,
     },
     /// A `ccMask`'s puffs (`MakePacket(0, 1)` each: a 512 x 512 sprite of
     /// the 128 x 128 texture, the colour's alpha 0x60 by the puff's

@@ -25,8 +25,8 @@ use piney_desktop::draw::kanji::{Kanji, Kt, Names};
 use piney_desktop::draw::view::{LayerView, View};
 use piney_desktop::event::message::{MsgDraw, MsgWindow};
 use piney_desktop::{Request, SaveState};
-use piney_draw::Scissor;
 use piney_probe::{Arg, Command, Error, HexBytes, Radix, Words, until_end};
+use piney_render::Scissor;
 
 /// The requests: numbers decimal (or hex after `0x`), floats their bits
 /// where they are words.

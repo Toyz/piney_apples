@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use piney_draw::Cmd;
+use piney_render::Cmd;
 
 /// `Desktop_control`'s back layer: every `ccAnm` draws here.
 pub const BACK_LAYER: i16 = 126;
@@ -120,13 +120,13 @@ impl Layers {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use piney_draw::{DrawState, Prim, PrimKind};
+    use piney_render::{DrawState, Prim, PrimKind};
 
     fn tag(n: usize) -> Cmd {
         Cmd::Prim(Prim {
             kind: PrimKind::Sprite,
             gouraud: false,
-            state: DrawState::sprite(piney_draw::Blend::MIX, None),
+            state: DrawState::sprite(piney_render::Blend::MIX, None),
             verts: vec![Default::default(); n],
         })
     }

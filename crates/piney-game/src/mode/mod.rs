@@ -17,9 +17,9 @@ pub mod world;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
-use piney_draw::{Blend, Cmd, DrawState, Frame, Prim, PrimKind, Rgba, TexRef, TexState, Vertex};
-use piney_gs::Assets;
 use piney_input::{Buttons, Pad};
+use piney_render::Assets;
+use piney_render::{Blend, Cmd, DrawState, Frame, Prim, PrimKind, Rgba, TexRef, TexState, Vertex};
 
 /// Whether voices play in English: `--voice` when given (`voice`, the
 /// run's [`crate::session::SessionOptions`]), else the save's `voice`
@@ -316,9 +316,9 @@ pub trait Mode {
     fn set_rules(&mut self, _config: &piney_rules::Config) {}
 
     /// Not the game's: how the rules want its frames drawn (the `Draw`
-    /// hook), for the GS ([`piney_gs::Gs::set_looks`]).
-    fn looks(&self) -> piney_draw::Looks {
-        piney_draw::Looks::default()
+    /// hook), for the GS ([`piney_render::Renderer::set_looks`]).
+    fn looks(&self) -> piney_render::Looks {
+        piney_render::Looks::default()
     }
 
     /// `ccSys.count` (+0x358) for this frame: the frames since power-on,

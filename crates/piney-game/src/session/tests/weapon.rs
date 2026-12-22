@@ -11,7 +11,7 @@ use piney_world::area::SceneTarget;
 /// goblin: each frame the goblin's trail is drawn, (frame, pairs in the
 /// strips); `each` sees the session, the frame drawn and the pairs after
 /// every step. None without the disc.
-fn goblin_trail(mut each: impl FnMut(&Session, &piney_draw::Frame, usize)) -> Option<Vec<(u64, usize)>> {
+fn goblin_trail(mut each: impl FnMut(&Session, &piney_render::Frame, usize)) -> Option<Vec<(u64, usize)>> {
     let (mut s, mut f) = story_to_field(0)?;
     let mut log = Vec::new();
     story_until(&mut s, &mut f, "menu_ban false", 60, &mut log);
@@ -59,15 +59,13 @@ fn weapon_shots() {
     let iso = crate::check_image("infection");
     let Ok(mut disc) = Iso::open(&iso) else { return };
     let data = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let mut n = 0;
     goblin_trail(|s, frame, pairs| {
         if pairs < 12 || n >= 6 {
             return;
         }
-        let gs = gs.get_or_insert_with(|| {
-            piney_gs::Gs::headless(piney_gs::Assets::new(Mode::archive(s).unwrap_or(data.clone()))).unwrap()
-        });
+        let gs = gs.get_or_insert_with(|| crate::render::headless(Mode::archive(s).unwrap_or(data.clone())).unwrap());
         gs.set_overlay(Mode::archive(s));
         gs.render(frame);
         let (w, h) = gs.target_size();
@@ -167,7 +165,7 @@ fn party_trail_shots() {
     let iso = crate::check_image("infection");
     let Ok(mut disc) = Iso::open(&iso) else { return };
     let data = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let mut n = 0;
     goblin_trail(|s, frame, _| {
         let Stage::Area(a) = &s.stage else { return };
@@ -185,9 +183,7 @@ fn party_trail_shots() {
         if pts.len() < 12 || n >= 6 {
             return;
         }
-        let gs = gs.get_or_insert_with(|| {
-            piney_gs::Gs::headless(piney_gs::Assets::new(Mode::archive(s).unwrap_or(data.clone()))).unwrap()
-        });
+        let gs = gs.get_or_insert_with(|| crate::render::headless(Mode::archive(s).unwrap_or(data.clone())).unwrap());
         gs.set_overlay(Mode::archive(s));
         gs.render(frame);
         let (w, h) = gs.target_size();
@@ -299,10 +295,10 @@ fn red_trail_triangles(frame: &Frame) -> usize {
         .cmds
         .iter()
         .filter_map(|c| match c {
-            piney_draw::Cmd::Prim(p)
+            piney_render::Cmd::Prim(p)
                 if p.gouraud
                     && p.state.texture.is_none()
-                    && p.state.depth.test == piney_draw::ZTest::Greater
+                    && p.state.depth.test == piney_render::ZTest::Greater
                     && p.verts.iter().all(|v| v.rgba.0[..3] == [0xf0, 0, 0]) =>
             {
                 Some(p.verts.len() / 3)
@@ -388,7 +384,7 @@ fn rare_weapon_aura_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/aura/shots".into());
     std::fs::create_dir_all(&dir).unwrap();
     let Some((_, data)) = crate::session::tests::area15::disc() else { return };
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     for (name, field) in [("field", Some(14)), ("town", None)] {
         let mut k = 0;
         rare_blades_walk(field, |s, frame| {
@@ -396,9 +392,8 @@ fn rare_weapon_aura_shots() {
             if ![20, 45, 80].contains(&k) {
                 return;
             }
-            let gs = gs.get_or_insert_with(|| {
-                piney_gs::Gs::headless(piney_gs::Assets::new(Mode::archive(s).unwrap_or(data.clone()))).unwrap()
-            });
+            let gs =
+                gs.get_or_insert_with(|| crate::render::headless(Mode::archive(s).unwrap_or(data.clone())).unwrap());
             gs.set_overlay(Mode::archive(s));
             gs.render(frame);
             let (w, h) = gs.target_size();

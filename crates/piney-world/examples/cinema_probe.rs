@@ -9,8 +9,8 @@
 use std::io::BufRead;
 
 use piney_data::volume::Volume;
-use piney_draw::TexRef;
 use piney_probe::Command;
+use piney_render::TexRef;
 use piney_world::combat::cinema::{self, Cinema, Name};
 
 #[derive(Command)]

@@ -1,10 +1,11 @@
-//! Time a stream's frames: each step and its draw on the GPU (`piney-gs`,
+//! Time a stream's frames: each step and its draw on the GPU (`piney-render-classic`,
 //! headless), for finding where a stream stalls. The stream plays as the event
 //! instruction does, with the stream demo's effects; it prints the total and
 //! mean times and the slowest frames (`--top`). `--shots DIR FROM TO EVERY`
 //! writes frames as PNGs, `--dump FRAME` prints a frame's draw commands and
 //! `--drop I,J,..` leaves those commands out of its picture.
 
+use piney_render::Renderer as _;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -61,7 +62,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ms(t0),
         ms(t)
     );
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(data))?;
+    let mut gs = piney_render_classic::Gs::headless(piney_render::Assets::new(data))?;
     gs.set_overlay(Some(es.stream().archive()));
     let pad = Pad::default();
     let mut times: Vec<Timed> = Vec::new();
@@ -86,8 +87,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if dump == Some(at) {
             for (i, c) in frame.cmds.iter().enumerate() {
                 match c {
-                    piney_draw::Cmd::Prim(p) => println!("{i:4} prim {:?} n {} {:?}", p.kind, p.verts.len(), p.state),
-                    piney_draw::Cmd::Model(m) => println!(
+                    piney_render::Cmd::Prim(p) => println!("{i:4} prim {:?} n {} {:?}", p.kind, p.verts.len(), p.state),
+                    piney_render::Cmd::Model(m) => println!(
                         "{i:4} model {} {:#x} mmats {} nodes {} morph {:?} edits {:?} {:?} to_screen {:?}",
                         m.file,
                         m.model,
@@ -98,7 +99,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         m.state,
                         m.to_screen
                     ),
-                    piney_draw::Cmd::Shadow(_) => println!("{i:4} shadow"),
+                    piney_render::Cmd::Shadow(_) => println!("{i:4} shadow"),
                 }
             }
         }

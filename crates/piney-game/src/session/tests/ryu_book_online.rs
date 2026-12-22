@@ -103,7 +103,7 @@ fn ryu_book_online_shot() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/issue50".into());
     std::fs::create_dir_all(&dir).unwrap();
     let Some((s, pc, _, frame)) = stare_at_a_walking_pc() else { return };
-    let mut g = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+    let mut g = crate::render::headless(s.env.archive.clone()).unwrap();
     g.set_overlay(Mode::archive(&s));
     g.render(&frame);
     let (w, h) = g.target_size();

@@ -80,7 +80,7 @@ impl Session {
             return;
         }
         self.looks_asked = Some((stage, self.rules.clone()));
-        let mut looks = piney_draw::Looks::default();
+        let mut looks = piney_render::Looks::default();
         if state.rules.listening(HookKind::Draw) {
             let hook = Hook::Draw(Draw { stage });
             for a in state.rules.hook(self.env.volume, &hook, &mut state.save) {

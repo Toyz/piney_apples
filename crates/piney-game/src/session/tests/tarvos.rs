@@ -237,7 +237,7 @@ fn tartarga_is_drawn_whole_in_the_goodbyes() {
             continue;
         }
         for c in &frame.cmds {
-            let piney_draw::Cmd::Model(m) = c else { continue };
+            let piney_render::Cmd::Model(m) = c else { continue };
             if m.file != "cts1" || m.mmats.len() < 2 {
                 continue;
             }
@@ -263,7 +263,7 @@ fn event_310_goodbyes_shots() {
     std::fs::create_dir_all(&dir).unwrap();
     let Some(mut s) = lia_fail_after_tarvos() else { return };
     let mut pad = Pad::default();
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     for n in 0..900u32 {
         let b = if n.is_multiple_of(12) { piney_input::Buttons::CROSS } else { piney_input::Buttons::NONE };
         pad.read(&piney_input::Raw {
@@ -278,8 +278,7 @@ fn event_310_goodbyes_shots() {
         let frame = s.step(&pad);
         s.take_events();
         if n.is_multiple_of(30) {
-            let gs =
-                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+            let gs = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
             gs.set_overlay(Mode::archive(&s));
             gs.render(&frame);
             let (w, h) = gs.target_size();

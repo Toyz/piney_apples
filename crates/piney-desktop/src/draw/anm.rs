@@ -14,7 +14,7 @@ use piney_data::anim::{FObj, Ticks};
 use piney_data::light::{Light, light_regs};
 use piney_data::volume::Volume;
 use piney_data::vu0;
-use piney_draw::{
+use piney_render::{
     AlphaFail, AlphaTest, Blend, Cmd, Compare, Depth, DrawState, Filter, Fog, Frame, Lights, MmatDraw, ModelDraw,
     Scissor, TexFunc, TexParams, Wrap, ZTest,
 };
@@ -59,7 +59,7 @@ pub struct Ctx {
     /// The back layer's (126) view.
     pub view: View,
     pub fog_blend: Option<FogBlend>,
-    pub uploads: Vec<piney_draw::Upload>,
+    pub uploads: Vec<piney_render::Upload>,
 }
 
 /// The first `count` glyphs (-1 all) of `s`, its name codes read from
@@ -603,7 +603,7 @@ fn draw_model_z(ctx: &mut Ctx, layer: i16, view: &View, file: &SceneFile, inst: 
             lights: None,
             morph: Vec::new(),
             reject_outside: true,
-            div_z: piney_draw::DIV_Z,
+            div_z: piney_render::DIV_Z,
             edits: None,
         }))
     };

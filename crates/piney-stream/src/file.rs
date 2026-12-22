@@ -179,7 +179,7 @@ pub struct StreamFile {
     /// The frame section after the Frame chunk, Tops included.
     pub records: Vec<Record>,
     /// Palettes changed on its materials ([`StreamFile::change_clut`]):
-    /// (MAT_, the palette drawn instead), as `piney_draw::clut_of` takes
+    /// (MAT_, the palette drawn instead), as `piney_render::clut_of` takes
     /// them.
     pub clut_swaps: Vec<(u32, u32)>,
 }

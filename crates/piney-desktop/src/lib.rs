@@ -1,5 +1,5 @@
 //! The ALTIMIT desktop of .hack//Infection (`DATA/DESKTOP.PRG`), as a state
-//! machine: a pad in, a [`piney_draw::Frame`] out, once per game frame
+//! machine: a pad in, a [`piney_render::Frame`] out, once per game frame
 //! (`docs/engine/desktop.md`). The task `ccThDesktop` (desktop.prg 0x00400910)
 //! sets the scene and wallpaper, plays the opening, builds the lists
 //! (`AddAllList`), then loops `SelectMode` / `ChooseMode` between two
@@ -26,8 +26,8 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
-use piney_draw::Frame;
 use piney_input::Pad;
+use piney_render::Frame;
 
 pub use save::{GcmnData, InitText, MailState, MainMemory, SIGN_TABLES, SaveState, Signs, TownSigns};
 pub use statics::{
@@ -153,7 +153,7 @@ struct StaffRollTask {
     /// the second frame after, the loop's `Breath(1)` on the third, where
     /// the first `Main` runs.
     wait: u8,
-    picture: Option<(String, Option<(piney_draw::TexRef, i32)>)>,
+    picture: Option<(String, Option<(piney_render::TexRef, i32)>)>,
 }
 
 /// Where the task is.

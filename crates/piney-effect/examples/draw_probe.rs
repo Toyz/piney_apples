@@ -11,7 +11,6 @@ use std::io::BufRead;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_desktop::draw::layers::Layers;
-use piney_draw::{AlphaTest, Cmd, PrimKind, TexRef};
 use piney_effect::Effects;
 use piney_effect::draw::Camera;
 use piney_effect::eff::Eff;
@@ -19,6 +18,7 @@ use piney_effect::files::ObjRef;
 use piney_effect::nodes;
 use piney_effect::sprite::{self, Packet};
 use piney_probe::Command;
+use piney_render::{AlphaTest, Cmd, PrimKind, TexRef};
 use piney_world::chara::pose::Play;
 
 fn list<T: ToString>(v: &[T]) -> String {
@@ -126,8 +126,8 @@ fn prims(layers: Layers) -> String {
                         "[\"{file}\", {texture}, {clut}, {}, {}, {}, {}]",
                         t.func as u32,
                         u32::from(t.use_alpha),
-                        matches!(t.filter, piney_draw::Filter::Linear) as u32,
-                        matches!(t.wrap, piney_draw::Wrap::Clamp) as u32
+                        matches!(t.filter, piney_render::Filter::Linear) as u32,
+                        matches!(t.wrap, piney_render::Wrap::Clamp) as u32
                     )
                 }
             };

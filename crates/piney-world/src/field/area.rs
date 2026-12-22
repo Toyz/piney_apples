@@ -22,7 +22,7 @@ use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::layers::Layers;
-use piney_draw::VertexEdits;
+use piney_render::VertexEdits;
 
 use crate::area::AreaCore;
 use crate::chara::pose::Play;
@@ -1089,7 +1089,7 @@ pub const REF_LAYER: i16 = 30;
 
 /// `ccDrawEnv::SetFog(near, far, 0, percent, colour)` as VU1 fogs each
 /// vertex by its depth.
-pub fn set_fog(fog: &field::Fog) -> piney_draw::DepthFog {
+pub fn set_fog(fog: &field::Fog) -> piney_render::DepthFog {
     fog_params(fog).depth()
 }
 
@@ -1105,11 +1105,11 @@ pub fn fog_params(fog: &field::Fog) -> crate::town::FogParams {
 /// into a small texture and draws it back over every pixel farther than
 /// 3,000 (then 6,000), blended at 0x48: the ground, objects and sky are
 /// softened with distance, not the characters or effects (docs/engine/field.md).
-fn depth_shades() -> Vec<piney_draw::Cmd> {
+fn depth_shades() -> Vec<piney_render::Cmd> {
     use piney_desktop::draw::noiz::Sampling;
     [(8, 7, 3000.0f32), (7, 6, 6000.0)]
         .into_iter()
-        .map(|(tw, th, z)| piney_draw::Cmd::Prim(Sampling::shade_own(tw, th, z.to_bits(), 0x4880_8080).prim()))
+        .map(|(tw, th, z)| piney_render::Cmd::Prim(Sampling::shade_own(tw, th, z.to_bits(), 0x4880_8080).prim()))
         .collect()
 }
 

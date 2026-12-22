@@ -336,7 +336,7 @@ fn ride_shots() {
     let iso = crate::check_image("infection");
     let mut disc = Iso::open(&iso).unwrap();
     let data = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive.unwrap_or(data))).unwrap();
+    let mut gs = crate::render::headless(archive.unwrap_or(data)).unwrap();
     let mut pad = Pad::default();
     let mut events = Vec::new();
     let mut shot = |s: &Session, frame: &_, name: &str| {

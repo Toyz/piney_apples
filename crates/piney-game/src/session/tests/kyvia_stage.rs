@@ -189,7 +189,7 @@ fn kyvia_stage_shots() {
         e.step(&raw);
         f += 1;
     }
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(e.s.env.archive.clone())).unwrap();
+    let mut gs = crate::render::headless(e.s.env.archive.clone()).unwrap();
     let (mut stepping, mut drawing) = (std::time::Duration::ZERO, std::time::Duration::ZERO);
     for i in 0..1200u32 {
         if let Stage::Area(a) = &mut e.s.stage
@@ -237,14 +237,14 @@ fn kyvia_attack_shots() {
         e.step(&still());
     }
     e.s.change_area_now(1, 9);
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let mut since = u32::MAX;
     super::kyvia_fx::fight(&mut e.s, frames, |s, frame, i, now| {
         since = if (3..=5).contains(&now.act) { 0 } else { since.saturating_add(1) };
         if since > 120 || !i.is_multiple_of(8) {
             return;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (w, h) = g.target_size();
@@ -267,7 +267,7 @@ fn kyvia_core_wave_shots() {
         e.step(&still());
     }
     e.s.change_area_now(1, 9);
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let mut at_core = 0;
     let f = f32::from_bits;
     let force = |c: &mut piney_world::combat::Combat, core: usize, i: u32| {
@@ -293,8 +293,7 @@ fn kyvia_core_wave_shots() {
             if i < 400 || !i.is_multiple_of(2) {
                 return;
             }
-            let g =
-                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+            let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
             g.set_overlay(Mode::archive(s));
             g.render(frame);
             let (w, h) = g.target_size();
@@ -325,8 +324,8 @@ fn no_data_bugs_over_kyvias_disc() {
             .cmds
             .iter()
             .filter(|c| {
-                matches!(c, piney_draw::Cmd::Prim(p) if matches!(&p.state.texture,
-                Some(t) if matches!(&t.tex, piney_draw::TexRef::Ccs { file, texture, .. }
+                matches!(c, piney_render::Cmd::Prim(p) if matches!(&p.state.texture,
+                Some(t) if matches!(&t.tex, piney_render::TexRef::Ccs { file, texture, .. }
                     if file == "field_eff" && *texture == glyphs)))
             })
             .count() as u32;

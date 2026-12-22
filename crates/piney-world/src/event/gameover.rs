@@ -7,7 +7,7 @@
 //! sysLayer's view frame.
 
 use piney_desktop::draw::noiz::Noiz;
-use piney_draw::Cmd;
+use piney_render::Cmd;
 
 /// `ccView::SetFrame(x, y, w, h, cx, cy, ax, ay)` as the noise leaves
 /// sysLayer's view: in the view's 512 x 384 units.

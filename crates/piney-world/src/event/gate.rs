@@ -438,7 +438,7 @@ mod tests {
             pad.read(&piney_input::Raw::default());
             let frame = world.step(&pad);
             let gate_models =
-                frame.cmds.iter().filter(|c| matches!(c, piney_draw::Cmd::Model(m) if m.file == FILE)).count();
+                frame.cmds.iter().filter(|c| matches!(c, piney_render::Cmd::Model(m) if m.file == FILE)).count();
             if world.cast().get::<crate::town::cast::TownCast>().unwrap().gate().frame.drawn {
                 assert!(gate_models > 0);
                 drawn += 1;

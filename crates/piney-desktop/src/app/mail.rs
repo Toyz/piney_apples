@@ -17,8 +17,8 @@ use piney_data::tables::desktop;
 use piney_data::tables::sjis::encode;
 use piney_data::volume::Volume;
 use piney_data::vu0;
-use piney_draw::TexRef;
 use piney_input::{Buttons, Pad};
+use piney_render::TexRef;
 
 use crate::assets::{Assets, SceneFile};
 use crate::content::{self, Mail, ReMail, Rows};

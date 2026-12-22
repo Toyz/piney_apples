@@ -767,7 +767,7 @@ blow (`ccSkillCheckType` 0), row 41 with 1 for a spell: a narrow, tall
   (`TexInfo`: TEX_ and CLT_ objects, flag, PSM, mipmap, aref, TW, TH),
   RGBAQ, FOGCOL, ZBUF, PRIM, FOG's F and the four (S, T, X, Y, Z).
 - `Eff::render(assets, layers, layer, pat, camera)`: the packet as a
-  `piney_draw::Prim` in `layer`'s sorted group at the key: a strip (PRIM
+  `piney_render::Prim` in `layer`'s sorted group at the key: a strip (PRIM
   bits 0-2), flat (IIP), blend `Blend::from_reg(ALPHA)` when ABE, the alpha
   test from TEST (ATE, ATST, AREF, AFAIL), depth from ZTST and ZBUF.ZMSK,
   texture `TexRef::Ccs { file, texture, clut }` MODULATE with alpha, linear

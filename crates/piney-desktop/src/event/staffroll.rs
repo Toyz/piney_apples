@@ -639,13 +639,17 @@ impl StaffRoll {
 
 /// The page's picture as `mask.SetTex(SR_CCS_NAME, tex, 1)` finds it: the
 /// texture and its height.
-pub fn picture_tex(archive: &piney_data::archive::Archive, ccs: &str, tex: &str) -> Option<(piney_draw::TexRef, i32)> {
+pub fn picture_tex(
+    archive: &piney_data::archive::Archive,
+    ccs: &str,
+    tex: &str,
+) -> Option<(piney_render::TexRef, i32)> {
     let file = ccs.to_ascii_lowercase();
     let c = piney_data::ccs::Ccs::parse(archive.inflate_named(&file).ok()?).ok()?;
     let texture = c.find_object(tex)?;
     let (textures, _) = piney_data::texture::read(&c).ok()?;
     let t = textures.iter().find(|t| t.object == texture)?;
-    Some((piney_draw::TexRef::Ccs { file, texture, clut: t.clut }, 1 << t.th))
+    Some((piney_render::TexRef::Ccs { file, texture, clut: t.clut }, 1 << t.th))
 }
 
 impl StaffRoll {
@@ -664,7 +668,7 @@ impl StaffRoll {
         ctx: &mut crate::draw::anm::Ctx,
         fonts: &crate::draw::kanji::Fonts,
         names: &crate::draw::kanji::Names,
-        picture: Option<&(piney_draw::TexRef, i32)>,
+        picture: Option<&(piney_render::TexRef, i32)>,
     ) {
         let view = self.view();
         for d in &self.draws {

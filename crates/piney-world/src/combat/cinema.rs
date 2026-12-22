@@ -14,7 +14,7 @@ use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::fade;
 use piney_desktop::draw::sprite::Sprite;
 use piney_desktop::draw::view::{LayerView, View};
-use piney_draw::{Cmd, TexRef};
+use piney_render::{Cmd, TexRef};
 
 /// The cinema's layer: `ccLayer::Init(241, sysLayer's view)`.
 pub const CINEMA_LAYER: i16 = 241;

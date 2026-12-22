@@ -9,8 +9,8 @@
 use piney_data::names;
 use piney_data::tables::sjis::encode;
 use piney_data::volume::Volume;
-use piney_draw::TexRef;
 use piney_input::{Buttons, Pad};
+use piney_render::TexRef;
 
 use crate::card::savesys::{INFO_COUNT, SaveDataInfo, SaveSys};
 use crate::draw::anm::Ctx;

@@ -9,7 +9,7 @@ publish.workspace = true
 [dependencies]
 serde.workspace = true
 piney-data.workspace = true
-piney-draw.workspace = true
+piney-render.workspace = true
 piney-desktop.workspace = true
 piney-world.workspace = true
 piney-battle = { path = "../piney-battle" }
@@ -17,7 +17,7 @@ glam.workspace = true
 
 [dev-dependencies]
 piney-probe = { path = "../piney-probe" }
-piney-gs.workspace = true
+piney-render-classic.workspace = true
 piney-demo = { path = "../piney-demo" }
 piney-input.workspace = true
 

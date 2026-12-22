@@ -9,7 +9,8 @@ use piney_data::ccs::Ccs;
 use piney_data::model::{self, Model};
 use piney_data::scene::Scene;
 use piney_data::texture::{self, Clut, Texture};
-use piney_draw::{Rgba, Upload, UploadFormat};
+
+use crate::{Rgba, Upload, UploadFormat};
 
 /// One CCSF file, read.
 pub struct File {

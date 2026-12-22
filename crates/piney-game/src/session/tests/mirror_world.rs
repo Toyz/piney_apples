@@ -18,7 +18,7 @@ fn issue_74_replay() {
     let Some(log) = std::env::var_os("PINEY_PADLOG") else { return };
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/i74/replay".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let mut last = String::new();
     let mut shoot_at = Vec::<u32>::new();
     crate::mode::launcher::replay_pad_log(&log.into_string().unwrap(), |f, mode, _events, _audio, frame| {
@@ -50,7 +50,7 @@ fn issue_74_replay() {
         }
         let every = std::env::var("PINEY_EVERY").ok().and_then(|v| v.parse::<u32>().ok());
         if shoot_at.contains(&f) || every.is_some_and(|n| f.is_multiple_of(n)) {
-            let gs = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap());
+            let gs = gs.get_or_insert_with(|| crate::render::headless(archive).unwrap());
             gs.set_overlay(overlay);
             gs.render(frame);
             let (w, h) = gs.target_size();
@@ -280,7 +280,7 @@ fn mirror_world_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/i74/arena".into());
     std::fs::create_dir_all(&dir).unwrap();
     let Some(mut s) = in_area_66_dungeon("mutation") else { return };
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+    let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
     let mut pad = Pad::default();
     for _ in 0..200 {
         pad.read(&still());

@@ -230,7 +230,7 @@ fn ocarina_lake_shots() {
     std::fs::create_dir_all(&dir).unwrap();
     let Some((mut s, _)) = below_a_lake() else { return };
     play_ocarina(&mut s);
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let mut pad = Pad::default();
     for f in 0..300u32 {
         pad.read(&still());
@@ -239,7 +239,7 @@ fn ocarina_lake_shots() {
         if !f.is_multiple_of(30) {
             continue;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(&s));
         g.render(&frame);
         let (w, h) = g.target_size();

@@ -2279,7 +2279,7 @@ runs event 2's character flow through the World API.
 
 ## Unknown
 
-- The town's fog is VU1's by each vertex's depth (`piney_draw::DepthFog`
+- The town's fog is VU1's by each vertex's depth (`piney_render::DepthFog`
   on the town's `TownLights`, worklog 0145) but is not compared with the
   game's pictures. Kite's running steps raise their dust in a town as in
   the fields (`CheckNote`'s `ccEffPawSmoke` at his feet, `Char::feet`, the

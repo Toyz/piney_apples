@@ -17,7 +17,7 @@ use piney_data::names;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::model_lights;
-use piney_draw::Lights;
+use piney_render::Lights;
 
 use crate::chara::body::Body;
 use crate::chara::motion::PLAYER_ANIM_TBL;

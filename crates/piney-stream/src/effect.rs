@@ -16,7 +16,7 @@ use piney_desktop::draw::fade;
 use piney_desktop::draw::layers::FONT_LAYER;
 use piney_desktop::draw::noiz::{Band, EffView, Sampling, reverse_prim_in};
 use piney_desktop::draw::view::Frame;
-use piney_draw::{Cmd, Prim};
+use piney_render::{Cmd, Prim};
 
 /// The C library's `rand` (newlib, 0x00133a38), the whole game's one
 /// generator in main's memory (`piney_data::rand`).
@@ -82,7 +82,7 @@ pub struct Tables {
     /// (the game makes none while `game` is missing or its status is 2 or
     /// 7). Not in the executable: the player of the stream gives it
     /// ([`crate::Options::skill_names`]).
-    pub skill_names: Option<(piney_draw::TexRef, i32)>,
+    pub skill_names: Option<(piney_render::TexRef, i32)>,
     /// Stream 15's event tables and rock scales.
     pub ending: crate::ending::Tables,
     /// `Func_str0880`'s hit marks' rotations (MUT main 0x00366ed0, four
@@ -680,7 +680,7 @@ pub struct Str9000 {
     pub ctrl: Ctrl,
     /// The banner's texture and height, and its row (`bossSkillNameTbl`'s
     /// third word, 0).
-    banner: Option<(piney_draw::TexRef, i32)>,
+    banner: Option<(piney_render::TexRef, i32)>,
 }
 
 /// `Func_str9000`'s `SetFrame(0, 30, 512, 324, 256, 162, 1, 0.84375)` on
@@ -748,7 +748,7 @@ impl Str9000 {
 /// The skill name's banner (`ccMask` +0x1c of `ccStrEffectCtrl`), each
 /// pass: row `n` of the texture, 256 x 20 texels, at (128, 10) on a layer
 /// of the default view, colour 0x80 at transparency 1.
-fn banner(tex: &piney_draw::TexRef, tex_h: i32, n: i32) -> Vec<Cmd> {
+fn banner(tex: &piney_render::TexRef, tex_h: i32, n: i32) -> Vec<Cmd> {
     use piney_desktop::draw::sprite::Sprite;
     let mut sp = Sprite::mask(BANNER_LAYER, tex.clone(), tex_h, 128);
     sp.transp = 1.0;

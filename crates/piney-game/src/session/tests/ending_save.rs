@@ -50,7 +50,7 @@ struct Player {
     vblanks: u32,
     last: Option<Frame>,
     /// Where [`Player::shot`] writes, when shots are asked for.
-    shots: Option<(String, Option<piney_gs::Gs>)>,
+    shots: Option<(String, Option<Box<dyn piney_render::Renderer>>)>,
     /// A headless engine every frame's events go to, as `main` routes
     /// them, rendered a vertical blank's samples at a time.
     audio: Option<piney_audio::Audio>,
@@ -176,8 +176,7 @@ impl Player {
     /// The last frame to `<dir>/<name>.png`, when shots are asked for.
     fn shot(&mut self, name: &str) {
         let (Some((dir, gs)), Some(frame)) = (self.shots.as_mut(), self.last.as_ref()) else { return };
-        let g = gs
-            .get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(self.s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(self.s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(&self.s));
         g.render(frame);
         let (w, h) = g.target_size();

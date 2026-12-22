@@ -6,6 +6,7 @@
 //! from their own `rand()` (seeded 1), not the world's as in the game, and use
 //! the field's `effectTbl` over the town.
 
+use piney_render::Renderer as _;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
@@ -13,13 +14,13 @@ use piney_data::iso::Iso;
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::soft::{self, Canvas};
 use piney_desktop::draw::view::View;
-use piney_draw::Frame;
 use piney_effect::draw::Camera;
 use piney_effect::host::{CharState, Simple};
 use piney_effect::portal::{CircleInput, MagicCircle};
 use piney_effect::spell::SkillNow;
 use piney_effect::{CharRef, Effects, Host, ONE, V4, ee, flyfont, particle};
 use piney_input::{Pad, Raw};
+use piney_render::Frame;
 use piney_world::{Rand, Request, SaveState, World};
 
 /// Kite and the foe, as the effects name them.
@@ -122,7 +123,7 @@ fn spell_id(name: &str) -> Option<i32> {
 }
 
 fn render_gpu(archive: Arc<Archive>, frame: &Frame) -> Result<(u32, u32, Vec<u8>), String> {
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).map_err(|e| e.to_string())?;
+    let mut gs = piney_render_classic::Gs::headless(piney_render::Assets::new(archive)).map_err(|e| e.to_string())?;
     gs.render(frame);
     let (w, h) = gs.target_size();
     Ok((w, h, gs.read_back()))

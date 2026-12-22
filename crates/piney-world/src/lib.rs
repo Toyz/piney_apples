@@ -1,5 +1,5 @@
 //! The World (`DATA/GCMN.PRG`, the field game) as a state machine: a pad in,
-//! a [`piney_draw::Frame`] out, once per game frame at 30 frames a second.
+//! a [`piney_render::Frame`] out, once per game frame at 30 frames a second.
 //! [`World::step`] is one frame of the town's tasks in priority order:
 //! `ccThGameCtrl` (33, `event::talk`), `ccThCameraExecute` (33,
 //! `camera::evcam`), `ccThCamera` (40, `camera`), `ccThSpc` / `ccThPlayer` /

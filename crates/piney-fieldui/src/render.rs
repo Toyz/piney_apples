@@ -13,7 +13,7 @@ use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names, expand, extract};
 use piney_desktop::draw::sprite::Sprite;
 use piney_desktop::draw::view::View;
 use piney_desktop::event::message::{MENU_LAYER, WindowTexture, menu_view};
-use piney_draw::{Frame, TexRef};
+use piney_render::{Frame, TexRef};
 
 use crate::ctrl::Draw;
 use crate::spr::{Obj, Packet};
@@ -187,7 +187,7 @@ fn send_flipped(
         one.send(&mut layers);
         for mut c in layers.flatten() {
             if p.flip_v
-                && let piney_draw::Cmd::Prim(prim) = &mut c
+                && let piney_render::Cmd::Prim(prim) = &mut c
                 && prim.verts.len() == 2
             {
                 let v0 = prim.verts[0].v;

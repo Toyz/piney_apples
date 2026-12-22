@@ -95,7 +95,7 @@ fn hopeless_nothingness_shot() {
     }
     wait(&mut s, 20);
     let frame = hold_frame(&mut s, 128, 0, 40);
-    let mut g = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+    let mut g = crate::render::headless(s.env.archive.clone()).unwrap();
     g.set_overlay(Mode::archive(&s));
     g.render(&frame);
     let (w, h) = g.target_size();

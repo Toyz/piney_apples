@@ -1,13 +1,14 @@
 //! Play a stream headless to a frame and write it as a PNG: `--stream`,
 //! `--frame N` (the step that draws scene frame N, drawn after [`LEAD_IN`]
 //! steps for effects that feed on the previous frame), `--out`, `--english`,
-//! `--soft` (the CPU GS instead of `piney-gs`), `--info` (the files, scenes,
+//! `--soft` (the CPU GS instead of `piney-render-classic`), `--info` (the files, scenes,
 //! requests and shadow passes), `--event` (as the event instruction plays it,
 //! with subtitles), `--banner` (stream 20's skill name banner), `--fx` (the
 //! stream demo's effects), `--resident STEMS` (`DATA.BIN` files a place
 //! holds, comma-separated, oldest first: `str8000e,str8001e` a field's) and
 //! `--no-shadows`.
 
+use piney_render::Renderer as _;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -15,8 +16,8 @@ use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_data::save::{InitText, SaveData, offset};
 use piney_desktop::draw::soft::{self, Canvas};
-use piney_draw::Frame;
 use piney_input::Pad;
+use piney_render::Frame;
 use piney_stream::event::EventStream;
 use piney_stream::file::StreamFile;
 use piney_stream::{Options, Request, SkillNames, Stream};
@@ -34,11 +35,11 @@ fn render_gpu(
 ) -> Result<(u32, u32, Vec<u8>), String> {
     let mut gs = match data {
         Some(d) => {
-            let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(d)).map_err(|e| e.to_string())?;
+            let mut gs = piney_render_classic::Gs::headless(piney_render::Assets::new(d)).map_err(|e| e.to_string())?;
             gs.set_overlay(Some(archive));
             gs
         }
-        None => piney_gs::Gs::headless(piney_gs::Assets::new(archive)).map_err(|e| e.to_string())?,
+        None => piney_render_classic::Gs::headless(piney_render::Assets::new(archive)).map_err(|e| e.to_string())?,
     };
     for f in frames {
         gs.render(f);
@@ -92,7 +93,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let d = Arc::new(Archive::new(iso.read_path("DATA/DATA.BIN")?)?);
         let w = piney_desktop::event::message::WindowTexture::read_named(&d, SkillNames::FILE, SkillNames::TEXTURE)
             .ok_or("no TEX_detadrain in DATA.BIN")?;
-        if let piney_draw::TexRef::Ccs { texture, clut, .. } = w.tex {
+        if let piney_render::TexRef::Ccs { texture, clut, .. } = w.tex {
             opts.skill_names = Some(SkillNames { texture, clut, tex_h: w.tex_h });
         }
         data = Some(d);
@@ -168,7 +169,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut frames: Vec<Frame> = frames.into();
     if info && let Some(f) = frames.last() {
         for c in &f.cmds {
-            if let piney_draw::Cmd::Shadow(p) = c {
+            if let piney_render::Cmd::Shadow(p) = c {
                 let polys: Vec<usize> = p.groups.iter().map(|g| g.tris.len()).collect();
                 let alphas: Vec<u8> = p.groups.iter().map(|g| g.alpha).collect();
                 println!("  shadow pass {}x{}: groups {alphas:?}, triangles {polys:?}", p.width, p.height);
@@ -177,7 +178,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if no_shadows {
         for f in &mut frames {
-            f.cmds.retain(|c| !matches!(c, piney_draw::Cmd::Shadow(_)));
+            f.cmds.retain(|c| !matches!(c, piney_render::Cmd::Shadow(_)));
         }
     }
     if info {
@@ -188,7 +189,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let n = frames.last().map_or(0, |f| f.cmds.len());
         println!("  {n} draw commands, {} of them the effect task's", s.effect_draws().len());
         for c in frames.last().map(|f| f.cmds.as_slice()).unwrap_or_default() {
-            if let piney_draw::Cmd::Model(m) = c {
+            if let piney_render::Cmd::Model(m) = c {
                 let q = glam::Mat4::from_cols_array_2d(&m.to_screen) * glam::Vec4::new(0.0, 0.0, 0.0, 1.0);
                 println!(
                     "  model {}:{} origin at ({:.1}, {:.1}, z {:.1}, w {:.2}) state {:?} mmats {:?}",

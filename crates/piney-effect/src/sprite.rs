@@ -11,7 +11,7 @@ use piney_data::ccs::Ccs;
 use piney_data::vu0::{self, M4};
 use piney_desktop::draw::layers::Layers;
 use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
-use piney_draw::{
+use piney_render::{
     AlphaFail, AlphaTest, Blend, Cmd, Compare, Depth, DrawState, Filter, Fog, Prim, PrimKind, Rgba, Scissor, TexFunc,
     TexRef, TexState, Vertex, Wrap, ZTest,
 };
@@ -114,8 +114,8 @@ impl DrawEnv {
 
     /// The fog VU1 puts on a model drawn with PRIM.FGE, by each vertex's
     /// w.
-    pub fn depth_fog(&self) -> piney_draw::DepthFog {
-        piney_draw::DepthFog {
+    pub fn depth_fog(&self) -> piney_render::DepthFog {
+        piney_render::DepthFog {
             a: ee::f(self.fog_a),
             b: ee::f(self.fog_b),
             min: ee::f(self.fog_min),
@@ -514,7 +514,7 @@ mod tests {
         // 4000 away: 255 + (38.25 - 255) (4000 - 1000) / 6500, truncated.
         assert_eq!(g.fog, 154);
         let fog = g.prim("particle").state.fog;
-        assert_eq!(fog, Some(piney_draw::Fog { f: 154, colour: [0x70, 0x48, 0x14] }));
+        assert_eq!(fog, Some(piney_render::Fog { f: 154, colour: [0x70, 0x48, 0x14] }));
         e.prim &= !0x20;
         let g = e.packet(a, 0, &camera).unwrap().gs.unwrap();
         assert_eq!(g.prim("particle").state.fog, None);

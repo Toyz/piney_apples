@@ -20,7 +20,7 @@ use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names, str_width};
 use piney_desktop::draw::sprite::Sprite;
 use piney_desktop::draw::view::View;
 use piney_desktop::event::message::{WindowTexture, menu_view};
-use piney_draw::Frame;
+use piney_render::Frame;
 use piney_world::area::Scene;
 
 /// The loading screen's files and animation.

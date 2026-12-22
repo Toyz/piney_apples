@@ -13,8 +13,8 @@ piney-events = { path = "crates/piney-events" }
 piney-rules = { path = "crates/piney-rules" }
 piney-input = { path = "crates/piney-input" }
 piney-controls = { path = "crates/piney-controls" }
-piney-draw = { path = "crates/piney-draw" }
-piney-gs = { path = "crates/piney-gs" }
+piney-render = { path = "crates/piney-render" }
+piney-render-classic = { path = "crates/piney-render-classic" }
 piney-audio = { path = "crates/piney-audio" }
 piney-desktop = { path = "crates/piney-desktop" }
 piney-mpeg = { path = "crates/piney-mpeg" }
@@ -27,6 +27,10 @@ glam = { version = "0.33.3", features = ["serde"] }
 # in postcard's compact form.
 serde = { version = "1.0.229", features = ["derive"] }
 postcard = { version = "1.1.3", default-features = false, features = ["use-std"] }
+# One wgpu for everything that touches the GPU: the renderers, the window
+# and the launcher's report.
+wgpu = "31.0.1"
+pollster = "1.0.1"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 

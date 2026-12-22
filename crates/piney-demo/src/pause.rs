@@ -175,7 +175,7 @@ pub fn font(archive: &piney_data::archive::Archive) -> piney_data::Result<Sprite
         .iter()
         .find(|t| t.object == object)
         .ok_or_else(|| Error::NotFound(piney_data::names::TEX_XASC00.into()))?;
-    let tex = piney_draw::TexRef::Ccs { file: "xasc00".into(), texture: object, clut: t.clut };
+    let tex = piney_render::TexRef::Ccs { file: "xasc00".into(), texture: object, clut: t.clut };
     Ok(Sprite::mask(piney_desktop::draw::layers::FONT_LAYER, tex, 1 << t.th, 512))
 }
 

@@ -382,17 +382,17 @@ fn ribbons_are_morphed() {
     let mut rand = piney_data::rand::Rand::default();
     let mut s = piney_stream::Stream::new(&mut iso, 2, &mut rand).unwrap();
     let pad = piney_input::Pad::default();
-    let mut frame = piney_draw::Frame::new();
+    let mut frame = piney_render::Frame::new();
     for _ in 0..822 {
         frame = s.step(&pad, &mut rand);
         s.take_requests();
     }
     let archive = s.archive();
-    let morphed: Vec<&piney_draw::ModelDraw> = frame
+    let morphed: Vec<&piney_render::ModelDraw> = frame
         .cmds
         .iter()
         .filter_map(|c| match c {
-            piney_draw::Cmd::Model(m) if !m.morph.is_empty() => Some(&**m),
+            piney_render::Cmd::Model(m) if !m.morph.is_empty() => Some(&**m),
             _ => None,
         })
         .collect();

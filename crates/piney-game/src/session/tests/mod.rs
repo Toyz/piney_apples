@@ -3569,7 +3569,7 @@ fn data_drain_movie_in_a_fight() {
 fn drain_movie_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/drainmovie".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let mut n = 0u32;
     drain_in_a_fight(true, |s, _, frame| {
         let Stage::Area(a) = &s.stage else { return };
@@ -3580,7 +3580,7 @@ fn drain_movie_shots() {
         if n % 40 != 1 {
             return;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (w, h) = g.target_size();
@@ -4329,7 +4329,7 @@ fn portal_shots() {
     let iso = crate::check_image("infection");
     let mut disc = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap();
+    let mut gs = crate::render::headless(archive).unwrap();
     let mut log = Vec::new();
     story_until(&mut s, &mut f, "menu_ban false", 60, &mut log);
     let mut watched: Option<usize> = None;
@@ -4415,7 +4415,7 @@ fn event_3_shots() {
     let (mut state, vm) = crate::mode::world::new_game_events(&mut disc).unwrap();
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut s = Session::in_world(iso, archive.clone(), None, state, Some(vm), scene, None).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap();
+    let mut gs = crate::render::headless(archive).unwrap();
     let mut pad = Pad::default();
     let mut due: Vec<Option<u64>> = vec![None; marks.len()];
     let mut done = vec![false; marks.len()];
@@ -4464,7 +4464,7 @@ fn portal_fight_shots() {
         story_until(&mut s, &mut f, "menu_ban false", 60, &mut log);
         let iso = crate::check_image("infection");
         let archive = Arc::new(Archive::new(Iso::open(&iso).unwrap().read_path("DATA/DATA.BIN").unwrap()).unwrap());
-        let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap();
+        let mut gs = crate::render::headless(archive).unwrap();
         let mut pad = Pad::default();
         let goal = [28600.0f32, 24600.0];
         let mut taken: Vec<&str> = Vec::new();
@@ -4640,7 +4640,7 @@ fn spell_on_a_goblin_log() {
     let mut gs = shots.as_ref().map(|_| {
         let iso = crate::check_image("infection");
         let archive = Arc::new(Archive::new(Iso::open(&iso).unwrap().read_path("DATA/DATA.BIN").unwrap()).unwrap());
-        piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap()
+        crate::render::headless(archive).unwrap()
     });
     let mut shot_at: Option<u64> = None;
     for i in 0..700u64 {
@@ -4988,7 +4988,7 @@ fn flame_dance_lights_his_blades() {
 fn flame_dance_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/weapon/shots".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let (mut n, mut lit) = (0, 0);
     flame_dance(|s, frame| {
         let Stage::Area(a) = &s.stage else { return };
@@ -5006,7 +5006,7 @@ fn flame_dance_shots() {
             let iso = crate::check_image("infection");
             let mut disc = Iso::open(&iso).unwrap();
             let data = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-            piney_gs::Gs::headless(piney_gs::Assets::new(Mode::archive(s).unwrap_or(data))).unwrap()
+            crate::render::headless(Mode::archive(s).unwrap_or(data)).unwrap()
         });
         gs.set_overlay(Mode::archive(s));
         gs.render(frame);
@@ -5125,7 +5125,7 @@ fn event_4_shots() {
     let (mut state, vm) = crate::mode::world::new_game_events(&mut disc).unwrap();
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     let mut s = Session::in_world(iso, archive.clone(), None, state, Some(vm), scene, None).unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap();
+    let mut gs = crate::render::headless(archive).unwrap();
     let mut pad = Pad::default();
     let mut f = 0u64;
     // Event 3 to its end.
@@ -5776,7 +5776,7 @@ fn story_4_wall_shots() {
     let iso = crate::check_image("infection");
     let mut disc = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap();
+    let mut gs = crate::render::headless(archive).unwrap();
     let mut pad = Pad::default();
     let mut behind = 0;
     let q = std::f32::consts::FRAC_PI_2;
@@ -6186,7 +6186,7 @@ fn story_4_shots() {
     let iso = crate::check_image("infection");
     let mut disc = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap();
+    let mut gs = crate::render::headless(archive).unwrap();
     let marks: Vec<(String, u64, String)> = std::env::var("PINEY_MARKS")
         .unwrap_or_else(|_| {
             "box,20,boxes;open_menu 84,30,box_open;open_menu 84,45,box_rays;remove_trap,4,trap_wire;\
@@ -6257,7 +6257,7 @@ fn story_4_shots() {
             Mode::title(s)
         );
         let here = (sc.floor, sc.block);
-        let save = |name: &str, gs: &piney_gs::Gs, info: &str| {
+        let save = |name: &str, gs: &dyn piney_render::Renderer, info: &str| {
             let (w, h) = gs.target_size();
             let path = format!("{dir}/{name}.png");
             std::fs::write(&path, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
@@ -6278,7 +6278,7 @@ fn story_4_shots() {
         }
         if run_left > 0 {
             if run_left.is_multiple_of(2) {
-                save(&format!("{run_name}_p{:02}", 30 - run_left), &gs, &info);
+                save(&format!("{run_name}_p{:02}", 30 - run_left), gs.as_ref(), &info);
             }
             run_left -= 1;
         } else if n.is_multiple_of(2) && runs.contains(&changes) {
@@ -6317,7 +6317,7 @@ fn story_4_shots() {
                 due[k] = Some(n + after);
             }
             if due[k] == Some(n) {
-                save(name, &gs, &format!("{info} gimmicks {gims:?} rays {}", c.rays.len()));
+                save(name, gs.as_ref(), &format!("{info} gimmicks {gims:?} rays {}", c.rays.len()));
                 done[k] = true;
             }
         }
@@ -6573,7 +6573,7 @@ fn story_session_with(n: i32, prepare: impl FnOnce(&mut crate::mode::start::Star
 /// frame rendered alone took the last shot's picture), the ones asked
 /// for written as PNGs.
 pub(super) struct Shots {
-    gs: Option<piney_gs::Gs>,
+    gs: Option<Box<dyn piney_render::Renderer>>,
 }
 
 impl Shots {
@@ -6584,9 +6584,7 @@ impl Shots {
 
     /// The frame rendered; at `path`, written.
     pub(super) fn frame(&mut self, s: &Session, frame: &Frame, path: Option<String>) {
-        let g = self
-            .gs
-            .get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = self.gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         if let Some(path) = path {
@@ -6720,7 +6718,7 @@ fn last_portal_banner_shots() {
     let shows = &mut a.world_mut().combat_mut().shows;
     shows.push(piney_world::combat::Show::Entry(piney_battle::enemy::entry::Out::AreaCleared));
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     for n in 1..=90u32 {
         pad.read(&Raw::default());
         let frame = s.step(&pad);
@@ -6728,7 +6726,7 @@ fn last_portal_banner_shots() {
         if ![5, 40, 88].contains(&n) {
             continue;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(&s));
         g.render(&frame);
         let (w, h) = g.target_size();
@@ -6909,7 +6907,7 @@ fn event_4_stream_times() {
     s.world_events(vec![Event::ChangeMode { num: 3, sf: 7 }]);
     s.change_mode(request::DESKTOP).unwrap();
     println!("to the desktop: {:.1} ms", t.elapsed().as_secs_f64() * 1e3);
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+    let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
     // The sound as the window runs it: the events handed on, a frame of
     // the driver, a 30th of a second rendered.
     let audio = piney_audio::Audio::headless("../../work/infection/infection.iso").ok();

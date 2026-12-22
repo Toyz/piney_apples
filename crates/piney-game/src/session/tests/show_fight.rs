@@ -5,8 +5,8 @@
 //! fight's hit marks belong on the fight, never on Kite.
 
 use piney_data::names;
-use piney_draw::{Cmd, PrimKind};
 use piney_input::{Buttons, Raw};
+use piney_render::{Cmd, PrimKind};
 
 use super::side_events::{MUT_CASES, play_with};
 use super::*;
@@ -105,12 +105,12 @@ fn the_shows_flashes_and_marks_stay_on_the_fight() {
 fn the_show_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/i66".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     the_show(2800, |s, frame, f| {
         if f < 2400 || !f.is_multiple_of(5) {
             return;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (w, h) = g.target_size();

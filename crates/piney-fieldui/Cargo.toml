@@ -1,7 +1,7 @@
 [package]
 name = "piney-fieldui"
 version = "0.1.0"
-description = "The field game's user interface of .hack//Infection (ccMenuCtrl, gcmn.prg menu.cpp) as a state machine: pad and world in, piney-draw frame and requests out."
+description = "The field game's user interface of .hack//Infection (ccMenuCtrl, gcmn.prg menu.cpp) as a state machine: pad and world in, piney-render frame and requests out."
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
@@ -11,7 +11,7 @@ serde.workspace = true
 piney-data.workspace = true
 piney-events.workspace = true
 piney-battle = { path = "../piney-battle" }
-piney-draw.workspace = true
+piney-render.workspace = true
 glam.workspace = true
 piney-input.workspace = true
 piney-desktop.workspace = true

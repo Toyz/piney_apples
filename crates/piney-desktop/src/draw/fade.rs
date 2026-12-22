@@ -4,7 +4,7 @@
 //! blended `(Cs - Cd) As + Cd`, its colour `c0 + trunc((c1 - c0) * cnt /
 //! tcnt)` per channel, `cnt` counting the frames drawn and holding at `tcnt`.
 
-use piney_draw::{Blend, Cmd, DrawState, Prim, PrimKind, Rgba, Vertex};
+use piney_render::{Blend, Cmd, DrawState, Prim, PrimKind, Rgba, Vertex};
 
 use crate::draw::anm::Ctx;
 use crate::draw::layers::FONT_LAYER;

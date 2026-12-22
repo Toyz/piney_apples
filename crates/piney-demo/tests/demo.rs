@@ -13,8 +13,8 @@ use piney_data::iso::Iso;
 use piney_demo::opening::{act, item};
 use piney_demo::{Config, Demo, Phase, Request};
 use piney_desktop::card::NoCard;
-use piney_draw::{Cmd, Frame};
 use piney_input::{Buttons, Pad, Raw};
+use piney_render::{Cmd, Frame};
 
 fn iso_path() -> Option<PathBuf> {
     let p = std::env::var_os("PINEY_ISO")

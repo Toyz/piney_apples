@@ -16,8 +16,8 @@ use piney_input::repeat::CurRepeat;
 use piney_data::tables::sjis::encode;
 use piney_data::tables::title;
 use piney_data::volume::Volume;
-use piney_draw::TexRef;
 use piney_input::{Buttons, Pad};
+use piney_render::TexRef;
 
 use crate::app::mail::{AY_SQUARE, MailCtx, cursor_texture};
 use crate::assets::{Assets, SceneFile};

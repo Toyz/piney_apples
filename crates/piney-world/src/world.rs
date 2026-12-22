@@ -20,8 +20,8 @@ use piney_desktop::SaveState;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::view::View;
-use piney_draw::Frame;
 use piney_input::Pad;
+use piney_render::Frame;
 
 use crate::area::SceneTarget;
 use crate::area::{AreaMap, Disp, EnterCx, Exit, Scene, WorldMan, kind};
@@ -1547,7 +1547,7 @@ impl World {
     /// colour (`DUNGEON::SetFog`); a field's sky covers the frame.
     pub fn set_clear(&self, frame: &mut Frame) {
         if let Some([r, g, b]) = self.area.clear() {
-            frame.clear = piney_draw::Rgba([r, g, b, 0x80]);
+            frame.clear = piney_render::Rgba([r, g, b, 0x80]);
         }
     }
 
@@ -3355,13 +3355,13 @@ impl World {
         if let Some(r) = self.combat.boss.as_ref().and_then(|r| r.reflex) {
             let s = piney_desktop::draw::noiz::Sampling::reflex(r.scale, r.turn, r.abgr);
             let view = piney_desktop::draw::noiz::EffView::sys();
-            ctx.layers.prepend(piney_battle::boss::blur::LAYER, vec![piney_draw::Cmd::Prim(s.prim_in(&view))]);
+            ctx.layers.prepend(piney_battle::boss::blur::LAYER, vec![piney_render::Cmd::Prim(s.prim_in(&view))]);
         }
         let Some(run) = self.combat.boss.as_ref().filter(|r| !r.exit) else { return };
         let lights = &self.area.core().lights;
         // A ccAnm of the boss's file (Kyvia's arm): every object its clip
         // poses, lit, in the blend or else the draw environment's fog.
-        let anm_draw = |ctx: &mut Ctx, layer, clip: &str, time, root, alpha, fog: Option<piney_draw::Fog>| {
+        let anm_draw = |ctx: &mut Ctx, layer, clip: &str, time, root, alpha, fog: Option<piney_render::Fog>| {
             let file = &run.look.body.file;
             let Some(mut p) = crate::chara::pose::Play::new(file, clip) else { return };
             (p.time, p.posed) = (time, time);
@@ -3501,7 +3501,7 @@ impl World {
     /// ray's two triangles only where `pair_continues` holds.
     fn draw_rays(&self, ctx: &mut Ctx) {
         use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
-        use piney_draw::{
+        use piney_render::{
             AlphaFail, AlphaTest, Blend, Cmd, Compare, Depth, DrawState, Prim, PrimKind, Rgba, Scissor, Vertex, ZTest,
         };
         const REF_LAYER: i16 = 30;
@@ -3551,7 +3551,7 @@ impl World {
     /// (docs/engine/battle.md).
     fn draw_trails(&self, ctx: &mut Ctx) {
         use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
-        use piney_draw::{
+        use piney_render::{
             AlphaFail, AlphaTest, Blend, Cmd, Compare, Depth, DrawState, Prim, PrimKind, Rgba, Scissor, Vertex, ZTest,
         };
         const REF_LAYER: i16 = 30;
@@ -4401,8 +4401,8 @@ const REVERSE_LAYER: i16 = 1;
 /// is there, the picture inverted; the alpha test failing into the frame
 /// buffer only (TEST 0x1001), no depth test and no depth write (ZBUF's
 /// ZMSK).
-fn reverse_packet() -> piney_draw::Cmd {
-    use piney_draw::{
+fn reverse_packet() -> piney_render::Cmd {
+    use piney_render::{
         AlphaFail, AlphaTest, Blend, BlendAlpha, BlendColour, Cmd, Compare, Depth, DrawState, Prim, PrimKind, Rgba,
         Scissor, Vertex, ZTest,
     };
@@ -4431,9 +4431,9 @@ fn reverse_packet() -> piney_draw::Cmd {
 /// A vertex with ADC set draws no triangle: each strip's first pair, and
 /// (`MakePacket`) one behind the eye or more than 640 x 576 pixels off the
 /// display's corner; so the strip goes as the triangles it draws.
-pub(crate) fn trail_packet(strip: &[crate::sky::lattice::StripVertex], ws: &[V4; 4]) -> Option<piney_draw::Cmd> {
+pub(crate) fn trail_packet(strip: &[crate::sky::lattice::StripVertex], ws: &[V4; 4]) -> Option<piney_render::Cmd> {
     use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
-    use piney_draw::{
+    use piney_render::{
         AlphaFail, AlphaTest, Blend, Cmd, Compare, Depth, DrawState, Prim, PrimKind, Rgba, Scissor, Vertex, ZTest,
     };
     if strip.len() < 3 {

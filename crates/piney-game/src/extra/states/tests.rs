@@ -37,7 +37,7 @@ pub(crate) fn mode(iso: &std::path::Path, archive: &Arc<Archive>, name: &str, sc
         settings: None,
         session: Default::default(),
     };
-    crate::make_mode(name, &mut piney_gs::Assets::new(archive.clone()), &o).unwrap()
+    crate::make_mode(name, &mut piney_render::Assets::new(archive.clone()), &o).unwrap()
 }
 
 /// A hasher a `Debug` writes into.
@@ -416,7 +416,7 @@ pub(crate) fn at_opening(iso: &Path, archive: &Arc<Archive>) -> Box<dyn Mode> {
         settings: None,
         session: Default::default(),
     };
-    crate::make_mode("game", &mut piney_gs::Assets::new(archive.clone()), &o).unwrap()
+    crate::make_mode("game", &mut piney_render::Assets::new(archive.clone()), &o).unwrap()
 }
 
 /// A state's body holds none of `blob`'s 32-byte runs (decoded disc data:

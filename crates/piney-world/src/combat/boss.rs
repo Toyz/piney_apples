@@ -180,7 +180,7 @@ pub enum Picture {
         name: piney_data::keyed::Name,
         world: glam::Mat4,
         alpha: f32,
-        fog: Option<piney_draw::Fog>,
+        fog: Option<piney_render::Fog>,
         blend: Option<u8>,
     },
     Anm {

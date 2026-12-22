@@ -5,6 +5,7 @@
 //! [--frame N] [--circle ANIM,N] [--dist D] [--pitch P] [--yaw Y] [--dead
 //! ROW] [--flash ROW]`. Numbers hex, floats their bits.
 
+use piney_render::Renderer as _;
 use std::collections::HashMap;
 use std::io::BufRead;
 use std::sync::Arc;
@@ -18,8 +19,8 @@ use piney_data::field;
 use piney_data::iso::Iso;
 use piney_data::volume::Volume;
 use piney_desktop::draw::layers::Layers;
-use piney_draw::Frame;
 use piney_probe::{Arg, Command};
+use piney_render::Frame;
 use piney_world::camera::VIEW_SCREEN;
 use piney_world::chara::foe::{self, Camera, CharDraw, Circle, EnemyLook, Files, Model};
 use piney_world::chara::pose::Play;
@@ -244,7 +245,7 @@ fn at(x: f32, y: f32, z: f32) -> V4 {
 }
 
 fn render(archive: Arc<Archive>, frame: &Frame) -> Result<(u32, u32, Vec<u8>), String> {
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).map_err(|e| e.to_string())?;
+    let mut gs = piney_render_classic::Gs::headless(piney_render::Assets::new(archive)).map_err(|e| e.to_string())?;
     gs.render(frame);
     let (w, h) = gs.target_size();
     Ok((w, h, gs.read_back()))
@@ -345,7 +346,7 @@ fn shot(d: &Disc, s: &Shot) -> Result<(), Box<dyn std::error::Error>> {
         look.draw(&mut layers, to_screen, &play, &disp_matrix(pos, dirc.to_bits()), &how, &lights);
     }
     let mut frame = Frame::new();
-    frame.clear = piney_draw::Rgba([0x30, 0x40, 0x60, 0x80]);
+    frame.clear = piney_render::Rgba([0x30, 0x40, 0x60, 0x80]);
     frame.cmds = layers.flatten();
     let (w, h, rgba) = render(d.archive.clone(), &frame)?;
     std::fs::write(&s.out, piney_data::png::encode(w, h, &rgba))?;

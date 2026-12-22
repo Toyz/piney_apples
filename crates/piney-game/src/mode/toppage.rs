@@ -9,9 +9,9 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_desktop::SaveState;
-use piney_draw::Frame;
 use piney_event::vm::Vm;
 use piney_input::Pad;
+use piney_render::Frame;
 use piney_toppage::{Request, TopPage};
 
 use crate::mode::desktop::{self, Bridge, HostState, Target};

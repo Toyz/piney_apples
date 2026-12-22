@@ -7,9 +7,9 @@
 //! `TEX_xddcurs1`.
 
 use crate::keys::Keys;
-use piney_draw::TexRef;
 use piney_input::repeat::CurRepeat;
 use piney_input::{Buttons, Pad};
+use piney_render::TexRef;
 
 use crate::app::mail::{MailCtx, cursor_texture, frame};
 use crate::app::{bar_extent, blink_cursor, cell, cursor_alpha, scroll_bar};

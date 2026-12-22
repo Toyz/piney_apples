@@ -6,7 +6,7 @@
 //! Every ccMask the desktop builds passes `ms = 0`, so it is a plain TF
 //! sprite (`ccMask::ccMask` 0x0015c4b0).
 
-use piney_draw::{Blend, DrawState, Prim, PrimKind, Rgba, TexRef, TexState, Vertex};
+use piney_render::{Blend, DrawState, Prim, PrimKind, Rgba, TexRef, TexState, Vertex};
 
 use crate::draw::layers::Layers;
 use crate::draw::view::{CULL_X1, CULL_Y1, LayerView, XYOFFSET_X, XYOFFSET_Y};
@@ -270,7 +270,7 @@ impl Sprite {
     /// `ccSprite::SendPacket`: everything queued, as one group at the front
     /// of the sprite's layer.
     pub fn send(&mut self, layers: &mut Layers) {
-        let group = std::mem::take(&mut self.queued).into_iter().map(piney_draw::Cmd::Prim).collect();
+        let group = std::mem::take(&mut self.queued).into_iter().map(piney_render::Cmd::Prim).collect();
         layers.prepend(self.layer, group);
     }
 }

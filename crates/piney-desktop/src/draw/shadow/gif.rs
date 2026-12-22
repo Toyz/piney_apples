@@ -4,7 +4,7 @@
 //! for comparing with the game's word for word; [`gs_triangles`] the
 //! triangles the GS draws of it.
 
-use piney_draw::ShadowTri;
+use piney_render::ShadowTri;
 
 use super::draw::Blend;
 

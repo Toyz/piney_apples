@@ -4140,8 +4140,7 @@ fn frame_cost_over_a_long_run() {
     s.console("god");
     // `PINEY_SURVEY_GS`: each frame drawn by a headless GS too, its texture
     // and pipeline counts and the draw's time printed.
-    let mut gs = std::env::var_os("PINEY_SURVEY_GS")
-        .map(|_| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+    let mut gs = std::env::var_os("PINEY_SURVEY_GS").map(|_| crate::render::headless(s.env.archive.clone()).unwrap());
     let mut draw_ms = 0f64;
     let mut pad = Pad::default();
     let mut pilot = StoryPilot::default();
@@ -4183,7 +4182,7 @@ fn frame_cost_over_a_long_run() {
 
 /// A long autopilot run drawn by a headless GS with every event routed
 /// into a headless audio engine, as the window runs it: the process's
-/// resident and peak memory with the GS's holdings ([`piney_gs::Memory`])
+/// resident and peak memory with the GS's holdings ([`piney_render::Memory`])
 /// at each change of place, every 1000 frames, and whenever the resident
 /// memory moves 30 MB (worklog 622). A diagnostic (`--ignored --nocapture`;
 /// `PINEY_SURVEY_DISC`, mutation; `PINEY_SURVEY_ONLY`, 101;
@@ -4196,7 +4195,7 @@ fn memory_over_a_long_run() {
     let frames: u64 = std::env::var("PINEY_SURVEY_FRAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(20000);
     let Some(mut s) = story_session_on(&disc, n, |st| st.vm.trace = None) else { return };
     s.console("god");
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+    let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
     let audio = piney_audio::Audio::headless(&s.env.iso).unwrap();
     let mut chunk = vec![0i16; 1600];
     let mut pad = Pad::default();
@@ -4229,7 +4228,7 @@ fn memory_over_a_long_run() {
         let (now, peak) = resident();
         if f.is_multiple_of(1000) || place(&title) != was || now.abs_diff(shown) >= 30 {
             // Resources the GPU is done with are freed before the count.
-            let _ = gs.device().poll(wgpu::PollType::Poll);
+            let _ = gs.gpu().device.poll(wgpu::PollType::Poll);
             println!("{f}: resident {now} MB, peak {peak} MB; {} | {title}", gs.memory());
             (was, shown) = (place(&title), now);
         }
@@ -4249,7 +4248,7 @@ fn after_a_fight_shots() {
     std::fs::create_dir_all(&dir).unwrap();
     let iso = crate::check_image("infection");
     let archive = Arc::new(Archive::new(Iso::open(&iso).unwrap().read_path("DATA/DATA.BIN").unwrap()).unwrap());
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive)).unwrap();
+    let mut gs = crate::render::headless(archive).unwrap();
     let mut log = Vec::new();
     story_until(&mut s, &mut f, "menu_ban false", 60, &mut log);
     s.console("god");

@@ -229,7 +229,7 @@ fn kyvias_arm_sweeps_with_its_after_images() {
                 return;
             }
             let n = (frame.cmds.iter())
-                .filter(|c| matches!(c, piney_draw::Cmd::Model(m) if m.file == disc && m.model == arm))
+                .filter(|c| matches!(c, piney_render::Cmd::Model(m) if m.file == disc && m.model == arm))
                 .count();
             shown += u32::from(n > 0);
             doubled += u32::from(n > 1);
@@ -245,7 +245,7 @@ fn kyvias_arm_sweeps_with_its_after_images() {
 fn gomora_morphs(frame: &Frame, disc: &str, ccs: &piney_data::ccs::Ccs, base: u32) -> Vec<Vec<(String, f32)>> {
     (frame.cmds.iter())
         .filter_map(|c| match c {
-            piney_draw::Cmd::Model(m) if m.file == disc && m.model == base => {
+            piney_render::Cmd::Model(m) if m.file == disc && m.model == base => {
                 Some((m.morph.iter()).map(|&(t, w)| (ccs.object_name(t).unwrap_or("?").to_string(), w)).collect())
             }
             _ => None,

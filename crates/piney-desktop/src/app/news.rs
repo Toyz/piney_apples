@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::ccs::Ccs;
-use piney_draw::TexRef;
 use piney_input::{Buttons, Pad};
+use piney_render::TexRef;
 
 use crate::app::mail::{MailCtx, cursor_texture, frame};
 use crate::app::{bar_extent, blink_cursor, cell, cursor_alpha, scroll_bar};

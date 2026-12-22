@@ -166,7 +166,7 @@ impl std::fmt::Write for Hashed<'_> {
 
 /// The game after a frame: its title, the frame's draw list and events,
 /// and the save.
-fn print(mode: &mut dyn Mode, frame: &piney_draw::Frame, events: &[crate::mode::Event]) -> u64 {
+fn print(mode: &mut dyn Mode, frame: &piney_render::Frame, events: &[crate::mode::Event]) -> u64 {
     use std::fmt::Write as _;
     let mut h = DefaultHasher::new();
     let _ = write!(Hashed(&mut h), "{} {frame:?} {events:?}", mode.title());
@@ -182,7 +182,7 @@ fn print(mode: &mut dyn Mode, frame: &piney_draw::Frame, events: &[crate::mode::
 struct Run {
     mode: Box<dyn Mode>,
     pad: Pad,
-    gs: piney_gs::Gs,
+    gs: Box<dyn piney_render::Renderer>,
     record: Record,
     fast: FastForward,
     frame_no: u64,
@@ -192,7 +192,7 @@ struct Run {
 
 impl Run {
     fn new(iso: &Path, archive: &Arc<Archive>, fast: FastForward) -> Run {
-        let gs = piney_gs::Gs::headless(piney_gs::Assets::new(archive.clone())).unwrap();
+        let gs = crate::render::headless(archive.clone()).unwrap();
         let record = Record::new(None);
         Run { mode: field(iso, archive), pad: Pad::default(), gs, record, fast, frame_no: 0, prints: Vec::new() }
     }

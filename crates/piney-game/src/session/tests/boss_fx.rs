@@ -478,10 +478,10 @@ fn innis_unforced_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/i69/unforced".into());
     std::fs::create_dir_all(&dir).unwrap();
     let Some(mut s) = event_107_arena() else { return };
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     innis_unforced(&mut s, 30000, |s, frame, i, casts| {
         let Some(c) = casts.last().filter(|c| [c.frame + 30, c.frame + 60].contains(&i)) else { return };
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (w, h) = g.target_size();
@@ -519,7 +519,7 @@ fn innis_shots() {
     let Some(mut s) = event_107_arena() else { return };
     let mut pad = Pad::default();
     let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     let (mut came, mut casts) = (None, 0);
     let mut drawn: BTreeMap<String, u32> = BTreeMap::new();
     for n in 0..9000u32 {
@@ -564,8 +564,7 @@ fn innis_shots() {
         let prot = census.effects.iter().any(|e| BREAK.contains(e) || RETURN.contains(e));
         let word = innis(c, me).map_or(0, |x| x.move_flg);
         if (matches!(act, 4 | 5) && i.is_multiple_of(10)) || (prot && i.is_multiple_of(4)) {
-            let g =
-                gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+            let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
             g.set_overlay(Mode::archive(&s));
             g.render(&frame);
             let (w, h) = g.target_size();
@@ -690,12 +689,12 @@ fn gorre_shield_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/a429".into());
     std::fs::create_dir_all(&dir).unwrap();
     let Some(mut s) = event_218_arena() else { return };
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     shield_fight(&mut s, 2000, |s, frame, i, on| {
         if on.is_empty() || !i.is_multiple_of(4) {
             return;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         let (w, h) = g.target_size();
@@ -715,7 +714,7 @@ fn gorre_kerse_shots() {
     let Some(mut s) = event_218_arena() else { return };
     let mut pad = Pad::default();
     let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     for n in 0..15000u32 {
         let playing =
             matches!(&s.stage, Stage::Area(a) if !a.in_town() && a.vm().is_some_and(|v| v.playing().is_some()));
@@ -736,7 +735,7 @@ fn gorre_kerse_shots() {
         if !(shown && n.is_multiple_of(2)) {
             continue;
         }
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(&s));
         g.render(&frame);
         let (w, h) = g.target_size();
@@ -834,7 +833,7 @@ fn brothers_fight(s: &mut Session, frames: u32, mut each: impl FnMut(&Session, &
             .cmds
             .iter()
             .filter_map(|c| match c {
-                piney_draw::Cmd::Model(m) if m.file == "x51" => x51.ccs.object_name(m.model).map(str::to_string),
+                piney_render::Cmd::Model(m) if m.file == "x51" => x51.ccs.object_name(m.model).map(str::to_string),
                 _ => None,
             })
             .collect();
@@ -842,7 +841,7 @@ fn brothers_fight(s: &mut Session, frames: u32, mut each: impl FnMut(&Session, &
         if a.in_town() {
             continue;
         }
-        let drew = frame.cmds.iter().any(|c| matches!(c, piney_draw::Cmd::Model(_)));
+        let drew = frame.cmds.iter().any(|c| matches!(c, piney_render::Cmd::Model(_)));
         let world = drew && !a.streaming() && !a.movie_playing();
         each(s, &frame, i);
         seen.push(BrotherSeen { due, shown, drawn, models, world, waves, trails });
@@ -894,9 +893,9 @@ fn gorre_brothers_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/a437".into());
     std::fs::create_dir_all(&dir).unwrap();
     let Some(mut s) = event_218_arena() else { return };
-    let mut gs: Option<piney_gs::Gs> = None;
+    let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     brothers_fight(&mut s, 4000, |s, frame, i| {
-        let g = gs.get_or_insert_with(|| piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap());
+        let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
         g.set_overlay(Mode::archive(s));
         g.render(frame);
         if i.is_multiple_of(100) {
@@ -939,7 +938,7 @@ fn gorre_brothers_model_shots() {
     let arena = arena.expect("the fight");
     let white = piney_world::town::TownLights { ambient: [f32::to_bits(1.0); 4], ..Default::default() };
     let file = piney_desktop::assets::SceneFile::read(&s.env.archive, "x51").unwrap();
-    let mut gs = piney_gs::Gs::headless(piney_gs::Assets::new(s.env.archive.clone())).unwrap();
+    let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
     let f = |x: f32| x.to_bits();
     for (clump, clip) in [
         (names::CMP_TRALL, names::ANM_EX51NUT),
@@ -963,7 +962,7 @@ fn gorre_brothers_model_shots() {
                 body.draw(&mut t, &play, root, &piney_world::chara::body::BodyLook::new(1.0, lights));
                 let mut frame = Frame::new();
                 frame.cmds = layers.flatten();
-                frame.clear = piney_draw::Rgba([0x40, 0x40, 0x40, 0x80]);
+                frame.clear = piney_render::Rgba([0x40, 0x40, 0x40, 0x80]);
                 gs.render(&frame);
                 let (w, h) = gs.target_size();
                 let path = format!("{dir}/{clump}-{name}-{turn:03}.png");

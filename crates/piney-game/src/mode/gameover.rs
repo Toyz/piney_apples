@@ -14,7 +14,7 @@ use piney_data::names;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::{Anm, Ctx};
 use piney_desktop::draw::view::View;
-use piney_draw::{Cmd, Frame, Rgba};
+use piney_render::{Cmd, Frame, Rgba};
 use piney_world::event::gameover::{GameOverNoise, ViewFrame};
 
 use crate::host::field_host::ScFade;
@@ -210,7 +210,7 @@ pub fn through_sys_view(pri: i16, older: bool) -> bool {
 /// view's 384 rows are the buffer's 448). Host floats on built draw
 /// commands: the renderer's side, past every game value.
 pub fn squeeze(c: &mut Cmd, v: &ViewFrame) {
-    let s = f32::from(piney_draw::SCREEN_HEIGHT) / 384.0;
+    let s = f32::from(piney_render::SCREEN_HEIGHT) / 384.0;
     let (bx, by) = (v.x + v.cx - 256.0 * v.ax, (v.y + v.cy) * s - 224.0 * v.ay);
     let m = Mat4::from_cols(
         Vec4::new(v.ax, 0.0, 0.0, 0.0),
@@ -218,7 +218,7 @@ pub fn squeeze(c: &mut Cmd, v: &ViewFrame) {
         Vec4::Z,
         Vec4::new(bx, by, 0.0, 1.0),
     );
-    let clip = |sc: &mut piney_draw::Scissor| {
+    let clip = |sc: &mut piney_render::Scissor| {
         let (x0, x1) = (v.x.max(0.0) as u16, (v.x + v.w - 1.0).max(0.0) as u16);
         let (y0, y1) = ((v.y * s).round().max(0.0) as u16, ((v.y + v.h) * s).round().max(1.0) as u16 - 1);
         sc.x0 = sc.x0.max(x0);
@@ -253,7 +253,7 @@ pub fn squeeze(c: &mut Cmd, v: &ViewFrame) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use piney_draw::{DrawState, Prim, PrimKind, Vertex};
+    use piney_render::{DrawState, Prim, PrimKind, Vertex};
 
     /// The picture squeezed to 48 rows about the middle: a sprite over the
     /// whole frame lands on the band (y 192 +- 24 view rows, 224 +- 28
@@ -266,7 +266,7 @@ mod tests {
         f.cmds.push(Cmd::Prim(Prim {
             kind: PrimKind::Sprite,
             gouraud: false,
-            state: DrawState::sprite(piney_draw::Blend::MIX, None),
+            state: DrawState::sprite(piney_render::Blend::MIX, None),
             verts: vec![at(0.0, 0.0), at(512.0, 448.0)],
         }));
         squeeze(&mut f.cmds[0], &v);
@@ -287,7 +287,7 @@ mod tests {
             Cmd::Prim(Prim {
                 kind: PrimKind::Sprite,
                 gouraud: false,
-                state: DrawState::sprite(piney_draw::Blend::MIX, None),
+                state: DrawState::sprite(piney_render::Blend::MIX, None),
                 verts: vec![at(0.0, 0.0), at(512.0, 448.0)],
             })
         };

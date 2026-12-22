@@ -184,7 +184,7 @@ minimap its texture; the port loads it by `Weather::file` (worklog 571).
   a percentage. `ccDrawEnv::SetFog` (0x00105820) turns them into VU1's fog
   terms (fogA, fogB, fMin, fMax), and each vertex's F is
   `clamp(fogB + fogA * w, fMin, fMax)` ([render](render.md)). The port's
-  `piney_draw::DepthFog::set_fog` is the same arithmetic.
+  `piney_render::DepthFog::set_fog` is the same arithmetic.
 
 ## Weather and ambient pictures
 

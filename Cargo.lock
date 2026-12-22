@@ -4542,10 +4542,10 @@ dependencies = [
  "glam",
  "piney-data",
  "piney-desktop",
- "piney-draw",
- "piney-gs",
  "piney-input",
  "piney-probe",
+ "piney-render",
+ "piney-render-classic",
  "piney-rules",
  "serde",
 ]
@@ -4565,21 +4565,13 @@ version = "0.1.0"
 dependencies = [
  "glam",
  "piney-data",
- "piney-draw",
  "piney-events",
  "piney-input",
  "piney-probe",
+ "piney-render",
  "piney-rules",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "piney-draw"
-version = "0.1.0"
-dependencies = [
- "piney-data",
- "serde",
 ]
 
 [[package]]
@@ -4599,10 +4591,10 @@ dependencies = [
  "piney-data",
  "piney-demo",
  "piney-desktop",
- "piney-draw",
- "piney-gs",
  "piney-input",
  "piney-probe",
+ "piney-render",
+ "piney-render-classic",
  "piney-world",
  "serde",
 ]
@@ -4638,11 +4630,11 @@ dependencies = [
  "piney-data",
  "piney-demo",
  "piney-desktop",
- "piney-draw",
  "piney-event",
  "piney-events",
  "piney-input",
  "piney-probe",
+ "piney-render",
  "serde",
 ]
 
@@ -4660,14 +4652,14 @@ dependencies = [
  "piney-data",
  "piney-demo",
  "piney-desktop",
- "piney-draw",
  "piney-effect",
  "piney-event",
  "piney-events",
  "piney-fieldui",
- "piney-gs",
  "piney-input",
  "piney-mpeg",
+ "piney-render",
+ "piney-render-classic",
  "piney-rules",
  "piney-stream",
  "piney-toppage",
@@ -4693,19 +4685,6 @@ dependencies = [
  "piney-data",
  "piney-eemu",
  "serde_json",
-]
-
-[[package]]
-name = "piney-gs"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "glam",
- "piney-data",
- "piney-draw",
- "pollster 1.0.1",
- "tracing",
- "wgpu",
 ]
 
 [[package]]
@@ -4745,7 +4724,7 @@ name = "piney-mpeg"
 version = "0.1.0"
 dependencies = [
  "piney-data",
- "piney-draw",
+ "piney-render",
 ]
 
 [[package]]
@@ -4753,6 +4732,30 @@ name = "piney-probe"
 version = "0.1.0"
 dependencies = [
  "piney-derive",
+]
+
+[[package]]
+name = "piney-render"
+version = "0.1.0"
+dependencies = [
+ "piney-data",
+ "pollster 1.0.1",
+ "serde",
+ "tracing",
+ "wgpu",
+]
+
+[[package]]
+name = "piney-render-classic"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "glam",
+ "piney-data",
+ "piney-render",
+ "pollster 1.0.1",
+ "tracing",
+ "wgpu",
 ]
 
 [[package]]
@@ -4774,10 +4777,10 @@ dependencies = [
  "glam",
  "piney-data",
  "piney-desktop",
- "piney-draw",
  "piney-effect",
- "piney-gs",
  "piney-input",
+ "piney-render",
+ "piney-render-classic",
  "piney-world",
  "serde",
  "tracing",
@@ -4790,9 +4793,9 @@ dependencies = [
  "piney-data",
  "piney-demo",
  "piney-desktop",
- "piney-draw",
  "piney-input",
  "piney-probe",
+ "piney-render",
  "serde",
 ]
 
@@ -4820,12 +4823,12 @@ dependencies = [
  "piney-data",
  "piney-demo",
  "piney-desktop",
- "piney-draw",
  "piney-event",
  "piney-events",
- "piney-gs",
  "piney-input",
  "piney-probe",
+ "piney-render",
+ "piney-render-classic",
  "piney-rules",
  "serde",
  "tracing",

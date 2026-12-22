@@ -475,7 +475,7 @@ world paints the same way for every town and `piney-game`'s one effect
 host (`fx::AreaFx`) draws the sprites of through piney-effect's `ccEff::Draw`. `town::water_st`
 is `waterUVModifi2`, `WaterZero` the texture coordinates it leaves; water 0
 draws with them and the frame buffer as its texture (`VertexEdits::st`
-and `tex`, which `piney-gs` copies when the model's command starts, at the
+and `tex`, which `piney-render-classic` copies when the model's command starts, at the
 same place in the draw order as the game's copy). `cloud::Cloud` is
 `CLOUD` (all four types), `lensflare::points` and `draw` `LENSFLARE::Draw`.
 `World::enter` builds the town of the save's `lastTown` and starts Kite at
@@ -483,7 +483,7 @@ its def's `start`; the session changes scene to any town.
 
 The port's copy is the game's: `TexRef::SampledFrame` 128 x 128, each
 texel the frame's pixel at its centre (the copy's sprite reads nearest),
-which the water reads with its own filter (piney-gs's `Params::SAMPLED`,
+which the water reads with its own filter (piney-render-classic's `Params::SAMPLED`,
 worklog 481). The field's heat haze and its lake's mirror take the same
 128 x 128 copy (`WORLD` +0x53bc, made in `WORLD::Init` and `Generate`:
 `tw` and `th` 7, 32 bits). The clouds draw on from the game's

@@ -1490,7 +1490,7 @@ impl DungeonArea {
     }
 
     /// 0, max, colour)`).
-    fn room_depth_fog(&self) -> piney_draw::DepthFog {
+    fn room_depth_fog(&self) -> piney_render::DepthFog {
         room_fog_params(&self.room_fog()).depth()
     }
 
