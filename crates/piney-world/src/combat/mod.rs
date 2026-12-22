@@ -2666,8 +2666,7 @@ impl Combat {
             match call {
                 Call::Effect => {
                     let root = a.ch.root();
-                    let worlds = body.worlds(&a.ch.play, root);
-                    let (r, l) = crate::chara::arms::Arms::hands(&body, &worlds, root);
+                    let (r, l) = crate::chara::arms::Arms::hands(&body, &a.ch.play, root);
                     let aura = t.equip(i32::from(job), i32::from(weapon)).map_or(-1, |e| e.aura_sw);
                     w.effect(r, l, aura, trajectory, skill_id);
                 }

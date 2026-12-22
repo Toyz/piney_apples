@@ -7,12 +7,11 @@
 //! dummy the file lacks reads the hand's origin here; the game reads address
 //! 0x10. The per-job layout is in docs/engine/battle.md.
 
-use std::collections::HashMap;
-
 use glam::{Mat4, Vec4};
 use piney_data::names;
 
 use crate::chara::body::Body;
+use crate::chara::pose::Play;
 use crate::ee::{F, ONE, V4};
 use crate::sky::lattice::{Lattice, StripVertex};
 
@@ -177,10 +176,11 @@ impl Arms {
         }
     }
 
-    /// The hands' world matrices of `body` posed as `worlds` holds it
+    /// The hands' world matrices of `body` posed by `play` under `root`
     /// (`root` for a hand nothing poses): right, left.
-    pub fn hands(body: &Body, worlds: &HashMap<u32, Mat4>, root: Mat4) -> (Mat4, Mat4) {
-        let hand = |name: &str| body.node(name).and_then(|n| worlds.get(&n)).copied().unwrap_or(root);
+    pub fn hands(body: &Body, play: &Play, root: Mat4) -> (Mat4, Mat4) {
+        let mut posed = body.under(play, root);
+        let mut hand = |name: &str| body.node(name).and_then(|n| posed.node(n)).unwrap_or(root);
         (hand(R_HAND), hand(L_HAND))
     }
 }

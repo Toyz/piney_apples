@@ -8,7 +8,7 @@
 use piney_data::keyed::Keyed;
 use std::borrow::Cow;
 
-use glam::{Mat4, Vec3};
+use glam::Mat4;
 use piney_battle::rand::Rng as CcRand;
 use piney_data::classes::StoryMapGameClass;
 use piney_data::dungeon::Rng;
@@ -288,9 +288,7 @@ impl Disc {
     /// translation (w 1).
     fn path_point(&self) -> V4 {
         let (Some(p), Some(d)) = (&self.play, self.dummy) else { return [0, 0, 0, ONE] };
-        let w = p.worlds(&self.file, Mat4::IDENTITY, &[d]);
-        let t = w.get(&d).map_or(Vec3::ZERO, |m| m.w_axis.truncate());
-        [t.x.to_bits(), t.y.to_bits(), t.z.to_bits(), ONE]
+        p.under(&self.file, Mat4::IDENTITY, &[d]).place(d).unwrap_or([0, 0, 0, ONE])
     }
 
     /// `ccAnm::SetHitMatrix` of the disc (`anmArray[0]`): each Hit chunk

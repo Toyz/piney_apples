@@ -3,7 +3,7 @@ title: Animation playback
 status: partial
 volumes: INF, MUT, OUT, QUA
 covers: INF SLUS_202.67:0x00150670 ccAnm::SetAnmCtrlWork (its 0x0605 case), 0x00105be0 EigenVector, 0x00105e00 EigenVec2Mat, 0x00105ec0 m2a, 0x00105f80 a2m, 0x00146e30 ccAnmCtrlRot_Init, 0x00122b00 __ieee754_atan2, 0x001269d0 atan, 0x0014e950 ccStream::DecodeF_Obj, 0x00138120 ccCoord::SetMatrix_PosRotZYXScale, 0x0013b5c0 ccObj::Init, 0x00144e90 ccAnmChunk::ConvLCNum2ALCNum, 0x00144d00 ConvALCNum_FsetMatCtrl, 0x00146be0 ccAnmCtrlFVec3_SetCtrl, 0x00146890 ccAnmCtrlFVec3_Set, 0x00146530 ccAnmCtrlFloat_Set, 0x00146660 ccAnmCtrlFloat_SetCtrl, 0x001470c0 ccAnmCtrlRot_SetCtrl, 0x00146f30 ccAnmCtrlRot_Set, 0x00150670 SetAnmCtrlWork, 0x00152270 ccAnm::_AnimateForward, 0x0014e6e0 DecodeF_Morpher, 0x0013af10 ccMorpher::Modify, 0x001109b8 _sceVu0ecossin, 0x0014e1b0 ccStream::DecodeFrameChunk, 0x0014f830 ccStream::DecodeF_Note, 0x00147ff0 ccAnmNote::DelAll, 0x00152210 ccAnm::NoteProcess, 0x00150f50 ccAnm::SetAnm, 0x0014fc80 ccAnm::ccAnm, 0x00152400 ccAnm::_AnimateFrame, 0x00378904 funcDefaultNoteProcess, 0x001494c0 ccStream::PlaySceneMain, 0x001474b0 ccStream::MakeAnimeIndex, 0x0014fe10 ccAnm::DeleteAnmIndex, 0x001524d0 ccAnm::Draw; MUT SLUS_205.62:0x0014e9d0 ccStream::DecodeF_Obj; OUT SLUS_205.63:0x0014d7a0 ccStream::DecodeF_Obj; QUA SLUS_205.64:0x0014d560 ccStream::DecodeF_Obj
-worklog: 32, 363, 365, 612, 617
+worklog: 32, 363, 365, 612, 617, 710
 ---
 
 # Animation playback
@@ -409,9 +409,11 @@ A clump node several entries name is the last entry's object, so its
 matrix and transparency, which skinning and the code that reads a node
 use, are that entry's.
 
-The port is `Animation::objects` and `Play::instances`; `Play::worlds`,
-`foe::Model::worlds` and `Body::node_alphas` give a named node its entry's
-pose. Each world matrix is `ccCoord::_SetLWMatrix`'s product (main
+The port is `Animation::objects` and `Posed`, an anm's objects under one
+root (`Play::under`): each world matrix is worked out when it is first asked
+for and kept, so a body, its hands and its shadow read one set. Its `node`,
+`worlds` and `instances`, and `Body::node_alphas`, give a named node its
+entry's pose. Each world matrix is `ccCoord::_SetLWMatrix`'s product (main
 0x00138380, `sceVu0MulMatrix`) of the parent's and the local one, in VU0's
 arithmetic from the anm's own matrix down (`body::root` is
 `SetMatrix_PosRotZYX`, 0x001382f0: `sceVu0RotMatrix`, then

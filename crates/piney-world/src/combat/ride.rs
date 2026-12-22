@@ -272,11 +272,7 @@ impl RideWorld for RideStage<'_, '_, '_> {
     fn leg(&mut self, name: &str) -> V4 {
         let pg = &*self.pg;
         let Some(n) = pg.body.node(name) else { return [0, 0, 0, ONE] };
-        let worlds = pg.body.worlds(&pg.play, pg.root());
-        worlds.get(&n).map_or([0, 0, 0, ONE], |m| {
-            let t = m.w_axis;
-            [t.x.to_bits(), t.y.to_bits(), t.z.to_bits(), ONE]
-        })
+        pg.body.under(&pg.play, pg.root()).place(n).unwrap_or([0, 0, 0, ONE])
     }
     fn draw(&mut self, pos: V4, set_transparency: F) -> F {
         let f = self.stage.char_draw(pos, ride::SIZE, ride::SIZE, set_transparency, true);

@@ -19,9 +19,9 @@ use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::layers::Layers;
 
 use crate::chara::kite::light_matrix;
-use crate::chara::pose::Play;
+use crate::chara::pose::{Play, Posed};
 use crate::draw::{self, CHAR_LAYER, Draw, Fogging, Target};
-use crate::ee::{self, ONE, V4};
+use crate::ee::{self, V4};
 use crate::town::TownLights;
 
 /// The skeleton every playable and non-playable character file carries.
@@ -183,14 +183,11 @@ impl Body {
             .collect()
     }
 
-    /// Its feet's places in `worlds` (the objects' world matrices).
-    pub fn feet_in(&self, worlds: &HashMap<u32, Mat4>) -> Option<[V4; 2]> {
-        let foot = |o: ObjId| {
-            let t = worlds.get(&o.index())?.w_axis;
-            Some([t.x.to_bits(), t.y.to_bits(), t.z.to_bits(), ONE])
-        };
+    /// Its feet's places, posed by `play` under `root`.
+    pub fn feet_at(&self, play: &Play, root: Mat4) -> Option<[V4; 2]> {
         let [l, r] = self.feet?;
-        Some([foot(l)?, foot(r)?])
+        let mut posed = self.under(play, root);
+        Some([posed.place(l.index())?, posed.place(r.index())?])
     }
 
     /// `ccClump::GetObjAdrsF(name)` (0x0013d300): the first of the clump's
@@ -246,30 +243,6 @@ impl Body {
         Play::new(&self.file, name)
     }
 
-    /// The world matrix of every clump node and every object `play` poses,
-    /// Each object `play`'s animation drives, with its parent object in
-    /// that animation: `ccAnm::SetAnm` puts an ExtObj copy under its own
-    /// ExtObj parent (what that copy drives; 0, the anm itself), so a node
-    /// can have another parent in each animation than its Obj chunk gives
-    /// it (`ebl1`'s `OBJ_dummy05` is under the tail in the clump and under
-    /// the head in every animation); an object driven directly keeps its
-    /// Obj parent. The first track for a target wins, as for the pose.
-    pub fn parents(&self, play: &Play) -> HashMap<u32, u32> {
-        let file = &self.file;
-        let sc = &file.scene;
-        let mut out = HashMap::new();
-        for tr in &file.anims[play.anim].tracks {
-            let p = if sc.ext.contains_key(&tr.object) {
-                let copy = sc.ext_parent.get(&tr.object).copied().unwrap_or(0);
-                if copy == 0 { 0 } else { sc.ext.get(&copy).copied().unwrap_or(copy) }
-            } else {
-                sc.parent.get(&tr.target).copied().unwrap_or(0)
-            };
-            out.entry(tr.target).or_insert(p);
-        }
-        out
-    }
-
     /// Each clump node's transparency from the animation (`ccCoord::
     /// _GetTransparency`, main 0x00138490): its own animated value.
     /// `SetAnmCtrlWork` (0x001507c8) multiplies the parent's in only for a
@@ -289,9 +262,16 @@ impl Body {
         self.nodes.iter().map(|&n| (n, local.get(&n).copied().unwrap_or(1.0))).collect()
     }
 
+    /// The world matrix of every clump node and every object `play` poses,
     /// under `root`.
     pub fn worlds(&self, play: &Play, root: Mat4) -> HashMap<u32, Mat4> {
-        play.worlds(&self.file, root, &self.nodes)
+        self.under(play, root).worlds()
+    }
+
+    /// The animation's objects and the clump's nodes, posed by `play`
+    /// under `root`.
+    pub fn under(&self, play: &Play, root: Mat4) -> Posed<'_> {
+        play.under(&self.file, root, &self.nodes)
     }
 
     /// `ccAnm::Draw` of the body posed by `play` under `root` into the
@@ -301,11 +281,11 @@ impl Body {
     pub fn draw(&self, t: &mut Target, play: &Play, root: Mat4, look: &BodyLook) {
         let BodyLook { alpha, lights, shaded, clut_swaps, fog, arms } = *look;
         let arms = arms.unwrap_or(alpha);
-        let mut posed = self.nodes.clone();
-        posed.extend(self.model_clumps.iter().flat_map(|(_, n)| n.iter().copied()));
-        let worlds = play.worlds(&self.file, root, &posed);
-        let mats =
-            |nodes: &[u32]| -> Vec<Mat4> { nodes.iter().map(|o| worlds.get(o).copied().unwrap_or(root)).collect() };
+        let mut nodes = self.nodes.clone();
+        nodes.extend(self.model_clumps.iter().flat_map(|(_, n)| n.iter().copied()));
+        let mut posed = play.under(&self.file, root, &nodes);
+        let instances = posed.instances();
+        let mut mats = |nodes: &[u32]| -> Vec<Mat4> { nodes.iter().map(|&o| posed.node(o).unwrap_or(root)).collect() };
         let node_mats = mats(&self.nodes);
         let clump_mats: Vec<(u32, Vec<Mat4>)> = self.model_clumps.iter().map(|(o, n)| (*o, mats(n))).collect();
         let rows = Default::default();
@@ -314,7 +294,6 @@ impl Body {
             (Fogging::None, Some(d)) => Fogging::Depth(d),
             (f, _) => f,
         };
-        let instances = play.instances(&self.file, root);
         // A model hung on a node is the clump's ccObj's: the last entry
         // naming the node (`ccAnm::SetAnm`); the others are the anm's own.
         let hung = |k: usize| {
@@ -411,6 +390,31 @@ mod tests {
                 assert_eq!(of("OBJ_o_god_m0_"), Some(1.0), "{anim}: the statue");
                 assert_eq!(of("OBJ_o_magic_m0_"), Some(0.0), "{anim}: the ring");
             }
+        }
+    }
+
+    /// A body's nodes are Obj chunks' own objects, never ExtObj copies
+    /// (`drain`, the dogs and the effects list copies in their clumps), so
+    /// one at rest hangs from its Obj parent whatever the animation does.
+    #[test]
+    #[ignore = "every file of the four discs, on a release build"]
+    fn no_node_is_a_copy() {
+        for disc in ["infection", "mutation", "outbreak", "quarantine"] {
+            let Some(archive) = crate::town::tests::archive_of(disc) else { continue };
+            let (mut nodes, mut listed) = (0, 0);
+            for m in archive.members() {
+                let Ok(file) = SceneFile::read(&archive, &m.stem()) else { continue };
+                let sc = &file.scene;
+                for (c, list) in &sc.clumps {
+                    listed += list.iter().filter(|n| sc.ext.contains_key(n)).count();
+                    let body = Body::of_clump(file.clone(), *c);
+                    nodes += body.nodes.len();
+                    let copy = body.nodes.iter().find(|n| sc.ext.contains_key(n) || sc.ext_parent.contains_key(n));
+                    assert_eq!(copy, None, "{disc} {} clump {c}", m.stem());
+                }
+            }
+            eprintln!("{disc}: {nodes} nodes, {listed} listed as copies");
+            assert!(nodes > 0 && listed > 0);
         }
     }
 }

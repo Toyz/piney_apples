@@ -633,11 +633,11 @@ pub fn object_morph(file: &SceneFile, morph: &[(u32, Vec<(u32, f32)>)], entry: u
 /// piece again, [`Play::instances`]), then each object of `extra` no entry
 /// names, by piece and in the index's order within one.
 pub(crate) fn anm_pieces(file: &SceneFile, play: &Play, root: Mat4, extra: &[u32]) -> Vec<(u32, u32, Mat4)> {
-    let mut out: Vec<(u32, u32, Mat4)> =
-        play.instances(file, root).into_iter().map(|i| (i.entry, i.object, i.world)).collect();
+    let mut posed = play.under(file, root, extra);
+    let mut out: Vec<(u32, u32, Mat4)> = posed.instances().into_iter().map(|i| (i.entry, i.object, i.world)).collect();
     let named: std::collections::HashSet<u32> = out.iter().map(|p| p.1).collect();
-    let rest = play.worlds(file, root, extra).into_iter().filter(|(o, _)| !named.contains(o));
-    out.extend(rest.map(|(o, w)| (o, o, w)));
+    let rest: std::collections::HashSet<u32> = extra.iter().copied().filter(|o| !named.contains(o)).collect();
+    out.extend(rest.into_iter().filter_map(|o| Some((o, o, posed.node(o)?))));
     out.sort_by_key(|p| p.1);
     out
 }

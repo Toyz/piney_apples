@@ -534,8 +534,8 @@ pub(crate) fn skin_nodes(file: &SceneFile, play: &Play, root: Mat4, obj: u32, mo
     let skinned = file.models.get(&model).is_some_and(|i| i.mtype & 6 != 0);
     let Some(nodes) = file.scene.clump_of(obj).filter(|_| skinned) else { return Vec::new() };
     let nodes: Vec<u32> = nodes.iter().map(|n| file.scene.ext.get(n).copied().unwrap_or(*n)).collect();
-    let worlds = play.worlds(file, root, &nodes);
-    nodes.iter().map(|n| worlds.get(n).copied().unwrap_or(root)).collect()
+    let mut posed = play.under(file, root, &nodes);
+    nodes.iter().map(|&n| posed.node(n).unwrap_or(root)).collect()
 }
 
 /// `ccRand` for a shorter while (a trait object's lifetime does not

@@ -124,21 +124,20 @@ impl Kite {
     /// under the anm's `root(pos, dirc)`, as `ccCoord::_SetLWMatrix`
     /// composes them for `ccObj::Draw`.
     pub fn worlds(&self, act: i16, posed: u32, pos: V4, dirc: V4) -> HashMap<u32, Mat4> {
-        let play = Play {
-            anim: self.act_anims[act.clamp(0, 25) as usize],
-            time: posed,
-            posed,
-            frame_spd: 256,
-            hidden: Vec::new(),
-        };
-        play.worlds(&self.file, root(pos, dirc), &self.nodes)
+        self.body.worlds(&self.at(act, posed), root(pos, dirc))
+    }
+
+    /// Act `act` at animation time `posed`.
+    fn at(&self, act: i16, posed: u32) -> Play {
+        let anim = self.act_anims[act.clamp(0, 25) as usize];
+        Play { anim, time: posed, posed, frame_spd: 256, hidden: Vec::new() }
     }
 
     /// His feet (`OBJ_t0 l foot`, `OBJ_t0 r foot`) in the world in act
     /// `act` at time `posed`: where `ccEffPawSmoke` puts a running step's
     /// dust.
     pub fn feet(&self, act: i16, posed: u32, pos: V4, dirc: V4) -> Option<[V4; 2]> {
-        self.body.feet_in(&self.worlds(act, posed, pos, dirc))
+        self.body.feet_at(&self.at(act, posed), root(pos, dirc))
     }
 
     /// Each weapon model and the matrix [`Kite::draw`] draws it at: its

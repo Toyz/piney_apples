@@ -143,9 +143,7 @@ impl Actor {
     pub fn hand_now(&self) -> Option<M4> {
         let body = &self.ch.body;
         let node = body.node(crate::chara::arms::R_HAND)?;
-        let m = *body.worlds(&self.ch.play, self.ch.root()).get(&node)?;
-        let row = |v: glam::Vec4| [v.x.to_bits(), v.y.to_bits(), v.z.to_bits(), v.w.to_bits()];
-        Some([row(m.x_axis), row(m.y_axis), row(m.z_axis), row(m.w_axis)])
+        body.under(&self.ch.play, self.ch.root()).node_bits(node)
     }
 
     /// The pose this frame draws, kept as the hand the next frame's tasks

@@ -71,7 +71,8 @@ game depends only on the cores; which backend runs is a setting.
      (24 to 40%), every frame, which 2 and 3 below remove.
    Before those, as both renderers and the game's own state use it: the
    EE's arithmetic made cheaper with the same results (done, worklog 709;
-   the step 9 to 23% shorter). Next, posing done two or three times over.
+   the step 9 to 23% shorter), and each pose worked out once instead of two
+   or three times (done, worklog 710; the step another 8 to 18% shorter).
 2. **Retained resources.** Today every frame re-sends vertices and
    allocates per draw. Upload each file's meshes, textures and palettes
    once, keyed by stable ids (`FileId`, `ModelId`, `TexId`); the game's

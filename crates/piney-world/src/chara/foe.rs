@@ -25,8 +25,6 @@ use piney_data::cc::FadeBox;
 use piney_data::names;
 use piney_data::tables::types::GimmickTable;
 use piney_data::volume::Volume;
-use piney_data::vu0;
-use piney_data::vu0::mul_matrix;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::layers::Layers;
@@ -145,34 +143,6 @@ pub struct Model {
     pub shadow: bool,
 }
 
-/// A posed clump's node tree: the scene's parents, the animation's local
-/// matrices and re-parentings, and the nodes that count.
-struct NodeTree<'a> {
-    sc: &'a piney_data::scene::Scene,
-    locals: &'a HashMap<u32, M4>,
-    parents: &'a HashMap<u32, u32>,
-    set: &'a [u32],
-    root: M4,
-}
-
-impl NodeTree<'_> {
-    /// `obj`'s world matrix, its ancestors' first, each kept in `cache`.
-    fn world(&self, cache: &mut HashMap<u32, M4>, obj: u32, depth: u32) -> M4 {
-        if let Some(m) = cache.get(&obj) {
-            return *m;
-        }
-        let local = self.locals.get(&obj).unwrap_or(&vu0::UNIT);
-        let parent = self.parents.get(&obj).or_else(|| self.sc.parent.get(&obj)).copied().unwrap_or(0);
-        let m = if parent != 0 && parent != obj && depth < 64 && self.set.contains(&parent) {
-            mul_matrix(&self.world(cache, parent, depth + 1), local)
-        } else {
-            mul_matrix(&self.root, local)
-        };
-        cache.insert(obj, m);
-        m
-    }
-}
-
 impl Model {
     /// `ccClump::Init` of `clump` in `file`.
     pub fn new(file: Keyed<SceneFile>, clump: &str) -> Result<Model> {
@@ -209,31 +179,9 @@ impl Model {
         self.swaps.iter().map(|s| (s.mat, s.to)).collect()
     }
 
-    /// [`Body::parents`] of the model's body.
-    pub fn parents(&self, play: &Play) -> HashMap<u32, u32> {
-        self.body.parents(play)
-    }
-
-    /// The world matrix of every clump node and every object the animation
-    /// drives under the anm's `root` (`ccCoord::_SetLWMatrix`, main
-    /// 0x00138380): the anm's objects' ([`Play::instances`], a node several
-    /// entries name the last one's), then each other node at rest (the
-    /// identity) under its parent's ([`Model::parents`], else its Obj
-    /// parent).
+    /// [`Body::worlds`] of the model's body.
     pub fn worlds(&self, play: &Play, root: Mat4) -> HashMap<u32, Mat4> {
-        let file = &self.body.file;
-        let locals = file.anims[play.anim].local_bits_at(play.posed);
-        let parents = self.parents(play);
-        let sc = &file.scene;
-        let mut set: Vec<u32> = locals.keys().copied().collect();
-        set.extend(self.body.nodes.iter().copied());
-        let mut out: HashMap<u32, M4> =
-            play.instances(file, root).into_iter().map(|i| (i.object, vu0::of_mat4(i.world))).collect();
-        let tree = NodeTree { sc, locals: &locals, parents: &parents, set: &set, root: vu0::of_mat4(root) };
-        for &o in &set {
-            tree.world(&mut out, o, 0);
-        }
-        out.into_iter().map(|(o, m)| (o, vu0::to_mat4(&m))).collect()
+        self.body.worlds(play, root)
     }
 
     /// [`Body::node_alphas`] of the model's body.
@@ -283,12 +231,12 @@ impl Model {
         let (layers, layer, to_screen) = (&mut *t.layers, t.layer, t.to_screen);
         let file = &self.body.file;
         let nodes = &self.body.nodes;
-        let worlds = self.worlds(play, root);
-        let node_mats: Vec<Mat4> = nodes.iter().map(|o| worlds.get(o).copied().unwrap_or(root)).collect();
+        let mut posed = self.body.under(play, root);
+        let instances = posed.instances();
+        let node_mats: Vec<Mat4> = nodes.iter().map(|&o| posed.node(o).unwrap_or(root)).collect();
         let rows = play.uv_rows(file);
         let morph = play.morph(file);
         let swaps = self.clut_swaps();
-        let instances = play.instances(file, root);
         for inst in &instances {
             let Some((model, info)) = file.drawn_model(inst.object) else { continue };
             let world = inst.world;

@@ -8,7 +8,6 @@
 
 use std::collections::HashMap;
 
-use glam::Mat4;
 use piney_battle::enemy::ai::Frame;
 use piney_battle::enemy::blocks::{self, InfoRef};
 use piney_battle::enemy::entry;
@@ -21,6 +20,7 @@ use super::Combat;
 use super::cast::Actor;
 use super::stage::{PlayerFrame, Show};
 use crate::camera::Camera;
+use crate::chara::pose::Posed;
 use crate::ee::V4;
 
 /// A weapon's trail this frame (`dispCell`'s packets): the strips and the
@@ -51,7 +51,8 @@ pub struct Weapons {
 struct World<'a> {
     actor: Option<&'a Actor>,
     matrix: Option<M4>,
-    worlds: Option<HashMap<u32, Mat4>>,
+    /// The actor under `matrix`, once a node of it was asked for.
+    posed: Option<Posed<'a>>,
     frame: PlayerFrame,
     camera: &'a Camera,
 }
@@ -79,12 +80,8 @@ impl WeaponWorld for World<'_> {
         let a = self.actor?;
         let body = &a.ch.body;
         let node = if ext { body.file.ccs.find_object(name) } else { body.node(name) }?;
-        if self.worlds.is_none() {
-            let root = piney_data::vu0::to_mat4(&self.matrix?);
-            self.worlds = Some(body.worlds(&a.ch.play, root));
-        }
-        let m = self.worlds.as_ref()?.get(&node)?;
-        Some(std::array::from_fn(|c| m.col(c).to_array().map(f32::to_bits)))
+        let root = piney_data::vu0::to_mat4(&self.matrix?);
+        self.posed.get_or_insert_with(|| body.under(&a.ch.play, root)).node_bits(node)
     }
 
     /// The enemy's file's dummy `name`: its place (w 1) and turn, the
@@ -128,7 +125,7 @@ impl Combat {
                     }
                     let matrix = self.weapons.last.get(&who).copied();
                     let frame = PlayerFrame { bounds: frame.bounds, player: frame.player };
-                    let mut w = World { actor, matrix, worlds: None, frame, camera };
+                    let mut w = World { actor, matrix, posed: None, frame, camera };
                     let mut out = Vec::new();
                     c.ctrl(&at, &mut w, &mut out);
                     for o in out {

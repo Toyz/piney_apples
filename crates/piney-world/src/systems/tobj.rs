@@ -233,12 +233,10 @@ impl Tobj {
         let mut out = [[0, 0, 0, ONE]; 2];
         let Some(made) = &self.made else { return out };
         let Some(play) = made.plays.first() else { return out };
-        let worlds = play.worlds(&made.file, piney_data::vu0::to_mat4(m), &[]);
+        let mut posed = play.under(&made.file, piney_data::vu0::to_mat4(m), &[]);
         for (k, o) in made.runners.into_iter().enumerate() {
-            let Some(o) = o else { continue };
-            if let Some(w) = worlds.get(&o.index()) {
-                let t = w.w_axis;
-                out[k] = [t.x.to_bits(), t.y.to_bits(), t.z.to_bits(), ONE];
+            if let Some(place) = o.and_then(|o| posed.place(o.index())) {
+                out[k] = place;
             }
         }
         out

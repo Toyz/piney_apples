@@ -807,17 +807,25 @@ impl Animation {
     /// pose, else its last F_Obj record reached (as
     /// [`Animation::obj_records_at`]), else None (not posed yet).
     pub fn entry_locals_at(&self, time: Ticks) -> Vec<Option<Local>> {
+        (0..self.objects.len()).map(|k| self.entry_local_at(k, time)).collect()
+    }
+
+    /// [`Animation::entry_locals_at`] of the index's entry `k` alone.
+    pub fn entry_local_at(&self, k: usize, time: Ticks) -> Option<Local> {
         let t = self.clamp(time);
-        let frame = t >> 8;
-        self.objects
-            .iter()
-            .map(|&(o, _)| match self.tracks.iter().find(|tr| tr.object == o) {
-                Some(tr) => Some(tr.at(t).local()),
-                None => {
-                    self.objs.iter().rfind(|r| r.object == o && (1..=frame).contains(&r.frame)).map(ObjRecord::local)
-                }
-            })
-            .collect()
+        let (o, _) = self.objects[k];
+        match self.tracks.iter().find(|tr| tr.object == o) {
+            Some(tr) => Some(tr.at(t).local()),
+            None => self.objs.iter().rfind(|r| r.object == o && (1..=t >> 8).contains(&r.frame)).map(ObjRecord::local),
+        }
+    }
+
+    /// Whether a track, or an F_Obj record reached by `time`, drives
+    /// `target`.
+    pub fn drives(&self, target: u32, time: Ticks) -> bool {
+        let frame = self.clamp(time) >> 8;
+        self.tracks.iter().any(|tr| tr.target == target)
+            || self.objs.iter().any(|r| r.target == target && (1..=frame).contains(&r.frame))
     }
 
     /// Local matrices by target object, the first track for a target winning

@@ -272,11 +272,8 @@ impl Char {
     /// Its feet (`OBJ_t0 l foot`, `OBJ_t0 r foot`) in the world as it
     /// stands posed now: where `ccEffPawSmoke` puts a running step's dust.
     pub fn feet(&self) -> Option<[V4; 2]> {
-        let worlds = self.body.worlds(&self.play, self.root());
-        let foot = |name: &str| {
-            let t = worlds.get(&self.body.node(name)?)?.w_axis;
-            Some([t.x.to_bits(), t.y.to_bits(), t.z.to_bits(), ONE])
-        };
+        let mut posed = self.body.under(&self.play, self.root());
+        let mut foot = |name: &str| posed.place(self.body.node(name)?);
         Some([foot(names::OBJ_T0_L_FOOT)?, foot(names::OBJ_T0_R_FOOT)?])
     }
 

@@ -1294,7 +1294,7 @@ fn dummy_points(
 /// Node `name`'s world matrix, the body posed by `play` at `pos`, `dirc`.
 fn node_world(body: &Body, play: &crate::chara::pose::Play, pos: V4, dirc: V4, name: &str) -> Option<glam::Mat4> {
     let n = body.node(name)?;
-    body.worlds(play, crate::chara::body::root(pos, dirc)).get(&n).copied()
+    body.under(play, crate::chara::body::root(pos, dirc)).node(n)
 }
 
 /// The entries of `play` whose objects `names` are: what a draw hides.

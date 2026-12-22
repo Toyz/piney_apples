@@ -728,7 +728,7 @@ impl RtownPc {
     /// `rtpcCheckNote` on a step note: its sound and dust.
     fn step_note(&mut self, param: u32) {
         let c = &self.core.ch;
-        let feet = c.body.feet_in(&c.body.worlds(&c.play, c.root()));
+        let feet = c.body.feet_at(&c.play, c.root());
         self.events.push(PcEvent::Step {
             param,
             ccs_type: self.ccs_type,
