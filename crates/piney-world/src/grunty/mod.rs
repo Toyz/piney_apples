@@ -551,17 +551,24 @@ impl Bodies {
             return Ok(self.b.clone());
         }
         if stem == "cdogboda" {
-            if self.a.is_none() {
-                self.a = Some(piney_data::keyed::Shared::new(Body::read(archive, stem, TRALL)?));
-            }
-            return Ok(self.a.clone().expect("loaded"));
+            return kept(&mut self.a, archive, stem);
         }
         let k = CCS_ADULT.iter().position(|&s| s == stem).unwrap_or(0);
-        if self.adults[k].is_none() {
-            self.adults[k] = Some(piney_data::keyed::Shared::new(Body::read(archive, CCS_ADULT[k], TRALL)?));
-        }
-        Ok(self.adults[k].clone().expect("loaded"))
+        kept(&mut self.adults[k], archive, CCS_ADULT[k])
     }
+}
+
+/// The body in `slot`, read from `stem` the first time.
+fn kept(
+    slot: &mut Option<piney_data::keyed::Shared<Body>>,
+    archive: &Arc<Archive>,
+    stem: &str,
+) -> Result<piney_data::keyed::Shared<Body>> {
+    if let Some(body) = slot {
+        return Ok(body.clone());
+    }
+    let body = piney_data::keyed::Shared::new(Body::read(archive, stem, TRALL)?);
+    Ok(slot.insert(body).clone())
 }
 
 /// What a town's Grunties are made from: the disc's files, their tables

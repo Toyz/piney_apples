@@ -606,10 +606,10 @@ fn on_prediction(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
                 return;
             }
             let t = b.select_target(cx, 0, FAR);
-            if cx.target_ok(t) {
+            if let Some(k) = t.filter(|_| cx.target_ok(t)) {
                 cx.scene.chars[me].target_char = t;
                 b.calc_target_info(cx);
-                let mut vp = cx.scene.chars[t.unwrap()].pos;
+                let mut vp = cx.scene.chars[k].pos;
                 vp[2] = ee::add(vp[2], 0x4348_0000);
                 let d = [0, 0, b.target_dirc, ONE];
                 let off = [0x44bb_8000, 0, 0x42c8_0000, ONE];

@@ -656,10 +656,10 @@ impl Audio {
         lock(&self.mixer).pace = pace;
     }
 
-    fn run(&self, f: impl FnOnce(&mut Driver, &Tables, &mut Vec<Command>)) {
+    fn run<R>(&self, f: impl FnOnce(&mut Driver, &Tables, &mut Vec<Command>) -> R) -> R {
         let mut out = Vec::new();
         let mut e = self.engine();
-        f(&mut e.driver, self.tables, &mut out);
+        let r = f(&mut e.driver, self.tables, &mut out);
         let mut voices = Vec::new();
         if out.iter().any(|c| matches!(c, Command::Voice(_))) {
             // Read the lines without holding the engine from the output.
@@ -672,6 +672,7 @@ impl Audio {
             e = self.engine();
         }
         e.apply(&self.snd, out, voices);
+        r
     }
 
     /// What SEWORDS reads of a line: its file from `ofs` on, as far as the
@@ -892,9 +893,7 @@ impl Audio {
     /// `ccSndBgmCtrl()`: start the loaded bank's music as the game does once
     /// a mode's fade in has ended (see [`driver::bgm_plan`]).
     pub fn bgm_ctrl(&self, world: driver::BgmWorld) -> driver::BgmPlan {
-        let mut plan = None;
-        self.run(|d, _, out| plan = Some(d.bgm_ctrl(&world, out)));
-        plan.expect("bgm_ctrl ran")
+        self.run(|d, _, out| d.bgm_ctrl(&world, out))
     }
 
     /// The event instruction `sound 10`: the next [`Audio::bgm_ctrl`] of the

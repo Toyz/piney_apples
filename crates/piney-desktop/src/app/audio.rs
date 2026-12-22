@@ -178,7 +178,7 @@ impl Audio {
     /// From Mutation on the waves after the original (51 on) are listed by
     /// their bits too: the bound is a global equal to the table's rows (52
     /// on each later disc).
-    pub fn add_lists(&mut self, save: &SaveState) -> piney_data::Result<()> {
+    pub fn add_lists(&mut self, save: &SaveState) {
         let bound =
             if self.volume_num == piney_data::volume::Volume::Inf.number() { MAX_WAVE_NUM } else { self.waves.len() };
         for i in (0..self.waves.len().min(bound)).filter(|&i| i != MAX_WAVE_NUM) {
@@ -194,7 +194,6 @@ impl Audio {
                 self.str_list.push((i, content::stream_volume(i)));
             }
         }
-        Ok(())
     }
 
     /// `ControlDataSet(kanjilayer)` (0x004062f0), as ChooseMode enters: the
@@ -598,7 +597,7 @@ pub mod probe {
         pub fn probe_add(&mut self, save: &SaveState) -> (Vec<usize>, Vec<(usize, i32)>) {
             self.wave_list.clear();
             self.str_list.clear();
-            self.add_lists(save).unwrap();
+            self.add_lists(save);
             (self.wave_list.clone(), self.str_list.clone())
         }
     }

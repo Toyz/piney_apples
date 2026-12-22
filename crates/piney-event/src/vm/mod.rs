@@ -922,20 +922,18 @@ impl Vm {
 
     fn run_pass<H: Host + ?Sized>(&mut self, host: &mut H, pass: &mut Pass) -> Step {
         loop {
-            if pass.walk.is_none() {
-                let Some(n) = self.next_event(host, pass) else { return Step::Done };
-                pass.walk = self.begin_walk(host, n);
-                if pass.walk.is_none() {
-                    continue;
+            let mut walk = match pass.walk.take() {
+                Some(walk) => walk,
+                None => {
+                    let Some(n) = self.next_event(host, pass) else { return Step::Done };
+                    let Some(walk) = self.begin_walk(host, n) else { continue };
+                    walk
                 }
-            }
-            let mut walk = pass.walk.unwrap();
-            let r = self.run_walk(host, &mut walk);
-            pass.walk = Some(walk);
-            if r == Step::Yield {
+            };
+            if self.run_walk(host, &mut walk) == Step::Yield {
+                pass.walk = Some(walk);
                 return Step::Yield;
             }
-            pass.walk = None;
         }
     }
 
@@ -958,7 +956,7 @@ impl Vm {
     /// conditions decide whether it plays.
     fn run_walk<H: Host + ?Sized>(&mut self, host: &mut H, walk: &mut Walk) -> Step {
         let lib = self.lib.clone();
-        let script = lib.script(walk.event).expect("walked event has a script");
+        let Some(script) = lib.script(walk.event) else { return Step::Done };
         let n = walk.event;
         loop {
             if let Some(mut ex) = walk.exec {

@@ -185,6 +185,11 @@ use crate::{camera, combat};
 use piney_data::save::offset;
 use piney_desktop::draw::anm::Ctx;
 
+/// The walking PCs' state asked for where a town's set-up has not made it.
+fn no_pcs() -> piney_data::Error {
+    piney_data::Error::NotFound("the walking PCs' state".into())
+}
+
 impl TownCast {
     /// `ccEntryEventMng` (main 0x001b62e0) for a Root Town, when the town's tasks
     /// start: the events' town NPCs (`ccSetRtownPC`), `ccSetMerchant(0)`'s
@@ -244,7 +249,7 @@ impl TownCast {
                 continue;
             }
             let row = npc::NpcRow::of(world.volume, r as usize)?;
-            let town = self.npcs.pcs_mut().expect("made above");
+            let town = self.npcs.pcs_mut().ok_or_else(no_pcs)?;
             let model = crate::town::pc::load_model(&world.archive, &mut files, &town.tables, &row)?;
             let hits = &mut world.area.core_mut().hits;
             let pc = crate::town::pc::RtownPc::place(
@@ -255,7 +260,7 @@ impl TownCast {
                 player,
                 hits,
                 &mut world.carry.state.main.gens.cc,
-            );
+            )?;
             self.npcs.push(Npc::Pc(Box::new(pc)));
         }
         Ok(())
@@ -277,7 +282,7 @@ impl TownCast {
             npc::EventClass::Pc if e.search => {
                 // The SEARCH set-up: the row's stage is its event's status
                 // (`saveData+0x6483+row`); a row with no marks makes nothing.
-                let town = self.npcs.pcs_mut().expect("the entry control's set-up ran");
+                let town = self.npcs.pcs_mut().ok_or_else(no_pcs)?;
                 let stage = usize::try_from(e.code - 117)
                     .ok()
                     .map(|k| world.carry.state.save.u8(offset::EVENT_STATUS + k) as i8);
@@ -295,7 +300,7 @@ impl TownCast {
                     player,
                     &mut world.area.core_mut().hits,
                     &mut world.carry.state.main.gens.cc,
-                );
+                )?;
                 self.npcs.push(Npc::Pc(Box::new(pc)));
             }
             class => {

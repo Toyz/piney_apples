@@ -84,6 +84,11 @@ fn spc(crew: &mut Crew, ch: usize) -> &mut Spc {
     crew.spc.entry(ch).or_default()
 }
 
+/// The member's AI: `key` is one the crew's walk of its AIs gave.
+fn ai(crew: &mut Crew, key: usize) -> &mut Ai {
+    crew.ais.get_mut(&key).expect("the member's AI")
+}
+
 /// `moveFlag = 0; runFlag = 0`.
 fn halt(crew: &mut Crew, body: usize) {
     let s = spc(crew, body);
@@ -223,7 +228,7 @@ impl Follow<'_> {
         };
         if spc(crew, body).move_flag {
             if lt(dist, F_70) || lt(crew.ais[&key].dist_pl, self.mt.ok_range) {
-                crew.ais.get_mut(&key).expect("the member's AI").go_back_flag = false;
+                ai(crew, key).go_back_flag = false;
                 if pl_move && !pl_run && !le(dist, F_20) {
                     spc(crew, body).run_flag = false;
                 } else {
@@ -251,7 +256,7 @@ impl Follow<'_> {
                 }
             }
         } else {
-            crew.ais.get_mut(&key).expect("the member's AI").go_back_flag = false;
+            ai(crew, key).go_back_flag = false;
             spc(crew, body).move_flag = false;
         }
         if crew.ais[&key].detour_cnt <= 0 {
@@ -267,7 +272,7 @@ impl Follow<'_> {
     /// detour of 6 or more to 5.
     fn detour(&mut self, body: usize, key: usize, goal: V4, dir: &mut V4, scene: &mut Scene, crew: &mut Crew) {
         let r = self.check_front_obstacle_f(body, goal, scene, crew);
-        let a = crew.ais.get_mut(&key).expect("the member's AI");
+        let a = ai(crew, key);
         if r > 0 {
             if a.detour_cnt <= 0 {
                 dir[2] = self.state.ai_open_dirc;
@@ -319,7 +324,7 @@ impl Follow<'_> {
         }
         if spc(crew, body).move_flag {
             if !le(dist, F_260) {
-                crew.ais.get_mut(&key).expect("the member's AI").go_back_flag = false;
+                ai(crew, key).go_back_flag = false;
                 dir[2] = turn(dir[2], 32768);
                 spc(crew, body).dirc = dir;
                 halt(crew, body);
@@ -359,7 +364,7 @@ impl Follow<'_> {
         let dist = whole(dist);
         let pr = param(self.t, &crew.ais[&key]);
         {
-            let a = crew.ais.get_mut(&key).expect("the member's AI");
+            let a = ai(crew, key);
             a.dirc_tg = h;
             a.dist_tg = dist;
         }
@@ -446,7 +451,7 @@ impl Follow<'_> {
         let dist = whole(sub(geom::length_on(self.t.volume, d), scene.chars[tg].base().width));
         let pr = param(self.t, &crew.ais[&key]);
         {
-            let a = crew.ais.get_mut(&key).expect("the member's AI");
+            let a = ai(crew, key);
             a.dirc_tg = h;
             a.dist_tg = dist;
         }

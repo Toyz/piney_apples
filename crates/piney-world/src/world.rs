@@ -474,7 +474,7 @@ impl World {
         // map's constructor (EVENTAREAB8's rocks) draws from it first.
         let rand_count = at.rand_count();
         carry.state.main.gens.init_rand(rand_count);
-        let mut story = if scene.area == kind::FIELD {
+        let story = if scene.area == kind::FIELD {
             let mut env = crate::story_map::MapEnv {
                 archive: &archive,
                 volume,
@@ -493,9 +493,9 @@ impl World {
         } else {
             None
         };
-        let mut area = match scene.area {
-            kind::FIELD if story.is_some() => crate::area::map::Area::Story(story.take().expect("a story map")),
-            kind::FIELD => {
+        let mut area = match (scene.area, story) {
+            (kind::FIELD, Some(s)) => crate::area::map::Area::Story(s),
+            (kind::FIELD, None) => {
                 // WORLD_MAN::GO(1)'s generated field (INF main 0x001a06c8):
                 // fieldrand from fieldSeed, randcnt 0; the WORLD Quit kept
                 // goes on as it was, with no SetHackFlag, Init or Generate
@@ -528,7 +528,7 @@ impl World {
                     }
                 }
             }
-            kind::DUNGEON => {
+            (kind::DUNGEON, _) => {
                 // WORLD_MAN::GO(2) (MUT main 0x001b5c0c): dungeon[n] as
                 // Quit kept it, fieldrand as the last scene left it
                 // (0x001b5cb4: no write), else a new one from
@@ -561,7 +561,7 @@ impl World {
                 d.settle(&mut carry.state.main.gens.cc);
                 crate::area::map::Area::Dungeon(d)
             }
-            a => return Err(piney_data::Error::NotFound(format!("area {a}: not a field or a dungeon"))),
+            (a, _) => return Err(piney_data::Error::NotFound(format!("area {a}: not a field or a dungeon"))),
         };
         // ccGetStartPositions: WORLD_MAN::SetCharPosition in the area.
         let (pos, rot, starts) = area.start(&scene);

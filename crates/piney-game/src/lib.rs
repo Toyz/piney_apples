@@ -1060,7 +1060,14 @@ impl ApplicationHandler for App {
             .with_title(if self.launching { "piney".to_string() } else { format!("piney - {}", self.volume.title()) })
             .with_inner_size(winit::dpi::LogicalSize::new(f64::from(w), f64::from(h)))
             .with_fullscreen(self.screen.fullscreen.then_some(winit::window::Fullscreen::Borderless(None)));
-        let window = Arc::new(event_loop.create_window(attrs).expect("create window"));
+        let window = match event_loop.create_window(attrs) {
+            Ok(w) => Arc::new(w),
+            Err(e) => {
+                tracing::error!("no window: {e}");
+                event_loop.exit();
+                return;
+            }
+        };
         fullscreen::set(&window, self.screen.fullscreen, false);
         let result = self.open_display(window.clone());
         match result {
@@ -1939,7 +1946,13 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             return ExitCode::from(1);
         }
     };
-    let archive = Arc::new(Archive::new(data).expect("DATA.BIN"));
+    let archive = match Archive::new(data) {
+        Ok(a) => Arc::new(a),
+        Err(e) => {
+            tracing::error!("{}: DATA/DATA.BIN: {e}", iso.display());
+            return ExitCode::from(1);
+        }
+    };
     // An empty directory is a formatted card with no save on it yet.
     if let Some(dir) = &card
         && let Err(e) = std::fs::create_dir_all(dir)
@@ -2318,7 +2331,13 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    let event_loop = EventLoop::new().expect("event loop");
+    let event_loop = match EventLoop::new() {
+        Ok(l) => l,
+        Err(e) => {
+            tracing::error!("no display to open a window on: {e}");
+            return ExitCode::from(1);
+        }
+    };
     event_loop.set_control_flow(ControlFlow::Poll);
     // The pads present at start, said in the log at once.
     let mut pads = piney_controls::Pads::new();

@@ -299,7 +299,7 @@ impl Npcs {
             EventClass::Pc => {
                 let t = self.pcs.as_mut().ok_or_else(|| Error::NotFound("the walking PCs' state".into()))?;
                 let model = pc::load_model(archive, files, &t.tables, row)?;
-                Npc::Pc(Box::new(RtownPc::place(t, row, &model, -1, player, hits, cc)))
+                Npc::Pc(Box::new(RtownPc::place(t, row, &model, -1, player, hits, cc)?))
             }
             EventClass::Merchant => {
                 Npc::Merchant(Box::new(merchant::event_merchant(archive, row, hits, town, player, None)?))

@@ -1258,7 +1258,7 @@ fn pcs_command(req: PcReq, archive: &Arc<Archive>, iso: &mut Iso, pcs: &mut Pcs)
             let row = piney_world::chara::npc::NpcRow::of(volume, code).unwrap();
             let model = pc::load_model(archive, &mut pc::Files::new(), &r.town.tables, &row).unwrap();
             let pos = r.kite.pos();
-            let pc = pc::RtownPc::place(&mut r.town, &row, &model, kind, pos, &mut r.hits, &mut r.cc);
+            let pc = pc::RtownPc::place(&mut r.town, &row, &model, kind, pos, &mut r.hits, &mut r.cc).unwrap();
             r.pcs.push(pc);
             println!("{{{}}}", pcs_json(&r.town, &r.cc, &r.pcs));
         }
@@ -1268,7 +1268,7 @@ fn pcs_command(req: PcReq, archive: &Arc<Archive>, iso: &mut Iso, pcs: &mut Pcs)
             let set_up = pc::Search::set_up(&r.town, town01, code, stage).unwrap();
             let model = pc::load_model(archive, &mut pc::Files::new(), &r.town.tables, &row).unwrap();
             let (pos, origin) = (r.kite.pos(), pc::Origin::Search(set_up));
-            let pc = pc::RtownPc::place_as(&mut r.town, &row, &model, origin, pos, &mut r.hits, &mut r.cc);
+            let pc = pc::RtownPc::place_as(&mut r.town, &row, &model, origin, pos, &mut r.hits, &mut r.cc).unwrap();
             r.pcs.push(pc);
             println!("{{{}}}", pcs_json(&r.town, &r.cc, &r.pcs));
         }
@@ -1281,7 +1281,7 @@ fn pcs_command(req: PcReq, archive: &Arc<Archive>, iso: &mut Iso, pcs: &mut Pcs)
             let row = piney_world::chara::npc::NpcRow::of(volume, code as usize).unwrap();
             let model = pc::load_model(archive, &mut pc::Files::new(), &t.tables, &row).unwrap();
             let origin = pc::Origin::Search(set_up);
-            let pc = pc::RtownPc::place_as(&mut t, &row, &model, origin, [0; 4], &mut town.core.hits, &mut cc);
+            let pc = pc::RtownPc::place_as(&mut t, &row, &model, origin, [0; 4], &mut town.core.hits, &mut cc).unwrap();
             println!("{{{}}}", pcs_json(&t, &cc, &[pc]));
         }
         PcReq::Pcrace(hold) => {

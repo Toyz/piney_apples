@@ -505,7 +505,7 @@ impl RtownPc {
         player: V4,
         hits: &mut Hits,
         cc: &mut Genrand,
-    ) -> RtownPc {
+    ) -> Result<RtownPc> {
         let origin = if marker >= 0 { Origin::Slot(marker) } else { Origin::Event };
         RtownPc::place_as(t, row, model, origin, player, hits, cc)
     }
@@ -521,7 +521,7 @@ impl RtownPc {
         player: V4,
         hits: &mut Hits,
         cc: &mut Genrand,
-    ) -> RtownPc {
+    ) -> Result<RtownPc> {
         let marker = match origin {
             Origin::Slot(m) => m,
             Origin::Event | Origin::Search(_) => -1,
@@ -553,7 +553,7 @@ impl RtownPc {
                 let name = model.body.file.ccs.object_name(anim)?.to_string();
                 Char::new(model.body.clone(), &name, pos, ee::VF0, height, width)
             })
-            .expect("a walking PC's file has animations");
+            .ok_or_else(|| Error::Format(format!("{}: a walking PC with no animation", model.body.file.stem)))?;
         ch.dirc = dirc;
         ch.hit = hit::Body {
             pos,
@@ -674,7 +674,7 @@ impl RtownPc {
         pc.ent_pos = p;
         pc.core.ch.pos = p;
         pc.core.ch.pos_p = w2p(p, player);
-        pc
+        Ok(pc)
     }
 
     fn set_anm(&mut self, k: usize) {
@@ -1565,7 +1565,7 @@ pub fn enter(
         }
         let row = NpcRow::of(volume, r as usize)?;
         let model = load_model(archive, &mut files, &town.tables, &row)?;
-        pcs.push(RtownPc::place(&mut town, &row, &model, slot as i32, player, hits, cc));
+        pcs.push(RtownPc::place(&mut town, &row, &model, slot as i32, player, hits, cc)?);
     }
     Ok((town, pcs))
 }

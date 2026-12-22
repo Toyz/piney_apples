@@ -267,7 +267,7 @@ impl EvParty<'_> {
     pub fn manual_mode(&mut self, ch: usize) {
         let Some(body) = self.crew.ais.get(&ch).map(|a| a.body) else { return };
         let deg = geom::rad2deg(self.dirc(body)[2]) as u16;
-        let a = self.crew.ais.get_mut(&ch).expect("checked above");
+        let Some(a) = self.crew.ais.get_mut(&ch) else { return };
         a.manual_sw = true;
         a.g_deg = deg;
         a.g_rot_sp = 64;
@@ -281,7 +281,7 @@ impl EvParty<'_> {
     pub fn set_remote_cmd(&mut self, ch: usize, cmd: i32) {
         let Some(body) = self.crew.ais.get(&ch).map(|a| a.body) else { return };
         let deg = geom::rad2deg(self.dirc(body)[2]) as u16;
-        let a = self.crew.ais.get_mut(&ch).expect("checked above");
+        let Some(a) = self.crew.ais.get_mut(&ch) else { return };
         a.remote_cmd = cmd as i16;
         a.remote_flag = true;
         if cmd == 0 {

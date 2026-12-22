@@ -2695,7 +2695,7 @@ impl Combat {
         let chk = |c: usize| checks.get(c).copied().unwrap_or(0);
         let aff = AffectCtx { party: &party, menu: true, skill_check: &chk, boss: None, volume: self.data.volume };
         let mut ev = Events::new();
-        let task = self.ev_hold.as_mut().expect("checked above");
+        let Some(task) = self.ev_hold.as_mut() else { return };
         let reach = evparty::HoldReach {
             ctrl: &self.ctrl,
             foes: &mut self.foes,

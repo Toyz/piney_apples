@@ -1801,10 +1801,7 @@ impl EntryCtrl {
     /// box (gimmick `ccRand() & 1`) where it stood (`entRoot` 1, `land`
     /// -1, `param` -1), with the trap-removal effect and sound 215.
     pub fn entry_enemy_object(&mut self, cx: &mut Cx, seam: &mut dyn Seam, who: usize) {
-        let e = cx.foes[who].as_ref().expect("an enemy's state");
-        if e.ent.param[2] == 0 {
-            return;
-        }
+        let Some(e) = cx.foes[who].as_ref().filter(|e| e.ent.param[2] != 0) else { return };
         let (ent, dirc) = (e.ent, e.dirc);
         if cx.cc.rand() & 3 != 0 {
             return;

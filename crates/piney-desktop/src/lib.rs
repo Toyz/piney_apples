@@ -585,8 +585,7 @@ impl Desktop {
         }
         self.news.add_html_list(&self.save);
         self.acces.add_wall_list(&self.save);
-        // The tables were read when the desktop was built; this cannot fail.
-        let _ = self.audio.add_lists(&self.save);
+        self.audio.add_lists(&self.save);
     }
 
     /// The two NEW marks: unread mail, unread news.

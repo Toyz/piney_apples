@@ -5738,8 +5738,7 @@ impl Ctx<'_> {
                                     || a.chat_cmd == 5
                                     || ee::le(self.dist(me, Some(t)), param_of(self.t, a).caution_range);
                                 if go {
-                                    let tt = self.ai(me).target.expect("the target just checked");
-                                    self.attack_target(me, tt);
+                                    self.attack_target(me, t);
                                     false
                                 } else {
                                     true

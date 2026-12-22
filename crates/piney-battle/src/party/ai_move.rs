@@ -791,8 +791,9 @@ impl Ctx<'_> {
             }
             20 => self.walk(nav, me, body, mp, &mut tp),
             94 => {
-                if self.leader_near(me, leader, false) {
-                    let l = leader.expect("a listed leader");
+                if self.leader_near(me, leader, false)
+                    && let Some(l) = leader
+                {
                     self.follow_target_town(me, leader);
                     if geom::lt(distance_to_target(self.t.volume, self.scene, body, leader), F_150) {
                         if self.spc_ref(l).stop_flag {
@@ -891,7 +892,7 @@ impl Ctx<'_> {
         if !self.leader_near(me, leader, true) {
             return;
         }
-        let l = leader.expect("a listed leader");
+        let Some(l) = leader else { return };
         if geom::le(distance_to_target(self.t.volume, self.scene, body, leader), F_200) {
             let a = self.ai_at(me);
             a.navi_finish = 1;

@@ -1815,7 +1815,8 @@ impl BossBase {
         }
         let mut n = 0;
         if !ee::le(range, 0) {
-            let c = cx.scene.chars[target.unwrap()].pos_p;
+            let Some(t) = target else { return 0 };
+            let c = cx.scene.chars[t].pos_p;
             for m in cx.party.members.into_iter().flatten() {
                 if cx.valid(Some(m)) && !cx.dead(m) && Self::in_range(cx, m, c, range) {
                     self.hit(cx, m, sk, half && Some(m) != target);

@@ -1152,11 +1152,11 @@ impl Synth {
         let ch = self.ports[port].channels[c].clone();
         let mono = self.mono;
         for v in self.chan_voices(port, c) {
-            let hv = &self.voices[v];
-            if hv.p.is_none() || !((vid == 127 || hv.id == vid) && (anynote || hv.note == note)) {
+            let hv = &mut self.voices[v];
+            if !((vid == 127 || hv.id == vid) && (anynote || hv.note == note)) {
                 continue;
             }
-            let p = self.voices[v].p.as_mut().unwrap();
+            let Some(p) = hv.p.as_mut() else { continue };
             match kind {
                 0 => {
                     p.expr = cc_scale127(val);

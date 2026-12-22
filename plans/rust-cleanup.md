@@ -742,8 +742,11 @@ Where the code does by hand, per kind, what a system should do once:
       `RuleError`, `OutputError`, fieldui and the ride on piney-data's.
       `keyed` keeps `String`: serde hands its errors through as text. The
       programs - game, gen, build, launcher, viewer - keep text.)
-- [ ] Runtime `expect`s and guarded `unwrap`s into `let ... else`
+- [x] Runtime `expect`s and guarded `unwrap`s into `let ... else`
       (`crew.ais`, `foes[me].take()`, grunty, ai, combat, session, desktop).
+      (worklog 703: those a bad disc, a missing display or a state could
+      reach, and the ones checked beside. The rest say what holds by
+      construction, and stay.)
 - [ ] Clamp capacities read from `.disc` and ISO data; checked conversions
       in the writers.
 
