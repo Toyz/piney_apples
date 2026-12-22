@@ -733,9 +733,9 @@ Where the code does by hand, per kind, what a system should do once:
 
 ## 4. Errors and panics
 
-- [ ] `Load::load` returns `Result`; `store::preload(v)` at disc open, so
+- [x] `Load::load` returns `Result`; `store::preload(v)` at disc open, so
       `of()` cannot fail after it; a different disc registered for a loaded
-      volume is an error.
+      volume is an error. (worklog 700)
 - [ ] One error enum per library crate (`piney-event` has three plus
       `String`; eemu's `sys` uses `Fault`; `GsError`).
 - [ ] Runtime `expect`s and guarded `unwrap`s into `let ... else`

@@ -494,8 +494,19 @@ pub struct TexClut {
 }
 
 impl Load for Tables {
-    fn load(r: &mut Reader) -> Self {
-        TablesFile::load(r).resolve()
+    fn load(r: &mut Reader) -> Result<Self> {
+        let file = TablesFile::load(r)?;
+        for &k in file.rooms.iter().flatten() {
+            r.index("the room tables", k, file.room_tables.len())?;
+        }
+        for e in file.edit {
+            r.index("the room rows", e.rooms, file.room_rows.len())?;
+            r.index("the gimmick rows", e.gimmicks, file.gim_rows.len())?;
+        }
+        for k in file.fog_blocks.iter().flat_map(|b| [b.plain, b.hacked, b.forest]).chain([file.fog_default]) {
+            r.index("the fog tables", k, file.fog_tables.len())?;
+        }
+        Ok(file.resolve())
     }
 }
 

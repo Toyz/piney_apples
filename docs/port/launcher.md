@@ -315,8 +315,9 @@ chip, a row), which Settings' choices now use too.
   runs on a thread with the build's `.disc` (`<build>/<volume>.disc`): it
   checks the disc has `PINEY/TABLES/battle.bin`, reads its event scripts
   (`PINEY/EVENTS.EVS`, `piney_event::official::read_events`), registers it
-  with `piney_data::store::use_disc` and builds the codex, a panic in it
-  caught and said as the page's error. The window's 150 ms timer takes the
+  with `piney_data::store::use_disc`, reads every group of its tables
+  (`store::preload`; what is wrong with one is the page's error) and builds
+  the codex. The window's 150 ms timer takes the
   result. A volume's codex is kept for the run; the store keeps the tables
   it read for the run too, as it does in the game.
 - **Items**: a category stepper (all, then 0-15) and a search box over the

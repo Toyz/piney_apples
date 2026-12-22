@@ -1632,6 +1632,15 @@ fn make_mode(name: &str, assets: &mut Assets, o: &Options) -> Result<Box<dyn Mod
     }
 }
 
+/// Volume `v`'s tables from `disc`, all of them read: what is wrong with
+/// the disc's data is said before the game starts.
+fn use_tables(v: piney_data::volume::Volume, disc: PathBuf) -> Result<(), String> {
+    let name = disc.display().to_string();
+    piney_data::store::use_disc(v, disc)
+        .and_then(|()| piney_data::store::preload(v))
+        .map_err(|e| format!("{name}: the port's data for this disc cannot be used: {e}"))
+}
+
 /// PCSX2's `.hack` saves (a `.ps2` card image, a folder card, one
 /// exported save directory or a slot file, a later part's taken as
 /// `volume`'s) onto the card directory `dst`.
@@ -1853,7 +1862,10 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         };
         // The save directories are named by the build's discs (worklog 637).
         for (v, path) in build.iter().flat_map(|d| piney_data::pack::volumes_in(d)) {
-            piney_data::store::use_disc(v, path);
+            if let Err(e) = use_tables(v, path) {
+                tracing::error!("{e}");
+                return ExitCode::from(1);
+            }
         }
         match import_saves(&src, dst, volume_arg) {
             Ok(text) => println!("{text}"),
@@ -1898,8 +1910,11 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     }
     // Each volume's tables come from its disc's port data.
     for path in &playing {
-        if let Ok(v) = crate::open_disc(path).and_then(|mut d| d.volume()) {
-            piney_data::store::use_disc(v, path.clone());
+        if let Ok(v) = crate::open_disc(path).and_then(|mut d| d.volume())
+            && let Err(e) = use_tables(v, path.clone())
+        {
+            tracing::error!("{e}");
+            return ExitCode::from(1);
         }
     }
     let mut disc = match crate::open_disc(&iso) {

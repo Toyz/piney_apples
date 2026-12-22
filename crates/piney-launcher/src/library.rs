@@ -152,7 +152,9 @@ impl Library {
         self.built = PerVolume::default();
         for (v, disc) in pack::volumes_in(&build) {
             self.built[v] = true;
-            piney_data::store::use_disc(v, disc);
+            // A volume whose tables this run has read from another build
+            // keeps them: `Codex::open` says so when a page asks.
+            let _ = piney_data::store::use_disc(v, disc);
         }
         self.stamp = Stamp::read(&build);
     }

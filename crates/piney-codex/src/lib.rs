@@ -190,11 +190,10 @@ impl Codex {
         iso.find(&path).map_err(|e| format!("{}: {e}", disc.display()))?;
         let events = piney_event::official::read_events(&mut iso).map_err(|e| format!("{}: {e}", disc.display()))?;
         drop(iso);
-        piney_data::store::use_disc(v, disc.to_path_buf());
-        std::panic::catch_unwind(|| Codex::with_events(v, &events)).map_err(|e| {
-            let why = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()));
-            format!("{}'s tables: {}", v.title(), why.unwrap_or_default())
-        })
+        piney_data::store::use_disc(v, disc.to_path_buf())
+            .and_then(|()| piney_data::store::preload(v))
+            .map_err(|e| format!("{}'s tables: {e}", v.title()))?;
+        Ok(Codex::with_events(v, &events))
     }
 
     pub fn trader(&self, id: u16) -> Option<&trades::Trader> {

@@ -59,11 +59,11 @@ fn field(f: &syn::Field, value: &Ident) -> syn::Result<(TokenStream, TokenStream
         Some(t) => {
             let ty = &f.ty;
             (
-                quote!(<#t as ::piney_data::store::Load>::load(r) as #ty),
+                quote!(<#t as ::piney_data::store::Load>::load(r)? as #ty),
                 quote!(::piney_data::store::Store::store(&(*#value as #t), out);),
             )
         }
-        None => (quote!(::piney_data::store::Load::load(r)), quote!(::piney_data::store::Store::store(#value, out);)),
+        None => (quote!(::piney_data::store::Load::load(r)?), quote!(::piney_data::store::Store::store(#value, out);)),
     })
 }
 
@@ -136,9 +136,9 @@ fn load_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
                         arms.push(quote!(#s => #name::#vn,));
                     }
                     quote! {
-                        match <&str as ::piney_data::store::Load>::load(r) {
+                        match <&str as ::piney_data::store::Load>::load(r)? {
                             #(#arms)*
-                            other => r.bad(#what, other),
+                            other => return Err(r.bad(#what, other)),
                         }
                     }
                 }
@@ -150,9 +150,9 @@ fn load_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
                         arms.push(quote!(#lit => #read,));
                     }
                     quote! {
-                        match <#t as ::piney_data::store::Load>::load(r) {
+                        match <#t as ::piney_data::store::Load>::load(r)? {
                             #(#arms)*
-                            other => r.bad(#what, other),
+                            other => return Err(r.bad(#what, other)),
                         }
                     }
                 }
@@ -163,8 +163,8 @@ fn load_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
     let (ig, tg, wc) = input.generics.split_for_impl();
     Ok(quote! {
         impl #ig ::piney_data::store::Load for #name #tg #wc {
-            fn load(r: &mut ::piney_data::store::Reader) -> Self {
-                #body
+            fn load(r: &mut ::piney_data::store::Reader) -> ::piney_data::Result<Self> {
+                Ok(#body)
             }
         }
     })

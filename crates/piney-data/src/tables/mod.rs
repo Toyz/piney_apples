@@ -116,7 +116,7 @@ pub const NAMES: [&str; GROUPS] = [
 #[cfg(test)]
 pub(crate) fn reload(id: usize, r: &mut crate::store::Reader) -> Vec<u8> {
     fn again<T: crate::store::Load + crate::store::Store>(r: &mut crate::store::Reader) -> Vec<u8> {
-        crate::store::to_bytes(&T::load(r))
+        crate::store::to_bytes(&T::load(r).unwrap())
     }
     match id {
         id::TITLE => again::<title::Title>(r),

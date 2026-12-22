@@ -2,9 +2,10 @@
 //! group's values for a volume are a file, `PINEY/TABLES/<group>.bin`, in the
 //! disc registered for the volume ([`use_disc`]; an image's in
 //! [`crate::home::image_data`]), or for the tools and the checks in
-//! `work/data/<volume>/TABLES/`. Each group's type is a [`Table`], whose
-//! `of(volume)` reads it once a run and hands out `&'static` references into
-//! it. The format is the types' own ([`Load`], and [`Store`] on the
+//! `work/data/<volume>/TABLES/`. Each group's type is a [`Table`], read
+//! once a run and handed out as `&'static` references. A program opening a
+//! disc reads every group first ([`preload`]) and says what is wrong with
+//! it; `of(volume)` then cannot fail. The format is the types' own ([`Load`], and [`Store`] on the
 //! generator's side, both derived so they keep one field order),
 //! little-endian: numbers as they are, `f32` as bits, text and slices a u32
 //! count first, `Option` a u8 tag, a struct field by field, an enum by its
@@ -12,11 +13,12 @@
 
 use std::any::Any;
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use crate::le::Le;
 use crate::tables::{GROUPS, NAMES};
 use crate::volume::{PerVolume, Volume};
+use crate::{Error, Result, format_err};
 
 /// Where a group's file lives on a disc, under `PINEY/`.
 pub const TABLES_DIR: &str = "PINEY/TABLES";
@@ -24,7 +26,7 @@ pub const TABLES_DIR: &str = "PINEY/TABLES";
 /// A type read out of a group's file; `#[derive(Load)]` reads a struct's
 /// fields in declaration order.
 pub trait Load: Sized {
-    fn load(r: &mut Reader) -> Self;
+    fn load(r: &mut Reader) -> Result<Self>;
 }
 
 /// What [`Load`] reads, written: the generator's side of a group's file.
@@ -57,16 +59,16 @@ impl Reader {
         Reader { buf, at: 0, what: what.into() }
     }
 
-    fn take(&mut self, n: usize) -> &'static [u8] {
-        let Some(b) = self.buf.get(self.at..self.at + n) else {
-            panic!("{}: ends at {} of {} wanting {n} more", self.what, self.at, self.buf.len())
+    fn take(&mut self, n: usize) -> Result<&'static [u8]> {
+        let Some(b) = self.buf.get(self.at..).and_then(|b| b.get(..n)) else {
+            return format_err(format!("{}: {} bytes, at {} wanting {n} more", self.what, self.buf.len(), self.at));
         };
         self.at += n;
-        b
+        Ok(b)
     }
 
-    fn count(&mut self) -> usize {
-        u32::load(self) as usize
+    fn count(&mut self) -> Result<usize> {
+        Ok(u32::load(self)? as usize)
     }
 
     /// The whole file read.
@@ -75,16 +77,21 @@ impl Reader {
     }
 
     /// A tag no variant of `ty` has: the file is not the one its type reads.
-    pub fn bad(&self, ty: &str, tag: impl std::fmt::Display) -> ! {
-        panic!("{}: no {ty} tagged {tag} (at {})", self.what, self.at)
+    pub fn bad(&self, ty: &str, tag: impl std::fmt::Display) -> Error {
+        Error::Format(format!("{}: no {ty} tagged {tag} (at {})", self.what, self.at))
+    }
+
+    /// `k` as an index into a list of `n` that the file names it from.
+    pub(crate) fn index(&self, list: &str, k: u32, n: usize) -> Result<()> {
+        if (k as usize) < n { Ok(()) } else { format_err(format!("{}: {list} has no {k}, only {n}", self.what)) }
     }
 }
 
 macro_rules! load_num {
     ($($t:ty),*) => {$(
         impl Load for $t {
-            fn load(r: &mut Reader) -> Self {
-                r.take(size_of::<$t>()).read_le(0)
+            fn load(r: &mut Reader) -> Result<Self> {
+                Ok(r.take(size_of::<$t>())?.read_le(0))
             }
         }
     )*};
@@ -172,8 +179,8 @@ impl<T: Store + ?Sized> Store for &T {
 macro_rules! tuple {
     ($($t:ident $i:tt),*) => {
         impl<$($t: Load),*> Load for ($($t,)*) {
-            fn load(r: &mut Reader) -> Self {
-                ($($t::load(r),)*)
+            fn load(r: &mut Reader) -> Result<Self> {
+                Ok(($($t::load(r)?,)*))
             }
         }
         impl<$($t: Store),*> Store for ($($t,)*) {
@@ -187,64 +194,76 @@ tuple!(A 0, B 1);
 tuple!(A 0, B 1, C 2);
 
 impl Load for f32 {
-    fn load(r: &mut Reader) -> Self {
-        f32::from_bits(u32::load(r))
+    fn load(r: &mut Reader) -> Result<Self> {
+        Ok(f32::from_bits(u32::load(r)?))
     }
 }
 
 impl Load for bool {
-    fn load(r: &mut Reader) -> Self {
-        u8::load(r) != 0
+    fn load(r: &mut Reader) -> Result<Self> {
+        Ok(u8::load(r)? != 0)
     }
 }
 
 impl Load for &'static str {
-    fn load(r: &mut Reader) -> Self {
-        let n = r.count();
-        let what = r.what.clone();
-        std::str::from_utf8(r.take(n)).unwrap_or_else(|e| panic!("{what}: text not UTF-8: {e}"))
+    fn load(r: &mut Reader) -> Result<Self> {
+        let n = r.count()?;
+        let text = r.take(n)?;
+        std::str::from_utf8(text).map_err(|e| Error::Format(format!("{}: text not UTF-8: {e}", r.what)))
     }
 }
 
 impl<T: Load + 'static> Load for &'static [T] {
-    fn load(r: &mut Reader) -> Self {
-        let n = r.count();
-        let v: Vec<T> = (0..n).map(|_| T::load(r)).collect();
-        Box::leak(v.into_boxed_slice())
+    fn load(r: &mut Reader) -> Result<Self> {
+        let n = r.count()?;
+        let v = (0..n).map(|_| T::load(r)).collect::<Result<Vec<T>>>()?;
+        Ok(Box::leak(v.into_boxed_slice()))
     }
 }
 
 impl<T: Load, const N: usize> Load for [T; N] {
-    fn load(r: &mut Reader) -> Self {
-        std::array::from_fn(|_| T::load(r))
+    fn load(r: &mut Reader) -> Result<Self> {
+        let v = (0..N).map(|_| T::load(r)).collect::<Result<Vec<T>>>()?;
+        v.try_into().map_err(|v: Vec<T>| r.bad("array", v.len()))
     }
 }
 
 impl<T: Load> Load for Option<T> {
-    fn load(r: &mut Reader) -> Self {
-        match u8::load(r) {
+    fn load(r: &mut Reader) -> Result<Self> {
+        Ok(match u8::load(r)? {
             0 => None,
-            _ => Some(T::load(r)),
-        }
+            _ => Some(T::load(r)?),
+        })
     }
 }
 
 /// Where each volume's port data comes from, once the game says.
 static DISCS: Mutex<PerVolume<Option<PathBuf>>> = Mutex::new(PerVolume::new([None, None, None, None]));
 
-/// A group's values, read once by whichever thread asks first.
-type Slot = OnceLock<&'static (dyn Any + Send + Sync)>;
+/// A group's values once read.
+type Values = OnceLock<&'static (dyn Any + Send + Sync)>;
+
+/// A group of one volume: its values, and the turn of the thread reading
+/// them (a failed read leaves them unread, to be tried again).
+struct Slot {
+    values: Values,
+    reading: Mutex<()>,
+}
 
 /// A group's slots: one per volume and one for [`Table::shared`]'s values.
 struct Slots {
     each: PerVolume<Slot>,
-    shared: Slot,
+    shared: Values,
 }
 
 /// Each group's slots by [`Table::ID`]. Each slot reads its group once
 /// however many threads ask, and a read once made is one atomic load.
-static SLOTS: [Slots; GROUPS] =
-    [const { Slots { each: PerVolume::new([const { OnceLock::new() }; 4]), shared: OnceLock::new() } }; GROUPS];
+static SLOTS: [Slots; GROUPS] = [const {
+    Slots {
+        each: PerVolume::new([const { Slot { values: OnceLock::new(), reading: Mutex::new(()) } }; 4]),
+        shared: OnceLock::new(),
+    }
+}; GROUPS];
 
 /// A group of tables: one file per volume under [`TABLES_DIR`], read once a
 /// run. The generated groups and the hand-written ones (`field`, `dungeon`,
@@ -254,10 +273,29 @@ pub trait Table: Load + Send + Sync + 'static {
     /// its file (`tables::NAMES`).
     const ID: usize;
 
-    /// Volume `v`'s values.
+    /// Volume `v`'s values. After [`preload`] this cannot fail; without it,
+    /// it panics where [`Table::try_of`] is an error.
     fn of(v: Volume) -> &'static Self {
-        let values = SLOTS[Self::ID].each[v].get_or_init(|| read::<Self>(v));
-        values.downcast_ref::<Self>().expect("a group read as another type")
+        Self::try_of(v).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// Volume `v`'s values, or why they cannot be had.
+    fn try_of(v: Volume) -> Result<&'static Self> {
+        let slot = &SLOTS[Self::ID].each[v];
+        let values = match slot.values.get() {
+            Some(values) => values,
+            None => {
+                let _turn = slot.reading.lock().unwrap_or_else(PoisonError::into_inner);
+                match slot.values.get() {
+                    Some(values) => values,
+                    None => {
+                        let values = read::<Self>(v)?;
+                        slot.values.get_or_init(|| values)
+                    }
+                }
+            }
+        };
+        Ok(values.downcast_ref::<Self>().expect("a group read as another type"))
     }
 
     /// The values every volume has alike, from whichever volume's tables
@@ -269,9 +307,72 @@ pub trait Table: Load + Send + Sync + 'static {
 }
 
 /// The disc (an image or a build's `.disc`) whose port data is volume
-/// `v`'s tables from here on.
-pub fn use_disc(v: Volume, disc: PathBuf) {
-    DISCS.lock().unwrap()[v] = Some(disc);
+/// `v`'s tables from here on. An error once any of them has been read from
+/// somewhere else: the run would mix two discs' values.
+pub fn use_disc(v: Volume, disc: PathBuf) -> Result<()> {
+    let mut discs = DISCS.lock().unwrap();
+    if discs[v].as_ref() != Some(&disc) && SLOTS.iter().any(|s| s.each[v].values.get().is_some()) {
+        return format_err(format!(
+            "{v}'s tables were already read from {}, not {}",
+            discs[v].as_ref().map_or_else(|| work_tables(v), PathBuf::clone).display(),
+            disc.display()
+        ));
+    }
+    discs[v] = Some(disc);
+    Ok(())
+}
+
+/// How a group is read for a volume, its values left in their slot.
+type Read = fn(Volume) -> Result<()>;
+
+/// A group's place and how it is read.
+const fn group<T: Table>() -> (usize, Read) {
+    (T::ID, |v| T::try_of(v).map(|_| ()))
+}
+
+/// Every group.
+static EVERY: [(usize, Read); GROUPS] = {
+    use crate::tables::*;
+    [
+        group::<title::Title>(),
+        group::<fonts::Fonts>(),
+        group::<loaddisp::LoadDisp>(),
+        group::<newgame::NewGame>(),
+        group::<dtmenu::DtMenu>(),
+        group::<desktop::Desktop>(),
+        group::<mail::Mail>(),
+        group::<kanji::Kanji>(),
+        group::<staffroll::StaffRoll>(),
+        group::<stfroll::StfRoll>(),
+        group::<nameentry::NameEntry>(),
+        group::<toppage::TopPage>(),
+        group::<game::Game>(),
+        group::<fieldui::FieldUi>(),
+        group::<battle::Battle>(),
+        group::<combat::Combat>(),
+        group::<stream::Stream>(),
+        group::<effect::Effect>(),
+        group::<world::World>(),
+        group::<party_chat::PartyChat>(),
+        group::<talk::Talk>(),
+        group::<voice::Voice>(),
+        group::<book::Book>(),
+        group::<race::Race>(),
+        group::<registry::Registry>(),
+        group::<crate::area::AreaTables>(),
+        group::<crate::dungeon::Tables>(),
+        group::<crate::field::Tables>(),
+        group::<crate::sound::Setbl>(),
+        group::<crate::sound::Tables>(),
+        group::<crate::statics::Statics>(),
+    ]
+};
+
+/// Every group of volume `v` read now, or what is wrong with the first that
+/// cannot be: what opens a disc calls this, so that no [`Table::of`] fails
+/// in the middle of the game.
+pub fn preload(v: Volume) -> Result<()> {
+    EVERY.iter().try_for_each(|(_, read)| read(v))
 }
 
 /// The disc registered for volume `v` ([`use_disc`]), if any.
@@ -304,30 +405,32 @@ pub fn work_image(v: Volume) -> PathBuf {
 }
 
 /// A group's file for a volume.
-fn bytes(v: Volume, name: &str) -> Vec<u8> {
+fn bytes(v: Volume, name: &str) -> Result<Vec<u8>> {
     let path = format!("{TABLES_DIR}/{name}.bin");
     let disc = DISCS.lock().unwrap()[v].clone();
     if let Some(d) = disc {
-        let mut iso = crate::iso::Iso::open(&d).unwrap_or_else(|e| panic!("{}: {e}", d.display()));
-        return iso.read_path(&path).unwrap_or_else(|e| panic!("{} {path}: {e}", d.display()));
+        let read = crate::iso::Iso::open(&d).and_then(|mut iso| iso.read_path(&path));
+        return read.map_err(|e| Error::NotFound(format!("{} {path}: {e}", d.display())));
     }
     let file = work_tables(v).join(format!("{name}.bin"));
-    std::fs::read(&file).unwrap_or_else(|e| {
-        panic!(
+    std::fs::read(&file).map_err(|e| {
+        Error::NotFound(format!(
             "{}: {e}: {v}'s tables are made by `cargo run --release -p piney-gen -- gen` (the tools' and checks' copy) or by piney-build",
             file.display()
-        )
+        ))
     })
 }
 
 /// Volume `v`'s values of group `T`, read from its file.
-fn read<T: Table>(v: Volume) -> &'static T {
+fn read<T: Table>(v: Volume) -> Result<&'static T> {
     let name = NAMES[T::ID];
-    let buf: &'static [u8] = Box::leak(bytes(v, name).into_boxed_slice());
+    let buf: &'static [u8] = Box::leak(bytes(v, name)?.into_boxed_slice());
     let mut r = Reader::new(buf, format!("{v}'s {name}"));
-    let value = T::load(&mut r);
-    assert!(r.done(), "{v}'s {name}: {} bytes left over", buf.len() - r.at);
-    Box::leak(Box::new(value))
+    let value = T::load(&mut r)?;
+    if !r.done() {
+        return format_err(format!("{v}'s {name}: {} bytes left over", buf.len() - r.at));
+    }
+    Ok(Box::leak(Box::new(value)))
 }
 
 /// The volume whose group `T` stands for every volume's: the first with a
@@ -375,42 +478,52 @@ mod tests {
     /// generated ones and the hand-written ones (setbl, read by piney-audio).
     #[test]
     fn each_group_has_its_own_id() {
-        use crate::tables::*;
-        let mut ids = vec![
-            title::Title::ID,
-            fonts::Fonts::ID,
-            loaddisp::LoadDisp::ID,
-            newgame::NewGame::ID,
-            dtmenu::DtMenu::ID,
-            desktop::Desktop::ID,
-            mail::Mail::ID,
-            kanji::Kanji::ID,
-            staffroll::StaffRoll::ID,
-            nameentry::NameEntry::ID,
-            toppage::TopPage::ID,
-            game::Game::ID,
-            fieldui::FieldUi::ID,
-            battle::Battle::ID,
-            combat::Combat::ID,
-            stream::Stream::ID,
-            effect::Effect::ID,
-            world::World::ID,
-            party_chat::PartyChat::ID,
-            talk::Talk::ID,
-            voice::Voice::ID,
-            book::Book::ID,
-            race::Race::ID,
-            registry::Registry::ID,
-            stfroll::StfRoll::ID,
-            crate::area::AreaTables::ID,
-            crate::dungeon::Tables::ID,
-            crate::field::Tables::ID,
-            crate::sound::Tables::ID,
-            crate::statics::Statics::ID,
-            crate::sound::Setbl::ID,
-        ];
+        let mut ids: Vec<usize> = EVERY.iter().map(|g| g.0).collect();
         ids.sort_unstable();
         assert_eq!(ids, (0..GROUPS).collect::<Vec<_>>());
+    }
+
+    /// A file cut short, with a tag its type has not, or text that is no
+    /// text is an error, wherever it is cut.
+    #[test]
+    fn a_damaged_file_is_an_error() {
+        #[derive(Load, Store)]
+        #[store(u8)]
+        enum Kind {
+            Plain,
+            Named(&'static str),
+        }
+        type Row = (u16, &'static [Kind], [Option<u32>; 2]);
+        let whole = to_bytes(&(7u16, vec![Kind::Plain, Kind::Named("key")], [None, Some(9u32)]));
+        let read = |b: Vec<u8>| Row::load(&mut Reader::new(b.leak(), "a row"));
+        assert!(read(whole.clone()).is_ok());
+        for n in 0..whole.len() {
+            assert!(matches!(read(whole[..n].to_vec()), Err(Error::Format(_))), "cut at {n}");
+        }
+        let with = |at: usize, b: u8| {
+            let mut w = whole.clone();
+            w[at] = b;
+            read(w).err().map(|e| e.to_string()).unwrap_or_default()
+        };
+        assert!(with(6, 2).contains("no Kind tagged 2"), "{}", with(6, 2));
+        assert!(with(12, 0xff).contains("not UTF-8"), "{}", with(12, 0xff));
+        // A count past the file's end asks for no memory.
+        assert!(with(5, 0xff).contains("wanting"), "{}", with(5, 0xff));
+    }
+
+    /// Every group of a volume is there, and once they are read another
+    /// disc cannot take their place.
+    #[test]
+    fn preload_reads_every_group() {
+        for v in Volume::ALL.into_iter().filter(|&v| has_tables(v)) {
+            let t = std::time::Instant::now();
+            preload(v).unwrap();
+            eprintln!("{v}: {:.1} ms", t.elapsed().as_secs_f64() * 1e3);
+            assert!(SLOTS.iter().all(|s| s.each[v].values.get().is_some()));
+            let e = use_disc(v, PathBuf::from("/nonexistent/other.disc")).unwrap_err().to_string();
+            assert!(e.contains("already read"), "{e}");
+            assert_eq!(disc(v), None);
+        }
     }
 
     /// Every group's file in `work/data`, read by its type and written

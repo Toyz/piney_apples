@@ -396,7 +396,7 @@ pub fn mod_rs(groups: &[Group]) -> String {
         "#[cfg(test)]".into(),
         "pub(crate) fn reload(id: usize, r: &mut crate::store::Reader) -> Vec<u8> {".into(),
         "    fn again<T: crate::store::Load + crate::store::Store>(r: &mut crate::store::Reader) -> Vec<u8> {".into(),
-        "        crate::store::to_bytes(&T::load(r))".into(),
+        "        crate::store::to_bytes(&T::load(r).unwrap())".into(),
         "    }".into(),
         "    match id {".into(),
     ]);

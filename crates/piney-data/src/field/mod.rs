@@ -409,8 +409,12 @@ impl Tables {
 }
 
 impl Load for Tables {
-    fn load(r: &mut Reader) -> Self {
-        TablesFile::load(r).resolve()
+    fn load(r: &mut Reader) -> crate::Result<Self> {
+        let file = TablesFile::load(r)?;
+        for &k in file.tables.iter().flat_map(|t| &t.by_type) {
+            r.index("the object arrays", k, file.arrays.len())?;
+        }
+        Ok(file.resolve())
     }
 }
 
