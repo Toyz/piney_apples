@@ -33,6 +33,22 @@ enum Source {
     Pack(crate::pack::PackDisc),
 }
 
+/// `len` bytes of `entry` from `ofs` on, out of a disc image. The image's
+/// end is looked at first: an entry can say 4 GB, which is not to be made
+/// room for when the image is cut short.
+fn read_image(f: &mut File, entry: &Entry, ofs: u64, len: usize) -> Result<Vec<u8>> {
+    let at = u64::from(entry.lba) * SECTOR + ofs;
+    let end = f.seek(SeekFrom::End(0))?;
+    if at + len as u64 > end {
+        let name = if entry.path.is_empty() { "the root directory" } else { &entry.path };
+        return format_err(format!("{name} runs past the image's end (0x{:x} of 0x{end:x})", at + len as u64));
+    }
+    let mut out = vec![0u8; len];
+    f.seek(SeekFrom::Start(at))?;
+    f.read_exact(&mut out)?;
+    Ok(out)
+}
+
 pub struct Iso {
     source: Source,
     /// A disc image's port data ([`crate::home::image_data`]), served
@@ -130,12 +146,7 @@ impl Iso {
         let len = len.min(usize::try_from(left).unwrap_or(usize::MAX));
         match &mut self.source {
             Source::Pack(p) => p.read_at(&entry.path, ofs, len),
-            Source::Image(f) => {
-                let mut out = vec![0u8; len];
-                f.seek(SeekFrom::Start(entry.lba as u64 * SECTOR + ofs))?;
-                f.read_exact(&mut out)?;
-                Ok(out)
-            }
+            Source::Image(f) => read_image(f, entry, ofs, len),
         }
     }
 
@@ -150,11 +161,10 @@ impl Iso {
                 .collect());
         }
         // A directory's records: read as the image stores it.
-        let mut data = vec![0u8; dir.size as usize];
-        if let Source::Image(f) = &mut self.source {
-            f.seek(SeekFrom::Start(dir.lba as u64 * SECTOR))?;
-            f.read_exact(&mut data)?;
-        }
+        let data = match &mut self.source {
+            Source::Image(f) => read_image(f, dir, 0, dir.size as usize)?,
+            Source::Pack(_) => Vec::new(),
+        };
         let mut out = Vec::new();
         let mut p = 0usize;
         while p < data.len() {
@@ -282,5 +292,26 @@ mod tests {
         paths.sort();
         paths.dedup();
         assert_eq!(paths.len(), all.len());
+    }
+
+    /// An entry past the image's end is an error, and asks for no room.
+    #[test]
+    fn an_entry_past_the_end_is_an_error() {
+        let path = std::env::temp_dir().join(format!("piney-iso-{}.iso", std::process::id()));
+        let mut image = vec![0u8; 20 * SECTOR_LEN];
+        image[16 * SECTOR_LEN] = 1;
+        image[16 * SECTOR_LEN + 1..][..5].copy_from_slice(b"CD001");
+        let root = &mut image[16 * SECTOR_LEN + 156..][..34];
+        (root[0], root[25], root[32]) = (34, 2, 1);
+        root[2..6].copy_from_slice(&18u32.to_le_bytes());
+        root[10..14].copy_from_slice(&u32::MAX.to_le_bytes());
+        std::fs::write(&path, &image).unwrap();
+        let mut iso = Iso::open(&path).unwrap();
+        let e = iso.list().unwrap_err().to_string();
+        let whole = iso.read(&Entry { path: "A".into(), lba: 19, size: 2048, dir: false }).map(|b| b.len());
+        let past = iso.read(&Entry { path: "A".into(), lba: 19, size: 2049, dir: false }).is_err();
+        std::fs::remove_file(&path).unwrap();
+        assert!(e.contains("the root directory runs past the image's end"), "{e}");
+        assert_eq!((whole.unwrap(), past), (2048, true));
     }
 }

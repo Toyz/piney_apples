@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::iso::Entry;
-use crate::le::{Le, Reader};
+use crate::le::{Le, Reader, room};
 use crate::volume::Volume;
 use crate::{Error, Result, format_err};
 
@@ -60,6 +60,10 @@ pub struct Chunk {
 /// How a chunk is kept.
 pub const CODEC_RAW: u8 = 0;
 pub const CODEC_ZSTD: u8 = 1;
+
+/// The most bytes of a file one chunk holds: the builder cuts no longer one,
+/// and a `.disc` that names one is damaged.
+pub const MAX_CHUNK: u32 = 256 * 1024;
 
 /// A file or directory of a disc, as a build keeps it.
 #[derive(Clone, Debug)]
@@ -172,7 +176,7 @@ impl Manifest {
         let nrefs = r.take::<u32>()? as usize;
         let label = r.bytes(32)?;
         let label = String::from_utf8_lossy(&label[..label.iter().position(|&c| c == 0).unwrap_or(32)]).into_owned();
-        let mut heads = Vec::with_capacity(count);
+        let mut heads = Vec::with_capacity(room(count, b.len(), 51));
         for _ in 0..count {
             let n = usize::from(r.take::<u16>()?);
             let path = String::from_utf8(r.bytes(n)?.to_vec())
@@ -185,7 +189,7 @@ impl Manifest {
             let hash = r.array::<32>()?;
             heads.push((Entry { path, lba, size, dir }, first, chunks, hash));
         }
-        let mut refs = Vec::with_capacity(nrefs);
+        let mut refs = Vec::with_capacity(room(nrefs, b.len(), 17));
         for _ in 0..nrefs {
             let offset = r.take::<u64>()?;
             let stored = r.take::<u32>()?;
@@ -195,9 +199,12 @@ impl Manifest {
                 CODEC_ZSTD => true,
                 c => return format_err(format!(".disc: unknown chunk codec {c}")),
             };
+            if len > MAX_CHUNK || stored > MAX_CHUNK {
+                return format_err(format!(".disc: a chunk of {len} bytes ({stored} kept), over {MAX_CHUNK}"));
+            }
             refs.push(Chunk { offset, stored, len, zstd });
         }
-        let mut entries = Vec::with_capacity(count);
+        let mut entries = Vec::with_capacity(heads.len());
         for (entry, first, n, hash) in heads {
             let chunks = refs
                 .get(first..first + n)
@@ -346,6 +353,24 @@ mod tests {
 
     fn entry(path: &str, size: u32, dir: bool) -> Entry {
         Entry { path: path.into(), lba: 100, size, dir }
+    }
+
+    /// Counts and lengths no file could back are errors, and ask for no
+    /// memory first: 4 billion entries, as many chunks, a 4 GB chunk.
+    #[test]
+    fn a_manifest_that_lies_is_an_error() {
+        let chunk = |len| vec![Chunk { offset: 16, stored: 10, len, zstd: false }];
+        let files = vec![PackEntry::new(entry("A", 10, false), [7; 32], chunk(10))];
+        let whole = Manifest::new(Volume::Inf, "HACK_VOL1".into(), files).encode().unwrap();
+        assert!(Manifest::decode(&whole).is_ok());
+        for at in [16, 20] {
+            let mut b = whole.clone();
+            b[at..at + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+            assert!(Manifest::decode(&b).is_err(), "the count at {at}");
+        }
+        let long = vec![PackEntry::new(entry("A", u32::MAX, false), [7; 32], chunk(u32::MAX))];
+        let e = Manifest::decode(&Manifest::new(Volume::Inf, String::new(), long).encode().unwrap()).unwrap_err();
+        assert!(e.to_string().contains("a chunk of 4294967295 bytes"), "{e}");
     }
 
     #[test]

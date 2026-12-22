@@ -15,7 +15,7 @@ use glam::{Mat3, Mat4, Vec3};
 
 use crate::ccs::{self, Ccs};
 use crate::field::ee;
-use crate::le::Le;
+use crate::le::{Le, room};
 use crate::libm;
 use crate::scene::{Anime, Scene};
 use crate::vu0::{self, F, M4, ONE, UNIT, V4, mul_matrix, rot_matrix};
@@ -595,7 +595,7 @@ pub(crate) fn read_keys<const N: usize>(d: &[u8], q: &mut usize) -> Result<Vec<(
     if n == 0 {
         return format_err(format!("keyed controller without keys at 0x{:x}", *q));
     }
-    let mut keys = Vec::with_capacity(n);
+    let mut keys = Vec::with_capacity(room(n, d.len().saturating_sub(*q), 4 + 4 * N));
     for i in 0..n {
         let p = *q + 4 + (4 + 4 * N) * i;
         let mut v = [0; N];
@@ -971,6 +971,14 @@ pub fn morph(base: &[[i16; 3]], base_scale: f32, targets: &[MorphTarget]) -> Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A key count past the file's end is an error, and asks for no memory.
+    #[test]
+    fn a_key_count_that_lies_is_an_error() {
+        let mut d = u32::MAX.to_le_bytes().to_vec();
+        d.extend([0; 32]);
+        assert!(read_keys::<3>(&d, &mut 0).is_err());
+    }
 
     #[test]
     fn ee_arithmetic_truncates() {

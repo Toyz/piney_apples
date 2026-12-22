@@ -747,8 +747,8 @@ Where the code does by hand, per kind, what a system should do once:
       (worklog 703: those a bad disc, a missing display or a state could
       reach, and the ones checked beside. The rest say what holds by
       construction, and stay.)
-- [ ] Clamp capacities read from `.disc` and ISO data; checked conversions
-      in the writers.
+- [x] Clamp capacities read from `.disc` and ISO data; checked conversions
+      in the writers. (worklog 704)
 
 ## 5. Perf (after the clean-up; trace release builds at the slow scenes first)
 

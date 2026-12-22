@@ -1645,6 +1645,7 @@ fn use_tables(v: piney_data::volume::Volume, disc: PathBuf) -> Result<(), String
     let name = disc.display().to_string();
     piney_data::store::use_disc(v, disc)
         .and_then(|()| piney_data::store::preload(v))
+        .and_then(|()| piney_battle::tables::Tables::try_of(v).map(|_| ()))
         .map_err(|e| format!("{name}: the port's data for this disc cannot be used: {e}"))
 }
 

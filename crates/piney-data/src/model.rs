@@ -11,7 +11,7 @@ use glam::Vec3;
 
 use crate::ccs::{self, Ccs};
 use crate::field::ee;
-use crate::le::Le;
+use crate::le::{Le, room};
 use crate::vu0::{ONE, V4};
 use crate::{Result, align4, format_err};
 
@@ -282,8 +282,9 @@ fn positions(d: &[u8], q: usize, n: usize) -> Result<(Vec<[i16; 3]>, usize)> {
 }
 
 fn normals(d: &[u8], q: usize, n: usize) -> Result<(Vec<[i8; 3]>, Vec<u8>, usize)> {
-    let mut nrm = Vec::with_capacity(n);
-    let mut flags = Vec::with_capacity(n);
+    let fit = room(n, d.len().saturating_sub(q), 4);
+    let mut nrm = Vec::with_capacity(fit);
+    let mut flags = Vec::with_capacity(fit);
     for i in 0..n {
         let w = d.try_slice(q + 4 * i, 4)?;
         nrm.push([w[0] as i8, w[1] as i8, w[2] as i8]);
@@ -344,7 +345,7 @@ pub fn decode(c: &Ccs, p: usize) -> Result<Model> {
         if mtype & 4 != 0 {
             if on > 0 {
                 mm = Mmat::new(Kind::Skin);
-                let mut entries = Vec::with_capacity(on);
+                let mut entries = Vec::with_capacity(room(on, d.len().saturating_sub(q), 8));
                 for k in 0..on {
                     let e = q + 8 * k;
                     entries.push((

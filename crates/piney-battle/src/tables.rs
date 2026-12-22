@@ -7,11 +7,11 @@
 //! into the port. Row counts are the DWARF sizes (`tools/test_battle.py`
 //! checks them against the code that reads each table).
 
-use piney_data::Result;
 use piney_data::iso::Iso;
 use piney_data::tables::types as gt;
 use piney_data::tables::{battle, fieldui, newgame};
 use piney_data::volume::Volume;
+use piney_data::{Error, Result};
 
 use crate::param::*;
 
@@ -79,6 +79,11 @@ pub struct Tables {
     pub chat: crate::party::chat::ChatTexts,
 }
 
+/// A table of the build as the array the rules index.
+fn sized<T: Copy, const N: usize>(name: &str, rows: &[T]) -> Result<[T; N]> {
+    rows.try_into().map_err(|_| Error::Format(format!("battle's {name}: {} rows, not {N}", rows.len())))
+}
+
 impl piney_data::keyed::OfVolume for Tables {
     fn of_volume(v: Volume) -> Tables {
         Tables::of(v)
@@ -88,12 +93,19 @@ impl piney_data::keyed::OfVolume for Tables {
 impl Tables {
     /// The disc's volume's.
     pub fn read(iso: &mut Iso) -> Result<Tables> {
-        Ok(Tables::of(iso.volume()?))
+        Tables::try_of(iso.volume()?)
     }
 
     /// The volume's (`piney_data::tables::battle`, `party_chat`,
-    /// `fieldui`'s item lists, `newgame`'s `charTbl`).
+    /// `fieldui`'s item lists, `newgame`'s `charTbl`). The game's start has
+    /// seen [`Tables::try_of`] do it.
     pub fn of(volume: Volume) -> Tables {
+        Tables::try_of(volume).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// [`Tables::of`], or which of the volume's tables is not of the size the
+    /// rules read.
+    pub fn try_of(volume: Volume) -> Result<Tables> {
         let b = battle::of(volume);
         let f = fieldui::of(volume);
         let skills = |t: &[gt::SkillParam]| t.iter().map(SkillParam::of).collect::<Vec<_>>();
@@ -131,7 +143,7 @@ impl Tables {
             })
             .collect();
         let area = |l: &[&[i32]]| l.iter().map(|x| x.to_vec()).collect::<Vec<_>>();
-        Tables {
+        Ok(Tables {
             volume,
             skills: skills(b.skills),
             boss_skills: skills(b.boss_skills),
@@ -156,22 +168,22 @@ impl Tables {
             ],
             chars,
             level_up,
-            exp_calc: b.exp_calc.try_into().expect("exp_calc's size"),
+            exp_calc: sized("exp_calc", b.exp_calc)?,
             race_num: b.races.iter().map(|r| r.race_num).collect(),
-            drain_erosion: b.drain_erosion.try_into().expect("drain_erosion's size"),
-            erosion: b.erosion.try_into().expect("erosion's size"),
+            drain_erosion: sized("drain_erosion", b.drain_erosion)?,
+            erosion: sized("erosion", b.erosion)?,
             player_default_items: lists(b.player_default_items),
             player_default_important: lists(b.player_default_important),
             spc_default_items: b.spc_default_items.iter().map(|l| lists(l)).collect(),
             ai_params: b.ai_params.iter().map(AiParam::of).collect(),
-            debuff_priority: b.debuff_priority.try_into().expect("debuff_priority's size"),
-            buff_priority: b.buff_priority.try_into().expect("buff_priority's size"),
+            debuff_priority: sized("debuff_priority", b.debuff_priority)?,
+            buff_priority: sized("buff_priority", b.buff_priority)?,
             debuff_table_index: b.debuff_table_index,
             buff_table_index: b.buff_table_index,
-            debuff_skill_ability: b.debuff_skill_ability.try_into().expect("debuff_skill_ability's size"),
-            debuff_skill_attribute: b.debuff_skill_attribute.try_into().expect("debuff_skill_attribute's size"),
-            buff_skill_ability: b.buff_skill_ability.try_into().expect("buff_skill_ability's size"),
-            buff_skill_attribute: b.buff_skill_attribute.try_into().expect("buff_skill_attribute's size"),
+            debuff_skill_ability: sized("debuff_skill_ability", b.debuff_skill_ability)?,
+            debuff_skill_attribute: sized("debuff_skill_attribute", b.debuff_skill_attribute)?,
+            buff_skill_ability: sized("buff_skill_ability", b.buff_skill_ability)?,
+            buff_skill_attribute: sized("buff_skill_attribute", b.buff_skill_attribute)?,
             area_items: [
                 area(f.item_box_list),
                 area(f.danger_item_box_list),
@@ -181,7 +193,7 @@ impl Tables {
                 area(f.idol_sub_item_list),
             ],
             chat: crate::party::chat::ChatTexts::of(volume),
-        }
+        })
     }
 
     /// `ccGetSkillParam(id)`.

@@ -32,6 +32,13 @@ macro_rules! value {
 }
 value!(u8, i8, u16, i16, u32, i32, u64, i64, u128, f32);
 
+/// Room for `count` things a file says follow, of at least `each` bytes, when
+/// `left` bytes do: a damaged count asks for no more than the file could hold,
+/// and the read then ends where the bytes do.
+pub(crate) fn room(count: usize, left: usize, each: usize) -> usize {
+    count.min(left / each)
+}
+
 /// Little-endian reads at a byte offset.
 pub trait Le {
     /// The value at `at`, or `None` if it runs past the end.

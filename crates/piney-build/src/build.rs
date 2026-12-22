@@ -24,7 +24,7 @@ use crate::stamp::Stamp;
 /// forced at 256 KiB.
 const MIN_CHUNK: u32 = 16 * 1024;
 const AVG_CHUNK: u32 = 64 * 1024;
-const MAX_CHUNK: u32 = 256 * 1024;
+const MAX_CHUNK: u32 = pack::MAX_CHUNK;
 /// Bytes read from a disc at a time.
 const READ_BLOCK: usize = 8 << 20;
 
@@ -354,7 +354,7 @@ impl Pak {
             return Ok(i);
         }
         let i = self.chunks.len();
-        self.chunks.push(Chunk { offset: 0, stored: 0, len: data.len() as u32, zstd: false });
+        self.chunks.push(Chunk { offset: 0, stored: 0, len: length(data.len())?, zstd: false });
         self.index.insert(h, i);
         self.batch_bytes += data.len();
         self.batch.push((i, data));
@@ -389,7 +389,7 @@ impl Pak {
                 None => (&data[..], false),
             };
             self.file.write_all(bytes).map_err(|e| format!("{}: {e}", self.path.display()))?;
-            self.chunks[*i] = Chunk { offset: self.at, stored: bytes.len() as u32, len: data.len() as u32, zstd };
+            self.chunks[*i] = Chunk { offset: self.at, stored: length(bytes.len())?, len: length(data.len())?, zstd };
             self.at += bytes.len() as u64;
             self.bytes += bytes.len() as u64;
             self.raw += data.len() as u64;
@@ -402,6 +402,11 @@ impl Pak {
         self.file.flush().map_err(|e| format!("{}: {e}", self.path.display()))?;
         self.file.get_ref().sync_all().map_err(|e| format!("{}: {e}", self.path.display()))
     }
+}
+
+/// A length as a `.disc` holds it.
+fn length(n: usize) -> Result<u32, String> {
+    u32::try_from(n).map_err(|_| format!("{n} bytes, more than a build's file can hold"))
 }
 
 /// A disc's file read in blocks, for the chunker.
@@ -506,7 +511,8 @@ fn add_disc(cx: &Gen, pak: &mut Pak, s: &Source, report: &mut dyn Report) -> Res
         }
         port += bytes.len() as u64;
         let hash = *blake3::hash(&bytes).as_bytes();
-        out.push((Entry { path, lba: u32::MAX, size: bytes.len() as u32, dir: false }, hash, ids));
+        let size = length(bytes.len()).map_err(|e| format!("{path}: {e}"))?;
+        out.push((Entry { path, lba: u32::MAX, size, dir: false }, hash, ids));
     }
     tell(report, Step::PortData, 1, 1);
     report.say(&format!("  the port's data ({}): {} in {:.1} s", pack::PORT_DIR, mib(port), t.elapsed().as_secs_f64()));

@@ -83,6 +83,9 @@ impl Card {
         if page_len == 0 || pages_per_cluster == 0 {
             return Err(Error::Format("the superblock's page sizes are 0".into()));
         }
+        if page_len * pages_per_cluster > data.len() {
+            return Err(Error::Format("the superblock's clusters are larger than the card".into()));
+        }
         // 16 bytes of ECC a 512-byte page: an 8 MB card is 16384 pages of
         // 528 (8,650,752 bytes) with it, of 512 without.
         let with_ecc = page_len + page_len / 32;
@@ -112,17 +115,21 @@ impl Card {
     fn cluster(&self, c: u32) -> Result<Vec<u8>> {
         let mut out = Vec::with_capacity(self.cluster_len());
         for p in 0..self.pages_per_cluster {
-            let at = (c as usize * self.pages_per_cluster + p) * self.raw_page;
+            let at =
+                (c as usize).saturating_mul(self.pages_per_cluster).saturating_add(p).saturating_mul(self.raw_page);
             let page = self
                 .data
-                .get(at..at + self.page_len)
+                .get(at..)
+                .and_then(|d| d.get(..self.page_len))
                 .ok_or_else(|| Error::Format(format!("cluster {c} past the image's end")))?;
             out.extend_from_slice(page);
         }
         Ok(out)
     }
 
+    /// The FAT, as far as the image has clusters for it to speak of.
     fn read_fat(&self) -> Result<Vec<u32>> {
+        let clusters = self.data.len() / self.cluster_len();
         let mut fat = Vec::new();
         for k in 0..32 {
             let ifc = self.data.read_le::<u32>(0x50 + 4 * k);
@@ -131,7 +138,7 @@ impl Card {
             }
             let ind = self.cluster(ifc)?;
             for fc in ind.le_iter::<u32>() {
-                if fc == 0 || fc == u32::MAX {
+                if fc == 0 || fc == u32::MAX || fat.len() >= clusters {
                     break;
                 }
                 let words = self.cluster(fc)?;
@@ -146,10 +153,13 @@ impl Card {
 
     /// `len` bytes from the chain that starts at relative cluster `first`.
     fn read_chain(&self, first: u32, len: usize) -> Result<Vec<u8>> {
+        if len > self.data.len() {
+            return Err(Error::Format(format!("a chain of {len} bytes on a card of {}", self.data.len())));
+        }
         let mut out = Vec::with_capacity(len);
         let mut c = first;
         while out.len() < len {
-            out.extend(self.cluster(self.alloc_offset + c)?);
+            out.extend(self.cluster(self.alloc_offset.saturating_add(c))?);
             let next = *self.fat.get(c as usize).ok_or_else(|| Error::Format(format!("cluster {c} past the FAT")))?;
             if next & 0x8000_0000 == 0 {
                 return Err(Error::Format(format!("cluster {c} is free in the FAT")));
@@ -315,6 +325,34 @@ fn entry(name: &str, mode: u16, length: u32, cluster: u32) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A directory and a file longer than the card, clusters larger than it
+    /// and a FAT that names itself over and over are errors, not room made.
+    #[test]
+    fn a_card_that_lies_is_an_error() {
+        let whole = image(&[("BASLUS-20267DOTHACK", vec![("dhdata01", vec![5u8; 3000])])], false).unwrap();
+        let card = Card::open(whole.clone()).unwrap();
+        let dir = card.root().unwrap().remove(0);
+        assert!(card.dir(&Entry { length: u32::MAX, ..dir.clone() }).is_err());
+        let file = card.dir(&dir).unwrap().remove(0);
+        let e = card.file(&Entry { length: u32::MAX, ..file.clone() }).unwrap_err();
+        assert!(e.to_string().contains("on a card of 8388608"), "{e}");
+        assert!(card.file(&Entry { cluster: u32::MAX, ..file }).is_err());
+        let mut b = whole.clone();
+        b[0x28..0x2c].fill(0xff);
+        assert!(Card::open(b).is_err());
+        // Every indirect word the same FAT cluster.
+        let mut b = whole;
+        for k in 0..32 {
+            b.copy_within(0x50..0x54, 0x50 + 4 * k);
+        }
+        let ifc = 1024 * b.read_le::<u32>(0x50) as usize;
+        for k in 1..256 {
+            b.copy_within(ifc..ifc + 4, ifc + 4 * k);
+        }
+        let fat = Card::open(b).unwrap().fat.len();
+        assert!(fat <= 8192 + 256, "{fat}");
+    }
 
     /// Save directories read back off a written card, with and without
     /// ECC: their files' names and bytes, one over many clusters, one

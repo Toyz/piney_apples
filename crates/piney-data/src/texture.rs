@@ -103,6 +103,9 @@ pub fn clut_of(c: &Ccs, texture: u32) -> Option<u32> {
     read(c).ok()?.0.into_iter().find(|t| t.object == texture).map(|t| t.clut)
 }
 
+/// The GS's largest texture is 1024 texels a side (TEX0's TW and TH).
+const MAX_LOG2: u8 = 10;
+
 /// Every texture and palette in the file, as far as its walk goes.
 pub fn read(c: &Ccs) -> Result<(Vec<Texture>, HashMap<u32, Clut>)> {
     let d = &c.data;
@@ -135,6 +138,9 @@ pub fn read(c: &Ccs) -> Result<(Vec<Texture>, HashMap<u32, Clut>)> {
                 q += if c.version >= 0x92 { 12 } else { 8 };
                 let f = d.try_slice(q, 6)?;
                 let (flag, psm, mipmap, aref, tw, th) = (f[0], f[1], f[2], f[3], f[4], f[5]);
+                if tw > MAX_LOG2 || th > MAX_LOG2 {
+                    return format_err(format!("a texture of 2^{tw} x 2^{th} texels, past the GS's 1024"));
+                }
                 q += 8;
                 let mut levels = Vec::new();
                 for _ in 0..=mipmap {
