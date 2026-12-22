@@ -8,9 +8,9 @@
 
 use std::path::PathBuf;
 
-use piney_audio::midi::{ST_PLAY, Sequencer};
 use piney_data::iso::Iso;
 use piney_data::sound::{SndData, Sq};
+use piney_sound::midi::{ST_PLAY, Sequencer};
 
 fn iso_path() -> Option<PathBuf> {
     let p = std::env::var_os("PINEY_ISO")

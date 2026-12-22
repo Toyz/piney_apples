@@ -5,7 +5,7 @@
 //! The tables and the file names (the event dialogue's, the field's, the
 //! food's and the skill words') are generated into
 //! [`crate::tables::voice`]; which row a request plays, and how
-//! SEWORDS.IRX streams it, is `piney-audio`'s.
+//! SEWORDS.IRX streams it, is `piney-sound`'s.
 
 use crate::iso::Iso;
 use crate::le::Le;
@@ -16,7 +16,7 @@ use crate::{Error, Result};
 /// (`voiceFoodTblE`) from `FOOD.BIN` (`voiceFile` 18). The game sets the
 /// request itself rather than through `ccVoiceRequest` (which has no such
 /// group: `Driver::voice_request` plays nothing for it);
-/// `piney_audio::Audio::voice` sends it to `Driver::food_voice_request`.
+/// `piney_sound::Audio::voice` sends it to `Driver::food_voice_request`.
 pub const FOOD_GROUP: i32 = -100;
 
 /// A line's samples: its `size` bytes as 16-bit little-endian, as

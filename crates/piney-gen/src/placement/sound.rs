@@ -1,6 +1,6 @@
 //! The tables the game's sound code reads (`piney_data::sound::Tables`,
 //! `docs/engine/sound.md`), and setbl.cpp's rows the animation notes'
-//! sounds read (`piney_audio::setbl`). Numbers only: no titles or
+//! sounds read (`piney_sound::setbl`). Numbers only: no titles or
 //! comments. The later volumes' executables carry Infection's names with
 //! Infection's sizes, so their tables are sized by their own layout
 //! ([`extent`]).

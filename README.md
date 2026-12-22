@@ -573,7 +573,8 @@ The port is a Cargo workspace under [`crates/`](crates/):
 | `piney-battle` | the battle's rules: stats, hits, skills, items, conditions, the enemies' and members' AI, Data Drain |
 | `piney-effect` | the effects: skills, spells, transfers, the particles |
 | `piney-fieldui` | the field's menus and HUD |
-| `piney-audio` | the game's sound: sound effects and the sequenced music through ports of the IOP's MIDI sequencer and hardware synthesizer, an SPU2 model mixing at 48 kHz, `BGM.BIN`'s streams; cpal output or headless WAV |
+| `piney-sound` | the game's sound up to the SPU2's registers: sound effects and the sequenced music through ports of the IOP's MIDI sequencer and hardware synthesizer, `BGM.BIN`'s streams and the voices, the `AudioBackend` trait; cpal output or headless WAV |
+| `piney-sound-classic` | the backend that plays those registers as the SPU2 does, mixing at 48 kHz |
 | `piney-desktop` | the ALTIMIT desktop (`DESKTOP.PRG`) as a state machine: the opening, the main screen, the mailer, News, Accessory, Audio and Data (saving to a memory card), the event scripts' message windows and the START menu |
 | `piney-demo` | the title screen (`DEMO.PRG`) as a state machine: the memory-card check, the logo movies and intro stream, the menu (New Game, Load, Option), and New Game's hand-off to the desktop |
 | `piney-toppage` | THE WORLD's top page: the board, the news and the log in |
@@ -592,7 +593,7 @@ cargo run --release -p piney-viewer -- town01
 cargo run --release -p piney-viewer -- --dungeon 1234,0,5
 cargo run --release -p piney-viewer -- --field 777,2
 cargo run --release -p piney-game -- --mode story:11      # the game at story event 11
-cargo run --release -p piney-audio --example render -- desktop 50 out.wav
+cargo run --release -p piney-sound-classic --example render -- desktop 50 out.wav
 cargo run --release -p piney-stream --example stream_shot -- --stream 2 --frame 600 --out stream.png
 cargo test --workspace      # the checks; the disc tests need the images under work/
 ```

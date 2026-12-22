@@ -8,7 +8,7 @@ their items, Option a u8 tag then the value, a struct its fields in order
 gen`.
 
     sound(volume)   the sound tables (piney_data::sound::Tables) as a dict
-    setbl(volume)   setbl.cpp's rows and tables (piney_audio::setbl)
+    setbl(volume)   setbl.cpp's rows and tables (piney_sound::setbl)
 """
 import pathlib
 import struct

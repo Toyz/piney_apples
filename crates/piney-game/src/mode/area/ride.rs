@@ -7,8 +7,8 @@
 //! ([`AreaMode::ride_task_slot`]); a way into a dungeon ends a ride as
 //! `ccThPuccigusoDelete` does. The steps are in docs/engine/grunty-ride.md.
 
-use piney_audio::PgBgm;
 use piney_input::Pad;
+use piney_sound::PgBgm;
 
 use super::AreaMode;
 use crate::mode::Event;

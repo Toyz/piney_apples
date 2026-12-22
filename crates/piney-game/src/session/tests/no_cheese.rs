@@ -200,7 +200,7 @@ fn targets(s: &Session) -> Option<Targets> {
 /// current hundred's hash.
 pub(super) struct Drive {
     pad: Pad,
-    audio: Option<piney_audio::Audio>,
+    audio: Option<crate::sound::Audio>,
     buf: Vec<i16>,
     pub frames: u32,
     hundred: blake3::Hasher,
@@ -213,7 +213,7 @@ impl Drive {
     pub fn new(s: &Session) -> Drive {
         Drive {
             pad: Pad::default(),
-            audio: Some(piney_audio::Audio::headless(&s.env.iso).expect("the sound")),
+            audio: Some(crate::sound::Audio::headless(&s.env.iso).expect("the sound")),
             buf: vec![0i16; 2 * 800],
             frames: 0,
             hundred: blake3::Hasher::new(),

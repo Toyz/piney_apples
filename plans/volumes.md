@@ -305,7 +305,7 @@ code, because the code that picks them changed:
   the file list's NULL (done, worklog 227). Mutation's `voiceData` has 21
   rows and 18 files. Outbreak and Quarantine list 21 files, and their
   English tables for 18-20 are still to be checked.
-- `setbl.cpp` (the animation notes' sounds, piney-audio's `setbl`) is
+- `setbl.cpp` (the animation notes' sounds, piney-sound's `setbl`) is
   each volume's own (done). Mutation's rows are Infection's, laid out the
   same. Outbreak and Quarantine changed them, and `spcSeTbl` holds 21
   tables there (ids 18-20). `spc0SeData` carried no name there;

@@ -163,7 +163,7 @@ fn skeith_plays_its_own_music() {
     scene.change_scene(SceneTarget { area: 2, town: 1, field: 27, dungeon: 0, floor: 4, block: 3 }, &mut state.save);
     scene.change_scene(SceneTarget::field(1, 1), &mut state.save);
     assert_eq!(wm.field_model, 0, "area 27's own model");
-    let field = piney_audio::SqContext::Field { field_type: wm.field_type as u8, bg: wm.weather as u8, piros: false };
+    let field = piney_sound::SqContext::Field { field_type: wm.field_type as u8, bg: wm.weather as u8, piros: false };
     let mut s = Session::in_world(iso, archive, None, state, None, scene, Some(wm)).unwrap();
     let mut pad = Pad::default();
     let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
@@ -176,7 +176,7 @@ fn skeith_plays_its_own_music() {
             _ => None,
         }));
     }
-    let bank = piney_audio::SqContext::Event { field: 1, area_prev: 2 };
+    let bank = piney_sound::SqContext::Event { field: 1, area_prev: 2 };
     assert_eq!(loads, [bank], "the arena's bank");
     let inf = piney_data::volume::Volume::Inf;
     let tables = piney_data::sound::tables_of(inf);

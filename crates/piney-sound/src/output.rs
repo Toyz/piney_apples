@@ -9,8 +9,7 @@ use std::sync::{Arc, Mutex};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
 
-use crate::Mixer;
-use crate::spu::RATE;
+use crate::{AudioBackend, Mixer, RATE};
 
 pub struct Output {
     _stream: cpal::Stream,
@@ -30,7 +29,7 @@ struct Resampler {
 }
 
 impl Resampler {
-    fn fill(&mut self, mixer: &Mutex<Mixer>, frames: usize, mut put: impl FnMut(usize, f32, f32)) {
+    fn fill<B: AudioBackend>(&mut self, mixer: &Mutex<Mixer<B>>, frames: usize, mut put: impl FnMut(usize, f32, f32)) {
         let Ok(mut mixer) = mixer.lock() else { return };
         if self.rate == RATE {
             self.scratch.resize(2 * frames, 0);
@@ -86,9 +85,14 @@ impl std::error::Error for OutputError {
     }
 }
 
-fn build<T>(device: &cpal::Device, config: StreamConfig, mixer: Arc<Mutex<Mixer>>) -> Result<cpal::Stream, OutputError>
+fn build<T, B>(
+    device: &cpal::Device,
+    config: StreamConfig,
+    mixer: Arc<Mutex<Mixer<B>>>,
+) -> Result<cpal::Stream, OutputError>
 where
     T: SizedSample + FromSample<f32>,
+    B: AudioBackend,
 {
     let channels = config.channels as usize;
     let mut rs = Resampler { rate: config.sample_rate, phase: 0, prev: (0, 0), next: (0, 0), scratch: Vec::new() };
@@ -120,7 +124,7 @@ where
 impl Output {
     /// The default device, preferring 48 kHz when it offers it. `Err` when
     /// there is no device or it will not open; the caller carries on silent.
-    pub fn open(mixer: Arc<Mutex<Mixer>>) -> Result<Output, OutputError> {
+    pub fn open<B: AudioBackend>(mixer: Arc<Mutex<Mixer<B>>>) -> Result<Output, OutputError> {
         let host = cpal::default_host();
         let device = host.default_output_device().ok_or(OutputError::NoDevice)?;
         let default = device.default_output_config().map_err(OutputError::Device)?;
@@ -143,11 +147,11 @@ impl Output {
         let config: StreamConfig = chosen.into();
         let (rate, channels) = (config.sample_rate, config.channels);
         let stream = match format {
-            SampleFormat::F32 => build::<f32>(&device, config, mixer),
-            SampleFormat::I16 => build::<i16>(&device, config, mixer),
-            SampleFormat::I32 => build::<i32>(&device, config, mixer),
-            SampleFormat::U16 => build::<u16>(&device, config, mixer),
-            SampleFormat::F64 => build::<f64>(&device, config, mixer),
+            SampleFormat::F32 => build::<f32, B>(&device, config, mixer),
+            SampleFormat::I16 => build::<i16, B>(&device, config, mixer),
+            SampleFormat::I32 => build::<i32, B>(&device, config, mixer),
+            SampleFormat::U16 => build::<u16, B>(&device, config, mixer),
+            SampleFormat::F64 => build::<f64, B>(&device, config, mixer),
             other => Err(OutputError::Format(other)),
         }?;
         Ok(Output { _stream: stream, rate, channels })

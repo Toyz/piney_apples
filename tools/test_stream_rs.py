@@ -79,12 +79,12 @@ at a file already in memory, and the threads, CD and GS calls hooked:
     python3 tools/test_stream_rs.py subtitles  write crates/piney-stream/tests/subtitle_fixture.txt
                                     subtitles --full NUM   print one stream's draws in full
     python3 tools/test_stream_rs.py cameras    write crates/piney-desktop/tests/camera_fixture.txt
-    python3 tools/test_stream_rs.py music      write crates/piney-audio/tests/stream_fixture.txt
+    python3 tools/test_stream_rs.py music      write crates/piney-sound/tests/stream_fixture.txt
     python3 tools/test_stream_rs.py gatehack   write crates/piney-stream/tests/gate_hack_fixture.txt
     python3 tools/test_stream_rs.py            print this
 
 The Rust tests (crates/piney-stream/tests/stream.rs, str0001.rs,
-effects.rs, subtitles.rs; crates/piney-audio/tests/stream.rs) read the
+effects.rs, subtitles.rs; crates/piney-sound/tests/stream.rs) read the
 fixtures and the disc and compare the port.
 """
 
@@ -1543,7 +1543,7 @@ def subtitles(full=None):
 
 # Infection's is stream_fixture.txt; another volume's (PINEY_VOLUME) has its
 # tag: stream_fixture_mut.txt, _out, _qua.
-MUSIC_FIXTURE = os.path.join(ROOT, "crates", "piney-audio", "tests",
+MUSIC_FIXTURE = os.path.join(ROOT, "crates", "piney-sound", "tests",
                              "stream_fixture.txt" if volume.NAME == "infection"
                              else f"stream_fixture_{volume.CARRY_FILES[volume.NAME].rstrip('_')}.txt")
 STR_SND_TBL = inf_va(0x0030B950)

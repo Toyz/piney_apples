@@ -398,7 +398,7 @@ fn gate_hack_arrival_shots() {
 
 /// The session's sound events into a headless engine, as `main` routes
 /// them (those a town and the gate hack raise).
-fn hear(a: &piney_audio::Audio, events: Vec<Event>) {
+fn hear(a: &crate::sound::Audio, events: Vec<Event>) {
     for e in events {
         match e {
             Event::SqLoad(ctx) => a.sq_load(ctx),
@@ -433,7 +433,7 @@ fn hear(a: &piney_audio::Audio, events: Vec<Event>) {
 fn gate_hack_silences_the_town_s_music() {
     let Some(mut s) = story_19() else { return };
     let iso = crate::check_image("infection");
-    let audio = piney_audio::Audio::headless(&iso).unwrap();
+    let audio = crate::sound::Audio::headless(&iso).unwrap();
     let mut pad = Pad::default();
     let mut chunk = vec![0i16; 1600];
     // Mean squares: on the way to the gate, at the slots, after a cancel.

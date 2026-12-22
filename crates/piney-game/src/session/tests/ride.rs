@@ -233,7 +233,7 @@ fn the_grunty_flute_rides_and_dismounts() {
     let before = look(&s);
     assert!(before.riding && !before.obj && !before.asleep);
     assert_eq!((before.menu, before.forbid), (6, 1), "the key items menu held in the call, the menu banned");
-    assert!(events.iter().any(|e| matches!(e, Event::PgBgm(piney_audio::PgBgm::Init))));
+    assert!(events.iter().any(|e| matches!(e, Event::PgBgm(piney_sound::PgBgm::Init))));
     // The fade out (10 frames), then the party asleep and the Grunty.
     let step = |s: &mut Session, pad: &mut Pad, b: Buttons, ly: u8, events: &mut Vec<Event>| {
         pad.read(&raw(b, ly));
@@ -304,7 +304,7 @@ fn the_grunty_flute_rides_and_dismounts() {
         l = step(&mut s, &mut pad, Buttons::NONE, 128, &mut events);
     }
     assert!(!l.riding && !l.obj, "{l:?}");
-    assert!(events.iter().any(|e| matches!(e, Event::PgBgm(piney_audio::PgBgm::End(0)))));
+    assert!(events.iter().any(|e| matches!(e, Event::PgBgm(piney_sound::PgBgm::End(0)))));
     // The menu shuts after the call; the ban is off; Kite walks again.
     for _ in 0..30 {
         l = step(&mut s, &mut pad, Buttons::NONE, 128, &mut events);

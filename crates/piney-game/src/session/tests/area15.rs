@@ -63,7 +63,7 @@ pub(super) fn hold(
     ly: u8,
     max: u32,
     done: impl Fn(&Session) -> bool,
-) -> Vec<piney_audio::SqContext> {
+) -> Vec<piney_sound::SqContext> {
     let mut pad = Pad::default();
     let mut banks = Vec::new();
     for _ in 0..max {
@@ -119,7 +119,7 @@ fn the_church_door_in_and_out() {
     let mut s = start(&iso, &archive, Some(15));
     let banks = hold(&mut s, 128, 128, 200, |s| playing(s).is_some());
     // ccSndSQLoad(5): the story map's event bank.
-    assert!(matches!(banks[..], [piney_audio::SqContext::Event { field: 15, .. }]), "{banks:?}");
+    assert!(matches!(banks[..], [piney_sound::SqContext::Event { field: 15, .. }]), "{banks:?}");
     let w = playing(&s).unwrap();
     assert!(
         w.area()
@@ -169,7 +169,7 @@ fn the_giants_door_to_its_dungeon_and_back() {
     let Some((iso, archive)) = disc() else { return };
     let mut s = start(&iso, &archive, Some(16));
     let banks = hold(&mut s, 128, 128, 200, |s| playing(s).is_some());
-    assert!(matches!(banks[..], [piney_audio::SqContext::Event { field: 16, .. }]), "{banks:?}");
+    assert!(matches!(banks[..], [piney_sound::SqContext::Event { field: 16, .. }]), "{banks:?}");
     let w = playing(&s).unwrap();
     assert!(
         w.area()

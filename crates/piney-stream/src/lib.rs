@@ -109,7 +109,7 @@ impl SkillNames {
 pub enum Request {
     /// `ccSndStreamCtrl(num, sd, when)`: the sequenced music around a
     /// stream (header `size` bit 0 before, bit 1 after); each volume's
-    /// switch picks the streams it acts on (`piney_audio::stream`).
+    /// switch picks the streams it acts on (`piney_sound::stream`).
     Music { num: usize, after: bool },
     /// Samples for SEWORDS channel 0: interleaved left, right, 16-bit, at
     /// [`PCM_RATE`]; queued in order, played from [`Request::PcmStart`].

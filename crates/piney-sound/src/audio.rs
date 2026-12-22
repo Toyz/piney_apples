@@ -1,28 +1,5 @@
-//! The game's sound, made the way the PlayStation 2 makes it
-//! (`docs/engine/sound.md`). The EE decides what to play ([`driver`], [`se3d`]);
-//! the IOP's MIDI sequencer ([`midi`], MODMIDI.IRX) plays the banks'
-//! sequences into the hardware synthesizer ([`hsyn`], MODHSYN.IRX), which also
-//! takes the sound effects and drives the SPU2's voices ([`spu`]), stepped on
-//! SNDBASE.IRX's 4,167 us tick and mixed at 48 kHz; BGM.BIN's tracks and the
-//! voice lines ([`seword`]) go to the sound-data input. [`Audio::open`] plays
-//! through the default output (silence when none); [`Audio::headless`] renders.
-// A library reports through its caller, never on stdout.
-#![deny(clippy::print_stdout)]
-#![forbid(unsafe_code)]
-
-pub mod driver;
-pub mod hsyn;
-pub mod midi;
-pub mod output;
-pub mod reverb;
-pub mod scene;
-pub mod se3d;
-#[rustfmt::skip]
-pub mod setbl;
-pub mod seword;
-pub mod spu;
-pub mod stream;
-pub mod wav;
+//! The sound system as the runtime uses it ([`Audio`]), under the game's own
+//! names for its calls, and its part of a save state ([`AudioState`]).
 
 use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
@@ -32,518 +9,27 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use piney_data::iso::Iso;
 use piney_data::keyed::KeyedSync;
 use piney_data::pcm::Pcm;
-use piney_data::sound::{self, Bank, BankKey, BgmPcm, SndData, Tables, voice};
+use piney_data::sound::{self, BankKey, BgmPcm, SndData, Tables, voice};
 
-use crate::driver::{Command, Driver, VoiceCmd};
-use crate::hsyn::Synth;
-use crate::midi::Sequencer;
-use crate::reverb::Reverb;
-use crate::seword::Word;
-use crate::spu::Spu;
-
-pub use driver::{AreaMusic, BgmPlan, BgmWorld, SqContext, WATER_TOWN, bgm_plan, setup_context};
-pub use piney_data::Error;
-pub use se3d::{Listener, NoteSe};
-pub type Result<T> = std::result::Result<T, Error>;
-
-/// SNDBASE.IRX's hard timer: sceMidi_ATick and sceHSyn_ATick every
-/// 4,167 us.
-pub const TICK_US: u64 = 4167;
-/// Where the banks' sample data sits in sound RAM: the common SE bank at
-/// 0x5010 (`ccSndCommSeLoad`), a music bank after it at
-/// `commseTbl[2] + 0x5020` (`ccSndSQLoad`).
-pub const SE_SPU_ADDR: u32 = 0x5010;
-pub const MUSIC_SPU_BASE: u32 = 0x5020;
-
-/// Samples playing into the sound-data input.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
-struct Stream {
-    pcm: Samples,
-    pos: usize,
-    looped: bool,
-}
-
-/// A stream's samples: a `BGM.BIN` track's, or a movie's or a cutscene's
-/// the game queued; each built again from the disc on a save state's load.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
-enum Samples {
-    Track(KeyedSync<BgmPcm>),
-    Queued(Pcm),
-}
-
-impl Samples {
-    fn get(&self) -> &[i16] {
-        match self {
-            Samples::Track(t) => &t.0,
-            Samples::Queued(q) => q.samples(),
-        }
-    }
-}
-
-/// What SEWORDS's channel 0 streams into core 0's sound-data input: a
-/// `BGM.BIN` track or a voice line, never both - `wordPlay` and `bgmPlay`
-/// refuse while the channel has a file open.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
-enum Input {
-    Bgm(Stream),
-    Voice(Word),
-}
-
-/// Everything behind the output: the SPU2, the synthesizer's four ports,
-/// the three sequencers and the EE driver, advanced sample by sample.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
-pub struct Engine {
-    pub spu: Spu,
-    pub synth: Synth,
-    pub seq: [Sequencer; 3],
-    pub driver: Driver,
-    #[serde(with = "piney_data::keyed::fixed")]
-    tables: &'static Tables,
-    /// Port 0's messages from the EE, delivered at the next tick.
-    port0: Vec<u8>,
-    /// SNDBASE's `sqPlayFlag[]`: set by play, cleared by stop.
-    play_flag: [bool; 3],
-    /// SNDBASE's `gIsInPlay_port0..2`: each sequencer playing, as ATick
-    /// saw it at the start of the last tick.
-    in_play: [bool; 3],
-    /// SNDBASE's `playtype` (`ccSndCmd3(0x300, t)`).
-    play_type: i32,
-    music: Option<KeyedSync<Bank>>,
-    input: Option<Input>,
-    clock: Ticker,
-    pub ticks: u64,
-}
-
-/// SNDBASE's tick against the 48 kHz output: time towards the next tick,
-/// in 1/48,000 us.
-#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
-struct Ticker(u64);
-
-impl Ticker {
-    /// One output sample on; whether a tick falls due before it.
-    fn sample(&mut self) -> bool {
-        const PERIOD: u64 = TICK_US * spu::RATE as u64;
-        self.0 += 1_000_000;
-        let due = self.0 >= PERIOD;
-        if due {
-            self.0 -= PERIOD;
-        }
-        due
-    }
-}
-
-/// `ccSndCommSeLoad` (0x00182050): the common SE bank in sound RAM, and
-/// synthesizer port 0 holding it at priority 0x40, 16 voices, volume 256.
-fn se_port(se_bank: KeyedSync<Bank>) -> (Spu, Synth) {
-    let mut spu = Spu::new();
-    spu.ram.load(SE_SPU_ADDR, se_bank.clone());
-    let mut synth = Synth::new();
-    synth.load(0, se_bank, SE_SPU_ADDR);
-    synth.set_attr(0, 0x1040);
-    synth.set_volume(0, 256);
-    (spu, synth)
-}
-
-impl Engine {
-    fn new(se_bank: KeyedSync<Bank>, tables: &'static Tables) -> Engine {
-        let (spu, synth) = se_port(se_bank);
-        Engine {
-            spu,
-            synth,
-            seq: [Sequencer::new(), Sequencer::new(), Sequencer::new()],
-            driver: Driver::new(),
-            tables,
-            port0: Vec::new(),
-            play_flag: [false; 3],
-            in_play: [false; 3],
-            play_type: 0,
-            music: None,
-            input: None,
-            clock: Ticker::default(),
-            ticks: 0,
-        }
-    }
-
-    /// The driver's commands, in order; `voices` holds the file bytes read
-    /// for each [`Command::Voice`] (see [`seword::read_len`]), `None` where
-    /// the file is not on the disc.
-    fn apply(&mut self, snd: &SndData, cmds: Vec<Command>, voices: Vec<Option<KeyedSync<voice::Line>>>) {
-        let mut voices = voices.into_iter();
-        for c in cmds {
-            match c {
-                Command::Voice(v) => self.word_play(&v, voices.next().flatten()),
-                Command::VoiceStop => self.channel_stop(),
-                Command::Msg(m) => self.port0.extend(m),
-                Command::PortVolume(p, v) => self.synth.set_volume(p, v),
-                Command::Master(v) => self.spu.master = (v, v),
-                Command::Load(row) => self.load_music(snd, &row),
-                // SNDBASE's allSoundOff (command 0x140, 0x2e5c): each port's
-                // notes and voices off and its volume 0, then sqAllStop -
-                // the music stops, not only the voices sounding now.
-                Command::OutputMode(m) => self.synth.mono = m == 0,
-                Command::Reverb(on) => {
-                    if on {
-                        self.spu.reverb = [Reverb::hall(), Reverb::hall()];
-                    }
-                    self.spu.reverb_on = on;
-                }
-                Command::AllSoundOff => {
-                    for port in 0..4 {
-                        self.synth.all_note_off(port, &mut self.spu);
-                        self.synth.all_sound_off(port, &mut self.spu);
-                        self.synth.set_volume(port, 0);
-                    }
-                    for (s, f) in self.seq.iter_mut().zip(&mut self.play_flag) {
-                        s.stop();
-                        *f = false;
-                    }
-                }
-                Command::Seq(i) => self.set_seq(i),
-                Command::Play(n) => {
-                    self.seq[n].play();
-                    self.play_flag[n] = true;
-                }
-                Command::Stop(n) => {
-                    self.seq[n].stop();
-                    self.play_flag[n] = false;
-                }
-                // SNDBASE only prints the context.
-                Command::Area(_) => {}
-                Command::PlayType(t) => self.play_type = t,
-                Command::BgmChange => self.bgm_change(),
-            }
-        }
-    }
-
-    /// SNDBASE's `bgmChange` (0x7e4, command 0x130): with play type 0 or
-    /// 1, sequencer 1 located to sequencer 0's position and played when 0
-    /// plays and 1 does not, else sequencer 0 to 1's when only 1 plays;
-    /// with play type 2, sequencer 1 from its start unless it plays. The
-    /// play flag is set when the play switch takes.
-    fn bgm_change(&mut self) {
-        let [p0, p1, _] = self.in_play;
-        let (from, to) = match self.play_type {
-            0 | 1 if p0 && !p1 => (Some(0), 1),
-            0 | 1 if !p0 && p1 => (Some(1), 0),
-            2 if !p1 => (None, 1),
-            _ => return,
-        };
-        let pos = from.map_or(0, |f: usize| self.seq[f].position);
-        self.seq[to].set_location(pos);
-        if self.seq[to].play_switch(true) {
-            self.play_flag[to] = true;
-        }
-    }
-
-    /// `wordPlay` (SEWORDS 0x2c74): refused while channel 0 has a file open
-    /// (a line or a `BGM.BIN` track), or when the file cannot be opened or
-    /// preloaded; else the line streams from the next sample, the input
-    /// volume set from `vol` (`BgmStart`'s `BgmSetVolumeDirect`).
-    fn word_play(&mut self, v: &VoiceCmd, data: Option<KeyedSync<voice::Line>>) {
-        if self.input.is_some() {
-            return;
-        }
-        let Some(w) = data.and_then(|d| Word::open(d, v.size)) else { return };
-        self.spu.input_vol = ((v.vol >> 16) as u16, v.vol as u16);
-        self.input = Some(Input::Voice(w));
-    }
-
-    /// `sewordCmd(0x120, 0)` (SEWORDS `bgmFunc`): `BgmStop`, `BgmClose`,
-    /// `BgmQuit`, `BgmSetVolumeDirect(0, 0)` - whatever channel 0 streams.
-    fn channel_stop(&mut self) {
-        self.input = None;
-        self.spu.input_vol = (0, 0);
-    }
-
-    /// Whether channel 0 is streaming a voice line.
-    pub fn voice_playing(&self) -> bool {
-        matches!(&self.input, Some(Input::Voice(w)) if !w.stopped())
-    }
-
-    /// `ccSndChangeData`'s load (`ccSQDataLoadCD`, SNDBASE 0x1e44, then the
-    /// 0x9051-0x9053 port loads and `ccSetSq` for each sequence): every
-    /// port silenced, the bank's samples streamed into sound RAM, ports 1-3
-    /// given the bank (priority 0x10, 32 voices), sequence i loaded into
-    /// sequencer i and located to its start.
-    fn load_music(&mut self, snd: &SndData, row: &sound::SqLoad) {
-        let Ok(bank) = KeyedSync::made_by(BankKey::Row(*row), |k| snd.bank(k)) else { return };
-        for port in 0..4 {
-            self.synth.reset_all_controllers(port);
-            self.synth.all_note_off(port, &mut self.spu);
-            self.synth.all_sound_off(port, &mut self.spu);
-            self.synth.set_volume(port, 0);
-        }
-        // sqAllStop (SNDBASE 0x2db4).
-        for (s, f) in self.seq.iter_mut().zip(&mut self.play_flag) {
-            s.stop();
-            *f = false;
-        }
-        let at = MUSIC_SPU_BASE + self.tables.commse[2];
-        self.spu.ram.load(at, bank.clone());
-        self.music = Some(bank);
-    }
-
-    /// `ccSndCmd(0x9051 + i)`, `(0xa1 + i, 0x2010)`, `(0x40 + i)`: port
-    /// `i + 1` gets the bank (priority 0x10, 32 voices), sequencer `i` the
-    /// sequence (`ccSetSq`).
-    fn set_seq(&mut self, i: usize) {
-        let Some(bank) = self.music.clone() else { return };
-        let at = MUSIC_SPU_BASE + self.tables.commse[2];
-        self.synth.load(i + 1, bank.clone(), at);
-        self.synth.set_attr(i + 1, 0x2010);
-        if let Some(sq) = bank.sequence(i) {
-            self.seq[i].load(sq, i);
-        }
-    }
-
-    /// One SNDBASE tick (ATick, 0x3860): the EE's messages into port 0; a
-    /// sequence of sequencer 0 or 1 that stopped by itself rewound
-    /// (`resetSqData`); `sceMidi_ATick`, its stream buffer `p` feeding port
-    /// `p + 1`; then `sceHSyn_ATick`.
-    fn tick(&mut self) {
-        if !self.port0.is_empty() {
-            let m = std::mem::take(&mut self.port0);
-            self.synth.input(0, &m);
-        }
-        for (f, s) in self.in_play.iter_mut().zip(&self.seq) {
-            *f = s.playing();
-        }
-        for i in 0..2 {
-            if self.play_flag[i] && !self.seq[i].playing() {
-                self.seq[i].reset();
-                self.play_flag[i] = false;
-            }
-        }
-        for s in &mut self.seq {
-            for (p, m) in s.tick() {
-                self.synth.input(p + 1, &m);
-            }
-        }
-        self.synth.tick(&mut self.spu);
-        self.ticks += 1;
-    }
-
-    /// Fill `out` with interleaved 48 kHz stereo.
-    pub fn render(&mut self, out: &mut [i16]) {
-        for frame in out.as_chunks_mut::<2>().0 {
-            if self.clock.sample() {
-                self.tick();
-            }
-            let input = self.input_sample();
-            let (l, r) = self.spu.sample(input);
-            frame[0] = l;
-            frame[1] = r;
-        }
-    }
-
-    /// Channel 0's next sample. A stream that has ended closes the channel
-    /// and sets the input volume to 0, as `loopEnd` does.
-    fn input_sample(&mut self) -> (i16, i16) {
-        let v = match &mut self.input {
-            None => return (0, 0),
-            Some(Input::Bgm(s)) if s.pos + 1 < s.pcm.get().len() => {
-                let pcm = s.pcm.get();
-                let v = (pcm[s.pos], pcm[s.pos + 1]);
-                s.pos += 2;
-                if s.pos + 1 >= pcm.len() && s.looped {
-                    s.pos = 0;
-                }
-                Some(v)
-            }
-            Some(Input::Bgm(_)) => None,
-            Some(Input::Voice(w)) => w.next_sample(),
-        };
-        v.unwrap_or_else(|| {
-            self.channel_stop();
-            (0, 0)
-        })
-    }
-}
-
-/// What the output plays: the game's engine and, over it, the port's own
-/// sounds. While one of the port's own screens holds the game (the quit
-/// prompt, [`Audio::hold`]), the engine is not rendered at all: its ticks,
-/// voices, reverb and input stand on the sample they reached, and go on
-/// from it when let go, as if never held.
-pub struct Mixer {
-    engine: Engine,
-    /// How many of the port's screens hold the game now.
-    holds: u32,
-    /// The port's own sounds, made at the first hold and kept.
-    aside: Option<Aside>,
-    se_bank: KeyedSync<Bank>,
-    /// The game's speed against the clock (the port's fast-forward).
-    pace: Pace,
-    /// The engine's samples for one output buffer while fast.
-    fast: Vec<i16>,
-}
-
-/// How fast the game runs against the clock, and so its sound: the
-/// engine renders `times` samples for each one played, so it keeps in
-/// step with the game's frames (a cutscene's queued samples, a voice line
-/// against its window). Played, each `times` are averaged into one: the
-/// sound at that speed and pitch, never stalled; or not played at all.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum Pace {
-    #[default]
-    Normal,
-    Fast {
-        times: u32,
-        heard: bool,
-    },
-}
-
-impl Mixer {
-    fn new(se_bank: KeyedSync<Bank>, tables: &'static Tables) -> Mixer {
-        Mixer {
-            engine: Engine::new(se_bank.clone(), tables),
-            holds: 0,
-            aside: None,
-            se_bank,
-            pace: Pace::Normal,
-            fast: Vec::new(),
-        }
-    }
-
-    /// Fill `out` with interleaved 48 kHz stereo: the game's sound at its
-    /// [`Pace`], or silence while it is held, with the port's own sounds
-    /// mixed over it until they have died away.
-    pub fn render(&mut self, out: &mut [i16]) {
-        match (self.holds, self.pace) {
-            (0, Pace::Normal) => self.engine.render(out),
-            (0, Pace::Fast { times, heard }) => {
-                let times = times.max(1) as usize;
-                self.fast.resize(out.len() * times, 0);
-                self.engine.render(&mut self.fast);
-                if heard {
-                    for (frame, run) in out.as_chunks_mut::<2>().0.iter_mut().zip(self.fast.chunks(2 * times)) {
-                        let mean = |side: usize| {
-                            let sum: i32 = run.iter().skip(side).step_by(2).map(|&x| i32::from(x)).sum();
-                            (sum / times as i32) as i16
-                        };
-                        *frame = [mean(0), mean(1)];
-                    }
-                } else {
-                    out.fill(0);
-                }
-            }
-            _ => out.fill(0),
-        }
-        if let Some(a) = self.aside.as_mut().filter(|a| a.sounding()) {
-            a.mix(out);
-        }
-    }
-
-    /// One more screen holding the game. The port's own sounds take the
-    /// player's SE and main volumes and output mode as the game has them.
-    fn hold(&mut self) {
-        let d = &self.engine.driver;
-        let (se, master) = (d.se_vol.clamp(0, 256) as u16, driver::master_volume(d.main_vol));
-        let mono = self.engine.synth.mono;
-        let aside = self.aside.get_or_insert_with(|| Aside::new(self.se_bank.clone()));
-        aside.synth.set_volume(0, se);
-        aside.synth.mono = mono;
-        aside.spu.master = (master, master);
-        self.holds += 1;
-    }
-
-    fn release(&mut self) {
-        self.holds = self.holds.saturating_sub(1);
-    }
-
-    /// Whether the game's sound is held now.
-    pub fn held(&self) -> bool {
-        self.holds > 0
-    }
-}
-
-/// The port's own sounds (the quit prompt's cursor and OK): the common SE
-/// bank on a synthesizer and an SPU2 of their own, ticked on their own
-/// clock, so they never take a voice, a tick or a sample of the game's.
-/// Dry: the game's hall reverb is the game's.
-struct Aside {
-    spu: Spu,
-    synth: Synth,
-    port0: Vec<u8>,
-    clock: Ticker,
-}
-
-impl Aside {
-    fn new(se_bank: KeyedSync<Bank>) -> Aside {
-        let (mut spu, synth) = se_port(se_bank);
-        spu.reverb_on = false;
-        Aside { spu, synth, port0: Vec::new(), clock: Ticker::default() }
-    }
-
-    /// Whether anything is still to be heard or delivered.
-    fn sounding(&self) -> bool {
-        !self.port0.is_empty() || self.synth.busy_voices() > 0 || self.spu.active_voices() > 0
-    }
-
-    /// Its sound added over `out`, saturating.
-    fn mix(&mut self, out: &mut [i16]) {
-        for frame in out.as_chunks_mut::<2>().0 {
-            if self.clock.sample() {
-                self.synth.input(0, &self.port0);
-                self.port0.clear();
-                self.synth.tick(&mut self.spu);
-            }
-            let (l, r) = self.spu.sample((0, 0));
-            frame[0] = frame[0].saturating_add(l);
-            frame[1] = frame[1].saturating_add(r);
-        }
-    }
-}
-
-/// A lock taken, a poisoned one as it is: a callback that panicked left
-/// the engine whole between samples.
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-}
+use crate::driver::{self, Command, Driver, SqContext, VoiceCmd};
+use crate::engine::{Engine, Input, Samples, Stream};
+use crate::mixer::{Hold, Mixer, Pace, lock};
+use crate::se3d::{self, Listener, NoteSe};
+use crate::{AudioBackend, Error, Result, output, scene, seword, stream};
 
 /// The locked mixer seen as the game's engine.
-struct Locked<'a>(MutexGuard<'a, Mixer>);
+struct Locked<'a, B>(MutexGuard<'a, Mixer<B>>);
 
-impl Deref for Locked<'_> {
-    type Target = Engine;
-    fn deref(&self) -> &Engine {
+impl<B> Deref for Locked<'_, B> {
+    type Target = Engine<B>;
+    fn deref(&self) -> &Engine<B> {
         &self.0.engine
     }
 }
 
-impl DerefMut for Locked<'_> {
-    fn deref_mut(&mut self) -> &mut Engine {
+impl<B> DerefMut for Locked<'_, B> {
+    fn deref_mut(&mut self) -> &mut Engine<B> {
         &mut self.0.engine
-    }
-}
-
-/// One of the port's own screens over the game ([`Audio::hold`]): while it
-/// is kept the game's sound stands still and the output is silent but for
-/// the screen's own sounds ([`Hold::se_on`]); dropped, the game's sound
-/// goes on from the very sample it stopped at.
-#[must_use = "the game's sound goes on as soon as the hold is dropped"]
-#[derive(Clone)]
-pub struct Hold {
-    mixer: Arc<Mutex<Mixer>>,
-    tables: &'static Tables,
-}
-
-impl Hold {
-    /// Sound effect `n` of `seData` as `ccSeOn(n)` makes it, played on the
-    /// port's own voices: the game's driver and voices are not touched.
-    pub fn se_on(&self, n: usize) {
-        let Some(se) = self.tables.se.get(n) else { return };
-        let mut m = lock(&self.mixer);
-        let msg = m.engine.driver.se_on(se);
-        if let Some(a) = &mut m.aside {
-            a.port0.extend(msg);
-        }
-    }
-}
-
-impl Drop for Hold {
-    fn drop(&mut self) {
-        lock(&self.mixer).release();
     }
 }
 
@@ -566,9 +52,9 @@ pub enum PgBgm {
     RaceEnd,
 }
 
-/// The sound system as the runtime uses it.
-pub struct Audio {
-    mixer: Arc<Mutex<Mixer>>,
+/// The sound system as the runtime uses it, played by the backend `B`.
+pub struct Audio<B> {
+    mixer: Arc<Mutex<Mixer<B>>>,
     snd: SndData,
     tables: &'static Tables,
     iso: Option<PathBuf>,
@@ -581,9 +67,9 @@ pub struct Audio {
     kept_loops: Mutex<BTreeMap<usize, i32>>,
 }
 
-impl Audio {
+impl<B: AudioBackend> Audio<B> {
     /// From the banks alone, rendering only on request.
-    pub fn from_snddata(snd: SndData) -> Result<Audio> {
+    pub fn from_snddata(snd: SndData) -> Result<Audio<B>> {
         let tables = snd.tables();
         let se = KeyedSync::made_by(BankKey::Common, |k| snd.bank(k))?;
         let mut mixer = Mixer::new(se, tables);
@@ -602,7 +88,7 @@ impl Audio {
 
     /// Headless: reads `DATA/SNDDATA.BIN` from the disc image and renders
     /// only through [`Audio::render`].
-    pub fn headless(iso_path: impl AsRef<Path>) -> Result<Audio> {
+    pub fn headless(iso_path: impl AsRef<Path>) -> Result<Audio<B>> {
         let path = iso_path.as_ref().to_path_buf();
         let snd = SndData::read(&mut Iso::open(&path)?)?;
         let mut a = Audio::from_snddata(snd)?;
@@ -613,8 +99,8 @@ impl Audio {
 
     /// Plays through the default output device; with none (or one that
     /// will not open) it stays silent without failing.
-    pub fn open(iso_path: impl AsRef<Path>) -> Result<Audio> {
-        let mut a = Audio::headless(iso_path)?;
+    pub fn open(iso_path: impl AsRef<Path>) -> Result<Audio<B>> {
+        let mut a = Audio::<B>::headless(iso_path)?;
         match output::Output::open(a.mixer.clone()) {
             Ok(o) => {
                 a.output = Some(o);
@@ -634,14 +120,14 @@ impl Audio {
         self.output.as_ref().map(|o| (o.rate, o.channels))
     }
 
-    fn engine(&self) -> Locked<'_> {
+    fn engine(&self) -> Locked<'_, B> {
         Locked(lock(&self.mixer))
     }
 
     /// The game's sound held still for one of the port's own screens (the
     /// quit prompt) until the [`Hold`] is dropped; its own sounds go
     /// through [`Hold::se_on`].
-    pub fn hold(&self) -> Hold {
+    pub fn hold(&self) -> Hold<B> {
         lock(&self.mixer).hold();
         Hold { mixer: self.mixer.clone(), tables: self.tables }
     }
@@ -766,6 +252,19 @@ impl Audio {
     /// Mac Anu's canals, area 15's church music, the breeder's tune.
     pub fn scene_sound(&self, s: &scene::SceneInput) {
         self.run(|d, t, out| scene::scene_sound(d, t, s, out));
+    }
+
+    /// `ccSndStreamCtrl(num, sd, after)` on the loaded bank: see
+    /// [`stream::stream_ctrl`].
+    pub fn stream_music(&self, num: usize, size: i32, after: bool, game: stream::StreamGame) {
+        let volume = self.snd.volume();
+        self.run(|d, t, out| stream::stream_ctrl(d, t, volume, stream::StreamCue { num, size, after, game }, out));
+    }
+
+    /// `ccSndStreamBGM`: a record of the stream's BGM table (see
+    /// [`stream::stream_bgm`]).
+    pub fn stream_bgm(&self, rec: stream::StrBgm) {
+        self.run(|d, _, out| stream::stream_bgm(d, rec, out));
     }
 
     /// `tobjSeLoopStart`: TOBJ's hum ([`se3d::TOBJ_SE`]) started silent in
@@ -1009,7 +508,7 @@ impl Audio {
         let pcm = Samples::Track(KeyedSync::made_by(track, read)?);
         let mut e = self.engine();
         let vol = ((0x7fff * e.driver.bgm_vol) >> 8) as u16;
-        e.spu.input_vol = (vol, vol);
+        e.spu.set_input_volume(vol, vol);
         // SEWORDS's bgmPlay would refuse while a line streams; nothing that
         // plays BGM.BIN is ported yet, so the track takes the channel.
         e.input = Some(Input::Bgm(Stream { pcm, pos: 0, looped }));
@@ -1033,7 +532,7 @@ impl Audio {
     /// both sides, not scaled by the BGM volume.
     pub fn movie_stream(&self, pcm: Pcm) {
         let mut e = self.engine();
-        e.spu.input_vol = (0x7fff, 0x7fff);
+        e.spu.set_input_volume(0x7fff, 0x7fff);
         e.input = Some(Input::Bgm(Stream { pcm: Samples::Queued(pcm), pos: 0, looped: false }));
     }
 
@@ -1043,7 +542,7 @@ impl Audio {
     /// channel; the next samples open it again.
     pub fn stream_pcm(&self, pcm: Pcm) {
         let mut e = self.engine();
-        e.spu.input_vol = (0x7fff, 0x7fff);
+        e.spu.set_input_volume(0x7fff, 0x7fff);
         match &mut e.input {
             Some(Input::Bgm(Stream { pcm: Samples::Queued(q), looped: false, .. })) => q.append(pcm),
             _ => e.input = Some(Input::Bgm(Stream { pcm: Samples::Queued(pcm), pos: 0, looped: false })),
@@ -1054,7 +553,7 @@ impl Audio {
     /// and the movie's sound gone.
     pub fn movie_stream_stop(&self) {
         let mut e = self.engine();
-        e.spu.input_vol = (0, 0);
+        e.spu.set_input_volume(0, 0);
         if matches!(e.input, Some(Input::Bgm(_))) {
             e.input = None;
         }
@@ -1067,7 +566,7 @@ impl Audio {
     }
 
     /// The engine, for inspection.
-    pub fn with_engine<R>(&self, f: impl FnOnce(&mut Engine) -> R) -> R {
+    pub fn with_engine<R>(&self, f: impl FnOnce(&mut Engine<B>) -> R) -> R {
         f(&mut self.engine())
     }
 
@@ -1082,19 +581,19 @@ impl Audio {
     /// The game's sound as a save state holds it: the engine at the sample
     /// it has reached, and the characters' kept loops. The port's own (a hold,
     /// its screens' sounds, the pace) stay the output's.
-    pub fn snapshot(&self) -> AudioState {
+    pub fn snapshot(&self) -> AudioState<B> {
         AudioState { engine: lock(&self.mixer).engine.clone(), kept_loops: lock(&self.kept_loops).clone() }
     }
 
     /// Whether `state` is the sound of this disc's volume.
-    pub fn same_volume(&self, state: &AudioState) -> bool {
+    pub fn same_volume(&self, state: &AudioState<B>) -> bool {
         state.engine.driver.volume == self.snd.volume()
     }
 
     /// The game's sound put back as `state` holds it: from the next sample
     /// on it is heard as it would have been from the snapshot. Refused for
     /// another volume's sound.
-    pub fn restore(&self, state: AudioState) -> std::result::Result<(), OtherVolume> {
+    pub fn restore(&self, state: AudioState<B>) -> std::result::Result<(), OtherVolume> {
         if !self.same_volume(&state) {
             return Err(OtherVolume { state: state.engine.driver.volume, disc: self.snd.volume() });
         }
@@ -1121,14 +620,14 @@ impl std::error::Error for OtherVolume {}
 
 /// The game's sound in a save state ([`Audio::snapshot`]).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
-pub struct AudioState {
-    engine: Engine,
+pub struct AudioState<B> {
+    engine: Engine<B>,
     kept_loops: BTreeMap<usize, i32>,
 }
 
-impl AudioState {
+impl<B> AudioState<B> {
     /// The engine as the state holds it, for inspection.
-    pub fn engine_mut(&mut self) -> &mut Engine {
+    pub fn engine_mut(&mut self) -> &mut Engine<B> {
         &mut self.engine
     }
 

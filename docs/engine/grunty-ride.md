@@ -458,7 +458,7 @@ frame with every call in order; `ControlMove`, `AnimCtrl`, `DrawPG`,
 once): the members' places and headings, and the order of their calls,
 which the port's sequence follows. `tools/sound_ee.py`'s fixtures run
 `ccPgBgmInit` and `ccPgBgmEnd` in fields of each play type
-(`crates/piney-audio/tests/driver.rs`, `voice.rs`).
+(`crates/piney-sound/tests/driver.rs`, `voice.rs`).
 
 `the_grunty_flute_rides_and_dismounts` (piney-game session): a field of
 Dun Loireag's server with the flute and a grown Grunty in pen 1; PERSONAL,

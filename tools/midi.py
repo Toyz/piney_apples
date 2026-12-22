@@ -36,7 +36,7 @@ tools/eemu.py (and again through tools/iopemu.py): all 150 disc files from
 play through their first loop jump and 3,000 ticks more, hand-made files
 for the paths the disc never takes (finite and nested loops, CC 32, F0 / F7
 and text metas, every no-delta form, the An table, tempo changes, the error
-stops), and 450 seeks, pauses and resends. crates/piney-audio's sequencer
+stops), and 450 seeks, pauses and resends. crates/piney-sound's sequencer
 is checked against this model by its tests/midi.rs (the `fixture` command
 writes what it compares).
 
@@ -44,7 +44,7 @@ writes what it compares).
     tools/midi.py --disc --bank B [--slot S] [--ticks N] [--port P] [--location TICK]
     tools/midi.py fixture [--ticks N]      per-sequence hashes of every .sq on
                                            the disc played for N ATicks
-                                           (crates/piney-audio/tests/midi_fixture.txt)
+                                           (crates/piney-sound/tests/midi_fixture.txt)
 
 --disc reads the bank's .sq files from work/infection/disc/DATA/SNDDATA.BIN
 through tools/sound.py; slot counts the bank's non-empty .sq files.
@@ -624,7 +624,7 @@ def fnv(data, h=FNV_OFFSET):
 
 
 def fixture(ticks):
-    """Lines for crates/piney-audio/tests/midi_fixture.txt: every .sq
+    """Lines for crates/piney-sound/tests/midi_fixture.txt: every .sq
     played from its start for `ticks` ATicks on stream buffer 0."""
     print(f"# tools/midi.py fixture: every .sq played {ticks} ATicks from the start, as MODMIDI does.")
     print("# sq BANK SLOT OFFSET MESSAGES BYTES LAST_ATICK STATUS FNV(atick u32, port u8, len u8, bytes)")

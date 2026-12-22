@@ -200,7 +200,7 @@ empty row never reads its volumes.
     `crate::handle`. No sequence plays at any frame of the roll, and
     track 2 streams from frame 320 to 11742.
   - `staff_roll_shots` (ignored) writes the main beats as PNGs.
-- **The music data.** `piney-audio`'s `field_126_has_no_bank` checks the
+- **The music data.** `piney-sound`'s `field_126_has_no_bank` checks the
   bank row.
 - **The active layer.** It was found with piney-eemu's `ee_run` (`EE_PRINT`
   prints each call with the active layer) over a save before 314's field

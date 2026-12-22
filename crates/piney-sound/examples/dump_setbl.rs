@@ -1,8 +1,8 @@
 //! setbl.cpp's tables, printed (a check of their source): `dump_setbl
 //! [inf|mut|out|qua]`, Infection's by default.
 fn main() {
-    use piney_audio::setbl;
     use piney_data::volume::Volume;
+    use piney_sound::setbl;
     let v = match std::env::args().nth(1).as_deref() {
         Some("mut") => Volume::Mut,
         Some("out") => Volume::Out,

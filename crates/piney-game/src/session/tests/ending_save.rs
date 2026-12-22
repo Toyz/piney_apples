@@ -53,7 +53,7 @@ struct Player {
     shots: Option<(String, Option<Box<dyn piney_render::Renderer>>)>,
     /// A headless engine every frame's events go to, as `main` routes
     /// them, rendered a vertical blank's samples at a time.
-    audio: Option<piney_audio::Audio>,
+    audio: Option<crate::sound::Audio>,
     /// The music's events by frame, while [`Player::hearing`].
     music: Vec<(u32, Event)>,
 }
@@ -74,7 +74,7 @@ impl Player {
 
     /// With a headless engine hearing everything from the session's start.
     fn hearing(s: Session) -> Self {
-        let audio = piney_audio::Audio::headless(&s.env.iso).unwrap();
+        let audio = crate::sound::Audio::headless(&s.env.iso).unwrap();
         Player { audio: Some(audio), ..Player::new(s) }
     }
 
@@ -480,7 +480,7 @@ fn every_ending_plays_over_no_desktop_theme() {
             }
             p.wait(40);
             p.tap(Buttons::CIRCLE);
-            let sq = usize::from(piney_audio::driver::desktop_second(volume, i32::from(dt)));
+            let sq = usize::from(piney_sound::driver::desktop_second(volume, i32::from(dt)));
             let mut after = None;
             for k in 0..900u32 {
                 if p.sequences()[sq] {

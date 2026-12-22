@@ -192,7 +192,7 @@ impl Mode for TopPageMode {
                     Request::Se(n) => out.push(Event::Se(n)),
                     Request::AllSoundOff => out.push(Event::AllSoundOff),
                     // `sqDataToppage`, the only bank the page loads.
-                    Request::SqLoad(_) => out.push(Event::SqLoad(piney_audio::SqContext::Toppage)),
+                    Request::SqLoad(_) => out.push(Event::SqLoad(piney_sound::SqContext::Toppage)),
                     Request::SqPlay(n) => out.push(Event::SqPlay(n)),
                     Request::SoundFadeOut => out.push(Event::SoundFadeOut),
                     Request::ChangeMode { num, sf } => out.push(Event::ChangeMode { num, sf }),

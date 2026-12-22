@@ -40,7 +40,7 @@ bend, port volumes, mono output and F9 overrides), 14,260 note ons over
 banks 0, 4, 13, 34, 51, 52, 60 and 70 (every program, the note-range edges,
 five velocities), the LFO waves and portamento tick by tick, and 750 ticks
 of random four-port music and SE storms under a toy ENVX/ENDX model
-(stealing, reclaim, sustain, all notes off, F9/FD). crates/piney-audio's
+(stealing, reclaim, sustain, all notes off, F9/FD). crates/piney-sound's
 synthesizer is a port of this model, and its tests/hsyn.rs checks it
 against the module's own writes (`tools/iopemu.py se-fixture` and
 `song-fixture`).

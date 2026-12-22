@@ -44,7 +44,7 @@ impl Session {
     /// `ccSetupDemo`'s sound: everything off, then the title's bank.
     pub(super) fn title_sound(&mut self) {
         self.events.push(Event::AllSoundOff);
-        self.events.push(Event::SqLoad(piney_audio::SqContext::Title));
+        self.events.push(Event::SqLoad(piney_sound::SqContext::Title));
     }
 
     /// `ccThMother`'s pause (main INF 0x00167d28; [`piney_demo::pause`]):

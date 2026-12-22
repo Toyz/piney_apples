@@ -43,7 +43,7 @@ fn fight(s: &mut Session, frames: u32, each: impl FnMut(&Session, &Frame, u32, &
 fn fight_heard(
     s: &mut Session,
     frames: u32,
-    audio: Option<&piney_audio::Audio>,
+    audio: Option<&crate::sound::Audio>,
     mut each: impl FnMut(&Session, &Frame, u32, &Seen),
 ) -> Vec<Seen> {
     let mut pad = Pad::default();
@@ -182,7 +182,7 @@ fn magus_flash(s: &Session) -> Option<(i16, i16)> {
 fn magus_flashes_and_its_grows_loop() {
     let Some(mut s) = event_115_session() else { return };
     let iso = crate::check_image("mutation");
-    let audio = piney_audio::Audio::headless(&iso).unwrap();
+    let audio = crate::sound::Audio::headless(&iso).unwrap();
     let (mut phases, mut growing, mut held, mut stray) = (BTreeSet::new(), 0u32, 0u32, 0u32);
     let mut grows = 0u32;
     let mut last = -1;

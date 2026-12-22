@@ -2,7 +2,7 @@
 title: Save states, the whole running game kept and put back
 status: partial
 volumes: all
-covers: piney_game::states (Snapshot, Picture, Live, Controls, Config, Slots, Headless, notice), piney_game::states::file (the state file, Here, Refusal, identity), piney_data::keyed (Keyed, KeyedSync, Shared, Static, OfVolume, OwnKey, Wired, Unwritten, write and read), piney_data::pcm (Pcm, Piece, Blocks), piney_game::movie (Playing, At), piney_mpeg::Movie::seek and Decoder::skip_to, piney_stream::subtitle::Table, piney_render::Colours, Session::view and restore (SessionState, SessionView), piney_audio::Audio::snapshot and restore (AudioState), piney_game::catch_up::CatchUp (the last picture), the state_* settings rows and console lines, --states
+covers: piney_game::states (Snapshot, Picture, Live, Controls, Config, Slots, Headless, notice), piney_game::states::file (the state file, Here, Refusal, identity), piney_data::keyed (Keyed, KeyedSync, Shared, Static, OfVolume, OwnKey, Wired, Unwritten, write and read), piney_data::pcm (Pcm, Piece, Blocks), piney_game::movie (Playing, At), piney_mpeg::Movie::seek and Decoder::skip_to, piney_stream::subtitle::Table, piney_render::Colours, Session::view and restore (SessionState, SessionView), piney_sound::Audio::snapshot and restore (AudioState), piney_game::catch_up::CatchUp (the last picture), the state_* settings rows and console lines, --states
 worklog: 649, 650, 651, 654
 ---
 

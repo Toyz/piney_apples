@@ -2,7 +2,7 @@
 title: piney-controls, the host's controls as the PS2 pad
 status: partial
 volumes: all
-covers: crates/piney-controls (pads: Pads, the HID descriptor parser and layout, the HID reader, the XInput reader, the mapping lines, the guard, the merge, the PS2 bytes; keyboard: Keycap, Bindings; PadButton (the port's pad rows' buttons, by name), Keyboard, winit's events; read, button, Rumble; tuning; mouse), piney_game::settings::tuning, piney_game::settings::keys, piney_launcher::nav::Pads, piney_game::fast (fast-forward), piney_audio::Pace
+covers: crates/piney-controls (pads: Pads, the HID descriptor parser and layout, the HID reader, the XInput reader, the mapping lines, the guard, the merge, the PS2 bytes; keyboard: Keycap, Bindings; PadButton (the port's pad rows' buttons, by name), Keyboard, winit's events; read, button, Rumble; tuning; mouse), piney_game::settings::tuning, piney_game::settings::keys, piney_launcher::nav::Pads, piney_game::fast (fast-forward), piney_sound::Pace
 worklog: 630, 631, 632, 633, 635, 636, 638, 644, 654
 ---
 
@@ -307,7 +307,7 @@ frame to frame otherwise (each frame's uploads are sent again). So a pad
 log made while fast-forwarding replays at normal speed as the same game,
 and `--replay` of any log can be fast-forwarded.
 
-**The sound** (`piney_audio::Pace`): the engine renders on the output's
+**The sound** (`piney_sound::Pace`): the engine renders on the output's
 own clock, so while the game runs N frames a picture the mixer renders N
 of the engine's samples for each one it plays, and the engine keeps in
 step with the game's frames (a cutscene's queued samples, a voice line
@@ -410,7 +410,7 @@ parts from it at frame 153, so the pad counts; event 11's start in Mac
 Anu plays its scene for over 2000 frames whatever the pad does);
 `a_fast_recording_replays_without_it` records 360 frames at 3x and in
 Max's runs, replays the pad log at one a redraw and finds the same frames
-and last picture. piney-audio's `fast_sound_keeps_in_step_with_the_game`
+and last picture. piney-sound's `fast_sound_keeps_in_step_with_the_game`
 holds the engine after a fast stretch to a normal render of N times the
 samples, and the played samples to their means.
 

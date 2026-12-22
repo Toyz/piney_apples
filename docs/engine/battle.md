@@ -3735,7 +3735,7 @@ task's in the port (the effects step in the same frame either way).
 
 What the runtime still lacks:
 
-- **Sounds, in part.** The frame's sounds are played through piney-audio's
+- **Sounds, in part.** The frame's sounds are played through piney-sound's
   positioned sound effects ([sound](sound.md)): the enemies' notes
   (`ccSeSetParamEnemy`), Kite's and the members' (`ccSeSetParamSPC`, the
   footsteps by the ground), `ccSeOn3D` of the portals, the gold goblins
@@ -3877,7 +3877,7 @@ drawing code's `(float)sqrt((double)x)` became `sqrt.s` as well
 (`STATICOBJECT::Draw` OUT 0x005f7fb8, `CLOUD`, `FIREFLY`, `FOBJECT`,
 `waterUVModifi2`, `ccMerchan::main`, `ccChgate::main`); `BIRD::Move`,
 `TOBJ::Move`, `STATICMODEL::Draw` and `CheckFrontObstacleF` keep the double.
-piney-world, piney-effect, piney-audio and piney-fieldui take theirs through
+piney-world, piney-effect, piney-sound and piney-fieldui take theirs through
 `libm::sqrtf_on` and `libm::dsqrt_on` with the disc's volume.
 
 `ccMenuCtrl` grows a word after `dummyTarget` from Outbreak on: `itemNum`

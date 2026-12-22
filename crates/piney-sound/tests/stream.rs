@@ -8,10 +8,10 @@
 
 use std::path::PathBuf;
 
-use piney_audio::driver::{BgmWorld, Command, Driver, SqContext};
-use piney_audio::stream::{StrBgm, StreamCue, StreamGame, stream_bgm, stream_ctrl};
 use piney_data::iso::Iso;
 use piney_data::sound::SndData;
+use piney_sound::driver::{BgmWorld, Command, Driver, SqContext};
+use piney_sound::stream::{StrBgm, StreamCue, StreamGame, stream_bgm, stream_ctrl};
 use piney_stream::table::{self, BgmCursor};
 
 fn iso_path() -> Option<PathBuf> {

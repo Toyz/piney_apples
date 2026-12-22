@@ -632,7 +632,7 @@ struct Heard {
 /// routes them, from its start, each frame's [`Heard`] kept.
 struct Ear {
     s: Session,
-    audio: piney_audio::Audio,
+    audio: crate::sound::Audio,
     log: Vec<Heard>,
     at: u64,
 }
@@ -682,7 +682,7 @@ fn mutations_race_music_lasts_the_results() {
     let bgm = piney_data::sound::tables_of(piney_data::volume::Volume::Mut).bgm;
     for want in [1i8, 3, 4, 0] {
         let Some(s) = dun_loireag(3, 4) else { return };
-        let audio = piney_audio::Audio::headless(&iso).unwrap();
+        let audio = crate::sound::Audio::headless(&iso).unwrap();
         let mut e = Ear { s, audio, log: Vec::new(), at: 0 };
         if let Stage::Area(w) = &mut e.s.stage
             && w.in_town()

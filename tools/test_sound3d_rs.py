@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""crates/piney-audio's positioned sound effects (src/se3d.rs) against the
+"""crates/piney-sound's positioned sound effects (src/se3d.rs) against the
 game's own sndlib.cpp run in tools/eemu.py (the Rust eemu_rs when it is
 built into tools/, as test_anim.machine_class picks).
 
@@ -101,7 +101,7 @@ def s32(v):
 
 
 def build():
-    subprocess.run([shutil.which("cargo"), "build", "--release", "-q", "-p", "piney-audio", "--example",
+    subprocess.run([shutil.which("cargo"), "build", "--release", "-q", "-p", "piney-sound", "--example",
                     "se3d_probe"], cwd=ROOT, check=True)
 
 

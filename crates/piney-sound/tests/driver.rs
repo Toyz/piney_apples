@@ -10,11 +10,11 @@
 
 use std::path::{Path, PathBuf};
 
-use piney_audio::driver::{BgmWorld, Command, Driver, SqContext};
-use piney_audio::scene::{SceneInput, scene_sound};
 use piney_data::iso::Iso;
 use piney_data::sound::{SndData, tables_of};
 use piney_data::volume::Volume;
+use piney_sound::driver::{BgmWorld, Command, Driver, SqContext};
+use piney_sound::scene::{SceneInput, scene_sound};
 
 fn iso_path() -> Option<PathBuf> {
     let p = std::env::var_os("PINEY_ISO")

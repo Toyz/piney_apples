@@ -189,7 +189,7 @@ pub(super) fn god_shots_for(
 ) -> (Played, u32) {
     let mut shots = Shots::new(dir);
     s.console("god");
-    let audio = piney_audio::Audio::headless(&s.env.iso).ok();
+    let audio = crate::sound::Audio::headless(&s.env.iso).ok();
     let mut seen: BTreeSet<i16> = BTreeSet::new();
     let mut music = 0u32;
     // PINEY_SHOTS_AT=A-B: a shot every frame from A to B as well.

@@ -1,0 +1,32 @@
+//! The contract between the engine and what makes the sound
+//! ([`AudioBackend`]).
+
+use piney_data::keyed::KeyedSync;
+use piney_data::sound::Bank;
+
+use crate::regs::Regs;
+
+/// A way of making the sound. The synthesizer writes it the SPU2's registers
+/// ([`Regs`]); SNDBASE and SEWORDS set the volumes and the effects and lay
+/// the banks in sound RAM; [`Engine`](crate::Engine) takes a sample of it for
+/// each one played. A clone goes on as the original does: a save state holds
+/// one.
+pub trait AudioBackend: Regs + Default + Clone + Send + 'static {
+    /// `bank`'s samples laid in sound RAM at `at` (`sceSdVoiceTrans`).
+    fn load(&mut self, at: u32, bank: KeyedSync<Bank>);
+
+    /// The output's volume on both sides, 0..0x3fff.
+    fn set_master(&mut self, volume: u16);
+
+    /// The sound-data input's volume, 0..0x7fff a side.
+    fn set_input_volume(&mut self, left: u16, right: u16);
+
+    /// The effects on, starting from silence, or off.
+    fn set_reverb(&mut self, on: bool);
+
+    /// Whether any voice is still to be heard.
+    fn sounding(&self) -> bool;
+
+    /// The next 48 kHz stereo sample, `input` the sound-data input's.
+    fn sample(&mut self, input: (i16, i16)) -> (i16, i16);
+}

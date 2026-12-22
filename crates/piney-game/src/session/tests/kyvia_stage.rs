@@ -16,7 +16,7 @@ fn still() -> Raw {
 struct Ear {
     s: Session,
     pad: Pad,
-    audio: piney_audio::Audio,
+    audio: crate::sound::Audio,
 }
 
 impl Ear {
@@ -69,7 +69,7 @@ fn in_area_47_dungeon_of(disc: &str, n: i32, block: u32) -> Option<Ear> {
     let wm = crate::mode::area::story_world_man(&mut d, 47, false).unwrap();
     scene.change_scene(SceneTarget { area: 2, town: 2, field: 47, dungeon: 0, floor: 0, block: 0 }, &mut state.save);
     let s = Session::in_world(iso.clone(), archive, None, state, Some(start.vm), scene, Some(wm)).unwrap();
-    Some(Ear { s, pad: Pad::default(), audio: piney_audio::Audio::headless(&iso).unwrap() })
+    Some(Ear { s, pad: Pad::default(), audio: crate::sound::Audio::headless(&iso).unwrap() })
 }
 
 /// The stream event 108 plays at phase 2 on the way in, if any.

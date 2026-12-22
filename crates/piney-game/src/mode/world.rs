@@ -349,7 +349,7 @@ mod tests {
         let bgm = at(&|e| matches!(e, Event::BgmCtrl(w) if w.town == 0 && !w.crisis)).expect("the town's music");
         assert!(start < bgm, "gameStart comes before the fade in ends");
         assert!(events.iter().any(
-            |e| matches!(e, Event::SceneSound(s) if s.town == Some(piney_audio::WATER_TOWN) && s.camera.is_some())
+            |e| matches!(e, Event::SceneSound(s) if s.town == Some(piney_sound::WATER_TOWN) && s.camera.is_some())
         ));
     }
 

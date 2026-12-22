@@ -20,7 +20,7 @@ fn word(vol: Volume, v: &piney_data::tables::voice::Voice, ty: i32, c: i16, sid:
     let Some(sv) = v.skill.get(c as usize) else { return Word::Held };
     let w = if en { &sv.en } else { &sv.jp };
     let Some(file) = w.file else { return Word::Held };
-    let at = i64::from(w.row0) + i64::from(piney_audio::driver::skill_row(vol, c, sid as i16, ty & 1 != 0, en));
+    let at = i64::from(w.row0) + i64::from(piney_sound::driver::skill_row(vol, c, sid as i16, ty & 1 != 0, en));
     match usize::try_from(at).ok().and_then(|k| v.skill_memory.get(k)) {
         Some(r) if r.ofs != -1 && !file.is_empty() => Word::Line,
         Some(r) if r.ofs != -1 => Word::Unheard,

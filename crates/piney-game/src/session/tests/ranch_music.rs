@@ -18,7 +18,7 @@ fn still() -> Raw {
 struct Ear {
     s: Session,
     pad: Pad,
-    audio: piney_audio::Audio,
+    audio: crate::sound::Audio,
 }
 
 impl Ear {
@@ -104,7 +104,7 @@ fn every_ranch_plays_the_breeders_tune() {
         state.save.set_u8(offset::CRISIS, u8::from(crisis));
         let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
         let s = Session::in_world(iso.clone(), archive, None, state, None, scene, None).unwrap();
-        let mut e = Ear { s, pad: Pad::default(), audio: piney_audio::Audio::headless(&iso).unwrap() };
+        let mut e = Ear { s, pad: Pad::default(), audio: crate::sound::Audio::headless(&iso).unwrap() };
         for (k, town) in [1, 2, 3, 4, 1].into_iter().enumerate() {
             if k > 0 {
                 e.s.console(&format!("town {town}"));

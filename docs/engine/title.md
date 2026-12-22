@@ -1012,7 +1012,7 @@ ccSetupDesktop   ccDeleteAllThread (the sound task has flag bit 0 and stays),
 
 ### For the audio crate
 
-`crates/piney-audio`'s `driver` already has each of these
+`crates/piney-sound`'s `driver` already has each of these
 (`Driver::sq_load(SqContext::Title)`, `sq_play`, `sq_stop`, `sq_fade`,
 `scene_fades`, `set_main_volume`, `task`), checked against the fixture;
 the list is what any implementation must keep, with the gaps found.
@@ -1096,7 +1096,7 @@ each way out.
 
 The music: `tools/sound_ee.py fixture` runs `ccSndSQLoad(7)`, `ccSqStop`,
 `ccSetMainVol`, `ccSqPlay` and `ccSqFade(0, 0, 8, 3)` with the sound
-task's frames in eemu, and `crates/piney-audio/tests/driver.rs` holds the
+task's frames in eemu, and `crates/piney-sound/tests/driver.rs` holds the
 driver to it (the `seq load 7...` lines). Run the same way for this
 section: the attract order (a second `ccSqPlay(0)` sends nothing;
 `ccSqStop(0)` then `ccSqPlay(0)` sends `vol 1 256; play 0` again),

@@ -222,7 +222,7 @@ impl LauncherMode {
                 .unwrap_or_else(|| piney_desktop::SaveState::fresh().save.i16(piney_data::save::offset::MAIN_VOL));
             self.events.extend([
                 Event::AllSoundOff,
-                Event::SqLoad(piney_audio::SqContext::Title),
+                Event::SqLoad(piney_sound::SqContext::Title),
                 Event::MainVolume(i32::from(main)),
                 Event::SqPlay(0),
             ]);
@@ -481,7 +481,7 @@ impl Mode for LauncherMode {
 /// frame ran: its line in the log, the mode and its events, the engine
 /// (whose `render` takes the frame's samples).
 #[cfg(test)]
-pub(crate) fn replay_pad_log(log: &str, each: impl FnMut(u32, &mut dyn Mode, &[Event], &piney_audio::Audio, &Frame)) {
+pub(crate) fn replay_pad_log(log: &str, each: impl FnMut(u32, &mut dyn Mode, &[Event], &crate::sound::Audio, &Frame)) {
     replay_pad_log_with(log, |_, _, raw| raw, |_| true, each);
 }
 
@@ -492,7 +492,7 @@ pub(crate) fn replay_pad_log_with(
     log: &str,
     pad_of: impl FnMut(u32, &mut dyn Mode, piney_input::Raw) -> piney_input::Raw,
     heard: impl Fn(&Event) -> bool,
-    each: impl FnMut(u32, &mut dyn Mode, &[Event], &piney_audio::Audio, &Frame),
+    each: impl FnMut(u32, &mut dyn Mode, &[Event], &crate::sound::Audio, &Frame),
 ) {
     replay_pad_log_booting(log, pad_of, heard, |_| {}, each);
 }
@@ -505,7 +505,7 @@ pub(crate) fn replay_pad_log_booting(
     mut pad_of: impl FnMut(u32, &mut dyn Mode, piney_input::Raw) -> piney_input::Raw,
     heard: impl Fn(&Event) -> bool,
     mut booted: impl FnMut(&mut dyn Mode),
-    mut each: impl FnMut(u32, &mut dyn Mode, &[Event], &piney_audio::Audio, &Frame),
+    mut each: impl FnMut(u32, &mut dyn Mode, &[Event], &crate::sound::Audio, &Frame),
 ) {
     fn copy(src: &Path, dst: &Path) {
         std::fs::create_dir_all(dst).unwrap();
@@ -539,7 +539,7 @@ pub(crate) fn replay_pad_log_booting(
     let memo = PathBuf::from(format!("{log}.launcher-test"));
     std::fs::write(&memo, row.unwrap_or(0).to_string()).unwrap();
     let mut steps = crate::extra::padlog::read(log).unwrap();
-    let mut audio = piney_audio::Audio::headless(&launcher_iso).unwrap();
+    let mut audio = crate::sound::Audio::headless(&launcher_iso).unwrap();
     let mut mode: Box<dyn Mode> = Box::new(LauncherMode::new(discs, Some(memo), None, None));
     let mut pad = Pad::default();
     let mut line = 0u32;
@@ -575,7 +575,7 @@ pub(crate) fn replay_pad_log_booting(
             );
             mode = Box::new(s.unwrap());
             booted(mode.as_mut());
-            audio = piney_audio::Audio::headless(&path).unwrap();
+            audio = crate::sound::Audio::headless(&path).unwrap();
         }
         line += 1;
     }
@@ -597,7 +597,7 @@ mod tests {
             eprintln!("outbreak.iso not present; skipped");
             return;
         }
-        let audio = piney_audio::Audio::headless(&out).unwrap();
+        let audio = crate::sound::Audio::headless(&out).unwrap();
         let mut l = LauncherMode::new(
             PerVolume::new([Some(out.clone()), Some(out.clone()), Some(out), None]),
             None,
@@ -684,7 +684,7 @@ mod tests {
             return;
         }
         for n in [2i32, 4, 6, 7, 17, 18, 19] {
-            let audio = piney_audio::Audio::headless(&iso).unwrap();
+            let audio = crate::sound::Audio::headless(&iso).unwrap();
             crate::handle(vec![Event::Se(n)], Some(&audio));
             let mut buf = vec![0i16; 2 * 800];
             let mut peak = 0i32;

@@ -4467,18 +4467,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
-name = "piney-audio"
-version = "0.1.0"
-dependencies = [
- "cpal",
- "piney-data",
- "piney-probe",
- "piney-stream",
- "serde",
- "tracing",
-]
-
-[[package]]
 name = "piney-battle"
 version = "0.1.0"
 dependencies = [
@@ -4644,7 +4632,6 @@ version = "0.1.0"
 dependencies = [
  "blake3",
  "glam",
- "piney-audio",
  "piney-battle",
  "piney-build",
  "piney-codex",
@@ -4661,6 +4648,8 @@ dependencies = [
  "piney-render",
  "piney-render-classic",
  "piney-rules",
+ "piney-sound",
+ "piney-sound-classic",
  "piney-stream",
  "piney-toppage",
  "piney-world",
@@ -4767,6 +4756,27 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "piney-sound"
+version = "0.1.0"
+dependencies = [
+ "cpal",
+ "piney-data",
+ "piney-probe",
+ "piney-stream",
+ "serde",
+ "tracing",
+]
+
+[[package]]
+name = "piney-sound-classic"
+version = "0.1.0"
+dependencies = [
+ "piney-data",
+ "piney-sound",
+ "serde",
 ]
 
 [[package]]

@@ -39,7 +39,7 @@ game depends only on the cores; which backend runs is a setting.
 | system | core (the contract) | Classic | Modern |
 | --- | --- | --- | --- |
 | picture | `piney-render` (made): the frame types (what the game asks to draw), the files they name, and with its `gpu` feature the `Renderer` trait, the device and the window's presenter | `piney-render-classic` (made): the GS drawn as the GS did | `piney-render-modern`: retained GPU resources, shader skinning and lighting, the render graph |
-| sound | `piney-sound`: everything checked against the game: the EE sound driver, the MIDI sequencer, the synthesizer's note, envelope and pitch logic, `se3d`, the voice and stream commands; its output is the SPU2 register-write stream plus the stream and voice PCM requests; an `AudioBackend` trait and the device output (cpal) | `piney-sound-classic`: the SPU2 model (24 voices, Gaussian interpolation, the SPU2 reverb) consuming those register writes | `piney-sound-modern`: the same writes read as voice events (key on and off, pitch, ADSR, volume, sample address) into a modern mixer with decoded PCM, buses, resampling and spatial audio |
+| sound | `piney-sound` (made): everything checked against the game: the EE sound driver, the MIDI sequencer, the synthesizer's note, envelope and pitch logic, `se3d`, the voice and stream commands; its output is the SPU2 register-write stream plus the stream and voice PCM requests; an `AudioBackend` trait and the device output (cpal) | `piney-sound-classic` (made): the SPU2 model (2 x 24 voices, Gaussian interpolation, the SPU2 reverb) consuming those register writes | `piney-sound-modern`: the same writes read as voice events (key on and off, pitch, ADSR, volume, sample address) into a modern mixer with decoded PCM, buses, resampling and spatial audio |
 
 - The cut lies where the checks against the game already stop: the frame
   for the picture, the SPU2 register writes for the sound (what
@@ -53,9 +53,10 @@ game depends only on the cores; which backend runs is a setting.
 - `piney-game` picks a backend at start-up from the settings and the
   command line (`--renderer classic|modern`, `--sound classic|modern`),
   and the console can switch at run time where the backend allows.
-- First step, before any modern work: make the cores and move Classic
-  into its crates with no behaviour change (the suite, the harnesses and
-  the golden shots identical), so Modern starts from a clean seam.
+- First step (done, worklogs 706 and 707), before any modern work: make
+  the cores and move Classic into its crates with no behaviour change (the
+  suite, the harnesses and the golden shots identical), so Modern starts
+  from a clean seam.
 
 ## Rendering
 

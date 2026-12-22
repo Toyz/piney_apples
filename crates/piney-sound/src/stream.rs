@@ -6,7 +6,6 @@
 //! driver's pieces; their fades run in [`Driver::frame`]. While the desktop's
 //! Audio screen plays a movie (`ccSnd +0x62`) the caller does not call them.
 
-use crate::Audio;
 use crate::driver::{Command, Driver};
 use piney_data::sound::Tables;
 use piney_data::volume::Volume;
@@ -226,20 +225,5 @@ pub fn stream_bgm(d: &mut Driver, rec: StrBgm, out: &mut Vec<Command>) {
             }
         }
         _ => {}
-    }
-}
-
-impl Audio {
-    /// `ccSndStreamCtrl(num, sd, after)` on the loaded bank: see
-    /// [`stream_ctrl`].
-    pub fn stream_music(&self, num: usize, size: i32, after: bool, game: StreamGame) {
-        let volume = self.snd.volume();
-        self.run(|d, t, out| stream_ctrl(d, t, volume, StreamCue { num, size, after, game }, out));
-    }
-
-    /// `ccSndStreamBGM`: a record of the stream's BGM table (see
-    /// [`stream_bgm`]).
-    pub fn stream_bgm(&self, rec: StrBgm) {
-        self.run(|d, _, out| stream_bgm(d, rec, out));
     }
 }

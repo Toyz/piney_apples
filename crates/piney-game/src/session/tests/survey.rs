@@ -4196,7 +4196,7 @@ fn memory_over_a_long_run() {
     let Some(mut s) = story_session_on(&disc, n, |st| st.vm.trace = None) else { return };
     s.console("god");
     let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
-    let audio = piney_audio::Audio::headless(&s.env.iso).unwrap();
+    let audio = crate::sound::Audio::headless(&s.env.iso).unwrap();
     let mut chunk = vec![0i16; 1600];
     let mut pad = Pad::default();
     let mut pilot = StoryPilot::default();

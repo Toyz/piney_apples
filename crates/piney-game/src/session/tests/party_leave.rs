@@ -174,7 +174,7 @@ fn piros_along_plays_his_field_music() {
         }));
     }
     assert!(
-        matches!(loads[..], [piney_audio::SqContext::Field { piros: true, .. }]),
+        matches!(loads[..], [piney_sound::SqContext::Field { piros: true, .. }]),
         "the field's bank with Piros along: {loads:?}"
     );
     let inf = piney_data::volume::Volume::Inf;

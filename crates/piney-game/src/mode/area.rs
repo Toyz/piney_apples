@@ -519,7 +519,7 @@ impl AreaMode {
     fn gate_stream(&mut self, pad: &Pad) {
         if let Some(g) = self.world.take_gate_stream() {
             let game =
-                piney_audio::stream::StreamGame { status: crate::host::field_host::STATUS_WORLD, field: g.field };
+                piney_sound::stream::StreamGame { status: crate::host::field_host::STATUS_WORLD, field: g.field };
             let iso = self.stream.iso.clone().unwrap_or_default();
             let state = self.world.state_mut();
             match crate::host::stream::StreamPlayer::gate_hack(
@@ -1342,7 +1342,7 @@ impl AreaMode {
         &mut self,
         o: &piney_world::world::cast::Out,
         names: &piney_desktop::draw::kanji::Names,
-        ear: Option<piney_audio::se3d::Listener>,
+        ear: Option<piney_sound::se3d::Listener>,
     ) {
         use piney_world::world::cast::Out;
         match o.clone() {
@@ -1368,7 +1368,7 @@ impl AreaMode {
         code: i32,
         e: piney_world::systems::npcs::NpcEvent,
         names: &piney_desktop::draw::kanji::Names,
-        ear: Option<piney_audio::se3d::Listener>,
+        ear: Option<piney_sound::se3d::Listener>,
     ) {
         use piney_world::systems::npcs::NpcEvent;
         use piney_world::town::merchant::SysopEvent;
@@ -1377,7 +1377,7 @@ impl AreaMode {
             NpcEvent::Merchant(SysopEvent::Vanish) => self.events.push(Event::Se(217)),
             NpcEvent::Merchant(_) => {}
             NpcEvent::Dog(piney_world::town::dog::DogEvent::Note { param, pos, attribute }) => {
-                if let Some(se) = piney_audio::se3d::inu_note(self.world.volume(), param, attribute) {
+                if let Some(se) = piney_sound::se3d::inu_note(self.world.volume(), param, attribute) {
                     self.events.push(Event::Se3d { n: se.code, pos, note: se.note, ear });
                 }
             }
@@ -1396,7 +1396,7 @@ impl AreaMode {
                 self.events.push(Event::Se(60));
             }
             NpcEvent::Pc(PcEvent::Step { param, ccs_type, pos, attribute, .. }) => {
-                if let Some(se) = piney_audio::se3d::pc_note(self.world.volume(), param, ccs_type, attribute) {
+                if let Some(se) = piney_sound::se3d::pc_note(self.world.volume(), param, ccs_type, attribute) {
                     self.events.push(Event::Se3d { n: se.code, pos, note: se.note, ear });
                 }
             }
@@ -1410,12 +1410,12 @@ impl AreaMode {
     /// a sound at the listener, an effect to start, a voice (a grown
     /// kind's through `ccCheckVoiceGrp` of its row) or the chat balloon over
     /// the Grunty.
-    fn grunty_event(&mut self, e: &piney_world::grunty::GruntyEvent, ear: Option<piney_audio::se3d::Listener>) {
+    fn grunty_event(&mut self, e: &piney_world::grunty::GruntyEvent, ear: Option<piney_sound::se3d::Listener>) {
         use piney_world::grunty::GruntyEvent as E;
         {
             match e.clone() {
                 E::Note { param, pos, attribute } => {
-                    if let Some(se) = piney_audio::se3d::inu_note(self.world.volume(), param, attribute) {
+                    if let Some(se) = piney_sound::se3d::inu_note(self.world.volume(), param, attribute) {
                         self.events.push(Event::Se3d { n: se.code, pos, note: se.note, ear });
                     }
                 }
@@ -1450,7 +1450,7 @@ impl AreaMode {
 
     /// One of the Flag Race's asks (piney_world::grunty::race::RaceEvent):
     /// its sounds and music, the menu's panels, map and ban.
-    fn race_event(&mut self, e: piney_world::grunty::race::RaceEvent, ear: Option<piney_audio::se3d::Listener>) {
+    fn race_event(&mut self, e: piney_world::grunty::race::RaceEvent, ear: Option<piney_sound::se3d::Listener>) {
         use piney_world::grunty::race::RaceEvent as R;
         {
             match e {
@@ -1468,8 +1468,8 @@ impl AreaMode {
                     }
                 }
                 R::BgmStop => self.events.push(Event::BgmStreamStop),
-                R::PgBgmInit => self.events.push(Event::PgBgm(piney_audio::PgBgm::InitTown)),
-                R::PgBgmEnd => self.events.push(Event::PgBgm(piney_audio::PgBgm::RaceEnd)),
+                R::PgBgmInit => self.events.push(Event::PgBgm(piney_sound::PgBgm::InitTown)),
+                R::PgBgmEnd => self.events.push(Event::PgBgm(piney_sound::PgBgm::RaceEnd)),
                 R::Panel(n) => self.ui.ctrl.panel_status = n,
                 R::Map(n) => self.ui.ctrl.map_status = n,
                 R::Forbid(n) => self.ui.ctrl.forbid = n,
@@ -2020,7 +2020,7 @@ impl Mode for AreaMode {
         let scene = self.world.scene();
         let file = &self.world.area().core().file;
         let breeder = file.ccs.find_object(names::DMY_MERCHANT6).and_then(|o| file.scene.dummies.get(&o));
-        let scene_sound = piney_audio::scene::SceneInput {
+        let scene_sound = piney_sound::scene::SceneInput {
             camera: Some(self.world.camera().list.active().pos),
             kite: self.world.kite().pos(),
             block: scene.block,
@@ -2160,7 +2160,7 @@ impl Mode for AreaMode {
                         .then(|| tables.event_area_info(scene.field, piney_data::area::flag71(save)))
                         .flatten()
                         .map_or(0, |info| info.model);
-                    let music = piney_audio::AreaMusic {
+                    let music = piney_sound::AreaMusic {
                         area: scene.area,
                         scene_replaced: scene.changed(),
                         town: scene.town.max(0) as u8,
@@ -2174,7 +2174,7 @@ impl Mode for AreaMode {
                         special_room: self.world.special_room(),
                         area_prev: scene.area_prev,
                     };
-                    if let Some(ctx) = piney_audio::setup_context(&music) {
+                    if let Some(ctx) = piney_sound::setup_context(&music) {
                         out.push(Event::SqLoad(ctx));
                     }
                 }
@@ -2185,7 +2185,7 @@ impl Mode for AreaMode {
                 // town sequence 0).
                 Request::Game(GameRequest::BgmCtrl) => {
                     let save = &self.world.state().save;
-                    out.push(Event::BgmCtrl(piney_audio::BgmWorld {
+                    out.push(Event::BgmCtrl(piney_sound::BgmWorld {
                         scene_replaced: scene.changed(),
                         town: scene.town,
                         crisis: save.u8(offset::CRISIS) == 1,
@@ -2346,9 +2346,9 @@ impl HostWorld for World {
     /// by `ccGame`, the file list the area's set-up loaded
     /// (`ccSetFileListTown` for area 0, main 0x00169690; `Field` and
     /// `Dungeon`'s the same, 0x001697a0, 0x001698b0).
-    fn stream_game(&self, _st: &FieldState) -> (piney_audio::stream::StreamGame, crate::host::stream::FileList) {
+    fn stream_game(&self, _st: &FieldState) -> (piney_sound::stream::StreamGame, crate::host::stream::FileList) {
         let scene = self.scene();
-        let game = piney_audio::stream::StreamGame { status: STATUS_WORLD, field: scene.field };
+        let game = piney_sound::stream::StreamGame { status: STATUS_WORLD, field: scene.field };
         let list = match scene.area {
             piney_world::area::kind::TOWN => crate::host::stream::FileList::Town,
             _ => crate::host::stream::FileList::Field,
@@ -2711,8 +2711,8 @@ pub fn set_generate_code(
 /// town. The field's menus raise it; `--press F:gateout` too.
 /// The listener a 3D sound is panned by (`piney_battle::camera::Ear`, the
 /// active camera at its call) as the sound driver takes it.
-pub(crate) fn listener(e: piney_battle::camera::Ear) -> piney_audio::se3d::Listener {
-    piney_audio::se3d::Listener { pos: e.pos, view: e.view, kind: e.kind }
+pub(crate) fn listener(e: piney_battle::camera::Ear) -> piney_sound::se3d::Listener {
+    piney_sound::se3d::Listener { pos: e.pos, view: e.view, kind: e.kind }
 }
 
 /// `ccSeOn3D` and the animation notes' `ccSeSetParamEnemy` /
@@ -2722,10 +2722,10 @@ pub(crate) fn show_sounds(
     world: &World,
     ui: &mut FieldUi,
     shows: &[piney_world::combat::Show],
-    ear: Option<piney_audio::se3d::Listener>,
+    ear: Option<piney_sound::se3d::Listener>,
     events: &mut Vec<Event>,
 ) {
-    use piney_audio::se3d;
+    use piney_sound::se3d;
     use piney_world::combat::Show;
     let w = world;
     let v = w.volume();
@@ -2862,7 +2862,7 @@ pub(crate) fn show_sounds(
 /// TOBJ's hum, a dungeon's doors, a town's airship), after the shows'.
 pub(crate) fn fx_sounds(world: &mut World, ui: &mut FieldUi, st: &mut FieldState, events: &mut Vec<Event>) {
     let cam = world.camera().list.active();
-    let ear = Some(piney_audio::se3d::Listener { pos: cam.pos, view: cam.view, kind: cam.kind });
+    let ear = Some(piney_sound::se3d::Listener { pos: cam.pos, view: cam.view, kind: cam.kind });
     let mut out = Vec::new();
     for (se, p, note) in world.fx_mut().take_sounds() {
         match (usize::try_from(se), p) {

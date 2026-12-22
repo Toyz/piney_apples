@@ -321,7 +321,7 @@ fn volume_sound_survey() {
         };
         let archive = Arc::new(Archive::new(Iso::open(&iso).unwrap().read_path("DATA/DATA.BIN").unwrap()).unwrap());
         let mut s = Session::new(iso.clone(), archive, true, Some(empty_card()), false).unwrap();
-        let audio = piney_audio::Audio::headless(&iso).unwrap();
+        let audio = crate::sound::Audio::headless(&iso).unwrap();
         let mut pad = Pad::default();
         new_game(&mut s, &mut pad);
         println!("== {disc}");
@@ -381,7 +381,7 @@ fn the_name_entry_is_heard() {
     // empty one.
     let card = std::env::var_os("PINEY_SURVEY_CARD").map_or_else(empty_card, PathBuf::from);
     let mut s = Session::new(iso.clone(), archive, true, Some(card), true).unwrap();
-    let audio = piney_audio::Audio::headless(&iso).unwrap();
+    let audio = crate::sound::Audio::headless(&iso).unwrap();
     let mut pad = Pad::default();
     // NEWGAME as `new_game` picks it, every event routed: the title's
     // `GameInterrupt` and the setup's `AllSoundOff` among them.
@@ -518,7 +518,7 @@ fn the_voice_flag_reaches_the_save_states() {
 #[test]
 fn movies_play() {
     let Some(mut s) = session(false) else { return };
-    let audio = piney_audio::Audio::headless(&s.env.iso).unwrap();
+    let audio = crate::sound::Audio::headless(&s.env.iso).unwrap();
     let mut pad = Pad::default();
     let mut out = vec![0i16; 2 * 800];
     // The three logos, silent: 146, 180 and 151 pictures, two frames
@@ -630,7 +630,7 @@ fn the_opening_stream_flashes() {
 #[test]
 fn setup_lines_are_voiced() {
     let Some(mut s) = session(true) else { return };
-    let audio = piney_audio::Audio::headless(&s.env.iso).unwrap();
+    let audio = crate::sound::Audio::headless(&s.env.iso).unwrap();
     let mut pad = Pad::default();
     // One frame of 48 kHz stereo.
     let mut out = vec![0i16; 2 * 800];
@@ -2473,7 +2473,7 @@ fn a_battle_rewinds() {
     let Some((iso, archive)) = st::disc() else { return };
     let pads = pads_to_a_battle(&iso);
     let reached = pads.len() as u64;
-    let audio = piney_audio::Audio::headless(&iso).unwrap();
+    let audio = crate::sound::Audio::headless(&iso).unwrap();
     let mut run = st::Run::new(Box::new(first_log_in(iso.clone())), Some(audio));
     let mut ring = crate::extra::rewind::Ring::default();
     let config = rt::defaults();
@@ -2534,7 +2534,7 @@ fn battle_ring_memory() {
     let Some((iso, _)) = st::disc() else { return };
     let pads = pads_to_a_battle(&iso);
     let start = || {
-        let audio = piney_audio::Audio::headless(&iso).unwrap();
+        let audio = crate::sound::Audio::headless(&iso).unwrap();
         let mut run = st::Run::new(Box::new(first_log_in(iso.clone())), Some(audio));
         for raw in &pads {
             let _ = run.frame(raw);
@@ -2668,12 +2668,12 @@ fn a_skill_in_a_fight_names_itself() {
     assert_eq!(type_bit, t.skill(sid).unwrap().ty & 1 != 0, "the skill's type bit");
     // The sound task plays it: ccWordsPlay's queue, then skillVoicePlay
     // sends Kite's line for the skill.
-    let mut d = piney_audio::driver::Driver::new();
+    let mut d = piney_sound::driver::Driver::new();
     assert_eq!(d.words_play(event_running, char_type, char_id, sid, type_bit), 0);
     let mut out = Vec::new();
     d.skill_voice_play(&mut out);
     assert!(
-        out.iter().any(|c| matches!(c, piney_audio::driver::Command::Voice(_))),
+        out.iter().any(|c| matches!(c, piney_sound::driver::Command::Voice(_))),
         "a voice line for skill {sid}: {out:?}"
     );
 }
@@ -2865,10 +2865,10 @@ fn the_console_goes_to_a_town() {
 fn town_jumps_keep_the_music() {
     let Some((mut s, mut f)) = story_to_field(0) else { return };
     let iso = crate::check_image("infection");
-    let audio = piney_audio::Audio::headless(&iso).unwrap();
+    let audio = crate::sound::Audio::headless(&iso).unwrap();
     let mut log = Vec::new();
     story_until(&mut s, &mut f, "menu_ban false", 60, &mut log);
-    let feed = |a: &piney_audio::Audio, events: Vec<Event>| {
+    let feed = |a: &crate::sound::Audio, events: Vec<Event>| {
         for e in events {
             match e {
                 Event::SqLoad(ctx) => a.sq_load(ctx),
@@ -6910,7 +6910,7 @@ fn event_4_stream_times() {
     let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
     // The sound as the window runs it: the events handed on, a frame of
     // the driver, a 30th of a second rendered.
-    let audio = piney_audio::Audio::headless("../../work/infection/infection.iso").ok();
+    let audio = crate::sound::Audio::headless("../../work/infection/infection.iso").ok();
     let mut buf = vec![0i16; 3200];
     let mut times = Vec::new();
     for n in 0..6000u32 {

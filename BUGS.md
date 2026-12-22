@@ -109,7 +109,7 @@ Maybe an ingame quake console so we can debug and test various game features mor
   - **Mutation's Sora.** The port held the queue, so after her first word no skill word was heard at all. The game sends an empty name and empties the queue.
   - **Mutation's Tsukasa and Subaru.** They do hold the queue in the game, with NULL files.
 
-  Every character, skill and language on all four discs is now compared with the game run in eemu (`tools/sound_ee.py words-fixture`, `crates/piney-audio/tests/words.rs`, `every_party_characters_skill_words`; worklog 505)
+  Every character, skill and language on all four discs is now compared with the game run in eemu (`tools/sound_ee.py words-fixture`, `crates/piney-sound/tests/words.rs`, `every_party_characters_skill_words`; worklog 505)
 - [x] drained forms feel too tanky. They are the game's; the port's drain path is checked against the game in eemu.
   - **The path.** Each step is compared:
     - `ccGetDrainId`, on random and patched rows;

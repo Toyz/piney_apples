@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-706 entries: audio 56, battle 188, build 74, content 6, decomp 47, disc 7, engine 75, format 20, iop 3, render 149, save 32, script 71, test 306, tooling 85, ui 146, video 20, volumes 128, world 214. 208 entries still have open questions - [listed below](#still-open).
+707 entries: audio 57, battle 188, build 75, content 6, decomp 47, disc 7, engine 75, format 20, iop 3, render 149, save 32, script 71, test 306, tooling 85, ui 146, video 20, volumes 128, world 214. 208 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -718,6 +718,7 @@ The [reference](docs/README.md) says what is true now.
 | 704 | [Sizes a damaged file states are held against what it holds](worklog/0704-sizes-a-damaged-file-states-are-held-against-what-it-holds.md) | 2026-12-21 | format, disc, save, build |
 | 705 | [Every harness passes on every disc after the clean-up](worklog/0705-every-harness-passes-on-every-disc-after-the-clean-up.md) | 2026-12-22 | test, volumes |
 | 706 | [The picture as a core crate and Classic as a backend, nothing drawn differently](worklog/0706-the-picture-as-a-core-crate-and-classic-as-a-backend.md) | 2026-12-22 | render, build |
+| 707 | [The sound as a core crate and Classic as a backend, nothing heard differently](worklog/0707-the-sound-as-a-core-crate-and-classic-as-a-backend-nothing.md) | 2026-12-22 | audio, build |
 
 ## Still open
 

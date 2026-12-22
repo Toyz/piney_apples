@@ -2,7 +2,7 @@
 //! of the game's frames for each picture it shows, and draws only what is
 //! seen ([`crate::extra::catch_up`]). Every frame is the frame it would be at
 //! normal speed: it reads the pad, goes into the pad log and hands its
-//! sound on, and the sound engine keeps in step ([`piney_audio::Pace`]).
+//! sound on, and the sound engine keeps in step ([`piney_sound::Pace`]).
 //! Only how many frames a redraw runs changes ([`Pace`]). Its controls,
 //! a key and a pad button, are the port's: the game never sees them.
 
@@ -128,22 +128,22 @@ impl FastForward {
     }
 
     /// The sound's pace for a redraw that ran `ran` vertical blanks of
-    /// game frames in `real` vertical blanks of time ([`piney_audio::Pace`]).
+    /// game frames in `real` vertical blanks of time ([`piney_sound::Pace`]).
     /// A fixed speed is heard at that speed; Max is not heard, its engine
     /// kept near the game's measured pace.
-    pub fn sound(&mut self, speed: Option<Speed>, ran: f64, real: f64) -> piney_audio::Pace {
+    pub fn sound(&mut self, speed: Option<Speed>, ran: f64, real: f64) -> piney_sound::Pace {
         match speed {
             None => {
                 self.ratio = 1.0;
-                piney_audio::Pace::Normal
+                piney_sound::Pace::Normal
             }
-            Some(Speed::Times(n)) => piney_audio::Pace::Fast { times: n, heard: true },
+            Some(Speed::Times(n)) => piney_sound::Pace::Fast { times: n, heard: true },
             Some(Speed::Max) => {
                 if real > 0.0 {
                     self.ratio = 0.8 * self.ratio + 0.2 * (ran / real);
                 }
                 let times = self.ratio.round().clamp(1.0, MAX_SOUND_TIMES) as u32;
-                piney_audio::Pace::Fast { times, heard: false }
+                piney_sound::Pace::Fast { times, heard: false }
             }
         }
     }

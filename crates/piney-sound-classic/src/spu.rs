@@ -1,46 +1,20 @@
 //! The SPU2 as the synthesizer drives it: 2 cores x 24 voices playing PS-ADPCM
 //! from sound RAM at 48 kHz, each with a pitch counter, 4-point interpolation,
 //! an ADSR envelope and a fixed volume, and a sound-data input for streamed
-//! PCM. Registers are addressed as libsd addresses them (`sceSdSetParam`,
-//! `sceSdSetSwitch`, `sceSdSetAddr`), so MODHSYN.IRX's writes recorded by
-//! `tools/iopemu.py` replay unchanged. The voices follow psx-spx's PlayStation
-//! SPU at 48 kHz (pitch 0x1000 plays at 48,000 Hz); the effect sends go to
-//! [`crate::reverb`].
+//! PCM. Its registers are [`piney_sound::regs`]'. The voices follow psx-spx's
+//! PlayStation SPU at 48 kHz (pitch 0x1000 plays at 48,000 Hz); the effect
+//! sends go to [`crate::reverb`].
 
 use piney_data::keyed::KeyedSync;
 use piney_data::sound::Bank;
 use piney_data::sound::adpcm::{self, History, PER_FRAME};
+use piney_sound::AudioBackend;
+use piney_sound::regs::{Regs, Write, addr, param, switch};
 
 use crate::reverb::Reverb;
 
-pub const RATE: u32 = 48_000;
 pub const VOICES: usize = 24;
 pub const RAM: usize = 2 << 20;
-
-pub mod param {
-    pub const VOLL: u16 = 0;
-    pub const VOLR: u16 = 1;
-    pub const PITCH: u16 = 2;
-    pub const ADSR1: u16 = 3;
-    pub const ADSR2: u16 = 4;
-    pub const ENVX: u16 = 5;
-}
-
-pub mod switch {
-    pub const KON: u16 = 0x15;
-    pub const KOFF: u16 = 0x16;
-    pub const ENDX: u16 = 0x17;
-    pub const VMIXL: u16 = 0x18;
-    pub const VMIXEL: u16 = 0x19;
-    pub const VMIXR: u16 = 0x1a;
-    pub const VMIXER: u16 = 0x1b;
-}
-
-pub mod addr {
-    pub const SSA: u16 = 0x20;
-    pub const LSAX: u16 = 0x21;
-    pub const NAX: u16 = 0x22;
-}
 
 /// The SPU's interpolation table (psx-spx, "4-Point Gaussian
 /// Interpolation"): a four-term cosine window; each four entries
@@ -390,55 +364,6 @@ pub struct Spu {
     pub log: Option<Vec<Write>>,
 }
 
-/// One libsd register write: `('p', entry, value)` for sceSdSetParam,
-/// `('a', ...)` sceSdSetAddr, `('s', ...)` sceSdSetSwitch.
-pub type Write = (char, u16, u32);
-
-/// The libsd calls the synthesizer makes: the SPU2 itself, or a
-/// [`Recorder`] for checking against the module.
-pub trait Regs {
-    fn set_param(&mut self, entry: u16, value: u16);
-    fn get_param(&mut self, entry: u16) -> u16;
-    fn set_switch(&mut self, entry: u16, value: u32);
-    fn get_switch(&mut self, entry: u16) -> u32;
-    fn set_addr(&mut self, entry: u16, value: u32);
-    /// `sceSdSetCoreAttr`; only the noise clock reaches it.
-    fn set_core_attr(&mut self, entry: u16, value: u16);
-}
-
-/// A register file that only remembers and logs, as `tools/iopemu.py`'s
-/// libsd stand-ins do: a get returns the last value set (so ENVX and ENDX
-/// read 0).
-#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
-pub struct Recorder {
-    pub log: Vec<Write>,
-    values: std::collections::HashMap<(char, u16), u32>,
-}
-
-impl Regs for Recorder {
-    fn set_param(&mut self, entry: u16, value: u16) {
-        self.log.push(('p', entry, value as u32));
-        self.values.insert(('p', entry), value as u32);
-    }
-    fn get_param(&mut self, entry: u16) -> u16 {
-        self.values.get(&('p', entry)).copied().unwrap_or(0) as u16
-    }
-    fn set_switch(&mut self, entry: u16, value: u32) {
-        self.log.push(('s', entry, value));
-        self.values.insert(('s', entry), value);
-    }
-    fn get_switch(&mut self, entry: u16) -> u32 {
-        self.values.get(&('s', entry)).copied().unwrap_or(0)
-    }
-    fn set_addr(&mut self, entry: u16, value: u32) {
-        self.log.push(('a', entry, value));
-        self.values.insert(('a', entry), value);
-    }
-    fn set_core_attr(&mut self, entry: u16, value: u16) {
-        self.log.push(('c', entry, value as u32));
-    }
-}
-
 impl Regs for Spu {
     fn set_param(&mut self, entry: u16, value: u16) {
         Spu::set_param(self, entry, value)
@@ -457,6 +382,35 @@ impl Regs for Spu {
     }
     fn set_core_attr(&mut self, _entry: u16, _value: u16) {
         // Noise voices are not modelled; no bank on the disc has one.
+    }
+}
+
+impl AudioBackend for Spu {
+    fn load(&mut self, at: u32, bank: KeyedSync<Bank>) {
+        self.ram.load(at, bank);
+    }
+
+    fn set_master(&mut self, volume: u16) {
+        self.master = (volume, volume);
+    }
+
+    fn set_input_volume(&mut self, left: u16, right: u16) {
+        self.input_vol = (left, right);
+    }
+
+    fn set_reverb(&mut self, on: bool) {
+        if on {
+            self.reverb = [Reverb::hall(), Reverb::hall()];
+        }
+        self.reverb_on = on;
+    }
+
+    fn sounding(&self) -> bool {
+        self.voices.iter().any(Voice::active)
+    }
+
+    fn sample(&mut self, input: (i16, i16)) -> (i16, i16) {
+        Spu::sample(self, input)
     }
 }
 
@@ -572,9 +526,7 @@ impl Spu {
         (0..VOICES).filter(|&k| self.voices[core * VOICES + k].endx).fold(0, |m, k| m | 1 << k)
     }
 
-    /// One output sample: every voice, plus `input` (the sound-data input's
-    /// stereo sample), through the master volume.
-    /// One output sample. Per core, as `spuInit` sets the mixers (MMIX
+    /// One output sample, `input` the sound-data input's. Per core, as `spuInit` sets the mixers (MMIX
     /// core 0 = 0x0fc0, core 1 = 0x0fcc): the voices dry and, through the
     /// core's reverb, wet; core 0 adds the sound-data input (dry) and goes
     /// through its master volume into core 1 (dry), whose master volume is
@@ -622,10 +574,6 @@ impl Spu {
             ext = ((clamp(l) * fixed_volume(mv.0)) >> 15, (clamp(r) * fixed_volume(mv.1)) >> 15);
         }
         (ext.0 as i16, ext.1 as i16)
-    }
-
-    pub fn active_voices(&self) -> usize {
-        self.voices.iter().filter(|v| v.active()).count()
     }
 }
 

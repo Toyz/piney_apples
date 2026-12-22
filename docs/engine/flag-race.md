@@ -204,7 +204,7 @@ and 7.
 - `tools/test_grunty_rs.py` (Mutation): the raced Grunty's steps 1-7 and
   another kind's race against `adultMain`.
 - `tools/test_ride_rs.py`: `ccPuccigusoStart` and `Exit`'s town path.
-- `crates/piney-audio/tests/voice.rs`
+- `crates/piney-sound/tests/voice.rs`
   `the_race_holds_channel_0_as_the_game_does`: `ccEvVoiceStop`,
   `ccPgBgmInit` and `ccAllSoundOff` under the hold on the four discs
   (`tools/sound_ee.py hold-fixture`).

@@ -2,7 +2,6 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
-use piney_audio::Audio;
 use piney_controls::PadButton;
 use piney_data::archive::Archive;
 use piney_data::volume::Volume;
@@ -10,6 +9,7 @@ use zstd::zstd_safe::{CCtx, CParameter, DCtx, DParameter};
 
 use super::*;
 use crate::extra::states::tests::{self as st, Change, Run, Told};
+use crate::sound::Audio;
 
 /// The rewind as the window has it by default: on, 256 MiB, a minute.
 pub(crate) fn defaults() -> Config {
@@ -57,7 +57,7 @@ fn hold_to(
     ring: &mut Ring,
     to: u64,
     against: &dyn Fn() -> Against,
-) -> (Back, Option<piney_audio::Hold>, u32) {
+) -> (Back, Option<crate::sound::Hold>, u32) {
     let rate = run.mode.frame_rate().max(1);
     let mut h = Holding::new(run.audio.as_ref().map(Audio::hold));
     let mut held = 0;

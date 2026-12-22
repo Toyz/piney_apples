@@ -475,7 +475,7 @@ mod tests {
     }
 
     /// Every group has its own place, and every place a group: the
-    /// generated ones and the hand-written ones (setbl, read by piney-audio).
+    /// generated ones and the hand-written ones (setbl, read by piney-sound).
     #[test]
     fn each_group_has_its_own_id() {
         let mut ids: Vec<usize> = EVERY.iter().map(|g| g.0).collect();

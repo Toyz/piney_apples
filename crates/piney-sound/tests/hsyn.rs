@@ -10,13 +10,13 @@
 use piney_data::keyed::KeyedSync;
 use std::path::PathBuf;
 
-use piney_audio::hsyn::Synth;
-use piney_audio::midi::Sequencer;
-use piney_audio::spu::{Recorder, Regs, Write};
-use piney_audio::{MUSIC_SPU_BASE, SE_SPU_ADDR};
 use piney_data::iso::Iso;
 use piney_data::sound::{self, Bank, BankKey, SndData, Tables};
 use piney_data::volume::Volume;
+use piney_sound::hsyn::Synth;
+use piney_sound::midi::Sequencer;
+use piney_sound::regs::{Recorder, Regs, Write};
+use piney_sound::{MUSIC_SPU_BASE, SE_SPU_ADDR};
 
 /// Infection's sound tables.
 fn inf() -> &'static Tables {
@@ -48,7 +48,7 @@ fn se_synth(se: &KeyedSync<Bank>) -> (Synth, Recorder) {
 }
 
 fn se_bytes(n: usize) -> Vec<u8> {
-    piney_audio::driver::Driver::new().se_on(&inf().se[n])
+    piney_sound::driver::Driver::new().se_on(&inf().se[n])
 }
 
 #[test]

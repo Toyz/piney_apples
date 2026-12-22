@@ -6,19 +6,19 @@ them, with the SPU2 register writes they make recorded.
     tools/iopemu.py se ELF N [--ticks T]          sound effect N on port 0: the
                                                   voice registers it sets
     tools/iopemu.py se-fixture ELF [--ticks T]    every sound effect's writes
-                                                  (crates/piney-audio/tests/se_fixture.txt)
+                                                  (crates/piney-sound/tests/se_fixture.txt)
     tools/iopemu.py se3d-fixture ELF              the positioned sound effects'
                                                   messages (F9 pan and bend, FD note
                                                   on and off with an id): the writes
-                                                  (crates/piney-audio/tests/se3d_fixture.txt)
+                                                  (crates/piney-sound/tests/se3d_fixture.txt)
     tools/iopemu.py song-fixture ELF NO... [--ticks T] [--block B]
                                                   jukebox rows played from the
                                                   desktop start, hashed per B ticks
-                                                  (crates/piney-audio/tests/song_fixture.txt)
+                                                  (crates/piney-sound/tests/song_fixture.txt)
     tools/iopemu.py voice ISO PATH OFS SIZE       SEWORDS.IRX streaming one voice line:
                                                   how much of it is heard
     tools/iopemu.py voice-fixture ELF ISO         event voice lines streamed
-                                                  (crates/piney-audio/tests/voice_fixture.txt)
+                                                  (crates/piney-sound/tests/voice_fixture.txt)
 
 The IOP's R3000 is a subset of the EE core eemu interprets; the modules are
 relocated to a base in its flat memory (IRX relocations are R_MIPS_32,

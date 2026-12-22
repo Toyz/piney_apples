@@ -9,7 +9,7 @@ use crate::extra::quit::{Answer, QuitPrompt};
 
 /// A game frame as the window runs one: the pad, the step, every event to
 /// the sound, its sound frame, then 800 samples.
-fn frame(s: &mut Session, pad: &mut Pad, audio: &piney_audio::Audio, out: &mut Vec<i16>) -> (Frame, bool) {
+fn frame(s: &mut Session, pad: &mut Pad, audio: &crate::sound::Audio, out: &mut Vec<i16>) -> (Frame, bool) {
     pad.read(&Raw::default());
     let f = s.step(pad);
     let events = s.take_events();
@@ -24,7 +24,7 @@ fn frame(s: &mut Session, pad: &mut Pad, audio: &piney_audio::Audio, out: &mut V
 
 /// Power on to `into` frames into OPENING (its sound starts at 2.57 s);
 /// the frames since power-on.
-fn to_opening(s: &mut Session, pad: &mut Pad, audio: &piney_audio::Audio, into: u32) -> u32 {
+fn to_opening(s: &mut Session, pad: &mut Pad, audio: &crate::sound::Audio, into: u32) -> u32 {
     let mut out = Vec::new();
     let mut n = 0;
     loop {
@@ -43,8 +43,8 @@ fn to_opening(s: &mut Session, pad: &mut Pad, audio: &piney_audio::Audio, into: 
 #[test]
 fn the_quit_prompt_holds_the_game_and_its_sound() {
     let (Some(mut plain), Some(mut held)) = (session(false), session(false)) else { return };
-    let a = piney_audio::Audio::headless(&plain.env.iso).unwrap();
-    let b = piney_audio::Audio::headless(&held.env.iso).unwrap();
+    let a = crate::sound::Audio::headless(&plain.env.iso).unwrap();
+    let b = crate::sound::Audio::headless(&held.env.iso).unwrap();
     let (mut pa, mut pb) = (Pad::default(), Pad::default());
     let at = to_opening(&mut plain, &mut pa, &a, 240);
     assert_eq!(to_opening(&mut held, &mut pb, &b, 240), at);
@@ -61,7 +61,7 @@ fn the_quit_prompt_holds_the_game_and_its_sound() {
     assert!(b.held());
     // The same window over a sound with nothing playing: what the prompt
     // alone makes.
-    let c = piney_audio::Audio::headless(&iso).unwrap();
+    let c = crate::sound::Audio::headless(&iso).unwrap();
     let mut alone = QuitPrompt::open(piney_data::volume::Volume::Inf, &archive, fonts, held.save_copy());
     alone.hold(None, Some(&c));
     // The window: Up and Down (its cursor sounds), START on Cancel.

@@ -9,7 +9,6 @@
 
 use std::collections::VecDeque;
 
-use piney_audio::AudioState;
 use piney_controls::{Keycap, PadButton};
 use piney_data::keyed::{self, Against, Pool};
 use piney_data::volume::Volume;
@@ -21,6 +20,7 @@ use zstd::zstd_safe::{CCtx, CParameter, DCtx, DParameter};
 use crate::extra::states::{Snapshot, View};
 use crate::session::{SessionState, SessionView};
 use crate::settings::{Key, Settings};
+use crate::sound::AudioState;
 
 /// A state is kept after every frame whose number this divides: a fourth
 /// of a state's cost a frame, and a held rewind still shows a new picture
@@ -358,17 +358,17 @@ pub struct Holding {
     pub back: Option<Back>,
     owed: u64,
     held_for: u32,
-    sound: Option<piney_audio::Hold>,
+    sound: Option<crate::sound::Hold>,
 }
 
 impl Holding {
-    pub fn new(sound: Option<piney_audio::Hold>) -> Holding {
+    pub fn new(sound: Option<crate::sound::Hold>) -> Holding {
         Holding { back: None, owed: 0, held_for: 0, sound }
     }
 
     /// Where it got to, and the sound's hold, to be let go after the state
     /// is put back.
-    pub fn finish(self) -> (Option<Back>, Option<piney_audio::Hold>) {
+    pub fn finish(self) -> (Option<Back>, Option<crate::sound::Hold>) {
         (self.back, self.sound)
     }
 

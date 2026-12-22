@@ -1,0 +1,15 @@
+[package]
+name = "piney-sound-classic"
+version = "0.1.0"
+description = "Plays piney-sound's register writes the way the SPU2 plays them: 48 voices, its interpolation, envelopes and hall reverb, at 48 kHz."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+piney-data.workspace = true
+piney-sound.workspace = true
+
+[lints]
+workspace = true

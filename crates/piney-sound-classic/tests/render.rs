@@ -6,9 +6,10 @@
 
 use std::path::PathBuf;
 
-use piney_audio::driver::{AreaMusic, BgmWorld, SqContext, setup_context};
-use piney_audio::{Audio, wav};
 use piney_data::volume::Volume;
+use piney_sound::driver::{AreaMusic, BgmWorld, SqContext, setup_context};
+use piney_sound::wav;
+use piney_sound_classic::Audio;
 
 fn iso_path() -> Option<PathBuf> {
     let p = std::env::var_os("PINEY_ISO")
@@ -82,7 +83,7 @@ fn a_sound_effect() {
     // Every sound effect sounds, except those for which MODHSYN itself
     // starts no voice (their note is outside every split of the program):
     // the fixture's first tick is empty for them.
-    let none: Vec<usize> = include_str!("se_fixture.txt")
+    let none: Vec<usize> = include_str!("../../piney-sound/tests/se_fixture.txt")
         .lines()
         .filter_map(|l| l.strip_prefix("se "))
         .filter_map(|l| l.strip_suffix(" 256 -1 0 ").or_else(|| l.strip_suffix(" 256 -1 0")))
@@ -111,8 +112,8 @@ fn sides(pcm: &[i16]) -> (f64, f64) {
 
 #[test]
 fn a_positioned_sound_effect() {
-    use piney_audio::Listener;
-    use piney_audio::se3d;
+    use piney_sound::Listener;
+    use piney_sound::se3d;
     let Some(iso) = iso_path() else {
         eprintln!("skipped: no disc image");
         return;

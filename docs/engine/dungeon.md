@@ -945,7 +945,7 @@ before `RoomSelect` and `MoveDoor`.
 
 **`specialRoom`** 0 hides the minimap: `DrawMap` returns while it is not
 -1. It also makes `ccSndSQLoad` on a dungeon's room change load the story
-area's bank (`sqDataEvent`): `piney_audio::setup_context`, fed by
+area's bank (`sqDataEvent`): `piney_sound::setup_context`, fed by
 `World::special_room`.
 
 ## The doors and the events

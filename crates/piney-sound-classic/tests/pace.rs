@@ -7,7 +7,8 @@
 
 use std::path::PathBuf;
 
-use piney_audio::{Audio, Pace};
+use piney_sound::Pace;
+use piney_sound_classic::Audio;
 
 fn iso_path() -> Option<PathBuf> {
     let p = std::env::var_os("PINEY_ISO")

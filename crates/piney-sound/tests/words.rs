@@ -4,8 +4,8 @@
 //! and skill id in both languages, each followed by one of Kite's words.
 //! The driver must send the same, and hold its queue where the game's does.
 
-use piney_audio::driver::{Command, Driver};
 use piney_data::volume::Volume;
+use piney_sound::driver::{Command, Driver};
 
 /// The IOP's name for a file as a path on the disc.
 fn disc_path(name: &str) -> String {

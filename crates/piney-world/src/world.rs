@@ -121,7 +121,7 @@ pub enum Request {
     /// `ccSetupGameCtrl`'s `ccSndSQLoad` for the area (0x00168fac: 3 a
     /// field, 5 a story map's event bank, 4 a dungeon; nothing unless the
     /// scene changed or, in a dungeon, a special room), which the sound's
-    /// own choice (`piney_audio::setup_context`) decides from the scene and
+    /// own choice (`piney_sound::setup_context`) decides from the scene and
     /// `WORLD_MAN`.
     SqLoad,
     /// `ccSnd.gameStart = 1` (0x001694ec), before the fade in.

@@ -102,7 +102,7 @@ fn the_defaults() {
 /// Max's sound follows the measured pace, at most 8x, and is not heard.
 #[test]
 fn the_sound_at_each_speed() {
-    use piney_audio::Pace as P;
+    use piney_sound::Pace as P;
     let mut f = FastForward::new(Config::of(&Settings::default()));
     assert_eq!(f.sound(None, 1.0, 1.0), P::Normal);
     assert_eq!(f.sound(Some(Speed::Times(4)), 4.0, 1.0), P::Fast { times: 4, heard: true });

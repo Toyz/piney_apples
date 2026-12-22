@@ -551,7 +551,7 @@ fn event_25_opens_in_area_23s_shrine() {
     let mut shrine: Option<(i32, Option<String>, [f32; 4])> = None;
     let mut kite_at: Option<[f32; 4]> = None;
     // The sound banks asked for in the shrine.
-    let mut banks: Vec<piney_audio::SqContext> = Vec::new();
+    let mut banks: Vec<piney_sound::SqContext> = Vec::new();
     walk_to_shrine(&mut s, 20_000, |s, events, _| {
         let Stage::Area(a) = &s.stage else { return };
         if a.in_town() {
@@ -595,7 +595,7 @@ fn event_25_opens_in_area_23s_shrine() {
     assert_eq!((kite[0], kite[1]), (at[0], at[1]), "Kite at the shrine's OBJ_user_point");
     // specialRoom 0: ccSndSQLoad's story bank (sqDataEvent) for area 23.
     assert!(
-        banks.iter().any(|b| matches!(b, piney_audio::SqContext::Event { field: 23, .. })),
+        banks.iter().any(|b| matches!(b, piney_sound::SqContext::Event { field: 23, .. })),
         "the event bank in the shrine: {banks:?}"
     );
     // On to the town block 16's `scene` asks for.

@@ -42,7 +42,7 @@ struct Played {
 fn play(s: &mut Session, frames: u32, mut each: impl FnMut(&Session, &Frame, u32)) -> Played {
     let mut pad = Pad::default();
     let mut p = Played::default();
-    let audio = piney_audio::Audio::headless(&s.env.iso).ok();
+    let audio = crate::sound::Audio::headless(&s.env.iso).ok();
     let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
     s.console("god");
     for n in 0..frames {

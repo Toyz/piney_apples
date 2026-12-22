@@ -1,5 +1,5 @@
 //! Answers `tools/test_sound3d_rs.py`: the positioned sound effects and the
-//! animation notes' sounds ([`piney_audio::se3d`]) on the cases the harness
+//! animation notes' sounds ([`piney_sound::se3d`]) on the cases the harness
 //! runs through the game's own code, one request a line and one answer line
 //! back. Floats are bit patterns in hex, other numbers decimal; a camera is
 //! `-` or `CX,CY,CZ,VX,VY,VZ,KIND`. The requests name the function: `vel`,
@@ -10,11 +10,11 @@
 
 use std::io::{BufRead, Write};
 
-use piney_audio::driver::Driver;
-use piney_audio::se3d::{self, Listener, NoteSe, V4};
 use piney_data::sound::{self, Tables};
 use piney_data::volume::Volume;
 use piney_probe::{Arg, Command, Error, Radix, Words};
+use piney_sound::driver::Driver;
+use piney_sound::se3d::{self, Listener, NoteSe, V4};
 
 fn hex(s: &str) -> Option<u32> {
     u32::from_str_radix(s, 16).ok()

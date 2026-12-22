@@ -50,7 +50,7 @@ pub trait HostWorld {
     fn change_area(&mut self, st: &mut FieldState, a: i32, n: i32);
     fn change_scene(&mut self, st: &mut FieldState, scene: [i16; 6]);
     /// `ccEventStream`'s `ccGame` and the file list its subtitles read.
-    fn stream_game(&self, st: &FieldState) -> (piney_audio::stream::StreamGame, FileList);
+    fn stream_game(&self, st: &FieldState) -> (piney_sound::stream::StreamGame, FileList);
     /// The stream's file list reload (`piney_world::world::World::reload_file_list`).
     fn reload_file_list(&mut self, entries: piney_world::world::EventEntries, regist: &mut i32);
     /// `game.server`.

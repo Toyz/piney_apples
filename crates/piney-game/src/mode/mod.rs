@@ -86,7 +86,7 @@ pub enum Event {
         n: usize,
         pos: [u32; 4],
         note: Option<i8>,
-        ear: Option<piney_audio::se3d::Listener>,
+        ear: Option<piney_sound::se3d::Listener>,
     },
     /// A boss's `ccSeOn3DLoop(n, pos)`, its id kept by character `keeper`
     /// (Magus's grow).
@@ -94,7 +94,7 @@ pub enum Event {
         keeper: usize,
         n: usize,
         pos: [u32; 4],
-        ear: Option<piney_audio::se3d::Listener>,
+        ear: Option<piney_sound::se3d::Listener>,
     },
     /// `ccSeOffLoop(n, id)` on `keeper`'s kept id unless it is -1;
     /// `forget` sets it -1 after.
@@ -112,7 +112,7 @@ pub enum Event {
     TobjSeLoop {
         pos: [u32; 4],
         rate: u32,
-        ear: piney_audio::se3d::Listener,
+        ear: piney_sound::se3d::Listener,
     },
     /// The desktop's music at start-up (`ccSndChangeData(&Wave[n], -1)`).
     DesktopBgm(usize),
@@ -125,11 +125,11 @@ pub enum Event {
     /// `ccBgmStop()`.
     BgmStreamStop,
     /// `ccSndGateHack(n)` from the gate hack's menu: 0 the music out, 1
-    /// back, 2 done (`piney_audio::Audio::gate_hack`).
+    /// back, 2 done (`crate::sound::Audio::gate_hack`).
     GateHackSound(i32),
     /// The riding Grunty's music: `ccPgBgmInit`, `ccPgBgmEnd(n)`,
-    /// `pgRideFlag` (`piney_audio::Audio::pg_bgm`).
-    PgBgm(piney_audio::PgBgm),
+    /// `pgRideFlag` (`crate::sound::Audio::pg_bgm`).
+    PgBgm(piney_sound::PgBgm),
     /// `ccWordsPlay(sid, ch)`: a party member names the skill it uses
     /// (`char_type` its base's type, `char_id` its `charTbl` row, `type_bit`
     /// bit 0 of `ccGetSkillParam(sid)+0x2c`, `event_running` eventMng
@@ -146,8 +146,8 @@ pub enum Event {
     /// `game.area` for the sound task (0 a town, 1 a field, 2 a dungeon).
     GameArea(i32),
     /// `ccSoundMain`'s scene sounds' inputs this frame
-    /// (`piney_audio::scene`): the canals, the church, the breeder.
-    SceneSound(piney_audio::scene::SceneInput),
+    /// (`piney_sound::scene`): the canals, the church, the breeder.
+    SceneSound(piney_sound::scene::SceneInput),
     /// A movie stream to play before the next frame (`SimplePlayStream`).
     Movie(i32),
     /// `ccSystem::SetDisplayOffset(x, y)` (Adjust Screen, and the saves'
@@ -188,14 +188,14 @@ pub enum Event {
         talk_num: [i8; 21],
     },
     /// `ccSndSQLoad(context)`: a mode's sequence bank.
-    SqLoad(piney_audio::SqContext),
+    SqLoad(piney_sound::SqContext),
     /// `ccSndBgmCtrl()`: the loaded bank's music for the area
-    /// (`piney_audio::Audio::bgm_ctrl`).
-    BgmCtrl(piney_audio::BgmWorld),
+    /// (`crate::sound::Audio::bgm_ctrl`).
+    BgmCtrl(piney_sound::BgmWorld),
     /// `ccSnd.gameStart = 1`: the game's fades and the battle switch run.
     GameStart,
     /// `game.inBattle` not 0, which the sound task's `bgmChange` reads each
-    /// frame (`piney_audio::Audio::set_battle`): the battle music in and
+    /// frame (`crate::sound::Audio::set_battle`): the battle music in and
     /// out.
     InBattle(bool),
     /// `ccSqPlay`, `ccSqStop`, `ccSqFade`: the loaded bank's sequences.
@@ -228,17 +228,17 @@ pub enum Event {
     /// A stream's samples, queued after the last ones (`CcspcmSetData`).
     StreamPcm(piney_data::pcm::Pcm),
     /// `ccSndStreamCtrl(num, sd, after)`: the loaded bank's music before an
-    /// event's stream and after it (`piney_audio::stream::stream_ctrl`);
+    /// event's stream and after it (`piney_sound::stream::stream_ctrl`);
     /// `size` is the stream header's music bits.
     StreamMusic {
         num: usize,
         size: i32,
         after: bool,
-        game: piney_audio::stream::StreamGame,
+        game: piney_sound::stream::StreamGame,
     },
     /// `ccSndStreamBGM`: a record of the stream's `strSndTbl` BGM table,
     /// at one of its notes of event 4.
-    StreamBgm(piney_audio::stream::StrBgm),
+    StreamBgm(piney_sound::stream::StrBgm),
     /// `ccGame::ChangeArea(area, town)`: the scene the next mode enters
     /// (Log in: area 0, a town, and `saveData.lastTown`).
     ChangeArea {

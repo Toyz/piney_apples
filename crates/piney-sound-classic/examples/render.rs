@@ -9,7 +9,8 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use piney_audio::{Audio, wav};
+use piney_sound::wav;
+use piney_sound_classic::Audio;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();

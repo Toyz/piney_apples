@@ -367,10 +367,10 @@ impl Host for Bridge<'_> {
 
     /// `ccSndBgmCtrl` (the staff roll's step 5): the desktop's case plays
     /// sequence 1 for `dtBgm` 27 and 7, else 0, unless `sound 10` held it
-    /// (piney-audio's driver keeps the loaded bank and the hold).
+    /// (piney-sound's driver keeps the loaded bank and the hold).
     fn bgm_control(&mut self) {
         let save = self.save().clone();
-        self.st.events.push(Event::BgmCtrl(piney_audio::BgmWorld {
+        self.st.events.push(Event::BgmCtrl(piney_sound::BgmWorld {
             scene_replaced: false,
             town: 0,
             crisis: save.u8(offset::CRISIS) != 0,
@@ -497,7 +497,7 @@ impl Host for Bridge<'_> {
     /// at a time. A stream not on this disc counts as played.
     fn stream(&mut self, num: i16) {
         let iso = self.st.iso.clone();
-        let game = piney_audio::stream::StreamGame { status: self.st.status, field: 0 };
+        let game = piney_sound::stream::StreamGame { status: self.st.status, field: 0 };
         let data = self.st.archive.clone();
         let Bridge { target, st } = self;
         let started = usize::try_from(num).map_err(|_| format!("stream {num}")).and_then(|n| {

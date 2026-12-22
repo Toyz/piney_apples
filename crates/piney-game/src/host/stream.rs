@@ -9,7 +9,6 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use piney_audio::stream::{StrBgm, StreamGame};
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_data::save::SaveData;
@@ -17,6 +16,7 @@ use piney_desktop::save::SaveState;
 use piney_fieldui::book::CoverPalette;
 use piney_input::{Buttons, Pad};
 use piney_render::Frame;
+use piney_sound::stream::{StrBgm, StreamGame};
 use piney_stream::event::EventStream;
 use piney_stream::file::StreamFile;
 use piney_stream::subtitle::Subtitles;

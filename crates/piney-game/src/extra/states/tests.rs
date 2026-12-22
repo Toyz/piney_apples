@@ -2,7 +2,6 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use piney_audio::{Audio, AudioState};
 use piney_controls::PadButton;
 use piney_controls::keyboard::Named::{F5, F6, F7, F8};
 use piney_data::archive::Archive;
@@ -12,6 +11,7 @@ use piney_input::{Buttons, Raw};
 use super::*;
 use crate::mode::Event;
 use crate::settings::Value;
+use crate::sound::{Audio, AudioState};
 
 /// Infection's check image and its archive, or None (the test skips).
 pub(crate) fn disc() -> Option<(PathBuf, Arc<Archive>)> {

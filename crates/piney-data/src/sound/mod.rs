@@ -42,7 +42,7 @@ pub struct SeNt {
 }
 
 /// setbl.cpp's tables (gcmn.prg) as the build keeps them
-/// (`PINEY/TABLES/setbl.bin`; `piney_audio::setbl` reads them): its .data
+/// (`PINEY/TABLES/setbl.bin`; `piney_sound::setbl` reads them): its .data
 /// from `spc0SeData` to the end of `inuSeData` as `SE_NT` rows, padding and
 /// the two pointer tables included.
 #[derive(Clone, Debug, Load, Store)]

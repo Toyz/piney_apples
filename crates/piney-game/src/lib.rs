@@ -14,6 +14,7 @@ mod mode;
 mod render;
 mod session;
 pub mod settings;
+mod sound;
 
 use crate::extra::{catch_up, console, dvd, fast, fullscreen, logging, padlog, quit, rewind, states, webp};
 use crate::mode::{area, desktop, launcher, loose, start, world};
@@ -22,7 +23,6 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Instant;
 
-use piney_audio::Audio;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_input::{Buttons, Pad, Raw};
@@ -36,6 +36,7 @@ use winit::window::{Window, WindowId};
 
 use crate::mode::{Event, Mode, TestCard};
 use crate::settings::{Key, Settings, Value};
+use crate::sound::Audio;
 
 pub use launcher::{BUILD, version};
 
@@ -149,7 +150,7 @@ struct App {
     /// The frame a redraw stepped and has not drawn yet, and the last one
     /// drawn (a save state's picture).
     undrawn: catch_up::CatchUp,
-    sound_pace: piney_audio::Pace,
+    sound_pace: piney_sound::Pace,
     /// The game's sound, when there is an output device.
     audio: Option<Audio>,
     /// Every game frame's pad since power-on, and the card then; written
@@ -510,7 +511,7 @@ impl App {
         self.ring.clear();
         self.pace.clear();
         // The new disc's sound starts at its own pace; the next redraw sets it.
-        self.sound_pace = piney_audio::Pace::Normal;
+        self.sound_pace = piney_sound::Pace::Normal;
     }
 
     /// Escape: the quit prompt opens over the game, or closes if open.
@@ -2394,7 +2395,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         rewinding: None,
         landing: None,
         undrawn: catch_up::CatchUp::default(),
-        sound_pace: piney_audio::Pace::Normal,
+        sound_pace: piney_sound::Pace::Normal,
         audio,
         record,
         replay,

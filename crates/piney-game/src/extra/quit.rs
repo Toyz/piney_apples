@@ -4,13 +4,12 @@
 //! the game, which stands still under it, picture and sound: its last
 //! picture, read back from the GS once, is shown each frame (drawing the
 //! game again would feed the window back through `TexRef::PreviousFrame`),
-//! and its sound is held on the sample it reached ([`piney_audio::Hold`]),
+//! and its sound is held on the sample it reached ([`crate::sound::Hold`]),
 //! the window's own sounds played apart. OK closes the port; Cancel or
 //! Escape goes back, a second close quits. Enter counts as OK.
 
 use std::sync::Arc;
 
-use piney_audio::Audio;
 use piney_data::archive::Archive;
 use piney_data::save::{SaveData, offset};
 use piney_data::volume::Volume;
@@ -26,6 +25,8 @@ use piney_render::{
     UploadFormat, Vertex, Wrap,
 };
 
+use crate::sound::Audio;
+
 #[derive(Clone)]
 pub struct QuitPrompt {
     menu: DtMenu,
@@ -36,7 +37,7 @@ pub struct QuitPrompt {
     /// under the window.
     held: Option<Frame>,
     /// The game's sound held while the prompt is open; dropped with it.
-    sound: Option<piney_audio::Hold>,
+    sound: Option<crate::sound::Hold>,
 }
 
 /// What a frame of the prompt came to.

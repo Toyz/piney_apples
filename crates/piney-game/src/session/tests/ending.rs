@@ -155,9 +155,9 @@ fn staff_roll_shots() {
 /// stops it, with no sequence under it at any frame.
 #[test]
 fn the_field_staff_roll_plays_alone() {
-    let mut audio: Option<piney_audio::Audio> = None;
+    let mut audio: Option<crate::sound::Audio> = None;
     let mut hear = |s: &mut Session, rate: u32| {
-        let a = audio.get_or_insert_with(|| piney_audio::Audio::headless(&s.env.iso).unwrap());
+        let a = audio.get_or_insert_with(|| crate::sound::Audio::headless(&s.env.iso).unwrap());
         crate::handle(s.take_events(), Some(a));
         a.frame();
         a.render(&mut vec![0i16; 1600 * rate as usize]);
@@ -165,7 +165,7 @@ fn the_field_staff_roll_plays_alone() {
     let Some((mut s, mut pad)) = play_to_roll(|s, _| hear(s, Mode::frame_rate(s))) else { return };
     let audio = audio.take().unwrap();
     pad.read(&piney_input::Raw::default());
-    let sequences = |a: &piney_audio::Audio| a.with_engine(|e| e.seq.each_ref().map(|q| q.playing()));
+    let sequences = |a: &crate::sound::Audio| a.with_engine(|e| e.seq.each_ref().map(|q| q.playing()));
     let (mut f, mut streamed) = (0u32, 0u32);
     while let Stage::Area(a) = &s.stage
         && !a.in_town()

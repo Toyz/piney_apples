@@ -20,7 +20,7 @@ build reads it, once, and play reads what the build wrote.
 | `piney-data/src/events/*.evs` | 2.6 MB | `piney-event` `gen_events` |
 | `piney-data/src/tables/*.rs` values | 12 MB | `piney-gen` |
 | `piney-data/src/{dungeon,area,field,sound,statics}` | 3 MB | `tools/*_tables.py`, `tools/statics.py` (all moved; the tools deleted) |
-| `piney-audio/src/setbl.rs` | 32 KB | generated |
+| `piney-sound/src/setbl.rs` | 32 KB | generated |
 
 What stays in code: the constants a reimplemented function uses as part of
 its logic (a 5-entry offset table, a distance, a colour), written where the

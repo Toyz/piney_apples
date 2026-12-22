@@ -14,7 +14,6 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use piney_audio::{Audio, AudioState};
 use piney_controls::{Keycap, PadButton};
 use piney_data::archive::Archive;
 use piney_input::actuator::Actuator;
@@ -24,6 +23,7 @@ use piney_render::Frame;
 use crate::mode::Mode;
 use crate::session::{SessionState, SessionView};
 use crate::settings::{Key, Settings};
+use crate::sound::{Audio, AudioState};
 
 /// The slots a run has: 0 to 9.
 pub const SLOTS: usize = 10;

@@ -60,7 +60,7 @@ pub fn has_stream_bgm(volume: Volume, num: usize) -> bool {
 
 /// One record of a `strSndTbl` BGM table (`strbgm`, 12 bytes: `sq`, `sq2`,
 /// `time`, `vol`, `unknown_8`, `cmd`), what `ccSndStreamBGM` (0x0017cb20) acts
-/// on at a note of event 4 (`piney_audio::stream` carries it out; the layout
+/// on at a note of event 4 (`piney_sound::stream` carries it out; the layout
 /// and commands are in docs/engine/sound.md, "Streams"). Three streams have
 /// one: 3, 8 and 58.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -226,7 +226,7 @@ impl Def {
     /// Whether `ccSndStreamCtrl` looks at the stream before and after it
     /// plays: header `size` bit 0 / bit 1. Which streams it then changes
     /// the music for is each volume's own switch
-    /// (`piney_audio::stream::stream_ctrl`).
+    /// (`piney_sound::stream::stream_ctrl`).
     pub fn music(&self) -> (bool, bool) {
         (self.header.size & 1 != 0, self.header.size & 2 != 0)
     }

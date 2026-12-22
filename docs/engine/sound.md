@@ -3,7 +3,7 @@ title: Sound - effects, music and the IOP sound driver
 status: partial
 volumes: INF, MUT, OUT, QUA
 covers: INF SLUS_202.67:0x00179c10 ccSeOn, 0x00179cb0 ccSeOnNote, 0x00179d90 ccSeOn3D, 0x0017a140 ccSeOn3DLoop, 0x0017a620 ccSeOffLoop, 0x001794b0 ccSetMainVol, 0x001794f0 ccSetBgmVol, 0x00179540 ccSetSeVol, 0x00179630 ccSndChangeOption, 0x00181010 ccSoundMain, 0x0017bac0 waterTest, 0x0017c3c0 bgmChurch, 0x0017c6d0 bgmBreed, 0x0017ad70 ccPortVolSet, 0x001798f0 ccSqPlay, 0x00179aa0 ccSqStop, 0x00179b50 ccSqFade, 0x00181250 ccSound::ccFade, 0x001834e0 ccSndChangeData, 0x0017b020 ccSndBgmCtrl, 0x001821d0 ccSndSQLoad, 0x00183380 ccSound::bgmChange, 0x0017de80 ccSndEvRequest, 0x00168960 ccSetupGameCtrl, 0x00167580 ccGame::CheckSceneReplace, 0x00307bc0 sqDataField, 0x00307bf0 playTypeTbl, 0x00309f60 sqVolTblField, 0x00307c20 sqDataDungeon, 0x00307d28 dungeonPlayType, 0x0030a100 sqVolTblDungeon, 0x00307f00 sqDataEvent, 0x00308a90 eventPlayType, 0x0030a3d0 sqVolTblEvent, 0x00307d40 sqDataTown, 0x00309f90 sqVolTblTown, 0x00182050 ccSndCommSeLoad, 0x00181ee0 spuInit, 0x001816f0 ccSound::sdCommand, 0x00182dc0 ccSoundRpc, 0x0017e6e0 wavPlay, 0x00308db0 seData, 0x00181440 ccSound::ccSceneFade, 0x001811f0 ccSound::gameInterrupt, 0x0017ae10 ccAllSoundOff, 0x00183080 initBeforeLoad, 0x0017e810 ccEvVoiceRequest, 0x0017eeb0 ccVoiceRequest, 0x0017e290 ccWordsPlay, 0x0017e350 skillVoicePlay, 0x0017eca0 evVoicePlay, 0x0017ee40 ccEvVoiceStop, 0x001800e0 ccVoicePgFood, 0x00179f50 ccSeOn3DNote, 0x0017a370 calcVel, 0x0017a4c0 calcPan, 0x0017a6b0 ccSeOnPCStep, 0x0017a7f0 seHitAttr, 0x0017aa20 ccSeSetParamSPC, 0x0017aaf0 ccSeSetParamPC, 0x0017abd0 ccSeSetParamEnemy, 0x0017ac70 ccSeSetParamInu, 0x001830c0 initAfterLoad, 0x00183fb0 ccSound::strSeEnd, 0x0017bf20 tobjSeLoopStart, 0x0017c0d0 tobjSeLoop, 0x003789dc looptest; INF gcmn.prg:0x00572860 _ccSkillRequest (its ccWordsPlay), 0x005a17e0 ccSpcShoutOperationName, 0x00493370 ccBoss04::OnThinkPrediction, 0x00639560 spc0SeData, 0x00639d40 spcSeTbl, 0x0063a850 enemySeTbl, 0x0063a8a0 inuSeData; INF SLUS_202.67:0x0017d190 ccSndStreamCtrl, 0x0017caa0 ccSndStreamSE, 0x0017cb20 ccSndStreamBGM, 0x001799b0 ccSqPlayVol, 0x00183f40 ccSound::strSeInit, 0x00183fb0 ccSound::strSeEnd, 0x00180b30 ccSndMoviePlayer, 0x0030b950 strSndTbl; INF desktop.prg:0x004072c0 Audio_control::ChangeWeve, 0x0042b6f0 Wave; INF MODULES/SNDBASE.IRX:0x0a58 ccSoundFunc, 0x031c ccSoundFunc2, 0x07e4 bgmChange, 0x3564 setModuleContext, 0x3860 ATick, 0x27d4 ccSetSq, 0x257c ccSetHdSynth; INF MODULES/MODMIDI.IRX; INF MODULES/MODHSYN.IRX; INF MODULES/SEWORDS.IRX:0x0e24 BgmSetVolumeDirect; MUT SLUS_205.62:0x0017eda0 bgmBreed, 0x00185a10 ccSndSQLoad, 0x0017d6e0 ccSndBgmCtrl, 0x0017c2f0 ccSeOn, 0x00181f80 ccEvVoiceStop, 0x00183410 ccPgBgmInit, 0x0017c490 ccSeOn3D, 0x0017c660 ccSeOn3DNote, 0x0017c850 ccSeOn3DLoop, 0x0017cd40 ccSeOffLoop, 0x0017cdd0 ccSeOnPCStep, 0x0017d1f0 ccSeSetParamPC, 0x0017d350 ccSeSetParamInu; OUT SLUS_205.63:0x0017ebd0 bgmBreed, 0x0017bde0 the scenes' crossfade, 0x00181d50 ccEvVoiceStop, 0x0017c120 ccSeOn3D, 0x0017c300 ccSeOn3DNote, 0x0017c500 ccSeOn3DLoop, 0x0017ca10 ccSeOffLoop, 0x0017cab0 ccSeOnPCStep, 0x0017cf40 ccSeSetParamPC, 0x0017d0c0 ccSeSetParamInu; QUA SLUS_205.64:0x00181e10 ccEvVoiceStop, 0x0017c080 ccSeOn3D, 0x0017c260 ccSeOn3DNote, 0x0017c460 ccSeOn3DLoop, 0x0017c970 ccSeOffLoop, 0x0017ca10 ccSeOnPCStep, 0x0017cea0 ccSeSetParamPC, 0x0017d020 ccSeSetParamInu
-worklog: 42, 327, 332, 370, 371, 398, 407, 438, 507, 606
+worklog: 42, 327, 332, 370, 371, 398, 407, 438, 507, 606, 707
 ---
 
 # Sound - effects, music and the IOP sound driver
@@ -25,11 +25,14 @@ the food's, the skill words' and the file names, Japanese and English)
 are piney-gen's `voice` group (`piney_data::tables::voice`), read from
 each volume's own code.
 
-The port is `crates/piney-audio`: `driver` (the EE rules below), `se3d`
+The port is `crates/piney-sound`: `driver` (the EE rules below), `se3d`
 (the positioned sound effects and the animation notes' sounds, with
 setbl.cpp's tables in `setbl`, read by piney-gen's `placement::sound`),
 `midi` (MODMIDI), `hsyn` (MODHSYN), `seword` (SEWORDS's channel 0, the
-voice), `spu` and `reverb` (the SPU2).
+voice) and `engine` (SNDBASE), up to the SPU2's registers (`regs`). What
+plays the registers is an `AudioBackend`: `crates/piney-sound-classic` is
+the SPU2 (`spu`, `reverb`), and the game names it in one file,
+`crates/piney-game/src/sound.rs`.
 
 How each part is checked:
 
@@ -40,15 +43,15 @@ How each part is checked:
   `ccAllSoundOff` over the sound task's frames (`ccFade`, `ccSceneFade`),
   run in `tools/eemu.py` by `tools/sound_ee.py`, for every sound effect,
   every jukebox row and a set of volume, jukebox and title cases; the Rust
-  driver sends the same (`crates/piney-audio/tests/driver.rs`). The voice
+  driver sends the same (`crates/piney-sound/tests/driver.rs`). The voice
   requests likewise (`tools/sound_ee.py voice-fixture`,
-  `crates/piney-audio/tests/voice.rs`).
+  `crates/piney-sound/tests/voice.rs`).
 - The positioned sound effects: `ccSeOn3D`, `ccSeOn3DNote`, `calcVel`,
   `calcPan`, runs of `ccSeOn3DLoop` and `ccSeOffLoop`, runs of TOBJ's
   `tobjSeLoopStart` and `tobjSeLoop` among other loops, and the four
   `ccSeSetParam*` with `ccSeOnPCStep` and `seHitAttr`, run in
   `tools/eemu.py` (gcmn.prg loaded) by `tools/test_sound3d_rs.py` against
-  `crates/piney-audio/src/se3d.rs`: every row of `seData`, random cameras
+  `crates/piney-sound/src/se3d.rs`: every row of `seData`, random cameras
   (none, types 0, 1 and 2, a view point straight below the eye) and points
   near and far, beside and behind, on the eye's x line and at the eye;
   every character id, enemy category and ground, params past their tables'
@@ -56,7 +59,7 @@ How each part is checked:
   (`PINEY_VOLUME`, the probe given its `volumeNum`), the bytes sent (and
   the slots, and the functions' returns) equal, 0 mismatches. What they send,
   played by MODHSYN.IRX in `tools/iopemu.py se3d-fixture` and by the port's
-  synthesizer (`crates/piney-audio/tests/hsyn.rs`): every sound effect so
+  synthesizer (`crates/piney-sound/tests/hsyn.rs`): every sound effect so
   sent, pans 0-126 with and without the bend, loops' note ons and offs by
   id, an override waiting for the next note on - 350 cases, every register
   write of 985 ticks equal.
@@ -73,7 +76,7 @@ How each part is checked:
   frames running: 0 mismatches. The fixture is made again on each later
   volume's executable (`driver_fixture_mut.txt`, `_out`, `_qua`) and the
   driver plays each on its own disc's tables. SNDBASE's side of `bgmChange` is read from its
-  code, and `crates/piney-audio/tests/render.rs` plays story area 14's
+  code, and `crates/piney-sound-classic/tests/render.rs` plays story area 14's
   field music and a battle through it.
 - The sequencer and the synthesizer: models (`tools/midi.py`,
   `tools/hsyn.py`) checked against MODMIDI.IRX and MODHSYN.IRX themselves,
@@ -84,7 +87,7 @@ How each part is checked:
   its code, not run.
 - SEWORDS.IRX's channel 0 streaming a voice line: the module run in
   `tools/eemu.py` by `tools/iopemu.py voice-fixture`, the stream model
-  (`crates/piney-audio/src/seword.rs`) playing the same samples.
+  (`crates/piney-sound/src/seword.rs`) playing the same samples.
 
 ## The IOP side (SNDBASE.IRX)
 
@@ -650,13 +653,13 @@ ignored.
 ### The scenes' own sounds
 
 `ccSoundMain` (0x00181010), the sound thread's loop, runs one more thing a
-frame while `gameStart` (+0x17) is set, by +0x105 (`piney_audio::scene`,
+frame while `gameStart` (+0x17) is set, by +0x105 (`piney_sound::scene`,
 fed each frame by the town and area modes):
 
 - **1, Mac Anu: `waterTest`** (0x0017bac0), with a town built and
   `GetTownType()` 0: the canals, `seData` row 42. The port hands the sound
   the built town's type (`SceneInput::town`, from the town's def's `no`);
-  the one number the driver tests is `piney_audio::WATER_TOWN`, as
+  the one number the driver tests is `piney_sound::WATER_TOWN`, as
   `ccSndSQLoad` and `ccSndBgmCtrl` test it.
   - The first frame starts it silent in a free `loopID` slot, as TOBJ's
     hum starts (0x0017bf20's messages), sets +0x132 and keeps the slot in
@@ -804,7 +807,7 @@ playing) stream 8's before asks SNDBASE's `bgmChange`, which does nothing
 for play type 3, and marks sequence 1 playing; its note at 366 sends the
 stop; stream 12's after then starts sequence 1, the church's music.
 
-**The port**: `crates/piney-audio/src/stream.rs` (`stream_ctrl`,
+**The port**: `crates/piney-sound/src/stream.rs` (`stream_ctrl`,
 `stream_bgm`, `sq_play_vol`; `Audio::stream_music`, `Audio::stream_bgm`),
 stream 13 on the driver's `loop_id`; the cursor is
 `piney_stream::table::BgmCursor`, which walks the table and hands on the
@@ -816,8 +819,8 @@ record to act on (`Request::StreamBgm`); `piney-game`'s
 `ccSndStreamSE` / `ccSndStreamBGM` and `strSeInit` in `tools/eemu.py`
 between `tools/sound_ee.py`'s steps (banks loaded as the game loads them,
 `ccSndBgmCtrl`, the sound task's frames) and writes
-`crates/piney-audio/tests/stream_fixture.txt`;
-`crates/piney-audio/tests/stream.rs` runs the port through the same steps.
+`crates/piney-sound/tests/stream_fixture.txt`;
+`crates/piney-sound/tests/stream.rs` runs the port through the same steps.
 1,399 scenarios, 0 mismatches: stream 3 in each of four dungeon banks with
 its three notes, streams 8-12 in the church, 13 in Mac Anu with looping
 effects on, 58's table, every stream before and after over five banks
@@ -958,7 +961,7 @@ set and `game.area` is 1 or 2:
   - **Checked.** `tools/sound_ee.py words-fixture` runs the game's
     `ccWordsPlay` and `skillVoicePlay` on all four discs, for every
     character, skill and language. The port sends the same:
-    `crates/piney-audio/tests/words.rs`.
+    `crates/piney-sound/tests/words.rs`.
 
 **Who calls it.** `ccWordsPlay` has one caller, `_ccSkillRequest` (gcmn
 0x00572b98): a character's own skill (stype 0: the menus' `ccSkillRequest`,
@@ -1035,7 +1038,7 @@ its sample's `spu_attr` asks (bits 2 and 3; 307 of 1,402 samples).
 Module offsets. Checked: `tools/midi.py` matched the module run in
 `tools/eemu.py` byte for byte, tick for tick, on all 150 sequences through
 their first loop jump, and on hand-made files for the paths the disc never
-takes; `crates/piney-audio/tests/midi.rs` checks the Rust port against it.
+takes; `crates/piney-sound/tests/midi.rs` checks the Rust port against it.
 
 ```
 Midi block                 at Midi + offsets[n]
@@ -1074,7 +1077,7 @@ Module offsets; LIBSD offsets marked. Checked: `tools/hsyn.py`, a model of
 the module, made the same libsd calls as the module run in
 `tools/iopemu.py` for every sound effect, 14,260 note ons over eight banks,
 the controllers, LFOs, portamento and stealing;
-`crates/piney-audio/tests/hsyn.rs` checks the Rust port against the
+`crates/piney-sound/tests/hsyn.rs` checks the Rust port against the
 module's own writes (every sound effect over three ticks, and twelve
 jukebox rows over 12,000 ticks each, sequenced by the MODMIDI model). In
 the harness libsd is a recorder, so ENVX and ENDX read 0: the envelope's
@@ -1217,8 +1220,8 @@ expression, pan or bend of the sounding voices that match (id 127 any,
 
 ## The SPU2 in the port
 
-`crates/piney-audio/src/spu.rs` plays the voices as the PlayStation SPU is
-documented to (psx-spx: the pitch counter, the 4-point interpolation table,
+`crates/piney-sound-classic/src/spu.rs` plays the voices as the PlayStation
+SPU is documented to (psx-spx: the pitch counter, the 4-point interpolation table,
 the ADSR generator, the fixed voice volumes), at 48 kHz, two cores mixed as
 `MMIX` says, and `reverb.rs` runs the hall preset (LIBSD.IRX 0x42d8, the
 same 32 register values as the PlayStation's) with its 39-tap resampling.
@@ -1235,7 +1238,7 @@ sequencers, the synthesizer, every SPU2 voice, the reverb and the
 sound-data input (a `BGM.BIN` track, a voice line, a movie's or a
 stream's samples) stop on the sample they reached. Dropping the `Hold`
 lets them go on from it, bit for bit as if never held
-(`crates/piney-audio/tests/hold.rs`). No reader runs on another thread:
+(`crates/piney-sound-classic/tests/hold.rs`). No reader runs on another thread:
 every input is read on the game's thread before it is queued, so nothing
 else has to wait.
 

@@ -11,7 +11,7 @@ use piney_data::keyed::KeyedSync;
 use piney_data::sound::hd::{Program, Sample, Split, Vag};
 use piney_data::sound::{Bank, Hd};
 
-use crate::spu::Regs;
+use crate::regs::Regs;
 
 const M32: i64 = 0xffff_ffff;
 
@@ -1179,7 +1179,7 @@ impl Synth {
     }
 
     fn control(&mut self, port: usize, c: usize, num: i64, val: i64) {
-        let mut dummy = crate::spu::Recorder::default();
+        let mut dummy = crate::regs::Recorder::default();
         self.control_regs(port, c, num, val, &mut dummy);
     }
 

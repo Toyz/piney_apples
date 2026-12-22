@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The EE side of the sound system run in tools/eemu.py: what the game's own
 sndlib.cpp / sndSYS.CPP functions send to the IOP, for checking
-crates/piney-audio's driver against.
+crates/piney-sound's driver against.
 
     tools/sound_ee.py fixture ELF       the expectations, to stdout
-                                        (crates/piney-audio/tests/driver_fixture.txt)
+                                        (crates/piney-sound/tests/driver_fixture.txt)
 
 The functions run for real with desktop.prg loaded; what leaves the EE is
 caught at the edges and written down instead of sent:
@@ -67,7 +67,7 @@ ccSound::bgmChange runs in the sound task's frames as ccSoundRpc runs it,
 before ccFade.
 
     tools/sound_ee.py voice-fixture ELF  the voice requests
-                                        (crates/piney-audio/tests/voice_ee_fixture.txt)
+                                        (crates/piney-sound/tests/voice_ee_fixture.txt)
 
 The voice scenarios run ccEvVoiceRequest (0x0017e810), ccEvVoiceStop
 (0x0017ee40) and the sound task's evVoicePlay (0x0017eca0) with
@@ -83,7 +83,7 @@ evVoicePlay, which the sound task makes once a frame); the LANG and PARODY
 the scenario starts with come first.
 
     tools/sound_ee.py hold-fixture ELF...  the race's hold on channel 0
-                                        (crates/piney-audio/tests/voice_hold_fixture.txt)
+                                        (crates/piney-sound/tests/voice_hold_fixture.txt)
 
 From Mutation on ccEvVoiceStop and ccPgBgmInit's inline stop do nothing
 while ccSnd +0x13a (the Flag Race's hold) is set. Steps as above, with
@@ -92,7 +92,7 @@ Mutation on: 0 the town's path, which sets the hold) and `off`
 (ccAllSoundOff); each line starts with the executable's volume.
 
     tools/sound_ee.py words-fixture ELF  the skill words
-                                        (crates/piney-audio/tests/words_fixture_VOL.txt)
+                                        (crates/piney-sound/tests/words_fixture_VOL.txt)
 
 ccWordsPlay(sid, ch) and skillVoicePlay with GCMN.PRG (ccGetSkillParam)
 for every charTbl character and skill id in both languages, each followed
