@@ -1,7 +1,9 @@
 # piney-apples, the player's program, built for Windows (a zip) and Linux
 # (a tar.gz and an AppImage) and attached to a DRAFT release: the
-# maintainer reads it and publishes it by hand. A `v*` tag starts it, or a
-# run by hand naming the tag; the tag must be piney-launcher's version.
+# maintainer reads it and publishes it by hand. Each file gets a signed
+# build attestation: that this workflow made it, and from which commit.
+# A `v*` tag starts it, or a run by hand naming the tag; the tag must be
+# piney-launcher's version.
 # Linux is built on Ubuntu 22.04 so its glibc reaches older systems.
 # macOS has no build here: it builds from source (the README).
 name: release
@@ -15,8 +17,10 @@ on:
         description: "The release's tag, such as v0.1.0 (publishing the draft creates it)"
         required: true
 
+# The build runs the dependencies' own build scripts, so it may only read;
+# the draft job, which runs none, writes the release and signs.
 permissions:
-  contents: write
+  contents: read
 
 env:
   TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
@@ -119,6 +123,10 @@ jobs:
   draft:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -129,6 +137,12 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+
+      # `gh attestation verify FILE --repo Toyz/piney_apples` checks one.
+      - name: Attest the files
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/*
 
       # A draft only: nothing is published until the maintainer does it.
       - name: Attach to a draft release

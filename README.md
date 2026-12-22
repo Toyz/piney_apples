@@ -24,6 +24,15 @@ the file for your system (all 64-bit):
 macOS has no download yet; it builds from source
 ([below](#building-from-source)).
 
+The downloads are built from this repository by GitHub, not on anyone's
+own computer. Every release after 0.1.15 is signed to say so, and with the
+[GitHub CLI](https://cli.github.com) you can check that a file is one of them
+and which commit it was built from:
+
+```sh
+gh attestation verify FILE --repo Toyz/piney_apples
+```
+
 You also need a graphics card with Vulkan or DirectX 12 (most from the last
 ten years, with current drivers) and about 2 GB of disk per disc.
 

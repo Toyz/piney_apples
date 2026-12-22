@@ -8,6 +8,8 @@ piney apples VERSION: a native port of the four .hack games for the PlayStation 
 
 The program keeps everything it makes (the game, your saves, settings and logs) in a `piney-apples-data` folder beside itself. To update, replace the program and keep that folder; it remakes the game by itself.
 
+To check that a file was built by GitHub from this repository, and from which commit: `gh attestation verify FILE --repo Toyz/piney_apples` with the [GitHub CLI](https://cli.github.com).
+
 **Discs**
 
 You need disc images (`.iso`) of the North American releases: Infection (SLUS_202.67), Mutation (SLUS_205.62), Outbreak (SLUS_205.63), Quarantine (SLUS_205.64). Mutation, Outbreak and Quarantine are built with Infection's disc beside them. PAL and Japanese discs are not supported yet.
