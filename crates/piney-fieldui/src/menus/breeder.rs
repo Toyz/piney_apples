@@ -18,7 +18,7 @@ use crate::menus::personal;
 use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
 use crate::spr::{Spr, font_type, make_num, set_clm};
 use crate::talk::{self, Base, MenuTail, TalkReq, Then};
-use crate::window::{disp_line_h, disp_square, disp_square_sb, set_type};
+use crate::window::{SelectBox, disp_line_h, disp_square, disp_square_sb, set_type};
 
 /// gcmn's literal "STATUS" (`@15433`).
 pub const STR_STATUS: &[u8] = b"STATUS";
@@ -835,7 +835,7 @@ pub fn breeding_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             let y = row * 20 + 52;
             if row == i32::from(l.select) - i32::from(l.dy) {
                 let df = if m.exception_disp == 2 { 2 } else { 3 };
-                m.cursor.disp(&mut m.win, 39.0, from_int(y), 11, row, a, df, fr);
+                m.cursor.disp(&mut m.win, SelectBox { x: 39.0, y: from_int(y), w: 11, sn: row, alpha: a, df }, fr);
                 food = k;
             }
             m.font.dx = 175.0;
@@ -910,7 +910,7 @@ pub fn breeding_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win_pr.dy = from_int(s1 - 16);
     disp_square(&mut m.win_pr, 2, 1, None);
     let sn = i32::from(l.select) - i32::from(l.dy);
-    m.cursor_pr.disp(&mut m.win_pr, 257.0, from_int(s1), 2, sn, a, 6, fr);
+    m.cursor_pr.disp(&mut m.win_pr, SelectBox { x: 257.0, y: from_int(s1), w: 2, sn, alpha: a, df: 6 }, fr);
     m.font.set_colour(22);
     m.font.set_alpha(a);
     m.font.dx = 277.0;

@@ -278,6 +278,14 @@ pub struct Stream {
 /// table's `strdummy` entries, which has no music and no effect task.
 const LOOSE_NUM: usize = 47;
 
+/// Where a stream's files come from besides its own preloads: the files the
+/// game holds already, and the archive to read, if not the header's.
+#[derive(Default)]
+struct Source<'a> {
+    resident: Vec<StreamFile>,
+    path: Option<&'a str>,
+}
+
 impl Stream {
     /// Stream `num` with the default options (Japanese voices, circle
     /// cancels).
@@ -310,7 +318,7 @@ impl Stream {
         let volume = iso.volume()?;
         let def = Def::read(volume, num, opts.english)?;
         let files = def.files(0);
-        Stream::from_files(iso, volume, def, files, opts, rand, resident, None)
+        Stream::from_files(iso, volume, def, files, opts, rand, Source { resident, path: None })
     }
 
     /// Not the game's: the records `entries` of the archive at `path`,
@@ -328,7 +336,7 @@ impl Stream {
         let header = table::Entry { name: "loose".into(), ofs: 0, size: 0, kind: 0, flag: 0, gzip: 0 };
         let def = Def { num: LOOSE_NUM, english: opts.english, header, entries };
         let files = def.files(0);
-        Stream::from_files(iso, volume, def, files, opts, rand, Vec::new(), Some(path))
+        Stream::from_files(iso, volume, def, files, opts, rand, Source { resident: Vec::new(), path: Some(path) })
     }
 
     /// `ccRequestLoadStreamGateHack(107, town, field)` (0x00199f00), the
@@ -347,12 +355,10 @@ impl Stream {
         let volume = iso.volume()?;
         let def = Def::read(volume, table::gate_stream(volume), opts.english)?;
         let files = table::gate_hack_files(volume, &def, town, field, crisis)?;
-        Stream::from_files(iso, volume, def, files, opts, rand, Vec::new(), None)
+        Stream::from_files(iso, volume, def, files, opts, rand, Source::default())
     }
 
-    /// The stream of `def` playing `files`, over the `resident` files, read
-    /// from the archive the header names or from `path`.
-    #[allow(clippy::too_many_arguments)]
+    /// The stream of `def` playing `files` out of `source`.
     fn from_files(
         iso: &mut Iso,
         volume: piney_data::volume::Volume,
@@ -360,9 +366,9 @@ impl Stream {
         files: table::Files,
         opts: Options,
         rand: &mut Rand,
-        resident: Vec<StreamFile>,
-        path: Option<&str>,
+        source: Source,
     ) -> Result<Stream> {
+        let Source { resident, path } = source;
         let num = def.num;
         // Read each named file once: a type -2 scene is also a preload.
         let mut members: Vec<load::Member> = Vec::new();

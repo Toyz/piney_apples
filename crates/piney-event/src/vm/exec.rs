@@ -68,6 +68,14 @@ impl RollCase {
     }
 }
 
+/// Where an instruction runs: block `b` of event `n`, at level `lv`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct At {
+    pub n: i32,
+    pub b: usize,
+    pub lv: i32,
+}
+
 impl Vm {
     fn place<H: Host + ?Sized>(&self, host: &mut H) -> Place {
         if self.mng.enable_phase < 4 {
@@ -83,18 +91,16 @@ impl Vm {
         self.lib.message(n, msg as i32, parody).map(|m| m.mode)
     }
 
-    /// Executes `op` of block `b` of event `n` at level `lv`.
-    #[allow(clippy::too_many_arguments)]
+    /// Executes `op` at `at`.
     pub(crate) fn op<H: Host + ?Sized>(
         &mut self,
         host: &mut H,
-        n: i32,
-        b: usize,
-        lv: i32,
+        at: At,
         op: Op,
         run: &mut OpRun,
         set_bit: &mut bool,
     ) -> Step {
+        let At { n, b, lv } = at;
         if lv <= 0 {
             return Step::Done;
         }
@@ -1242,7 +1248,7 @@ fn gate_add<H: Host + ?Sized>(host: &mut H, area: i16) {
 #[cfg(test)]
 mod tests {
     use super::deg2rad;
-    use super::{OpRun, Vm};
+    use super::{At, OpRun, Vm};
     use crate::host::{Game, Host};
     use crate::ir::Op;
     use piney_data::save::SaveData;
@@ -1286,7 +1292,7 @@ mod tests {
             let game = Game { status, area, area_prev, ..Game::default() };
             let mut h = Reloads { save: SaveData::new(), game, got: Vec::new() };
             let (mut run, mut set_bit) = (OpRun::default(), false);
-            vm.op(&mut h, 1, 0, 2, Op::Stream { num: 3 }, &mut run, &mut set_bit);
+            vm.op(&mut h, At { n: 1, b: 0, lv: 2 }, Op::Stream { num: 3 }, &mut run, &mut set_bit);
             let want: Vec<[[i16; 4]; 16]> = if reloads { vec![vm.mng.entries] } else { Vec::new() };
             assert_eq!(h.got, want, "status {status}, area {area}, areaPrev {area_prev}");
         }
@@ -1335,7 +1341,7 @@ mod tests {
             let mut h = PauseWrites { save: SaveData::new(), frame: 0, checks: 0, writes: Vec::new() };
             let (mut run, mut set_bit) = (OpRun::default(), false);
             while h.writes.len() < 2 && h.frame < 100 {
-                vm.op(&mut h, 1, 0, 2, Op::StaffRoll {}, &mut run, &mut set_bit);
+                vm.op(&mut h, At { n: 1, b: 0, lv: 2 }, Op::StaffRoll {}, &mut run, &mut set_bit);
                 h.frame += 1;
             }
             assert_eq!(h.writes, [(0, true), (cleared, false)], "{volume:?}");
@@ -1350,7 +1356,7 @@ mod tests {
         let mut vm = Vm::new(lib);
         let mut h = PauseWrites { save: SaveData::new(), frame: 0, checks: 0, writes: Vec::new() };
         let (mut run, mut set_bit) = (OpRun::default(), false);
-        vm.op(&mut h, 1, 0, 2, Op::EndingKanji {}, &mut run, &mut set_bit);
+        vm.op(&mut h, At { n: 1, b: 0, lv: 2 }, Op::EndingKanji {}, &mut run, &mut set_bit);
         assert_eq!(h.writes, [(0, true)]);
     }
 

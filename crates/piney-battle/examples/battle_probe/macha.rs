@@ -318,7 +318,6 @@ fn macha_json(b: &Boss, x: &Macha) -> String {
     v.join(",")
 }
 
-#[allow(clippy::too_many_arguments)]
 fn frame_json(
     b: &Boss,
     scene: &Scene,

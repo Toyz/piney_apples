@@ -63,7 +63,6 @@ pub fn draw_older(ctx: &mut Ctx, layer: i16, c0: u32, c1: u32, cnt: u32, tcnt: u
 }
 
 /// As [`draw_on`] over `rect` (x, y, w, h in logical units).
-#[allow(clippy::too_many_arguments)]
 pub fn draw_rect(ctx: &mut Ctx, layer: i16, rect: [f32; 4], c0: u32, c1: u32, cnt: u32, tcnt: u32) {
     ctx.layers.prepend(layer, vec![element(rect, c0, c1, cnt, tcnt)]);
 }

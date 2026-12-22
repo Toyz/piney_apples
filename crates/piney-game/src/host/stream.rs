@@ -207,7 +207,6 @@ impl StreamPlayer {
     /// or not drawn without it) and the music around it on the loaded bank,
     /// `game` being what `ccSndStreamCtrl` reads (`game.status`, and the
     /// story area in `game.field`), over `list`'s files.
-    #[allow(clippy::too_many_arguments)]
     pub fn event(
         iso: &Path,
         data: Option<&Archive>,

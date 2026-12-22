@@ -860,17 +860,19 @@ impl Gs {
                         verts.extend(convert::mmat(
                             model,
                             d,
-                            morphed.as_deref(),
-                            colours.as_deref(),
-                            to_screen,
-                            &nodes,
-                            m.lights.as_ref(),
-                            m.reject_outside,
-                            m.div_z,
-                            screen,
-                            params,
-                            fog,
-                            if m.fog.is_none() { m.depth_fog.as_ref() } else { None },
+                            convert::MmatInput {
+                                morphed: morphed.as_deref(),
+                                colours: colours.as_deref(),
+                                to_screen,
+                                nodes: &nodes,
+                                lights: m.lights.as_ref(),
+                                reject_outside: m.reject_outside,
+                                div_z: m.div_z,
+                                screen,
+                                params,
+                                fog,
+                                depth_fog: if m.fog.is_none() { m.depth_fog.as_ref() } else { None },
+                            },
                         ));
                         if let (Some((sw, sh)), true) = (sampled, swap.is_some() && key == swap) {
                             let nearest = if m.tex.filter == Filter::Nearest { Params::SAMPLED_NEAREST } else { 0 };
@@ -972,7 +974,9 @@ impl Gs {
             // sees them, as it follows them in the list), then the copies.
             while let Some((_, sh)) = pending_shadows.next_if(|s| s.0 == stop) {
                 let depth = self.target.depth_texture.create_view(&Default::default());
-                self.shadow.run(&self.device, &self.queue, &mut encoder, &self.target.view, &depth, (pw, ph), k, sh);
+                let gpu = shadow::Gpu { device: &self.device, queue: &self.queue, encoder: &mut encoder };
+                let target = shadow::Target { frame: &self.target.view, depth: &depth, size: (pw, ph), scale: k };
+                self.shadow.run(gpu, target, sh);
             }
             while let Some((n, c)) = pending.next_if(|(_, c)| c.before == stop) {
                 let (x, y) = (c.x * k as i32, c.y * k as i32);

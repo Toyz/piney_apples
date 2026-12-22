@@ -582,19 +582,18 @@ fn chat_of(f: ChatFn, a: &dyn Fn(usize) -> i64, hp: i16) -> Option<Chat> {
     })
 }
 
-/// A `chat` request (see the module doc).
-#[allow(clippy::too_many_arguments)]
-fn chat(
-    tables: &Tables,
-    f: ChatFn,
-    args: &[i64],
+/// What a `chat` request sets in the world first.
+struct ChatState {
     save220d: u8,
     area_prev: i32,
     server: i32,
     tricks: Vec<i32>,
     text: Vec<u8>,
-    mut w: World,
-) -> String {
+}
+
+/// A `chat` request (see the module doc).
+fn chat(tables: &Tables, f: ChatFn, args: &[i64], state: ChatState, mut w: World) -> String {
+    let ChatState { save220d, area_prev, server, tricks, text } = state;
     w.save.set_u8(0x220d, save220d);
     w.game.area_prev = area_prev;
     w.game.server = server;
@@ -798,7 +797,7 @@ pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
     match req {
         Req::Pai { f, args, world: Rec(w) } => pai(tables, f, &args.0, w),
         Req::Chat { f, args, save220d, area_prev, server, tricks, text, world: Rec(w) } => {
-            chat(tables, f, &args.0, save220d, area_prev, server, tricks.0, text.0, w)
+            chat(tables, f, &args.0, ChatState { save220d, area_prev, server, tricks: tricks.0, text: text.0 }, w)
         }
     }
 }

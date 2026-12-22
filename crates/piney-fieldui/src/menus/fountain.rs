@@ -14,7 +14,7 @@ use crate::menus::getitem::sleep_others;
 use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::spr::{font_type, make_num, set_clm};
 use crate::talk::{self, TalkReq};
-use crate::window::{disp_square, disp_square_sb, disp_target};
+use crate::window::{SelectBox, disp_square, disp_square_sb, disp_target};
 use piney_data::le::Le;
 
 /// The two strings `FountainMenu3` builds its lines with (gcmn @13687,
@@ -662,7 +662,11 @@ pub fn fountain_menu_disp2(m: &mut MenuCtrl, x: &mut Ctx) {
         let name = x.texts.items.item_name(i32::from(it.cat), i32::from(it.id));
         crate::menus::system::str_cat(&mut rows, &name, 16);
         if shown == l.select - l.dy {
-            m.cursor.disp(&mut m.win, 39.0, f32::from(shown * 20 + 112), 11, i32::from(l.select), a, 3, fr);
+            m.cursor.disp(
+                &mut m.win,
+                SelectBox { x: 39.0, y: f32::from(shown * 20 + 112), w: 11, sn: i32::from(l.select), alpha: a, df: 3 },
+                fr,
+            );
         }
         m.font.set_alpha(a);
         m.font.dx = 161.0;

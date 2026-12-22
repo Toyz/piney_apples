@@ -15,7 +15,7 @@ use crate::menus::shop::{GOLD, GOLD_MAX};
 use crate::menus::system::extract_menu;
 use crate::spr::set_clm_large;
 use crate::talk;
-use crate::window::{disp_square, set_type};
+use crate::window::{SelectBox, disp_square, set_type};
 
 /// The race costs 100 GP.
 pub const COST: i32 = 100;
@@ -646,7 +646,11 @@ fn grunty_page(m: &mut MenuCtrl, x: &mut Ctx) {
     m.setting_text[1] = encode(rs.stars.first().copied().unwrap_or(""));
     m.setting_kt[1] = 3;
     let cy = (20 * i32::from(sel) + 180) as f32;
-    m.cursor.disp(&mut m.win, (left + 14) as f32, cy, i32::from(lx) - 2, i32::from(sel), a, 3, x.frame_rate);
+    m.cursor.disp(
+        &mut m.win,
+        SelectBox { x: (left + 14) as f32, y: cy, w: i32::from(lx) - 2, sn: i32::from(sel), alpha: a, df: 3 },
+        x.frame_rate,
+    );
 }
 
 /// Whether a menu number is the race's (88).

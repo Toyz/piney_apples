@@ -909,6 +909,19 @@ impl Default for Synth {
     }
 }
 
+/// A note on one sample: where the key fell in the program's split and the
+/// sample set, and the velocity curve they map it through.
+#[derive(Clone, Copy)]
+struct Hit {
+    prog: usize,
+    sp: Split,
+    vel_curve: u8,
+    smp: Sample,
+    vag: Option<Vag>,
+    note: i64,
+    vel: i64,
+}
+
 impl Synth {
     /// After sceHSyn_Init: every voice free, ports at volume 256.
     pub fn new() -> Synth {
@@ -1421,8 +1434,8 @@ impl Synth {
                 }
                 let Some(v) = v else { continue };
                 let ch = self.ports[port].channels[c].clone();
-                let mono = self.mono;
-                let params = self.setup_voice(&bank, prog_i, prog, *sp, ss.vel_curve, *smp, vag, note, vel, &ch, mono);
+                let hit = Hit { prog: prog_i, sp: *sp, vel_curve: ss.vel_curve, smp: *smp, vag, note, vel };
+                let params = self.setup_voice(&bank, prog, hit, &ch);
                 let hv = &mut self.voices[v];
                 hv.flags = 0x208 | (params.flags & 6);
                 hv.prio = prio;
@@ -1448,21 +1461,8 @@ impl Synth {
     }
 
     /// 0x3b94.
-    #[allow(clippy::too_many_arguments)]
-    fn setup_voice(
-        &mut self,
-        bank: &KeyedSync<Bank>,
-        prog_i: usize,
-        prog: &Program,
-        sp: Split,
-        vel_curve: u8,
-        smp: Sample,
-        vag: Option<Vag>,
-        note: i64,
-        vel: i64,
-        ch: &Channel,
-        mono: bool,
-    ) -> Params {
+    fn setup_voice(&mut self, bank: &KeyedSync<Bank>, prog: &Program, hit: Hit, ch: &Channel) -> Params {
+        let Hit { prog: prog_i, sp, vel_curve, smp, vag, note, vel } = hit;
         let lfo_pitch =
             Lfo::new(prog, smp.lfo_attr & 0x07, smp.pitch_lfo_delay, smp.pitch_lfo_fade, false, &mut self.rng);
         let lfo_amp = Lfo::new(prog, smp.lfo_attr & 0x70, smp.amp_lfo_delay, smp.amp_lfo_fade, true, &mut self.rng);
@@ -1485,7 +1485,7 @@ impl Synth {
         let phase = ph.unwrap_or(0);
         let prog_attr = (prog.attr & 1) as i64;
         let cp = if ch.note_pan & 0x80 != 0 { ch.pan } else { s8(ch.note_pan - 64).max(-63) };
-        let (gl, gr, phase) = pan_gains(pan_b, phase, cp, prog_attr, mono);
+        let (gl, gr, phase) = pan_gains(pan_b, phase, cp, prog_attr, self.mono);
         let expr = if ch.note_expr == 255 { ch.expression } else { ch.note_expr };
         let level24 = channel_level(level22, ch.volume, expr);
         let mut flags = 0x208;

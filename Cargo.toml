@@ -65,5 +65,3 @@ redundant_clone = "deny"
 implicit_clone = "deny"
 needless_pass_by_value = "deny"
 manual_let_else = "deny"
-# Left at warn until the parameter structs land (section 3).
-too_many_arguments = "warn"

@@ -12,7 +12,7 @@ use crate::items::{self, PLCOL, SKILL_SLOTS};
 use crate::menus::check_operate;
 use crate::menus::system::{push_msg_requests, str_cat};
 use crate::spr::{font_type, make_num, set_clm};
-use crate::window::{disp_button, disp_scroll_bar, disp_square_tag, set_type};
+use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
 use crate::world::CharInfo;
 use piney_data::volume::Volume;
 
@@ -211,7 +211,11 @@ pub fn tab_frame(m: &mut MenuCtrl, x: &Ctx, tag: &[u8], item_page: bool) {
         i32::from(l.select) + i32::from(l.page) * 20
     };
     let (a, fr) = (m.alpha, x.frame_rate);
-    m.cursor.disp(&mut m.win, 39.0, from_int((i32::from(l.select) - i32::from(l.dy)) * 20 + 112), w, sn, a, df, fr);
+    m.cursor.disp(
+        &mut m.win,
+        SelectBox { x: 39.0, y: from_int((i32::from(l.select) - i32::from(l.dy)) * 20 + 112), w, sn, alpha: a, df },
+        fr,
+    );
 }
 
 /// `SkillMenuDisp`.

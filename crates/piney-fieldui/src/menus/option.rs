@@ -191,14 +191,24 @@ pub fn extract_setting(m: &mut MenuCtrl, i: usize, s: &[u8]) {
     m.setting_text[i] = s.to_vec();
 }
 
+/// Where [`MenuCtrl::select_xy`] moves a list's `sx` and `sy`: the ends
+/// of each, the ends it stops at (`lim`: 1 for x, 2 for y) and the steps.
+#[derive(Clone, Copy, Debug)]
+pub struct PadRange {
+    pub x: (i16, i16),
+    pub y: (i16, i16),
+    pub lim: i32,
+    pub step: (i16, i16),
+}
+
 impl MenuCtrl {
     /// `SelectXY(x0, x1, y0, y1, lim, dx, dy)` (0x00526730): down / up
     /// (repeat bits) move the list's `sy` by `dy` within y0..=y1, right /
     /// left its `sx` by `dx` within x0..=x1, sound 17 at each; past an end
     /// it stops there with `lim` bit 2 (y) or 1 (x), else wraps to the
     /// other end. Returns 1 for a y move, 2 for an x move.
-    #[allow(clippy::too_many_arguments)]
-    pub fn select_xy(&mut self, x0: i16, x1: i16, y0: i16, y1: i16, lim: i32, dx: i16, dy: i16, x: &mut Ctx) -> i32 {
+    pub fn select_xy(&mut self, range: PadRange, x: &mut Ctx) -> i32 {
+        let PadRange { x: (x0, x1), y: (y0, y1), lim, step: (dx, dy) } = range;
         let repeat = x.pad.repeat.bits();
         let li = list_index(self);
         let mut r = 0;
@@ -432,7 +442,7 @@ pub fn screen_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         1 => {
             m.wait_count = m.wait_count.wrapping_add(1) % 30;
-            m.select_xy(0, 96, 0, 32, 3, 3, 1, x);
+            m.select_xy(PadRange { x: (0, 96), y: (0, 32), lim: 3, step: (3, 1) }, x);
             let l = &m.lists[li];
             let (ox, oy) = (l.sx.wrapping_sub(48), l.sy.wrapping_sub(16));
             x.req.push(Request::DisplayOffset { x: i32::from(ox), y: i32::from(oy) });

@@ -62,6 +62,15 @@ pub struct Ctx {
     pub uploads: Vec<piney_draw::Upload>,
 }
 
+/// The first `count` glyphs (-1 all) of `s`, its name codes read from
+/// `names`.
+#[derive(Clone, Copy)]
+pub struct TextRun<'a> {
+    pub s: &'a [u8],
+    pub names: &'a crate::draw::kanji::Names,
+    pub count: i32,
+}
+
 impl Ctx {
     pub fn new(view: View) -> Self {
         Ctx { layers: Layers::default(), view, fog_blend: None, uploads: Vec::new() }
@@ -78,29 +87,19 @@ impl Ctx {
         s: &[u8],
         names: &crate::draw::kanji::Names,
     ) {
-        let quads = k.disp(fonts, s, -1, view, names);
-        if quads.is_empty() {
-            return;
-        }
-        let id = self.uploads.len() as u32;
-        self.uploads.push(k.upload(id, fonts));
-        let blend = Blend::TABLE[k.alpha_blend.min(8)];
-        let prims = quads.iter().map(|q| Cmd::Prim(crate::draw::kanji::quad_prim(q, view, id, blend))).collect();
-        self.layers.prepend(layer, prims);
+        self.disp_count(fonts, k, layer, view, TextRun { s, names, count: -1 });
     }
 
-    /// `ccKanji::Disp(str, count)`: the first `count` glyphs (-1 all).
-    #[allow(clippy::too_many_arguments)]
+    /// `ccKanji::Disp(str, count)`, as [`Ctx::disp`].
     pub fn disp_count(
         &mut self,
         fonts: &crate::draw::kanji::Fonts,
         k: &mut crate::draw::kanji::Kanji,
         layer: i16,
         view: &crate::draw::view::LayerView,
-        s: &[u8],
-        names: &crate::draw::kanji::Names,
-        count: i32,
+        text: TextRun,
     ) {
+        let TextRun { s, names, count } = text;
         let quads = k.disp(fonts, s, count, view, names);
         if quads.is_empty() {
             return;
@@ -509,7 +508,8 @@ impl Anm {
         }
         let rows = self.uv_rows(file);
         for inst in self.instances() {
-            draw_model_z(ctx, layer, &view, file, &inst, self.localtp, &rows, self.zenable);
+            let how = DrawHow { localtp: self.localtp, rows: &rows, zenable: self.zenable };
+            draw_model_z(ctx, layer, &view, file, &inst, how);
         }
     }
 }
@@ -538,22 +538,22 @@ pub fn draw_model_on(
     localtp: f32,
     rows: &HashMap<u32, [u8; 2]>,
 ) {
-    draw_model_z(ctx, layer, view, file, inst, localtp, rows, true);
+    draw_model_z(ctx, layer, view, file, inst, DrawHow { localtp, rows, zenable: true });
 }
 
-/// [`draw_model_on`] with the depth test on or off (`TEST_1`'s ZTE, which
+/// An animation's own part in how its models are drawn: its transparency,
+/// its materials' texture rows, and the depth test (`TEST_1`'s ZTE, which
 /// `ccObj::SetRenderState(CCRS_ZENABLE)` sets): off, every pixel passes.
-#[allow(clippy::too_many_arguments)]
-fn draw_model_z(
-    ctx: &mut Ctx,
-    layer: i16,
-    view: &View,
-    file: &SceneFile,
-    inst: &Instance,
+#[derive(Clone, Copy)]
+struct DrawHow<'a> {
     localtp: f32,
-    rows: &HashMap<u32, [u8; 2]>,
+    rows: &'a HashMap<u32, [u8; 2]>,
     zenable: bool,
-) {
+}
+
+/// [`draw_model_on`] with the depth test on or off.
+fn draw_model_z(ctx: &mut Ctx, layer: i16, view: &View, file: &SceneFile, inst: &Instance, how: DrawHow) {
+    let DrawHow { localtp, rows, zenable } = how;
     let tp = localtp * inst.alpha;
     if tp < MIN_TRANSPARENCY {
         return;

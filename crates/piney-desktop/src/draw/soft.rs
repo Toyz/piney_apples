@@ -193,6 +193,18 @@ struct V {
     f: f32,
 }
 
+/// A pixel to plot: its place, depth, colour, texture coordinates and the
+/// vertices' fog there.
+#[derive(Clone, Copy)]
+struct Fragment {
+    px: usize,
+    py: usize,
+    z: f32,
+    c: [f32; 4],
+    uv: Option<(f32, f32)>,
+    vf: f32,
+}
+
 #[derive(Clone)]
 struct Raster<'a> {
     state: &'a DrawState,
@@ -305,8 +317,8 @@ impl Canvas {
         self.px.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect()
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn plot(&mut self, r: &Raster, px: usize, py: usize, z: f32, c: [f32; 4], uv: Option<(f32, f32)>, vf: f32) {
+    fn plot(&mut self, r: &Raster, at: Fragment) {
+        let Fragment { px, py, z, c, uv, vf } = at;
         let s = &r.state.scissor;
         if px < s.x0 as usize || px > s.x1 as usize || py < s.y0 as usize || py > s.y1 as usize {
             return;
@@ -416,7 +428,7 @@ impl Canvas {
                     if r.gouraud { std::array::from_fn(|k| w0 * a.c[k] + w1 * b.c[k] + w2 * c.c[k]) } else { r.flat };
                 let uv = r.tex.map(|_| ((w0 * a.u + w1 * b.u + w2 * c.u) / q, (w0 * a.v + w1 * b.v + w2 * c.v) / q));
                 let vf = w0 * a.f + w1 * b.f + w2 * c.f;
-                self.plot(r, px as usize, py as usize, z, col, uv, vf);
+                self.plot(r, Fragment { px: px as usize, py: py as usize, z, c: col, uv, vf });
             }
         }
     }
@@ -431,7 +443,7 @@ impl Canvas {
             for px in px0..px1 {
                 let fx = if b.x != a.x { (px as f32 - a.x) / (b.x - a.x) } else { 0.0 };
                 let uv = r.tex.map(|_| (a.u + (b.u - a.u) * fx, a.v + (b.v - a.v) * fy));
-                self.plot(r, px as usize, py as usize, 0.0, b.c, uv, 255.0);
+                self.plot(r, Fragment { px: px as usize, py: py as usize, z: 0.0, c: b.c, uv, vf: 255.0 });
             }
         }
     }

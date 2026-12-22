@@ -8,6 +8,7 @@
 use piney_data::archive::Archive;
 use piney_data::names;
 use piney_desktop::draw::anm::Ctx as DrawCtx;
+use piney_desktop::draw::anm::TextRun;
 use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names, expand, extract};
 use piney_desktop::draw::sprite::Sprite;
 use piney_desktop::draw::view::View;
@@ -271,7 +272,7 @@ pub fn draw(
                 k.colour = *rgba;
                 k.dx = *dx;
                 k.dy = *dy;
-                ctx.disp_count(fonts, &mut k, MENU_LAYER, &view, text, names, *count);
+                ctx.disp_count(fonts, &mut k, MENU_LAYER, &view, TextRun { s: text, names, count: *count });
             }
             Draw::Kanji { text, packets, kt, .. } => {
                 if packets.is_empty() {

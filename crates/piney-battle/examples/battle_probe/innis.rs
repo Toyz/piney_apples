@@ -116,7 +116,12 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
     drop(held);
     post.apply(&cams, &mut boss.base);
     blur.apply(&out);
-    let line = frame_json(&boss, &scene, me, &out, &rand, &cc.borrow(), &menu.words, &blur.json());
+    let line = frame_json(
+        &boss,
+        &scene,
+        me,
+        Rest { out: &out, rand: &rand, cc: &cc.borrow(), menu: &menu.words, blur: &blur.json() },
+    );
     lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     for f in 0..frames {
         let env =
@@ -201,7 +206,12 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
             menu.take(o);
         }
         blur.apply(&out[pre..]);
-        let line = frame_json(&boss, &scene, me, &out, &rand, &cc.borrow(), &menu.words, &blur.json());
+        let line = frame_json(
+            &boss,
+            &scene,
+            me,
+            Rest { out: &out, rand: &rand, cc: &cc.borrow(), menu: &menu.words, blur: &blur.json() },
+        );
         lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     }
     format!("[{}]", lines.join(","))
@@ -211,17 +221,18 @@ fn v3(v: &V4) -> String {
     format!("{},{},{}", v[0], v[1], v[2])
 }
 
-#[allow(clippy::too_many_arguments)]
-fn frame_json(
-    b: &Boss,
-    scene: &Scene,
-    me: usize,
-    out: &[Out],
-    rand: &Rand,
-    cc: &Genrand,
-    menu: &[i32; 6],
-    blur: &str,
-) -> String {
+/// The rest of what a frame's line shows, past the boss and its scene.
+#[derive(Clone, Copy)]
+struct Rest<'a> {
+    out: &'a [Out],
+    rand: &'a Rand,
+    cc: &'a Genrand,
+    menu: &'a [i32; 6],
+    blur: &'a str,
+}
+
+fn frame_json(b: &Boss, scene: &Scene, me: usize, rest: Rest) -> String {
+    let Rest { out, rand, cc, menu, blur } = rest;
     let s = &b.systems;
     let (Some(x), Some(ims), Some(wave)) = (s.get::<Innis>(), s.get::<Images>(), s.get::<Wave>()) else {
         return "{}".into();

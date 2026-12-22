@@ -9,15 +9,16 @@
 
 use piney_desktop::eef::{add, div, from_int, mul, sub};
 
+use crate::spr::Grid;
 use crate::spr::Spr;
 
 /// `ccMenuWindow::SetType(t)` (0x001b8150): the cell grid.
 pub fn set_type(s: &mut Spr, t: i32) {
     match t {
-        0 => s.set_grid(9, 16, 9.0, 16.0, 0, 512, 28),
-        2 => s.set_grid(16, 16, 16.0, 16.0, 0, 768, 16),
-        3 => s.set_grid(24, 24, 24.0, 24.0, 2048, 1024, 2),
-        _ => s.set_grid(14, 16, 14.0, 16.0, 0, 0, 18),
+        0 => s.set_grid(Grid::cells((9, 16), (0, 512), 28)),
+        2 => s.set_grid(Grid::cells((16, 16), (0, 768), 16)),
+        3 => s.set_grid(Grid::cells((24, 24), (2048, 1024), 2)),
+        _ => s.set_grid(Grid::cells((14, 16), (0, 0), 18)),
     }
 }
 
@@ -497,6 +498,19 @@ impl Default for Cursor {
     }
 }
 
+/// `DispSelectCursol`'s arguments: the bar at (`x`, `y`), `w` cells wide,
+/// over row `sn` (a new `sn` starts a new bar), at `alpha`; `df` picks the
+/// fading bars (2), the wing easing after them (1) and the pointer (4).
+#[derive(Clone, Copy, Debug)]
+pub struct SelectBox {
+    pub x: f32,
+    pub y: f32,
+    pub w: i32,
+    pub sn: i32,
+    pub alpha: i32,
+    pub df: i32,
+}
+
 impl Cursor {
     /// `InitCursol(f)` (0x001b78b0).
     pub fn init(&mut self, f: bool) {
@@ -507,11 +521,9 @@ impl Cursor {
         self.page_da = 0;
     }
 
-    /// `DispSelectCursol(x, y, w, sn, a, df)` (0x001b7910) on `s`: the
-    /// fading bars (df & 2), the wing easing after them (df & 1), and the
-    /// pointer (df & 4).
-    #[allow(clippy::too_many_arguments)]
-    pub fn disp(&mut self, s: &mut Spr, x: f32, y: f32, w: i32, sn: i32, alpha: i32, df: i32, frame_rate: u32) {
+    /// `DispSelectCursol(x, y, w, sn, a, df)` (0x001b7910) on `s`.
+    pub fn disp(&mut self, s: &mut Spr, b: SelectBox, frame_rate: u32) {
+        let SelectBox { x, y, w, sn, alpha, df } = b;
         let rate = frame_rate as i32;
         if self.sel == -2 {
             for k in 0..6 {

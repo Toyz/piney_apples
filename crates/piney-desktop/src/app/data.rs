@@ -198,9 +198,21 @@ fn se(x: &mut MailCtx, s: Se) {
     x.req.push(Request::Se(s));
 }
 
-/// `ccKanji::Disp(s, -1)` on a kanji of this colour at (dx, dy).
-#[allow(clippy::too_many_arguments)]
-fn disp(x: &mut MailCtx, name: &str, layer: i16, view: &LayerView, dx: f32, dy: f32, rgba: [u8; 4], s: &[u8]) {
+/// A `ccKanji` of this screen's: its name in the trace, its layer and
+/// view, its place and its colour.
+#[derive(Clone, Copy)]
+struct Line<'a> {
+    name: &'a str,
+    layer: i16,
+    view: &'a LayerView,
+    dx: f32,
+    dy: f32,
+    rgba: [u8; 4],
+}
+
+/// `ccKanji::Disp(s, -1)` on `line`.
+fn disp(x: &mut MailCtx, line: Line, s: &[u8]) {
+    let Line { name, layer, view, dx, dy, rgba } = line;
     event(|| {
         format!(
             "[\"disp\",\"{name}\",{layer},{},{},[{},{},{},{}],\"{}\"]",
@@ -687,8 +699,9 @@ impl Data {
         } else {
             (sel(&self.strings.yes), self.strings.no.clone(), yes_y)
         };
-        disp(x, "diakanji[1]", CUR_LAYER, &view, tx, yes_y, rgba, &yes);
-        disp(x, "diakanji[0]", CUR_LAYER, &view, tx, no_y, rgba, &no);
+        let line = |name, dy| Line { name, layer: CUR_LAYER, view: &view, dx: tx, dy, rgba };
+        disp(x, line("diakanji[1]", yes_y), &yes);
+        disp(x, line("diakanji[0]", no_y), &no);
         let cx = to_int(add(35.0, YNPOS[0]));
         let cy = to_int(add(2.0, cur_y));
         self.time_alpha_cur_draw(x, cx, cy, true);
@@ -826,16 +839,9 @@ impl Data {
         let lines = msg.and_then(|m| self.strings.messages[m].clone()).unwrap_or_default();
         for (i, l) in lines.iter().enumerate() {
             let dy = add(INFO_MOJIPOS[1], from_int(16 * i as i32));
-            disp(
-                x,
-                &format!("infokanji[{i}]"),
-                INFO_LAYER,
-                &view,
-                INFO_MOJIPOS[0],
-                dy,
-                kanji::shared().sprite_color_table[7],
-                l,
-            );
+            let rgba = kanji::shared().sprite_color_table[7];
+            let name = &format!("infokanji[{i}]");
+            disp(x, Line { name, layer: INFO_LAYER, view: &view, dx: INFO_MOJIPOS[0], dy, rgba }, l);
         }
         let n = lines.len() as i32;
         if pn & (code::ACK | code::ERROR) != 0 {
@@ -874,6 +880,7 @@ impl Data {
         };
         let view = self.info_view;
         let (mx, my) = (MOJIPOS[0], MOJIPOS[1]);
+        let at = |name, dy, rgba| Line { name, layer: INFO_LAYER, view: &view, dx: mx, dy, rgba };
         if r.status != 0 {
             let lv = [st.lv.as_slice(), &dec2sjis(i32::from(r.level), 2, 2)].concat();
             let time = [
@@ -886,14 +893,14 @@ impl Data {
                 &dec2sjis(second, 2, 2),
             ]
             .concat();
-            disp(x, "kanji[3]", INFO_LAYER, &view, mx, my, colour, &par);
-            disp(x, "kanji[4]", INFO_LAYER, &view, mx, add(16.0, my), colour, &line);
-            disp(x, "kanji[0]", INFO_LAYER, &view, mx, add(32.0, my), colour, &lv);
-            disp(x, "kanji[1]", INFO_LAYER, &view, mx, add(48.0, my), colour, &name);
-            disp(x, "kanji[2]", INFO_LAYER, &view, mx, add(64.0, my), colour, &time);
+            disp(x, at("kanji[3]", my, colour), &par);
+            disp(x, at("kanji[4]", add(16.0, my), colour), &line);
+            disp(x, at("kanji[0]", add(32.0, my), colour), &lv);
+            disp(x, at("kanji[1]", add(48.0, my), colour), &name);
+            disp(x, at("kanji[2]", add(64.0, my), colour), &time);
         } else {
             let nodeta = st.nodeta.clone();
-            disp(x, "kanji[2]", INFO_LAYER, &view, mx, add(16.0, my), kanji::shared().sprite_color_table[7], &nodeta);
+            disp(x, at("kanji[2]", add(16.0, my), kanji::shared().sprite_color_table[7]), &nodeta);
         }
     }
 

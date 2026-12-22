@@ -13,8 +13,10 @@ use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_MOVE, SE_OK};
 use crate::items::{self, ITEMS, Item};
 use crate::menus::personal::key;
 use crate::menus::system::str_cat;
-use crate::spr::{font_type, make_signed_num, set_clm};
-use crate::window::{disp_button, disp_line_h, disp_line_v, disp_square, disp_target, set_type};
+use crate::panel::FacePanel;
+use crate::panel::face_panel;
+use crate::spr::{Grid, font_type, make_signed_num, set_clm};
+use crate::window::{SelectBox, disp_button, disp_line_h, disp_line_v, disp_square, disp_target, set_type};
 use crate::world::CharInfo;
 use piney_data::volume::Volume;
 
@@ -350,7 +352,7 @@ pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     }
     m.item_icon.set_colour(7);
     m.item_icon.set_alpha(a);
-    crate::panel::face_panel(m, x, 39.0, 0.0, a, slot, &c, 0x8080_8080, 0);
+    face_panel(m, x, &c, FacePanel { x: 39.0, y: 0.0, a, cnum: slot, fcol: 0x8080_8080, fcol2: 0 });
     font_type(&mut m.font, 1);
     m.font.set_colour(7);
     m.font.set_alpha(a);
@@ -395,7 +397,7 @@ pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         k6.make_packet(k + 1);
     }
     let ic = &mut m.item_icon;
-    ic.set_grid(14, 16, 14.0, 16.0, 0, 0x1200, 9);
+    ic.set_grid(Grid::ITEM_ICONS);
     let weapon_icon = match job {
         1 => 3,
         2 => 5,
@@ -452,7 +454,11 @@ pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         }
     }
     let fr = x.frame_rate;
-    m.cursor.disp(&mut m.win, from_int(cx), from_int(cy), cw, sy + sx * 10, a, 3, fr);
+    m.cursor.disp(
+        &mut m.win,
+        SelectBox { x: from_int(cx), y: from_int(cy), w: cw, sn: sy + sx * 10, alpha: a, df: 3 },
+        fr,
+    );
 }
 
 /// `ccGetParamColor(a, b)` (0x0056a990): 20 when `a` rose over `b`, 23
@@ -540,7 +546,7 @@ pub fn param_disp(m: &mut MenuCtrl, x: &Ctx, px: f32, py: f32, now: &[i16; 16], 
     }
     f24 = add(f24, 82.0);
     let ic = &mut m.item_icon;
-    ic.set_grid(14, 16, 14.0, 16.0, 0, 0x1400, 9);
+    ic.set_grid(Grid::ATTR_ICONS);
     for r in 0..4 {
         ic.dx = f24;
         ic.dy = rows(r);
@@ -995,7 +1001,7 @@ pub fn equip_status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     k6.dy = 90.0;
     k6.make_packet(1);
     let ic = &mut m.item_icon;
-    ic.set_grid(14, 16, 14.0, 16.0, 0, 0x1200, 9);
+    ic.set_grid(Grid::ITEM_ICONS);
     ic.dx = 50.0;
     ic.dy = 88.0;
     ic.make_packet(x.texts.items.item_icon(m.item_num >> 16));
@@ -1022,5 +1028,9 @@ pub fn equip_status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         }
     }
     let fr = x.frame_rate;
-    m.cursor.disp(&mut m.win, from_int(cx), from_int(cy), cw, sy + sx * 10, a, 3, fr);
+    m.cursor.disp(
+        &mut m.win,
+        SelectBox { x: from_int(cx), y: from_int(cy), w: cw, sn: sy + sx * 10, alpha: a, df: 3 },
+        fr,
+    );
 }

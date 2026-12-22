@@ -8,6 +8,8 @@ use piney_desktop::eef::add;
 use crate::ctrl::{Ctx, MenuCtrl};
 use crate::disp::member_name;
 use crate::menus::system::str_cat;
+use crate::panel::FacePanel;
+use crate::panel::face_panel;
 use crate::spr::{font_type, make_num, set_clm};
 use crate::window::{disp_square, set_type};
 use crate::world::CharInfo;
@@ -96,7 +98,7 @@ pub fn party_in_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         ..CharInfo::default()
     };
     let a = m.alpha;
-    crate::panel::face_panel(m, x, 220.0, 96.0, a, 3, &c, 0x8080_8080, 0);
+    face_panel(m, x, &c, FacePanel { x: 220.0, y: 96.0, a, cnum: 3, fcol: 0x8080_8080, fcol2: 0 });
     font_type(&mut m.font, 1);
     m.font.set_colour(7);
     m.font.set_alpha(a);

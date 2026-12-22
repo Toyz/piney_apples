@@ -19,6 +19,7 @@ use piney_event::host::{
     NpcCommand, Party, PcCommand, StoryArea, Wait,
 };
 use piney_fieldui::FieldUi;
+use piney_fieldui::menus::talk::SpcItem;
 
 use crate::host::field_host::{FieldState, SceneChange};
 use crate::host::stream::{FileList, StreamPlayer};
@@ -661,8 +662,8 @@ impl<W: HostWorld> Host for EvHost<'_, W> {
         let code = i32::from(pc);
         let Some((w, h)) = self.world.spc_item(code) else { return false };
         self.st.log(format!("add_spc_item {pc} {category} {id} {num}"));
-        let (c, i, n) = (i32::from(category), i32::from(id), i32::from(num));
-        self.ui.add_spc_item(&w, self.world.state_mut(), h, code, c, i, n);
+        let item = SpcItem { member: h, sid: code, cat: i32::from(category), id: i32::from(id), num: i32::from(num) };
+        self.ui.add_spc_item(&w, self.world.state_mut(), item);
         true
     }
 

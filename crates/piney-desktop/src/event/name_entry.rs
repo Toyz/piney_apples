@@ -1105,6 +1105,16 @@ fn hex(s: &[u8]) -> String {
     s.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// One of the screen's `ccKanji`s: its name and index in the trace, its
+/// type and its alpha.
+#[derive(Clone, Copy)]
+struct Line<'a> {
+    name: &'a str,
+    i: Option<usize>,
+    kt: Kt,
+    alpha: i32,
+}
+
 /// An object's name for the trace: `List[3]`, `Windows`.
 fn label(name: &str, i: Option<usize>) -> String {
     match i {
@@ -1365,18 +1375,8 @@ impl NameEntry {
     }
 
     /// A `ccKanji::Disp(text, -1)` on the layer, which sends at once.
-    #[allow(clippy::too_many_arguments)]
-    fn kanji(
-        &self,
-        ctx: &mut Ctx,
-        names: &Names,
-        name: &str,
-        i: Option<usize>,
-        kt: Kt,
-        alpha: i32,
-        (dx, dy): (i32, i32),
-        text: &[u8],
-    ) {
+    fn kanji(&self, ctx: &mut Ctx, names: &Names, line: Line, (dx, dy): (i32, i32), text: &[u8]) {
+        let Line { name, i, kt, alpha } = line;
         let text = cstr(text);
         let c = kanji::shared().sprite_color_table[7];
         let colour = [c[0], c[1], c[2], alpha as u8];
@@ -1528,6 +1528,11 @@ impl NameEntry {
         }
         let (mut grid, mut dialog) = (false, false);
         let (ix, iy) = pos::INFO;
+        let line = |name, i, kt, alpha| Line { name, i: Some(i), kt, alpha };
+        let info = |i| line("Info", i, Kt::LargeProportional, a.info);
+        let name_info = |i| line("NameInfo", i, Kt::LargeProportional, a.name_info);
+        let real_name = |i| line("RealName", i, Kt::LargeFixed, a.real_name);
+        let name_prev = |i, kt| line("NamePrev", i, kt, a.name_prev);
         match act {
             1 | 19 => {
                 let page = t.info.get(l.info_count.max(0) as usize);
@@ -1541,16 +1546,7 @@ impl NameEntry {
                 };
                 if let Some(page) = page {
                     for (i, &(dx, dy)) in at.iter().enumerate() {
-                        self.kanji(
-                            ctx,
-                            names,
-                            "Info",
-                            Some(i),
-                            Kt::LargeProportional,
-                            a.info,
-                            (ix + dx, iy + dy),
-                            &page[i],
-                        );
+                        self.kanji(ctx, names, info(i), (ix + dx, iy + dy), &page[i]);
                     }
                 }
             }
@@ -1558,13 +1554,12 @@ impl NameEntry {
                 dialog = true;
                 let (nx, ny) = pos::NAME_INFO;
                 let (fx, fy) = pos::F_AFF;
-                let lp = Kt::LargeProportional;
-                self.kanji(ctx, names, "NameInfo", Some(0), lp, a.name_info, (nx, ny), &t.entry_name);
-                self.kanji(ctx, names, "NameInfo", Some(1), lp, a.name_info, (nx, ny + 50), &t.entry_game_name);
-                self.kanji(ctx, names, "Info", Some(0), lp, a.info, (fx, fy), &t.affirmation[0]);
-                self.kanji(ctx, names, "Info", Some(1), lp, a.info, (fx, fy + 20), &t.affirmation[1]);
-                self.kanji(ctx, names, "Info", Some(2), lp, a.info, (fx + 80, fy + 70), &t.yes);
-                self.kanji(ctx, names, "Info", Some(3), lp, a.info, (fx + 80, fy + 90), &t.no);
+                self.kanji(ctx, names, name_info(0), (nx, ny), &t.entry_name);
+                self.kanji(ctx, names, name_info(1), (nx, ny + 50), &t.entry_game_name);
+                self.kanji(ctx, names, info(0), (fx, fy), &t.affirmation[0]);
+                self.kanji(ctx, names, info(1), (fx, fy + 20), &t.affirmation[1]);
+                self.kanji(ctx, names, info(2), (fx + 80, fy + 70), &t.yes);
+                self.kanji(ctx, names, info(3), (fx + 80, fy + 90), &t.no);
             }
             3 | 7 => {
                 grid = true;
@@ -1588,7 +1583,7 @@ impl NameEntry {
                     } else {
                         Texts::row_str(if act == 3 { ne::shared().hira_block } else { ne::shared().eigo_block }, s)
                     };
-                    self.kanji(ctx, names, name, Some(s), Kt::LargeFixed, alpha, at, &text);
+                    self.kanji(ctx, names, line(name, s, Kt::LargeFixed, alpha), at, &text);
                 }
             }
             // The kana, symbol and kanji grids (5, 9, 11) are not reached.
@@ -1598,59 +1593,62 @@ impl NameEntry {
         if grid {
             let (ex, ey) = pos::ENTER_END;
             let menu = t.menu.get(l.cur_act.max(0) as usize).cloned().unwrap_or_default();
-            self.kanji(ctx, names, "EnterEnd", None, Kt::SmallProportional, a.menu, (ex, ey), &menu);
+            self.kanji(
+                ctx,
+                names,
+                Line { name: "EnterEnd", i: None, kt: Kt::SmallProportional, alpha: a.menu },
+                (ex, ey),
+                &menu,
+            );
             match l.cur_act {
                 1 => self.logic.disp_cur = (ex - 26, ey - 16),
                 2 => self.logic.disp_cur = (ex + 82, ey - 16),
                 3 => self.logic.disp_cur = (ex + 200, ey - 16),
                 _ => {}
             }
-            let lp = Kt::LargeProportional;
             let act = l.name_act.clamp(0, 2) as usize;
             if l.err != 0 {
                 let e = &t.str_msg[3];
                 match l.err {
-                    1 => self.kanji(ctx, names, "Info", Some(0), lp, a.info, (mx + 7, my), &e[0]),
-                    2 => self.kanji(ctx, names, "Info", Some(0), lp, a.info, (mx + 7, my), &e[1]),
+                    1 => self.kanji(ctx, names, info(0), (mx + 7, my), &e[0]),
+                    2 => self.kanji(ctx, names, info(0), (mx + 7, my), &e[1]),
                     3 => {
-                        self.kanji(ctx, names, "Info", Some(0), lp, a.info, (mx + 7, my), &e[2]);
-                        self.kanji(ctx, names, "Info", Some(1), lp, a.info, (mx + 7, my + 20), &e[3]);
+                        self.kanji(ctx, names, info(0), (mx + 7, my), &e[2]);
+                        self.kanji(ctx, names, info(1), (mx + 7, my + 20), &e[3]);
                     }
                     _ => {}
                 }
             } else {
                 match l.cur_act {
-                    1 => self.kanji(ctx, names, "Info", Some(0), lp, a.info, (mx + 7, my), &t.reset[act]),
-                    2 => self.kanji(ctx, names, "Info", Some(0), lp, a.info, (mx + 7, my), &t.all_reset),
-                    3 => self.kanji(ctx, names, "Info", Some(0), lp, a.info, (mx + 7, my), &t.enter),
+                    1 => self.kanji(ctx, names, info(0), (mx + 7, my), &t.reset[act]),
+                    2 => self.kanji(ctx, names, info(0), (mx + 7, my), &t.all_reset),
+                    3 => self.kanji(ctx, names, info(0), (mx + 7, my), &t.enter),
                     _ => {
                         let m = &t.str_msg[act];
-                        self.kanji(ctx, names, "Info", Some(0), lp, a.info, (mx + 7, my), &m[0]);
-                        self.kanji(ctx, names, "Info", Some(1), lp, a.info, (mx + 7, my + 20), &m[1]);
+                        self.kanji(ctx, names, info(0), (mx + 7, my), &m[0]);
+                        self.kanji(ctx, names, info(1), (mx + 7, my + 20), &m[1]);
                     }
                 }
             }
         }
         if dialog && l.name_act == 2 {
             let (nx, ny) = pos::NAME_INFO;
-            let lf = Kt::LargeFixed;
-            self.kanji(ctx, names, "RealName", Some(0), lf, a.real_name, (nx, ny + 20), &l.entry_name);
-            self.kanji(ctx, names, "RealName", Some(1), lf, a.real_name, (nx, ny + 70), &l.entry_game_name);
+            self.kanji(ctx, names, real_name(0), (nx, ny + 20), &l.entry_name);
+            self.kanji(ctx, names, real_name(1), (nx, ny + 70), &l.entry_game_name);
         }
         if grid {
             let (px, py) = pos::NAME_PREV;
             let act = l.name_act.clamp(0, 2) as usize;
             let sp = Kt::SmallProportional;
-            let p = a.name_prev;
-            self.kanji(ctx, names, "NamePrev", Some(1), sp, p, (px, py), &t.labels[act][0]);
-            self.kanji(ctx, names, "NamePrev", Some(2), sp, p, (px, py + 45), &t.labels[act][1]);
+            self.kanji(ctx, names, name_prev(1, sp), (px, py), &t.labels[act][0]);
+            self.kanji(ctx, names, name_prev(2, sp), (px, py + 45), &t.labels[act][1]);
             let (first, second): (&[u8], &[u8]) = match l.name_act {
                 0 => (&l.sur_name, &l.game_name),
                 1 => (&l.temp_name, &l.game_name),
                 _ => (&l.sur_name, &l.temp_name),
             };
-            self.kanji(ctx, names, "NamePrev", Some(4), Kt::LargeFixed, p, (px, py + 20), first);
-            self.kanji(ctx, names, "NamePrev", Some(5), Kt::LargeFixed, p, (px, py + 60), second);
+            self.kanji(ctx, names, name_prev(4, Kt::LargeFixed), (px, py + 20), first);
+            self.kanji(ctx, names, name_prev(5, Kt::LargeFixed), (px, py + 60), second);
         }
     }
 

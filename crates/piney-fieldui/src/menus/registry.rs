@@ -14,9 +14,9 @@ use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK};
 use crate::menus::flag_race::wallpaper;
 use crate::menus::system::{extract_menu, item_rows, str_cat};
-use crate::spr::{font_type, set_clm};
+use crate::spr::{Grid, font_type, set_clm};
 use crate::talk::{self, MenuTail, Then};
-use crate::window::{disp_button, disp_scroll_bar, disp_square_tag, set_type};
+use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
 
 /// `ccSeOn(74)`: a desktop item's sound.
 const SE_DESKTOP: i32 = 74;
@@ -630,7 +630,7 @@ pub fn item_list_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.kanji.set_alpha(ka);
     m.item_icon.set_alpha(ka);
     set_type(&mut m.win, 1);
-    m.item_icon.set_grid(14, 16, 14.0, 16.0, 0, 0x1200, 9);
+    m.item_icon.set_grid(Grid::ITEM_ICONS);
     (m.win.dx, m.win.dy) = (39.0, 96.0);
     disp_square_tag(&mut m.win, i32::from(l.x), i32::from(l.y), i32::from(l.page), i32::from(l.page_num), 8);
     if l.y < l.my {
@@ -654,7 +654,11 @@ pub fn item_list_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let w = if l.y < l.my { i32::from(l.x) - 1 } else { i32::from(l.x) };
     let fr = x.frame_rate;
     let y = from_int((i32::from(l.select) - i32::from(l.dy)) * 20 + 112);
-    m.cursor.disp(&mut m.win, 39.0, y, w, i32::from(l.select) + (i32::from(l.page) << 8), a, 3, fr);
+    m.cursor.disp(
+        &mut m.win,
+        SelectBox { x: 39.0, y, w, sn: i32::from(l.select) + (i32::from(l.page) << 8), alpha: a, df: 3 },
+        fr,
+    );
     if ka <= 0 {
         return;
     }

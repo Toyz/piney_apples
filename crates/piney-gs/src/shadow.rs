@@ -191,17 +191,21 @@ fn layout(device: &wgpu::Device, sample_type: wgpu::TextureSampleType) -> wgpu::
     })
 }
 
-#[allow(clippy::too_many_arguments)]
-fn pipeline(
-    device: &wgpu::Device,
-    label: &str,
-    source: &str,
-    bind: Option<&wgpu::BindGroupLayout>,
-    buffers: &[Option<wgpu::VertexBufferLayout>],
+/// One step's pipeline: its shader after [`COMMON`], what it binds and
+/// draws into; `full` covers the target with one triangle (`vs_full`).
+#[derive(Default)]
+struct Step<'a> {
+    label: &'a str,
+    source: &'a str,
+    bind: Option<&'a wgpu::BindGroupLayout>,
+    buffers: &'a [Option<wgpu::VertexBufferLayout<'a>>],
     target: Option<wgpu::ColorTargetState>,
     depth: Option<wgpu::DepthStencilState>,
     full: bool,
-) -> wgpu::RenderPipeline {
+}
+
+fn pipeline(device: &wgpu::Device, step: Step) -> wgpu::RenderPipeline {
+    let Step { label, source, bind, buffers, target, depth, full } = step;
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(label),
         source: wgpu::ShaderSource::Wgsl(format!("{COMMON}{source}").into()),
@@ -238,6 +242,23 @@ fn pipeline(
     })
 }
 
+/// What a pass is recorded with.
+pub struct Gpu<'a> {
+    pub device: &'a wgpu::Device,
+    pub queue: &'a wgpu::Queue,
+    pub encoder: &'a mut wgpu::CommandEncoder,
+}
+
+/// The frame a pass darkens: its colour target, its Z buffer (not attached
+/// meanwhile), its size and its pixels to one of the game's each way.
+#[derive(Clone, Copy)]
+pub struct Target<'a> {
+    pub frame: &'a wgpu::TextureView,
+    pub depth: &'a wgpu::TextureView,
+    pub size: (u32, u32),
+    pub scale: u32,
+}
+
 impl ShadowGpu {
     pub fn new(device: &wgpu::Device, frame_format: wgpu::TextureFormat) -> ShadowGpu {
         let depth_layout = layout(device, wgpu::TextureSampleType::Depth);
@@ -251,13 +272,14 @@ impl ShadowGpu {
         };
         let zcopy = pipeline(
             device,
-            "shadow z copy",
-            ZCOPY,
-            Some(&depth_layout),
-            &[],
-            None,
-            Some(depth(wgpu::CompareFunction::Always, true)),
-            true,
+            Step {
+                label: "shadow z copy",
+                source: ZCOPY,
+                bind: Some(&depth_layout),
+                depth: Some(depth(wgpu::CompareFunction::Always, true)),
+                full: true,
+                ..Default::default()
+            },
         );
         let add = wgpu::BlendComponent {
             src_factor: wgpu::BlendFactor::One,
@@ -267,53 +289,56 @@ impl ShadowGpu {
         let attributes = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32];
         let count = pipeline(
             device,
-            "shadow count",
-            COUNT_SHADER,
-            None,
-            &[Some(wgpu::VertexBufferLayout {
-                array_stride: std::mem::size_of::<CountVertex>() as u64,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &attributes,
-            })],
-            Some(wgpu::ColorTargetState {
-                format: COUNT,
-                blend: Some(wgpu::BlendState { color: add, alpha: add }),
-                write_mask: wgpu::ColorWrites::RED,
-            }),
-            Some(depth(wgpu::CompareFunction::Greater, false)),
-            false,
+            Step {
+                label: "shadow count",
+                source: COUNT_SHADER,
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<CountVertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &attributes,
+                })],
+                target: Some(wgpu::ColorTargetState {
+                    format: COUNT,
+                    blend: Some(wgpu::BlendState { color: add, alpha: add }),
+                    write_mask: wgpu::ColorWrites::RED,
+                }),
+                depth: Some(depth(wgpu::CompareFunction::Greater, false)),
+                ..Default::default()
+            },
         );
         let resolve = pipeline(
             device,
-            "shadow resolve",
-            RESOLVE,
-            Some(&float_layout),
-            &[],
-            Some(wgpu::ColorTargetState { format: ALPHA, blend: None, write_mask: wgpu::ColorWrites::RED }),
-            None,
-            true,
+            Step {
+                label: "shadow resolve",
+                source: RESOLVE,
+                bind: Some(&float_layout),
+                target: Some(wgpu::ColorTargetState { format: ALPHA, blend: None, write_mask: wgpu::ColorWrites::RED }),
+                full: true,
+                ..Default::default()
+            },
         );
         // Cd - Cd As (the black's MIX), and As into the frame's alpha.
         let composite = pipeline(
             device,
-            "shadow composite",
-            COMPOSITE,
-            Some(&float_layout),
-            &[],
-            Some(wgpu::ColorTargetState {
-                format: frame_format,
-                blend: Some(wgpu::BlendState {
-                    color: wgpu::BlendComponent {
-                        src_factor: wgpu::BlendFactor::Zero,
-                        dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-                        operation: wgpu::BlendOperation::Add,
-                    },
-                    alpha: wgpu::BlendComponent::REPLACE,
+            Step {
+                label: "shadow composite",
+                source: COMPOSITE,
+                bind: Some(&float_layout),
+                target: Some(wgpu::ColorTargetState {
+                    format: frame_format,
+                    blend: Some(wgpu::BlendState {
+                        color: wgpu::BlendComponent {
+                            src_factor: wgpu::BlendFactor::Zero,
+                            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                            operation: wgpu::BlendOperation::Add,
+                        },
+                        alpha: wgpu::BlendComponent::REPLACE,
+                    }),
+                    write_mask: wgpu::ColorWrites::ALL,
                 }),
-                write_mask: wgpu::ColorWrites::ALL,
-            }),
-            None,
-            true,
+                full: true,
+                ..Default::default()
+            },
         );
         ShadowGpu { zcopy, count, resolve, composite, depth_layout, float_layout, buffers: HashMap::new() }
     }
@@ -343,20 +368,10 @@ impl ShadowGpu {
         });
     }
 
-    /// Run `pass` over the frame: `frame` its colour target, `frame_depth`
-    /// its Z buffer (not attached meanwhile).
-    #[allow(clippy::too_many_arguments)]
-    pub fn run(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        encoder: &mut wgpu::CommandEncoder,
-        frame: &wgpu::TextureView,
-        frame_depth: &wgpu::TextureView,
-        frame_size: (u32, u32),
-        scale: u32,
-        pass: &ShadowPass,
-    ) {
+    /// Run `pass` over the frame.
+    pub fn run(&mut self, gpu: Gpu, target: Target, pass: &ShadowPass) {
+        let Gpu { device, queue, encoder } = gpu;
+        let Target { frame, depth: frame_depth, size: frame_size, scale } = target;
         let (w, h) = (u32::from(pass.width), u32::from(pass.height));
         let [x0, y0, x1, y1] = pass.rect;
         if w == 0 || h == 0 || x1 <= x0 || y1 <= y0 {

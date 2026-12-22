@@ -1138,20 +1138,16 @@ fn scene_request(tables: &Tables, mut s: Scene, Acting { me, op }: SceneOp) -> S
         }
         Op::Skillmain { run: Rec(mut run), env: Rec(env), anim_done, annihilated, seed } => {
             rng = Rand(seed);
-            skill_main(
-                tables,
-                &mut s,
-                &mut run,
-                &env,
-                Main::Run { anim_done, annihilated },
-                &mut rng,
-                &mut ev,
-                &mut extra,
-            )
+            let r;
+            (r, extra) =
+                skill_main(tables, &mut s, &mut run, &env, Main::Run { anim_done, annihilated }, &mut rng, &mut ev);
+            r
         }
         Op::Noteaffect { run: Rec(mut run), env: Rec(env), kind, seed } => {
             rng = Rand(seed);
-            skill_main(tables, &mut s, &mut run, &env, Main::NoteAffect(kind), &mut rng, &mut ev, &mut extra)
+            let r;
+            (r, extra) = skill_main(tables, &mut s, &mut run, &env, Main::NoteAffect(kind), &mut rng, &mut ev);
+            r
         }
         Op::Skillcheck { runs, act } => {
             let mut sk = flow::Skills::default();
@@ -1310,9 +1306,8 @@ enum Main {
     NoteAffect(u32),
 }
 
-/// `ccSkill::Main` or its note's affect on `run`, its state and what it
-/// started written to `extra`.
-#[allow(clippy::too_many_arguments)]
+/// `ccSkill::Main` or its note's affect on `run`: what it returns, and its
+/// state and what it started as the reply's `extra`.
 fn skill_main(
     tables: &Tables,
     s: &mut Scene,
@@ -1321,8 +1316,7 @@ fn skill_main(
     pass: Main,
     rng: &mut Rand,
     ev: &mut Vec<Event>,
-    extra: &mut String,
-) -> i32 {
+) -> (i32, String) {
     let id = |p: [u32; 4]| p;
     let (anim_done, annihilated) = match pass {
         Main::Run { anim_done, annihilated } => (anim_done, annihilated),
@@ -1338,7 +1332,7 @@ fn skill_main(
             0
         }
     };
-    *extra = format!(
+    let extra = format!(
         ",\"run\":{},\"started\":{},\"resisted\":{},\"spell\":{},\"heal\":{}",
         run_state(run),
         list(out.modify.started.iter()),
@@ -1346,7 +1340,7 @@ fn skill_main(
         out.spell.map_or(-1, |s| s as i32),
         u8::from(out.heal_sound)
     );
-    r
+    (r, extra)
 }
 
 /// A `ccSkill`: `id stype status modify report hold force level count type

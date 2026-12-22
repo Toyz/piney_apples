@@ -324,7 +324,6 @@ fn mout(o: &Out) -> Option<String> {
 /// One character's generic `ccBoss`/`ccChar` fields, the same shape for
 /// Gorre and each brother (fidchell.rs's own `frame_json`'s, minus the
 /// class-specific tail).
-#[allow(clippy::too_many_arguments)]
 /// A part's fields, its gauge through its `param` (Gorre's for a brother
 /// after the drain's 21).
 fn part_json(b: &Boss, scene: &Scene, c: usize, gorre: usize) -> String {
@@ -399,7 +398,6 @@ fn buff(p0: i16) -> (usize, i16, i16) {
     (usize::from(w & 0xf), (((w >> 4) & 0xf) as i16 ^ 8) - 8, (w >> 8) as i16 * 10)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn frame_json(
     b: &Boss,
     scene: &Scene,

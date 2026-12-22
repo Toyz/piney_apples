@@ -16,10 +16,10 @@ use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::{self, Item};
 use crate::menus::merchant::{TPC_TRADE_LIST_SW, add_trade_count};
 use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
-use crate::menus::talk::{Added, SpcGift, add_spc_item, add_spc_item_after};
-use crate::spr::{Spr, font_type, make_num, set_clm};
+use crate::menus::talk::{Added, SpcGift, SpcItem, add_spc_item, add_spc_item_after};
+use crate::spr::{Grid, Spr, font_type, make_num, set_clm};
 use crate::talk::{self, MenuTail, Then};
-use crate::window::{disp_square, disp_square_sb, disp_target, set_type};
+use crate::window::{SelectBox, disp_square, disp_square_sb, disp_target, set_type};
 
 /// `tradeMenuHelp[7]` (main 0x0033ec40): the pages' help, questions and
 /// refusals, up to three lines each.
@@ -870,6 +870,12 @@ fn spc_line(x: &Ctx, t: &Trader, piece: usize, code: i32) -> Vec<u8> {
     s
 }
 
+/// Item `k` of what was offered, for the member.
+fn offered(m: &MenuCtrl, t: &Trader, k: usize) -> SpcItem {
+    let c = m.talk.drain_item[k];
+    SpcItem { member: t.handle, sid: t.id, cat: c >> 16, id: c & 0xffff, num: m.talk.temp[k] }
+}
+
 /// `proccess 10` (0x00550b2c): the first book offered, read by the member.
 fn books(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader) {
     for k in 1..4 {
@@ -878,7 +884,8 @@ fn books(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader) {
             continue;
         }
         // Books go no further than their use (no breath).
-        let _ = add_spc_item(m, x, t.handle, t.id, 12, c & 0xffff, m.talk.temp[k], true);
+        let item = offered(m, t, k);
+        let _ = add_spc_item(m, x, item, true);
         let s = spc_line(x, t, 5, c);
         open_info(m, x, [Some(&s), None, None]);
         x.se(SE_BOOK);
@@ -903,7 +910,8 @@ fn equipment(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader) -> Flow {
         m.proccess = 19;
         return Flow::Done;
     };
-    match add_spc_item(m, x, t.handle, t.id, d[k] >> 16, d[k] & 0xffff, m.talk.temp[k], true) {
+    let item = offered(m, t, k);
+    match add_spc_item(m, x, item, true) {
         Added::Done(r) => {
             equipped(m, x, t, k, r);
             Flow::Done
@@ -933,7 +941,8 @@ fn rest(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, from: usize) -> Flow {
         if c < 0 {
             continue;
         }
-        if let Added::Breathed(gift) = add_spc_item(m, x, t.handle, t.id, c >> 16, c & 0xffff, m.talk.temp[k], true) {
+        let item = offered(m, t, k);
+        if let Added::Breathed(gift) = add_spc_item(m, x, item, true) {
             return talk::breathed(talk::Tail::page(Tail::Spc { gift, then: SpcThen::Rest(k) }));
         }
     }
@@ -1115,7 +1124,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.set_colour(7);
     m.win.set_alpha(a);
     set_clm(&mut m.setting[1], 16, 0, 0, 1);
-    m.item_icon.set_grid(14, 16, 14.0, 16.0, 0, 0x1200, 9);
+    m.item_icon.set_grid(Grid::ITEM_ICONS);
     let fr = x.frame_rate;
     let mut buf = Vec::new();
     let mut row = 0i32;
@@ -1149,7 +1158,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             str_cat(&mut buf, b"", 16);
         }
         if row == n[4] - n[5] && m.exception_disp == 1 {
-            m.cursor.disp(&mut m.win, 24.0, y, 12, row, a, 3, fr);
+            m.cursor.disp(&mut m.win, SelectBox { x: 24.0, y, w: 12, sn: row, alpha: a, df: 3 }, fr);
         }
         row += 1;
         if row >= 8 {
@@ -1194,7 +1203,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             str_cat(&mut buf, b"", 16);
         }
         if row == n[6] - n[7] && m.exception_disp == 2 {
-            m.cursor.disp(&mut m.win, 278.0, y, 12, row, a, 3, fr);
+            m.cursor.disp(&mut m.win, SelectBox { x: 278.0, y, w: 12, sn: row, alpha: a, df: 3 }, fr);
         }
         row += 1;
         if row >= 8 {

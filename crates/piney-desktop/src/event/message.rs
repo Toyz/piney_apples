@@ -12,6 +12,7 @@ use piney_data::names;
 use piney_draw::TexRef;
 
 use crate::draw::anm::Ctx;
+use crate::draw::anm::TextRun;
 use crate::draw::kanji::{Fonts, Kanji, Kt, Names, extended_code, str_width};
 use crate::draw::sprite::Sprite;
 use crate::draw::view::LayerView;
@@ -862,7 +863,7 @@ pub fn render(draws: &[MsgDraw], ctx: &mut Ctx, fonts: &Fonts, names: &Names, wi
                 k.colour = *rgba;
                 k.dx = text_dx(*dx, text, *centred, fonts, names);
                 k.dy = *dy;
-                ctx.disp_count(fonts, &mut k, MENU_LAYER, &view, text, names, *count);
+                ctx.disp_count(fonts, &mut k, MENU_LAYER, &view, TextRun { s: text, names, count: *count });
             }
             MsgDraw::Send => {
                 if let Some(s) = sprite.as_mut() {

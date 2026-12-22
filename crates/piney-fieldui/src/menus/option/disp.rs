@@ -10,7 +10,7 @@ use piney_desktop::eef::{add, from_int, sub};
 use crate::ctrl::{Ctx, MenuCtrl};
 use crate::menus::option::{CAM_TYPE, OUTPUT, extract_setting, on_off_marks};
 use crate::spr::{Spr, font_type, make_signed_num, set_clm};
-use crate::window::{disp_square, set_type};
+use crate::window::{SelectBox, disp_square, set_type};
 
 fn list_index(m: &MenuCtrl) -> usize {
     m.list_at(m.menu)
@@ -79,7 +79,11 @@ pub fn controller_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     for r in 0..i32::from(l.y) {
         let y = add(f20, from_int(20 * r));
         if i32::from(l.select) == r {
-            m.cursor.disp(&mut m.win, 39.0, y, i32::from(l.x), i32::from(l.select), alpha, 3, fr);
+            m.cursor.disp(
+                &mut m.win,
+                SelectBox { x: 39.0, y, w: i32::from(l.x), sn: i32::from(l.select), alpha, df: 3 },
+                fr,
+            );
         }
         m.kanji.set_colour(if i32::from(l.index) == r { 6 } else { 7 });
         m.kanji.set_alpha(m.kanji_alpha);
@@ -291,7 +295,11 @@ pub fn on_off_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     for r in 0..i32::from(l.y) {
         let y = from_int(20 * r + 264);
         if i32::from(l.select) == r {
-            m.cursor.disp(&mut m.win, 200.0, y, i32::from(l.x), i32::from(l.select), alpha, 3, x.frame_rate);
+            m.cursor.disp(
+                &mut m.win,
+                SelectBox { x: 200.0, y, w: i32::from(l.x), sn: i32::from(l.select), alpha, df: 3 },
+                x.frame_rate,
+            );
         }
         let marked = if r == 0 { on } else { off };
         m.kanji.set_colour(if marked { 6 } else { 7 });
@@ -399,7 +407,7 @@ pub fn sound_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         m.kanji.dx = f20;
         m.kanji.dy = f21;
         if sel == r {
-            m.cursor.disp(&mut m.win, sub(f20, 14.0), f21, 12, sel, alpha, 3, fr);
+            m.cursor.disp(&mut m.win, SelectBox { x: sub(f20, 14.0), y: f21, w: 12, sn: sel, alpha, df: 3 }, fr);
         }
         m.kanji.make_packet(r);
     }
@@ -417,7 +425,11 @@ pub fn sound_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         if output == k {
             m.kanji.set_colour(6);
             if sel == 3 {
-                m.cursor.disp(&mut m.win, sub(dx, 14.0), y, 4, sel + i32::from(output), alpha, 3, fr);
+                m.cursor.disp(
+                    &mut m.win,
+                    SelectBox { x: sub(dx, 14.0), y, w: 4, sn: sel + i32::from(output), alpha, df: 3 },
+                    fr,
+                );
             }
         } else {
             m.kanji.set_colour(7);

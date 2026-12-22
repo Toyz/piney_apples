@@ -41,6 +41,7 @@ use piney_input::Pad;
 pub use ctrl::{MenuCtrl, MenuGlobals};
 pub use world::{CharInfo, Game, World};
 
+use crate::menus::talk::SpcItem;
 use crate::render::Textures;
 use crate::tables::Texts;
 
@@ -832,21 +833,10 @@ impl FieldUi {
     /// `ccMenuCtrl::AddSpcItem(ch, cat, id, num, 0)` (gcmn 0x00527950), as
     /// the events' `item_add` calls it for a companion
     /// ([`menus::talk::add_spc_item`] with no `ccThEquipMenu`, so it never
-    /// breathes): the item given to party member `sid` (`member` its
-    /// character) is worn, read or bagged; `world` is the frame's view (a
-    /// town sells what the bag cannot hold). The requests it makes wait in
-    /// the queue. Returns 0 bagged, 1 worn, 2 used.
-    #[allow(clippy::too_many_arguments)]
-    pub fn add_spc_item(
-        &mut self,
-        world: &World,
-        save: &mut SaveState,
-        member: u32,
-        sid: i32,
-        cat: i32,
-        id: i32,
-        num: i32,
-    ) -> i32 {
+    /// breathes): the item is worn, read or bagged; `world` is the frame's
+    /// view (a town sells what the bag cannot hold). The requests it makes
+    /// wait in the queue. Returns 0 bagged, 1 worn, 2 used.
+    pub fn add_spc_item(&mut self, world: &World, save: &mut SaveState, item: SpcItem) -> i32 {
         let pad = Pad::default();
         let mut x = ctrl::Ctx {
             pad: &pad,
@@ -860,7 +850,7 @@ impl FieldUi {
             target: world.target.clone(),
             target_prev: world.target_prev.clone(),
         };
-        match menus::talk::add_spc_item(&mut self.ctrl, &mut x, member, sid, cat, id, num, false) {
+        match menus::talk::add_spc_item(&mut self.ctrl, &mut x, item, false) {
             menus::talk::Added::Done(r) => r,
             menus::talk::Added::Breathed(g) => menus::talk::add_spc_item_after(&mut x, g),
         }

@@ -268,30 +268,34 @@ pub fn fog_word(fog: Option<piney_draw::Fog>) -> u32 {
     })
 }
 
+/// What VU1 draws a model's mmats with: the matrices, the lights and the
+/// fog. `morphed` and `colours` are what the EE wrote over the stored
+/// positions and colours.
+#[derive(Clone, Copy)]
+pub struct MmatInput<'a> {
+    pub morphed: Option<&'a [[i16; 3]]>,
+    pub colours: Option<&'a [[u8; 4]]>,
+    pub to_screen: Mat4,
+    pub nodes: &'a [Mat4],
+    pub lights: Option<&'a piney_draw::Lights>,
+    pub reject_outside: bool,
+    pub div_z: f32,
+    pub screen: Screen,
+    pub params: Params,
+    pub fog: u32,
+    pub depth_fog: Option<&'a piney_draw::DepthFog>,
+}
+
 /// One mmat of a model drawn through VU1: its triangles. With
 /// `reject_outside` (the lit and skinned programs) a triangle with a vertex
 /// outside the GS space or behind the camera is dropped whole; without it, as
 /// `mc_DrawTriSFast` (0x0fe), one not wholly inside is cut at [`NEAR_W`] when
 /// its last strip vertex has w below `div_z` ([`piney_draw::ModelDraw::div_z`])
 /// and dropped otherwise. Vertex alpha is VU1's (`trunc(A * t)` unlit,
-/// `trunc(0x80 * t)` lit); texture coordinates `(S + row) / 256`. `morphed`
-/// and `colours` are what the EE wrote over the stored ones.
-#[allow(clippy::too_many_arguments)]
-pub fn mmat(
-    m: &Model,
-    draw: &piney_draw::MmatDraw,
-    morphed: Option<&[[i16; 3]]>,
-    colours_edited: Option<&[[u8; 4]]>,
-    to_screen: Mat4,
-    nodes: &[Mat4],
-    lights: Option<&piney_draw::Lights>,
-    reject_outside: bool,
-    div_z: f32,
-    screen: Screen,
-    params: Params,
-    fog: u32,
-    depth_fog: Option<&piney_draw::DepthFog>,
-) -> Vec<GVertex> {
+/// `trunc(0x80 * t)` lit); texture coordinates `(S + row) / 256`.
+pub fn mmat(m: &Model, draw: &piney_draw::MmatDraw, input: MmatInput) -> Vec<GVertex> {
+    let MmatInput { morphed, colours: colours_edited, to_screen, nodes, lights, .. } = input;
+    let MmatInput { reject_outside, div_z, screen, params, fog, depth_fog, .. } = input;
     let Some(mm) = m.mmats.get(draw.index as usize) else { return Vec::new() };
     if mm.kind == Kind::Shadow || mm.triangles.is_empty() {
         return Vec::new();

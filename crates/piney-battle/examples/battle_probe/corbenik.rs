@@ -467,7 +467,6 @@ fn seed_json(scene: &Scene, s: usize) -> String {
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 fn frame_json(
     b: &Boss,
     scene: &Scene,

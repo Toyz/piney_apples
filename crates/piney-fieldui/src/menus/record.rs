@@ -18,7 +18,7 @@ use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_OK};
 use crate::menus::system::{extract_menu, str_cat};
 use crate::spr::{font_type, make_num, set_clm};
 use crate::talk::{self, MenuTail};
-use crate::window::{disp_square, set_type};
+use crate::window::{SelectBox, disp_square, set_type};
 
 /// gcmn's ":" and "999:59:59".
 pub const STR_COLON: &[u8] = b":";
@@ -349,7 +349,18 @@ pub fn record_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             disp_square(&mut m.win, i32::from(l.x), i32::from(l.y), None);
             for s0 in 0..i32::from(l.y) {
                 if i32::from(l.index) == s0 {
-                    m.cursor.disp(&mut m.win, 39.0, from_int(s0 * 20 + 112), 11, i32::from(l.index), a, 3, fr);
+                    m.cursor.disp(
+                        &mut m.win,
+                        SelectBox {
+                            x: 39.0,
+                            y: from_int(s0 * 20 + 112),
+                            w: 11,
+                            sn: i32::from(l.index),
+                            alpha: a,
+                            df: 3,
+                        },
+                        fr,
+                    );
                 }
                 m.kanji.dx = 53.0;
                 m.kanji.dy = from_int(s0 * 20 + 112);
@@ -391,12 +402,14 @@ fn files(m: &mut MenuCtrl, x: &mut Ctx, l: &crate::tables::MenuList) {
         if i32::from(l.page) == s0 {
             m.cursor.disp(
                 &mut m.win,
-                from_int(s1),
-                from_int(s0 * 20 + 80),
-                i32::from(l.x),
-                i32::from(l.page),
-                a,
-                3,
+                SelectBox {
+                    x: from_int(s1),
+                    y: from_int(s0 * 20 + 80),
+                    w: i32::from(l.x),
+                    sn: i32::from(l.page),
+                    alpha: a,
+                    df: 3,
+                },
                 fr,
             );
         }

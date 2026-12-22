@@ -13,7 +13,7 @@ use crate::items::{self, ITEMS, Item};
 use crate::menus::check_operate;
 use crate::menus::skill::tab_frame;
 use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
-use crate::spr::{font_type, make_num, set_clm};
+use crate::spr::{Grid, font_type, make_num, set_clm};
 use crate::window::set_type;
 
 /// `SetItemList(0, page, list, 1)`.
@@ -331,7 +331,7 @@ pub fn item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.item_icon.set_alpha(m.kanji_alpha);
     m.font.set_alpha(m.kanji_alpha);
     set_type(&mut m.win, 1);
-    m.item_icon.set_grid(14, 16, 14.0, 16.0, 0, 0x1200, 9);
+    m.item_icon.set_grid(Grid::ITEM_ICONS);
     let tag = x.texts.item_tags.get(page.max(0) as usize).cloned().unwrap_or_default();
     tab_frame(m, x, &tag, true);
     if m.kanji_alpha <= 0 {

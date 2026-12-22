@@ -250,17 +250,12 @@ impl Spr {
         self.alpha = a;
     }
 
-    /// `ccMenuWindow::SetType`-style grid: cells `su` x `sv` texels drawn
-    /// `sx` x `sy`, from (wu, wv) in 1/16 texels, `wi` a row.
-    #[allow(clippy::too_many_arguments)]
-    pub fn set_grid(&mut self, su: i32, sv: i32, sx: f32, sy: f32, wu: i32, wv: i32, wi: i32) {
-        self.su = su;
-        self.sv = sv;
-        self.sx = sx;
-        self.sy = sy;
-        self.wu = wu;
-        self.wv = wv;
-        self.wi = wi;
+    /// The cells the next packets draw.
+    pub fn set_grid(&mut self, g: Grid) {
+        (self.su, self.sv) = g.cell;
+        (self.sx, self.sy) = g.size;
+        (self.wu, self.wv) = g.from;
+        self.wi = g.wi;
     }
 
     fn packet(&self, code: u8, text: Option<Vec<u8>>) -> Packet {
@@ -318,13 +313,39 @@ impl Spr {
     }
 }
 
+/// `ccMenuWindow::SetType`-style grid: cells `cell` texels each, drawn
+/// `size`, from `from` in 1/16 texels, `wi` a row.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Grid {
+    cell: (i32, i32),
+    size: (f32, f32),
+    from: (i32, i32),
+    wi: i32,
+}
+
+impl Grid {
+    /// `item_icon`'s cells: the item categories', and the attributes'.
+    pub const ITEM_ICONS: Self = Self::cells((14, 16), (0, 0x1200), 9);
+    pub const ATTR_ICONS: Self = Self::cells((14, 16), (0, 0x1400), 9);
+
+    /// Cells drawn at their own size.
+    pub const fn cells(cell: (i32, i32), from: (i32, i32), wi: i32) -> Self {
+        Self { cell, size: (cell.0 as f32, cell.1 as f32), from, wi }
+    }
+
+    /// The same cells drawn `sx` x `sy`.
+    pub const fn drawn(self, sx: f32, sy: f32) -> Self {
+        Self { size: (sx, sy), ..self }
+    }
+}
+
 /// `ccFont::SetType(t)` (0x0015cc20): the cell grid of `fontTex`.
 pub fn font_type(s: &mut Spr, t: i32) {
     match t {
-        0 => s.set_grid(8, 12, 8.0, 12.0, 2048, 2688, 16),
-        1 => s.set_grid(12, 16, 12.0, 16.0, 0, 0, 16),
-        2 => s.set_grid(10, 12, 10.0, 12.0, 2048, 1536, 12),
-        3 => s.set_grid(14, 16, 14.0, 16.0, 3072, 0, 4),
+        0 => s.set_grid(Grid::cells((8, 12), (2048, 2688), 16)),
+        1 => s.set_grid(Grid::cells((12, 16), (0, 0), 16)),
+        2 => s.set_grid(Grid::cells((10, 12), (2048, 1536), 12)),
+        3 => s.set_grid(Grid::cells((14, 16), (3072, 0), 4)),
         _ => {}
     }
 }

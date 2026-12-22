@@ -9,7 +9,7 @@
 use std::path::PathBuf;
 
 use piney_audio::driver::{BgmWorld, Command, Driver, SqContext};
-use piney_audio::stream::{StrBgm, StreamGame, stream_bgm, stream_ctrl};
+use piney_audio::stream::{StrBgm, StreamCue, StreamGame, stream_bgm, stream_ctrl};
 use piney_data::iso::Iso;
 use piney_data::sound::SndData;
 use piney_stream::table::{self, BgmCursor};
@@ -187,7 +187,8 @@ fn check(path: &std::path::Path, fixture: &str) {
                 "strctrl" => {
                     if !movie {
                         let game = StreamGame { status, field: world.field };
-                        stream_ctrl(&mut d, t, volume, a[0] as usize, a[2], a[1] == 1, game, &mut out);
+                        let cue = StreamCue { num: a[0] as usize, size: a[2], after: a[1] == 1, game };
+                        stream_ctrl(&mut d, t, volume, cue, &mut out);
                     }
                 }
                 "strnote" => note(&mut d, &mut cursor, &mut out, a[0]),

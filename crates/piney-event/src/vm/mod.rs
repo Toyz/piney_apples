@@ -14,6 +14,7 @@ pub use cond::has_item;
 
 use std::sync::Arc;
 
+use self::exec::At;
 use crate::host::{CharRef, Host};
 use crate::ir::{Event, MAX_BLOCKS, Message, Script, Tag};
 use crate::state::{CLOSED, DONE, ScriptSave};
@@ -593,7 +594,7 @@ impl Vm {
         let mut set_bit = lv > 0;
         for op in ops {
             let mut run = OpRun::default();
-            let s = self.op(host, n, b, lv, *op, &mut run, &mut set_bit);
+            let s = self.op(host, At { n, b, lv }, *op, &mut run, &mut set_bit);
             debug_assert_eq!(s, Step::Done);
         }
         if set_bit {
@@ -687,7 +688,7 @@ impl Vm {
         let mut ex = Exec { block: b, op: 0, set_bit: true, run: OpRun::default() };
         let mut frames = 0;
         while ex.op < block.ops.len() {
-            if self.op(host, n, b, 2, block.ops[ex.op], &mut ex.run, &mut ex.set_bit) == Step::Yield {
+            if self.op(host, At { n, b, lv: 2 }, block.ops[ex.op], &mut ex.run, &mut ex.set_bit) == Step::Yield {
                 frames += 1;
                 continue;
             }
@@ -964,7 +965,7 @@ impl Vm {
                 let ops = &script.blocks[ex.block].ops;
                 while ex.op < ops.len() {
                     let op = ops[ex.op];
-                    let r = self.op(host, n, ex.block, 2, op, &mut ex.run, &mut ex.set_bit);
+                    let r = self.op(host, At { n, b: ex.block, lv: 2 }, op, &mut ex.run, &mut ex.set_bit);
                     if r == Step::Yield {
                         walk.exec = Some(ex);
                         return Step::Yield;

@@ -359,8 +359,15 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
     }
     blur.apply(&out);
     let outs: Vec<String> = out.iter().filter_map(|o| kept.out(o)).collect();
-    let line =
-        with_ball(&frame_json(&boss, &scene, me, &kept, &outs, &rand, &cc.borrow(), &menu.words, &blur.json()), &boss);
+    let line = with_ball(
+        &frame_json(
+            &boss,
+            &scene,
+            me,
+            Rest { kept: &kept, outs: &outs, rand: &rand, cc: &cc.borrow(), menu: &menu.words, blur: &blur.json() },
+        ),
+        &boss,
+    );
     lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     for f in 0..frames {
         let env =
@@ -486,7 +493,12 @@ fn run(fight: Fight, tables: &Tables, clips: &Clips, req: Request) -> String {
         blur.apply(&out[pre..]);
         fade.step();
         let line = with_ball(
-            &frame_json(&boss, &scene, me, &kept, &outs, &rand, &cc.borrow(), &menu.words, &blur.json()),
+            &frame_json(
+                &boss,
+                &scene,
+                me,
+                Rest { kept: &kept, outs: &outs, rand: &rand, cc: &cc.borrow(), menu: &menu.words, blur: &blur.json() },
+            ),
             &boss,
         );
         lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
@@ -945,18 +957,19 @@ fn ball_json(b: &Boss) -> String {
     format!("[{}]", v.join(","))
 }
 
-#[allow(clippy::too_many_arguments)]
-fn frame_json(
-    b: &Boss,
-    scene: &Scene,
-    me: usize,
-    kept: &Kept,
-    outs: &[String],
-    rand: &Rand,
-    cc: &Genrand,
-    menu: &[i32; 7],
-    blur: &str,
-) -> String {
+/// The rest of what a frame's line shows, past the boss and its scene.
+#[derive(Clone, Copy)]
+struct Rest<'a> {
+    kept: &'a Kept,
+    outs: &'a [String],
+    rand: &'a Rand,
+    cc: &'a Genrand,
+    menu: &'a [i32; 7],
+    blur: &'a str,
+}
+
+fn frame_json(b: &Boss, scene: &Scene, me: usize, rest: Rest) -> String {
+    let Rest { kept, outs, rand, cc, menu, blur } = rest;
     let (Some(x), Some(core)) = (b.systems.get::<Kyvia>(), b.systems.get::<SlaveCore>().map(|c| c.me)) else {
         return "{}".into();
     };

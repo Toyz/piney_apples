@@ -15,7 +15,7 @@ use crate::items::{self, ITEMS, Item};
 use crate::menus::personal::{self, Tail, check, check_fade, delete_fade, key, open_info2, pers};
 use crate::menus::system::{extract_menu, str_cat};
 use crate::spr::{font_type, make_num, set_clm};
-use crate::window::{disp_button, disp_scroll_bar, disp_square_tag, set_type};
+use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
 use piney_data::volume::Volume;
 
 /// `saveData.impItemList` (+0xcfc): how many of each key item.
@@ -427,12 +427,14 @@ pub fn important_item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let (a, fr) = (m.alpha, x.frame_rate);
     m.cursor.disp(
         &mut m.win,
-        39.0,
-        from_int((i32::from(l.select) - i32::from(l.dy)) * 20 + 112),
-        w,
-        i32::from(l.select) + (i32::from(l.page) << 8),
-        a,
-        3,
+        SelectBox {
+            x: 39.0,
+            y: from_int((i32::from(l.select) - i32::from(l.dy)) * 20 + 112),
+            w,
+            sn: i32::from(l.select) + (i32::from(l.page) << 8),
+            alpha: a,
+            df: 3,
+        },
         fr,
     );
     let list = important_list(x.save, i32::from(l.page));
@@ -697,7 +699,7 @@ pub fn throw_item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win_pr.dy = from_int(wy - 16);
     crate::window::disp_square_w2(&mut m.win_pr, 5, 2, 1, None);
     let fr = x.frame_rate;
-    m.cursor_pr.disp(&mut m.win_pr, from_int(wx), from_int(wy), 8, 0, a, 6, fr);
+    m.cursor_pr.disp(&mut m.win_pr, SelectBox { x: from_int(wx), y: from_int(wy), w: 8, sn: 0, alpha: a, df: 6 }, fr);
     m.kanji_pr_text = x.texts.pers.shop_str.clone();
     set_clm(&mut m.kanji_pr, 16, 0, 0, 1);
     m.kanji_pr.set_colour(7);

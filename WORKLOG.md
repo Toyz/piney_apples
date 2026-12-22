@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-697 entries: audio 55, battle 186, build 68, content 6, decomp 47, disc 6, engine 73, format 18, iop 3, render 146, save 30, script 69, test 305, tooling 84, ui 144, video 20, volumes 127, world 212. 208 entries still have open questions - [listed below](#still-open).
+698 entries: audio 55, battle 186, build 69, content 6, decomp 47, disc 6, engine 73, format 18, iop 3, render 147, save 30, script 69, test 305, tooling 84, ui 145, video 20, volumes 127, world 212. 208 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -709,6 +709,7 @@ The [reference](docs/README.md) says what is true now.
 | 695 | [World parameter structs, first half: combat, draws, camera fade, ChangeScene](worklog/0695-world-parameter-structs-first-half-combat-draws-camera-fade.md) | 2026-12-21 | world, build |
 | 696 | [World parameter structs, second half: town set-up, ride, entries, map steps](worklog/0696-world-parameter-structs-second-half-town-set-up-ride.md) | 2026-12-21 | world, build |
 | 697 | [Effect parameter structs: bursts, puffs, rings, flying numbers](worklog/0697-effect-parameter-structs-bursts-puffs-rings-flying-numbers.md) | 2026-12-21 | render, build |
+| 698 | [The last parameter structs, and too_many_arguments denied](worklog/0698-the-last-parameter-structs-and-too-many-arguments-denied.md) | 2026-12-21 | build, ui, render |
 
 ## Still open
 

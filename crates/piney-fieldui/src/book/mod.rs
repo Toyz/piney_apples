@@ -22,8 +22,8 @@ use piney_desktop::eef::from_int;
 use crate::Request;
 use crate::ctrl::{Ctx, Draw, MenuCtrl};
 use crate::menus::personal::{check_fade, delete_fade};
-use crate::spr::{Obj, Spr};
-use crate::window::{Cursor, disp_scroll_bar, disp_square, set_type};
+use crate::spr::{Grid, Obj, Spr};
+use crate::window::{Cursor, SelectBox, disp_scroll_bar, disp_square, set_type};
 
 /// `saveData` offsets the books read and write.
 pub mod save {
@@ -389,7 +389,7 @@ impl Book {
             b.win.dx = from_int(left);
             b.win.dy = from_int(y);
             let (cx, cy) = (from_int(b.cur_x - 14), from_int(b.cur_y));
-            b.win_cursor.disp(&mut b.win, cx, cy, n, sn, 128, 3, rate);
+            b.win_cursor.disp(&mut b.win, SelectBox { x: cx, y: cy, w: n, sn, alpha: 128, df: 3 }, rate);
         };
         let bar = |b: &mut Book, dx: i32, dy: i32| {
             b.win.dx = from_int(left + dx);
@@ -429,7 +429,7 @@ impl Book {
         draws.push(Draw::Send(self.win.take()));
         draws.push(Draw::Send(self.button.take()));
         let bg = &mut self.bg;
-        bg.set_grid(256, 256, 512.0, 512.0, 0, 0, 1);
+        bg.set_grid(Grid::cells((256, 256), (0, 0), 1).drawn(512.0, 512.0));
         bg.dx = 0.0;
         bg.dy = -16.0;
         bg.set_alpha(128);

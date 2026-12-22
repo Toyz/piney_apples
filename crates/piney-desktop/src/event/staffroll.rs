@@ -652,7 +652,7 @@ impl StaffRoll {
     /// The layer's view as the controller left it: `SetFrame(0, 0, 512,
     /// 384, 256, 192, sx, sy)` with the centre `ChangePage` set.
     pub fn view(&self) -> crate::draw::view::LayerView {
-        crate::draw::view::LayerView::frame_centred(0.0, 0.0, 512.0, 384.0, f(self.sx), f(self.sy), 256.0, 192.0)
+        crate::draw::view::LayerView::frame_centred([0.0, 0.0, 512.0, 384.0], (f(self.sx), f(self.sy)), (256.0, 192.0))
     }
 
     /// This frame's [`Draw`]s as primitives on [`LAYER`], in the game's

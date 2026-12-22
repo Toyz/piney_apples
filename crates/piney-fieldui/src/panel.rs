@@ -11,25 +11,27 @@ use piney_desktop::eef::{add, from_int, sub};
 
 use crate::ctrl::{Ctx, MenuCtrl};
 use crate::disp::now_max_colour;
-use crate::spr::{font_type, make_num};
+use crate::spr::{Grid, font_type, make_num};
 use crate::window::disp_target;
 use crate::world::CharInfo;
 
-/// `FacePanelDisp(x, y, a, cnum, id, hp, mhp, sp, msp, fcol, fcol2)`:
-/// party slot `cnum`'s panel at (x, y); `fcol` tints the face, `fcol2`
-/// (the flash) is added to the frame, the bars and the face.
-#[allow(clippy::too_many_arguments)]
-pub fn face_panel(
-    m: &mut MenuCtrl,
-    x: &mut Ctx,
-    px: f32,
-    py: f32,
-    a: i32,
-    cnum: usize,
-    c: &CharInfo,
-    fcol: u32,
-    fcol2: u32,
-) {
+/// Where a face panel goes and how it is coloured: party slot `cnum`'s at
+/// (`x`, `y`), alpha `a`; `fcol` tints the face, `fcol2` (the flash) is
+/// added to the frame, the bars and the face.
+#[derive(Clone, Copy, Debug)]
+pub struct FacePanel {
+    pub x: f32,
+    pub y: f32,
+    pub a: i32,
+    pub cnum: usize,
+    pub fcol: u32,
+    pub fcol2: u32,
+}
+
+/// `FacePanelDisp(x, y, a, cnum, id, hp, mhp, sp, msp, fcol, fcol2)`: the
+/// panel of `c`.
+pub fn face_panel(m: &mut MenuCtrl, x: &mut Ctx, c: &CharInfo, panel: FacePanel) {
+    let FacePanel { x: px, y: py, a, cnum, fcol, fcol2 } = panel;
     let (hp, mhp, sp, msp) = (i32::from(c.hp), i32::from(c.max_hp).max(1), i32::from(c.sp), i32::from(c.max_sp).max(1));
     m.win.set_colour(7);
     m.win.set_alpha(a);
@@ -47,7 +49,7 @@ pub fn face_panel(
     w.dy = py;
     disp_target(w, n, 1);
     // The gauges' frames: mirrored ends, then the middles and the plain ends.
-    w.set_grid(8, 16, 8.0, 25.0, 1088, 2048, 2);
+    w.set_grid(Grid::cells((8, 16), (1088, 2048), 2).drawn(8.0, 25.0));
     w.flip = true;
     let f20 = add(74.0, px);
     let f23 = add(24.0, py);
@@ -83,7 +85,7 @@ pub fn face_panel(
     w.dy = f22;
     w.make_packet(1);
     // HP and SP labels.
-    w.set_grid(84, 16, 84.0, 16.0, 0, 2048, 1);
+    w.set_grid(Grid::cells((84, 16), (0, 2048), 1));
     let lx = add(6.0, f20);
     w.dx = lx;
     w.dy = f23;
@@ -94,7 +96,7 @@ pub fn face_panel(
     // The bars.
     let bx = sub(sub(add(84.0, lx), 56.0), 2.0);
     for (now, max, y, col) in [(hp, mhp, add(4.0, f23), 0x8050_8030u32), (sp, msp, add(4.0, f24), 0x8080_5030u32)] {
-        w.set_grid(8, 8, 0.0, 8.0, 1344, 2048, 1);
+        w.set_grid(Grid::cells((8, 8), (1344, 2048), 1).drawn(0.0, 8.0));
         let fill = (now * 56) / max;
         w.sx = from_int(fill);
         w.sy = 8.0;
@@ -150,7 +152,7 @@ pub fn face_panel(
 /// six battle abilities' ups and downs, the six elements', regeneration.
 pub fn condition_icons(m: &mut MenuCtrl, c: &CharInfo, x: f32, y: f32, a: i32) {
     let s = &mut m.con_icon;
-    s.set_grid(32, 32, 32.0, 32.0, 0, 0, 4);
+    s.set_grid(Grid::cells((32, 32), (0, 0), 4));
     s.set_colour(7);
     s.set_alpha(a);
     let cond = &c.condition;

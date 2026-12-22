@@ -71,10 +71,9 @@ impl LayerView {
     }
 
     /// `SetFrame(x, y, w, h, .., ax, ay)` then `SetLayerCenter(fcx, fcy)`:
-    /// the frame with its logical origin moved to (fcx, fcy) (the staff
-    /// roll's layer, centred at (256, 192)).
-    #[allow(clippy::too_many_arguments)]
-    pub fn frame_centred(x: f32, y: f32, w: f32, h: f32, ax: f32, ay: f32, fcx: f32, fcy: f32) -> Self {
+    /// the frame `rect` (x, y, w, h) with its logical origin moved to
+    /// `centre` (the staff roll's layer, centred at (256, 192)).
+    pub fn frame_centred([x, y, w, h]: [f32; 4], (ax, ay): (f32, f32), (fcx, fcy): (f32, f32)) -> Self {
         let f = Self::frame(x, y, w, h, ax, ay);
         Self::aspect(f.scissor, ax, ay, fcx, fcy)
     }

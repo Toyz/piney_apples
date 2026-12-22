@@ -19,8 +19,8 @@ use crate::menus::status::{
     SPC_EQUIPMENT, SPC_JOB, SPC_PARAM, SPC_SIZE, beff_disp, param_disp, skill_disp, skill_list, spc_i16, spc_real,
 };
 use crate::menus::system::{extract_menu, str_cat};
-use crate::spr::{font_type, set_clm};
-use crate::window::{disp_button, disp_line_h, disp_line_v, disp_scroll_bar, disp_square, set_type};
+use crate::spr::{Grid, font_type, set_clm};
+use crate::window::{SelectBox, disp_button, disp_line_h, disp_line_v, disp_scroll_bar, disp_square, set_type};
 use piney_desktop::eef::from_int;
 
 /// An equipment row's numbers, what the equipment page reads of it.
@@ -784,14 +784,14 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     k6.set_alpha(a);
     str_cat(&mut buf, &name(p.worn), 16);
     if l.index == 0 {
-        m.cursor.disp(&mut m.win, 40.0, 50.0, 10, 0, a, 3, fr);
+        m.cursor.disp(&mut m.win, SelectBox { x: 40.0, y: 50.0, w: 10, sn: 0, alpha: a, df: 3 }, fr);
     }
     let k6 = &mut m.setting[6];
     k6.dx = 66.0;
     k6.dy = 50.0;
     k6.make_packet(4);
     let ic = &mut m.item_icon;
-    ic.set_grid(14, 16, 14.0, 16.0, 0, 0x1200, 9);
+    ic.set_grid(Grid::ITEM_ICONS);
     ic.dx = 50.0;
     ic.dy = 48.0;
     ic.make_packet(x.texts.items.item_icon(p.cat));
@@ -816,7 +816,11 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         str_cat(&mut buf, &name(item), 16);
         let y = n * 19;
         if l.index == 1 && n == i32::from(l.select) - i32::from(l.dy) {
-            m.cursor.disp(&mut m.win, 40.0, from_int(y + 106), 10, i32::from(l.select) + 100, a, 3, fr);
+            m.cursor.disp(
+                &mut m.win,
+                SelectBox { x: 40.0, y: from_int(y + 106), w: 10, sn: i32::from(l.select) + 100, alpha: a, df: 3 },
+                fr,
+            );
         }
         m.kanji.dx = 66.0;
         m.kanji.dy = from_int(y + 106);
@@ -859,7 +863,11 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         } else {
             (220, 196, 40)
         };
-        m.cursor.disp(&mut m.win, from_int(cx), from_int(cy), w, sy + 200 + sx * 10, a, 3, fr);
+        m.cursor.disp(
+            &mut m.win,
+            SelectBox { x: from_int(cx), y: from_int(cy), w, sn: sy + 200 + sx * 10, alpha: a, df: 3 },
+            fr,
+        );
     }
     for (dx, dy, b) in [(24.0, 200.0, 4), (24.0, 224.0, 13), (488.0, 200.0, 6), (488.0, 224.0, 12)] {
         m.win.dx = dx;

@@ -65,25 +65,25 @@ pub fn sq_play_vol(d: &mut Driver, sq: usize, vol: u16, out: &mut Vec<Command>) 
     d.sq_status[sq] = 1;
 }
 
+/// What `ccSndStreamCtrl` is called with: stream `num`, `size` its header's
+/// `size`, `after` whether it has played, and the game around it.
+#[derive(Clone, Copy, Debug)]
+pub struct StreamCue {
+    pub num: usize,
+    pub size: i32,
+    pub after: bool,
+    pub game: StreamGame,
+}
+
 /// `ccSndStreamCtrl(num, sd, when)` (INF 0x0017d190, MUT 0x0017f870, OUT
-/// 0x0017f2c0, QUA 0x0017f220): `size` is the stream header's `size`, `after`
-/// whether the stream has played. Each volume has its own switch over the
+/// 0x0017f2c0, QUA 0x0017f220). Each volume has its own switch over the
 /// stream numbers (Quarantine's is Outbreak's), made of a few pieces: out
 /// (fade to 0 over 30 frames, playing on or stopped), to half and back, in
 /// (`ccSqPlayVol(sq, 0)` and a fade up), the hand-over to the second
 /// arrangement, and the battle switch. The cases by volume are in
 /// docs/engine/sound.md ("Streams").
-#[allow(clippy::too_many_arguments)]
-pub fn stream_ctrl(
-    d: &mut Driver,
-    t: &Tables,
-    volume: Volume,
-    num: usize,
-    size: i32,
-    after: bool,
-    game: StreamGame,
-    out: &mut Vec<Command>,
-) {
+pub fn stream_ctrl(d: &mut Driver, t: &Tables, volume: Volume, cue: StreamCue, out: &mut Vec<Command>) {
+    let StreamCue { num, size, after, game } = cue;
     let later = volume.later();
     let outbreak = volume >= Volume::Out;
     if !after {
@@ -234,7 +234,7 @@ impl Audio {
     /// [`stream_ctrl`].
     pub fn stream_music(&self, num: usize, size: i32, after: bool, game: StreamGame) {
         let volume = self.snd.volume();
-        self.run(|d, t, out| stream_ctrl(d, t, volume, num, size, after, game, out));
+        self.run(|d, t, out| stream_ctrl(d, t, volume, StreamCue { num, size, after, game }, out));
     }
 
     /// `ccSndStreamBGM`: a record of the stream's BGM table (see

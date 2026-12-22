@@ -14,8 +14,8 @@ use crate::ctrl::{After, Cont, Ctx, Draw, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::EVENT_STATUS;
 use crate::menus::check_operate;
 use crate::menus::system::{extract_menu, item_rows, push_msg_requests, str_cat};
-use crate::spr::{Obj, font_type, make_num, set_clm};
-use crate::window::{disp_square, disp_square_sb, set_type};
+use crate::spr::{Grid, Obj, font_type, make_num, set_clm};
+use crate::window::{SelectBox, disp_square, disp_square_sb, set_type};
 use crate::words::{UNSET, Word, field_attr};
 
 /// The save's gate lists (`ccSaveData`).
@@ -976,10 +976,9 @@ fn setting_text(m: &mut MenuCtrl, s: usize, text: Vec<u8>, count: i32, kt: i32, 
 
 /// The box around a part's name or an attribute column: eight cells of
 /// the window's frame (wv 3456, 16x16 each, 4 a row).
-#[allow(clippy::too_many_arguments)]
 fn frame_box(m: &mut MenuCtrl, x0: i32, y0: i32, mid: f32, tall: f32, right: f32, alpha: i32) {
     let w = &mut m.win;
-    w.set_grid(16, 16, 16.0, 16.0, 0, 3456, 4);
+    w.set_grid(Grid::cells((16, 16), (0, 3456), 4));
     w.set_alpha(alpha);
     w.dx = from_int(x0);
     w.dy = from_int(y0);
@@ -1047,7 +1046,11 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
                 if i32::from(l.select) == n {
                     m.gt_word = id;
                     let fr = x.frame_rate;
-                    m.cursor.disp(&mut m.win, 39.0, y, 8, i32::from(l.select - l.dy), alpha, 3, fr);
+                    m.cursor.disp(
+                        &mut m.win,
+                        SelectBox { x: 39.0, y, w: 8, sn: i32::from(l.select - l.dy), alpha, df: 3 },
+                        fr,
+                    );
                 }
                 let c = if m.reverse_head & (1 << row) != 0 { 0 } else { 7 };
                 m.kanji.set_colour(c);
@@ -1085,7 +1088,11 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
                 let y = from_int(s3 + 16 + r * 20);
                 if i32::from(l.select) == r {
                     let fr = x.frame_rate;
-                    m.cursor.disp(&mut m.win, 39.0, y, 8, i32::from(l.select), alpha, 3, fr);
+                    m.cursor.disp(
+                        &mut m.win,
+                        SelectBox { x: 39.0, y, w: 8, sn: i32::from(l.select), alpha, df: 3 },
+                        fr,
+                    );
                 }
                 let c = if m.reverse_head & (1 << r) != 0 { 0 } else { 7 };
                 m.kanji.set_colour(c);
@@ -1135,7 +1142,7 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         }
         make_num(&mut m.font, 2, lv);
         let ic = &mut m.item_icon;
-        ic.set_grid(14, 16, 14.0, 16.0, 0, 0x1400, 9);
+        ic.set_grid(Grid::ATTR_ICONS);
         ic.set_colour(7);
         ic.set_alpha(ka);
         ic.dx = 92.0;
@@ -1230,7 +1237,7 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         _ => [get(m.temp[0]), get(m.temp[1]), get(m.temp[2])],
     };
     let wa = &mut m.win_a;
-    wa.set_grid(32, 24, 32.0, 24.0, 0, 3072, 2);
+    wa.set_grid(Grid::cells((32, 24), (0, 3072), 2));
     let s3 = fp + 136;
     let s6 = alpha - (alpha >> 3);
     let s4 = alpha - (alpha >> 1);
@@ -1305,7 +1312,11 @@ fn list_rows(m: &mut MenuCtrl, x: &mut Ctx, rows: Vec<(Vec<u8>, bool)>, text_x: 
         let fp = s2 * 20 + 112;
         if i32::from(l.select) == n {
             let fr = x.frame_rate;
-            m.cursor.disp(&mut m.win, 39.0, from_int(fp), i32::from(l.x), i32::from(l.select), alpha, 3, fr);
+            m.cursor.disp(
+                &mut m.win,
+                SelectBox { x: 39.0, y: from_int(fp), w: i32::from(l.x), sn: i32::from(l.select), alpha, df: 3 },
+                fr,
+            );
         }
         setting_text(m, s2 as usize, text, -1, 0, (text_x, from_int(fp)), alpha);
         if marked {

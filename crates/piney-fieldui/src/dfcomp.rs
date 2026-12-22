@@ -9,7 +9,7 @@
 
 use piney_desktop::eef;
 
-use crate::spr::{Obj, Packet, Spr};
+use crate::spr::{Grid, Obj, Packet, Spr};
 
 /// `ccDfComp`'s state (0x2c bytes).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -81,7 +81,10 @@ impl DfComp {
             (0, 16, eef::add(eef::sub(252.0, slide), eef::from_int(self.x)), eef::sub(110.0, self.spread)),
             (16, 15, eef::add(260.0, slide), eef::add(147.0, self.spread)),
         ] {
-            s.set_grid(128, sv, eef::mul(128.0, k), eef::mul(sv as f32, k), 0, (self.row + half) << 4, 1);
+            s.set_grid(
+                Grid::cells((128, sv), (0, (self.row + half) << 4), 1)
+                    .drawn(eef::mul(128.0, k), eef::mul(sv as f32, k)),
+            );
             s.cx = eef::mul(-64.0, k);
             s.cy = eef::mul(-9.0, k);
             s.dx = dx;

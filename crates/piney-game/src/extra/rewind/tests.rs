@@ -79,6 +79,16 @@ fn hold_to(
     (back, sound, held)
 }
 
+/// A moment to rewind: its pads frame by frame, the frames on to the state
+/// and past it, and the change that must show.
+#[derive(Clone, Copy)]
+pub(crate) struct Moment<'a> {
+    pub name: &'a str,
+    pub player: Player<'a>,
+    pub frames: (u64, u64),
+    pub change: Change,
+}
+
 /// A moment's rewind, from a run played to it with the rewind on: about
 /// `n` frames on (to a frame a state is kept after, F), the state there
 /// kept aside as a save state keeps it, and `m` frames on. Then the rewind
@@ -86,17 +96,14 @@ fn hold_to(
 /// the frames, events, save and sound that followed F the first time, and
 /// those of the kept state loaded. The state let go on, with `change` made
 /// to it, must part from them where `change` shows. Returns F.
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn rewound(
-    name: &str,
     run: &mut Run,
     ring: &mut Ring,
     config: &Config,
-    player: &dyn Fn(u64) -> Raw,
-    (n, m): (u64, u64),
-    (perturb, seen): Change,
     (iso, archive): (&Path, &Arc<Archive>),
+    moment: Moment,
 ) -> u64 {
+    let Moment { name, player, frames: (n, m), change: (perturb, seen) } = moment;
     let against = || against(iso, archive);
     let to = (run.frame_no + n).next_multiple_of(EVERY);
     let _ = play(run, ring, config, (run.frame_no, to - run.frame_no), player);
@@ -164,7 +171,7 @@ fn moment(name: &str, make: st::Make, player: &dyn Fn(u64) -> Raw, frames: (u64,
     let audio = Audio::headless(&iso).unwrap();
     let mut run = Run::new(make(&iso, &archive), Some(audio));
     let mut ring = Ring::default();
-    rewound(name, &mut run, &mut ring, &defaults(), player, frames, change, (&iso, &archive));
+    rewound(&mut run, &mut ring, &defaults(), (&iso, &archive), Moment { name, player, frames, change });
 }
 
 #[test]

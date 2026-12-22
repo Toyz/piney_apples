@@ -151,7 +151,9 @@ fn draw_node(ctx: &mut Ctx, view: &View, loaded: &Loaded, scene: &Scene, i: usiz
             .collect()
     });
     let fogged = !scene.fog_off.contains(&i);
-    draw_model(ctx, view, loaded, scene, (g, mdl), tp, &scene.world(i), &nodes, &morph, fogged, layer);
+    let world = &scene.world(i);
+    let at = ModelAt { model: (g, mdl), tp, world, nodes: &nodes, morph: &morph, fogged };
+    draw_model(ctx, view, loaded, scene, at, layer);
 }
 
 /// A rigid model of file `g` drawn at `world` (f32 bits, stored columns)
@@ -166,24 +168,26 @@ pub fn draw_rigid(
     layer: i16,
 ) {
     let view = scene_view(scene);
-    draw_model(ctx, &view, loaded, scene, model, 1.0, world, &Vec::new(), &Vec::new(), true, layer);
+    let at = ModelAt { model, tp: 1.0, world, nodes: &[], morph: &[], fogged: true };
+    draw_model(ctx, &view, loaded, scene, at, layer);
 }
 
-/// `ccModel::Draw` of `mdl` of file `g` at `world` with transparency `tp`.
-#[allow(clippy::too_many_arguments)]
-fn draw_model(
-    ctx: &mut Ctx,
-    view: &View,
-    loaded: &Loaded,
-    scene: &Scene,
-    (g, mdl): (usize, u32),
+/// A model of a scene as `ccModel::Draw` draws it: which of which file, its
+/// transparency and world matrix (f32 bits, stored columns), its bones, the
+/// weights it is morphed by, and whether the scene's fog reaches it.
+#[derive(Clone, Copy)]
+struct ModelAt<'a> {
+    model: (usize, u32),
     tp: f32,
-    lw: &[[u32; 4]; 4],
-    nodes: &[[[f32; 4]; 4]],
-    morph: &[(u32, f32)],
+    world: &'a [[u32; 4]; 4],
+    nodes: &'a [[[f32; 4]; 4]],
+    morph: &'a [(u32, f32)],
     fogged: bool,
-    layer: i16,
-) {
+}
+
+/// `ccModel::Draw`.
+fn draw_model(ctx: &mut Ctx, view: &View, loaded: &Loaded, scene: &Scene, at: ModelAt, layer: i16) {
+    let ModelAt { model: (g, mdl), tp, world: lw, nodes, morph, fogged } = at;
     let world = to_mat4(lw);
     let file = &loaded.files[g];
     let Some(info) = file.sf.models.get(&mdl) else { return };

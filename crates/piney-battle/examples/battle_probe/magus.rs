@@ -193,7 +193,15 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
     let mut kept = Kept { leaves, held: HashMap::new() };
     let outs: Vec<String> = out.iter().filter_map(|o| kept.out(o)).collect();
     blur.apply(&out);
-    let line = with_blur(&frame_json(&boss, &scene, me, &kept, &outs, &rand, &cc.borrow(), &menu.words), &blur);
+    let line = with_blur(
+        &frame_json(
+            &boss,
+            &scene,
+            me,
+            Rest { kept: &kept, outs: &outs, rand: &rand, cc: &cc.borrow(), menu: &menu.words },
+        ),
+        &blur,
+    );
     lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     for f in 0..frames {
         let env =
@@ -326,7 +334,15 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
             menu.take(o);
         }
         let outs: Vec<String> = all.iter().filter_map(|o| kept.out(o)).collect();
-        let line = with_blur(&frame_json(&boss, &scene, me, &kept, &outs, &rand, &cc.borrow(), &menu.words), &blur);
+        let line = with_blur(
+            &frame_json(
+                &boss,
+                &scene,
+                me,
+                Rest { kept: &kept, outs: &outs, rand: &rand, cc: &cc.borrow(), menu: &menu.words },
+            ),
+            &blur,
+        );
         lines.push(crate::boss::with_cams(&line, &cams, &boss.base));
     }
     format!("[{}]", lines.join(","))
@@ -527,17 +543,18 @@ impl Kept {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn frame_json(
-    b: &Boss,
-    scene: &Scene,
-    me: usize,
-    kept: &Kept,
-    outs: &[String],
-    rand: &Rand,
-    cc: &Genrand,
-    menu: &[i32; 6],
-) -> String {
+/// The rest of what a frame's line shows, past the boss and its scene.
+#[derive(Clone, Copy)]
+struct Rest<'a> {
+    kept: &'a Kept,
+    outs: &'a [String],
+    rand: &'a Rand,
+    cc: &'a Genrand,
+    menu: &'a [i32; 6],
+}
+
+fn frame_json(b: &Boss, scene: &Scene, me: usize, rest: Rest) -> String {
+    let Rest { kept, outs, rand, cc, menu } = rest;
     let Some(x) = b.systems.get::<Magus>() else { return "{}".into() };
     let l = b.systems.get::<Laser>().expect("Magus's laser");
     let wave = &b.systems.get::<Wave>().expect("Magus's wave").anm;

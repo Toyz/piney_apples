@@ -81,8 +81,9 @@ a lift truly cannot work, say exactly why and ask the maintainer.
       gone with the generator's template line, which a grep counted as a
       37th; 13 remain, one a `cfg_attr` in `dtmenu.rs`. Worklog 520: the
       13 gone, `dead_code` denied workspace-wide.)
-- [ ] `#[allow(clippy::too_many_arguments)]` (152): parameter and context
-      structs (below), then a threshold and deny.
+- [x] `#[allow(clippy::too_many_arguments)]` (152): parameter and context
+      structs (below), then deny. (worklogs 690 to 698: none left; clippy's
+      own limit of 7 kept, denied with the rest of `clippy::all`.)
 - [x] A licence allowlist (`deny.toml`) so no copyleft crate can enter: MIT,
       Apache-2.0 (and WITH LLVM-exception), BSD-2/3-Clause, ISC, Zlib,
       Unicode-3.0 / Unicode-DFS-2016, Unlicense, CC0-1.0, BSL-1.0, MPL-2.0;
@@ -708,7 +709,7 @@ Where the code does by hand, per kind, what a system should do once:
       by worklog 518, the boss tables' copies gone with the Table trait,
       and 525, the one `ExecPatternIndex` over `&'static [i32]` words;
       found closed 2026-12-20.)
-- [ ] Draw parameter structs (`Target`, `AnimDraw`, `BodyPose`,
+- [x] Draw parameter structs (`Target`, `AnimDraw`, `BodyPose`,
       `ModelOpts`, `Draw::plain`), battle (`BattleCx`, `SkillCall`, `ItemCx`,
       `ProtectIn`), world (`SceneTarget`, `FieldCtx`, `MemberSpawn`), effect
       (`Spawn`, `SmokeParams`, `RingSpec`), gs (`MmatInput`, `Gpu`,
@@ -726,7 +727,7 @@ Where the code does by hand, per kind, what a system should do once:
       29 of them piney-effect's. Worklog 697: those 29, `Burst`,
       `Puff`, `Dust`, `RingDef`, `FlyNum`, `SkillNow`, `ForceGen`; to 36,
       25 in gs, fieldui, desktop, stream, audio, game, event and mpeg, 11
-      in the battle probes.)
+      in the battle probes. Worklog 698: the last 36.)
 
 ## 4. Errors and panics
 

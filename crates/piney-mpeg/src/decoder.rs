@@ -988,11 +988,12 @@ impl Ctx<'_> {
             let Some(r) = r else { continue };
             let [vx, vy] = m.mv[s];
             let g = &self.g;
-            mc(&mut cur.y, &r.y, g.stride, g.lines, mx * 16, my * 16, 16, vx, vy, !first);
+            let luma = Block { x: mx * 16, y: my * 16, size: 16 };
+            mc(&mut cur.y, &r.y, (g.stride, g.lines), luma, (vx, vy), !first);
             // 4:2:0 chroma vectors: halved, towards zero (7.6.3.7).
-            let (cx, cy) = (vx / 2, vy / 2);
-            mc(&mut cur.cb, &r.cb, g.cstride, g.clines, mx * 8, my * 8, 8, cx, cy, !first);
-            mc(&mut cur.cr, &r.cr, g.cstride, g.clines, mx * 8, my * 8, 8, cx, cy, !first);
+            let (chroma, plane, v) = (Block { x: mx * 8, y: my * 8, size: 8 }, (g.cstride, g.clines), (vx / 2, vy / 2));
+            mc(&mut cur.cb, &r.cb, plane, chroma, v, !first);
+            mc(&mut cur.cr, &r.cr, plane, chroma, v, !first);
             first = false;
         }
     }
@@ -1047,23 +1048,20 @@ fn coefficient(b: &mut Bits, table: &Vlc) -> Result<Option<(usize, i32)>> {
     }
 }
 
-/// Half-sample motion compensation of one `size` x `size` block at (x, y)
-/// by vector (vx, vy) in half samples, from `src` into `dst` (both with
-/// `stride` and `lines`). `avg` averages with what `dst` holds (the second
-/// direction of a bidirectional prediction), rounding up.
-#[allow(clippy::too_many_arguments)]
-fn mc(
-    dst: &mut [u8],
-    src: &[u8],
-    stride: usize,
-    lines: usize,
+/// A square block of a plane: its corner and its side.
+#[derive(Clone, Copy)]
+struct Block {
     x: usize,
     y: usize,
     size: usize,
-    vx: i32,
-    vy: i32,
-    avg: bool,
-) {
+}
+
+/// Half-sample motion compensation of one block by vector (vx, vy) in half
+/// samples, from `src` into `dst` (both `stride` by `lines`). `avg` averages
+/// with what `dst` holds (the second direction of a bidirectional
+/// prediction), rounding up.
+fn mc(dst: &mut [u8], src: &[u8], (stride, lines): (usize, usize), block: Block, (vx, vy): (i32, i32), avg: bool) {
+    let Block { x, y, size } = block;
     let sx = x as i32 + (vx >> 1);
     let sy = y as i32 + (vy >> 1);
     let (hx, hy) = ((vx & 1) as usize, (vy & 1) as usize);

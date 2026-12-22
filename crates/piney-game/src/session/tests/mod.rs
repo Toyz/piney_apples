@@ -2479,7 +2479,8 @@ fn a_battle_rewinds() {
     let config = rt::defaults();
     let player = |f: u64| pads.get(f as usize).copied().unwrap_or_else(|| st::walker(f));
     let frames = (reached + 30, 240);
-    let to = rt::rewound("battle", &mut run, &mut ring, &config, &player, frames, st::RAND, (&iso, &archive));
+    let moment = rt::Moment { name: "battle", player: &player, frames, change: st::RAND };
+    let to = rt::rewound(&mut run, &mut ring, &config, (&iso, &archive), moment);
     assert!(to > reached, "the rewind went back to frame {to}, before the battle at {reached}");
 }
 

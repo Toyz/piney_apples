@@ -23,7 +23,7 @@ use crate::menus::gate::{AREA_COUNT, PROTECT_AREA};
 use crate::menus::getitem::item_count;
 use crate::menus::personal::{check_fade, delete_fade};
 use crate::menus::system::extract_menu;
-use crate::spr::{Obj, Spr, font_type, make_num, set_clm};
+use crate::spr::{Grid, Obj, Spr, font_type, make_num, set_clm};
 use crate::window::set_type;
 
 /// `flGtHackMenu`'s file.
@@ -196,7 +196,7 @@ impl HackMenu {
         // hackMask: SetPrim(4, 0), SetTex(xdhhack, TEX_xdhroma1) on the mask
         // layer, cells 56 x 48 (drawn 56 x 50), four a row.
         let mut mask = Spr::new(Obj::HackMask, 64);
-        mask.set_grid(56, 48, 56.0, 50.0, 0, 0, 4);
+        mask.set_grid(Grid::cells((56, 48), (0, 0), 4).drawn(56.0, 50.0));
         HackMenu {
             crystal: false,
             frame: false,

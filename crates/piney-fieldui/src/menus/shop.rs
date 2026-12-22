@@ -14,9 +14,9 @@ use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_MOVE, SE_OK};
 use crate::items::{self, Item};
 use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
-use crate::spr::{font_type, make_num, set_clm};
+use crate::spr::{Grid, font_type, make_num, set_clm};
 use crate::talk::{self, MenuTail};
-use crate::window::{disp_scroll_bar, disp_square_tag, disp_square_w2, set_type};
+use crate::window::{SelectBox, disp_scroll_bar, disp_square_tag, disp_square_w2, set_type};
 
 pub const STOCK: usize = 24;
 pub const SERVERS: usize = 5;
@@ -488,7 +488,11 @@ pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let df = if m.exception_disp == 2 { 2 } else { 3 };
     let sn = i32::from(l.select) + (i32::from(l.page) << 8);
     let fr = x.frame_rate;
-    m.cursor.disp(&mut m.win, 39.0, from_int((i32::from(l.select) - i32::from(l.dy)) * 20 + 112), w, sn, a, df, fr);
+    m.cursor.disp(
+        &mut m.win,
+        SelectBox { x: 39.0, y: from_int((i32::from(l.select) - i32::from(l.dy)) * 20 + 112), w, sn, alpha: a, df },
+        fr,
+    );
     let tag = if shop_type & 0x100 != 0 {
         4
     } else if shop_type & 0x800 != 0 {
@@ -501,7 +505,7 @@ pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     // The stock's rows: price, icon, name.
     font_type(&mut m.font, 1);
     m.font.shadow = true;
-    m.item_icon.set_grid(14, 16, 14.0, 16.0, 0, 0x1200, 9);
+    m.item_icon.set_grid(Grid::ITEM_ICONS);
     set_clm(&mut m.setting[0], 16, 0, 0, 1);
     let gp = x.texts.gp.clone();
     for r in 0..i32::from(l.y) {
@@ -539,7 +543,11 @@ pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win_pr.dx = from_int(s2);
     m.win_pr.dy = from_int(s3 - 16);
     disp_square_w2(&mut m.win_pr, 7, 2, 1, None);
-    m.cursor_pr.disp(&mut m.win_pr, from_int(s2), from_int(s3), 10, i32::from(l.select), a, 6, fr);
+    m.cursor_pr.disp(
+        &mut m.win_pr,
+        SelectBox { x: from_int(s2), y: from_int(s3), w: 10, sn: i32::from(l.select), alpha: a, df: 6 },
+        fr,
+    );
     let (cat, id) = split(at(i32::from(l.select)));
     let n = i32::from(m.wait_count);
     let mut cost = price(x, cat, id).wrapping_mul(n);
@@ -1042,7 +1050,7 @@ fn haven_counts(m: &mut MenuCtrl, x: &Ctx, rows: [(i32, i32); 3]) {
     m.win_pr.dy = from_int(s0 - 16);
     disp_square_w2(&mut m.win_pr, 7, 2, 1, None);
     let fr = x.frame_rate;
-    m.cursor_pr.disp(&mut m.win_pr, from_int(s2), from_int(s0), 10, 0, a, 6, fr);
+    m.cursor_pr.disp(&mut m.win_pr, SelectBox { x: from_int(s2), y: from_int(s0), w: 10, sn: 0, alpha: a, df: 6 }, fr);
     for (k, &(row, v)) in rows.iter().enumerate() {
         let y = s0 + 32 * k as i32;
         if k == 1 {
@@ -1105,7 +1113,7 @@ pub fn item_draw_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.item_icon.set_alpha(ka);
     m.font.set_alpha(ka);
     set_type(&mut m.win, 1);
-    m.item_icon.set_grid(14, 16, 14.0, 16.0, 0, 0x1200, 9);
+    m.item_icon.set_grid(Grid::ITEM_ICONS);
     let page = m.lists[i].page;
     let tag = x.texts.item_tags.get(page.max(0) as usize).cloned().unwrap_or_default();
     crate::menus::skill::tab_frame(m, x, &tag, true);
@@ -1213,7 +1221,7 @@ pub fn sell_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     disp_square_w2(&mut m.win_pr, 7, 2, 1, None);
     let fr = x.frame_rate;
     let sn = i32::from(l.select) - i32::from(l.dy);
-    m.cursor_pr.disp(&mut m.win_pr, from_int(s2), from_int(s3), 10, sn, a, 6, fr);
+    m.cursor_pr.disp(&mut m.win_pr, SelectBox { x: from_int(s2), y: from_int(s3), w: 10, sn, alpha: a, df: 6 }, fr);
     m.font.set_colour(22);
     m.font.set_alpha(a);
     m.font.dx = from_int(s2 + 8);

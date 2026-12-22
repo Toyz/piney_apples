@@ -11,8 +11,12 @@ use piney_desktop::eef::{add, div, from_int, mul, sub, to_int};
 
 use crate::ctrl::{Ctx, Draw, MenuCtrl};
 use crate::menus::system::str_cat;
-use crate::spr::{Anchor, Obj, Spr, font_type, make_num, set_clm};
-use crate::window::{self, disp_button, disp_square, disp_square_sb, disp_square_tag, disp_target, set_type};
+use crate::panel::FacePanel;
+use crate::panel::face_panel;
+use crate::spr::{Anchor, Grid, Obj, Spr, font_type, make_num, set_clm};
+use crate::window::{
+    self, SelectBox, disp_button, disp_square, disp_square_sb, disp_square_tag, disp_target, set_type,
+};
 use crate::world::CharInfo;
 use crate::{Noise, Request};
 use piney_data::volume::Volume;
@@ -430,14 +434,14 @@ fn drain_gauge(m: &mut MenuCtrl, x: &mut Ctx) {
         Some([[c[0], c[1], c[2]]; 4])
     };
     let d = &mut m.drain;
-    d.set_grid(48, 144, 144.0, 208.0, 1280, 0, 1);
+    d.set_grid(Grid::cells((48, 144), (1280, 0), 1).drawn(144.0, 208.0));
     d.set_colour(0);
     d.vcol = flat(0);
     d.set_alpha(a);
     d.dx = 344.0;
     d.dy = 56.0;
     d.make_packet(0);
-    d.set_grid(128, 32, 128.0, 32.0, 0, 2304, 1);
+    d.set_grid(Grid::cells((128, 32), (0, 2304), 1));
     d.set_colour(2);
     d.vcol = flat(2);
     d.set_alpha(a);
@@ -472,7 +476,7 @@ fn drain_gauge(m: &mut MenuCtrl, x: &mut Ctx) {
         d.cx = 0.0;
         d.cy = 0.0;
     }
-    d.set_grid(40, 72, 40.0, 72.0, 0, 0, 2);
+    d.set_grid(Grid::cells((40, 72), (0, 0), 2));
     let mut v = (x.count % 49) as i32;
     if v >= 25 {
         v = 48 - v;
@@ -570,12 +574,14 @@ fn list_window(m: &mut MenuCtrl, x: &mut Ctx, idx: usize, target: Option<&CharIn
             let fr = x.frame_rate;
             m.cursor.disp(
                 &mut m.win,
-                39.0,
-                from_int(i32::from(l.select) * 20 + 112),
-                w,
-                i32::from(l.select) + (i32::from(l.page) << 8),
-                a,
-                3,
+                SelectBox {
+                    x: 39.0,
+                    y: from_int(i32::from(l.select) * 20 + 112),
+                    w,
+                    sn: i32::from(l.select) + (i32::from(l.page) << 8),
+                    alpha: a,
+                    df: 3,
+                },
                 fr,
             );
         }
@@ -600,7 +606,18 @@ fn list_window(m: &mut MenuCtrl, x: &mut Ctx, idx: usize, target: Option<&CharIn
     let fr = x.frame_rate;
     for r in 0..i32::from(l.y) {
         if sel == r {
-            m.cursor.disp(&mut m.win, from_int(rx - 14), from_int(ry + 20 * r), w, i32::from(l.select), a, 3, fr);
+            m.cursor.disp(
+                &mut m.win,
+                SelectBox {
+                    x: from_int(rx - 14),
+                    y: from_int(ry + 20 * r),
+                    w,
+                    sn: i32::from(l.select),
+                    alpha: a,
+                    df: 3,
+                },
+                fr,
+            );
         }
         if m.reverse_head & (1 << r) != 0 {
             m.kanji.set_colour(0);
@@ -743,7 +760,7 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
             px = px.clamp(16, 496);
             py = py.clamp(16, 440);
             let c = &mut m.target;
-            c.set_grid(14, 16, 14.0, 16.0, 1584, 2048, 4);
+            c.set_grid(Grid::cells((14, 16), (1584, 2048), 4));
             c.cx = 0.0;
             c.cy = 0.0;
             c.rot = 0.0;
@@ -759,7 +776,7 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
             }
             if m.pl_attack != 0 && enemy && m.check_menu_type() == -1 {
                 let c = &mut m.target;
-                c.set_grid(72, 32, 72.0, 32.0, 2912, 2048, 1);
+                c.set_grid(Grid::cells((72, 32), (2912, 2048), 1));
                 c.cx = -36.0;
                 c.cy = -16.0;
                 c.rot = 0.0;
@@ -776,7 +793,7 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
                 f20 = s;
             } else {
                 let c = &mut m.target;
-                c.set_grid(24, 24, 32.0, 32.0, 2464, 2048, 1);
+                c.set_grid(Grid::cells((24, 24), (2464, 2048), 1).drawn(32.0, 32.0));
                 c.cx = -16.0;
                 c.cy = -16.0;
                 c.rot = std::f32::consts::FRAC_PI_4;
@@ -794,7 +811,7 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
         // at each one's tag point (0.45 of its height), x held to 0..512
         // and y to 16..448 (0x0051f3d8 - 0x0051f588).
         let c = &mut m.target;
-        c.set_grid(24, 24, 20.0, 20.0, 2464, 2048, 1);
+        c.set_grid(Grid::cells((24, 24), (2464, 2048), 1).drawn(20.0, 20.0));
         c.cx = -10.0;
         c.cy = -10.0;
         c.rot = 0.0;
@@ -861,7 +878,7 @@ fn target_window(m: &mut MenuCtrl, x: &mut Ctx, t: &CharInfo) {
     // HP.
     m.win.set_colour(7);
     m.win.set_alpha(ta);
-    m.win.set_grid(84, 16, 84.0, 16.0, 0, 2048, 1);
+    m.win.set_grid(Grid::cells((84, 16), (0, 2048), 1));
     m.win.dx = 59.0;
     m.win.dy = 120.0;
     m.win.make_packet(0);
@@ -893,7 +910,7 @@ fn target_window(m: &mut MenuCtrl, x: &mut Ctx, t: &CharInfo) {
     if t.is(7) {
         m.win.set_colour(7);
         m.win.set_alpha(ta);
-        m.win.set_grid(84, 16, 84.0, 16.0, 0, 2048, 1);
+        m.win.set_grid(Grid::cells((84, 16), (0, 2048), 1));
         m.win.dx = 59.0;
         m.win.dy = 142.0;
         m.win.make_packet(1);
@@ -908,7 +925,7 @@ fn target_window(m: &mut MenuCtrl, x: &mut Ctx, t: &CharInfo) {
         make_num(&mut m.font, n, i32::from(t.max_sp));
     } else if t.is(0xe0) && t.attribute >= 0 {
         let c = &mut m.item_icon;
-        c.set_grid(18, 20, 18.0, 20.0, 896, 0x1500, 4);
+        c.set_grid(Grid::cells((18, 20), (896, 0x1500), 4));
         c.set_colour(7);
         c.set_alpha(ta);
         c.dx = 37.0;
@@ -941,7 +958,7 @@ fn tolerance(m: &mut MenuCtrl, t: &CharInfo, ta: i32) {
     // The pieces' widths: "Physical Tol." 88 ... "Darkness Tol." 94.
     const WIDTH: [f32; 8] = [88.0, 68.0, 72.0, 72.0, 60.0, 64.0, 86.0, 94.0];
     let s = &mut m.item_icon;
-    s.set_grid(72, 16, WIDTH[k], 16.0, 0, 0x1800, 1);
+    s.set_grid(Grid::cells((72, 16), (0, 0x1800), 1).drawn(WIDTH[k], 16.0));
     s.set_colour(7);
     s.set_alpha(ta);
     s.dx = 145.0;
@@ -962,7 +979,7 @@ fn digits(max: i32) -> i32 {
 
 /// A gauge's fill and its empty rest: 56 units wide at (85, y).
 fn bars(s: &mut Spr, now: i32, max: i32, y: f32, rgb: [u8; 3], a: i32) {
-    s.set_grid(8, 8, 0.0, 8.0, 1344, 2048, 1);
+    s.set_grid(Grid::cells((8, 8), (1344, 2048), 1).drawn(0.0, 8.0));
     let w = (now * 56) / max;
     s.sx = from_int(w);
     s.sy = 8.0;
@@ -1050,7 +1067,7 @@ fn panels(m: &mut MenuCtrl, x: &mut Ctx) {
         let flash = if fl != 0 { x.texts.panel_flash.get(fl).copied().unwrap_or(0) } else { 0 };
         let px = from_int(170 * i as i32);
         let py = from_int(shake + 352);
-        crate::panel::face_panel(m, x, px, py, pa, i, &c, fcol, flash);
+        face_panel(m, x, &c, FacePanel { x: px, y: py, a: pa, cnum: i, fcol, fcol2: flash });
         let iy = PARTY_ICONS_Y + shake;
         crate::panel::condition_icons(m, &c, from_int(170 * i as i32 + 12), from_int(iy), pa);
     }
@@ -1095,7 +1112,7 @@ fn enemy_bars(m: &mut MenuCtrl, x: &mut Ctx) {
             let w = (hp * 50) / mhp;
             let a = (s4 * 4) / 5;
             let e = &mut m.ene_life;
-            e.set_grid(8, 8, 0.0, 6.0, 1344, 2048, 1);
+            e.set_grid(Grid::cells((8, 8), (1344, 2048), 1).drawn(0.0, 6.0));
             e.sx = from_int(w);
             e.sy = 6.0;
             e.dx = from_int(px - 20);
@@ -1113,7 +1130,7 @@ fn enemy_bars(m: &mut MenuCtrl, x: &mut Ctx) {
             if c.pp != 0 && c.pp < 240 {
                 let py2 = c.bar.1.clamp(94, 436);
                 let p = &mut m.protect_spr;
-                p.set_grid(128, 40, 96.0, 32.0, 0, 3072, 1);
+                p.set_grid(Grid::cells((128, 40), (0, 3072), 1).drawn(96.0, 32.0));
                 p.set_colour(7);
                 p.set_alpha(s4);
                 p.dx = from_int(c.bar.0 - 48);
@@ -1131,7 +1148,7 @@ fn enemy_bars(m: &mut MenuCtrl, x: &mut Ctx) {
         let enemy = x.texts.enemy.clone();
         fly.make_str(&enemy);
         let e = &mut m.ene_life;
-        e.set_grid(24, 24, 68.0, 24.0, 2464, 2048, 1);
+        e.set_grid(Grid::cells((24, 24), (2464, 2048), 1).drawn(68.0, 24.0));
         e.dx = from_int(px - 33);
         e.dy = from_int(py - 6);
         e.set_colour(2);
@@ -1170,7 +1187,7 @@ fn protect_marks(m: &mut MenuCtrl, x: &mut Ctx) {
         };
         let py = c.bar.1.clamp(94, 436);
         let p = &mut m.protect_spr;
-        p.set_grid(128, 40, 128.0, 40.0, 2048, 0, 1);
+        p.set_grid(Grid::cells((128, 40), (2048, 0), 1));
         p.set_alpha(a);
         p.dx = from_int(c.bar.0 - 64);
         p.dy = from_int(py + 8);
@@ -1193,7 +1210,7 @@ fn banner(m: &mut MenuCtrl, x: &mut Ctx, blink: i32) {
         let e = &mut m.ene_life;
         e.set_colour(2);
         e.set_alpha(blink);
-        e.set_grid(192, 32, 192.0, 32.0, 0, 2560, 1);
+        e.set_grid(Grid::cells((192, 32), (0, 2560), 1));
         e.cx = -92.0;
         e.cy = -16.0;
         let bc = from_int(i32::from(m.battle_cnt));
@@ -1236,7 +1253,7 @@ fn banner(m: &mut MenuCtrl, x: &mut Ctx, blink: i32) {
         code = 1;
     }
     e.set_alpha(s4);
-    e.set_grid(144, 32, 144.0, 32.0, 0, 2560, 1);
+    e.set_grid(Grid::cells((144, 32), (0, 2560), 1));
     e.cx = -92.0;
     e.cy = -8.0;
     e.sx = mul(e.sx, 1.8);
@@ -1247,7 +1264,7 @@ fn banner(m: &mut MenuCtrl, x: &mut Ctx, blink: i32) {
     e.dx = x0;
     e.dy = 176.0;
     e.make_packet(0);
-    e.set_grid(48, 32, 48.0, 32.0, 2304, 2560, 2);
+    e.set_grid(Grid::cells((48, 32), (2304, 2560), 2));
     e.cx = 52.0;
     e.cy = -8.0;
     e.sx = mul(e.sx, 1.8);

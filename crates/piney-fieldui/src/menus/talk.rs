@@ -20,6 +20,7 @@ use crate::menus::system::{extract_menu, item_rows, push_msg_requests};
 use crate::menus::{breeder, equip, merchant};
 use crate::spr::{make_num, set_clm};
 use crate::talk::{self, MenuTail, TalkReq, Then};
+use crate::window::SelectBox;
 use crate::window::disp_square_w2;
 
 /// gcmn's literals: " #G", "#W.", "#W, ", "#W,".
@@ -583,23 +584,24 @@ pub enum Added {
     Breathed(SpcGift),
 }
 
+/// `num` of an item for party member `sid`, the character `member`.
+#[derive(Clone, Copy, Debug)]
+pub struct SpcItem {
+    pub member: u32,
+    pub sid: i32,
+    pub cat: i32,
+    pub id: i32,
+    pub num: i32,
+}
+
 /// `ccMenuCtrl::AddSpcItem(spc, cat, id, num, tf)` (gcmn 0x00527950): an
-/// item given to party member `sid` (the character `member`). A book (12)
+/// item given to a party member. A book (12)
 /// is read at once, `num` times (2). Equipment the member can wear that is
 /// dearer than what it wears is put on (1), with `tf` the thread
 /// `ccThEquipMenu`, which the menu breathes once for; one fewer then goes
 /// to the bag, with the piece taken off. Anything else goes to the bag (0).
-#[allow(clippy::too_many_arguments)]
-pub fn add_spc_item(
-    m: &mut MenuCtrl,
-    x: &mut Ctx,
-    member: u32,
-    sid: i32,
-    cat: i32,
-    id: i32,
-    num: i32,
-    tf: bool,
-) -> Added {
+pub fn add_spc_item(m: &mut MenuCtrl, x: &mut Ctx, item: SpcItem, tf: bool) -> Added {
+    let SpcItem { member, sid, cat, id, num } = item;
     if cat == 12 {
         for _ in 0..num {
             talk::req(x, TalkReq::SpcUseItem { spc: member, code: (cat << 16) | (id & 0xffff) });
@@ -846,7 +848,7 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 }
                 let (member, sid) = recipient(m, x);
                 add_spc_present(x, sid, price_of(x, cat, id).wrapping_mul(n));
-                return match add_spc_item(m, x, member, sid, cat, id, n, true) {
+                return match add_spc_item(m, x, SpcItem { member, sid, cat, id, num: n }, true) {
                     Added::Done(r) => given(m, x, r, cat, id, n),
                     Added::Breathed(gift) => {
                         talk::breathed(talk::Tail::page(Tail::Present(PresentTail::Equip { gift, cat, id, n })))
@@ -910,7 +912,7 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 let (cat, id, n) = (i32::from(it.cat), i32::from(it.id), m.talk.temp[0]);
                 let (member, sid) = recipient(m, x);
                 add_spc_present(x, sid, price_of(x, cat, id).wrapping_mul(n));
-                return match add_spc_item(m, x, member, sid, cat, id, n, true) {
+                return match add_spc_item(m, x, SpcItem { member, sid, cat, id, num: n }, true) {
                     Added::Done(r) => {
                         gave(m, x, r, cat, id, n);
                         Flow::Done
@@ -1174,7 +1176,7 @@ pub fn present_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win_pr.dy = from_int(s0 - 16);
     disp_square_w2(&mut m.win_pr, 5, 2, 1, None);
     let fr = x.frame_rate;
-    m.cursor_pr.disp(&mut m.win_pr, from_int(s1), from_int(s0), 8, 0, a, 6, fr);
+    m.cursor_pr.disp(&mut m.win_pr, SelectBox { x: from_int(s1), y: from_int(s0), w: 8, sn: 0, alpha: a, df: 6 }, fr);
     m.kanji_pr_text = x.texts.talk.shop.shop_str.clone();
     set_clm(&mut m.kanji_pr, 16, 0, 0, 1);
     m.kanji_pr.set_colour(7);
