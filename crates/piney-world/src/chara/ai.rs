@@ -8,6 +8,7 @@
 
 use crate::ee::{self, F, ONE, V4};
 use crate::hit::{self, Hits};
+use piney_data::volume::Revision;
 
 /// `ccAI::gRotSp` as the constructor and `ManualMode` leave it: a quarter of
 /// the way a frame (`ccGetDircChg`'s `16 d / 64`).
@@ -211,8 +212,9 @@ impl SpcRef<'_> {
     /// itself); bit 0 standing (act 2, the body on the character list when
     /// alive); bit 1 out of sight (act 14, `transferLag` 0, transparency
     /// and `cloak` 0, the body off the list); bit 3 arriving (act 13,
-    /// `transferLag` 1, the same).
+    /// `transferLag` 1, the same). Japan's Vol. 1 leaves the list alone.
     pub fn set_boot_status(&mut self, cmd: i32, hits: &mut Hits) {
+        let lists = hits.volume.revision() != Revision::InfJp;
         if cmd & 4 != 0 {
             let dirc = *self.dirc;
             if let Some(ai) = self.ai.as_deref_mut() {
@@ -221,7 +223,7 @@ impl SpcRef<'_> {
         }
         if cmd & 1 != 0 {
             *self.act = 2;
-            if *self.dead == 0 {
+            if *self.dead == 0 && lists {
                 self.hit_enable(hits);
             }
         }
@@ -230,14 +232,18 @@ impl SpcRef<'_> {
             *self.transfer_lag = 0;
             *self.transparency = 0;
             *self.cloak = 0;
-            self.hit_disable(hits);
+            if lists {
+                self.hit_disable(hits);
+            }
         }
         if cmd & 8 != 0 {
             *self.act = 13;
             *self.transfer_lag = 1;
             *self.transparency = 0;
             *self.cloak = 0;
-            self.hit_disable(hits);
+            if lists {
+                self.hit_disable(hits);
+            }
         }
     }
 

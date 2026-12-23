@@ -9,6 +9,7 @@
 use crate::chara::ai::{self, PartyLeave, SpcRef};
 use crate::ee::V4;
 use crate::hit::Hits;
+use piney_data::volume::Revision;
 
 /// `ccSPC::registry`'s length.
 pub const REGISTRY: usize = 5;
@@ -537,8 +538,10 @@ impl Spcs {
 /// Kite named by id, else off; 2 and 8 `SetRemoteCmd(0)`; 3-7
 /// `SetRemoteCmd(act)`, all under manual control. Then `noDeathFlag` set for
 /// 1, 5 and 8 (1 and 8 also put it on the command list), cleared for the
-/// rest. True when some character was acted on.
+/// rest. On Japan's Vol. 1 act 1 turns Kite's manual control off too, 8 does
+/// not exist and 5 clears the flag. True when some character was acted on.
 pub fn pc_act(spcs: &Spcs, chars: &mut dyn SpcChars, hits: &mut Hits, pc: i32, act: i32) -> bool {
+    let first = hits.volume.revision() == Revision::InfJp;
     let ids = spcs.named(pc);
     let annihilated = spcs.annihilated(chars);
     let mut any = false;
@@ -552,8 +555,9 @@ pub fn pc_act(spcs: &Spcs, chars: &mut dyn SpcChars, hits: &mut Hits, pc: i32, a
         any = true;
         match act {
             0 => set_manual_off(&mut c),
-            1 if pc >= 0 && id == 0 => c.manual_mode_ai(1, annihilated, hits),
+            1 if pc >= 0 && id == 0 && !first => c.manual_mode_ai(1, annihilated, hits),
             1 => set_manual_off(&mut c),
+            8 if first => {}
             2 | 8 => {
                 c.manual_mode_ai(1, annihilated, hits);
                 c.set_remote_cmd(0);
@@ -564,8 +568,8 @@ pub fn pc_act(spcs: &Spcs, chars: &mut dyn SpcChars, hits: &mut Hits, pc: i32, a
             }
             _ => {}
         }
-        *c.no_death = matches!(act, 1 | 5 | 8);
-        if matches!(act, 1 | 8) {
+        *c.no_death = act == 1 || (matches!(act, 5 | 8) && !first);
+        if act == 1 || (act == 8 && !first) {
             *c.listed = true;
         }
     }
@@ -637,8 +641,8 @@ pub fn fountain_party(spcs: &mut Spcs, chars: &mut dyn SpcChars, hits: &mut Hits
 }
 
 /// `ccEvent::MenuClr` (main 0x001b25c0), its party part: every registered
-/// character back on the command list unless out of sight (act 14), its
-/// conditions restored, `transDist` 1, `skillID` and `skillStatus` 0; then in
+/// character back on the command list unless out of sight (act 14; Japan's
+/// Vol. 1 does not ask), its conditions restored, `transDist` 1, `skillID` and `skillStatus` 0; then in
 /// a town (`area` 0) each slot's member back to what `menu_ban` found (manual
 /// again through `ManualModeAI(1)`, or manual control off), Kite always off;
 /// elsewhere manual control off for all.
@@ -648,7 +652,7 @@ pub fn menu_clr(spcs: &mut Spcs, spc_mode: &[bool; SLOTS], chars: &mut dyn SpcCh
             continue;
         }
         if let Some(c) = chars.spc(r.id) {
-            if *c.act != 14 {
+            if *c.act != 14 || hits.volume.revision() == Revision::InfJp {
                 *c.listed = true;
             }
             *c.trans_dist = true;

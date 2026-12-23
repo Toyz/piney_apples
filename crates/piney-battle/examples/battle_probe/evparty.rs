@@ -367,6 +367,7 @@ fn one(op: Op, mut w: W) -> String {
             town_marker: &town,
             npc_pos: &npc_pos,
             out: &mut outs,
+            volume: crate::probe_volume(),
         };
         // The task's start (ccStartThread(ccThEvHold, 33, 2048)) and stop
         // (ccDeleteThread) are the runtime's; recorded as the harness

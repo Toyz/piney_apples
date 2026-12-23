@@ -7,7 +7,7 @@
 
 use piney_data::tables::battle;
 use piney_data::tables::types::EntryFunc;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 use piney_data::{Error, Result};
 
 use crate::chara::char::Char;
@@ -90,9 +90,11 @@ impl NpcRow {
     /// type 3 to `ccSetRtownPC(code, -1)` and type 4 to `ccSetMerchant(code)`,
     /// which makes only rows 29 and 158; both go through `entryObject`, which
     /// calls the row's `entry.func` (so `entry 3 29` is the Administrator).
-    pub fn event_class(&self, ty: i16) -> Option<EventClass> {
+    /// Japan's Vol. 1 (main 0x001adbf0) treats 4 as 3.
+    pub fn event_class(&self, ty: i16, volume: Volume) -> Option<EventClass> {
         match (ty, self.row as i32) {
             (3, _) => {}
+            (4, _) if volume.revision() == Revision::InfJp => {}
             (4, id) if crate::town::merchant::SYSOPE.contains(&id) => {}
             _ => return None,
         }

@@ -166,7 +166,7 @@ fn every_event_npc_entry_makes_a_class() {
             *before.entry((volume.tag(), area)).or_insert(0) += 1;
             eprintln!("BEFORE {volume:?} event {n} block {b} {area:?} entry {ty} {code}");
         }
-        if row.event_class(ty).is_none() {
+        if row.event_class(ty, volume).is_none() {
             *after.entry((volume.tag(), area)).or_insert(0) += 1;
         }
     }

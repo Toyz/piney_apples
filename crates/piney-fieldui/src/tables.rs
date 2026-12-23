@@ -93,8 +93,6 @@ pub struct Texts {
     /// `evMsgTblM1p` in Parody Mode): events 2, 3 and 4.
     pub tutorial: HashMap<u16, Vec<Message>>,
     pub tutorial_parody: HashMap<u16, Vec<Message>>,
-    /// `getItemMenuStr`'s pieces for the member announcement.
-    pub announce: crate::message::AnnounceTexts,
     /// `charTbl`'s names by row (`spcParam[pc].base.name`), row 0 empty
     /// (Kite's is `plName`).
     pub char_names: Vec<Vec<u8>>,
@@ -398,10 +396,6 @@ impl Texts {
                 .iter()
                 .map(|t| t.map(|l| (l[0].id, l[0].category, l[0].num)))
                 .collect(),
-            announce: crate::message::AnnounceTexts {
-                you_now_have: piece(t.get_item_str, 0),
-                member_tail: piece(t.get_item_str, 6),
-            },
             items: crate::items::ItemTables::of(volume, &battle),
             skill_tags: all(t.skill_tags),
             item_tags: all(t.item_tags),

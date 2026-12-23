@@ -185,8 +185,9 @@ class GameScene:
         m.hooks[sym("sceVu0InnerProduct")] = inner
         m.hooks[sym("ccTransPosW2P__FPfPf")] = copy
         m.hooks[sym("effSkillStart__FP6ccChariii")] = lambda mm, a, b_, c, d: rec("effSkillStart", a, b_, c, d)
-        m.hooks[sym("ccEntryFlyFontNew__FiiPfP6ccCharff")] = \
-            lambda mm, a, b_, c, d: rec("ccEntryFlyFontNew", a, b_, d)
+        if gb.has("ccEntryFlyFontNew__FiiPfP6ccCharff"):
+            m.hooks[sym("ccEntryFlyFontNew__FiiPfP6ccCharff")] = \
+                lambda mm, a, b_, c, d: rec("ccEntryFlyFontNew", a, b_, d)
         m.hooks[sym("ccWordsPlay__FiP6ccChar")] = lambda mm, a, b_, *_: rec("ccWordsPlay", a, b_)
         m.hooks[sym("__nw__FUi")] = new
 

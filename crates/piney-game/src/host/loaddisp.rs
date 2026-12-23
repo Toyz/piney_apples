@@ -12,7 +12,7 @@ use piney_data::names;
 use piney_data::tables::kanji;
 use piney_data::tables::loaddisp;
 use piney_data::tables::sjis::encode;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 use piney_data::world::{Server, Town};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::{Anm, Ctx};
@@ -52,18 +52,22 @@ pub enum Kind {
 
 /// `ccLoadDispInit`'s choice for the scene being entered (`scene`, whose
 /// `area_prev` is the one left): `no_field` is `WORLD_MAN::GetFieldType()` 4
-/// and `stream` whether a stream plays (`strPtr`, the gate hack's).
-pub fn kind(scene: &Scene, no_field: bool, stream: bool) -> Option<Kind> {
+/// and `stream` whether a stream plays (`strPtr`, the gate hack's). Field 8
+/// gets no card, but for Japan's Vol. 1, which does not look.
+pub fn kind(volume: Volume, scene: &Scene, no_field: bool, stream: bool) -> Option<Kind> {
     match scene.area {
         0 => Some(Kind::Town),
         1 if scene.area_prev != 0 => (scene.area_prev == 2).then_some(Kind::Plain),
-        1 if stream || scene.field == 8 => None,
+        1 if stream || (scene.field == 8 && volume.revision() != Revision::InfJp) => None,
         1 => Some(Kind::Field),
         2 if scene.area_prev == 0 && no_field && scene.dungeon == 0 && !stream => Some(Kind::Field),
         2 => Some(Kind::Plain),
         _ => None,
     }
 }
+
+/// `ccSpriteColorTable`'s white.
+const WHITE: usize = 7;
 
 /// A line of the card: text at (x, y) in a colour of `ccSpriteColorTable`.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -88,6 +92,45 @@ pub struct LoadDisp {
     fonts: Option<Fonts>,
 }
 
+/// The card's lines (`townSetup`, `fieldSetup`, `serverSetup`, in the
+/// colours `serverDisp` picks).
+fn card(kind: Kind, metrics: &Fonts, scene: &Scene, words: [&str; 3]) -> Vec<Line> {
+    let volume = metrics.volume();
+    let region = volume.region();
+    let names = Names::default();
+    let centred = |text: Vec<u8>, y: f32| {
+        let w = str_width(metrics, &text, Kt::LargeProportional, &names);
+        Line { x: 256.0 - w as f32 / 2.0, y, text, colour: WHITE }
+    };
+    let mut lines = match kind {
+        Kind::Town => {
+            // Quarantine's `townNameTbl` has a sixth row, town 5's
+            // (QUA main 0x00212afc): the fifth's words again.
+            let card = Town::from_index(scene.town.clamp(0, 4)).unwrap_or(Town::MacAnu).card(volume);
+            vec![centred(encode(card.name), 168.0), centred(encode(card.sub), 196.0)]
+        }
+        // A space between the words (0x00353fa0); Japan's run together.
+        Kind::Field => vec![centred(encode(&words.join(region.pick(" ", ""))), 182.0)],
+        Kind::Plain => return Vec::new(),
+    };
+    // serverDisp's colours by server: Δ 2, Θ 1, Λ 4, Σ 6, Ω 5.
+    let colour = match scene.server {
+        0 => 2,
+        1 => 1,
+        2 => 4,
+        3 => 6,
+        4 => 5,
+        _ => WHITE,
+    };
+    let server = Server::from_index(scene.server.clamp(0, 4)).unwrap_or(Server::Delta);
+    // The word after the symbol has its colour in America and is white in
+    // Japan, where the symbol is spelled out before it.
+    let (symbol_x, word_x, word_colour) = region.pick((364.0, 388.0, colour), (300.0, 420.0, WHITE));
+    lines.push(Line { text: encode(server.symbol(volume)), x: symbol_x, y: 40.0, colour });
+    lines.push(Line { text: encode(loaddisp::of(volume).server), x: word_x, y: 40.0, colour: word_colour });
+    lines
+}
+
 impl LoadDisp {
     /// `ccLoadDispInit` with its set-ups (`setupInit`, `townSetup`,
     /// `fieldSetup`, `serverSetup`). `words` are the area's three keywords
@@ -103,7 +146,6 @@ impl LoadDisp {
             a
         });
         let title = if kind == Kind::Plain { None } else { WindowTexture::read_named(archive, TITLE_FILE, TITLE_TEX) };
-        let names = Names::default();
         // The widths need only the glyphs, not `CLT_xasc00`.
         let bare;
         let metrics = match &fonts {
@@ -113,47 +155,7 @@ impl LoadDisp {
                 &bare
             }
         };
-        let centred = |text: Vec<u8>, y: f32| {
-            let w = str_width(metrics, &text, Kt::LargeProportional, &names);
-            Line { x: 256.0 - w as f32 / 2.0, y, text, colour: 7 }
-        };
-        let mut lines = Vec::new();
-        match kind {
-            Kind::Town => {
-                // Quarantine's `townNameTbl` has a sixth row, town 5's
-                // (QUA main 0x00212afc): the fifth's words again.
-                let card = Town::from_index(scene.town.clamp(0, 4)).unwrap_or(Town::MacAnu).card();
-                lines.push(centred(encode(card.name), 168.0));
-                lines.push(centred(encode(card.sub), 196.0));
-            }
-            Kind::Field => {
-                // The words' separator (0x00353fa0): one space.
-                let sep = b" ";
-                let mut text: Vec<u8> = Vec::new();
-                for (k, w) in words.iter().enumerate() {
-                    if k > 0 {
-                        text.extend_from_slice(sep);
-                    }
-                    text.extend(w.chars().map(|c| c as u8));
-                }
-                lines.push(centred(text, 182.0));
-            }
-            Kind::Plain => {}
-        }
-        if kind != Kind::Plain {
-            // serverDisp's colours by server: Δ 2, Θ 1, Λ 4, Σ 6, Ω 5.
-            let colour = match scene.server {
-                0 => 2,
-                1 => 1,
-                2 => 4,
-                3 => 6,
-                4 => 5,
-                _ => 7,
-            };
-            let server = Server::from_index(scene.server.clamp(0, 4)).unwrap_or(Server::Delta);
-            lines.push(Line { text: encode(server.symbol()), x: 364.0, y: 40.0, colour });
-            lines.push(Line { text: encode(loaddisp::of(volume).server), x: 388.0, y: 40.0, colour });
-        }
+        let lines = card(kind, metrics, scene, words);
         LoadDisp { kind, alpha: 0, after: None, anm, title, lines, fonts }
     }
 
@@ -243,6 +245,9 @@ impl LoadDisp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use piney_data::store::Table;
+
+    use crate::testing::{check_disc, fnv};
 
     fn scene(area: i32, area_prev: i32) -> Scene {
         let mut s = Scene::init(piney_data::volume::Volume::Inf);
@@ -282,16 +287,62 @@ mod tests {
     /// `ccLoadDispInit`'s cases.
     #[test]
     fn which_card() {
-        assert_eq!(kind(&scene(0, 1), false, false), Some(Kind::Town));
-        assert_eq!(kind(&scene(1, 0), false, false), Some(Kind::Field));
-        assert_eq!(kind(&scene(1, 0), false, true), None, "the gate hack's stream");
-        assert_eq!(kind(&scene(1, 2), false, false), Some(Kind::Plain));
-        assert_eq!(kind(&scene(2, 1), false, false), Some(Kind::Plain));
+        assert_eq!(kind(Volume::Inf, &scene(0, 1), false, false), Some(Kind::Town));
+        assert_eq!(kind(Volume::Inf, &scene(1, 0), false, false), Some(Kind::Field));
+        assert_eq!(kind(Volume::Inf, &scene(1, 0), false, true), None, "the gate hack's stream");
+        assert_eq!(kind(Volume::Inf, &scene(1, 2), false, false), Some(Kind::Plain));
+        assert_eq!(kind(Volume::Inf, &scene(2, 1), false, false), Some(Kind::Plain));
         let mut d = scene(2, 0);
         d.dungeon = 0;
-        assert_eq!(kind(&d, true, false), Some(Kind::Field));
+        assert_eq!(kind(Volume::Inf, &d, true, false), Some(Kind::Field));
         let mut f8 = scene(1, 0);
         f8.field = 8;
-        assert_eq!(kind(&f8, false, false), None);
+        assert_eq!(kind(Volume::Inf, &f8, false, false), None);
+        assert_eq!(kind(Volume::InfJp, &f8, false, false), Some(Kind::Field));
+    }
+
+    /// Every town's and server's card and those of random areas, in the
+    /// places and colours of the game's own code
+    /// (`tools/test_loaddisp_rs.py`).
+    #[test]
+    fn cards_match_the_game() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        for (volume, suffix) in [
+            (Volume::InfJp, "_jp"),
+            (Volume::Inf, ""),
+            (Volume::Mut, "_mut"),
+            (Volume::Out, "_mut"),
+            (Volume::Qua, "_mut"),
+        ] {
+            if check_disc(volume).is_none() {
+                continue;
+            }
+            let fonts = Fonts::bare(volume);
+            let tables = piney_data::area::AreaTables::of(volume);
+            let colours = kanji::shared().sprite_color_table;
+            let text = std::fs::read_to_string(root.join(format!("tests/loaddisp_fixture{suffix}.txt"))).unwrap();
+            for line in text.lines().filter(|l| !l.starts_with('#')) {
+                let (head, want) = line.split_once(" | ").unwrap();
+                let head: Vec<&str> = head.split(' ').collect();
+                let num = |i: usize| head[i].parse::<i32>().unwrap();
+                let mut s = scene(0, 1);
+                let (kind, words) = if head[0] == "town" {
+                    (s.town, s.server) = (num(1), num(2));
+                    (Kind::Town, [""; 3])
+                } else {
+                    s.server = num(1);
+                    (Kind::Field, [2, 3, 4].map(|i| tables.word_by_id(num(i)).unwrap().text))
+                };
+                let got: Vec<String> = card(kind, &fonts, &s, words)
+                    .iter()
+                    .map(|l| {
+                        let [r, g, b, _] = colours[l.colour];
+                        let hash = fnv(&l.text);
+                        format!("{} {hash} {} {} {r} {g} {b}", l.text.len(), l.x.to_bits(), l.y.to_bits())
+                    })
+                    .collect();
+                assert_eq!(got.join(" | "), want, "{volume:?}: {head:?}");
+            }
+        }
     }
 }

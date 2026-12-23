@@ -7,7 +7,7 @@
 //! a destination it never set, the port starts from (0, 0, 0, 0). The rules
 //! are in docs/engine/battle.md ("Party navigation").
 
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 
 use crate::chara::Body;
 use crate::geom::{self, F, V4};
@@ -15,7 +15,8 @@ use crate::party::ai::{Call, Chat, Ctx, Runtime, check_action, distance_to_targe
 use crate::party::navi::{self, NaviWorld, PathMap, TownMap};
 use crate::rules::damage::fptosi;
 
-/// 50.0, 150.0, 170.0, 180.0, 200.0, 260.0, 280.0, 500.0.
+/// 25.0, 50.0, 150.0, 170.0, 180.0, 200.0, 260.0, 280.0, 500.0.
+const F_25: F = 0x41c8_0000;
 const F_50: F = 0x4248_0000;
 const F_150: F = 0x4316_0000;
 const F_170: F = 0x432a_0000;
@@ -182,6 +183,10 @@ impl Ctx<'_> {
     /// (`velocity`); a body standing starts walking (`moveFlag`, and
     /// `runFlag` as asked) when it may (`CheckAction(1)`) and is beyond
     /// its stride; a body walking starts running when asked.
+    ///
+    /// Japan's Vol. 1 (`MoveP2P(p1, p2)`, gcmn 0x0052e510) has no walk: a
+    /// body standing starts running. It takes 25 for the radius and for the
+    /// stride to start beyond, and turns beyond the AI's `noTurnRange`.
     pub fn move_p2p(&mut self, me: usize, p1: V4, p2: V4, run: i32) -> F {
         let body = self.body_of(me);
         let mut tmp = self.spc_ref(body).dirc;
@@ -189,22 +194,34 @@ impl Ctx<'_> {
         let ang = geom::deg2rad(geom::rad2deg(geom::atan2f(d[0], geom::neg(d[1]))));
         d[2] = 0;
         let dist = geom::length_on(self.t.volume, d);
-        let r = geom::from_int(fptosi(geom::sub(dist, self.spc_ref(body).body_hit.radius)));
+        let first = self.t.volume.revision() == Revision::InfJp;
+        let radius = if first { F_25 } else { self.spc_ref(body).body_hit.radius };
+        let r = geom::from_int(fptosi(geom::sub(dist, radius)));
         let vel = self.velocity(body);
-        if self.able(body, 2) && !geom::lt(r, vel) {
+        let (turns, starts) = if first {
+            (!geom::le(r, self.no_turn_range(me)), !geom::le(r, F_25))
+        } else {
+            (!geom::lt(r, vel), !geom::le(r, vel))
+        };
+        if self.able(body, 2) && turns {
             tmp[2] = ang;
         }
         if self.spc_ref(body).move_flag {
-            if run != 0 {
+            if run != 0 && !first {
                 self.spc_at(body).run_flag = true;
             }
-        } else if self.able(body, 1) && !geom::le(r, vel) {
+        } else if self.able(body, 1) && starts {
             let s = self.spc_at(body);
             s.move_flag = true;
             s.run_flag = run != 0;
         }
         self.spc_at(body).dirc = tmp;
         r
+    }
+
+    /// `noTurnRange` of the member's `spcAIParam` row.
+    fn no_turn_range(&self, me: usize) -> F {
+        self.t.ai_params.get(self.ai_ref(me).param).map_or(0, |p| p.no_turn_range)
     }
 
     /// `ccAI::SetTargetPosDirc(tp)` (gcmn 0x005830f0): the body turns to
@@ -451,7 +468,8 @@ impl Ctx<'_> {
                     self.spc_at(body).act_num = 2;
                     self.scene.chars[body].spc_char.act_num_old = -1;
                     let dead = self.scene.chars[body].cond[crate::param::cond::DEAD];
-                    if dead == 0 || dead == 5 {
+                    // Japan's Vol. 1 leaves the character list alone.
+                    if matches!(dead, 0 | 5) && self.t.volume.revision() != Revision::InfJp {
                         self.rt_call(Call::HitEnable { ch: body });
                     }
                 }
@@ -550,8 +568,7 @@ impl Ctx<'_> {
         let dist = geom::sub(geom::sub(geom::length_on(self.t.volume, d), bw), tw);
         let dist_tg = geom::from_int(fptosi(dist));
         self.ai_at(me).dist_tg = dist_tg;
-        let no_turn = self.t.ai_params.get(self.ai_ref(me).param).map_or(0, |p| p.no_turn_range);
-        if self.able(body, 2) && !geom::le(dist_tg, no_turn) {
+        if self.able(body, 2) && !geom::le(dist_tg, self.no_turn_range(me)) {
             tmp[2] = dirc_tg;
         }
         self.spc_at(body).dirc = tmp;

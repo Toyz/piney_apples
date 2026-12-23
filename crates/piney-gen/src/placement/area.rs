@@ -6,9 +6,10 @@
 //! and `volumeNum`. Found by name (the later volumes through the carried
 //! symbols).
 
-use super::{keep, keep_rows, latin1};
+use super::{keep, keep_rows};
 use crate::context::Gen;
 use crate::program::Program;
+use crate::text::shown;
 use crate::volume::Volume;
 use piney_data::area::{AreaTables, DungeonInfo, EventAreaInfo, WordAttrs, WordParam};
 use piney_data::le::Le;
@@ -18,18 +19,18 @@ fn sym(p: &Program, name: &str) -> Result<(u32, u32), String> {
     p.symbol_named(name).map(|s| (s.value, s.size)).ok_or_else(|| format!("no symbol {name}"))
 }
 
-/// A text a table points at (`None` for NULL), one char per byte.
-fn text(p: &Program, va: u32) -> Result<Option<String>, String> {
+/// A text a table points at (`None` for NULL).
+fn text(cx: &Gen, p: &Program, va: u32) -> Result<Option<String>, String> {
     if va == 0 {
         return Ok(None);
     }
-    Ok(Some(latin1(&p.cstr(va, 64)?)))
+    shown(cx, &p.cstr(va, 64)?).map(Some)
 }
 
 /// One `EVENTAREA_INFO` (0x54 bytes).
-fn event(p: &Program, va: u32) -> Result<EventAreaInfo, String> {
+fn event(cx: &Gen, p: &Program, va: u32) -> Result<EventAreaInfo, String> {
     let b = p.read(va, 0x54)?;
-    let word = |k: usize| text(p, b.read_le::<i32>(4 + 4 * k) as u32).map(|t| t.map(keep));
+    let word = |k: usize| text(cx, p, b.read_le::<i32>(4 + 4 * k) as u32).map(|t| t.map(keep));
     let int = |at: usize| b.read_le::<i32>(at);
     Ok(EventAreaInfo {
         code: int(0),
@@ -83,7 +84,7 @@ pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
                 let b = p.read(va + 0x30 * i, 0x30)?;
                 let int = |k: usize| b.read_le::<i32>(4 * k);
                 words.push(WordParam {
-                    text: keep(text(p, int(0) as u32)?.unwrap_or_default()),
+                    text: keep(text(cx, p, int(0) as u32)?.unwrap_or_default()),
                     slot,
                     group,
                     id: int(1),
@@ -113,8 +114,8 @@ pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
         std::array::from_fn(|k| DungeonInfo { level_max: b.read_le(8 * k), room_max: b.read_le(8 * k + 4) });
     let num = p.u32(sym(p, "eventAreaInfoNum")?.0)?;
     let (base, _) = sym(p, "eventAreaInfo")?;
-    let events = (0..num).map(|i| event(p, base + 0x54 * i)).collect::<Result<Vec<_>, _>>()?;
-    let substitutes = substitutes(p)?.into_iter().map(|va| event(p, va)).collect::<Result<Vec<_>, _>>()?;
+    let events = (0..num).map(|i| event(cx, p, base + 0x54 * i)).collect::<Result<Vec<_>, _>>()?;
+    let substitutes = substitutes(p)?.into_iter().map(|va| event(cx, p, va)).collect::<Result<Vec<_>, _>>()?;
     let tables = AreaTables {
         words: keep_rows(words),
         dungeon_data,

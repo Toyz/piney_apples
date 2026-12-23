@@ -148,7 +148,7 @@ class Rand:
 
 def function_words(prog, name):
     """(start, [words]) of a named function."""
-    s = prog.symbol_named(name)
+    s = prog.symbol_named(name) or prog.symbol_named(OLDER_NAMES.get(name, name))
     if s is None:
         raise KeyError(f"{prog.path}: no function {name}")
     f = prog.function_at(s.value) or s
@@ -163,6 +163,14 @@ def formed(prog, name):
     va, w = function_words(prog, name)
     a = xfer.addresses(w, va, prog.gp)
     return [(i, a[i]) for i in sorted(a)]
+
+
+# What Japan's Vol. 1 names otherwise, its functions' arguments being others.
+OLDER_NAMES = {
+    "CalcBattleDamage__6ccCharFP6ccCharP12ccSkillParamfi": "CalcBattleDamage__6ccCharFP6ccCharP12ccSkillParami",
+    "NewGame__10ccSaveDataFi": "NewGame__10ccSaveDataFv",
+    "ChatMessageAttack__4ccAIFP6ccCharii": "ChatMessageAttack__4ccAIFP6ccChari",
+}
 
 
 def first_formed(prog, name):

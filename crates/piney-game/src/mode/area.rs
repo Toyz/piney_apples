@@ -2317,6 +2317,10 @@ impl piney_world::grunty::race::RaceHost for MenuFader<'_> {
 /// The scripts' instructions as a field, a dungeon or a story map answers
 /// them: the characters are the battle's, the entries its entry control's.
 impl HostWorld for World {
+    fn volume(&self) -> piney_data::volume::Volume {
+        World::volume(self)
+    }
+
     fn state(&self) -> &SaveState {
         World::state(self)
     }
@@ -2376,10 +2380,6 @@ impl HostWorld for World {
 
     fn char_pos(&self, ty: i16, code: i16) -> Option<[u32; 4]> {
         World::char_pos(self, ty, code)
-    }
-
-    fn char_name(&self, _ui: &FieldUi, pc: i16) -> Vec<u8> {
-        World::char_name(self, i32::from(pc))
     }
 
     /// `marker_pos`'s marker: an event map's `markerEvTbl` dummy.

@@ -515,7 +515,8 @@ mod tests {
         assert_eq!(Game::Infection.previous(), None);
     }
 
-    /// The Japanese discs, where they are, are known and not played yet.
+    /// The Japanese discs, where they are, are known and not played yet
+    /// (but by a debug build with PINEY_UNFINISHED).
     #[test]
     fn the_japanese_discs_are_known() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../originals/jp");
@@ -529,7 +530,8 @@ mod tests {
             let v = Volume::identify(&gcmn).unwrap();
             assert_eq!(v.region(), Region::Japan);
             assert!(iso.read_path(v.executable()).is_ok(), "{v}: {}", path.display());
-            assert_eq!(Volume::detect(&gcmn), Err(Unknown::NotPlayed(v)));
+            let taken = if v.taken() { Ok(v) } else { Err(Unknown::NotPlayed(v)) };
+            assert_eq!(Volume::detect(&gcmn), taken);
         }
     }
 

@@ -2700,9 +2700,9 @@ pub fn event_magic_circle(e: [i16; 4], markers: &crate::marker::Markers, game: &
 /// MARKER PARAM` of type 5 or 6 (an enemy or object of the event): an
 /// enemy of row CODE (`entRoot` 0, `param[2]` 0) at the marker's position
 /// facing its heading, on the current area, floor and block; the runtime
-/// makes PARAM of them (0 and 1 mean 1) with
+/// makes PARAM of them (0 and 1 mean 1; Japan's Vol. 1 always one) with
 /// [`EntryCtrl::entry_object_n`]. Returns the entry and the count.
-pub fn event_enemy(e: [i16; 4], markers: &crate::marker::Markers, game: &Game) -> (EntryParam, i32) {
+pub fn event_enemy(e: [i16; 4], markers: &crate::marker::Markers, game: &Game, volume: Volume) -> (EntryParam, i32) {
     let mut ep = entry_param_clear();
     match markers.object(e[2]) {
         Some(p) => {
@@ -2726,8 +2726,8 @@ pub fn event_enemy(e: [i16; 4], markers: &crate::marker::Markers, game: &Game) -
         2 => ep.area_num = game.dungeon,
         _ => {}
     }
-    let n = if e[3] == 0 || e[3] == 1 { 1 } else { i32::from(e[3]) };
-    (ep, n)
+    let one = matches!(e[3], 0 | 1) || volume.revision() == Revision::InfJp;
+    (ep, if one { 1 } else { i32::from(e[3]) })
 }
 
 // The enemies' own frame -------------------------------------------------------------

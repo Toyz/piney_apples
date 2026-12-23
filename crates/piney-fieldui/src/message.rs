@@ -7,7 +7,7 @@
 //! [`Place::Field`]; the VM supplies the frame counts (docs/engine/event-vm.md)
 //! and [`crate::FieldUi`] the window (docs/engine/field-ui.md).
 
-use piney_event::host::{Announce, MessageCall, MessageKind};
+use piney_event::host::{MessageCall, MessageKind};
 
 use crate::Request;
 use crate::ctrl::MenuCtrl;
@@ -76,28 +76,4 @@ pub fn open_setup(
     };
     screen.open_message(window, mode, name.as_deref(), &refs);
     req.push(Request::VoiceRequest { grp: i32::from(call.event), msg: i32::from(call.msg) });
-}
-
-/// `ccEvent::DispInfo`'s lines for an announcement in the field (the
-/// member's name from `spcParam[pc].base.name`).
-pub fn announce_lines(a: Announce, member_name: &[u8], texts: &AnnounceTexts) -> [Option<Vec<u8>>; 4] {
-    match a {
-        Announce::Member { .. } => {
-            let mut l1 = b"#Y".to_vec();
-            l1.extend_from_slice(member_name);
-            l1.extend_from_slice(&texts.member_tail);
-            [Some(texts.you_now_have.clone()), Some(l1), None, None]
-        }
-        // The gate addresses and desktop items are composed elsewhere.
-        _ => [None, None, None, None],
-    }
-}
-
-/// The pieces of `getItemMenuStr` the announcements use.
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
-pub struct AnnounceTexts {
-    /// Line 0: "You now have ".
-    pub you_now_have: Vec<u8>,
-    /// Line 6: "'s member address!".
-    pub member_tail: Vec<u8>,
 }

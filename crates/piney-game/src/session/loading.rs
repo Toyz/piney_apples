@@ -161,9 +161,8 @@ impl Session {
         use crate::host::loaddisp::{LoadDisp, kind};
         let no_field = self.carry.world_man.no_field();
         (self.at_load, self.load_started) = (false, false);
-        self.load_disp = kind(&self.carry.scene, no_field, self.carry.setup_mode).map(|k| {
-            let mut disc = crate::open_disc(&self.env.iso).ok();
-            let v = disc.as_mut().and_then(|d| d.volume().ok()).unwrap_or(piney_data::volume::Volume::Inf);
+        let v = self.env.volume;
+        self.load_disp = kind(v, &self.carry.scene, no_field, self.carry.setup_mode).map(|k| {
             let tables = piney_data::area::AreaTables::of(v);
             let word = |id: i32| tables.word_by_id(id).map_or("", |w| w.text);
             let ids = self.carry.world_man.words;

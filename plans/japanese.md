@@ -1,6 +1,6 @@
 # The Japanese discs
 
-Status: steps 1 to 3 done, step 4 next. Written 2026-12-23.
+Status: steps 1 to 3 done, step 4 begun. Written 2026-12-23.
 
 The port plays the four North American discs. This adds the four Japanese
 ones, with the game each of them is, not the American game with Japanese
@@ -127,11 +127,13 @@ it is now.
   `DispScrollBar` has no 0.5, and the tags' frames are others.
 - **The menus' words** are slots of 9 characters, and the field's cursors and
   lists still use America's 16.
-- **evmng.cpp.** 27 of the 156 instructions act differently.
-  `ccEvent::DispInfo` (0x001aa310) shows its lines at once, and the member,
-  gate and item notices are put together in Japanese order: "オルカのメンバー
-  アドレス / を入手した！" comes out upside down today. `test_event_vm.py` and
-  `test_desktop_announce_rs.py` need Vol. 1's instruction numbers.
+- **evmng.cpp** is done: the 27 of 156 instructions that act differently, the
+  notices, the movie captions and the loading card
+  ([Event scripts](../docs/engine/japanese-vol1.md#event-scripts)).
+- **player.cpp and the camera** are next. Kite's own walk, what he collides
+  with, his hit switch during an arrival, the near fade, and the camera, whose
+  eye sits on his head bone. `test_evchar_rs.py` names the fields it leaves
+  out until then (`PENDING`).
 - **Clearing conditions** (field 13 of a character) goes by revision.
 - **Effects.** America's particle textures 59 to 66 are new, so every id from
   67 on is 8 lower in Vol. 1. The tables have its own; the ids written in the
@@ -139,7 +141,6 @@ it is now.
   tables are empty.
 - **Sounds** the engine names that Vol. 1 has no row for: 70, 99 to 103, 196,
   197, 213, 214, 232 to 234, 236.
-- **The camera** reads the save's `cameraMode`, which Vol. 1 never writes.
 - **The gate hack** (`RequestStrPlayGH`) and the wait for a scene's end are
   other code; the town in crisis has no scene.
 

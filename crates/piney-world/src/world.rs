@@ -2910,7 +2910,7 @@ impl World {
             let mut npc = |hits: &mut crate::hit::Hits, cc: &mut piney_battle::rand::Genrand, e: [i16; 4], at| {
                 let Some(npcs) = npcs.as_deref_mut() else { return };
                 let row = usize::try_from(e[1]).ok().and_then(|r| crate::chara::npc::NpcRow::of(volume, r).ok());
-                let Some((row, class)) = row.and_then(|r| r.event_class(e[0]).map(|c| (r, c))) else { return };
+                let Some((row, class)) = row.and_then(|r| r.event_class(e[0], volume).map(|c| (r, c))) else { return };
                 let outside = || crate::town::pc::TownPcs::outside(volume, scene.area, scene.town);
                 let made = match class {
                     crate::chara::npc::EventClass::Pc => npcs.pcs_or(outside).map(|_| ()),
@@ -3793,8 +3793,9 @@ impl World {
     /// `menu_ban` (true) / `menu_clear` (false): the party's part.
     pub fn menu_ban_party(&mut self, on: bool) {
         self.condition_fx = !on;
-        if !on {
-            // MenuClr's menuClrWait 2: ccThGameCtrl waits two frames.
+        if !on && self.volume.revision() != piney_data::volume::Revision::InfJp {
+            // MenuClr's menuClrWait 2: ccThGameCtrl waits two frames (Japan's
+            // Vol. 1 has no such wait).
             self.targeting.menu_clear();
         }
         let area = self.carry.scene.area;

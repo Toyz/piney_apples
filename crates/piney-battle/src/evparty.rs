@@ -21,6 +21,7 @@ use crate::rules::exp::Party;
 use crate::scene::Scene;
 use crate::tables::Tables;
 use crate::world::World;
+use piney_data::volume::{Revision, Volume};
 
 /// 10.0, the instructions' unit.
 const K10: F = 0x4120_0000;
@@ -224,6 +225,7 @@ pub struct EvParty<'a> {
     /// ([`Out::DeleteCmnd`]: `ccChangeCmndTarget(0)` when it was the
     /// command target).
     pub out: &'a mut Vec<Out>,
+    pub volume: Volume,
 }
 
 impl EvParty<'_> {
@@ -477,12 +479,13 @@ impl EvParty<'_> {
     /// position and `dirc`; none, nothing); a negative `marker` instead puts
     /// the character at `(-200 sinf(a), 200 cosf(a))` in the player's frame
     /// (its z and w kept), `a` = [`get_dirc_pl`] of where it stands, back in
-    /// the world (`ccTransPosP2W`), its heading unchanged. In a Root Town:
-    /// the marker's dummy. Elsewhere nothing.
+    /// the world (`ccTransPosP2W`), its heading unchanged; Japan's Vols. 1
+    /// and 2 have no such case and look the number up. In a Root Town: the
+    /// marker's dummy. Elsewhere nothing.
     pub fn pc_put_marker(&mut self, pc: i16, marker: i16) -> bool {
         let Some(c) = self.roster.named(pc) else { return false };
         match self.area {
-            1 | 2 if marker >= 0 => self.put_at_position(c, marker),
+            1 | 2 if marker >= 0 || self.volume.revision() < Revision::Inf => self.put_at_position(c, marker),
             1 | 2 => {
                 let mut v = self.scene.chars[c].pos;
                 let a = get_dirc_pl(self.world, v);
@@ -635,7 +638,8 @@ pub struct HoldReach<'a> {
 /// menus, the camera, the party and the entry control); in the frame the task
 /// started it only sets itself up. Types 5 and 6 hold each listed enemy of
 /// base type bit `1 << type` and id `code` (`EntryAffect(0, 5, 0, 0, 0)`), and
-/// for `code` 130 turn it to Kite at once; type 7 holds the boss `code` names.
+/// for `code` 130 turn it to Kite at once (not on Japan's Vols. 1 and 2);
+/// type 7 holds the boss `code` names.
 /// `kite` is `plw.pw` (the game reads through it without a check).
 pub fn hold_frame(
     task: &mut Hold,
@@ -661,6 +665,7 @@ pub fn hold_frame(
                 if scene.chars[c].ty() & bit != 0 && i32::from(scene.chars[c].id()) == task.code {
                     affect::entry_affect(t, scene, ctx, c, affect::Affect { by: None, kind: 5, p: [0; 3] }, rng, ev);
                     if task.code == 130
+                        && ctx.volume.revision() >= Revision::Inf
                         && let Some(k) = kite
                     {
                         let d = geom::get_dirc(scene.chars[c].pos, scene.chars[k].pos);

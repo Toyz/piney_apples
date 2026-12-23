@@ -727,23 +727,16 @@ impl FieldUi {
         Some(f)
     }
 
-    /// `Host::announce`: `ccEvent::DispInfo`'s window (the event plays sound
-    /// 74 itself). `member_name` is `spcParam[pc].base.name`.
-    pub fn announce(&mut self, a: piney_event::host::Announce, member_name: &[u8], save: &SaveState) {
-        let lines = message::announce_lines(a, member_name, &self.texts.announce);
+    /// `ccEvent::DispInfo`'s window with the lines `Execute` composed (at
+    /// most four; the event plays the sound itself), over the set-up's
+    /// screen while it runs.
+    pub fn announce_lines(&mut self, lines: &[Vec<u8>], save: &SaveState) {
         if self.setup_on {
             self.setup.update(save);
-            let refs: Vec<&[u8]> = lines.iter().map(|l| l.as_deref().unwrap_or(&[])).collect();
+            let refs: Vec<&[u8]> = (0..4).map(|i| lines.get(i).map_or(&[][..], Vec::as_slice)).collect();
             self.setup.open_message(piney_desktop::event::message::MessageKind::Info, 0, None, &refs);
             return;
         }
-        let l = |i: usize| lines[i].as_deref();
-        self.ctrl.msg.change_info([l(0), l(1), l(2), l(3)], &save.names());
-    }
-
-    /// `ccEvent::DispInfo`'s window with the lines `Execute` composed (a
-    /// gate address or a desktop item; at most four).
-    pub fn announce_lines(&mut self, lines: &[Vec<u8>], save: &SaveState) {
         let l = |i: usize| lines.get(i).map(Vec::as_slice);
         self.ctrl.msg.change_info([l(0), l(1), l(2), l(3)], &save.names());
     }

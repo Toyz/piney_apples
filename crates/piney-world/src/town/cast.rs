@@ -341,7 +341,7 @@ impl TownCast {
         param: i16,
     ) -> bool {
         let row = usize::try_from(code).ok().and_then(|r| npc::NpcRow::of(world.volume, r).ok());
-        let Some(class) = row.and_then(|row| row.event_class(ty)) else { return false };
+        let Some(class) = row.and_then(|row| row.event_class(ty, world.volume)) else { return false };
         let search = world.volume.later() && ty == 3 && param == -1;
         let e = EventEntry { class, code, marker, search };
         if !self.placed {

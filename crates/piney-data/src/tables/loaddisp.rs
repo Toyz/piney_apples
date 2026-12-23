@@ -30,7 +30,7 @@ impl crate::store::Table for LoadDisp {
 
 impl Town {
     /// `townNameTbl` (main 0x00311730): the town's loading card.
-    pub fn card(self) -> TownCard {
+    pub fn card(self, v: Volume) -> TownCard {
         let k = match self {
             Town::MacAnu => 0,
             Town::DunLoireag => 1,
@@ -38,13 +38,13 @@ impl Town {
             Town::FortOuph => 3,
             Town::NetSlum => 4,
         };
-        shared().card[k]
+        of(v).card[k]
     }
 }
 
 impl Server {
     /// `serverNameTbl` (0x00311770): the server's symbol (Shift-JIS).
-    pub fn symbol(self) -> &'static str {
+    pub fn symbol(self, v: Volume) -> &'static str {
         let k = match self {
             Server::Delta => 0,
             Server::Theta => 1,
@@ -52,7 +52,7 @@ impl Server {
             Server::Sigma => 3,
             Server::Omega => 4,
         };
-        shared().symbol[k]
+        of(v).symbol[k]
     }
 }
 

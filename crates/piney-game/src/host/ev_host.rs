@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::save::{SaveData, offset};
+use piney_data::volume::Volume;
 use piney_desktop::SaveState;
 use piney_event::host::{
     Announce, CameraCommand, CharRef, EntryList, Game, GimmickCommand, Host, Marker, MessageCall, MessageKind,
@@ -41,6 +42,7 @@ pub struct EvStream {
 /// What the event host reads and moves of the world it hosts: the
 /// world's own answers to the instructions that reach the area.
 pub trait HostWorld {
+    fn volume(&self) -> Volume;
     fn state(&self) -> &SaveState;
     fn state_mut(&mut self) -> &mut SaveState;
 
@@ -61,8 +63,6 @@ pub trait HostWorld {
     fn party(&self) -> [i32; 3];
     /// The character of event type `ty` and `code`, where it stands.
     fn char_pos(&self, ty: i16, code: i16) -> Option<[u32; 4]>;
-    /// `charTbl[pc].name`.
-    fn char_name(&self, ui: &FieldUi, pc: i16) -> Vec<u8>;
     fn marker(&self, marker: i16) -> Option<Marker>;
     fn command_target(&self) -> Option<CharRef>;
     fn target_alive(&self, target: &CharRef) -> bool;
@@ -363,22 +363,13 @@ impl<W: HostWorld> Host for EvHost<'_, W> {
     }
 
     /// `DispInfo` (0x001b27b0): it waits for the menus to be shut and shows
-    /// the lines `Execute` composed: a member's address as the field UI
-    /// words it, a gate address or a desktop item as the desktop does
+    /// the lines `Execute` composed, the desktop's own
     /// ([`crate::host::story::Announcements`]).
     fn announce(&mut self, a: Announce) {
         self.st.log(format!("announce {a:?}"));
         let save = self.world.state().clone();
-        match a {
-            Announce::Member { pc } => {
-                let name = self.world.char_name(self.ui, pc);
-                self.ui.announce(a, &name, &save);
-            }
-            _ => {
-                let lines = self.st.announcements.as_ref().map(|t| t.lines(a, &save.save)).unwrap_or_default();
-                self.ui.announce_lines(&lines, &save);
-            }
-        }
+        let lines = self.st.announcements.as_ref().map(|t| t.lines(a, &save.save)).unwrap_or_default();
+        self.ui.announce_lines(&lines, &save);
     }
 
     // --- Modes and the screen -------------------------------------------------------------
@@ -448,7 +439,7 @@ impl<W: HostWorld> Host for EvHost<'_, W> {
         self.st.log(format!("piros_colour {code}"));
         let status = self.world.state().save.u8(crate::host::piros::STATUS) as i8;
         let loaded = self.world.spc_loaded(crate::host::piros::PIROS);
-        let seq = crate::host::piros::Sequence::new(status, code, loaded);
+        let seq = crate::host::piros::Sequence::new(status, code, loaded, self.world.volume());
         let tells = seq.tells();
         self.st.piros = Some(seq);
         tells

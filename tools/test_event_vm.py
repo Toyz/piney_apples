@@ -44,6 +44,7 @@ answers the same way.
 
     python3 tools/test_event_vm.py                 the unit tests
     python3 tools/test_event_vm.py fixture         write crates/piney-event/tests/vm_fixture.txt
+                                                   (vm_fixture_jp.txt for Japanese Vol. 1)
     python3 tools/test_event_vm.py openings        write PINEY_VOLUME's opening_fixture*.txt
                                                    (and work/analysis/openings/convert_*.txt)
 
@@ -64,7 +65,8 @@ import test_save_init_rs  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ELF = volume.ELF
-FIXTURE = os.path.join(ROOT, "crates", "piney-event", "tests", "vm_fixture.txt")
+FIXTURE = os.path.join(ROOT, "crates", "piney-event", "tests", "vm_fixture{}.txt")
+FIXTURE_DISCS = {"infection": "", "infection-jp": "_jp"}
 
 M32 = 0xFFFFFFFF
 M64 = (1 << 64) - 1
@@ -110,6 +112,11 @@ LAST_TOWN, CLEAR_FLAG, PARODY = 0x8426, 0x842a, 0x842b
 PARTY_MANAGER = inf_va(0x00730310)       # ccParty: memberChar[3], memberID[3] (+0x0c), num (+0x18)
 SPC_MANAGER = inf_va(0x00730340)         # 5 x 0x2c, +0 code
 PLW_PTR = inf_va(0x00730300)
+
+
+def mng(inf_off):
+    """The event manager's field at Infection's offset, on this disc."""
+    return EVMNG + volume.member("ccEvent", inf_off)
 
 
 def s16(v):
@@ -404,7 +411,7 @@ class GameEvents:
         """CheckOperate (0x001b32f0) on random registers: the inputs and
         what the game's code answers, one tuple per case."""
         rnd = random.Random(seed)
-        m, e = self.m, EVMNG
+        m = self.m
         char, base = OPERATE_CHAR, OPERATE_CHAR + 0x100
         out = []
         for _ in range(count):
@@ -421,19 +428,19 @@ class GameEvents:
                 types |= 1 << (ty & 31)
             num = rnd.choice((-1, 9, 9, rnd.randrange(64)))
             flag = rnd.randrange(2)
-            m.store(e + 0x770, 8, operate)
-            m.store(e + 0x778, 2, oset & 0xFFFF)
-            m.store(e + 0x780, 4, 0)
+            m.store(mng(0x770), 8, operate)
+            m.store(mng(0x778), 2, oset & 0xFFFF)
+            m.store(mng(0x780), 4, 0)
             for k, (ty, c) in enumerate(targets):
-                m.store(e + 0x40 + 4 * k, 2, ty & 0xFFFF)
-                m.store(e + 0x42 + 4 * k, 2, c & 0xFFFF)
+                m.store(mng(0x40) + 4 * k, 2, ty & 0xFFFF)
+                m.store(mng(0x42) + 4 * k, 2, c & 0xFFFF)
             m.store(char, 4, base)
             m.store(base + 8, 4, types)
             m.store(base + 0xc, 2, code & 0xFFFF)
             m.store(self.sym("cmndTarget"), 4, char if ct else 0)
-            res = m.call(self.sym("CheckOperate__7ccEventFii"), (e, num & M32, flag)) & M32
-            after = s32(m.load(e + 0x778, 2) | (0xFFFF0000 if m.load(e + 0x778, 2) & 0x8000 else 0))
-            tset = int(m.load(e + 0x780, 4) == char)
+            res = m.call(self.sym("CheckOperate__7ccEventFii"), (EVMNG, num & M32, flag)) & M32
+            after = s32(m.load(mng(0x778), 2) | (0xFFFF0000 if m.load(mng(0x778), 2) & 0x8000 else 0))
+            tset = int(m.load(mng(0x780), 4) == char)
             ts = ",".join(f"{ty}:{c}" for ty, c in targets)
             out.append((f"{operate:x}", oset, ts, int(ct), f"{types:x}", code, num, flag, res, after, tset))
         return out
@@ -443,17 +450,17 @@ class GameEvents:
         tests/vm.rs builds them: enablePhase, msgSelect, msgNum,
         entryNpcNum, registNpcNum; target, entry, entryMc, areaCode; each
         evPos's floor, block and number; evPoint; currentOpen; operate,
-        operateSet, areaCodeSet."""
+        operateSet, areaCodeSet. Japanese Vol. 1's entryMc rows are three
+        shorts."""
         m = self.m
-        e = EVMNG
         raw = bytearray()
         for off in (0xc, 0x10, 0x14, 0x18, 0x1c):
-            raw += m.mem[e + off:e + off + 4]
-        raw += m.mem[e + 0x40:e + 0x1c0]
+            raw += m.mem[mng(off):mng(off) + 4]
+        raw += m.mem[mng(0x40):mng(0x1c0)]
         for k in range(16):
-            raw += m.mem[e + 0x1c0 + 32 * k:e + 0x1c0 + 32 * k + 8]
-        raw += m.mem[e + 0x3c0:e + 0x440]
-        raw += m.mem[e + 0x750:e + 0x780]
+            raw += m.mem[mng(0x1c0) + 32 * k:mng(0x1c0) + 32 * k + 8]
+        raw += m.mem[mng(0x3c0):mng(0x440)]
+        raw += m.mem[mng(0x750):mng(0x780)]
         return fnv(raw)
 
     # --- bookkeeping -----------------------------------------------------------------------
@@ -487,37 +494,36 @@ class GameEvents:
         for off, v in ((0, w.status), (0x14, w.area), (0x18, w.area), (0x1c, w.server), (0x20, w.town),
                        (0x24, w.field), (0x28, w.dungeon), (0x2c, w.floor), (0x30, w.block)):
             st(GAME + off, 4, v)
-        e = EVMNG
-        st(e + 0xc, 4, w.phase)
-        st(e + 0x10, 4, w.msg_select)
-        st(e + 0x14, 4, w.msg_num)
-        st(e + 0x8, 4, w.boss_entry)
-        st(e + 0x770, 8, w.operate)
-        st(e + 0x778, 2, w.operate_set)
+        st(mng(0xc), 4, w.phase)
+        st(mng(0x10), 4, w.msg_select)
+        st(mng(0x14), 4, w.msg_num)
+        st(mng(0x8), 4, w.boss_entry)
+        st(mng(0x770), 8, w.operate)
+        st(mng(0x778), 2, w.operate_set)
         for k in range(3):
-            st(e + 0x77a + 2 * k, 2, w.area_code_set[k])
+            st(mng(0x77a) + 2 * k, 2, w.area_code_set[k])
         for k, (fl, bl, num) in enumerate(w.points):
-            st(e + 0x3c0 + 8 * k, 2, fl)
-            st(e + 0x3c2 + 8 * k, 2, bl)
-            st(e + 0x3c4 + 8 * k, 4, num)
+            st(mng(0x3c0) + 8 * k, 2, fl)
+            st(mng(0x3c2) + 8 * k, 2, bl)
+            st(mng(0x3c4) + 8 * k, 4, num)
         for k, (fl, bl, num, x) in enumerate(w.positions):
-            a = e + 0x1c0 + 32 * k
+            a = mng(0x1c0) + 32 * k
             st(a, 2, fl)
             st(a + 2, 2, bl)
             st(a + 4, 4, num)
             m.mem[a + 0x10:a + 0x20] = struct.pack("<4f", x, 0.0, 0.0, 1.0)
         if w.target is not None:
             types, code, _ = w.target
-            st(e + 0x780, 4, TARGET)
+            st(mng(0x780), 4, TARGET)
             st(TARGET, 4, TARGET + 0x100)
             st(TARGET + 0x108, 4, types)
             st(TARGET + 0x10c, 2, code)
         else:
-            st(e + 0x780, 4, 0)
+            st(mng(0x780), 4, 0)
         if w.boss_task is None:
-            st(e + 0x7bc, 4, 0)
+            st(mng(0x7bc), 4, 0)
         else:
-            st(e + 0x7bc, 4, BOSSTSCB)
+            st(mng(0x7bc), 4, BOSSTSCB)
             st(BOSSTSCB + 0x14, 4, w.boss_task)
         for k in range(3):
             st(PARTY_MANAGER + 0xc + 4 * k, 4, w.party[k])
@@ -581,10 +587,10 @@ class GameEvents:
         gcmn = {0x519920: check_target, 0x526150: lambda mm, *a: self.world.menu & M32,
                 0x42df70: lambda mm, *a: self.world.active, 0x59b940: trans}
         for va, fn in gcmn.items():
-            m.hooks[va] = fn
+            m.hooks[inf_va(va)] = fn
         # CheckMemberID and the gcmn data it reads: run the real function? It
         # lives in gcmn; answer as it does (memberID[i] == pc & 0xffff).
-        m.hooks[0x59cfe0] = lambda mm, this, pc, *_: next(
+        m.hooks[inf_va(0x59cfe0)] = lambda mm, this, pc, *_: next(
             (i for i in range(3) if s32(mm.load(this + 0xc + 4 * i, 4)) == (pc & 0xFFFF)), -1) & M32
         self.hook("GetEnemy__7ccEventFi", get_enemy)
         self.hook("ccGetDist__FPfPf", dist)
@@ -664,7 +670,7 @@ class GameEvents:
         m.hooks[ctor] = lambda mm, this, *a: (log("name_entry"), this)[1]
         m.hooks[main] = lambda mm, *a: 1
         m.hooks[dtor] = noop
-        self.hook("ccSeOn__Fi", lambda mm, se, *a: log("se", s32(se)))
+        self.hook("ccSeOn__Fi", lambda mm, se, *a: log("se", volume.engine_se(s32(se))))
         self.hook("ccSndEvRequest__Fiiii", lambda mm, c, a0, a1, a2: log("sound", s32(c), s32(a0), s32(a1), s32(a2)))
         self.hook("MenuBan__7ccEventFv", lambda mm, *a: log("menu_ban", 1))
         self.hook("MenuClr__7ccEventFv", lambda mm, *a: log("menu_ban", 0))
@@ -680,12 +686,13 @@ class GameEvents:
 
     def name_entry_calls(self):
         """DESKTOP.PRG's NameEntry_Control constructor, Main and destructor
-        as Execute's name_entry case (156) calls them: the jal targets after
-        its `__nw__(616)`, but ccBreathThread (INF 0x001b2098, 0x001b20c8,
-        0x001b20ec; MUT 0x001c7460, 0x001c7490, 0x001c74b4)."""
+        as Execute's name_entry case (156, Japanese Vol. 1's 149) calls them:
+        the jal targets after its `__nw__`, but ccBreathThread (INF
+        0x001b2098, 0x001b20c8, 0x001b20ec; MUT 0x001c7460, 0x001c7490,
+        0x001c74b4)."""
         import evscript
         import mips
-        case = evscript.Switch(self.p, "Execute__7ccEventFRPsiii").cases[156]
+        case = evscript.Switch(self.p, "Execute__7ccEventFRPsiii").cases[149 if volume.DISC == "infection-jp" else 156]
         skip = {self.sym("__nw__FUi"), self.sym("ccBreathThread__Fi")}
         out = []
         for va in range(case, case + 0x100, 4):
@@ -704,7 +711,7 @@ class GameEvents:
         "ccSetFileListDungeonDel__Fv", "ccSndBgmCtrl__Fv", "Quit__9WORLD_MANFv", "fieldSel__Fv",
         "dungeonSel__Fv", "Open__9ccMessageFP9ccMsgDataPcii",
         "GetSpc__7ccEventFi", "GetNpc__7ccEventFi", "effRemoveTrap__FPfii", "ccGetDirc__FPfPf",
-        "ccGetDircPL__FPf", "RAD2DEG__Ff", "DEG2RAD__Fs", "sceVu0AddVector", "sceVu0SubVector")
+        "RAD2DEG__Ff", "DEG2RAD__Fs", "sceVu0AddVector", "sceVu0SubVector")
 
     def hook_sub(self):
         """For playing whole events: everything Execute calls outside the
@@ -714,6 +721,8 @@ class GameEvents:
         m = self.m
         for name in self.SUB_STUBS:
             self.hook(name, lambda mm, *a: 0)
+        if volume.DISC != "infection-jp":
+            self.hook("ccGetDircPL__FPf", lambda mm, *a: 0)
         self.hook("ShowMap__9WORLD_MANFv", lambda mm, *a: 1)
         # The rooms are the runtime's, but RoomSelect and GoPrevRoom end in
         # ChangeScene, whose ChangeRequest(6, 7) disables the task.
@@ -736,9 +745,11 @@ class GameEvents:
             return 0
         self.hook("ccBreathThread__Fi", breath)
         for va in (0x42e1d0, 0x4307f0, 0x430e70, 0x4312d0, 0x4316a0, 0x519630, 0x519700, 0x5199e0, 0x526940,
-                   0x527950, 0x56b020, 0x5723e0, 0x572700, 0x572730, 0x581500, 0x5832e0, 0x5833a0, 0x59b980,
+                   0x527950, 0x56b020, 0x5723e0, 0x572700, 0x581500, 0x5832e0, 0x5833a0, 0x59b980,
                    0x59cd60, 0x59ce80, 0x59cf60, 0x59eba0, 0x59f850, 0x5a0880, 0x5a0890, 0x5c8800, 0x5c8820):
-            m.hooks[va] = lambda mm, *a: 0
+            m.hooks[inf_va(va)] = lambda mm, *a: 0
+        skill = "ccItemSkill{}__FP6ccCharP6ccCharii".format("Request" if volume.DISC == "infection-jp" else "Compel")
+        m.hooks[volume.program(self.elf).symbol_named(skill).value] = lambda mm, *a: 0
         m.store(self.sym("cmndTarget"), 4, ENEMY + 0x800)
         m.store(ENEMY + 0x808, 2, 1)
 
@@ -1013,7 +1024,7 @@ def opening_run(kind, elf=ELF):
         card, _ = cleared_card(elf)
         g.title_convert(card)
     start = g.slot()
-    o = OPENINGS[g.volume]
+    o = OPENINGS[volume.DISC]
     snaps, phases, calls = g.desktop_run(extra=o.extra, actions=o.actions)
     return g, start, snaps, phases, calls
 
@@ -1032,7 +1043,7 @@ def write_opening(out, kind):
     every hooked call and check_operate with its frame, and `save STAGE
     FRAME RUNS` over the start: what the events wrote."""
     g, start, snaps, phases, calls = opening_run(kind)
-    o = OPENINGS[g.volume]
+    o = OPENINGS[volume.DISC]
     w = out.write
     w(f"# {kind} game on volume {g.volume}: tools/test_event_vm.py openings\n")
     w("actions " + " ".join(f"{at}:{what}:{v}" for at, what, v in o.actions) + "\n")
@@ -1108,30 +1119,32 @@ class Opening:
 
 
 OPENINGS = {
+    # INFJ eventTblM101, event 1: Infection's without mail 320.
+    "infection-jp": Opening(1, DESKTOP_ACTIONS, 90, (4, 5), ((3, 0), (1, 1), (3, 1)), 0x5, True),
     # INF eventTblM101 (0x00317ec0), event 1: block 0 at phase 0 mails 4, 5
     # and 320 (+0x42..+0x4a) and add_operate 1 except 1 (+0x36); block 1
     # (+0xae, repeatable) answers a held operation; block 2 (+0xc6) once
     # mails 4 and 5 are read releases them and closes the event.
-    1: Opening(1, DESKTOP_ACTIONS, 90, (4, 5, 320), ((3, 0), (1, 1), (3, 1)), 0x5, True),
+    "infection": Opening(1, DESKTOP_ACTIONS, 90, (4, 5, 320), ((3, 0), (1, 1), (3, 1)), 0x5, True),
     # MUT eventTblM201 (0x003360a0), event 101: block 0 has no setting and
     # plays in the setup's pass: name entry (+0x50), streams 23 and 24,
     # mail 374 (+0x70), grunty_mail (+0x80: mail 324 once a town's three
     # pens hold grown Grunty), mail 25 (+0x82). Nothing is held; blocks
     # 2-11 answer members saved and replies; the event goes on in the field.
-    2: Opening(101, ((3, "operate", 3), (40, "operate", 1), (45, "read", 374), (46, "read", 25), (60, "operate", 0)),
+    "mutation": Opening(101, ((3, "operate", 3), (40, "operate", 1), (45, "read", 374), (46, "read", 25), (60, "operate", 0)),
                90, (374, 25), ((3, 1), (1, 1), (0, 1)), 0x1, False),
     # OUT eventTblM301 (0x003340b0), event 201: block 0 at phase 0 mails 48
     # (+0x42) and 323 (+0x50); block 1 (+0x66, repeatable, eventStatus[0]
     # 0) holds operation 0; block 3 (+0xa0) answers it; block 2 (+0x80)
     # once news 19 is read releases it and sets eventStatus[0] to 1.
-    3: Opening(201, ((3, "operate", 0), (40, "operate", 1), (45, "news", 19), (130, "operate", 0)),
+    "outbreak": Opening(201, ((3, "operate", 0), (40, "operate", 1), (45, "news", 19), (130, "operate", 0)),
                150, (48, 323), ((0, 0), (1, 1), (0, 1)), 0x5, False, ((0, 1),)),
     # QUA eventTblM401 (0x002306d0), event 301: block 1 at phase 0 mails 74
     # (+0x4c), 75 (+0x50), 372 (+0x54) and add_operate 1 except 1 (+0x148);
     # block 2 (+0x156) answers a held operation; block 3 (+0x16e) on mail
     # 74 read sets eventStatus[51]; block 4 (+0x18e) on 74 and 75 read
     # releases the operations (lastTown 3, town_move 4).
-    4: Opening(301, ((3, "operate", 3), (40, "operate", 1), (45, "read", 74), (46, "read", 75), (130, "operate", 3)),
+    "quarantine": Opening(301, ((3, "operate", 3), (40, "operate", 1), (45, "read", 74), (46, "read", 75), (130, "operate", 3)),
                150, (74, 75, 372), ((3, 0), (1, 1), (3, 1)), 0x1b, False, ((51, 1),)),
 }
 OPEN_SEEDS = tuple(range(100, 108))
@@ -1314,7 +1327,7 @@ class EventVmTest(unittest.TestCase):
         g = self.g
         g.boot()
         img = g.save()
-        o = OPENINGS[g.volume]
+        o = OPENINGS[volume.DISC]
         self.assertEqual(img[CLEAR_FLAG], g.volume - 1)
         done = [n for n in range(450) if struct.unpack_from("<Q", img, EVENT_FLAG + 8 * n)[0] >> 62 & 1]
         self.assertIn(o.event - 1, done)
@@ -1322,7 +1335,7 @@ class EventVmTest(unittest.TestCase):
 
     def check_opening(self, kind):
         g, start, snaps, phases, calls = opening_run(kind)
-        o = OPENINGS[g.volume]
+        o = OPENINGS[volume.DISC]
         first = snaps[0][2]
         new = mail_order(first)[len(mail_order(start)):]
         if kind == "new":
@@ -1369,14 +1382,14 @@ class EventVmTest(unittest.TestCase):
 
 OPENING_FIXTURE = os.path.join(ROOT, "crates", "piney-game", "tests", "opening_fixture{}.txt")
 CONVERT_FIXTURE = os.path.join(ROOT, "work", "analysis", "openings", "convert_{}.txt")
-SUFFIX = {"infection": "", "mutation": "_mut", "outbreak": "_out", "quarantine": "_qua"}
+SUFFIX = {"infection": "", "infection-jp": "_jp", "mutation": "_mut", "outbreak": "_out", "quarantine": "_qua"}
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "fixture":
-        with open(FIXTURE, "w") as f:
+        with open(FIXTURE.format(FIXTURE_DISCS[volume.DISC]), "w") as f:
             sys.exit(write_fixture(f))
     if len(sys.argv) > 1 and sys.argv[1] == "openings":
-        with open(OPENING_FIXTURE.format(SUFFIX[volume.NAME]), "w") as f:
+        with open(OPENING_FIXTURE.format(SUFFIX[volume.DISC]), "w") as f:
             write_opening(f, "new")
         if volume.NAME != "infection" and os.path.exists(CLEARED_INFECTION):
             os.makedirs(os.path.dirname(CONVERT_FIXTURE), exist_ok=True)

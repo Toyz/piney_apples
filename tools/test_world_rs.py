@@ -63,7 +63,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_save_init_rs  # noqa: E402
-from volume import DATA, ELF, ISO, ROOT, NAME as VOLUME, va as inf_va  # noqa: E402  # PINEY_VOLUME's disc; addresses are Infection's
+from volume import DATA, ELF, ISO, ROOT, NAME as VOLUME, member, va as inf_va, va_here  # noqa: E402  # PINEY_VOLUME's disc; addresses are Infection's
 EXAMPLE = os.path.join(os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target")), "release", "examples",
                        "world_probe")
 
@@ -200,7 +200,7 @@ class Field:
         for name in ("CalcReal__6ccCharFi", "ResultOfConditions__8ccPlayerFv", "levelCheck__4ccAIFv",
                      "ReadSysMsg2__4ccAIFv", "Enter__9WORLD_MANFPf", "SetTargetDist__8ccPlayerFv",
                      "NoteProcess__5ccAnmFv", "ccEntryCmnd__FP6ccChar", "ccSkillRequest__FP6ccCharP6ccChari",
-                     "SetMatrix_PosRotZYX__7ccCoordFPfPf", "SetActiveLayer__9WORLD_MANFi",
+                     "SetMatrix_PosRotZYX__7ccCoordFPfPf", "_SetLWMatrix__7ccCoordFv", "SetActiveLayer__9WORLD_MANFi",
                      "SetFogBlend__9ccDrawEnvFfUi", "ResetFogBlend__9ccDrawEnvFv", "ccSpcConditionEffectSW__Fv",
                      "GetAmbient__9ccDrawEnvFPf", "SetAmbient__9ccDrawEnvFPf", "SleepDistantLight__9WORLD_MANFv",
                      "AwakeDistantLight__9WORLD_MANFv", "effLevelUp__FP6ccChar", "effOpenBox__FPf",
@@ -223,7 +223,8 @@ class Field:
                 return 0
             return hook
         m.hooks[sym("ArmsEffect__9ccSpcCharFv")] = arms("effect")
-        m.hooks[sym("ClearArmsEffect__9ccSpcCharFv")] = arms("clear")
+        if self.prog.symbol_named("ClearArmsEffect__9ccSpcCharFv") is not None:   # not on Japan's Vol. 1
+            m.hooks[sym("ClearArmsEffect__9ccSpcCharFv")] = arms("clear")
         m.hooks[sym("rand")] = lambda mm, *a: self.rand.next()
         # The anm: SetAnm by name, _AnimateForward by tools/anim.py.
         self.names = {}
@@ -371,9 +372,9 @@ class Field:
         m.store(p + 0x104, 4, fb(27.5))           # speed = velocity
         m.store(p + 0x108, 4, ONE)
         m.store(p + 0x110, 4, ONE)                # cloak
-        m.store(p + 0x128, 4, AI)
-        m.store(p + 0x12C, 4, SCRATCH + 0x8000)
-        m.store(p + 0x130, 4, SCRATCH + 0x8100)
+        m.store(p + member("ccSpcChar", 0x128), 4, AI)
+        m.store(p + member("ccSpcChar", 0x12C), 4, SCRATCH + 0x8000)  # the hands
+        m.store(p + member("ccSpcChar", 0x130), 4, SCRATCH + 0x8100)
         self.vec(p + 0x270, [0, 0, 0, ONE])
         self.vec(p + 0x290, [0, 0, 0, ONE])
         self.call("__ct__9ccCharHitFv", p + 0x1A0)
@@ -2164,8 +2165,9 @@ class MerchantsAgainstGame(unittest.TestCase):
 # own constructor -> initObject), Kite steered into the PCs.
 
 ENTCTRL_P, NPC_TBL, MTI = inf_va(0x00378BA8), inf_va(0x00619460), inf_va(0x00377FD0)
-RTPC_CHATNUM, RTPC_CHATMESRAND, RTPC_TALKFLAG, RTPC_CHATCNT, RTPC_CHATMES = (inf_va(0x00378C08), inf_va(0x00378C0C), inf_va(0x00378C10),
-                                                                              inf_va(0x006FAA60), inf_va(0x005EE110))
+# Japan's Vol. 1 has only the first and the fourth of these.
+RTPC_CHATNUM, RTPC_CHATMESRAND, RTPC_TALKFLAG, RTPC_CHATCNT, RTPC_CHATMES = (
+    va_here(a) for a in (0x00378C08, 0x00378C0C, 0x00378C10, 0x006FAA60, 0x005EE110))
 # From Mutation on the class is 4 bytes longer before walkSpd (MUT gcmn 0x00522040): dist, markPos,
 # targetNum, anmTbl, thinkType and changeRouteFlag sit 4 further on, and +0x2bc..+0x2be, +0x2d6 and
 # +0x2d7 are new (the SEARCH PCs' glimmer, stage and flag; the Flag Race's hiding).

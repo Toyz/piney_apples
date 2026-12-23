@@ -16,6 +16,7 @@ use piney_desktop::SaveState;
 use piney_event::host::{Announce, DesktopMenu, Game, Host, MessageCall, MessageKind, Overlay, StoryArea};
 
 use super::{Bridge, HostState, Target, boot_with};
+use crate::testing::check_disc;
 
 type Runs = Vec<(usize, Vec<u8>)>;
 
@@ -286,24 +287,17 @@ fn check(iso: &Path, want: &Opening, what: &str) {
 #[test]
 fn openings_match_the_game() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    for (volume, disc, suffix) in [
-        (Volume::Inf, "infection", ""),
-        (Volume::Mut, "mutation", "_mut"),
-        (Volume::Out, "outbreak", "_out"),
-        (Volume::Qua, "quarantine", "_qua"),
-    ] {
-        let iso = crate::check_image(disc);
-        if !iso.exists() {
-            eprintln!("{disc}.iso not present; skipped");
-            continue;
-        }
+    for (volume, suffix) in
+        [(Volume::InfJp, "_jp"), (Volume::Inf, ""), (Volume::Mut, "_mut"), (Volume::Out, "_out"), (Volume::Qua, "_qua")]
+    {
+        let Some(iso) = check_disc(volume) else { continue };
         let new = std::fs::read_to_string(root.join(format!("tests/opening_fixture{suffix}.txt"))).unwrap();
         check(&iso, &parse(&new), &format!("{volume} New Game"));
         // Infection's title has no CONVERT.
         if !volume.later() {
             continue;
         }
-        let convert = root.join(format!("../../work/analysis/openings/convert_{disc}.txt"));
+        let convert = root.join(format!("../../work/analysis/openings/convert_{}.txt", volume.dir()));
         match std::fs::read_to_string(&convert) {
             Ok(text) => check(&iso, &parse(&text), &format!("{volume} CONVERT")),
             Err(_) => eprintln!("{}: not made; CONVERT skipped", convert.display()),

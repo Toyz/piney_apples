@@ -377,7 +377,7 @@ fn ty(cx: &Gen, name: &str, over: Vec<(&str, Layout)>) -> Layout {
 
 /// A table indexed by one of The World's fixed sets (`crate::world`): one
 /// `inner` per variant, in the game's order. The group writes it as a
-/// method on the enum (`Server::Delta.symbol()`), not a field.
+/// method on the enum (`Server::Delta.symbol(volume)`), not a field.
 fn keyed(enum_: &'static str, variants: &[&'static str], inner: Layout) -> Layout {
     Layout::Keyed { enum_, variants: variants.to_vec(), inner: Box::new(inner) }
 }

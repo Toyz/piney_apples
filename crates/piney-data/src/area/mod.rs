@@ -31,8 +31,7 @@ pub type Slot = usize;
 /// A `WORDPARAM` row: a keyword and what it pins.
 #[derive(Clone, Debug, PartialEq, Eq, Load, Store)]
 pub struct WordParam {
-    /// `+0x00 char *word`, one char per byte (the executable's bytes as
-    /// Latin-1, so comparing texts compares bytes as `strcmp` does).
+    /// `+0x00 char *word`; its bytes by `tables::sjis::encode`.
     pub text: &'static str,
     /// 0, 1, 2: `a`, `b`, `c`.
     #[store(as = u32)]

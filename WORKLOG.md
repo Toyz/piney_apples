@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-723 entries: audio 57, battle 189, build 77, content 8, decomp 48, disc 10, engine 78, format 20, iop 3, render 155, save 33, script 73, test 310, tooling 89, ui 151, video 20, volumes 134, world 217. 216 entries still have open questions - [listed below](#still-open).
+724 entries: audio 57, battle 189, build 77, content 8, decomp 48, disc 10, engine 78, format 20, iop 3, render 155, save 33, script 74, test 311, tooling 89, ui 151, video 20, volumes 135, world 217. 217 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -735,9 +735,11 @@ The [reference](docs/README.md) says what is true now.
 | 721 | [Japanese Vol. 1's tables, from its own disc alone](worklog/0721-japanese-vol-1-s-tables-from-its-own-disc-alone.md) | 2026-12-23 | disc, volumes, tooling |
 | 722 | [Japanese Vol. 1 boots into its first town](worklog/0722-japanese-vol-1-boots-into-its-first-town.md) | 2026-12-23 | volumes, ui, script, save |
 | 723 | [One bag, sorted by the disc's own table](worklog/0723-one-bag-sorted-by-the-disc-s-own-table.md) | 2026-12-23 | battle, script, ui, volumes |
+| 724 | [Japanese Vol. 1's event scripts by its own rules](worklog/0724-japanese-vol-1-s-event-scripts-by-its-own-rules.md) | 2026-12-23 | script, volumes, test |
 
 ## Still open
 
+- [724. Japanese Vol. 1's event scripts by its own rules](worklog/0724-japanese-vol-1-s-event-scripts-by-its-own-rules.md) (2 questions) - How Kite's own walk, collision and camera differ on Vol.
 - [722. Japanese Vol. 1 boots into its first town](worklog/0722-japanese-vol-1-boots-into-its-first-town.md) (3 questions) - the 27 instructions of Vol.
 - [721. Japanese Vol. 1's tables, from its own disc alone](worklog/0721-japanese-vol-1-s-tables-from-its-own-disc-alone.md) (2 questions) - which of Vol.
 - [720. A disc is a game, a region and a revision of the engine](worklog/0720-a-disc-is-a-game-a-region-and-a-revision-of-the-engine.md) - which of the rules behind later() Japanese Vol.

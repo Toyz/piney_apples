@@ -1,7 +1,8 @@
 //! The interpreter against the game's own event code, run in `tools/eemu.py`
-//! by `tools/test_event_vm.py`, which writes `vm_fixture.txt` (numbers
-//! only). The scripts come from the disc image at run time; the test is
-//! skipped when it is not extracted (set `PINEY_ISO` to point elsewhere).
+//! by `tools/test_event_vm.py`, which writes `vm_fixture.txt` for Infection
+//! and `vm_fixture_jp.txt` for Japanese Vol. 1 (numbers only). The scripts
+//! come from the disc images at run time; a disc that is not extracted is
+//! skipped (set `PINEY_ISO` for an Infection image elsewhere).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -9,24 +10,72 @@ use std::sync::{Arc, OnceLock};
 
 use piney_data::iso::Iso;
 use piney_data::save::{InitText, SaveData, offset};
+use piney_data::volume::Volume;
 use piney_event::host::{Host, StoryArea};
 use piney_event::official;
 use piney_event::vm::{Library, Vm};
 
-fn iso_path() -> Option<PathBuf> {
-    let p = std::env::var_os("PINEY_ISO")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work/infection/infection.iso"));
-    p.exists().then_some(p)
+/// A disc whose own event code wrote a fixture.
+struct Disc {
+    volume: Volume,
+    iso: &'static str,
+    fixture: &'static str,
+    parsed: OnceLock<Fixture>,
+    library: OnceLock<Arc<Library>>,
+    text: OnceLock<InitText>,
 }
 
-fn library() -> Option<Arc<Library>> {
-    static LIB: OnceLock<Option<Arc<Library>>> = OnceLock::new();
-    LIB.get_or_init(|| {
-        let mut iso = Iso::open(iso_path()?).unwrap();
-        Some(Arc::new(Library::new(iso.volume().unwrap(), official::events(&mut iso).unwrap().iter().cloned())))
+static DISCS: [Disc; 2] = [
+    Disc::new(Volume::Inf, "infection/infection.iso", include_str!("vm_fixture.txt")),
+    Disc::new(Volume::InfJp, "infection-jp/infection-jp.iso", include_str!("vm_fixture_jp.txt")),
+];
+
+impl Disc {
+    const fn new(volume: Volume, iso: &'static str, fixture: &'static str) -> Disc {
+        Disc { volume, iso, fixture, parsed: OnceLock::new(), library: OnceLock::new(), text: OnceLock::new() }
+    }
+
+    fn iso_path(&self) -> PathBuf {
+        let elsewhere = std::env::var_os("PINEY_ISO").filter(|_| self.volume == Volume::Inf);
+        elsewhere
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work").join(self.iso))
+    }
+
+    fn library(&self) -> Arc<Library> {
+        self.library
+            .get_or_init(|| {
+                let disc = official::load_iso(&mut Iso::open(self.iso_path()).unwrap()).unwrap();
+                Arc::new(Library::new(self.volume, disc.events))
+            })
+            .clone()
+    }
+
+    fn fixture(&self) -> &Fixture {
+        self.parsed.get_or_init(|| Fixture::parse(self.fixture))
+    }
+
+    /// The boot's save as the port makes it.
+    fn boot_save(&self) -> SaveData {
+        SaveData::boot(self.text.get_or_init(|| InitText::of(self.volume)))
+    }
+
+    fn stories(&self) -> Vec<(i16, StoryArea)> {
+        // The Python side draws from eventAreaInfo's order; keep it.
+        let f = self.fixture();
+        f.area_order.iter().map(|code| (*code, f.areas[code])).collect()
+    }
+}
+
+/// The discs extracted here.
+fn discs() -> impl Iterator<Item = &'static Disc> {
+    DISCS.iter().filter(|d| {
+        let here = d.iso_path().exists();
+        if !here {
+            eprintln!("no {:?} image; skipped", d.volume);
+        }
+        here
     })
-    .clone()
 }
 
 // ---------------------------------------------------------------------------
@@ -76,10 +125,8 @@ fn apply(img: &mut SaveData, runs: &Runs) {
     }
 }
 
-fn fixture() -> &'static Fixture {
-    static F: OnceLock<Fixture> = OnceLock::new();
-    F.get_or_init(|| {
-        let text = include_str!("vm_fixture.txt");
+impl Fixture {
+    fn parse(text: &str) -> Fixture {
         let mut f = Fixture::default();
         for line in text.lines().filter(|l| !l.starts_with('#')) {
             let w: Vec<&str> = line.split_whitespace().collect();
@@ -153,16 +200,7 @@ fn fixture() -> &'static Fixture {
             }
         }
         f
-    })
-}
-
-/// The boot's save as the port makes it: `SaveData::boot`, Init's text
-/// from the disc (none without it; every test that runs scripts skips then).
-fn boot_save() -> SaveData {
-    static TEXT: OnceLock<InitText> = OnceLock::new();
-    let text = TEXT
-        .get_or_init(|| iso_path().and_then(|p| InitText::from_disc(&mut Iso::open(p).ok()?).ok()).unwrap_or_default());
-    SaveData::boot(text)
+    }
 }
 
 /// `timeIdolRankStr`: Init's text, which the fixture leaves out.
@@ -172,18 +210,16 @@ const IDOL_TEXT: std::ops::Range<usize> = offset::TIME_IDOL_RANK_STR..offset::TI
 /// every byte but Init's text, which `tools/test_save_init_rs.py` checks.
 #[test]
 fn boot_save_is_the_game_s() {
-    if iso_path().is_none() {
-        eprintln!("no Infection image; skipped");
-        return;
+    for d in discs() {
+        let mut want = SaveData::new();
+        apply(&mut want, &d.fixture().init);
+        let mut got = d.boot_save();
+        assert!(got.bytes()[IDOL_TEXT].iter().any(|&b| b != 0), "no text read");
+        got.bytes_mut()[IDOL_TEXT].fill(0);
+        assert!(want == got, "the boot's save differs at +0x{:04x}", {
+            (0..want.bytes().len()).find(|&i| want.bytes()[i] != got.bytes()[i]).unwrap()
+        });
     }
-    let mut want = SaveData::new();
-    apply(&mut want, &fixture().init);
-    let mut got = boot_save();
-    assert!(got.bytes()[IDOL_TEXT].iter().any(|&b| b != 0), "no text read");
-    got.bytes_mut()[IDOL_TEXT].fill(0);
-    assert!(want == got, "the boot's save differs at +0x{:04x}", {
-        (0..want.bytes().len()).find(|&i| want.bytes()[i] != got.bytes()[i]).unwrap()
-    });
 }
 
 // ---------------------------------------------------------------------------
@@ -305,16 +341,21 @@ fn randomise_save(img: &mut SaveData, seed: u64) {
 // ---------------------------------------------------------------------------
 // A host with the fixture's story areas.
 
-struct TestHost {
+struct TestHost<'a> {
     save: SaveData,
+    areas: &'a HashMap<i16, StoryArea>,
 }
 
-impl Host for TestHost {
+impl Host for TestHost<'_> {
     fn save(&mut self) -> &mut SaveData {
         &mut self.save
     }
     fn story_area(&self, area: i16) -> Option<StoryArea> {
-        fixture().areas.get(&area).copied()
+        self.areas.get(&area).copied()
+    }
+    /// The game's party manager as the harness leaves it: zeros.
+    fn party(&self) -> Party {
+        Party { ids: [0; 3], num: 0 }
     }
 }
 
@@ -323,7 +364,8 @@ fn fnv(data: &[u8]) -> u64 {
 }
 
 /// `mng_digest` in tools/test_event_vm.py: the registers at their offsets in `ccEvent`.
-fn mng_digest(m: &piney_event::vm::EventMng) -> u64 {
+/// Japanese Vol. 1's circles are three shorts, without the port's fourth.
+fn mng_digest(volume: Volume, m: &piney_event::vm::EventMng) -> u64 {
     let mut raw = Vec::new();
     for v in [m.enable_phase, m.msg_select, m.msg_num, m.entry_npc_num, m.regist_npc_num] {
         raw.extend(v.to_le_bytes());
@@ -332,9 +374,9 @@ fn mng_digest(m: &piney_event::vm::EventMng) -> u64 {
         raw.extend(t.to_le_bytes());
         raw.extend(c.to_le_bytes());
     }
-    for e in m.entries.iter().chain(&m.entries_mc) {
-        e.iter().for_each(|v| raw.extend(v.to_le_bytes()));
-    }
+    let circle = if volume == Volume::InfJp { 3 } else { 4 };
+    m.entries.iter().flatten().for_each(|v| raw.extend(v.to_le_bytes()));
+    m.entries_mc.iter().flat_map(|e| &e[..circle]).for_each(|v| raw.extend(v.to_le_bytes()));
     for (c, x) in m.area_codes {
         raw.extend(c.to_le_bytes());
         raw.extend(x.to_le_bytes());
@@ -377,45 +419,44 @@ fn first_difference(a: &SaveData, b: &SaveData) -> String {
 
 #[test]
 fn flag_set_matches_the_game_byte_for_byte() {
-    let Some(lib) = library() else {
-        eprintln!("no Infection image; skipped");
-        return;
-    };
-    let f = fixture();
-    assert!(!f.flagset.is_empty());
-    let mut bad = Vec::new();
-    for (seed, event, runs) in &f.flagset {
-        let mut base = boot_save();
-        if *seed != 0 {
+    for d in discs() {
+        let lib = d.library();
+        let f = d.fixture();
+        assert!(!f.flagset.is_empty());
+        let mut bad = Vec::new();
+        for (seed, event, runs) in &f.flagset {
+            let mut base = d.boot_save();
+            if *seed != 0 {
+                randomise_save(&mut base, *seed);
+            }
+            let mut want = base.clone();
+            apply(&mut want, runs);
+            let mut host = TestHost { save: base, areas: &f.areas };
+            let mut vm = Vm::new(lib.clone());
+            vm.flag_set(*event, &mut host);
+            if host.save != want {
+                bad.push(format!("seed {seed} event {event}: {}", first_difference(&host.save, &want)));
+            }
+        }
+        for (seed, event, hash, mng) in &f.flaghash {
+            let mut base = d.boot_save();
             randomise_save(&mut base, *seed);
+            let mut host = TestHost { save: base.clone(), areas: &f.areas };
+            let mut vm = Vm::new(lib.clone());
+            vm.flag_set(*event, &mut host);
+            if fnv(host.save.bytes()) != *hash {
+                bad.push(format!(
+                    "seed {seed} event {event}: the save differs; the port changed {}",
+                    first_difference(&host.save, &base)
+                ));
+            } else if mng_digest(d.volume, &vm.mng) != *mng {
+                bad.push(format!("seed {seed} event {event}: the event manager differs: {:?}", vm.mng));
+            }
         }
-        let mut want = base.clone();
-        apply(&mut want, runs);
-        let mut host = TestHost { save: base };
-        let mut vm = Vm::new(lib.clone());
-        vm.flag_set(*event, &mut host);
-        if host.save != want {
-            bad.push(format!("seed {seed} event {event}: {}", first_difference(&host.save, &want)));
-        }
+        let n = f.flagset.len() + f.flaghash.len();
+        assert!(bad.is_empty(), "{} of {n} differ:\n{}", bad.len(), bad[..bad.len().min(20)].join("\n"));
+        eprintln!("{:?}: {n} ccEventFlagSet runs match the game", d.volume);
     }
-    for (seed, event, hash, mng) in &f.flaghash {
-        let mut base = boot_save();
-        randomise_save(&mut base, *seed);
-        let mut host = TestHost { save: base.clone() };
-        let mut vm = Vm::new(lib.clone());
-        vm.flag_set(*event, &mut host);
-        if fnv(host.save.bytes()) != *hash {
-            bad.push(format!(
-                "seed {seed} event {event}: the save differs; the port changed {}",
-                first_difference(&host.save, &base)
-            ));
-        } else if mng_digest(&vm.mng) != *mng {
-            bad.push(format!("seed {seed} event {event}: the event manager differs: {:?}", vm.mng));
-        }
-    }
-    let n = f.flagset.len() + f.flaghash.len();
-    assert!(bad.is_empty(), "{} of {n} differ:\n{}", bad.len(), bad[..bad.len().min(20)].join("\n"));
-    eprintln!("{n} ccEventFlagSet runs match the game");
 }
 
 // ---------------------------------------------------------------------------
@@ -564,6 +605,7 @@ impl World {
 struct WorldHost<'a> {
     save: SaveData,
     w: &'a World,
+    areas: &'a HashMap<i16, StoryArea>,
     /// For played blocks: the staff roll's task finishes after one frame.
     roll: u32,
 }
@@ -573,7 +615,7 @@ impl Host for WorldHost<'_> {
         &mut self.save
     }
     fn story_area(&self, area: i16) -> Option<StoryArea> {
-        fixture().areas.get(&area).copied()
+        self.areas.get(&area).copied()
     }
     fn game(&self) -> Game {
         self.w.game
@@ -637,66 +679,68 @@ impl Host for WorldHost<'_> {
     }
 }
 
-fn stories() -> Vec<(i16, StoryArea)> {
-    let mut v: Vec<_> = fixture().areas.iter().map(|(k, a)| (*k, *a)).collect();
-    // The Python side draws from eventAreaInfo's order; keep it.
-    v.sort_by_key(|(k, _)| fixture().area_order.iter().position(|o| o == k).unwrap());
-    v
-}
-
 #[test]
 fn check_open_matches_the_game() {
-    let Some(lib) = library() else { return };
-    let f = fixture();
-    let stories = stories();
-    let mut worlds: HashMap<u64, World> = HashMap::new();
-    let mut bad = Vec::new();
-    for &(seed, event, want) in &f.open {
-        let w = worlds.entry(seed).or_insert_with(|| World::new(seed, &stories));
-        let mut save = boot_save();
-        randomise_save(&mut save, seed);
-        let mut host = WorldHost { save, w, roll: 0 };
-        let mut vm = Vm::new(lib.clone());
-        w.apply(&mut vm);
-        let got = vm.open_results(event, &mut host).unwrap();
-        let got = got.iter().enumerate().fold(0u64, |v, (i, &x)| v | (x as u64) << i);
-        if got != want {
-            bad.push(format!("seed {seed} event {event}: port {got:x} game {want:x}"));
+    for d in discs() {
+        let lib = d.library();
+        let f = d.fixture();
+        let stories = d.stories();
+        let mut worlds: HashMap<u64, World> = HashMap::new();
+        let mut bad = Vec::new();
+        for &(seed, event, want) in &f.open {
+            let w = worlds.entry(seed).or_insert_with(|| World::new(seed, &stories));
+            let mut save = d.boot_save();
+            randomise_save(&mut save, seed);
+            let mut host = WorldHost { save, w, areas: &f.areas, roll: 0 };
+            let mut vm = Vm::new(lib.clone());
+            w.apply(&mut vm);
+            let got = vm.open_results(event, &mut host).unwrap();
+            let got = got.iter().enumerate().fold(0u64, |v, (i, &x)| v | (x as u64) << i);
+            if got != want {
+                bad.push(format!("seed {seed} event {event}: port {got:x} game {want:x}"));
+            }
         }
+        assert!(bad.is_empty(), "{} of {} differ:\n{}", bad.len(), f.open.len(), bad[..bad.len().min(20)].join("\n"));
+        eprintln!("{:?}: {} header-and-block CheckOpen walks match the game", d.volume, f.open.len());
     }
-    assert!(bad.is_empty(), "{} of {} differ:\n{}", bad.len(), f.open.len(), bad[..bad.len().min(20)].join("\n"));
-    eprintln!("{} header-and-block CheckOpen walks match the game", f.open.len());
 }
 
 #[test]
 fn every_condition_matches_the_game() {
-    let Some(lib) = library() else { return };
-    let f = fixture();
-    let stories = stories();
-    let conds: Vec<(i32, Cond)> = (0..500)
-        .filter_map(|n| lib.script(n).map(|s| (n, s)))
-        .flat_map(|(n, s)| s.open.iter().chain(s.blocks.iter().flat_map(|b| b.conds.iter())).map(move |c| (n, *c)))
-        .collect();
-    let mut bad = Vec::new();
-    let mut passed = 0;
-    for (seed, count, want) in &f.cond {
-        assert_eq!(*count, conds.len());
-        let w = World::new(*seed, &stories);
-        let mut save = boot_save();
-        randomise_save(&mut save, *seed);
-        let mut host = WorldHost { save, w: &w, roll: 0 };
-        let mut vm = Vm::new(lib.clone());
-        w.apply(&mut vm);
-        for (i, (n, c)) in conds.iter().enumerate() {
-            let got = vm.check_conditions(*n, std::slice::from_ref(c), &mut host);
-            passed += got as usize;
-            if got != want[i] {
-                bad.push(format!("seed {seed} event {n} {c}: port {got} game {}", want[i]));
+    for d in discs() {
+        let lib = d.library();
+        let f = d.fixture();
+        let stories = d.stories();
+        let conds: Vec<(i32, Cond)> = (0..500)
+            .filter_map(|n| lib.script(n).map(|s| (n, s)))
+            .flat_map(|(n, s)| s.open.iter().chain(s.blocks.iter().flat_map(|b| b.conds.iter())).map(move |c| (n, *c)))
+            .collect();
+        let mut bad = Vec::new();
+        let mut passed = 0;
+        for (seed, count, want) in &f.cond {
+            assert_eq!(*count, conds.len());
+            let w = World::new(*seed, &stories);
+            let mut save = d.boot_save();
+            randomise_save(&mut save, *seed);
+            let mut host = WorldHost { save, w: &w, areas: &f.areas, roll: 0 };
+            let mut vm = Vm::new(lib.clone());
+            w.apply(&mut vm);
+            for (i, (n, c)) in conds.iter().enumerate() {
+                let got = vm.check_conditions(*n, std::slice::from_ref(c), &mut host);
+                passed += got as usize;
+                if got != want[i] {
+                    bad.push(format!("seed {seed} event {n} {c}: port {got} game {}", want[i]));
+                }
             }
         }
+        assert!(bad.is_empty(), "{} differ:\n{}", bad.len(), bad[..bad.len().min(30)].join("\n"));
+        eprintln!(
+            "{:?}: {} conditions x {} worlds match the game ({passed} passed)",
+            d.volume,
+            conds.len(),
+            f.cond.len()
+        );
     }
-    assert!(bad.is_empty(), "{} differ:\n{}", bad.len(), bad[..bad.len().min(30)].join("\n"));
-    eprintln!("{} conditions x {} worlds match the game ({passed} passed)", conds.len(), f.cond.len());
 }
 
 // ---------------------------------------------------------------------------
@@ -771,70 +815,77 @@ impl Host for DesktopHost {
 
 #[test]
 fn a_new_game_reaches_the_desktop_as_in_the_game() {
-    let Some(lib) = library() else { return };
-    let f = fixture();
-    assert!(!f.desktop_phases.is_empty());
-    let mut host = DesktopHost { save: boot_save(), frame: 1, calls: Vec::new() };
-    let mut vm = Vm::new(lib);
-    // ccThMother: ccStartEvent(1, 0). ccSetupDesktop: ccStartThEvent, ccEnableThEvent(0).
-    vm.start_event(1, 0, &mut host);
-    vm.start_thread(&mut host);
-    vm.enable(0);
-    // tools/test_event_vm.py DESKTOP_ACTIONS: after the Nth frame of play.
-    let actions: [(i32, &str, i32); 5] =
-        [(3, "operate", 3), (40, "operate", 1), (45, "read", 4), (46, "read", 5), (60, "operate", 3)];
-    let extra = 90;
-    let (mut stage, mut left) = (0, extra);
-    let mut phases = Vec::new();
-    let mut saves = Vec::new();
-    'run: for frame in 1..=10_000u64 {
-        host.frame = frame;
-        vm.frame(&mut host);
-        let phase = vm.phase();
-        phases.push(phase);
-        match (stage, phase) {
-            (0, 1) => {
-                saves.push((0, frame, host.save.clone()));
-                vm.enable(2);
-                stage = 1;
-            }
-            (1, 3) => {
-                saves.push((2, frame, host.save.clone()));
-                vm.enable(4);
-                stage = 2;
-            }
-            (2, 5) => {
-                left -= 1;
-                let done = extra - left;
-                for &(at, what, v) in &actions {
-                    if at != done {
-                        continue;
+    for d in discs() {
+        let lib = d.library();
+        let f = d.fixture();
+        assert!(!f.desktop_phases.is_empty());
+        let mut host = DesktopHost { save: d.boot_save(), frame: 1, calls: Vec::new() };
+        let mut vm = Vm::new(lib);
+        // ccThMother: ccStartEvent(1, 0). ccSetupDesktop: ccStartThEvent, ccEnableThEvent(0).
+        vm.start_event(1, 0, &mut host);
+        vm.start_thread(&mut host);
+        vm.enable(0);
+        // tools/test_event_vm.py DESKTOP_ACTIONS: after the Nth frame of play.
+        let actions: [(i32, &str, i32); 5] =
+            [(3, "operate", 3), (40, "operate", 1), (45, "read", 4), (46, "read", 5), (60, "operate", 3)];
+        let extra = 90;
+        let (mut stage, mut left) = (0, extra);
+        let mut phases = Vec::new();
+        let mut saves = Vec::new();
+        'run: for frame in 1..=10_000u64 {
+            host.frame = frame;
+            vm.frame(&mut host);
+            let phase = vm.phase();
+            phases.push(phase);
+            match (stage, phase) {
+                (0, 1) => {
+                    saves.push((0, frame, host.save.clone()));
+                    vm.enable(2);
+                    stage = 1;
+                }
+                (1, 3) => {
+                    saves.push((2, frame, host.save.clone()));
+                    vm.enable(4);
+                    stage = 2;
+                }
+                (2, 5) => {
+                    left -= 1;
+                    let done = extra - left;
+                    for &(at, what, v) in &actions {
+                        if at != done {
+                            continue;
+                        }
+                        if what == "operate" {
+                            let go = vm.check_operate(v, 0, &mut host);
+                            host.calls.push(format!("{frame} check_operate {v} {}", go as i32));
+                        } else {
+                            host.save.set_mail(v as usize, 4);
+                        }
                     }
-                    if what == "operate" {
-                        let go = vm.check_operate(v, 0, &mut host);
-                        host.calls.push(format!("{frame} check_operate {v} {}", go as i32));
-                    } else {
-                        host.save.set_mail(v as usize, 4);
+                    if left == 0 {
+                        saves.push((4, frame, host.save.clone()));
+                        break 'run;
                     }
                 }
-                if left == 0 {
-                    saves.push((4, frame, host.save.clone()));
-                    break 'run;
-                }
+                _ => {}
             }
-            _ => {}
         }
+        assert_eq!(phases, f.desktop_phases, "the phase after each frame");
+        assert_eq!(host.calls, f.desktop_calls, "calls and the frames they happen in");
+        assert_eq!(saves.len(), f.desktop_saves.len());
+        for ((stage, frame, save), (want_stage, want_frame, runs)) in saves.iter().zip(&f.desktop_saves) {
+            assert_eq!((stage, frame), (want_stage, want_frame));
+            let mut want = d.boot_save();
+            apply(&mut want, runs);
+            assert!(*save == want, "phase {stage}: {}", first_difference(save, &want));
+        }
+        eprintln!(
+            "{:?}: new game to the desktop: {} frames, {} calls, 3 saves match the game",
+            d.volume,
+            phases.len(),
+            host.calls.len()
+        );
     }
-    assert_eq!(phases, f.desktop_phases, "the phase after each frame");
-    assert_eq!(host.calls, f.desktop_calls, "calls and the frames they happen in");
-    assert_eq!(saves.len(), f.desktop_saves.len());
-    for ((stage, frame, save), (want_stage, want_frame, runs)) in saves.iter().zip(&f.desktop_saves) {
-        assert_eq!((stage, frame), (want_stage, want_frame));
-        let mut want = boot_save();
-        apply(&mut want, runs);
-        assert!(*save == want, "phase {stage}: {}", first_difference(save, &want));
-    }
-    eprintln!("new game to the desktop: {} frames, {} calls, 3 saves match the game", phases.len(), host.calls.len());
 }
 
 /// The world for playing whole events and blocks: menus closed, every
@@ -848,124 +899,137 @@ fn play_world(seed: u64, stories: &[(i16, StoryArea)]) -> World {
 
 #[test]
 fn played_events_match_the_game() {
-    let Some(lib) = library() else { return };
-    let f = fixture();
-    let stories = stories();
-    let mut bad = Vec::new();
-    let mut frames_total = 0;
-    for (seed, event, frames, runs) in &f.sub {
-        let w = play_world(*seed, &stories);
-        let mut base = boot_save();
-        randomise_save(&mut base, *seed);
-        let mut want = base.clone();
-        apply(&mut want, runs);
-        let mut host = WorldHost { save: base, w: &w, roll: 0 };
-        let mut vm = Vm::new(lib.clone());
-        w.apply(&mut vm);
-        let got = vm.run_event(*event, &mut host);
-        frames_total += got;
-        if got != *frames || host.save != want {
-            bad.push(format!(
-                "seed {seed} event {event}: frames port {got} game {frames}; {}",
-                if host.save == want { "save ok".into() } else { first_difference(&host.save, &want) }
-            ));
+    for d in discs() {
+        let lib = d.library();
+        let f = d.fixture();
+        let stories = d.stories();
+        let mut bad = Vec::new();
+        let mut frames_total = 0;
+        for (seed, event, frames, runs) in &f.sub {
+            let w = play_world(*seed, &stories);
+            let mut base = d.boot_save();
+            randomise_save(&mut base, *seed);
+            let mut want = base.clone();
+            apply(&mut want, runs);
+            let mut host = WorldHost { save: base, w: &w, areas: &f.areas, roll: 0 };
+            let mut vm = Vm::new(lib.clone());
+            w.apply(&mut vm);
+            let got = vm.run_event(*event, &mut host);
+            frames_total += got;
+            if got != *frames || host.save != want {
+                bad.push(format!(
+                    "seed {seed} event {event}: frames port {got} game {frames}; {}",
+                    if host.save == want { "save ok".into() } else { first_difference(&host.save, &want) }
+                ));
+            }
         }
+        assert!(bad.is_empty(), "{} of {} differ:\n{}", bad.len(), f.sub.len(), bad[..bad.len().min(20)].join("\n"));
+        eprintln!("{:?}: {} eventSub runs at lv 2 match the game ({frames_total} frames)", d.volume, f.sub.len());
     }
-    assert!(bad.is_empty(), "{} of {} differ:\n{}", bad.len(), f.sub.len(), bad[..bad.len().min(20)].join("\n"));
-    eprintln!("{} eventSub runs at lv 2 match the game ({frames_total} frames)", f.sub.len());
 }
 
 #[test]
 fn every_block_played_matches_the_game() {
-    let Some(lib) = library() else { return };
-    let f = fixture();
-    let stories = stories();
-    let mut bad = Vec::new();
-    let (mut blocks, mut frames_total) = (0, 0);
-    for (seed, event, frames, hash, mng) in &f.play {
-        let w = play_world(*seed, &stories);
-        let mut base = boot_save();
-        randomise_save(&mut base, *seed);
-        let mut host = WorldHost { save: base.clone(), w: &w, roll: 0 };
-        let mut vm = Vm::new(lib.clone());
-        w.apply(&mut vm);
-        let nblocks = lib.script(*event).map_or(0, |s| s.blocks.len());
-        let got: Vec<u64> = (0..nblocks).map(|b| vm.play_block(*event, b, &mut host)).collect();
-        blocks += got.len();
-        frames_total += got.iter().sum::<u64>();
-        if got != *frames {
-            let at = got.iter().zip(frames).position(|(a, b)| a != b).unwrap_or(0);
-            bad.push(format!(
-                "seed {seed} event {event} block {at}: frames port {:?} game {:?}",
-                got.get(at),
-                frames.get(at)
-            ));
-        } else if fnv(host.save.bytes()) != *hash {
-            bad.push(format!(
-                "seed {seed} event {event}: the save differs; the port changed {}",
-                first_difference(&host.save, &base)
-            ));
-        } else if mng_digest(&vm.mng) != *mng {
-            bad.push(format!("seed {seed} event {event}: the event manager differs: {:?}", vm.mng));
+    for d in discs() {
+        let lib = d.library();
+        let f = d.fixture();
+        let stories = d.stories();
+        let mut bad = Vec::new();
+        let (mut blocks, mut frames_total) = (0, 0);
+        for (seed, event, frames, hash, mng) in &f.play {
+            let w = play_world(*seed, &stories);
+            let mut base = d.boot_save();
+            randomise_save(&mut base, *seed);
+            let mut host = WorldHost { save: base.clone(), w: &w, areas: &f.areas, roll: 0 };
+            let mut vm = Vm::new(lib.clone());
+            w.apply(&mut vm);
+            let nblocks = lib.script(*event).map_or(0, |s| s.blocks.len());
+            let got: Vec<u64> = (0..nblocks).map(|b| vm.play_block(*event, b, &mut host)).collect();
+            blocks += got.len();
+            frames_total += got.iter().sum::<u64>();
+            if got != *frames {
+                let at = got.iter().zip(frames).position(|(a, b)| a != b).unwrap_or(0);
+                bad.push(format!(
+                    "seed {seed} event {event} block {at}: frames port {:?} game {:?}",
+                    got.get(at),
+                    frames.get(at)
+                ));
+            } else if fnv(host.save.bytes()) != *hash {
+                bad.push(format!(
+                    "seed {seed} event {event}: the save differs; the port changed {}",
+                    first_difference(&host.save, &base)
+                ));
+            } else if mng_digest(d.volume, &vm.mng) != *mng {
+                bad.push(format!("seed {seed} event {event}: the event manager differs: {:?}", vm.mng));
+            }
         }
+        assert!(bad.is_empty(), "{} of {} differ:\n{}", bad.len(), f.play.len(), bad[..bad.len().min(30)].join("\n"));
+        eprintln!("{:?}: {blocks} blocks played at lv 2 match the game ({frames_total} frames)", d.volume);
     }
-    assert!(bad.is_empty(), "{} of {} differ:\n{}", bad.len(), f.play.len(), bad[..bad.len().min(30)].join("\n"));
-    eprintln!("{blocks} blocks played at lv 2 match the game ({frames_total} frames)");
 }
 
 #[test]
 fn start_thread_and_start_event_match_the_game() {
-    let Some(lib) = library() else { return };
-    let f = fixture();
-    assert!(!f.startth.is_empty() && !f.startev.is_empty());
-    for &(seed, hash) in &f.startth {
-        let mut save = boot_save();
-        randomise_save(&mut save, seed);
-        let mut host = TestHost { save };
-        Vm::new(lib.clone()).start_thread(&mut host);
-        assert_eq!(fnv(host.save.bytes()), hash, "ccStartThEvent on seed {seed}");
-    }
-    for &(vol, flag, hash) in &f.startev {
-        let mut host = TestHost { save: boot_save() };
-        Vm::new(lib.clone()).start_event(vol, flag, &mut host);
-        assert_eq!(fnv(host.save.bytes()), hash, "ccStartEvent({vol}, {flag})");
+    for d in discs() {
+        let lib = d.library();
+        let f = d.fixture();
+        assert!(!f.startth.is_empty() && !f.startev.is_empty());
+        for &(seed, hash) in &f.startth {
+            let mut save = d.boot_save();
+            randomise_save(&mut save, seed);
+            let mut host = TestHost { save, areas: &f.areas };
+            Vm::new(lib.clone()).start_thread(&mut host);
+            assert_eq!(fnv(host.save.bytes()), hash, "ccStartThEvent on seed {seed}");
+        }
+        for &(vol, flag, hash) in &f.startev {
+            let mut host = TestHost { save: d.boot_save(), areas: &f.areas };
+            Vm::new(lib.clone()).start_event(vol, flag, &mut host);
+            assert_eq!(fnv(host.save.bytes()), hash, "ccStartEvent({vol}, {flag})");
+        }
     }
 }
 
 #[test]
 fn the_task_runs_every_mode_on_random_saves() {
-    let Some(lib) = library() else { return };
-    let stories = stories();
-    let (mut blocks, mut faults) = (0, 0);
-    for seed in 300..310u64 {
-        for status in [2, 3, 5] {
-            let mut w = play_world(seed, &stories);
-            w.game.status = status;
-            let mut save = boot_save();
-            randomise_save(&mut save, seed);
-            let mut host = WorldHost { save, w: &w, roll: 0 };
-            let mut vm = Vm::new(lib.clone());
-            vm.trace = Some(Vec::new());
-            vm.start_thread(&mut host);
-            for phase in [0, 2, 4] {
-                vm.enable(phase);
-                for _ in 0..100_000 {
-                    if vm.enable_settled(phase) {
-                        break;
+    for d in discs() {
+        let lib = d.library();
+        let (f, stories) = (d.fixture(), d.stories());
+        let (mut blocks, mut faults) = (0, 0);
+        for seed in 300..310u64 {
+            for status in [2, 3, 5] {
+                let mut w = play_world(seed, &stories);
+                w.game.status = status;
+                let mut save = d.boot_save();
+                randomise_save(&mut save, seed);
+                let mut host = WorldHost { save, w: &w, areas: &f.areas, roll: 0 };
+                let mut vm = Vm::new(lib.clone());
+                vm.trace = Some(Vec::new());
+                vm.start_thread(&mut host);
+                for phase in [0, 2, 4] {
+                    vm.enable(phase);
+                    for _ in 0..100_000 {
+                        if vm.enable_settled(phase) {
+                            break;
+                        }
+                        vm.frame(&mut host);
                     }
+                }
+                for _ in 0..600 {
                     vm.frame(&mut host);
                 }
+                blocks += vm
+                    .trace
+                    .as_ref()
+                    .unwrap()
+                    .iter()
+                    .filter(|t| matches!(t, piney_event::vm::Trace::Block { .. }))
+                    .count();
+                faults += vm.faults.len();
             }
-            for _ in 0..600 {
-                vm.frame(&mut host);
-            }
-            blocks +=
-                vm.trace.as_ref().unwrap().iter().filter(|t| matches!(t, piney_event::vm::Trace::Block { .. })).count();
-            faults += vm.faults.len();
         }
+        assert!(blocks > 0);
+        eprintln!("{:?}: 30 runs: {blocks} blocks played, {faults} faults", d.volume);
     }
-    assert!(blocks > 0);
-    eprintln!("30 runs: {blocks} blocks played, {faults} faults");
 }
 
 /// A new game on Mutation: `ccStartEvent(2, 0)` counts Infection cleared
@@ -974,11 +1038,11 @@ fn the_task_runs_every_mode_on_random_saves() {
 /// opening streams, the first mails).
 #[test]
 fn mutation_s_setup_opens_its_own_story() {
-    let v = piney_data::volume::Volume::Mut;
+    let v = Volume::Mut;
     let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work/mutation/mutation.iso");
     let Ok(mut iso) = piney_data::iso::Iso::open(&path) else { return };
     let lib = Arc::new(Library::new(v, official::events(&mut iso).unwrap().iter().cloned()));
-    let mut host = TestHost { save: boot_save() };
+    let mut host = TestHost { save: SaveData::boot(&InitText::default()), areas: &HashMap::new() };
     let mut vm = Vm::new(lib);
     vm.trace = Some(Vec::new());
     vm.start_event(2, 0, &mut host);
@@ -1019,26 +1083,28 @@ impl Host for OperateHost {
 /// `cmndTarget` a character (its base type flags and code) or NULL.
 #[test]
 fn check_operate_matches_the_game() {
-    let f = fixture();
-    assert!(!f.operate.is_empty(), "no operate cases in the fixture");
-    let lib = Arc::new(Library::new(piney_data::volume::Volume::Inf, Vec::new()));
-    for w in &f.operate {
-        let mut vm = Vm::new(lib.clone());
-        vm.mng.operate = u64::from_str_radix(&w[0], 16).unwrap();
-        vm.mng.operate_set = w[1].parse().unwrap();
-        for (slot, pair) in vm.mng.targets.iter_mut().zip(w[2].split(',')) {
-            let (ty, code) = pair.split_once(':').unwrap();
-            *slot = (ty.parse().unwrap(), code.parse().unwrap());
+    for d in &DISCS {
+        let f = d.fixture();
+        assert!(!f.operate.is_empty(), "no operate cases in the fixture");
+        let lib = Arc::new(Library::new(d.volume, Vec::new()));
+        for w in &f.operate {
+            let mut vm = Vm::new(lib.clone());
+            vm.mng.operate = u64::from_str_radix(&w[0], 16).unwrap();
+            vm.mng.operate_set = w[1].parse().unwrap();
+            for (slot, pair) in vm.mng.targets.iter_mut().zip(w[2].split(',')) {
+                let (ty, code) = pair.split_once(':').unwrap();
+                *slot = (ty.parse().unwrap(), code.parse().unwrap());
+            }
+            let target = (w[3] == "1").then(|| CharRef {
+                handle: 1,
+                types: u32::from_str_radix(&w[4], 16).unwrap(),
+                code: w[5].parse().unwrap(),
+            });
+            let mut host = OperateHost { save: SaveData::new(), target };
+            let got = vm.check_operate(w[6].parse().unwrap(), w[7].parse().unwrap(), &mut host);
+            let want = (w[8] == "1", w[9].parse::<i16>().unwrap(), w[10] == "1");
+            assert_eq!((got, vm.mng.operate_set, vm.mng.operate_target.is_some()), want, "{}", w.join(" "));
         }
-        let target = (w[3] == "1").then(|| CharRef {
-            handle: 1,
-            types: u32::from_str_radix(&w[4], 16).unwrap(),
-            code: w[5].parse().unwrap(),
-        });
-        let mut host = OperateHost { save: SaveData::new(), target };
-        let got = vm.check_operate(w[6].parse().unwrap(), w[7].parse().unwrap(), &mut host);
-        let want = (w[8] == "1", w[9].parse::<i16>().unwrap(), w[10] == "1");
-        assert_eq!((got, vm.mng.operate_set, vm.mng.operate_target.is_some()), want, "{}", w.join(" "));
+        eprintln!("{:?}: {} CheckOperate cases match the game", d.volume, f.operate.len());
     }
-    eprintln!("{} CheckOperate cases match the game", f.operate.len());
 }

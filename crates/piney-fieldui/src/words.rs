@@ -8,6 +8,7 @@
 //! `piney_data::tables::battle`'s enemy lists).
 
 use piney_data::store::Table;
+use piney_data::tables::sjis::encode;
 use piney_data::volume::{Game, Volume};
 
 /// "Unset" in a word's fields (`dungeonSize` uses 0).
@@ -99,8 +100,7 @@ impl Words {
             .map(|w| {
                 let a = &w.attrs;
                 Word {
-                    // One char a byte (the executable's bytes as Latin-1).
-                    text: w.text.chars().map(|c| c as u8).collect(),
+                    text: encode(w.text),
                     slot: w.slot as i32,
                     id: w.id,
                     pri: w.pri,
@@ -118,13 +118,12 @@ impl Words {
                 }
             })
             .collect();
-        let latin = |t: &str| t.chars().map(|c| c as u8).collect::<Vec<u8>>();
         let events = area
             .events
             .iter()
             .map(|e| EventArea {
                 code: e.code,
-                words: e.words[0].map(|_| e.words.map(|w| w.map_or_else(Vec::new, latin))),
+                words: e.words[0].map(|_| e.words.map(|w| w.map_or_else(Vec::new, encode))),
                 server: e.server,
                 circle: e.circle,
                 enemy: e.enemy,

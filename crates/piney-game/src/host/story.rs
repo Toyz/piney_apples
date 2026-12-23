@@ -12,6 +12,7 @@ use piney_data::area::AreaTables;
 use piney_data::exe::Image;
 use piney_data::save::SaveData;
 use piney_data::store::Table;
+use piney_data::volume::Region;
 use piney_event::host::{Announce, StoryArea};
 
 /// Every story area of the volume's tables (`piney_data::area`), by code:
@@ -41,10 +42,9 @@ pub fn from_tables(t: &AreaTables) -> HashMap<i16, StoryArea> {
 }
 
 /// `Execute`'s own literals (INF main .rodata 0x00355e08-0x00355e18): the
-/// member's colour, the gate address's and the space between its words.
+/// member's colour and the gate address's.
 const MEMBER_HEAD: &[u8] = b"#Y";
 const GATE_HEAD: &[u8] = b"#B";
-const WORD_SEP: &[u8] = b" ";
 
 /// The lists `Execute` cuts its lines from (`ccKanjiStrSeparate`):
 /// `serverStr` (INF main .sdata 0x00377e5c, the five servers' letters) and
@@ -97,8 +97,7 @@ impl Announcements {
             if records.contains_key(&e.code) {
                 continue;
             }
-            // The texts one char a byte, as the tables keep them.
-            let word = |k: usize| e.words[k].map_or(Vec::new(), |t| t.chars().map(|c| c as u8).collect());
+            let word = |k: usize| e.words[k].map_or(Vec::new(), piney_data::tables::sjis::encode);
             records.insert(e.code, ([word(0), word(1), word(2)], e.server));
         }
         let volume = areas.volume;
@@ -176,14 +175,21 @@ impl Announcements {
                 let mut l1 = MEMBER_HEAD.to_vec();
                 l1.extend_from_slice(&name);
                 l1.extend_from_slice(&self.piece(List::GetItem, 6));
-                vec![self.piece(List::GetItem, 0), l1]
+                // "You now have X's member address" in the language's order.
+                let have = self.piece(List::GetItem, 0);
+                match self.volume.region() {
+                    Region::Japan => vec![l1, have],
+                    Region::America => vec![have, l1],
+                }
             }
             Announce::GateAddress { area } => {
                 let Some((words, server)) = self.records.get(&i32::from(area)) else { return Vec::new() };
+                // Japan's discs space the words a full character apart.
+                let space: &[u8] = self.volume.region().pick(b" ", b"\x81\x40");
                 let mut l0 = GATE_HEAD.to_vec();
                 l0.extend_from_slice(&self.piece(List::Server, *server));
                 for w in words {
-                    l0.extend_from_slice(WORD_SEP);
+                    l0.extend_from_slice(space);
                     l0.extend_from_slice(w);
                 }
                 vec![l0, self.piece(List::GetItem, 7)]

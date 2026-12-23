@@ -11,7 +11,7 @@ use piney_data::archive::Archive;
 use piney_data::keyed::{Disc, OwnKey, Source};
 use piney_data::save::{SaveData, offset};
 use piney_data::tables::{sjis, stream};
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Volume};
 use piney_data::{Error, Result};
 use piney_desktop::assets::read_fonts;
 use piney_desktop::draw::anm::Ctx;
@@ -130,7 +130,8 @@ impl Look {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Subtitles {
     records: Table,
-    /// `saveData.strWinMode` (+0x8430), the Movie Text option.
+    /// `saveData.strWinMode` (+0x8430), the Movie Text option; on Japan's
+    /// discs, which have no such option, always.
     movie_text: bool,
     names: Names,
     window: MsgWindow,
@@ -149,7 +150,7 @@ impl Subtitles {
         Ok(Some(Subtitles::new(
             volume,
             records,
-            save.u8(offset::STR_WIN_MODE) != 0,
+            volume.region() == Region::Japan || save.u8(offset::STR_WIN_MODE) != 0,
             Names { name: save.name().to_vec(), real: save.real_name().to_vec() },
         )))
     }
@@ -224,5 +225,36 @@ impl Subtitles {
         let sub = self.frame(draws);
         f.uploads.extend(sub.uploads);
         f.cmds.extend(sub.cmds);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The first stream with a table on `volume`, its window made with the
+    /// Movie Text option off in the save.
+    fn with_the_option_off(volume: Volume) -> Option<Subtitles> {
+        if !piney_data::store::has_tables(volume) {
+            eprintln!("{volume:?} has no tables here; skipped");
+            return None;
+        }
+        let save = SaveData::boot(&piney_data::save::InitText::default());
+        assert_eq!(save.u8(offset::STR_WIN_MODE), 1);
+        let mut off = save;
+        off.set_u8(offset::STR_WIN_MODE, 0);
+        (0..crate::table::count(volume)).find_map(|n| Subtitles::read(volume, n, &off).unwrap())
+    }
+
+    /// `ccEventStream` asks `strWinMode` in America (INF main 0x001b5670) and
+    /// nothing in Japan (InfJp main 0x001acff0), whose save has no such byte.
+    #[test]
+    fn japan_always_shows_the_movie_text() {
+        if let Some(s) = with_the_option_off(Volume::Inf) {
+            assert!(!s.movie_text);
+        }
+        if let Some(s) = with_the_option_off(Volume::InfJp) {
+            assert!(s.movie_text);
+        }
     }
 }

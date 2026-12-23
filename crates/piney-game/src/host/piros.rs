@@ -3,11 +3,13 @@
 //! flashes (`scFadeDef`'s `EntryFlash`), sound 74, an information line, and
 //! the affect tint of his `ccChar` (`affectColorFix` +0xa6, `affectColorRate`
 //! +0xaa, `affectColor` +0xac), with breaths between. Only playing, with Piros
-//! (`charTbl` row 8) registered; it switches on `eventStatus[1]` (0-13). The
-//! cases and the pulse are in docs/engine/event-vm.md.
+//! (`charTbl` row 8) registered; it switches on `eventStatus[1]` (0-13, and
+//! to 11 on Japan's Vol. 1). The cases and the pulse are in
+//! docs/engine/event-vm.md.
 
 use std::collections::VecDeque;
 
+use piney_data::volume::{Revision, Volume};
 use piney_desktop::eef::{div, from_int, mul};
 
 /// Piros's `charTbl` row.
@@ -59,7 +61,7 @@ impl Sequence {
     /// whether Piros is loaded. The first part (no wait) is what runs in the
     /// instruction's own frame, after the line when it [`tells`](Self::tells)
     /// one.
-    pub fn new(status: i8, code: i16, piros: bool) -> Sequence {
+    pub fn new(status: i8, code: i16, piros: bool, volume: Volume) -> Sequence {
         let mut parts: VecDeque<(u32, Vec<Action>)> = VecDeque::new();
         let mut now: Vec<Action> = Vec::new();
         let tells = piros && (matches!(status, 3 | 5 | 7) || (status == 9 && code == 0));
@@ -97,6 +99,7 @@ impl Sequence {
                 6 => now.push(set(1, 65, 0x0040_c8ff)),
                 7 => pulse(0x0020_80ff, false, &mut parts),
                 11 => pulse(0x0020_80ff, true, &mut parts),
+                12 | 13 if volume.revision() == Revision::InfJp => {}
                 12 => pulse(0x0080_80ff, true, &mut parts),
                 13 => pulse(0x0040_c8ff, true, &mut parts),
                 9 => match code {
@@ -164,22 +167,15 @@ impl Sequence {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::fnv;
 
     const FIXTURE: &str = include_str!("piros_fixture.txt");
-
-    fn fnv(b: &[u8]) -> u32 {
-        let mut h: u32 = 0x811c_9dc5;
-        for &c in b {
-            h = (h ^ u32::from(c)).wrapping_mul(0x0100_0193);
-        }
-        h
-    }
 
     /// The sequence as `tools/test_piros_rs.py` records the game's: each
     /// flash, sound and line, and each breath with the tint after it; then
     /// the tint at the end. The lines are the fixture's own (by message).
-    fn record(status: i8, code: i16, msg: usize, piros: bool, lines: &[Vec<u8>]) -> String {
-        let mut s = Sequence::new(status, code, piros);
+    fn record(volume: Volume, status: i8, code: i16, msg: usize, piros: bool, lines: &[Vec<u8>]) -> String {
+        let mut s = Sequence::new(status, code, piros, volume);
         let mut tint = Tint::default();
         let mut log = Vec::new();
         if s.tells() {
@@ -217,7 +213,8 @@ mod tests {
 
     /// Every record of `tools/test_piros_rs.py`'s run of the game's case:
     /// statuses 0-14 with messages 0-3, status 9's operands 1-5, and no
-    /// Piros.
+    /// Piros. On Japan's Vol. 1 they are the same but for statuses 12 and 13,
+    /// where nothing happens.
     #[test]
     fn piros_colour_is_the_games() {
         let mut n = 0;
@@ -233,8 +230,12 @@ mod tests {
             let norm = |s: &str| {
                 s.split(" ; ").map(|p| if p.starts_with("info ") { "info" } else { p }).collect::<Vec<_>>().join(" ; ")
             };
-            let got = record(status, code, msg, piros, &lines);
-            assert_eq!(norm(&got), norm(body), "status {status} operand {code} message {msg} piros {piros}");
+            for volume in [Volume::Inf, Volume::InfJp] {
+                let none = volume == Volume::InfJp && matches!(status, 12 | 13);
+                let want = if none { " | end 0 0 00000000" } else { body };
+                let got = record(volume, status, code, msg, piros, &lines);
+                assert_eq!(norm(&got), norm(want), "{volume:?} status {status} operand {code} message {msg} {piros}");
+            }
             n += 1;
         }
         assert_eq!(n, 66);

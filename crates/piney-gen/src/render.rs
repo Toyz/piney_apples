@@ -273,13 +273,13 @@ pub fn render(cx: &Gen, g: &Group) -> Result<String, String> {
         if !e.doc.is_empty() {
             lines.push(format!("    /// {}", e.doc));
         }
-        lines.push(format!("    pub fn {}(self) -> {} {{", e.name, inner.rust()));
+        lines.push(format!("    pub fn {}(self, v: Volume) -> {} {{", e.name, inner.rust()));
         lines.push("        let k = match self {".into());
         for (k, var) in variants.iter().enumerate() {
             lines.push(format!("            {enum_}::{var} => {k},"));
         }
         lines.push("        };".into());
-        lines.push(format!("        shared().{}[k]", e.name));
+        lines.push(format!("        of(v).{}[k]", e.name));
         lines.extend(["    }".into(), "}".into(), String::new()]);
     }
     lines.push(format!("/// The volume's {} (read once a run).", g.rust));

@@ -89,13 +89,20 @@ pub fn plausible(b: &[u8]) -> bool {
     b.iter().all(|&c| c >= 0x20 || c == 0x09 || c == 0x0A)
 }
 
-/// The game's Shift-JIS bytes as a Rust string literal, checked to encode
-/// back to the same bytes (`crate::tables::sjis::encode`).
-pub fn literal(cx: &Gen, raw: &[u8]) -> Result<String, String> {
+/// The game's Shift-JIS bytes as text, checked to encode back to the same
+/// bytes, its characters kept for `crate::tables::sjis::encode`'s table.
+pub fn shown(cx: &Gen, raw: &[u8]) -> Result<String, String> {
     let t = decode(raw)?;
     if encode(&t)? != raw {
         return Err(format!("does not round-trip through Shift-JIS: {:?}", &raw[..raw.len().min(24)]));
     }
+    cx.used.borrow_mut().extend(t.chars().filter(|&c| (0x80..GLYPH_BASE).contains(&(c as u32))));
+    Ok(t)
+}
+
+/// [`shown`]'s text as a Rust string literal.
+pub fn literal(cx: &Gen, raw: &[u8]) -> Result<String, String> {
+    let t = shown(cx, raw)?;
     let mut out = String::from("\"");
     for c in t.chars() {
         match c {
@@ -104,12 +111,7 @@ pub fn literal(cx: &Gen, raw: &[u8]) -> Result<String, String> {
             '\n' => out.push_str("\\n"),
             '\t' => out.push_str("\\t"),
             c if (c as u32) < 0x20 || (c as u32) >= GLYPH_BASE => out.push_str(&format!("\\u{{{:x}}}", c as u32)),
-            c => {
-                if (c as u32) >= 0x80 {
-                    cx.used.borrow_mut().insert(c);
-                }
-                out.push(c);
-            }
+            c => out.push(c),
         }
     }
     out.push('"');

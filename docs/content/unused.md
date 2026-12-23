@@ -3,7 +3,7 @@ title: Unused content
 status: partial
 volumes: all
 covers: DATA/DATA.BIN members no code opens, INF gcmn.prg:0x00696ce0 BossSkillTbl +0x34, enemyTbl rows nothing places, unused animations and models in the boss and town files
-worklog: 715
+worklog: 715, 724
 ---
 
 # Unused content
@@ -95,6 +95,11 @@ no table that picks them: [Macha](../engine/boss-macha.md)'s eye lasers (16),
 back dash (20) and transfer (21), [Tarvos](../engine/boss-tarvos.md)' dash (7),
 return (17) and wander (20), and [Magus](../engine/boss-magus.md)' acts 23, 30
 and 31.
+
+Macha's three are what is left of an earlier fight. Japanese Infection holds
+it: its `OnThinkNeutral` (INFJ gcmn 0x00466cc0) rolls dice by distance in place
+of the tables, and picks Eye Laser (6), Back Dash (20) and Transfer (21)
+itself. No event of that disc starts it.
 
 The viewer plays them: `piney-viewer --iso work/quarantine/quarantine.iso
 --hide ex8dom --anime open2 x81`.

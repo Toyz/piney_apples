@@ -13,6 +13,7 @@ pub use piney_data::save::bag::{
     CategoryOrder, add_item, add_pl_item, category_order, consume_item_list, del_item, del_pl_item, get_item_num,
     get_item_slot, get_pl_item_num, get_pl_item_slot, stack_num,
 };
+use piney_data::volume::Revision;
 
 use crate::chara::{Body, Char};
 use crate::event::{Event, Who};
@@ -295,7 +296,8 @@ pub fn item_skill_request_param(
 }
 
 /// `ccItemSkillCompel(cp, tp, sid, flag)` (gcmn 0x00572730): the same, the
-/// new skill marked compelled (bosses and events use it).
+/// new skill marked compelled (bosses and events use it). Japan's Vol. 1
+/// has no such mark: they call `ccItemSkillRequest`.
 pub fn item_skill_compel(
     t: &Tables,
     scene: &mut Scene,
@@ -304,7 +306,7 @@ pub fn item_skill_compel(
     rng: &mut dyn Rng,
 ) -> Option<ItemSkill> {
     let mut s = item_skill(t, scene, call, running_attack, rng)?;
-    s.compel = s.request.is_some();
+    s.compel = s.request.is_some() && t.volume.revision() != Revision::InfJp;
     Some(s)
 }
 

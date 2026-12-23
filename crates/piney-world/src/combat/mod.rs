@@ -1386,12 +1386,13 @@ impl Combat {
                         town_marker: &|_| None,
                         npc_pos: &|_| None,
                         out: &mut out,
+                        volume: self.data.volume,
                     };
                     party.place_entry(e[1], e[2], e[3], &markers, &mut slot);
                 }
                 5 | 6 => {
                     let mut cx = entry_cx!();
-                    let (mut ep, n) = entry::event_enemy(*e, &markers, &game);
+                    let (mut ep, n) = entry::event_enemy(*e, &markers, &game, self.data.volume);
                     for _ in 0..n {
                         self.ctrl.entry_object_n(&mut cx, &mut seam, &mut ep, 1);
                     }
@@ -2791,6 +2792,7 @@ impl Combat {
             town_marker,
             npc_pos,
             out: &mut out,
+            volume: self.data.volume,
         };
         let r = f(&mut p);
         (r, out)

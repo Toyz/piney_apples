@@ -12,7 +12,8 @@ ccGame.status 2 (the desktop) or 3 (the board) and eventMng.enablePhase 5
 
 - gate_add_msg area (case 90) for every eventAreaInfo code;
 - member_add_msg pc (case 80) for members 1-17;
-- desktop_item type id (case 167) for types 0-3 and a few ids.
+- desktop_item type id (case 167) for types 0-3 and a few ids (Japan's
+  Vol. 1 has no such instruction).
 
 Native: Execute, ccEvent::DispInfo (0x001b27b0), WORLD_MAN::GetEventAreaInfo
 and GetWordParamFromEvCode, ccSaveData::SetGateList, ccKanjiStrSeparate,
@@ -52,7 +53,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ELF = volume.ELF
 # One fixture a volume: Infection's announce_fixture.txt, the later ones
 # announce_fixture_mut.txt, _out, _qua.
-SUFFIX = {"infection": "", "mutation": "_mut", "outbreak": "_out", "quarantine": "_qua"}[volume.NAME]
+SUFFIX = {"infection": "", "infection-jp": "_jp", "mutation": "_mut", "outbreak": "_out", "quarantine": "_qua"}[volume.DISC]
 FIXTURE = os.path.join(ROOT, "crates", "piney-game", "tests", f"announce_fixture{SUFFIX}.txt")
 
 SIZE = 0x8530
@@ -68,10 +69,12 @@ WORLDMAN_P, CCMSG_P, EVENTMNG_P = inf_va(0x00378A7C), inf_va(0x00378A8C), inf_va
 SAVE = 0x01810000
 EV, GAMEOBJ, SYSOBJ, DTM, MSG, WM = 0x01840000, 0x01841000, 0x01842000, 0x01843000, 0x01844000, 0x01845000
 SCRIPT, PTR = 0x01846000, 0x01846800
-# eventAreaInfo's rows: 126, from Mutation on 127 (area 126's).
-EVENT_AREA_INFO, EVENT_AREAS, RECORD = inf_va(0x00315120), 126 if volume.NAME == "infection" else 127, 0x54
+# eventAreaInfo, eventAreaInfoNum rows of it.
+EVENT_AREA_INFO, RECORD = inf_va(0x00315120), 0x54
 
-OPS = {"gate": 90, "member": 80, "item": 167}
+OPS = {"gate": volume.own_op(90), "member": volume.own_op(80)}
+if volume.DISC != "infection-jp":
+    OPS["item"] = volume.own_op(167)
 
 
 def fnv(b):
@@ -110,8 +113,11 @@ class Game:
         if save is None:
             # The game's new game: the boot's save, NewGame(1), NewGame(0).
             m.mem[SAVE:SAVE + SIZE] = test_save_init_rs.boot_save(ELF)
-            m.call(sym("NewGame__10ccSaveDataFi"), [SAVE, 1])
-            m.call(sym("NewGame__10ccSaveDataFi"), [SAVE, 0])
+            if volume.DISC == "infection-jp":
+                m.call(sym("NewGame__10ccSaveDataFv"), [SAVE])
+            else:
+                m.call(sym("NewGame__10ccSaveDataFi"), [SAVE, 1])
+                m.call(sym("NewGame__10ccSaveDataFi"), [SAVE, 0])
             save = bytes(m.mem[SAVE:SAVE + SIZE])
         self.save = save
 
@@ -120,7 +126,7 @@ class Game:
             return 0
 
         def se(mm, n, *a):
-            self.ev("se", n)
+            self.ev("se", volume.engine_se(n))
             return 0
 
         def change_info(mm, this, l0, l1, l2):
@@ -201,7 +207,7 @@ def area_codes():
     from image import Program
     p = Program(ELF, None)
     codes = []
-    for i in range(EVENT_AREAS):
+    for i in range(p.u32(p.symbol_named("eventAreaInfoNum").value)):
         c = p.read(EVENT_AREA_INFO + RECORD * i, 4)
         c = int.from_bytes(c, "little", signed=True)
         if c not in codes:
@@ -216,7 +222,7 @@ def cases():
         out.append(("gate", 2 + k % 2, [-1, 7][rng.randrange(2)], rng.choice([1, 1, 3]), area, 0))
     for pc in range(1, 18):
         out.append(("member", 2 + pc % 2, -1, 1, pc, 0))
-    for ty in range(4):
+    for ty in range(4) if "item" in OPS else ():
         for i, id_ in enumerate((1, 7, 50, 123)):
             out.append(("item", 2 + i % 2, -1, 2, ty, id_))
     return out

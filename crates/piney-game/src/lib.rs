@@ -15,6 +15,28 @@ mod render;
 mod session;
 pub mod settings;
 mod sound;
+#[cfg(test)]
+mod testing {
+    /// FNV-1a, as the harnesses under `tools/` hash a line of text.
+    pub fn fnv(b: &[u8]) -> u32 {
+        b.iter().fold(0x811c_9dc5, |h, &c| (h ^ u32::from(c)).wrapping_mul(0x0100_0193))
+    }
+
+    /// The check image of `volume` ([`crate::check_image`]), or None, said
+    /// aloud, when it is not there or the game does not take that disc yet.
+    pub fn check_disc(volume: piney_data::volume::Volume) -> Option<std::path::PathBuf> {
+        if !volume.taken() {
+            eprintln!("{} is taken only with PINEY_UNFINISHED; skipped", volume.dir());
+            return None;
+        }
+        let iso = crate::check_image(volume.dir());
+        if !iso.exists() {
+            eprintln!("{}.iso not present; skipped", volume.dir());
+            return None;
+        }
+        Some(iso)
+    }
+}
 
 use crate::extra::{catch_up, console, dvd, fast, fullscreen, logging, padlog, quit, rewind, states, webp};
 use crate::mode::{area, desktop, launcher, loose, start, world};

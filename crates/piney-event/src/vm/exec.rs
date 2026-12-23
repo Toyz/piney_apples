@@ -5,7 +5,7 @@
 //! progress in an [`OpRun`] and returns [`Step::Yield`] at each frame
 //! boundary (`ccBreathThread`), to be called again next frame.
 
-use super::{OpRun, Step, Vm};
+use super::{OpRun, Operations, Step, Vm};
 use crate::host::{
     Announce, CameraCommand, GimmickCommand, Host, MessageCall, MessageKind, NpcCommand, Overlay, PcCommand, Place,
     Wait,
@@ -16,6 +16,14 @@ use piney_data::cc::PI;
 use piney_data::save::bag;
 use piney_data::save::by_id;
 use piney_data::save::offset as off;
+use piney_data::volume::Revision;
+
+/// The mark `call_lock` leaves in `partyMemberCall`: calls opened and
+/// closed from here on wait in its store.
+const CALLS_LOCKED: u32 = 0x8000_0000;
+
+/// The field menu a story talk runs under, which a message may join.
+const TALK_MENU: i32 = 62;
 
 /// Counts `n` frames: yields until `run.n` reaches `frames`.
 fn frames(run: &mut OpRun, frames: i32) -> bool {
@@ -88,6 +96,33 @@ impl Vm {
         }
     }
 
+    /// The operations `add_operate -1` and `del_operate -1` name.
+    fn commands(&self) -> Operations {
+        if self.lib.volume.revision() < Revision::Inf { Operations::Whole } else { Operations::Commands }
+    }
+
+    /// Whether a window can open: none of the place's menus is up but the
+    /// one that carries messages (7 on the desktop, `talk` in the field).
+    /// Japan's Vol. 1 never asks (INFJ main 0x001aa310, 0x001a1c10).
+    fn can_open<H: Host + ?Sized>(&self, host: &mut H, place: Place, talk: i32) -> bool {
+        self.lib.volume.revision() == Revision::InfJp
+            || match place {
+                Place::Desktop => matches!(host.desktop_menu().menu_type, -1 | 7),
+                Place::Field => host.field_menu() == -1 || host.field_menu() == talk,
+                Place::Setup => true,
+            }
+    }
+
+    /// `member_add`'s flags: in the party's list and gaining experience; in
+    /// Japan's Vol. 1 (INFJ main 0x001a7694) also open to a call.
+    fn member_add<H: Host + ?Sized>(&self, host: &mut H, pc: i16) {
+        let s = host.save();
+        let called = (self.lib.volume.revision() == Revision::InfJp).then_some(off::PARTY_MEMBER_CALL);
+        for word in [off::PARTY_MEMBER_FLAG, off::PARTY_MEMBER_EXP].into_iter().chain(called) {
+            s.set_member_word(word, s.member_word(word) | bit32(pc as i32));
+        }
+    }
+
     fn message_mode(&self, n: i32, msg: i16, parody: bool) -> Option<i32> {
         self.lib.message(n, msg as i32, parody).map(|m| m.mode)
     }
@@ -117,6 +152,8 @@ impl Vm {
         }
         let play = lv >= 2;
         let (volume, later) = (self.volume(), self.lib.volume.later());
+        let revision = self.lib.volume.revision();
+        let first = revision == Revision::InfJp;
         match op {
             // --- Flags ----------------------------------------------------------------------
             Op::EndEvent { grp } => {
@@ -136,18 +173,18 @@ impl Vm {
             Op::Repeatable {} => *set_bit = false,
 
             // --- Party membership and calls -------------------------------------------------
-            Op::MemberAdd { pc } => member_add(host, pc),
+            Op::MemberAdd { pc } => self.member_add(host, pc),
             Op::MemberAddMsg { pc } => {
                 if play && self.announce(host, run, Announce::Member { pc }) == Step::Yield {
                     return Step::Yield;
                 }
-                member_add(host, pc);
+                self.member_add(host, pc);
             }
             Op::CallOn { pc } => {
                 let s = host.save();
                 let call = s.member_word(off::PARTY_MEMBER_CALL) | bit32(pc as i32);
                 s.set_member_word(off::PARTY_MEMBER_CALL, call);
-                if call & 0x8000_0000 != 0 {
+                if call & CALLS_LOCKED != 0 && !first {
                     let st = s.member_word(off::PARTY_MEMBER_CALL_STORE);
                     s.set_member_word(off::PARTY_MEMBER_CALL_STORE, st | bit32(pc as i32));
                 }
@@ -155,7 +192,7 @@ impl Vm {
             Op::CallOnLater { pc } => {
                 let s = host.save();
                 let call = s.member_word(off::PARTY_MEMBER_CALL);
-                if call & 0x8000_0000 == 0 {
+                if call & CALLS_LOCKED == 0 {
                     s.set_member_word(off::PARTY_MEMBER_CALL, call | bit32(pc as i32));
                 } else {
                     let st = s.member_word(off::PARTY_MEMBER_CALL_STORE);
@@ -166,11 +203,15 @@ impl Vm {
                 let s = host.save();
                 let call = s.member_word(off::PARTY_MEMBER_CALL) & !bit32(pc as i32);
                 s.set_member_word(off::PARTY_MEMBER_CALL, call);
-                if call & 0x8000_0000 != 0 {
+                if call & CALLS_LOCKED != 0 && !first {
                     let st = s.member_word(off::PARTY_MEMBER_CALL_STORE);
                     s.set_member_word(off::PARTY_MEMBER_CALL_STORE, st & !bit32(pc as i32));
                 }
             }
+            // Japan's Vols. 1 and 2 lock and unlock only in play; Vol. 1
+            // without the mark that sends later calls to the store (INFJ
+            // main 0x001a7848, 0x001a78a8).
+            Op::CallLock {} | Op::CallUnlock {} if !play && revision < Revision::Inf => {}
             Op::CallLock {} => {
                 // Characters 0-17 on Infection; from Mutation on 0-20 (INF
                 // SLUS_202.67:0x001af6d8 `slti 18`, MUT 0x001c4990 `slti 21`).
@@ -178,13 +219,16 @@ impl Vm {
                 let s = host.save();
                 let call = s.member_word(off::PARTY_MEMBER_CALL);
                 s.set_member_word(off::PARTY_MEMBER_CALL_STORE, call);
-                s.set_member_word(off::PARTY_MEMBER_CALL, (call | 0x8000_0000) & !((1u32 << members) - 1));
+                let mark = if first { 0 } else { CALLS_LOCKED };
+                s.set_member_word(off::PARTY_MEMBER_CALL, (call | mark) & !((1u32 << members) - 1));
             }
             Op::CallUnlock {} => {
                 let s = host.save();
                 let st = s.member_word(off::PARTY_MEMBER_CALL_STORE);
                 s.set_member_word(off::PARTY_MEMBER_CALL, st);
-                s.set_member_word(off::PARTY_MEMBER_CALL_STORE, 0);
+                if !first {
+                    s.set_member_word(off::PARTY_MEMBER_CALL_STORE, 0);
+                }
             }
             Op::ExpOn { pc } => {
                 let s = host.save();
@@ -196,7 +240,8 @@ impl Vm {
                 let v = s.member_word(off::PARTY_MEMBER_EXP) & !bit32(pc as i32);
                 s.set_member_word(off::PARTY_MEMBER_EXP, v);
             }
-            Op::SaveParty {} if play => {
+            // Japan's Vol. 1 also when an event is only marked (INFJ main 0x001a7930).
+            Op::SaveParty {} if play || first => {
                 let party = host.party();
                 let s = host.save();
                 let mut v = 0u32;
@@ -270,7 +315,7 @@ impl Vm {
             Op::Friendship { pc, num } => host.save().add_friendship(pc as i32, num as i32, volume),
             Op::TalkNum { pc, num } => {
                 let s = host.save();
-                let v = if pc == 1 && s.parody_on() { 0 } else { num };
+                let v = if pc == 1 && s.parody_on() && !first { 0 } else { num };
                 if let Some(c) = usize::try_from(pc).ok().filter(|&c| c < CHARACTERS) {
                     s.set_u8(by_id::talk_num(c), v as u8);
                 }
@@ -330,6 +375,7 @@ impl Vm {
             Op::NewsRemove { news } => host.save().set_byte_at(off::WEBNEWS_LIST, 128, news as i32, 0),
 
             // --- World flags ----------------------------------------------------------------
+            Op::Crisis { .. } if first && !play => {}
             Op::Crisis { num } => host.save().set_u8(off::CRISIS, (num != 0) as u8),
             Op::TownMove { town } => {
                 let s = host.save();
@@ -540,10 +586,10 @@ impl Vm {
                     None => self.fault(n, b, "entry list full: the game stores to address 0"),
                 }
             }
-            Op::AddOperate { num, except } => self.mng.add_operate(num as i32, except as i32, false),
-            Op::DelOperate { num, except } => self.mng.del_operate(num as i32, except as i32, false),
-            Op::AddOperateSf { num, except } => self.mng.add_operate(num as i32, except as i32, true),
-            Op::DelOperateSf { num, except } => self.mng.del_operate(num as i32, except as i32, true),
+            Op::AddOperate { num, except } => self.mng.add_operate(num as i32, except as i32, self.commands()),
+            Op::DelOperate { num, except } => self.mng.del_operate(num as i32, except as i32, self.commands()),
+            Op::AddOperateSf { num, except } => self.mng.add_operate(num as i32, except as i32, Operations::Field),
+            Op::DelOperateSf { num, except } => self.mng.del_operate(num as i32, except as i32, Operations::Field),
             Op::AddTarget { ty, code } => {
                 let t = &mut self.mng.targets;
                 if !t.contains(&(ty, code))
@@ -598,7 +644,7 @@ impl Vm {
             Op::RegistNpc16 {} => self.mng.regist_npc_num = 16,
             Op::BattleReady {} => {
                 host.battle_ready();
-                self.mng.add_operate(14, 0, false);
+                self.mng.add_operate(14, 0, self.commands());
             }
 
             // --- Modes, overlays, sound, the screen -----------------------------------------
@@ -966,15 +1012,10 @@ impl Vm {
                 0 => {
                     let place = self.place(host);
                     run.v = place as i32;
-                    let ready = match place {
-                        Place::Desktop => {
-                            let d = host.desktop_menu();
-                            d.request < 0 && matches!(d.menu_type, -1 | 7)
-                        }
-                        Place::Field => matches!(host.field_menu(), -1 | 62),
-                        Place::Setup => true,
-                    };
-                    if !ready {
+                    let asked = place == Place::Desktop
+                        && self.lib.volume.revision() != Revision::InfJp
+                        && host.desktop_menu().request >= 0;
+                    if asked || !self.can_open(host, place, TALK_MENU) {
                         return Step::Yield;
                     }
                     let lib = self.lib.clone();
@@ -1052,12 +1093,7 @@ impl Vm {
                 0 => {
                     let place = self.place(host);
                     run.v = place as i32;
-                    let ready = match place {
-                        Place::Desktop => matches!(host.desktop_menu().menu_type, -1 | 7),
-                        Place::Field => host.field_menu() == -1,
-                        Place::Setup => true,
-                    };
-                    if !ready {
+                    if !self.can_open(host, place, -1) {
                         return Step::Yield;
                     }
                     host.message_open(&MessageCall { event: n as u16, msg, record, kind, place });
@@ -1138,12 +1174,7 @@ impl Vm {
                 0 => {
                     let place = self.place(host);
                     run.v = place as i32;
-                    let ready = match place {
-                        Place::Desktop => matches!(host.desktop_menu().menu_type, -1 | 7),
-                        Place::Field => host.field_menu() == -1,
-                        Place::Setup => true,
-                    };
-                    if !ready {
+                    if !self.can_open(host, place, -1) {
                         return Step::Yield;
                     }
                     show(host);
@@ -1213,14 +1244,6 @@ pub fn deg2rad(v: i16) -> f32 {
     use piney_data::field::ee::{div, from_int, mul};
     const HALF_TURN: u32 = 0x4700_0000;
     f32::from_bits(div(mul(PI, from_int(i32::from(v))), HALF_TURN))
-}
-
-fn member_add<H: Host + ?Sized>(host: &mut H, pc: i16) {
-    let s = host.save();
-    let f = s.member_word(off::PARTY_MEMBER_FLAG) | bit32(pc as i32);
-    s.set_member_word(off::PARTY_MEMBER_FLAG, f);
-    let e = s.member_word(off::PARTY_MEMBER_EXP) | bit32(pc as i32);
-    s.set_member_word(off::PARTY_MEMBER_EXP, e);
 }
 
 /// An item the events put in Kite's bag (`pc` 0) told to whoever

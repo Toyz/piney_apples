@@ -2501,7 +2501,9 @@ FOOT_OBJ_TBL = inf_va(0x005E0640)   # ccEnemyE's feet (30-byte names)
 NOTE_EVENTS = (1, 2, 0x8005, 0x8003, 0x8002, 3, 0x8004, 0x8001, 0, 5)
 NOTES = 0x01A00000                                # the notes _AnimateForward passes
 MINUS_ONE = 0xBF800000
-ENEMY_G = (inf_va(0x00446070), inf_va(0x004492D0))                # enemyG.cpp: a gold goblin's clink
+# enemyG.cpp: a gold goblin's clink. To ccDestEnemyH, which every disc's
+# names have; ccEntryEnemyH before it plays nothing.
+ENEMY_G = (inf_va(0x00446070), inf_va(0x00449320))
 
 
 def m_answer(h, kind, circle=False):

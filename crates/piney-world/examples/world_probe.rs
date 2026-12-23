@@ -730,7 +730,7 @@ fn merchant_command(req: MerchReq, archive: &Arc<Archive>, iso_path: &str, ms: &
             let mut slot = piney_battle::marker::Slot::default();
             for [ty, code, marker] in entries {
                 let row = piney_world::chara::npc::NpcRow::of(volume, code as usize).unwrap();
-                if row.event_class(ty) == Some(piney_world::chara::npc::EventClass::Merchant) {
+                if row.event_class(ty, volume) == Some(piney_world::chara::npc::EventClass::Merchant) {
                     let town = |m: i16| piney_world::event::marker_dummy_in(&t.core.file, volume, m);
                     let markers = piney_battle::marker::Markers {
                         area: 0,

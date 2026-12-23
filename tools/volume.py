@@ -219,6 +219,14 @@ def va(inf_addr, overlay="gcmn"):
     raise KeyError("%s (Infection 0x%08x) is not in %s" % (sym.name, inf_addr, NAME))
 
 
+def va_here(inf_addr, overlay="gcmn"):
+    """`va`, or None where this disc has no such global."""
+    try:
+        return va(inf_addr, overlay)
+    except KeyError:
+        return None
+
+
 @functools.lru_cache(maxsize=None)
 def classes(path):
     """{class: [size, {member: offset}]} of an executable's debug types, the
@@ -367,6 +375,22 @@ def own_se(n):
         return n
     missing = (70, *range(99, 104), 196, 197, 213, 214, 232, 233, 234, 236)
     return n - sum(m < n for m in missing)
+
+
+def engine_se(own):
+    """The engine's number for this disc's own sound row `own`."""
+    return next((n for n in range(own, own + 32) if own_se(n) == own), own)
+
+
+def own_op(code):
+    """This disc's own code for event instruction `code` as Infection numbers
+    it: Japan's Vol. 1 lacks seven of them
+    (piney_event::official::LATER_CODES)."""
+    if DISC != "infection-jp":
+        return code
+    missing = (46, 47, 82, 99, 109, 129, 152)
+    assert code not in missing and code <= 163, code
+    return code - sum(m < code for m in missing)
 
 
 def card_dir():

@@ -2,16 +2,16 @@
 title: How Japanese Vol. 1 differs
 status: partial
 volumes: INFJ
-covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute
-worklog: 722
+covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp
+worklog: 722, 724
 ---
 
 # How Japanese Vol. 1 differs
 
 The rules of Kansen Kakudai (`SLPS_251.21`) from power-on to the first town
 that are not American Infection's. Everything not named here was compared and
-is the same, up to the desktop; the field's rules are not read yet
-([the plan](../../plans/japanese.md)). Addresses are INFJ's. The disc, its
+is the same, up to the desktop and the event scripts; the rest of the field's
+rules are not read yet ([the plan](../../plans/japanese.md)). Addresses are INFJ's. The disc, its
 program's age and its tables are in [the Japanese discs](../disc/japanese.md).
 
 A rule holds for one of three groups, and the port asks for it that way:
@@ -158,6 +158,38 @@ up. Two of them are other instructions: 128 clears the party's conditions,
 and 145 restores conditions, then tints. Conditions on the volume and the room
 do not exist, and `entry_mc` has three operands, always opening one circle.
 
+These act differently. Vol. 1 alone unless a group is named:
+
+- **Notices** (every Japanese disc). `member_add_msg` puts the name first,
+  "#Y" name "のメンバーアドレス", then "を入手した！". `gate_add_msg` joins
+  the words with a wide space (0x8140). Vol. 1 has no `desktop_item`.
+- **Walking.** A character who is told to go somewhere always runs; America's
+  walks where the instruction says so. It turns until the target is within the
+  AI's own `noTurnRange` (`spcAIParam`), and stops within 25.
+- **`pc_put_marker` and `pc_act` 130** (Vols. 1 and 2). A negative marker is
+  looked up like any other, and the character does not turn to Kite as the
+  wait ends.
+- **`pc_act`.** Act 1 takes Kite's manual mode off too, act 8 does nothing,
+  and only act 1 lists the character and keeps it from dying. The lists of
+  what can be hit are left alone when a character is shown or placed.
+- **`menu_clear`** does not wait two frames, and lists act 14 too.
+- **Enemies.** An entry of type 4 is type 3's, and calls one enemy.
+- **`pc_use_skill`** starts an ordinary skill (`ccItemSkillRequest`). There is
+  no compelled one, for the bosses either.
+- **`piros_colour`** has no case for 12 and 13.
+- **Movie captions** (every Japanese disc) always show: there is no setting.
+
+`npcTbl` ends at row 157. The quiz man (158) and the cast of .hack//SIGN after
+him are on later discs.
+
+## The loading card
+
+`ccLoadDisp` (0x00193e80 - 0x001955d4) centres its lines by 20 pixels a
+character. The field's three words run together with no space, and the server
+is written out: "Δ（デルタ）" at x 300 in its colour, "サーバー" at 420 in
+white. America has "Δ" at 364 and "Server" at 388, both in the colour. Every
+Japanese disc does this. Vol. 1 alone shows the card for field 8 as well.
+
 ## Scenes
 
 `streamTbl` (0x002fd1e0) has 106 scenes, Infection's 134. The numbers agree up
@@ -199,14 +231,18 @@ messages, lettering: 1,144 strings of the disc in both sizes),
 `test_desktop_menu_rs.py` (START's menu), `test_desktop_apps_rs.py` (mail,
 wallpapers, audio, news), `test_desktop_data_rs.py` and
 `test_desktop_savemenu_rs.py` (saves), `test_desktop_name_rs.py` (the name
-entry), `test_toppage_rs.py` (the top page and the board). They run with
-`PINEY_UNFINISHED=1 PINEY_VOLUME=infection-jp`.
+entry), `test_toppage_rs.py` (the top page and the board),
+`test_event_vm.py`, `test_desktop_announce_rs.py`, `test_battle_event_rs.py`,
+`test_evchar_rs.py`, `test_piros_rs.py` (the event scripts) and
+`test_loaddisp_rs.py` (the loading card). They run with
+`PINEY_UNFINISHED=1 PINEY_VOLUME=infection-jp`. `test_evchar_rs.py` leaves out
+Kite's own walk, camera and fade there (`PENDING`), which are not ported yet.
 
 A new game played off screen reaches Mac Anu: the opening, the names, the
 mails, LOG IN and Orca's first talk.
 
 ## Unknown
 
-- The field's rules: menus, battle, items, dungeons, effects.
-- What the 27 instructions of `Execute` that differ from Infection's do.
+- The field's rules: Kite's own walk and the camera, menus, battle, items,
+  dungeons, effects.
 - What the Parody Mode scenes show.

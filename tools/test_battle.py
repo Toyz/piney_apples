@@ -129,12 +129,22 @@ class GameBattle:
                 lambda m, a, b, c, d: rec("ChatMessageAttack", a, b, c, d),
         }
         for name, fn in hooks.items():
-            m.hooks[self.sym(name)] = fn
+            if self.has(name):
+                m.hooks[self.sym(name)] = fn
+
+    def has(self, name):
+        """Whether the disc has `name`: Japan's Vol. 1 lacks some that every
+        later one has (the attribute criticals' and the guard's sparks)."""
+        return not volume.JAPAN or self._named(name) is not None
+
+    def _named(self, name):
+        named = self.prog.symbol_named
+        return named(name) or named(self.b.OLDER_NAMES.get(name, name))
 
     def _sym(self, name):
         """The volume's address of a symbol; a name the volume's sidecar
         lacks (Outbreak's cmndTarget) is Infection's, carried (volume.va)."""
-        s = self.prog.symbol_named(name)
+        s = self._named(name)
         if s is not None:
             return s.value
         inf = volume.program(volume.INF_ELF, "gcmn").symbol_named(name)

@@ -1632,7 +1632,7 @@ fn spawn_request(t_: &Tables, st: &SpawnTables, line: &str) -> Result<String, Er
         }
         Op::Evenemy(Rec(marks), e) => {
             let game = s.game;
-            let (mut ep, n) = entry::event_enemy(e, &marks.markers(&game), &game);
+            let (mut ep, n) = entry::event_enemy(e, &marks.markers(&game), &game, crate::probe_volume());
             run(t_, st, &mut s, &mut out, |c, cx, seam| {
                 c.entry_object_n(cx, seam, &mut ep, n);
             });
