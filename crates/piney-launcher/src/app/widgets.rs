@@ -146,3 +146,82 @@ pub fn row(
         None => d,
     }
 }
+
+/// A search box: what is typed, a bar after it while the focus is on it,
+/// else `hint`.
+pub fn search_box(
+    id: impl Into<SharedString>,
+    query: &str,
+    hint: impl Into<SharedString>,
+    lit: bool,
+    on: OnClick,
+) -> gpui::Stateful<gpui::Div> {
+    let text = if query.is_empty() && !lit {
+        div().text_color(theme::muted_light()).child(hint.into())
+    } else {
+        div().child(format!("{query}{}", if lit { "|" } else { "" }))
+    };
+    div()
+        .id(id.into())
+        .flex_1()
+        .min_w_0()
+        .px_3()
+        .py_1()
+        .rounded_md()
+        .border_1()
+        .border_color(if lit { theme::focus() } else { theme::line_strong() })
+        .bg(theme::tile())
+        .text_size(px(14.))
+        .cursor_text()
+        .child(text)
+        .on_click(on)
+}
+
+/// A key typed on a page with a search box, into `query`: Backspace takes
+/// the last letter back; whether it was taken.
+pub fn type_into(query: &mut String, on_box: bool, key: &str, typed: Option<&str>) -> bool {
+    if key == "backspace" && on_box {
+        query.pop();
+        return true;
+    }
+    // Space chooses on a button; in the box it is a letter.
+    let letters = typed.filter(|s| !s.is_empty() && !s.chars().any(char::is_control) && (key != "space" || on_box));
+    letters.is_some_and(|s| {
+        query.push_str(s);
+        true
+    })
+}
+
+/// The height of a list's row.
+const ROW_H: f32 = 30.;
+
+/// A list's row: a name and a quieter note at its end, filled when chosen.
+pub fn list_row(
+    id: impl Into<SharedString>,
+    key: Option<gpui::Div>,
+    name: impl Into<SharedString>,
+    note: impl Into<SharedString>,
+    chosen: bool,
+    lit: bool,
+    on: OnClick,
+) -> gpui::Stateful<gpui::Div> {
+    let quiet = if chosen { theme::ink_light() } else { theme::muted_light() };
+    div()
+        .id(id.into())
+        .w_full()
+        .h(px(ROW_H))
+        .flex()
+        .items_center()
+        .gap_3()
+        .px_3()
+        .rounded_md()
+        .cursor_pointer()
+        .border_2()
+        .border_color(if chosen && lit { theme::focus() } else { theme::clear() })
+        .when(chosen, |d| d.bg(theme::accent()))
+        .when(!chosen, |d| d.hover(|s| s.bg(theme::hover())))
+        .children(key.map(|k| k.flex_none().text_size(px(13.)).text_color(quiet)))
+        .child(div().flex_1().min_w_0().truncate().text_size(px(14.)).child(name.into()))
+        .child(div().flex_none().text_size(px(13.)).text_color(quiet).child(note.into()))
+        .on_click(on)
+}

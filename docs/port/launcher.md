@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711
 ---
 
 # piney-apples, the player's launcher
@@ -17,13 +17,14 @@ discs' formats are elsewhere in the reference.
 ## One executable, three roles
 
 ```
-piney-apples                     the window (Library, Database, Saves, Rules, Settings, Logs and help)
+piney-apples                     the window (Library, Database, Saves, Rules, Settings, Logs and help, Licenses)
 piney-apples --play ARGS...      game mode: piney_game::run(ARGS)
 piney-apples --add-disc ISO      a disc checked and remembered, then the window
-piney-apples --page NAME         the window on library, database, saves, rules, settings or help
+piney-apples --page NAME         the window on library, database, saves, rules, settings, help or licenses
 piney-apples --status            each volume's state, and whether a rebuild is due
 piney-apples --build             the remembered discs built, progress printed
 piney-apples --start N [-- ARGS] volume N played as its row's Play does, waited for
+piney-apples --licenses FILE     what it is built from and each licence, written to FILE
 piney-apples --build-job DIR DISCS...  build mode, the window's own (not in --help)
 ```
 
@@ -709,6 +710,45 @@ compares (result 0x203f on a mismatch), so rebuilding the record keeps
 the edited save loadable. The tests load an edited save through
 `SaveSys`'s title load and see its new values.
 
+## Licenses
+
+The **Licenses** page (`app/licenses_page.rs`, `--page licenses`, last in
+the column) lists every project built into the program, after the same page
+in notesy:
+
+- **A bar and its legend**: how many projects are under each license, the
+  four most used by name and the rest as Other. One that asks for more than
+  its notice (the MPL, the LGPL) is always named, in the warning colour,
+  however few are under it. Choosing one narrows the list to it; choosing it
+  again widens it.
+- **A search** by name or license, typed anywhere on the page as on the
+  Database page, whose search box and rows it shares (`app/widgets.rs`).
+- **The chosen project**: what it is, the license it is offered under and
+  the one taken, what is inside it, its authors, its source, and the texts.
+  A text is cut into pieces of whole paragraphs that take the focus in turn,
+  so a pad scrolls through it.
+
+The list is made by the launcher's `build.rs`, so it is always the build's
+own: the crates `cargo tree` gives for the target (normal dependencies with
+the features the build has; what only builds or tests is not in the
+program), the Fira Sans typeface and the Rust standard library. `cargo
+metadata` says where each one's files are; it alone would not do for the
+list, as it names some 50 crates more, which optional features would bring.
+
+- **The license taken** (`spdx.rs`) is the option that asks least, MIT where
+  it is offered. Files named for an option not taken are left out; one named
+  for neither stays (`encoding_rs`'s `LICENSE-WHATWG` is its BSD notice).
+- **Nested files** count too, since a C library inside a crate has its own
+  license; `INSIDE` in `build.rs` names what a crate's own license field
+  leaves out.
+- **A crate that ships no text** gets its license's standard one.
+- **A release** (`PINEY_RELEASE` set) stops when the list cannot be made or
+  a crate has no text; any other build warns and has an empty page.
+
+`--licenses FILE` writes the same as one text and does nothing else;
+`release.yml` and the AppImage's `build.sh` run it for the downloads'
+`THIRD-PARTY.txt`, so the file and the page cannot differ.
+
 ## The game's window
 
 The game's window is winit's, 960 x 720 logical pixels unless the file
@@ -793,7 +833,9 @@ scripts, can only read the repository.
 `piney-apples-<version>-x86_64.AppImage` is made by
 `crates/piney-launcher/appimage/build.sh` with appimagetool 1.9.1 and the
 type2 runtime 20251108 (both MIT, the AppImage project; release.yml checks
-their sha256). The AppDir holds the program (stripped), its `.desktop`
+their sha256). The runtime has libfuse 3.15.0 (LGPL-2.1), squashfuse,
+Zstandard, zlib, mimalloc and musl linked in; `appimage/RUNTIME.txt` has
+their licences and sources and goes in as `AppImage-runtime.txt`. The AppDir holds the program (stripped), its `.desktop`
 file (named Piney Apples), the icon (drawn for the project, `piney-apples.svg`
 and a 256px PNG) and the licences, and nothing else; its root is 0755 (mktemp's
 0700 left it closed to every user but root). The release build (Ubuntu 22.04,

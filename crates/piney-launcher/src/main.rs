@@ -15,6 +15,7 @@ mod found;
 mod frame;
 mod job;
 mod library;
+mod licenses;
 mod logs;
 mod motif;
 mod nav;
@@ -22,6 +23,8 @@ mod options;
 mod pcsx2;
 mod report;
 mod save_edit;
+#[cfg(test)]
+mod spdx;
 mod theme;
 mod update;
 
@@ -50,10 +53,11 @@ pub fn version() -> String {
 const HELP: &str = "\
 piney-apples                 the launcher's window
 piney-apples --add-disc ISO  the disc checked and remembered (repeatable), then the window
-piney-apples --page NAME     the window on library, database, saves, rules, settings or help
+piney-apples --page NAME     the window on library, database, saves, rules, settings, help or licenses
 piney-apples --status        each volume's state and whether a rebuild is due
 piney-apples --build         the remembered discs built, the progress printed
 piney-apples --start N [-- GAME ARGS]  volume N (1-4) played as its Play does, waited for
+piney-apples --licenses FILE what it is built from and each licence, written to FILE
 piney-apples --play ARGS     game mode: the game itself (piney-game's arguments)
 Everything goes in piney-apples-data beside the program (an AppImage: beside the .AppImage file).";
 
@@ -74,6 +78,8 @@ enum Run {
     },
     /// No window: discs added, then the asked steps.
     Headless(Headless),
+    /// The licences of everything built in, written to a file.
+    Licenses(PathBuf),
     Help,
 }
 
@@ -108,8 +114,8 @@ fn parse(args: Vec<OsString>) -> Result<Run, String> {
             "--add-disc" => h.add.push(it.next().map(PathBuf::from).ok_or("--add-disc wants an image")?),
             "--page" => {
                 let name = it.next().unwrap_or_default();
-                page = app::Page::named(&name)
-                    .ok_or(format!("--page wants library, database, saves, rules, settings or help, not {name}"))?;
+                page =
+                    app::Page::named(&name).ok_or(format!("--page wants one of the pages --help lists, not {name}"))?;
             }
             "--status" => h.status = true,
             "--build" => h.build = true,
@@ -126,6 +132,9 @@ fn parse(args: Vec<OsString>) -> Result<Run, String> {
                 };
                 h.start = Some((v, extra));
             }
+            "--licenses" => {
+                return it.next().map(|f| Run::Licenses(f.into())).ok_or("--licenses wants a file to write".into());
+            }
             "-h" | "--help" => return Ok(Run::Help),
             other => return Err(format!("unknown argument {other} (--help lists them)")),
         }
@@ -139,6 +148,8 @@ fn main() -> ExitCode {
     }
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let run = match parse(args) {
+        // Before the program's folder is looked at: only FILE is written.
+        Ok(Run::Licenses(file)) => return write_licenses(&file),
         Ok(r) => r,
         Err(e) => {
             eprintln!("piney-apples: {e}");
@@ -162,9 +173,26 @@ fn main() -> ExitCode {
         }
         Run::Window { add, page } => window(program, places, add, page),
         Run::Headless(h) => headless(&program, &places, h),
+        Run::Licenses(file) => write_licenses(&file),
         Run::Help => {
             println!("{HELP}");
             ExitCode::SUCCESS
+        }
+    }
+}
+
+/// The downloads' list of what is built in; a build that has none fails.
+fn write_licenses(file: &Path) -> ExitCode {
+    let written = if licenses::PARTS.is_empty() {
+        Err("this build was made without the list".to_string())
+    } else {
+        std::fs::write(file, licenses::whole()).map_err(|e| e.to_string())
+    };
+    match written {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("piney-apples: {}: {e}", file.display());
+            ExitCode::FAILURE
         }
     }
 }
@@ -380,6 +408,9 @@ mod tests {
         assert_eq!(parse(args(&[])), Ok(Run::Window { add: vec![], page: lib }));
         assert_eq!(parse(args(&["--page", "help"])), Ok(Run::Window { add: vec![], page: app::Page::Help }));
         assert!(parse(args(&["--page", "desktop"])).is_err());
+        assert_eq!(parse(args(&["--page", "licenses"])), Ok(Run::Window { add: vec![], page: app::Page::Licenses }));
+        assert_eq!(parse(args(&["--licenses", "l.txt"])), Ok(Run::Licenses("l.txt".into())));
+        assert!(parse(args(&["--licenses"])).is_err());
         assert_eq!(parse(args(&["--page", "rules"])), Ok(Run::Window { add: vec![], page: app::Page::Rules }));
         assert_eq!(parse(args(&["--play", "--volume", "2"])), Ok(Run::Game(args(&["--volume", "2"]))));
         assert_eq!(parse(args(&["--add-disc", "a.iso"])), Ok(Run::Window { add: vec!["a.iso".into()], page: lib }));

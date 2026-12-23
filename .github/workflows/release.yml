@@ -80,6 +80,8 @@ jobs:
           strip "$dir/piney-apples"
           cp LICENSE-MIT LICENSE-APACHE "$dir/licenses/"
           cp crates/piney-launcher/assets/fonts/OFL.txt "$dir/licenses/FiraSans-OFL.txt"
+          "$dir/piney-apples" --licenses "$dir/licenses/THIRD-PARTY.txt"
+          test -s "$dir/licenses/THIRD-PARTY.txt"
           tar -czf "piney-apples-$VER-${{ matrix.platform }}.tar.gz" "$dir"
 
       # The AppImage: the program, its .desktop file and icon only; glibc,
@@ -110,6 +112,12 @@ jobs:
           Copy-Item "target/${{ matrix.target }}/release/piney-apples.exe" "$dir/"
           Copy-Item LICENSE-MIT, LICENSE-APACHE "$dir/licenses/"
           Copy-Item crates/piney-launcher/assets/fonts/OFL.txt "$dir/licenses/FiraSans-OFL.txt"
+          # A window program: the shell does not wait for one by itself.
+          $list = "$dir/licenses/THIRD-PARTY.txt"
+          $run = Start-Process "$dir/piney-apples.exe" -ArgumentList "--licenses", $list -Wait -PassThru
+          if ($run.ExitCode -ne 0 -or -not (Test-Path $list) -or (Get-Item $list).Length -eq 0) {
+            throw "no list of licences (exit code $($run.ExitCode))"
+          }
           Compress-Archive -Path $dir -DestinationPath "piney-apples-$env:VER-${{ matrix.platform }}.zip"
 
       - uses: actions/upload-artifact@v4

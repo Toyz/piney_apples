@@ -758,9 +758,16 @@ Carrois Corporate GbR and bBox Type GmbH, under the SIL Open Font License
 1.1: [crates/piney-launcher/assets/fonts/OFL.txt](crates/piney-launcher/assets/fonts/OFL.txt),
 also in each release's `licenses` folder. The Rust crates the programs are
 built from carry the licences [deny.toml](deny.toml) allows; CI checks
-them. The Linux AppImage is made with appimagetool 1.9.1 and carries the
+them. The launcher's Licenses page lists every one with its source and its
+licence's text, and each release has the same list as
+`licenses/THIRD-PARTY.txt`. One of them, `wayland-protocols-plasma`, is MIT
+but is made from KDE's protocol files, some of them LGPL-2.1-or-later.
+
+The Linux AppImage is made with appimagetool 1.9.1 and starts with the
 AppImage type2 runtime 20251108 (both MIT, the AppImage project). The
-program's icon and the launcher's volume marks are drawn for the project.
+runtime has other libraries built in, libfuse (LGPL-2.1) among them:
+[RUNTIME.txt](crates/piney-launcher/appimage/RUNTIME.txt) has their licences
+and sources, and is in the AppImage too. The program's icon and the launcher's volume marks are drawn for the project.
 
 ### Use of AI
 

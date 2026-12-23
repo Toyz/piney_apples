@@ -9,6 +9,7 @@
 
 mod database;
 mod import;
+mod licenses_page;
 mod rules_page;
 mod saves;
 mod settings_page;
@@ -56,8 +57,11 @@ const PAD_POLL: Duration = Duration::from_millis(20);
 /// Lines of the disc finder a page turn moves.
 const LIST_PAGE: isize = 8;
 
-/// A window less high than this gets the compact page column.
+/// A window less high than this gets the compact page column, and one less
+/// high than `SHORT_BELOW` (a Deck desktop scaled to 1.5) its pages closer
+/// still, so the last is in sight.
 const COMPACT_BELOW: f32 = 900.;
+const SHORT_BELOW: f32 = 560.;
 
 /// The pages, as the left column lists them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,10 +72,12 @@ pub enum Page {
     Rules,
     Settings,
     Help,
+    Licenses,
 }
 
 impl Page {
-    const ALL: [Page; 6] = [Page::Library, Page::Database, Page::Saves, Page::Rules, Page::Settings, Page::Help];
+    const ALL: [Page; 7] =
+        [Page::Library, Page::Database, Page::Saves, Page::Rules, Page::Settings, Page::Help, Page::Licenses];
 
     /// The page `--page` names.
     pub fn named(name: &str) -> Option<Page> {
@@ -82,6 +88,7 @@ impl Page {
             "rules" => Some(Page::Rules),
             "settings" => Some(Page::Settings),
             "help" => Some(Page::Help),
+            "licenses" => Some(Page::Licenses),
             _ => None,
         }
     }
@@ -94,6 +101,7 @@ impl Page {
             Page::Rules => "Rules",
             Page::Settings => "Settings",
             Page::Help => "Logs and help",
+            Page::Licenses => "Licenses",
         }
     }
 
@@ -206,6 +214,13 @@ enum Target {
     Rule(u8),
     RuleSetting(u8, u8),
     RulesReset,
+    /// The Licenses page: a licence's share, the search box, the list, the
+    /// chosen project's source and a piece of its licence.
+    LicShare(u8),
+    LicSearch,
+    LicList,
+    LicSource,
+    LicText(u16),
 }
 
 /// A page's parts, top to bottom. Each is a child of the page's scroll
@@ -258,6 +273,14 @@ enum Block {
     RulesNote,
     Rule(u8),
     RuleSetting(u8, u8),
+    /// The Licenses page: its note, the licences' shares, the search, the
+    /// list, the chosen project and its licence in pieces.
+    LicNote,
+    LicShares,
+    LicSearch,
+    LicList,
+    LicHead,
+    LicText(u16),
 }
 
 /// Where the focus is: the page column, a Settings section listed under
@@ -335,6 +358,8 @@ pub struct Launcher {
     pads: Pads,
     /// The Database page's volume, search and list.
     db: Database,
+    /// The Licenses page's search and list.
+    licenses: licenses_page::Licenses,
     /// The disc or save folder finder, when open, and what it last said.
     finder: Option<found::List>,
     /// The save import's chooser, when open.
@@ -425,6 +450,7 @@ impl Launcher {
             shown_banner: None,
             pads,
             db: Database::default(),
+            licenses: licenses_page::Licenses::default(),
             finder: None,
             importer: None,
             save_page: SavePage::default(),
@@ -920,6 +946,10 @@ impl Launcher {
                 b.push(Block::Links);
                 b.push(Block::LogTail);
             }
+            Page::Licenses => {
+                b.extend(banner);
+                b.extend(self.licenses_blocks());
+            }
         }
         b
     }
@@ -964,6 +994,12 @@ impl Launcher {
             Block::SaveTop => vec![Target::SaveEditor],
             Block::SaveRow(_) | Block::SaveFoot => vec![],
             Block::RulesNote | Block::Rule(_) | Block::RuleSetting(..) => self.rules_targets(b),
+            Block::LicNote
+            | Block::LicShares
+            | Block::LicSearch
+            | Block::LicList
+            | Block::LicHead
+            | Block::LicText(_) => self.licenses_targets(b),
             Block::Playing | Block::Banner | Block::SettingsNote | Block::LogTail | Block::Unwritable => vec![],
         }
     }
@@ -1081,7 +1117,7 @@ impl Launcher {
                 self.go_to_page(self.page.moved(if a == Action::PrevPage { -1 } else { 1 }));
                 self.focus = Focus::Pages;
             }
-            (Focus::Pages, Action::Down) if self.page == Page::Help => self.focus = Focus::RepoLink,
+            (Focus::Pages, Action::Down) if self.page.moved(1) == self.page => self.focus = Focus::RepoLink,
             (Focus::Pages, Action::Down) if self.page == Page::Settings => {
                 self.focus = Group::all().next().map_or(Focus::Pages, Focus::Section);
             }
@@ -1113,6 +1149,7 @@ impl Launcher {
                 self.answer_reset(Target::CancelReset);
             }
             (Focus::On(t), a) if self.page == Page::Database && self.db_act(t, a) => {}
+            (Focus::On(t), a) if self.page == Page::Licenses && self.licenses_act(t, a) => {}
             (Focus::On(_), Action::Back) => self.focus = Focus::Pages,
             (Focus::On(t), Action::Choose) => self.activate(t, true, window, cx),
             (Focus::On(t), Action::Left | Action::Right) if settings_page::steps(t) => {
@@ -1267,6 +1304,9 @@ impl Launcher {
             | Target::DbHere
             | Target::DbEntry(_)
             | Target::DbMore => self.db_activate(t, cx),
+            Target::LicShare(_) | Target::LicSearch | Target::LicList | Target::LicSource | Target::LicText(_) => {
+                self.licenses_activate(t, cx);
+            }
             Target::SaveEditor => {}
             Target::Repo => cx.open_url(report::REPO),
             Target::Releases => cx.open_url(report::RELEASES),
@@ -1365,19 +1405,31 @@ impl Launcher {
             cx.notify();
             return;
         }
-        let typing =
-            self.page == Page::Database && self.finder.is_none() && self.importer.is_none() && self.closing.is_none();
+        let typing = matches!(self.page, Page::Database | Page::Licenses)
+            && self.finder.is_none()
+            && self.importer.is_none()
+            && self.closing.is_none();
         let paste = m.control && e.keystroke.key == "v";
         if typing
             && paste
             && let Some(text) = cx.read_from_clipboard().and_then(|c| c.text())
         {
-            self.db_paste(&text);
+            match self.page {
+                Page::Licenses => self.licenses_paste(&text),
+                _ => self.db_paste(&text),
+            }
             self.show_focus = true;
             cx.notify();
             return;
         }
-        if typing && plain && self.db_type(&e.keystroke.key, e.keystroke.key_char.as_deref()) {
+        let (key, typed) = (&e.keystroke.key, e.keystroke.key_char.as_deref());
+        let taken = typing
+            && plain
+            && match self.page {
+                Page::Licenses => self.licenses_type(key, typed),
+                _ => self.db_type(key, typed),
+            };
+        if taken {
             self.show_focus = true;
             cx.notify();
             return;
@@ -1602,10 +1654,20 @@ fn panel() -> gpui::Div {
 }
 
 impl Launcher {
-    /// The page column. `compact` (a window under [`COMPACT_BELOW`] high,
-    /// as the Steam Deck's 800) spaces it tighter, so the pages, Settings'
-    /// sections and the foot fit without the list scrolling.
-    fn sidebar(&self, compact: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The page column. A window under [`COMPACT_BELOW`] high (the Steam
+    /// Deck's 800) spaces it tighter, so the pages, Settings' sections and
+    /// the foot fit without the list scrolling.
+    fn sidebar(&self, height: gpui::Pixels, cx: &mut Context<Self>) -> impl IntoElement {
+        let (compact, short) = (height < px(COMPACT_BELOW), height < px(SHORT_BELOW));
+        let by = |tight: f32, close: f32, open: f32| {
+            px(if short {
+                tight
+            } else if compact {
+                close
+            } else {
+                open
+            })
+        };
         let mut entries: Vec<AnyElement> = Vec::new();
         for p in Page::ALL {
             let current = p == self.page;
@@ -1613,7 +1675,7 @@ impl Launcher {
             let entry = div()
                 .id(SharedString::from(format!("page-{p:?}")))
                 .px_4()
-                .py(px(if compact { 6. } else { 8. }))
+                .py(by(2., 6., 8.))
                 .rounded_md()
                 .text_size(px(16.))
                 .cursor_pointer()
@@ -1621,7 +1683,7 @@ impl Launcher {
                 .border_color(if focused { theme::focus() } else { theme::clear() })
                 .when(current, |d| d.bg(theme::accent()).font_weight(FontWeight::SEMIBOLD))
                 .when(!current, |d| d.hover(|s| s.bg(theme::hover())))
-                .mb(px(if compact { 4. } else { 8. }))
+                .mb(by(1., 4., 8.))
                 .child(p.title())
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     this.show_focus = false;
@@ -1649,7 +1711,7 @@ impl Launcher {
                 div()
                     .flex()
                     .flex_col()
-                    .mb(px(if compact { 14. } else { 32. }))
+                    .mb(by(8., 14., 32.))
                     .child(div().text_size(px(26.)).font_weight(FontWeight::SEMIBOLD).child("piney apples"))
                     .child(
                         div()
@@ -1767,6 +1829,12 @@ impl Launcher {
             Block::RulesNote => self.rules_note(cx),
             Block::Rule(i) => self.rule_row(i, cx),
             Block::RuleSetting(i, j) => self.rule_setting_row(i, j, cx),
+            Block::LicNote
+            | Block::LicShares
+            | Block::LicSearch
+            | Block::LicList
+            | Block::LicHead
+            | Block::LicText(_) => self.licenses_view(b, cx),
         }
     }
 
@@ -2515,7 +2583,7 @@ impl Render for Launcher {
         let blocks: Vec<AnyElement> = std::iter::once(self.title_bar())
             .chain(self.blocks().into_iter().map(|b| self.block_view(b, cx)))
             .collect();
-        let compact = window.viewport_size().height < px(COMPACT_BELOW);
+        let height = window.viewport_size().height;
         let framed = frame::drawn(window);
         // The edges resize where the window manager does not.
         let resizes = framed && cfg!(target_os = "linux");
@@ -2565,7 +2633,7 @@ impl Render for Launcher {
             .drag_over::<ExternalPaths>(|s, _, _, _| s.border_2().border_color(theme::focus()))
             .children(bar)
             .child(
-                div().flex().flex_grow(1.0).min_h_0().child(self.sidebar(compact, cx)).child(
+                div().flex().flex_grow(1.0).min_h_0().child(self.sidebar(height, cx)).child(
                     div()
                         .id("page")
                         .flex()
@@ -2597,7 +2665,8 @@ mod tests {
         assert_eq!(Page::Database.moved(1), Page::Saves);
         assert_eq!(Page::Saves.moved(1), Page::Rules);
         assert_eq!(Page::Rules.moved(1), Page::Settings);
-        assert_eq!(Page::Help.moved(1), Page::Help);
+        assert_eq!(Page::Help.moved(1), Page::Licenses);
+        assert_eq!(Page::Licenses.moved(1), Page::Licenses);
         assert_eq!(Page::Library.moved(-1), Page::Library);
         assert_eq!(Page::Help.moved(-1), Page::Settings);
     }

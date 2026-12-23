@@ -23,8 +23,6 @@ use crate::theme;
 /// address.
 const LIST_H: f32 = 300.;
 const PICK_H: f32 = 240.;
-/// A row of the list.
-const ROW_H: f32 = 30.;
 /// A row's first column.
 const KEY_W: f32 = 64.;
 /// A table's place column.
@@ -273,28 +271,11 @@ impl Launcher {
             (Tab::Trades, _) => "Search the trading PCs by name or kind".to_string(),
             (Tab::Recent, _) => String::new(),
         };
-        let text = if self.db.query.is_empty() && !box_lit {
-            div().text_color(theme::muted_light()).child(hint)
-        } else {
-            div().child(format!("{}{}", self.db.query, if box_lit { "|" } else { "" }))
-        };
-        let search = div()
-            .id("db-search")
-            .flex_1()
-            .min_w_0()
-            .px_3()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(if box_lit { theme::focus() } else { theme::line_strong() })
-            .bg(theme::tile())
-            .text_size(px(14.))
-            .cursor_text()
-            .child(text)
-            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                this.focus = Focus::On(Target::DbSearch);
-                cx.notify();
-            }));
+        let on = cx.listener(|this, _: &ClickEvent, _, cx| {
+            this.focus = Focus::On(Target::DbSearch);
+            cx.notify();
+        });
+        let search = widgets::search_box("db-search", &self.db.query, hint, box_lit, Box::new(on));
         div().flex().items_center().gap_2().children(category).child(search).into_any_element()
     }
 
@@ -405,32 +386,14 @@ impl Launcher {
             .filter_map(|k| {
                 let (key, name, note) = self.db_row_text(c, *self.db.rows().get(k)?)?;
                 let chosen = k == self.db.selected;
-                let quiet = if chosen { theme::ink_light() } else { theme::muted_light() };
+                let on = cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    this.show_focus = false;
+                    this.db.selected = k;
+                    this.activate(Target::DbList, false, window, cx);
+                });
+                let key = key.map(|k| div().w(px(KEY_W)).child(k));
                 Some(
-                    div()
-                        .id(SharedString::from(format!("db-row-{k}")))
-                        .w_full()
-                        .h(px(ROW_H))
-                        .flex()
-                        .items_center()
-                        .gap_3()
-                        .px_3()
-                        .rounded_md()
-                        .cursor_pointer()
-                        .border_2()
-                        .border_color(if chosen && lit { theme::focus() } else { theme::clear() })
-                        .when(chosen, |d| d.bg(theme::accent()))
-                        .when(!chosen, |d| d.hover(|s| s.bg(theme::hover())))
-                        .children(
-                            key.map(|k| div().w(px(KEY_W)).flex_none().text_size(px(13.)).text_color(quiet).child(k)),
-                        )
-                        .child(div().flex_1().min_w_0().truncate().text_size(px(14.)).child(name))
-                        .child(div().flex_none().text_size(px(13.)).text_color(quiet).child(note))
-                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                            this.show_focus = false;
-                            this.db.selected = k;
-                            this.activate(Target::DbList, false, window, cx);
-                        }))
+                    widgets::list_row(format!("db-row-{k}"), key, name, note, chosen, lit, Box::new(on))
                         .into_any_element(),
                 )
             })

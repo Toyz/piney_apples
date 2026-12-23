@@ -70,6 +70,13 @@ pub fn warn() -> Rgba {
 pub fn bad() -> Rgba {
     rgb(0xd8_51_58)
 }
+/// Parts of a whole side by side, the `k`th's: blues that tell one from
+/// the next and leave `warn` its meaning.
+pub fn share(k: usize) -> Rgba {
+    const BLUES: [u32; 5] = [0x2f_7b_e6, 0x4f_b0_c6, 0x7d_9c_f0, 0x3c_8f_a8, 0x9a_c4_ea];
+    rgb(BLUES[k % BLUES.len()])
+}
+
 /// The pad's focus: a solid rim.
 pub fn focus() -> Rgba {
     rgb(0xff_e0_7a)

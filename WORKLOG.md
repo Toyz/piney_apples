@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-710 entries: audio 57, battle 188, build 75, content 6, decomp 47, disc 7, engine 78, format 20, iop 3, render 152, save 32, script 71, test 309, tooling 85, ui 146, video 20, volumes 128, world 214. 209 entries still have open questions - [listed below](#still-open).
+711 entries: audio 57, battle 188, build 76, content 6, decomp 47, disc 7, engine 78, format 20, iop 3, render 152, save 32, script 71, test 309, tooling 85, ui 147, video 20, volumes 128, world 214. 210 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -722,9 +722,11 @@ The [reference](docs/README.md) says what is true now.
 | 708 | [Where a frame's time goes: the PS2's float addition, the shadows and the vertices](worklog/0708-where-a-frame-s-time-goes-the-ps2-s-float-addition-the.md) | 2026-12-22 | render, engine, test |
 | 709 | [The PS2's float arithmetic in doubles, the same to the bit and the step 9 to 23% shorter](worklog/0709-the-ps2-s-float-arithmetic-in-doubles-the-same-to-the-bit.md) | 2026-12-22 | engine, render, test |
 | 710 | [Each frame's poses worked out once, not two or three times](worklog/0710-each-frame-s-poses-worked-out-once-not-two-or-three-times.md) | 2026-12-22 | engine, render, test |
+| 711 | [The licences of everything built in, shown in the launcher and shipped with it](worklog/0711-the-licences-of-everything-built-in-shown-in-the-launcher.md) | 2026-12-22 | ui, build |
 
 ## Still open
 
+- [711. The licences of everything built in, shown in the launcher and shipped with it](worklog/0711-the-licences-of-everything-built-in-shown-in-the-launcher.md) - whether the Windows step of release.yml writes the file as it should: it runs for the first time with the next release.
 - [708. Where a frame's time goes: the PS2's float addition, the shadows and the vertices](worklog/0708-where-a-frame-s-time-goes-the-ps2-s-float-addition-the.md) - what the GPU itself takes a frame, and what NVIDIA's or AMD's driver adds to the encode: both need a run on a real one
 - [681. Asset names as handles, slice 1: the executables' CCS names as constants, the per-frame lookups resolved once](worklog/0681-asset-names-as-handles-slice-1-the-executables-ccs-names-as.md) (2 questions) - where each of the 137 port-only names comes from: built at run time, a pattern, a substring, or disc data
 - [667. Every change of scene and mode through one ChangeRequest path; the gate's warp puts the town to sleep](worklog/0667-every-change-of-scene-and-mode-through-one-changerequest.md) - whether a mode request arriving during a scene's fade out (game.request[4] holds both) should wait for the fade; the...

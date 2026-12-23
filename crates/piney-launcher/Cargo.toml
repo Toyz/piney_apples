@@ -38,5 +38,9 @@ reqwest = { package = "zed-reqwest", version = "=0.12.15-zed", default-features 
 semver = "1.0.28"
 serde_json = "1.0.151"
 
+# What it is built from, read by build.rs for the Licenses page.
+[build-dependencies]
+serde_json = "1.0.151"
+
 [lints]
 workspace = true

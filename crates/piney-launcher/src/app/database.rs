@@ -790,17 +790,9 @@ impl Launcher {
     /// last letter back), the focus moved there; true when it was taken.
     pub(super) fn db_type(&mut self, key: &str, typed: Option<&str>) -> bool {
         let on_box = self.focus == Focus::On(Target::DbSearch);
-        if key == "backspace" && on_box {
-            self.db.query.pop();
-            self.db.refilter();
-            return true;
-        }
-        let Some(s) = typed.filter(|s| !s.is_empty() && s.chars().all(|c| !c.is_control())) else { return false };
-        // Space chooses on a button; in the box it is a letter.
-        if key == "space" && !on_box {
+        if !super::widgets::type_into(&mut self.db.query, on_box, key, typed) {
             return false;
         }
-        self.db.query.push_str(s);
         self.db.refilter();
         self.focus = Focus::On(Target::DbSearch);
         true

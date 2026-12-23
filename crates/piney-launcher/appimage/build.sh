@@ -2,7 +2,8 @@
 # The Linux AppImage of piney-apples, as release.yml makes it:
 #   build.sh BINARY VERSION OUT_DIR APPIMAGETOOL RUNTIME
 # APPIMAGETOOL is appimagetool 1.9.1's x86_64 AppImage and RUNTIME the
-# type2 runtime 20251108 (both MIT, AppImage project); release.yml fetches
+# type2 runtime 20251108 (both MIT, AppImage project; the runtime has
+# libfuse, LGPL-2.1, and others in it: RUNTIME.txt); release.yml fetches
 # them and checks their sha256. The AppDir holds only the program, its
 # .desktop file and icon: glibc, libxkbcommon, the graphics and sound
 # libraries and the drivers come from the system (docs/port/launcher.md,
@@ -30,6 +31,8 @@ root=$(cd "$here/../../.." && pwd)
 install -Dm644 "$root/LICENSE-MIT" "$app/usr/share/licenses/piney-apples/LICENSE-MIT"
 install -Dm644 "$root/LICENSE-APACHE" "$app/usr/share/licenses/piney-apples/LICENSE-APACHE"
 install -Dm644 "$here/../assets/fonts/OFL.txt" "$app/usr/share/licenses/piney-apples/FiraSans-OFL.txt"
+"$app/usr/bin/piney-apples" --licenses "$app/usr/share/licenses/piney-apples/THIRD-PARTY.txt"
+install -Dm644 "$here/RUNTIME.txt" "$app/usr/share/licenses/piney-apples/AppImage-runtime.txt"
 # appimagetool runs extracted, so the build needs no FUSE.
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$tool" --no-appstream --runtime-file "$runtime" \
   "$app" "$out/piney-apples-$ver-x86_64.AppImage"

@@ -2,7 +2,8 @@
 # MIT OR Apache-2.0 on purpose, so nothing copyleft may enter: no GPL, LGPL or
 # AGPL. MPL-2.0 is allowed (its copyleft is per file). An OR licence passes
 # when one of its options is allowed (`r-efi`'s "MIT OR Apache-2.0 OR
-# LGPL-2.1-or-later" passes by MIT). CI runs `cargo deny check licenses
+# LGPL-2.1-or-later" passes by MIT). It reads a crate's own licence, not what
+# is inside it: that is `INSIDE` in crates/piney-launcher/build.rs. CI runs `cargo deny check licenses
 # advisories` (.github/workflows/licences.yml); bans and sources are not
 # checked yet.
 
