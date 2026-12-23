@@ -5,7 +5,8 @@
 //! reachable from them, with its address, since the port looks records up by
 //! the addresses the save stores. Infection's DWARF declares each; a later
 //! volume's are told by shape (`emode`, a name and a text), as long as
-//! Infection's at least where the carry puts that very object.
+//! Infection's at least where the carry puts that very object. A Japanese
+//! volume with its own DWARF is read as Infection is.
 
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
@@ -16,7 +17,7 @@ use crate::layout::{Value, text_at};
 use crate::locate::carried;
 use crate::manifest::ev_msg;
 use crate::text::plausible;
-use crate::volume::{Ctx, Volume};
+use crate::volume::{self, Ctx, Volume};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -53,15 +54,15 @@ fn classify(dw: &Dwarf, t: &Ty) -> Option<(Kind, Option<u32>)> {
     None
 }
 
-/// Infection's message globals: {address: (kind, count)}.
-fn inf_objects(cx: &Gen) -> Result<Objects, String> {
-    cx.talk_inf.try_get((), || find_inf_objects(cx))
+/// The message globals the volume's DWARF declares: {address: (kind, count)}.
+fn declared(cx: &Gen, v: Volume) -> Result<Objects, String> {
+    cx.talk_declared.try_get(v, || find_declared(cx, v))
 }
 
-/// [`inf_objects`] read from the DWARF.
-fn find_inf_objects(cx: &Gen) -> Result<Objects, String> {
+/// [`declared`] read from the DWARF.
+fn find_declared(cx: &Gen, v: Volume) -> Result<Objects, String> {
     let mut out: BTreeMap<u32, (Kind, u32)> = BTreeMap::new();
-    let dw = cx.dwarf()?;
+    let dw = cx.dwarf_of(v)?;
     for (addr, t) in dw.globals() {
         let Some((kind, n)) = classify(&dw, &t) else { continue };
         let n = match n {
@@ -69,7 +70,7 @@ fn find_inf_objects(cx: &Gen) -> Result<Objects, String> {
             None => {
                 // An extern declaration: the symbol's size.
                 let ov = if addr < 0x0040_0000 { None } else { Some("gcmn") };
-                let p = cx.ctx(Volume::Inf, ov).p;
+                let p = cx.ctx(v, ov).p;
                 match p.symbol_at(addr, 0) {
                     Some((s, 0)) if s.size != 0 => s.size / if kind == Kind::Rec { RECORD } else { 4 },
                     _ => continue,
@@ -163,7 +164,8 @@ fn roots(cx: &Gen, v: Volume) -> Result<Vec<u32>, String> {
 
 /// {address: (kind, count)} of every object the roots reach.
 fn closure(cx: &Gen, v: Volume) -> Result<Objects, String> {
-    cx.talk_closure.try_get(v, || Ok(Rc::new(if v == Volume::Inf { inf_closure(cx)? } else { later_closure(cx, v)? })))
+    cx.talk_closure
+        .try_get(v, || Ok(Rc::new(if volume::named(v) { declared_closure(cx, v)? } else { later_closure(cx, v)? })))
 }
 
 /// The size of one of an object's elements.
@@ -171,17 +173,17 @@ fn stride(kind: Kind) -> u32 {
     if kind == Kind::Rec { RECORD } else { 4 }
 }
 
-/// Infection's closure: each address reached is in the object its DWARF
-/// declares there.
-fn inf_closure(cx: &Gen) -> Result<BTreeMap<u32, (Kind, u32)>, String> {
-    let c = cx.ctx(Volume::Inf, Some("gcmn"));
-    let mut known: BTreeMap<u32, (Kind, u32)> = (*inf_objects(cx)?).clone();
+/// The closure of a volume with its DWARF: each address reached is in the
+/// object declared there.
+fn declared_closure(cx: &Gen, v: Volume) -> Result<BTreeMap<u32, (Kind, u32)>, String> {
+    let c = cx.ctx(v, Some("gcmn"));
+    let mut known: BTreeMap<u32, (Kind, u32)> = (*declared(cx, v)?).clone();
     let containing = |known: &BTreeMap<u32, (Kind, u32)>, a: u32| -> Option<u32> {
         let (&s, &(kind, n)) = known.range(..=a).next_back()?;
         (a < s + n * stride(kind)).then_some(s)
     };
     let mut out: BTreeMap<u32, (Kind, u32)> = BTreeMap::new();
-    let mut todo = roots(cx, Volume::Inf)?;
+    let mut todo = roots(cx, v)?;
     while let Some(a) = todo.pop() {
         if a == 0 {
             continue;
@@ -219,7 +221,7 @@ fn follow(c: &Ctx, s: u32, (kind, n): (Kind, u32), todo: &mut Vec<u32>) {
 fn later_closure(cx: &Gen, v: Volume) -> Result<BTreeMap<u32, (Kind, u32)>, String> {
     let c = cx.ctx(v, Some("gcmn"));
     let mut inf: HashMap<u32, (Kind, u32)> = HashMap::new();
-    for (&at, &(kind, n)) in inf_objects(cx)?.iter() {
+    for (&at, &(kind, n)) in declared(cx, Volume::Inf)?.iter() {
         let sec = if at >= 0x0040_0000 { 1 } else { 0 };
         let found = match carried(cx, v, sec, at)? {
             None if sec == 0 => carried(cx, v, 1, at)?,

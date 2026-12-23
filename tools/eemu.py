@@ -419,7 +419,11 @@ class Machine:
             self.set(rt, a64(rs) + simm)
         elif op == 0x1c:  # MMI: only the pipeline-1 multiply/divide and moves
             fn = w & 63
-            if fn in (0x18, 0x19):
+            if fn == 0x28 and (w >> 6) & 31 == 0x18:
+                # paddub, which an older CodeWarrior copies a register with
+                a, b = ((R[r] & M128).to_bytes(16, "little") for r in (rs, rt))
+                self.set(rd, int.from_bytes(bytes(min(x + y, 255) for x, y in zip(a, b)), "little"), 128)
+            elif fn in (0x18, 0x19):
                 v = a32(rs) * a32(rt) if fn == 0x18 else u32(rs) * u32(rt)
                 self.lo1 = sx(v, 32) & M64
                 self.hi1 = sx(v >> 32, 32) & M64

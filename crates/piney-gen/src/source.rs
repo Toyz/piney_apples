@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use piney_data::iso::Iso;
 
 use crate::context::Gen;
-use crate::volume::{Volume, elf_path};
+use crate::volume::{self, Volume, elf_path};
 
 impl Gen {
     /// A file of the volume's disc by its path there (`SLUS_205.62`,
@@ -32,11 +32,12 @@ impl Gen {
     }
 
     /// Every named function and object of the volume as a sidecar's text
-    /// (`section va size type name how`): Infection's from its own executable
-    /// (`how` "elf"), a later volume's the names carried to it ([`syms`]).
+    /// (`section va size type name how`): its own executable's (`how` "elf")
+    /// where it has them, a stripped volume's the names carried to it
+    /// ([`syms`]).
     /// What `piney-build --export-symbols` writes.
     pub fn symbols_text(&self, v: Volume) -> Result<String, String> {
-        if v != Volume::Inf {
+        if !volume::named(v) {
             return self.syms(v)?.map(|(t, _)| t).ok_or_else(|| format!("{}: no carried names", v.tag()));
         }
         // The ELF's own table: main's and every overlay's (a program opened
@@ -72,10 +73,10 @@ impl Gen {
 
     /// A stripped volume's carried names as a sidecar's text, and what to call
     /// it: made from the discs when one is named for it (`piney-gen syms`'s
-    /// transfer, a few seconds), else the sidecar in `work/`. None for
-    /// Infection (its own symbols) and while the names are being made.
+    /// transfer, a few seconds), else the sidecar in `work/`. None for a
+    /// volume with its own names and while the names are being made.
     pub fn syms(&self, v: Volume) -> Result<Option<(String, String)>, String> {
-        if v == Volume::Inf || self.making.borrow().contains(&v) {
+        if volume::named(v) || self.making.borrow().contains(&v) {
             return Ok(None);
         }
         if self.disc(v).is_none() {

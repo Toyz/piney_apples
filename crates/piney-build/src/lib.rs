@@ -17,7 +17,7 @@ use std::path::Path;
 
 use piney_data::iso::Iso;
 use piney_data::pack::{self, DATA_VERSION, VERSION_FILE};
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Volume};
 
 /// A run of the generator: the discs it reads each volume's files from
 /// (its executable, overlays and `DATA.BIN`, named by `Gen::use_disc`), and
@@ -57,10 +57,11 @@ pub fn port_files(cx: &Gen, disc: &mut Iso) -> Result<Vec<(String, Vec<u8>)>, St
 /// Whether volume `v`'s data can be made: a later volume's needs
 /// Infection's disc beside it, once (the tables' layouts are Infection's
 /// DWARF, and its globals are found by Infection's own; the owner chose
-/// that over committing them). An error to show the player, where the
-/// generator would end the process.
+/// that over committing them). A Japanese volume is read by itself
+/// (`piney_gen::japan`). An error to show the player, where the generator
+/// would end the process.
 pub fn infection_beside(cx: &Gen, v: Volume) -> Result<(), String> {
-    if v == Volume::Inf {
+    if v == Volume::Inf || v.region() == Region::Japan {
         return Ok(());
     }
     cx.read(Volume::Inf, Volume::Inf.executable())

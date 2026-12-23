@@ -8,7 +8,7 @@
 use super::keep_rows;
 use crate::context::Gen;
 use crate::program::Program;
-use crate::volume::Volume;
+use crate::volume::{self, Volume};
 use piney_data::le::Le;
 use piney_data::sound::{BgmTrack, Context, SeNt, SeTbl, Setbl, SqLoad, SqTbl, Tables, WaveData};
 use piney_data::store::to_bytes;
@@ -131,10 +131,11 @@ fn context(m: &Program, rm: Option<&Program>, load: &str, vol: &str, play: Optio
 pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
     let main = cx.ctx(v, Some("gcmn"));
     let desk = cx.ctx(v, Some("desktop"));
-    let later = v != Volume::Inf;
-    let (rmain, rdesk) = (cx.ctx(Volume::Inf, Some("gcmn")), cx.ctx(Volume::Inf, Some("desktop")));
+    // A stripped volume's sizes are told beside Infection's.
+    let beside = |overlay| (!volume::named(v)).then(|| cx.ctx(Volume::Inf, Some(overlay)).p);
+    let (rmain, rdesk) = (beside("gcmn"), beside("desktop"));
     let (m, d) = (&*main.p, &*desk.p);
-    let (rm, rd) = (later.then_some(&*rmain.p), later.then_some(&*rdesk.p));
+    let (rm, rd) = (rmain.as_deref(), rdesk.as_deref());
     let commse = rows(m, rm, "commseTbl", 4)?;
     if commse.len() < 3 {
         return Err(format!("commseTbl has {} rows, the port's type 3", commse.len()));

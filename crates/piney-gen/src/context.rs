@@ -68,15 +68,19 @@ pub struct Gen {
     pub(crate) carry_rows: Memo<Volume, crate::locate::Rows>,
     pub(crate) code: Memo<(Volume, Option<&'static str>), crate::locate::Code>,
     pub(crate) extracted: Memo<(String, Volume), crate::locate::Values>,
-    pub(crate) dwarf: Memo<(), Rc<crate::dwarf::Dwarf>>,
+    pub(crate) dwarf: Memo<Volume, Rc<crate::dwarf::Dwarf>>,
     pub(crate) types: Memo<crate::dtype::TypeKey, Rc<crate::layout::StructDef>>,
     pub(crate) groups: Memo<(), Rc<Vec<crate::manifest::Group>>>,
-    pub(crate) talk_inf: Memo<(), crate::talk::Objects>,
+    pub(crate) talk_declared: Memo<Volume, crate::talk::Objects>,
     pub(crate) talk_closure: Memo<Volume, crate::talk::Objects>,
     pub(crate) pc_addrs: Memo<Volume, Result<crate::rtownpc::PcAddrs, String>>,
     pub(crate) race_addrs: Memo<Volume, Result<crate::race::RaceAddrs, String>>,
     pub(crate) save_sys: Memo<Volume, Rc<Vec<u32>>>,
     pub(crate) mail: Memo<(Volume, bool), Rc<crate::sinit::MailLinks>>,
+    /// The Japanese volumes' places ([`crate::japan`]).
+    pub(crate) places: Memo<Volume, crate::japan::Places>,
+    /// Every address of Infection's the entries asked for, and its overlay.
+    pub(crate) sought: RefCell<BTreeSet<(Option<&'static str>, u32)>>,
     /// Every non-ASCII character the generated text uses, for `sjis.rs`.
     pub(crate) used: RefCell<BTreeSet<char>>,
     /// Every function a `Func` layout named, for `types.rs`.

@@ -5,7 +5,7 @@
 //! None on Infection.
 
 use crate::race::{body, code, data, menu_handler, tables};
-use crate::volume::{Ctx, Volume};
+use crate::volume::Ctx;
 
 /// Item List's tables (MUT gcmn addresses in the docs).
 #[derive(Clone, Copy, Debug, Default)]
@@ -21,7 +21,7 @@ pub struct RegistryAddrs {
 
 /// Item List's table addresses on the volume (Mutation on).
 pub fn addrs(c: &Ctx) -> Result<RegistryAddrs, String> {
-    if c.volume == Volume::Inf {
+    if !c.volume.later() {
         return Err("Infection has no Item List".into());
     }
     let (lo, code) = code(c)?;

@@ -7,7 +7,10 @@ use std::rc::Rc;
 use piney_data::le::Le;
 
 use crate::text;
-use crate::volume::{Ctx, Volume};
+use crate::volume::{Ctx, Region, Volume};
+
+/// Shift-JIS's.
+const FULL_WIDTH_SPACE: &[u8] = &[0x81, 0x40];
 
 /// A read value: a number (a float by its bits), text or bytes, nothing
 /// (a null pointer), or a list (an array, a struct's fields).
@@ -126,7 +129,7 @@ pub enum Count {
 }
 
 impl Count {
-    fn get(&self, ctx: &Ctx) -> Result<usize, String> {
+    pub(crate) fn get(&self, ctx: &Ctx) -> Result<usize, String> {
         match self {
             Count::N(n) => Ok(*n),
             Count::By(f) => f(ctx),
@@ -188,7 +191,12 @@ pub enum Layout {
         inner: Box<Layout>,
         delta: i32,
     },
-    Slots(usize),
+    /// Words in one string, each padded to a slot of `letters` bytes on an
+    /// American disc and of `glyphs` full-width characters on a Japanese one.
+    Slots {
+        letters: usize,
+        glyphs: usize,
+    },
     Addr,
     Lines(usize),
     Ptr(Box<Layout>),
@@ -249,6 +257,33 @@ impl Layout {
         })
     }
 
+    /// What stands for a table a volume has not: no rows, no text, zeros.
+    pub fn empty(&self) -> Value {
+        match self {
+            Layout::Num(_) | Layout::Bits { .. } | Layout::Float | Layout::Addr => Value::Int(0),
+            Layout::Func(_) | Layout::Opt(_) | Layout::CountedPtr { .. } => Value::None,
+            Layout::CStr | Layout::FixedText(_) | Layout::Bytes { .. } => Value::Bytes(Vec::new()),
+            Layout::Fixed { inner, n, empty: None } => Value::List(vec![inner.empty(); *n]),
+            Layout::Keyed { inner, variants, .. } => Value::List(vec![inner.empty(); variants.len()]),
+            Layout::Struct(s) => {
+                let kept = s.fields.iter().filter(|f| !matches!(f.2, Layout::Omit));
+                Value::List(kept.map(|(_, _, l)| l.empty()).collect())
+            }
+            Layout::Ptr(inner) => inner.empty(),
+            Layout::Custom { layout, .. } => layout.empty(),
+            Layout::Omit => panic!("an omitted member is not read"),
+            Layout::Fixed { .. }
+            | Layout::Array { .. }
+            | Layout::TextRows { .. }
+            | Layout::CountedI16s(_)
+            | Layout::LinesCounted(_)
+            | Layout::Lines(_)
+            | Layout::Slots { .. }
+            | Layout::MessageLines
+            | Layout::ReplyLinks => Value::List(Vec::new()),
+        }
+    }
+
     pub fn rust(&self) -> String {
         match self {
             Layout::Num(n) | Layout::Bits { num: n, .. } => n.rust().to_string(),
@@ -262,7 +297,7 @@ impl Layout {
                 }
             }
             Layout::CStr | Layout::FixedText(_) => "&'static str".into(),
-            Layout::TextRows { .. } | Layout::LinesCounted(_) | Layout::Slots(_) | Layout::Lines(_) => {
+            Layout::TextRows { .. } | Layout::LinesCounted(_) | Layout::Slots { .. } | Layout::Lines(_) => {
                 "&'static [&'static str]".into()
             }
             Layout::Bytes { .. } => "&'static [u8]".into(),
@@ -375,17 +410,17 @@ impl Layout {
                     .read(ctx, w)?
                 }
             }
-            Layout::Slots(width) => {
+            Layout::Slots { letters, glyphs } => {
                 let raw = Layout::CStr.read(ctx, va)?;
-                let raw = raw.bytes();
-                Value::List(
-                    raw.chunks(*width)
-                        .map(|c| {
-                            let end = c.iter().rposition(|&b| b != b' ').map_or(0, |i| i + 1);
-                            Value::Bytes(c[..end].to_vec())
-                        })
-                        .collect(),
-                )
+                let (width, pad): (usize, &[u8]) = match ctx.volume.region() {
+                    Region::America => (*letters, b" "),
+                    Region::Japan => (2 * glyphs, FULL_WIDTH_SPACE),
+                };
+                let word = |slot: &[u8]| {
+                    let end = slot.chunks(pad.len()).rposition(|c| c != pad).map_or(0, |i| (i + 1) * pad.len());
+                    Value::Bytes(slot[..end.min(slot.len())].to_vec())
+                };
+                Value::List(raw.bytes().chunks(width).map(word).collect())
             }
             Layout::Addr => Value::Int(i128::from(va)),
             Layout::Lines(n) => {

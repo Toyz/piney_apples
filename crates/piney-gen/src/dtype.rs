@@ -16,14 +16,24 @@ use crate::volume::Volume;
 pub(crate) type TypeKey = (String, Vec<String>);
 
 impl Gen {
-    /// Infection's DWARF, read once.
+    /// The DWARF the tables' types are laid out from: Infection's, or the
+    /// first Japanese volume's named when no American disc is. They
+    /// declare the types the tables use alike (`japan`'s tests).
     pub fn dwarf(&self) -> Result<Rc<Dwarf>, String> {
-        self.dwarf.try_get((), || {
-            let exe = Volume::Inf.executable();
-            let bytes = self
-                .read(Volume::Inf, exe)
-                .map_err(|e| format!("{e} (Infection's disc is needed for the tables' layouts)"))?;
-            Ok(Rc::new(Dwarf::read(&Elf::parse(bytes, exe)?)?))
+        let given = |v: &Volume| self.disc(*v).is_some();
+        let v = if Volume::PLAYED.iter().any(given) {
+            Volume::Inf
+        } else {
+            [Volume::InfJp, Volume::MutJp, Volume::OutJp].into_iter().find(given).unwrap_or(Volume::Inf)
+        };
+        self.dwarf_of(v).map_err(|e| format!("{e} ({v}'s disc is needed for the tables' layouts)"))
+    }
+
+    /// A volume's own DWARF ([`crate::volume::named`]), read once.
+    pub fn dwarf_of(&self, v: Volume) -> Result<Rc<Dwarf>, String> {
+        self.dwarf.try_get(v, || {
+            let exe = v.executable();
+            Ok(Rc::new(Dwarf::read(&Elf::parse(self.read(v, exe)?, exe)?)?))
         })
     }
 
@@ -130,11 +140,17 @@ impl Gen {
     }
 }
 
+/// Types the first Japanese volume declares by another name, laid out as
+/// Infection's: Infection's name, then its.
+pub(crate) const OLDER_NAMES: [(&str, &str); 1] = [("ccEffThunderData", "ThunderData")];
+
 /// [`Gen::ty_doc`]'s struct, read from the DWARF.
 fn struct_def(cx: &Gen, name: &str, over: &[(String, Layout)], doc: Option<&str>) -> Rc<StructDef> {
     // A name or a layout the DWARF does not have is the manifest's mistake.
     let dw = &*cx.read_dwarf();
-    let Some(&d) = dw.aggregates(name).first() else { panic!("no DWARF type {name}") };
+    let declared = |name: &str| dw.aggregates(name).first().copied();
+    let older = || OLDER_NAMES.iter().find(|n| n.0 == name).and_then(|n| declared(n.1));
+    let Some(d) = declared(name).or_else(older) else { panic!("no DWARF type {name}") };
     let d = dw.die(d);
     let lay = |t: &Ty, path: &str| layout(cx, dw, name, over, t, path);
     let mut fields = Vec::new();

@@ -234,6 +234,8 @@ pub enum SaveFlag {
     /// Mutation on: bit `bit` of the u64 at `saveData+offset` sends a story
     /// area down the random-area path, the fixed areas taking `plain_fixed`.
     RandomPath { offset: u32, bit: u32 },
+    /// Japanese Vol. 1 reads none.
+    None,
 }
 
 /// `WORLD_MAN::SetDungeonTypeFromField` (`INF SLUS_202.67:0x0019cf50`):
@@ -260,6 +262,7 @@ impl TypeRule {
         match self.save_flag {
             SaveFlag::ETypes { offset } => save.u8(offset as usize) != 0,
             SaveFlag::RandomPath { offset, bit } => save.u64(offset as usize) >> bit & 1 != 0,
+            SaveFlag::None => false,
         }
     }
 

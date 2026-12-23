@@ -1,6 +1,6 @@
 # The Japanese discs
 
-Status: step 1 done, step 2 next. Written 2026-12-23.
+Status: steps 1 and 2 done, step 3 next. Written 2026-12-23.
 
 The port plays the four North American discs. This adds the four Japanese
 ones, with the game each of them is, not the American game with Japanese
@@ -70,15 +70,20 @@ The generator names a table by its address in American Infection and carries
 that to the other American volumes. A Japanese player has no American disc,
 and a mix is refused, so a Japanese build is made from Japanese discs alone:
 
-- The addresses' names (section, symbol, offset) become a committed fact file
-  written by `piney-gen` from American Infection. The 151 that have no name
-  (the compiler's own `@123` literals) are named by the function that uses
-  them and which of its relocations it is.
-- A struct is read by member name through the Japanese program's own DWARF; a
-  member it has not is the type's zero, and the generator says so.
-- A table a volume has not is `absent`, as Quarantine's staff roll is now.
+- A Japanese disc never changes, so where each table is was found once, with
+  American Infection beside it, and is committed as a list
+  (`crates/piney-gen/src/japan/infection-jp.tsv`, `piney-gen places --volume
+  INFJ`). `--check` makes it again and compares; so does a test.
+- A named table is found by its name, the k-th of one name by link order, and
+  its rows must have the same type in both programs' DWARF. An unnamed one (the
+  compiler's own `@123` literals) is found through the function that uses it,
+  its references lined up with American Infection's. What neither settles is
+  written by hand in `japan/find.rs`, with the reason.
+- A struct is laid out from the Japanese disc's own DWARF when it is alone. The
+  tables come out byte for byte as with American Infection's.
+- A table has the volume's own number of rows. One it has not is empty.
 - Vol. 4 has no names: they are carried from Vol. 3 as Mutation's are from
-  Infection, so its build needs Vol. 3 beside it.
+  Infection, once, when its list is made.
 
 ## Steps
 
@@ -86,8 +91,10 @@ and a mix is refused, so a Japanese build is made from Japanese discs alone:
    builder and the launcher name a Japanese disc and say it is not supported
    yet, and a build refuses a mix of regions. Vol. 1 joins `Volume::PLAYED`
    when its story is done; the launcher then shows a set of discs by region.
-2. **Vol. 1's tables** by name, every group read or declared absent, checked
-   against the program run in the emulator.
+2. **Vol. 1's tables.** Done: every group read, or empty where Vol. 1 has no
+   such thing, from its own disc alone ([what they
+   hold](../docs/disc/japanese.md)). They are held against the running program
+   with the rules that read them, in step 4.
 3. **Boot**: the title, a new game, the name entry (kana and kanji: code the
    American build emptied), the desktop, the first town, in Japanese text.
 4. **Vol. 1's rules**, file by file from the list below, each with a harness

@@ -10,9 +10,10 @@ use std::rc::Rc;
 use piney_data::le::Le;
 
 use crate::context::Gen;
+use crate::japan;
 use crate::layout::Value;
 use crate::manifest::{Entry, Group};
-use crate::volume::{Ctx, Volume};
+use crate::volume::{Ctx, Region, Revision, Volume};
 
 /// The carry's section of an overlay: 0 main, then the PRG ids.
 pub fn section(overlay: Option<&str>) -> u32 {
@@ -67,11 +68,20 @@ fn carry_of(cx: &Gen, v: Volume, overlay: Option<&str>, inf: u32) -> Result<Opti
     }
 }
 
+/// Note that an entry reads Infection's `inf` ([`Gen::asked`]).
+fn ask(cx: &Gen, overlay: Option<&'static str>, inf: u32) {
+    cx.sought.borrow_mut().insert((overlay.filter(|_| inf >= 0x0040_0000), inf));
+}
+
 /// The entry's address in the volume: the carry's, the volume's own name
-/// for it, or the code's.
+/// for it, or the code's; a Japanese volume's by its list.
 pub fn locate(cx: &Gen, v: Volume, overlay: Option<&'static str>, inf: u32) -> Result<Option<u32>, String> {
+    ask(cx, overlay, inf);
     if v == Volume::Inf {
         return Ok(Some(inf));
+    }
+    if v.region() == Region::Japan {
+        return japan::place(cx, v, overlay, inf).map(|p| p.va);
     }
     if let Some(va) = carry_of(cx, v, overlay, inf)? {
         return Ok(Some(va));
@@ -252,8 +262,71 @@ fn read_at(g: &Group, e: &Entry, c: &Ctx, va: u32) -> Result<Value, String> {
 impl Gen {
     /// Every entry's value in the volume, read once a run.
     pub fn extract(&self, g: &Group, v: Volume) -> Result<Values, String> {
-        self.extracted.try_get((g.name.to_string(), v), || extract(self, g, v))
+        self.extracted.try_get((g.name.to_string(), v), || match v.region() {
+            Region::America => extract(self, g, v),
+            Region::Japan => extract_placed(self, g, v),
+        })
     }
+
+    /// Every address of Infection's the American volumes' entries ask for,
+    /// and the overlay it is in: what a Japanese volume's list must hold.
+    pub fn asked(&self) -> Result<Vec<(Option<&'static str>, u32)>, String> {
+        for v in Volume::PLAYED {
+            for g in self.groups()?.iter() {
+                self.extract(g, v)?;
+            }
+        }
+        Ok(self.sought.borrow().iter().copied().collect())
+    }
+}
+
+/// The value that stands for an entry the volume has not. What American
+/// Infection lacks came after it, so the engines before it lack it too.
+fn absent(e: &Entry, v: Volume) -> Option<&Value> {
+    let of = |v: Volume| e.absent.iter().find(|a| a.0 == v).map(|a| &a.1);
+    of(v).or_else(|| of(Volume::Inf).filter(|_| v.revision() < Revision::Inf))
+}
+
+/// A Japanese volume's values: each entry where the volume's list puts it,
+/// the type's empty value for a table it has not. Nothing is guessed, so
+/// nothing is compared with Infection; every entry that will not read is
+/// named at once.
+fn extract_placed(cx: &Gen, g: &Group, v: Volume) -> Result<Values, String> {
+    cx.load(v)?;
+    let mut out = Vec::new();
+    let mut faults = Vec::new();
+    let mut found: HashMap<&str, Option<u32>> = HashMap::new();
+    for e in &g.entries {
+        let c = cx.ctx(v, e.overlay);
+        let read = || -> Result<(Value, Option<u32>), String> {
+            if let Some(value) = absent(e, v) {
+                return Ok((value.clone(), None));
+            }
+            let place = match (e.after, e.inf) {
+                (Some((base, off)), _) => {
+                    let va = found[base].map(|va| va.wrapping_add(off as u32));
+                    japan::Place { va, inf_size: 0, size: 0 }
+                }
+                // Its own finder.
+                (None, None) => return Ok((read_at(g, e, &c, 0)?, None)),
+                (None, Some(inf)) => japan::place(cx, v, e.overlay, inf)?,
+            };
+            let Some(at) = place.va else { return Ok((e.layout.empty(), None)) };
+            let value = japan::read(&e.layout, &c, at, place);
+            Ok((value.map_err(|m| format!("{}.{} at 0x{at:08x}: {m}", g.name, e.name))?, place.va))
+        };
+        match read() {
+            Ok((value, va)) => {
+                out.push(value);
+                found.insert(e.name, va);
+            }
+            Err(m) => {
+                faults.push(m);
+                found.insert(e.name, None);
+            }
+        }
+    }
+    if faults.is_empty() { Ok(Rc::new(out)) } else { Err(format!("{}: {}", v.tag(), faults.join("\n"))) }
 }
 
 /// Every entry's value in the volume ([`Gen::extract`]).
@@ -280,7 +353,12 @@ fn extract(cx: &Gen, g: &Group, v: Volume) -> Result<Values, String> {
             out.push(read_at(g, e, &c, 0)?);
             continue;
         };
+        if let Some(f) = e.stripped.as_ref().filter(|_| v != Volume::Inf) {
+            out.push(f(&c).map_err(|err| format!("{}: {}.{}: {err}", v.tag(), g.name, e.name))?);
+            continue;
+        }
         if v == Volume::Inf {
+            ask(cx, e.overlay, infa);
             out.push(read_at(g, e, &c, infa)?);
             found.insert(e.name, infa);
             continue;

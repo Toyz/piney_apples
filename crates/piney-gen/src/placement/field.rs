@@ -21,7 +21,7 @@ use piney_eemu::machine::Machine;
 
 use super::{keep, keep_rows, latin1};
 use crate::context::Gen;
-use crate::program::Program;
+use crate::program::{Program, moved};
 use crate::volume::Volume;
 use crate::xfer;
 
@@ -143,18 +143,8 @@ fn one<T>(mut items: Vec<T>, what: &str) -> Result<T, String> {
 /// The saved register the prologue moves `this` ($a0) into: $s0 in
 /// Infection and Mutation, $s2 in Outbreak and Quarantine.
 fn this_reg(c: &Code) -> u32 {
-    for &w in c.words.iter().take(16) {
-        let (op, rs, rt, rd, _, func, _) = fields(w);
-        if op == 0
-            && matches!(func, 0x21 | 0x25 | 0x2D)
-            && (rs == A0 || rt == A0)
-            && (rs == 0 || rt == 0)
-            && (16..=23).contains(&rd)
-        {
-            return rd;
-        }
-    }
-    S0
+    let moves = c.words.iter().take(16).filter_map(|&w| moved(w));
+    moves.filter(|m| m.1 == A0).map(|m| m.0).find(|rd| (16..=23).contains(rd)).unwrap_or(S0)
 }
 
 /// What `WORLD::Generate`'s code says.
@@ -329,10 +319,8 @@ fn generate_constants(p: &Program) -> Result<Constants, String> {
             let w = c.words[k];
             if let Some((r, v)) = li(w) {
                 got.insert(r, v);
-            } else if w & 0xFC1F_07FF == 0x0000_002D && [small, large].contains(&((w >> 11) & 31)) {
-                // move rd, rs
-                let rs = (w >> 21) & 31;
-                got.insert((w >> 11) & 31, *regs.get(&rs).ok_or("a hill count from an unknown register")?);
+            } else if let Some((rd, rs)) = moved(w).filter(|m| [small, large].contains(&m.0)) {
+                got.insert(rd, *regs.get(&rs).ok_or("a hill count from an unknown register")?);
             }
             k += 1;
         }

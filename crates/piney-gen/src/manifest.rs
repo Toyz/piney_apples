@@ -11,11 +11,13 @@ use std::rc::Rc;
 use piney_data::le::Le;
 
 use crate::context::Gen;
+use crate::japan;
 use crate::layout::{Count, CountFn, CustomFn, Layout, Num, Read, StructDef, Until, Value};
-use crate::locate::find;
+use crate::locate::{find, locate};
+use crate::program::moved;
 use crate::sinit;
 use crate::talk;
-use crate::volume::{Ctx, Revision, Volume};
+use crate::volume::{self, Ctx, Region, Revision, Volume};
 
 /// A field of a group. `inf` is Infection's address; or `after` is
 /// (another entry's name, bytes past it): what follows that entry in the
@@ -35,6 +37,9 @@ pub struct Entry {
     /// vote by likeness: an entry read past its table's end, whose bytes
     /// there are the volume's own.
     pub carried: bool,
+    /// How the stripped volumes read it, where neither their carry nor
+    /// their code tells the table from its neighbours.
+    pub stripped: Option<CustomFn>,
 }
 
 impl Entry {
@@ -52,6 +57,11 @@ impl Entry {
         self.carried = true;
         self
     }
+
+    fn stripped(mut self, f: CustomFn) -> Entry {
+        self.stripped = Some(f);
+        self
+    }
 }
 
 pub struct Group {
@@ -67,12 +77,22 @@ fn group(name: &'static str, rust: &'static str, doc: &'static str, entries: Vec
 
 /// An entry at Infection's `inf`.
 fn e(name: &'static str, inf: u32, layout: Layout, overlay: Option<&'static str>, doc: &'static str) -> Entry {
-    Entry { name, inf: Some(inf), layout, overlay, doc, after: None, absent: Vec::new(), carried: false }
+    Entry {
+        name,
+        inf: Some(inf),
+        layout,
+        overlay,
+        doc,
+        after: None,
+        absent: Vec::new(),
+        carried: false,
+        stripped: None,
+    }
 }
 
 /// An entry placed by its own layout, or `after` another.
 fn derived(name: &'static str, layout: Layout, overlay: Option<&'static str>, doc: &'static str) -> Entry {
-    Entry { name, inf: None, layout, overlay, doc, after: None, absent: Vec::new(), carried: false }
+    Entry { name, inf: None, layout, overlay, doc, after: None, absent: Vec::new(), carried: false, stripped: None }
 }
 
 // The overlay loaded when the game reads an entry.
@@ -127,7 +147,7 @@ fn counted_ptr(inner: Layout, delta: i32) -> Layout {
 }
 
 fn slots() -> Layout {
-    Layout::Slots(16)
+    Layout::Slots { letters: 16, glyphs: 9 }
 }
 
 fn addr() -> Layout {
@@ -352,11 +372,25 @@ fn custom(f: CustomFn, layout: Layout) -> Layout {
     Layout::Custom { f, layout: Box::new(layout) }
 }
 
-/// A count by volume: Infection's, then the later volumes'.
 /// `KyviaGenerator`'s rows: the table runs to `KyviaDmgGenerator` (28 on
-/// Mutation, 30 from Outbreak).
+/// Mutation, 30 from Outbreak); Japanese Vol. 1 has no second table, and 8.
 fn kyvia_rows() -> CountFn {
-    Rc::new(|c| Ok(((find(c, 0x005F_13D0, GCMN)? - find(c, 0x005F_0DB0, GCMN)?) / 0x38) as usize))
+    Rc::new(|c| {
+        let bytes = match own_size(c, 0x005F_0DB0, GCMN)? {
+            Some(bytes) => bytes,
+            None => find(c, 0x005F_13D0, GCMN)? - find(c, 0x005F_0DB0, GCMN)?,
+        };
+        Ok((bytes / 0x38) as usize)
+    })
+}
+
+/// The size of a Japanese volume's own table for Infection's `inf`; None
+/// on the American volumes, whose finders measure theirs in the code.
+fn own_size(c: &Ctx, inf: u32, overlay: Option<&'static str>) -> Result<Option<u32>, String> {
+    match c.volume.region() {
+        Region::America => Ok(None),
+        Region::Japan => japan::place(c.cx, c.volume, overlay, inf).map(|p| Some(p.size)),
+    }
 }
 
 /// `skillMenuHelp`'s rows: town, SP, Kite's promise, and from Outbreak on
@@ -365,6 +399,34 @@ fn kyvia_rows() -> CountFn {
 /// 0x0043906c). Infection's and Mutation's word there is 0.
 fn skill_help_rows() -> CountFn {
     Rc::new(|c| Ok(if c.volume.revision() >= Revision::Out { 4 } else { 3 }))
+}
+
+/// `merchanNum`'s five towns; Japanese Vol. 1 has four, and no merchant in
+/// the fifth.
+fn merchants() -> CustomFn {
+    const AT: u32 = 0x005E_E160;
+    Rc::new(|c| {
+        let own = own_size(c, AT, GCMN)?.map_or(5, |size| size as usize / 5);
+        let mut towns = match array(fixed(I8, 5), own).read(c, find(c, AT, GCMN)?)? {
+            Value::List(rows) => rows,
+            other => return Err(format!("merchanNum reads as {other:?}")),
+        };
+        towns.resize(5, Value::List(vec![Value::Int(-1); 5]));
+        Ok(Value::List(towns))
+    })
+}
+
+/// The particles' texture ids, `particleCcsAnmTbl`'s rows: 245, and fewer
+/// on a Japanese volume.
+fn particle_ids() -> CountFn {
+    Rc::new(|c| Ok(own_size(c, 0x0037_39E0, MAIN)?.map_or(245, |size| size as usize / 8)))
+}
+
+/// `chatMenuWarn`'s rows: `ChatMenu1` picks one by `waitCount` (INF gcmn
+/// 0x0052b98c) and reads on into `skillMenuHelp`. The Japanese Vol. 1 has
+/// one, and `ChatMenu2` always shows it (INFJ gcmn 0x004ddc44).
+fn chat_warn_rows() -> CountFn {
+    Rc::new(|c| Ok(own_size(c, 0x0033_E8C0, GCMN)?.map_or(6, |size| size as usize / 4)))
 }
 
 /// `CheckName`'s forbidden names: its loop's bound (the `slti` before the
@@ -383,8 +445,9 @@ fn forbidden_names() -> CountFn {
     })
 }
 
+/// A count by volume: Infection's, then the later volumes'.
 fn later(inf: usize, later: usize) -> CountFn {
-    Rc::new(move |c| Ok(if c.volume == Volume::Inf { inf } else { later }))
+    Rc::new(move |c| Ok(if c.volume.later() { later } else { inf }))
 }
 
 /// A row whose field `i` is the text `t` (a table's terminator row).
@@ -1443,7 +1506,8 @@ fn game() -> Group {
             custom(Rc::new(pause_texts), array(cstr(), 2)),
             MAIN,
             "`ccThMother`'s pause with no controller: \"P A U S E\" and the START line.",
-        ),
+        )
+        .absent(Volume::InfJp, Value::List(Vec::new())),
     ])
 }
 
@@ -1533,7 +1597,13 @@ fn fieldui(cx: &Gen) -> Group {
             e("chat_str", 0x0037_7DB8, text_lines(19), GCMN, "`chatMenuStr`: the orders."),
             e("chat_action", 0x0037_7DC0, text_lines(11), GCMN, "`chatActionStr`'s pieces."),
             e("chat_help", 0x0033_E870, array(text_lines(3), 19), GCMN, "`chatMenuHelp`"),
-            e("chat_warn", 0x0033_E8C0, array(opt(lines(2)), 6), GCMN, "`chatMenuWarn`: the orders' refusals."),
+            e(
+                "chat_warn",
+                0x0033_E8C0,
+                array_by(opt(lines(2)), chat_warn_rows()),
+                GCMN,
+                "`chatMenuWarn`: the orders' refusals.",
+            ),
             e("party_warn", 0x0033_EB60, array(text_lines(3), 5), GCMN, "`partyMenuWarn`"),
             e("bt_chat_act", 0x0065_16D0, array(I32, 12), GCMN, "`btInChatAct`: the orders' command numbers."),
             e("town_chat_act", 0x0037_8258, array(I32, 2), GCMN, "`townChatAct`"),
@@ -1610,13 +1680,15 @@ fn fieldui(cx: &Gen) -> Group {
                 custom(item_pages(288, array(ptr(lines(3)), 3)), array(ptr(lines(3)), 3)),
                 GCMN,
                 "`epitaphStrM1`: item 288's.",
-            ),
+            )
+            .absent(Volume::InfJp, Value::List(Vec::new())),
             derived(
                 "epitaph_m2",
                 custom(item_pages(289, array(ptr(lines(3)), 3)), array(ptr(lines(3)), 3)),
                 GCMN,
                 "`epitaphStrM2`: item 289's.",
-            ),
+            )
+            .absent(Volume::InfJp, Value::List(Vec::new())),
             e("epitaph_m3", 0x0037_8298, array(ptr(lines(3)), 2), GCMN, "`epitaphStrM3`: item 290's."),
             e(
                 "item_box_list",
@@ -1786,9 +1858,7 @@ fn fieldui(cx: &Gen) -> Group {
                 "breeder_str",
                 0x0037_7E24,
                 custom(
-                    Rc::new(|c| {
-                        text_lines(if c.volume == Volume::Inf { 3 } else { 5 }).read(c, find(c, 0x0037_7E24, GCMN)?)
-                    }),
+                    Rc::new(|c| text_lines(if c.volume.later() { 5 } else { 3 }).read(c, find(c, 0x0037_7E24, GCMN)?)),
                     text_lines(5),
                 ),
                 GCMN,
@@ -2217,15 +2287,16 @@ fn kyvia_gomora_lists_4(c: &Ctx) -> Read {
     gomora_steps(c, find(c, 0x005E_CEE0, GCMN)?, 5)
 }
 
-/// Every GCMN.PRG global of Infection's named `*{suffix}` (the enemies'
-/// weapon and dust blocks), by name: each where the volume keeps it, and
-/// its rows.
+/// Every GCMN.PRG global named `*{suffix}` (the enemies' weapon and dust
+/// blocks), by name: each where the volume keeps it, and its rows. The
+/// names are the volume's own, or for a stripped one Infection's.
 fn named_blocks(suffix: &'static str, row: &'static str, size: u32) -> CustomFn {
     Rc::new(move |c| {
         let cx = c.cx;
-        let inf = cx.ctx(Volume::Inf, GCMN).p;
-        let gcmn = inf.overlay_index["gcmn"] as u16;
-        let mut syms: Vec<(String, u32, u32)> = inf
+        let own = volume::named(c.volume);
+        let p = if own { c.p.clone() } else { cx.ctx(Volume::Inf, GCMN).p };
+        let gcmn = p.overlay_index["gcmn"] as u16;
+        let mut syms: Vec<(String, u32, u32)> = p
             .symbols
             .iter()
             .filter(|s| s.kind == crate::elf::STT_OBJECT && s.shndx == gcmn && s.name.ends_with(suffix))
@@ -2236,7 +2307,7 @@ fn named_blocks(suffix: &'static str, row: &'static str, size: u32) -> CustomFn 
         let layout = ty(cx, row, vec![]);
         let mut out = Vec::new();
         for (name, value, bytes) in syms {
-            let va = find(c, value, GCMN)?;
+            let va = if own { value } else { find(c, value, GCMN)? };
             let mut rows = Vec::new();
             for k in 0..bytes / size {
                 rows.push(layout.read(c, va + size * k)?);
@@ -2457,7 +2528,8 @@ fn combat(cx: &Gen) -> Group {
                 custom(Rc::new(kyvia_gomora_lists), array(array(I16, 5), 0)),
                 GCMN,
                 "`AllGomoraList_1[0]`: Kyvia 01's gomora lists, each gomora's attribute (4 none) by slave.",
-            ),
+            )
+            .absent(Volume::InfJp, Value::List(Vec::new())),
             e(
                 "kyvia_gomora_lists_2",
                 0x005E_CED0,
@@ -2470,7 +2542,8 @@ fn combat(cx: &Gen) -> Group {
                 custom(Rc::new(kyvia_gomora_lists_3), array(array(array(I16, 5), 0), 0)),
                 GCMN,
                 "`ListStepUp`'s third level's lists by the core's deaths (Mutation on; none in Infection).",
-            ),
+            )
+            .absent(Volume::InfJp, Value::List(Vec::new())),
             e(
                 "kyvia_gomora_lists_4",
                 0x005E_CEE0,
@@ -2917,7 +2990,8 @@ fn combat(cx: &Gen) -> Group {
                 ),
                 GCMN,
                 "The cinema's names by `game.field` and skill (`OnCinemaMode` with a skill, from Outbreak on); none before.",
-            ),
+            )
+            .absent(Volume::InfJp, Value::List(Vec::new())),
             // The enemies' weapon trails, dust and breath (enemy1.cpp - enemyZ.cpp).
             derived(
                 "weapon_infos",
@@ -3016,8 +3090,12 @@ fn stream_lists(cx: &Gen) -> Layout {
 }
 
 /// A gate-hack table: per row its setup file and its scene.
-fn gate_rows(cx: &Gen, n: usize) -> Layout {
-    array(fixed(stream_data(cx), 2), n)
+///
+/// The table at `inf` holds `n` on American Infection and those after it;
+/// a Japanese volume's own size says, less the record that ends it.
+fn gate_rows(cx: &Gen, inf: u32, n: usize) -> Layout {
+    let rows = move |c: &Ctx| Ok(own_size(c, inf, MAIN)?.map_or(n, |size| (size as usize - 0x14) / 0x28));
+    array_by(fixed(stream_data(cx), 2), Rc::new(rows))
 }
 
 /// `evStrMsgTbl` (`evStrMsgTblp`): each stream's subtitle records, read
@@ -3527,19 +3605,19 @@ fn stream(cx: &Gen) -> Group {
             e("gate_pre", 0x0030_E1A0, array(stream_data(cx), 1), MAIN, "`str7000TblPre`: the Chaos Gate movie's setup file.")
                 .absent(Volume::Out, Value::List(Vec::new()))
                 .absent(Volume::Qua, Value::List(Vec::new())),
-            e("gate_town", 0x0030_E1D0, gate_rows(cx, 5), MAIN, "`str7000TblTown`: per town its setup file and departure scene.")
+            e("gate_town", 0x0030_E1D0, gate_rows(cx, 0x0030_E1D0, 5), MAIN, "`str7000TblTown`: per town its setup file and departure scene.")
                 .absent(Volume::Out, Value::List(Vec::new()))
                 .absent(Volume::Qua, Value::List(Vec::new())),
-            e("gate_town_crisis", 0x0030_E2B0, gate_rows(cx, 5), MAIN, "`str7000TblTownC`: the same in the crisis.")
+            e("gate_town_crisis", 0x0030_E2B0, gate_rows(cx, 0x0030_E2B0, 5), MAIN, "`str7000TblTownC`: the same in the crisis.")
                 .absent(Volume::Out, Value::List(Vec::new()))
                 .absent(Volume::Qua, Value::List(Vec::new())),
-            e("gate_after", 0x0030_E390, gate_rows(cx, 27), MAIN, "`str7000TblAfter`: per arrival its setup file and scene.")
+            e("gate_after", 0x0030_E390, gate_rows(cx, 0x0030_E390, 27), MAIN, "`str7000TblAfter`: per arrival its setup file and scene.")
                 .absent(Volume::Out, Value::List(Vec::new()))
                 .absent(Volume::Qua, Value::List(Vec::new())),
             e("gate_pre_e", 0x0030_F2B0, array(stream_data(cx), 1), MAIN, "`str7000TblPreE`."),
-            e("gate_town_e", 0x0030_F2E0, gate_rows(cx, 5), MAIN, "`str7000TblTownE`."),
-            e("gate_town_crisis_e", 0x0030_F3C0, gate_rows(cx, 5), MAIN, "`str7000TblTownCE`."),
-            e("gate_after_e", 0x0030_F4A0, gate_rows(cx, 27), MAIN, "`str7000TblAfterE`."),
+            e("gate_town_e", 0x0030_F2E0, gate_rows(cx, 0x0030_F2E0, 5), MAIN, "`str7000TblTownE`."),
+            e("gate_town_crisis_e", 0x0030_F3C0, gate_rows(cx, 0x0030_F3C0, 5), MAIN, "`str7000TblTownCE`."),
+            e("gate_after_e", 0x0030_F4A0, gate_rows(cx, 0x0030_F4A0, 27), MAIN, "`str7000TblAfterE`."),
             e("gate_out", 0x0030_F1B0, array_until(ty(cx, "ccGateHackOut", vec![]), Rc::new(|r| r.list()[0].int() < 0)), MAIN, "`str7000Out`: a field's arrival row, up to a negative field."),
             e("subtitles", 0x0031_12F0, custom(subtitles(0x0031_12F0), array(opt(array(ev_msg(cx), 0)), 0)), MAIN, "`evStrMsgTbl`: each stream's subtitles, read on past its own records as the game's pointer walks (none for a stream without)."),
             e("subtitles_parody", 0x0031_1510, custom(subtitles(0x0031_1510), array(opt(array(ev_msg(cx), 0)), 0)), MAIN, "`evStrMsgTblp`: Parody Mode's."),
@@ -3591,7 +3669,8 @@ fn tex_switch(c: &Ctx) -> Read {
     let bad = |what: &str| format!("ccParticle::Setup's switch: {what}");
     let is_head = |a: u32| -> bool {
         let (Ok(addi), Ok(sltiu)) = (c.p.u32(a), c.p.u32(a + 4)) else { return false };
-        addi >> 26 == 0x08 && (addi >> 16) & 31 == 4 && sltiu >> 16 == 0x2c81
+        let index = (addi >> 16) & 31;
+        addi >> 26 == 0x08 && sltiu >> 16 == (0x0b << 10 | index << 5 | 1)
     };
     let head = (0..0x200 / 4).map(|k| setup + 4 * k).find(|&a| is_head(a)).ok_or_else(|| bad("unexpected code"))?;
     let (addi, sltiu) = (c.p.u32(head)?, c.p.u32(head + 4)?);
@@ -3604,11 +3683,11 @@ fn tex_switch(c: &Ctx) -> Read {
     let n = sltiu & 0xffff;
     let table = ((lui & 0xffff) << 16).wrapping_add(addiu as u16 as i16 as i32 as u32);
     let assign = |w: u32, tex: i32| -> Option<(u32, i32)> {
-        let (op, rs, rt, rd) = (w >> 26, (w >> 21) & 31, (w >> 16) & 31, (w >> 11) & 31);
+        let (op, rs, rt) = (w >> 26, (w >> 21) & 31, (w >> 16) & 31);
         if op == 0x09 && rs == 0 {
             return Some((rt, i32::from(w as u16 as i16)));
         }
-        if op == 0 && w & 0x3f == 0x2d && rt == 0 {
+        if let Some((rd, rs)) = moved(w) {
             return match rs {
                 0 => Some((rd, 0)),
                 r if r == id => Some((rd, tex)),
@@ -3667,7 +3746,7 @@ fn effect(cx: &Gen) -> Group {
             derived("generators_va", addr(), MAIN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("generators", 0),
             e("force_fields", 0x0034_3850, array(ff_param(cx), 148), MAIN, "`particleForceFieldTbl`."),
             derived("force_fields_va", addr(), MAIN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("force_fields", 0),
-            e("particles", 0x0034_0220, array(ty(cx, "ccParticleParam", vec![]), 245), MAIN, "`particleTbl` (101 rows), read on to 245 as `Setup` indexes it by texture id (id 237 falls through its switch): rows 101 on are the halfwords that follow.").carried(),
+            e("particles", 0x0034_0220, array_by(ty(cx, "ccParticleParam", vec![]), particle_ids()), MAIN, "`particleTbl` (101 rows), read on to 245 as `Setup` indexes it by texture id (id 237 falls through its switch): rows 101 on are the halfwords that follow.").carried(),
             e("particle_effects", 0x0034_4AD0, array(ty(cx, "ccParticleEffectParam", vec![]), 49), MAIN, "`particleEffectTbl`: up to four generators about a character."),
             e("ccs_anm", 0x0037_39E0, array(ty(cx, "P_CCS", vec![]), 245), MAIN, "`particleCcsAnmTbl`: each particle object's file and name."),
             e("polyhedron", 0x0033_EF90, array(fixed(float(), 4), 42), MAIN, "`Polyhedron82Table`: 42 points about the origin (w 1), `Generate`'s rType 3."),
@@ -3903,6 +3982,10 @@ fn navi_landmarks(c: &Ctx) -> Read {
     for town in 0..5 {
         let num = c.p.read(marks + 2 * town, 2).map(|b| b.read_le::<i16>(0))?;
         let base = c.p.u32(towns + 4 * town)?;
+        // Four towns on Japanese Vol. 1.
+        if base == 0 {
+            break;
+        }
         let mut rows = Vec::new();
         for k in 0..=num.max(0) as u32 {
             rows.push(row.read(c, base + 0x30 * k)?);
@@ -3920,6 +4003,9 @@ fn navi_lines(c: &Ctx) -> Read {
     let mut out = Vec::new();
     for (town, n_lines) in [8u32, 10, 10, 18, 14].into_iter().enumerate() {
         let tbl = c.p.u32(t + 4 * town as u32)?;
+        if tbl == 0 {
+            break;
+        }
         let mut lines = Vec::new();
         for k in 0..n_lines {
             let a = c.p.u32(tbl + 4 * k)?;
@@ -3942,11 +4028,19 @@ fn navi_lines(c: &Ctx) -> Read {
 /// `rtpcCcsName`'s files.
 fn rtpc_anms(c: &Ctx) -> Read {
     let t = find(c, 0x005E_DEB0, GCMN)?;
-    let names = names_until_null().read(c, find(c, 0x005E_D900, GCMN)?)?;
+    let types = match own_size(c, 0x005E_DEB0, GCMN)? {
+        Some(size) => size / 4,
+        None => names_until_null().read(c, find(c, 0x005E_D900, GCMN)?)?.list().len() as u32,
+    };
     let mut out = Vec::new();
-    for k in 0..names.list().len() as u32 {
+    for k in 0..types {
         let tbl = c.p.u32(t + 4 * k)?;
-        out.push(array(opt(cstr()), if k == 15 { 7 } else { 3 }).read(c, tbl)?);
+        let clips = match c.volume.region() {
+            Region::America if k == 15 => 7,
+            Region::America => 3,
+            Region::Japan => c.p.symbol_at(tbl, 0).map_or(3, |(s, _)| s.size as usize / 4),
+        };
+        out.push(array(opt(cstr()), clips).read(c, tbl)?);
     }
     Ok(Value::List(out))
 }
@@ -4079,7 +4173,8 @@ fn world(cx: &Gen) -> Group {
                 custom(Rc::new(|c| names_until_null().read(c, crate::rtownpc::addrs(c)?.tvpc)), names_until_null()),
                 GCMN,
                 "`tvpcWeaponName`: the weapons of `npcTbl` rows 159 on, the table `ccRtownPC::ccRtownPC` reads for them.",
-            ),
+            )
+            .absent(Volume::InfJp, Value::List(Vec::new())),
             derived(
                 "sign_weapon_names",
                 custom(Rc::new(sign_weapon_names), array(opt(cstr()), 0)),
@@ -4145,7 +4240,7 @@ fn world(cx: &Gen) -> Group {
             e(
                 "merchan_num",
                 0x005E_E160,
-                fixed(fixed(I8, 5), 5),
+                custom(merchants(), fixed(fixed(I8, 5), 5)),
                 GCMN,
                 "`merchanNum[town]`: each merchant's landmark.",
             ),
@@ -4515,7 +4610,8 @@ fn voice_table(c: &Ctx, a: u32, bound: Option<u32>, end: bool) -> Read {
 /// alternative for some English rows (`VoiceAlt`).
 struct VoiceCase {
     jp: u32,
-    en: u32,
+    /// None on Japanese Vol. 1, which has one language.
+    en: Option<u32>,
     file: i128,
     alt: Option<VoiceCaseAlt>,
 }
@@ -4592,7 +4688,12 @@ fn voice_case(c: &Ctx, w: &[u32], f: u32, lo: usize, hi: usize) -> Result<VoiceC
             _ => {}
         }
     }
-    let en_start = en_start.ok_or(format!("0x{:08x}: no saveData.voice test", at(lo)))?;
+    let one_language = en_start.is_none() && c.volume.region() == Region::Japan;
+    let en_start = match en_start {
+        Some(k) => k,
+        None if one_language => hi,
+        None => return Err(format!("0x{:08x}: no saveData.voice test", at(lo))),
+    };
     let file_of = |k: usize| {
         stores
             .iter()
@@ -4603,11 +4704,15 @@ fn voice_case(c: &Ctx, w: &[u32], f: u32, lo: usize, hi: usize) -> Result<VoiceC
     let jp: Vec<_> = builds.iter().filter(|b| b.0 < en_start).collect();
     let en: Vec<_> = builds.iter().filter(|b| b.0 >= en_start && b.2.is_none()).collect();
     let alt: Vec<_> = builds.iter().filter(|b| b.0 >= en_start && b.2.is_some()).collect();
-    let ([jp], [en]) = (jp.as_slice(), en.as_slice()) else {
-        return Err(format!("0x{:08x}: {} Japanese and {} English tables", at(lo), jp.len(), en.len()));
+    let (jp, en) = match (jp.as_slice(), en.as_slice()) {
+        ([jp], [en]) => (jp, Some(en)),
+        ([jp], []) if one_language => (jp, None),
+        _ => return Err(format!("0x{:08x}: {} Japanese and {} English tables", at(lo), jp.len(), en.len())),
     };
     let file = file_of(jp.0)?;
-    if file_of(en.0)? != file {
+    if let Some(en) = en
+        && file_of(en.0)? != file
+    {
         return Err(format!("0x{:08x}: the English table sets another file", at(en.0)));
     }
     let alt = match alt.as_slice() {
@@ -4621,7 +4726,7 @@ fn voice_case(c: &Ctx, w: &[u32], f: u32, lo: usize, hi: usize) -> Result<VoiceC
         }
         _ => return Err(format!("0x{:08x}: {} alternatives", at(lo), alt.len())),
     };
-    Ok(VoiceCase { jp: jp.1, en: en.1, file, alt })
+    Ok(VoiceCase { jp: jp.1, en: en.map(|en| en.1), file, alt })
 }
 
 /// `ccVoiceRequest` (main 0x0017eeb0) and `ccVoicePgFood` (0x001800e0) as
@@ -4661,11 +4766,14 @@ fn field_voices(c: &Ctx, food: bool) -> Read {
     let (cases, pg_food) = field_voice_cases(c)?;
     let mut starts = BTreeSet::new();
     for v in cases.iter().map(|g| &g.1).chain([&pg_food]) {
-        starts.extend([v.jp, v.en]);
+        starts.extend([Some(v.jp), v.en].into_iter().flatten());
         starts.extend(v.alt.as_ref().map(|a| a.table));
     }
     let rows = |a: u32| voice_table(c, a, starts.range(a + 1..).next().copied(), false);
-    let table = |v: &VoiceCase| -> Read { Ok(Value::List(vec![Value::Int(v.file), rows(v.jp)?, rows(v.en)?])) };
+    let table = |v: &VoiceCase| -> Read {
+        let en = v.en.map_or(Ok(Value::List(Vec::new())), rows)?;
+        Ok(Value::List(vec![Value::Int(v.file), rows(v.jp)?, en]))
+    };
     if food {
         return table(&pg_food);
     }
@@ -4699,10 +4807,15 @@ type SkillSide = Option<(Value, u32)>;
 /// Mutation on), Japanese (`spcVoiceData`, `voiceData`) and English
 /// (`spcVoiceDataE`, `voiceDataE`).
 fn skill_voice_tables(c: &Ctx) -> Result<Vec<[SkillSide; 2]>, String> {
-    let chars = if c.volume == Volume::Inf { 18 } else { 21 };
-    let found = |(f, r): (u32, u32)| -> Result<(u32, u32), String> { Ok((find(c, f, MAIN)?, find(c, r, MAIN)?)) };
-    let sides = [found((0x0030_7230, 0x0030_71E0))?, found((0x0030_72D0, 0x0030_7280))?];
+    let chars = if c.volume.later() { 21 } else { 18 };
+    let place = |inf: u32| match c.volume.region() {
+        Region::America => find(c, inf, MAIN).map(Some),
+        Region::Japan => locate(c.cx, c.volume, MAIN, inf),
+    };
+    let sides = [(0x0030_7230, 0x0030_71E0), (0x0030_72D0, 0x0030_7280)];
     let side = |k: u32, (files, rows): (u32, u32)| -> Result<SkillSide, String> {
+        // Japanese Vol. 1 has no English side.
+        let (Some(files), Some(rows)) = (place(files)?, place(rows)?) else { return Ok(None) };
         let name = c.p.u32(files + 4 * k)?;
         if name == 0 {
             return Ok(None);
@@ -4813,7 +4926,8 @@ fn voice(cx: &Gen) -> Group {
                 custom(file_names(0x0030_7380), array(ptr(cstr()), 0)),
                 MAIN,
                 "`evVoiceFileE`: the same in `VOICE_E`; from Mutation on one more, `MIAE.BIN` (20).",
-            ),
+            )
+            .absent(Volume::InfJp, Value::List(Vec::new())),
             derived(
                 "events",
                 custom(
@@ -5246,7 +5360,8 @@ const CHAT_CHAIN: [(u32, usize); 74] = [
     (0x0065_3B10, 1),
 ];
 
-/// A chat table of [`CHAT_CHAIN`] at its place in the chain.
+/// A chat table of [`CHAT_CHAIN`]: by its name, or in a stripped volume at
+/// its place in the chain.
 fn chained(name: &'static str, inf: u32) -> Entry {
     let k = CHAT_CHAIN.iter().find(|&&(a, _)| a == inf).map_or(1, |&(_, k)| k);
     let f: CustomFn = Rc::new(move |c| {
@@ -5256,7 +5371,7 @@ fn chained(name: &'static str, inf: u32) -> Entry {
         let at = find(c, CHAT_CHAIN[0].0, None)? + before as u32;
         by_char(k).read(c, at)
     });
-    derived(name, custom(f, by_char(k)), GCMN, "")
+    e(name, inf, by_char(k), GCMN, "").stripped(f)
 }
 
 fn party_chat() -> Group {

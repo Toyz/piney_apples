@@ -438,6 +438,12 @@ impl Program {
     }
 }
 
+/// The register a move writes and the one it copies: `daddu rd, rs, $zero`,
+/// or the `paddub` the first two Japanese volumes' compiler wrote.
+pub fn moved(w: u32) -> Option<(u32, u32)> {
+    (matches!(w & 0xFC1F_07FF, 0x0000_002D | 0x7000_0628)).then_some(((w >> 11) & 31, (w >> 21) & 31))
+}
+
 fn sext16(v: u32) -> u32 {
     (v as u16 as i16) as i32 as u32
 }

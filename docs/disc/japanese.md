@@ -3,7 +3,7 @@ title: The Japanese discs
 status: partial
 volumes: all
 covers: SLPS_251.21, SLPS_251.43, SLPS_251.58, SLPS_252.02, their DATA/GCMN.PRG and DATA/DATA.BIN; the eight programs' order
-worklog: 719, 720
+worklog: 719, 720, 721
 ---
 
 # The Japanese discs
@@ -68,9 +68,106 @@ to be read, rule by rule. The port keeps this order in
 
 A share of runs is a measure of likeness. It says nothing of any one rule.
 
+## Vol. 1's classes
+
+Both programs carry their DWARF, so what the game keeps can be compared
+member by member. Of the 986 classes American Infection declares, Japanese
+Vol. 1 declares 787 with the same members at the same offsets, 151 with others,
+and has no 48. `ccChar` and `ccPlayer` are among the 787. The ones that say a rule is
+another one (a member Vol. 1 has not, or has instead):
+
+| class | only American | only Vol. 1 |
+| --- | --- | --- |
+| `ccEnemyParamData`, `ccBossParamData` | `Exdefense` (+0x64) | `itemRate`, at the same place |
+| `ccSaveData` | `voice`, `mapMode`, `strWinMode`, `cameraMode` | |
+| `ccGame` | `areaLevel`, `pauseFlag` | |
+| `ccMenuCtrl` | `panelBure`, `panelFlash`, `settingKanjiSend`, `talkTradeFlag`, `talkLoopCnt`, `equipSpcNum`, `chatEquipStatus`, `chatEquip`, `dummyTarget` | |
+| `ccSkill` | `successFlag`, `acFlag` | |
+| `ccEnemy` | `drainFlag`, `virusFlag`, `enePart`, `drainCnt`, `damageCnt`, `crisisRate`, `lifeRate` | `part`, `pauseSW`, `cnt` |
+| `ccEnemySkill` | `percentage` | |
+| `ccEnemyG` | `goldPreHold` to `goldEscCnt`, twelve members | |
+| `ccRtownPC` | `shopNum` | |
+| `ccSpcChar` | `walkRunCnt` | |
+| `Desktop_control` | `NewIcon`, `TmpCou`, `fl`, `IconPos`, `IconY`, `tmpIrot` | |
+| `Acces_control` | `PhantomFlg`, `PhantomCharFlg`, `PhantomAnm`, `HideCharStr`, `ViewCharStr` | |
+| `Web_control` | `WebFlg`, `NewWebNum` | |
+
+`ccBoss` is 0x1020 bytes smaller, and every boss class after it moves by
+that. Bosses 4 to 8 and Kyvia keep other state altogether (`m_actPattern`,
+`m_patCount`, `m_bHighDrive` where the American ones have `m_patMode` and
+`m_skillID`). Vol. 1's story ends at Skeith, the first of them, so these look
+like earlier drafts the disc carries.
+
+## Vol. 1 and 2's compiler
+
+Vols. 1 and 2 were built by another CodeWarrior than the other six discs. It
+copies a register with `paddub rd, rs, $zero`, a byte-wise parallel add, where
+the others use `daddu rd, rs, $zero`:
+
+| main and `GCMN.PRG` | `paddub` copies | `daddu` copies |
+| --- | ---: | ---: |
+| Vol. 1 | 36,917 | 4,345 |
+| Vol. 2 | 38,769 | 4,332 |
+| Vol. 3 | 2 | 47,622 |
+| Vol. 4 | 2 | 50,127 |
+| the American four | 2, 2, 0, 0 | 44,642 to 48,912 |
+
+A reader of the code that follows a register has to take both for a copy.
+
+## Vol. 1's tables
+
+The port's generator names a table by its address in American Infection. For
+Vol. 1 a list says where each of the 1,007 addresses it asks for is
+(`crates/piney-gen/src/japan/infection-jp.tsv`, made by `piney-gen places
+--volume INFJ` from the two programs): 708 by the table's own name, 93
+unnamed ones by the function that uses them, 10 by hand, and 196 that Vol. 1
+has not. A build reads the list, so it needs no American disc.
+
+How many of a thing each program has:
+
+| | American Infection | Vol. 1 |
+| --- | ---: | ---: |
+| items used on oneself or others, `itemR`, `itemU` | 24, 34 | 23, 30 |
+| key and event items, `itemE` | 291 | 287 |
+| weapons, by class from Twin Blade to Wavemaster | 82, 77, 97, 75, 74, 76 | 76, 69, 90, 68, 67, 68 |
+| armour: head, body, hands, feet | 69, 68, 67, 68 | 68, 67, 66, 67 |
+| bosses | 49 | 28 |
+| boss skills | 61 | 17 |
+| people | 175 | 158 |
+| messages people say | 919 | 346 |
+| mails | 326 | 320 |
+| board threads | 63 | 58 |
+| event areas, `eventAreaInfo` | 126 | 118 |
+| tables of what party members say | 80 | 49 |
+| tables of the bosses' weapon and dust objects, `WpInfo`, `DustInfo` | 110, 49 | 73, 39 |
+
+Rules the tables alone show:
+
+- Party members have 18 personalities where American Infection has 19, and in
+  ten of the tables one line where that has three to choose from.
+- A menu's words are 18 bytes each, nine full-width characters, where the
+  American ones are 16 letters.
+- The chat menu has one refusal (`chatMenuWarn`), no skill to use; American
+  Infection has three.
+- Four towns have landmarks and merchants; there is no crisis of a town and
+  no fifth one.
+- A dungeon has one set of large rooms, not two, and no save flag changes its
+  type.
+- `areaItemList` is 35 lists of items, seven to a server: one for each of the
+  six field elements, and the seventh for story areas
+  (`ccMenuCtrl::ItemBoxMenu`, INFJ gcmn 0x004f5c08). American Infection has 30,
+  and lists of the chests' own (`ItemBoxList`, `DangerItemBoxList`,
+  `SukaItemBoxList`), which Vol. 1 has not.
+- The pause for a missing controller has no text.
+- No action tables for the bosses after Magus, and other clips for Kyvia.
+- One language: no second table of voices, streams or files. Parody Mode has
+  its own streams instead (`streamTblp`, `str7000Tblp`).
+
 ## Unknown
 
 - Which of the rules between American Infection and Mutation Vol. 3 has.
+- Which of Vol. 1's rules follow from these tables and which from code; each
+  is read when the port gets it.
 - What Parody Mode's own streams and voices (`STREAM/STR1P.BIN` to
   `STR4P.BIN`, `VOICE/EVVOL1P.BIN` to `EVVOL4P.BIN`) hold. No American disc
   has them.

@@ -429,6 +429,13 @@ enum Op {
 
 const BC_OPS: [Op; 7] = [Op::Add, Op::Sub, Op::Madd, Op::Msub, Op::Max, Op::Mini, Op::Mul];
 
+/// `paddub`: sixteen unsigned bytes added, each held at 255. With `$zero`
+/// it copies all 128 bits.
+fn paddub(a: u128, b: u128) -> u128 {
+    let (a, b) = (a.to_le_bytes(), b.to_le_bytes());
+    u128::from_le_bytes(std::array::from_fn(|i| a[i].saturating_add(b[i])))
+}
+
 /// The MMI functs the VuMachine takes over from eemu's base MMI handling.
 fn vu_mmi(funct: u32) -> bool {
     matches!(funct, 0x08 | 0x09 | 0x28 | 0x29 | 0x34 | 0x36 | 0x37 | 0x3c | 0x3e | 0x3f)
@@ -900,8 +907,11 @@ impl Cpu {
                 Ok(Flow::Next)
             }
             0x1c => {
-                // MMI: only pipeline 1's multiply, divide and moves.
+                // MMI: only pipeline 1's multiply, divide and moves, and
+                // the `paddub` an older CodeWarrior copies a register with.
                 match w & 63 {
+                    0x28 if sa == 0x18 && rd != 0 => self.r[rd] = paddub(self.r[rs], self.r[rt]),
+                    0x28 if sa == 0x18 => {}
                     f @ (0x18 | 0x19) => {
                         (self.lo1, self.hi1) = self.multiply(f == 0x18, rs, rt);
                         self.set(rd, self.lo1 as u64);
@@ -1282,6 +1292,7 @@ impl Cpu {
                 let (a, b) = (words(a), words(b));
                 from_words([b[2], a[2], b[3], a[3]])
             }
+            (0x28, 0x18) => paddub(a, b),
             (0x09, 0x0e) => (b & M64) | ((a & M64) << 64), // pcpyld
             (0x29, 0x0e) => (a >> 64) | ((b >> 64) << 64), // pcpyud
             (0x08, 0x16) => {
@@ -1401,6 +1412,24 @@ mod tests {
         cpu.r[4] = 5;
         exec(&mut cpu, &mut ram, 0x0085_001a).unwrap();
         assert_eq!((cpu.lo, cpu.hi), (0xffff_ffff_ffff_ffff, 5));
+    }
+
+    #[test]
+    fn paddub_copies_and_saturates() {
+        let (mut ram, _) = mem();
+        for features in [Features::default(), Features { vu: true, ..Features::default() }] {
+            let mut cpu = Cpu::new(features);
+            cpu.r[4] = 0x0123_4567_89ab_cdef_fedc_ba98_7654_3210;
+            // paddub s0, a0, zero
+            exec(&mut cpu, &mut ram, 0x7080_8628).unwrap();
+            assert_eq!(cpu.r[16], cpu.r[4]);
+            // paddub s0, a0, s0
+            exec(&mut cpu, &mut ram, 0x7090_8628).unwrap();
+            assert_eq!(cpu.r[16], 0x0246_8ace_ffff_ffff_ffff_ffff_eca8_6420);
+            // paddub zero, a0, s0
+            exec(&mut cpu, &mut ram, 0x7090_0628).unwrap();
+            assert_eq!(cpu.r[0], 0);
+        }
     }
 
     #[test]

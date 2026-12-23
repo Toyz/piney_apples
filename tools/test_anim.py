@@ -271,6 +271,9 @@ def _python_machine_class():
             elif n == "pextuw":
                 a, b = words(A), words(B)
                 v = from_words([b[2], a[2], b[3], a[3]])
+            elif n == "paddub":
+                v = int.from_bytes(bytes(min(x + y, 255) for x, y in zip(
+                    A.to_bytes(16, "little"), B.to_bytes(16, "little"))), "little")
             elif n == "pcpyld":
                 v = (B & M64) | ((A & M64) << 64)
             elif n == "pcpyud":

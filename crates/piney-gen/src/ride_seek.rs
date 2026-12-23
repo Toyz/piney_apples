@@ -5,7 +5,7 @@
 //! nothing, cancel and near lines are first used. None on Infection.
 
 use crate::race::{code, named, tables};
-use crate::volume::{Ctx, Volume};
+use crate::volume::Ctx;
 
 /// The search's table addresses (MUT gcmn addresses in the docs).
 #[derive(Clone, Debug, Default)]
@@ -24,7 +24,7 @@ pub struct SeekAddrs {
 
 /// The search's tables on the volume (Mutation on).
 pub fn addrs(c: &Ctx) -> Result<SeekAddrs, String> {
-    if c.volume == Volume::Inf {
+    if !c.volume.later() {
         return Err("Infection's ride has no search".into());
     }
     let (lo, code) = code(c)?;

@@ -11,9 +11,9 @@ use piney_eemu::cpu::Features;
 use piney_eemu::machine::Machine;
 
 use crate::context::Gen;
-use crate::locate::carried;
+use crate::locate::locate;
 use crate::program::Program;
-use crate::volume::Volume;
+use crate::volume::{self, Volume};
 use crate::xfer;
 
 const SAVE_SYS_MSG_WORDS: u32 = 64;
@@ -23,8 +23,6 @@ const ONE_RES: u32 = 0x20;
 const TWO_RES: u32 = 0x34;
 /// A marker word: MARK | row << 4 | field.
 const MARK: u32 = 0x7E00_0000;
-/// The carry's section for desktop.prg.
-const DESKTOP: u32 = 3;
 /// `MailTbl`, `MailTblp` in Infection.
 const INF_MAIL_TBL: [u32; 2] = [0x0041_DFD0, 0x0042_5280];
 
@@ -83,10 +81,11 @@ fn run(p: &Program, va: u32, n: u32) -> Result<Vec<u32>, String> {
     Ok(b.le_iter::<u32>().collect())
 }
 
-/// {Infection's name: (address, end)} of the volume's desktop.prg static
-/// initialisers, by their places in the overlay's constructor list.
+/// {name: (address, end)} of the volume's desktop.prg static initialisers:
+/// a stripped volume's by Infection's names in the order of the overlay's
+/// constructor list.
 fn initialisers(cx: &Gen, v: Volume) -> Result<HashMap<String, (u32, u32)>, String> {
-    let inf = cx.ctx(Volume::Inf, Some("desktop")).p;
+    let inf = cx.ctx(if volume::named(v) { v } else { Volume::Inf }, Some("desktop")).p;
     let p = cx.ctx(v, Some("desktop")).p;
     let listed = |q: &Program| {
         let ov = q.overlay.as_ref().unwrap();
@@ -139,8 +138,8 @@ fn read_mail_links(cx: &Gen, v: Volume, parody: bool) -> Result<Rc<MailLinks>, S
     // the ReMail rows it copies.
     let remail = |parody: bool| -> Result<(u32, u32), String> {
         let (a, end) = inits[name(parody)];
-        let tbl = carried(cx, v, DESKTOP, INF_MAIL_TBL[usize::from(parody)])?
-            .ok_or_else(|| format!("{}: MailTbl not carried", v.tag()))?;
+        let tbl = locate(cx, v, Some("desktop"), INF_MAIL_TBL[usize::from(parody)])?
+            .ok_or_else(|| format!("{}: no MailTbl", v.tag()))?;
         let mut below: Vec<u32> =
             xfer::addresses(&run(&p, a, (end - a) / 4)?, p.gp).into_values().filter(|&x| x < tbl).collect();
         below.sort();

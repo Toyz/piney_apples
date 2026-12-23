@@ -6,7 +6,7 @@
 
 use piney_data::le::Le;
 
-use crate::volume::{Ctx, Volume};
+use crate::volume::Ctx;
 
 /// Every table address the race reads (MUT gcmn addresses in the docs).
 #[derive(Clone, Debug, Default)]
@@ -267,7 +267,7 @@ fn find_word(c: &Ctx, v: u32) -> Option<u32> {
 
 /// The race's table addresses on the volume (Mutation on).
 pub fn addrs(c: &Ctx) -> Result<RaceAddrs, String> {
-    if c.volume == Volume::Inf {
+    if !c.volume.later() {
         return Err("Infection has no Flag Race".into());
     }
     c.cx.race_addrs.get(c.volume, || find(c))

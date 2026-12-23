@@ -7,7 +7,18 @@ use std::rc::Rc;
 use crate::context::Gen;
 use crate::program::Program;
 
-pub use piney_data::volume::{Revision, Volume};
+pub use piney_data::volume::{Region, Revision, Volume};
+
+/// The volumes the generator reads: the ones the port plays, and the
+/// Japanese ones whose tables are found.
+pub const READ: [Volume; 5] = [Volume::Inf, Volume::Mut, Volume::Out, Volume::Qua, Volume::InfJp];
+
+/// Whether the volume's own program names its functions and tables and
+/// declares its types: American Infection's does and the first three
+/// Japanese ones'. The others were stripped.
+pub fn named(v: Volume) -> bool {
+    matches!(v, Volume::Inf | Volume::InfJp | Volume::MutJp | Volume::OutJp)
+}
 
 /// The repository's root (this crate is `crates/piney-gen`).
 pub fn root() -> PathBuf {

@@ -327,22 +327,27 @@ impl Dwarf {
 
     /// The globals named `name`: (address, type).
     pub fn global_named(&self, name: &str) -> Vec<(u32, Ty)> {
-        let mut out = Vec::new();
-        for &cu in &self.cus {
-            for &i in &self.dies[cu].children {
-                let d = &self.dies[i];
-                if (d.tag != TAG_GLOBAL_VARIABLE && d.tag != TAG_LOCAL_VARIABLE) || d.name() != Some(name) {
-                    continue;
-                }
-                let (Some(t), Some(&(3, Some(addr)))) =
-                    (self.type_of(d), d.block(AT_LOCATION).map(loc_ops).unwrap_or_default().first())
-                else {
-                    continue;
-                };
-                out.push((addr, t));
+        self.variables(|n| n == name).map(|(_, addr, t)| (addr, t)).collect()
+    }
+
+    /// Every global and static: its name, address (0 where the DWARF has
+    /// none) and type.
+    pub fn named_globals(&self) -> impl Iterator<Item = (&str, u32, Ty)> {
+        self.variables(|_| true)
+    }
+
+    fn variables<'a>(&'a self, of: impl Fn(&str) -> bool + 'a) -> impl Iterator<Item = (&'a str, u32, Ty)> + 'a {
+        let all = self.cus.iter().flat_map(|&cu| &self.dies[cu].children).map(|&i| &self.dies[i]);
+        all.filter_map(move |d| {
+            if d.tag != TAG_GLOBAL_VARIABLE && d.tag != TAG_LOCAL_VARIABLE {
+                return None;
             }
-        }
-        out
+            let name = d.name().filter(|n| of(n))?;
+            let Some(&(3, Some(addr))) = d.block(AT_LOCATION).map(loc_ops).unwrap_or_default().first() else {
+                return None;
+            };
+            Some((name, addr, self.type_of(d)?))
+        })
     }
 
     /// A type as C writes it.

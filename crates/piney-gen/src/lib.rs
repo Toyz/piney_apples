@@ -11,6 +11,7 @@ pub mod data;
 pub mod dtype;
 pub mod dwarf;
 pub mod elf;
+pub mod japan;
 pub mod layout;
 pub mod locate;
 pub mod manifest;

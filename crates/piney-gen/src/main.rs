@@ -2,17 +2,18 @@
 //! executables (and their overlays) and written as a typed Rust module under
 //! `crates/piney-data/src/tables` (`plans/volumes.md`, "The generator").
 //! Commands: `gen [--group G] [--check]` writes or checks the tables, `show
-//! GROUP [--volume V]` prints a group, `carry [--volume V] [--check]` makes a
-//! later volume's carry, `syms [--volume V] [--check]` carries the symbols.
+//! GROUP [--volume V] [--full]` prints a group, `carry [--volume V] [--check]` makes a
+//! later volume's carry, `syms [--volume V] [--check]` carries the symbols,
+//! `places --volume V [--check]` finds a Japanese volume's tables.
 #![forbid(unsafe_code)]
 
 use std::process::ExitCode;
 
 use piney_gen::context::Gen;
-use piney_gen::volume::{self, Volume};
-use piney_gen::{carry, dwarf, render, syms};
+use piney_gen::volume::{self, Region, Volume};
+use piney_gen::{carry, dwarf, japan, render, syms};
 
-const USAGE: &str = "usage: piney-gen gen [--group G] [--check] | show GROUP [--volume INF|MUT|OUT|QUA] | carry|syms [--volume MUT|OUT|QUA] [--check]";
+const USAGE: &str = "usage: piney-gen gen [--group G] [--check] | show GROUP [--volume INF|MUT|OUT|QUA|INFJ] [--full] | carry|syms [--volume MUT|OUT|QUA] [--check] | places --volume INFJ [--check]";
 
 /// The command; a fault in the discs or the manifest is said, and the run
 /// ends with status 2.
@@ -52,15 +53,19 @@ fn run(cx: &Gen) -> Result<ExitCode, String> {
     match args.first().map(String::as_str) {
         Some("show") => {
             let name = args.get(1).ok_or(USAGE)?;
-            let v = match args.get(2).map(String::as_str) {
-                None => Volume::Inf,
-                Some("--volume") => args.get(3).and_then(|t| Volume::from_tag(t)).ok_or(USAGE)?,
-                Some(_) => return Err(USAGE.into()),
-            };
+            let (mut v, mut width) = (Volume::Inf, 200);
+            let mut rest = args[2..].iter();
+            while let Some(a) = rest.next() {
+                match a.as_str() {
+                    "--volume" => v = rest.next().and_then(|t| Volume::from_tag(t)).ok_or(USAGE)?,
+                    "--full" => width = usize::MAX,
+                    _ => return Err(USAGE.into()),
+                }
+            }
             let g = groups.iter().find(|g| g.name == name).ok_or_else(|| format!("no group {name}"))?;
             for (e, v) in g.entries.iter().zip(cx.extract(g, v)?.iter()) {
                 let line = format!("{}: {v:?}", e.name);
-                println!("{}", line.chars().take(200).collect::<String>());
+                println!("{}", line.chars().take(width).collect::<String>());
             }
             Ok(ExitCode::SUCCESS)
         }
@@ -87,7 +92,7 @@ fn run(cx: &Gen) -> Result<ExitCode, String> {
                 }
                 put(formatted(render::render(cx, g))?, &format!("{}.rs", g.name))?;
                 // The group's values: the tools' and checks' copy.
-                for v in Volume::PLAYED {
+                for v in volume::READ {
                     let bytes = piney_gen::data::group_bytes(cx, g, v)?;
                     let file = volume::work_tables(v).join(format!("{}.bin", g.name));
                     data_current &= write_bytes_or_check(&bytes, &file, check)?;
@@ -98,7 +103,7 @@ fn run(cx: &Gen) -> Result<ExitCode, String> {
                 if only.as_deref().is_some_and(|o| o != g.name) {
                     continue;
                 }
-                for v in Volume::PLAYED {
+                for v in volume::READ {
                     let made = (g.make)(cx, v).map_err(|e| format!("{} ({}): {e}", g.name, v.tag()))?;
                     let Some(bytes) = made else { continue };
                     let file = volume::work_tables(v).join(format!("{}.bin", g.name));
@@ -148,6 +153,16 @@ fn run(cx: &Gen) -> Result<ExitCode, String> {
                 }
             }
             Ok(ExitCode::SUCCESS)
+        }
+        Some("places") => {
+            let (v, check) = match &args[1..] {
+                [f, t] if f == "--volume" => (Volume::from_tag(t), false),
+                [f, t, c] if f == "--volume" && c == "--check" => (Volume::from_tag(t), true),
+                _ => (None, false),
+            };
+            let v = v.filter(|v| v.region() == Region::Japan).ok_or(USAGE)?;
+            let current = write_bytes_or_check(japan::list(cx, v)?.as_bytes(), &japan::path(v), check)?;
+            Ok(if current { ExitCode::SUCCESS } else { ExitCode::FAILURE })
         }
         Some(cmd @ ("carry" | "syms")) => {
             let (mut only, mut check) = (None, false);

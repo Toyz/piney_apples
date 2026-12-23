@@ -59,7 +59,7 @@ pub fn write(cx: &Gen, l: &Layout, value: &Value, out: &mut Vec<u8>) -> Result<(
             }
         }
         Layout::CStr | Layout::FixedText(_) => string(cx, out, value.bytes())?,
-        Layout::TextRows { .. } | Layout::Slots(_) | Layout::Lines(_) | Layout::LinesCounted(_) => {
+        Layout::TextRows { .. } | Layout::Slots { .. } | Layout::Lines(_) | Layout::LinesCounted(_) => {
             strings(cx, out, value)?
         }
         Layout::Bytes { .. } => {
