@@ -16,7 +16,7 @@ use piney_battle::rules::skill::SkillCall;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_data::iso::Iso;
-use piney_data::save::SaveData;
+use piney_data::save::{KEY_ITEMS, STORAGE_SLOTS, SaveData, offset};
 
 use piney_probe::{Arg, Command, Counted, Error, HexBytes, Radix, Words};
 
@@ -478,11 +478,11 @@ fn hex_out(save: &SaveData, at: usize, n: usize) -> String {
 }
 
 fn inventory(op: InvOp, (ch, cat, id, num): (i32, i32, i32, i32), [list, pl, imp]: [HexBytes; 3]) -> String {
-    let list_at = item::SAVE_ITEM_LIST + 160 * ch as usize;
+    let list_at = offset::ITEM_LIST + 160 * ch as usize;
     let mut save = SaveData::new();
     hex_in(&mut save, list_at, &list.0);
-    hex_in(&mut save, item::SAVE_PL_ITEM_LIST, &pl.0);
-    hex_in(&mut save, item::SAVE_IMP_ITEM_LIST, &imp.0);
+    hex_in(&mut save, offset::PL_ITEM_LIST, &pl.0);
+    hex_in(&mut save, offset::IMP_ITEM_LIST, &imp.0);
     let ret = match op {
         InvOp::Add => {
             item::add_item(&mut save, order(), ch, cat, id, num);
@@ -510,8 +510,8 @@ fn inventory(op: InvOp, (ch, cat, id, num): (i32, i32, i32, i32), [list, pl, imp
         "{{\"ret\":{},\"list\":\"{}\",\"pl\":\"{}\",\"imp\":\"{}\"}}",
         ret,
         hex_out(&save, list_at, 160),
-        hex_out(&save, item::SAVE_PL_ITEM_LIST, 4 * item::PL_ITEM_SLOTS),
-        hex_out(&save, item::SAVE_IMP_ITEM_LIST, item::IMP_ITEMS)
+        hex_out(&save, offset::PL_ITEM_LIST, 4 * STORAGE_SLOTS),
+        hex_out(&save, offset::IMP_ITEM_LIST, KEY_ITEMS)
     )
 }
 

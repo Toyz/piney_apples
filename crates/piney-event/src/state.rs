@@ -27,27 +27,6 @@ impl Item {
     pub const EMPTY: Item = Item { id: -1, category: -1, count: 0 };
 }
 
-/// `addItemCategoryTbl` (`INF SLUS_202.67:0x00307140`): the order
-/// `AddItem` sorts a list into, category by category, and for each the
-/// first id that does not fit (an item with a larger id is dropped).
-pub const ADD_ITEM_ORDER: [(i16, i16); 15] = [
-    (10, 24),
-    (13, 3),
-    (11, 72),
-    (12, 34),
-    (14, 22),
-    (0, 82),
-    (1, 77),
-    (2, 97),
-    (3, 75),
-    (4, 74),
-    (5, 76),
-    (6, 69),
-    (7, 68),
-    (8, 67),
-    (9, 68),
-];
-
 /// `AddFriendship`'s cap, indexed by `volumeNum` (`INF 0x00307180`).
 pub const FRIENDSHIP_CAP: [i32; 5] = [1000, 250, 500, 750, 1000];
 
@@ -55,7 +34,6 @@ pub const FRIENDSHIP_CAP: [i32; 5] = [1000, 250, 500, 750, 1000];
 /// 18-20 (Tsukasa, Subaru, Sora) in the extension ([`by_id`]). No Infection
 /// script names 18-20.
 pub const CHARACTERS: usize = 21;
-const ITEMS: usize = 40;
 const SKILLS: usize = 20;
 
 /// Bit `n` of an int array, with C's `n / 32` and `n % 32` as the game
@@ -135,10 +113,6 @@ pub trait ScriptSave {
         }
     }
 
-    /// `ccSaveData::AddItem(pc, category, id, num)` (`INF 0x00177730`).
-    fn add_item(&mut self, pc: i16, category: i16, id: i16, num: i16);
-    /// `ccSaveData::DelItem(pc, category, id, num)` (`INF 0x00177af0`).
-    fn del_item(&mut self, pc: i16, category: i16, id: i16, num: i16);
     /// `ccSaveData::AddSkill(pc, skill)` (`ccAddSkill`, `INF 0x00177590`).
     fn add_skill(&mut self, pc: i16, skill: i16);
     /// `ccSaveData::AddFriendship(pc, num)` (`INF 0x00177eb0`).
@@ -226,84 +200,6 @@ impl ScriptSave for SaveData {
     }
     fn set_clear_flag(&mut self, v: i8) {
         self.set_u8(off::CLEAR_FLAG, v as u8);
-    }
-
-    fn add_item(&mut self, pc: i16, category: i16, id: i16, num: i16) {
-        if pc == 0 && category == 15 {
-            if let Some(i) = in_range(320, id as i32) {
-                let mut n = num as i32 + self.u8(off::IMP_ITEM_LIST + i) as i8 as i32;
-                if n >= 100 {
-                    n = 99;
-                }
-                self.set_u8(off::IMP_ITEM_LIST + i, n as u8);
-            }
-            return;
-        }
-        let Some(pc) = in_range(CHARACTERS, pc as i32) else { return };
-        // Copy the list out, clearing it, and find the slot to add to: the
-        // matching item, else the first empty slot.
-        let mut copy = [Item::EMPTY; ITEMS];
-        let mut slot = None;
-        for (k, c) in copy.iter_mut().enumerate() {
-            let it = self.item(pc, k);
-            *c = it;
-            // The matching item wins; otherwise the first empty slot.
-            let matching = it.id == id && it.category as i16 == category;
-            if matching || (slot.is_none() && it.id < 0) {
-                slot = Some(k);
-            }
-            self.set_item(pc, k, Item::EMPTY);
-        }
-        if let Some(k) = slot {
-            let mut n = copy[k].count as i32 + num as i32;
-            if n >= 100 {
-                n = 99;
-            }
-            copy[k] = Item { id, category: category as i8, count: n as i8 };
-        }
-        // Put it back category by category, lowest id first.
-        for &(cat, limit) in &ADD_ITEM_ORDER {
-            for _ in 0..ITEMS {
-                let mut best: Option<(usize, i16, i8)> = None;
-                let mut low = limit;
-                for (k, c) in copy.iter().enumerate() {
-                    if c.category as i16 == cat && c.id < low {
-                        low = c.id;
-                        best = Some((k, c.id, c.count));
-                    }
-                }
-                let Some((k, bid, count)) = best else { break };
-                copy[k] = Item::EMPTY;
-                if let Some(j) = (0..ITEMS).find(|&j| self.item(pc, j).id < 0) {
-                    self.set_item(pc, j, Item { id: bid, category: cat as i8, count });
-                }
-            }
-        }
-    }
-
-    fn del_item(&mut self, pc: i16, category: i16, id: i16, num: i16) {
-        if pc == 0 && category == 15 {
-            if let Some(i) = in_range(320, id as i32) {
-                let mut n = self.u8(off::IMP_ITEM_LIST + i) as i8 as i32 - num as i32;
-                if n < 0 {
-                    n = 0;
-                }
-                self.set_u8(off::IMP_ITEM_LIST + i, n as u8);
-            }
-            return;
-        }
-        let Some(pc) = in_range(CHARACTERS, pc as i32) else { return };
-        for k in 0..ITEMS {
-            let it = self.item(pc, k);
-            if it.id == id && it.category as i16 == category {
-                if (num as i32) < it.count as i32 {
-                    self.set_item(pc, k, Item { count: (it.count as i32 - num as i32) as i8, ..it });
-                } else {
-                    self.set_item(pc, k, Item::EMPTY);
-                }
-                return;
-            }
-        }
     }
 
     fn add_skill(&mut self, pc: i16, skill: i16) {
@@ -419,37 +315,11 @@ mod tests {
     fn initialised() -> SaveData {
         let mut s = SaveData::new();
         for pc in 0..CHARACTERS {
-            for k in 0..ITEMS {
-                s.set_item(pc, k, Item::EMPTY);
-            }
             for k in 0..SKILLS {
                 s.set_skill(pc, k, -1);
             }
         }
         s
-    }
-
-    #[test]
-    fn items_sort_on_add() {
-        let mut s = initialised();
-        s.add_item(1, 0, 5, 2);
-        s.add_item(1, 10, 3, 1);
-        s.add_item(1, 0, 2, 1);
-        s.add_item(1, 0, 5, 200);
-        let got: Vec<_> = (0..4).map(|k| s.item(1, k)).collect();
-        assert_eq!(
-            got,
-            [
-                Item { id: 3, category: 10, count: 1 },
-                Item { id: 2, category: 0, count: 1 },
-                Item { id: 5, category: 0, count: 99 },
-                Item::EMPTY
-            ]
-        );
-        s.del_item(1, 0, 5, 98);
-        assert_eq!(s.item(1, 2).count, 1);
-        s.del_item(1, 0, 5, 1);
-        assert_eq!(s.item(1, 2), Item::EMPTY);
     }
 
     #[test]

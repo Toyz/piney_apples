@@ -5,6 +5,7 @@
 //! Ocarina (13/1) asks "Return to the field." first and only in a
 //! dungeon. The steps are in docs/engine/field-ui.md (Items).
 
+use piney_data::save::bag;
 use piney_desktop::eef::from_int;
 
 use crate::Request;
@@ -121,7 +122,7 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                             return Flow::Done;
                         }
                         if cat != 15 {
-                            items::del_item(x.save, 0, cat, id, 1);
+                            bag::del_item(&mut x.save.save, 0, cat, id, 1);
                         }
                         let me = x.world.player().map_or(0, |p| p.handle);
                         // ccUseItemRequest, then the menu shuts
@@ -222,7 +223,7 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 l.select = l.index;
                 l.x = l.sx;
                 l.y = l.sy;
-                items::del_item(x.save, 0, 13, 1, 1);
+                bag::del_item(&mut x.save.save, 0, 13, 1, 1);
                 let me = x.world.player().map_or(0, |p| p.handle);
                 crate::menus::useitem::call(m, x, me, 0xd0001, crate::menus::useitem::Resume::Ocarina);
             }

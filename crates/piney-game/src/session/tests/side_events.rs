@@ -140,7 +140,7 @@ fn place(iso: &Path, start: &mut crate::mode::start::Start, n: i32, done: &[i32]
         start.state.save.update_flags(d, |f| f | DONE);
     }
     for &(_, item) in CARRIED.iter().filter(|c| c.0 == n) {
-        start.state.save.add_item(0, 15, item, 1);
+        bag::add_important(&mut start.state.save, item.into(), 1);
     }
     let blocks = &lib.script(n)?.blocks;
     let spots: Vec<(usize, Spot)> = blocks.iter().enumerate().filter_map(|(b, k)| spot(k).map(|s| (b, s))).collect();

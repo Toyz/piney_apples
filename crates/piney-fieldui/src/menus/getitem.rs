@@ -5,46 +5,23 @@
 //! in the Data Drain (67) when 29 came from it, else shut. The steps are in
 //! docs/engine/field-ui.md (an item got, the tutorials).
 
-use piney_event::ScriptSave;
+use piney_data::save::bag;
 
 use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK, SE_OPEN};
-use crate::items::{self, ITEMS, Item};
+use crate::items::{self, Item};
 use crate::menus::system::extract_menu;
 
-/// `saveData.impItemList` (+0xcfc): the key items' counts.
-pub const IMP_ITEM_LIST: usize = 0x0cfc;
 /// `saveData.itemBoxCount` (+0x7440).
 pub const ITEM_BOX_COUNT: usize = 0x7440;
 /// `ccSeOn(74)`: an item got.
 pub const SE_GET: i32 = 74;
 
-/// `ccSaveData::GetItemNum(pc, cat, id)` (main 0x00177990).
-pub fn item_count(x: &Ctx, pc: usize, cat: i32, id: i32) -> i32 {
-    if pc == 0 && cat == 15 {
-        return i32::from(x.save.save.u8(IMP_ITEM_LIST + (id as u32 as usize & 0xffff)) as i8);
-    }
-    (0..ITEMS)
-        .map(|k| items::save_item(x.save, pc, k))
-        .find(|it| i32::from(it.id) == id && i32::from(it.cat) == cat)
-        .map_or(0, |it| i32::from(it.num))
-}
-
-/// `ccSaveData::GetItemSlot(pc)` (main 0x00177a20): the first free slot,
-/// -1 when the bag is full.
-pub fn free_slot(x: &Ctx, pc: usize) -> i32 {
-    (0..ITEMS)
-        .find(|&k| {
-            let it = items::save_item(x.save, pc, k);
-            it.id < 0 && it.cat < 0
-        })
-        .map_or(-1, |k| k as i32)
-}
-
 /// The item into Kite's bag, told to whoever listens with where it came
 /// from ([`source`]).
 fn add_item(m: &MenuCtrl, x: &mut Ctx, code: i32, n: i16) {
-    x.save.save.add_item(0, (code >> 16) as i16, (code & 0xffff) as i16, n);
+    let order = x.texts.pers.category_order;
+    bag::add_item(&mut x.save.save, &order, 0, code >> 16, code & 0xffff, i32::from(n));
     crate::items::got(code >> 16, code & 0xffff, i32::from(n), source(m));
 }
 
@@ -149,18 +126,18 @@ pub fn get_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         3 => {
             let (cat, id) = (code >> 16, code & 0xffff);
             let add = if cat == 15 {
-                if item_count(x, 0, 15, id) < 99 {
+                if bag::get_item_num(&x.save.save, 0, bag::IMPORTANT, id) < 99 {
                     true
                 } else {
                     m.proccess = 10;
                     false
                 }
             } else {
-                let n = item_count(x, 0, cat, id);
+                let n = bag::get_item_num(&x.save.save, 0, cat, id);
                 if n >= 99 {
                     m.proccess = 10;
                     false
-                } else if n > 0 || free_slot(x, 0) >= 0 {
+                } else if n > 0 || bag::get_item_slot(&x.save.save, 0) >= 0 {
                     true
                 } else {
                     m.proccess = 20;
@@ -319,7 +296,7 @@ fn replace_leave(m: &mut MenuCtrl, x: &mut Ctx, swap: bool) -> Flow {
 
 fn swap_items(m: &mut MenuCtrl, x: &mut Ctx) {
     let it = item_at(m, x);
-    items::del_item(x.save, 0, i32::from(it.cat), i32::from(it.id), 99);
+    bag::del_item(&mut x.save.save, 0, i32::from(it.cat), i32::from(it.id), 99);
     let t = m.trap_num;
     add_item(m, x, t, 1);
 }

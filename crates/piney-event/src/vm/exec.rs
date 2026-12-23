@@ -13,6 +13,7 @@ use crate::host::{
 use crate::ir::Op;
 use crate::state::{CHARACTERS, CLOSED, DONE, ScriptSave, bit32};
 use piney_data::cc::PI;
+use piney_data::save::bag;
 use piney_data::save::by_id;
 use piney_data::save::offset as off;
 
@@ -89,6 +90,16 @@ impl Vm {
 
     fn message_mode(&self, n: i32, msg: i16, parody: bool) -> Option<i32> {
         self.lib.message(n, msg as i32, parody).map(|m| m.mode)
+    }
+
+    /// `ccSaveData::AddItem` in the disc's own order.
+    fn add_item<H: Host + ?Sized>(&self, host: &mut H, pc: i16, category: i16, id: i16, num: i16) {
+        let (pc, category, id, num) = (pc.into(), category.into(), id.into(), num.into());
+        if pc == 0 && category == bag::IMPORTANT {
+            bag::add_important(host.save(), id, num);
+        } else {
+            bag::add_item(host.save(), &bag::category_order(self.lib.volume), pc, category, id, num);
+        }
     }
 
     /// Executes `op` at `at`.
@@ -222,13 +233,13 @@ impl Vm {
             Op::ItemAdd { pc, category, id, num } => {
                 let menu = play && pc != 0 && (0..10).contains(&category) && host.add_spc_item(pc, category, id, num);
                 if !menu {
-                    host.save().add_item(pc, category, id, num);
+                    self.add_item(host, pc, category, id, num);
                     got_item(pc, category, id, num);
                 }
             }
             Op::ItemAddMenu { pc, category, id, num } => {
                 if !play {
-                    host.save().add_item(pc, category, id, num);
+                    self.add_item(host, pc, category, id, num);
                     got_item(pc, category, id, num);
                 } else {
                     // Menu 29 gives the item; wait a frame, then until it closes.
@@ -243,7 +254,9 @@ impl Vm {
                     host.item_get_menu_end();
                 }
             }
-            Op::ItemDel { pc, category, id, num } => host.save().del_item(pc, category, id, num),
+            Op::ItemDel { pc, category, id, num } => {
+                bag::del_item(host.save(), pc.into(), category.into(), id.into(), num.into());
+            }
             Op::GoldAdd { pc, num } => {
                 let s = host.save();
                 let g = s.gold(pc as i32).wrapping_add(num as i32);
@@ -330,7 +343,7 @@ impl Vm {
                 s.set_list_bit(off::PROTECT_AREA, 5, area as i32);
                 for (id, count) in info.protect_items {
                     if count != 0 {
-                        s.del_item(0, 15, id as i16, count as i16);
+                        bag::del_item(s, 0, bag::IMPORTANT, id, count);
                     }
                 }
             }
@@ -1210,7 +1223,6 @@ fn member_add<H: Host + ?Sized>(host: &mut H, pc: i16) {
     s.set_member_word(off::PARTY_MEMBER_EXP, e);
 }
 
-/// `mail` when playing: `NewMail` if the mail never came; when replaying, `ReadNewMail`.
 /// An item the events put in Kite's bag (`pc` 0) told to whoever
 /// listens; a member's is not Kite's.
 fn got_item(pc: i16, category: i16, id: i16, num: i16) {
@@ -1219,6 +1231,7 @@ fn got_item(pc: i16, category: i16, id: i16, num: i16) {
     piney_events::raise(piney_events::Event::GotItem { item, n, from: piney_events::Source::Event });
 }
 
+/// `mail` when playing: `NewMail` if the mail never came; when replaying, `ReadNewMail`.
 fn deliver<H: Host + ?Sized>(host: &mut H, play: bool, mail: i16, volume: piney_data::volume::Volume) {
     let s = host.save();
     let Ok(m) = usize::try_from(mail) else { return };

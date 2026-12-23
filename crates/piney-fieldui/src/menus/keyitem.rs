@@ -9,6 +9,8 @@
 
 use piney_desktop::eef::from_int;
 
+use piney_data::save::bag;
+
 use crate::Request;
 use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_MOVE, SE_OK};
 use crate::items::{self, ITEMS, Item};
@@ -655,7 +657,13 @@ pub fn throw_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                         let list = throw_list(m, x, false);
                         let at = m.lists[i].index.max(0) as usize;
                         let it = list.get(at).copied().unwrap_or(Item::NONE);
-                        items::del_item(x.save, 0, i32::from(it.cat), i32::from(it.id), i32::from(m.wait_count));
+                        bag::del_item(
+                            &mut x.save.save,
+                            0,
+                            i32::from(it.cat),
+                            i32::from(it.id),
+                            i32::from(m.wait_count),
+                        );
                         m.menu_status = 3;
                         m.proccess += 1;
                     }

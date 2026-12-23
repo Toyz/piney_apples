@@ -10,6 +10,7 @@
 use crate::le::Le;
 use crate::{Error, Result};
 
+pub mod bag;
 mod fields;
 mod init;
 pub use fields::{BAG_SLOTS, Held, KEY_ITEMS, NAME_FIELD, STORAGE_SLOTS, Stock, WORD_BITS};

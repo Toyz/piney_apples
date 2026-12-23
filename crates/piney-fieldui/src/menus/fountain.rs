@@ -16,6 +16,7 @@ use crate::spr::{font_type, make_num, set_clm};
 use crate::talk::{self, TalkReq};
 use crate::window::{SelectBox, disp_square, disp_square_sb, disp_target};
 use piney_data::le::Le;
+use piney_data::save::bag;
 use piney_desktop::draw::kanji::slots::push_slot;
 
 /// The two strings `FountainMenu3` builds its lines with (gcmn @13687,
@@ -379,7 +380,7 @@ fn menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
             if spring_state(x) == 3 {
                 let item = m.item_num;
-                crate::items::del_item(x.save, 0, item >> 16, item & 0xffff, 1);
+                bag::del_item(&mut x.save.save, 0, item >> 16, item & 0xffff, 1);
                 let high = x.world.game.word_level >= 4;
                 let at = FOUNTAIN_COUNT[usize::from(high)];
                 let c = (i32::from(x.save.save.i16(at)) + 1).min(10000);

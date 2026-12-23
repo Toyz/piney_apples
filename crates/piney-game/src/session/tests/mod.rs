@@ -4,6 +4,8 @@
 use std::path::PathBuf;
 
 use piney_data::iso::Iso;
+use piney_data::save::bag;
+use piney_data::volume::Volume;
 use piney_demo::Phase;
 use piney_demo::opening::act;
 use piney_input::{Buttons, Raw};
@@ -5659,7 +5661,6 @@ fn story_4_end_sound_log() {
 /// with trap 0 put 250 east of Kite (`World::put_box`), and a
 /// Fortune Wire in the bag. The session, the frame count and the box.
 fn story_4_with_box(row: i32) -> Option<(Session, u64, usize)> {
-    use piney_event::state::ScriptSave as _;
     let (mut s, f) = story_4_first_room()?;
     let Stage::Area(a) = &mut s.stage else { return None };
     if a.in_town() {
@@ -5671,7 +5672,8 @@ fn story_4_with_box(row: i32) -> Option<(Session, u64, usize)> {
     pos[0] = (f32::from_bits(pos[0]) + 250.0).to_bits();
     let b = w.put_box(row, pos, 0, 0xa_0001, 0)?;
     if piney_battle::rules::item::get_item_num(&w.state().save, 0, 13, 0) == 0 {
-        w.state_mut().save.add_item(0, 13, 0, 1);
+        let order = bag::category_order(Volume::Inf);
+        bag::add_item(&mut w.state_mut().save, &order, 0, 13, 0, 1);
     }
     Some((s, f, b))
 }
@@ -6027,7 +6029,6 @@ struct Opened {
 /// box (row 1, trap 0), pressed until its item comes.
 fn open_with_rule(wire: bool) -> Option<Opened> {
     use crate::mode::Mode as _;
-    use piney_event::state::ScriptSave as _;
     let (mut s, mut f, b) = story_4_with_box(1)?;
     let mut c = piney_rules::Config::default();
     c.apply_line("rule fortune_wire on").unwrap();
@@ -6037,7 +6038,7 @@ fn open_with_rule(wire: bool) -> Option<Opened> {
         let w = a.world_mut();
         if !wire {
             let n = piney_battle::rules::item::get_item_num(&w.state().save, 0, 13, 0);
-            w.state_mut().save.del_item(0, 13, 0, n as i16);
+            bag::del_item(&mut w.state_mut().save, 0, 13, 0, n);
         }
         let save = &w.state().save;
         let k = w.combat().kite.unwrap();

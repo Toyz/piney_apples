@@ -9,6 +9,10 @@
 
 use piney_data::field::ee;
 use piney_data::save::SaveData;
+pub use piney_data::save::bag::{
+    CategoryOrder, add_item, add_pl_item, category_order, consume_item_list, del_item, del_pl_item, get_item_num,
+    get_item_slot, get_pl_item_num, get_pl_item_slot, stack_num,
+};
 
 use crate::chara::{Body, Char};
 use crate::event::{Event, Who};
@@ -878,9 +882,7 @@ pub fn ai_use_item(cx: &mut ItemCx, save: &mut SaveData, ch: usize, target: usiz
     let mut steps = use_item_request(cx, ch, target, code, 0);
     let char_id = i32::from(cx.scene.chars[ch].id());
     let (cat, id) = (code >> 16, code & 0xffff);
-    let n = list_at(char_id)
-        .and_then(|at| (0..ITEM_SLOTS).map(|k| get(save, at + 4 * k)).find(|&s| matches(s, cat, id)))
-        .map_or(0, |s| s.num);
+    let n = stack_num(save, char_id, cat, id);
     let left = consume_item_list(save, char_id, code);
     if cx.t.volume.later() {
         steps.push(Step::UseItemRemark { last: n == 1, code });
@@ -888,257 +890,10 @@ pub fn ai_use_item(cx: &mut ItemCx, save: &mut SaveData, ch: usize, target: usiz
     (steps, left)
 }
 
-// The item lists ---------------------------------------------------------------
-
-/// `saveData.itemList[18][40]` (+0x30): each character's items, a
-/// `ccItemList` (`short id; char category; char num`) per slot, an empty
-/// slot `{-1, -1, 0}`. Kite's (0) is the player's inventory.
-pub const SAVE_ITEM_LIST: usize = 0x30;
-pub const ITEM_SLOTS: usize = 40;
-/// `saveData.plItemList[99]` (+0xb70): the player's storage.
-pub const SAVE_PL_ITEM_LIST: usize = 0xb70;
-pub const PL_ITEM_SLOTS: usize = 99;
-/// `saveData.impItemList[320]` (+0xcfc): the player's important items, a
-/// count per row of category 15.
-pub const SAVE_IMP_ITEM_LIST: usize = 0xcfc;
-pub const IMP_ITEMS: usize = 320;
-
-/// `addItemCategoryTbl`: the order `AddItem` sorts a list in, 15
-/// (category, rows) pairs; an item of a category not listed, or of a row
-/// not below the count, is dropped by the sort.
-pub type CategoryOrder = [(i16, i16); 15];
-
-/// The volume's `addItemCategoryTbl` (`tables::fieldui`).
-pub fn category_order(volume: piney_data::volume::Volume) -> CategoryOrder {
-    let t = piney_data::tables::fieldui::of(volume).category_order;
-    std::array::from_fn(|k| t.get(k).map_or((0, 0), |r| (r[0], r[1])))
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-struct Slot {
-    id: i16,
-    cat: i8,
-    num: i8,
-}
-
-const EMPTY: Slot = Slot { id: -1, cat: -1, num: 0 };
-
-fn get(save: &SaveData, at: usize) -> Slot {
-    Slot { id: save.i16(at), cat: save.u8(at + 2) as i8, num: save.u8(at + 3) as i8 }
-}
-
-fn put(save: &mut SaveData, at: usize, s: Slot) {
-    save.set_i16(at, s.id);
-    save.set_u8(at + 2, s.cat as u8);
-    save.set_u8(at + 3, s.num as u8);
-}
-
-/// Where character `ch`'s list starts, if it lies in the save (the game
-/// does not check `ch`): characters 18-20's in the extension (Mutation's
-/// `GetItemList` 0x0017a9d0).
-fn list_at(ch: i32) -> Option<usize> {
-    if ch >= 18 {
-        let at = piney_data::save::by_id::item_list(ch as usize);
-        return (at + 4 * ITEM_SLOTS <= piney_data::save::FULL).then_some(at);
-    }
-    let at = SAVE_ITEM_LIST as i64 + 160 * i64::from(ch);
-    (at >= 0 && at as usize + 4 * ITEM_SLOTS <= piney_data::save::SIZE).then_some(at as usize)
-}
-
-/// The important-item count of row `id`, if it lies in the save.
-fn imp_at(id: i32) -> Option<usize> {
-    let at = SAVE_IMP_ITEM_LIST as i64 + i64::from(id);
-    (at >= 0 && (at as usize) < piney_data::save::SIZE).then_some(at as usize)
-}
-
-fn matches(s: Slot, cat: i32, id: i32) -> bool {
-    i32::from(s.id) == id && i32::from(s.cat) == cat
-}
-
-/// An item list in the save: where it starts, its slots, and whether it is
-/// the player's storage.
-#[derive(Clone, Copy)]
-struct List {
-    at: usize,
-    slots: usize,
-    storage: bool,
-}
-
-/// `AddItem`'s and `AddPlItem`'s common part: the stack of `(cat, id)`
-/// (the last one in the list) or else the first empty slot takes `num`
-/// (`cap` counts the sum; the storage caps the stored byte instead), then
-/// the list is rebuilt in `order`: for each category, its items by row
-/// ascending, the first of equal rows first, from the list's front.
-fn add_to_list(save: &mut SaveData, list: List, order: &CategoryOrder, cat: i32, id: i32, num: i32) {
-    let List { at, slots: n, storage: pl } = list;
-    let mut tmp: Vec<Slot> = Vec::with_capacity(n);
-    let mut pick: Option<usize> = None;
-    for k in 0..n {
-        let s = get(save, at + 4 * k);
-        tmp.push(s);
-        // A later stack of the item wins over an earlier one; an empty
-        // slot only while nothing has been picked.
-        if matches(s, cat, id) || (pick.is_none() && s.id < 0) {
-            pick = Some(k);
-        }
-        put(save, at + 4 * k, EMPTY);
-    }
-    if let Some(k) = pick {
-        let s = &mut tmp[k];
-        s.id = id as i16;
-        s.cat = cat as i8;
-        if pl {
-            let v = s.num.wrapping_add(num as i8);
-            s.num = if v >= 100 { 99 } else { v };
-        } else {
-            let v = i32::from(s.num) + num;
-            s.num = if v < 100 { v as i8 } else { 99 };
-        }
-    }
-    for &(c, rows) in order {
-        for _ in 0..n {
-            let mut best = i32::from(rows);
-            let mut count = 0i8;
-            let mut found = None;
-            for (k, s) in tmp.iter().enumerate() {
-                if i32::from(c) == i32::from(s.cat) && i32::from(s.id) < best {
-                    best = i32::from(s.id);
-                    count = s.num;
-                    found = Some(k);
-                }
-            }
-            let Some(k) = found else { break };
-            tmp[k] = EMPTY;
-            if let Some(j) = (0..n).find(|&j| get(save, at + 4 * j).id < 0) {
-                put(save, at + 4 * j, Slot { id: best as i16, cat: c as i8, num: count });
-            }
-        }
-    }
-}
-
-fn del_from_list(save: &mut SaveData, at: usize, n: usize, cat: i32, id: i32, num: i32) {
-    for k in 0..n {
-        let mut s = get(save, at + 4 * k);
-        if matches(s, cat, id) {
-            if num < i32::from(s.num) {
-                s.num = (i32::from(s.num) - num) as i8;
-                put(save, at + 4 * k, s);
-            } else {
-                put(save, at + 4 * k, EMPTY);
-            }
-            return;
-        }
-    }
-}
-
-fn num_in_list(save: &SaveData, at: usize, n: usize, cat: i32, id: i32) -> i32 {
-    (0..n).map(|k| get(save, at + 4 * k)).find(|&s| matches(s, cat, id)).map_or(0, |s| i32::from(s.num))
-}
-
-fn free_slot(save: &SaveData, at: usize, n: usize) -> i32 {
-    (0..n)
-        .find(|&k| {
-            let s = get(save, at + 4 * k);
-            s.id < 0 && s.cat < 0
-        })
-        .map_or(-1, |k| k as i32)
-}
-
-/// `ccSaveData::AddItem(ch, category, id, num)` (main 0x00177730): `num`
-/// more of an item in character `ch`'s list. Kite's important items
-/// (category 15) are counted in `impItemList`, up to 99. Otherwise the
-/// item's stack (or else the first empty slot) grows to at most 99 and the
-/// list is sorted by [`CategoryOrder`], which drops what it does not list;
-/// a full list without the item gains nothing.
-pub fn add_item(save: &mut SaveData, order: &CategoryOrder, ch: i32, category: i32, id: i32, num: i32) {
-    if ch == 0 && category == category::IMPORTANT {
-        if let Some(at) = imp_at(id) {
-            let v = i32::from(save.u8(at) as i8) + num;
-            save.set_u8(at, if v < 100 { v as u8 } else { 99 });
-        }
-        return;
-    }
-    if let Some(at) = list_at(ch) {
-        add_to_list(save, List { at, slots: ITEM_SLOTS, storage: false }, order, category, id, num);
-    }
-}
-
-/// `ccSaveData::DelItem(ch, category, id, num)` (main 0x00177af0): `num`
-/// fewer of an item: Kite's important items down to 0; otherwise the first
-/// stack of it loses `num`, emptied when that is all it had.
-pub fn del_item(save: &mut SaveData, ch: i32, category: i32, id: i32, num: i32) {
-    if ch == 0 && category == category::IMPORTANT {
-        if let Some(at) = imp_at(id) {
-            let v = i32::from(save.u8(at) as i8) - num;
-            save.set_u8(at, if v < 0 { 0 } else { v as u8 });
-        }
-        return;
-    }
-    if let Some(at) = list_at(ch) {
-        del_from_list(save, at, ITEM_SLOTS, category, id, num);
-    }
-}
-
-/// `ccSaveData::GetItemNum(ch, category, id)` (main 0x00177990): how many
-/// of an item a character carries.
-pub fn get_item_num(save: &SaveData, ch: i32, category: i32, id: i32) -> i32 {
-    if ch == 0 && category == category::IMPORTANT {
-        return imp_at(id).map_or(0, |at| i32::from(save.u8(at) as i8));
-    }
-    list_at(ch).map_or(0, |at| num_in_list(save, at, ITEM_SLOTS, category, id))
-}
-
-/// `ccSaveData::GetItemSlot(ch)` (main 0x00177a20): the first empty slot
-/// of a character's list, -1 when full.
-pub fn get_item_slot(save: &SaveData, ch: i32) -> i32 {
-    list_at(ch).map_or(-1, |at| free_slot(save, at, ITEM_SLOTS))
-}
-
-/// `ccSaveData::AddPlItem(category, id, num)` (main 0x00177bc0): the same
-/// as [`add_item`] on the storage (99 slots); the stack's count is kept as
-/// a byte before it is capped at 99.
-pub fn add_pl_item(save: &mut SaveData, order: &CategoryOrder, category: i32, id: i32, num: i32) {
-    add_to_list(save, List { at: SAVE_PL_ITEM_LIST, slots: PL_ITEM_SLOTS, storage: true }, order, category, id, num);
-}
-
-/// `ccSaveData::DelPlItem(category, id, num)` (main 0x00177dd0).
-pub fn del_pl_item(save: &mut SaveData, category: i32, id: i32, num: i32) {
-    del_from_list(save, SAVE_PL_ITEM_LIST, PL_ITEM_SLOTS, category, id, num);
-}
-
-/// `ccSaveData::GetPlItemNum(category, id)` (main 0x00177e50).
-pub fn get_pl_item_num(save: &SaveData, category: i32, id: i32) -> i32 {
-    num_in_list(save, SAVE_PL_ITEM_LIST, PL_ITEM_SLOTS, category, id)
-}
-
-/// `ccSaveData::GetPlItemSlot()` (main 0x00177a90).
-pub fn get_pl_item_slot(save: &SaveData) -> i32 {
-    free_slot(save, SAVE_PL_ITEM_LIST, PL_ITEM_SLOTS)
-}
-
-/// `ccAI::ConsumeItemList(code)` (gcmn 0x00588860): one of item `code`
-/// taken from character `char_id`'s list (its first stack; emptied at 0 or
-/// below). Returns what is left, -1 when it carries none. The row is the
-/// code's low half as unsigned, so a row of 0x8000 up is never found.
-pub fn consume_item_list(save: &mut SaveData, char_id: i32, code: i32) -> i32 {
-    let (cat, id) = (code >> 16, code & 0xffff);
-    let Some(at) = list_at(char_id) else { return -1 };
-    for k in 0..ITEM_SLOTS {
-        let mut s = get(save, at + 4 * k);
-        if matches(s, cat, id) {
-            s.num = s.num.wrapping_sub(1);
-            if s.num <= 0 {
-                s = EMPTY;
-            }
-            put(save, at + 4 * k, s);
-            return i32::from(s.num);
-        }
-    }
-    -1
-}
-
 #[cfg(test)]
 mod tests {
+    use piney_data::save::Stock;
+
     use super::*;
 
     /// A book read outside a fight raises the record: book 0 physical
@@ -1160,24 +915,6 @@ mod tests {
     use crate::param::{Base, SpcParam};
     use crate::rand::Rand;
 
-    const ORDER: CategoryOrder = [
-        (10, 24),
-        (13, 3),
-        (11, 72),
-        (12, 34),
-        (14, 22),
-        (0, 82),
-        (1, 77),
-        (2, 97),
-        (3, 75),
-        (4, 74),
-        (5, 76),
-        (6, 69),
-        (7, 68),
-        (8, 67),
-        (9, 68),
-    ];
-
     fn pc(id: i16) -> Char {
         let p = SpcParam {
             base: Base { ty: 1, id, level: 1, ..Base::default() },
@@ -1186,22 +923,6 @@ mod tests {
             ..Default::default()
         };
         Char::pc(p)
-    }
-
-    fn slots(save: &SaveData, ch: i32) -> Vec<(i16, i8, i8)> {
-        let at = list_at(ch).unwrap();
-        (0..ITEM_SLOTS).map(|k| get(save, at + 4 * k)).filter(|s| s.id >= 0).map(|s| (s.id, s.cat, s.num)).collect()
-    }
-
-    fn empty_lists() -> SaveData {
-        let mut save = SaveData::new();
-        for ch in 0..18 {
-            let at = list_at(ch).unwrap();
-            for k in 0..ITEM_SLOTS {
-                put(&mut save, at + 4 * k, EMPTY);
-            }
-        }
-        save
     }
 
     #[test]
@@ -1215,34 +936,6 @@ mod tests {
         assert_eq!(item_useful(15, 50), 0);
         assert_eq!(item_useful(15, 280), 2);
         assert_eq!(item_useful(3, 1), 0);
-    }
-
-    #[test]
-    fn add_sorts_and_caps() {
-        let mut save = empty_lists();
-        add_item(&mut save, &ORDER, 1, 11, 5, 3);
-        add_item(&mut save, &ORDER, 1, 10, 7, 98);
-        add_item(&mut save, &ORDER, 1, 10, 2, 1);
-        add_item(&mut save, &ORDER, 1, 10, 7, 5);
-        // Recovery before spells, rows ascending; the stack capped at 99.
-        assert_eq!(slots(&save, 1), [(2, 10, 1), (7, 10, 99), (5, 11, 3)]);
-        // Category 15 is not in the order: dropped from anyone but Kite.
-        add_item(&mut save, &ORDER, 1, 15, 3, 1);
-        assert_eq!(slots(&save, 1).len(), 3);
-        add_item(&mut save, &ORDER, 0, 15, 3, 120);
-        assert_eq!(get_item_num(&save, 0, 15, 3), 99);
-    }
-
-    #[test]
-    fn delete_and_consume() {
-        let mut save = empty_lists();
-        add_item(&mut save, &ORDER, 2, 10, 0, 3);
-        del_item(&mut save, 2, 10, 0, 1);
-        assert_eq!(get_item_num(&save, 2, 10, 0), 2);
-        assert_eq!(consume_item_list(&mut save, 2, 10 << 16), 1);
-        assert_eq!(consume_item_list(&mut save, 2, 10 << 16), 0);
-        assert_eq!(consume_item_list(&mut save, 2, 10 << 16), -1);
-        assert_eq!(get_item_slot(&save, 2), 0);
     }
 
     #[test]
@@ -1344,14 +1037,27 @@ mod tests {
         assert!(steps.contains(&Step::ManualModeAI(1)));
     }
 
+    /// A save where character `ch` carries `count` of one item, and
+    /// nothing else.
+    fn bag_of(ch: usize, category: u8, id: i16, count: u8) -> SaveData {
+        let mut save = SaveData::new();
+        let (at, slots) = Stock::Bag(ch).place();
+        for at in (0..slots).map(|k| at + 4 * k) {
+            save.set_i32(at, 0x00ff_ffff);
+        }
+        save.set_i16(at, id);
+        save.set_u8(at + 2, category);
+        save.set_u8(at + 3, count);
+        save
+    }
+
     #[test]
     fn menu_use_takes_one_first() {
         let t = Tables::default();
         let mut scene = Scene::default();
         scene.add(pc(0), 0);
-        let mut save = empty_lists();
-        add_item(&mut save, &ORDER, 0, 10, 18, 2);
-        add_item(&mut save, &ORDER, 0, 15, 42, 1);
+        let mut save = bag_of(0, 10, 18, 2);
+        save.set_key_item(42, 1);
         let mut env = ItemEnv { player: Some(0), ..ItemEnv::default() };
         let mut rng = Rand::default();
         let steps = menu_use_item(
@@ -1379,8 +1085,7 @@ mod tests {
         let t = Tables::default();
         let mut scene = Scene::default();
         scene.add(pc(3), 0);
-        let mut save = empty_lists();
-        add_item(&mut save, &ORDER, 3, 13, 1, 1);
+        let mut save = bag_of(3, 13, 1, 1);
         let mut env = ItemEnv::default();
         let mut rng = Rand::default();
         let (steps, left) = ai_use_item(

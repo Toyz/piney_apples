@@ -172,32 +172,6 @@ pub fn save_skill(save: &SaveState, pc: usize, k: usize) -> i16 {
     save.save.i16(SKILL_LIST + pc * 40 + 2 * k)
 }
 
-/// `ccSaveData::DelItem(pc, cat, id, n)` (main 0x00177af0): `n` fewer of
-/// the item; the slot emptied at none left. Key items (15, member 0) count
-/// down in `impItemList[id]`.
-pub fn del_item(save: &mut SaveState, pc: usize, cat: i32, id: i32, n: i32) {
-    if pc == 0 && cat == 15 {
-        let at = IMP_ITEM_LIST + id as usize;
-        let v = (i32::from(save.save.u8(at) as i8) - n).max(0);
-        save.save.set_u8(at, v as u8);
-        return;
-    }
-    for k in 0..ITEMS {
-        let it = save_item(save, pc, k);
-        if i32::from(it.id) == id && i32::from(it.cat) == cat {
-            let at = piney_data::save::by_id::item_list(pc) + 4 * k;
-            if n < i32::from(it.num) {
-                save.save.set_u8(at + 3, (i32::from(it.num) - n) as u8);
-            } else {
-                save.save.set_i16(at, -1);
-                save.save.set_u8(at + 2, 0xff);
-                save.save.set_u8(at + 3, 0);
-            }
-            return;
-        }
-    }
-}
-
 /// `SetSkillList(pc, page, list, 0)` (0x00526ed0): member `pc`'s skills
 /// on a page of the Skills menu (0 attack, 1 magic, 2 recovery, 3
 /// strengthen, 4 weaken, 5 Data Drain), -1 past the end.
@@ -401,19 +375,6 @@ mod tests {
         assert_eq!(check_item_useful(15, 44), 2);
         assert_eq!(check_item_useful(15, 50), 0);
         assert_eq!(check_item_useful(14, 0), 0);
-    }
-
-    #[test]
-    fn del_item_counts_down_and_empties() {
-        let mut s = SaveState::fresh();
-        let at = ITEM_LIST + 4 * 2;
-        s.save.set_i16(at, 7);
-        s.save.set_u8(at + 2, 10);
-        s.save.set_u8(at + 3, 2);
-        del_item(&mut s, 0, 10, 7, 1);
-        assert_eq!(save_item(&s, 0, 2), Item { id: 7, cat: 10, num: 1 });
-        del_item(&mut s, 0, 10, 7, 1);
-        assert_eq!(save_item(&s, 0, 2), Item::NONE);
     }
 
     #[test]

@@ -288,7 +288,6 @@ fn event_22_tints_piros_in_area_31() {
 /// case's flash and message 17 come only after it.
 #[test]
 fn event_22_tells_piros_used_the_cure() {
-    use piney_event::ScriptSave;
     let Some(mut s) = story_22_in_area_31(true) else { return };
     piney_event::host::take_unported();
     let mut pad = Pad::default();
@@ -308,7 +307,7 @@ fn event_22_tells_piros_used_the_cure() {
             continue;
         }
         if !given && a.calls().iter().any(|(_, c)| c.starts_with("piros_colour")) {
-            a.world_mut().state_mut().save.add_item(0, 15, 54, 1);
+            bag::add_important(&mut a.world_mut().state_mut().save, 54, 1);
             given = true;
         }
         if line_msg.is_none() && a.calls().iter().any(|(_, c)| c.starts_with("info_lines")) {
@@ -960,7 +959,7 @@ fn event_22_finale_plays_in_the_room_and_gives_the_diary() {
         if !given && a.calls().iter().any(|(_, c)| c.starts_with("piros_colour")) {
             let save = &mut a.world_mut().state_mut().save;
             save.set_u8(crate::host::piros::STATUS, 8);
-            save.add_item(0, 15, 57, 1);
+            bag::add_important(save, 57, 1);
             given = true;
         }
         if first_line.is_none() && a.calls().iter().any(|(_, c)| c == "message_open 22 29 Speech") {

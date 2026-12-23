@@ -7,8 +7,8 @@
 //! [`crate::FieldUi::drain_side_effect`]. `waitCount` is only zeroed at 0's
 //! start. The steps are in docs/engine/field-ui.md (Data Drain).
 
+use piney_data::save::bag;
 use piney_data::volume::Revision;
-use piney_event::ScriptSave;
 
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl};
 use crate::menus::personal::{check, check_fade, delete_fade};
@@ -463,7 +463,8 @@ fn evolve(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     }
     let (stage, item) = piney_battle::rules::drain::evolution(&mut x.save.save, x.texts.volume.number());
     if let Some(code) = item {
-        x.save.save.add_item(0, (code >> 16) as i16, (code & 0xffff) as i16, 1);
+        let order = x.texts.pers.category_order;
+        bag::add_item(&mut x.save.save, &order, 0, code >> 16, code & 0xffff, 1);
         crate::items::got(code >> 16, code & 0xffff, 1, piney_events::Source::Drain);
     }
     let Some(stage) = stage else {

@@ -10,6 +10,7 @@
 use piney_data::ccs::ObjId;
 use piney_data::keyed::Keyed;
 use piney_data::names;
+use piney_data::save::bag;
 
 use piney_data::vu0;
 use piney_desktop::assets::SceneFile;
@@ -20,7 +21,6 @@ use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Draw, Flow, MenuCtrl, SE_BUZZ};
 use crate::menus::check_operate;
 use crate::menus::gate::{AREA_COUNT, PROTECT_AREA};
-use crate::menus::getitem::item_count;
 use crate::menus::personal::{check_fade, delete_fade};
 use crate::menus::system::extract_menu;
 use crate::spr::{Grid, Obj, Spr, font_type, make_num, set_clm};
@@ -259,7 +259,7 @@ impl HackMenu {
             }
             self.select_cnt = 10;
         } else if rep & 0x1000 != 0 {
-            if item_count(x, 0, CORE, p[2 * s]) - self.set_num[s] > 0 {
+            if bag::get_item_num(&x.save.save, 0, CORE, p[2 * s]) - self.set_num[s] > 0 {
                 self.set_num[s] += 1;
                 if p[2 * s + 1] < self.set_num[s] {
                     self.set_num[s] = p[2 * s + 1];
@@ -387,7 +387,7 @@ impl HackMenu {
         for col in 0..2 {
             for row in 0..13 {
                 let id = col * 13 + row;
-                let have = item_count(x, 0, CORE, id);
+                let have = bag::get_item_num(&x.save.save, 0, CORE, id);
                 let mut left = have;
                 let mut need = 0;
                 for k in 0..4 {
@@ -747,7 +747,7 @@ fn hacked(m: &mut MenuCtrl, x: &mut Ctx) {
     let p = protect(m, x);
     for k in 0..4 {
         if p[2 * k + 1] != 0 {
-            crate::items::del_item(x.save, 0, CORE, p[2 * k], p[2 * k + 1]);
+            bag::del_item(&mut x.save.save, 0, CORE, p[2 * k], p[2 * k + 1]);
         }
     }
     let area = x.texts.words.event(m.generated.event).map_or(0, |e| e.code);

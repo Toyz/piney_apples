@@ -1,6 +1,8 @@
 //! Not the game's: the console's game commands (`help` lists them): items,
 //! gold, healing and `god`, the Chaos Gate's warp, the party, flags, `where`.
 
+use piney_data::save::bag;
+
 use super::*;
 
 impl Session {
@@ -95,12 +97,13 @@ impl Session {
                 _ => "protect works in a field or dungeon".into(),
             };
         }
+        let volume = self.env.volume;
         let Some(save) = self.save_mut() else { return "no save here yet".into() };
         match cmd {
             "item" => match (num(1), num(2)) {
                 (Some(cat), Some(id)) => {
                     let n = num(3).unwrap_or(1);
-                    save.add_item(0, cat as i16, id as i16, n as i16);
+                    bag::add_item(save, &bag::category_order(volume), 0, cat, id, n);
                     format!("item {cat} {id} x{n} to Kite")
                 }
                 _ => "item CAT ID [N]".into(),
@@ -110,7 +113,7 @@ impl Session {
                 match letter.filter(char::is_ascii_uppercase) {
                     Some(c) => {
                         let n = num(2).unwrap_or(1);
-                        save.add_item(0, 15, (c as u8 - b'A') as i16, n as i16);
+                        bag::add_important(save, i32::from(c as u8 - b'A'), n);
                         format!("Virus Core {c} x{n}")
                     }
                     None => "core LETTER [N]".into(),

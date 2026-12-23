@@ -3,7 +3,7 @@ title: Game data tables
 status: partial
 volumes: all
 covers: INF gcmn.prg enemyTbl, skillTbl, BossSkillTbl, itemTblE, itemTblD, equipment*Tbl, bossTbl, LevelUpParamTbl, storeCondition, EditDungeon, bookItemList, spcAIParam; INF demo.prg charTbl
-worklog: 12, 13, 22, 25, 67, 78, 208, 275
+worklog: 12, 13, 22, 25, 67, 78, 208, 275, 723
 ---
 
 # Game data tables
@@ -107,6 +107,8 @@ missing or wrong for some. For example, MUT's carried `skillTbl` points
     and `bossTbl` in 27 ("Inis" becomes "Innis").
   - Armour changes mostly as smaller pHit/pEva penalties. Weapons 1, 4 and 6
     each gain a row: "Last Betrayal", "Fate Encounter", "Ludicrous".
+    `addItemCategoryTbl`, which says how many rows `AddItem` keeps, grows
+    with them.
 - **MUT to OUT:** `skillTbl` 20 rows (the Don/Zot `dmgRate`s go up),
   `enemyTbl` 84 rows, 10 equipment and 51 item name fixes, and `charTbl` 15
   rows.

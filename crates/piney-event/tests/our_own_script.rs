@@ -3,7 +3,8 @@
 
 use std::sync::Arc;
 
-use piney_data::save::SaveData;
+use piney_data::save::{SaveData, Stock};
+use piney_data::volume::Volume;
 use piney_event::host::{Game, Host, MessageCall, MessageKind};
 use piney_event::state::{CLOSED, ScriptSave};
 use piney_event::text;
@@ -183,4 +184,42 @@ fn later_volumes_rules() {
     assert_eq!(mutation.save.i32(off::DT_STR_LIST) & 1, 0);
     assert_eq!(mutation.save.i16(by_id::spc_param(19) + off::SPC_FRIENDSHIP), 10);
     assert_eq!(mutation.save.u8(by_id::talk_num(19)), 3);
+}
+
+/// A script's item: Kite gets one potion.
+const GIFT: &str = r#"
+event 60 label="GIFT"
+open
+  if game_status status=2
+block 0
+  set phase phase=0 comp=eq
+  item_add pc=0 category=10 id=0 num=1
+end
+"#;
+
+/// An item a script gives sorts the bag by the disc's own table: the twin
+/// blade, heavy axe and staff that only Mutation on has stay in it.
+#[test]
+fn a_gift_keeps_the_later_discs_items() {
+    const LAST: [(i8, i16); 3] = [(0, 82), (3, 75), (5, 76)];
+    for volume in Volume::PLAYED.into_iter().filter(|&v| piney_data::store::has_tables(v)) {
+        let mut host = Later::default();
+        let (at, slots) = Stock::Bag(0).place();
+        for k in 0..slots {
+            let (category, id) = LAST.get(k).copied().unwrap_or((-1, -1));
+            host.save.set_i16(at + 4 * k, id);
+            host.save.set_u8(at + 4 * k + 2, category as u8);
+            host.save.set_u8(at + 4 * k + 3, u8::from(id >= 0));
+        }
+        let mut vm = Vm::new(Arc::new(Library::new(volume, text::parse_events(GIFT).unwrap())));
+        vm.start_event(60, 0, &mut host);
+        vm.start_thread(&mut host);
+        vm.enable(0);
+        for _ in 0..200 {
+            vm.frame(&mut host);
+        }
+        let got: Vec<(i8, i16)> = host.save.stock(Stock::Bag(0)).map(|h| (h.category, h.id)).collect();
+        let kept: &[(i8, i16)] = if volume == Volume::Inf { &[] } else { &LAST };
+        assert_eq!(got, [&[(10, 0)], kept].concat(), "{volume}");
+    }
 }

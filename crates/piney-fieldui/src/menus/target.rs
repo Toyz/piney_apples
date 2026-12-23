@@ -6,6 +6,8 @@
 //! while the skill runs, the target is dropped, six frames, and the menu
 //! closes. The rules are in docs/engine/field-ui.md (TARGET).
 
+use piney_data::save::bag;
+
 use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK, UseTail};
 use crate::items::{self, Item, SkillParam, drain_blocked, flat_dist, in_reach};
@@ -80,7 +82,7 @@ fn of_item(it: Item, x: &Ctx) -> Use {
 pub(crate) fn use_instead(m: &mut MenuCtrl, x: &mut Ctx, (cat, id): (i32, i32)) -> Option<Flow> {
     let target = x.target.as_ref()?.handle;
     let (Ok(c), Ok(i)) = (i8::try_from(cat), i16::try_from(id)) else { return None };
-    if crate::menus::getitem::item_count(x, 0, cat, id) <= 0 {
+    if bag::get_item_num(&x.save.save, 0, cat, id) <= 0 {
         return None;
     }
     let it = Item { cat: c, id: i, num: 1 };
@@ -88,7 +90,7 @@ pub(crate) fn use_instead(m: &mut MenuCtrl, x: &mut Ctx, (cat, id): (i32, i32)) 
         return None;
     }
     x.req.push(Request::TargetFix(true));
-    items::del_item(x.save, 0, cat, id, 1);
+    bag::del_item(&mut x.save.save, 0, cat, id, 1);
     m.menu_status = 3;
     crate::menus::useitem::call(m, x, target, it.code(), crate::menus::useitem::Resume::AtOnce);
     Some(Flow::Done)
@@ -268,7 +270,7 @@ fn use_it(m: &mut MenuCtrl, u: &Use, x: &mut Ctx) -> Flow {
     match prev {
         5 => {
             let it = u.item.unwrap_or(Item::NONE);
-            items::del_item(x.save, 0, i32::from(it.cat), i32::from(it.id), 1);
+            bag::del_item(&mut x.save.save, 0, i32::from(it.cat), i32::from(it.id), 1);
             m.menu_status = 3;
             // ccUseItemRequest: the task stays in the call until it is over
             // (panelStatus 1 and the tail after it, `useitem::Resume`).
