@@ -7,9 +7,9 @@ license.workspace = true
 publish.workspace = true
 
 [features]
-# What draws the frames: the renderer trait, the GPU device and the window's
-# presenter. The crates that only build frames leave it off.
-gpu = ["dep:wgpu", "dep:pollster"]
+# What draws the frames: the renderer trait, the GPU device, the canvas and the
+# window's presenter. The crates that only build frames leave it off.
+gpu = ["dep:wgpu", "dep:pollster", "dep:bytemuck"]
 
 [dependencies]
 piney-data.workspace = true
@@ -17,6 +17,7 @@ serde.workspace = true
 tracing.workspace = true
 wgpu = { workspace = true, optional = true }
 pollster = { workspace = true, optional = true }
+bytemuck = { version = "1.25.2", features = ["derive"], optional = true }
 
 [lints]
 workspace = true

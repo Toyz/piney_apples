@@ -6,13 +6,16 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 
+use crate::canvas::Canvas;
 use crate::{Frame, Gpu, Looks};
 
-/// A way of drawing the game's frames. `piney-render-classic` draws them as
-/// the GS did.
+/// A way of drawing the game's frames, over a [`Canvas`].
+/// `piney-render-classic` works their vertices out as the GS was given them,
+/// `piney-render-modern` on the GPU from meshes kept there.
 pub trait Renderer {
-    /// What it draws with.
-    fn gpu(&self) -> &Gpu;
+    fn canvas(&self) -> &Canvas;
+
+    fn canvas_mut(&mut self) -> &mut Canvas;
 
     /// Go on with another device, the last one lost ([`Gpu::lost`]): the
     /// files read and the settings are kept, what was on the GPU is made
@@ -22,29 +25,6 @@ pub trait Renderer {
     /// Draw `frame`. Does nothing on a lost device.
     fn render(&mut self, frame: &Frame);
 
-    /// The last frame drawn, for [`Presenter`](crate::Presenter).
-    fn picture(&self) -> Picture<'_>;
-
-    /// The picture's size in pixels.
-    fn target_size(&self) -> (u32, u32);
-
-    /// The picture as RGBA8 rows, top first; black on a lost device.
-    fn read_back(&self) -> Vec<u8>;
-
-    /// Draw at `n` times the frame's size each way (1 to 8).
-    fn set_scale(&mut self, n: u32);
-
-    /// How the rules want the frames from here on drawn
-    /// (docs/port/rules.md, the `Draw` hook); the default is the game's own.
-    fn set_looks(&mut self, looks: Looks);
-
-    /// Another disc's `DATA.BIN`: what was read from the old one is dropped.
-    fn set_archive(&mut self, archive: Arc<Archive>);
-
-    /// An archive the files a frame names are looked up in first: a
-    /// stream's own, while it plays.
-    fn set_overlay(&mut self, overlay: Option<Arc<Archive>>);
-
     /// What it holds now, for the console's `memory`.
     fn memory(&self) -> Memory;
 
@@ -53,6 +33,48 @@ pub trait Renderer {
 
     /// The last frame's vertices, for timing tools and tests.
     fn vertices(&self) -> usize;
+
+    /// What it draws with.
+    fn gpu(&self) -> &Gpu {
+        self.canvas().gpu()
+    }
+
+    /// The last frame drawn, for [`Presenter`](crate::Presenter).
+    fn picture(&self) -> Picture<'_> {
+        self.canvas().picture()
+    }
+
+    /// The picture's size in pixels.
+    fn target_size(&self) -> (u32, u32) {
+        self.canvas().target_size()
+    }
+
+    /// The picture as RGBA8 rows, top first; black on a lost device.
+    fn read_back(&self) -> Vec<u8> {
+        self.canvas().read_back()
+    }
+
+    /// Draw at `n` times the frame's size each way (1 to 8).
+    fn set_scale(&mut self, n: u32) {
+        self.canvas_mut().set_scale(n);
+    }
+
+    /// How the rules want the frames from here on drawn
+    /// (docs/port/rules.md, the `Draw` hook); the default is the game's own.
+    fn set_looks(&mut self, looks: Looks) {
+        self.canvas_mut().set_looks(looks);
+    }
+
+    /// Another disc's `DATA.BIN`: what was read from the old one is dropped.
+    fn set_archive(&mut self, archive: Arc<Archive>) {
+        self.canvas_mut().set_archive(archive);
+    }
+
+    /// An archive the files a frame names are looked up in first: a
+    /// stream's own, while it plays.
+    fn set_overlay(&mut self, overlay: Option<Arc<Archive>>) {
+        self.canvas_mut().set_overlay(overlay);
+    }
 }
 
 /// A drawn frame, on the GPU, in the art's own gamma.

@@ -208,6 +208,9 @@ fn flags_override_the_file_for_the_run() {
     assert_eq!(over.get(Key::Fullscreen), Value::Bool(true));
     assert_eq!(over.disc_speed(), Some(crate::extra::dvd::DEFAULT_SPEED));
     assert_eq!(over.get(Key::Voice), Value::Int(0));
+    let (modern, _) = cli::take(["--renderer", "modern"].map(String::from)).unwrap();
+    assert_eq!(modern.display().renderer, Renderer::Modern);
+    assert_eq!(over.display().renderer, Renderer::Classic);
     let file = Settings::read("render_scale = 2\nfullscreen = false\nhud_scale = 0.75\nvsync = false\n");
     let run = file.with(&over);
     assert_eq!(run.display().render_scale, 3);

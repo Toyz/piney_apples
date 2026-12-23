@@ -6535,6 +6535,9 @@ mod mirror_world;
 /// Players' pad logs replayed (issues #78-#80), a diagnostic.
 mod player_logs;
 
+/// The modern renderer against the classic one, on the same frames.
+mod two_renderers;
+
 /// A pad log replayed with the game's events listened to and without:
 /// the same run.
 mod listening;

@@ -4647,6 +4647,7 @@ dependencies = [
  "piney-mpeg",
  "piney-render",
  "piney-render-classic",
+ "piney-render-modern",
  "piney-rules",
  "piney-sound",
  "piney-sound-classic",
@@ -4729,6 +4730,7 @@ dependencies = [
 name = "piney-render"
 version = "0.1.0"
 dependencies = [
+ "bytemuck",
  "piney-data",
  "pollster 1.0.1",
  "serde",
@@ -4746,6 +4748,18 @@ dependencies = [
  "piney-render",
  "pollster 1.0.1",
  "tracing",
+ "wgpu",
+]
+
+[[package]]
+name = "piney-render-modern"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "glam",
+ "piney-data",
+ "piney-render",
+ "piney-render-classic",
  "wgpu",
 ]
 

@@ -1,0 +1,127 @@
+---
+title: The two renderers, Classic and Modern
+status: partial
+volumes: all
+covers: piney_render::Renderer, piney_render::canvas (Canvas, Step, Draw, Shape, Call, Written, Textures, shadow), piney_render::canvas::pixel (Stage, PipeKey, Params, Carried, pixel.wgsl), piney_render::buffer::Growing, piney-render-classic (Gs, convert), piney-render-modern (Modern, Meshes, mesh.wgsl, prim.wgsl), piney_game::render::Kind, the renderer settings row, session::tests::two_renderers, session::tests::frame_times
+worklog: 706, 716
+---
+
+# The two renderers, Classic and Modern
+
+The game hands a renderer one `Frame` at a time: what it asks the GS to draw,
+in order ([the model draw path](../engine/render.md)). `--renderer classic` or
+`modern` picks which one draws it; Classic is the default. Both give the same
+picture, Classic by working every vertex out on the CPU as VU1 did, Modern by
+keeping the meshes on the graphics card and running VU1's programs there.
+Nothing a renderer does goes back into the game.
+
+| crate | what it holds |
+| --- | --- |
+| `piney-render` | the `Frame`, the files it names, the `Renderer` trait, the shared `Canvas` and the presenter |
+| `piney-render-classic` | `Gs`: vertices on the CPU (`convert`), sent every frame |
+| `piney-render-modern` | `Modern`: meshes kept (`Meshes`), vertices in `mesh.wgsl` and `prim.wgsl` |
+
+Only `piney_game::render::Kind` names either; the rest of the port knows the
+trait.
+
+## What they share
+
+The `Canvas` holds everything but geometry: the frame buffer and the Z
+buffer, the textures, the frame-buffer copies, the shadow packets and the
+GS's pixel stage (`pixel.wgsl`). A renderer draws a frame in three moves:
+
+1. `Canvas::steps` resolves the frame's commands: for each draw its texture,
+   palette, sampler, blend, depth test and pixel word, and between them the
+   copies and shadow packets, in the game's order.
+2. The renderer works out each draw's vertices, its own way. An `FB_ONLY`
+   draw is drawn twice, its passing pixels first (`Draw::fb_only`).
+3. `Canvas::draw` runs the steps in that order, calling back for each draw.
+
+Every vertex stage ends in `pixel.wgsl`'s `VOut`, so a pixel comes out the
+same whoever worked its triangle out.
+
+The canvas's own buffers are kept from frame to frame: a copy's texture serves
+the next frame when its size is the same and the copy fills it, and all of a
+frame's shadow passes read one uniform buffer and one polygon buffer.
+
+## What Modern keeps on the GPU
+
+| buffer | holds | sent |
+| --- | --- | --- |
+| mesh corners | three vertex numbers a triangle | once, on the mesh's first draw |
+| mesh vertices | 24 bytes: position, normal, colour, ST | once |
+| mesh influences | 20 bytes: a skin vertex in one bone's space, its normal, node and weight | once |
+| matrices | each model's: to the screen, its nodes', and when lit the nodes' into the object's space | every frame |
+| objects | each model's lights and depth fog | every frame |
+| mesh draws | 64 bytes a draw: where its mesh and matrices are, its pixel word, fog, alpha, UV scroll | every frame |
+| written vertices | meshes the EE wrote over this frame | every frame |
+| prim vertices, prims | the EE's own primitives as it sent them | every frame |
+
+Each is a `Growing`: it starts at 64 KB and is made again at the next power of
+two when it must hold more.
+
+A mesh is known by the file read, the model and the mesh's number. One the EE
+wrote over (`VertexEdits`: water, a field's ground) is sent with the frame the
+first time; if the same edits are drawn in another frame its vertices are kept
+until 120 frames after the last draw. Morphed meshes always go with the frame.
+When more than 65,536 kept vertices are no longer drawn, everything is let go
+and sent again as it is needed.
+
+`mesh.wgsl` does what `convert::mmat` does on the CPU: the bone and skin
+programs' blend, the lights, the fog by depth, and the triangles VU1 drops or
+cuts at the near plane ([culling and clipping](../engine/render.md)). To know
+whether its triangle is dropped a vertex works out all three corners.
+
+## How close the pictures are
+
+`two_renderers` draws the same frames with both and counts the pixels a
+channel of which is more than 2 off. Twenty places on the four discs, 20
+pictures each over 200 frames, 512 x 448, Mesa's CPU driver:
+
+| | pixels off, of 229,376 |
+| --- | --- |
+| median of a scene | 0 to 18 |
+| most in any picture | 253 (0.11%, Mac Anu) |
+
+Two things differ, and both renderers are as right as each other in them:
+
+- an edge that falls on a pixel's centre, which rounds one way on the CPU and
+  the other on the GPU (a dungeon floor's seam along a row of pixels);
+- two surfaces at one depth, such as the ornaments on the towns' gates, which
+  speckle in both, each in its own pattern.
+
+Mesa's CPU driver (lavapipe) adds one of its own. It interpolates `fog_f`,
+which is `@interpolate(linear)`, wrongly on some triangles the screen's edge
+cuts, and paints them black, not the same ones for both renderers. The table
+was made with `perspective` in its place. The shader keeps `linear`: that is
+how the GS interpolates F.
+
+## What a frame costs the CPU
+
+The draw's encode on the game's thread, `session::tests::frame_times` over the
+same 20 places, 300 frames each, the median of each:
+
+| | Classic | Modern |
+| --- | --- | --- |
+| lightest scene (Lia Fail) | 0.63 ms | 0.15 ms |
+| Mac Anu | 3.11 ms | 0.53 ms |
+| a field | 2.32 ms | 0.53 ms |
+| heaviest for Classic (Net Slum) | 5.01 ms | 0.33 ms |
+
+Modern takes between a third and a fifteenth of Classic's time. A scene's first
+frame is its slowest, 15 to 66 ms on the CPU driver against 8 to 46: that is
+when the meshes are sent and the pipelines made.
+
+## The checks
+
+`tests/same_picture.rs` in `piney-render-modern` compares the primitives, at
+one, two and three times the size, and needs no disc.
+`two_renderers::a_town_is_the_same_picture` compares Mac Anu. Any of the
+game's own picture tests runs on Modern with `PINEY_RENDERER=modern`.
+
+## Unknown
+
+- What a frame costs the graphics card itself, on a real one: the times here
+  are the CPU's.
+- Whether the gates' speckle is in the PS2's picture: it depends on which of
+  two surfaces the GS's Z puts in front.

@@ -46,6 +46,7 @@ impl Section {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Key {
     Fullscreen,
+    Renderer,
     RenderScale,
     HudScale,
     MinimapScale,
@@ -430,7 +431,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 74] = [
+pub const TABLE: [Setting; 75] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -443,6 +444,18 @@ pub const TABLE: [Setting; 74] = [
     .deck(ON)
     .flags(&[Flag::Set("--fullscreen", ON), Flag::Set("--windowed", OFF)])
     .live(),
+    // Not on the page until the modern one has proved itself.
+    Setting::new(
+        Key::Renderer,
+        "renderer",
+        Section::Display,
+        Choice { picks: &[pick(0, "Classic"), pick(1, "Modern")], other: Other::AsFirst },
+        I(0),
+        "Renderer",
+        "What draws the picture: Classic, or Modern, which leaves more of the work to the graphics card.",
+    )
+    .flags(&[Flag::Words("--renderer", &[("classic", I(0)), ("modern", I(1))])])
+    .hidden(),
     Setting::new(
         Key::RenderScale,
         "render_scale",

@@ -7,7 +7,8 @@
 
 use std::collections::HashMap;
 
-use piney_render::ShadowPass;
+use crate::buffer::Growing;
+use crate::{Gpu, ShadowPass, ShadowTri};
 
 /// The main target's Z, as `render` keeps it: z / 2^32 in a float.
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
@@ -27,6 +28,14 @@ struct Uniform {
     frame: [f32; 2],
     scale: f32,
     pad: f32,
+}
+
+/// A [`Uniform`] in a buffer of them, as far apart as a binding's offset asks.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct Spaced {
+    uniform: Uniform,
+    pad: [[u32; 4]; 13],
 }
 
 const COMMON: &str = r#"
@@ -146,11 +155,46 @@ struct CountVertex {
     sign: f32,
 }
 
-/// The buffer-sized textures, kept by size.
+/// A step's bind group, made again when what it reads is another.
+#[derive(Default)]
+struct Bound(Option<(wgpu::TextureView, wgpu::Buffer, wgpu::BindGroup)>);
+
+impl Bound {
+    /// `view`, and one of `uniforms` by its offset.
+    fn bind(&mut self, gpu: &Gpu, layout: &wgpu::BindGroupLayout, view: &wgpu::TextureView, uniforms: &wgpu::Buffer) {
+        if self.0.as_ref().is_some_and(|(v, u, _)| v == view && u == uniforms) {
+            return;
+        }
+        let one = wgpu::BufferBinding {
+            buffer: uniforms,
+            offset: 0,
+            size: wgpu::BufferSize::new(std::mem::size_of::<Uniform>() as u64),
+        };
+        let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("shadow"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(view) },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Buffer(one) },
+            ],
+        });
+        self.0 = Some((view.clone(), uniforms.clone(), group));
+    }
+
+    /// Set `pass` to read it, and the `n`-th of its uniforms.
+    fn set(&self, pass: &mut wgpu::RenderPass<'_>, n: u32) {
+        let group = self.0.as_ref().map(|(_, _, group)| group);
+        pass.set_bind_group(0, group, &[n * std::mem::size_of::<Spaced>() as u32]);
+    }
+}
+
+/// The buffer-sized textures, kept by size, and what reads them.
 struct Buffers {
     depth: wgpu::TextureView,
     count: wgpu::TextureView,
     alpha: wgpu::TextureView,
+    count_read: Bound,
+    alpha_read: Bound,
 }
 
 pub struct ShadowGpu {
@@ -161,6 +205,11 @@ pub struct ShadowGpu {
     depth_layout: wgpu::BindGroupLayout,
     float_layout: wgpu::BindGroupLayout,
     buffers: HashMap<(u32, u32), Buffers>,
+    /// The frame's Z buffer read by the Z copy.
+    frame_read: Bound,
+    /// This frame's passes' uniforms and polygons, one after another.
+    uniforms: Growing,
+    polygons: Growing,
 }
 
 fn layout(device: &wgpu::Device, sample_type: wgpu::TextureSampleType) -> wgpu::BindGroupLayout {
@@ -182,7 +231,7 @@ fn layout(device: &wgpu::Device, sample_type: wgpu::TextureSampleType) -> wgpu::
                 visibility: wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
+                    has_dynamic_offset: true,
                     min_binding_size: None,
                 },
                 count: None,
@@ -242,13 +291,6 @@ fn pipeline(device: &wgpu::Device, step: Step) -> wgpu::RenderPipeline {
     })
 }
 
-/// What a pass is recorded with.
-pub struct Gpu<'a> {
-    pub device: &'a wgpu::Device,
-    pub queue: &'a wgpu::Queue,
-    pub encoder: &'a mut wgpu::CommandEncoder,
-}
-
 /// The frame a pass darkens: its colour target, its Z buffer (not attached
 /// meanwhile), its size and its pixels to one of the game's each way.
 #[derive(Clone, Copy)]
@@ -260,7 +302,8 @@ pub struct Target<'a> {
 }
 
 impl ShadowGpu {
-    pub fn new(device: &wgpu::Device, frame_format: wgpu::TextureFormat) -> ShadowGpu {
+    pub fn new(gpu: &Gpu, frame_format: wgpu::TextureFormat) -> ShadowGpu {
+        let device = &gpu.device;
         let depth_layout = layout(device, wgpu::TextureSampleType::Depth);
         let float_layout = layout(device, wgpu::TextureSampleType::Float { filterable: false });
         let depth = |compare, write| wgpu::DepthStencilState {
@@ -340,7 +383,24 @@ impl ShadowGpu {
                 ..Default::default()
             },
         );
-        ShadowGpu { zcopy, count, resolve, composite, depth_layout, float_layout, buffers: HashMap::new() }
+        ShadowGpu {
+            zcopy,
+            count,
+            resolve,
+            composite,
+            depth_layout,
+            float_layout,
+            buffers: HashMap::new(),
+            frame_read: Bound::default(),
+            uniforms: Growing::new(gpu, "shadow", wgpu::BufferUsages::UNIFORM),
+            polygons: Growing::new(gpu, "shadow polygons", wgpu::BufferUsages::VERTEX),
+        }
+    }
+
+    /// A new frame: the last one's passes are sent, their room is free.
+    pub fn begin(&mut self) {
+        self.uniforms.clear();
+        self.polygons.clear();
     }
 
     fn buffers(&mut self, device: &wgpu::Device, w: u32, h: u32) {
@@ -364,21 +424,22 @@ impl ShadowGpu {
                 depth: make(DEPTH, "shadow z"),
                 count: make(COUNT, "shadow count"),
                 alpha: make(ALPHA, "shadow alpha"),
+                count_read: Bound::default(),
+                alpha_read: Bound::default(),
             }
         });
     }
 
     /// Run `pass` over the frame.
-    pub fn run(&mut self, gpu: Gpu, target: Target, pass: &ShadowPass) {
-        let Gpu { device, queue, encoder } = gpu;
+    pub fn run(&mut self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, target: Target, pass: &ShadowPass) {
         let Target { frame, depth: frame_depth, size: frame_size, scale } = target;
         let (w, h) = (u32::from(pass.width), u32::from(pass.height));
         let [x0, y0, x1, y1] = pass.rect;
         if w == 0 || h == 0 || x1 <= x0 || y1 <= y0 {
             return;
         }
-        let uniform = |alpha: u8| {
-            let u = Uniform {
+        let uniform = |alpha: u8| Spaced {
+            uniform: Uniform {
                 rect: pass.rect,
                 size: [w as f32, h as f32],
                 alpha: f32::from(alpha),
@@ -386,25 +447,35 @@ impl ShadowGpu {
                 frame: [frame_size.0 as f32, frame_size.1 as f32],
                 scale: scale as f32,
                 pad: 0.0,
-            };
-            piney_render::gpu::filled(device, queue, "shadow", wgpu::BufferUsages::UNIFORM, bytemuck::bytes_of(&u))
+            },
+            pad: Default::default(),
         };
-        let bind = |layout: &wgpu::BindGroupLayout, view: &wgpu::TextureView, buffer: &wgpu::Buffer| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("shadow"),
-                layout,
-                entries: &[
-                    wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(view) },
-                    wgpu::BindGroupEntry { binding: 1, resource: buffer.as_entire_binding() },
-                ],
-            })
+        // The groups the last first, those with polygons: each one's alpha
+        // after the pass's own uniform, its polygons after the last's.
+        let groups = || pass.groups.iter().rev().filter(|g| !g.tris.is_empty());
+        let uniforms: Vec<Spaced> = std::iter::once(0).chain(groups().map(|g| g.alpha)).map(uniform).collect();
+        let to_clip = |x: f32, y: f32, z: f32| {
+            // Half-scale Z: see the count shader.
+            let z = z.clamp(0.0, 4_294_967_295.0) / 8_589_934_592.0;
+            [x / (w as f32 / 2.0) - 1.0, 1.0 - y / (h as f32 / 2.0), z, 1.0]
         };
-        let common = uniform(0);
-        let zgroup = bind(&self.depth_layout, frame_depth, &common);
-        self.buffers(device, w, h);
-        let (zcopy, count_pipe, resolve, composite) = (&self.zcopy, &self.count, &self.resolve, &self.composite);
-        let float_layout = &self.float_layout;
-        let b = &self.buffers[&(w, h)];
+        // The GS takes a pixel whose corner is inside; wgpu, whose centre is:
+        // half a pixel over.
+        let corner = |t: &ShadowTri, k: usize| CountVertex {
+            clip: to_clip(t.xy[k][0] as f32 / 16.0 + 0.5, t.xy[k][1] as f32 / 16.0 + 0.5, t.z[k] as f32),
+            sign: if t.add { 1.0 } else { -1.0 },
+        };
+        let polygons: Vec<CountVertex> =
+            groups().flat_map(|g| &g.tris).flat_map(|t| [0, 1, 2].map(|k| corner(t, k))).collect();
+        let common = self.uniforms.append(gpu, &uniforms);
+        let mut polygon = self.polygons.append(gpu, &polygons);
+        self.buffers(&gpu.device, w, h);
+        let Some(b) = self.buffers.get_mut(&(w, h)) else { return };
+        let uniforms = self.uniforms.buffer();
+        self.frame_read.bind(gpu, &self.depth_layout, frame_depth, uniforms);
+        b.count_read.bind(gpu, &self.float_layout, &b.count, uniforms);
+        b.alpha_read.bind(gpu, &self.float_layout, &b.alpha, uniforms);
+        let b = &*b;
         // 1. The Z copy.
         {
             let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -419,40 +490,14 @@ impl ShadowGpu {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            rp.set_pipeline(zcopy);
-            rp.set_bind_group(0, &zgroup, &[]);
+            rp.set_pipeline(&self.zcopy);
+            self.frame_read.set(&mut rp, common);
             rp.draw(0..3, 0..1);
         }
         // The alpha starts at 0 (FillTexBuffer's last fill).
         clear(encoder, &b.alpha);
-        // 2. Each group, the last first.
-        let to_clip = |x: f32, y: f32, z: f32| {
-            // Half-scale Z: see the count shader.
-            let z = z.clamp(0.0, 4_294_967_295.0) / 8_589_934_592.0;
-            [x / (w as f32 / 2.0) - 1.0, 1.0 - y / (h as f32 / 2.0), z, 1.0]
-        };
-        for g in pass.groups.iter().rev() {
-            let mut verts = Vec::new();
-            for t in &g.tris {
-                let sign = if t.add { 1.0 } else { -1.0 };
-                // The GS takes a pixel whose corner is inside; wgpu, whose
-                // centre is: half a pixel over.
-                let v = |k: usize| CountVertex {
-                    clip: to_clip(t.xy[k][0] as f32 / 16.0 + 0.5, t.xy[k][1] as f32 / 16.0 + 0.5, t.z[k] as f32),
-                    sign,
-                };
-                verts.extend([v(0), v(1), v(2)]);
-            }
-            if verts.is_empty() {
-                continue;
-            }
-            let vb = piney_render::gpu::filled(
-                device,
-                queue,
-                "shadow polygons",
-                wgpu::BufferUsages::VERTEX,
-                bytemuck::cast_slice(&verts),
-            );
+        // 2. Each group.
+        for (n, g) in (common + 1..).zip(groups()) {
             {
                 let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("shadow count"),
@@ -474,12 +519,12 @@ impl ShadowGpu {
                     occlusion_query_set: None,
                     multiview_mask: None,
                 });
-                rp.set_pipeline(count_pipe);
-                rp.set_vertex_buffer(0, vb.slice(..));
-                rp.draw(0..verts.len() as u32, 0..1);
+                rp.set_pipeline(&self.count);
+                rp.set_vertex_buffer(0, self.polygons.buffer().slice(..));
+                let first = polygon;
+                polygon += 3 * g.tris.len() as u32;
+                rp.draw(first..polygon, 0..1);
             }
-            let ub = uniform(g.alpha);
-            let group = bind(float_layout, &b.count, &ub);
             let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("shadow resolve"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -493,8 +538,8 @@ impl ShadowGpu {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            rp.set_pipeline(resolve);
-            rp.set_bind_group(0, &group, &[]);
+            rp.set_pipeline(&self.resolve);
+            b.count_read.set(&mut rp, n);
             rp.draw(0..3, 0..1);
         }
         // 3. The composite over the pixels whose corner is in the rectangle.
@@ -505,7 +550,6 @@ impl ShadowGpu {
         if px1 <= px0 || py1 <= py0 {
             return;
         }
-        let group = bind(float_layout, &b.alpha, &common);
         let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("shadow composite"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -520,8 +564,8 @@ impl ShadowGpu {
             multiview_mask: None,
         });
         rp.set_scissor_rect(px0, py0, px1 - px0, py1 - py0);
-        rp.set_pipeline(composite);
-        rp.set_bind_group(0, &group, &[]);
+        rp.set_pipeline(&self.composite);
+        b.alpha_read.set(&mut rp, common);
         rp.draw(0..3, 0..1);
     }
 }

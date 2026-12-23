@@ -1,13 +1,18 @@
 //! What the game asks to be drawn, and what a renderer is (plans/modern.md,
 //! "Crates"): the frames ([`frame`]), the files they name ([`assets`]), and
-//! with the `gpu` feature the [`Renderer`] trait, the [`Gpu`] it draws with
-//! and the [`Presenter`] that shows its picture. The game's logic builds
-//! frames and needs no more; `piney-render-classic` draws them.
+//! with the `gpu` feature the [`Renderer`] trait, the [`Gpu`] it draws with,
+//! the [`canvas`] it draws on and the [`Presenter`] that shows its picture.
+//! The game's logic builds frames and needs no more; `piney-render-classic`
+//! and `piney-render-modern` draw them.
 // A library reports through its caller, never on stdout.
 #![deny(clippy::print_stdout)]
 #![forbid(unsafe_code)]
 
 pub mod assets;
+#[cfg(feature = "gpu")]
+pub mod buffer;
+#[cfg(feature = "gpu")]
+pub mod canvas;
 pub mod frame;
 #[cfg(feature = "gpu")]
 pub mod gpu;

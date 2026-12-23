@@ -440,6 +440,7 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | key | section | values | default | flag |
 | --- | --- | --- | --- | --- |
 | `fullscreen` | Display | `true` or `false` | false; true in Game Mode | `--fullscreen`, `--windowed` |
+| `renderer` | (not shown) | 0 classic, 1 modern | 0 | `--renderer classic` or `modern` |
 | `render_scale` | Display | 1 to 8 | 1 | `--render-scale N` |
 | `hud_scale` | Display | 0.5 to 1 by 0.05 | 1 | `--hud-scale N` |
 | `minimap_scale` | Display | 0.5 to 1 by 0.05, a share of `hud_scale` | 1 | `--minimap-scale N` |

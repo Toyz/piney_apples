@@ -985,7 +985,7 @@ impl App {
             Some(renderer) => renderer.renew(gpu),
             None => {
                 let assets = self.assets.take().ok_or("assets already taken")?;
-                self.renderer.insert(render::on(gpu, assets)).set_scale(self.screen.render_scale);
+                self.renderer.insert(self.screen.renderer.on(gpu, assets)).set_scale(self.screen.render_scale);
             }
         }
         Ok(Display { window, surface, config, presenter })
@@ -2057,7 +2057,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 return ExitCode::from(2);
             }
         };
-        let mut renderer = match Gpu::headless().map(|gpu| render::on(gpu, assets)) {
+        let mut renderer = match Gpu::headless().map(|gpu| display.renderer.on(gpu, assets)) {
             Ok(g) => g,
             Err(e) => {
                 tracing::error!("no GPU: {e}");

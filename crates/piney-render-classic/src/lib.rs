@@ -1,9 +1,9 @@
 //! Draws [`piney_render::Frame`]s as the GS draws them, on wgpu, into the game's
 //! own 512 x 448 frame buffer in the art's gamma (only [`Presenter`](piney_render::Presenter)
 //! linearises, stretching to 4:3). Geometry is the CPU's ([`convert`], moved
-//! half a pixel for the top-left rule); pixels the shader's; blending the
-//! pipeline's ([`convert::blend_state`], GS Z as depth). A frame-buffer
-//! texture ends the render pass and copies its rectangle. Not modelled: a
+//! half a pixel for the top-left rule); the rest is the shared
+//! [`Canvas`]'s: pixels the shader's, blending the pipeline's, GS Z as depth. A
+//! frame-buffer texture ends the render pass and copies its rectangle. Not modelled: a
 //! failing alpha test's FB_ONLY / RGB_ONLY sparing depth and alpha (here they
 //! write them with the colour), dithering, 8-bit rounding in the pipeline.
 //! The frame's vertices go in kept buffers within the device's size limit;
@@ -13,359 +13,33 @@
 #![forbid(unsafe_code)]
 
 pub mod convert;
-mod shadow;
 
-use std::collections::{HashMap, HashSet};
-use std::hash::{DefaultHasher, Hash, Hasher};
-use std::sync::Arc;
+use std::ops::Range;
 
-use glam::Mat4;
-use piney_data::archive::Archive;
-use piney_render::{
-    AlphaFail, AlphaTest, Assets, Blend, Cmd, Compare, Filter, Frame, Gpu, GpuError, GpuHeap, Memory, Picture,
-    Renderer, Scissor, TexRef, Wrap, ZTest,
-};
-use wgpu::util::DeviceExt;
+use piney_render::canvas::pixel::{PipeKey, Stage};
+use piney_render::canvas::{Call, Canvas, Draw, Shape, Step};
+use piney_render::{Assets, Frame, Gpu, GpuError, Memory, Renderer};
 
-use convert::{GVertex, Params, Screen};
+use convert::{GVertex, Screen};
 
-/// The frame buffer's format: 8-bit channels in the art's own gamma.
-pub const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
-const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
-
-const SHADER: &str = r#"
-@group(0) @binding(0) var tex: texture_2d<f32>;
-@group(0) @binding(1) var samp: sampler;
-
-struct VIn {
-    @location(0) clip: vec4<f32>,
-    @location(1) uv: vec2<f32>,
-    @location(2) colour: vec4<f32>,
-    @location(3) params: u32,
-    @location(4) fog: u32,
-    @location(5) fog_f: f32,
-    @location(6) region: u32,
-};
-struct VOut {
-    @builtin(position) pos: vec4<f32>,
-    @location(0) uv: vec2<f32>,
-    @location(1) colour: vec4<f32>,
-    @location(2) @interpolate(flat) params: u32,
-    @location(3) @interpolate(flat) fog: u32,
-    @location(4) @interpolate(linear) fog_f: f32,
-    @location(5) @interpolate(flat) region: u32,
-};
-
-@vertex
-fn vs(v: VIn) -> VOut {
-    var o: VOut;
-    o.pos = v.clip;
-    o.uv = v.uv;
-    o.colour = v.colour;
-    o.params = v.params;
-    o.fog = v.fog;
-    o.fog_f = v.fog_f;
-    o.region = v.region;
-    return o;
-}
-
-struct FOut {
-    @location(0) colour: vec4<f32>,
-    @builtin(frag_depth) depth: f32,
-};
-
-@fragment
-fn fs(i: VOut) -> FOut {
-    var t = textureSample(tex, samp, i.uv);
-    if ((i.params & (1u << 21u)) != 0u) {
-        // REGION_REPEAT: the texel (u & MINU) | MAXU, (v & MINV) | MAXV.
-        let dims = vec2<u32>(textureDimensions(tex));
-        let m = i.region & 0xffffu;
-        let f = i.region >> 16u;
-        let tc = vec2<u32>(floor(i.uv * vec2<f32>(dims)));
-        let tr = min((tc & vec2<u32>(m)) | vec2<u32>(f), dims - vec2<u32>(1u));
-        t = textureLoad(tex, vec2<i32>(tr), 0);
-    }
-    if ((i.params & (1u << 23u)) != 0u) {
-        // A point-sampled copy of the frame at a smaller size (width,
-        // height in the region word): each of its texels is the frame's
-        // pixel at that texel's centre, read with the draw's own filter
-        // (bit 24: nearest).
-        let n = vec2<f32>(f32(i.region & 0xffffu), f32(i.region >> 16u));
-        let dims = vec2<f32>(textureDimensions(tex));
-        let hi = n - vec2<f32>(1.0);
-        let px = dims - vec2<f32>(1.0);
-        if ((i.params & (1u << 24u)) != 0u) {
-            let c = clamp(floor(i.uv * n), vec2<f32>(0.0), hi);
-            t = textureLoad(tex, vec2<i32>(min(floor((c + 0.5) / n * dims), px)), 0);
-        } else {
-            let q = i.uv * n - vec2<f32>(0.5);
-            let b = floor(q);
-            let w = q - b;
-            let c00 = clamp(b, vec2<f32>(0.0), hi);
-            let c11 = clamp(b + vec2<f32>(1.0), vec2<f32>(0.0), hi);
-            let t00 = textureLoad(tex, vec2<i32>(min(floor((c00 + 0.5) / n * dims), px)), 0);
-            let t10 = textureLoad(tex, vec2<i32>(min(floor((vec2<f32>(c11.x, c00.y) + 0.5) / n * dims), px)), 0);
-            let t01 = textureLoad(tex, vec2<i32>(min(floor((vec2<f32>(c00.x, c11.y) + 0.5) / n * dims), px)), 0);
-            let t11 = textureLoad(tex, vec2<i32>(min(floor((c11 + 0.5) / n * dims), px)), 0);
-            t = mix(mix(t00, t10, w.x), mix(t01, t11, w.x), w.y);
-        }
-    }
-    if ((i.params & (1u << 22u)) != 0u) {
-        // A copy of the frame at a smaller size (width, height in the
-        // region word), read bilinearly: each of the four texels is itself
-        // the frame read bilinearly at that texel's centre.
-        let n = vec2<f32>(f32(i.region & 0xffffu), f32(i.region >> 16u));
-        let q = i.uv * n - vec2<f32>(0.5);
-        let b = floor(q);
-        let w = q - b;
-        let hi = n - vec2<f32>(1.0);
-        let t00 = textureSampleLevel(tex, samp, (clamp(b, vec2<f32>(0.0), hi) + 0.5) / n, 0.0);
-        let t10 = textureSampleLevel(tex, samp, (clamp(b + vec2<f32>(1.0, 0.0), vec2<f32>(0.0), hi) + 0.5) / n, 0.0);
-        let t01 = textureSampleLevel(tex, samp, (clamp(b + vec2<f32>(0.0, 1.0), vec2<f32>(0.0), hi) + 0.5) / n, 0.0);
-        let t11 = textureSampleLevel(tex, samp, (clamp(b + vec2<f32>(1.0), vec2<f32>(0.0), hi) + 0.5) / n, 0.0);
-        t = mix(mix(t00, t10, w.x), mix(t01, t11, w.x), w.y);
-    }
-    let p = i.params;
-    let vc = i.colour;
-    // The GS interpolates the vertex alpha as an integer, so a constant
-    // stays exact; the interpolated float can land a hair below it, which
-    // on an alpha test's threshold (a model fading in writes Z where it
-    // passes) dithers what passes.
-    let va = floor(vc.a + 1.0 / 32.0);
-    // Untextured: the vertex colour is the pixel.
-    var rgb = vc.rgb / 255.0;
-    var a = va;
-    if ((p & 8u) != 0u) {
-        // The texel's alpha in GS units: textures are stored with 0x80
-        // scaled to 255.
-        let ta = select(t.a * 127.5, 128.0, t.a >= 1.0);
-        let tcc = (p & 4u) != 0u;
-        let func = p & 3u;
-        if (func == 1u) {
-            // DECAL
-            rgb = t.rgb;
-            if (tcc) { a = ta; }
-        } else {
-            // MODULATE, HIGHLIGHT, HIGHLIGHT2
-            rgb = t.rgb * vc.rgb / 128.0;
-            if (func >= 2u) { rgb = rgb + vec3<f32>(vc.a / 255.0); }
-            if (tcc) {
-                if (func == 0u) { a = ta * va / 128.0; }
-                else if (func == 2u) { a = ta + va; }
-                else { a = ta; }
-            }
-        }
-    }
-    rgb = clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0));
-    if ((p & (1u << 18u)) != 0u) {
-        // The fog stage: (Cs * F + FOGCOL * (0xff - F)) >> 8.
-        // Bit 20: each vertex's F, interpolated as the GS does.
-        let f = select(f32((i.fog >> 24u) & 255u), floor(i.fog_f), (p & (1u << 20u)) != 0u);
-        let fc = vec3<f32>(f32(i.fog & 255u), f32((i.fog >> 8u) & 255u), f32((i.fog >> 16u) & 255u)) / 255.0;
-        rgb = (rgb * f + fc * (255.0 - f)) / 256.0;
-    }
-    if ((p & 16u) != 0u) {
-        let method = (p >> 5u) & 7u;
-        let r = f32((p >> 8u) & 255u);
-        let ai = floor(min(a, 255.0));
-        var ok = true;
-        switch method {
-            case 0u: { ok = false; }
-            case 1u: { ok = true; }
-            case 2u: { ok = ai < r; }
-            case 3u: { ok = ai <= r; }
-            case 4u: { ok = ai == r; }
-            case 5u: { ok = ai >= r; }
-            case 6u: { ok = ai > r; }
-            default: { ok = ai != r; }
-        }
-        let fail = (p >> 16u) & 3u;
-        if (!ok && (fail == 0u || fail == 2u)) {
-            discard;
-        }
-        // The second pass of an FB_ONLY draw: the failing pixels only.
-        if (ok && (p & (1u << 19u)) != 0u) {
-            discard;
-        }
-    }
-    // Alpha leaves as As / 0x80: the blend's C factor, and what the frame
-    // buffer keeps as Ad.
-    var o: FOut;
-    o.colour = vec4<f32>(clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)), clamp(a / 128.0, 0.0, 1.0));
-    // The GS keeps Z as an integer: surfaces less than a unit apart tie,
-    // and the test (GEQUAL) lets the later one through. Depth is z / 2^32,
-    // exact in a float for every Z below 2^24.
-    o.depth = floor(i.pos.z * 4294967296.0) / 4294967296.0;
-    return o;
-}
-"#;
-
-/// What a texture is known by: a file's texture through a palette, or a
-/// run-time upload by its contents (the same line of text uploaded every
-/// frame is one texture); or the frame buffer: this frame's `n`-th copy of
-/// it ([`TexRef::FrameBuffer`]), or the last frame's picture.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-enum TexKey {
-    Ccs { file: String, texture: u32, clut: u32 },
-    Upload(u64),
-    Copy(usize),
-    Previous,
-}
-
-/// A copy of the target's rectangle into this frame's texture `n`, made
-/// before draw `before`.
-struct FrameCopy {
-    before: usize,
-    x: i32,
-    y: i32,
-    width: u32,
-    height: u32,
-}
-
-struct GpuTex {
-    texture: wgpu::Texture,
-    width: u32,
-    height: u32,
-    /// One bind group per sampler (see [`sampler_index`]).
-    groups: Vec<wgpu::BindGroup>,
-    /// The last frame a run-time upload was in.
-    last_used: u64,
-}
-
-/// Run-time uploads of at least this many texels (a movie's picture, a new
-/// one every frame) go as soon as a frame does not upload them.
-const BIG_UPLOAD: u64 = 256 * 256;
-/// Smaller uploads (lines of text, a cursor's icon) are kept this many
-/// frames after their last use, for when they come back.
-const UPLOAD_KEEP: u64 = 300;
-
-fn sampler_index(filter: Filter, wrap: Wrap) -> usize {
-    (filter == Filter::Linear) as usize * 2 + (wrap == Wrap::Clamp) as usize
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-struct PipeKey {
-    blend: Option<Blend>,
-    test: ZTest,
-    /// Z writes.
-    write: bool,
-}
-
-struct Draw {
-    pipe: PipeKey,
-    tex: Option<TexKey>,
-    sampler: usize,
-    first: u32,
-    count: u32,
-    fix: u8,
-    scissor: Scissor,
-}
-
-struct Target {
-    color: wgpu::Texture,
-    view: wgpu::TextureView,
-    depth: wgpu::TextureView,
-    depth_texture: wgpu::Texture,
-    width: u32,
-    height: u32,
-}
-
-/// The GS: a frame buffer, a Z buffer, and what draws into them.
+/// The GS: what it draws on, and the triangles the CPU makes for it.
 pub struct Gs {
-    gpu: Gpu,
-    shader: wgpu::ShaderModule,
-    layout: wgpu::PipelineLayout,
-    tex_layout: wgpu::BindGroupLayout,
-    samplers: Vec<wgpu::Sampler>,
-    pipelines: HashMap<PipeKey, wgpu::RenderPipeline>,
-    textures: HashMap<TexKey, GpuTex>,
-    missing: HashSet<TexKey>,
-    white: GpuTex,
-    target: Target,
-    /// This frame's copies of the frame buffer, by [`TexKey::Copy`] index.
-    copies: Vec<GpuTex>,
-    /// The last frame's picture ([`TexKey::Previous`]), target-sized.
-    previous: Option<GpuTex>,
-    /// The shadow packets' steps ([`Cmd::Shadow`]).
-    shadow: shadow::ShadowGpu,
-    /// Frames rendered, for the uploads' ages.
-    frame_no: u64,
-    /// The last frame's [`Frame::field_mode`].
-    field_mode: bool,
-    /// Not the GS's: the frame buffer this many times the frame's size each
-    /// way ([`Renderer::set_scale`]); the draws keep the frame's coordinates.
-    scale: u32,
-    /// Not the GS's: how the rules want the frames drawn ([`Renderer::set_looks`]).
-    looks: piney_render::Looks,
+    pub canvas: Canvas,
+    stage: Stage,
     /// The last frame's vertices, for timing tools and tests.
     vertices: usize,
     /// The vertex buffers, kept from frame to frame: each holds the next
     /// `chunk` vertices of the frame, within the device's buffer size.
     vertex_buffers: Vec<wgpu::Buffer>,
     chunk: usize,
-    pub assets: Assets,
 }
 
 impl Gs {
     pub fn new(gpu: Gpu, assets: Assets) -> Self {
-        let Gpu { device, queue, .. } = &gpu;
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("gs"),
-            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
-        });
-        let tex_layout = texture_layout(device);
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("gs"),
-            bind_group_layouts: &[Some(&tex_layout)],
-            immediate_size: 0,
-        });
-        let samplers = [
-            (Filter::Nearest, Wrap::Repeat),
-            (Filter::Nearest, Wrap::Clamp),
-            (Filter::Linear, Wrap::Repeat),
-            (Filter::Linear, Wrap::Clamp),
-        ]
-        .map(|(f, w)| {
-            let filter = if f == Filter::Linear { wgpu::FilterMode::Linear } else { wgpu::FilterMode::Nearest };
-            let mode = if w == Wrap::Clamp { wgpu::AddressMode::ClampToEdge } else { wgpu::AddressMode::Repeat };
-            device.create_sampler(&wgpu::SamplerDescriptor {
-                label: None,
-                address_mode_u: mode,
-                address_mode_v: mode,
-                mag_filter: filter,
-                min_filter: filter,
-                ..Default::default()
-            })
-        })
-        .to_vec();
-        let white = upload(device, queue, &tex_layout, &samplers, 1, 1, &[255; 4]);
-        let shadow = shadow::ShadowGpu::new(device, TARGET_FORMAT);
-        let target = make_target(device, piney_render::SCREEN_WIDTH.into(), piney_render::SCREEN_HEIGHT.into());
-        let chunk = vertex_chunk(device.limits().max_buffer_size);
-        Gs {
-            gpu,
-            shader,
-            layout,
-            tex_layout,
-            samplers,
-            pipelines: HashMap::new(),
-            textures: HashMap::new(),
-            missing: HashSet::new(),
-            white,
-            target,
-            copies: Vec::new(),
-            previous: None,
-            shadow,
-            frame_no: 0,
-            field_mode: false,
-            scale: 1,
-            looks: piney_render::Looks::default(),
-            vertices: 0,
-            vertex_buffers: Vec::new(),
-            chunk,
-            assets,
-        }
+        let canvas = Canvas::new(gpu, assets);
+        let stage = stage(&canvas);
+        let chunk = vertex_chunk(canvas.gpu().device.limits().max_buffer_size);
+        Gs { canvas, stage, vertices: 0, vertex_buffers: Vec::new(), chunk }
     }
 
     /// A GS with no window, on the process's own device: for tests and
@@ -382,7 +56,7 @@ impl Gs {
             let need = part.len() as u64 * unit;
             if self.vertex_buffers.get(n).is_none_or(|b| b.size() < need) {
                 let size = need.next_power_of_two().min(self.chunk as u64 * unit);
-                let buffer = self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                let buffer = self.canvas.gpu().device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("gs vertices"),
                     size,
                     usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
@@ -393,561 +67,88 @@ impl Gs {
                     None => self.vertex_buffers.push(buffer),
                 }
             }
-            self.gpu.queue.write_buffer(&self.vertex_buffers[n], 0, bytemuck::cast_slice(part));
-        }
-    }
-
-    /// Draw the frame's vertices `range`, from each buffer it lies in. The
-    /// chunk is whole triangles and every draw starts on one, so a draw
-    /// split between two buffers splits between triangles.
-    fn draw_chunked(&self, pass: &mut wgpu::RenderPass<'_>, range: std::ops::Range<u32>) {
-        let chunk = self.chunk as u32;
-        let mut at = range.start;
-        while at < range.end {
-            let n = at / chunk;
-            let end = range.end.min((n + 1) * chunk);
-            pass.set_vertex_buffer(0, self.vertex_buffers[n as usize].slice(..));
-            pass.draw(at - n * chunk..end - n * chunk, 0..1);
-            at = end;
-        }
-    }
-
-    /// The texture a draw binds.
-    fn bound(&self, key: &TexKey) -> Option<&GpuTex> {
-        match key {
-            TexKey::Copy(n) => self.copies.get(*n),
-            TexKey::Previous => self.previous.as_ref(),
-            _ => self.textures.get(key),
-        }
-    }
-
-    /// An empty texture of the frame buffer's format that the target can be
-    /// copied into and drawn from; it starts as zeros.
-    fn copy_texture(&self, width: u32, height: u32) -> GpuTex {
-        let texture = self.gpu.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("frame buffer copy"),
-            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: TARGET_FORMAT,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
-        gpu_tex(&self.gpu.device, &self.tex_layout, &self.samplers, texture, width, height)
-    }
-
-    /// A file texture on the GPU, uploaded on first use; its size.
-    fn texture(&mut self, key: &TexKey) -> Option<(u32, u32)> {
-        if let Some(t) = self.textures.get(key) {
-            return Some((t.width, t.height));
-        }
-        if self.missing.contains(key) {
-            return None;
-        }
-        let TexKey::Ccs { file, texture, clut } = key else { return None };
-        match self.assets.image(file, *texture, *clut) {
-            Some(img) => {
-                let t = upload(
-                    &self.gpu.device,
-                    &self.gpu.queue,
-                    &self.tex_layout,
-                    &self.samplers,
-                    img.width,
-                    img.height,
-                    &img.rgba,
-                );
-                let size = (t.width, t.height);
-                self.textures.insert(key.clone(), t);
-                Some(size)
-            }
-            None => {
-                tracing::warn!("gs: no texture {texture} / clut {clut} in {file}");
-                self.missing.insert(key.clone());
-                None
-            }
+            self.canvas.gpu().queue.write_buffer(&self.vertex_buffers[n], 0, bytemuck::cast_slice(part));
         }
     }
 }
 
 impl Renderer for Gs {
-    fn gpu(&self) -> &Gpu {
-        &self.gpu
+    fn canvas(&self) -> &Canvas {
+        &self.canvas
+    }
+
+    fn canvas_mut(&mut self) -> &mut Canvas {
+        &mut self.canvas
     }
 
     fn renew(&mut self, gpu: Gpu) {
-        let none = Assets::new(self.assets.archive().clone());
-        let assets = std::mem::replace(&mut self.assets, none);
-        *self = Gs { scale: self.scale, looks: self.looks, ..Gs::new(gpu, assets) };
+        self.canvas.renew(gpu);
+        self.stage = stage(&self.canvas);
+        self.chunk = vertex_chunk(self.canvas.gpu().device.limits().max_buffer_size);
+        self.vertex_buffers.clear();
     }
 
     fn render(&mut self, frame: &Frame) {
-        if self.gpu.lost() {
+        if self.canvas.gpu().lost() {
             return;
         }
-        let (w, h) = (u32::from(frame.width.max(1)), u32::from(frame.height.max(1)));
-        // The frame buffer's pixels: the frame's at the scale.
-        let k = self.scale;
-        let (pw, ph) = (w * k, h * k);
-        if (pw, ph) != (self.target.width, self.target.height) {
-            self.target = make_target(&self.gpu.device, pw, ph);
-        }
-        let screen = Screen { width: w as f32, height: h as f32, scale: k as f32 };
-        self.field_mode = frame.field_mode;
-
-        self.frame_no += 1;
-        let now = self.frame_no;
-        let mut uploads: HashMap<u32, TexKey> = HashMap::new();
-        for u in &frame.uploads {
-            let mut hasher = DefaultHasher::new();
-            u.hash(&mut hasher);
-            let key = TexKey::Upload(hasher.finish());
-            if let Some(t) = self.textures.get_mut(&key) {
-                t.last_used = now;
-            } else {
-                let img = piney_render::assets::upload_image(u);
-                let mut t = upload(
-                    &self.gpu.device,
-                    &self.gpu.queue,
-                    &self.tex_layout,
-                    &self.samplers,
-                    img.width,
-                    img.height,
-                    &img.rgba,
-                );
-                t.last_used = now;
-                self.textures.insert(key.clone(), t);
-            }
-            uploads.insert(u.id, key);
-        }
-        // Run-time textures this frame did not upload go: big ones at once,
-        // the rest once unused for `UPLOAD_KEEP` frames.
-        self.textures.retain(|k, t| {
-            let big = u64::from(t.width) * u64::from(t.height) >= BIG_UPLOAD;
-            !matches!(k, TexKey::Upload(_)) || t.last_used == now || (!big && now - t.last_used < UPLOAD_KEEP)
-        });
-
+        let steps = self.canvas.steps(frame);
+        let screen = Screen {
+            width: f32::from(frame.width.max(1)),
+            height: f32::from(frame.height.max(1)),
+            scale: self.canvas.scale() as f32,
+        };
         let mut verts: Vec<GVertex> = Vec::new();
-        let mut draws: Vec<Draw> = Vec::new();
-        let mut copies: Vec<FrameCopy> = Vec::new();
-        // The shadow packets, by where they stand among the draws.
-        let mut shadows: Vec<(usize, &piney_render::ShadowPass)> = Vec::new();
-        for cmd in &frame.cmds {
-            match cmd {
-                Cmd::Prim(p) => {
-                    let (tex, size, sampler, texture) = match &p.state.texture {
-                        Some(ts) => {
-                            let key = match &ts.tex {
-                                TexRef::Ccs { file, texture, clut } => {
-                                    Some(TexKey::Ccs { file: file.clone(), texture: *texture, clut: *clut })
-                                }
-                                TexRef::Upload(id) => uploads.get(id).cloned(),
-                                &TexRef::FrameBuffer { x, y, width, height } => {
-                                    copies.push(FrameCopy {
-                                        before: draws.len(),
-                                        x: x.into(),
-                                        y: y.into(),
-                                        width: width.max(1).into(),
-                                        height: height.max(1).into(),
-                                    });
-                                    Some(TexKey::Copy(copies.len() - 1))
-                                }
-                                TexRef::PreviousFrame => Some(TexKey::Previous),
-                                // The whole frame copied; the shader reads it
-                                // through the smaller texture's grid.
-                                TexRef::ScaledFrame { .. } | TexRef::SampledFrame { .. } => {
-                                    copies.push(FrameCopy { before: draws.len(), x: 0, y: 0, width: w, height: h });
-                                    Some(TexKey::Copy(copies.len() - 1))
-                                }
-                            };
-                            let size = match (&key, &ts.tex) {
-                                (
-                                    _,
-                                    &TexRef::ScaledFrame { width, height } | &TexRef::SampledFrame { width, height },
-                                ) => Some((u32::from(width).max(1), u32::from(height).max(1))),
-                                (Some(TexKey::Copy(n)), _) => Some((copies[*n].width, copies[*n].height)),
-                                (Some(TexKey::Previous), _) => Some((w, h)),
-                                _ => key.as_ref().and_then(|k| self.texture(k)),
-                            };
-                            let key = key.filter(|_| size.is_some());
-                            (key, size, sampler_index(ts.filter, ts.wrap), Some((ts.func, ts.use_alpha)))
-                        }
-                        None => (None, None, 0, None),
-                    };
-                    let params = Params::new(texture.filter(|_| tex.is_some()), p.state.alpha_test);
-                    let first = verts.len() as u32;
-                    let fog = p.state.fog.map(|f| match p.state.blend {
-                        // Not the GS's: a glow that fades in the fog.
-                        Some(b) if self.looks.glows_fade && convert::additive(b) => {
-                            piney_render::Fog { colour: [0; 3], ..f }
-                        }
-                        _ => f,
-                    });
-                    verts.extend(convert::prim(p, size, screen, params, fog));
-                    let fix = p.state.blend.map_or(0, |b| b.fix);
-                    let pipe = PipeKey { blend: p.state.blend, test: p.state.depth.test, write: p.state.depth.write };
-                    push(
-                        &mut verts,
-                        &mut draws,
-                        Draw { pipe, tex, sampler, first, count: 0, fix, scissor: p.state.scissor },
-                        p.state.alpha_test,
-                    );
-                }
-                Cmd::Shadow(sh) => shadows.push((draws.len(), sh)),
-                Cmd::Model(m) => {
-                    let Some(file) = self.assets.file(&m.file) else { continue };
-                    let Some(model) = file.models.get(&m.model) else { continue };
-                    let to_screen = Mat4::from_cols_array_2d(&m.to_screen);
-                    let nodes: Vec<Mat4> = m.nodes.iter().map(Mat4::from_cols_array_2d).collect();
-                    let pipe = PipeKey { blend: m.state.blend, test: m.state.depth.test, write: m.state.depth.write };
-                    let fog = convert::fog_word(
-                        m.fog.or(m.depth_fog.map(|d| piney_render::Fog { f: 0xff, colour: d.colour })),
-                    );
-                    let fix = m.state.blend.map_or(0, |b| b.fix);
-                    // A texture put in place of the materials': the frame
-                    // buffer copied once, before the command's first draw.
-                    let swap = match m.edits.as_ref().and_then(|e| e.tex.as_ref()) {
-                        Some(&TexRef::FrameBuffer { x, y, width, height }) => {
-                            copies.push(FrameCopy {
-                                before: draws.len(),
-                                x: x.into(),
-                                y: y.into(),
-                                width: width.max(1).into(),
-                                height: height.max(1).into(),
-                            });
-                            Some(TexKey::Copy(copies.len() - 1))
-                        }
-                        // The frame point-sampled small: the whole frame
-                        // copied, read through the copy's grid.
-                        Some(&TexRef::SampledFrame { .. }) => {
-                            copies.push(FrameCopy { before: draws.len(), x: 0, y: 0, width: w, height: h });
-                            Some(TexKey::Copy(copies.len() - 1))
-                        }
-                        Some(TexRef::Ccs { file, texture, clut }) => {
-                            Some(TexKey::Ccs { file: file.clone(), texture: *texture, clut: *clut })
-                        }
-                        _ => None,
-                    };
-                    let sampled = match m.edits.as_ref().and_then(|e| e.tex.as_ref()) {
-                        Some(&TexRef::SampledFrame { width, height }) => Some((width, height)),
-                        _ => None,
-                    };
-                    // The texture coordinates the EE wrote over the model's.
-                    let edited_st;
-                    let model = match &m.edits {
-                        Some(e) if !e.st.is_empty() => {
-                            let mut md = model.clone();
-                            for &(mi, v, st) in &e.st {
-                                if let Some(uv) = md.mmats.get_mut(mi as usize).and_then(|x| x.uvs.get_mut(v as usize))
-                                {
-                                    *uv = st;
-                                }
-                            }
-                            edited_st = md;
-                            &edited_st
-                        }
-                        _ => model,
-                    };
-                    for d in &m.mmats {
-                        let Some(mm) = model.mmats.get(d.index as usize) else { continue };
-                        let material = mm.material.and_then(|mat| file.scene.materials.get(&mat).copied());
-                        let key = swap.clone().or_else(|| {
-                            material.and_then(|mat| {
-                                // ccClump::ChangeTex: another texture for this
-                                // material, with its own palette.
-                                let texture = mm
-                                    .material
-                                    .and_then(|o| m.tex_swaps.iter().find(|(from, _)| *from == o))
-                                    .map_or(mat.texture, |s| s.1);
-                                let t = file.texture(texture)?;
-                                let clut = piney_render::clut_of(&m.clut_swaps, mm.material, t.clut);
-                                Some(TexKey::Ccs { file: m.file.clone(), texture, clut })
-                            })
-                        });
-                        let size = match &key {
-                            Some(TexKey::Copy(n)) => Some((copies[*n].width, copies[*n].height)),
-                            _ => key.as_ref().and_then(|k| self.texture(k)),
-                        };
-                        let key = key.filter(|_| size.is_some());
-                        // The test's method and fail from the state, its
-                        // reference from the mmat.
-                        let test = match m.state.alpha_test {
-                            AlphaTest::On { method, fail, .. } => {
-                                AlphaTest::On { method, reference: d.alpha_ref, fail }
-                            }
-                            AlphaTest::Off => AlphaTest::Off,
-                        };
-                        let mut params = Params::new(key.as_ref().map(|_| (m.tex.func, m.tex.use_alpha)), test);
-                        if m.fog.is_some() {
-                            params.0 |= Params::FOG;
-                        } else if m.depth_fog.is_some() {
-                            params.0 |= Params::FOG | Params::DEPTH_FOG;
-                        }
-                        let first = verts.len() as u32;
-                        let targets: Vec<(&piney_data::model::Model, f32)> =
-                            m.morph.iter().filter_map(|&(t, w)| file.models.get(&t).map(|t| (t, w))).collect();
-                        let mut morphed =
-                            if targets.is_empty() { None } else { model.morph(d.index as usize, &targets) };
-                        // What the EE wrote into this mmat's vertices.
-                        let mut colours = None;
-                        if let Some(e) = &m.edits {
-                            for &(_, v, z) in e.z.iter().filter(|e| e.0 == d.index) {
-                                let p = morphed.get_or_insert_with(|| mm.positions.clone());
-                                if let Some(p) = p.get_mut(v as usize) {
-                                    p[2] = z;
-                                }
-                            }
-                            for &(_, v, rgb) in e.rgb.iter().filter(|e| e.0 == d.index) {
-                                let c = colours.get_or_insert_with(|| mm.colours.clone());
-                                if let Some(c) = c.get_mut(v as usize) {
-                                    c[..3].copy_from_slice(&rgb);
-                                }
-                            }
-                        }
-                        verts.extend(convert::mmat(
-                            model,
-                            d,
-                            convert::MmatInput {
-                                morphed: morphed.as_deref(),
-                                colours: colours.as_deref(),
-                                to_screen,
-                                nodes: &nodes,
-                                lights: m.lights.as_ref(),
-                                reject_outside: m.reject_outside,
-                                div_z: m.div_z,
-                                screen,
-                                params,
-                                fog,
-                                depth_fog: if m.fog.is_none() { m.depth_fog.as_ref() } else { None },
-                            },
-                        ));
-                        if let (Some((sw, sh)), true) = (sampled, swap.is_some() && key == swap) {
-                            let nearest = if m.tex.filter == Filter::Nearest { Params::SAMPLED_NEAREST } else { 0 };
-                            for v in &mut verts[first as usize..] {
-                                v.params |= Params::SAMPLED | nearest;
-                                v.region = u32::from(sw) | u32::from(sh) << 16;
-                            }
-                        }
-                        let sampler = sampler_index(m.tex.filter, d.wrap);
-                        let draw = Draw { pipe, tex: key, sampler, first, count: 0, fix, scissor: m.state.scissor };
-                        push(&mut verts, &mut draws, draw, test);
-                    }
-                }
+        let mut drawn = Vec::with_capacity(steps.len());
+        for step in steps {
+            match step {
+                Step::Draw(d) => push(&mut verts, &mut drawn, d, screen),
+                Step::Copy(n) => drawn.push(Step::Copy(n)),
+                Step::Shadow(sh) => drawn.push(Step::Shadow(sh)),
             }
         }
-        for d in &draws {
-            if !self.pipelines.contains_key(&d.pipe) {
-                let p = make_pipeline(&self.gpu.device, &self.layout, &self.shader, d.pipe);
-                self.pipelines.insert(d.pipe, p);
+        for step in &drawn {
+            if let Step::Draw((call, _)) = step {
+                self.stage.prepare(self.canvas.gpu(), call.pipe);
             }
         }
-
         self.vertices = verts.len();
         self.fill_vertex_buffers(&verts);
-        let mut encoder = self.gpu.device.create_command_encoder(&Default::default());
-        // The last frame's picture, taken before this frame clears it.
-        if frame.reads_previous() {
-            if self.previous.as_ref().is_none_or(|p| (p.width, p.height) != (pw, ph)) {
-                self.previous = Some(self.copy_texture(pw, ph));
-            }
-            if let Some(p) = &self.previous {
-                copy_region(&mut encoder, &self.target.color, &p.texture, 0, 0, pw, ph);
-            }
-        }
-        self.copies = copies.iter().map(|c| self.copy_texture(c.width * k, c.height * k)).collect();
-        let [r, g, b, _] = frame.clear.0.map(|c| f64::from(c) / 255.0);
-        // One pass per run of draws between frame-buffer copies and shadow
-        // packets; the first clears, the rest keep the picture and the Z
-        // buffer.
-        let (mut next, mut clear) = (0, true);
-        let mut pending = copies.iter().enumerate().peekable();
-        let mut pending_shadows = shadows.iter().peekable();
-        loop {
-            let stop = pending
-                .peek()
-                .map_or(draws.len(), |(_, c)| c.before)
-                .min(pending_shadows.peek().map_or(draws.len(), |s| s.0));
-            {
-                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("gs"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &self.target.view,
-                        depth_slice: None,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: if clear {
-                                wgpu::LoadOp::Clear(wgpu::Color { r, g, b, a: 0.0 })
-                            } else {
-                                wgpu::LoadOp::Load
-                            },
-                            store: wgpu::StoreOp::Store,
-                        },
-                    })],
-                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                        view: &self.target.depth,
-                        // GS Z 0, the farthest.
-                        depth_ops: Some(wgpu::Operations {
-                            load: if clear { wgpu::LoadOp::Clear(0.0) } else { wgpu::LoadOp::Load },
-                            store: wgpu::StoreOp::Store,
-                        }),
-                        stencil_ops: None,
-                    }),
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                });
-                for d in &draws[next..stop] {
-                    // SCISSOR_1, inclusive, within the frame buffer.
-                    let s = d.scissor;
-                    let (x0, y0) = ((u32::from(s.x0) * k).min(pw), (u32::from(s.y0) * k).min(ph));
-                    let (x1, y1) = (((u32::from(s.x1) + 1) * k).min(pw), ((u32::from(s.y1) + 1) * k).min(ph));
-                    if x1 <= x0 || y1 <= y0 {
-                        continue;
-                    }
-                    pass.set_scissor_rect(x0, y0, x1 - x0, y1 - y0);
-                    pass.set_pipeline(&self.pipelines[&d.pipe]);
-                    let tex = d.tex.as_ref().and_then(|k| self.bound(k)).unwrap_or(&self.white);
-                    pass.set_bind_group(0, &tex.groups[d.sampler], &[]);
-                    let f = f64::from(d.fix) / 128.0;
-                    pass.set_blend_constant(wgpu::Color { r: f, g: f, b: f, a: f });
-                    self.draw_chunked(&mut pass, d.first..d.first + d.count);
-                }
-            }
-            (next, clear) = (stop, false);
-            if pending.peek().is_none() && pending_shadows.peek().is_none() {
-                break;
-            }
-            // At this point: the shadow packets first (a copy taken here
-            // sees them, as it follows them in the list), then the copies.
-            while let Some((_, sh)) = pending_shadows.next_if(|s| s.0 == stop) {
-                let depth = self.target.depth_texture.create_view(&Default::default());
-                let gpu = shadow::Gpu { device: &self.gpu.device, queue: &self.gpu.queue, encoder: &mut encoder };
-                let target = shadow::Target { frame: &self.target.view, depth: &depth, size: (pw, ph), scale: k };
-                self.shadow.run(gpu, target, sh);
-            }
-            while let Some((n, c)) = pending.next_if(|(_, c)| c.before == stop) {
-                let (x, y) = (c.x * k as i32, c.y * k as i32);
-                copy_region(&mut encoder, &self.target.color, &self.copies[n].texture, x, y, c.width * k, c.height * k);
-            }
-        }
-        self.gpu.queue.submit([encoder.finish()]);
-    }
-
-    fn picture(&self) -> Picture<'_> {
-        Picture { view: &self.target.view, field_mode: self.field_mode }
-    }
-
-    fn target_size(&self) -> (u32, u32) {
-        (self.target.width, self.target.height)
-    }
-
-    fn read_back(&self) -> Vec<u8> {
-        let (width, height) = (self.target.width, self.target.height);
-        if self.gpu.lost() {
-            return [0, 0, 0, 255].repeat((width * height) as usize);
-        }
-        let row = (width * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-        let readback = self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("readback"),
-            size: u64::from(row * height),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
+        let (stage, buffers, chunk) = (&self.stage, &self.vertex_buffers, self.chunk as u32);
+        self.canvas.draw(frame, &drawn, |pass, call, range| {
+            pass.set_pipeline(stage.pipeline(&call.pipe));
+            draw_chunked(pass, buffers, chunk, range.clone());
         });
-        let mut encoder = self.gpu.device.create_command_encoder(&Default::default());
-        encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture: &self.target.color,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &readback,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(row),
-                    rows_per_image: Some(height),
-                },
-            },
-            wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-        );
-        self.gpu.queue.submit([encoder.finish()]);
-        readback.map_async(wgpu::MapMode::Read, .., |_| {});
-        let polled = self.gpu.device.poll(wgpu::PollType::wait_indefinitely());
-        // A lost device reads back black.
-        let black = || [0, 0, 0, 255].repeat((width * height) as usize);
-        let Ok(data) = polled.map_err(|_| ()).and_then(|_| readback.get_mapped_range(..).map_err(|_| ())) else {
-            return black();
-        };
-        let mut out = Vec::with_capacity((width * height * 4) as usize);
-        for y in 0..height as usize {
-            out.extend_from_slice(&data[y * row as usize..y * row as usize + width as usize * 4]);
-        }
-        // The frame buffer's alpha is the GS's, not an opacity.
-        out.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p[3] = 255);
-        out
-    }
-
-    /// Copies of the frame buffer, scissors and the shadow packets follow;
-    /// at 1 it is the GS's own size.
-    fn set_scale(&mut self, n: u32) {
-        self.scale = n.clamp(1, 8);
-    }
-
-    fn set_looks(&mut self, looks: piney_render::Looks) {
-        self.looks = looks;
-    }
-
-    fn set_archive(&mut self, archive: Arc<Archive>) {
-        self.assets.set_archive(archive);
-        self.textures.retain(|k, _| matches!(k, TexKey::Upload(_)));
-        self.missing.clear();
-    }
-
-    fn set_overlay(&mut self, overlay: Option<Arc<Archive>>) {
-        if self.assets.set_overlay(overlay) {
-            self.textures.retain(|k, _| matches!(k, TexKey::Upload(_)));
-            self.missing.clear();
-        }
     }
 
     fn memory(&self) -> Memory {
-        let texels = |t: &GpuTex| u64::from(t.width) * u64::from(t.height);
-        let uploads = self.textures.iter().filter(|(k, _)| matches!(k, TexKey::Upload(_)));
-        let (files, file_bytes) = self.assets.held();
-        let gpu = self.gpu.device.generate_allocator_report().map(|r| GpuHeap {
-            allocated: r.total_allocated_bytes,
-            reserved: r.total_reserved_bytes,
-            blocks: r.blocks.len(),
-            allocations: r.allocations.len(),
-        });
         Memory {
-            file_textures: self.textures.len() - uploads.clone().count(),
-            uploads: uploads.count(),
-            texture_bytes: 4 * self
-                .textures
-                .values()
-                .chain(&self.copies)
-                .chain(&self.previous)
-                .map(texels)
-                .sum::<u64>(),
-            target_bytes: 8 * u64::from(self.target.width) * u64::from(self.target.height),
             vertex_bytes: self.vertex_buffers.iter().map(wgpu::Buffer::size).sum(),
-            pipelines: self.pipelines.len(),
-            files,
-            file_bytes,
-            gpu,
+            pipelines: self.stage.made(),
+            ..self.canvas.memory()
         }
     }
 
     fn counts(&self) -> (usize, usize) {
-        (self.textures.len(), self.pipelines.len())
+        let (files, uploads) = self.canvas.textures().held();
+        (files + uploads, self.stage.made())
     }
 
     fn vertices(&self) -> usize {
         self.vertices
     }
+}
+
+/// The vertices as they are, then the pixel stage.
+fn stage(canvas: &Canvas) -> Stage {
+    const ATTRIBUTES: [wgpu::VertexAttribute; 7] = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x2, 2 => Float32x4, 3 => Uint32, 4 => Uint32, 5 => Float32, 6 => Uint32];
+    let vertices = wgpu::VertexBufferLayout {
+        array_stride: std::mem::size_of::<GVertex>() as u64,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &ATTRIBUTES,
+    };
+    let groups = [Some(canvas.textures().layout())];
+    Stage::new(canvas.gpu(), "gs", include_str!("vertex.wgsl"), &groups, Some(vertices))
 }
 
 /// Vertices per vertex buffer: as many whole triangles as a buffer of the
@@ -957,254 +158,45 @@ fn vertex_chunk(max_buffer_size: u64) -> usize {
     (n.min(u64::from(u32::MAX)) as usize / 3 * 3).max(3)
 }
 
-/// Finish a draw whose vertices run from `draw.first` to the end of
-/// `verts`. A draw whose failing alpha test still writes colour but not Z
-/// (AFAIL FB_ONLY, as the desktop's models draw) goes in two passes: colour
-/// everywhere with no Z write, then Z alone where the test passes. The GS
-/// does both per pixel; the two differ only where one draw overlaps itself.
-fn push(verts: &mut Vec<GVertex>, draws: &mut Vec<Draw>, mut draw: Draw, test: AlphaTest) {
-    draw.count = verts.len() as u32 - draw.first;
-    if draw.count == 0 {
+/// Draw the frame's vertices `range`, from each buffer it lies in. The
+/// chunk is whole triangles and every draw starts on one, so a draw
+/// split between two buffers splits between triangles.
+fn draw_chunked(pass: &mut wgpu::RenderPass<'_>, buffers: &[wgpu::Buffer], chunk: u32, range: Range<u32>) {
+    let mut at = range.start;
+    while at < range.end {
+        let n = at / chunk;
+        let end = range.end.min((n + 1) * chunk);
+        pass.set_vertex_buffer(0, buffers[n as usize].slice(..));
+        pass.draw(at - n * chunk..end - n * chunk, 0..1);
+        at = end;
+    }
+}
+
+/// `draw`'s vertices onto `verts`, and the draws they are for onto `drawn`:
+/// none without vertices, two for an FB_ONLY one ([`Draw::fb_only`]).
+fn push<'a>(verts: &mut Vec<GVertex>, drawn: &mut Vec<Step<'a, (Call, Range<u32>)>>, draw: Draw<'a>, screen: Screen) {
+    let first = verts.len();
+    match &draw.shape {
+        Shape::Prim { prim, size } => verts.extend(convert::prim(prim, *size, screen, draw.carried)),
+        Shape::Mmat { file, model, mmat } => verts.extend(convert::model_mmat(file, model, mmat, screen, draw.carried)),
+    }
+    let end = verts.len();
+    if end == first {
         return;
     }
-    // NEVER with FB_ONLY (the blended models'): colour always, Z never.
-    if let AlphaTest::On { method: Compare::Never, fail: AlphaFail::FbOnly, .. } = test {
-        draw.pipe.write = false;
-        draws.push(draw);
+    let range = |a: usize, b: usize| a as u32..b as u32;
+    if !draw.fb_only {
+        drawn.push(Step::Draw((draw.call, range(first, end))));
         return;
     }
-    // A test that cannot fail (GEQUAL 0 is the models' usual one) changes
-    // nothing.
-    let can_fail = !matches!(
-        test,
-        AlphaTest::On { method: Compare::Always, .. } | AlphaTest::On { method: Compare::GEqual, reference: 0, .. }
-    );
-    let split = draw.pipe.write && can_fail && matches!(test, AlphaTest::On { fail: AlphaFail::FbOnly, .. });
-    if !split {
-        draws.push(draw);
-        return;
-    }
-    // FB_ONLY: a pixel that fails keeps its colour but not its Z. The GS
-    // writes Z pixel by pixel in drawing order, so a model's nearer layer
-    // hides the farther ones drawn after it. The passing pixels are drawn
-    // first, with Z, in their order; the failing ones then add their colour
-    // without Z. Only where a failing pixel meets a passing one drawn after
-    // it in the same draw does the order differ from the GS's.
-    let range = draw.first as usize..;
-    let fails: Vec<GVertex> =
-        verts[range.clone()].iter().map(|v| GVertex { params: Params(v.params).pass_discards().0, ..*v }).collect();
-    for v in &mut verts[range] {
-        v.params = Params(v.params).fail_discards().0;
-    }
-    let fail_draw = Draw {
-        pipe: PipeKey { write: false, ..draw.pipe },
-        tex: draw.tex.clone(),
-        sampler: draw.sampler,
-        first: verts.len() as u32,
-        count: draw.count,
-        fix: draw.fix,
-        scissor: draw.scissor,
-    };
-    verts.extend(fails);
-    draws.push(draw);
-    draws.push(fail_draw);
-}
-
-fn texture_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("texture"),
-        entries: &[
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-        ],
-    })
-}
-
-fn make_target(device: &wgpu::Device, width: u32, height: u32) -> Target {
-    let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
-    let color = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("frame buffer"),
-        size,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: TARGET_FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-            | wgpu::TextureUsages::TEXTURE_BINDING
-            | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    });
-    let depth_texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("z buffer"),
-        size,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: DEPTH,
-        // The shadow packets read it.
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    });
-    let depth = depth_texture.create_view(&Default::default());
-    let view = color.create_view(&Default::default());
-    Target { color, view, depth, depth_texture, width, height }
-}
-
-fn upload(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    layout: &wgpu::BindGroupLayout,
-    samplers: &[wgpu::Sampler],
-    width: u32,
-    height: u32,
-    rgba: &[u8],
-) -> GpuTex {
-    let texture = device.create_texture_with_data(
-        queue,
-        &wgpu::TextureDescriptor {
-            label: None,
-            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            // The art's own values: the GS does not linearise texels.
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        },
-        wgpu::util::TextureDataOrder::LayerMajor,
-        rgba,
-    );
-    gpu_tex(device, layout, samplers, texture, width, height)
-}
-
-/// `texture` with a bind group per sampler.
-fn gpu_tex(
-    device: &wgpu::Device,
-    layout: &wgpu::BindGroupLayout,
-    samplers: &[wgpu::Sampler],
-    texture: wgpu::Texture,
-    width: u32,
-    height: u32,
-) -> GpuTex {
-    let view = texture.create_view(&Default::default());
-    let groups = samplers
-        .iter()
-        .map(|s| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: None,
-                layout,
-                entries: &[
-                    wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
-                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(s) },
-                ],
-            })
-        })
-        .collect();
-    GpuTex { texture, width, height, groups, last_used: 0 }
-}
-
-/// Copy the `width` x `height` rectangle of `src` at (`x`, `y`) to the
-/// corner of `dst`, texel (0, 0) from pixel (`x`, `y`); what lies outside
-/// `src` is left as `dst` has it.
-fn copy_region(
-    encoder: &mut wgpu::CommandEncoder,
-    src: &wgpu::Texture,
-    dst: &wgpu::Texture,
-    x: i32,
-    y: i32,
-    width: u32,
-    height: u32,
-) {
-    let clip = |at: i32, len: u32, size: u32| {
-        let lo = at.max(0) as i64;
-        let hi = (i64::from(at) + i64::from(len)).min(i64::from(size));
-        (hi > lo).then(|| (lo as u32, (lo - i64::from(at)) as u32, (hi - lo) as u32))
-    };
-    let (Some((sx, dx, w)), Some((sy, dy, h))) = (clip(x, width, src.width()), clip(y, height, src.height())) else {
-        return;
-    };
-    encoder.copy_texture_to_texture(
-        wgpu::TexelCopyTextureInfo {
-            texture: src,
-            mip_level: 0,
-            origin: wgpu::Origin3d { x: sx, y: sy, z: 0 },
-            aspect: wgpu::TextureAspect::All,
-        },
-        wgpu::TexelCopyTextureInfo {
-            texture: dst,
-            mip_level: 0,
-            origin: wgpu::Origin3d { x: dx, y: dy, z: 0 },
-            aspect: wgpu::TextureAspect::All,
-        },
-        wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
-    );
-}
-
-fn make_pipeline(
-    device: &wgpu::Device,
-    layout: &wgpu::PipelineLayout,
-    shader: &wgpu::ShaderModule,
-    key: PipeKey,
-) -> wgpu::RenderPipeline {
-    let attributes = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x2, 2 => Float32x4, 3 => Uint32, 4 => Uint32, 5 => Float32, 6 => Uint32];
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("gs"),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module: shader,
-            entry_point: Some("vs"),
-            compilation_options: Default::default(),
-            buffers: &[Some(wgpu::VertexBufferLayout {
-                array_stride: std::mem::size_of::<GVertex>() as u64,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &attributes,
-            })],
-        },
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            // The GS does not cull.
-            cull_mode: None,
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH,
-            depth_write_enabled: Some(key.write),
-            depth_compare: Some(convert::depth_compare(key.test)),
-            stencil: Default::default(),
-            bias: Default::default(),
-        }),
-        multisample: Default::default(),
-        fragment: Some(wgpu::FragmentState {
-            module: shader,
-            entry_point: Some("fs"),
-            compilation_options: Default::default(),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: TARGET_FORMAT,
-                blend: key.blend.map(convert::blend_state),
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-        }),
-        multiview_mask: None,
-        cache: None,
-    })
+    let params = draw.carried.params;
+    verts.extend_from_within(first..);
+    let (passing, failing) = verts[first..].split_at_mut(end - first);
+    passing.iter_mut().for_each(|v| v.params = params.fail_discards().0);
+    failing.iter_mut().for_each(|v| v.params = params.pass_discards().0);
+    let colour_only = Call { pipe: PipeKey { write: false, ..draw.call.pipe }, ..draw.call.clone() };
+    drawn.push(Step::Draw((draw.call, range(first, end))));
+    drawn.push(Step::Draw((colour_only, range(end, verts.len()))));
 }
 
 #[cfg(test)]
@@ -1216,8 +208,10 @@ mod tests {
     use piney_data::iso::Iso;
     use piney_render::gpu::filled;
     use piney_render::{
-        AlphaFail, AlphaTest, Compare, DrawState, Pcrtc, Presenter, Prim, PrimKind, Rgba, Vertex, ZTest,
+        AlphaFail, AlphaTest, Blend, Cmd, Compare, DrawState, Filter, Pcrtc, Presenter, Prim, PrimKind, Rgba, TexRef,
+        Vertex, Wrap, ZTest,
     };
+    use wgpu::util::DeviceExt;
 
     use super::*;
 
@@ -1308,7 +302,7 @@ mod tests {
     /// A GS on a device of the first adapter whose buffers may be at most
     /// `max_buffer_size` bytes.
     fn gs_limited(max_buffer_size: u64) -> Option<Gs> {
-        let assets = gs()?.assets;
+        let assets = gs()?.canvas.assets;
         let gpu = device(wgpu::Limits { max_buffer_size, ..Default::default() })?;
         Some(Gs::new(gpu, assets))
     }
@@ -1378,7 +372,7 @@ mod tests {
     fn a_lost_device_stops_the_drawing_and_a_new_one_resumes_it() {
         // A device of its own to destroy: the headless one is shared.
         let (Some(assets), Some(own), Some(another)) =
-            (gs().map(|g| g.assets), device(Default::default()), device(Default::default()))
+            (gs().map(|g| g.canvas.assets), device(Default::default()), device(Default::default()))
         else {
             return;
         };
@@ -1408,7 +402,7 @@ mod tests {
         gs.set_scale(2);
         gs.renew(another);
         assert!(!gs.gpu().lost());
-        assert_eq!(gs.scale, 2);
+        assert_eq!(gs.canvas.scale(), 2);
         gs.render(&frame);
         let img = gs.read_back();
         let Cmd::Prim(p) = &frame.cmds[5] else { unreachable!() };
@@ -1437,7 +431,7 @@ mod tests {
             pixels: vec![0x80; 16 * 16 * 4],
             clut: None,
         };
-        let uploads = |gs: &Gs| gs.textures.keys().filter(|k| matches!(k, TexKey::Upload(_))).count();
+        let uploads = |gs: &Gs| gs.canvas.textures().held().1;
         let mut frame = Frame::new();
         frame.uploads = vec![line.clone()];
         gs.render(&frame);
@@ -2145,10 +1139,10 @@ mod tests {
     #[test]
     fn modulate_at_0x80_is_the_texture() {
         let Some(mut gs) = gs() else { return };
-        let f = gs.assets.file("xddesk01").expect("xddesk01");
+        let f = gs.canvas.assets.file("xddesk01").expect("xddesk01");
         let t = f.textures.iter().find(|t| t.width(0) >= 16 && t.height(0) >= 16).expect("a texture");
         let (tex, clut, tw, th) = (t.object, t.clut, t.width(0), t.height(0));
-        let img = gs.assets.image("xddesk01", tex, clut).unwrap();
+        let img = gs.canvas.assets.image("xddesk01", tex, clut).unwrap();
         let mut frame = Frame::new();
         let state = DrawState {
             blend: None,

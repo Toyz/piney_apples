@@ -15,14 +15,14 @@ use super::*;
 
 /// Where a scene is measured from: the world playing, or its boss made.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Since {
+pub(super) enum Since {
     World,
     Boss,
 }
 
 /// Who holds the pad.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Player {
+pub(super) enum Player {
     /// The stick turned slowly round: Kite and the camera cross the place.
     Walks,
     /// Up to the nearest enemy of another race, and at it.
@@ -31,18 +31,18 @@ enum Player {
     Stands,
 }
 
-struct Case {
-    name: &'static str,
-    make: fn() -> Option<Session>,
-    since: Since,
-    player: Player,
+pub(super) struct Case {
+    pub(super) name: &'static str,
+    pub(super) make: fn() -> Option<Session>,
+    pub(super) since: Since,
+    pub(super) player: Player,
 }
 
 const fn case(name: &'static str, make: fn() -> Option<Session>, since: Since, player: Player) -> Case {
     Case { name, make, since, player }
 }
 
-const CASES: &[Case] = &[
+pub(super) const CASES: &[Case] = &[
     case("mac-anu", || in_town("infection", 0), Since::World, Player::Walks),
     case("dun-loireag", || in_town("infection", 1), Since::World, Player::Walks),
     case("carmina-gadelica", || in_town("quarantine", 2), Since::World, Player::Walks),
@@ -104,7 +104,7 @@ fn cpu_ms() -> f64 {
 }
 
 /// The party's HP kept full, and the pad for frame `f`.
-fn play(s: &mut Session, player: Player, f: u32) -> Raw {
+pub(super) fn play(s: &mut Session, player: Player, f: u32) -> Raw {
     let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
     let Stage::Area(a) = &mut s.stage else { return still };
     if !a.in_town() {
@@ -127,7 +127,7 @@ fn play(s: &mut Session, player: Player, f: u32) -> Raw {
     }
 }
 
-fn begun(s: &Session, since: Since) -> bool {
+pub(super) fn begun(s: &Session, since: Since) -> bool {
     let Stage::Area(a) = &s.stage else { return false };
     match since {
         Since::World => matches!(a.world().phase(), piney_world::Phase::Play(t) if t > 60),

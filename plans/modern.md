@@ -38,7 +38,7 @@ game depends only on the cores; which backend runs is a setting.
 
 | system | core (the contract) | Classic | Modern |
 | --- | --- | --- | --- |
-| picture | `piney-render` (made): the frame types (what the game asks to draw), the files they name, and with its `gpu` feature the `Renderer` trait, the device and the window's presenter | `piney-render-classic` (made): the GS drawn as the GS did | `piney-render-modern`: retained GPU resources, shader skinning and lighting, the render graph |
+| picture | `piney-render` (made): the frame types (what the game asks to draw), the files they name, and with its `gpu` feature the `Renderer` trait, the device and the window's presenter | `piney-render-classic` (made): the GS drawn as the GS did | `piney-render-modern` (made, worklog 716): retained GPU resources, shader skinning and lighting; then the render graph |
 | sound | `piney-sound` (made): everything checked against the game: the EE sound driver, the MIDI sequencer, the synthesizer's note, envelope and pitch logic, `se3d`, the voice and stream commands; its output is the SPU2 register-write stream plus the stream and voice PCM requests; an `AudioBackend` trait and the device output (cpal) | `piney-sound-classic` (made): the SPU2 model (2 x 24 voices, Gaussian interpolation, the SPU2 reverb) consuming those register writes | `piney-sound-modern`: the same writes read as voice events (key on and off, pitch, ADSR, volume, sample address) into a modern mixer with decoded PCM, buses, resampling and spatial audio |
 
 - The cut lies where the checks against the game already stop: the frame
@@ -73,18 +73,19 @@ game depends only on the cores; which backend runs is a setting.
    EE's arithmetic made cheaper with the same results (done, worklog 709;
    the step 9 to 23% shorter), and each pose worked out once instead of two
    or three times (done, worklog 710; the step another 8 to 18% shorter).
-2. **Retained resources.** Today every frame re-sends vertices and
-   allocates per draw. Upload each file's meshes, textures and palettes
-   once, keyed by stable ids (`FileId`, `ModelId`, `TexId`); the game's
-   frame names instances (mesh, transform, material parameters, skin
-   matrices, morph weights, UV scroll), not vertices. Persistent and ring
-   buffers, cached bind groups and pipelines, no per-frame textures.
-3. **The GPU does the per-vertex work.** Skinning, morphs, the VU1
-   lighting and the fog move into shaders (the same arithmetic, so the
-   faithful look survives); instancing and batching by material and
-   state, sorted to cut pipeline switches, with the draw order kept where
-   the game's blending depends on it (transparent passes in the game's
-   order).
+2. **Retained resources** (done, worklog 716; docs/port/renderers.md).
+   `piney-render-modern` sends each file's meshes once and each frame only
+   matrices, lights and a record a draw; textures and palettes were kept
+   already, by the canvas both renderers draw on, which now keeps its copy
+   textures and shadow buffers too. The draw's encode takes 0.15 to 0.6 ms
+   where Classic's takes 0.6 to 5.
+3. **The GPU does the per-vertex work** (done with 2, but for the batching).
+   Skinning, the VU1 lighting, the fog and the triangles VU1 drops or cuts
+   are in `mesh.wgsl`, the same arithmetic. Morphs and the vertices the EE
+   writes over (water) still come from the CPU. Instancing and batching by
+   material and state, with the draw order kept where the game's blending
+   depends on it, wait for a frame's cost on a real card to be known: at
+   50 to 450 draws a frame the encode no longer asks for it.
 4. **A render graph.** The frame-buffer tricks become passes: the boss
    blur and other feedback, water and heat haze sampling the scene colour,
    the game-over squeeze, fades, the deflicker filter, shadows. Each pass
@@ -109,6 +110,15 @@ game depends only on the cores; which backend runs is a setting.
    projected ones, better lighting, post effects (bloom, colour grading),
    all off in Classic. (Glows in fog are already a rule, `glows_fade`,
    on the `Draw` hook, GH 107.)
+8. **The finest models there are** (asked for 2026-12-23). The discs hold
+   one model a character, the same in the fields, the cut scenes and on all
+   four discs; the only lighter copies are Mac Anu's `MDL_obj_02lod` and
+   `MDL_obj_05lod` (3,879 and 1,062 triangles for 6,777 and 3,676), drawn
+   when the camera is well north of them, the gate one arrives at included.
+   Modern is to draw the full ones at any distance.
+   Finer characters are extras: the bodies smoothed on the GPU (curved
+   triangles from the stored normals), and replacement models in a texture
+   pack's way.
 
 ## Sound
 

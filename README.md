@@ -578,6 +578,7 @@ The port is a Cargo workspace under [`crates/`](crates/):
 | `piney-controls` | the host's controls as the PS2 pad: the gamepads as one source (gilrs's pads, its own HID reading of Sony's, the report descriptor parsed, and its own XInput reading of Windows's Xbox-type pads, merged so one pad seen twice is one, through a guard that counts only movement from where a control rests), the keyboard through its bindings, the rumble |
 | `piney-render` | what the game asks to be drawn: one frame as it hands it to the GS (primitives, model draws, run-time textures, blend and test state), the files it names, and the `Renderer` trait |
 | `piney-render-classic` | the renderer that draws those frames as the GS does, on wgpu, in the game's 512 x 448 frame buffer |
+| `piney-render-modern` | the renderer that keeps the meshes on the graphics card and runs VU1's programs there, for the same picture; not yet the default (`--renderer modern`) |
 | `piney-game` | the game from power-on: the title with its movies and intro stream, New Game, the desktop with the game's own event scripts, the Root Towns, fields and dungeons, their cut scenes, voices and sound; modes on the game's own frame clock, pad or keyboard in, GS frames out |
 | `piney-world` | The World: the Root Towns, fields and dungeons as their tasks run them, the camera, the characters, the party and its AI |
 | `piney-battle` | the battle's rules: stats, hits, skills, items, conditions, the enemies' and members' AI, Data Drain |

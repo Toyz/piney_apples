@@ -15,6 +15,7 @@ piney-input = { path = "crates/piney-input" }
 piney-controls = { path = "crates/piney-controls" }
 piney-render = { path = "crates/piney-render" }
 piney-render-classic = { path = "crates/piney-render-classic" }
+piney-render-modern = { path = "crates/piney-render-modern" }
 piney-sound = { path = "crates/piney-sound" }
 piney-sound-classic = { path = "crates/piney-sound-classic" }
 piney-desktop = { path = "crates/piney-desktop" }

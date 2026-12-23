@@ -40,6 +40,7 @@ PATHS = (
     ("crates/piney-world/", "world"),
     ("crates/piney-event/", "world"),
     ("crates/piney-render-classic/", "graphics"),
+    ("crates/piney-render-modern/", "graphics"),
     ("crates/piney-render/", "graphics"),
     ("crates/piney-effect/", "graphics"),
     ("crates/piney-viewer/", "graphics"),

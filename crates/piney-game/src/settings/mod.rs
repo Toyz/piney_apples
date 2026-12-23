@@ -18,6 +18,8 @@ use std::path::{Path, PathBuf};
 use piney_data::save::SaveData;
 
 use piney_controls::keyboard::Keycap;
+
+pub use crate::render::Kind as Renderer;
 pub use table::{Control, Key, Kind, Section, Setting, TABLE, Value};
 
 /// The Steam Deck's Game Mode (gamescope): the window fills the screen
@@ -101,6 +103,7 @@ pub struct Display {
     pub fullscreen: bool,
     /// The window's size out of fullscreen, in logical pixels.
     pub window: (u32, u32),
+    pub renderer: Renderer,
     pub render_scale: u32,
     pub vsync: bool,
     /// 0 for no cap.
@@ -264,6 +267,10 @@ impl Settings {
         Display {
             fullscreen: self.get(Key::Fullscreen).as_bool(),
             window: (int(Key::WindowWidth), int(Key::WindowHeight)),
+            renderer: match self.get(Key::Renderer) {
+                Value::Int(1) => Renderer::Modern,
+                _ => Renderer::Classic,
+            },
             render_scale: int(Key::RenderScale),
             vsync: self.get(Key::Vsync).as_bool(),
             fps_cap: int(Key::FpsCap),

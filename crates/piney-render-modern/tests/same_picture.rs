@@ -1,0 +1,142 @@
+//! The EE's own primitives drawn by both renderers: one picture. The models
+//! are the game's own test's (`a_town_is_the_same_picture`), which has a
+//! disc to read them from.
+
+use std::sync::Arc;
+
+use piney_data::archive::Archive;
+use piney_render::{
+    AlphaFail, AlphaTest, Assets, Blend, Cmd, Compare, Depth, DrawState, Filter, Fog, Frame, Prim, PrimKind, Renderer,
+    Rgba, Scissor, TexFunc, TexRef, TexState, Upload, UploadFormat, Vertex, Wrap, ZTest,
+};
+use piney_render_classic::Gs;
+use piney_render_modern::Modern;
+
+/// Both renderers over an empty archive; None with no GPU.
+fn both() -> Option<[Box<dyn Renderer>; 2]> {
+    let assets = || Assets::new(Arc::new(Archive::of_members(&[]).unwrap()));
+    match (Gs::headless(assets()), Modern::headless(assets())) {
+        (Ok(classic), Ok(modern)) => Some([Box::new(classic), Box::new(modern)]),
+        (Err(e), _) | (_, Err(e)) => {
+            eprintln!("no GPU ({e}); skipped");
+            None
+        }
+    }
+}
+
+const COLOURS: [Rgba; 5] = [
+    Rgba([0xc8, 0x10, 0x20, 0x80]),
+    Rgba([0x20, 0xb0, 0x30, 0x60]),
+    Rgba([0x30, 0x40, 0xf0, 0x40]),
+    Rgba([0xe0, 0xd0, 0x10, 0x20]),
+    Rgba([0x80, 0x80, 0x80, 0x80]),
+];
+
+/// Five points of a shape around (`x`, `y`), off the pixels' corners, their
+/// UVs past a 16-texel picture's edge.
+fn points(x: f32, y: f32) -> Vec<Vertex> {
+    let at = [(0.0, 0.0), (30.0625, 2.5), (3.75, 25.125), (33.4375, 28.0), (1.5, 40.9375)];
+    let colours = COLOURS.iter().copied();
+    let vertex = |((dx, dy), rgba)| Vertex { x: x + dx, y: y + dy, z: 1000, u: dx, v: dy, rgba };
+    at.into_iter().zip(colours).map(vertex).collect()
+}
+
+fn prim(kind: PrimKind, gouraud: bool, state: &DrawState, verts: Vec<Vertex>) -> Cmd {
+    Cmd::Prim(Prim { kind, gouraud, state: state.clone(), verts })
+}
+
+/// Every kind of primitive, flat and shaded, a row for each state: plain,
+/// blended, textured with each filter and wrap, fogged, scissored, an
+/// FB_ONLY test, the frame buffer read back.
+fn everything() -> Frame {
+    let mut frame = Frame::new();
+    frame.clear = Rgba::new(0x20, 0x30, 0x40, 0);
+    let pixels = (0..16u8).flat_map(|v| (0..16u8).flat_map(move |u| [u * 16, v * 16, (u ^ v) * 16, 0x40 + u * 4]));
+    frame.uploads.push(Upload {
+        id: 7,
+        width: 16,
+        height: 16,
+        format: UploadFormat::Psmct32,
+        pixels: pixels.collect(),
+        clut: None,
+    });
+    let texture = |tex, filter, wrap| Some(TexState { tex, func: TexFunc::Modulate, use_alpha: true, filter, wrap });
+    let plain = DrawState { blend: None, ..DrawState::sprite(Blend::MIX, None) };
+    let mixed = DrawState::sprite(Blend::MIX, None);
+    let near = DrawState { texture: texture(TexRef::Upload(7), Filter::Nearest, Wrap::Repeat), ..plain };
+    let smooth = DrawState { texture: texture(TexRef::Upload(7), Filter::Linear, Wrap::Clamp), ..mixed };
+    let fogged = DrawState { fog: Some(Fog { f: 0x60, colour: [0xf0, 0x80, 0x10] }), ..near.clone() };
+    let clipped = DrawState { scissor: Scissor { x0: 20, x1: 300, y0: 0, y1: 447 }, ..mixed.clone() };
+    let test = AlphaTest::On { method: Compare::GEqual, reference: 0x50, fail: AlphaFail::FbOnly };
+    let depth = Depth { test: ZTest::GEqual, write: true };
+    let fb_only = DrawState { alpha_test: test, depth, ..mixed.clone() };
+    let screen = TexRef::FrameBuffer { x: 0, y: 0, width: 64, height: 64 };
+    let copied = DrawState { texture: texture(screen, Filter::Linear, Wrap::Repeat), ..plain };
+    for (row, state) in [plain, mixed, near, smooth, fogged, clipped, fb_only, copied].iter().enumerate() {
+        let y = 4.0 + row as f32 * 48.0;
+        let shapes = [
+            (PrimKind::Sprite, 4),
+            (PrimKind::Triangles, 3),
+            (PrimKind::Strip, 5),
+            (PrimKind::Fan, 5),
+            // One vertex left over, which draws nothing.
+            (PrimKind::Triangles, 4),
+            (PrimKind::Sprite, 3),
+        ];
+        for (n, (kind, count)) in shapes.into_iter().enumerate() {
+            for gouraud in [false, true] {
+                let x = 6.0 + (n * 2 + usize::from(gouraud)) as f32 * 41.0;
+                let mut verts = points(x, y);
+                verts.truncate(count);
+                frame.cmds.push(prim(kind, gouraud, state, verts));
+            }
+        }
+    }
+    frame
+}
+
+/// The most two pictures' channels are apart.
+fn apart(a: &[u8], b: &[u8]) -> u8 {
+    assert_eq!(a.len(), b.len());
+    a.iter().zip(b).map(|(x, y)| x.abs_diff(*y)).max().unwrap_or(0)
+}
+
+#[test]
+fn primitives_are_the_same_picture() {
+    for scale in [1, 2, 3] {
+        let Some([mut classic, mut modern]) = both() else { return };
+        let frame = everything();
+        for g in [&mut classic, &mut modern] {
+            g.set_scale(scale);
+            g.render(&frame);
+        }
+        let picture = classic.read_back();
+        let colours: std::collections::HashSet<_> = picture.as_chunks::<4>().0.iter().collect();
+        assert!(colours.len() > 500, "something is drawn: {} colours", colours.len());
+        assert!(apart(&picture, &modern.read_back()) <= 1, "at scale {scale}");
+        assert_eq!(classic.vertices(), modern.vertices());
+    }
+}
+
+/// The last frame's picture read by the next, on both.
+#[test]
+fn the_previous_frame_is_the_same_picture() {
+    let Some(mut both) = both() else { return };
+    let mut next = Frame::new();
+    let before = TexState {
+        tex: TexRef::PreviousFrame,
+        func: TexFunc::Modulate,
+        use_alpha: false,
+        filter: Filter::Linear,
+        wrap: Wrap::Clamp,
+    };
+    let v = |x, y| Vertex { x, y, u: x, v: y, rgba: Rgba::NEUTRAL, ..Default::default() };
+    let state = DrawState { blend: None, ..DrawState::sprite(Blend::MIX, Some(before)) };
+    next.cmds.push(prim(PrimKind::Sprite, false, &state, vec![v(3.0, 5.0), v(400.0, 300.0)]));
+    let [classic, modern] = both.each_mut().map(|g| {
+        g.render(&everything());
+        g.render(&next);
+        g.read_back()
+    });
+    assert!(apart(&classic, &modern) <= 1);
+}

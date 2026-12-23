@@ -4,9 +4,10 @@
 
 use glam::{Mat3, Mat4, Vec3, Vec4};
 use piney_data::model::{self, Kind, Model};
-use piney_render::{
-    AlphaFail, AlphaTest, Blend, BlendAlpha, BlendColour, Prim, PrimKind, Rgba, TexFunc, TexRef, ZTest,
-};
+use piney_render::assets::File;
+use piney_render::canvas::Written;
+use piney_render::canvas::pixel::Carried;
+use piney_render::{MmatDraw, ModelDraw, Prim, PrimKind, Rgba};
 
 /// One vertex as the shader takes it.
 #[repr(C)]
@@ -19,17 +20,17 @@ pub struct GVertex {
     pub uv: [f32; 2],
     /// The GS colour, 0-255 per channel (0x80 = 1.0 under MODULATE).
     pub colour: [f32; 4],
-    /// [`Params`] bits.
+    /// [`Params`](piney_render::canvas::pixel::Params) bits.
     pub params: u32,
     /// The fog: F in bits 24-31, FOGCOL in 0-23 (red low), when
-    /// [`Params::FOG`] is set.
+    /// `Params::FOG` is set.
     pub fog: u32,
-    /// With [`Params::DEPTH_FOG`]: this vertex's F (VU1's fog by depth),
+    /// With `Params::DEPTH_FOG`: this vertex's F (VU1's fog by depth),
     /// which the shader interpolates in place of the word's.
     pub fog_f: f32,
-    /// With [`Params::REGION`]: REGION_REPEAT's MINU/MINV in bits 0-15
+    /// With `Params::REGION`: REGION_REPEAT's MINU/MINV in bits 0-15
     /// and MAXU/MAXV in 16-31 (the same both ways). With
-    /// [`Params::SCALED`]: the smaller copy's width in bits 0-15, its
+    /// `Params::SCALED`: the smaller copy's width in bits 0-15, its
     /// height in 16-31.
     pub region: u32,
 }
@@ -89,90 +90,14 @@ impl Screen {
     }
 }
 
-/// The per-command pixel state the shader reads, packed into one word:
-/// bits 0-1 TFX, 2 TCC, 3 textured, 4 alpha test on, 5-7 its method, 8-15
-/// its reference, 16-17 AFAIL, 18 fog, 19 passing pixels discarded, 20 the
-/// fog's F each vertex's own, 21 REGION_REPEAT, 22 a scaled copy of the
-/// frame.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Params(pub u32);
-
-impl Params {
-    /// PRIM.FGE: the fog stage runs.
-    pub const FOG: u32 = 1 << 18;
-    /// F from [`GVertex::fog_f`], interpolated.
-    pub const DEPTH_FOG: u32 = 1 << 20;
-    /// The texel at `(texel & MIN) | MAX` of [`GVertex::region`], unfiltered.
-    pub const REGION: u32 = 1 << 21;
-    /// The texture is the frame at full size, read as the smaller copy
-    /// [`TexRef::ScaledFrame`] of [`GVertex::region`]'s size would be.
-    pub const SCALED: u32 = 1 << 22;
-    /// The texture is the frame at full size, read as the point-sampled
-    /// copy [`TexRef::SampledFrame`] of [`GVertex::region`]'s size would
-    /// be; with [`Params::SAMPLED_NEAREST`], that copy read unfiltered.
-    pub const SAMPLED: u32 = 1 << 23;
-    pub const SAMPLED_NEAREST: u32 = 1 << 24;
-
-    /// The same, with a failing alpha test discarding the pixel: the first
-    /// pass of an FB_ONLY draw, colour and Z.
-    pub fn fail_discards(self) -> Params {
-        Params(self.0 & !(3 << 16))
-    }
-
-    /// The same, keeping only the pixels that fail the alpha test: the
-    /// second pass of an FB_ONLY draw, colour only.
-    pub fn pass_discards(self) -> Params {
-        Params(self.0 | 1 << 19)
-    }
-
-    pub fn new(texture: Option<(TexFunc, bool)>, test: AlphaTest) -> Params {
-        let mut p = 0;
-        if let Some((func, use_alpha)) = texture {
-            p |= func as u32 | u32::from(use_alpha) << 2 | 1 << 3;
-        }
-        if let AlphaTest::On { method, reference, fail } = test {
-            p |= 1 << 4 | (method as u32) << 5 | u32::from(reference) << 8 | (fail as u32) << 16;
-        }
-        Params(p)
-    }
-}
-
 fn colour(c: Rgba) -> [f32; 4] {
     c.0.map(f32::from)
 }
 
-/// Whether `b` adds the source onto the frame buffer: `(Cs - 0) * C + Cd`.
-pub fn additive(b: Blend) -> bool {
-    b.a == BlendColour::Source && b.b == BlendColour::Zero && b.d == BlendColour::Dest
-}
-
-/// A primitive's triangles, fogged by `fog` (its PRIM.FGE's, or the
-/// look's). `tex_size` normalises its texel coordinates.
-pub fn prim(
-    p: &Prim,
-    tex_size: Option<(u32, u32)>,
-    screen: Screen,
-    params: Params,
-    fog: Option<piney_render::Fog>,
-) -> Vec<GVertex> {
+/// A primitive's triangles. `tex_size` normalises its texel coordinates.
+pub fn prim(p: &Prim, tex_size: Option<(u32, u32)>, screen: Screen, carried: Carried) -> Vec<GVertex> {
     let (tw, th) = tex_size.map_or((1.0, 1.0), |(w, h)| (w as f32, h as f32));
-    let (params, region) = match p.state.texture.as_ref().map(|t| (&t.tex, t.wrap)) {
-        Some((&TexRef::ScaledFrame { width, height }, _)) if tex_size.is_some() => {
-            (Params(params.0 | Params::SCALED), u32::from(width) | u32::from(height) << 16)
-        }
-        Some((&TexRef::SampledFrame { width, height }, _)) if tex_size.is_some() => {
-            let nearest = p.state.texture.as_ref().is_some_and(|t| t.filter == piney_render::Filter::Nearest);
-            let bits = Params::SAMPLED | if nearest { Params::SAMPLED_NEAREST } else { 0 };
-            (Params(params.0 | bits), u32::from(width) | u32::from(height) << 16)
-        }
-        Some((_, piney_render::Wrap::Region { mask, fix })) => {
-            (Params(params.0 | Params::REGION), u32::from(mask) | u32::from(fix) << 16)
-        }
-        _ => (params, 0),
-    };
-    // PRIM.FGE: the one F the primitive's vertices carry.
-    let params = if fog.is_some() { Params(params.0 | Params::FOG) } else { params };
-    let fog = fog_word(fog);
+    let Carried { params, fog, region } = carried;
     let vertex = |x: f32, y: f32, z: u32, u: f32, v: f32, c: Rgba| GVertex {
         clip: screen.clip_2d(x, y, z),
         uv: [(u + TEXEL_BIAS) / tw, (v + TEXEL_BIAS) / th],
@@ -263,29 +188,43 @@ fn clip_near(tri: [ClipVertex; 3]) -> Vec<ClipVertex> {
     out
 }
 
-/// The fog word of [`GVertex::fog`].
-pub fn fog_word(fog: Option<piney_render::Fog>) -> u32 {
-    fog.map_or(0, |f| {
-        u32::from(f.f) << 24 | u32::from(f.colour[2]) << 16 | u32::from(f.colour[1]) << 8 | u32::from(f.colour[0])
-    })
-}
-
 /// What VU1 draws a model's mmats with: the matrices, the lights and the
-/// fog. `morphed` and `colours` are what the EE wrote over the stored
-/// positions and colours.
+/// fog. `morphed`, `colours` and `uvs` are what the EE wrote over the stored
+/// positions, colours and STs.
 #[derive(Clone, Copy)]
 pub struct MmatInput<'a> {
     pub morphed: Option<&'a [[i16; 3]]>,
     pub colours: Option<&'a [[u8; 4]]>,
+    pub uvs: Option<&'a [[u16; 2]]>,
     pub to_screen: Mat4,
     pub nodes: &'a [Mat4],
     pub lights: Option<&'a piney_render::Lights>,
     pub reject_outside: bool,
     pub div_z: f32,
     pub screen: Screen,
-    pub params: Params,
-    pub fog: u32,
+    pub carried: Carried,
     pub depth_fog: Option<&'a piney_render::DepthFog>,
+}
+
+/// The mesh `d` names of the model `m` draws from `file`: its triangles.
+pub fn model_mmat(file: &File, m: &ModelDraw, d: &MmatDraw, screen: Screen, carried: Carried) -> Vec<GVertex> {
+    let Some(model) = file.models.get(&m.model) else { return Vec::new() };
+    let written = Written::of(file, m, d);
+    let nodes: Vec<Mat4> = m.nodes.iter().map(Mat4::from_cols_array_2d).collect();
+    let input = MmatInput {
+        morphed: written.positions.as_deref(),
+        colours: written.colours.as_deref(),
+        uvs: written.uvs.as_deref(),
+        to_screen: Mat4::from_cols_array_2d(&m.to_screen),
+        nodes: &nodes,
+        lights: m.lights.as_ref(),
+        reject_outside: m.reject_outside,
+        div_z: m.div_z,
+        screen,
+        carried,
+        depth_fog: m.depth_fog.as_ref().filter(|_| m.fog.is_none()),
+    };
+    mmat(model, d, input)
 }
 
 /// One mmat of a model drawn through VU1: its triangles. With
@@ -295,9 +234,10 @@ pub struct MmatInput<'a> {
 /// its last strip vertex has w below `div_z` ([`piney_render::ModelDraw::div_z`])
 /// and dropped otherwise. Vertex alpha is VU1's (`trunc(A * t)` unlit,
 /// `trunc(0x80 * t)` lit); texture coordinates `(S + row) / 256`.
-pub fn mmat(m: &Model, draw: &piney_render::MmatDraw, input: MmatInput) -> Vec<GVertex> {
+pub fn mmat(m: &Model, draw: &MmatDraw, input: MmatInput) -> Vec<GVertex> {
     let MmatInput { morphed, colours: colours_edited, to_screen, nodes, lights, .. } = input;
-    let MmatInput { reject_outside, div_z, screen, params, fog, depth_fog, .. } = input;
+    let MmatInput { reject_outside, div_z, screen, depth_fog, .. } = input;
+    let Carried { params, fog, region } = input.carried;
     let Some(mm) = m.mmats.get(draw.index as usize) else { return Vec::new() };
     if mm.kind == Kind::Shadow || mm.triangles.is_empty() {
         return Vec::new();
@@ -381,9 +321,10 @@ pub fn mmat(m: &Model, draw: &piney_render::MmatDraw, input: MmatInput) -> Vec<G
     // Bone and skin ST as Decode_Mmat02 sends them.
     let uv_of =
         |st: [u16; 2]| if matches!(mm.kind, Kind::Bone | Kind::Skin) { model::body_uv(st) } else { model::uv(st) };
+    let uvs = input.uvs.unwrap_or(&mm.uvs);
     let vertex = |i: usize| ClipVertex {
         q: qs[i],
-        uv: mm.uvs.get(i).map_or(row, |&st| {
+        uv: uvs.get(i).map_or(row, |&st| {
             let uv = uv_of(st);
             [uv[0] + row[0], uv[1] + row[1]]
         }),
@@ -408,7 +349,7 @@ pub fn mmat(m: &Model, draw: &piney_render::MmatDraw, input: MmatInput) -> Vec<G
                         params: params.0,
                         fog,
                         fog_f: fog_f(v.q),
-                        region: 0,
+                        region,
                     });
                 }
             }
@@ -416,7 +357,7 @@ pub fn mmat(m: &Model, draw: &piney_render::MmatDraw, input: MmatInput) -> Vec<G
         }
         for &i in tri {
             let i = i as usize;
-            let uv = mm.uvs.get(i).map_or([0.0, 0.0], |&st| uv_of(st));
+            let uv = uvs.get(i).map_or([0.0, 0.0], |&st| uv_of(st));
             out.push(GVertex {
                 clip: screen.clip_3d(qs[i]),
                 uv: [uv[0] + row[0], uv[1] + row[1]],
@@ -424,74 +365,17 @@ pub fn mmat(m: &Model, draw: &piney_render::MmatDraw, input: MmatInput) -> Vec<G
                 params: params.0,
                 fog,
                 fog_f: fog_f(qs[i]),
-                region: 0,
+                region,
             });
         }
     }
     out
 }
 
-/// The GS blend `((A - B) * C >> 7) + D` as a wgpu blend state, where the
-/// shader writes alpha as As / 0x80 (so C's factors are 0x80 = 1.0) and the
-/// blend constant is FIX / 0x80. The forms the hardware can express exactly
-/// are all the ones the game's tables use; anything else falls back to the
-/// nearest.
-pub fn blend_state(b: Blend) -> wgpu::BlendState {
-    use BlendColour::{Dest, Source, Zero};
-    use wgpu::{BlendComponent, BlendFactor as F, BlendOperation as Op};
-    let (c, one_minus_c) = match b.c {
-        BlendAlpha::Source => (F::SrcAlpha, F::OneMinusSrcAlpha),
-        BlendAlpha::Dest => (F::DstAlpha, F::OneMinusDstAlpha),
-        BlendAlpha::Fix => (F::Constant, F::OneMinusConstant),
-    };
-    let colour = |src_factor, dst_factor, operation| BlendComponent { src_factor, dst_factor, operation };
-    let component = match (b.a, b.b, b.d) {
-        // A = B: D alone.
-        (a, bb, Source) if a == bb => colour(F::One, F::Zero, Op::Add),
-        (a, bb, Dest) if a == bb => colour(F::Zero, F::One, Op::Add),
-        (a, bb, Zero) if a == bb => colour(F::Zero, F::Zero, Op::Add),
-        (Source, Dest, Dest) => colour(c, one_minus_c, Op::Add),
-        (Source, Zero, Dest) => colour(c, F::One, Op::Add),
-        (Source, Zero, Zero) => colour(c, F::Zero, Op::Add),
-        (Zero, Source, Dest) => colour(c, F::One, Op::ReverseSubtract),
-        (Dest, Zero, Source) => colour(F::One, c, Op::Add),
-        (Dest, Source, Source) => colour(one_minus_c, c, Op::Add),
-        (Source, Dest, Zero) => colour(c, c, Op::Subtract),
-        (Dest, Source, Zero) => colour(c, c, Op::ReverseSubtract),
-        (Zero, Dest, Source) => colour(F::One, c, Op::Subtract),
-        (Dest, Zero, Zero) => colour(F::Zero, c, Op::Add),
-        (Zero, Dest, Dest) => colour(F::Zero, one_minus_c, Op::Add),
-        (Zero, Source, Zero) => colour(F::Zero, F::Zero, Op::Add),
-        // (Cs - Cd) * C + Cs and (Cd - Cs) * C + Cd need a factor above 1;
-        // drawn as plain transparency.
-        _ => colour(c, one_minus_c, Op::Add),
-    };
-    // The frame buffer's alpha is written as it is (the GS does not blend
-    // alpha).
-    wgpu::BlendState { color: component, alpha: colour(F::One, F::Zero, Op::Add) }
-}
-
-/// wgpu's compare for a GS depth test: depth runs the GS's way, larger
-/// nearer ([`depth`]).
-pub fn depth_compare(t: ZTest) -> wgpu::CompareFunction {
-    match t {
-        ZTest::Never => wgpu::CompareFunction::Never,
-        ZTest::Always => wgpu::CompareFunction::Always,
-        ZTest::GEqual => wgpu::CompareFunction::GreaterEqual,
-        ZTest::Greater => wgpu::CompareFunction::Greater,
-    }
-}
-
-/// Whether a failing alpha test still writes colour: FB_ONLY and RGB_ONLY
-/// do (the depth and alpha they hold back are not modelled).
-pub fn fail_writes_colour(fail: AlphaFail) -> bool {
-    matches!(fail, AlphaFail::FbOnly | AlphaFail::RgbOnly)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use piney_render::{Compare, DrawState, Vertex};
+    use piney_render::{Blend, DrawState, Vertex};
 
     const SCREEN: Screen = Screen { width: 512.0, height: 448.0, scale: 1.0 };
 
@@ -521,7 +405,7 @@ mod tests {
                 Vertex { x: 512.0, y: 448.0, u: 16.0, v: 8.0, rgba: Rgba::NEUTRAL, ..Default::default() },
             ],
         };
-        let v = prim(&p, Some((16, 8)), SCREEN, Params::default(), p.state.fog);
+        let v = prim(&p, Some((16, 8)), SCREEN, Carried::default());
         assert_eq!(v.len(), 6);
         // The whole screen, moved half a pixel: pixel (0, 0)'s corner is
         // wgpu's first centre.
@@ -540,7 +424,7 @@ mod tests {
             state: DrawState::sprite(Blend::MIX, None),
             verts: (0..4).map(|i| Vertex { x: i as f32, rgba: c(i * 10), ..Default::default() }).collect(),
         };
-        let v = prim(&p, None, SCREEN, Params::default(), p.state.fog);
+        let v = prim(&p, None, SCREEN, Carried::default());
         assert_eq!(v.len(), 6);
         assert!(v[..3].iter().all(|x| x.colour[0] == 20.0));
         assert!(v[3..].iter().all(|x| x.colour[0] == 30.0));
@@ -559,30 +443,5 @@ mod tests {
         for k in 0..3 {
             assert!((c[k] / c[3] - a[k]).abs() < 1e-6);
         }
-    }
-
-    #[test]
-    fn table_blends_are_exact_forms() {
-        use wgpu::{BlendFactor as F, BlendOperation as Op};
-        let mix = blend_state(Blend::MIX).color;
-        assert_eq!((mix.src_factor, mix.dst_factor, mix.operation), (F::SrcAlpha, F::OneMinusSrcAlpha, Op::Add));
-        let sub = blend_state(Blend::SUB).color;
-        assert_eq!((sub.src_factor, sub.dst_factor, sub.operation), (F::SrcAlpha, F::One, Op::ReverseSubtract));
-        // `(Cs - Cd) * FIX + Cd` with FIX 0x80, a constant of 1.0: Cs.
-        let rep = blend_state(Blend::REPLACE).color;
-        assert_eq!((rep.src_factor, rep.dst_factor), (F::Constant, F::OneMinusConstant));
-        let dm = blend_state(Blend::DEST_MUL).color;
-        assert_eq!((dm.src_factor, dm.dst_factor), (F::One, F::SrcAlpha));
-        let af = blend_state(Blend::ADD_FIX).color;
-        assert_eq!((af.src_factor, af.dst_factor), (F::Constant, F::One));
-    }
-
-    #[test]
-    fn params_pack() {
-        let p = Params::new(
-            Some((TexFunc::Modulate, true)),
-            AlphaTest::On { method: Compare::GEqual, reference: 0x40, fail: AlphaFail::Keep },
-        );
-        assert_eq!(p.0, 0b100 | 0b1000 | 0b1_0000 | 5 << 5 | 0x40 << 8);
     }
 }

@@ -926,8 +926,9 @@ fn lit(iso_path: &str, archive: &Arc<Archive>, frames: &[i64]) -> Result<String,
     use glam::Mat4;
     use piney_demo::opening::act;
     use piney_demo::{Config, Demo};
+    use piney_render::canvas::pixel::Carried;
     use piney_render::{Cmd, Frame};
-    use piney_render_classic::convert::{Params, Screen};
+    use piney_render_classic::convert::Screen;
 
     let mut iso = Iso::open(iso_path)?;
     let mut d = Demo::new(&mut iso, archive, Config::default())?;
@@ -993,14 +994,14 @@ fn lit(iso_path: &str, archive: &Arc<Archive>, frames: &[i64]) -> Result<String,
                         piney_render_classic::convert::MmatInput {
                             morphed: None,
                             colours: None,
+                            uvs: None,
                             to_screen: Mat4::from_scale(glam::Vec3::splat(1.0 / 4096.0)),
                             nodes: &[],
                             lights: Some(l),
                             reject_outside: true,
                             div_z: piney_render::DIV_Z,
                             screen,
-                            params: Params(0),
-                            fog: 0,
+                            carried: Carried::default(),
                             depth_fog: None,
                         },
                     );
