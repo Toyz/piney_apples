@@ -651,7 +651,7 @@ impl Grunty {
             radius: RADIUS,
             height: HEIGHT,
             mask2: u32::MAX,
-            kind: if hits.volume == piney_data::volume::Volume::Inf { 2 } else { 16 },
+            kind: if hits.volume.later() { 16 } else { 2 },
             id: BODY_ID + num,
             ..hit::Body::default()
         };

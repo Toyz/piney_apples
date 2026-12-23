@@ -940,7 +940,7 @@ impl Launcher {
 
     /// The page entered: the parts built and the chosen part's slots read.
     pub(super) fn open_saves(&mut self) {
-        let built = Volume::ALL.into_iter().filter(|&v| self.library.is_built(v)).collect();
+        let built = Volume::PLAYED.into_iter().filter(|&v| self.library.is_built(v)).collect();
         let card = self.card();
         self.save_page.refresh(built, &card);
     }

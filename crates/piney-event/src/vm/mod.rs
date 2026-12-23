@@ -873,7 +873,7 @@ impl Vm {
     fn next_event<H: Host + ?Sized>(&mut self, host: &mut H, pass: &mut Pass) -> Option<i32> {
         let volume = self.volume();
         loop {
-            if pass.stage < 5 && volume >= 2 && self.mng.enable_phase < 0 {
+            if pass.stage < 5 && self.lib.volume.later() && self.mng.enable_phase < 0 {
                 pass.stage = 5;
                 pass.next = -1;
             }

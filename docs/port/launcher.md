@@ -136,17 +136,24 @@ folder.
    the image is not a .hack disc.
 4. A boot file of the four North American discs (`SLUS_202.67`,
    `SLUS_205.62`, `SLUS_205.63`, `SLUS_205.64`) has its `DATA/GCMN.PRG`
-   checked by length and FNV-1a 64 (`Volume::detect`). It must be that
+   checked by length and FNV-1a 64 (`Volume::identify`). It must be that
    volume's. If it is, the disc is that volume ("This is Mutation
-   (SLUS_205.62)."). If not, it is damaged.
+   (SLUS_205.62)."). If not, it is damaged. The four
+   [Japanese discs](../disc/japanese.md) are checked the same way and are
+   **not supported yet** ("This is Kansen Kakudai, the Japanese Infection
+   (SLPS_251.21), which is not supported yet.").
 5. `SLPS_255.27` is .hack//fragment's Japanese disc: **not supported yet**.
 6. Any other boot file that is not `SLUS_`/`SCUS_`, on a disc with
-   `DATA/DATA.BIN` and a `DATA/GCMN*.PRG`, is a **PAL or Japanese .hack
-   disc**. Without those files it is another game.
+   `DATA/DATA.BIN` and a `DATA/GCMN*.PRG`, is a **.hack disc of another
+   region** (PAL, or a pressing the port has not seen). Without those files
+   it is another game.
 
 The four discs under `work/` and fragment's own `SYSTEM.CNF` were checked
-this way (worklog 618). The other regions' boot files are not listed: the
-region comes from the prefix and the engine's files.
+this way (worklog 618), and so were the four Japanese ones. PAL boot files
+are not listed: the region comes from the prefix and the engine's files.
+
+Every disc of a build is of one region. A set that mixes them is refused by
+name, a disc kept from an earlier build in the same folder included.
 
 ## The stamp
 

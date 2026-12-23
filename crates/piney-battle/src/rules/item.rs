@@ -41,10 +41,7 @@ pub mod category {
 /// below 0 (`bltz`, MUT 0x00575728, OUT 0x0057141c, QUA 0x00463d5c), so
 /// item 0 of category 0 (Quarantine's weapon shop opens with it) is sold.
 pub fn stock_end(v: piney_data::volume::Volume) -> fn(i32) -> bool {
-    match v {
-        piney_data::volume::Volume::Inf => |c| c <= 0,
-        _ => |c| c < 0,
-    }
+    if v.later() { |c| c < 0 } else { |c| c <= 0 }
 }
 
 /// Whether `PcMenu` (gcmn 0x00541e90) gives PC `id` Talk and a line at
@@ -108,10 +105,7 @@ pub enum GiftRule {
 
 impl GiftRule {
     pub fn of(v: piney_data::volume::Volume) -> GiftRule {
-        match v {
-            piney_data::volume::Volume::Inf => GiftRule::Price,
-            _ => GiftRule::Weighed,
-        }
+        if v.later() { GiftRule::Weighed } else { GiftRule::Price }
     }
 }
 

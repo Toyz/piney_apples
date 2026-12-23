@@ -6,7 +6,7 @@
 
 use piney_data::sound::{SeTbl, SqLoad, SqTbl, Tables, WaveData};
 use piney_data::tables::voice::{VoiceData, VoiceTable};
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 
 use crate::se3d::{self, Listener, V4};
 
@@ -372,10 +372,10 @@ pub struct Pick {
 /// crisis bank, 5 rows on (INF main 0x001823c8); from Mutation on 6 rows
 /// on (MUT main 0x00185c08), row 5 being an empty one.
 pub fn town_row(volume: Volume, town: u8, crisis: bool) -> usize {
-    let on = match (crisis, volume) {
+    let on = match (crisis, volume.later()) {
         (false, _) => 0,
-        (true, Volume::Inf) => 5,
-        (true, _) => 6,
+        (true, false) => 5,
+        (true, true) => 6,
     };
     usize::from(town) + on
 }
@@ -504,7 +504,7 @@ pub fn bgm_plan(volume: Volume, context: i32, play_type: i8, hold: bool, w: &Bgm
 pub fn desktop_second(volume: Volume, no: i32) -> bool {
     match no {
         27 | 7 => true,
-        47 => volume >= Volume::Out,
+        47 => volume.revision() >= Revision::Out,
         _ => false,
     }
 }
@@ -1551,7 +1551,7 @@ mod tests {
     /// sends nothing.
     #[test]
     fn the_output_mode_goes_out_at_the_next_sd_command() {
-        if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -1575,7 +1575,7 @@ mod tests {
     /// once its fade ends.
     #[test]
     fn a_sound_fade_out_fades_before_it_stops() {
-        if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -1617,7 +1617,7 @@ mod tests {
     /// 2 ends the control.
     #[test]
     fn the_gate_hack_silences_the_music_and_a_cancel_brings_it_back() {
-        if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

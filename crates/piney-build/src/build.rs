@@ -148,7 +148,8 @@ fn build(o: &Options, pak_part: &Path, report: &mut dyn Report) -> Result<(), St
     if sources.is_empty() {
         return Err(Stop::Failed("no .hack disc given (--help)".into()));
     }
-    sources.sort_by_key(|s| s.volume);
+    one_region(sources.iter().map(|s| s.volume)).map_err(Stop::Failed)?;
+    sources.sort_by_key(|s| s.volume.id());
     std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
 
     // Written beside the old build and put in its place at the end, so an
@@ -263,6 +264,23 @@ fn write_stamp(out: &Path, sources: &[Source]) -> Result<(), String> {
     Stamp::current(discs).write(out)
 }
 
+/// Whether the discs are all of one region, as a build's are; the first
+/// two that are not, in words, when they mix.
+fn one_region(volumes: impl IntoIterator<Item = Volume>) -> Result<(), String> {
+    let mut volumes = volumes.into_iter();
+    let Some(first) = volumes.next() else { return Ok(()) };
+    match volumes.find(|v| v.region() != first.region()) {
+        None => Ok(()),
+        Some(other) => Err(format!(
+            "{} is a {} disc and {} a {} one; a build is of one region, so give each its own folder",
+            first.name(),
+            first.region(),
+            other.name(),
+            other.region()
+        )),
+    }
+}
+
 /// The discs among `inputs`: images, and folders' images, each told
 /// apart by its `DATA/GCMN.PRG`.
 fn find_discs(inputs: &[PathBuf], report: &mut dyn Report) -> Result<Vec<Source>, String> {
@@ -286,8 +304,7 @@ fn find_discs(inputs: &[PathBuf], report: &mut dyn Report) -> Result<Vec<Source>
     let mut out: Vec<Source> = Vec::new();
     for path in paths {
         let mut disc = Iso::open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let volume =
-            disc.volume().map_err(|e| format!("{}: not a .hack disc this port knows ({e})", path.display()))?;
+        let volume = disc.volume().map_err(|e| format!("{}: not a disc this port plays ({e})", path.display()))?;
         if let Some(prev) = out.iter().find(|s| s.volume == volume) {
             return Err(format!("{} and {} are both {}", prev.path.display(), path.display(), volume.title()));
         }
@@ -587,6 +604,18 @@ fn mib(n: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use piney_data::volume::Region;
+
+    /// Every disc of a build is of one region; a mix is refused by name.
+    #[test]
+    fn a_build_is_of_one_region() {
+        assert_eq!(one_region([]), Ok(()));
+        for region in [Region::America, Region::Japan] {
+            assert_eq!(one_region(region.volumes()), Ok(()));
+        }
+        let mixed = one_region([Volume::Inf, Volume::Mut, Volume::InfJp]).unwrap_err();
+        assert!(mixed.starts_with("Infection is a North American disc and Kansen Kakudai a Japanese one"), "{mixed}");
+    }
 
     /// A report whose window asked to cancel.
     #[derive(Default)]

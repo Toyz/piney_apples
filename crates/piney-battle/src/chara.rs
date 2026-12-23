@@ -1047,7 +1047,7 @@ mod tests {
     /// on every volume: the id the events tell is the codex's row.
     #[test]
     fn foe_ids_are_their_rows() {
-        for v in Volume::ALL {
+        for v in Volume::PLAYED {
             if !piney_data::store::work_tables(v).join("battle.bin").is_file() {
                 continue;
             }

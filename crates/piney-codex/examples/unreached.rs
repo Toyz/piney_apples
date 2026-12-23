@@ -13,7 +13,7 @@ use piney_data::volume::Volume;
 const DESKTOP: [&str; 3] = ["Image ", "BGM ", "Movie "];
 
 fn main() {
-    let volumes = Volume::ALL.map(|v| (v, Codex::of(v)));
+    let volumes = Volume::PLAYED.map(|v| (v, Codex::of(v)));
     let mut left: BTreeMap<ItemId, String> = BTreeMap::new();
     for (k, (volume, codex)) in volumes.iter().enumerate() {
         let unseen: Vec<String> = codex

@@ -8,7 +8,7 @@
 
 use piney_data::le::Le;
 use piney_data::save::{SaveData, offset};
-use piney_data::volume::Volume;
+use piney_data::volume::{Game, Revision, Volume};
 
 use crate::SaveState;
 use crate::card::{MemoryCard, PortState};
@@ -20,7 +20,7 @@ pub const INDEX_SIZE: usize = INFO_SIZE * INFO_COUNT;
 /// The slot file: `ccSaveData`, 0x8530 bytes; from Mutation on the record
 /// and its extension, 0x8d84.
 pub fn slot_size(volume: Volume) -> usize {
-    if volume == Volume::Inf { piney_data::save::SIZE } else { piney_data::save::FULL }
+    if volume.later() { piney_data::save::FULL } else { piney_data::save::SIZE }
 }
 /// `StartReq(3)`: the desktop's `operate` (1 and 2 are the title screen's
 /// loads).
@@ -236,7 +236,7 @@ impl SaveSys {
 
     /// `game.pauseFlag` as a request from Outbreak on writes it.
     fn write_pause(&mut self, on: bool) {
-        if self.volume >= Volume::Out {
+        if self.volume.revision() >= Revision::Out {
             self.pause = on;
             self.pause_written = true;
         }
@@ -684,43 +684,43 @@ pub fn load_done(volume: Volume) -> u32 {
 /// (a game over sets it and closes the menus, and `MainProccess` clears it
 /// in the call that sets it); from Outbreak the index's read leaves it set.
 pub fn saved_hold(sys: &SaveSys, pad: &piney_input::Pad) -> i16 {
-    if sys.volume == Volume::Inf || sys.pause || !pad.unplugged { 10 } else { 0 }
+    if !sys.volume.later() || sys.pause || !pad.unplugged { 10 } else { 0 }
 }
 
 /// The volume CONVERT reads: `volumeNum - 1`, Infection when that is not
 /// 1-3 (`LoadInfoPrevReq` and the slot read clamp it alike).
 pub fn prev_volume(volume: Volume) -> Volume {
-    Volume::from_number(volume.number() - 1).filter(|&v| v != Volume::Qua).unwrap_or(Volume::Inf)
+    volume.sibling(volume.game().previous().unwrap_or(Game::Infection))
 }
 
 /// "There is no saved data for .hack//INFECTION ..." (the save side) by
 /// volume: 0x1032, 0x1034, 0x1036, 0x1038.
 fn no_dir_save(volume: Volume) -> u32 {
-    match volume {
-        Volume::Inf => 0x1032,
-        Volume::Mut => 0x1034,
-        Volume::Out => 0x1036,
-        Volume::Qua => 0x1038,
+    match volume.game() {
+        Game::Infection => 0x1032,
+        Game::Mutation => 0x1034,
+        Game::Outbreak => 0x1036,
+        Game::Quarantine => 0x1038,
     }
 }
 
 /// The load side's: "There is no .hack//INFECTION saved data." and on.
 fn no_dir_load(volume: Volume) -> u32 {
-    match volume {
-        Volume::Inf => 0x103b,
-        Volume::Mut => 0x103c,
-        Volume::Out => 0x103d,
-        Volume::Qua => 0x103e,
+    match volume.game() {
+        Game::Infection => 0x103b,
+        Game::Mutation => 0x103c,
+        Game::Outbreak => 0x103d,
+        Game::Quarantine => 0x103e,
     }
 }
 
 /// "Data about to be overwritten is .hack//INFECTION Clear Data." and on.
 fn clear_data_warning(volume: Volume) -> u32 {
-    match volume {
-        Volume::Inf => 0x102a,
-        Volume::Mut => 0x102c,
-        Volume::Out => 0x102e,
-        Volume::Qua => 0x1030,
+    match volume.game() {
+        Game::Infection => 0x102a,
+        Game::Mutation => 0x102c,
+        Game::Outbreak => 0x102e,
+        Game::Quarantine => 0x1030,
     }
 }
 

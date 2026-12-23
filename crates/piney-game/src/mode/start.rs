@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::save::SaveData;
-use piney_data::volume::Volume;
+use piney_data::volume::{Game, Volume};
 use piney_desktop::SaveState;
 use piney_event::host::{Host, StoryArea};
 use piney_event::vm::Vm;
@@ -43,11 +43,11 @@ pub const QUA_STORY: [i32; 14] = [301, 302, 303, 304, 305, 306, 307, 308, 309, 3
 
 /// The volume's story in its order.
 pub fn story(volume: Volume) -> &'static [i32] {
-    match volume {
-        Volume::Inf => &STORY,
-        Volume::Mut => &MUT_STORY,
-        Volume::Out => &OUT_STORY,
-        Volume::Qua => &QUA_STORY,
+    match volume.game() {
+        Game::Infection => &STORY,
+        Game::Mutation => &MUT_STORY,
+        Game::Outbreak => &OUT_STORY,
+        Game::Quarantine => &QUA_STORY,
     }
 }
 

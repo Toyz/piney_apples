@@ -1117,7 +1117,7 @@ impl Ctx<'_> {
         let dy = ee::sub(a[1], b[1]);
         let h = piney_data::libm::atan2f(dx, piney_data::libm::neg(dy));
         let deg = crate::geom::rad2deg(h);
-        let infection = self.t.volume == piney_data::volume::Volume::Inf;
+        let infection = !self.t.volume.later();
         if let Some(ai) = self.crew.ais.get_mut(&me) {
             // From Mutation on the speaker is not kept as the target.
             if infection {

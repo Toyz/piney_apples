@@ -5,6 +5,7 @@
 //! file ([`EventRoom`], in `DUNGEON.spccs` +0xd3888), and 15, 27 and 36 on an
 //! empty anm. The names are the code's own constants, not a table.
 use crate::cc::PI;
+use crate::volume::{Game, Volume};
 
 /// A room of type 25-35 built from its own scene file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,12 +97,12 @@ pub fn event_branch(area: i32) -> Option<(&'static [i32], i32, Arrival)> {
 /// falls through into area 46's `ChangeArea(1, 2)`, but the first call's
 /// `ChangeRequest(6, 7)` sleeps the calling task in
 /// `ccSleepNoSleepThread(1, 1)`, so the second never runs: field 1.
-pub fn exit_field(area: i32, volume: u32) -> Option<i32> {
+pub fn exit_field(area: i32, volume: Volume) -> Option<i32> {
     Some(match area {
         66 => 67,
-        108 if volume == 1 => 9,
+        108 if !volume.later() => 9,
         108 => 12,
-        47 if volume == 2 => 9,
+        47 if volume.game() == Game::Mutation => 9,
         47 => 10,
         73 => 4,
         46 => 2,
@@ -134,15 +135,15 @@ mod tests {
         assert_eq!(event_room(26, 16).unwrap().rotate, 0x4049_0fdb);
         assert_eq!(event_room(34, 66), None);
         assert_eq!(event_branch(27), Some((&[][..], 27, Arrival::Leave)));
-        assert_eq!(exit_field(27, 1), Some(1));
-        assert_eq!(exit_field(47, 1), Some(10));
-        assert_eq!(exit_field(14, 1), None);
+        assert_eq!(exit_field(27, Volume::Inf), Some(1));
+        assert_eq!(exit_field(47, Volume::Inf), Some(10));
+        assert_eq!(exit_field(14, Volume::Inf), None);
     }
 
     #[test]
     fn area_108_leads_to_field_12_after_infection() {
-        assert_eq!(exit_field(108, 1), Some(9));
-        for v in 2..=4 {
+        assert_eq!(exit_field(108, Volume::Inf), Some(9));
+        for v in [Volume::Mut, Volume::Out, Volume::Qua] {
             assert_eq!(exit_field(108, v), Some(12), "volume {v}");
         }
     }

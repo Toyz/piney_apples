@@ -28,7 +28,7 @@ enum Req {
 fn main() {
     let volume = std::env::args()
         .nth(1)
-        .and_then(|n| piney_data::volume::Volume::from_number(n.parse().ok()?))
+        .and_then(|n| piney_data::volume::Volume::from_id(n.parse().ok()?))
         .expect("the volume's number, 1-4");
     let mut shake = Shake::default();
     let mut rand = Rand::default();

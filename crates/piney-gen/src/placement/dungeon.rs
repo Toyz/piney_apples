@@ -837,7 +837,7 @@ pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
     let tex_clut = rows.try_into().map_err(|_| format!("{n} tex/clut servers, the port's type 5"))?;
 
     let file = TablesFile {
-        volume: p.u32(sym(p, "volumeNum")?)?,
+        volume: super::numbered(v, p.u32(sym(p, "volumeNum")?)?)?,
         room_tables: keep_rows(room_tables),
         rooms,
         symroom: text_array(&symroom, "symroom")?,

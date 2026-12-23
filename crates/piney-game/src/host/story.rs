@@ -101,7 +101,7 @@ impl Announcements {
             let word = |k: usize| e.words[k].map_or(Vec::new(), |t| t.chars().map(|c| c as u8).collect());
             records.insert(e.code, ([word(0), word(1), word(2)], e.server));
         }
-        let volume = piney_data::volume::Volume::from_number(areas.volume).unwrap_or_default();
+        let volume = areas.volume;
         let b = piney_data::tables::world::of(volume).book;
         let book = [0, 1, 2, 3].map(|k| b.get(k).map_or_else(Vec::new, |s| piney_data::tables::sjis::encode(s)));
         let image = Image::default().with(demo);

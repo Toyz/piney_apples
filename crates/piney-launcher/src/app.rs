@@ -470,7 +470,7 @@ impl Launcher {
             if !Lock::held(&me.places, Busy::Building) {
                 job::remove_partial_build(&me.places.build());
             }
-            for v in Volume::ALL {
+            for v in Volume::PLAYED {
                 let line = format!("{}: {:?}", v.name(), me.library.state(v));
                 me.note(&line);
             }
@@ -699,7 +699,7 @@ impl Launcher {
             }
             said.push(added.message);
         }
-        if let Some(v) = Volume::ALL.into_iter().find(|&v| self.library.state(v) == State::WantsInfection) {
+        if let Some(v) = Volume::PLAYED.into_iter().find(|&v| self.library.state(v) == State::WantsInfection) {
             said.push(format!("To build {}, add Infection's disc too: its data is made with Infection's.", v.name()));
         }
         if self.job.is_some() || self.game.is_some() {
@@ -870,7 +870,7 @@ impl Launcher {
             .into_iter()
             .filter_map(|k| logs::latest(&logs_dir, k))
             .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok());
-        let discs = Volume::ALL
+        let discs = Volume::PLAYED
             .iter()
             .map(|&v| {
                 let given = match self.library.disc(v).map(|d| &d.check) {
@@ -922,7 +922,7 @@ impl Launcher {
                 b.push(Block::Intro);
                 b.extend(self.top().map(|_| Block::Top));
                 b.extend(banner);
-                b.extend(Volume::ALL.map(Block::Volume));
+                b.extend(Volume::PLAYED.map(Block::Volume));
             }
             Page::Database => {
                 b.extend(banner);
@@ -1024,7 +1024,7 @@ impl Launcher {
             if let Some(&t) = top.iter().find(|&&t| t == Target::PlayAll).or(top.first()) {
                 return Focus::On(t);
             }
-            let first_ready = Volume::ALL.into_iter().find(|&v| self.library.state(v) == State::Ready);
+            let first_ready = Volume::PLAYED.into_iter().find(|&v| self.library.state(v) == State::Ready);
             return Focus::On(first_ready.map_or(Target::AddDiscs, Target::Volume));
         }
         let (rows, lens) = self.grid();
@@ -1972,7 +1972,7 @@ impl Launcher {
         right: impl IntoElement,
     ) -> AnyElement {
         let stops =
-            Volume::ALL.map(|v| div().h(px(4.)).flex_1().bg(if lit(v) { theme::volume(v) } else { theme::faint() }));
+            Volume::PLAYED.map(|v| div().h(px(4.)).flex_1().bg(if lit(v) { theme::volume(v) } else { theme::faint() }));
         panel()
             .flex()
             .flex_col()
@@ -1997,7 +1997,7 @@ impl Launcher {
     fn building_view(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(job) = &self.job else { return div().into_any_element() };
         let snap = job.snapshot();
-        let part: Vec<Volume> = Volume::ALL.into_iter().filter(|&v| self.building(v)).collect();
+        let part: Vec<Volume> = Volume::PLAYED.into_iter().filter(|&v| self.building(v)).collect();
         let overall = part.iter().map(|&v| snap.discs[v].fraction()).sum::<f32>() / part.len().max(1) as f32;
         // The disc being worked on: the last one started and not done.
         let now = part
@@ -2051,7 +2051,7 @@ impl Launcher {
     }
 
     fn not_built_view(&self, cx: &mut Context<Self>) -> AnyElement {
-        let names: Vec<&str> = Volume::ALL
+        let names: Vec<&str> = Volume::PLAYED
             .into_iter()
             .filter(|&v| matches!(self.library.state(v), State::ReadyToBuild | State::NeedsRebuild(_)))
             .map(Volume::name)
@@ -2369,7 +2369,7 @@ impl Launcher {
         let list = self.finder.as_ref()?;
         let given = |p: &Path| {
             let real = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
-            Volume::ALL.iter().any(|&v| self.library.disc(v).is_some_and(|d| d.path == real))
+            Volume::PLAYED.iter().any(|&v| self.library.disc(v).is_some_and(|d| d.path == real))
         };
         let lines = list.found.iter().enumerate().map(|(i, f)| {
             let chosen = i == list.chosen;

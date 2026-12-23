@@ -105,7 +105,7 @@ fn area_47s_door_leads_to_kyvias_disc() {
         for _ in 0..200 {
             e.step(&still());
         }
-        let volume = Iso::open(&e.s.env.iso).unwrap().volume().unwrap().number() as u32;
+        let volume = Iso::open(&e.s.env.iso).unwrap().volume().unwrap();
         let field = piney_data::dungeon::special::exit_field(47, volume).unwrap();
         e.s.change_area_now(1, field);
         let mut made = false;

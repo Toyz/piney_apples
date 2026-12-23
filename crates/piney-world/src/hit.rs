@@ -1029,7 +1029,7 @@ impl crate::camera::CameraHits for Hits {
     /// 0x00160f40).
     fn sphere(&mut self, pos: V4) -> Option<V4> {
         let mut off = [0; 4];
-        let mask = if self.volume == Volume::Inf { 1 } else { 4 };
+        let mask = if self.volume.later() { 4 } else { 1 };
         Hits::sphere(self, &mut off, pos, 0x41c8_0000, mask, 0, true).map(|_| off)
     }
 

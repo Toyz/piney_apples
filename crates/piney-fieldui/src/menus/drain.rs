@@ -141,7 +141,7 @@ pub fn data_drain_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         0 => {
             // From Outbreak `pauseFlag` is set until the rules (OUT gcmn
             // 0x0054c574, 0x0054cecc; QUA 0x0043ee84, 0x0043f7dc).
-            if x.texts.volume >= piney_data::volume::Volume::Out {
+            if x.texts.volume.revision() >= piney_data::volume::Revision::Out {
                 x.req.push(Request::PauseFlag(true));
             }
             m.data_drain = DrainState { fade: m.menu_fade.entry_fade(25, 0, 0x8000_0000), ..DrainState::default() };
@@ -259,7 +259,7 @@ const LATER_MOVIES: Movies =
 
 impl Movies {
     fn of(volume: piney_data::volume::Volume) -> &'static Movies {
-        if volume == piney_data::volume::Volume::Inf { &INF_MOVIES } else { &LATER_MOVIES }
+        if volume.later() { &LATER_MOVIES } else { &INF_MOVIES }
     }
 }
 
@@ -342,7 +342,7 @@ fn rules(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     x.target = None;
     x.target_prev = None;
     x.req.push(Request::TargetsCleared);
-    if x.texts.volume >= piney_data::volume::Volume::Out {
+    if x.texts.volume.revision() >= piney_data::volume::Revision::Out {
         x.req.push(Request::PauseFlag(false));
     }
     x.req.push(Request::WorldHidden(false));
@@ -449,7 +449,7 @@ fn change_info(m: &mut MenuCtrl, x: &Ctx, k: usize) {
 /// drops through 67.
 fn evolve(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     // `pauseFlag` cleared again (OUT gcmn 0x0054e854, QUA 0x00441164).
-    if x.texts.volume >= piney_data::volume::Volume::Out {
+    if x.texts.volume.revision() >= piney_data::volume::Revision::Out {
         x.req.push(Request::PauseFlag(false));
     }
     let (stage, item) = piney_battle::rules::drain::evolution(&mut x.save.save, x.texts.volume.number());

@@ -352,7 +352,7 @@ mod tests {
     /// same materials. No other row is a copy.
     #[test]
     fn light_copies_stand_for_full_models() {
-        for v in piney_data::volume::Volume::ALL {
+        for v in piney_data::volume::Volume::PLAYED {
             let Some(archive) = crate::town::tests::archive_of(v.dir()) else { continue };
             for crisis in [false, true] {
                 let t = Town::open(&archive, v, 0, crisis).unwrap();

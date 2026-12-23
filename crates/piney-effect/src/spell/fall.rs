@@ -94,7 +94,7 @@ pub fn fall_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
     const START: i16 = 20;
     const RELEASE: i16 = 120;
     let attr = cx.spells.runs[k].attr(&cx.spells.data);
-    let inf = cx.assets.volume == Volume::Inf;
+    let inf = !cx.assets.volume.later();
     // From Mutation on: the caster let go early, before count 120.
     let early = |cx: &mut Cx, s: &Spell| {
         if !inf && s.count < RELEASE {

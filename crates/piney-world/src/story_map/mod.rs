@@ -297,7 +297,7 @@ impl Eq for StoryMapDef {}
 pub const BASE_STORY_MAP: StoryMapDef = StoryMapDef {
     class: StoryMapGameClass::Eventarea,
     fields: &[],
-    volumes: &Volume::ALL,
+    volumes: &Volume::PLAYED,
     file: "",
     tables: None,
     stage: None,

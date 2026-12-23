@@ -4,7 +4,7 @@
 //! geometry made here; nothing is taken from the discs or their covers.
 
 use gpui::{Bounds, Hsla, IntoElement, PathBuilder, Pixels, Point, Rgba, Styled, Window, canvas, point, px};
-use piney_data::volume::Volume;
+use piney_data::volume::{Game, Volume};
 
 use crate::theme;
 
@@ -40,9 +40,9 @@ fn paint(v: Volume, b: Bounds<Pixels>, window: &mut Window) {
     let (o, w, h) = (b.origin, f32::from(b.size.width), f32::from(b.size.height));
     let at = |x: f32, y: f32| point(o.x + px(x), o.y + px(y));
     let (cx, cy) = (w * 0.5, h * 0.5);
-    match v {
+    match v.game() {
         // Three rings round a point.
-        Volume::Inf => {
+        Game::Infection => {
             let c = at(cx, cy);
             for r in [12.0, 24.0, 36.0] {
                 stroke(window, &circle(c, r), true, 1.5, color);
@@ -50,7 +50,7 @@ fn paint(v: Volume, b: Bounds<Pixels>, window: &mut Window) {
             fill(window, &circle(c, 4.0), color);
         }
         // Parallel slants, every third heavier.
-        Volume::Mut => {
+        Game::Mutation => {
             for i in -4i32..12 {
                 let x = i as f32 * 14.0;
                 let width = if i.rem_euclid(3) == 0 { 3.0 } else { 1.2 };
@@ -58,7 +58,7 @@ fn paint(v: Volume, b: Bounds<Pixels>, window: &mut Window) {
             }
         }
         // Lines bursting from one point, long and short in turn.
-        Volume::Out => {
+        Game::Outbreak => {
             let c = (cx, cy);
             for i in 0..16 {
                 let a = i as f32 / 16.0 * std::f32::consts::TAU;
@@ -69,7 +69,7 @@ fn paint(v: Volume, b: Bounds<Pixels>, window: &mut Window) {
             fill(window, &circle(at(c.0, c.1), 4.0), color);
         }
         // Nested squares, sealed by a bar across.
-        Volume::Qua => {
+        Game::Quarantine => {
             for r in [8.0, 20.0, 32.0] {
                 let sq = [at(cx - r, cy - r), at(cx + r, cy - r), at(cx + r, cy + r), at(cx - r, cy + r)];
                 stroke(window, &sq, true, 1.5, color);

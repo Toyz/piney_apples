@@ -19,7 +19,6 @@ use crate::window::{
 };
 use crate::world::CharInfo;
 use crate::{Noise, Request};
-use piney_data::volume::Volume;
 
 /// `ccGetNowMaxColor(n, m)` (0x0056a9f0): a colour index by how full a
 /// gauge is: 2 below 20 %, 23 below 40 %, 6 below 60 %, else 22.
@@ -357,7 +356,7 @@ fn inter_noiz(m: &mut MenuCtrl, x: &mut Ctx) {
     }
     let g = x.world.game;
     let count = x.count;
-    if x.texts.volume == Volume::Inf {
+    if !x.texts.volume.later() {
         if level == 3 && g.area == 0 && g.town == 4 {
             if count & 0xf == 0 {
                 let a = m.rng.rand(&mut x.save.main.gens.rand) % 10 + 4;
@@ -643,12 +642,12 @@ pub fn member_name(x: &Ctx, pc: i32) -> Vec<u8> {
 /// The kinds `Disp` names "Talk" for and draws in the talkers' colour:
 /// from Mutation on the Event NPC's 0x10000000 too (MUT gcmn 0x0053c92c).
 fn talkers(v: piney_data::volume::Volume) -> u32 {
-    if v == piney_data::volume::Volume::Inf { 0x0f00_1f1f } else { 0x1f00_1f1f }
+    if v.later() { 0x1f00_1f1f } else { 0x0f00_1f1f }
 }
 
 /// The kinds `Disp` draws a target cursor for (MUT gcmn 0x0053ce74).
 fn targets(v: piney_data::volume::Volume) -> u32 {
-    if v == piney_data::volume::Volume::Inf { 0x0fbf_dfff } else { 0x1fbf_dfff }
+    if v.later() { 0x1fbf_dfff } else { 0x0fbf_dfff }
 }
 
 /// nameKanji's text: the target's name, its action, the party's names,

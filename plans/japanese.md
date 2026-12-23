@@ -1,6 +1,6 @@
 # The Japanese discs
 
-Status: measured, step 1 next. Written 2026-12-23.
+Status: step 1 done, step 2 next. Written 2026-12-23.
 
 The port plays the four North American discs. This adds the four Japanese
 ones, with the game each of them is, not the American game with Japanese
@@ -31,9 +31,11 @@ by different compilers, so the bytes say little; worklog 719):
 | Japanese Vol. 2 | 1397 | 147 | 947 | 273 | 108 |
 | Japanese Vol. 3 | 2276 | 53 | 406 | 29 | 84 |
 
-So the engine's age is not the volume's number. American Infection was made
-after Japanese Vol. 3, and that is its nearest relative. Japanese Vol. 1 is
-the oldest engine of all: it has no treasure lists by server and element
+So the engine's age is not the volume's number. Japanese Vol. 3 is American
+Infection's nearest relative, but not its parent: a quarter of what American
+Mutation changed is in Vol. 3 already and not in American Infection, a branch
+taken earlier ([the eight programs' order](../docs/disc/japanese.md)).
+Japanese Vol. 1 is the oldest engine of all: it has no treasure lists by server and element
 (`ItemBoxList`, `DangerItemBoxList`, `SukaItemBoxList`, `idolSubItemList`),
 no action tables for the fourth to eighth bosses, and Kyvia's parts are other
 classes.
@@ -49,13 +51,18 @@ region. What asks it today, about 280 places outside the tests, asks one of
 two things, and each gets its own question:
 
 - **the game**: whose story, whose save, which towns open: `volume.game()`;
-- **the code**: which rule this program runs: `volume.revision()`, ordered by
-  the engine's age (Japanese 1, 2, 3, American 1, then the rest). `later()`,
-  109 of the places, is `revision() >= Revision::Us2`.
+- **the code**: which rule this program runs: `volume.revision()`, ordered
+  Japanese 1, 2, American 1, Japanese 3, 4, American 2, 3, 4. `later()`,
+  109 of the places, is from Japanese 4 on.
 
-`Volume` stops being ordered and its `match`es stay exhaustive, so the
-compiler lists every place to look at. Where Japanese Vol. 4 stands among the
-American ones is read off its code before its rules are written.
+`Volume` is not ordered itself and its `match`es stay exhaustive, so the
+compiler lists every place to look at. A rule American Infection lacks and
+American Mutation has may begin at Japanese 3, Japanese 4 or American
+Mutation, so each `later()` is read again when Vols. 3 and 4 are ported. For
+Vols. 1 and 2 it already gives the right side.
+
+The port's own files and command lines name a disc by `Volume::id`: 1 to 4
+the American ones, as before, 5 to 8 the Japanese.
 
 ## The tables
 
@@ -75,9 +82,10 @@ and a mix is refused, so a Japanese build is made from Japanese discs alone:
 
 ## Steps
 
-1. **Which disc.** `Volume` as above; the discs detected; the builder and the
-   launcher tell the region and refuse a mix. A Japanese disc is recognised
-   and said to be not playable yet.
+1. **Which disc.** Done. `Volume` as above; the eight discs detected; the
+   builder and the launcher name a Japanese disc and say it is not supported
+   yet, and a build refuses a mix of regions. Vol. 1 joins `Volume::PLAYED`
+   when its story is done; the launcher then shows a set of discs by region.
 2. **Vol. 1's tables** by name, every group read or declared absent, checked
    against the program run in the emulator.
 3. **Boot**: the title, a new game, the name entry (kana and kanji: code the

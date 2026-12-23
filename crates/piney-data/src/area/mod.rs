@@ -9,7 +9,7 @@
 
 use crate::dungeon;
 use crate::store::{Load, Store, Table};
-use crate::volume::Volume;
+use crate::volume::{Game, Volume};
 
 /// `sizeof(WORDPARAM)`.
 pub const WORDPARAM_SIZE: u32 = 0x30;
@@ -150,9 +150,9 @@ pub struct AreaTables {
     /// Mutation on (areas 71 and 47, the cases Infection writes inline in
     /// `SimGenerateCode`); none in Infection ([`AreaTables::substitute`]).
     pub substitutes: &'static [EventAreaInfo],
-    /// `volumeNum`; `sim_generate_code`'s area 47 case reads it. Public so a
+    /// The disc; `sim_generate_code`'s area 47 case reads its number. Public so a
     /// check can force the other volumes' value.
-    pub volume: i32,
+    pub volume: Volume,
 }
 
 impl AreaTables {
@@ -183,7 +183,7 @@ impl AreaTables {
 
     /// The volume's `SetDungeonTypeFromField` rule.
     pub fn dungeon_rule(&self) -> &'static dungeon::TypeRule {
-        &dungeon::tables_of(Volume::from_number(self.volume).unwrap_or(Volume::Inf)).types
+        &dungeon::tables_of(self.volume).types
     }
 
     /// The rows `GetEventAreaInfo`, `IsProtectArea` and
@@ -200,7 +200,7 @@ impl AreaTables {
     pub fn substitute(&self, code: i32, flag71: bool) -> Option<&EventAreaInfo> {
         let on = match code {
             71 => flag71,
-            47 => self.volume >= 3,
+            47 => self.volume.game() >= Game::Outbreak,
             _ => false,
         };
         self.substitutes.iter().find(|e| e.code == code).filter(|_| on)
@@ -468,7 +468,7 @@ pub fn sim_generate_code(t: &AreaTables, a: i32, b: i32, c: i32, server: i32, fl
                 base.enemy_ofs = 119;
                 base.item_ofs = 119;
             }
-            if event == 47 && t.volume >= 3 {
+            if event == 47 && t.volume.game() >= Game::Outbreak {
                 base.enemy_ofs = 78;
                 base.item_ofs = 122;
             }
@@ -567,7 +567,7 @@ pub const ENDING_AREA: i32 = 126;
 pub fn ev_area(t: &AreaTables, n: i32, server: i32, flag71: bool) -> EvArea {
     // Quarantine's instruction 118 has a case of its own for 126 (QUA main
     // 0x001c3204): `eventAreaNumber = 126`, no Quit, nothing generated.
-    if (1..=13).contains(&n) || (n == ENDING_AREA && t.volume == 4) {
+    if (1..=13).contains(&n) || (n == ENDING_AREA && t.volume.game() == Game::Quarantine) {
         return EvArea::Number(n);
     }
     let words = [0, 1, 2].map(|part| t.word_from_event(n, part, flag71).map(|w| w.id));
@@ -599,7 +599,7 @@ mod tests {
 
     /// Infection's tables; none without the four volumes' tables (CI).
     fn tables() -> Option<AreaTables> {
-        Volume::ALL.into_iter().all(crate::store::has_tables).then(|| AreaTables::of(Volume::Inf).clone())
+        Volume::PLAYED.into_iter().all(crate::store::has_tables).then(|| AreaTables::of(Volume::Inf).clone())
     }
 
     /// Infection's addresses, for the check against the executable.
@@ -671,23 +671,23 @@ mod tests {
             assert_eq!(e.protect, std::array::from_fn(|k| v(13 + k as u32)));
         }
         assert!(t.substitutes.is_empty());
-        assert_eq!(t.volume, elf.i32(VOLUME_NUM).unwrap());
+        assert_eq!(t.volume.number(), elf.i32(VOLUME_NUM).unwrap());
     }
 
     /// Each volume's tables carry its own `volumeNum`; from Mutation on
     /// areas 71 and 47 have substitutes.
     #[test]
     fn the_four_volumes() {
-        if !Volume::ALL.into_iter().all(crate::store::has_tables) {
+        if !Volume::PLAYED.into_iter().all(crate::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
-        for v in Volume::ALL {
+        for v in Volume::PLAYED {
             let t = AreaTables::of(v);
-            assert_eq!(t.volume, v.number());
+            assert_eq!(t.volume, v);
             assert_eq!(t.words.len(), 305);
             let subs: Vec<i32> = t.substitutes.iter().map(|e| e.code).collect();
-            assert_eq!(subs, if v == Volume::Inf { vec![] } else { vec![71, 47] });
+            assert_eq!(subs, if v.later() { vec![71, 47] } else { vec![] });
         }
         // Quarantine renames one keyword, slot b's 100.
         assert_eq!(AreaTables::of(Volume::Out).word(1, 100).unwrap().text, "Vengeful");
@@ -699,7 +699,7 @@ mod tests {
     /// from volume 3 on.
     #[test]
     fn mutation_lookups() {
-        if !Volume::ALL.into_iter().all(crate::store::has_tables) {
+        if !Volume::PLAYED.into_iter().all(crate::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -720,11 +720,11 @@ mod tests {
     /// on every volume, so `GO(1)` reaches its switch for them.
     #[test]
     fn numbered_story_maps_have_model_1() {
-        if !Volume::ALL.into_iter().all(crate::store::has_tables) {
+        if !Volume::PLAYED.into_iter().all(crate::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
-        for v in Volume::ALL {
+        for v in Volume::PLAYED {
             let t = AreaTables::of(v);
             let models: Vec<i32> = (1..=13).map(|n| t.event_area_info(n, false).map_or(-1, |e| e.model)).collect();
             assert_eq!(models, [1; 13], "{v:?}");
@@ -736,11 +736,11 @@ mod tests {
     /// story area nor a lake.
     #[test]
     fn world_man_init_picks_a_plain_field() {
-        if !Volume::ALL.into_iter().all(crate::store::has_tables) {
+        if !Volume::PLAYED.into_iter().all(crate::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
-        for v in Volume::ALL {
+        for v in Volume::PLAYED {
             let t = AreaTables::of(v);
             let rows: Vec<usize> =
                 (0..3).map(|slot| t.words.iter().filter(|w| w.slot == slot && w.group == 1).count()).collect();
@@ -774,7 +774,7 @@ mod tests {
         assert_eq!(t.words.len(), 305);
         assert_eq!(t.events.len(), 126);
         assert_eq!(t.events.iter().filter(|e| e.has_words()).count(), 113);
-        assert_eq!(t.volume, 1);
+        assert_eq!(t.volume, Volume::Inf);
         assert_eq!(t.dungeon_data[4], DungeonInfo { level_max: 3, room_max: 9 });
         assert_eq!(t.word_id("Bursting"), t.word_by_text(0, "Bursting").unwrap().id);
         assert_eq!(t.word_id("no such word"), -1);

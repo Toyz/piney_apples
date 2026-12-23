@@ -174,7 +174,7 @@ pub fn talk_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// The kinds `TalkMenu` reads a table of lines by server for: from
 /// Mutation on the Event NPC's 0x10000000 too (MUT gcmn 0x0056d230).
 fn talkers(v: Volume) -> u32 {
-    if v == Volume::Inf { 0x0800_1f00 } else { 0x1800_1f00 }
+    if v.later() { 0x1800_1f00 } else { 0x0800_1f00 }
 }
 
 /// A trading PC's offer (0x0054df48 - 0x0054e3c0): the next of its three
@@ -369,10 +369,7 @@ enum GiftOrder {
 
 impl GiftOrder {
     fn of(volume: Volume) -> GiftOrder {
-        match volume {
-            Volume::Inf => GiftOrder::GiveThenThank,
-            _ => GiftOrder::ThankThenGive,
-        }
+        if volume.later() { GiftOrder::ThankThenGive } else { GiftOrder::GiveThenThank }
     }
 }
 

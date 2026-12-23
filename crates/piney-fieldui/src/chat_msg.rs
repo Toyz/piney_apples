@@ -225,7 +225,7 @@ mod tests {
 
     #[test]
     fn a_balloon_lasts_two_seconds_and_fades() {
-        if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -244,7 +244,7 @@ mod tests {
 
     #[test]
     fn overlapping_balloons_stack() {
-        if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

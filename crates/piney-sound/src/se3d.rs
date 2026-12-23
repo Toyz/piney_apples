@@ -123,7 +123,7 @@ pub fn behind(cdeg: u16) -> bool {
 /// 0x0017c344, 0x0017c540, 0x0017ca34; QUA 0x0017c0bc, 0x0017c2a4,
 /// 0x0017c4a0, 0x0017c994. Infection sends it as program `prog & 0x7f`.
 pub fn sounds(volume: Volume, se: &SeTbl) -> bool {
-    volume == Volume::Inf || se.prog >= 0
+    !volume.later() || se.prog >= 0
 }
 
 /// What the 3D forms send to port 0, in order: the program change
@@ -279,7 +279,7 @@ const NO_GROUND: usize = 202;
 /// 0x0017cee4; `ccSeSetParamInu` 0x0017d3c8, 0x0017d138, 0x0017d098).
 fn step(v: Volume, hit_attribute: u32, note: i8) -> Option<NoteSe> {
     match se_hit_attr(hit_attribute) {
-        NO_GROUND if v == Volume::Inf => Some(NoteSe { code: NO_GROUND, note: Some(67) }),
+        NO_GROUND if !v.later() => Some(NoteSe { code: NO_GROUND, note: Some(67) }),
         NO_GROUND => None,
         code => Some(NoteSe { code, note: Some(note) }),
     }
@@ -491,7 +491,7 @@ mod tests {
 
     #[test]
     fn later_volumes_step_silently_on_a_ground_with_no_row() {
-        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -506,7 +506,7 @@ mod tests {
 
     #[test]
     fn notes_are_the_volumes_own() {
-        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

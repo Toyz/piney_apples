@@ -1456,7 +1456,7 @@ impl DtMenu {
         cell(f, grid::TYPE_2, 37, 339.0, 72.0);
         match cam {
             // Mutation moved this label from 369 to 375.
-            0 | 1 => label(f, 2, 2, if self.volume == Volume::Inf { 369.0 } else { 375.0 }, 72.0),
+            0 | 1 => label(f, 2, 2, if self.volume.later() { 375.0 } else { 369.0 }, 72.0),
             2 | 3 => label(f, 2, 0, 355.0, 72.0),
             _ => {}
         }

@@ -49,8 +49,7 @@ struct Random {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let (Some(path), Some(volume)) = (args.get(1), args.get(2).and_then(|n| Volume::from_number(n.parse().ok()?)))
-    else {
+    let (Some(path), Some(volume)) = (args.get(1), args.get(2).and_then(|n| Volume::from_id(n.parse().ok()?))) else {
         eprintln!("usage: dungeon_snapshot DATA.BIN VOLUME [--plain-fixed EV=T,...] < requests");
         std::process::exit(2);
     };

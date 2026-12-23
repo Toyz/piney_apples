@@ -358,7 +358,7 @@ impl TownCast {
     /// through `setDog` and `ccPGuso::ccPGuso` onto the list (the record of
     /// a grown one with a kind free starts over in the save).
     fn place_grunties(&mut self, world: &mut crate::world::World, no: i32) -> piney_data::Result<()> {
-        let last = if world.volume == piney_data::volume::Volume::Inf { 3 } else { 4 };
+        let last = if world.volume.later() { 4 } else { 3 };
         if !(1..=last).contains(&no) {
             return Ok(());
         }

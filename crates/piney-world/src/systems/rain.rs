@@ -153,7 +153,7 @@ impl Thunder {
 /// `DrawRain` passes one less (MUT gcmn 0x005d43d4, OUT 0x005d1c90, QUA
 /// 0x004c46f0).
 fn thunder_se(volume: piney_data::volume::Volume) -> i32 {
-    if volume == piney_data::volume::Volume::Inf { 236 } else { 235 }
+    if volume.later() { 235 } else { 236 }
 }
 
 impl MapSystem for Thunder {

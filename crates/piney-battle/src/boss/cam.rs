@@ -147,7 +147,7 @@ impl BossCam {
             trans_started: false,
             trans_saved: 0,
             lift: 0,
-            later: cams.volume() != piney_data::volume::Volume::Inf,
+            later: cams.volume().later(),
         }
     }
 

@@ -604,7 +604,7 @@ pub fn events_text(v: piney_data::volume::Volume, events: &[Event]) -> String {
 
 /// Each volume's events once read ([`events`]); a read that failed is not
 /// kept, so the next call tries again.
-static PARSED: PerVolume<OnceLock<Arc<[Event]>>> = PerVolume::new([const { OnceLock::new() }; 4]);
+static PARSED: PerVolume<OnceLock<Arc<[Event]>>> = PerVolume::new([const { OnceLock::new() }; 8]);
 
 /// Every event of the disc's volume, from its port data ([`EVENTS_FILE`]);
 /// a disc without it (a tool's or a check's image) from its executable.

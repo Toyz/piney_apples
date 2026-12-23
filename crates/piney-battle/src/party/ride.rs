@@ -8,7 +8,7 @@
 //! [`Out`]. docs/engine/grunty-ride.md has the whole.
 
 use piney_data::names;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 
 use crate::geom::{self, F, MINUS_ONE, ONE, PI, V4, VF0, add, cosf, div, from_int, le, lt, mul, neg, sinf, sub};
 use crate::party::kite::{self, MapBounds, Pad};
@@ -551,7 +551,7 @@ impl Ride {
                 kind: BODY_KIND,
                 radius: K100,
                 // From Mutation on 25 over the radius (MUT gcmn 0x0052e030).
-                height: if t.volume == Volume::Inf { K100 } else { K125 },
+                height: if t.volume.later() { K125 } else { K100 },
                 pos: plw_pos,
                 ..CharHit::default()
             },
@@ -851,7 +851,7 @@ fn control_move_later(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input
     let volume = t.volume;
     let field = input.area == 1;
     let triangle = input.push & TRIANGLE != 0;
-    if volume >= Volume::Out && field && r.flags & flag::SEEK == 0 && triangle {
+    if volume.revision() >= Revision::Out && field && r.flags & flag::SEEK == 0 && triangle {
         // OUT gcmn 0x00529834: the start (Mutation has none).
         if seek(t, r, w, input) != 0 {
             r.flags |= flag::SEEK;
@@ -1410,7 +1410,7 @@ mod tests {
     /// longest gimmick name fits the balloon's 79-character cut.
     #[test]
     fn the_search_lines_put_only_names() {
-        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

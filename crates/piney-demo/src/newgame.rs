@@ -10,7 +10,7 @@
 use piney_data::le::Le;
 use piney_data::save::{SaveData, by_id};
 use piney_data::tables::newgame::{ItemList, NewGame, SpcParamData};
-use piney_data::volume::Volume;
+use piney_data::volume::{Game, Revision, Volume};
 
 /// Entries of each trade list.
 pub const TRADE_ITEMS: usize = 16;
@@ -33,11 +33,11 @@ pub const PARODY_LEVEL: i16 = 20;
 
 /// Kite's level in a Parody game, by `volumeNum`.
 pub fn parody_level(volume: Volume) -> i16 {
-    match volume {
-        Volume::Inf => PARODY_LEVEL,
-        Volume::Mut => 50,
-        Volume::Out => 70,
-        Volume::Qua => 90,
+    match volume.game() {
+        Game::Infection => PARODY_LEVEL,
+        Game::Mutation => 50,
+        Game::Outbreak => 70,
+        Game::Quarantine => 90,
     }
 }
 
@@ -49,17 +49,17 @@ pub const DEFAULT_WORDS: [(usize, u32); 2] = [(0x5248, 0xfff0_0000), (0x524c, 0x
 /// on `volumeNum`): the bits it ORs into `wordList` for each volume, found
 /// by running it in eemu with `volumeNum` 1-4.
 pub fn default_words(volume: Volume) -> &'static [(usize, u32)] {
-    match volume {
-        Volume::Inf => &DEFAULT_WORDS,
-        Volume::Mut => &[(0x5248, 0xfff0_0000), (0x524c, 0x003d_fffb), (0x5250, 0x9fff_1ffe), (0x5254, 0x0000_00ff)],
-        Volume::Out => &[
+    match volume.game() {
+        Game::Infection => &DEFAULT_WORDS,
+        Game::Mutation => &[(0x5248, 0xfff0_0000), (0x524c, 0x003d_fffb), (0x5250, 0x9fff_1ffe), (0x5254, 0x0000_00ff)],
+        Game::Outbreak => &[
             (0x5248, 0xfff0_0000),
             (0x524c, 0x003d_fffb),
             (0x5250, 0xdfff_1ffe),
             (0x5254, 0xefff_e0ff),
             (0x5258, 0x000f_f1ff),
         ],
-        Volume::Qua => &[
+        Game::Quarantine => &[
             (0x5240, 0x0001_0000),
             (0x5248, 0xfff0_0000),
             (0x524c, 0x003d_fffb),
@@ -94,17 +94,17 @@ enum Extra {
 /// 62 and 63 cleared, two more each of 0-8 and five more of 26-41 (QUA).
 fn new_game_extras(volume: Volume) -> Vec<Extra> {
     let mut out = Vec::new();
-    if volume == Volume::Inf {
+    if !volume.later() {
         return out;
     }
     out.push(Extra::Item(5, 1));
-    if volume == Volume::Mut {
+    if volume.revision() < Revision::Out {
         return out;
     }
     out.push(Extra::Item(70, 1));
     out.extend((0..6).map(|id| Extra::Item(id, 2)));
     out.extend((26..42).map(|id| Extra::Item(id, 5)));
-    if volume == Volume::Out {
+    if volume.revision() < Revision::Qua {
         return out;
     }
     out.push(Extra::Item(285, 1));

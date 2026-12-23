@@ -974,7 +974,7 @@ impl Summoned {
     fn thunder_bolts(&mut self, cx: &mut Cx, four: bool) -> bool {
         let tp = self.t_pos;
         let key = self.base.skill;
-        let inf = cx.assets.volume == Volume::Inf;
+        let inf = !cx.assets.volume.later();
         let SummonKind::Thunder { bolts, shock_se_one, .. } = &mut self.kind else { return true };
         let mut all = true;
         for (i, b) in bolts.iter_mut().enumerate() {
@@ -1540,7 +1540,7 @@ impl Summoned {
         // The roots 100 round the tree: Infection's loop never moves on from
         // the first; from Mutation on (MUT gcmn 0x00511108) each is placed,
         // about the player (ccTransPosW2P, ccTransPosP2W).
-        let inf = cx.assets.volume == Volume::Inf;
+        let inf = !cx.assets.volume.later();
         let mut roots = [[0; 4]; 8];
         let mut a: F = 0;
         for i in 0..8 {

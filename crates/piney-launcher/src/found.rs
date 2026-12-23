@@ -110,7 +110,7 @@ pub fn find(places: &[Place]) -> Vec<Found> {
             }
         }
     }
-    out.sort_by_key(|f| (f.id.volume, f.path.clone()));
+    out.sort_by_key(|f| (f.id.volume.id(), f.path.clone()));
     out
 }
 

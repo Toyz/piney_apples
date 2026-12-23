@@ -127,7 +127,7 @@ fn is_line(ui: &FieldUi, volume: Volume, rec: u32) -> bool {
 /// of Mutation's 36 walking PCs had a box of `errorData` (152 boxes).
 #[test]
 fn every_walking_pcs_every_box_is_a_line_on_every_volume() {
-    for volume in Volume::ALL {
+    for volume in Volume::PLAYED {
         let Some(disc) = open(volume) else { continue };
         let mut r = Run::new(disc);
         let rows: Vec<i32> = battle::of(volume)

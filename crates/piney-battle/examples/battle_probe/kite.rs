@@ -1066,7 +1066,7 @@ pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
                 0
             }
             Func::ReadSysMsg2 => {
-                let won = crate::probe_volume() != piney_data::volume::Volume::Inf && w.game.spc_battle_condition == 5;
+                let won = crate::probe_volume().later() && w.game.spc_battle_condition == 5;
                 kite::read_sys_msg2(&mut w.crew, me, won);
                 0
             }

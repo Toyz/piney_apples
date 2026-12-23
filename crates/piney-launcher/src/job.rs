@@ -403,7 +403,7 @@ fn open_lock(places: &Places, busy: Busy) -> Option<File> {
 pub fn game_args(places: &Places, v: Option<Volume>, card: &Path) -> Vec<String> {
     let mut args = vec!["--game".to_string(), places.build().display().to_string()];
     if let Some(v) = v {
-        args.extend(["--volume".to_string(), v.number().to_string()]);
+        args.extend(["--volume".to_string(), v.id().to_string()]);
     }
     args.extend(["--card".to_string(), card.display().to_string()]);
     args

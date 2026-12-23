@@ -123,7 +123,7 @@ fn area_66s_last_door_leads_to_the_arena() {
             s.step(&pad);
             s.take_events();
         }
-        let field = piney_data::dungeon::special::exit_field(66, 2).unwrap();
+        let field = piney_data::dungeon::special::exit_field(66, piney_data::volume::Volume::Mut).unwrap();
         assert_eq!(field, 67);
         // WORLD_MAN::Enter on GotoNextRoom's -255, as the door asks it.
         let Stage::Area(a) = &mut s.stage else { panic!("{disc}: not in the dungeon") };

@@ -68,7 +68,7 @@ fn shoot(s: &mut Session, dir: &str, name: &str, frames: u32, walk: u32, at: &[u
 fn story_map_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/story_maps".into());
     std::fs::create_dir_all(&dir).unwrap();
-    for disc in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
+    for disc in piney_data::volume::Volume::PLAYED.map(piney_data::volume::Volume::dir) {
         for n in STORY_FIELDS {
             let Some(mut s) = in_story_map(disc, n) else { continue };
             shoot(&mut s, &dir, &format!("{disc}-{n:02}"), 420, 90, &[10, 60, 150, 280, 400]);

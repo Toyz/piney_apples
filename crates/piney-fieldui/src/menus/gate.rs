@@ -558,7 +558,7 @@ pub fn new_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.menu_status = 1;
             m.exception_disp = 4;
             // From Mutation on the words fade in again (MUT gcmn 0x0057e0f8).
-            if x.texts.words.volume > 1 {
+            if x.texts.words.volume.later() {
                 m.kanji_alpha = -24;
             }
             m.lists[i].y = 2;
@@ -576,7 +576,7 @@ pub fn new_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             } else if x.pushed_ok() {
                 x.se(SE_OK);
                 // As on cancel, from Mutation on (MUT gcmn 0x0057e1ec).
-                if x.texts.words.volume > 1 {
+                if x.texts.words.volume.later() {
                     m.kanji_alpha = -24;
                 }
                 m.init_cursors();
@@ -929,7 +929,7 @@ pub fn town_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 // From Mutation on (MUT gcmn 0x0058499c, QUA 0x0047305c):
                 // town 4 while `eventStatus[51]` is set is town 5
                 // (Quarantine's town06, event 301's).
-                if x.texts.words.volume > 1
+                if x.texts.words.volume.later()
                     && m.lists[i].index == 4
                     && x.save.save.u8(piney_data::save::offset::EVENT_STATUS + 51) != 0
                 {
@@ -1222,7 +1222,7 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     // colour takes 0 as unset (MUT gcmn 0x00580668); Infection tests it
     // against 255 like the rest. The empty slots' word has it 0 there
     // (MUT gcmn 0x00580230), 255 on Infection.
-    let later = t.words.volume > 1;
+    let later = t.words.volume.later();
     let unset = |f: usize, v: i32| if later && f == 1 { v == 0 } else { v == UNSET };
     let mut fields = [UNSET; 9];
     if later {

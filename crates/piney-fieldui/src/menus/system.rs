@@ -7,7 +7,6 @@
 use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_BUZZ, SE_OK};
 use crate::menus::check_operate;
-use piney_data::volume::Volume;
 
 /// `ccKanjiStrcat(buf, s, n)` (main 0x0015eed0): `s` as `n` glyphs,
 /// padded with spaces. `#0` / `#1` (the names) are left out here; `#x`
@@ -78,7 +77,7 @@ pub fn extract_menu(m: &mut MenuCtrl, s: Vec<u8>) {
 /// is greyed and OK on it only buzzes (sound 20) (`SystemMenu`, MUT gcmn
 /// 0x00546ec4, 0x00546f50; OUT and QUA alike). Not the OPTION list (12).
 fn no_row_6(m: &MenuCtrl, x: &Ctx) -> bool {
-    x.texts.volume >= Volume::Mut && m.menu != 12 && matches!(x.world.game.field, 8 | 13)
+    x.texts.volume.later() && m.menu != 12 && matches!(x.world.game.field, 8 | 13)
 }
 
 pub fn system_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {

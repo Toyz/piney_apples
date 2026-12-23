@@ -63,11 +63,11 @@ fn read_and_close(s: &mut Session, v: Volume, book: usize) -> (BookRead, Vec<Vec
 /// later volumes, as their `ccThBook`s add.
 #[test]
 fn each_ryu_book_plays_its_own_cover() {
-    for v in Volume::ALL {
+    for v in Volume::PLAYED {
         if work_iso(v).is_none() {
             continue;
         }
-        let first = if v == Volume::Inf { 112 } else { 118 };
+        let first = if v.later() { 118 } else { 112 };
         for book in 0..8 {
             let mut s = town(v).unwrap();
             let (r, _) = read_and_close(&mut s, v, book);

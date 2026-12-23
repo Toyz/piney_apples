@@ -1865,7 +1865,7 @@ fn default_think(cx: &mut Cx, e: &mut Enemy) {
                 && skill::range_check(sk, e.target_dist)
             {
                 // From Mutation on the skill's own target is held.
-                let target = if cx.t.volume == piney_data::volume::Volume::Inf { e.target } else { e.skill_target };
+                let target = if cx.t.volume.later() { e.skill_target } else { e.target };
                 cx.out.push(Out::Hold { target });
             }
             if e.action_flag || e.act_cnt >= 241 {
@@ -2206,8 +2206,8 @@ mod tests {
     /// blows (Exdefense 0x1) while their defence holds.
     #[test]
     fn drained_forms_by_volume() {
-        use piney_data::volume::Volume;
-        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        use piney_data::volume::{Revision, Volume};
+        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -2226,7 +2226,7 @@ mod tests {
             for id in heads {
                 let r = row(id);
                 let hp = match id {
-                    203 if vol < Volume::Out => 20806,
+                    203 if vol.revision() < Revision::Out => 20806,
                     203 => 3000,
                     288 if vol.later() => 1000,
                     _ => 50,

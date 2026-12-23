@@ -11,6 +11,7 @@ use std::io::{BufRead, Write};
 use piney_data::area::{self, AreaCode, AreaTables, EvArea};
 use piney_data::iso::Iso;
 use piney_data::store::Table;
+use piney_data::volume::Volume;
 use piney_probe::{Command, Rest};
 
 fn code_json(t: &AreaTables, r: &AreaCode, crisis: bool) -> String {
@@ -62,7 +63,7 @@ enum Req {
         server: i32,
         flag71: bool,
         crisis: bool,
-        volume: i32,
+        volume: u32,
     },
     Protect {
         event: i32,
@@ -104,7 +105,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let json = match Req::parse(&line?)? {
             Req::Gen { a, b, c, server, flag71, crisis, volume } => {
                 let mut t = tables.clone();
-                t.volume = volume;
+                t.volume = Volume::from_id(volume).ok_or("volume: 1-8")?;
                 match area::sim_generate_code(&t, a, b, c, server, flag71) {
                     Some(r) => code_json(&t, &r, crisis),
                     None => "null".to_string(),

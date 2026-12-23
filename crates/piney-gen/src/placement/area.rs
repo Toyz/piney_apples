@@ -120,7 +120,7 @@ pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
         dungeon_data,
         events: keep_rows(events),
         substitutes: keep_rows(substitutes),
-        volume: p.u32(sym(p, "volumeNum")?.0)? as i32,
+        volume: super::numbered(v, p.u32(sym(p, "volumeNum")?.0)?)?,
     };
     Ok(to_bytes(&tables))
 }

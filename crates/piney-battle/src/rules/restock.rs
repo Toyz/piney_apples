@@ -290,11 +290,11 @@ mod tests {
     /// save's extension) take their kit; the trade lists run through.
     #[test]
     fn every_volume_restocks() {
-        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
-        for v in Volume::ALL {
+        for v in Volume::PLAYED {
             let rows = battle::of(v).spc_default_items;
             let mut save = SaveData::default();
             save.set_i32(offset::PARTY_MEMBER_FLAG, -1);

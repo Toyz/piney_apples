@@ -336,7 +336,7 @@ fn on_off(menu: i16) -> OnOff {
 /// page (INF gcmn 0x0054080c); the rest show the first, and so does Data
 /// Drain's from Mutation (MUT 0x0055f390, OUT 0x0055aad0).
 fn two_lines(menu: i16, v: Volume) -> bool {
-    menu == 18 && v == Volume::Inf
+    menu == 18 && !v.later()
 }
 
 /// Whether the save's value stands for row 0 ("on") and for row 1 ("off").

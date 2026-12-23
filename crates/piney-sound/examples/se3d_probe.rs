@@ -137,7 +137,7 @@ fn play(d: &Driver, tables: &Tables, s: Option<NoteSe>, c: Option<&Listener>, po
 
 fn main() {
     let volume =
-        std::env::args().nth(1).and_then(|n| Volume::from_number(n.parse().ok()?)).expect("the disc's volumeNum, 1-4");
+        std::env::args().nth(1).and_then(|n| Volume::from_id(n.parse().ok()?)).expect("the disc's volumeNum, 1-4");
     let tables = sound::tables_of(volume);
     let mut d = Driver::new();
     d.volume = volume;

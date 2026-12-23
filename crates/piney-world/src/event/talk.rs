@@ -8,7 +8,7 @@
 //! waits for [`crate::World::close_menu`] (docs/engine/field-game.md).
 
 use crate::ee::{self, F, HALF_PI, V4, pi_limit};
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 
 use crate::world::CharId;
 
@@ -336,10 +336,7 @@ struct Arrays {
 
 impl Arrays {
     fn on(volume: Volume) -> Self {
-        match volume {
-            Volume::Inf | Volume::Mut => Arrays { near: 0, wide: 8 },
-            Volume::Out | Volume::Qua => Arrays { near: 8, wide: 0 },
-        }
+        if volume.revision() >= Revision::Out { Arrays { near: 8, wide: 0 } } else { Arrays { near: 0, wide: 8 } }
     }
 }
 

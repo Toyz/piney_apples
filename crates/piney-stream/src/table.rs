@@ -237,7 +237,7 @@ impl Def {
 /// Infection, 113 from Mutation on (where 107 is empty; each volume's
 /// `ccSndStreamCtrl` names it too).
 pub fn gate_stream(volume: Volume) -> usize {
-    if volume == Volume::Inf { 107 } else { 113 }
+    if volume.later() { 113 } else { 107 }
 }
 /// `str7000Out` (INF main 0x0030f1b0: `{field, arrival}` shorts, ended by
 /// a negative field)'s arrival for `field`; 0 when it is not listed.

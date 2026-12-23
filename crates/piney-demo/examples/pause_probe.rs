@@ -33,7 +33,7 @@ fn call(c: Call) -> &'static str {
 
 fn main() {
     let volume =
-        std::env::args().nth(1).and_then(|n| Volume::from_number(n.parse().ok()?)).expect("the disc's volumeNum, 1-4");
+        std::env::args().nth(1).and_then(|n| Volume::from_id(n.parse().ok()?)).expect("the disc's volumeNum, 1-4");
     let texts = piney_data::tables::game::of(volume).pause_texts;
     let texts = [texts[0].as_bytes().to_vec(), texts[1].as_bytes().to_vec()];
     let colour = piney_data::tables::kanji::shared().sprite_color_table[pause::COLOUR];

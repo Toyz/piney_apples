@@ -343,7 +343,7 @@ impl SaveData {
     /// What a volume's slot file holds: `ccSaveData`, and from Mutation on
     /// the extension after it.
     pub fn slot_bytes(&self, volume: crate::volume::Volume) -> &[u8] {
-        if volume == crate::volume::Volume::Inf { &self.0[..SIZE] } else { &self.0[..] }
+        if volume.later() { &self.0[..] } else { &self.0[..SIZE] }
     }
 
     /// The slot index's `sum`: the 16-bit sum of every byte of

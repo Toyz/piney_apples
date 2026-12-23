@@ -8,7 +8,7 @@
 
 use crate::driver::{Command, Driver};
 use piney_data::sound::Tables;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 
 /// What `ccSndStreamCtrl` reads of the game besides the stream:
 /// `game.status` (+0x00; 7 is the stream viewer, where nothing changes
@@ -84,7 +84,7 @@ pub struct StreamCue {
 pub fn stream_ctrl(d: &mut Driver, t: &Tables, volume: Volume, cue: StreamCue, out: &mut Vec<Command>) {
     let StreamCue { num, size, after, game } = cue;
     let later = volume.later();
-    let outbreak = volume >= Volume::Out;
+    let outbreak = volume.revision() >= Revision::Out;
     if !after {
         if size & BEFORE == 0 {
             return;

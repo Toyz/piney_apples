@@ -602,8 +602,7 @@ impl StoryPilot {
             .ok()
             .and_then(|mut d| crate::mode::area::story_world_man(&mut d, n, false).ok())
             .map_or(0, |wm| {
-                let volume = piney_data::volume::Volume::from_number(words.volume).unwrap_or_default();
-                let (k, r) = story_rank(&wm, volume, server, n);
+                let (k, r) = story_rank(&wm, words.volume, server, n);
                 (0..4).map(|fl| words.analyze_enemies(server, k, r + fl)).max().unwrap_or(0) as i16
             });
         self.needs.insert((server, n), lv);
@@ -1190,7 +1189,7 @@ impl StoryPilot {
         // A dungeon whose way out leads to a wanted field (an arena) is
         // where the story wants him.
         let exit = match w.area().kind() {
-            MapKind::Dungeon(d) => piney_data::dungeon::special::exit_field(d.event_area, w.volume().number() as u32),
+            MapKind::Dungeon(d) => piney_data::dungeon::special::exit_field(d.event_area, w.volume()),
             _ => None,
         };
         let here = wants.iter().any(|x| match *x {
@@ -3964,7 +3963,7 @@ fn walk_to_door(a: &crate::mode::area::AreaMode) -> Option<Raw> {
 /// the dungeon's room of type 16 or more (area 46's to field 2).
 fn arena_door(w: &piney_world::world::World, wants: &[Want]) -> Option<(usize, usize)> {
     let MapKind::Dungeon(d) = w.area().kind() else { return None };
-    let field = piney_data::dungeon::special::exit_field(d.event_area, w.volume().number() as u32)?;
+    let field = piney_data::dungeon::special::exit_field(d.event_area, w.volume())?;
     wants.contains(&Want::Area(field as i16)).then_some(())?;
     let r = d.edit?.rooms.iter().find(|r| r.room_type >= 16)?;
     Some((r.floor as usize, r.index as usize))

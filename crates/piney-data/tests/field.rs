@@ -48,7 +48,7 @@ const RANDOM: Params =
 
 #[test]
 fn the_first_story_area() {
-    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+    if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
         eprintln!("skipped: no tables");
         return;
     }
@@ -98,7 +98,7 @@ const BG_P1: Light =
 
 #[test]
 fn the_first_story_area_drawn() {
-    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+    if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
         eprintln!("skipped: no tables");
         return;
     }
@@ -140,7 +140,7 @@ fn the_first_story_area_drawn() {
 
 #[test]
 fn random_fields() {
-    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+    if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
         eprintln!("skipped: no tables");
         return;
     }
@@ -176,7 +176,7 @@ fn random_fields() {
 
 #[test]
 fn inputs_out_of_range() {
-    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+    if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
         eprintln!("skipped: no tables");
         return;
     }
@@ -188,7 +188,7 @@ fn inputs_out_of_range() {
 
 #[test]
 fn counts_and_draws() {
-    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+    if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
         eprintln!("skipped: no tables");
         return;
     }
@@ -225,13 +225,13 @@ fn data_bin() -> Option<Archive> {
 /// Infection's tables make.
 #[test]
 fn later_volumes_differ_only_in_the_square_root() {
-    if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+    if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
         eprintln!("skipped: no tables");
         return;
     }
     let plain = |v: Volume| {
         let t = field::tables_of(v);
-        let s = format!("{t:?}").replacen(&format!("volume: {},", t.volume), "volume: 1,", 1);
+        let s = format!("{t:?}").replacen(&format!("volume: {:?},", t.volume), "volume: Inf,", 1);
         s.replacen("sqrt: Fpu,", "sqrt: Newlib,", 1)
     };
     let inf = plain(Volume::Inf);
@@ -371,7 +371,7 @@ fn a_field_scene_from_the_disc() {
 
 #[test]
 fn lit_clumps() {
-    if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+    if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
         eprintln!("skipped: no tables");
         return;
     }

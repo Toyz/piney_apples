@@ -748,7 +748,7 @@ impl crate::town::cast::TownCast {
     /// 0x005ff820(kind) from menu 88: in a town with no race, the task
     /// started (it runs from the next frame's slot).
     pub fn race_start(&mut self, world: &mut crate::world::World, kind: i32) -> bool {
-        if self.race.is_some() || world.volume == Volume::Inf {
+        if self.race.is_some() || !world.volume.later() {
             return false;
         }
         let files = match RaceFiles::read(&world.archive) {

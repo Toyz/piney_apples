@@ -159,16 +159,16 @@ fn npc_row(x: &Ctx, id: i32) -> i32 {
 /// from Mutation on `GetSpcTradeList` and `GetNpcTradeList` (MUT main
 /// 0x0017aa20, 0x0017ab30), members 18-20 and rows 48-53 in the extension.
 fn spc_list(x: &Ctx, id: i32) -> i64 {
-    match (x.texts.volume, usize::try_from(id - 1)) {
-        (piney_data::volume::Volume::Inf, _) | (_, Err(_)) => SPC_TRADE_LIST + 64 * i64::from(id - 1),
+    match (x.texts.volume.later(), usize::try_from(id - 1)) {
+        (false, _) | (_, Err(_)) => SPC_TRADE_LIST + 64 * i64::from(id - 1),
         (_, Ok(i)) => by_id::spc_trade_list(i) as i64,
     }
 }
 
 fn npc_list(x: &Ctx, id: i32) -> i64 {
     let row = npc_row(x, id);
-    match (x.texts.volume, usize::try_from(row)) {
-        (piney_data::volume::Volume::Inf, _) | (_, Err(_)) => NPC_TRADE_LIST + 64 * i64::from(row),
+    match (x.texts.volume.later(), usize::try_from(row)) {
+        (false, _) | (_, Err(_)) => NPC_TRADE_LIST + 64 * i64::from(row),
         (_, Ok(k)) => by_id::npc_trade_list(k) as i64,
     }
 }
@@ -312,7 +312,7 @@ fn trade_rate(x: &Ctx, row: Option<&[i16; 14]>, code: i32) -> i32 {
 /// MUT gcmn 0x0056ee74): `saveData.spcParam[id]`, from Mutation on 18-20
 /// in the extension; `None` off the table.
 fn spc_at(x: &Ctx, id: i32, field: usize) -> Option<usize> {
-    let members = if x.texts.volume == piney_data::volume::Volume::Inf { 18 } else { 21 };
+    let members = if x.texts.volume.later() { 21 } else { 18 };
     usize::try_from(id).ok().filter(|&i| i < members).map(|i| by_id::spc_param(i) + field)
 }
 

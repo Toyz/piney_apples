@@ -23,7 +23,7 @@ use std::collections::HashMap;
 
 use piney_data::light::set_color;
 use piney_data::names;
-use piney_data::volume::Volume;
+use piney_data::volume::{Game, Revision, Volume};
 use piney_data::vu0;
 
 use crate::draw::DrawRec;
@@ -41,8 +41,8 @@ pub const SLOTS: usize = 1024;
 /// WaveShock's animation), and on Quarantine Corbenik's (its effects'
 /// clumps).
 pub fn files(volume: Volume) -> &'static [&'static str] {
-    match volume {
-        Volume::Qua => &["xeffect", piney_battle::boss::corbenik::FILE],
+    match volume.game() {
+        Game::Quarantine => &["xeffect", piney_battle::boss::corbenik::FILE],
         _ => &["xeffect"],
     }
 }
@@ -1300,15 +1300,12 @@ pub(crate) fn explode2(cx: &mut Cx, t: &Tables, pos: V4) {
 /// too); Outbreak's and Quarantine's inline `cvt.w.s`, which keeps a
 /// negative as its two's complement.
 fn to_uint(v: F, volume: Volume) -> u32 {
-    match volume {
-        Volume::Inf | Volume::Mut => fptoui(v),
-        Volume::Out | Volume::Qua => {
-            if ee::le(0x4f00_0000, v) {
-                ee::to_int(ee::sub(v, 0x4f00_0000)) as u32 | 0x8000_0000
-            } else {
-                ee::to_int(v) as u32
-            }
-        }
+    if volume.revision() < Revision::Out {
+        fptoui(v)
+    } else if ee::le(0x4f00_0000, v) {
+        ee::to_int(ee::sub(v, 0x4f00_0000)) as u32 | 0x8000_0000
+    } else {
+        ee::to_int(v) as u32
     }
 }
 

@@ -125,7 +125,7 @@ const ENTRY_BOSS: i16 = 7;
 /// (`n / 100` the volume's index; a later disc carries the earlier
 /// volumes' to replay, done before its own start) or a mail event (400 on).
 pub fn own_event(v: Volume, n: u16) -> bool {
-    usize::from(n / 100) == v.index() || n >= 400
+    i32::from(n / 100) + 1 == v.number() || n >= 400
 }
 
 impl Story {
@@ -223,7 +223,7 @@ impl Story {
 /// disc replays, or whose save it carries on), as `townMoveFlag` holds
 /// them.
 fn opened_towns(v: Volume, events: &[Event]) -> Vec<Town> {
-    let upto = |n: u16| usize::from(n / 100) <= v.index() || n >= 400;
+    let upto = |n: u16| i32::from(n / 100) < v.number() || n >= 400;
     let moves = events.iter().filter(|e| upto(e.number)).flat_map(|e| e.script.blocks.iter()).flat_map(|b| &b.ops);
     let mut towns: Vec<Town> = moves
         .filter_map(|op| match *op {

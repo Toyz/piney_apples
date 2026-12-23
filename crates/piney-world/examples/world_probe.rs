@@ -1097,7 +1097,7 @@ fn pcs_json(
 
 /// From Mutation on, a PC's fields of the later class.
 fn later(pc: &piney_world::town::pc::RtownPc) -> String {
-    if pc.volume == piney_data::volume::Volume::Inf {
+    if !pc.volume.later() {
         return String::new();
     }
     format!(

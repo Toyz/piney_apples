@@ -15,7 +15,7 @@ use crate::layout::{Count, CountFn, CustomFn, Layout, Num, Read, StructDef, Unti
 use crate::locate::find;
 use crate::sinit;
 use crate::talk;
-use crate::volume::{Ctx, Volume};
+use crate::volume::{Ctx, Revision, Volume};
 
 /// A field of a group. `inf` is Infection's address; or `after` is
 /// (another entry's name, bytes past it): what follows that entry in the
@@ -364,7 +364,7 @@ fn kyvia_rows() -> CountFn {
 /// `SkillMenu` shows for a barred drain from `volumeNum` 4 on (QUA gcmn
 /// 0x0043906c). Infection's and Mutation's word there is 0.
 fn skill_help_rows() -> CountFn {
-    Rc::new(|c| Ok(if c.volume >= Volume::Out { 4 } else { 3 }))
+    Rc::new(|c| Ok(if c.volume.revision() >= Revision::Out { 4 } else { 3 }))
 }
 
 /// `CheckName`'s forbidden names: its loop's bound (the `slti` before the
@@ -412,7 +412,7 @@ fn save_sys_msg_lines(c: &Ctx) -> Read {
 
 /// An array indexed by `volumeNum - 1`: the volume's own element.
 fn by_volume(inf: u32, layout: Layout) -> CustomFn {
-    Rc::new(move |c| layout.read(c, find(c, inf, None)? + 4 * c.volume.index() as u32))
+    Rc::new(move |c| layout.read(c, find(c, inf, None)? + 4 * c.volume.game() as u32))
 }
 
 fn sext16(w: u32) -> i128 {

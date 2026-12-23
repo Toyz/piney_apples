@@ -171,7 +171,8 @@ Each disc you add is checked by its own data and named:
 | --- | --- |
 | This is Mutation (SLUS_205.62). | Nothing: it is in, and the build starts. |
 | Needs Infection's disc too | Add Infection's disc as well. Mutation, Outbreak and Quarantine are made with Infection's disc beside them, so the build leaves them out until it is there. |
-| This is a PAL or Japanese disc; only North American discs work for now. | Use a North American disc. Other regions are planned. |
+| This is Kansen Kakudai, the Japanese Infection (SLPS_251.21), which is not supported yet. | Use a North American disc for now. The Japanese discs are being worked on. |
+| This is a .hack disc of another region (SLES_...); only North American discs work for now. | Use a North American disc. PAL discs are planned. |
 | This is .hack//fragment (SLPS_255.27), which is not supported yet. | Nothing yet: fragment comes later. |
 | This is not a .hack disc. | Check that you picked the right file. |
 | The image looks damaged or incomplete. | Make the image again from the disc; the copy is cut short or unreadable. |

@@ -39,7 +39,7 @@ pub const BODY_MASK: u32 = 0xffff_ffff;
 /// The merchant's body's type: 2 on Infection, 16 from Mutation on (MUT
 /// gcmn 0x00520d50).
 pub fn body_kind(volume: Volume) -> u32 {
-    if volume == Volume::Inf { 2 } else { 16 }
+    if volume.later() { 16 } else { 2 }
 }
 
 /// From Mutation on, the "Event NPC" (`ITEMCOMPLETE`), row 175 + town,
@@ -495,7 +495,7 @@ impl Merchant {
         // Grunt Shops and the Event NPC do.
         let event_npc = hits.volume.later() && EVENT_NPC.contains(&self.core.code());
         let acts = SYSOPE.contains(&self.core.code())
-            || hits.volume == Volume::Inf
+            || !hits.volume.later()
             || INFLUENCED.contains(&self.core.code())
             || event_npc;
         let gone = if SYSOPE.contains(&self.core.code()) {

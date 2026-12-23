@@ -36,7 +36,7 @@ fn word(vol: Volume, v: &piney_data::tables::voice::Voice, ty: i32, c: i16, sid:
 /// and Quarantine give all three their files.
 #[test]
 fn every_party_characters_skill_words() {
-    if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+    if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
         eprintln!("skipped: no tables");
         return;
     }
@@ -45,7 +45,7 @@ fn every_party_characters_skill_words() {
         let t = piney_battle::tables::Tables::of(vol);
         let party: Vec<i16> =
             (t.chars.iter().enumerate()).filter(|(_, c)| c.param.base.ty & 5 != 0).map(|(i, _)| i as i16).collect();
-        assert_eq!(party.len(), if vol == Volume::Inf { 18 } else { 21 }, "{vol:?}");
+        assert_eq!(party.len(), if vol.later() { 21 } else { 18 }, "{vol:?}");
         for &c in &party {
             let want = match (vol, c) {
                 (Volume::Mut, 18 | 19) => Word::Held,

@@ -65,7 +65,7 @@ pub fn check_trade_count(x: &Ctx, types: u32, id: i32) -> i32 {
 pub fn add_trade_count(x: &mut Ctx, types: u32, id: i32) {
     let at = match count_at(x, types, id) {
         Some(at) => at,
-        None if x.texts.volume == Volume::Inf => PC_TRADE_COUNT,
+        None if !x.texts.volume.later() => PC_TRADE_COUNT,
         None => return,
     };
     let s = &mut x.save.save;

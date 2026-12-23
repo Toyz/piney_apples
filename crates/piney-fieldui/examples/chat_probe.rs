@@ -38,7 +38,7 @@ fn main() {
     let mut chat = ChatMsg::new();
     let names = Names::default();
     let volume =
-        std::env::args().nth(1).and_then(|n| Volume::from_number(n.parse().ok()?)).expect("the disc's volumeNum, 1-4");
+        std::env::args().nth(1).and_then(|n| Volume::from_id(n.parse().ok()?)).expect("the disc's volumeNum, 1-4");
     let fonts = Fonts::bare(volume);
     for line in std::io::stdin().lock().lines() {
         match Req::parse(&line.unwrap()).expect("a request") {

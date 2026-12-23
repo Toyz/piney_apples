@@ -96,7 +96,7 @@ fn height_points() -> Vec<[f32; 2]> {
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let volume = args.next().and_then(|n| Volume::from_number(n.parse().ok()?)).expect("VOLUME: volumeNum 1-4");
+    let volume = args.next().and_then(|n| Volume::from_id(n.parse().ok()?)).expect("VOLUME: volumeNum 1-4");
     let tables = field::tables_of(volume);
     let archive = args.next().map(|p| Archive::new(std::fs::read(p).expect("DATA.BIN")).expect("archive"));
     let stdout = std::io::stdout();

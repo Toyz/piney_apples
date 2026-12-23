@@ -7,7 +7,7 @@
 //! `mul.s` and libgcc `__fixsfsi`.
 
 use piney_data::field::ee;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 
 use crate::chara::{AffectFunc, Char, Env, cdiv, check_char_attribute};
 use crate::event::{Event, Events, Who};
@@ -208,7 +208,7 @@ pub fn calc_battle_damage(
         adef = i32::from(f.row.exdefense);
         let stype = sk.ty;
         let holds = |&&(bit, i): &&(i32, usize)| adef & bit != 0 && stype & bit != 0 && tgt.real()[i] >= base[i];
-        if t.volume == Volume::Inf {
+        if !t.volume.later() {
             // Immune to all of them while any defence the skill works
             // against is not lowered below the table's value.
             if !EXDEF.iter().any(|e| holds(&e)) {
@@ -495,10 +495,7 @@ pub fn calc_damage_in(cx: &mut BattleCx, me: usize, target: usize, sk: &SkillPar
 /// QUA 0x00488928), so an area one still takes in those around it.
 pub(crate) fn skill_damage_starts(volume: Volume, scene: &Scene, me: usize, target: usize) -> bool {
     let ad = scene.chars[me].cond[cond::DEAD];
-    scene.listed(me)
-        && (ad == 0 || ad == 1)
-        && scene.listed(target)
-        && !(volume == Volume::Inf && scene.chars[target].dead())
+    scene.listed(me) && (ad == 0 || ad == 1) && scene.listed(target) && (volume.later() || !scene.chars[target].dead())
 }
 
 /// A skill's damage calls: the attacker, the skill's row and its id.
@@ -709,7 +706,7 @@ pub fn skill_damage2(
 /// 0x00597478; `ccSkillModifyCondition` 0x00597684, 0x005979dc (QUA the
 /// same, 0x004886ec on).
 pub(crate) fn side_types(volume: Volume, tyb: i32) -> i32 {
-    if volume >= Volume::Out && tyb & 6 == 0 && tyb & ty::FOE != 0 { ty::FOE } else { tyb }
+    if volume.revision() >= Revision::Out && tyb & 6 == 0 && tyb & ty::FOE != 0 { ty::FOE } else { tyb }
 }
 
 /// A character's distance on the ground from a point, less its width:
@@ -860,7 +857,7 @@ mod tests {
 
     #[test]
     fn an_area_skill_at_a_downed_foe_hits_those_around_it_from_mutation_on() {
-        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -887,7 +884,7 @@ mod tests {
     /// the defence is below the table's, it no longer guards.
     #[test]
     fn exdefense_bars_a_kind_while_its_defence_holds() {
-        if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -901,7 +898,7 @@ mod tests {
 
     #[test]
     fn an_area_skill_takes_in_every_foe_type_from_outbreak_on() {
-        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

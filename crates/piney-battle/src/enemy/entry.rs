@@ -15,7 +15,7 @@ use crate::geom::{
 use piney_data::names;
 use piney_data::save::SaveData;
 use piney_data::tables::types::EntryFunc;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 
 use crate::chara::{AffectFunc, Char, Env};
 use crate::enemy::ai::{self, Ai, Enemy, EntryParam, Frame};
@@ -412,7 +412,7 @@ pub fn analyze_levels(
     range: i32,
     level: impl Fn(i32) -> Option<i32>,
 ) -> i32 {
-    let n = if volume == Volume::Inf { 3 } else { range };
+    let n = if volume.later() { range } else { 3 };
     list_rows(volume, lists, server, ty, rank, n).into_iter().take(3).filter_map(level).fold(0, i32::max)
 }
 
@@ -2078,7 +2078,7 @@ impl EntryCtrl {
             _ => {}
         }
         mc.create_part(cx.scene.chars[who].pos);
-        let frame = cx.t.volume == Volume::Inf || cx.game.player.is_some();
+        let frame = !cx.t.volume.later() || cx.game.player.is_some();
         for p in mc.parts.iter_mut() {
             if p.status != 0 {
                 p.main(cx.world, cx.cc, frame);
@@ -2344,7 +2344,7 @@ pub fn world_set_food(
         ctrl.entry_object(cx, seam, &mut ep);
     }
     let food = field_food(g.field_type);
-    let unsigned = cx.t.volume >= Volume::Out;
+    let unsigned = cx.t.volume.revision() >= Revision::Out;
     for o in g.fobj2.iter().chain(g.fobj.iter()) {
         let n = o.food.len();
         if n == 0 || n >= 4 {
@@ -2499,13 +2499,18 @@ pub(crate) fn take_slot(d: &mut DungeonGims, kind: i8) -> Option<GimSlot> {
 /// name buffer's address, else 0. Outbreak and Quarantine: `SetItemBox`'s
 /// last entry's `pos[3]` (`item_box_w`). docs/engine/battle.md.
 pub fn story_circle_w(volume: Volume, reg: &Register, item_box_w: F) -> F {
+    if volume.revision() >= Revision::Out {
+        return item_box_w;
+    }
+    if reg.exist.iter().all(|&e| e == 0) {
+        return 0;
+    }
+    // `@1781`'s second word (INF main 0x003781b0, MUT 0x0038b150: `{13, the
+    // CCS name buffer}`); the Japanese programs' is not read yet.
     match volume {
-        // `@1781`'s second word (INF main 0x003781b0, MUT 0x0038b150:
-        // `{13, the CCS name buffer}`).
-        Volume::Inf if reg.exist.iter().any(|&e| e != 0) => 0x006a_7b78,
-        Volume::Mut if reg.exist.iter().any(|&e| e != 0) => 0x006d_d8c0,
-        Volume::Inf | Volume::Mut => 0,
-        Volume::Out | Volume::Qua => item_box_w,
+        Volume::Inf => 0x006a_7b78,
+        Volume::Mut => 0x006d_d8c0,
+        _ => 0,
     }
 }
 
@@ -2613,7 +2618,7 @@ pub struct WorldMan {
 /// Mutation's return to Chosen Hopeless Nothingness (event 101, "There
 /// are no enemies...") is that dungeon with none.
 pub fn dungeon_places_portals(volume: Volume, field: i32) -> bool {
-    !(volume == Volume::Mut && field == 27)
+    !(volume.game() == piney_data::volume::Game::Mutation && field == 27)
 }
 
 /// `WORLD_MAN::EntryGimmick()` (main 0x001a1f20), from `ccThEntryCtrl`'s

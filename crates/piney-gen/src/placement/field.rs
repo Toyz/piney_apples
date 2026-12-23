@@ -724,7 +724,7 @@ pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
 
     let n = tables.len();
     let file = TablesFile {
-        volume: p.u32(sym(p, "volumeNum")?.0)?,
+        volume: super::numbered(v, p.u32(sym(p, "volumeNum")?.0)?)?,
         ccs: optional_names(p, "fieldccs")?,
         ccs2: optional_names(p, "fieldccs2")?,
         base_mesh: names_by_type(p, "BaseMeshName")?,

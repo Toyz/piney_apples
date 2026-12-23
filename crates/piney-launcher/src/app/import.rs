@@ -90,7 +90,7 @@ impl Picking {
     /// `source`'s saves that `take` takes beside the card's slots.
     fn new(source: PathBuf, card: &Path, take: Take) -> Result<Picking, String> {
         let mut offered = card::offered(&source, take).map_err(|e| e.to_string())?;
-        offered.sort_by_key(|o| (o.part, o.slot));
+        offered.sort_by_key(|o| (o.part.id(), o.slot));
         let mut shown: Vec<Volume> = match take {
             Take::Part(v) => vec![v],
             Take::All { .. } => offered.iter().map(|o| o.part).collect(),

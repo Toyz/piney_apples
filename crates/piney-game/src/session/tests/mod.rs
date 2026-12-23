@@ -310,7 +310,7 @@ fn mutation_power_on_to_the_desktop() {
 #[ignore]
 fn volume_sound_survey() {
     let only = std::env::var("PINEY_SURVEY_ONLY").ok();
-    for disc in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
+    for disc in piney_data::volume::Volume::PLAYED.map(piney_data::volume::Volume::dir) {
         if only.as_deref().is_some_and(|o| o != disc) {
             continue;
         }
@@ -1562,7 +1562,7 @@ fn town_row(w: &crate::mode::area::AreaMode, town: i32) -> Option<usize> {
     let flag = i32::from(save.i16(TOWN_MOVE_FLAG));
     // The gate's town 4 is town 5 while `eventStatus[51]` is set (from
     // Mutation on: `GtTownMenu`'s warp, Quarantine's event 301).
-    let five = w.world().volume() != piney_data::volume::Volume::Inf && save.event_status(51) != 0;
+    let five = w.world().volume().later() && save.event_status(51) != 0;
     let lands = |t: i32| if t == 4 && five { 5 } else { t };
     (0..5).filter(|&t| flag & (1 << t) != 0 && t != here).position(|t| lands(t) == town)
 }

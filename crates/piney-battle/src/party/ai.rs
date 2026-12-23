@@ -1574,7 +1574,7 @@ impl Ctx<'_> {
             if sk == 180 {
                 need &= !1;
             }
-            let heal_cat = if self.t.volume == Volume::Inf { 0 } else { 10 };
+            let heal_cat = if self.t.volume.later() { 10 } else { 0 };
             if cat == heal_cat && (id == 21 || id == 22) {
                 need &= !2;
             }
@@ -3936,7 +3936,7 @@ impl Ctx<'_> {
     /// Infection, from Mutation on the copy taken at the command's start.
     fn attack_cmd_target(&self, me: usize) -> Option<usize> {
         let a = self.ai(me);
-        if self.t.volume == Volume::Inf { a.target_ccmd } else { a.cmd_attack_target }
+        if self.t.volume.later() { a.cmd_attack_target } else { a.target_ccmd }
     }
 
     /// A command refused: the member goes back to its standing strategy
@@ -4121,7 +4121,7 @@ impl Ctx<'_> {
         } else if flag == -2 && !(self.ai(me).go_back_flag && !ee::le(self.ai(me).dist_pl, 0x44da_c000)) {
             self.ai_mut(me).go_back_flag = false;
             let mut go = false;
-            if self.t.volume == Volume::Inf && self.ai(me).chat_cmd == self.ai(me).chat_cmd_new {
+            if !self.t.volume.later() && self.ai(me).chat_cmd == self.ai(me).chat_cmd_new {
                 if self.scene.chars[body].cond[cond::DEAD] != 0 {
                     if (self.rng.rand() >> 3) & 3 == 0 {
                         self.chat(me, Chat::Ghost);
@@ -5150,13 +5150,13 @@ impl Ctx<'_> {
     /// When the heal, cure and revive notes fall due: in 30 frames; from
     /// Mutation on in 30 on the member's first turn (`firstTime`), else in 1.
     pub(crate) fn plan_delay(&self, me: usize) -> u16 {
-        if self.t.volume == Volume::Inf || self.ai(me).first_time { 30 } else { 1 }
+        if !self.t.volume.later() || self.ai(me).first_time { 30 } else { 1 }
     }
 
     /// `CheckHealParty`'s argument from its callers: flag 1, from Mutation
     /// on the rate 100.0.
     pub(crate) fn heal_party_arg(&self) -> i32 {
-        if self.t.volume == Volume::Inf { 1 } else { F_100 as i32 }
+        if self.t.volume.later() { F_100 as i32 } else { 1 }
     }
 
     /// The volume's number for Infection's mode `m` ([`mode_of`]).
@@ -5174,7 +5174,7 @@ impl Ctx<'_> {
     /// halted if it was following Kite; from Mutation on halted if moving,
     /// and no longer heading back.
     fn swayed_stop(&mut self, me: usize, body: usize) {
-        if self.t.volume == Volume::Inf {
+        if !self.t.volume.later() {
             if self.ai(me).follow_sw {
                 self.halt(body);
             }

@@ -10,7 +10,8 @@ use crate::action::{Action, Order};
 use crate::book::{Book, Legacy, State};
 use crate::hook::{Hook, HookKind};
 use crate::mail::MailText;
-use crate::{Cx, Manifest, Rule, Volume};
+use crate::{Cx, Manifest, Rule};
+use piney_data::volume::Game;
 
 pub const ID: &str = "old_worlds";
 
@@ -100,7 +101,9 @@ impl Rule for OldWorlds {
     fn hook(&self, cx: &Cx<'_>, hook: &Hook, _state: &mut State) -> Vec<Action> {
         match (hook, cx.volume) {
             // Event 1's mails: hers right after Yasuhiko's, as it sends it.
-            (Hook::MailSent(m), Volume::Inf) if m.mail == YASUHIKO => deliver(!m.play, Order::Last),
+            (Hook::MailSent(m), v) if v.game() == Game::Infection && m.mail == YASUHIKO => {
+                deliver(!m.play, Order::Last)
+            }
             // A later volume's new game: in the box already read, where
             // `ReadNewMail` puts it (the first empty place).
             (Hook::GameStarted(g), v) if v.later() && !g.carried => deliver(true, Order::Last),
@@ -126,6 +129,7 @@ mod tests {
     use crate::book::Book;
     use crate::hook::{GameStarted, MailSent};
     use piney_data::save::{MAIL_SLOTS, SaveData};
+    use piney_data::volume::Volume;
 
     /// No line is wider than the game's widest (34 characters once the
     /// colour codes are left out).

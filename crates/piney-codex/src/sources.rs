@@ -216,7 +216,7 @@ impl Index {
 
     /// The Flag Race's prizes (`race::prizes` by server 1-4 and result).
     fn races(&mut self, volume: Volume) {
-        if volume == Volume::Inf {
+        if !volume.later() {
             return;
         }
         let t = piney_data::tables::race::of(volume);

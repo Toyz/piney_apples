@@ -76,7 +76,7 @@ fn classes(cx: &Gen) -> Result<BTreeMap<String, Class>, String> {
         }
     }
     let mut out: BTreeMap<String, Class> = BTreeMap::new();
-    for v in Volume::ALL {
+    for v in Volume::PLAYED {
         let text = cx.symbols_text(v)?;
         for line in text.lines().filter(|l| !l.starts_with('#')) {
             let f: Vec<&str> = line.split('\t').collect();
@@ -97,11 +97,11 @@ fn classes(cx: &Gen) -> Result<BTreeMap<String, Class>, String> {
             let c = out
                 .entry(name.to_string())
                 .or_insert_with(|| Class { base: bases.get(name).cloned().flatten(), ..Class::default() });
-            let slot = if ctor { &mut c.ctor[v.index()] } else { &mut c.vtable[v.index()] };
+            let slot = if ctor { &mut c.ctor[v.game() as usize] } else { &mut c.vtable[v.game() as usize] };
             if slot.is_none_or(|old| va < old) {
                 *slot = Some(va);
                 if ctor {
-                    c.overlay[v.index()] = OVERLAYS.iter().copied().find(|&o| f[0] == o);
+                    c.overlay[v.game() as usize] = OVERLAYS.iter().copied().find(|&o| f[0] == o);
                 }
             }
         }
@@ -110,7 +110,7 @@ fn classes(cx: &Gen) -> Result<BTreeMap<String, Class>, String> {
         // Mutation's and Outbreak's gcmn carry unreached) and `ccSpcStart`'s
         // fellows (Quarantine's 18-20).
         let p = cx.open(v, Some("gcmn"))?.p;
-        let k = v.index();
+        let k = v.game() as usize;
         for f in found(&p)? {
             let c = out
                 .entry(f.class.clone())
@@ -188,7 +188,7 @@ fn vtables(out: &mut BTreeMap<String, Class>) -> Result<(), String> {
     };
     let mut own: BTreeMap<(String, usize), u32> = BTreeMap::new();
     for (n, c) in out.iter() {
-        for (k, v) in Volume::ALL.iter().enumerate() {
+        for (k, v) in Volume::PLAYED.iter().enumerate() {
             for a in ancestors(n) {
                 let Some(t) = out.get(&a).and_then(|c| c.vtable[k]) else { continue };
                 let Some(&(at, _)) = c.stores[k].iter().rfind(|s| s.1 == t) else { continue };
@@ -201,7 +201,7 @@ fn vtables(out: &mut BTreeMap<String, Class>) -> Result<(), String> {
     let polymorphic = |a: &String| out.get(a).is_some_and(|c| c.vtable.iter().any(Option::is_some));
     let mut read: Vec<(String, usize, u32)> = Vec::new();
     for (n, c) in out.iter() {
-        for (k, v) in Volume::ALL.iter().enumerate() {
+        for (k, v) in Volume::PLAYED.iter().enumerate() {
             if c.ctor[k].is_none() {
                 continue;
             }
@@ -243,7 +243,7 @@ fn vtables(out: &mut BTreeMap<String, Class>) -> Result<(), String> {
 /// no symbol names is the class's own, the named one then stored by no
 /// constructor (Mutation's `ccBossEffEnergyGrow2`).
 fn reassign(out: &mut BTreeMap<String, Class>, n: &str, k: usize, t: u32) -> Result<(), String> {
-    let v = Volume::ALL[k];
+    let v = Volume::PLAYED[k];
     let c = &out[n];
     let named = c.vtable[k];
     if v == crate::volume::Volume::Inf {

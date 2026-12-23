@@ -480,11 +480,7 @@ pub fn param_colour(a: i16, b: i16) -> usize {
 /// taken 9 lower first (MUT 0x005424fc), so -25 shows as -3, not -2.
 fn tenth(v: Volume, p: i16) -> i32 {
     let p = i32::from(p);
-    match v {
-        Volume::Inf => p / 10,
-        _ if p < 0 => (p - 9) / 10,
-        _ => p / 10,
-    }
+    if v.later() && p < 0 { (p - 9) / 10 } else { p / 10 }
 }
 
 /// `ParameterDisp(x, y, btr, bto, atr, ato, tor, too)`: the physical and

@@ -204,11 +204,11 @@ pub fn structs_of(g: &Group) -> Vec<Rc<StructDef>> {
 /// its `store::Table` impl with `of(volume)` and `shared()` (the entries
 /// alike on every volume say so), and the keyed entries' enum methods.
 pub fn render(cx: &Gen, g: &Group) -> Result<String, String> {
-    let values: Vec<Rc<Vec<Value>>> = Volume::ALL.iter().map(|&v| cx.extract(g, v)).collect::<Result<_, _>>()?;
+    let values: Vec<Rc<Vec<Value>>> = Volume::PLAYED.iter().map(|&v| cx.extract(g, v)).collect::<Result<_, _>>()?;
     let n = g.entries.len();
     let alike: Vec<bool> = (0..n).map(|i| values.iter().all(|vv| vv[i] == values[0][i])).collect();
     // The data run registers the functions and characters the values use.
-    for &v in &Volume::ALL {
+    for &v in &Volume::PLAYED {
         crate::data::group_bytes(cx, g, v)?;
     }
     let mut lines: Vec<String> = vec![

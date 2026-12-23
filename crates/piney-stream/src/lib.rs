@@ -386,7 +386,7 @@ impl Stream {
         // Outbreak's and Quarantine's streams carry a PCM track a voice
         // language; the earlier discs have one, and the voice picks the
         // archive instead.
-        let pcm_track = (volume >= piney_data::volume::Volume::Out).then_some(u8::from(opts.english));
+        let pcm_track = (volume.revision() >= piney_data::volume::Revision::Out).then_some(u8::from(opts.english));
         let mut loaded = Loaded { files: resident, pcm_track, volume };
         for e in &files.preload {
             let m = member(&members, e)?;

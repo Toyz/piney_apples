@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-719 entries: audio 57, battle 188, build 76, content 8, decomp 48, disc 8, engine 78, format 20, iop 3, render 155, save 32, script 71, test 310, tooling 88, ui 149, video 20, volumes 130, world 217. 213 entries still have open questions - [listed below](#still-open).
+720 entries: audio 57, battle 188, build 77, content 8, decomp 48, disc 9, engine 78, format 20, iop 3, render 155, save 32, script 71, test 310, tooling 88, ui 149, video 20, volumes 131, world 217. 214 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -730,10 +730,12 @@ The [reference](docs/README.md) says what is true now.
 | 716 | [Modern, a second renderer with the meshes kept on the graphics card](worklog/0716-modern-a-second-renderer-with-the-meshes-kept-on-the.md) | 2026-12-23 | render, test |
 | 717 | [Modern draws Mac Anu's full districts where the game drew light copies](worklog/0717-modern-draws-mac-anu-s-full-districts-where-the-game-drew.md) | 2026-12-23 | render, world |
 | 718 | [Where the Grunty foods, the Flag Race's prizes and the breeder's flute come from](worklog/0718-where-the-grunty-foods-the-flag-race-s-prizes-and-the.md) | 2026-12-23 | content, world, ui |
-| 719 | [The Japanese discs against American Infection: the oldest engine and the nearest](worklog/0719-the-japanese-discs-against-american-infection-the-oldest.md) | 2026-12-23 | volumes, decomp, tooling |
+| 719 | [The Japanese discs against American Infection: the oldest engine and the nearest](worklog/0719-the-japanese-discs-against-american-infection-the-oldest.md) - *corrected by [720](worklog/0720-a-disc-is-a-game-a-region-and-a-revision-of-the-engine.md)* | 2026-12-23 | volumes, decomp, tooling |
+| 720 | [A disc is a game, a region and a revision of the engine](worklog/0720-a-disc-is-a-game-a-region-and-a-revision-of-the-engine.md) | 2026-12-23 | volumes, build, disc |
 
 ## Still open
 
+- [720. A disc is a game, a region and a revision of the engine](worklog/0720-a-disc-is-a-game-a-region-and-a-revision-of-the-engine.md) - which of the rules behind later() Japanese Vol.
 - [719. The Japanese discs against American Infection: the oldest engine and the nearest](worklog/0719-the-japanese-discs-against-american-infection-the-oldest.md) (2 questions) - where Japanese Vol.
 - [716. Modern, a second renderer with the meshes kept on the graphics card](worklog/0716-modern-a-second-renderer-with-the-meshes-kept-on-the.md) (2 questions) - what a frame costs a real graphics card: every time here is the CPU's
 - [715. What is on the four discs and never shown](worklog/0715-what-is-on-the-four-discs-and-never-shown.md) (3 questions) - which voice lines no message plays

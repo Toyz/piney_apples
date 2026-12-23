@@ -75,7 +75,7 @@ fn middle(cx: &Cx, ch: CharRef) -> V4 {
 /// on its own `posT`, the target's feet when it was made (MUT main
 /// 0x001db248 and 0x001e08f8).
 fn piece_aim(ctrl: &EffectCtrl, cx: &Cx, i: usize, t: CharRef) -> V4 {
-    if cx.assets.volume == Volume::Inf { middle(cx, t) } else { ctrl.effects[i].pos_t }
+    if cx.assets.volume.later() { ctrl.effects[i].pos_t } else { middle(cx, t) }
 }
 
 /// `ccSkill::ConvergenceSystem` (gcmn 0x00578060). From Mutation on (MUT
@@ -87,7 +87,7 @@ pub fn convergence_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
     const RELEASE: i16 = 93;
     let attr = cx.spells.runs[k].attr(&cx.spells.data);
     let s = cx.spells.runs[k].clone();
-    let inf = cx.assets.volume == Volume::Inf;
+    let inf = !cx.assets.volume.later();
     let aim = s.aim(cx.assets.volume);
     let listed = |cx: &Cx| s.target.is_some_and(|t| cx.host.check_target(t));
     match s.count {
@@ -226,7 +226,7 @@ pub fn convergence_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
 /// 0x001eb708) its middle, which the pieces fly to.
 pub fn eff_skill_charge_object(ctrl: &mut EffectCtrl, cx: &mut Cx, tp: CharRef, ty: i32, level: i32) -> Option<usize> {
     let i = ctrl.new_effect(cx, CHARGE)?;
-    let pos = if cx.assets.volume == Volume::Inf { cx.host.char_pos(tp) } else { middle(cx, tp) };
+    let pos = if cx.assets.volume.later() { middle(cx, tp) } else { cx.host.char_pos(tp) };
     let e = &mut ctrl.effects[i];
     e.life_time = 200;
     e.target = Some(tp);
@@ -310,7 +310,7 @@ pub fn eff_skill_charge_obj(
         _ => return None,
     };
     let i = ctrl.new_effect(cx, id)?;
-    let c = if cx.assets.volume == Volume::Inf { middle(cx, tp) } else { at };
+    let c = if cx.assets.volume.later() { at } else { middle(cx, tp) };
     let f = ee::sub(ee::add(f, ee::from_int((rn & 0xff0) % 20)), 0x4120_0000);
     let tilt = ee::deg2rad((rn % 24576 - 9216) as i16);
     let r = ee::mul(f, ee::cosf(tilt));

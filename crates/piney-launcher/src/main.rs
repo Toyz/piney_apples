@@ -120,8 +120,8 @@ fn parse(args: Vec<OsString>) -> Result<Run, String> {
             "--status" => h.status = true,
             "--build" => h.build = true,
             "--start" => {
-                let n = it.next().and_then(|n| n.parse().ok()).and_then(Volume::from_number);
-                let v = n.ok_or("--start wants a volume, 1 to 4")?;
+                let n = it.next().and_then(|n| n.parse().ok()).and_then(Volume::from_id);
+                let v = n.filter(|v| v.played()).ok_or("--start wants a volume, 1 to 4")?;
                 let rest: Vec<String> = it.by_ref().collect();
                 let extra = match rest.split_first() {
                     Some((dash, more)) if dash == "--" => more.to_vec(),
@@ -317,7 +317,7 @@ fn headless(program: &Path, places: &Places, h: Headless) -> ExitCode {
         println!("{}: {}", p.display(), lib.add(p).message);
     }
     if h.status {
-        for v in Volume::ALL {
+        for v in Volume::PLAYED {
             println!("{}: {:?}", v.name(), lib.state(v));
         }
         println!("auto rebuild: {:?}", lib.auto_rebuild());
@@ -341,7 +341,7 @@ fn headless(program: &Path, places: &Places, h: Headless) -> ExitCode {
                 break o;
             }
             let s = job.snapshot();
-            let line: Vec<String> = Volume::ALL
+            let line: Vec<String> = Volume::PLAYED
                 .iter()
                 .filter(|&&v| s.discs[v].step.is_some())
                 .map(|&v| format!("{}: {}", v.name(), s.discs[v].text()))

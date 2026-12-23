@@ -238,7 +238,7 @@ impl<T: Load> Load for Option<T> {
 }
 
 /// Where each volume's port data comes from, once the game says.
-static DISCS: Mutex<PerVolume<Option<PathBuf>>> = Mutex::new(PerVolume::new([None, None, None, None]));
+static DISCS: Mutex<PerVolume<Option<PathBuf>>> = Mutex::new(PerVolume::new([const { None }; 8]));
 
 /// A group's values once read.
 type Values = OnceLock<&'static (dyn Any + Send + Sync)>;
@@ -260,7 +260,7 @@ struct Slots {
 /// however many threads ask, and a read once made is one atomic load.
 static SLOTS: [Slots; GROUPS] = [const {
     Slots {
-        each: PerVolume::new([const { Slot { values: OnceLock::new(), reading: Mutex::new(()) } }; 4]),
+        each: PerVolume::new([const { Slot { values: OnceLock::new(), reading: Mutex::new(()) } }; 8]),
         shared: OnceLock::new(),
     }
 }; GROUPS];
@@ -444,7 +444,9 @@ fn shared_volume<T: Table>() -> Volume {
     registered
         .first()
         .copied()
-        .or_else(|| Volume::ALL.into_iter().find(|&v| work_tables(v).join(format!("{}.bin", NAMES[T::ID])).is_file()))
+        .or_else(|| {
+            Volume::PLAYED.into_iter().find(|&v| work_tables(v).join(format!("{}.bin", NAMES[T::ID])).is_file())
+        })
         .unwrap_or(Volume::Inf)
 }
 
@@ -515,7 +517,7 @@ mod tests {
     /// disc cannot take their place.
     #[test]
     fn preload_reads_every_group() {
-        for v in Volume::ALL.into_iter().filter(|&v| has_tables(v)) {
+        for v in Volume::PLAYED.into_iter().filter(|&v| has_tables(v)) {
             let t = std::time::Instant::now();
             preload(v).unwrap();
             eprintln!("{v}: {:.1} ms", t.elapsed().as_secs_f64() * 1e3);
@@ -531,7 +533,7 @@ mod tests {
     #[test]
     fn every_group_round_trips() {
         let mut checked = 0;
-        for v in Volume::ALL {
+        for v in Volume::PLAYED {
             for (id, name) in NAMES.iter().enumerate() {
                 let Ok(bytes) = std::fs::read(work_tables(v).join(format!("{name}.bin"))) else { continue };
                 let buf: &'static [u8] = Box::leak(bytes.into_boxed_slice());
@@ -550,12 +552,12 @@ mod tests {
     /// The shared values are a volume's own, read once.
     #[test]
     fn shared_is_a_volumes_values() {
-        if !Volume::ALL.into_iter().all(crate::store::has_tables) {
+        if !Volume::PLAYED.into_iter().all(crate::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
         let shared = crate::field::Tables::shared();
-        assert!(Volume::ALL.into_iter().any(|v| std::ptr::eq(shared, crate::field::Tables::of(v))));
+        assert!(Volume::PLAYED.into_iter().any(|v| std::ptr::eq(shared, crate::field::Tables::of(v))));
         assert!(std::ptr::eq(shared, crate::field::Tables::shared()));
     }
 }

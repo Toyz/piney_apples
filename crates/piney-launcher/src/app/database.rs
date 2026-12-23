@@ -609,7 +609,7 @@ impl Launcher {
 
     /// The volumes the page offers: those built.
     fn db_volumes(&self) -> Vec<Volume> {
-        Volume::ALL.into_iter().filter(|&v| self.library.is_built(v)).collect()
+        Volume::PLAYED.into_iter().filter(|&v| self.library.is_built(v)).collect()
     }
 
     pub(super) fn database_targets(&self, b: Block) -> Vec<Target> {
@@ -1051,7 +1051,7 @@ mod tests {
     /// event and the Spring of Myst.
     #[test]
     fn story_pcs_events_and_the_spring() {
-        for v in Volume::ALL {
+        for v in Volume::PLAYED {
             let Some(mut db) = loaded(v) else { continue };
             db.set_tab(Tab::Members);
             let pcs: Vec<u16> =

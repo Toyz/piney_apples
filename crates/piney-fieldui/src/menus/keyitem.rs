@@ -16,7 +16,6 @@ use crate::menus::personal::{self, Tail, check, check_fade, delete_fade, key, op
 use crate::menus::system::{extract_menu, str_cat};
 use crate::spr::{font_type, make_num, set_clm};
 use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
-use piney_data::volume::Volume;
 
 /// `saveData.impItemList` (+0xcfc): how many of each key item.
 pub const IMP_ITEMS: usize = 291;
@@ -672,7 +671,7 @@ pub fn throw_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.init_cursors();
             // From Mutation the list is fitted again at once (MUT gcmn
             // 0x00550054), so the frame draws it without what was thrown.
-            if x.texts.volume >= Volume::Mut {
+            if x.texts.volume.later() {
                 throw_list(m, x, true);
             }
             m.proccess = 1;

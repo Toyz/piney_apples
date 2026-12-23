@@ -38,7 +38,7 @@ impl Message {
         match self {
             Message::Say(t) => format!("say {}", escape(t)),
             Message::Progress(p) => {
-                format!("progress {} {} {} {}", p.volume.number(), step_name(p.step), p.done, p.total)
+                format!("progress {} {} {} {}", p.volume.id(), step_name(p.step), p.done, p.total)
             }
             Message::End(Outcome::Done) => "done".into(),
             Message::End(Outcome::Cancelled) => "cancelled".into(),
@@ -54,7 +54,7 @@ impl Message {
             ("say", Some(t)) => Some(Message::Say(unescape(t)?)),
             ("progress", Some(r)) => {
                 let mut f = r.split(' ');
-                let volume = Volume::from_number(f.next()?.parse().ok()?)?;
+                let volume = Volume::from_id(f.next()?.parse().ok()?)?;
                 let step = step_named(f.next()?)?;
                 let done = f.next()?.parse().ok()?;
                 let total = f.next()?.parse().ok()?;
@@ -285,7 +285,7 @@ mod tests {
             "failed",
             "say a \\q escape",
             "say a lone \\",
-            "progress 5 files 1 2",
+            "progress 9 files 1 2",
             "progress 0 files 1 2",
             "progress 1 chunks 1 2",
             "progress 1 files x 2",

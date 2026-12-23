@@ -363,7 +363,7 @@ fn shots_dir() -> String {
 #[ignore]
 fn field_shots() {
     let dir = shots_dir();
-    for disc in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
+    for disc in piney_data::volume::Volume::PLAYED.map(piney_data::volume::Volume::dir) {
         fields_of(disc, &dir);
         tobj_fields_of(disc, &dir);
     }
@@ -373,7 +373,7 @@ fn field_shots() {
 #[ignore]
 fn dungeon_shots() {
     let dir = shots_dir();
-    for disc in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
+    for disc in piney_data::volume::Volume::PLAYED.map(piney_data::volume::Volume::dir) {
         dungeons_of(disc, &dir);
     }
 }

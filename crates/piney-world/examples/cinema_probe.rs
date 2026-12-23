@@ -21,8 +21,8 @@ enum Req {
 }
 
 fn main() {
-    let n: i32 = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(1);
-    let volume = Volume::from_number(n).expect("volumeNum 1-4");
+    let n: u32 = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(1);
+    let volume = Volume::from_id(n).expect("volumeNum 1-4");
     let rows = piney_data::tables::combat::of(volume).cinema_skill_names;
     let mut c = Cinema::new(volume);
     for line in std::io::stdin().lock().lines() {

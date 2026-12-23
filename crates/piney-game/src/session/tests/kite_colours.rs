@@ -25,7 +25,7 @@ fn title_new_game(disc: &str) -> Option<SaveData> {
 /// on the later ones with the bracelet.
 #[test]
 fn the_built_new_game_is_the_title_s() {
-    for disc in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
+    for disc in piney_data::volume::Volume::PLAYED.map(piney_data::volume::Volume::dir) {
         let Some(title) = title_new_game(disc) else { continue };
         let iso = crate::check_image(disc);
         let built = crate::mode::world::new_game_state(&mut Iso::open(&iso).unwrap()).unwrap().save;
@@ -42,7 +42,7 @@ fn the_built_new_game_is_the_title_s() {
 /// bracelet's on the later volumes and the plain ones on Infection.
 #[test]
 fn kite_wears_the_bracelet_s_colours_in_a_later_volume_s_town() {
-    for disc in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
+    for disc in piney_data::volume::Volume::PLAYED.map(piney_data::volume::Volume::dir) {
         let iso = crate::check_image(disc);
         if !iso.exists() {
             eprintln!("{disc}.iso not present; skipped");

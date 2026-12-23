@@ -11,7 +11,7 @@ use piney_data::iso::Iso;
 fn effects_on_every_disc() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work");
     let mut failed = Vec::new();
-    for dir in piney_data::volume::Volume::ALL.map(piney_data::volume::Volume::dir) {
+    for dir in piney_data::volume::Volume::PLAYED.map(piney_data::volume::Volume::dir) {
         let path = root.join(dir).join(format!("{dir}.iso"));
         if !path.exists() {
             eprintln!("skipped {dir}: no disc image");

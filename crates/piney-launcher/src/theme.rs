@@ -9,7 +9,7 @@
 use std::borrow::Cow;
 
 use gpui::{App, Rgba, rgb, rgba};
-use piney_data::volume::Volume;
+use piney_data::volume::{Game, Volume};
 
 /// The font's family name, and its two weights' files.
 pub const FONT: &str = "Fira Sans";
@@ -94,10 +94,10 @@ pub fn scrim() -> Rgba {
 /// Quarantine crimson. Chosen to tell the four apart, not taken from the
 /// discs.
 pub fn volume(v: Volume) -> Rgba {
-    match v {
-        Volume::Inf => rgb(0x3c_c8_dc),
-        Volume::Mut => rgb(0xa8_8a_f5),
-        Volume::Out => rgb(0xe8_a8_48),
-        Volume::Qua => rgb(0xe0_64_78),
+    match v.game() {
+        Game::Infection => rgb(0x3c_c8_dc),
+        Game::Mutation => rgb(0xa8_8a_f5),
+        Game::Outbreak => rgb(0xe8_a8_48),
+        Game::Quarantine => rgb(0xe0_64_78),
     }
 }

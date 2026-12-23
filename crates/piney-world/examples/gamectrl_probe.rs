@@ -216,7 +216,7 @@ fn new_task() -> Task {
 
 fn main() {
     let volume =
-        std::env::args().nth(1).and_then(|n| Volume::from_number(n.parse().ok()?)).expect("the disc's volumeNum, 1-4");
+        std::env::args().nth(1).and_then(|n| Volume::from_id(n.parse().ok()?)).expect("the disc's volumeNum, 1-4");
     let mut task = new_task();
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {

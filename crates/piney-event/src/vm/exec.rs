@@ -57,13 +57,13 @@ struct RollCase {
 
 impl RollCase {
     fn of(volume: piney_data::volume::Volume) -> RollCase {
-        use piney_data::volume::Volume;
-        match volume {
-            Volume::Inf | Volume::Mut => RollCase { roll: true, wallpapers: None, bgm_ctrl: true },
-            Volume::Out => RollCase { roll: true, wallpapers: Some(57..=66), bgm_ctrl: true },
+        use piney_data::volume::Game;
+        match volume.game() {
+            Game::Infection | Game::Mutation => RollCase { roll: true, wallpapers: None, bgm_ctrl: true },
+            Game::Outbreak => RollCase { roll: true, wallpapers: Some(57..=66), bgm_ctrl: true },
             // Quarantine's desktop has no roll: its ending's is the field's
             // (`ending_kanji`), and no ccSndBgmCtrl follows the save.
-            Volume::Qua => RollCase { roll: false, wallpapers: Some(77..=86), bgm_ctrl: false },
+            Game::Quarantine => RollCase { roll: false, wallpapers: Some(77..=86), bgm_ctrl: false },
         }
     }
 }
@@ -105,7 +105,7 @@ impl Vm {
             return Step::Done;
         }
         let play = lv >= 2;
-        let volume = self.volume();
+        let (volume, later) = (self.volume(), self.lib.volume.later());
         match op {
             // --- Flags ----------------------------------------------------------------------
             Op::EndEvent { grp } => {
@@ -163,7 +163,7 @@ impl Vm {
             Op::CallLock {} => {
                 // Characters 0-17 on Infection; from Mutation on 0-20 (INF
                 // SLUS_202.67:0x001af6d8 `slti 18`, MUT 0x001c4990 `slti 21`).
-                let members = if volume >= 2 { 21 } else { 18 };
+                let members = if later { 21 } else { 18 };
                 let s = host.save();
                 let call = s.member_word(off::PARTY_MEMBER_CALL);
                 s.set_member_word(off::PARTY_MEMBER_CALL_STORE, call);
@@ -269,7 +269,7 @@ impl Vm {
             Op::DesktopItem { ty, id } => {
                 // From Mutation on, a movie is not given in Parody Mode
                 // (MUT SLUS_205.62:0x001c51e4).
-                if volume >= 2 && ty == 2 && host.save().parody_on() {
+                if later && ty == 2 && host.save().parody_on() {
                     return Step::Done;
                 }
                 if play && self.announce(host, run, Announce::DesktopItem { ty, id }) == Step::Yield {
@@ -593,7 +593,7 @@ impl Vm {
                 // Infection's `mode 5` also returns to the last town (INF
                 // 0x001b023c); from Mutation on every mode is
                 // `ChangeRequest(num, 7)` alone (MUT 0x001c552c).
-                if num == 5 && volume == 1 {
+                if num == 5 && !later {
                     host.change_request(5, 8);
                     let town = host.save().u8(off::LAST_TOWN) as i8 as i32;
                     host.change_area(0, town);
@@ -611,8 +611,8 @@ impl Vm {
                 self.disable();
             }
             Op::Sound { cmd, p0, p1, p2 } => host.sound(cmd, p0, p1, p2),
-            Op::Fade { count, alpha } => host.fade(count, alpha, false, volume >= 2),
-            Op::FadeMore { count, alpha } => host.fade(count, alpha, true, volume >= 2),
+            Op::Fade { count, alpha } => host.fade(count, alpha, false, later),
+            Op::FadeMore { count, alpha } => host.fade(count, alpha, true, later),
             Op::Noise2 {} => host.noise(2),
             Op::Noise1 {} => host.noise(1),
             Op::Noise3 {} => host.noise(3),
@@ -1153,7 +1153,7 @@ impl Vm {
                             host.desktop_message_done();
                             // From Mutation on a ccBreathThread(1) follows
                             // dtMenu +0x10 (MUT main 0x001c7d68).
-                            if self.lib.volume == piney_data::volume::Volume::Inf { 10 } else { 11 }
+                            if self.lib.volume.later() { 11 } else { 10 }
                         }
                         Place::Field => {
                             host.message_close();

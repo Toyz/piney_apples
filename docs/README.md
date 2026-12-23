@@ -17,6 +17,7 @@ File systems, boot, and what sits where on each DVD.
 
 | Page | Status | Volumes | Covers |
 | --- | --- | --- | --- |
+| [The Japanese discs](disc/japanese.md) | partial | all | SLPS_251.21, SLPS_251.43, SLPS_251.58, SLPS_252.02, their DATA/GCMN.PRG and DATA/DATA.BIN; the eight programs' order |
 | [The Infection DVD](disc/layout.md) | solid | INF | INF SYSTEM.CNF, every file on the disc, IOPRP243.IMG, INF SLUS_202.67:0x00159620 ccCdInit, 0x00180e40 ccLoad_SndModules, 0x00159980 ccLoadModule, 0x001659b0 ccMcard::MakeDir; INF demo.prg:0x0040b560 strFileOpen |
 | [The Mutation DVD](disc/mutation.md) | solid | MUT | MUT SYSTEM.CNF, every file on the disc |
 | [The Outbreak DVD](disc/outbreak.md) | solid | OUT | OUT SYSTEM.CNF, every file on the disc, OUT STREAM/STRT.BIN (its six scenes, played), OUT VOICE2 |

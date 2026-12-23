@@ -42,6 +42,10 @@ pub fn disc_name(v: Volume) -> &'static str {
         Volume::Mut => "mutation.disc",
         Volume::Out => "outbreak.disc",
         Volume::Qua => "quarantine.disc",
+        Volume::InfJp => "infection-jp.disc",
+        Volume::MutJp => "mutation-jp.disc",
+        Volume::OutJp => "outbreak-jp.disc",
+        Volume::QuaJp => "quarantine-jp.disc",
     }
 }
 

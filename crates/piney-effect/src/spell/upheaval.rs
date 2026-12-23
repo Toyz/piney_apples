@@ -8,7 +8,7 @@
 
 use crate::ee::{self, F, ONE, PI, V4, VF0, wrap_hi};
 use piney_data::names;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 use piney_data::vu0;
 
 use crate::effect::{Burst, Effect, EffectCtrl, KindDef, Next, ONE_VECTOR, Obj};
@@ -89,7 +89,7 @@ pub fn upheaval_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
     const INTERVAL: i16 = 2;
     const END: i16 = 4 + INTERVAL + 30;
     let attr = cx.spells.runs[k].attr(&cx.spells.data);
-    let inf = cx.assets.volume == Volume::Inf;
+    let inf = !cx.assets.volume.later();
     let s = cx.spells.runs[k].clone();
     if s.count == 0 {
         match s.target {
@@ -919,7 +919,7 @@ impl UpheavalMngr {
             }
             2 if c & 7 == 7 => {
                 // 43 spikes a wave; 42 from Outbreak on (OUT gcmn 0x005067e0).
-                let wave = if cx.assets.volume < Volume::Out { 43 } else { 42 };
+                let wave = if cx.assets.volume.revision() < Revision::Out { 43 } else { 42 };
                 if self.ice_entry(128, wave) == -1 {
                     self.base.count = 0;
                     self.base.proccess += 1;

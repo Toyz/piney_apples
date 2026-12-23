@@ -58,7 +58,7 @@ pub const LATER_GATE_OUT: [(i32, &str); 8] = [
 
 /// The volume's rows, by `gateHackingOutID`.
 fn rows(volume: Volume) -> impl Iterator<Item = &'static (i32, &'static str)> {
-    let later: &[(i32, &str)] = if volume == Volume::Inf { &[] } else { &LATER_GATE_OUT };
+    let later: &[(i32, &str)] = if volume.later() { &LATER_GATE_OUT } else { &[] };
     GATE_OUT.iter().chain(later)
 }
 

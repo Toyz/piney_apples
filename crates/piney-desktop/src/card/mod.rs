@@ -380,7 +380,7 @@ impl MemoryCard for FilesCard {
 
 /// The volumes whose tables can be had (a build of one disc has one).
 fn had() -> impl Iterator<Item = Volume> {
-    Volume::ALL.into_iter().filter(|&v| piney_data::store::has_tables(v))
+    Volume::PLAYED.into_iter().filter(|&v| piney_data::store::has_tables(v))
 }
 
 /// The save directories of the volumes whose discs are had.
@@ -804,7 +804,7 @@ fn placed(card: &Path, writes: &[(&Lone, usize)]) -> Result<Vec<Brought>, CardEr
 fn import_slots(card: &Path, writes: &[(&Lone, usize)], backup: &Path) -> Result<(), CardError> {
     let err = CardError::file;
     let records = writes.iter().map(|(l, _)| slot_record(&l.bytes)).collect::<Result<Vec<_>, _>>()?;
-    for volume in Volume::ALL {
+    for volume in Volume::PLAYED {
         let mine: Vec<(&Lone, usize, &[u8; INFO_SIZE])> = writes
             .iter()
             .zip(&records)
@@ -1219,8 +1219,8 @@ mod tests {
             return;
         }
         assert_eq!(dir_name(Volume::Inf, 2), "BASLUS-00001DOTHACK");
-        for v in Volume::ALL {
-            for w in Volume::ALL.into_iter().filter(|&w| w >= v) {
+        for v in Volume::PLAYED {
+            for w in Volume::PLAYED.into_iter().filter(|&w| w.number() >= v.number()) {
                 assert_eq!(dir_name(w, v.number()), own_dir_name(v), "{w} on {v}");
             }
         }

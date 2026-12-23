@@ -292,7 +292,7 @@ fn main() {
     let iso_path = std::env::args().nth(1).expect("the disc's image");
     let mut iso = Iso::open(&iso_path).unwrap();
     let volume = iso.volume().unwrap();
-    assert_eq!(Some(volume), std::env::args().nth(2).and_then(|n| Volume::from_number(n.parse().ok()?)));
+    assert_eq!(Some(volume), std::env::args().nth(2).and_then(|n| Volume::from_id(n.parse().ok()?)));
     let archive = Arc::new(Archive::new(iso.read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let mut st: Option<(FieldArea, Genrand, u32)> = None;
     let mut rng = Rng::POWER_ON;

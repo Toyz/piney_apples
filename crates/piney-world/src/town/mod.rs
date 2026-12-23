@@ -37,7 +37,7 @@ use piney_data::archive::{Archive, FileKey};
 use piney_data::classes::TownGameClass;
 use piney_data::dungeon::Rng;
 use piney_data::light::{AnimLight, Light};
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 
@@ -232,7 +232,7 @@ pub fn water_st(
     let scale = ee::div(model.scale.to_bits(), K4096);
     let mm = model.mmats.first()?;
     let (world, screen) = (ee::Rows::of(lw), ee::Rows::of(world_screen));
-    let held = volume >= Volume::Out;
+    let held = volume.revision() >= Revision::Out;
     // `x < 0` to 0, else anything not `<= top` (a NaN too) to `top`.
     let hold = |x: F, top: F| {
         if ee::lt(x, 0) {
@@ -398,7 +398,7 @@ pub static BASE_TOWN: TownDef = TownDef {
     no: -1,
     class: TownGameClass::Roottown,
     name: "a Root Town",
-    volumes: &Volume::ALL,
+    volumes: &Volume::PLAYED,
     file: "",
     crisis_file: None,
     tables: Volume::Inf,

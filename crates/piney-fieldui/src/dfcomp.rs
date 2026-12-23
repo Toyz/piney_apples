@@ -110,7 +110,7 @@ mod tests {
     /// last 10; the halves sliding in and parting as the scale grows.
     #[test]
     fn its_frames() {
-        if !piney_data::volume::Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

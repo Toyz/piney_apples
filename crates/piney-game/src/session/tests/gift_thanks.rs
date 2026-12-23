@@ -126,7 +126,7 @@ impl Run {
 /// `errorData`.
 #[test]
 fn blackroses_thanks_for_a_gift_are_hers_on_every_volume() {
-    for volume in Volume::ALL {
+    for volume in Volume::PLAYED {
         let Some(mut r) = Run::new(volume) else { continue };
         r.give();
         let f = piney_data::tables::fieldui::of(volume);

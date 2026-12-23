@@ -99,7 +99,7 @@ mod tests {
     /// one brings both axes.
     #[test]
     fn answers_on_every_volume() {
-        for v in Volume::ALL.into_iter().filter(|&v| piney_data::store::has_tables(v)) {
+        for v in Volume::PLAYED.into_iter().filter(|&v| piney_data::store::has_tables(v)) {
             let f = fieldui::of(v);
             let (fe, limits) = (f.fe_tbl, f.f_limit);
             let lim = limit(limits, 0, 1, 0) as usize;

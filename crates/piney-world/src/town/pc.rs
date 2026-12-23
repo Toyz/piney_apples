@@ -35,7 +35,7 @@ pub const ENTRY_LAND_MASK: u32 = 0x2000_0002;
 /// from Mutation on (MUT gcmn 0x00522150), so Kite's `HitCheck` no longer
 /// counts them as kind 2.
 pub fn pc_kind(volume: Volume) -> u32 {
-    if volume == Volume::Inf { 2 } else { 8 }
+    if volume.later() { 8 } else { 2 }
 }
 /// Ids of the PCs' bodies in the character list: this plus the order they
 /// were placed in.
@@ -1601,7 +1601,7 @@ mod tests {
     /// fifty only once their events are done.
     #[test]
     fn mutations_pool() {
-        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -1629,7 +1629,7 @@ mod tests {
     /// stage 5.
     #[test]
     fn search_marks() {
-        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

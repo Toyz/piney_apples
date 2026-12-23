@@ -7,7 +7,7 @@ use std::rc::Rc;
 use crate::context::Gen;
 use crate::program::Program;
 
-pub use piney_data::volume::Volume;
+pub use piney_data::volume::{Revision, Volume};
 
 /// The repository's root (this crate is `crates/piney-gen`).
 pub fn root() -> PathBuf {

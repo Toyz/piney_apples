@@ -389,13 +389,14 @@ fn open_servers(story: &story::Story) -> Vec<Server> {
 /// tests: none on a machine without the discs.
 #[cfg(test)]
 pub(crate) fn test_volumes() -> Vec<Volume> {
-    Volume::ALL.into_iter().filter(|&v| piney_data::store::work_tables(v).join("battle.bin").is_file()).collect()
+    Volume::PLAYED.into_iter().filter(|&v| piney_data::store::work_tables(v).join("battle.bin").is_file()).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use items::{Category, Detail, Kind};
+    use piney_data::volume::Game;
 
     /// Every volume's tables give each category's rows, named, with the
     /// console's ids in order, and the index points at rows that exist.
@@ -547,7 +548,7 @@ mod tests {
             }
             assert!(deep >= 2, "{v:?}: {deep} story dungeons past floor 5");
             assert_eq!(k.story_area(108).map(|a| a.floors), Some(10), "{v:?}");
-            let want_125 = if v == Volume::Inf { 10 } else { 15 };
+            let want_125 = if v.later() { 15 } else { 10 };
             assert_eq!(k.story_area(125).map(|a| a.floors), Some(want_125), "{v:?}");
             // A sample of generated addresses on every server.
             let ids = |slot| k.words.iter().filter(move |w| w.slot == slot).map(|w| w.id);
@@ -634,7 +635,7 @@ mod tests {
             };
             assert_eq!(blank, want, "{v:?}");
             let gifts = c.items.iter().filter(|i| c.uses(i.id).iter().any(|u| matches!(u, Use::Gift { .. }))).count();
-            assert!(if v == Volume::Inf { gifts == 1 } else { gifts > 5 }, "{v:?}: {gifts}");
+            assert!(if v.later() { gifts > 5 } else { gifts == 1 }, "{v:?}: {gifts}");
         }
     }
 
@@ -675,7 +676,7 @@ mod tests {
             let later = c.traders.iter().filter(|t| t.row.is_some_and(|r| r >= 48) && t.kind == Kind::Walking);
             let rows = newgame::of(v).npc_trade.iter().skip(48);
             let stocked = rows.filter(|l| l.iter().any(|t| t.lst.category >= 0 && t.lst.num > 0)).count();
-            assert_eq!(later.count(), if v == Volume::Inf { 0 } else { stocked }, "{v:?}");
+            assert_eq!(later.count(), if v.later() { stocked } else { 0 }, "{v:?}");
             assert!(v != Volume::Qua || stocked == 6);
             assert_eq!(c.ladders.len(), 10);
             for l in &c.ladders {
@@ -691,11 +692,11 @@ mod tests {
     #[test]
     fn servers_the_gate_opens() {
         use piney_data::world::Server::*;
-        let want = |v| match v {
-            Volume::Inf => vec![Delta, Theta],
-            Volume::Mut => vec![Delta, Theta, Lambda],
-            Volume::Out => vec![Delta, Theta, Lambda, Sigma],
-            Volume::Qua => vec![Delta, Theta, Lambda, Sigma, Omega],
+        let want = |v: Volume| match v.game() {
+            Game::Infection => vec![Delta, Theta],
+            Game::Mutation => vec![Delta, Theta, Lambda],
+            Game::Outbreak => vec![Delta, Theta, Lambda, Sigma],
+            Game::Quarantine => vec![Delta, Theta, Lambda, Sigma, Omega],
         };
         for v in test_volumes() {
             let c = Codex::of(v);
@@ -768,7 +769,7 @@ mod tests {
             towns.sort_by_key(|&t| t as i32);
             towns.dedup();
             let open = c.servers().len();
-            let want: &[Town] = if v == Volume::Inf { &[] } else { &Town::ALL[1..open] };
+            let want: &[Town] = if v.later() { &Town::ALL[1..open] } else { &[] };
             assert_eq!(towns, want, "{v:?}");
         }
     }
@@ -780,11 +781,11 @@ mod tests {
     #[test]
     fn drains_only_from_enemies_met() {
         use crate::describe::Part;
-        let boss_rows = |v| match v {
-            Volume::Inf => vec![0],
-            Volume::Mut => vec![1, 10, 12, 2, 11],
-            Volume::Out => vec![3, 13, 4, 40, 41],
-            Volume::Qua => vec![5, 13, 6, 42, 43, 15, 7, 8, 9, 44, 45, 46, 47, 48],
+        let boss_rows = |v: Volume| match v.game() {
+            Game::Infection => vec![0],
+            Game::Mutation => vec![1, 10, 12, 2, 11],
+            Game::Outbreak => vec![3, 13, 4, 40, 41],
+            Game::Quarantine => vec![5, 13, 6, 42, 43, 15, 7, 8, 9, 44, 45, 46, 47, 48],
         };
         for v in test_volumes() {
             let c = Codex::of(v);

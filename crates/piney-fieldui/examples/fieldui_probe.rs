@@ -1409,7 +1409,7 @@ mod sim_card {
     use std::collections::BTreeMap;
     use std::rc::Rc;
 
-    use piney_data::volume::Volume;
+    use piney_data::volume::{Game, Volume};
     use piney_desktop::card::savesys::INDEX_SIZE;
     use piney_desktop::card::{self, MemoryCard, PortState};
 

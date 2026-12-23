@@ -75,10 +75,10 @@ const INF_SERVER_OF_TOWN: [i32; 8] = [0, 1, 2, 3, 4, 0, 1, 2];
 /// 0x001667b0, QUA 0x00166640): Quarantine's town 5 is server 5, and a
 /// town of -1 makes the server -1.
 pub fn server_of_town(volume: Volume, town: i32) -> Option<i32> {
-    match volume {
-        Volume::Inf => usize::try_from(town).ok().map(|t| INF_SERVER_OF_TOWN[t.min(7)]),
-        _ => Some(town),
+    if volume.later() {
+        return Some(town);
     }
+    usize::try_from(town).ok().map(|t| INF_SERVER_OF_TOWN[t.min(7)])
 }
 
 /// The areas.

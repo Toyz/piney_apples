@@ -888,7 +888,7 @@ mod tests {
     /// foe type on the foes' side, as the damages do.
     #[test]
     fn an_area_hold_takes_in_every_foe_type_from_outbreak_on() {
-        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

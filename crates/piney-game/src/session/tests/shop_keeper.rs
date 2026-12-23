@@ -113,7 +113,7 @@ enum Area {
 fn npc_entries() -> Vec<(Volume, u16, usize, Area, i16, i16)> {
     use piney_event::ir::Tag;
     let mut out = Vec::new();
-    for volume in Volume::ALL {
+    for volume in Volume::PLAYED {
         let file = piney_data::pack::disc_name(volume).trim_end_matches(".disc");
         let iso = crate::check_image(file);
         if !iso.exists() {
@@ -163,11 +163,11 @@ fn every_event_npc_entry_makes_a_class() {
             _ => false,
         };
         if !old {
-            *before.entry((volume, area)).or_insert(0) += 1;
+            *before.entry((volume.tag(), area)).or_insert(0) += 1;
             eprintln!("BEFORE {volume:?} event {n} block {b} {area:?} entry {ty} {code}");
         }
         if row.event_class(ty).is_none() {
-            *after.entry((volume, area)).or_insert(0) += 1;
+            *after.entry((volume.tag(), area)).or_insert(0) += 1;
         }
     }
     eprintln!("TOTAL {} before {before:?} after {after:?}", all.len());

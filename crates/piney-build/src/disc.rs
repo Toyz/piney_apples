@@ -1,8 +1,8 @@
 //! What a disc image is, told by its own data and said plainly: the boot
 //! file `SYSTEM.CNF` names (`BOOT2 = cdrom0:\SLUS_205.62;1`), the engine's
 //! files, the image's length against what its file system claims, and for
-//! the four North American discs the `DATA/GCMN.PRG` hash the port checks
-//! anyway ([`Volume::detect`]). piney-apples shows [`Verdict::message`].
+//! the eight discs the port knows the `DATA/GCMN.PRG` hash
+//! ([`Volume::identify`]). piney-apples shows [`Verdict::message`].
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -10,9 +10,9 @@ use std::path::Path;
 
 use piney_data::iso::{Iso, SECTOR};
 use piney_data::le::Le;
-use piney_data::volume::{GCMN_PATH, Volume, fnv1a64};
+use piney_data::volume::{GCMN_PATH, Region, Volume, fnv1a64};
 
-/// A disc the port plays, as the build and its stamp name it.
+/// A disc the port knows, as the build and its stamp name it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DiscId {
     pub volume: Volume,
@@ -27,11 +27,13 @@ pub struct DiscId {
 /// What an image is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Verdict {
-    /// One of the four North American discs.
+    /// A disc the port plays ([`Volume::PLAYED`]).
     Hack(DiscId),
+    /// A disc the port knows and does not play yet: a Japanese one.
+    NotPlayed(DiscId),
     /// .hack//fragment, on the same engine, not played yet.
     Fragment { boot: String },
-    /// A .hack disc of another region (PAL, Japan, Asia).
+    /// A .hack disc of no region the port knows (PAL), or another pressing.
     OtherRegion { boot: String },
     /// No PS2 disc, or another game's.
     NotHack,
@@ -48,8 +50,12 @@ impl Verdict {
         match self {
             Verdict::Hack(id) => format!("This is {} ({}).", id.volume.name(), id.boot),
             Verdict::Fragment { boot } => format!("This is .hack//fragment ({boot}), which is not supported yet."),
-            Verdict::OtherRegion { .. } => {
-                "This is a PAL or Japanese disc; only North American discs work for now.".to_string()
+            Verdict::NotPlayed(DiscId { volume: v, boot, .. }) => {
+                let american = Region::America.volume(v.game()).name();
+                format!("This is {}, the {} {american} ({boot}), which is not supported yet.", v.name(), v.region())
+            }
+            Verdict::OtherRegion { boot } => {
+                format!("This is a .hack disc of another region ({boot}); only North American discs work for now.")
             }
             Verdict::NotHack => "This is not a .hack disc.".to_string(),
             Verdict::Damaged(_) => "The image looks damaged or incomplete.".to_string(),
@@ -84,8 +90,11 @@ fn look(path: &Path) -> Result<Verdict, String> {
     let Some(boot) = boot_name(&cnf) else { return Ok(Verdict::NotHack) };
     if let Some(&v) = Volume::ALL.iter().find(|v| v.executable().eq_ignore_ascii_case(&boot)) {
         let gcmn = iso.read_path(GCMN_PATH).map_err(|e| format!("{GCMN_PATH}: {e}"))?;
-        return match Volume::detect(&gcmn) {
-            Ok(found) if found == v => Ok(Verdict::Hack(DiscId { volume: v, boot, size, gcmn: fnv1a64(&gcmn) })),
+        return match Volume::identify(&gcmn) {
+            Ok(found) if found == v => {
+                let id = DiscId { volume: v, boot, size, gcmn: fnv1a64(&gcmn) };
+                Ok(if v.played() { Verdict::Hack(id) } else { Verdict::NotPlayed(id) })
+            }
             Ok(found) => Err(format!("{boot} boots {}, but {GCMN_PATH} is {}'s", v.name(), found.name())),
             Err(e) => Err(e.to_string()),
         };
@@ -249,7 +258,10 @@ pub(crate) mod tests {
         let files = [("SYSTEM.CNF", pal.as_slice()), engine[0], engine[1]];
         let v = identify(&write("pal.iso", &image(&files)));
         assert_eq!(v, Verdict::OtherRegion { boot: "SLES_512.34".into() });
-        assert_eq!(v.message(), "This is a PAL or Japanese disc; only North American discs work for now.");
+        assert_eq!(
+            v.message(),
+            "This is a .hack disc of another region (SLES_512.34); only North American discs work for now."
+        );
         // Another region's disc without the engine is another game.
         let alone = write("pal-other.iso", &image(&[("SYSTEM.CNF", &pal)]));
         assert_eq!(identify(&alone), Verdict::NotHack);
@@ -269,11 +281,30 @@ pub(crate) mod tests {
         assert_eq!(v.message(), "The image looks damaged or incomplete.");
     }
 
+    /// A Japanese disc is named, and told apart from one the port plays.
+    #[test]
+    fn a_japanese_disc_is_known_and_not_played() {
+        let id = DiscId { volume: Volume::InfJp, boot: "SLPS_251.21".into(), size: 0, gcmn: 0 };
+        let v = Verdict::NotPlayed(id);
+        assert_eq!(v.id(), None);
+        let says = "This is Kansen Kakudai, the Japanese Infection (SLPS_251.21), which is not supported yet.";
+        assert_eq!(v.message(), says);
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../originals/jp");
+        let Ok(images) = std::fs::read_dir(&dir) else {
+            eprintln!("skipped: no {}", dir.display());
+            return;
+        };
+        for path in images.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "iso")) {
+            let Verdict::NotPlayed(id) = identify(&path) else { panic!("{}", path.display()) };
+            assert_eq!((id.volume.region(), id.boot.as_str()), (Region::Japan, id.volume.executable()));
+        }
+    }
+
     /// Each disc present under `work/` is itself, by its boot file.
     #[test]
     fn the_four_discs() {
         let work = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../work");
-        for v in Volume::ALL {
+        for v in Volume::PLAYED {
             let dir = v.dir();
             let path = work.join(dir).join(format!("{dir}.iso"));
             if !path.exists() {

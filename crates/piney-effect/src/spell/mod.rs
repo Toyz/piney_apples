@@ -185,7 +185,7 @@ impl Spell {
     /// target's position this frame) on Infection, from Mutation on the
     /// target's position at the request (+0x70).
     pub fn aim(&self, volume: Volume) -> V4 {
-        if volume == Volume::Inf { self.t_pos } else { self.t_pos_req }
+        if volume.later() { self.t_pos_req } else { self.t_pos }
     }
 
     /// `endFlag = 1`.
@@ -505,7 +505,7 @@ fn tornado_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
         }
     }
     let s = cx.spells.runs[k].clone();
-    let inf = cx.assets.volume == Volume::Inf;
+    let inf = !cx.assets.volume.later();
     let aim = s.aim(cx.assets.volume);
     if let Some(e) = s.elm
         && s.level >= 3

@@ -472,7 +472,7 @@ impl Follow<'_> {
         let s = spc(crew, body);
         let h = if geom::eq(FACING, d) { s.dirc[2] } else { d };
         a[2] = add(a[2], F_99);
-        let r = if self.t.volume == Volume::Inf {
+        let r = if !self.t.volume.later() {
             add(s.body_hit.radius, mul(F_1_1, s.speed))
         } else {
             mul(F_1_5, s.body_hit.radius)

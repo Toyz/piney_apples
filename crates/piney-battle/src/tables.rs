@@ -308,11 +308,11 @@ mod tests {
 
     #[test]
     fn every_volume_loads() {
-        if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
-        for v in Volume::ALL {
+        for v in Volume::PLAYED {
             let t = Tables::of(v);
             assert_eq!(t.debuff_table_index.len(), t.chars.len());
             assert_eq!(t.buff_table_index.len(), t.chars.len());

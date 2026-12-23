@@ -8,6 +8,7 @@
 //! `piney_data::tables::battle`'s enemy lists).
 
 use piney_data::store::Table;
+use piney_data::volume::{Game, Volume};
 
 /// "Unset" in a word's fields (`dungeonSize` uses 0).
 pub const UNSET: i32 = 255;
@@ -73,8 +74,8 @@ pub struct Generated {
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Words {
-    /// `volumeNum`.
-    pub volume: i32,
+    /// The disc.
+    pub volume: Volume,
     pub words: Vec<Word>,
     pub events: Vec<EventArea>,
     pub dungeon: Vec<(i32, i32)>,
@@ -139,7 +140,7 @@ impl Words {
         let dungeon = area.dungeon_data.iter().map(|d| (d.level_max, d.room_max)).collect();
         let enemy_levels = battle.enemies.iter().map(|r| i32::from(r.param.base.level)).collect();
         let enemy_lists = piney_battle::enemy::entry::EnemyLists::of(volume);
-        Words { volume: volume.number(), words, events, dungeon, enemy_lists, enemy_levels }
+        Words { volume, words, events, dungeon, enemy_lists, enemy_levels }
     }
 
     /// `GetWordParamPtr(id)`: the word with this ID.
@@ -243,7 +244,7 @@ impl Words {
                 base.fields[6] = 119;
                 base.fields[7] = 119;
             }
-            if event == 47 && self.volume >= 3 {
+            if event == 47 && self.volume.game() >= Game::Outbreak {
                 base.fields[6] = 78;
                 base.fields[7] = 122;
             }
@@ -302,10 +303,9 @@ impl Words {
     /// `ccAnalyzeEnemyList(server, type, rank)` (INF gcmn 0x0042f290;
     /// `piney_battle::enemy::entry::analyze_levels`).
     pub fn analyze_enemies(&self, server: i32, kind: i32, rank: i32) -> i32 {
-        let volume = piney_data::volume::Volume::from_number(self.volume).unwrap_or_default();
         let level = |id: i32| usize::try_from(id).ok().and_then(|i| self.enemy_levels.get(i)).copied();
         piney_battle::enemy::entry::analyze_levels(
-            volume,
+            self.volume,
             &self.enemy_lists,
             server,
             kind,

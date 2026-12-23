@@ -630,6 +630,10 @@ fn module(v: Volume) -> &'static str {
         Volume::Mut => "mut_",
         Volume::Out => "out",
         Volume::Qua => "qua",
+        Volume::InfJp => "inf_jp",
+        Volume::MutJp => "mut_jp",
+        Volume::OutJp => "out_jp",
+        Volume::QuaJp => "qua_jp",
     }
 }
 

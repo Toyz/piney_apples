@@ -87,7 +87,7 @@ fn run(cx: &Gen) -> Result<ExitCode, String> {
                 }
                 put(formatted(render::render(cx, g))?, &format!("{}.rs", g.name))?;
                 // The group's values: the tools' and checks' copy.
-                for v in Volume::ALL {
+                for v in Volume::PLAYED {
                     let bytes = piney_gen::data::group_bytes(cx, g, v)?;
                     let file = volume::work_tables(v).join(format!("{}.bin", g.name));
                     data_current &= write_bytes_or_check(&bytes, &file, check)?;
@@ -98,7 +98,7 @@ fn run(cx: &Gen) -> Result<ExitCode, String> {
                 if only.as_deref().is_some_and(|o| o != g.name) {
                     continue;
                 }
-                for v in Volume::ALL {
+                for v in Volume::PLAYED {
                     let made = (g.make)(cx, v).map_err(|e| format!("{} ({}): {e}", g.name, v.tag()))?;
                     let Some(bytes) = made else { continue };
                     let file = volume::work_tables(v).join(format!("{}.bin", g.name));
@@ -160,7 +160,7 @@ fn run(cx: &Gen) -> Result<ExitCode, String> {
                 }
             }
             let mut current = true;
-            for v in Volume::ALL.into_iter().filter(|&v| v != Volume::Inf && only.is_none_or(|o| o == v)) {
+            for v in Volume::PLAYED.into_iter().filter(|&v| v != Volume::Inf && only.is_none_or(|o| o == v)) {
                 let written = if cmd == "carry" { carry::write(cx, v, check) } else { syms::write(cx, v, check) };
                 current &= written?;
             }

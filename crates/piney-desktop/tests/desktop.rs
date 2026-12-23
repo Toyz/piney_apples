@@ -217,7 +217,7 @@ fn content_tables_read() {
     use piney_data::volume::Volume;
     use piney_desktop::content;
     // The mail is in the parts' tables: none without them (CI).
-    if !Volume::ALL.into_iter().all(piney_data::store::has_tables) {
+    if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
         return;
     }
     for v in [Volume::Inf, Volume::Mut, Volume::Out, Volume::Qua] {
@@ -225,7 +225,7 @@ fn content_tables_read() {
             let mails: Vec<_> = (0..content::mail_count(v)).map(|i| content::mail(v, i, parody)).collect();
             assert!(mails.iter().enumerate().all(|(i, m)| m.no == i as i32), "{v}: NO is the index");
             let replied: Vec<usize> = (0..mails.len()).filter(|&i| mails[i].one_res.is_some()).collect();
-            if v == Volume::Inf {
+            if !v.later() {
                 assert_eq!(replied.len(), 147);
             }
             assert!(replied.iter().all(|&i| mails[i].re_flg == 1 && mails[i].two_res.is_some()), "{v}");

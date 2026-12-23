@@ -28,7 +28,7 @@ pub struct Stamp {
 impl Stamp {
     /// A stamp of this builder's formats.
     pub fn current(mut discs: Vec<DiscId>) -> Stamp {
-        discs.sort_by_key(|d| d.volume);
+        discs.sort_by_key(|d| d.volume.id());
         Stamp { data: DATA_VERSION, pack: pack::VERSION, discs }
     }
 
@@ -59,7 +59,7 @@ impl Stamp {
         let mut t = String::from("# What this build was made with (piney-build); another version remakes it.\n");
         t.push_str(&format!("data = {}\npack = {}\n", self.data, self.pack));
         for d in &self.discs {
-            t.push_str(&format!("disc = {} {} {} {:016x}\n", d.volume.number(), d.boot, d.size, d.gcmn));
+            t.push_str(&format!("disc = {} {} {} {:016x}\n", d.volume.id(), d.boot, d.size, d.gcmn));
         }
         t
     }
@@ -84,7 +84,7 @@ impl Stamp {
 /// `2 SLUS_205.62 4482334720 5fb23ba6c8723733`.
 fn disc_line(value: &str) -> Option<DiscId> {
     let mut f = value.split_whitespace();
-    let volume = Volume::from_number(f.next()?.parse().ok()?)?;
+    let volume = Volume::from_id(f.next()?.parse().ok()?)?;
     let boot = f.next()?.to_string();
     let size = f.next()?.parse().ok()?;
     let gcmn = u64::from_str_radix(f.next()?, 16).ok()?;

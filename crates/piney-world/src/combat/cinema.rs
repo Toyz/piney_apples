@@ -38,7 +38,7 @@ const BAR_COLOUR: u32 = 0x8000_0000;
 /// only in fields 9-12, and no `OnCinemaMode` call passes them (70 the
 /// largest, `ccBoss02::SkillAttack`).
 pub fn takes(volume: Volume, n: i32) -> bool {
-    let end = if volume == Volume::Inf { 61 } else { 79 };
+    let end = if volume.later() { 79 } else { 61 };
     (0..end).contains(&n)
 }
 

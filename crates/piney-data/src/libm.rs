@@ -7,7 +7,7 @@
 //! cases (`docs/engine/field.md`, EE floating point).
 
 use crate::field::ee::{add, div, from_int, lt, mul, sub, to_int};
-use crate::volume::Volume;
+use crate::volume::{Revision, Volume};
 use crate::vu0::ONE;
 
 const SIGN: u32 = 0x8000_0000;
@@ -350,10 +350,7 @@ pub fn sqrtf(x: u32) -> u32 {
 /// inline at every other call, in main and the overlays alike (OUT gcmn
 /// 0x005a5f54 in `ccAI::DistanceToTarget`, main 0x001e6e70 `ccGetDist`).
 pub fn sqrtf_on(volume: Volume, x: u32) -> u32 {
-    match volume {
-        Volume::Out | Volume::Qua => crate::field::ee::sqrt(x),
-        Volume::Inf | Volume::Mut => sqrtf(x),
-    }
+    if volume.revision() >= Revision::Out { crate::field::ee::sqrt(x) } else { sqrtf(x) }
 }
 
 /// `(float)sqrt((double)x)` as the volume's code takes it: newlib's double
@@ -362,9 +359,10 @@ pub fn sqrtf_on(volume: Volume, x: u32) -> u32 {
 /// (OUT gcmn 0x005f7fb8 in `STATICOBJECT::Draw`). `BIRD::Move`, `TOBJ::Move`,
 /// `STATICMODEL::Draw` and `CheckFrontObstacleF` keep the double.
 pub fn dsqrt_on(volume: Volume, x: u32) -> u32 {
-    match volume {
-        Volume::Out | Volume::Qua => crate::field::ee::sqrt(x),
-        Volume::Inf | Volume::Mut => (f64::from(f32::from_bits(x)).sqrt() as f32).to_bits(),
+    if volume.revision() >= Revision::Out {
+        crate::field::ee::sqrt(x)
+    } else {
+        (f64::from(f32::from_bits(x)).sqrt() as f32).to_bits()
     }
 }
 

@@ -24,6 +24,7 @@ use crate::ctrl::{Ctx, Draw, MenuCtrl};
 use crate::menus::personal::{check_fade, delete_fade};
 use crate::spr::{Grid, Obj, Spr};
 use crate::window::{Cursor, SelectBox, disp_scroll_bar, disp_square, set_type};
+use piney_data::volume::{Revision, Volume};
 
 /// `saveData` offsets the books read and write.
 pub mod save {
@@ -197,8 +198,7 @@ pub struct Env {
     pub t: &'static Tables,
     #[serde(with = "piney_data::keyed::fixed")]
     pub world: &'static piney_data::tables::world::World,
-    /// `volumeNum`: 1 Infection ... 4 Quarantine.
-    pub volume_num: i32,
+    pub volume: Volume,
     /// Mutation's book.cpp, which the later volumes keep: three more
     /// members and six more NPCs on book III, list buttons further right.
     pub later: bool,
@@ -214,12 +214,7 @@ const LATER_NPCS: [i32; 6] = piney_data::save::ext::NPC_TRADE_CODES;
 impl Env {
     pub fn of(x: &Ctx) -> Env {
         let v = x.texts.volume;
-        Env {
-            t: piney_data::tables::book::of(v),
-            world: piney_data::tables::world::of(v),
-            volume_num: v.number(),
-            later: v.later(),
-        }
+        Env { t: piney_data::tables::book::of(v), world: piney_data::tables::world::of(v), volume: v, later: v.later() }
     }
 
     /// The party members, `charTbl` 1 on: 17, 20 from Mutation on.
@@ -235,7 +230,7 @@ impl Env {
     /// Outbreak's book.cpp, which Quarantine keeps: book VIII's Grunties
     /// all met stop their page's help.
     pub fn outbreak(&self) -> bool {
-        self.volume_num >= 3
+        self.volume.revision() >= Revision::Out
     }
 
     /// Where a list page puts its button: x 61, 71 from Mutation on.
@@ -315,7 +310,7 @@ impl Book {
     /// it stays `val`.
     pub fn check_book_limit(&mut self, env: &Env, idx: i32, val: i32) -> i32 {
         self.count_over = 0;
-        let vol = if env.volume_num == 0 { 1 } else { env.volume_num } - 1;
+        let vol = env.volume.number() - 1;
         let capped = !env.outbreak() || vol < 3;
         let t = env.t;
         let (table, per): (&[i32], i32) = match self.ty {

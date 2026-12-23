@@ -694,7 +694,7 @@ mod tests {
 
     #[test]
     fn fixed_seeds() {
-        if !crate::volume::Volume::ALL.into_iter().all(crate::store::has_tables) {
+        if !crate::volume::Volume::PLAYED.into_iter().all(crate::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -711,7 +711,7 @@ mod tests {
 
     #[test]
     fn word_131_and_restarts() {
-        if !crate::volume::Volume::ALL.into_iter().all(crate::store::has_tables) {
+        if !crate::volume::Volume::PLAYED.into_iter().all(crate::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -739,7 +739,7 @@ mod tests {
 
     #[test]
     fn bad_type() {
-        if !crate::volume::Volume::ALL.into_iter().all(crate::store::has_tables) {
+        if !crate::volume::Volume::PLAYED.into_iter().all(crate::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

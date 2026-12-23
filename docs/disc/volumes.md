@@ -12,7 +12,8 @@ What changes from volume to volume, and how the stripped executables of
 volumes 2 to 4 get their names. Each disc is described file by file on its
 own page: [Infection](layout.md), [Mutation](mutation.md),
 [Outbreak](outbreak.md), [Quarantine](quarantine.md). Everything here is
-measured against Infection's.
+measured against Infection's. The four games' Japanese discs have
+[a page of their own](japanese.md).
 
 ## Volumes
 

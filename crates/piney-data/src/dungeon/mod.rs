@@ -345,8 +345,8 @@ pub struct EditDungeon {
 /// volumes, while `edit`, the floor counts and `types.save_flag` differ.
 #[derive(Clone, Debug)]
 pub struct Tables {
-    /// The executable's `volumeNum`.
-    pub volume: u32,
+    /// The disc.
+    pub volume: Volume,
     /// `MakeFloor`'s four jump tables by dungeon type: small, medium, large,
     /// and the large rooms' second set.
     pub rooms: [[&'static RoomTable; 10]; 4],
@@ -515,7 +515,7 @@ impl Load for Tables {
 /// named by index where it is used; [`Tables`] is it resolved.
 #[derive(Load, Store)]
 pub struct TablesFile {
-    pub volume: u32,
+    pub volume: Volume,
     pub room_tables: &'static [RoomTable],
     /// `Tables::rooms` as indexes into `room_tables`.
     pub rooms: [[u32; 10]; 4],
@@ -918,7 +918,7 @@ mod tests {
 
     #[test]
     fn tables_hang_together() {
-        if !crate::volume::Volume::ALL.into_iter().all(crate::store::has_tables) {
+        if !crate::volume::Volume::PLAYED.into_iter().all(crate::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -942,7 +942,7 @@ mod tests {
 
     #[test]
     fn dungeon_types() {
-        if !crate::volume::Volume::ALL.into_iter().all(crate::store::has_tables) {
+        if !crate::volume::Volume::PLAYED.into_iter().all(crate::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

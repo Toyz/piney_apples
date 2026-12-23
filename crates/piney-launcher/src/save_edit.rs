@@ -852,7 +852,7 @@ mod tests {
             assert_eq!(e.range(Field::Level(0)), (1, 99));
             assert_eq!(e.range(Field::MaxHp(0)), (1, 9999));
             assert_eq!(e.range(Field::DrainCount), (0, 10000));
-            let cap = if v == Volume::Inf { 250 } else { 500 };
+            let cap = if v.later() { 500 } else { 250 };
             assert_eq!(e.range(Field::Friendship(m)), (0, cap), "{v}'s friendship cap");
             assert_eq!(e.range(Field::PlayTime).1, i64::from(PLAY_TIME_LIMIT - 1) / 60);
             e.set(Field::Exp(0), 400);

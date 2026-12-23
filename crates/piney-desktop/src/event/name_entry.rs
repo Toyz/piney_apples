@@ -17,7 +17,7 @@ use piney_data::iso::Iso;
 use piney_data::names;
 use piney_data::tables::nameentry as ne;
 use piney_data::tables::sjis::encode;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 use piney_data::{Error, Result};
 use piney_input::{Buttons, Pad};
 use piney_render::{Frame, TexRef};
@@ -487,7 +487,7 @@ impl Logic {
                 // Infection and Mutation go to SetHira, whose PlayHira
                 // sends NowMode 2 on to SetEigo; from Outbreak straight to
                 // SetEigo (desktop.prg OUT 0x0042a708, QUA 0x0031b0e8).
-                self.main_act = if self.volume >= Volume::Out { 6 } else { 2 };
+                self.main_act = if self.volume.revision() >= Revision::Out { 6 } else { 2 };
                 self.win_act = 1;
                 self.cur_act = 0;
                 self.set_max(GRID_MAX.0, GRID_MAX.1);

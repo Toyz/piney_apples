@@ -107,7 +107,7 @@ pub struct Audio {
     #[serde(with = "piney_data::keyed::of_volume")]
     strings: Strings,
     /// The disc's `volumeNum`: Movie Mode opens once it is cleared.
-    volume_num: i32,
+    volume: Volume,
     waves: Keyed<Rows<WaveData>>,
     streams: Keyed<Rows<StrData>>,
     /// `WaveList`: `Wave` indices.
@@ -149,7 +149,7 @@ impl Audio {
         Ok(Audio {
             curs: cursor_texture(&assets.desk),
             strings: Strings::new(),
-            volume_num: assets.volume.number(),
+            volume: assets.volume,
             waves,
             streams,
             wave_list: Vec::new(),
@@ -179,8 +179,7 @@ impl Audio {
     /// their bits too: the bound is a global equal to the table's rows (52
     /// on each later disc).
     pub fn add_lists(&mut self, save: &SaveState) {
-        let bound =
-            if self.volume_num == piney_data::volume::Volume::Inf.number() { MAX_WAVE_NUM } else { self.waves.len() };
+        let bound = if self.volume.later() { self.waves.len() } else { MAX_WAVE_NUM };
         for i in (0..self.waves.len().min(bound)).filter(|&i| i != MAX_WAVE_NUM) {
             if save.bgm_unlocked(i) {
                 self.wave_list.push(i);
@@ -332,12 +331,12 @@ impl Audio {
         let st = &self.strings;
         let lines: [Vec<u8>; 2] = if self.accs_mode == 1 {
             [st.lock[5].clone(), st.lock[6].clone()]
-        } else if self.clear_now(x.save) >= self.volume_num {
+        } else if self.clear_now(x.save) >= self.volume.number() {
             [st.lock[3].clone(), st.lock[4].clone()]
         } else if x.save.parody() {
             [st.lock[9].clone(), st.lock[10].clone()]
         } else {
-            [st.lock[0].clone(), [st.lock[1].as_slice(), &dec2sjis(self.volume_num, 2, 0), &st.lock[2]].concat()]
+            [st.lock[0].clone(), [st.lock[1].as_slice(), &dec2sjis(self.volume.number(), 2, 0), &st.lock[2]].concat()]
         };
         x.text(KANJI_LAYER, &view, INFO[0].0, INFO[0].1, &lines[0], true);
         x.text(KANJI_LAYER, &view, INFO[1].0, INFO[1].1, &lines[1], true);

@@ -474,10 +474,10 @@ const LATER_FUNCS: [(&str, [u32; 3]); 1] = [
 
 fn later_func(v: Volume, va: u32) -> Option<&'static str> {
     let k = match v {
-        Volume::Inf => return None,
         Volume::Mut => 0,
         Volume::Out => 1,
         Volume::Qua => 2,
+        Volume::Inf | Volume::InfJp | Volume::MutJp | Volume::OutJp | Volume::QuaJp => return None,
     };
     LATER_FUNCS.iter().find(|f| f.1[k] == va).map(|f| f.0)
 }

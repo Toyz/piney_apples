@@ -2218,11 +2218,11 @@ impl DungeonArea {
     fn room_slot_taken(&self, here: Option<usize>) -> bool {
         // `room[10][15]` at +0x2f230 on Infection, `room[15][15]` at +0x438
         // from Mutation on.
-        let rows = if self.tables.volume == 1 { 10 } else { 15 };
+        let rows = if self.tables.volume.later() { 15 } else { 10 };
         match here {
             Some(h) => self.room_at == Some((self.level, h)) && self.room.is_some(),
             None if self.level + 1 < rows => false,
-            None if self.tables.volume == 1 => {
+            None if !self.tables.volume.later() => {
                 self.floors.first().and_then(|f| f.rooms.first()).is_some_and(|r| r.rotate != 0)
             }
             None => true,
@@ -2886,7 +2886,7 @@ mod tests {
     /// them and some lakes none; another field kind's dungeon always has.
     #[test]
     fn lakes_have_box_places() {
-        for (volume, disc) in Volume::ALL.into_iter().zip(["infection", "mutation", "outbreak", "quarantine"]) {
+        for (volume, disc) in Volume::PLAYED.into_iter().zip(["infection", "mutation", "outbreak", "quarantine"]) {
             let Some(archive) = crate::town::tests::archive_of(disc) else { continue };
             let boxes = |field_type: u32| {
                 (0..8u32).map(move |n| (field_type, n.wrapping_mul(0x9e37_79b9) & 0x7fff_ffff)).map(

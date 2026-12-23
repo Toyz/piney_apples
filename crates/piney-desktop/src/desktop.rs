@@ -8,7 +8,7 @@
 use piney_data::keyed::Keyed;
 use piney_data::names;
 
-use piney_data::volume::PerVolume;
+use piney_data::volume::PerGame;
 use piney_data::vu0;
 
 use crate::assets::{Assets, SceneFile};
@@ -98,8 +98,8 @@ pub const OPEN_ANM: &str = names::ANM_XDDESK01;
 /// `MailviewAnm`: the mail page and the sender's photo frame.
 pub const MAILVIEW_ANM: [&str; 2] = [names::ANM_XDDPAGE2, names::ANM_XDDPHOT0];
 /// `WebnewsAnm` by `volumeNum` (Infection's is 1: `ANM_xddpage3_1`).
-pub const WEBNEWS_ANM: PerVolume<&str> =
-    PerVolume::new([names::ANM_XDDPAGE3_1, names::ANM_XDDPAGE3_2, names::ANM_XDDPAGE3_3, names::ANM_XDDPAGE3_4]);
+pub const WEBNEWS_ANM: PerGame<&str> =
+    PerGame::new([names::ANM_XDDPAGE3_1, names::ANM_XDDPAGE3_2, names::ANM_XDDPAGE3_3, names::ANM_XDDPAGE3_4]);
 pub const ACCES_ANM: &str = names::ANM_XDDPAGE4;
 pub const AUDIO_ANM: &str = names::ANM_XDDPAGE5;
 pub const DATA_ANM: [&str; 4] = [names::ANM_XDDPAGE6, names::ANM_XDDSEL60, names::ANM_XDDSEL61, names::ANM_XDDSEL62];

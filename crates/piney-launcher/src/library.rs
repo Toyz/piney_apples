@@ -90,14 +90,16 @@ pub fn state(v: Volume, disc: Option<&Remembered>, built: bool, stamp: Option<&S
     }
 }
 
-/// The disc list's file: `<volume number> <path>` a line.
+/// The disc list's file: `<volume number> <path>` a line, of the discs the
+/// port plays.
 fn parse_list(text: &str) -> Vec<(Volume, PathBuf)> {
     text.lines()
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .filter_map(|l| {
             let (n, path) = l.split_once(' ')?;
-            Some((Volume::from_number(n.parse().ok()?)?, PathBuf::from(path.trim())))
+            let volume = Volume::from_id(n.parse().ok()?).filter(|v| v.played())?;
+            Some((volume, PathBuf::from(path.trim())))
         })
         .collect()
 }
@@ -106,7 +108,7 @@ fn list_text(discs: &PerVolume<Option<Remembered>>) -> String {
     let mut t = String::from("# The disc images piney-apples was given: volume, then path.\n");
     for (v, d) in discs.iter() {
         if let Some(d) = d {
-            t.push_str(&format!("{} {}\n", v.number(), d.path.display()));
+            t.push_str(&format!("{} {}\n", v.id(), d.path.display()));
         }
     }
     t
@@ -196,7 +198,7 @@ impl Library {
 
     /// How many volumes are ready to play.
     pub fn ready(&self) -> usize {
-        Volume::ALL.iter().filter(|&&v| self.state(v) == State::Ready).count()
+        Volume::PLAYED.iter().filter(|&&v| self.state(v) == State::Ready).count()
     }
 
     /// Whether anything is built.
@@ -207,7 +209,7 @@ impl Library {
     /// The images a build is made from: every remembered disc found, but
     /// a later volume's without Infection (its row says why).
     pub fn build_inputs(&self) -> Vec<PathBuf> {
-        Volume::ALL
+        Volume::PLAYED
             .into_iter()
             .filter(|&v| self.state(v) != State::WantsInfection)
             .filter_map(|v| self.disc(v))
@@ -218,7 +220,9 @@ impl Library {
 
     /// Whether a disc is given and not built (or built from another).
     pub fn wants_build(&self) -> bool {
-        Volume::ALL.iter().any(|&v| matches!(self.state(v), State::ReadyToBuild | State::NeedsRebuild(Why::OtherDisc)))
+        Volume::PLAYED
+            .iter()
+            .any(|&v| matches!(self.state(v), State::ReadyToBuild | State::NeedsRebuild(Why::OtherDisc)))
     }
 
     /// Whether volume `v`'s build can be made again from the build itself:
@@ -233,11 +237,11 @@ impl Library {
     /// remembered discs and the build itself, once every built volume can
     /// be: its disc found, or its build readable ([`Self::rebuilds_from_build`]).
     pub fn auto_rebuild(&self) -> AutoRebuild {
-        let stale = Volume::ALL.iter().any(|&v| self.state(v) == State::NeedsRebuild(Why::OtherVersion));
+        let stale = Volume::PLAYED.iter().any(|&v| self.state(v) == State::NeedsRebuild(Why::OtherVersion));
         if !stale {
             return AutoRebuild::Nothing;
         }
-        let missing: Vec<Volume> = Volume::ALL
+        let missing: Vec<Volume> = Volume::PLAYED
             .into_iter()
             .filter(|&v| self.built[v] && !matches!(self.disc(v).map(|d| &d.check), Some(Check::Found(_))))
             .filter(|&v| !self.rebuilds_from_build(v))
@@ -321,12 +325,17 @@ mod tests {
     }
 
     fn library(discs: [Option<Remembered>; 4], built: [bool; 4], stamp: Option<Stamp>) -> Library {
-        Library {
+        let mut lib = Library {
             places: Places::new("/nowhere".into()),
-            discs: PerVolume::new(discs),
-            built: PerVolume::new(built),
+            discs: PerVolume::default(),
+            built: PerVolume::default(),
             stamp,
+        };
+        for ((v, disc), built) in Volume::PLAYED.into_iter().zip(discs).zip(built) {
+            lib.discs[v] = disc;
+            lib.built[v] = built;
         }
+        lib
     }
 
     /// A stale build is made again from the remembered discs, or waits
@@ -388,14 +397,14 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         std::os::unix::fs::symlink(std::fs::canonicalize(&dist).unwrap(), root.join("game")).unwrap();
         let lib = Library::load(Places::new(root.clone()));
-        assert!(Volume::ALL.iter().all(|&v| lib.is_built(v)));
+        assert!(Volume::PLAYED.iter().all(|&v| lib.is_built(v)));
         let dirs: Vec<piney_data::ps2card::DirFiles> =
-            Volume::ALL.iter().map(|&v| (own_dir_name(v), vec![("dhdata01", vec![1u8; 64])])).collect();
+            Volume::PLAYED.iter().map(|&v| (own_dir_name(v), vec![("dhdata01", vec![1u8; 64])])).collect();
         let src = root.join("Mcd001.ps2");
         std::fs::write(&src, piney_data::ps2card::image(&dirs, true).unwrap()).unwrap();
         let done = card::import(&src, &root.join("memcard").join("slot1"), Take::All { hint: None }).unwrap();
         let parts: Vec<Volume> = done.brought.iter().map(|b| b.part).collect();
-        assert_eq!(parts, Volume::ALL);
+        assert_eq!(parts, Volume::PLAYED);
         let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -300,7 +300,7 @@ fn openings_match_the_game() {
         let new = std::fs::read_to_string(root.join(format!("tests/opening_fixture{suffix}.txt"))).unwrap();
         check(&iso, &parse(&new), &format!("{volume} New Game"));
         // Infection's title has no CONVERT.
-        if volume == Volume::Inf {
+        if !volume.later() {
             continue;
         }
         let convert = root.join(format!("../../work/analysis/openings/convert_{disc}.txt"));

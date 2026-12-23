@@ -8,6 +8,7 @@ use piney_data::tables::sjis::encode;
 
 use super::{Book, Env, PAD_DOWN, PAD_UP, SE_MOVE, SE_REWARD, Step, itoa_ns, save, width};
 use crate::ctrl::{Ctx, Draw, MenuCtrl};
+use piney_data::volume::{Game, Volume};
 
 /// A `BOOKITEM` table (`BookNNItem`): a counter's thresholds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -226,7 +227,7 @@ fn counter_stop(m: &mut MenuCtrl, x: &Ctx, b: &Book, env: &Env) {
     if b.wait != 0 {
         return;
     }
-    let text = usize::try_from(env.volume_num - 1)
+    let text = usize::try_from(env.volume.number() - 1)
         .ok()
         .and_then(|k| env.t.count_stop.get(k).copied().flatten())
         .map(encode)
@@ -978,7 +979,7 @@ fn disp03(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
             counter_stop(m, x, b, env);
         }
     }
-    let quarantine = env.volume_num == 4;
+    let quarantine = env.volume.game() == Game::Quarantine;
     let all_met = || b.char_data.iter().take(env.chars()).all(|c| c.is_friend != -1);
     if b.count_over == 0 && quarantine && all_met() {
         b.check_value[2] = 999_999_999;
@@ -1333,7 +1334,7 @@ fn pad_control08(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env) {
                 if cancel {
                     // Mutation's and Quarantine's go back to the menu's
                     // food row, Infection's and Outbreak's to its first.
-                    back08(b, m, x, i32::from(matches!(env.volume_num, 2 | 4)));
+                    back08(b, m, x, i32::from(matches!(env.volume, Volume::Mut | Volume::Qua)));
                 } else if x.pad.repeat.bits() & PAD_DOWN != 0 {
                     b.key_wait = 2;
                     x.se(SE_MOVE);

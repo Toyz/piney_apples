@@ -14,13 +14,13 @@ use crate::menus::system::{push_msg_requests, str_cat};
 use crate::spr::{font_type, make_num, set_clm};
 use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
 use crate::world::CharInfo;
-use piney_data::volume::Volume;
+use piney_data::volume::{Game, Volume};
 
 /// The help a blocked Data Drain says: Kite's promise (2), or from
 /// `volumeNum` 4 on "Cannot use Data Drain." (3; the test is on every disc,
 /// QUA gcmn 0x00439070, OUT 0x00546760).
 fn drain_blocked_help(v: Volume) -> i16 {
-    if v >= Volume::Qua { 3 } else { 2 }
+    if v.game() == Game::Quarantine { 3 } else { 2 }
 }
 
 /// `SetSkillList(0, page, list, 1)`: the list's count into `my`.

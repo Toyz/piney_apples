@@ -76,7 +76,7 @@ fn damage2(cx: &mut Cx, s: &Spell) {
 pub fn summons_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
     let attr = cx.spells.runs[k].attr(&cx.spells.data);
     let s = cx.spells.runs[k].clone();
-    let inf = cx.assets.volume == Volume::Inf;
+    let inf = !cx.assets.volume.later();
     let aim = s.aim(cx.assets.volume);
     let (hit, end) = match s.id {
         289 => (150, 190),
@@ -707,7 +707,7 @@ fn land(cx: &mut Cx, pos: V4) -> F {
 /// main 0x001edcf0) each place is built from `tPos` in a local, `cPos`
 /// is left alone, and each drill lives 600 frames.
 pub fn eff_tc_drill_missile(ctrl: &mut EffectCtrl, cx: &mut Cx, cp: &mut V4, tp: V4, n: i32) -> Option<usize> {
-    let inf = cx.assets.volume == Volume::Inf;
+    let inf = !cx.assets.volume.later();
     let d = ee::vsub(tp, *cp);
     let bearing = ee::rad2deg(ee::atan2f(d[1], d[0]));
     let k = (n % 3) as usize;

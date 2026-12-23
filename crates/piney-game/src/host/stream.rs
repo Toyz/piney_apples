@@ -432,7 +432,7 @@ pub(crate) mod tests {
     /// `cover_stream` (#61: 112 on Infection, 118 later).
     #[test]
     fn every_hash_object_resolves_where_its_stream_plays() {
-        for v in Volume::ALL {
+        for v in Volume::PLAYED {
             let Some(iso) = work_iso(v) else { continue };
             let mut disc = crate::open_disc(&iso).unwrap();
             let data = Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap();
@@ -442,7 +442,7 @@ pub(crate) mod tests {
             };
             let movies = piney_desktop::content::streams(v).into_iter().map(|m| m.str_num as usize);
             let drains = piney_fieldui::menus::drain::movies(v).into_iter().map(|n| n as usize);
-            let menu = (v == Volume::Inf).then_some(20);
+            let menu = (!v.later()).then_some(20);
             let first = piney_data::tables::book::of(v).cover_stream as usize;
             let cases: Vec<(FileList, usize)> = movies
                 .map(|n| (FileList::Desktop, n))
@@ -476,7 +476,7 @@ pub(crate) mod tests {
                     "{v:?} stream {n}"
                 );
             }
-            if v == Volume::Inf {
+            if !v.later() {
                 assert_eq!(cases.len(), 18 + 5 + 8);
                 assert!(!unresolved(&mut disc, &data, 18, FileList::Town).is_empty());
             }

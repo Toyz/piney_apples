@@ -215,8 +215,8 @@ impl Sqrt {
 /// volumes, the square root is not (`docs/engine/field.md`).
 #[derive(Clone, Debug)]
 pub struct Tables {
-    /// The executable's `volumeNum`.
-    pub volume: u32,
+    /// The disc.
+    pub volume: Volume,
     /// `fieldccs`: the CCS file (without `.cmp`) holding a field type's
     /// ground, cover and object models, which `WORLD::Init` loads when
     /// `WORLD.isHacked` is 2 - as `WORLD`'s constructor sets it. `None`
@@ -423,7 +423,7 @@ impl Load for Tables {
 /// index per field type; [`Tables`] is it resolved.
 #[derive(Load, Store)]
 pub struct TablesFile {
-    pub volume: u32,
+    pub volume: Volume,
     pub ccs: [Option<&'static str>; FIELD_TYPES],
     pub ccs2: [Option<&'static str>; FIELD_TYPES],
     pub base_mesh: [&'static [&'static str]; FIELD_TYPES],
