@@ -2,13 +2,15 @@
 //! reads `DATA/DATA.BIN` from the image (default `work/infection/infection.iso`)
 //! and shows one scene file at a time, every model textured, bone and skin
 //! models posed, starting on the first file whose name contains NAME
-//! (`town01` without one). Animations play as the game plays them
+//! (`town01` without one), or what of it `--anime`, `--model`, `--hide` and
+//! `--placed-only` pick (`Pick`). Animations play as the game plays them
 //! (`piney_data::anim`), a frame per game frame at 29.97 a second. `--dungeon`
 //! and `--field` show a generated area (`DungeonView`, `FieldView`); `--shot`
 //! writes a PNG with no window (`Shot`); the controls are `window_event`'s.
 #![forbid(unsafe_code)]
 
 mod mesh;
+mod pick;
 mod render;
 
 use std::path::PathBuf;
@@ -31,6 +33,7 @@ use winit::keyboard::{Key, NamedKey};
 use winit::window::{Window, WindowId};
 
 use crate::mesh::Mesh;
+use crate::pick::{Pick, Which};
 use crate::render::{Gpu, GpuScene};
 
 struct Camera {
@@ -86,23 +89,23 @@ impl Camera {
 
 /// A scene file flattened, with its town's companion files merged in
 /// (`statics::companions`: `wat1`, the water, for Mac Anu).
-fn build_scene(
-    archive: &Archive,
-    data: Vec<u8>,
-    anime: Option<usize>,
-    only: Option<usize>,
-    placed_only: bool,
-) -> piney_data::Result<(String, Mesh)> {
+fn build_scene(archive: &Archive, data: Vec<u8>, pick: &Pick) -> piney_data::Result<(String, Mesh)> {
     let c = Ccs::parse(data)?;
-    let mut mesh = mesh::build(&c, anime, only, placed_only)?;
-    if only.is_none() {
+    let mut mesh = mesh::build(&c, pick)?;
+    if pick.anime.as_ref().is_some_and(|a| a.find(&mesh.animes).is_none()) {
+        tracing::warn!("{}: no such animation; it has {}", c.name, mesh.animes.join(", "));
+    }
+    if pick.only.as_ref().is_some_and(|m| m.find(&mesh.models).is_none()) {
+        tracing::warn!("{}: no such model; it has {}", c.name, mesh.models.join(", "));
+    }
+    if mesh.only.is_none() {
         for name in statics::companions(&c.name) {
             let Some(m) = archive.find(name) else { continue };
             let other = Ccs::parse(archive.inflate(m)?)?;
             if !other.walk().chunks.iter().any(|ch| !ch.in_frames && ch.kind == ccs::MODEL) {
                 continue;
             }
-            mesh.append(name, mesh::build(&other, None, None, false)?);
+            mesh.append(name, mesh::build(&other, &pick.for_companion())?);
         }
     }
     Ok((c.name.clone(), mesh))
@@ -258,9 +261,8 @@ struct Viewer {
     /// Members with at least one model chunk.
     files: Vec<usize>,
     current: usize,
-    anime: Option<usize>,
-    only: Option<usize>,
-    placed_only: bool,
+    /// What of the file is shown.
+    pick: Pick,
     /// Exposure, cycled by B.
     bright: f32,
     /// The scene's fog, toggled by F.
@@ -284,21 +286,17 @@ struct Viewer {
 }
 
 impl Viewer {
-    fn load(&mut self, index: usize, anime: Option<usize>, only: Option<usize>) {
+    fn load(&mut self, index: usize, pick: Pick) {
         self.current = index;
         let member = &self.archive.members()[self.files[index]];
-        let result = self
-            .archive
-            .inflate(member)
-            .and_then(|data| build_scene(&self.archive, data, anime, only, self.placed_only));
+        let result = self.archive.inflate(member).and_then(|data| build_scene(&self.archive, data, &pick));
         match result {
             Ok((name, mesh)) => {
                 let reframe = self.loaded.as_ref().is_none_or(|l| l.name != name || l.mesh.only != mesh.only);
                 if reframe {
                     self.camera = Camera::frame(&mesh);
                 }
-                self.anime = mesh.anime;
-                self.only = mesh.only;
+                self.pick = Pick { anime: mesh.anime.map(Which::Number), only: mesh.only.map(Which::Number), ..pick };
                 let gpu = self.gpu.as_ref().map(|g| g.renderer.upload(&mesh));
                 self.loaded = Some(Loaded { name, mesh, gpu });
                 self.shown = None;
@@ -309,6 +307,23 @@ impl Viewer {
             }
         }
         self.update_title();
+    }
+
+    /// Show another part of the same file; a generated area has none.
+    fn repick(&mut self, change: impl FnOnce(&mut Pick)) {
+        if self.dungeon.is_none() && self.field.is_none() {
+            let mut pick = self.pick.clone();
+            change(&mut pick);
+            self.load(self.current, pick);
+        }
+    }
+
+    /// Leave out the largest model shown: a sky dome first, then what is
+    /// inside it.
+    fn hide_largest(&mut self) {
+        if let Some(largest) = self.loaded.as_ref().and_then(|l| l.mesh.largest) {
+            self.repick(|p| p.hide.push(Which::Number(largest)));
+        }
     }
 
     /// Show the current dungeon floor.
@@ -393,7 +408,7 @@ impl Viewer {
         }
         let n = self.files.len() as isize;
         let next = (self.current as isize + delta).rem_euclid(n) as usize;
-        self.load(next, None, None);
+        self.load(next, Pick { placed_only: self.pick.placed_only, ..Pick::default() });
     }
 
     fn next_anime(&mut self) {
@@ -408,10 +423,11 @@ impl Viewer {
             self.regenerate(seed, dtype);
             return;
         }
-        let count = self.loaded.as_ref().map_or(0, |l| l.mesh.animes.len());
+        let Some(l) = &self.loaded else { return };
+        let count = l.mesh.animes.len();
         if count > 0 {
-            let next = self.anime.map_or(0, |a| (a + 1) % count);
-            self.load(self.current, Some(next), self.only);
+            let next = l.mesh.anime.map_or(0, |a| (a + 1) % count);
+            self.repick(|p| p.anime = Some(Which::Number(next)));
         }
     }
 
@@ -428,14 +444,15 @@ impl Viewer {
             self.regenerate(seed, dtype);
             return;
         }
-        let count = self.loaded.as_ref().map_or(0, |l| l.mesh.models.len());
+        let Some(l) = &self.loaded else { return };
+        let count = l.mesh.models.len();
         if count > 1 {
-            let next = match self.only {
+            let next = match l.mesh.only {
                 None => Some(0),
                 Some(i) if i + 1 < count => Some(i + 1),
                 Some(_) => None,
             };
-            self.load(self.current, self.anime, next);
+            self.repick(|p| p.only = next.map(Which::Number));
         }
     }
 
@@ -491,6 +508,10 @@ impl Viewer {
                 }
                 if let Some(a) = l.mesh.anime {
                     t += &format!(" - pose {} ({}/{})", l.mesh.animes[a], a + 1, l.mesh.animes.len());
+                }
+                if !self.pick.hide.is_empty() {
+                    let hidden = l.mesh.models.iter().enumerate().filter(|(i, name)| self.pick.hides(*i, name));
+                    t += &format!(" - {} hidden", hidden.count());
                 }
                 if s.unposed > 0 {
                     t += &format!(" - {} unposed", s.unposed);
@@ -580,7 +601,9 @@ impl ApplicationHandler for Viewer {
     /// field type), M the next model alone, then all again (the seed), B the
     /// exposure (1x, 2x, 4x: unlit models are as dark as their baked colours),
     /// T only the pieces the executable's table places (a town without its
-    /// sky), F the fog, Space or P pause, R reset the camera, Escape quit.
+    /// sky), H hides the largest model shown (a sky dome, then the next) and U
+    /// brings them all back, F the fog, Space or P pause, R reset the camera,
+    /// Escape quit.
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
@@ -600,9 +623,10 @@ impl ApplicationHandler for Viewer {
                         self.bright = if self.bright >= 4.0 { 1.0 } else { self.bright * 2.0 };
                     }
                     Key::Character(c) if c.eq_ignore_ascii_case("t") => {
-                        self.placed_only = !self.placed_only;
-                        self.load(self.current, self.anime, self.only);
+                        self.repick(|p| p.placed_only = !p.placed_only);
                     }
+                    Key::Character(c) if c.eq_ignore_ascii_case("h") => self.hide_largest(),
+                    Key::Character(c) if c.eq_ignore_ascii_case("u") => self.repick(|p| p.hide.clear()),
                     Key::Character(c) if c.eq_ignore_ascii_case("r") => self.reset_camera(),
                     Key::Character(c) if c.eq_ignore_ascii_case("f") => self.fog = !self.fog,
                     Key::Character(c) if c.eq_ignore_ascii_case("p") => self.playing = !self.playing,
@@ -664,17 +688,15 @@ impl ApplicationHandler for Viewer {
 /// What `--shot` renders: one frame of NAME (or of the dungeon or field)
 /// offscreen to a PNG with no window, from the starting camera or `--cam
 /// YAW,PITCH,ZOOM` (degrees, and a distance factor), looking at `--look X,Y,Z`
-/// instead of the scene's middle; `--anime`, `--model`, `--time SECONDS` and
+/// instead of the scene's middle; `Pick`'s options, `--time SECONDS` and
 /// `--size WxH` choose the rest.
 struct Shot {
     out: String,
-    anime: Option<usize>,
-    only: Option<usize>,
+    pick: Pick,
     /// Yaw and pitch in degrees, and a distance factor.
     cam: Option<(f32, f32, f32)>,
     /// Where the camera looks.
     look: Option<Vec3>,
-    placed_only: bool,
     size: (u32, u32),
     /// Exposure: 1 draws what the GS would write.
     bright: f32,
@@ -686,8 +708,7 @@ struct Shot {
 
 fn shot(archive: &Archive, name: &str, opts: &Shot) -> Result<(), String> {
     let data = archive.inflate_named(name).map_err(|e| e.to_string())?;
-    let (cname, mut mesh) =
-        build_scene(archive, data, opts.anime, opts.only, opts.placed_only).map_err(|e| e.to_string())?;
+    let (cname, mut mesh) = build_scene(archive, data, &opts.pick).map_err(|e| e.to_string())?;
     if let Some(t) = opts.time {
         mesh.pose((t * mesh::FIELD_FPS) as u64);
     }
@@ -744,11 +765,9 @@ fn main() {
     let mut iso = PathBuf::from("work/infection/infection.iso");
     let mut start: Option<String> = None;
     let mut shot_out: Option<String> = None;
-    let mut anime: Option<usize> = None;
-    let mut only: Option<usize> = None;
+    let mut pick = Pick::default();
     let mut cam: Option<(f32, f32, f32)> = None;
     let mut look: Option<Vec3> = None;
-    let mut placed_only = false;
     let mut size = (1280u32, 800u32);
     let mut dungeon_args: Option<(u32, u8, usize, u32)> = None;
     let mut field_args: Option<(u32, u32, u32)> = None;
@@ -761,9 +780,13 @@ fn main() {
         match a.as_str() {
             "--iso" => iso = args.next().map(PathBuf::from).unwrap_or(iso),
             "--shot" => shot_out = args.next(),
-            "--anime" => anime = args.next().and_then(|n| n.parse().ok()),
-            "--model" => only = args.next().and_then(|n| n.parse().ok()),
-            "--placed-only" => placed_only = true,
+            "--anime" => pick.anime = args.next().as_deref().map(Which::from),
+            "--model" => pick.only = args.next().as_deref().map(Which::from),
+            "--hide" => {
+                let names = args.next().unwrap_or_default();
+                pick.hide.extend(names.split(',').filter(|n| !n.is_empty()).map(Which::from));
+            }
+            "--placed-only" => pick.placed_only = true,
             "--bright" => bright = args.next().and_then(|n| n.parse().ok()).unwrap_or(1.0),
             "--fog" => fog = true,
             "--time" => time = args.next().and_then(|n| n.parse().ok()),
@@ -802,12 +825,14 @@ fn main() {
                 }
             }
             "-h" | "--help" => {
-                println!("piney-viewer [--iso PATH] [NAME]");
+                println!("piney-viewer [--iso PATH] [PICK] [--time SECONDS] [NAME]");
                 println!("piney-viewer [--iso PATH] --dungeon SEED[,TYPE[,SIZE[,SERVER]]] [--floor N] [--fog]");
                 println!("piney-viewer [--iso PATH] --field SEED[,TYPE[,WEATHER]] [--fog]");
                 println!(
-                    "piney-viewer [--iso PATH] --shot OUT.png [--anime N] [--model N] [--time SECONDS] [--cam YAW,PITCH,ZOOM] [--look X,Y,Z] [--size WxH] NAME"
+                    "piney-viewer [--iso PATH] --shot OUT.png [PICK] [--time SECONDS] [--cam YAW,PITCH,ZOOM] [--look X,Y,Z] [--size WxH] NAME"
                 );
+                println!("PICK: [--anime WHICH] [--model WHICH] [--hide WHICH,...] [--placed-only]");
+                println!("WHICH: a number from 0, or part of a name");
                 return;
             }
             _ => start = Some(a.to_ascii_lowercase()),
@@ -850,35 +875,33 @@ fn main() {
         },
         None => None,
     };
-    if let (Some(out), Some(view)) = (&shot_out, &field_view) {
-        let opts = Shot { out: out.clone(), anime, only, cam, look, placed_only, size, bright, fog, time };
+    let shot_opts = shot_out.map(|out| Shot { out, pick: pick.clone(), cam, look, size, bright, fog, time });
+    if let (Some(opts), Some(view)) = (&shot_opts, &field_view) {
         let mesh = view.mesh(&archive).map(|mut m| {
             if let Some(t) = time {
                 m.pose((t * mesh::FIELD_FPS) as u64);
             }
             m
         });
-        if let Err(e) = mesh.and_then(|m| shot_mesh("field", &m, &opts)) {
+        if let Err(e) = mesh.and_then(|m| shot_mesh("field", &m, opts)) {
             tracing::warn!("field: {e}");
             std::process::exit(1);
         }
         return;
     }
-    if let (Some(out), Some(view)) = (&shot_out, &dungeon_view) {
-        let opts = Shot { out: out.clone(), anime, only, cam, look, placed_only, size, bright, fog, time };
+    if let (Some(opts), Some(view)) = (&shot_opts, &dungeon_view) {
         let mesh = view.mesh().map_err(|e| e.to_string());
-        if let Err(e) = mesh.and_then(|m| shot_mesh(&view.ccs.name, &m, &opts)) {
+        if let Err(e) = mesh.and_then(|m| shot_mesh(&view.ccs.name, &m, opts)) {
             tracing::warn!("dungeon: {e}");
             std::process::exit(1);
         }
         return;
     }
-    if let Some(out) = shot_out {
+    if let Some(opts) = shot_opts {
         let Some(name) = start else {
             tracing::error!("--shot needs a NAME");
             std::process::exit(2);
         };
-        let opts = Shot { out, anime, only, cam, look, placed_only, size, bright, fog, time };
         if let Err(e) = shot(&archive, &name, &opts) {
             tracing::warn!("{name}: {e}");
             std::process::exit(1);
@@ -920,13 +943,11 @@ fn main() {
         volume,
         files,
         current: 0,
-        anime: None,
-        only: None,
-        placed_only: false,
+        pick: Pick::default(),
         bright,
         fog,
         playing: true,
-        clock: 0.0,
+        clock: time.unwrap_or(0.0),
         shown: None,
         dungeon: dungeon_view,
         field: field_view,
@@ -945,7 +966,7 @@ fn main() {
     } else if viewer.dungeon.is_some() {
         viewer.load_dungeon();
     } else {
-        viewer.load(first, None, None);
+        viewer.load(first, pick);
     }
     if let Err(e) = event_loop.run_app(&mut viewer) {
         tracing::error!("{e}");

@@ -544,7 +544,8 @@ them and build on them. You do not have to patch a binary.
   the fog; with the rule on it fades into the fog instead.
 - **A viewer** (`piney-viewer`) for every scene on the discs: models,
   animations, towns as they are assembled, and any dungeon or field from
-  its seed.
+  its seed. `--anime mag2` starts on an animation by part of its name, and
+  H takes away the largest piece, such as the sky round a boss.
 - **Unused content, reachable.** Outbreak's unused cut scenes play with
   `--mode loose:STREAM/STRT.BIN:N`. The earlier builds of the later towns
   left in Infection's executable are documented.

@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-713 entries: audio 57, battle 188, build 76, content 6, decomp 47, disc 7, engine 78, format 20, iop 3, render 152, save 32, script 71, test 309, tooling 86, ui 148, video 20, volumes 129, world 215. 210 entries still have open questions - [listed below](#still-open).
+714 entries: audio 57, battle 188, build 76, content 6, decomp 47, disc 7, engine 78, format 20, iop 3, render 153, save 32, script 71, test 309, tooling 87, ui 148, video 20, volumes 129, world 215. 210 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -725,6 +725,7 @@ The [reference](docs/README.md) says what is true now.
 | 711 | [The licences of everything built in, shown in the launcher and shipped with it](worklog/0711-the-licences-of-everything-built-in-shown-in-the-launcher.md) | 2026-12-22 | ui, build |
 | 712 | [GH 108: the launcher's X on Windows was inside the drag area](worklog/0712-gh-108-the-launcher-s-x-on-windows-was-inside-the-drag-area.md) | 2026-12-22 | tooling, ui |
 | 713 | [Net Slum and Lia Fail had each other's names in our code and docs](worklog/0713-net-slum-and-lia-fail-had-each-other-s-names-in-our-code.md) | 2026-12-22 | world, volumes |
+| 714 | [The viewer's window picks animations and hides pieces](worklog/0714-the-viewer-s-window-picks-animations-and-hides-pieces.md) | 2026-12-22 | tooling, render |
 
 ## Still open
 

@@ -15,6 +15,8 @@ use piney_data::scene::{self, Scene};
 use piney_data::statics::{self, ModelTable};
 use piney_data::texture;
 
+use crate::pick::Pick;
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct Vertex {
@@ -259,6 +261,9 @@ pub struct Mesh {
     /// Every MDL_ name in the file, and the one shown alone, if any.
     pub models: Vec<String>,
     pub only: Option<usize>,
+    /// The model that reaches furthest across (a sky dome, where there is
+    /// one), while others are shown with it.
+    pub largest: Option<usize>,
     /// The executable's table that placed this file's pieces, if one fits.
     pub table: Option<String>,
     /// Files merged in with it: a town's other files, e.g. `wat1`.
@@ -376,13 +381,11 @@ fn placements(c: &Ccs, sc: &Scene, table: &ModelTable) -> (HashMap<u32, Vec3>, V
     (out, lods)
 }
 
-/// Flatten the models of `c`: all of them, or only model `only`. `anime`
-/// picks the Anime chunk that poses the clump nodes and plays; when it is
-/// None, a file with morph animations (cloth, faces) plays the first of
-/// those, and one with bone or skin models otherwise its first Anime chunk.
-/// `placed_only` keeps just the models the executable's table places (a
-/// town without its sky, flags and ships).
-pub fn build(c: &Ccs, anime: Option<usize>, only: Option<usize>, placed_only: bool) -> piney_data::Result<Mesh> {
+/// Flatten the models of `c` that `pick` shows. Its `anime` is the Anime
+/// chunk that poses the clump nodes and plays; without one, a file with
+/// morph animations (cloth, faces) plays the first of those, and one with
+/// bone or skin models otherwise its first Anime chunk.
+pub fn build(c: &Ccs, pick: &Pick) -> piney_data::Result<Mesh> {
     let models = model::models(c)?;
     let sc = Scene::read(c)?;
     let table = statics::for_scene(&c.name);
@@ -390,13 +393,15 @@ pub fn build(c: &Ccs, anime: Option<usize>, only: Option<usize>, placed_only: bo
     let (placed_at, lods) = table.map(|t| placements(c, &sc, t)).unwrap_or_default();
     let (textures, cluts) = texture::read(c)?;
     let animes: Vec<String> = sc.animes.iter().map(|a| c.object_name(a.object).unwrap_or("?").to_string()).collect();
+    let names: Vec<String> = models.iter().map(|m| c.object_name(m.object).unwrap_or("?").to_string()).collect();
+    let only = pick.only.as_ref().and_then(|m| m.find(&names));
 
     let anims = Animation::all(c, &sc)?;
     let needs_pose = models.iter().any(|m| m.mmats.iter().any(|mm| matches!(mm.kind, Kind::Bone | Kind::Skin)));
     // A file with morph animations (cloth, faces) plays its first one.
     let morphs = anims.iter().position(|a| !a.morphs.is_empty());
-    let chosen = match anime {
-        Some(i) if i < sc.animes.len() => Some(i),
+    let chosen = match pick.anime.as_ref().and_then(|a| a.find(&animes)) {
+        Some(i) => Some(i),
         _ if needs_pose && !sc.animes.is_empty() => Some(morphs.unwrap_or(0)),
         _ => morphs,
     };
@@ -417,8 +422,9 @@ pub fn build(c: &Ccs, anime: Option<usize>, only: Option<usize>, placed_only: bo
         stats: Stats::default(),
         animes,
         anime: chosen,
-        models: models.iter().map(|m| c.object_name(m.object).unwrap_or("?").to_string()).collect(),
-        only: only.filter(|&i| i < models.len()),
+        models: names,
+        only,
+        largest: None,
         table: table.map(|t| t.name.to_string()),
         companions: Vec::new(),
         label: None,
@@ -451,7 +457,7 @@ pub fn build(c: &Ccs, anime: Option<usize>, only: Option<usize>, placed_only: bo
         // F_Morpher record blends them into a base model; they are never
         // drawn themselves.
         let morph_target = m.mtype & 0x600 == 0x600;
-        if handled[i] || morph_target || (placed_only && (table.is_some() || obj_table.is_some())) {
+        if handled[i] || morph_target || (pick.placed_only && (table.is_some() || obj_table.is_some())) {
             continue;
         }
         if lods.contains(&m.object) {
@@ -461,6 +467,7 @@ pub fn build(c: &Ccs, anime: Option<usize>, only: Option<usize>, placed_only: bo
         let animator = chosen.map(|anim| Animator::Clump { anim, root: Mat4::IDENTITY });
         jobs.push(Job { model: i, pose: world.clone(), offset: Vec3::ZERO, animator });
     }
+    jobs.retain(|j| !pick.hides(j.model, &mesh.models[j.model]));
     if let Some(o) = mesh.only {
         jobs.retain(|j| j.model == o);
         if jobs.is_empty() {
@@ -469,6 +476,10 @@ pub fn build(c: &Ccs, anime: Option<usize>, only: Option<usize>, placed_only: bo
     }
 
     let spans = emit(&Source { sc: &sc, models: &models, textures: &textures, cluts: &cluts }, &jobs, &mut mesh);
+    if jobs.iter().any(|j| j.model != jobs[0].model) {
+        let reaches = jobs.iter().zip(&spans).map(|(j, spans)| (j.model, reach(&mesh.vertices, spans)));
+        mesh.largest = reaches.max_by(|a, b| a.1.total_cmp(&b.1)).map(|(model, _)| model);
+    }
     let live: Vec<LiveJob> = jobs
         .iter()
         .zip(spans)
@@ -677,6 +688,7 @@ pub fn build_dungeon(
         anime: None,
         models: models.iter().map(|m| c.object_name(m.object).unwrap_or("?").to_string()).collect(),
         only: None,
+        largest: None,
         table: None,
         companions: Vec::new(),
         label: Some(label),
@@ -805,6 +817,7 @@ pub fn build_field(
         anime: None,
         models: models.iter().map(|m| c.object_name(m.object).unwrap_or("?").to_string()).collect(),
         only: None,
+        largest: None,
         table: None,
         companions: Vec::new(),
         label: Some(label),
@@ -903,6 +916,7 @@ fn placed_file(
         anime: None,
         models: Vec::new(),
         only: None,
+        largest: None,
         table: None,
         companions: Vec::new(),
         label: None,
@@ -925,6 +939,16 @@ fn placed_file(
         mesh.live.push(Live { scene: sc, models, anims, jobs: live, morph_bases, index_of });
     }
     Ok(mesh)
+}
+
+/// How far apart the corners of the box round a job's vertices are; 0 for a
+/// job that drew none.
+fn reach(vertices: &[Vertex], spans: &[(usize, usize, usize)]) -> f32 {
+    let points = spans.iter().flat_map(|&(_, first, count)| &vertices[first..first + count]);
+    points
+        .map(|v| (Vec3::from(v.pos), Vec3::from(v.pos)))
+        .reduce(|(lo, hi), (a, b)| (lo.min(a), hi.max(b)))
+        .map_or(0.0, |(lo, hi)| (hi - lo).length())
 }
 
 fn core_bounds(vertices: &[Vertex]) -> Option<(Vec3, Vec3)> {
@@ -963,7 +987,7 @@ mod tests {
         let (mut built, mut tris) = (0, 0);
         for m in arc.members() {
             let c = Ccs::parse(arc.inflate(m).unwrap()).unwrap();
-            let mesh = build(&c, None, None, false).unwrap();
+            let mesh = build(&c, &Pick::default()).unwrap();
             let n = mesh.vertices.len() as u32;
             assert!(mesh.indices.iter().all(|&i| i < n), "{}", m.name);
             assert!(mesh.batches.iter().all(|b| b.texture.is_none_or(|t| t < mesh.textures.len())));
@@ -974,8 +998,6 @@ mod tests {
         assert!(tris > 1_000_000, "{tris} triangles");
     }
 
-    /// A floor of every dungeon type builds, with its doors, lit by its
-    /// type's fog row.
     /// Mac Anu's flags and ships play: posing moves vertices, keeps them
     /// finite, and posing frame 0 again puts them back.
     #[test]
@@ -987,7 +1009,7 @@ mod tests {
         }
         let arc = Archive::new(Iso::open(iso).unwrap().read_path("DATA/DATA.BIN").unwrap()).unwrap();
         let c = Ccs::parse(arc.inflate_named("town01").unwrap()).unwrap();
-        let mut mesh = build(&c, None, None, false).unwrap();
+        let mut mesh = build(&c, &Pick::default()).unwrap();
         assert!(mesh.plays());
         mesh.pose(0);
         let at0: Vec<[f32; 3]> = mesh.vertices.iter().map(|v| v.pos).collect();
@@ -1010,7 +1032,7 @@ mod tests {
         }
         let arc = Archive::new(Iso::open(iso).unwrap().read_path("DATA/DATA.BIN").unwrap()).unwrap();
         let c = Ccs::parse(arc.inflate_named("xp_flag").unwrap()).unwrap();
-        let mut mesh = build(&c, None, None, false).unwrap();
+        let mut mesh = build(&c, &Pick::default()).unwrap();
         assert!(mesh.anime.is_some() && mesh.plays());
         mesh.pose(1);
         let before: Vec<[f32; 3]> = mesh.vertices.iter().map(|v| v.pos).collect();
@@ -1055,6 +1077,29 @@ mod tests {
         }
     }
 
+    /// `x81`, Corbenik on Quarantine, stands inside sky domes: one of them is
+    /// the largest model, and hidden by name they leave the boss, posed by
+    /// the animation asked for.
+    #[test]
+    fn a_boss_without_its_sky() {
+        let iso = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work/quarantine/quarantine.iso");
+        if !iso.exists() {
+            eprintln!("quarantine.iso not present; skipped");
+            return;
+        }
+        let arc = Archive::new(Iso::open(iso).unwrap().read_path("DATA/DATA.BIN").unwrap()).unwrap();
+        let c = Ccs::parse(arc.inflate_named("x81").unwrap()).unwrap();
+        let is_dome = |mesh: &Mesh| mesh.largest.is_some_and(|i| mesh.models[i].contains("ex8dom"));
+        let whole = build(&c, &Pick::default()).unwrap();
+        assert!(is_dome(&whole));
+        let pick = Pick { anime: Some("nut5".into()), hide: vec!["ex8dom".into()], ..Pick::default() };
+        let boss = build(&c, &pick).unwrap();
+        assert!(!is_dome(&boss) && boss.stats.models < whole.stats.models);
+        assert!(boss.stats.triangles > 0 && boss.anime.is_some_and(|a| boss.animes[a] == "ANM_ex8nut5"));
+    }
+
+    /// A floor of every dungeon type builds, with its doors, lit by its
+    /// type's fog row.
     #[test]
     fn every_dungeon_type_builds() {
         use piney_data::dungeon::{self, Dummies, Params, TexClut};
