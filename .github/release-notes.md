@@ -10,6 +10,8 @@ The program keeps everything it makes (the game, your saves, settings and logs) 
 
 To check that a file was built by GitHub from this repository, and from which commit: `gh attestation verify FILE --repo Toyz/piney_apples` with the [GitHub CLI](https://cli.github.com).
 
+What it is built from, each project with its license and source, is on the launcher's Licenses page and in `licenses/THIRD-PARTY.txt` (in the AppImage under `usr/share/licenses/piney-apples`).
+
 **Discs**
 
 You need disc images (`.iso`) of the North American releases: Infection (SLUS_202.67), Mutation (SLUS_205.62), Outbreak (SLUS_205.63), Quarantine (SLUS_205.64). Mutation, Outbreak and Quarantine are built with Infection's disc beside them. PAL and Japanese discs are not supported yet.
