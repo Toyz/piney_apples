@@ -1,7 +1,8 @@
 # piney-apples builds on both release platforms whenever it, or a crate it
 # holds (the game, the builder, the data), changes: a broken Windows or
 # Linux build is found on the push, not on the release tag. Its own tests
-# (the paths, the discs' messages, the stamp) run on Linux.
+# (the paths, the discs' messages, the stamp) run on Linux; on Windows the
+# window is opened and its title bar worked with the mouse.
 name: launcher
 
 on:
@@ -40,8 +41,14 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      # On Windows the title bar's test, next, builds it whole.
       - name: Check
+        if: runner.os == 'Linux'
         run: cargo check --locked -p piney-launcher
+
+      - name: Work the title bar with the mouse
+        if: runner.os == 'Windows'
+        run: cargo test --locked -p piney-launcher --test title_bar
 
       - name: The AppImage's script and desktop file
         if: runner.os == 'Linux'

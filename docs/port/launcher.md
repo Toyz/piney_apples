@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712
 ---
 
 # piney-apples, the player's launcher
@@ -235,7 +235,11 @@ paths in `motif.rs`), the pad's focus rim, the main button.
   draws the frame only when the compositor grants them; otherwise the
   system's bar stays and this one is not drawn. Windows and macOS get a
   transparent system title bar with this one drawn under it (macOS keeps
-  its traffic lights). Fullscreen has none.
+  its traffic lights). Windows works the bar itself: it is told which part
+  is the drag area and which each button, and moves, maximises, minimises
+  and closes the window; elsewhere the launcher does, and a right click on
+  the bar opens the window menu (Linux). `tests/title_bar.rs` works it with
+  the mouse on Windows, in CI. Fullscreen has none.
 - **Size.** The window opens at 1180x760 logical pixels, made smaller to
   fit 94% of the screen's width and 90% of its height, never under
   760x480 (its least size too). Wayland under GPUI (0.3.0) names no screen

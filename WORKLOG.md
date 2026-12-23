@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-711 entries: audio 57, battle 188, build 76, content 6, decomp 47, disc 7, engine 78, format 20, iop 3, render 152, save 32, script 71, test 309, tooling 85, ui 147, video 20, volumes 128, world 214. 210 entries still have open questions - [listed below](#still-open).
+712 entries: audio 57, battle 188, build 76, content 6, decomp 47, disc 7, engine 78, format 20, iop 3, render 152, save 32, script 71, test 309, tooling 86, ui 148, video 20, volumes 128, world 214. 210 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -723,6 +723,7 @@ The [reference](docs/README.md) says what is true now.
 | 709 | [The PS2's float arithmetic in doubles, the same to the bit and the step 9 to 23% shorter](worklog/0709-the-ps2-s-float-arithmetic-in-doubles-the-same-to-the-bit.md) | 2026-12-22 | engine, render, test |
 | 710 | [Each frame's poses worked out once, not two or three times](worklog/0710-each-frame-s-poses-worked-out-once-not-two-or-three-times.md) | 2026-12-22 | engine, render, test |
 | 711 | [The licences of everything built in, shown in the launcher and shipped with it](worklog/0711-the-licences-of-everything-built-in-shown-in-the-launcher.md) | 2026-12-22 | ui, build |
+| 712 | [GH 108: the launcher's X on Windows was inside the drag area](worklog/0712-gh-108-the-launcher-s-x-on-windows-was-inside-the-drag-area.md) | 2026-12-22 | tooling, ui |
 
 ## Still open
 

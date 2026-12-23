@@ -4,11 +4,12 @@
 //! it is drawn when the compositor grants client-side decorations, else the
 //! system's bar stays and this one is not drawn. On Windows and macOS the
 //! system's bar is made transparent and this one drawn under it (macOS
-//! keeps its own three buttons). Fullscreen, as under gamescope, has none.
+//! keeps its own three buttons), and Windows works the bar itself
+//! ([`SYSTEM_WORKS_BAR`]). Fullscreen, as under gamescope, has none.
 
 use gpui::{
-    AnyElement, Bounds, CursorStyle, Decorations, HitboxBehavior, Hsla, IntoElement, MouseButton, PathBuilder, Pixels,
-    Point, ResizeEdge, Size, Window, WindowControlArea, canvas, div, point, prelude::*, px,
+    AnyElement, App, Bounds, CursorStyle, Decorations, HitboxBehavior, Hsla, IntoElement, MouseButton, PathBuilder,
+    Pixels, Point, ResizeEdge, Size, Window, WindowControlArea, canvas, div, point, prelude::*, px,
 };
 
 use crate::theme;
@@ -19,6 +20,13 @@ const EDGE: f32 = 5.;
 /// A button's width; minimise, maximise and close sit at the bar's right.
 const BUTTON: f32 = 46.;
 const BUTTONS: f32 = 3. * BUTTON;
+
+/// Windows is told which part of the bar is which (`window_control_area`)
+/// and does the rest: it moves the window, maximises it on a double click,
+/// opens the window menu and presses the buttons, close arriving as the
+/// window's own close. A handler of ours there would take the press from it,
+/// and GPUI's calls to move a window or open its menu do nothing on Windows.
+const SYSTEM_WORKS_BAR: bool = cfg!(target_os = "windows");
 
 /// Whether this window draws its own frame.
 pub fn drawn(window: &Window) -> bool {
@@ -137,7 +145,14 @@ fn icon(kind: Icon) -> impl IntoElement {
     .size(px(16.))
 }
 
-fn control(id: &'static str, kind: Icon, area: WindowControlArea) -> gpui::Stateful<gpui::Div> {
+/// One of the three buttons; `act` is its click where the system does not
+/// press it ([`SYSTEM_WORKS_BAR`]).
+fn control(
+    id: &'static str,
+    kind: Icon,
+    area: WindowControlArea,
+    act: impl Fn(&mut Window, &mut App) + 'static,
+) -> impl IntoElement {
     div()
         .id(id)
         .w(px(BUTTON))
@@ -147,23 +162,59 @@ fn control(id: &'static str, kind: Icon, area: WindowControlArea) -> gpui::State
         .justify_center()
         .window_control_area(area)
         .hover(move |s| s.bg(if kind == Icon::Close { theme::bad() } else { theme::hover() }))
+        .when(!SYSTEM_WORKS_BAR, |d| d.on_click(move |_, window, cx| act(window, cx)))
         .child(icon(kind))
 }
 
+/// The part of the bar that moves the window: all of it but the buttons,
+/// which are beside it and not in it. GPUI answers "what is under the
+/// pointer" with the outermost area, so buttons inside this one would be
+/// the drag area to Windows, which then takes their press for a move.
+fn drag_area(mac: bool) -> impl IntoElement {
+    div()
+        .id("frame-drag")
+        .flex_1()
+        .h_full()
+        .flex()
+        .items_center()
+        .pl(px(if mac { 80. } else { 12. }))
+        .text_size(px(12.))
+        .text_color(theme::muted_light())
+        .window_control_area(WindowControlArea::Drag)
+        .when(!SYSTEM_WORKS_BAR, |d| {
+            d.on_mouse_down(MouseButton::Left, move |e, window, cx| {
+                match e.click_count {
+                    // What a double click does is a system setting on macOS.
+                    2 if mac => window.titlebar_double_click(),
+                    2 => window.zoom_window(),
+                    _ if press(e.position, window) => {}
+                    _ => window.start_window_move(),
+                }
+                cx.stop_propagation();
+            })
+            .on_aux_click(|e, window, _| {
+                if e.is_right_click() {
+                    window.show_window_menu(e.position());
+                }
+            })
+        })
+        .child("piney apples")
+}
+
 /// The title bar. `on_close` is the launcher's close, which asks first
-/// while a build runs.
-pub fn title_bar(window: &Window, on_close: impl Fn(&mut Window, &mut gpui::App) + 'static) -> AnyElement {
+/// while a build runs; where the system presses the buttons it is asked
+/// through the window's own close instead (`on_window_should_close`).
+pub fn title_bar(window: &Window, on_close: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
     let mac = cfg!(target_os = "macos");
     let max_icon = if window.is_maximized() { Icon::Restore } else { Icon::Maximise };
     let controls = (!mac).then(|| {
         div()
             .flex()
+            .flex_none()
             .h_full()
-            .child(control("frame-min", Icon::Minimise, WindowControlArea::Min).on_click(|_, w, _| w.minimize_window()))
-            .child(control("frame-max", max_icon, WindowControlArea::Max).on_click(|_, w, _| w.zoom_window()))
-            .child(
-                control("frame-close", Icon::Close, WindowControlArea::Close).on_click(move |_, w, cx| on_close(w, cx)),
-            )
+            .child(control("frame-min", Icon::Minimise, WindowControlArea::Min, |w, _| w.minimize_window()))
+            .child(control("frame-max", max_icon, WindowControlArea::Max, |w, _| w.zoom_window()))
+            .child(control("frame-close", Icon::Close, WindowControlArea::Close, on_close))
     });
     div()
         .id("frame-bar")
@@ -172,35 +223,10 @@ pub fn title_bar(window: &Window, on_close: impl Fn(&mut Window, &mut gpui::App)
         .w_full()
         .flex()
         .items_center()
-        .justify_between()
         .bg(theme::column())
         .border_b_1()
         .border_color(theme::line())
-        .window_control_area(WindowControlArea::Drag)
-        .on_mouse_down(MouseButton::Left, |e, window, cx| {
-            // A press on a button is its click's, not a move's.
-            if on_buttons(e.position, window.window_bounds().get_bounds().size) {
-                return;
-            }
-            if e.click_count == 2 {
-                window.titlebar_double_click();
-            } else if !press(e.position, window) {
-                window.start_window_move();
-            }
-            cx.stop_propagation();
-        })
-        .on_click(|e, window, _| {
-            if e.is_right_click() {
-                window.show_window_menu(e.position());
-            }
-        })
-        .child(
-            div()
-                .pl(px(if mac { 80. } else { 12. }))
-                .text_size(px(12.))
-                .text_color(theme::muted_light())
-                .child("piney apples"),
-        )
+        .child(drag_area(mac))
         .children(controls)
         .into_any_element()
 }
