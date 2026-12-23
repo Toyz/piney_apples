@@ -77,7 +77,9 @@ const BG_STEP: [F; 2] = [0x3c23_d70a, 0x3b03_126f];
 /// -60): `MAT_sr1dat1_2` scrolls by the second scroll in U, `_3` in U and V.
 const CRISIS_MATS: [MatScroll; 2] = [MatScroll::u(names::MAT_SR1DAT1_2, 1), MatScroll::uv(names::MAT_SR1DAT1_3, 1)];
 
-static MODELS: ModelsDef = ModelsDef::on("RT_MODELTABLE00", OBJ_LAYER);
+/// Rows 29 and 30 (`MDL_obj_02lod`, `MDL_obj_05lod`) are 11 and 8 with
+/// about half and a third of their triangles.
+static MODELS: ModelsDef = ModelsDef { light: &[(29, 11), (30, 8)], ..ModelsDef::on("RT_MODELTABLE00", OBJ_LAYER) };
 static OBJECTS: ObjectsDef = ObjectsDef::on("RT_OBJTABLE00", OBJ_LAYER);
 static SCROLLS: ScrollsDef = ScrollsDef::statics(&BG_STEP, ExeScroll::Town01Bg, &CRISIS_MATS);
 static SKY_CLUMPS: SkyDef = SkyDef {
@@ -343,5 +345,34 @@ mod tests {
         assert_eq!(t.systems().get::<Clip>().unwrap().clip, [1, 0, 1]);
         let objects = t.systems().get::<StaticObjects>().unwrap();
         assert_eq!(objects.object(3).map(|o| o.0), Some(256));
+    }
+
+    /// Each light copy names the full model it stands for, on every disc and
+    /// in crisis too: at its place, drawn in its pass, mesh for mesh of the
+    /// same materials. No other row is a copy.
+    #[test]
+    fn light_copies_stand_for_full_models() {
+        for v in piney_data::volume::Volume::ALL {
+            let Some(archive) = crate::town::tests::archive_of(v.dir()) else { continue };
+            for crisis in [false, true] {
+                let t = Town::open(&archive, v, 0, crisis).unwrap();
+                let models = t.systems().get::<StaticModels>().unwrap();
+                let file = models.file();
+                let copies: Vec<usize> = (0..models.len()).filter(|&row| models.finer(row).is_some()).collect();
+                assert_eq!(copies, [29, 30], "{v:?}");
+                for (copy, full) in [(&models[29], &models[11]), (&models[30], &models[8])] {
+                    assert_eq!(models.finer(copy.row), Some(full.model));
+                    assert_eq!((copy.pos, copy.pass), (full.pos, full.pass));
+                    let name = |m: u32| file.ccs.object_name(m).unwrap().to_string();
+                    assert_eq!(name(copy.model), name(full.model) + "lod");
+                    let (copy, full) = (&file.models[&copy.model], &file.models[&full.model]);
+                    assert_eq!(copy.blend_type, full.blend_type);
+                    assert_eq!(copy.mmats.len(), full.mmats.len());
+                    for (c, f) in copy.mmats.iter().zip(&full.mmats) {
+                        assert_eq!((c.material, c.tex_flag, c.aref), (f.material, f.tex_flag, f.aref));
+                    }
+                }
+            }
+        }
     }
 }

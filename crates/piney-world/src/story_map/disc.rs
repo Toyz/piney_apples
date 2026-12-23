@@ -505,6 +505,7 @@ impl MapSystem for Rocks {
             rows: Default::default(),
             fog: Fogging::None,
             alpha: ee::f(transparency).clamp(0.0, 1.0),
+            finer: None,
         })
     }
 }
@@ -578,7 +579,7 @@ impl MapSystem for Bodies {
                 let world = piney_data::vu0::to_mat4(&piney_data::vu0::translation(*pos));
                 let models = Cow::Borrowed(&models[..]);
                 let (rows, fog) = (cx.rows.clone(), Fogging::None);
-                Some(Request::Models { file, models, world, layer: layer::OBJ, rows, fog, alpha: 1.0 })
+                Some(Request::Models { file, models, world, layer: layer::OBJ, rows, fog, alpha: 1.0, finer: None })
             }
             _ => None,
         }

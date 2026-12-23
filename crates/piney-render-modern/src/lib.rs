@@ -3,7 +3,8 @@
 //! GPU and VU1's programs run there ([`meshes`], `mesh.wgsl`): a frame sends
 //! its models' matrices, lights and fog, not their vertices. The EE's own
 //! primitives go as the EE sent them (`prim.wgsl`). What is not geometry is
-//! the shared [`Canvas`]'s.
+//! the shared [`Canvas`]'s. One thing it draws its own way: the full model
+//! where the game drew a light copy ([`ModelDraw::finest`]).
 // A library reports through its caller, never on stdout.
 #![deny(clippy::print_stdout)]
 #![forbid(unsafe_code)]

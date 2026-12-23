@@ -48,7 +48,8 @@ impl PassLayers {
 /// address 0: a model the file lacks stops the game, an error here) at its
 /// row's dummy (postype 1 or 2; the origin for postype 0); the layer of
 /// each pass's rows, whether they take the area's fog, the rows `DrawObj2`
-/// draws with `DrawWithOutFog`, and those `ChangeBlock` puts at the bob.
+/// draws with `DrawWithOutFog`, those `ChangeBlock` puts at the bob, and the
+/// light copies its `Draw` swaps in.
 #[derive(Clone, Copy, Debug)]
 pub struct ModelsDef {
     /// `RT_MODELTABLE00`, `EA_MODELTABLE02` ..: its symbol.
@@ -57,12 +58,14 @@ pub struct ModelsDef {
     pub fog: Fog,
     pub without_fog: &'static [usize],
     pub ride: &'static [usize],
+    /// (a row, the row it is the light copy of).
+    pub light: &'static [(usize, usize)],
 }
 
 impl ModelsDef {
     /// `table` on `layer`, with the area's fog.
     pub const fn on(table: &'static str, layer: i16) -> ModelsDef {
-        ModelsDef { table, layers: PassLayers::all(layer), fog: Fog::Area, without_fog: &[], ride: &[] }
+        ModelsDef { table, layers: PassLayers::all(layer), fog: Fog::Area, without_fog: &[], ride: &[], light: &[] }
     }
 }
 
@@ -144,8 +147,14 @@ impl StaticModels {
     pub fn request<'a>(&'a self, row: usize, layer: i16, fog: draw::Fogging, cx: &DrawCx) -> Option<Request<'a>> {
         let m = self.models.get(row)?;
         let world = piney_data::vu0::to_mat4(&piney_data::vu0::translation(m.pos));
-        let models = Cow::Borrowed(std::slice::from_ref(&m.model));
-        Some(Request::Models { file: &self.file, models, world, layer, rows: cx.rows.clone(), fog, alpha: 1.0 })
+        let (models, finer) = (Cow::Borrowed(std::slice::from_ref(&m.model)), self.finer(row));
+        Some(Request::Models { file: &self.file, models, world, layer, rows: cx.rows.clone(), fog, alpha: 1.0, finer })
+    }
+
+    /// The model a row's is the light copy of.
+    pub fn finer(&self, row: usize) -> Option<u32> {
+        let (_, full) = self.def.light.iter().find(|(copy, _)| *copy == row)?;
+        self.models.get(*full).map(|m| m.model)
     }
 
     /// The fog a row takes: the def's, or none.

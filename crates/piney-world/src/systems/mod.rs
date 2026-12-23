@@ -341,7 +341,8 @@ pub enum Drawn {
 #[derive(Clone)]
 pub enum Request<'a> {
     /// Models of `file` at `world` (`ccClump::Draw`, `STATICMODEL::Draw`)
-    /// with the scrolled materials' offsets `rows`, `alpha` opaque.
+    /// with the scrolled materials' offsets `rows`, `alpha` opaque; `finer`
+    /// the model they are a light copy of.
     Models {
         file: &'a SceneFile,
         models: Cow<'a, [u32]>,
@@ -350,6 +351,7 @@ pub enum Request<'a> {
         rows: HashMap<u32, [u8; 2]>,
         fog: Fogging,
         alpha: f32,
+        finer: Option<u32>,
     },
     /// `ccAnm::Draw` of `play` under `root`: `rows` over the animation's
     /// own offsets, and one model drawn with its vertex edits (the water's).
@@ -400,7 +402,7 @@ pub enum Request<'a> {
 /// `r` into the layers; a sprite goes to `sprites` for the host.
 pub fn paint(layers: &mut Layers, to_screen: Mat4, r: &Request, sprites: &mut Vec<EffSprite>) {
     match r {
-        Request::Models { file, models, world, layer, rows, fog, alpha } => {
+        Request::Models { file, models, world, layer, rows, fog, alpha, finer } => {
             for &model in models.iter() {
                 let d = Draw {
                     file,
@@ -416,7 +418,7 @@ pub fn paint(layers: &mut Layers, to_screen: Mat4, r: &Request, sprites: &mut Ve
                 draw::model(
                     &mut draw::Target { layers, layer: *layer, to_screen },
                     &d,
-                    &draw::ModelOpts { edits: None, fog: *fog, ..Default::default() },
+                    &draw::ModelOpts { fog: *fog, finer: *finer, ..Default::default() },
                 );
             }
         }

@@ -692,6 +692,19 @@ pub struct ModelDraw {
     /// Vertex data the EE rewrote in the model's own packets before this
     /// draw; None: the model as the file has it.
     pub edits: Option<piney_data::keyed::SharedSync<VertexEdits>>,
+    /// Not the game's: the MDL_ object of the same file this one is the light
+    /// copy of, for being seen from afar: the same meshes in the same order,
+    /// finer ([`ModelDraw::finest`]).
+    pub finer: Option<u32>,
+}
+
+impl ModelDraw {
+    /// The model for a renderer that need not save triangles: the full one
+    /// where the game drew its light copy. A copy the EE wrote over stays, as
+    /// what it wrote is that one's.
+    pub fn finest(&self) -> u32 {
+        self.finer.filter(|_| self.edits.is_none() && self.morph.is_empty()).unwrap_or(self.model)
+    }
 }
 
 /// The palette an mmat of material `material`, whose texture's own

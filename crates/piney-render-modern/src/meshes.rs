@@ -141,7 +141,7 @@ impl Meshes {
         d: &MmatDraw,
         frame: &mut Vec<Vertex>,
     ) -> Option<Place> {
-        let key = (Arc::as_ptr(file) as usize, m.model, d.index);
+        let key = (Arc::as_ptr(file) as usize, m.finest(), d.index);
         if !self.sent.contains_key(&key) {
             let place = self.send(gpu, file, key);
             self.sent.insert(key, (file.clone(), place));

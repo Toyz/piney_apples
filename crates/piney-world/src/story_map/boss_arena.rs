@@ -370,7 +370,7 @@ impl MapSystem for LastStage {
 impl LastStage {
     fn models<'a>(&'a self, layer: i16, models: Cow<'a, [u32]>, world: Mat4, cx: &DrawCx) -> Request<'a> {
         let fog = crate::draw::Fogging::None;
-        Request::Models { file: &self.file, models, world, layer, rows: cx.rows.clone(), fog, alpha: 1.0 }
+        Request::Models { file: &self.file, models, world, layer, rows: cx.rows.clone(), fog, alpha: 1.0, finer: None }
     }
 }
 

@@ -102,13 +102,15 @@ pub struct ModelOpts<'a> {
     /// The model's blend replaced (`ccAnm::SetBlendType`:
     /// `alphaBlendTbl[t]`, as the model's own `blendType` t would draw).
     pub blend: Option<u8>,
+    /// The model this one is a light copy of ([`ModelDraw::finer`]).
+    pub finer: Option<u32>,
 }
 
 /// `ccObj::Draw` / `ccModel::Draw` into the target's layer: the opaque
 /// mmats as one command at the front of the layer, the translucent ones in
 /// its sorted group; each list in reverse mmat order.
 pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
-    let ModelOpts { edits, fog, tex_swaps, blend } = *o;
+    let ModelOpts { edits, fog, tex_swaps, blend, finer } = *o;
     let (layers, layer, to_screen) = (&mut *t.layers, t.layer, t.to_screen);
     if d.alpha < MIN_TRANSPARENCY {
         return;
@@ -172,6 +174,7 @@ pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
             reject_outside,
             div_z: piney_render::DIV_Z,
             edits: edits.cloned(),
+            finer,
         }))
     };
     if !opaque.is_empty() {

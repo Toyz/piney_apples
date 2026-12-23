@@ -219,6 +219,7 @@ impl MapSystem for Sky {
             rows: cx.rows.clone(),
             fog: if c.fog { cx.fog } else { Fogging::None },
             alpha: 1.0,
+            finer: None,
         })
     }
 }

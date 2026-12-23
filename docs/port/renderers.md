@@ -2,8 +2,8 @@
 title: The two renderers, Classic and Modern
 status: partial
 volumes: all
-covers: piney_render::Renderer, piney_render::canvas (Canvas, Step, Draw, Shape, Call, Written, Textures, shadow), piney_render::canvas::pixel (Stage, PipeKey, Params, Carried, pixel.wgsl), piney_render::buffer::Growing, piney-render-classic (Gs, convert), piney-render-modern (Modern, Meshes, mesh.wgsl, prim.wgsl), piney_game::render::Kind, the renderer settings row, session::tests::two_renderers, session::tests::frame_times
-worklog: 706, 716
+covers: piney_render::Renderer, piney_render::ModelDraw::finest, piney_render::canvas (Canvas, Step, Draw, Shape, Call, Written, Textures, shadow), piney_render::canvas::pixel (Stage, PipeKey, Params, Carried, pixel.wgsl), piney_render::buffer::Growing, piney-render-classic (Gs, convert), piney-render-modern (Modern, Meshes, mesh.wgsl, prim.wgsl), piney_game::render::Kind, the renderer settings row, session::tests::two_renderers, session::tests::frame_times
+worklog: 706, 716, 717
 ---
 
 # The two renderers, Classic and Modern
@@ -12,8 +12,9 @@ The game hands a renderer one `Frame` at a time: what it asks the GS to draw,
 in order ([the model draw path](../engine/render.md)). `--renderer classic` or
 `modern` picks which one draws it; Classic is the default. Both give the same
 picture, Classic by working every vertex out on the CPU as VU1 did, Modern by
-keeping the meshes on the graphics card and running VU1's programs there.
-Nothing a renderer does goes back into the game.
+keeping the meshes on the graphics card and running VU1's programs there; the
+one exception is Mac Anu's light copies (below). Nothing a renderer does goes
+back into the game.
 
 | crate | what it holds |
 | --- | --- |
@@ -72,11 +73,31 @@ programs' blend, the lights, the fog by depth, and the triangles VU1 drops or
 cuts at the near plane ([culling and clipping](../engine/render.md)). To know
 whether its triangle is dropped a vertex works out all three corners.
 
+## What Modern draws finer
+
+`ROOTTOWN01::DrawObj` ([what the town draws](../engine/field-game.md)) swaps
+two of Mac Anu's districts for light copies when the camera is well north of
+them, the gate one arrives at included:
+
+| row | light copy | triangles | stands for | triangles |
+| --- | --- | --- | --- | --- |
+| 29 | `MDL_obj_02lod` | 3,879 | row 11, `MDL_obj_02` | 6,777 |
+| 30 | `MDL_obj_05lod` | 1,062 | row 8, `MDL_obj_05` | 3,676 |
+
+A copy has its full model's place, pass, blend and materials, mesh for mesh, on
+all four discs and in crisis. So its draw names the full model
+(`ModelDraw::finer`, from `ModelsDef::light`), Classic draws the copy as the
+game did, and Modern takes the full model's meshes under the same draw
+(`ModelDraw::finest`). There is no other lighter copy of anything on the discs.
+It hardly shows: walking south from the gate, the two renderers' pictures are
+as close as anywhere else.
+
 ## How close the pictures are
 
 `two_renderers` draws the same frames with both and counts the pixels a
 channel of which is more than 2 off. Twenty places on the four discs, 20
-pictures each over 200 frames, 512 x 448, Mesa's CPU driver:
+pictures each over 200 frames, 512 x 448, Mesa's CPU driver, the light copies
+drawn by both:
 
 | | pixels off, of 229,376 |
 | --- | --- |
@@ -116,7 +137,8 @@ when the meshes are sent and the pipelines made.
 
 `tests/same_picture.rs` in `piney-render-modern` compares the primitives, at
 one, two and three times the size, and needs no disc.
-`two_renderers::a_town_is_the_same_picture` compares Mac Anu. Any of the
+`two_renderers::a_town_is_the_same_picture` compares Mac Anu, and
+`modern_draws_the_full_models` counts the triangles of its light copies. Any of the
 game's own picture tests runs on Modern with `PINEY_RENDERER=modern`.
 
 ## Unknown

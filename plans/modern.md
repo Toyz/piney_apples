@@ -115,7 +115,7 @@ game depends only on the cores; which backend runs is a setting.
    four discs; the only lighter copies are Mac Anu's `MDL_obj_02lod` and
    `MDL_obj_05lod` (3,879 and 1,062 triangles for 6,777 and 3,676), drawn
    when the camera is well north of them, the gate one arrives at included.
-   Modern is to draw the full ones at any distance.
+   Modern draws the full ones at any distance (done, worklog 717).
    Finer characters are extras: the bodies smoothed on the GPU (curved
    triangles from the stored normals), and replacement models in a texture
    pack's way.

@@ -40,6 +40,17 @@ struct Worst {
     size: (u32, u32),
 }
 
+/// `frame` with every model the game's own: Modern draws the full ones for
+/// Mac Anu's light copies.
+fn as_the_game_drew(mut frame: Frame) -> Frame {
+    for c in &mut frame.cmds {
+        if let piney_render::Cmd::Model(m) = c {
+            m.finer = None;
+        }
+    }
+    frame
+}
+
 /// `frames` frames of `c` drawn by both, one in `every` compared; None with
 /// no disc or no GPU.
 fn compare(c: &Case, frames: u32, every: u32, scale: u32) -> Option<(Vec<Difference>, Worst)> {
@@ -49,7 +60,7 @@ fn compare(c: &Case, frames: u32, every: u32, scale: u32) -> Option<(Vec<Differe
     let (mut found, mut worst, mut from) = (Vec::new(), Worst::default(), None);
     for f in 0..frames + 16_000 {
         pad.read(&play(&mut s, c.player, f));
-        let frame = s.step(&pad);
+        let frame = as_the_game_drew(s.step(&pad));
         s.take_events();
         if from.is_none() && begun(&s, c.since) {
             from = Some(f);
@@ -96,6 +107,35 @@ fn a_town_is_the_same_picture() {
     assert_eq!(found.len(), 3);
     let pixels = (worst.size.0 * worst.size.1) as usize;
     assert!(worst.difference.pixels * 200 < pixels, "frame {}: {:?}", worst.frame, worst.difference);
+}
+
+/// Seen from Mac Anu's gate, where one arrives, two districts are light
+/// copies: Classic draws those, as the game did, Modern the full models.
+#[test]
+fn modern_draws_the_full_models() {
+    let c = CASES.iter().find(|c| c.name == "mac-anu").unwrap();
+    let Some(mut s) = (c.make)() else { return };
+    let mut pad = Pad::default();
+    let frame = (0..16_000).find_map(|f| {
+        pad.read(&play(&mut s, c.player, f));
+        let frame = s.step(&pad);
+        s.take_events();
+        begun(&s, c.since).then_some(frame)
+    });
+    let frame = frame.expect("the town begins");
+    let light = |c: &&piney_render::Cmd| matches!(c, piney_render::Cmd::Model(m) if m.finer.is_some());
+    assert_eq!(frame.cmds.iter().filter(light).count(), 2);
+    let plain = as_the_game_drew(frame.clone());
+    let vertices = |kind: Kind, frame: &Frame| {
+        let mut g = kind.headless(s.env.archive.clone()).ok()?;
+        g.render(frame);
+        Some(g.vertices())
+    };
+    let (Some(full), Some(copies)) = (vertices(Kind::Modern, &frame), vertices(Kind::Modern, &plain)) else { return };
+    // MDL_obj_02 and _05 for their `lod`s, all of it alpha-tested with
+    // FB_ONLY: two passes.
+    assert_eq!(full - copies, 2 * 3 * (6777 - 3879 + 3676 - 1062));
+    assert_eq!(vertices(Kind::Classic, &frame), vertices(Kind::Classic, &plain));
 }
 
 #[test]

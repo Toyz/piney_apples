@@ -115,6 +115,7 @@ fn draw_instance(ctx: &mut Ctx, view: &View, file: &SceneFile, inst: &Instance, 
             reject_outside: true,
             div_z: piney_render::DIV_Z,
             edits: None,
+            finer: None,
         }))
     };
     if !opaque.is_empty() {

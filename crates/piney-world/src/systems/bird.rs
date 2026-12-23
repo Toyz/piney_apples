@@ -126,6 +126,7 @@ impl MapSystem for Bird {
             rows: HashMap::new(),
             fog: Fogging::None,
             alpha: 1.0,
+            finer: None,
         })
     }
 }

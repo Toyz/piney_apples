@@ -117,6 +117,7 @@ impl MapSystem for LakeSky {
             rows,
             fog: Fogging::None,
             alpha: 1.0,
+            finer: None,
         })
     }
 }

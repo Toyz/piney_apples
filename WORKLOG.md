@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-716 entries: audio 57, battle 188, build 76, content 7, decomp 47, disc 8, engine 78, format 20, iop 3, render 154, save 32, script 71, test 310, tooling 87, ui 148, video 20, volumes 129, world 215. 212 entries still have open questions - [listed below](#still-open).
+717 entries: audio 57, battle 188, build 76, content 7, decomp 47, disc 8, engine 78, format 20, iop 3, render 155, save 32, script 71, test 310, tooling 87, ui 148, video 20, volumes 129, world 216. 212 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -728,6 +728,7 @@ The [reference](docs/README.md) says what is true now.
 | 714 | [The viewer's window picks animations and hides pieces](worklog/0714-the-viewer-s-window-picks-animations-and-hides-pieces.md) | 2026-12-22 | tooling, render |
 | 715 | [What is on the four discs and never shown](worklog/0715-what-is-on-the-four-discs-and-never-shown.md) | 2026-12-23 | content, disc |
 | 716 | [Modern, a second renderer with the meshes kept on the graphics card](worklog/0716-modern-a-second-renderer-with-the-meshes-kept-on-the.md) | 2026-12-23 | render, test |
+| 717 | [Modern draws Mac Anu's full districts where the game drew light copies](worklog/0717-modern-draws-mac-anu-s-full-districts-where-the-game-drew.md) | 2026-12-23 | render, world |
 
 ## Still open
 
