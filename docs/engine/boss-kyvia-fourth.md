@@ -233,7 +233,7 @@ So the port keeps the rows' changes on the fight (`Core::row_hp`,
   event 312 from field 12's disc with the console's god, Kite set at each
   place while the body waits, the core hurried and struck: the four
   places, the EX turn, the rebirth, every act, hell's express drawn, the
-  music, the body's death, and the event on to Lia Fail.
+  music, the body's death, and the event on to Net Slum.
 
 ## Unknown
 

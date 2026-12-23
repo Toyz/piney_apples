@@ -512,7 +512,7 @@ them and build on them. You do not have to patch a binary.
   memory card serves all four parts. It opens on the four-part selector
   that Outbreak's disc carries but never uses.
 - **Every Root Town from any disc.** The console's `town N` reaches Mac
-  Anu, Dun Loireag, Carmina Gadelica, Fort Ouph and Lia Fail from any part.
+  Anu, Dun Loireag, Carmina Gadelica, Fort Ouph and Net Slum from any part.
 - **A console** (F1 or `` ` ``) into the running game. It has god mode, items
   (`items TEXT` finds their ids) and gold, warps to any town, and any character into the party whatever
   the story says. It also sets event flags and the bracelet's infection,

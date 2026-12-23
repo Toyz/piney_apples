@@ -194,7 +194,7 @@ From Mutation on (MUT gcmn: `ROOTTOWN02` 0x00437e70 / `DrawMap`
 its map part 4 bytes further on (`mapw` +0x80 .. `steph` +0x8c). Mac
 Anu's map is otherwise Infection's. Dun Loireag's, Carmina Gade's
 (`game.town` 2), Fort Ouph's (3; OUT gcmn `ROOTTOWN04` 0x00439c50 /
-0x0043b0d0) and Lia Fail's (4; `ROOTTOWN05` 0x0043c5e0 / 0x0043d550)
+0x0043b0d0) and Net Slum's (4; `ROOTTOWN05` 0x0043c5e0 / 0x0043d550)
 change:
 
 ```text
@@ -208,28 +208,28 @@ ROOTTOWN0n()  two layers of the class's own: +0x1b4 of priority 40 with
               Carmina Gade: town03(d)::TEX_sr3map1, RT03ICONPOS, stepw
               1.02 (0x3f828f5c), steph 1.013 (0x3f81a9fc)
               Fort Ouph: town04(d)::TEX_sr4map1, steps 0.8
-              Lia Fail: town05::TEX_sr5map1, steps 2.0; its layers at
+              Net Slum: town05::TEX_sr5map1, steps 2.0; its layers at
               +0x414 and +0x418, map[3] ccMask(6, 6)
 DrawMap()     Carmina Gade: (x, y) move by (16, 46) before the scroll,
               Fort Ouph's y by 16
               the arrow at (68 + x, (80 + y) - 14), Carmina Gade's and
-              Fort Ouph's at (70 + x, ...), Lia Fail's at (87 + x,
+              Fort Ouph's at (70 + x, ...), Net Slum's at (87 + x,
               (92 + y) - 14); its point in screen pixels at (that base
               + (340 + x), ((base y + 36) + y) - 14)
               Dun Loireag still dims a sign whose balloon (bx, by) has
               the point within bx..bx + 54, by + 10..by + 49; Fort
-              Ouph and Lia Fail within bx + 8..bx + 46, by + 10..by + 45
+              Ouph and Net Slum within bx + 8..bx + 46, by + 10..by + 45
               while the flag race runs in the town (0x005ff790: the
               area 0 and the race's state 0x0038bd44 set), each of its
               three racers (0x00774a90) with its place inside the map's
               view: map[3], 24 x 24 at (3712, 144 + 24 i), at 12 + ((420
-              + px) - 24), y - 12 (Fort Ouph's y + 12; Lia Fail's at
+              + px) - 24), y - 12 (Fort Ouph's y + 12; Net Slum's at
               24 + ((420 + px) - 24), y; neither moves the racers by its
               map's offset); alpha 128 fade (+0x1ec, 0x005fd100),
               12 fade per pixel within 11 of the view's top or bottom
               and then no sign draws (each still fades in or out, but
               Fort Ouph's hold their fade in)
-              Lia Fail's sign shows only while its row is within the
+              Net Slum's sign shows only while its row is within the
               map's 160 rows (top < y < top + 160), else it fades out
               Carmina Gade's sign 3 draws its balloon mirrored and
               flipped (ctrl 0x60), and left of the middle its label 6
@@ -580,9 +580,9 @@ there.
   and around each sign with the arrow on its balloon - 2,992 packets, 168
   of them dimmed to 64, none differing;
 - from Mutation on, `ROOTTOWN02`-`05::DrawMap` on their own layers with
-  the fourth mask (Lia Fail's 6 x 6), each town walked 95 frames and again
+  the fourth mask (Net Slum's 6 x 6), each town walked 95 frames and again
   while the flag race runs (racers missing, fading, off the view): Fort
-  Ouph 1,356 and 836 packets, Lia Fail 1,358 and 789, none differing, on
+  Ouph 1,356 and 836 packets, Net Slum 1,358 and 789, none differing, on
   Mutation, Outbreak and Quarantine (worklog 494);
 - the field and dungeon maps below run on every volume's code
   (`PINEY_VOLUME`): the dungeon over a later volume's `DUNGEON` laid out as

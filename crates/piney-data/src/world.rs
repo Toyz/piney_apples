@@ -29,13 +29,13 @@ pub enum Town {
     DunLoireag,
     CarminaGadelica,
     FortOuph,
-    LiaFail,
+    NetSlum,
 }
 
 impl Town {
-    pub const ALL: [Town; 5] = [Town::MacAnu, Town::DunLoireag, Town::CarminaGadelica, Town::FortOuph, Town::LiaFail];
+    pub const ALL: [Town; 5] = [Town::MacAnu, Town::DunLoireag, Town::CarminaGadelica, Town::FortOuph, Town::NetSlum];
 
-    /// The town the game's town type names (0 Mac Anu .. 4 Lia Fail).
+    /// The town the game's town type names (0 Mac Anu .. 4 Net Slum).
     pub fn from_index(n: i32) -> Option<Town> {
         Self::ALL.get(usize::try_from(n).ok()?).copied()
     }

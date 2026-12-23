@@ -18,8 +18,8 @@ use super::*;
 
 /// What the fight showed: the body's acts, the places reached, the boss
 /// effects' draws by frames, whether the EX turn came and the frame the
-/// body died and event 312 went on past its fight (block 17 done: Lia
-/// Fail, where its next scene waits for the player).
+/// body died and event 312 went on past its fight (block 17 done: Net
+/// Slum, where its next scene waits for the player).
 #[derive(Clone, Default)]
 struct Played {
     acts: BTreeSet<i16>,
@@ -149,7 +149,7 @@ fn play(s: &mut Session, frames: u32, mut each: impl FnMut(&Session, &Frame, u32
 /// The fourth fight to its end: the four places reached, the EX turn's
 /// attacks (Hell's express, the big megid, the skill, the magical ball),
 /// the rebirth, Hell's express drawn (xeffect's `ANM_ex31lhit`), the
-/// body's death, and event 312 on to Lia Fail.
+/// body's death, and event 312 on to Net Slum.
 #[test]
 #[ignore]
 fn kyvia_s_fourth_fight_to_its_end() {

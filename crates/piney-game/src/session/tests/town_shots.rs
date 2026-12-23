@@ -1,7 +1,7 @@
 //! Headless shots of a Root Town from where a log-in puts Kite, turned
 //! about him in eight steps: `PINEY_TOWN=N PINEY_SHOTS=DIR cargo test
 //! --release -p piney-game town_shots -- --ignored --nocapture` (town 0-4,
-//! default 4, Lia Fail; `PINEY_DISC=quarantine` for town 5; shots under
+//! default 4, Net Slum; `PINEY_DISC=quarantine` for town 5; shots under
 //! `/mnt/data/claude/scratch/towns/shots`; `PINEY_RULES` the rules' lines).
 
 use piney_input::{Buttons, Raw};

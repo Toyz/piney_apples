@@ -1,12 +1,12 @@
 ---
-title: Carmina Gade, Fort Ouph and Lia Fail - ROOTTOWN03, 04 and 05
+title: Carmina Gade, Fort Ouph, Net Slum and Lia Fail - ROOTTOWN03 to 06
 status: partial
 volumes: MUT, OUT, QUA
 covers: MUT gcmn.prg:0x0043b980 ROOTTOWN03::ROOTTOWN03, 0x0043e400 ROOTTOWN03::Draw, 0x0043cb30 DrawBG, 0x0043ce60 DrawObj2, 0x0043cdc0 DrawObj, 0x0043cf00 DrawFloor, 0x00388f60 ROOTTOWN03 vtable, 0x0043af10 AIRSHIP::AIRSHIP, 0x0043b0c0 AIRSHIP::Move; OUT gcmn.prg:0x00439c50 ROOTTOWN04::ROOTTOWN04, 0x0043c430 ROOTTOWN04::Draw, 0x0043aa40 DrawBG, 0x0043af40 DrawObj2, 0x0043ae50 DrawObj, 0x0043b030 DrawFloor, 0x003842d0 ROOTTOWN04 vtable, 0x0043c5e0 ROOTTOWN05::ROOTTOWN05, 0x0043e8e0 ROOTTOWN05::Draw, 0x0043d200 DrawBG, 0x0043d410 DrawObj2, 0x0043d370 DrawObj, 0x0043d4b0 DrawFloor, 0x00384300 ROOTTOWN05 vtable; QUA gcmn.prg:0x004ec350 ROOTTOWN06::ROOTTOWN06, 0x004eca00 ROOTTOWN06::DrawBG, 0x004ecbf0 DrawObj, 0x004ecc90 DrawObj2, 0x004ecd30 DrawFloor, 0x004ecdd0 DrawMap, 0x004ecde0 ROOTTOWN06::Draw, 0x002785e0 ROOTTOWN06 vtable, 0x005ce5b0 RT_MODELTABLE06, 0x0047305c GtTownMenu's warp; QUA SLUS_205.64:0x001b2bf0 WORLD_MAN::GO's town 5, 0x001b3ac0 WORLD_MAN::SetCharPosition's towns, 0x00212afc townNameTbl's row 5, 0x002094b8 sqDataTown's row 11
-worklog: 97, 198, 218, 219, 260, 442, 474, 592
+worklog: 97, 198, 218, 219, 260, 442, 474, 592, 713
 ---
 
-# Carmina Gade, Fort Ouph and Lia Fail - ROOTTOWN03, 04 and 05
+# Carmina Gade, Fort Ouph, Net Slum and Lia Fail - ROOTTOWN03 to 06
 
 The Root Towns the later volumes add, each built by `WORLD_MAN::GO(0)` for
 its `game.town` and drawn by `ccThFieldDisp` each frame, as Mac Anu
@@ -14,10 +14,10 @@ its `game.town` and drawn by `ccThFieldDisp` each frame, as Mac Anu
 ([Dun Loireag](town02.md)) are. Infection's executable carries earlier
 `ROOTTOWN03`-`05` classes that no disc reaches; these are the later
 volumes'. The ports are `crates/piney-world/src/town/carmina_gadelica.rs`,
-`fort_ouph.rs`, `lia_fail.rs` and `relic_city.rs`, each a `TownDef` naming
+`fort_ouph.rs`, `net_slum.rs` and `lia_fail.rs`, each a `TownDef` naming
 its systems and its `Draw`'s steps (`crates/piney-world/src/systems/`);
-what a town alone has is its own system (Carmina Gade's `Airship`, Lia
-Fail's `Glows`).
+what a town alone has is its own system (Carmina Gade's `Airship`, Net
+Slum's `Glows`).
 
 ## Carmina Gade (MUT)
 
@@ -105,10 +105,13 @@ cloud layers on `bgLayer[5]` rather than effLayer and scrolls them in U.
 The BLT chunks only load textures into the GS. The clouds and the lens
 flare are Dun Loireag's (`CLOUD`, `LENSFLARE`, `town_z`).
 
-## Lia Fail (OUT)
+## Net Slum (OUT)
 
 `ROOTTOWN05` (OUT gcmn town05.cpp), the fifth Root Town (`game.town` 4,
-the server Omega), new in Outbreak. Quarantine's is the same.
+the server Omega), new in Outbreak. Quarantine's is the same. Its loading
+card and its server's button say Lia Fail, the town it takes the place of:
+in event 301 the gate opens on Lia Fail (below), and Helba takes the party
+out of it to here ("Net Slum?").
 
 ```text
 ROOTTOWN05()  the map's layers; town05 (no crisis file); SetFog(1500,
@@ -136,7 +139,7 @@ DrawObj2, DrawObj, DrawFloor  0x0043d410, 0x0043d370, 0x0043d4b0: the
 
 The BLT chunks only load textures into the GS.
 
-## Town 5 (QUA)
+## Lia Fail (QUA)
 
 Quarantine's sixth Root Town (`game.town` 5, file `town06`), the sixth case
 of `WORLD_MAN::GO(0)`'s town switch (QUA main 0x001b2bf0). No symbol names
@@ -144,7 +147,7 @@ its class; the port calls it `ROOTTOWN06`. Only event 301 goes there.
 
 ```text
 ROOTTOWN06()  0x004ec350: town06; SetFog(1500, 10000, 0, 75, 0x00f0c080)
-              and ccSys.bgColor the same (Lia Fail's); WORLD_MAN +0x490
+              and ccSys.bgColor the same (Net Slum's); WORLD_MAN +0x490
               cleared (no map); 3 STATICMODELs (RT_MODELTABLE06, QUA gcmn
               0x005ce5b0: MDL_sr6flo1 floor, _obj1 obj, _obj2 obj2, each
               clip 100,000); the clumps CMP_sr6met1 (+0x1ac),
@@ -155,7 +158,7 @@ ROOTTOWN06()  0x004ec350: town06; SetFog(1500, 10000, 0, 75, 0x00f0c080)
 Draw()        0x004ecde0 (vtable 0x002785e0): DrawBG; on objLayer
               DrawObj2 (type 3), DrawObj (type 2), DrawFloor (type 1),
               DrawMap (0x004ecdd0, nothing), the type-0 rows (none)
-DrawBG()      0x004eca00: Lia Fail's three scrolls (read by nothing);
+DrawBG()      0x004eca00: Net Slum's three scrolls (read by nothing);
               CMP_sr6bac1 at the origin on bgLayer[0] (-100), the three
               crosses on refLayer (30), CMP_sr6met1 on bgLayer[1] (-90)
 ```
@@ -173,7 +176,7 @@ How the game gets there and what it reads:
   keeps what the scene before left: in the story, Fort Ouph's gate
   (0, 6000, 0). Block 8's `pc_put` then stands Kite at (0, 30, 0).
 - **The loading card.** `townNameTbl` has a sixth row (QUA main
-  0x00212afc), Lia Fail's words again.
+  0x00212afc), the fifth's words again: "Relic City", "Lia Fail".
 - **The music.** `sqDataTown` runs to twelve rows on the disc. Town 5's
   rows, 5 and its crisis 11 (QUA main 0x002094b8), are empty (-1): the
   town loads no bank.
@@ -186,7 +189,7 @@ How the game gets there and what it reads:
 Each Root Town's `DrawBG` (and `Draw`, for its water) keeps its scrolls
 in function statics: Mac Anu's `v$1334` (two) and `u$1841`; Dun
 Loireag's `v$1346` (two), `v2$1347` and `u$1777`; Carmina Gade's
-`v$1474` (two) and `u$1875`; Fort Ouph's `v$1269` (two); Lia Fail's
+`v$1474` (two) and `u$1875`; Fort Ouph's `v$1269` (two); Net Slum's
 `v$1244` (two) and `v2$1245`; Quarantine's town 5 its three (QUA gp
 0x00279980). All sit in the executable's own small data (INF
 0x00378168-0x00378b98; OUT gp 0x00386e98-0x00386ee8), 0 as it loads. No

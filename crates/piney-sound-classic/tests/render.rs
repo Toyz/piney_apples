@@ -368,7 +368,7 @@ fn town_to_town_music() {
 }
 
 /// Every Root Town's music: `ccSndSQLoad(2)` with each town's row (0 Mac
-/// Anu .. 4 Lia Fail) loads a bank, and `ccSndBgmCtrl` sounds it.
+/// Anu .. 4 Net Slum) loads a bank, and `ccSndBgmCtrl` sounds it.
 #[test]
 fn every_town_has_music() {
     let Some(iso) = iso_path() else {

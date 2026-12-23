@@ -5,7 +5,7 @@
 //! in and out. Dun Loireag's `DrawMap` (0x00425760) puts the arrow in screen
 //! pixels and dims a sign under it. From Mutation on, every town but Mac
 //! Anu draws on two layers of its own and shows the flag race's racers;
-//! Fort Ouph's and Lia Fail's (`ROOTTOWN04`, `05`) differ in their offsets,
+//! Fort Ouph's and Net Slum's (`ROOTTOWN04`, `05`) differ in their offsets,
 //! arrow, racers and dimming (docs/engine/map.md).
 
 use std::sync::Arc;
@@ -100,7 +100,7 @@ pub enum ArrowPlace {
 }
 
 /// Where a racer's mark draws beside its place on the map: 12 up (Dun
-/// Loireag, Carmina Gade), 12 down (Fort Ouph), level (Lia Fail).
+/// Loireag, Carmina Gade), 12 down (Fort Ouph), level (Net Slum).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MarkY {
     Up,
@@ -109,7 +109,7 @@ pub enum MarkY {
 }
 
 /// Whether the balloon sprite centres on (-27, -29) and its sign turns:
-/// always (Carmina Gade), outside the flag race (Fort Ouph, Lia Fail), or
+/// always (Carmina Gade), outside the flag race (Fort Ouph, Net Slum), or
 /// never.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Balloons {
@@ -145,7 +145,7 @@ pub struct MinimapDef {
     pub arrow_base: (F, F),
     pub arrow: ArrowPlace,
     /// The sign drawn turned (Carmina Gade's 3), whether a sign shows only
-    /// within the map's 160 rows (Lia Fail), and the balloons.
+    /// within the map's 160 rows (Net Slum), and the balloons.
     pub odd_sign: Option<usize>,
     pub sign_window: bool,
     pub balloons: Balloons,
@@ -352,7 +352,7 @@ impl TownMap {
         }
         // The arrow: on the map's own view, except Infection's Dun
         // Loireag's in screen pixels; its point in screen pixels (Dun
-        // Loireag's, Fort Ouph's and Lia Fail's dim a sign under it).
+        // Loireag's, Fort Ouph's and Net Slum's dim a sign under it).
         let (base_x, base_y) = def.arrow_base;
         arrow.cell(0, 0, 16, 16, k(16.0), k(16.0));
         match (def.arrow, own) {

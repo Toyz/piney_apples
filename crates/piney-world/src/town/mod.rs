@@ -1,7 +1,7 @@
 //! The Root Towns as `ccThFieldDisp` (priority 96) draws them each frame, and
 //! what else their constructors set up: the collision mesh, the lights and
 //! the fog. Each town is a class of its own in the game (`ROOTTOWN01` ..
-//! `06`); here each is a [`TownDef`] (town/mac_anu.rs .. town/relic_city.rs):
+//! `06`); here each is a [`TownDef`] (town/mac_anu.rs .. town/lia_fail.rs):
 //! [`BASE_TOWN`] with its files, lights, fog, its systems
 //! (`crate::systems`) and its `Draw`'s steps. A [`Town`] is the def, the
 //! core every area holds and its systems; [`Town::step`] runs the steps,
@@ -16,18 +16,18 @@ pub mod dog;
 pub mod dun_loireag;
 #[doc(alias = "ROOTTOWN04")]
 pub mod fort_ouph;
-#[doc(alias = "ROOTTOWN05")]
+#[doc(alias = "ROOTTOWN06")]
 pub mod lia_fail;
 #[doc(alias = "ROOTTOWN01")]
 pub mod mac_anu;
 #[doc(alias = "ccMerchan")]
 pub mod merchant;
+#[doc(alias = "ROOTTOWN05")]
+pub mod net_slum;
 pub mod party;
 #[doc(alias = "ccRtownPC")]
 #[doc(alias = "rtownpc")]
 pub mod pc;
-#[doc(alias = "ROOTTOWN06")]
-pub mod relic_city;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -352,7 +352,7 @@ pub struct TownEnv<'a> {
 /// steps in the game's order. One `static` a town, so a def is its address.
 #[derive(Clone, Debug)]
 pub struct TownDef {
-    /// `game.town`: 0 Mac Anu .. 4 Lia Fail, 5 Quarantine's sixth.
+    /// `game.town`: 0 Mac Anu .. 4 Net Slum, 5 Lia Fail (Quarantine's only).
     pub no: i32,
     pub class: TownGameClass,
     /// What the window's title calls it.
@@ -418,8 +418,8 @@ pub static TOWNS: [&TownDef; 6] = [
     &dun_loireag::DUN_LOIREAG,
     &carmina_gadelica::CARMINA_GADE,
     &fort_ouph::FORT_OUPH,
+    &net_slum::NET_SLUM,
     &lia_fail::LIA_FAIL,
-    &relic_city::RELIC_CITY,
 ];
 
 impl TownDef {

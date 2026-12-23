@@ -152,14 +152,14 @@ file. From Mutation on (MUT main 0x001cba88, OUT 0x001c2158) a marker of
 `dirc` put back. When the registry is full, `EntrySpc` gives -1 and only
 the `bootParam` is skipped (`ccRegisterEventMng`, OUT 0x001c2c78); the
 entry stays on the list, so a character already registered is still
-placed. Lia Fail's event 301 block 9 enters Kite at marker 99 with four
+placed. Net Slum's event 301 block 9 enters Kite at marker 99 with four
 members in (`World::set_spc_entries`, placed by `EvParty::place_entry` at Reboot).
 
-**Which events place characters in Fort Ouph and Lia Fail.** Read from
+**Which events place characters in Fort Ouph and Net Slum.** Read from
 the scripts: a block's `in_town` condition, or the scene tag in force.
 - Fort Ouph (town 3), 26 entries: Outbreak's 205, 207, 209, 210, 211
   and side events 262 and 267-275; Quarantine's 301 and 304.
-- Lia Fail (town 4), 41 entries: Quarantine's 301, 303, 306, 309, 310,
+- Net Slum (town 4), 41 entries: Quarantine's 301, 303, 306, 309, 310,
   313 and side event 360.
 - The types are party members (2) and town NPCs (3, the Administrator
   type 4). Side events 267-275 put their NPC with `param` -1, where the
@@ -970,7 +970,7 @@ leaves a field or dungeon for the top page as it does the town.
 
 Every Root Town is built: Mac Anu (Δ), Dun Loireag (Θ,
 [town02.md](town02.md)), and the later volumes' Carmina Gade, Fort Ouph
-and Lia Fail (`ROOTTOWN03`-`05`, [root-towns.md](root-towns.md)).
+and Net Slum (`ROOTTOWN03`-`05`, [root-towns.md](root-towns.md)).
 
 ## Checks
 

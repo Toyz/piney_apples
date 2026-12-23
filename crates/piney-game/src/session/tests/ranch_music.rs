@@ -84,7 +84,7 @@ impl Ear {
 }
 
 /// Dun Loireag's ranch, then each other town's by the console's `town N`
-/// (Carmina Gadelica, Fort Ouph, Lia Fail; Dun Loireag again last), on the
+/// (Carmina Gadelica, Fort Ouph, Net Slum; Dun Loireag again last), on the
 /// three later discs. Outbreak and Quarantine play in the crisis their
 /// new games start in, so their towns load the crisis rows (6 on). At each
 /// ranch the breeder's tune (sequence 1) plays and the town's (0) is off.

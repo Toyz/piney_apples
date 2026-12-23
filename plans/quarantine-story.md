@@ -14,10 +14,10 @@ member and item extras; they are not the story.
 
 | event | start | first located block |
 | --- | --- | --- |
-| 301 | the new game's desktop | the desktop, then Fort Ouph (town 3), town 5, Lia Fail (town 4) |
+| 301 | the new game's desktop | the desktop, then Fort Ouph (town 3), town 5, Net Slum (town 4) |
 | 302, 303, 305-307, 311, 314 | the desktop | a dungeon (302: field 100; 307: 107), the desktop |
 | 304 | Fort Ouph (`in_town 3`) | |
-| 308-310, 313 | Lia Fail (`in_town 4`) | 313's first blocks in towns 0-3 only mark its gate |
+| 308-310, 313 | Net Slum (`in_town 4`) | 313's first blocks in towns 0-3 only mark its gate |
 | 312 | Mac Anu (`in_town 0`) | |
 
 The fights: 307 `entry 7 5` (`ccBoss06`, field 6's arena), 308 `entry 7 14`
@@ -49,7 +49,7 @@ event from its own start, 447 s):
 | 310 | ported (worklog 447) | was: field 7's arena, no code 6; Tarvos ported (`ccBoss07`, its spike rain and phantom) |
 | 311 | done under god (worklog 449) | was: the pilot stood at dungeon 103's point 1 (another dungeon's); the four dungeons left by the members' Sprite Ocarina, the lake by Gate Out |
 | 312 | blocks 0xe09 (worklog 449) | field 12's disc: the fourth Kyvia fight under the pilot (area 108's way out was field 9, Infection's); the cores wear slowly and the fourth place's heals outpace the party; `kyvia_s_fourth_fight_to_its_end` plays it with its aids |
-| 313 | blocks 0x7401 (worklog 462) | was: Lia Fail, BlackRose's "Are you ready?" not answered (the party she asks for); now on to field 8's fight |
+| 313 | blocks 0x7401 (worklog 462) | was: Net Slum, BlackRose's "Are you ready?" not answered (the party she asks for); now on to field 8's fight |
 | 314 | ends (worklog 464, 465) | was: field 122 through the gate (`area 126` and the desktop's `scene` unported); now through field 126's empty map, its staff roll (`ending_kanji`, 11742 frames, worklog 465) and the desktop's to its end |
 
 ## The gaps, in story order

@@ -110,7 +110,7 @@ pub fn anm_tbl(id: i32, town: i32) -> Option<[&'static str; 3]> {
         (158, _) => Some(ANM_TBL[1]),
         (_, 0..=3) => Some(ANM_TBL[town as usize]),
         (23..=28, _) => Some(ANM_TBL[1 + ((id - 23) / 2) as usize]),
-        // From Mutation on, Lia Fail's Event NPC.
+        // From Mutation on, Net Slum's Event NPC.
         (179, _) => Some(ANM_TBL[1]),
         _ => None,
     }

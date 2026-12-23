@@ -55,7 +55,7 @@ fn tarvos_fight_to_its_end() {
     assert!(p.ended_at.is_some(), "event 310 did not end: {}", Mode::title(&s));
 }
 
-/// Event 310 from its own story start (Lia Fail, area 102's dungeon, the
+/// Event 310 from its own story start (Net Slum, area 102's dungeon, the
 /// arena) with no aid.
 #[test]
 #[ignore]
@@ -189,9 +189,9 @@ fn tarvos_drained_plays_its_own_movie() {
     assert_eq!(movie, Some(&"drain_movie 100"), "Tarvos's own movie");
 }
 
-/// Event 310's blocks 0-12 done (Tarvos drained and dead), back in Lia
-/// Fail (town 4): blocks 13 and 14, the NPCs' goodbyes.
-fn lia_fail_after_tarvos() -> Option<Session> {
+/// Event 310's blocks 0-12 done (Tarvos drained and dead), back in Net
+/// Slum (town 4): blocks 13 and 14, the NPCs' goodbyes.
+fn net_slum_after_tarvos() -> Option<Session> {
     let iso = crate::check_image("quarantine");
     if !iso.exists() {
         return None;
@@ -217,7 +217,7 @@ fn lia_fail_after_tarvos() -> Option<Session> {
 /// frames him as he speaks (block 14's `camz_set 40 -466 3 77 -433 9`).
 #[test]
 fn tartarga_is_drawn_whole_in_the_goodbyes() {
-    let Some(mut s) = lia_fail_after_tarvos() else { return };
+    let Some(mut s) = net_slum_after_tarvos() else { return };
     let mut pad = Pad::default();
     let mut seen = 0;
     for n in 0..760u32 {
@@ -261,7 +261,7 @@ fn tartarga_is_drawn_whole_in_the_goodbyes() {
 fn event_310_goodbyes_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/bugs/80/block14".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let Some(mut s) = lia_fail_after_tarvos() else { return };
+    let Some(mut s) = net_slum_after_tarvos() else { return };
     let mut pad = Pad::default();
     let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     for n in 0..900u32 {

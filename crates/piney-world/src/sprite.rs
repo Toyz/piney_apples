@@ -48,7 +48,7 @@ pub struct EffState {
 piney_data::wired_plain!(EffState);
 
 impl EffState {
-    /// As `Init(chunk, 1)` leaves it: fogged, depth-tested (Lia Fail's
+    /// As `Init(chunk, 1)` leaves it: fogged, depth-tested (Net Slum's
     /// glows, which the buildings hide; an arena's fireflies).
     pub const INIT: EffState = EffState { fog: true, ztest: true, clut: None };
     /// `LENSFLARE`'s and `CLOUD`'s constructors: `SetRenderState(

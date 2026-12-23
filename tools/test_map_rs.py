@@ -384,7 +384,7 @@ class Town(Game):
     layer, its steps 1.28 and 1.2921. From Mutation on the towns but Mac
     Anu put the map on a layer of priority 40 and a fourth mask, the flag
     race's racers, on one of 45 over the screen: ccMask(128, 32), but
-    Lia Fail's ccMask(6, 6) (OUT gcmn 0x0043caec)."""
+    Net Slum's ccMask(6, 6) (OUT gcmn 0x0043caec)."""
 
     def __init__(self, town=0, **kw):
         super().__init__(**kw)
@@ -505,9 +505,9 @@ class TownMapAgainstGame(unittest.TestCase):
         """ROOTTOWN04::DrawMap: all over Fort Ouph (steps 0.8)."""
         self.run_town(3, "town04", town_frames(random.Random(8), (0, 0, 0, ONE)))
 
-    @unittest.skipUnless(LATER, "Lia Fail's map is Mutation's on")
-    def test_lia_fail(self):
-        """ROOTTOWN05::DrawMap: all over Lia Fail (steps 2.0)."""
+    @unittest.skipUnless(LATER, "Net Slum's map is Mutation's on")
+    def test_net_slum(self):
+        """ROOTTOWN05::DrawMap: all over Net Slum (steps 2.0)."""
         self.run_town(4, "town05", town_frames(random.Random(9), (0, 0, 0, ONE)))
 
     @unittest.skipUnless(LATER, "the flag race is Mutation's on")

@@ -481,7 +481,7 @@ plays no part.
 **The town** (case 2): ten rows, five towns and their crisis versions;
 +0x105 becomes 1 in Mac Anu (town 0), 3 in the others, which also clear
 +0x108..+0x114. From Mutation on (MUT 0x00185c08) the crisis rows are 6
-on: row 5 is empty (-1), rows 6-9 are Infection's 5-8, and Lia Fail's
+on: row 5 is empty (-1), rows 6-9 are Infection's 5-8, and Net Slum's
 crisis row is an eleventh past the symbol's ten (Infection's row 9 again).
 Outbreak's and Quarantine's new games start in the crisis
 ([ccStartEvent](event-vm.md#boot-modes-and-the-task)), so their towns load

@@ -648,7 +648,7 @@ fn replies(parody: bool) -> CustomFn {
 }
 
 const SERVERS: [&str; 5] = ["Delta", "Theta", "Lambda", "Sigma", "Omega"];
-const TOWNS: [&str; 5] = ["MacAnu", "DunLoireag", "CarminaGadelica", "FortOuph", "LiaFail"];
+const TOWNS: [&str; 5] = ["MacAnu", "DunLoireag", "CarminaGadelica", "FortOuph", "NetSlum"];
 
 /// An unused trade slot: no item (id -1, category -1, none), switched off.
 fn no_trade() -> Value {

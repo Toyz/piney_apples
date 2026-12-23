@@ -552,7 +552,7 @@ pub fn shorten<'s>(
 /// What a system's constructor reads: the disc, the file its names are
 /// in (the area's, or a block's own), the save's crisis byte and
 /// `fieldrand`, the game's one stream, which a constructor draws from in
-/// place (Lia Fail's glows, OUT gcmn 0x0043cfd4-0x0043d000; a story map's
+/// place (Net Slum's glows, OUT gcmn 0x0043cfd4-0x0043d000; a story map's
 /// rocks); for a story map, what `GO(1)` made it for and the game's
 /// `ccRand`.
 pub struct BuildCx<'a> {
@@ -980,8 +980,8 @@ systems! {
     MacAnu(crate::town::mac_anu::Clip, (), None),
     /// Carmina Gade's own: its `AIRSHIP`.
     Airship(crate::town::carmina_gadelica::Airship, (), Some(GameClass::Airship)),
-    /// Lia Fail's own: its omni points' glows.
-    Glows(crate::town::lia_fail::Glows, (), None),
+    /// Net Slum's own: its omni points' glows.
+    Glows(crate::town::net_slum::Glows, (), None),
     /// `EVENTAREA01`'s own: its flickering glows.
     Flicker(crate::story_map::truths_core::Flicker, (), None),
     /// `EVENTAREA03`'s own: the fly-over while area 43 is unmarked.

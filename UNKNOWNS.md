@@ -978,7 +978,7 @@ player until one of these turns out wrong.
 - [[102]] the noise (MenuNoise) — answered by [[104]]
 - [[102]] the enemy's drained form after affect 13 — answered by [[229]]
 - [[104]] ccGameOverNoise — answered by [[158]]
-- [[104]] which town is game.town 4 — answered by BUGS.md (console town 4 is Lia Fail), [[260]]
+- [[104]] which town is game.town 4 — answered by BUGS.md (console town 4 is Net Slum), [[260]]
 - [[105]] Func_str8000, the drain streams' effect task — answered by [[125]]
 - [[106]] the party's arrival chat lines (arrivalChatCnt) — answered by [[123]] (ChatMessageEnteredTown / EnteredField)
 - [[107]] the condition colours ccChar::Draw applies in the fights — answered by [[195]] / crates/piney-world/src/chara/foe.rs char_blend (used in combat/mod.rs; foe.rs unit tests)

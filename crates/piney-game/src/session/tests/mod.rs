@@ -2842,7 +2842,7 @@ fn the_console_goes_to_a_town() {
     let Some((mut s, mut f)) = story_to_field(0) else { return };
     let mut log = Vec::new();
     story_until(&mut s, &mut f, "menu_ban false", 60, &mut log);
-    assert_eq!(s.console("town 7"), "town N (0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Lia Fail)");
+    assert_eq!(s.console("town 7"), "town N (0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Net Slum)");
     assert_eq!(s.console("town 1"), "to DunLoireag");
     let mut pad = Pad::default();
     for _ in 0..600 {

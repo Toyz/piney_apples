@@ -36,7 +36,7 @@ impl Town {
             Town::DunLoireag => 1,
             Town::CarminaGadelica => 2,
             Town::FortOuph => 3,
-            Town::LiaFail => 4,
+            Town::NetSlum => 4,
         };
         shared().card[k]
     }

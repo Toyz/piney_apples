@@ -1,5 +1,5 @@
 //! The characters the later volumes' events place in Fort Ouph (town 3)
-//! and Lia Fail (town 4): every `entry` of a block that runs `in_town`
+//! and Net Slum (town 4): every `entry` of a block that runs `in_town`
 //! there, on each later disc, put through the town as the event VM puts it.
 
 use std::path::Path;
@@ -75,13 +75,13 @@ fn in_town(volume: piney_data::volume::Volume, town: u8, crisis: bool) -> SaveSt
     state
 }
 
-/// Each later disc's Fort Ouph and Lia Fail entries, a block's at a time
+/// Each later disc's Fort Ouph and Net Slum entries, a block's at a time
 /// as its event registers them before the town's set-up: the party
 /// members (type 2) and NPCs (types 3 and 4) all at markers the town's
 /// file has, each built and standing at its marker once the set-up has
 /// run (an NPC with `param` -1 where the town's search puts it).
 #[test]
-fn every_entry_in_fort_ouph_and_lia_fail_is_placed() {
+fn every_entry_in_fort_ouph_and_net_slum_is_placed() {
     for disc in ["outbreak", "quarantine", "mutation"] {
         let path = format!("../../work/{disc}/{disc}.iso");
         if !Path::new(&path).exists() {
@@ -103,7 +103,7 @@ fn every_entry_in_fort_ouph_and_lia_fail_is_placed() {
                     entries.iter().copied().filter(|e| (e.event, e.block) == (event, block)).collect();
                 // Every one of these events runs under the crisis (event
                 // 116 sets it, 313-315 clear it): Fort Ouph's town04d, which
-                // has ev07-09 besides town04's markers; Lia Fail has one file.
+                // has ev07-09 besides town04's markers; Net Slum has one file.
                 let world_markers = |world: &World| {
                     mine.iter().all(|e| stays(e) || e.marker < 0 || world.marker_bits(e.marker).is_some())
                 };

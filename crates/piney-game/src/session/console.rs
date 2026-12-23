@@ -21,7 +21,7 @@ impl Session {
                 "kill              every enemy here felled by Kite",
                 "protect           every enemy's protect broken (Data Drain)",
                 "gate A B C        the Chaos Gate's warp to the area of three keywords (or their ids) on this server",
-                "town N            to a Root Town (0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Lia Fail)",
+                "town N            to a Root Town (0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Net Slum)",
                 "infection N       the bracelet's infection (0-100)",
                 "address ID        a member's address (call them: PERSONAL > Party)",
                 "invite_party ID   a character into the party whatever the story says (a town: now, at the gate; a field: with the next area)",
@@ -68,7 +68,7 @@ impl Session {
         if cmd == "town" {
             use piney_data::world::Town;
             let Some((n, town)) = num(1).and_then(|n| Some((n, Town::from_index(n)?))) else {
-                return "town N (0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Lia Fail)".into();
+                return "town N (0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Net Slum)".into();
             };
             // As Gate Out's ChangeArea(0, town) goes: the scene's own
             // change, its event task disabled and its tasks asleep.

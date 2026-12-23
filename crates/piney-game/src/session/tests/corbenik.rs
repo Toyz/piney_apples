@@ -216,7 +216,7 @@ fn corbenik_fight_to_its_end() {
     assert!(p.ended_at.is_some(), "event 313 did not end: {}", Mode::title(&s));
 }
 
-/// Event 313's town part from its own story start (Lia Fail) under the
+/// Event 313's town part from its own story start (Net Slum) under the
 /// pilot: BlackRose and another member called before her "Are you
 /// ready?" (her block for a party of two refuses), both answers Yes,
 /// and on through block 14 (`area 8`, the scene to field 8's arena).

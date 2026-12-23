@@ -439,7 +439,7 @@ class LightGroupAgainstGame(unittest.TestCase):
         self.assertTrue(all(c not in ([0x40000000] * 3, [0, 0, 0]) for c in game[1]), game)
 
     def test_lights_as_the_animations_leave_them(self):
-        """The towns' (a spot light among Lia Fail's), the Chaos Gate's
+        """The towns' (a spot light among Net Slum's), the Chaos Gate's
         keyed omni lights through their loops, an event room's direct
         light and a keyed colour: each light's state as SetAnmCtrlWork
         leaves it under its anm, word for word."""

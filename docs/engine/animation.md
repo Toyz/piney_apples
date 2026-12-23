@@ -260,7 +260,7 @@ played by code that reads those itself, not by `ccAnm`'s pose:
   `evarea_b0`) and the dungeons' special rooms; every light animation of
   the four discs' `DATA.BIN` is checked word for word against the game's
   `ccAnm` (`tools/test_lights_rs.py anims`, [the light
-  group](field-game.md)). Lia Fail's `LGT_fspot01` is the only spot light
+  group](field-game.md)). Net Slum's `LGT_fspot01` is the only spot light
   record, and no light table names it. The fields take frame 0's ambient
   and distant light (`piney-data`'s `field/render.rs`).
 

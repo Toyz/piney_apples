@@ -137,7 +137,7 @@ the sky on `objLayer`, the three over it on `WORLD_MAN`'s layers at +0x49c,
 and `MAT_sr1dat1_3` in U and V by 0.002 a frame
 (`crates/piney-world/src/town/mac_anu.rs`, the crisis clumps of its
 `Sky`). `ROOTTOWN03`-`05`
-(Carmina Gade, Fort Ouph, Lia Fail) are on [their page](root-towns.md);
+(Carmina Gade, Fort Ouph, Net Slum) are on [their page](root-towns.md);
 their `DrawMap` is on [the minimap](map.md) page.
 
 ## The tables
