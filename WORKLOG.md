@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-714 entries: audio 57, battle 188, build 76, content 6, decomp 47, disc 7, engine 78, format 20, iop 3, render 153, save 32, script 71, test 309, tooling 87, ui 148, video 20, volumes 129, world 215. 210 entries still have open questions - [listed below](#still-open).
+715 entries: audio 57, battle 188, build 76, content 7, decomp 47, disc 8, engine 78, format 20, iop 3, render 153, save 32, script 71, test 309, tooling 87, ui 148, video 20, volumes 129, world 215. 211 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -726,9 +726,11 @@ The [reference](docs/README.md) says what is true now.
 | 712 | [GH 108: the launcher's X on Windows was inside the drag area](worklog/0712-gh-108-the-launcher-s-x-on-windows-was-inside-the-drag-area.md) | 2026-12-22 | tooling, ui |
 | 713 | [Net Slum and Lia Fail had each other's names in our code and docs](worklog/0713-net-slum-and-lia-fail-had-each-other-s-names-in-our-code.md) | 2026-12-22 | world, volumes |
 | 714 | [The viewer's window picks animations and hides pieces](worklog/0714-the-viewer-s-window-picks-animations-and-hides-pieces.md) | 2026-12-22 | tooling, render |
+| 715 | [What is on the four discs and never shown](worklog/0715-what-is-on-the-four-discs-and-never-shown.md) | 2026-12-23 | content, disc |
 
 ## Still open
 
+- [715. What is on the four discs and never shown](worklog/0715-what-is-on-the-four-discs-and-never-shown.md) (3 questions) - which voice lines no message plays
 - [711. The licences of everything built in, shown in the launcher and shipped with it](worklog/0711-the-licences-of-everything-built-in-shown-in-the-launcher.md) - whether the Windows step of release.yml writes the file as it should: it runs for the first time with the next release.
 - [708. Where a frame's time goes: the PS2's float addition, the shadows and the vertices](worklog/0708-where-a-frame-s-time-goes-the-ps2-s-float-addition-the.md) - what the GPU itself takes a frame, and what NVIDIA's or AMD's driver adds to the encode: both need a run on a real one
 - [681. Asset names as handles, slice 1: the executables' CCS names as constants, the per-frame lookups resolved once](worklog/0681-asset-names-as-handles-slice-1-the-executables-ccs-names-as.md) (2 questions) - where each of the 137 port-only names comes from: built at run time, a pattern, a substring, or disc data

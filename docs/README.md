@@ -98,6 +98,7 @@ What is actually on the discs.
 | Page | Status | Volumes | Covers |
 | --- | --- | --- | --- |
 | [Game data tables](content/game-data.md) | partial | all | INF gcmn.prg enemyTbl, skillTbl, BossSkillTbl, itemTblE, itemTblD, equipment*Tbl, bossTbl, LevelUpParamTbl, storeCondition, EditDungeon, bookItemList, spcAIParam; INF demo.prg charTbl |
+| [Unused content](content/unused.md) | partial | all | DATA/DATA.BIN members no code opens, INF gcmn.prg:0x00696ce0 BossSkillTbl +0x34, enemyTbl rows nothing places, unused animations and models in the boss and town files |
 
 ## The port
 
