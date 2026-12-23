@@ -39,7 +39,7 @@ to the defaults.
 
 The IR has no opcode numbers and no offsets: `official` maps them. A
 script set of our own is written in the text form and loaded into the same
-`Library` the official adapter fills (`tests/clean_room.rs`).
+`Library` the official adapter fills (`tests/our_own_script.rs`).
 
 ### The text form
 
